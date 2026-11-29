@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
 const vendorBlock = game.slice(game.indexOf('// ---- Vendors at castle stalls (0.6.111, SPEC-050 part B) ----'), game.indexOf('// A sign over the stall with the job'));
-const puBlock = game.slice(game.indexOf('// ---- Power-ups from the Alchemist (0.6.111, SPEC-050 part F) ----'), game.indexOf('function closeTrade() {'));
+const puBlock = game.slice(game.indexOf('// ---- Power-ups from the Alchemist (0.6.111, SPEC-050 part F) ----'), game.indexOf('// ---- Vendor missions: the rules'));
 const hash3 = (x, y, z, s) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 144665) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 function vendors() {
@@ -72,7 +72,7 @@ test('B4: buying takes exactly the price after Yes, adds the thing, writes one l
 test('B5: vendors are courtyard life: not solid, never hurt or moved', () => {
   const life = game.slice(game.indexOf('// Courtyards have market stalls with their keepers'), game.indexOf('// ---- The new castles\' small things'));
   assert.match(life, /The people and things are not solid/);
-  assert.match(game, /vendors\.push\(\{ vendor: true, job, c, group: keeper, bubble \}\);/);
+  assert.match(game, /vendors\.push\(\{ vendor: true, job, c, group: keeper, bubble, bang \}\);/);
   assert.ok(!/vendors?[^\n]*hp\b/.test(life));
 });
 

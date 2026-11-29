@@ -28,6 +28,10 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `log_opened` | The world's log is opened; at most once a minute (`logOnce`, 0.6.87) | `notes N` | "Gameplay records" |
 | `together_switch` | A grown-up signed in with Google changes Playing together in the parent area (0.6.90, SPEC-039; approved by Nick 24 Nov 2026) | `on` or `off` | "Gameplay records" |
 | `economy_session` | Once per play session (0.6.109, SPEC-050 part K; count-only records approved by Nick 27 Nov 2026): when the game closes, after 10 minutes in the background, or every 30 minutes of play. Sent with no visit code and no world code | Gems earned per reason (quiz, monster, mining, pickup, selling, share_reward...), gems spent per part, gems held as a band (0-99, 100-999, 1000-9999, 10000+), play time as a band (<10, 10-30, 30-60, >60 minutes). Nothing about the child | "Gameplay records" |
+| `mission_taken` | A child takes a vendor's mission (0.6.114, SPEC-050 part C; within Nick's yes to build all of EPIC-1, 29 Nov 2026) | The vendor, the kind of mission and its difficulty, for example `blacksmith riddle medium` | "Gameplay records" |
+| `mission_done` | A mission is handed over and its gems are given (0.6.114, SPEC-050 part C) | The vendor, the kind and the difficulty | "Gameplay records" |
+| `mission_given_back` | A child gives a mission back (0.6.114, SPEC-050 part C) | The vendor and the kind | "Gameplay records" |
+| `mission_riddle` | A mission's riddle is answered to the end (0.6.114, SPEC-050 part C). The questions and answers are never sent | The vendor, who asked it (`tilla`, `stan`, `nell` or `stall`) and how many questions | "Gameplay records" |
 | `safety_reminder` | The Playing together card is shown, the first time a shared world would start on this device, and when OK is tapped (0.6.90, SPEC-039; approved by Nick 24 Nov 2026) | `shown` or `closed` | "Gameplay records" |
 | `dragon_landed` | A dragon lands to eat, at most once a minute (0.6.94, SPEC-033; approved by Nick 24 Nov 2026) | The dragon's kind and what it landed for: `tree`, `rest` or `fish` (0.6.95, SPEC-036), for example `wyvern fish` | "Gameplay records" |
 | `animal_fact` | A child taps a bird and its card opens, at most once a minute (0.6.98, SPEC-037; approved by Nick 24 Nov 2026) | The bird kind, the fact's number (or `none`) and the reading band, for example `penguin 41 band2` | "Gameplay records" |
@@ -127,6 +131,7 @@ Each device in a shared world sends this about its own player twice a second to 
 | `f` | The child's quiz friend or Vital as a character: kind, place, turn (nothing it says) | "Your character in a shared world" |
 | `tk` | The merchant cart the player is trading with | "Your character in a shared world" |
 | `dr` | The dragons choice of this device | "Your character in a shared world" |
+| `mk` | This child's mission Askers (Tilla, Stan or Nell) and marked monsters out in the world, so the other players see them too: kind and place only, at most 3 (0.6.114, SPEC-050 part C) | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device
 | Record | What | Privacy page row |

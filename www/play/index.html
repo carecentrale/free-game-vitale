@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.113 (3D)</title>
+<title>Adventurers of Drenerics v0.6.114 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -2048,7 +2048,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -3192,7 +3192,7 @@ function renderBag() {
     `<div id="bagSlotNote" style="margin-top:8px;opacity:.85;font-size:14px">Tap an item to put it in quick bar slot ${sel + 1}.</div>` +
     `<div style="margin-top:4px;opacity:.85;font-size:14px">Bag full? Tap Drop to put one on the ground. It stays there for 5 minutes.</div>` +
     `<div id="myGemsBtn" role="button" style="margin-top:8px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px"><span class="sw" style="background-image:url(${itemIcon('gem')})"></span><b>Gems: ${inv.gem || 0}</b><span style="opacity:.8;font-size:14px;text-decoration:underline">${myGemsOpen ? 'Hide' : 'See'} my gems</span></div>` +
-    (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') +
+    (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') + myMissionsHtml() +
     `<div class="title" style="margin-top:10px">Recent</div><div class="grid" id="bagRecent" style="margin-top:4px">` +
     (recent.filter(id => inv[id] > 0 || gearOf(id)).map(id => `<div class="row" data-item="${id}"><span class="sw" style="background-image:url(${itemIcon(id)})"></span>${labelOf(id)}</div>`).join('') ||
      '<div style="opacity:.8;font-size:14px">Nothing yet</div>') +
@@ -3252,6 +3252,8 @@ bagEl.addEventListener('click', e => {
     }
     return;
   }
+  const mb = e.target.closest('[data-mback]');
+  if (mb) { const m = missions.taken[+mb.dataset.mback]; if (m) missionGiveBack(m); return renderBag(); }   // Give back a mission (SPEC-050 C)
   const dr = e.target.closest('[data-drop]');
   if (dr) return dropFromBag(dr.dataset.drop);
   const us = e.target.closest('[data-use]');
@@ -3316,6 +3318,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.114', title: 'Missions', items: [
+    'Missions! Every vendor needs your help. Find treasure, scare monsters away and answer riddles from Tilla, Stan and Nell.',
+    'For now the Blacksmith and the Alchemist have missions. New ones come four times a day, and you can have three at once.',
+  ] },
   { v: '0.6.113', title: 'Fair trades at the merchants', items: [
     'Merchants take as many blocks as you bring, but the more of one block you trade in a day, the less it is worth. It is fresh again every day.',
   ] },
@@ -3845,6 +3851,7 @@ function powersHtml() {
   return `<div class="pname">${esc(playerName)}</div>` + quizBadgesHtml() +   // badges first, so they show without scrolling (0.6.79)
     row('dig', pw.dig.xp / need(pw.dig.lvl)) + row('build', pw.build.xp / need(pw.build.lvl)) + row('inv', invTotal() / invCap()) +
     row('fight', pw.fight.xp / need(pw.fight.lvl)) + (skills.length ? row('magic', pw.magic.xp / need(pw.magic.lvl)) : '') +
+    (missions.n ? `<div class="prow">Missions done: ${missions.n}</div>` : '') +   // SPEC-050 C
     `<div class="small">World ${esc(worldId || 'alone')} &middot; v${VERSION}` + (others.size ? ' &middot; With: ' + [...others.values()].filter(o => !o.hidden).map(o => esc(o.name)).join(', ') : '') + `</div>` +
     `<button id="powersClose">Close</button>`;
 }
@@ -7296,8 +7303,9 @@ function makeLife(c) {
       if (job && VENDOR_BUILT[job]) {   // a vendor whose part is built: a sign with the job, and a bubble when near
         const sign = vendorSign(job), bubble = vendorBubble();
         sign.position.set(x, y + 3.2, z); bubble.position.set(keeper.position.x, y + 2.4, keeper.position.z);
-        group.add(sign); group.add(bubble);
-        vendors.push({ vendor: true, job, c, group: keeper, bubble });
+        const bang = bangSprite(); bang.position.set(x + 1.5, y + 3.35, z); bang.visible = false;   // a new mission is waiting (SPEC-050 C)
+        group.add(sign); group.add(bubble); group.add(bang);
+        vendors.push({ vendor: true, job, c, group: keeper, bubble, bang });
       }
     } else if (s.kind === 'barrels') {
       for (const [bx, bz, up] of [[-0.5, 0, 0], [0.5, 0.1, 0], [0, 0.05, 1]]) {
@@ -7473,6 +7481,7 @@ function updateCastleLife(dt) {
     }
     const near = castlesIn(Math.floor(px - LIFE_NEAR), Math.floor(pz - LIFE_NEAR), Math.ceil(px + LIFE_NEAR), Math.ceil(pz + LIFE_NEAR));
     for (const c of near) if (!lifeGroups.has(c)) { lifeGroups.set(c, makeLife(c)); break; }   // one castle at a time, so the game does not stop
+    for (const v of vendorsNear()) if (v.bang) v.bang.visible = missionWaiting(v.job);   // "!" on the sign: a new mission is waiting (SPEC-050 C)
   }
   for (const v of vendorsNear()) v.bubble.visible = Math.hypot(v.group.position.x - px, v.group.position.z - pz) < MERCH_REACH;
   for (const L of lifeGroups.values()) for (const v of L.people) {
@@ -7552,7 +7561,7 @@ function landTop(x, z) {
   return y + 1;
 }
 const chunkDrawn = (x, z) => chunkMeshes.has(ckey(Math.floor(x / CS), Math.floor(z / CS)));
-const tradeMerchant = () => tradePanel ? tradePanel.m : null;
+const tradeMerchant = () => tradePanel && !tradePanel.vendor && !tradePanel.riddle ? tradePanel.m : null;   // a cart merchant only (not a stall vendor or a riddle)
 // One step of a merchant: whether it stops for the child, and its way along the road (L long). dist: blocks to the child.
 function merchantStep(m, L, dist, shown, dt) {
   const trading = m === tradeMerchant() || !!m.othersTrading;   // in a shared world: any child trading with it (SPEC-024)
@@ -8620,6 +8629,14 @@ function mergeEaten(list) {
 }
 // The merchant whose cart (or one of its guards) is under the screen point (x, y), or null
 function merchantAt(x, y) {
+  for (const o of [...missionObjs.values(), ...missionMirrors.values()]) {   // an Asker or a marked monster (SPEC-050 C)
+    if (o.what === 'thing') continue;
+    const mid = new THREE.Vector3(o.x, o.y + 0.8, o.z), c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+    const r = Math.max(36, 1.1 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
+    if (Math.hypot(x - sx, y - sy) <= r) return o;
+  }
   for (const v of vendorsNear()) {   // a vendor at a castle stall (SPEC-050 B)
     const mid = v.group.position.clone(); mid.y += 1.0;
     const c = mid.clone().project(camera);
@@ -8916,6 +8933,11 @@ function openVendor(v) {
   el.addEventListener('click', e => {
     const k = e.target.closest('[data-vask]');
     if (k) { tradePanel.ask = k.dataset.vask; sfx('tap'); return renderVendor(); }   // the Blacksmith asks Yes or No first
+    // Missions (SPEC-050 C): Take it, Hand over, Give back, and a riddle asked at the stall
+    if (e.target.closest('[data-mtake]')) { const msg = takeMission(v); return renderVendor(msg); }
+    if (e.target.closest('[data-mhand]')) { const m = missionOf(v.job); if (m) handOver(m, v).then(msg => renderVendor(msg)); return; }
+    if (e.target.closest('[data-mback]')) { const m = missionOf(v.job); if (m) missionGiveBack(m); return renderVendor('That is fine. Maybe another time!'); }
+    if (e.target.closest('[data-mriddle]')) { const m = missionOf(v.job); if (m) { closeTrade(); openRiddle(m); } return; }
     const t = e.target.closest('[data-vtab]'), b = e.target.closest('[data-vbuy]'), sv = e.target.closest('[data-vsave]'), y = e.target.closest('[data-vyes]'), n = e.target.closest('[data-vno]');
     const goods = vendorGoods(v);
     if (t) { tradePanel.tab = t.dataset.vtab; tradePanel.ask = null; sfx('tap'); renderVendor(); }
@@ -8947,9 +8969,9 @@ function vendorBuy(v, g) {
 function renderVendor(note = '') {
   if (!tradePanel || !tradePanel.vendor) return;
   const v = tradePanel.m, tab = tradePanel.tab, goods = vendorGoods(v), pic = id => `<span class="ti" style="background-image:url(${itemIcon(id)})"></span>`;
-  const tabs = ['shop', 'mission'].map(k => `<button data-vtab="${k}" class="tbuy" style="flex:1;${k === tab ? '' : 'background:#555'}">${k === 'shop' ? 'Shop' : 'Mission'}</button>`).join('');
+  const tabs = ['shop', 'mission'].map(k => `<button data-vtab="${k}" class="tbuy" style="flex:1;${k === tab ? '' : 'background:#555'}">${k === 'shop' ? 'Shop' : 'Mission' + (missionWaiting(v.job) ? ' !' : '')}</button>`).join('');
   let body = '';
-  if (tab === 'mission') body = '<div class="qmsg" style="margin-top:12px">No mission yet. Come back soon!</div>';
+  if (tab === 'mission') body = missionBody(v);
   else if (v.job === 'blacksmith') body = smithBody(pic);
   else if (v.job === 'alchemist' && !powerupsOn) body = '<div class="qmsg" style="margin-top:12px">A grown-up turned power-ups off.</div>';
   else if (tradePanel.ask) {
@@ -9166,6 +9188,563 @@ function puLoad(g) {
   }
   powerupsOn = g.on !== false;
 }
+// ---- Vendor missions: the rules (0.6.114, SPEC-050 part C) ----
+// Four times a day, at midnight, 6 am, noon and 6 pm Toronto time, each vendor family has one new offer for everyone: the
+// same job at every castle of that family, on every device and in every world (lore is the same everywhere). The offer
+// comes from the time window and the family only, never from chance. A taken mission never runs out; an offer not taken
+// is simply replaced. Rewards are fixed by difficulty. Nothing here shows a time, a countdown or a notification.
+const MISSION_HOURS = 6, MISSION_MAX = 3;
+let MISSION_GEMS = { easy: 10, medium: 25, hard: 60 };   // owner settings (part J)
+let MISSION_OFFERS = 1;                                   // offers per family per window (owner setting)
+const MISSION_JOBS = ['tailor', 'dyer', 'blacksmith', 'alchemist'];
+// Mission things exist only for missions: they are held in My missions, never in the bag, and cannot be sold
+const MISSION_THINGS = {
+  moonflower:  { name: 'moonflower', many: 'moonflowers', color: 0xd9c7ff },
+  lost_parcel: { name: 'lost parcel', many: 'lost parcels', color: 0xc8955a },
+  sky_iron:    { name: 'piece of sky iron', many: 'pieces of sky iron', color: 0x9fb6d8 },
+  frost_berry: { name: 'frost berry', many: 'frost berries', color: 0x8fdcff },
+  lantern_cap: { name: 'lantern cap', many: 'lantern caps', color: 0xffc95c },
+  lost_button: { name: 'lost button', many: 'lost buttons', color: 0xff7aa8 },
+  parcel:      { name: 'parcel', many: 'parcels', color: 0xb98a55 },
+};
+const MISSION_FINDS = { tailor: ['lost_button', 'lost_parcel'], dyer: ['moonflower', 'lost_parcel'], blacksmith: ['sky_iron', 'lost_parcel'], alchemist: ['frost_berry', 'lantern_cap', 'lost_parcel'] };
+// What each vendor asks to be brought: [bag item, how many, the words for more than one]
+const MISSION_BRING = {
+  tailor: [['hood_cloth', 2, 'pieces of hood cloth'], ['beast_hide', 2, 'beast hides'], ['goblin_skin', 3, 'goblin skins']],
+  dyer: [['sandstone', 20, 'sandstone'], ['packed_earth', 20, 'packed earth'], ['imp_tail', 2, 'imp tails']],
+  blacksmith: [['stone', 20, 'stone'], ['cobblestone', 20, 'cobblestone'], ['dark_stone', 10, 'dark stone'], ['brute_tooth', 2, 'brute teeth'], ['spike_quill', 3, 'spike quills']],
+  alchemist: [['bone_charm', 2, 'bone charms'], ['goblin_ear', 3, 'goblin ears'], ['imp_horn', 2, 'imp horns']],
+};
+// [kind, difficulty]: easy is Bring or Find close by; medium is Scare away, Riddle of 3 or Find far away; hard is Deliver or Riddle of 5
+const MISSION_KINDS = [['bring', 'easy'], ['find', 'easy'], ['find', 'medium'], ['scare', 'medium'], ['riddle', 'medium'], ['deliver', 'hard'], ['riddle', 'hard']];
+const MISSION_LINES = {
+  tailor: { bring: 'Could you bring me {count} {item}? My needle is hungry for work.', find: 'A {item} rolled far from my stall. Can you find it?',
+    scare: 'A monster by the road is holding my {item}. Shoo it off kindly?', riddle: '{keeper} is keeping a {item} for me. Answer well to bring it home.',
+    deliver: 'Please take this {item} to my cousin, the Tailor at another castle.', thanks: 'Thank you! Every stitch holds tight now. Here are your gems.' },
+  dyer: { bring: 'My pots are pale! Please bring me {count} {item}.', find: 'A {item} is glowing far away. Find it, and my colours will sing!',
+    scare: 'A grumpy monster is hugging my {item}. Can you scare it off?', riddle: '{keeper} has my {item}. Clever answers will win it back!',
+    deliver: 'This {item} is for my cousin, the Dyer at another castle. Will you go?', thanks: 'Wonderful! Look how bright my colours shine. Thank you!' },
+  blacksmith: { bring: 'Clang! My forge needs {count} {item}. Can you help?', find: "There's a {item} out in the wild. Bring it to my anvil?",
+    scare: 'A monster near the road found my {item}. Send it home, gently?', riddle: "{keeper} guards a {item} for me. Think hard, and it's yours.",
+    deliver: 'Take this {item} to my cousin, the Blacksmith at another castle, please.', thanks: 'Clang-clang! That rings true. Thank you, friend.' },
+  alchemist: { bring: 'Bubble, bubble! I need {count} {item}. Will you bring them?', find: 'Somewhere out there, a {item} is waiting. Please find it for me!',
+    scare: "A monster has my {item} and won't let go. Can you help?", riddle: '{keeper} is keeping a {item}. Answer well and bring it back!',
+    deliver: 'Carry this {item} to my cousin, the Alchemist at another castle?', thanks: 'Fizz-pop! My potion is perfect now. Thank you!' },
+};
+const MISSION_COUSIN = 'A parcel from my cousin! Thank you for carrying it so far.';
+const MISSION_STALL_RIDDLE = 'Answer my riddle and it is yours.';
+// The Askers: the same three in every world
+const ASKERS = {
+  tilla: { name: 'Tilla', full: 'Tilla the Riddle Owl', wait: "Hoo! I'm waiting for a friend.", done: 'Hoo-ray! Take it home, wise one.',
+    lead: ['Hoo! Open your ears, clever friend. Here comes a riddle.', 'Hoo-hoo! Think slowly. The trees are in no hurry.', "A question is a little door. Let's open it.",
+      'Hoo! Every right answer makes the forest hum.', 'Take your time. I can wait all night.', 'Last one, clever friend. Hoo! You can do this.'] },
+  stan: { name: 'Stan', full: 'Stan the Stone Troll', wait: "Ho ho! I'm waiting for a friend.", done: 'Ho ho! Off you go. Mind the moss!',
+    lead: ['Ho ho! My bridge loves a riddle. Here is one.', 'Slow and steady, like a stone. Try this one.', 'Every stone in my bridge is a question. Lift this one!',
+      'Hmm-mmm. My moss grows greener when you think.', 'Ho ho! Listen. My bridge hums when you get it right.', 'One more stone, and the treasure is yours. Ho ho!'] },
+  nell: { name: 'Nell', full: 'Nell the Sand Cat', wait: "Purr. I'm waiting for a friend.", done: "Purr. It's yours. Walk softly on the sand.",
+    lead: ['Purr. Sit in the warm sand. A riddle for you.', "Mrrow! My whiskers say you're clever. Show me.", 'Soft paws, quick thinking. Try this one.',
+      'The dunes are listening. What is your answer?', 'Purr-purr. Shade, a riddle and a friend. Perfect.', 'Mrrow! One more, then the treasure is yours.'] },
+};
+// A number from 0 to 1 from a piece of text: the same on every device
+function mhash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000003) / 1000003; }
+// The window of the day in Toronto (America/Toronto, with daylight saving): "2026-11-29#2" is noon to 6 pm on 29 Nov
+function missionWindow(ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return p.year + '-' + p.month + '-' + p.day + '#' + Math.floor(Number(p.hour) % 24 / MISSION_HOURS);
+}
+// The offer of one vendor family in one window (i: which offer, when the owner allows more than one)
+function missionOffer(win, job, i = 0) {
+  const h = k => mhash(win + '|' + job + '|' + i + '|' + k);
+  const [kind, diff] = MISSION_KINDS[Math.floor(h('kind') * MISSION_KINDS.length)];
+  const o = { key: win + ':' + job + (i ? ':' + i : ''), job, kind, diff, gems: MISSION_GEMS[diff], count: 1, item: '', many: '', qs: 0 };
+  if (kind === 'bring') { const b = MISSION_BRING[job][Math.floor(h('item') * MISSION_BRING[job].length)]; o.item = b[0]; o.count = b[1]; o.many = b[2]; }
+  else if (kind === 'deliver') o.item = 'parcel';
+  else o.item = MISSION_FINDS[job][Math.floor(h('item') * MISSION_FINDS[job].length)];
+  if (kind === 'riddle') o.qs = diff === 'hard' ? 5 : 3;
+  return o;
+}
+// The words for the mission's thing: plural when more than one
+function missionItemWords(o) {
+  if (MISSION_THINGS[o.item]) return o.count > 1 ? MISSION_THINGS[o.item].many : MISSION_THINGS[o.item].name;
+  return o.many;   // bag items are always asked for more than one at a time
+}
+// The vendor's line for an offer. keeper: 'tilla', 'stan', 'nell', or '' when the vendor asks the riddle at the stall
+function missionLine(o, keeper = '') {
+  if (o.kind === 'riddle' && !keeper) return MISSION_STALL_RIDDLE;
+  return MISSION_LINES[o.job][o.kind].replace('{count}', o.count).replace('{item}', missionItemWords(o)).replace('{keeper}', keeper ? ASKERS[keeper].name : '');
+}
+// The Asker's lead-in line before question i of n: line 1 opens, line 6 comes before the last, lines 2 to 5 in between
+function riddleLead(keeper, i, n) {
+  if (!keeper) return MISSION_STALL_RIDDLE;
+  const L = ASKERS[keeper].lead;
+  if (i === 0) return L[0];
+  if (i === n - 1) return L[5];
+  return L[1 + (i - 1) % 4];
+}
+// '' when this offer can be taken now, otherwise why not (st: { taken: [...], done: [keys] })
+function missionTakeWhy(st, o) {
+  if (st.done.includes(o.key)) return 'done';
+  if (st.taken.some(t => t.key === o.key)) return 'taken';
+  if (st.taken.some(t => t.job === o.job)) return 'one per vendor';
+  if (st.taken.length >= MISSION_MAX) return 'full';
+  return '';
+}
+// ---- Vendor missions: in the world (0.6.114, SPEC-050 part C) ----
+// A taken mission keeps where it is: the glowing thing to find (60 to 90 blocks from the castle, or 110 to 150 for a far
+// one), the monster near a road that holds the thing, the Asker (Tilla in forests and grassland, Stan beside a bridge,
+// Nell in the desert) or the castle a parcel goes to. These are worked out from the mission and the castle, so they never
+// move. The thing, the Asker and the marked monster are drawn on this child's device; in a shared world the Askers and the
+// marked monsters are sent with the child's presence (`mk`: kind and place only), so the others see them too but cannot
+// open the riddle or get the thing. Each child's missions, riddles and things are their own, kept with the saved game.
+var missions = { taken: [], done: [], n: 0, win: '' };
+const missionObjs = new Map();    // 'key:what' -> { m, what, group, x, y, z, mtap }
+const missionMirrors = new Map(); // other players' Askers and marked monsters
+let missionT = 0, missionArrowEl = null;
+const missionFwd = new THREE.Vector3();
+function missionNow() {
+  const w = missionWindow(trustedNow());
+  if (clockAhead() && missions.win) return missions.win;   // a device clock moved ahead offline: wait (part K)
+  missions.win = w;
+  return w;
+}
+const missionOn = job => !!VENDOR_BUILT[job];
+// The open offer of a vendor family for this child, or null (taken, done, or none left in this window)
+function vendorOffer(job) {
+  if (!missionOn(job)) return null;
+  const w = missionNow();
+  for (let i = 0; i < MISSION_OFFERS; i++) { const o = missionOffer(w, job, i); if (!missions.done.includes(o.key) && !missions.taken.some(t => t.key === o.key)) return o; }
+  return null;
+}
+const missionOf = job => missions.taken.find(t => t.job === job) || null;
+const missionWaiting = job => !!vendorOffer(job) && !missionOf(job);
+// Who asks the riddle near this castle: Nell in the desert, Stan beside a bridge on one of its roads, Tilla in forests
+// and grassland; elsewhere the vendor asks it at the stall ('')
+function missionRoad(c) {
+  const id = castleId(c), e = castleNetwork().edges.find(x => castleId(x.from) === id || castleId(x.to) === id);
+  return e ? { e, S: roadPlan(e), mine: castleId(e.from) === id } : null;
+}
+function missionKeeper(c, key) {
+  const [mx, mz] = castleMid(c), b = BIOMES[biomeIndexAt(Math.floor(mx), Math.floor(mz))].name;
+  if (b === 'desert') return 'nell';
+  const R = missionRoad(c), bridge = R && R.S.bridge.some(Boolean);
+  const green = b === 'forest' || b === 'grassland' || b === 'savanna' || b === 'rainforest' || b === 'taiga';
+  if (bridge && (!green || mhash(key + 'keeper') < 0.5)) return 'stan';
+  return green ? 'tilla' : '';
+}
+// Where a taken mission happens, from the castle it was taken at
+function missionPlace(m, c) {
+  const [mx, mz] = castleMid(c), a = mhash(m.key + 'ang') * Math.PI * 2;
+  if (m.kind === 'find') { const d = m.diff === 'medium' ? 110 + 40 * mhash(m.key + 'd') : 60 + 30 * mhash(m.key + 'd'); return [mx + Math.cos(a) * d, mz + Math.sin(a) * d]; }
+  const R = missionRoad(c);
+  const side = (j, off) => { const S = R.S, k = Math.max(0, Math.min(S.n - 2, j)), dx = S.x[k + 1] - S.x[k], dz = S.z[k + 1] - S.z[k], L = Math.hypot(dx, dz) || 1; return [S.x[k] - dz / L * off, S.z[k] + dx / L * off]; };
+  if (m.kind === 'scare') {
+    if (!R) return [mx + Math.cos(a) * 45, mz + Math.sin(a) * 45];
+    const j = R.mine ? Math.min(R.S.n - 2, 40) : Math.max(0, R.S.n - 42);
+    return side(j, 4);
+  }
+  if (m.kind === 'riddle') {
+    if (m.keeper === 'stan' && R) {
+      const S = R.S, order = [...Array(S.n).keys()]; if (!R.mine) order.reverse();
+      const i = order.find(k => S.bridge[k]);
+      if (i !== undefined) return side(R.mine ? i - 4 : i + 4, 3.5);
+    }
+    const d = 25 + 10 * mhash(m.key + 'd');
+    return [mx + Math.cos(a) * d, mz + Math.sin(a) * d];
+  }
+  if (m.kind === 'deliver') {   // the cousin at the castle at the other end of a road from here (or the nearest other castle)
+    if (R) { const o = R.mine ? R.e.to : R.e.from, [ox, oz] = castleMid(o); m.to = castleId(o); return [ox, oz]; }
+    const far = castlesIn(Math.floor(mx - 900), Math.floor(mz - 900), Math.ceil(mx + 900), Math.ceil(mz + 900)).filter(o => castleId(o) !== castleId(c));
+    far.sort((p, q) => Math.hypot(castleMid(p)[0] - mx, castleMid(p)[1] - mz) - Math.hypot(castleMid(q)[0] - mx, castleMid(q)[1] - mz));
+    if (far.length) { m.to = castleId(far[0]); return castleMid(far[0]); }
+    return null;
+  }
+  return null;
+}
+function takeMission(v) {
+  const o = vendorOffer(v.job);
+  if (!o) return 'No mission right now. Come back soon!';
+  const why = missionTakeWhy(missions, o);
+  if (why === 'full') return 'You have ' + MISSION_MAX + ' missions already. Finish one first.';
+  if (why) return '';
+  const m = { ...o, from: castleId(v.c), keeper: o.kind === 'riddle' ? missionKeeper(v.c, o.key) : '', got: false, dropped: false, r: null, at: null, to: null };
+  if (!(m.kind === 'riddle' && !m.keeper) && m.kind !== 'bring') m.at = missionPlace(m, v.c);
+  if (m.kind === 'deliver' && !m.at) return 'There is no other castle near enough for a parcel.';
+  if (m.kind === 'riddle' && m.keeper === 'stan' && !missionRoad(v.c)) m.keeper = 'tilla';
+  missions.taken.push(m);
+  logEvent('mission_taken', m.job + ' ' + m.kind + ' ' + m.diff);
+  sfx('gem');
+  addNote(m.kind === 'riddle' && m.keeper ? ASKERS[m.keeper].full + ' is waiting for you. Follow the arrow.' : m.kind === 'bring' ? 'Mission taken! It is in My missions in your bag.' : 'Mission taken! Follow the arrow.');
+  saveGame();
+  return 'Thank you! It is in My missions now.';
+}
+// Ready to hand over to this vendor?
+function missionReady(m, v) {
+  if (!v || v.job !== m.job) return false;
+  if (m.kind === 'bring') return (inv[m.item] || 0) >= m.count;
+  if (m.kind === 'deliver') return castleId(v.c) !== m.from;
+  return m.got;
+}
+function missionGiveBack(m) {
+  missions.taken = missions.taken.filter(t => t !== m);   // its things go with it; nothing else changes
+  dropMissionObjs(m.key);
+  logEvent('mission_given_back', m.job + ' ' + m.kind);
+  sfx('close'); saveGame(); renderUI();
+}
+async function handOver(m, v) {
+  if (!missionReady(m, v)) return '';
+  missions.taken = missions.taken.filter(t => t !== m);
+  missions.done.push(m.key); if (missions.done.length > 60) missions.done.shift();
+  missions.n++;
+  if (m.kind === 'bring') { inv[m.item] -= m.count; if (inv[m.item] <= 0) delete inv[m.item]; }
+  dropMissionObjs(m.key);
+  saveGame();
+  const given = await grantOnce('mission:' + m.key, m.gems, 'mission:' + m.job);   // given once, also from a cloud save
+  sfx('gem'); fxSparkle(px, py + 1.2, pz);
+  if (given) addNote('Mission done! The ' + VENDOR_NAMES[m.job] + ' gave you ' + m.gems + ' gems.');
+  logEvent('mission_done', m.job + ' ' + m.kind + ' ' + m.diff);
+  saveGame(); renderUI();
+  return (m.kind === 'deliver' ? MISSION_COUSIN + ' ' : '') + MISSION_LINES[m.job].thanks;
+}
+// What a taken mission still needs, in words (My missions and the Mission tab)
+function missionProgress(m) {
+  const t = MISSION_THINGS[m.item], thing = t ? t.name : '';
+  if (m.kind === 'bring') return Math.min(inv[m.item] || 0, m.count) + ' of ' + m.count + ' ' + m.many;
+  if (m.kind === 'deliver') return 'Take the parcel to the ' + VENDOR_NAMES[m.job] + ' at another castle.';
+  if (m.got) return 'You have the ' + thing + '. Take it to the ' + VENDOR_NAMES[m.job] + '.';
+  if (m.kind === 'find') return 'Find the glowing ' + thing + '. Follow the arrow.';
+  if (m.kind === 'scare') return m.dropped ? 'Pick up the ' + thing + '.' : 'A monster with a "!" near the road has it. Tap it to shoo it away.';
+  if (!m.keeper) return 'The ' + VENDOR_NAMES[m.job] + ' asks you a riddle at the stall.';
+  const done = m.r ? m.r.i : 0;
+  return 'Answer ' + ASKERS[m.keeper].name + "'s riddle" + (done ? ' (' + done + ' of ' + m.qs + ' done)' : '') + '.';
+}
+const missionThingName = m => (MISSION_THINGS[m.item] || {}).name || '';
+// The Mission tab of a vendor
+function missionBody(v) {
+  if (!missionOn(v.job)) return '<div class="qmsg" style="margin-top:12px">No mission yet. Come back soon!</div>';
+  const m = missionOf(v.job);
+  if (m) {
+    const ready = missionReady(m, v), stall = m.kind === 'riddle' && !m.keeper && !m.got;
+    return `<div class="trow" style="flex-wrap:wrap"><div class="tside" style="flex:1 1 100%">${esc(missionLine(m, m.keeper))}</div>` +
+      `<div style="flex:1 1 100%;font-size:14px;opacity:.9">${esc(missionProgress(m))} Reward: ${m.gems} gems.</div>` +
+      (stall ? '<button class="tbuy" data-mriddle="1">Answer the riddle</button>' : `<button class="tbuy${ready ? '' : ' off'}" data-mhand="1"${ready ? '' : ' disabled'}>Hand over</button>`) +
+      '<button class="tsave" data-mback="1">Give back</button></div>';
+  }
+  const o = vendorOffer(v.job);
+  if (!o) return '<div class="qmsg" style="margin-top:12px">Thank you for your help! Come back soon for a new job.</div>';
+  const keeper = o.kind === 'riddle' ? missionKeeper(v.c, o.key) : '';
+  return `<div class="trow" style="flex-wrap:wrap"><div class="tside" style="flex:1 1 100%">${esc(missionLine(o, keeper))}</div>` +
+    `<div style="flex:1 1 100%;font-size:14px;opacity:.9">Reward: ${o.gems} gems.</div>` +
+    '<button class="tbuy" data-mtake="1">Take it</button><button class="tbuy" style="background:#555" data-vtab="shop">Not now</button></div>';
+}
+// My missions in the bag: what to do and how far along, with Give back
+function myMissionsHtml() {
+  if (!missions.taken.length) return '';
+  return '<div class="title" style="margin-top:10px">My missions</div>' + missions.taken.map((m, i) =>
+    `<div class="row" style="flex-wrap:wrap;gap:6px"><b>${VENDOR_NAMES[m.job]}</b><span style="font-size:14px;flex:1 1 60%">${esc(missionProgress(m))}</span><span class="drop" data-mback="${i}">Give back</span></div>`).join('');
+}
+// ---- The Askers and the mission things, made in code ----
+function askerTag(text) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+  const g = cv.getContext('2d');
+  g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 6; g.strokeStyle = '#1d2440'; g.fillStyle = '#fff';
+  g.strokeText(text, 128, 34); g.fillText(text, 128, 34);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false })); sp.scale.set(2.2, 0.55, 1);
+  return sp;
+}
+function bangSprite() {
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#ffd43b'; g.strokeStyle = '#1d2440'; g.lineWidth = 5; g.beginPath(); g.arc(32, 32, 27, 0, Math.PI * 2); g.fill(); g.stroke();
+  g.fillStyle = '#1d2440'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 32, 35);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false })); sp.scale.set(0.7, 0.7, 1);
+  return sp;
+}
+function askerModel(kind) {
+  const g = new THREE.Group(), mat = c => new THREE.MeshLambertMaterial({ color: c });
+  const ball = (r, c, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
+  const cone = (r, h, c, x, y, z, rz = 0, rx = 0) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mat(c)); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); g.add(m); return m; };
+  const eye = (x, y, z, r, iris) => { ball(r, 0xffffff, x, y, z); ball(r * 0.62, iris, x, y, z + r * 0.45); ball(r * 0.3, 0x111111, x, y, z + r * 0.7); };
+  const tufts = [];
+  if (kind === 'tilla') {   // a soft brown round owl with cream speckles, big amber eyes and ear tufts, on a stump
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.5, 12), mat(0x7a5232)); st.position.y = 0.25; g.add(st);
+    ball(0.42, 0x8a5a36, 0, 0.88, 0, 1, 1.1, 0.95); ball(0.3, 0xf1e2c4, 0, 0.8, 0.2, 1, 1.05, 0.6);
+    for (let i = 0; i < 6; i++) ball(0.035, 0xfff4dc, -0.15 + (i % 3) * 0.15, 0.7 + Math.floor(i / 3) * 0.16, 0.37);
+    eye(-0.15, 1.02, 0.3, 0.12, 0xf0a030); eye(0.15, 1.02, 0.3, 0.12, 0xf0a030);
+    cone(0.05, 0.12, 0xe8a23a, 0, 0.92, 0.42, 0, Math.PI / 2);
+    for (const sx of [-1, 1]) tufts.push(cone(0.07, 0.24, 0x6b4423, sx * 0.24, 1.32, 0, -sx * 0.35));
+  } else if (kind === 'stan') {   // a grey-green rounded boulder with moss, pebble eyes, a wide smile and one small fern
+    ball(0.7, 0x7d8a76, 0, 0.62, 0, 1.05, 0.9, 0.95); ball(0.55, 0x4f8a3a, 0, 1.12, -0.05, 1.1, 0.35, 1);
+    ball(0.09, 0x2b2b2b, -0.22, 0.85, 0.6); ball(0.09, 0x2b2b2b, 0.22, 0.85, 0.6);
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 6, 16, Math.PI), mat(0x3b3b3b)); smile.position.set(0, 0.6, 0.62); smile.rotation.z = Math.PI; g.add(smile);
+    for (let i = 0; i < 3; i++) cone(0.05, 0.35, 0x3f9a3a, 0.25 + (i - 1) * 0.08, 1.4, -0.1, (i - 1) * 0.4);
+  } else {   // a small sand-coloured cat with very big ears and a ringed tail
+    ball(0.28, 0xd9b77e, 0, 0.32, 0, 1, 0.9, 1.5); ball(0.24, 0xe0c08a, 0, 0.66, 0.36);
+    for (const sx of [-1, 1]) tufts.push(cone(0.11, 0.32, 0xd2a86a, sx * 0.13, 0.95, 0.34, -sx * 0.25));
+    eye(-0.09, 0.7, 0.55, 0.06, 0x6fbf4a); eye(0.09, 0.7, 0.55, 0.06, 0x6fbf4a);
+    for (let i = 0; i < 5; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 8), mat(i % 2 ? 0x8a6a3a : 0xe0c08a)); t.position.set(0, 0.25 + i * 0.03, -0.42 - i * 0.11); t.rotation.x = 1.2; g.add(t); }
+    for (const [x, z] of [[-0.14, 0.25], [0.14, 0.25], [-0.14, -0.25], [0.14, -0.25]]) ball(0.07, 0xd9b77e, x, 0.06, z);
+  }
+  const tag = askerTag(ASKERS[kind].name); tag.position.y = kind === 'stan' ? 1.95 : 1.75; g.add(tag);
+  g.userData.tufts = tufts;
+  return g;
+}
+function thingModel(item) {
+  const g = new THREE.Group(), col = (MISSION_THINGS[item] || { color: 0xffffff }).color;
+  const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 0), new THREE.MeshBasicMaterial({ color: col })); m.position.y = 0.6; g.add(m);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 6, 8, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.22, depthWrite: false }));
+  beam.position.y = 3.3; g.add(beam);
+  g.userData.spin = m;
+  return g;
+}
+// The top of dry ground at (x, z), or -1 while that land is not loaded (things never stand in water)
+function missionGround(x, z) {
+  if (!chunks.has(ckey(Math.floor(x / CS), Math.floor(z / CS)))) return -1;
+  for (let y = H - 1; y > 0; y--) { const t = get(x, y, z); if (t === T.AIR) continue; return t === T.WATER ? -2 : y + 1; }
+  return -1;
+}
+// A dry place at or near (x, z), worked out once and kept with the mission
+function missionSpot(m) {
+  if (m.y) return true;
+  const [x0, z0] = m.at;
+  for (let r = 0; r <= 12; r++) for (let k = 0; k < Math.max(1, r * 6); k++) {
+    const a = k / Math.max(1, r * 6) * Math.PI * 2, x = Math.floor(x0 + Math.cos(a) * r), z = Math.floor(z0 + Math.sin(a) * r), y = missionGround(x, z);
+    if (y === -1) return false;
+    if (y > 0 && !castleCovers(x, z, 1)) { m.at = [x + 0.5, z + 0.5]; m.y = y; return true; }
+  }
+  m.at = [x0 + 13, z0]; return false;   // all water here: look a little further along next time
+}
+function dropMissionObjs(key) { for (const [k, o] of missionObjs) if (o.m.key === key) { scene.remove(o.group); missionObjs.delete(k); } }
+// What this child's mission shows in the world now: 'thing', 'asker', 'shoo' or nothing
+function missionShows(m) {
+  if (!m.at || m.got || m.kind === 'bring' || m.kind === 'deliver') return '';
+  if (m.kind === 'find' || (m.kind === 'scare' && m.dropped)) return 'thing';
+  if (m.kind === 'scare') return 'shoo';
+  if (m.kind === 'riddle' && m.keeper) return 'asker';
+  return '';
+}
+const SHOO_KIND = m => ENEMY_LIST[Math.floor(mhash(m.key + 'shoo') * ENEMY_LIST.length)];
+function missionObjFor(m, what) {
+  const k = m.key + ':' + what;
+  let o = missionObjs.get(k);
+  if (o) return o;
+  if (!missionSpot(m)) return null;
+  const group = what === 'thing' ? thingModel(m.item) : what === 'asker' ? askerModel(m.keeper) : enemyModel(SHOO_KIND(m), 'ms' + m.key);
+  if (what === 'shoo') { const b = bangSprite(); b.position.y = 2.2 / (ENEMY_KINDS[SHOO_KIND(m)].scale || 1); group.add(b); }
+  group.position.set(m.at[0], m.y, m.at[1]);
+  scene.add(group);
+  o = { m, what, group, x: m.at[0], y: m.y, z: m.at[1], mtap: true, ph: mhash(k) * 6 };
+  missionObjs.set(k, o);
+  return o;
+}
+function updateMissions(dt) {
+  missionT -= dt;
+  if (missionT <= 0) {
+    missionT = 0.5;
+    const want = new Set();
+    for (const m of missions.taken) {
+      const what = missionShows(m);
+      if (!what || Math.hypot(m.at[0] - px, m.at[1] - pz) > 110) continue;
+      const o = missionObjFor(m, what);
+      if (o) want.add(m.key + ':' + what);
+    }
+    for (const [k, o] of missionObjs) if (!want.has(k)) { scene.remove(o.group); missionObjs.delete(k); }
+    updateMissionMirrors();
+  }
+  for (const o of missionObjs.values()) {
+    o.ph += dt;
+    if (o.what === 'thing') {
+      o.group.userData.spin.rotation.y += dt * 1.5; o.group.userData.spin.position.y = 0.6 + Math.sin(o.ph * 2) * 0.12;
+      if (Math.hypot(o.x - px, o.z - pz) < 1.4 && Math.abs(o.y - py) < 2.5) {   // walking onto it picks it up
+        o.m.got = true; scene.remove(o.group); missionObjs.delete(o.m.key + ':thing');
+        sfx('gem'); fxSparkle(o.x, o.y + 0.8, o.z);
+        addNote('You found the ' + missionThingName(o.m) + '! Take it to the ' + VENDOR_NAMES[o.m.job] + '.');
+        saveGame(); renderUI();
+      }
+    } else if (o.what === 'asker') askerPose(o, dt);
+    else { o.group.lookAt(px, o.y, pz); monsterAnim({ group: o.group, hp: 1, x: o.x, z: o.z }, false, 0, dt); }
+  }
+  for (const o of missionMirrors.values()) { if (o.what === 'asker') askerPose(o, dt); else monsterAnim({ group: o.group, hp: 1, x: o.x, z: o.z }, false, 0, dt); }
+  missionArrow();
+}
+// The Askers wave when a child is near: Tilla's ear tufts and Nell's ears lift; Stan rocks a little
+function askerPose(o, dt) {
+  const near = Math.hypot(o.x - px, o.z - pz) < 8;
+  o.group.rotation.y = Math.atan2(px - o.x, pz - o.z);
+  o.group.position.y = o.y + (near ? Math.abs(Math.sin(o.ph * 3)) * 0.08 : 0);
+  for (const t of o.group.userData.tufts) t.scale.y = near ? 1.3 : 1;
+}
+// Other players' Askers and marked monsters (from their presence): seen by everyone, opened only by their own child
+function updateMissionMirrors() {
+  const st = channel && channelJoined ? channel.presenceState() : {}, seen = new Set();
+  for (const [key, o] of others) {
+    if (o.hidden) continue;
+    const metas = st[key], mk = metas && metas[metas.length - 1] && metas[metas.length - 1].mk;
+    if (!Array.isArray(mk)) continue;
+    mk.slice(0, MISSION_MAX).forEach((e, i) => {
+      if (!Array.isArray(e) || e.length < 4 || ![1, 2, 3].every(j => Number.isFinite(e[j]))) return;
+      const what = ASKERS[e[0]] ? 'asker' : ENEMY_KINDS[e[0]] ? 'shoo' : '';
+      if (!what || Math.hypot(e[1] - px, e[3] - pz) > 110) return;
+      if ([...missionObjs.values()].some(o => o.what === what && Math.hypot(o.x - e[1], o.z - e[3]) < 1.5)) return;   // this child's own one is there already
+      const k = key + ':' + i + ':' + e[0];
+      seen.add(k);
+      if (missionMirrors.has(k)) return;
+      const group = what === 'asker' ? askerModel(e[0]) : enemyModel(e[0], 'mm' + k);
+      if (what === 'shoo') { const b = bangSprite(); b.position.y = 2.2 / (ENEMY_KINDS[e[0]].scale || 1); group.add(b); }
+      group.position.set(e[1], e[2], e[3]); scene.add(group);
+      missionMirrors.set(k, { what, kind: e[0], group, x: e[1], y: e[2], z: e[3], mtap: true, mirror: true, ph: 0 });
+    });
+  }
+  for (const [k, o] of missionMirrors) if (!seen.has(k)) { scene.remove(o.group); missionMirrors.delete(k); }
+}
+// For presence (`mk`): this child's Askers and marked monsters that are out in the world, kind and place only
+const missionMarks = () => [...missionObjs.values()].filter(o => o.what !== 'thing').map(o => [o.what === 'asker' ? o.m.keeper : SHOO_KIND(o.m), Math.round(o.x * 10) / 10, Math.round(o.y * 10) / 10, Math.round(o.z * 10) / 10]);
+// A tap on an Asker or a marked monster (from merchantAt)
+function tapMissionObj(o) {
+  if (Math.hypot(o.x - px, o.z - pz) > MERCH_REACH) { say('Walk closer.', 1500); return; }
+  if (o.mirror) { say(o.what === 'asker' ? ASKERS[o.kind].wait : 'It is holding something for a friend.', 2500); return; }
+  if (o.what === 'asker') { openRiddle(o.m); return; }
+  if (o.what === 'shoo') {   // shooed away: it runs off and drops the thing, for this child only
+    o.m.dropped = true;
+    scene.remove(o.group); missionObjs.delete(o.m.key + ':shoo');
+    fxSparkle(o.x, o.y + 1, o.z); sfx('hit');
+    addNote('Shoo! The monster ran off and dropped the ' + missionThingName(o.m) + '.');
+    saveGame();
+  }
+}
+// The arrow at the edge of the screen: points to the nearest place a taken mission needs (and the map shows it too)
+function missionTargets() {
+  const out = [];
+  for (const m of missions.taken) {
+    if (m.kind === 'deliver' && m.at) out.push(m.at);
+    else if (missionShows(m) && m.at) out.push(m.at);
+  }
+  return out;
+}
+function missionArrow() {
+  if (!missionArrowEl) {
+    missionArrowEl = document.createElement('div');
+    missionArrowEl.id = 'missionArrow';
+    missionArrowEl.style.cssText = 'position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:8;pointer-events:none;display:none;filter:drop-shadow(0 0 3px #000)';
+    missionArrowEl.innerHTML = '<svg viewBox="0 0 24 24" width="44" height="44"><polygon points="12,2 22,20 12,15 2,20" fill="#ffd43b" stroke="#1d2440" stroke-width="1.5"/></svg>';
+    document.body.appendChild(missionArrowEl);
+  }
+  const ts = missionTargets();
+  let best = null;
+  for (const t of ts) { const d = Math.hypot(t[0] - px, t[1] - pz); if (!best || d < best.d) best = { t, d }; }
+  if (!best || best.d < 6 || anyPanelOpen()) { missionArrowEl.style.display = 'none'; return; }
+  const fwd = camera.getWorldDirection(missionFwd);
+  const ang = Math.atan2(best.t[0] - px, best.t[1] - pz) - Math.atan2(fwd.x, fwd.z);   // 0 is straight ahead
+  const rx = innerWidth / 2 - 40, ry = innerHeight / 2 - 60;
+  missionArrowEl.style.display = 'block';
+  missionArrowEl.style.left = (innerWidth / 2 - Math.sin(ang) * rx) + 'px';
+  missionArrowEl.style.top = (innerHeight / 2 - Math.cos(ang) * ry) + 'px';
+  missionArrowEl.style.transform = `rotate(${-ang}rad)`;
+}
+// ---- The riddle: 3 or 5 questions from the child's own learning level, maths and words in turn, tap answers only ----
+// No timer, no gems lost on a wrong answer, a picture hint after 2 wrong tries, Another question works. Riddle answers
+// never change the learning level (only Quiz friends do). "Not now" keeps the riddle where it was.
+function riddleQuestion(i) {
+  return i % 2 === 0 ? makeQuestion(quizPick(Math.random, QUIZ_MATH_ROWS[quizRowOf(quizLevels.math.use)]), Math.random, quizLevels.math.use)
+    : makeQuestion('word', Math.random, quizLevels.words.use, quizBand()[0]);
+}
+function openRiddle(m) {
+  if (tradePanel || anyPanelOpen() || m.got) return;
+  if (!m.r) m.r = { i: 0 };
+  const R = m.r;
+  R.q = riddleQuestion(R.i); R.wrong = 0; R.spell = []; R.fixed = 0; R.help = 0; R.swaps = 0;
+  const el = document.createElement('div');
+  el.id = 'quizPanel';
+  tradePanel = { riddle: true, m, el };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('.qa'), t = e.target.closest('.qt'), sl = e.target.closest('.qs');
+    if (b) riddleAnswer(+b.dataset.a, b);
+    else if (t) riddleTile(+t.dataset.t);
+    else if (sl) { const j = +sl.dataset.s; if (j >= R.fixed && j < R.spell.length) { R.spell.splice(j, 1); sfx('tap'); renderRiddle(); } }
+    else if (e.target.closest('.qswap')) { if (R.swaps < QUIZ_SWAPS) { R.swaps++; R.q = riddleQuestion(R.i); R.wrong = 0; R.spell = []; R.fixed = 0; R.help = 0; sfx('tap'); renderRiddle(); } }
+    else if (e.target.closest('.qdone')) closeTrade();
+    else if (e.target.closest('.qnot')) closeTrade();
+  });
+  document.body.appendChild(el);
+  paused = true;
+  renderRiddle();
+  sfx('open');
+}
+function renderRiddle(msg = '') {
+  const P = tradePanel;
+  if (!P || !P.riddle) return;
+  const m = P.m, R = m.r, q = R.q, who = m.keeper ? ASKERS[m.keeper].full : VENDOR_NAMES[m.job];
+  if (R.over) {
+    P.el.innerHTML = `<div class="qbox"><div class="qlvl">${esc(who)}</div><div class="qtext">${esc(m.keeper ? ASKERS[m.keeper].done : 'It is yours!')}</div>` +
+      `<div class="qmsg">You have the ${esc(missionThingName(m))}. Take it to the ${VENDOR_NAMES[m.job]}.</div><div class="qend"><button class="qdone">Done</button></div></div>`;
+    return;
+  }
+  const fixedSpell = () => { const out = []; for (let j = 0; j < R.fixed; j++) out.push(q.letters.findIndex((ch, i) => ch === q.word[j] && !out.includes(i))); return out; };
+  if (q.kind === 'word' && R.spell.length < R.fixed) R.spell = fixedSpell();
+  const wrongOnes = q.kind === 'word' ? [] : q.answers.map((_, i) => i).filter(i => i !== q.right), out = R.help >= (q.hint && q.hint.drop ? 1 : 2) ? wrongOnes[0] : -1;
+  P.el.innerHTML = '<div class="qbox">' +
+    `<div class="qlvl">${esc(who)} &middot; ${R.i + 1} of ${m.qs}</div>` +
+    `<div style="font-style:italic;margin:4px 0 8px">${esc(riddleLead(m.keeper, R.i, m.qs))}</div>` +
+    `<div class="qtext">${esc(q.text)}</div>` +
+    (q.kind === 'word' ? `${q.clue ? `<div class="qclue"><img src="${QUIZ_PIC_BASE}${q.clue}.svg" alt="" draggable="false"></div>` : ''}` +
+      `<div class="qslots" style="--n:${q.letters.length}">${q.letters.map((_, j) => `<button class="qs${j < R.fixed ? ' fix' : ''}" data-s="${j}">${R.spell[j] !== undefined ? esc(q.letters[R.spell[j]]) : ''}</button>`).join('')}</div>` +
+      `<div class="qmsg">${esc(msg)}</div><div class="qtiles">${q.letters.map((ch, i) => `<button class="qt${R.spell.includes(i) ? ' used' : ''}" data-t="${i}"${R.spell.includes(i) ? ' disabled' : ''}>${esc(ch)}</button>`).join('')}</div>` :
+      (q.show.length ? `<div class="qshow">${quizShowHtml(q)}</div>` : '') +
+      `<div class="qhint" style="display:${R.help >= 1 && !q.hint.drop ? 'flex' : 'none'}">${R.help >= 1 && !q.hint.drop ? quizHintHtml(q) : ''}</div>` +
+      `<div class="qmsg">${esc(msg)}</div>` +
+      `<div class="qans">${q.answers.map((a, i) => `<button class="qa${i === out ? ' out' : ''}" data-a="${i}"${i === out ? ' disabled' : ''}>${a.label ? `<span>${esc(a.label)}</span>` : ''}${a.shape && a.n ? `<span style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center">${Array.from({ length: a.n }, () => quizPic(a.shape, 13)).join('')}</span>` : a.shape ? quizPic(a.shape, 48) : ''}</button>`).join('')}</div>`) +
+    `<div class="qrow"><button class="qswap"${R.swaps >= QUIZ_SWAPS ? ' disabled' : ''}>Another question</button><button class="qnot" style="margin-top:0;min-width:0">Not now</button></div></div>`;
+}
+function riddleWrong() {
+  const R = tradePanel.m.r;
+  R.wrong++;
+  sfx('tap');
+  if (R.wrong >= QUIZ_HINT_AFTER) { if (R.q.kind === 'word') R.fixed = Math.max(R.fixed, 1); else R.help = Math.max(R.help, 1); }   // the hint comes after 2 wrong tries
+}
+function riddleAnswer(i, btn) {
+  const P = tradePanel;
+  if (!P || !P.riddle) return;
+  const R = P.m.r;
+  if (i !== R.q.right) { riddleWrong(); renderRiddle('Try again'); return; }
+  riddleRight();
+}
+function riddleTile(i) {
+  const P = tradePanel;
+  if (!P || !P.riddle) return;
+  const R = P.m.r, q = R.q;
+  if (q.kind !== 'word' || R.spell.includes(i) || !(i >= 0 && i < q.letters.length)) return;
+  R.spell.push(i); sfx('tap');
+  if (R.spell.length < q.letters.length) { renderRiddle(); return; }
+  if (R.spell.map(k => q.letters[k]).join('') === q.word) { riddleRight(); return; }
+  riddleWrong(); R.spell = []; renderRiddle('Try again');
+}
+function riddleRight() {
+  const m = tradePanel.m, R = m.r;
+  sfx('gem');
+  R.i++;
+  if (R.i >= m.qs) {   // the riddle is done: the thing is the child's
+    R.over = true; m.got = true;
+    dropMissionObjs(m.key);
+    logEvent('mission_riddle', m.job + ' ' + (m.keeper || 'stall') + ' ' + m.qs);
+    saveGame(); renderRiddle(); return;
+  }
+  R.q = riddleQuestion(R.i); R.wrong = 0; R.spell = []; R.fixed = 0; R.help = 0; R.swaps = 0;
+  saveGame();
+  renderRiddle('Well done!');
+}
+// Kept with the saved game: the missions taken (with progress) and the offers finished. Old saves start with none.
+const missionSave = () => ({ taken: missions.taken.map(m => ({ ...m, r: m.r ? { i: m.r.i } : null })), done: missions.done, n: missions.n, win: missions.win });
+function missionLoad(g) {
+  missions = { taken: [], done: [], n: 0, win: '' };
+  if (!g || typeof g !== 'object') return;
+  const ok = m => m && typeof m === 'object' && typeof m.key === 'string' && MISSION_LINES[m.job] && MISSION_LINES[m.job][m.kind] && Number.isInteger(m.gems);
+  missions.taken = Array.isArray(g.taken) ? g.taken.filter(ok).slice(0, MISSION_MAX).map(m => ({ ...m, r: m.r && Number.isInteger(m.r.i) ? { i: m.r.i } : null })) : [];
+  missions.done = Array.isArray(g.done) ? g.done.filter(k => typeof k === 'string').slice(-60) : [];
+  missions.n = Number.isInteger(g.n) && g.n >= 0 ? g.n : 0;
+  missions.win = typeof g.win === 'string' ? g.win : '';
+}
 function closeTrade() {
   if (!tradePanel) return;
   tradePanel.el.remove();
@@ -9175,6 +9754,7 @@ function closeTrade() {
 }
 function tapMerchant(m) {
   if (!m || anyPanelOpen()) return;
+  if (m.mtap) { tapMissionObj(m); return; }
   const p = m.group.position;
   if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say(m.vendor ? 'Walk closer to the ' + VENDOR_NAMES[m.job] + '.' : 'Walk closer to the merchant.', 2000); return; }
   if (m.vendor) openVendor(m); else openTrade(m);
@@ -9195,6 +9775,7 @@ function frame(now) {
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); } catch (e) { logError(e, 'castle life'); }
   try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
+  try { updateMissions(dt); } catch (e) { logError(e, 'missions'); }
   try { updateDragons(dt); } catch (e) { logError(e, 'dragons'); }
   try { updateBirds(dt); } catch (e) { logError(e, 'birds'); }   // 0.6.97 (SPEC-034)
   try { updateFx(dt); } catch (e) { logError(e, 'effects'); }   // 0.6.99 (SPEC-026)
@@ -9216,6 +9797,7 @@ if (saved) {
   puLoad(saved.pu);
   skyLoad(saved.sky);
   sellLoad(saved.sold);
+  missionLoad(saved.ms);
   renderPowerups();
   // Saves from before 0.6.45 kept the pickaxe and sword as counts; they are now the starting gear g1 and g2
   const old = id => saved.gear ? id : (id === 'pick' ? 'g1' : id === 'sword' ? 'g2' : id);
@@ -9292,7 +9874,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.113';
+const VERSION = '0.6.114';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9953,7 +10535,7 @@ function myMeta() {
   // 0.6.81 (SPEC-024): when this device joined (the first one leads), a counter (so a device that goes quiet is noticed),
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
-  return { name: playerName, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() ? tradeMerchant().road.key : null, dr: dragonMode };
+  return { name: playerName, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks() };
 }
 function onPresence() {
   if (!channel) return;
@@ -10505,6 +11087,11 @@ function drawMapDots() {
     g.fillStyle = '#ffd43b'; g.strokeStyle = '#000'; g.lineWidth = 2;
     g.beginPath(); g.arc(p.sx, p.sy, p.edge ? 5 : 7, 0, Math.PI * 2); g.fill(); g.stroke();
     if (!p.edge) { g.fillStyle = '#fff'; g.strokeText(o.name, p.sx, p.sy - 11); g.fillText(o.name, p.sx, p.sy - 11); }
+  }
+  for (const t of missionTargets()) {   // where a taken mission needs the child (SPEC-050 C)
+    const p = mapSpot(t[0], t[1], cx + 0.5, cz + 0.5, MAP_R, S);
+    g.fillStyle = '#ffd43b'; g.strokeStyle = '#1d2440'; g.lineWidth = 2;
+    g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 4 : 9; g.lineTo(p.sx + Math.cos(a) * r, p.sy + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke();
   }
   const me = mapSpot(px, pz, cx + 0.5, cz + 0.5, MAP_R, S);
   g.fillStyle = '#fff'; g.strokeStyle = '#d9473b'; g.lineWidth = 3;
@@ -11281,6 +11868,16 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  // SPEC-050 C (0.6.114): missions, for the tests. A pretend vendor at a castle near the start
+  missions: {
+    vendor: job => { const c = castlesIn(Math.floor(px - 600), Math.floor(pz - 600), Math.ceil(px + 600), Math.ceil(pz + 600)).find(k => k.kind !== 'tower') || towerNearStart(); return { vendor: true, job, c, group: new THREE.Group() }; },
+    take: v => takeMission(v), body: v => missionBody(v), hand: (v, i = 0) => handOver(missions.taken[i], v), back: i => missionGiveBack(missions.taken[i]),
+    state: () => JSON.parse(JSON.stringify(missionSave())), shows: () => missions.taken.map(missionShows), targets: () => missionTargets(), marks: () => missionMarks(),
+    update: dt => updateMissions(dt), objs: () => [...missionObjs.values()].map(o => ({ what: o.what, x: o.x, y: o.y, z: o.z })), tap: i => tapMissionObj([...missionObjs.values()][i]),
+    riddle: i => openRiddle(missions.taken[i]), answer: () => { const R = tradePanel && tradePanel.m.r; if (!R) return false; if (R.q.kind === 'word') { const q = R.q; [...q.word].forEach((ch, j) => { if (j >= R.spell.length) { const k = q.letters.findIndex((c2, t) => c2 === ch && !R.spell.includes(t)); riddleTile(k); } }); } else riddleAnswer(R.q.right); return true; },
+    wrong: () => { const R = tradePanel.m.r; if (R.q.kind === 'word') return false; riddleAnswer((R.q.right + 1) % R.q.answers.length); return R.wrong; },
+    unpause: () => { paused = false; }, set: (i, k, v) => { missions.taken[i][k] = v; }, load: missionLoad, offer: job => vendorOffer(job), forceOffer: (job, kind, diff) => { MISSION_KINDS.splice(0, MISSION_KINDS.length, [kind, diff]); return vendorOffer(job); },
+  },
   // Teacher Mirelo (0.6.103): the built-in talks, for the tests
   teach: { get on() { return teachOn; }, set on(v) { teachOn = !!v; }, setOn: setTeachOn, open: openTeach, close: closeTeach, reply: teachReply, stop: teachStop, lessons: MIRELO_LESSONS, why: MIRELO_WHY, lines: TEACH_LINES, lessonsAt: teachLessonsAt, wordQuestion: teachWordQuestion,
     state: () => teachPanel ? { line: teachPanel.dataset.line, replies: (teachPanel.replies || []).map(r => ({ mean: r.mean, label: r.label, a: r.a })), talk: teach && { subject: teach.subject, level: teach.level, lesson: teach.lesson && teach.lesson.id, kind: teach.lesson && teach.lesson.kind, right: teach.right, replies: teach.replies, tries: teach.tries, ended: teach.ended, q: teach.q && { text: teach.q.text, right: teach.q.right, answers: teach.q.answers.map(a => a.label || a.shape) } }, saved: JSON.parse(JSON.stringify(mir.teach)), inputs: teachPanel.querySelectorAll('input,textarea,select,[contenteditable]').length, flag: !!teachPanel.querySelector('[data-aiflag]'), badge: !!teachPanel.querySelector('.tai') } : null,

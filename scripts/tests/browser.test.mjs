@@ -4547,3 +4547,81 @@ test('Teacher Mirelo (owner\'s preview): the AI greeting, words or maths, a talk
     if (process.env.SHOT) { await page.evaluate(() => { const T = window.gameTest.teach; T.open(); T.reply(1); }); await page.screenshot({ path: '/tmp/ml/talk.png' }); }
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { device: PC, saves: [readyGame()] }));
+
+test('SPEC-050 C missions: take, Bring and Hand over once, riddle at the child\'s level, find and give back, no more than 3', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(async () => {
+      const g = window.gameTest, M = g.missions, out = {};
+      const smith = M.vendor('blacksmith'), alch = M.vendor('alchemist');
+      out.castle = !!smith.c;
+      // Bring: 20 stone for 10 gems, given once
+      M.forceOffer('blacksmith', 'bring', 'easy');
+      out.bodyOffer = M.body(smith);
+      out.take = M.take(smith);
+      out.taken = M.state().taken.length;
+      out.again = M.take(smith);
+      const item = M.state().taken[0].item, need = M.state().taken[0].count;
+      g.setInv('gem', 0); g.setInv(item, need);
+      out.bodyReady = M.body(smith).includes('data-mhand="1">Hand over');
+      out.hand = await M.hand(smith);
+      out.gems = g.inv.gem; out.left = g.inv[item] || 0; out.done = M.state().done.length; out.n = M.state().n;
+      out.offerAfter = M.offer('blacksmith');
+      // Riddle: 3 questions, a wrong answer loses nothing, the thing is got after the last one
+      M.forceOffer('alchemist', 'riddle', 'medium');
+      out.takeRiddle = M.take(alch);
+      const st = M.state().taken[0];
+      out.keeper = st.keeper; out.qs = st.qs;
+      M.unpause(); M.riddle(0);
+      out.panel = !!document.getElementById('quizPanel');
+      out.wrong = M.wrong();
+      out.gemsAfterWrong = g.inv.gem;
+      for (let i = 0; i < 3; i++) M.answer();
+      out.got = M.state().taken[0].got;
+      out.gemsAfterRiddle = g.inv.gem;
+      g.backAction();
+      out.closed = !document.getElementById('quizPanel');
+      out.handRiddle = await M.hand(alch);
+      out.gemsRiddle = g.inv.gem;
+      // Find: a glowing thing in the world; walking onto it is the only way to get it. Give back drops it, nothing lost
+      M.forceOffer('blacksmith', 'find', 'easy');
+      M.load({ taken: [], done: [], n: 0 });
+      out.takeFind = M.take(smith);
+      out.shows = M.shows();
+      out.targets = M.targets().length;
+      M.back(0);
+      out.afterBack = M.state().taken.length;
+      // at most 3, one per vendor
+      M.forceOffer('blacksmith', 'scare', 'medium');
+      M.take(smith); M.take(alch);
+      out.two = M.state().taken.length;
+      out.marks = Array.isArray(M.marks());
+      return out;
+    });
+    assert.ok(r.castle, 'a castle near the start');
+    assert.match(r.bodyOffer, /Reward: 10 gems/);
+    assert.match(r.bodyOffer, /data-mtake="1">Take it/);
+    assert.equal(r.take, 'Thank you! It is in My missions now.');
+    assert.equal(r.taken, 1);
+    assert.equal(r.again, 'No mission right now. Come back soon!');
+    assert.ok(r.bodyReady);
+    assert.match(r.hand, /Clang-clang! That rings true\. Thank you, friend\./);
+    assert.deepEqual([r.gems, r.left, r.done, r.n], [10, 0, 1, 1]);
+    assert.equal(r.offerAfter, null, 'the finished offer is gone until the next window');
+    assert.equal(r.qs, 3);
+    assert.ok(['tilla', 'stan', 'nell', ''].includes(r.keeper));
+    assert.ok(r.panel);
+    assert.equal(r.gemsAfterWrong, 10, 'a wrong answer loses nothing');
+    assert.equal(r.got, true);
+    assert.equal(r.gemsAfterRiddle, 10, 'the riddle itself gives no gems');
+    assert.ok(r.closed);
+    assert.match(r.handRiddle, /Fizz-pop!/);
+    assert.equal(r.gemsRiddle, 35);
+    assert.match(r.takeFind, /Thank you/);
+    assert.deepEqual(r.shows, ['thing']);
+    assert.equal(r.targets, 1);
+    assert.equal(r.afterBack, 0);
+    assert.equal(r.two, 2);
+    assert.ok(r.marks);
+    assert.deepEqual(errors, []);
+  }));

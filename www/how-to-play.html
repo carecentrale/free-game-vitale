@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.113">
+<meta name="guide-version" content="0.6.114">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -40,7 +40,7 @@
 <!-- guide-list -->
 <nav class="side" aria-label="Parts of the guide">
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital, your guide</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
-<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#missions">Missions</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </nav>
@@ -48,7 +48,7 @@
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.113</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.114</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -58,14 +58,14 @@
   "Jump to a part" box from it. Every part (h2 with an id) is in exactly one group, and no group is empty:
   scripts/tests/site-look.test.mjs fails otherwise. A new part goes in the group its spec names.
 Start here: start, vital, mirelo, controls
-Things you do: quickbar, dig, build, gems, bagfull, powers, monsters, gear, magic, powerups, water, world, teleport, saving
+Things you do: quickbar, dig, build, gems, bagfull, powers, monsters, gear, magic, powerups, missions, water, world, teleport, saving
 With others: friends, report, quiz
 Settings and grown-ups: settings, grownups
 -->
   <!-- guide-jump -->
 <details class="jump"><summary>Jump to a part</summary><div>
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital, your guide</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
-<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#missions">Missions</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </div></details>
@@ -303,7 +303,22 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="water">15. Water and swimming</h2>
+  <h2 id="missions">15. Missions</h2>
+  <p>Every vendor has a mission for you. Tap a vendor, open Mission and tap Take it. Bring them blocks, find a glowing treasure, scare away a monster that is holding one, deliver a parcel to a cousin at another castle, or answer a riddle from Tilla the Riddle Owl, Stan the Stone Troll or Nell the Sand Cat. Hand it over for gems. New missions come four times a day, and a mission you took never runs out. You can have three at once.</p>
+  <ul>
+    <li>A "!" on a vendor's sign means a new mission is waiting.</li>
+    <li>Your missions are in your bag, under My missions, with how far along you are. Give back drops one, and nothing is lost.</li>
+    <li>A yellow arrow at the edge of the screen, and a star on the map, show where to go.</li>
+    <li>Easy missions give 10 gems, medium ones 25 and hard ones 60. The reward is shown before you take it.</li>
+    <li>A riddle is 3 questions (5 for a hard one) at your own learning level. A wrong answer loses nothing, and a hint comes after two tries.</li>
+    <li>For now the Blacksmith and the Alchemist have missions. The Tailor and the Dyer will have them when their stalls open.</li>
+    <li>Playing with friends, everyone sees the Askers and the monsters with a "!", but only the child with the mission can answer the riddle or get the treasure.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+  <section class="part">
+  <h2 id="water">16. Water and swimming</h2>
   <ul>
     <li>Water fills the low places: lakes and the sea, with sand on the shore.</li>
     <li>In water you move slower and sink slowly. Hold jump to swim up.</li>
@@ -314,7 +329,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="world">16. The world</h2>
+  <h2 id="world">17. The world</h2>
   <ul>
     <li>The land has different regions: desert, savanna, rainforest, grassland, forest, taiga and tundra. Deserts are sand and the tundra is snow.</li>
     <li>Each region has its own trees and plants, and some have special scenery: cactuses, ice crystals, snowmen and pumpkins. Scenery is decoration; you can walk and dig through it.</li>
@@ -358,7 +373,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="teleport">17. Teleport to the start</h2>
+  <h2 id="teleport">18. Teleport to the start</h2>
   <p>Lost, or far from home? The purple button at the top right takes you back to the place where you started, safely on top of the land.</p>
   <ul>
     <li>The teleport takes 5 minutes to cast. The button counts down, and you can keep playing while you wait.</li>
@@ -368,7 +383,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="saving">18. Saving your game</h2>
+  <h2 id="saving">19. Saving your game</h2>
   <ul>
     <li>The game saves by itself on the device you play on: your character, bag, quick bar, powers, where you are and what you changed in the world.</li>
     <li>When you open the game, tap <em>Load my game</em> to carry on with the game you played last, or open <em>All my saved games</em> to pick another one or delete one, or start a new one. With <em>Load my game by itself</em> on, the game you played last opens straight away.</li>
@@ -380,7 +395,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="friends">19. Playing with friends</h2>
+  <h2 id="friends">20. Playing with friends</h2>
   <p>The first time you play together, read the Playing together card: only play with friends and family you know, keep your world code for them, be kind, and tap Report if something looks wrong.</p>
   <p>If a grown-up has turned off playing together, the game says <em>A grown-up turned off playing together.</em> and you play in your own world.</p>
   <ol>
@@ -397,7 +412,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="report">20. Reporting and hiding</h2>
+  <h2 id="report">21. Reporting and hiding</h2>
   <p>If something looks wrong, rude or scary, you can tell us. Tap the flag on a fun fact, or open Settings in a shared world and tap Report. Choose what it is about and what is wrong. A grown-up will look at it. You can also hide a player: you will not see them for the rest of your visit. If something upset you, tell a grown-up you trust.</p>
   <ol>
     <li>In a shared world, open <em>Settings</em> and tap <em>Report something wrong</em>.</li>
@@ -410,7 +425,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="quiz">21. Quiz friends</h2>
+  <h2 id="quiz">22. Quiz friends</h2>
   <p>Now and then a friendly character walks up to you with a <strong>?</strong> over its head and waves, to ask a maths question or a word to spell. There are three: an owl, a turtle and a small robot. The first friend comes as soon as you start playing, or 20 seconds after <a href="#vital">Vital</a> has left if he came first. After you answer right, the next one comes after about a minute of moving around. If a friend leaves without a right answer, the next one comes 4 to 7 minutes later. Apart from the first one, a friend waits until no monster is close.</p>
   <ul>
     <li>The friend stops two blocks away and waits. It never opens anything by itself.</li>
@@ -434,7 +449,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="settings">22. Settings, sound and quitting</h2>
+  <h2 id="settings">23. Settings, sound and quitting</h2>
   <p>The <em>Settings</em> button is at the top right. In Settings you will find:</p>
   <ul>
     <li>The game's version, and <em>What has changed</em> in each version.</li>
@@ -455,7 +470,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part grown">
-  <h2 id="grownups">23. For grown-ups: parental controls</h2>
+  <h2 id="grownups">24. For grown-ups: parental controls</h2>
   <p>This part is for parents and guardians.</p>
   <h3>What is built in for every child</h3>
   <ul>
