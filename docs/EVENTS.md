@@ -34,6 +34,8 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `mission_riddle` | A mission's riddle is answered to the end (0.6.114, SPEC-050 part C). The questions and answers are never sent | The vendor, who asked it (`tilla`, `stan`, `nell` or `stall`) and how many questions | "Gameplay records" |
 | `look_changed` | A child changes their skin, hair or clothes colour in My looks, at most once a minute for each (0.6.115, SPEC-050 part D) | Which choice: `skin`, `hairC`, `hairS`, `shirt`, `pants`, `shoes` or `belt` | "Gameplay records" |
 | `look_bought` | A child buys a look (0.6.115: a colour from the Dyer, SPEC-050 part D; 0.6.116: a cape, hat, pet or sparkle trail from the Tailor, part G) | The vendor and the look, for example `dyer dye_red` or `tailor hat_fine_1` | "Gameplay records" |
+| `castle_gift` | A child gives gems or blocks to a castle's restoration project (0.6.117, SPEC-050 part H) | The project, `gems` or `blocks`, and how many, for example `bridge gems 50` | "Gameplay records" |
+| `castle_step` | A restoration step is finished, on every device that sees it (0.6.117, SPEC-050 part H) | The project and the step, for example `hall 3` | "Gameplay records" |
 | `safety_reminder` | The Playing together card is shown, the first time a shared world would start on this device, and when OK is tapped (0.6.90, SPEC-039; approved by Nick 24 Nov 2026) | `shown` or `closed` | "Gameplay records" |
 | `dragon_landed` | A dragon lands to eat, at most once a minute (0.6.94, SPEC-033; approved by Nick 24 Nov 2026) | The dragon's kind and what it landed for: `tree`, `rest` or `fish` (0.6.95, SPEC-036), for example `wyvern fish` | "Gameplay records" |
 | `animal_fact` | A child taps a bird and its card opens, at most once a minute (0.6.98, SPEC-037; approved by Nick 24 Nov 2026) | The bird kind, the fact's number (or `none`) and the reading band, for example `penguin 41 band2` | "Gameplay records" |
@@ -66,7 +68,7 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 | Record | When | Fields | Privacy page row |
 |---|---|---|---|
 | `world_create` | A new shared world is made | World code, the world's blocks | "Shared world" |
-| `world_save` | A shared world's changes are saved | World code, the world's blocks, a save stamp | "Shared world" |
+| `world_save` | A shared world's changes are saved | World code, the world's blocks, a save stamp; since 0.6.117 (SPEC-050 part H) also each castle's restoration steps and the gems and blocks given so far (counts only, no player) | "Shared world" |
 | `world_get` | A shared world is opened by its code | World code (read only) | "Shared world" |
 | `report_add` | A child sends a report (0.6.91, SPEC-038). Kept up to the owner's period (12 months to start), then deleted automatically; only the owner's account reads it | Kind, category; for an AI line its number; for a build the world code, place, direction looked and blocks changed nearby; for a player their visit code; this visit code; the time. Nothing typed, no name, no picture | "Reports (since 0.6.91)" |
 | `report_delete_mine` | Delete my data on a device (0.6.92, SPEC-010): deletes the reports that device sent | The keys the server gave that device for its reports. Nothing else | "Reports (since 0.6.91)" |
@@ -106,6 +108,7 @@ Sent over the shared world's live connection to the other devices in that world 
 | `drops` | All things on the ground | "Shared world: game things (since 0.6.81)" |
 | `pick` | Asking to pick a thing up | "Shared world: game things (since 0.6.81)" |
 | `taken` | Who picked a thing up (visit code) | "Shared world: game things (since 0.6.81)" |
+| `give` | A gift to a castle's restoration (0.6.117, SPEC-050 part H): the castle, the project, gems or blocks, how many and the step it was for (no player name) | "Shared world: game things (since 0.6.81)" |
 | `snap` | Things on the ground and the eaten trees, for a device that just joined | "Shared world: game things (since 0.6.81)" |
 | `snapreq` | Asking for a `snap` | "Shared world: game things (since 0.6.81)" |
 | `eat` | A dragon comes down: to eat a tree, to rest, or to catch a fish (0.6.95: a place and a time in the game, what for, how long) | "Shared world: game things (since 0.6.81)" |

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.116 (3D)</title>
+<title>Adventurers of Drenerics v0.6.117 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -583,6 +583,9 @@ function biomeIndexAt(x, z) {
 // dates only, no time of day). It is a stump until the next day, then a young tree, then the same tree as before, and
 // it leaves the list. At most 500: past that, the oldest grows back early.
 const eatenTrees = new Map();   // "x,z" -> { x, z, day, back }
+// Castle restoration (0.6.117, SPEC-050 H): castle id -> { project id -> { step, gems, blocks, all } }; a world's record is
+// read into restPending first and used the first time it is needed (the restoration code comes later in this file)
+var castleRest = new Map(), restPending = null, restRedraw = false;
 const dayNum = (ms = Date.now()) => Math.floor((ms - new Date(ms).getTimezoneOffset() * 60000) / 86400000);
 function eatTreeInWorld(x, z, day) {
   const back = day + 1 + (hash3(x, 61, z, seed + 6201) < 0.5 ? 0 : 1);   // 1 or 2 days, from the seed and the tree's place
@@ -1947,7 +1950,7 @@ function roadPoint(road, s) {
 function initWorld(s, g = GEN_NOW, gap = castleGapNext) {
   seed = s; gen = g; castleGap = gapOk(gap) ? gap : CASTLE_GAP_DEFAULT;
   maker = 3; oldCastles = new Set(); roaded = new Set(); roadNet = null; roadMasks.clear(); upgradedNow = false;   // a new world: land-maker 3 from the start
-  eatenTrees.clear();
+  eatenTrees.clear(); castleRest.clear(); restPending = null;
   chunks.clear(); edited.clear(); touched.clear(); mouthCache.clear(); castleCache.clear(); roadCache.clear(); startTower = undefined; startPlan = null; viewReset = true;
 }
 
@@ -1963,6 +1966,7 @@ function encodeWorld() {
   if (maker >= 3) Object.assign(w, { castleGap, maker: 3, oldCastles: [...oldCastles], roaded: [...edited] });
   if (eatenTrees.size) w.eaten = [...eatenTrees.values()].map(e => [e.x, e.z, e.day, e.back]);   // trees eaten by dragons (0.6.81)
   if (restoredIds.length) w.restored = restoredIds.slice(-200);   // 0.6.91 (SPEC-038)
+  if ((castleRest.size || restPending) && typeof restoreList === 'function') { const r = restoreList(); if (r.length) w.rest = r; }   // castle restoration (0.6.117, SPEC-050 H)
   return w;
 }
 function applyWorld(w) {
@@ -1984,6 +1988,7 @@ function applyWorld(w) {
   }
   upgradeWorld(w);   // land-maker 3 (0.6.81): the list of old-look castles, and roads laid into the changed land once
   if (Array.isArray(w.eaten)) for (const r of w.eaten.slice(0, 500)) if (Array.isArray(r) && r.length === 4 && r.every(Number.isInteger)) eatenTrees.set(r[0] + ',' + r[1], { x: r[0], z: r[1], day: r[2], back: r[3] });
+  restPending = Array.isArray(w.rest) ? w.rest : []; restRedraw = true;   // castle restoration (SPEC-050 H)
 }
 // Worlds from versions before 0.6.34 were 40 x 40 blocks. They are copied into the middle of the new world.
 const OLD_SIZE = 40;
@@ -2048,7 +2053,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), rest: restoreSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -3331,6 +3336,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.117', title: 'Rebuild the castles', items: [
+    'Rebuild the castles! Give gems and blocks to mend bridges, light towers and raise banners, together with friends.',
+  ] },
   { v: '0.6.116', title: 'The Tailor', items: [
     'New: the Tailor! Buy capes, hats, pets and sparkle trails with your gems.',
     'Pets follow you, hop along and sit when you stop. The Tailor has missions too.',
@@ -3877,6 +3885,7 @@ function powersHtml() {
     row('dig', pw.dig.xp / need(pw.dig.lvl)) + row('build', pw.build.xp / need(pw.build.lvl)) + row('inv', invTotal() / invCap()) +
     row('fight', pw.fight.xp / need(pw.fight.lvl)) + (skills.length ? row('magic', pw.magic.xp / need(pw.magic.lvl)) : '') +
     (missions.n ? `<div class="prow">Missions done: ${missions.n}</div>` : '') +   // SPEC-050 C
+    (restoreBadge ? `<div class="prow">&#127984; Castle restorer: ${restoreBadge}</div>` : '') +   // SPEC-050 H
     `<div class="small">World ${esc(worldId || 'alone')} &middot; v${VERSION}` + (others.size ? ' &middot; With: ' + [...others.values()].filter(o => !o.hidden).map(o => esc(o.name)).join(', ') : '') + `</div>` +
     `<button id="powersClose">Close</button>`;
 }
@@ -7372,8 +7381,14 @@ function makeLife(c) {
     group.add(p);
     people.push({ p, ph: i, x: x + 1.6, z: z + 1.6, goal: null, rest: 1 + i * 2, places, i, cn: c.num });
   }
+  // the Restoration board (SPEC-050 H)
+  const bs = boardSpot(c);
+  let board = null;
+  if (bs) { const bm = boardModel(); bm.position.set(bs[0], bs[1], bs[2]); bm.rotation.y = turn; group.add(bm); board = { board: true, c, group: bm }; }
   scene.add(group);
-  return { group, people, y, vendors };
+  const L = { group, people, y, vendors, board };
+  drawRestore(c, L);
+  return L;
 }
 // ---- The new castles' small things (0.6.81, SPEC-020) ----
 // Simple shapes made in code, placed by rule from the castle's plan, like the courtyard life: furniture in every room of the
@@ -7497,6 +7512,7 @@ function lifeWayClear(x0, z0, x1, z1, y) {
   return true;
 }
 function updateCastleLife(dt) {
+  if (restRedraw) { restRedraw = false; for (const [c, L] of lifeGroups) drawRestore(c, L); }   // a world's restoration was read again (SPEC-050 H)
   lifeT -= dt;
   if (lifeT <= 0) {
     lifeT = 0.5;
@@ -7586,7 +7602,7 @@ function landTop(x, z) {
   return y + 1;
 }
 const chunkDrawn = (x, z) => chunkMeshes.has(ckey(Math.floor(x / CS), Math.floor(z / CS)));
-const tradeMerchant = () => tradePanel && !tradePanel.vendor && !tradePanel.riddle ? tradePanel.m : null;   // a cart merchant only (not a stall vendor or a riddle)
+const tradeMerchant = () => tradePanel && !tradePanel.vendor && !tradePanel.riddle && !tradePanel.board ? tradePanel.m : null;   // a cart merchant only (not a stall vendor or a riddle)
 // One step of a merchant: whether it stops for the child, and its way along the road (L long). dist: blocks to the child.
 function merchantStep(m, L, dist, shown, dt) {
   const trading = m === tradeMerchant() || !!m.othersTrading;   // in a shared world: any child trading with it (SPEC-024)
@@ -8662,6 +8678,13 @@ function merchantAt(x, y) {
     const r = Math.max(36, 1.1 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
     if (Math.hypot(x - sx, y - sy) <= r) return o;
   }
+  for (const v of boardsNear()) {   // a Restoration board (SPEC-050 H)
+    const mid = v.group.position.clone(); mid.y += 1.3;
+    const c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+    if (Math.hypot(x - sx, y - sy) <= Math.max(40, 1.2 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid))) return v;
+  }
   for (const v of vendorsNear()) {   // a vendor at a castle stall (SPEC-050 B)
     const mid = v.group.position.clone(); mid.y += 1.0;
     const c = mid.clone().project(camera);
@@ -8802,6 +8825,7 @@ function renderTrade(note = '') {
 }
 function openTrade(m) {
   if (tradePanel || anyPanelOpen()) return;
+  if (Number.isFinite(m.n)) { const base = merchantOffers(m.n); m.offers = base.concat(hallOffers({ group: m.group, offers: base })); }   // a restored market hall (SPEC-050 H)
   const el = document.createElement('div');
   el.id = 'tradePanel';
   el.addEventListener('click', e => {
@@ -9779,6 +9803,237 @@ function missionLoad(g) {
   missions.n = Number.isInteger(g.n) && g.n >= 0 ? g.n : 0;
   missions.win = typeof g.win === 'string' ? g.win : '';
 }
+// ---- Castle restoration (0.6.117, SPEC-050 part H) ----
+// Every castle has five projects of five steps: Mend the bridge, Light the towers, Open the market hall, Plant the garden
+// and fountain, Raise the banners. Step s needs 50 x 3^(s-1) gems and 10 x s of the project's block. Gifts are spent at once
+// and never returned; a step never fails and progress never goes back. Each castle's projects are its own. Progress is part
+// of the world (kept in the world's record `rest`, and sent to the other players as `give`); each child's gems and blocks
+// are their own until given. In a shared world one child can give at most half of a step, and giving needs the shared
+// world to be reachable. The castle's changes are drawn like the courtyard life: never a block, never over a player's build.
+const RESTORE_PROJECTS = [
+  { id: 'bridge', name: 'Mend the bridge', short: 'the bridge', block: 'castle_stone', done: 'The bridge at this castle is mended' },
+  { id: 'towers', name: 'Light the towers', short: 'the towers', block: 'wood_floor', done: 'The towers at this castle are lit' },
+  { id: 'hall', name: 'Open the market hall', short: 'the market hall', block: 'window', done: 'The market hall at this castle is open' },
+  { id: 'garden', name: 'Plant the garden and fountain', short: 'the garden', block: 'roof_tile', done: 'The garden at this castle grows' },
+  { id: 'banners', name: 'Raise the banners', short: 'the banners', block: 'pale_stone', done: 'The banners at this castle fly high' },
+];
+const RESTORE_STEPS = 5;
+let RESTORE_BASE = 50, RESTORE_GROWTH = 3, RESTORE_BLOCKS = 10, RESTORE_SHARE = 50, RESTORE_OFF = new Set();   // owner settings (part J)
+const restoreNeed = s => ({ gems: Math.round(RESTORE_BASE * Math.pow(RESTORE_GROWTH, s - 1)), blocks: RESTORE_BLOCKS * s });
+// How much of `what` ('gems' or 'blocks') one gift can be now: never more than the step still needs, what the child has,
+// or (shared) what is left of the child's half of the step
+function restoreCan(st, mine, what, ask, have, shared) {
+  if (st.step >= RESTORE_STEPS) return 0;
+  const need = restoreNeed(st.step + 1)[what], left = need - st[what];
+  let n = Math.min(ask, left, have);
+  if (shared) n = Math.min(n, Math.floor(need * RESTORE_SHARE / 100) - mine);
+  return Math.max(0, n);
+}
+// Gives n of `what` to the step; returns true when the step is now full (both gems and blocks), and moves to the next step
+function restoreAdd(st, what, n) {
+  st[what] += n; if (what === 'gems') st.all = (st.all || 0) + n;
+  const need = restoreNeed(st.step + 1);
+  if (st.gems >= need.gems && st.blocks >= need.blocks) { st.step++; st.gems = 0; st.blocks = 0; return true; }
+  return false;
+}
+// ---- Castle restoration in the world ----
+var restoreMine = {};           // this child's gifts, kept with the saved game: 'castle|project' -> { gems, blocks, step: { s: [gems, blocks] } }
+var restoreBadge = 0;           // finished projects this child gave to (the Castle restorer badge in Powers)
+function restoreOf(cid, pid2) {
+  if (restPending) { const l = restPending; restPending = null; restoreFrom(l); }
+  let c = castleRest.get(cid);
+  if (!c) { c = {}; castleRest.set(cid, c); }
+  if (!c[pid2]) c[pid2] = { step: 0, gems: 0, blocks: 0, all: 0 };
+  return c[pid2];
+}
+const restoreShared = () => !!worldId && !localWorld;
+const restoreReach = () => !restoreShared() || !!(channel && channelJoined);
+const restoreAllDone = cid => RESTORE_PROJECTS.every(p => restoreOf(cid, p.id).step >= RESTORE_STEPS);
+function restoreList() { if (restPending) { const l = restPending; restPending = null; restoreFrom(l); } const out = []; for (const [cid, c] of castleRest) for (const [p, st] of Object.entries(c)) if (st.step || st.gems || st.blocks) out.push([cid, p, st.step, st.gems, st.blocks, st.all || 0]); return out.slice(0, 4000); }
+function restoreFrom(list) {
+  castleRest.clear();
+  if (!Array.isArray(list)) return;
+  for (const r of list.slice(0, 4000)) if (Array.isArray(r) && typeof r[0] === 'string' && RESTORE_PROJECTS.some(p => p.id === r[1]) && r.slice(2).every(n => Number.isInteger(n) && n >= 0)) {
+    const st = restoreOf(r[0], r[1]); st.step = Math.min(RESTORE_STEPS, r[2]); st.gems = r[3]; st.blocks = r[4]; st.all = r[5] || 0;
+  }
+}
+function restoreMy(cid, pid2) { const k = cid + '|' + pid2; if (!restoreMine[k]) restoreMine[k] = { gems: 0, blocks: 0, step: {} }; return restoreMine[k]; }
+// One gift from this child. what: 'gems' or 'blocks'; ask: 1, 10, 50 or Infinity ("Give all I can"). Returns a message.
+function restoreGive(c, pid2, what, ask) {
+  const P = RESTORE_PROJECTS.find(p => p.id === pid2), cid = castleId(c);
+  if (!P || RESTORE_OFF.has(pid2)) return '';
+  if (!restoreReach()) return "Can't reach your shared world.";
+  const st = restoreOf(cid, pid2), my = restoreMy(cid, pid2), sKey = String(st.step + 1), mineStep = (my.step[sKey] || [0, 0])[what === 'gems' ? 0 : 1];
+  const have = what === 'gems' ? inv.gem || 0 : inv[P.block] || 0;
+  const n = restoreCan(st, mineStep, what, ask, have, restoreShared());
+  if (n <= 0) {
+    if (st.step >= RESTORE_STEPS) return 'This project is finished!';
+    if (restoreShared() && mineStep >= Math.floor(restoreNeed(st.step + 1)[what] * RESTORE_SHARE / 100)) return 'Leave some for your friends!';
+    if (have <= 0) return what === 'gems' ? 'You have no gems to give.' : 'You have no ' + ITEMS[P.block].name.toLowerCase() + ' to give.';
+    return 'That part of the step is full.';
+  }
+  if (what === 'gems') { if (!gemChange(-n, 'castle:' + pid2)) return 'Not enough gems.'; }
+  else { inv[P.block] -= n; if (inv[P.block] <= 0) delete inv[P.block]; }
+  my[what] += n; my.step[sKey] = my.step[sKey] || [0, 0]; my.step[sKey][what === 'gems' ? 0 : 1] += n;
+  const stepWas = st.step, full = restoreAdd(st, what, n);
+  sendSync('give', { c: cid, p: pid2, w: what === 'gems' ? 'g' : 'b', n, s: stepWas });
+  worldDirty = true;
+  logEvent('castle_gift', pid2 + ' ' + what + ' ' + n);
+  sfx('gem');
+  if (full) restoreStepDone(c, P, st.step, true);
+  saveGame(); renderUI();
+  return 'Thank you! You gave ' + n + ' ' + (what === 'gems' ? 'gem' + (n === 1 ? '' : 's') : ITEMS[P.block].name.toLowerCase()) + '.';
+}
+// Another player's gift (shared world): the same step only, so nothing is counted twice
+function onGive(p) {
+  const P = RESTORE_PROJECTS.find(x => x.id === p.p);
+  if (!P || typeof p.c !== 'string' || !Number.isInteger(p.n) || p.n <= 0 || p.n > 100000 || !Number.isInteger(p.s)) return;
+  const st = restoreOf(p.c, p.p);
+  if (st.step !== p.s) return;
+  if (restoreAdd(st, p.w === 'g' ? 'gems' : 'blocks', p.n)) { const c = castleById(p.c); restoreStepDone(c, P, st.step, false); }
+  if (tradePanel && tradePanel.board) renderBoard();
+}
+function castleById(cid) { for (const c of lifeGroups.keys()) if (castleId(c) === cid) return c; return null; }
+// A full step: a cheer, soft fireworks over the castle, the castle changes at once, and one log line
+function restoreStepDone(c, P, step, mine) {
+  if (c) {
+    const [mx, mz] = castleMid(c), y = (c.floorY || py) + 14;
+    for (let i = 0; i < 4; i++) fxSparkle(mx + rnd(-6, 6), y + rnd(0, 4), mz + rnd(-6, 6));
+    const L = lifeGroups.get(c); if (L) drawRestore(c, L);
+    if (Math.hypot(mx - px, mz - pz) < 120) { sfx('gem'); addNote(P.done + ' (step ' + step + ' of ' + RESTORE_STEPS + ')!'); }
+  }
+  logEvent('castle_step', P.id + ' ' + step);
+  if (step >= RESTORE_STEPS && c && restoreMy(castleId(c), P.id).gems + restoreMy(castleId(c), P.id).blocks > 0) { restoreBadge++; addNote('New badge: Castle restorer (' + restoreBadge + ')!'); }
+  worldDirty = true;
+}
+// The board inside the gate (a notice board with a hammer sign); a tower house has it just outside its door
+function boardSpot(c) {
+  const y = c.floorY;
+  if (c.kind !== 'tower') { const [x, z] = cellToWorld(c, c.A / 2 + 5.5 - 0.5, 4.5); if (spotFree(x, y, z)) return [x, y, z]; }
+  for (let b = -2; b >= -6; b--) {
+    const [x, z] = cellToWorld(c, c.A / 2 + 2, b), X = Math.floor(x), Z = Math.floor(z);
+    for (let yy = y + 3; yy > y - 6; yy--) if (solid(get(X, yy - 1, Z)) && !solid(get(X, yy, Z)) && !solid(get(X, yy + 1, Z))) return [x, yy, z];
+  }
+  return null;
+}
+function boardModel() {
+  const g = new THREE.Group(), m = c => new THREE.MeshLambertMaterial({ color: c });
+  for (const sx of [-0.7, 0.7]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.9, 0.12), m(0x6b4423)); post.position.set(sx, 0.95, 0); g.add(post); }
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.08), m(0x9b6b3a)); board.position.set(0, 1.35, 0); g.add(board);
+  for (let i = 0; i < 3; i++) { const note = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.02), m(0xf4ecd8)); note.position.set(-0.45 + i * 0.45, 1.35, 0.05); g.add(note); }
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.14), m(0x8a8d92)); head.position.set(0, 2.05, 0); g.add(head);
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.34, 0.06), m(0x6b4423)); handle.position.set(0, 1.86, 0); g.add(handle);
+  return g;
+}
+// What each step adds to the castle, drawn as part of its life (not blocks); a spot a player has built in is skipped
+function drawRestore(c, L) {
+  if (L.rest) { dropGroup(L.rest); L.group.remove(L.rest); }
+  const g = new THREE.Group(), cid = castleId(c), y = c.floorY, turn = frontTurn(c), M = {};
+  const mat = (col, glow) => M[col + (glow ? 'g' : '')] || (M[col + (glow ? 'g' : '')] = glow ? new THREE.MeshBasicMaterial({ color: col }) : new THREE.MeshLambertMaterial({ color: col }));
+  const put = (geo, col, x, yy, z, glow = false) => { if (!spotFree(x, Math.floor(yy) < y ? y : y, z) && yy < y + 1.5) return; const m = new THREE.Mesh(geo, mat(col, glow)); m.position.set(x, yy, z); m.rotation.y = turn; g.add(m); };
+  const at = (a, b) => cellToWorld(c, a, b), A2 = c.A / 2 - 0.5, st = id => restoreOf(cid, id).step;
+  // the bridge: planks in front of the gate, then rails, then lanterns on posts
+  const br = st('bridge');
+  for (let i = 0; i < Math.min(br, 2) * 3; i++) { const [x, z] = at(A2 + (i % 3) - 1, -1 - Math.floor(i / 3)); put(new THREE.BoxGeometry(1, 0.08, 1), 0xa0703f, x, y + 0.04, z); }
+  if (br >= 3) for (const s of [-2, 2]) for (let b = -1; b >= -2; b--) { const [x, z] = at(A2 + s, b); put(new THREE.BoxGeometry(0.12, 0.9, 1), 0x6b4423, x, y + 0.45, z); }
+  if (br >= 5) for (const s of [-2, 2]) { const [x, z] = at(A2 + s, -3); put(new THREE.BoxGeometry(0.14, 1.8, 0.14), 0x3b2a1e, x, y + 0.9, z); put(new THREE.BoxGeometry(0.3, 0.3, 0.3), 0xffd56b, x, y + 1.9, z, true); }
+  // the towers: a lit lantern for each step, at the keep's corners and over the gate
+  const K = c.keep, lamp = [[K.a0 - 0.5, K.b0 - 0.6], [K.a1 + 0.5, K.b0 - 0.6], [A2 - 3, 1.5], [A2 + 3, 1.5], [A2, K.b0 - 0.6]];
+  for (let i = 0; i < st('towers'); i++) { const [x, z] = at(...lamp[i]); put(new THREE.BoxGeometry(0.12, 2.6, 0.12), 0x3b2a1e, x, y + 1.3, z); put(new THREE.SphereGeometry(0.22, 10, 8), 0xffd56b, x, y + 2.75, z, true); }
+  // the market hall: posts, a floor, a roof, a counter with goods, then a sign
+  const h = st('hall'), [hx, hz] = at(A2 - 6, 7);
+  if (h >= 1) for (const [dx, dz] of [[-1.4, -1], [1.4, -1], [-1.4, 1], [1.4, 1]]) put(new THREE.BoxGeometry(0.16, 2.6, 0.16), 0x6b4423, hx + dx, y + 1.3, hz + dz);
+  if (h >= 2) put(new THREE.BoxGeometry(3.2, 0.1, 2.4), 0xa0703f, hx, y + 0.05, hz);
+  if (h >= 3) put(new THREE.BoxGeometry(3.6, 0.2, 2.8), 0xb5452f, hx, y + 2.7, hz);
+  if (h >= 4) { put(new THREE.BoxGeometry(2.4, 0.9, 0.6), 0x8b5a2b, hx, y + 0.45, hz); for (let i = 0; i < 4; i++) put(new THREE.SphereGeometry(0.14, 8, 6), [0xe67e22, 0xc0392b, 0xf2d03b, 0x3f9a4a][i], hx - 0.9 + i * 0.6, y + 1.05, hz); }
+  if (h >= 5) put(new THREE.BoxGeometry(1.6, 0.5, 0.08), 0xf2c94c, hx, y + 3.1, hz - 1.4);
+  // the garden: more flowers at each step, and a fountain at step 5
+  const gd = st('garden'), [gx, gz] = at(A2 + 6, 8), flowerCols = [0xff7aa8, 0xffd43b, 0xb388ff, 0xff8a3a, 0xffffff];
+  for (let i = 0; i < gd * 4; i++) { const a = i * 2.4, r = 1.2 + (i % 4) * 0.5, fx = gx + Math.cos(a) * r, fz = gz + Math.sin(a) * r; put(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 5), 0x3f9a4a, fx, y + 0.18, fz); put(new THREE.SphereGeometry(0.12, 8, 6), flowerCols[i % 5], fx, y + 0.4, fz); }
+  if (gd >= 5) { put(new THREE.CylinderGeometry(0.9, 1.0, 0.5, 14), 0xd8d2c4, gx, y + 0.25, gz); put(new THREE.CylinderGeometry(0.8, 0.8, 0.06, 14), 0x5cc8ff, gx, y + 0.5, gz, true); put(new THREE.CylinderGeometry(0.12, 0.12, 1.1, 8), 0xd8d2c4, gx, y + 0.9, gz); put(new THREE.SphereGeometry(0.2, 10, 8), 0x9fe0ff, gx, y + 1.5, gz, true); }
+  // the banners: bigger and brighter at each step, beside the gate
+  const bn = st('banners'), bc = [0xc0392b, 0x2e6fb5, 0x3f8f4a, 0x8e44ad, 0xf2c94c];
+  if (bn) for (const s of [-3, 3]) { const [x, z] = at(A2 + s, 0.8); const hgt = 1.2 + bn * 0.35; put(new THREE.BoxGeometry(0.9 + bn * 0.1, hgt, 0.06), bc[bn - 1], x, y + 5.4 - hgt / 2, z, bn >= 4); }
+  if (restoreAllDone(cid)) { const [x, z] = at(c.keep.a0 + (c.keep.a1 - c.keep.a0) / 2 - 0.5, c.keep.b0 + 1); const fy = y + (c.keep.h || 20) + 1; put(new THREE.CylinderGeometry(0.08, 0.08, 5, 6), 0x3b2a1e, x, fy + 2.5, z); put(new THREE.BoxGeometry(2.2, 1.3, 0.06), 0xffd43b, x + 1.1, fy + 4.3, z, true); }   // the golden flag
+  L.group.add(g); L.rest = g;
+}
+const boardsNear = () => [...lifeGroups.values()].map(L => L.board).filter(Boolean);
+// ---- The Restoration board panel ----
+function openBoard(b) {
+  if (tradePanel || anyPanelOpen()) return;
+  const el = document.createElement('div');
+  el.id = 'tradePanel';
+  tradePanel = { board: true, m: b, c: b.c, el, proj: null, ask: null };
+  el.addEventListener('click', e => {
+    const P = tradePanel, pj = e.target.closest('[data-rp]'), gv = e.target.closest('[data-rg]'), y = e.target.closest('[data-vyes]'), n = e.target.closest('[data-vno]');
+    if (pj) { P.proj = pj.dataset.rp || null; P.ask = null; sfx('tap'); return renderBoard(); }
+    if (gv) {
+      const [what, k] = gv.dataset.rg.split(':'), ask = k === 'all' ? Infinity : +k;
+      const st = restoreOf(castleId(P.c), P.proj), would = restoreCan(st, (restoreMy(castleId(P.c), P.proj).step[st.step + 1] || [0, 0])[what === 'gems' ? 0 : 1], what, ask, what === 'gems' ? inv.gem || 0 : inv[RESTORE_PROJECTS.find(x => x.id === P.proj).block] || 0, restoreShared());
+      if (would >= 50) { P.ask = [what, ask, would]; sfx('tap'); return renderBoard(); }   // 50 or more: ask first
+      return renderBoard(restoreGive(P.c, P.proj, what, ask));
+    }
+    if (y && P.ask) { const [what, ask] = P.ask; P.ask = null; return renderBoard(restoreGive(P.c, P.proj, what, ask)); }
+    if (n) { P.ask = null; sfx('tap'); return renderBoard(); }
+    if (e.target.closest('.qnot')) closeTrade();
+  });
+  document.body.appendChild(el);
+  paused = true;
+  renderBoard();
+  sfx('open');
+}
+const RESTORE_ICON = { bridge: '&#127753;', towers: '&#127982;', hall: '&#127980;', garden: '&#9970;', banners: '&#127988;' };
+function renderBoard(note = '') {
+  const P = tradePanel;
+  if (!P || !P.board) return;
+  const cid = castleId(P.c), shared = restoreShared(), reach = restoreReach();
+  let body = '';
+  if (!P.proj) {
+    body = RESTORE_PROJECTS.filter(p => !RESTORE_OFF.has(p.id)).map(p => {
+      const st = restoreOf(cid, p.id), need = st.step < RESTORE_STEPS ? restoreNeed(st.step + 1) : null;
+      return `<div class="trow" role="button" data-rp="${p.id}" style="cursor:pointer"><div class="tside"><span style="font-size:26px">${RESTORE_ICON[p.id]}</span><span><b>${esc(p.name)}</b><br><small>` +
+        (need ? `Step ${st.step + 1}: ${need.gems.toLocaleString('en-US')} gems and ${need.blocks} ${esc(ITEMS[p.block].name.toLowerCase())}` : 'Finished! All 5 steps done.') + `</small></span></div><div class="tside" style="flex:none">${st.step} of ${RESTORE_STEPS}</div></div>`;
+    }).join('');
+  } else {
+    const p = RESTORE_PROJECTS.find(x => x.id === P.proj), st = restoreOf(cid, p.id), my = restoreMy(cid, p.id), need = st.step < RESTORE_STEPS ? restoreNeed(st.step + 1) : null;
+    if (P.ask) {
+      const [what, , would] = P.ask;
+      body = `<div class="trow" style="justify-content:center"><span>Give ${would} ${what === 'gems' ? 'gems' : esc(ITEMS[p.block].name.toLowerCase())} to ${esc(p.short)}?</span></div><div class="qrow"><button class="tbuy" data-vyes="1">Yes</button> <button class="tbuy" style="background:#555" data-vno="1">No</button></div>`;
+    } else {
+      const btns = what => [1, 10, 50, 'all'].map(k => `<button class="tbuy"${reach ? '' : ' disabled style="background:#555"'} data-rg="${what}:${k}" style="min-width:0;padding:0 8px;font-size:14px">${k === 'all' ? 'Give all I can' : 'Give ' + k}</button>`).join(' ');
+      body = `<div style="font-size:20px;font-weight:700;margin-top:6px">${RESTORE_ICON[p.id]} ${esc(p.name)}</div><div>Step ${Math.min(st.step + 1, RESTORE_STEPS)} of ${RESTORE_STEPS}</div>` +
+        (need ? `<div class="trow" style="flex-wrap:wrap"><div style="flex:1 1 100%">Step ${st.step + 1}: ${need.gems.toLocaleString('en-US')} gems and ${need.blocks} ${esc(ITEMS[p.block].name.toLowerCase())}. Given so far: ${st.gems.toLocaleString('en-US')} gems, ${st.blocks} ${esc(ITEMS[p.block].name.toLowerCase())}.</div>` +
+          `<div style="flex:1 1 100%;margin-top:4px"><b>Gems</b> (you have ${inv.gem || 0})</div><div style="display:flex;gap:4px;flex-wrap:wrap">${btns('gems')}</div>` +
+          `<div style="flex:1 1 100%;margin-top:4px"><b>${esc(ITEMS[p.block].name)}</b> (you have ${inv[p.block] || 0})</div><div style="display:flex;gap:4px;flex-wrap:wrap">${btns('blocks')}</div></div>` : '<div class="qmsg">Finished! Thank you for your help.</div>') +
+        (reach ? '' : `<div class="qmsg">Can't reach your shared world</div>`) +
+        `<div style="margin-top:6px">You gave ${my.gems.toLocaleString('en-US')} gems</div>` + (shared ? `<div>Everyone gave ${(st.all || 0).toLocaleString('en-US')} gems</div>` : '') +
+        '<div class="qrow"><button class="tbuy" style="background:#555" data-rp="">Back</button></div>';
+    }
+  }
+  P.el.innerHTML = `<div class="qbox"><div class="qtext">Restoration board</div><div class="tgems">You have ${inv.gem || 0} gem${inv.gem === 1 ? '' : 's'}</div>` +
+    `<div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>`;
+}
+// Merchants stopping at a castle get one extra trade for its market hall's step 3 and another for step 5
+function hallTrades(m) {
+  if (!m || !m.group) return 0;
+  const p = m.group.position;
+  for (const c of castlesIn(Math.floor(p.x - 60), Math.floor(p.z - 60), Math.ceil(p.x + 60), Math.ceil(p.z + 60))) {
+    const s = restoreOf(castleId(c), 'hall').step;
+    if (s >= 3) return s >= 5 ? 2 : 1;
+  }
+  return 0;
+}
+function hallOffers(m) {
+  const n = hallTrades(m), have = new Set(m.offers), extra = BUYS.filter(o => !have.has(o) && !o.gear);
+  return extra.slice(0, n).concat(n > extra.length ? BUYS.filter(o => !have.has(o) && o.gear).slice(0, n - extra.length) : []);
+}
+const restoreSave = () => ({ mine: restoreMine, badge: restoreBadge });
+function restoreLoad(g) {
+  restoreMine = {}; restoreBadge = 0;
+  if (!g || typeof g !== 'object') return;
+  if (g.mine && typeof g.mine === 'object') for (const [k, v] of Object.entries(g.mine)) if (/^[^|]+\|[a-z]+$/.test(k) && v && Number.isInteger(v.gems) && Number.isInteger(v.blocks)) restoreMine[k] = { gems: v.gems, blocks: v.blocks, step: v.step && typeof v.step === 'object' ? v.step : {} };
+  restoreBadge = Number.isInteger(g.badge) && g.badge >= 0 ? g.badge : 0;
+}
 function closeTrade() {
   if (!tradePanel) return;
   tradePanel.el.remove();
@@ -9789,6 +10044,7 @@ function closeTrade() {
 function tapMerchant(m) {
   if (!m || anyPanelOpen()) return;
   if (m.mtap) { tapMissionObj(m); return; }
+  if (m.board) { const p = m.group.position; if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say('Walk closer to the board.', 2000); return; } openBoard(m); return; }
   const p = m.group.position;
   if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say(m.vendor ? 'Walk closer to the ' + VENDOR_NAMES[m.job] + '.' : 'Walk closer to the merchant.', 2000); return; }
   if (m.vendor) openVendor(m); else openTrade(m);
@@ -9833,6 +10089,7 @@ if (saved) {
   sellLoad(saved.sold);
   missionLoad(saved.ms);
   lookLoad(saved.look);
+  restoreLoad(saved.rest);
   renderPowerups();
   // Saves from before 0.6.45 kept the pickaxe and sword as counts; they are now the starting gear g1 and g2
   const old = id => saved.gear ? id : (id === 'pick' ? 'g1' : id === 'sword' ? 'g2' : id);
@@ -9909,7 +10166,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.116';
+const VERSION = '0.6.117';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11483,6 +11740,10 @@ function drawMapDots() {
     g.beginPath(); g.arc(p.sx, p.sy, p.edge ? 5 : 7, 0, Math.PI * 2); g.fill(); g.stroke();
     if (!p.edge) { g.fillStyle = '#fff'; g.strokeText(o.name, p.sx, p.sy - 11); g.fillText(o.name, p.sx, p.sy - 11); }
   }
+  for (const c of castlesIn(cx - MAP_R, cz - MAP_R, cx + MAP_R, cz + MAP_R)) if (restoreAllDone(castleId(c))) {   // a fully restored castle: a golden flag (SPEC-050 H)
+    const [mx, mz] = castleMid(c), p = mapSpot(mx, mz, cx + 0.5, cz + 0.5, MAP_R, S);
+    g.fillStyle = '#3b2a1e'; g.fillRect(p.sx - 1, p.sy - 12, 2, 14); g.fillStyle = '#ffd43b'; g.fillRect(p.sx + 1, p.sy - 12, 10, 7);
+  }
   for (const t of missionTargets()) {   // where a taken mission needs the child (SPEC-050 C)
     const p = mapSpot(t[0], t[1], cx + 0.5, cz + 0.5, MAP_R, S);
     g.fillStyle = '#ffd43b'; g.strokeStyle = '#1d2440'; g.lineWidth = 2;
@@ -11534,7 +11795,7 @@ function connectWorld() {
   // 0.6.81 (SPEC-024): the state of game things, from the leading device and to it (never text or anything about a child)
   const on = (ev, fn) => ch.on('broadcast', { event: ev }, ({ payload }) => { try { if (payload && typeof payload.from === 'string') fn(payload, payload.from); } catch (e) { logError(e, 'shared world'); } });
   on('ws', onWorldState); on('hit', onHit); on('defeat', onDefeat); on('drop', onDrop); on('pick', onPick); on('taken', onTaken);
-  on('drops', onDropsList); on('snapreq', onSnapReq); on('snap', onSnap); on('eat', onEat);
+  on('drops', onDropsList); on('snapreq', onSnapReq); on('snap', onSnap); on('eat', onEat); on('give', onGive);
   // 0.6.91 (SPEC-038): from the owner's admin page. Neither is trusted by itself: the game asks the server first.
   on('mpstop', p => { if (p.code === pid) checkMpStop(); });
   on('restore', () => applyRestores());
@@ -12263,6 +12524,11 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  // SPEC-050 H (0.6.117): castle restoration, for the tests
+  restore: { castle: () => { const c = castlesIn(Math.floor(px - 600), Math.floor(pz - 600), Math.ceil(px + 600), Math.ceil(pz + 600)).find(k => k.kind !== 'tower') || towerNearStart(); return castleId(c); },
+    give: (cid, p, what, n) => { const c = castlesIn(Math.floor(px - 600), Math.floor(pz - 600), Math.ceil(px + 600), Math.ceil(pz + 600)).find(k => castleId(k) === cid) || towerNearStart(); return restoreGive(c, p, what, n); },
+    state: (cid, p) => ({ ...restoreOf(cid, p) }), mine: () => JSON.parse(JSON.stringify(restoreMine)), need: restoreNeed, list: restoreList, from: restoreFrom, onGive, get badge() { return restoreBadge; },
+    world: () => encodeWorld().rest || null, draw: () => { const c = towerNearStart(); const L = { group: new THREE.Group() }; drawRestore(c, L); return L.rest.children.length; }, hall: m => hallOffers(m) },
   // SPEC-050 D and G (0.6.115, 0.6.116): looks, dyes and the Tailor, for the tests
   looks: { set: setLook, state: () => JSON.parse(JSON.stringify(lookSave())), meta: () => lookMeta(), fromMeta: lookFromMeta, load: lookLoad,
     buyDye: id => dyerBuy(null, { id, price: dyeUsual(id), name: DYES[id].name }), buyLook: id => tailorBuy(null, { id, price: tailorUsual(id), name: TAILOR_ITEMS[id].name }),
