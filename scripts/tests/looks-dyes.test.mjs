@@ -50,7 +50,7 @@ test('D4: Try it shows the colour first; Rainbow changes slowly (no flashing), G
 
 test('D5: other players see the looks (presence lk), and the look never changes strength, speed or gems', () => {
   assert.match(game, /lk: lookMeta\(\) \}/);
-  assert.match(game, /if \(lk !== o\.lk\) \{ o\.lk = lk; paintLook\(o\.g, lookFrom\(m, lookFromMeta\(m\.lk\)\)\); \}/);
+  assert.match(game, /if \(lk !== o\.lk\) \{ o\.lk = lk; const look = lookFromMeta\(m\.lk\); o\.look = look && look\.wear; paintLook\(o\.g, lookFrom\(m, look\)\); \}/);
   assert.ok(!/pw\.|dmg|speed|invCap/.test(block.slice(0, block.indexOf('function dyerBuy')).replace(/\/\/[^\n]*/g, '')));
   assert.ok(fs.readFileSync(path.join(root, 'docs/EVENTS.md'), 'utf8').includes('| `lk` |'));
 });

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.115 (3D)</title>
+<title>Adventurers of Drenerics v0.6.116 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -3028,7 +3028,7 @@ const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mi
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', share_reward: 'Thank you for sharing', supporter_chest: 'Supporter chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudSignedIn = () => false;   // set by the cloud save below: is a parent signed in?       // one-time keys of grants already added to this saved game
@@ -3331,6 +3331,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.116', title: 'The Tailor', items: [
+    'New: the Tailor! Buy capes, hats, pets and sparkle trails with your gems.',
+    'Pets follow you, hop along and sit when you stop. The Tailor has missions too.',
+  ] },
   { v: '0.6.115', title: 'Make it yours', items: [
     'Make it yours: pick your skin and hair for free, and buy colours for your clothes from the Dyer.',
     'The Dyer has missions for you too.',
@@ -3740,6 +3744,9 @@ function renderSettings() {
     // Quiz friends switch (0.6.63): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#10067; Quiz friends</b><div style="font-size:13px;opacity:.8;margin-top:2px">A friendly character asks a maths question or a word to spell, for gems</div></div>` +
     `<button id="quizSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${quizOn ? '#2e9e4f' : '#666b80'}">${quizOn ? 'On' : 'Off'}</button></div>` +
+    // Show other players' pets and trails (0.6.116, SPEC-050 G): on at first, kept on this device
+    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128062; Show other players' pets and trails</b><div style="font-size:13px;opacity:.8;margin-top:2px">Turn off on a small screen if it gets busy</div></div>` +
+    `<button id="petsSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${otherPetsOn ? '#2e9e4f' : '#666b80'}">${otherPetsOn ? 'On' : 'Off'}</button></div>` +
     // Tips from Vital switch (0.6.73): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128024; Tips from Vital</b><div style="font-size:13px;opacity:.8;margin-top:2px">Vital the elephant comes around and shows how to play</div></div>` +
     `<button id="vitalSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${vital.on ? '#2e9e4f' : '#666b80'}">${vital.on ? 'On' : 'Off'}</button></div>` +
@@ -3783,6 +3790,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#mireloSwitch')) { setMireloOn(!mireloOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#vitalSwitch')) { setVitalOn(!vital.on); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#autoLoadSwitch')) { setAutoLoad(!autoLoadOn()); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (e.target.closest('#petsSwitch')) { setOtherPets(!otherPetsOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#quizSwitch')) { setQuizOn(!quizOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
 });
 // Volume sliders: tap a step, or drag along the track
@@ -8817,7 +8825,7 @@ const JAR_WHERE = 'Sold by castle merchants';
 const jarOfferOf = key => ALL_OFFERS.find(o => priceKey(o) === key && o.give && o.give[0][0] === 'gem');
 function jarPrice(g = jarGoal) {
   if (!g) return null;
-  if (g.key.startsWith('v_')) { const id = g.key.slice(2); return PU[id] ? puUsual(id) : DYES[id] ? dyeUsual(id) : null; }   // vendor goods: the usual price (parts B and D)
+  if (g.key.startsWith('v_')) { const id = g.key.slice(2); return PU[id] ? puUsual(id) : DYES[id] ? dyeUsual(id) : TAILOR_ITEMS[id] ? tailorUsual(id) : null; }   // vendor goods: the usual price (parts B and D)
   const o = jarOfferOf(g.key); return o ? o.give[0][1] : null;
 }
 function jarSetVendor(g, job) {
@@ -8892,7 +8900,7 @@ document.getElementById('jarBtn').addEventListener('click', () => { sfx('open');
 // A vendor whose part is not built yet keeps a plain stall: no sign, nothing to open. Vendors are drawn like courtyard life:
 // not solid, never hurt, never moved, and monsters ignore them. Lore is the same in every world.
 const VENDOR_JOBS = ['tailor', 'dyer', 'blacksmith', 'alchemist'];
-const VENDOR_BUILT = { alchemist: true, blacksmith: true, dyer: true };   // the Tailor arrives with part G
+const VENDOR_BUILT = { alchemist: true, blacksmith: true, dyer: true, tailor: true };
 const VENDOR_NAMES = { tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist' };
 const VENDOR_HELLO = {
   tailor: "Hello! I'm a Threadwick, the Tailor of this castle.", dyer: "Hello! I'm a Hueward. Every colour here began as a flower.",
@@ -8940,6 +8948,7 @@ const vendorsNear = () => [...lifeGroups.values()].flatMap(L => L.vendors || [])
 // The vendor's goods: [{ id, usual, price }] at this castle (empty when the vendor's part is not built)
 function vendorGoods(v) {
   if (v.job === 'dyer') return dyerGoods(v.c);   // colours for clothes (SPEC-050 D)
+  if (v.job === 'tailor') return tailorGoods(v.c);   // capes, hats, pets and trails (SPEC-050 G)
   if (v.job === 'alchemist') return PU_KINDS.filter(id => !(catalog && catalog.has(id)) || catalogSells(id)).map(id => { const usual = puUsual(id); return { id, usual, price: castlePrice(usual, v.c, id) }; });   // a row switched off is not sold
   return [];
 }
@@ -8959,9 +8968,12 @@ function openVendor(v) {
     const t = e.target.closest('[data-vtab]'), b = e.target.closest('[data-vbuy]'), sv = e.target.closest('[data-vsave]'), y = e.target.closest('[data-vyes]'), n = e.target.closest('[data-vno]');
     const goods = vendorGoods(v);
     if (t) { tradePanel.tab = t.dataset.vtab; tradePanel.ask = null; sfx('tap'); renderVendor(); }
+    else if (e.target.closest('[data-tk]')) { tradePanel.tk = e.target.closest('[data-tk]').dataset.tk; sfx('tap'); renderVendor(); }
+    else if (b && v.job === 'tailor') { tradePanel.ask = b.dataset.vbuy; sfx('tap'); renderVendor(); const it = TAILOR_ITEMS[tradePanel.ask], base = myLook || lookStart(); if (it) lookPreview(document.getElementById('lookPrev'), lookFrom(profile, { ...base, wear: { ...base.wear, [it.kind]: tradePanel.ask } })); }
     else if (b && v.job === 'dyer') { tradePanel.ask = b.dataset.vbuy; sfx('tap'); renderVendor(); const g = goods.find(x => x.id === tradePanel.ask); if (g) lookPreview(document.getElementById('lookPrev'), lookFrom(profile, { ...(myLook || lookStart()), wear: { ...((myLook || lookStart()).wear), shirt: g.id } })); }
     else if (b) { tradePanel.ask = b.dataset.vbuy; sfx('tap'); renderVendor(); }
     else if (sv) { const g = goods.find(x => x.id === sv.dataset.vsave); if (g) jarSetVendor(g, v.job); sfx('tap'); renderVendor('It is in your Gem Jar now.'); }
+    else if (y && v.job === 'tailor') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? tailorBuy(v, g) : ''); }
     else if (y && v.job === 'dyer') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? dyerBuy(v, g) : ''); }
     else if (y && v.job === 'blacksmith') { const [what, uid] = tradePanel.ask.split(':'); tradePanel.ask = null; renderVendor(smithDo(what, gearOf(uid))); }
     else if (y) { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? vendorBuy(v, g) : ''); }
@@ -8994,6 +9006,7 @@ function renderVendor(note = '') {
   if (tab === 'mission') body = missionBody(v);
   else if (v.job === 'blacksmith') body = smithBody(pic);
   else if (v.job === 'dyer') body = dyerBody(goods);
+  else if (v.job === 'tailor') body = tailorBody(goods);
   else if (v.job === 'alchemist' && !powerupsOn) body = '<div class="qmsg" style="margin-top:12px">A grown-up turned power-ups off.</div>';
   else if (tradePanel.ask) {
     const g = goods.find(x => x.id === tradePanel.ask);
@@ -9796,7 +9809,7 @@ function frame(now) {
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); } catch (e) { logError(e, 'castle life'); }
   try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
-  try { updateMissions(dt); updateLooks(); } catch (e) { logError(e, 'missions'); }
+  try { updateMissions(dt); updateLooks(); updatePets(dt); updateTrails(dt); } catch (e) { logError(e, 'missions'); }
   try { updateDragons(dt); } catch (e) { logError(e, 'dragons'); }
   try { updateBirds(dt); } catch (e) { logError(e, 'birds'); }   // 0.6.97 (SPEC-034)
   try { updateFx(dt); } catch (e) { logError(e, 'effects'); }   // 0.6.99 (SPEC-026)
@@ -9896,7 +9909,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.115';
+const VERSION = '0.6.116';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10542,12 +10555,14 @@ function lookFrom(profileLike, L) {
   if (HAIR_COLORS[L.hairC] !== undefined) out.hair = HAIR_COLORS[L.hairC];
   if (HAIR_STYLES.includes(L.hairS)) out.style = L.hairS;
   for (const p of LOOK_PARTS) { const d = L.wear && L.wear[p]; if (DYES[d]) { out[p] = DYES[d].c; out.kinds[p] = DYES[d].step; } }
+  for (const k of TAILOR_KINDS) { const id = L.wear && L.wear[k]; if (TAILOR_ITEMS[id] && TAILOR_ITEMS[id].kind === k) out[k] = id; }   // looks from the Tailor (part G)
+  for (const k of ['capeC', 'hatC']) if (L.wear && DYES[L.wear[k]]) out[k] = L.wear[k];
   return out;
 }
 // The first change starts from what the child looks like now
 function lookStart() {
   const race = profile && profile.race, base = lookOf(profile);
-  const near = (list, c) => list.reduce((b, x, i) => { const d = new THREE.Color(x).sub(new THREE.Color(c)); const e = d.r * d.r + d.g * d.g + d.b * d.b; return !b || e < b.e ? { i, e } : b; }, null).i;
+  const near = (list, c) => list.reduce((b, x, i) => { const e = [16, 8, 0].reduce((t, sh) => t + (((x >> sh) & 255) - ((c >> sh) & 255)) ** 2, 0); return !b || e < b.e ? { i, e } : b; }, null).i;
   return { skin: near(SKIN_TONES, base.skin), hairC: near(HAIR_COLORS, base.hair), hairS: race === 'elf' ? 'long' : 'curly', wear: {} };
 }
 // Which part each piece of the character is, from its first colour (done once, before the copy for other players is made)
@@ -10569,6 +10584,7 @@ function paintLook(root, look) {
     if (kind === 'glow' || kind === 'rainbow') anim.push({ m, kind });
   });
   root.userData.lookAnim = anim;
+  dressAcc(root, look);   // the cape and the hat (part G)
 }
 function paint(root, look) { paintLook(root, { ...look, shoes: look.shoes || SHOE, belt: look.belt || BELT, style: look.style || 'curly', kinds: look.kinds || {} }); }
 function applyLook() { paintLook(avatar, lookFrom(profile, myLook)); }
@@ -10583,11 +10599,14 @@ function updateLooks() {
   }
 }
 // For presence: [skin, hair colour, hair style, then a colour for each part ('' for the usual one)]
-const lookMeta = () => myLook ? [myLook.skin, myLook.hairC, HAIR_STYLES.indexOf(myLook.hairS), ...LOOK_PARTS.map(p => (myLook.wear && myLook.wear[p]) || '')] : null;
+const LOOK_EXTRA = ['cape', 'hat', 'pet', 'trail', 'capeC', 'hatC'];   // after the four colours (part G)
+const lookMeta = () => myLook ? [myLook.skin, myLook.hairC, HAIR_STYLES.indexOf(myLook.hairS), ...LOOK_PARTS.map(p => (myLook.wear && myLook.wear[p]) || ''), ...LOOK_EXTRA.map(k => (myLook.wear && myLook.wear[k]) || '')] : null;
 function lookFromMeta(lk) {
   if (!Array.isArray(lk) || lk.length < 3) return null;
   const n = (v, max) => Number.isInteger(v) && v >= 0 && v < max ? v : 0;
-  return { skin: n(lk[0], SKIN_TONES.length), hairC: n(lk[1], HAIR_COLORS.length), hairS: HAIR_STYLES[n(lk[2], 4)], wear: Object.fromEntries(LOOK_PARTS.map((p, i) => [p, DYES[lk[3 + i]] ? lk[3 + i] : ''])) };
+  const wear = Object.fromEntries(LOOK_PARTS.map((p, i) => [p, DYES[lk[3 + i]] ? lk[3 + i] : '']));
+  LOOK_EXTRA.forEach((k, i) => { const v = lk[7 + i]; wear[k] = (k.endsWith('C') ? DYES[v] : TAILOR_ITEMS[v] && TAILOR_ITEMS[v].kind === k) ? v : ''; });
+  return { skin: n(lk[0], SKIN_TONES.length), hairC: n(lk[1], HAIR_COLORS.length), hairS: HAIR_STYLES[n(lk[2], 4)], wear };
 }
 function setLook(what, value) {
   if (!myLook) myLook = lookStart();
@@ -10595,6 +10614,8 @@ function setLook(what, value) {
   else if (what === 'hairC' && HAIR_COLORS[+value] !== undefined) myLook.hairC = +value;
   else if (what === 'hairS' && HAIR_STYLES.includes(value)) myLook.hairS = value;
   else if (LOOK_PARTS.includes(what) && (value === '' || dyesOwned.has(value))) myLook.wear[what] = value;
+  else if (TAILOR_KINDS.includes(what) && (value === '' || (looksOwned.has(value) && TAILOR_ITEMS[value].kind === what))) myLook.wear[what] = value;
+  else if ((what === 'capeC' || what === 'hatC') && (value === '' || dyesOwned.has(value))) myLook.wear[what] = value;
   else return false;
   applyLook(); sfx('tap'); saveGame();
   logOnce('look_changed', what, 60000);
@@ -10613,7 +10634,17 @@ function myLooksHtml() {
     const on = (L.wear && L.wear[p]) || '';
     h += `<div style="font-size:14px;opacity:.85">${LOOK_PART_NAMES[p]}</div>` + btn('Usual', !on, p + ':') + [...dyesOwned].filter(d => DYES[d]).map(d => sw(DYES[d].c, on === d, p + ':' + d, DYES[d].name)).join('');
   }
+  for (const k of ['cape', 'hat']) if (L.wear && looksOwned.has(L.wear[k])) {   // an owned cape or hat takes colours too
+    const on = L.wear[k + 'C'] || '';
+    h += `<div style="font-size:14px;opacity:.85">${LOOK_PART_NAMES[k]} colour</div>` + btn('Usual', !on, k + 'C:') + [...dyesOwned].filter(d => DYES[d]).map(d => sw(DYES[d].c, on === d, k + 'C:' + d, DYES[d].name)).join('');
+  }
   if (!dyesOwned.size) h += '<div style="font-size:14px;opacity:.85">Buy colours for your clothes from the Dyer at any castle.</div>';
+  h += '<div class="title" style="margin-top:8px">From the Tailor</div>';
+  for (const k of TAILOR_KINDS) {
+    const mine = Object.keys(TAILOR_ITEMS).filter(id => looksOwned.has(id) && TAILOR_ITEMS[id].kind === k), on = (L.wear && L.wear[k]) || '';
+    h += `<div style="font-size:14px;opacity:.85">${TAILOR_KIND_NAMES[k]}</div>` + btn('None', !on, k + ':') + mine.map(id => btn(esc(TAILOR_ITEMS[id].name), on === id, k + ':' + id)).join('');
+  }
+  if (!looksOwned.size) h += '<div style="font-size:14px;opacity:.85">Buy capes, hats, pets and sparkle trails from the Tailor at any castle.</div>';
   return h;
 }
 // The Dyer's shop: every colour by step, a locked step greyed with its price and what opens it
@@ -10668,17 +10699,188 @@ function lookPreview(el, look) {
     turn();
   } catch (e) { el.textContent = ''; }
 }
-const lookSave = () => ({ me: myLook, dyes: [...dyesOwned] });
+const lookSave = () => ({ me: myLook, dyes: [...dyesOwned], owned: [...looksOwned] });
 function lookLoad(g) {
-  myLook = null; dyesOwned = new Set();
+  myLook = null; dyesOwned = new Set(); looksOwned = new Set();
   if (!g || typeof g !== 'object') return;
   dyesOwned = new Set(Array.isArray(g.dyes) ? g.dyes.filter(d => DYES[d]) : []);
-  if (g.me && typeof g.me === 'object') { const L = lookFromMeta([g.me.skin, g.me.hairC, HAIR_STYLES.indexOf(g.me.hairS), ...LOOK_PARTS.map(p => g.me.wear && dyesOwned.has(g.me.wear[p]) ? g.me.wear[p] : '')]); myLook = L; }
+  looksOwned = new Set(Array.isArray(g.owned) ? g.owned.filter(d => TAILOR_ITEMS[d]) : []);
+  const own = v => dyesOwned.has(v) || looksOwned.has(v) ? v : '';
+  if (g.me && typeof g.me === 'object') myLook = lookFromMeta([g.me.skin, g.me.hairC, HAIR_STYLES.indexOf(g.me.hairS), ...LOOK_PARTS.map(p => own(g.me.wear && g.me.wear[p])), ...LOOK_EXTRA.map(k => own(g.me.wear && g.me.wear[k]))]);
+}
+
+// ---- The Tailor: capes, hats, pets and sparkle trails (0.6.116, SPEC-050 part G) ----
+// Four kinds of look, each in five steps (Plain, Fine, Grand, Royal, Legend) with 3 choices, at 25, 75, 250, 800 and
+// 2,500 gems; a step opens when the child owns one look of the step before in that kind. The baby dragon pet (20,000 gems)
+// is offered once the child owns a Legend pet. Bought looks are the child's for good; worn from My looks, one per kind.
+// Looks never change strength, speed, health, digging or gems; a pet cannot fight, be hurt, pick up things or block anyone.
+// All made in code: original shapes, preset colours. Other players' looks, pets and trails show in shared worlds (presence
+// `lk`), unless Settings' "Show other players' pets and trails" is Off on this device.
+const TAILOR_KINDS = ['cape', 'hat', 'pet', 'trail'];
+const TAILOR_KIND_NAMES = { cape: 'Cape', hat: 'Hat', pet: 'Pet', trail: 'Sparkle trail' };
+const TAILOR_STEPS = ['plain', 'fine', 'grand', 'royal', 'legend'];
+const TAILOR_STEP_NAMES = { plain: 'Plain', fine: 'Fine', grand: 'Grand', royal: 'Royal', legend: 'Legend' };
+let TAILOR_PRICES = [25, 75, 250, 800, 2500], DRAGON_PET_PRICE = 20000;   // owner settings (part J)
+const TAILOR_CHOICES = {   // [name, colour, extra]
+  cape: { plain: [['Red', 0xc0392b], ['Blue', 0x2e6fb5], ['Green', 0x3f8f4a]], fine: [['Purple', 0x7b4bb5], ['Orange', 0xe8842c], ['Teal', 0x2a9d97]],
+    grand: [['Midnight', 0x2b2f6b], ['Forest', 0x2f6b3a], ['Sunset', 0xd95b3b]], royal: [['Royal red', 0x9b1d2a, 'trim'], ['Royal blue', 0x1d3f9b, 'trim'], ['Royal purple', 0x5b1d9b, 'trim']],
+    legend: [['Starlight', 0x7ad8ff, 'glow'], ['Ember', 0xff8a3a, 'glow'], ['Aurora', 0x7dff8a, 'glow']] },
+  hat: { plain: [['Red cap', 0xc0392b, 'cap'], ['Blue cap', 0x2e6fb5, 'cap'], ['Green cap', 0x3f8f4a, 'cap']], fine: [['Yellow beanie', 0xf2d03b, 'beanie'], ['Pink beanie', 0xe57ab0, 'beanie'], ['Grey beanie', 0x8a8d92, 'beanie']],
+    grand: [['Brown feather hat', 0x7a4a26, 'feather'], ['Black feather hat', 0x26262b, 'feather'], ['White feather hat', 0xf2f2ee, 'feather']],
+    royal: [['Gold crown', 0xd9b23a, 'crown'], ['Silver crown', 0xc6ccd4, 'crown'], ['Rose crown', 0xe8a0a8, 'crown']],
+    legend: [['Star hat', 0x3a3f9b, 'wizard'], ['Moon hat', 0x5b1d9b, 'wizard'], ['Sun hat', 0xd95b3b, 'wizard']] },
+  pet: { plain: [['Fox cub', 0xe8842c, 'fox'], ['Owl chick', 0x9a7a5a, 'owl'], ['Little turtle', 0x5a9a4a, 'turtle']],
+    fine: [['Slime pup', 0x7ddc6a, 'slime'], ['Snow fox cub', 0xf2f2ee, 'fox'], ['Snowy owl chick', 0xf2f2ee, 'owl']],
+    grand: [['Blue slime pup', 0x6ab0ff, 'slime'], ['Golden turtle', 0xd9b23a, 'turtle'], ['Silver fox cub', 0xc6ccd4, 'fox']],
+    royal: [['Pink slime pup', 0xff9ae0, 'slime'], ['Night owl chick', 0x4a4a8a, 'owl'], ['Ruby turtle', 0xc0392b, 'turtle']],
+    legend: [['Starlight fox cub', 0xbfe8ff, 'fox'], ['Moon owl chick', 0xe8e0ff, 'owl'], ['Sunny slime pup', 0xffd43b, 'slime']] },
+  trail: { plain: [['White sparkles', 0xffffff], ['Yellow sparkles', 0xfff3a0], ['Blue sparkles', 0x9fd8ff]], fine: [['Pink sparkles', 0xffb0e0], ['Green sparkles', 0xb0ffb8], ['Orange sparkles', 0xffc080]],
+    grand: [['Gold sparkles', 0xffd54a], ['Silver sparkles', 0xe0e6ee], ['Violet sparkles', 0xc8a0ff]], royal: [['Royal stars', 0xffe08a], ['Sea stars', 0x7df9ff], ['Rose stars', 0xff9ab0]],
+    legend: [['Rainbow sparkles', 0xff7a7a, 'rainbow'], ['Comet sparkles', 0xbfe8ff], ['Firefly sparkles', 0xd8ff7a]] },
+};
+const TAILOR_ITEMS = {};
+for (const k of TAILOR_KINDS) TAILOR_STEPS.forEach((st, si) => TAILOR_CHOICES[k][st].forEach(([name, c, x], i) => {
+  TAILOR_ITEMS[k + '_' + st + '_' + i] = { kind: k, step: si, c, x: x || '', name: k === 'trail' || k === 'pet' || k === 'hat' ? TAILOR_STEP_NAMES[st] + ' ' + name.toLowerCase() : TAILOR_STEP_NAMES[st] + ' cape (' + name.toLowerCase() + ')' };
+}));
+TAILOR_ITEMS.pet_dragon = { kind: 'pet', step: 5, c: 0x7ac8a0, x: 'dragon', name: 'Baby dragon' };
+function tailorUsual(id) {
+  const it = TAILOR_ITEMS[id];
+  if (!it) return null;
+  const p = catalogPrice(id); if (Number.isFinite(p) && p > 0) return p;
+  return it.step === 5 ? DRAGON_PET_PRICE : TAILOR_PRICES[it.step];
+}
+// '' when this look can be bought, else why not (owned: the child's bought looks)
+function tailorLocked(id, owned) {
+  const it = TAILOR_ITEMS[id];
+  if (!it) return 'Not sold here.';
+  if (it.step === 5) return [...owned].some(o => TAILOR_ITEMS[o] && TAILOR_ITEMS[o].kind === 'pet' && TAILOR_ITEMS[o].step === 4) ? '' : 'Get a Legend pet first';
+  if (it.step === 0) return '';
+  const has = [...owned].some(o => TAILOR_ITEMS[o] && TAILOR_ITEMS[o].kind === it.kind && TAILOR_ITEMS[o].step === it.step - 1);
+  return has ? '' : 'Get a ' + TAILOR_STEP_NAMES[TAILOR_STEPS[it.step - 1]] + ' ' + TAILOR_KIND_NAMES[it.kind].toLowerCase() + ' first';
+}
+// ---- The Tailor in the world ----
+var looksOwned = new Set();   // bought capes, hats, pets and trails
+let otherPetsOn = true;       // Settings: Show other players' pets and trails (this device only)
+try { otherPetsOn = localStorage.getItem('kidsgame.otherPets') !== '0'; } catch (e) {}
+function setOtherPets(on) { otherPetsOn = !!on; try { localStorage.setItem('kidsgame.otherPets', otherPetsOn ? '1' : '0'); } catch (e) {} }
+function tailorGoods(c) { return Object.keys(TAILOR_ITEMS).filter(id => !(catalog && catalog.has(id)) || catalogSells(id)).map(id => { const usual = tailorUsual(id); return { id, usual, price: castlePrice(usual, c, id), name: TAILOR_ITEMS[id].name, look: true }; }); }
+function tailorBody(goods) {
+  const ask = tradePanel.ask, g = ask && goods.find(x => x.id === ask);
+  if (g) return `<div class="trow" style="flex-direction:column;align-items:center"><div id="lookPrev" style="width:160px;height:200px"></div><span>${esc(g.name)}. Buy for ${g.price.toLocaleString('en-US')} gems?</span></div>` +
+    '<div class="qrow"><button class="tbuy" data-vyes="1">Yes</button> <button class="tbuy" style="background:#555" data-vno="1">No</button></div>';
+  const tk = tradePanel.tk || 'cape';
+  const kinds = TAILOR_KINDS.map(k => `<button class="tbuy" data-tk="${k}" style="flex:1;min-width:0;padding:0 4px;font-size:14px;${k === tk ? '' : 'background:#555'}">${TAILOR_KIND_NAMES[k]}</button>`).join('');
+  const rows = goods.filter(x => TAILOR_ITEMS[x.id].kind === tk).map(x => {
+    const own = looksOwned.has(x.id), lock = own ? '' : tailorLocked(x.id, looksOwned), short = (inv.gem || 0) < x.price;
+    return `<div class="trow"${lock ? ' style="opacity:.55"' : ''}><div class="tside"><span class="ti" style="background:${hex(TAILOR_ITEMS[x.id].c)}"></span><span>${esc(x.name)}${lock ? `<br><small>${esc(lock)}</small>` : ''}</span></div>` +
+      `<div class="tside" style="flex:none">${own ? 'Yours' : `<span class="ti" style="background-image:url(${itemIcon('gem')})"></span><span>${x.price.toLocaleString('en-US')}</span>`}</div>` +
+      (own ? '' : (short || lock ? `<button class="tsave" data-vsave="${x.id}">${jarGoal && jarGoal.key === 'v_' + x.id ? 'Saving' : 'Save for this'}</button>` : '') +
+        `<button class="tbuy${short || lock ? ' off' : ''}" data-vbuy="${x.id}"${short || lock ? ' disabled' : ''}>Buy</button>`) + '</div>';
+  }).join('');
+  return `<div style="display:flex;gap:4px;margin-top:8px">${kinds}</div>` + rows;
+}
+function tailorBuy(v, g) {
+  if (looksOwned.has(g.id)) return 'That look is yours already.';
+  const lock = tailorLocked(g.id, looksOwned);
+  if (lock) return lock + '.';
+  if ((inv.gem || 0) < g.price || !gemChange(-g.price, 'tailor:' + g.id)) return 'Not enough gems yet.';
+  looksOwned.add(g.id);
+  if (jarGoal && jarGoal.key === 'v_' + g.id) { jarGoal = null; addNote('Goal reached!'); renderJar(); }
+  const k = TAILOR_ITEMS[g.id].kind;
+  if (!myLook) myLook = lookStart();
+  myLook.wear[k] = g.id;   // worn straight away; changed any time in My looks
+  applyLook();
+  sfx('gem'); fxSparkle(px, py + 1.2, pz);
+  addNote('You bought the ' + g.name + ' from the Tailor. Wear it from My looks in your bag.');
+  logEvent('look_bought', 'tailor ' + g.id);
+  saveGame();
+  return 'It suits you! It is yours for good.';
+}
+// The cape and the hat on a character (the root is the character; its head is the group named 'head')
+function dressAcc(root, look) {
+  for (const o of root.userData.acc || []) o.parent && o.parent.remove(o);
+  const acc = [], mk = (geo, c, x, y, z, opts = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: opts.metal ? 0.6 : 0, emissive: opts.glow ? c : 0, emissiveIntensity: opts.glow ? 0.4 : 1 })); m.position.set(x, y, z); return m; };
+  const cape = TAILOR_ITEMS[look.cape], hat = TAILOR_ITEMS[look.hat];
+  if (cape) {
+    const c = DYES[look.capeC] ? DYES[look.capeC].c : cape.c, len = 0.75 + cape.step * 0.08, g = new THREE.Group();
+    g.add(mk(new THREE.BoxGeometry(0.56 + cape.step * 0.03, len, 0.03), c, 0, -len / 2, 0, { glow: cape.x === 'glow' }));
+    if (cape.x === 'trim' || cape.x === 'glow') g.add(mk(new THREE.BoxGeometry(0.6 + cape.step * 0.03, 0.05, 0.04), 0xf2c94c, 0, -len + 0.02, 0, { metal: true }));
+    g.add(mk(new THREE.TorusGeometry(0.15, 0.025, 6, 14), 0xf2c94c, 0, 0.02, 0.08, { metal: true }));
+    g.position.set(0, 1.34, -0.2); g.rotation.x = 0.12;
+    root.add(g); acc.push(g);
+  }
+  const head = root.getObjectByName('head');
+  if (hat && head) {
+    const c = DYES[look.hatC] ? DYES[look.hatC].c : hat.c, g = new THREE.Group();
+    if (hat.x === 'cap') { g.add(mk(new THREE.SphereGeometry(0.255, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0, 0)); g.add(mk(new THREE.BoxGeometry(0.3, 0.03, 0.2), c, 0, 0.01, 0.3)); }
+    else if (hat.x === 'beanie') { g.add(mk(new THREE.SphereGeometry(0.26, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0, 0)); g.add(mk(new THREE.SphereGeometry(0.07, 10, 8), 0xffffff, 0, 0.27, 0)); }
+    else if (hat.x === 'feather') { g.add(mk(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 20), c, 0, 0.02, 0)); g.add(mk(new THREE.CylinderGeometry(0.2, 0.24, 0.2, 16), c, 0, 0.12, 0)); const f = mk(new THREE.ConeGeometry(0.05, 0.4, 6), 0xe05a4a, 0.16, 0.3, -0.05); f.rotation.z = -0.5; g.add(f); }
+    else if (hat.x === 'crown') { g.add(mk(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 16, 1, true), c, 0, 0.08, 0, { metal: true })); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.add(mk(new THREE.ConeGeometry(0.035, 0.1, 5), c, Math.cos(a) * 0.2, 0.17, Math.sin(a) * 0.2, { metal: true })); } g.add(mk(new THREE.SphereGeometry(0.03, 8, 6), 0xe05a8a, 0, 0.1, 0.2)); }
+    else { g.add(mk(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 20), c, 0, 0.02, 0)); const cone = mk(new THREE.ConeGeometry(0.22, 0.6, 16), c, 0, 0.32, 0); cone.rotation.z = 0.15; g.add(cone); g.add(mk(new THREE.OctahedronGeometry(0.06), 0xffd43b, 0.05, 0.3, 0.2, { glow: true })); }
+    g.position.set(0, 1.78, 0);
+    head.add(g); acc.push(g);
+  }
+  root.userData.acc = acc;
+}
+// Pets: a few blocks behind their child, hopping while they walk and sitting when they stop. They walk through everything.
+const pets = new Map();   // 'me' or another player's key -> { id, group, x, y, z, ph }
+function petModel(id) {
+  const it = TAILOR_ITEMS[id], g = new THREE.Group(), c = it.c, mat = col => new THREE.MeshLambertMaterial({ color: col });
+  const ball = (r, col, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 9), mat(col)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
+  const cone = (r, h, col, x, y, z, rz = 0, rx = 0) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), mat(col)); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); g.add(m); return m; };
+  const eyes = (y, z, s = 0.04, sep = 0.08) => { for (const sx of [-1, 1]) ball(s, 0x111111, sx * sep, y, z); };
+  if (it.x === 'fox') { ball(0.18, c, 0, 0.2, 0, 1, 0.9, 1.3); ball(0.14, c, 0, 0.36, 0.2); for (const sx of [-1, 1]) cone(0.05, 0.12, c, sx * 0.08, 0.5, 0.2); ball(0.05, 0x111111, 0, 0.34, 0.33); eyes(0.4, 0.31, 0.025, 0.06); ball(0.08, 0xffffff, 0, 0.2, -0.3, 1, 1, 2); }
+  else if (it.x === 'owl') { ball(0.18, c, 0, 0.2, 0, 1, 1.1, 1); for (const sx of [-1, 1]) { ball(0.06, 0xffffff, sx * 0.07, 0.28, 0.14); ball(0.03, 0x111111, sx * 0.07, 0.28, 0.18); ball(0.07, c, sx * 0.17, 0.18, 0, 0.4, 1, 1); } cone(0.025, 0.06, 0xe8a23a, 0, 0.22, 0.18, 0, Math.PI / 2); }
+  else if (it.x === 'turtle') { ball(0.2, c, 0, 0.14, 0, 1.1, 0.6, 1.2); ball(0.08, 0xa8d08a, 0, 0.14, 0.26); eyes(0.17, 0.32, 0.02, 0.04); for (const [x, z] of [[-0.14, 0.12], [0.14, 0.12], [-0.14, -0.12], [0.14, -0.12]]) ball(0.05, 0xa8d08a, x, 0.04, z); }
+  else if (it.x === 'slime') { const b = ball(0.2, c, 0, 0.17, 0, 1.1, 0.85, 1.1); b.material.transparent = true; b.material.opacity = 0.85; eyes(0.22, 0.17, 0.035, 0.07); }
+  else { ball(0.2, c, 0, 0.3, 0, 1, 1, 1.2); ball(0.14, c, 0, 0.48, 0.2); for (const sx of [-1, 1]) { const w = cone(0.12, 0.25, 0x9ae8c0, sx * 0.24, 0.42, -0.05, sx * 1.2); w.userData.wing = sx; cone(0.025, 0.08, 0xf2e8c0, sx * 0.06, 0.6, 0.18); } eyes(0.52, 0.32, 0.03, 0.06); ball(0.05, c, 0, 0.18, -0.25, 1, 1, 2.5); }
+  if (it.step === 4) g.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshStandardMaterial({ color: o.material.color, emissive: o.material.color, emissiveIntensity: 0.25 }); } });   // Legend pets glow a little
+  return g;
+}
+function updatePets(dt) {
+  const want = new Map();
+  const mine = myLook && looksOwned.has(myLook.wear.pet) ? myLook.wear.pet : '';
+  if (mine) want.set('me', { id: mine, x: px, y: py, z: pz, yaw: avatar.rotation.y });
+  if (otherPetsOn) for (const [key, o] of others) { if (o.hidden || !o.look || !TAILOR_ITEMS[o.look.pet]) continue; want.set(key, { id: o.look.pet, x: o.g.position.x, y: o.g.position.y, z: o.g.position.z, yaw: o.g.rotation.y }); }
+  for (const [k, p] of pets) if (!want.has(k) || want.get(k).id !== p.id) { scene.remove(p.group); pets.delete(k); }
+  for (const [k, w] of want) {
+    let p = pets.get(k);
+    if (!p) { const group = petModel(w.id); scene.add(group); p = { id: w.id, group, x: w.x - 1.5, y: w.y, z: w.z, ph: 0, flying: w.id === 'pet_dragon' }; pets.set(k, p); }
+    const tx = w.x - Math.sin(w.yaw) * 2.2, tz = w.z - Math.cos(w.yaw) * 2.2, d = Math.hypot(tx - p.x, tz - p.z);
+    if (d > 30) { p.x = tx; p.z = tz; }   // left far behind: it catches up at once
+    const moving = d > 0.4, step = Math.min(d, (2 + d * 1.5) * dt);
+    if (moving) { p.x += (tx - p.x) / d * step; p.z += (tz - p.z) / d * step; p.group.rotation.y = Math.atan2(tx - p.x, tz - p.z); }
+    p.ph += dt * (moving ? 10 : 2);
+    p.y += (w.y - p.y) * Math.min(1, dt * 6);
+    const lift = p.flying ? 0.9 + Math.sin(p.ph * 0.5) * 0.15 : moving ? Math.abs(Math.sin(p.ph)) * 0.18 : 0;
+    p.group.position.set(p.x, p.y + lift, p.z);
+    p.group.scale.set(1, moving || p.flying ? 1 : 0.9, 1);   // sits down when its child stops
+    if (p.flying) p.group.traverse(o => { if (o.userData.wing) o.rotation.z = o.userData.wing * (1.2 + Math.sin(p.ph * 3) * 0.4); });
+  }
+}
+// Sparkle trails: soft and few, behind a child who is running; none with Calm motion, or when the frame rate is low
+let trailT = 0;
+const trailLast = new Map();
+function updateTrails(dt) {
+  trailT -= dt;
+  if (trailT > 0) return;
+  trailT = 0.12;
+  if (calmMotion || (perfStats && perfStats.fps && perfStats.fps < 24)) return;
+  const list = [];
+  if (myLook && looksOwned.has(myLook.wear.trail)) list.push(['me', myLook.wear.trail, px, py, pz]);
+  if (otherPetsOn) for (const [key, o] of others) if (!o.hidden && o.look && TAILOR_ITEMS[o.look.trail]) list.push([key, o.look.trail, o.g.position.x, o.g.position.y, o.g.position.z]);
+  for (const [k, id, x, y, z] of list) {
+    const last = trailLast.get(k); trailLast.set(k, [x, z]);
+    if (!last || Math.hypot(x - last[0], z - last[1]) < 0.35) continue;   // only while running
+    const it = TAILOR_ITEMS[id], col = it.x === 'rainbow' ? new THREE.Color().setHSL(performance.now() / 4000 % 1, 0.8, 0.7).getHex() : it.c;
+    for (let i = 0; i < 1 + (it.step >= 3 ? 1 : 0); i++) fxAdd({ kind: 'sparkle', x: x + rnd(-0.2, 0.2), y: y + 0.4 + rnd(0, 0.6), z: z + rnd(-0.2, 0.2), vx: 0, vy: 0.4, vz: 0, g: 0.2, life: 0.6, size: 0.06, col, spin: 4 });
+  }
 }
 
 // Snapshot of the character, used to build the other players
 pickGroup.name = 'pick'; swordGroup.name = 'sword'; heldCube.name = 'held';
 legL.name = 'legL'; legR.name = 'legR';
+headGroup.name = 'head';
 tagParts(avatar);   // before the copy, so every copy knows its parts (SPEC-050 D)
 const TEMPLATE = avatar.clone(true);
 
@@ -10701,10 +10903,11 @@ function makeOther(id, meta) {
   const g = TEMPLATE.clone(true);
   g.traverse(o => { if (o.isMesh) o.material = o.material.clone(); });
   for (const n of ['pick', 'sword', 'held']) { const x = g.getObjectByName(n); if (x) x.visible = false; }
-  paintLook(g, lookFrom(meta, lookFromMeta(meta.lk)));   // with the child's own looks (SPEC-050 D)
+  const look = lookFromMeta(meta.lk);
+  paintLook(g, lookFrom(meta, look));   // with the child's own looks (SPEC-050 D)
   g.add(nameTag(safeName(meta.name)));
   scene.add(g);
-  return { g, name: safeName(meta.name), x: meta.x, y: meta.y, z: meta.z, yaw: meta.yaw, legL: g.getObjectByName('legL'), legR: g.getObjectByName('legR'), walk: 0, lk: JSON.stringify(meta.lk || null) };
+  return { g, name: safeName(meta.name), x: meta.x, y: meta.y, z: meta.z, yaw: meta.yaw, legL: g.getObjectByName('legL'), legR: g.getObjectByName('legR'), walk: 0, lk: JSON.stringify(meta.lk || null), look: look && look.wear };
 }
 function updateOthers(dt) {
   for (const o of others.values()) {
@@ -10743,7 +10946,7 @@ function onPresence() {
     if (!o) { o = makeOther(key, m); others.set(key, o); }
     Object.assign(o, { name: safeName(m.name), x: m.x, y: m.y, z: m.z, yaw: m.yaw, n: m.n, tk: typeof m.tk === 'string' ? m.tk : null });
     const lk = JSON.stringify(m.lk || null);
-    if (lk !== o.lk) { o.lk = lk; paintLook(o.g, lookFrom(m, lookFromMeta(m.lk))); }   // the other child changed their looks (SPEC-050 D)
+    if (lk !== o.lk) { o.lk = lk; const look = lookFromMeta(m.lk); o.look = look && look.wear; paintLook(o.g, lookFrom(m, look)); }   // the other child changed their looks (SPEC-050 D, G)
     o.hidden = hiddenPlayers.has(key); o.g.visible = !o.hidden;   // hidden on this device (0.6.91, SPEC-038)
   }
   for (const [key, o] of others) if (!seen.has(key)) { scene.remove(o.g); others.delete(key); }
@@ -12060,6 +12263,11 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  // SPEC-050 D and G (0.6.115, 0.6.116): looks, dyes and the Tailor, for the tests
+  looks: { set: setLook, state: () => JSON.parse(JSON.stringify(lookSave())), meta: () => lookMeta(), fromMeta: lookFromMeta, load: lookLoad,
+    buyDye: id => dyerBuy(null, { id, price: dyeUsual(id), name: DYES[id].name }), buyLook: id => tailorBuy(null, { id, price: tailorUsual(id), name: TAILOR_ITEMS[id].name }),
+    locked: id => tailorLocked(id, looksOwned), acc: () => (avatar.userData.acc || []).length, pets: () => [...pets.keys()], updatePets, hairShown: () => { const out = []; avatar.traverse(o => { if (o.userData.style && o.visible) out.push(o.userData.style); }); return [...new Set(out)]; },
+    shirt: () => { let c = null; avatar.traverse(o => { if (o.userData.part === 'shirt' && c === null) c = o.material.color.getHex(); }); return c; }, get otherPets() { return otherPetsOn; }, setOtherPets },
   // SPEC-050 C (0.6.114): missions, for the tests. A pretend vendor at a castle near the start
   missions: {
     vendor: job => { const c = castlesIn(Math.floor(px - 600), Math.floor(pz - 600), Math.ceil(px + 600), Math.ceil(pz + 600)).find(k => k.kind !== 'tower') || towerNearStart(); return { vendor: true, job, c, group: new THREE.Group() }; },

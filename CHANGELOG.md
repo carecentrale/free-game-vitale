@@ -2,6 +2,17 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.116: the Tailor (SPEC-050 part G, EPIC-1)
+- The Tailor opens at every castle stall, with missions too. Its shop has four tabs, Cape, Hat, Pet and Sparkle trail, each in five steps (Plain, Fine, Grand, Royal, Legend) with 3 choices, at 25, 75, 250, 800 and 2,500 gems (castle prices apply). A step opens when the child owns one look of the step before in that kind ("Get a Fine hat first"); locked steps show greyed with their price and Save for this. Before Yes, the child's character turns slowly in a small picture wearing it.
+- Made in code: capes (longer at each step, gold trim at Royal, a soft glow at Legend), hats (cap, beanie with a pompom, feather hat, crown, star hat), pets (fox cub, owl chick, little turtle, slime pup, in colours by step; Legend pets glow a little) and sparkle trails. The baby dragon (20,000 gems) is offered once a Legend pet is owned: round, with tiny flapping wings, fluttering behind the child.
+- A bought look is worn straight away and kept for good. My looks has a "From the Tailor" part (None or any owned look, one per kind) and colours for an owned cape and hat (Dyer colours, part D).
+- Pets follow a few blocks behind, hop while the child walks and sit when they stop; they walk through everything and never fight, get hurt, pick things up or block anyone. Trails: one or two soft sparkles every eighth of a second while running, none with Calm motion or below 24 frames a second.
+- Shared worlds: the cape, hat, pet, trail and colours are in the presence field `lk`; other players see them. Settings: **Show other players' pets and trails** (On to start, this device only).
+- My gems names the vendors in words (Tailor, Dyer, Blacksmith, Alchemist).
+- Fixed in part D's first change of looks: the hair colour picked to start from was not always the nearest one.
+- Built differently: pets do not fly over water or climb with the child; they follow the child's height. Looks are not in the Market catalog yet (fixed prices until part J).
+- Checked: syntax check; ESLint no-undefined check; fast tests, including the new `scripts/tests/tailor.test.mjs`; buying dyes and looks, locks, wearing, pets and the presence numbers run by hand in the test browser (game paused; no errors). Not checked: how it looks, in a browser or on a device (Nick has not played it).
+
 ## 0.6.115: free looks and the Dyer (SPEC-050 part D, EPIC-1)
 - My looks in the bag: **Me** (free for everyone, never sold or locked): 8 skin tones, 8 hair colours (natural ones plus blue and pink) and 4 hair styles (short, curly, long, tied up, new pieces made in code). **Clothes**: shirt, trousers, shoes and belt, each "Usual" or any colour the child owns, changed for free as often as they like. The look stays exactly as before until the child changes something.
 - The Dyer opens at every castle stall: Basic 12 colours at 15 gems, Bright 6 at 60, Shiny gold, silver and bronze at 250 (a metal shine), Glow 3 at 800, Rainbow at 2,500. A step opens when the child owns 3 colours of the step before; locked steps show greyed with their price and Save for this (the Gem Jar works with colours). Before buying, **Try it** shows the child's character turning slowly in a small picture wearing the colour. Castle prices (up to 15 percent) apply.
