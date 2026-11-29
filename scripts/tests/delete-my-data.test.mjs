@@ -139,7 +139,8 @@ test('the website page has the same three confirmations and the emailed code, an
   assert.ok(page.includes('shouldCreateUser: false') && !page.includes('shouldCreateUser: true'));
   assert.ok(page.includes("functions.invoke('delete-my-data'"));
   assert.ok(page.includes('persistSession: false'), 'the page must not keep a sign-in on the computer');
-  const out = [...page.matchAll(/href="([^"]+)"/g)].map(m => m[1]).filter(u => !u.startsWith('/') && u !== '#main');
+  // the canonical link names the page's own address (SPEC-055)
+  const out = [...page.replace(/<link rel="canonical" href="https:\/\/dreneric\.com\/[^"]*">/, '').matchAll(/href="([^"]+)"/g)].map(m => m[1]).filter(u => !u.startsWith('/') && u !== '#main');
   assert.deepEqual(out, [], 'the page links outside the site');
 });
 

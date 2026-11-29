@@ -41,7 +41,7 @@ GETTING THE REPOSITORY
 
 WHERE THINGS ARE
 - Repository: github.com/carecentrale/free-game-vitale. The game, its tests and its documents only. main auto-deploys to Vercel.
-- Live site: https://free-game-vitale.vercel.app (game at /play/, parent stats at /admin.html).
+- Live site: https://dreneric.com (game at /play/, parent stats at /admin.html). The old address free-game-vitale.vercel.app redirects there.
 - Game source: build/prototype-3d-v7.html, copied to www/play/index.html.
 - Backend: Supabase project rsrmuruskjtnxqmzvmnl.
 - Android app id: com.drenerics.adventurers.
@@ -71,3 +71,4 @@ ASSETS
 - 23 Nov 2026: first tracked copy, taken from the project instructions as they stood on 23 Nov 2026 (including the TRACKING rule added that day).
 - 23 Nov 2026: cleaned up and reorganised by the builder chat that made 0.6.87 (tracking section, "keep play safe", "no ad tracking", direct requests checked with Nick, CLAUDE.md disagreements go to Nick, this tracked copy). Two chats made this file at the same time; this one was kept and both notes merged.
 - 23 Nov 2026: TRACKING, third point: the privacy page describes records by category instead of naming every kind (Nick's decision in the builder chat, 23 Nov 2026). Nick pasted the same text into the project instructions the same day.
+- 29 Nov 2026: "Live site" now names https://dreneric.com, with the old address redirecting there (SPEC-055, 0.6.108). Nick still needs to make the same change in the claude.ai project instructions.

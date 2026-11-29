@@ -70,7 +70,7 @@ test('the home page, the guide and the release notes link to each other', () => 
 
 test('the new pages lead nowhere outside the site', () => {
   for (const p of ['www/how-to-play.html', NOTES_FILE]) {
-    const out = [...read(p).matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1]).filter(u => !u.startsWith('/') && !u.startsWith('#'));
+    const out = [...read(p).replace(/<link rel="canonical" href="https:\/\/dreneric\.com\/[^"]*">/, '').matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1]).filter(u => !u.startsWith('/') && !u.startsWith('#'));
     assert.deepEqual(out, [], p + ' has outside links');
   }
 });

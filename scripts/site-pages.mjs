@@ -37,7 +37,11 @@ export function gameVersion(game) {
 // Every website page carries three blocks written by this script, so the top bar, the footer and the preview tags
 // live in one place: <!-- site-head --> ... <!-- /site-head -->, <!-- site-header --> ... and <!-- site-footer --> ...
 // scripts/tests/site-look.test.mjs fails when a page's blocks are out of date: run node scripts/site-pages.mjs.
-export const SITE = 'https://free-game-vitale.vercel.app';
+// The site's one address (SPEC-055, 0.6.108: dreneric.com). The old Vercel address and
+// www.dreneric.com send every visitor here (vercel.json). The game keeps its own copy as SHARE_URL (site-look test checks they match).
+export const SITE = 'https://dreneric.com';
+// The public contact address shown on the website (SPEC-055). Not the owner's sign-in account.
+export const CONTACT_EMAIL = 'drenerics@gmail.com';
 // The home page's Google Play badge shows only once the game is public on Google Play (SPEC-013). Internal testing: false.
 export const PLAY_PUBLIC = false;
 // address of each page, and which top-bar link it marks (null: none)
@@ -85,6 +89,7 @@ export function siteHead(page, html) {
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">`;
   if (page.noPreview) return icons + '\n<meta name="robots" content="noindex">';
   return icons + `
+<link rel="canonical" href="${SITE}${page.path}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Adventurers of Drenerics">
 <meta property="og:title" content="${title}">
@@ -198,12 +203,24 @@ ${entries}</main>
   return withSiteBlocks(NOTES_FILE, page);
 }
 
+// ---- robots.txt and sitemap.xml (SPEC-055): every website page with a preview, never /admin.html ----
+export function robotsTxt() {
+  return `User-agent: *\nDisallow: /admin.html\n\nSitemap: ${SITE}/sitemap.xml\n`;
+}
+export function sitemapXml() {
+  const urls = Object.values(SITE_PAGES).filter(p => !p.noPreview).map(p => `  <url><loc>${SITE}${p.path}</loc></url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
 // ---- Run from the command line ----
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const game = fs.readFileSync(path.join(root, GAME_FILE), 'utf8');
   const list = gameHistory(game);
   fs.writeFileSync(path.join(root, NOTES_FILE), releaseNotesPage(list));
   console.log(`${NOTES_FILE}: ${list.length} versions, newest ${list[0].v}`);
+  fs.writeFileSync(path.join(root, 'www/robots.txt'), robotsTxt());
+  fs.writeFileSync(path.join(root, 'www/sitemap.xml'), sitemapXml());
+  console.log('www/robots.txt and www/sitemap.xml written');
   for (const file of Object.keys(SITE_PAGES)) {
     if (file === NOTES_FILE) continue;
     const p = path.join(root, file);

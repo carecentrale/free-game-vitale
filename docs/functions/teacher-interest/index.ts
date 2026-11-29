@@ -1,6 +1,6 @@
 // Supabase Edge Function "teacher-interest" (SPEC-032). Source kept here so every change has a commit; deploy it with
 // verify_jwt off (the page calls it with the public site key, and the unsubscribe link is opened from an email).
-// Secrets, set only in Supabase (never in this repository): GMAIL_USER (yammay@gmail.com for now), GMAIL_APP_PASSWORD
+// Secrets, set only in Supabase (never in this repository): GMAIL_USER (drenerics@gmail.com, the public contact since SPEC-055), GMAIL_APP_PASSWORD
 // (a Gmail app password), IP_SALT (any long random text). SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are given by Supabase.
 // Mail goes through Gmail's own server on port 465 (Supabase blocks outgoing ports 25 and 587).
 //
@@ -11,8 +11,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import nodemailer from 'npm:nodemailer@6.9.16';
 
-const OWNER = 'yammay@gmail.com';
-const SITE = 'https://free-game-vitale.vercel.app';
+const OWNER = 'yammay@gmail.com';   // the owner's sign-in account (admin only), not the public contact
+const CONTACT = 'drenerics@gmail.com';   // the public contact and sender address (SPEC-055)
+const SITE = 'https://dreneric.com';
 const FN_URL = Deno.env.get('SUPABASE_URL') + '/functions/v1/teacher-interest';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const CORS = { 'access-control-allow-origin': SITE, 'access-control-allow-headers': 'content-type, apikey, authorization', 'access-control-allow-methods': 'POST, OPTIONS' };
@@ -31,7 +32,7 @@ let mailer: ReturnType<typeof nodemailer.createTransport> | null = null;
 function mail(to: string, subject: string, text: string, headers: Record<string, string> = {}) {
   mailer ??= nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true,
     auth: { user: Deno.env.get('GMAIL_USER'), pass: Deno.env.get('GMAIL_APP_PASSWORD') } });
-  return mailer.sendMail({ from: { name: 'Adventurers of Drenerics', address: Deno.env.get('GMAIL_USER') || OWNER }, to, subject, text, headers });
+  return mailer.sendMail({ from: { name: 'Adventurers of Drenerics', address: Deno.env.get('GMAIL_USER') || CONTACT }, to, subject, text, headers });
 }
 
 async function request(body: Record<string, unknown>, ip: string) {

@@ -1,0 +1,5 @@
+{
+  "redirects": [
+    { "source": "/:path*", "has": [{ "type": "host", "value": "free-game-vitale.vercel.app" }], "destination": "https://dreneric.com/:path*", "permanent": true }
+  ]
+}

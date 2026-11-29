@@ -32,7 +32,10 @@ A 3D block-world game for kids and families (dig, build, gems, power levels, ene
 
 ## Hosting and backend
 - GitHub: `carecentrale/free-game-vitale`, main branch. Pushes to main auto-deploy to Vercel project `free-game-vitale`, output folder `www`.
-- Live: https://free-game-vitale.vercel.app. Stats: https://free-game-vitale.vercel.app/admin.html
+- Live: https://dreneric.com. Stats: https://dreneric.com/admin.html (since 0.6.108, SPEC-055).
+- The site address is in one place: `SITE` in `scripts/site-pages.mjs` (the game keeps the same address as `SHARE_URL`; the server functions as `SITE`, which is also their only allowed origin). The old Vercel address redirects permanently to the same path on dreneric.com through `vercel.json`; www.dreneric.com is a Vercel domain that redirects to dreneric.com. Never write the old address anywhere else (`scripts/tests/dreneric.test.mjs`).
+- Public contact: drenerics@gmail.com (`CONTACT_EMAIL`). yammay@gmail.com is the owner's sign-in account only (admin page, teacher preview, server functions' owner check, database rules): never show it on a page.
+- Every website page gets a canonical link from `scripts/site-pages.mjs`, which also writes `www/robots.txt` and `www/sitemap.xml` (website pages only, never /admin.html).
 - Supabase project `rsrmuruskjtnxqmzvmnl`. Tables: worlds, players, game_events, game_errors, cloud_saves. Row-level security is on. Public write access to game tables is an open issue before public launch.
 - Supabase client loads on demand from the jsDelivr CDN (version 2.45.4). Three.js 0.160.0 via importmap.
 

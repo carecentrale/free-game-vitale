@@ -12,8 +12,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { run, DAILY_START, KINDS } from './logic.mjs';
 
-const OWNER = 'yammay@gmail.com';
-const SITE = 'https://free-game-vitale.vercel.app';
+const OWNER = 'yammay@gmail.com';   // the owner's sign-in account (only it may ask for new facts), not the public contact
+const SITE = 'https://dreneric.com';
 const MODEL = Deno.env.get('FACTS_MODEL') || 'claude-haiku-5-5';
 const url = Deno.env.get('SUPABASE_URL')!;
 const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });

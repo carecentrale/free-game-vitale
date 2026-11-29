@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.108: the game moves to dreneric.com (SPEC-055)
+- Every page, the game's share link, link previews and the two server functions (teacher sign-up and bird facts) now use https://dreneric.com. The address is kept in one place (`SITE` in `scripts/site-pages.mjs`; the game's `SHARE_URL` matches it).
+- The old address free-game-vitale.vercel.app sends every page, permanently, to the same page on dreneric.com (`vercel.json`, live with this release). www.dreneric.com sends visitors to dreneric.com (added in Vercel on 29 Nov 2026).
+- Every website page has a canonical link to its dreneric.com address; new `www/robots.txt` and `www/sitemap.xml` (website pages only, not the admin page).
+- Public contact: drenerics@gmail.com on the contact and privacy pages and as the sender of teacher emails. The privacy page's "Last updated" is now 29 November 2026; nothing new is collected or recorded.
+- Built differently: yammay@gmail.com stays as the owner's sign-in account (admin page, teacher preview, the functions' owner check and the database rules). Changing it would lock Nick out of the admin page, so it waits for his decision. It is no longer shown anywhere on the website.
+- Web saved games at the old address are not carried over (Nick, 29 Nov 2026). The Android app keeps its own files and saves; only its share link changes.
+- Checked: syntax check; fast tests, including the new `scripts/tests/dreneric.test.mjs`. Not checked: played by Nick; the in-game share link in a browser.
+
 ## Website, 27 Nov 2026: the privacy page table is readable again. No game version: the game is not changed
 Found by Nick (27 Nov 2026, dreneric.com/privacy.html on a PC): in the table "Information the game collects" the first column was so narrow that words broke in the middle ("Typ / e of / info / rma / tion").
 - Cause: the website lets long words break anywhere (for long links on phones), so the table thought every column could be one letter wide and gave all the room to the long "What it is" column.

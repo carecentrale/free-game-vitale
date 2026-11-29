@@ -65,7 +65,7 @@ test('no web fonts, no outside files, no cookies or storage on the pages, and th
   assert.ok(KB('www/site.css') < 20, 'site.css is ' + KB('www/site.css').toFixed(1) + ' KB');
   assert.ok(!/@import|@font-face|url\(/i.test(css), 'site.css loads a file');
   for (const file of Object.keys(SITE_PAGES)) {
-    const html = read(file);
+    const html = read(file).replace(/<link rel="canonical" href="https:\/\/dreneric\.com\/[^"]*">/, '');   // the canonical link names the page's own address (SPEC-055)
     const outside = u => !u.startsWith('/') && !u.startsWith('#') && !u.startsWith('mailto:');
     // nothing is loaded from outside the site (pictures, scripts, styles, icons)
     const loads = [...html.matchAll(/<(?:img|script|link)\b[^>]*(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(outside);
@@ -240,7 +240,7 @@ test('Share the game is only inside the parent area, with fixed text and the pla
   assert.ok(area.includes('<div id="shareCtl"') && area.includes('Share the game'));
   const outside = game.replace(area, '');
   assert.ok(!/Share the game|shareBtn/.test(outside.replace(/\{ v: '0\.6\.88'[\s\S]*?\] \},/, '').replace(/\/\/[^\n]*/g, '')), 'share button outside the parent area');
-  assert.ok(game.includes("const SHARE_URL = 'https://free-game-vitale.vercel.app/';"));
+  assert.ok(game.includes("const SHARE_URL = 'https://dreneric.com/';"));
   assert.ok(game.includes("const SHARE_TEXT = 'Adventurers of Drenerics: a block-building adventure for children and families. Play free in your browser:';"));
   assert.ok(!/referr|utm_|\?ref=/i.test(area), 'referral tracking');
   assert.ok(!/<script src=/.test(game.replace(/<script src="https:\/\/cdn\.jsdelivr[^>]+>/g, '')), 'a new script library');
