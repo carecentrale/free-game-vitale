@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.112 (3D)</title>
+<title>Adventurers of Drenerics v0.6.113 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -2048,7 +2048,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -3316,6 +3316,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.113', title: 'Fair trades at the merchants', items: [
+    'Merchants take as many blocks as you bring, but the more of one block you trade in a day, the less it is worth. It is fresh again every day.',
+  ] },
   { v: '0.6.112', title: 'The Blacksmith', items: [
     'The Blacksmith is here: repair and upgrade your gear up to +15, and earn the Ringtrue sword.',
     'Look for sky iron, warm lumps that fell from the sky, on snow and desert sand.',
@@ -8691,8 +8694,26 @@ function setPrices(map) {
 // What a merchant's goods are worth: the gem prices of everything it sells (for its guards, SPEC-021)
 const offersWorth = offers => offers.reduce((a, o) => a + (!o.parts && o.give[0][0] === 'gem' ? o.give[0][1] : 0), 0);
 const partsHeld = () => MONSTER_PARTS.reduce((a, k) => a + (inv[k] || 0), 0);
+// ---- Selling to merchants: the value goes down and resets daily (0.6.113, SPEC-050 part I) ----
+// No limit on selling, but for each kind of block a child sells, the first 64 a day go at the usual value, the next 64 need
+// twice as many blocks for the same gems, the next 64 four times as many, then eight times as many (never zero). Counted
+// across all merchants, kept with the saved game, each child's own. Fresh again at midnight Toronto time (the trusted clock);
+// if the device clock has moved ahead, no reset happens until the game is online again.
+let SELL_STEP = 64;
+const SELL_FACTORS = [1, 2, 4, 8];
+var sellDay = { day: '', n: {} };
+const torontoDay = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+function sellToday() {
+  const d = torontoDay(trustedNow());
+  if (d !== sellDay.day && !(clockAhead() && sellDay.day)) sellDay = { day: d, n: {} };   // a new day: fresh prices
+  return sellDay;
+}
+const sellFactor = id => SELL_FACTORS[Math.min(SELL_FACTORS.length - 1, Math.floor((sellToday().n[id] || 0) / SELL_STEP))];
+const isSell = o => !o.parts && o.get && o.get[0] === 'gem';
+function sellLoad(g) { sellDay = g && typeof g.day === 'string' && g.n && typeof g.n === 'object' ? { day: g.day, n: Object.fromEntries(Object.entries(g.n).filter(([, v]) => Number.isInteger(v) && v >= 0)) } : { day: '', n: {} }; }
 // What a trade takes and gives: { give: [[id, n]], get: [id, n] or null, gear: template or null, room: change in the bag count }
 function tradeTerms(o) {
+  if (isSell(o)) { const [id, n] = o.give[0]; return { give: [[id, n * sellFactor(id)]], get: o.get, gear: null, room: o.get[1] - n * sellFactor(id), none: false }; }
   if (o.parts) { const n = partsHeld(); return { give: MONSTER_PARTS.filter(k => inv[k] > 0).map(k => [k, inv[k]]), get: ['gem', n * PART_GEMS], gear: null, room: 0, none: n === 0 }; }
   const out = o.give.reduce((a, [, n]) => a + n, 0), inn = o.gear ? 1 : o.get[1];
   return { give: o.give, get: o.gear ? null : o.get, gear: o.gear || null, room: inn - out, none: false };
@@ -8713,7 +8734,9 @@ function doTrade(i) {
   if (why) { renderTrade(why); sfx('tap'); return false; }
   const t = tradeTerms(o);
   for (const [id, n] of t.give) { if (id === 'gem') gemChange(-n, 'merchant:' + (t.gear || t.get[0])); else inv[id] -= n; }
+  if (isSell(o)) { const d = sellToday(); d.n[t.give[0][0]] = (d.n[t.give[0][0]] || 0) + t.give[0][1]; }   // counted for today's value (SPEC-050 I)
   if (t.gear) addGear(t.gear); else addItem(t.get[0], t.get[1], 'selling');
+  if (isSell(o)) saveGame();
   if (jarGoal && !o.parts && jarGoal.key === priceKey(o)) { jarGoal = null; addNote('Goal reached!'); saveGame(); renderJar(); }
   renderUI();
   renderTrade(o.parts ? 'Thank you! +' + t.get[1] + ' gem' + (t.get[1] > 1 ? 's' : '') + '.' : 'Thank you! Here you are.');
@@ -8724,7 +8747,8 @@ function tradeRowHtml(o, i) {
   const left = o.parts ? `${pic(MONSTER_PARTS.find(k => inv[k] > 0) || 'goblin_ear')}<span>All monster parts (${partsHeld()})</span>` : t.give.map(([id, n]) => `${pic(id)}<span>${n} ${esc(ITEMS[id].name)}</span>`).join('');
   const right = o.parts ? `${pic('gem')}<span>${PART_GEMS} Gem${PART_GEMS > 1 ? 's' : ''} each</span>` : t.gear ? `${pic(t.gear)}<span>${esc(GEAR[t.gear].name)}</span>` : `${pic(t.get[0])}<span>${t.get[1]} ${esc(ITEMS[t.get[0]].name)}</span>`;
   const save = jarCan(o) ? `<button class="tsave" data-s="${i}">${jarGoal && jarGoal.key === priceKey(o) ? 'Saving' : 'Save for this'}</button>` : '';
-  return `<div class="trow"><div class="tside">${left}</div><span class="tarrow">&#10140;</span><div class="tside">${right}</div>${save}<button class="tbuy${tradeCan(o) ? ' off' : ''}" data-t="${i}">Trade</button></div>`;
+  const today = isSell(o) ? `<div class="tday" style="flex:1 1 100%;font-size:13px;opacity:.85">Today: ${t.give[0][1]} ${esc(ITEMS[t.give[0][0]].name)} for ${t.get[1]} gem${t.get[1] > 1 ? 's' : ''}${sellFactor(t.give[0][0]) > 1 ? '. Fresh prices tomorrow' : ''}</div>` : '';
+  return `<div class="trow"${today ? ' style="flex-wrap:wrap"' : ''}><div class="tside">${left}</div><span class="tarrow">&#10140;</span><div class="tside">${right}</div>${save}<button class="tbuy${tradeCan(o) ? ' off' : ''}" data-t="${i}">Trade</button>${today}</div>`;
 }
 function renderTrade(note = '') {
   if (!tradePanel) return;
@@ -9191,6 +9215,7 @@ if (saved) {
   renderJar();
   puLoad(saved.pu);
   skyLoad(saved.sky);
+  sellLoad(saved.sold);
   renderPowerups();
   // Saves from before 0.6.45 kept the pickaxe and sword as counts; they are now the starting gear g1 and g2
   const old = id => saved.gear ? id : (id === 'pick' ? 'g1' : id === 'sword' ? 'g2' : id);
@@ -9267,7 +9292,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.112';
+const VERSION = '0.6.113';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

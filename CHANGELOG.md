@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.113: selling to merchants goes down through the day (SPEC-050 part I, EPIC-1)
+- Merchants still buy dirt, stone and castle stone without limit, but per child and per kind: the first 64 blocks a day go at the usual value (8 dirt for 1 gem), the next 64 need twice as many, the next 64 four times as many, then eight times as many (never zero).
+- The trade shows "Today: 16 Dirt for 1 gem", and "Fresh prices tomorrow" once the value has gone down (no time shown). Counted across all merchants, kept with the saved game, each child's own in shared worlds. Fresh again at midnight Toronto time, from the trusted clock (also on a device in another time zone); no reset while the device clock is ahead offline.
+- Monster parts and buying from merchants are unchanged.
+- Not built yet (part I's "Choose several"): marking several things in the bag to sell in one Yes, the bin and Take it back. It comes in a later version.
+- Checked: syntax check; fast tests, including the new `scripts/tests/selling.test.mjs`. Not checked: in a browser or on a device (Nick has not played it).
+
 ## 0.6.112: the Blacksmith and sky iron (SPEC-050 part E, EPIC-1)
 - The Blacksmith opens at every castle stall (sign and "Tap to trade"). The Shop tab lists the child's gear with its level and uses: **Repair** (2 gems, full again) and **Upgrade** (shows what the next level gives and costs, asks Yes or No, then sparks, a clang and a cheer; the piece is also fully repaired).
 - Upgrade costs: 10 x 1.6 to the power (level - 1) gems: 10, 16, 26, 41, 66, 105, 168, 268, 429, 687, 1,100, 1,759, 2,815, 4,504, 7,206. Materials: stone (5 x level) for +1 to +5, monster parts of any kind (level) for +6 to +10, sky iron (level - 10) for +11 to +15. An upgrade never fails.
