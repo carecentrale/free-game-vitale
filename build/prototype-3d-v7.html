@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.111 (3D)</title>
+<title>Adventurers of Drenerics v0.6.112 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -386,6 +386,7 @@ const ITEMS = {
   quick_dig:      { name: 'Quick Dig',      kind: 'powerup', color: 0xe8a23a },
   glow_drink:     { name: 'Glow Drink',     kind: 'powerup', color: 0xf7e463 },
   traders_charm:  { name: "Trader's Charm", kind: 'powerup', color: 0xb07cf0 },
+  sky_iron:       { name: 'Sky Iron',       kind: 'material', color: 0x6d7f99 },   // fell from the sky, faintly warm (SPEC-050 E)
   goblin_ear:    { name: 'Goblin Ear',     kind: 'part', color: 0x7fd65a },
   goblin_skin:   { name: 'Goblin Skin',    kind: 'part', color: 0x6cc04a },
   imp_horn:      { name: 'Imp Horn',       kind: 'part', color: 0xe0c08a },
@@ -407,6 +408,7 @@ const GEAR = {
   wood_sword:    { name: 'Wooden Sword',  kind: 'weapon', dur: 40,  dmg: 2, color: 0x9b6b3a, power: 1 },
   iron_sword:    { name: 'Iron Sword',    kind: 'weapon', dur: 90,  dmg: 4, color: 0xc8d4e0, power: 2 },
   gold_sword:    { name: 'Gold Sword',    kind: 'weapon', dur: 120, dmg: 6, color: 0xffd54a, power: 3 },
+  ringtrue_sword: { name: 'Ringtrue Sword', kind: 'weapon', dur: 180, dmg: 9, color: 0xbfe8ff, power: 4 },   // the Blacksmith's top sword (SPEC-050 E): 1.5 times the gold sword
   leather_armor: { name: 'Leather Armor', kind: 'armor',  dur: 50,  armor: 1, color: 0x8b5a2b, power: 1 },
   iron_helmet:   { name: 'Iron Helmet',   kind: 'armor',  dur: 80,  armor: 2, color: 0xa9b3bd, power: 2 },
 };
@@ -430,9 +432,15 @@ const tplOf = id => ITEMS[id] ? id : (gearOf(id) ? gearOf(id).t : null);
 // The definition (name, kind, colour...) of a quick bar or bag entry, or null
 const defOf = id => ITEMS[id] || (gearOf(id) ? GEAR[gearOf(id).t] : null);
 // The label in the bag and quick bar: gear shows its durability; stackable items show how many
+// Gear levels (0.6.112, SPEC-050 part E): +0 to +15 from the Blacksmith. Each level gives 10% more uses; upgraded gear
+// never breaks: at 0 uses it stays in the bag, greyed, "Needs repair", and cannot be used until it is repaired.
+const GEAR_MAX_LV = 15;
+const gearLv = g => g && Number.isInteger(g.lv) ? Math.max(0, Math.min(GEAR_MAX_LV, g.lv)) : 0;
+const maxDur = g => Math.round(GEAR[g.t].dur * (1 + 0.1 * gearLv(g)));
+const gearUsable = id => { const g = gearOf(id); return !g || g.dur > 0; };
 function labelOf(id) {
   const g = gearOf(id);
-  if (g) return GEAR[g.t].name + ' ' + g.dur + '/' + GEAR[g.t].dur;
+  if (g) return GEAR[g.t].name + (gearLv(g) ? ' +' + gearLv(g) : '') + ' ' + (g.dur > 0 ? g.dur + '/' + maxDur(g) : 'Needs repair');
   const d = ITEMS[id];
   if (!d) return '';
   return d.name + (d.kind === 'spell' ? '' : ' x' + (inv[id] || 0));
@@ -441,8 +449,10 @@ function labelOf(id) {
 function wear(id, n = 1) {
   const g = gearOf(id);
   if (!g) return;
+  if (g.dur <= 0) return;
   g.dur -= n;
   if (g.dur > 0) return;
+  if (gearLv(g) > 0) { g.dur = 0; say(GEAR[g.t].name + ' needs repair. Take it to a Blacksmith.', 3000); sfx('break'); updateHand(); renderUI(); return; }   // upgraded: never breaks
   gear = gear.filter(x => x !== g);
   for (let i = 0; i < qb.length; i++) if (qb[i] === id) qb[i] = null;
   recent = recent.filter(r => r !== id);
@@ -2038,7 +2048,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -2972,7 +2982,7 @@ const digTime = () => 1.0 * Math.pow(0.92, pw.dig.lvl - 1) / (puOn('dig') ? PU_D
 // Digging by hand (0.6.74): without the pickaxe in hand every block can still be dug, more slowly the harder it is.
 // Sand, snow, dirt and grass take 2 times as long as with the pickaxe, stone 4 times, gems 6 times.
 const handSlow = t => t === T.STONE || t === T.CSTONE || t === T.PALE || t === T.SANDST || t === T.DARK || t === T.COBBLE || t === T.IRON ? 4 : t === T.GEM ? 6 : 2;   // castle stone, cobbles and iron are as hard as stone
-const digSlow = t => tplOf(held()) === 'pick' ? 1 : handSlow(t);
+const digSlow = t => tplOf(held()) === 'pick' && gearUsable(held()) ? Math.pow(0.97, gearLv(gearOf(held()))) : handSlow(t);   // each pickaxe level digs 3% faster (SPEC-050 E)
 let handDigTold = false;   // "Digging by hand is slow" is said once in a visit
 const fightTime = () => 1.0 * Math.pow(0.92, pw.fight.lvl - 1);
 let invTimer = 0;
@@ -3306,6 +3316,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.112', title: 'The Blacksmith', items: [
+    'The Blacksmith is here: repair and upgrade your gear up to +15, and earn the Ringtrue sword.',
+    'Look for sky iron, warm lumps that fell from the sky, on snow and desert sand.',
+  ] },
   { v: '0.6.111', title: 'Castle stalls and power-ups', items: [
     'Castle stalls are open! The Alchemist is first, in every castle. The Tailor, Dyer and Blacksmith come soon.',
     'Power-ups from the Alchemist: jump high, run fast, dig fast and glow in the dark!',
@@ -4772,8 +4786,10 @@ function updateCorpses(dt) {
 
 // The damage of a hit with this weapon: the Fighting level, plus the weapon's extra damage
 function weaponDamage(id) {
-  const d = defOf(id);
-  return pw.fight.lvl + (d && d.dmg ? d.dmg - 1 : 0);
+  const d = defOf(id), g = gearOf(id);
+  if (g && g.dur <= 0) return pw.fight.lvl;   // needs repair: like no weapon
+  const base = pw.fight.lvl + (d && d.dmg ? d.dmg - 1 : 0);
+  return g && gearLv(g) ? Math.round(base * (1 + 0.05 * gearLv(g)) * 100) / 100 : base;   // each level hits 5% harder (SPEC-050 E)
 }
 // Sword reach (0.6.74): a sword hits only from 2 blocks or closer. The 2 blocks are measured from the character to the
 // nearest side of the monster's body, so a bigger monster can be reached from a little further away.
@@ -8818,7 +8834,7 @@ document.getElementById('jarBtn').addEventListener('click', () => { sfx('open');
 // A vendor whose part is not built yet keeps a plain stall: no sign, nothing to open. Vendors are drawn like courtyard life:
 // not solid, never hurt, never moved, and monsters ignore them. Lore is the same in every world.
 const VENDOR_JOBS = ['tailor', 'dyer', 'blacksmith', 'alchemist'];
-const VENDOR_BUILT = { alchemist: true };   // the others arrive with their parts (D, E, G)
+const VENDOR_BUILT = { alchemist: true, blacksmith: true };   // the others arrive with their parts (D, G)
 const VENDOR_NAMES = { tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist' };
 const VENDOR_HELLO = {
   tailor: "Hello! I'm a Threadwick, the Tailor of this castle.", dyer: "Hello! I'm a Hueward. Every colour here began as a flower.",
@@ -8874,11 +8890,14 @@ function openVendor(v) {
   el.id = 'tradePanel';
   tradePanel = { m: v, el, vendor: true, tab: 'shop', ask: null };
   el.addEventListener('click', e => {
+    const k = e.target.closest('[data-vask]');
+    if (k) { tradePanel.ask = k.dataset.vask; sfx('tap'); return renderVendor(); }   // the Blacksmith asks Yes or No first
     const t = e.target.closest('[data-vtab]'), b = e.target.closest('[data-vbuy]'), sv = e.target.closest('[data-vsave]'), y = e.target.closest('[data-vyes]'), n = e.target.closest('[data-vno]');
     const goods = vendorGoods(v);
     if (t) { tradePanel.tab = t.dataset.vtab; tradePanel.ask = null; sfx('tap'); renderVendor(); }
     else if (b) { tradePanel.ask = b.dataset.vbuy; sfx('tap'); renderVendor(); }
     else if (sv) { const g = goods.find(x => x.id === sv.dataset.vsave); if (g) jarSetVendor(g, v.job); sfx('tap'); renderVendor('It is in your Gem Jar now.'); }
+    else if (y && v.job === 'blacksmith') { const [what, uid] = tradePanel.ask.split(':'); tradePanel.ask = null; renderVendor(smithDo(what, gearOf(uid))); }
     else if (y) { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? vendorBuy(v, g) : ''); }
     else if (n) { tradePanel.ask = null; sfx('tap'); renderVendor(); }
     else if (e.target.closest('.qnot')) closeTrade();
@@ -8907,6 +8926,7 @@ function renderVendor(note = '') {
   const tabs = ['shop', 'mission'].map(k => `<button data-vtab="${k}" class="tbuy" style="flex:1;${k === tab ? '' : 'background:#555'}">${k === 'shop' ? 'Shop' : 'Mission'}</button>`).join('');
   let body = '';
   if (tab === 'mission') body = '<div class="qmsg" style="margin-top:12px">No mission yet. Come back soon!</div>';
+  else if (v.job === 'blacksmith') body = smithBody(pic);
   else if (v.job === 'alchemist' && !powerupsOn) body = '<div class="qmsg" style="margin-top:12px">A grown-up turned power-ups off.</div>';
   else if (tradePanel.ask) {
     const g = goods.find(x => x.id === tradePanel.ask);
@@ -8923,6 +8943,139 @@ function renderVendor(note = '') {
     `<div style="display:flex;gap:6px;margin-top:8px">${tabs}</div><div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div>` +
     '<div class="qrow"><button class="qnot">Bye!</button></div></div>';
 }
+
+// ---- The Blacksmith: upgrade and repair gear, and the Ringtrue sword (0.6.112, SPEC-050 part E) ----
+// Gem cost of level L = 10 x 1.6^(L-1); materials: +1 to +5 stone (5 x L), +6 to +10 monster parts of any kind (L),
+// +11 to +15 sky iron (L - 10). An upgrade never fails, never lowers a level, and fully repairs the piece. Repair: 2 gems.
+// The Ringtrue sword: offered with a gold sword at +10, for 2,500 gems, 10 sky iron and that gold sword (it is reforged).
+let SMITH_BASE = 10, SMITH_GROWTH = 1.6, SMITH_REPAIR = 2, RINGTRUE_GEMS = 2500, RINGTRUE_IRON = 10;
+const smithGems = L => Math.round(SMITH_BASE * Math.pow(SMITH_GROWTH, L - 1));
+function smithMaterial(L) {
+  if (L <= 5) return { id: 'stone', n: 5 * L };
+  if (L <= 10) return { id: 'parts', n: L };
+  return { id: 'sky_iron', n: L - 10 };
+}
+const smithHas = m => m.id === 'parts' ? partsHeld() >= m.n : (inv[m.id] || 0) >= m.n;
+const matWords = m => m.n + ' ' + (m.id === 'parts' ? 'monster parts' : m.id === 'stone' ? 'stone' : 'sky iron');
+function smithGain(g) {
+  const k = GEAR[g.t].kind, L = gearLv(g) + 1;
+  return '+' + L + ': 10% more uses' + (k === 'tool' ? ', digs a little faster' : k === 'weapon' ? ', hits a little harder' : '');
+}
+function takeParts(n) {   // monster parts of any kind, the most plentiful first
+  for (const k of MONSTER_PARTS.slice().sort((a, b) => (inv[b] || 0) - (inv[a] || 0))) { const t = Math.min(n, inv[k] || 0); inv[k] -= t; n -= t; if (!n) break; }
+}
+// '' if it can be done now, otherwise why not
+function smithCan(what, g) {
+  if (what === 'up') {
+    if (gearLv(g) >= GEAR_MAX_LV) return 'This is as good as it gets!';
+    const L = gearLv(g) + 1, m = smithMaterial(L);
+    if ((inv.gem || 0) < smithGems(L)) return 'Not enough gems yet.';
+    if (!smithHas(m)) return 'You need ' + matWords(m) + '.';
+    return '';
+  }
+  if (what === 'rep') return g.dur >= maxDur(g) ? 'It is as good as new.' : (inv.gem || 0) < SMITH_REPAIR ? 'Not enough gems yet.' : '';
+  if (what === 'ring') {
+    if (!ringtrueGold()) return 'Bring a gold sword at +10.';
+    if ((inv.gem || 0) < RINGTRUE_GEMS) return 'Not enough gems yet.';
+    if ((inv.sky_iron || 0) < RINGTRUE_IRON) return 'You need ' + RINGTRUE_IRON + ' sky iron.';
+    return '';
+  }
+  return 'Not sold here.';
+}
+const ringtrueGold = () => gear.find(g => g.t === 'gold_sword' && gearLv(g) >= 10) || null;
+function smithDo(what, g) {
+  if (what !== 'ring' && !g) return 'Not sold here.';
+  const why = smithCan(what, g);
+  if (why) return why;
+  if (what === 'up') {
+    const L = gearLv(g) + 1, m = smithMaterial(L);
+    gemChange(-smithGems(L), 'blacksmith:upgrade');
+    if (m.id === 'parts') takeParts(m.n); else inv[m.id] -= m.n;
+    g.lv = L; g.dur = maxDur(g);
+    addNote(GEAR[g.t].name + ' is now +' + L + '!');
+  } else if (what === 'rep') {
+    gemChange(-SMITH_REPAIR, 'blacksmith:repair');
+    g.dur = maxDur(g);
+    addNote(GEAR[g.t].name + ' is repaired.');
+  } else {
+    const gold = ringtrueGold();
+    gemChange(-RINGTRUE_GEMS, 'blacksmith:ringtrue_sword');
+    inv.sky_iron -= RINGTRUE_IRON;
+    gear = gear.filter(x => x !== gold);
+    for (let i = 0; i < qb.length; i++) if (qb[i] === gold.uid) qb[i] = null;
+    recent = recent.filter(r => r !== gold.uid);
+    const ng = addGear('ringtrue_sword');
+    ng.lv = 0;
+    addNote("Ten taps, ten stars. Listen: it rings true. It's yours, friend.");
+  }
+  sfx('hit'); fxSparkle(px, py + 1.2, pz); sfx('gem');
+  updateHand(); renderUI(); saveGame();
+  return 'Done! Here you are.';
+}
+function smithAsk(what, g) {
+  if (what === 'up') { const L = gearLv(g) + 1; return `Upgrade ${GEAR[g.t].name} to +${L} for ${smithGems(L)} gems and ${matWords(smithMaterial(L))}?`; }
+  if (what === 'rep') return `Repair ${GEAR[g.t].name} for ${SMITH_REPAIR} gems?`;
+  return `Ringtrue sword for ${RINGTRUE_GEMS.toLocaleString('en-US')} gems, ${RINGTRUE_IRON} sky iron and your gold sword +10?`;
+}
+function smithBody(pic) {
+  if (tradePanel.ask) {
+    const [what, uid] = tradePanel.ask.split(':'), g = gearOf(uid);
+    return `<div class="trow" style="justify-content:center"><span>${esc(smithAsk(what, g))}</span></div>` +
+      '<div class="qrow"><button class="tbuy" data-vyes="1">Yes</button> <button class="tbuy" style="background:#555" data-vno="1">No</button></div>';
+  }
+  const rows = gear.filter(g => GEAR[g.t].kind !== 'spell').map(g => {
+    const L = gearLv(g), top = L >= GEAR_MAX_LV, up = top ? 'Top level' : `${smithGain(g)}. ${smithGems(L + 1)} gems, ${matWords(smithMaterial(L + 1))}`;
+    return `<div class="trow" style="flex-wrap:wrap"><div class="tside">${pic(g.uid)}<span>${esc(labelOf(g.uid))}</span></div><div style="flex:1 1 100%;font-size:13px;opacity:.85">${esc(up)}</div>` +
+      `<button class="tbuy${smithCan('rep', g) ? ' off' : ''}" data-vask="rep:${g.uid}">Repair</button>` +
+      (top ? '' : `<button class="tbuy${smithCan('up', g) ? ' off' : ''}" data-vask="up:${g.uid}">Upgrade</button>`) + '</div>';
+  }).join('') || '<div class="qmsg">You have no gear yet.</div>';
+  const gold = ringtrueGold();
+  return rows + (gold ? `<div class="trow" style="flex-wrap:wrap"><div class="tside">${pic('gem')}<span>Your gold sword rings well. Ready for sky iron?</span></div>` +
+    `<div style="flex:1 1 100%;font-size:13px;opacity:.85">Ringtrue sword: ${RINGTRUE_GEMS.toLocaleString('en-US')} gems, ${RINGTRUE_IRON} sky iron and your gold sword +10</div>` +
+    `<button class="tbuy${smithCan('ring') ? ' off' : ''}" data-vask="ring:${gold.uid}">Reforge</button></div>` : '');
+}
+
+// ---- Sky iron in the world (0.6.112, SPEC-050 part E) ----
+// Now and then a lump of sky iron lies on tundra snow or desert sand: one place in every 64 x 64 blocks, from the world seed,
+// the same for everyone. It glows faintly; walking onto it picks up 1 sky iron. The places this saved game has taken are kept
+// with it (in a shared world each child finds their own). Nothing is sent and the land is not changed.
+const SKY_CELL = 64, SKY_NEAR = 96;
+var skyTaken = new Set();
+const skyMeshes = new Map();   // cell key -> mesh
+let skyT = 0, skyMat = null, skyGeo = null;
+function skyPlace(i, j) {
+  const x = i * SKY_CELL + Math.floor(hash3(i, j, 301, seed) * SKY_CELL), z = j * SKY_CELL + Math.floor(hash3(i, j, 302, seed) * SKY_CELL);
+  return [x, z];
+}
+function skyTop(x, z) {   // the top block on snow or sand, or -1
+  for (let y = H - 1; y > 0; y--) { const t = get(x, y, z); if (t === T.AIR) continue; return (t === T.SNOW || t === T.SAND) && get(x, y + 1, z) === T.AIR ? y + 1 : -1; }
+  return -1;
+}
+function updateSkyIron(dt) {
+  skyT -= dt;
+  if (skyT > 0) return;
+  skyT = 1;
+  if (!skyMat) { skyMat = new THREE.MeshBasicMaterial({ color: 0x8fa6c8 }); skyGeo = new THREE.DodecahedronGeometry(0.32); }
+  const keep = new Set(), i0 = Math.floor((px - SKY_NEAR) / SKY_CELL), i1 = Math.floor((px + SKY_NEAR) / SKY_CELL), j0 = Math.floor((pz - SKY_NEAR) / SKY_CELL), j1 = Math.floor((pz + SKY_NEAR) / SKY_CELL);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const key = i + ',' + j;
+    if (skyTaken.has(key)) continue;
+    const [x, z] = skyPlace(i, j);
+    if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) > SKY_NEAR || !inPlay(x, z)) continue;
+    let m = skyMeshes.get(key);
+    if (!m) { const y = skyTop(x, z); if (y < 0) { skyMeshes.set(key, null); continue; } m = new THREE.Mesh(skyGeo, skyMat); m.position.set(x + 0.5, y + 0.3, z + 0.5); m.userData.y = y; scene.add(m); skyMeshes.set(key, m); }
+    if (!m) continue;
+    keep.add(key);
+    if (Math.hypot(m.position.x - px, m.position.z - pz) < 1.2 && Math.abs(m.userData.y - py) < 2) {
+      if (invTotal() >= invCap()) { say('Bag is full. Drop something to pick up the sky iron.', 2500); continue; }
+      addItem('sky_iron', 1); skyTaken.add(key); scene.remove(m); skyMeshes.delete(key); keep.delete(key);
+      sfx('gem'); addNote('You found sky iron! It is faintly warm.'); saveGame();
+    }
+  }
+  for (const [key, m] of skyMeshes) if (!keep.has(key)) { if (m) scene.remove(m); skyMeshes.delete(key); }
+}
+const skySave = () => [...skyTaken].slice(-5000);
+function skyLoad(a) { skyTaken = new Set(Array.isArray(a) ? a.filter(k => typeof k === 'string').slice(-5000) : []); }
 
 // ---- Power-ups from the Alchemist (0.6.111, SPEC-050 part F) ----
 // Short bursts of fun, used up: jump 3 times as high, run 1.5 times as fast, dig 2 times as fast, light around you, or all
@@ -9017,7 +9170,7 @@ function frame(now) {
   updateCaveLight(dt);
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); } catch (e) { logError(e, 'castle life'); }
-  try { updatePowerups(dt); } catch (e) { logError(e, 'power-ups'); }
+  try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
   try { updateDragons(dt); } catch (e) { logError(e, 'dragons'); }
   try { updateBirds(dt); } catch (e) { logError(e, 'birds'); }   // 0.6.97 (SPEC-034)
   try { updateFx(dt); } catch (e) { logError(e, 'effects'); }   // 0.6.99 (SPEC-026)
@@ -9037,10 +9190,11 @@ if (saved) {
   jarLoad(saved.jar);
   renderJar();
   puLoad(saved.pu);
+  skyLoad(saved.sky);
   renderPowerups();
   // Saves from before 0.6.45 kept the pickaxe and sword as counts; they are now the starting gear g1 and g2
   const old = id => saved.gear ? id : (id === 'pick' ? 'g1' : id === 'sword' ? 'g2' : id);
-  if (Array.isArray(saved.gear)) gear = saved.gear.filter(g => g && GEAR[g.t] && typeof g.uid === 'string' && Number.isFinite(g.dur) && g.dur > 0);
+  if (Array.isArray(saved.gear)) gear = saved.gear.filter(g => g && GEAR[g.t] && typeof g.uid === 'string' && Number.isFinite(g.dur) && (g.dur > 0 || (gearLv(g) > 0 && g.dur >= 0)));   // upgraded gear that needs repair is kept (SPEC-050 E)
   if (Array.isArray(saved.qb)) for (let i = 0; i < qb.length; i++) qb[i] = defOf(old(saved.qb[i])) ? old(saved.qb[i]) : null;
   if (Array.isArray(saved.recent)) recent = saved.recent.map(old).filter(r => defOf(r));
   if (saved.pw) for (const k of Object.keys(pw)) if (saved.pw[k] && Number.isFinite(saved.pw[k].lvl)) pw[k] = saved.pw[k];
@@ -9113,7 +9267,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.111';
+const VERSION = '0.6.112';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

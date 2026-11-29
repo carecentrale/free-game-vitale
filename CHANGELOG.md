@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.112: the Blacksmith and sky iron (SPEC-050 part E, EPIC-1)
+- The Blacksmith opens at every castle stall (sign and "Tap to trade"). The Shop tab lists the child's gear with its level and uses: **Repair** (2 gems, full again) and **Upgrade** (shows what the next level gives and costs, asks Yes or No, then sparks, a clang and a cheer; the piece is also fully repaired).
+- Upgrade costs: 10 x 1.6 to the power (level - 1) gems: 10, 16, 26, 41, 66, 105, 168, 268, 429, 687, 1,100, 1,759, 2,815, 4,504, 7,206. Materials: stone (5 x level) for +1 to +5, monster parts of any kind (level) for +6 to +10, sky iron (level - 10) for +11 to +15. An upgrade never fails.
+- Each level: 10% more uses; a pickaxe digs 3% faster, a sword hits 5% harder. Levels show after the name ("Iron Sword +4"). Upgraded gear never breaks: at 0 uses it stays in the bag as "Needs repair" and works like no tool until repaired. Gear at +0 breaks as before.
+- The Ringtrue sword (damage 9, 1.5 times the gold sword; 180 uses): offered once the child has a gold sword at +10, for 2,500 gems, 10 sky iron and that gold sword, which the Blacksmith reforges ("Ten taps, ten stars. Listen: it rings true. It's yours, friend."). It starts at +0 and can be upgraded.
+- Sky iron: one faintly glowing lump in every 64 x 64 blocks on tundra snow or desert sand, from the world seed. Walking onto it picks it up. The places a saved game has taken are kept with it; in a shared world each child finds their own. The land is not changed and nothing is sent.
+- Built differently: armour does not reduce damage yet because monsters never hurt the player; the Ringtrue sword has its own colour but no extra glow; costs, materials and the repair price are fixed numbers until the Market prices section (part J).
+- Checked: syntax check; fast tests, including the new `scripts/tests/blacksmith.test.mjs`. Not checked: in a browser or on a device (Nick has not played it).
+
 ## 0.6.111: castle stalls and the Alchemist's power-ups (SPEC-050 parts B and F, EPIC-1)
 - Vendors (part B): in every castle courtyard four stall places become the Tailor, the Dyer, the Blacksmith and the Alchemist. Which stall gets which vendor comes from the castle's number (the same on every device and in shared worlds). Where a courtyard has fewer than four stalls, barrels, crates, hay or a cart place becomes a stall. Only vendors whose part is built have a sign with their job and a "Tap to trade" bubble when near; the others keep a plain stall and open nothing. Vendors are courtyard life: not solid, never hurt or moved.
 - The shop: the vendor's family greeting, Shop and Mission tabs (Mission says "No mission yet" until part C), each thing with picture, name, price and Buy, or Save for this when gems are short. Buying asks Yes or No with the price, takes exactly the price, adds the thing, cheers and writes one log line.

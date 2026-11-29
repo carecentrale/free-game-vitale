@@ -35,7 +35,8 @@ test('B1 and B3: every courtyard gets the four vendors, from the castle number, 
 
 test('B2: only vendors whose part is built get a sign and open a shop; the shop has Shop and Mission tabs', () => {
   const v = vendors();
-  assert.deepEqual(v.VENDOR_BUILT, { alchemist: true });
+  assert.equal(v.VENDOR_BUILT.alchemist, true);
+  assert.ok(!v.VENDOR_BUILT.tailor || game.includes('// ---- The Tailor'), 'a vendor is built only with its part');
   assert.ok(game.includes('if (job && VENDOR_BUILT[job]) {'));
   assert.ok(game.includes("if (tradePanel || anyPanelOpen() || !VENDOR_BUILT[v.job]) return;"));
   assert.match(game, /\['shop', 'mission'\]\.map\(k => `<button data-vtab="\$\{k\}"/);
