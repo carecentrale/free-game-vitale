@@ -10,9 +10,9 @@ Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one versio
 - One count-only record per play session, `economy_session`: gems earned per reason, spent per part, gems held and play time as ranges, with no visit code and no world code (approved by Nick 27 Nov 2026). Listed in docs/EVENTS.md; shown in Insights by itself. The privacy page has a new row "Gems record" with the spec's wording.
 - Catalog of goods: the game reads the owner's table `market_catalog` when it opens and every 5 minutes. A small "Market catalog" card in the admin page switches a row on or off. It is empty until the next Market parts add their goods.
 - Save version 2: a save made by a newer game is opened but never written back by an older one.
-- Database: migration `0023_market_foundation.sql` (server clock, one-time keys, catalog). NOT applied: it waits for Nick's yes. Until then the game uses its own clock and the keys kept in each save, and the catalog is empty.
+- Database: migration `0023_market_foundation.sql` (server clock, one-time keys, catalog), applied 29 Nov 2026 at Nick's yes (a standing yes for EPIC-1's database changes).
 - Built differently: "pickup" is an extra earn reason (a gem picked up from the ground: dug with a full bag, or a monster share in a shared world). Part K's admin catalog card only switches rows on and off; prices and new rows come with part J.
-- Checked: syntax check of the game and the admin page; fast tests, including the new `scripts/tests/gem-ledger.test.mjs`. Not checked: in a browser or on a device (Nick has not played it); K3 (Insights) and K5 (switching in the admin page) need migration 0023 and a live game.
+- Checked: syntax check of the game and the admin page; fast tests, including the new `scripts/tests/gem-ledger.test.mjs`. Not checked: in a browser or on a device (Nick has not played it); K3 (Insights) and K5 (switching a row in the admin page) need a live game.
 
 ## 0.6.108: the game moves to dreneric.com (SPEC-055)
 - Every page, the game's share link, link previews and the two server functions (teacher sign-up and bird facts) now use https://dreneric.com. The address is kept in one place (`SITE` in `scripts/site-pages.mjs`; the game's `SHARE_URL` matches it).

@@ -33,10 +33,9 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 22 | 0020_insights.sql | 0020_insights | 25 Nov 2026 (the same yes) |
 | 23 | 0021_bird_facts_weekly.sql | 0021_bird_facts_weekly | 25 Nov 2026 (Nick: "weekly push to add more automatically"). The function `bird-facts` was deployed the same day (version 3) |
 | 24 | 0022_ai_runs.sql | 0022_ai_runs | 25 Nov 2026 (Nick asked for it in chat: "we have to take note of that and track it properly"; applied after his "push it all") |
+| 25 | 0023_market_foundation.sql | 0023_market_foundation | 29 Nov 2026 (Nick, in chat: "Yes ... apply all database changes for these specs", a standing yes for EPIC-1's migrations). Checked after: server_now answers, the catalog is empty, anon cannot claim keys or read them |
 
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
-
-**Not applied:** `0023_market_foundation.sql` (SPEC-050 part K: server clock, one-time gem grant keys, the Market catalog). Written 29 Nov 2026; waits for Nick's yes. Until then the game uses its own clock and the keys kept in each saved game, and the catalog is empty.
 
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.
 Keep the order of the table, not of the file names.
