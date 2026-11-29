@@ -34,6 +34,7 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 23 | 0021_bird_facts_weekly.sql | 0021_bird_facts_weekly | 25 Nov 2026 (Nick: "weekly push to add more automatically"). The function `bird-facts` was deployed the same day (version 3) |
 | 24 | 0022_ai_runs.sql | 0022_ai_runs | 25 Nov 2026 (Nick asked for it in chat: "we have to take note of that and track it properly"; applied after his "push it all") |
 | 25 | 0023_market_foundation.sql | 0023_market_foundation | 29 Nov 2026 (Nick, in chat: "Yes ... apply all database changes for these specs", a standing yes for EPIC-1's migrations). Checked after: server_now answers, the catalog is empty, anon cannot claim keys or read them |
+| 26 | 0024_catalog_powerups.sql | 0024_catalog_powerups | 29 Nov 2026 (Nick's standing yes for EPIC-1). Rows only: the five power-ups in the catalog |
 
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 

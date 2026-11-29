@@ -34,7 +34,7 @@ test('A1: a thing the child cannot afford shows Save for this; tapping it puts i
   assert.equal(j.btn.classList.on, true);
   assert.match(j.btn.innerHTML, /height:40%/);
   assert.match(j.btn.innerHTML, /6\/15/);
-  assert.ok(game.includes('<div id="jarBtn" role="button" aria-label="Gem Jar" title="Gem Jar"></div><div id="mapBtn"'), 'in the top bar');
+  assert.ok(game.includes('<div id="jarBtn" role="button" aria-label="Gem Jar" title="Gem Jar"></div>'), 'in the top bar');
   assert.ok(game.includes('Save for this'));
 });
 

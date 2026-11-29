@@ -2,6 +2,16 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.111: castle stalls and the Alchemist's power-ups (SPEC-050 parts B and F, EPIC-1)
+- Vendors (part B): in every castle courtyard four stall places become the Tailor, the Dyer, the Blacksmith and the Alchemist. Which stall gets which vendor comes from the castle's number (the same on every device and in shared worlds). Where a courtyard has fewer than four stalls, barrels, crates, hay or a cart place becomes a stall. Only vendors whose part is built have a sign with their job and a "Tap to trade" bubble when near; the others keep a plain stall and open nothing. Vendors are courtyard life: not solid, never hurt or moved.
+- The shop: the vendor's family greeting, Shop and Mission tabs (Mission says "No mission yet" until part C), each thing with picture, name, price and Buy, or Save for this when gems are short. Buying asks Yes or No with the price, takes exactly the price, adds the thing, cheers and writes one log line.
+- Castle prices: each castle prices each thing up to 15 percent up or down from its usual price, from the castle's number and the thing's name, the same for everyone on every visit. The Gem Jar uses the usual price.
+- Power-ups (part F), from the Alchemist: Spring berries (jump 3 times as high, 3 minutes) 15 gems, Quick feet (run 1.5 times as fast, 5 minutes) 20, Quick dig (dig 2 times as fast, 5 minutes) 25, Glow drink (a light around you, 10 minutes) 10, Trader's charm (all four, 30 minutes) 300. Tap one in the bag (Use) or on the quick bar. Round icons in the top bar empty like a pie, with no numbers; time counts only while playing. Another of the same kind adds time, up to 30 minutes, never more strength. Kept with the save, with the time left.
+- Parent area: Power-ups On / Off (On to start). Off: the Alchemist says "A grown-up turned power-ups off." and sells nothing, power-ups cannot be used, and one in use ends at once.
+- Database: migration `0024_catalog_powerups.sql` puts the five power-ups in the Market catalog (rows only), applied 29 Nov 2026 under Nick's standing yes. Switching a row off in the admin page stops the Alchemists selling it.
+- Built differently: the Tailor, Dyer and Blacksmith show plain stalls until parts G, D and E. Travelling merchants keep their usual prices (they are not tied to a castle); castle prices apply to vendors. The 15 percent range and the power-ups' times and strengths are fixed numbers for now: they become admin settings with the Market prices section (part J). Other players do not see the sparkle when a power-up is used (nothing new is sent). A tower house has no courtyard, so no vendors.
+- Checked: syntax check; fast tests, including the new `scripts/tests/vendors-powerups.test.mjs`. Not checked: in a browser or on a device (Nick has not played it).
+
 ## 0.6.110: the Gem Jar (SPEC-050 part A, EPIC-1)
 - At a castle merchant, a thing that costs more gems than the child has shows **Save for this**. Tapping it puts it in the Gem Jar: a small jar appears in the top bar with the gems the child has against the price, filling as gems come in.
 - Tapping the jar opens a card: the thing's picture and name, where to buy it ("Sold by castle merchants"), "You have 6 of 15 gems. 9 more to go!" with a bar, and Change goal, Empty the jar and Close.

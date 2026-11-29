@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.110">
+<meta name="guide-version" content="0.6.111">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -40,7 +40,7 @@
 <!-- guide-list -->
 <nav class="side" aria-label="Parts of the guide">
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital, your guide</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
-<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </nav>
@@ -48,7 +48,7 @@
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.110</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.111</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -58,14 +58,14 @@
   "Jump to a part" box from it. Every part (h2 with an id) is in exactly one group, and no group is empty:
   scripts/tests/site-look.test.mjs fails otherwise. A new part goes in the group its spec names.
 Start here: start, vital, mirelo, controls
-Things you do: quickbar, dig, build, gems, bagfull, powers, monsters, gear, magic, water, world, teleport, saving
+Things you do: quickbar, dig, build, gems, bagfull, powers, monsters, gear, magic, powerups, water, world, teleport, saving
 With others: friends, report, quiz
 Settings and grown-ups: settings, grownups
 -->
   <!-- guide-jump -->
 <details class="jump"><summary>Jump to a part</summary><div>
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital, your guide</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
-<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </div></details>
@@ -288,7 +288,17 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="water">14. Water and swimming</h2>
+  <h2 id="powerups">14. Power-ups</h2>
+  <p>Buy power-ups from the Alchemist at any castle: Spring berries to jump high, Quick feet to run fast, Quick dig, Glow drink for dark places, or the Trader's charm for all of them. Tap one in your bag or quick bar to use it. The round icon shows how much is left. It only counts while you play.</p>
+  <ul>
+    <li>Using another of the same kind adds more time (up to 30 minutes). It never makes you twice as strong.</li>
+    <li>A grown-up can turn power-ups off in the parent area.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+  <section class="part">
+  <h2 id="water">15. Water and swimming</h2>
   <ul>
     <li>Water fills the low places: lakes and the sea, with sand on the shore.</li>
     <li>In water you move slower and sink slowly. Hold jump to swim up.</li>
@@ -299,7 +309,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="world">15. The world</h2>
+  <h2 id="world">16. The world</h2>
   <ul>
     <li>The land has different regions: desert, savanna, rainforest, grassland, forest, taiga and tundra. Deserts are sand and the tundra is snow.</li>
     <li>Each region has its own trees and plants, and some have special scenery: cactuses, ice crystals, snowmen and pumpkins. Scenery is decoration; you can walk and dig through it.</li>
@@ -316,6 +326,7 @@ Settings and grown-ups: settings, grownups
     <li>Inside, stairs go round and round up the towers. Rooms are dim, but windows let the light in.</li>
     <li>Castle blocks: castle stone, pale stone, sandstone, dark stone, wood floor, windows, iron bars, and roof tiles in red, blue or slate. Stone blocks and iron bars are as hard as stone to dig by hand.</li>
     <li>Castle courtyards are busy: market stalls with their keepers, a well, barrels, crates, hay and hand carts, banners and lanterns, and villagers walking about. They are for looking at: you can walk through them. Since version 0.6.77, in every world that has castles.</li>
+    <li>Every castle courtyard has four vendors: the Tailor, the Dyer, the Blacksmith and the Alchemist. Walk up and tap one to see what they sell and what mission they have for you. A vendor with a plain stall and no sign has not opened yet: the Alchemist is open first. Prices are a little different at every castle, so look around for the best one.</li>
   </ul>
   <h3>Roads</h3>
   <p>Roads join every castle to the others. Busy main roads are cobbled; quiet lanes are packed earth. Follow any road and you will reach another castle; signposts with a castle picture show the way at crossroads. Roads cross rivers and canyons on bridges like real ones: small wooden footbridges over streams, stone arch bridges with low stone walls along the sides, and long timber bridges with stone towers over wide water. Main roads have the widest bridges. Road blocks can be dug and built with: Cobblestone and Packed Earth.</p>
@@ -340,7 +351,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="teleport">16. Teleport to the start</h2>
+  <h2 id="teleport">17. Teleport to the start</h2>
   <p>Lost, or far from home? The purple button at the top right takes you back to the place where you started, safely on top of the land.</p>
   <ul>
     <li>The teleport takes 5 minutes to cast. The button counts down, and you can keep playing while you wait.</li>
@@ -350,7 +361,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="saving">17. Saving your game</h2>
+  <h2 id="saving">18. Saving your game</h2>
   <ul>
     <li>The game saves by itself on the device you play on: your character, bag, quick bar, powers, where you are and what you changed in the world.</li>
     <li>When you open the game, tap <em>Load my game</em> to carry on with the game you played last, or open <em>All my saved games</em> to pick another one or delete one, or start a new one. With <em>Load my game by itself</em> on, the game you played last opens straight away.</li>
@@ -362,7 +373,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="friends">18. Playing with friends</h2>
+  <h2 id="friends">19. Playing with friends</h2>
   <p>The first time you play together, read the Playing together card: only play with friends and family you know, keep your world code for them, be kind, and tap Report if something looks wrong.</p>
   <p>If a grown-up has turned off playing together, the game says <em>A grown-up turned off playing together.</em> and you play in your own world.</p>
   <ol>
@@ -379,7 +390,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="report">19. Reporting and hiding</h2>
+  <h2 id="report">20. Reporting and hiding</h2>
   <p>If something looks wrong, rude or scary, you can tell us. Tap the flag on a fun fact, or open Settings in a shared world and tap Report. Choose what it is about and what is wrong. A grown-up will look at it. You can also hide a player: you will not see them for the rest of your visit. If something upset you, tell a grown-up you trust.</p>
   <ol>
     <li>In a shared world, open <em>Settings</em> and tap <em>Report something wrong</em>.</li>
@@ -392,7 +403,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="quiz">20. Quiz friends</h2>
+  <h2 id="quiz">21. Quiz friends</h2>
   <p>Now and then a friendly character walks up to you with a <strong>?</strong> over its head and waves, to ask a maths question or a word to spell. There are three: an owl, a turtle and a small robot. The first friend comes as soon as you start playing, or 20 seconds after <a href="#vital">Vital</a> has left if he came first. After you answer right, the next one comes after about a minute of moving around. If a friend leaves without a right answer, the next one comes 4 to 7 minutes later. Apart from the first one, a friend waits until no monster is close.</p>
   <ul>
     <li>The friend stops two blocks away and waits. It never opens anything by itself.</li>
@@ -416,7 +427,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="settings">21. Settings, sound and quitting</h2>
+  <h2 id="settings">22. Settings, sound and quitting</h2>
   <p>The <em>Settings</em> button is at the top right. In Settings you will find:</p>
   <ul>
     <li>The game's version, and <em>What has changed</em> in each version.</li>
@@ -437,7 +448,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part grown">
-  <h2 id="grownups">22. For grown-ups: parental controls</h2>
+  <h2 id="grownups">23. For grown-ups: parental controls</h2>
   <p>This part is for parents and guardians.</p>
   <h3>What is built in for every child</h3>
   <ul>
@@ -465,6 +476,7 @@ Settings and grown-ups: settings, grownups
     <tr><td>Quiz friends report</td><td>Shows how many maths questions and words your child has seen, got right first time, got right after a retry, or left unfinished, and how many hints and swaps your child used, for the saved game that is open</td><td>It is in the parent area, under the cloud save buttons. It stays on the device. If you turn on cloud save, it is saved with the game and also shows on the parent portal when you sign in there with the same account</td></tr>
     <tr><td>Learning level</td><td>Keeps the quiz friends' questions in one range of levels, sets the Maths level or the Words level, or starts both again. After two wrong first answers in a row the questions get a little easier, but the number your child sees does not go down</td><td>Under the cloud save buttons. Tap <em>Auto</em> or one of the five bands (Levels 1 to 20, 21 to 40, 41 to 60, 61 to 80, 81 to 100). Use the minus and plus buttons or the slider to set a level. <em>Start levels again</em> asks <em>Are you sure?</em> first</td></tr>
     <tr><td>Share the game</td><td>Share the game: in the parent area, tap Share the game to send the game's address to another family. As a thank-you, the game gets 500 gems, once.</td><td>Tap <em>Share the game</em>. Your device's own share window opens with a short message and the game's address; nobody types anything. The same button is on the parent portal when you are signed in: a game signed in to the same account in the parent area then gets the gems, once</td></tr>
+    <tr><td>Power-ups</td><td>The Alchemist sells power-ups for gems (jump high, run fast, dig fast, glow in the dark). Off: nothing can be bought or used, and one in use ends</td><td>In the parent area, under Dragons: tap On or Off</td></tr>
     <tr><td>Dragons</td><td>Friendly dragons fly over the land and sometimes come down to eat a tree. Stay high keeps them in the sky; Off removes them</td><td>In the parent area, next to Learning level: tap On, Stay high or Off</td></tr>
     <tr><td>Calm motion</td><td>Calm motion: no swaying, falling leaves or effects. Plants stand still, water does not ripple and digging, landing and gems make no puff or sparkle. It is off to start</td><td>In the parent area, under Dragons: tap <em>On</em> or <em>Off</em>. It is kept in the saved game</td></tr>
     <tr><td>Bird facts</td><td>The fun facts about birds are written by AI on our server and checked by a second AI before any child sees them. Nothing about your child is sent to the AI. Children can flag a fact that looks wrong. The game also carries a small set of facts of its own, used when none can be downloaded.</td><td>Your child taps a bird. The facts are written for your child's Words level, which you can set under Learning level</td></tr>
