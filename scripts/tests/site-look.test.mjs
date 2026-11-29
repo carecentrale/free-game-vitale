@@ -251,7 +251,7 @@ test('the share reward is given once per saved game, kept in the save, follows t
   assert.match(game, /shareGiven = saved\.shared === true;/);
   const give = game.slice(game.indexOf('function giveShareReward('), game.indexOf('async function openShare('));
   assert.match(give, /if \(!shareOn \|\| shareGiven \|\| activeSlot === null\) return false;/);
-  assert.match(give, /addItem\('gem', shareGems\)/);
+  assert.match(give, /addItem\('gem', shareGems, 'share_reward'\)/);   // with its one-time key since 0.6.109 (SPEC-050 K)
   const open = game.slice(game.indexOf('async function openShare('), game.indexOf("document.getElementById('shareCtl').addEventListener"));
   assert.ok(!/fetch\(|sb\.|sendBeacon/.test(open), 'the share window sends something');
   assert.match(game, /shareGems = Number\.isInteger\(map\.share_gems\) && map\.share_gems >= 1 && map\.share_gems <= 5000 \? map\.share_gems : 500;/);

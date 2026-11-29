@@ -2,6 +2,18 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.109: My gems, and the Market's foundation (SPEC-050 part K, EPIC-1)
+- In the bag, tap **See my gems** beside the gem count: the last 20 gem changes in words ("+5 Quiz friend", "-15 Iron sword").
+- Every gem change now goes through one place with a reason (quiz, monster, mining, pickup, selling, share reward, merchant spends; Supporter chest, store gift, mission and admin fix are ready for later parts). A spend that would go below zero is refused. The save keeps the last 500 changes, older ones folded into one total; an old save starts with the gems it already held.
+- Gifts with a one-time key are added only once: kept in the saved game and, for a signed-in parent, checked with the database (function `claim_grant`). The share reward uses the key "share".
+- Time you can trust: the game reads the database's clock (`server_now`) when it opens and every 10 minutes. Offline it uses the last server time plus the time played; if the device clock is more than an hour ahead, timed things wait (missions and the daily reset, when they come). The teleport wait uses this clock now.
+- One count-only record per play session, `economy_session`: gems earned per reason, spent per part, gems held and play time as ranges, with no visit code and no world code (approved by Nick 27 Nov 2026). Listed in docs/EVENTS.md; shown in Insights by itself. The privacy page has a new row "Gems record" with the spec's wording.
+- Catalog of goods: the game reads the owner's table `market_catalog` when it opens and every 5 minutes. A small "Market catalog" card in the admin page switches a row on or off. It is empty until the next Market parts add their goods.
+- Save version 2: a save made by a newer game is opened but never written back by an older one.
+- Database: migration `0023_market_foundation.sql` (server clock, one-time keys, catalog). NOT applied: it waits for Nick's yes. Until then the game uses its own clock and the keys kept in each save, and the catalog is empty.
+- Built differently: "pickup" is an extra earn reason (a gem picked up from the ground: dug with a full bag, or a monster share in a shared world). Part K's admin catalog card only switches rows on and off; prices and new rows come with part J.
+- Checked: syntax check of the game and the admin page; fast tests, including the new `scripts/tests/gem-ledger.test.mjs`. Not checked: in a browser or on a device (Nick has not played it); K3 (Insights) and K5 (switching in the admin page) need migration 0023 and a live game.
+
 ## 0.6.108: the game moves to dreneric.com (SPEC-055)
 - Every page, the game's share link, link previews and the two server functions (teacher sign-up and bird facts) now use https://dreneric.com. The address is kept in one place (`SITE` in `scripts/site-pages.mjs`; the game's `SHARE_URL` matches it).
 - The old address free-game-vitale.vercel.app sends every page, permanently, to the same page on dreneric.com (`vercel.json`, live with this release). www.dreneric.com sends visitors to dreneric.com (added in Vercel on 29 Nov 2026).

@@ -36,6 +36,8 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 
+**Not applied:** `0023_market_foundation.sql` (SPEC-050 part K: server clock, one-time gem grant keys, the Market catalog). Written 29 Nov 2026; waits for Nick's yes. Until then the game uses its own clock and the keys kept in each saved game, and the catalog is empty.
+
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.
 Keep the order of the table, not of the file names.
 

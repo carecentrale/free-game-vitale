@@ -27,6 +27,7 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `map_opened` | The map is opened; at most once a minute (`logOnce`, 0.6.87) | `players N` | "Gameplay records" |
 | `log_opened` | The world's log is opened; at most once a minute (`logOnce`, 0.6.87) | `notes N` | "Gameplay records" |
 | `together_switch` | A grown-up signed in with Google changes Playing together in the parent area (0.6.90, SPEC-039; approved by Nick 24 Nov 2026) | `on` or `off` | "Gameplay records" |
+| `economy_session` | Once per play session (0.6.109, SPEC-050 part K; count-only records approved by Nick 27 Nov 2026): when the game closes, after 10 minutes in the background, or every 30 minutes of play. Sent with no visit code and no world code | Gems earned per reason (quiz, monster, mining, pickup, selling, share_reward...), gems spent per part, gems held as a band (0-99, 100-999, 1000-9999, 10000+), play time as a band (<10, 10-30, 30-60, >60 minutes). Nothing about the child | "Gameplay records" |
 | `safety_reminder` | The Playing together card is shown, the first time a shared world would start on this device, and when OK is tapped (0.6.90, SPEC-039; approved by Nick 24 Nov 2026) | `shown` or `closed` | "Gameplay records" |
 | `dragon_landed` | A dragon lands to eat, at most once a minute (0.6.94, SPEC-033; approved by Nick 24 Nov 2026) | The dragon's kind and what it landed for: `tree`, `rest` or `fish` (0.6.95, SPEC-036), for example `wyvern fish` | "Gameplay records" |
 | `animal_fact` | A child taps a bird and its card opens, at most once a minute (0.6.98, SPEC-037; approved by Nick 24 Nov 2026) | The bird kind, the fact's number (or `none`) and the reading band, for example `penguin 41 band2` | "Gameplay records" |
@@ -65,6 +66,8 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 | `report_delete_mine` | Delete my data on a device (0.6.92, SPEC-010): deletes the reports that device sent | The keys the server gave that device for its reports. Nothing else | "Reports (since 0.6.91)" |
 | `reports_purge` | Called by `report_add` and the owner's page: deletes reports older than the keep period. Sends nothing about the player | None | "Reports (since 0.6.91)" |
 | `mp_stop_until` | Before joining or sharing a world, and once a minute in a shared world (0.6.91, SPEC-038): has the owner stopped multiplayer for this visit? | This visit code (read only) | "Reports (since 0.6.91)" |
+| `server_now` | When the game opens and every 10 minutes (0.6.109, SPEC-050 part K): the database's clock, so timed things cannot be cheated by moving the device clock | None: the answer is the time | "Gameplay records" |
+| `claim_grant` | A parent is signed in and the game adds a gem gift that carries a one-time key, such as the share reward (0.6.109, SPEC-050 part K): has this key been used before? | The one-time key only. Nothing about the player | "Gameplay records" |
 | `world_restores_get` | When a shared world is opened, and when the owner's page says so (0.6.91, SPEC-038): the owner's "put the land back" steps for this world | World code (read only) | "Shared world" |
 
 ## 5. Cloud save: table `cloud_saves` (parent signed in only)
@@ -81,6 +84,7 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 | Record | Fields read | Privacy page row |
 |---|---|---|
 | `game_settings` | Castle spacing, quiz settings, merchant prices, guards and carts, forced-update days | "World record" |
+| `market_catalog` | Read only (0.6.109, SPEC-050 part K), when the game opens and every 5 minutes: the owner's list of goods and prices. Nothing about the player is in the request | "World record" |
 | `bird_facts` | Read only (0.6.98, SPEC-037): the numbers of the approved bird facts, then the facts this device does not have yet, always all five reading versions. Nothing about the player is in the request | "Bird facts" |
 
 ## 7. Shared world live messages (not stored on our servers)

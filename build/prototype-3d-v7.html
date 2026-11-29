@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.108 (3D)</title>
+<title>Adventurers of Drenerics v0.6.109 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -1983,6 +1983,10 @@ function loadShared(text, code) {
 const SAVE_KEY = 'kidsgame.save.v1';   // the old single save; moved into a slot on first start
 const SLOT_MAX = 100;                    // fail-safe limit on saved games on this device
 let wiping = false;
+// Save version (SPEC-050 part K): every new part adds its fields with defaults, so an older save always loads. A save made by
+// a newer game is opened but never written back by this one.
+const SAVE_V = 2;
+var saveTooNew = false;
 let activeSlot = null;                   // the saved game being played (0-9), or null until one is chosen
 function slotKey(n) { return 'kidsgame.slot.' + n; }
 function readSlot(n) { try { return JSON.parse(localStorage.getItem(slotKey(n))); } catch (e) { return null; } }
@@ -2013,10 +2017,10 @@ try {
 } catch (e) {}
 function bytesToB64(u8) { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
 function saveGame() {
-  if (wiping || activeSlot === null) return;
+  if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: 1, at: Date.now(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -2980,8 +2984,92 @@ function gain(p, n) {
 }
 
 // ---- Inventory and quick bar ----
-function addItem(id, n = 1) {
-  inv[id] = (inv[id] || 0) + n;
+// ---- Gem ledger (0.6.109, SPEC-050 part K) ----
+// Every change of gems goes through gemChange with a reason, so "My gems" can show where gems came from and went, and the
+// balance always equals the sum of the ledger. The save keeps the last 500 entries; older ones are folded into one total.
+// A grant from the server carries a one-time key (grantOnce): the same key is never added twice.
+const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix'];
+const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
+const GEM_WORDS = { start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
+  pickup: 'Picked up', selling: 'Sold', mission: 'Mission', share_reward: 'Thank you for sharing', supporter_chest: 'Supporter chest',
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant' };
+var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
+var gemKeys = [];
+var cloudSignedIn = () => false;   // set by the cloud save below: is a parent signed in?       // one-time keys of grants already added to this saved game
+var gemSession = { earn: {}, spend: {}, start: 0 };   // this play session, for the economy_session record
+const gemSum = () => gemLog.reduce((a, e) => a + e[1], 0);
+function gemNote(n, reason) {
+  if (!n) return;
+  gemLog.push([Math.round(trustedNow()), n, reason]);
+  if (gemLog.length > GEM_LOG_MAX) { const cut = gemLog.splice(0, gemLog.length - GEM_LOG_MAX + 1); gemLog.unshift([cut[cut.length - 1][0], cut.reduce((a, e) => a + e[1], 0), 'earlier']); }
+  const part = String(reason).split(':')[0];
+  if (n > 0) gemSession.earn[part] = (gemSession.earn[part] || 0) + n; else gemSession.spend[part] = (gemSession.spend[part] || 0) - n;
+}
+// Add (n > 0) or take (n < 0) gems. A spend that would take the balance below zero is refused (returns false).
+function gemChange(n, reason) {
+  n = Math.trunc(n);
+  if (!n || !reason) return false;
+  if (n < 0 && (inv.gem || 0) + n < 0) return false;
+  inv.gem = (inv.gem || 0) + n;
+  gemNote(n, reason);
+  return true;
+}
+// The ledger of a loaded save: an old save (no ledger) starts with what it already held
+function gemLoad(g, held) {
+  gemLog = g && Array.isArray(g.log) ? g.log.filter(e => Array.isArray(e) && e.length === 3 && Number.isFinite(e[0]) && Number.isInteger(e[1]) && typeof e[2] === 'string').slice(-GEM_LOG_MAX) : [];
+  gemKeys = g && Array.isArray(g.keys) ? g.keys.filter(k => typeof k === 'string').slice(-GEM_KEYS_MAX) : [];
+  const gap = (held || 0) - gemSum();
+  if (gap) gemLog.push([Math.round(trustedNow()), gap, gemLog.length ? 'admin_fix' : 'start']);   // the balance always equals the ledger
+}
+const gemSave = () => ({ log: gemLog, keys: gemKeys });
+// A grant with a one-time key: added at most once to this saved game, and, when the database can say so, at most once anywhere
+// (a second device or a restored cloud save asks the server, which remembers every key it was asked about).
+async function grantOnce(key, n, reason) {
+  key = String(key).slice(0, 80);
+  if (!key || gemKeys.includes(key)) return false;
+  if (sb && cloudSignedIn()) {
+    try { const { data, error } = await sb.rpc('claim_grant', { p_key: key }); if (!error && data === false) { gemKeys.push(key); return false; } } catch (e) {}
+  }
+  if (gemKeys.includes(key)) return false;   // a second call while the first one was waiting
+  gemKeys.push(key); if (gemKeys.length > GEM_KEYS_MAX) gemKeys.shift();
+  return gemChange(n, reason);
+}
+// "My gems": the last 20 changes in words
+function gemWords(e) {
+  const [part, item] = String(e[2]).split(':');
+  const what = part === 'merchant' && item ? (ITEMS[item] ? ITEMS[item].name : GEAR[item] ? GEAR[item].name : 'Merchant') : (GEM_WORDS[part] || part);
+  return (e[1] > 0 ? '+' : '') + e[1] + ' ' + what;
+}
+const myGemsHtml = () => '<div class="title" style="margin-top:8px">My gems</div>' +
+  (gemLog.length ? gemLog.slice(-20).reverse().map(e => `<div class="gemRow" style="font-size:14px;margin:2px 0">${esc(gemWords(e))}</div>`).join('') : '<div style="font-size:14px;opacity:.8">No gems yet.</div>');
+
+// ---- Time you can trust (0.6.109, SPEC-050 part K) ----
+// Online: the database's clock. Offline: the last server time seen plus the time played since, never a device clock that
+// moved forward. If the device clock is more than an hour ahead of that, clockAhead() is true: timed things wait.
+const TIME_KEY = 'kidsgame.trustedTime';
+var timeBase = null;   // { server: ms, perf: performance.now() at that moment }
+try { const t = JSON.parse(localStorage.getItem(TIME_KEY) || 'null'); if (t && Number.isFinite(t.server) && Number.isFinite(t.played)) timeBase = { server: t.server + t.played, perf: performance.now(), stored: true }; } catch (e) {}
+function trustedNow() {
+  if (!timeBase) return Date.now();
+  return timeBase.server + (performance.now() - timeBase.perf);
+}
+// Only offline: online the server's time is used, whatever the device clock says
+const clockAhead = () => !!timeBase && !!timeBase.stored && Date.now() - trustedNow() > 3600e3;
+function keepTime() { if (timeBase) try { localStorage.setItem(TIME_KEY, JSON.stringify({ server: Math.round(timeBase.server), played: Math.round(performance.now() - timeBase.perf) })); } catch (e) {} }
+async function syncServerTime() {
+  if (!sb) return false;
+  try {
+    const t0 = performance.now(), { data, error } = await sb.rpc('server_now'), ms = Date.parse(data);
+    if (error || !Number.isFinite(ms)) return false;
+    timeBase = { server: ms + (performance.now() - t0) / 2, perf: performance.now() };
+    keepTime();
+    return true;
+  } catch (e) { return false; }
+}
+
+function addItem(id, n = 1, reason = '') {
+  if (id === 'gem') { if (!gemChange(n, reason || 'pickup')) return; }
+  else inv[id] = (inv[id] || 0) + n;
   if (id === 'gem' && n > 0) { sfx('gem'); fxSparkle(px, py + 0.9, pz); }   // a short sparkle (0.6.99)
   recent = [id, ...recent.filter(r => r !== id)].slice(0, 6);
   renderUI();
@@ -3066,6 +3154,7 @@ function renderHands() {
   if (!sp.dataset.icon) { sp.firstChild.style.backgroundImage = `url(${itemIcon('fireball')})`; sp.dataset.icon = '1'; }
 }
 
+var myGemsOpen = false;
 function renderBag() {
   const ids = [...Object.keys(ITEMS).filter(id => inv[id] > 0), ...gear.map(g => g.uid)];
   bagEl.innerHTML =
@@ -3073,6 +3162,8 @@ function renderBag() {
     `<b>Bag ${invTotal()}/${invCap()}</b><span id="bagClose" style="cursor:pointer;padding:6px">Close &#10005;</span></div>` +
     `<div id="bagSlotNote" style="margin-top:8px;opacity:.85;font-size:14px">Tap an item to put it in quick bar slot ${sel + 1}.</div>` +
     `<div style="margin-top:4px;opacity:.85;font-size:14px">Bag full? Tap Drop to put one on the ground. It stays there for 5 minutes.</div>` +
+    `<div id="myGemsBtn" role="button" style="margin-top:8px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px"><span class="sw" style="background-image:url(${itemIcon('gem')})"></span><b>Gems: ${inv.gem || 0}</b><span style="opacity:.8;font-size:14px;text-decoration:underline">${myGemsOpen ? 'Hide' : 'See'} my gems</span></div>` +
+    (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') +
     `<div class="title" style="margin-top:10px">Recent</div><div class="grid" id="bagRecent" style="margin-top:4px">` +
     (recent.filter(id => inv[id] > 0 || gearOf(id)).map(id => `<div class="row" data-item="${id}"><span class="sw" style="background-image:url(${itemIcon(id)})"></span>${labelOf(id)}</div>`).join('') ||
      '<div style="opacity:.8;font-size:14px">Nothing yet</div>') +
@@ -3121,6 +3212,7 @@ qbEl.addEventListener('click', e => {
 });
 bagEl.addEventListener('click', e => {
   if (e.target.closest('#bagClose')) return toggleBag(false);
+  if (e.target.closest('#myGemsBtn')) { myGemsOpen = !myGemsOpen; sfx('tap'); return renderBag(); }
   if (e.target.closest('#newGame')) {
     if (listSlots().length >= SLOT_MAX) { say('You have 100 saved games. Delete one the next time you open the game, then start a new one.', 5000); return; }
     if (confirm('Start a new game? Your current game stays in your saved games.')) {
@@ -3151,7 +3243,7 @@ function fmtWait(ms) {
 }
 teleBtn.addEventListener('click', () => {
   if (teleCast >= 0) { say('Casting the teleport...', 1500); return; }
-  const left = teleReadyAt - Date.now();
+  const left = teleReadyAt - trustedNow();
   if (left > 0) { say('Teleport ready in ' + fmtWait(left), 2000); return; }
   teleEndAt = Date.now() + TELE_CAST * 1000;
   teleCast = TELE_CAST;
@@ -3173,14 +3265,14 @@ function updateTeleport(dt) {
       // Start point, three blocks up so the character drops in safely
       [px, py, pz] = topSpawnPoint();
       vx = 0; vy = 0; vz = 0;
-      teleReadyAt = Date.now() + TELE_RECHARGE;
+      teleReadyAt = trustedNow() + TELE_RECHARGE;
       try { localStorage.setItem('teleReadyAt', String(teleReadyAt)); } catch (e) {}
       say('Teleported to the start', 2000);
     }
   }
-  const wait = teleCast < 0 && teleReadyAt - Date.now() > 0;
+  const wait = teleCast < 0 && teleReadyAt - trustedNow() > 0;
   teleBtn.classList.toggle('wait', teleCast >= 0 || wait);
-  teleBtn.title = teleCast >= 0 ? 'Casting...' : wait ? 'Ready in ' + fmtWait(teleReadyAt - Date.now()) : 'Teleport to the start';
+  teleBtn.title = teleCast >= 0 ? 'Casting...' : wait ? 'Ready in ' + fmtWait(teleReadyAt - trustedNow()) : 'Teleport to the start';
   // While casting, the button counts down (m:ss) so it is clear the teleport is in progress
   const label = teleCast >= 0 ? fmtCountdown(teleCast) : '&#10022;';
   if (teleBtn.dataset.label !== label) {
@@ -3192,6 +3284,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.109', title: 'My gems', items: [
+    'Tap your gem count to see where your gems came from and where they went.',
+  ] },
   { v: '0.6.108', title: 'A new home', items: [
     'The game has a new home: dreneric.com! Old links still work and bring you there.',
   ] },
@@ -3952,7 +4047,7 @@ function digCell(x, y, z) {
     say(ITEMS[id].name + ' dropped on the ground. Bag is full: open the bag and tap Drop to make room.', 3500);
   } else {
     if (id === 'gem') say('+1 gem!', 1200);
-    addItem(id);
+    addItem(id, 1, 'mining');
   }
   sfx('dig');
   if (tplOf(held()) === 'pick') wear(held());   // digging by hand wears out no tool or weapon (0.6.74)
@@ -4729,7 +4824,7 @@ function defeatEnemy(en, how = null) {
   const k = ENEMY_KINDS[en.kind];
   if (how && how.guard) { if (sharedLead()) sendSync('defeat', { id: en.id, x: en.x, y: en.y, z: en.z, s: [], guard: 1 }); guardSpoils(en, k, how); sfx('defeat'); return; }    // guards keep what it drops (SPEC-021)
   if (how && how.shared) { sharedSpoils(en, k, how); return; }                // a shared world: the gems are split (SPEC-024)
-  for (let i = 0; i < k.gems; i++) addItem('gem');
+  addItem('gem', k.gems, 'monster');
   for (const p of k.parts) if (Math.random() < 0.5) addItem(p);   // parts: ears, hides, horns...
   if (Math.random() < 0.15) addGear(gearFor(k.power));              // gear: weapons and armour
   gain('fight', 2);
@@ -6570,7 +6665,7 @@ function quizWin() {
     const a = k / 14 * Math.PI * 2;
     return `<svg viewBox="0 0 24 24" width="34" height="34" style="--dx:${Math.round(Math.cos(a) * 190)}px;--dy:${Math.round(Math.sin(a) * 150)}px;animation-delay:${(k % 3) * 0.08}s">${QUIZ_ART.star}</svg>`;
   }).join('');
-  addItem('gem', gems);
+  addItem('gem', gems, 'quiz');
   // Quiz badges (0.6.78): one for each milestone of right answers in all (1, 5, 25, 100, 500 unless the owner changed them)
   const badge = quizBadgeNew(quizRightTotal());
   if (badge) {
@@ -8556,8 +8651,8 @@ function doTrade(i) {
   const why = tradeCan(o);
   if (why) { renderTrade(why); sfx('tap'); return false; }
   const t = tradeTerms(o);
-  for (const [id, n] of t.give) inv[id] -= n;
-  if (t.gear) addGear(t.gear); else addItem(t.get[0], t.get[1]);
+  for (const [id, n] of t.give) { if (id === 'gem') gemChange(-n, 'merchant:' + (t.gear || t.get[0])); else inv[id] -= n; }
+  if (t.gear) addGear(t.gear); else addItem(t.get[0], t.get[1], 'selling');
   renderUI();
   renderTrade(o.parts ? 'Thank you! +' + t.get[1] + ' gem' + (t.get[1] > 1 ? 's' : '') + '.' : 'Thank you! Here you are.');
   return true;
@@ -8633,6 +8728,8 @@ addEventListener('resize', () => {
 // ---- Restore the saved character, then keep saving ----
 if (saved) {
   if (saved.inv) for (const k of Object.keys(saved.inv)) if (ITEMS[k] && typeof saved.inv[k] === 'number') inv[k] = saved.inv[k];
+  saveTooNew = Number(saved.v) > SAVE_V;
+  gemLoad(saved.gems, inv.gem);
   // Saves from before 0.6.45 kept the pickaxe and sword as counts; they are now the starting gear g1 and g2
   const old = id => saved.gear ? id : (id === 'pick' ? 'g1' : id === 'sword' ? 'g2' : id);
   if (Array.isArray(saved.gear)) gear = saved.gear.filter(g => g && GEAR[g.t] && typeof g.uid === 'string' && Number.isFinite(g.dur) && g.dur > 0);
@@ -8701,7 +8798,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.108';
+const VERSION = '0.6.109';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8885,6 +8982,58 @@ function flushEvents() {
   sb.from('game_events').insert(rows).then(() => {}, () => {});
 }
 setInterval(flushEvents, 10000);
+// ---- Economy record, once per play session (0.6.109, SPEC-050 part K) ----
+// One count-only record: gems earned per reason, spent per part, gems held and play time as bands, game version.
+// No visit code, no world code, nothing about the child (owner, 27 Nov 2026). Sent when the game closes, after 10 minutes in
+// the background, or every 30 minutes of play; a new session starts after each one.
+const gemBand = n => n < 100 ? '0-99' : n < 1000 ? '100-999' : n < 10000 ? '1000-9999' : '10000+';
+const playBand = m => m < 10 ? '<10' : m < 30 ? '10-30' : m < 60 ? '30-60' : '>60';
+function economyDetail(minutes) {
+  const list = o => Object.keys(o).sort().map(k => k + '=' + o[k]).join(',');
+  return ('e:' + list(gemSession.earn) + ';s:' + list(gemSession.spend) + ';h:' + gemBand(inv.gem || 0) + ';t:' + playBand(minutes)).slice(0, 200);
+}
+function sendEconomy(closing) {
+  const minutes = (performance.now() - gemSession.start) / 60000;
+  if (activeSlot === null || minutes < 0.5) return;
+  evQueue.push({ kind: 'economy_session', version: VERSION, player_id: null, world_id: null, detail: economyDetail(minutes) });
+  gemSession = { earn: {}, spend: {}, start: performance.now() };
+  if (closing) flushEvents();
+}
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = performance.now(); else hiddenAt = 0; keepTime(); });
+setInterval(() => { if (hiddenAt && performance.now() - hiddenAt > 600e3) { sendEconomy(true); hiddenAt = performance.now() + 1e12; } }, 30000);
+setInterval(() => { if (!document.hidden) sendEconomy(false); }, 30 * 60e3);
+addEventListener('pagehide', () => { keepTime(); sendEconomy(true); });
+setTimeout(syncServerTime, 2000);
+setInterval(syncServerTime, 10 * 60e3);
+setInterval(keepTime, 60e3);
+// ---- Catalog of goods (0.6.109, SPEC-050 part K) ----
+// Every thing the Market sells or gives is a row of the owner's catalog (table market_catalog, edited in the admin page):
+// id, part, name text id, currency (gems to start), price (base and growth per step), unlock rule, on or off. Read at the start
+// and every 5 minutes, so a row switched off stops being sold within 5 minutes and a new row needs no game update.
+// A thing switched off is no longer sold; anything a child already owns stays theirs.
+var catalog = new Map();
+function catalogRow(r) {
+  if (!r || typeof r.id !== 'string' || !/^[a-z0-9_]{1,40}$/.test(r.id)) return null;
+  const base = Number(r.base), growth = Number(r.growth);
+  if (!Number.isFinite(base) || base < 0 || !Number.isFinite(growth) || growth < 1 || growth > 10) return null;
+  return { id: r.id, part: String(r.part || ''), name: String(r.name_id || r.id), currency: String(r.currency || 'gem'), base, growth,
+    steps: Number.isInteger(r.steps) && r.steps > 0 ? r.steps : 1, unlock: String(r.unlock || ''), on: r.is_on !== false };
+}
+// The price of step s (0 = the first): base x growth^s, rounded to a whole number
+const catalogPrice = (id, s = 0) => { const r = catalog.get(id); return r ? Math.round(r.base * Math.pow(r.growth, Math.max(0, s))) : null; };
+const catalogSells = id => { const r = catalog.get(id); return !!(r && r.on); };
+function loadCatalog() {
+  fetch(SB_URL + '/rest/v1/market_catalog?select=id,part,name_id,currency,base,growth,steps,unlock,is_on', { headers: { apikey: SB_KEY } })
+    .then(r => r.ok ? r.json() : null).then(rows => {
+      if (!Array.isArray(rows)) return;
+      const next = new Map();
+      for (const r of rows) { const c = catalogRow(r); if (c) next.set(c.id, c); }
+      catalog = next;
+    }).catch(() => {});
+}
+loadCatalog();
+setInterval(loadCatalog, 5 * 60e3);
 let cloudSaveForUpdate = async () => true;   // set by the cloud save below (0.6.80)
 const togetherHooks = { render: () => {}, signIn: () => {} };   // set by the parent area below (0.6.90)
 // Reports sent from this game (0.6.91, SPEC-038): kept on this device only
@@ -9026,7 +9175,7 @@ function renderReportsSent() {
   function giveShareReward(source) {
     if (!shareOn || shareGiven || activeSlot === null) return false;
     shareGiven = true;
-    addItem('gem', shareGems);
+    if (!gemKeys.includes('share')) { gemKeys.push('share'); addItem('gem', shareGems, 'share_reward'); }   // one-time key (SPEC-050 K)
     saveGame();
     logEvent('share_reward', source + ' ' + shareGems);
     say('Thank you for sharing! ' + shareGems + ' gems added.', 3500);
@@ -9074,6 +9223,7 @@ function renderReportsSent() {
   // ---- Cloud save: parent signs in with Google (Facebook hidden since 0.6.90); kids never see this ----
   const $c = id => document.getElementById(id);
   let cloudUser = null;
+  cloudSignedIn = () => !!cloudUser;   // for one-time gem keys (SPEC-050 K)
   const setStatus = t => { $c('cloudStatus').textContent = t; };
   function showSignedIn(session) {
     cloudUser = session ? session.user : null;
@@ -10118,7 +10268,7 @@ function onDefeat(p) {
 function sharedSpoils(en, k, how) {
   const mine = how.shares.find(s => s[0] === pid);
   if (mine && mine[3]) {
-    for (let i = 0; i < mine[1]; i++) addItem('gem');
+    addItem('gem', mine[1], 'monster');
     gain('fight', mine[2]);
     say(k.name + ' defeated together! +' + mine[1] + ' gem' + (mine[1] === 1 ? '' : 's'), 1800);
     if (how.last === pid && Math.random() < 0.15) addGear(gearFor(k.power));

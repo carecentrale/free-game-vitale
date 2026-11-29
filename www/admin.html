@@ -110,6 +110,7 @@ async function load() {
   loadMirelo().catch(() => {});
   loadFacts().catch(() => {});
   loadDragons().catch(() => {});
+  loadCatalog().catch(() => {});
   loadBadges();
   loadForceDays();
   loadMerchantCards();
@@ -468,6 +469,22 @@ $('runFacts').addEventListener('click', async () => {
 // ---- Dragons (0.6.94, SPEC-033): rarity weights (game settings) and the owner's names for the kinds (migration 0018) ----
 const DRAGON_START = { dragon_w_drake: 45, dragon_w_wyvern: 30, dragon_w_great: 15, dragon_w_family: 10, dragon_rare_pct: 5, dragon_gap: 3 };
 const DRAGON_NAMES = { drake: 'Meadow Drake', wyvern: 'Long-tail Wyvern', great: 'Great Sky Dragon', family: 'Dragon with babies' };
+// ---- Market catalog (0.6.109, SPEC-050 part K): everyone reads, only the owner changes (migration 0023) ----
+async function loadCatalog() {
+  const { data, error } = await sb.from('market_catalog').select('id,part,name_id,currency,base,growth,steps,is_on').order('part').order('id');
+  if (error) { $('catalogList').innerHTML = ''; $('catalogMsg').textContent = 'Not in the database yet (migration 0023): the catalog is empty.'; return; }
+  $('catalogMsg').textContent = data.length ? '' : 'No goods yet: each part of the Market adds its rows when it ships.';
+  $('catalogList').innerHTML = data.length ? '<table style="width:100%"><tr class="muted"><td>Part</td><td>Thing</td><td>Price</td><td>Sold</td></tr>' +
+    data.map(r => `<tr><td>${esc(r.part)}</td><td>${esc(r.name_id)}</td><td>${esc(String(r.base))} ${esc(r.currency)}${r.steps > 1 ? ' (x' + esc(String(r.growth)) + ' per step, ' + esc(String(r.steps)) + ' steps)' : ''}</td>` +
+      `<td><button class="secondary" data-cat="${esc(r.id)}" data-on="${r.is_on ? 1 : 0}">${r.is_on ? 'On' : 'Off'}</button></td></tr>`).join('') + '</table>' : '';
+}
+$('catalogList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-cat]');
+  if (!b) return;
+  const { data, error } = await sb.from('market_catalog').update({ is_on: b.dataset.on !== '1', changed_at: new Date().toISOString() }).eq('id', b.dataset.cat).select('id');
+  $('catalogMsg').textContent = error ? 'Not saved: ' + error.message : data && data.length ? 'Saved.' : 'Not saved: only the owner\'s account can change this.';
+  loadCatalog().catch(() => {});
+});
 async function loadDragons() {
   const [w, n] = await Promise.all([sb.from('game_settings').select('key,value').like('key', 'dragon_%'), sb.from('dragon_names').select('kind,name')]);
   const have = Object.fromEntries((w.data || []).map(r => [r.key, r.value])), names = Object.fromEntries((n.data || []).map(r => [r.kind, r.name]));
@@ -900,6 +917,11 @@ load();
     <div style="max-height:180px;overflow:auto"><table style="width:100%;font-size:13px" id="factsRuns"></table></div>
   </div>
 
+  <div class="card" id="catalogCard">
+    <b>Market catalog (owner only)</b>
+    <div class="muted" style="margin:6px 0">Every thing the Market sells (SPEC-050). Switch a row off and games stop selling it within 5 minutes; children who own it keep it. Prices and new rows come with the Market prices section (part J).</div>
+    <div id="catalogList" style="font-size:14px"></div><span id="catalogMsg" class="muted"></span>
+  </div>
   <div class="card" id="dragonsCard">
     <b>Dragons (owner only)</b>
     <div class="muted" style="margin:6px 0">The names are for you only: no dragon name is shown to players. Rarity: how often each kind lives in a part of the sky, from 0 (never) to 100. A game uses new values the next time it opens.</div>
