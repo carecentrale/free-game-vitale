@@ -60,3 +60,20 @@ test('the guide and the release notes tell about selling', () => {
   assert.ok(guide.includes('the more of one block you sell in a day, the less it is worth. Prices are fresh again every day.'));
   assert.ok(notes.includes('the more of one block you trade in a day, the less it is worth'));   // the home page shows the newest notes: no selling words there (SPEC-013)
 });
+
+test('I5: choosing several shows the right total first, sells in one Yes, bins rare things after a second tap, and Take it back', () => {
+  const blockC = game.slice(game.indexOf('// ---- Choose several things to sell or throw away (0.6.119'), game.indexOf('function doTrade(i) {'));
+  const env = { inv: { dirt: 100, goblin_ear: 3 }, gems: 0, day: { day: 'd', n: {} } };
+  const api = new Function('inv', 'sellToday', 'SELL_FACTORS', 'SELL_STEP', 'MONSTER_PARTS', 'PART_GEMS', 'isSell', 'gearOf', 'ITEMS',
+    blockC + '\nreturn { chosen, chosenSale, isRare };')(env.inv, () => env.day, [1, 2, 4, 8], 64, ['goblin_ear'], 1, o => !o.parts && o.get && o.get[0] === 'gem', () => null,
+    { dirt: { kind: 'block' }, goblin_ear: { kind: 'part' }, quick_feet: { kind: 'powerup' }, sky_iron: { kind: 'material' } });
+  api.chosen.add('dirt'); api.chosen.add('goblin_ear');
+  const sale = api.chosenSale([{ parts: true }, { give: [['dirt', 8]], get: ['gem', 1] }]);
+  assert.equal(sale.total, 13, '64 dirt at 8 for 1, 32 at 16 for 1, and 3 monster parts');
+  assert.deepEqual(sale.list.map(x => [x.id, x.n]), [['dirt', 96], ['goblin_ear', 3]]);
+  assert.equal(api.chosenSale([{ give: [['stone', 6]], get: ['gem', 1] }]).total, 0, 'only what this merchant buys');
+  assert.ok(api.isRare('quick_feet') && api.isRare('sky_iron') && !api.isRare('dirt'));
+  assert.match(blockC, /if \(ids\.some\(isRare\) && !binAsk\) \{ binAsk = true;/);
+  assert.match(game, /lastSale = null;   \/\/ Take it back works until the child leaves the stall/);
+  assert.match(game, /if \(!bagOpen\) \{ lastBin = null;/);
+});

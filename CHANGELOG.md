@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.119: choose several things to sell or throw away (the rest of SPEC-050 part I, EPIC-1)
+- Bag: **Choose** marks whole stacks (a box and a yellow ring), **Done choosing** ends it. **Throw away** bins the chosen things; anything rare (gear, power-ups, sky iron) needs a second tap ("You chose something rare. Tap Throw away again..."). **Take it back** puts them back until the bag is closed.
+- Merchant: a "Your chosen things" row first, with "You get N gems" counted with the day's falling value (only what this merchant buys: its block and monster parts). Sell asks Yes or No with the total, then one Yes sells it all. Take it back gives everything back (and takes the gems back) until the child leaves the stall.
+- New gameplay record `bag_binned` (a count only), in `docs/EVENTS.md`.
+- Checked: syntax check; ESLint no-undefined check; fast tests (selling test extended); choosing, the total, selling, Take it back and the bin run by hand in the test browser. Not checked: on a device (Nick has not played it).
+
 ## 0.6.118: the Market prices section (SPEC-050 part J, EPIC-1)
 - Admin page, owner only: a **Market prices** section with one card per part (Vendors, Missions, Dyes and free looks, Blacksmith, Alchemist, Tailor, Castle restoration, Selling to merchants; the Gem Jar has none) and the existing Merchant prices card moved into it (it works as before). Each card lists every price, step, amount and time of its part as a number field with its starting value and range, with Save and Back to starting values. The Blacksmith and Castle restoration cards show every step's price as you type. Beside each card: the last 14 days' gems earned and spent in that part (counts only, from the economy_session records).
 - Every value is checked before saving (whole numbers, except the two growth numbers; ranges set by the builder; selling values may not go down) and a wrong value is refused with a message. The game checks again and never uses a broken value.
