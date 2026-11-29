@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.117 (3D)</title>
+<title>Adventurers of Drenerics v0.6.118 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -3336,6 +3336,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.118', title: 'Fine-tuning', items: [
+    'Behind the scenes: the castles can now be fine-tuned, so saving up always feels fair.',
+  ] },
   { v: '0.6.117', title: 'Rebuild the castles', items: [
     'Rebuild the castles! Give gems and blocks to mend bridges, light towers and raise banners, together with friends.',
   ] },
@@ -8764,7 +8767,7 @@ const partsHeld = () => MONSTER_PARTS.reduce((a, k) => a + (inv[k] || 0), 0);
 // twice as many blocks for the same gems, the next 64 four times as many, then eight times as many (never zero). Counted
 // across all merchants, kept with the saved game, each child's own. Fresh again at midnight Toronto time (the trusted clock);
 // if the device clock has moved ahead, no reset happens until the game is online again.
-let SELL_STEP = 64;
+let SELL_STEP = 64;   // owner settings (part J), with SELL_FACTORS[1..3]
 const SELL_FACTORS = [1, 2, 4, 8];
 var sellDay = { day: '', n: {} };
 const torontoDay = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
@@ -10166,7 +10169,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.117';
+const VERSION = '0.6.118';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10403,6 +10406,63 @@ function loadCatalog() {
 }
 loadCatalog();
 setInterval(loadCatalog, 5 * 60e3);
+// ---- Market prices set by the owner (0.6.118, SPEC-050 part J) ----
+// Every Market price, step, amount and time is a row of the owner's table market_settings (key and number), changed in the
+// admin page's Market prices section. Read when the game opens and every 5 minutes; without the internet the game keeps the
+// values it last read, else the starting values. Every value is checked here too (whole numbers unless it is a growth,
+// within the range below): a broken value is never used. The same list is in admin.html (scripts/tests/market-prices.test.mjs).
+// [key, part, start, min, max, decimals allowed]
+const MARKET_SETTINGS = [
+  ['vendor_spread', 'vendors', 15, 0, 50], ['mission_easy', 'missions', 10, 1, 500], ['mission_medium', 'missions', 25, 1, 1000], ['mission_hard', 'missions', 60, 1, 2000], ['mission_offers', 'missions', 1, 1, 3],
+  ['dye_basic', 'dyes', 15, 1, 100000], ['dye_bright', 'dyes', 60, 1, 100000], ['dye_shiny', 'dyes', 250, 1, 100000], ['dye_glow', 'dyes', 800, 1, 100000], ['dye_rainbow', 'dyes', 2500, 1, 100000], ['dye_open', 'dyes', 3, 1, 6],
+  ['smith_base', 'blacksmith', 10, 1, 1000], ['smith_growth', 'blacksmith', 1.6, 1, 5, true], ['smith_repair', 'blacksmith', 2, 0, 100], ['ringtrue_gems', 'blacksmith', 2500, 1, 100000], ['ringtrue_iron', 'blacksmith', 10, 1, 100],
+  ['pu_spring_berries', 'alchemist', 3, 1, 30], ['pu_quick_feet', 'alchemist', 5, 1, 30], ['pu_quick_dig', 'alchemist', 5, 1, 30], ['pu_glow_drink', 'alchemist', 10, 1, 30], ['pu_traders_charm', 'alchemist', 30, 1, 30],
+  ['tailor_plain', 'tailor', 25, 1, 100000], ['tailor_fine', 'tailor', 75, 1, 100000], ['tailor_grand', 'tailor', 250, 1, 100000], ['tailor_royal', 'tailor', 800, 1, 100000], ['tailor_legend', 'tailor', 2500, 1, 100000], ['tailor_dragon', 'tailor', 20000, 1, 1000000],
+  ['castle_base', 'castle', 50, 1, 10000], ['castle_growth', 'castle', 3, 1, 10, true], ['castle_blocks', 'castle', 10, 1, 200], ['castle_share', 'castle', 50, 10, 100],
+  ['castle_on_bridge', 'castle', 1, 0, 1], ['castle_on_towers', 'castle', 1, 0, 1], ['castle_on_hall', 'castle', 1, 0, 1], ['castle_on_garden', 'castle', 1, 0, 1], ['castle_on_banners', 'castle', 1, 0, 1],
+  ['sell_step', 'selling', 64, 8, 1000], ['sell_f2', 'selling', 2, 1, 100], ['sell_f3', 'selling', 4, 1, 100], ['sell_f4', 'selling', 8, 1, 100],
+];
+// A value from the server, or null when it is broken
+function marketValue(row, v) {
+  const [, , , min, max, dec] = row, n = Number(v);
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  if (!dec && !Number.isInteger(n)) return null;
+  return dec ? Math.round(n * 100) / 100 : n;
+}
+// The values to use: the server's where they are good, the starting values for the rest
+function marketValues(rows) {
+  const got = new Map((Array.isArray(rows) ? rows : []).map(r => [r && r.key, r && r.value]));
+  const out = {};
+  for (const row of MARKET_SETTINGS) { const v = got.has(row[0]) ? marketValue(row, got.get(row[0])) : null; out[row[0]] = v === null ? row[2] : v; }
+  // the selling steps must not go down
+  if (!(out.sell_f2 <= out.sell_f3 && out.sell_f3 <= out.sell_f4)) { out.sell_f2 = 2; out.sell_f3 = 4; out.sell_f4 = 8; }
+  return out;
+}
+function applyMarket(v) {
+  VENDOR_SPREAD = v.vendor_spread;
+  MISSION_GEMS = { easy: v.mission_easy, medium: v.mission_medium, hard: v.mission_hard }; MISSION_OFFERS = v.mission_offers;
+  ['basic', 'bright', 'shiny', 'glow', 'rainbow'].forEach((k, i) => { DYE_STEPS[i].price = v['dye_' + k]; }); DYE_OPEN = v.dye_open;
+  SMITH_BASE = v.smith_base; SMITH_GROWTH = v.smith_growth; SMITH_REPAIR = v.smith_repair; RINGTRUE_GEMS = v.ringtrue_gems; RINGTRUE_IRON = v.ringtrue_iron;
+  for (const id of PU_KINDS) PU[id].min = v['pu_' + id];
+  TAILOR_PRICES = ['plain', 'fine', 'grand', 'royal', 'legend'].map(k => v['tailor_' + k]); DRAGON_PET_PRICE = v.tailor_dragon;
+  RESTORE_BASE = v.castle_base; RESTORE_GROWTH = v.castle_growth; RESTORE_BLOCKS = v.castle_blocks; RESTORE_SHARE = v.castle_share;
+  RESTORE_OFF = new Set(['bridge', 'towers', 'hall', 'garden', 'banners'].filter(p => !v['castle_on_' + p]));
+  SELL_STEP = v.sell_step; SELL_FACTORS[1] = v.sell_f2; SELL_FACTORS[2] = v.sell_f3; SELL_FACTORS[3] = v.sell_f4;
+}
+const MARKET_KEY = 'kidsgame.marketSettings';
+function loadMarket() {
+  fetch(SB_URL + '/rest/v1/market_settings?select=key,value', { headers: { apikey: SB_KEY } })
+    .then(r => r.ok ? r.json() : null).then(rows => {
+      if (!Array.isArray(rows)) return;
+      applyMarket(marketValues(rows));
+      try { localStorage.setItem(MARKET_KEY, JSON.stringify(rows)); } catch (e) {}   // the values last read, for playing offline
+    }).catch(() => {});
+}
+setTimeout(() => {
+  try { const rows = JSON.parse(localStorage.getItem(MARKET_KEY) || 'null'); if (Array.isArray(rows)) applyMarket(marketValues(rows)); } catch (e) {}
+  loadMarket();
+}, 0);
+setInterval(loadMarket, 5 * 60e3);
 let cloudSaveForUpdate = async () => true;   // set by the cloud save below (0.6.80)
 const togetherHooks = { render: () => {}, signIn: () => {} };   // set by the parent area below (0.6.90)
 // Reports sent from this game (0.6.91, SPEC-038): kept on this device only
@@ -10781,7 +10841,7 @@ const HAIR_NAMES = ['Black', 'Dark brown', 'Brown', 'Auburn', 'Blonde', 'Ginger'
 const HAIR_STYLES = ['short', 'curly', 'long', 'tied'];
 const HAIR_STYLE_NAMES = { short: 'Short', curly: 'Curly', long: 'Long', tied: 'Tied up' };
 let DYE_STEPS = [{ id: 'basic', name: 'Basic', price: 15 }, { id: 'bright', name: 'Bright', price: 60 }, { id: 'shiny', name: 'Shiny', price: 250 }, { id: 'glow', name: 'Glow', price: 800 }, { id: 'rainbow', name: 'Rainbow', price: 2500 }];
-const DYE_OPEN = 3;   // colours of the step before that open a step
+let DYE_OPEN = 3;   // colours of the step before that open a step
 const DYES = {};
 for (const [step, list] of Object.entries({
   basic: [['red', 'Red', 0xd93b3b], ['orange', 'Orange', 0xe8842c], ['yellow', 'Yellow', 0xf2d03b], ['green', 'Green', 0x3f9a4a], ['blue', 'Blue', 0x2f6fd0], ['purple', 'Purple', 0x7b4bb5],

@@ -93,6 +93,7 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 |---|---|---|
 | `game_settings` | Castle spacing, quiz settings, merchant prices, guards and carts, forced-update days | "World record" |
 | `market_catalog` | Read only (0.6.109, SPEC-050 part K), when the game opens and every 5 minutes: the owner's list of goods and prices. Nothing about the player is in the request | "World record" |
+| `market_settings` | Read only (0.6.118, SPEC-050 part J), when the game opens and every 5 minutes: the owner's Market prices, steps, amounts and times (key and number). Nothing about the player is in the request | "World record" |
 | `bird_facts` | Read only (0.6.98, SPEC-037): the numbers of the approved bird facts, then the facts this device does not have yet, always all five reading versions. Nothing about the player is in the request | "Bird facts" |
 
 ## 7. Shared world live messages (not stored on our servers)

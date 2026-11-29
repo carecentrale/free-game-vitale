@@ -87,6 +87,8 @@ async function load() {
   $('who').textContent = 'Signed in as ' + (session.user.email || 'admin');
   $('insightsBar').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Insights: the owner's account only (SPEC-040)
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
+  $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
+  if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
 
   const since = new Date(Date.now() - 14 * DAY).toISOString();
   const [ev, er] = await Promise.all([
@@ -808,6 +810,106 @@ $('clearErrors').addEventListener('click', async () => {
 
 sb.auth.onAuthStateChange((_evt, session) => { if (session) load(); else show('signin'); });
 load();
+// ---- Market prices (0.6.118, SPEC-050 part J): every Market price in one place, owner only (migration 0025) ----
+// The same list as MARKET_SETTINGS in the game (scripts/tests/market-prices.test.mjs checks they match):
+// [key, part, start, min, max, decimals allowed, label]
+const MARKET = [
+  ['vendor_spread', 'vendors', 15, 0, 50, false, 'Castle prices differ by up to (percent)'], ['mission_easy', 'missions', 10, 1, 500, false, 'Easy mission (gems)'], ['mission_medium', 'missions', 25, 1, 1000, false, 'Medium mission (gems)'], ['mission_hard', 'missions', 60, 1, 2000, false, 'Hard mission (gems)'], ['mission_offers', 'missions', 1, 1, 3, false, 'Offers per vendor family every 6 hours'],
+  ['dye_basic', 'dyes', 15, 1, 100000, false, 'Basic colour (gems)'], ['dye_bright', 'dyes', 60, 1, 100000, false, 'Bright colour'], ['dye_shiny', 'dyes', 250, 1, 100000, false, 'Shiny colour'], ['dye_glow', 'dyes', 800, 1, 100000, false, 'Glow colour'], ['dye_rainbow', 'dyes', 2500, 1, 100000, false, 'Rainbow'], ['dye_open', 'dyes', 3, 1, 6, false, 'Colours of a step that open the next'],
+  ['smith_base', 'blacksmith', 10, 1, 1000, false, 'Upgrade base (gems for +1)'], ['smith_growth', 'blacksmith', 1.6, 1, 5, true, 'Upgrade growth per level'], ['smith_repair', 'blacksmith', 2, 0, 100, false, 'Repair (gems)'], ['ringtrue_gems', 'blacksmith', 2500, 1, 100000, false, 'Ringtrue sword (gems)'], ['ringtrue_iron', 'blacksmith', 10, 1, 100, false, 'Ringtrue sword (sky iron)'],
+  ['pu_spring_berries', 'alchemist', 3, 1, 30, false, 'Spring berries (minutes)'], ['pu_quick_feet', 'alchemist', 5, 1, 30, false, 'Quick feet (minutes)'], ['pu_quick_dig', 'alchemist', 5, 1, 30, false, 'Quick dig (minutes)'], ['pu_glow_drink', 'alchemist', 10, 1, 30, false, 'Glow drink (minutes)'], ['pu_traders_charm', 'alchemist', 30, 1, 30, false, "Trader's charm (minutes)"],
+  ['tailor_plain', 'tailor', 25, 1, 100000, false, 'Plain look (gems)'], ['tailor_fine', 'tailor', 75, 1, 100000, false, 'Fine look'], ['tailor_grand', 'tailor', 250, 1, 100000, false, 'Grand look'], ['tailor_royal', 'tailor', 800, 1, 100000, false, 'Royal look'], ['tailor_legend', 'tailor', 2500, 1, 100000, false, 'Legend look'], ['tailor_dragon', 'tailor', 20000, 1, 1000000, false, 'Baby dragon pet'],
+  ['castle_base', 'castle', 50, 1, 10000, false, 'Step 1 (gems)'], ['castle_growth', 'castle', 3, 1, 10, true, 'Growth per step'], ['castle_blocks', 'castle', 10, 1, 200, false, 'Blocks per step (times the step)'], ['castle_share', 'castle', 50, 10, 100, false, 'Most one child gives in a shared world (percent of a step)'],
+  ['castle_on_bridge', 'castle', 1, 0, 1, false, 'Mend the bridge on (1) or off (0)'], ['castle_on_towers', 'castle', 1, 0, 1, false, 'Light the towers on (1) or off (0)'], ['castle_on_hall', 'castle', 1, 0, 1, false, 'Open the market hall on (1) or off (0)'], ['castle_on_garden', 'castle', 1, 0, 1, false, 'Plant the garden on (1) or off (0)'], ['castle_on_banners', 'castle', 1, 0, 1, false, 'Raise the banners on (1) or off (0)'],
+  ['sell_step', 'selling', 64, 8, 1000, false, 'Blocks a day at each value'], ['sell_f2', 'selling', 2, 1, 100, false, 'Second value: times as many blocks'], ['sell_f3', 'selling', 4, 1, 100, false, 'Third value'], ['sell_f4', 'selling', 8, 1, 100, false, 'From then on'],
+];
+const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']]];
+const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
+let marketNow = {}, marketTotals = {};
+function marketCurve(part) {
+  const v = k => Number((document.querySelector(`[data-mk="${k}"]`) || {}).value);
+  if (part === 'blacksmith') return Array.from({ length: 15 }, (_, i) => Math.round(v('smith_base') * Math.pow(v('smith_growth'), i)));
+  if (part === 'castle') return Array.from({ length: 5 }, (_, i) => Math.round(v('castle_base') * Math.pow(v('castle_growth'), i)) + ' gems + ' + v('castle_blocks') * (i + 1) + ' blocks');
+  return null;
+}
+function showCurve(part) {
+  const el = $('curve_' + part), c = marketCurve(part);
+  if (!el || !c) return;
+  el.innerHTML = c.some(x => typeof x === 'number' && !Number.isFinite(x)) ? 'Check the numbers.' : '<table><tr>' + c.map((x, i) => `<td class="muted">${part === 'castle' ? 'Step ' : '+'}${i + 1}</td>`).join('') + '</tr><tr>' + c.map(x => `<td>${esc(x)}</td>`).join('') + '</tr></table>';
+}
+function renderMarket() {
+  $('marketParts').innerHTML = MARKET_PARTS.map(([part, name, reasons]) => {
+    const t = reasons.reduce((a, r) => ({ e: a.e + ((marketTotals[r] || {}).earned || 0), s: a.s + ((marketTotals[r] || {}).spent || 0) }), { e: 0, s: 0 });
+    return `<div class="card" style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>${esc(name)}</b><span class="row"><button class="secondary" data-msave="${part}">Save</button><button class="secondary" data-mreset="${part}">Back to starting values</button></span></div>` +
+      (reasons.length ? `<div class="muted">Last 14 days (Insights): ${t.e.toLocaleString('en-US')} gems earned, ${t.s.toLocaleString('en-US')} gems spent.</div>` : '') +
+      '<table style="margin-top:6px">' + MARKET.filter(r => r[1] === part).map(r => `<tr><td>${esc(r[6])}</td><td><input data-mk="${r[0]}" type="number" min="${r[3]}" max="${r[4]}" step="${r[5] ? '0.1' : '1'}" value="${marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2]}" style="max-width:110px"></td><td class="muted">Starts at ${r[2]} (${r[3]} to ${r[4]})</td></tr>`).join('') + '</table>' +
+      (part === 'blacksmith' || part === 'castle' ? `<div id="curve_${part}" class="muted" style="overflow:auto;margin-top:6px"></div>` : '') +
+      `<div id="mmsg_${part}" class="muted"></div></div>`;
+  }).join('');
+  showCurve('blacksmith'); showCurve('castle');
+}
+async function saveMarket(part, reset) {
+  const rows = [];
+  for (const r of MARKET.filter(x => x[1] === part)) {
+    const el = document.querySelector(`[data-mk="${r[0]}"]`);
+    if (reset) el.value = r[2];
+    if (!marketOk(r, el.value)) { $('mmsg_' + part).textContent = 'Not saved: "' + r[6] + '" must be a ' + (r[5] ? 'number' : 'whole number') + ' from ' + r[3] + ' to ' + r[4] + '.'; return; }
+    rows.push({ key: r[0], value: Number(el.value), changed_at: new Date().toISOString() });
+  }
+  if (part === 'selling' && !(rows[1].value <= rows[2].value && rows[2].value <= rows[3].value)) { $('mmsg_' + part).textContent = 'Not saved: each selling value must be at least the one before.'; return; }
+  const changed = rows.filter(r => marketNow[r.key] === undefined ? r.value !== MARKET.find(x => x[0] === r.key)[2] || reset : marketNow[r.key] !== r.value);
+  if (!changed.length) { $('mmsg_' + part).textContent = 'Nothing changed.'; return; }
+  const { data, error } = await sb.from('market_settings').upsert(changed).select('key,value');
+  if (error) { $('mmsg_' + part).textContent = 'Not saved: ' + (/relation|does not exist/.test(error.message) ? 'the database is not ready yet (migration 0025).' : error.message); return; }
+  if (!data || !data.length) { $('mmsg_' + part).textContent = 'Not saved: only the owner\'s account can change this.'; return; }
+  for (const r of data) marketNow[r.key] = Number(r.value);
+  await loadMarketPrices();
+  $('mmsg_' + part).textContent = 'Saved. Running games use it within 5 minutes.';
+}
+async function loadMarketPrices() {
+  const [st, tot, log, snap] = await Promise.all([
+    sb.from('market_settings').select('key,value'), sb.rpc('market_part_totals', { p_days: 14 }),
+    sb.from('market_settings_log').select('id,key,old_value,new_value,changed_at,who,auto').order('changed_at', { ascending: false }).limit(60),
+    sb.from('economy_snapshots').select('day,earned,spent,traded,fees,held_avg,sessions').order('day', { ascending: false }).limit(90),
+  ]);
+  $('marketMsg').textContent = st.error ? 'The database is not ready yet (migration 0025): the games use the starting values shown.' : '';
+  marketNow = {}; for (const r of st.data || []) marketNow[r.key] = Number(r.value);
+  marketTotals = {}; for (const r of tot.data || []) marketTotals[r.part] = r;
+  renderMarket();
+  const label = k => (MARKET.find(r => r[0] === k) || [k, '', '', '', '', '', k])[6];
+  $('marketLog').innerHTML = (log.data || []).length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + log.data.map(r =>
+    `<tr><td>${esc(label(r.key))}</td><td>${r.old_value ?? '(start)'}</td><td>${r.new_value ?? '(start)'}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.auto ? 'Automatic' : 'Owner'}</td><td><button class="secondary" data-undo="${r.id}">Undo</button></td></tr>`).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
+  $('marketLog').dataset.log = JSON.stringify(log.data || []);
+  const days = (snap.data || []).slice().reverse();
+  $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
+}
+// Earned and spent per day, with a marker for every change in the log, so the owner sees what each change did
+function snapChart(days, marks) {
+  const W = 640, H = 180, P = 30, max = Math.max(1, ...days.map(d => Math.max(d.earned, d.spent)));
+  const x = i => P + (days.length === 1 ? (W - 2 * P) / 2 : i * (W - 2 * P) / (days.length - 1)), y = v => H - P - v / max * (H - 2 * P);
+  const line = (k, col) => `<polyline fill="none" stroke="${col}" stroke-width="2" points="${days.map((d, i) => x(i) + ',' + y(d[k])).join(' ')}"/>`;
+  const tick = days.map((d, i) => marks.includes(String(d.day)) ? `<line x1="${x(i)}" x2="${x(i)}" y1="${P / 2}" y2="${H - P}" stroke="#e8a23a" stroke-dasharray="4 3"/>` : '').join('');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px" role="img" aria-label="Gems earned and spent each day">${tick}${line('earned', '#3b9a4a')}${line('spent', '#3b6fd8')}` +
+    `<text x="${P}" y="${H - 8}" font-size="11" fill="currentColor">${esc(days[0].day)}</text><text x="${W - P}" y="${H - 8}" font-size="11" text-anchor="end" fill="currentColor">${esc(days[days.length - 1].day)}</text>` +
+    `<text x="${P}" y="12" font-size="11" fill="#3b9a4a">Earned</text><text x="${P + 60}" y="12" font-size="11" fill="#3b6fd8">Spent</text><text x="${P + 110}" y="12" font-size="11" fill="#e8a23a">A price change</text></svg>` +
+    `<div class="muted">Latest day: ${days[days.length - 1].sessions} play sessions, ${Number(days[days.length - 1].held_avg)} gems held on average (trimmed).</div>`;
+}
+$('marketParts').addEventListener('input', e => { if (e.target.dataset.mk) { showCurve('blacksmith'); showCurve('castle'); } });
+$('marketParts').addEventListener('click', e => {
+  const s = e.target.closest('[data-msave]'), r = e.target.closest('[data-mreset]');
+  if (s) saveMarket(s.dataset.msave, false); else if (r) saveMarket(r.dataset.mreset, true);
+});
+$('marketLog').addEventListener('click', async e => {
+  const b = e.target.closest('[data-undo]');
+  if (!b) return;
+  const r = JSON.parse($('marketLog').dataset.log || '[]').find(x => String(x.id) === b.dataset.undo);
+  if (!r) return;
+  const q = r.old_value === null ? sb.from('market_settings').delete().eq('key', r.key).select('key') : sb.from('market_settings').upsert({ key: r.key, value: Number(r.old_value), changed_at: new Date().toISOString() }).select('key');
+  const { data, error } = await q;
+  $('marketMsg').textContent = error ? 'Not undone: ' + error.message : data && data.length ? 'Undone: the old value is back.' : 'Not undone: only the owner\'s account can change this.';
+  loadMarketPrices();
+});
 </script>
 </head>
 <body>
@@ -917,6 +1019,27 @@ load();
     <div style="max-height:180px;overflow:auto"><table style="width:100%;font-size:13px" id="factsRuns"></table></div>
   </div>
 
+  <div class="card hide" id="marketCard">
+    <b>Market prices (owner only)</b>
+    <div class="muted" style="margin:6px 0">Market prices: every price in one place. Each card holds every price, step, amount and time of one part of the Market, with its starting value. Save checks the numbers first; running games use them within 5 minutes, and a game without the internet keeps the values it last read. Gems only: no real money. Nothing here is about any player.</div>
+    <div id="marketMsg" class="muted"></div>
+    <div id="marketParts"></div>
+  <div class="card" style="margin:10px 0">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Merchant prices (owner only)</b>
+      <button class="secondary" id="savePrices">Save</button>
+    </div>
+    <div class="muted">Everything merchants sell and buy: the amount and its price in gems (amount 1 to 64, price 1 to 500). A merchant's list of goods does not change, only prices and amounts. Guards follow the prices in force. Gems only: no real money. Only the owner's account can change it. It holds nothing about any player.</div>
+    <table style="width:100%;font-size:13px;margin-top:6px"><tr class="muted"><td>Thing</td><td>Amount</td><td>Gems</td><td>At the start</td></tr><tbody id="priceRows"></tbody></table>
+    <div id="priceMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+    <b style="display:block;margin-top:10px">Changes</b>
+    <div class="muted">Every saved change, newest first, with who made it. Undo puts the old value back (and is listed too).</div>
+    <div id="marketLog" style="max-height:260px;overflow:auto;margin-top:6px"></div>
+    <b style="display:block;margin-top:10px">Daily economy snapshots</b>
+    <div class="muted">One game-wide row of counts each night: gems earned and spent by all players (trading and fees come with the Trading post). A dashed line marks a day with a price change. Kept 2 years.</div>
+    <div id="marketChart" style="margin-top:6px"></div>
+  </div>
   <div class="card" id="catalogCard">
     <b>Market catalog (owner only)</b>
     <div class="muted" style="margin:6px 0">Every thing the Market sells (SPEC-050). Switch a row off and games stop selling it within 5 minutes; children who own it keep it. Prices and new rows come with the Market prices section (part J).</div>
@@ -961,15 +1084,6 @@ load();
     <div id="gapMsg" class="muted" style="margin-top:6px"></div>
   </div>
 
-  <div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <b>Merchant prices (owner only)</b>
-      <button class="secondary" id="savePrices">Save</button>
-    </div>
-    <div class="muted">Everything merchants sell and buy: the amount and its price in gems (amount 1 to 64, price 1 to 500). A merchant's list of goods does not change, only prices and amounts. Guards follow the prices in force. Gems only: no real money. Only the owner's account can change it. It holds nothing about any player.</div>
-    <table style="width:100%;font-size:13px;margin-top:6px"><tr class="muted"><td>Thing</td><td>Amount</td><td>Gems</td><td>At the start</td></tr><tbody id="priceRows"></tbody></table>
-    <div id="priceMsg" class="muted" style="margin-top:6px"></div>
-  </div>
 
   <div class="card">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
