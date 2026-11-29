@@ -15,7 +15,7 @@ const catalogBlock = game.slice(game.indexOf('// ---- Catalog of goods (0.6.109,
 function ledger({ clock = 1e12, perf = 0, stored = null, rpc = null, signedIn = false } = {}) {
   const store = new Map(stored ? [['kidsgame.trustedTime', JSON.stringify(stored)]] : []);
   const env = {
-    inv: { gem: 0 }, ITEMS: { dirt: { name: 'Dirt' } }, GEAR: { iron_sword: { name: 'Iron sword' } },
+    jarCheck: () => {}, inv: { gem: 0 }, ITEMS: { dirt: { name: 'Dirt' } }, GEAR: { iron_sword: { name: 'Iron sword' } },
     esc: s => String(s), Date: { now: () => env.clock, parse: Date.parse }, clock, perfNow: perf,
     performance: { now: () => env.perfNow },
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) },

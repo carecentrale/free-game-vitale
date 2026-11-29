@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.110: the Gem Jar (SPEC-050 part A, EPIC-1)
+- At a castle merchant, a thing that costs more gems than the child has shows **Save for this**. Tapping it puts it in the Gem Jar: a small jar appears in the top bar with the gems the child has against the price, filling as gems come in.
+- Tapping the jar opens a card: the thing's picture and name, where to buy it ("Sold by castle merchants"), "You have 6 of 15 gems. 9 more to go!" with a bar, and Change goal, Empty the jar and Close.
+- Reaching the price gives one cheer (sound and sparkles), the jar glows, and the Activity log says so. Spending gems below the price only moves the bar back. Buying the thing empties the jar and the log says "Goal reached!".
+- The jar is a goal, not a lock: the gems stay in the bag. One goal at a time; a new one replaces the old one. A new price from the admin page is used at once; a thing no longer sold empties the jar ("That is not sold any more."). No timers, no hurry.
+- Kept with the saved game and cloud saves; never sent to anyone, also in a shared world. Nothing new is recorded.
+- Built differently: today only the merchants sell things for gems, so Save for this shows there; looks (part G) and castle projects (part H) get it when they ship. "Change goal" closes the card and says "Tap Save for this at a merchant." (the goal stays until a new one is picked).
+- Checked: syntax check; fast tests, including the new `scripts/tests/gem-jar.test.mjs`. Not checked: in a browser or on a device (Nick has not played it).
+
 ## 0.6.109: My gems, and the Market's foundation (SPEC-050 part K, EPIC-1)
 - In the bag, tap **See my gems** beside the gem count: the last 20 gem changes in words ("+5 Quiz friend", "-15 Iron sword").
 - Every gem change now goes through one place with a reason (quiz, monster, mining, pickup, selling, share reward, merchant spends; Supporter chest, store gift, mission and admin fix are ready for later parts). A spend that would go below zero is refused. The save keeps the last 500 changes, older ones folded into one total; an old save starts with the gems it already held.

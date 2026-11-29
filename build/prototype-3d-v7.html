@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.109 (3D)</title>
+<title>Adventurers of Drenerics v0.6.110 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -221,6 +221,17 @@
   #tradePanel .tarrow{font-size:20px;opacity:.8}
   #tradePanel .tbuy{flex:none;min-width:72px;min-height:44px;border:0;border-radius:12px;background:#3b9a4a;color:#fff;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer}
   #tradePanel .tbuy.off{background:#555;opacity:.6}
+  #tradePanel .tsave{flex:none;min-height:44px;padding:4px 10px;border:2px solid #f2c94c;border-radius:12px;background:transparent;color:#f2c94c;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  #jarBtn{display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(0,0,0,.4);color:#fff;border-radius:8px;font-size:14px;cursor:pointer;white-space:nowrap;min-height:36px;box-sizing:border-box}
+  #jarBtn.on{display:flex} #jarBtn.full{box-shadow:0 0 10px #f2c94c;border:1px solid #f2c94c}
+  #jarBtn .jar{position:relative;width:18px;height:22px;border:2px solid #cfe9ff;border-radius:4px 4px 7px 7px;overflow:hidden;box-sizing:border-box}
+  #jarBtn .jar i{position:absolute;left:0;right:0;bottom:0;background:#29d3ff}
+  #jarPanel{position:fixed;inset:0;background:rgba(10,12,25,.8);display:flex;align-items:center;justify-content:center;z-index:55;padding:8px;box-sizing:border-box}
+  #jarPanel .qbox{background:#1d2440;color:#fff;border-radius:18px;padding:clamp(10px,3vmin,20px);width:min(420px,100%);max-height:100%;overflow:auto;box-sizing:border-box;text-align:center}
+  #jarPanel .jpic{width:72px;height:72px;margin:6px auto;background-size:contain;background-repeat:no-repeat;background-position:center;image-rendering:pixelated}
+  #jarPanel .jbar{height:18px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden;margin:10px 0}
+  #jarPanel .jbar i{display:block;height:100%;background:#29d3ff}
+  #jarPanel button{min-height:48px;min-width:120px;margin:4px;padding:8px 14px;border:2px solid rgba(255,255,255,.35);border-radius:12px;background:transparent;color:#fff;font-family:inherit;font-size:16px;cursor:pointer}
   #tradePanel .qmsg{min-height:1.3em;margin-top:8px;font-size:clamp(16px,4.2vmin,20px);color:#ffd54a;font-weight:700}
   #tradePanel .qrow{display:flex;justify-content:center;margin-top:10px}
   #tradePanel .qnot{min-height:48px;min-width:140px;padding:10px 22px;border:2px solid rgba(255,255,255,.35);border-radius:12px;background:transparent;color:#fff;font-family:inherit;font-size:18px;cursor:pointer}
@@ -288,7 +299,7 @@ var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LIN
 <div id="hudBtn"></div>
 <div id="quit"><div style="font-weight:700;font-size:19px">Quit the game?</div><div style="margin-top:6px;opacity:.85;font-size:14px">Your game is saved first.</div><button id="quitYes">Save and quit</button><button id="quitLogOff">Log off (pick another game)</button><button id="quitNo">Keep playing</button></div>
 <!-- The buttons at the top right sit in one row, so they can never lie on top of each other whatever their text or the screen size (0.6.69) -->
-<div id="topbar"><div id="teleBtn" title="Teleport to the start">&#10022;</div><div id="powersBtn" role="button" aria-label="Powers" title="Powers"><span class="star">&#9733;</span><span class="pl">Powers</span></div><div id="mapBtn" role="button" aria-label="Map" title="Map (M)">Map</div><div id="settingsBtn">Settings</div><div id="viewBtn" role="button" aria-label="Change view" title="Change view (V)"><svg viewBox="0 0 24 24"><path d="M1.5 12C4.5 6.5 8 4.5 12 4.5S19.5 6.5 22.5 12C19.5 17.5 16 19.5 12 19.5S4.5 17.5 1.5 12Z" fill="#fff"/><circle cx="12" cy="12" r="4.2" fill="#3b6fd8"/><circle cx="12" cy="12" r="1.9" fill="#111"/></svg><span class="pl">View</span></div><div id="toggle">Controls</div></div>
+<div id="topbar"><div id="teleBtn" title="Teleport to the start">&#10022;</div><div id="powersBtn" role="button" aria-label="Powers" title="Powers"><span class="star">&#9733;</span><span class="pl">Powers</span></div><div id="jarBtn" role="button" aria-label="Gem Jar" title="Gem Jar"></div><div id="mapBtn" role="button" aria-label="Map" title="Map (M)">Map</div><div id="settingsBtn">Settings</div><div id="viewBtn" role="button" aria-label="Change view" title="Change view (V)"><svg viewBox="0 0 24 24"><path d="M1.5 12C4.5 6.5 8 4.5 12 4.5S19.5 6.5 22.5 12C19.5 17.5 16 19.5 12 19.5S4.5 17.5 1.5 12Z" fill="#fff"/><circle cx="12" cy="12" r="4.2" fill="#3b6fd8"/><circle cx="12" cy="12" r="1.9" fill="#111"/></svg><span class="pl">View</span></div><div id="toggle">Controls</div></div>
 <div id="bagBtn">Bag (B)</div>
 <div id="recent"></div>
 <div id="qb"></div>
@@ -2020,7 +2031,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -3012,6 +3023,7 @@ function gemChange(n, reason) {
   if (n < 0 && (inv.gem || 0) + n < 0) return false;
   inv.gem = (inv.gem || 0) + n;
   gemNote(n, reason);
+  jarCheck();
   return true;
 }
 // The ledger of a loaded save: an old save (no ledger) starts with what it already held
@@ -3284,6 +3296,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.110', title: 'The Gem Jar', items: [
+    'Save up for something big: tap Save for this and watch your Gem Jar fill.',
+  ] },
   { v: '0.6.109', title: 'My gems', items: [
     'Tap your gem count to see where your gems came from and where they went.',
   ] },
@@ -8653,6 +8668,7 @@ function doTrade(i) {
   const t = tradeTerms(o);
   for (const [id, n] of t.give) { if (id === 'gem') gemChange(-n, 'merchant:' + (t.gear || t.get[0])); else inv[id] -= n; }
   if (t.gear) addGear(t.gear); else addItem(t.get[0], t.get[1], 'selling');
+  if (jarGoal && !o.parts && jarGoal.key === priceKey(o)) { jarGoal = null; addNote('Goal reached!'); saveGame(); renderJar(); }
   renderUI();
   renderTrade(o.parts ? 'Thank you! +' + t.get[1] + ' gem' + (t.get[1] > 1 ? 's' : '') + '.' : 'Thank you! Here you are.');
   return true;
@@ -8661,7 +8677,8 @@ function tradeRowHtml(o, i) {
   const t = tradeTerms(o), pic = id => `<span class="ti" style="background-image:url(${itemIcon(id)})"></span>`;
   const left = o.parts ? `${pic(MONSTER_PARTS.find(k => inv[k] > 0) || 'goblin_ear')}<span>All monster parts (${partsHeld()})</span>` : t.give.map(([id, n]) => `${pic(id)}<span>${n} ${esc(ITEMS[id].name)}</span>`).join('');
   const right = o.parts ? `${pic('gem')}<span>${PART_GEMS} Gem${PART_GEMS > 1 ? 's' : ''} each</span>` : t.gear ? `${pic(t.gear)}<span>${esc(GEAR[t.gear].name)}</span>` : `${pic(t.get[0])}<span>${t.get[1]} ${esc(ITEMS[t.get[0]].name)}</span>`;
-  return `<div class="trow"><div class="tside">${left}</div><span class="tarrow">&#10140;</span><div class="tside">${right}</div><button class="tbuy${tradeCan(o) ? ' off' : ''}" data-t="${i}">Trade</button></div>`;
+  const save = jarCan(o) ? `<button class="tsave" data-s="${i}">${jarGoal && jarGoal.key === priceKey(o) ? 'Saving' : 'Save for this'}</button>` : '';
+  return `<div class="trow"><div class="tside">${left}</div><span class="tarrow">&#10140;</span><div class="tside">${right}</div>${save}<button class="tbuy${tradeCan(o) ? ' off' : ''}" data-t="${i}">Trade</button></div>`;
 }
 function renderTrade(note = '') {
   if (!tradePanel) return;
@@ -8676,8 +8693,9 @@ function openTrade(m) {
   const el = document.createElement('div');
   el.id = 'tradePanel';
   el.addEventListener('click', e => {
-    const b = e.target.closest('.tbuy');
-    if (b) doTrade(+b.dataset.t);
+    const b = e.target.closest('.tbuy'), sv = e.target.closest('.tsave');
+    if (sv) { jarSet(tradePanel.m.offers[+sv.dataset.s]); renderTrade('It is in your Gem Jar now.'); sfx('tap'); }
+    else if (b) doTrade(+b.dataset.t);
     else if (e.target.closest('.qnot')) closeTrade();
   });
   document.body.appendChild(el);
@@ -8686,6 +8704,73 @@ function openTrade(m) {
   renderTrade('Hello, traveller! What would you like?');
   sfx('open');
 }
+// ---- Gem Jar (0.6.110, SPEC-050 part A) ----
+// One goal to save gems for. It is a goal, not a lock: the gems stay in the bag and can still be spent, and the jar only
+// shows the gems the child has against the price. It never buys anything by itself, never hurries, and shows no time.
+// Kept with the saved game (and cloud saves); in a shared world it is the child's own and never sent to anyone.
+var jarGoal = null;   // { key: the thing's price key, icon, name, where, reached } or null
+const JAR_WHERE = 'Sold by castle merchants';
+const jarOfferOf = key => ALL_OFFERS.find(o => priceKey(o) === key && o.give && o.give[0][0] === 'gem');
+function jarPrice(g = jarGoal) { const o = g && jarOfferOf(g.key); return o ? o.give[0][1] : null; }
+// A thing paid in gems that the child cannot afford yet
+const jarCan = o => !!(o && !o.parts && o.give && o.give.length === 1 && o.give[0][0] === 'gem' && (inv.gem || 0) < o.give[0][1]);
+function jarSet(o) {
+  if (!jarCan(o)) return false;
+  jarGoal = { key: priceKey(o), icon: o.gear || o.get[0], name: o.gear ? GEAR[o.gear].name : o.get[1] + ' ' + ITEMS[o.get[0]].name, where: JAR_WHERE, reached: false };
+  saveGame(); renderJar();
+  return true;
+}
+function jarLoad(g) {
+  jarGoal = g && typeof g.key === 'string' && typeof g.name === 'string' && typeof g.icon === 'string' ? { key: g.key, icon: g.icon, name: g.name.slice(0, 60), where: JAR_WHERE, reached: !!g.reached } : null;
+  if (jarGoal && jarPrice() === null) jarGoal = null;
+}
+// After every gem change: one cheer when the price is reached; spending below it again only moves the bar back
+function jarCheck() {
+  if (!jarGoal) return;
+  const p = jarPrice();
+  if (p === null) { jarGoal = null; say('That is not sold any more.'); renderJar(); return; }
+  const have = inv.gem || 0;
+  if (have >= p && !jarGoal.reached) {
+    jarGoal.reached = true;
+    sfx('gem'); fxSparkle(px, py + 1.2, pz); fxSparkle(px, py + 1.6, pz);   // the cheer, once
+    addNote('You saved enough for the ' + jarGoal.name + '! Trade for it at a castle merchant.');
+  } else if (have < p) jarGoal.reached = false;
+  renderJar();
+}
+const jarText = (have, p) => `You have ${have} of ${p} gems. ${Math.max(0, p - have)} more to go!`;
+let jarPanel = null;
+function renderJar() {
+  const btn = document.getElementById('jarBtn');
+  if (!btn) return;
+  const p = jarPrice(), have = inv.gem || 0;
+  btn.classList.toggle('on', !!jarGoal && p !== null);
+  btn.classList.toggle('full', !!jarGoal && p !== null && have >= p);
+  if (jarGoal && p !== null) btn.innerHTML = `<span class="jar"><i style="height:${Math.round(Math.min(1, have / p) * 100)}%"></i></span><span>${have}/${p}</span>`;
+  if (jarPanel) jarPanel.innerHTML = '<div class="qbox">' + (jarGoal && p !== null
+    ? `<div style="font-size:20px;font-weight:700">Gem Jar</div><div class="jpic" style="background-image:url(${itemIcon(jarGoal.icon)})"></div>` +
+      `<div style="font-size:18px;font-weight:700">${esc(jarGoal.name)}</div><div style="opacity:.85">${esc(jarGoal.where)}</div>` +
+      `<div class="jbar"><i style="width:${Math.round(Math.min(1, have / p) * 100)}%"></i></div><div class="jsum" style="font-size:17px">${have >= p ? 'You have enough! ' + have + ' of ' + p + ' gems.' : jarText(have, p)}</div>` +
+      '<div><button data-j="change">Change goal</button><button data-j="empty">Empty the jar</button><button data-j="close">Close</button></div>'
+    : '<div style="font-size:18px">The jar is empty.</div><div><button data-j="close">Close</button></div>') + '</div>';
+}
+function openJar() {
+  if (jarPanel || anyPanelOpen()) return;
+  jarPanel = document.createElement('div');
+  jarPanel.id = 'jarPanel';
+  jarPanel.addEventListener('click', e => {
+    const b = e.target.closest('[data-j]');
+    if (!b) return;
+    sfx('tap');
+    if (b.dataset.j === 'empty') { jarGoal = null; saveGame(); }
+    if (b.dataset.j === 'change') say('Tap Save for this at a merchant.', 3000);
+    closeJar();
+  });
+  document.body.appendChild(jarPanel);
+  paused = true;
+  renderJar();
+}
+function closeJar() { if (!jarPanel) return; jarPanel.remove(); jarPanel = null; paused = false; renderJar(); }
+document.getElementById('jarBtn').addEventListener('click', () => { sfx('open'); openJar(); });
 function closeTrade() {
   if (!tradePanel) return;
   tradePanel.el.remove();
@@ -8730,6 +8815,8 @@ if (saved) {
   if (saved.inv) for (const k of Object.keys(saved.inv)) if (ITEMS[k] && typeof saved.inv[k] === 'number') inv[k] = saved.inv[k];
   saveTooNew = Number(saved.v) > SAVE_V;
   gemLoad(saved.gems, inv.gem);
+  jarLoad(saved.jar);
+  renderJar();
   // Saves from before 0.6.45 kept the pickaxe and sword as counts; they are now the starting gear g1 and g2
   const old = id => saved.gear ? id : (id === 'pick' ? 'g1' : id === 'sword' ? 'g2' : id);
   if (Array.isArray(saved.gear)) gear = saved.gear.filter(g => g && GEAR[g.t] && typeof g.uid === 'string' && Number.isFinite(g.dur) && g.dur > 0);
@@ -8798,7 +8885,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.109';
+const VERSION = '0.6.110';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -8832,6 +8919,7 @@ fetch(SB_URL + '/rest/v1/game_settings?key=like.quiz_m*&select=key,value', { hea
 function applyOwnerSettings(map) {
   if (!map || typeof map !== 'object') return;
   setPrices(map);
+  if (jarGoal) jarCheck();   // a new price from the admin page: the jar uses it (SPEC-050 A)
   cartsMax = Number.isInteger(map.carts_max) && map.carts_max >= 1 && map.carts_max <= 20 ? map.carts_max : 6;
   setGuardSteps(map);
   // Share reward (SPEC-030): on or off and how many gems, set by the owner in the admin page (0013)
