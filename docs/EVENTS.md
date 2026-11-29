@@ -32,6 +32,8 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `mission_done` | A mission is handed over and its gems are given (0.6.114, SPEC-050 part C) | The vendor, the kind and the difficulty | "Gameplay records" |
 | `mission_given_back` | A child gives a mission back (0.6.114, SPEC-050 part C) | The vendor and the kind | "Gameplay records" |
 | `mission_riddle` | A mission's riddle is answered to the end (0.6.114, SPEC-050 part C). The questions and answers are never sent | The vendor, who asked it (`tilla`, `stan`, `nell` or `stall`) and how many questions | "Gameplay records" |
+| `look_changed` | A child changes their skin, hair or clothes colour in My looks, at most once a minute for each (0.6.115, SPEC-050 part D) | Which choice: `skin`, `hairC`, `hairS`, `shirt`, `pants`, `shoes` or `belt` | "Gameplay records" |
+| `look_bought` | A child buys a look (0.6.115: a colour from the Dyer, SPEC-050 part D) | The vendor and the colour, for example `dyer dye_red` | "Gameplay records" |
 | `safety_reminder` | The Playing together card is shown, the first time a shared world would start on this device, and when OK is tapped (0.6.90, SPEC-039; approved by Nick 24 Nov 2026) | `shown` or `closed` | "Gameplay records" |
 | `dragon_landed` | A dragon lands to eat, at most once a minute (0.6.94, SPEC-033; approved by Nick 24 Nov 2026) | The dragon's kind and what it landed for: `tree`, `rest` or `fish` (0.6.95, SPEC-036), for example `wyvern fish` | "Gameplay records" |
 | `animal_fact` | A child taps a bird and its card opens, at most once a minute (0.6.98, SPEC-037; approved by Nick 24 Nov 2026) | The bird kind, the fact's number (or `none`) and the reading band, for example `penguin 41 band2` | "Gameplay records" |
@@ -132,6 +134,7 @@ Each device in a shared world sends this about its own player twice a second to 
 | `tk` | The merchant cart the player is trading with | "Your character in a shared world" |
 | `dr` | The dragons choice of this device | "Your character in a shared world" |
 | `mk` | This child's mission Askers (Tilla, Stan or Nell) and marked monsters out in the world, so the other players see them too: kind and place only, at most 3 (0.6.114, SPEC-050 part C) | "Your character in a shared world" |
+| `lk` | This child's looks once changed in My looks (0.6.115, SPEC-050 part D): skin tone, hair colour and style as numbers, and the colour name on each clothing part | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device
 | Record | What | Privacy page row |

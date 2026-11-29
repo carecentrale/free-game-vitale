@@ -2,6 +2,16 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.115: free looks and the Dyer (SPEC-050 part D, EPIC-1)
+- My looks in the bag: **Me** (free for everyone, never sold or locked): 8 skin tones, 8 hair colours (natural ones plus blue and pink) and 4 hair styles (short, curly, long, tied up, new pieces made in code). **Clothes**: shirt, trousers, shoes and belt, each "Usual" or any colour the child owns, changed for free as often as they like. The look stays exactly as before until the child changes something.
+- The Dyer opens at every castle stall: Basic 12 colours at 15 gems, Bright 6 at 60, Shiny gold, silver and bronze at 250 (a metal shine), Glow 3 at 800, Rainbow at 2,500. A step opens when the child owns 3 colours of the step before; locked steps show greyed with their price and Save for this (the Gem Jar works with colours). Before buying, **Try it** shows the child's character turning slowly in a small picture wearing the colour. Castle prices (up to 15 percent) apply.
+- Glow colours glow softly, more in caves and castle rooms; Rainbow turns slowly through the colours (a full turn in 40 seconds, never flashing).
+- The Dyer gives missions too (part C).
+- Shared worlds: each child's looks are sent with their presence (new field `lk`: numbers and colour names) and drawn on the other devices; a change shows at the next presence update (twice a second). Other players are now painted with their own skin and hair (before, a device could show everyone with its own child's colours).
+- New gameplay records: `look_changed` (at most once a minute per choice) and `look_bought`, listed in `docs/EVENTS.md`; they fit the existing privacy rows ("Gameplay records", "Your character in a shared world").
+- Built differently: the game has no night yet, so Glow colours glow a little all the time and more in dark places. The cape and hat get colours when the Tailor opens (part G). Colours are not in the Market catalog yet (fixed prices until part J).
+- Checked: syntax check; ESLint no-undefined check; fast tests, including the new `scripts/tests/looks-dyes.test.mjs`. Not checked: in a browser or on a device (Nick has not played it).
+
 ## 0.6.114: vendor missions (SPEC-050 part C, EPIC-1)
 - The Mission tab of the Blacksmith and the Alchemist now has a job: the vendor's line, the reward, **Take it** / **Not now**. A "!" on the vendor's sign (and on the Mission tab) means a new offer is waiting.
 - New offers at midnight, 6 am, noon and 6 pm Toronto time (with daylight saving): one per vendor family for everyone, the same at every castle of that family and in every world, from the time window only (never chance). A taken mission never runs out; an offer not taken is simply replaced. No timer, countdown or notification.
