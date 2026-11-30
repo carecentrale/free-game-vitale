@@ -11,7 +11,7 @@ A 3D block-world game for kids and families, similar in spirit to Minecraft: dig
 
 CHILD SAFETY AND PRIVACY (non-negotiable)
 - No adult, sexual or revealing content, including characters. No likenesses of real people and no copyrighted characters.
-- No free-typed names and no chat between players. Names are made by the game and can be changed from a preset list. Shared worlds are opened with codes, never listed publicly.
+- No chat between players. Names are made by the game (rolled, or word pieces). A typed hero name only after the child's signed-in grown-up turns typed names on and approves that name; it shows only to friends in worlds joined with a code. Each game has a user name made by the game, seen only by the child and their grown-ups. Shared worlds are opened with codes, never listed publicly.
 - Never collect personal information from children: no names, emails, locations, photos or contacts from a child's device.
 - Collect only what the game needs to run and to keep play safe. Tracking records must not identify a child, and every kind must be explained in the privacy policy.
 - Accounts and purchases belong to a parent or guardian. A child cannot create an account, sign in or buy anything without a parent's approval (parental gate).
@@ -72,3 +72,4 @@ ASSETS
 - 23 Nov 2026: cleaned up and reorganised by the builder chat that made 0.6.87 (tracking section, "keep play safe", "no ad tracking", direct requests checked with Nick, CLAUDE.md disagreements go to Nick, this tracked copy). Two chats made this file at the same time; this one was kept and both notes merged.
 - 23 Nov 2026: TRACKING, third point: the privacy page describes records by category instead of naming every kind (Nick's decision in the builder chat, 23 Nov 2026). Nick pasted the same text into the project instructions the same day.
 - 29 Nov 2026: "Live site" now names https://dreneric.com, with the old address redirecting there (SPEC-055, 0.6.108). Nick still needs to make the same change in the claude.ai project instructions.
+- 30 Nov 2026: CHILD SAFETY, names: typed hero names are allowed only with the signed-in grown-up's switch on and their approval of each name, shown only to friends in code worlds; every game gets a user name made by the game, seen only by the child and grown-ups (Nick's yes in the builder chat, 30 Nov 2026). Nick still needs to make the same change in the claude.ai project instructions.

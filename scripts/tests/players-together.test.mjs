@@ -74,11 +74,15 @@ test('0.6.87: reopening a shared world keeps the child where they were, or lifts
 test('0.6.87: only names the game makes are shown for other players; anything else shows as "A player"', () => {
   const { safeName } = helpers();
   for (const n of ['Sir Kestrel 1', 'Dame Elowen 999', 'Lord Aldric 42', 'Mistress Brannoc 7']) assert.equal(safeName(n), n);
+  for (const n of ['Stormwing', 'Moonpaw', 'Emberheart']) assert.equal(safeName(n), n, 'word-piece names (0.6.125)');
+  for (const n of ['Stormbob', 'stormwing', 'Storm wing']) assert.equal(safeName(n), 'A player', n);
   for (const n of ['hello', 'Sir Kestrel', 'Sir Kestrel 0', 'Sir Kestrel 1000', 'Sir Bob 5', 'Sir Kestrel 5 call me', '<b>Sir Kestrel 5</b>', '', null, 5, undefined])
     assert.equal(safeName(n), 'A player', String(n));
   // the name tag over a player's head and the list of players use it too
-  assert.match(game, /nameTag\(safeName\(meta\.name\)\)/);
-  assert.match(game, /name: safeName\(m\.name\)/);
+  // 0.6.125: through shownName, which is safeName unless a grown-up approved a typed name for that player (by key)
+  assert.match(game, /nameTag\(shownName\(meta\.name, meta\.nk\)\)/);
+  assert.match(game, /name: shownName\(m\.name, m\.nk\)/);
+  assert.match(game, /const shownName = \(name, key\) => \(key && ownNameCache\.get\(key\)\) \|\| safeName\(name\);/);
 });
 
 test('0.6.87: a note says who is here on arrival, who joins and who leaves', () => {

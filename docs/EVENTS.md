@@ -15,6 +15,10 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `world_loaded` | A world is ready to play | How it was opened (new, saved, shared) and the world's seed number | "Gameplay records" (named since 0.6.87) |
 | `world_joined` | A shared world is opened again from a saved game | "resume" | "Gameplay records" (named since 0.6.87) |
 | `game_started` | The start questions are finished | Start mode chosen | "Gameplay records" |
+| `hero_made` | The start questions are finished (0.6.125) | The hero picked: people, class, boy/girl/neither and look number (game words only, never the name) | "Gameplay records" |
+| `hero_changed` | The hero's picture or name is changed in Settings (0.6.125) | `picture` with the same game words, or `name rolled` / `name pieces` (never the name itself) | "Gameplay records" |
+| `hero_tag` | The game's user name is made, once (0.6.125) | `made` (never the user name itself) | "Gameplay records" |
+| `parent_names` | The grown-up turns typed names on or off, or takes a typed name back, in the parent area (0.6.125) | `typed on`, `typed off`, `typed name removed` | "Gameplay records" |
 | `power_up` | A power goes up a level | Power name and level | "Gameplay records" |
 | `enemy_defeated` | A monster is defeated (alone or in a shared world) | Monster kind | "Gameplay records" |
 | `world_entered` | This device is connected to its shared world's live channel (0.6.87) | None | "Gameplay records" |
@@ -117,6 +121,17 @@ Tables `trade_games`, `chest_lines`, `trade_keys`, `trade_listings`, `trade_offe
 | `trade_family` | My games is opened | The game's id and secret (read only): the other games of the same grown-up or device | "Trading posts and the Keeper's chest (since 0.6.121)" |
 | `trade_move` | A thing is sent to another of the family's games | The game's id and secret, the other game's id, the thing and a one-time key | "Trading posts and the Keeper's chest (since 0.6.121)" |
 
+## 5e. User names and typed hero names: database functions (0.6.125, migration 0029)
+| Record | When | Fields | Privacy page row |
+|---|---|---|---|
+| `hero_tag` | The first time the game is online after the hero is made (then never again) | The game's id and secret, and the start of the user name made from the game's rolled name (like `lady-talia`). The answer: the user name with 4 random digits | "User names and typed hero names (since 0.6.125)" |
+| `parent_requests` (kind `name`) | The child taps Ask a grown-up on a typed hero name, only when the grown-up signed in on that device turned typed names on | The parent account's id, `name:` and the game's id, the typed hero name (checked on the device and again on the server) | "User names and typed hero names (since 0.6.125)" |
+| `hero_name_set` | After the grown-up said yes | The game's id and secret. The answer: the approved name and a random key | "User names and typed hero names (since 0.6.125)" |
+| `hero_name_off` | The grown-up takes the typed name back, or turns typed names off | The game's id and secret | "User names and typed hero names (since 0.6.125)" |
+| `hero_names` | A friend in a shared world sends a key | Up to 20 keys. The answer: the approved names for them, nothing else | "User names and typed hero names (since 0.6.125)" |
+| `hero_forget` | Delete my data | The game's id and secret, for each saved game on the device: its user name, typed name and name requests are deleted | "User names and typed hero names (since 0.6.125)" |
+| `parent_settings` (`own_names`) | The grown-up turns typed names on or off (parent area or portal) | The parent account's id and the switch | "User names and typed hero names (since 0.6.125)" |
+
 ## 5b. Share the game: table `parent_shares` (parent signed in only, 0.6.88, SPEC-030)
 | Record | When | Fields | Privacy page row |
 |---|---|---|---|
@@ -172,6 +187,7 @@ Each device in a shared world sends this about its own player twice a second to 
 | `tk` | The merchant cart the player is trading with | "Your character in a shared world" |
 | `dr` | The dragons choice of this device | "Your character in a shared world" |
 | `mk` | This child's mission Askers (Tilla, Stan or Nell) and marked monsters out in the world, so the other players see them too: kind and place only, at most 3 (0.6.114, SPEC-050 part C) | "Your character in a shared world" |
+| `nk` | Only when this child has a typed hero name a grown-up approved (0.6.125): a random key; friends' devices ask the server for the approved name with it. Never the name itself | "User names and typed hero names (since 0.6.125)" |
 | `lk` | This child's looks once changed in My looks (0.6.115, SPEC-050 part D): skin tone, hair colour and style as numbers, the colour name on each clothing part, and (0.6.116, part G) the cape, hat, pet and sparkle trail worn and the cape's and hat's colours | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device

@@ -3322,6 +3322,51 @@ test('SPEC-016 F and G: a new world has caves and castles; light dims in a cave 
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { device: PC, saves: [gen2Game()] }));
 
+// ---- Heroes and names (0.6.125) ----
+test('0.6.125: Make your hero, roll a name, then Settings > Me changes the picture and the name; typed names wait for a grown-up', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && !document.getElementById('wiz').classList.contains('hide'), null, { timeout: 60000 });
+    const r = await page.evaluate(() => {
+      const q = s => document.querySelector(s), out = {};
+      out.step0 = /Make your hero/.test(q('#wizBody').textContent);
+      out.nextOff = q('#wizNext').disabled;
+      q('#wizBody [data-race="dwarf"]').click(); q('#wizBody [data-cls="rogue"]').click(); q('#wizBody [data-who="neither"]').click(); q('#wizBody [data-look="3"]').click();
+      out.pic = q('#wizBody .hpre svg').getAttribute('aria-label');
+      out.nextOn = !q('#wizNext').disabled;
+      q('#wizNext').click();
+      const n1 = q('#wizBody .hname').textContent;
+      q('#wizBody [data-shuffle]').click();
+      out.rolled = q('#wizBody .hname').textContent !== n1;
+      out.recent = q('#wizBody [data-recent="0"]').textContent === n1;
+      out.neitherTitle = !/^(Sir|Lord|Dame|Lady|Mistress|Master) /.test(q('#wizBody .hname').textContent);
+      out.thatsMe = q('#wizNext').textContent;
+      return out;
+    });
+    assert.deepEqual(r, { step0: true, nextOff: true, pic: 'dwarf rogue', nextOn: true, rolled: true, recent: true, neitherTitle: true, thatsMe: "That's me!" });
+    await page.evaluate(() => document.getElementById('wizNext').click());
+    await page.evaluate(() => document.getElementById('wizNext').click());
+    await page.waitForFunction(() => document.getElementById('wiz').classList.contains('hide'), null, { timeout: 60000 });
+    const s = await page.evaluate(() => {
+      const q = s => document.querySelector(s), out = {};
+      document.getElementById('settingsBtn').click();
+      out.me = !!q('#meBox') && q('#meBox svg').getAttribute('aria-label');
+      out.tagLine = /Your user name/.test(q('#meBox').textContent);
+      q('#meNameBtn').click();
+      out.ownOff = /A grown-up can turn that on/.test(q('#heroPanel').textContent) && !q('#heroPanel [data-own]');
+      q('#heroPanel [data-pieces]').click();
+      const pa = q('#heroPanel [data-pa]').dataset.pa; q('#heroPanel [data-pa]').click();
+      const pb = q('#heroPanel [data-pb]').dataset.pb; q('#heroPanel [data-pb]').click();
+      q('#heroPanel [data-hsave]').click();
+      out.pieces = q('#meName').textContent === pa + pb;
+      q('#meHeroBtn2').click();
+      q('#heroPanel [data-race="elf"]').click(); q('#heroPanel [data-cls="wizard"]').click(); q('#heroPanel [data-hsave]').click();
+      out.newPic = q('#meBox svg').getAttribute('aria-label');
+      return out;
+    });
+    assert.deepEqual(s, { me: 'dwarf rogue', tagLine: true, ownOff: true, pieces: true, newPic: 'elf wizard' });
+    assert.deepEqual(errors, []);
+  }, { saves: [], choice: 'new', init: () => { try { localStorage.setItem('kidsgame.together', 'off'); } catch (e) {} } }));   // a world on this device: no server needed
+
 // ---- Warm panels (0.6.124) ----
 test('warm panels: gems take no bag room, the Blacksmith groups like-new gear, the lesson shows the answer', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
@@ -3839,7 +3884,8 @@ test('SPEC-039: Playing together needs a Google sign-in; Off leaves the shared w
     await page.evaluate(() => { sessionStorage.setItem('kidsgame.choice', 'new'); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.gameTest && !document.getElementById('wiz').classList.contains('hide'), null, { timeout: 60000 });
-    await page.evaluate(() => { for (let i = 0; i < 3; i++) { const b = document.querySelector('#wizBody [data-sex], #wizBody [data-race]'); if (b) b.click(); document.getElementById('wizNext').click(); } });
+    // 0.6.125: Make your hero (pick Boy, Girl or Neither), then the name, then the world
+    await page.evaluate(() => { document.querySelector('#wizBody [data-who]').click(); document.getElementById('wizNext').click(); document.getElementById('wizNext').click(); });
     st = await page.evaluate(() => ({ off: document.getElementById('wizTogetherOff') && document.getElementById('wizTogetherOff').textContent, join: document.getElementById('wizJoinOff') && document.getElementById('wizJoinOff').disabled }));
     assert.equal(st.off, 'A grown-up turned off playing together.'); assert.equal(st.join, true);
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));

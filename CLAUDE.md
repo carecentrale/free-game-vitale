@@ -6,7 +6,7 @@ A 3D block-world game for kids and families (dig, build, gems, power levels, ene
 ## Child safety and privacy (non-negotiable)
 - No adult, sexual or revealing content, including characters.
 - No likenesses of real people or copyrighted characters. Original designs only.
-- No free-typed names or chat between players. Names are random, changed from a preset list.
+- No chat between players. Names are made by the game (rolled, or two word pieces in Settings). A typed hero name is allowed only after the child's signed-in grown-up turns typed names on and approves that name (Nick, 30 Nov 2026, 0.6.125); it is shown only to friends in shared worlds joined with a code, never at trading posts or anywhere public. Everything else shows the game-made name. Each game also has a user name (hero tag) made by the game, seen only by the child and their grown-ups.
 - No personal data from children. Logs must not identify a child.
 - Accounts, purchases and sign-in belong to a parent. Children must not reach sign-in or the stats page.
 - Ads (if added) only through child-safe networks, no personalized ads. Purchases need a parental gate.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.124 (3D)</title>
+<title>Adventurers of Drenerics v0.6.125 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -255,7 +255,7 @@
      them are drawn at least 56 px tall, so on screen they stay about 42 px, close to the 44 px phones advise for small fingers. The backdrops behind the panels stay dark. Inline dark boxes made
      by the script are matched by their style text, so a panel added later in the old colours still turns warm. */
   :root{--wp:#f6e3c6;--wp2:#ecd2ac;--wb:#9a6a3c;--wt:#5a3416;--wh:#9a5a1e;--wa:#a8561a;--wg:#3aa83a;--wgd:#22762a;--wbr:#6b4a2e}
-  #powers,#quit,#settings,#bag,#chatLog,#wiz .box,#slots .box,#tipPanel .tbox,#quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#teachPanel>div,
+  #powers,#quit,#settings,#bag,#chatLog,#wiz .box,#slots .box,#tipPanel .tbox,#quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#teachPanel>div,#heroPanel .box,
   [style*="background:#1d2440"],[style*="background:rgba(20,20,35"],[style*="background:#1e2236"],#updNeeded>div{background:var(--wp)!important;color:var(--wt)!important;border:5px solid var(--wb)!important;border-radius:22px!important;box-shadow:0 6px 0 rgba(60,35,15,.45)!important}
   /* Quiz friends, Vital's tips, the start wizard and the save slots keep their full size: small children use them on their own */
   #tradePanel .qbox,#jarPanel .qbox,#quit,#powers,#teachPanel>div,[style*="background:#1d2440"]{zoom:.75}
@@ -330,7 +330,33 @@
   #powersClose{background:var(--wbr)!important;color:#fff!important;border-radius:999px!important}
   #settings #settingsClose,#bag #bagClose{background:var(--wbr)!important;color:#fff!important;border:0!important;box-shadow:none!important}
   /* start wizard: round choices, and Back without the green edge */
-  #wiz .opt{border-radius:999px!important}#wizBack{box-shadow:inset 0 -4px 0 #d8b88a!important;background:#fff6e6!important;color:var(--wt)!important;border:2px solid var(--wb)!important}
+  #wiz .opt{border-radius:999px!important}#wiz #wizBack{box-shadow:inset 0 -4px 0 #d8b88a!important;background:#fff6e6!important;color:var(--wt)!important;border:2px solid var(--wb)!important}
+  /* heroes and names (0.6.125): the hero maker, the name roller, word pieces and Settings > Me */
+  #heroPanel{position:fixed;inset:0;z-index:55;background:rgba(10,12,25,.8);display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;font-family:system-ui,sans-serif}
+  #heroPanel .box{width:min(420px,100%);max-height:94vh;overflow:auto;box-sizing:border-box;padding:16px;text-align:center}
+  #heroPanel h2,#wiz h2{margin:0 0 8px;color:var(--wh)}
+  .hpre,.hpic{display:block;margin:4px auto;padding:0;border:5px solid #e8a628;border-radius:50%;background:transparent;line-height:0;width:max-content}
+  .hpic{cursor:pointer}.hcap{font-weight:800;margin:2px 0 6px}
+  .hrow{text-align:left;margin-top:10px}.hrt{font-size:14px;font-weight:900;color:var(--wh);margin-bottom:6px}
+  .hpills{display:flex;gap:6px}.hgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .hpill{flex:1;min-height:46px;padding:4px 10px;border:2px solid var(--wb);border-radius:999px;background:#fff6e6;color:var(--wt);font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+  .hpill.on{background:var(--wg);border-color:var(--wgd);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}.hpill.more{border-style:dashed}
+  .hpill.wide{display:block;width:100%;margin-top:10px}
+  .hlooks{display:flex;justify-content:space-between;gap:0}.hlook{padding:2px;border:3px solid transparent;border-radius:50%;background:transparent;line-height:0;cursor:pointer}.hlook.on{border-color:#e8a628}
+  .hname{margin:8px 0;padding:12px 8px;border-radius:16px;background:#fff6e6;border:3px solid #e8a628;font-size:26px;font-weight:900;color:var(--wh)}
+  .hroll{display:block;width:100%;min-height:58px;border:0;border-radius:999px;background:#e8a628;box-shadow:inset 0 -5px 0 #b07a12;color:#fff;font-size:20px;font-weight:900;cursor:pointer;margin-bottom:8px;font-family:inherit}
+  .hnote{font-size:13px;opacity:.8}
+  #meBox{margin-top:12px;padding:12px;border-radius:16px;background:var(--wp2);text-align:left}
+  #meBox .mehead{font-size:13px;font-weight:900;letter-spacing:.05em;color:var(--wh)}
+  #meBox .merow{display:flex;align-items:center;gap:12px;margin:6px 0}#meBox .mepic{padding:0;border:4px solid #d8b88a!important;border-radius:50%!important;background:transparent!important;line-height:0;min-height:0}
+  #meBox .mewho{display:flex;flex-direction:column}#meBox .mewho span{font-size:13px;opacity:.75}#meBox .mewho b{font-size:20px}
+  #meBox .mebtns{display:flex;gap:8px}#meBox .mebtns button{flex:1;min-height:48px;font-weight:800}
+  #meBox #meNameBtn{background:var(--wg)!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 var(--wgd)!important}
+  #meBox .metag{display:flex;flex-direction:column;gap:2px;margin-top:10px;padding-top:10px;border-top:2px dashed #d8b88a}
+  #meBox .metag span{font-size:13px;opacity:.75}#meBox .metag b{font:800 17px ui-monospace,Menlo,monospace}#meBox .metag small{font-size:13px;line-height:1.35}
+  .hown{display:flex;flex-direction:column;gap:6px;text-align:left;font-weight:800;font-size:14px}
+  .hown input{min-height:50px;padding:0 12px;border:3px solid #e8a628;border-radius:14px;background:#fff;color:var(--wt);font-size:20px;font-weight:800;box-sizing:border-box}
+  .hroll:disabled{opacity:.5}
   /* volume steps */
   .vol .vs{background:#e2c9a4!important}.vol .vs.on{background:var(--wg)!important}
 </style>
@@ -3085,8 +3111,11 @@ let handDigTold = false;   // "Digging by hand is slow" is said once in a visit
 const fightTime = () => 1.0 * Math.pow(0.92, pw.fight.lvl - 1);
 let invTimer = 0;
 
-const titles = ['Lord', 'Mistress', 'Sir', 'Dame'];
-const names = ['Kestrel', 'Elowen', 'Brannoc', 'Aldric'];
+// Every title and name the game can roll (0.6.125: more of each; titles by who the hero is in TITLES_BY_WHO). Other players'
+// names are shown only when they fit these lists (NAME_RX), so a device on an older version shows a new name as "A player".
+const titles = ['Lord', 'Mistress', 'Sir', 'Dame', 'Lady', 'Captain', 'Ranger', 'Scout', 'Master', 'Keeper', 'Seeker', 'Warden'];
+const names = ['Kestrel', 'Elowen', 'Brannoc', 'Aldric', 'Rowan', 'Wren', 'Juniper', 'Briar', 'Linden', 'Orin', 'Talia', 'Quill',
+  'Hazel', 'Corin', 'Tobin', 'Isla', 'Bram', 'Nova', 'Lark', 'Sable', 'Fennick', 'Marlo', 'Pell', 'Saffi'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 let playerName = (saved && typeof saved.name === 'string') ? saved.name
   : pick(titles) + ' ' + pick(names) + ' ' + (Math.floor(Math.random() * 999) + 1);
@@ -3431,6 +3460,13 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.125', title: 'Make your hero', items: [
+    'Make your own hero: pick Human, Elf or Dwarf, Wizard, Warrior or Rogue, and Boy, Girl or Neither, then one of six looks.',
+    'Roll a name you like, or build one from two word pieces in Settings. There are many more names now.',
+    'Every game has its own user name, like BraveMossa-482. Only you and your grown-ups see it, in Settings under Me.',
+    'Change your hero picture or your name any time, in Settings under Me.',
+    'If a grown-up turns it on, you can type your own hero name. It waits for your grown-up to say yes, and only friends in your shared worlds see it.',
+  ] },
   { v: '0.6.124', title: 'Warm new menus', items: [
     'Every menu has a new warm look: parchment, a wooden frame and round buttons. Menus are smaller, so you see more of your world.',
     'Gems never take room in your bag any more. Carry as many as you like.',
@@ -3869,6 +3905,7 @@ function renderSettings() {
   settingsEl.innerHTML =
     `<div style="display:flex;justify-content:space-between;align-items:center">` +
     `<b style="font-size:20px">Settings</b><button id="settingsClose" style="cursor:pointer;min-height:48px;min-width:110px;padding:10px 18px;background:#3b6fd8;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:600">Close &#10005;</button></div>` +
+    meSettingsHtml() +   // Me (0.6.125): picture, name, change them
     // Report (0.6.91, SPEC-038): in a shared world only, near the top
     (worldId ? `<button id="settingsReport" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px;min-height:56px;padding:10px;background:#b3402e;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:700;cursor:pointer"><span style="font-size:24px">&#9873;</span>${reportLimited() ? REPORT_LIMIT_MSG : 'Report something wrong'}</button>` : '') +
     `<div style="margin-top:14px"><b>&#128266; Sounds</b>${volHtml('sfx')}</div>` +
@@ -3914,6 +3951,8 @@ function toggleSettings(force) {
 document.getElementById('settingsBtn').addEventListener('click', () => toggleSettings());
 settingsEl.addEventListener('click', e => {
   if (e.target.closest('#settingsClose')) toggleSettings(false);
+  else if (e.target.closest('#meNameBtn')) openHeroPanel('name');
+  else if (e.target.closest('#meHeroBtn,#meHeroBtn2')) openHeroPanel('hero');
   else if (e.target.closest('#settingsReport')) { toggleSettings(false); openReport(true); }
   // Quit the game: Settings closes and the same question as Esc and Back is asked (0.6.60)
   else if (e.target.closest('#settingsQuit')) { toggleSettings(false); toggleQuit(true); }
@@ -4157,6 +4196,8 @@ function dmdWipeDevice() {
   wiping = true;                                      // the game must not save again before it restarts
   const keys = reportList().map(r => r.key).filter(Boolean);
   if (keys.length && sb) { try { sb.rpc('report_delete_mine', { p_keys: keys }).then(() => {}, () => {}); } catch (e) {} }
+  // 0.6.125: each saved game's user name and typed name (migration 0029)
+  if (sb) for (const n of listSlots()) { const sv = readSlot(n), g = sv && sv.tr && sv.tr.g; if (g && g.id && g.secret) { try { sb.rpc('hero_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); } catch (e) {} } }
   const off = !togetherOn();
   try { localStorage.clear(); if (off) localStorage.setItem(TOGETHER_KEY, 'off'); } catch (e) {}
   try { sessionStorage.clear(); } catch (e) {}
@@ -10391,7 +10432,7 @@ async function syncParent() {
   if (!sb || !cloudSignedIn() || !cloudUserId()) return;
   try {
     const [st, rq] = await Promise.all([
-      sb.from('parent_settings').select('day_limit,month_limit,ask_all,big_trade_on,big_trade_amount,trading_on').eq('user_id', cloudUserId()).maybeSingle(),
+      sb.from('parent_settings').select('day_limit,month_limit,ask_all,big_trade_on,big_trade_amount,trading_on,own_names').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_requests').select('id,what,label,gems,status').in('status', ['waiting', 'yes', 'no']).order('id').limit(50),
     ]);
     if (!st.error) { parentCfg = st.data || null; try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {} }
@@ -10399,6 +10440,10 @@ async function syncParent() {
     parentReqs = rq.data || [];
     for (const r of parentReqs) {
       if (parentSeen.has(r.id) || r.status === 'waiting' || String(r.what).startsWith('trade:')) continue;   // trades are finished on the server (SPEC-051)
+      if (String(r.what).startsWith('name:')) {   // typed names (0.6.125): only this game's own request
+        if (!tradeGame || r.what !== 'name:' + tradeGame.id) continue;
+        parentSeen.add(r.id); await ownNameAnswer(r); logEvent('parent_answer', r.status); continue;
+      }
       parentSeen.add(r.id);
       if (r.status === 'yes') {
         const msg = approvedBuy(r.what);
@@ -10562,7 +10607,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.124';
+const VERSION = '0.6.125';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10895,6 +10940,7 @@ function renderReportsSent() {
     '<div id="calmCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="teachCtl" style="margin:0;text-align:left"></div>' +
     '<div id="shareCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="heroCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="quizReport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="reportsSent" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="devLog" style="max-height:30vh;overflow:auto;margin-bottom:10px"></div>' +
@@ -10909,6 +10955,7 @@ function renderReportsSent() {
       document.getElementById('parentLink').href = '/admin.html';
       renderDevLog();
       document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats);
+      renderHeroCtl();
       renderLearn(false);
       renderShare('');
       checkAccountShare();
@@ -10918,6 +10965,42 @@ function renderReportsSent() {
     }
   });
   document.getElementById('parentClose').addEventListener('click', () => { panel.style.display = 'none'; });
+
+  // ---- Names (0.6.125): this game's user name, the switch for typed names, and a typed name waiting for a yes ----
+  // Typed names need the grown-up signed in here (the same account answers in the parent portal).
+  const nameBtn = 'min-height:44px;padding:8px 16px;border-radius:999px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;';
+  function renderHeroCtl() {
+    const el = document.getElementById('heroCtl');
+    if (!el) return;
+    const signed = cloudSignedIn() && cloudUserId(), on = !!(parentCfg && parentCfg.own_names);
+    const wait = (parentReqs || []).find(r => r.status === 'waiting' && tradeGame && r.what === 'name:' + tradeGame.id);
+    el.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Names</div>' +
+      `<div style="font-size:13px;margin-bottom:6px">This game: <b>${esc(playerName)}</b>, user name <b style="font-family:ui-monospace,monospace">${esc(profile && profile.tag || 'made the next time the game is online')}</b>.` +
+      (profile && profile.own ? ` Friends in shared worlds see <b>${esc(profile.own.name)}</b>.` : '') + '</div>' +
+      (wait ? `<div style="padding:10px;border:3px solid #e8a628;border-radius:14px;margin-bottom:8px"><div style="font-size:14px;margin-bottom:4px">Your child would like to be called:</div>` +
+        `<div style="font-size:22px;font-weight:900;text-align:center;margin:4px 0">${esc(wait.label)}</div>` +
+        '<div style="font-size:13px;margin-bottom:8px">Please check it is not your child\'s full real name, and nothing they would not want strangers to see. Only friends in worlds your child joins with a code see it.</div>' +
+        `<div style="display:flex;gap:8px"><button data-nameans="no" data-id="${wait.id}" style="${nameBtn}flex:1;background:transparent;color:#fff;border:1px solid #556">Say no</button>` +
+        `<button data-nameans="yes" data-id="${wait.id}" style="${nameBtn}flex:1;background:#2e9e4f;color:#fff;border:0">Approve</button></div></div>` : '') +
+      (signed ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-size:13px">Let my child ask for a typed hero name (you approve each one)</div>` +
+        `<button id="ownNamesSw" style="${nameBtn}flex:none;border:0;color:#fff;background:${on ? '#2e9e4f' : '#666b80'}">${on ? 'On' : 'Off'}</button></div>` +
+        (profile && profile.own ? `<button id="ownNameRemove" style="${nameBtn}margin-top:8px;background:transparent;color:#fff;border:1px solid #556">Take the typed name back</button>` : '')
+        : '<div style="font-size:13px;opacity:.85">Sign in above to let your child ask for a typed hero name.</div>');
+  }
+  document.getElementById('heroCtl').addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b || !sb) return;
+    if (b.id === 'ownNamesSw') {
+      const on = !(parentCfg && parentCfg.own_names);
+      const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), own_names: on, updated_at: new Date().toISOString() });
+      if (!error) { parentCfg = { ...(parentCfg || {}), own_names: on }; if (!on) await ownNameOff(); logEvent('parent_names', 'typed ' + (on ? 'on' : 'off')); }
+    } else if (b.id === 'ownNameRemove') { await ownNameOff(); logEvent('parent_names', 'typed name removed'); }
+    else if (b.dataset.nameans) {
+      await sb.from('parent_requests').update({ status: b.dataset.nameans }).eq('id', Number(b.dataset.id)).eq('status', 'waiting');
+      await syncParent();
+    }
+    renderHeroCtl();
+  });
 
   // ---- Learning level (0.6.72, SPEC-004): the parent chooses Auto or a band, sets a level, or starts the levels again ----
   // Plus and minus buttons and a slider only: nothing is typed. The ages are a rough guide for the parent; the game never asks one.
@@ -11221,6 +11304,7 @@ const RACE = {
 const SEXLOOK = {
   boy:  { shirt: 0x3a7bd5, pants: 0x333b6e },
   girl: { shirt: 0xd54a9c, pants: 0x4a3a6e },
+  neither: { shirt: 0x2e9e8a, pants: 0x3a4a5e },   // 0.6.125: heroes who picked Neither
 };
 const lookOf = p => ({ ...(RACE[p && p.race] || RACE.human), ...(SEXLOOK[p && p.sex] || SEXLOOK.boy) });
 // ---- Free looks and dyes (0.6.115, SPEC-050 part D) ----
@@ -11620,9 +11704,10 @@ function makeOther(id, meta) {
   for (const n of ['pick', 'sword', 'held']) { const x = g.getObjectByName(n); if (x) x.visible = false; }
   const look = lookFromMeta(meta.lk);
   paintLook(g, lookFrom(meta, look));   // with the child's own looks (SPEC-050 D)
-  g.add(nameTag(safeName(meta.name)));
+  const tag = nameTag(shownName(meta.name, meta.nk)); tag.name = 'nameTag';
+  g.add(tag);
   scene.add(g);
-  return { g, name: safeName(meta.name), x: meta.x, y: meta.y, z: meta.z, yaw: meta.yaw, legL: g.getObjectByName('legL'), legR: g.getObjectByName('legR'), walk: 0, lk: JSON.stringify(meta.lk || null), look: look && look.wear };
+  return { g, name: shownName(meta.name, meta.nk), shown: shownName(meta.name, meta.nk), x: meta.x, y: meta.y, z: meta.z, yaw: meta.yaw, legL: g.getObjectByName('legL'), legR: g.getObjectByName('legR'), walk: 0, lk: JSON.stringify(meta.lk || null), look: look && look.wear };
 }
 function updateOthers(dt) {
   for (const o of others.values()) {
@@ -11643,7 +11728,7 @@ function myMeta() {
   // 0.6.81 (SPEC-024): when this device joined (the first one leads), a counter (so a device that goes quiet is noticed),
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
-  return { name: playerName, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta() };
+  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta() };
 }
 function onPresence() {
   if (!channel) return;
@@ -11659,7 +11744,10 @@ function onPresence() {
     if (m.n !== (others.get(key) || {}).n) heard.set(key, Date.now());
     let o = others.get(key);
     if (!o) { o = makeOther(key, m); others.set(key, o); }
-    Object.assign(o, { name: safeName(m.name), x: m.x, y: m.y, z: m.z, yaw: m.yaw, n: m.n, tk: typeof m.tk === 'string' ? m.tk : null });
+    Object.assign(o, { name: shownName(m.name, m.nk), x: m.x, y: m.y, z: m.z, yaw: m.yaw, n: m.n, tk: typeof m.tk === 'string' ? m.tk : null });
+    // a friend's typed name a grown-up approved (0.6.125): asked from the server by its key; the tag changes once it is known
+    if (typeof m.nk === 'string' && !ownNameCache.has(m.nk)) ownNamesFetch([m.nk]);
+    if (o.name !== o.shown) { const old = o.g.getObjectByName('nameTag'); if (old) o.g.remove(old); const t = nameTag(o.name); t.name = 'nameTag'; o.g.add(t); o.shown = o.name; }
     const lk = JSON.stringify(m.lk || null);
     if (lk !== o.lk) { o.lk = lk; const look = lookFromMeta(m.lk); o.look = look && look.wear; paintLook(o.g, lookFrom(m, look)); }   // the other child changed their looks (SPEC-050 D, G)
     o.hidden = hiddenPlayers.has(key); o.g.visible = !o.hidden;   // hidden on this device (0.6.91, SPEC-038)
@@ -11756,6 +11844,7 @@ async function tradeHello() {
   const { data, error } = await tradeRpc('trade_hello', { ...tg(), p_name: playerName, p_world: worldId || '' });
   if (error || !data) return;
   tradeInfo = data; chestWaiting = data.waiting || 0; tradeHelloAt = Date.now();
+  heroTagEnsure();   // 0.6.125: the user name, once
   for (const o of data.owed || []) {
     if (o.gems > 0) await grantOnce('owed:' + o.id, o.gems, 'trade');
     else if (o.gems < 0) gemChange(-Math.min(-o.gems, inv.gem || 0), 'trade');
@@ -12143,7 +12232,11 @@ function boardTradeHtml(c) {
 // ---- Players together (0.6.87): safe names, notes when someone comes or goes, and the map's colours ----
 // Only names the game itself makes are shown (a title, a name from the list and a number from 1 to 999). Anything
 // else sent by a device shows as "A player", so no typed text can reach a child through a name.
-const NAME_RX = new RegExp('^(' + titles.join('|') + ') (' + names.join('|') + ') ([1-9][0-9]{0,2})$');
+// Word pieces for "Make my own name" (Settings): a start and an end, like Storm + wing. Shown to other players like any name
+// the game makes (NAME_RX in "Players together" accepts them too).
+const NAME_STARTS = ['Storm', 'Moon', 'Ember', 'Frost', 'Oak', 'Star', 'River', 'Sun', 'Stone', 'Swift', 'Thorn', 'Sky', 'Fern', 'Brave', 'Glim', 'Mist', 'Copper', 'Wild'];
+const NAME_ENDS = ['wing', 'paw', 'heart', 'blade', 'song', 'shield', 'leaf', 'fire', 'brook', 'claw', 'spark', 'hollow', 'crest', 'whisper', 'stride', 'light', 'root', 'bloom'];
+const NAME_RX = new RegExp('^(?:(' + titles.join('|') + ') (' + names.join('|') + ') ([1-9][0-9]{0,2})|(' + NAME_STARTS.join('|') + ')(' + NAME_ENDS.join('|') + '))$');
 const safeName = n => typeof n === 'string' && NAME_RX.test(n) ? n : 'A player';
 // before, after: Map of presence key -> name. first: the first list after connecting to the world.
 function presenceNotes(before, after, first) {
@@ -13098,14 +13191,309 @@ async function resumeWorld(id) {
   }
 }
 
-// ---- Start wizard: sex, race, name, then new or joined world ----
-const wiz = { step: 0, sex: null, race: null, name: '', mode: 'new', code: '' };
+// ---- Heroes and names (0.6.125, Nick's request 30 Nov 2026) ----
+// Make your hero: people (human, elf, dwarf), class (wizard, warrior, rogue: the picture and outfit only, no gameplay change
+// yet) and boy, girl or neither, then one of 6 looks (skin and hair). The picture is drawn here from shapes, so there is no
+// outside art to license. Names: rolled from the lists, or made from two word pieces in Settings. Nothing is typed here.
+const HERO_PEOPLE = [['human', 'Human'], ['elf', 'Elf'], ['dwarf', 'Dwarf']];
+const HERO_CLASSES = [['wizard', 'Wizard'], ['warrior', 'Warrior'], ['rogue', 'Rogue']];
+const HERO_WHO = [['boy', 'Boy'], ['girl', 'Girl'], ['neither', 'Neither']];
+const HERO_LOOKS = 6;
+const HERO_SKIN = ['#f6dcc4', '#f1c39a', '#e3b088', '#d09a6c', '#b27a4c', '#8d5c36', '#6b4428', '#4a2f1c'];
+const HERO_HAIR = ['#1b130d', '#3b2112', '#6b3a1a', '#a0602e', '#d8a24a', '#c0492f', '#e8e2d0'];
+const HERO_EYES = ['#6b4423', '#3b6fb0', '#2e7d4f', '#4a3020'];
+const HERO_CLS = {
+  wizard: { bg: ['#6a5ad0', '#2a2060'], c1s: ['#3e2f9e', '#20304f', '#6a3a8a'] },
+  warrior: { bg: ['#b07a4a', '#4a2a16'], c1s: ['#c0392b', '#2f6fb0', '#c89a2a'] },
+  rogue: { bg: ['#4a7a5a', '#16261c'], c1s: ['#2f5d2a', '#3a3550', '#5a3a2a'] },
+};
+const hexMul = (c, f) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * f))).toString(16).padStart(2, '0')).join('');
+let heroUid = 0;
+// The hero's picture as an SVG string. h: { race, cls, who, look }. Unknown values fall back to a human warrior boy.
+function heroSvg(h, size = 72) {
+  const race = ['human', 'elf', 'dwarf'].includes(h && h.race) ? h.race : 'human';
+  const cls = HERO_CLS[h && h.cls] ? h.cls : 'warrior';
+  const who = ['boy', 'girl', 'neither'].includes(h && h.who) ? h.who : 'boy';
+  const v = Math.abs(Math.floor(+(h && h.look) || 0)) % HERO_LOOKS;
+  const C = HERO_CLS[cls], u = 'hs' + (++heroUid), girl = who === 'girl';
+  const skin = HERO_SKIN[[1, 3, 5, 0, 6, 2, 4, 7][v % 8]];
+  const hc = race === 'elf' ? ['#f0d06a', '#e8e2d0', '#2b1d12', '#c0492f'][v % 4] : HERO_HAIR[[1, 3, 0, 4, 2, 5, 6][v % 7]];
+  const eye = HERO_EYES[v % 4], c1 = C.c1s[v % 3];
+  let style = { boy: ['short', 'side', 'curly', 'short'], girl: ['long', 'braids', 'bun', 'long'], neither: ['bob', 'curly', 'side', 'bob'] }[who][v % 4];
+  if (race === 'dwarf' && girl) style = 'braids';
+  // Neither shows its hair under no helmet, and its hood on the other looks, so it never looks the same as Boy
+  const hood = cls === 'rogue' && (who === 'neither' ? v % 2 === 1 : v % 2 === 0), helm = cls === 'warrior' && (who === 'boy' || (girl && v % 2 === 0));
+  const D = (c, f) => hexMul(c, f), H = `url(#hr${u})`, S = `url(#sk${u})`, M = `url(#mt${u})`, CL = `url(#cl${u})`;
+  let s = `<svg width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${race} ${cls}"><defs><clipPath id="k${u}"><circle cx="50" cy="50" r="50"/></clipPath>` +
+    `<radialGradient id="bg${u}" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="${C.bg[0]}"/><stop offset="1" stop-color="${C.bg[1]}"/></radialGradient>` +
+    `<radialGradient id="sk${u}" cx=".42" cy=".38" r=".7"><stop offset="0" stop-color="${D(skin, 1.08)}"/><stop offset=".7" stop-color="${skin}"/><stop offset="1" stop-color="${D(skin, .78)}"/></radialGradient>` +
+    `<linearGradient id="hr${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${D(hc, 1.35)}"/><stop offset=".45" stop-color="${hc}"/><stop offset="1" stop-color="${D(hc, .6)}"/></linearGradient>` +
+    `<linearGradient id="mt${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2f6fa"/><stop offset=".5" stop-color="#a9b4c2"/><stop offset="1" stop-color="#6a7686"/></linearGradient>` +
+    `<linearGradient id="cl${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${D(c1, 1.3)}"/><stop offset="1" stop-color="${D(c1, .6)}"/></linearGradient></defs>` +
+    `<g clip-path="url(#k${u})"><rect width="100" height="100" fill="url(#bg${u})"/>`;
+  if (style === 'long' && !hood) s += `<path d="M27 44 Q24 84 30 100 L70 100 Q76 84 73 44 Q72 16 50 15 Q28 16 27 44Z" fill="${H}"/>`;
+  if (style === 'braids' && !hood) for (const x of [29, 71]) for (let y = 52; y < 94; y += 7) s += `<ellipse cx="${x}" cy="${y}" rx="5" ry="4.4" fill="${H}" stroke="${D(hc, .55)}" stroke-width=".6"/>`;
+  if (style === 'bun' && !hood && !helm) s += `<circle cx="50" cy="15" r="9" fill="${H}"/>`;
+  if (cls === 'warrior') s += `<path d="M8 100 Q10 80 32 77 L68 77 Q90 80 92 100Z" fill="${M}"/><path d="M8 100 Q10 84 26 80 Q30 90 28 100Z M92 100 Q90 84 74 80 Q70 90 72 100Z" fill="#909aa8"/>` +
+    `<path d="M36 79 L50 86 L64 79 L64 100 L36 100Z" fill="${CL}"/><circle cx="50" cy="91" r="3.5" fill="#ffd54a" stroke="#a87a12" stroke-width=".8"/>`;
+  else if (cls === 'wizard') s += `<path d="M8 100 Q12 78 34 76 L50 90 L66 76 Q88 78 92 100Z" fill="${CL}"/><path d="M34 76 L50 90 L66 76" fill="none" stroke="#e8c050" stroke-width="2.2"/>` +
+    `<path d="M84 64 L90 100" stroke="#6b4423" stroke-width="3.5" stroke-linecap="round"/><circle cx="83.5" cy="61" r="5.5" fill="#8fe3ff"/><circle cx="82" cy="59.5" r="2" fill="#fff" opacity=".8"/>`;
+  else s += `<path d="M8 100 Q10 78 32 76 L68 76 Q90 78 92 100Z" fill="${CL}"/><path d="M40 77 L50 96 L60 77" fill="#6b4a2e"/>` +
+    `<path d="M80 74 L74 100 L78 100 L85 76Z" fill="${M}"/><rect x="72" y="86" width="13" height="3" rx="1" fill="#6b4423" transform="rotate(15 78 87)"/>`;
+  s += `<path d="M42 66 L58 66 L59 79 Q50 83 41 79Z" fill="${D(skin, .86)}"/>`;
+  s += race === 'elf' ? `<path d="M32 48 L16 34 L32 58Z M68 48 L84 34 L68 58Z" fill="${S}"/>`
+    : `<ellipse cx="31.5" cy="51" rx="3.6" ry="5.6" fill="${D(skin, .88)}"/><ellipse cx="68.5" cy="51" rx="3.6" ry="5.6" fill="${D(skin, .88)}"/>`;
+  s += `<path d="M32 44 Q32 22 50 22 Q68 22 68 44 L68 54 Q67 70 50 ${girl ? 76 : 77} Q33 70 32 54Z" fill="${S}"/><path d="M33 58 Q36 72 50 76 Q40 71 36 60Z" fill="${D(skin, .8)}" opacity=".35"/>`;
+  for (const [x, sg] of [[41, -1], [59, 1]]) {
+    s += `<path d="M${x - 5.2} 49.5 Q${x} 45.4 ${x + 5.2} 49.5 Q${x} 53 ${x - 5.2} 49.5Z" fill="#fbf7f2"/><circle cx="${x}" cy="49.6" r="2.7" fill="${eye}"/><circle cx="${x}" cy="49.6" r="1.25" fill="#120c08"/><circle cx="${x + .9}" cy="48.7" r=".75" fill="#fff"/>` +
+      `<path d="M${x - 5.4} 49.3 Q${x} 45 ${x + 5.4} 49.3" fill="none" stroke="#2a1a10" stroke-width="${girl ? 1.4 : 1}" stroke-linecap="round"/>`;
+    if (girl) s += `<path d="M${x + sg * 5} 48.6 l${sg * 1.6} -1.4" stroke="#2a1a10" stroke-width=".9" stroke-linecap="round"/>`;
+  }
+  const bc = hc === '#e8e2d0' ? '#a89a80' : D(hc, .7), bw = girl ? 1.6 : 2.2;
+  s += `<path d="M35.5 43.8 Q41 41 46.5 43" fill="none" stroke="${bc}" stroke-width="${bw}" stroke-linecap="round"/><path d="M53.5 43 Q59 41 64.5 43.8" fill="none" stroke="${bc}" stroke-width="${bw}" stroke-linecap="round"/>` +
+    `<path d="M50 51 Q48.6 56.5 47.4 59 Q50 60.6 52.6 59" fill="none" stroke="${D(skin, .72)}" stroke-width="1.1" stroke-linecap="round"/>` +
+    `<ellipse cx="38" cy="58.5" rx="4.2" ry="2.4" fill="#ff7a6a" opacity="${girl ? .3 : .18}"/><ellipse cx="62" cy="58.5" rx="4.2" ry="2.4" fill="#ff7a6a" opacity="${girl ? .3 : .18}"/>`;
+  const lip = HERO_SKIN.indexOf(skin) < 4 ? '#b5544e' : '#7a3a34';
+  s += `<path d="M44.5 64.6 Q47.5 63.4 50 64.2 Q52.5 63.4 55.5 64.6 Q50 66.2 44.5 64.6Z" fill="${lip}"/><path d="M45 64.8 Q50 69.2 55 64.8 Q50 66.6 45 64.8Z" fill="${D(lip, 1.15)}"/>`;
+  if (v % 3 === 1) for (const [x, y] of [[37, 55.5], [39.6, 56.8], [38.4, 54], [62.4, 55.5], [61, 54], [63.2, 56.8]]) s += `<circle cx="${x}" cy="${y}" r=".6" fill="${D(skin, .7)}"/>`;
+  if (race === 'dwarf' && who === 'boy') s += `<path d="M32 56 Q32 86 50 92 Q68 86 68 56 Q63 68 50 68 Q37 68 32 56Z" fill="${H}"/><path d="M44 64.4 Q50 66.8 56 64.4 Q50 68.4 44 64.4Z" fill="${lip}"/>`;
+  if (race === 'dwarf' && who === 'neither') s += `<path d="M37 64 Q50 78 63 64 Q57 72 50 72 Q43 72 37 64Z" fill="${H}"/>`;
+  const curls = [[33, 38, 7], [37, 28, 8], [46, 22, 8], [56, 22, 8], [64, 27, 8], [68, 37, 7], [30, 48, 5], [70, 48, 5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${H}"/>`).join('');
+  const top = {
+    short: `<path d="M31 42 Q30 19 50 18 Q70 19 69 42 Q66 30 56 29 Q46 33 31 42Z" fill="${H}"/>`,
+    side: `<path d="M31 44 Q29 18 50 17 Q71 18 69 40 Q62 28 44 31 Q36 34 31 44Z" fill="${H}"/>`,
+    curly: curls,
+    long: `<path d="M30 46 Q28 18 50 17 Q72 18 70 46 Q66 30 52 29 Q40 32 30 46Z" fill="${H}"/>`,
+    braids: `<path d="M31 44 Q30 19 50 18 Q70 19 69 44 Q62 30 50 31 Q38 30 31 44Z" fill="${H}"/>`,
+    bun: `<path d="M31 42 Q31 20 50 19 Q69 20 69 42 Q62 29 50 29 Q38 29 31 42Z" fill="${H}"/>`,
+    bob: `<path d="M29 58 Q26 18 50 17 Q74 18 71 58 L66 58 Q67 36 54 31 Q42 36 34 58Z" fill="${H}"/>`,
+  }[style];
+  if (hood) s += `<path d="M22 70 Q16 14 50 10 Q84 14 78 70 Q74 34 50 32 Q26 34 22 70Z" fill="${CL}"/><path d="M34 66 Q50 80 66 66 L67 76 Q50 84 33 76Z" fill="${D(c1, .65)}"/>`;
+  else if (helm) s += `<path d="M28 46 Q27 14 50 13 Q73 14 72 46 L66 44 Q62 28 50 28 Q38 28 34 44Z" fill="${M}"/><path d="M48 13 L52 13 L52 30 L48 30Z" fill="#8a96a6"/><path d="M50 13 Q60 2 72 6 Q62 8 54 16Z" fill="#c0392b"/>`;
+  else {
+    s += top;
+    if (cls === 'wizard') s += `<path d="M24 31 Q42 30 50 0 Q60 24 78 31Z" fill="${CL}"/><ellipse cx="50" cy="31" rx="29" ry="5.5" fill="${D(c1, .7)}"/><path d="M55 16 l1.4 3 3.2.4 -2.4 2.2 .7 3.2 -2.9 -1.6 -2.9 1.6 .7 -3.2 -2.4 -2.2 3.2 -.4Z" fill="#ffd54a"/>`;
+    if (cls === 'rogue') s += `<path d="M30 36 Q30 22 50 22 Q70 22 70 36 Q50 30 30 36Z" fill="${CL}"/><path d="M68 32 L82 40 L74 44Z" fill="${CL}"/>`;
+  }
+  return s + '</g></svg>';
+}
+// A hero from a saved profile (games saved before 0.6.125 have no class or look: a warrior with look 0)
+const heroOf = p => ({ race: p && p.race, cls: p && p.cls, who: p && (p.who || p.sex), look: p && p.look });
+const randomHero = () => ({ race: pick(HERO_PEOPLE)[0], cls: pick(HERO_CLASSES)[0], who: null, look: Math.floor(Math.random() * HERO_LOOKS) });
+
+const NAME_PIECES_SHOWN = 5;   // pieces shown at a time; More shows the next ones
+// Titles by who the hero is; names for everyone. makeName(who) rolls one, with a number from 1 to 999.
+const TITLES_BY_WHO = { boy: ['Sir', 'Lord', 'Captain', 'Ranger', 'Scout', 'Master'], girl: ['Dame', 'Lady', 'Mistress', 'Captain', 'Ranger', 'Scout'], neither: ['Captain', 'Ranger', 'Scout', 'Keeper', 'Seeker', 'Warden'] };
+function makeName(who) {
+  const t = TITLES_BY_WHO[who] || titles;
+  return pick(t) + ' ' + pick(names) + ' ' + (Math.floor(Math.random() * 999) + 1);
+}
+// ---- end of heroes and names ----
+
+// ---- Hero panel (0.6.125): Settings > Me opens it to change the picture or the name ----
+// mode 'hero': people, class, boy/girl/neither, look. 'name': roll, the last rolls, Make my own name. 'pieces': start + end.
+const heroPanel = { el: null, mode: '', h: null, name: '', recent: [], a: 0, b: 0, sa: 0, sb: 0 };
+function heroMakerHtml(h) {
+  const row = (title, key, list, cur) => `<div class="hrow"><div class="hrt">${title}</div><div class="hpills">` +
+    list.map(([v, l]) => `<button class="hpill${cur === v ? ' on' : ''}" data-${key}="${v}">${l}</button>`).join('') + '</div></div>';
+  const who = h.who || 'boy';
+  return `<div class="hpre">${heroSvg({ ...h, who }, 120)}</div><div class="hcap">${esc(HERO_PEOPLE.find(p => p[0] === h.race)[1] + ' ' + HERO_CLASSES.find(c => c[0] === h.cls)[1].toLowerCase())}</div>` +
+    row('Your people', 'race', HERO_PEOPLE, h.race) + row('Your class', 'cls', HERO_CLASSES, h.cls) + row('You are', 'who', HERO_WHO, h.who) +
+    `<div class="hrow"><div class="hrt">Pick a look</div><div class="hlooks">` +
+    Array.from({ length: HERO_LOOKS }, (_, i) => `<button class="hlook${+h.look === i ? ' on' : ''}" data-look="${i}" aria-label="Look ${i + 1}">${heroSvg({ ...h, who, look: i }, 40)}</button>`).join('') + '</div></div>';
+}
+function heroNameHtml(name, recent, own) {
+  return `<div class="hname">${esc(name)}</div><button class="hroll" data-shuffle="1">Roll again</button>` +
+    (recent.length ? `<div class="hrt" style="text-align:center">Liked one before? Tap it to go back</div><div class="hpills" style="flex-wrap:wrap;justify-content:center">` +
+      recent.map((n, i) => `<button class="hpill" data-recent="${i}">${esc(n)}</button>`).join('') + '</div>' : '') + own;
+}
+function piecesHtml() {
+  const P = heroPanel, show = (list, at, key, cur) => Array.from({ length: NAME_PIECES_SHOWN }, (_, i) => list[(at + i) % list.length])
+    .map(w => `<button class="hpill${w === cur ? ' on' : ''}" data-${key}="${w}">${w}</button>`).join('') + `<button class="hpill more" data-more="${key}">More</button>`;
+  return `<div class="hname">${esc(P.name)}</div>` +
+    `<div class="hrow"><div class="hrt">1. Pick a start</div><div class="hgrid">${show(NAME_STARTS, P.sa, 'pa', NAME_STARTS[P.a])}</div></div>` +
+    `<div class="hrow"><div class="hrt">2. Pick an end</div><div class="hgrid">${show(NAME_ENDS, P.sb, 'pb', NAME_ENDS[P.b])}</div></div>`;
+}
+function renderHeroPanel() {
+  const P = heroPanel;
+  if (!P.el) return;
+  const title = P.mode === 'hero' ? 'Change my hero' : P.mode === 'pieces' ? 'Make your own name' : P.mode === 'own' ? 'Type your own name' : 'Change my name';
+  if (P.mode === 'own') {
+    P.el.innerHTML = `<div class="box"><h2>${title}</h2>${ownNameHtml()}<div class="nav"><button data-hcancel="1" class="secondary">Back</button></div></div>`;
+    const inp = document.getElementById('ownNameIn');
+    if (inp) inp.addEventListener('input', () => {
+      P.typed = inp.value.slice(0, 16);
+      const prob = ownNameProblem(P.typed), msg = document.getElementById('ownNameMsg'), ask = P.el.querySelector('[data-ownask]');
+      if (msg) msg.textContent = prob || (P.typed.length + ' of 16 letters');
+      if (ask) ask.disabled = !!prob;
+    });
+    return;
+  }
+  const body = P.mode === 'hero' ? heroMakerHtml(P.h)
+    : P.mode === 'pieces' ? piecesHtml()
+    : heroNameHtml(P.name, P.recent, '<button class="hpill wide" data-pieces="1">Make my own name</button>' + nameOwnButton());
+  P.el.innerHTML = `<div class="box"><h2>${title}</h2>${body}<div class="nav"><button data-hcancel="1" class="secondary">${P.mode === 'pieces' ? 'Back' : 'Cancel'}</button><button data-hsave="1">Save</button></div></div>`;
+}
+function openHeroPanel(mode) {
+  const P = heroPanel;
+  if (!P.el) {
+    P.el = document.createElement('div');
+    P.el.id = 'heroPanel';
+    document.body.append(P.el);
+    P.el.addEventListener('click', heroPanelClick);
+  }
+  P.mode = mode; P.h = { ...heroOf(profile) }; P.name = playerName; P.recent = [];
+  if (!P.h.race) P.h.race = 'human'; if (!P.h.cls) P.h.cls = 'warrior'; if (!P.h.who) P.h.who = 'boy'; if (P.h.look === undefined) P.h.look = 0;
+  P.el.style.display = 'flex';
+  paused = true;
+  renderHeroPanel();
+}
+function closeHeroPanel() { if (heroPanel.el) heroPanel.el.style.display = 'none'; paused = false; }
+const heroPanelOpen = () => !!(heroPanel.el && heroPanel.el.style.display === 'flex');
+function rollInto(st, who) {
+  if (st.name) st.recent = [st.name, ...st.recent.filter(n => n !== st.name)].slice(0, 3);
+  let n; do n = makeName(who); while (n === st.name);
+  st.name = n;
+}
+function heroPanelClick(e) {
+  const P = heroPanel, b = e.target.closest('button');
+  if (!b) { if (e.target === P.el) closeHeroPanel(); return; }
+  const d = b.dataset;
+  if (d.race) P.h.race = d.race; else if (d.cls) P.h.cls = d.cls; else if (d.who) P.h.who = d.who; else if (d.look !== undefined) P.h.look = +d.look;
+  else if (d.shuffle) rollInto(P, P.h.who);
+  else if (d.recent !== undefined) { const n = P.recent[+d.recent]; P.recent = P.recent.filter(x => x !== n); if (P.name) P.recent.unshift(P.name); P.name = n; }
+  else if (d.pieces) { P.mode = 'pieces'; P.a = Math.floor(Math.random() * NAME_STARTS.length); P.b = Math.floor(Math.random() * NAME_ENDS.length); P.sa = P.a; P.sb = P.b; P.name = NAME_STARTS[P.a] + NAME_ENDS[P.b]; }
+  else if (d.pa) { P.a = NAME_STARTS.indexOf(d.pa); P.name = NAME_STARTS[P.a] + NAME_ENDS[P.b]; }
+  else if (d.pb) { P.b = NAME_ENDS.indexOf(d.pb); P.name = NAME_STARTS[P.a] + NAME_ENDS[P.b]; }
+  else if (d.more) { if (d.more === 'pa') P.sa = (P.sa + NAME_PIECES_SHOWN) % NAME_STARTS.length; else P.sb = (P.sb + NAME_PIECES_SHOWN) % NAME_ENDS.length; }
+  else if (d.own) { P.mode = 'own'; P.typed = ''; }
+  else if (d.ownask) {
+    const name = (P.typed || '').trim();
+    b.disabled = true;
+    ownNameAsk(name).then(msg => { addNote(msg); closeHeroPanel(); if (settingsOpen) renderSettings(); });
+    return;
+  }
+  else if (d.hcancel) { if (P.mode === 'pieces' || P.mode === 'own') { P.mode = 'name'; P.name = playerName; } else return closeHeroPanel(); }
+  else if (d.hsave) {
+    if (P.mode === 'hero') {
+      profile = { ...(profile || {}), race: P.h.race, cls: P.h.cls, who: P.h.who, sex: P.h.who, look: P.h.look };
+      applyLook();
+      logEvent('hero_changed', 'picture ' + P.h.race + ' ' + P.h.cls + ' ' + P.h.who + ' ' + P.h.look);
+    } else if (P.name !== playerName) {
+      playerName = P.name;
+      logEvent('hero_changed', 'name ' + (P.mode === 'pieces' ? 'pieces' : 'rolled'));
+    }
+    saveGame(); closeHeroPanel(); sfx('tap');
+    if (settingsOpen) renderSettings();
+    return;
+  }
+  else return;
+  sfx('tap');
+  renderHeroPanel();
+}
+// The Me part at the top of Settings: picture, name, and the two buttons that open the hero panel
+function meSettingsHtml() {
+  return `<div id="meBox"><div class="mehead">ME</div><div class="merow"><button id="meHeroBtn" class="mepic" aria-label="Change my hero">${heroSvg(heroOf(profile), 64)}</button>` +
+    `<div class="mewho"><span>Your name</span><b id="meName">${esc(playerName)}</b></div></div>` +
+    `<div class="mebtns"><button id="meNameBtn">Change my name</button><button id="meHeroBtn2">Change my hero</button></div>` +
+    meTagHtml() + '</div>';
+}
+// ---- User names and typed names (0.6.125, migration 0029) ----
+// User name (hero tag): made once, the first time the game is online after the hero is made, from the first rolled name
+// (lady-talia + 4 digits), and never changed. Only the child (Settings > Me) and grown-ups (parent area, parent portal) see it.
+const tagBaseOf = n => String(n || '').toLowerCase().replace(/[^a-z ]/g, ' ').trim().split(/\s+/).filter(w => w.length >= 2).slice(0, 2).join('-').slice(0, 30) || 'hero';
+async function heroTagEnsure() {
+  if (!profile || profile.tag || !tradeGame) return;
+  if (!profile.tagBase) profile.tagBase = tagBaseOf(playerName);
+  const { data, error } = await tradeRpc('hero_tag', { ...tg(), p_base: profile.tagBase });
+  if (error || typeof data !== 'string') return;
+  profile.tag = data; saveGame();
+  logOnce('hero_tag', 'made');
+  if (settingsOpen) renderSettings();
+}
+function meTagHtml() {
+  const own = profile && profile.own;
+  return '<div class="metag"><span>Your user name</span><b>' + (profile && profile.tag ? esc(profile.tag) : 'made the next time you are online') + '</b>' +
+    '<small>Only you and your grown-ups see it. It never changes, and no one else has it.</small>' +
+    (own ? '<small>Friends in your shared worlds see: <b>' + esc(own.name) + '</b> (a grown-up said yes)</small>' : '') +
+    (profile && profile.ownWait ? '<small>Waiting for a grown-up: <b>' + esc(profile.ownWait) + '</b></small>' : '') + '</div>';
+}
+// Typed names (Nick, 30 Nov 2026): only when the grown-up signed in on this device turned them on (parent_settings
+// own_names). The child types a hero name; the game checks it; it waits for that grown-up (parent area or portal) as a
+// 'name' request. Once they say yes the server keeps it, and friends in the child's shared worlds see it. Everywhere else
+// (trading posts, other games) the rolled name stays.
+const NAME_BLOCK = ['ass', 'arse', 'bum', 'butt', 'poo', 'pee', 'wee', 'fart', 'crap', 'damn', 'hell', 'sex', 'sexy', 'kill', 'die', 'dead', 'hate', 'stupid', 'idiot', 'dumb', 'ugly', 'fat', 'loser', 'shut', 'nazi', 'gun', 'drug', 'beer', 'wine', 'naked', 'nude', 'kiss', 'boob', 'pant', 'bitch', 'shit', 'fuck', 'dick', 'cock', 'piss', 'slut', 'whore', 'porn', 'penis', 'vagina', 'balls', 'nigg', 'fag', 'retard'];
+function ownNameProblem(n) {
+  n = String(n || '');
+  if (n.trim().length < 2) return 'Type at least 2 letters.';
+  if (n.length > 16) return 'At most 16 letters.';
+  if (/[0-9]/.test(n)) return 'No numbers in a hero name.';
+  if (/[@.:\/]/.test(n)) return 'No emails or web addresses.';
+  if (!/^[A-Za-z][A-Za-z' -]{0,14}[A-Za-z]$/.test(n) || /  /.test(n)) return 'Letters only (a space, \' and - are OK).';
+  if (NAME_BLOCK.some(w => n.toLowerCase().includes(w))) return 'Please pick a kinder name.';
+  return '';
+}
+const ownNamesOn = () => !!(parentCfg && parentCfg.own_names && cloudSignedIn() && cloudUserId());
+function nameOwnButton() {
+  if (ownNamesOn()) return '<button class="hpill wide" data-own="1">Type my own name (a grown-up checks it)</button>';
+  return '<p class="hnote">Want to type your own name? A grown-up can turn that on in the parent area.</p>';
+}
+function ownNameHtml() {
+  const P = heroPanel, prob = P.typed ? ownNameProblem(P.typed) : '';
+  return '<p class="hnote">Pick a hero name, not your real name. A grown-up checks it before your friends can see it.</p>' +
+    `<label class="hown">Hero name<input id="ownNameIn" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" value="${esc(P.typed || '')}"></label>` +
+    `<div class="hnote" id="ownNameMsg">${esc(prob || (P.typed ? (P.typed.length + ' of 16 letters') : 'No numbers, emails or web addresses.'))}</div>` +
+    `<button class="hroll" data-ownask="1"${prob || !P.typed ? ' disabled' : ''}>Ask a grown-up</button>` +
+    `<p class="hnote">Until a grown-up says yes, you are still <b>${esc(playerName)}</b>.</p>`;
+}
+async function ownNameAsk(name) {
+  if (!ownNamesOn() || ownNameProblem(name)) return 'Could not ask right now.';
+  if (!(await tradeJoin())) return 'Could not ask right now. Try again later.';
+  try {
+    const { error } = await sb.from('parent_requests').insert({ user_id: cloudUserId(), kind: 'name', what: 'name:' + tradeGame.id, label: name, gems: 0 });
+    if (error) return /too_many/.test(error.message) ? 'A grown-up has lots to look at. Try later.' : 'Could not ask right now. Try again later.';
+  } catch (e) { return 'Could not ask right now. Try again later.'; }
+  profile.ownWait = name; saveGame();
+  logEvent('parent_request', 'name');
+  return 'Waiting for a grown-up. Keep playing!';
+}
+// A yes on a name request: the server keeps the name and gives the key friends will see; a no: the rolled name stays
+async function ownNameAnswer(r) {
+  if (!profile) return;
+  if (r.status === 'yes') {
+    const { data } = await tradeRpc('hero_name_set', tg());
+    if (data && data.ok) { profile.own = { name: data.name, key: data.key }; addNote('A grown-up said yes! Friends in your shared worlds now see ' + data.name + '.'); }
+    else addNote('That name could not be used. Pick another one.');
+  } else addNote('A grown-up said not this time. You are still ' + playerName + '.');
+  profile.ownWait = null; saveGame();
+  if (settingsOpen) renderSettings();
+}
+async function ownNameOff() {
+  if (!profile || !profile.own) return;
+  await tradeRpc('hero_name_off', tg());
+  profile.own = null; saveGame();
+}
+// Friends' approved names: the key each device sends in its presence, turned into the name by the server (cached)
+const ownNameCache = new Map();
+let ownNameAsked = 0;
+async function ownNamesFetch(keys) {
+  const want = keys.filter(k => typeof k === 'string' && /^[0-9a-f]{24}$/.test(k) && !ownNameCache.has(k)).slice(0, 20);
+  if (!want.length || !sb || Date.now() - ownNameAsked < 5000) return;
+  ownNameAsked = Date.now();
+  const { data } = await tradeRpc('hero_names', { p_keys: want });
+  for (const k of want) ownNameCache.set(k, data && typeof data[k] === 'string' && !ownNameProblem(data[k]) ? data[k] : null);
+}
+const shownName = (name, key) => (key && ownNameCache.get(key)) || safeName(name);
+// ---- end of user names and typed names ----
+// ---- end of hero panel ----
+
+// ---- Start wizard (0.6.125): make your hero, roll a name, then a new or joined world ----
+const wiz = { step: 0, race: null, cls: null, who: null, look: 0, name: '', recent: [], mode: 'new', code: '' };
 const wizEl = document.getElementById('wiz');
 const wizBody = document.getElementById('wizBody');
 const wizNext = document.getElementById('wizNext');
 const wizBack = document.getElementById('wizBack');
 const wizErr = document.getElementById('wizErr');
-function makeName() { return pick(titles) + ' ' + pick(names) + ' ' + (Math.floor(Math.random() * 999) + 1); }
 function opts(key, list, cur) {
   return '<div class="opts">' + list.map(([v, l]) => `<button class="opt${cur === v ? ' on' : ''}" data-${key}="${v}">${l}</button>`).join('') + '</div>';
 }
@@ -13114,13 +13502,12 @@ function wizRender() {
   wizBack.style.visibility = wiz.step > 0 ? 'visible' : 'hidden';
   let html = '', ok = true;
   if (wiz.step === 0) {
-    html = '<h2>Welcome!</h2><p>Who is playing?</p>' + opts('sex', [['boy', 'Boy'], ['girl', 'Girl']], wiz.sex);
-    ok = !!wiz.sex;
+    // Make your hero: the picture follows every tap; Next once boy, girl or neither is picked
+    html = '<h2>Make your hero</h2>' + heroMakerHtml(wiz);
+    ok = !!wiz.who;
   } else if (wiz.step === 1) {
-    html = '<h2>Pick your people</h2>' + opts('race', [['human', 'Human'], ['elf', 'Elf'], ['dwarf', 'Dwarf']], wiz.race);
-    ok = !!wiz.race;
-  } else if (wiz.step === 2) {
-    html = '<h2>Your name</h2><p>Names are picked for you, so nobody needs to type one.</p><div class="name">' + esc(wiz.name) + '</div><button class="opt" data-shuffle="1">Shuffle name</button>';
+    html = '<h2>Your name</h2><button class="hpic" data-back="1" aria-label="Change my hero">' + heroSvg(wiz, 96) + '</button>' +
+      heroNameHtml(wiz.name, wiz.recent, '<p class="hnote">You can change your name any time in Settings.</p>');
   } else {
     if (!togetherOn()) {   // 0.6.90 (SPEC-039): a new world stays on this device; joining is not offered
       wiz.mode = 'new';
@@ -13131,16 +13518,21 @@ function wizRender() {
     ok = wiz.mode === 'new' || wiz.code.length === 4;
   }
   wizBody.innerHTML = html;
-  wizNext.textContent = wiz.step === 3 ? 'Start playing' : 'Next';
+  wizNext.textContent = wiz.step === 2 ? 'Start playing' : wiz.step === 1 ? "That's me!" : 'Next';
   wizNext.disabled = !ok;
 }
 wizBody.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.sex) wiz.sex = b.dataset.sex;
-  else if (b.dataset.race) wiz.race = b.dataset.race;
-  else if (b.dataset.mode) wiz.mode = b.dataset.mode;
-  else if (b.dataset.shuffle) wiz.name = makeName();
+  const d = b.dataset;
+  if (d.race) wiz.race = d.race;
+  else if (d.cls) wiz.cls = d.cls;
+  else if (d.who) { if (wiz.who !== d.who && !wiz.picked) wiz.name = makeName(d.who); wiz.who = d.who; }
+  else if (d.look !== undefined) wiz.look = +d.look;
+  else if (d.mode) wiz.mode = d.mode;
+  else if (d.shuffle) { rollInto(wiz, wiz.who); wiz.picked = true; }
+  else if (d.recent !== undefined) { const n = wiz.recent[+d.recent]; wiz.recent = wiz.recent.filter(x => x !== n); wiz.recent.unshift(wiz.name); wiz.name = n; }
+  else if (d.back) { wiz.step = 0; }
   else return;
   wizRender();
 });
@@ -13151,14 +13543,15 @@ wizBody.addEventListener('input', e => {
   wizNext.disabled = !(wiz.mode === 'new' || wiz.code.length === 4);
 });
 wizBack.addEventListener('click', () => { if (wiz.step > 0) { wiz.step--; wizRender(); } });
-wizNext.addEventListener('click', () => { if (wiz.step < 3) { wiz.step++; wizRender(); } else finishWizard(); });
+wizNext.addEventListener('click', () => { if (wiz.step < 2) { wiz.step++; wizRender(); } else finishWizard(); });
 
 function openWizard() {
   paused = true;
   wiz.step = 0;
-  wiz.sex = (profile && profile.sex) || null;
-  wiz.race = (profile && profile.race) || null;
-  wiz.name = playerName || makeName();
+  const h0 = profile ? heroOf(profile) : randomHero();
+  wiz.race = h0.race || 'human'; wiz.cls = h0.cls || pick(HERO_CLASSES)[0]; wiz.who = h0.who || null;
+  wiz.look = +h0.look || 0; wiz.recent = []; wiz.picked = false;
+  wiz.name = playerName || makeName(wiz.who);
   wiz.mode = 'new';
   wiz.code = '';
   wizEl.classList.remove('hide');
@@ -13187,11 +13580,12 @@ async function finishWizard() {
   }
   activeSlot = slot;
   setChoice(slot);
-  profile = { sex: wiz.sex, race: wiz.race };
+  profile = { sex: wiz.who, who: wiz.who, race: wiz.race, cls: wiz.cls, look: wiz.look, tagBase: tagBaseOf(wiz.name) };
   playerName = wiz.name;
   applyLook();
   if (worldId) { localWorld = false; connectWorld(); }
   logEvent('game_started', wiz.mode);
+  logEvent('hero_made', wiz.race + ' ' + wiz.cls + ' ' + wiz.who + ' ' + wiz.look);   // game words only (0.6.125)
   wizEl.classList.add('hide');
   paused = false;
   saveGame();
