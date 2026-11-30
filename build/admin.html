@@ -88,7 +88,9 @@ async function load() {
   $('insightsBar').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Insights: the owner's account only (SPEC-040)
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
-  loadActivity().catch(e => { $('activityBody').textContent = 'Not available: ' + e.message; });   // SPEC-052
+  loadActivity().then(() => loadFamilyTrades()).catch(e => { $('activityBody').textContent = 'Not available: ' + e.message; });   // SPEC-052, SPEC-051
+  $('tradingCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Trading: the owner's account only (SPEC-051)
+  if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
 
   const since = new Date(Date.now() - 14 * DAY).toISOString();
@@ -911,6 +913,61 @@ $('marketLog').addEventListener('click', async e => {
   $('marketMsg').textContent = error ? 'Not undone: ' + error.message : data && data.length ? 'Undone: the old value is back.' : 'Not undone: only the owner\'s account can change this.';
   loadMarketPrices();
 });
+// ---- Trading (0.6.121, SPEC-051): the owner's card, and a parent's trades and world codes ----
+const TRADE_SETTING_NAMES = { fee_pct: 'Weekly trading fee (%)', giveaway_cap: 'Most gems a game can give away a day', rare_line: 'Rare line (usual value in gems)', shelf_size: 'Things on one shelf', per_player: 'Things one game can put up', shelf_days: 'Days on a shelf', moves_per_day: 'Moves between games a day', chest_storage: 'Chest storage spaces', actions_per_min: 'Trading actions a minute', big_trade_default: 'Big trade line to start' };
+let tradingState = null;
+async function loadTrading() {
+  const { data, error } = await sb.rpc('trade_counts', { p_days: 14 });
+  if (error) { $('tradingMsg').textContent = 'Not available: ' + error.message; return; }
+  tradingState = data; renderTrading();
+}
+function renderTrading(note = '') {
+  const T = tradingState;
+  if (!T) return;
+  const days = T.per_day || [], tot = k => days.reduce((a, d) => a + (+d[k] || 0), 0);
+  let h = `<div class="row" style="gap:16px;flex-wrap:wrap;margin:6px 0"><span>Trades (14 days): <b>${tot('trades')}</b></span><span>Moves: <b>${tot('moves')}</b></span><span>Gems traded: <b>${tot('gems')}</b></span><span>Fees: <b>${tot('fees')}</b></span><span>On shelves now: <b>${T.listings}</b> on ${T.shelves} shelves</span><span>Waiting in chests: <b>${T.chest_waiting}</b></span></div>`;
+  h += '<div style="margin-top:8px"><b>Pauses</b></div>' + ((T.pauses || []).map(p => `<div class="row" style="justify-content:space-between"><span>${esc(p.level)} ${esc(p.key || '')}: ${esc(p.why || '')} (${esc(p.by_whom || '')}, ${new Date(p.at).toLocaleString()})</span><button class="secondary" data-tresume="${p.id}">Resume</button></div>`).join('') || '<div class="muted">No pauses.</div>') +
+    `<div class="row" style="gap:6px;margin-top:4px"><select id="tpLevel"><option value="all">All trading</option><option value="world">One world</option><option value="post">One post (world code/post id)</option><option value="game">One game (game id)</option></select><input id="tpKey" placeholder="World code or game id" style="max-width:180px"><button class="secondary" id="tpGo">Pause</button></div>`;
+  h += '<div style="margin-top:8px"><b>Alerts</b></div>' + ((T.alerts || []).map(a => `<div>${esc(a.kind)}: ${esc(a.what)} <span class="muted">${new Date(a.at).toLocaleString()}</span></div>`).join('') || '<div class="muted">No alerts.</div>');
+  h += '<div style="margin-top:8px"><b>Last trades</b></div>' + ((T.recent || []).map(r => `<div class="row" style="justify-content:space-between"><span>${esc(r.kind)}: ${esc(r.seller_name)} to ${esc(r.buyer_name)}, ${esc(r.item)}${r.gems ? ', ' + r.gems + ' gems' : ''}${r.fee ? ' (fee ' + r.fee + ')' : ''} <span class="muted">world ${esc(r.world)}, ${new Date(r.at).toLocaleString()}</span>${r.reversed ? ' <b>reversed</b>' : ''}</span>${r.reversed || r.kind === 'move' || r.kind === 'reversed' ? '' : `<button class="secondary" data-treverse="${r.id}">Reverse</button>`}</div>`).join('') || '<div class="muted">No trades yet.</div>');
+  h += '<div style="margin-top:8px"><b>Settings</b></div>' + Object.entries(T.settings || {}).map(([k, v]) => `<div class="row" style="justify-content:space-between"><span>${esc(TRADE_SETTING_NAMES[k] || k)}</span><span><input type="number" min="0" step="1" data-tset="${esc(k)}" value="${esc(v)}" style="width:110px"></span></div>`).join('') +
+    `<div class="row" style="margin-top:6px"><button id="tsSave">Save settings</button></div><div class="muted">${esc(note)}</div>`;
+  $('tradingBody').innerHTML = h;
+}
+document.addEventListener('click', async e => {
+  const t = e.target;
+  if (!t.closest || !t.closest('#tradingBody')) return;
+  let r = null;
+  if (t.dataset.tresume) r = await sb.rpc('trade_resume', { p_pause: +t.dataset.tresume });
+  else if (t.dataset.treverse) { if (!confirm('Reverse this trade? Both sides get their things back and both games rest for 3 days.')) return; r = await sb.rpc('trade_reverse', { p_trade: +t.dataset.treverse, p_rest_both: true }); }
+  else if (t.id === 'tpGo') { const lv = $('tpLevel').value, key = $('tpKey').value.trim(); if (lv !== 'all' && !/^[A-Za-z0-9_\-\/,>.]{4,90}$/.test(key)) return renderTrading('Type a world code or a game id.'); r = await sb.rpc('trade_pause', { p_level: lv, p_key: lv === 'all' ? '' : key, p_why: 'Paused from the admin page' }); }
+  else if (t.id === 'tsSave') {
+    for (const inp of document.querySelectorAll('[data-tset]')) { const v = Number(inp.value); if (!Number.isFinite(v) || v < 0 || v > 1e6) return renderTrading('Check the numbers: whole numbers from 0.'); }
+    for (const inp of document.querySelectorAll('[data-tset]')) if (Number(inp.value) !== Number(tradingState.settings[inp.dataset.tset])) { r = await sb.rpc('trade_set', { p_key: inp.dataset.tset, p_value: Number(inp.value) }); if (r.error) break; }
+  } else return;
+  if (r && r.error) return renderTrading('Not done: ' + r.error.message);
+  await loadTrading(); renderTrading('Done.');
+});
+async function loadFamilyTrades() {
+  const box = $('familyTrades');
+  const { data, error } = await sb.rpc('parent_trades');
+  if (error) { box.textContent = 'Trading is not set up in the database yet.'; return; }
+  const world = (parentState && parentState.save && parentState.save.worldId) || '';
+  let links = [];
+  if (world) { const l = await sb.rpc('trade_links', { p_world: world }); links = l.data || []; }
+  box.innerHTML = ((data || []).map(r => `<div>${new Date(r.at).toLocaleDateString()}: ${esc(r.kind === 'move' ? 'Moved' : r.kind === 'swap' ? 'Swapped' : r.kind === 'reversed' ? 'Reversed' : 'Sold or bought')} ${esc(r.item.replace(/^gear_/, '').replace(/_/g, ' '))}${r.n > 1 ? ' x' + r.n : ''}${r.gems ? ', ' + r.gems + ' gems' : ''} <span class="muted">${esc(r.seller_name)} to ${esc(r.buyer_name)}${r.world ? ', world ' + esc(r.world) : ''}</span></div>`).join('') || '<div class="muted">No trades yet.</div>') +
+    (world ? `<div style="margin-top:8px"><b>Trade with other worlds</b><div class="muted">Your child's world is ${esc(world)}. Add up to 5 world codes of friends you know: their trading posts' shelves then show here too.</div>` +
+      links.map(c => `<div class="row" style="justify-content:space-between"><span>${esc(c)}</span><button class="secondary" data-tlink="${esc(c)}">Remove</button></div>`).join('') +
+      `<div class="row" style="gap:6px;margin-top:4px"><input id="tlCode" placeholder="World code" maxlength="8" style="max-width:140px"><button class="secondary" id="tlAdd">Add</button></div><div id="tlMsg" class="muted"></div></div>` : '');
+  box.onclick = async e => {
+    const t = e.target; let r = null;
+    if (t.dataset.tlink) r = await sb.rpc('trade_link_world', { p_world: world, p_code: t.dataset.tlink, p_on: false });
+    else if (t.id === 'tlAdd') { const c = $('tlCode').value.trim().toUpperCase(); if (!/^[A-Z0-9]{4,8}$/.test(c)) { $('tlMsg').textContent = 'A world code is 4 to 8 letters or numbers.'; return; } r = await sb.rpc('trade_link_world', { p_world: world, p_code: c, p_on: true }); }
+    else return;
+    if (r.error) { $('tlMsg').textContent = r.error.message.includes('too_many') ? 'Five codes at most.' : 'Not done: ' + r.error.message; return; }
+    loadFamilyTrades();
+  };
+}
 // ---- Activity, limits and reports (0.6.120, SPEC-052): for every signed-in grown-up, about their own child's game ----
 // Everything comes from the grown-up's own cloud save (its gem ledger: 90 days kept) and their own rows in
 // parent_settings and parent_requests (migration 0026). Nothing new is recorded about the child.
@@ -963,7 +1020,7 @@ function renderActivity() {
     const s = actSummary(log, actPeriod);
     h += `<div class="row" style="margin:6px 0">${[['day', 'Today'], ['week', 'This week'], ['month', 'This month']].map(([k, l]) => `<button class="${k === actPeriod ? '' : 'secondary'}" data-period="${k}">${l}</button>`).join('')}</div>` +
       `<div class="grid"><div class="stat"><b>${s.earned}</b><span>gems earned</span></div><div class="stat"><b>${s.spent}</b><span>spent at the Market</span></div><div class="stat"><b>${s.trades}</b><span>trades</span></div></div>` +
-      `<div class="muted" style="margin-top:6px">Top things bought: ${s.top.length ? s.top.map(esc).join(', ') : 'none'}. Game: ${esc(P.save.name || '')}${P.save.worldId ? ', shared world ' + esc(P.save.worldId) : ', a world on its own'}. Trades come with the Trading posts.</div>`;
+      `<div class="muted" style="margin-top:6px">Top things bought: ${s.top.length ? s.top.map(esc).join(', ') : 'none'}. Game: ${esc(P.save.name || '')}${P.save.worldId ? ', shared world ' + esc(P.save.worldId) : ', a world on its own'}. Trades are in the card below.</div>`;
     const part = e => String(e[2]).split(':')[0];
     const f = { all: () => true, earned: e => e[1] > 0, spent: e => e[1] < 0, trades: e => part(e) === 'trade' }[actFilter];
     let bal = log.reduce((a, e) => a + e[1], 0);
@@ -1071,6 +1128,11 @@ $('activityBody').addEventListener('click', async e => {
 
   <div id="stats" class="grid" style="margin-bottom:14px"></div>
 
+  <div class="card" id="familyTradesCard">
+    <b>Trades and trading worlds</b>
+    <div class="muted" style="margin:6px 0">Every trade and move of your games (from the trading posts), and the worlds your child may trade with. Big trades wait for your yes in Requests above. Trading on or off and the big trade line are in Limits.</div>
+    <div id="familyTrades"></div>
+  </div>
   <div class="card" id="reportsCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <b>Reports (owner only)</b>
@@ -1134,6 +1196,12 @@ $('activityBody').addEventListener('click', async e => {
     <div style="max-height:180px;overflow:auto"><table style="width:100%;font-size:13px" id="factsRuns"></table></div>
   </div>
 
+  <div class="card hide" id="tradingCard">
+    <b>Trading (owner only)</b>
+    <div class="muted" style="margin:6px 0">Trading posts and the Keeper's chest (SPEC-051, SPEC-054). Counts, alerts, pauses, the last trades and the trading settings. Shows game names (made by the game) and world codes only: never anything typed.</div>
+    <div id="tradingMsg" class="muted"></div>
+    <div id="tradingBody"></div>
+  </div>
   <div class="card hide" id="marketCard">
     <b>Market prices (owner only)</b>
     <div class="muted" style="margin:6px 0">Market prices: every price in one place. Each card holds every price, step, amount and time of one part of the Market, with its starting value. Save checks the numbers first; running games use them within 5 minutes, and a game without the internet keeps the values it last read. Gems only: no real money. Nothing here is about any player.</div>

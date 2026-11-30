@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.120 (3D)</title>
+<title>Adventurers of Drenerics v0.6.121 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -2053,7 +2053,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), rest: restoreSave(), pq: parentSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -3346,6 +3346,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.121', title: 'Trading posts', items: [
+    'Trading posts stand beside the castle roads, and hidden huts wait out in the wild. Tap the keeper to buy, swap and put things up for your friends in a shared world.',
+    'The Keeper\'s chest is the same at every post: things that come back, keeper rewards and things you bought with a full bag wait there, and it keeps 30 things safe.',
+    'Keepers have requests: bring things for gems, or answer questions and show your magic to win one of 12 toys, such as a kite or a baby elephant.',
+    'Send things to your other games on this device in My games. Big trades wait for a grown-up.',
+  ] },
   { v: '0.6.120', title: 'For grown-ups', items: [
     'New for grown-ups: see your child\'s gems in the parent portal and set a daily gem limit. Over the limit, tap Ask a grown-up and keep playing.',
   ] },
@@ -5151,7 +5157,7 @@ function updateFireballs(dt) {
     if (!boom) boom = nearEnemy;
     if (!boom) continue;
     for (const en of [...enemies]) {
-      if (Math.hypot(en.x - f.x, en.y + 0.5 - f.y, en.z - f.z) < s.boom) hurtEnemy(en, damageTo(en, s.dmg, 'fire'));
+      if (Math.hypot(en.x - f.x, en.y + 0.5 - f.y, en.z - f.z) < s.boom) { hurtEnemy(en, damageTo(en, s.dmg, 'fire')); keeperMagicHit(); }
     }
     if (lastShot && !lastShot.burst) {
       lastShot.burst = [Math.floor(f.x), Math.floor(f.y), Math.floor(f.z)];
@@ -7621,7 +7627,7 @@ function landTop(x, z) {
   return y + 1;
 }
 const chunkDrawn = (x, z) => chunkMeshes.has(ckey(Math.floor(x / CS), Math.floor(z / CS)));
-const tradeMerchant = () => tradePanel && !tradePanel.vendor && !tradePanel.riddle && !tradePanel.board ? tradePanel.m : null;   // a cart merchant only (not a stall vendor or a riddle)
+const tradeMerchant = () => tradePanel && !tradePanel.vendor && !tradePanel.riddle && !tradePanel.board && !tradePanel.post ? tradePanel.m : null;   // a cart merchant only (not a stall vendor or a riddle)
 // One step of a merchant: whether it stops for the child, and its way along the road (L long). dist: blocks to the child.
 function merchantStep(m, L, dist, shown, dt) {
   const trading = m === tradeMerchant() || !!m.othersTrading;   // in a shared world: any child trading with it (SPEC-024)
@@ -8697,6 +8703,12 @@ function merchantAt(x, y) {
     const r = Math.max(36, 1.1 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
     if (Math.hypot(x - sx, y - sy) <= r) return o;
   }
+  for (const o of postObjs.values()) {   // a trading post (SPEC-051)
+    const mid = new THREE.Vector3(o.x, o.y + 1.2, o.z), c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+    if (Math.hypot(x - sx, y - sy) <= Math.max(50, 1.8 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid))) return o;
+  }
   for (const v of boardsNear()) {   // a Restoration board (SPEC-050 H)
     const mid = v.group.position.clone(); mid.y += 1.3;
     const c = mid.clone().project(camera);
@@ -8840,7 +8852,7 @@ function chosenSale(offers) {
 }
 function sellChosen() {
   const P = tradePanel;
-  if (!P || P.vendor || P.riddle || P.board) return '';
+  if (!P || P.vendor || P.riddle || P.board || P.post) return '';
   const sale = chosenSale(P.m.offers);
   if (!sale.total) return 'This merchant does not buy what you chose.';
   const d = sellToday();
@@ -9130,7 +9142,13 @@ function openVendor(v) {
 function vendorBuy(v, g) {
   if (v.job === 'alchemist' && !powerupsOn) return 'A grown-up turned power-ups off.';
   if ((inv.gem || 0) < g.price) return 'Not enough gems yet.';
-  if (invTotal() + 1 > invCap()) return 'Your bag is full. Drop something first.';
+  if (invTotal() + 1 > invCap()) {   // bag full: it waits in the Keeper's chest when online (SPEC-054)
+    if (!sb || !profile) return 'Your bag is full. Drop something first.';
+    if (!gemChange(-g.price, v.job + ':' + g.id)) return 'Not enough gems yet.';
+    toChest(g.id, 1, 'bag_full_purchase').then(ok => { if (!ok) { gemChange(g.price, 'refund:' + g.id); addNote('The chest could not take it, so your gems are back.'); } else addNote("Your bag was full, so the " + ITEMS[g.id].name + " waits in your Keeper's chest at any trading post."); saveGame(); renderUI(); });
+    sfx('gem');
+    return "Your bag is full, so it waits in your Keeper's chest at any trading post.";
+  }
   if (!gemChange(-g.price, v.job + ':' + g.id)) return 'Not enough gems yet.';
   addItem(g.id, 1);
   if (jarGoal && jarGoal.key === 'v_' + g.id) { jarGoal = null; addNote('Goal reached!'); saveGame(); renderJar(); }
@@ -9855,7 +9873,7 @@ function openRiddle(m) {
 function renderRiddle(msg = '') {
   const P = tradePanel;
   if (!P || !P.riddle) return;
-  const m = P.m, R = m.r, q = R.q, who = m.keeper ? ASKERS[m.keeper].full : VENDOR_NAMES[m.job];
+  const m = P.m, R = m.r, q = R.q, who = m.who || (m.keeper ? ASKERS[m.keeper].full : VENDOR_NAMES[m.job]);
   if (R.over) {
     P.el.innerHTML = `<div class="qbox"><div class="qlvl">${esc(who)}</div><div class="qtext">${esc(m.keeper ? ASKERS[m.keeper].done : 'It is yours!')}</div>` +
       `<div class="qmsg">You have the ${esc(missionThingName(m))}. Take it to the ${VENDOR_NAMES[m.job]}.</div><div class="qend"><button class="qdone">Done</button></div></div>`;
@@ -10133,6 +10151,7 @@ function renderBoard(note = '') {
         '<div class="qrow"><button class="tbuy" style="background:#555" data-rp="">Back</button></div>';
     }
   }
+  if (!P.proj) body += boardTradeHtml(P.c);
   P.el.innerHTML = `<div class="qbox"><div class="qtext">Restoration board</div><div class="tgems">You have ${inv.gem || 0} gem${inv.gem === 1 ? '' : 's'}</div>` +
     `<div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>`;
 }
@@ -10225,7 +10244,7 @@ async function syncParent() {
     if (rq.error) return;
     parentReqs = rq.data || [];
     for (const r of parentReqs) {
-      if (parentSeen.has(r.id) || r.status === 'waiting') continue;
+      if (parentSeen.has(r.id) || r.status === 'waiting' || String(r.what).startsWith('trade:')) continue;   // trades are finished on the server (SPEC-051)
       parentSeen.add(r.id);
       if (r.status === 'yes') {
         const msg = approvedBuy(r.what);
@@ -10263,6 +10282,7 @@ function closeTrade() {
 function tapMerchant(m) {
   if (!m || anyPanelOpen()) return;
   if (m.mtap) { tapMissionObj(m); return; }
+  if (m.post) { if (Math.hypot(m.x - px, m.z - pz) > MERCH_REACH + 2) { say('Walk closer to the trading post.', 2000); return; } openPost(m); return; }
   if (m.board) { const p = m.group.position; if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say('Walk closer to the board.', 2000); return; } openBoard(m); return; }
   const p = m.group.position;
   if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say(m.vendor ? 'Walk closer to the ' + VENDOR_NAMES[m.job] + '.' : 'Walk closer to the merchant.', 2000); return; }
@@ -10285,6 +10305,7 @@ function frame(now) {
   try { updateCastleLife(dt); updateMerchants(dt); } catch (e) { logError(e, 'castle life'); }
   try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
   try { updateMissions(dt); updateLooks(); updatePets(dt); updateTrails(dt); } catch (e) { logError(e, 'missions'); }
+  try { updatePosts(dt); } catch (e) { logError(e, 'posts'); }
   try { updateDragons(dt); } catch (e) { logError(e, 'dragons'); }
   try { updateBirds(dt); } catch (e) { logError(e, 'birds'); }   // 0.6.97 (SPEC-034)
   try { updateFx(dt); } catch (e) { logError(e, 'effects'); }   // 0.6.99 (SPEC-026)
@@ -10310,6 +10331,7 @@ if (saved) {
   lookLoad(saved.look);
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
+  tradeLoad(saved.tr);
   renderPowerups();
   // Saves from before 0.6.45 kept the pickaxe and sword as counts; they are now the starting gear g1 and g2
   const old = id => saved.gear ? id : (id === 'pick' ? 'g1' : id === 'sword' ? 'g2' : id);
@@ -10386,7 +10408,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.120';
+const VERSION = '0.6.121';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11278,6 +11300,8 @@ for (const k of TAILOR_KINDS) TAILOR_STEPS.forEach((st, si) => TAILOR_CHOICES[k]
   TAILOR_ITEMS[k + '_' + st + '_' + i] = { kind: k, step: si, c, x: x || '', name: k === 'trail' || k === 'pet' || k === 'hat' ? TAILOR_STEP_NAMES[st] + ' ' + name.toLowerCase() : TAILOR_STEP_NAMES[st] + ' cape (' + name.toLowerCase() + ')' };
 }));
 TAILOR_ITEMS.pet_dragon = { kind: 'pet', step: 5, c: 0x7ac8a0, x: 'dragon', name: 'Baby dragon' };
+TAILOR_ITEMS.pet_elephant = { kind: 'pet', step: 3, c: 0x9aa3ad, x: 'elephant', name: 'Baby elephant', toy: true };   // keeper toys (0.6.121, SPEC-051 D): never sold
+TAILOR_ITEMS.pet_bear = { kind: 'pet', step: 3, c: 0x8a5a3a, x: 'bear', name: 'Bear cub', toy: true };
 function tailorUsual(id) {
   const it = TAILOR_ITEMS[id];
   if (!it) return null;
@@ -11298,7 +11322,7 @@ var looksOwned = new Set();   // bought capes, hats, pets and trails
 let otherPetsOn = true;       // Settings: Show other players' pets and trails (this device only)
 try { otherPetsOn = localStorage.getItem('kidsgame.otherPets') !== '0'; } catch (e) {}
 function setOtherPets(on) { otherPetsOn = !!on; try { localStorage.setItem('kidsgame.otherPets', otherPetsOn ? '1' : '0'); } catch (e) {} }
-function tailorGoods(c) { return Object.keys(TAILOR_ITEMS).filter(id => !(catalog && catalog.has(id)) || catalogSells(id)).map(id => { const usual = tailorUsual(id); return { id, usual, price: castlePrice(usual, c, id), name: TAILOR_ITEMS[id].name, look: true }; }); }
+function tailorGoods(c) { return Object.keys(TAILOR_ITEMS).filter(id => !TAILOR_ITEMS[id].toy && (!(catalog && catalog.has(id)) || catalogSells(id))).map(id => { const usual = tailorUsual(id); return { id, usual, price: castlePrice(usual, c, id), name: TAILOR_ITEMS[id].name, look: true }; }); }
 function tailorBody(goods) {
   const ask = tradePanel.ask, g = ask && goods.find(x => x.id === ask);
   if (g) return `<div class="trow" style="flex-direction:column;align-items:center"><div id="lookPrev" style="width:160px;height:200px"></div><span>${esc(g.name)}. Buy for ${g.price.toLocaleString('en-US')} gems?</span></div>` +
@@ -11367,6 +11391,8 @@ function petModel(id) {
   if (it.x === 'fox') { ball(0.18, c, 0, 0.2, 0, 1, 0.9, 1.3); ball(0.14, c, 0, 0.36, 0.2); for (const sx of [-1, 1]) cone(0.05, 0.12, c, sx * 0.08, 0.5, 0.2); ball(0.05, 0x111111, 0, 0.34, 0.33); eyes(0.4, 0.31, 0.025, 0.06); ball(0.08, 0xffffff, 0, 0.2, -0.3, 1, 1, 2); }
   else if (it.x === 'owl') { ball(0.18, c, 0, 0.2, 0, 1, 1.1, 1); for (const sx of [-1, 1]) { ball(0.06, 0xffffff, sx * 0.07, 0.28, 0.14); ball(0.03, 0x111111, sx * 0.07, 0.28, 0.18); ball(0.07, c, sx * 0.17, 0.18, 0, 0.4, 1, 1); } cone(0.025, 0.06, 0xe8a23a, 0, 0.22, 0.18, 0, Math.PI / 2); }
   else if (it.x === 'turtle') { ball(0.2, c, 0, 0.14, 0, 1.1, 0.6, 1.2); ball(0.08, 0xa8d08a, 0, 0.14, 0.26); eyes(0.17, 0.32, 0.02, 0.04); for (const [x, z] of [[-0.14, 0.12], [0.14, 0.12], [-0.14, -0.12], [0.14, -0.12]]) ball(0.05, 0xa8d08a, x, 0.04, z); }
+  else if (it.x === 'elephant') { ball(0.2, c, 0, 0.24, 0, 1.1, 0.9, 1.25); ball(0.14, c, 0, 0.36, 0.24); for (const sx of [-1, 1]) ball(0.1, c, sx * 0.14, 0.38, 0.2, 0.3, 1, 0.8); const t = cone(0.04, 0.22, c, 0, 0.24, 0.4, 0, 1.2); eyes(0.4, 0.34, 0.025, 0.06); for (const [x, z] of [[-0.1, 0.12], [0.1, 0.12], [-0.1, -0.14], [0.1, -0.14]]) ball(0.06, c, x, 0.06, z); }
+  else if (it.x === 'bear') { ball(0.19, c, 0, 0.22, 0, 1, 0.95, 1.2); ball(0.14, c, 0, 0.38, 0.2); for (const sx of [-1, 1]) ball(0.05, c, sx * 0.1, 0.5, 0.2); ball(0.06, 0xc8a07a, 0, 0.35, 0.32); ball(0.025, 0x111111, 0, 0.37, 0.37); eyes(0.42, 0.31, 0.022, 0.06); }
   else if (it.x === 'slime') { const b = ball(0.2, c, 0, 0.17, 0, 1.1, 0.85, 1.1); b.material.transparent = true; b.material.opacity = 0.85; eyes(0.22, 0.17, 0.035, 0.07); }
   else { ball(0.2, c, 0, 0.3, 0, 1, 1, 1.2); ball(0.14, c, 0, 0.48, 0.2); for (const sx of [-1, 1]) { const w = cone(0.12, 0.25, 0x9ae8c0, sx * 0.24, 0.42, -0.05, sx * 1.2); w.userData.wing = sx; cone(0.025, 0.08, 0xf2e8c0, sx * 0.06, 0.6, 0.18); } eyes(0.52, 0.32, 0.03, 0.06); ball(0.05, c, 0, 0.18, -0.25, 1, 1, 2.5); }
   if (it.step === 4) g.traverse(o => { if (o.isMesh) { o.material = new THREE.MeshStandardMaterial({ color: o.material.color, emissive: o.material.color, emissiveIntensity: 0.25 }); } });   // Legend pets glow a little
@@ -11499,6 +11525,440 @@ function onPresence() {
   presenceSeen = true;
 }
 
+// ---- Trading posts and the Keeper's chest: the rules (0.6.121, SPEC-051, SPEC-054) ----
+// Posts stand out in the world, placed from the world's seed: one beside the middle of most roads (about 8 in 10) and a
+// hidden hut in some of the wild land (about 2 in 10). Every post has a keeper, a notice board and the child's Keeper's
+// chest, which is the same chest at every post. Trades, moves between a family's games and the chest go through the
+// server (migration 0027) in one step with a one-time key, so nothing is ever in two places, doubled or lost.
+const POST_ROAD_SHARE = 0.85, POST_WILD_CELL = 640, POST_WILD_SHARE = 0.3;
+const POST_NAMES = ['Crossroads post', 'Bridge post', 'Roadside post', 'Milestone post', 'Lantern post', 'Old oak post', 'Signpost post', 'Wayfarer post'];
+const HUT_HINTS = { desert: 'Past the dunes, where the sand cats nap', tundra: 'Where the snow never melts', taiga: 'Where the tall pines never see the sun',
+  forest: 'Deep in the woods, where the moss grows thick', rainforest: 'Under the biggest leaves in the land', savanna: 'Where the grass grows taller than you', grassland: 'Far from the road, in the long grass' };
+var KEEPER_TOYS = [['kite', 'Kite that flies behind you'], ['bubbles', 'Bubble wand'], ['ball', 'Bouncy ball'], ['top', 'Spinning top'], ['boat', 'Paper boat'], ['pinwheel', 'Pinwheel'],
+  ['yoyo', 'Yo-yo'], ['drum', 'Toy drum'], ['windmill', 'Little windmill'], ['glowjar', 'Glow jar'], ['elephant', 'Baby elephant'], ['bear', 'Bear cub']];
+const TOY_BADGES = [[1, 'Little Trader'], [4, 'Traveller'], [8, 'Explorer'], [12, 'Master Collector']];
+const LESSON = [
+  { q: 'This cape is usually worth 75 gems. Which offer is fair?', a: ['5 gems', '70 gems', '500 gems'], right: 1, hint: 'Look for the number close to 75.' },
+  { q: 'A friend wants your iron sword. It is usually worth 15 gems. What is a fair swap?', a: ['1 dirt', '10 castle stone and a few gems', 'Your whole bag'], right: 1, hint: 'A fair trade is close to the usual value.' },
+  { q: 'A trade is worth 300 gems. What happens?', a: ['It goes through at once', 'A grown-up says yes first', 'Nothing can happen'], right: 1, hint: 'Big trades wait for a grown-up.' },
+];
+// The posts in a world: road posts from the castle roads, hidden huts from big squares of wild land. f(edges, hash, biome)
+function roadPostAt(key, h) {   // the post beside the road with this key, or null. h(text) gives a number from 0 to 1
+  if (h(key + ':post') >= POST_ROAD_SHARE) return null;
+  return { id: 'r' + key, kind: 'road', name: POST_NAMES[Math.floor(h(key + ':name') * POST_NAMES.length)], toy: Math.floor(h(key + ':toy') * 10) };
+}
+function wildPostAt(i, j, h) {
+  const k = 'w' + i + '_' + j;
+  if (h(k + ':post') >= POST_WILD_SHARE) return null;
+  const x = i * POST_WILD_CELL + Math.floor(POST_WILD_CELL * (0.2 + 0.6 * h(k + ':x'))), z = j * POST_WILD_CELL + Math.floor(POST_WILD_CELL * (0.2 + 0.6 * h(k + ':z')));
+  return { id: k, kind: 'hut', x, z, name: 'Hidden hut', toy: 10 + (h(k + ':toy') < 0.5 ? 0 : 1) };
+}
+// The usual Market value of something in the bag, for the grey "Usually N gems" line and the rare lock
+function usualValue(id, g, U) {
+  if (g) return U.gear(g);
+  if (U.pu(id)) return U.pu(id);
+  const it = U.items[id];
+  if (!it) return 0;
+  if (it.kind === 'part') return U.part;
+  if (it.kind === 'material') return 25;
+  return U.block(id);
+}
+const isRareValue = (v, line = 1000) => v >= line;
+// A trade's warning when the price is far from the usual value (just a check, never a block)
+function fairLine(usual, price) {
+  if (!usual || !price) return '';
+  if (price < usual * 0.5) return 'This is usually worth ' + usual + ' gems. Sell for ' + price + ' gems?';
+  if (price > usual * 2) return 'This is usually worth ' + usual + ' gems. That is a lot of gems.';
+  return '';
+}
+const toyBadge = n => TOY_BADGES.filter(([k]) => n >= k).map(([, name]) => name).pop() || '';
+// ---- Trading posts in the world ----
+var tradeGame = null;          // { id, secret } of this saved game on the server, kept with the save
+var postsSeen = new Set(), toysGot = new Set(), keeperReqs = [], lessonDone = false, magicHits = 0;
+let chestWaiting = 0, tradeInfo = null, postObjs = new Map(), postT = 0, tradeHelloAt = 0;
+const deviceKey = () => { try { let d = localStorage.getItem('kidsgame.device'); if (!d) { d = randomKey(32); localStorage.setItem('kidsgame.device', d); } return d; } catch (e) { return 'nostore-' + randomKey(24); } };
+function randomKey(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => (b % 36).toString(36)).join(''); }
+const tkey = what => what + '-' + randomKey(16);
+const TU = { get part() { return PART_GEMS; }, gear: g => (BUYS.find(b => b.gear === g.t) || { give: [['gem', g.t === 'ringtrue_sword' ? RINGTRUE_GEMS : 10]] }).give[0][1] + Array.from({ length: gearLv(g) }, (_, i) => smithGems(i + 1)).reduce((a, b) => a + b, 0),
+  pu: id => PU[id] ? puUsual(id) : 0, items: ITEMS, block: id => { const s = SELLS.find(o => o.give[0][0] === id); return s ? Math.max(1, Math.round(s.get[1] / s.give[0][1] * 10) / 10) : 1; } };
+const usualOf = id => usualValue(id, gearOf(id), TU);
+async function tradeRpc(fn, args) {
+  if (!sb) return { error: { message: 'offline' } };
+  try { return await sb.rpc(fn, args); } catch (e) { return { error: { message: 'offline' } }; }
+}
+async function tradeJoin() {
+  if (!sb || activeSlot === null || !profile) return null;
+  if (tradeGame && tradeGame.id) return tradeGame;
+  const secret = randomKey(40);
+  const { data, error } = await tradeRpc('trade_register', { p_secret: secret, p_name: playerName, p_world: worldId || '', p_starter: 'g1,g2', p_device: deviceKey() });
+  if (error || !data) return null;
+  tradeGame = { id: data, secret }; saveGame();
+  return tradeGame;
+}
+const tg = () => tradeGame ? { p_game: tradeGame.id, p_secret: tradeGame.secret } : null;
+// When the game opens (and every 2 minutes): gems owed from sales, lines from the keeper, what waits in the chest
+async function tradeHello() {
+  if (!(await tradeJoin())) return;
+  const { data, error } = await tradeRpc('trade_hello', { ...tg(), p_name: playerName, p_world: worldId || '' });
+  if (error || !data) return;
+  tradeInfo = data; chestWaiting = data.waiting || 0; tradeHelloAt = Date.now();
+  for (const o of data.owed || []) {
+    if (o.gems > 0) await grantOnce('owed:' + o.id, o.gems, 'trade');
+    else if (o.gems < 0) gemChange(-Math.min(-o.gems, inv.gem || 0), 'trade');
+    if (o.line) { addNote(o.line); sfx('gem'); }
+  }
+  await chestAutoTake();
+  renderUI();
+}
+// Things bought, swapped or sent from the family's games come straight into the bag when there is room
+async function chestAutoTake() {
+  const { data } = await tradeRpc('chest_list', tg());
+  if (!Array.isArray(data)) return;
+  for (const l of data.filter(x => x.space === 'waiting' && ['trade_buy', 'trade_swap', 'game_move', 'trade_return'].includes(x.reason))) {
+    if (!bagFits(l)) break;
+    const { data: got } = await tradeRpc('chest_take', { ...tg(), p_line: l.id });
+    if (got && got.id) { intoBag(got); addNote(l.reason === 'game_move' ? 'A ' + thingName(got) + ' came from your other game!' : 'You got the ' + thingName(got) + '!'); }
+  }
+  chestWaiting = data.filter(x => x.space === 'waiting').length;
+}
+const thingName = l => l.item.startsWith('gear_') ? (GEAR[l.data.t] || { name: 'gear' }).name.toLowerCase() : ITEMS[l.item] ? (l.n > 1 ? l.n + ' ' : '') + ITEMS[l.item].name.toLowerCase() : l.item.replace(/_/g, ' ');
+const bagFits = l => invTotal() + (l.item.startsWith('gear_') ? 1 : l.n) <= invCap();
+// A thing from the server into the bag: gear keeps its level, uses and its trade id
+function intoBag(l) {
+  if (l.item.startsWith('gear_') && GEAR[l.data.t]) { const g = addGear(l.data.t); g.lv = Math.max(0, Math.min(GEAR_MAX_LV, l.data.lv | 0)); g.dur = Math.max(0, Math.min(maxDur(g), l.data.dur | 0)); if (l.data.gid) g.gid = l.data.gid; }
+  else if (ITEMS[l.item]) addItem(l.item, l.n);
+  sfx('gem'); saveGame();
+}
+// A thing from the bag, as the server holds it (gear gets a trade id the first time it leaves a game)
+function outOfBag(id, n) {
+  const g = gearOf(id);
+  if (g) {
+    if (!g.gid) g.gid = randomKey(20);
+    gear = gear.filter(x => x !== g);
+    for (let i = 0; i < qb.length; i++) if (qb[i] === id) qb[i] = null;
+    recent = recent.filter(r => r !== id); updateHand();
+    return { item: 'gear_' + g.t, n: 1, data: { t: g.t, lv: gearLv(g), dur: g.dur, gid: g.gid, uid: g.uid } };
+  }
+  inv[id] -= n; if (!(inv[id] > 0)) delete inv[id];
+  return { item: id, n, data: {} };
+}
+const tradable = id => (gearOf(id) ? !['g1', 'g2'].includes(id) : ITEMS[id] && ITEMS[id].kind !== 'gem' && ITEMS[id].kind !== 'spell' && inv[id] > 0) && !isRareValue(usualOf(id), (tradeInfo && tradeInfo.settings && tradeInfo.settings.rare_line) || 1000);
+// The posts near the child (worked out from the seed, the same on every device)
+const postHash = t => mhash(seed + ':' + t);
+const roadPostSpot = new Map();   // road key -> [x, z] beside the middle of the road
+function postsNear(r = 130) {
+  const out = [], h = postHash;
+  if (castlesOn()) for (const e of castleNetwork().edges) {
+    const [x0, z0, x1, z1] = e.box;
+    if (px < x0 - r || px > x1 + r || pz < z0 - r || pz > z1 + r) continue;   // the road is far away: no need to plan it
+    const p = roadPostAt(e.key, h);
+    if (!p) continue;
+    let at = roadPostSpot.get(e.key);
+    if (!at) { const S = roadPlan(e); if (S.n < 3) continue; const k = Math.floor(S.n / 2), dx = S.x[k + 1] - S.x[k], dz = S.z[k + 1] - S.z[k], L = Math.hypot(dx, dz) || 1; at = [S.x[k] - dz / L * 6, S.z[k] + dx / L * 6]; roadPostSpot.set(e.key, at); }
+    p.x = at[0]; p.z = at[1];
+    if (Math.hypot(p.x - px, p.z - pz) < r) out.push(p);
+  }
+  const i0 = Math.floor((px - r) / POST_WILD_CELL), i1 = Math.floor((px + r) / POST_WILD_CELL), j0 = Math.floor((pz - r) / POST_WILD_CELL), j1 = Math.floor((pz + r) / POST_WILD_CELL);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const p = wildPostAt(i, j, h); if (p && inPlay(p.x, p.z) && Math.hypot(p.x - px, p.z - pz) < r && !castleCovers(Math.floor(p.x), Math.floor(p.z), 12)) out.push(p); }
+  return out;
+}
+// Every road post of the world, nearest first (for the castle notice board), and one hidden hut with its riddle
+function postsForBoard(c) {
+  const [mx, mz] = castleMid(c), h = postHash, out = [];
+  for (const e of castleNetwork().edges) { const p = roadPostAt(e.key, h); if (!p) continue; const a = gateOut(e.from), b = gateOut(e.to); p.x = (a[0] + b[0]) / 2; p.z = (a[1] + b[1]) / 2; p.d = Math.hypot(p.x - mx, p.z - mz); out.push(p); }
+  out.sort((a, b) => a.d - b.d);
+  let hut = null;
+  for (let r = 0; r < 4 && !hut; r++) for (let i = -r; i <= r && !hut; i++) for (let j = -r; j <= r && !hut; j++) { const p = wildPostAt(Math.floor(mx / POST_WILD_CELL) + i, Math.floor(mz / POST_WILD_CELL) + j, h); if (p && inPlay(p.x, p.z)) hut = p; }
+  return { road: out.slice(0, 3), hut };
+}
+function postModel(p) {
+  const g = new THREE.Group(), m = c => new THREE.MeshLambertMaterial({ color: c }), box = (w, hh, d, c, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m(c)); b.position.set(x, y, z); g.add(b); return b; };
+  if (p.kind === 'road') {
+    box(3, 1, 1, 0x8b5a2b, 0, 0.5, 0.4); for (const sx of [-1.4, 1.4]) for (const sz of [-0.6, 1.0]) box(0.14, 2.6, 0.14, 0x6b4423, sx, 1.3, sz);
+    for (let i = 0; i < 6; i++) box(0.55, 0.08, 2.2, i % 2 ? 0xf2f2ee : 0x2e6fb5, -1.4 + i * 0.55, 2.65, 0.2);
+    box(1.2, 0.8, 0.08, 0x9b6b3a, 2.4, 1.4, -0.3); box(0.1, 1.4, 0.1, 0x6b4423, 2.4, 0.7, -0.3);   // the notice board
+    box(0.7, 0.7, 0.7, 0xb8864b, -2.2, 0.35, 0.6); box(0.6, 0.6, 0.6, 0xa8763b, -2.3, 1.0, 0.6);   // crates
+    const s = box(0.5, 0.05, 0.5, 0xd9b23a, 0, 3.2, -0.6); s.rotation.x = 0.3;   // the scale sign
+  } else {
+    box(3, 2, 2.6, 0x7a5232, 0, 1, 0); const roof = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.4, 4), m(0x4f8a3a)); roof.position.y = 2.7; roof.rotation.y = Math.PI / 4; g.add(roof);
+    box(0.8, 1.3, 0.05, 0x3b2a1e, 0, 0.65, 1.31); box(0.5, 0.4, 0.05, 0xffd56b, 1, 1.3, 1.31);
+  }
+  const keeper = personModel(hash3(p.x | 0, p.z | 0, 7, 5)); keeper.position.set(0, 0, p.kind === 'road' ? -0.4 : 1.9); g.add(keeper);
+  if (p.kind === 'hut') { const hood = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.5, 8), m(0x3f6b3a)); hood.position.set(0, 1.95, 1.9); g.add(hood); }   // the wanderer of the wild
+  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.55, 0.55), new THREE.MeshStandardMaterial({ color: 0x8b5a2b, emissive: 0xffd43b, emissiveIntensity: 0 }));
+  chest.position.set(1.2, 0.28, p.kind === 'road' ? -0.6 : 1.9); g.add(chest);
+  return { g, chest, keeper };
+}
+function updatePosts(dt) {
+  postT -= dt;
+  if (postT > 0) return;
+  postT = 1;
+  if (Date.now() - tradeHelloAt > 120e3 && sb && profile) { tradeHelloAt = Date.now(); tradeHello(); }
+  const keep = new Set();
+  for (const p of postsNear()) {
+    let o = postObjs.get(p.id);
+    if (!o) {
+      const y = missionGround(Math.floor(p.x), Math.floor(p.z));
+      if (y <= 0) continue;
+      const mdl = postModel(p);
+      mdl.g.position.set(p.x, y, p.z); mdl.g.rotation.y = hash3(p.x | 0, p.z | 0, 3, 3) * Math.PI * 2; scene.add(mdl.g);
+      o = { post: true, p, group: mdl.g, chest: mdl.chest, x: p.x, y, z: p.z }; postObjs.set(p.id, o);
+    }
+    keep.add(p.id);
+    o.chest.material.emissiveIntensity = chestWaiting > 0 ? 0.6 : 0;   // the chest glows when something waits
+    if (!postsSeen.has(p.id) && Math.hypot(p.x - px, p.z - pz) < 10) { postsSeen.add(p.id); addNote('You found the ' + p.name + '!'); logEvent('post_visited', p.kind); saveGame(); }
+  }
+  for (const [k, o] of postObjs) if (!keep.has(k)) { dropGroup(o.group); postObjs.delete(k); }
+}
+const postAtTap = () => [...postObjs.values()];
+// ---- The keeper's panel: Buy and swap, My items for trade, My games, Requests, Keeper's chest ----
+function openPost(o, tab, force) {
+  if (tradePanel || (anyPanelOpen() && !force)) return;
+  const el = document.createElement('div');
+  el.id = 'tradePanel';
+  tradePanel = { post: true, m: o, el, tab: tab || (lessonDone ? 'buy' : 'lesson'), shelf: null, mine: null, chest: null, family: null, pick: null, ask: null, li: 0, from: 0 };
+  el.addEventListener('click', postClick);
+  document.body.appendChild(el);
+  paused = true;
+  sfx('open');
+  renderPost(chestWaiting && tab !== 'chest' ? 'Something of yours is waiting in my chest!' : 'Welcome, traveller!');
+  tradeJoin().then(() => postLoad());
+}
+const sharedTrade = () => !!worldId && !localWorld && !!sb;
+async function postLoad() {
+  const P = tradePanel;
+  if (!P || !P.post || !tradeGame) return;
+  const p = P.m.p;
+  if (P.tab === 'buy' && sharedTrade()) { const { data } = await tradeRpc('trade_shelf', { ...tg(), p_world: worldId, p_post: p.id, p_from: P.from }); P.shelf = Array.isArray(data) ? data : []; }
+  if (P.tab === 'mine') { const { data } = await tradeRpc('trade_mine', tg()); P.mine = Array.isArray(data) ? data : []; }
+  if (P.tab === 'chest') { const { data } = await tradeRpc('chest_list', tg()); P.chest = Array.isArray(data) ? data : null; chestWaiting = P.chest ? P.chest.filter(l => l.space === 'waiting').length : chestWaiting; }
+  if (P.tab === 'games') { const { data } = await tradeRpc('trade_family', tg()); P.family = Array.isArray(data) ? data : []; }
+  if (tradePanel === P) renderPost();
+}
+const ERR_WORDS = { already_sold: 'Already sold!', paused: "My scales need checking. Come back a bit later!", giveaway_cap: "That's a lot to give away today. Try again tomorrow.",
+  connect: 'Ask a grown-up to connect in the parent area first.', trading_off: 'A grown-up turned trading off.', too_many_requests: 'A grown-up has lots to look at. Try later.',
+  resting: 'Trading is resting for a few days.', shelf_full: 'This shelf is full. Try another trading post!', too_many: 'You have 5 things up already. Take one back first.',
+  rare: 'That is rare: yours to keep.', starter: 'Your first tools stay with you.', chest_full: 'Your chest is full. Take something out first.', slow_down: 'Slow down a little.',
+  moves_today: "That's a lot of moving today. Try again tomorrow.", not_family: 'That game is not in your family.', wrong_swap: 'You need the right things for this swap.', offline: "The keeper's chest opens when you're online." };
+const errWords = e => { const m = String((e && (e.message || e.error)) || e || ''); const k = Object.keys(ERR_WORDS).find(x => m.includes(x)); return k ? ERR_WORDS[k] : 'Not right now. Try again later.'; };
+function renderPost(note = '') {
+  const P = tradePanel;
+  if (!P || !P.post) return;
+  const p = P.m.p, pic = id => `<span class="ti" style="background-image:url(${itemIcon(ITEMS[id] ? id : 'gem')})"></span>`, b = (data, label, off) => `<button class="tbuy${off ? ' off' : ''}" ${data}${off ? ' disabled' : ''}>${label}</button>`;
+  const tabs = [['buy', 'Buy and swap'], ['mine', 'My items'], ['games', 'My games'], ['req', 'Requests'], ['chest', "Keeper's chest" + (chestWaiting ? ' !' : '')]]
+    .map(([k, l]) => `<button data-ptab="${k}" class="tbuy" style="flex:1 1 30%;min-width:0;padding:0 4px;font-size:13px;${k === P.tab ? '' : 'background:#555'}">${l}</button>`).join('');
+  let body = '';
+  const paused = tradeInfo && tradeInfo.paused;
+  if (P.tab === 'lesson') {   // the Smart trader lesson, the first time only
+    const L = LESSON[P.li];
+    body = `<div class="qmsg">Smart trader lesson (${P.li + 1} of 3)</div><div style="font-size:18px;margin:8px 0">${esc(L.q)}</div>` + L.a.map((a, i) => b(`data-lans="${i}" style="display:block;width:100%;margin:6px 0"`, esc(a))).join('');
+  } else if (P.tab === 'buy') {
+    if (!sharedTrade()) body = '<div class="trow" style="flex-direction:column;align-items:flex-start;gap:4px"><b>How trading works</b><span>1. Put something up at a trading post.</span><span>2. Friends buy or swap it.</span><span>3. Check the usual value.</span><span>4. Big trades ask a grown-up.</span></div><div class="qmsg">To trade with friends, play in a shared world. Ask a grown-up to turn on Playing together.</div>';
+    else if (paused) body = '<div class="qmsg">My scales need checking. Come back a bit later!</div>';
+    else if (P.ask) {
+      const l = P.ask, warn = l.want_gems ? fairLine(l.usual, l.want_gems).replace('Sell for', 'Buy for') : '';
+      body = `<div class="trow" style="flex-direction:column"><span>${esc(l.want_gems ? 'Buy ' + thingName(l) + ' for ' + l.want_gems + ' gems?' : 'Swap ' + l.want_n + ' ' + (ITEMS[l.want_item] ? ITEMS[l.want_item].name : l.want_item) + ' for ' + thingName(l) + '?')}</span>${warn ? `<small>${esc(warn)}</small>` : ''}</div>` +
+        '<div class="qrow"><button class="tbuy" data-pyes="1">Yes</button> <button class="tbuy" style="background:#555" data-pno="1">No</button></div>';
+    } else body = P.shelf === null ? '<div class="qmsg">Looking at the shelf...</div>' : (P.shelf.length ? P.shelf.map((l, i) => `<div class="trow" style="flex-wrap:wrap"><div class="tside">${pic(l.item)}<span>${esc(thingName(l))}${l.data && l.data.lv ? ' +' + l.data.lv : ''}<br><small>From ${esc(l.seller_name)}${l.other ? ' (another world)' : ''}</small></span></div>` +
+      `<div style="flex:1 1 100%;font-size:12px;opacity:.75">${l.usual ? 'Usually ' + l.usual + ' gems' : ''}${l.status === 'offer' ? '. Waiting for a grown-up' : ''}</div>` +
+      (l.mine ? '<span class="qmsg">Yours</span>' : l.want_gems ? b(`data-pbuy="${i}"`, 'Buy for ' + l.want_gems, (inv.gem || 0) < l.want_gems || l.status !== 'listed') : b(`data-pbuy="${i}"`, 'Offer this swap: ' + l.want_n + ' ' + esc((ITEMS[l.want_item] || { name: l.want_item }).name), (inv[l.want_item] || 0) < l.want_n || l.status !== 'listed')) + '</div>').join('') +
+      `<div class="qrow">${b('data-pmore="1"', 'Refresh')}</div>` : '<div class="qmsg">Nothing on this shelf yet. Put something up in My items!</div>');
+  } else if (P.tab === 'mine') {
+    if (P.pick) {
+      const k = P.pick;
+      body = `<div class="trow" style="flex-direction:column"><span>Put up ${esc(labelOf(k.id))}${k.n > 1 ? ' (' + k.n + ')' : ''}. Usually ${k.usual} gems.</span>` +
+        `<div class="row" style="gap:4px;flex-wrap:wrap;justify-content:center">${b('data-pw="g"', 'For gems', k.mode !== 'g')}${b('data-pw="s"', 'For a swap', k.mode !== 's')}</div>` +
+        (k.mode === 'g' ? `<div style="font-size:22px;margin:6px">${k.gems} gems</div><div class="row" style="gap:4px;justify-content:center">${[-100, -10, -1, 1, 10, 100].map(d => b(`data-pg="${d}"`, (d > 0 ? '+' : '') + d)).join('')}</div>`
+          : `<div style="margin:6px">${k.want ? (ITEMS[k.want] ? k.wn + ' ' + ITEMS[k.want].name : '') : 'Pick what you want:'}</div><div class="row" style="gap:4px;flex-wrap:wrap;justify-content:center">${Object.keys(ITEMS).filter(id => ['block', 'part', 'powerup', 'material'].includes(ITEMS[id].kind)).slice(0, 24).map(id => b(`data-pwi="${id}"`, ITEMS[id].name, k.want !== id)).join('')}</div>` +
+            (k.want ? `<div class="row" style="gap:4px;justify-content:center">${[-10, -1, 1, 10].map(d => b(`data-pwn="${d}"`, (d > 0 ? '+' : '') + d)).join('')}</div>` : '')) +
+        (k.mode === 'g' && fairLine(k.usual, k.gems) ? `<small>${esc(fairLine(k.usual, k.gems))}</small>` : '') + '</div>' +
+        `<div class="qrow">${b('data-pput="1"', 'Yes, put it up', k.mode === 's' && !k.want)} <button class="tbuy" style="background:#555" data-pno="1">No</button></div>`;
+    } else {
+      const ids = [...Object.keys(ITEMS).filter(id => inv[id] > 0), ...gear.map(g => g.uid)].filter(id => ITEMS[id] ? !['gem', 'spell'].includes(ITEMS[id].kind) : true);
+      body = (P.mine === null ? (sb ? '<div class="qmsg">...</div>' : '') : P.mine.map(l => `<div class="trow"><div class="tside">${pic(l.item)}<span>${esc(thingName(l))}</span></div><span>${{ listed: 'Waiting', offer: 'Waiting for a grown-up', sold: 'Sold', swapped: 'Swapped', back: 'Taken back', expired: 'In your chest' }[l.status] || l.status}</span>${l.status === 'listed' ? b(`data-pback="${l.id}"`, 'Take back') : ''}</div>`).join('')) +
+        (sharedTrade() ? '<div style="margin-top:8px;font-weight:700">Put up an item</div>' + ids.map(id => `<div class="trow"><div class="tside"><span class="ti" style="background-image:url(${itemIcon(id)})"></span><span>${esc(labelOf(id))}</span></div>` + (tradable(id) ? b(`data-pup="${id}"`, 'Put up') : `<span style="font-size:12px;opacity:.8">${isRareValue(usualOf(id)) ? '&#128274; Yours to keep' : 'Stays with you'}</span>`) + '</div>').join('') : '<div class="qmsg">To trade with friends, play in a shared world.</div>');
+    }
+  } else if (P.tab === 'games') {
+    const local = listSlots().filter(s => s.n !== activeSlot);
+    body = '<div style="font-size:13px;opacity:.85;margin:6px 0">Send things to your other games. Gems never move between games, and your first tools stay here.</div>' +
+      (P.pick ? `<div class="trow" style="flex-direction:column"><span>Send ${esc(labelOf(P.pick))} to which game?</span>${[...(P.family || []).map(f => [f.id, f.name + (f.world ? ' (world ' + f.world + ')' : '')])].map(([id, n]) => b(`data-pto="${id}" style="display:block;width:100%;margin:4px 0"`, esc(n))).join('') || 'No other game is linked yet: open your other games once while online.'}</div><div class="qrow"><button class="tbuy" style="background:#555" data-pno="1">No</button></div>`
+        : `<div style="font-weight:700">On this device: ${local.length} other game${local.length === 1 ? '' : 's'}. Linked: ${(P.family || []).length}</div>` +
+          [...Object.keys(ITEMS).filter(id => inv[id] > 0 && !['gem', 'spell'].includes(ITEMS[id].kind)), ...gear.map(g => g.uid).filter(u => !['g1', 'g2'].includes(u))].map(id => `<div class="trow"><div class="tside"><span class="ti" style="background-image:url(${itemIcon(id)})"></span><span>${esc(labelOf(id))}</span></div>${b(`data-psend="${id}"`, 'Send to')}</div>`).join(''));
+  } else if (P.tab === 'req') {
+    const offers = keeperOffers(p), mine = keeperReqs.filter(r => r.post === p.id);
+    body = mine.map(r => `<div class="trow" style="flex-wrap:wrap"><div class="tside" style="flex:1 1 100%">${esc(keeperLine(r))}</div><div style="flex:1 1 100%;font-size:13px">${esc(keeperProgress(r))}</div>${b(`data-kdone="${esc(r.key)}"`, 'Hand over', !keeperReady(r))}${r.kind === 'learn' && !r.got ? b(`data-klearn="${esc(r.key)}"`, 'Answer now') : ''}<button class="tsave" data-kback="${esc(r.key)}">Give back</button></div>`).join('') +
+      offers.filter(o => !mine.some(r => r.key === o.key) && !keeperDone.includes(o.key)).map(o => `<div class="trow" style="flex-wrap:wrap"><div class="tside" style="flex:1 1 100%">${esc(keeperLine(o))}</div><div style="flex:1 1 100%;font-size:13px">${o.toy !== undefined ? 'Reward: ' + KEEPER_TOYS[o.toy][1] + (toysGot.has(KEEPER_TOYS[o.toy][0]) ? ' (you have it: 10 gems instead)' : '') : 'Reward: ' + o.gems + ' gems'}</div>${b(`data-ktake="${esc(o.key)}"`, 'Take it')}</div>`).join('') ||
+      '<div class="qmsg">No requests right now. Come back soon!</div>';
+    body += `<div style="margin-top:8px;font-size:13px">Trader's collection: ${toysGot.size} of 12${toyBadge(toysGot.size) ? '. Badge: ' + toyBadge(toysGot.size) : ''}. ${p.kind === 'hut' ? 'Hidden huts give the rarest toys.' : ''}</div>`;
+  } else if (P.tab === 'chest') {
+    if (!sb || P.chest === null) body = '<div class="qmsg">' + (sb ? 'Opening your chest...' : "Your chest opens when you're online.") + '</div>';
+    else {
+      const w = P.chest.filter(l => l.space === 'waiting'), s = P.chest.filter(l => l.space === 'storage'), cap = (tradeInfo && tradeInfo.settings && tradeInfo.settings.chest_storage) || 30;
+      const why = { listing_expired: 'Came back from a trading post (not sold)', bag_full_purchase: 'Your bag was full', keeper_reward: 'From a keeper', game_move: 'From your other game', trade_return: 'A trade came back', trade_buy: 'You bought it', trade_swap: 'From a swap', storage: 'In your storage' };
+      const row = l => `<div class="trow"><div class="tside">${pic(l.item)}<span>${esc(thingName(l))}<br><small>${esc(why[l.reason] || '')}${l.frozen ? '. Resting in the keeper\'s vault' : ''}</small></span></div>${b(`data-ctake="${l.id}"`, 'Take', l.frozen || !bagFits(l))}</div>`;
+      body = `<div style="font-weight:700;margin-top:6px">Waiting for you</div>${w.map(row).join('') || '<div style="opacity:.8">Nothing waiting.</div>'}${w.length ? `<div class="qrow">${b('data-ctakeall="1"', 'Take all')}</div>` : ''}` +
+        `<div style="font-weight:700;margin-top:8px">My storage (${s.length} of ${cap})</div>${s.map(row).join('') || '<div style="opacity:.8">Empty.</div>'}` +
+        `<div style="margin-top:6px;font-size:13px">Put in from your bag:</div>` + [...Object.keys(ITEMS).filter(id => inv[id] > 0 && !['gem', 'spell'].includes(ITEMS[id].kind)), ...gear.map(g => g.uid).filter(u => !['g1', 'g2'].includes(u))].map(id => b(`data-cput="${id}" style="margin:3px;font-size:13px;min-width:0;padding:0 8px"`, esc(labelOf(id)), s.length >= cap)).join('');
+    }
+  }
+  P.el.innerHTML = `<div class="qbox"><div class="qtext">${esc(p.name)}</div><div class="tgems">You have ${inv.gem || 0} gems &nbsp; Bag ${invTotal()}/${invCap()}${tradeInfo ? ' &nbsp; Trading fee this week: ' + tradeInfo.fee + '%' : ''}</div>` +
+    (P.tab === 'lesson' ? '' : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px">${tabs}</div>`) + `<div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>`;
+}
+async function postClick(e) {
+  const P = tradePanel, t = e.target.closest('button,[data-ptab]');
+  if (!P || !P.post || !t) return;
+  const d = t.dataset, msg = m => renderPost(m);
+  if (t.classList.contains('qnot')) return closeTrade();
+  sfx('tap');
+  if (d.ptab) { P.tab = d.ptab; P.ask = null; P.pick = null; P.from = 0; if (!lessonDone && (d.ptab === 'buy' || d.ptab === 'mine')) P.tab = 'lesson'; renderPost(); return postLoad(); }
+  if (d.lans !== undefined) { const L = LESSON[P.li]; if (+d.lans !== L.right) return msg('Not quite. ' + L.hint); P.li++; if (P.li >= LESSON.length) { lessonDone = true; P.tab = 'buy'; saveGame(); logOnce('trade_lesson', 'done'); renderPost('Well done, smart trader!'); return postLoad(); } return msg('Right!'); }
+  if (d.pmore) { P.from = (P.from + 20) % 100; P.shelf = null; renderPost(); return postLoad(); }
+  if (d.pno) { P.ask = null; P.pick = null; return renderPost(); }
+  if (d.pbuy !== undefined) { P.ask = P.shelf[+d.pbuy]; return renderPost(); }
+  if (d.pyes && P.ask) return msg(await tradeBuy(P.ask));
+  if (d.pup) { const n = gearOf(d.pup) ? 1 : inv[d.pup]; P.pick = { id: d.pup, n, usual: Math.round(usualOf(d.pup) * n), mode: 'g', gems: Math.max(1, Math.round(usualOf(d.pup) * n)), want: '', wn: 1 }; return renderPost(); }
+  if (d.pw) { P.pick.mode = d.pw; return renderPost(); }
+  if (d.pg) { P.pick.gems = Math.max(1, Math.min(100000, P.pick.gems + +d.pg)); return renderPost(); }
+  if (d.pwi) { P.pick.want = d.pwi; return renderPost(); }
+  if (d.pwn) { P.pick.wn = Math.max(1, Math.min(999, P.pick.wn + +d.pwn)); return renderPost(); }
+  if (d.pput) return msg(await tradePut(P.pick));
+  if (d.pback) return msg(await tradeBack(+d.pback));
+  if (d.psend) { P.pick = d.psend; return renderPost(); }
+  if (d.pto) return msg(await tradeMove(P.pick, d.pto));
+  if (d.ktake) return msg(keeperTake(P.m.p, d.ktake));
+  if (d.kdone) return msg(await keeperHandOver(d.kdone));
+  if (d.kback) { keeperReqs = keeperReqs.filter(r => r.key !== d.kback); saveGame(); return msg('That is fine. Maybe another time!'); }
+  if (d.klearn) { const r = keeperReqs.find(x => x.key === d.klearn); if (r) { closeTrade(); openRiddle(r); } return; }
+  if (d.ctake) return msg(await chestTake(+d.ctake));
+  if (d.ctakeall) { let n = 0; for (const l of (P.chest || []).filter(x => x.space === 'waiting' && !x.frozen)) { if (!bagFits(l)) break; if ((await chestTake(l.id, true)) === '') n++; } await postLoad(); return msg(n ? 'Taken: ' + n + '.' : 'Your bag is full. Drop something first.'); }
+  if (d.cput) return msg(await chestPut(d.cput));
+}
+async function tradeBuy(l) {
+  const P = tradePanel;
+  P.ask = null;
+  const gems = l.want_gems || 0, why = gemGate(gems);
+  if (why) return gateLine(why).replace('Ask a grown-up?', 'A grown-up can change the limit in the parent portal.');
+  if (gems > (inv.gem || 0)) return 'Not enough gems yet.';
+  if (!gems && (inv[l.want_item] || 0) < l.want_n) return 'You need the right things for this swap.';
+  if (!gems && (inv.gem || 0) < 1) return 'A swap costs 1 gem.';
+  let give = null;
+  if (!gems) give = outOfBag(l.want_item, l.want_n);
+  const value = Math.max(l.usual || 0, gems, give ? Math.round(usualOf(l.want_item) * l.want_n) : 0);
+  const { data, error } = await tradeRpc('trade_buy', { ...tg(), p_listing: l.id, p_item: give ? give.item : null, p_n: give ? give.n : 0, p_data: give ? give.data : {}, p_value: value, p_key: tkey('buy') });
+  if (error || !data || data.error) { if (give) intoBag(give); P.shelf = null; postLoad(); return error ? errWords(error) : errWords(data && data.error); }
+  if (gems) gemChange(-gems, 'trade:' + l.item); else gemChange(-1, 'trade:fee');
+  logEvent('trade_done', data.ask ? 'ask' : data.kind);
+  saveGame(); P.shelf = null; postLoad();
+  if (data.ask) return 'Waiting for a grown-up. Keep playing!';
+  await chestAutoTake();
+  return data.kind === 'sale' ? 'Thank you! Enjoy your ' + thingName(l) + '.' : 'Swap done!';
+}
+async function tradePut(k) {
+  const P = tradePanel;
+  if (!tradable(k.id)) return 'That stays with you.';
+  const thing = outOfBag(k.id, k.n);
+  const { data, error } = await tradeRpc('trade_list_put', { ...tg(), p_world: worldId, p_post: P.m.p.id, p_item: thing.item, p_n: thing.n, p_data: thing.data,
+    p_want_gems: k.mode === 'g' ? k.gems : null, p_want_item: k.mode === 's' ? k.want : null, p_want_n: k.wn, p_usual: k.usual, p_key: tkey('list') });
+  if (error || !data) { intoBag(thing); return errWords(error || 'again'); }
+  P.pick = null; logEvent('trade_listed', k.mode === 'g' ? 'gems' : 'swap'); saveGame(); renderUI(); postLoad();
+  return 'It is on the shelf! You get a chime when it sells.';
+}
+async function tradeBack(id) {
+  const { data, error } = await tradeRpc('trade_take_back', { ...tg(), p_listing: id });
+  if (error || !data || !data.id) return errWords(error || 'again');
+  if (bagFits(data)) intoBag(data); else await tradeRpc('chest_put', { ...tg(), p_item: data.item, p_n: data.n, p_data: data.data, p_space: 'waiting', p_reason: 'bag_full_purchase', p_key: tkey('back') });
+  postLoad(); return 'It is back with you.';
+}
+async function tradeMove(id, to) {
+  const P = tradePanel;
+  if (['g1', 'g2'].includes(id)) return 'Your first tools stay with you.';
+  const thing = outOfBag(id, gearOf(id) ? 1 : inv[id]);
+  const { error } = await tradeRpc('trade_move', { ...tg(), p_to: to, p_item: thing.item, p_n: thing.n, p_data: thing.data, p_key: tkey('move') });
+  if (error) { intoBag(thing); return errWords(error); }
+  P.pick = null; logEvent('game_move', 'things 1'); saveGame(); renderUI();
+  return 'Sent! It arrives the next time that game is opened.';
+}
+async function chestTake(id, quiet) {
+  const P = tradePanel, l = P && P.chest && P.chest.find(x => x.id === id);
+  if (l && !bagFits(l)) return 'Your bag is full. Drop something first.';
+  const { data, error } = await tradeRpc('chest_take', { ...tg(), p_line: id });
+  if (error) return errWords(error);
+  if (data && data.id) { intoBag(data); logOnce('chest_take', data.reason, 10000); }
+  if (!quiet) await postLoad();
+  return quiet ? '' : data && data.id ? 'Into your bag!' : 'That is already in your bag.';
+}
+async function chestPut(id) {
+  if (['g1', 'g2'].includes(id)) return 'Your first tools stay with you.';
+  const thing = outOfBag(id, gearOf(id) ? 1 : inv[id]);
+  const { error } = await tradeRpc('chest_put', { ...tg(), p_item: thing.item, p_n: thing.n, p_data: thing.data, p_space: 'storage', p_reason: 'storage', p_key: tkey('put') });
+  if (error) { intoBag(thing); return errWords(error); }
+  saveGame(); renderUI(); await postLoad(); return 'It is safe in your chest.';
+}
+// Bag full when buying from a vendor: the thing waits in the Keeper's chest
+async function toChest(id, n, reason) {
+  if (!(await tradeJoin())) return false;
+  const { error } = await tradeRpc('chest_put', { ...tg(), p_item: id, p_n: n, p_data: {}, p_space: 'waiting', p_reason: reason, p_key: tkey('chest') });
+  if (error) return false;
+  chestWaiting++; return true;
+}
+// ---- Keeper requests (part D): 1 or 2 per post from the same four daily windows as missions; they never run out once taken ----
+var keeperDone = [];
+function keeperOffers(p) {
+  const w = missionNow(), h = k => mhash(w + '|' + p.id + '|' + k), out = [];
+  for (let i = 0; i < 1 + (h('two') < 0.5 ? 1 : 0); i++) {
+    const r = h('kind' + i), key = w + ':' + p.id + ':' + i;
+    if (r < 0.5) { const list = ['stone', 'cobblestone', 'goblin_ear', 'imp_horn', 'bone_charm', 'spike_quill'], item = list[Math.floor(h('item' + i) * list.length)], n = ITEMS[item].kind === 'part' ? 5 : 20;
+      out.push({ key, post: p.id, kind: 'bring', item, n, gems: Math.max(1, Math.round(usualValue(item, null, TU) * n * 1.2)) }); }
+    else out.push({ key, post: p.id, kind: r < 0.78 ? 'learn' : 'magic', toy: p.toy, qs: 3, keeper: '', job: 'keeper', item: 'lost_parcel', count: 1, who: p.kind === 'hut' ? 'The wanderer' : 'The keeper' });
+  }
+  return out;
+}
+const keeperLine = r => r.kind === 'bring' ? 'Bring me ' + r.n + ' ' + ITEMS[r.item].name.toLowerCase() + ', and I will pay well.' : r.kind === 'learn' ? 'Answer 3 questions for me, clever friend.' : 'Show me your magic: hit 3 monsters with a fireball.';
+const keeperProgress = r => r.kind === 'bring' ? Math.min(inv[r.item] || 0, r.n) + ' of ' + r.n : r.kind === 'learn' ? (r.got ? 'All answered!' : 'Tap Answer now') : Math.min(r.hits || 0, 3) + ' of 3 fireball hits';
+const keeperReady = r => r.kind === 'bring' ? (inv[r.item] || 0) >= r.n : r.kind === 'learn' ? !!r.got : (r.hits || 0) >= 3;
+function keeperTake(p, key) {
+  const o = keeperOffers(p).find(x => x.key === key);
+  if (!o) return 'That request is gone. Come back soon!';
+  if (missions.taken.length + keeperReqs.length >= MISSION_MAX) return 'You have ' + MISSION_MAX + ' missions already. Finish one first.';
+  keeperReqs.push({ ...o, hits: 0, got: false, r: null }); saveGame(); logEvent('keeper_request', o.kind);
+  return 'Thank you! Come back when it is done.';
+}
+async function keeperHandOver(key) {
+  const r = keeperReqs.find(x => x.key === key);
+  if (!r || !keeperReady(r)) return 'Not done yet.';
+  keeperReqs = keeperReqs.filter(x => x !== r); keeperDone.push(key); if (keeperDone.length > 60) keeperDone.shift();
+  if (r.kind === 'bring') { inv[r.item] -= r.n; if (!(inv[r.item] > 0)) delete inv[r.item]; await grantOnce('keeper:' + key, r.gems, 'mission:keeper'); saveGame(); renderUI(); return 'Thank you! Here are ' + r.gems + ' gems.'; }
+  const [toy, name] = KEEPER_TOYS[r.toy];
+  if (toysGot.has(toy)) { await grantOnce('keeper:' + key, 10, 'mission:keeper'); saveGame(); return 'You have my ' + name.toLowerCase() + ' already, so here are 10 gems.'; }
+  toysGot.add(toy);
+  if (toy === 'elephant' || toy === 'bear') looksOwned.add('pet_' + toy);   // the two pets follow like the Tailor's pets
+  const badge = TOY_BADGES.find(([k]) => k === toysGot.size);
+  sfx('gem'); fxSparkle(px, py + 1.2, pz);
+  addNote('You got the ' + name.toLowerCase() + '!' + (badge ? ' New badge: ' + badge[1] + '!' : ''));
+  logEvent('toy_found', toy); saveGame(); renderUI();
+  return 'This is for you: my ' + name.toLowerCase() + '!' + (toy === 'elephant' || toy === 'bear' ? ' Wear it from My looks.' : '');
+}
+function keeperMagicHit() { for (const r of keeperReqs) if (r.kind === 'magic' && (r.hits || 0) < 3) { r.hits = (r.hits || 0) + 1; if (r.hits === 3) addNote('Your magic is ready to show the keeper!'); } }
+const tradeSave = () => ({ g: tradeGame, seen: [...postsSeen].slice(-500), toys: [...toysGot], kr: keeperReqs.map(r => ({ ...r, r: r.r ? { i: r.r.i } : null })), kd: keeperDone, lesson: lessonDone });
+function tradeLoad(t) {
+  tradeGame = null; postsSeen = new Set(); toysGot = new Set(); keeperReqs = []; keeperDone = []; lessonDone = false;
+  if (!t || typeof t !== 'object') return;
+  if (t.g && typeof t.g.id === 'string' && typeof t.g.secret === 'string') tradeGame = { id: t.g.id, secret: t.g.secret };
+  postsSeen = new Set(Array.isArray(t.seen) ? t.seen.filter(s => typeof s === 'string') : []);
+  toysGot = new Set(Array.isArray(t.toys) ? t.toys.filter(s => KEEPER_TOYS.some(([k]) => k === s)) : []);
+  keeperReqs = Array.isArray(t.kr) ? t.kr.filter(r => r && typeof r.key === 'string' && ['bring', 'learn', 'magic'].includes(r.kind)).slice(0, MISSION_MAX) : [];
+  keeperDone = Array.isArray(t.kd) ? t.kd.filter(k => typeof k === 'string').slice(-60) : [];
+  lessonDone = !!t.lesson;
+}
+// The castle notice board's trading part: the nearest road posts, one hidden hut's riddle, and the chest
+function boardTradeHtml(c) {
+  if (!castlesOn()) return '';
+  const B = postsForBoard(c), dir = p => { const [mx, mz] = castleMid(c), a = Math.atan2(p.x - mx, p.z - mz); return ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][Math.round(((a / (Math.PI / 4)) % 8 + 8) % 8) % 8]; };
+  return '<div style="margin:8px 0;text-align:left"><b>Trading posts</b>' + B.road.map(p => `<div class="trow"><span>${esc(p.name)}, along the road to the ${dir(p)}${postsSeen.has(p.id) ? '' : '. Not explored yet'}</span></div>`).join('') +
+    (B.hut ? `<div class="trow"><span>A hidden hut: "${esc(HUT_HINTS[BIOMES[biomeIndexAt(Math.floor(B.hut.x), Math.floor(B.hut.z))].name] || 'Somewhere in the wild')}"${postsSeen.has(B.hut.id) ? ' (you found it!)' : ''}</span></div>` : '') +
+    (chestWaiting ? '<div class="qmsg">Something is waiting for you in your Keeper\'s chest.</div>' : '') + '</div>';
+}
+// ---- end of trading posts ----
 // ---- Players together (0.6.87): safe names, notes when someone comes or goes, and the map's colours ----
 // Only names the game itself makes are shown (a title, a name from the list and a number from 1 to 999). Anything
 // else sent by a device shows as "A player", so no typed text can reach a child through a name.
@@ -12810,6 +13270,7 @@ window.gameTest = {
     state: (cid, p) => ({ ...restoreOf(cid, p) }), mine: () => JSON.parse(JSON.stringify(restoreMine)), need: restoreNeed, list: restoreList, from: restoreFrom, onGive, get badge() { return restoreBadge; },
     world: () => encodeWorld().rest || null, draw: () => { const c = towerNearStart(); const L = { group: new THREE.Group() }; drawRestore(c, L); return L.rest.children.length; }, hall: m => hallOffers(m) },
   // SPEC-050 D and G (0.6.115, 0.6.116): looks, dyes and the Tailor, for the tests
+  trading: { near: r => postsNear(r), board: c => boardTradeHtml(c), offers: p => keeperOffers(p), save: () => tradeSave(), load: tradeLoad, open: id => { const o = typeof id === 'object' ? id : postObjs.get(id); if (o) openPost(o, '', true); return !!tradePanel; }, close: () => closeTrade(), html: () => tradePanel && tradePanel.post ? tradePanel.el.innerHTML : '' },
   looks: { set: setLook, state: () => JSON.parse(JSON.stringify(lookSave())), meta: () => lookMeta(), fromMeta: lookFromMeta, load: lookLoad,
     buyDye: id => dyerBuy(null, { id, price: dyeUsual(id), name: DYES[id].name }), buyLook: id => tailorBuy(null, { id, price: tailorUsual(id), name: TAILOR_ITEMS[id].name }),
     locked: id => tailorLocked(id, looksOwned), acc: () => (avatar.userData.acc || []).length, pets: () => [...pets.keys()], updatePets, hairShown: () => { const out = []; avatar.traverse(o => { if (o.userData.style && o.visible) out.push(o.userData.style); }); return [...new Set(out)]; },

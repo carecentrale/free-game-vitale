@@ -51,7 +51,14 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `multiplayer_stopped` | This visit finds that the owner stopped multiplayer for it (0.6.91, SPEC-038; approved by Nick 24 Nov 2026) | Days left, or `until lifted` | "Gameplay records" |
 
 Since 23 Nov 2026 the "Gameplay records" row on the privacy page describes these records by category (with examples), says the world code is kept with each record, and gives safety as the reason. It no longer lists every kind by name. The world's log itself (the join and leave notes) is not sent: it stays in memory on the device.
-
+| `post_visited` | A child comes near a trading post for the first time (0.6.121, SPEC-051) | The kind of post: `road` or `hut` | "Gameplay records" |
+| `trade_lesson` | The Smart trader lesson is finished (once) | `done` | "Gameplay records" |
+| `trade_listed` | A child puts something up at a trading post | `gems` or `swap` | "Gameplay records" |
+| `trade_done` | A child buys or swaps at a trading post | `sale`, `swap` or `ask` (waits for a grown-up) | "Gameplay records" |
+| `game_move` | A child sends something to another of the family's games | How many things, for example `things 1` | "Gameplay records" |
+| `chest_take` | A child takes something out of the Keeper's chest (0.6.121, SPEC-054) | Why it was there, for example `listing_expired` | "Gameplay records" |
+| `keeper_request` | A child takes a keeper's request | `bring`, `learn` or `magic` | "Gameplay records" |
+| `toy_found` | A keeper gives a toy | The toy, for example `kite` | "Gameplay records" |
 
 ## 2. Error reports: table `game_errors`
 | Record | When | Fields | Privacy page row |
@@ -91,6 +98,23 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 |---|---|---|---|
 | `parent_settings` | Written by the parent portal when a signed-in grown-up saves their limits; read by a game signed in to the same account when it opens and every minute | The parent account's id, the limits and switches, the email choices, whether the Set up card was seen | "Parent limits and requests (since 0.6.120)" |
 | `parent_requests` | Made by a game signed in to the grown-up's account when the child taps Ask a grown-up; answered in the parent portal; marked done by the game | The parent account's id, the thing's id and name in game words, its gems, the answer and its time | "Parent limits and requests (since 0.6.120)" |
+
+## 5d. Trading posts and the Keeper's chest: database functions (0.6.121, SPEC-051, SPEC-054)
+Tables `trade_games`, `chest_lines`, `trade_keys`, `trade_listings`, `trade_offers`, `trade_owed`, `trade_log`, `trade_world_links`, `trade_settings`, `trade_pauses`, `trade_alerts` and `trade_rate` (migration 0027) are reached only through these functions. Trades are kept 90 days.
+| Record | When | Fields | Privacy page row |
+|---|---|---|---|
+| `trade_register` | The first time a saved game is online at a trading post: makes its trading record | A long random secret made on the device (only its hash is kept), the game's name (made by the game), its world code, the starter tools' ids and a random code made on this device so games on the same device can send things to each other | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `trade_hello` | When the game opens online and every 2 minutes | The game's id and secret, its name and world code. The answer: gems owed from sales, short lines from the keeper, how many things wait in the chest, and the trading settings | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `chest_list` | The Keeper's chest is opened | The game's id and secret (read only) | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `chest_take` | A thing is taken out of the chest | The game's id and secret, the chest line | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `chest_put` | A thing is put in the chest (storage, a bag-full purchase or a keeper's reward) | The game's id and secret, the thing in game words (its kind, number, level and uses), why, and a one-time key | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `trade_list_put` | A thing is put up on a shelf | The game's id and secret, world code, post, the thing in game words, the price in gems or the swap wanted, its usual value and a one-time key | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `trade_shelf` | A post's shelf is looked at | The game's id and secret, world code and post (read only). The answer shows other games' names (made by the game), never anything typed | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `trade_mine` | My items is opened | The game's id and secret (read only) | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `trade_take_back` | A thing is taken back from a shelf | The game's id and secret, the shelf line | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `trade_buy` | A child buys or swaps | The game's id and secret, the shelf line, the thing given in a swap, the trade's value and a one-time key. A big trade becomes a request for the grown-up | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `trade_family` | My games is opened | The game's id and secret (read only): the other games of the same grown-up or device | "Trading posts and the Keeper's chest (since 0.6.121)" |
+| `trade_move` | A thing is sent to another of the family's games | The game's id and secret, the other game's id, the thing and a one-time key | "Trading posts and the Keeper's chest (since 0.6.121)" |
 
 ## 5b. Share the game: table `parent_shares` (parent signed in only, 0.6.88, SPEC-030)
 | Record | When | Fields | Privacy page row |

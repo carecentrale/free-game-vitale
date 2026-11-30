@@ -21,7 +21,7 @@ const sent = {
   'gameplay record kinds (logEvent, logOnce)': all(/log(?:Event|Once)\('([a-z_]+)'/g),
   'enemy debug log kinds (debugLog)': all(/debugLog\('([a-z_]+)'/g),
   'database tables': all(/sb\.from\('([a-z_]+)'\)/g).concat(all(/\/rest\/v1\/([a-z_]+)\?/g)),
-  'database functions': all(/sb\.rpc\('([a-z_]+)'/g),
+  'database functions': all(/sb\.rpc\('([a-z_]+)'/g).concat(all(/tradeRpc\('([a-z_]+)'/g)),
   'shared-world messages': all(/sendSync\('([a-z]+)'/g).concat(all(/channel\.send\(\{ type: 'broadcast', event: '([a-z]+)'/g)),
 };
 // The presence fields: the keys of the object myMeta() returns

@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.120">
+<meta name="guide-version" content="0.6.121">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -41,14 +41,14 @@
 <nav class="side" aria-label="Parts of the guide">
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital, your guide</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#missions">Missions</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
-<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li></ol>
+<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </nav>
 <!-- /guide-list -->
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.120</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.121</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -59,14 +59,14 @@
   scripts/tests/site-look.test.mjs fails otherwise. A new part goes in the group its spec names.
 Start here: start, vital, mirelo, controls
 Things you do: quickbar, dig, build, gems, bagfull, powers, monsters, gear, magic, powerups, missions, water, world, teleport, saving
-With others: friends, report, quiz
+With others: friends, report, quiz, trading
 Settings and grown-ups: settings, grownups
 -->
   <!-- guide-jump -->
 <details class="jump"><summary>Jump to a part</summary><div>
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital, your guide</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#missions">Missions</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
-<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li></ol>
+<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </div></details>
 <!-- /guide-jump -->
@@ -221,6 +221,7 @@ Settings and grown-ups: settings, grownups
     <li>If the bag is full, you can still dig. The block falls on the ground as a small spinning cube.</li>
     <li>To make room, open the bag and tap <strong>Drop</strong> next to a block or a monster part. One of them goes on the ground near you.</li>
     <li>Walk next to something on the ground to pick it up again, once there is room.</li>
+    <li>Buying from a castle vendor with a full bag, while online: the thing waits in your <a href="#trading">Keeper's chest</a> at any trading post.</li>
     <li>Things on the ground disappear after 5 minutes. Up to 40 things can lie on the ground at once.</li>
     <li>Gems, tools, weapons and spells cannot be dropped.</li>
   </ul>
@@ -472,7 +473,26 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="settings">23. Settings, sound and quitting</h2>
+  <h2 id="trading">23. Trading posts and the Keeper's chest</h2>
+  <p>Trading posts stand beside most castle roads. A few are <strong>hidden huts</strong> out in the wild land. Each post has a keeper, a notice board and the <strong>Keeper's chest</strong>. Walk up and tap the keeper. Everything is in gems or swaps: no real money.</p>
+  <ul>
+    <li>The first time, the keeper gives you the <strong>Smart trader lesson</strong>: three short questions about fair trades.</li>
+    <li><strong>Buy and swap.</strong> In a shared world, the shelf shows what other players put up, with the usual value in grey (<em>Usually 75 gems</em>). Tap Buy, or Offer this swap, then Yes. A swap costs 1 gem.</li>
+    <li><strong>My items.</strong> Put up to 5 things on a shelf, for gems or for a swap. If your price is far from the usual value, the keeper checks with you. Things not sold in 7 days come back to your Keeper's chest. Take back anything that has not sold.</li>
+    <li>Your first tools stay with you, and very rare things show a lock: <em>Yours to keep</em>.</li>
+    <li><strong>Big trades</strong> wait for a grown-up's yes in the parent portal. Keep playing: you hear a chime when it is done. A grown-up can also turn trading off.</li>
+    <li>A small trading fee (shown in the keeper's panel) goes out of the game each week.</li>
+    <li><strong>My games.</strong> Send things to your other saved games on this device, or of the same grown-up. Gems never move between games.</li>
+    <li><strong>Requests.</strong> Keepers ask for things to bring, questions to answer or 3 fireball hits. Bring things for gems; answers and magic win one of 12 toys, such as a kite, a baby elephant or a bear cub. Collect them for badges: Little Trader, Traveller, Explorer and Master Collector. The elephant and the bear cub follow you like pets: wear them from My looks.</li>
+    <li><strong>The Keeper's chest</strong> is the same at every post. <em>Waiting for you</em> holds things that came back from a shelf, a keeper's reward, or something you bought when your bag was full. <em>My storage</em> keeps up to 30 things safe. Tap Take, or Take all. The chest glows when something waits. It needs the internet.</li>
+    <li>A castle's notice board shows the nearest trading posts and a riddle about where a hidden hut is.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="settings">24. Settings, sound and quitting</h2>
   <p>The <em>Settings</em> button is at the top right. In Settings you will find:</p>
   <ul>
     <li>The game's version, and <em>What has changed</em> in each version.</li>
@@ -493,7 +513,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part grown">
-  <h2 id="grownups">24. For grown-ups: parental controls</h2>
+  <h2 id="grownups">25. For grown-ups: parental controls</h2>
   <p>This part is for parents and guardians.</p>
   <h3>What is built in for every child</h3>
   <ul>

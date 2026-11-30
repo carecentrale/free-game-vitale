@@ -37,6 +37,7 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 26 | 0024_catalog_powerups.sql | 0024_catalog_powerups | 29 Nov 2026 (Nick's standing yes for EPIC-1). Rows only: the five power-ups in the catalog |
 | 27 | 0025_market_prices.sql | 0025_market_prices | 29 Nov 2026 (Nick: "push everything", and his standing yes for EPIC-1). Checked after: the nightly job is scheduled, the detail parser reads earned and spent, anon can read market_settings but not write it, and cannot read the snapshots |
 | 28 | 0026_parent_controls.sql | 0026_parent_controls | 29 Nov 2026 at 19:48 (Nick: "push and approved", then "go"). Checked after: row-level security on both tables, anon can read neither, the daily tidy job is scheduled |
+| 29 | 0027_trading.sql | 0027_trading | 29 Nov 2026 at about 19:58 (Nick: "do spec 51 and 54 all push and approvals go ahead"). Checked after: the live list shows 0027_trading; every trade table has row-level security on with no direct access |
 
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 
