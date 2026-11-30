@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unsubscribe: Adventurers of Drenerics</title>
+<meta name="description" content="Stop emails from Adventurers of Drenerics.">
+<!-- site-head -->
+<link rel="stylesheet" href="/site.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/png" href="/icon-96.png" sizes="96x96">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="robots" content="noindex">
+<!-- /site-head -->
+</head>
+<body>
+<!-- site-header -->
+<a class="skip" href="#main">Skip to the page</a>
+<header class="topbar"><div class="in">
+  <a class="brand" href="/"><img src="/icon-96.png" alt="" width="44" height="44"><span>Adventurers of Drenerics</span></a>
+  <nav class="desk" aria-label="Site"><ul class="links"><li><a href="/how-to-play.html">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/contact.html">Contact</a></li></ul></nav>
+  <details class="menu"><summary>Menu</summary><nav aria-label="Site"><ul class="links"><li><a href="/how-to-play.html">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/contact.html">Contact</a></li></ul></nav></details>
+  <a class="btn btn-play" href="/play/">Play</a>
+</div></header>
+<!-- /site-header -->
+<main id="main" class="page">
+
+  <h1>Unsubscribe</h1>
+  <p id="unsubText">Stop these emails from Adventurers of Drenerics. No sign-in needed.</p>
+  <p><button class="btn" id="unsubGo" type="button">Unsubscribe</button></p>
+  <p id="unsubMsg" class="muted" role="status"></p>
+  <p>You can also turn emails on or off in the <a href="/admin.html">parent portal</a>, or write to us through the <a href="/contact.html">Contact page</a>.</p>
+<script>
+// Emails to parents (30 Nov 2026): the link in every email opens this page; the button turns that email off at once.
+// A button, not an automatic step, so that email safety scanners that open links cannot unsubscribe anyone by mistake.
+(function () {
+  var q = new URLSearchParams(location.search), u = q.get('u') || '', k = q.get('k') || '', t = q.get('t') || '';
+  var names = { report: 'play reports', request: 'request notes', all: 'all emails' }, msg = document.getElementById('unsubMsg'), go = document.getElementById('unsubGo');
+  if (!names[k] || !u || !t) { go.disabled = true; msg.textContent = 'This link is not complete. Please use the link in the email, or write to us.'; return; }
+  document.getElementById('unsubText').textContent = 'Stop the ' + names[k] + ' from Adventurers of Drenerics. No sign-in needed.';
+  go.addEventListener('click', function () {
+    go.disabled = true; msg.textContent = 'One moment...';
+    fetch('https://rsrmuruskjtnxqmzvmnl.supabase.co/functions/v1/parent-email?u=' + encodeURIComponent(u) + '&k=' + encodeURIComponent(k) + '&t=' + encodeURIComponent(t), { method: 'POST' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { msg.textContent = d && d.ok ? 'Done. You will not get the ' + names[k] + ' any more.' : 'This link did not work. Please write to us through the Contact page and we will stop the emails.'; if (!(d && d.ok)) go.disabled = false; })
+      .catch(function () { msg.textContent = 'We could not reach our server. Please try again, or write to us through the Contact page.'; go.disabled = false; });
+  });
+})();
+</script>
+</main>
+<!-- site-footer -->
+<footer class="foot"><div class="in">
+  <ul><li><a href="/how-to-play.html">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/privacy.html">Privacy</a></li><li><a href="/terms.html">Terms</a></li><li><a href="/contact.html">Contact</a></li></ul>
+  <p>For kids, families and players of every age.</p>
+</div></footer>
+<!-- /site-footer -->
+</body>
+</html>

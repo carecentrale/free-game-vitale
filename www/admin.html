@@ -1044,8 +1044,8 @@ function limitsFields(S) {
     psSel('ask_all', [['false', 'Off'], ['true', 'On']], S.ask_all, 'Ask me for every purchase') +
     psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email reports') +
     psSel('email_requests', [['false', 'Off'], ['true', 'On']], S.email_requests, 'Email me when a request is waiting') +
-    psSel('email_limits', [['false', 'Off'], ['true', 'On']], S.email_limits, 'Email me when a limit is reached') + '</div>' +
-    '<div class="muted" style="margin-top:6px">Emails are not sent yet: they start once the game\'s mail service is chosen. Your choice is kept. Playing together and Power-ups stay in the game\'s parent area.</div>';
+    psSel('email_limits', [['false', 'Off'], ['true', 'On']], S.email_limits, 'Email me when a limit is reached (coming later)') + '</div>' +
+    '<div class="muted" style="margin-top:6px">Emails come from reports@send.dreneric.com to your sign-in address: reports at 6 pm (Toronto time), weekly on Sundays, monthly on the last day; request notes within 15 minutes. Every email has an unsubscribe link. Playing together and Power-ups stay in the game\'s parent area.</div>';
 }
 function limitsHtml() {
   return `<div class="card" style="margin-top:10px"><b>Limits</b><div class="muted">Earning gems is never limited. A yes to a request is for that request only. Changes reach the game within a minute while it is online.</div>${limitsFields(parentState.settings)}<div class="row" style="margin-top:8px"><button data-psave="1">Save</button><span id="psMsg" class="muted"></span></div></div>`;

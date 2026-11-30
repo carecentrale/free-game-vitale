@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEmail, checkEmail, FROM_ADDRESS, CONTACT_EMAIL } from '../../docs/functions/parent-email/logic.mjs';
+import { buildEmail, checkEmail, FROM_ADDRESS, CONTACT_EMAIL, reportDue, reportLines, requestLines, unsubChange, unsubPage } from '../../docs/functions/parent-email/logic.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const privacy = fs.readFileSync(path.join(root, 'www/privacy.html'), 'utf8');
 const providers = fs.readFileSync(path.join(root, 'www/providers.html'), 'utf8');
-const base = { kind: 'report', to: 'parent@example.com', lines: ['This week: 3 worlds visited, 120 gems found.'], unsubscribeUrl: 'https://dreneric.com/unsubscribe?t=abc' };
+const base = { kind: 'report', to: 'parent@example.com', lines: ['This week: 3 worlds visited, 120 gems found.'], pageUrl: unsubPage('u1', 'report', 'abc'), oneClickUrl: 'https://x.supabase.co/functions/v1/parent-email?u=u1&k=report&t=abc' };
 const ok = { kind: 'report', consent: { email_reports: 'weekly' }, toIsParent: true };
 
 test('every parent email identifies us, gives contact details and a mailing address, and has one-click unsubscribe', () => {
@@ -52,4 +52,48 @@ test('privacy page: providers described by kind with fixed rules, current list o
     assert.match(providers, new RegExp('data-label="Kind">' + k + '<'), 'every kind on the providers page is described in the policy: ' + k);
   for (const m of providers.matchAll(/data-label="Kind">([^<]+)</g)) assert.match(privacy, new RegExp('<td>' + m[1] + '</td>'), 'a provider of a kind the policy does not describe: ' + m[1]);
   assert.match(providers, /<td>Resend<\/td>/);
+});
+
+test('no email shows the owner sign-in address', () => {
+  const m = buildEmail({ ...base, address: '4725 Gouin East. Contact: yammay@gmail.com' });
+  assert.ok(checkEmail(m, ok).includes("the owner's sign-in address is in the email"));
+});
+
+test('reports go out at 18:00 Toronto time: daily every day, weekly on Sunday, monthly on the last day', () => {
+  const at = s => Date.parse(s);   // Toronto is UTC-5 in winter
+  assert.equal(reportDue('daily', at('2026-12-02T23:10:00Z')), 'daily:2026-12-02');
+  assert.equal(reportDue('daily', at('2026-12-02T22:10:00Z')), null);
+  assert.equal(reportDue('weekly', at('2026-12-06T23:10:00Z')), 'weekly:2026-12-06');   // a Sunday
+  assert.equal(reportDue('weekly', at('2026-12-05T23:10:00Z')), null);
+  assert.equal(reportDue('monthly', at('2026-12-31T23:10:00Z')), 'monthly:2026-12');
+  assert.equal(reportDue('monthly', at('2026-12-30T23:10:00Z')), null);
+});
+
+test('the report: game words and counts only, the same sums as the parent portal', () => {
+  const now = Date.parse('2026-12-02T23:10:00Z'), t = now - 3600e3;
+  const save = { gems: { log: [[t, 30, 'monster'], [t, -12, 'tailor:cape_red'], [t, -5, 'trade:x'], [t, 99, 'start'], [now - 3 * 86400e3, 40, 'quiz']] } };
+  const L = reportLines(save, 2, 'daily', now);
+  assert.match(L[1], /Gems found: 30\. Gems spent: 12\. Trades: 1\./);
+  assert.match(L.join(' '), /Most bought: Tailor: cape red/);
+  assert.match(L.join(' '), /2 requests are waiting/);
+  assert.match(reportLines(save, 0, 'weekly', now)[1], /Gems found: 70/);
+  assert.match(requestLines({ label: 'Red cape', gems: 75 })[0], /Your child asked: Red cape \(75 gems\)/);
+});
+
+test('unsubscribe turns the right email off; the server, migration and page follow the rules', () => {
+  assert.deepEqual(unsubChange('report'), { email_reports: 'off' });
+  assert.deepEqual(unsubChange('request'), { email_requests: false });
+  assert.deepEqual(unsubChange('all'), { email_reports: 'off', email_requests: false, email_limits: false });
+  assert.equal(unsubChange('x'), null);
+  const fn = fs.readFileSync(path.join(root, 'docs/functions/parent-email/index.ts'), 'utf8');
+  assert.match(fn, /const problems = checkEmail\(mail/);
+  assert.match(fn, /if \(problems\.length\) \{[^}]*return false; \}/);
+  assert.match(fn, /Deno\.env\.get\('RESEND_API_KEY'\)/);
+  assert.doesNotMatch(fn, /re_[A-Za-z0-9]{10,}/, 'no key in the source');
+  const sql = fs.readFileSync(path.join(root, 'docs/migrations/0028_parent_emails.sql'), 'utf8');
+  assert.match(sql, /revoke all on public\.parent_email_log from anon, authenticated/);
+  assert.match(sql, /revoke all on function public\.parent_email_token_key\(\) from public, anon, authenticated/);
+  const page = fs.readFileSync(path.join(root, 'www/unsubscribe.html'), 'utf8');
+  assert.match(page, /<meta name="robots" content="noindex">/);
+  assert.match(page, /No sign-in needed/);
 });

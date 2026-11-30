@@ -1,0 +1,108 @@
+// Supabase Edge Function "parent-email" (SPEC-052 emails, 30 Nov 2026). Source kept here so every change has a commit.
+// Deploy with verify_jwt off: the schedule calls it with its own secret, and unsubscribe links are opened from an email.
+// Sends parents the emails they turned on in the parent portal, through Resend (from reports@send.dreneric.com). Every email
+// is made by buildEmail and checked by checkEmail (logic.mjs: CAN-SPAM and CASL); nothing is sent if a check fails.
+// Secret, set only in Supabase (never in this repository): RESEND_API_KEY. The schedule's secret and the unsubscribe signing
+// key were made inside the database (migration 0028) and stay in its vault. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are
+// given by Supabase.
+//
+// POST {action:'run'} with header x-cron-secret: sends request notes for waiting requests of the last day, and the reports
+//   that are due now. At most 100 emails in one run (Resend's free plan: 100 a day).
+// POST ?u=<user>&k=<report|request|all>&t=<token>   one-click unsubscribe (List-Unsubscribe-Post), or the website's
+//   unsubscribe page (www/unsubscribe.html). Turns that email off in parent_settings at once. Needs no sign-in.
+import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { buildEmail, checkEmail, unsubPage, tokenText, unsubChange, reportDue, reportLines, requestLines, SITE } from './logic.mjs';
+
+const url = Deno.env.get('SUPABASE_URL')!;
+const FN_URL = url + '/functions/v1/parent-email';
+const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+const CORS = { 'access-control-allow-origin': SITE, 'access-control-allow-headers': 'content-type, apikey, authorization', 'access-control-allow-methods': 'POST, OPTIONS' };
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'content-type': 'application/json' } });
+const MAX_PER_RUN = 100;
+
+let tokenKey: CryptoKey | null = null;
+async function sign(u: string, k: string) {
+  if (!tokenKey) {
+    const { data } = await db.rpc('parent_email_token_key');
+    if (!data) throw new Error('no token key');
+    tokenKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(data as string), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  }
+  const s = new Uint8Array(await crypto.subtle.sign('HMAC', tokenKey, new TextEncoder().encode(tokenText(u, k))));
+  return [...s].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function same(a: string, b: string) { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+
+async function unsubscribe(u: string, k: string, t: string) {
+  const change = unsubChange(k);
+  if (!change || !/^[0-9a-f-]{36}$/.test(u) || !/^[0-9a-f]{64}$/.test(t) || !same(await sign(u, k), t)) return json({ error: 'link' }, 400);
+  await db.from('parent_settings').update({ ...change, updated_at: new Date().toISOString() }).eq('user_id', u);
+  return json({ ok: true });
+}
+
+async function parentAddress(u: string) {
+  const { data } = await db.auth.admin.getUserById(u);
+  const e = data?.user?.email;
+  return e && data?.user?.email_confirmed_at ? e : null;
+}
+
+async function send(u: string, kind: 'report' | 'request', key: string, lines: string[], consent: Record<string, unknown>, address: string, period = 'weekly') {
+  const { data: seen } = await db.from('parent_email_log').select('id').eq('user_id', u).eq('kind', kind).eq('key', key).maybeSingle();
+  if (seen) return false;
+  const to = await parentAddress(u);
+  const t = await sign(u, kind);
+  const mail = buildEmail({ kind, to, lines, period, address, pageUrl: unsubPage(u, kind, t),
+    oneClickUrl: `${FN_URL}?u=${u}&k=${kind}&t=${t}` });
+  const problems = checkEmail(mail, { kind, consent, toIsParent: !!to });
+  if (problems.length) { console.log('not sent', kind, problems.join('; ')); return false; }
+  // the log row first: if two runs overlap, only one gets it
+  const { error } = await db.from('parent_email_log').insert({ user_id: u, kind, key });
+  if (error) return false;
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST',
+    headers: { authorization: 'Bearer ' + Deno.env.get('RESEND_API_KEY'), 'content-type': 'application/json' },
+    body: JSON.stringify({ from: mail.from, to: [mail.to], reply_to: mail.reply_to, subject: mail.subject, text: mail.text, html: mail.html, headers: mail.headers }) });
+  if (!r.ok) { await db.from('parent_email_log').delete().eq('user_id', u).eq('kind', kind).eq('key', key); console.log('resend', r.status); return false; }
+  return true;
+}
+
+async function run() {
+  const { data: addr } = await db.from('owner_text_settings').select('value').eq('key', 'mail_address').maybeSingle();
+  const address = (addr?.value || '').trim();
+  let sent = 0;
+  // request notes: waiting requests of the last day, for parents who turned them on
+  const { data: on } = await db.from('parent_settings').select('*').or('email_requests.eq.true,email_reports.neq.off');
+  const settings = new Map((on || []).map(s => [s.user_id, s]));
+  const reqUsers = (on || []).filter(s => s.email_requests === true).map(s => s.user_id);
+  if (reqUsers.length) {
+    const { data: reqs } = await db.from('parent_requests').select('id,user_id,kind,what,label,gems,created_at').eq('status', 'waiting')
+      .in('user_id', reqUsers).gte('created_at', new Date(Date.now() - 86400e3).toISOString()).order('id').limit(200);
+    for (const r of reqs || []) {
+      if (sent >= MAX_PER_RUN) break;
+      if (await send(r.user_id, 'request', 'req-' + r.id, requestLines(r), settings.get(r.user_id), address)) sent++;
+    }
+  }
+  // reports that are due now
+  for (const s of (on || []).filter(s => s.email_reports && s.email_reports !== 'off')) {
+    if (sent >= MAX_PER_RUN) break;
+    const key = reportDue(s.email_reports);
+    if (!key) continue;
+    const { data: cs } = await db.from('cloud_saves').select('save').eq('user_id', s.user_id).maybeSingle();
+    let save = null; try { save = cs?.save ? JSON.parse(cs.save) : null; } catch (_e) { /* no save */ }
+    const { count } = await db.from('parent_requests').select('id', { count: 'exact', head: true }).eq('user_id', s.user_id).eq('status', 'waiting');
+    if (await send(s.user_id, 'report', key, reportLines(save, count || 0, s.email_reports), s, address, s.email_reports)) sent++;
+  }
+  return json({ ok: true, sent });
+}
+
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  const q = new URL(req.url).searchParams;
+  try {
+    if (q.get('u') !== null) return await unsubscribe(q.get('u') || '', q.get('k') || '', q.get('t') || '');
+    const cron = req.headers.get('x-cron-secret') || '';
+    if (cron.length < 32 || cron.length > 128) return json({ error: 'not allowed' }, 403);
+    const { data } = await db.rpc('parent_email_cron_ok', { p: cron });
+    if (data !== true) return json({ error: 'not allowed' }, 403);
+    return await run();
+  } catch (e) { console.log('error', String(e)); return json({ error: 'server' }, 500); }
+});
