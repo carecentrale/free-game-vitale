@@ -257,7 +257,8 @@
   :root{--wp:#f6e3c6;--wp2:#ecd2ac;--wb:#9a6a3c;--wt:#5a3416;--wh:#9a5a1e;--wa:#a8561a;--wg:#3aa83a;--wgd:#22762a;--wbr:#6b4a2e}
   #powers,#quit,#settings,#bag,#chatLog,#wiz .box,#slots .box,#tipPanel .tbox,#quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#teachPanel>div,
   [style*="background:#1d2440"],[style*="background:rgba(20,20,35"]{background:var(--wp)!important;color:var(--wt)!important;border:5px solid var(--wb)!important;border-radius:22px!important;box-shadow:0 6px 0 rgba(60,35,15,.45)!important}
-  #quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#tipPanel .tbox,#wiz .box,#slots .box,#quit,#powers,#teachPanel>div,[style*="background:#1d2440"]{zoom:.75}
+  /* Quiz friends and Vital's tips keep their full size: they were made with extra-big answers and words for small children */
+  #tradePanel .qbox,#jarPanel .qbox,#wiz .box,#slots .box,#quit,#powers,#teachPanel>div,[style*="background:#1d2440"]{zoom:.75}
   #settings,#bag{font-size:13px}
   #settings{left:max(4%,calc(50% - 260px));right:max(4%,calc(50% - 260px))}
   #bag{left:max(4%,calc(50% - 280px));right:max(4%,calc(50% - 280px))}
@@ -270,8 +271,10 @@
   #wiz .opt.on{background:#ffe3a6!important;border-color:var(--wa)!important}
   #jarPanel .jbar,.bar{background:#e2c9a4!important}
   /* buttons: round pills with a darker bottom edge; plain (outlined) buttons turn brown on parchment */
-  #tradePanel .tbuy,#quizPanel .qa,#quizPanel .qt,#quizPanel .qend button,#tipPanel .tbig,#wiz .nav button,#slots button.play{border:0!important;border-radius:999px!important;background:var(--wg)!important;color:#fff!important;box-shadow:inset 0 -4px 0 var(--wgd)!important;font-weight:800}
-  #quizPanel .qdone,#quizPanel .qt{background:#3d7fc4!important;box-shadow:inset 0 -4px 0 #245a92!important}
+  #tradePanel .tbuy,#wiz .nav button,#slots button.play{border:0!important;border-radius:999px!important;background:var(--wg)!important;color:#fff!important;box-shadow:inset 0 -4px 0 var(--wgd)!important;font-weight:800}
+  /* quiz answers and letters keep their 3 px border (their size counts it), in a darker edge of their own colour */
+  #quizPanel .qa,#quizPanel .qend button,#tipPanel .tbig{border-color:#22762a!important;background:var(--wg)!important;color:#fff!important;box-shadow:inset 0 -4px 0 var(--wgd)!important}
+  #quizPanel .qdone,#quizPanel .qt{background:#3d7fc4!important;border-color:#245a92!important;color:#fff!important;box-shadow:inset 0 -4px 0 #245a92!important}
   #tradePanel .tbuy.off{background:#a9a29a!important;box-shadow:inset 0 -4px 0 #7c766f!important;opacity:1!important}
   #tradePanel .qnot,#quizPanel .qnot,#quizPanel .qrow button,#tipPanel .tsmall,#jarPanel button,#slots button:not(.play),#wiz .nav button.secondary,#quit button,#settings button,#bag button,#chatLog .head button{border:2px solid var(--wb)!important;border-radius:999px!important;background:#fff6e6!important;color:var(--wt)!important;font-weight:800}
   #quitYes{background:var(--wg)!important;color:#fff!important;border-color:var(--wgd)!important}
@@ -308,7 +311,7 @@
   #tradePanel .tlans.ldim{background:#cfc4b4!important;box-shadow:none!important;color:#8a7a66!important}
   #tradePanel .tlwhy{display:flex;flex-direction:column;gap:2px;text-align:left;border-radius:14px;padding:10px 12px;margin-top:6px}
   #tradePanel .tlwhy.ok{background:#dff3d6;color:#235c1e}#tradePanel .tlwhy.no{background:#fde2c8;color:#7a3e0c}
-  #quit button,#powers button,#wiz .box button,#slots .box button,#tipPanel .tbox button,#quizPanel .qbox button,#tradePanel .qbox button,#jarPanel .qbox button,#teachPanel>div button,[style*="background:#1d2440"] button{min-height:56px}
+  #quit button,#powers button,#wiz .box button,#slots .box button,#tradePanel .qbox button,#jarPanel .qbox button,#teachPanel>div button,[style*="background:#1d2440"] button{min-height:56px}
   #tradePanel .tinfob{width:56px;height:56px}
   /* volume steps */
   .vol .vs{background:#e2c9a4!important}.vol .vs.on{background:var(--wg)!important}

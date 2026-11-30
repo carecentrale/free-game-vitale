@@ -78,6 +78,8 @@ test('every panel is warm: one style block covers each panel the game has', () =
   for (const sel of ['#powers', '#quit', '#settings', '#bag', '#chatLog', '#wiz .box', '#slots .box', '#tipPanel .tbox', '#quizPanel .qbox', '#tradePanel .qbox', '#jarPanel .qbox', '#teachPanel>div', '[style*="background:#1d2440"]'])
     assert.ok(css.includes(sel), 'warm style for ' + sel);
   assert.match(css, /zoom:\.75/, 'panels are 25% smaller');
+  const zoomed = css.slice(0, css.indexOf('{zoom:.75}')).split('\n').pop();
+  assert.ok(!/quizPanel|tipPanel/.test(zoomed), 'quiz questions and Vital\'s tips keep their big buttons');
   assert.match(css, /--wp:#f6e3c6/, 'parchment');
   for (const m of css.matchAll(/min-height:(\d+)px/g)) assert.ok(+m[1] * 0.75 >= 30 || +m[1] >= 40, 'buttons stay big enough to tap');
 });
