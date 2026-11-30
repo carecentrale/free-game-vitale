@@ -32,6 +32,7 @@ A 3D block-world game for kids and families (dig, build, gems, power levels, ene
 
 ## Hosting and backend
 - GitHub: `carecentrale/free-game-vitale`, main branch. Pushes to main auto-deploy to Vercel project `free-game-vitale`, output folder `www`.
+- Vercel skips the build-request branches (30 Nov 2026, Nick's yes): both Vercel projects on this repository (`free-game-vitale` and `adventurers-of-drenerics`) have the Ignored Build Step `[ "$VERCEL_GIT_COMMIT_REF" = "build-remote" ] || [ "$VERCEL_GIT_COMMIT_REF" = "build-status" ]`, set in the project settings (those branches have no vercel.json). The free plan allows a limited number of deployments a day, and on 29 Nov it ran out.
 - Live: https://dreneric.com. Stats: https://dreneric.com/admin.html (since 0.6.108, SPEC-055).
 - The site address is in one place: `SITE` in `scripts/site-pages.mjs` (the game keeps the same address as `SHARE_URL`; the server functions as `SITE`, which is also their only allowed origin). The old Vercel address redirects permanently to the same path on dreneric.com through `vercel.json`; www.dreneric.com is a Vercel domain that redirects to dreneric.com. Never write the old address anywhere else (`scripts/tests/dreneric.test.mjs`).
 - Public contact: drenerics@gmail.com (`CONTACT_EMAIL`). yammay@gmail.com is the owner's sign-in account only (admin page, teacher preview, server functions' owner check, database rules): never show it on a page.
