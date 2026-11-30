@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.121: the quest arrow points at the goal
+- When the goal of a quest is on the screen (Nell, Tilla, Stan, a marked monster or a glowing thing), the yellow arrow now floats just above it and points down at it. Before, it stayed at the top edge of the screen pointing up, so it looked like it pointed at the sky (Nick's bug report, 29 Nov 2026). Off the screen it stays at the edge and turns toward the goal, as before.
+- No new records; nothing new is collected.
+- Checked: syntax check; fast tests, including the new `scripts/tests/quest-arrow.test.mjs`. Not checked: on a device (Nick has not played it).
+
 ## 0.6.120: parent portal Activity, gem spending limits and Ask a grown-up (SPEC-052, EPIC-1)
 - Parent portal (the parent stats page), for every signed-in grown-up: **Activity, limits and reports**. Today / This week / This month: gems earned, spent at the Market, trades, the top 3 things bought, the game's name and world. **Gem history**: every gem change of the last 90 days with the balance after, filters All / Earned / Spent / Trades, 50 at a time. Read from the grown-up's own cloud save: nothing new is collected about the child.
 - **Requests waiting** at the top, with Yes and Not this time. **Limits**: gem spending limit per day (No limit, 50, 100, 250, 500, 1,000) and per month (No limit, 500, 1,000, 2,500, 5,000), Ask me for every purchase, Ask me first for big trades and its amount (200 to start), Trading On/Off (both used by the Trading posts, SPEC-051), and the three email choices (all Off). A **Set up card** shows every choice once to a new grown-up; Skip keeps the starting values.
