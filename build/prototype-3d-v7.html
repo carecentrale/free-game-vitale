@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.122 (3D)</title>
+<title>Adventurers of Drenerics v0.6.123 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -250,6 +250,68 @@
   #quizPanel .qstars{position:absolute;inset:0;pointer-events:none;overflow:hidden}
   #quizPanel .qstars svg{position:absolute;left:50%;top:50%;opacity:0;animation:qstar 1.1s ease-out forwards}
   @keyframes qstar{0%{transform:translate(-50%,-50%) scale(.2);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.3) rotate(180deg);opacity:0}}
+  /* ---- Warm panels (0.6.123): every menu and panel in one warm look, chosen by Nick on 29 Nov 2026 ----
+     Parchment, a wooden border, brown words, round pill buttons. Panels are 25% smaller than before (zoom .75); buttons in
+     them are drawn at least 56 px tall, so on screen they stay about 42 px, close to the 44 px phones advise for small fingers. The backdrops behind the panels stay dark. Inline dark boxes made
+     by the script are matched by their style text, so a panel added later in the old colours still turns warm. */
+  :root{--wp:#f6e3c6;--wp2:#ecd2ac;--wb:#9a6a3c;--wt:#5a3416;--wh:#9a5a1e;--wa:#a8561a;--wg:#3aa83a;--wgd:#22762a;--wbr:#6b4a2e}
+  #powers,#quit,#settings,#bag,#chatLog,#wiz .box,#slots .box,#tipPanel .tbox,#quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#teachPanel>div,
+  [style*="background:#1d2440"],[style*="background:rgba(20,20,35"]{background:var(--wp)!important;color:var(--wt)!important;border:5px solid var(--wb)!important;border-radius:22px!important;box-shadow:0 6px 0 rgba(60,35,15,.45)!important}
+  #quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#tipPanel .tbox,#wiz .box,#slots .box,#quit,#powers,#teachPanel>div,[style*="background:#1d2440"]{zoom:.75}
+  #settings,#bag{font-size:13px}
+  #settings{left:max(4%,calc(50% - 260px));right:max(4%,calc(50% - 260px))}
+  #bag{left:max(4%,calc(50% - 280px));right:max(4%,calc(50% - 280px))}
+  /* words: headings brown, the old yellow becomes a darker amber that reads on parchment */
+  #powers *,#quit *,#settings *,#bag *,#chatLog *,#wiz .box *,#slots .box *,#tipPanel .tbox *,#quizPanel .qbox *,#tradePanel .qbox *,#jarPanel .qbox *,#teachPanel>div *{text-shadow:none}
+  .qtext,#wiz h2,#slots h2,#tipPanel .ttext,#powers .pname{color:var(--wh)!important;font-weight:900!important}
+  #tradePanel .tgems,#quizPanel .qmsg,#tradePanel .qmsg,#quizPanel .qlvl,#tipPanel .tname,#wiz .name,#jarPanel .tgems,[style*="color:#ffd54a"],[style*="color:#f2c94c"]{color:var(--wa)!important}
+  /* rows and cards inside panels */
+  #tradePanel .trow,#slots .savecard,#quizPanel .qhint,#wiz .opt{background:var(--wp2)!important;border-color:#d8b88a!important;color:var(--wt)!important}
+  #wiz .opt.on{background:#ffe3a6!important;border-color:var(--wa)!important}
+  #jarPanel .jbar,.bar{background:#e2c9a4!important}
+  /* buttons: round pills with a darker bottom edge; plain (outlined) buttons turn brown on parchment */
+  #tradePanel .tbuy,#quizPanel .qa,#quizPanel .qt,#quizPanel .qend button,#tipPanel .tbig,#wiz .nav button,#slots button.play{border:0!important;border-radius:999px!important;background:var(--wg)!important;color:#fff!important;box-shadow:inset 0 -4px 0 var(--wgd)!important;font-weight:800}
+  #quizPanel .qdone,#quizPanel .qt{background:#3d7fc4!important;box-shadow:inset 0 -4px 0 #245a92!important}
+  #tradePanel .tbuy.off{background:#a9a29a!important;box-shadow:inset 0 -4px 0 #7c766f!important;opacity:1!important}
+  #tradePanel .qnot,#quizPanel .qnot,#quizPanel .qrow button,#tipPanel .tsmall,#jarPanel button,#slots button:not(.play),#wiz .nav button.secondary,#quit button,#settings button,#bag button,#chatLog .head button{border:2px solid var(--wb)!important;border-radius:999px!important;background:#fff6e6!important;color:var(--wt)!important;font-weight:800}
+  #quitYes{background:var(--wg)!important;color:#fff!important;border-color:var(--wgd)!important}
+  #tradePanel .tsave{border-color:var(--wa)!important;color:var(--wa)!important;border-radius:999px!important}
+  #quizPanel .qa.ok{background:var(--wg)!important}
+  #quizPanel .qs{background:#fff6e6!important;border-color:var(--wb)!important;color:var(--wt)!important}
+  #quizPanel .qs.fix{border-color:var(--wa)!important;color:var(--wa)!important}
+  .qd{background:var(--wt)!important}.qd.x{background:transparent!important;border-color:var(--wb)!important}
+  #wiz input{border-color:var(--wb)!important;color:var(--wt)!important}
+  /* close buttons (an X) become round brown buttons */
+  #powersClose,#settingsClose,#bagClose{min-height:40px;min-width:40px;padding:6px 14px!important;border-radius:999px!important;background:var(--wbr)!important;color:#fff!important;border:0!important;display:inline-flex!important;align-items:center;justify-content:center;font-weight:800;box-sizing:border-box}
+  /* buttons that show a choice by their colour keep it, in the warm colours: green on, grey off, blue chosen */
+  #settings button[style*="background:#2e9e4f"],#bag button[style*="background:#2e9e4f"],#settings button[style*="background:#3b9a4a"]{background:var(--wg)!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 var(--wgd)!important}
+  #settings button[style*="background:#666b80"],#settings button[style*="background:#555"],#bag button[style*="background:#666b80"]{background:#a9a29a!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 #7c766f!important}
+  #settings button[style*="background:#3b6fd8"],#bag button[style*="background:#3b6fd8"],[style*="background:#1d2440"] button[style*="background:#3b6fd8"]{background:#3d7fc4!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 #245a92!important}
+  #tradePanel .tcount{display:inline-block;min-width:26px;padding:2px 8px;border-radius:999px;background:#d63a2f;color:#fff;font-weight:900;font-size:14px;text-align:center}
+  /* merchant and trading post (0.6.123) */
+  #tradePanel .thead{display:flex;align-items:center;gap:8px}#tradePanel .thead .qtext{flex:1}
+  #tradePanel .tchip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:var(--wp2);font-weight:900;font-size:16px}
+  #tradePanel .tinfob{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:var(--wbr);color:#fff;font:italic 800 22px Georgia,serif;cursor:pointer}
+  #tradePanel .tinfo{display:flex;flex-direction:column;gap:6px;text-align:left;background:#fff6e6;border:2px solid #d8b88a;border-radius:16px;padding:10px 12px;margin-top:8px;font-size:15px}
+  #tradePanel .tinfo small{opacity:.8}#tradePanel .tinfo .tbuy{align-self:center;min-width:120px}
+  #tradePanel .tcols{display:flex;gap:8px;margin-top:8px}#tradePanel .tcol{flex:1;min-width:0}
+  #tradePanel .tcolh{font-weight:900;font-size:16px;margin-bottom:6px}#tradePanel .tcolh small{display:block;font-weight:600;font-size:12px;opacity:.75}
+  #tradePanel .tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #tradePanel .ttile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:96px;padding:8px 4px;border-radius:16px;border:3px solid #d8b88a;background:#fff6e6;color:var(--wt);font-family:inherit;font-size:13px;font-weight:800;cursor:pointer}
+  #tradePanel .ttile.sel{border-color:var(--wa);background:#ffe3a6}#tradePanel .ttile.dim{opacity:.55}
+  #tradePanel .ttile .ti{width:36px;height:36px}#tradePanel .ttile .tcount{position:absolute;top:-6px;right:-4px}
+  #tradePanel .tname{line-height:1.1}#tradePanel .tprice.s{color:#2e7d2e}#tradePanel .tprice.b{color:#1d6fa0}
+  #tradePanel .tnone{grid-column:1/-1;opacity:.6;font-size:13px;padding:10px}
+  #tradePanel .tbar{display:flex;align-items:center;gap:8px;background:var(--wp2);border-radius:16px;padding:8px 10px;margin-top:10px;text-align:left}
+  #tradePanel .tbtext{flex:1;font-weight:800;font-size:15px}#tradePanel .tbtext small{display:block;font-weight:600;opacity:.75}
+  #tradePanel .tlans.lok{background:var(--wg)!important}#tradePanel .tlans.lno{background:#e8892e!important;box-shadow:inset 0 -4px 0 #b0601a!important}
+  #tradePanel .tlans.ldim{background:#cfc4b4!important;box-shadow:none!important;color:#8a7a66!important}
+  #tradePanel .tlwhy{display:flex;flex-direction:column;gap:2px;text-align:left;border-radius:14px;padding:10px 12px;margin-top:6px}
+  #tradePanel .tlwhy.ok{background:#dff3d6;color:#235c1e}#tradePanel .tlwhy.no{background:#fde2c8;color:#7a3e0c}
+  #quit button,#powers button,#wiz .box button,#slots .box button,#tipPanel .tbox button,#quizPanel .qbox button,#tradePanel .qbox button,#jarPanel .qbox button,#teachPanel>div button,[style*="background:#1d2440"] button{min-height:56px}
+  #tradePanel .tinfob{width:56px;height:56px}
+  /* volume steps */
+  .vol .vs{background:#e2c9a4!important}.vol .vs.on{background:var(--wg)!important}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -423,7 +485,9 @@ let recent = ['g1', 'g2'];                // most recent first
 const qb = ['g1', 'g2', null, null, null, null]; // 6 quick bar slots
 let sel = 0;                              // selected quick bar slot
 const held = () => qb[sel];
-const invTotal = () => Object.values(inv).reduce((a, b) => a + b, 0) + gear.length;
+// Gems stack without limit and take no room in the bag (0.6.123, Nick's decision 29 Nov 2026): the bag counts blocks, parts and gear
+const bagN = (id, n) => id === 'gem' ? 0 : n;
+const invTotal = () => Object.entries(inv).reduce((a, [id, n]) => a + bagN(id, n), 0) + gear.length;
 
 // A piece of gear by its uid (for example 'g3'), or null
 const gearOf = id => gear.find(g => g.uid === id) || null;
@@ -3346,6 +3410,14 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.123', title: 'Warm new menus', items: [
+    'Every menu has a new warm look: parchment, a wooden frame and round buttons. Menus are smaller, so you see more of your world.',
+    'Gems never take room in your bag any more. Carry as many as you like.',
+    'The Blacksmith shows the same gear once, with how many you have (x8).',
+    'Merchants show your bag on one side and the shop on the other. Tap a thing, then Sell or Buy.',
+    'Trading posts: tap the i button to see how the post works. In the Smart trader lesson, your answer turns green or orange and tells you why.',
+    'A new version now shows a small card: Restart now, or Later.',
+  ] },
   { v: '0.6.122', title: 'The way to a trading post', items: [
     'On a castle notice board, tap Show the way next to a trading post: an arrow at the edge of the screen leads you there.',
   ] },
@@ -4217,7 +4289,7 @@ function updateDrops(time) {
     d.mesh.rotation.y = time * 1.5;
     const near = Math.hypot(d.x + 0.5 - px, d.z + 0.5 - pz) < 1.0 && py > d.y - 1 && py < d.y + 2;
     if (!near) continue;
-    if (invTotal() >= invCap()) { say('Bag is full. Open the bag and tap Drop to make room for the ' + ITEMS[d.id].name + '.', 2500); continue; }
+    if (d.id !== 'gem' && invTotal() >= invCap()) { say('Bag is full. Open the bag and tap Drop to make room for the ' + ITEMS[d.id].name + '.', 2500); continue; }
     if (sharedOn()) {   // a shared world: the leading device says who gets it (SPEC-024)
       if (isLeader()) grantPick(key, pid);
       else if (!d.asked || Date.now() - d.asked > 1500) { d.asked = Date.now(); askPick(key); }
@@ -8812,9 +8884,9 @@ const isSell = o => !o.parts && o.get && o.get[0] === 'gem';
 function sellLoad(g) { sellDay = g && typeof g.day === 'string' && g.n && typeof g.n === 'object' ? { day: g.day, n: Object.fromEntries(Object.entries(g.n).filter(([, v]) => Number.isInteger(v) && v >= 0)) } : { day: '', n: {} }; }
 // What a trade takes and gives: { give: [[id, n]], get: [id, n] or null, gear: template or null, room: change in the bag count }
 function tradeTerms(o) {
-  if (isSell(o)) { const [id, n] = o.give[0]; return { give: [[id, n * sellFactor(id)]], get: o.get, gear: null, room: o.get[1] - n * sellFactor(id), none: false }; }
+  if (isSell(o)) { const [id, n] = o.give[0]; return { give: [[id, n * sellFactor(id)]], get: o.get, gear: null, room: bagN(o.get[0], o.get[1]) - bagN(id, n * sellFactor(id)), none: false }; }
   if (o.parts) { const n = partsHeld(); return { give: MONSTER_PARTS.filter(k => inv[k] > 0).map(k => [k, inv[k]]), get: ['gem', n * PART_GEMS], gear: null, room: 0, none: n === 0 }; }
-  const out = o.give.reduce((a, [, n]) => a + n, 0), inn = o.gear ? 1 : o.get[1];
+  const out = o.give.reduce((a, [id, n]) => a + bagN(id, n), 0), inn = o.gear ? 1 : bagN(o.get[0], o.get[1]);
   return { give: o.give, get: o.gear ? null : o.get, gear: o.gear || null, room: inn - out, none: false };
 }
 // '' if the trade can be made now, otherwise why not
@@ -8932,13 +9004,38 @@ function tradeRowHtml(o, i) {
   const today = isSell(o) ? `<div class="tday" style="flex:1 1 100%;font-size:13px;opacity:.85">Today: ${t.give[0][1]} ${esc(ITEMS[t.give[0][0]].name)} for ${t.get[1]} gem${t.get[1] > 1 ? 's' : ''}${sellFactor(t.give[0][0]) > 1 ? '. Fresh prices tomorrow' : ''}</div>` : '';
   return `<div class="trow"${today ? ' style="flex-wrap:wrap"' : ''}><div class="tside">${left}</div><span class="tarrow">&#10140;</span><div class="tside">${right}</div>${save}<button class="tbuy${tradeCan(o) ? ' off' : ''}" data-t="${i}">Trade</button>${today}</div>`;
 }
+// The merchant's panel (0.6.123): your bag on one side (things the merchant buys), the shop on the other (things to buy).
+// Tap a tile to pick it; the bar under them says the trade in words and has the Trade button.
+const tradeSide = o => o.parts || !(o.give && o.give.some(([id]) => id === 'gem')) ? 'sell' : 'buy';
+const gemChip = () => `<span class="tchip"><span class="ti" style="background-image:url(${itemIcon('gem')})"></span>${inv.gem || 0}</span>`;
+function tradeTileHtml(o, i) {
+  const t = tradeTerms(o), sell = tradeSide(o) === 'sell', P = tradePanel;
+  const icon = o.parts ? (MONSTER_PARTS.find(k => inv[k] > 0) || 'goblin_ear') : sell ? t.give[0][0] : (t.gear || t.get[0]);
+  const name = o.parts ? 'Monster parts' : sell ? ITEMS[icon].name : t.gear ? GEAR[t.gear].name : t.get[1] + ' ' + ITEMS[t.get[0]].name;
+  const have = sell ? (o.parts ? partsHeld() : inv[icon] || 0) : null;
+  const price = o.parts ? PART_GEMS + ' gem' + (PART_GEMS > 1 ? 's' : '') + ' each' : sell ? `${t.give[0][1]} = ${t.get[1]} gem${t.get[1] > 1 ? 's' : ''}` : `${t.give[0][1]} gems`;
+  return `<button class="ttile${P.sel === i ? ' sel' : ''}${tradeCan(o) ? ' dim' : ''}" data-tsel="${i}"><span class="ti" style="background-image:url(${itemIcon(icon)})"></span>` +
+    (have !== null ? `<span class="tcount">${have}</span>` : '') + `<span class="tname">${esc(name)}</span><span class="tprice ${sell ? 's' : 'b'}">${esc(price)}</span></button>`;
+}
+function tradeBarHtml() {
+  const P = tradePanel, o = P.sel !== null && P.sel !== undefined ? P.m.offers[P.sel] : null;
+  if (!o) return '<div class="tbar"><span class="tbtext">Tap something to sell or buy.</span></div>';
+  const t = tradeTerms(o), sell = tradeSide(o) === 'sell', i = P.sel;
+  const words = o.parts ? `Sell all your monster parts (${partsHeld()}) for ${t.get[1]} gem${t.get[1] === 1 ? '' : 's'}`
+    : sell ? `Sell ${t.give[0][1]} ${ITEMS[t.give[0][0]].name} for ${t.get[1]} gem${t.get[1] > 1 ? 's' : ''}`
+    : `Buy ${t.gear ? GEAR[t.gear].name : t.get[1] + ' ' + ITEMS[t.get[0]].name} for ${t.give[0][1]} gems`;
+  const save = jarCan(o) ? `<button class="tsave" data-s="${i}">${jarGoal && jarGoal.key === priceKey(o) ? 'Saving' : 'Save for this'}</button>` : '';
+  const today = isSell(o) && sellFactor(t.give[0][0]) > 1 ? '<small>Fresh prices tomorrow.</small>' : '';
+  return `<div class="tbar"><span class="tbtext">${esc(words)}${today}</span>${save}<button class="tbuy${tradeCan(o) ? ' off' : ''}" data-t="${i}">${sell ? 'Sell' : 'Buy'}</button></div>`;
+}
 function renderTrade(note = '') {
   if (!tradePanel) return;
-  const m = tradePanel.m;
-  tradePanel.el.innerHTML = '<div class="qbox"><div class="qtext">Merchant</div>' +
-    `<div class="tgems">You have ${inv.gem || 0} gem${inv.gem === 1 ? '' : 's'} &nbsp; Bag ${invTotal()}/${invCap()}</div>` +
-    `<div class="tlist">${chosenRowHtml()}${m.offers.map(tradeRowHtml).join('')}</div><div class="qmsg">${esc(note)}</div>` +
-    '<div class="qrow"><button class="qnot">Bye!</button></div></div>';
+  const m = tradePanel.m, P = tradePanel, idx = m.offers.map((o, i) => i);
+  const col = (side, title, hint) => `<div class="tcol"><div class="tcolh">${title}<small>${hint}</small></div><div class="tgrid">` +
+    (idx.filter(i => tradeSide(m.offers[i]) === side).map(i => tradeTileHtml(m.offers[i], i)).join('') || '<div class="tnone">Nothing here</div>') + '</div></div>';
+  P.el.innerHTML = '<div class="qbox"><div class="thead"><div class="qtext">Merchant</div>' + gemChip() + '</div>' +
+    `<div class="tlist">${chosenRowHtml()}<div class="tcols">${col('sell', 'Your bag', 'tap to sell')}${col('buy', 'Shop', 'tap to buy')}</div>${tradeBarHtml()}</div>` +
+    `<div class="qmsg">${esc(note)}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>`;
 }
 function openTrade(m) {
   if (tradePanel || anyPanelOpen()) return;
@@ -8951,12 +9048,14 @@ function openTrade(m) {
     if (e.target.closest('[data-cyes]')) { tradePanel.askSell = false; return renderTrade(sellChosen()); }
     if (e.target.closest('[data-cno]')) { tradePanel.askSell = false; sfx('tap'); return renderTrade(); }
     if (e.target.closest('[data-cback]')) return renderTrade(takeSaleBack());
+    const tile = e.target.closest('[data-tsel]');
+    if (tile) { tradePanel.sel = +tile.dataset.tsel; sfx('tap'); return renderTrade(); }
     if (sv) { jarSet(tradePanel.m.offers[+sv.dataset.s]); renderTrade('It is in your Gem Jar now.'); sfx('tap'); }
     else if (b) doTrade(+b.dataset.t);
     else if (e.target.closest('.qnot')) closeTrade();
   });
   document.body.appendChild(el);
-  tradePanel = { m, el };
+  tradePanel = { m, el, sel: null };
   paused = true;   // the game stands still while the trades are open, as with a quiz question
   renderTrade('Hello, traveller! What would you like?');
   sfx('open');
@@ -9185,8 +9284,7 @@ function renderVendor(note = '') {
       (short ? `<button class="tsave" data-vsave="${g.id}">${jarGoal && jarGoal.key === 'v_' + g.id ? 'Saving' : 'Save for this'}</button>` : '') +
       `<button class="tbuy${short ? ' off' : ''}" data-vbuy="${g.id}"${short ? ' disabled' : ''}>Buy</button></div>`;
   }).join('');
-  tradePanel.el.innerHTML = `<div class="qbox"><div class="qtext">${VENDOR_NAMES[v.job]}</div>` +
-    `<div class="tgems">You have ${inv.gem || 0} gem${inv.gem === 1 ? '' : 's'} &nbsp; Bag ${invTotal()}/${invCap()}</div>` +
+  tradePanel.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${VENDOR_NAMES[v.job]}</div>${gemChip()}</div>` +
     `<div style="display:flex;gap:6px;margin-top:8px">${tabs}</div><div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div>` +
     '<div class="qrow"><button class="qnot">Bye!</button></div></div>';
 }
@@ -9264,15 +9362,27 @@ function smithAsk(what, g) {
   if (what === 'rep') return `Repair ${GEAR[g.t].name} for ${SMITH_REPAIR} gems?`;
   return `Ringtrue sword for ${RINGTRUE_GEMS.toLocaleString('en-US')} gems, ${RINGTRUE_IRON} sky iron and your gold sword +10?`;
 }
+// The Blacksmith's list (0.6.123): pieces of the same gear at the same level and like new are one row with a count, so
+// eight Leather Armors are one row "x8"; Repair or Upgrade on that row uses the first of them. Worn pieces keep a row each.
+function smithGroups() {
+  const out = [], seen = new Map();
+  for (const g of gear) {
+    if (GEAR[g.t].kind === 'spell') continue;
+    if (g.dur < maxDur(g)) { out.push({ g, n: 1 }); continue; }
+    const k = g.t + ':' + gearLv(g), row = seen.get(k);
+    if (row) row.n++; else { const r = { g, n: 1 }; seen.set(k, r); out.push(r); }
+  }
+  return out;
+}
 function smithBody(pic) {
   if (tradePanel.ask) {
     const [what, uid] = tradePanel.ask.split(':'), g = gearOf(uid);
     return `<div class="trow" style="justify-content:center"><span>${esc(smithAsk(what, g))}</span></div>` +
       '<div class="qrow"><button class="tbuy" data-vyes="1">Yes</button> <button class="tbuy" style="background:#555" data-vno="1">No</button></div>';
   }
-  const rows = gear.filter(g => GEAR[g.t].kind !== 'spell').map(g => {
+  const rows = smithGroups().map(({ g, n }) => {
     const L = gearLv(g), top = L >= GEAR_MAX_LV, up = top ? 'Top level' : `${smithGain(g)}. ${smithGems(L + 1)} gems, ${matWords(smithMaterial(L + 1))}`;
-    return `<div class="trow" style="flex-wrap:wrap"><div class="tside">${pic(g.uid)}<span>${esc(labelOf(g.uid))}</span></div><div style="flex:1 1 100%;font-size:13px;opacity:.85">${esc(up)}</div>` +
+        return `<div class="trow" style="flex-wrap:wrap"><div class="tside">${pic(g.uid)}<span>${esc(labelOf(g.uid))}</span>${n > 1 ? `<span class="tcount">x${n}</span>` : ''}</div><div style="flex:1 1 100%;font-size:13px;opacity:.85">${esc(n > 1 ? 'All ' + n + ' like new. ' + up : up)}</div>` +
       `<button class="tbuy${smithCan('rep', g) ? ' off' : ''}" data-vask="rep:${g.uid}">Repair</button>` +
       (top ? '' : `<button class="tbuy${smithCan('up', g) ? ' off' : ''}" data-vask="up:${g.uid}">Upgrade</button>`) + '</div>';
   }).join('') || '<div class="qmsg">You have no gear yet.</div>';
@@ -10158,7 +10268,7 @@ function renderBoard(note = '') {
     }
   }
   if (!P.proj) body += boardTradeHtml(P.c);
-  P.el.innerHTML = `<div class="qbox"><div class="qtext">Restoration board</div><div class="tgems">You have ${inv.gem || 0} gem${inv.gem === 1 ? '' : 's'}</div>` +
+  P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">Restoration board</div>${gemChip()}</div>` +
     `<div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>`;
 }
 // Merchants stopping at a castle get one extra trade for its market hall's step 3 and another for step 5
@@ -10414,7 +10524,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.122';
+const VERSION = '0.6.123';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11544,9 +11654,9 @@ var KEEPER_TOYS = [['kite', 'Kite that flies behind you'], ['bubbles', 'Bubble w
   ['yoyo', 'Yo-yo'], ['drum', 'Toy drum'], ['windmill', 'Little windmill'], ['glowjar', 'Glow jar'], ['elephant', 'Baby elephant'], ['bear', 'Bear cub']];
 const TOY_BADGES = [[1, 'Little Trader'], [4, 'Traveller'], [8, 'Explorer'], [12, 'Master Collector']];
 const LESSON = [
-  { q: 'This cape is usually worth 75 gems. Which offer is fair?', a: ['5 gems', '70 gems', '500 gems'], right: 1, hint: 'Look for the number close to 75.' },
-  { q: 'A friend wants your iron sword. It is usually worth 15 gems. What is a fair swap?', a: ['1 dirt', '10 castle stone and a few gems', 'Your whole bag'], right: 1, hint: 'A fair trade is close to the usual value.' },
-  { q: 'A trade is worth 300 gems. What happens?', a: ['It goes through at once', 'A grown-up says yes first', 'Nothing can happen'], right: 1, hint: 'Big trades wait for a grown-up.' },
+  { q: 'This cape is usually worth 75 gems. Which offer is fair?', a: ['5 gems', '70 gems', '500 gems'], right: 1, hint: 'Look for the number close to 75.', why: '70 is close to 75, so you both get about the same.' },
+  { q: 'A friend wants your iron sword. It is usually worth 15 gems. What is a fair swap?', a: ['1 dirt', '10 castle stone and a few gems', 'Your whole bag'], right: 1, hint: 'A fair trade is close to the usual value.', why: 'The stone and gems are worth about 15 gems too, so you both get the same.' },
+  { q: 'A trade is worth 300 gems. What happens?', a: ['It goes through at once', 'A grown-up says yes first', 'Nothing can happen'], right: 1, hint: 'Big trades wait for a grown-up.', why: 'Big trades wait until a grown-up says yes.' },
 ];
 // The posts in a world: road posts from the castle roads, hidden huts from big squares of wild land. f(edges, hash, biome)
 function roadPostAt(key, h) {   // the post beside the road with this key, or null. h(text) gives a number from 0 to 1
@@ -11628,7 +11738,7 @@ async function chestAutoTake() {
   chestWaiting = data.filter(x => x.space === 'waiting').length;
 }
 const thingName = l => l.item.startsWith('gear_') ? (GEAR[l.data.t] || { name: 'gear' }).name.toLowerCase() : ITEMS[l.item] ? (l.n > 1 ? l.n + ' ' : '') + ITEMS[l.item].name.toLowerCase() : l.item.replace(/_/g, ' ');
-const bagFits = l => invTotal() + (l.item.startsWith('gear_') ? 1 : l.n) <= invCap();
+const bagFits = l => invTotal() + (l.item.startsWith('gear_') ? 1 : bagN(l.item, l.n)) <= invCap();
 // A thing from the server into the bag: gear keeps its level, uses and its trade id
 function intoBag(l) {
   if (l.item.startsWith('gear_') && GEAR[l.data.t]) { const g = addGear(l.data.t); g.lv = Math.max(0, Math.min(GEAR_MAX_LV, l.data.lv | 0)); g.dur = Math.max(0, Math.min(maxDur(g), l.data.dur | 0)); if (l.data.gid) g.gid = l.data.gid; }
@@ -11772,7 +11882,12 @@ function renderPost(note = '') {
   const paused = tradeInfo && tradeInfo.paused;
   if (P.tab === 'lesson') {   // the Smart trader lesson, the first time only
     const L = LESSON[P.li];
-    body = `<div class="qmsg">Smart trader lesson (${P.li + 1} of 3)</div><div style="font-size:18px;margin:8px 0">${esc(L.q)}</div>` + L.a.map((a, i) => b(`data-lans="${i}" style="display:block;width:100%;margin:6px 0"`, esc(a))).join('');
+    // 0.6.123: the answer tapped turns green with a tick (right) or orange (not yet); the others fade, and a box says why
+    const k = P.lpick;
+    body = `<div class="qmsg">Smart trader lesson (${P.li + 1} of 3)</div><div style="font-size:18px;margin:8px 0">${esc(L.q)}</div>` +
+      L.a.map((a, i) => `<button class="tbuy tlans${k ? (k.i === i ? (k.ok ? ' lok' : ' lno') : k.ok ? ' ldim' : '') : ''}" data-lans="${i}" style="display:block;width:100%;margin:6px 0"${k && k.ok ? ' disabled' : ''}>${k && k.i === i && k.ok ? '&#10003; ' : ''}${esc(a)}</button>`).join('') +
+      (k ? `<div class="tlwhy ${k.ok ? 'ok' : 'no'}"><b>${k.ok ? (P.li === 1 ? "That's fair!" : 'Right!') : 'Not quite.'}</b><span>${esc(k.ok ? L.why : L.hint)}</span></div>` : '') +
+      (k && k.ok ? `<div class="qrow"><button class="tbuy" data-lnext="1">${P.li + 1 >= LESSON.length ? 'Start trading' : 'Next question'}</button></div>` : '');
   } else if (P.tab === 'buy') {
     if (!sharedTrade()) body = '<div class="trow" style="flex-direction:column;align-items:flex-start;gap:4px"><b>How trading works</b><span>1. Put something up at a trading post.</span><span>2. Friends buy or swap it.</span><span>3. Check the usual value.</span><span>4. Big trades ask a grown-up.</span></div><div class="qmsg">To trade with friends, play in a shared world. Ask a grown-up to turn on Playing together.</div>';
     else if (paused) body = '<div class="qmsg">My scales need checking. Come back a bit later!</div>';
@@ -11822,7 +11937,11 @@ function renderPost(note = '') {
         `<div style="margin-top:6px;font-size:13px">Put in from your bag:</div>` + [...Object.keys(ITEMS).filter(id => inv[id] > 0 && !['gem', 'spell'].includes(ITEMS[id].kind)), ...gear.map(g => g.uid).filter(u => !['g1', 'g2'].includes(u))].map(id => b(`data-cput="${id}" style="margin:3px;font-size:13px;min-width:0;padding:0 8px"`, esc(labelOf(id)), s.length >= cap)).join('');
     }
   }
-  P.el.innerHTML = `<div class="qbox"><div class="qtext">${esc(p.name)}</div><div class="tgems">You have ${inv.gem || 0} gems &nbsp; Bag ${invTotal()}/${invCap()}${tradeInfo ? ' &nbsp; Trading fee this week: ' + tradeInfo.fee + '%' : ''}</div>` +
+  // 0.6.123: the fee is not on the panel any more; the (i) button shows it in words a child understands, with the % for grown-ups
+  const fee = tradeInfo ? +tradeInfo.fee || 0 : null;
+  const info = P.info ? `<div class="tinfo"><b>How this post works</b><span>${fee === null ? 'The keeper tells you the trading rules when you are online.' : fee > 0 ? 'When you sell here, the keeper keeps 1 gem out of every ' + Math.max(1, Math.round(100 / fee)) + ' this week.' : 'This week the keeper keeps nothing when you sell.'}</span>` +
+    `<span>Your bag has room for ${Math.max(0, invCap() - invTotal())} more things. Gems never take room.</span>${fee === null ? '' : `<small>Grown-ups: the fee is ${fee}% this week. It can change from week to week.</small>`}<button class="tbuy" data-pinfo="0">Got it</button></div>` : '';
+  P.el.innerHTML = `<div class="qbox"><div class="thead"><button class="tinfob" data-pinfo="1" aria-label="How this post works">i</button><div class="qtext">${esc(p.name)}</div>${gemChip()}</div>${info}` +
     (P.tab === 'lesson' ? '' : `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px">${tabs}</div>`) + `<div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>`;
 }
 async function postClick(e) {
@@ -11832,7 +11951,9 @@ async function postClick(e) {
   if (t.classList.contains('qnot')) return closeTrade();
   sfx('tap');
   if (d.ptab) { P.tab = d.ptab; P.ask = null; P.pick = null; P.from = 0; if (!lessonDone && (d.ptab === 'buy' || d.ptab === 'mine')) P.tab = 'lesson'; renderPost(); return postLoad(); }
-  if (d.lans !== undefined) { const L = LESSON[P.li]; if (+d.lans !== L.right) return msg('Not quite. ' + L.hint); P.li++; if (P.li >= LESSON.length) { lessonDone = true; P.tab = 'buy'; saveGame(); logOnce('trade_lesson', 'done'); renderPost('Well done, smart trader!'); return postLoad(); } return msg('Right!'); }
+  if (d.pinfo !== undefined) { P.info = d.pinfo === '1'; return renderPost(); }
+  if (d.lans !== undefined) { const L = LESSON[P.li]; P.lpick = { i: +d.lans, ok: +d.lans === L.right }; return renderPost(); }
+  if (d.lnext) { P.lpick = null; P.li++; if (P.li >= LESSON.length) { lessonDone = true; P.tab = 'buy'; saveGame(); logOnce('trade_lesson', 'done'); renderPost('Well done, smart trader!'); return postLoad(); } return renderPost(); }
   if (d.pmore) { P.from = (P.from + 20) % 100; P.shelf = null; renderPost(); return postLoad(); }
   if (d.pno) { P.ask = null; P.pick = null; return renderPost(); }
   if (d.pbuy !== undefined) { P.ask = P.shelf[+d.pbuy]; return renderPost(); }
@@ -12825,7 +12946,7 @@ function onTaken(p) {
   if (p.by === pid) takeDrop(d);
 }
 function takeDrop(d) {
-  if (invTotal() >= invCap()) { sendSync('drop', { x: d.x, y: d.y, z: d.z, id: d.id, at: d.at }); addDrop(d.x, d.y, d.z, d.id, d.at); return; }   // no room after all: it goes back on the ground
+  if (d.id !== 'gem' && invTotal() >= invCap()) { sendSync('drop', { x: d.x, y: d.y, z: d.z, id: d.id, at: d.at }); addDrop(d.x, d.y, d.z, d.id, d.at); return; }   // no room after all: it goes back on the ground
   addItem(d.id);
   say('Picked up ' + ITEMS[d.id].name + '!', 1200);
 }
@@ -13104,7 +13225,7 @@ const upd = {
   line: '',            // Settings: '' (cannot be checked), 'Up to date' or 'New version ready'
   want: null,          // what waits for a safe moment: 'flex' (Google's small window), 'force' (Google's full-screen page)
   downloaded: false,   // the new version is downloaded and waits for a restart
-  restartLabel: 'Restart to get the new version',
+  restartLabel: 'Restart now',   // in the new-version card (0.6.123); before, 'Restart to get the new version'
   blocked: false,      // "A new version is needed" is on screen
   checking: false, listening: false, offeredFlex: false, busy: false,
   plugin: null,        // the automated tests put a pretend Google Play here
@@ -13174,8 +13295,21 @@ async function updSave() {
 // The screens the game adds: the small restart button at the top, and the full screen when a new version is needed
 const updBtn = document.createElement('button');
 updBtn.id = 'updRestart';
-updBtn.style.cssText = 'position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:45;display:none;min-height:44px;padding:8px 16px;border:0;border-radius:12px;background:#2e9e4f;color:#fff;font-size:16px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.4);cursor:pointer;font-family:system-ui,sans-serif';
-document.body.appendChild(updBtn);
+// 0.6.123: a calm card under the top row instead of a green button squeezed on top of it. "Restart now" saves and installs;
+// "Later" tucks the card away until the game is opened again (the new version still installs by itself then).
+updBtn.className = 'updGo';
+updBtn.style.cssText = 'display:none;min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:16px;font-weight:800;cursor:pointer;font-family:system-ui,sans-serif';
+const updCard = document.createElement('div');
+updCard.id = 'updCard';
+updCard.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:45;display:none;width:min(340px,92vw);box-sizing:border-box;padding:12px 14px;border-radius:18px;background:#f6e3c6;border:4px solid #9a6a3c;box-shadow:0 6px 0 rgba(60,35,15,.45);color:#5a3416;font-family:system-ui,sans-serif';
+const updWords = document.createElement('div');
+updWords.innerHTML = '<div style="font-size:17px;font-weight:900;color:#9a5a1e">New version ready!</div><div style="font-size:14px;margin:2px 0 10px">Your world is saved. Restart when you like.</div>';
+const updLater = document.createElement('button');
+updLater.textContent = 'Later';
+updLater.style.cssText = 'min-height:44px;padding:8px 18px;margin-left:8px;border:2px solid #9a6a3c;border-radius:999px;background:#fff6e6;color:#5a3416;font-size:16px;font-weight:800;cursor:pointer;font-family:system-ui,sans-serif';
+updLater.addEventListener('click', () => { upd.later = true; updCard.style.display = 'none'; });
+updCard.appendChild(updWords); updCard.appendChild(updBtn); updCard.appendChild(updLater);
+document.body.appendChild(updCard);
 const updScreen = document.createElement('div');
 updScreen.id = 'updNeeded';
 updScreen.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(10,12,25,.94);color:#fff;font-family:system-ui,sans-serif;padding:16px;box-sizing:border-box;text-align:center';
@@ -13234,13 +13368,15 @@ document.getElementById('updGo').addEventListener('click', () => {
 document.getElementById('updQuit').addEventListener('click', () => { const app = appPlugin(); if (app) app.exitApp(); });
 // Once a second: show what waits, at a safe moment only
 function updTick() {
-  if (upd.blocked) { updBtn.style.display = 'none'; return; }
+  if (upd.blocked) { updBtn.style.display = 'none'; updCard.style.display = 'none'; return; }
   const safe = updSafe();
   if (safe && upd.want === 'force') updForceNow();
   else if (safe && upd.want === 'flex') updFlexNow();
   const show = upd.downloaded && safe && !upd.blocked;
   if (show && !upd.busy && updBtn.textContent !== 'Could not save. Try again') updBtn.textContent = upd.restartLabel;
   updBtn.style.display = show || (upd.busy && upd.downloaded) ? 'block' : 'none';
+  updBtn.style.display = updBtn.style.display === 'block' ? 'inline-block' : 'none';
+  updCard.style.display = updBtn.style.display !== 'none' && (!upd.later || upd.busy) ? 'block' : 'none';
 }
 setInterval(updTick, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updCheck(); });
@@ -13299,6 +13435,7 @@ window.gameTest = {
     shirt: () => { let c = null; avatar.traverse(o => { if (o.userData.part === 'shirt' && c === null) c = o.material.color.getHex(); }); return c; }, get otherPets() { return otherPetsOn; }, setOtherPets },
   // SPEC-050 C (0.6.114): missions, for the tests. A pretend vendor at a castle near the start
   missions: {
+    open: v => { openVendor(v); return !!tradePanel; },   // 0.6.123: opens a vendor's panel, for the tests and screenshots
     vendor: job => { const c = castlesIn(Math.floor(px - 600), Math.floor(pz - 600), Math.ceil(px + 600), Math.ceil(pz + 600)).find(k => k.kind !== 'tower') || towerNearStart(); return { vendor: true, job, c, group: new THREE.Group() }; },
     take: v => takeMission(v), body: v => missionBody(v), hand: (v, i = 0) => handOver(missions.taken[i], v), back: i => missionGiveBack(missions.taken[i]),
     state: () => JSON.parse(JSON.stringify(missionSave())), shows: () => missions.taken.map(missionShows), targets: () => missionTargets(), marks: () => missionMarks(),

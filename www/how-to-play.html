@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.122">
+<meta name="guide-version" content="0.6.123">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -48,7 +48,7 @@
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.122</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.123</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -190,6 +190,7 @@ Settings and grown-ups: settings, grownups
   <section class="part">
   <h2 id="gems">8. Gems</h2>
   <p>Gems sparkle inside some blocks. Dig the block to collect the gem. Monsters also give gems when you defeat them: stronger monsters give more. You can also earn gems by answering a question from a <a href="#quiz">quiz friend</a>.</p>
+  <p>Gems never take room in your bag: you can carry as many as you like.</p>
   <p>Tap your gem count to see where your gems came from and where they went. In the bag, tap <strong>See my gems</strong>.</p>
   <p>Saving up: when something costs more gems than you have, tap Save for this. Your Gem Jar fills as you collect gems and tells you how many more you need. Your gems are still yours to spend. Tap the jar at the top of the screen to see your goal, change it or empty the jar.</p>
   <h3 id="looks">Looks</h3>
@@ -216,7 +217,7 @@ Settings and grown-ups: settings, grownups
 
   <section class="part">
   <h2 id="bagfull">9. When the bag is full</h2>
-  <p>The bag holds a set number of things, and it grows as your Inventory power goes up (12 things at level 1, and 4 more with each level). The Inventory power grows while you carry a full bag.</p>
+  <p>The bag holds a set number of things, and it grows as your Inventory power goes up (12 things at level 1, and 4 more with each level). Gems do not count: only blocks, monster parts and gear take room. The Inventory power grows while you carry a full bag.</p>
   <ul>
     <li>If the bag is full, you can still dig. The block falls on the ground as a small spinning cube.</li>
     <li>To make room, open the bag and tap <strong>Drop</strong> next to a block or a monster part. One of them goes on the ground near you.</li>
@@ -293,6 +294,7 @@ Settings and grown-ups: settings, grownups
   <ul>
     <li>Repair costs 2 gems. Gear at +1 or more never breaks: when it is worn out it says "Needs repair" and waits for the Blacksmith.</li>
     <li>Materials: stone for +1 to +5, monster parts for +6 to +10, sky iron for +11 to +15.</li>
+    <li>Gear of the same kind that is like new shows once, with how many you have (for example <em>x8</em>). Upgrade on that row upgrades one of them. Worn gear has a row of its own.</li>
   </ul>
   <a class="top" href="#main">Back to top</a>
   </section>
@@ -387,6 +389,7 @@ Settings and grown-ups: settings, grownups
   <h3>Merchants</h3>
   <p>Merchants ride hover carts along the roads from one castle to the next, and wait a little at each gate. Walk up to a cart and it stops; a gem bubble shows over the merchant. Tap the cart to see the trades. If you do not trade, the merchant waits about 20 seconds, then waves and rides on; walk away and come back to stop it again. Merchants trade for gems only, never real money.</p>
   <ul>
+    <li>The merchant's panel has two sides: <strong>Your bag</strong> (what the merchant buys from you) and the <strong>Shop</strong> (what you can buy). Tap a thing, read the trade under it, then tap Sell or Buy.</li>
     <li>Every merchant buys all your monster parts (1 gem each) and some blocks (for example 8 dirt for 1 gem).</li>
     <li>Every merchant sells five things for gems: gear such as a pickaxe, swords and armour, castle blocks, and one of the new castle blocks. Different merchants sell different things. Prices can change from time to time.</li>
     <li>Merchants with valuable goods hire guards. The more guards travel with a cart, the better the things it sells. Some ride horses or hover sleds, some march on foot (then the cart goes slower), and the richest carts have a captain with a banner. Guards fight off monsters that come near the cart, and they will help you too. They keep what the monsters drop, and a monster they drive off sinks into the ground after a few seconds. They are friendly: they stop when the merchant stops and wish you a safe journey.</li>
@@ -476,12 +479,12 @@ Settings and grown-ups: settings, grownups
   <h2 id="trading">23. Trading posts and the Keeper's chest</h2>
   <p>Trading posts stand beside most castle roads. A few are <strong>hidden huts</strong> out in the wild land. Each post has a keeper, a notice board and the <strong>Keeper's chest</strong>. Walk up and tap the keeper. Everything is in gems or swaps: no real money.</p>
   <ul>
-    <li>The first time, the keeper gives you the <strong>Smart trader lesson</strong>: three short questions about fair trades.</li>
+    <li>The first time, the keeper gives you the <strong>Smart trader lesson</strong>: three short questions about fair trades. The answer you tap turns green with a tick when it is right, or orange with a hint; then tap Next question.</li>
     <li><strong>Buy and swap.</strong> In a shared world, the shelf shows what other players put up, with the usual value in grey (<em>Usually 75 gems</em>). Tap Buy, or Offer this swap, then Yes. A swap costs 1 gem.</li>
     <li><strong>My items.</strong> Put up to 5 things on a shelf, for gems or for a swap. If your price is far from the usual value, the keeper checks with you. Things not sold in 7 days come back to your Keeper's chest. Take back anything that has not sold.</li>
     <li>Your first tools stay with you, and very rare things show a lock: <em>Yours to keep</em>.</li>
     <li><strong>Big trades</strong> wait for a grown-up's yes in the parent portal. Keep playing: you hear a chime when it is done. A grown-up can also turn trading off.</li>
-    <li>A small trading fee (shown in the keeper's panel) goes out of the game each week.</li>
+    <li>A small trading fee goes out of the game each week. Tap the <strong>i</strong> button at the top of the keeper's panel: it says how much in words (for example 1 gem out of every 20), and the exact % for grown-ups.</li>
     <li><strong>My games.</strong> Send things to your other saved games on this device, or of the same grown-up. Gems never move between games.</li>
     <li><strong>Requests.</strong> Keepers ask for things to bring, questions to answer or 3 fireball hits. Bring things for gems; answers and magic win one of 12 toys, such as a kite, a baby elephant or a bear cub. Collect them for badges: Little Trader, Traveller, Explorer and Master Collector. The elephant and the bear cub follow you like pets: wear them from My looks.</li>
     <li><strong>The Keeper's chest</strong> is the same at every post. <em>Waiting for you</em> holds things that came back from a shelf, a keeper's reward, or something you bought when your bag was full. <em>My storage</em> keeps up to 30 things safe. Tap Take, or Take all. The chest glows when something waits. It needs the internet.</li>
@@ -508,7 +511,7 @@ Settings and grown-ups: settings, grownups
   </ul>
   <p>On a computer, <kbd>Esc</kbd> closes the bag or Settings; pressed again, it asks if you want to quit. In the Android app, the phone's Back button does the same.</p>
   <h3 id="new-version">Getting the new version</h3>
-  <p>When there is a new version of the game, Google Play asks you when the game opens. Tap <em>Update</em> and keep playing while it downloads. When it is ready, tap <strong>Restart to get the new version</strong>. Your game is saved first, so your world, gems and bag stay safe. If you wait too long, you have to update before you can play. Settings shows if your game is up to date.</p>
+  <p>When there is a new version of the game, Google Play asks you when the game opens. Tap <em>Update</em> and keep playing while it downloads. When it is ready, a card says <em>New version ready!</em>: tap <strong>Restart now</strong>, or <strong>Later</strong> to keep playing (the card comes back the next time the game opens). Your game is saved first, so your world, gems and bag stay safe. If you wait too long, you have to update before you can play. Settings shows if your game is up to date.</p>
   <a class="top" href="#main">Back to top</a>
   </section>
 

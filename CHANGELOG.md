@@ -2,6 +2,17 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.123: warm menus, gems outside the bag, tidier Blacksmith and trading panels (Nick's request in chat, 29 Nov 2026)
+- **Warm look for every menu and panel** (Nick chose it from three mocks): parchment, a wooden frame, brown words and round pill buttons. One style block at the end of the game's styles covers Settings, the bag, Powers, Quit, the start and save screens, Vital's tips, quiz friends, merchants, vendors, trading posts, the Gem Jar, Mirelo's lessons and the panels the script draws itself. Panels are 25% smaller (zoom .75); buttons in them are drawn 56 px tall, so they stay about 42 px on screen. Settings keeps green for On, grey for Off.
+- **Gems take no room in the bag** (Nick: gems stack without limit). The bag counts blocks, monster parts and gear. Trades, the keeper's chest and picking up gems from the ground follow the same rule. Side effect: a child whose bag was "full" only because of gems no longer gains Inventory power from it.
+- **Blacksmith**: like-new gear of the same kind and level is one row with a count (eight Leather Armors were eight rows; that was the "duplicates" Nick saw). Repair or Upgrade on that row uses the first of them; worn gear keeps a row each.
+- **Merchant**: two columns, Your bag (what the merchant buys) and Shop (what you can buy), as tiles. Tap one; the bar under them says the trade in words with Sell or Buy (and Save for this when it applies). No bag count on the panel.
+- **Trading post**: the fee and bag line are gone from the top; an (i) button opens a card that says the fee in words ("1 gem out of every 20") with the exact % for grown-ups. Smart trader lesson: the answer tapped turns green with a tick or orange with the hint, the others fade, a box says why, and Next question moves on (before, "Right!" showed under the next question).
+- **New version**: a calm card under the top row ("New version ready! Your world is saved."), with Restart now and Later, instead of a green button squeezed on top of the top row. Later hides it until the game opens again.
+- Vendors and the restoration board show a gem counter instead of the "You have N gems, Bag N/N" line.
+- Not changed: the play screen's top row (waiting for Nick's choice between the mocks). No new tracking records.
+- Checked: syntax check, fast tests (new `scripts/tests/warm-panels.test.mjs`, updated `app-update.test.mjs`), the panel-related browser tests and phone-sized screenshots in the cloud test browser. Not checked: played on a phone; the full browser test run.
+
 ## 0.6.122: the way to a trading post (SPEC-051)
 - Castle notice board: each nearby road post has **Show the way**. The mission arrow at the edge of the screen (and the map) then points to that post, and goes away within 10 blocks of it. Kept with the saved game (`tr.goal`). Hidden huts keep only their riddle (no arrow), so they stay a find.
 - New record `post_arrow` (in docs/EVENTS.md, Gameplay records row; no privacy page change).
