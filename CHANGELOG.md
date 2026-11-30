@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.123: the quest arrow points at the goal
+- When the goal of a quest is on the screen (Nell, Tilla, Stan, a marked monster, a glowing thing or a chosen trading post), the yellow arrow now floats just above it and points down at it. Before, it stayed at the top edge of the screen pointing up, so it looked like it pointed at the sky (Nick's bug report, 29 Nov 2026). Off the screen it stays at the edge and turns toward the goal, as before.
+- No new records; nothing new is collected.
+- Checked: syntax check; fast tests, including the new `scripts/tests/quest-arrow.test.mjs`. Not checked: on a device (Nick has not played it).
+
 ## 0.6.122: the way to a trading post (SPEC-051)
 - Castle notice board: each nearby road post has **Show the way**. The mission arrow at the edge of the screen (and the map) then points to that post, and goes away within 10 blocks of it. Kept with the saved game (`tr.goal`). Hidden huts keep only their riddle (no arrow), so they stay a find.
 - New record `post_arrow` (in docs/EVENTS.md, Gameplay records row; no privacy page change).

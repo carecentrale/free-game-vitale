@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.122 (3D)</title>
+<title>Adventurers of Drenerics v0.6.123 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -3346,6 +3346,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.123', title: 'Quest arrow', items: [
+    'The yellow quest arrow now floats above Nell, Tilla, Stan or whatever you are looking for when you can see them, and points down at them.',
+  ] },
   { v: '0.6.122', title: 'The way to a trading post', items: [
     'On a castle notice board, tap Show the way next to a trading post: an arrow at the edge of the screen leads you there.',
   ] },
@@ -9502,7 +9505,7 @@ var missions = { taken: [], done: [], n: 0, win: '' };
 const missionObjs = new Map();    // 'key:what' -> { m, what, group, x, y, z, mtap }
 const missionMirrors = new Map(); // other players' Askers and marked monsters
 let missionT = 0, missionArrowEl = null;
-const missionFwd = new THREE.Vector3();
+const missionFwd = new THREE.Vector3(), missionScr = new THREE.Vector3();
 function missionNow() {
   const w = missionWindow(trustedNow());
   if (clockAhead() && missions.win) return missions.win;   // a device clock moved ahead offline: wait (part K)
@@ -9825,6 +9828,17 @@ function missionTargets() {
   if (typeof postGoal !== 'undefined' && postGoal) out.push([postGoal.x, postGoal.z]);   // a trading post chosen on a castle board (0.6.122, SPEC-051)
   return out;
 }
+// ---- Quest arrow place (0.6.123) ----
+// Where the quest arrow goes on the screen. When the goal is in front and on the screen, the arrow floats just above it and
+// points down at it (before, it stayed at the top edge pointing up, which looked like pointing at the sky). Otherwise it
+// sits at the screen edge and turns toward the goal, as before. sx, sy: the goal's place on the screen; front: it is in
+// front of the camera; ang: the goal's direction on the ground (0 is straight ahead); w, h: screen size; bob: 0 to 1.
+function missionArrowPlace(sx, sy, front, ang, w, h, bob) {
+  if (front && sx >= 30 && sx <= w - 30 && sy >= 70 && sy <= h - 120) return { x: sx, y: sy - 26 - bob * 8, rot: Math.PI, over: true };
+  const rx = w / 2 - 40, ry = h / 2 - 60;
+  return { x: w / 2 - Math.sin(ang) * rx, y: h / 2 - Math.cos(ang) * ry, rot: -ang, over: false };
+}
+// ---- end Quest arrow place ----
 function missionArrow() {
   if (!missionArrowEl) {
     missionArrowEl = document.createElement('div');
@@ -9839,11 +9853,14 @@ function missionArrow() {
   if (!best || best.d < 6 || anyPanelOpen()) { missionArrowEl.style.display = 'none'; return; }
   const fwd = camera.getWorldDirection(missionFwd);
   const ang = Math.atan2(best.t[0] - px, best.t[1] - pz) - Math.atan2(fwd.x, fwd.z);   // 0 is straight ahead
-  const rx = innerWidth / 2 - 40, ry = innerHeight / 2 - 60;
+  const bm = missions.taken.find(m => m.at === best.t), ty = bm && bm.y ? bm.y : py;
+  const v = missionScr.set(best.t[0], ty + 1.6, best.t[1]).project(camera);   // just above the goal's head
+  const front = v.z > -1 && v.z < 1;
+  const a = missionArrowPlace((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, front, ang, innerWidth, innerHeight, Math.abs(Math.sin(performance.now() / 250)));
   missionArrowEl.style.display = 'block';
-  missionArrowEl.style.left = (innerWidth / 2 - Math.sin(ang) * rx) + 'px';
-  missionArrowEl.style.top = (innerHeight / 2 - Math.cos(ang) * ry) + 'px';
-  missionArrowEl.style.transform = `rotate(${-ang}rad)`;
+  missionArrowEl.style.left = a.x + 'px';
+  missionArrowEl.style.top = a.y + 'px';
+  missionArrowEl.style.transform = `rotate(${a.rot}rad)`;
 }
 // ---- The riddle: 3 or 5 questions from the child's own learning level, maths and words in turn, tap answers only ----
 // No timer, no gems lost on a wrong answer, a picture hint after 2 wrong tries, Another question works. Riddle answers
@@ -10414,7 +10431,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.122';
+const VERSION = '0.6.123';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
