@@ -88,6 +88,7 @@ async function load() {
   $('insightsBar').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Insights: the owner's account only (SPEC-040)
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
+  loadActivity().catch(e => { $('activityBody').textContent = 'Not available: ' + e.message; });   // SPEC-052
   if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
 
   const since = new Date(Date.now() - 14 * DAY).toISOString();
@@ -910,6 +911,115 @@ $('marketLog').addEventListener('click', async e => {
   $('marketMsg').textContent = error ? 'Not undone: ' + error.message : data && data.length ? 'Undone: the old value is back.' : 'Not undone: only the owner\'s account can change this.';
   loadMarketPrices();
 });
+// ---- Activity, limits and reports (0.6.120, SPEC-052): for every signed-in grown-up, about their own child's game ----
+// Everything comes from the grown-up's own cloud save (its gem ledger: 90 days kept) and their own rows in
+// parent_settings and parent_requests (migration 0026). Nothing new is recorded about the child.
+const PARENT_DEFAULTS = { day_limit: 0, month_limit: 0, ask_all: false, big_trade_on: true, big_trade_amount: 200, trading_on: true, email_reports: 'off', email_requests: false, email_limits: false, setup_seen: false };
+const SPEND = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade']);
+const PART_WORDS = { quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging', pickup: 'Picked up', selling: 'Sold to a merchant', mission: 'Mission', share_reward: 'Thank you for sharing',
+  supporter_chest: 'Supporter chest', store_grant: 'Gift', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', trade: 'Trade', start: 'Gems the game had already', earlier: 'Earlier changes', admin_fix: 'Fixed by the game' };
+const tday = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const reasonWords = r => { const [p, id] = String(r).split(':'); return (PART_WORDS[p] || p) + (id ? ': ' + id.replace(/^(dye_)/, '').replace(/_/g, ' ') : ''); };
+let parentState = null, actPeriod = 'day', actFilter = 'all', actShown = 50;
+function actSince(period, now = Date.now()) {
+  const d = tday(now);
+  if (period === 'day') return e => tday(e[0]) === d;
+  if (period === 'month') return e => tday(e[0]).slice(0, 7) === d.slice(0, 7);
+  const days = new Set(); for (let i = 0; i < 7; i++) { const x = tday(now - i * 86400e3); days.add(x); if (new Date(x + 'T12:00:00').getDay() === 1) break; }   // since Monday
+  return e => days.has(tday(e[0]));
+}
+function actSummary(log, period, now = Date.now()) {
+  const inP = actSince(period, now), list = log.filter(inP), part = e => String(e[2]).split(':')[0];
+  const earned = list.filter(e => e[1] > 0 && !['start', 'earlier', 'admin_fix'].includes(part(e)) && part(e) !== 'trade').reduce((a, e) => a + e[1], 0);
+  const spent = list.filter(e => e[1] < 0 && SPEND.has(part(e)) && part(e) !== 'trade').reduce((a, e) => a - e[1], 0);
+  const trades = list.filter(e => part(e) === 'trade').length;
+  const top = {}; for (const e of list) if (e[1] < 0 && SPEND.has(part(e))) top[e[2]] = (top[e[2]] || 0) + 1;
+  return { earned, spent, trades, top: Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([r]) => reasonWords(r)) };
+}
+async function loadActivity() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return;
+  const uid = session.user.id;
+  const [cs, ps, rq] = await Promise.all([
+    sb.from('cloud_saves').select('save,updated_at').eq('user_id', uid).maybeSingle(),
+    sb.from('parent_settings').select('*').eq('user_id', uid).maybeSingle(),
+    sb.from('parent_requests').select('id,kind,what,label,gems,status,created_at').order('id', { ascending: false }).limit(50),
+  ]);
+  let save = null; try { save = cs.data ? JSON.parse(cs.data.save) : null; } catch (e) {}
+  parentState = { uid, save, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [] };
+  renderActivity();
+}
+function renderActivity() {
+  const P = parentState;
+  if (!P) return;
+  const log = P.save && P.save.gems && Array.isArray(P.save.gems.log) ? P.save.gems.log.filter(e => Array.isArray(e) && e[0] >= Date.now() - 90 * 86400e3) : [];
+  const waiting = P.requests.filter(r => r.status === 'waiting');
+  let h = '';
+  if (!P.ready) h += '<div class="muted">Limits and requests are not set up in the database yet (migration 0026). The Activity below works already.</div>';
+  else if (!P.settings.setup_seen) h += setupCardHtml();
+  h += waiting.length ? '<div class="card" style="border-color:var(--accent)"><b>Requests waiting</b>' + waiting.map(r => `<div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(P.save && P.save.name ? P.save.name : 'Your child')} asks: buy ${esc(r.label)} (${r.gems} gems)</span><span class="row"><button data-req="${r.id}:yes">Yes</button><button class="secondary" data-req="${r.id}:no">Not this time</button></span></div>`).join('') + '</div>' : '';
+  if (!P.save) h += '<div class="muted">No game in the cloud yet. In the game, open the parent area, sign in and turn on cloud save: then your child\'s gems show here.</div>';
+  else {
+    const s = actSummary(log, actPeriod);
+    h += `<div class="row" style="margin:6px 0">${[['day', 'Today'], ['week', 'This week'], ['month', 'This month']].map(([k, l]) => `<button class="${k === actPeriod ? '' : 'secondary'}" data-period="${k}">${l}</button>`).join('')}</div>` +
+      `<div class="grid"><div class="stat"><b>${s.earned}</b><span>gems earned</span></div><div class="stat"><b>${s.spent}</b><span>spent at the Market</span></div><div class="stat"><b>${s.trades}</b><span>trades</span></div></div>` +
+      `<div class="muted" style="margin-top:6px">Top things bought: ${s.top.length ? s.top.map(esc).join(', ') : 'none'}. Game: ${esc(P.save.name || '')}${P.save.worldId ? ', shared world ' + esc(P.save.worldId) : ', a world on its own'}. Trades come with the Trading posts.</div>`;
+    const part = e => String(e[2]).split(':')[0];
+    const f = { all: () => true, earned: e => e[1] > 0, spent: e => e[1] < 0, trades: e => part(e) === 'trade' }[actFilter];
+    let bal = log.reduce((a, e) => a + e[1], 0);
+    const rows = []; for (const e of log.slice().reverse()) { if (f(e)) rows.push([e, bal]); bal -= e[1]; }
+    h += `<div class="row" style="margin-top:10px"><b>Gem history (last 90 days)</b>${['all', 'earned', 'spent', 'trades'].map(k => `<button class="${k === actFilter ? '' : 'secondary'}" data-afilter="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>` +
+      '<table><tr><th>When</th><th>What</th><th>Balance after</th></tr>' + rows.slice(0, actShown).map(([e, b]) => `<tr><td>${new Date(e[0]).toLocaleString()}</td><td>${e[1] > 0 ? '+' : ''}${e[1]} ${esc(reasonWords(e[2]))}</td><td>${b}</td></tr>`).join('') + '</table>' +
+      (rows.length > actShown ? '<button class="secondary" data-amore="1">Show 50 more</button>' : '') +
+      `<div class="muted">This is the game last saved to the cloud (${new Date((P.save.at || Date.now())).toLocaleString()}).</div>`;
+  }
+  if (P.ready) h += limitsHtml();
+  $('activityBody').innerHTML = h;
+}
+const psSel = (k, list, cur, label) => `<label class="muted">${label}<select data-ps="${k}" style="display:block;padding:8px;margin-top:4px">${list.map(([v, l]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+function limitsFields(S) {
+  return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">` +
+    psSel('trading_on', [['true', 'On'], ['false', 'Off']], S.trading_on, 'Trading (comes with the Trading posts)') +
+    psSel('big_trade_on', [['true', 'On'], ['false', 'Off']], S.big_trade_on, 'Ask me first for big trades') +
+    psSel('big_trade_amount', [50, 100, 200, 500, 1000].map(n => [n, n + ' gems or more']), S.big_trade_amount, 'A big trade is') +
+    psSel('day_limit', [[0, 'No limit'], ...[50, 100, 250, 500, 1000].map(n => [n, n + ' gems'])], S.day_limit, 'Gem spending limit per day') +
+    psSel('month_limit', [[0, 'No limit'], ...[500, 1000, 2500, 5000].map(n => [n, n.toLocaleString('en-US') + ' gems'])], S.month_limit, 'Gem spending limit per month') +
+    psSel('ask_all', [['false', 'Off'], ['true', 'On']], S.ask_all, 'Ask me for every purchase') +
+    psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email reports') +
+    psSel('email_requests', [['false', 'Off'], ['true', 'On']], S.email_requests, 'Email me when a request is waiting') +
+    psSel('email_limits', [['false', 'Off'], ['true', 'On']], S.email_limits, 'Email me when a limit is reached') + '</div>' +
+    '<div class="muted" style="margin-top:6px">Emails are not sent yet: they start once the game\'s mail service is chosen. Your choice is kept. Playing together and Power-ups stay in the game\'s parent area.</div>';
+}
+function limitsHtml() {
+  return `<div class="card" style="margin-top:10px"><b>Limits</b><div class="muted">Earning gems is never limited. A yes to a request is for that request only. Changes reach the game within a minute while it is online.</div>${limitsFields(parentState.settings)}<div class="row" style="margin-top:8px"><button data-psave="1">Save</button><span id="psMsg" class="muted"></span></div></div>`;
+}
+function setupCardHtml() {
+  return '<div class="card" style="border-color:var(--accent)"><b>Set up in one minute</b><div class="muted">Trading is On to start, and big trades wait for your yes. You can set daily and monthly gem limits, ask to approve every purchase, and choose report emails (Off until you choose). Pick what suits your family, then Done; Skip keeps the starting values. You can change everything later under Limits.</div>' +
+    limitsFields(parentState.settings) + '<div class="row" style="margin-top:8px"><button data-psave="setup">Done</button><button class="secondary" data-pskip="1">Skip</button></div></div>';
+}
+async function saveParent(extra, readFields = true) {
+  const P = parentState, row = { ...P.settings, ...extra, user_id: P.uid, updated_at: new Date().toISOString() };
+  if (readFields) for (const el of $('activityBody').querySelectorAll('[data-ps]')) { const k = el.dataset.ps, v = el.value; row[k] = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v; }
+  const { data, error } = await sb.from('parent_settings').upsert(row).select('*');
+  if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
+  P.settings = { ...PARENT_DEFAULTS, ...data[0] };
+  renderActivity();
+  const m = $('psMsg'); if (m) m.textContent = 'Saved.';
+}
+$('activityBody').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.dataset.period) { actPeriod = t.dataset.period; return renderActivity(); }
+  if (t.dataset.afilter) { actFilter = t.dataset.afilter; actShown = 50; return renderActivity(); }
+  if (t.dataset.amore) { actShown += 50; return renderActivity(); }
+  if (t.dataset.psave) return saveParent(t.dataset.psave === 'setup' ? { setup_seen: true } : {});
+  if (t.dataset.pskip) return saveParent({ setup_seen: true }, false);   // Skip keeps the starting values
+  if (t.dataset.req) {
+    const [id, ans] = t.dataset.req.split(':');
+    const { error } = await sb.from('parent_requests').update({ status: ans }).eq('id', Number(id)).eq('status', 'waiting');
+    if (error) alert('Not saved: ' + error.message);
+    return loadActivity();
+  }
+});
 </script>
 </head>
 <body>
@@ -938,6 +1048,11 @@ $('marketLog').addEventListener('click', async e => {
     </span>
   </div>
   <div id="loadErr" class="err"></div>
+  <div class="card" id="activityCard">
+    <b>Activity, limits and reports</b>
+    <div class="muted" style="margin:6px 0">What your child earned and spent today, this week or this month, every gem for the last 90 days, requests waiting for you, and your limits. Read from your own cloud save: nothing new is collected about your child.</div>
+    <div id="activityBody"></div>
+  </div>
 
   <div class="row hide" id="insightsBar" style="margin-bottom:14px"><button id="openInsights">Insights</button><span class="muted">Charts of everything the game records, and of errors by game version (owner only).</span></div>
   <div class="card hide" id="insightsCard">

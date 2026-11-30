@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.119 (3D)</title>
+<title>Adventurers of Drenerics v0.6.120 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -2053,7 +2053,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), rest: restoreSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), rest: restoreSave(), pq: parentSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -3036,6 +3036,7 @@ const GEM_WORDS = { start: 'Gems you had already', earlier: 'Earlier changes', q
   store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
+var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
 var cloudSignedIn = () => false;   // set by the cloud save below: is a parent signed in?       // one-time keys of grants already added to this saved game
 var gemSession = { earn: {}, spend: {}, start: 0 };   // this play session, for the economy_session record
 const gemSum = () => gemLog.reduce((a, e) => a + e[1], 0);
@@ -3345,6 +3346,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.120', title: 'For grown-ups', items: [
+    'New for grown-ups: see your child\'s gems in the parent portal and set a daily gem limit. Over the limit, tap Ask a grown-up and keep playing.',
+  ] },
   { v: '0.6.119', title: 'Choose several', items: [
     'Tap Choose in your bag to trade or throw away lots of things at once. Changed your mind? Take it back.',
   ] },
@@ -8893,6 +8897,8 @@ function doTrade(i) {
   if (!o) return false;
   const why = tradeCan(o);
   if (why) { renderTrade(why); sfx('tap'); return false; }
+  const gem = o.give && o.give.find(([id]) => id === 'gem'), gate = gem ? gemGate(gem[1]) : '';   // a grown-up's limit (SPEC-052)
+  if (gate) { renderTrade(gate === 'ask' ? 'A grown-up wants to say yes first.' : gate === 'day' ? "That's over today's gem limit." : "That's over this month's gem limit."); sfx('tap'); return false; }
   const t = tradeTerms(o);
   for (const [id, n] of t.give) { if (id === 'gem') gemChange(-n, 'merchant:' + (t.gear || t.get[0])); else inv[id] -= n; }
   if (isSell(o)) { const d = sellToday(); d.n[t.give[0][0]] = (d.n[t.give[0][0]] || 0) + t.give[0][1]; }   // counted for today's value (SPEC-050 I)
@@ -9085,6 +9091,17 @@ function openVendor(v) {
     const k = e.target.closest('[data-vask]');
     if (k) { tradePanel.ask = k.dataset.vask; sfx('tap'); return renderVendor(); }   // the Blacksmith asks Yes or No first
     // Missions (SPEC-050 C): Take it, Hand over, Give back, and a riddle asked at the stall
+    const ag = e.target.closest('[data-ask]');   // Ask a grown-up (SPEC-052)
+    if (ag) { const [what, label, gems] = JSON.parse(ag.dataset.ask); tradePanel.gate = null; askGrownUp(what, label, gems).then(msg => renderVendor(msg)); return; }
+    if (e.target.closest('[data-gno]')) { tradePanel.gate = null; tradePanel.ask = null; sfx('tap'); return renderVendor(); }
+    if (e.target.closest('[data-vyes]') && v.job !== 'blacksmith' && !tradePanel.gate) {
+      const g = vendorGoods(v).find(x => x.id === tradePanel.ask), why = g ? gemGate(g.price) : '';
+      if (why) { tradePanel.gate = { why, what: v.job + ':' + g.id, label: g.name || ITEMS[g.id].name, gems: g.price }; sfx('tap'); return renderVendor(); }
+    }
+    if (e.target.closest('[data-vyes]') && v.job === 'blacksmith' && !tradePanel.gate && tradePanel.ask) {
+      const [what, uid] = tradePanel.ask.split(':'), g = gearOf(uid), cost = what === 'up' ? smithGems(gearLv(g) + 1) : what === 'rep' ? SMITH_REPAIR : RINGTRUE_GEMS, why = gemGate(cost);
+      if (why) { tradePanel.gate = { why, what: 'blacksmith:' + what + ':' + uid, label: what === 'up' ? GEAR[g.t].name + ' upgrade' : what === 'rep' ? GEAR[g.t].name + ' repair' : 'Ringtrue sword', gems: cost }; sfx('tap'); return renderVendor(); }
+    }
     if (e.target.closest('[data-mtake]')) { const msg = takeMission(v); return renderVendor(msg); }
     if (e.target.closest('[data-mhand]')) { const m = missionOf(v.job); if (m) handOver(m, v).then(msg => renderVendor(msg)); return; }
     if (e.target.closest('[data-mback]')) { const m = missionOf(v.job); if (m) missionGiveBack(m); return renderVendor('That is fine. Maybe another time!'); }
@@ -9124,10 +9141,15 @@ function vendorBuy(v, g) {
 }
 function renderVendor(note = '') {
   if (!tradePanel || !tradePanel.vendor) return;
+  if (!tradePanel.gate) setTimeout(() => { if (!tradePanel || !tradePanel.el) return; for (const b of tradePanel.el.querySelectorAll('[data-vbuy]')) if (waitingFor(tradePanel.m.job + ':' + b.dataset.vbuy)) { b.textContent = 'Waiting for a grown-up'; b.disabled = true; b.classList.add('off'); } }, 0);
   const v = tradePanel.m, tab = tradePanel.tab, goods = vendorGoods(v), pic = id => `<span class="ti" style="background-image:url(${itemIcon(id)})"></span>`;
   const tabs = ['shop', 'mission'].map(k => `<button data-vtab="${k}" class="tbuy" style="flex:1;${k === tab ? '' : 'background:#555'}">${k === 'shop' ? 'Shop' : 'Mission' + (missionWaiting(v.job) ? ' !' : '')}</button>`).join('');
   let body = '';
-  if (tab === 'mission') body = missionBody(v);
+  if (tradePanel.gate) {   // over a grown-up's limit (SPEC-052)
+    const G = tradePanel.gate;
+    body = `<div class="trow" style="justify-content:center"><span>${esc(gateLine(G.why))}</span></div>` +
+      (cloudSignedIn() ? `<div class="qrow"><button class="tbuy" data-ask='${esc(JSON.stringify([G.what, G.label, G.gems]))}'>Ask a grown-up</button> <button class="tbuy" style="background:#555" data-gno="1">Not now</button></div>` : '<div class="qrow"><button class="tbuy" style="background:#555" data-gno="1">OK</button></div>');
+  } else if (tab === 'mission') body = missionBody(v);
   else if (v.job === 'blacksmith') body = smithBody(pic);
   else if (v.job === 'dyer') body = dyerBody(goods);
   else if (v.job === 'tailor') body = tailorBody(goods);
@@ -9963,6 +9985,7 @@ function restoreGive(c, pid2, what, ask) {
   const P = RESTORE_PROJECTS.find(p => p.id === pid2), cid = castleId(c);
   if (!P || RESTORE_OFF.has(pid2)) return '';
   if (!restoreReach()) return "Can't reach your shared world.";
+  if (what === 'gems') { const why = gemGate(Math.min(ask, inv.gem || 0)); if (why) return why === 'ask' ? 'A grown-up wants to say yes first. Give at a vendor another time.' : (why === 'day' ? "That's over today's gem limit." : "That's over this month's gem limit."); }   // SPEC-052
   const st = restoreOf(cid, pid2), my = restoreMy(cid, pid2), sKey = String(st.step + 1), mineStep = (my.step[sKey] || [0, 0])[what === 'gems' ? 0 : 1];
   const have = what === 'gems' ? inv.gem || 0 : inv[P.block] || 0;
   const n = restoreCan(st, mineStep, what, ask, have, restoreShared());
@@ -10134,9 +10157,104 @@ function restoreLoad(g) {
   if (g.mine && typeof g.mine === 'object') for (const [k, v] of Object.entries(g.mine)) if (/^[^|]+\|[a-z]+$/.test(k) && v && Number.isInteger(v.gems) && Number.isInteger(v.blocks)) restoreMine[k] = { gems: v.gems, blocks: v.blocks, step: v.step && typeof v.step === 'object' ? v.step : {} };
   restoreBadge = Number.isInteger(g.badge) && g.badge >= 0 ? g.badge : 0;
 }
+// ---- Parent controls: gem spending limits and Ask a grown-up (0.6.120, SPEC-052) ----
+// A grown-up signed in to this game (cloud save) can set, in the parent portal, a daily and a monthly gem spending limit
+// and "Ask me for every purchase" (table parent_settings, migration 0026). The game reads them when it opens and every
+// minute, and keeps the last ones read for playing offline. Spending counts gems spent at vendors, the Blacksmith, the
+// Alchemist, castle steps and merchants (from the gem ledger), per day and per month, midnight Toronto. Earning is never
+// limited. Over a limit, the child can tap Ask a grown-up: a request waits in the portal (table parent_requests); a yes
+// buys it at that moment's price; a no gives a friendly log line; no answer in 3 days cancels it. Nothing new is recorded
+// about the child: a request holds the thing's id, its name in game words and its gems. With no grown-up connected,
+// nothing can make a request.
+var parentCfg = null, parentReqs = [], parentSeen = new Set();
+const PARENT_CFG_KEY = 'kidsgame.parentCfg';
+try { parentCfg = JSON.parse(localStorage.getItem(PARENT_CFG_KEY) || 'null'); } catch (e) { parentCfg = null; }
+const SPEND_PARTS = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade']);
+// Gems spent today and this month (Toronto), from the ledger
+function spentNow(ledger = gemLog, now = trustedNow()) {
+  const day = torontoDay(now), month = day.slice(0, 7);
+  let d = 0, m = 0;
+  for (const [t, n, why] of ledger) {
+    if (n >= 0 || !SPEND_PARTS.has(String(why).split(':')[0])) continue;
+    const td = torontoDay(t);
+    if (td === day) d -= n;
+    if (td.slice(0, 7) === month) m -= n;
+  }
+  return { day: d, month: m };
+}
+// '' when a spend of n gems may go ahead; otherwise 'ask' (every purchase asks), 'day' or 'month' (over the limit)
+function gemGate(n, cfg = parentCfg, spent = spentNow()) {
+  if (!cfg || !(n > 0)) return '';
+  if (cfg.ask_all) return 'ask';
+  if (cfg.day_limit > 0 && spent.day + n > cfg.day_limit) return 'day';
+  if (cfg.month_limit > 0 && spent.month + n > cfg.month_limit) return 'month';
+  return '';
+}
+const GATE_WORDS = { ask: 'A grown-up wants to say yes first. Ask a grown-up?', day: "That's over today's gem limit. Ask a grown-up?", month: "That's over this month's gem limit. Ask a grown-up?" };
+const gateLine = why => cloudSignedIn() ? GATE_WORDS[why] : 'Ask a grown-up to connect in the parent area first.';
+const waitingFor = what => parentReqs.some(r => r.what === what && r.status === 'waiting');
+async function askGrownUp(what, label, gems) {
+  if (!sb || !cloudSignedIn() || !cloudUserId()) return 'Ask a grown-up to connect in the parent area first.';
+  if (waitingFor(what)) return 'Waiting for a grown-up.';
+  if (parentReqs.filter(r => r.status === 'waiting').length >= 5) return 'A grown-up has lots to look at. Try later.';
+  try {
+    const { error } = await sb.from('parent_requests').insert({ user_id: cloudUserId(), kind: 'purchase', what, label: String(label).slice(0, 80), gems });
+    if (error) return /too_many/.test(error.message) ? 'A grown-up has lots to look at. Try later.' : 'Could not ask right now. Try again later.';
+  } catch (e) { return 'Could not ask right now. Try again later.'; }
+  logEvent('parent_request', what.split(':')[0]);
+  await syncParent();
+  return 'Waiting for a grown-up. Keep playing!';
+}
+// What a yes buys, at that moment's usual price (the child may be anywhere by then)
+function approvedBuy(what) {
+  const [job, id, uid] = what.split(':');
+  if (job === 'dyer' && DYES[id]) return dyerBuy(null, { id, price: dyeUsual(id), name: DYES[id].name });
+  if (job === 'tailor' && TAILOR_ITEMS[id]) return tailorBuy(null, { id, price: tailorUsual(id), name: TAILOR_ITEMS[id].name });
+  if (job === 'alchemist' && PU[id]) return vendorBuy({ job }, { id, price: puUsual(id) });
+  if (job === 'blacksmith') return smithDo(id, gearOf(uid));
+  return '';
+}
+async function syncParent() {
+  if (!sb || !cloudSignedIn() || !cloudUserId()) return;
+  try {
+    const [st, rq] = await Promise.all([
+      sb.from('parent_settings').select('day_limit,month_limit,ask_all,big_trade_on,big_trade_amount,trading_on').eq('user_id', cloudUserId()).maybeSingle(),
+      sb.from('parent_requests').select('id,what,label,gems,status').in('status', ['waiting', 'yes', 'no']).order('id').limit(50),
+    ]);
+    if (!st.error) { parentCfg = st.data || null; try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {} }
+    if (rq.error) return;
+    parentReqs = rq.data || [];
+    for (const r of parentReqs) {
+      if (parentSeen.has(r.id) || r.status === 'waiting') continue;
+      parentSeen.add(r.id);
+      if (r.status === 'yes') {
+        const msg = approvedBuy(r.what);
+        addNote(/Not enough|need/i.test(msg) ? 'A grown-up said yes to the ' + r.label + ', but you need more gems first.' : 'A grown-up said yes! The ' + r.label + ' is yours.');
+        await sb.from('parent_requests').update({ status: 'done' }).eq('id', r.id);
+      } else addNote('A grown-up said not this time.');
+      logEvent('parent_answer', r.status);
+    }
+    saveGame();
+  } catch (e) {}
+}
+setTimeout(syncParent, 4000);
+setInterval(syncParent, 60e3);
+const parentSave = () => [...parentSeen].slice(-200);
+function parentLoad(a) { parentSeen = new Set(Array.isArray(a) ? a.filter(Number.isInteger).slice(-200) : []); }
+// The cloud copy keeps 90 days of the ledger (the keep period on the server); older lines fold into one "earlier" line
+function trimLedgerForCloud(saveText, now = Date.now()) {
+  try {
+    const s = JSON.parse(saveText);
+    if (!s || !s.gems || !Array.isArray(s.gems.log)) return saveText;
+    const cut = now - 90 * 86400e3, old = s.gems.log.filter(e => e[0] < cut);
+    if (!old.length) return saveText;
+    s.gems.log = [[cut, old.reduce((a, e) => a + e[1], 0), 'earlier'], ...s.gems.log.filter(e => e[0] >= cut)];
+    return JSON.stringify(s);
+  } catch (e) { return saveText; }
+}
 function closeTrade() {
   if (!tradePanel) return;
-  lastSale = null;   // Take it back works until the child leaves the stall (SPEC-050 I)
+  lastSale = null; tradePanel.gate = null;   // Take it back works until the child leaves the stall (SPEC-050 I)
   tradePanel.el.remove();
   tradePanel = null;
   paused = false;
@@ -10191,6 +10309,7 @@ if (saved) {
   missionLoad(saved.ms);
   lookLoad(saved.look);
   restoreLoad(saved.rest);
+  parentLoad(saved.pq);
   renderPowerups();
   // Saves from before 0.6.45 kept the pickaxe and sword as counts; they are now the starting gear g1 and g2
   const old = id => saved.gear ? id : (id === 'pick' ? 'g1' : id === 'sword' ? 'g2' : id);
@@ -10267,7 +10386,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.119';
+const VERSION = '0.6.120';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10761,6 +10880,7 @@ function renderReportsSent() {
   const $c = id => document.getElementById(id);
   let cloudUser = null;
   cloudSignedIn = () => !!cloudUser;   // for one-time gem keys (SPEC-050 K)
+  cloudUserId = () => cloudUser ? cloudUser.id : null;
   const setStatus = t => { $c('cloudStatus').textContent = t; };
   function showSignedIn(session) {
     cloudUser = session ? session.user : null;
@@ -10810,7 +10930,7 @@ function renderReportsSent() {
       if (!manual) { setStatus('Your free cloud save holds the game for world ' + cloudWorld + '. Press Save now to replace it with this game.'); return true; }
       if (!confirm('Replace the cloud save (world ' + cloudWorld + ') with this game (world ' + thisWorld + ')? The cloud save can only hold one game.')) return true;
     }
-    const { error } = await sb.from('cloud_saves').upsert({ user_id: cloudUser.id, save, updated_at: new Date().toISOString() });
+    const { error } = await sb.from('cloud_saves').upsert({ user_id: cloudUser.id, save: trimLedgerForCloud(save), updated_at: new Date().toISOString() });   // 90 days of the ledger (SPEC-052)
     setStatus(error ? 'Could not save to the cloud: ' + error.message
       : 'Saved to the cloud at ' + new Date().toLocaleTimeString() + '.');
     return !error;

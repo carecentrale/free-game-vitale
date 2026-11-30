@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
 const rules = game.slice(game.indexOf('// ---- Vendor missions: the rules (0.6.114'), game.indexOf('// ---- Vendor missions: in the world (0.6.114'));
-const world = game.slice(game.indexOf('// ---- Vendor missions: in the world (0.6.114'), game.indexOf('function closeTrade() {'));
+const world = game.slice(game.indexOf('// ---- Vendor missions: in the world (0.6.114'), game.indexOf('// ---- Castle restoration (0.6.117'));
 const api = new Function(rules + '\nreturn { missionWindow, missionOffer, missionLine, riddleLead, missionTakeWhy, missionItemWords, MISSION_KINDS, MISSION_LINES, ASKERS, MISSION_GEMS, MISSION_THINGS, MISSION_MAX };')();
 const JOBS = ['tailor', 'dyer', 'blacksmith', 'alchemist'];
 

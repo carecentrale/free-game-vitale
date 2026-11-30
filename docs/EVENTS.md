@@ -37,6 +37,8 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `castle_gift` | A child gives gems or blocks to a castle's restoration project (0.6.117, SPEC-050 part H) | The project, `gems` or `blocks`, and how many, for example `bridge gems 50` | "Gameplay records" |
 | `castle_step` | A restoration step is finished, on every device that sees it (0.6.117, SPEC-050 part H) | The project and the step, for example `hall 3` | "Gameplay records" |
 | `bag_binned` | A child throws away chosen things from the bag (0.6.119, SPEC-050 part I) | How many kinds of thing, for example `things 3` | "Gameplay records" |
+| `parent_request` | A child taps Ask a grown-up, with a grown-up signed in (0.6.120, SPEC-052) | The vendor only, for example `dyer` | "Gameplay records" |
+| `parent_answer` | The game receives a grown-up's answer (0.6.120, SPEC-052) | `yes` or `no` | "Gameplay records" |
 | `safety_reminder` | The Playing together card is shown, the first time a shared world would start on this device, and when OK is tapped (0.6.90, SPEC-039; approved by Nick 24 Nov 2026) | `shown` or `closed` | "Gameplay records" |
 | `dragon_landed` | A dragon lands to eat, at most once a minute (0.6.94, SPEC-033; approved by Nick 24 Nov 2026) | The dragon's kind and what it landed for: `tree`, `rest` or `fish` (0.6.95, SPEC-036), for example `wyvern fish` | "Gameplay records" |
 | `animal_fact` | A child taps a bird and its card opens, at most once a minute (0.6.98, SPEC-037; approved by Nick 24 Nov 2026) | The bird kind, the fact's number (or `none`) and the reading band, for example `penguin 41 band2` | "Gameplay records" |
@@ -83,6 +85,12 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 | Record | When | Fields | Privacy page row |
 |---|---|---|---|
 | `cloud_saves` | Every 30 seconds and when the page closes, while a parent is signed in with cloud save on; read on load; deleted on request | The parent account's id, the saved game, the time | "Parent sign-in and cloud save" |
+
+## 5c. Parent controls: tables `parent_settings` and `parent_requests` (parent signed in only, 0.6.120, SPEC-052)
+| Record | When | Fields | Privacy page row |
+|---|---|---|---|
+| `parent_settings` | Written by the parent portal when a signed-in grown-up saves their limits; read by a game signed in to the same account when it opens and every minute | The parent account's id, the limits and switches, the email choices, whether the Set up card was seen | "Parent limits and requests (since 0.6.120)" |
+| `parent_requests` | Made by a game signed in to the grown-up's account when the child taps Ask a grown-up; answered in the parent portal; marked done by the game | The parent account's id, the thing's id and name in game words, its gems, the answer and its time | "Parent limits and requests (since 0.6.120)" |
 
 ## 5b. Share the game: table `parent_shares` (parent signed in only, 0.6.88, SPEC-030)
 | Record | When | Fields | Privacy page row |

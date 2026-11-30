@@ -74,6 +74,6 @@ test('I5: choosing several shows the right total first, sells in one Yes, bins r
   assert.equal(api.chosenSale([{ give: [['stone', 6]], get: ['gem', 1] }]).total, 0, 'only what this merchant buys');
   assert.ok(api.isRare('quick_feet') && api.isRare('sky_iron') && !api.isRare('dirt'));
   assert.match(blockC, /if \(ids\.some\(isRare\) && !binAsk\) \{ binAsk = true;/);
-  assert.match(game, /lastSale = null;   \/\/ Take it back works until the child leaves the stall/);
+  assert.match(game, /lastSale = null; tradePanel\.gate = null;   \/\/ Take it back works until the child leaves the stall/);
   assert.match(game, /if \(!bagOpen\) \{ lastBin = null;/);
 });

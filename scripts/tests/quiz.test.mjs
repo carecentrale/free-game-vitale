@@ -443,7 +443,8 @@ test('the levels are kept in the saved game only: changing a level stores nothin
   // no new database table or access rule: the game names the same tables as before
   // (0.6.88: parent_shares, the parent's own "shared" mark for the share reward, SPEC-030; not used by the level code)
   // bird_facts (0.6.98, SPEC-037) is only read: the same facts for every player, nothing about a level is sent
-  assert.deepEqual([...new Set([...game.matchAll(/sb\.from\('(\w+)'\)/g)].map(m => m[1]))].sort(), ['bird_facts', 'cloud_saves', 'debug_log', 'game_errors', 'game_events', 'parent_shares']);
+  // parent_settings and parent_requests (0.6.120, SPEC-052): the grown-up's limits and requests, not used by the level code
+  assert.deepEqual([...new Set([...game.matchAll(/sb\.from\('(\w+)'\)/g)].map(m => m[1]))].sort(), ['bird_facts', 'cloud_saves', 'debug_log', 'game_errors', 'game_events', 'parent_requests', 'parent_settings', 'parent_shares']);
 });
 
 // ---- Maths by level (0.6.72, SPEC-004) ----
