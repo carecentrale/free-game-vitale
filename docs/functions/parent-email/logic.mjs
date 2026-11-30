@@ -24,6 +24,16 @@ const PROMO = /\b(sale|discount|offer|deal|buy now|upgrade|premium|subscribe now
 
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// The only address an email may go to: the parent's own sign-in address, and only once it is proven. Email-code sign-in proves
+// it (the code was sent to that address); Google or Facebook sign-in counts only when the provider says the address is
+// verified (Supabase then sets email_confirmed_at). Nobody can type an address for the emails: there is no such field.
+export function verifiedAddress(user) {
+  if (!user || user.is_anonymous || !user.email || !user.email_confirmed_at) return null;
+  return /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(user.email) ? user.email : null;
+}
+// The owner's switch (owner_text_settings 'parent_emails'): anything but 'on' stops every send
+export const emailsOn = value => String(value || '').trim() === 'on';
+
 // The unsubscribe page on the website for this parent and kind (u: user id, k: kind or 'all', t: the signed token)
 export const unsubPage = (u, k, t) => `${SITE}/unsubscribe.html?u=${encodeURIComponent(u)}&k=${encodeURIComponent(k)}&t=${encodeURIComponent(t)}`;
 // What the token signs (HMAC-SHA256 with a secret kept in the database's vault): one parent, one kind

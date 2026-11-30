@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEmail, checkEmail, FROM_ADDRESS, CONTACT_EMAIL, reportDue, reportLines, requestLines, unsubChange, unsubPage } from '../../docs/functions/parent-email/logic.mjs';
+import { buildEmail, checkEmail, FROM_ADDRESS, CONTACT_EMAIL, reportDue, reportLines, requestLines, unsubChange, unsubPage, verifiedAddress, emailsOn } from '../../docs/functions/parent-email/logic.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const privacy = fs.readFileSync(path.join(root, 'www/privacy.html'), 'utf8');
@@ -96,4 +96,21 @@ test('unsubscribe turns the right email off; the server, migration and page foll
   const page = fs.readFileSync(path.join(root, 'www/unsubscribe.html'), 'utf8');
   assert.match(page, /<meta name="robots" content="noindex">/);
   assert.match(page, /No sign-in needed/);
+});
+
+test('emails go only to a proven sign-in address, and the owner switch stops everything', () => {
+  assert.equal(verifiedAddress({ email: 'p@example.com', email_confirmed_at: '2026-11-30' }), 'p@example.com');
+  assert.equal(verifiedAddress({ email: 'p@example.com', email_confirmed_at: null }), null, 'not proven');
+  assert.equal(verifiedAddress({ email: 'p@example.com', email_confirmed_at: '2026-11-30', is_anonymous: true }), null);
+  assert.equal(verifiedAddress({ email: '', email_confirmed_at: '2026-11-30' }), null);
+  assert.equal(verifiedAddress(null), null);
+  assert.ok(emailsOn('on')); assert.ok(!emailsOn('paused')); assert.ok(!emailsOn('')); assert.ok(!emailsOn(undefined));
+  const fn = fs.readFileSync(path.join(root, 'docs/functions/parent-email/index.ts'), 'utf8');
+  assert.match(fn, /if \(!allOn\) return json\(\{ ok: true, paused: true/);
+  assert.match(fn, /return verifiedAddress\(data\?\.user\)/);
+  const sql = fs.readFileSync(path.join(root, 'docs/migrations/0028_parent_emails.sql'), 'utf8');
+  assert.match(sql, /check \(key <> 'parent_emails' or value in \('on', 'paused'\)\)/);
+  const admin = fs.readFileSync(path.join(root, 'build/admin.html'), 'utf8');
+  assert.match(admin, /\$\('parentEmailCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
+  assert.doesNotMatch(admin, /<input[^>]*(email_to|parentEmailAddress)/, 'no field to type an address for the emails');
 });

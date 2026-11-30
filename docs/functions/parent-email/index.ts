@@ -8,10 +8,13 @@
 //
 // POST {action:'run'} with header x-cron-secret: sends request notes for waiting requests of the last day, and the reports
 //   that are due now. At most 100 emails in one run (Resend's free plan: 100 a day).
+// POST {action:'test'} with the owner's sign-in: a sample report to the owner's own address.
 // POST ?u=<user>&k=<report|request|all>&t=<token>   one-click unsubscribe (List-Unsubscribe-Post), or the website's
 //   unsubscribe page (www/unsubscribe.html). Turns that email off in parent_settings at once. Needs no sign-in.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { buildEmail, checkEmail, unsubPage, tokenText, unsubChange, reportDue, reportLines, requestLines, SITE } from './logic.mjs';
+import { buildEmail, checkEmail, unsubPage, tokenText, unsubChange, reportDue, reportLines, requestLines, verifiedAddress, emailsOn, SITE } from './logic.mjs';
+
+const OWNER = 'yammay@gmail.com';   // the owner's sign-in account: may send itself a test email; never shown in an email
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const FN_URL = url + '/functions/v1/parent-email';
@@ -41,8 +44,24 @@ async function unsubscribe(u: string, k: string, t: string) {
 
 async function parentAddress(u: string) {
   const { data } = await db.auth.admin.getUserById(u);
-  const e = data?.user?.email;
-  return e && data?.user?.email_confirmed_at ? e : null;
+  return verifiedAddress(data?.user);
+}
+
+// The owner's test: a sample report to the owner's own verified address (not logged, no settings needed). Works while paused.
+async function testEmail(req: Request) {
+  const { data } = await db.auth.getUser((req.headers.get('authorization') || '').replace(/^Bearer /, ''));
+  if (data?.user?.email !== OWNER) return json({ error: 'owner_only' }, 403);
+  const to = verifiedAddress(data.user);
+  const { address } = await ownerSettings();
+  const t = await sign(data.user.id, 'report');
+  const mail = buildEmail({ kind: 'report', to, period: 'weekly', address, lines: ['This is a test of the parent report email.', ...reportLines(null, 0, 'weekly').slice(1)],
+    pageUrl: unsubPage(data.user.id, 'report', t), oneClickUrl: `${FN_URL}?u=${data.user.id}&k=report&t=${t}` });
+  const problems = checkEmail(mail, { kind: 'report', consent: { email_reports: 'weekly' }, toIsParent: !!to });
+  if (problems.length) return json({ error: 'checks', problems });
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST',
+    headers: { authorization: 'Bearer ' + Deno.env.get('RESEND_API_KEY'), 'content-type': 'application/json' },
+    body: JSON.stringify({ from: mail.from, to: [mail.to], reply_to: mail.reply_to, subject: 'Test: ' + mail.subject, text: mail.text, html: mail.html, headers: mail.headers }) });
+  return r.ok ? json({ ok: true }) : json({ error: 'resend', status: r.status });
 }
 
 async function send(u: string, kind: 'report' | 'request', key: string, lines: string[], consent: Record<string, unknown>, address: string, period = 'weekly') {
@@ -64,9 +83,15 @@ async function send(u: string, kind: 'report' | 'request', key: string, lines: s
   return true;
 }
 
+async function ownerSettings() {
+  const { data } = await db.from('owner_text_settings').select('key,value').in('key', ['mail_address', 'parent_emails']);
+  const m = new Map((data || []).map(r => [r.key, r.value]));
+  return { address: String(m.get('mail_address') || '').trim(), on: emailsOn(m.get('parent_emails')) };
+}
+
 async function run() {
-  const { data: addr } = await db.from('owner_text_settings').select('value').eq('key', 'mail_address').maybeSingle();
-  const address = (addr?.value || '').trim();
+  const { address, on: allOn } = await ownerSettings();
+  if (!allOn) return json({ ok: true, paused: true, sent: 0 });   // the owner paused all parent emails
   let sent = 0;
   // request notes: waiting requests of the last day, for parents who turned them on
   const { data: on } = await db.from('parent_settings').select('*').or('email_requests.eq.true,email_reports.neq.off');
@@ -99,6 +124,10 @@ Deno.serve(async req => {
   const q = new URL(req.url).searchParams;
   try {
     if (q.get('u') !== null) return await unsubscribe(q.get('u') || '', q.get('k') || '', q.get('t') || '');
+    if (req.headers.get('authorization') && !req.headers.get('x-cron-secret')) {
+      let body: Record<string, unknown> = {}; try { body = await req.json(); } catch (_e) { /* none */ }
+      if (body.action === 'test') return await testEmail(req);
+    }
     const cron = req.headers.get('x-cron-secret') || '';
     if (cron.length < 32 || cron.length > 128) return json({ error: 'not allowed' }, 403);
     const { data } = await db.rpc('parent_email_cron_ok', { p: cron });
