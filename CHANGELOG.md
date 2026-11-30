@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.122: the way to a trading post (SPEC-051)
+- Castle notice board: each nearby road post has **Show the way**. The mission arrow at the edge of the screen (and the map) then points to that post, and goes away within 10 blocks of it. Kept with the saved game (`tr.goal`). Hidden huts keep only their riddle (no arrow), so they stay a find.
+- New record `post_arrow` (in docs/EVENTS.md, Gameplay records row; no privacy page change).
+- Checked: syntax check, fast tests (new checks in `scripts/tests/trading.test.mjs`), a page load in a test browser. Not checked: played on a device.
+
 ## 0.6.121: trading posts and the Keeper's chest (SPEC-051, SPEC-054, EPIC-1)
 - **Trading posts** placed from the world's seed: one beside the middle of most castle roads (about 85 in 100) and hidden huts in some wild squares (about 3 in 10 squares of 640 blocks). Each has a keeper (a hooded wanderer at huts), a notice board and the Keeper's chest. A first visit is a record and a note.
 - The keeper's panel: **Smart trader lesson** (first time, 3 questions), **Buy and swap** (the shelf of the post plus linked worlds, with "Usually N gems", Buy or Offer this swap, Yes or No; a swap costs 1 gem), **My items** (put up for gems or a swap, at most 5, fairness line when far from the usual value, Take back; starter tools and things worth 1,000 gems or more stay), **My games** (send things to the family's other games, never gems), **Requests** and **Keeper's chest**. Outside a shared world it shows How trading works.

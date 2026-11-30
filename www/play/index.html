@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.121 (3D)</title>
+<title>Adventurers of Drenerics v0.6.122 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -3346,6 +3346,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.122', title: 'The way to a trading post', items: [
+    'On a castle notice board, tap Show the way next to a trading post: an arrow at the edge of the screen leads you there.',
+  ] },
   { v: '0.6.121', title: 'Trading posts', items: [
     'Trading posts stand beside the castle roads, and hidden huts wait out in the wild. Tap the keeper to buy, swap and put things up for your friends in a shared world.',
     'The Keeper\'s chest is the same at every post: things that come back, keeper rewards and things you bought with a full bag wait there, and it keeps 30 things safe.',
@@ -9819,6 +9822,7 @@ function missionTargets() {
     if (m.kind === 'deliver' && m.at) out.push(m.at);
     else if (missionShows(m) && m.at) out.push(m.at);
   }
+  if (typeof postGoal !== 'undefined' && postGoal) out.push([postGoal.x, postGoal.z]);   // a trading post chosen on a castle board (0.6.122, SPEC-051)
   return out;
 }
 function missionArrow() {
@@ -10106,6 +10110,8 @@ function openBoard(b) {
   el.id = 'tradePanel';
   tradePanel = { board: true, m: b, c: b.c, el, proj: null, ask: null };
   el.addEventListener('click', e => {
+    const tp = e.target.closest('[data-tpost]');
+    if (tp) { sfx('tap'); return renderBoard(followPost(tradePanel.c, +tp.dataset.tpost)); }   // the arrow to a trading post
     const P = tradePanel, pj = e.target.closest('[data-rp]'), gv = e.target.closest('[data-rg]'), y = e.target.closest('[data-vyes]'), n = e.target.closest('[data-vno]');
     if (pj) { P.proj = pj.dataset.rp || null; P.ask = null; sfx('tap'); return renderBoard(); }
     if (gv) {
@@ -10408,7 +10414,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.121';
+const VERSION = '0.6.122';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11646,6 +11652,20 @@ const tradable = id => (gearOf(id) ? !['g1', 'g2'].includes(id) : ITEMS[id] && I
 // The posts near the child (worked out from the seed, the same on every device)
 const postHash = t => mhash(seed + ':' + t);
 const roadPostSpot = new Map();   // road key -> [x, z] beside the middle of the road
+function postSpot(e) {
+  let at = roadPostSpot.get(e.key);
+  if (!at) { const S = roadPlan(e); if (S.n < 3) return null; const k = Math.floor(S.n / 2), dx = S.x[k + 1] - S.x[k], dz = S.z[k + 1] - S.z[k], L = Math.hypot(dx, dz) || 1; at = [S.x[k] - dz / L * 6, S.z[k] + dx / L * 6]; roadPostSpot.set(e.key, at); }
+  return at;
+}
+// The arrow to a road post chosen on a castle notice board (the mission arrow shows it); it goes when the post is reached
+var postGoal = null;
+function followPost(c, i) {
+  const p = postsForBoard(c).road[i], e = p && castleNetwork().edges.find(x => x.key === p.key), at = e && postSpot(e);
+  if (!at) return 'That road is not ready yet.';
+  postGoal = { id: p.id, x: at[0], z: at[1], name: p.name };
+  logOnce('post_arrow', p.kind, 10000);
+  return 'Follow the arrow to the ' + p.name + '!';
+}
 function postsNear(r = 130) {
   const out = [], h = postHash;
   if (castlesOn()) for (const e of castleNetwork().edges) {
@@ -11653,8 +11673,8 @@ function postsNear(r = 130) {
     if (px < x0 - r || px > x1 + r || pz < z0 - r || pz > z1 + r) continue;   // the road is far away: no need to plan it
     const p = roadPostAt(e.key, h);
     if (!p) continue;
-    let at = roadPostSpot.get(e.key);
-    if (!at) { const S = roadPlan(e); if (S.n < 3) continue; const k = Math.floor(S.n / 2), dx = S.x[k + 1] - S.x[k], dz = S.z[k + 1] - S.z[k], L = Math.hypot(dx, dz) || 1; at = [S.x[k] - dz / L * 6, S.z[k] + dx / L * 6]; roadPostSpot.set(e.key, at); }
+    const at = postSpot(e);
+    if (!at) continue;
     p.x = at[0]; p.z = at[1];
     if (Math.hypot(p.x - px, p.z - pz) < r) out.push(p);
   }
@@ -11665,7 +11685,7 @@ function postsNear(r = 130) {
 // Every road post of the world, nearest first (for the castle notice board), and one hidden hut with its riddle
 function postsForBoard(c) {
   const [mx, mz] = castleMid(c), h = postHash, out = [];
-  for (const e of castleNetwork().edges) { const p = roadPostAt(e.key, h); if (!p) continue; const a = gateOut(e.from), b = gateOut(e.to); p.x = (a[0] + b[0]) / 2; p.z = (a[1] + b[1]) / 2; p.d = Math.hypot(p.x - mx, p.z - mz); out.push(p); }
+  for (const e of castleNetwork().edges) { const p = roadPostAt(e.key, h); if (!p) continue; p.key = e.key; const a = gateOut(e.from), b = gateOut(e.to); p.x = (a[0] + b[0]) / 2; p.z = (a[1] + b[1]) / 2; p.d = Math.hypot(p.x - mx, p.z - mz); out.push(p); }
   out.sort((a, b) => a.d - b.d);
   let hut = null;
   for (let r = 0; r < 4 && !hut; r++) for (let i = -r; i <= r && !hut; i++) for (let j = -r; j <= r && !hut; j++) { const p = wildPostAt(Math.floor(mx / POST_WILD_CELL) + i, Math.floor(mz / POST_WILD_CELL) + j, h); if (p && inPlay(p.x, p.z)) hut = p; }
@@ -11706,6 +11726,7 @@ function updatePosts(dt) {
     }
     keep.add(p.id);
     o.chest.material.emissiveIntensity = chestWaiting > 0 ? 0.6 : 0;   // the chest glows when something waits
+    if (postGoal && postGoal.id === p.id && Math.hypot(p.x - px, p.z - pz) < 10) { postGoal = null; addNote('You are at the ' + p.name + '!'); }
     if (!postsSeen.has(p.id) && Math.hypot(p.x - px, p.z - pz) < 10) { postsSeen.add(p.id); addNote('You found the ' + p.name + '!'); logEvent('post_visited', p.kind); saveGame(); }
   }
   for (const [k, o] of postObjs) if (!keep.has(k)) { dropGroup(o.group); postObjs.delete(k); }
@@ -11939,9 +11960,9 @@ async function keeperHandOver(key) {
   return 'This is for you: my ' + name.toLowerCase() + '!' + (toy === 'elephant' || toy === 'bear' ? ' Wear it from My looks.' : '');
 }
 function keeperMagicHit() { for (const r of keeperReqs) if (r.kind === 'magic' && (r.hits || 0) < 3) { r.hits = (r.hits || 0) + 1; if (r.hits === 3) addNote('Your magic is ready to show the keeper!'); } }
-const tradeSave = () => ({ g: tradeGame, seen: [...postsSeen].slice(-500), toys: [...toysGot], kr: keeperReqs.map(r => ({ ...r, r: r.r ? { i: r.r.i } : null })), kd: keeperDone, lesson: lessonDone });
+const tradeSave = () => ({ goal: postGoal, g: tradeGame, seen: [...postsSeen].slice(-500), toys: [...toysGot], kr: keeperReqs.map(r => ({ ...r, r: r.r ? { i: r.r.i } : null })), kd: keeperDone, lesson: lessonDone });
 function tradeLoad(t) {
-  tradeGame = null; postsSeen = new Set(); toysGot = new Set(); keeperReqs = []; keeperDone = []; lessonDone = false;
+  tradeGame = null; postsSeen = new Set(); toysGot = new Set(); keeperReqs = []; keeperDone = []; lessonDone = false; postGoal = null;
   if (!t || typeof t !== 'object') return;
   if (t.g && typeof t.g.id === 'string' && typeof t.g.secret === 'string') tradeGame = { id: t.g.id, secret: t.g.secret };
   postsSeen = new Set(Array.isArray(t.seen) ? t.seen.filter(s => typeof s === 'string') : []);
@@ -11949,12 +11970,13 @@ function tradeLoad(t) {
   keeperReqs = Array.isArray(t.kr) ? t.kr.filter(r => r && typeof r.key === 'string' && ['bring', 'learn', 'magic'].includes(r.kind)).slice(0, MISSION_MAX) : [];
   keeperDone = Array.isArray(t.kd) ? t.kd.filter(k => typeof k === 'string').slice(-60) : [];
   lessonDone = !!t.lesson;
+  postGoal = t.goal && typeof t.goal.id === 'string' && Number.isFinite(t.goal.x) && Number.isFinite(t.goal.z) ? { id: t.goal.id, x: t.goal.x, z: t.goal.z, name: String(t.goal.name || 'trading post').slice(0, 40) } : null;
 }
 // The castle notice board's trading part: the nearest road posts, one hidden hut's riddle, and the chest
 function boardTradeHtml(c) {
   if (!castlesOn()) return '';
   const B = postsForBoard(c), dir = p => { const [mx, mz] = castleMid(c), a = Math.atan2(p.x - mx, p.z - mz); return ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west'][Math.round(((a / (Math.PI / 4)) % 8 + 8) % 8) % 8]; };
-  return '<div style="margin:8px 0;text-align:left"><b>Trading posts</b>' + B.road.map(p => `<div class="trow"><span>${esc(p.name)}, along the road to the ${dir(p)}${postsSeen.has(p.id) ? '' : '. Not explored yet'}</span></div>`).join('') +
+  return '<div style="margin:8px 0;text-align:left"><b>Trading posts</b>' + B.road.map((p, i) => `<div class="trow" data-tpost="${i}" role="button" style="cursor:pointer"><span>${esc(p.name)}, along the road to the ${dir(p)}${postsSeen.has(p.id) ? '' : '. Not explored yet'}</span><button class="tbuy" data-tpost="${i}" style="min-width:0;padding:0 10px;font-size:14px">${postGoal && postGoal.id === p.id ? 'Arrow on' : 'Show the way'}</button></div>`).join('') +
     (B.hut ? `<div class="trow"><span>A hidden hut: "${esc(HUT_HINTS[BIOMES[biomeIndexAt(Math.floor(B.hut.x), Math.floor(B.hut.z))].name] || 'Somewhere in the wild')}"${postsSeen.has(B.hut.id) ? ' (you found it!)' : ''}</span></div>` : '') +
     (chestWaiting ? '<div class="qmsg">Something is waiting for you in your Keeper\'s chest.</div>' : '') + '</div>';
 }
@@ -13270,7 +13292,7 @@ window.gameTest = {
     state: (cid, p) => ({ ...restoreOf(cid, p) }), mine: () => JSON.parse(JSON.stringify(restoreMine)), need: restoreNeed, list: restoreList, from: restoreFrom, onGive, get badge() { return restoreBadge; },
     world: () => encodeWorld().rest || null, draw: () => { const c = towerNearStart(); const L = { group: new THREE.Group() }; drawRestore(c, L); return L.rest.children.length; }, hall: m => hallOffers(m) },
   // SPEC-050 D and G (0.6.115, 0.6.116): looks, dyes and the Tailor, for the tests
-  trading: { near: r => postsNear(r), board: c => boardTradeHtml(c), offers: p => keeperOffers(p), save: () => tradeSave(), load: tradeLoad, open: id => { const o = typeof id === 'object' ? id : postObjs.get(id); if (o) openPost(o, '', true); return !!tradePanel; }, close: () => closeTrade(), html: () => tradePanel && tradePanel.post ? tradePanel.el.innerHTML : '' },
+  trading: { follow: i => { const c = castleNetwork().nodes[0]; return c ? [boardTradeHtml(c).includes('Show the way'), followPost(c, i), postGoal, missionTargets().length] : null; }, near: r => postsNear(r), board: c => boardTradeHtml(c), offers: p => keeperOffers(p), save: () => tradeSave(), load: tradeLoad, open: id => { const o = typeof id === 'object' ? id : postObjs.get(id); if (o) openPost(o, '', true); return !!tradePanel; }, close: () => closeTrade(), html: () => tradePanel && tradePanel.post ? tradePanel.el.innerHTML : '' },
   looks: { set: setLook, state: () => JSON.parse(JSON.stringify(lookSave())), meta: () => lookMeta(), fromMeta: lookFromMeta, load: lookLoad,
     buyDye: id => dyerBuy(null, { id, price: dyeUsual(id), name: DYES[id].name }), buyLook: id => tailorBuy(null, { id, price: tailorUsual(id), name: TAILOR_ITEMS[id].name }),
     locked: id => tailorLocked(id, looksOwned), acc: () => (avatar.userData.acc || []).length, pets: () => [...pets.keys()], updatePets, hairShown: () => { const out = []; avatar.traverse(o => { if (o.userData.style && o.visible) out.push(o.userData.style); }); return [...new Set(out)]; },

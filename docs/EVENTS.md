@@ -59,6 +59,7 @@ Since 23 Nov 2026 the "Gameplay records" row on the privacy page describes these
 | `chest_take` | A child takes something out of the Keeper's chest (0.6.121, SPEC-054) | Why it was there, for example `listing_expired` | "Gameplay records" |
 | `keeper_request` | A child takes a keeper's request | `bring`, `learn` or `magic` | "Gameplay records" |
 | `toy_found` | A keeper gives a toy | The toy, for example `kite` | "Gameplay records" |
+| `post_arrow` | A child taps Show the way to a trading post on a castle board (0.6.122, SPEC-051) | `road` | "Gameplay records" |
 
 ## 2. Error reports: table `game_errors`
 | Record | When | Fields | Privacy page row |
