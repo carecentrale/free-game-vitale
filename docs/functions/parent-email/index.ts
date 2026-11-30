@@ -111,7 +111,7 @@ async function run() {
     const key = reportDue(s.email_reports);
     if (!key) continue;
     const { data: cs } = await db.from('cloud_saves').select('save').eq('user_id', s.user_id).maybeSingle();
-    let save = null; try { save = cs?.save ? JSON.parse(cs.save) : null; } catch (_e) { /* no save */ }
+    let save = null; try { save = typeof cs?.save === 'string' ? JSON.parse(cs.save) : (cs?.save || null); } catch (_e) { /* no save */ }
     const { count } = await db.from('parent_requests').select('id', { count: 'exact', head: true }).eq('user_id', s.user_id).eq('status', 'waiting');
     if (await send(s.user_id, 'report', key, reportLines(save, count || 0, s.email_reports), s, address, s.email_reports)) sent++;
   }

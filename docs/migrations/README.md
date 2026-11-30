@@ -38,8 +38,9 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 27 | 0025_market_prices.sql | 0025_market_prices | 29 Nov 2026 (Nick: "push everything", and his standing yes for EPIC-1). Checked after: the nightly job is scheduled, the detail parser reads earned and spent, anon can read market_settings but not write it, and cannot read the snapshots |
 | 28 | 0026_parent_controls.sql | 0026_parent_controls | 29 Nov 2026 at 19:48 (Nick: "push and approved", then "go"). Checked after: row-level security on both tables, anon can read neither, the daily tidy job is scheduled |
 | 29 | 0027_trading.sql | 0027_trading | 29 Nov 2026 at about 19:58 (Nick: "do spec 51 and 54 all push and approvals go ahead"). Checked after: the live list shows 0027_trading; every trade table has row-level security on with no direct access |
+| 30 | 0028_parent_emails.sql | 0028_parent_emails | 30 Nov 2026 at about 11:46 (Nick: "yeh sure. and apply the data base change"). Checked after: the live list shows 0028_parent_emails; parent_email_log has row-level security with no access; switch parent_emails is 'on'; 2 vault secrets; 2 schedules. Function parent-email deployed (version 1, verify_jwt off): a scheduled run answered ok with 0 sent, and a fake unsubscribe link was refused |
 
-**Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database. `0028_parent_emails.sql` (emails to parents, waits for Nick's yes).
+**Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.
 Keep the order of the table, not of the file names.
