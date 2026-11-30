@@ -90,6 +90,8 @@ async function load() {
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
   loadActivity().then(() => loadFamilyTrades()).catch(e => { $('activityBody').textContent = 'Not available: ' + e.message; });   // SPEC-052, SPEC-051
   $('tradingCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Trading: the owner's account only (SPEC-051)
+  $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
+  if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
 
@@ -968,6 +970,31 @@ async function loadFamilyTrades() {
     loadFamilyTrades();
   };
 }
+// ---- Parent emails, owner's card (30 Nov 2026): the switch for all parent emails, a test, and how many went out ----
+let peOn = true;
+async function loadParentEmails() {
+  const [st, ct] = await Promise.all([sb.from('owner_text_settings').select('value').eq('key', 'parent_emails').maybeSingle(), sb.rpc('parent_email_counts', { p_days: 14 })]);
+  if (st.error || !st.data) { $('peState').textContent = 'Not set up in the database yet (migration 0028).'; return; }
+  peOn = st.data.value === 'on';
+  $('peState').textContent = peOn ? 'Parent emails: ON' : 'Parent emails: PAUSED (nothing is sent)';
+  $('peToggle').textContent = peOn ? 'Pause all parent emails' : 'Resume parent emails';
+  const rows = ct.data || [];
+  $('peCounts').textContent = rows.length ? 'Sent in the last 14 days: ' + rows.map(r => r.day + ' ' + r.kind + ' ' + r.sent).join(', ') : 'No parent emails sent in the last 14 days.';
+}
+document.addEventListener('click', async e => {
+  if (e.target.id === 'peToggle') {
+    if (peOn && !confirm('Pause every parent email, for everyone, until you resume?')) return;
+    const { error } = await sb.from('owner_text_settings').update({ value: peOn ? 'paused' : 'on', updated_at: new Date().toISOString() }).eq('key', 'parent_emails');
+    $('peMsg').textContent = error ? 'Not saved: ' + error.message : (peOn ? 'Paused.' : 'Resumed.');
+    loadParentEmails();
+  } else if (e.target.id === 'peTest') {
+    const { data: { session } } = await sb.auth.getSession();
+    $('peMsg').textContent = 'Sending...';
+    const r = await fetch(SUPABASE_URL + '/functions/v1/parent-email', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'test' }) });
+    const d = await r.json().catch(() => ({}));
+    $('peMsg').textContent = d.ok ? 'Sent to your sign-in address. Check your inbox (and spam).' : 'Not sent: ' + (d.problems ? d.problems.join('; ') : d.error || r.status);
+  }
+});
 // ---- Activity, limits and reports (0.6.120, SPEC-052): for every signed-in grown-up, about their own child's game ----
 // Everything comes from the grown-up's own cloud save (its gem ledger: 90 days kept) and their own rows in
 // parent_settings and parent_requests (migration 0026). Nothing new is recorded about the child.
@@ -1003,7 +1030,7 @@ async function loadActivity() {
     sb.from('parent_requests').select('id,kind,what,label,gems,status,created_at').order('id', { ascending: false }).limit(50),
   ]);
   let save = null; try { save = cs.data ? JSON.parse(cs.data.save) : null; } catch (e) {}
-  parentState = { uid, save, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [] };
+  parentState = { uid, email: session.user.email || '', save, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [] };
   renderActivity();
 }
 function renderActivity() {
@@ -1044,8 +1071,8 @@ function limitsFields(S) {
     psSel('ask_all', [['false', 'Off'], ['true', 'On']], S.ask_all, 'Ask me for every purchase') +
     psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email reports') +
     psSel('email_requests', [['false', 'Off'], ['true', 'On']], S.email_requests, 'Email me when a request is waiting') +
-    psSel('email_limits', [['false', 'Off'], ['true', 'On']], S.email_limits, 'Email me when a limit is reached') + '</div>' +
-    '<div class="muted" style="margin-top:6px">Emails are not sent yet: they start once the game\'s mail service is chosen. Your choice is kept. Playing together and Power-ups stay in the game\'s parent area.</div>';
+    psSel('email_limits', [['false', 'Off'], ['true', 'On']], S.email_limits, 'Email me when a limit is reached (coming later)') + '</div>' +
+    '<div class="muted" style="margin-top:6px">Emails go only to your verified sign-in address' + (parentState && parentState.email ? ' (' + esc(parentState.email) + ')' : '') + ', from reports@send.dreneric.com: reports at 6 pm (Toronto time), weekly on Sundays, monthly on the last day; request notes within 15 minutes. Every email has an unsubscribe link. Playing together and Power-ups stay in the game\'s parent area.</div>';
 }
 function limitsHtml() {
   return `<div class="card" style="margin-top:10px"><b>Limits</b><div class="muted">Earning gems is never limited. A yes to a request is for that request only. Changes reach the game within a minute while it is online.</div>${limitsFields(parentState.settings)}<div class="row" style="margin-top:8px"><button data-psave="1">Save</button><span id="psMsg" class="muted"></span></div></div>`;
@@ -1342,6 +1369,17 @@ $('activityBody').addEventListener('click', async e => {
     </div>
     <div class="muted">The gems a game gets, once, when a grown-up taps Share the game in the parent area or on this page (1 to 5000, it starts at 500). With the reward off, the buttons still share but say nothing about gems. Games pick up a change the next time they open. Only the owner's account can change it. It holds nothing about any player.</div>
     <div id="shareSetMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card hide" id="parentEmailCard">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Parent emails (owner only)</b>
+      <span class="row"><button class="secondary" id="peToggle">Pause all parent emails</button><button class="secondary" id="peTest">Send me a test report</button></span>
+    </div>
+    <div class="muted">Reports and request notes to parents who turned them on, from reports@send.dreneric.com (Resend, 100 a day on the free plan). Pause stops every email at once, for everyone, until you resume; unsubscribe links keep working. They show the mailing address saved below.</div>
+    <div id="peState" style="margin-top:8px;font-weight:600"></div>
+    <div id="peCounts" class="muted" style="margin-top:6px"></div>
+    <div id="peMsg" class="muted" style="margin-top:6px"></div>
   </div>
 
   <div class="card">
