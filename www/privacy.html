@@ -36,7 +36,7 @@
 <main id="main" class="page">
 
   <h1>Privacy Policy</h1>
-  <div class="muted">Adventurers of Drenerics. Developer: Adventurers of Drenerics. Last updated: 29 November 2026 (trading posts and the Keeper's chest added, version 0.6.121; parent limits, requests and the 90-day keep period for gem records added, version 0.6.120; the gems record and its count-only summary added, version 0.6.109; the website moved to dreneric.com and our contact address is now drenerics@gmail.com. Before: 25 November 2026, Delete my data in the game and on this website; reports, stopping multiplayer and the Playing together choice added; sign-in with Google only. Before: 23 November 2026, gameplay records described by kind; error reports, your character in a shared world, Google Play, sharing the game, teachers who ask to hear from us, and Gmail added; bird facts written by AI, with Anthropic as a service provider for game content)</div>
+  <div class="muted">Adventurers of Drenerics. Developer: Adventurers of Drenerics. Last updated: 30 November 2026 (service providers described by kind, with the current list on their own page; emails to parents added; trading posts and the Keeper's chest added, version 0.6.121; parent limits, requests and the 90-day keep period for gem records added, version 0.6.120; the gems record and its count-only summary added, version 0.6.109; the website moved to dreneric.com and our contact address is now drenerics@gmail.com. Before: 25 November 2026, Delete my data in the game and on this website; reports, stopping multiplayer and the Playing together choice added; sign-in with Google only. Before: 23 November 2026, gameplay records described by kind; error reports, your character in a shared world, Google Play, sharing the game, teachers who ask to hear from us, and Gmail added; bird facts written by AI, with Anthropic as a service provider for game content)</div>
 
   <p>Adventurers of Drenerics is a block-building adventure game made by a small family project, for children and their families. It is available in a web browser now and is planned for Android and other app stores. This policy explains what information the game collects, why, who can see it, how long we keep it, and how to ask us to delete it.</p>
 
@@ -74,7 +74,7 @@
     <tr><td>Bird facts (since 0.6.98)</td><td data-label="What it is">The game downloads fun facts about birds from our database: the same facts, in the same five reading versions, for every player. The download says nothing about the player. Which facts a child has seen stays on the device. The facts are written by AI on our server; nothing about any child or player is sent to the AI. When a device has no downloaded fact for a bird, the game shows one of the facts that come with it, and nothing is asked of the server</td><td data-label="Why we collect it">So a child who taps a bird can read something true and new</td><td data-label="Where it is stored">The facts: our database (Supabase). Facts seen: the device only</td><td data-label="Who can see it">Nobody: nothing about a player is collected. A tap on a fact's flag is a report (see Reports)</td></tr>
     <tr><td>Trading posts and the Keeper's chest (since 0.6.121)</td><td data-label="What it is">For each saved game that trades: a random secret made on the device (we keep only its hash), the game's name (made by the game, never typed), its world code and a random code made on the device so a family's games can send things to each other. What it puts up, buys, swaps, sends to its other games or keeps in the Keeper's chest, in game words (the thing, how many, its level), with gems and times. Other players see only the game's made-up name and what is on a shelf. Nothing typed, no chat</td><td data-label="Why we collect it">So children can trade safely: nothing is doubled or lost, big trades wait for a grown-up, and a trade can be checked and put right</td><td data-label="Where it is stored">Our database. Trades are deleted after 90 days</td><td data-label="Who can see it">The child's grown-up (in the parent portal), our team, to run the service.</td></tr>
     <tr><td>Parent limits and requests (since 0.6.120)</td><td data-label="What it is">The choices a signed-in parent makes in the parent portal (daily and monthly gem limits, Ask me for every purchase, big trades, Trading, report emails), and each "Ask a grown-up" request from the game: the thing's name in game words, its gems, and whether the parent said yes or no. Reports use the gem and trade records we already keep; nothing new is collected about your child. If you ask for report emails, we send them to your sign-in email only (emails are not sent yet)</td><td data-label="Why we collect it">So a parent can set limits and approve purchases</td><td data-label="Where it is stored">Our database, with the parent's account</td><td data-label="Who can see it">The signed-in parent only. Our team, to run the service.</td></tr>
-    <tr><td>Parent sign-in and cloud save</td><td data-label="What it is">A parent's sign-in email (or Google or Facebook account identifier) and the parent's cloud save</td><td data-label="Why we collect it">So a parent can sign in, see stats and load the game on another device</td><td data-label="Where it is stored">Our database and the sign-in provider the parent chose</td><td data-label="Who can see it">The signed-in parent. Our team, to run the service.</td></tr>
+    <tr><td>Parent sign-in and cloud save</td><td data-label="What it is">A parent's sign-in email (or Google or Facebook account identifier) and the parent's cloud save</td><td data-label="Why we collect it">So a parent can sign in, see stats and load the game on another device, and get the <a href="#emails">emails</a> they turn on</td><td data-label="Where it is stored">Our database and the sign-in provider the parent chose</td><td data-label="Who can see it">The signed-in parent. Our team, to run the service.</td></tr>
     <tr><td>Share the game (since 0.6.88)</td><td data-label="What it is">When a signed-in parent taps Share the game on the parent portal: a mark on the parent's account that it was shared, with the date. In the saved game: a mark that the thank-you gems were given. Nothing about who the link was sent to, or whether it was sent or opened, and nothing is typed</td><td data-label="Why we collect it">So the thank-you gems are given only once to each saved game</td><td data-label="Where it is stored">Our database (the parent's account), and the saved game on the device (in the cloud save if a parent turns it on)</td><td data-label="Who can see it">Nobody else. Deleted with the parent's account</td></tr>
   </table></div>
 
@@ -91,17 +91,36 @@
     <li>We do not ask children to share photos, contacts, location or microphone or camera access.</li>
   </ul>
 
-  <h2>Service providers</h2>
+  <h2 id="providers">Service providers</h2>
+  <p>We use a small number of companies to run the game for us. We describe them here by what they do. The companies we use today, and what each one receives, are listed on our <a href="/providers.html">Service providers page</a>. We update that list before we start using a new company.</p>
+  <div class="tablewrap"><table class="stack">
+    <thead><tr><th>Kind of provider</th><th>What it does for us</th><th>What it may receive</th></tr></thead>
+    <tbody>
+    <tr><td>Hosting and delivery</td><td data-label="What it does for us">Hosts the website and the game, and delivers the code libraries the game loads</td><td data-label="What it may receive">The normal request details any website receives (such as the network address and browser type)</td></tr>
+    <tr><td>Database and server</td><td data-label="What it does for us">Stores the records described above and runs our server functions</td><td data-label="What it may receive">The records described above</td></tr>
+    <tr><td>Sign-in</td><td data-label="What it does for us">Lets a parent sign in with email, Google or Facebook, only if the parent chooses</td><td data-label="What it may receive">The parent's sign-in details. Never a child's</td></tr>
+    <tr><td>App stores</td><td data-label="What it does for us">Deliver the app, and tell the app when a newer version is available</td><td data-label="What it may receive">The store's own details for the download. The game sends nothing about the player</td></tr>
+    <tr><td>Email delivery</td><td data-label="What it does for us">Sends the emails described below to parents who turn them on, and to teachers who ask to hear from us</td><td data-label="What it may receive">The adult's email address and the email itself. Never a child's details beyond game words, counts and dates</td></tr>
+    <tr><td>AI writing tools</td><td data-label="What it does for us">Write and check text for the game (such as the bird facts), only when our server asks</td><td data-label="What it may receive">Only our writing rules and game words. Nothing about any child, player, parent, device or game</td></tr>
+    </tbody>
+  </table></div>
+  <p>Every provider we use must:</p>
   <ul>
-    <li><b>Vercel</b>: hosts the game and the website.</li>
-    <li><b>Supabase</b>: stores the records described above.</li>
-    <li><b>Google Play</b>: the Android app asks Google Play whether a newer version of the game is available, when the game opens and when it comes back on screen. Nothing about the player is sent by the game with that question. Governed by Google's own privacy policy.</li>
-    <li><b>Gmail (Google)</b>: sends the 6-digit code and, later, news emails to teachers who ask to hear from us on the For teachers page, from our address drenerics@gmail.com. Governed by Google's own privacy policy. Never used for children.</li>
-    <li><b>Anthropic</b>: its AI system (Claude) writes and checks the fun facts about birds, when our server asks it to. We send it only the kind of bird, the part of the world, our writing rules and facts already written. Nothing about any child, player, device or game is sent, and nothing a child does in the game calls it.</li>
-    <li><b>jsDelivr</b>: delivers the Three.js and Supabase code libraries the game loads. It receives the normal request details that any website receives.</li>
-    <li><b>Google and Facebook</b>: only if a parent chooses to sign in with them. They are governed by their own privacy policies.</li>
+    <li>use the information only to provide its service to us, never for its own advertising or marketing, and never sell it;</li>
+    <li>keep it secure and send it only over encrypted connections;</li>
+    <li>receive only what its job needs. Children's information never goes to an email or AI provider;</li>
+    <li>follow its own privacy policy and the laws that apply to it.</li>
   </ul>
-  <p>These providers may store information in countries other than the one where you live. We only use them to run the game.</p>
+  <p>Providers may store information in countries other than the one where you live. Using a new company for one of the kinds of work above does not change this policy: we add it to the <a href="/providers.html">Service providers page</a> first. A new kind of provider, a new kind of information, or a new use of it is a change to this policy, and we update this page first.</p>
+
+  <h2 id="emails">Emails we send to parents</h2>
+  <p>A signed-in parent can turn on emails in the parent portal: reports of the family's play (daily, weekly or monthly), and a note when a child's request is waiting. All of them are off until the parent turns them on.</p>
+  <ul>
+    <li><b>What they contain:</b> only the family's own game information, in game words, counts and dates. No ads, offers or promotions, ever.</li>
+    <li><b>Who sends them:</b> Adventurers of Drenerics, from an address at dreneric.com, through our email delivery provider. Every email says who sent it and how to contact us, including our mailing address.</li>
+    <li><b>To stop them:</b> every email has a one-click unsubscribe link, which works without signing in. We stop at once, and always within 10 business days. You can also turn emails off in the parent portal, or write to us through the <a href="/contact.html">Contact page</a>.</li>
+    <li>We only send these emails to the parent's own sign-in address, and never to a child.</li>
+  </ul>
 
   <h2>How long we keep information</h2>
   <ul>
@@ -145,7 +164,7 @@
     <li><b>What we collect:</b> name, school name, country (Canada or the United States) and school email, the wording of the consent box that was ticked, the date it was ticked and the date the email was checked.</li>
     <li><b>Checking the email:</b> we email a 6-digit code first. Nothing goes on the list until the right code is entered. A request whose code is never entered is deleted after 24 hours. The code is stored only in a scrambled form (a hash). To stop misuse, we keep for 24 hours when a code was sent, with the sender's network address in scrambled form only.</li>
     <li><b>Why:</b> only to tell you when the teacher area opens and to send news for teachers about Drenerics. The list is never shared or sold, and being on it does not create a teacher account: teacher accounts will have their own checks.</li>
-    <li><b>Who sends the emails:</b> Adventurers of Drenerics, from drenerics@gmail.com, through Gmail (Google). Every news email has a one-click unsubscribe link.</li>
+    <li><b>Who sends the emails:</b> Adventurers of Drenerics, through our email delivery providers (see <a href="#providers">Service providers</a>). Every news email says who sent it, gives our mailing address and has a one-click unsubscribe link.</li>
     <li><b>How long we keep it:</b> until you unsubscribe or ask us to delete it. Unsubscribing deletes your details at once. Addresses that no longer receive email are removed once a year.</li>
     <li><b>To be removed:</b> use the unsubscribe link in any of our emails, or write to us through the <a href="/contact.html">Contact page</a>; we delete it within 10 business days.</li>
   </ul>
@@ -154,7 +173,7 @@
   <p>The game is made for children, and we do not knowingly collect personal information from children. We do not ask children for their name, email, age, location, photos or contacts. We are designed to meet the US Children's Online Privacy Protection Act (COPPA) and the Google Play Families policy. This policy will be reviewed against both before public release. If you believe a child has given us personal information, contact us and we will delete it.</p>
 
   <h2>Changes to this policy</h2>
-  <p>If the game starts to collect different information, changes how the game is paid for, or starts to show ads, we will update this page first and change the date at the top. We will also update the information on the store listing.</p>
+  <p>If the game starts to collect different information, uses it in a new way, uses a new kind of service provider, changes how the game is paid for, or starts to show ads, we will update this page first and change the date at the top. We will also update the information on the store listing. A new company doing a kind of work already described here is listed on the <a href="/providers.html">Service providers page</a> before we use it.</p>
 
   <h2>Contact</h2>
   <p>Questions about privacy or deletion: <a href="/contact.html">see the Contact page</a>.</p>

@@ -51,6 +51,7 @@ export const SITE_PAGES = {
   'www/release-notes.html': { path: '/release-notes.html', current: 'new' },
   'www/contact.html': { path: '/contact.html', current: 'contact' },
   'www/privacy.html': { path: '/privacy.html', current: null },
+  'www/providers.html': { path: '/providers.html', current: null },   // service providers list (30 Nov 2026)
   'www/terms.html': { path: '/terms.html', current: null },
   'www/teachers.html': { path: '/teachers.html', current: null },
   'www/delete-my-data.html': { path: '/delete-my-data.html', current: null },   // SPEC-010 (0.6.92)
