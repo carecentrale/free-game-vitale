@@ -60,7 +60,7 @@ function load({ days = null, saveWorks = true, cloud = async () => true, native 
   vm.createContext(ctx);
   // the game's let/const live in its own scope: hand the pieces the test needs back out
   vm.runInContext(code.replace(/\blet paused\b/, 'var paused') +
-    ';this.t = { upd, updCheck, updTick, updSafe, updForced, updSave, updScreen, updBtn };', ctx);
+    ';this.t = { upd, updCheck, updTick, updSafe, updForced, updSave, updScreen, updBtn, updCard, updLater };', ctx);
   // the update code reads the game's flags by name: keep them on the context so the test can change them
   return { ctx, t: ctx.t, ids, store };
 }
@@ -83,10 +83,24 @@ test('done-when 1: within the limit, Google\'s small window, then Restart saves 
   assert.equal(t.updBtn.style.display, 'none', 'no restart button before the download is done');
   play.listener({ installStatus: 11 });
   t.updTick();
-  assert.equal(t.updBtn.style.display, 'block');
-  assert.equal(t.updBtn.textContent, 'Restart to get the new version');
+  assert.equal(t.updBtn.style.display, 'inline-block');   // 0.6.124: inside the new-version card
+  assert.equal(t.updBtn.textContent, 'Restart now');
+  assert.equal(t.updCard.style.display, 'block', 'the calm new-version card shows (0.6.124)');
   t.updBtn.click(); await tick(); await tick();
   assert.equal(play.calls.at(-1), 'complete');
+});
+
+test('the new-version card: Later tucks it away until the game opens again (0.6.124)', async () => {
+  const { t } = load({ days: 30 });
+  const play = fakePlay({ updateAvailability: 2, installStatus: 11, clientVersionStalenessDays: 2 });
+  t.upd.plugin = play;
+  await t.updCheck(); t.updTick();
+  assert.equal(t.updCard.style.display, 'block');
+  t.updLater.click();
+  assert.equal(t.updCard.style.display, 'none');
+  t.updTick(); t.updTick();
+  assert.equal(t.updCard.style.display, 'none', 'it stays away');
+  assert.ok(!play.calls.includes('complete'), 'Later never installs');
 });
 
 test('closing Google\'s small window: no second window until the game opens again', async () => {

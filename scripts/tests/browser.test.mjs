@@ -3322,6 +3322,48 @@ test('SPEC-016 F and G: a new world has caves and castles; light dims in a cave 
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { device: PC, saves: [gen2Game()] }));
 
+// ---- Warm panels (0.6.124) ----
+test('warm panels: gems take no bag room, the Blacksmith groups like-new gear, the lesson shows the answer', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, out = {};
+      const before = g.invTotal(); g.setInv('gem', 5000); out.gemsFree = g.invTotal() === before;
+      for (let i = 0; i < 8; i++) g.addGear('leather_armor');
+      out.smith = g.missions.open(g.missions.vendor('blacksmith'));
+      const rows = [...document.querySelectorAll('#tradePanel .trow')].filter(r => /Leather Armor/.test(r.textContent));
+      out.leatherRows = rows.length; out.count = rows[0] && rows[0].querySelector('.tcount') ? rows[0].querySelector('.tcount').textContent : '';
+      out.warm = getComputedStyle(document.querySelector('#tradePanel .qbox')).backgroundColor;
+      g.closeTrade();
+      const p = g.trading.near(20000)[0];
+      out.post = g.trading.open({ post: true, p });
+      const panel = () => document.getElementById('tradePanel');
+      out.fee = /Trading fee/.test(panel().textContent);
+      panel().querySelector('[data-lans="0"]').click();
+      out.wrong = [!!panel().querySelector('.tlans.lno'), /Not quite/.test(panel().textContent), /\(1 of 3\)/.test(panel().textContent)];
+      panel().querySelector('[data-lans="1"]').click();
+      out.right = [!!panel().querySelector('.tlans.lok'), !!panel().querySelector('[data-lnext]'), /\(1 of 3\)/.test(panel().textContent)];
+      panel().querySelector('[data-lnext]').click();
+      out.next = /\(2 of 3\)/.test(panel().textContent);
+      panel().querySelector('[data-pinfo="1"]').click();
+      out.info = !!panel().querySelector('.tinfo');
+      g.closeTrade();
+      return out;
+    });
+    assert.equal(r.gemsFree, true, 'gems take no room in the bag');
+    assert.equal(r.smith, true);
+    assert.equal(r.leatherRows, 1, 'eight like-new Leather Armors are one row');
+    assert.equal(r.count, 'x8');
+    assert.equal(r.warm, 'rgb(246, 227, 198)', 'the panel is parchment');
+    assert.equal(r.post, true);
+    assert.equal(r.fee, false, 'no fee on the trading post panel');
+    assert.deepEqual(r.wrong, [true, true, true], 'a wrong answer turns orange, says why, and stays on the question');
+    assert.deepEqual(r.right, [true, true, true], 'the right answer turns green and waits for Next question');
+    assert.equal(r.next, true);
+    assert.equal(r.info, true, 'the (i) button opens the card');
+    assert.deepEqual(errors, []);
+  }, { saves: [readyGame()] }));
+
 // ---- Castle life and travelling merchants (0.6.77) ----
 test('a merchant trades: monster parts and blocks for gems, gems for gear; not enough gems or a full bag is refused; Back closes it', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
@@ -3332,7 +3374,8 @@ test('a merchant trades: monster parts and blocks for gems, gems for gear; not e
       g.setInv('gem', 20); g.setInv('goblin_ear', 3); g.setInv('dirt', 8);
       out.open = g.openTradeWith([{ parts: true }, g.SELLS[0], sword, stone]);
       const panel = document.getElementById('tradePanel');
-      out.rows = panel.querySelectorAll('.trow').length;
+      out.rows = panel.querySelectorAll('.ttile').length;   // 0.6.124: one tile per trade, in two columns
+      out.cols = [...panel.querySelectorAll('.tcol')].map(c => c.querySelectorAll('.ttile').length);
       out.typing = panel.querySelectorAll('input,textarea,select,[contenteditable],a').length;
       out.sellParts = g.doTrade(0); out.afterParts = [g.inv.gem, g.inv.goblin_ear];
       out.sellDirt = g.doTrade(1); out.afterDirt = [g.inv.gem, g.inv.dirt];
@@ -3349,6 +3392,7 @@ test('a merchant trades: monster parts and blocks for gems, gems for gear; not e
     });
     assert.equal(r.open, true);
     assert.equal(r.rows, 4);
+    assert.deepEqual(r.cols, [2, 2], 'what the merchant buys from your bag on one side, the shop on the other');
     assert.equal(r.typing, 0, 'no typing and no links in the trade panel');
     assert.equal(r.sellParts, true); assert.deepEqual(r.afterParts, [23, 0]);
     assert.equal(r.sellDirt, true); assert.deepEqual(r.afterDirt, [24, 0]);

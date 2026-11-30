@@ -130,6 +130,11 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - Living world (SPEC-026): ground blocks are turned and shaded from their place only (`groundLook`); never use the seed or chance there. Effects go through `fxAdd` (60 at most, one draw). Wind and ripples are in the materials' shaders and follow `windOn` (the parent's Calm motion).
 - The test browser draws only a few frames a second: a browser test must wait for the game's own clock (poll), not for wall time.
 
+## Warm panels (Nick's choice, 29 Nov 2026, 0.6.124)
+- Every menu and panel uses the warm look: parchment `#f6e3c6`, a wooden border `#9a6a3c`, brown words, round pill buttons (green `#3aa83a` to act, grey for off, blue for chosen). It lives in one style block, `/* ---- Warm panels (0.6.124)`, at the end of the game's styles. A new panel uses it: add its box to that block (or build it with the CSS variables `--wp`, `--wb`, `--wt`, `--wg`), never a new dark box. `scripts/tests/warm-panels.test.mjs` fails when a dark box colour or a dark full-screen panel is not covered.
+- Panels are 25% smaller (zoom .75), with buttons drawn at least 56 px so they stay about 42 px on screen. Quiz questions, Vital's tips, the start wizard, the save slots and the grown-up panels keep full size.
+- The website and the Android app are the same files (`www`, Capacitor `webDir`), so one change covers both.
+
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.
 
