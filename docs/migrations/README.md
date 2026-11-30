@@ -36,8 +36,9 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 25 | 0023_market_foundation.sql | 0023_market_foundation | 29 Nov 2026 (Nick, in chat: "Yes ... apply all database changes for these specs", a standing yes for EPIC-1's migrations). Checked after: server_now answers, the catalog is empty, anon cannot claim keys or read them |
 | 26 | 0024_catalog_powerups.sql | 0024_catalog_powerups | 29 Nov 2026 (Nick's standing yes for EPIC-1). Rows only: the five power-ups in the catalog |
 | 27 | 0025_market_prices.sql | 0025_market_prices | 29 Nov 2026 (Nick: "push everything", and his standing yes for EPIC-1). Checked after: the nightly job is scheduled, the detail parser reads earned and spent, anon can read market_settings but not write it, and cannot read the snapshots |
+| 28 | 0026_parent_controls.sql | 0026_parent_controls | 29 Nov 2026 at 19:48 (Nick: "push and approved", then "go"). Checked after: row-level security on both tables, anon can read neither, the daily tidy job is scheduled |
 
-**Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database. `0026_parent_controls.sql` (SPEC-052, covered by Nick's yes for EPIC-1): the attempt on 29 Nov 2026 waited for an approval in the Supabase connection that got no answer, so it is not applied yet; the game and the portal work without it (no limits, no requests).
+**Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.
 Keep the order of the table, not of the file names.
