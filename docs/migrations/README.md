@@ -39,7 +39,7 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 28 | 0026_parent_controls.sql | 0026_parent_controls | 29 Nov 2026 at 19:48 (Nick: "push and approved", then "go"). Checked after: row-level security on both tables, anon can read neither, the daily tidy job is scheduled |
 | 29 | 0027_trading.sql | 0027_trading | 29 Nov 2026 at about 19:58 (Nick: "do spec 51 and 54 all push and approvals go ahead"). Checked after: the live list shows 0027_trading; every trade table has row-level security on with no direct access |
 | 30 | 0028_parent_emails.sql | 0028_parent_emails | 30 Nov 2026 at about 11:46 (Nick: "yeh sure. and apply the data base change"). Checked after: the live list shows 0028_parent_emails; parent_email_log has row-level security with no access; switch parent_emails is 'on'; 2 vault secrets; 2 schedules. Function parent-email deployed (version 1, verify_jwt off): a scheduled run answered ok with 0 sent, and a fake unsubscribe link was refused |
-| 31 | 0029_hero_names.sql | 0029_hero_names | Not applied yet (written 30 Nov 2026 for game 0.6.125; Nick's yes to user names and typed names a grown-up approves, 30 Nov 2026). |
+| 31 | 0029_hero_names.sql | 0029_hero_names | Applied 30 Nov 2026 at 21:13 Toronto time (live version 20261201021335; Nick: "push db changes"). Game 0.6.125; Nick's yes to user names and typed names a grown-up approves, 30 Nov 2026). |
 
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 
