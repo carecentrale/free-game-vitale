@@ -68,6 +68,8 @@ ASSETS
 OTHER INSTRUCTIONS (ADDED BY NICK at the end)
 If push access is refused, tell Nick in one line and retry once when he says yes in chat. Meanwhile read the hand-off so the build can start as soon as access works. Don't make a read-only copy elsewhere.
 
+EPICS: When Nick says to build an epic (a hand-off with several specs), build every spec in the order the hand-off gives, without asking between parts. Nick's yes to the epic covers its database changes and pushes: each part goes live as it is finished (push to main, Vercel READY, Play quick build), even if that is more than one push a day. Keep one build-status doc per epic in the project (claude/build-status-epic-N.md), and write anything built differently in CHANGELOG.md. Stop and ask only for something the hand-off marks "needs parent decision", or anything that changes what is collected from children, ads or purchases.
+
 ---
 
 ## Changes
@@ -77,3 +79,4 @@ If push access is refused, tell Nick in one line and retry once when he says yes
 - 29 Nov 2026: "Live site" now names https://dreneric.com, with the old address redirecting there (SPEC-055, 0.6.108). Nick still needs to make the same change in the claude.ai project instructions.
 - 30 Nov 2026: CHILD SAFETY, names: typed hero names are allowed only with the signed-in grown-up's switch on and their approval of each name, shown only to friends in code worlds; every game gets a user name made by the game, seen only by the child and grown-ups (Nick's yes in the builder chat, 30 Nov 2026). Nick still needs to make the same change in the claude.ai project instructions.
 - 1 Dec 2026: OTHER INSTRUCTIONS added by Nick at the end of the project instructions: when push access is refused, tell Nick in one line, retry once after his yes in chat, and read the hand-off meanwhile (from the builder chat that made 0.6.126, where the add-repo step was refused once by the chat's own permission check). The older line under GETTING THE REPOSITORY ("ask Nick before doing anything else") is still in both copies; the new section is the one to follow.
+- 1 Dec 2026: EPICS added by Nick at the end of the project instructions (builder chat): an epic is built in the hand-off's order without asking between parts; Nick's yes to the epic covers its database changes and pushes, each part going live when finished. Still different from this copy in the claude.ai text: the names rule (30 Nov change) and the live site address (29 Nov change).
