@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.126 (3D)</title>
+<title>Adventurers of Drenerics v0.6.127 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -3487,6 +3487,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.127', title: 'Back to the parent area after signing in', items: [
+    'Grown-ups: after you sign in with Google in a browser, the parent area opens again by itself.',
+  ] },
   { v: '0.6.126', title: 'The story of Drenerics', items: [
     'New games start with a welcome to your world of learning and solving, and a short story, and Vital is waiting when you arrive.',
     'The hero maker now tells you about each people and kind of hero.',
@@ -10649,7 +10652,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.126';
+const VERSION = '0.6.127';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10999,21 +11002,21 @@ function renderReportsSent() {
   tap.addEventListener('click', () => {
     const now = Date.now();
     taps = taps.filter(t => now - t < 3000); taps.push(now);
-    if (taps.length >= 5) {
-      taps = [];
-      document.getElementById('parentLink').href = '/admin.html';
-      renderDevLog();
-      document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats);
-      renderHeroCtl();
-      renderLearn(false);
-      renderShare('');
-      checkAccountShare();
-      togetherHooks.render();
-      renderReportsSent();
-      panel.style.display = 'flex';
-    }
+    if (taps.length >= 5) { taps = []; openParentArea(); }
   });
-  document.getElementById('parentClose').addEventListener('click', () => { panel.style.display = 'none'; });
+  function openParentArea() {
+    document.getElementById('parentLink').href = '/admin.html';
+    renderDevLog();
+    document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats);
+    renderHeroCtl();
+    renderLearn(false);
+    renderShare('');
+    checkAccountShare();
+    togetherHooks.render();
+    renderReportsSent();
+    panel.style.display = 'flex';
+  }
+  document.getElementById('parentClose').addEventListener('click', () => { panel.style.display = 'none'; panel.style.zIndex = '40'; });
 
   // ---- Names (0.6.125): this game's user name, the switch for typed names, and a typed name waiting for a yes ----
   // Typed names need the grown-up signed in here (the same account answers in the parent portal).
@@ -11197,7 +11200,7 @@ function renderReportsSent() {
   // The slider: the numbers follow while it is dragged, and the level is set when it is let go
   learnEl.addEventListener('input', e => { const sub = e.target.dataset && e.target.dataset.sub; if (sub) { quizSetLevel(sub, +e.target.value); saveGame(); const v = quizLevels[sub]; document.getElementById('learnNow-' + sub).innerHTML = `<b>${sub === 'words' ? 'Words' : 'Maths'}</b>: level in use <b>${v.use}</b>. Your child sees level <b>${v.best}</b>.`; } });
   learnEl.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.sub) renderLearn(false); });
-  panel.addEventListener('click', e => { if (e.target === panel) panel.style.display = 'none'; });   // a tap on the dark area around the box closes it too (0.6.71)
+  panel.addEventListener('click', e => { if (e.target === panel) { panel.style.display = 'none'; panel.style.zIndex = '40'; } });   // a tap on the dark area around the box closes it too (0.6.71)
 
   // ---- Cloud save: parent signs in with Google (Facebook hidden since 0.6.90); kids never see this ----
   const $c = id => document.getElementById(id);
@@ -11315,9 +11318,25 @@ function renderReportsSent() {
     const plugin = provider === 'google' ? appSignIn() : null;
     if (plugin) return cloudSignInApp(plugin);
     if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) { setStatus('Please update the app to sign in.'); return; }   // an older app without the plugin
+    // ---- Back to the parent area after Google (0.6.127) ----
+    // In a browser Google's page replaces the game, and the game starts again when the grown-up comes back. A mark kept
+    // in this tab only (a time, nothing about the account) lets the game open the parent area again, where they were.
+    try { sessionStorage.setItem(SIGNIN_BACK, String(Date.now())); } catch (e) {}
     const { error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } });
-    if (error) setStatus('Could not sign in with ' + provider + ': ' + error.message);
+    if (error) { try { sessionStorage.removeItem(SIGNIN_BACK); } catch (e) {} setStatus('Could not sign in with ' + provider + ': ' + error.message); }
   }
+  const SIGNIN_BACK = 'drenerics.signinBack';
+  // The mark is used once, only in the tab that left for Google, only within 10 minutes, and only if the grown-up
+  // really is signed in: a child who reloads the game never gets the parent area from it.
+  function signInBack(session) {
+    let at = 0;
+    try { at = Number(sessionStorage.getItem(SIGNIN_BACK)) || 0; sessionStorage.removeItem(SIGNIN_BACK); } catch (e) {}
+    if (!at) return;
+    const fresh = Date.now() - at >= 0 && Date.now() - at < 10 * 60 * 1000;
+    if (session && fresh) { openParentArea(); panel.style.zIndex = '52'; logEvent('signin_web', 'back'); }   // 52: over the start menu the game comes back to (50), under its own pop-ups (55)
+    else logEvent('signin_web', session ? 'too late' : 'not signed in');
+  }
+  // ---- end of back to the parent area ----
   $c('cloudGoogle').addEventListener('click', () => cloudSignIn('google'));
   $c('cloudFacebook').addEventListener('click', () => cloudSignIn('facebook'));
   $c('cloudSave').addEventListener('click', () => { setCloudPaused(false); cloudSaveNow(true); });
@@ -11330,6 +11349,7 @@ function renderReportsSent() {
     if (!sb) { setStatus('Cloud save is not available right now.'); return; }
     const { data: { session } } = await sb.auth.getSession();
     showSignedIn(session);
+    signInBack(session);
     sb.auth.onAuthStateChange((_e, sess) => showSignedIn(sess));
   });
 })();

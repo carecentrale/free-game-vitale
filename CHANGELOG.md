@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.127: back to the parent area after signing in with Google (asked for by Nick in the build chat, 1 Dec 2026)
+- **The problem**: in a browser, Sign in with Google sends the grown-up to Google's page and back, which starts the game again. The sign-in worked, but the game came back to its start menu and the parent area was closed.
+- **The fix**: the game now opens the parent area again when the grown-up comes back signed in. It remembers only a time, in that browser tab, used once and for 10 minutes at most. A plain reload, a child opening the game, or closing Google's page without signing in never opens the parent area.
+- The parent area shows over the start menu when it opens this way, and goes back to its usual place when closed.
+- **New record** `signin_web` (listed in `docs/EVENTS.md`, covered by "Gameplay records" on the privacy page, so no change to that page): one of the words `back`, `not signed in`, `too late`. Never the account.
+- Not changed: the Android app (it signs in without leaving the game), the five taps, what a signed-in grown-up can do.
+- Checked: the syntax check, the fast tests, the new `scripts/tests/signin-back.test.mjs`. Not checked: a real Google sign-in in a browser (Nick has not played it).
+
 ## 0.6.126: the opening story (SPEC-059 version 3) and Pick your avatar (SPEC-060 version 1), from the PM hand-off of 1 Dec 2026
 - **Welcome and story** (SPEC-059 parts A and B): on a device with no saved games, the first new game opens with the card "Welcome to Drenerics! Your world of learning and solving", then 4 story cards (the Hush, the song, maths and words are notes too, Old Hum's new land), then the hero maker. Next, 4 dots, Skip on every card; nothing moves on by itself, and Next is ready half a second after a card appears. The pictures are drawn by the game from blocks and shapes (no picture, sound or font files).
 - **One story card player**: a story is a list of cards in `STORIES`, and every line is a text id in `STORY_TEXT`, so wording changes without code changes and the Lore Library can read the same list later.
