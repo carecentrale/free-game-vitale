@@ -90,6 +90,7 @@ async function load() {
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
   loadActivity().then(() => loadFamilyTrades()).catch(e => { $('activityBody').textContent = 'Not available: ' + e.message; });   // SPEC-052, SPEC-051
   $('tradingCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Trading: the owner's account only (SPEC-051)
+  $('shareRateCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
@@ -326,11 +327,11 @@ $('saveReportsKeep').addEventListener('click', async () => {
 // who the link went to. A game signed in to this account in the parent area then gets the gems once.
 const SHARE_URL = 'https://dreneric.com/';
 const SHARE_TEXT = 'Adventurers of Drenerics: a block-building adventure for children and families. Play free in your browser:';
-let shareReward = { on: true, gems: 500 };
+let shareReward = { on: true, gems: 1000 };   // 1,000 to start since 0.6.130 (SPEC-058)
 async function loadShare() {
   const { data } = await sb.from('game_settings').select('key,value').in('key', ['share_on', 'share_gems']);
   const map = Object.fromEntries((data || []).map(r => [r.key, r.value]));
-  shareReward = { on: map.share_on !== 0, gems: Number.isInteger(map.share_gems) ? map.share_gems : 500 };
+  shareReward = { on: map.share_on !== 0, gems: Number.isInteger(map.share_gems) ? map.share_gems : 1000 };
   $('shareOn').value = shareReward.on ? '1' : '0';
   $('shareGems').value = shareReward.gems;
   const { data: { session } } = await sb.auth.getSession();
@@ -827,10 +828,14 @@ const MARKET = [
   ['castle_base', 'castle', 50, 1, 10000, false, 'Step 1 (gems)'], ['castle_growth', 'castle', 3, 1, 10, true, 'Growth per step'], ['castle_blocks', 'castle', 10, 1, 200, false, 'Blocks per step (times the step)'], ['castle_share', 'castle', 50, 10, 100, false, 'Most one child gives in a shared world (percent of a step)'],
   ['castle_on_bridge', 'castle', 1, 0, 1, false, 'Mend the bridge on (1) or off (0)'], ['castle_on_towers', 'castle', 1, 0, 1, false, 'Light the towers on (1) or off (0)'], ['castle_on_hall', 'castle', 1, 0, 1, false, 'Open the market hall on (1) or off (0)'], ['castle_on_garden', 'castle', 1, 0, 1, false, 'Plant the garden on (1) or off (0)'], ['castle_on_banners', 'castle', 1, 0, 1, false, 'Raise the banners on (1) or off (0)'],
   ['sell_step', 'selling', 64, 8, 1000, false, 'Blocks a day at each value'], ['sell_f2', 'selling', 2, 1, 100, false, 'Second value: times as many blocks'], ['sell_f3', 'selling', 4, 1, 100, false, 'Third value'], ['sell_f4', 'selling', 8, 1, 100, false, 'From then on'],
+  // 0.6.130, SPEC-058: Rate the game. Shown in the card "Share and rate (owner only)", saved and logged like the rest
+  ['rate_on', 'rate', 1, 0, 1, false, 'Rate button on (1) or off (0)'], ['rate_card', 'rate', 1, 0, 1, false, 'Rating card on (1) or off (0)'], ['rate_opens', 'rate', 3, 1, 50, false, 'Parent area openings before the card first shows'],
+  ['rate_days', 'rate', 3, 0, 365, false, 'Days since the game was first played before the card shows'], ['rate_later', 'rate', 30, 1, 365, false, 'Days before a reminder (after Remind me later)'], ['rate_year', 'rate', 3, 1, 12, false, 'Most times the card shows in a year'],
   ['story_on', 'story', 1, 0, 1, false, 'Opening story on (1) or off (0): the welcome, the story, the start-menu offer and the arrival cards'],   // 0.6.126, SPEC-059
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []]];
+const MARKET_ELSEWHERE = { rate: 'rateParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
 function marketCurve(part) {
@@ -845,14 +850,16 @@ function showCurve(part) {
   el.innerHTML = c.some(x => typeof x === 'number' && !Number.isFinite(x)) ? 'Check the numbers.' : '<table><tr>' + c.map((x, i) => `<td class="muted">${part === 'castle' ? 'Step ' : '+'}${i + 1}</td>`).join('') + '</tr><tr>' + c.map(x => `<td>${esc(x)}</td>`).join('') + '</tr></table>';
 }
 function renderMarket() {
-  $('marketParts').innerHTML = MARKET_PARTS.map(([part, name, reasons]) => {
+  const card = ([part, name, reasons]) => {
     const t = reasons.reduce((a, r) => ({ e: a.e + ((marketTotals[r] || {}).earned || 0), s: a.s + ((marketTotals[r] || {}).spent || 0) }), { e: 0, s: 0 });
     return `<div class="card" style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>${esc(name)}</b><span class="row"><button class="secondary" data-msave="${part}">Save</button><button class="secondary" data-mreset="${part}">Back to starting values</button></span></div>` +
       (reasons.length ? `<div class="muted">Last 14 days (Insights): ${t.e.toLocaleString('en-US')} gems earned, ${t.s.toLocaleString('en-US')} gems spent.</div>` : '') +
       '<table style="margin-top:6px">' + MARKET.filter(r => r[1] === part).map(r => `<tr><td>${esc(r[6])}</td><td><input data-mk="${r[0]}" type="number" min="${r[3]}" max="${r[4]}" step="${r[5] ? '0.1' : '1'}" value="${marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2]}" style="max-width:110px"></td><td class="muted">Starts at ${r[2]} (${r[3]} to ${r[4]})</td></tr>`).join('') + '</table>' +
       (part === 'blacksmith' || part === 'castle' ? `<div id="curve_${part}" class="muted" style="overflow:auto;margin-top:6px"></div>` : '') +
       `<div id="mmsg_${part}" class="muted"></div></div>`;
-  }).join('');
+  };
+  $('marketParts').innerHTML = MARKET_PARTS.filter(p => !MARKET_ELSEWHERE[p[0]]).map(card).join('');
+  for (const p of MARKET_PARTS) if (MARKET_ELSEWHERE[p[0]] && $(MARKET_ELSEWHERE[p[0]])) $(MARKET_ELSEWHERE[p[0]]).innerHTML = card(p);
   showCurve('blacksmith'); showCurve('castle');
 }
 async function saveMarket(part, reset) {
@@ -902,10 +909,12 @@ function snapChart(days, marks) {
     `<div class="muted">Latest day: ${days[days.length - 1].sessions} play sessions, ${Number(days[days.length - 1].held_avg)} gems held on average (trimmed).</div>`;
 }
 $('marketParts').addEventListener('input', e => { if (e.target.dataset.mk) { showCurve('blacksmith'); showCurve('castle'); } });
-$('marketParts').addEventListener('click', e => {
+const marketClick = e => {
   const s = e.target.closest('[data-msave]'), r = e.target.closest('[data-mreset]');
   if (s) saveMarket(s.dataset.msave, false); else if (r) saveMarket(r.dataset.mreset, true);
-});
+};
+$('marketParts').addEventListener('click', marketClick);
+$('rateParts').addEventListener('click', marketClick);
 $('marketLog').addEventListener('click', async e => {
   const b = e.target.closest('[data-undo]');
   if (!b) return;
@@ -1375,17 +1384,19 @@ $('activityBody').addEventListener('click', async e => {
     <div id="shareMsg" class="muted" style="margin-top:6px"></div>
   </div>
 
-  <div class="card">
+  <div class="card hide" id="shareRateCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <b>Share reward (owner only)</b>
+      <b>Share and rate (owner only)</b>
       <span class="row">
         <select id="shareOn" style="padding:8px;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><option value="1">Reward on</option><option value="0">Reward off</option></select>
         <input id="shareGems" type="number" min="1" max="5000" step="1" style="max-width:90px" aria-label="Gems">
         <button class="secondary" id="saveShare">Save</button>
       </span>
     </div>
-    <div class="muted">The gems a game gets, once, when a grown-up taps Share the game in the parent area or on this page (1 to 5000, it starts at 500). With the reward off, the buttons still share but say nothing about gems. Games pick up a change the next time they open. Only the owner's account can change it. It holds nothing about any player.</div>
+    <div class="muted">The gems a game gets, once, when a grown-up taps Share the game in the parent area or on this page (1 to 5000, it starts at 1,000). With the reward off, the buttons still share but say nothing about gems. Games pick up a change the next time they open. Only the owner's account can change it. It holds nothing about any player.</div>
     <div id="shareSetMsg" class="muted" style="margin-top:6px"></div>
+    <div id="rateParts"></div>
+    <div class="muted">Rate the game (SPEC-058) is for grown-ups, in the parent area of the Android app only. Nothing is ever given for rating: Google does not allow it. Changes here are listed with who, when and Undo in "Market prices", under the log of changes.</div>
   </div>
 
   <div class="card hide" id="parentEmailCard">

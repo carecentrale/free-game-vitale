@@ -3888,7 +3888,7 @@ test('0.6.87: the player count at the top left, the world\'s log bubble, and the
   }, { saves: [fightLevel2Game()] }));
 
 // ---- Share the game (0.6.88, SPEC-030) ----
-test('share the game: the button is in the parent area; a tap opens the share window with the fixed text and address and adds 500 gems once; a second tap adds nothing; with the reward off no gems', { skip, timeout: 240000 }, () =>
+test('share the game: the button is in the parent area; a tap opens the share window with the fixed text and address and adds 1,000 gems once (0.6.130, SPEC-058; it was 500); a second tap adds nothing; with the reward off no gems', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors, requests) => {
     await page.evaluate(() => {
       window.__shared = [];
@@ -3903,17 +3903,158 @@ test('share the game: the button is in the parent area; a tap opens the share wi
     const d = await page.evaluate(() => window.__shared[0]);
     assert.equal(d.url, 'https://dreneric.com/');
     assert.equal(d.text, 'Adventurers of Drenerics: a block-building adventure for children and families. Play free in your browser:');
-    assert.equal(await gems(), before + 500);
+    assert.equal(await gems(), before + 1000);
     assert.equal(requests.slice(sent).filter(u => !u.startsWith('http://127.0.0.1')).length, 0, 'nothing is sent when the share window opens');
-    assert.match(await page.evaluate(() => document.getElementById('shareLine').textContent), /The 500 gems have been added to this game/);
+    assert.match(await page.evaluate(() => document.getElementById('shareLine').textContent), /The 1,000 gems have been added to this game/);
     assert.equal(await page.evaluate(() => window.gameTest.share.given), true);
     await page.evaluate(() => document.getElementById('shareBtn').click());
     await page.waitForFunction(() => window.__shared.length === 2);
-    assert.equal(await gems(), before + 500, 'a second tap adds nothing');
+    assert.equal(await gems(), before + 1000, 'a second tap adds nothing');
     // kept in the saved game
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kidsgame.slot.0')).shared), true);
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }));
+
+// ---- Rate the game, for grown-ups (0.6.130, SPEC-058 version 2) ----
+// The test browser is the web game, so the Android app with Google Play is a pretend one (gameTest.rate.fake).
+const closeParentArea = page => page.evaluate(() => document.getElementById('parentClose').click());
+test('SPEC-058 rate the game: not in the web game; in the app the row opens Google Play, gives nothing and counts each tap; the switch hides it', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const seen = () => page.evaluate(() => ({ heading: (document.getElementById('helpHeading') || {}).textContent, row: !!document.getElementById('rateRow'), card: window.gameTest.rate.cardOpen,
+      words: document.body.innerText, events: window.gameTest.rate.events }));
+    // the web game: opened five times, three days later: the heading shows only Share the game, no row, no card, no record
+    await page.evaluate(() => window.gameTest.rate.shift(4 * 86400e3));
+    for (let i = 0; i < 5; i++) { await openParentArea(page); await closeParentArea(page); }
+    await openParentArea(page);
+    let s = await seen();
+    assert.equal(s.heading, 'Help other families find the game');
+    assert.equal(s.row, false, 'the web game has no Rate the game row');
+    assert.equal(s.card, false, 'and no rating card');
+    assert.doesNotMatch(s.words, /Rate the game|Rate on Google Play|a rating/i, 'nothing on screen mentions rating');
+    assert.deepEqual(s.events, []);
+    assert.equal(await page.evaluate(() => window.gameTest.rate.state.opens), 0, 'openings are not counted outside the Android app');
+    await closeParentArea(page);
+    // a pretend Android app with Google Play; the Rating card switch off for this test
+    await page.evaluate(() => { window.__store = 0; window.gameTest.rate.set({ card: false }); window.gameTest.rate.fake({ play: true, openAppStore: async () => { window.__store++; } }); });
+    await openParentArea(page);
+    const row = await page.evaluate(() => { const r = document.getElementById('rateRow'), share = document.getElementById('shareBtn');
+      return { text: r && r.innerText, after: !!(r && share && (share.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING)), inArea: !!(r && r.closest('#parentArea')) }; });
+    assert.match(row.text, /^Rate the game\s+A rating on Google Play helps other families find the game\. This opens Google Play\.\s+Rate on Google Play$/);
+    assert.ok(row.after && row.inArea, 'the row sits under Share the game, inside the parent area');
+    // a tap: the store opens, and the saved game is the same before and after (done when 3)
+    const saved = () => page.evaluate(() => { window.gameTest.saveGame(); const g = JSON.parse(localStorage.getItem('kidsgame.slot.0')); delete g.at; delete g.pd; return JSON.stringify(g); });
+    const inv = () => page.evaluate(() => JSON.stringify(window.gameTest.inv));
+    const before = await saved(), invBefore = await inv();
+    await page.evaluate(() => document.getElementById('rateBtn').click());
+    await page.waitForFunction(() => window.__store === 1);
+    await page.evaluate(() => document.getElementById('rateBtn').click());
+    await page.waitForFunction(() => window.__store === 2);
+    assert.equal(await inv(), invBefore, 'no gems and no items for the tap');
+    assert.equal(await saved(), before, 'the saved game is unchanged');
+    s = await seen();
+    assert.deepEqual(s.events, ['rate_opened row', 'rate_opened row'], 'each tap is one count');
+    // no connection: the row says so, and nothing is counted
+    await page.evaluate(() => { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); document.getElementById('rateBtn').click(); });
+    await page.waitForFunction(() => !!document.getElementById('rateNote'));
+    assert.equal(await page.evaluate(() => document.getElementById('rateNote').textContent), 'Google Play did not open. Try again when you are online.');
+    assert.equal((await seen()).events.length, 2);
+    await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { get: () => true, configurable: true }));
+    // the owner's switch off: no row; a device with no Play Store app: no row
+    await closeParentArea(page);
+    await page.evaluate(() => window.gameTest.rate.set({ on: false }));
+    await openParentArea(page);
+    assert.equal((await seen()).row, false, 'Rate button off: the heading shows only Share the game');
+    await closeParentArea(page);
+    await page.evaluate(() => { window.gameTest.rate.set({ on: true }); window.gameTest.rate.fake({ play: false }); });
+    await openParentArea(page);
+    assert.equal((await seen()).row, false, 'no Play Store app: no row');
+    assert.deepEqual(errors.filter(e => !/net::ERR_FAILED/.test(e)), [], 'errors: ' + errors.join(' | '));   // the cloud workspace blocks outside requests
+  }, { saves: [readyGame()] }));
+
+test('SPEC-058 rating card: third opening and 3 days after the first play; Remind me later 30 days; 3 times a year; Never again and Rate for good; Back and Esc; only on the parent area', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const DAY = 86400e3;
+    const R = () => page.evaluate(() => ({ open: window.gameTest.rate.cardOpen, state: window.gameTest.rate.state, events: window.gameTest.rate.events }));
+    const open = async () => { await openParentArea(page); return (await R()).open; };
+    const answer = what => page.evaluate(w => document.querySelector(`#rateCard [data-rate="${w}"]`).click(), what);
+    await page.evaluate(() => { window.__store = 0; window.gameTest.rate.fake({ play: true, openAppStore: async () => { window.__store++; } }); });
+    // openings 1 to 3 on the first day: no card (3 days have not passed)
+    for (let i = 0; i < 3; i++) { assert.equal(await open(), false, 'opening ' + (i + 1) + ' on day 0'); await closeParentArea(page); }
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('rateCard')).display), 'none', 'never during play');
+    // three days later: it shows on top of the parent area, with the spec's words and three buttons
+    await page.evaluate(d => window.gameTest.rate.shift(3 * d + 1000), DAY);
+    assert.equal(await page.evaluate(() => window.gameTest.rate.cardOpen), false, 'not by itself: only when the parent area is opened');
+    assert.equal(await open(), true, 'opening 4, day 3');
+    const card = await page.evaluate(() => { const c = document.getElementById('rateCard'), b = c.getBoundingClientRect(), box = document.getElementById('rateCardBox').getBoundingClientRect();
+      return { text: c.innerText, buttons: [...c.querySelectorAll('button')].map(x => x.textContent), z: +getComputedStyle(c).zIndex, areaZ: +getComputedStyle(document.getElementById('parentArea')).zIndex,
+        areaOpen: getComputedStyle(document.getElementById('parentArea')).display, covers: b.width >= innerWidth && b.height >= innerHeight, fits: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight,
+        small: Math.min(...[...c.querySelectorAll('button')].map(x => x.getBoundingClientRect().height)), bg: getComputedStyle(document.getElementById('rateCardBox')).backgroundColor }; });
+    assert.match(card.text, /^Rate the game\?\s+A rating on Google Play helps other families find the game\. This opens Google Play\.\s+Rate on Google Play\s+Remind me later\s+Never again$/);
+    assert.deepEqual(card.buttons, ['Rate on Google Play', 'Remind me later', 'Never again']);
+    assert.ok(card.z > card.areaZ && card.areaOpen === 'flex' && card.covers && card.fits, 'on top of the open parent area, inside the screen');
+    assert.ok(card.small >= 44, 'large buttons: ' + card.small);
+    assert.equal(card.bg, 'rgb(246, 227, 198)', 'parchment');
+    assert.doesNotMatch(card.text, /star|gem|\?.*\?/i);
+    // Esc means Remind me later; the parent area stays
+    await page.keyboard.press('Escape');
+    let s = await R();
+    assert.equal(s.open, false);
+    assert.deepEqual(s.events, ['rate_card shown', 'rate_card later']);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('parentArea')).display), 'flex');
+    await closeParentArea(page);
+    // day 29 after: nothing; day 30 after: second time; the Android Back button means Remind me later
+    await page.evaluate(d => window.gameTest.rate.shift(29 * d), DAY);
+    assert.equal(await open(), false, '29 days after Remind me later'); await closeParentArea(page);
+    await page.evaluate(d => window.gameTest.rate.shift(d), DAY);
+    assert.equal(await open(), true, '30 days after');
+    await page.evaluate(() => window.gameTest.rate.back());
+    assert.equal((await R()).open, false, 'Back closes the card');
+    assert.equal(await page.evaluate(() => window.gameTest.quitOpen), false, 'and does nothing else');
+    await closeParentArea(page);
+    // third time, a tap outside the card; then no fourth time within the year
+    await page.evaluate(d => window.gameTest.rate.shift(30 * d), DAY);
+    assert.equal(await open(), true, 'third time');
+    await page.mouse.click(8, 300);
+    assert.equal((await R()).open, false, 'a tap outside the card closes it');
+    await closeParentArea(page);
+    await page.evaluate(d => window.gameTest.rate.shift(200 * d), DAY);
+    assert.equal(await open(), false, 'at most 3 times in a year'); await closeParentArea(page);
+    // a year after the first showing it may show again; Never again ends it for good
+    await page.evaluate(d => window.gameTest.rate.shift(110 * d), DAY);
+    assert.equal(await open(), true, 'more than a year after the first showing');
+    await answer('never');
+    s = await R();
+    assert.equal(s.state.end, 'never');
+    assert.equal(s.events.filter(e => e === 'rate_card shown').length, 4);
+    assert.equal(s.events[s.events.length - 1], 'rate_card never');
+    await closeParentArea(page);
+    await page.evaluate(d => window.gameTest.rate.shift(800 * d), DAY);
+    assert.equal(await open(), false, 'Never again: never'); 
+    assert.equal(await page.evaluate(() => !!document.getElementById('rateRow')), true, 'the row stays whatever is chosen');
+    await closeParentArea(page);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kidsgame.rate')).end), 'never', 'kept on the device');
+    // a fresh state: Rate on Google Play on the card opens the store, gives nothing, and ends the card for good
+    await page.evaluate(() => window.gameTest.rate.setState({ opens: 5, first: 1 }));
+    const inv = () => page.evaluate(() => JSON.stringify(window.gameTest.inv));
+    const before = await inv();
+    assert.equal(await open(), true);
+    await answer('rated');
+    await page.waitForFunction(() => window.__store === 1);
+    s = await R();
+    assert.equal(s.state.end, 'rated');
+    assert.equal(s.events[s.events.length - 1], 'rate_opened card');
+    assert.equal(await inv(), before, 'nothing is given');
+    await closeParentArea(page);
+    await page.evaluate(d => window.gameTest.rate.shift(500 * d), DAY);
+    assert.equal(await open(), false, 'after Rate on Google Play: never again'); await closeParentArea(page);
+    // the Rating card switch off: no card, the row stays
+    await page.evaluate(() => { window.gameTest.rate.setState({ opens: 5, first: 1 }); window.gameTest.rate.set({ card: false }); });
+    assert.equal(await open(), false, 'Rating card off');
+    assert.equal(await page.evaluate(() => !!document.getElementById('rateRow')), true);
+    assert.deepEqual(errors.filter(e => !/net::ERR_FAILED/.test(e)), [], 'errors: ' + errors.join(' | '));   // the cloud workspace blocks outside requests
+  }, { saves: [readyGame()] }));
 
 test('share the game with the reward off (or 300 gems): the button still shares, no line about gems, no gems', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {

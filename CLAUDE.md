@@ -152,6 +152,13 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - Every spec's "Guide text" row also says "Tutorial: adventure step N / first-time lesson / none" (PM's standing rule).
 - The browser tests switch the adventure off unless `vital: true` (the device then counts it as stopped, with Vital resting and lessons off).
 
+## Rate the game (0.6.130, SPEC-058)
+- For grown-ups, in the parent area of the Android app only. Nothing outside the parent area may mention rating: not a child's screen, not the web game, not the parent portal (the admin card "Share and rate" is owner only), not the game's Settings list of changes. A `GAME_HISTORY` entry can carry `web: [...]` lines that only the website's What is new page shows.
+- Nothing is ever given for rating (Google's rule): no gems, no item, no thanks that depends on it. Never ask a question before the card's buttons, never mention stars, never add Google's in-app review card or a library for it.
+- `openOutside(id)` is the one helper that opens an outside page from the parent area; a new link is a new row in `OUTSIDE_PAGES`. The store page opens with the app update plugin's `openAppStore`.
+- The row and card show only when Google Play has answered on the device (`kidsgame.playStore`, set by the new-version check). The card's state is on the device only (`kidsgame.rate`); its rules are `rateCardDue` and `rateAnswer`. The owner's switches and numbers are the `rate_` rows of `MARKET_SETTINGS` (game) and `MARKET` (admin page).
+- Keep the marks `// ---- Rate the game (0.6.130, SPEC-058) ----`, `// ---- end of rate the game ----`, `// ---- Rate the game on screen ----` and `// ---- end of rate the game on screen ----` (`scripts/tests/rate-the-game.test.mjs`).
+
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.
 

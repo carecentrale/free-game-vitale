@@ -42,6 +42,8 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 31 | 0029_hero_names.sql | 0029_hero_names | Applied 30 Nov 2026 at 21:13 Toronto time (live version 20261201021335; Nick: "push db changes"). Game 0.6.125; Nick's yes to user names and typed names a grown-up approves, 30 Nov 2026). |
 | 32 | 0030_neutral_avatars.sql | 0030_neutral_avatars | Applied 1 Dec 2026 at 12:17 Toronto time (live version 20261201171730; Nick: "Yes apply changes and release and build"). Game 0.6.126, SPEC-060: one new column, neutral_avatars (boolean, off at first), on parent_settings. Checked after: the column is there, and the live list matches this table. |
 
+**Not applied yet:** `0031_share_reward_1000.sql` (SPEC-058, game 0.6.130: the live share reward goes from its old starting value of 500 gems to 1,000, only if it is still 500). Waits for Nick's yes in chat. Until then the live game keeps giving the number set in the admin page.
+
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.

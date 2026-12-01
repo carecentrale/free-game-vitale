@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.129 (3D)</title>
+<title>Adventurers of Drenerics v0.6.130 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -3523,6 +3523,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
+  // nothing outside the parent area mentions rating)
+  { v: '0.6.130', title: 'A bigger thank-you for sharing', items: [
+    'Sharing the game now gives 1,000 gems, once.',
+  ], web: ["Grown-ups can open the game's Google Play page from the parent area to rate it."] },
   { v: '0.6.129', title: "Vital's first adventure", items: [
     'Vital takes new players on a first adventure and shows you how to play, one step at a time. He stays with you until you send him away.',
     'Later, Vital comes back the first time something new happens, like swimming, a full bag or your first castle market.',
@@ -4112,6 +4117,7 @@ function logOff() {
 }
 // Esc and the Android Back button: close an open panel first; with nothing open, ask whether to quit
 function backAction() {
+  if (rateHooks.cardOpen()) { rateHooks.answer('later'); return; }   // the rating card (SPEC-058): Back and Esc mean Remind me later
   if (togetherCardOpen) return;   // the joining card (0.6.90) closes with OK only
   if (reportOpen) { openReport(false); return; }   // the report panel (0.6.91)
   if (dmd) { dmdClose(); return; }   // Delete my data (0.6.92)
@@ -8696,7 +8702,7 @@ let dragonMode = 'on';          // the parent's choice, kept with the saved game
 let fallTop = 0;                // where the character's fall started, for the dust on landing (0.6.99)
 let calmMotion = false;         // the parent's Calm motion choice (0.6.99, SPEC-026): no swaying, falling leaves or effects; kept with the saved game
 // Share the game (0.6.88, SPEC-030): the reward is given at most once to each saved game (shareGiven is kept in it)
-let shareOn = true, shareGems = 500, shareGiven = false;
+let shareOn = true, shareGems = 1000, shareGiven = false;   // 1,000 to start since 0.6.130 (SPEC-058); it was 500
 const shareHooks = { check: () => {} };
 let dragonsTestOff = false;     // the builder's switch for the frame-rate check (?perf=1): no dragons at all
 const dragonCache = new Map();  // cell -> the dragon of that square, or null
@@ -11254,7 +11260,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.129';
+const VERSION = '0.6.130';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11295,7 +11301,7 @@ function applyOwnerSettings(map) {
   setMireloTimes(map);   // Mirelo's timings (SPEC-028, migration 0017)
   setDragonWeights(map);   // how often each kind of dragon lives in a square (SPEC-033, migration 0018)
   shareOn = map.share_on !== 0;
-  shareGems = Number.isInteger(map.share_gems) && map.share_gems >= 1 && map.share_gems <= 5000 ? map.share_gems : 500;
+  shareGems = Number.isInteger(map.share_gems) && map.share_gems >= 1 && map.share_gems <= 5000 ? map.share_gems : 1000;
 }
 try { applyOwnerSettings(JSON.parse(localStorage.getItem('kidsgame.ownerSettings') || '{}')); } catch (e) { applyOwnerSettings({}); }
 fetch(SB_URL + '/rest/v1/game_settings?select=key,value', { headers: { apikey: SB_KEY } })
@@ -11508,8 +11514,12 @@ const MARKET_SETTINGS = [
   ['castle_base', 'castle', 50, 1, 10000], ['castle_growth', 'castle', 3, 1, 10, true], ['castle_blocks', 'castle', 10, 1, 200], ['castle_share', 'castle', 50, 10, 100],
   ['castle_on_bridge', 'castle', 1, 0, 1], ['castle_on_towers', 'castle', 1, 0, 1], ['castle_on_hall', 'castle', 1, 0, 1], ['castle_on_garden', 'castle', 1, 0, 1], ['castle_on_banners', 'castle', 1, 0, 1],
   ['sell_step', 'selling', 64, 8, 1000], ['sell_f2', 'selling', 2, 1, 100], ['sell_f3', 'selling', 4, 1, 100], ['sell_f4', 'selling', 8, 1, 100],
+  // 0.6.130 (SPEC-058): Rate the game. The row and the card on (1) or off (0), parent area openings before the card, days since
+  // the first play, days before a reminder, most times the card shows in a year
+  ['rate_on', 'rate', 1, 0, 1], ['rate_card', 'rate', 1, 0, 1], ['rate_opens', 'rate', 3, 1, 50], ['rate_days', 'rate', 3, 0, 365], ['rate_later', 'rate', 30, 1, 365], ['rate_year', 'rate', 3, 1, 12],
   ['story_on', 'story', 1, 0, 1],   // 0.6.126 (SPEC-059): the owner's Opening story switch, on (1) to start; changes are logged with who, when and undo like the rest
 ];
+const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
 let STORY_ON = true;   // off: no welcome, no story, no start-menu offer and no arrival cards (the hero maker lines still show)
 // A value from the server, or null when it is broken
 function marketValue(row, v) {
@@ -11538,6 +11548,7 @@ function applyMarket(v) {
   RESTORE_OFF = new Set(['bridge', 'towers', 'hall', 'garden', 'banners'].filter(p => !v['castle_on_' + p]));
   SELL_STEP = v.sell_step; SELL_FACTORS[1] = v.sell_f2; SELL_FACTORS[2] = v.sell_f3; SELL_FACTORS[3] = v.sell_f4;
   STORY_ON = v.story_on !== 0;
+  RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
 const MARKET_KEY = 'kidsgame.marketSettings';
 function loadMarket() {
@@ -11567,6 +11578,72 @@ function renderReportsSent() {
       : '<div style="font-size:13px;opacity:.8">No reports sent from this game.</div>') +
     '<div style="font-size:12px;opacity:.75;margin-top:6px">Kept on this device only. Reports hold no names, pictures or typed words.</div>';
 }
+// ---- Rate the game (0.6.130, SPEC-058) ----
+// Grown-ups only, in the parent area of the Android app only: a row that opens the game's page in the Play Store app, and
+// once in a while a card that asks, with Remind me later and Never again. Nothing is ever given for rating (Google forbids
+// it), nothing asks a question first and nothing mentions stars. The game never learns whether a rating was left.
+// The card's state is kept on this device only (kidsgame.rate): parent area openings, the day the game was first seen
+// here, the days the card showed, the day of Remind me later, and Never again or Rate tapped. Records: counts only.
+const RATE_KEY = 'kidsgame.rate', RATE_PLAY_KEY = 'kidsgame.playStore', RATE_DAY = 86400e3;
+const RATE_WORDS = {
+  heading: 'Help other families find the game', row: 'Rate the game', card: 'Rate the game?',
+  line: 'A rating on Google Play helps other families find the game. This opens Google Play.',
+  go: 'Rate on Google Play', later: 'Remind me later', never: 'Never again',
+  failed: 'Google Play did not open. Try again when you are online.',
+};
+// What is kept on the device, made safe: anything broken starts again
+function rateFrom(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {}, t = v => Number.isFinite(v) && v > 0 ? Math.round(v) : 0;
+  return { opens: Number.isInteger(o.opens) && o.opens >= 0 ? Math.min(o.opens, 100000) : 0, first: t(o.first), later: t(o.later),
+    shown: (Array.isArray(o.shown) ? o.shown : []).map(t).filter(Boolean).slice(-12), end: o.end === 'never' || o.end === 'rated' ? o.end : '' };
+}
+// Does the card show now? cfg is the owner's numbers (RATE). Never after Never again or Rate on Google Play; not before
+// cfg.opens openings of the parent area; not before cfg.days days after the first play; not within cfg.later days of
+// Remind me later; and at most cfg.year times in any 365 days.
+function rateCardDue(st, cfg, now) {
+  if (!cfg.card || st.end) return false;
+  if (st.opens < cfg.opens) return false;
+  if (!st.first || now - st.first < cfg.days * RATE_DAY) return false;
+  if (st.later && now - st.later < cfg.later * RATE_DAY) return false;
+  return st.shown.filter(t => now - t < 365 * RATE_DAY).length < cfg.year;
+}
+// One answer to the card: 'rated' and 'never' end it for good, 'later' starts the wait
+function rateAnswer(st, what, now) {
+  if (what === 'later') return { ...st, later: now };
+  return { ...st, end: what === 'rated' ? 'rated' : 'never' };
+}
+let rateState = (() => { try { return rateFrom(JSON.parse(localStorage.getItem(RATE_KEY) || 'null')); } catch (e) { return rateFrom(null); } })();
+let rateShift = 0, rateFake = null;   // tests: move the date; a pretend Android app with Google Play
+const rateNow = () => trustedNow() + rateShift;
+function rateKeep() { try { localStorage.setItem(RATE_KEY, JSON.stringify(rateState)); } catch (e) {} }
+if (!rateState.first) { rateState.first = Math.round(rateNow()); rateKeep(); }   // the first time the game is seen on this device
+// Google Play has answered on this device: it has the Play Store app (set by the new-version check, SPEC-019)
+function ratePlaySeen() { try { localStorage.setItem(RATE_PLAY_KEY, '1'); } catch (e) {} }
+// The store, or null: only inside the Android app, and only on a device where Google Play has answered
+function rateStore() {
+  if (rateFake) return rateFake.play ? rateFake : null;
+  try {   // also null while the game is still starting, before the new-version code is ready
+    const p = updPlugin();
+    if (!p || typeof p.openAppStore !== 'function') return null;
+    return localStorage.getItem(RATE_PLAY_KEY) === '1' ? p : null;
+  } catch (e) { return null; }
+}
+// The one helper that opens an outside page from the parent area (SPEC-058). A new link is a new row here, not new code:
+// { store: true } opens this app's own page in the Play Store app; { url } would open a web address in the browser.
+// It is only ever called from a grown-up's tap inside the parent area. true when the page was asked for.
+const OUTSIDE_PAGES = { play: { store: true } };
+async function openOutside(id) {
+  const row = OUTSIDE_PAGES[id];
+  if (!row || navigator.onLine === false) return false;
+  try {
+    if (row.store) { const p = rateStore(); if (!p) return false; await p.openAppStore(); return true; }
+    if (row.url) { window.open(row.url, '_blank', 'noopener'); return true; }
+  } catch (e) {}
+  return false;
+}
+const rateHooks = { cardOpen: () => false, answer: () => {}, tap: async () => false };   // set by the parent area below
+// ---- end of rate the game ----
+
 // Parent area: tap the top-left corner 5 times within 3 seconds (a child won't find it by accident).
 // It shows a link to the parent portal (the parent stats page), which requires an email sign-in.
 (() => {
@@ -11619,8 +11696,9 @@ function renderReportsSent() {
     togetherHooks.render();
     renderReportsSent();
     panel.style.display = 'flex';
+    rateOpened();   // SPEC-058: counts this opening and shows the rating card when it is due
   }
-  document.getElementById('parentClose').addEventListener('click', () => { panel.style.display = 'none'; panel.style.zIndex = '40'; });
+  document.getElementById('parentClose').addEventListener('click', () => { rateHooks.answer('later'); panel.style.display = 'none'; panel.style.zIndex = '40'; });
 
   // ---- Names (0.6.125): this game's user name, the switch for typed names, and a typed name waiting for a yes ----
   // Typed names need the grown-up signed in here (the same account answers in the parent portal).
@@ -11751,20 +11829,79 @@ function renderReportsSent() {
   const SHARE_TEXT = 'Adventurers of Drenerics: a block-building adventure for children and families. Play free in your browser:';
   function renderShare(note) {
     const line = !shareOn ? 'Tell another family about Adventurers of Drenerics.'
-      : shareGiven ? 'Thank you! The ' + shareGems + ' gems have been added to this game.'
-      : 'Tell another family about Adventurers of Drenerics. As a thank-you, this game gets ' + shareGems + ' gems, once.';
-    document.getElementById('shareCtl').innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Share the game</div>' +
+      : shareGiven ? 'Thank you! The ' + shareGems.toLocaleString('en-US') + ' gems have been added to this game.'
+      : 'Tell another family about Adventurers of Drenerics. As a thank-you, this game gets ' + shareGems.toLocaleString('en-US') + ' gems, once.';
+    document.getElementById('shareCtl').innerHTML = `<div id="helpHeading" style="font-size:17px;font-weight:800;margin-bottom:8px">${RATE_WORDS.heading}</div>` +
+      '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Share the game</div>' +
       `<div id="shareLine" style="font-size:12px;opacity:.75;margin-bottom:8px">${line}</div>` +
       `<button id="shareBtn" style="${learnBtn}width:100%;background:#3b6fd8;padding:10px;font-weight:600">Share the game</button>` +
-      (note ? `<div id="shareNote" style="font-size:13px;margin-top:6px;word-break:break-word">${note}</div>` : '');
+      (note ? `<div id="shareNote" style="font-size:13px;margin-top:6px;word-break:break-word">${note}</div>` : '') +
+      rateRowHtml(rateNote);
   }
+  // ---- Rate the game on screen ----
+  // The row under Share the game: only with the owner's switch on, inside the Android app, on a device with Google Play
+  let rateNote = '';
+  function rateRowHtml(note) {
+    if (!RATE.on || !rateStore()) return '';
+    return `<div id="rateRow" style="margin-top:14px"><div style="font-size:15px;font-weight:700;margin-bottom:4px">${RATE_WORDS.row}</div>` +
+      `<div id="rateLine" style="font-size:12px;opacity:.75;margin-bottom:8px">${RATE_WORDS.line}</div>` +
+      `<button id="rateBtn" style="${learnBtn}width:100%;background:#3b6fd8;padding:10px;font-weight:600">${RATE_WORDS.go}</button>` +
+      (note ? `<div id="rateNote" style="font-size:13px;margin-top:6px">${note}</div>` : '') + '</div>';
+  }
+  // A tap on Rate on Google Play, in the row or on the card: the store page opens, and the tap is one count. Nothing is given.
+  async function rateTap(where) {
+    const ok = await openOutside('play');
+    if (ok) logEvent('rate_opened', where);
+    rateNote = ok ? '' : RATE_WORDS.failed;
+    renderShare('');
+    return ok;
+  }
+  // The card, on top of the parent area and nowhere else. It can always be closed: outside it, Esc and Back mean Remind me later.
+  const rateCard = document.createElement('div');
+  rateCard.id = 'rateCard';
+  rateCard.style.cssText = 'position:fixed;inset:0;z-index:47;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);font-family:system-ui,sans-serif';
+  const ratePill = 'display:block;width:100%;min-height:48px;margin-top:10px;padding:10px 16px;border-radius:999px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;';
+  rateCard.innerHTML = '<div id="rateCardBox" role="dialog" aria-labelledby="rateCardTitle" style="width:min(360px,92vw);box-sizing:border-box;padding:18px;border-radius:22px;background:#f6e3c6;border:5px solid #9a6a3c;box-shadow:0 6px 0 rgba(60,35,10,.45);color:#5a3416;text-align:center">' +
+    `<div id="rateCardTitle" style="font-size:21px;font-weight:900;color:#9a5a1e;margin-bottom:6px">${RATE_WORDS.card}</div>` +
+    `<div style="font-size:15px;margin-bottom:6px">${RATE_WORDS.line}</div>` +
+    `<button data-rate="rated" style="${ratePill}border:0;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff">${RATE_WORDS.go}</button>` +
+    `<button data-rate="later" style="${ratePill}border:2px solid #9a6a3c;background:#fff6e6;color:#5a3416">${RATE_WORDS.later}</button>` +
+    `<button data-rate="never" style="${ratePill}border:2px solid #9a6a3c;background:#fff6e6;color:#5a3416">${RATE_WORDS.never}</button></div>`;
+  document.body.append(rateCard);
+  const rateCardOpen = () => rateCard.style.display !== 'none';
+  function rateCardAnswer(what) {
+    if (!rateCardOpen()) return;
+    rateCard.style.display = 'none';
+    rateState = rateAnswer(rateState, what, Math.round(rateNow()));
+    rateKeep();
+    if (what === 'rated') rateTap('card'); else logEvent('rate_card', what === 'never' ? 'never' : 'later');
+  }
+  rateCard.addEventListener('click', e => {
+    const b = e.target.closest('[data-rate]');
+    if (b) rateCardAnswer(b.dataset.rate); else if (!e.target.closest('#rateCardBox')) rateCardAnswer('later');
+  });
+  // Each opening of the parent area in the Android app is counted on the device; the card shows when it is due
+  function rateOpened() {
+    rateNote = '';
+    if (!rateStore()) return;
+    rateState.opens++;
+    const now = Math.round(rateNow());
+    if (rateCardDue(rateState, RATE, now) && panel.style.display === 'flex') {
+      rateState.shown.push(now); rateState.shown = rateState.shown.slice(-12);
+      rateCard.style.display = 'flex';
+      logEvent('rate_card', 'shown');
+    }
+    rateKeep();
+  }
+  rateHooks.cardOpen = rateCardOpen; rateHooks.answer = rateCardAnswer; rateHooks.tap = rateTap;
+  // ---- end of rate the game on screen ----
   function giveShareReward(source) {
     if (!shareOn || shareGiven || activeSlot === null) return false;
     shareGiven = true;
     if (!gemKeys.includes('share')) { gemKeys.push('share'); addItem('gem', shareGems, 'share_reward'); }   // one-time key (SPEC-050 K)
     saveGame();
     logEvent('share_reward', source + ' ' + shareGems);
-    say('Thank you for sharing! ' + shareGems + ' gems added.', 3500);
+    say('Thank you for sharing! ' + shareGems.toLocaleString('en-US') + ' gems added.', 3500);
     return true;
   }
   async function openShare() {
@@ -11775,11 +11912,11 @@ function renderReportsSent() {
       else if (navigator.share) navigator.share({ title: 'Adventurers of Drenerics', text: SHARE_TEXT, url: SHARE_URL }).catch(() => {});
       else { await navigator.clipboard.writeText(SHARE_TEXT + ' ' + SHARE_URL); note = 'Link copied'; }
     } catch (e) { note = SHARE_TEXT + ' ' + SHARE_URL; }
-    if (giveShareReward('game')) note = (note ? note + '. ' : '') + 'Thank you for sharing! ' + shareGems + ' gems added.';
+    if (giveShareReward('game')) note = (note ? note + '. ' : '') + 'Thank you for sharing! ' + shareGems.toLocaleString('en-US') + ' gems added.';
     renderShare(note);
   }
   renderShare('');
-  document.getElementById('shareCtl').addEventListener('click', e => { if (e.target.closest('#shareBtn')) openShare(); });
+  document.getElementById('shareCtl').addEventListener('click', e => { if (e.target.closest('#shareBtn')) openShare(); else if (e.target.closest('#rateBtn')) rateTap('row'); });
   // A share made on the parent stats page: read this account's own mark (nothing else) and give the gems once
   async function checkAccountShare() {
     if (!sb || !cloudUser || !shareOn || shareGiven || activeSlot === null) return;
@@ -14682,6 +14819,7 @@ async function updCheck() {
   try {
     const info = await updWait(p.getAppUpdateInfo(), 5000);
     if (!info) return;
+    try { ratePlaySeen(); } catch (e) {}   // Google Play answered: this device has the Play Store app (SPEC-058)
     if (info.updateAvailability === UPD.NOT_AVAILABLE) { upd.line = 'Up to date'; upd.want = null; return; }
     if (info.updateAvailability !== UPD.AVAILABLE && info.updateAvailability !== UPD.IN_PROGRESS && info.installStatus !== UPD.DOWNLOADED) return;
     upd.line = 'New version ready';
@@ -14898,6 +15036,10 @@ window.gameTest = {
   openReport, get reportOpen() { return reportOpen; }, reportList, reportLimited, hidePlayer, get hidden() { return [...hiddenPlayers]; }, landBox, applyRestores, checkMpStop,
   reportAiLine, aiFlagHtml, aiLineHidden, get mpStopUntil() { return mpStopUntil; }, setMpStopForTest: t => { mpStopUntil = t; }, get lastReportArgs() { return lastReportArgs; }, setWriteBlock: (x, y, z, t) => setBlock(x, y, z, t),
   addOtherForTest: (key, meta) => { const o = makeOther(key, meta); others.set(key, Object.assign(o, { name: safeName(meta.name) })); }, get othersList() { return [...others].map(([k, o]) => ({ key: k, name: o.name, visible: o.g.visible })); }, setWorldIdForTest: id => { worldId = id; }, SAFETY_LINES: window.SAFETY_LINES,
+  // Rate the game (0.6.130, SPEC-058): a pretend Android app with Google Play, the date moved, the card's state
+  rate: { get state() { return JSON.parse(JSON.stringify(rateState)); }, get cfg() { return { ...RATE }; }, set(o) { Object.assign(RATE, o); },
+    fake(f) { rateFake = f; }, shift(ms) { rateShift += ms; }, setState(o) { rateState = rateFrom(o); rateKeep(); },
+    get cardOpen() { return rateHooks.cardOpen(); }, get events() { return evSeen.filter(e => /^rate_/.test(e)); }, answer: w => rateHooks.answer(w), tap: w => rateHooks.tap(w), openOutside, back: () => backAction() },
   // Share the game (0.6.88, SPEC-030)
   get share() { return { on: shareOn, gems: shareGems, given: shareGiven }; }, setShareReward(on, gems) { shareOn = !!on; shareGems = gems; }, openShare: () => shareHooks.open(),
   // 0.6.87: joining a world, notes, the player count and the map

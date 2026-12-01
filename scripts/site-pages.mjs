@@ -14,7 +14,8 @@ export const NOTES_FILE = 'www/release-notes.html';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// The list of versions from the game file: [{ v, title, items: [...] }], newest first
+// The list of versions from the game file: [{ v, title, items: [...], web: [...] }], newest first.
+// `web` lines are for this page only: the game's Settings never shows them (0.6.130, SPEC-058: rating is for grown-ups).
 export function gameHistory(game) {
   const start = game.indexOf('const GAME_HISTORY = [');
   const end = game.indexOf('\n];', start);
@@ -177,7 +178,7 @@ export function withGuideLists(guide) {
 export function releaseNotesPage(list) {
   const entries = list.map(h =>
     `  <section class="note" id="v${esc(h.v)}">\n    <h2><span class="ver">${esc(h.v)}</span> ${esc(h.title)}</h2>\n    <ul>\n` +
-    h.items.map(i => `      <li>${esc(i)}</li>\n`).join('') + '    </ul>\n  </section>\n').join('');
+    [...(Array.isArray(h.web) ? h.web : []), ...h.items].map(i => `      <li>${esc(i)}</li>\n`).join('') + '    </ul>\n  </section>\n').join('');
   const page = `<!doctype html>
 <html lang="en">
 <head>

@@ -254,7 +254,7 @@ test('the share reward is given once per saved game, kept in the save, follows t
   assert.match(give, /addItem\('gem', shareGems, 'share_reward'\)/);   // with its one-time key since 0.6.109 (SPEC-050 K)
   const open = game.slice(game.indexOf('async function openShare('), game.indexOf("document.getElementById('shareCtl').addEventListener"));
   assert.ok(!/fetch\(|sb\.|sendBeacon/.test(open), 'the share window sends something');
-  assert.match(game, /shareGems = Number\.isInteger\(map\.share_gems\) && map\.share_gems >= 1 && map\.share_gems <= 5000 \? map\.share_gems : 500;/);
+  assert.match(game, /shareGems = Number\.isInteger\(map\.share_gems\) && map\.share_gems >= 1 && map\.share_gems <= 5000 \? map\.share_gems : 1000;/);
   // the website path: the parent stats page writes the mark, the game reads its own mark only
   assert.match(game, /sb\.from\('parent_shares'\)\.select\('shared_at'\)\.eq\('user_id', cloudUser\.id\)/);
   assert.ok(read('www/admin.html').includes("sb.from('parent_shares').insert({ user_id: session.user.id })"));

@@ -236,8 +236,11 @@ test('the limit: 30 without the internet, the last value kept on the device othe
   assert.match(code, /game_settings\?key=eq\.force_update_days&select=value/);
 });
 
-test('no Play Store button or link inside the game', () => {
-  assert.ok(!/openAppStore/.test(game));
+test('no Play Store button or link inside the game, except Rate on Google Play in the parent area (0.6.130, SPEC-058)', () => {
+  // the one place the store page is opened is the rate code, reached only from a grown-up's tap in the parent area
+  const ra = game.indexOf('// ---- Rate the game (0.6.130, SPEC-058) ----'), rb = game.indexOf('// ---- end of rate the game ----');
+  assert.ok(ra > 0 && rb > ra);
+  assert.ok(!/openAppStore/.test(game.slice(0, ra) + game.slice(rb)));
   assert.ok(!/play\.google\.com\/store|market:\/\//.test(game));
 });
 

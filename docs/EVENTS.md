@@ -36,6 +36,8 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `player_left` | Another device left the world; leading device only (0.6.87) | Its visit code, `players N` | "Gameplay records" |
 | `world_left` | This device leaves a shared world: closing the game or Log off (0.6.87), or a grown-up turning playing together off (0.6.90). Best effort: a closing page may not send it | `players N` | "Gameplay records" |
 | `share_reward` | A grown-up tapped Share the game in the parent area, or a share made on the parent stats page reached this saved game, and the share gems were added (once per saved game, 0.6.88) | `game` or `account`, and the number of gems | "Gameplay records" |
+| `rate_opened` | A grown-up tapped Rate on Google Play in the parent area of the Android app and the game's Google Play page was asked for (0.6.130, SPEC-058; approved by Nick 1 Dec 2026). Nothing is given for it, and nothing is known about whether a rating was left | `row` or `card` (where it was tapped) | "Gameplay records" |
+| `rate_card` | The rating card in the parent area of the Android app is shown, or answered (0.6.130, SPEC-058; approved by Nick 1 Dec 2026). Rate on Google Play on the card is counted as `rate_opened card` | `shown`, `later` (Remind me later, or the card closed another way) or `never` (Never again) | "Gameplay records" |
 | `spawn_moved` | The character had to be moved so it was not inside the ground (0.6.87) | `start` or `up`, and `join` or `reload` | "Gameplay records" |
 | `map_opened` | The map is opened; at most once a minute (`logOnce`, 0.6.87) | `players N` | "Gameplay records" |
 | `log_opened` | The world's log is opened; at most once a minute (`logOnce`, 0.6.87) | `notes N` | "Gameplay records" |
@@ -153,7 +155,7 @@ Tables `trade_games`, `chest_lines`, `trade_keys`, `trade_listings`, `trade_offe
 |---|---|---|
 | `game_settings` | Castle spacing, quiz settings, merchant prices, guards and carts, forced-update days | "World record" |
 | `market_catalog` | Read only (0.6.109, SPEC-050 part K), when the game opens and every 5 minutes: the owner's list of goods and prices. Nothing about the player is in the request | "World record" |
-| `market_settings` | Read only (0.6.118, SPEC-050 part J), when the game opens and every 5 minutes: the owner's Market prices, steps, amounts and times (key and number). Nothing about the player is in the request | "World record" |
+| `market_settings` | Read only (0.6.118, SPEC-050 part J), when the game opens and every 5 minutes: the owner's Market prices, steps, amounts and times (key and number). Since 0.6.130 (SPEC-058) also the owner's Rate the game switches and numbers (`rate_on`, `rate_card`, `rate_opens`, `rate_days`, `rate_later`, `rate_year`). Nothing about the player is in the request | "World record" |
 | `bird_facts` | Read only (0.6.98, SPEC-037): the numbers of the approved bird facts, then the facts this device does not have yet, always all five reading versions. Nothing about the player is in the request | "Bird facts" |
 
 ## 7. Shared world live messages (not stored on our servers)
@@ -208,4 +210,4 @@ Each device in a shared world sends this about its own player twice a second to 
 | `credits.json` | The list of sound files, from our own site | Not needed: our own website, nothing about the player |
 
 ## Kept on the device only (never sent)
-Not tracking records, listed so nothing is missed: the saved games, the view (behind or through the eyes, on the page as "The view"), "Load my game by itself" (0.6.83, not on the page), tips seen, sound and music levels.
+Not tracking records, listed so nothing is missed: the saved games, the view (behind or through the eyes, on the page as "The view"), "Load my game by itself" (0.6.83, not on the page), tips seen, sound and music levels. The rating card's state (0.6.130, SPEC-058, `kidsgame.rate`): how many times the parent area was opened in the Android app, the day the game was first seen on the device, the days the card showed, the day of Remind me later, and whether Never again or Rate on Google Play was tapped; and a yes/no mark that Google Play has answered on this device (`kidsgame.playStore`). Rate on Google Play opens this app's own page in the Play Store app: the game sends nothing with it.
