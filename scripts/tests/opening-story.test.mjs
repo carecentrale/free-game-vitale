@@ -132,7 +132,7 @@ test('wired into the game: start, hero maker lines, arrival with Vital beside th
   assert.match(game, /P\.h\.last = 'cls';/, 'the class line shows when the hero maker opens');
   assert.match(game, /id="wizReady">' \+ esc\(storyText\('hero\.ready'\)\)/);
   assert.match(game, /await storyArrival\(wiz\.mode === 'join' && !!worldId\);/);
-  assert.match(screen, /tutRun\.arrived = true;/, 'the first adventure starts where the arrival cards end (0.6.128, SPEC-041)');
+  assert.match(screen, /tutRun\.arrived = true;/, 'the first adventure starts where the arrival cards end (0.6.129, SPEC-041)');
   assert.match(game, /d = beside && tries < 20 \? 2\.5 \+ Math\.random\(\)/);
   assert.match(screen, /paused = true;/); assert.match(screen, /paused = was;/, 'the world is paused while a card is open');
   assert.match(game, /id="slotStory" data-story="1"[^>]*>The story of Drenerics<\/button>/);

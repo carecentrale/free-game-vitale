@@ -1,4 +1,4 @@
-// Vital's first adventure (0.6.128, SPEC-041 version 4): the steps and lessons list, their words, what counts as done,
+// Vital's first adventure (0.6.129, SPEC-041 version 4): the steps and lessons list, their words, what counts as done,
 // when a first-time lesson may start, what the device remembers, the bar and the cards, and the privacy rules.
 // The list and its rules are read from the game file and run for real. No browser needed (the browser tests play it).
 // Run from the repository root:  node --test scripts/tests/first-adventure.test.mjs
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html');
-const A = '// ---- First adventure (0.6.128, SPEC-041) ----', B = '// ---- First adventure on screen ----', C = '// ---- end of first adventure ----';
+const A = '// ---- First adventure (0.6.129, SPEC-041) ----', B = '// ---- First adventure on screen ----', C = '// ---- end of first adventure ----';
 const a = game.indexOf(A), b = game.indexOf(B), c = game.indexOf(C);
 if (a < 0 || b < a || c < b) throw new Error('first adventure marks not found in the game file');
 const rules = game.slice(a, b), screen = game.slice(b, c), plain = s => s.replace(/\/\/.*$/gm, '');
@@ -241,7 +241,7 @@ test('wired into the game: one start, the safe start, the one arrow, Esc, Settin
   assert.match(game, /if \(logReady\) addNote\(text, \{ hint: true, ms \}\)/);
   assert.ok(!/addNote\(/.test(screen), 'a line that could raise the unread count');
   // the warm look, at full size; Calm motion: a steady ring
-  const css = game.slice(game.indexOf('/* The first adventure (0.6.128, SPEC-041)'), game.indexOf('.hlooks{'));
+  const css = game.slice(game.indexOf('/* The first adventure (0.6.129, SPEC-041)'), game.indexOf('.hlooks{'));
   assert.match(css, /#tutBar\{[^}]*background:var\(--wp\);color:var\(--wt\);border:4px solid var\(--wb\)/);
   assert.match(css, /#tutBar button\{[^}]*min-height:48px/);
   assert.ok(!/zoom:/.test(css), 'the bar or a card is shrunk');
@@ -252,7 +252,7 @@ test('wired into the game: one start, the safe start, the one arrow, Esc, Settin
 test('the privacy page says what Read to me reads and what the device keeps', () => {
   const privacy = read('www/privacy.html');
   assert.match(privacy, /id="read-to-me">[^\n]*On a story card, and on the steps, tips and cards of Vital the elephant's first adventure/);
-  assert.match(privacy, /<td>First adventure progress \(since 0\.6\.128\)<\/td>[^\n]*On the device only\. Not in the saved game, not in the cloud save, never sent to us/);
+  assert.match(privacy, /<td>First adventure progress \(since 0\.6\.129\)<\/td>[^\n]*On the device only\. Not in the saved game, not in the cloud save, never sent to us/);
 });
 
 test('the guide (part 2) and What is new show the feature', () => {

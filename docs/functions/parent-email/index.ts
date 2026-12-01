@@ -12,7 +12,7 @@
 // POST ?u=<user>&k=<report|request|all>&t=<token>   one-click unsubscribe (List-Unsubscribe-Post), or the website's
 //   unsubscribe page (www/unsubscribe.html). Turns that email off in parent_settings at once. Needs no sign-in.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { buildEmail, checkEmail, unsubPage, tokenText, unsubChange, reportDue, reportLines, requestLines, verifiedAddress, emailsOn, SITE } from './logic.mjs';
+import { buildEmail, checkEmail, unsubPage, tokenText, unsubChange, reportDue, reportParts, requestLines, verifiedAddress, emailsOn, tday, SITE } from './logic.mjs';
 
 const OWNER = 'yammay@gmail.com';   // the owner's sign-in account: may send itself a test email; never shown in an email
 
@@ -54,8 +54,13 @@ async function testEmail(req: Request) {
   const to = verifiedAddress(data.user);
   const { address } = await ownerSettings();
   const t = await sign(data.user.id, 'report');
-  const mail = buildEmail({ kind: 'report', to, period: 'weekly', address, lines: ['This is a test of the parent report email.', ...reportLines(null, 0, 'weekly').slice(1)],
-    pageUrl: unsubPage(data.user.id, 'report', t), oneClickUrl: `${FN_URL}?u=${data.user.id}&k=report&t=${t}` });
+  // example numbers, so the owner sees the whole design
+  const now = Date.now(), day = (n: number) => tday(now - n * 86400e3);
+  const sample = { pd: { [day(4)]: { m: 65, w: { K7QP: 2 } }, [day(1)]: { m: 40 }, [day(0)]: { m: 55, w: { K7QP: 1 } } },
+    gems: { log: [[now - 7200e3, 120, 'monster'], [now - 7000e3, -60, 'tailor:cape_red'], [now - 6000e3, -15, 'dyer:dye_sky_blue'], [now - 5000e3, 10, 'trade']] } };
+  const p = reportParts(sample, 1, 'weekly', now);
+  const mail = buildEmail({ kind: 'report', to, period: 'weekly', address, lines: ['This is a test with example numbers.', '', ...p.lines], blocks: { ...p.blocks, note: 'This is a test with example numbers. ' + p.blocks.note },
+    range: p.range, preheader: 'Test: ' + p.preheader, pageUrl: unsubPage(data.user.id, 'report', t), oneClickUrl: `${FN_URL}?u=${data.user.id}&k=report&t=${t}` });
   const problems = checkEmail(mail, { kind: 'report', consent: { email_reports: 'weekly' }, toIsParent: !!to });
   if (problems.length) return json({ error: 'checks', problems });
   const r = await fetch('https://api.resend.com/emails', { method: 'POST',
@@ -64,12 +69,13 @@ async function testEmail(req: Request) {
   return r.ok ? json({ ok: true }) : json({ error: 'resend', status: r.status });
 }
 
-async function send(u: string, kind: 'report' | 'request', key: string, lines: string[], consent: Record<string, unknown>, address: string, period = 'weekly') {
+type Parts = { lines: string[]; blocks?: unknown; range?: string; preheader?: string };
+async function send(u: string, kind: 'report' | 'request', key: string, parts: Parts, consent: Record<string, unknown>, address: string, period = 'weekly') {
   const { data: seen } = await db.from('parent_email_log').select('id').eq('user_id', u).eq('kind', kind).eq('key', key).maybeSingle();
   if (seen) return false;
   const to = await parentAddress(u);
   const t = await sign(u, kind);
-  const mail = buildEmail({ kind, to, lines, period, address, pageUrl: unsubPage(u, kind, t),
+  const mail = buildEmail({ kind, to, ...parts, period, address, pageUrl: unsubPage(u, kind, t),
     oneClickUrl: `${FN_URL}?u=${u}&k=${kind}&t=${t}` });
   const problems = checkEmail(mail, { kind, consent, toIsParent: !!to });
   if (problems.length) { console.log('not sent', kind, problems.join('; ')); return false; }
@@ -102,7 +108,7 @@ async function run() {
       .in('user_id', reqUsers).gte('created_at', new Date(Date.now() - 86400e3).toISOString()).order('id').limit(200);
     for (const r of reqs || []) {
       if (sent >= MAX_PER_RUN) break;
-      if (await send(r.user_id, 'request', 'req-' + r.id, requestLines(r), settings.get(r.user_id), address)) sent++;
+      if (await send(r.user_id, 'request', 'req-' + r.id, { lines: requestLines(r) }, settings.get(r.user_id), address)) sent++;
     }
   }
   // reports that are due now
@@ -113,7 +119,7 @@ async function run() {
     const { data: cs } = await db.from('cloud_saves').select('save').eq('user_id', s.user_id).maybeSingle();
     let save = null; try { save = typeof cs?.save === 'string' ? JSON.parse(cs.save) : (cs?.save || null); } catch (_e) { /* no save */ }
     const { count } = await db.from('parent_requests').select('id', { count: 'exact', head: true }).eq('user_id', s.user_id).eq('status', 'waiting');
-    if (await send(s.user_id, 'report', key, reportLines(save, count || 0, s.email_reports), s, address, s.email_reports)) sent++;
+    if (await send(s.user_id, 'report', key, reportParts(save, count || 0, s.email_reports), s, address, s.email_reports)) sent++;
   }
   return json({ ok: true, sent });
 }

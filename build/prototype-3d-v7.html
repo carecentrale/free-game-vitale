@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.128 (3D)</title>
+<title>Adventurers of Drenerics v0.6.129 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -369,7 +369,7 @@
   #story .sskip{position:absolute;top:8px;right:10px;min-height:44px;padding:4px 16px;font-size:15px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)}
   #story .sskip.under{position:static;flex:none;display:block;margin:10px auto 0;min-height:48px}
   @media (max-height:420px){#story .welcome .spic{display:none}}
-  /* The first adventure (0.6.128, SPEC-041): the step bar, the lesson bar and Vital's cards, warm and at full size */
+  /* The first adventure (0.6.129, SPEC-041): the step bar, the lesson bar and Vital's cards, warm and at full size */
   #tutBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:12;width:min(540px,calc(100vw - 16px));box-sizing:border-box;padding:8px 10px;display:none;background:var(--wp);color:var(--wt);border:4px solid var(--wb);border-radius:18px;box-shadow:0 4px 0 rgba(60,35,15,.45);font-family:system-ui,sans-serif;text-shadow:none}
   #tutBar.show{display:block}
   #tutBar .trow{display:flex;gap:10px;align-items:center}
@@ -2225,7 +2225,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -3523,10 +3523,13 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
-  { v: '0.6.128', title: "Vital's first adventure", items: [
+  { v: '0.6.129', title: "Vital's first adventure", items: [
     'Vital takes new players on a first adventure and shows you how to play, one step at a time. He stays with you until you send him away.',
     'Later, Vital comes back the first time something new happens, like swimming, a full bag or your first castle market.',
     'Settings: Play the help adventure again, What to do next, and Call Vital back.',
+  ] },
+  { v: '0.6.128', title: 'Better reports for grown-ups', items: [
+    'The play report emails for grown-ups now show the dates they cover, play time and the shared worlds played in, with a new look that matches the game.',
   ] },
   { v: '0.6.127', title: 'Back to the parent area after signing in', items: [
     'Grown-ups: after you sign in with Google in a browser, the parent area opens again by itself.',
@@ -3996,7 +3999,7 @@ function renderSettings() {
     // Tips from Vital switch (0.6.73): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128024; Tips from Vital</b><div style="font-size:13px;opacity:.8;margin-top:2px">Vital the elephant shows you what to do the first time something new happens</div></div>` +
     `<button id="vitalSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${vital.on ? '#2e9e4f' : '#666b80'}">${vital.on ? 'On' : 'Off'}</button></div>` +
-    // The first adventure (0.6.128, SPEC-041): play it again, see What to do next, call Vital back when he is resting
+    // The first adventure (0.6.129, SPEC-041): play it again, see What to do next, call Vital back when he is resting
     `<div id="vitalBtns" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button id="tutAgainBtn" style="flex:1 1 200px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">Play the help adventure again</button>` +
     `<button id="tutNextBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">What to do next</button>` +
     (vital.pal === 'rest' && vital.adv !== 'run' && vital.adv !== 'new' ? `<button id="vitalBackBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">Call Vital back</button>` : '') + '</div>' +
@@ -5522,7 +5525,7 @@ canvas.addEventListener('pointerdown', e => {
   // A press on a quiz friend never digs, builds, fights or casts: if it was a tap, the question opens on release (0.6.63)
   pendingFriend = !!(friendAt(e.clientX, e.clientY) || mirrorFriendAt(e.clientX, e.clientY));
   if (pendingFriend) return;
-  // A press on Vital or on the straw target never digs, builds or casts (0.6.128, SPEC-041)
+  // A press on Vital or on the straw target never digs, builds or casts (0.6.129, SPEC-041)
   pendingPal = !pendingFriend && !!palAt(e.clientX, e.clientY);
   if (pendingPal) return;
   if (tutTargetAt(e.clientX, e.clientY)) { digging = null; tutTargetTap(); return; }
@@ -5618,7 +5621,7 @@ function updateDig(dt) {
   }
 }
 
-// ---- First adventure (0.6.128, SPEC-041) ----
+// ---- First adventure (0.6.129, SPEC-041) ----
 // Vital the elephant takes a new player through nine steps, each done by doing it, and walks beside the child. Later he
 // shows one basic the first time it matters (the first-time lessons). This replaces his 12 tips of 0.6.73 (SPEC-011).
 // Steps and lessons are the rows of one list, TUT_ROWS: a new basic is a new row there, not new code.
@@ -7079,7 +7082,7 @@ let friendFirst = true;          // the first friend of a visit is still to come
 let friendOnMove = false;        // the wait only runs down while the child is moving (after a right answer)
 let quizPanel = null;            // the open question panel, if any
 let pendingFriend = false;       // the press landed on the friend; the question opens if it was a tap, not a drag
-let pendingPal = false;          // the press landed on Vital beside the child (0.6.128)
+let pendingPal = false;          // the press landed on Vital beside the child (0.6.129)
 
 function friendModel(kind) {
   const g = new THREE.Group();
@@ -7248,7 +7251,7 @@ function friendLeave() { if (friend && friend.state !== 'leave') { friend.state 
 const friendOn = (x, y, z) => !!friend && Math.floor(friend.x) === x && Math.floor(friend.z) === z && y >= Math.floor(friend.y + 0.5) - 1 && y <= Math.floor(friend.y + 0.5) + 1;
 function updateFriend(dt) {
   if (!friend) {
-    // The first adventure (0.6.128, SPEC-041): no quiz friend and no Mirelo while it runs or is about to start; the
+    // The first adventure (0.6.129, SPEC-041): no quiz friend and no Mirelo while it runs or is about to start; the
     // first quiz friend comes 20 seconds after it ends
     if (tutSafe() || tutRun.hold || (vital.adv === 'run' && !sharedOn())) { friendWait = Math.max(friendWait, VITAL_FRIEND_AFTER); return; }
     // Mirelo (0.6.93): after Vital, before the quiz friends. Never with a monster close or a panel open.
@@ -7770,7 +7773,7 @@ function update(dt) {
   updateTeleport(dt);
   updateSpawns(dt);
   updateFriend(dt);
-  try { tutTick(dt); } catch (e) { logError(e, 'first adventure'); }   // 0.6.128 (SPEC-041)
+  try { tutTick(dt); } catch (e) { logError(e, 'first adventure'); }   // 0.6.129 (SPEC-041)
   updateDrops(performance.now() / 1000);
 
   const moving = sx || sz;
@@ -10626,7 +10629,7 @@ function tapMissionObj(o) {
 }
 // The arrow at the edge of the screen: points to the nearest place a taken mission needs (and the map shows it too)
 function missionTargets() {
-  const tg = tutGoal();   // the first adventure uses this one arrow (0.6.128, SPEC-041)
+  const tg = tutGoal();   // the first adventure uses this one arrow (0.6.129, SPEC-041)
   if (tg) return [tg];
   const out = [];
   for (const m of missions.taken) {
@@ -11174,6 +11177,7 @@ if (saved) {
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
   tradeLoad(saved.tr);
+  diaryLoad(saved.pd);
   renderPowerups();
   // Saves from before 0.6.45 kept the pickaxe and sword as counts; they are now the starting gear g1 and g2
   const old = id => saved.gear ? id : (id === 'pick' ? 'g1' : id === 'sword' ? 'g2' : id);
@@ -11250,7 +11254,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.128';
+const VERSION = '0.6.129';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12440,6 +12444,7 @@ function onPresence() {
   // Notes when someone comes or goes (0.6.87). The first list after connecting says who is already here.
   const after = new Map([...others].map(([k, o]) => [k, o.name]));
   const shown = new Map([...after].filter(([k]) => !hiddenPlayers.has(k)));   // a hidden player is not named in the log
+  try { diaryWorld([...after.keys()].filter(k => !before.has(k))); } catch (e) { /* the play diary is only for the parent's report */ }
   for (const t of presenceNotes(before, shown, !presenceSeen)) addNote(t);
   // 0.6.87: records. On arrival, how many players are here. After that, the leading device (only one in the world, so
   // nothing is counted twice) records each visit code that comes or goes. Visit codes and counts only: never names.
@@ -12913,6 +12918,40 @@ function boardTradeHtml(c) {
     (chestWaiting ? '<div class="qmsg">Something is waiting for you in your Keeper\'s chest.</div>' : '') + '</div>';
 }
 // ---- end of trading posts ----
+// ---- Play diary (0.6.128) ----
+// For the parent's emailed report (parent-email): minutes played on each day, and for each shared world played in that day
+// its world code and how many other devices came in while this game was there. Kept in the saved game (so in the cloud
+// save only when a grown-up is signed in), 40 days at most. Counts and world codes only: never a name or a visit code.
+var playDiary = {};
+let diaryTick = 0, diarySeen = new Set();
+const diaryDay = (ms = Date.now()) => torontoDay(ms);
+function diaryAddMinutes(min) {
+  if (activeSlot === null || !(min > 0)) return;
+  const d = diaryDay(), e = playDiary[d] || (playDiary[d] = { m: 0 });
+  e.m = Math.min(1440, Math.round((e.m + min) * 10) / 10);
+  const days = Object.keys(playDiary).sort();
+  while (days.length > 40) delete playDiary[days.shift()];
+}
+function diaryWorld(joinedKeys) {   // called with the devices that came in; counts each one once a day
+  if (activeSlot === null || !worldId || localWorld) return;
+  const d = diaryDay(), e = playDiary[d] || (playDiary[d] = { m: 0 }), w = e.w || (e.w = {});
+  if (!(worldId in w)) w[worldId] = 0;
+  for (const k of joinedKeys || []) { const key = d + worldId + k; if (!diarySeen.has(key)) { diarySeen.add(key); w[worldId] = Math.min(999, w[worldId] + 1); } }
+  if (Object.keys(w).length > 10) delete w[Object.keys(w)[0]];
+}
+const diarySave = () => playDiary;
+function diaryLoad(o) {
+  playDiary = {};
+  if (!o || typeof o !== 'object') return;
+  for (const [d, e] of Object.entries(o).slice(-40)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !e || typeof e !== 'object') continue;
+    const m = Math.max(0, Math.min(1440, +e.m || 0)), w = {};
+    if (e.w && typeof e.w === 'object') for (const [c, n] of Object.entries(e.w).slice(0, 10)) if (/^[A-Z0-9]{3,8}$/.test(c)) w[c] = Math.max(0, Math.min(999, n | 0));
+    playDiary[d] = Object.keys(w).length ? { m, w } : { m };
+  }
+}
+setInterval(() => { if (!document.hidden && !paused) { diaryAddMinutes(0.5); if (worldId && !localWorld) diaryWorld([]); } }, 30000);
+// ---- end of play diary ----
 // ---- Players together (0.6.87): safe names, notes when someone comes or goes, and the map's colours ----
 // Only names the game itself makes are shown (a title, a name from the list and a number from 1 to 999). Anything
 // else sent by a device shows as "A player", so no typed text can reach a child through a name.
@@ -14403,7 +14442,7 @@ async function storyArrival(friendWorld) {
   if (!storyShows.arrival(storyFacts())) return false;
   storyMark(STORY_ARRIVED_KEY);   // marked at once: a game closed during these cards opens in the world as saved, with no cards
   await playStory(STORIES.arrival, { word: 'arrival', world: true, swap: friendWorld ? { 'arrive.1': 'arrive.1.friend' } : null });
-  tutRun.arrived = true;   // the first adventure starts here, with no second welcome card (0.6.128, SPEC-041)
+  tutRun.arrived = true;   // the first adventure starts here, with no second welcome card (0.6.129, SPEC-041)
   return true;
 }
 // ---- end of story cards ----
@@ -14513,7 +14552,7 @@ async function finishWizard() {
   logEvent('game_started', wiz.mode);
   logEvent('hero_made', wiz.race + ' ' + wiz.cls + ' avatar ' + (wiz.avatar + 1));   // people, class and avatar number only (0.6.126, SPEC-060)
   wizEl.classList.add('hide');
-  tutNewGame(wiz.mode);   // the first adventure (0.6.128, SPEC-041)
+  tutNewGame(wiz.mode);   // the first adventure (0.6.129, SPEC-041)
   paused = false;
   saveGame();
   await storyArrival(wiz.mode === 'join' && !!worldId);   // the 3 arrival cards (0.6.126, SPEC-059 part D)
@@ -14969,7 +15008,7 @@ window.gameTest = {
   // Vital the guide (0.6.73)
   get vital() { return { ...vital, les: [...vital.les] }; }, vitalFrom, setVitalOn,
   setVital: v => { vital = vitalFrom(v); vitalSave(); },   // sets what the device remembers
-  // The first adventure (0.6.128, SPEC-041)
+  // The first adventure (0.6.129, SPEC-041)
   tut: {
     get now() { return tut ? { id: tut.row.id, i: tut.i, t: tut.t, big: tut.big, next: tut.next, half: !!tut.S.half, alt: !!tut.S.alt, hits: tut.S.hits || 0,
       mark: tut.S.mark ? { x: tut.S.mark.x, y: tut.S.mark.y, z: tut.S.mark.z, vital: !!tut.S.mark.vital, target: !!tut.S.mark.target } : null } : null; },

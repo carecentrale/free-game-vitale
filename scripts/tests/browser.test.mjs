@@ -118,7 +118,7 @@ async function setupPage(page, base, opts = {}) {
   const choice = opts.choice === undefined ? '0' : opts.choice;
   // opts.quiz: quiz friends are on, as for a real player. In the other tests they are switched off, so that the friend
   // who now comes at the start (0.6.67) does not stand in the way of a tap or change the message on screen
-  // opts.vital: Vital's first adventure and his lessons are as on a new device (0.6.128, SPEC-041). In the other tests the
+  // opts.vital: Vital's first adventure and his lessons are as on a new device (0.6.129, SPEC-041). In the other tests the
   // adventure counts as stopped, Vital is resting and his lessons are switched off.
   // opts.togetherCard: the Playing together card shows (0.6.90), as on a new device. In the other tests it counts as seen.
   // opts.story: the opening story, its start-menu offer and the arrival cards show (0.6.126, SPEC-059), as on a new device.
@@ -2470,7 +2470,7 @@ for (const [name, device] of [['a phone held upright', { viewport: { width: 360,
       assert.deepEqual(errors, [], errors.join('\n'));
     }, { device, saves: [readyGame()], quiz: true }));
 
-// ---- Vital's first adventure (0.6.128, SPEC-041): the nine steps, the cards, the first-time lessons ----
+// ---- Vital's first adventure (0.6.129, SPEC-041): the nine steps, the cards, the first-time lessons ----
 // The words, the rules for lessons and what the device remembers are tested without a browser in first-adventure.test.mjs.
 // run(secs): seconds of play, 20 frames each. The steps are done here the way a child does them: by walking there,
 // One second of play, many times over, with no monsters about; o.walk: the character is moving
@@ -3451,7 +3451,7 @@ test('0.6.126: welcome, story, hero maker, arrival cards and Vital on a new devi
     });
     assert.deepEqual(w, { welcome: true, powers: true, avatars: 12, line: 'Elves are patient listeners. They hear the song in leaves and rivers.', ready: 'Ready? Listen... the song is starting!' });
     // Part D: 3 cards over the new world, which is paused; then Vital is beside the hero and step 1 of the first adventure
-    // shows at once, with no second welcome card (0.6.128, SPEC-041)
+    // shows at once, with no second welcome card (0.6.129, SPEC-041)
     await page.waitForFunction(() => document.querySelector('#story.world .sbox'), null, { timeout: 60000 });
     c = await card();
     assert.deepEqual([c.i, c.line, c.dots], [0, 'The song hums... and you are here! A new land, a new morning.', 3]);

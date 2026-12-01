@@ -21,7 +21,7 @@ CHILD SAFETY AND PRIVACY (non-negotiable)
 TRACKING (Nick's rule, 23 Nov 2026)
 - Every feature records tracking events, for safety: backtracking, accountability and traceability in case something happens.
 - Records hold visit codes, world codes, counts and game words only. Never a name or anything typed.
-- Each new kind of record is listed in docs/EVENTS.md in the same release. The privacy page (www/privacy.html) describes records by category: a new kind that fits an existing category needs no change to the page; a new kind of information, a new place it goes or a new company that receives it gets new wording on the page in the same release, after Nick's yes. The test scripts/tests/events.test.mjs checks this.
+- Each new kind of record is listed in docs/EVENTS.md in the same release. The privacy page (www/privacy.html) describes records by category: a new kind that fits an existing category needs no change to the page; a new kind of information, a new place it goes or a new kind of service provider gets new wording on the page in the same release, after Nick's yes. A new company of a kind the page already describes only needs a row on www/providers.html, after Nick's yes. The tests scripts/tests/events.test.mjs and scripts/tests/parent-email.test.mjs check this.
 
 HOW WE WORK
 - This project's Claude is the builder. Requirements come from the product manager's hand-offs in the Google Drive folder "Adventurers of Drenerics - PM requirements". Build only hand-offs marked "Ready to build". When Nick asks for a change directly in chat, check with him whether to build it now or send it to the PM first.
@@ -30,20 +30,28 @@ HOW WE WORK
 - Work in the cloud workspace only, on branches made from dev. Never ask for the laptop's folders and never use the laptop's shell or screen.
 - Tests: syntax-check the game code and run the fast tests before every commit. Every change gets an automated test. The long browser test run is not required before a release (Nick's decision, 17 Nov 2026); problems found in play are fixed then.
 - Versions: every release has a number, a commit, a CHANGELOG.md entry and a row in docs/VERSIONS.md, so rollback is always possible. Several builder chats may work at once: right before choosing a number, fetch dev and take the next number after the last row in docs/VERSIONS.md. If dev moves before your push, rebase onto it and renumber.
-- Releases: push to main (which deploys the website) only when Nick agrees, and at most once a day unless he asks for another push.
-- Database changes: each one is a numbered file in docs/migrations/, listed in its README, before it is applied. Apply it to the live database only after Nick says yes in chat for that change. Never commit player data: the repository is public.
+- Releases: push to main (which deploys the website) only when Nick agrees, and at most once a day unless he asks for another push. Epics: see EPICS below.
+- Database changes: each one is a numbered file in docs/migrations/, listed in its README, before it is applied. Apply it to the live database only after Nick says yes in chat for that change; for an epic, Nick's yes to the epic covers its database changes (see EPICS). Never commit player data: the repository is public.
+- Anything built differently from a spec is written in CHANGELOG.md under "Built differently", so the PM can read it.
 - Never say a feature is tested unless Nick has played it. Always separate what was checked from what was not.
 - Explain changes in plain language. Go one step at a time on clean-up and release work.
 
+EPICS
+- When Nick says to build an epic (a hand-off with several specs), build every spec in the order the hand-off gives, without asking between parts.
+- Nick's yes to the epic covers its database changes and pushes: each part goes live as it is finished (push to main, Vercel READY, Play quick build), even if that is more than one push a day.
+- Keep one build-status doc per epic in the project (claude/build-status-epic-N.md), and write anything built differently in CHANGELOG.md.
+- Stop and ask only for something the hand-off marks "needs parent decision", or anything that changes what is collected from children, ads or purchases.
+
 GETTING THE REPOSITORY
 - Use the add-repo tool with push access, then clone exactly once into /home/claude/free-game-vitale (the folder that tool names). If that folder already exists, use it. Never clone a second time, into another folder or under another name.
-- If push access is refused, ask Nick before doing anything else. Don't make a read-only copy elsewhere.
+- If push access is refused, tell Nick in one line and retry once when he says yes in chat. Meanwhile read the hand-off so the build can start as soon as access works. Don't make a read-only copy elsewhere.
 
 WHERE THINGS ARE
 - Repository: github.com/carecentrale/free-game-vitale. The game, its tests and its documents only. main auto-deploys to Vercel.
 - Live site: https://dreneric.com (game at /play/, parent stats at /admin.html). The old address free-game-vitale.vercel.app redirects there.
 - Game source: build/prototype-3d-v7.html, copied to www/play/index.html.
-- Backend: Supabase project rsrmuruskjtnxqmzvmnl.
+- Backend: Supabase project rsrmuruskjtnxqmzvmnl. Server functions' source is in docs/functions/; their secrets are set in Supabase only, never in the repository or the chat.
+- Emails to parents: Resend, from reports@send.dreneric.com (domain DNS in Vercel). Nick's pause switch is in the admin page's owner-only "Parent emails" card.
 - Android app id: com.drenerics.adventurers.
 - Current version, commit and Play build number: docs/VERSIONS.md. What changed: CHANGELOG.md. Don't rely on a version number written anywhere else.
 
@@ -65,9 +73,6 @@ ASSETS
   3. Check the assets against the child-safety rules before committing.
   4. Delete the downloaded zip (not the Drive copy). Never commit it. Commit the asset files with the feature.
 
-OTHER INSTRUCTIONS (ADDED BY NICK at the end)
-If push access is refused, tell Nick in one line and retry once when he says yes in chat. Meanwhile read the hand-off so the build can start as soon as access works. Don't make a read-only copy elsewhere.
-
 ---
 
 ## Changes
@@ -77,3 +82,5 @@ If push access is refused, tell Nick in one line and retry once when he says yes
 - 29 Nov 2026: "Live site" now names https://dreneric.com, with the old address redirecting there (SPEC-055, 0.6.108). Nick still needs to make the same change in the claude.ai project instructions.
 - 30 Nov 2026: CHILD SAFETY, names: typed hero names are allowed only with the signed-in grown-up's switch on and their approval of each name, shown only to friends in code worlds; every game gets a user name made by the game, seen only by the child and grown-ups (Nick's yes in the builder chat, 30 Nov 2026). Nick still needs to make the same change in the claude.ai project instructions.
 - 1 Dec 2026: OTHER INSTRUCTIONS added by Nick at the end of the project instructions: when push access is refused, tell Nick in one line, retry once after his yes in chat, and read the hand-off meanwhile (from the builder chat that made 0.6.126, where the add-repo step was refused once by the chat's own permission check). The older line under GETTING THE REPOSITORY ("ask Nick before doing anything else") is still in both copies; the new section is the one to follow.
+- 1 Dec 2026: EPICS added by Nick at the end of the project instructions (builder chat): an epic is built in the hand-off's order without asking between parts; Nick's yes to the epic covers its database changes and pushes, each part going live when finished. Still different from this copy in the claude.ai text: the names rule (30 Nov change) and the live site address (29 Nov change).
+- 1 Dec 2026: fresh full text written by the builder chat at Nick's request ("give me a fresh instructions. and keep track"): brings in the names rule (30 Nov) and dreneric.com (29 Nov); TRACKING now says a new kind of service provider needs privacy-page wording and a new company of a known kind only a row on www/providers.html (30 Nov); EPICS gets its own section, and the Releases and Database changes rules point to it; the two push-access lines are merged into one (GETTING THE REPOSITORY); new lines: "Built differently" in CHANGELOG.md for the PM, server functions' secrets only in Supabase, emails to parents through Resend with Nick's pause switch. Nick pasted it into the claude.ai project instructions the same day (14:02): the two texts match.
