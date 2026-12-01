@@ -118,7 +118,8 @@ async function setupPage(page, base, opts = {}) {
   const choice = opts.choice === undefined ? '0' : opts.choice;
   // opts.quiz: quiz friends are on, as for a real player. In the other tests they are switched off, so that the friend
   // who now comes at the start (0.6.67) does not stand in the way of a tap or change the message on screen
-  // opts.vital: Vital the guide comes, as for a new player (0.6.73). In the other tests his tips are switched off.
+  // opts.vital: Vital's first adventure and his lessons are as on a new device (0.6.128, SPEC-041). In the other tests the
+  // adventure counts as stopped, Vital is resting and his lessons are switched off.
   // opts.togetherCard: the Playing together card shows (0.6.90), as on a new device. In the other tests it counts as seen.
   // opts.story: the opening story, its start-menu offer and the arrival cards show (0.6.126, SPEC-059), as on a new device.
   // In the other tests they count as seen, so the start wizard opens straight away.
@@ -127,7 +128,7 @@ async function setupPage(page, base, opts = {}) {
       if (!story) for (const k of ['storySeen', 'storyOffer', 'storyArrived']) localStorage.setItem('kidsgame.' + k, '1');
       if (!togetherCard) localStorage.setItem('kidsgame.togetherCard', '1');
       if (!quiz) localStorage.setItem('kidsgame.quiz', '0');
-      if (!vital) localStorage.setItem('kidsgame.vital', JSON.stringify({ on: false }));
+      if (!vital) localStorage.setItem('kidsgame.vital', JSON.stringify({ on: false, adv: 'stopped', pal: 'rest', asked: true }));
       saves.forEach((j, i) => localStorage.setItem('kidsgame.slot.' + i, j));
       if (choice !== null) sessionStorage.setItem('kidsgame.choice', choice);
       sessionStorage.setItem('seeded', '1');
@@ -2469,7 +2470,9 @@ for (const [name, device] of [['a phone held upright', { viewport: { width: 360,
       assert.deepEqual(errors, [], errors.join('\n'));
     }, { device, saves: [readyGame()], quiz: true }));
 
-// ---- Vital the elephant, your guide (0.6.73, SPEC-011) ----
+// ---- Vital's first adventure (0.6.128, SPEC-041): the nine steps, the cards, the first-time lessons ----
+// The words, the rules for lessons and what the device remembers are tested without a browser in first-adventure.test.mjs.
+// run(secs): seconds of play, 20 frames each. The steps are done here the way a child does them: by walking there,
 // One second of play, many times over, with no monsters about; o.walk: the character is moving
 const playSeconds = (page, secs, o = {}) => page.evaluate(([secs, o]) => {
   const g = window.gameTest;
@@ -2485,191 +2488,222 @@ const playSeconds = (page, secs, o = {}) => page.evaluate(([secs, o]) => {
   if (o.walk) { key('keyup', 'KeyW'); key('keyup', 'KeyS'); g.stepFrames([0.05]); }
   return done;
 }, [secs, o]);
-const tipState = page => page.evaluate(() => { const g = window.gameTest, p = document.getElementById('tipPanel');
-  return { open: g.tipOpen, text: g.tipText, buttons: p ? [...p.querySelectorAll('button')].map(b => b.textContent) : [], typing: p ? p.querySelectorAll('input,textarea,select,[contenteditable]').length : 0,
-    paused: g.paused, friend: g.friend, vital: g.vital, visit: g.vitalVisit, msg: g.msg, kept: localStorage.getItem('kidsgame.vital') }; });
-const tapTip = (page, cls) => page.evaluate(cls => document.querySelector('#tipPanel .' + cls).click(), cls);
-// Lets Vital walk up, then taps him
-const meetVital = async page => {
-  await page.evaluate(() => { const g = window.gameTest; for (let s = 0; s < 8; s++) { g.clearEnemies(); g.stepFrames(Array(20).fill(0.05)); } });
-  const t = await pressFriend(page);
-  assert.equal(t.error, undefined, t.error);
-  return tipState(page);
-};
-// Vital leaves: a wave, then he walks off and is gone
-const vitalGone = page => page.evaluate(() => { const g = window.gameTest; for (let s = 0; s < 8 && g.friend; s++) g.stepFrames(Array(20).fill(0.05)); return g.friend === null; });
+// turning the view, standing on the block, digging, building, opening the bag and hitting the straw target.
+const tutSetup = v => `try { localStorage.setItem('kidsgame.vital', ${JSON.stringify(JSON.stringify(v))}); } catch (e) {}`;
 
-test('Vital comes within 5 seconds for a new player, with "!" and his name; a tap shows the first tip with "OK" and "No more tips"; after OK he leaves, a quiz friend waits 20 seconds, and he is back with the walking tip after 2 minutes of walking', { skip, timeout: 300000 }, () =>
-  withGame(async (page, errors, requests) => {
-    await playing(page);
-    const secs = await playSeconds(page, 6, { monsters: true, untilFriend: true });
-    let s = await tipState(page);
-    assert.ok(secs <= 5, 'Vital did not come within 5 seconds: ' + secs);
-    assert.equal(s.friend && s.friend.kind, 'vital', 'the first to come is not Vital');
-    assert.equal(s.friend.guide, true);
-    assert.equal(s.friend.bubble, true);
-    assert.equal(s.msg, 'Vital is here! Tap him to say hello.');
-    assert.equal(s.open, false, 'the tip opened by itself');
-    s = await meetVital(page);
-    assert.equal(s.open, true, 'a tap on Vital did not open the tip');
-    assert.equal(s.text, 'Hi! I am Vital. I can show you how to play.');
-    assert.deepEqual(s.buttons, ['OK', 'No more tips']);
-    assert.equal(s.typing, 0);
-    assert.equal(s.paused, true, 'the game does not stand still while the tip is open');
-    const sizes = await page.evaluate(() => { const r = c => document.querySelector('#tipPanel .' + c).getBoundingClientRect(); return { ok: r('tok').height, no: r('tno').height, okW: r('tok').width, noW: r('tno').width }; });
-    assert.ok(sizes.ok >= 60 && sizes.no >= 48 && sizes.ok > sizes.no && sizes.okW > sizes.noW, 'OK is not the big button: ' + JSON.stringify(sizes));
-    // (the game's own loop does not run while `paused` is set, so nothing moves while the panel is open)
-    const sent = requests.length;
-    await tapTip(page, 'tok');
-    s = await tipState(page);
-    assert.equal(s.open, false);
-    assert.equal(s.vital.seen, 1, 'the tip was not counted as seen');
-    assert.equal(s.friend.state, 'leave');
-    assert.equal(requests.filter(u => !/\/audio\//.test(u)).length, requests.slice(0, sent).filter(u => !/\/audio\//.test(u)).length, 'a request was made when a tip was shown');
-    assert.equal(await vitalGone(page), true, 'Vital did not leave');
-    // The first quiz friend comes 20 seconds after Vital has left, not sooner
-    assert.equal(await page.evaluate(() => Math.round(window.gameTest.friendWait)), 20);
-    assert.equal(await playSeconds(page, 18, { untilFriend: true }), 18, 'a quiz friend came sooner than 20 seconds after Vital left');
-    await playSeconds(page, 6, { untilFriend: true });
-    s = await tipState(page);
-    assert.ok(s.friend && !s.friend.guide, 'no quiz friend came after Vital left');
-    // No Vital while a quiz friend is on screen, even when his wait is over
-    await page.evaluate(() => window.gameTest.setVitalWait(0));
-    await playSeconds(page, 3, { walk: true });
-    assert.equal((await tipState(page)).friend.guide, false);
-    // Standing still, he does not come back; after 2 minutes of walking he does, with the walking tip in keyboard wording
-    await page.evaluate(() => { window.gameTest.setVitalWait(120); window.gameTest.removeFriend(); window.gameTest.setFriendWait(9999); });
-    await playSeconds(page, 30);
-    assert.equal((await tipState(page)).friend, null, 'Vital came back while the child stood still');
-    const walked = await playSeconds(page, 130, { walk: true, untilFriend: true });
-    assert.ok(walked >= 115 && walked <= 125, 'Vital came back after ' + walked + ' seconds of walking, not about 2 minutes');
-    s = await meetVital(page);
-    assert.equal(s.text, 'Use W A S D to walk. Press Space to jump.');
-    // Esc leaves the tip unseen; he waits 20 seconds more, then leaves
-    await page.keyboard.press('Escape');
-    s = await tipState(page);
-    assert.deepEqual([s.open, s.vital.seen, Math.round(s.friend.age)], [false, 1, 70]);
-    await playSeconds(page, 30);
-    assert.equal((await tipState(page)).friend, null, 'Vital did not leave after the tip was closed');
-    assert.deepEqual(JSON.parse((await tipState(page)).kept), { on: true, seen: 1, ask: false, skip: 0 });
-    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/game_settings\?/.test(u));   // (the owner's settings are only read: nothing about the player is sent)
-    assert.deepEqual(out, [], 'requests to other places');
-    assert.deepEqual(errors, [], errors.join('\n'));
-  }, { saves: [readyGame()], quiz: true, vital: true }));
-
-test('after "No more tips" Vital stays away for the rest of the visit and the next two; on the third he asks "Do you want tips?", and "Yes" shows the next unseen tip', { skip, timeout: 300000 }, () =>
+test('first adventure: each of the nine steps is done only by doing it, never by waiting; Vital stays beside the child; 6 gems, the What to do next card and the castle arrow at the end', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
-    await playSeconds(page, 6, { untilFriend: true });
-    let s = await meetVital(page);
-    assert.equal(s.open, true);
-    await tapTip(page, 'tno');
-    s = await tipState(page);
-    assert.equal(s.msg, 'OK! I will say hello another day.');
-    assert.deepEqual([s.open, s.vital.seen, s.vital.ask, s.vital.skip, s.visit.due], [false, 0, true, 2, false]);
-    await vitalGone(page);
-    await page.evaluate(() => { window.gameTest.setFriendWait(9999); window.gameTest.setVitalWait(0); });
-    await playSeconds(page, 200, { walk: true });
-    assert.equal((await tipState(page)).friend, null, 'Vital came back in the same visit');
-    // The next two visits: he does not come, and the quiz friend comes at 3 seconds as before
-    for (const left of [1, 0]) {
-      await page.reload({ waitUntil: 'domcontentloaded' });
-      await playing(page);
-      await playSeconds(page, 6, { untilFriend: true });
-      s = await tipState(page);
-      assert.ok(s.friend && !s.friend.guide, 'Vital came in a visit he should stay away for');
-      assert.deepEqual([s.vital.ask, s.vital.skip], [true, left]);
-    }
-    // The third visit: he asks; closing the question keeps him asking next time; "Yes" shows the first unseen tip
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await playing(page);
-    await playSeconds(page, 6, { untilFriend: true });
-    s = await meetVital(page);
-    assert.equal(s.friend.kind, 'vital');
-    assert.equal(s.text, 'Hi again! Do you want tips?');
-    assert.deepEqual(s.buttons, ['Yes', 'Not now']);
-    await tapTip(page, 'tyes');
-    s = await tipState(page);
-    assert.equal(s.text, 'Hi! I am Vital. I can show you how to play.');
-    assert.deepEqual([s.vital.ask, s.vital.skip], [false, 0]);
-    await tapTip(page, 'tok');
-    assert.equal((await tipState(page)).vital.seen, 1);
-    await vitalGone(page);
-    // "Not now" sends him away for another three visits; with every tip seen he asks, and "Yes" gives one tip again
-    await page.evaluate(() => window.gameTest.setVital({ on: true, seen: 12, ask: true, skip: 0 }));
-    await page.evaluate(() => { window.gameTest.removeFriend(); window.gameTest.setFriendWait(9999); });
-    await playSeconds(page, 6, { untilFriend: true });
-    s = await meetVital(page);
-    assert.equal(s.text, 'Hi again! Do you want tips?');
-    await tapTip(page, 'tyes');
-    s = await tipState(page);
-    assert.ok(await page.evaluate(t => window.gameTest.VITAL_TIPS.some(tip => tip.includes(t)), s.text), 'not one of the twelve tips: ' + s.text);
-    await tapTip(page, 'tok');
-    s = await tipState(page);
-    assert.deepEqual([s.vital.seen, s.vital.ask, s.vital.skip], [12, true, 2]);
-    await vitalGone(page);
-    await page.evaluate(() => window.gameTest.setVital({ on: true, seen: 3, ask: true, skip: 0 }));
-    await playSeconds(page, 6, { untilFriend: true });
-    await meetVital(page);
-    await tapTip(page, 'tnot');
-    s = await tipState(page);
-    assert.deepEqual([s.open, s.vital.seen, s.vital.ask, s.vital.skip, s.visit.due], [false, 3, true, 2, false]);
-    assert.deepEqual(errors, [], errors.join('\n'));
-  }, { saves: [readyGame()], quiz: true, vital: true }));
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, t = g.tut, out = { ids: [] };
+      const run = (secs = 1) => { for (let k = 0; k < secs * 2; k++) g.stepFrames(Array(10).fill(0.05)); };
+      const here = () => t.now && t.now.id, dist = m => Math.hypot(m.x + 0.5 - g.pos[0], m.z + 0.5 - g.pos[2]);
+      run(1);
+      const gems0 = t.gems;
+      out.first = { id: here(), bar: t.bar, safe: t.safe, palNear: t.pal ? Math.hypot(t.pal.x - g.pos[0], t.pal.z - g.pos[2]) : 99, card: t.card, flag: dist(t.now.mark), marks: t.marks };
+      run(70);   // waiting does not do a step; after a minute the hint is larger and Vital walks to the marker
+      out.waited = { id: here(), big: t.now.big, next: t.now.next, pal: t.pal.mode, near: g.enemies.filter(en => Math.hypot(en.x - g.pos[0], en.z - g.pos[2]) < 20).length };
+      t.setT(119.8); run(1);
+      out.nextShows = [t.now.next, /Next/.test(t.bar)];
+      let m = t.now.mark;
+      g.setPos(m.x + 0.5, m.y + 0.05, m.z + 0.5); run(1); out.ids.push(here());                     // 1 walk to the flag
+      run(3); out.turnWaits = here();
+      for (let k = 0; k < 40 && here() === 'turn'; k++) { t.turn(0.4); g.settleCamera(); run(1); }
+      out.ids.push(here());                                                                        // 2 turn to find Vital
+      m = t.now.mark; run(3); out.jumpWaits = here();
+      g.setPos(m.x + 0.5, m.y + 1.05, m.z + 0.5); run(1); out.ids.push(here());                     // 3 stand on the block
+      m = t.now.mark; run(3); out.digWaits = here();
+      t.dig(m.x, m.y, m.z); out.ids.push(here());                                                   // 4 dig the glowing block
+      m = t.now.mark; const before = t.gems;
+      t.dig(m.x, m.y, m.z); out.gemStep = t.gems - before; out.ids.push(here());                    // 5 dig the sparkly block: 1 gem
+      run(2); out.buildWaits = here();
+      t.give('dirt', 2); t.place(m.x, m.y, m.z, 'dirt'); out.ids.push(here());                      // 6 build
+      t.bag(true); out.half = [here(), t.now.half, /Close it again\./.test(t.bar)];
+      t.bag(false); out.ids.push(here());                                                           // 7 open and close the bag
+      m = t.now.mark; out.target = !!(m && m.target);
+      const c = t.reach(9).find(c => { const d = Math.hypot(c.x - m.x, c.z - m.z); return d > 0 && d <= 1.5; });
+      if (c) g.setPos(c.x + 0.5, c.y + 0.05, c.z + 0.5);
+      run(1);
+      t.targetTap(); t.targetTap(); out.swing = t.now.hits;   // a swing takes a moment: a faster tap does not hit again
+      run(1); t.targetTap(); out.two = [here(), t.now.hits]; run(1); t.targetTap(); out.ids.push(here());   // 8 three hits
+      out.gems = t.gems - gems0;
+      run(1);
+      out.card = { kind: t.card, text: g.tipText, paused: g.paused, goals: [...document.querySelectorAll('#tipPanel .tgoal')].map(e => e.lastChild.textContent), pics: document.querySelectorAll('#tipPanel .tgoal svg').length, typing: document.querySelectorAll('#tipPanel input,#tipPanel textarea,#tipPanel select').length };
+      if (!document.querySelector('#tipPanel [data-vc="ok"]')) return { ...out, stuck: { now: t.now, card: t.card, events: t.events, run: JSON.stringify(t.run), panel: g.paused } };
+      document.querySelector('#tipPanel [data-vc="ok"]').click();
+      out.end = { now: here(), adv: g.vital.adv, pal: g.vital.pal, palThere: !!t.pal, goal: t.goal, wait: t.friendWait, safe: t.safe, bar: t.bar, gems: t.gems - gems0, paused: g.paused };
+      run(8);
+      out.follows = t.pal ? t.pal.mode : null;
+      out.events = t.events; out.log = t.log; out.unread = t.unread;
+      return out;
+    });
+    assert.equal(r.stuck, undefined, JSON.stringify(r));
+    assert.equal(r.first.id, 'walk');
+    assert.match(r.first.bar, /Walk to the flag\.|Walk to me!/);
+    assert.match(r.first.bar, /Use W A S D\./, 'computer wording on a computer');
+    assert.match(r.first.bar, /1 of 9/);
+    assert.match(r.first.bar, /Skip/);
+    assert.equal(r.first.card, null, 'no second welcome card');
+    assert.ok(r.first.palNear <= 4.5, 'Vital is not beside the child: ' + r.first.palNear);
+    assert.ok(r.first.flag >= 3 && r.first.flag <= 12.5, 'the flag is ' + r.first.flag + ' blocks away');
+    assert.equal(r.first.safe, true);
+    assert.deepEqual(r.waited, { id: 'walk', big: true, next: false, pal: 'goto', near: 0 }, 'waiting did a step, or a monster came close');
+    assert.deepEqual(r.nextShows, [true, true], 'no Next button after two minutes');
+    assert.deepEqual([r.turnWaits, r.jumpWaits, r.digWaits, r.buildWaits], ['turn', 'jump', 'dig', 'build'], 'a step was done by waiting');
+    assert.deepEqual(r.ids, ['turn', 'jump', 'dig', 'gem', 'build', 'bag', 'sword', 'finish']);
+    assert.equal(r.gemStep, 1);
+    assert.deepEqual(r.half, ['bag', true, true]);
+    assert.equal(r.target, true);
+    assert.equal(r.swing, 1);
+    assert.deepEqual(r.two, ['sword', 2]);
+    assert.equal(r.gems, 6, '1 gem from step 5 and 5 at the end');
+    assert.equal(r.card.kind, 'next');
+    assert.equal(r.card.text, 'Here is what adventurers do:');
+    assert.equal(r.card.paused, true);
+    assert.equal(r.card.typing, 0);
+    assert.equal(r.card.pics, 3, 'each line has its small picture');
+    assert.deepEqual(r.card.goals, ['Find a castle. Follow the arrow! Castles have a market and missions.', 'Answer a quiz friend. A friend with a ? gives gems for a right answer.', 'Dig for gems and get stronger. The more you dig and fight, the more your powers grow.']);
+    assert.deepEqual([r.end.now, r.end.adv, r.end.pal, r.end.palThere, r.end.safe, r.end.bar, r.end.gems, r.end.paused], [null, 'done', 'with', true, false, null, 6, false]);
+    assert.ok(r.end.wait >= 19 && r.end.wait <= 20, 'the first quiz friend does not come 20 seconds after the end: ' + r.end.wait);
+    assert.ok(r.end.goal && r.end.goal.near === 30, 'the arrow does not point to a castle');
+    assert.equal(r.follows, 'follow', 'Vital left after the last step');
+    assert.deepEqual(r.events.filter(e => /^tutorial_step/.test(e)), ['walk', 'turn', 'jump', 'dig', 'gem', 'build', 'bag', 'sword', 'finish'].map(id => 'tutorial_step ' + id));
+    assert.ok(r.events.includes('tutorial_done'));
+    for (const line of ['Vital: Turn around to find me!', 'Step 1 of 9 done! ★', 'Step 9 of 9 done! ★', '+1 gem!', '+5 gems!', 'Adventure finished!', 'Vital: I will walk with you!', 'Vital is walking with you.', 'Find a castle. Follow the arrow! Castles have a market and missions.'])
+      assert.ok(r.log.includes(line), 'not in the Activity log: ' + line);
+    assert.equal(r.unread, 0, 'the red unread count was raised');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [readyGame()], vital: true, init: tutSetup({ adv: 'run', step: 0, asked: true }) }));
 
-test('Vital on a phone: touch wording, at most 4 visits from him in one visit, never while a panel is open; he cannot be dug under; with "Tips from Vital" off he never comes, and the switch is remembered', { skip, timeout: 300000 }, () =>
+test('first adventure: Skip, Esc and a tap on Vital open "Stop the help adventure?", and Stop works only with the box ticked; Settings plays it again; afterwards Vital goes to rest and is called back', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
-    await page.evaluate(() => window.gameTest.setFriendWait(9999));
-    await playSeconds(page, 6, { untilFriend: true });
-    let s = await meetVital(page);
-    assert.equal(s.text, 'Hi! I am Vital. I can show you how to play.');
-    const fit = await page.evaluate(() => { const b = document.querySelector('#tipPanel .tbox').getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight; });
-    assert.ok(fit, 'the tip does not fit the phone screen');
-    // he stands on a block that cannot be dug or built into
-    assert.equal(await page.evaluate(() => { const g = window.gameTest, f = g.friend; return g.friendOn(Math.floor(f.x), Math.floor(f.y + 0.5) - 1, Math.floor(f.z)); }), true);
-    await tapTip(page, 'tok');
-    await vitalGone(page);
-    const texts = [];
-    for (let i = 0; i < 3; i++) {
-      await page.evaluate(() => window.gameTest.setVitalWait(0));
-      await playSeconds(page, 4, { walk: true, untilFriend: true });
-      s = await meetVital(page);
-      texts.push(s.text);
-      await tapTip(page, 'tok');
-      await vitalGone(page);
-    }
-    assert.deepEqual(texts, ['Push the thumb stick to walk. Tap JUMP to jump.', 'Drag sideways with a finger to turn the view.', 'Choose the pickaxe. Hold a finger on a block to dig it.']);
-    // four visits from him: no fifth in this visit
-    await page.evaluate(() => window.gameTest.setVitalWait(0));
-    await playSeconds(page, 10, { walk: true });
-    s = await tipState(page);
-    assert.deepEqual([s.friend, s.visit.came, s.vital.seen], [null, 4, 4]);
-    // a new visit: not while a monster is within 10 blocks (after the start of the visit), and not while a panel is open
-    await page.evaluate(() => { const g = window.gameTest; g.setVital({ on: true, seen: 4, ask: false, skip: 0 }); g.setFriendWait(9999); });
-    await playSeconds(page, 6, { untilFriend: true });
-    await meetVital(page); await tapTip(page, 'tok'); await vitalGone(page);
-    await page.dispatchEvent('#settingsBtn', 'click');
-    const blocked = await page.evaluate(() => { const g = window.gameTest; g.setVitalWait(0); g.clearEnemies(); for (let s = 0; s < 3; s++) { g.walkAway(0.3); g.stepFrames(Array(20).fill(0.05)); } return g.friend; });
-    assert.equal(blocked, null, 'Vital came while Settings was open');
-    // the Settings switch: on at first; off, he never comes; remembered after closing and reopening
-    assert.equal(await page.evaluate(() => window.gameTest.vitalVisit.wait <= 0), true);
-    assert.equal(await page.evaluate(() => document.getElementById('vitalSwitch').textContent), 'On');
-    await page.dispatchEvent('#vitalSwitch', 'click');
-    assert.equal(await page.evaluate(() => document.getElementById('vitalSwitch').textContent), 'Off');
-    await page.keyboard.press('Escape');
-    assert.equal(await page.evaluate(() => window.gameTest.settingsOpen), false, 'Settings did not close');
-    await page.evaluate(() => window.gameTest.setVitalWait(0));
-    await playSeconds(page, 20, { walk: true });
-    assert.equal((await tipState(page)).friend, null, 'Vital came with his tips switched off');
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, t = g.tut, out = {};
+      const run = (secs = 1) => { for (let k = 0; k < secs * 2; k++) g.stepFrames(Array(10).fill(0.05)); };
+      const q = s => document.querySelector(s), here = () => t.now && t.now.id;
+      run(1);
+      out.resumed = [here(), !!t.pal, t.card];   // a game closed in the middle goes on from the same step, with Vital beside the child
+      t.back();   // Esc or the Android Back button
+      out.esc = { card: t.card, text: g.tipText, paused: g.paused, buttons: [...document.querySelectorAll('#tipPanel button')].map(b => b.textContent.trim()), big: q('#tipPanel .tbig').getBoundingClientRect().height };
+      q('#tipPanel [data-vc="stop"]').click();
+      out.noTick = [t.card, g.vital.adv];
+      q('#tipPanel [data-vc="keep"]').click();
+      out.kept = [t.card, here(), g.paused];
+      q('#tutBar [data-tut="skip"]').click();
+      out.skip = t.card;
+      q('#tipPanel [data-vc="keep"]').click();
+      t.tapPal();
+      out.tapVital = t.card;
+      q('#tipPanel [data-vc="tick"]').click();
+      out.ticked = q('#tipPanel [data-vc="tick"]').getAttribute('aria-checked');
+      q('#tipPanel [data-vc="stop"]').click();
+      out.stopped = { card: t.card, now: here(), adv: g.vital.adv, pal: g.vital.pal, bar: t.bar, marks: t.marks, wait: t.friendWait };
+      run(6);
+      out.gone = t.pal;
+      t.settings(true);
+      out.settings = ['tutAgainBtn', 'tutNextBtn', 'vitalBackBtn', 'vitalSwitch'].map(id => { const e = document.getElementById(id); return e ? e.textContent : null; });
+      q('#tutAgainBtn').click(); run(1);
+      out.again = [here(), g.settingsOpen, !!t.pal];
+      for (let k = 0; k < 12 && t.now; k++) t.done();
+      out.done = [g.vital.adv, g.vital.pal, t.card];
+      run(1);
+      t.tapPal();
+      out.rest = { card: t.card, text: g.tipText, buttons: [...document.querySelectorAll('#tipPanel button')].map(b => b.textContent.trim()), note: q('#tipPanel .tnote').textContent };
+      q('#tipPanel [data-vc="keep"]').click();
+      out.stays = [g.vital.pal, !!t.pal];
+      t.tapPal(); q('#tipPanel [data-vc="rest"]').click();
+      out.resting = g.vital.pal;
+      run(6);
+      out.left = t.pal;
+      t.settings(true); q('#vitalBackBtn').click(); run(1);
+      out.back = [g.vital.pal, !!t.pal];
+      t.settings(true); out.noBackBtn = !document.getElementById('vitalBackBtn'); q('#tutNextBtn').click();
+      out.nextCard = [t.card, g.settingsOpen];
+      q('#tipPanel [data-vc="ok"]').click();
+      out.events = t.events; out.log = t.log;
+      return out;
+    });
+    assert.deepEqual(r.resumed, ['dig', true, null]);
+    assert.equal(r.esc.card, 'stop');
+    assert.equal(r.esc.text, 'Stop the help adventure?');
+    assert.equal(r.esc.paused, true);
+    assert.deepEqual(r.esc.buttons.slice(0, 3), ['I know how to play. Skip the rest.', 'Keep going', 'Stop']);
+    assert.ok(r.esc.big >= 48, 'the big button is only ' + r.esc.big + ' high');
+    assert.deepEqual(r.noTick, ['stop', 'run'], 'Stop worked without the tick');
+    assert.deepEqual(r.kept, [null, 'dig', false]);
+    assert.equal(r.skip, 'stop');
+    assert.equal(r.tapVital, 'stop', 'a tap on Vital during the steps');
+    assert.equal(r.ticked, 'true');
+    assert.deepEqual([r.stopped.card, r.stopped.now, r.stopped.adv, r.stopped.pal, r.stopped.bar, r.stopped.marks], [null, null, 'stopped', 'rest', null, 0]);
+    assert.ok(r.stopped.wait >= 19.9);
+    assert.equal(r.gone, null, 'Vital did not leave');
+    assert.deepEqual(r.settings, ['Play the help adventure again', 'What to do next', 'Call Vital back', 'On']);
+    assert.deepEqual(r.again, ['walk', false, true]);
+    assert.deepEqual(r.done, ['done', 'with', null]);
+    assert.deepEqual([r.rest.card, r.rest.text, r.rest.note], ['rest', 'Shall I go and rest for a while?', 'You can call Vital back in Settings.']);
+    assert.deepEqual(r.rest.buttons.slice(0, 2), ['Stay with me', 'Go and rest']);
+    assert.deepEqual(r.stays, ['with', true]);
+    assert.equal(r.resting, 'rest');
+    assert.equal(r.left, null);
+    assert.deepEqual(r.back, ['with', true]);
+    assert.equal(r.noBackBtn, true);
+    assert.deepEqual(r.nextCard, ['next', false]);
+    assert.deepEqual(r.events.filter(e => !/^tutorial_step/.test(e)), ['tutorial_skipped dig', 'tutorial_again', 'tutorial_done', 'vital_away away', 'vital_away back']);
+    for (const line of ['Help adventure stopped. You can play it again in Settings.', 'Vital waves goodbye.', 'Vital: Have fun! Call me back any time.']) assert.ok(r.log.includes(line), 'not in the Activity log: ' + line);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [readyGame()], vital: true, init: tutSetup({ adv: 'run', step: 3, asked: true }) }));
+
+test('first adventure: a device that already has saved games is asked once; the first-time lessons come one at a time, two minutes apart, and end only when the child does the thing; touch wording on a phone', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
     await playing(page);
-    await page.evaluate(() => window.gameTest.setFriendWait(9999));
-    await playSeconds(page, 10, { walk: true });
-    s = await tipState(page);
-    assert.deepEqual([s.friend, s.vital.on, s.vital.seen], [null, false, 5], 'the switch or the tips seen were not remembered');
-    assert.deepEqual(errors, [], errors.join('\n'));
-  }, { device: { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }, saves: [readyGame()], quiz: true, vital: true }));
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, t = g.tut, out = {};
+      const run = (secs = 1) => { for (let k = 0; k < secs * 2; k++) g.stepFrames(Array(10).fill(0.05)); };
+      const q = s => document.querySelector(s), here = () => t.now && t.now.id;
+      run(5);
+      out.offer = { card: t.card, text: g.tipText, buttons: [...document.querySelectorAll('#tipPanel button')].map(b => b.textContent.trim()).slice(0, 2), asked: g.vital.asked };
+      q('#tipPanel [data-vc="notnow"]').click();
+      out.notNow = [g.vital.adv, here()];
+      run(5); out.notAgain = t.card;
+      t.setGap(0); t.give('dirt', 60); run(1);
+      out.full = { now: t.now && { id: t.now.id, i: t.now.i }, bar: t.bar, pal: !!t.pal };
+      run(10); out.waits = here();
+      t.event('drop');
+      out.dropped = [here(), g.vital.les];
+      t.give('dirt', -60); t.setPlayed(400); run(2);
+      out.tooSoon = here();
+      t.setGap(0); run(1);
+      const b = q('#tutBar').getBoundingClientRect();
+      out.save = { id: here(), bar: t.bar, ok: !!q('#tutBar [data-tut="ok"]'), skip: !!q('#tutBar [data-tut="skip"]') };
+      out.fit = { left: b.left, right: b.right, bottom: b.bottom, w: innerWidth, h: innerHeight, btn: q('#tutBar [data-tut="ok"]').getBoundingClientRect().height };
+      q('#tutBar [data-tut="ok"]').click();
+      out.saved = [here(), g.vital.les];
+      g.setVitalOn(false); t.setGap(0); t.give('dirt', 60); run(1); out.off = here();
+      out.events = t.events; out.log = t.log;
+      return out;
+    });
+    assert.deepEqual(r.offer, { card: 'offer', text: 'Want to try the first adventure?', buttons: ['Yes', 'Not now'], asked: true });
+    assert.deepEqual(r.notNow, ['stopped', null]);
+    assert.equal(r.notAgain, null, 'asked twice');
+    assert.deepEqual(r.full.now, { id: 'bagfull', i: -1 });
+    assert.match(r.full.bar, /Your bag is full! Open it and tap Drop to make room\./, 'touch wording on a phone');
+    assert.equal(r.full.pal, true, 'Vital did not come for the lesson');
+    assert.equal(r.waits, 'bagfull', 'the lesson ended by waiting');
+    assert.deepEqual(r.dropped, [null, ['bagfull']]);
+    assert.equal(r.tooSoon, null, 'a second lesson within two minutes');
+    assert.equal(r.save.id, 'save');
+    assert.match(r.save.bar, /Your game saves by itself\. Next time, tap Load my game\./);
+    assert.deepEqual([r.save.ok, r.save.skip], [true, false]);
+    assert.deepEqual(r.saved, [null, ['bagfull', 'save']]);
+    assert.equal(r.off, null, 'a lesson with Tips from Vital off');
+    assert.deepEqual(r.events, ['tutorial_skipped offer', 'lesson_done bagfull', 'lesson_done save']);
+    for (const line of ['Vital: Your bag is full! Open it and tap Drop to make room.', 'Lesson done!']) assert.ok(r.log.includes(line), 'not in the Activity log: ' + line);
+    const fit = r.fit;
+    assert.ok(fit.left >= 0 && fit.right <= fit.w && fit.bottom <= fit.h * 0.5, 'the bar does not fit a phone held sideways: ' + JSON.stringify(fit));
+    assert.ok(fit.btn >= 48, 'the OK button is only ' + fit.btn + ' high');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [readyGame()], vital: true, device: { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true } }));
 
 // ---- SPEC-016, release 1 (0.6.74): the fireball flies where you tap (A), sword reach (B), digging by hand (C), powers in a menu (H) ----
 // A tap (press and release) on the world at a screen point, with a finger or the mouse; `drag` moves the pointer before the release
@@ -3416,7 +3450,8 @@ test('0.6.126: welcome, story, hero maker, arrival cards and Vital on a new devi
       return out;
     });
     assert.deepEqual(w, { welcome: true, powers: true, avatars: 12, line: 'Elves are patient listeners. They hear the song in leaves and rivers.', ready: 'Ready? Listen... the song is starting!' });
-    // Part D: 3 cards over the new world, which is paused; then Vital is beside the hero with no wait
+    // Part D: 3 cards over the new world, which is paused; then Vital is beside the hero and step 1 of the first adventure
+    // shows at once, with no second welcome card (0.6.128, SPEC-041)
     await page.waitForFunction(() => document.querySelector('#story.world .sbox'), null, { timeout: 60000 });
     c = await card();
     assert.deepEqual([c.i, c.line, c.dots], [0, 'The song hums... and you are here! A new land, a new morning.', 3]);
@@ -3425,7 +3460,7 @@ test('0.6.126: welcome, story, hero maker, arrival cards and Vital on a new devi
     c = await card();
     assert.deepEqual([c.i, c.btn], [2, "Let's go!"]);
     await tap('#story .snext');
-    const after = await page.evaluate(() => { const g = window.gameTest, f = g.friend, p = g.pos || null; return { open: document.getElementById('story').style.display, paused: g.paused, vital: !!(f && f.guide), saved: JSON.parse(localStorage.getItem('kidsgame.slot.0')).profile.avatar, arrived: localStorage.getItem('kidsgame.storyArrived') }; });
+    const after = await page.evaluate(() => { const g = window.gameTest; g.stepFrames(Array(10).fill(0.05)); return { open: document.getElementById('story').style.display, paused: g.paused, vital: !!g.tut.pal && g.tut.card === null && !!g.tut.now && g.tut.now.id === 'walk' && g.vital.adv === 'run', saved: JSON.parse(localStorage.getItem('kidsgame.slot.0')).profile.avatar, arrived: localStorage.getItem('kidsgame.storyArrived') }; });
     assert.deepEqual(after, { open: 'none', paused: false, vital: true, saved: 3, arrived: '1' });
     // Part E: Hear the story again in Settings > Me plays it and changes nothing in the game
     await page.evaluate(() => { document.getElementById('settingsBtn').click(); document.getElementById('meStoryBtn').click(); });

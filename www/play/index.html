@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.127 (3D)</title>
+<title>Adventurers of Drenerics v0.6.128 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -171,7 +171,7 @@
   #slots button.play{background:#3b6fd8;border-color:#3b6fd8}
   #slots button:disabled{opacity:.4;cursor:default}
   #wizErr{color:#ffab9f;min-height:20px;margin-top:8px;font-size:14px}
-  /* Vital's tip panel (0.6.73): one tip in large letters, a big "OK" and a smaller "No more tips" */
+  /* Vital's and Mirelo's cards: one line in large letters, a big button and a smaller one */
   #bSpell.ring{box-shadow:0 0 0 4px #ffe066;animation:spellRing 1s ease-in-out infinite}
   @keyframes spellRing{50%{box-shadow:0 0 0 12px rgba(255,224,102,.25)}}
   #tipPanel{position:fixed;inset:0;background:rgba(10,12,25,.8);display:flex;align-items:center;justify-content:center;z-index:55;padding:8px;box-sizing:border-box}
@@ -369,6 +369,40 @@
   #story .sskip{position:absolute;top:8px;right:10px;min-height:44px;padding:4px 16px;font-size:15px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)}
   #story .sskip.under{position:static;flex:none;display:block;margin:10px auto 0;min-height:48px}
   @media (max-height:420px){#story .welcome .spic{display:none}}
+  /* The first adventure (0.6.128, SPEC-041): the step bar, the lesson bar and Vital's cards, warm and at full size */
+  #tutBar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:12;width:min(540px,calc(100vw - 16px));box-sizing:border-box;padding:8px 10px;display:none;background:var(--wp);color:var(--wt);border:4px solid var(--wb);border-radius:18px;box-shadow:0 4px 0 rgba(60,35,15,.45);font-family:system-ui,sans-serif;text-shadow:none}
+  #tutBar.show{display:block}
+  #tutBar .trow{display:flex;gap:10px;align-items:center}
+  #tutBar .tface{flex:none;width:52px;height:52px;border-radius:50%;background:#fff6e6;border:2px solid var(--wb);overflow:hidden}
+  #tutBar .twords{flex:1;min-width:0;text-align:left}
+  #tutBar .tline{font-size:clamp(17px,4.4vmin,22px);font-weight:900;line-height:1.2;color:var(--wh)}
+  #tutBar .thint{font-size:clamp(14px,3.6vmin,17px);font-weight:700;margin-top:2px}
+  #tutBar .thint.big{font-size:clamp(18px,4.8vmin,23px);color:var(--wa)}
+  #tutBar .tbtns{margin-top:6px;gap:8px}
+  #tutBar .tdots{flex:1;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px;font-weight:800}
+  #tutBar .tdots i{width:12px;height:12px;border-radius:50%;background:#d8b88a;font-style:normal;line-height:12px}
+  #tutBar .tdots i.on{background:var(--wa);box-shadow:0 0 0 3px rgba(232,166,40,.35)}
+  #tutBar .tdots i.star{width:auto;height:auto;background:none;color:#e8a628;font-size:16px;line-height:1}
+  #tutBar .tdots span{margin-left:6px}
+  #tutBar button{flex:none;min-height:48px;padding:4px 14px;border:2px solid var(--wb);border-radius:999px;background:#fff6e6;color:var(--wt);font:800 15px system-ui,sans-serif;cursor:pointer}
+  #tutBar .tgo{border-color:#22762a;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
+  @media (max-height:500px){#tutBar{width:min(720px,calc(100vw - 16px));padding:5px 8px}#tutBar.show{display:flex;align-items:center;gap:8px}#tutBar .trow:first-child{flex:1;min-width:0}#tutBar .tface{width:40px;height:40px}#tutBar .tbtns{flex:none;margin-top:0}#tutBar .tdots{flex:none}#tutBar .tdots i{display:none}#tutBar .tdots span{margin-left:0}}
+  @media (max-width:480px){#tutBar .tdots span{display:none}#tutBar button{padding:4px 10px;font-size:14px}}
+  body.tuton #topbar,body.tuton #bagBtn,body.tuton #hudBtn,body.tuton #hud{margin-top:var(--tutH,0px)}
+  #tipPanel .tbox.tnext{width:min(560px,100%)}
+  #tipPanel .tgoals{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;text-align:left}
+  #tipPanel .tgoal{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:#fff6e6;border:2px solid var(--wb);font-size:clamp(15px,4vmin,19px);font-weight:700;line-height:1.25}
+  #tipPanel .tpic{flex:none;width:clamp(40px,11vmin,56px);height:clamp(40px,11vmin,56px);line-height:0}
+  #tipPanel .tpic svg{width:100%;height:100%}
+  #tipPanel .ttick{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 12px;padding:8px 12px;border:2px solid var(--wb);border-radius:14px;background:#fff6e6;color:var(--wt);font-size:clamp(16px,4.2vmin,20px);font-weight:800;text-align:left}
+  #tipPanel .ttick .tsq{flex:none;width:32px;height:32px;border:3px solid var(--wb);border-radius:8px;background:#fff;color:#22762a;font-size:24px;line-height:28px;text-align:center}
+  #tipPanel .ttick.on{border-color:#22762a}
+  #tipPanel .tsmall.off{opacity:.45}
+  #tipPanel .tnote{margin-top:10px;font-size:clamp(14px,3.6vmin,16px);font-weight:700}
+  #tipPanel .tread{margin-top:10px}
+  .tutPulse{outline:4px solid #ffd43b!important;outline-offset:3px;animation:tutPulse 1.1s ease-in-out infinite}
+  @keyframes tutPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,212,59,.9)}50%{box-shadow:0 0 0 14px rgba(255,212,59,0)}}
+  .tutPulse.tutStill{animation:none}
   .hlooks{display:flex;justify-content:space-between;gap:0}.hlook{padding:2px;border:3px solid transparent;border-radius:50%;background:transparent;line-height:0;cursor:pointer}.hlook.on{border-color:#e8a628}
   .hname{margin:8px 0;padding:12px 8px;border-radius:16px;background:#fff6e6;border:3px solid #e8a628;font-size:26px;font-weight:900;color:var(--wh)}
   .hroll{display:block;width:100%;min-height:58px;border:0;border-radius:999px;background:#e8a628;box-shadow:inset 0 -5px 0 #b07a12;color:#fff;font-size:20px;font-weight:900;cursor:pointer;margin-bottom:8px;font-family:inherit}
@@ -3170,10 +3204,10 @@ function gain(p, n) {
 // Every change of gems goes through gemChange with a reason, so "My gems" can show where gems came from and went, and the
 // balance always equals the sum of the ledger. The save keeps the last 500 entries; older ones are folded into one total.
 // A grant from the server carries a one-time key (grantOnce): the same key is never added twice.
-const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix'];
+const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix'];
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
-  pickup: 'Picked up', selling: 'Sold', mission: 'Mission', share_reward: 'Thank you for sharing', supporter_chest: 'Supporter chest',
+  pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Supporter chest',
   store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
@@ -3373,6 +3407,7 @@ function toggleBag(force) {
   bagEl.style.display = bagOpen ? 'block' : 'none';
   if (!bagOpen) { lastBin = null; binAsk = false; bagMsg = ''; }   // Take it back lasts until the bag is closed
   if (bagOpen) renderBag();
+  if (bagOpen !== was) tutEvent('bag', { open: bagOpen });
 }
 
 recentEl.addEventListener('click', e => {
@@ -3471,6 +3506,7 @@ function updateTeleport(dt) {
       teleReadyAt = trustedNow() + TELE_RECHARGE;
       try { localStorage.setItem('teleReadyAt', String(teleReadyAt)); } catch (e) {}
       say('Teleported to the start', 2000);
+      tutReplace();
     }
   }
   const wait = teleCast < 0 && teleReadyAt - trustedNow() > 0;
@@ -3487,6 +3523,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.128', title: "Vital's first adventure", items: [
+    'Vital takes new players on a first adventure and shows you how to play, one step at a time. He stays with you until you send him away.',
+    'Later, Vital comes back the first time something new happens, like swimming, a full bag or your first castle market.',
+    'Settings: Play the help adventure again, What to do next, and Call Vital back.',
+  ] },
   { v: '0.6.127', title: 'Back to the parent area after signing in', items: [
     'Grown-ups: after you sign in with Google in a browser, the parent area opens again by itself.',
   ] },
@@ -3953,8 +3994,12 @@ function renderSettings() {
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128062; Show other players' pets and trails</b><div style="font-size:13px;opacity:.8;margin-top:2px">Turn off on a small screen if it gets busy</div></div>` +
     `<button id="petsSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${otherPetsOn ? '#2e9e4f' : '#666b80'}">${otherPetsOn ? 'On' : 'Off'}</button></div>` +
     // Tips from Vital switch (0.6.73): on at first, kept on this device
-    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128024; Tips from Vital</b><div style="font-size:13px;opacity:.8;margin-top:2px">Vital the elephant comes around and shows how to play</div></div>` +
+    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128024; Tips from Vital</b><div style="font-size:13px;opacity:.8;margin-top:2px">Vital the elephant shows you what to do the first time something new happens</div></div>` +
     `<button id="vitalSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${vital.on ? '#2e9e4f' : '#666b80'}">${vital.on ? 'On' : 'Off'}</button></div>` +
+    // The first adventure (0.6.128, SPEC-041): play it again, see What to do next, call Vital back when he is resting
+    `<div id="vitalBtns" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button id="tutAgainBtn" style="flex:1 1 200px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">Play the help adventure again</button>` +
+    `<button id="tutNextBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">What to do next</button>` +
+    (vital.pal === 'rest' && vital.adv !== 'run' && vital.adv !== 'new' ? `<button id="vitalBackBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">Call Vital back</button>` : '') + '</div>' +
     // Tips from Mirelo switch (0.6.93, SPEC-028): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#10024; Tips from Mirelo</b><div style="font-size:13px;opacity:.8;margin-top:2px">Mirelo the mage drops by with magic tips</div></div>` +
     `<button id="mireloSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${mireloOn ? '#2e9e4f' : '#666b80'}">${mireloOn ? 'On' : 'Off'}</button></div>` +
@@ -3996,6 +4041,9 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#settingsDelete')) { toggleSettings(false); dmdOpen(); }
   else if (e.target.closest('#mireloVoiceSwitch')) { setMireloVoice(!mireloVoice); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#mireloSwitch')) { setMireloOn(!mireloOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (e.target.closest('#tutAgainBtn')) { sfx('tap'); toggleSettings(false); tutAgain(); }
+  else if (e.target.closest('#tutNextBtn')) { sfx('tap'); toggleSettings(false); vitalCard('next'); }
+  else if (e.target.closest('#vitalBackBtn')) { sfx('tap'); toggleSettings(false); palCallBack(); }
   else if (e.target.closest('#vitalSwitch')) { setVitalOn(!vital.on); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#autoLoadSwitch')) { setAutoLoad(!autoLoadOn()); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#petsSwitch')) { setOtherPets(!otherPetsOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
@@ -4067,13 +4115,14 @@ function backAction() {
   if (mapOpen) toggleMap(false);
   else if (logOpen) toggleLog(false);
   else if (teachPanel) closeTeach();
-  else if (tipPanel) tipClose();
+  else if (tipPanel) vitalCardBack();
   else if (quizPanel) quizNotNow();
   else if (tradePanel) closeTrade();
   else if (quitOpen) toggleQuit(false);
   else if (powersOpen) togglePowers(false);
   else if (settingsOpen) toggleSettings(false);
   else if (bagOpen) toggleBag(false);
+  else if (tutRunning()) vitalCard('stop');   // during a step: Stop the help adventure?, never a silent close (SPEC-041)
   else toggleQuit(true);
 }
 // ---- Powers panel (0.6.74): the powers, their levels and bars moved here from the top left of the screen ----
@@ -4342,6 +4391,7 @@ function digCell(x, y, z) {
   if (tplOf(held()) === 'pick') wear(held());   // digging by hand wears out no tool or weapon (0.6.74)
   gain('dig', 1);
   dirty = true;
+  tutEvent('dig', { x, y, z });
   return true;
 }
 
@@ -4426,6 +4476,7 @@ function dropFromBag(id) {
   say('Dropped ' + ITEMS[id].name + '. It stays on the ground for 5 minutes.', 2500);
   dirty = true;
   renderUI();
+  tutEvent('drop');
   return true;
 }
 
@@ -4457,6 +4508,7 @@ function placeCell(x, y, z, forceId) {
   dirty = true;
   armSwing = 0.3;
   renderUI();
+  tutEvent('place');
 }
 
 // ---- Fights: hold on an enemy with the sword to hit it. Enemies never hurt the player. ----
@@ -4819,7 +4871,7 @@ function spawnEnemy(forceKind, near = null) {
     while (y > 0 && get(x, y, z) === T.AIR) y--;
     const ground = get(x, y, z);
     if (!(ground === T.GRASS || ground === T.SNOW || (ground === T.SAND && y >= WATER_Y))) continue;   // dry ground only
-    if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) < 6 || (near && Math.hypot(x + 0.5 - near.x, z + 0.5 - near.z) < 6)) continue;
+    if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) < (tutSafe() ? TUT_SAFE + 2 : 6) || (near && Math.hypot(x + 0.5 - near.x, z + 0.5 - near.z) < 6)) continue;   // the first adventure keeps monsters 20 blocks away (SPEC-041)
     const kind = forceKind || ENEMY_LIST[Math.floor(Math.random() * ENEMY_LIST.length)];
     const id = enemyTag + (++enemySeq).toString(36), group = enemyModel(kind, id);
     scene.add(group);
@@ -5470,6 +5522,10 @@ canvas.addEventListener('pointerdown', e => {
   // A press on a quiz friend never digs, builds, fights or casts: if it was a tap, the question opens on release (0.6.63)
   pendingFriend = !!(friendAt(e.clientX, e.clientY) || mirrorFriendAt(e.clientX, e.clientY));
   if (pendingFriend) return;
+  // A press on Vital or on the straw target never digs, builds or casts (0.6.128, SPEC-041)
+  pendingPal = !pendingFriend && !!palAt(e.clientX, e.clientY);
+  if (pendingPal) return;
+  if (tutTargetAt(e.clientX, e.clientY)) { digging = null; tutTargetTap(); return; }
   // A press on a merchant's cart never digs or fights: if it was a tap, the trades open on release (0.6.77)
   pendingMerchant = merchantAt(e.clientX, e.clientY);
   if (pendingMerchant) return;
@@ -5529,6 +5585,8 @@ canvas.addEventListener('pointerup', e => {
   }
   if (spellArmed && press && press.id === e.pointerId && press.moved) spellArmedAt = performance.now();   // a drag turns the camera, casts nothing and leaves the button lit
   if (press && press.id === e.pointerId && !press.moved && pendingFriend) { tapFriend(); if (spellArmed) armSpell(false); }
+  if (press && press.id === e.pointerId && !press.moved && pendingPal) tapPal();
+  pendingPal = false;
   if (press && press.id === e.pointerId && !press.moved && pendingMerchant) { tapMerchant(pendingMerchant); if (spellArmed) armSpell(false); }
   if (press && press.id === e.pointerId && !press.moved && pendingBird) openBirdCard(pendingBird.kind);
   pendingFriend = false;
@@ -5560,92 +5618,138 @@ function updateDig(dt) {
   }
 }
 
-// ---- Vital the elephant, your guide (0.6.73, SPEC-011) ----
-// A small grey elephant, made here in code, comes around and shows a new player how to play, one short tip at a time.
-// He only gives tips: no questions and no gems. The child can say "OK" or "No more tips"; then he stays away and
-// checks in again every third visit. Which tips were seen, that choice, the count of visits and the Settings switch
-// are kept on this device only. Nothing is sent or logged.
-const VITAL_TIPS = [   // [on a tablet or phone, on a computer (left out when it is the same)]
-  ['Hi! I am Vital. I can show you how to play.'],
-  ['Push the thumb stick to walk. Tap JUMP to jump.', 'Use W A S D to walk. Press Space to jump.'],
-  ['Drag sideways with a finger to turn the view.', 'Drag sideways with the mouse to turn the view.'],
-  ['Hold a finger on a block to dig it. The pickaxe is the fastest.', 'Hold the mouse button on a block to dig it. The pickaxe is the fastest.'],
-  ['Choose a block. Tap the side or top of another block to build.', 'Choose a block. Click the side or top of another block to build.'],
-  ['Gems sparkle inside some blocks. Dig the block to get the gem.'],
-  ['Tap Bag to see your things. Tap one to put it in your quick bar.', 'Press B to see your things. Click one to put it in your quick bar.'],
-  ['Monsters never hurt you. Choose the sword and tap one to hit it.', 'Monsters never hurt you. Choose the sword and click one to hit it.'],
-  ['A friend with a ? has a question. A right answer gives you gems.'],
-  ['Bag full? Open the bag and tap Drop to make room.', 'Bag full? Open the bag and click Drop to make room.'],
-  ['In water, hold JUMP to swim up.', 'In water, hold Space to swim up.'],
-  ['Lost? Tap the teleport button. After a wait it takes you back to the start.'],
+// ---- First adventure (0.6.128, SPEC-041) ----
+// Vital the elephant takes a new player through nine steps, each done by doing it, and walks beside the child. Later he
+// shows one basic the first time it matters (the first-time lessons). This replaces his 12 tips of 0.6.73 (SPEC-011).
+// Steps and lessons are the rows of one list, TUT_ROWS: a new basic is a new row there, not new code.
+//   id; kind: 'step' or 'lesson'; touch, keys: the line on a touch screen and on a computer (keys left out when the same);
+//   hintT, hintK: the hint line; then: the line once the first half is done; alt: the line when the mark could not be placed;
+//   glow: the button that pulses (a key of TUT_GLOW); mark: the practice thing drawn in the world (a key of TUT_MARK);
+//   gems: gems given; card: the card it ends with; ok: it ends with an OK button;
+//   done(S, ev): true when the child has really done it. S: the row's own notes. ev: what just happened (ev.type 'tick'
+//     every frame, with ev.f: facts about the game right now; 'dig', 'place', 'bag', 'hit', 'drop', 'quiz', 'seller', 'ok');
+//   starts(f): a lesson starts the first time this is true; gone(f): the moment has passed, the lesson waits for the next time.
+// Nothing is done by a timer and nothing counts down. The words are the spec's and are final: change them only here.
+// Which steps and lessons are done, whether the adventure was stopped and whether Vital is with the child or resting are
+// kept on this device only (kidsgame.vital): not in the cloud save, nothing typed, nothing about the child.
+const TUT_ROWS = [
+  { id: 'walk', kind: 'step', touch: 'Walk to the flag.', alt: 'Walk to me!', hintT: 'Push the thumb stick.', hintK: 'Use W A S D.', glow: 'stick', mark: 'flag',
+    done: (S, ev) => ev.type === 'tick' && ev.f.at(S.mark, 1.6) },
+  { id: 'turn', kind: 'step', touch: 'Turn around to find me!', hintT: 'Drag sideways with a finger.', hintK: 'Drag sideways with the mouse.', mark: 'behind',
+    done: (S, ev) => ev.type === 'tick' && ev.f.vitalSeen && ev.f.turned >= 0.3 },
+  { id: 'jump', kind: 'step', touch: 'Jump up on the block.', hintT: 'Tap JUMP.', hintK: 'Press Space.', glow: 'jump', mark: 'step',
+    done: (S, ev) => ev.type === 'tick' && ev.f.on(S.mark) },
+  { id: 'dig', kind: 'step', touch: 'Dig the glowing block.', hintT: 'Choose the pickaxe. Hold a finger on the block.', hintK: 'Choose the pickaxe. Hold the mouse button on the block.', glow: 'pick', mark: 'glow',
+    done: (S, ev) => ev.type === 'dig' && !!S.mark && ev.x === S.mark.x && ev.y === S.mark.y && ev.z === S.mark.z },
+  { id: 'gem', kind: 'step', touch: 'Something sparkles! Dig it to find a gem.', glow: 'pick', mark: 'sparkle', gems: 1,
+    done: (S, ev) => ev.type === 'dig' && !!S.mark && ev.x === S.mark.x && ev.y === S.mark.y && ev.z === S.mark.z },
+  { id: 'build', kind: 'step', touch: 'Now build! Choose a block and tap the ground.', keys: 'Now build! Choose a block and click the ground.', glow: 'block',
+    done: (S, ev) => ev.type === 'place' },
+  { id: 'bag', kind: 'step', touch: 'Open your bag to see your things.', then: 'Close it again.', hintT: 'Tap Bag.', hintK: 'Press B.', glow: 'bag',
+    done: (S, ev) => { if (ev.type !== 'bag') return false; if (ev.open) { S.half = true; return false; } return !!S.half; } },
+  { id: 'sword', kind: 'step', touch: 'Try your sword on the straw target. Monsters never hurt you.', hintT: 'Choose the sword and tap the target.', hintK: 'Choose the sword and click the target.', glow: 'sword', mark: 'target',
+    done: (S, ev) => { if (ev.type === 'hit') S.hits = (S.hits || 0) + 1; return (S.hits || 0) >= 3; } },
+  { id: 'finish', kind: 'step', touch: 'You did it! Here are 5 gems.', gems: 5, card: 'next',
+    done: (S, ev) => ev.type === 'ok' },
+  { id: 'swim', kind: 'lesson', touch: 'In water, hold JUMP to swim up.', keys: 'In water, hold Space to swim up.', glow: 'jump',
+    starts: f => f.deep, done: (S, ev) => { if (ev.type !== 'tick') return false; if (S.y0 === undefined) S.y0 = ev.f.y; return !ev.f.water || ev.f.y >= S.y0 + 2; } },
+  { id: 'bagfull', kind: 'lesson', touch: 'Your bag is full! Open it and tap Drop to make room.', keys: 'Your bag is full! Open it and click Drop to make room.', glow: 'bag',
+    starts: f => f.bagFull, done: (S, ev) => ev.type === 'drop' },
+  { id: 'quiz', kind: 'lesson', touch: 'Look, a friend with a ?! Walk to it and tap it.', keys: 'Look, a friend with a ?! Walk to it and click it.',
+    starts: f => f.quizFriend, gone: f => !f.quizFriend, done: (S, ev) => ev.type === 'quiz' },
+  { id: 'home', kind: 'lesson', touch: 'Far from home? The teleport button takes you back to the start.', glow: 'tele', ok: true,
+    starts: f => f.fromStart > 150, done: (S, ev) => ev.type === 'ok' },
+  { id: 'save', kind: 'lesson', touch: 'Your game saves by itself. Next time, tap Load my game.', ok: true,
+    starts: f => f.played >= 300, done: (S, ev) => ev.type === 'ok' },
+  { id: 'market', kind: 'lesson', touch: 'This castle has a market! Walk to a seller and tap them.', keys: 'This castle has a market! Walk to a seller and click them.', mark: 'seller',
+    starts: f => f.courtyard, gone: f => !f.courtyard, done: (S, ev) => ev.type === 'seller' },
 ];
-const VITAL_FIRST = 3;          // at the start of a visit he comes this many seconds after play starts
-const VITAL_GAP = 120;          // then again after this many seconds of the child moving about
-const VITAL_MAX = 4;            // he comes at most this many times in one visit
-const VITAL_SKIP = 2;           // after "No more tips" he stays away for the rest of the visit and this many more visits
-const VITAL_FRIEND_AFTER = 20;  // a quiz friend comes no sooner than this many seconds after Vital has left
+const TUT_MAX_STEPS = 10;        // the first adventure never has more steps than this (9 today)
+const TUT_HINT_BIG = 60;         // after this many seconds of play on one step the hint shows larger and Vital walks to the marker
+const TUT_NEXT = 120;            // after this many seconds of play a small Next button shows
+const TUT_SAFE = 20;             // during the adventure no monster comes closer than this (blocks)
+const LESSON_GAP = 120;          // at most one first-time lesson in this many seconds of play
+const LESSON_MAX = 3;            // and at most this many in one visit
+const PAL_VISIT = 60;            // sent away, he walks along this many seconds after a lesson and leaves again
+const PAL_FAR = 30;              // further away than this, he appears beside the child again with a puff
+const CASTLE_ARROW_S = 300, CASTLE_ARROW_NEAR = 30;   // What to do next: the arrow to the nearest castle, for 5 minutes or until this close
+const VITAL_FRIEND_AFTER = 20;   // a quiz friend comes no sooner than this many seconds after the adventure ends (or after Mirelo has left)
 const VITAL_KEY = 'kidsgame.vital';
-// on: the "Tips from Vital" switch. seen: how many tips, in order, were answered with OK. ask: he is away and will
-// ask "Do you want tips?" when he is back. skip: visits still to stay away.
+const VITAL_CARDS = {
+  start: { text: "Hi! I am Vital. Let's go on your first adventure!", big: ["Let's go", 'go'], small: ['Skip', 'skip'] },
+  stop: { text: 'Stop the help adventure?', tick: 'I know how to play. Skip the rest.', big: ['Keep going', 'keep'], small: ['Stop', 'stop'] },
+  rest: { text: 'Shall I go and rest for a while?', big: ['Stay with me', 'keep'], small: ['Go and rest', 'rest'], note: 'You can call Vital back in Settings.' },
+  offer: { text: 'Want to try the first adventure?', big: ['Yes', 'yes'], small: ['Not now', 'notnow'] },
+  next: { text: 'Here is what adventurers do:', big: ['OK', 'ok'], goals: [
+    ['castle', 'Find a castle. Follow the arrow! Castles have a market and missions.'],
+    ['friend', 'Answer a quiz friend. A friend with a ? gives gems for a right answer.'],
+    ['gem', 'Dig for gems and get stronger. The more you dig and fight, the more your powers grow.']] },
+};
+const VITAL_SAYS = { done: 'Well done!', walk: 'I will walk with you!', bye: 'Have fun! Call me back any time.' };
+const tutSteps = TUT_ROWS.filter(r => r.kind === 'step'), tutLessons = TUT_ROWS.filter(r => r.kind === 'lesson');
+const tutRow = id => TUT_ROWS.find(r => r.id === id) || null;
+// The line and the hint of a row, in touch wording or computer wording
+const tutLine = (row, touchScreen, S) => { const t = S && S.alt && row.alt ? row.alt : S && S.half && row.then ? row.then : row.touch; return touchScreen || !row.keys || t !== row.touch ? t : row.keys; };
+const tutHint = (row, touchScreen, S) => (S && S.half && row.then) ? '' : (touchScreen ? row.hintT : row.hintK || row.hintT) || '';
+const tutSpoken = (row, touchScreen, S, hint) => [tutLine(row, touchScreen, S), hint === undefined ? tutHint(row, touchScreen, S) : hint].filter(Boolean).join(' ');
+// What the device remembers. on: the "Tips from Vital" switch (the first-time lessons). adv: the first adventure is 'new',
+// 'run' (begun, at step `step`), 'done' or 'stopped'. les: the lessons done. pal: Vital is 'with' the child or at 'rest'.
+// asked: a device that had saved games already was offered the adventure. paid: the 5 gems of the last step were given in
+// this run (a game closed on the last card does not give them twice). t: seconds of play counted on this device.
 function vitalFrom(v) {
-  const out = { on: true, seen: 0, ask: false, skip: 0 };
-  if (!v || typeof v !== 'object') return out;
+  const out = { on: true, adv: 'new', step: 0, les: [], pal: 'rest', asked: false, paid: false, t: 0 };
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
   out.on = v.on !== false;
-  if (Number.isInteger(v.seen) && v.seen >= 0) out.seen = Math.min(v.seen, VITAL_TIPS.length);
-  out.ask = v.ask === true;
-  if (Number.isInteger(v.skip) && v.skip >= 0) out.skip = Math.min(v.skip, VITAL_SKIP);
+  if (['new', 'run', 'done', 'stopped'].includes(v.adv)) out.adv = v.adv;
+  if (Number.isInteger(v.step) && v.step >= 0) out.step = Math.min(v.step, tutSteps.length - 1);
+  if (Array.isArray(v.les)) out.les = tutLessons.map(r => r.id).filter(id => v.les.includes(id));
+  out.pal = v.pal === 'with' ? 'with' : 'rest';
+  out.asked = v.asked === true;
+  out.paid = v.paid === true;
+  if (typeof v.t === 'number' && v.t >= 0 && isFinite(v.t)) out.t = Math.min(Math.round(v.t), 1e7);
   return out;
 }
+// The lesson to start now, or null. v: what the device remembers. f: the facts. run: this visit ({ count, gap }).
+// Only after the adventure (finished or stopped), with the switch on, one at a time, never while the child is busy
+// (a fight in the last 5 seconds, a quiz, a menu, the parent area, the Playing together card).
+function tutLessonDue(v, f, run) {
+  if (!v.on || (v.adv !== 'done' && v.adv !== 'stopped') || f.busy) return null;
+  if (run.count >= LESSON_MAX || run.gap > 0) return null;
+  return tutLessons.find(r => !v.les.includes(r.id) && r.starts(f)) || null;
+}
+// The step bar and the lesson bar. o: { line, hint, i (step number from 0, or -1 for a lesson), n, voice, big, next, ok }
+const tutEsc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+function tutBarHtml(o) {
+  const dots = o.i >= 0 ? `<div class="tdots" role="img" aria-label="Step ${o.i + 1} of ${o.n}">${Array.from({ length: o.n }, (_, k) => k < o.i ? '<i class="star">&#9733;</i>' : `<i${k === o.i ? ' class="on"' : ''}></i>`).join('')}<span>${o.i + 1} of ${o.n}</span></div>` : '<div class="tdots"></div>';
+  return `<div class="trow"><div class="tface">${o.face || ''}</div><div class="twords"><div class="tline">${tutEsc(o.line)}</div>` +
+    (o.hint ? `<div class="thint${o.big ? ' big' : ''}">${tutEsc(o.hint)}</div>` : '') + '</div></div>' +
+    `<div class="trow tbtns">${dots}` + (o.voice ? '<button class="tread" data-tut="read">&#128264; Read to me</button>' : '') +
+    (o.next ? '<button class="tgo" data-tut="next">Next</button>' : '') + (o.ok ? '<button class="tgo" data-tut="ok">OK</button>' : '') +
+    (o.i >= 0 ? '<button class="tskip" data-tut="skip">Skip</button>' : '') + '</div>';
+}
+// One of Vital's cards. o: { voice, ticked, pics }
+function vitalCardHtml(kind, o = {}) {
+  const c = VITAL_CARDS[kind];
+  return `<div class="tbox${c.goals ? ' tnext' : ''}" data-card="${kind}"><div class="tname">Vital</div><div class="ttext">${tutEsc(c.text)}</div>` +
+    (c.goals ? `<div class="tgoals">${c.goals.map(([pic, line]) => `<div class="tgoal"><span class="tpic">${(o.pics && o.pics[pic]) || ''}</span><span>${tutEsc(line)}</span></div>`).join('')}</div>` : '') +
+    (c.tick ? `<button class="ttick${o.ticked ? ' on' : ''}" data-vc="tick" role="checkbox" aria-checked="${o.ticked ? 'true' : 'false'}"><span class="tsq">${o.ticked ? '&#10004;' : ''}</span><span>${tutEsc(c.tick)}</span></button>` : '') +
+    `<button class="tbig" data-vc="${c.big[1]}">${tutEsc(c.big[0])}</button>` +
+    (c.small ? `<button class="tsmall${c.tick && !o.ticked ? ' off' : ''}" data-vc="${c.small[1]}"${c.tick && !o.ticked ? ' aria-disabled="true"' : ''}>${tutEsc(c.small[0])}</button>` : '') +
+    (c.note ? `<div class="tnote">${tutEsc(c.note)}</div>` : '') +
+    (o.voice ? '<button class="tsmall tread" data-vc="read">&#128264; Read to me</button>' : '') + '</div>';
+}
+const vitalCardSpoken = kind => { const c = VITAL_CARDS[kind]; return [c.text, ...(c.goals || []).map(g => g[1]), c.tick, c.note].filter(Boolean).join(' '); };
+// ---- First adventure on screen ----
 let vital = vitalFrom(null);
 try { vital = vitalFrom(JSON.parse(localStorage.getItem(VITAL_KEY))); } catch (e) {}
 function vitalSave() { try { localStorage.setItem(VITAL_KEY, JSON.stringify(vital)); } catch (e) {} }
-let vitalVisit = null;          // this visit: is he due, how often he came, the wait until he comes next
-let tipPanel = null;            // the open tip panel, if any
-// A visit is one opening of the game in which play starts. A visit he stays away for is counted here.
-function vitalStartVisit() {
-  let due = true;
-  if (vital.ask && vital.skip > 0) { vital.skip--; vitalSave(); due = false; }
-  vitalVisit = { due, came: 0, wait: VITAL_FIRST, first: true };
-}
-// True when he should still come in this visit: tips are on, and a tip is left or it is time to ask again
-const vitalDue = () => vital.on && !!vitalVisit && vitalVisit.due && vitalVisit.came < VITAL_MAX && (vital.ask || vital.seen < VITAL_TIPS.length);
-const vitalTipText = i => { const t = VITAL_TIPS[i]; return isTouch ? t[0] : t[1] || t[0]; };
-// Called when Vital has left: he comes back after two minutes of moving about. If he asked "Do you want tips?" and
-// got no answer, he does not ask again in this visit.
-function vitalLeft() {
-  if (!vitalVisit) return;
-  vitalVisit.first = false;
-  vitalVisit.wait = VITAL_GAP;
-  if (vital.ask) vitalVisit.due = false;
-}
-// The tip panel: one tip in large letters with "OK" and "No more tips", or his question with "Yes" and "Not now".
-// It opens only on a tap on Vital. The game stands still while it is open. No timer and nowhere to type.
-function renderTip() {
-  const f = friend, asking = f.tip === null;
-  tipPanel.innerHTML = '<div class="tbox"><div class="tname">Vital</div>' +
-    `<div class="ttext">${esc(asking ? 'Hi again! Do you want tips?' : vitalTipText(f.tip))}</div>` +
-    (asking ? '<button class="tbig tyes">Yes</button><button class="tsmall tnot">Not now</button>' : '<button class="tbig tok">OK</button><button class="tsmall tno">No more tips</button>') + '</div>';
-}
-function openTip() {
-  if (!friend || !friend.guide || tipPanel) return;
-  const f = friend;
-  if (f.tip === undefined) f.tip = vital.ask ? null : vital.seen;   // null: he asks whether tips are wanted
-  if (f.state === 'come') f.state = 'wait';
-  paused = true;
-  const el = document.createElement('div');
-  el.id = 'tipPanel';
-  el.addEventListener('click', e => {
-    if (e.target.closest('.tok')) tipOk();
-    else if (e.target.closest('.tno')) tipNoMore();
-    else if (e.target.closest('.tyes')) tipYes();
-    else if (e.target.closest('.tnot')) tipNotNow();
-    else if (e.target === el) tipClose();   // a tap outside the box
-  });
-  document.body.appendChild(el);
-  tipPanel = el;
-  renderTip();
-  sfx('open');
-}
+let tipPanel = null;             // the open card of Vital or Mirelo, if any. The game stands still while it is open.
+let tut = null;                  // the step or lesson on screen: { row, S, i (step number, -1 for a lesson), t, big, next }
+let pal = null;                  // Vital beside the child: { group, x, y, z, mode: 'follow' | 'stand' | 'goto' | 'leave', ... }
+let tutBarEl = null, tutPulseEl = null, tutClock = 0, tutSaveT = 0, tutShooT = 0;
+const tutRun = { booted: false, fresh: false, joined: false, arrived: false, hold: false, walkUp: false, count: 0, gap: 0, lesT: 0, offer: -1, castle: null, start: null, yaw: null, turned: 0, card: null, cardDue: null, ticked: false };
+const tutRunning = () => !!tut && tut.i >= 0;     // a step of the first adventure is on screen
+const tutSafe = () => tutRunning();              // the safe start: no monster close, no quiz friend
 function closeTip() {
   if (!tipPanel) return;
   tipPanel.remove();
@@ -5653,50 +5757,551 @@ function closeTip() {
   paused = false;
   sfx('close');
 }
-// Closed any other way (Esc, the Back button, a tap outside): the tip stays unseen. He waits 20 seconds more, then leaves.
-function tipClose() {
-  if (!tipPanel) return;
-  closeTip();
-  if (friend && friend.guide) friend.age = Math.max(friend.age, FRIEND_STAY - 20);
+// The practice things: drawn on this child's screen only, never sent to a shared world
+const tutMarks = [];
+function tutMarkClear() {
+  for (const g of tutMarks.splice(0)) { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
 }
-// "OK": the tip counts as seen, and he waves and leaves. After the last tip he checks in every third visit.
-function tipOk() {
-  const f = friend;
-  if (!tipPanel || !f || !f.guide || f.tip === null) return;
-  if (!f.again) vital.seen = Math.max(vital.seen, f.tip + 1);
-  if (f.again || vital.seen >= VITAL_TIPS.length) { vital.ask = true; vital.skip = VITAL_SKIP; vitalVisit.due = false; }
-  vitalSave();
-  closeTip();
-  friendLeave();
+function tutMarkAdd(g) { scene.add(g); tutMarks.push(g); return g; }
+function tutFlagModel() {
+  const g = new THREE.Group(), mat = c => new THREE.MeshBasicMaterial({ color: c });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 8), mat(0x7a5230)); pole.position.y = 1.2; g.add(pole);
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.04), mat(0xe03131)); cloth.position.set(0.44, 2.1, 0); cloth.name = 'cloth'; g.add(cloth);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.07, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.9 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.06; ring.name = 'ring'; g.add(ring);
+  return g;
 }
-// "No more tips" and "Not now": he leaves, and stays away for the rest of this visit and the next two
-function vitalAway(text) {
-  if (!tipPanel || !friend || !friend.guide) return;
-  vital.ask = true; vital.skip = VITAL_SKIP;
-  if (vitalVisit) vitalVisit.due = false;
-  vitalSave();
-  closeTip();
-  if (text) say(text, 3000);
-  friendLeave();
+function tutGlowModel(colour) {
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.06, 1.06), new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.4, depthWrite: false })); box.name = 'glow'; g.add(box);
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.08, 1.08, 1.08)), new THREE.LineBasicMaterial({ color: 0xfff3b0 })));
+  return g;
 }
-const tipNoMore = () => vitalAway('OK! I will say hello another day.');
-const tipNotNow = () => vitalAway('');
-// "Yes" to "Do you want tips?": the tips come back from where they stopped; with every tip seen, one tip again, chosen at random
-function tipYes() {
-  const f = friend;
-  if (!tipPanel || !f || !f.guide || f.tip !== null) return;
-  if (vital.seen < VITAL_TIPS.length) { vital.ask = false; vital.skip = 0; f.tip = vital.seen; }
-  else { f.tip = Math.floor(Math.random() * VITAL_TIPS.length); f.again = true; }
-  vitalSave();
-  renderTip();
+// The straw target: a post with a straw body and a round target. It is not a monster and not a block: it cannot be dug,
+// broken or defeated, has no fighting level and drops nothing.
+function tutTargetModel() {
+  const g = new THREE.Group(), body = new THREE.Group(), mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 });
+  const add = (geo, c, x, y, z, to = body) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); to.add(m); return m; };
+  add(new THREE.CylinderGeometry(0.07, 0.07, 1.0, 8), 0x7a5230, 0, 0.5, 0, g);          // the post stays in the ground
+  add(new THREE.CylinderGeometry(0.32, 0.38, 0.9, 12), 0xe3c35a, 0, 0.55, 0);            // straw body
+  add(new THREE.SphereGeometry(0.26, 12, 10), 0xe9cf73, 0, 1.22, 0);                     // straw head
+  add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), 0x7a5230, 0, 0.75, 0).rotation.z = Math.PI / 2;   // arms
+  for (const [r, c, z] of [[0.26, 0xffffff, 0.37], [0.18, 0xe03131, 0.375], [0.09, 0xffffff, 0.38]]) add(new THREE.CylinderGeometry(r, r, 0.02, 20), c, 0, 0.6, z).rotation.x = Math.PI / 2;
+  body.position.y = 0.55; body.name = 'body';
+  g.add(body);
+  return g;
+}
+// The ground the child can walk to from where they stand: steps of one block up, drops of three at most, dry, with room
+// to stand. Returns cells { x, y, z, d } (y: the height to stand at), nearest first, within r blocks.
+function tutReach(r = 12) {
+  const sx = Math.floor(px), sz = Math.floor(pz), y0 = friendFloor(px, pz, py);
+  if (y0 === null) return [];
+  const seen = new Map([[sx + ',' + sz, y0]]), queue = [[sx, sz, y0]], out = [];
+  while (queue.length) {
+    const [x, z, y] = queue.shift();
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (seen.has(k) || Math.abs(nx - sx) > r || Math.abs(nz - sz) > r || !inPlay(nx, nz)) continue;
+      const ny = friendFloor(nx + 0.5, nz + 0.5, y);
+      if (ny === null || ny - y > 1 || y - ny > 3 || !solid(get(nx, ny - 1, nz))) continue;
+      seen.set(k, ny); queue.push([nx, nz, ny]);
+      out.push({ x: nx, y: ny, z: nz, d: Math.hypot(nx + 0.5 - px, nz + 0.5 - pz) });
+    }
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+const tutFront = c => { const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw); return (c.x + 0.5 - px) * fx + (c.z + 0.5 - pz) * fz; };   // how far in front of the view
+const tutBusyCell = c => drops.has(c.x + ',' + c.y + ',' + c.z);
+const tutSoil = t => t === T.GRASS || t === T.DIRT || t === T.SAND || t === T.SNOW || t === T.STONE;   // ordinary ground: a practice block is never a castle's own block when there is ground near
+// TUT_MARK: places a row's practice thing. Each returns the mark { x, y, z } (or null when there is no place for it).
+const TUT_MARK = {
+  // a flag 6 to 8 blocks away on ground the child can walk to; else the nearest such place within 12 blocks
+  flag(S) {
+    const cells = tutReach(12).filter(c => !tutBusyCell(c) && get(c.x, c.y + 1, c.z) === T.AIR);
+    const pickFrom = list => list.sort((a, b) => Math.abs(tutFront(a) - 2) - Math.abs(tutFront(b) - 2))[0] || null;   // to one side of the view, where the top of the screen does not cover it
+    const c = pickFrom(cells.filter(c => c.d >= 6 && c.d <= 8)) || pickFrom(cells.filter(c => c.d >= 4));
+    if (!c) { S.tries = (S.tries || 0) + 1; if (S.tries >= 3) S.alt = true; return null; }   // still no place after three looks: "Walk to me!", Vital stands 5 blocks away
+    const g = tutMarkAdd(tutFlagModel()); g.position.set(c.x + 0.5, c.y, c.z + 0.5);
+    return { x: c.x, y: c.y, z: c.z };
+  },
+  // Vital stands where the child cannot see him: the child turns the view to find him
+  behind(S) {
+    palNeed('beside');
+    const fwd = camera.getWorldDirection(new THREE.Vector3());
+    let best = null;
+    const spots = tutReach(5).filter(c => c.d >= 2.5 && c.d <= 4.5).map(c => ({ x: c.x + 0.5, y: c.y, z: c.z + 0.5 }));
+    for (let k = 0; k < 16 && spots.length < 4; k++) { const a = k / 16 * Math.PI * 2, x = px + Math.sin(a) * 3.5, z = pz + Math.cos(a) * 3.5, y = friendFloor(x, z, py); if (y !== null && Math.abs(y - py) <= 2 && inPlay(x, z)) spots.push({ x, y, z }); }
+    for (const { x, y, z } of spots) {
+      const v = new THREE.Vector3(x, y + 0.8, z), behind = -(v.clone().sub(camera.position).normalize().dot(fwd)), p = v.project(camera);
+      const off = p.z >= 1 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05;
+      const score = (off ? 10 : 0) + behind;
+      if (!best || score > best.score) best = { x, y, z, score };
+    }
+    if (best && pal) { pal.x = best.x; pal.y = best.y; pal.z = best.z; }
+    if (pal) { pal.mode = 'stand'; pal.stuck = 0; }
+    return pal ? { vital: true } : null;
+  },
+  // a block one step high that is already there; if there is none near, one is placed on flat ground (a world on this device only)
+  step(S) {
+    const cells = tutReach(8), at = new Map(cells.map(c => [c.x + ',' + c.z, c]));
+    at.set(Math.floor(px) + ',' + Math.floor(pz), { x: Math.floor(px), z: Math.floor(pz), y: friendFloor(px, pz, py), d: 0 });
+    let best = null;
+    for (const c of cells) {
+      if (c.d < 1.5 || tutBusyCell(c) || get(c.x, c.y + 1, c.z) !== T.AIR || get(c.x, c.y + 2, c.z) !== T.AIR) continue;
+      const low = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => at.get((c.x + dx) + ',' + (c.z + dz))).find(n => n && n.y === c.y - 1);
+      if (low && (!best || c.d < best.d)) best = c;
+    }
+    if (!best) {
+      const room = c => c.d >= 2 && c.d <= 6 && !tutBusyCell(c) && get(c.x, c.y + 1, c.z) === T.AIR && get(c.x, c.y + 2, c.z) === T.AIR && get(c.x, c.y + 3, c.z) === T.AIR;
+      const c = cells.find(c => room(c) && tutSoil(get(c.x, c.y - 1, c.z))) || cells.find(room);
+      if (!c) return null;
+      setBlock(c.x, c.y, c.z, T.DIRT); shareBlock(c.x, c.y, c.z, T.DIRT); dirty = true;
+      best = { x: c.x, y: c.y + 1, z: c.z };
+    }
+    const g = tutMarkAdd(tutGlowModel(0x4dabf7)); g.position.set(best.x + 0.5, best.y - 0.5, best.z + 0.5);
+    return { x: best.x, y: best.y - 1, z: best.z };   // the block itself
+  },
+  glow(S, colour = 0xffd43b) {
+    const here = Math.floor(px) + ',' + Math.floor(pz), cells = tutReach(10).filter(c => c.d >= 2 && c.x + ',' + c.z !== here && !tutBusyCell(c) && solid(get(c.x, c.y - 1, c.z)));
+    const c = cells.find(c => c.d <= 5 && tutSoil(get(c.x, c.y - 1, c.z))) || cells.find(c => tutSoil(get(c.x, c.y - 1, c.z))) || cells[0];
+    if (!c) return null;
+    const g = tutMarkAdd(tutGlowModel(colour)); g.position.set(c.x + 0.5, c.y - 0.5, c.z + 0.5);
+    return { x: c.x, y: c.y - 1, z: c.z };
+  },
+  sparkle(S) { const m = TUT_MARK.glow(S, 0x66e0ff); if (m) m.sparkle = true; return m; },
+  target(S) {
+    const c = tutReach(7).filter(c => c.d >= 3 && c.d <= 5 && !tutBusyCell(c) && get(c.x, c.y + 1, c.z) === T.AIR).sort((a, b) => Math.abs(tutFront(a) - 1) - Math.abs(tutFront(b) - 1))[0] || tutReach(8).find(c => c.d >= 2);
+    if (!c) return null;
+    const g = tutMarkAdd(tutTargetModel()); g.position.set(c.x + 0.5, c.y, c.z + 0.5); g.rotation.y = Math.atan2(px - c.x - 0.5, pz - c.z - 0.5);
+    return { x: c.x, y: c.y, z: c.z, target: g };
+  },
+  // the nearest seller of the castle the child is in
+  seller(S) {
+    let best = null;
+    for (const v of vendorsNear()) { const p = v.group.getWorldPosition(new THREE.Vector3()), d = Math.hypot(p.x - px, p.z - pz); if (!best || d < best.d) best = { x: Math.floor(p.x), y: p.y, z: Math.floor(p.z), d }; }
+    return best;
+  },
+};
+// TUT_GLOW: the button a row makes pulse. Each returns { el, hint } (hint: another hint line, when the thing is not in the hand).
+const tutShown = el => !!el && el.getClientRects().length > 0;
+const tutSlotEl = i => { const hb = i < 2 ? document.getElementById(i === 0 ? 'bH1' : 'bH2') : null; if (tutShown(hb)) return hb; const s = document.querySelector(`#qb .slot[data-slot="${i}"]`); return tutShown(s) ? s : hudBtnEl; };
+const tutHolds = (what, fits) => { const i = fits(held()) ? sel : qb.findIndex(fits); return i >= 0 ? { el: tutSlotEl(i) } : { el: document.getElementById('bagBtn'), hint: 'Put ' + what + ' in your hand from the bag.' }; };
+const TUT_GLOW = {
+  stick: () => ({ el: isTouch ? document.getElementById('stick') : null }),
+  jump: () => ({ el: isTouch ? document.getElementById('bJ') : null }),
+  bag: () => ({ el: bagOpen ? document.getElementById('bagClose') : document.getElementById('bagBtn') }),
+  tele: () => ({ el: teleBtn }),
+  pick: () => tutHolds('the pickaxe', id => !!id && tplOf(id) === 'pick'),
+  sword: () => tutHolds('the sword', id => !!(id && defOf(id) && defOf(id).kind === 'weapon')),
+  block: () => { const r = tutHolds('a block', id => !!(id && ITEMS[id] && ITEMS[id].kind === 'block' && inv[id] > 0)); if (r.hint) r.hint = 'Put a block in your hand from the bag'; return r; },
+};
+function tutPulse(el) {
+  if (tutPulseEl && tutPulseEl !== el) tutPulseEl.classList.remove('tutPulse', 'tutStill');
+  tutPulseEl = el || null;
+  if (el && !el.classList.contains('tutPulse')) el.classList.add('tutPulse');
+  if (el) el.classList.toggle('tutStill', calmMotion);   // Calm motion: a steady ring, no pulsing
+}
+// Vital's face for the bar, and the small pictures of the What to do next card (drawn here, like the story pictures)
+const tutFace = () => `<svg viewBox="-60 -40 100 100" width="100%" height="100%" aria-hidden="true">${storyVital(-8, -6, 0.86)}</svg>`;
+const tutPics = () => ({
+  castle: `<svg viewBox="0 0 60 60" aria-hidden="true"><g transform="translate(6 58) scale(.6)">${storyTower(18, 0)}</g></svg>`,
+  friend: '<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="27" r="21" fill="#fff" stroke="#6b4a2e" stroke-width="3"/><path d="M23 46l7 11l7 -11Z" fill="#fff" stroke="#6b4a2e" stroke-width="3"/><text x="30" y="38" font-size="32" font-weight="900" text-anchor="middle" font-family="system-ui,sans-serif" fill="#3b6fd8">?</text></svg>',
+  gem: `<svg viewBox="0 0 60 60" aria-hidden="true">${storyGem(30, 30, 2.1)}</svg>`,
+});
+function tutBarDraw() {
+  if (!tutBarEl) {
+    tutBarEl = document.createElement('div');
+    tutBarEl.id = 'tutBar';
+    document.body.append(tutBarEl);
+    tutBarEl.addEventListener('click', e => { const b = e.target.closest('[data-tut]'); if (b) tutBarTap(b.dataset.tut); });
+  }
+  if (!tut) { tutBarEl.classList.remove('show'); document.body.classList.remove('tuton'); tutPulse(null); return; }
+  const glow = tut.row.glow ? TUT_GLOW[tut.row.glow]() : {};
+  const hint = glow.hint || tutHint(tut.row, isTouch, tut.S), line = tutLine(tut.row, isTouch, tut.S);
+  const html = tutBarHtml({ face: tutFace(), line, hint, i: tut.i, n: tutSteps.length, voice: storyVoice(), big: tut.big, next: tut.next, ok: !!tut.row.ok });
+  if (tut.html !== html) { tut.html = html; tutBarEl.innerHTML = html; }
+  tut.spoken = tutSpoken(tut.row, isTouch, tut.S, hint);
+  tutBarEl.classList.add('show');
+  document.body.classList.add('tuton');
+  // the buttons at the top corners move below the bar where it would cover them (a narrow screen)
+  const r = tutBarEl.getBoundingClientRect(), tb = document.getElementById('topbar').getBoundingClientRect(), hb = hudBtnEl.getBoundingClientRect();
+  document.body.style.setProperty('--tutH', (tb.width && r.right > tb.left - 6) || (hb.width && r.left < hb.right + 6) ? Math.round(r.height + 6) + 'px' : '0px');
+  tutPulse(anyPanelOpen() && !bagOpen ? null : glow.el || null);
+}
+function tutBarTap(what) {
+  if (!tut) return;
   sfx('tap');
+  if (what === 'read') { if (storyRead(tut.spoken)) logOnce('tutorial_read', tut.row.id); }
+  else if (what === 'skip') vitalCard('stop');
+  else if (what === 'next') tutDone('next');
+  else if (what === 'ok') tutEvent('ok');
 }
-// The "Tips from Vital" switch in Settings. Off: he leaves at once and never comes.
+// Vital's cards: the start card (only when there are no arrival cards), Stop the help adventure?, Shall I go and rest,
+// What to do next, and the one-time offer on a device that already had saved games
+function vitalCard(kind) {
+  if (tipPanel || anyPanelOpen()) return false;
+  const el = document.createElement('div');
+  el.id = 'tipPanel';
+  tutRun.card = kind; tutRun.ticked = false;
+  const draw = () => { el.innerHTML = vitalCardHtml(kind, { voice: storyVoice(), ticked: tutRun.ticked, pics: kind === 'next' ? tutPics() : null }); };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-vc]');
+    if (!b) return;
+    const what = b.dataset.vc;
+    if (what === 'tick') { tutRun.ticked = !tutRun.ticked; sfx('tap'); draw(); return; }
+    if (what === 'read') { if (storyRead(vitalCardSpoken(kind))) logOnce('tutorial_read', kind === 'next' ? 'next card' : kind + ' card'); return; }
+    if (what === 'stop' && !tutRun.ticked) return;   // Stop works only when the box is ticked
+    vitalCardEnd(what);
+  });
+  document.body.appendChild(el);
+  tipPanel = el;
+  paused = true;
+  draw();
+  sfx('open');
+  return true;
+}
+function vitalCardEnd(what) {
+  const kind = tutRun.card;
+  storyHush();
+  tutRun.card = null;
+  closeTip();
+  if (what === 'go' || what === 'yes') { if (what === 'yes') { vital.asked = true; vital.adv = 'run'; vital.step = 0; vital.paid = false; vitalSave(); } tutRun.hold = false; }
+  else if (what === 'skip') { tutRun.hold = false; vitalCard('stop'); }
+  else if (what === 'notnow') { vital.asked = true; vital.adv = 'stopped'; vital.pal = 'rest'; vitalSave(); logEvent('tutorial_skipped', 'offer'); palLeave(); friendWait = Math.max(friendWait, VITAL_FRIEND_AFTER); }
+  else if (what === 'stop') tutStop();
+  else if (what === 'rest') palRest();
+  else if (what === 'ok') { if (tut && tut.row.card === kind) tutEvent('ok'); else tutCastleArrow(); }
+  else if (kind === 'stop' && !tut) tutRun.hold = false;   // Keep going on the start card's Skip
+}
+// A tap on Vital: during the nine steps, Stop the help adventure?; afterwards, Shall I go and rest for a while?
+function tapPal() {
+  if (!pal || pal.mode === 'leave' || anyPanelOpen()) return;
+  if (tutRunning()) vitalCard('stop');
+  else if (!tut) vitalCard('rest');
+}
+// Esc and the Android Back button with a card open: the same as its big button (Keep going, Stay with me), or Not now
+function vitalCardBack() { if (tutRun.card) vitalCardEnd(tutRun.card === 'offer' ? 'notnow' : tutRun.card === 'next' ? 'ok' : tutRun.card === 'start' ? 'go' : 'keep'); else closeTip(); }
+// ---- Vital beside the child ----
+function palNeed(how) {
+  if (pal) { if (pal.mode === 'leave') { pal.mode = 'follow'; pal.group.scale.setScalar(1); } return pal; }
+  let spot = null;
+  for (let tries = 0; tries < 40 && !spot; tries++) {
+    const a = Math.random() * Math.PI * 2, d = how === 'come' && tries < 20 ? 8 + Math.random() * 3 : 2.3 + Math.random() * 0.7;
+    const x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d, y = friendFloor(x, z, py);
+    if (y !== null && inPlay(x, z) && (tries >= 25 || Math.abs(y - py) <= 2)) spot = { x, y, z };   // on the child's own level when he can
+  }
+  if (!spot) spot = { x: px + 1.5, y: py, z: pz };
+  const group = friendModel('vital');
+  group.userData.bubble.visible = false;
+  group.position.set(spot.x, spot.y, spot.z);
+  scene.add(group);
+  pal = { group, x: spot.x, y: spot.y, z: spot.z, mode: 'follow', stuck: 0, leaveT: 0, visit: 0, cheer: 0, to: null };
+  say('Vital is walking with you.', 3000);
+  return pal;
+}
+function palRemove() {
+  if (!pal) return;
+  scene.remove(pal.group);
+  pal.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  pal = null;
+}
+function palLeave() { if (pal && pal.mode !== 'leave') { pal.mode = 'leave'; pal.leaveT = 0; say('Vital waves goodbye.', 3000); } }
+// Go and rest: he waves and walks off, and stays away until he is called back in Settings (or a first-time lesson)
+function palRest() {
+  vital.pal = 'rest'; vitalSave();
+  logEvent('vital_away', 'away');
+  say('Vital: ' + VITAL_SAYS.bye, 3000);
+  palLeave();
+}
+function palCallBack() {
+  vital.pal = 'with'; vitalSave();
+  logEvent('vital_away', 'back');
+  if (pal) { pal.visit = 0; if (pal.mode === 'leave') { pal.mode = 'follow'; pal.group.scale.setScalar(1); } } else palNeed('come');
+}
+function palPuff() {
+  const a = Math.random() * Math.PI * 2;
+  for (let k = 0; k < 8; k++) {
+    const x = px + Math.sin(a + k * 0.8) * 2.5, z = pz + Math.cos(a + k * 0.8) * 2.5, y = friendFloor(x, z, py);
+    if (y !== null) { pal.x = x; pal.y = y; pal.z = z; break; }
+    if (k === 7) { pal.x = px + 1; pal.y = py; pal.z = pz; }
+  }
+  pal.stuck = 0;
+  fxSparkle(pal.x, pal.y + 0.8, pal.z);
+}
+// He walks toward (tx, tz): around a block in his way, up a step of one block. Returns true when he moved.
+function palWalk(tx, tz, dt, speed) {
+  const dx = tx - pal.x, dz = tz - pal.z, d = Math.hypot(dx, dz) || 0.001, a0 = Math.atan2(dx, dz), step = Math.min(speed * dt, d);
+  for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
+    const nx = pal.x + Math.sin(a0 + turn) * step, nz = pal.z + Math.cos(a0 + turn) * step, ahead = friendFloor(pal.x + Math.sin(a0 + turn) * 0.6, pal.z + Math.cos(a0 + turn) * 0.6, pal.y);
+    if (ahead === null || ahead - pal.y > 1.2 || pal.y - ahead > 4) continue;
+    pal.x = nx; pal.z = nz; pal.face = a0 + turn;
+    return true;
+  }
+  return false;
+}
+function palTick(dt) {
+  if (!pal) return;
+  const f = pal, now = performance.now() / 1000, dx = px - f.x, dz = pz - f.z, dist = Math.hypot(dx, dz) || 0.001;
+  let moving = false;
+  if (f.mode === 'leave') {
+    f.leaveT += dt;
+    if (f.leaveT >= FRIEND_LEAVE_TIME) { palRemove(); return; }
+    if (f.leaveT > 1) { f.x -= dx / dist * FRIEND_SPEED * dt; f.z -= dz / dist * FRIEND_SPEED * dt; moving = true; f.face = Math.atan2(-dx, -dz); }
+  } else if (f.mode === 'goto' && f.to) {
+    if (Math.hypot(f.to.x - f.x, f.to.z - f.z) > 1.3) moving = palWalk(f.to.x, f.to.z, dt, 4);
+    if (dist > PAL_FAR) palPuff();
+  } else if (f.mode === 'follow') {
+    if (f.visit > 0) { f.visit -= dt; if (f.visit <= 0 && vital.pal === 'rest' && !tut) { palLeave(); return; } }
+    if (dist > PAL_FAR || f.stuck > 2) palPuff();
+    else if (dist > 3) { moving = palWalk(px, pz, dt, Math.min(8, 3 + dist)); f.stuck = moving ? 0 : f.stuck + dt; }
+    else f.stuck = 0;
+  }
+  const floor = friendFloor(f.x, f.z, f.y);
+  if (floor !== null) f.y += (floor - f.y) * Math.min(1, dt * 10);
+  if (f.cheer > 0) f.cheer -= dt;
+  const g = f.group, u = g.userData, away = f.mode === 'leave' && f.leaveT > 1;
+  g.position.set(f.x, f.y + (moving ? Math.abs(Math.sin(now * 9)) * 0.08 : 0) + (f.cheer > 0 ? Math.abs(Math.sin(now * 12)) * 0.25 : 0), f.z);
+  g.rotation.y = moving && f.face !== undefined ? f.face : Math.atan2(dx, dz);
+  g.scale.setScalar(f.mode === 'leave' ? Math.max(0.05, Math.min(1, FRIEND_LEAVE_TIME - f.leaveT)) : 1);
+  u.wave.rotation.x = away ? 0 : f.cheer > 0 || f.mode === 'leave' || f.mode === 'stand' ? -0.85 + Math.sin(now * 7) * 0.4 : -0.15;   // the trunk is up when he cheers, waits or waves goodbye
+}
+// Vital under the screen point (x, y), or null: anywhere inside his outline, like a quiz friend
+function palAt(x, y) {
+  if (!pal || pal.mode === 'leave') return null;
+  const mid = new THREE.Vector3(pal.x, pal.y + 0.6, pal.z), c = mid.clone().project(camera);
+  if (c.z >= 1) return null;
+  const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+  const r = Math.max(44, 0.9 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
+  return Math.hypot(x - sx, y - sy) <= r ? pal : null;
+}
+const palSeen = () => { if (!pal) return false; const p = new THREE.Vector3(pal.x, pal.y + 0.8, pal.z).project(camera); return p.z < 1 && p.z > -1 && Math.abs(p.x) < 0.92 && Math.abs(p.y) < 0.95; };
+// ---- The straw target ----
+function tutTargetAt(x, y) {
+  const m = tut && tut.S.mark;
+  if (!m || !m.target) return false;
+  const mid = new THREE.Vector3(m.x + 0.5, m.y + 0.9, m.z + 0.5), c = mid.clone().project(camera);
+  if (c.z >= 1) return false;
+  const r = Math.max(44, 1.0 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
+  return Math.hypot(x - (c.x + 1) / 2 * innerWidth, y - (1 - c.y) / 2 * innerHeight) <= r;
+}
+// A tap on the straw target with a sword in the hand or on a hand button: it wobbles, and at the third hit it falls over
+// and pops back up. The sword does not wear and no power grows: it is practice.
+function tutTargetTap() {
+  const m = tut.S.mark;
+  if (Math.hypot(m.x + 0.5 - px, m.z + 0.5 - pz) > SWORD_REACH + 1.5) { say('Too far away! Get closer.'); return; }
+  const isWeapon = id => !!(id && defOf(id) && defOf(id).kind === 'weapon');
+  if (!isWeapon(held()) && ![qb[0], qb[1]].some(isWeapon)) { say('Put a sword on a hand button', 2000); return; }
+  if (swingCool > 0) return;
+  swingT = 0.3; swingCool = 0.3;
+  sfx('swing'); sfx('hit');
+  tut.S.wob = 0.5;
+  tutEvent('hit');
+}
+// ---- Steps and lessons on screen ----
+// The facts a row's done and starts read. Made once a frame.
+function tutFacts() {
+  const cx = Math.floor(px), cz = Math.floor(pz), mid = get(cx, Math.floor(py + HH / 2), cz), start = tutRun.start || (tutRun.start = topSpawnPoint());
+  return {
+    x: px, y: py, z: pz, turned: tutRun.turned, vitalSeen: palSeen(),
+    at: (m, r) => { const p = m && m.vital ? pal : m ? { x: m.x + 0.5, y: m.y, z: m.z + 0.5 } : null; if (m && m.vital && tut && tut.from && Math.hypot(px - tut.from[0], pz - tut.from[1]) < 2) return false;   // "Walk to me!": the child has to walk
+      return !!p && Math.hypot(px - p.x, pz - p.z) <= r && Math.abs(py - p.y) < 3; },
+    on: m => !!m && onGround && cx === m.x && cz === m.z && Math.abs(py - (m.y + 1)) < 0.35,
+    water: mid === T.WATER, deep: mid === T.WATER && get(cx, Math.floor(py) - 1, cz) === T.WATER,
+    bagFull: invTotal() >= invCap(),
+    quizFriend: !!friend && !friend.mage && friend.state !== 'leave',
+    fromStart: Math.hypot(px - start[0], pz - start[2]),
+    played: vital.t,
+    get courtyard() { return castleCovers(cx, cz) && vendorsNear().some(v => { const p = v.group.getWorldPosition(new THREE.Vector3()); return Math.hypot(p.x - px, p.z - pz) < 40; }); },
+    busy: Date.now() - lastFightAt < 5000 || !!fight || !!quizPanel || anyPanelOpen() || togetherCardOpen || storyOpen(),
+  };
+}
+function tutSetMark() {
+  tutMarkClear();
+  tut.S.alt = false;
+  tut.S.mark = tut.row.mark ? TUT_MARK[tut.row.mark](tut.S) : null;
+  if (tut.S.alt) { palNeed('beside'); pal.mode = 'stand'; tut.S.mark = { vital: true }; if (Math.hypot(pal.x - px, pal.z - pz) < 4) { const a = Math.random() * 6.28; for (let k = 0; k < 8; k++) { const x = px + Math.sin(a + k) * 5, z = pz + Math.cos(a + k) * 5, y = friendFloor(x, z, py); if (y !== null) { pal.x = x; pal.y = y; pal.z = z; break; } } } }
+}
+function tutStartStep(i) {
+  const row = tutSteps[i];
+  tut = { row, S: {}, i, t: 0, big: false, next: false, html: '', from: [px, pz] };
+  palNeed(tutRun.walkUp ? 'come' : 'beside');
+  tutRun.walkUp = false;
+  if (pal.mode !== 'follow') pal.mode = 'follow';
+  tutRun.yaw = camYaw; tutRun.turned = 0;
+  tutSetMark();
+  say('Vital: ' + tutLine(row, isTouch, tut.S), 3000);
+  if (row.card) {   // the last step: the gems, then the What to do next card
+    if (row.gems && !vital.paid) { vital.paid = true; vitalSave(); gemChange(row.gems, 'adventure'); say('+' + row.gems + ' gems!', 2500); sfx('gem'); renderUI(); saveGame(); }
+    for (const g of VITAL_CARDS[row.card].goals) say(g[1], 3000);
+    tutRun.cardDue = row.card;
+  }
+  tutBarDraw();
+}
+function tutStartLesson(row) {
+  tut = { row, S: {}, i: -1, t: 0, big: false, next: false, html: '' };
+  tutRun.count++;
+  if (!pal) { palNeed('come'); if (vital.pal === 'rest') pal.visit = 1e9; }   // sent away: he comes for the lesson
+  tutSetMark();
+  say('Vital: ' + tutLine(row, isTouch, tut.S), 3000);
+  tutBarDraw();
+}
+// Something happened that a row may be waiting for
+function tutEvent(type, data) {
+  if (!tut) return;
+  const row = tut.row, was = !!tut.S.half;
+  if (row.done(tut.S, { type, ...data })) tutDone();
+  else if (tut && !!tut.S.half !== was) tutBarDraw();
+}
+// how: undefined (the child did it) or 'next' (the Next button, after two minutes)
+function tutDone(how) {
+  const row = tut.row, i = tut.i, S = tut.S;
+  tutMarkClear();
+  if (pal) { pal.cheer = 1.2; if (pal.mode !== 'follow') pal.mode = 'follow'; }
+  sfx('gem');
+  if (i < 0) {   // a first-time lesson
+    if (!vital.les.includes(row.id)) vital.les.push(row.id);
+    vitalSave();
+    logEvent('lesson_done', row.id + (how ? ' ' + how : ''));
+    say('Lesson done!', 2500);
+    tutRun.gap = LESSON_GAP;
+    if (pal && vital.pal === 'rest') pal.visit = PAL_VISIT;
+    tut = null; tutBarDraw();
+    return;
+  }
+  logEvent('tutorial_step', row.id + (how ? ' ' + how : ''));
+  if (row.gems && !row.card) { gemChange(row.gems, 'adventure'); say('+' + row.gems + ' gem!', 2000); renderUI(); }
+  say(`Step ${i + 1} of ${tutSteps.length} done! ★`, 2500);
+  if (i + 1 < tutSteps.length) { say('Vital: ' + VITAL_SAYS.done, 2000); vital.step = i + 1; vitalSave(); tutStartStep(i + 1); return; }
+  // the last step: the adventure is finished. Vital keeps walking with the child; the first quiz friend comes 20 seconds later.
+  vital.adv = 'done'; vital.pal = 'with'; vital.step = 0; vital.asked = true; vital.paid = false; vitalSave();
+  logEvent('tutorial_done', '');
+  say('Adventure finished!', 3000);
+  say('Vital: ' + VITAL_SAYS.walk, 3000);
+  tut = null; tutRun.cardDue = null; tutBarDraw();
+  friendWait = VITAL_FRIEND_AFTER; friendOnMove = false;
+  tutRun.gap = LESSON_GAP;
+  tutCastleArrow();
+  saveGame();
+}
+// Stop, with the box ticked: the adventure ends and Vital leaves. It can be played again from Settings.
+function tutStop() {
+  const id = tut && tut.i >= 0 ? tut.row.id : tutSteps[vital.step].id;
+  vital.adv = 'stopped'; vital.pal = 'rest'; vital.asked = true; vitalSave();
+  logEvent('tutorial_skipped', id);
+  tutMarkClear();
+  tut = null; tutRun.hold = false; tutRun.cardDue = null; tutBarDraw();
+  say('Help adventure stopped. You can play it again in Settings.', 4000);
+  palLeave();
+  friendWait = VITAL_FRIEND_AFTER; friendOnMove = false;
+  tutRun.gap = LESSON_GAP;
+}
+// Settings, Play the help adventure again: from step 1 the next time the child is in a game alone, near where they stand
+function tutAgain() {
+  tutMarkClear();
+  tut = null; tutBarDraw();
+  vital.adv = 'run'; vital.step = 0; vital.asked = true; vital.paid = false; vitalSave();
+  logEvent('tutorial_again', '');
+  tutRun.hold = false; tutRun.walkUp = !pal; tutRun.castle = null;
+  if (sharedOn()) say('The help adventure starts in your next game on your own.', 4000);
+}
+// What to do next: the goal arrow points to the nearest castle until the child is 30 blocks from it, or for 5 minutes of play
+function tutCastleArrow() {
+  const R = Math.max(400, castleGap * 1.5);
+  let best = null;
+  for (const c of castlesIn(px - R, pz - R, px + R, pz + R)) { const [x, z] = castleMid(c), d = Math.hypot(x - px, z - pz); if (!best || d < best.d) best = { x, z, d }; }
+  tutRun.castle = best && best.d > CASTLE_ARROW_NEAR ? { x: best.x, z: best.z, t: CASTLE_ARROW_S } : null;
+}
+// The place the game's goal arrow points to for the adventure, or null: [x, z] with y (its height) and near (hide closer than this)
+function tutGoal() {
+  const goal = (x, z, y, near) => { const t = [x, z]; t.y = y; t.near = near; return t; };
+  const m = tut && tut.S.mark;
+  if (m && m.vital && pal) return goal(pal.x, pal.z, pal.y, 0);
+  if (m && tut.row.mark === 'seller') return goal(m.x + 0.5, m.z + 0.5, m.y, 2);
+  if (m) return goal(m.x + 0.5, m.z + 0.5, m.y + (m.target ? 0.6 : tut.row.mark === 'flag' ? 1 : 0), 0);
+  if (!tut && tutRun.castle) return goal(tutRun.castle.x, tutRun.castle.z, py, CASTLE_ARROW_NEAR);
+  return null;
+}
+// A new game was just made in the start wizard (mode 'new'), or a friend's world joined ('join'): the first game on a device
+// where the adventure has not been finished or stopped begins it. Marked at once, so a game closed during the arrival cards
+// opens next time at step 1 with Vital beside the child.
+function tutNewGame(mode) {
+  tutRun.fresh = true; tutRun.joined = mode === 'join'; tutRun.booted = false;
+  if (!tutRun.joined && vital.adv === 'new') { vital.adv = 'run'; vital.step = 0; vital.asked = true; vital.paid = false; vitalSave(); }
+}
+// When play starts in this visit: who gets the adventure
+function tutBoot() {
+  tutRun.booted = true;
+  if (vital.adv === 'new' && vital.asked && !tutRun.fresh) { vital.adv = 'stopped'; vitalSave(); }   // the offer was shown and never answered
+  if (vital.adv === 'new' && !tutRun.fresh) tutRun.offer = 3;   // a device that already had saved games: asked once
+  else if (vital.adv === 'run') tutRun.hold = tutRun.fresh && !tutRun.arrived && vital.step === 0;   // no arrival cards: the start card first
+  else if (vital.adv !== 'new' && vital.pal === 'with') palNeed('beside');
+}
+// The child teleported: the practice things are placed again near the new place
+function tutReplace() { if (tut && tut.i >= 0 && tut.row.mark) { if (pal) { palPuff(); if (pal.mode !== 'follow') pal.mode = 'follow'; } tutSetMark(); } else if (pal) palPuff(); }
+// Every frame of play
+function tutTick(dt) {
+  tutClock += dt;
+  if (!tutRun.booted) tutBoot();
+  vital.t += dt; tutSaveT += dt;
+  if (tutSaveT > 20) { tutSaveT = 0; vitalSave(); }
+  if (tutRun.yaw !== null) { let d = camYaw - tutRun.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tutRun.turned += Math.abs(d); tutRun.yaw = camYaw; }
+  if (tutRun.gap > 0) tutRun.gap -= dt;
+  if (tutRun.castle) { tutRun.castle.t -= dt; if (tutRun.castle.t <= 0 || Math.hypot(tutRun.castle.x - px, tutRun.castle.z - pz) <= CASTLE_ARROW_NEAR) tutRun.castle = null; }
+  const alone = !sharedOn();
+  // the one-time offer on a device that already had saved games
+  if (tutRun.offer >= 0 && alone && (tutRun.offer -= dt) < 0) {
+    if (anyPanelOpen() || tut) tutRun.offer = 1;
+    else { tutRun.offer = -1; if (vital.adv === 'new' && !vital.asked) { vital.asked = true; vitalSave(); palNeed('come'); vitalCard('offer'); } }
+  }
+  if (vital.adv === 'run') {
+    if (!alone) { if (tutRunning()) { tutMarkClear(); tut = null; tutBarDraw(); } }   // a shared world: the adventure waits for a game alone
+    else if (tutRun.hold) { if (!tipPanel && !anyPanelOpen()) { palNeed('beside'); vitalCard('start'); } }
+    else if (!tut && !tipPanel && (onGround || (tutRun.air = (tutRun.air || 0) + dt) > 3)) { tutRun.air = 0; tutStartStep(vital.step); }   // once the hero has landed
+  }
+  if (tut) {
+    const row = tut.row, f = tutFacts();
+    tut.t += dt;
+    if (tutRun.cardDue && !anyPanelOpen()) { const c = tutRun.cardDue; tutRun.cardDue = null; vitalCard(c); }
+    if (!tut.big && tut.t >= TUT_HINT_BIG) { tut.big = true; const m = tut.S.mark; if (pal && m && !m.vital && tut.i >= 0) { pal.mode = 'goto'; pal.to = { x: m.x + 0.5, z: m.z + 0.5 }; } }
+    if (!tut.next && tut.t >= TUT_NEXT && !row.card && !row.ok) tut.next = true;
+    // the practice block was dug away or the child teleported: the marks are placed again near the child
+    const m = tut.S.mark;
+    if (tut.i >= 0 && row.mark && row.mark !== 'behind') {
+      const gone = !m || (m.x !== undefined && !m.target && !m.vital && row.mark !== 'flag' && !solid(get(m.x, m.y, m.z)));
+      if (gone && (tut.S.retry = (tut.S.retry || 0) - dt) <= 0) { tut.S.retry = 1; if (pal && pal.mode !== 'follow') pal.mode = 'follow'; tutSetMark(); }
+    }
+    const check = (tutRun.lesT -= dt) <= 0;   // the lessons' own questions are asked twice a second, not every frame
+    if (check) tutRun.lesT = 0.5;
+    if (tut.i < 0 && check && row.gone && row.gone(f)) { tutMarkClear(); tut = null; tutRun.count--; tutRun.gap = Math.max(tutRun.gap, 10); if (pal && vital.pal === 'rest') pal.visit = Math.min(pal.visit, 5); }   // the moment has passed: the lesson waits for the next time
+    else if (row.done(tut.S, { type: 'tick', f })) tutDone();
+  } else if ((tutRun.lesT -= dt) <= 0) {
+    tutRun.lesT = 0.5;
+    const row = tutLessonDue(vital, tutFacts(), tutRun);
+    if (row) tutStartLesson(row);
+  }
+  // the safe start: no monster within 20 blocks during the adventure
+  if (tutSafe() && (tutShooT -= dt) <= 0) {
+    tutShooT = 0.5;
+    for (const en of [...enemies]) if (Math.hypot(en.x - px, en.z - pz) < TUT_SAFE + 1) { if (fight && fight.e === en) fight = null; scene.remove(en.group); enemies.splice(enemies.indexOf(en), 1); }
+  }
+  // the marks: the flag waves, the blocks glow, the target wobbles (steady when the parent chose Calm motion)
+  const beat = calmMotion ? 0.5 : 0.5 + 0.5 * Math.sin(tutClock * 5);
+  for (const g of tutMarks) {
+    const glow = g.getObjectByName('glow'), ring = g.getObjectByName('ring'), body = g.getObjectByName('body');
+    if (glow) glow.material.opacity = 0.25 + 0.3 * beat;
+    if (ring) ring.scale.setScalar(0.9 + 0.2 * beat);
+    if (body) { const S = tut ? tut.S : {}; if (S.wob > 0) S.wob -= dt; const fall = (S.hits || 0) >= 3 ? 1 : 0; body.rotation.x = S.wob > 0 ? -Math.sin(S.wob * 14) * (fall ? 1.2 : 0.35) * (S.wob / 0.5) : 0; }
+  }
+  if (tut && tut.S.mark && tut.S.mark.sparkle && !calmMotion && (tut.S.spark = (tut.S.spark || 0) - dt) <= 0) { tut.S.spark = 0.9; fxSparkle(tut.S.mark.x + 0.5, tut.S.mark.y + 1.1, tut.S.mark.z + 0.5); }
+  palTick(dt);
+  if (tut) { if ((tut.drawT = (tut.drawT || 0) - dt) <= 0) { tut.drawT = 0.25; tutBarDraw(); } } else if (tutPulseEl || (tutBarEl && tutBarEl.classList.contains('show'))) tutBarDraw();
+}
+// The "Tips from Vital" switch in Settings: the first-time lessons, on or off
 function setVitalOn(on) {
   vital.on = !!on;
   vitalSave();
-  if (!vital.on && friend && friend.guide) { closeTip(); removeFriend(); }
+  if (!vital.on && tut && tut.i < 0) { tutMarkClear(); tut = null; tutBarDraw(); }
 }
+// ---- end of first adventure ----
 
 // ---- Mirelo, the wandering mage (0.6.93, SPEC-028) ----
 // Mirelo teaches the fireball when Fighting reaches level 2, then drops by with magic tips and walks along for a while.
@@ -6474,6 +7079,7 @@ let friendFirst = true;          // the first friend of a visit is still to come
 let friendOnMove = false;        // the wait only runs down while the child is moving (after a right answer)
 let quizPanel = null;            // the open question panel, if any
 let pendingFriend = false;       // the press landed on the friend; the question opens if it was a tap, not a drag
+let pendingPal = false;          // the press landed on Vital beside the child (0.6.128)
 
 function friendModel(kind) {
   const g = new THREE.Group();
@@ -6621,8 +7227,8 @@ function spawnFriend(forceKind, beside = false) {
     const group = friendModel(kind);
     group.position.set(x, y, z);
     scene.add(group);
-    friend = { kind, group, x, y, z, state: 'come', age: 0, leaveT: 0, q: null, wrong: 0, guide: kind === 'vital', mage: kind === 'mirelo' };
-    say(friend.mage ? 'Mirelo the mage is here! Tap him to say hello.' : friend.guide ? 'Vital is here! Tap him to say hello.' : 'A friend is here! Tap it to say hello.', 3000);
+    friend = { kind, group, x, y, z, state: 'come', age: 0, leaveT: 0, q: null, wrong: 0, mage: kind === 'mirelo' };
+    say(friend.mage ? 'Mirelo the mage is here! Tap him to say hello.' : 'A friend is here! Tap it to say hello.', 3000);
     return true;
   }
   return false;
@@ -6632,12 +7238,6 @@ function removeFriend() {
   scene.remove(friend.group);
   friend.group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
   if (friend.mage) { friend = null; friendWait = Math.max(friendWait, VITAL_FRIEND_AFTER); mireloLeft(); return; }   // Mirelo has left (0.6.93)
-  if (friend.guide) {   // Vital has left: the quiz friends' own wait goes on, and none comes sooner than 20 seconds from now
-    friend = null;
-    friendWait = friendFirst ? VITAL_FRIEND_AFTER : Math.max(friendWait, VITAL_FRIEND_AFTER);
-    vitalLeft();
-    return;
-  }
   // After a right answer the next friend comes a minute of moving about later; otherwise 4 to 7 minutes of play later
   friendOnMove = !!(friend.done || friend.solved);   // solved: right at least once, then "Play again" (0.6.78)
   friendWait = friend.done || friend.solved ? FRIEND_AFTER_SOLVE : friendGap();
@@ -6648,16 +7248,9 @@ function friendLeave() { if (friend && friend.state !== 'leave') { friend.state 
 const friendOn = (x, y, z) => !!friend && Math.floor(friend.x) === x && Math.floor(friend.z) === z && y >= Math.floor(friend.y + 0.5) - 1 && y <= Math.floor(friend.y + 0.5) + 1;
 function updateFriend(dt) {
   if (!friend) {
-    // Vital the guide (0.6.73): at the start of a visit he comes before the first quiz friend; later, after two minutes of moving about
-    if (!vitalVisit) vitalStartVisit();
-    if (vitalDue()) {
-      if (vitalVisit.first || Math.hypot(vx, vz) > 0.1) vitalVisit.wait -= dt;
-      if (vitalVisit.wait <= 0 && !anyPanelOpen() && (vitalVisit.first || !monsterNear(FRIEND_MONSTER_CLEAR))) {
-        if (spawnFriend('vital')) { vitalVisit.came++; return; }
-        vitalVisit.wait = 1;
-      }
-      if (vitalVisit.first) return;
-    }
+    // The first adventure (0.6.128, SPEC-041): no quiz friend and no Mirelo while it runs or is about to start; the
+    // first quiz friend comes 20 seconds after it ends
+    if (tutSafe() || tutRun.hold || (vital.adv === 'run' && !sharedOn())) { friendWait = Math.max(friendWait, VITAL_FRIEND_AFTER); return; }
     // Mirelo (0.6.93): after Vital, before the quiz friends. Never with a monster close or a panel open.
     if (!anyPanelOpen() && !monsterNear(FRIEND_MONSTER_CLEAR) && mireloDue(dt)) {
       if (spawnFriend('mirelo')) return;
@@ -6732,7 +7325,7 @@ function friendBubblePoint() {
 function tapFriend() {
   if (!friend || friend.state === 'leave' || anyPanelOpen()) return;
   if (Math.hypot(friend.x - px, friend.z - pz) > FRIEND_REACH) { say('Walk closer to your friend.', 2000); return; }
-  if (friend.mage) openMirelo(); else if (friend.guide) openTip(); else openQuiz();
+  if (friend.mage) openMirelo(); else openQuiz();
 }
 
 // The quiz report as a small table, for the parent area
@@ -6778,8 +7371,9 @@ function quizHintHtml(q) {
 const QUIZ_PIC_BASE = new URL('../quiz/pics/', location.href).href;
 const quizLevelLabel = (sub, n) => (sub === 'words' ? 'Words' : 'Maths') + ' level ' + n;
 function openQuiz() {
-  if (!friend || friend.guide || quizPanel) return;
+  if (!friend || friend.mage || quizPanel) return;
   const f = friend;
+  tutEvent('quiz');
   if (!f.q) { f.q = nextQuestion(); f.wrong = 0; f.spell = []; f.fixed = 0; f.help = 0; f.hints = 0; quizCount(quizSubject(f.q.kind), 'opened'); }
   if (f.state === 'come') f.state = 'wait';
   paused = true;   // the game stands still while the question is open, so there is no hurry
@@ -6995,7 +7589,7 @@ function quizDone() {
 function setQuizOn(on) {
   quizOn = !!on;
   try { localStorage.setItem('kidsgame.quiz', quizOn ? '1' : '0'); } catch (e) {}
-  if (!quizOn && friend && !friend.guide) { closeQuiz(); removeFriend(); }
+  if (!quizOn && friend && !friend.mage) { closeQuiz(); removeFriend(); }
 }
 
 // ---- Game loop ----
@@ -7176,6 +7770,7 @@ function update(dt) {
   updateTeleport(dt);
   updateSpawns(dt);
   updateFriend(dt);
+  try { tutTick(dt); } catch (e) { logError(e, 'first adventure'); }   // 0.6.128 (SPEC-041)
   updateDrops(performance.now() / 1000);
 
   const moving = sx || sz;
@@ -9301,6 +9896,7 @@ function vendorGoods(v) {
 }
 function openVendor(v) {
   if (tradePanel || anyPanelOpen() || !VENDOR_BUILT[v.job]) return;
+  tutEvent('seller');
   const el = document.createElement('div');
   el.id = 'tradePanel';
   tradePanel = { m: v, el, vendor: true, tab: 'shop', ask: null };
@@ -10030,6 +10626,8 @@ function tapMissionObj(o) {
 }
 // The arrow at the edge of the screen: points to the nearest place a taken mission needs (and the map shows it too)
 function missionTargets() {
+  const tg = tutGoal();   // the first adventure uses this one arrow (0.6.128, SPEC-041)
+  if (tg) return [tg];
   const out = [];
   for (const m of missions.taken) {
     if (m.kind === 'deliver' && m.at) out.push(m.at);
@@ -10060,10 +10658,10 @@ function missionArrow() {
   const ts = missionTargets();
   let best = null;
   for (const t of ts) { const d = Math.hypot(t[0] - px, t[1] - pz); if (!best || d < best.d) best = { t, d }; }
-  if (!best || best.d < 6 || anyPanelOpen()) { missionArrowEl.style.display = 'none'; return; }
+  if (!best || best.d < (best.t.near !== undefined ? best.t.near : 6) || anyPanelOpen()) { missionArrowEl.style.display = 'none'; return; }
   const fwd = camera.getWorldDirection(missionFwd);
   const ang = Math.atan2(best.t[0] - px, best.t[1] - pz) - Math.atan2(fwd.x, fwd.z);   // 0 is straight ahead
-  const bm = missions.taken.find(m => m.at === best.t), ty = bm && bm.y ? bm.y : py;
+  const bm = missions.taken.find(m => m.at === best.t), ty = best.t.y !== undefined ? best.t.y - 0.6 : bm && bm.y ? bm.y : py;
   const v = missionScr.set(best.t[0], ty + 1.6, best.t[1]).project(camera);   // just above the goal's head
   const front = v.z > -1 && v.z < 1;
   const a = missionArrowPlace((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, front, ang, innerWidth, innerHeight, Math.abs(Math.sin(performance.now() / 250)));
@@ -10652,7 +11250,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.127';
+const VERSION = '0.6.128';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10828,7 +11426,9 @@ function renderDevLog() {
 
 // ---- Logging: counts and errors only, never names or chat ----
 const evQueue = [];
+const evSeen = [];   // the last records made in this visit, for the tests (kind and detail only)
 function logEvent(kind, detail = '') {
+  evSeen.push(kind + (detail === '' ? '' : ' ' + detail)); if (evSeen.length > 300) evSeen.shift();
   evQueue.push({ kind, version: VERSION, player_id: pid, world_id: worldId, detail: String(detail).slice(0, 200) });
 }
 function flushEvents() {
@@ -13803,8 +14403,7 @@ async function storyArrival(friendWorld) {
   if (!storyShows.arrival(storyFacts())) return false;
   storyMark(STORY_ARRIVED_KEY);   // marked at once: a game closed during these cards opens in the world as saved, with no cards
   await playStory(STORIES.arrival, { word: 'arrival', world: true, swap: friendWorld ? { 'arrive.1': 'arrive.1.friend' } : null });
-  if (!vitalVisit) vitalStartVisit();
-  if (!friend && vitalDue()) { if (spawnFriend('vital', true)) vitalVisit.came++; else vitalVisit.wait = 0; }
+  tutRun.arrived = true;   // the first adventure starts here, with no second welcome card (0.6.128, SPEC-041)
   return true;
 }
 // ---- end of story cards ----
@@ -13914,6 +14513,7 @@ async function finishWizard() {
   logEvent('game_started', wiz.mode);
   logEvent('hero_made', wiz.race + ' ' + wiz.cls + ' avatar ' + (wiz.avatar + 1));   // people, class and avatar number only (0.6.126, SPEC-060)
   wizEl.classList.add('hide');
+  tutNewGame(wiz.mode);   // the first adventure (0.6.128, SPEC-041)
   paused = false;
   saveGame();
   await storyArrival(wiz.mode === 'join' && !!worldId);   // the 3 arrival cards (0.6.126, SPEC-059 part D)
@@ -14367,10 +14967,23 @@ window.gameTest = {
   HOLD_MS, holdOpensBag,   // holding a quick bar slot opens the bag for it (0.6.68)
   // Word scramble and the quiz report (0.6.65)
   // Vital the guide (0.6.73)
-  get vital() { return { ...vital }; }, get vitalVisit() { return vitalVisit ? { ...vitalVisit } : null; }, VITAL_TIPS, vitalFrom, vitalTipText, setVitalOn, openTip, tipClose,
-  setVital: v => { vital = vitalFrom(v); vitalSave(); vitalStartVisit(); },   // sets what the device remembers, and starts a visit with it
-  setVitalWait: s => { if (!vitalVisit) vitalStartVisit(); vitalVisit.wait = s; }, callVital: () => spawnFriend('vital'),
-  get tipOpen() { return !!tipPanel; }, get tipText() { return tipPanel ? tipPanel.querySelector('.ttext').textContent : null; },
+  get vital() { return { ...vital, les: [...vital.les] }; }, vitalFrom, setVitalOn,
+  setVital: v => { vital = vitalFrom(v); vitalSave(); },   // sets what the device remembers
+  // The first adventure (0.6.128, SPEC-041)
+  tut: {
+    get now() { return tut ? { id: tut.row.id, i: tut.i, t: tut.t, big: tut.big, next: tut.next, half: !!tut.S.half, alt: !!tut.S.alt, hits: tut.S.hits || 0,
+      mark: tut.S.mark ? { x: tut.S.mark.x, y: tut.S.mark.y, z: tut.S.mark.z, vital: !!tut.S.mark.vital, target: !!tut.S.mark.target } : null } : null; },
+    get pal() { return pal ? { x: pal.x, y: pal.y, z: pal.z, mode: pal.mode, visit: pal.visit } : null; },
+    get run() { return { ...tutRun, castle: tutRun.castle ? { ...tutRun.castle } : null }; }, get card() { return tutRun.card; }, get marks() { return tutMarks.length; },
+    get goal() { const g = tutGoal(); return g ? { x: g[0], z: g[1], y: g.y, near: g.near } : null; }, get bar() { return tutBarEl && tutBarEl.classList.contains('show') ? tutBarEl.textContent : null; },
+    get safe() { return tutSafe(); }, get facts() { const f = tutFacts(); return { deep: f.deep, bagFull: f.bagFull, quizFriend: f.quizFriend, fromStart: f.fromStart, played: f.played, courtyard: f.courtyard, busy: f.busy }; },
+    rows: TUT_ROWS, steps: tutSteps, lessons: tutLessons, event: tutEvent, done: tutDone, tick: tutTick, newGame: tutNewGame, boot: () => { tutRun.booted = false; }, again: tutAgain, stop: tutStop,
+    openCard: vitalCard, cardEnd: vitalCardEnd, tapPal, targetTap: () => { if (tut && tut.S.mark && tut.S.mark.target) tutTargetTap(); }, setT: s => { if (tut) tut.t = s; }, setGap: s => { tutRun.gap = s; }, setCount: n => { tutRun.count = n; },
+    setPlayed: s => { vital.t = s; }, palSeen, callBack: palCallBack, reach: tutReach, lessonDue: tutLessonDue, barHtml: tutBarHtml, cardHtml: vitalCardHtml,
+    dig: digCell, place: placeCell, bag: toggleBag, back: backAction, settings: toggleSettings, turn: a => { camYaw += a; }, get gems() { return inv.gem || 0; }, give: (id, n) => { inv[id] = (inv[id] || 0) + n; },
+    get events() { return evSeen.filter(e => /^(tutorial_|lesson_done|vital_away)/.test(e)); }, get log() { return worldLog.map(e => e.text); }, get unread() { return logUnread; }, get friendWait() { return friendWait; },
+  },
+  get tipOpen() { return !!tipPanel; }, get tipText() { return tipPanel && tipPanel.querySelector('.ttext') ? tipPanel.querySelector('.ttext').textContent : null; },
   // Learning level (0.6.72)
   get quizLevels() { return JSON.parse(JSON.stringify(quizLevels)); }, setQuizLevels: v => { quizLevels = quizLevelsFrom(v); }, quizFirstAnswer, quizSetBand, quizSetLevel, quizLevelsRestart, QUIZ_BANDS, QUIZ_MATH_ROWS, QUIZ_WORD_ROWS,
   askQuiz: (kind, level) => { if (!friend) return null; friend.q = makeQuestion(kind, Math.random, level, 1); friend.wrong = 0; friend.spell = []; friend.fixed = 0; friend.help = 0; friend.hints = 0; return { ...friend.q }; },
@@ -14380,7 +14993,7 @@ window.gameTest = {
   quizHint, quizSwap, QUIZ_SWAPS, QUIZ_MATH_HINTS, quizHintMax, get quizHelp() { return friend && friend.q ? { hints: friend.hints || 0, swaps: friend.swaps || 0, help: friend.help || 0, fixed: friend.fixed || 0 } : null; },
   // Quiz Friends (0.6.63)
   get quizOn() { return quizOn; }, setQuizOn, makeQuestion, nextQuestion, QUIZ_KINDS, get quizRecent() { return quizRecent.slice(); },
-  get friend() { return friend ? { guide: !!friend.guide, kind: friend.kind, state: friend.state, x: friend.x, y: friend.y, z: friend.z, age: friend.age, wrong: friend.wrong, bubble: friend.group.userData.bubble.visible, wave: friend.group.userData.wave.rotation.z, inScene: friend.group.parent === scene } : null; },
+  get friend() { return friend ? { guide: false, kind: friend.kind, state: friend.state, x: friend.x, y: friend.y, z: friend.z, age: friend.age, wrong: friend.wrong, bubble: friend.group.userData.bubble.visible, wave: friend.group.userData.wave.rotation.z, inScene: friend.group.parent === scene } : null; },
   get friendWait() { return friendWait; }, setFriendWait: s => { friendWait = s; friendOnMove = false; friendFirst = false; }, get friendOnMove() { return friendOnMove; }, callFriend: kind => spawnFriend(kind), removeFriend, friendOn, tapFriend, openQuiz, answerQuiz, quizNotNow, quizPlayAgain, quizDone, get quizBadges() { return quizBadges.slice(); }, setQuizBadges, quizBadgesEarned, quizRightTotal,
   // Castle life and travelling merchants (0.6.77)
   merchantStep, MERCH_PATIENCE, MERCH_STOP, MERCH_GO, castleLife: () => ({ castles: lifeGroups.size, people: [...lifeGroups.values()].reduce((a, L) => a + L.people.length, 0), merchants: merchants.size }),

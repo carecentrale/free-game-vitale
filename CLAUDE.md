@@ -143,6 +143,15 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - A child is never asked whether they are a boy or a girl, and the words boy, girl and neither never appear on a child's screen (not in `GAME_HISTORY` either). Heroes are picked from `HERO_AVATARS`: one row per avatar with its number, body, look and gate. The numbers never change once used. A new avatar or a new grown-up's switch is a new row or a new gate, not new code. Records hold people, class and avatar number only.
 - The Neutral avatars switch is `parent_settings.neutral_avatars` (migration 0030), set only by a signed-in grown-up; with no grown-up signed in it is Off. A hero's own avatar is always shown in Change my hero.
 
+## Vital's first adventure (0.6.128, SPEC-041)
+- Steps and lessons are the rows of one list, `TUT_ROWS`. A new basic is a new row (a first-time lesson; a new step only if the total stays at 10 or fewer): never a new code path, and never a step or lesson picked out by its id in the code that runs the list. What glows is a key of `TUT_GLOW`, the practice thing a key of `TUT_MARK`. Words are the spec's: change them only in the list and in `VITAL_CARDS`.
+- A step is done only by doing it (`done(S, ev)`), never by a timer. `scripts/tests/first-adventure.test.mjs` checks this; keep the marks `// ---- First adventure (0.6.128, SPEC-041) ----`, `// ---- First adventure on screen ----` and `// ---- end of first adventure ----`.
+- Vital beside the child is `pal`, his own model on this child's screen only. He is not the quiz friends' `friend` (a quiz friend or Mirelo can come while he follows), is never solid and is never sent to a shared world. The practice things (`tutMarks`) are local too. The practice blocks are blocks already in the world.
+- Progress is kept on the device only (`kidsgame.vital`, read by `vitalFrom`): not in the saved game or the cloud save.
+- The arrow is the game's one goal arrow: `tutGoal()` is asked first in `missionTargets()`. Do not add a second arrow.
+- Every spec's "Guide text" row also says "Tutorial: adventure step N / first-time lesson / none" (PM's standing rule).
+- The browser tests switch the adventure off unless `vital: true` (the device then counts it as stopped, with Vital resting and lessons off).
+
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.
 

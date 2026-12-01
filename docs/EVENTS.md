@@ -19,6 +19,13 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `hero_changed` | The hero's picture or name is changed in Settings (0.6.125) | `picture` with the same game words, or `name rolled` / `name pieces` (never the name itself) | "Gameplay records" |
 | `hero_tag` | The game's user name is made, once (0.6.125) | `made` (never the user name itself) | "Gameplay records" |
 | `parent_names` | The grown-up turns typed names on or off, or takes a typed name back, in the parent area (0.6.125) | `typed on`, `typed off`, `typed name removed` | "Gameplay records" |
+| `tutorial_step` | A step of Vital's first adventure is done (0.6.128, SPEC-041) | The step's id: `walk`, `turn`, `jump`, `dig`, `gem`, `build`, `bag`, `sword`, `finish`; with ` next` when the Next button was used | "Gameplay records" |
+| `tutorial_done` | The first adventure is finished (0.6.128, SPEC-041) | Nothing | "Gameplay records" |
+| `tutorial_skipped` | The first adventure is stopped with the box ticked, or the one-time offer is answered Not now (0.6.128, SPEC-041) | The id of the step it was stopped at, or `offer` | "Gameplay records" |
+| `tutorial_again` | Play the help adventure again is tapped in Settings (0.6.128, SPEC-041) | Nothing | "Gameplay records" |
+| `lesson_done` | A first-time lesson from Vital is done (0.6.128, SPEC-041) | The lesson's id: `swim`, `bagfull`, `quiz`, `home`, `save`, `market`; with ` next` when the Next button was used | "Gameplay records" |
+| `tutorial_read` | Read to me is tapped on a step, a lesson or one of Vital's cards (0.6.128, SPEC-041; at most once a minute for the same one) | The step's or lesson's id, or `stop card`, `rest card`, `next card`, `start card`, `offer card`. Never the words read | "Gameplay records" |
+| `vital_away` | Vital is sent to rest, or called back in Settings (0.6.128, SPEC-041) | `away` or `back` | "Gameplay records" |
 | `parent_avatars` | The signed-in grown-up turns Neutral avatars on or off in the parent area (0.6.126, SPEC-060) | `neutral on`, `neutral off` | "Gameplay records" |
 | `opening_story` | The opening story (0.6.126, SPEC-059): the welcome and story end, are skipped or are played again, the start-menu offer is answered, Read to me is tapped (once per story), the arrival cards end or are skipped | `finished`, `skipped at card N` (0 is the welcome card), `replayed`, `offer yes`, `offer not now`, `read to me`, `arrival finished`, `arrival skipped at card N`. A count with its outcome only | "Gameplay records" |
 | `power_up` | A power goes up a level | Power name and level | "Gameplay records" |
