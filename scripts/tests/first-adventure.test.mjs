@@ -249,6 +249,12 @@ test('wired into the game: one start, the safe start, the one arrow, Esc, Settin
   assert.match(game, /gemChange\(row\.gems, 'adventure'\)/); assert.match(game, /adventure: 'First adventure'/);
 });
 
+test('the privacy page says what Read to me reads and what the device keeps', () => {
+  const privacy = read('www/privacy.html');
+  assert.match(privacy, /id="read-to-me">[^\n]*On a story card, and on the steps, tips and cards of Vital the elephant's first adventure/);
+  assert.match(privacy, /<td>First adventure progress \(since 0\.6\.128\)<\/td>[^\n]*On the device only\. Not in the saved game, not in the cloud save, never sent to us/);
+});
+
 test('the guide (part 2) and What is new show the feature', () => {
   const guide = read('www/how-to-play.html'), news = read('www/release-notes.html');
   assert.match(guide, /<h2 id="vital">2\. Vital and your first adventure<\/h2>/);
