@@ -40,10 +40,9 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 29 | 0027_trading.sql | 0027_trading | 29 Nov 2026 at about 19:58 (Nick: "do spec 51 and 54 all push and approvals go ahead"). Checked after: the live list shows 0027_trading; every trade table has row-level security on with no direct access |
 | 30 | 0028_parent_emails.sql | 0028_parent_emails | 30 Nov 2026 at about 11:46 (Nick: "yeh sure. and apply the data base change"). Checked after: the live list shows 0028_parent_emails; parent_email_log has row-level security with no access; switch parent_emails is 'on'; 2 vault secrets; 2 schedules. Function parent-email deployed (version 1, verify_jwt off): a scheduled run answered ok with 0 sent, and a fake unsubscribe link was refused |
 | 31 | 0029_hero_names.sql | 0029_hero_names | Applied 30 Nov 2026 at 21:13 Toronto time (live version 20261201021335; Nick: "push db changes"). Game 0.6.125; Nick's yes to user names and typed names a grown-up approves, 30 Nov 2026). |
+| 32 | 0030_neutral_avatars.sql | 0030_neutral_avatars | Applied 1 Dec 2026 at 12:17 Toronto time (live version 20261201171730; Nick: "Yes apply changes and release and build"). Game 0.6.126, SPEC-060: one new column, neutral_avatars (boolean, off at first), on parent_settings. Checked after: the column is there, and the live list matches this table. |
 
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
-
-**Not applied yet:** `0030_neutral_avatars.sql` (game 0.6.126, SPEC-060: the grown-up's Neutral avatars switch, one new column on parent_settings). Written 1 Dec 2026; waits for Nick's yes in the builder chat. Until then the switch cannot be saved (the game and the portal say so) and no neutral avatar is offered; everything else in 0.6.126 works without it.
 
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.
 Keep the order of the table, not of the file names.
