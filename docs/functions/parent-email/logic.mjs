@@ -46,9 +46,31 @@ export function unsubChange(k) {
   return null;
 }
 
-// kind: a key of KINDS. lines: the email's own lines (game words, counts, dates). pageUrl: the website's unsubscribe page;
+// The warm look of the game's menus (0.6.124): parchment, a wooden frame, brown words, a green pill button. Built the way
+// mail apps show reliably (tables, styles on each tag, no pictures, 600 px at most, readable on a phone).
+const W = { page: '#efe2cc', card: '#f6e3c6', wood: '#9a6a3c', ink: '#4a2e14', soft: '#6b4a2b', tile: '#fff8ec', line: '#d9b98e', green: '#3aa83a', greenEdge: '#2b7f2b', note: '#fff3d6', noteEdge: '#e0a63a' };
+const FONT = "'Trebuchet MS',Verdana,Arial,sans-serif";
+export function warmShell({ title, range, preheader, bodyHtml, footer, pageUrl }) {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(title)}</title></head>` +
+    `<body style="margin:0;padding:0;background:${W.page};"><div style="display:none;max-height:0;overflow:hidden;">${esc(preheader || '')}</div>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${W.page};padding:24px 12px;"><tr><td align="center">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:${W.card};border:4px solid ${W.wood};border-radius:18px;font-family:${FONT};color:${W.ink};">` +
+    `<tr><td style="background:${W.wood};border-radius:12px 12px 0 0;padding:16px 24px;text-align:center;"><div style="font-size:13px;letter-spacing:1px;color:${W.card};text-transform:uppercase;">${esc(SENDER_NAME)}</div>` +
+    `<div style="font-size:22px;font-weight:bold;color:#fff8ec;margin-top:4px;">${esc(title)}</div>${range ? `<div style="font-size:13px;color:${W.card};margin-top:4px;">${esc(range)}</div>` : ''}</td></tr>` +
+    bodyHtml +
+    `<tr><td align="center" style="padding:22px 24px;"><a href="${SITE}/admin.html" style="display:inline-block;background:${W.green};color:#ffffff;font-size:17px;font-weight:bold;text-decoration:none;padding:14px 30px;border-radius:999px;border:2px solid ${W.greenEdge};">Open the parent portal</a></td></tr>` +
+    `<tr><td style="padding:14px 24px 20px;border-top:2px solid ${W.line};font-size:12px;line-height:1.6;color:${W.soft};">${footer.slice(0, 3).map(esc).join('<br>')}<br>` +
+    `<a href="${esc(pageUrl)}" style="color:${W.soft};">Unsubscribe</a> (no sign-in needed) &middot; <a href="${SITE}/admin.html" style="color:${W.soft};">Change your emails</a></td></tr>` +
+    `</table></td></tr></table></body></html>`;
+}
+const section = (head, html) => `<tr><td style="padding:12px 24px 0;"><div style="font-size:17px;font-weight:bold;border-bottom:2px dashed ${W.line};padding-bottom:6px;">${esc(head)}</div><div style="font-size:15px;line-height:1.5;margin:10px 0;">${html}</div></td></tr>`;
+const tile = (big, small) => `<td width="33%" align="center" style="padding:6px;"><div style="background:${W.tile};border:2px solid ${W.line};border-radius:14px;padding:12px 4px;"><div style="font-size:24px;font-weight:bold;">${esc(big)}</div><div style="font-size:13px;">${esc(small)}</div></div></td>`;
+const noteBox = html => `<tr><td style="padding:8px 24px 0;"><div style="background:${W.note};border:2px solid ${W.noteEdge};border-radius:14px;padding:12px 14px;font-size:15px;">${html}</div></td></tr>`;
+
+// kind: a key of KINDS. lines: the email's plain-text lines (game words, counts, dates). blocks: the designed parts
+// ({tiles, sections, note}); without them the lines are shown as paragraphs. pageUrl: the website's unsubscribe page;
 // oneClickUrl: the server's one-click address (List-Unsubscribe-Post). period: 'daily', 'weekly' or 'monthly' for reports.
-export function buildEmail({ kind, to, lines, pageUrl, oneClickUrl, period = 'weekly', address }) {
+export function buildEmail({ kind, to, lines, blocks, range, preheader, pageUrl, oneClickUrl, period = 'weekly', address }) {
   const K = KINDS[kind];
   if (!K) throw new Error('unknown email kind');
   const subject = K.subject(period);
@@ -58,9 +80,13 @@ export function buildEmail({ kind, to, lines, pageUrl, oneClickUrl, period = 'we
     `Our mailing address: ${String(address || '').trim()}`,
     `To stop these emails, unsubscribe here (no sign-in needed): ${pageUrl}`,
   ];
-  const text = [...lines, '', '--', ...footer].join('\n');
-  const html = `<div style="font-family:sans-serif;font-size:15px;line-height:1.5">${lines.map(l => `<p>${esc(l)}</p>`).join('')}` +
-    `<hr><div style="font-size:12px;color:#555">${footer.slice(0, 3).map(esc).join('<br>')}<br><a href="${esc(pageUrl)}">Unsubscribe</a> (no sign-in needed)</div></div>`;
+  const text = [...(range ? [range, ''] : []), ...lines, '', '--', ...footer].join('\n');
+  let body = '';
+  if (blocks && blocks.tiles) body += `<tr><td style="padding:20px 24px 4px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${blocks.tiles.map(([b, l]) => tile(b, l)).join('')}</tr></table></td></tr>`;
+  if (blocks && blocks.sections) for (const [h, ls] of blocks.sections) body += section(h, ls.map(esc).join('<br>'));
+  if (blocks && blocks.note) body += noteBox(esc(blocks.note));
+  if (!blocks) body = `<tr><td style="padding:20px 24px 0;font-size:15px;line-height:1.5;">${lines.map(l => `<p style="margin:0 0 10px;">${esc(l)}</p>`).join('')}</td></tr>`;
+  const html = warmShell({ title: subject.replace(/^Your/, 'Your'), range, preheader: preheader || lines[0], bodyHtml: body, footer, pageUrl });
   return {
     from: `${SENDER_NAME} <${FROM_ADDRESS}>`, reply_to: CONTACT_EMAIL, to, subject, text, html,
     headers: { 'List-Unsubscribe': `<${oneClickUrl}>, <mailto:${CONTACT_EMAIL}?subject=unsubscribe>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
@@ -106,13 +132,41 @@ export function reportDue(period, now = Date.now()) {
 const SPEND = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade']);
 const PART_WORDS = { merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', trade: 'Trade' };
 const reasonWords = r => { const [p, id] = String(r).split(':'); return (PART_WORDS[p] || p) + (id ? ': ' + id.replace(/^(dye_)/, '').replace(/_/g, ' ') : ''); };
-function inPeriod(period, now) {
-  const d = tday(now);
-  if (period === 'daily') return e => tday(e[0]) === d;
-  if (period === 'monthly') return e => tday(e[0]).slice(0, 7) === d.slice(0, 7);
-  return e => e[0] > now - 7 * 86400e3 && e[0] <= now;
+// The days a report covers (Toronto days): daily that day, weekly the last 7 days ending today, monthly this month so far
+export function reportDays(period, now = Date.now()) {
+  if (period === 'daily') return [tday(now)];
+  if (period === 'monthly') { const m = tday(now).slice(0, 7), out = []; for (let i = 0; i < 31; i++) { const d = tday(now - i * 86400e3); if (d.slice(0, 7) !== m) break; out.unshift(d); } return out; }
+  return Array.from({ length: 7 }, (_, i) => tday(now - (6 - i) * 86400e3));
 }
-export function reportLines(save, waiting, period, now = Date.now()) {
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dayWords = d => { const [y, m, dd] = d.split('-'); return `${+dd} ${MONTHS[+m - 1]} ${y}`; };
+export function rangeWords(period, now = Date.now()) {
+  const days = reportDays(period, now), a = days[0], b = days[days.length - 1];
+  if (period === 'daily') return dayWords(a);
+  if (period === 'monthly') return `${MONTHS[+a.slice(5, 7) - 1]} ${a.slice(0, 4)} (1 to ${+b.slice(8)})`;
+  const [ay, am] = a.split('-'), [by, bm] = b.split('-');
+  return ay !== by ? `${dayWords(a)} to ${dayWords(b)}` : am !== bm ? `${+a.slice(8)} ${MONTHS[+am - 1]} to ${dayWords(b)}` : `${+a.slice(8)} to ${dayWords(b)}`;
+}
+export const playWords = min => { const m = Math.round(min || 0); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+// Play time and shared worlds from the game's play diary (save field pd): counts and world codes only
+export function diarySummary(save, period, now = Date.now()) {
+  const pd = save && save.pd && typeof save.pd === 'object' ? save.pd : {}, minutes = [], worlds = {};
+  let total = 0;
+  for (const d of reportDays(period, now)) {
+    const e = pd[d]; if (!e) continue;
+    total += Math.max(0, Math.min(1440, +e.m || 0));
+    if (e.w && typeof e.w === 'object') for (const [c, n] of Object.entries(e.w)) {
+      if (!/^[A-Z0-9]{3,8}$/.test(c)) continue;
+      const w = worlds[c] || (worlds[c] = { days: 0, joined: 0 }); w.days++; w.joined += Math.max(0, n | 0);
+    }
+  }
+  return { minutes: total, worlds: Object.entries(worlds).map(([code, w]) => ({ code, ...w })).sort((a, b) => b.days - a.days).slice(0, 5) };
+}
+function inPeriod(period, now) {
+  const days = new Set(reportDays(period, now));
+  return e => days.has(tday(e[0]));
+}
+export function reportParts(save, waiting, period, now = Date.now()) {
   const log = save && save.gems && Array.isArray(save.gems.log) ? save.gems.log.filter(e => Array.isArray(e) && typeof e[0] === 'number') : [];
   const list = log.filter(inPeriod(period, now)), part = e => String(e[2]).split(':')[0];
   const earned = list.filter(e => e[1] > 0 && !['start', 'earlier', 'admin_fix', 'trade'].includes(part(e))).reduce((a, e) => a + e[1], 0);
@@ -120,15 +174,19 @@ export function reportLines(save, waiting, period, now = Date.now()) {
   const trades = list.filter(e => part(e) === 'trade').length;
   const top = {}; for (const e of list) if (e[1] < 0 && SPEND.has(part(e))) top[e[2]] = (top[e[2]] || 0) + 1;
   const topWords = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([r]) => reasonWords(r));
-  const when = { daily: 'today', weekly: 'in the last 7 days', monthly: 'this month' }[period] || 'lately';
-  const lines = [`Here is your family's Adventurers of Drenerics play ${when}:`,
-    `Gems found: ${earned}. Gems spent: ${spent}. Trades: ${trades}.`];
-  if (topWords.length) lines.push('Most bought: ' + topWords.join(', ') + '.');
-  if (!list.length) lines.push('No gems were found or spent in this time.');
-  if (waiting > 0) lines.push(`${waiting} request${waiting === 1 ? ' is' : 's are'} waiting for your answer.`);
-  lines.push(`See everything, and change your limits and emails, in the parent portal: ${SITE}/admin.html`);
-  return lines;
+  const { minutes, worlds } = diarySummary(save, period, now);
+  const worldLines = worlds.length ? worlds.map(w => `Played in world ${w.code} on ${w.days} day${w.days === 1 ? '' : 's'}. ${w.joined ? 'Friends joined ' + w.joined + ' time' + (w.joined === 1 ? '' : 's') + ' while your child was there.' : 'No one else joined.'}`)
+    : ['No shared worlds in this time.'];
+  const didLines = [topWords.length ? 'Most bought: ' + topWords.join(', ') + '.' : 'Nothing bought.', `Trades: ${trades}.`];
+  const note = waiting > 0 ? `${waiting} request${waiting === 1 ? ' is' : 's are'} waiting for your answer.` : '';
+  const range = rangeWords(period, now);
+  const lines = [`Play time: ${playWords(minutes)}. Gems found: ${earned}. Gems spent: ${spent}.`, '', 'Shared worlds:', ...worldLines, '', 'What they did:', ...didLines,
+    ...(note ? ['', note] : []), '', `Open the parent portal: ${SITE}/admin.html`];
+  return { range, lines, preheader: `${playWords(minutes)} of play, ${earned} gems found, ${worlds.length} shared world${worlds.length === 1 ? '' : 's'}.`,
+    blocks: { tiles: [[playWords(minutes), 'Play time'], [String(earned), 'Gems found'], [String(spent), 'Gems spent']], sections: [['Shared worlds', worldLines], ['What they did', didLines]], note } };
 }
+// kept for the plain lines (and older callers)
+export const reportLines = (save, waiting, period, now = Date.now()) => reportParts(save, waiting, period, now).lines;
 export function requestLines(r) {
   const what = String(r.label || r.what || 'something').replace(/[<>]/g, '').slice(0, 80);
   return [`Your child asked: ${what}${r.gems ? ' (' + r.gems + ' gems)' : ''}.`,

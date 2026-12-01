@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+
+## 0.6.128: better parent report emails (Nick's request in the builder chat, 1 Dec 2026)
+- Report emails show the dates they cover (weekly: the last 7 days ending on the send day; daily: that day; monthly: the month so far), play time, the shared worlds played in with how many times friends joined (counts only, as Nick chose from the mock), gems found and spent, what was bought, trades and waiting requests.
+- New look matching the game's warm menus (parchment, wooden frame, green pill button), built the way mail apps show reliably: tables with inline styles, no pictures, 600 px wide at most, a preview line, a plain-text copy. Request notes use the same frame. The owner's test email shows example numbers.
+- Play diary in the game (save field `pd`, block `// ---- Play diary (0.6.128) ----`): minutes per day and, per shared world, its code and a count of devices that came in, 40 days. It reaches the server only inside the cloud save (signed-in parents). New privacy-page row "Play diary"; no new record kinds.
+- Built differently: requested in chat, not from a PM hand-off. Friends are a count of arrivals per day (the same friend on two days counts twice), never names.
+- Checked: syntax, fast tests (parent-email tests for dates, diary sums, the warm look and the diary block). Not checked: a real report from a family's own play; the email in Outlook and Apple Mail.
+
 ## 0.6.127: back to the parent area after signing in with Google (asked for by Nick in the build chat, 1 Dec 2026)
 - **The problem**: in a browser, Sign in with Google sends the grown-up to Google's page and back, which starts the game again. The sign-in worked, but the game came back to its start menu and the parent area was closed.
 - **The fix**: the game now opens the parent area again when the grown-up comes back signed in. It remembers only a time, in that browser tab, used once and for 10 minutes at most. A plain reload, a child opening the game, or closing Google's page without signing in never opens the parent area.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildEmail, checkEmail, FROM_ADDRESS, CONTACT_EMAIL, reportDue, reportLines, requestLines, unsubChange, unsubPage, verifiedAddress, emailsOn } from '../../docs/functions/parent-email/logic.mjs';
+import { buildEmail, checkEmail, FROM_ADDRESS, CONTACT_EMAIL, reportDue, reportLines, reportParts, rangeWords, diarySummary, playWords, requestLines, unsubChange, unsubPage, verifiedAddress, emailsOn } from '../../docs/functions/parent-email/logic.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const privacy = fs.readFileSync(path.join(root, 'www/privacy.html'), 'utf8');
@@ -73,10 +73,11 @@ test('the report: game words and counts only, the same sums as the parent portal
   const now = Date.parse('2026-12-02T23:10:00Z'), t = now - 3600e3;
   const save = { gems: { log: [[t, 30, 'monster'], [t, -12, 'tailor:cape_red'], [t, -5, 'trade:x'], [t, 99, 'start'], [now - 3 * 86400e3, 40, 'quiz']] } };
   const L = reportLines(save, 2, 'daily', now);
-  assert.match(L[1], /Gems found: 30\. Gems spent: 12\. Trades: 1\./);
+  assert.match(L[0], /Gems found: 30\. Gems spent: 12\./);
+  assert.match(L.join(' '), /Trades: 1\./);
   assert.match(L.join(' '), /Most bought: Tailor: cape red/);
   assert.match(L.join(' '), /2 requests are waiting/);
-  assert.match(reportLines(save, 0, 'weekly', now)[1], /Gems found: 70/);
+  assert.match(reportLines(save, 0, 'weekly', now)[0], /Gems found: 70/);
   assert.match(requestLines({ label: 'Red cape', gems: 75 })[0], /Your child asked: Red cape \(75 gems\)/);
 });
 
@@ -113,4 +114,58 @@ test('emails go only to a proven sign-in address, and the owner switch stops eve
   const admin = fs.readFileSync(path.join(root, 'build/admin.html'), 'utf8');
   assert.match(admin, /\$\('parentEmailCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
   assert.doesNotMatch(admin, /<input[^>]*(email_to|parentEmailAddress)/, 'no field to type an address for the emails');
+});
+
+test('0.6.128: every report shows its dates; weekly is the last 7 days', () => {
+  const now = Date.parse('2026-11-30T23:10:00Z');
+  assert.equal(rangeWords('weekly', now), '24 to 30 November 2026');
+  assert.equal(rangeWords('weekly', Date.parse('2026-12-03T23:10:00Z')), '27 November to 3 December 2026');
+  assert.equal(rangeWords('weekly', Date.parse('2027-01-02T23:10:00Z')), '27 December 2026 to 2 January 2027');
+  assert.equal(rangeWords('daily', now), '30 November 2026');
+  assert.equal(rangeWords('monthly', now), 'November 2026 (1 to 30)');
+  const m = buildEmail({ ...base, ...reportParts({}, 0, 'weekly', now), address: 'PO Box 1, Toronto ON' });
+  assert.match(m.text, /^24 to 30 November 2026\n/);
+  assert.match(m.html, /24 to 30 November 2026/);
+});
+
+test('0.6.128: play time and shared worlds come from the play diary: counts and world codes only', () => {
+  const now = Date.parse('2026-11-30T23:10:00Z');
+  const save = { pd: { '2026-11-20': { m: 300, w: { OLDW: 9 } }, '2026-11-28': { m: 65, w: { K7QP: 2 } }, '2026-11-30': { m: 95.5, w: { K7QP: 1, 'bad code': 4 } } } };
+  const d = diarySummary(save, 'weekly', now);
+  assert.equal(Math.round(d.minutes), 161, 'the 20th is outside the last 7 days');
+  assert.deepEqual(d.worlds, [{ code: 'K7QP', days: 2, joined: 3 }]);
+  assert.equal(playWords(161), '2 h 41 min'); assert.equal(playWords(45), '45 min');
+  const p = reportParts(save, 0, 'weekly', now);
+  assert.match(p.lines.join(' '), /Play time: 2 h 41 min/);
+  assert.match(p.lines.join(' '), /Played in world K7QP on 2 days\. Friends joined 3 times/);
+  assert.match(reportParts({}, 0, 'weekly', now).lines.join(' '), /No shared worlds in this time/);
+});
+
+test('0.6.128: the email has the warm menu look, works on phones and has a plain-text copy', () => {
+  const now = Date.parse('2026-11-30T23:10:00Z');
+  const m = buildEmail({ ...base, ...reportParts({ pd: { '2026-11-30': { m: 30 } } }, 1, 'weekly', now), address: 'PO Box 1, Toronto ON' });
+  for (const c of ['#f6e3c6', '#9a6a3c', '#3aa83a']) assert.ok(m.html.includes(c), 'warm colour ' + c);
+  assert.match(m.html, /max-width:600px/); assert.match(m.html, /role="presentation"/); assert.match(m.html, /name="viewport"/);
+  assert.match(m.html, /Open the parent portal<\/a>/); assert.match(m.html, />Play time</); assert.match(m.html, /1 request is waiting/);
+  assert.doesNotMatch(m.html, /<img|<script/);
+  assert.ok(m.text.length > 50 && !/<[a-z]/i.test(m.text), 'plain text, no tags');
+  assert.deepEqual(checkEmail(m, ok), []);
+});
+
+test('0.6.128: the game keeps a play diary in the save: minutes per day and world codes with join counts, 40 days', () => {
+  const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
+  const blk = game.slice(game.indexOf('// ---- Play diary (0.6.128) ----'), game.indexOf('// ---- end of play diary ----'));
+  assert.ok(blk.length > 200);
+  assert.match(game, /tr: tradeSave\(\), pd: diarySave\(\),/);
+  assert.match(game, /diaryLoad\(saved\.pd\);/);
+  assert.match(blk, /while \(days\.length > 40\)/);
+  assert.doesNotMatch(blk, /playerName|heroName|logEvent/, 'no names, no new records sent');
+  const api = new Function('torontoDay', 'activeSlot', 'worldId', 'localWorld', 'document', 'paused', 'setInterval',
+    blk + '\nreturn { diaryAddMinutes, diaryWorld, diaryLoad, get: () => playDiary };')(ms => new Date(ms).toISOString().slice(0, 10), 0, 'K7QP', false, { hidden: false }, false, () => 0);
+  api.diaryAddMinutes(0.5); api.diaryAddMinutes(0.5);
+  api.diaryWorld(['a', 'b']); api.diaryWorld(['a']);
+  const today = Object.values(api.get())[0];
+  assert.equal(today.m, 1); assert.deepEqual(today.w, { K7QP: 2 }, 'each device counted once a day');
+  api.diaryLoad({ '2026-11-30': { m: 5000, w: { K7QP: 3, '<x>': 1 } }, bad: { m: 1 } });
+  assert.deepEqual(api.get(), { '2026-11-30': { m: 1440, w: { K7QP: 3 } } });
 });
