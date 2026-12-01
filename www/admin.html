@@ -827,9 +827,10 @@ const MARKET = [
   ['castle_base', 'castle', 50, 1, 10000, false, 'Step 1 (gems)'], ['castle_growth', 'castle', 3, 1, 10, true, 'Growth per step'], ['castle_blocks', 'castle', 10, 1, 200, false, 'Blocks per step (times the step)'], ['castle_share', 'castle', 50, 10, 100, false, 'Most one child gives in a shared world (percent of a step)'],
   ['castle_on_bridge', 'castle', 1, 0, 1, false, 'Mend the bridge on (1) or off (0)'], ['castle_on_towers', 'castle', 1, 0, 1, false, 'Light the towers on (1) or off (0)'], ['castle_on_hall', 'castle', 1, 0, 1, false, 'Open the market hall on (1) or off (0)'], ['castle_on_garden', 'castle', 1, 0, 1, false, 'Plant the garden on (1) or off (0)'], ['castle_on_banners', 'castle', 1, 0, 1, false, 'Raise the banners on (1) or off (0)'],
   ['sell_step', 'selling', 64, 8, 1000, false, 'Blocks a day at each value'], ['sell_f2', 'selling', 2, 1, 100, false, 'Second value: times as many blocks'], ['sell_f3', 'selling', 4, 1, 100, false, 'Third value'], ['sell_f4', 'selling', 8, 1, 100, false, 'From then on'],
+  ['story_on', 'story', 1, 0, 1, false, 'Opening story on (1) or off (0): the welcome, the story, the start-menu offer and the arrival cards'],   // 0.6.126, SPEC-059
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []]];
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
 function marketCurve(part) {
@@ -998,7 +999,7 @@ document.addEventListener('click', async e => {
 // ---- Activity, limits and reports (0.6.120, SPEC-052): for every signed-in grown-up, about their own child's game ----
 // Everything comes from the grown-up's own cloud save (its gem ledger: 90 days kept) and their own rows in
 // parent_settings and parent_requests (migration 0026). Nothing new is recorded about the child.
-const PARENT_DEFAULTS = { day_limit: 0, month_limit: 0, ask_all: false, big_trade_on: true, big_trade_amount: 200, trading_on: true, email_reports: 'off', email_requests: false, email_limits: false, setup_seen: false, own_names: false };
+const PARENT_DEFAULTS = { day_limit: 0, month_limit: 0, ask_all: false, big_trade_on: true, big_trade_amount: 200, trading_on: true, email_reports: 'off', email_requests: false, email_limits: false, setup_seen: false, own_names: false, neutral_avatars: false };
 const SPEND = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade']);
 const PART_WORDS = { quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging', pickup: 'Picked up', selling: 'Sold to a merchant', mission: 'Mission', share_reward: 'Thank you for sharing',
   supporter_chest: 'Supporter chest', store_grant: 'Gift', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', trade: 'Trade', start: 'Gems the game had already', earlier: 'Earlier changes', admin_fix: 'Fixed by the game' };
@@ -1079,6 +1080,10 @@ function limitsFields(S) {
     psSel('email_requests', [['false', 'Off'], ['true', 'On']], S.email_requests, 'Email me when a request is waiting') +
     psSel('email_limits', [['false', 'Off'], ['true', 'On']], S.email_limits, 'Email me when a limit is reached (coming later)') +
     psSel('own_names', [['false', 'Off'], ['true', 'On']], S.own_names, 'Let my child ask for a typed hero name (I approve each one)') + '</div>' +
+    // Your child's hero (0.6.126, SPEC-060, migration 0030): Off to start; it never changes a hero the child already has
+    '<div style="margin-top:10px"><b>Your child\'s hero</b></div>' +
+    psSel('neutral_avatars', [['false', 'Off'], ['true', 'On']], S.neutral_avatars, 'Neutral avatars: also show avatars with a neutral body when your child makes or changes their hero.') +
+    '<div class="muted">Turning it off later never changes a hero your child already has.</div>' +
     ((parentState && parentState.games || []).length ? '<div class="muted" style="margin-top:6px">Your games: ' + parentState.games.map(g => `${esc(g.name)}${g.tag ? ' <b>' + esc(g.tag) + '</b>' : ''}${g.own ? ' (friends see ' + esc(g.own) + ')' : ''}`).join(' · ') + '</div>' : '') +
     '<div class="muted" style="margin-top:6px">Emails go only to your verified sign-in address' + (parentState && parentState.email ? ' (' + esc(parentState.email) + ')' : '') + ', from reports@send.dreneric.com: reports at 6 pm (Toronto time), weekly on Sundays, monthly on the last day; request notes within 15 minutes. Every email has an unsubscribe link. Playing together and Power-ups stay in the game\'s parent area.</div>';
 }
@@ -1092,13 +1097,15 @@ function setupCardHtml() {
 async function saveParent(extra, readFields = true) {
   const P = parentState, row = { ...P.settings, ...extra, user_id: P.uid, updated_at: new Date().toISOString() };
   if (readFields) for (const el of $('activityBody').querySelectorAll('[data-ps]')) { const k = el.dataset.ps, v = el.value; row[k] = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v; }
-  const { data, error } = await sb.from('parent_settings').upsert(row).select('*');
+  let { data, error } = await sb.from('parent_settings').upsert(row).select('*');
+  let late = false;   // 0.6.126: until migration 0030 is applied the database has no neutral_avatars; the other settings are still saved
+  if (error && /neutral_avatars/.test(error.message || '')) { late = true; delete row.neutral_avatars; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
   if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
   const wasOn = P.settings.own_names;
   P.settings = { ...PARENT_DEFAULTS, ...data[0] };
   if (wasOn && !P.settings.own_names) { try { await sb.rpc('hero_names_off_for_parent'); } catch (e) {} }
   renderActivity();
-  const m = $('psMsg'); if (m) m.textContent = 'Saved.';
+  const m = $('psMsg'); if (m) m.textContent = late ? 'Saved, except Neutral avatars: the database is not ready for it yet.' : 'Saved.';
 }
 $('activityBody').addEventListener('click', async e => {
   const t = e.target;

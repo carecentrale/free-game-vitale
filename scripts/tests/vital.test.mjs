@@ -47,7 +47,7 @@ test('the numbers are as the owner agreed: 3 seconds, 2 minutes apart, at most 4
   assert.match(friendCode, /vitalVisit\.wait <= 0 && !anyPanelOpen\(\) && \(vitalVisit\.first \|\| !monsterNear\(FRIEND_MONSTER_CLEAR\)\)/);
   assert.match(game, /const anyPanelOpen = \(\) => [^;]*!!tipPanel/);
   // one character at a time: Vital and a quiz friend share the one place on screen
-  assert.match(friendCode, /function spawnFriend\(forceKind\) \{\n  if \(friend\) return false;/);
+  assert.match(friendCode, /function spawnFriend\(forceKind, beside = false\) \{\n  if \(friend\) return false;/);
   // a tip counts as seen only after OK; closing another way keeps it unseen and he waits 20 seconds more
   assert.match(plain, /function tipClose\(\) \{[^}]*closeTip\(\);\s*if \(friend && friend\.guide\) friend\.age = Math\.max\(friend\.age, FRIEND_STAY - 20\);/);
   assert.equal((plain.match(/vital\.seen = /g) || []).length, 1, 'the tips seen are changed in more than one place');

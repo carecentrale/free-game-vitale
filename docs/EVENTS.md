@@ -15,10 +15,12 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `world_loaded` | A world is ready to play | How it was opened (new, saved, shared) and the world's seed number | "Gameplay records" (named since 0.6.87) |
 | `world_joined` | A shared world is opened again from a saved game | "resume" | "Gameplay records" (named since 0.6.87) |
 | `game_started` | The start questions are finished | Start mode chosen | "Gameplay records" |
-| `hero_made` | The start questions are finished (0.6.125) | The hero picked: people, class, boy/girl/neither and look number (game words only, never the name) | "Gameplay records" |
+| `hero_made` | The start questions are finished (0.6.125) | The hero picked: people, class and avatar number, like `elf warrior avatar 5` (game words only, never the name). Since 0.6.126 (SPEC-060) the boy/girl/neither word is no longer recorded | "Gameplay records" |
 | `hero_changed` | The hero's picture or name is changed in Settings (0.6.125) | `picture` with the same game words, or `name rolled` / `name pieces` (never the name itself) | "Gameplay records" |
 | `hero_tag` | The game's user name is made, once (0.6.125) | `made` (never the user name itself) | "Gameplay records" |
 | `parent_names` | The grown-up turns typed names on or off, or takes a typed name back, in the parent area (0.6.125) | `typed on`, `typed off`, `typed name removed` | "Gameplay records" |
+| `parent_avatars` | The signed-in grown-up turns Neutral avatars on or off in the parent area (0.6.126, SPEC-060) | `neutral on`, `neutral off` | "Gameplay records" |
+| `opening_story` | The opening story (0.6.126, SPEC-059): the welcome and story end, are skipped or are played again, the start-menu offer is answered, Read to me is tapped (once per story), the arrival cards end or are skipped | `finished`, `skipped at card N` (0 is the welcome card), `replayed`, `offer yes`, `offer not now`, `read to me`, `arrival finished`, `arrival skipped at card N`. A count with its outcome only | "Gameplay records" |
 | `power_up` | A power goes up a level | Power name and level | "Gameplay records" |
 | `enemy_defeated` | A monster is defeated (alone or in a shared world) | Monster kind | "Gameplay records" |
 | `world_entered` | This device is connected to its shared world's live channel (0.6.87) | None | "Gameplay records" |
@@ -131,6 +133,7 @@ Tables `trade_games`, `chest_lines`, `trade_keys`, `trade_listings`, `trade_offe
 | `hero_names` | A friend in a shared world sends a key | Up to 20 keys. The answer: the approved names for them, nothing else | "User names and typed hero names (since 0.6.125)" |
 | `hero_forget` | Delete my data | The game's id and secret, for each saved game on the device: its user name, typed name and name requests are deleted | "User names and typed hero names (since 0.6.125)" |
 | `parent_settings` (`own_names`) | The grown-up turns typed names on or off (parent area or portal) | The parent account's id and the switch | "User names and typed hero names (since 0.6.125)" |
+| `parent_settings` (`neutral_avatars`) | The grown-up turns Neutral avatars on or off (parent area or portal; 0.6.126, SPEC-060, migration 0030). Read by a game signed in to the same account when it opens and every minute | The parent account's id and the switch | "Parent limits and requests (since 0.6.120)" |
 
 ## 5b. Share the game: table `parent_shares` (parent signed in only, 0.6.88, SPEC-030)
 | Record | When | Fields | Privacy page row |

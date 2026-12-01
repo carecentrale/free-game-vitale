@@ -120,8 +120,11 @@ async function setupPage(page, base, opts = {}) {
   // who now comes at the start (0.6.67) does not stand in the way of a tap or change the message on screen
   // opts.vital: Vital the guide comes, as for a new player (0.6.73). In the other tests his tips are switched off.
   // opts.togetherCard: the Playing together card shows (0.6.90), as on a new device. In the other tests it counts as seen.
-  await page.addInitScript(({ saves, choice, quiz, vital, togetherCard }) => {
+  // opts.story: the opening story, its start-menu offer and the arrival cards show (0.6.126, SPEC-059), as on a new device.
+  // In the other tests they count as seen, so the start wizard opens straight away.
+  await page.addInitScript(({ saves, choice, quiz, vital, togetherCard, story }) => {
     if (!sessionStorage.getItem('seeded')) {
+      if (!story) for (const k of ['storySeen', 'storyOffer', 'storyArrived']) localStorage.setItem('kidsgame.' + k, '1');
       if (!togetherCard) localStorage.setItem('kidsgame.togetherCard', '1');
       if (!quiz) localStorage.setItem('kidsgame.quiz', '0');
       if (!vital) localStorage.setItem('kidsgame.vital', JSON.stringify({ on: false }));
@@ -129,7 +132,7 @@ async function setupPage(page, base, opts = {}) {
       if (choice !== null) sessionStorage.setItem('kidsgame.choice', choice);
       sessionStorage.setItem('seeded', '1');
     }
-  }, { saves, choice, quiz: !!opts.quiz, vital: !!opts.vital, togetherCard: !!opts.togetherCard });
+  }, { saves, choice, quiz: !!opts.quiz, vital: !!opts.vital, togetherCard: !!opts.togetherCard, story: !!opts.story });
   if (opts.init) await page.addInitScript(opts.init);   // runs before the game, e.g. to stand in for the Android app
   await page.goto(base + '/play/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof window.gameProbe === 'function', null, { timeout: 60000 });
@@ -3330,7 +3333,14 @@ test('0.6.125: Make your hero, roll a name, then Settings > Me changes the pictu
       const q = s => document.querySelector(s), out = {};
       out.step0 = /Make your hero/.test(q('#wizBody').textContent);
       out.nextOff = q('#wizNext').disabled;
-      q('#wizBody [data-race="dwarf"]').click(); q('#wizBody [data-cls="rogue"]').click(); q('#wizBody [data-who="neither"]').click(); q('#wizBody [data-look="3"]').click();
+      // 0.6.126 (SPEC-060): no "You are" row; 12 avatars with no labels (no grown-up is signed in, so no neutral ones)
+      out.avatars = document.querySelectorAll('#wizBody [data-avatar]').length;
+      out.noWords = !/\b(boy|girl|neither|you are)\b/i.test(q('#wizBody').textContent) && !q('#wizBody [data-who]');
+      q('#wizBody [data-race="dwarf"]').click();
+      out.peopleLine = q('#heroLine').textContent;
+      q('#wizBody [data-cls="rogue"]').click();
+      out.classLine = q('#heroLine').textContent;
+      q('#wizBody [data-avatar="10"]').click();
       out.pic = q('#wizBody .hpre svg').getAttribute('aria-label');
       out.nextOn = !q('#wizNext').disabled;
       q('#wizNext').click();
@@ -3338,11 +3348,12 @@ test('0.6.125: Make your hero, roll a name, then Settings > Me changes the pictu
       q('#wizBody [data-shuffle]').click();
       out.rolled = q('#wizBody .hname').textContent !== n1;
       out.recent = q('#wizBody [data-recent="0"]').textContent === n1;
-      out.neitherTitle = !/^(Sir|Lord|Dame|Lady|Mistress|Master) /.test(q('#wizBody .hname').textContent);
+      out.title = /^(Dame|Lady|Mistress|Captain|Ranger|Scout) /.test(q('#wizBody .hname').textContent);
       out.thatsMe = q('#wizNext').textContent;
       return out;
     });
-    assert.deepEqual(r, { step0: true, nextOff: true, pic: 'dwarf rogue', nextOn: true, rolled: true, recent: true, neitherTitle: true, thatsMe: "That's me!" });
+    assert.deepEqual(r, { step0: true, nextOff: true, avatars: 12, noWords: true, peopleLine: 'Dwarves build strong and true. They hear the song in stone and gems.',
+      classLine: 'Rogues are finders. They go off the road to find hidden things.', pic: 'dwarf rogue', nextOn: true, rolled: true, recent: true, title: true, thatsMe: "That's me!" });
     await page.evaluate(() => document.getElementById('wizNext').click());
     await page.evaluate(() => document.getElementById('wizNext').click());
     await page.waitForFunction(() => document.getElementById('wiz').classList.contains('hide'), null, { timeout: 60000 });
@@ -3366,6 +3377,80 @@ test('0.6.125: Make your hero, roll a name, then Settings > Me changes the pictu
     assert.deepEqual(s, { me: 'dwarf rogue', tagLine: true, ownOff: true, pieces: true, newPic: 'elf wizard' });
     assert.deepEqual(errors, []);
   }, { saves: [], choice: 'new', init: () => { try { localStorage.setItem('kidsgame.together', 'off'); } catch (e) {} } }));   // a world on this device: no server needed
+
+// ---- The opening story and avatars (0.6.126, SPEC-059, SPEC-060) ----
+test('0.6.126: welcome, story, hero maker, arrival cards and Vital on a new device; replay from Settings changes nothing', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    const card = () => page.evaluate(() => { const b = document.querySelector('#story .sbox'); return b && document.getElementById('story').style.display === 'flex' ? { i: +b.dataset.card, line: b.querySelector('.sline').textContent, btn: b.querySelector('.snext').textContent, dots: b.querySelectorAll('.sdots i').length, skip: !!b.querySelector('.sskip') } : null; });
+    const tap = async sel => { await page.waitForTimeout(700); await page.evaluate(s => document.querySelector(s).click(), sel); };   // Next is ready half a second after a card appears
+    await page.waitForFunction(() => window.gameTest && document.querySelector('#story .sbox'), null, { timeout: 60000 });
+    // Part A: the welcome card, before the hero maker
+    let c = await card();
+    assert.deepEqual([c.i, c.btn, c.dots, c.skip], [0, 'Hear the story', 0, true]);
+    assert.equal(await page.evaluate(() => document.querySelector('#story h2').textContent + '|' + document.querySelector('#story .ssub').textContent), 'Welcome to Drenerics!|Your world of learning and solving');
+    assert.equal(await page.evaluate(() => document.getElementById('wiz').classList.contains('hide')), true, 'the hero maker waits');
+    // Part B: 4 cards; a second tap straight away does not skip a card; nothing moves on by itself
+    await page.waitForTimeout(700);
+    await page.evaluate(() => { document.querySelector('#story .snext').click(); document.querySelector('#story .snext').click(); });   // a double tap
+    c = await card();
+    assert.deepEqual([c.i, c.line, c.btn, c.dots], [1, 'Long ago, there was only the Hush. Grey blocks, floating in the quiet.', 'Next', 4]);
+    await page.waitForTimeout(1500);
+    assert.equal((await card()).i, 1, 'no auto-advance');
+    assert.ok(await page.evaluate(() => !!document.querySelector('#story .spic svg')), 'a picture drawn by the game');
+    await tap('#story .snext'); await tap('#story .sline');   // a tap on the card goes on too
+    assert.equal((await card()).i, 3);
+    await tap('#story .snext');
+    c = await card();
+    assert.deepEqual([c.i, c.btn], [4, 'Make my hero']);
+    await tap('#story .snext');
+    await page.waitForFunction(() => !document.getElementById('wiz').classList.contains('hide'), null, { timeout: 20000 });
+    assert.equal(await card(), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem('kidsgame.storySeen')), '1');
+    // Part C and SPEC-060: the lines, 12 avatars, no "You are"
+    const w = await page.evaluate(() => {
+      const q = s => document.querySelector(s), t = q('#wizBody').textContent, out = { welcome: /Every voice is welcome\./.test(t), powers: /Every hero can learn every power, whichever you pick\./.test(t), avatars: document.querySelectorAll('#wizBody [data-avatar]').length };
+      q('#wizBody [data-race="elf"]').click(); out.line = q('#heroLine').textContent;
+      q('#wizBody [data-avatar="3"]').click(); q('#wizNext').click(); q('#wizNext').click();
+      out.ready = q('#wizReady').textContent;
+      q('#wizNext').click();
+      return out;
+    });
+    assert.deepEqual(w, { welcome: true, powers: true, avatars: 12, line: 'Elves are patient listeners. They hear the song in leaves and rivers.', ready: 'Ready? Listen... the song is starting!' });
+    // Part D: 3 cards over the new world, which is paused; then Vital is beside the hero with no wait
+    await page.waitForFunction(() => document.querySelector('#story.world .sbox'), null, { timeout: 60000 });
+    c = await card();
+    assert.deepEqual([c.i, c.line, c.dots], [0, 'The song hums... and you are here! A new land, a new morning.', 3]);
+    assert.equal(await page.evaluate(() => window.gameTest.paused), true);
+    await tap('#story .snext'); await tap('#story .snext');
+    c = await card();
+    assert.deepEqual([c.i, c.btn], [2, "Let's go!"]);
+    await tap('#story .snext');
+    const after = await page.evaluate(() => { const g = window.gameTest, f = g.friend, p = g.pos || null; return { open: document.getElementById('story').style.display, paused: g.paused, vital: !!(f && f.guide), saved: JSON.parse(localStorage.getItem('kidsgame.slot.0')).profile.avatar, arrived: localStorage.getItem('kidsgame.storyArrived') }; });
+    assert.deepEqual(after, { open: 'none', paused: false, vital: true, saved: 3, arrived: '1' });
+    // Part E: Hear the story again in Settings > Me plays it and changes nothing in the game
+    await page.evaluate(() => { document.getElementById('settingsBtn').click(); document.getElementById('meStoryBtn').click(); });
+    c = await card();
+    assert.equal(c.i, 0);
+    await page.evaluate(() => document.querySelector('#story .sskip').click());
+    assert.equal(await card(), null);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kidsgame.slot.0')).profile.avatar), 3);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [], choice: 'new', story: true, vital: true, init: () => { try { localStorage.setItem('kidsgame.together', 'off'); } catch (e) {} } }));   // a world on this device: no server needed
+
+test('0.6.126: a device with saved games gets the one-time offer and the story link on the start menu', { skip, timeout: 120000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && !document.getElementById('slots').classList.contains('hide'), null, { timeout: 60000 });
+    const m = await page.evaluate(() => ({ offer: (document.querySelector('#storyOffer .sv-name') || {}).textContent, link: (document.getElementById('slotStory') || {}).textContent }));
+    assert.deepEqual(m, { offer: 'New: the story of Drenerics. Want to hear it?', link: 'The story of Drenerics' });
+    await page.evaluate(() => document.querySelector('#storyOffer [data-offer="no"]').click());
+    assert.equal(await page.evaluate(() => !!document.getElementById('storyOffer')), false, 'Not now hides it for good');
+    assert.equal(await page.evaluate(() => localStorage.getItem('kidsgame.storyOffer')), '1');
+    await page.evaluate(() => document.getElementById('slotStory').click());
+    assert.equal(await page.evaluate(() => document.querySelector('#story h2').textContent), 'Welcome to Drenerics!');
+    await page.evaluate(() => document.querySelector('#story .sskip').click());
+    assert.equal(await page.evaluate(() => !document.getElementById('slots').classList.contains('hide') && document.getElementById('story').style.display), 'none', 'a replay ends back on the start menu');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { choice: null, story: true }));
 
 // ---- Warm panels (0.6.124) ----
 test('warm panels: gems take no bag room, the Blacksmith groups like-new gear, the lesson shows the answer', { skip, timeout: 180000 }, () =>
@@ -3884,8 +3969,8 @@ test('SPEC-039: Playing together needs a Google sign-in; Off leaves the shared w
     await page.evaluate(() => { sessionStorage.setItem('kidsgame.choice', 'new'); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.gameTest && !document.getElementById('wiz').classList.contains('hide'), null, { timeout: 60000 });
-    // 0.6.125: Make your hero (pick Boy, Girl or Neither), then the name, then the world
-    await page.evaluate(() => { document.querySelector('#wizBody [data-who]').click(); document.getElementById('wizNext').click(); document.getElementById('wizNext').click(); });
+    // 0.6.126: Make your hero (tap an avatar), then the name, then the world
+    await page.evaluate(() => { document.querySelector('#wizBody [data-avatar]').click(); document.getElementById('wizNext').click(); document.getElementById('wizNext').click(); });
     st = await page.evaluate(() => ({ off: document.getElementById('wizTogetherOff') && document.getElementById('wizTogetherOff').textContent, join: document.getElementById('wizJoinOff') && document.getElementById('wizJoinOff').disabled }));
     assert.equal(st.off, 'A grown-up turned off playing together.'); assert.equal(st.join, true);
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));

@@ -43,6 +43,8 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 
+**Not applied yet:** `0030_neutral_avatars.sql` (game 0.6.126, SPEC-060: the grown-up's Neutral avatars switch, one new column on parent_settings). Written 1 Dec 2026; waits for Nick's yes in the builder chat. Until then the switch cannot be saved (the game and the portal say so) and no neutral avatar is offered; everything else in 0.6.126 works without it.
+
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.
 Keep the order of the table, not of the file names.
 

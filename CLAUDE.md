@@ -137,6 +137,12 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - Panels are 25% smaller (zoom .75), with buttons drawn at least 56 px so they stay about 42 px on screen. Quiz questions, Vital's tips, the start wizard, the save slots and the grown-up panels keep full size.
 - The website and the Android app are the same files (`www`, Capacitor `webDir`), so one change covers both.
 
+## Story cards and avatars (0.6.126, SPEC-059 and SPEC-060)
+- Every story uses the one story card player (`playStory`). A new story is a new list in `STORIES`, and every line a child reads there or in the hero maker is a text id in `STORY_TEXT`: change words there, not in code. Nothing moves on by itself (no timers in the block; `scripts/tests/opening-story.test.mjs` checks it). Pictures are drawn in `storyPic` from shapes: no picture, sound or font files. Keep the marks `// ---- Story cards (0.6.126, SPEC-059) ----`, `// ---- Story cards on screen ----` and `// ---- end of story cards ----`.
+- The owner's Opening story switch is `story_on` in `MARKET_SETTINGS` (game) and `MARKET` (admin page). "Seen", "offer answered" and "arrived" are yes/no marks on the device only.
+- A child is never asked whether they are a boy or a girl, and the words boy, girl and neither never appear on a child's screen (not in `GAME_HISTORY` either). Heroes are picked from `HERO_AVATARS`: one row per avatar with its number, body, look and gate. The numbers never change once used. A new avatar or a new grown-up's switch is a new row or a new gate, not new code. Records hold people, class and avatar number only.
+- The Neutral avatars switch is `parent_settings.neutral_avatars` (migration 0030), set only by a signed-in grown-up; with no grown-up signed in it is Off. A hero's own avatar is always shown in Change my hero.
+
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.125 (3D)</title>
+<title>Adventurers of Drenerics v0.6.126 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -342,6 +342,33 @@
   .hpill{flex:1;min-height:46px;padding:4px 10px;border:2px solid var(--wb);border-radius:999px;background:#fff6e6;color:var(--wt);font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
   .hpill.on{background:var(--wg);border-color:var(--wgd);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}.hpill.more{border-style:dashed}
   .hpill.wide{display:block;width:100%;margin-top:10px}
+  /* Avatars (0.6.126, SPEC-060): two rows of 6 on a tablet, three rows of 4 on a narrow phone; big enough to tap */
+  .havs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;justify-items:center}
+  .havs .hlook{width:100%;max-width:78px;box-sizing:border-box}.havs .hlook svg{width:100%;height:auto;display:block}
+  @media (max-width:430px){.havs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .hline{font-size:14px;margin:2px 0 6px;color:var(--wt)}.hline.soft{font-style:italic}
+  /* The hero maker is taller now: on a short screen the questions scroll and Back and Next stay in view */
+  #wiz .box{display:flex;flex-direction:column;max-height:96vh}#wizBody{flex:1 1 auto;min-height:0;overflow:auto}#wiz .nav,#wizErr{flex:none}
+  @media (max-height:720px){.hpre svg{width:84px;height:84px}}
+  /* Story cards (0.6.126, SPEC-059): the warm look at full size; the picture shrinks first on a small screen */
+  #story{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(10,12,25,.85);font-family:system-ui,sans-serif}
+  #story.world{background:rgba(10,12,25,.35)}
+  #story .sbox{position:relative;display:flex;flex-direction:column;width:min(520px,100%);max-height:94vh;box-sizing:border-box;padding:16px;text-align:center;background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(60,35,15,.45)}
+  #story .spic{flex:0 1 auto;min-height:0;display:flex;justify-content:center;margin:34px 0 8px;line-height:0;border-radius:14px;overflow:hidden}#story .spic.none{margin-top:40px}
+  #story h2+.ssub+.spic{margin-top:4px}
+  #story .spic svg{width:100%;height:auto;min-height:0;max-height:36vh;display:block}
+  #story h2{flex:none;margin:6px 0 4px;font-size:26px;color:var(--wh)}
+  #story .ssub{flex:none;font-size:18px;font-weight:800;color:var(--wa);margin-bottom:6px}
+  #story .sline{flex:none;font-size:20px;font-weight:700;line-height:1.35;margin:6px 4px 10px}
+  #story .sdots{flex:none;display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+  #story .sdots i{width:10px;height:10px;border-radius:50%;background:#d8b88a}#story .sdots i.on{background:var(--wa)}
+  #story .snav{flex:none;display:flex;gap:10px;align-items:center}
+  #story button{font-family:inherit;cursor:pointer;font-weight:800;border-radius:999px}
+  #story .snext{flex:1;min-height:56px;font-size:20px;border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
+  #story .sread{flex:none;min-height:48px;padding:6px 14px;font-size:15px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)}
+  #story .sskip{position:absolute;top:8px;right:10px;min-height:44px;padding:4px 16px;font-size:15px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)}
+  #story .sskip.under{position:static;flex:none;display:block;margin:10px auto 0;min-height:48px}
+  @media (max-height:420px){#story .welcome .spic{display:none}}
   .hlooks{display:flex;justify-content:space-between;gap:0}.hlook{padding:2px;border:3px solid transparent;border-radius:50%;background:transparent;line-height:0;cursor:pointer}.hlook.on{border-color:#e8a628}
   .hname{margin:8px 0;padding:12px 8px;border-radius:16px;background:#fff6e6;border:3px solid #e8a628;font-size:26px;font-weight:900;color:var(--wh)}
   .hroll{display:block;width:100%;min-height:58px;border:0;border-radius:999px;background:#e8a628;box-shadow:inset 0 -5px 0 #b07a12;color:#fff;font-size:20px;font-weight:900;cursor:pointer;margin-bottom:8px;font-family:inherit}
@@ -3460,8 +3487,14 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.126', title: 'The story of Drenerics', items: [
+    'New games start with a welcome to your world of learning and solving, and a short story, and Vital is waiting when you arrive.',
+    'The hero maker now tells you about each people and kind of hero.',
+    'Tap Read to me on a story card to hear it read aloud.',
+    'Making a hero is simpler: pick your people, your kind of hero, and the avatar you like.',
+    'Grown-ups have a new switch for neutral avatars in the parent area.'] },
   { v: '0.6.125', title: 'Make your hero', items: [
-    'Make your own hero: pick Human, Elf or Dwarf, Wizard, Warrior or Rogue, and Boy, Girl or Neither, then one of six looks.',
+    'Make your own hero: pick Human, Elf or Dwarf, and Wizard, Warrior or Rogue, then the picture you like.',
     'Roll a name you like, or build one from two word pieces in Settings. There are many more names now.',
     'Every game has its own user name, like BraveMossa-482. Only you and your grown-ups see it, in Settings under Me.',
     'Change your hero picture or your name any time, in Settings under Me.',
@@ -3953,6 +3986,7 @@ settingsEl.addEventListener('click', e => {
   if (e.target.closest('#settingsClose')) toggleSettings(false);
   else if (e.target.closest('#meNameBtn')) openHeroPanel('name');
   else if (e.target.closest('#meHeroBtn,#meHeroBtn2')) openHeroPanel('hero');
+  else if (e.target.closest('#meStoryBtn')) storyOpening(true);   // a replay: it ends back here and changes nothing (0.6.126, SPEC-059)
   else if (e.target.closest('#settingsReport')) { toggleSettings(false); openReport(true); }
   // Quit the game: Settings closes and the same question as Esc and Back is asked (0.6.60)
   else if (e.target.closest('#settingsQuit')) { toggleSettings(false); toggleQuit(true); }
@@ -6570,10 +6604,11 @@ function friendFloor(x, z, yRef) {
 }
 const monsterNear = r => enemies.some(en => Math.hypot(en.x - px, en.z - pz) <= r);
 // Puts a friend on the ground 7 to 11 blocks from the child. Returns false if no good spot was found (it tries again a second later).
-function spawnFriend(forceKind) {
+function spawnFriend(forceKind, beside = false) {
   if (friend) return false;
   for (let tries = 0; tries < 40; tries++) {
-    const a = Math.random() * Math.PI * 2, d = forceKind === 'mirelo' ? 14 + Math.random() * 3 : 7 + Math.random() * 4;   // Mirelo walks in from further away
+    // Mirelo walks in from further away; beside (0.6.126, SPEC-059): Vital is already next to the hero after the arrival cards
+    const a = Math.random() * Math.PI * 2, d = beside && tries < 20 ? 2.5 + Math.random() : forceKind === 'mirelo' ? 14 + Math.random() * 3 : 7 + Math.random() * 4;
     const x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d;
     if (!inPlay(x, z)) continue;
     let y = friendFloor(x, z, py);
@@ -10431,11 +10466,18 @@ function approvedBuy(what) {
 async function syncParent() {
   if (!sb || !cloudSignedIn() || !cloudUserId()) return;
   try {
-    const [st, rq] = await Promise.all([
+    // neutral_avatars (0.6.126, SPEC-060, migration 0030) is read by itself, so the other settings still arrive if it cannot be read
+    const [st, rq, av] = await Promise.all([
       sb.from('parent_settings').select('day_limit,month_limit,ask_all,big_trade_on,big_trade_amount,trading_on,own_names').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_requests').select('id,what,label,gems,status').in('status', ['waiting', 'yes', 'no']).order('id').limit(50),
+      sb.from('parent_settings').select('neutral_avatars').eq('user_id', cloudUserId()).maybeSingle(),
     ]);
-    if (!st.error) { parentCfg = st.data || null; try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {} }
+    if (!st.error) {
+      const was = !!(parentCfg && parentCfg.neutral_avatars);   // not read this time: the last value known on this device
+      parentCfg = st.data || null;
+      if (parentCfg) parentCfg.neutral_avatars = av.error ? was : !!(av.data && av.data.neutral_avatars);
+      try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
+    }
     if (rq.error) return;
     parentReqs = rq.data || [];
     for (const r of parentReqs) {
@@ -10607,7 +10649,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.125';
+const VERSION = '0.6.126';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -10859,7 +10901,9 @@ const MARKET_SETTINGS = [
   ['castle_base', 'castle', 50, 1, 10000], ['castle_growth', 'castle', 3, 1, 10, true], ['castle_blocks', 'castle', 10, 1, 200], ['castle_share', 'castle', 50, 10, 100],
   ['castle_on_bridge', 'castle', 1, 0, 1], ['castle_on_towers', 'castle', 1, 0, 1], ['castle_on_hall', 'castle', 1, 0, 1], ['castle_on_garden', 'castle', 1, 0, 1], ['castle_on_banners', 'castle', 1, 0, 1],
   ['sell_step', 'selling', 64, 8, 1000], ['sell_f2', 'selling', 2, 1, 100], ['sell_f3', 'selling', 4, 1, 100], ['sell_f4', 'selling', 8, 1, 100],
+  ['story_on', 'story', 1, 0, 1],   // 0.6.126 (SPEC-059): the owner's Opening story switch, on (1) to start; changes are logged with who, when and undo like the rest
 ];
+let STORY_ON = true;   // off: no welcome, no story, no start-menu offer and no arrival cards (the hero maker lines still show)
 // A value from the server, or null when it is broken
 function marketValue(row, v) {
   const [, , , min, max, dec] = row, n = Number(v);
@@ -10886,20 +10930,25 @@ function applyMarket(v) {
   RESTORE_BASE = v.castle_base; RESTORE_GROWTH = v.castle_growth; RESTORE_BLOCKS = v.castle_blocks; RESTORE_SHARE = v.castle_share;
   RESTORE_OFF = new Set(['bridge', 'towers', 'hall', 'garden', 'banners'].filter(p => !v['castle_on_' + p]));
   SELL_STEP = v.sell_step; SELL_FACTORS[1] = v.sell_f2; SELL_FACTORS[2] = v.sell_f3; SELL_FACTORS[3] = v.sell_f4;
+  STORY_ON = v.story_on !== 0;
 }
 const MARKET_KEY = 'kidsgame.marketSettings';
 function loadMarket() {
-  fetch(SB_URL + '/rest/v1/market_settings?select=key,value', { headers: { apikey: SB_KEY } })
+  return fetch(SB_URL + '/rest/v1/market_settings?select=key,value', { headers: { apikey: SB_KEY } })
     .then(r => r.ok ? r.json() : null).then(rows => {
       if (!Array.isArray(rows)) return;
       applyMarket(marketValues(rows));
       try { localStorage.setItem(MARKET_KEY, JSON.stringify(rows)); } catch (e) {}   // the values last read, for playing offline
     }).catch(() => {});
 }
-setTimeout(() => {
-  try { const rows = JSON.parse(localStorage.getItem(MARKET_KEY) || 'null'); if (Array.isArray(rows)) applyMarket(marketValues(rows)); } catch (e) {}
-  loadMarket();
-}, 0);
+// ownerFirst (0.6.126): done once the owner's values are in use: at once when this device has read them before, else
+// after the first read, or after 1.5 seconds with no answer (the starting values). A new game's welcome waits for it.
+const ownerFirst = new Promise(ok => setTimeout(() => {
+  let had = false;
+  try { const rows = JSON.parse(localStorage.getItem(MARKET_KEY) || 'null'); if (Array.isArray(rows)) { applyMarket(marketValues(rows)); had = true; } } catch (e) {}
+  const read = loadMarket();
+  if (had) ok(); else { read.then(ok); setTimeout(ok, 1500); }
+}, 0));
 setInterval(loadMarket, 5 * 60e3);
 let cloudSaveForUpdate = async () => true;   // set by the cloud save below (0.6.80)
 const togetherHooks = { render: () => {}, signIn: () => {} };   // set by the parent area below (0.6.90)
@@ -10972,7 +11021,7 @@ function renderReportsSent() {
   function renderHeroCtl() {
     const el = document.getElementById('heroCtl');
     if (!el) return;
-    const signed = cloudSignedIn() && cloudUserId(), on = !!(parentCfg && parentCfg.own_names);
+    const signed = cloudSignedIn() && cloudUserId(), on = !!(parentCfg && parentCfg.own_names), neutralOn = !!(parentCfg && parentCfg.neutral_avatars);
     const wait = (parentReqs || []).find(r => r.status === 'waiting' && tradeGame && r.what === 'name:' + tradeGame.id);
     el.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Names</div>' +
       `<div style="font-size:13px;margin-bottom:6px">This game: <b>${esc(playerName)}</b>, user name <b style="font-family:ui-monospace,monospace">${esc(profile && profile.tag || 'made the next time the game is online')}</b>.` +
@@ -10985,7 +11034,13 @@ function renderReportsSent() {
       (signed ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-size:13px">Let my child ask for a typed hero name (you approve each one)</div>` +
         `<button id="ownNamesSw" style="${nameBtn}flex:none;border:0;color:#fff;background:${on ? '#2e9e4f' : '#666b80'}">${on ? 'On' : 'Off'}</button></div>` +
         (profile && profile.own ? `<button id="ownNameRemove" style="${nameBtn}margin-top:8px;background:transparent;color:#fff;border:1px solid #556">Take the typed name back</button>` : '')
-        : '<div style="font-size:13px;opacity:.85">Sign in above to let your child ask for a typed hero name.</div>');
+        : '<div style="font-size:13px;opacity:.85">Sign in above to let your child ask for a typed hero name.</div>') +
+      // Your child's hero (0.6.126, SPEC-060): the Neutral avatars switch, Off to start, for a signed-in grown-up only
+      '<div style="font-size:15px;font-weight:700;margin:14px 0 4px">Your child\'s hero</div>' +
+      (signed ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-size:13px"><b>Neutral avatars</b><br>Also show avatars with a neutral body when your child makes or changes their hero.</div>` +
+        `<button id="neutralSw" style="${nameBtn}flex:none;border:0;color:#fff;background:${neutralOn ? '#2e9e4f' : '#666b80'}">${neutralOn ? 'On' : 'Off'}</button></div>` +
+        '<div style="font-size:13px;opacity:.85;margin-top:4px">Turning it off later never changes a hero your child already has.</div><div id="neutralMsg" style="font-size:13px"></div>'
+        : '<div style="font-size:13px;opacity:.85"><b>Neutral avatars</b>: Off. Sign in above to also show avatars with a neutral body when your child makes or changes their hero.</div>');
   }
   document.getElementById('heroCtl').addEventListener('click', async e => {
     const b = e.target.closest('button');
@@ -10995,6 +11050,15 @@ function renderReportsSent() {
       const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), own_names: on, updated_at: new Date().toISOString() });
       if (!error) { parentCfg = { ...(parentCfg || {}), own_names: on }; if (!on) await ownNameOff(); logEvent('parent_names', 'typed ' + (on ? 'on' : 'off')); }
     } else if (b.id === 'ownNameRemove') { await ownNameOff(); logEvent('parent_names', 'typed name removed'); }
+    else if (b.id === 'neutralSw') {   // only a signed-in grown-up reaches this switch; the child's hero never changes with it
+      if (!cloudSignedIn() || !cloudUserId()) return;
+      const on = !(parentCfg && parentCfg.neutral_avatars);
+      const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), neutral_avatars: on, updated_at: new Date().toISOString() });
+      if (!error) { parentCfg = { ...(parentCfg || {}), neutral_avatars: on }; try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {} logEvent('parent_avatars', 'neutral ' + (on ? 'on' : 'off')); }
+      renderHeroCtl();
+      if (error) { const m = document.getElementById('neutralMsg'); if (m) m.textContent = 'Not saved. Try again when the game is online.'; }
+      return;
+    }
     else if (b.dataset.nameans) {
       await sb.from('parent_requests').update({ status: b.dataset.nameans }).eq('id', Number(b.dataset.id)).eq('status', 'waiting');
       await syncParent();
@@ -13193,12 +13257,22 @@ async function resumeWorld(id) {
 
 // ---- Heroes and names (0.6.125, Nick's request 30 Nov 2026) ----
 // Make your hero: people (human, elf, dwarf), class (wizard, warrior, rogue: the picture and outfit only, no gameplay change
-// yet) and boy, girl or neither, then one of 6 looks (skin and hair). The picture is drawn here from shapes, so there is no
-// outside art to license. Names: rolled from the lists, or made from two word pieces in Settings. Nothing is typed here.
+// yet), then an avatar (0.6.126, SPEC-060: the child is never asked who they are; they tap the picture they like). The
+// picture is drawn here from shapes, so there is no outside art to license. Names: rolled from the lists, or made from two word pieces in Settings. Nothing is typed here.
 const HERO_PEOPLE = [['human', 'Human'], ['elf', 'Elf'], ['dwarf', 'Dwarf']];
 const HERO_CLASSES = [['wizard', 'Wizard'], ['warrior', 'Warrior'], ['rogue', 'Rogue']];
-const HERO_WHO = [['boy', 'Boy'], ['girl', 'Girl'], ['neither', 'Neither']];
 const HERO_LOOKS = 6;
+// Avatars (0.6.126, SPEC-060): one list for every people and class. Each row: n (the avatar number, kept in the save),
+// body (which body the picture is drawn with: a drawing word, never shown to a child), look (skin and hair, 0 to 5) and
+// gate ('' is always shown; 'neutral' only while the grown-up's Neutral avatars switch is on, or when it is the hero's own
+// avatar). A later avatar or a later switch is a new row here, not new code. The numbers never change once used.
+const HERO_BODIES = ['boy', 'girl', 'neither'];
+const HERO_AVATARS = Array.from({ length: HERO_LOOKS * HERO_BODIES.length }, (_, n) => ({ n, body: HERO_BODIES[n % 3], look: Math.floor(n / 3), gate: n % 3 === 2 ? 'neutral' : '' }));
+const avatarOk = n => Number.isInteger(n) && n >= 0 && n < HERO_AVATARS.length;
+// The avatar a game saved before 0.6.126 had (its old answer and look number): the picture does not change
+const avatarOf = (who, look) => { const b = HERO_BODIES.indexOf(who); return b < 0 ? null : (Math.abs(Math.floor(+look || 0)) % HERO_LOOKS) * 3 + b; };
+// The avatars to show: the open ones, the ones whose switch is on, and the hero's own (so it can always be kept)
+const avatarsShown = (gates, own) => HERO_AVATARS.filter(a => !a.gate || !!(gates && gates[a.gate]) || a.n === own);
 const HERO_SKIN = ['#f6dcc4', '#f1c39a', '#e3b088', '#d09a6c', '#b27a4c', '#8d5c36', '#6b4428', '#4a2f1c'];
 const HERO_HAIR = ['#1b130d', '#3b2112', '#6b3a1a', '#a0602e', '#d8a24a', '#c0492f', '#e8e2d0'];
 const HERO_EYES = ['#6b4423', '#3b6fb0', '#2e7d4f', '#4a3020'];
@@ -13277,12 +13351,16 @@ function heroSvg(h, size = 72) {
   }
   return s + '</g></svg>';
 }
-// A hero from a saved profile (games saved before 0.6.125 have no class or look: a warrior with look 0)
-const heroOf = p => ({ race: p && p.race, cls: p && p.cls, who: p && (p.who || p.sex), look: p && p.look });
-const randomHero = () => ({ race: pick(HERO_PEOPLE)[0], cls: pick(HERO_CLASSES)[0], who: null, look: Math.floor(Math.random() * HERO_LOOKS) });
+// A hero from a saved profile (games saved before 0.6.125 have no class or look: a warrior with look 0,
+// and games saved before 0.6.126 have no avatar number: it is worked out from what they saved, so the picture stays the same)
+const heroOf = p => {
+  const who0 = p && (p.who || p.sex), n = p && avatarOk(p.avatar) ? p.avatar : avatarOf(who0, p && p.look), a = n === null ? null : HERO_AVATARS[n];
+  return { race: p && p.race, cls: p && p.cls, who: a ? a.body : who0, look: a ? a.look : p && p.look, avatar: n };
+};
+const randomHero = () => ({ race: pick(HERO_PEOPLE)[0], cls: pick(HERO_CLASSES)[0], who: null, look: Math.floor(Math.random() * HERO_LOOKS), avatar: null });
 
 const NAME_PIECES_SHOWN = 5;   // pieces shown at a time; More shows the next ones
-// Titles by who the hero is; names for everyone. makeName(who) rolls one, with a number from 1 to 999.
+// Titles go with the avatar's picture; names for everyone. makeName(body) rolls one, with a number from 1 to 999.
 const TITLES_BY_WHO = { boy: ['Sir', 'Lord', 'Captain', 'Ranger', 'Scout', 'Master'], girl: ['Dame', 'Lady', 'Mistress', 'Captain', 'Ranger', 'Scout'], neither: ['Captain', 'Ranger', 'Scout', 'Keeper', 'Seeker', 'Warden'] };
 function makeName(who) {
   const t = TITLES_BY_WHO[who] || titles;
@@ -13291,16 +13369,27 @@ function makeName(who) {
 // ---- end of heroes and names ----
 
 // ---- Hero panel (0.6.125): Settings > Me opens it to change the picture or the name ----
-// mode 'hero': people, class, boy/girl/neither, look. 'name': roll, the last rolls, Make my own name. 'pieces': start + end.
+// mode 'hero': people, class, avatar. 'name': roll, the last rolls, Make my own name. 'pieces': start + end.
 const heroPanel = { el: null, mode: '', h: null, name: '', recent: [], a: 0, b: 0, sa: 0, sb: 0 };
-function heroMakerHtml(h) {
+// The grown-up's switches that open more avatars (0.6.126, SPEC-060). Neutral avatars: parent_settings neutral_avatars,
+// set only by a signed-in grown-up (parent area or parent portal); with no grown-up signed in, or never read, it is Off.
+const neutralAvatarsOn = () => !!(parentCfg && parentCfg.neutral_avatars && cloudSignedIn() && cloudUserId());
+const avatarGates = () => ({ neutral: neutralAvatarsOn() });
+// A tap on an avatar: the number is kept, and the picture's body and look follow it
+function setAvatar(h, n) { if (!avatarOk(n)) return; const a = HERO_AVATARS[n]; h.avatar = n; h.who = a.body; h.look = a.look; }
+// h: the hero being made. own: the avatar the saved hero has (always shown, so a hero made earlier can be kept).
+// The lines (0.6.126, SPEC-059 part C) are text ids in STORY_TEXT: one for the people or class tapped last.
+function heroMakerHtml(h, own = null, gates = avatarGates()) {
   const row = (title, key, list, cur) => `<div class="hrow"><div class="hrt">${title}</div><div class="hpills">` +
     list.map(([v, l]) => `<button class="hpill${cur === v ? ' on' : ''}" data-${key}="${v}">${l}</button>`).join('') + '</div></div>';
-  const who = h.who || 'boy';
-  return `<div class="hpre">${heroSvg({ ...h, who }, 120)}</div><div class="hcap">${esc(HERO_PEOPLE.find(p => p[0] === h.race)[1] + ' ' + HERO_CLASSES.find(c => c[0] === h.cls)[1].toLowerCase())}</div>` +
-    row('Your people', 'race', HERO_PEOPLE, h.race) + row('Your class', 'cls', HERO_CLASSES, h.cls) + row('You are', 'who', HERO_WHO, h.who) +
-    `<div class="hrow"><div class="hrt">Pick a look</div><div class="hlooks">` +
-    Array.from({ length: HERO_LOOKS }, (_, i) => `<button class="hlook${+h.look === i ? ' on' : ''}" data-look="${i}" aria-label="Look ${i + 1}">${heroSvg({ ...h, who, look: i }, 40)}</button>`).join('') + '</div></div>';
+  const who = h.who || 'boy', list = avatarsShown(gates, own);
+  return `<p class="hline soft">${esc(storyText('hero.welcome'))}</p>` +
+    `<div class="hpre">${heroSvg({ ...h, who }, 120)}</div><div class="hcap">${esc(HERO_PEOPLE.find(p => p[0] === h.race)[1] + ' ' + HERO_CLASSES.find(c => c[0] === h.cls)[1].toLowerCase())}</div>` +
+    `<p class="hline" id="heroLine">${esc(storyText('hero.' + (h.last === 'race' ? h.race : h.cls)))}</p>` +
+    row('Your people', 'race', HERO_PEOPLE, h.race) + row('Your class', 'cls', HERO_CLASSES, h.cls) +
+    `<p class="hline soft">${esc(storyText('hero.powers'))}</p>` +
+    `<div class="hrow"><div class="hrt">Pick your avatar</div><div class="havs">` +
+    list.map((a, i) => `<button class="hlook${h.avatar === a.n ? ' on' : ''}" data-avatar="${a.n}" aria-label="Avatar ${i + 1}">${heroSvg({ ...h, who: a.body, look: a.look }, 46)}</button>`).join('') + '</div></div>';
 }
 function heroNameHtml(name, recent, own) {
   return `<div class="hname">${esc(name)}</div><button class="hroll" data-shuffle="1">Roll again</button>` +
@@ -13329,7 +13418,7 @@ function renderHeroPanel() {
     });
     return;
   }
-  const body = P.mode === 'hero' ? heroMakerHtml(P.h)
+  const body = P.mode === 'hero' ? heroMakerHtml(P.h, P.own)
     : P.mode === 'pieces' ? piecesHtml()
     : heroNameHtml(P.name, P.recent, '<button class="hpill wide" data-pieces="1">Make my own name</button>' + nameOwnButton());
   P.el.innerHTML = `<div class="box"><h2>${title}</h2>${body}<div class="nav"><button data-hcancel="1" class="secondary">${P.mode === 'pieces' ? 'Back' : 'Cancel'}</button><button data-hsave="1">Save</button></div></div>`;
@@ -13343,7 +13432,9 @@ function openHeroPanel(mode) {
     P.el.addEventListener('click', heroPanelClick);
   }
   P.mode = mode; P.h = { ...heroOf(profile) }; P.name = playerName; P.recent = [];
-  if (!P.h.race) P.h.race = 'human'; if (!P.h.cls) P.h.cls = 'warrior'; if (!P.h.who) P.h.who = 'boy'; if (P.h.look === undefined) P.h.look = 0;
+  if (!P.h.race) P.h.race = 'human'; if (!P.h.cls) P.h.cls = 'warrior';
+  if (!avatarOk(P.h.avatar)) setAvatar(P.h, 0);
+  P.own = P.h.avatar; P.h.last = 'cls';   // the hero's own avatar stays on show, whatever the grown-up's switch says (SPEC-060 part C)
   P.el.style.display = 'flex';
   paused = true;
   renderHeroPanel();
@@ -13359,7 +13450,7 @@ function heroPanelClick(e) {
   const P = heroPanel, b = e.target.closest('button');
   if (!b) { if (e.target === P.el) closeHeroPanel(); return; }
   const d = b.dataset;
-  if (d.race) P.h.race = d.race; else if (d.cls) P.h.cls = d.cls; else if (d.who) P.h.who = d.who; else if (d.look !== undefined) P.h.look = +d.look;
+  if (d.race) { P.h.race = d.race; P.h.last = 'race'; } else if (d.cls) { P.h.cls = d.cls; P.h.last = 'cls'; } else if (d.avatar !== undefined) setAvatar(P.h, +d.avatar);
   else if (d.shuffle) rollInto(P, P.h.who);
   else if (d.recent !== undefined) { const n = P.recent[+d.recent]; P.recent = P.recent.filter(x => x !== n); if (P.name) P.recent.unshift(P.name); P.name = n; }
   else if (d.pieces) { P.mode = 'pieces'; P.a = Math.floor(Math.random() * NAME_STARTS.length); P.b = Math.floor(Math.random() * NAME_ENDS.length); P.sa = P.a; P.sb = P.b; P.name = NAME_STARTS[P.a] + NAME_ENDS[P.b]; }
@@ -13376,9 +13467,9 @@ function heroPanelClick(e) {
   else if (d.hcancel) { if (P.mode === 'pieces' || P.mode === 'own') { P.mode = 'name'; P.name = playerName; } else return closeHeroPanel(); }
   else if (d.hsave) {
     if (P.mode === 'hero') {
-      profile = { ...(profile || {}), race: P.h.race, cls: P.h.cls, who: P.h.who, sex: P.h.who, look: P.h.look };
+      profile = { ...(profile || {}), race: P.h.race, cls: P.h.cls, who: P.h.who, sex: P.h.who, look: P.h.look, avatar: P.h.avatar };
       applyLook();
-      logEvent('hero_changed', 'picture ' + P.h.race + ' ' + P.h.cls + ' ' + P.h.who + ' ' + P.h.look);
+      logEvent('hero_changed', 'picture ' + P.h.race + ' ' + P.h.cls + ' avatar ' + (P.h.avatar + 1));   // people, class and avatar number only (SPEC-060)
     } else if (P.name !== playerName) {
       playerName = P.name;
       logEvent('hero_changed', 'name ' + (P.mode === 'pieces' ? 'pieces' : 'rolled'));
@@ -13396,6 +13487,7 @@ function meSettingsHtml() {
   return `<div id="meBox"><div class="mehead">ME</div><div class="merow"><button id="meHeroBtn" class="mepic" aria-label="Change my hero">${heroSvg(heroOf(profile), 64)}</button>` +
     `<div class="mewho"><span>Your name</span><b id="meName">${esc(playerName)}</b></div></div>` +
     `<div class="mebtns"><button id="meNameBtn">Change my name</button><button id="meHeroBtn2">Change my hero</button></div>` +
+    (storyShows.replay(storyFacts()) ? '<div class="mebtns" style="margin-top:8px"><button id="meStoryBtn">Hear the story again</button></div>' : '') +
     meTagHtml() + '</div>';
 }
 // ---- User names and typed names (0.6.125, migration 0029) ----
@@ -13487,8 +13579,218 @@ const shownName = (name, key) => (key && ownNameCache.get(key)) || safeName(name
 // ---- end of user names and typed names ----
 // ---- end of hero panel ----
 
+// ---- Story cards (0.6.126, SPEC-059) ----
+// One story card player for every story. A story is a list of cards { id, pic, btn }: id is the text id of the card's line
+// in STORY_TEXT, pic a picture key, btn the button's word (Next when left out). Wording changes here without code changes,
+// and a later story (a castle's history, the Lore Library's books) is only a new list in STORIES. Nothing moves on by
+// itself: a card changes only on a tap. Pictures are drawn here from shapes: no picture, sound or font files.
+const STORY_TEXT = {
+  'welcome.title': 'Welcome to Drenerics!',
+  'welcome.sub': 'Your world of learning and solving',
+  'welcome.line': 'Solve puzzles, learn new things, win gems and grow stronger!',
+  'story.1': 'Long ago, there was only the Hush. Grey blocks, floating in the quiet.',
+  'story.2': 'Every note set a block in place. Hills, seas, forests and snow!',
+  'story.3': 'Maths, words and puzzles are notes too. Solve them and earn gems!',
+  'story.4': 'Old Hum is singing a brand-new land, just for you. Who will you be?',
+  'arrive.1': 'The song hums... and you are here! A new land, a new morning.',
+  'arrive.1.friend': "The song hums... and you are here! Your friend's land, a new morning.",
+  'arrive.2': 'A small grey elephant waits by the tower. He hears roads through his feet.',
+  'arrive.3': 'Vital: "There you are! Let\'s learn, solve and earn your first gem together."',
+  'hero.welcome': 'Every voice is welcome.',
+  'hero.human': 'Humans walk the roads, trade fair, and ask a hundred questions.',
+  'hero.elf': 'Elves are patient listeners. They hear the song in leaves and rivers.',
+  'hero.dwarf': 'Dwarves build strong and true. They hear the song in stone and gems.',
+  'hero.wizard': 'Wizards learn to hum notes of the song. Magic starts by listening.',
+  'hero.warrior': 'Warriors keep travellers safe and send lost monsters home.',
+  'hero.rogue': 'Rogues are finders. They go off the road to find hidden things.',
+  'hero.powers': 'Every hero can learn every power, whichever you pick.',
+  'hero.ready': 'Ready? Listen... the song is starting!',
+  'offer.line': 'New: the story of Drenerics. Want to hear it?',
+};
+const storyText = id => STORY_TEXT[id] || '';
+// The stories. opening: the welcome card (part A) and the mini story (part B). arrival: over the new world (part D).
+const STORIES = {
+  opening: [
+    { id: 'welcome.line', title: 'welcome.title', sub: 'welcome.sub', pic: 'welcome', btn: 'Hear the story', skip: 'Skip the story', welcome: true },
+    { id: 'story.1', pic: 'hush' }, { id: 'story.2', pic: 'song' }, { id: 'story.3', pic: 'notes' }, { id: 'story.4', pic: 'map', btn: 'Make my hero' },
+  ],
+  arrival: [{ id: 'arrive.1' }, { id: 'arrive.2', pic: 'vital' }, { id: 'arrive.3', pic: 'vital', btn: "Let's go!" }],
+};
+// The pictures, drawn from the game's own blocks and shapes
+let storyUid = 0;
+const storyShade = (c, f) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * f))).toString(16).padStart(2, '0')).join('');
+const storyCube = (x, y, s, c, o = 1) => { const h = s / 2;
+  return `<g opacity="${o}"><path d="M${x} ${y}l${s} ${-h}l${s} ${h}l${-s} ${h}Z" fill="${storyShade(c, 1.22)}"/><path d="M${x} ${y}l${s} ${h}v${s}l${-s} ${-h}Z" fill="${c}"/><path d="M${x + 2 * s} ${y}l${-s} ${h}v${s}l${s} ${-h}Z" fill="${storyShade(c, .7)}"/></g>`; };
+const storyNote = (x, y, c, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})" fill="${c}"><ellipse rx="6" ry="4.4" transform="rotate(-20)"/><rect x="4.4" y="-22" width="2.2" height="22"/><path d="M6.6 -22q10 3 8 13q-2 -6 -8 -7Z"/></g>`;
+const storyGem = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M-10 -4l5 -7h10l5 7l-10 13Z" fill="#35c8e8"/><path d="M-10 -4h20l-10 13Z" fill="#1c98c0"/><path d="M-5 -11l5 7l5 -7Z" fill="#b6f1ff"/></g>`;
+const storyVital = (x, y, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">` +
+  '<ellipse cx="0" cy="62" rx="46" ry="6" fill="#000" opacity=".15"/>' +
+  '<rect x="-30" y="34" width="14" height="26" rx="6" fill="#8a939d"/><rect x="14" y="34" width="14" height="26" rx="6" fill="#8a939d"/>' +
+  '<ellipse cx="0" cy="26" rx="36" ry="26" fill="#9aa3ad"/><path d="M34 22q10 6 8 16" fill="none" stroke="#8a939d" stroke-width="3" stroke-linecap="round"/>' +
+  '<ellipse cx="-40" cy="-8" rx="17" ry="22" fill="#8a939d"/><ellipse cx="-39" cy="-7" rx="10" ry="14" fill="#c9a6a8"/><ellipse cx="14" cy="-8" rx="17" ry="22" fill="#8a939d"/><ellipse cx="13" cy="-7" rx="10" ry="14" fill="#c9a6a8"/>' +
+  '<circle cx="-13" cy="-6" r="24" fill="#a6afb9"/><path d="M-17 6q-6 22 2 34q4 6 9 2" fill="none" stroke="#a6afb9" stroke-width="10" stroke-linecap="round"/>' +
+  '<circle cx="-22" cy="-10" r="3.4" fill="#2a2420"/><circle cx="-4" cy="-10" r="3.4" fill="#2a2420"/><circle cx="-21" cy="-11" r="1.1" fill="#fff"/><circle cx="-3" cy="-11" r="1.1" fill="#fff"/>' +
+  '<ellipse cx="-27" cy="-1" rx="4" ry="2.4" fill="#ff8a7a" opacity=".45"/><ellipse cx="2" cy="-1" rx="4" ry="2.4" fill="#ff8a7a" opacity=".45"/></g>';
+const storyTower = (x, y) => `<g transform="translate(${x} ${y})"><rect x="0" y="-70" width="44" height="70" fill="#a9a39a"/><rect x="30" y="-70" width="14" height="70" fill="#8e887f"/>` +
+  [0, 15, 30].map(d => `<rect x="${d - 3}" y="-82" width="12" height="13" fill="#b9b3aa"/>`).join('') +
+  '<path d="M14 0v-20q8 -10 16 0v20Z" fill="#6b4a2e"/><rect x="16" y="-52" width="10" height="13" rx="4" fill="#3a4a6e"/><path d="M22 -82v-22l18 7l-18 7" fill="#c0392b" stroke="#6b4a2e" stroke-width="2"/></g>';
+function storyPic(key) {
+  const u = 'st' + (++storyUid), sky = (a, b) => `<defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="320" height="180" fill="url(#${u})"/>`;
+  let s = '';
+  if (key === 'hush') {
+    s = sky('#22347a', '#0b1230') + [[30, 30], [92, 16], [150, 44], [214, 22], [280, 38], [60, 150], [250, 160], [180, 140]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" fill="#cfd8ff" opacity=".7"/>`).join('') +
+      storyCube(36, 96, 20, '#8a8f9c', .9) + storyCube(112, 52, 14, '#9a9faa', .75) + storyCube(150, 112, 26, '#7c8290') + storyCube(232, 70, 18, '#9096a2', .85) + storyCube(264, 128, 12, '#a2a7b2', .7) + storyCube(84, 138, 10, '#a2a7b2', .6);
+  } else if (key === 'song') {
+    s = sky('#8fd0ff', '#e4f5ff') + '<path d="M0 140q40 -10 80 0t80 0t80 0t80 0v40H0Z" fill="#3b8fd8"/><path d="M0 150q40 -8 80 0t80 0t80 0t80 0v30H0Z" fill="#2f7cc4"/>' +
+      [[20, 126], [60, 126], [100, 126], [40, 106], [80, 106], [60, 86]].map(([x, y]) => storyCube(x, y, 20, '#4caf50')).join('') +
+      [[196, 126], [236, 126], [276, 126], [216, 106], [256, 106]].map(([x, y]) => storyCube(x, y, 20, '#8e959f')).join('') + storyCube(236, 86, 20, '#f4f8fc') +
+      [[150, 128], [170, 136]].map(([x, y]) => `<rect x="${x - 2}" y="${y - 10}" width="4" height="12" fill="#6b4a2e"/><path d="M${x - 11} ${y - 8}l11 -22l11 22Z" fill="#2f7d3a"/>`).join('') +
+      storyNote(128, 50, '#e8a628', 1.2) + storyNote(176, 34, '#c0492f') + storyNote(214, 56, '#6a5ad0', .9);
+  } else if (key === 'notes') {
+    const glow = (x, y, r, t, fs) => `<circle cx="${x}" cy="${y}" r="${r + 10}" fill="#ffe9a0" opacity=".22"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff6d8"/><text x="${x}" y="${y + fs * .36}" font-size="${fs}" font-weight="900" text-anchor="middle" font-family="system-ui,sans-serif" fill="#7a3f12">${t}</text>`;
+    s = sky('#4a3aa0', '#1a1540') + glow(66, 78, 36, '3+4', 24) + glow(160, 62, 38, 'CAT', 24) + glow(254, 78, 36, '?', 40) +
+      storyNote(112, 136, '#ffd54a') + storyNote(206, 136, '#ffd54a') + storyGem(160, 142, 1.5);
+  } else if (key === 'map') {
+    s = sky('#9ad4ff', '#e9f7ff') + '<rect x="46" y="34" width="228" height="112" fill="#f3dcae" stroke="#9a6a3c" stroke-width="3"/>' +
+      '<rect x="32" y="28" width="22" height="124" rx="11" fill="#e2c48e" stroke="#9a6a3c" stroke-width="3"/><rect x="266" y="28" width="22" height="124" rx="11" fill="#e2c48e" stroke="#9a6a3c" stroke-width="3"/>' +
+      '<path d="M70 110q20 -44 60 -30q26 -30 60 -6q34 -6 50 30q-40 26 -90 14q-50 12 -80 -8Z" fill="#6fc26a"/><path d="M196 120q24 -14 46 -6q-4 20 -30 20Z" fill="#4aa3e0"/>' +
+      '<path d="M92 112q30 -20 56 -6t50 -18" fill="none" stroke="#9a6a3c" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round"/>' +
+      '<rect x="196" y="66" width="12" height="20" fill="#a9a39a"/><path d="M194 66h16l-8 -10Z" fill="#c0392b"/><path d="M92 108l3 7l7 1l-5 5l1 7l-6 -4l-6 4l1 -7l-5 -5l7 -1Z" fill="#e8a628"/>' + storyNote(150, 62, '#6a5ad0', .8);
+  } else if (key === 'vital') {
+    s = sky('#9ad4ff', '#e9f7ff') + '<path d="M0 132q80 -18 160 -6t160 -8v62H0Z" fill="#6fc26a"/><path d="M0 150q90 -10 320 -4v34H0Z" fill="#5aad56"/>' + storyTower(52, 146) + storyVital(214, 84, 1.05);
+  } else if (key === 'welcome') {
+    s = sky('#8fd0ff', '#fff3d0') + '<circle cx="262" cy="42" r="20" fill="#ffd54a"/><path d="M0 128q80 -30 160 -10t160 -14v76H0Z" fill="#6fc26a"/>' +
+      [[40, 120], [80, 120], [60, 100]].map(([x, y]) => storyCube(x, y, 20, '#4caf50')).join('') + storyTower(206, 138) + storyGem(150, 120, 1.6) + storyNote(120, 64, '#c0492f') + storyNote(160, 46, '#6a5ad0', 1.1);
+  } else return '';
+  return `<svg viewBox="0 0 320 180" role="img" aria-label="Story picture" preserveAspectRatio="xMidYMid meet">${s}</svg>`;
+}
+// The words a card shows (and Read to me reads): swap gives another text id for a card (the friend's-world line)
+const storyLine = (c, o) => storyText((o && o.swap && o.swap[c.id]) || c.id);
+const storySpoken = (c, o) => [c.title && storyText(c.title), c.sub && storyText(c.sub), storyLine(c, o)].filter(Boolean).join('. ');
+// The number a record gives a card: 0 for the welcome card, then 1, 2, 3... (the dots)
+const storyCardNo = (cards, i) => cards[i].welcome ? 0 : cards.slice(0, i + 1).filter(c => !c.welcome).length;
+// One card. o: { voice (the device has a voice: show Read to me), swap, end (the last button's word, for a replay) }
+function storyCardHtml(cards, i, o = {}) {
+  const c = cards[i], last = i === cards.length - 1, dots = cards.filter(x => !x.welcome), di = dots.indexOf(c);
+  return `<div class="sbox${c.welcome ? ' welcome' : ''}" data-card="${i}">` +
+    (c.welcome ? '' : '<button class="sskip" data-sskip="1">Skip</button>') +
+    (c.title ? `<h2>${storyEsc(storyText(c.title))}</h2><div class="ssub">${storyEsc(storyText(c.sub))}</div>` : '') +
+    `<div class="spic${c.pic ? '' : ' none'}">${c.pic ? storyPic(c.pic) : ''}</div>` +
+    `<div class="sline" data-text="${c.id}">${storyEsc(storyLine(c, o))}</div>` +
+    (di >= 0 && dots.length > 1 ? `<div class="sdots" role="img" aria-label="Card ${di + 1} of ${dots.length}">${dots.map((_, k) => `<i${k === di ? ' class="on"' : ''}></i>`).join('')}</div>` : '') +
+    `<div class="snav">${o.voice ? '<button class="sread" data-sread="1">&#128264; Read to me</button>' : ''}<button class="snext" data-snext="1">${storyEsc((last && o.end) || c.btn || 'Next')}</button></div>` +
+    (c.welcome ? `<button class="sskip under" data-sskip="1">${storyEsc(c.skip)}</button>` : '') + '</div>';
+}
+const storyEsc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+// What a tap does. tap: 'next' (the button or the card), 'skip' or 'read'. since: ms since the card appeared.
+// Next is ready half a second after a card appears, so a double tap does not skip a card.
+const STORY_NEXT_MS = 500;
+function storyStep(cards, i, tap, since) {
+  if (tap === 'skip') return { end: 'skipped', i };
+  if (tap === 'read') return { read: true, i };
+  if (since < STORY_NEXT_MS) return { i };
+  return i >= cards.length - 1 ? { end: 'finished', i } : { i: i + 1 };
+}
+// When each part shows. on: the owner's switch. seen, offered, arrived: this device's yes/no marks. saves: saved games here.
+const storyShows = {
+  opening: f => !!f.on && !f.seen && !f.saves,                 // parts A and B: the first new game on a device with no saved games
+  offer: f => !!f.on && !f.seen && !f.offered && f.saves > 0,  // a device that already has saved games: one small card, once
+  replay: f => !!f.on,                                         // The story of Drenerics, Hear the story again
+  arrival: f => !!f.on && !f.arrived,                          // part D: this device's first new game
+};
+// ---- Story cards on screen ----
+// "Seen", "offer answered" and "arrived" are a yes/no kept on this device only, like "Load my game by itself".
+const STORY_SEEN_KEY = 'kidsgame.storySeen', STORY_OFFER_KEY = 'kidsgame.storyOffer', STORY_ARRIVED_KEY = 'kidsgame.storyArrived';
+const storyFlag = k => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
+const storyMark = k => { try { localStorage.setItem(k, '1'); } catch (e) {} };
+const storyFacts = () => ({ on: STORY_ON, seen: storyFlag(STORY_SEEN_KEY), offered: storyFlag(STORY_OFFER_KEY), arrived: storyFlag(STORY_ARRIVED_KEY), saves: listSlots().length });
+let storyNow = null, storyEl = null;
+// Read to me: the device's own voice (text to speech), only on a tap, slowly and once. No sound files and no service of
+// ours: only the card's words are spoken. A device with no voice gets no button.
+function storyVoice() { try { return 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function' && window.speechSynthesis.getVoices().length > 0; } catch (e) { return false; } }
+function storyHush() { try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} }
+function storyRead(text) {
+  try {
+    storyHush();
+    const u = new window.SpeechSynthesisUtterance(text);
+    u.rate = 0.8; u.volume = VOL[vol.sfx] || 1;
+    window.speechSynthesis.speak(u);
+    return true;
+  } catch (e) { return false; }
+}
+function storyRender() {
+  const S = storyNow;
+  if (!S) return;
+  storyHush();   // moving to the next card stops the voice
+  storyEl.className = S.o.world ? 'world' : '';
+  storyEl.innerHTML = storyCardHtml(S.cards, S.i, { ...S.o, voice: storyVoice() });
+  S.at = performance.now();
+}
+function storyClick(e) {
+  const S = storyNow;
+  if (!S) return;
+  const b = e.target.closest('button');
+  if (!b && !e.target.closest('.sbox')) return;   // a tap beside the card does nothing
+  const r = storyStep(S.cards, S.i, b && b.dataset.sskip ? 'skip' : b && b.dataset.sread ? 'read' : 'next', performance.now() - S.at);
+  if (r.read) {
+    if (storyRead(storySpoken(S.cards[S.i], S.o)) && !S.read) { S.read = true; logEvent('opening_story', 'read to me'); }
+    return;
+  }
+  if (r.end) { sfx('tap'); return S.end(r.end); }
+  if (r.i !== S.i) { sfx('tap'); S.i = r.i; storyRender(); }
+}
+// Plays a story and resolves 'finished' or 'skipped'. o: { word (a game word for the records), world (over the world, lightly
+// dimmed), swap, end, replay (changes nothing and records nothing more) }. The world is paused while a card is open.
+function playStory(cards, o = {}) {
+  return new Promise(done => {
+    if (!storyEl) {
+      storyEl = document.createElement('div');
+      storyEl.id = 'story';
+      document.body.append(storyEl);
+      storyEl.addEventListener('click', storyClick);
+      try { window.speechSynthesis.addEventListener('voiceschanged', () => { if (storyNow && !storyEl.querySelector('.sread') && storyVoice()) { const at = storyNow.at; storyRender(); storyNow.at = at; } }); } catch (e) {}
+    }
+    if (storyNow) storyNow.end('skipped');
+    const was = paused;
+    paused = true;
+    storyNow = { cards, o, i: 0, at: 0, read: false, end: how => {
+      const S = storyNow;
+      storyHush(); storyNow = null; storyEl.style.display = 'none'; storyEl.innerHTML = ''; paused = was;
+      if (!o.replay) logEvent('opening_story', (o.word ? o.word + ' ' : '') + (how === 'finished' ? 'finished' : 'skipped at card ' + storyCardNo(S.cards, S.i)));
+      done(how);
+    } };
+    storyEl.style.display = 'flex';
+    storyRender();
+  });
+}
+const storyOpen = () => !!storyNow;
+// Parts A and B. The first time, the end (finished or skipped) is recorded and the device marks the story as seen; a
+// replay ends back where it started and changes nothing in the game.
+async function storyOpening(replay) {
+  if (replay) logEvent('opening_story', 'replayed');
+  const how = await playStory(STORIES.opening, replay ? { replay: true, end: 'Done' } : {});
+  storyMark(STORY_SEEN_KEY);
+  return how;
+}
+// A new game: on a device with no saved games, the first one starts with the welcome and the story, then the hero maker
+async function beginNewGame() {
+  await ownerFirst;   // the owner's Opening story switch, read once (or the value this device read last)
+  if (storyShows.opening(storyFacts())) await storyOpening(false);
+  openWizard();
+}
+// Part D: over the new world, once on each device. Afterwards Vital is already beside the hero (no wait).
+async function storyArrival(friendWorld) {
+  if (!storyShows.arrival(storyFacts())) return false;
+  storyMark(STORY_ARRIVED_KEY);   // marked at once: a game closed during these cards opens in the world as saved, with no cards
+  await playStory(STORIES.arrival, { word: 'arrival', world: true, swap: friendWorld ? { 'arrive.1': 'arrive.1.friend' } : null });
+  if (!vitalVisit) vitalStartVisit();
+  if (!friend && vitalDue()) { if (spawnFriend('vital', true)) vitalVisit.came++; else vitalVisit.wait = 0; }
+  return true;
+}
+// ---- end of story cards ----
+
 // ---- Start wizard (0.6.125): make your hero, roll a name, then a new or joined world ----
-const wiz = { step: 0, race: null, cls: null, who: null, look: 0, name: '', recent: [], mode: 'new', code: '' };
+const wiz = { step: 0, race: null, cls: null, who: null, look: 0, avatar: null, own: null, last: 'cls', name: '', recent: [], mode: 'new', code: '' };
 const wizEl = document.getElementById('wiz');
 const wizBody = document.getElementById('wizBody');
 const wizNext = document.getElementById('wizNext');
@@ -13502,9 +13804,9 @@ function wizRender() {
   wizBack.style.visibility = wiz.step > 0 ? 'visible' : 'hidden';
   let html = '', ok = true;
   if (wiz.step === 0) {
-    // Make your hero: the picture follows every tap; Next once boy, girl or neither is picked
-    html = '<h2>Make your hero</h2>' + heroMakerHtml(wiz);
-    ok = !!wiz.who;
+    // Make your hero: the picture follows every tap; Next once an avatar is picked
+    html = '<h2>Make your hero</h2>' + heroMakerHtml(wiz, wiz.own);
+    ok = avatarOk(wiz.avatar);
   } else if (wiz.step === 1) {
     html = '<h2>Your name</h2><button class="hpic" data-back="1" aria-label="Change my hero">' + heroSvg(wiz, 96) + '</button>' +
       heroNameHtml(wiz.name, wiz.recent, '<p class="hnote">You can change your name any time in Settings.</p>');
@@ -13515,6 +13817,7 @@ function wizRender() {
         '<div class="opts"><button class="opt" id="wizJoinOff" disabled style="opacity:.45;cursor:default">Join a friend\'s world</button></div><p id="wizTogetherOff">' + TOGETHER_OFF + '</p>';
     } else html = '<h2>Your world</h2>' + opts('mode', [['new', 'Start a new world'], ['join', "Join a friend's world"]], wiz.mode) +
       (wiz.mode === 'join' ? '<p>Type the 4-letter world code:</p><input id="wizCode" maxlength="4" autocomplete="off" value="' + esc(wiz.code) + '">' : '');
+    html += '<p class="hline soft" id="wizReady">' + esc(storyText('hero.ready')) + '</p>';   // SPEC-059 part C
     ok = wiz.mode === 'new' || wiz.code.length === 4;
   }
   wizBody.innerHTML = html;
@@ -13525,10 +13828,13 @@ wizBody.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
-  if (d.race) wiz.race = d.race;
-  else if (d.cls) wiz.cls = d.cls;
-  else if (d.who) { if (wiz.who !== d.who && !wiz.picked) wiz.name = makeName(d.who); wiz.who = d.who; }
-  else if (d.look !== undefined) wiz.look = +d.look;
+  if (d.race) { wiz.race = d.race; wiz.last = 'race'; }
+  else if (d.cls) { wiz.cls = d.cls; wiz.last = 'cls'; }
+  else if (d.avatar !== undefined && avatarOk(+d.avatar)) {   // the rolled name's title goes with the picture, until the child rolls one
+    const was = avatarOk(wiz.avatar) ? wiz.who : null;
+    setAvatar(wiz, +d.avatar);
+    if (was !== wiz.who && !wiz.picked) wiz.name = makeName(wiz.who);
+  }
   else if (d.mode) wiz.mode = d.mode;
   else if (d.shuffle) { rollInto(wiz, wiz.who); wiz.picked = true; }
   else if (d.recent !== undefined) { const n = wiz.recent[+d.recent]; wiz.recent = wiz.recent.filter(x => x !== n); wiz.recent.unshift(wiz.name); wiz.name = n; }
@@ -13551,6 +13857,7 @@ function openWizard() {
   const h0 = profile ? heroOf(profile) : randomHero();
   wiz.race = h0.race || 'human'; wiz.cls = h0.cls || pick(HERO_CLASSES)[0]; wiz.who = h0.who || null;
   wiz.look = +h0.look || 0; wiz.recent = []; wiz.picked = false;
+  wiz.avatar = avatarOk(h0.avatar) ? h0.avatar : null; wiz.own = wiz.avatar; wiz.last = 'cls';
   wiz.name = playerName || makeName(wiz.who);
   wiz.mode = 'new';
   wiz.code = '';
@@ -13580,15 +13887,16 @@ async function finishWizard() {
   }
   activeSlot = slot;
   setChoice(slot);
-  profile = { sex: wiz.who, who: wiz.who, race: wiz.race, cls: wiz.cls, look: wiz.look, tagBase: tagBaseOf(wiz.name) };
+  profile = { sex: wiz.who, who: wiz.who, race: wiz.race, cls: wiz.cls, look: wiz.look, avatar: wiz.avatar, tagBase: tagBaseOf(wiz.name) };
   playerName = wiz.name;
   applyLook();
   if (worldId) { localWorld = false; connectWorld(); }
   logEvent('game_started', wiz.mode);
-  logEvent('hero_made', wiz.race + ' ' + wiz.cls + ' ' + wiz.who + ' ' + wiz.look);   // game words only (0.6.125)
+  logEvent('hero_made', wiz.race + ' ' + wiz.cls + ' avatar ' + (wiz.avatar + 1));   // people, class and avatar number only (0.6.126, SPEC-060)
   wizEl.classList.add('hide');
   paused = false;
   saveGame();
+  await storyArrival(wiz.mode === 'join' && !!worldId);   // the 3 arrival cards (0.6.126, SPEC-059 part D)
   say('Welcome, ' + playerName + '!' + (worldId ? ' World code: ' + worldId : ''), 6000);
 }
 
@@ -13615,7 +13923,11 @@ function renderSlotMenu() {
         `<div class="savecard"><span class="sv-name">${esc(d.name || 'Adventurer')}</span>` +
         `<span class="sv-meta">World ${esc(d.worldId || '?')} · ${d.at ? 'last played ' + esc(new Date(d.at).toLocaleString()) : 'saved on this device'}</span>` +
         `<div class="sv-acts"><button data-play="${n}">Play</button><button class="sv-del" data-del="${n}">Delete</button></div></div>`).join('') +
-      '</details>' : '');
+      '</details>' : '') +
+    // The story of Drenerics (0.6.126, SPEC-059 part E): a one-time offer on a device that already has saved games, and a link to hear it any time
+    (storyShows.offer(storyFacts()) ? `<div id="storyOffer" class="savecard" style="text-align:center"><span class="sv-name">${esc(storyText('offer.line'))}</span>` +
+      '<div class="sv-acts" style="margin-top:8px"><button data-offer="no">Not now</button><button class="play" data-offer="yes">Yes</button></div></div>' : '') +
+    (storyShows.replay(storyFacts()) ? '<button id="slotStory" data-story="1" style="display:block;width:100%;margin-top:10px;min-height:48px">The story of Drenerics</button>' : '');
 }
 function showSlotMenu() {
   paused = true;
@@ -13633,13 +13945,21 @@ document.getElementById('slotsBody').addEventListener('click', e => {
     if (!confirm('Delete this saved game? It cannot be undone.')) return;
     try { localStorage.removeItem(slotKey(+d.dataset.del)); } catch (err) {}
     if (listSlots().length) renderSlotMenu();
-    else { hideSlotMenu(); openWizard(); }
+    else { hideSlotMenu(); beginNewGame(); }
     return;
   }
+  const o = e.target.closest('[data-offer]');
+  if (o) {   // either answer hides the offer for good
+    storyMark(STORY_OFFER_KEY);
+    logEvent('opening_story', o.dataset.offer === 'yes' ? 'offer yes' : 'offer not now');
+    if (o.dataset.offer === 'yes') storyOpening(false).then(renderSlotMenu); else renderSlotMenu();
+    return;
+  }
+  if (e.target.closest('[data-story]')) { storyOpening(true); return; }
   if (e.target.closest('[data-new]') && listSlots().length < SLOT_MAX) {
     setChoice('new');
     hideSlotMenu();
-    openWizard();
+    beginNewGame();
   }
 });
 
@@ -13817,13 +14137,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) updC
 const updFirstCheck = updPlugin() ? updCheck().then(() => { if (upd.downloaded) upd.restartLabel = 'Restart now'; }) : Promise.resolve();
 
 // ---- Startup ----
+// A game saved before 0.6.126: its old answer and look become the matching avatar number; the picture does not change (SPEC-060)
+if (profile && !avatarOk(profile.avatar)) { const n = heroOf(profile).avatar; if (n !== null) profile.avatar = n; }
 applyLook();
 logEvent('session_start', VERSION);
 logEvent('world_loaded', worldSource + ' seed ' + seed);
 setTimeout(() => shareHooks.check(), 3000);   // a share made on the parent stats page (SPEC-030)
 if (activeSlot === null && getChoice() !== 'new' && listSlots().length) showSlotMenu();
 else if (profile && (worldId || localWorld)) { paused = false; if (worldId) resumeWorld(worldId); }   // a world on this device only opens as it is (0.6.90)
-else openWizard();
+else beginNewGame();   // the welcome and the story first, on a device with no saved games (0.6.126, SPEC-059)
 
 setInterval(saveGame, 5000);
 addEventListener('pagehide', saveGame);
