@@ -1,4 +1,4 @@
-// Earned looks and the bag's two tabs (0.6.132, SPEC-066). The taps are checked in the browser tests.
+// Earned looks and the bag's two tabs (0.6.133, SPEC-066). The taps are checked in the browser tests.
 // Run:  node --test scripts/tests/earned-looks.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
-const block = game.slice(game.indexOf('// ---- Earned looks (0.6.132, SPEC-066) ----'), game.indexOf('// ---- end of earned looks ----'));
+const block = game.slice(game.indexOf('// ---- Earned looks (0.6.133, SPEC-066) ----'), game.indexOf('// ---- end of earned looks ----'));
 
 test('one earned-looks list that any feature awards into, with how it was earned; the leaf hat is the first', () => {
   assert.ok(block.length > 100, 'the marked block is there');

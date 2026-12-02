@@ -13,7 +13,7 @@ export const KINDS = {
   geese: { name: 'goose', places: ['sky over grassland, forest or taiga'] },
   hawk: { name: 'hawk', places: ['grassland', 'savanna', 'desert'] },
 };
-// Trees (0.6.133, SPEC-064): the same pool, the same writer, the same checker and the same five versions. A tree's kind is
+// Trees (0.6.134, SPEC-064): the same pool, the same writer, the same checker and the same five versions. A tree's kind is
 // tree_<its number in the tree table> (www/data/trees.csv); its name, place and sizes come from the table row. The writer
 // is given the row and writes the fun fact only; the checker also rejects a fact with any number that differs from the row.
 // Trees are asked for only when the owner's switch is on (market_settings tree_facts = 1, the Trees card).

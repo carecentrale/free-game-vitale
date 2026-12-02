@@ -38,7 +38,7 @@ test('D2: Basic 15, Bright 60, Shiny 250, Glow 800, Rainbow 2,500; a step opens 
 test('D3: a bought colour goes on shirt, trousers, shoes and belt, for free, and is kept with the save', () => {
   assert.deepEqual(api.LOOK_PARTS, ['shirt', 'pants', 'shoes', 'belt']);
   assert.match(block, /LOOK_PARTS\.includes\(what\) && \(value === '' \|\| dyesOwned\.has\(value\)\)/);
-  assert.ok(game.includes('look: lookSave(),') && game.includes('lookLoad(lateLoad.look);'));   // read at Startup since 0.6.134
+  assert.ok(game.includes('look: lookSave(),') && game.includes('lookLoad(lateLoad.look);'));   // read at Startup since 0.6.135
   assert.match(block, /gemChange\(-g\.price, 'dyer:' \+ g\.id\)/);
 });
 
@@ -49,7 +49,7 @@ test('D4: Try it shows the colour first; Rainbow changes slowly (no flashing), G
 });
 
 test('D5: other players see the looks (presence lk), and the look never changes strength, speed or gems', () => {
-  assert.match(game, /lk: lookMeta\(\)[,}]/);   // 0.6.131: the version (v) follows it
+  assert.match(game, /lk: lookMeta\(\)[,}]/);   // 0.6.132: the version (v) follows it
   assert.match(game, /if \(lk !== o\.lk\) \{ o\.lk = lk; const look = lookFromMeta\(m\.lk\); o\.look = look && look\.wear; paintLook\(o\.g, lookFrom\(m, look\)\); \}/);
   assert.ok(!/pw\.|dmg|speed|invCap/.test(block.slice(0, block.indexOf('function dyerBuy')).replace(/\/\/[^\n]*/g, '')));
   assert.ok(fs.readFileSync(path.join(root, 'docs/EVENTS.md'), 'utf8').includes('| `lk` |'));

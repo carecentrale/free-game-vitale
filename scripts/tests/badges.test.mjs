@@ -1,4 +1,4 @@
-// Badges (0.6.132, SPEC-070): one badge list, one gem ladder, one-time keys, the Badges card and the record.
+// Badges (0.6.133, SPEC-070): one badge list, one gem ladder, one-time keys, the Badges card and the record.
 // The page and the payments are checked in the browser tests. Run:  node --test scripts/tests/badges.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html'), admin = read('build/admin.html');
-const block = game.slice(game.indexOf('// ---- Badges (0.6.132, SPEC-070) ----'), game.indexOf('// ---- end of badges ----'));
+const block = game.slice(game.indexOf('// ---- Badges (0.6.133, SPEC-070) ----'), game.indexOf('// ---- end of badges ----'));
 
 test('one badge list: quiz, Learning with Mirelo, the Trader\'s collection, the tree book and Castle restorer, in that order', () => {
   assert.ok(block.length > 1000);

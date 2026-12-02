@@ -111,7 +111,7 @@ async function setupPage(page, base, opts = {}) {
   // opts.noSupabase: the Supabase library cannot be loaded, as with no internet (0.6.90)
   await page.route(/cdn\.jsdelivr\.net\/npm\/@supabase/, route => opts.noSupabase ? route.abort() : route.fulfill({ status: 200, contentType: 'text/javascript', body: SUPABASE_STUB }));
   // The castle spacing set by the owner (0.6.76): read once when the game opens
-  // The owner's Market settings and catalog (0.6.118): none saved, so the starting values are used. Before 0.6.131 these were
+  // The owner's Market settings and catalog (0.6.118): none saved, so the starting values are used. Before 0.6.132 these were
   // aborted like the rest of the internet, and the "Failed to load resource" lines failed every test that checks for errors.
   await page.route(/\/rest\/v1\/market_(settings|catalog)/, route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.route(/\/rest\/v1\/game_settings/, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ value: opts.castleGap || 500 }]) }));
@@ -642,7 +642,7 @@ test('trees and other scenery load and appear on the grass around the player', {
     const r = await page.evaluate(() => ({ count: window.gameTest.decorCount(), kinds: window.gameTest.decorKinds(), clear: window.gameTest.DECOR_CLEAR }));
     assert.ok(r.count > 0, 'no scenery was placed: ' + JSON.stringify(r));
     assert.ok(r.kinds.includes('common') && r.kinds.includes('grass'), 'scenery kinds: ' + r.kinds.join(','));
-    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));   // the owner's settings cannot be read with no internet (as before 0.6.131)
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));   // the owner's settings cannot be read with no internet (as before 0.6.132)
   }));
 
 // Scenery made in code (0.6.58): every shape of every kind is built, with no model files
@@ -3628,7 +3628,7 @@ test('after a right answer the question stays open: Play again asks a new questi
     assert.equal(r.closed, true);
     assert.equal(r.state, 'leave', 'the friend leaves after Done');
     assert.equal(r.quitOpen, false, 'Back also asked about quitting');
-    // 0.6.132 (SPEC-070): Powers has a Badges button at the top; the quiz stars are on the Badges page, in one star style
+    // 0.6.133 (SPEC-070): Powers has a Badges button at the top; the quiz stars are on the Badges page, in one star style
     const pb = await page.evaluate(() => {
       document.getElementById('powersBtn').click();
       const btn = document.getElementById('badgesBtn'), panel = document.getElementById('powers');
@@ -4809,7 +4809,7 @@ test('SPEC-026: digging, placing, landing and gems make small effects (60 at mos
       for (let i = 0; i < 200 && F.list().some(p => p.kind !== 'leaf'); i++) await wait(250);
       out.after = F.list().filter(p => p.kind !== 'leaf').length; out.wind2 = F.wind();
       // a leaf: asked for many times, as the game does every 5 seconds
-      // 0.6.131: real trees are fewer and grow only in forest, taiga, grassland and the cold edge: look further, once the table is read
+      // 0.6.132: real trees are fewer and grow only in forest, taiga, grassland and the cold edge: look further, once the table is read
       for (let i = 0; i < 100 && !G.trees.ready(); i++) await wait(200);
       const tree = F.tree(P[0], P[2], 160); out.tree = !!tree;
       if (tree) { G.setPos(tree.x + 3, P[1] + 6, tree.z + 3); await wait(500); }
@@ -4986,7 +4986,7 @@ test('SPEC-050 C missions: take, Bring and Hand over once, riddle at the child\'
     assert.deepEqual(errors, []);
   }));
 
-// ---- 0.6.131 (SPEC-063): real trees at their real size ----
+// ---- 0.6.132 (SPEC-063): real trees at their real size ----
 test('SPEC-063: the forests grow real trees from the table, drawn as one mesh a chunk; a big trunk stops the hero, a young tree does not; a hero saved inside a trunk is moved beside it', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
@@ -5030,7 +5030,7 @@ test('SPEC-063: the forests grow real trees from the table, drawn as one mesh a 
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 
-test('0.6.131: a friend in the shared world with a newer version shows the update card once; Later hides it', { skip, timeout: 120000 }, () =>
+test('0.6.132: a friend in the shared world with a newer version shows the update card once; Later hides it', { skip, timeout: 120000 }, () =>
   withGame(async (page, errors) => {
     const r = await page.evaluate(() => {
       const T = window.gameTest.trees, out = {};
@@ -5044,7 +5044,7 @@ test('0.6.131: a friend in the shared world with a newer version shows the updat
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 
-// ---- 0.6.132 (SPEC-066): the bag's two tabs and earned looks ----
+// ---- 0.6.133 (SPEC-066): the bag's two tabs and earned looks ----
 test('SPEC-066: the bag opens on Things; My looks holds the looks with an Earned group; the leaf hat goes on and off with one tap, takes off a Tailor hat, shows its leaf to friends and is never sold', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await page.evaluate(() => document.getElementById('bagBtn').click());
@@ -5090,7 +5090,7 @@ test('SPEC-066: the bag opens on Things; My looks holds the looks with an Earned
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 
-// ---- 0.6.132 (SPEC-070): all badges in one place, every badge gives gems ----
+// ---- 0.6.133 (SPEC-070): all badges in one place, every badge gives gems ----
 test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge says "New badge" and pays the ladder once; the Badges page shows every set; trading off says Not open yet', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     const r = await page.evaluate(async () => {
@@ -5128,7 +5128,7 @@ test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge 
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [(() => { const g = JSON.parse(phoneGame()); g.quiz = { math: { opened: 30, first: 30, later: 0 }, words: { opened: 0, first: 0, later: 0 } }; return JSON.stringify(g); })()] }));
 
-// ---- 0.6.133 (SPEC-064): tap a tree to learn about it ----
+// ---- 0.6.134 (SPEC-064): tap a tree to learn about it ----
 test('SPEC-064: a tree card has the name and sizes from the table (red maple, western larch, Canada yew), opens with no fact and no error words while facts are off, shows the fact at the reading level with the flag once on, and a real tap on a tree opens it without digging', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
@@ -5160,7 +5160,7 @@ test('SPEC-064: a tree card has the name and sizes from the table (red maple, we
     assert.equal(r.band1.fact, 'Maple leaves turn red.'); assert.equal(r.band5.fact, 'In autumn, red maple leaves turn brilliant scarlet before they fall.');
     assert.equal(r.band1.flag, true, 'the flag of SPEC-038 beside the fact');
     // the real tap
-    await page.evaluate(() => { window.gameTest.facts.close(); window.gameTest.facts.wait(5000); const c = document.getElementById('bookBadge'); if (c) c.remove(); });   // ten kinds found: the Seedling card (0.6.134) is put away
+    await page.evaluate(() => { window.gameTest.facts.close(); window.gameTest.facts.wait(5000); const c = document.getElementById('bookBadge'); if (c) c.remove(); });   // ten kinds found: the Seedling card (0.6.135) is put away
     const tap = await page.evaluate(s => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => {
       const T = window.gameTest.trees, at = T.screen(s.x + 0.5 + (s.two ? 0.5 : 0), s.gy + 2.2, s.z + 0.5 + (s.two ? 0.5 : 0));
       ok({ at, hit: T.tapAt(at[0], at[1]) });
@@ -5176,7 +5176,7 @@ test('SPEC-064: a tree card has the name and sizes from the table (red maple, we
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 
-// ---- 0.6.134 (SPEC-065): the tree book and four tree badges ----
+// ---- 0.6.135 (SPEC-065): the tree book and four tree badges ----
 test('SPEC-065: a new kind goes into the book once; a secret tree shows only ? and its name until found; tabs, the switch and the place are kept; with the first threshold at 2 the Seedling badge lights, pays 25 gems once and gives the leaf hat; the second badge changes the leaf to oak', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
@@ -5222,9 +5222,9 @@ test('SPEC-065: a new kind goes into the book once; a secret tree shows only ? a
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 
-// 0.6.134: a saved game with a bought look and an earned look and a tree book opens (before, it stopped with
+// 0.6.135: a saved game with a bought look and an earned look and a tree book opens (before, it stopped with
 // "Cannot access 'TAILOR_ITEMS' before initialization": the looks were read before their lists were made)
-test('0.6.134: a saved game with a bought cape, the leaf hat and a tree book reopens with them', { skip, timeout: 120000 }, () =>
+test('0.6.135: a saved game with a bought cape, the leaf hat and a tree book reopens with them', { skip, timeout: 120000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => window.gameTest && window.gameTest.earned, null, { timeout: 60000 });
     const r = await page.evaluate(() => ({ save: window.gameTest.earned.save(), book: window.gameTest.trees.book.found() }));

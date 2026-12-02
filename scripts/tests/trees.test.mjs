@@ -1,4 +1,4 @@
-// Real trees (0.6.131, SPEC-063): the tree table, sizes, solid trunks, the same trees on every device, the Trees card and
+// Real trees (0.6.132, SPEC-063): the tree table, sizes, solid trunks, the same trees on every device, the Trees card and
 // the credit line. The trees on screen are checked in the browser tests. Run:  node --test scripts/tests/trees.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html');
 const csv = read('www/data/trees.csv');
 const block = (a, b) => { const i = game.indexOf(a), j = game.indexOf(b, i); assert.ok(i > 0 && j > i, 'block ' + a); return game.slice(i, j); };
-const TREES = block('// ---- Real trees (0.6.131, SPEC-063) ----', '// ---- end of real trees ----');
+const TREES = block('// ---- Real trees (0.6.132, SPEC-063) ----', '// ---- end of real trees ----');
 
 // The tree code, with a small pretend world: every column is forest at height 20 unless the test says otherwise
 function trees(opts = {}) {
@@ -156,9 +156,9 @@ test('trees are not blocks: they cannot be dug, and the old forest and pine tree
   assert.ok(!/function solidMeshes\(\)[^}]*trees/.test(game), 'tree meshes are not tapped as blocks');
 });
 
-// ---- 0.6.133 (SPEC-064): tap a tree ----
+// ---- 0.6.134 (SPEC-064): tap a tree ----
 test('the tree card: numbers from the table only, lines left out when the table has none, the same facts pool and flag as birds, facts off until the owner turns them on', () => {
-  const card = block('// ---- Tap a tree (0.6.133, SPEC-064) ----', '// ---- end of tap a tree ----');
+  const card = block('// ---- Tap a tree (0.6.134, SPEC-064) ----', '// ---- end of tap a tree ----');
   assert.match(card, /if \(k\.cm\) out\.push/); assert.match(card, /if \(k\.life\) out\.push/);
   assert.match(card, /TREE\.facts \? nextBirdFact\(kind\) : null/);
   assert.match(card, /aiFlagHtml\(f\.id\)/);

@@ -92,7 +92,7 @@ async function load() {
   $('tradingCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Trading: the owner's account only (SPEC-051)
   $('shareRateCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('treesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
-  $('badgesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Badges: the owner's account only (0.6.132, SPEC-070)   // Trees: the owner's account only (0.6.131, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
+  $('badgesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Badges: the owner's account only (0.6.133, SPEC-070)   // Trees: the owner's account only (0.6.132, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
@@ -641,7 +641,7 @@ $('saveGuards').addEventListener('click', async () => {
   if (await saveRows(GUARD_KEYS.map((k, i) => [k, v[i]]), 'guardMsg')) $('guardMsg').textContent = 'Saved. Carts get their guards the next time a game opens.';
 });
 
-// Quiz badge milestones (0.6.78) moved to the Badges card in 0.6.132 (SPEC-070): market_settings badge_quiz_1 to 5, logged
+// Quiz badge milestones (0.6.78) moved to the Badges card in 0.6.133 (SPEC-070): market_settings badge_quiz_1 to 5, logged
 
 // ---- Quiz friends report (0.6.65). Read from the signed-in account's own cloud save: the database shows an account
 // nothing but its own save. It holds counts only: how many questions were seen and answered right. Loaded separately,
@@ -815,14 +815,14 @@ const MARKET = [
   ['rate_on', 'rate', 1, 0, 1, false, 'Rate button on (1) or off (0)'], ['rate_card', 'rate', 1, 0, 1, false, 'Rating card on (1) or off (0)'], ['rate_opens', 'rate', 3, 1, 50, false, 'Parent area openings before the card first shows'],
   ['rate_days', 'rate', 3, 0, 365, false, 'Days since the game was first played before the card shows'], ['rate_later', 'rate', 30, 1, 365, false, 'Days before a reminder (after Remind me later)'], ['rate_year', 'rate', 3, 1, 12, false, 'Most times the card shows in a year'],
   ['story_on', 'story', 1, 0, 1, false, 'Opening story on (1) or off (0): the welcome, the story, the start-menu offer and the arrival cards'],   // 0.6.126, SPEC-059
-  // 0.6.131, SPEC-063: the Trees card
+  // 0.6.132, SPEC-063: the Trees card
   ['tree_mpb', 'trees', 1, 0.25, 2, true, 'Metres per block (1: a 25 m tree is 25 blocks)'], ['tree_young', 'trees', 30, 0, 100, false, 'Young trees (percent; 25 to 50% of full height)'], ['tree_grown', 'trees', 55, 0, 100, false, 'Grown trees (percent; 50 to 80%)'], ['tree_full', 'trees', 15, 0, 100, false, 'Full-size trees (percent; 80 to 100%)'],
   ['tree_autumn', 'trees', 15, 0, 100, false, 'Trees in autumn colour (percent, where the table gives one)'],
   ['tree_forest', 'trees', 1, 0, 10, true, 'Trees per 100 ground blocks: forest'], ['tree_taiga', 'trees', 1, 0, 10, true, 'Trees per 100 ground blocks: taiga'], ['tree_grass', 'trees', 0.3, 0, 10, true, 'Trees per 100 ground blocks: grassland'], ['tree_cold', 'trees', 0.2, 0, 10, true, 'Trees per 100 ground blocks: cold edge'],
   ['tree_common', 'trees', 70, 0, 100, false, 'Common kinds (percent)'], ['tree_uncommon', 'trees', 25, 0, 100, false, 'Uncommon kinds (percent)'], ['tree_rare', 'trees', 5, 0, 100, false, 'Rare kinds (percent)'],
-  ['tree_facts', 'trees', 0, 0, 1, false, 'Tree fun facts on (1) or off (0). Off until you have reviewed the tree facts (migration 0032) and the Play AI declaration covers trees'],   // 0.6.133, SPEC-064
-  ['tree_b1', 'trees', 10, 1, 1000, false, 'Tree badge 1, Seedling (kinds found)'], ['tree_b2', 'trees', 25, 1, 1000, false, 'Tree badge 2, Sapling'], ['tree_b3', 'trees', 50, 1, 1000, false, 'Tree badge 3, Forester'], ['tree_b4', 'trees', 100, 1, 1000, false, 'Tree badge 4, Keeper of the Forest'],   // 0.6.134, SPEC-065
-  // 0.6.132, SPEC-070: the Badges card
+  ['tree_facts', 'trees', 0, 0, 1, false, 'Tree fun facts on (1) or off (0). Off until you have reviewed the tree facts (migration 0032) and the Play AI declaration covers trees'],   // 0.6.134, SPEC-064
+  ['tree_b1', 'trees', 10, 1, 1000, false, 'Tree badge 1, Seedling (kinds found)'], ['tree_b2', 'trees', 25, 1, 1000, false, 'Tree badge 2, Sapling'], ['tree_b3', 'trees', 50, 1, 1000, false, 'Tree badge 3, Forester'], ['tree_b4', 'trees', 100, 1, 1000, false, 'Tree badge 4, Keeper of the Forest'],   // 0.6.135, SPEC-065
+  // 0.6.133, SPEC-070: the Badges card
   ['badge_g1', 'badges', 25, 0, 100000, false, 'Gems for a level 1 badge'], ['badge_g2', 'badges', 75, 0, 100000, false, 'Gems for a level 2 badge'], ['badge_g3', 'badges', 250, 0, 100000, false, 'Gems for a level 3 badge'], ['badge_g4', 'badges', 800, 0, 100000, false, 'Gems for a level 4 badge'], ['badge_g5', 'badges', 2500, 0, 100000, false, 'Gems for a level 5 badge'],
   ['badge_quiz_1', 'badges', 1, 1, 100000, false, 'Quiz badge 1 (right answers)'], ['badge_quiz_2', 'badges', 5, 1, 100000, false, 'Quiz badge 2'], ['badge_quiz_3', 'badges', 25, 1, 100000, false, 'Quiz badge 3'], ['badge_quiz_4', 'badges', 100, 1, 100000, false, 'Quiz badge 4'], ['badge_quiz_5', 'badges', 500, 1, 100000, false, 'Quiz badge 5'],
   ['badge_mir_1', 'badges', 5, 1, 10000, false, 'Learning with Mirelo 1 (puzzles)'], ['badge_mir_2', 'badges', 20, 1, 10000, false, 'Learning with Mirelo 2'], ['badge_mir_3', 'badges', 50, 1, 10000, false, 'Learning with Mirelo 3'], ['badge_mir_4', 'badges', 100, 1, 10000, false, 'Learning with Mirelo 4'],
@@ -866,9 +866,9 @@ async function saveMarket(part, reset) {
     rows.push({ key: r[0], value: Number(el.value), changed_at: new Date().toISOString() });
   }
   if (part === 'selling' && !(rows[1].value <= rows[2].value && rows[2].value <= rows[3].value)) { $('mmsg_' + part).textContent = 'Not saved: each selling value must be at least the one before.'; return; }
-  const sumOf = keys => keys.reduce((a, k) => a + (rows.find(r => r.key === k) || { value: 0 }).value, 0);   // 0.6.131: the Trees card's shares make 100
+  const sumOf = keys => keys.reduce((a, k) => a + (rows.find(r => r.key === k) || { value: 0 }).value, 0);   // 0.6.132: the Trees card's shares make 100
   if (part === 'trees' && sumOf(['tree_young', 'tree_grown', 'tree_full']) !== 100) { $('mmsg_' + part).textContent = 'Not saved: young, grown and full-size trees must add up to 100 percent.'; return; }
-  const rising = keys => keys.every((k, i) => i === 0 || rows.find(r => r.key === k).value > rows.find(r => r.key === keys[i - 1]).value);   // 0.6.132: thresholds go up
+  const rising = keys => keys.every((k, i) => i === 0 || rows.find(r => r.key === k).value > rows.find(r => r.key === keys[i - 1]).value);   // 0.6.133: thresholds go up
   if (part === 'badges' && !['quiz', 'mir', 'trade'].every(w => rising(rows.filter(r => r.key.startsWith('badge_' + w + '_')).map(r => r.key)))) { $('mmsg_' + part).textContent = 'Not saved: each threshold must be bigger than the one before.'; return; }
   if (part === 'trees' && !rising(['tree_b1', 'tree_b2', 'tree_b3', 'tree_b4'])) { $('mmsg_' + part).textContent = 'Not saved: each tree badge must need more kinds than the one before.'; return; }
   if (part === 'trees' && sumOf(['tree_common', 'tree_uncommon', 'tree_rare']) !== 100) { $('mmsg_' + part).textContent = 'Not saved: Common, Uncommon and Rare must add up to 100 percent.'; return; }

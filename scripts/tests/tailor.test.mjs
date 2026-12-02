@@ -19,7 +19,7 @@ test('G1: Cape, Hat, Pet and Sparkle trail, Plain to Legend, 3 choices each, at 
     assert.equal(ids.length, 3, k + ' ' + st);
     for (const id of ids) assert.equal(api.tailorUsual(id), [25, 75, 250, 800, 2500][i]);
   });
-  const kind = Object.keys(api.TAILOR_ITEMS).filter(id => id.startsWith('hat_') && !api.TAILOR_ITEMS[id].earned).reduce((a, id) => a + api.tailorUsual(id), 0);   // the leaf hat is earned, never sold (0.6.132)
+  const kind = Object.keys(api.TAILOR_ITEMS).filter(id => id.startsWith('hat_') && !api.TAILOR_ITEMS[id].earned).reduce((a, id) => a + api.tailorUsual(id), 0);   // the leaf hat is earned, never sold (0.6.133)
   assert.equal(kind / 3, 3650, 'a whole kind, one of each step');
 });
 
@@ -36,7 +36,7 @@ test('G2: a step opens only with one look of the step before in that kind; locke
 
 test('G3 and G4: buying takes exactly the price after Yes and is kept; looks never change strength, speed or gems', () => {
   assert.match(block, /gemChange\(-g\.price, 'tailor:' \+ g\.id\)/);
-  assert.ok(game.includes("owned: [...looksOwned], earned: [...earnedLooks] })"));   // earned looks beside them (0.6.132)
+  assert.ok(game.includes("owned: [...looksOwned], earned: [...earnedLooks] })"));   // earned looks beside them (0.6.133)
   const code = block.replace(/\/\/[^\n]*/g, '');
   assert.ok(!/pw\.|dmg|hurtEnemy|addItem|invCap|PU_|puLeft/.test(code), 'looks touch nothing that makes a child stronger or faster');
   assert.ok(!/enemies|solid\(|hits\(/.test(block.slice(block.indexOf('function updatePets'), block.indexOf('// Sparkle trails'))), 'a pet never fights or blocks');

@@ -1,4 +1,4 @@
--- 0032: Tree facts (SPEC-064, game 0.6.133). Written 1 Dec 2026. NOT APPLIED: waits for Nick's review of the facts table
+-- 0032: Tree facts (SPEC-064, game 0.6.134). Written 1 Dec 2026. NOT APPLIED: waits for Nick's review of the facts table
 -- and of the Play AI declaration (Nick, 1 Dec 2026: "Tree facts stay off until the facts table is reviewed and the Play AI
 -- declaration covers trees").
 -- What it does, in plain words:

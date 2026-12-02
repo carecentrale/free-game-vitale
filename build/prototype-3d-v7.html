@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.134 (3D)</title>
+<title>Adventurers of Drenerics v0.6.135 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -772,7 +772,7 @@ function treeLook(x, z) {
   if (today >= e.back) { eatenTrees.delete(x + ',' + z); return 0; }
   return today <= e.day ? 1 : 2;
 }
-// ---- Real trees (0.6.131, SPEC-063) ----
+// ---- Real trees (0.6.132, SPEC-063) ----
 // The forests, the taiga, the grassland and the cold edge beside the snow grow 100 kinds of real tree, each at its real
 // size (one block is one metre at the owner's starting scale). Everything about a kind comes from one table,
 // www/data/trees.csv, exported from the PM's tree table (version 3): never change its numbers in code. A new row is a new
@@ -988,7 +988,7 @@ function decorAt(x, y, z) {
   if (y < WATER_Y || Math.hypot(x - CENTER, z - CENTER) < DECOR_CLEAR) return null;
   if (castlesOn() && castleCovers(x, z, 3)) return null;   // no trees in or against a castle
   if (maker >= 3 && roadAt(x, z)) return null;             // nor on a road (0.6.81)
-  if (treeTable) {   // real trees (0.6.131, SPEC-063): a stump, then a young tree, after a dragon has eaten one
+  if (treeTable) {   // real trees (0.6.132, SPEC-063): a stump, then a young tree, after a dragon has eaten one
     const rt = treeSpot(x, z);
     if (rt && rt.gy === y) {
       const look = eatenTrees.size ? treeLook(x, z) : 0;
@@ -2499,7 +2499,7 @@ function setQuizBadges(v) {
   try { localStorage.setItem('kidsgame.quizBadges', JSON.stringify(quizBadges)); } catch (e) {}
   return true;
 }
-// ---- Badges (0.6.132, SPEC-070) ----
+// ---- Badges (0.6.133, SPEC-070) ----
 // One badge list for the whole game. A set has an id, its levels (each a threshold and a name, and for the tree book an
 // item), what it counts, and whether it is open for this child; any feature adds a set here and it shows on the Badges page
 // with nothing else built. Every set pays gems from one ladder (the owner's Badges card: 25, 75, 250, 800, 2,500), once for
@@ -2950,7 +2950,7 @@ function buildChunkMeshes(cx, cz) {
   const SY = CS * CS;
   const decorBins = new Map();   // one bin per model part: its geometry, material and instance matrices
   let decorCount = 0;
-  const treeCells = [];          // real trees: [tree, x, y, z] (0.6.131)
+  const treeCells = [];          // real trees: [tree, x, y, z] (0.6.132)
   for (let y = 0; y < H; y++) for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
     const i = cellIndex(lx, y, lz);
     const t = data[i];
@@ -2959,7 +2959,7 @@ function buildChunkMeshes(cx, cz) {
     // Scenery stands on grass that has air above it (so digging the grass away removes its scenery when the chunk is redrawn)
     if ((decorReady || treeTable) && (t === T.GRASS || t === T.SAND || t === T.SNOW) && y + 1 < H && data[cellIndex(lx, y + 1, lz)] === T.AIR) {
       const d = decorAt(x, y, z);
-      if (d && d.t) { treeCells.push([d.t, lx, y + 1, lz]); decorCount++; }   // a real tree (0.6.131): drawn in code, one mesh a chunk
+      if (d && d.t) { treeCells.push([d.t, lx, y + 1, lz]); decorCount++; }   // a real tree (0.6.132): drawn in code, one mesh a chunk
       else if (d && decorReady && addDecor(decorBins, d, lx, y + 1, lz)) decorCount++;
     }
     // Inside the chunk the six neighbours are read straight from the data; the edges use the general lookup
@@ -3008,7 +3008,7 @@ function buildChunkMeshes(cx, cz) {
   decor.position.set(ox, 0, oz);
   decor.updateMatrixWorld(true);
   if (decor.children.length) worldGroup.add(decor);
-  const trees = treeCells.length ? realTreesMesh(treeCells) : null;   // 0.6.131 (SPEC-063)
+  const trees = treeCells.length ? realTreesMesh(treeCells) : null;   // 0.6.132 (SPEC-063)
   if (trees) { trees.position.set(ox, 0, oz); trees.updateMatrixWorld(true); trees.userData.trees = true; worldGroup.add(trees); }
   return { cx, cz, list, count, decor, decorCount, trees, treeList: treeCells.map(c => c[0]) };
 }
@@ -3243,7 +3243,7 @@ const FOOT = 0.01;   // the feet and the top of the head are checked this far in
 function hits(x, y, z) {
   for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [FOOT, HH - FOOT]) {
     const cx = Math.floor(x + dx), cy = Math.floor(y + dy), cz = Math.floor(z + dz);
-    if (solid(get(cx, cy, cz)) || trunkCell(cx, cy, cz)) return true;   // big trunks are solid (0.6.131, SPEC-063)
+    if (solid(get(cx, cy, cz)) || trunkCell(cx, cy, cz)) return true;   // big trunks are solid (0.6.132, SPEC-063)
   }
   return false;
 }
@@ -3384,7 +3384,7 @@ function paintVol(k) {
 }
 // The credits list in Settings. Source addresses are plain text, not links, so nothing leads a child outside the game.
 function creditsHtml() {
-  const tree = `<div id="treeCredit" style="margin-top:6px">${esc(TREE_CREDIT)}</div>`;   // 0.6.131 (SPEC-063)
+  const tree = `<div id="treeCredit" style="margin-top:6px">${esc(TREE_CREDIT)}</div>`;   // 0.6.132 (SPEC-063)
   if (!audioList) return 'Loading...' + tree;
   if (!audioList.credits.length) return 'No music or sound files are in the game yet.' + tree;
   return '<ul style="margin:6px 0 0 18px;padding:0">' + audioList.credits.map(c => `<li style="margin:5px 0">${esc(c)}</li>`).join('') + '</ul>' + tree;
@@ -3718,7 +3718,7 @@ function renderHands() {
 }
 
 var myGemsOpen = false, bagMsg = '';
-// Two tabs (0.6.132, SPEC-066): Things (the bag as before) and My looks (the old fold-out, with the hero at the top and the
+// Two tabs (0.6.133, SPEC-066): Things (the bag as before) and My looks (the old fold-out, with the hero at the top and the
 // new Earned group). The bag always opens on Things.
 let bagTab = 'things';
 const bagTabsHtml = () => '<div id="bagTabs" style="display:flex;gap:8px;margin-top:8px">' + [['things', 'Things'], ['looks', 'My looks']].map(([id, label]) =>
@@ -3881,17 +3881,17 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
-  { v: '0.6.134', title: 'The tree book', items: [
+  { v: '0.6.135', title: 'The tree book', items: [
     'New: the tree book! Find 100 kinds of tree to earn badges, gems and a leaf hat that grows a new leaf.',
   ] },
-  { v: '0.6.133', title: 'Tap a tree', items: [
+  { v: '0.6.134', title: 'Tap a tree', items: [
     'Tap any tree to learn its name and its real size.',
   ] },
-  { v: '0.6.132', title: 'All your badges in one place, and a My looks tab', items: [
+  { v: '0.6.133', title: 'All your badges in one place, and a My looks tab', items: [
     'New: all your badges in one place! Tap Powers, then Badges. Every badge now gives gems, and you get gems for the badges you already have.',
     'The bag has a new My looks tab. Your leaf hat from the tree book grows a new leaf at every tree badge.',
   ] },
-  { v: '0.6.131', title: 'Real trees at their real size', items: [
+  { v: '0.6.132', title: 'Real trees at their real size', items: [
     '100 kinds of real trees, each at its real size. Can you find a giant?',
     'Big trunks are solid: walk around them. Trees cannot be dug.',
     'In a shared world, a card tells you when your friends have a newer version.',
@@ -4491,7 +4491,7 @@ function backAction() {
   if (rateHooks.cardOpen()) { rateHooks.answer('later'); return; }   // the rating card (SPEC-058): Back and Esc mean Remind me later
   if (togetherCardOpen) return;   // the joining card (0.6.90) closes with OK only
   if (reportOpen) { openReport(false); return; }   // the report panel (0.6.91)
-  if (bookOpen) { setBookOpen(false); return; }   // the tree book (0.6.134, SPEC-065)
+  if (bookOpen) { setBookOpen(false); return; }   // the tree book (0.6.135, SPEC-065)
   if (dmd) { dmdClose(); return; }   // Delete my data (0.6.92)
   if (mapOpen) toggleMap(false);
   else if (logOpen) toggleLog(false);
@@ -4511,7 +4511,7 @@ const powersEl = document.getElementById('powers');
 let powersShown = '';
 function powersHtml() {
   const row = (k, ratio) => `<div class="prow">${LABEL[k]} Lv ${pw[k].lvl}<div class="bar"><div style="width:${Math.min(1, ratio) * 100}%;background:${BAR[k]}"></div></div></div>`;
-  if (powersView === 'badges') return badgesHtml();   // the Badges page (0.6.132, SPEC-070)
+  if (powersView === 'badges') return badgesHtml();   // the Badges page (0.6.133, SPEC-070)
   return `<div class="pname">${esc(playerName)}</div>` + `<button id="badgesBtn" style="display:block;width:100%;min-height:56px;margin:4px 0 12px;border:0;border-radius:999px;background:#3aa83a;color:#fff;font-size:18px;font-weight:800;cursor:pointer">&#11088; ${esc(BADGE_TEXT.open)}</button>` +   // the quiz stars and Castle restorer moved to the Badges page
     row('dig', pw.dig.xp / need(pw.dig.lvl)) + row('build', pw.build.xp / need(pw.build.lvl)) + row('inv', invTotal() / invCap()) +
     row('fight', pw.fight.xp / need(pw.fight.lvl)) + (skills.length ? row('magic', pw.magic.xp / need(pw.magic.lvl)) : '') +
@@ -4527,7 +4527,7 @@ function quizBadgesHtml() {
     `<div class="pbrow">` + quizBadges.map(m => `<div class="pb${n >= m ? '' : ' off'}">${star(n >= m)}${m}</div>`).join('') + `</div>` +
     `<div class="pbnext">` + (got < quizBadges.length ? `${n} right answer${n === 1 ? '' : 's'} so far. Next badge at ${quizBadges[got]}.` : `${n} right answers. All badges earned!`) + `</div></div>`;
 }
-let powersView = 'powers';   // 'powers' or 'badges' (0.6.132)
+let powersView = 'powers';   // 'powers' or 'badges' (0.6.133)
 function renderPowers() { const h = powersHtml(); if (h !== powersShown) { powersEl.innerHTML = h; powersShown = h; } }
 function togglePowers(force) {
   const was = powersOpen;
@@ -5042,7 +5042,7 @@ function addDecor(bins, d, x, y, z) {
   return true;
 }
 loadDecor();   // start loading the scenery models now; chunks are redrawn when they are ready
-// ---- Real trees on screen (0.6.131, SPEC-063) ----
+// ---- Real trees on screen (0.6.132, SPEC-063) ----
 // Each chunk's trees are one mesh, made from three shapes (a trunk, a cone and a ball) placed, sized and coloured from the
 // tree table, so a chunk's trees cost one draw. Crowns lean with the wind (Calm motion stops it). A crown between the
 // camera and the hero is thinned to a see-through pattern so the child can always see their hero.
@@ -5156,7 +5156,7 @@ function updateTreeFade() {
   found.forEach(([x, z], i) => treeFade.at.value[i].set(x, z));
   treeFade.n.value = found.length;
 }
-// Nobody is trapped in a trunk (a saved game, a world from before 0.6.131, a monster or a friend that came to stand there):
+// Nobody is trapped in a trunk (a saved game, a world from before 0.6.132, a monster or a friend that came to stand there):
 // checked twice a second, and the body is moved to the nearest free spot beside the trunk
 let trunkCheckT = 0;
 function updateTrees(dt) {
@@ -5434,7 +5434,7 @@ function updateSpawns(dt) {
 function solidBox(x, y, z, hw, hh) {
   for (const dx of [-hw, hw]) for (const dz of [-hw, hw]) for (const dy of [0.01, hh - 0.01]) {
     const cx = Math.floor(x + dx), cy = Math.floor(y + dy), cz = Math.floor(z + dz);
-    if (solid(get(cx, cy, cz)) || trunkCell(cx, cy, cz)) return true;   // monsters walk around big trunks (0.6.131)
+    if (solid(get(cx, cy, cz)) || trunkCell(cx, cy, cz)) return true;   // monsters walk around big trunks (0.6.132)
   }
   return false;
 }
@@ -6066,7 +6066,7 @@ canvas.addEventListener('pointerdown', e => {
   // A press on a bird never digs, builds, fights or casts: if it was a tap, its fun fact opens on release (0.6.98, SPEC-037)
   pendingBird = birdTapAt(e.clientX, e.clientY);
   if (pendingBird) return;
-  // A press on a tree in front of every block never digs, builds, fights or casts: a tap opens its card (0.6.133, SPEC-064)
+  // A press on a tree in front of every block never digs, builds, fights or casts: a tap opens its card (0.6.134, SPEC-064)
   pendingTree = treeTapAt(e.clientX, e.clientY);
   if (pendingTree) return;
   // The Spell button is lit: this tap only casts. It does not dig, build or hit (0.6.74)
@@ -7132,7 +7132,7 @@ const MIRELO_LESSONS = {
 };
 const MIRELO_WHY = {"count": "We count so we know exactly how many there are, without guessing.", "add": "Adding saves time: we don't have to count everything from one again.", "take": "Taking away tells us what is left, like gems after a trade.", "more": "Knowing which is the most helps us choose and share fairly.", "next": "Spotting a pattern lets us guess what is coming, in shapes and in numbers.", "skip": "Skip counting is faster than counting one by one, and it leads to times tables.", "bigger": "Comparing numbers helps us pick the larger pile or the better trade.", "missing": "Finding a missing number is how we work out what we still need.", "double": "Doubling is a quick way to add two equal amounts.", "half": "Halving lets two friends share fairly.", "times": "Multiplying is a shortcut for adding the same number again and again.", "divide": "Dividing lets us share things out equally.", "missingTimes": "It shows how multiplying and dividing undo each other.", "sequence": "Spotting the rule lets us say what comes later without counting it all.", "fraction": "Fractions let us talk about parts of a whole, like part of a cake.", "round": "Round numbers are easier to remember and to add in your head.", "twoStep": "Many real problems need more than one step, like trading twice with a merchant.", "longTimes": "Splitting big numbers turns one hard sum into two easy ones.", "brackets": "Brackets tell everyone which part to do first, so we all get the same answer.", "doubling": "Things that double grow very fast, and it is good to notice that.", "word": "Knowing how words are built helps you read and spell new ones."};
 const TEACH_MAX_REPLIES = 12;
-let TEACH_BADGES = [5, 20, 50, 100];   // owner-set in the Badges card since 0.6.132 (badge_mir_1 to 4)
+let TEACH_BADGES = [5, 20, 50, 100];   // owner-set in the Badges card since 0.6.133 (badge_mir_1 to 4)
 const TEACH_LINES = {
   greet: 'Hello, young adventurer! I can teach you now. I am a magic helper made by a computer program, called an AI. Shall we talk about words or numbers?',
   menu: 'Shall we talk about words or numbers?',
@@ -7747,7 +7747,7 @@ function friendModel(kind) {
 function friendFloor(x, z, yRef) {
   const cx = Math.floor(x), cz = Math.floor(z), open = t => t === T.AIR;
   for (let y = Math.min(H - 2, Math.floor(yRef) + 3); y >= Math.max(1, Math.floor(yRef) - 8); y--) {
-    if (!open(get(cx, y - 1, cz)) && open(get(cx, y, cz)) && open(get(cx, y + 1, cz))) return trunkCell(cx, y, cz) ? null : y;   // friends and Vital walk around big trunks (0.6.131)
+    if (!open(get(cx, y - 1, cz)) && open(get(cx, y, cz)) && open(get(cx, y + 1, cz))) return trunkCell(cx, y, cz) ? null : y;   // friends and Vital walk around big trunks (0.6.132)
   }
   return null;
 }
@@ -9585,7 +9585,7 @@ function updateDragons(dt) {
     else if (E.what === 'fish' && near && dragonMode === 'on') { for (let i = 0; i < 3; i++) steamPuff(E.wx + (Math.random() - 0.5) * 1.5, E.wy + 0.2, E.wz + (Math.random() - 0.5) * 1.5); if (Math.hypot(E.wx - px, E.wz - pz) < 40) sfx('splash'); }   // the splash
     if (E.what === 'tree' && near && dragonMode !== 'off') {
       leafBurst(E.tx + 0.5, E.ty + 3, E.tz + 0.5);
-      const eatenRt = treeSpot(E.tx, E.tz), big = eatenRt ? Math.max(1, eatenRt.h / 4.5) : 1;   // a real tree's crown at its size (0.6.131)
+      const eatenRt = treeSpot(E.tx, E.tz), big = eatenRt ? Math.max(1, eatenRt.h / 4.5) : 1;   // a real tree's crown at its size (0.6.132)
       crownFx = makeCrown(E.tx + 0.5, E.ty + 1, E.tz + 0.5, big);
       if (dragonMode === 'on' && !dragonTold) { dragonTold = true; say('Look! A dragon is eating a tree!', 3500); }
     }
@@ -9684,7 +9684,7 @@ function fxLeaf() {
   const gx = tr.ox !== undefined ? tr.ox : Math.floor(tr.x), gz = tr.oz !== undefined ? tr.oz : Math.floor(tr.z), gy = groundY(gx, gz), dec = decorAt(gx, gy, gz);
   if (!dec || !solid(get(gx, gy, gz)) || eatenTrees.has(gx + ',' + gz)) return false;   // dug away, or eaten by a dragon
   const rt = dec.t, b = Math.random() * Math.PI * 2, out = rt ? Math.random() * Math.max(0.6, rt.h * (TREE_FAMILIES[rt.fam] || TREE_FAMILIES.round).crown * 0.8) : 0.6 + Math.random() * 0.9;
-  const cols = rt ? [treeLeafHex(rt), treeLeafHex(rt, 0.85)] : LEAF_COLS[dec.kind] || LEAF_COLS.common;   // a real tree drops its own leaves (0.6.131)
+  const cols = rt ? [treeLeafHex(rt), treeLeafHex(rt, 0.85)] : LEAF_COLS[dec.kind] || LEAF_COLS.common;   // a real tree drops its own leaves (0.6.132)
   return fxAdd({ kind: 'leaf', x: tr.x + Math.cos(b) * out, y: gy + 1 + (rt ? Math.max(1, rt.h * ((TREE_FAMILIES[rt.fam] || TREE_FAMILIES.round).low + 0.1)) : DECOR_HEIGHT[dec.kind] * 0.36), z: tr.z + Math.sin(b) * out, vx: rnd(-0.3, 0.3), vy: -1.6, vz: rnd(-0.3, 0.3), g: 0, life: FX_LIFE, size: 0.14, col: cols[Math.floor(Math.random() * cols.length)], spin: 3, flat: true, floor: gy + 1.02, sway: Math.random() * 6 });
 }
 function updateFx(dt) {
@@ -9762,7 +9762,7 @@ function treeNear(x, z, reach = 12) {
     const gy = groundY(x0 + dx, z0 + dz);
     if (gy < WATER_Y) continue;
     const dec = decorAt(x0 + dx, gy, z0 + dz);
-    if (dec && dec.t) { const o = dec.t.two ? 1 : 0.5; return { x: x0 + dx + o, y: gy + 1 + dec.t.h * dec.t.top, z: z0 + dz + o, ox: x0 + dx, oz: z0 + dz }; }   // a real tree: its top (0.6.131)
+    if (dec && dec.t) { const o = dec.t.two ? 1 : 0.5; return { x: x0 + dx + o, y: gy + 1 + dec.t.h * dec.t.top, z: z0 + dz + o, ox: x0 + dx, oz: z0 + dz }; }   // a real tree: its top (0.6.132)
     if (dec && TREES.includes(dec.kind)) return { x: x0 + dx + 0.5, y: gy + 1 + DECOR_HEIGHT[dec.kind] * 0.82, z: z0 + dz + 0.5 };
   }
   return null;
@@ -11417,7 +11417,7 @@ function restoreStepDone(c, P, step, mine) {
     if (Math.hypot(mx - px, mz - pz) < 120) { sfx('gem'); addNote(P.done + ' (step ' + step + ' of ' + RESTORE_STEPS + ')!'); }
   }
   logEvent('castle_step', P.id + ' ' + step);
-  if (step >= RESTORE_STEPS && c && restoreMy(castleId(c), P.id).gems + restoreMy(castleId(c), P.id).blocks > 0) { restoreBadge++; }   // announced by the badge list (0.6.132, SPEC-070)
+  if (step >= RESTORE_STEPS && c && restoreMy(castleId(c), P.id).gems + restoreMy(castleId(c), P.id).blocks > 0) { restoreBadge++; }   // announced by the badge list (0.6.133, SPEC-070)
   worldDirty = true;
 }
 // The board inside the gate (a notice board with a hammer sign); a tower house has it just outside its door
@@ -11695,8 +11695,8 @@ function frame(now) {
   try { updateDragons(dt); } catch (e) { logError(e, 'dragons'); }
   try { updateBirds(dt); } catch (e) { logError(e, 'birds'); }   // 0.6.97 (SPEC-034)
   try { updateFx(dt); } catch (e) { logError(e, 'effects'); }   // 0.6.99 (SPEC-026)
-  try { updateTrees(dt); } catch (e) { logError(e, 'trees'); }   // 0.6.131 (SPEC-063)
-  try { if (!paused) badgeCheck(dt); } catch (e) { logError(e, 'badges'); }   // 0.6.132 (SPEC-070)
+  try { updateTrees(dt); } catch (e) { logError(e, 'trees'); }   // 0.6.132 (SPEC-063)
+  try { if (!paused) badgeCheck(dt); } catch (e) { logError(e, 'badges'); }   // 0.6.133 (SPEC-070)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -11716,8 +11716,8 @@ if (saved) {
   skyLoad(saved.sky);
   sellLoad(saved.sold);
   missionLoad(saved.ms);
-  lateLoad = saved;          // looks and the tree book are read at Startup, once their lists exist (0.6.134: a game with a bought look stopped here)
-  badgeLoad(saved.badges);   // 0.6.132 (SPEC-070)
+  lateLoad = saved;          // looks and the tree book are read at Startup, once their lists exist (0.6.135: a game with a bought look stopped here)
+  badgeLoad(saved.badges);   // 0.6.133 (SPEC-070)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
   tradeLoad(saved.tr);
@@ -11732,7 +11732,7 @@ if (saved) {
   if (Array.isArray(saved.skills)) skills = saved.skills.filter(id => SKILLS[id]);
   loadMirelo(saved.mirelo);   // 0.6.93
   if (Number.isInteger(saved.sel) && saved.sel >= 0 && saved.sel < 6) sel = saved.sel;
-  if (Array.isArray(saved.pos) && saved.pos.length === 3 && !hitsBlocks(...saved.pos)) [px, py, pz] = saved.pos;   // inside a trunk: moved beside it once the trees are read (0.6.131)
+  if (Array.isArray(saved.pos) && saved.pos.length === 3 && !hitsBlocks(...saved.pos)) [px, py, pz] = saved.pos;   // inside a trunk: moved beside it once the trees are read (0.6.132)
   if (Number.isFinite(saved.yaw)) camYaw = saved.yaw;
   restoreDrops(saved.drops);
   quizStats = quizStatsFrom(saved.quiz);
@@ -11798,7 +11798,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.134';
+const VERSION = '0.6.135';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11817,7 +11817,7 @@ fetch(SB_URL + '/rest/v1/game_settings?key=eq.castle_gap&select=value', { header
     if (worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2 && castleGap !== g) initWorld(seed, gen, g);
   })
   .catch(() => {});
-// Quiz badge milestones (0.6.78) moved to the owner's Badges card in 0.6.132 (SPEC-070): market_settings badge_quiz_1 to 5
+// Quiz badge milestones (0.6.78) moved to the owner's Badges card in 0.6.133 (SPEC-070): market_settings badge_quiz_1 to 5
 // The owner's settings for merchants, their guards and the carts on screen (0.6.81, SPEC-020, SPEC-021, SPEC-023):
 // read when the game opens and kept on this device; without the internet the last values (or the starting ones) are used.
 // Only the settings are asked for: nothing about the player is sent.
@@ -12048,15 +12048,15 @@ const MARKET_SETTINGS = [
   // the first play, days before a reminder, most times the card shows in a year
   ['rate_on', 'rate', 1, 0, 1], ['rate_card', 'rate', 1, 0, 1], ['rate_opens', 'rate', 3, 1, 50], ['rate_days', 'rate', 3, 0, 365], ['rate_later', 'rate', 30, 1, 365], ['rate_year', 'rate', 3, 1, 12],
   ['story_on', 'story', 1, 0, 1],   // 0.6.126 (SPEC-059): the owner's Opening story switch, on (1) to start; changes are logged with who, when and undo like the rest
-  // 0.6.131 (SPEC-063): the Trees card. Metres per block, the share of young, grown and full-size trees, the share in autumn
+  // 0.6.132 (SPEC-063): the Trees card. Metres per block, the share of young, grown and full-size trees, the share in autumn
   // colour (percent), trees per 100 ground blocks in each place, and how often Common, Uncommon and Rare kinds grow (percent)
   ['tree_mpb', 'trees', 1, 0.25, 2, true], ['tree_young', 'trees', 30, 0, 100], ['tree_grown', 'trees', 55, 0, 100], ['tree_full', 'trees', 15, 0, 100], ['tree_autumn', 'trees', 15, 0, 100],
   ['tree_forest', 'trees', 1, 0, 10, true], ['tree_taiga', 'trees', 1, 0, 10, true], ['tree_grass', 'trees', 0.3, 0, 10, true], ['tree_cold', 'trees', 0.2, 0, 10, true],
   ['tree_common', 'trees', 70, 0, 100], ['tree_uncommon', 'trees', 25, 0, 100], ['tree_rare', 'trees', 5, 0, 100],
   ['tree_facts', 'trees', 0, 0, 1],
-  ['tree_b1', 'trees', 10, 1, 1000], ['tree_b2', 'trees', 25, 1, 1000], ['tree_b3', 'trees', 50, 1, 1000], ['tree_b4', 'trees', 100, 1, 1000],   // 0.6.134 (SPEC-065): the tree badges (kinds found)   // 0.6.133 (SPEC-064): tree fun facts on (1) or off (0); off until the owner has reviewed the facts
-  // 0.6.132 (SPEC-070): the Badges card. One gem ladder for every set (level 1 to 5) and the thresholds of the quiz badges,
-  // Learning with Mirelo and the Trader's collection. 0.6.134 (SPEC-065) adds the tree book's thresholds to the Trees card.
+  ['tree_b1', 'trees', 10, 1, 1000], ['tree_b2', 'trees', 25, 1, 1000], ['tree_b3', 'trees', 50, 1, 1000], ['tree_b4', 'trees', 100, 1, 1000],   // 0.6.135 (SPEC-065): the tree badges (kinds found)   // 0.6.134 (SPEC-064): tree fun facts on (1) or off (0); off until the owner has reviewed the facts
+  // 0.6.133 (SPEC-070): the Badges card. One gem ladder for every set (level 1 to 5) and the thresholds of the quiz badges,
+  // Learning with Mirelo and the Trader's collection. 0.6.135 (SPEC-065) adds the tree book's thresholds to the Trees card.
   ['badge_g1', 'badges', 25, 0, 100000], ['badge_g2', 'badges', 75, 0, 100000], ['badge_g3', 'badges', 250, 0, 100000], ['badge_g4', 'badges', 800, 0, 100000], ['badge_g5', 'badges', 2500, 0, 100000],
   ['badge_quiz_1', 'badges', 1, 1, 100000], ['badge_quiz_2', 'badges', 5, 1, 100000], ['badge_quiz_3', 'badges', 25, 1, 100000], ['badge_quiz_4', 'badges', 100, 1, 100000], ['badge_quiz_5', 'badges', 500, 1, 100000],
   ['badge_mir_1', 'badges', 5, 1, 10000], ['badge_mir_2', 'badges', 20, 1, 10000], ['badge_mir_3', 'badges', 50, 1, 10000], ['badge_mir_4', 'badges', 100, 1, 10000],
@@ -12091,8 +12091,8 @@ function applyMarket(v) {
   RESTORE_OFF = new Set(['bridge', 'towers', 'hall', 'garden', 'banners'].filter(p => !v['castle_on_' + p]));
   SELL_STEP = v.sell_step; SELL_FACTORS[1] = v.sell_f2; SELL_FACTORS[2] = v.sell_f3; SELL_FACTORS[3] = v.sell_f4;
   STORY_ON = v.story_on !== 0;
-  setTreeSettings(v);   // 0.6.131 (SPEC-063)
-  setBadgeSettings(v);  // 0.6.132 (SPEC-070)
+  setTreeSettings(v);   // 0.6.132 (SPEC-063)
+  setBadgeSettings(v);  // 0.6.133 (SPEC-070)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
 // The Badges card (SPEC-070): thresholds that do not go up one after another are not used (the starting ones are)
@@ -12932,7 +12932,7 @@ for (const k of TAILOR_KINDS) TAILOR_STEPS.forEach((st, si) => TAILOR_CHOICES[k]
 TAILOR_ITEMS.pet_dragon = { kind: 'pet', step: 5, c: 0x7ac8a0, x: 'dragon', name: 'Baby dragon' };
 TAILOR_ITEMS.pet_elephant = { kind: 'pet', step: 3, c: 0x9aa3ad, x: 'elephant', name: 'Baby elephant', toy: true };   // keeper toys (0.6.121, SPEC-051 D): never sold
 TAILOR_ITEMS.pet_bear = { kind: 'pet', step: 3, c: 0x8a5a3a, x: 'bear', name: 'Bear cub', toy: true };
-// ---- Earned looks (0.6.132, SPEC-066) ----
+// ---- Earned looks (0.6.133, SPEC-066) ----
 // Looks a child earns, never buys: one list any feature awards into (awardLook), with how each was earned. Earned looks use
 // the slots that exist (hat, cape, pet, trail), are kept with the saved game beside the bought looks, and are never sold,
 // traded, dropped or put in the Keeper's chest (they are not things in the bag). An earned look is not a Tailor step: the
@@ -13183,7 +13183,7 @@ function onPresence() {
     o.hidden = hiddenPlayers.has(key); o.g.visible = !o.hidden;   // hidden on this device (0.6.91, SPEC-038)
   }
   for (const [key, o] of others) if (!seen.has(key)) { scene.remove(o.g); others.delete(key); }
-  try { friendsNewer(Object.values(st).map(ms => ms && ms[ms.length - 1] && ms[ms.length - 1].v).filter(v => typeof v === 'string')); } catch (e) {}   // 0.6.131
+  try { friendsNewer(Object.values(st).map(ms => ms && ms[ms.length - 1] && ms[ms.length - 1].v).filter(v => typeof v === 'string')); } catch (e) {}   // 0.6.132
   // Notes when someone comes or goes (0.6.87). The first list after connecting says who is already here.
   const after = new Map([...others].map(([k, o]) => [k, o.name]));
   const shown = new Map([...after].filter(([k]) => !hiddenPlayers.has(k)));   // a hidden player is not named in the log
@@ -13210,7 +13210,7 @@ const HUT_HINTS = { desert: 'Past the dunes, where the sand cats nap', tundra: '
   forest: 'Deep in the woods, where the moss grows thick', rainforest: 'Under the biggest leaves in the land', savanna: 'Where the grass grows taller than you', grassland: 'Far from the road, in the long grass' };
 var KEEPER_TOYS = [['kite', 'Kite that flies behind you'], ['bubbles', 'Bubble wand'], ['ball', 'Bouncy ball'], ['top', 'Spinning top'], ['boat', 'Paper boat'], ['pinwheel', 'Pinwheel'],
   ['yoyo', 'Yo-yo'], ['drum', 'Toy drum'], ['windmill', 'Little windmill'], ['glowjar', 'Glow jar'], ['elephant', 'Baby elephant'], ['bear', 'Bear cub']];
-let TOY_BADGES = [[1, 'Little Trader'], [4, 'Traveller'], [8, 'Explorer'], [12, 'Master Collector']];   // thresholds owner-set in the Badges card since 0.6.132 (badge_trade_1 to 4)
+let TOY_BADGES = [[1, 'Little Trader'], [4, 'Traveller'], [8, 'Explorer'], [12, 'Master Collector']];   // thresholds owner-set in the Badges card since 0.6.133 (badge_trade_1 to 4)
 const LESSON = [
   { q: 'This cape is usually worth 75 gems. Which offer is fair?', a: ['5 gems', '70 gems', '500 gems'], right: 1, hint: 'Look for the number close to 75.', why: '70 is close to 75, so you both get about the same.' },
   { q: 'A friend wants your iron sword. It is usually worth 15 gems. What is a fair swap?', a: ['1 dirt', '10 castle stone and a few gems', 'Your whole bag'], right: 1, hint: 'A fair trade is close to the usual value.', why: 'The stone and gems are worth about 15 gems too, so you both get the same.' },
@@ -13841,7 +13841,7 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 const BIRD_NAMES = { songbird: 'Songbird', parrot: 'Parrot', owl: 'Owl', duck: 'Duck', penguin: 'Penguin', gull: 'Gull', geese: 'Goose', hawk: 'Hawk' };
 const FACTS_KEY = 'kidsgame.birdFacts', FACTS_SEEN_KEY = 'kidsgame.birdSeen';
 const FACT_REACH = 25, FACT_SHOW_MS = 12000, FACT_GAP_MS = 2000;
-const factKindOk = k => !!BIRD_KINDS[k] || /^tree_\d{1,4}$/.test(String(k));   // birds and trees share the pool (0.6.133, SPEC-064)
+const factKindOk = k => !!BIRD_KINDS[k] || /^tree_\d{1,4}$/.test(String(k));   // birds and trees share the pool (0.6.134, SPEC-064)
 const factRowOk = r => !!r && Number.isInteger(r.id) && factKindOk(r.kind) && [r.v1, r.v2, r.v3, r.v4, r.v5].every(t => typeof t === 'string' && t.length > 0 && t.length <= 200);
 const factsFrom = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [id, f] of Object.entries(v)) if (/^\d{1,12}$/.test(id) && Array.isArray(f) && f.length === 6 && factKindOk(f[0]) && f.slice(1).every(t => typeof t === 'string' && t.length <= 200)) out[id] = f; return out; };
 let birdFacts = factsFrom(readJSON(FACTS_KEY, {}));   // fact number -> [kind, version 1 ... version 5]
@@ -14044,7 +14044,7 @@ function birdTapAt(x, y) {
   return best;
 }
 
-// ---- Tap a tree (0.6.133, SPEC-064) ----
+// ---- Tap a tree (0.6.134, SPEC-064) ----
 // A tap on a tree within reach opens the same card as a bird: the tree's name, a drawing of its shape with the hero beside
 // it for size, this tree's height in blocks, its full-grown height in metres and in heroes, its trunk, how long it can live,
 // and a fun fact at the child's reading level from the one nature-facts pool (the same AI writer and checker, the same five
@@ -14132,7 +14132,7 @@ function openTreeCard(t) {
 }
 document.head.append(Object.assign(document.createElement('style'), { textContent: '#birdCard .tcLine{font-size:18px;line-height:1.3;margin:2px 0}#birdCard .tcCredit{font-size:13px;color:#6a5f55;margin-top:8px}#birdCard .tcFound{font-size:20px;font-weight:800;color:#2f7a2f;margin:4px 40px 4px 0}#birdCard .tcBook{min-height:56px;margin:8px 0 0;padding:0 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:17px;font-weight:800;cursor:pointer}' }));
 // ---- end of tap a tree ----
-// ---- Collection books (0.6.134, SPEC-065) ----
+// ---- Collection books (0.6.135, SPEC-065) ----
 // One "collection book" any feature can use: a list of things to find, the place tabs, which are secret, the badge set of
 // its levels and how a card looks. Trees are the first book; birds or dragons can get one later with no new screen. The
 // book is one grid that scrolls, with tabs for the places things live (from the table: a new place is a new tab) and the
@@ -15742,10 +15742,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) updC
 // Opened with the new version already downloaded: "Restart now"
 // The loading screen (0.6.83) waits for this first check (Google Play answers within 5 seconds or is passed over)
 const updFirstCheck = updPlugin() ? updCheck().then(() => { if (upd.downloaded) upd.restartLabel = 'Restart now'; }) : Promise.resolve();
-// ---- Friends have a newer version (0.6.131, Nick's request of 1 Dec 2026) ----
+// ---- Friends have a newer version (0.6.132, Nick's request of 1 Dec 2026) ----
 // Every device sends its game version with its shared-world place (presence v: a version number, nothing about the child).
 // When a friend in the same world has a newer one, a card suggests updating so everyone sees the same world (the real
-// trees of 0.6.131, for example). Update saves first, then reloads the website game or opens Google Play's update in the
+// trees of 0.6.132, for example). Update saves first, then reloads the website game or opens Google Play's update in the
 // app. Later hides it until the game is opened again. Nobody is sent out of the world.
 const verNum = v => String(v || '').split('.').slice(0, 3).reduce((a, n) => a * 1000 + (parseInt(n, 10) || 0), 0);
 const newer = { seen: false, later: false };
@@ -15774,7 +15774,7 @@ document.getElementById('newerGo').addEventListener('click', async () => {
 
 // ---- Startup ----
 // Read now, not with the rest of the saved game: the lists they check (the Tailor's looks, the Dyer's colours, the books)
-// are made further down the file than the saved game is read. Before 0.6.134 a saved game with a bought look or colour
+// are made further down the file than the saved game is read. Before 0.6.135 a saved game with a bought look or colour
 // stopped the game here ("Cannot access 'TAILOR_ITEMS' before initialization").
 if (lateLoad) { try { lookLoad(lateLoad.look); } catch (e) { logError(e, 'looks'); } try { bookLoad(lateLoad.book); } catch (e) { logError(e, 'book'); } lateLoad = null; }
 // A game saved before 0.6.126: its old answer and look become the matching avatar number; the picture does not change (SPEC-060)
@@ -15985,23 +15985,23 @@ window.gameTest = {
   get viewMode() { return viewMode; }, setView, get pitch() { return camPitch; }, setPitch: p => { camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, p)); }, PITCH_MAX,
   get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear,
   setPos: (x, y, z) => { px = x; py = y; pz = z; vx = vy = vz = 0; },
-  // Badges (0.6.132, SPEC-070)
+  // Badges (0.6.133, SPEC-070)
   badges: { check: () => { badgeT = 0; badgeCheck(0); }, state: () => JSON.parse(JSON.stringify(badgeState)), load: b => badgeLoad(b), set: v => setBadgeSettings({ ...marketValues([]), ...v }),
     sets: () => BADGE_SETS.map(st => ({ id: st.id, level: badgeLevel(st), open: !!st.open(), levels: st.counter ? null : st.levels().slice() })), ledger: () => gemLog.slice(-12).map(gemWords), keys: () => gemKeys.filter(k => k.startsWith('badge:')),
     ladder: () => BADGE_LADDER.slice(), star: (id, i) => badgeStarLine(badgeSetOf(id), i), view: () => powersView, setParent: c => { parentCfg = c; } },
-  // Earned looks and the bag's tabs (0.6.132, SPEC-066)
+  // Earned looks and the bag's tabs (0.6.133, SPEC-066)
   earned: { award: id => awardLook(id, 'test'), setLeaf: n => { leafLevel = () => n; applyLook(); }, list: () => [...earnedLooks.keys()], line: () => leafHatLine(), hat: () => myLook && myLook.wear.hat,
     meta: () => lookMeta(), fromMeta: lk => lookFromMeta(lk), tab: () => bagTab, goods: () => tailorGoods(null).map(g => g.id), owned: () => [...looksOwned], save: () => lookSave(), load: g => lookLoad(g) },
-  // Real trees (0.6.131, SPEC-063)
+  // Real trees (0.6.132, SPEC-063)
   trees: { ready: () => !!treeTable, kinds: () => (treeTable || []).length, spot: (x, z) => { const t = treeSpot(x, z); return t && { no: t.kind.no, name: t.kind.name, age: t.age, h: t.h, w: t.w, solid: t.solid, two: t.two, gy: t.gy, home: t.home, x: t.x, z: t.z, live: treeLive(t) }; },
     trunk: (x, y, z) => trunkCell(x, y, z), set: v => setTreeSettings({ ...marketValues([]), ...v }), table: text => { treeTable = treeTableFrom(text); treeHomes = [...new Set((treeTable || []).map(k => k.home))]; treeCache.clear(); treeKindPick.clear(); viewReset = true; },
     near: (r = 40) => { const out = []; const x0 = Math.floor(px), z0 = Math.floor(pz); for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const t = treeSpot(x0 + dx, z0 + dz); if (t && treeLive(t)) out.push({ x: t.x, z: t.z, no: t.kind.no, age: t.age, h: t.h, solid: t.solid, two: t.two, gy: t.gy, home: t.home }); } return out; },
     newer: v => friendsNewer([v]), newerShown: () => newerCard.style.display === 'block',
-    // The tree book (0.6.134, SPEC-065)
+    // The tree book (0.6.135, SPEC-065)
     book: { found: () => [...bookFound.trees], count: () => bookCount('trees'), open: () => openTreeBook(), close: () => setBookOpen(false), isOpen: () => bookOpen, view: () => ({ ...bookView }), list: () => bookList().map(k => k.no),
       cards: () => [...bookEl.querySelectorAll('.bookCard')].map(c => ({ no: +c.dataset.bcard, text: c.innerText, pic: !!c.querySelector('canvas'), grey: !!c.querySelector('canvas[style*="grayscale"]') })), tabs: () => [...bookEl.querySelectorAll('[data-btab]')].map(t => t.textContent),
       leaf: () => leafLevel(), save: () => bookSave(), load: g => bookLoad(g), next: () => (bookEl.querySelector('#bookNext') || {}).textContent },
-    // Tap a tree (0.6.133, SPEC-064)
+    // Tap a tree (0.6.134, SPEC-064)
     card: (no, age = 'grown') => { const k = (treeTable || []).find(r => r.no === no); if (!k) return false; birdCardClosed = -1e9; closeBirdCard(); birdCardClosed = -1e9; return openTreeCard({ ...treeSized(k, age, 1), x: Math.floor(px), z: Math.floor(pz), gy: Math.floor(py) - 1, home: k.home }); },
     lines: (no, age = 'full') => { const k = (treeTable || []).find(r => r.no === no); return k ? treeCardLines(treeSized(k, age, 1)) : null; },
     cardText: () => birdCard && birdCard.tree ? { tree: birdCard.tree, text: birdCardEl.innerText, fact: (birdCardEl.querySelector('.bcFact') || {}).textContent || '', flag: !!birdCardEl.querySelector('[data-aiflag]'), credit: !!birdCardEl.querySelector('.tcCredit'), pic: birdCard.picture } : null,

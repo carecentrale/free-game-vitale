@@ -159,24 +159,24 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - The row and card show only when Google Play has answered on the device (`kidsgame.playStore`, set by the new-version check). The card's state is on the device only (`kidsgame.rate`); its rules are `rateCardDue` and `rateAnswer`. The owner's switches and numbers are the `rate_` rows of `MARKET_SETTINGS` (game) and `MARKET` (admin page).
 - Keep the marks `// ---- Rate the game (0.6.130, SPEC-058) ----`, `// ---- end of rate the game ----`, `// ---- Rate the game on screen ----` and `// ---- end of rate the game on screen ----` (`scripts/tests/rate-the-game.test.mjs`).
 
-## Real trees (0.6.131, SPEC-063)
+## Real trees (0.6.132, SPEC-063)
 - The tree table is `www/data/trees.csv`, exported from the PM's sheet (EPIC-3, version 3). The game reads it at start (`loadTreeTable`). Never write a tree's name, height or width in code: a new table version comes as a new hand-off and replaces the file. Columns are found by their headings.
 - Kind, age and place come from the seed and the owner's Trees settings (`tree_*` rows of `MARKET_SETTINGS` / `MARKET`, part `trees`) only (`treeSpot`, cached in `treeCache`, cleared when a setting changes), so every device in a shared world sees the same trees.
 - Trees are scenery drawn in code (`drawTreeParts`, one mesh a chunk in `realTreesMesh`), never blocks. Only trunks of 50 cm or more (not young trees) are solid: `trunkCell` is checked by `hits`, `solidBox` and `friendFloor`; `updateTrees` moves anyone found inside a trunk beside it. Taps go through crowns.
-- Keep the marks `// ---- Real trees (0.6.131, SPEC-063) ----`, `// ---- end of real trees ----`, `// ---- Real trees on screen (0.6.131, SPEC-063) ----` and `// ---- end of real trees on screen ----` (`scripts/tests/trees.test.mjs`).
+- Keep the marks `// ---- Real trees (0.6.132, SPEC-063) ----`, `// ---- end of real trees ----`, `// ---- Real trees on screen (0.6.132, SPEC-063) ----` and `// ---- end of real trees on screen ----` (`scripts/tests/trees.test.mjs`).
 - Presence carries the game version (`v`); a device with an older version shows "Your friends have a newer version" (`friendsNewer`).
 
-## Badges and earned looks (0.6.132, SPEC-070, SPEC-066)
+## Badges and earned looks (0.6.133, SPEC-070, SPEC-066)
 - One badge list, `BADGE_SETS` (id, levels, count, open; `counter: true` for Castle restorer). A new set is a new row there and in `BADGE_SET_TEXT`; every word of the page is in `BADGE_TEXT`. Earning a badge happens only in `badgeEarned` (Google Play achievements go there later); `badgeCheck` runs every 2 seconds of play.
 - Gems come from one ladder (`BADGE_LADDER`, the owner's `badge_g1` to `badge_g5`), once per hero, set and level, through `grantOnce` with the key `badge:<hero>:<set>:<level>`. Never pay a badge another way. Thresholds are owner settings (`badge_quiz_*`, `badge_mir_*`, `badge_trade_*`; the tree book's are `tree_b*`).
 - Earned looks: `EARNED_LOOKS` and `awardLook`; kept in `earnedLooks` (saved as `look.earned`), never in `looksOwned` (bought looks, which the Tailor's step rule counts). Earned looks are never sold, traded, dropped or kept in the Keeper's chest.
 - The bag has two tabs (`bagTab`): it always opens on Things. The Badges page is a view of the Powers panel (`powersView`).
-- Keep the marks `// ---- Badges (0.6.132, SPEC-070) ----`, `// ---- end of badges ----`, `// ---- Earned looks (0.6.132, SPEC-066) ----` and `// ---- end of earned looks ----`.
+- Keep the marks `// ---- Badges (0.6.133, SPEC-070) ----`, `// ---- end of badges ----`, `// ---- Earned looks (0.6.133, SPEC-066) ----` and `// ---- end of earned looks ----`.
 
-## Collection books (0.6.134, SPEC-065)
+## Collection books (0.6.135, SPEC-065)
 - One collection book: `BOOKS` (items, id, place, places, secret, order, badge set) and `BOOK_TEXT`. The tree book is the first. Tabs come from the table's Home column, secret cards from its "Secret card in the book" column: never pick a tree out in code.
 - What a child found is kept with the saved game (`book`), one book per child. A thing counts when its card opens (`bookFind`). The grid draws only the rows on screen and one either side (`bookDraw`).
-- Keep the marks `// ---- Collection books (0.6.134, SPEC-065) ----` and `// ---- end of collection books ----`, and `// ---- Tap a tree (0.6.133, SPEC-064) ----` and `// ---- end of tap a tree ----`. Tree facts stay off (`tree_facts` 0) until Nick's review; migration 0032 is not applied.
+- Keep the marks `// ---- Collection books (0.6.135, SPEC-065) ----` and `// ---- end of collection books ----`, and `// ---- Tap a tree (0.6.134, SPEC-064) ----` and `// ---- end of tap a tree ----`. Tree facts stay off (`tree_facts` 0) until Nick's review; migration 0032 is not applied.
 
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.

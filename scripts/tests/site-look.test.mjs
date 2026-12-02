@@ -159,7 +159,7 @@ test('home page pictures: WebP from the game, width, height and a description; s
 test('every part of the guide is in exactly one of the five groups, and no group is empty', () => {
   const guide = read('www/how-to-play.html');
   assert.deepEqual(guideGroupProblems(guide), []);
-  assert.deepEqual(guideGroups(guide).map(g => g.name), ['Start here', 'Things you do', 'Collect and learn', 'With others', 'Settings and grown-ups']);   // Collect and learn: 0.6.132 (Things you do was full)
+  assert.deepEqual(guideGroups(guide).map(g => g.name), ['Start here', 'Things you do', 'Collect and learn', 'With others', 'Settings and grown-ups']);   // Collect and learn: 0.6.133 (Things you do was full)
   assert.ok(guideGroups(guide).every(g => g.ids.length <= 15), 'a group passed 15 parts: the PM proposes a split to the owner');
 });
 
@@ -168,7 +168,7 @@ test('a part added without a group makes the check fail; in a group it shows in 
   const withPart = guide.replace('  <p class="muted">Something in this guide', '  <section class="part">\n  <h2 id="testpart">Test part</h2><p>x</p>\n  </section>\n  <p class="muted">Something in this guide');
   assert.match(guideGroupProblems(withPart).join(), /testpart.*in no group/);
   assert.throws(() => withGuideLists(withPart));
-  const grouped = withPart.replace('With others: friends, report, trading', 'With others: friends, report, trading, testpart');   // 0.6.134: quiz friends moved to Collect and learn
+  const grouped = withPart.replace('With others: friends, report, trading', 'With others: friends, report, trading, testpart');   // 0.6.135: quiz friends moved to Collect and learn
   assert.deepEqual(guideGroupProblems(grouped), []);
   const out = withGuideLists(grouped);
   assert.equal((out.match(/<li><a href="#testpart">Test part<\/a><\/li>/g) || []).length, 2, 'in the side list and the phone box');
