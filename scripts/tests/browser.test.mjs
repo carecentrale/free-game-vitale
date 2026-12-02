@@ -5395,3 +5395,21 @@ test('Sky travel: a glider opens on a fall of 30 blocks or more, not on a shorte
     assert.equal(r.gust, true, 'the gust line after a fall from the sky ' + JSON.stringify(r));
     assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
   }));
+
+// 0.6.142: a saved game whose Gem Jar goal was a dye or a Tailor look stopped the game at start ("Cannot access 'DYES'
+// before initialization"): the jar's price was read while the game was still being set up, before the dye and Tailor
+// lists existed, and every later part of the game then failed too. Each kind of goal must load with no errors and stay in
+// the jar. (Start-order errors like this are also caught for every saved part by start-order.test.mjs.)
+for (const [what, key, icon] of [['a dye', 'v_dye_red', 'gem'], ['a Tailor look', 'v_hat_goggles', 'gem'], ['a power-up', 'v_spring_berries', 'gem'], ['a castle merchant offer', 'mp_castle_stone', 'castle_stone']]) {
+  test(`0.6.142 a saved game with ${what} in the Gem Jar starts with no errors and keeps the goal`, { skip, timeout: 120000 }, () =>
+    withGame(async (page, errors) => {
+      await page.waitForFunction(() => window.gameProbe && window.gameProbe().drawn > 0, null, { timeout: 60000 });
+      const r = await page.evaluate(() => ({
+        banner: (document.getElementById('errBanner') || {}).textContent || '',
+        jar: (document.getElementById('jarBtn') || {}).className || '',
+      }));
+      assert.equal(r.banner, '', 'on-screen error banner: ' + r.banner);
+      assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+      assert.match(r.jar, /\bon\b/, 'the jar should still show the goal');
+    }, { saves: [JSON.stringify({ ...JSON.parse(savedGame()), jar: { key, icon, name: 'Goal', where: 'x', reached: false } })] }));
+}

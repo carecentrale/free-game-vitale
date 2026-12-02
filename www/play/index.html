@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.141 (3D)</title>
+<title>Adventurers of Drenerics v0.6.142 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -4345,6 +4345,9 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.142', title: 'A fix for games that would not start', items: [
+    'Fixed: a saved game with a dye or a Tailor look in the Gem Jar would not start. It starts again, and the goal is still in the jar.',
+  ] },
   { v: '0.6.141', title: 'Play together on the same version', items: [
     'Friends in a shared world now all play the same version of the game, so everyone sees the same world.',
     'If your friends have a newer version, the game saves and asks you to update before you play with them. You can also play on your own.',
@@ -10926,6 +10929,10 @@ function openTrade(m) {
 // shows the gems the child has against the price. It never buys anything by itself, never hurries, and shows no time.
 // Kept with the saved game (and cloud saves); in a shared world it is the child's own and never sent to anyone.
 var jarGoal = null;   // { key: the thing's price key, icon, name, where, reached } or null
+// The jar's price needs the dye and Tailor lists, which are set up further down the game. Until the end of start-up
+// (jarReady, 0.6.142) a saved goal is only kept: it is checked and shown once everything exists. Before 0.6.142 a goal
+// for a dye or a Tailor look stopped the game at start ("Cannot access 'DYES' before initialization").
+var jarReady = false;
 const JAR_WHERE = 'Sold by castle merchants';
 const jarOfferOf = key => ALL_OFFERS.find(o => priceKey(o) === key && o.give && o.give[0][0] === 'gem');
 function jarPrice(g = jarGoal) {
@@ -10949,11 +10956,11 @@ function jarSet(o) {
 }
 function jarLoad(g) {
   jarGoal = g && typeof g.key === 'string' && typeof g.name === 'string' && typeof g.icon === 'string' ? { key: g.key, icon: g.icon, name: g.name.slice(0, 60), where: typeof g.where === 'string' ? g.where.slice(0, 60) : JAR_WHERE, reached: !!g.reached } : null;
-  if (jarGoal && jarPrice() === null) jarGoal = null;
+  if (jarGoal && jarReady && jarPrice() === null) jarGoal = null;
 }
 // After every gem change: one cheer when the price is reached; spending below it again only moves the bar back
 function jarCheck() {
-  if (!jarGoal) return;
+  if (!jarReady || !jarGoal) return;
   const p = jarPrice();
   if (p === null) { jarGoal = null; say('That is not sold any more.'); renderJar(); return; }
   const have = inv.gem || 0;
@@ -10967,6 +10974,7 @@ function jarCheck() {
 const jarText = (have, p) => `You have ${have} of ${p} gems. ${Math.max(0, p - have)} more to go!`;
 let jarPanel = null;
 function renderJar() {
+  if (!jarReady) return;
   const btn = document.getElementById('jarBtn');
   if (!btn) return;
   const p = jarPrice(), have = inv.gem || 0;
@@ -12433,7 +12441,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.141';
+const VERSION = '0.6.142';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17627,6 +17635,11 @@ window.gameTest = {
   // Where an enemy's middle is on the screen: [x, y] (y from the top), and whether it is in front of the camera
   screenOf: en => { const v = new THREE.Vector3(en.x, en.y + 0.5, en.z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z < 1]; },
 };
+// ---- Start-up done (0.6.142) ----
+// Everything above is set up now. The Gem Jar waited for this: its goal from the saved game is checked and shown.
+jarReady = true;
+if (jarGoal && jarPrice() === null) jarGoal = null;
+renderJar();
 window.gameProbe = () => ({ enemies: enemies.length, px, py, pz, vy, onGround, scaleY: avatar.scale.y, camYaw, drawn: lastDrawn, rebuildMs: lastRebuildMs, version: VERSION,
   skills: skills.slice(), fireballs: fireballs.length, blasts: blasts.length, skillPanel: !!skillPanel, magicLvl: pw.magic.lvl,
   list: enemies.map(e => ({ kind: e.kind, x: e.x, y: e.y, z: e.z, airT: e.airT || 0 })) });
