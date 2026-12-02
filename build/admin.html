@@ -91,7 +91,8 @@ async function load() {
   loadActivity().then(() => loadFamilyTrades()).catch(e => { $('activityBody').textContent = 'Not available: ' + e.message; });   // SPEC-052, SPEC-051
   $('tradingCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Trading: the owner's account only (SPEC-051)
   $('shareRateCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
-  $('treesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Trees: the owner's account only (0.6.131, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
+  $('treesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
+  $('badgesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Badges: the owner's account only (0.6.132, SPEC-070)   // Trees: the owner's account only (0.6.131, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
@@ -120,7 +121,6 @@ async function load() {
   loadFacts().catch(() => {});
   loadDragons().catch(() => {});
   loadCatalog().catch(() => {});
-  loadBadges();
   loadForceDays();
   loadMerchantCards();
   loadShare().catch(() => {});
@@ -641,25 +641,7 @@ $('saveGuards').addEventListener('click', async () => {
   if (await saveRows(GUARD_KEYS.map((k, i) => [k, v[i]]), 'guardMsg')) $('guardMsg').textContent = 'Saved. Carts get their guards the next time a game opens.';
 });
 
-// ---- Quiz badge milestones (0.6.78): five game settings (quiz_m1 to quiz_m5) everyone can read and only the owner can change ----
-const BADGE_KEYS = ['quiz_m1', 'quiz_m2', 'quiz_m3', 'quiz_m4', 'quiz_m5'], BADGE_DEFAULT = [1, 5, 25, 100, 500];
-async function loadBadges() {
-  const { data, error } = await sb.from('game_settings').select('key,value').in('key', BADGE_KEYS);
-  if (error) { $('badgeMsg').textContent = 'Not available yet: ' + error.message; return; }
-  BADGE_KEYS.forEach((k, i) => { const row = (data || []).find(r => r.key === k); $('badge' + (i + 1)).value = row ? row.value : BADGE_DEFAULT[i]; });
-  if (!data || data.length < 5) $('badgeMsg').textContent = 'Not set up in the database yet (migration 0010): the game uses 1, 5, 25, 100 and 500.';
-}
-$('saveBadges').addEventListener('click', async () => {
-  const v = BADGE_KEYS.map((_, i) => Math.round(Number($('badge' + (i + 1)).value)));
-  if (!v.every((n, i) => n >= 1 && n <= 100000 && (i === 0 || n > v[i - 1]))) { $('badgeMsg').textContent = 'Use five whole numbers from 1 to 100000, each bigger than the one before.'; return; }
-  const now = new Date().toISOString();
-  for (let i = 0; i < 5; i++) {
-    const { data, error } = await sb.from('game_settings').update({ value: v[i], updated_at: now }).eq('key', BADGE_KEYS[i]).select('value');
-    if (error) { $('badgeMsg').textContent = 'Not saved: ' + error.message; return; }
-    if (!data || !data.length) { $('badgeMsg').textContent = 'Not saved: only the owner\'s account can change this.'; return; }
-  }
-  $('badgeMsg').textContent = 'Saved: badges at ' + v.join(', ') + ' right answers. Each game picks this up the next time it opens.';
-});
+// Quiz badge milestones (0.6.78) moved to the Badges card in 0.6.132 (SPEC-070): market_settings badge_quiz_1 to 5, logged
 
 // ---- Quiz friends report (0.6.65). Read from the signed-in account's own cloud save: the database shows an account
 // nothing but its own save. It holds counts only: how many questions were seen and answered right. Loaded separately,
@@ -838,10 +820,15 @@ const MARKET = [
   ['tree_autumn', 'trees', 15, 0, 100, false, 'Trees in autumn colour (percent, where the table gives one)'],
   ['tree_forest', 'trees', 1, 0, 10, true, 'Trees per 100 ground blocks: forest'], ['tree_taiga', 'trees', 1, 0, 10, true, 'Trees per 100 ground blocks: taiga'], ['tree_grass', 'trees', 0.3, 0, 10, true, 'Trees per 100 ground blocks: grassland'], ['tree_cold', 'trees', 0.2, 0, 10, true, 'Trees per 100 ground blocks: cold edge'],
   ['tree_common', 'trees', 70, 0, 100, false, 'Common kinds (percent)'], ['tree_uncommon', 'trees', 25, 0, 100, false, 'Uncommon kinds (percent)'], ['tree_rare', 'trees', 5, 0, 100, false, 'Rare kinds (percent)'],
+  // 0.6.132, SPEC-070: the Badges card
+  ['badge_g1', 'badges', 25, 0, 100000, false, 'Gems for a level 1 badge'], ['badge_g2', 'badges', 75, 0, 100000, false, 'Gems for a level 2 badge'], ['badge_g3', 'badges', 250, 0, 100000, false, 'Gems for a level 3 badge'], ['badge_g4', 'badges', 800, 0, 100000, false, 'Gems for a level 4 badge'], ['badge_g5', 'badges', 2500, 0, 100000, false, 'Gems for a level 5 badge'],
+  ['badge_quiz_1', 'badges', 1, 1, 100000, false, 'Quiz badge 1 (right answers)'], ['badge_quiz_2', 'badges', 5, 1, 100000, false, 'Quiz badge 2'], ['badge_quiz_3', 'badges', 25, 1, 100000, false, 'Quiz badge 3'], ['badge_quiz_4', 'badges', 100, 1, 100000, false, 'Quiz badge 4'], ['badge_quiz_5', 'badges', 500, 1, 100000, false, 'Quiz badge 5'],
+  ['badge_mir_1', 'badges', 5, 1, 10000, false, 'Learning with Mirelo 1 (puzzles)'], ['badge_mir_2', 'badges', 20, 1, 10000, false, 'Learning with Mirelo 2'], ['badge_mir_3', 'badges', 50, 1, 10000, false, 'Learning with Mirelo 3'], ['badge_mir_4', 'badges', 100, 1, 10000, false, 'Learning with Mirelo 4'],
+  ['badge_trade_1', 'badges', 1, 1, 12, false, "Trader's collection 1 (toys)"], ['badge_trade_2', 'badges', 4, 1, 12, false, "Trader's collection 2"], ['badge_trade_3', 'badges', 8, 1, 12, false, "Trader's collection 3"], ['badge_trade_4', 'badges', 12, 1, 12, false, "Trader's collection 4"],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []]];
-const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts' };   // parts drawn in another card of this page (same saving, same log)
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']]];
+const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
 function marketCurve(part) {
@@ -879,6 +866,8 @@ async function saveMarket(part, reset) {
   if (part === 'selling' && !(rows[1].value <= rows[2].value && rows[2].value <= rows[3].value)) { $('mmsg_' + part).textContent = 'Not saved: each selling value must be at least the one before.'; return; }
   const sumOf = keys => keys.reduce((a, k) => a + (rows.find(r => r.key === k) || { value: 0 }).value, 0);   // 0.6.131: the Trees card's shares make 100
   if (part === 'trees' && sumOf(['tree_young', 'tree_grown', 'tree_full']) !== 100) { $('mmsg_' + part).textContent = 'Not saved: young, grown and full-size trees must add up to 100 percent.'; return; }
+  const rising = keys => keys.every((k, i) => i === 0 || rows.find(r => r.key === k).value > rows.find(r => r.key === keys[i - 1]).value);   // 0.6.132: thresholds go up
+  if (part === 'badges' && !['quiz', 'mir', 'trade'].every(w => rising(rows.filter(r => r.key.startsWith('badge_' + w + '_')).map(r => r.key)))) { $('mmsg_' + part).textContent = 'Not saved: each threshold must be bigger than the one before.'; return; }
   if (part === 'trees' && sumOf(['tree_common', 'tree_uncommon', 'tree_rare']) !== 100) { $('mmsg_' + part).textContent = 'Not saved: Common, Uncommon and Rare must add up to 100 percent.'; return; }
   const changed = rows.filter(r => marketNow[r.key] === undefined ? r.value !== MARKET.find(x => x[0] === r.key)[2] || reset : marketNow[r.key] !== r.value);
   if (!changed.length) { $('mmsg_' + part).textContent = 'Nothing changed.'; return; }
@@ -925,6 +914,7 @@ const marketClick = e => {
 $('marketParts').addEventListener('click', marketClick);
 $('rateParts').addEventListener('click', marketClick);
 $('treesParts').addEventListener('click', marketClick);
+$('badgesParts').addEventListener('click', marketClick);
 $('marketLog').addEventListener('click', async e => {
   const b = e.target.closest('[data-undo]');
   if (!b) return;
@@ -1369,20 +1359,11 @@ $('activityBody').addEventListener('click', async e => {
     <div id="forceMsg" class="muted" style="margin-top:6px"></div>
   </div>
 
-  <div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <b>Quiz badges (owner only)</b>
-      <span class="row">
-        <input id="badge1" type="number" min="1" max="100000" step="1" style="max-width:80px">
-        <input id="badge2" type="number" min="1" max="100000" step="1" style="max-width:80px">
-        <input id="badge3" type="number" min="1" max="100000" step="1" style="max-width:80px">
-        <input id="badge4" type="number" min="1" max="100000" step="1" style="max-width:80px">
-        <input id="badge5" type="number" min="1" max="100000" step="1" style="max-width:80px">
-        <button class="secondary" id="saveBadges">Save</button>
-      </span>
-    </div>
-    <div class="muted">A child earns a badge at each of these numbers of right quiz answers, maths and words together (it starts at 1, 5, 25, 100 and 500). Each number must be bigger than the one before. Games pick up a change the next time they open; badges already reached stay earned. Only the owner's account can change it. It holds nothing about any player.</div>
-    <div id="badgeMsg" class="muted" style="margin-top:6px"></div>
+  <div class="card hide" id="badgesCard">
+    <b>Badges (owner only)</b>
+    <div class="muted">Every badge set pays gems from one ladder (SPEC-070): level 1 to level 5 (it starts at 25, 75, 250, 800 and 2,500, the Tailor's prices); Castle restorer gives no gems. Below are the thresholds of the quiz badges (right answers), Learning with Mirelo (puzzles solved with Mirelo) and the Trader's collection (toys); the tree book's are in the Trees card. Each threshold must be bigger than the one before. Lowering a threshold pays the badges now reached, once; raising one takes nothing back. Running games pick up a change within 5 minutes. Changes are listed with who, when and Undo in "Market prices", under the log of changes, and marked on its chart. Owner settings only: nothing about any player.</div>
+    <div id="badgeLadder" class="muted" style="margin-top:6px"></div>
+    <div id="badgesParts"></div>
   </div>
 
   <div class="card">

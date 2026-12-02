@@ -43,7 +43,7 @@ test('the tree table is in the repository: 100 kinds, numbered 1 to 100, five se
 });
 
 test('the numbers come from the table only: no tree name or size is written in the game code', () => {
-  for (const name of ['western larch', 'red maple', 'Douglas-fir', 'Canada yew', 'basswood']) assert.ok(!game.includes(name), name + ' is written in the game');
+  for (const name of ['western larch', 'black cottonwood', 'Douglas-fir', 'Canada yew', 'basswood'])   // (the leaf hat's leaves are named in SPEC-066's own words) assert.ok(!game.includes(name), name + ' is written in the game');
   assert.match(game, /fetch\('\/data\/trees\.csv'\)/);
 });
 

@@ -3628,22 +3628,26 @@ test('after a right answer the question stays open: Play again asks a new questi
     assert.equal(r.closed, true);
     assert.equal(r.state, 'leave', 'the friend leaves after Done');
     assert.equal(r.quitOpen, false, 'Back also asked about quitting');
-    // The Powers panel shows the badges
-    // The Powers panel shows the badges near the top, big enough to see (0.6.79: the parent could not find the 0.6.78 line)
+    // 0.6.132 (SPEC-070): Powers has a Badges button at the top; the quiz stars are on the Badges page, in one star style
     const pb = await page.evaluate(() => {
       document.getElementById('powersBtn').click();
-      const box = document.getElementById('quizBadgeRow'), panel = document.getElementById('powers');
-      if (!box) return null;
+      const btn = document.getElementById('badgesBtn'), panel = document.getElementById('powers');
+      if (!btn) return null;
+      const out = { afterName: btn.previousElementSibling.className === 'pname', starsInPowers: !!panel.querySelector('[data-bstar]') };
+      btn.click();
+      const box = panel.querySelector('[data-bset="quiz"]');
+      if (!box) return out;
       const r = box.getBoundingClientRect(), p = panel.getBoundingClientRect();
-      return { text: box.textContent, lit: box.querySelectorAll('.pb:not(.off)').length, dark: box.querySelectorAll('.pb.off').length,
-        star: box.querySelector('.pb svg').getBoundingClientRect().height, inView: r.top >= p.top && r.bottom <= p.bottom, afterName: box.previousElementSibling.className === 'pname' };
+      return { ...out, text: box.textContent, lit: box.querySelectorAll('.pb:not(.off)').length, dark: box.querySelectorAll('.pb.off').length,
+        star: box.querySelector('.pb svg').getBoundingClientRect().height, inView: r.top >= p.top && r.bottom <= p.bottom };
     });
-    assert.ok(pb, 'no badge section in Powers');
+    assert.ok(pb && pb.text, 'no badge section on the Badges page');
+    assert.equal(pb.starsInPowers, false, 'the quiz stars are no longer in the Powers panel itself');
     assert.match(pb.text, /Quiz badges: 2 of 5/);
-    assert.match(pb.text, /Next badge at 3/);
+    assert.match(pb.text, /2 of 3 right answers\. Next: 3 right answers, 250 gems/);
     assert.equal(pb.lit, 2); assert.equal(pb.dark, 3);
-    assert.ok(pb.star >= 40, 'badge stars too small');
-    assert.equal(pb.inView, true, 'badges need scrolling to be seen');
+    assert.ok(pb.star >= 32, 'badge stars too small');   // 44 px in a panel drawn at three quarters (0.6.124)
+    assert.equal(pb.inView, true, 'the quiz badges need scrolling to be seen');
     assert.equal(pb.afterName, true);
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [readyGame()], quiz: true }));
@@ -5039,3 +5043,87 @@ test('0.6.131: a friend in the shared world with a newer version shows the updat
     assert.deepEqual(r, { older: false, olderShown: false, newer: true, shown: true, after: false, again: false });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// ---- 0.6.132 (SPEC-066): the bag's two tabs and earned looks ----
+test('SPEC-066: the bag opens on Things; My looks holds the looks with an Earned group; the leaf hat goes on and off with one tap, takes off a Tailor hat, shows its leaf to friends and is never sold', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.evaluate(() => document.getElementById('bagBtn').click());
+    const a = await page.evaluate(() => {
+      const bag = document.getElementById('bag'), tabs = [...bag.querySelectorAll('[data-bagtab]')];
+      return { tab: window.gameTest.earned.tab(), tabs: tabs.map(t => t.textContent), h: tabs.map(t => t.getBoundingClientRect().height), things: !!bag.querySelector('#bagAll'), looks: !!bag.querySelector('#myLooks') };
+    });
+    assert.deepEqual([a.tab, a.tabs, a.things, a.looks], ['things', ['Things', 'My looks'], true, false]);
+    assert.ok(a.h.every(h => h >= 40), 'tabs big enough to tap: ' + a.h);
+    await page.evaluate(() => document.querySelector('[data-bagtab="looks"]').click());
+    const b = await page.evaluate(() => {
+      const bag = document.getElementById('bag'), row = bag.querySelector('[data-earned="hat_leaf"]');
+      return { looks: !!bag.querySelector('#myLooks'), things: !!bag.querySelector('#bagAll'), hero: !!bag.querySelector('#looksHero'), groups: [...bag.querySelectorAll('.title')].map(t => t.textContent), row: row && row.textContent, grey: row && row.style.opacity };
+    });
+    assert.deepEqual([b.looks, b.things, b.hero], [true, false, true]);
+    assert.ok(['Me (free)', 'Clothes', 'From the Tailor', 'Earned'].every(g => b.groups.includes(g)), b.groups.join(','));
+    assert.match(b.row, /Leaf hat.*Find 10 kinds of tree/);
+    assert.equal(b.grey, '0.5');
+    // earned (the tree book does this in SPEC-065), with a Tailor hat on
+    const c = await page.evaluate(() => {
+      const E = window.gameTest.earned;
+      E.award('hat_leaf'); E.setLeaf(1);
+      document.querySelector('[data-bagtab="looks"]').click();
+      const tap = () => document.querySelector('[data-earned="hat_leaf"] [data-lk]').click();
+      tap();
+      const on = E.hat(), line = document.querySelector('[data-earned="hat_leaf"]').textContent;
+      tap();
+      const off = E.hat();
+      tap();
+      E.setLeaf(2);
+      return { on, off, line, meta: E.meta()[8], friend: E.fromMeta(E.meta()).wear, goods: E.goods().includes('hat_leaf'), save: JSON.stringify(E.save()) };
+    });
+    assert.equal(c.on, 'hat_leaf');
+    assert.equal(c.off, '');
+    assert.match(c.line, /Now: a birch leaf\. Next leaf: oak, at 25 kinds of tree/);
+    assert.equal(c.meta, 'hat_leaf2', 'friends see the oak leaf');
+    assert.equal(c.friend.hat, 'hat_leaf'); assert.equal(c.friend.leafLv, 2);
+    assert.equal(c.goods, false, 'never sold by the Tailor');
+    assert.match(c.save, /"earned":\[\["hat_leaf","test"\]\]/);
+    // a saved game keeps it; an earned look in the bought list is ignored
+    const d = await page.evaluate(save => { const E = window.gameTest.earned; const g = JSON.parse(save); g.owned = ['hat_leaf']; E.load(g); return { list: E.list(), owned: E.owned(), hat: E.hat() }; }, c.save);
+    assert.deepEqual(d, { list: ['hat_leaf'], owned: [], hat: 'hat_leaf' });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));
+
+// ---- 0.6.132 (SPEC-070): all badges in one place, every badge gives gems ----
+test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge says "New badge" and pays the ladder once; the Badges page shows every set; trading off says Not open yet', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    const r = await page.evaluate(async () => {
+      const G = window.gameTest, B = G.badges, out = {}, wait = ms => new Promise(ok => setTimeout(ok, ms));
+      // the catch-up already ran when the game opened (the saved game had 1 gem)
+      for (let i = 0; i < 50 && !B.state().caught; i++) await wait(200);
+      out.gems0 = 1;
+      out.gems1 = G.inv.gem; out.ledger = B.ledger(); out.keys = B.keys().length; out.caught = B.state().caught;
+      B.check(); await wait(300); out.gems2 = G.inv.gem;   // not again
+      // the same saved game opened again (or on a second device): the keys are in it, nothing is paid twice
+      const st = B.state(); B.load({ ...st, caught: false }); B.check(); await wait(300); out.gems3 = G.inv.gem;
+      // lowering a threshold pays the badge now reached, once, with the words
+      B.set({ badge_quiz_4: 30 }); B.check(); await wait(300); out.gems4 = G.inv.gem;
+      B.set({ badge_quiz_4: 100 }); B.check(); await wait(300); out.gems5 = G.inv.gem;   // raising takes nothing back
+      out.sets = B.sets().map(x => x.id); out.star = B.star('quiz', 0);
+      document.getElementById('powersBtn').click(); document.getElementById('badgesBtn').click();
+      const panel = document.getElementById('powers');
+      out.rows = [...panel.querySelectorAll('[data-bset]')].map(x => x.dataset.bset);
+      out.trader = panel.querySelector('[data-bset="trader"]').textContent;
+      return out;
+    });
+    assert.equal(r.gems1 - r.gems0, 350, 'catch-up 25 + 75 + 250: ' + JSON.stringify(r));
+    assert.ok(r.ledger.includes('+25 Badges: Quiz badges') && r.ledger.includes('+250 Badges: Quiz badges'), r.ledger.join(','));
+    assert.equal(r.keys, 3); assert.equal(r.caught, true);
+    assert.equal(r.gems2, r.gems1); assert.equal(r.gems3, r.gems1, 'never twice');
+    assert.equal(r.gems4 - r.gems3, 800, 'a lowered threshold pays the 4th badge once');
+    assert.equal(r.gems5, r.gems4);
+    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'castle']);
+    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'castle']);
+    assert.equal(r.star, '1 right answer. 25 gems.');
+    assert.doesNotMatch(r.trader, /Not open yet/, 'trading is on to start');
+    // trading switched off by a parent
+    const off = await page.evaluate(() => { window.gameTest.badges.setParent({ trading_on: false }); document.getElementById('badgesBack').click(); document.getElementById('badgesBtn').click(); return document.querySelector('[data-bset="trader"]').textContent; });
+    assert.match(off, /Not open yet/);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [(() => { const g = JSON.parse(phoneGame()); g.quiz = { math: { opened: 30, first: 30, later: 0 }, words: { opened: 0, first: 0, later: 0 } }; return JSON.stringify(g); })()] }));

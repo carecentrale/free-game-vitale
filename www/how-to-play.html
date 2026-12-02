@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.131">
+<meta name="guide-version" content="0.6.132">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -41,6 +41,7 @@
 <nav class="side" aria-label="Parts of the guide">
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#missions">Missions</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Collect and learn</h2><ol><li><a href="#badges">Badges</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </nav>
@@ -48,7 +49,7 @@
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.131</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.132</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -59,6 +60,7 @@
   scripts/tests/site-look.test.mjs fails otherwise. A new part goes in the group its spec names.
 Start here: start, vital, mirelo, controls
 Things you do: quickbar, dig, build, gems, bagfull, powers, monsters, gear, magic, powerups, missions, water, world, teleport, saving
+Collect and learn: badges
 With others: friends, report, quiz, trading
 Settings and grown-ups: settings, grownups
 -->
@@ -66,6 +68,7 @@ Settings and grown-ups: settings, grownups
 <details class="jump"><summary>Jump to a part</summary><div>
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#gems">Gems</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#missions">Missions</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Collect and learn</h2><ol><li><a href="#badges">Badges</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </div></details>
@@ -152,6 +155,7 @@ Settings and grown-ups: settings, grownups
   <h2 id="quickbar">5. The quick bar and the bag</h2>
   <p>The <strong>quick bar</strong> is the row of 6 slots at the bottom. The slot you choose is the item in your hand: the pickaxe digs, a sword fights, a block builds.</p>
   <p>The <strong>bag</strong> holds everything you own. Open it, then tap an item to put it in the slot you have chosen. The <em>Recent</em> list shows the things you picked up last; tap one to put it in the quick bar. It is always at the top of the bag. On a big screen it is also at the side, as long as it does not cover a button.</p>
+  <p>The bag has two tabs. Things holds what you carry. My looks is where you change how your hero looks: tap a look to put it on, tap it again to take it off. Looks you have earned are under Earned, like the leaf hat from the tree book: it gets a new leaf at every tree badge.</p>
   <p><strong>To fill a slot quickly:</strong> press and hold the slot for a moment (with a finger or the mouse). The bag opens with that slot chosen; tap an item and it goes into the slot. A short tap only chooses the slot.</p>
   <h3>On tablets and phones</h3>
   <ul>
@@ -197,7 +201,7 @@ Settings and grown-ups: settings, grownups
   <h3 id="looks">Looks</h3>
   <p>Choose your skin, hair colour and hair style for free in My looks. Buy colours for your clothes from the Dyer at any castle. Once you have a colour, use it on anything, as often as you like.</p>
   <ul>
-    <li>Open your bag and tap My looks. Me has 8 skin tones, 8 hair colours and 4 hair styles (short, curly, long and tied up). They are always free.</li>
+    <li>Open your bag and tap the My looks tab. Me has 8 skin tones, 8 hair colours and 4 hair styles (short, curly, long and tied up). They are always free.</li>
     <li>The Dyer sells colours in five steps: Basic (15 gems), Bright (60), Shiny (250), Glow (800) and Rainbow (2,500). Own 3 colours of one step to open the next.</li>
     <li>Before you buy, Try it shows the colour on your character, turning slowly.</li>
     <li>Put your colours on your shirt, trousers, shoes and belt. Usual puts the first colour back.</li>
@@ -233,7 +237,7 @@ Settings and grown-ups: settings, grownups
   <section class="part">
   <h2 id="powers">10. Powers and levels</h2>
   <p>Tap the Powers button at the top right to see your powers, their levels and how close each one is to the next level.</p>
-  <p>You have five powers. Each one grows when you use it, and the game tells you when one goes up a level. The Powers panel also shows your <a href="#quiz">quiz badges</a>, your name, the world code and the game version. Close it with its Close button, a tap outside it, <kbd>Esc</kbd> or the Android Back button. During play the top left of the screen shows your gems and how full your bag is.</p>
+  <p>You have five powers. Each one grows when you use it, and the game tells you when one goes up a level. The Powers panel also shows your name, the world code and the game version. Your badges are on their own page: see <a href="#badges">Badges</a>. Close it with its Close button, a tap outside it, <kbd>Esc</kbd> or the Android Back button. During play the top left of the screen shows your gems and how full your bag is.</p>
   <div class="scroll">
   <table>
     <tr><th>Power</th><th>How it grows</th><th>What it does</th></tr>
@@ -375,7 +379,7 @@ Settings and grown-ups: settings, grownups
     <li>Every castle courtyard has four vendors: the Tailor, the Dyer, the Blacksmith and the Alchemist. Walk up and tap one to see what they sell and what mission they have for you. Prices are a little different at every castle, so look around for the best one.</li>
     <li>Restore a castle: tap the Restoration board inside the gate. Give gems and blocks to mend the bridge, light the towers, open the market hall, plant the garden and raise the banners. Each step costs more than the last, and the castle changes when a step is done. With friends, everyone's gifts add up.</li>
     <li>Each project has 5 steps: 50, 150, 450, 1,350 and 4,050 gems, and 10, 20, 30, 40 and 50 of its block. Give 1, 10, 50, or all you can; giving 50 or more asks first. Gifts are spent at once and never come back.</li>
-    <li>A restored market hall (steps 3 and 5) gives merchants who stop at that castle an extra trade. Every project you helped finish adds to your Castle restorer badge in Powers, and a castle with all 25 steps done flies a golden flag, also on the map.</li>
+    <li>A restored market hall (steps 3 and 5) gives merchants who stop at that castle an extra trade. Every project you helped finish adds to your Castle restorer badge (Powers, then Badges), and a castle with all 25 steps done flies a golden flag, also on the map.</li>
     <li>With friends in a shared world, one child can give at most half of a step, so leave some for your friends! Giving needs the shared world to be reachable.</li>
   </ul>
   <h3>Merchants</h3>
@@ -426,7 +430,14 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="friends">20. Playing with friends</h2>
+  <h2 id="badges">20. Badges</h2>
+  <p>Tap Powers, then Badges, to see every badge you can earn: quiz badges, Learning with Mirelo, the Trader's collection, the tree book and Castle restorer. Each one shows how close you are to the next badge. Every badge gives gems!</p>
+  <p>Tap a star to see what it took and what it gave. A badge's gems go straight into your bag and show in My gems as "Badges". Badges you earned before version 0.6.132 gave their gems once, the first time you played this version. A set that is not open for you yet says <em>Not open yet</em>.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+  <section class="part">
+  <h2 id="friends">21. Playing with friends</h2>
   <p>The first time you play together, read the Playing together card: only play with friends and family you know, keep your world code for them, be kind, and tap Report if something looks wrong.</p>
   <p>If a grown-up has turned off playing together, the game says <em>A grown-up turned off playing together.</em> and you play in your own world.</p>
   <ol>
@@ -444,7 +455,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="report">21. Reporting and hiding</h2>
+  <h2 id="report">22. Reporting and hiding</h2>
   <p>If something looks wrong, rude or scary, you can tell us. Tap the flag on a fun fact, or open Settings in a shared world and tap Report. Choose what it is about and what is wrong. A grown-up will look at it. You can also hide a player: you will not see them for the rest of your visit. If something upset you, tell a grown-up you trust.</p>
   <ol>
     <li>In a shared world, open <em>Settings</em> and tap <em>Report something wrong</em>.</li>
@@ -457,7 +468,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="quiz">22. Quiz friends</h2>
+  <h2 id="quiz">23. Quiz friends</h2>
   <p>Now and then a friendly character walks up to you with a <strong>?</strong> over its head and waves, to ask a maths question or a word to spell. There are three: an owl, a turtle and a small robot. The first friend comes as soon as you start playing, or 20 seconds after <a href="#vital">Vital</a> has left if he came first. After you answer right, the next one comes after about a minute of moving around. If a friend leaves without a right answer, the next one comes 4 to 7 minutes later. Apart from the first one, a friend waits until no monster is close.</p>
   <ul>
     <li>The friend stops two blocks away and waits. It never opens anything by itself.</li>
@@ -467,7 +478,7 @@ Settings and grown-ups: settings, grownups
     <li><strong>Your levels.</strong> You have a Maths level and a Words level, each from 1 to 100. Answer right the first time and that level goes up. Higher levels bring bigger sums and longer words. Short words come with a picture; from 6 letters on you spell the word with no picture. A wrong answer never takes a level away.</li>
     <li>The question shows your level at the top, such as <em>Maths level 23</em>. When it rises you see <em>Level up!</em> with the new number. At the start you climb five levels at a time, until your first wrong first answer; after that, one level at a time.</li>
     <li>A right answer gives <strong>5 gems</strong>. The question stays open with two big buttons: <em>Play again</em> asks you a new question from the same friend (you can play as many as you like, with the same gems each time), and <em>Done</em> closes it, and the friend waves and leaves. <kbd>Esc</kbd> or the Android Back button also mean Done.</li>
-    <li><strong>Quiz badges.</strong> You earn a badge for your 1st, 5th, 25th, 100th and 500th right answer, maths and words together. A new badge shows with a star when you earn it. To see them, tap <a href="#powers">Powers</a>: the badges are at the top, five stars that light up as you earn them, with how many right answers you have and when the next badge comes.</li>
+    <li><strong>Quiz badges.</strong> You earn a badge for your 1st, 5th, 25th, 100th and 500th right answer, maths and words together. A new badge shows with a star when you earn it. To see them, tap Powers, then <a href="#badges">Badges</a>: five stars that light up as you earn them, with how many right answers you have and when the next badge comes. Every badge gives gems.</li>
     <li>A wrong answer takes nothing away. The button wobbles and you can try again. After two wrong tries you get help: a picture with dots for the easy maths, one wrong answer taken away for bigger sums, or the first letter put in place for a word. A right answer after a wrong try gives <strong>2 gems</strong>.</li>
     <li><strong>Help and swaps.</strong> Stuck? Tap <em>Hint</em> for a clue. You get 2 gems instead of 5 when you use one. Want a different question? Tap <em>Another question</em>. You can swap twice for each question.</li>
     <li>A hint for a word puts the next letter in its place, up to half of the letters. A hint for maths shows the same help as after two wrong tries; for the picture questions a second hint takes one wrong answer away. A hint is not a wrong answer, and your level stays where it is. A swapped question is of the same kind (maths stays maths, words stay words) and counts as neither right nor wrong. A button turns grey when it has nothing left to give.</li>
@@ -481,7 +492,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part">
-  <h2 id="trading">23. Trading posts and the Keeper's chest</h2>
+  <h2 id="trading">24. Trading posts and the Keeper's chest</h2>
   <p>Trading posts stand beside most castle roads. A few are <strong>hidden huts</strong> out in the wild land. Each post has a keeper, a notice board and the <strong>Keeper's chest</strong>. Walk up and tap the keeper. Everything is in gems or swaps: no real money.</p>
   <ul>
     <li>The first time, the keeper gives you the <strong>Smart trader lesson</strong>: three short questions about fair trades. The answer you tap turns green with a tick when it is right, or orange with a hint; then tap Next question.</li>
@@ -500,7 +511,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="settings">24. Settings, sound and quitting</h2>
+  <h2 id="settings">25. Settings, sound and quitting</h2>
   <p>The <em>Settings</em> button is at the top right. In Settings you will find:</p>
   <ul>
     <li><strong>Me</strong>, at the top: your hero's picture, your name and your user name. <em>Change my hero</em> picks a new picture. <em>Change my name</em> rolls a new name, or builds one from two word pieces (tap a first piece and a last piece). If a grown-up has turned typed names on, <em>Type my own name</em> is there too: the name waits until your grown-up says yes.</li>
@@ -523,7 +534,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part grown">
-  <h2 id="grownups">25. For grown-ups: parental controls</h2>
+  <h2 id="grownups">26. For grown-ups: parental controls</h2>
   <p>This part is for parents and guardians.</p>
   <h3>What is built in for every child</h3>
   <ul>

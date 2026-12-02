@@ -166,6 +166,13 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - Keep the marks `// ---- Real trees (0.6.131, SPEC-063) ----`, `// ---- end of real trees ----`, `// ---- Real trees on screen (0.6.131, SPEC-063) ----` and `// ---- end of real trees on screen ----` (`scripts/tests/trees.test.mjs`).
 - Presence carries the game version (`v`); a device with an older version shows "Your friends have a newer version" (`friendsNewer`).
 
+## Badges and earned looks (0.6.132, SPEC-070, SPEC-066)
+- One badge list, `BADGE_SETS` (id, levels, count, open; `counter: true` for Castle restorer). A new set is a new row there and in `BADGE_SET_TEXT`; every word of the page is in `BADGE_TEXT`. Earning a badge happens only in `badgeEarned` (Google Play achievements go there later); `badgeCheck` runs every 2 seconds of play.
+- Gems come from one ladder (`BADGE_LADDER`, the owner's `badge_g1` to `badge_g5`), once per hero, set and level, through `grantOnce` with the key `badge:<hero>:<set>:<level>`. Never pay a badge another way. Thresholds are owner settings (`badge_quiz_*`, `badge_mir_*`, `badge_trade_*`; the tree book's are `tree_b*`).
+- Earned looks: `EARNED_LOOKS` and `awardLook`; kept in `earnedLooks` (saved as `look.earned`), never in `looksOwned` (bought looks, which the Tailor's step rule counts). Earned looks are never sold, traded, dropped or kept in the Keeper's chest.
+- The bag has two tabs (`bagTab`): it always opens on Things. The Badges page is a view of the Powers panel (`powersView`).
+- Keep the marks `// ---- Badges (0.6.132, SPEC-070) ----`, `// ---- end of badges ----`, `// ---- Earned looks (0.6.132, SPEC-066) ----` and `// ---- end of earned looks ----`.
+
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.
 

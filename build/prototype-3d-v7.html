@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.131 (3D)</title>
+<title>Adventurers of Drenerics v0.6.132 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -2444,7 +2444,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -2499,6 +2499,116 @@ function setQuizBadges(v) {
   try { localStorage.setItem('kidsgame.quizBadges', JSON.stringify(quizBadges)); } catch (e) {}
   return true;
 }
+// ---- Badges (0.6.132, SPEC-070) ----
+// One badge list for the whole game. A set has an id, its levels (each a threshold and a name, and for the tree book an
+// item), what it counts, and whether it is open for this child; any feature adds a set here and it shows on the Badges page
+// with nothing else built. Every set pays gems from one ladder (the owner's Badges card: 25, 75, 250, 800, 2,500), once for
+// each hero, set and level, through the gem ledger with a one-time key (the catch-up for badges earned before this version
+// uses the same keys, so nothing pays twice). Castle restorer is a count and gives no gems. Earning a badge is one event in
+// one place (badgeEarned), so Google Play achievements can be added there later. Badges are the child's own: kept with the
+// saved game, never traded or compared, no rarity shown. Every word on the page is in BADGE_TEXT.
+const BADGE_TEXT = {
+  title: 'Badges', back: 'Back to Powers', open: 'Badges', all: 'All badges earned!', closed: 'Not open yet',
+  progress: '{n} of {t} {what}. Next: {name}, {gems} gems', progressNoGems: '{n} {what}.', newBadge: 'New badge: {name}!', gave: '{gems} gems', gaveItem: '{gems} gems and {item}',
+  took: '{t} {what}', star: '{name}: {took}. {gave}.', notYet: '{name}: {took}. Not earned yet.', notYetShort: '{name}. Not earned yet.', count: '{what}: {n}',
+  catchUp: 'Your badges now give gems! You got {gems} gems for the badges you already have.', ledger: 'Badges: {name}', book: 'Open the tree book',
+};
+const BADGE_SET_TEXT = {
+  quiz: { name: 'Quiz badges', what: 'right answers', level: t => t + ' right answer' + (t === 1 ? '' : 's') },
+  mirelo: { name: 'Learning with Mirelo', what: 'puzzles solved with Mirelo', names: ['Mirelo star 1', 'Mirelo star 2', 'Mirelo star 3', 'Mirelo star 4'] },
+  trader: { name: "Trader's collection", what: 'toys', names: ['Little Trader', 'Traveller', 'Explorer', 'Master Collector'] },
+  trees: { name: 'Tree book', what: 'kinds of tree', names: ['Seedling', 'Sapling', 'Forester', 'Keeper of the Forest'] },
+  castle: { name: 'Castle restorer', what: 'Castle projects you helped finish' },
+};
+let BADGE_LADDER = [25, 75, 250, 800, 2500];   // the owner's Badges card (badge_g1 to badge_g5)
+// The sets, in the page's order. levels(): thresholds; count(): how far this child is; open(): '' or why not
+const BADGE_SETS = [
+  { id: 'quiz', levels: () => quizBadges, count: () => quizRightTotal(), open: () => quizOn },
+  { id: 'mirelo', levels: () => TEACH_BADGES, count: () => (mir && mir.teach ? mir.teach.right : 0), floor: () => (mir && mir.teach ? mir.teach.badges : 0), open: () => teachOn || !!(mir && mir.teach && mir.teach.right) },
+  { id: 'trader', levels: () => TOY_BADGES.map(([k]) => k), count: () => toysGot.size, open: () => !(parentCfg && parentCfg.trading_on === false) },
+  { id: 'trees', levels: () => TREE.book, count: () => treeBookCount(), open: () => !!treeTable, items: () => LEAF_TOPPERS.slice(1).map(l => l[0]) },
+  { id: 'castle', counter: true, count: () => restoreBadge, open: () => true },
+];
+const badgeSetOf = id => BADGE_SETS.find(s => s.id === id);
+var treeBookCount = () => 0;   // kinds of tree found (the tree book, SPEC-065)
+var openTreeBook = null;       // opens the tree book (SPEC-065)
+var badgeState = { hero: '', seen: {}, caught: false };   // this hero's id (for the one-time keys), the levels already announced, catch-up done
+const badgeNew = () => ({ hero: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), seen: {}, caught: false });
+function badgeLoad(b) {
+  badgeState = badgeNew();
+  if (b && typeof b === 'object') {
+    if (typeof b.hero === 'string' && /^[a-z0-9]{6,40}$/.test(b.hero)) badgeState.hero = b.hero;
+    if (b.seen && typeof b.seen === 'object') for (const s of BADGE_SETS) if (Number.isInteger(b.seen[s.id]) && b.seen[s.id] >= 0) badgeState.seen[s.id] = b.seen[s.id];
+    badgeState.caught = b.caught === true;
+  }
+}
+const badgeSave = () => badgeState;
+// Badges reached now (a count set: its count). Never fewer than the old saved count (Learning with Mirelo kept its own).
+function badgeLevel(s) {
+  if (s.counter) return s.count();
+  const n = s.count(), got = s.levels().filter(t => n >= t).length;
+  return Math.max(got, s.floor ? Math.min(s.levels().length, s.floor()) : 0);
+}
+const badgeName = (s, i) => { const T = BADGE_SET_TEXT[s.id]; if (s.counter) return T.name + ' (' + (i + 1) + ')'; return T.level ? T.level(s.levels()[i]) : (T.names && T.names[i]) || T.name + ' ' + (i + 1); };
+const badgeGems = (s, i) => s.counter ? 0 : (BADGE_LADDER[i] || 0);
+const badgeKey = (s, i) => 'badge:' + badgeState.hero + ':' + s.id + ':' + (i + 1);
+const fillText = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => v[k] !== undefined ? v[k] : m);
+// The one place a badge is earned: words, gems, the record (Google Play achievements can be added here later)
+function badgeEarned(s, i, quiet) {
+  const name = badgeName(s, i), gems = badgeGems(s, i);
+  if (!quiet) {
+    const line = fillText(BADGE_TEXT.newBadge, { name }) + (gems ? ' +' + gems + ' gems' : '');
+    say(line, 3500); addNote(line);
+  }
+  if (!quiet) logEvent('badge_earned', s.id + ' ' + (i + 1));   // the set and the level number only
+  if (gems && !gemKeys.includes(badgeKey(s, i))) grantOnce(badgeKey(s, i), gems, 'badges:' + s.id).then(ok => { if (ok) { renderUI(); saveGame(); } });
+  if (s.id === 'trees' && i === 0) awardLook('hat_leaf', 'trees');   // the leaf hat (SPEC-066); its leaf follows the level
+  if (s.id === 'trees') { try { applyLook(); } catch (e) {} }
+}
+// Checked every 2 seconds of play: new badges are announced and paid once; the first check after this version pays the
+// badges earned before (one line, no announcements). A threshold the owner lowers pays the badges now reached; raising one
+// takes nothing back (the stars already lit stay lit).
+let badgeT = 0;
+function badgeCheck(dt = 2) {
+  badgeT -= dt;
+  if (badgeT > 0 || activeSlot === null) return;
+  badgeT = 2;
+  let catchGems = 0, changed = false;
+  const first = !badgeState.caught;
+  for (const s of BADGE_SETS) {
+    const lv = badgeLevel(s), seen = badgeState.seen[s.id] || 0;
+    if (s.counter) { for (let i = seen; i < lv; i++) badgeEarned(s, i, first); if (lv > seen) { badgeState.seen[s.id] = lv; changed = true; } continue; }
+    if (first) for (let i = 0; i < lv; i++) if (badgeGems(s, i) && !gemKeys.includes(badgeKey(s, i))) catchGems += badgeGems(s, i);
+    for (let i = first ? 0 : seen; i < lv; i++) badgeEarned(s, i, first);
+    if (lv > seen) { badgeState.seen[s.id] = lv; changed = true; }
+  }
+  if (first) { badgeState.caught = true; changed = true; if (catchGems) { const line = fillText(BADGE_TEXT.catchUp, { gems: catchGems.toLocaleString('en-US') }); say(line, 6000); addNote(line); } }
+  if (changed) { saveGame(); if (powersOpen) renderPowers(); }
+}
+// The Badges page (in the Powers panel)
+const badgeStar = on => `<svg viewBox="0 0 24 24"><polygon points="12,1.5 15.1,8.6 22.8,9.3 17,14.4 18.7,22 12,18 5.3,22 7,14.4 1.2,9.3 8.9,8.6" fill="${on ? '#ffd54a' : '#556'}" stroke="${on ? '#b8860b' : '#889'}" stroke-width="1"/></svg>`;
+let badgeTip = '';   // the line for the star last tapped
+function badgeStarLine(s, i) {
+  const T = BADGE_SET_TEXT[s.id], t = s.levels()[i], name = badgeName(s, i), took = fillText(BADGE_TEXT.took, { t, what: T.what }), gems = badgeGems(s, i), item = s.items && s.items()[i];
+  const gave = item ? fillText(BADGE_TEXT.gaveItem, { gems, item }) : fillText(BADGE_TEXT.gave, { gems });
+  const got = Math.max(badgeLevel(s), badgeState.seen[s.id] || 0) > i;
+  if (T.level) return got ? name + '. ' + gave + '.' : fillText(BADGE_TEXT.notYetShort, { name });   // the quiz badge's name says what it took
+  return fillText(got ? BADGE_TEXT.star : BADGE_TEXT.notYet, { name, took, gave });
+}
+function badgesHtml() {
+  const rows = BADGE_SETS.map(s => {
+    const T = BADGE_SET_TEXT[s.id], why = s.open() ? '' : BADGE_TEXT.closed;
+    if (s.counter) return `<div class="pbadges" data-bset="${s.id}"><div class="pbtitle">&#127984; ${esc(T.name)}</div><div class="pbnext">${esc(fillText(BADGE_TEXT.count, { what: T.what, n: s.count() }))}</div></div>`;
+    const lv = Math.max(badgeLevel(s), badgeState.seen[s.id] || 0), L = s.levels(), n = s.count();
+    const next = lv < L.length ? fillText(BADGE_TEXT.progress, { n, t: L[lv], what: T.what, name: badgeName(s, lv), gems: badgeGems(s, lv) }) : BADGE_TEXT.all;
+    return `<div class="pbadges" data-bset="${s.id}"><div class="pbtitle">${esc(T.name)}: ${Math.min(lv, L.length)} of ${L.length}</div>` +
+      `<div class="pbrow">` + L.map((t, i) => `<div class="pb${i < lv ? '' : ' off'}" role="button" data-bstar="${s.id}:${i}" style="cursor:pointer">${badgeStar(i < lv)}${esc(String(t))}</div>`).join('') + `</div>` +
+      `<div class="pbnext">${esc(why || next)}</div>` + (s.id === 'trees' && treeTable ? `<button class="bookBtn" data-book="1" style="margin-top:6px;min-height:56px;width:100%;border:0;border-radius:999px;background:#3aa83a;color:#fff;font-weight:800;font-size:16px;cursor:pointer">${esc(BADGE_TEXT.book)}</button>` : '') + `</div>`;
+  });
+  return `<div class="pname">${esc(BADGE_TEXT.title)}</div>` + (badgeTip ? `<div id="badgeTip" class="pbnext" style="margin:0 0 8px;font-weight:700">${esc(badgeTip)}</div>` : '') + rows.join('') +
+    `<button id="badgesBack">${esc(BADGE_TEXT.back)}</button>`;
+}
+// ---- end of badges ----
 // Castle spacing X for a new world: the last value read from the server (or 500). Read again below once the game is open.
 try { const g = Number(localStorage.getItem('kidsgame.castleGap')); if (gapOk(g)) castleGapNext = g; } catch (e) {}
 if (!worldLoaded) initWorld(Math.floor(Math.random() * 999999) + 1);
@@ -3438,7 +3548,7 @@ function gain(p, n) {
 // Every change of gems goes through gemChange with a reason, so "My gems" can show where gems came from and went, and the
 // balance always equals the sum of the ledger. The save keeps the last 500 entries; older ones are folded into one total.
 // A grant from the server carries a one-time key (grantOnce): the same key is never added twice.
-const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix'];
+const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges'];
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Supporter chest',
@@ -3489,7 +3599,8 @@ async function grantOnce(key, n, reason) {
 // "My gems": the last 20 changes in words
 function gemWords(e) {
   const [part, item] = String(e[2]).split(':');
-  const what = part === 'merchant' && item ? (ITEMS[item] ? ITEMS[item].name : GEAR[item] ? GEAR[item].name : 'Merchant') : (GEM_WORDS[part] || part);
+  const what = part === 'badges' ? fillText(BADGE_TEXT.ledger, { name: (BADGE_SET_TEXT[item] || { name: 'Badges' }).name })   // "Badges: Tree book" (SPEC-070)
+    : part === 'merchant' && item ? (ITEMS[item] ? ITEMS[item].name : GEAR[item] ? GEAR[item].name : 'Merchant') : (GEM_WORDS[part] || part);
   return (e[1] > 0 ? '+' : '') + e[1] + ' ' + what;
 }
 const myGemsHtml = () => '<div class="title" style="margin-top:8px">My gems</div>' +
@@ -3607,17 +3718,26 @@ function renderHands() {
 }
 
 var myGemsOpen = false, bagMsg = '';
+// Two tabs (0.6.132, SPEC-066): Things (the bag as before) and My looks (the old fold-out, with the hero at the top and the
+// new Earned group). The bag always opens on Things.
+let bagTab = 'things';
+const bagTabsHtml = () => '<div id="bagTabs" style="display:flex;gap:8px;margin-top:8px">' + [['things', 'Things'], ['looks', 'My looks']].map(([id, label]) =>
+  `<span role="button" data-bagtab="${id}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:800;${bagTab === id ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;color:#5a3416;border:2px solid #9a6a3c'}">${label}</span>`).join('') + '</div>';
 function renderBag() {
+  if (bagTab === 'looks') {
+    bagEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b>My looks</b><span id="bagClose" style="cursor:pointer;padding:6px">Close &#10005;</span></div>` + bagTabsHtml() +
+      `<div id="looksHero" style="width:160px;height:200px;margin:6px auto 0"></div><div id="myLooks">${myLooksHtml()}</div>`;
+    lookPreview(document.getElementById('looksHero'), lookFrom(profile, myLook));
+    return;
+  }
   const ids = [...Object.keys(ITEMS).filter(id => inv[id] > 0), ...gear.map(g => g.uid)];
   bagEl.innerHTML =
     `<div style="display:flex;justify-content:space-between;align-items:center">` +
-    `<b>Bag ${invTotal()}/${invCap()}</b><span id="bagClose" style="cursor:pointer;padding:6px">Close &#10005;</span></div>` +
+    `<b>Bag ${invTotal()}/${invCap()}</b><span id="bagClose" style="cursor:pointer;padding:6px">Close &#10005;</span></div>` + bagTabsHtml() +
     `<div id="bagSlotNote" style="margin-top:8px;opacity:.85;font-size:14px">Tap an item to put it in quick bar slot ${sel + 1}.</div>` +
     `<div style="margin-top:4px;opacity:.85;font-size:14px">Bag full? Tap Drop to put one on the ground. It stays there for 5 minutes.</div>` +
     `<div id="myGemsBtn" role="button" style="margin-top:8px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px"><span class="sw" style="background-image:url(${itemIcon('gem')})"></span><b>Gems: ${inv.gem || 0}</b><span style="opacity:.8;font-size:14px;text-decoration:underline">${myGemsOpen ? 'Hide' : 'See'} my gems</span></div>` +
     (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') + myMissionsHtml() +
-    `<div id="myLooksBtn" role="button" style="margin-top:8px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px"><b>My looks</b><span style="opacity:.8;font-size:14px;text-decoration:underline">${looksOpen ? 'Hide' : 'Change how you look'}</span></div>` +
-    (looksOpen ? `<div id="myLooks">${myLooksHtml()}</div>` : '') +
     `<div class="title" style="margin-top:10px">Recent</div><div class="grid" id="bagRecent" style="margin-top:4px">` +
     (recent.filter(id => inv[id] > 0 || gearOf(id)).map(id => `<div class="row" data-item="${id}"><span class="sw" style="background-image:url(${itemIcon(id)})"></span>${labelOf(id)}</div>`).join('') ||
      '<div style="opacity:.8;font-size:14px">Nothing yet</div>') +
@@ -3640,6 +3760,7 @@ function toggleBag(force) {
   if (bagOpen !== was) sfx(bagOpen ? 'open' : 'close');
   bagEl.style.display = bagOpen ? 'block' : 'none';
   if (!bagOpen) { lastBin = null; binAsk = false; bagMsg = ''; }   // Take it back lasts until the bag is closed
+  if (bagOpen && !was) bagTab = 'things';   // the bag opens on Things (SPEC-066)
   if (bagOpen) renderBag();
   if (bagOpen !== was) tutEvent('bag', { open: bagOpen });
 }
@@ -3678,7 +3799,8 @@ bagEl.addEventListener('click', e => {
   if (e.target.closest('#binBtn')) { bagMsg = binChosen(); return renderBag(); }
   if (e.target.closest('#binBack')) { bagMsg = takeBinBack(); return renderBag(); }
   if (chooseOn) { const r = e.target.closest('[data-item]'); if (r && !e.target.closest('[data-drop],[data-use]')) { const id = r.dataset.item; if (choosable(id)) { if (chosen.has(id)) chosen.delete(id); else chosen.add(id); binAsk = false; bagMsg = ''; sfx('tap'); } return renderBag(); } }
-  if (e.target.closest('#myLooksBtn')) { looksOpen = !looksOpen; sfx('tap'); return renderBag(); }
+  const bt = e.target.closest('[data-bagtab]');
+  if (bt) { bagTab = bt.dataset.bagtab; sfx('tap'); bagEl.scrollTop = 0; return renderBag(); }   // the two tabs (SPEC-066)
   const lk = e.target.closest('[data-lk]');
   if (lk) { const [w, ...v] = lk.dataset.lk.split(':'); setLook(w, v.join(':')); return renderBag(); }   // My looks (SPEC-050 D)
   if (e.target.closest('#newGame')) {
@@ -3759,6 +3881,10 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.132', title: 'All your badges in one place, and a My looks tab', items: [
+    'New: all your badges in one place! Tap Powers, then Badges. Every badge now gives gems, and you get gems for the badges you already have.',
+    'The bag has a new My looks tab. Your leaf hat from the tree book grows a new leaf at every tree badge.',
+  ] },
   { v: '0.6.131', title: 'Real trees at their real size', items: [
     '100 kinds of real trees, each at its real size. Can you find a giant?',
     'Big trunks are solid: walk around them. Trees cannot be dug.',
@@ -4378,11 +4504,11 @@ const powersEl = document.getElementById('powers');
 let powersShown = '';
 function powersHtml() {
   const row = (k, ratio) => `<div class="prow">${LABEL[k]} Lv ${pw[k].lvl}<div class="bar"><div style="width:${Math.min(1, ratio) * 100}%;background:${BAR[k]}"></div></div></div>`;
-  return `<div class="pname">${esc(playerName)}</div>` + quizBadgesHtml() +   // badges first, so they show without scrolling (0.6.79)
+  if (powersView === 'badges') return badgesHtml();   // the Badges page (0.6.132, SPEC-070)
+  return `<div class="pname">${esc(playerName)}</div>` + `<button id="badgesBtn" style="display:block;width:100%;min-height:56px;margin:4px 0 12px;border:0;border-radius:999px;background:#3aa83a;color:#fff;font-size:18px;font-weight:800;cursor:pointer">&#11088; ${esc(BADGE_TEXT.open)}</button>` +   // the quiz stars and Castle restorer moved to the Badges page
     row('dig', pw.dig.xp / need(pw.dig.lvl)) + row('build', pw.build.xp / need(pw.build.lvl)) + row('inv', invTotal() / invCap()) +
     row('fight', pw.fight.xp / need(pw.fight.lvl)) + (skills.length ? row('magic', pw.magic.xp / need(pw.magic.lvl)) : '') +
     (missions.n ? `<div class="prow">Missions done: ${missions.n}</div>` : '') +   // SPEC-050 C
-    (restoreBadge ? `<div class="prow">&#127984; Castle restorer: ${restoreBadge}</div>` : '') +   // SPEC-050 H
     `<div class="small">World ${esc(worldId || 'alone')} &middot; v${VERSION}` + (others.size ? ' &middot; With: ' + [...others.values()].filter(o => !o.hidden).map(o => esc(o.name)).join(', ') : '') + `</div>` +
     `<button id="powersClose">Close</button>`;
 }
@@ -4394,16 +4520,25 @@ function quizBadgesHtml() {
     `<div class="pbrow">` + quizBadges.map(m => `<div class="pb${n >= m ? '' : ' off'}">${star(n >= m)}${m}</div>`).join('') + `</div>` +
     `<div class="pbnext">` + (got < quizBadges.length ? `${n} right answer${n === 1 ? '' : 's'} so far. Next badge at ${quizBadges[got]}.` : `${n} right answers. All badges earned!`) + `</div></div>`;
 }
+let powersView = 'powers';   // 'powers' or 'badges' (0.6.132)
 function renderPowers() { const h = powersHtml(); if (h !== powersShown) { powersEl.innerHTML = h; powersShown = h; } }
 function togglePowers(force) {
   const was = powersOpen;
   powersOpen = force !== undefined ? force : !powersOpen;
   if (powersOpen !== was) sfx(powersOpen ? 'open' : 'close');
   powersEl.style.display = powersOpen ? 'block' : 'none';
+  if (powersOpen && !was) { powersView = 'powers'; badgeTip = ''; }
   if (powersOpen) renderPowers();
 }
 document.getElementById('powersBtn').addEventListener('click', () => { if (powersOpen || !anyPanelOpen()) togglePowers(); });
-powersEl.addEventListener('click', e => { if (e.target.closest('#powersClose')) togglePowers(false); });
+powersEl.addEventListener('click', e => {
+  if (e.target.closest('#powersClose')) return togglePowers(false);
+  if (e.target.closest('#badgesBtn')) { powersView = 'badges'; badgeTip = ''; sfx('tap'); powersEl.scrollTop = 0; return renderPowers(); }   // SPEC-070
+  if (e.target.closest('#badgesBack')) { powersView = 'powers'; sfx('tap'); return renderPowers(); }
+  const st = e.target.closest('[data-bstar]');
+  if (st) { const [id, i] = st.dataset.bstar.split(':'); badgeTip = badgeStarLine(badgeSetOf(id), +i); sfx('tap'); return renderPowers(); }
+  if (e.target.closest('[data-book]')) { togglePowers(false); if (openTreeBook) openTreeBook(); }
+});
 // A tap outside the panel closes it; it is used up here, so it does not dig, build or fight
 addEventListener('pointerdown', e => {
   if (!powersOpen || powersEl.contains(e.target)) return;
@@ -6984,7 +7119,8 @@ const MIRELO_LESSONS = {
   ],
 };
 const MIRELO_WHY = {"count": "We count so we know exactly how many there are, without guessing.", "add": "Adding saves time: we don't have to count everything from one again.", "take": "Taking away tells us what is left, like gems after a trade.", "more": "Knowing which is the most helps us choose and share fairly.", "next": "Spotting a pattern lets us guess what is coming, in shapes and in numbers.", "skip": "Skip counting is faster than counting one by one, and it leads to times tables.", "bigger": "Comparing numbers helps us pick the larger pile or the better trade.", "missing": "Finding a missing number is how we work out what we still need.", "double": "Doubling is a quick way to add two equal amounts.", "half": "Halving lets two friends share fairly.", "times": "Multiplying is a shortcut for adding the same number again and again.", "divide": "Dividing lets us share things out equally.", "missingTimes": "It shows how multiplying and dividing undo each other.", "sequence": "Spotting the rule lets us say what comes later without counting it all.", "fraction": "Fractions let us talk about parts of a whole, like part of a cake.", "round": "Round numbers are easier to remember and to add in your head.", "twoStep": "Many real problems need more than one step, like trading twice with a merchant.", "longTimes": "Splitting big numbers turns one hard sum into two easy ones.", "brackets": "Brackets tell everyone which part to do first, so we all get the same answer.", "doubling": "Things that double grow very fast, and it is good to notice that.", "word": "Knowing how words are built helps you read and spell new ones."};
-const TEACH_MAX_REPLIES = 12, TEACH_BADGES = [5, 20, 50, 100];
+const TEACH_MAX_REPLIES = 12;
+let TEACH_BADGES = [5, 20, 50, 100];   // owner-set in the Badges card since 0.6.132 (badge_mir_1 to 4)
 const TEACH_LINES = {
   greet: 'Hello, young adventurer! I can teach you now. I am a magic helper made by a computer program, called an AI. Shall we talk about words or numbers?',
   menu: 'Shall we talk about words or numbers?',
@@ -11269,7 +11405,7 @@ function restoreStepDone(c, P, step, mine) {
     if (Math.hypot(mx - px, mz - pz) < 120) { sfx('gem'); addNote(P.done + ' (step ' + step + ' of ' + RESTORE_STEPS + ')!'); }
   }
   logEvent('castle_step', P.id + ' ' + step);
-  if (step >= RESTORE_STEPS && c && restoreMy(castleId(c), P.id).gems + restoreMy(castleId(c), P.id).blocks > 0) { restoreBadge++; addNote('New badge: Castle restorer (' + restoreBadge + ')!'); }
+  if (step >= RESTORE_STEPS && c && restoreMy(castleId(c), P.id).gems + restoreMy(castleId(c), P.id).blocks > 0) { restoreBadge++; }   // announced by the badge list (0.6.132, SPEC-070)
   worldDirty = true;
 }
 // The board inside the gate (a notice board with a hammer sign); a tower house has it just outside its door
@@ -11548,6 +11684,7 @@ function frame(now) {
   try { updateBirds(dt); } catch (e) { logError(e, 'birds'); }   // 0.6.97 (SPEC-034)
   try { updateFx(dt); } catch (e) { logError(e, 'effects'); }   // 0.6.99 (SPEC-026)
   try { updateTrees(dt); } catch (e) { logError(e, 'trees'); }   // 0.6.131 (SPEC-063)
+  try { if (!paused) badgeCheck(dt); } catch (e) { logError(e, 'badges'); }   // 0.6.132 (SPEC-070)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -11568,6 +11705,7 @@ if (saved) {
   sellLoad(saved.sold);
   missionLoad(saved.ms);
   lookLoad(saved.look);
+  badgeLoad(saved.badges);   // 0.6.132 (SPEC-070)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
   tradeLoad(saved.tr);
@@ -11648,7 +11786,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.131';
+const VERSION = '0.6.132';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11667,15 +11805,7 @@ fetch(SB_URL + '/rest/v1/game_settings?key=eq.castle_gap&select=value', { header
     if (worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2 && castleGap !== g) initWorld(seed, gen, g);
   })
   .catch(() => {});
-// Quiz badge milestones set by the owner in the admin page (0.6.78): only the five settings are asked for, nothing is sent
-fetch(SB_URL + '/rest/v1/game_settings?key=like.quiz_m*&select=key,value', { headers: { apikey: SB_KEY } })
-  .then(r => r.ok ? r.json() : null)
-  .then(rows => {
-    if (!Array.isArray(rows)) return;
-    const v = [1, 2, 3, 4, 5].map(i => { const row = rows.find(x => x && x.key === 'quiz_m' + i); return row ? row.value : null; });
-    setQuizBadges(v);
-  })
-  .catch(() => {});
+// Quiz badge milestones (0.6.78) moved to the owner's Badges card in 0.6.132 (SPEC-070): market_settings badge_quiz_1 to 5
 // The owner's settings for merchants, their guards and the carts on screen (0.6.81, SPEC-020, SPEC-021, SPEC-023):
 // read when the game opens and kept on this device; without the internet the last values (or the starting ones) are used.
 // Only the settings are asked for: nothing about the player is sent.
@@ -11911,6 +12041,12 @@ const MARKET_SETTINGS = [
   ['tree_mpb', 'trees', 1, 0.25, 2, true], ['tree_young', 'trees', 30, 0, 100], ['tree_grown', 'trees', 55, 0, 100], ['tree_full', 'trees', 15, 0, 100], ['tree_autumn', 'trees', 15, 0, 100],
   ['tree_forest', 'trees', 1, 0, 10, true], ['tree_taiga', 'trees', 1, 0, 10, true], ['tree_grass', 'trees', 0.3, 0, 10, true], ['tree_cold', 'trees', 0.2, 0, 10, true],
   ['tree_common', 'trees', 70, 0, 100], ['tree_uncommon', 'trees', 25, 0, 100], ['tree_rare', 'trees', 5, 0, 100],
+  // 0.6.132 (SPEC-070): the Badges card. One gem ladder for every set (level 1 to 5) and the thresholds of the quiz badges,
+  // Learning with Mirelo and the Trader's collection. 0.6.134 (SPEC-065) adds the tree book's thresholds to the Trees card.
+  ['badge_g1', 'badges', 25, 0, 100000], ['badge_g2', 'badges', 75, 0, 100000], ['badge_g3', 'badges', 250, 0, 100000], ['badge_g4', 'badges', 800, 0, 100000], ['badge_g5', 'badges', 2500, 0, 100000],
+  ['badge_quiz_1', 'badges', 1, 1, 100000], ['badge_quiz_2', 'badges', 5, 1, 100000], ['badge_quiz_3', 'badges', 25, 1, 100000], ['badge_quiz_4', 'badges', 100, 1, 100000], ['badge_quiz_5', 'badges', 500, 1, 100000],
+  ['badge_mir_1', 'badges', 5, 1, 10000], ['badge_mir_2', 'badges', 20, 1, 10000], ['badge_mir_3', 'badges', 50, 1, 10000], ['badge_mir_4', 'badges', 100, 1, 10000],
+  ['badge_trade_1', 'badges', 1, 1, 12], ['badge_trade_2', 'badges', 4, 1, 12], ['badge_trade_3', 'badges', 8, 1, 12], ['badge_trade_4', 'badges', 12, 1, 12],
 ];
 const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
 let STORY_ON = true;   // off: no welcome, no story, no start-menu offer and no arrival cards (the hero maker lines still show)
@@ -11942,7 +12078,17 @@ function applyMarket(v) {
   SELL_STEP = v.sell_step; SELL_FACTORS[1] = v.sell_f2; SELL_FACTORS[2] = v.sell_f3; SELL_FACTORS[3] = v.sell_f4;
   STORY_ON = v.story_on !== 0;
   setTreeSettings(v);   // 0.6.131 (SPEC-063)
+  setBadgeSettings(v);  // 0.6.132 (SPEC-070)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
+}
+// The Badges card (SPEC-070): thresholds that do not go up one after another are not used (the starting ones are)
+function setBadgeSettings(v) {
+  const up = a => a.every((x, i) => Number.isInteger(x) && (i === 0 || x > a[i - 1]));
+  BADGE_LADDER = [1, 2, 3, 4, 5].map(i => v['badge_g' + i]);
+  const q = [1, 2, 3, 4, 5].map(i => v['badge_quiz_' + i]); setQuizBadges(up(q) ? q : QUIZ_BADGES_DEFAULT.slice());
+  const m = [1, 2, 3, 4].map(i => v['badge_mir_' + i]); TEACH_BADGES = up(m) ? m : [5, 20, 50, 100];
+  const t = [1, 2, 3, 4].map(i => v['badge_trade_' + i]), names = ['Little Trader', 'Traveller', 'Explorer', 'Master Collector'];
+  TOY_BADGES = (up(t) ? t : [1, 4, 8, 12]).map((k, i) => [k, names[i]]);
 }
 const MARKET_KEY = 'kidsgame.marketSettings';
 function loadMarket() {
@@ -12571,6 +12717,7 @@ function lookFrom(profileLike, L) {
   for (const p of LOOK_PARTS) { const d = L.wear && L.wear[p]; if (DYES[d]) { out[p] = DYES[d].c; out.kinds[p] = DYES[d].step; } }
   for (const k of TAILOR_KINDS) { const id = L.wear && L.wear[k]; if (TAILOR_ITEMS[id] && TAILOR_ITEMS[id].kind === k) out[k] = id; }   // looks from the Tailor (part G)
   for (const k of ['capeC', 'hatC']) if (L.wear && DYES[L.wear[k]]) out[k] = L.wear[k];
+  if (out.hat === 'hat_leaf') { out.hatC = ''; out.leafLv = L.wear && Number.isInteger(L.wear.leafLv) ? L.wear.leafLv : leafLevel(); }   // its own colours, its own leaf (SPEC-066)
   return out;
 }
 // The first change starts from what the child looks like now
@@ -12614,12 +12761,14 @@ function updateLooks() {
 }
 // For presence: [skin, hair colour, hair style, then a colour for each part ('' for the usual one)]
 const LOOK_EXTRA = ['cape', 'hat', 'pet', 'trail', 'capeC', 'hatC'];   // after the four colours (part G)
-const lookMeta = () => myLook ? [myLook.skin, myLook.hairC, HAIR_STYLES.indexOf(myLook.hairS), ...LOOK_PARTS.map(p => (myLook.wear && myLook.wear[p]) || ''), ...LOOK_EXTRA.map(k => (myLook.wear && myLook.wear[k]) || '')] : null;
+const lookMeta = () => myLook ? [myLook.skin, myLook.hairC, HAIR_STYLES.indexOf(myLook.hairS), ...LOOK_PARTS.map(p => (myLook.wear && myLook.wear[p]) || ''), ...LOOK_EXTRA.map(k => k === 'hat' && myLook.wear && myLook.wear.hat === 'hat_leaf' ? 'hat_leaf' + leafLevel() : (myLook.wear && myLook.wear[k]) || '')] : null;   // the leaf hat carries its leaf (SPEC-066)
 function lookFromMeta(lk) {
   if (!Array.isArray(lk) || lk.length < 3) return null;
   const n = (v, max) => Number.isInteger(v) && v >= 0 && v < max ? v : 0;
   const wear = Object.fromEntries(LOOK_PARTS.map((p, i) => [p, DYES[lk[3 + i]] ? lk[3 + i] : '']));
   LOOK_EXTRA.forEach((k, i) => { const v = lk[7 + i]; wear[k] = (k.endsWith('C') ? DYES[v] : TAILOR_ITEMS[v] && TAILOR_ITEMS[v].kind === k) ? v : ''; });
+  const leaf = /^hat_leaf([0-4])$/.exec(lk[8] || '');   // a friend's leaf hat and its leaf (SPEC-066)
+  if (leaf) { wear.hat = 'hat_leaf'; wear.leafLv = +leaf[1]; }
   return { skin: n(lk[0], SKIN_TONES.length), hairC: n(lk[1], HAIR_COLORS.length), hairS: HAIR_STYLES[n(lk[2], 4)], wear };
 }
 function setLook(what, value) {
@@ -12628,7 +12777,7 @@ function setLook(what, value) {
   else if (what === 'hairC' && HAIR_COLORS[+value] !== undefined) myLook.hairC = +value;
   else if (what === 'hairS' && HAIR_STYLES.includes(value)) myLook.hairS = value;
   else if (LOOK_PARTS.includes(what) && (value === '' || dyesOwned.has(value))) myLook.wear[what] = value;
-  else if (TAILOR_KINDS.includes(what) && (value === '' || (looksOwned.has(value) && TAILOR_ITEMS[value].kind === what))) myLook.wear[what] = value;
+  else if (TAILOR_KINDS.includes(what) && (value === '' || (ownsLook(value) && TAILOR_ITEMS[value].kind === what))) myLook.wear[what] = value;   // bought or earned (SPEC-066)
   else if ((what === 'capeC' || what === 'hatC') && (value === '' || dyesOwned.has(value))) myLook.wear[what] = value;
   else return false;
   applyLook(); sfx('tap'); saveGame();
@@ -12659,6 +12808,15 @@ function myLooksHtml() {
     h += `<div style="font-size:14px;opacity:.85">${TAILOR_KIND_NAMES[k]}</div>` + btn('None', !on, k + ':') + mine.map(id => btn(esc(TAILOR_ITEMS[id].name), on === id, k + ':' + id)).join('');
   }
   if (!looksOwned.size) h += '<div style="font-size:14px;opacity:.85">Buy capes, hats, pets and sparkle trails from the Tailor at any castle.</div>';
+  // Earned (SPEC-066): one tap puts a look on, a tap on it again (or on None) takes it off; not earned yet: grey, with how
+  h += '<div class="title" style="margin-top:8px">Earned</div>';
+  for (const [id, , how] of EARNED_LOOKS) {
+    const it = TAILOR_ITEMS[id], got = earnedLooks.has(id), on = L.wear && L.wear[it.kind] === id;
+    const line = id === 'hat_leaf' && got ? leafHatLine() : got ? '' : how();
+    h += `<div class="earnedRow" data-earned="${id}" style="display:flex;align-items:center;gap:8px;margin:4px 0;${got ? '' : 'opacity:.5;filter:grayscale(1)'}">` +
+      (got ? `<span role="button" data-lk="${it.kind}:${on ? '' : id}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;cursor:pointer;background:${on ? '#3b9a4a' : 'rgba(255,255,255,.12)'}">${esc(it.name)}${on ? ' (on)' : ''}</span>` : `<b>${esc(it.name)}</b>`) +
+      `<span style="font-size:14px">${esc(line)}</span></div>`;
+  }
   return h;
 }
 // The Dyer's shop: every colour by step, a locked step greyed with its price and what opens it
@@ -12713,13 +12871,14 @@ function lookPreview(el, look) {
     turn();
   } catch (e) { el.textContent = ''; }
 }
-const lookSave = () => ({ me: myLook, dyes: [...dyesOwned], owned: [...looksOwned] });
+const lookSave = () => ({ me: myLook, dyes: [...dyesOwned], owned: [...looksOwned], earned: [...earnedLooks] });
 function lookLoad(g) {
-  myLook = null; dyesOwned = new Set(); looksOwned = new Set();
+  myLook = null; dyesOwned = new Set(); looksOwned = new Set(); earnedLooks = new Map();
   if (!g || typeof g !== 'object') return;
   dyesOwned = new Set(Array.isArray(g.dyes) ? g.dyes.filter(d => DYES[d]) : []);
-  looksOwned = new Set(Array.isArray(g.owned) ? g.owned.filter(d => TAILOR_ITEMS[d]) : []);
-  const own = v => dyesOwned.has(v) || looksOwned.has(v) ? v : '';
+  looksOwned = new Set(Array.isArray(g.owned) ? g.owned.filter(d => TAILOR_ITEMS[d] && !TAILOR_ITEMS[d].earned) : []);
+  if (Array.isArray(g.earned)) for (const r of g.earned) if (Array.isArray(r) && TAILOR_ITEMS[r[0]] && TAILOR_ITEMS[r[0]].earned) earnedLooks.set(r[0], String(r[1] || ''));   // SPEC-066
+  const own = v => dyesOwned.has(v) || ownsLook(v) ? v : '';
   if (g.me && typeof g.me === 'object') myLook = lookFromMeta([g.me.skin, g.me.hairC, HAIR_STYLES.indexOf(g.me.hairS), ...LOOK_PARTS.map(p => own(g.me.wear && g.me.wear[p])), ...LOOK_EXTRA.map(k => own(g.me.wear && g.me.wear[k]))]);
 }
 
@@ -12759,6 +12918,32 @@ for (const k of TAILOR_KINDS) TAILOR_STEPS.forEach((st, si) => TAILOR_CHOICES[k]
 TAILOR_ITEMS.pet_dragon = { kind: 'pet', step: 5, c: 0x7ac8a0, x: 'dragon', name: 'Baby dragon' };
 TAILOR_ITEMS.pet_elephant = { kind: 'pet', step: 3, c: 0x9aa3ad, x: 'elephant', name: 'Baby elephant', toy: true };   // keeper toys (0.6.121, SPEC-051 D): never sold
 TAILOR_ITEMS.pet_bear = { kind: 'pet', step: 3, c: 0x8a5a3a, x: 'bear', name: 'Bear cub', toy: true };
+// ---- Earned looks (0.6.132, SPEC-066) ----
+// Looks a child earns, never buys: one list any feature awards into (awardLook), with how each was earned. Earned looks use
+// the slots that exist (hat, cape, pet, trail), are kept with the saved game beside the bought looks, and are never sold,
+// traded, dropped or put in the Keeper's chest (they are not things in the bag). An earned look is not a Tailor step: the
+// Tailor's "get a Plain hat first" rule counts bought looks only. The first is the leaf hat of the tree book: one hat whose
+// leaf on top follows the tree badge level (birch, oak, red maple, then a sprig of golden larch). Dyes do not change it.
+TAILOR_ITEMS.hat_leaf = { kind: 'hat', step: 0, c: 0x8a6a3a, x: 'leaf', name: 'Leaf hat', earned: true };
+const EARNED_LOOKS = [   // [look, how it is earned (a book's id), the words for how to earn it]
+  ['hat_leaf', 'trees', () => 'Find ' + TREE.book[0] + ' kinds of tree'],
+];
+const LEAF_TOPPERS = [null, ['a birch leaf', 'birch'], ['an oak leaf', 'oak'], ['a red maple leaf', 'red maple'], ['a sprig of golden larch', 'golden larch']];
+var earnedLooks = new Map();   // look -> how it was earned ('trees', ...)
+var leafLevel = () => 0;       // the tree badges earned (set by the tree book, SPEC-065): the leaf on the leaf hat
+const ownsLook = id => looksOwned.has(id) || earnedLooks.has(id);
+function awardLook(id, how) {
+  if (!TAILOR_ITEMS[id] || !TAILOR_ITEMS[id].earned || earnedLooks.has(id)) return false;
+  earnedLooks.set(id, String(how || ''));
+  logEvent('look_earned', id);
+  return true;
+}
+// "Now: an oak leaf. Next leaf: red maple, at 50 kinds of tree"
+function leafHatLine(lv = leafLevel()) {
+  const now = LEAF_TOPPERS[lv], next = LEAF_TOPPERS[lv + 1];
+  return (now ? 'Now: ' + now[0] + '.' : '') + (next ? (now ? ' ' : '') + 'Next leaf: ' + next[1] + ', at ' + TREE.book[lv] + ' kinds of tree' : ' Every leaf is yours!');
+}
+// ---- end of earned looks ----
 function tailorUsual(id) {
   const it = TAILOR_ITEMS[id];
   if (!it) return null;
@@ -12779,7 +12964,7 @@ var looksOwned = new Set();   // bought capes, hats, pets and trails
 let otherPetsOn = true;       // Settings: Show other players' pets and trails (this device only)
 try { otherPetsOn = localStorage.getItem('kidsgame.otherPets') !== '0'; } catch (e) {}
 function setOtherPets(on) { otherPetsOn = !!on; try { localStorage.setItem('kidsgame.otherPets', otherPetsOn ? '1' : '0'); } catch (e) {} }
-function tailorGoods(c) { return Object.keys(TAILOR_ITEMS).filter(id => !TAILOR_ITEMS[id].toy && (!(catalog && catalog.has(id)) || catalogSells(id))).map(id => { const usual = tailorUsual(id); return { id, usual, price: castlePrice(usual, c, id), name: TAILOR_ITEMS[id].name, look: true }; }); }
+function tailorGoods(c) { return Object.keys(TAILOR_ITEMS).filter(id => !TAILOR_ITEMS[id].toy && !TAILOR_ITEMS[id].earned && (!(catalog && catalog.has(id)) || catalogSells(id))).map(id => { const usual = tailorUsual(id); return { id, usual, price: castlePrice(usual, c, id), name: TAILOR_ITEMS[id].name, look: true }; }); }
 function tailorBody(goods) {
   const ask = tradePanel.ask, g = ask && goods.find(x => x.id === ask);
   if (g) return `<div class="trow" style="flex-direction:column;align-items:center"><div id="lookPrev" style="width:160px;height:200px"></div><span>${esc(g.name)}. Buy for ${g.price.toLocaleString('en-US')} gems?</span></div>` +
@@ -12828,7 +13013,8 @@ function dressAcc(root, look) {
   const head = root.getObjectByName('head');
   if (hat && head) {
     const c = DYES[look.hatC] ? DYES[look.hatC].c : hat.c, g = new THREE.Group();
-    if (hat.x === 'cap') { g.add(mk(new THREE.SphereGeometry(0.255, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0, 0)); g.add(mk(new THREE.BoxGeometry(0.3, 0.03, 0.2), c, 0, 0.01, 0.3)); }
+    if (hat.x === 'leaf') leafHatParts(g, mk, look.leafLv || 0);   // the leaf hat (SPEC-066)
+    else if (hat.x === 'cap') { g.add(mk(new THREE.SphereGeometry(0.255, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0, 0)); g.add(mk(new THREE.BoxGeometry(0.3, 0.03, 0.2), c, 0, 0.01, 0.3)); }
     else if (hat.x === 'beanie') { g.add(mk(new THREE.SphereGeometry(0.26, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), c, 0, 0, 0)); g.add(mk(new THREE.SphereGeometry(0.07, 10, 8), 0xffffff, 0, 0.27, 0)); }
     else if (hat.x === 'feather') { g.add(mk(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 20), c, 0, 0.02, 0)); g.add(mk(new THREE.CylinderGeometry(0.2, 0.24, 0.2, 16), c, 0, 0.12, 0)); const f = mk(new THREE.ConeGeometry(0.05, 0.4, 6), 0xe05a4a, 0.16, 0.3, -0.05); f.rotation.z = -0.5; g.add(f); }
     else if (hat.x === 'crown') { g.add(mk(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 16, 1, true), c, 0, 0.08, 0, { metal: true })); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.add(mk(new THREE.ConeGeometry(0.035, 0.1, 5), c, Math.cos(a) * 0.2, 0.17, Math.sin(a) * 0.2, { metal: true })); } g.add(mk(new THREE.SphereGeometry(0.03, 8, 6), 0xe05a8a, 0, 0.1, 0.2)); }
@@ -12837,6 +13023,17 @@ function dressAcc(root, look) {
     head.add(g); acc.push(g);
   }
   root.userData.acc = acc;
+}
+// The leaf hat: a woven straw hat with a band of leaves, and on top the leaf of the tree badge level (drawn in code)
+function leafHatParts(g, mk, lv) {
+  g.add(mk(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 20), 0xc8a060, 0, 0.02, 0));
+  g.add(mk(new THREE.CylinderGeometry(0.2, 0.23, 0.18, 16), 0xd8b070, 0, 0.11, 0));
+  g.add(mk(new THREE.CylinderGeometry(0.235, 0.235, 0.05, 16), 0x5a8a3a, 0, 0.06, 0));
+  const leafAt = (geo, col, x, y, z, rx, rz, sx = 1, sy = 1, sz = 1) => { const m = mk(geo, col, x, y, z); m.rotation.set(rx, 0, rz); m.scale.set(sx, sy, sz); g.add(m); return m; };
+  if (lv === 1) leafAt(new THREE.SphereGeometry(0.07, 10, 8), 0xa6c83a, 0, 0.26, 0, 0, 0.4, 1, 0.25, 1.6);   // a small birch leaf
+  else if (lv === 2) for (let i = 0; i < 3; i++) leafAt(new THREE.SphereGeometry(0.06, 10, 8), 0x3f7a2a, (i - 1) * 0.06, 0.26 + (i === 1 ? 0.04 : 0), 0, 0, (i - 1) * 0.5, 1, 0.3, 1.3);   // an oak leaf's lobes
+  else if (lv === 3) for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.55; leafAt(new THREE.ConeGeometry(0.05, 0.16, 5), 0xd23a24, Math.sin(a) * 0.06, 0.28 + Math.cos(a) * 0.05, 0, 0, -a); }   // a red maple leaf's five points
+  else if (lv >= 4) for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.32; leafAt(new THREE.CylinderGeometry(0.008, 0.008, 0.2, 4), 0xe0b43a, Math.sin(a) * 0.08, 0.3, Math.cos(a) * 0.02, 0, -a); }   // a sprig of golden larch needles
 }
 // Pets: a few blocks behind their child, hopping while they walk and sitting when they stop. They walk through everything.
 const pets = new Map();   // 'me' or another player's key -> { id, group, x, y, z, ph }
@@ -12999,7 +13196,7 @@ const HUT_HINTS = { desert: 'Past the dunes, where the sand cats nap', tundra: '
   forest: 'Deep in the woods, where the moss grows thick', rainforest: 'Under the biggest leaves in the land', savanna: 'Where the grass grows taller than you', grassland: 'Far from the road, in the long grass' };
 var KEEPER_TOYS = [['kite', 'Kite that flies behind you'], ['bubbles', 'Bubble wand'], ['ball', 'Bouncy ball'], ['top', 'Spinning top'], ['boat', 'Paper boat'], ['pinwheel', 'Pinwheel'],
   ['yoyo', 'Yo-yo'], ['drum', 'Toy drum'], ['windmill', 'Little windmill'], ['glowjar', 'Glow jar'], ['elephant', 'Baby elephant'], ['bear', 'Bear cub']];
-const TOY_BADGES = [[1, 'Little Trader'], [4, 'Traveller'], [8, 'Explorer'], [12, 'Master Collector']];
+let TOY_BADGES = [[1, 'Little Trader'], [4, 'Traveller'], [8, 'Explorer'], [12, 'Master Collector']];   // thresholds owner-set in the Badges card since 0.6.132 (badge_trade_1 to 4)
 const LESSON = [
   { q: 'This cape is usually worth 75 gems. Which offer is fair?', a: ['5 gems', '70 gems', '500 gems'], right: 1, hint: 'Look for the number close to 75.', why: '70 is close to 75, so you both get about the same.' },
   { q: 'A friend wants your iron sword. It is usually worth 15 gems. What is a fair swap?', a: ['1 dirt', '10 castle stone and a few gems', 'Your whole bag'], right: 1, hint: 'A fair trade is close to the usual value.', why: 'The stone and gems are worth about 15 gems too, so you both get the same.' },
@@ -15566,6 +15763,13 @@ window.gameTest = {
   get viewMode() { return viewMode; }, setView, get pitch() { return camPitch; }, setPitch: p => { camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, p)); }, PITCH_MAX,
   get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear,
   setPos: (x, y, z) => { px = x; py = y; pz = z; vx = vy = vz = 0; },
+  // Badges (0.6.132, SPEC-070)
+  badges: { check: () => { badgeT = 0; badgeCheck(0); }, state: () => JSON.parse(JSON.stringify(badgeState)), load: b => badgeLoad(b), set: v => setBadgeSettings({ ...marketValues([]), ...v }),
+    sets: () => BADGE_SETS.map(st => ({ id: st.id, level: badgeLevel(st), open: !!st.open(), levels: st.counter ? null : st.levels().slice() })), ledger: () => gemLog.slice(-12).map(gemWords), keys: () => gemKeys.filter(k => k.startsWith('badge:')),
+    ladder: () => BADGE_LADDER.slice(), star: (id, i) => badgeStarLine(badgeSetOf(id), i), view: () => powersView, setParent: c => { parentCfg = c; } },
+  // Earned looks and the bag's tabs (0.6.132, SPEC-066)
+  earned: { award: id => awardLook(id, 'test'), setLeaf: n => { leafLevel = () => n; applyLook(); }, list: () => [...earnedLooks.keys()], line: () => leafHatLine(), hat: () => myLook && myLook.wear.hat,
+    meta: () => lookMeta(), fromMeta: lk => lookFromMeta(lk), tab: () => bagTab, goods: () => tailorGoods(null).map(g => g.id), owned: () => [...looksOwned], save: () => lookSave(), load: g => lookLoad(g) },
   // Real trees (0.6.131, SPEC-063)
   trees: { ready: () => !!treeTable, kinds: () => (treeTable || []).length, spot: (x, z) => { const t = treeSpot(x, z); return t && { no: t.kind.no, name: t.kind.name, age: t.age, h: t.h, w: t.w, solid: t.solid, two: t.two, gy: t.gy, home: t.home, x: t.x, z: t.z, live: treeLive(t) }; },
     trunk: (x, y, z) => trunkCell(x, y, z), set: v => setTreeSettings({ ...marketValues([]), ...v }), table: text => { treeTable = treeTableFrom(text); treeHomes = [...new Set((treeTable || []).map(k => k.home))]; treeCache.clear(); treeKindPick.clear(); viewReset = true; },
