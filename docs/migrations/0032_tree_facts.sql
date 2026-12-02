@@ -1,6 +1,5 @@
--- 0032: Tree facts (SPEC-064, game 0.6.134). Written 1 Dec 2026. NOT APPLIED: waits for Nick's review of the facts table
--- and of the Play AI declaration (Nick, 1 Dec 2026: "Tree facts stay off until the facts table is reviewed and the Play AI
--- declaration covers trees").
+-- 0032: Tree facts (SPEC-064, game 0.6.134). Written 1 Dec 2026. Applied 1 Dec 2026 (Nick: "in by default", tree facts on
+-- by default from game 0.6.138).
 -- What it does, in plain words:
 --   The facts pool (bird_facts) also takes facts about the 100 real trees. A tree's kind is tree_<its number in the tree
 --   table> (www/data/trees.csv), for example tree_36 for the red maple. Nothing else changes: the same five reading

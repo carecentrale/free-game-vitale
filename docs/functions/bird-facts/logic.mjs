@@ -16,7 +16,7 @@ export const KINDS = {
 // Trees (0.6.134, SPEC-064): the same pool, the same writer, the same checker and the same five versions. A tree's kind is
 // tree_<its number in the tree table> (www/data/trees.csv); its name, place and sizes come from the table row. The writer
 // is given the row and writes the fun fact only; the checker also rejects a fact with any number that differs from the row.
-// Trees are asked for only when the owner's switch is on (market_settings tree_facts = 1, the Trees card).
+// Trees are asked for only when the owner's switch is on (market_settings tree_facts, the Trees card; on when not set).
 export const isTreeKind = k => /^tree_\d{1,4}$/.test(String(k));
 const csvRows = text => {
   const rows = []; let row = [], cell = '', q = false; text = String(text || '');

@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.137">
+<meta name="guide-version" content="0.6.138">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -41,7 +41,7 @@
 <nav class="side" aria-label="Parts of the guide">
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
-<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees and the tree book</a></li></ol>
+<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees and the Ringbook</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </nav>
@@ -49,7 +49,7 @@
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.137</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.138</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -68,7 +68,7 @@ Settings and grown-ups: settings, grownups
 <details class="jump"><summary>Jump to a part</summary><div>
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
-<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees and the tree book</a></li></ol>
+<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees and the Ringbook</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </div></details>
@@ -159,7 +159,7 @@ Settings and grown-ups: settings, grownups
   <h2 id="quickbar">5. The quick bar and the bag</h2>
   <p>The <strong>quick bar</strong> is the row of 6 slots at the bottom. The slot you choose is the item in your hand: the pickaxe digs, a sword fights, a block builds.</p>
   <p>The <strong>bag</strong> holds everything you own. Open it, then tap an item to put it in the slot you have chosen. The <em>Recent</em> list shows the things you picked up last; tap one to put it in the quick bar. It is always at the top of the bag. On a big screen it is also at the side, as long as it does not cover a button.</p>
-  <p>The bag has two tabs. Things holds what you carry. My looks is where you change how your hero looks: tap a look to put it on, tap it again to take it off. Looks you have earned are under Earned, like the leaf hat from the tree book: it gets a new leaf at every tree badge.</p>
+  <p>The bag has two tabs. Things holds what you carry. My looks is where you change how your hero looks: tap a look to put it on, tap it again to take it off. Looks you have earned are under Earned, like the Greenbrim from the Ringbook: it gets a new leaf at every tree badge.</p>
   <p><strong>To fill a slot quickly:</strong> press and hold the slot for a moment (with a finger or the mouse). The bag opens with that slot chosen; tap an item and it goes into the slot. A short tap only chooses the slot.</p>
   <h3>On tablets and phones</h3>
   <ul>
@@ -475,17 +475,19 @@ Settings and grown-ups: settings, grownups
 
   <section class="part">
   <h2 id="badges">21. Badges</h2>
-  <p>Tap Powers, then Badges, to see every badge you can earn: quiz badges, Learning with Mirelo, the Trader's collection, the tree book and Castle restorer. Each one shows how close you are to the next badge. Every badge gives gems!</p>
+  <p>Tap Powers, then Badges, to see every badge you can earn: quiz badges, Learning with Mirelo, the Trader's collection, the Ringbook and Castle restorer. Each one shows how close you are to the next badge. Every badge gives gems!</p>
   <p>Tap a star to see what it took and what it gave. A badge's gems go straight into your bag and show in My gems as "Badges". Badges you earned before version 0.6.133 gave their gems once, the first time you played this version. A set that is not open for you yet says <em>Not open yet</em>.</p>
   <a class="top" href="#main">Back to top</a>
   </section>
 
 
   <section class="part">
-  <h2 id="trees">22. Trees and the tree book</h2>
+  <h2 id="trees">22. Trees and the Ringbook</h2>
   <p>Tap a tree to learn about it. The card tells you its name, how tall this one is, how tall it can grow, how wide its trunk is and how long it can live.</p>
   <p>The card also shows the tree's shape with you beside it, so you can see how big it is. Tapping a tree never digs: to dig the ground in front of a tree, tap the ground.</p>
-  <p>Every new kind of tree you tap goes into your tree book. Open it from the tree card or from Badges. Use the tabs to see the trees of each place, and the switch to see only the ones you still need to find. Five trees in each place are secret: you only see their name until you find them. Find 10, 25, 50 and all 100 kinds to earn a tree badge, gems and a new leaf on your leaf hat.</p>
+  <p>Most trees also have a fun fact on their card, written for your reading level. If a fact looks wrong, tap the little flag and a grown-up will check it.</p>
+  <p>Every tree keeps its years, one ring for each year. The Ringreaders ask every adventurer to help the dragons keep them: every new kind of tree you tap goes into your Ringbook. Open it from the tree card or from Badges. Use the tabs to see the trees of each place, and the switch to see only the ones you still need to find. Five trees in each place are secret: you only see their name until you find them.</p>
+  <p>Find 10, 25, 50 and all 100 kinds to become a Leafspotter, a Barkreader, a Ringreader and a Keeper of Years. Each badge gives gems, and a dragon drops a new leaf on your Greenbrim, the Ringreaders' green hat: a birch leaf, an oak leaf, a red maple leaf and, last of all, a golden larch leaf.</p>
   <a class="top" href="#main">Back to top</a>
   </section>
 
@@ -600,7 +602,7 @@ Settings and grown-ups: settings, grownups
     <tr><td>Power-ups</td><td>The Alchemist sells power-ups for gems (jump high, run fast, dig fast, glow in the dark). Off: nothing can be bought or used, and one in use ends</td><td>In the parent area, under Dragons: tap On or Off</td></tr>
     <tr><td>Dragons</td><td>Friendly dragons fly over the land and sometimes come down to eat a tree. Stay high keeps them in the sky; Off removes them</td><td>In the parent area, next to Learning level: tap On, Stay high or Off</td></tr>
     <tr><td>Calm motion</td><td>Calm motion: no swaying, falling leaves or effects. Plants stand still, water does not ripple and digging, landing and gems make no puff or sparkle. It is off to start</td><td>In the parent area, under Dragons: tap <em>On</em> or <em>Off</em>. It is kept in the saved game</td></tr>
-    <tr><td>Bird facts</td><td>The fun facts about birds are written by AI on our server and checked by a second AI before any child sees them. Nothing about your child is sent to the AI. Children can flag a fact that looks wrong. The game also carries a small set of facts of its own, used when none can be downloaded.</td><td>Your child taps a bird. The facts are written for your child's Words level, which you can set under Learning level</td></tr>
+    <tr><td>Bird and tree facts</td><td>The fun facts about birds and trees are written by AI on our server and checked by a second AI before any child sees them. Nothing about your child is sent to the AI. Children can flag a fact that looks wrong. The game also carries a small set of facts of its own, used when none can be downloaded.</td><td>Your child taps a bird or a tree. The facts are written for your child's Words level, which you can set under Learning level</td></tr>
     <tr><td>Names</td><td>Lets your child type their own hero name. Off to start. Every typed name waits for your yes, and is shown only to friends in shared worlds joined with a code</td><td>In the parent area, sign in, then tap <em>On</em> or <em>Off</em> under Names. A name waiting for you shows <em>Approve</em> and <em>Say no</em>; <em>Remove the typed name</em> goes back to the game-made name. The same switch is in the parent portal</td></tr>
     <tr><td>Neutral avatars</td><td>Your child picks a hero from a set of avatars and is never asked if they are a boy or a girl. You can also show avatars with a neutral body. Off to start. Turning it off never changes a hero your child already has</td><td>In the parent area or the parent portal, signed in, turn <em>Neutral avatars</em> <em>On</em>, under <em>Your child's hero</em></td></tr>
     <tr><td>Parent portal</td><td>Shows the game's stats and what has been played</td><td>Tap <em>Open parent portal</em>. A page opens and asks you to sign in with your email</td></tr>

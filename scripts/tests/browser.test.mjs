@@ -5061,7 +5061,7 @@ test('SPEC-066: the bag opens on Things; My looks holds the looks with an Earned
     });
     assert.deepEqual([b.looks, b.things, b.hero], [true, false, true]);
     assert.ok(['Me (free)', 'Clothes', 'From the Tailor', 'Earned'].every(g => b.groups.includes(g)), b.groups.join(','));
-    assert.match(b.row, /Leaf hat.*Find 10 kinds of tree/);
+    assert.match(b.row, /Greenbrim.*Find 10 kinds of tree/);
     assert.equal(b.grey, '0.5');
     // earned (the tree book does this in SPEC-065), with a Tailor hat on
     const c = await page.evaluate(() => {
@@ -5136,7 +5136,7 @@ test('SPEC-064: a tree card has the name and sizes from the table (red maple, we
       const T = window.gameTest.trees, out = {};
       out.maple = T.lines(36); out.larch = T.lines(1); out.yew = T.lines(100);
       out.ten = []; for (const no of [1, 5, 10, 20, 30, 36, 50, 70, 90, 100]) { T.card(no); const c = T.cardText(); out.ten.push(!!c && c.tree === no && /blocks tall/.test(c.text) && /Full-grown: up to \d+ metres, about \d+ of you/.test(c.text) && c.pic && c.credit); }
-      T.card(36); out.off = T.cardText();
+      T.setFacts(false); T.card(36); out.off = T.cardText();   // facts are on by default since 0.6.138: turned off here first
       T.setFacts(true);
       T.addFact(999001, 'tree_36', ['Maple leaves turn red.', 'Maple leaves can turn bright red.', 'In autumn, red maple leaves turn a bright red.', 'In autumn, the leaves of the red maple turn a bright, fiery red.', 'In autumn, red maple leaves turn brilliant scarlet before they fall.']);
       T.setBand(1); T.card(36); out.band1 = T.cardText();
@@ -5190,7 +5190,7 @@ test('SPEC-065: a new kind goes into the book once; a secret tree shows only ? a
       Bk.open(); Bk.view(); out.secretBefore = Bk.cards().find(c => c.no === 1); Bk.close();
       T.card(1); out.secretLine = T.cardText().text; out.n3 = Bk.count();
       B.check(); await wait(400);
-      out.gems = G.inv.gem - gems0; out.ledger = B.ledger().filter(l => /Tree book/.test(l)); out.leaf = Bk.leaf(); out.hat = G.earned.list(); out.card = !!document.getElementById('bookBadge');
+      out.gems = G.inv.gem - gems0; out.ledger = B.ledger().filter(l => /Ringbook/.test(l)); out.leaf = Bk.leaf(); out.hat = G.earned.list(); out.card = !!document.getElementById('bookBadge'); out.cardText = out.card ? document.getElementById('bookBadge').textContent : '';
       Bk.open(); out.secretAfter = Bk.cards().find(c => c.no === 1); out.tabs = Bk.tabs(); out.next = Bk.next();
       // the Taiga tab and Still to find
       document.querySelector('[data-btab="Taiga"]').click(); out.taiga = Bk.list().length;
@@ -5209,11 +5209,12 @@ test('SPEC-065: a new kind goes into the book once; a secret tree shows only ? a
     assert.doesNotMatch(r.second, /New tree found/); assert.equal(r.n2, 1, 'a second tap on the same kind does not count');
     assert.match(r.secretBefore.text, /^\?\s*Western larch$/m); assert.equal(r.secretBefore.pic, false, 'no drawing for a secret tree');
     assert.match(r.secretLine, /You found a secret tree! 2 of 100/);
-    assert.equal(r.gems, 25, 'Seedling pays 25 gems once'); assert.deepEqual(r.ledger, ['+25 Badges: Tree book']);
+    assert.equal(r.gems, 25, 'Leafspotter pays 25 gems once'); assert.deepEqual(r.ledger, ['+25 Badges: Ringbook']);
     assert.equal(r.leaf, 1); assert.ok(r.hat.includes('hat_leaf'), 'the leaf hat is earned'); assert.equal(r.card, true, 'the celebration card');
+    assert.match(r.cardText, /New badge: Leafspotter!.*2 kinds! You're a Leafspotter\. A birch leaf for your hat!.*A birch leaf! Birches are often the first trees to grow back\./, 'the Lore Keeper\'s lines (SUP-005)');
     assert.equal(r.secretAfter.pic, true); assert.match(r.secretAfter.text, /70 m/);
     assert.deepEqual(r.tabs, ['All (2 of 100)', 'Forest (2 of 69)', 'Taiga (0 of 15)', 'Grassland (0 of 10)', 'Cold edge (0 of 6)']);
-    assert.match(r.next, /2 of 3 kinds of tree\. Next: Sapling, 75 gems/);
+    assert.match(r.next, /2 of 3 kinds of tree\. Next: Barkreader, 75 gems/);
     assert.equal(r.taiga, 15); assert.equal(r.still, true);
     assert.equal(r.allList, 100); assert.ok(r.drawn < 100, 'only the cards on screen are drawn: ' + r.drawn);
     assert.equal(r.view.tab, 'All'); assert.ok(r.scroll > 0, 'the book reopens at the same place');
@@ -5232,3 +5233,30 @@ test('0.6.135: a saved game with a bought cape, the leaf hat and a tree book reo
     assert.deepEqual(r.save.earned, [['hat_leaf', 'trees']]); assert.deepEqual(r.book.sort((a, b) => a - b), [1, 36]);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [(() => { const g = JSON.parse(phoneGame()); g.look = { me: { skin: 1, hairC: 1, hairS: 'curly', wear: { cape: 'cape_plain_0', hat: 'hat_leaf' } }, dyes: [], owned: ['cape_plain_0'], earned: [['hat_leaf', 'trees']] }; g.book = { trees: [36, 1] }; return JSON.stringify(g); })()] }));
+
+// ---- 0.6.138: the frame rate record (Nick, 1 Dec 2026) ----
+test('0.6.138: the frame rate is sent as one gameplay record after a minute of play, then every 5 minutes, with numbers and game words only', { skip, timeout: 120000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
+    const r = await page.evaluate(() => {
+      const F = window.gameTest.frame, out = {};
+      F.reset();   // the game's own samples so far (the evaluate below runs in one go, so none come in between)
+      const before = F.events.length, sent0 = F.sent;
+      for (let i = 0; i < 29; i++) F.sample(40 + (i % 3));
+      out.early = F.events.length - before;
+      F.sample(12);
+      out.first = F.events.slice(before);
+      for (let i = 0; i < 149; i++) F.sample(50);
+      out.mid = F.events.length - before;
+      F.sample(50);
+      out.all = F.events.slice(before); out.sent = F.sent - sent0;
+      out.detail = F.detail([30, 60]);
+      return out;
+    });
+    assert.equal(r.early, 0, 'nothing before a minute of samples');
+    assert.equal(r.first.length, 1);
+    assert.match(r.first[0], /^frame_rate fps \d+ low 12 trees \d+ home (forest|taiga|grassland|cold-edge|none) tris \d+k (phone|tablet|computer) (app|web)$/);
+    assert.equal(r.mid, 1, 'the next one waits for 5 minutes of samples'); assert.equal(r.all.length, 2); assert.equal(r.sent, 2);
+    assert.match(r.detail, /^fps 45 low 30 /);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));

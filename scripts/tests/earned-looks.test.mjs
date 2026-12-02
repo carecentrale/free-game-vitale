@@ -15,7 +15,8 @@ test('one earned-looks list that any feature awards into, with how it was earned
   assert.match(block, /const EARNED_LOOKS = \[/);
   assert.match(block, /function awardLook\(id, how\)/);
   assert.match(block, /TAILOR_ITEMS\.hat_leaf = \{ kind: 'hat'.*earned: true \}/);
-  assert.match(block, /'a birch leaf'.*'an oak leaf'.*'a red maple leaf'.*'a sprig of golden larch'/);
+  assert.match(block, /'a birch leaf'.*'an oak leaf'.*'a red maple leaf'.*'a golden larch leaf'/s);
+  assert.match(game, /name: 'Greenbrim', earned: true/, 'the leaf hat is the Greenbrim (SUP-005)');
 });
 
 test('earned looks are never sold, traded, dropped or kept in the chest, and are not a Tailor step', () => {

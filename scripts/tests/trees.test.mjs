@@ -167,16 +167,17 @@ test('the tree card: numbers from the table only, lines left out when the table 
   assert.match(card, /TREE\.facts \? nextBirdFact\(kind\) : null/);
   assert.match(card, /aiFlagHtml\(f\.id\)/);
   assert.match(card, /logOnce\('animal_fact', kind \+ ' ' \+ \(f \? f\.id : 'none'\) \+ ' band' \+ birdCard\.band\)/);
-  assert.match(game, /\['tree_facts', 'trees', 0, 0, 1\]/, 'off to start');
+  assert.match(game, /\['tree_facts', 'trees', 1, 0, 1\]/, 'on by default (0.6.138)');
+  assert.match(game, /const TREE = \{ facts: true,/);
   assert.match(game, /const factKindOk = k => !!BIRD_KINDS\[k\] \|\| \/\^tree_\\d\{1,4\}\$\/\.test\(String\(k\)\)/);
   assert.doesNotMatch(card, /fetch\(|anthropic/i, 'the game never calls an AI');
 });
 
-test('the tree facts migration waits for the owner, and the facts function asks for trees only when the switch is on', () => {
+test('the tree facts migration is applied, and the facts function asks for trees unless the owner turned the switch off', () => {
   const mig = read('docs/migrations/0032_tree_facts.sql'), fn = read('docs/functions/bird-facts/index.ts'), readme = read('docs/migrations/README.md');
-  assert.match(mig, /NOT APPLIED/); assert.match(mig, /kind ~ '\^tree_\[0-9\]\{1,4\}\$'/);
-  assert.match(readme, /0032_tree_facts\.sql \| \(not applied\)/);
-  assert.match(fn, /eq\('key', 'tree_facts'\)/);
+  assert.match(mig, /Applied 1 Dec 2026/); assert.match(mig, /kind ~ '\^tree_\[0-9\]\{1,4\}\$'/);
+  assert.match(readme, /\| 34 \| 0032_tree_facts\.sql \| 0032_tree_facts \| Applied/);
+  assert.match(fn, /eq\('key', 'tree_facts'\)/); assert.match(fn, /if \(!tf \|\| Number\(tf\.value\) === 1\)/);
 });
 
 // ---- 0.6.137 (Nick's review): leafier broadleaf trees ----

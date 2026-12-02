@@ -105,7 +105,7 @@ test('the game: facts are only downloaded, all five versions, never one band; se
   assert.match(plain, /aiFlagHtml\(f\.id\)/);
   assert.doesNotMatch(plain, /paused = true|<input|<textarea/, 'the game keeps running and there is nothing to type');
   assert.match(plain, /\.bcFact\{font-size:22px/, 'at least 20 px');
-  assert.doesNotMatch(plain, /dragon/i, 'dragons are not tappable');
+  assert.doesNotMatch(plain.replace(/'(?:[^'\\\n]|\\.)*'/g, "''"), /dragon/i, 'dragons are not tappable (words a child reads, such as the Ringbook\'s lines, may name them)');
   // a press on a bird returns before digging, fighting, building or casting
   const down = game.slice(game.indexOf('pendingMerchant = merchantAt(e.clientX, e.clientY);'), game.indexOf('if (spellArmed) { pendingCast = { x: e.clientX'));
   assert.match(down, /pendingBird = birdTapAt\(e\.clientX, e\.clientY\);\s+if \(pendingBird\) return;/);
@@ -123,10 +123,10 @@ test('the admin page has the owner\'s card: every fact with its status and reaso
 
 test('the pages say it: privacy page (Anthropic, nothing about a child), terms (text written by AI), guide and release notes', () => {
   const privacy = read('www/privacy.html'), terms = read('www/terms.html'), guide = read('www/how-to-play.html'), notes = read('www/release-notes.html');
-  assert.match(privacy, /Anthropic/); assert.match(privacy, /Bird facts/);
+  assert.match(privacy, /Anthropic/); assert.match(privacy, /Bird and tree facts/);
   assert.match(terms, /Text written by AI/);
   assert.match(guide, /Tap a bird to find out a fun fact about it! Tap again for a new one: there is always more to learn\. If a fact looks wrong, tap the little flag and a grown-up will check it\./);
-  assert.match(guide, /The fun facts about birds are written by AI on our server and checked by a second AI before any child sees them\. Nothing about your child is sent to the AI\. Children can flag a fact that looks wrong\./);
+  assert.match(guide, /The fun facts about birds and trees are written by AI on our server and checked by a second AI before any child sees them\. Nothing about your child is sent to the AI\. Children can flag a fact that looks wrong\./);
   assert.match(notes, /Tap a bird to learn a fun fact about it, with new facts all the time!/);
   assert.match(read('docs/EVENTS.md'), /`animal_fact`/); assert.match(read('docs/EVENTS.md'), /`bird_facts`/);
 });

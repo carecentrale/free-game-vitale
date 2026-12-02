@@ -57,11 +57,12 @@ Deno.serve(async (req: Request) => {
     source = byCron ? 'weekly' : 'owner';
     if (!Deno.env.get('ANTHROPIC_API_KEY')) { await note(source, false, {}, 'the key ANTHROPIC_API_KEY is not set'); return json({ ok: false, error: 'no key' }); }
     const body = await req.json().catch(() => ({}));
-    // Trees (0.6.134, SPEC-064): only when the owner's switch is on (market_settings tree_facts = 1). Their names and sizes
+    // Trees (0.6.134, SPEC-064): only when the owner's switch is on (market_settings tree_facts, on when not set). Their names and sizes
     // come from the tree table on our own site; nothing else is read or sent.
     setTreeKinds({});
     const { data: tf } = await db.from('market_settings').select('value').eq('key', 'tree_facts').maybeSingle();
-    if (tf && Number(tf.value) === 1) { const r = await fetch(SITE + '/data/trees.csv'); if (r.ok) setTreeKinds(treeKindsFrom(await r.text())); }
+    // on unless the owner turned it off (on by default since 0.6.138)
+    if (!tf || Number(tf.value) === 1) { const r = await fetch(SITE + '/data/trees.csv'); if (r.ok) setTreeKinds(treeKindsFrom(await r.text())); }
     const only = typeof body.kind === 'string' && (KINDS[body.kind as keyof typeof KINDS] || isTreeKind(body.kind)) ? body.kind : null;
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     const began = Date.now();

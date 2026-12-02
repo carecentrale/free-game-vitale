@@ -44,6 +44,7 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `look_earned` | A look was earned (0.6.133, SPEC-066): the first is the leaf hat at the first tree badge | the look's game word, for example `hat_leaf` | "Gameplay records" |
 | `trunk_moved` | The character was inside a solid tree trunk (a game saved before the real trees, 0.6.132, SPEC-063) and was moved beside it. At most once in 10 minutes | `hero` | "Gameplay records" |
 | `friend_newer` | A friend in the same shared world has a newer game version, and the card suggesting an update showed (0.6.132). At most once an hour | this device's game version | "Gameplay records" |
+| `frame_rate` | While the game is played and shown, after 1 minute and then every 5 minutes (0.6.138; asked for by Nick 1 Dec 2026, to see whether the new trees slow devices down) | `fps A low L trees N home H tris Tk S P`: the average and slowest frame rate of the 2-second samples, how many real trees stand within 24 blocks, the tree home there (forest, taiga, grassland, cold-edge or none), thousands of triangles drawn, the kind of screen (phone, tablet or computer) and app or web. Numbers and game words only: no device model, no screen size | "Gameplay records" |
 | `map_opened` | The map is opened; at most once a minute (`logOnce`, 0.6.87) | `players N` | "Gameplay records" |
 | `log_opened` | The world's log is opened; at most once a minute (`logOnce`, 0.6.87) | `notes N` | "Gameplay records" |
 | `together_switch` | A grown-up signed in with Google changes Playing together in the parent area (0.6.90, SPEC-039; approved by Nick 24 Nov 2026) | `on` or `off` | "Gameplay records" |
@@ -161,7 +162,7 @@ Tables `trade_games`, `chest_lines`, `trade_keys`, `trade_listings`, `trade_offe
 | `game_settings` | Castle spacing, quiz settings, merchant prices, guards and carts, forced-update days | "World record" |
 | `market_catalog` | Read only (0.6.109, SPEC-050 part K), when the game opens and every 5 minutes: the owner's list of goods and prices. Nothing about the player is in the request | "World record" |
 | `market_settings` | Read only (0.6.118, SPEC-050 part J), when the game opens and every 5 minutes: the owner's Market prices, steps, amounts and times (key and number). Since 0.6.130 (SPEC-058) also the owner's Rate the game switches and numbers (`rate_on`, `rate_card`, `rate_opens`, `rate_days`, `rate_later`, `rate_year`). Nothing about the player is in the request | "World record" |
-| `bird_facts` | Read only (0.6.98, SPEC-037): the numbers of the approved bird facts, then the facts this device does not have yet, always all five reading versions. Nothing about the player is in the request | "Bird facts" |
+| `bird_facts` | Read only (0.6.98, SPEC-037): the numbers of the approved bird facts, then the facts this device does not have yet, always all five reading versions. Nothing about the player is in the request | "Bird and tree facts" |
 
 ## 7. Shared world live messages (not stored on our servers)
 Sent over the shared world's live connection to the other devices in that world only. Each carries the sender's visit code.
