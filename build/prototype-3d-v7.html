@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.133 (3D)</title>
+<title>Adventurers of Drenerics v0.6.134 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -2444,7 +2444,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -2563,7 +2563,7 @@ function badgeEarned(s, i, quiet) {
   if (!quiet) logEvent('badge_earned', s.id + ' ' + (i + 1));   // the set and the level number only
   if (gems && !gemKeys.includes(badgeKey(s, i))) grantOnce(badgeKey(s, i), gems, 'badges:' + s.id).then(ok => { if (ok) { renderUI(); saveGame(); } });
   if (s.id === 'trees' && i === 0) awardLook('hat_leaf', 'trees');   // the leaf hat (SPEC-066); its leaf follows the level
-  if (s.id === 'trees') { try { applyLook(); } catch (e) {} }
+  if (s.id === 'trees') { try { applyLook(); } catch (e) {} if (!quiet) bookBadgeCard(i); }   // the leaf on the hat; the celebration (SPEC-065)
 }
 // Checked every 2 seconds of play: new badges are announced and paid once; the first check after this version pays the
 // badges earned before (one line, no announcements). A threshold the owner lowers pays the badges now reached; raising one
@@ -3443,7 +3443,7 @@ bindBtn('bJ', 'J');
 // With the bag, Settings, the quit question or another panel open, the buttons do nothing.
 let powersOpen = false;
 let tradePanel = null, pendingMerchant = null;   // a merchant's open trades; the merchant a press landed on (0.6.77)
-const anyPanelOpen = () => !!teachPanel || reportOpen || !!dmd || bagOpen || settingsOpen || quitOpen || powersOpen || !!skillPanel || !!quizPanel || !!tipPanel || !!tradePanel || paused;
+const anyPanelOpen = () => !!teachPanel || bookOpen || reportOpen || !!dmd || bagOpen || settingsOpen || quitOpen || powersOpen || !!skillPanel || !!quizPanel || !!tipPanel || !!tradePanel || paused;
 // The item a hand button shows. A stack that has run out counts as empty.
 const handItem = i => { const id = qb[i], d = id ? defOf(id) : null; return d && !(ITEMS[id] && d.kind !== 'spell' && !(inv[id] > 0)) ? id : null; };
 function handTap(i) {
@@ -3881,6 +3881,9 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.134', title: 'The tree book', items: [
+    'New: the tree book! Find 100 kinds of tree to earn badges, gems and a leaf hat that grows a new leaf.',
+  ] },
   { v: '0.6.133', title: 'Tap a tree', items: [
     'Tap any tree to learn its name and its real size.',
   ] },
@@ -4488,6 +4491,7 @@ function backAction() {
   if (rateHooks.cardOpen()) { rateHooks.answer('later'); return; }   // the rating card (SPEC-058): Back and Esc mean Remind me later
   if (togetherCardOpen) return;   // the joining card (0.6.90) closes with OK only
   if (reportOpen) { openReport(false); return; }   // the report panel (0.6.91)
+  if (bookOpen) { setBookOpen(false); return; }   // the tree book (0.6.134, SPEC-065)
   if (dmd) { dmdClose(); return; }   // Delete my data (0.6.92)
   if (mapOpen) toggleMap(false);
   else if (logOpen) toggleLog(false);
@@ -5173,7 +5177,7 @@ function loadTreeTable() {
     const table = treeTableFrom(text);
     if (!table) return;
     treeTable = table;
-    treeHomes = [...new Set(table.map(k => k.home))];
+    treeHomes = [...new Set(table.map(k => k.home))].sort((a, b) => table.filter(k => k.home === b).length - table.filter(k => k.home === a).length);   // the book's tabs: the places with most kinds first
     treeCache.clear(); treeKindPick.clear();
     viewReset = true;   // draw the land again with its real trees
     trunkCheckT = 0;
@@ -11714,6 +11718,7 @@ if (saved) {
   missionLoad(saved.ms);
   lookLoad(saved.look);
   badgeLoad(saved.badges);   // 0.6.132 (SPEC-070)
+  bookLoad(saved.book);       // 0.6.134 (SPEC-065)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
   tradeLoad(saved.tr);
@@ -11794,7 +11799,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.133';
+const VERSION = '0.6.134';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12049,7 +12054,8 @@ const MARKET_SETTINGS = [
   ['tree_mpb', 'trees', 1, 0.25, 2, true], ['tree_young', 'trees', 30, 0, 100], ['tree_grown', 'trees', 55, 0, 100], ['tree_full', 'trees', 15, 0, 100], ['tree_autumn', 'trees', 15, 0, 100],
   ['tree_forest', 'trees', 1, 0, 10, true], ['tree_taiga', 'trees', 1, 0, 10, true], ['tree_grass', 'trees', 0.3, 0, 10, true], ['tree_cold', 'trees', 0.2, 0, 10, true],
   ['tree_common', 'trees', 70, 0, 100], ['tree_uncommon', 'trees', 25, 0, 100], ['tree_rare', 'trees', 5, 0, 100],
-  ['tree_facts', 'trees', 0, 0, 1],   // 0.6.133 (SPEC-064): tree fun facts on (1) or off (0); off until the owner has reviewed the facts
+  ['tree_facts', 'trees', 0, 0, 1],
+  ['tree_b1', 'trees', 10, 1, 1000], ['tree_b2', 'trees', 25, 1, 1000], ['tree_b3', 'trees', 50, 1, 1000], ['tree_b4', 'trees', 100, 1, 1000],   // 0.6.134 (SPEC-065): the tree badges (kinds found)   // 0.6.133 (SPEC-064): tree fun facts on (1) or off (0); off until the owner has reviewed the facts
   // 0.6.132 (SPEC-070): the Badges card. One gem ladder for every set (level 1 to 5) and the thresholds of the quiz badges,
   // Learning with Mirelo and the Trader's collection. 0.6.134 (SPEC-065) adds the tree book's thresholds to the Trees card.
   ['badge_g1', 'badges', 25, 0, 100000], ['badge_g2', 'badges', 75, 0, 100000], ['badge_g3', 'badges', 250, 0, 100000], ['badge_g4', 'badges', 800, 0, 100000], ['badge_g5', 'badges', 2500, 0, 100000],
@@ -14127,6 +14133,120 @@ function openTreeCard(t) {
 }
 document.head.append(Object.assign(document.createElement('style'), { textContent: '#birdCard .tcLine{font-size:18px;line-height:1.3;margin:2px 0}#birdCard .tcCredit{font-size:13px;color:#6a5f55;margin-top:8px}#birdCard .tcFound{font-size:20px;font-weight:800;color:#2f7a2f;margin:4px 40px 4px 0}#birdCard .tcBook{min-height:56px;margin:8px 0 0;padding:0 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:17px;font-weight:800;cursor:pointer}' }));
 // ---- end of tap a tree ----
+// ---- Collection books (0.6.134, SPEC-065) ----
+// One "collection book" any feature can use: a list of things to find, the place tabs, which are secret, the badge set of
+// its levels and how a card looks. Trees are the first book; birds or dragons can get one later with no new screen. The
+// book is one grid that scrolls, with tabs for the places things live (from the table: a new place is a new tab) and the
+// switch All / Found / Still to find. Only the cards on screen and one row either side are drawn. It remembers its tab,
+// switch and place until the game closes. What a child has found is kept with the saved game (each child their own book),
+// and a thing counts when its card opens, with or without a connection. Badges and gems come from the badge list
+// (SPEC-070): the tree book's set is 'trees', its thresholds the owner's Trees card (tree_b1 to tree_b4).
+const BOOK_TEXT = {
+  trees: { title: 'Trees I have found', open: 'Open my tree book', newOne: 'New tree found! {n} of {t}', secret: 'You found a secret tree! {n} of {t}', livesIn: 'Lives in: {home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },
+};
+const BOOKS = {
+  trees: { items: () => treeTable || [], id: k => k.no, place: k => k.home, places: () => treeHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'trees' },
+};
+var bookFound = { trees: new Set() };   // what this child has found, by book
+const bookSave = () => Object.fromEntries(Object.entries(bookFound).map(([b, s]) => [b, [...s]]));
+function bookLoad(g) {
+  bookFound = { trees: new Set() };
+  if (g && typeof g === 'object') for (const b of Object.keys(BOOKS)) if (Array.isArray(g[b])) bookFound[b] = new Set(g[b].filter(n => Number.isInteger(n) && n > 0 && n < 100000).slice(0, 5000));
+}
+const bookCount = b => { const ids = new Set(BOOKS[b].items().map(BOOKS[b].id)); return [...bookFound[b]].filter(n => ids.has(n)).length; };
+// A thing's card opened: it goes into the book. Returns the line for its card.
+function bookFind(b, item) {
+  const B = BOOKS[b], T = BOOK_TEXT[b], id = B.id(item), isNew = !bookFound[b].has(id);
+  if (isNew) { bookFound[b].add(id); saveGame(); badgeT = 0; }   // a badge, if one is reached, comes at once
+  const n = bookCount(b), t = B.items().length, fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k]);
+  return { line: isNew ? fill(B.secret(item) ? T.secret : T.newOne, { n, t }) : '', book: T.open, isNew };
+}
+treeFound = t => bookFind('trees', t.kind);
+treeBookCount = () => bookCount('trees');
+leafLevel = () => { const s = badgeSetOf('trees'); return Math.min(4, Math.max(badgeLevel(s), badgeState.seen.trees || 0)); };
+// The book on screen
+const bookEl = document.createElement('div');
+bookEl.id = 'bookPanel';
+bookEl.style.cssText = 'position:fixed;inset:4% max(3%,calc(50% - 360px));z-index:28;display:none;flex-direction:column;box-sizing:border-box;padding:12px 14px;border-radius:22px;background:#f6e3c6;border:5px solid #9a6a3c;color:#5a3416;box-shadow:0 6px 0 rgba(60,35,15,.45);font-family:system-ui,sans-serif';
+document.body.append(bookEl);
+const bookView = { b: 'trees', tab: 'All', show: 'all', top: 0 };   // remembered until the game closes
+let bookOpen = false;
+const BOOK_ROW_H = 150;
+function bookList() {
+  const B = BOOKS[bookView.b], f = bookFound[bookView.b];
+  return B.items().filter(k => (bookView.tab === 'All' || B.place(k) === bookView.tab) && (bookView.show === 'all' || (bookView.show === 'found') === f.has(B.id(k)))).sort(B.order);
+}
+const bookCols = () => innerWidth < 600 ? 3 : 5;
+function bookHtml() {
+  const b = bookView.b, B = BOOKS[b], T = BOOK_TEXT[b], set = badgeSetOf(B.set), items = B.items(), f = bookFound[b];
+  const tabs = ['All', ...B.places()].map(p => { const all = items.filter(k => p === 'All' || B.place(k) === p); const got = all.filter(k => f.has(B.id(k))).length;
+    return `<span role="button" data-btab="${esc(p)}" style="flex:none;display:inline-flex;align-items:center;min-height:56px;padding:0 14px;border-radius:999px;cursor:pointer;font-weight:800;${p === bookView.tab ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(p === 'All' ? T.all : p)} (${got} of ${all.length})</span>`; }).join('');
+  const shows = [['all', T.all], ['found', T.found], ['still', T.still]].map(([v, w]) => `<span role="button" data-bshow="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:700;${v === bookView.show ? 'background:#3aa83a;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('');
+  const lv = Math.max(badgeLevel(set), badgeState.seen[set.id] || 0), L = set.levels();
+  const stars = `<div style="display:flex;gap:6px;justify-content:center">` + L.map((t, i) => `<div style="text-align:center;font-size:13px;font-weight:700;${i < lv ? '' : 'opacity:.45'}"><svg viewBox="0 0 24 24" width="36" height="36">${badgeStar(i < lv).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><div>${esc(badgeName(set, i))}</div></div>`).join('') + '</div>';
+  const next = lv < L.length ? fillText(BADGE_TEXT.progress, { n: set.count(), t: L[lv], what: BADGE_SET_TEXT[set.id].what, name: badgeName(set, lv), gems: badgeGems(set, lv) }) : BADGE_TEXT.all;
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:22px;color:#9a5a1e">${esc(T.title)}</b><span role="button" data-bclose="1" style="display:inline-flex;align-items:center;min-height:56px;padding:0 16px;border-radius:999px;cursor:pointer;background:#fff6e6;border:2px solid #9a6a3c;font-weight:800">${esc(T.close)} &#10005;</span></div>` +
+    stars + `<div id="bookNext" style="text-align:center;font-size:15px;margin:2px 0 6px">${esc(next)}</div>` +
+    `<div id="bookTabs" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px">${tabs}</div><div style="display:flex;gap:6px;margin:6px 0">${shows}</div>` +
+    `<div id="bookGrid" style="position:relative;flex:1;overflow-y:auto;min-height:120px"><div id="bookSpace" style="position:relative"></div></div>`;
+}
+// Only the rows on screen, and one either side, are drawn
+function bookDraw() {
+  const grid = bookEl.querySelector('#bookGrid'), space = bookEl.querySelector('#bookSpace');
+  if (!grid || !space) return;
+  const list = bookList(), cols = bookCols(), rows = Math.ceil(list.length / cols), B = BOOKS[bookView.b], T = BOOK_TEXT[bookView.b], f = bookFound[bookView.b];
+  space.style.height = rows * BOOK_ROW_H + 'px';
+  const r0 = Math.max(0, Math.floor(grid.scrollTop / BOOK_ROW_H) - 1), r1 = Math.min(rows, Math.ceil((grid.scrollTop + grid.clientHeight) / BOOK_ROW_H) + 1);
+  const w = 100 / cols, cards = [];
+  for (let r = r0; r < r1; r++) for (let c = 0; c < cols; c++) {
+    const k = list[r * cols + c]; if (!k) break;
+    const got = f.has(B.id(k)), hidden = !got && B.secret(k);
+    const body = hidden ? `<div style="font-size:54px;font-weight:900;line-height:80px">?</div>` : `<canvas width="96" height="80" data-bpic="${B.id(k)}" style="width:96px;height:80px;${got ? '' : 'filter:grayscale(1) brightness(1.4);opacity:.5'}"></canvas>`;
+    const sub = hidden ? '' : got ? `<div style="font-size:12px">${esc(String(k.full))} m</div>` : `<div style="font-size:12px">${fillText(T.livesIn, { home: esc(B.place(k)) })}</div>`;
+    cards.push(`<div class="bookCard" data-bcard="${B.id(k)}" style="position:absolute;left:${c * w}%;top:${r * BOOK_ROW_H}px;width:${w}%;height:${BOOK_ROW_H - 6}px;box-sizing:border-box;padding:4px;text-align:center"><div style="height:100%;border-radius:14px;background:${got ? '#ecd2ac' : '#e4dccd'};border:2px solid #d8b88a;overflow:hidden">` +
+      `${body}<div style="font-size:13px;font-weight:800;line-height:1.15;padding:0 3px">${hidden || got ? esc(k.name.charAt(0).toUpperCase() + k.name.slice(1)) : '?'}</div>${sub}</div></div>`);
+  }
+  space.innerHTML = cards.join('');
+  for (const cv of space.querySelectorAll('canvas[data-bpic]')) { const k = B.items().find(x => B.id(x) === +cv.dataset.bpic); if (k) treeCardPicture({ ...treeSized(k, 'full', 1), autumn: false }, cv); }
+  bookView.top = grid.scrollTop;
+}
+function renderBook() {
+  bookEl.innerHTML = bookHtml();
+  const grid = bookEl.querySelector('#bookGrid'), want = bookView.top;
+  bookDraw();                         // sets the grid's height first, so the old place can be scrolled to
+  grid.scrollTop = want; bookView.top = want;
+  bookDraw();
+  grid.addEventListener('scroll', bookDraw, { passive: true });
+}
+function setBookOpen(on) {
+  if (!on && bookOpen) { const g = bookEl.querySelector('#bookGrid'); if (g) bookView.top = g.scrollTop; }   // the place, read before it is hidden
+  bookOpen = !!on;
+  bookEl.style.display = bookOpen ? 'flex' : 'none';
+  if (bookOpen) { renderBook(); logOnce('book_open', bookView.b, 600000); }
+  sfx(bookOpen ? 'open' : 'close');
+}
+openTreeBook = () => { bookView.b = 'trees'; setBookOpen(true); };
+bookEl.addEventListener('click', e => {
+  if (e.target.closest('[data-bclose]')) return setBookOpen(false);
+  const t = e.target.closest('[data-btab]'); if (t) { bookView.tab = t.dataset.btab; bookView.top = 0; sfx('tap'); return renderBook(); }
+  const s = e.target.closest('[data-bshow]'); if (s) { bookView.show = s.dataset.bshow; bookView.top = 0; sfx('tap'); return renderBook(); }
+});
+addEventListener('resize', () => { if (bookOpen) bookDraw(); });
+// The celebration when a tree badge is reached: the badge, its gems and the new leaf on the leaf hat
+function bookBadgeCard(i) {
+  const set = badgeSetOf('trees'), leaf = LEAF_TOPPERS[i + 1];
+  const el = document.createElement('div');
+  el.id = 'bookBadge';
+  el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:46;width:min(340px,92vw);box-sizing:border-box;padding:14px;border-radius:20px;background:#f6e3c6;border:5px solid #9a6a3c;color:#5a3416;text-align:center;font-family:system-ui,sans-serif;box-shadow:0 6px 0 rgba(60,35,15,.45)';
+  el.innerHTML = `<svg viewBox="0 0 24 24" width="64" height="64">${badgeStar(true).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><div style="font-size:22px;font-weight:900;color:#9a5a1e">${esc(fillText(BADGE_TEXT.newBadge, { name: badgeName(set, i) }))}</div>` +
+    `<div style="font-size:17px;margin:4px 0">+${badgeGems(set, i)} gems</div>` + (leaf ? `<div style="font-size:16px">Your leaf hat has a new leaf: ${esc(leaf[0])}.</div>` : '') +
+    '<button style="margin-top:10px;min-height:56px;padding:0 26px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:18px;font-weight:800;cursor:pointer">Hooray!</button>';
+  el.querySelector('button').addEventListener('click', () => el.remove());
+  const old = document.getElementById('bookBadge'); if (old) old.remove();
+  document.body.append(el);
+  setTimeout(() => el.remove(), 9000);
+}
+// ---- end of collection books ----
 // ---- The report panel: opened from Settings in a shared world ----
 const reportEl = document.createElement('div');
 reportEl.id = 'reportPanel';
@@ -15873,6 +15993,10 @@ window.gameTest = {
     trunk: (x, y, z) => trunkCell(x, y, z), set: v => setTreeSettings({ ...marketValues([]), ...v }), table: text => { treeTable = treeTableFrom(text); treeHomes = [...new Set((treeTable || []).map(k => k.home))]; treeCache.clear(); treeKindPick.clear(); viewReset = true; },
     near: (r = 40) => { const out = []; const x0 = Math.floor(px), z0 = Math.floor(pz); for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const t = treeSpot(x0 + dx, z0 + dz); if (t && treeLive(t)) out.push({ x: t.x, z: t.z, no: t.kind.no, age: t.age, h: t.h, solid: t.solid, two: t.two, gy: t.gy, home: t.home }); } return out; },
     newer: v => friendsNewer([v]), newerShown: () => newerCard.style.display === 'block',
+    // The tree book (0.6.134, SPEC-065)
+    book: { found: () => [...bookFound.trees], count: () => bookCount('trees'), open: () => openTreeBook(), close: () => setBookOpen(false), isOpen: () => bookOpen, view: () => ({ ...bookView }), list: () => bookList().map(k => k.no),
+      cards: () => [...bookEl.querySelectorAll('.bookCard')].map(c => ({ no: +c.dataset.bcard, text: c.innerText, pic: !!c.querySelector('canvas'), grey: !!c.querySelector('canvas[style*="grayscale"]') })), tabs: () => [...bookEl.querySelectorAll('[data-btab]')].map(t => t.textContent),
+      leaf: () => leafLevel(), save: () => bookSave(), load: g => bookLoad(g), next: () => (bookEl.querySelector('#bookNext') || {}).textContent },
     // Tap a tree (0.6.133, SPEC-064)
     card: (no, age = 'grown') => { const k = (treeTable || []).find(r => r.no === no); if (!k) return false; birdCardClosed = -1e9; closeBirdCard(); birdCardClosed = -1e9; return openTreeCard({ ...treeSized(k, age, 1), x: Math.floor(px), z: Math.floor(pz), gy: Math.floor(py) - 1, home: k.home }); },
     lines: (no, age = 'full') => { const k = (treeTable || []).find(r => r.no === no); return k ? treeCardLines(treeSized(k, age, 1)) : null; },

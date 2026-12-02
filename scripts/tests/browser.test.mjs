@@ -5175,3 +5175,49 @@ test('SPEC-064: a tree card has the name and sizes from the table (red maple, we
     }
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// ---- 0.6.134 (SPEC-065): the tree book and four tree badges ----
+test('SPEC-065: a new kind goes into the book once; a secret tree shows only ? and its name until found; tabs, the switch and the place are kept; with the first threshold at 2 the Seedling badge lights, pays 25 gems once and gives the leaf hat; the second badge changes the leaf to oak', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const G = window.gameTest, T = G.trees, Bk = G.trees.book, B = G.badges, out = {}, wait = ms => new Promise(ok => setTimeout(ok, ms));
+      T.set({ tree_b1: 2, tree_b2: 3 });
+      const gems0 = G.inv.gem;
+      T.card(36); out.first = T.cardText().text; out.n1 = Bk.count();
+      T.card(36); out.second = T.cardText().text; out.n2 = Bk.count();
+      // a secret tree: western larch (Forest)
+      Bk.open(); Bk.view(); out.secretBefore = Bk.cards().find(c => c.no === 1); Bk.close();
+      T.card(1); out.secretLine = T.cardText().text; out.n3 = Bk.count();
+      B.check(); await wait(400);
+      out.gems = G.inv.gem - gems0; out.ledger = B.ledger().filter(l => /Tree book/.test(l)); out.leaf = Bk.leaf(); out.hat = G.earned.list(); out.card = !!document.getElementById('bookBadge');
+      Bk.open(); out.secretAfter = Bk.cards().find(c => c.no === 1); out.tabs = Bk.tabs(); out.next = Bk.next();
+      // the Taiga tab and Still to find
+      document.querySelector('[data-btab="Taiga"]').click(); out.taiga = Bk.list().length;
+      document.querySelector('[data-bshow="still"]').click(); out.still = Bk.cards().every(c => c.grey || /\?/.test(c.text));
+      document.querySelector('[data-btab="All"]').click(); document.querySelector('[data-bshow="all"]').click();
+      out.allList = Bk.list().length; out.drawn = Bk.cards().length;
+      const grid = document.getElementById('bookGrid'); grid.scrollTop = 900; grid.dispatchEvent(new Event('scroll')); await wait(100);
+      Bk.close(); Bk.open(); out.view = Bk.view(); out.scroll = document.getElementById('bookGrid').scrollTop;
+      Bk.close();
+      // the second badge: 3 kinds
+      T.card(10); B.check(); await wait(400); out.leaf2 = Bk.leaf(); out.meta = G.earned.meta && G.earned.meta();
+      out.save = JSON.stringify(Bk.save());
+      return out;
+    });
+    assert.match(r.first, /New tree found! 1 of 100/); assert.equal(r.n1, 1);
+    assert.doesNotMatch(r.second, /New tree found/); assert.equal(r.n2, 1, 'a second tap on the same kind does not count');
+    assert.match(r.secretBefore.text, /^\?\s*Western larch$/m); assert.equal(r.secretBefore.pic, false, 'no drawing for a secret tree');
+    assert.match(r.secretLine, /You found a secret tree! 2 of 100/);
+    assert.equal(r.gems, 25, 'Seedling pays 25 gems once'); assert.deepEqual(r.ledger, ['+25 Badges: Tree book']);
+    assert.equal(r.leaf, 1); assert.ok(r.hat.includes('hat_leaf'), 'the leaf hat is earned'); assert.equal(r.card, true, 'the celebration card');
+    assert.equal(r.secretAfter.pic, true); assert.match(r.secretAfter.text, /70 m/);
+    assert.deepEqual(r.tabs, ['All (2 of 100)', 'Forest (2 of 69)', 'Taiga (0 of 15)', 'Grassland (0 of 10)', 'Cold edge (0 of 6)']);
+    assert.match(r.next, /2 of 3 kinds of tree\. Next: Sapling, 75 gems/);
+    assert.equal(r.taiga, 15); assert.equal(r.still, true);
+    assert.equal(r.allList, 100); assert.ok(r.drawn < 100, 'only the cards on screen are drawn: ' + r.drawn);
+    assert.equal(r.view.tab, 'All'); assert.ok(r.scroll > 0, 'the book reopens at the same place');
+    assert.equal(r.leaf2, 2, 'the second badge: an oak leaf');
+    assert.deepEqual(JSON.parse(r.save).trees.sort((a, b) => a - b), [1, 10, 36]);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));

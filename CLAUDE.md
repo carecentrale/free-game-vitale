@@ -173,6 +173,11 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - The bag has two tabs (`bagTab`): it always opens on Things. The Badges page is a view of the Powers panel (`powersView`).
 - Keep the marks `// ---- Badges (0.6.132, SPEC-070) ----`, `// ---- end of badges ----`, `// ---- Earned looks (0.6.132, SPEC-066) ----` and `// ---- end of earned looks ----`.
 
+## Collection books (0.6.134, SPEC-065)
+- One collection book: `BOOKS` (items, id, place, places, secret, order, badge set) and `BOOK_TEXT`. The tree book is the first. Tabs come from the table's Home column, secret cards from its "Secret card in the book" column: never pick a tree out in code.
+- What a child found is kept with the saved game (`book`), one book per child. A thing counts when its card opens (`bookFind`). The grid draws only the rows on screen and one either side (`bookDraw`).
+- Keep the marks `// ---- Collection books (0.6.134, SPEC-065) ----` and `// ---- end of collection books ----`, and `// ---- Tap a tree (0.6.133, SPEC-064) ----` and `// ---- end of tap a tree ----`. Tree facts stay off (`tree_facts` 0) until Nick's review; migration 0032 is not applied.
+
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.
 
