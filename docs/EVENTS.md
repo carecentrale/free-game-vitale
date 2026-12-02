@@ -82,6 +82,13 @@ Since 23 Nov 2026 the "Gameplay records" row on the privacy page describes these
 | `keeper_request` | A child takes a keeper's request | `bring`, `learn` or `magic` | "Gameplay records" |
 | `toy_found` | A keeper gives a toy | The toy, for example `kite` | "Gameplay records" |
 | `post_arrow` | A child taps Show the way to a trading post on a castle board (0.6.122, SPEC-051) | `road` | "Gameplay records" |
+| `sky_ticket_earned` | A hero gets a sky ticket without buying it (0.6.140, SPEC-073) | How: `first`, `chore` or `mission` | Not yet: waits for Nick's privacy review. Sent only once the owner's switch `sky_records` (Sky travel card) is 1; until then kept in this visit only, for the tests. Fits "Gameplay records" |
+| `sky_ticket_bought` | A hero buys a sky ticket (0.6.140, SPEC-073) | `gems` (`topup` once ticket packs exist, after the purchase flow) | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
+| `sky_chart_found` | A hero finds one of Hesper's sky charts (0.6.140, SPEC-073) | How many this hero has found, for example `2` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
+| `tour_boarded` | A hero boards the Skyround at a sky harbour (0.6.140, SPEC-074) | The harbour's number in the world, for example `h1` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
+| `tour_left` | A hero leaves the Skyround (0.6.140, SPEC-074) | `stop` or `jump` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
+| `island_visited` | A hero stands on a sky island for the first time (0.6.140, SPEC-076) | The island's game word, for example `kettlecloud` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
+| `sky_challenge_done` | A hero opens a sky challenge's chest and gets gems (0.6.140, SPEC-076) | `first` or `day` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
 
 ## 2. Error reports: table `game_errors`
 | Record | When | Fields | Privacy page row |
@@ -210,6 +217,7 @@ Each device in a shared world sends this about its own player twice a second to 
 | `cl` | The hero's class (wizard, warrior or rogue) and its clothes shade as a number from 0 to 2, so friends see the same clothes colour (0.6.131) | "Your character in a shared world" |
 | `lk` | This child's looks once changed in My looks (0.6.115, SPEC-050 part D): skin tone, hair colour and style as numbers, the colour name on each clothing part, and (0.6.116, part G) the cape, hat, pet and sparkle trail worn and the cape's and hat's colours | "Your character in a shared world" |
 | `v` | The game version of this device (0.6.132), so a device with an older version can suggest updating. A version number only | "Your character in a shared world" |
+| `air` | Only while this hero rides the Skyround (0.6.140, SPEC-074): the airship's number (0 to 7) and the spot on its deck (two numbers), so friends see them on the same airship. Nothing else | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device
 | Record | What | Privacy page row |

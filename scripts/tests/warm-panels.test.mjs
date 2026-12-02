@@ -17,6 +17,7 @@ test('gems take no room in the bag; everything else still does', () => {
   assert.equal(a.invTotal(), 9, '4 dirt + 3 stone + 2 gear; the 223 gems do not count');
   assert.equal(a.bagN('gem', 50), 0);
   assert.equal(a.bagN('dirt', 50), 50);
+  assert.equal(a.bagN('sky_ticket', 3), 0, 'sky tickets take no room (0.6.140)'); assert.equal(a.bagN('umbrella', 1), 0);
   const terms = between('function tradeTerms(o) {', '// \'\' if the trade can be made now');
   assert.match(terms, /room: bagN\(o\.get\[0\], o\.get\[1\]\) - bagN\(id, n \* sellFactor\(id\)\)/, 'selling: the gems you get take no room');
   assert.match(terms, /bagN\(id, n\)/, 'buying: the gems you pay are not room set free either');

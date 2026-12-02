@@ -195,7 +195,8 @@ test('the cards: start, Stop the help adventure? with its tick box, Shall I go a
   assert.deepEqual([C.rest.text, C.rest.big[0], C.rest.small[0], C.rest.note], ['Shall I go and rest for a while?', 'Stay with me', 'Go and rest', 'You can call Vital back in Settings.']);
   assert.deepEqual([C.offer.text, C.offer.big[0], C.offer.small[0]], ['Want to try the first adventure?', 'Yes', 'Not now']);
   assert.deepEqual([C.next.text, C.next.big[0], ...C.next.goals.map(g => g[1])], ['Here is what adventurers do:', 'OK', 'Find a castle. Follow the arrow! Castles have a market and missions.',
-    'Answer a quiz friend. A friend with a ? gives gems for a right answer.', 'Dig for gems and get stronger. The more you dig and fight, the more your powers grow.']);
+    'Answer a quiz friend. A friend with a ? gives gems for a right answer.', 'Dig for gems and get stronger. The more you dig and fight, the more your powers grow.',
+    'Visit Captain Gusterby at a Lanternmast for your free first sky ticket.']);   // SPEC-073 (0.6.140): a card goal, not a tenth step
   let h = V.vitalCardHtml('stop', {});
   assert.match(h, /role="checkbox" aria-checked="false"/); assert.match(h, /class="tsmall off" data-vc="stop" aria-disabled="true">Stop</);
   h = V.vitalCardHtml('stop', { ticked: true });

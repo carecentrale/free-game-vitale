@@ -121,7 +121,7 @@ test('the Neutral avatars row: parent area and signed-in parent portal, with the
   assert.match(admin, /<b>Your child\\'s hero<\/b>/);
   assert.match(admin, /psSel\('neutral_avatars', \[\['false', 'Off'\], \['true', 'On'\]\], S\.neutral_avatars, 'Neutral avatars: also show avatars with a neutral body when your child makes or changes their hero\.'\)/);
   assert.match(admin, /Turning it off later never changes a hero your child already has\./);
-  assert.match(admin, /neutral_avatars: false \};/, 'Off to start');
+  assert.match(admin, /neutral_avatars: false[,}]/, 'Off to start');   // sky_on and sky_gems follow it since 0.6.140
   const mig = read('docs/migrations/0030_neutral_avatars.sql');
   assert.match(mig, /alter table public\.parent_settings add column if not exists neutral_avatars boolean not null default false;/);
   assert.equal(mig.replace(/^--.*$/gm, '').trim().split(';').filter(x => x.trim()).length, 1, 'one small step, on the existing table');

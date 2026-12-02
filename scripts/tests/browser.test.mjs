@@ -2564,8 +2564,8 @@ test('first adventure: each of the nine steps is done only by doing it, never by
     assert.equal(r.card.text, 'Here is what adventurers do:');
     assert.equal(r.card.paused, true);
     assert.equal(r.card.typing, 0);
-    assert.equal(r.card.pics, 3, 'each line has its small picture');
-    assert.deepEqual(r.card.goals, ['Find a castle. Follow the arrow! Castles have a market and missions.', 'Answer a quiz friend. A friend with a ? gives gems for a right answer.', 'Dig for gems and get stronger. The more you dig and fight, the more your powers grow.']);
+    assert.equal(r.card.pics, 4, 'each line has its small picture');   // the Lanternmast goal since 0.6.140 (SPEC-073)
+    assert.deepEqual(r.card.goals, ['Find a castle. Follow the arrow! Castles have a market and missions.', 'Answer a quiz friend. A friend with a ? gives gems for a right answer.', 'Dig for gems and get stronger. The more you dig and fight, the more your powers grow.', 'Visit Captain Gusterby at a Lanternmast for your free first sky ticket.']);
     assert.deepEqual([r.end.now, r.end.adv, r.end.pal, r.end.palThere, r.end.safe, r.end.bar, r.end.gems, r.end.paused], [null, 'done', 'with', true, false, null, 6, false]);
     assert.ok(r.end.wait >= 19 && r.end.wait <= 20, 'the first quiz friend does not come 20 seconds after the end: ' + r.end.wait);
     assert.ok(r.end.goal && r.end.goal.near === 30, 'the arrow does not point to a castle');
@@ -5118,8 +5118,8 @@ test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge 
     assert.equal(r.gems2, r.gems1); assert.equal(r.gems3, r.gems1, 'never twice');
     assert.equal(r.gems4 - r.gems3, 800, 'a lowered threshold pays the 4th badge once');
     assert.equal(r.gems5, r.gems4);
-    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'castle']);
-    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'castle']);
+    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'castle', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076)
+    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'castle', 'sky']);
     assert.equal(r.star, '1 right answer. 25 gems.');
     assert.doesNotMatch(r.trader, /Not open yet/, 'trading is on to start');
     // trading switched off by a parent
@@ -5307,3 +5307,81 @@ test('0.6.139: the frame rate is sent as one gameplay record after a minute of p
     assert.match(r.detail, /^fps 45 low 30 /);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// ---- Sky travel (0.6.140, EPIC-5) ----
+test('Sky travel: the harbour panel, the free first ticket once, boarding uses one ticket and gives one umbrella, Get off at a stop, Jump off anywhere', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    const r = await page.evaluate(() => {
+      const S = window.gameTest.sky, P = S.plan(), h = P.harbours[0], out = {};
+      window.gameTest.setPos(h.land[0], h.land[1] + 0.2, h.land[2]);
+      window.gameTest.stepFrames(Array(5).fill(0.05));
+      out.harbours = P.harbours.length; out.islands = P.islands.length;
+      out.open = S.harbour(0);
+      out.noTicket = S.html().includes('Board: 1 sky ticket');
+      out.waysShown = S.html().includes('Ways to get a sky ticket');
+      S.tap('[data-sky="first"]'); out.afterFirst = S.hero().tickets;
+      out.firstGone = !S.html().includes('Your first ticket is free!');
+      out.boardShown = S.html().includes('Board: 1 sky ticket');
+      S.tap('[data-sky="board"]'); S.close();
+      const i = S.stopIndex(h.id);
+      let best = 1e12; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) best = w; }
+      S.shift(best + 1500);
+      window.gameTest.stepFrames(Array(4).fill(0.05));
+      const a = S.hero(); out.aboard = !!(a.ride && a.ride.j !== undefined); out.tickets = a.tickets; out.umbrella = a.umbrella;
+      out.hud = S.rideHud().replace(/<[^>]+>/g, ' ');
+      S.getOff(); out.offAtStop = !S.ride();
+      return out;
+    });
+    assert.ok(r.harbours >= 3 && r.islands >= 11, JSON.stringify(r));
+    assert.equal(r.open, true, JSON.stringify(r));
+    assert.equal(r.noTicket, false, 'no Board button with no ticket'); assert.equal(r.waysShown, true);
+    assert.equal(r.afterFirst, 1); assert.equal(r.firstGone, true); assert.equal(r.boardShown, true);
+    assert.equal(r.aboard, true, 'aboard the airship that tied up ' + JSON.stringify(r)); assert.equal(r.tickets, 0, 'exactly one ticket used'); assert.equal(r.umbrella, 1, 'one free umbrella');
+    assert.match(r.hud, /Get off here/); assert.match(r.hud, /Jump off/);
+    assert.equal(r.offAtStop, true, 'Get off here works while tied up at a stop');
+    // a second time: an umbrella already in the bag, so none is given; aboard and flying, Get off does nothing, Jump off opens the umbrella
+    const r2 = await page.evaluate(() => {
+      const S = window.gameTest.sky, P = S.plan(), h = P.harbours[0], out = {};
+      S.give(1); window.gameTest.setPos(h.land[0], h.land[1] + 0.2, h.land[2]);
+      S.board(); const i = S.stopIndex(h.id);
+      let best = 1e12; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) best = w; }
+      S.shift(best + 1500); window.gameTest.stepFrames(Array(4).fill(0.05));
+      out.umbrella = S.hero().umbrella;
+      S.shift(Math.round(P.legS * 1000 * 0.6)); window.gameTest.stepFrames(Array(2).fill(0.05));
+      S.getOff(); out.stillAboard = !!S.ride();
+      S.jump(); out.float = S.float(); out.umbrellaAfter = S.hero().umbrella;
+      out.seen = S.seen();
+      return out;
+    });
+    assert.equal(r2.umbrella, 1, 'never a second umbrella');
+    assert.equal(r2.stillAboard, true, 'Get off here does nothing between stops');
+    assert.equal(r2.float, 'umbrella'); assert.equal(r2.umbrellaAfter, 0, 'the umbrella is used up');
+    assert.ok(r2.seen.includes('tour_boarded h0') && r2.seen.includes('tour_left jump') && r2.seen.includes('sky_ticket_earned first'), JSON.stringify(r2.seen));
+    assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+  }));
+
+test('Sky travel: a glider opens on a fall of 30 blocks or more, not on a shorter one; a fall from an island with nothing lands with the kind gust', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    const r = await page.evaluate(() => {
+      const S = window.gameTest.sky, g = window.gameTest, out = {};
+      const fall = (h, steps = 60) => { const p0 = window.gameProbe(); g.setPos(p0.px, p0.py + h, p0.pz); let opened = null; for (let k = 0; k < steps; k++) { g.stepFrames([0.05]); opened = opened || S.float(); if (window.gameProbe().onGround && k > 2) break; } return opened; };
+      g.stepFrames(Array(20).fill(0.05));
+      S.setHero({ glider: 1 });
+      out.short = fall(20, 80); g.stepFrames(Array(10).fill(0.05));
+      out.long = fall(40, 200); g.stepFrames(Array(10).fill(0.05));
+      // an island's edge, no glider and no umbrella: the hero falls off and lands softly, with the gust line
+      S.setHero({ glider: 0 });
+      const I = S.plan().islands.find(x => x.kind === 'tour');
+      g.setPos(I.x + 0.5, I.top + 1.1, I.z + 0.5); g.stepFrames(Array(10).fill(0.05));
+      const dry = d => { const x = Math.floor(I.x + Math.cos(d) * (I.R + 4)), z = Math.floor(I.z + Math.sin(d) * (I.R + 4)); for (let y = 60; y > 0; y--) { const b = S.block(x, y, z); if (b) return b !== 5 ? [x, z] : null; } return null; };   // 5: water
+      let spot = null; for (let k = 0; k < 16 && !spot; k++) spot = dry(k / 16 * Math.PI * 2);
+      g.setPos(spot[0] + 0.5, I.top + 1.1, spot[1] + 0.5);
+      for (let k = 0; k < 300 && !(window.gameProbe().onGround && k > 5); k++) g.stepFrames([0.05]);
+      out.gust = S.gusts() > 0; out.at = [window.gameProbe().py, I.top];
+      return out;
+    });
+    assert.equal(r.short, null, 'a 20-block fall: no glider');
+    assert.equal(r.long, 'glider', 'a 40-block fall: the glider opens');
+    assert.equal(r.gust, true, 'the gust line after a fall from the sky ' + JSON.stringify(r));
+    assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+  }));

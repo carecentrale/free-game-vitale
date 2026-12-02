@@ -98,7 +98,8 @@ test('C2: no timer, countdown or notification; a taken mission never runs out an
 
 test('C4: the reward is given once on Hand over, with a one-time key, and logged in words', () => {
   assert.match(world, /grantOnce\('mission:' \+ m\.key, m\.gems, 'mission:' \+ m\.job\)/);
-  assert.match(world, /'Mission done! The ' \+ VENDOR_NAMES\[m\.job\] \+ ' gave you ' \+ m\.gems \+ ' gems\.'/);
+  assert.match(world, /'Mission done! The ' \+ VENDOR_NAMES\[m\.job\] \+ ' gave you ' \+ \(tk \? 'a sky ticket\.' : m\.gems \+ ' gems\.'\)/);
+  assert.match(world, /skyTicketOnce\('mission:' \+ m\.key, 'mission'\)/, 'a sky ticket mission (0.6.140) uses the same one-time key');
 });
 
 test('C3 riddles: the child\'s own levels, no level change, hint after 2 wrong, Another question', () => {

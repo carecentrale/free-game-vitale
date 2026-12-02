@@ -18,7 +18,7 @@ const listed = name => events.includes('`' + name + '`');
 
 // What the game sends, read from the code
 const sent = {
-  'gameplay record kinds (logEvent, logOnce)': all(/log(?:Event|Once)\('([a-z_]+)'/g),
+  'gameplay record kinds (logEvent, logOnce, skyLog)': all(/(?:log(?:Event|Once)|skyLog)\('([a-z_]+)'/g),
   'enemy debug log kinds (debugLog)': all(/debugLog\('([a-z_]+)'/g),
   'database tables': all(/sb\.from\('([a-z_]+)'\)/g).concat(all(/\/rest\/v1\/([a-z_]+)\?/g)),
   'database functions': all(/sb\.rpc\('([a-z_]+)'/g).concat(all(/tradeRpc\('([a-z_]+)'/g)),

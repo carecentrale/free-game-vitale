@@ -19,7 +19,7 @@ test('G1: Cape, Hat, Pet and Sparkle trail, Plain to Legend, 3 choices each, at 
     assert.equal(ids.length, 3, k + ' ' + st);
     for (const id of ids) assert.equal(api.tailorUsual(id), [25, 75, 250, 800, 2500][i]);
   });
-  const kind = Object.keys(api.TAILOR_ITEMS).filter(id => id.startsWith('hat_') && !api.TAILOR_ITEMS[id].earned).reduce((a, id) => a + api.tailorUsual(id), 0);   // the leaf hat is earned, never sold (0.6.133)
+  const kind = Object.keys(api.TAILOR_ITEMS).filter(id => id.startsWith('hat_') && !api.TAILOR_ITEMS[id].earned && !api.TAILOR_ITEMS[id].sky).reduce((a, id) => a + api.tailorUsual(id), 0);   // the leaf hat is earned, never sold (0.6.133); the sky goggles are sold at Ottie's workshop only (0.6.140)
   assert.equal(kind / 3, 3650, 'a whole kind, one of each step');
 });
 

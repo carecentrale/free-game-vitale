@@ -44,6 +44,8 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 33 | 0031_share_reward_1000.sql | 0031_share_reward_1000 | Applied 1 Dec 2026 at 18:38 Toronto time (live version 20261201233806; Nick: "Push db changes and to main and the build to the playstore"). Game 0.6.130, SPEC-058 version 2: the share reward's stored value went from its old starting value of 500 gems to 1,000 (it was still 500). No structure or access rule change. Checked after: share_gems reads 1000; the live list has 33 entries and matches this table. |
 | 34 | 0032_tree_facts.sql | 0032_tree_facts | Applied 1 Dec 2026 at 23:46 Toronto time (live version 20261202044644; Nick: "in by default"). Game 0.6.134 to 0.6.139, SPEC-064: the facts pool (bird_facts) also takes tree kinds (tree_1 to tree_9999). Only the kind check changed. Checked after: the new check is in place; the live list has 34 entries and matches this table. |
 
+| (35) | 0033_sky_travel.sql | (not applied) | **Waiting for Nick's privacy review** (EPIC-5, game 0.6.140): two parent switches on parent_settings (sky_on, sky_gems, both On at first) and the sky goods in the Market catalog at the Sky travel card's starting prices. Not in the live list until applied. |
+
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.

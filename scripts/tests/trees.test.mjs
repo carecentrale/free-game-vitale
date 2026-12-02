@@ -157,7 +157,7 @@ test('the credit line is in Settings credits and on the terms page, with no Natu
 
 test('trees are not blocks: they cannot be dug, and the old forest and pine trees give way to them', () => {
   assert.match(game, /if \(treeTable && \(kind === 'pine' \|\| \(kind === 'common' && BIOMES\[bi\]\.name === 'forest'\)\)\) return null;/);
-  assert.match(game, /return trunkHitBox\(x, y \+ FOOT, z, HW, HH - 2 \* FOOT\);/);   // the hero stops at the drawn trunk (0.6.136)
+  assert.match(game, /return trunkHitBox\(x, y \+ FOOT, z, HW, HH - 2 \* FOOT\)( \|\| skyMastHit\(x, y, z\))?;/);   // a Lanternmast is solid too (0.6.140)   // the hero stops at the drawn trunk (0.6.136)
   assert.ok(!/function solidMeshes\(\)[^}]*trees/.test(game), 'tree meshes are not tapped as blocks');
 });
 

@@ -156,10 +156,10 @@ test('home page pictures: WebP from the game, width, height and a description; s
 });
 
 // ---- SPEC-014: guide groups ----
-test('every part of the guide is in exactly one of the five groups, and no group is empty', () => {
+test('every part of the guide is in exactly one of the six groups, and no group is empty', () => {
   const guide = read('www/how-to-play.html');
   assert.deepEqual(guideGroupProblems(guide), []);
-  assert.deepEqual(guideGroups(guide).map(g => g.name), ['Start here', 'Things you do', 'Collect and learn', 'With others', 'Settings and grown-ups']);   // Collect and learn: 0.6.133 (Things you do was full)
+  assert.deepEqual(guideGroups(guide).map(g => g.name), ['Start here', 'Things you do', 'Collect and learn', 'Places to go', 'With others', 'Settings and grown-ups']);   // Collect and learn: 0.6.133 (Things you do was full); Places to go: 0.6.140 (SPEC-073 names the group)
   assert.ok(guideGroups(guide).every(g => g.ids.length <= 15), 'a group passed 15 parts: the PM proposes a split to the owner');
 });
 
