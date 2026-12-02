@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.131: Make your hero: an avatar picked to start, and the hero in the world matches the picture (Nick in chat, 1 Dec 2026)
+- **An avatar is picked to start**: in the start wizard's Make your hero, one of the open avatars (never a neutral one) is picked by chance, so Next works at once. Nick's son did not know what to do after tapping the buttons, because Next stayed grey until an avatar was tapped. A hero made earlier keeps its own avatar.
+- **The hero in the world matches the picture**: the body in the game had its skin and hair from the people only, and its shirt colour from the old boy or girl answer; it never followed the avatar or the class. Now it takes the picture's skin, hair colour, hair style (the nearest of the game's four) and the class's clothes colour (trousers a darker shade). The picture and the body use one helper, `heroParts`, so they cannot drift apart. Games made before classes (0.6.125) keep their old look.
+- When a hero is made or changed, the skin, hair colour and hair style are copied into the child's looks (`heroLookToBody`), so friends in a shared world see them too. Clothes the child dyed or bought stay as they were.
+- **Built differently** (for the PM): SPEC-060 said nothing is picked for the child; Nick asked for an avatar to be picked to start. It is picked by chance among the open avatars, so the start is the same for everyone. Hats, hoods and helmets in the picture are not added to the body in the game.
+- **Known gap**: friends in a shared world still see the old shirt colour (boy, girl or neither), because the class is not sent to other players. Sending it would add the class (a game word) to what each device sends: waits for Nick's decision.
+- Checked: syntax check; fast tests (two new tests in `scripts/tests/avatars.test.mjs`). Not checked: played by Nick; the long browser test run.
+
 ## 0.6.130: Rate the game, for grown-ups (SPEC-058 version 2), from the PM hand-off of 1 Dec 2026 (EPIC-2)
 - **The row**: the parent area has a heading "Help other families find the game" over Share the game and a new row Rate the game: "A rating on Google Play helps other families find the game. This opens Google Play." with the button Rate on Google Play. A tap opens the game's own page in the Play Store app.
 - **The rating card**: "Rate the game?" with Rate on Google Play, Remind me later and Never again, on top of the parent area only. It shows from the third opening of the parent area, not before 3 days after the game was first seen on the device. Remind me later brings it back at the next opening after 30 days; at most 3 times in any 365 days; Never again and Rate on Google Play end it for good. A tap outside the card, Esc, the Android Back button and closing the parent area count as Remind me later.

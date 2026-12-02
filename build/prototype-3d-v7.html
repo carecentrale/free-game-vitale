@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.130 (3D)</title>
+<title>Adventurers of Drenerics v0.6.131 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -3525,6 +3525,10 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.131', title: 'Your hero looks like your picture', items: [
+    'When you make your hero, an avatar is already picked, so you can press Next straight away. Tap another one if you like it better.',
+    'Your hero in the world now has the same skin, hair and clothes colour as the picture you picked.',
+  ] },
   { v: '0.6.130', title: 'A bigger thank-you for sharing', items: [
     'Sharing the game now gives 1,000 gems, once.',
   ], web: ["Grown-ups can open the game's Google Play page from the parent area to rate it."] },
@@ -11260,7 +11264,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.130';
+const VERSION = '0.6.131';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12131,7 +12135,17 @@ const SEXLOOK = {
   girl: { shirt: 0xd54a9c, pants: 0x4a3a6e },
   neither: { shirt: 0x2e9e8a, pants: 0x3a4a5e },   // 0.6.125: heroes who picked Neither
 };
-const lookOf = p => ({ ...(RACE[p && p.race] || RACE.human), ...(SEXLOOK[p && p.sex] || SEXLOOK.boy) });
+const lookOf = p => ({ ...(RACE[p && p.race] || RACE.human), ...(SEXLOOK[p && p.sex] || SEXLOOK.boy), ...heroBodyLook(p) });
+// The body in the game follows the hero's picture (0.6.131): skin, hair colour, hair style, and the class's clothes colour.
+// Games with no class (made before 0.6.125) keep the old look.
+const HERO_STYLE_IN_GAME = { short: 'short', side: 'short', curly: 'curly', long: 'long', braids: 'tied', bun: 'tied', bob: 'long' };
+function heroBodyLook(p) {
+  if (!p || !p.cls) return {};
+  const h = heroOf(p);
+  if (h.avatar === null) return {};
+  const P = heroParts(h), hex = c => parseInt(c.slice(1), 16), skin = hex(P.skin);
+  return { skin, skinDark: new THREE.Color(skin).multiplyScalar(0.86).getHex(), hair: hex(P.hc), shirt: hex(P.c1), pants: hex(hexMul(P.c1, 0.55)), style: HERO_STYLE_IN_GAME[P.style] || 'curly' };
+}
 // ---- Free looks and dyes (0.6.115, SPEC-050 part D) ----
 // Skin tone, hair colour and hair style are free for everyone, never sold and never locked (My looks in the bag, Me part).
 // The Dyer sells colours for clothes in five steps: Basic 15 gems, Bright 60, Shiny 250, Glow 800, Rainbow 2,500; a step
@@ -12169,7 +12183,7 @@ function dyeLocked(id, owned = dyesOwned) {
 }
 // The look to draw: the old look from the start questions until the child changes something
 function lookFrom(profileLike, L) {
-  const base = lookOf(profileLike), out = { ...base, shoes: SHOE, belt: BELT, style: 'curly', kinds: {} };
+  const base = lookOf(profileLike), out = { ...base, shoes: SHOE, belt: BELT, style: base.style || 'curly', kinds: {} };
   if (!L) return out;
   if (SKIN_TONES[L.skin] !== undefined) { out.skin = SKIN_TONES[L.skin]; out.skinDark = new THREE.Color(out.skin).multiplyScalar(0.86).getHex(); }
   if (HAIR_COLORS[L.hairC] !== undefined) out.hair = HAIR_COLORS[L.hairC];
@@ -12183,7 +12197,7 @@ function lookFrom(profileLike, L) {
 function lookStart() {
   const race = profile && profile.race, base = lookOf(profile);
   const near = (list, c) => list.reduce((b, x, i) => { const e = [16, 8, 0].reduce((t, sh) => t + (((x >> sh) & 255) - ((c >> sh) & 255)) ** 2, 0); return !b || e < b.e ? { i, e } : b; }, null).i;
-  return { skin: near(SKIN_TONES, base.skin), hairC: near(HAIR_COLORS, base.hair), hairS: race === 'elf' ? 'long' : 'curly', wear: {} };
+  return { skin: near(SKIN_TONES, base.skin), hairC: near(HAIR_COLORS, base.hair), hairS: base.style || (race === 'elf' ? 'long' : 'curly'), wear: {} };
 }
 // Which part each piece of the character is, from its first colour (done once, before the copy for other players is made)
 function tagParts(root) {
@@ -12208,6 +12222,9 @@ function paintLook(root, look) {
 }
 function paint(root, look) { paintLook(root, { ...look, shoes: look.shoes || SHOE, belt: look.belt || BELT, style: look.style || 'curly', kinds: look.kinds || {} }); }
 function applyLook() { paintLook(avatar, lookFrom(profile, myLook)); }
+// After the hero is made or changed (0.6.131): skin, hair colour and hair style follow the picture; clothes the child
+// dyed or bought stay. Kept in myLook so friends in a shared world see the same body.
+function heroLookToBody() { const s = lookStart(); myLook = myLook ? { ...myLook, skin: s.skin, hairC: s.hairC, hairS: s.hairS } : s; }
 // Glow colours glow softly, more in dark places; Rainbow changes colour slowly and smoothly (a full turn in 40 seconds),
 // never flashing (safe for children sensitive to flashing light)
 const lookHue = new THREE.Color();
@@ -14080,17 +14097,23 @@ const HERO_CLS = {
 const hexMul = (c, f) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * f))).toString(16).padStart(2, '0')).join('');
 let heroUid = 0;
 // The hero's picture as an SVG string. h: { race, cls, who, look }. Unknown values fall back to a human warrior boy.
-function heroSvg(h, size = 72) {
+// The colours and hair of a hero's picture (0.6.131): the picture and the body in the game both use this, so they match
+function heroParts(h) {
   const race = ['human', 'elf', 'dwarf'].includes(h && h.race) ? h.race : 'human';
   const cls = HERO_CLS[h && h.cls] ? h.cls : 'warrior';
   const who = ['boy', 'girl', 'neither'].includes(h && h.who) ? h.who : 'boy';
   const v = Math.abs(Math.floor(+(h && h.look) || 0)) % HERO_LOOKS;
-  const C = HERO_CLS[cls], u = 'hs' + (++heroUid), girl = who === 'girl';
   const skin = HERO_SKIN[[1, 3, 5, 0, 6, 2, 4, 7][v % 8]];
   const hc = race === 'elf' ? ['#f0d06a', '#e8e2d0', '#2b1d12', '#c0492f'][v % 4] : HERO_HAIR[[1, 3, 0, 4, 2, 5, 6][v % 7]];
-  const eye = HERO_EYES[v % 4], c1 = C.c1s[v % 3];
   let style = { boy: ['short', 'side', 'curly', 'short'], girl: ['long', 'braids', 'bun', 'long'], neither: ['bob', 'curly', 'side', 'bob'] }[who][v % 4];
-  if (race === 'dwarf' && girl) style = 'braids';
+  if (race === 'dwarf' && who === 'girl') style = 'braids';
+  return { race, cls, who, v, skin, hc, style, c1: HERO_CLS[cls].c1s[v % 3] };
+}
+function heroSvg(h, size = 72) {
+  const { race, cls, who, v, skin, hc, c1 } = heroParts(h);
+  let { style } = heroParts(h);
+  const C = HERO_CLS[cls], u = 'hs' + (++heroUid), girl = who === 'girl';
+  const eye = HERO_EYES[v % 4];
   // Neither shows its hair under no helmet, and its hood on the other looks, so it never looks the same as Boy
   const hood = cls === 'rogue' && (who === 'neither' ? v % 2 === 1 : v % 2 === 0), helm = cls === 'warrior' && (who === 'boy' || (girl && v % 2 === 0));
   const D = (c, f) => hexMul(c, f), H = `url(#hr${u})`, S = `url(#sk${u})`, M = `url(#mt${u})`, CL = `url(#cl${u})`;
@@ -14264,7 +14287,7 @@ function heroPanelClick(e) {
   else if (d.hsave) {
     if (P.mode === 'hero') {
       profile = { ...(profile || {}), race: P.h.race, cls: P.h.cls, who: P.h.who, sex: P.h.who, look: P.h.look, avatar: P.h.avatar };
-      applyLook();
+      heroLookToBody(); applyLook();
       logEvent('hero_changed', 'picture ' + P.h.race + ' ' + P.h.cls + ' avatar ' + (P.h.avatar + 1));   // people, class and avatar number only (SPEC-060)
     } else if (P.name !== playerName) {
       playerName = P.name;
@@ -14653,6 +14676,7 @@ function openWizard() {
   wiz.race = h0.race || 'human'; wiz.cls = h0.cls || pick(HERO_CLASSES)[0]; wiz.who = h0.who || null;
   wiz.look = +h0.look || 0; wiz.recent = []; wiz.picked = false;
   wiz.avatar = avatarOk(h0.avatar) ? h0.avatar : null; wiz.own = wiz.avatar; wiz.last = 'cls';
+  if (wiz.avatar === null) setAvatar(wiz, pick(avatarsShown({}, null)).n);   // one is picked to start, so Next works at once (0.6.131, Nick)
   wiz.name = playerName || makeName(wiz.who);
   wiz.mode = 'new';
   wiz.code = '';
@@ -14684,7 +14708,7 @@ async function finishWizard() {
   setChoice(slot);
   profile = { sex: wiz.who, who: wiz.who, race: wiz.race, cls: wiz.cls, look: wiz.look, avatar: wiz.avatar, tagBase: tagBaseOf(wiz.name) };
   playerName = wiz.name;
-  applyLook();
+  heroLookToBody(); applyLook();
   if (worldId) { localWorld = false; connectWorld(); }
   logEvent('game_started', wiz.mode);
   logEvent('hero_made', wiz.race + ' ' + wiz.cls + ' avatar ' + (wiz.avatar + 1));   // people, class and avatar number only (0.6.126, SPEC-060)
