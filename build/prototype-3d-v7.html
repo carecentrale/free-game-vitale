@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.144 (3D)</title>
+<title>Adventurers of Drenerics v0.6.145 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -2390,6 +2390,7 @@ var SKY = {
   glider: [250, 750, 2000, 5000, 12000], goggles: 150, backpack: 400, umbrella: 10, glideFall: 30,
   badges: [1, 3, 6, 11], records: 0,
 };
+const SKY_HW = 9;   // 0.6.145: half an airship's width (19 blocks wide)
 const SKY_LANE0 = 140;          // the lowest airship lane: above every block (the world is 96 tall) and every dragon
 const SKY_CLIMB = 12;           // blocks a second an airship rises or comes down at a stop
 const SKY_RING = [420, 950];    // tour stops lie this far from the start point
@@ -2411,9 +2412,9 @@ function setSkySettings(o) {
 const SKY_TEXT = {
   harbour: 'the Lanternmast of {castle}', harbourShort: 'Lanternmast', captain: 'Captain Gusterby', ottie: 'Ottie Spannerly',
   intro: 'The Skyround visits every island, every day. Nobody left out!',
-  howTo: 'Get off at any stop, or jump off anywhere. You get a free umbrella when you board.',
+  howTo: 'Walk off at any stop, or hop over the rail anywhere. You get a free umbrella when you board.',
   tabTour: 'Skyround', tabFriend: "Friend's world", soon: 'Coming soon',
-  here: 'you are here', board: 'Board: 1 sky ticket', getTicket: 'Get a sky ticket', tickets: 'Sky tickets: {n}', bag: 'Sky ticket',
+  here: 'you are here', getTicket: 'Get a sky ticket', tickets: 'Sky tickets: {n}', bag: 'Sky ticket',
   waysTitle: 'Ways to get a sky ticket', wayChore: 'Help at the harbour: {line}', wayMission: 'Some castle missions give a sky ticket.', wayFirst: 'Your first ticket is free!',
   buy: 'Buy one for {gems} gems', ask: 'Ask a grown-up', bought: 'One sky ticket, fresh from my pocket!',
   first: 'Your first flight is on me! Hesper would want it so.',
@@ -2421,12 +2422,20 @@ const SKY_TEXT = {
   choreGive: 'Give {n} {thing}', choreDone: 'Lovely! One sky ticket, fresh from my pocket.', choreNeed: 'You have {have} of {n}.',
   noGems: 'Ask a grown-up. The Skyround comes round again, no hurry.',
   resting: 'The airships are resting today. The sky is having a quiet day.',
-  greet: 'Fair winds!', waiting: 'Lanternmast ahead! Look for the light on top.', waitLine: 'Your airship is coming in. Stay near the mast.',
+  greet: 'Fair winds!', waiting: 'Lanternmast ahead! Look for the light on top.',
   boarded: "Welcome aboard! Here's your umbrella. Pop it open if you hop off.", boardedNoUmbrella: 'Welcome aboard! Fair winds!',
-  next: 'Next stop: {name}', getOff: 'Get off here', jump: 'Jump off', jumpLine: 'Hop off anywhere you like. Umbrella up!', offLine: "Mind your step! We'll be round again soon.",
+  next: 'Next stop: {name}', offLine: "Mind your step! We'll be round again soon.",
   gust: 'Whoosh! A kind gust caught you and set you down.', back: 'You are back at {name}.',
   chart: 'A sky chart! Hesper drew it long ago. A secret island joins your tour!', charts: "Hesper's sky charts: {n} of {t} found",
-  secretAhead: '{name}, just over there! Tap Get off here.', walkCloser: 'Walk closer to the captain.', bye: 'Fair winds!',
+  secretBelow: '{name} is right below us! Hop over the rail with your umbrella.',
+  walkOn: 'When an airship ties up, walk the gangplank. Your ticket is used as you step aboard.',
+  noTicket: "No ticket yet? Here's how to earn one.", ticketPlease: 'Ticket, please! You can earn one at any Lanternmast.',
+  rideHint: 'Walk off at a stop, or over the rail.', atWheel: 'At the wheel', pilotHi: 'Fair winds! What would you like to know?',
+  ask4: ['Where are we going?', 'How do I get off?', 'Tell me about this airship', 'Can I steer?'],
+  aDocked: 'We are tied up at {here}. Next stop: {next}.', aFlying: 'Next stop: {next}. After that, {after}.',
+  aOff: 'At a stop, walk down the gangplank. Or hop over the rail anywhere: your umbrella pops open!',
+  aOffGlider: 'At a stop, walk down the gangplank. Or hop over the rail anywhere: your glider opens!',
+  aSteer: 'Not this one! The Skyround keeps to its round, so nobody is left out. Ottie Spannerly makes gliders, if you want to fly yourself.', walkCloser: 'Walk closer to the captain.', bye: 'Fair winds!',
   topupNote: 'Ticket packs and gem top-ups are for grown-ups, in the parent portal.',
   ottieHi: 'Mind the gears! What shall we make today?', ottieSay: 'Measure twice, glide once.',
   gliderBuy: 'Buy the {name}: {gems} gems', gliderUp: 'Upgrade to the {name}: {gems} gems', gliderTop: 'The finest Driftwing in the sky!',
@@ -2439,16 +2448,16 @@ const SKY_TEXT = {
 // The ten airships (SUP-006): each built from parts in code. balloon: 'round', 'two' (two round balloons) or 'cigar';
 // hull, sail, balloon colours; prop: propellers; fig: the figurehead; len: length compared with the owner's size
 const SKY_SHIPS = [
-  { name: 'the Brass Gull', balloon: 'round', bc: 0xe8d9b0, hull: 0x9a6a3c, sail: 0xf4ecd8, trim: 0xc9a13b, prop: 2, fig: 'gull', len: 0.9 },
-  { name: 'the Copper Kite', balloon: 'cigar', bc: 0xd98c5a, hull: 0x7a4a2a, sail: 0xf2c94c, trim: 0xb8733a, prop: 2, fig: 'kite', len: 0.85, flags: true },
-  { name: 'the Lantern Whale', balloon: 'cigar', bc: 0x6a8fb0, hull: 0x5a3a22, sail: 0xe8e0c8, trim: 0xd9b45a, prop: 3, fig: 'whale', len: 1.2, lanterns: 10 },
-  { name: 'Old Patience', balloon: 'round', bc: 0xc8b48a, hull: 0x6b4a2e, sail: 0xd8c8a0, trim: 0x8a6a3a, prop: 1, fig: 'none', len: 0.95 },
-  { name: 'the Thimble', balloon: 'round', bc: 0xc0504d, hull: 0xa07a4a, sail: 0xf4ecd8, trim: 0xd9b45a, prop: 1, fig: 'none', len: 0.6 },
-  { name: 'the Grand Galumph', balloon: 'two', bc: 0x8e5cb5, hull: 0x7a4a2a, sail: 0xf2e0b0, trim: 0xd9b45a, prop: 3, fig: 'bear', len: 1.15 },
-  { name: 'the Wandering Walnut', balloon: 'round', bc: 0x9a6b3f, hull: 0x8a5a2e, sail: 0xe8d9b0, trim: 0xc9a13b, prop: 2, fig: 'none', len: 0.8, round: true },
-  { name: 'the Merry Moth', balloon: 'round', bc: 0xa7adb5, hull: 0x6b5a4a, sail: 0xe0e0d8, trim: 0x9a9a9a, prop: 2, fig: 'moth', len: 0.85, spots: true },
-  { name: 'the Tea Cosy', balloon: 'round', bc: 0xe57ab0, hull: 0x8a5a3a, sail: 0xfff0d8, trim: 0xd9b45a, prop: 1, fig: 'teapot', len: 0.8, knit: true },
-  { name: 'the Hummingbird', balloon: 'cigar', bc: 0x3fa860, hull: 0x5a3a22, sail: 0xf4ecd8, trim: 0x2a9d97, prop: 4, fig: 'bird', len: 0.7 },
+  { name: 'the Brass Gull', about: "The Brass Gull is the oldest of the Skyround. She hums when the wind is kind.", balloon: 'round', bc: 0xe8d9b0, hull: 0x9a6a3c, sail: 0xf4ecd8, trim: 0xc9a13b, prop: 2, fig: 'gull', len: 0.9 },
+  { name: 'the Copper Kite', about: "The Copper Kite is the quickest of us all, and she loves her flags.", balloon: 'cigar', bc: 0xd98c5a, hull: 0x7a4a2a, sail: 0xf2c94c, trim: 0xb8733a, prop: 2, fig: 'kite', len: 0.85, flags: true },
+  { name: 'the Lantern Whale', about: "The Lantern Whale is the biggest airship in the sky. Count her lanterns at dusk!", balloon: 'cigar', bc: 0x6a8fb0, hull: 0x5a3a22, sail: 0xe8e0c8, trim: 0xd9b45a, prop: 3, fig: 'whale', len: 1.2, lanterns: 10 },
+  { name: 'Old Patience', about: "Old Patience has never been late. Not once, in a hundred rounds.", balloon: 'round', bc: 0xc8b48a, hull: 0x6b4a2e, sail: 0xd8c8a0, trim: 0x8a6a3a, prop: 1, fig: 'none', len: 0.95 },
+  { name: 'the Thimble', about: "The Thimble is small but brave. She slips through the narrowest clouds.", balloon: 'round', bc: 0xc0504d, hull: 0xa07a4a, sail: 0xf4ecd8, trim: 0xd9b45a, prop: 1, fig: 'none', len: 0.6 },
+  { name: 'the Grand Galumph', about: "The Grand Galumph has two balloons, so she never feels alone up here.", balloon: 'two', bc: 0x8e5cb5, hull: 0x7a4a2a, sail: 0xf2e0b0, trim: 0xd9b45a, prop: 3, fig: 'bear', len: 1.15 },
+  { name: 'the Wandering Walnut', about: "The Wandering Walnut is round as a nut and never in a hurry.", balloon: 'round', bc: 0x9a6b3f, hull: 0x8a5a2e, sail: 0xe8d9b0, trim: 0xc9a13b, prop: 2, fig: 'none', len: 0.8, round: true },
+  { name: 'the Merry Moth', about: "The Merry Moth loves lanterns and flies her best at dusk.", balloon: 'round', bc: 0xa7adb5, hull: 0x6b5a4a, sail: 0xe0e0d8, trim: 0x9a9a9a, prop: 2, fig: 'moth', len: 0.85, spots: true },
+  { name: 'the Tea Cosy', about: "The Tea Cosy has a knitted balloon and the coziest tea room in the sky.", balloon: 'round', bc: 0xe57ab0, hull: 0x8a5a3a, sail: 0xfff0d8, trim: 0xd9b45a, prop: 1, fig: 'teapot', len: 0.8, knit: true },
+  { name: 'the Hummingbird', about: "The Hummingbird has four propellers. Listen: she buzzes!", balloon: 'cigar', bc: 0x3fa860, hull: 0x5a3a22, sail: 0xf4ecd8, trim: 0x2a9d97, prop: 4, fig: 'bird', len: 0.7 },
 ];
 // The islands (SUP-006). tour: stops of the Skyround; secret: a stop for a hero who found its sky chart; far: seen, on no
 // route. R: radius in blocks; rock: the block under the grass; extra: what stands on it (drawn in code)
@@ -2549,12 +2558,12 @@ function skyPlanMake(W, S) {
     let dx = s.x - p.x, dz = s.z - p.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
     let nx = -dz, nz = dx;
     if ((s.x - C) * nx + (s.z - C) * nz < 0) { nx = -nx; nz = -nz; }   // the outer side
-    const off = s.kind === 'island' ? s.R + 15 : 12;
-    s.dock = { x: s.x + nx * off, z: s.z + nz * off, yaw: Math.atan2(dx, dz) };
+    const off = s.kind === 'island' ? s.R + SKY_HW + 4 : SKY_HW + 8;   // 0.6.145: the gangplank reaches the island's edge or the lantern's platform
+    s.dock = { x: s.x + nx * off, z: s.z + nz * off, yaw: Math.atan2(dx, dz), side: (nx * dz - nz * dx) > 0 ? -1 : 1, plank: s.kind === 'island' ? 6 : 3 };
     if (s.kind === 'island') s.deck = s.top + 1;
-    else {   // the lantern's platform: 34 blocks over the land, and above the land under the moored airship
+    else {   // the lantern's platform: 34 blocks over the land, and above the land under the moored airship (its belly is 12 deep)
       let hi = s.gy;
-      for (let a = -36; a <= 36; a += 6) for (let b = -9; b <= 9; b += 6) hi = Math.max(hi, W.ground(Math.floor(s.dock.x + dx * a + nx * b), Math.floor(s.dock.z + dz * a + nz * b)));
+      for (let a = -54; a <= 54; a += 6) for (let b = -12; b <= 12; b += 6) hi = Math.max(hi, W.ground(Math.floor(s.dock.x + dx * a + nx * b), Math.floor(s.dock.z + dz * a + nz * b)));
       s.deck = Math.min(SKY_LANE0 - 20, Math.max(s.gy + 34, hi + 16));
     }
     s.land = s.kind === 'island' ? [s.x + 0.5, s.top + 1, s.z + 0.5] : [s.x + s.out[0] * 2.5 + 0.5, s.gy + 1, s.z + s.out[1] * 2.5 + 0.5];
@@ -2568,8 +2577,8 @@ function skyPlanMake(W, S) {
     let nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
     if ((mx - C) * nx + (mz - C) * nz < 0) { nx = -nx; nz = -nz; }
     const I = place(def, i, k => { const off = 70 + (k % 5) * 15, side = k >= 20 ? -1 : 1, along = ((k % 4) - 1.5) * 0.08 * d; return [mx + nx * off * side + (b.x - a.x) / d * along, mz + nz * off * side + (b.z - a.z) / d * along]; }, 120);
-    if (I) { I.leg = leg; I.land = [I.x + 0.5, I.top + 1, I.z + 0.5]; sec.push(I); }
-  });
+    if (I) { I.leg = leg; I.land = [I.x + 0.5, I.top + 1, I.z + 0.5]; sec.push(I); if (!stops[leg].via) stops[leg].via = [I.x + 0.5, I.z + 0.5]; }
+  });   // 0.6.145: the airships fly right over a secret island (halfway along its leg), so a hero with its chart can hop down
   // Far islands: seen from the land, on no route
   const farI = [];
   far.forEach((def, i) => {
@@ -2593,7 +2602,9 @@ function skyShipAt(P, S, j, t, deckAt = i => P.stops[i].deck) {
   if (!P.n || j >= P.ships) return null;
   const L = P.legS, n = P.n, lane = SKY_LANE0 + j * S.lane;
   const ph = ((t / 1000 / L + j * P.step) % n + n) % n, i = Math.floor(ph), s = (ph - i) * L;
-  const a = P.stops[i], b = P.stops[(i + 1) % n], A = a.dock, B = b.dock, legYaw = Math.atan2(B.x - A.x, B.z - A.z);
+  const a = P.stops[i], b = P.stops[(i + 1) % n], A = a.dock, B = b.dock;
+  const C = a.via ? [2 * a.via[0] - (A.x + B.x) / 2, 2 * a.via[1] - (A.z + B.z) / 2] : [(A.x + B.x) / 2, (A.z + B.z) / 2];   // the curve's pull point (a straight leg: halfway)
+  const legYaw = Math.atan2(C[0] - A.x, C[1] - A.z), endYaw = Math.atan2(B.x - C[0], B.z - C[1]);
   const da = deckAt(i), db = deckAt((i + 1) % n), upA = Math.max(0.01, (lane - da) / SKY_CLIMB), downB = Math.max(0.01, (lane - db) / SKY_CLIMB);
   const fly = L - S.dock - P.rise * 2;
   const out = { j, leg: i, stop: -1, u: 0, lane };
@@ -2601,10 +2612,14 @@ function skyShipAt(P, S, j, t, deckAt = i => P.stops[i].deck) {
   let k = s - S.dock;
   if (k < P.rise) { const f = Math.min(1, k / upA); return Object.assign(out, { x: A.x, y: da + (lane - da) * skySmooth(f), z: A.z, yaw: skyYawLerp(A.yaw, legYaw, skySmooth(Math.min(1, k / P.rise))) }); }
   k -= P.rise;
-  if (k < fly) { const f = skySmooth(k / fly); return Object.assign(out, { x: A.x + (B.x - A.x) * f, y: lane, z: A.z + (B.z - A.z) * f, yaw: legYaw, u: k / fly }); }
+  if (k < fly) {
+    const f = skySmooth(k / fly), g = 1 - f;
+    return Object.assign(out, { x: g * g * A.x + 2 * f * g * C[0] + f * f * B.x, y: lane, z: g * g * A.z + 2 * f * g * C[1] + f * f * B.z,
+      yaw: Math.atan2(g * (C[0] - A.x) + f * (B.x - C[0]), g * (C[1] - A.z) + f * (B.z - C[1])), u: k / fly });
+  }
   k -= fly;
   const f = Math.max(0, Math.min(1, (k - (P.rise - downB)) / downB));
-  return Object.assign(out, { x: B.x, y: lane + (db - lane) * skySmooth(f), z: B.z, yaw: skyYawLerp(legYaw, B.yaw, skySmooth(Math.min(1, k / P.rise))), u: 1 });
+  return Object.assign(out, { x: B.x, y: lane + (db - lane) * skySmooth(f), z: B.z, yaw: skyYawLerp(endYaw, B.yaw, skySmooth(Math.min(1, k / P.rise))), u: 1 });
 }
 // Which of the ten kinds airship j is at time t: a fixed order from the seed (perm), and at the first stop of every round
 // another kind takes over, so all kinds fly over time and no two airships in the sky are the same kind (4 airships, 10 kinds)
@@ -2617,8 +2632,8 @@ function skyKindAt(P, S, j, t, perm) {
 function skyDeckFor(s, top) {
   let hi = -1;
   const dx = Math.sin(s.dock.yaw), dz = Math.cos(s.dock.yaw);
-  for (let a = -32; a <= 32; a += 4) for (let b = -8; b <= 8; b += 4) hi = Math.max(hi, top(Math.floor(s.dock.x + dx * a + dz * b), Math.floor(s.dock.z + dz * a - dx * b)));
-  return Math.min(SKY_LANE0 - 20, Math.max(s.deck, hi + 12));
+  for (let a = -52; a <= 52; a += 4) for (let b = -12; b <= 12; b += 4) hi = Math.max(hi, top(Math.floor(s.dock.x + dx * a + dz * b), Math.floor(s.dock.z + dz * a - dx * b)));
+  return Math.min(SKY_LANE0 - 20, Math.max(s.deck, hi + 14));   // 0.6.145: the belly hangs 12 blocks under the deck
 }
 // An island's block at (x, y, z), or 0 for none (sky). The rim wobbles and the grass has small bumps, all from the seed.
 function skyIslandBlock(I, x, y, z, hash = (a, b, c, s) => 0.5) {
@@ -2739,13 +2754,147 @@ function skyTreeSpot(I, x, z) {
   return t;
 }
 // A Lanternmast is solid: an upright post 1.6 blocks round, from the ground to its platform (the captain stands beside it)
-function skyMastHit(x, y, z) {
-  for (const h of skyPlan().harbours) {
-    if (Math.abs(x - h.x - 0.5) > 3 || Math.abs(z - h.z - 0.5) > 3) continue;
-    if (Math.hypot(x - h.x - 0.5, z - h.z - 0.5) < 1.6 + HW && y + HH > h.gy + 1 && y < h.gy + 60) return true;
+// ---- Airships you walk aboard (0.6.145, Nick's review of 2 Dec 2026): hulls, the Lanternmast's stair and gear lift ----
+// The hull is cells one block wide and half a block high: three decks (top deck, lower deck, belly), stairs between them,
+// rooms, and a rail with a gap each side for the gangplank. Local: x across (0 the middle), y up (0 the top deck, where
+// heroes stand), z along (+ the bow). A cell holds 0 (nothing) or a colour number (SKY_HULL_COLS).
+const SKY_Y0 = -12, SKY_NY = 32;
+const SKY_HULL_COLS = [0, 'hull', 'trim', 0xc8a070, 0x3b2a1e, 0x9fd8ff, 0xffd77a, 'bc', 0x9a7a4a, 'sail', 0x6b6b72, 0xff9a3a, 0xa87c50, 0xd9b98a, 0xf6e3c6, 0xb8860b];
+const SKY_GLASS = 5;
+const skyShipLen = (S, K) => Math.max(64, Math.round(Math.max(80, S.size) * K.len / 2) * 2);
+const skyHullCache = new Map();
+function skyHull(L) {
+  if (skyHullCache.has(L)) return skyHullCache.get(L);
+  const hw = SKY_HW, NX = hw * 2 + 1, c = new Uint8Array(NX * L * SKY_NY);
+  const pz = Math.floor(L * 0.55), s1 = 8, s2 = pz + 2, pb1 = Math.floor(L * 0.3), pb2 = Math.floor(L * 0.6), ca = Math.floor(L * 0.68), mast = Math.floor(L * 0.45);
+  const G = { L, hw, NX, c, pz, s1, s2, pb1, pb2, ca, mast, wheel: 5, cap: 3 };
+  const E = (zc, yc) => { const bow = L / 2 - zc, st = zc + L / 2; let w = hw * Math.min(1, Math.sqrt(Math.max(0, bow) / 18)); if (st < 3) w = Math.min(w, hw - (3 - st) * 1.2); return w - (yc < -6 ? (-6 - yc) * 0.9 : 0); };
+  const cell = (x, iz, yb) => {
+    const zc = -L / 2 + iz + 0.5, e = E(zc, yb + 0.25), ax = Math.abs(x);
+    if (ax >= e + 0.5) return 0;
+    const shell = ax > e - 0.5 || iz === 0;
+    const st1 = x >= 2 && x <= 4 && iz >= s1 && iz < s1 + 10, st2 = x >= -4 && x <= -2 && iz >= s2 && iz < s2 + 10;
+    if (yb >= 0) {   // above the top deck: the rail, the wheel's post, the mast, the cabin
+      if (yb < 1 && shell) return Math.abs(zc) > 2.5 ? 4 : 0;
+      if (x === 0 && iz === G.wheel && yb < 1.5) return 4;
+      if (x === 0 && iz === mast) return 4;
+      if (iz >= ca && iz < ca + 7 && ax <= 4) {
+        if (yb >= 3 && yb < 3.5) return 2;
+        if (yb < 3 && (ax === 4 || iz === ca || iz === ca + 6) && !(iz === ca && ax <= 1)) return yb >= 1 && yb < 2 && ax === 4 && (iz - ca) % 2 ? SKY_GLASS : 13;
+      }
+      return 0;
+    }
+    if (shell) {
+      if (yb >= -4 && yb < -2 && iz > 4 && iz < L - 14 && iz % 4) return SKY_GLASS;   // the lounge's big windows
+      if (yb >= -9 && yb < -8 && iz % 6 === 3 && iz > 4 && iz < L - 14) return SKY_GLASS;   // portholes in the belly
+      return yb >= -2 && yb < -1 ? 2 : 1;
+    }
+    if (st1 && yb >= -5) return yb < -0.5 * (iz - s1 + 1) ? 3 : 0;   // stair: top deck to lower deck (through a hole in the top deck)
+    if (yb >= -1) return 3;                                           // the top deck
+    if (st2 && yb >= -10 && yb < -5) return yb < -5.5 - 0.5 * (iz - s2) ? 3 : 0;   // stair: lower deck to the belly
+    if (yb >= -5) {   // the lower deck: the lounge (benches by the windows) and, through a door, the map room
+      if (yb >= -1.5 && x === 0 && iz % 8 === 4) return 6;
+      if (iz === pz && ax > 1) return 13;
+      if (iz < pz && iz > 3 && ax >= e - 1.5 && yb < -4.5) return 7;
+      if (iz > pz && x >= 1 && x <= 3 && iz >= pz + 4 && iz <= pz + 6 && yb < -4) return 14;
+      return 0;
+    }
+    if (yb >= -6) return 12;                                           // the lower deck's floor
+    if (yb < -10) return 12;                                           // the belly's floor
+    // the belly: the engine room (boiler and its fire), cargo and bunks, the tea room
+    const eb = E(zc, -9.75);
+    if (yb === -6.5 && x === 0 && iz % 8 === 4) return 6;
+    if ((iz === pb1 || iz === pb2) && ax > 1) return 13;
+    if (iz < pb1) return ax <= 2 && iz >= 3 && iz <= 6 && yb < -7 ? (iz === 6 && ax <= 1 && yb >= -9 && yb < -8 ? 11 : 10) : 0;
+    if (iz < pb2) {
+      if (ax < eb - 2.5 || ax >= eb - 0.5) return 0;
+      if (iz < (pb1 + pb2) / 2) return iz % 3 && yb < (((iz * 7 + x) & 1) ? -8 : -9) ? 8 : 0;
+      return iz % 4 && yb < -9.5 ? 9 : 0;
+    }
+    if (ax <= 1 && iz >= pb2 + 3 && iz <= pb2 + 4 && yb < -9) return 3;
+    if (ax === 3 && iz >= pb2 + 3 && iz <= pb2 + 4 && yb < -9.5) return 7;
+    return 0;
+  };
+  for (let iy = 0; iy < SKY_NY; iy++) for (let iz = 0; iz < L; iz++) for (let ix = 0; ix < NX; ix++) c[(iy * L + iz) * NX + ix] = cell(ix - hw, iz, SKY_Y0 + iy * 0.5);
+  skyHullCache.set(L, G);
+  return G;
+}
+// What is at (lx, ly, lz) on a hull: a colour number or 0. plank: the gangplank while tied up (side * length), else 0.
+function skyHullAt(G, lx, ly, lz, plank = 0) {
+  if (plank) {
+    const u = lx * Math.sign(plank);
+    if (u > G.hw + 0.5 && u < G.hw + 0.5 + Math.abs(plank) && Math.abs(lz) < 1.8) { if (ly >= -1 && ly < 0) return 3; if (ly >= 0 && ly < 1 && Math.abs(lz) >= 1.5) return 4; }
   }
+  const ix = Math.round(lx) + G.hw, iz = Math.floor(lz + G.L / 2), iy = Math.floor((ly - SKY_Y0) * 2);
+  if (ix < 0 || ix >= G.NX || iz < 0 || iz >= G.L || iy < 0 || iy >= SKY_NY) return 0;
+  return G.c[(iy * G.L + iz) * G.NX + ix];
+}
+// A point of the world in an airship's own frame (s: its place and turn)
+function skyLocal(s, x, y, z) { const dx = x - s.x, dz = z - s.z, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [dx * cs - dz * sn, y - s.y, dx * sn + dz * cs]; }
+function skyWorldOf(s, l) { const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [s.x + sn * l[2] + cs * l[0], s.y + l[1], s.z + cs * l[2] - sn * l[0]]; }
+// Inside a hull (aboard): a hero there is carried along with the airship
+const skyInHull = (G, l) => Math.abs(l[0]) <= G.hw + 0.5 && l[1] >= SKY_Y0 && l[1] < 4.5 && Math.abs(l[2]) <= G.L / 2;
+// The Lanternmast: the mast, a stair winding round it (a gentle ramp, 8 blocks up for each turn), the platform at the top
+// with a rail (gaps for the gangplank and the lift, open only when an airship is tied up or the lift is there), and the gear
+// lift beside it, which goes up and down by the shared clock on its own (no button). Local: from the foot of the mast.
+const SKY_RAMP = 8, SKY_STAIR_R = [1.2, 4.6], SKY_PLAT_R = 6, SKY_LIFT_D = 7.5;
+function skyMastGeo(s, deck, liftTop = null) {
+  const h = deck - (s.gy + 1), d = Math.hypot(s.dock.x - s.x, s.dock.z - s.z) || 1, nx = (s.dock.x - s.x) / d, nz = (s.dock.z - s.z) / d;
+  const side = -nz * s.out[0] + nx * s.out[1] >= 0 ? 1 : -1, liftA = Math.atan2(nx * side, -nz * side);
+  const lc = [Math.cos(liftA) * SKY_LIFT_D, Math.sin(liftA) * SKY_LIFT_D];
+  const y0 = liftTop === null ? 0 : skyClamp(liftTop + 1 - (s.gy + 1), 0, h - 4);
+  const plankA = Math.atan2(nz, nx), phase = plankA + Math.PI - ((h % SKY_RAMP) - 1.4) / SKY_RAMP * Math.PI * 2;   // the stair comes out on the far side from the gangplank
+  return { h, plankA, liftA, lc, phase, y0, ox: s.x + 0.5, oy: s.gy + 1, oz: s.z + 0.5, open: false };
+}
+const skyAng = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d < 0) d += Math.PI * 2; return Math.min(d, Math.PI * 2 - d); };
+const skyRampBase = (M, a) => { let t = (a - M.phase) % (Math.PI * 2); if (t < 0) t += Math.PI * 2; return t / (Math.PI * 2) * SKY_RAMP; };
+// The stair's top under or near height ly at angle a (the turn just above ly), or -1
+function skyRampTop(M, a, ly) { const b = skyRampBase(M, a), top = b + Math.max(0, Math.ceil((ly - b) / SKY_RAMP)) * SKY_RAMP; return top <= M.h + 1e-6 ? top : -1; }
+const skyHoleAt = (M, a) => { const b = skyRampBase(M, a); return b + Math.floor((M.h - b) / SKY_RAMP) * SKY_RAMP > M.h - 2.8; };
+// The lift's floor height now (local), by the shared clock: rests 4 seconds at the bottom and the top, rises 3 blocks a second
+function skyLiftY(M, t) {
+  const up = Math.max(0.5, (M.h - M.y0) / 3), T = 8 + up * 2, k = ((t / 1000) % T + T) % T;
+  if (k < 4) return M.y0;
+  if (k < 4 + up) return M.y0 + (M.h - M.y0) * skySmooth((k - 4) / up);
+  if (k < 8 + up) return M.h;
+  return M.h - (M.h - M.y0) * skySmooth((k - 8 - up) / up);
+}
+const skyLiftUV = (M, lx, lz) => [lx * Math.cos(M.liftA) + lz * Math.sin(M.liftA) - SKY_LIFT_D, -lx * Math.sin(M.liftA) + lz * Math.cos(M.liftA)];
+function skyLiftPt(M, lx, ly, lz, yl) {
+  const [u, v] = skyLiftUV(M, lx, lz);
+  if (Math.abs(u) > 1.5 || Math.abs(v) > 1.5) return false;
+  if (ly >= yl - 1 && ly < yl) return true;
+  if (ly >= yl && ly < yl + 1.2) return Math.abs(v) >= 1.3 || (u >= 1.3 && yl > M.y0 + 0.3) || (u <= -1.3 && yl < M.h - 0.3);
   return false;
 }
+// Is the point (x, y, z) in the Lanternmast M (its stair, platform, rail or lift) at time t?
+function skyMastPt(M, x, y, z, t) {
+  const lx = x - M.ox, ly = y - M.oy, lz = z - M.oz, r = Math.hypot(lx, lz);
+  if (r > 9.2 || ly < -1 || ly > M.h + 4) return false;
+  if (r < SKY_STAIR_R[0]) return ly >= 0 && ly < M.h + 3;
+  const a = Math.atan2(lz, lx);
+  if (ly >= 0 && r <= SKY_STAIR_R[1] + 0.3) {
+    const top = skyRampTop(M, a, ly), top0 = skyRampTop(M, a, ly - 1);
+    if (r <= SKY_STAIR_R[1] && top >= 0 && ly >= top - 1) return true;                       // the stair
+    if (r > SKY_STAIR_R[1] && top0 >= 0 && ly >= top0 && ly < top0 + 1 && top0 < M.h - 0.5) return true;   // its outer rail
+  }
+  if (r < SKY_PLAT_R && ly >= M.h - 1 && ly < M.h && !(r >= SKY_STAIR_R[0] && r <= SKY_STAIR_R[1] && skyHoleAt(M, a))) return true;
+  const yl = skyLiftY(M, t);
+  if (r >= SKY_PLAT_R - 0.4 && r < SKY_PLAT_R && ly >= M.h && ly < M.h + 1) {
+    if (skyAng(a, M.plankA) < 0.35) return !M.open;
+    if (skyAng(a, M.liftA) < 0.3) return yl < M.h - 0.3;
+    return true;
+  }
+  return skyLiftPt(M, lx, ly, lz, yl);
+}
+// The airships, Lanternmasts and lifts near the hero now ({ pt(x, y, z) }, set every frame by the sky travel)
+var skyBodies = [];
+function skyBodiesHit(x, y, z) {
+  if (!skyBodies.length) return false;
+  for (const b of skyBodies) for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [0.01, 0.5, 1.05, HH - 0.01]) if (b.pt(x + dx, y + dy, z + dz)) return true;
+  return false;
+}
+const skyBodyPoint = (x, y, z) => skyBodies.some(b => b.pt(x, y, z));
 // A hero's state (read and written while the saved game loads, so declared here)
 var skyHero = skyHeroNew();
 var skyRide = null;        // { wait: stop } waiting at a harbour, or { j, a, b, stop, last } aboard airship j (deck spot a, b)
@@ -3831,7 +3980,7 @@ function hits(x, y, z) {
   for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [FOOT, HH - FOOT]) {
     if (solid(get(Math.floor(x + dx), Math.floor(y + dy), Math.floor(z + dz)))) return true;
   }
-  return trunkHitBox(x, y + FOOT, z, HW, HH - 2 * FOOT) || skyMastHit(x, y, z);   // big trunks are solid, at their drawn width (0.6.136); a Lanternmast (0.6.140)
+  return trunkHitBox(x, y + FOOT, z, HW, HH - 2 * FOOT) || skyBodiesHit(x, y, z);   // big trunks are solid, at their drawn width (0.6.136); airships and Lanternmasts (0.6.140)
 }
 // The same, for blocks only (a hero standing in a trunk is moved beside it, not to the start)
 function hitsBlocks(x, y, z) {
@@ -4467,6 +4616,14 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.145', title: 'Walk aboard the airships', items: [
+    'Climb the Lanternmast by its winding stair, or ride the gear lift. It goes up and down by itself.',
+    'When an airship ties up, walk the gangplank. Your sky ticket is used as you step aboard.',
+    'The airships are much bigger now: explore the top deck, the lounge and map room below, and the belly with its bunks, cargo, tea room and engine room. There is room for 20 heroes.',
+    'Captain Gusterby flies the airship at the wheel. Tap him and pick a question to ask.',
+    'To get off, walk down the gangplank at a stop, or hop over the rail anywhere. Your umbrella or glider opens.',
+    'The airships now fly right over the secret islands, so you can hop down when you have the sky chart.',
+  ] },
   { v: '0.6.144', title: 'When the game cannot start', items: [
     'If something goes wrong while the game starts, a friendly card now says so, with a Try again button.',
     'The game makers now hear about problems by themselves, even when the internet is away for a while.',
@@ -8897,7 +9054,7 @@ function backGoal(out) {
 // Is a point clear of blocks? A small box around it is checked, so the camera never sits right against a face.
 function camClear(x, y, z) {
   const r = 0.2;
-  for (const ox of [-r, r]) for (const oy of [-r, r]) for (const oz of [-r, r]) if (solid(get(Math.floor(x + ox), Math.floor(y + oy), Math.floor(z + oz)))) return false;
+  for (const ox of [-r, r]) for (const oy of [-r, r]) for (const oz of [-r, r]) if (solid(get(Math.floor(x + ox), Math.floor(y + oy), Math.floor(z + oz))) || (skyBodies.length && skyBodyPoint(x + ox, y + oy, z + oz))) return false;
   return true;
 }
 // How far the camera can be from the character's head toward (dx, dy, dz) (a unit vector) before a block is in the way.
@@ -8988,16 +9145,15 @@ function update(dt) {
   const speed = SPEED * (inWater ? 0.6 : 1) * (puOn('run') ? PU_RUN : 1) / norm;   // Quick feet (SPEC-050 F)
   vx = wx * speed;
   vz = wz * speed;
-  const aboard = skyAboardStep(dt);   // 0.6.140 (SPEC-074): aboard an airship the hero walks its deck
-  if (!aboard) {
+  const skyPrev = [px, py, pz];   // 0.6.145: where the hero stood before this step (a gangplank without a ticket sends them back)
   skyFloatSteer(dt, wx, wz);   // floating down under an umbrella or a glider (SPEC-074, SPEC-077)
 
   // A wall or a shore stops the character walking. Recorded so that jump can climb it from the water.
   let blocked = false;
   const nx = px + vx * dt;
-  if (!hits(nx, py, pz)) px = nx; else blocked = true;
+  if (!hits(nx, py, pz)) px = nx; else if (skyStepUp(nx, pz)) px = nx; else blocked = true;   // half-block steps of airship stairs and mast ramps (0.6.145)
   const nz = pz + vz * dt;
-  if (!hits(px, py, nz)) pz = nz; else blocked = true;
+  if (!hits(px, py, nz)) pz = nz; else if (skyStepUp(px, nz)) pz = nz; else blocked = true;
 
   const jd = k('Space') || touch.J;
   if (onGround || inWater) airJumpLeft = 1;   // the extra jump comes back when you land or are in water
@@ -9010,8 +9166,9 @@ function update(dt) {
   else if (inWater) vy = jd ? SWIM_UP : Math.max(vy - GRAV * 0.15 * dt, -SINK);   // hold jump to swim up; otherwise sink slowly
   else vy = skyFallVy(vy, dt);   // 0.6.140: an umbrella or a glider falls slowly
   if (onGround || vy > 0 || inWater) fallTop = py; else fallTop = Math.max(fallTop, py);   // the highest point of this fall
-  const ny = py + vy * dt;
-  if (!hits(px, ny, pz)) { py = ny; onGround = false; }
+  let ny = py + vy * dt, hitY = hits(px, ny, pz);
+  if (!hitY && skyBodies.length && Math.abs(vy * dt) > 0.4) for (let k = 1, n = Math.ceil(Math.abs(vy * dt) / 0.4); k < n; k++) { const y = py + vy * dt * k / n; if (hits(px, y, pz)) { ny = y; hitY = true; break; } }   // thin airship floors are not skipped
+  if (!hitY) { py = ny; onGround = false; }
   // The landing squash is for a real landing only. Standing on the ground also "lands" a tiny bit every frame (gravity pulls, the ground stops it);
   // squashing on those kept the character squashed all the time, by an amount that changed with the frame time, so its head bobbed while standing still.
   else {
@@ -9024,7 +9181,8 @@ function update(dt) {
       // Rest exactly on top of the block below. Without this the character stopped a little above the ground, and on a shorter
       // frame the small pull of gravity did not reach it: for that frame the character counted as in the air (arms flicked up, a jump could be missed).
       const rest = Math.floor(ny + FOOT) + 1 - FOOT + 1e-6;
-      if (rest < py && !hits(px, rest, pz)) py = rest;
+      if (skyBodies.length && skyBodiesHit(px, ny, pz)) py = skySettle(py, ny);   // on an airship or a Lanternmast (0.6.145)
+      else if (rest < py && !hits(px, rest, pz)) py = rest;
     }
     vy = 0;
   }
@@ -9032,7 +9190,7 @@ function update(dt) {
   skyGearStand();   // the gear steps of a sky challenge (SPEC-076)
   skyFallCheck();   // a glider opens on a fall of 30 blocks or more; an umbrella or glider on a fall from the sky
   if (py < -10) { [px, py, pz] = topSpawnPoint(); vy = 0; }
-  }
+  try { skyAboardCheck(skyPrev, dt); } catch (e) { logError(e, 'sky travel'); }   // stepping aboard or off an airship (0.6.145)
   try { skyIslandTick(); } catch (e) { logError(e, 'sky islands'); }
 
   // Inventory power grows while the bag is full
@@ -12587,7 +12745,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.144';
+const VERSION = '0.6.145';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13977,7 +14135,7 @@ function makeOther(id, meta) {
 function updateOthers(dt) {
   for (const o of others.values()) {
     const p = o.g.position;
-    if (o.air && skyShipObjs[o.air[0]] && skyShipObjs[o.air[0]].s) { const w = skyDeckWorld(skyShipObjs[o.air[0]], o.air[1], o.air[2]); o.x = w[0]; o.y = w[1]; o.z = w[2]; p.set(o.x, o.y, o.z); }   // on the same airship as here (SPEC-074)
+    if (o.air && skyShipObjs[o.air[0]] && skyShipObjs[o.air[0]].s) { const w = skyWorldOf(skyShipObjs[o.air[0]].s, o.air.slice(1)); o.x = w[0]; o.y = w[1]; o.z = w[2]; p.set(o.x, o.y, o.z); }   // on the same airship as here (SPEC-074)
     const dx = o.x - p.x, dy = o.y - p.y, dz = o.z - p.z;
     if (Math.hypot(dx, dy, dz) > 10) { p.set(o.x, o.y, o.z); }   // jumped far: snap
     else { const a = ease(OTHERS_RATE, dt); p.x += dx * a; p.y += dy * a; p.z += dz * a; }
@@ -13994,7 +14152,7 @@ function myMeta() {
   // 0.6.81 (SPEC-024): when this device joined (the first one leads), a counter (so a device that goes quiet is noticed),
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
-  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), v: VERSION, air: skyRide && skyRide.j !== undefined ? [skyRide.j, Math.round(skyRide.a * 10) / 10, Math.round(skyRide.b * 10) / 10] : undefined };
+  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), v: VERSION, air: skyAirMeta() };
 }
 function onPresence() {
   if (!channel) return;
@@ -14013,7 +14171,7 @@ function onPresence() {
     let o = others.get(key);
     if (!o) { o = makeOther(key, m); others.set(key, o); }
     Object.assign(o, { name: shownName(m.name, m.nk), x: m.x, y: m.y, z: m.z, yaw: m.yaw, n: m.n, tk: typeof m.tk === 'string' ? m.tk : null,
-      air: Array.isArray(m.air) && m.air.length === 3 && m.air.every(Number.isFinite) ? m.air : null });   // aboard an airship: drawn on its deck (0.6.140)
+      air: Array.isArray(m.air) && m.air.length === 4 && m.air.every(Number.isFinite) ? m.air : null });   // aboard an airship: drawn where they are on it (0.6.140; across, up, along since 0.6.145)
     // a friend's typed name a grown-up approved (0.6.125): asked from the server by its key; the tag changes once it is known
     if (typeof m.nk === 'string' && !ownNameCache.has(m.nk)) ownNamesFetch([m.nk]);
     if (o.name !== o.shown) { const old = o.g.getObjectByName('nameTag'); if (old) o.g.remove(old); const t = nameTag(o.name); t.name = 'nameTag'; o.g.add(t); o.shown = o.name; }
@@ -15346,47 +15504,63 @@ function skyShipNow(j, t = trustedNow() + skyTimeShift) {
   return o;
 }
 
-// ---- Airships drawn in code (SPEC-074): hull, deck, cabin, balloon and ribs, ropes, sail, propellers, lantern, basket ----
-const skyKindModels = new Map();   // kind -> { L, W, a0, a1, b } (deck spots) ; meshes are made per airship
 function skyRope(bin, col, p, q, r = 0.08) {
   const d = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), len = d.length(), geo = new THREE.CylinderGeometry(r, r, len, 5);
   const m = new THREE.Matrix4().compose(new THREE.Vector3((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1));
   geo.applyMatrix4(m);
   bin.add(geo, col, 0, 0, 0);
 }
+// ---- Airships drawn in code (SPEC-074; walk-aboard hulls 0.6.145): the hull from its cells, balloon and ribs, ropes,
+// sail, propellers, figurehead, the wheel and its captain, the gangplanks, and the tour map in the map room ----
+const SKY_GLASS_COL = 0x9fd8ff;
+function skyMapCanvas() {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160;
+  const c = cv.getContext('2d'), P = skyPlan(), pts = [...P.stops, ...skySecretStops(P, skyHero.charts)];
+  c.fillStyle = '#f6e3c6'; c.fillRect(0, 0, 256, 160); c.strokeStyle = '#9a6a3c'; c.lineWidth = 6; c.strokeRect(3, 3, 250, 154);
+  if (!pts.length) return cv;
+  const xs = pts.map(s => s.x), zs = pts.map(s => s.z), x0 = Math.min(...xs), z0 = Math.min(...zs), sc = Math.min(220 / Math.max(1, Math.max(...xs) - x0), 124 / Math.max(1, Math.max(...zs) - z0));
+  const at = s => [18 + (s.x - x0) * sc, 18 + (s.z - z0) * sc];
+  c.strokeStyle = '#8a6a3a'; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath();
+  P.stops.forEach((s, i) => { const [x, y] = at(s); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.stroke(); c.setLineDash([]);
+  for (const s of P.stops) { const [x, y] = at(s); c.fillStyle = s.kind === 'harbour' ? '#3d7fc4' : '#3aa83a'; c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fill(); }
+  for (const s of pts.slice(P.stops.length)) { const [x, y] = at(s); c.fillStyle = '#f2c94c'; c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#b8860b'; c.stroke(); }
+  return cv;
+}
 function skyShipModel(kind) {
-  const K = SKY_SHIPS[kind], L = SKY.size * K.len, W = L * 0.22, Hh = L * 0.1, g = new THREE.Group(), bin = shapeBin().at(0, 0, 0, 0);
-  const deckCol = 0xc8a070, dark = 0x3b2a1e;
-  if (K.round) bin.add(new THREE.SphereGeometry(W * 0.75, 16, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), K.hull, 0, 0, 0, 0, 1, 1.1, L * 0.42 / (W * 0.75));
-  else {
-    bin.box(W, Hh, L * 0.62, K.hull, 0, -Hh / 2, -L * 0.04);
-    bin.add(new THREE.ConeGeometry(W * 0.71, L * 0.22, 4), K.hull, 0, -Hh / 2, L * 0.38, 0, 1, Hh / W, 1, Math.PI / 2, Math.PI / 4);   // the bow
-    bin.box(W * 0.9, Hh * 1.1, L * 0.06, K.trim, 0, -Hh * 0.45, -L * 0.37);                                                           // the stern
-    bin.box(W * 1.02, Hh * 0.12, L * 0.64, K.trim, 0, -Hh * 0.08, -L * 0.04);                                                         // a brass band
+  const K = SKY_SHIPS[kind], L = skyShipLen(SKY, K), G = skyHull(L), hw = G.hw, g = new THREE.Group(), bin = shapeBin().at(0, 0, 0, 0), dark = 0x3b2a1e;
+  const col = v => { const c = SKY_HULL_COLS[v]; return c === 'hull' ? K.hull : c === 'trim' ? K.trim : c === 'bc' ? K.bc : c === 'sail' ? K.sail : c; };
+  // the cells, merged into long boxes, one slice across at a time
+  const done = new Uint8Array(G.c.length), id = (ix, iz, iy) => (iy * L + iz) * G.NX + ix;
+  for (let ix = 0; ix < G.NX; ix++) for (let iy = 0; iy < SKY_NY; iy++) for (let iz = 0; iz < L; iz++) {
+    const i = id(ix, iz, iy), v = G.c[i];
+    if (!v || done[i]) continue;
+    let z1 = iz; while (z1 + 1 < L && G.c[id(ix, z1 + 1, iy)] === v && !done[id(ix, z1 + 1, iy)]) z1++;
+    let y1 = iy;
+    grow: while (y1 + 1 < SKY_NY) { for (let z = iz; z <= z1; z++) { const k = id(ix, z, y1 + 1); if (G.c[k] !== v || done[k]) break grow; } y1++; }
+    for (let y = iy; y <= y1; y++) for (let z = iz; z <= z1; z++) done[id(ix, z, y)] = 1;
+    bin.add(new THREE.BoxGeometry(1, (y1 - iy + 1) * 0.5, z1 - iz + 1), col(v), ix - hw, SKY_Y0 + (iy + y1 + 1) * 0.25, -L / 2 + (iz + z1 + 1) / 2, 0, 1, 1, 1, 0, 0, v === 6 || v === 11);
   }
-  bin.box(W * 0.96, 0.3, L * 0.78, deckCol, 0, -0.15, -L * 0.02);
-  for (const s of [-1, 1]) bin.box(0.18, 0.7, L * 0.74, dark, s * W * 0.47, 0.35, -L * 0.02);                                          // rails
-  for (let k = 0; k < 7; k++) for (const s of [-1, 1]) bin.add(new THREE.CylinderGeometry(0.38, 0.38, 0.12, 10), 0xffd77a, s * (W / 2 + 0.03), -Hh * 0.45, -L * 0.28 + k * L * 0.09, 0, 1, 1, 1, 0, Math.PI / 2, true);   // portholes
-  bin.box(W * 0.56, 3.4, L * 0.14, 0x8a5a3a, 0, 1.7, -L * 0.3); bin.box(W * 0.64, 0.35, L * 0.17, K.trim, 0, 3.55, -L * 0.3);           // the deck cabin
-  for (const s of [-1, 1]) bin.box(0.1, 0.9, 0.9, 0xffd77a, s * W * 0.28, 2, -L * 0.3, 0, 0, 0);
-  bin.cyl(0.22, 8, dark, 0, 4, L * 0.24); bin.box(W * 0.7, 5, 0.15, K.sail, 0, 4.6, L * 0.24 + 0.3);                                  // the sail on its mast
-  if (K.flags) for (let k = 0; k < 3; k++) bin.add(new THREE.ConeGeometry(0.5, 1.6, 3), [0xd63a2f, 0xf2c94c, 0x3a7bd5][k], 0, 8.2 - k * 0.1, L * 0.24 + 0.9 + k * 1.4, 0, 1, 1, 1, 0, Math.PI / 2);
-  bin.box(0.8, 1, 0.8, 0xffe08a, 0, 8.6, L * 0.24, 0, 0, 0); bin.box(1, 0.2, 1, K.trim, 0, 9.2, L * 0.24);                            // the lantern
-  // the balloon
-  const Rb = L * 0.19, by = 7 + Rb;
-  const balloons = K.balloon === 'two' ? [[-L * 0.17, 0.78, 1.05]] .concat([[L * 0.17, 0.78, 1.05]]) : K.balloon === 'cigar' ? [[0, 0.72, 2.5]] : [[0, 1, 1.35]];
+  // the mast and sail, the lantern on top, the wheel
+  const zm = -L / 2 + G.mast + 0.5;
+  bin.cyl(0.3, 10, dark, 0, 9, zm); bin.box(9, 6, 0.15, K.sail, 0, 9, zm + 0.45);
+  if (K.flags) for (let k = 0; k < 3; k++) bin.add(new THREE.ConeGeometry(0.5, 1.6, 3), [0xd63a2f, 0xf2c94c, 0x3a7bd5][k], 0, 13.8, zm + 0.9 + k * 1.4, 0, 1, 1, 1, 0, Math.PI / 2);
+  bin.box(0.8, 1, 0.8, 0xffe08a, 0, 14.5, zm, 0, 0, 0); bin.box(1, 0.2, 1, K.trim, 0, 15.1, zm);
+  const zw = -L / 2 + G.wheel + 0.5;
+  bin.add(new THREE.TorusGeometry(0.8, 0.09, 6, 18), 0x8a5a3a, 0, 2.1, zw - 0.55);
+  for (let k = 0; k < 8; k++) bin.box(0.08, 1.9, 0.08, 0x8a5a3a, 0, 2.1, zw - 0.55, 0, 0, k * Math.PI / 8);
+  // the balloon, high over the deck
+  const Rb = L * 0.2, by = 16 + Rb;
+  const balloons = K.balloon === 'two' ? [[-L * 0.18, 0.78, 1.05], [L * 0.18, 0.78, 1.05]] : K.balloon === 'cigar' ? [[0, 0.72, 2.3]] : [[0, 1, 1.3]];
   for (const [bz, r, sz] of balloons) {
     bin.add(new THREE.SphereGeometry(Rb * r, 18, 12), K.bc, 0, by, bz, 0, 1.05, 0.92, sz);
     const rings = K.knit ? 9 : 5;
     for (let k = 1; k < rings; k++) { const f = -1 + 2 * k / rings, rr = Rb * r * Math.sqrt(1 - f * f) * 1.02; bin.add(new THREE.TorusGeometry(Math.max(0.3, rr), K.knit ? 0.35 : 0.16, 6, 28), K.knit && k % 2 ? 0xfff0d8 : K.trim, 0, by, bz + f * Rb * r * sz, 0, 1.05, 0.92, 1); }
     if (K.spots) for (let k = 0; k < 10; k++) { const a = k * 2.4, e = (k % 3 - 1) * 0.5; bin.ball(Rb * 0.12, 0x5a5a62, Math.cos(a) * Rb * r * 0.98 * Math.cos(e), by + Math.sin(e) * Rb * r * 0.9, bz + Math.sin(a) * Rb * r * sz * 0.9 * Math.cos(e)); }
   }
-  bin.cyl(0.9, 1.2, 0x6b4a2e, 0, by - Rb * 0.95, 0); bin.cyl(0.6, 1.4, 0xb8860b, 0, by - Rb * 0.95 - 1.1, 0, 0, 0, 10, true);         // the warm-note kettle under the balloon
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) skyRope(bin, 0x5a4a3a, [sx * W * 0.45, 0.4, sz * L * 0.25], [sx * Rb * 0.55, by - Rb * 0.75, sz * L * 0.18]);
-  // the hanging cargo basket
-  bin.cyl(1.3, 1.4, 0x9a7a4a, 0, -Hh - 4, -L * 0.08); for (const s of [-1, 1]) skyRope(bin, 0x5a4a3a, [s * 1.1, -Hh - 3.3, -L * 0.08], [s * W * 0.3, -Hh + 0.2, -L * 0.08]);
-  // the figurehead
-  const fz = L * 0.49, fy = -Hh * 0.2;
+  bin.cyl(0.9, 1.2, 0x6b4a2e, 0, by - Rb * 0.95, 0); bin.cyl(0.6, 1.4, 0xb8860b, 0, by - Rb * 0.95 - 1.1, 0, 0, 0, 10, true);   // the warm-note kettle under the balloon
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) skyRope(bin, 0x5a4a3a, [sx * hw, 1, sz * L * 0.3], [sx * Rb * 0.6, by - Rb * 0.75, sz * L * 0.2]);
+  // the figurehead at the bow
+  const fz = L / 2 + 0.6, fy = -2;
   if (K.fig === 'gull') { bin.ball(0.9, 0xf4f4f4, 0, fy, fz); for (const s of [-1, 1]) bin.box(2.2, 0.15, 0.7, 0xf4f4f4, s * 1.4, fy + 0.3, fz, 0, 0, s * 0.3); bin.add(new THREE.ConeGeometry(0.25, 0.7, 6), 0xf2a33a, 0, fy, fz + 1, 0, 1, 1, 1, Math.PI / 2); }
   else if (K.fig === 'whale') { bin.ball(1.1, 0x4a6a90, 0, fy, fz, 0.8); bin.box(1.6, 0.2, 0.6, 0x4a6a90, 0, fy + 0.6, fz - 0.6); }
   else if (K.fig === 'bear') { bin.ball(1, 0x8a5a3a, 0, fy, fz); for (const s of [-1, 1]) bin.ball(0.35, 0x8a5a3a, s * 0.6, fy + 0.8, fz); }
@@ -15394,43 +15568,102 @@ function skyShipModel(kind) {
   else if (K.fig === 'moth') { bin.ball(0.6, 0x8a8a92, 0, fy, fz); for (const s of [-1, 1]) bin.box(1.8, 1.2, 0.1, 0xb8b8c0, s * 1.1, fy + 0.3, fz - 0.2, 0, 0, s * 0.4); }
   else if (K.fig === 'teapot') { bin.ball(0.9, 0xe57ab0, 0, fy, fz); bin.add(new THREE.CylinderGeometry(0.15, 0.25, 1, 6), 0xe57ab0, 0, fy + 0.2, fz + 1, 0, 1, 1, 1, 1.1); }
   else if (K.fig === 'bird') { bin.ball(0.6, 0x3fa860, 0, fy, fz); bin.add(new THREE.ConeGeometry(0.12, 1.6, 6), 0x2a2a2a, 0, fy, fz + 1.1, 0, 1, 1, 1, Math.PI / 2); }
-  if (K.lanterns) for (let k = 0; k < K.lanterns; k++) for (const s of [-1, 1]) bin.ball(0.35, 0xffd77a, s * (W / 2 + 0.4), -Hh * 0.9, -L * 0.3 + k * L * 0.065, 1, true);
-  for (const m of bin.meshes()) g.add(m);
-  // the propellers turn: one mesh of their own
-  const pb = shapeBin().at(0, 0, 0, 0), props = new THREE.Group();
+  for (let k = 0; k < (K.lanterns || 6); k++) for (const s of [-1, 1]) bin.ball(0.35, 0xffd77a, s * (hw + 0.7), -1.5, -L * 0.35 + k * L * 0.7 / Math.max(1, (K.lanterns || 6) - 1), 1, true);
+  for (const m of bin.meshes()) {
+    if (m.material.color && m.material.color.getHex() === SKY_GLASS_COL) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.35; m.material.depthWrite = false; m.material.userData = {}; }
+    g.add(m);
+  }
+  // the propellers turn at the stern
+  const props = new THREE.Group();
   for (let p = 0; p < K.prop; p++) {
-    const hx = (p - (K.prop - 1) / 2) * W * 0.4, hub = new THREE.Group();
-    hub.position.set(hx, -Hh * 0.35, K.round ? -L * 0.42 : -L * 0.41);
-    for (let k = 0; k < 3; k++) pb.box(0.4, 2.8, 0.12, 0xc9a13b, 0, 1.2, 0, 0, 0, k * Math.PI * 2 / 3);
-    for (const m of pb.meshes()) { m.geometry.translate(0, 0, 0); hub.add(m); }
+    const hub = new THREE.Group(), pb = shapeBin().at(0, 0, 0, 0);
+    hub.position.set((p - (K.prop - 1) / 2) * hw * 0.55, -4, -L / 2 - 0.4);
+    for (let k = 0; k < 3; k++) pb.box(0.5, 3.4, 0.14, 0xc9a13b, 0, 1.5, 0, 0, 0, k * Math.PI * 2 / 3);
+    for (const m of pb.meshes()) hub.add(m);
     props.add(hub);
   }
   g.add(props);
-  // the name over the deck
+  // the gangplanks (one shows on the stop's side while tied up), each 1 long, stretched to the stop's length
+  const planks = {};
+  for (const sd of [-1, 1]) {
+    const pg = new THREE.Group(), pb = shapeBin().at(0, 0, 0, 0);
+    pb.box(1, 0.3, 3, 0xc8a070, 0, -0.15, 0); for (const s of [-1, 1]) pb.box(1, 0.12, 0.12, dark, 0, 0.95, s * 1.65);
+    for (let k = 0; k < 2; k++) for (const s of [-1, 1]) pb.box(0.08, 1, 0.08, dark, -0.4 + k * 0.8, 0.5, s * 1.65);
+    for (const m of pb.meshes()) pg.add(m);
+    pg.visible = false; pg.userData.sd = sd; planks[sd] = pg; g.add(pg);
+  }
+  // Captain Gusterby at the wheel
+  const cap = skyPersonCaptain(0.21 + kind * 0.07);
+  cap.position.set(0, 0, -L / 2 + G.cap + 0.5); g.add(cap);
+  // the tour map on the map room's wall (a hero's secret stops shine gold on it)
+  const map = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(skyMapCanvas()) }));
+  map.position.set(-4, -3, -L / 2 + G.pz + 1.02); g.add(map);
+  // the name over the cabin
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
   const c2 = cv.getContext('2d'); c2.fillStyle = '#f6e3c6'; c2.fillRect(0, 0, 256, 64); c2.strokeStyle = '#9a6a3c'; c2.lineWidth = 6; c2.strokeRect(3, 3, 250, 58);
   c2.fillStyle = '#5a3416'; c2.font = 'bold 26px sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
   const nm = K.name.replace(/^the /, 'The '); c2.fillText(nm.length > 18 ? nm.slice(0, 18) : nm, 128, 33);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthWrite: false }));
-  sp.scale.set(7, 1.75, 1); sp.position.set(0, 5.2, -L * 0.3); g.add(sp);
-  g.userData = { props, kind, L, W, a0: -L * 0.21, a1: L * 0.3, b: W / 2 - 0.9, sign: sp };
+  sp.scale.set(8, 2, 1); sp.position.set(0, 6, -L / 2 + G.ca + 3.5); g.add(sp);
+  g.userData = { props, kind, L, G, sign: sp, cap, planks, map, mapN: skyHero.charts.length };
   return g;
 }
-const skyShipObjs = [];   // [{ g, kind }] by airship number
+const skyShipObjs = [];   // [{ g, kind, G, s, plank }] by airship number
+let skyClockV = 0;        // the airships' clock this frame (the same for moving, carrying and drawing)
+// Every frame (also while a panel is open): the airships and lifts move, and carry a hero who is aboard or on a lift.
+// Then the airships, Lanternmasts and lifts near the hero become solid for the next frame's walking (skyBodies).
 function skyDrawShips(dt) {
-  const P = skyPlan(), t = trustedNow() + skyTimeShift, on = skyParentOn() && P.n > 0;
+  const P = skyPlan(), t = trustedNow() + skyTimeShift, on = skyParentOn() && P.n > 0, bodies = [];
+  skyClockV = t;
   for (let j = 0; j < Math.max(skyShipObjs.length, P.ships); j++) {
     let o = skyShipObjs[j];
     const s = on && j < P.ships ? skyShipNow(j, t) : null;
     if (!s) { if (o) { dropGroup(o.g); skyShipObjs[j] = null; } continue; }
-    if (!o || o.kind !== s.kind || o.size !== SKY.size) { if (o) dropGroup(o.g); o = skyShipObjs[j] = { g: skyShipModel(s.kind), kind: s.kind, size: SKY.size }; scene.add(o.g); if (skyRide && skyRide.j === j && o) skyRideNote(fillText('All change! {name} takes over the Skyround.', { name: SKY_SHIPS[s.kind].name.replace(/^the /, 'The ') })); }
-    o.g.position.set(s.x, s.y, s.z); o.g.rotation.y = s.yaw; o.s = s;
-    o.g.userData.sign.visible = !(skyRide && skyRide.j === j);   // aboard, the name is on the tour panel instead
-    for (const h of o.g.userData.props.children) h.rotation.z += dt * (s.stop >= 0 ? 1 : 9);
+    if (!o || o.kind !== s.kind || o.size !== SKY.size) { if (o) dropGroup(o.g); const g = skyShipModel(s.kind); o = skyShipObjs[j] = { g, kind: s.kind, size: SKY.size, G: g.userData.G, s: null, plank: 0 }; scene.add(o.g); }
+    if (o.s && (o.s.x !== s.x || o.s.y !== s.y || o.s.z !== s.z || o.s.yaw !== s.yaw)) {   // a hero aboard moves and turns with the airship
+      const l = skyLocal(o.s, px, py, pz);
+      if (skyInHull(o.G, l)) { [px, py, pz] = skyWorldOf(s, l); const d = s.yaw - o.s.yaw; avatar.rotation.y += d; camYaw += d; fallTop += s.y - o.s.y; }
+    }
+    o.s = s;
+    const st = s.stop >= 0 ? P.stops[s.stop] : null;
+    o.plank = st ? st.dock.side * st.dock.plank : 0;
+    const u = o.g.userData;
+    o.g.position.set(s.x, s.y, s.z); o.g.rotation.y = s.yaw;
+    u.sign.visible = !(skyRide && skyRide.j === j);   // aboard, the name is on the tour strip instead
+    for (const sd of [-1, 1]) { const pg = u.planks[sd]; pg.visible = !!st && st.dock.side === sd; if (pg.visible) { pg.scale.x = st.dock.plank; pg.position.set(sd * (o.G.hw + 0.5 + st.dock.plank / 2), 0, 0); } }
+    for (const h of u.props.children) h.rotation.z += dt * (s.stop >= 0 ? 1 : 9);
+    if (u.mapN !== skyHero.charts.length) { u.mapN = skyHero.charts.length; u.map.material.map.dispose(); u.map.material.map = new THREE.CanvasTexture(skyMapCanvas()); }
+    if (Math.abs(s.x - px) < o.G.L / 2 + 24 && Math.abs(s.z - pz) < o.G.L / 2 + 24 && Math.abs(s.y - py) < 30) bodies.push({ ship: j, pt: (x, y, z) => { const l = skyLocal(o.s, x, y, z); return skyHullAt(o.G, l[0], l[1], l[2], o.plank) > 0; } });
   }
+  // the Lanternmasts: gates open while an airship is tied up there, lifts ride and carry a hero standing on them
+  for (const m of skyNear.values()) {
+    if (m.kind !== 'mast' || !m.M) continue;
+    const M = m.M;
+    M.open = skyShipObjs.some(o => o && o.s && o.s.stop === m.i);
+    if (m.gate) m.gate.visible = !M.open;
+    const yl = skyLiftY(M, t);
+    m.lift.position.y = M.oy + yl;
+    if (m.liftGate) m.liftGate.visible = yl < M.h - 0.3;
+    if (Math.hypot(M.ox - px, M.oz - pz) > 14) continue;
+    const [lu, lv] = skyLiftUV(M, px - M.ox, pz - M.oz), ly = py - M.oy;
+    if (Math.abs(lu) < 1.5 && Math.abs(lv) < 1.5 && ly >= yl - 2.7 && ly <= yl + 0.6 && vy <= 0.5) { py = M.oy + yl; vy = 0; onGround = true; fallTop = py; }
+    bodies.push({ mast: m.s.id, pt: (x, y, z) => skyMastPt(M, x, y, z, skyClockV) });
+  }
+  skyBodies = bodies;
 }
-// The deck spot (a along, b across) of airship o in the world
-function skyDeckWorld(o, a, b) { const s = o.s, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [s.x + sn * a + cs * b, s.y, s.z + cs * a - sn * b]; }
+// For presence while aboard: the airship's number and the spot on it (across, up, along), so friends see the hero there
+function skyAirMeta() { const o = skyRide && !skyRide.out ? skyShipObjs[skyRide.j] : null; return o && o.s ? [skyRide.j, ...skyLocal(o.s, px, py, pz).map(v => Math.round(v * 10) / 10)] : undefined; }
+// Is the hero aboard an airship now? Its number, or -1
+function skyShipHere(x = px, y = py, z = pz) { for (let j = 0; j < skyShipObjs.length; j++) { const o = skyShipObjs[j]; if (o && o.s && skyInHull(o.G, skyLocal(o.s, x, y, z))) return j; } return -1; }
+// One step up (half a block) onto an airship's stair or a Lanternmast's ramp; never onto the land's blocks
+function skyStepUp(x, z) {
+  if (vy > 0.5 || !skyBodies.length || !skyBodiesHit(x, py, z)) return false;
+  if (hits(x, py + 0.52, z)) return false;
+  py += 0.52;
+  return true;
+}
+// Landing on an airship or a Lanternmast: rest right on its floor (between a free height and one that hits)
+function skySettle(free, hit) { for (let k = 0; k < 12; k++) { const m = (free + hit) / 2; if (hits(px, m, pz)) hit = m; else free = m; } return free; }
 
 // ---- Lanternmasts, Captain Gusterby, Ottie Spannerly, island things (drawn when near) ----
 function skyPersonCaptain(r, ottie = false) {
@@ -15449,17 +15682,51 @@ function skyPersonCaptain(r, ottie = false) {
   p.userData = u;
   return p;
 }
-function skyMastModel(s, deck) {
-  const g = new THREE.Group(), h = deck - s.gy - 1, bin = shapeBin().at(0, 0, 0, 0);
-  bin.add(new THREE.CylinderGeometry(0.9, 1.8, h, 6), 0x6b4a2e, 0, h / 2, 0);
-  for (let y = 4; y < h - 2; y += 5) bin.add(new THREE.TorusGeometry(1.8 - 0.9 * y / h + 0.1, 0.12, 5, 6), 0xb8860b, 0, y, 0, 0, 1, 1, 1, Math.PI / 2);
-  bin.box(4, 0.4, 4, 0x8a5a3a, 0, h, 0); bin.box(4.2, 0.6, 0.15, 0x3b2a1e, 0, h + 0.5, 2); bin.box(4.2, 0.6, 0.15, 0x3b2a1e, 0, h + 0.5, -2);
-  bin.box(1.1, 1.4, 1.1, 0xffe08a, 0, h + 1.6, 0, 0, 0, 0); bin.add(new THREE.ConeGeometry(0.9, 0.9, 4), 0xb8860b, 0, h + 2.7, 0, Math.PI / 4);
+// The Lanternmast (0.6.145): the mast with its lantern, the stair winding round it, the platform and its rail (with gates
+// at the gangplank and the lift), the gear lift in its frame, and Captain Gusterby by the gangplank. M: skyMastGeo.
+function skyMastModel(s, M) {
+  const g = new THREE.Group(), bin = shapeBin().at(0, 0, 0, 0), h = M.h, wood = 0x8a5a3a, dark = 0x3b2a1e, brass = 0xb8860b;
+  bin.add(new THREE.CylinderGeometry(0.9, 1.15, h + 0.5, 8), 0x6b4a2e, 0, (h + 0.5) / 2, 0);
+  for (let y = 4; y < h - 1; y += 5) bin.add(new THREE.TorusGeometry(1.12, 0.12, 5, 8), brass, 0, y, 0, 0, 1, 1, 1, Math.PI / 2);
+  // the stair: 32 steps a turn, a quarter block each, with posts on the outer side
+  const per = 32, rise = SKY_RAMP / per;
+  for (let k = 0; (k + 1) * rise <= h + 1e-6; k++) {
+    const a = M.phase + (k + 0.5) * Math.PI * 2 / per, top = (k + 1) * rise, r = (SKY_STAIR_R[0] + SKY_STAIR_R[1]) / 2;
+    bin.box(SKY_STAIR_R[1] - SKY_STAIR_R[0] + 0.1, 0.5, 0.98, k % 2 ? wood : 0x9a6a44, Math.cos(a) * r, top - 0.25, Math.sin(a) * r, -a);
+    if (k % 2 === 0 && top < h - 0.5) { const rr = SKY_STAIR_R[1] + 0.15; bin.box(0.12, 1, 0.12, dark, Math.cos(a) * rr, top + 0.5, Math.sin(a) * rr); bin.box(0.1, 0.1, 1.5, dark, Math.cos(a) * rr, top + 1, Math.sin(a) * rr, -a); }
+  }
+  // the platform: wedges, open over the top of the stair
+  for (let k = 0; k < 48; k++) {
+    const a = (k + 0.5) * Math.PI * 2 / 48, hole = skyHoleAt(M, a), r0 = hole ? SKY_STAIR_R[1] : 0, r = (r0 + SKY_PLAT_R) / 2;
+    bin.box(SKY_PLAT_R - r0, 1, 0.82, k % 2 ? wood : 0x9a6a44, Math.cos(a) * r, h - 0.5, Math.sin(a) * r, -a);
+  }
+  for (let k = 0; k < 36; k++) {   // the rail: posts and a top bar, gaps at the gangplank and the lift
+    const a = (k + 0.5) * Math.PI * 2 / 36;
+    if (skyAng(a, M.plankA) < 0.35 || skyAng(a, M.liftA) < 0.3) continue;
+    const r = SKY_PLAT_R - 0.2; bin.box(0.12, 1, 0.12, dark, Math.cos(a) * r, h + 0.5, Math.sin(a) * r); bin.box(0.1, 0.1, 1.15, dark, Math.cos(a) * r, h + 1, Math.sin(a) * r, -a);
+  }
+  // the lantern on top
+  bin.box(1.1, 1.4, 1.1, 0xffe08a, 0, h + 1.6, 0, 0, 0, 0); bin.add(new THREE.ConeGeometry(0.9, 0.9, 4), brass, 0, h + 2.7, 0, Math.PI / 4);
   bin.add(new THREE.BoxGeometry(1.1, 1.4, 1.1), 0xffe08a, 0, h + 1.6, 0, 0, 1, 1, 1, 0, 0, true);
-  bin.box(2.2, 2.6, 0.2, 0x8a5a3a, 0, 1.3, 1.9); bin.box(1.4, 0.6, 0.1, 0xf6e3c6, 0, 2.2, 2.02);   // a little door and sign at the foot
+  // the lift's frame: four brass posts and a big gear at the top
+  const [cx, cz] = M.lc, ca = Math.cos(M.liftA), sa = Math.sin(M.liftA);
+  for (const u of [-1.65, 1.65]) for (const v of [-1.65, 1.65]) bin.box(0.2, h + 9, 0.2, brass, cx + u * ca - v * sa, (h - 6) / 2, cz + u * sa + v * ca);
+  bin.add(new THREE.TorusGeometry(1.4, 0.25, 6, 14), 0xc9a13b, cx, h + 3, cz, -M.liftA + Math.PI / 2);
+  for (let k = 0; k < 4; k++) bin.box(0.15, 2.6, 0.15, 0xc9a13b, cx, h + 3, cz, -M.liftA + Math.PI / 2, 0, k * Math.PI / 4);
+  // a little door and sign at the foot
+  bin.box(2.2, 2.6, 0.2, wood, Math.cos(M.phase) * 1.3, 1.3, Math.sin(M.phase) * 1.3, -M.phase + Math.PI / 2);
   for (const m of bin.meshes()) g.add(m);
-  g.position.set(s.x + 0.5, s.gy + 1, s.z + 0.5);
-  return g;
+  // the gates (shown while closed): across the gangplank's gap and the lift's gap
+  const gateMesh = (a) => { const b = shapeBin().at(0, 0, 0, 0), r = SKY_PLAT_R - 0.2; b.box(0.12, 0.12, 2.2, 0xb5452f, Math.cos(a) * r, h + 0.9, Math.sin(a) * r, -a); b.box(0.12, 0.12, 2.2, 0xb5452f, Math.cos(a) * r, h + 0.45, Math.sin(a) * r, -a); const gg = new THREE.Group(); for (const m of b.meshes()) gg.add(m); g.add(gg); return gg; };
+  const gate = gateMesh(M.plankA), liftGate = gateMesh(M.liftA);
+  g.position.set(M.ox, M.oy, M.oz);
+  // the lift itself: a brass floor with a gear on it and two low sides; it rides on its own (skyDrawShips)
+  const lift = new THREE.Group(), lb = shapeBin().at(0, 0, 0, 0);
+  lb.box(3, 1, 3, 0xc9a13b, 0, -0.5, 0, -M.liftA); lb.add(new THREE.TorusGeometry(0.9, 0.12, 5, 12), brass, 0, 0.02, 0, 0, 1, 1, 1, Math.PI / 2);
+  for (const v of [-1.4, 1.4]) lb.box(3, 1.2, 0.2, 0x8a5a3a, -v * sa, 0.6, v * ca, -M.liftA);
+  for (const m of lb.meshes()) lift.add(m);
+  lift.position.set(M.ox + cx, M.oy + M.y0, M.oz + cz);
+  return { g, gate, liftGate, lift };
 }
 // The things on an island: windmills, kettle, lanterns, gears, a door, a bell, the workshop, the challenge's chest
 function skyIslandThings(I) {
@@ -15486,7 +15753,10 @@ function skyIslandThings(I) {
 }
 const skyNear = new Map();   // id -> { g, kind: 'mast'|'island', s or I, person }
 let skyGearMesh = null;
-function skyDropAll() { for (const o of skyNear.values()) dropGroup(o.g); skyNear.clear(); for (const o of skyShipObjs) if (o) dropGroup(o.g); skyShipObjs.length = 0; skyDeckCache.clear(); skyChartDrop(); if (skyGearMesh) { scene.remove(skyGearMesh); skyGearMesh = null; } }
+function skyDropNear(o) { dropGroup(o.g); if (o.lift) dropGroup(o.lift); }
+// The highest solid block of a column here, or -1 when that land is not made on this device
+function skyTopAt(x, z) { if (!chunks.has(ckey(Math.floor(x / CS), Math.floor(z / CS)))) return -1; for (let k = H - 1; k > 0; k--) if (solid(get(x, k, z))) return k; return -1; }
+function skyDropAll() { for (const o of skyNear.values()) skyDropNear(o); skyNear.clear(); for (const o of skyShipObjs) if (o) dropGroup(o.g); skyShipObjs.length = 0; skyDeckCache.clear(); skyChartDrop(); if (skyGearMesh) { scene.remove(skyGearMesh); skyGearMesh = null; } }
 function skyScenery() {
   const P = skyPlan(), keep = new Set();
   P.stops.forEach((s, i) => {
@@ -15494,15 +15764,27 @@ function skyScenery() {
     keep.add(s.id);
     const deck = skyDeckAt(i);
     let o = skyNear.get(s.id);
-    if (o && o.deck !== deck) { dropGroup(o.g); o = null; }
-    if (!o) { const g = skyMastModel(s, deck), cap = skyPersonCaptain(hash3(s.x, 3, s.z, seed)); cap.position.set(s.land[0] - s.x - 0.5 + s.out[0] * 0.5, 0, s.land[2] - s.z - 0.5 + s.out[1] * 0.5); cap.rotation.y = Math.atan2(s.out[0], s.out[1]); g.add(cap); scene.add(g); o = { g, kind: 'mast', s, i, deck, person: cap }; skyNear.set(s.id, o); }
+    if (o && o.deck !== deck) { skyDropNear(o); o = null; }
+    if (o && o.y0 === null) {   // the land under the lift has been made since: the lift's floor rests on it
+      const lt = skyTopAt(Math.floor(o.M.ox + o.M.lc[0]), Math.floor(o.M.oz + o.M.lc[1]));
+      if (lt >= 0) { o.y0 = o.M.y0 = skyClamp(lt + 1 - o.M.oy, 0, o.M.h - 4); }
+    }
+    if (!o) {
+      const M0 = skyMastGeo(s, deck);
+      const lt2 = skyTopAt(Math.floor(M0.ox + M0.lc[0]), Math.floor(M0.oz + M0.lc[1])), M = skyMastGeo(s, deck, lt2 >= 0 ? lt2 : null);
+      const v = skyMastModel(s, M), cap = skyPersonCaptain(hash3(s.x, 3, s.z, seed)), a = M.plankA + 0.55, r = 5;
+      cap.position.set(Math.cos(a) * r, M.h, Math.sin(a) * r); cap.rotation.y = Math.atan2(Math.cos(M.plankA), Math.sin(M.plankA)); v.g.add(cap);
+      scene.add(v.g); scene.add(v.lift);
+      o = { g: v.g, lift: v.lift, gate: v.gate, liftGate: v.liftGate, kind: 'mast', s, i, deck, M, y0: lt2 >= 0 ? M.y0 : null, person: cap };
+      skyNear.set(s.id, o);
+    }
   });
   for (const I of P.islands) {
     if (Math.hypot(I.x - px, I.z - pz) > 420) continue;
     keep.add(I.id);
     if (!skyNear.has(I.id)) { const g = skyIslandThings(I); scene.add(g); skyNear.set(I.id, { g, kind: 'island', I, person: g.userData.ottie || null }); }
   }
-  for (const [k, o] of skyNear) if (!keep.has(k)) { dropGroup(o.g); skyNear.delete(k); }
+  for (const [k, o] of skyNear) if (!keep.has(k)) { skyDropNear(o); skyNear.delete(k); }
 }
 // Gear steps of a challenge near the hero: one instanced mesh, moved by the shared clock
 function skyDrawGears() {
@@ -15636,7 +15918,6 @@ function skyOpenHarbour(o, force = false) {
     const what = b.dataset.sky;
     sfx('tap');
     if (what === 'tour' || what === 'friend') { P.tab = what; return skyRenderHarbour(); }
-    if (what === 'board') return skyRenderHarbour(skyBoard(P.o));
     if (what === 'first') return skyRenderHarbour(skyFirstTicket());
     if (what === 'chore') return skyRenderHarbour(skyChoreGive());
     if (what === 'buy') { const r = skyBuy('sky_ticket'); if (r && r.ask) { P.ask = r; return skyRenderHarbour(r.ask); } P.ask = null; return skyRenderHarbour(r); }
@@ -15662,8 +15943,7 @@ function skyRenderHarbour(note = '') {
   else if (!skyParentOn()) body = `<div class="qmsg">${esc(SKY_TEXT.resting)}</div>`;
   else {
     body = `<div class="qmsg" style="font-weight:800">${esc(SKY_TEXT.intro)}</div>` + skyStopsHtml(P.o.i) + `<div style="font-size:14px;margin:4px 0">${esc(SKY_TEXT.howTo)}</div>`;
-    if (skyRide && skyRide.wait === P.o.i) body += `<div class="qmsg">${esc(SKY_TEXT.waitLine)}</div>`;
-    else if (skyTickets() > 0) body += `<div class="trow"><div class="tside"><b>${esc(fillText(SKY_TEXT.tickets, { n: skyTickets() }))}</b></div><button class="tbuy" data-sky="board">${esc(SKY_TEXT.board)}</button></div>`;
+    if (skyTickets() > 0) body += `<div class="trow"><div class="tside"><b>${esc(fillText(SKY_TEXT.tickets, { n: skyTickets() }))}</b><br><small>${esc(SKY_TEXT.walkOn)}</small></div></div>`;
     const ways = [];
     if (!skyHero.first && SKY.first) ways.push(`<div class="trow"><div class="tside">${esc(SKY_TEXT.wayFirst)}</div><button class="tbuy" data-sky="first">OK</button></div>`);
     const c = skyChore(), have = inv[c.id] || 0, thing = ITEMS[c.id].name.toLowerCase();
@@ -15681,85 +15961,71 @@ function skyRenderHarbour(note = '') {
     `<div style="display:flex;gap:6px;margin:6px 0">${tabs}</div>${body}<div class="qmsg">${esc(typeof note === 'string' ? note : '')}</div><div class="qrow"><button class="qnot">${esc(SKY_TEXT.bye)}</button></div></div>`;
 }
 
-// ---- Riding the Skyround (SPEC-074) ----
-function skyBoard(o) {
-  const why = skyBoardWhy(skyParentOn(), skyTickets());
-  if (why === 'resting') return SKY_TEXT.resting;
-  if (why) return '';
-  skyRide = { wait: o.i };
-  return SKY_TEXT.waitLine;
-}
-// Waiting at a harbour: the next airship tied up there takes the hero aboard (no countdown); walking away cancels
-function skyWaitTick(dt) {
-  const P = skyPlan(), s = P.stops[skyRide.wait];
-  if (!s || Math.hypot(s.x - px, s.z - pz) > 18 || !skyParentOn()) { skyRide = null; return; }
-  skyWaitT -= dt;
-  if (skyWaitT <= 0) { skyWaitT = 25; say(SKY_TEXT.captain + ': ' + SKY_TEXT.waiting, 3000); }
-  for (let j = 0; j < P.ships; j++) {
-    const sh = skyShipNow(j);
-    if (!sh || sh.stop !== skyRide.wait || skyTickets() < 1) continue;
-    const o = skyShipObjs[j]; if (!o) continue;
-    inv.sky_ticket = skyTickets() - 1;
-    const gave = !(inv.umbrella > 0);
-    if (gave) inv.umbrella = 1;
-    const u = o.g.userData;
-    skyRide = { j, a: u.a0 + 2, b: 0, stop: sh.stop, last: sh.stop };
-    skyFloat = null;
-    say(SKY_TEXT.captain + ': ' + (gave ? SKY_TEXT.boarded : SKY_TEXT.boardedNoUmbrella), 4500);
-    skyLog('tour_boarded', s.id);
-    renderUI(); saveGame();
-    return;
-  }
-}
-// Aboard: the hero walks the deck; the airship carries them. Returns true when the normal walking was done here.
-function skyAboardStep(dt) {
-  if (!skyRide) return false;
-  if (skyRide.wait !== undefined) { skyWaitTick(dt); return false; }
-  const o = skyShipObjs[skyRide.j];
-  if (!o || !o.s) { return true; }
-  const s = o.s, u = o.g.userData, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
-  skyRide.a = skyClamp(skyRide.a + (vx * sn + vz * cs) * dt, u.a0, u.a1);
-  skyRide.b = skyClamp(skyRide.b + (vx * cs - vz * sn) * dt, -u.b, u.b);
-  [px, py, pz] = skyDeckWorld(o, skyRide.a, skyRide.b);
-  vy = 0; onGround = true; fallTop = py; skyFloat = null;
-  if (s.stop !== skyRide.stop) {   // tied up at a new stop: the captain says where
-    skyRide.stop = s.stop;
-    if (s.stop >= 0) { skyRide.last = s.stop; const st = skyPlan().stops[s.stop]; say(SKY_TEXT.captain + ': ' + (st.line || SKY_TEXT.waiting), 4500); }
-  }
-  return true;
-}
-// The secret island this hero can get off at now (the airship passing close by), or null
+// ---- Riding the Skyround (SPEC-074; walking aboard since 0.6.145) ----
+// A hero walks up the Lanternmast (stair or gear lift) or onto an island's edge, then the gangplank. Stepping aboard uses one
+// ticket (and gives the free umbrella if the bag has none); with no ticket, the hero stays on the gangplank and the captain
+// says how to earn one. Aboard, the airship carries the hero (skyDrawShips). Walking down the gangplank at a stop, or over
+// the rail anywhere, leaves it: back within 8 seconds is still the same ride.
+let skyTicketNoteT = 0;
+// The secret island under this airship now (it flies right over each one, halfway along its leg), for a hero with its chart
 function skySecretNow(o) {
   if (!o || !o.s || o.s.stop >= 0 || o.s.u < 0.3 || o.s.u > 0.7) return null;
   return skySecretStops(skyPlan(), skyHero.charts).find(I => I.leg === o.s.leg) || null;
 }
-function skyGetOff() {
-  if (!skyRide || skyRide.j === undefined) return;
-  const o = skyShipObjs[skyRide.j], P = skyPlan(), sec = skySecretNow(o);
-  const st = o && o.s && o.s.stop >= 0 ? P.stops[o.s.stop] : sec;
-  if (!st) return;
-  skyRide = null;
-  [px, py, pz] = st.land; vx = vy = vz = 0; fallTop = py;
-  say(SKY_TEXT.captain + ': ' + SKY_TEXT.offLine, 3500);
-  skyLog('tour_left', 'stop');
+function skyAboardCheck(prev, dt) {
+  skyTicketNoteT = Math.max(0, skyTicketNoteT - dt);
+  const j = skyShipHere(), at = j >= 0 ? skyShipObjs[j] : null, P = skyPlan();
+  if (skyRide) {
+    if (j === skyRide.j) {
+      skyRide.out = 0; skyRide.how = '';
+      const s = at.s;
+      if (s.stop !== skyRide.stop) {   // tied up at a new stop: the captain says where
+        skyRide.stop = s.stop;
+        if (s.stop >= 0) { skyRide.last = s.stop; const st = P.stops[s.stop]; say(SKY_TEXT.captain + ': ' + (st.line || SKY_TEXT.waiting), 4500); }
+      }
+      const sec = skySecretNow(at);
+      if (sec && skyRide.sec !== sec.id) { skyRide.sec = sec.id; say(SKY_TEXT.captain + ': ' + fillText(SKY_TEXT.secretBelow, { name: sec.name }), 5000); }
+      return;
+    }
+    if (!skyRide.out) { skyRide.how = onGround ? 'stop' : 'jump'; if (!onGround) skyFromSky = true; }
+    skyRide.out += dt;
+    const o = skyShipObjs[skyRide.j];
+    if (skyRide.out > 8 || j >= 0 || !o || !o.s || Math.hypot(o.s.x - px, o.s.z - pz) > o.G.L / 2 + 30) {
+      skyLog('tour_left', skyRide.how || 'stop');
+      if (skyRide.how !== 'jump') say(SKY_TEXT.captain + ': ' + SKY_TEXT.offLine, 3500);
+      skyRide = null; skyRideHud(); saveGame();
+    }
+    if (j < 0) return;
+  }
+  if (j < 0) return;
+  // stepping aboard
+  const was = skyInHull(at.G, skyLocal(at.s, prev[0], prev[1], prev[2]));
+  if (!(skyTickets() > 0) && !was) {   // no ticket: the hero stays on the gangplank
+    [px, py, pz] = prev; vx = vz = 0;
+    if (!skyTicketNoteT) {
+      skyTicketNoteT = 6;
+      const m = [...skyNear.values()].find(m => m.kind === 'mast' && at.s.stop === m.i);
+      if (m && !anyPanelOpen()) { skyOpenHarbour(m); skyRenderHarbour(SKY_TEXT.noTicket); }
+      else say(SKY_TEXT.captain + ': ' + SKY_TEXT.ticketPlease, 4000);
+    }
+    return;
+  }
+  const st = at.s.stop >= 0 ? P.stops[at.s.stop] : null;
+  if (skyTickets() > 0) {
+    inv.sky_ticket = skyTickets() - 1;
+    const gave = !(inv.umbrella > 0);
+    if (gave) inv.umbrella = 1;
+    say(SKY_TEXT.captain + ': ' + (gave ? SKY_TEXT.boarded : SKY_TEXT.boardedNoUmbrella), 4500);
+    skyLog('tour_boarded', st ? st.id : 'air');
+    renderUI();
+  }
+  skyRide = { j, stop: at.s.stop, last: st ? at.s.stop : at.s.leg, out: 0, how: '' };
+  skyFloat = null; skyShowFloat();
   skyRideHud(); saveGame();
 }
-function skyJumpOff() {
-  if (!skyRide || skyRide.j === undefined) return;
-  const o = skyShipObjs[skyRide.j];
-  if (!o || !o.s) return;
-  const side = skyRide.b >= 0 ? 1 : -1, w = o.g.userData.b + 2.2;
-  [px, py, pz] = skyDeckWorld(o, skyRide.a, side * w);
-  skyRide = null; vx = vy = vz = 0; fallTop = py; onGround = false; skyFromSky = true;
-  skyOpenFloat(true);
-  say(SKY_TEXT.captain + ': ' + SKY_TEXT.jumpLine, 3000);
-  skyLog('tour_left', 'jump');
-  skyRideHud(); saveGame();
-}
-function skyRideNote(t) { say(t, 3500); }
-// The small tour panel while aboard: the stops as dots, where the airship is, Next stop, Get off here and Jump off
+// The small tour strip while aboard: the airship's name, the stops as dots, where it is. No buttons (Nick, 2 Dec 2026).
 function skyRideHud() {
-  const aboard = skyRide && skyRide.j !== undefined;
+  const aboard = skyRide && !skyRide.out;
   if (!aboard) { if (skyRideEl) { skyRideEl.remove(); skyRideEl = null; skyHudKey = ''; } return; }
   const o = skyShipObjs[skyRide.j], P = skyPlan(), s = o && o.s;
   if (!s) return;
@@ -15769,17 +16035,50 @@ function skyRideHud() {
   skyHudKey = key;
   if (!skyRideEl) {
     skyRideEl = document.createElement('div'); skyRideEl.id = 'skyRide';
-    skyRideEl.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:30;background:var(--wp);color:var(--wt);border:4px solid var(--wb);border-radius:18px;padding:8px 12px;max-width:94vw;font:600 14px sans-serif;text-align:center;box-shadow:0 4px 0 rgba(60,35,15,.45)';
-    skyRideEl.addEventListener('click', e => { const b = e.target.closest('[data-ride]'); if (!b) return; sfx('tap'); if (b.dataset.ride === 'off') skyGetOff(); else skyJumpOff(); });
+    skyRideEl.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:30;background:var(--wp);color:var(--wt);border:4px solid var(--wb);border-radius:18px;padding:6px 12px;max-width:94vw;font:600 14px sans-serif;text-align:center;box-shadow:0 4px 0 rgba(60,35,15,.45);pointer-events:none';
     document.body.appendChild(skyRideEl);
   }
   const dots = P.stops.map((x, i) => `<i title="${esc(x.name)}" style="display:inline-block;width:12px;height:12px;margin:0 3px;border-radius:50%;background:${i === at ? '#3aa83a' : i === s.leg && at < 0 ? '#e8a23a' : '#c9ab84'}"></i>`).join('');
-  const line = sec ? fillText(SKY_TEXT.secretAhead, { name: sec.name }) : at >= 0 ? P.stops[at].name : fillText(SKY_TEXT.next, { name: next.name });
-  const btn = 'border:0;border-radius:999px;min-height:48px;padding:6px 16px;margin:6px 4px 0;font-weight:800;font-size:15px;cursor:pointer;color:#fff';
-  skyRideEl.innerHTML = `<div style="font-weight:900;color:var(--wh)">${esc(SKY_SHIPS[o.kind].name.replace(/^the /, 'The '))}</div><div>${dots}</div><div style="margin-top:4px">${esc(line)}</div>` +
-    `<button data-ride="off" style="${btn};background:${at >= 0 || sec ? '#3aa83a' : '#a9a29a'}"${at >= 0 || sec ? '' : ' aria-disabled="true"'}>${esc(SKY_TEXT.getOff)}</button><button data-ride="jump" style="${btn};background:#3d7fc4">${esc(SKY_TEXT.jump)}</button>`;
+  const line = sec ? fillText(SKY_TEXT.secretBelow, { name: sec.name }) : at >= 0 ? P.stops[at].name : fillText(SKY_TEXT.next, { name: next.name });
+  skyRideEl.innerHTML = `<div style="font-weight:900;color:var(--wh)">${esc(SKY_SHIPS[o.kind].name.replace(/^the /, 'The '))}</div><div>${dots}</div><div style="margin-top:4px">${esc(line)}</div><div style="font-size:12px;opacity:.8">${esc(SKY_TEXT.rideHint)}</div>`;
 }
-
+// Captain Gusterby at the wheel: tap him and pick a question (no typing)
+const SKY_ASK = ['where', 'off', 'about', 'steer'];
+function skyOpenPilot(j, force = false) {
+  if (tradePanel || (!force && anyPanelOpen())) return;
+  const el = document.createElement('div');
+  el.id = 'tradePanel';
+  tradePanel = { sky: 'pilot', j, el };
+  el.addEventListener('click', e => {
+    const P = tradePanel, b = e.target.closest('[data-sky]');
+    if (e.target.closest('.qnot')) { closeTrade(); return; }
+    if (!b || !P) return;
+    sfx('tap');
+    skyRenderPilot(b.dataset.sky);
+  });
+  document.body.appendChild(el);
+  paused = true;
+  skyRenderPilot('');
+  sfx('open');
+}
+function skyPilotAnswer(q, o) {
+  const s = o && o.s, P = skyPlan();
+  if (!s) return SKY_TEXT.bye;
+  if (q === 'where') { const nx = P.stops[(s.leg + 1) % P.n], af = P.stops[(s.leg + 2) % P.n]; return s.stop >= 0 ? fillText(SKY_TEXT.aDocked, { here: P.stops[s.stop].name, next: nx.name }) : fillText(SKY_TEXT.aFlying, { next: nx.name, after: af.name }); }
+  if (q === 'off') return skyHasGlider() ? SKY_TEXT.aOffGlider : SKY_TEXT.aOff;
+  if (q === 'about') return SKY_SHIPS[o.kind].about;
+  if (q === 'steer') return SKY_TEXT.aSteer;
+  return SKY_TEXT.pilotHi;
+}
+function skyRenderPilot(q) {
+  const P = tradePanel;
+  if (!P || P.sky !== 'pilot') return;
+  const o = skyShipObjs[P.j], s = o && o.s, name = o ? SKY_SHIPS[o.kind].name.replace(/^the /, 'The ') : '';
+  const qs = SKY_ASK.map((k, i) => `<button class="tbuy${k === q ? '' : ' off'}" data-sky="${k}" style="display:block;width:100%;margin:5px 0">${esc(SKY_TEXT.ask4[i])}</button>`).join('');
+  P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(name)}</div></div><div class="qlvl">${esc(SKY_TEXT.captain)} · ${esc(SKY_TEXT.atWheel)}</div>` +
+    `<div class="qmsg" style="font-weight:800">${esc(skyPilotAnswer(q, o))}</div>` + (q === 'where' && s ? skyStopsHtml(s.stop) : '') +
+    `<div>${qs}</div><div class="qrow"><button class="qnot">${esc(SKY_TEXT.bye)}</button></div></div>`;
+}
 // ---- Floating down: the glider (any fall of 30 blocks or more, or jumping off) or the one-use umbrella (SPEC-074, SPEC-077) ----
 let skyUmbrellaG = null, skyGliderG = null, skyGliderLv = 0, skyGusts = 0;
 function skyFloatModels() {
@@ -15909,12 +16208,15 @@ function skyRenderWorkshop(note = '') {
 
 // ---- Taps on the captain, Ottie and a challenge chest ----
 function skyTapAt(x, y) {
+  const all = [];
   for (const o of skyNear.values()) {
     const p = o.person, I = o.I;
-    const cands = [];
-    if (p) { const w = new THREE.Vector3(); p.getWorldPosition(w); w.y += 1; cands.push([w, o.kind === 'mast' ? 'captain' : 'ottie']); }
-    if (I && I.extra === 'challenge') cands.push([new THREE.Vector3(I.x + 0.5, I.top + 13.5, I.z + 0.5), 'chest']);
-    for (const [mid, what] of cands) {
+    if (p) { const w = new THREE.Vector3(); p.getWorldPosition(w); w.y += 1; all.push([w, o.kind === 'mast' ? 'captain' : 'ottie', o]); }
+    if (I && I.extra === 'challenge') all.push([new THREE.Vector3(I.x + 0.5, I.top + 13.5, I.z + 0.5), 'chest', o]);
+  }
+  skyShipObjs.forEach((o, j) => { if (o && o.s && Math.hypot(o.s.x - px, o.s.z - pz) < o.G.L) { const w = new THREE.Vector3(); o.g.userData.cap.getWorldPosition(w); w.y += 1; all.push([w, 'pilot', { j }]); } });
+  {
+    for (const [mid, what, o] of all) {
       const c = mid.clone().project(camera);
       if (c.z >= 1) continue;
       const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
@@ -15926,13 +16228,14 @@ function skyTapAt(x, y) {
 function skyTap(m) {
   if (Math.hypot(m.mid.x - px, m.mid.z - pz) > (m.sky === 'chest' ? 3.5 : MERCH_REACH + 1) || Math.abs(m.mid.y - 1 - py) > 4) { say(m.sky === 'chest' ? SKY_TEXT.climbHint : SKY_TEXT.walkCloser, 2500); return; }
   if (m.sky === 'captain') skyOpenHarbour(m.o);
+  else if (m.sky === 'pilot') skyOpenPilot(m.o.j);
   else if (m.sky === 'ottie') skyOpenWorkshop(m.o.I);
   else skyChestOpen(m.o.I);
 }
 // Vital mentions the harbour the first time the child sees one (a first-time lesson in words only)
 function skyFirstSight() {
   if (skyHero.seen || skyNoteT > 0 || anyPanelOpen()) return;
-  for (const o of skyNear.values()) if (o.kind === 'mast' && Math.hypot(o.s.x - px, o.s.z - pz) < 60) { skyNoteT = 1e9; say('Vital: Look, a tall tower with a lantern! It is a sky harbour. Talk to the captain.', 5000); return; }
+  for (const o of skyNear.values()) if (o.kind === 'mast' && Math.hypot(o.s.x - px, o.s.z - pz) < 60) { skyNoteT = 1e9; say('Vital: Look, a tall tower with a lantern! It is a sky harbour. Climb up and talk to the captain.', 5000); return; }
 }
 
 // ---- Every frame ----
@@ -15942,6 +16245,7 @@ function updateSkyTravel(dt) {
   if (skyTravelT <= 0) { skyTravelT = 0.5; skyScenery(); skyCharts(0.5); skyFirstSight(); }
   skyDrawGears();
   for (const o of skyNear.values()) if (o.person) posePerson(o.person, false, trustedNow() / 400);
+  for (const o of skyShipObjs) if (o && Math.hypot(o.s.x - px, o.s.z - pz) < o.G.L) posePerson(o.g.userData.cap, false, trustedNow() / 400);
   skyRideHud();
   skyShowFloat();
 }
@@ -17504,8 +17808,14 @@ window.gameTest = {
     harbour: i => { const P = skyPlan(), s = P.stops.find(x => x.id === P.harbours[i || 0].id); skyOpenHarbour({ s, i: P.stops.indexOf(s) }, true); return !!tradePanel; },
     workshop: () => { const I = skyPlan().islands.find(x => x.workshop); if (I) skyOpenWorkshop(I, true); return !!tradePanel; },
     html: () => tradePanel && tradePanel.sky ? tradePanel.el.innerHTML : '', tap: sel => { const b = tradePanel && tradePanel.el.querySelector(sel); if (b) b.click(); return !!b; }, close: () => closeTrade(),
-    board: (i = 0) => { const P = skyPlan(), s = P.stops.find(x => x.id === P.harbours[i].id); return skyBoard({ s, i: P.stops.indexOf(s) }); }, ride: () => skyRide, getOff: () => { skyDrawShips(0); skyGetOff(); }, jump: () => { skyDrawShips(0); skyJumpOff(); },
-    rideHud: () => { skyDrawShips(0); skyRideHud(); return skyRideEl ? skyRideEl.innerHTML : ''; }, chart: i => skyChartFound(i), riddle: () => skyRiddleChart(), chest: () => { const I = skyPlan().islands.find(x => x.extra === 'challenge'); return I ? skyChestOpen(I) : null; },
+    ride: () => skyRide, rideHud: () => { skyDrawShips(0); skyRideHud(); return skyRideEl ? skyRideEl.innerHTML : ''; },
+    // 0.6.145: walking aboard. step: frames of the game, the airships' and lifts' clock moved on by each frame; walk: the stick pushed toward (wx, wz)
+    step: (n = 1, dt = 0.05) => { for (let k = 0; k < n; k++) { skyTimeShift += dt * 1000; update(dt); skyDrawShips(dt); if (skyTravelT <= 0 || k === 0) { skyScenery(); } } return [px, py, pz]; },
+    walk: (wx, wz, n = 1, dt = 0.05, jump = false) => { const d = Math.hypot(wx, wz) || 1, c = Math.cos(camYaw), s = Math.sin(camYaw); stick.x = (wx * c - wz * s) / d; stick.z = (wx * s + wz * c) / d; touch.J = jump; try { for (let k = 0; k < n; k++) { skyTimeShift += dt * 1000; update(dt); skyDrawShips(dt); } } finally { stick.x = stick.z = 0; touch.J = false; } return [px, py, pz]; },
+    mast: i => { skyScenery(); const P = skyPlan(), o = skyNear.get(P.harbours[i || 0].id); return o ? { ...o.M, lift: skyLiftY(o.M, trustedNow() + skyTimeShift) } : null; },
+    ship: j => { const o = skyShipObjs[j || 0]; return o && o.s ? { s: { ...o.s }, L: o.G.L, hw: o.G.hw, plank: o.plank, here: skyShipHere() } : null; },
+    local: j => { const o = skyShipObjs[j || 0]; return o && o.s ? skyLocal(o.s, px, py, pz) : null; }, toShip: (j, l) => { const o = skyShipObjs[j || 0]; if (o && o.s) { [px, py, pz] = skyWorldOf(o.s, l); vx = vy = vz = 0; } },
+    pilot: (j = 0) => { skyOpenPilot(j, true); return !!tradePanel; }, onPos: () => skyBodiesHit(px, py - 0.05, pz), chart: i => skyChartFound(i), riddle: () => skyRiddleChart(), chest: () => { const I = skyPlan().islands.find(x => x.extra === 'challenge'); return I ? skyChestOpen(I) : null; },
     block: (x, y, z) => get(x, y, z), parent: o => { parentCfg = { ...(parentCfg || {}), ...o }; }, seen: () => evSeen.filter(e => /^(sky_|tour_|island_)/.test(e)), card: () => vitalCardHtml('next', { pics: tutPics(), done: { sky: skyHero.first } }),
     float: () => skyFloat, gusts: () => skyGusts, badges: () => badgesHtml(), shift: ms => { skyTimeShift += ms; return skyTimeShift; }, dockIn: (i, j = 0) => { const P = skyPlan(), t0 = trustedNow() + skyTimeShift; for (let k = 0; k < 4000; k++) { const s = skyShipAt(P, SKY, j, t0 + k * 500, skyDeckAt); if (s && s.stop === i) return k * 500; } return -1; }, stopIndex: id => skyPlan().stops.findIndex(s => s.id === id), save: () => airSave(), load: a => skyLoadHero(a), resume: () => skyResume() },
   // SPEC-050 I (0.6.119): choose several, for the tests

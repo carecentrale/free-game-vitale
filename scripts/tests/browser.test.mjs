@@ -5320,54 +5320,67 @@ test('0.6.139: the frame rate is sent as one gameplay record after a minute of p
   }, { saves: [phoneGame()] }));
 
 // ---- Sky travel (0.6.140, EPIC-5) ----
-test('Sky travel: the harbour panel, the free first ticket once, boarding uses one ticket and gives one umbrella, Get off at a stop, Jump off anywhere', { skip, timeout: 180000 }, () =>
+test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you on it; stepping aboard uses one ticket and gives one umbrella; the airship carries you; hop over the rail; the gear lift', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     const r = await page.evaluate(() => {
-      const S = window.gameTest.sky, P = S.plan(), h = P.harbours[0], out = {};
-      window.gameTest.setPos(h.land[0], h.land[1] + 0.2, h.land[2]);
-      window.gameTest.stepFrames(Array(5).fill(0.05));
+      const S = window.gameTest.sky, g = window.gameTest, P = S.plan(), h = P.harbours[0], out = {};
+      g.setPos(h.land[0], h.land[1] + 0.2, h.land[2]);
+      g.stepFrames(Array(5).fill(0.05));
       out.harbours = P.harbours.length; out.islands = P.islands.length;
       out.open = S.harbour(0);
-      out.noTicket = S.html().includes('Board: 1 sky ticket');
+      out.noBoardButton = !S.html().includes('data-sky="board"');
       out.waysShown = S.html().includes('Ways to get a sky ticket');
-      S.tap('[data-sky="first"]'); out.afterFirst = S.hero().tickets;
-      out.firstGone = !S.html().includes('Your first ticket is free!');
-      out.boardShown = S.html().includes('Board: 1 sky ticket');
-      S.tap('[data-sky="board"]'); S.close();
+      S.close();
+      // an airship ties up at the harbour
       const i = S.stopIndex(h.id);
-      let best = 1e12; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) best = w; }
-      S.shift(best + 1500);
-      window.gameTest.stepFrames(Array(4).fill(0.05));
-      const a = S.hero(); out.aboard = !!(a.ride && a.ride.j !== undefined); out.tickets = a.tickets; out.umbrella = a.umbrella;
+      let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
+      S.shift(best + 1500); S.step(3);
+      const M = S.mast(0), c = Math.cos(M.plankA), s = Math.sin(M.plankA);
+      const onPlatform = () => { g.setPos(M.ox + c * 3.5, M.oy + M.h + 0.05, M.oz + s * 3.5); S.step(4); };
+      onPlatform();
+      out.platform = Math.abs(window.gameProbe().py - (M.oy + M.h)) < 0.05;
+      // no ticket: the hero stays on the gangplank and the captain shows the ways to earn one
+      S.walk(c, s, 60);
+      out.noTicket = { here: S.ship(bj).here, ride: !!S.ride(), panel: S.html().includes("No ticket yet? Here's how to earn one.") };
+      S.tap('[data-sky="first"]'); S.close();
+      out.tickets0 = S.hero().tickets;
+      onPlatform();
+      S.walk(c, s, 60);
+      const a = S.hero(); out.aboard = !!a.ride && S.ship(bj).here === bj; out.tickets = a.tickets; out.umbrella = a.umbrella;
+      out.deckY = S.local(bj)[1];
+      // aboard while it flies: carried along, still where the hero stood on the deck
+      const l0 = S.local(bj);
+      S.shift(Math.round(P.legS * 1000 * 0.5)); S.step(3);
+      const l1 = S.local(bj), sh = S.ship(bj);
+      out.carried = Math.hypot(l1[0] - l0[0], l1[1] - l0[1], l1[2] - l0[2]); out.flying = sh.s.stop === -1; out.stillAboard = !!S.ride();
       out.hud = S.rideHud().replace(/<[^>]+>/g, ' ');
-      S.getOff(); out.offAtStop = !S.ride();
+      out.pilot = S.pilot(bj) && S.html().includes('Where are we going?'); S.tap('[data-sky="off"]'); out.pilotOff = S.html().includes('walk down the gangplank'); S.close();
+      // over the rail: the umbrella opens; after a while the ride is over (a jump)
+      S.toShip(bj, [sh.hw + 1.6, 0.6, 10]); S.step(40);
+      out.float = S.float(); out.umbrellaAfter = S.hero().umbrella;
+      S.step(170);
+      out.rideAfter = !!S.ride();
+      out.seen = S.seen();
+      // the gear lift: stand on it, and it takes you up to the platform and back down, with no button
+      const M2 = S.mast(0), lx = M2.ox + Math.cos(M2.liftA) * 7.5, lz = M2.oz + Math.sin(M2.liftA) * 7.5;
+      g.setPos(lx, M2.oy + M2.lift + 0.05, lz); S.step(2);
+      let hi = -1e9, lo = 1e9; for (let k = 0; k < 900; k++) { const p = S.step(1); hi = Math.max(hi, p[1]); lo = Math.min(lo, p[1]); }
+      out.lift = { hi: hi - M2.oy, lo: lo - M2.oy, h: M2.h, y0: M2.y0 };
       return out;
     });
     assert.ok(r.harbours >= 3 && r.islands >= 11, JSON.stringify(r));
-    assert.equal(r.open, true, JSON.stringify(r));
-    assert.equal(r.noTicket, false, 'no Board button with no ticket'); assert.equal(r.waysShown, true);
-    assert.equal(r.afterFirst, 1); assert.equal(r.firstGone, true); assert.equal(r.boardShown, true);
-    assert.equal(r.aboard, true, 'aboard the airship that tied up ' + JSON.stringify(r)); assert.equal(r.tickets, 0, 'exactly one ticket used'); assert.equal(r.umbrella, 1, 'one free umbrella');
-    assert.match(r.hud, /Get off here/); assert.match(r.hud, /Jump off/);
-    assert.equal(r.offAtStop, true, 'Get off here works while tied up at a stop');
-    // a second time: an umbrella already in the bag, so none is given; aboard and flying, Get off does nothing, Jump off opens the umbrella
-    const r2 = await page.evaluate(() => {
-      const S = window.gameTest.sky, P = S.plan(), h = P.harbours[0], out = {};
-      S.give(1); window.gameTest.setPos(h.land[0], h.land[1] + 0.2, h.land[2]);
-      S.board(); const i = S.stopIndex(h.id);
-      let best = 1e12; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) best = w; }
-      S.shift(best + 1500); window.gameTest.stepFrames(Array(4).fill(0.05));
-      out.umbrella = S.hero().umbrella;
-      S.shift(Math.round(P.legS * 1000 * 0.6)); window.gameTest.stepFrames(Array(2).fill(0.05));
-      S.getOff(); out.stillAboard = !!S.ride();
-      S.jump(); out.float = S.float(); out.umbrellaAfter = S.hero().umbrella;
-      out.seen = S.seen();
-      return out;
-    });
-    assert.equal(r2.umbrella, 1, 'never a second umbrella');
-    assert.equal(r2.stillAboard, true, 'Get off here does nothing between stops');
-    assert.equal(r2.float, 'umbrella'); assert.equal(r2.umbrellaAfter, 0, 'the umbrella is used up');
-    assert.ok(r2.seen.includes('tour_boarded h0') && r2.seen.includes('tour_left jump') && r2.seen.includes('sky_ticket_earned first'), JSON.stringify(r2.seen));
+    assert.equal(r.open, true); assert.equal(r.noBoardButton, true, 'no Board button: you walk aboard'); assert.equal(r.waysShown, true);
+    assert.equal(r.platform, true, 'standing on the platform ' + JSON.stringify(r));
+    assert.deepEqual(r.noTicket, { here: -1, ride: false, panel: true }, 'no ticket: kept on the gangplank, shown the ways');
+    assert.equal(r.tickets0, 1);
+    assert.equal(r.aboard, true, 'walked aboard ' + JSON.stringify(r)); assert.equal(r.tickets, 0, 'exactly one ticket used'); assert.equal(r.umbrella, 1, 'one free umbrella');
+    assert.ok(Math.abs(r.deckY) < 0.05, 'standing on the top deck ' + r.deckY);
+    assert.ok(r.carried < 0.3 && r.flying && r.stillAboard, 'carried along ' + JSON.stringify(r));
+    assert.doesNotMatch(r.hud, /Get off here|Jump off/); assert.match(r.hud, /Walk off at a stop, or over the rail\./);
+    assert.equal(r.pilot, true); assert.equal(r.pilotOff, true);
+    assert.equal(r.float, 'umbrella'); assert.equal(r.umbrellaAfter, 0, 'the umbrella is used up'); assert.equal(r.rideAfter, false);
+    assert.ok(r.seen.includes('tour_boarded h0') && r.seen.includes('tour_left jump') && r.seen.includes('sky_ticket_earned first'), JSON.stringify(r.seen));
+    assert.ok(r.lift.hi > r.lift.h - 0.1 && r.lift.lo < r.lift.y0 + 0.1, 'the lift went up and down ' + JSON.stringify(r.lift));
     assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
   }));
 
