@@ -3,9 +3,9 @@
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
 ## 0.6.137: Leafier trees (Nick's review of 1 Dec 2026)
-- Nick's review, with a photo of a real Manitoba maple beside the game's: the game's broadleaf trees were a bare pole with one big ball on top. Now the round crown, small tree, tall and narrow and vase families have a trunk that forks low (a fifth to a third of the height) into two or three branches, and a crown of seven or eight leaf clusters (a big one in the middle, smaller ones round it, two low ones over the fork), uneven and starting lower on the tree. Each tree's branches and clusters come from its place, so every device sees the same tree. Sizes and colours still come from the tree table.
+- Nick's review, with a photo of a real Manitoba maple beside the game's: the game's broadleaf trees were a bare pole with one big ball on top. Now the round crown, small tree, tall and narrow and vase families have a trunk that forks low (a fifth to a third of the height) into two or three branches, and a crown of ten to twelve leaf clusters (one in the middle, smaller ones round it, two low ones over the fork) with six to twelve small leafy tufts over the outside, uneven, starting lower on the tree, with every little face of leaves a touch lighter, darker or yellower than the next (Nick: "make it leafier"). Each tree's branches and clusters come from its place, so every device sees the same tree. Sizes and colours still come from the tree table.
 - Conifers (pine, spire, cedar, larch, drooping cone) and the yew are unchanged.
-- About 700 corners a broadleaf tree instead of about 420; still one draw a chunk.
+- About 1,700 corners a broadleaf tree instead of about 420; still one draw a chunk. If a phone slows down in forests, the Trees card's trees per 100 ground blocks can be lowered with no code change.
 - Checked: syntax; fast tests; the SPEC-063 browser test; pictures of five kinds side by side with a hero-sized box, looked at by the builder. Not checked: the frame rate on the test phone.
 
  Trunks stop you where they are drawn (Nick's review of 1 Dec 2026)
