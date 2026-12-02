@@ -5030,17 +5030,27 @@ test('SPEC-063: the forests grow real trees from the table, drawn as one mesh a 
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 
-test('0.6.132: a friend in the shared world with a newer version shows the update card once; Later hides it', { skip, timeout: 120000 }, () =>
+test('0.6.141: same version to play together: an older friend is left out and named once; a newer friend makes this device leave the live world until it updates or plays on its own', { skip, timeout: 120000 }, () =>
   withGame(async (page, errors) => {
     const r = await page.evaluate(() => {
       const T = window.gameTest.trees, out = {};
-      out.older = T.newer('0.6.1'); out.olderShown = T.newerShown();
-      out.newer = T.newer('9.9.9'); out.shown = T.newerShown();
-      document.getElementById('newerLater').click();
-      out.after = T.newerShown(); out.again = T.newer('9.9.9');
+      const v = window.gameTest.version || document.title.match(/v([\d.]+)/)[1];
+      out.same = T.gate([v, v]); out.sameBlocked = T.blocked;
+      out.older = T.gate(['0.6.1', '']); out.olderNote = T.older; out.olderBlocked = T.blocked; out.olderCard = T.newerShown();
+      out.oldOk = T.sameVer('0.6.1'); out.noneOk = T.sameVer(undefined); out.mineOk = T.sameVer(v);
+      out.newer = T.gate([v, '9.9.9']); out.blocked = T.blocked; out.card = T.newerShown(); out.paused = window.gameTest.paused !== undefined ? window.gameTest.paused : null;
+      out.again = T.gate(['9.9.9']); out.stillOne = document.querySelectorAll('#newerCard').length;
+      out.buttons = [...document.querySelectorAll('#newerCard button')].map(b => b.textContent);
+      T.alone(); out.afterAlone = { blocked: T.blocked, card: T.newerShown() };
       return out;
     });
-    assert.deepEqual(r, { older: false, olderShown: false, newer: true, shown: true, after: false, again: false });
+    assert.equal(r.same, 'same'); assert.equal(r.sameBlocked, false);
+    assert.equal(r.older, 'older'); assert.equal(r.olderNote, true); assert.equal(r.olderBlocked, false); assert.equal(r.olderCard, false);
+    assert.deepEqual([r.oldOk, r.noneOk, r.mineOk], [false, false, true], 'a device that sends no version is not the same version');
+    assert.equal(r.newer, 'newer'); assert.equal(r.blocked, true); assert.equal(r.card, true); assert.equal(r.paused, true, 'the game waits behind the card');
+    assert.equal(r.again, 'newer'); assert.equal(r.stillOne, 1);
+    assert.deepEqual(r.buttons, ['Update', 'Play on my own'], 'no Later: the card cannot be put away');
+    assert.deepEqual(r.afterAlone, { blocked: false, card: false });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 

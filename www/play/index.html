@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.140 (3D)</title>
+<title>Adventurers of Drenerics v0.6.141 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -4345,6 +4345,11 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.141', title: 'Play together on the same version', items: [
+    'Friends in a shared world now all play the same version of the game, so everyone sees the same world.',
+    'If your friends have a newer version, the game saves and asks you to update before you play with them. You can also play on your own.',
+    'If a friend has an older version, they need to update before they can play with you.',
+  ] },
   { v: '0.6.140', title: 'Sky travel: airships and sky islands', items: [
     'New: sky harbours and the Skyround airship! Earn a sky ticket and fly over your world.',
     'Ride the Skyround! Ten airships fly over your world. Jump off anywhere and float down with your umbrella.',
@@ -12428,7 +12433,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.140';
+const VERSION = '0.6.141';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13852,6 +13857,8 @@ function onPresence() {
     const metas = st[key];
     const m = metas && metas[metas.length - 1];
     if (!m) continue;
+    if (!sameVer(m.v)) { verOff.add(key); continue; }   // another version: not part of this device's world (0.6.141)
+    verOff.delete(key);
     seen.add(key);
     if (m.n !== (others.get(key) || {}).n) heard.set(key, Date.now());
     let o = others.get(key);
@@ -13866,7 +13873,7 @@ function onPresence() {
     o.hidden = hiddenPlayers.has(key); o.g.visible = !o.hidden;   // hidden on this device (0.6.91, SPEC-038)
   }
   for (const [key, o] of others) if (!seen.has(key)) { scene.remove(o.g); others.delete(key); }
-  try { friendsNewer(Object.values(st).map(ms => ms && ms[ms.length - 1] && ms[ms.length - 1].v).filter(v => typeof v === 'string')); } catch (e) {}   // 0.6.132
+  try { versionGate(Object.keys(st).filter(k => k !== pid).map(k => { const ms = st[k], m = ms && ms[ms.length - 1]; return m && typeof m.v === 'string' ? m.v : ''; })); } catch (e) {}   // same version only (0.6.141)
   // Notes when someone comes or goes (0.6.87). The first list after connecting says who is already here.
   const after = new Map([...others].map(([k, o]) => [k, o.name]));
   const shown = new Map([...after].filter(([k]) => !hiddenPlayers.has(k)));   // a hidden player is not named in the log
@@ -15945,6 +15952,8 @@ function shareBlock(x, y, z, t) {
 }
 function connectWorld() {
   if (!sb || !worldId) return;
+  if (verGate.blocked) return;   // waiting for an update (0.6.141)
+  verOff.clear(); verGate.older = false;
   if (channel) { try { sb.removeChannel(channel); } catch (e) {} channel = null; channelJoined = false; }
   for (const o of others.values()) scene.remove(o.g);
   others.clear();
@@ -15962,7 +15971,7 @@ function connectWorld() {
   });
   ch.on('presence', { event: 'sync' }, onPresence);
   // 0.6.81 (SPEC-024): the state of game things, from the leading device and to it (never text or anything about a child)
-  const on = (ev, fn) => ch.on('broadcast', { event: ev }, ({ payload }) => { try { if (payload && typeof payload.from === 'string') fn(payload, payload.from); } catch (e) { logError(e, 'shared world'); } });
+  const on = (ev, fn) => ch.on('broadcast', { event: ev }, ({ payload }) => { try { if (payload && typeof payload.from === 'string' && !verOff.has(payload.from)) fn(payload, payload.from); } catch (e) { logError(e, 'shared world'); } });
   on('ws', onWorldState); on('hit', onHit); on('defeat', onDefeat); on('drop', onDrop); on('pick', onPick); on('taken', onTaken);
   on('drops', onDropsList); on('snapreq', onSnapReq); on('snap', onSnap); on('eat', onEat); on('give', onGive);
   // 0.6.91 (SPEC-038): from the owner's admin page. Neither is trusted by itself: the game asks the server first.
@@ -16022,6 +16031,7 @@ function chooseLeader() {
     if (key === pid) continue;
     const metas = st[key], m = metas && metas[metas.length - 1];
     if (!m || !Number.isFinite(m.since)) continue;
+    if (!sameVer(m.v)) continue;   // a device on another version never leads (0.6.141)
     if (now - (heard.get(key) || 0) > SYNC_QUIET) continue;   // gone quiet: it does not lead
     list.push([m.since, key]);
   }
@@ -17236,36 +17246,66 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) updC
 // Opened with the new version already downloaded: "Restart now"
 // The loading screen (0.6.83) waits for this first check (Google Play answers within 5 seconds or is passed over)
 const updFirstCheck = updPlugin() ? updCheck().then(() => { if (upd.downloaded) upd.restartLabel = 'Restart now'; }) : Promise.resolve();
-// ---- Friends have a newer version (0.6.132, Nick's request of 1 Dec 2026) ----
-// Every device sends its game version with its shared-world place (presence v: a version number, nothing about the child).
-// When a friend in the same world has a newer one, a card suggests updating so everyone sees the same world (the real
-// trees of 0.6.132, for example). Update saves first, then reloads the website game or opens Google Play's update in the
-// app. Later hides it until the game is opened again. Nobody is sent out of the world.
+// ---- Same version to play together (0.6.141, Nick's rule of 2 Dec 2026) ----
+// "Everything should be the same": a shared world is played by devices on the same game version only. Every device sends
+// its version with its shared-world place (presence v, since 0.6.132: a version number, nothing about the child; a device
+// that sends none is older). A device that sees a friend on a NEWER version saves, leaves the live world (the world code
+// stays, so it comes back by itself once updated) and shows a card that cannot be put away: Update, or Play on my own.
+// A device that sees a friend on an OLDER version plays on, without them: it does not draw them, listen to them or let
+// them lead (`verOff`), and says once that a friend needs to update. Block changes still come through (the land is shared).
 const verNum = v => String(v || '').split('.').slice(0, 3).reduce((a, n) => a * 1000 + (parseInt(n, 10) || 0), 0);
-const newer = { seen: false, later: false };
+const sameVer = v => typeof v === 'string' && verNum(v) === verNum(VERSION);
+const verOff = new Set();          // presence keys of devices on another version: not part of this device's world
+const verGate = { blocked: false, older: false, newest: '' };
 const newerCard = document.createElement('div');
 newerCard.id = 'newerCard';
 newerCard.style.cssText = updCard.style.cssText;
-newerCard.innerHTML = '<div style="font-size:17px;font-weight:900;color:#9a5a1e">Your friends have a newer version</div><div style="font-size:14px;margin:2px 0 10px">Update to see the same world as them. Your game is saved first.</div>' +
+newerCard.innerHTML = '<div style="font-size:17px;font-weight:900;color:#9a5a1e">Your friends have a newer version</div><div id="newerWhy" style="font-size:14px;margin:2px 0 10px">Update to play in this world together. Your game is saved first.</div>' +
   '<button id="newerGo" class="updGo" style="min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:16px;font-weight:800;cursor:pointer">Update</button>' +
-  '<button id="newerLater" style="min-height:44px;padding:8px 18px;margin-left:8px;border:2px solid #9a6a3c;border-radius:999px;background:#fff6e6;color:#5a3416;font-size:16px;font-weight:800;cursor:pointer">Later</button>';
+  '<button id="newerAlone" style="min-height:44px;padding:8px 18px;margin-left:8px;border:2px solid #9a6a3c;border-radius:999px;background:#fff6e6;color:#5a3416;font-size:16px;font-weight:800;cursor:pointer">Play on my own</button>';
 document.body.appendChild(newerCard);
-function friendsNewer(versions) {
-  if (newer.later || newer.seen || !versions.some(v => verNum(v) > verNum(VERSION))) return false;
-  newer.seen = true;
-  newerCard.style.display = 'block';
-  logOnce('friend_newer', VERSION, 3600000);
-  return true;
+// versions: the other devices' versions ('' for one that sends none). 'newer', 'older' or 'same'.
+function versionGate(versions) {
+  const newest = versions.filter(v => verNum(v) > verNum(VERSION)).sort((a, b) => verNum(b) - verNum(a))[0];
+  if (newest) { if (!verGate.blocked) blockForUpdate(newest); return 'newer'; }
+  if (versions.some(v => !sameVer(v))) {
+    if (!verGate.older) { verGate.older = true; addNote('A friend needs to update to play with you'); logOnce('friend_older', VERSION, 3600000); }
+    return 'older';
+  }
+  return 'same';
 }
-document.getElementById('newerLater').addEventListener('click', () => { newer.later = true; newerCard.style.display = 'none'; sfx('tap'); });
+// This device is behind: save, leave the live world (keeping its code), and wait for Update or Play on my own
+function blockForUpdate(newest) {
+  verGate.blocked = true; verGate.newest = newest;
+  logOnce('friend_newer', VERSION + ' needs ' + String(newest).slice(0, 12), 3600000);
+  try { saveGame(); } catch (e) {}
+  if (channel) { try { sb.removeChannel(channel); } catch (e) {} }
+  channel = null; channelJoined = false;
+  for (const o of others.values()) scene.remove(o.g);
+  others.clear(); verOff.clear();
+  const before = leaderKey; leaderKey = pid; syncClock = 0;
+  if (before !== pid && before !== null) onLeaderChange(before);
+  paused = true;
+  newerCard.querySelector('#newerWhy').textContent = 'Update to play in this world together. Your game is saved first.';
+  newerCard.style.display = 'block';
+}
+document.getElementById('newerAlone').addEventListener('click', () => {
+  sfx('tap');
+  newerCard.style.display = 'none'; verGate.blocked = false; paused = false;
+  logEvent('version_alone', VERSION);
+  leaveTogether();   // the land stays on this device; the world code is cleared
+});
 document.getElementById('newerGo').addEventListener('click', async () => {
   sfx('tap');
-  if (!(await updSave())) { newerCard.querySelector('#newerGo').textContent = 'Could not save. Try again'; return; }
-  newerCard.style.display = 'none';
-  if (updPlugin()) { upd.offeredFlex = false; await updCheck(); if (upd.want === 'force') updForceNow(); else updFlexNow(); }
-  else location.reload();
+  const go = newerCard.querySelector('#newerGo');
+  if (!(await updSave())) { go.textContent = 'Could not save. Try again'; return; }
+  if (!updPlugin()) { location.reload(); return; }
+  upd.offeredFlex = false; await updCheck();
+  if (upd.want === 'force') updForceNow();
+  else if (upd.want === 'flex' || upd.downloaded) { newerCard.style.display = 'none'; if (upd.downloaded) updRestart(); else updFlexNow(); }
+  else newerCard.querySelector('#newerWhy').textContent = 'The new version is not on Google Play yet. Try again soon, or play on your own.';
 });
-
+// ---- end of same version ----
 // ---- Startup ----
 // Read now, not with the rest of the saved game: the lists they check (the Tailor's looks, the Dyer's colours, the books)
 // are made further down the file than the saved game is read. Before 0.6.135 a saved game with a bought look or colour
@@ -17508,7 +17548,7 @@ window.gameTest = {
   trees: { ready: () => !!treeTable, kinds: () => (treeTable || []).length, spot: (x, z) => { const t = treeSpot(x, z); return t && { no: t.kind.no, name: t.kind.name, age: t.age, h: t.h, w: t.w, solid: t.solid, two: t.two, gy: t.gy, home: t.home, x: t.x, z: t.z, live: treeLive(t) }; },
     trunk: (x, y, z) => trunkCell(x, y, z), set: v => setTreeSettings({ ...marketValues([]), ...v }), table: text => { treeTable = treeTableFrom(text); treeHomes = [...new Set((treeTable || []).map(k => k.home))]; treeCache.clear(); treeKindPick.clear(); viewReset = true; },
     near: (r = 40) => { const out = []; const x0 = Math.floor(px), z0 = Math.floor(pz); for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const t = treeSpot(x0 + dx, z0 + dz); if (t && treeLive(t)) out.push({ x: t.x, z: t.z, no: t.kind.no, age: t.age, h: t.h, solid: t.solid, two: t.two, gy: t.gy, home: t.home }); } return out; },
-    newer: v => friendsNewer([v]), newerShown: () => newerCard.style.display === 'block',
+    newer: v => versionGate([v]), newerShown: () => newerCard.style.display === 'block', gate: list => versionGate(list), get blocked() { return verGate.blocked; }, get older() { return verGate.older; }, sameVer: v => sameVer(v), verOff: () => [...verOff], alone: () => document.getElementById('newerAlone').click(),
     // The tree book (0.6.135, SPEC-065)
     book: { found: () => [...bookFound.trees], count: () => bookCount('trees'), open: () => openTreeBook(), close: () => setBookOpen(false), isOpen: () => bookOpen, view: () => ({ ...bookView }), list: () => bookList().map(k => k.no),
       cards: () => [...bookEl.querySelectorAll('.bookCard')].map(c => ({ no: +c.dataset.bcard, text: c.innerText, pic: !!c.querySelector('canvas'), grey: !!c.querySelector('canvas[style*="grayscale"]') })), tabs: () => [...bookEl.querySelectorAll('[data-btab]')].map(t => t.textContent),
