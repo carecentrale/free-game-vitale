@@ -2222,10 +2222,9 @@ test('the quiz report counts questions seen and right answers for maths and word
     // (reading the owner's settings when the game opens sends nothing about the player: docs/EVENTS.md, part 6)
     const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/game_settings\?/.test(u));
     assert.deepEqual(out, [], 'requests to other places');
-    // The parent area (five taps in the top-left corner) shows the report
+    // The parent area (Settings, For grown-ups and the PIN since 0.6.146) shows the report
+    await page.evaluate(PARENT_OPEN_JS);
     const report = await page.evaluate(() => {
-      const corner = [...document.body.children].find(d => d.style.width === '70px' && d.style.left === '0px');
-      for (let i = 0; i < 5; i++) corner.click();
       const t = document.getElementById('quizReportTable');
       return t ? [...t.querySelectorAll('tr')].map(tr => [...tr.children].map(c => c.textContent)) : null;
     });
@@ -2301,7 +2300,12 @@ test('on a touch screen, holding a hand button opens the bag for its slot; a qui
 
 // ---- Learning level (0.6.72, SPEC-004) ----
 // Opens the parent area the way a parent does: five taps in the top-left corner
-const openParentArea = page => page.evaluate(() => { const el = document.elementFromPoint(5, 5); for (let i = 0; i < 5; i++) el.click(); return !!document.querySelector('#learnLevel button'); });
+// The parent area through Settings, For grown-ups and the grown-up PIN (0.6.146, SPEC-061): the first time the test chooses
+// the PIN 2468 like a grown-up, after that it types it. Inside the page, like a grown-up's taps.
+const PARENT_OPEN_JS = `(async () => { const G = window.gameTest.gate; if (!document.getElementById('settingsGrown')) document.getElementById('settingsBtn').click();
+  document.getElementById('settingsGrown').click(); if (G.mode() === 'set') { await G.type('2468'); await G.type('2468'); } else await G.type('2468');
+  await new Promise(r => setTimeout(r, 30)); return G.parentOpen(); })()`;
+const openParentArea = async page => { await page.evaluate(PARENT_OPEN_JS); return page.evaluate(() => !!document.querySelector('#learnLevel button')); };
 const learnState = page => page.evaluate(() => {
   const el = document.getElementById('learnLevel');
   return { text: el.textContent, bands: [...el.querySelectorAll('[data-band]')].map(b => b.textContent.replace(/^\W+/, '')), chosen: [...el.querySelectorAll('[data-band]')].findIndex(b => b.getAttribute('aria-pressed') === 'true'),
@@ -3063,11 +3067,10 @@ test('SPEC-016 H: the powers are in the Powers panel, not at the top left; gems 
     p = await panel();
     assert.deepEqual(p.rows, ['Digging Lv 2', 'Building Lv 1', 'Inventory Lv 1', 'Fighting Lv 2', 'Magic Lv 1']);
     await page.click('#powersClose');
-    // Five quick taps on the top-left corner still open the parent area
-    // (tapped from inside the page: five separate clicks from the test are too slow to count as quick on a slow machine)
-    await page.evaluate(() => { const corner = [...document.body.children].find(d => d.style.width === '70px' && d.style.left === '0px'); for (let i = 0; i < 5; i++) corner.click(); });
+    // Settings, For grown-ups and the PIN open the parent area (0.6.146, SPEC-061: the five taps are gone)
+    await page.evaluate(PARENT_OPEN_JS);
     const parent = await page.evaluate(() => [...document.querySelectorAll('div')].some(d => d.textContent.trim().startsWith('Parent area') && d.getClientRects().length > 0));
-    assert.ok(parent, 'five quick taps on the top-left corner open the parent area');
+    assert.ok(parent, 'For grown-ups opens the parent area');
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { device: PC, saves: [phoneGame()] }));
 
@@ -4192,7 +4195,7 @@ test('SPEC-038: in a shared world Settings has Report; a build is reported in 3 
     // the parent area lists it, on this device
     const list = await page.evaluate(() => window.gameTest.reportList());
     assert.equal(list.length, 1); assert.equal(list[0].kind, 'build');
-    await page.evaluate(() => { const t = [...document.body.children].find(d => d.style.width === '70px' && d.style.top === '0px'); for (let i = 0; i < 5; i++) t.click(); });
+    await page.evaluate(PARENT_OPEN_JS);
     assert.match(await page.evaluate(() => document.getElementById('reportsSent').textContent), /Reports sent from this game.*Rude or mean, something someone built/);
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
@@ -5483,3 +5486,56 @@ for (const db of ['ok', 'down']) {
     } finally { await browser.close(); server.close(); }
   });
 }
+
+// ---- For grown-ups with a PIN (0.6.146, SPEC-061) ----
+test('SPEC-061: Settings, For grown-ups asks for a new PIN twice, then opens the parent area; next time only the right PIN opens it; 5 wrong tries rest the pad; another feature asks with one call; the PIN is in no save and no record', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.gate, null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const G = window.gameTest.gate, out = {};
+      document.getElementById('settingsBtn').click();
+      out.row = !!document.getElementById('settingsGrown') && /For grown-ups/.test(document.getElementById('settings').innerHTML);
+      document.getElementById('settingsGrown').click();
+      out.first = G.mode(); out.firstWords = /Choose a grown-up PIN/.test(G.html()) && !/sum|plus|\+/.test(G.html().replace(/<[^>]+>/g, ''));
+      await G.type('2580'); out.again = /Type it again/.test(G.html());
+      await G.type('2580');
+      await new Promise(r => setTimeout(r, 50));
+      out.openedAfterSet = G.parentOpen(); out.gateGone = !G.open();
+      G.back(); out.closedByBack = !G.parentOpen();
+      document.getElementById('settingsBtn').click(); document.getElementById('settingsGrown').click();
+      out.pad = G.mode(); out.kidWords = /This part is for grown-ups\./.test(G.html()) && /Back to the game/.test(G.html()) && /Forgot the PIN\?/.test(G.html());
+      await G.type('1111'); out.wrong = /That is not the PIN\. Try again\./.test(G.html()); out.stillShut = !G.parentOpen();
+      await G.type('2580'); await new Promise(r => setTimeout(r, 50)); out.openedRight = G.parentOpen();
+      G.back();
+      // another feature: one call
+      const p = G.check('purchase'); out.oneCall = G.open() && G.mode() === 'pad';
+      for (let i = 0; i < 5; i++) await G.type('0000');
+      out.rest = /Too many tries\. Please try again a little later\./.test(G.html()) && !/data-gk/.test(G.html());
+      out.calm = !/error|red|#d9473b|#b3402e/i.test(G.html());
+      G.back(); out.answer = await p;
+      out.events = G.events();
+      // the PIN: on this device only, not readable back, not in any saved game or record
+      const all = Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]);
+      out.pinKey = JSON.parse(localStorage.getItem('kidsgame.pin'));
+      out.inSaves = all.filter(([k, v]) => k !== 'kidsgame.pin' && /"2580"|[:\[,]2580[,\]}]/.test(v)).map(([k]) => k);   // the digits as a value of their own
+      out.inRecords = JSON.stringify(window.gameTest.gate.events()).includes('2580');
+      out.corner = [...document.querySelectorAll('div')].some(d => d.style.cssText.includes('width: 70px') && d.style.cssText.includes('height: 70px') && d.style.top === '0px' && d.style.left === '0px');
+      return out;
+    });
+    assert.ok(r.row, 'the For grown-ups row in Settings');
+    assert.equal(r.first, 'set'); assert.ok(r.firstWords, 'choose a PIN, no sum'); assert.ok(r.again);
+    assert.ok(r.openedAfterSet && r.gateGone, 'the parent area opens after the PIN is chosen');
+    assert.ok(r.closedByBack, 'Back closes the parent area');
+    assert.equal(r.pad, 'pad'); assert.ok(r.kidWords);
+    assert.ok(r.wrong && r.stillShut, 'a wrong PIN does not open it');
+    assert.ok(r.openedRight, 'the right PIN opens it');
+    assert.ok(r.oneCall, 'grownupCheck(why) is one call');
+    assert.ok(r.rest, 'after 5 wrong tries the pad rests'); assert.ok(r.calm, 'no red, no error words');
+    assert.equal(r.answer, false, 'Back to the game answers no');
+    assert.deepEqual(r.events, ['pin set', 'wrong', 'opened', 'wrong', 'wrong', 'wrong', 'wrong', 'wrong', 'rested']);
+    assert.deepEqual(Object.keys(r.pinKey).sort(), ['h', 'n', 's']); assert.equal(r.pinKey.n, 4); assert.notEqual(r.pinKey.h, '2580'); assert.equal(r.pinKey.h.length, 64);
+    assert.deepEqual(r.inSaves, [], 'the digits are in no saved game or other key');
+    assert.equal(r.inRecords, false);
+    assert.equal(r.corner, false, 'the hidden corner is gone');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));

@@ -49,7 +49,7 @@ test('every part in the guide\'s list exists on the page', () => {
 
 test('the guide explains the parental controls: how to open the parent area and what is in it', () => {
   const part = guide.slice(guide.indexOf('<h2 id="grownups">'));
-  for (const word of ['Parent area', '5 times', 'Open parent portal', 'Sign in with Google', 'Playing together', 'Save now', 'Load saved game from the cloud', 'Delete cloud save', 'Sign out']) {
+  for (const word of ['parent area', 'For grown-ups', 'Forgot the PIN?', 'Change the PIN', 'Open parent portal', 'Sign in with Google', 'Playing together', 'Save now', 'Load saved game from the cloud', 'Delete cloud save', 'Sign out']) {
     assert.ok(part.includes(word), 'the parental controls part does not mention: ' + word);
   }
 });

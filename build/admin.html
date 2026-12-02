@@ -94,6 +94,8 @@ async function load() {
   $('treesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('badgesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Badges: the owner's account only (0.6.133, SPEC-070)   // Trees: the owner's account only (0.6.132, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
+  $('pinResetCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // PIN reset (SPEC-061): owner only, and checked by the database function
+  if (session.user.email === OWNER_EMAIL) loadPinResets().catch(() => {});
   $('startFailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // games that failed to start: owner only (0.6.144)
   if (session.user.email === OWNER_EMAIL) loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
@@ -904,10 +906,14 @@ const MARKET = [
   ['sky_badge_2', 'sky', 3, 1, 14, false, 'Sky explorer badge 2'],
   ['sky_badge_3', 'sky', 6, 1, 14, false, 'Sky explorer badge 3'],
   ['sky_badge_4', 'sky', 11, 1, 14, false, 'Sky explorer badge 4'],
-  ['sky_records', 'sky', 0, 0, 1, false, 'Sky travel records sent (1) or not (0). Set to 1 on 2 Dec 2026 after your privacy review'],
+  ['sky_records', 'sky', 0, 0, 1, false, 'Sky travel records sent (1) or not (0). Set to 1 on 2 Dec 2026 after your privacy review'],  // 0.6.146 (SPEC-061): the grown-up PIN (owner only)
+  ['gate_len', 'grownup', 4, 4, 6, false, 'Grown-up PIN length (digits; a PIN already chosen keeps its length)'],
+  ['gate_tries', 'grownup', 5, 3, 20, false, 'Wrong PIN tries before the pad rests'],
+  ['gate_rest', 'grownup', 5, 1, 60, false, 'Minutes the PIN pad rests'],
+  ['gate_days', 'grownup', 7, 1, 30, false, 'Days an unlock code works'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -1064,6 +1070,26 @@ async function loadFamilyTrades() {
 }
 // ---- Parent emails, owner's card (30 Nov 2026): the switch for all parent emails, a test, and how many went out ----
 let peOn = true;
+// ---- PIN reset (0.6.146, SPEC-061): the owner turns a reset code into an unlock code (database function pin_unlock_make,
+// which checks the owner's account itself). Only made and used times are listed back, never a code.
+async function loadPinResets() {
+  const { data, error } = await sb.rpc('pin_resets_recent');
+  $('pinResetList').innerHTML = error ? 'Not set up in the database yet (migration 0036).' : (data || []).length
+    ? '<table><tr><th>Made</th><th>Used</th></tr>' + data.map(r => `<tr><td>${new Date(r.made_at).toLocaleString()}</td><td>${r.used_at ? new Date(r.used_at).toLocaleString() : 'Not yet'}</td></tr>`).join('') + '</table>'
+    : 'No unlock codes made yet.';
+}
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'pinResetMake') return;
+  const code = $('pinResetCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  $('pinResetOut').textContent = ''; $('pinResetMsg').textContent = '';
+  if (!/^[A-Z0-9]{8}$/.test(code)) { $('pinResetMsg').textContent = 'A reset code has 8 letters and numbers.'; return; }
+  const { data, error } = await sb.rpc('pin_unlock_make', { p_reset: code });
+  if (error || !data) { $('pinResetMsg').textContent = 'Not made: ' + (error ? error.message : 'only the owner\'s account can do this.'); return; }
+  $('pinResetOut').textContent = data;
+  $('pinResetMsg').textContent = 'Send this unlock code back to the grown-up who wrote. It works once.';
+  $('pinResetCode').value = '';
+  loadPinResets().catch(() => {});
+});
 async function loadParentEmails() {
   const [st, ct] = await Promise.all([sb.from('owner_text_settings').select('value').eq('key', 'parent_emails').maybeSingle(), sb.rpc('parent_email_counts', { p_days: 14 })]);
   if (st.error || !st.data) { $('peState').textContent = 'Not set up in the database yet (migration 0028).'; return; }
@@ -1494,6 +1520,15 @@ $('activityBody').addEventListener('click', async e => {
     <b>Trees (owner only)</b>
     <div class="muted">The real trees of the forests, the taiga, the grassland and the cold edge (SPEC-063). Kinds, heights and trunk widths come from the tree table (www/data/trees.csv) and never change here. Running games pick up a change within 5 minutes and draw the land again. Changes are listed with who, when and Undo in "Market prices", under the log of changes, and marked on its chart. These are owner settings only: nothing about any player.</div>
     <div id="treesParts"></div>
+  </div>
+
+  <div class="card hide" id="pinResetCard">
+    <b>PIN reset (owner only)</b>
+    <div class="muted">A grown-up who forgot the game's grown-up PIN emails a reset code (8 letters and numbers) to support@send.dreneric.com. Type it here to get the unlock code to send back. An unlock code works once, for that reset code only, for the days set under "Grown-up PIN" in Market prices. Answer every request; ask nothing back. Do not keep the grown-up's email address anywhere else. Every unlock code made here is listed below with when it was made and whether it was used (never the codes).</div>
+    <div class="row" style="margin-top:8px"><input id="pinResetCode" placeholder="Reset code" maxlength="12" autocomplete="off" style="max-width:180px;text-transform:uppercase;font-family:ui-monospace,monospace"><button id="pinResetMake">Make the unlock code</button></div>
+    <div id="pinResetOut" style="margin-top:8px;font-size:22px;font-weight:700;font-family:ui-monospace,monospace"></div>
+    <div id="pinResetMsg" class="muted"></div>
+    <div id="pinResetList" class="muted" style="margin-top:8px"></div>
   </div>
 
   <div class="card hide" id="parentEmailCard">

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.145 (3D)</title>
+<title>Adventurers of Drenerics v0.6.146 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4615,6 +4615,8 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.146', title: 'For grown-ups, with a PIN', items: [
+    'Grown-ups: the parent area is now in Settings, under For grown-ups, and opens with a PIN you choose.'] },
   { v: '0.6.145', title: 'Walk aboard the airships', items: [
     'Climb the Lanternmast by its winding stair, or ride the gear lift. It goes up and down by itself.',
     'When an airship ties up, walk the gangplank. Your sky ticket is used as you step aboard.',
@@ -5184,6 +5186,9 @@ function renderSettings() {
       `<div style="margin-top:14px"><b>${esc(h.v)}: ${esc(h.title)}</b>` +
       `<ul style="margin:6px 0 0 18px;padding:0">${h.items.map(i => `<li style="margin:3px 0">${esc(i)}</li>`).join('')}</ul></div>`
     ).join('') + `</details>` +
+    // For grown-ups (0.6.146, SPEC-061): the way into the parent area, through the grown-up PIN
+    `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128272; For grown-ups</b><div style="font-size:13px;opacity:.8;margin-top:2px">Parent area and parent portal. Needs the grown-up PIN.</div></div>` +
+    `<button id="settingsGrown" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Open</button></div>` +
     // Delete my data, above Quit (0.6.92, SPEC-010): for grown-ups; it opens its own screens and deletes nothing by itself
     `<button id="settingsDelete" style="display:block;width:100%;margin-top:28px;min-height:48px;padding:12px;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Delete my data</button>` +
     `<div style="font-size:13px;opacity:.8;margin-top:4px;text-align:center">For grown-ups: removes everything the game holds</div>` +
@@ -5203,6 +5208,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#meHeroBtn,#meHeroBtn2')) openHeroPanel('hero');
   else if (e.target.closest('#meStoryBtn')) storyOpening(true);   // a replay: it ends back here and changes nothing (0.6.126, SPEC-059)
   else if (e.target.closest('#settingsReport')) { toggleSettings(false); openReport(true); }
+  else if (e.target.closest('#settingsGrown')) { toggleSettings(false); openParentGated(); }   // SPEC-061
   // Quit the game: Settings closes and the same question as Esc and Back is asked (0.6.60)
   else if (e.target.closest('#settingsQuit')) { toggleSettings(false); toggleQuit(true); }
   else if (e.target.closest('#settingsDelete')) { toggleSettings(false); dmdOpen(); }
@@ -5277,10 +5283,12 @@ function logOff() {
 // Esc and the Android Back button: close an open panel first; with nothing open, ask whether to quit
 function backAction() {
   if (rateHooks.cardOpen()) { rateHooks.answer('later'); return; }   // the rating card (SPEC-058): Back and Esc mean Remind me later
+  if (gate) { if (gate.mode === 'forgot' && gateHas()) { gate.mode = 'pad'; gate.msg = ''; gateDraw(); } else gateHooks.close(); return; }   // the PIN card (SPEC-061): back to the game
   if (togetherCardOpen) return;   // the joining card (0.6.90) closes with OK only
   if (reportOpen) { openReport(false); return; }   // the report panel (0.6.91)
   if (bookOpen) { setBookOpen(false); return; }   // the tree book (0.6.135, SPEC-065)
   if (dmd) { dmdClose(); return; }   // Delete my data (0.6.92)
+  if (parentHooks.isOpen()) { parentHooks.close(); return; }   // the parent area (SPEC-061): back to the game
   if (mapOpen) toggleMap(false);
   else if (logOpen) toggleLog(false);
   else if (teachPanel) closeTeach();
@@ -12744,7 +12752,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.145';
+const VERSION = '0.6.146';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13020,8 +13028,11 @@ const MARKET_SETTINGS = [
   ['sky_goggles', 'sky', 150, 1, 1000000], ['sky_backpack', 'sky', 400, 1, 1000000], ['sky_umbrella', 'sky', 10, 1, 100000], ['sky_glide_fall', 'sky', 30, 10, 90],
   ['sky_badge_1', 'sky', 1, 1, 14], ['sky_badge_2', 'sky', 3, 1, 14], ['sky_badge_3', 'sky', 6, 1, 14], ['sky_badge_4', 'sky', 11, 1, 14],
   ['sky_records', 'sky', 0, 0, 1],
+  // 0.6.146 (SPEC-061): the grown-up PIN. Its length, wrong tries before a rest, minutes of rest, days an unlock code works
+  ['gate_len', 'grownup', 4, 4, 6], ['gate_tries', 'grownup', 5, 3, 20], ['gate_rest', 'grownup', 5, 1, 60], ['gate_days', 'grownup', 7, 1, 30],
 ];
 const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
+const GATE = { len: 4, tries: 5, rest: 5, days: 7 };   // the grown-up check (SPEC-061): PIN length, wrong tries, minutes of rest, days an unlock code works
 let STORY_ON = true;   // off: no welcome, no story, no start-menu offer and no arrival cards (the hero maker lines still show)
 // A value from the server, or null when it is broken
 function marketValue(row, v) {
@@ -13058,6 +13069,7 @@ function applyMarket(v) {
     linked: v.sky_linked, secret: v.sky_secret, far: v.sky_far, top: v.sky_top, chestFirst: v.sky_chest_first, chestDay: v.sky_chest_day,
     glider: [v.sky_glider_1, v.sky_glider_2, v.sky_glider_3, v.sky_glider_4, v.sky_glider_5], goggles: v.sky_goggles, backpack: v.sky_backpack, umbrella: v.sky_umbrella, glideFall: v.sky_glide_fall,
     badges: [v.sky_badge_1, v.sky_badge_2, v.sky_badge_3, v.sky_badge_4], records: v.sky_records });
+  GATE.len = v.gate_len; GATE.tries = v.gate_tries; GATE.rest = v.gate_rest; GATE.days = v.gate_days;   // SPEC-061
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
 // The Badges card (SPEC-070): thresholds that do not go up one after another are not used (the starting ones are)
@@ -13163,11 +13175,234 @@ async function openOutside(id) {
 const rateHooks = { cardOpen: () => false, answer: () => {}, tap: async () => false };   // set by the parent area below
 // ---- end of rate the game ----
 
-// Parent area: tap the top-left corner 5 times within 3 seconds (a child won't find it by accident).
-// It shows a link to the parent portal (the parent stats page), which requires an email sign-in.
+// ---- Grown-up check (0.6.146, SPEC-061) ----
+// The one grown-up check of the whole game: grownupCheck(why) shows the PIN pad and answers true when the right PIN was
+// typed (or a new one chosen). The parent area uses it now; purchases, the Official Store and any later grown-up-only step
+// call the same part, never one of their own. The PIN is kept on this device only, as a salted hash that cannot be read
+// back (PBKDF2), never in the saved game, the cloud save or any record. Delete my data removes it (localStorage.clear).
+// A forgotten PIN: a reset code (random, says nothing about the device or the player) is emailed to support; the owner's
+// admin card makes an unlock code for it (database function pin_unlock_make, migration 0036); the game checks it with
+// pin_unlock_check, which works once, for that reset code only, within the owner's days. A grown-up who signed in with
+// Google on this device before can sign in with the same account instead. Records: grownup_gate, the outcome only.
+const GATE_KEY = 'kidsgame.pin', GATE_TRY_KEY = 'kidsgame.pinTries', GATE_RESET_KEY = 'kidsgame.pinResets', GATE_GOOGLE_KEY = 'kidsgame.pinGoogle';
+const GATE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0, O, 1, I: easy to read and type
+const SUPPORT_EMAIL = 'support@send.dreneric.com';
+const GATE_TEXT = {
+  setTitle: 'Choose a grown-up PIN', setLine: n => `This part is for grown-ups. Choose a ${gateDigits(n)} PIN.`, again: 'Type it again.',
+  note: 'Write it down. If you forget it, we can help you choose a new one.', notSame: 'The two PINs are not the same. Try again.',
+  padTitle: 'Grown-ups only', padKid: 'This part is for grown-ups.', padLine: 'Type the grown-up PIN.',
+  wrong: 'That is not the PIN. Try again.', rest: 'Too many tries. Please try again a little later.',
+  back: 'Back to the game', forgot: 'Forgot the PIN?', oldLine: 'Type the PIN you have now.',
+  forgotTitle: 'Forgot the PIN?', steps: [`Email this reset code to ${SUPPORT_EMAIL}.`, 'We send back an unlock code.', 'Type the unlock code here and choose a new PIN.'],
+  unlockLabel: 'Unlock code', useUnlock: 'Use the unlock code', offline: 'Connect to the internet to use an unlock code.',
+  unlockNo: 'That unlock code does not work. Check it and try again.', unlockUsed: 'That unlock code was used already. Email us the new reset code.',
+  unlockOld: 'That unlock code is too old. Email us the new reset code.', orGoogle: 'Signed in with Google on this device before? Sign in again to choose a new PIN.',
+  google: 'Sign in with Google', googleOther: 'That is not the Google account used on this device before.', changed: 'The PIN is changed.',
+};
+function gateDigits(n) { return ({ 4: 'four-digit', 5: 'five-digit', 6: 'six-digit' })[n] || n + '-digit'; }
+// A reset code: 8 letters and numbers, new each time. rand(n) gives n random bytes.
+function gateCodeMake(rand) { return Array.from(rand(8), b => GATE_ABC[b % GATE_ABC.length]).join(''); }
+const gateCodeClean = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// Wrong tries: after GATE.tries wrong the pad rests GATE.rest minutes. st = { w, until }; ok = the PIN was right.
+function gateTry(st, now, ok) {
+  st = { w: (st && st.w) || 0, until: (st && st.until) || 0 };
+  if (st.until > now) return { st, res: 'rest' };
+  if (ok) return { st: { w: 0, until: 0 }, res: 'ok' };
+  const w = st.w + 1;
+  return w >= GATE.tries ? { st: { w: 0, until: now + GATE.rest * 60e3 }, res: 'rested' } : { st: { w, until: 0 }, res: 'wrong' };
+}
+const gateHex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
+async function gateHash(pin, salt) {
+  const s = crypto.subtle, key = await s.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+  return gateHex(await s.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: 100000, hash: 'SHA-256' }, key, 256));
+}
+async function gateSha(text) { return gateHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)))); }
+const gateRead = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const gateWrite = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const gateHas = () => { const p = gateRead(GATE_KEY); return !!(p && p.h && p.s); };
+async function gateSet(pin) {
+  const salt = gateHex(crypto.getRandomValues(new Uint8Array(16)));
+  gateWrite(GATE_KEY, { s: salt, h: await gateHash(pin, salt), n: String(pin).length });
+  gateWrite(GATE_TRY_KEY, { w: 0, until: 0 });
+}
+// 'ok', 'wrong', 'rested' (this try started the rest) or 'rest' (still resting: the PIN is not even checked)
+async function gateCheck(pin) {
+  const p = gateRead(GATE_KEY), st = gateRead(GATE_TRY_KEY), now = Date.now();
+  if (st && st.until > now) return 'rest';
+  const ok = !!(p && p.h && (await gateHash(pin, p.s)) === p.h);
+  const r = gateTry(st, now, ok);
+  gateWrite(GATE_TRY_KEY, r.st);
+  return r.res;
+}
+const gateLen = () => { const p = gateRead(GATE_KEY); return (p && p.n) || GATE.len; };
+// Reset codes shown on this device, kept GATE.days so an unlock code that comes back days later still matches one
+function gateResetNew() {
+  const code = gateCodeMake(n => crypto.getRandomValues(new Uint8Array(n))), now = Date.now();
+  const list = (gateRead(GATE_RESET_KEY) || []).filter(r => r && now - r.at < GATE.days * 864e5).slice(-4);
+  gateWrite(GATE_RESET_KEY, [...list, { code, at: now }]);
+  return code;
+}
+const gateResets = () => (gateRead(GATE_RESET_KEY) || []).filter(r => r && r.code && Date.now() - r.at < GATE.days * 864e5).map(r => r.code);
+// The server's answer: 'ok', 'no', 'used', 'old', or 'offline' when it cannot be reached
+async function gateUnlockAsk(unlock) {
+  if (navigator.onLine === false) return 'offline';
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/rpc/pin_unlock_check', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_resets: gateResets(), p_unlock: gateCodeClean(unlock) }) });
+    if (!r.ok) return 'offline';
+    const a = await r.json();
+    return ['ok', 'no', 'used', 'old'].includes(a) ? a : 'no';
+  } catch (e) { return 'offline'; }
+}
+// The one record of the grown-up check: its outcome only (pin set, opened, wrong, rested, reset by support, reset by sign-in)
+const gateRecs = [];
+function gateRec(what) { gateRecs.push(what); if (gateRecs.length > 50) gateRecs.shift(); logEvent('grownup_gate', what); }
+const gateHooks = { google: null, open: false, close: () => {}, pinTried: false };   // pinTried: a sign-in asked for by the Forgot the PIN? card   // google: set by the parent area (sign-in lives there)
+const parentHooks = { open: () => {}, isOpen: () => false, close: () => {} };   // set by the parent area below
+// ---- The PIN pad on screen ----
+const gateEl = document.createElement('div');
+gateEl.id = 'gateCard';
+gateEl.setAttribute('role', 'dialog');
+gateEl.style.cssText = 'position:fixed;inset:0;background:rgba(30,18,8,.6);display:none;align-items:center;justify-content:center;z-index:60;font-family:system-ui,sans-serif';
+document.body.append(gateEl);
+let gate = null;   // { mode: 'set' | 'pad' | 'old' | 'forgot', why, entry, first, msg, reset, done(ok) }
+function grownupCheck(why = 'parent') {
+  if (gate) return gate.promise;
+  let done;
+  const promise = new Promise(r => { done = r; });
+  gate = { mode: gateHas() ? 'pad' : 'set', why, entry: '', first: '', msg: '', promise, done };
+  gateHooks.open = true;
+  gateDraw();
+  return promise;
+}
+function gateEnd(ok) {
+  if (!gate) return;
+  const g = gate;
+  gate = null; gateHooks.open = false;
+  gateEl.style.display = 'none';
+  g.done(!!ok);
+}
+gateHooks.close = () => gateEnd(false);
+// Change the PIN, inside the parent area: the old PIN first, then the new one twice
+function gateChange() {
+  if (gate) return gate.promise;
+  let done;
+  const promise = new Promise(r => { done = r; });
+  gate = { mode: 'old', why: 'change', entry: '', first: '', msg: '', promise, done };
+  gateHooks.open = true; gateDraw();
+  return promise;
+}
+// Back on the Forgot the PIN? card with a message (a Google sign-in with another account)
+function gateForgotMsg(msg) {
+  if (!gate) { let done; const promise = new Promise(r => { done = r; }); gate = { why: 'parent', promise, done }; }
+  Object.assign(gate, { mode: 'forgot', entry: '', first: '', msg, reset: gate.reset || gateResetNew() });
+  gateHooks.open = true; gateDraw();
+}
+// Choose a new PIN after an unlock code or a Google sign-in
+function gateChooseNew(how) {
+  if (!gate) { let done; const promise = new Promise(r => { done = r; }); gate = { why: 'parent', promise, done }; }
+  Object.assign(gate, { mode: 'set', entry: '', first: '', msg: '', reset: how });
+  gateHooks.open = true; gateDraw();
+  return gate.promise;
+}
+const gateBtn = 'min-height:56px;border-radius:999px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;padding:8px 18px;';
+function gatePadHtml(n) {
+  const dots = Array.from({ length: n }, (_, i) => `<span style="display:inline-block;width:18px;height:18px;margin:0 7px;border-radius:50%;border:3px solid var(--wb);background:${i < gate.entry.length ? 'var(--wt)' : 'transparent'}"></span>`).join('');
+  const key = k => `<button data-gk="${k}" aria-label="${k === 'del' ? 'Take back a number' : k}" style="${gateBtn}min-height:64px;font-size:26px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${k === 'del' ? '&#9003;' : k}</button>`;
+  return `<div aria-label="PIN" style="margin:14px 0 12px">${dots}</div>` +
+    `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<span></span>${key(0)}${key('del')}</div>`;
+}
+function gateDraw() {
+  if (!gate) return;
+  const T = GATE_TEXT, g = gate, n = g.mode === 'set' ? GATE.len : gateLen();
+  const resting = (gateRead(GATE_TRY_KEY) || {}).until > Date.now();
+  let body = '';
+  if (g.mode === 'set') {
+    body = `<div style="font-size:26px;font-weight:900;color:var(--wh)">${T.setTitle}</div>` +
+      `<div style="font-size:18px;margin-top:8px">${g.first ? T.again : T.setLine(n)}</div>` + gatePadHtml(n) +
+      `<div style="font-size:15px;margin-top:12px">${T.note}</div>`;
+  } else if (g.mode === 'pad' || g.mode === 'old') {
+    body = `<div style="font-size:26px;font-weight:900;color:var(--wh)">${T.padTitle}</div>` +
+      `<div style="font-size:18px;margin-top:8px">${g.mode === 'old' ? T.oldLine : T.padKid + ' ' + T.padLine}</div>` +
+      (resting ? `<div style="font-size:18px;margin:24px 0">${T.rest}</div>` : gatePadHtml(n)) +
+      (g.mode === 'pad' ? `<button id="gateForgot" style="${gateBtn}margin-top:12px;border:0;background:transparent;color:var(--wa);text-decoration:underline">${T.forgot}</button>` : '');
+  } else if (g.mode === 'forgot') {
+    const google = !!gateRead(GATE_GOOGLE_KEY) && gateHooks.google;
+    body = `<div style="font-size:24px;font-weight:900;color:var(--wh)">${T.forgotTitle}</div>` +
+      `<div style="font-size:15px;margin-top:10px">Reset code</div><div id="gateReset" style="font-size:30px;font-weight:900;letter-spacing:4px;font-family:ui-monospace,monospace;user-select:all">${esc(g.reset)}</div>` +
+      `<ol style="text-align:left;font-size:16px;margin:10px auto;max-width:380px;padding-left:22px">${T.steps.map(s => `<li style="margin:4px 0">${esc(s)}</li>`).join('')}</ol>` +
+      `<label style="display:block;font-size:15px;margin-top:6px" for="gateUnlock">${T.unlockLabel}</label>` +
+      `<input id="gateUnlock" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" style="font-size:24px;letter-spacing:3px;text-align:center;width:220px;padding:8px;border:2px solid var(--wb);border-radius:12px;background:#fff;color:var(--wt);font-family:ui-monospace,monospace;text-transform:uppercase">` +
+      `<div><button id="gateUseUnlock" style="${gateBtn}margin-top:10px;border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)">${T.useUnlock}</button></div>` +
+      (google ? `<div style="font-size:15px;margin-top:14px">${T.orGoogle}</div><button id="gateGoogle" style="${gateBtn}margin-top:6px;border:2px solid var(--wb);background:#fff;color:#222">${T.google}</button>` : '');
+  }
+  gateEl.innerHTML = `<div class="gatebox" style="background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(60,35,15,.45);padding:20px 18px;width:min(440px,94vw);max-height:94vh;overflow:auto;box-sizing:border-box;text-align:center">` +
+    body + `<div id="gateMsg" role="status" style="min-height:24px;font-size:17px;font-weight:700;margin-top:10px;color:var(--wa)">${esc(g.msg)}</div>` +
+    `<button id="gateBack" style="${gateBtn}margin-top:6px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${T.back}</button></div>`;
+  gateEl.style.display = 'flex';
+}
+async function gateDigit(k) {
+  const g = gate;
+  if (!g || g.busy) return;
+  const n = g.mode === 'set' ? GATE.len : gateLen();
+  if (k === 'del') { g.entry = g.entry.slice(0, -1); return gateDraw(); }
+  if (g.entry.length >= n) return;
+  g.entry += String(k); g.msg = '';
+  gateDraw();
+  if (g.entry.length < n) return;
+  g.busy = true;
+  try {
+    if (g.mode === 'set') {
+      if (!g.first) { g.first = g.entry; g.entry = ''; return; }
+      if (g.first !== g.entry) { g.first = ''; g.entry = ''; g.msg = GATE_TEXT.notSame; return; }
+      await gateSet(g.entry);
+      gateRec(g.reset === 'support' ? 'reset by support' : g.reset === 'google' ? 'reset by sign-in' : 'pin set');
+      return gateEnd(true);
+    }
+    const r = await gateCheck(g.entry);
+    g.entry = '';
+    if (r === 'ok') {
+      if (g.mode === 'old') { Object.assign(g, { mode: 'set', first: '', msg: '' }); return; }
+      gateRec('opened');
+      return gateEnd(true);
+    }
+    if (r === 'wrong') { g.msg = GATE_TEXT.wrong; gateRec('wrong'); }
+    else if (r === 'rested') { g.msg = ''; gateRec('wrong'); gateRec('rested'); }
+  } finally { if (gate === g) { g.busy = false; gateDraw(); } }
+}
+gateEl.addEventListener('click', async e => {
+  if (!gate) return;
+  const k = e.target.closest('[data-gk]');
+  if (k) { sfx('tap'); return gateDigit(k.dataset.gk === 'del' ? 'del' : Number(k.dataset.gk)); }
+  if (e.target.closest('#gateBack')) { sfx('close'); return gate.mode === 'forgot' ? (gate.mode = 'pad', gate.msg = '', gateDraw()) : gateEnd(false); }
+  if (e.target.closest('#gateForgot')) { Object.assign(gate, { mode: 'forgot', reset: gateResetNew(), msg: '' }); return gateDraw(); }
+  if (e.target.closest('#gateGoogle') && gateHooks.google) { gate.msg = ''; return gateHooks.google(); }
+  if (e.target.closest('#gateUseUnlock')) {
+    const g = gate, code = gateCodeClean((document.getElementById('gateUnlock') || {}).value);
+    if (!code || g.busy) return;
+    g.busy = true;
+    const a = await gateUnlockAsk(code);
+    g.busy = false;
+    if (gate !== g) return;
+    if (a === 'ok') return gateChooseNew('support');
+    g.msg = { offline: GATE_TEXT.offline, used: GATE_TEXT.unlockUsed, old: GATE_TEXT.unlockOld }[a] || GATE_TEXT.unlockNo;
+    gateDraw();
+    const inp = document.getElementById('gateUnlock'); if (inp) inp.value = code;
+  }
+});
+// Typing digits on a keyboard works too (a PC); Esc and Back are handled in backAction
+addEventListener('keydown', e => {
+  if (!gate || gate.mode === 'forgot') return;
+  if (/^[0-9]$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); gateDigit(Number(e.key)); }
+  else if (e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); gateDigit('del'); }
+}, true);
+// The parent area through the check: from Settings, and from any other place that opens it later
+async function openParentGated() { if (await grownupCheck('parent')) parentHooks.open(); }
+// ---- end of grown-up check ----
+
+// Parent area: opened from Settings, For grown-ups, through the grown-up PIN (0.6.146, SPEC-061). The hidden way in (five
+// taps in the top-left corner) is gone. It shows a link to the parent portal, which needs its own sign-in.
 (() => {
-  const tap = document.createElement('div');
-  tap.style.cssText = 'position:fixed;left:0;top:0;width:70px;height:70px;z-index:30;';
   const panel = document.createElement('div');
   panel.id = 'parentArea';
   panel.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:40;';
@@ -13195,16 +13430,27 @@ const rateHooks = { cardOpen: () => false, answer: () => {}, tap: async () => fa
     '<div id="heroCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="quizReport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="reportsSent" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="gateCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="devLog" style="max-height:30vh;overflow:auto;margin-bottom:10px"></div>' +
     '<button id="parentClose" style="background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px 14px;cursor:pointer">Close</button></div>';
-  document.body.append(tap, panel);
-  let taps = [];
-  tap.addEventListener('click', () => {
-    const now = Date.now();
-    taps = taps.filter(t => now - t < 3000); taps.push(now);
-    if (taps.length >= 5) { taps = []; openParentArea(); }
+  document.body.append(panel);
+  parentHooks.open = () => openParentArea();
+  // Change the PIN (SPEC-061): the old PIN first, then the new one twice
+  function renderGateCtl(note) {
+    document.getElementById('gateCtl').innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Grown-up PIN</div>' +
+      '<div style="font-size:13px;margin-bottom:8px">The PIN that opens this area on this device. It is kept on this device only.</div>' +
+      `<button id="gateChange" style="min-height:44px;padding:8px 16px;border-radius:999px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit">Change the PIN</button>` +
+      (note ? `<div style="font-size:13px;margin-top:6px">${esc(note)}</div>` : '');
+  }
+  document.getElementById('gateCtl').addEventListener('click', async e => {
+    if (!e.target.closest('#gateChange')) return;
+    panel.style.visibility = 'hidden';
+    const ok = await gateChange();
+    panel.style.visibility = '';
+    renderGateCtl(ok ? GATE_TEXT.changed : '');
   });
   function openParentArea() {
+    renderGateCtl('');
     document.getElementById('parentLink').href = '/admin.html';
     renderDevLog();
     document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats);
@@ -13218,6 +13464,8 @@ const rateHooks = { cardOpen: () => false, answer: () => {}, tap: async () => fa
     rateOpened();   // SPEC-058: counts this opening and shows the rating card when it is due
   }
   document.getElementById('parentClose').addEventListener('click', () => { rateHooks.answer('later'); panel.style.display = 'none'; panel.style.zIndex = '40'; });
+  parentHooks.isOpen = () => panel.style.display === 'flex';
+  parentHooks.close = () => document.getElementById('parentClose').click();
 
   // ---- Names (0.6.125): this game's user name, the switch for typed names, and a typed name waiting for a yes ----
   // Typed names need the grown-up signed in here (the same account answers in the parent portal).
@@ -13470,6 +13718,8 @@ const rateHooks = { cardOpen: () => false, answer: () => {}, tap: async () => fa
   const setStatus = t => { $c('cloudStatus').textContent = t; };
   function showSignedIn(session) {
     cloudUser = session ? session.user : null;
+    if (!cloudUser) gateHooks.pinTried = false;   // signed out: the next sign-in (behind the PIN) may be noted again
+    else if (!gateHooks.pinTried && !pinAt) gateSignedIn(cloudUser, 0);   // SPEC-061: this device's Google account, signed in behind the PIN, is noted
     setStatus(cloudUser
       ? 'Signed in as ' + (cloudUser.email || 'your account') + '. Your free cloud save holds one game, with its quiz friends report and learning levels. It saves to the cloud every 30 seconds.'
       : 'Not signed in. Sign in to keep this game safe on any device.');
@@ -13564,12 +13814,14 @@ const rateHooks = { cardOpen: () => false, answer: () => {}, tap: async () => fa
       const res = await plugin.login({ provider: 'google', options: {} });
       const token = res && res.result && res.result.idToken;
       if (!token) { setStatus('Google did not sign you in. Please try again.'); logEvent('signin_app', 'no token'); return; }
-      const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token });
-      if (error) { setStatus('Could not sign in with Google: ' + error.message); logEvent('signin_app', 'refused'); return; }
+      const { data: signed, error } = await sb.auth.signInWithIdToken({ provider: 'google', token });
+      if (error) { setStatus('Could not sign in with Google: ' + error.message); logEvent('signin_app', 'refused'); if (pinAt) { pinAt = 0; gateForgotMsg(GATE_TEXT.googleOther); } return; }
+      if (pinAt) { const at = pinAt; pinAt = 0; try { sessionStorage.removeItem(PIN_BACK); } catch (e) {} gateSignedIn(signed && signed.user, at); }   // SPEC-061
       logEvent('signin_app', 'ok');   // the sign-in itself shows through onAuthStateChange, as in a browser
     } catch (e) {
       // closed by the grown-up, no Google account on the phone, or the app is not registered with Google yet
       setStatus('Google sign-in was closed or is not available on this phone.');
+      if (pinAt) { pinAt = 0; gateForgotMsg(''); }
       logEvent('signin_app', 'closed or failed');
     }
   }
@@ -13592,11 +13844,37 @@ const rateHooks = { cardOpen: () => false, answer: () => {}, tap: async () => fa
     let at = 0;
     try { at = Number(sessionStorage.getItem(SIGNIN_BACK)) || 0; sessionStorage.removeItem(SIGNIN_BACK); } catch (e) {}
     if (!at) return;
+    if (gateHooks.pinTried) return;   // SPEC-061: this sign-in was to reset the PIN; the PIN card opens the parent area after a new PIN
     const fresh = Date.now() - at >= 0 && Date.now() - at < 10 * 60 * 1000;
     if (session && fresh) { openParentArea(); panel.style.zIndex = '52'; logEvent('signin_web', 'back'); }   // 52: over the start menu the game comes back to (50), under its own pop-ups (55)
     else logEvent('signin_web', session ? 'too late' : 'not signed in');
   }
   // ---- end of back to the parent area ----
+  // ---- PIN reset by Google sign-in (0.6.146, SPEC-061) ----
+  // Only a Google account that signed in behind the PIN on this device before (a hash of its id, kept on this device only)
+  // may choose a new PIN. A sign-in made from the Forgot the PIN? card is compared, never noted.
+  const PIN_BACK = 'drenerics.pinBack';
+  let pinAt = 0;   // pinAt: when Sign in with Google was tapped on the Forgot the PIN? card (the shared clock)
+  gateHooks.google = () => { gateHooks.pinTried = true; pinAt = trustedNow(); try { sessionStorage.setItem(PIN_BACK, String(pinAt)); } catch (e) {} cloudSignIn('google'); };
+  // At the start, after Google's page in a browser: was this sign-in asked for by the Forgot the PIN? card?
+  function gatePinWaiting() {
+    let at = 0;
+    try { at = Number(sessionStorage.getItem(PIN_BACK)) || 0; sessionStorage.removeItem(PIN_BACK); } catch (e) {}
+    if (!(at && trustedNow() - at >= 0 && trustedNow() - at < 10 * 60 * 1000)) return 0;
+    gateHooks.pinTried = true;
+    return at;
+  }
+  // at: 0 for an ordinary sign-in (behind the PIN): the account is noted. Otherwise it must be the noted account, and
+  // signed in just now (after at), so an older session on the device or a cancelled sign-in never unlocks anything.
+  async function gateSignedIn(user, at) {
+    const google = !!(user && user.app_metadata && (user.app_metadata.provider === 'google' || (user.app_metadata.providers || []).includes('google')));
+    if (!at) { if (google) gateWrite(GATE_GOOGLE_KEY, await gateSha('drenerics-pin:' + user.id)); return; }
+    const fresh = !!(user && user.last_sign_in_at && Date.parse(user.last_sign_in_at) >= at - 60e3);
+    const same = google && fresh && gateRead(GATE_GOOGLE_KEY) === await gateSha('drenerics-pin:' + user.id);
+    if (same) { const ok = await gateChooseNew('google'); if (ok) openParentArea(); return; }
+    if (user && fresh && sb) { try { await sb.auth.signOut(); } catch (e) {} }
+    gateForgotMsg(GATE_TEXT.googleOther);
+  }
   $c('cloudGoogle').addEventListener('click', () => cloudSignIn('google'));
   $c('cloudFacebook').addEventListener('click', () => cloudSignIn('facebook'));
   $c('cloudSave').addEventListener('click', () => { setCloudPaused(false); cloudSaveNow(true); });
@@ -13608,7 +13886,9 @@ const rateHooks = { cardOpen: () => false, answer: () => {}, tap: async () => fa
   sbReady.then(async () => {
     if (!sb) { setStatus('Cloud save is not available right now.'); return; }
     const { data: { session } } = await sb.auth.getSession();
+    const pinBack = gatePinWaiting();   // SPEC-061: back from Google's page to reset the PIN
     showSignedIn(session);
+    if (pinBack) gateSignedIn(session && session.user, pinBack);
     signInBack(session);
     sb.auth.onAuthStateChange((_e, sess) => showSignedIn(sess));
   });
@@ -17800,6 +18080,10 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  // The grown-up check (0.6.146, SPEC-061): any feature asks with one call; the test taps the pad like a grown-up
+  gate: { check: why => grownupCheck(why), open: () => !!gate, mode: () => gate && gate.mode, html: () => gateEl.innerHTML,
+    type: async pin => { for (const d of String(pin)) await gateDigit(Number(d)); return gate && gate.mode; }, parentOpen: () => parentHooks.isOpen(),
+    events: () => gateRecs.slice(), back: () => backAction() },
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),

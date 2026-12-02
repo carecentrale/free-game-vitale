@@ -14,14 +14,14 @@ const a = game.indexOf('// ---- Back to the parent area after Google (0.6.127) -
 const code = game.slice(a, b);
 
 // run signInBack with stand-ins for the tab's storage, the clock, the parent area and the records
-function run({ mark, session, now = 1_000_000_000 }) {
+function run({ mark, session, now = 1_000_000_000, pinTried = false }) {
   const store = new Map(mark === undefined ? [] : [['drenerics.signinBack', String(mark)]]);
   const out = { opened: 0, events: [], z: null };
   const fnSrc = code.slice(code.indexOf("const SIGNIN_BACK = "));
-  const make = new Function('sessionStorage', 'Date', 'openParentArea', 'panel', 'logEvent', fnSrc + '\nreturn signInBack;');
+  const make = new Function('sessionStorage', 'Date', 'openParentArea', 'panel', 'logEvent', 'gateHooks', fnSrc + '\nreturn signInBack;');
   const signInBack = make(
     { getItem: k => store.has(k) ? store.get(k) : null, removeItem: k => store.delete(k), setItem: (k, v) => store.set(k, v) },
-    { now: () => now }, () => { out.opened++; }, { style: { set zIndex(v) { out.z = v; } } }, (k, d) => out.events.push(k + ':' + d));
+    { now: () => now }, () => { out.opened++; }, { style: { set zIndex(v) { out.z = v; } } }, (k, d) => out.events.push(k + ':' + d), { pinTried });
   signInBack(session);
   out.left = store.size;
   return out;
@@ -60,9 +60,15 @@ test('a plain reload, or a child opening the game, never opens the parent area',
 });
 
 test('the game checks for the mark once, when it has read the sign-in at start', () => {
-  assert.match(game, /showSignedIn\(session\);\n\s*signInBack\(session\);/);
+  assert.match(game, /showSignedIn\(session\);\n\s*if \(pinBack\) gateSignedIn\(session && session\.user, pinBack\);\n\s*signInBack\(session\);/);
   assert.equal(game.split('signInBack(').length - 1, 2, 'defined once, called once');
-  assert.match(game, /if \(taps\.length >= 5\) \{ taps = \[\]; openParentArea\(\); \}/, 'the five taps open the same parent area');
+  assert.doesNotMatch(game, /taps\.length >= 5/, 'the five taps are gone (0.6.146, SPEC-061): Settings, For grown-ups, through the PIN');
+});
+
+test('SPEC-061: back from Google to reset the PIN, the PIN card decides: the parent area does not open without a new PIN', () => {
+  const r = run({ mark: 1_000_000_000 - 30_000, session: { user: {} }, pinTried: true });
+  assert.equal(r.opened, 0);
+  assert.equal(r.left, 0, 'the mark is still used up');
 });
 
 test('closing the parent area puts it back under the start menu', () => {
