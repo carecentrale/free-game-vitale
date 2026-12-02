@@ -84,13 +84,13 @@ Since 23 Nov 2026 the "Gameplay records" row on the privacy page describes these
 | `keeper_request` | A child takes a keeper's request | `bring`, `learn` or `magic` | "Gameplay records" |
 | `toy_found` | A keeper gives a toy | The toy, for example `kite` | "Gameplay records" |
 | `post_arrow` | A child taps Show the way to a trading post on a castle board (0.6.122, SPEC-051) | `road` | "Gameplay records" |
-| `sky_ticket_earned` | A hero gets a sky ticket without buying it (0.6.140, SPEC-073) | How: `first`, `chore` or `mission` | Not yet: waits for Nick's privacy review. Sent only once the owner's switch `sky_records` (Sky travel card) is 1; until then kept in this visit only, for the tests. Fits "Gameplay records" |
-| `sky_ticket_bought` | A hero buys a sky ticket (0.6.140, SPEC-073) | `gems` (`topup` once ticket packs exist, after the purchase flow) | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
-| `sky_chart_found` | A hero finds one of Hesper's sky charts (0.6.140, SPEC-073) | How many this hero has found, for example `2` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
-| `tour_boarded` | A hero boards the Skyround at a sky harbour (0.6.140, SPEC-074) | The harbour's number in the world, for example `h1` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
-| `tour_left` | A hero leaves the Skyround (0.6.140, SPEC-074) | `stop` or `jump` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
-| `island_visited` | A hero stands on a sky island for the first time (0.6.140, SPEC-076) | The island's game word, for example `kettlecloud` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
-| `sky_challenge_done` | A hero opens a sky challenge's chest and gets gems (0.6.140, SPEC-076) | `first` or `day` | Not yet: waits for Nick's privacy review (`sky_records`). Fits "Gameplay records" |
+| `sky_ticket_earned` | A hero gets a sky ticket without buying it (0.6.140, SPEC-073) | How: `first`, `chore` or `mission` | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
+| `sky_ticket_bought` | A hero buys a sky ticket (0.6.140, SPEC-073) | `gems` (`topup` once ticket packs exist, after the purchase flow) | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
+| `sky_chart_found` | A hero finds one of Hesper's sky charts (0.6.140, SPEC-073) | How many this hero has found, for example `2` | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
+| `tour_boarded` | A hero boards the Skyround at a sky harbour (0.6.140, SPEC-074) | The harbour's number in the world, for example `h1` | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
+| `tour_left` | A hero leaves the Skyround (0.6.140, SPEC-074) | `stop` or `jump` | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
+| `island_visited` | A hero stands on a sky island for the first time (0.6.140, SPEC-076) | The island's game word, for example `kettlecloud` | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
+| `sky_challenge_done` | A hero opens a sky challenge's chest and gets gems (0.6.140, SPEC-076) | `first` or `day` | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
 
 ## 2. Error reports: table `game_errors`
 | Record | When | Fields | Privacy page row |

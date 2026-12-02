@@ -138,7 +138,7 @@ test('records: people, class and avatar number only; parent_avatars when the swi
   assert.match(ev, /\| `parent_avatars` \|[^\n]*`neutral on`, `neutral off`/);
   assert.match(ev, /\| `parent_settings` \(`neutral_avatars`\) \|/);
   assert.match(privacy, /Neutral avatars: whether avatars with a neutral body are also shown when your child makes or changes their hero/);
-  assert.match(privacy, /Last updated: 1 December 2026/);
+  assert.match(privacy, /Last updated: \d+ December 2026/);   // a later date since 0.6.140 (sky travel)
   assert.match(guide, /Pick your people \(Human, Elf or Dwarf\) and a kind of hero \(Wizard, Warrior or Rogue: for now this changes only how your hero looks\)\. One avatar is already picked to start: tap another one if you like it better, then Next\. Your hero in the world has the same skin, hair and clothes colour as the picture\./);
   assert.match(guide, /<tr><td>Neutral avatars<\/td><td>Your child picks a hero from a set of avatars and is never asked if they are a boy or a girl\./);
   assert.match(game, /'Making a hero is simpler: pick your people, your kind of hero, and the avatar you like\.'/);

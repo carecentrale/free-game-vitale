@@ -98,6 +98,7 @@ test('SPEC-073 done when 7: the grown-up\'s switches: Sky travel Off rests the a
   assert.match(game, /if \(id === 'sky_ticket' && !skyGemsOn\(\)\) return '';/);
   assert.match(admin, /psSel\('sky_on', \[\['true', 'On'\], \['false', 'Off'\]\]/);
   assert.match(admin, /psSel\('sky_gems', \[\['true', 'On'\], \['false', 'Off'\]\]/);
+  assert.match(read('www/privacy.html'), /<tr><td>Sky travel \(since 0\.6\.140\)<\/td>/, 'the saved-game sky things are on the privacy page');
   assert.match(admin, /const SKY_TOPUPS_ON = false;/, 'top-ups ship switched off until the purchase flow');
   assert.doesNotMatch(game, /\bCAD\b|\$1\.99|\$4\.99/, 'no real-money prices anywhere in the game');
   // a ticket with gems counts toward the parent's gem limits, and a child without enough gems is never shown a price
@@ -306,11 +307,11 @@ test('SPEC-076 done when 6: the Badges page has Sky explorer with its progress, 
 test('the owner\'s Sky travel card: every number is a setting, the same in the game and the admin page; records wait for the review', () => {
   for (const k of ['sky_harbours', 'sky_charts', 'sky_ticket', 'sky_ships', 'sky_kinds', 'sky_speed', 'sky_size', 'sky_lane', 'sky_gap', 'sky_linked', 'sky_secret', 'sky_far', 'sky_top', 'sky_chest_first', 'sky_chest_day', 'sky_glider_1', 'sky_glide_fall', 'sky_records'])
     { assert.match(game, new RegExp("\\['" + k + "', 'sky', ")); assert.match(admin, new RegExp("\\['" + k + "', 'sky', ")); }
-  assert.match(game, /\['sky_records', 'sky', 0, 0, 1\]/, 'records off until the owner\'s privacy review');
+  assert.match(game, /\['sky_records', 'sky', 0, 0, 1\]/, 'the code starts at 0; the live row is 1 since Nick\'s review (migration 0034)');
   assert.match(game, /function skyLog\(kind, detail = ''\) \{\n  if \(SKY\.records\) logEvent\(kind, detail\);/);
   for (const k of ['sky_ticket_earned', 'sky_ticket_bought', 'sky_chart_found', 'tour_boarded', 'tour_left', 'island_visited', 'sky_challenge_done']) {
     assert.match(game, new RegExp("skyLog\\('" + k + "'"), k);
-    assert.match(events, new RegExp('\\| `' + k + '` \\|[^\\n]*Not yet: waits for Nick'), k + ' is listed, waiting for the review');
+    assert.match(events, new RegExp('\\| `' + k + '` \\|[^\\n]*Approved by Nick on 2 Dec 2026'), k + ' is listed, approved in the privacy review');
   }
   assert.match(admin, /\['sky', 'Sky travel \(owner only\)', \['sky', 'workshop', 'sky_chest'\]\]/, 'on the economy chart with its gem parts');
 });
