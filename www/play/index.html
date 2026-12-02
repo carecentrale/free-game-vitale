@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.136 (3D)</title>
+<title>Adventurers of Drenerics v0.6.137 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -787,13 +787,13 @@ const TREE_AGES = { young: [0.25, 0.5], grown: [0.5, 0.8], full: [0.8, 1] };   /
 // sit, as a share of the height; crown: half the crown's width as a share of the height; low: where the crown starts.
 // The drawing of each family is in drawTreeParts.
 const TREE_FAMILIES = {
-  round:   { trunk: 0.025, top: 0.93, crown: 0.3,  low: 0.42, bark: 0x6b4a2e, leaf: 0x4f9a43 },
-  small:   { trunk: 0.03,  top: 0.92, crown: 0.34, low: 0.34, bark: 0x7a5636, leaf: 0x5aa548 },
+  round:   { trunk: 0.025, top: 0.93, crown: 0.3,  low: 0.26, bark: 0x6b4a2e, leaf: 0x4f9a43 },
+  small:   { trunk: 0.03,  top: 0.92, crown: 0.34, low: 0.24, bark: 0x7a5636, leaf: 0x5aa548 },
   narrow:  { trunk: 0.02,  top: 0.98, crown: 0.14, low: 0.2,  bark: 0x8a8070, leaf: 0x5c9a3c },
   pine:    { trunk: 0.025, top: 0.92, crown: 0.19, low: 0.58, bark: 0x7a4a2a, leaf: 0x2f6b3a },
   spire:   { trunk: 0.02,  top: 1,    crown: 0.2,  low: 0.08, bark: 0x6a4a34, leaf: 0x2c5e35 },
   cedar:   { trunk: 0.025, top: 1,    crown: 0.2,  low: 0.05, bark: 0x7a4a30, leaf: 0x3f7a3a },
-  vase:    { trunk: 0.025, top: 0.93, crown: 0.4,  low: 0.5,  bark: 0x6a5a4a, leaf: 0x4c8f3f },
+  vase:    { trunk: 0.025, top: 0.93, crown: 0.4,  low: 0.34,  bark: 0x6a5a4a, leaf: 0x4c8f3f },
   larch:   { trunk: 0.02,  top: 1,    crown: 0.14, low: 0.2,  bark: 0x7a4a34, leaf: 0x8fc25a },
   droop:   { trunk: 0.025, top: 1,    crown: 0.2,  low: 0.08, bark: 0x5a4030, leaf: 0x2f6538 },
   yew:     { trunk: 0.1,   top: 0.9,  crown: 0.65, low: 0,    bark: 0x6a3a2a, leaf: 0x2f5e30 },
@@ -3888,6 +3888,9 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.137', title: 'Leafier trees', items: [
+    'Maples, elms, ashes and the other leafy trees now branch low and have full, leafy crowns, like real ones.',
+  ] },
   { v: '0.6.136', title: 'Tree trunks stop you where you see them', items: [
     'A big tree trunk now stops you exactly at its edge, with no invisible wall around it.',
   ] },
@@ -5100,17 +5103,35 @@ function treeLeafHex(t, shade = 1) {
 function drawTreeParts(t) {
   const h = t.h, w = Math.max(0.12, t.w), f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, cw = h * f.crown * 2, s = Math.min(0.6, 0.15 + h * 0.012);
   const trunk = up => ['trunk', 'bark', 0, 0, 0, w, h * up, w, 0, 0, 1];
+  // Broadleaf trees (0.6.137, Nick's review: "a lollipop"): a trunk that forks into branches low down, and a crown of many
+  // leaf clusters, uneven and wider than tall, starting low on the tree, as real maples, elms and ashes grow. Every tree's
+  // branches and clusters come from its place, so it looks the same on every device.
+  const rnd = k => hash3(t.x, 200 + k, t.z, seed + 7201);
+  const broadleaf = (fork, mid, wide, tall, n) => {
+    const out = [trunk(fork + 0.04)], fy = h * fork, bw = Math.max(0.08, w * 0.55), nb = h < 4 ? 2 : 3;
+    for (let b = 0; b < nb; b++) {   // the main branches, from the fork up and out into the crown
+      const a = b / nb * Math.PI * 2 + rnd(b) * 1.2, len = h * (mid - fork) * (1.05 + rnd(b + 10) * 0.35), tilt = 0.45 + rnd(b + 20) * 0.35;
+      out.push(['trunk', 'bark', 0, fy - 0.05, 0, bw, len, bw, -tilt, s * 0.25, 1, a]);
+    }
+    for (let c = 0; c < n; c++) {    // the leaf clusters: one leafy mass, a big one in the middle, smaller ones round it, two low ones over the fork
+      const core = c === 0, low = c === 1 || c === 2, a = rnd(c + 30) * Math.PI * 2, r = core ? 0 : (0.25 + rnd(c + 40) * 0.35) * wide / 2;
+      const yy = core ? h * mid : low ? fy + tall * (0.22 + rnd(c + 50) * 0.1) : h * mid + (rnd(c + 50) - 0.45) * tall * 0.55;
+      const sz = (core ? 0.72 : low ? 0.45 + rnd(c + 60) * 0.15 : 0.5 + rnd(c + 60) * 0.25) * wide, sy = Math.max(sz * 0.75, sz * tall / wide * (core ? 1 : 0.9));
+      out.push([core ? 'ball' : 'lump', 'leaf', Math.cos(a) * r, yy, Math.sin(a) * r, sz, sy, sz, 0, s, 0.86 + rnd(c + 70) * 0.2]);
+    }
+    return out;
+  };
   switch (t.fam) {
-    case 'small': return [trunk(0.5), ['ball', 'leaf', 0, h * 0.64, 0, cw, h * 0.6, cw, 0, s, 1], ['lump', 'leaf', cw * 0.25, h * 0.55, -cw * 0.15, cw * 0.55, h * 0.4, cw * 0.55, 0, s, 0.9]];
-    case 'narrow': return [trunk(0.4), ['ball', 'leaf', 0, h * 0.6, 0, cw, h * 0.8, cw, 0, s, 1]];
+    case 'small': return broadleaf(0.2, 0.55, cw, h * 0.66, 7);
+    case 'narrow': return broadleaf(0.16, 0.56, cw * 1.1, h * 0.8, 6);
     case 'pine': return [trunk(0.86), ['ball', 'leaf', 0, h * 0.8, 0, cw, h * 0.24, cw, 0, s, 1], ['lump', 'leaf', cw * 0.18, h * 0.66, cw * 0.1, cw * 0.7, h * 0.16, cw * 0.7, 0, s, 0.88]];
     case 'spire': return [trunk(0.4), ['cone', 'leaf', 0, h * 0.08, 0, cw * 1.05, h * 0.62, cw * 1.05, 0, s * 0.6, 0.9], ['cone', 'leaf', 0, h * 0.38, 0, cw * 0.75, h * 0.62, cw * 0.75, 0, s, 1]];
     case 'cedar': return [trunk(0.3), ['cone', 'leaf', 0, h * 0.05, 0, cw, h * 0.95, cw, 0, s, 1], ['lump', 'leaf', 0, h * 0.25, 0, cw * 0.9, h * 0.3, cw * 0.9, 0, s * 0.5, 0.9]];
-    case 'vase': return [trunk(0.62), ['ball', 'leaf', 0, h * 0.76, 0, cw, h * 0.38, cw, 0, s, 1], ['lump', 'leaf', -cw * 0.3, h * 0.66, 0, cw * 0.4, h * 0.25, cw * 0.4, 0, s, 0.9], ['lump', 'leaf', cw * 0.3, h * 0.66, 0, cw * 0.4, h * 0.25, cw * 0.4, 0, s, 0.9]];
+    case 'vase': return broadleaf(0.3, 0.66, cw, h * 0.55, 8);
     case 'larch': return [trunk(0.6), ['cone', 'leaf', 0, h * 0.2, 0, cw, h * 0.8, cw, 0, s, 1]];
     case 'droop': return [trunk(0.4), ['cone', 'leaf', 0, h * 0.08, 0, cw, h * 0.86, cw, 0, s, 1], ['cone', 'leaf', h * 0.02, h * 0.88, 0, cw * 0.18, h * 0.14, cw * 0.18, -0.45, s, 1]];
     case 'yew': return [trunk(0.3), ['ball', 'leaf', 0, h * 0.42, 0, cw, h * 0.84, cw, 0, s * 0.5, 1], ['lump', 'leaf', cw * 0.25, h * 0.3, cw * 0.1, cw * 0.6, h * 0.5, cw * 0.6, 0, s * 0.5, 0.88]];
-    default: return [trunk(0.6), ['ball', 'leaf', 0, h * 0.68, 0, cw, h * 0.5, cw, 0, s, 1], ['lump', 'leaf', -cw * 0.28, h * 0.58, cw * 0.1, cw * 0.55, h * 0.32, cw * 0.55, 0, s, 0.9], ['lump', 'leaf', cw * 0.26, h * 0.6, -cw * 0.12, cw * 0.5, h * 0.3, cw * 0.5, 0, s, 0.92]];
+    default: return broadleaf(0.24, 0.57, cw, h * 0.68, 8);
   }
 }
 // One chunk's trees as one mesh. list: [[tree, x, y, z]] with x and z counted from the chunk's corner.
@@ -5124,9 +5145,9 @@ function realTreesMesh(list) {
   let at = 0;
   list.forEach(([t, x, y, z], i) => {
     const o = t.two ? 1 : 0.5, rot = hash3(t.x, 97, t.z, seed + 7113) * Math.PI * 2, bark = treeBarkHex(t);
-    for (const [shape, what, dx, dy, dz, sx, sy, sz, lean, sw, shade] of parts[i]) {
+    for (const [shape, what, dx, dy, dz, sx, sy, sz, lean, sw, shade, turn = 0] of parts[i]) {
       const g = TREE_SHAPES[shape], P = g.attributes.position.array, N = g.attributes.normal.array, k = g.attributes.position.count;
-      TREE_M.makeTranslation(x + o, y, z + o).multiply(TREE_R.makeRotationY(rot)).multiply(TREE_R.makeTranslation(dx, dy, dz)).multiply(TREE_R.makeRotationZ(lean)).multiply(TREE_R.makeScale(sx, sy, sz));
+      TREE_M.makeTranslation(x + o, y, z + o).multiply(TREE_R.makeRotationY(rot)).multiply(TREE_R.makeTranslation(dx, dy, dz)).multiply(TREE_R.makeRotationY(turn)).multiply(TREE_R.makeRotationZ(lean)).multiply(TREE_R.makeScale(sx, sy, sz));
       TREE_N.getNormalMatrix(TREE_M);
       c.setHex(what === 'bark' ? bark : treeLeafHex(t, shade));
       for (let v = 0; v < k; v++) {
@@ -11811,7 +11832,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.136';
+const VERSION = '0.6.137';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

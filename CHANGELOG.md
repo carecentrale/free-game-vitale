@@ -2,7 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
-## 0.6.136: Trunks stop you where they are drawn (Nick's review of 1 Dec 2026)
+## 0.6.137: Leafier trees (Nick's review of 1 Dec 2026)
+- Nick's review, with a photo of a real Manitoba maple beside the game's: the game's broadleaf trees were a bare pole with one big ball on top. Now the round crown, small tree, tall and narrow and vase families have a trunk that forks low (a fifth to a third of the height) into two or three branches, and a crown of seven or eight leaf clusters (a big one in the middle, smaller ones round it, two low ones over the fork), uneven and starting lower on the tree. Each tree's branches and clusters come from its place, so every device sees the same tree. Sizes and colours still come from the tree table.
+- Conifers (pine, spire, cedar, larch, drooping cone) and the yew are unchanged.
+- About 700 corners a broadleaf tree instead of about 420; still one draw a chunk.
+- Checked: syntax; fast tests; the SPEC-063 browser test; pictures of five kinds side by side with a hero-sized box, looked at by the builder. Not checked: the frame rate on the test phone.
+
+ Trunks stop you where they are drawn (Nick's review of 1 Dec 2026)
 - Nick: "the trunks are ridiculous... not to size", and his choice "Real width, matched": trunks keep their real width (from the tree table), and a solid trunk now stops a body exactly at its drawn edge: an upright circle of the trunk's width at its foot, from the ground to the top of the tree. Before, a solid trunk filled one or two whole blocks, so a 60 cm trunk had an invisible wall around it.
 - Which trunks are solid is unchanged (50 cm or more at the tree's age and the scale; young trees never). Monsters, friends, Mirelo and Vital use the same edge; anyone inside a trunk is still moved beside it.
 - Checked: syntax; fast tests (trees.test.mjs: a body just outside the drawn edge is free, just inside is stopped); the browser test of SPEC-063. Not checked: walking round a trunk on a phone.

@@ -178,3 +178,23 @@ test('the tree facts migration waits for the owner, and the facts function asks 
   assert.match(readme, /0032_tree_facts\.sql \| \(not applied\)/);
   assert.match(fn, /eq\('key', 'tree_facts'\)/);
 });
+
+// ---- 0.6.137 (Nick's review): leafier broadleaf trees ----
+test('broadleaf trees fork low into branches under a crown of many leaf clusters, the same on every device; conifers keep their shape', () => {
+  const fn = block('function drawTreeParts(t) {', '\n// One chunk\'s trees as one mesh');
+  const T = trees();
+  const ctx = { Math, TREE_FAMILIES: vm.runInNewContext('(' + JSON.stringify(Object.fromEntries(['round', 'small', 'narrow', 'vase', 'spire'].map(k => [k, null]))) + ')'), hash3: (x, y, z, s) => ((Math.imul(x ^ y, 2654435761) ^ Math.imul(z ^ s, 40503)) >>> 0) / 4294967295, seed: 3 };
+  vm.createContext(ctx);
+  vm.runInContext(TREES.slice(TREES.indexOf('const TREE_FAMILIES = {'), TREES.indexOf('// The table\'s shape family words')) + fn + ';globalThis.draw = drawTreeParts;', ctx);
+  const tree = fam => ({ h: 20, w: 0.6, fam, x: 12, z: 34 });
+  for (const fam of ['round', 'small', 'narrow', 'vase']) {
+    const parts = ctx.draw(tree(fam)), bark = parts.filter(p => p[1] === 'bark'), leaves = parts.filter(p => p[1] === 'leaf');
+    assert.ok(bark[0][6] <= 20 * 0.35, fam + ': the trunk forks low');
+    assert.ok(bark.length >= 3, fam + ': two or three branches');
+    assert.ok(leaves.length >= 6, fam + ': a crown of clusters');
+    assert.ok(Math.min(...leaves.map(p => p[3] - p[6] / 2)) < 20 * 0.4, fam + ': the crown starts low on the tree');
+    assert.equal(JSON.stringify(parts), JSON.stringify(ctx.draw(tree(fam))), fam + ': the same every time');
+  }
+  assert.ok(ctx.draw(tree('spire')).some(p => p[0] === 'cone'), 'a spruce is still a cone');
+  void T;
+});
