@@ -12140,6 +12140,11 @@ const lookOf = p => ({ ...(RACE[p && p.race] || RACE.human), ...(SEXLOOK[p && p.
 // Games with no class (made before 0.6.125) keep the old look.
 const HERO_STYLE_IN_GAME = { short: 'short', side: 'short', curly: 'curly', long: 'long', braids: 'tied', bun: 'tied', bob: 'long' };
 function heroBodyLook(p) {
+  const cl = p && p.cl;   // a friend in a shared world (0.6.131): their class and its clothes shade, as game words and a number
+  if (Array.isArray(cl) && HERO_CLS[cl[0]] && Number.isInteger(cl[1]) && cl[1] >= 0 && cl[1] < 3) {
+    const c = HERO_CLS[cl[0]].c1s[cl[1]];
+    return { shirt: parseInt(c.slice(1), 16), pants: parseInt(hexMul(c, 0.55).slice(1), 16) };
+  }
   if (!p || !p.cls) return {};
   const h = heroOf(p);
   if (h.avatar === null) return {};
@@ -12224,6 +12229,8 @@ function paint(root, look) { paintLook(root, { ...look, shoes: look.shoes || SHO
 function applyLook() { paintLook(avatar, lookFrom(profile, myLook)); }
 // After the hero is made or changed (0.6.131): skin, hair colour and hair style follow the picture; clothes the child
 // dyed or bought stay. Kept in myLook so friends in a shared world see the same body.
+// For presence (0.6.131): [class, clothes shade 0 to 2], so friends see the same clothes colour. null for games made before classes.
+function classMeta() { if (!profile || !profile.cls) return null; const h = heroOf(profile); return h.avatar === null ? null : [heroParts(h).cls, heroParts(h).v % 3]; }
 function heroLookToBody() { const s = lookStart(); myLook = myLook ? { ...myLook, skin: s.skin, hairC: s.hairC, hairS: s.hairS } : s; }
 // Glow colours glow softly, more in dark places; Rainbow changes colour slowly and smoothly (a full turn in 40 seconds),
 // never flashing (safe for children sensitive to flashing light)
@@ -12570,7 +12577,7 @@ function myMeta() {
   // 0.6.81 (SPEC-024): when this device joined (the first one leads), a counter (so a device that goes quiet is noticed),
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
-  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta() };
+  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta() };
 }
 function onPresence() {
   if (!channel) return;
@@ -12590,7 +12597,7 @@ function onPresence() {
     // a friend's typed name a grown-up approved (0.6.125): asked from the server by its key; the tag changes once it is known
     if (typeof m.nk === 'string' && !ownNameCache.has(m.nk)) ownNamesFetch([m.nk]);
     if (o.name !== o.shown) { const old = o.g.getObjectByName('nameTag'); if (old) o.g.remove(old); const t = nameTag(o.name); t.name = 'nameTag'; o.g.add(t); o.shown = o.name; }
-    const lk = JSON.stringify(m.lk || null);
+    const lk = JSON.stringify([m.lk || null, m.cl || null]);   // looks or class changed (0.6.131)
     if (lk !== o.lk) { o.lk = lk; const look = lookFromMeta(m.lk); o.look = look && look.wear; paintLook(o.g, lookFrom(m, look)); }   // the other child changed their looks (SPEC-050 D, G)
     o.hidden = hiddenPlayers.has(key); o.g.visible = !o.hidden;   // hidden on this device (0.6.91, SPEC-038)
   }

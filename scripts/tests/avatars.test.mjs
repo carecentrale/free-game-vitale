@@ -173,3 +173,16 @@ test('the body in the game follows the hero picture', () => {
   assert.match(game, /playerName = wiz\.name;\n  heroLookToBody\(\); applyLook\(\);/);
   assert.match(game, /avatar: P\.h\.avatar \};\n      heroLookToBody\(\); applyLook\(\);/);
 });
+
+test('friends in a shared world see the same clothes colour: cl is the class and its shade only', () => {
+  const meta = game.match(/return \{ name: playerName, nk: [^\n]+/)[0];
+  assert.match(meta, /cl: classMeta\(\) \};/);
+  assert.match(game, /function classMeta\(\) \{ if \(!profile \|\| !profile\.cls\) return null; const h = heroOf\(profile\); return h\.avatar === null \? null : \[heroParts\(h\)\.cls, heroParts\(h\)\.v % 3\]; \}/);
+  assert.match(read('docs/EVENTS.md'), /\| `cl` \| The hero's class/);
+  const looks = game.slice(game.indexOf('// ---- Looks: race sets skin and hair'), game.indexOf('// ---- Free looks and dyes'));
+  const ctx = vm.createContext({ THREE: { Color: class { constructor(c) { this.c = c; } multiplyScalar() { return this; } getHex() { return this.c; } } }, heroOf: H.heroOf, HERO_LOOKS: H.HERO_LOOKS });
+  const L = vm.runInContext(between('const HERO_SKIN = [', 'const hexMul') + between('const hexMul', '\nlet heroUid') + between('// The colours and hair of a hero', 'function heroSvg(') + looks + '; ({ lookOf, heroParts })', ctx);
+  const me = { race: 'elf', cls: 'rogue', avatar: 7 }, P = L.heroParts(H.heroOf(me));
+  assert.equal(L.lookOf({ race: 'elf', sex: 'girl', cl: ['rogue', P.v % 3] }).shirt, L.lookOf(me).shirt, 'a friend sees my clothes colour');
+  assert.equal(L.lookOf({ race: 'elf', sex: 'girl', cl: ['<b>', 9] }).shirt, 0xd54a9c, 'anything else is ignored');
+});
