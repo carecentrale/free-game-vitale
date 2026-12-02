@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.135 (3D)</title>
+<title>Adventurers of Drenerics v0.6.136 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -954,16 +954,24 @@ function treeLive(t) {
   if (!(g === T.GRASS || g === T.SNOW || g === T.SAND) || get(t.x, t.gy + 1, t.z) !== T.AIR) return false;
   return !eatenTrees.size || treeLook(t.x, t.z) === 0;
 }
-// Is the block cell (cx, cy, cz) inside a solid trunk? (one block across from 50 cm, two from 150 cm; never a block)
-function trunkCell(cx, cy, cz) {
+// Does a body's box (centre x, z, half width hw; feet y, height hh) touch a solid trunk? A trunk stops exactly where it
+// is drawn: an upright circle of the trunk's real width at its foot (Nick, 1 Dec 2026: "Real width, matched"), from the
+// ground to the top of the tree. Solid from 50 cm (at the tree's age and the scale); young trees never. Never a block.
+function trunkHitBox(x, y, z, hw, hh) {
   if (!treeTable) return false;
-  for (let i = 0; i < 4; i++) {
-    const ox = cx - (i & 1), oz = cz - (i >> 1), t = treeSpot(ox, oz);
-    if (!t || !t.solid || (i && !t.two)) continue;
-    if (cy > t.gy && cy <= t.gy + Math.ceil(t.h) && treeLive(t)) return true;
+  const x0 = Math.floor(x - hw - 2), x1 = Math.floor(x + hw + 1), z0 = Math.floor(z - hw - 2), z1 = Math.floor(z + hw + 1);
+  for (let ox = x0; ox <= x1; ox++) for (let oz = z0; oz <= z1; oz++) {
+    const t = treeSpot(ox, oz);
+    if (!t || !t.solid) continue;
+    const o = t.two ? 1 : 0.5, cx = t.x + o, cz = t.z + o, r = t.w / 2;
+    if (y + hh <= t.gy + 1 || y >= t.gy + 1 + t.h) continue;
+    const nx = Math.max(x - hw, Math.min(cx, x + hw)), nz = Math.max(z - hw, Math.min(cz, z + hw));
+    if ((nx - cx) * (nx - cx) + (nz - cz) * (nz - cz) < r * r && treeLive(t)) return true;
   }
   return false;
 }
+// Does the block cell (cx, cy, cz) touch a solid trunk? (for friends finding a place to stand, and the tests)
+const trunkCell = (cx, cy, cz) => trunkHitBox(cx + 0.5, cy, cz + 0.5, 0.5, 1);
 // The tree standing at (x, z) now, or null (for taps, birds, leaves and dragons)
 function treeAtCell(x, z) {
   for (let i = 0; i < 4; i++) {
@@ -3242,10 +3250,9 @@ function waterNear(x, y, z) {
 const FOOT = 0.01;   // the feet and the top of the head are checked this far inside the body
 function hits(x, y, z) {
   for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [FOOT, HH - FOOT]) {
-    const cx = Math.floor(x + dx), cy = Math.floor(y + dy), cz = Math.floor(z + dz);
-    if (solid(get(cx, cy, cz)) || trunkCell(cx, cy, cz)) return true;   // big trunks are solid (0.6.132, SPEC-063)
+    if (solid(get(Math.floor(x + dx), Math.floor(y + dy), Math.floor(z + dz)))) return true;
   }
-  return false;
+  return trunkHitBox(x, y + FOOT, z, HW, HH - 2 * FOOT);   // big trunks are solid, at their drawn width (0.6.136)
 }
 // The same, for blocks only (a hero standing in a trunk is moved beside it, not to the start)
 function hitsBlocks(x, y, z) {
@@ -3881,6 +3888,9 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.136', title: 'Tree trunks stop you where you see them', items: [
+    'A big tree trunk now stops you exactly at its edge, with no invisible wall around it.',
+  ] },
   { v: '0.6.135', title: 'The tree book', items: [
     'New: the tree book! Find 100 kinds of tree to earn badges, gems and a leaf hat that grows a new leaf.',
   ] },
@@ -5168,7 +5178,7 @@ function updateTrees(dt) {
   trunkCheckT -= dt;
   if (trunkCheckT > 0 || !treeTable) return;
   trunkCheckT = 0.5;
-  const inTrunk = (x, y, z, hw) => { for (const dx of [-hw, hw]) for (const dz of [-hw, hw]) for (const dy of [0.05, 1]) if (trunkCell(Math.floor(x + dx), Math.floor(y + dy), Math.floor(z + dz))) return true; return false; };
+  const inTrunk = (x, y, z, hw) => trunkHitBox(x, y + 0.05, z, hw, 1.5);
   const hero = besideTrunk(px, py, pz, (x, z) => inTrunk(x, py, z, HW) || hitsBlocks(x, py, z));
   if (hero && inTrunk(px, py, pz, HW)) { px = hero[0]; pz = hero[1]; logOnce('trunk_moved', 'hero', 600000); }
   if (pal) { const b = besideTrunk(pal.x, pal.y, pal.z, (x, z) => inTrunk(x, pal.y, z, 0.3)); if (b) { pal.x = b[0]; pal.z = b[1]; } }
@@ -5437,10 +5447,9 @@ function updateSpawns(dt) {
 // Like hits(), but for any size of box
 function solidBox(x, y, z, hw, hh) {
   for (const dx of [-hw, hw]) for (const dz of [-hw, hw]) for (const dy of [0.01, hh - 0.01]) {
-    const cx = Math.floor(x + dx), cy = Math.floor(y + dy), cz = Math.floor(z + dz);
-    if (solid(get(cx, cy, cz)) || trunkCell(cx, cy, cz)) return true;   // monsters walk around big trunks (0.6.132)
+    if (solid(get(Math.floor(x + dx), Math.floor(y + dy), Math.floor(z + dz)))) return true;
   }
-  return false;
+  return trunkHitBox(x, y + 0.01, z, hw, hh - 0.02);   // monsters walk around big trunks (0.6.132; drawn width since 0.6.136)
 }
 
 // True if there is ground under (x, z) within one block below the enemy's feet.
@@ -11802,7 +11811,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.135';
+const VERSION = '0.6.136';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

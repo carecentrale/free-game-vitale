@@ -2,7 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
-## 0.6.135: Trees I have found, a book and four levels (SPEC-065 version 5), from the PM hand-off of 1 Dec 2026 (EPIC-3, part 5 of 5)
+## 0.6.136: Trunks stop you where they are drawn (Nick's review of 1 Dec 2026)
+- Nick: "the trunks are ridiculous... not to size", and his choice "Real width, matched": trunks keep their real width (from the tree table), and a solid trunk now stops a body exactly at its drawn edge: an upright circle of the trunk's width at its foot, from the ground to the top of the tree. Before, a solid trunk filled one or two whole blocks, so a 60 cm trunk had an invisible wall around it.
+- Which trunks are solid is unchanged (50 cm or more at the tree's age and the scale; young trees never). Monsters, friends, Mirelo and Vital use the same edge; anyone inside a trunk is still moved beside it.
+- Checked: syntax; fast tests (trees.test.mjs: a body just outside the drawn edge is free, just inside is stopped); the browser test of SPEC-063. Not checked: walking round a trunk on a phone.
+
+ Trees I have found, a book and four levels (SPEC-065 version 5), from the PM hand-off of 1 Dec 2026 (EPIC-3, part 5 of 5)
 - **The tree book**: the first time a child taps a kind of tree, its card says "New tree found! 14 of 100" (or "You found a secret tree! 14 of 100") and the kind goes into the book. A second tap on the same kind changes nothing. It counts when the card opens, with or without a connection. The card has the button "Open my tree book"; the Tree book row on the Badges page has "Open the tree book".
 - **One scrolling grid**: "Trees I have found", with the four tree badges at the top in the Badges page's star style and the next one with its gems ("2 of 10 kinds of tree. Next: Seedling, 25 gems"). Tabs with their own counts: All (14 of 100), Forest, Taiga, Grassland, Cold edge, from the table's Home column (a new home is a new tab; the places with most kinds first). The switch All / Found / Still to find. Cards tallest first, five a row (three on a phone): a found tree shows its drawing, name and full-grown height; one not found yet is a grey shape with "?" and "Lives in: Taiga". No search box. Only the rows on screen and one either side are drawn. The book reopens on the same tab, switch and place until the game closes.
 - **Secret trees**: the table's "Secret card in the book" column (five in each place). Until found, the card shows only a big "?" and the tree's name. Secret trees count toward the badges and grow in the world as usual.

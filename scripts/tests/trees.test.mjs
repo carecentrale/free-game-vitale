@@ -25,7 +25,7 @@ function trees(opts = {}) {
     T: { AIR: 0, GRASS: 1, SNOW: 2, SAND: 3 }, get: (x, y) => y === 20 ? 1 : 0, eatenTrees: new Map(), treeLook: () => 0, viewReset: false,
   };
   vm.createContext(ctx);
-  vm.runInContext(TREES + '\n;globalThis.out = { TREE, treeTableFrom, treeSized, treeSpot, trunkCell, setTreeSettings, treeColour, treeYoung, besideTrunk, treeHomeAt, set table(t) { treeTable = t; treeCache.clear(); treeKindPick.clear(); }, get table() { return treeTable; } };', ctx);
+  vm.runInContext(TREES + '\n;globalThis.out = { TREE, treeTableFrom, treeSized, treeSpot, trunkCell, setTreeSettings, treeColour, treeYoung, besideTrunk, treeHomeAt, trunkHitBox, set table(t) { treeTable = t; treeCache.clear(); treeKindPick.clear(); }, get table() { return treeTable; } };', ctx);
   return ctx.out;
 }
 const rowsOf = text => JSON.parse(JSON.stringify(trees().treeTableFrom(text)));   // plain objects of this realm
@@ -93,7 +93,11 @@ test('a solid trunk stops a body in its cells only, and a body inside it is move
   assert.equal(T.trunkCell(spot.x, 21, spot.z), true);
   assert.equal(T.trunkCell(spot.x + 1, 21, spot.z + 1), true, 'two blocks across');
   assert.equal(T.trunkCell(spot.x, 20, spot.z), false, 'the ground under it is ground, not trunk');
-  const hit = (x, z) => T.trunkCell(Math.floor(x), 21, Math.floor(z));
+  // 0.6.136 (Nick: "Real width, matched"): a body stops exactly at the drawn edge, a circle of the trunk's width
+  const cx = spot.x + 1, cz = spot.z + 1, r = spot.w / 2;
+  assert.equal(T.trunkHitBox(cx + r + 0.3 + 0.01, 21, cz, 0.3, 1.8), false, 'just outside the bark: free');
+  assert.equal(T.trunkHitBox(cx + r + 0.3 - 0.05, 21, cz, 0.3, 1.8), true, 'just inside: stopped');
+  const hit = (x, z) => T.trunkHitBox(x, 21, z, 0.3, 1.8);
   const out = T.besideTrunk(spot.x + 0.5, 21, spot.z + 0.5, hit);
   assert.ok(out && !hit(out[0], out[1]), 'moved to a free spot');
 });
@@ -152,7 +156,7 @@ test('the credit line is in Settings credits and on the terms page, with no Natu
 
 test('trees are not blocks: they cannot be dug, and the old forest and pine trees give way to them', () => {
   assert.match(game, /if \(treeTable && \(kind === 'pine' \|\| \(kind === 'common' && BIOMES\[bi\]\.name === 'forest'\)\)\) return null;/);
-  assert.match(game, /solid\(get\(cx, cy, cz\)\) \|\| trunkCell\(cx, cy, cz\)/);
+  assert.match(game, /return trunkHitBox\(x, y \+ FOOT, z, HW, HH - 2 \* FOOT\);/);   // the hero stops at the drawn trunk (0.6.136)
   assert.ok(!/function solidMeshes\(\)[^}]*trees/.test(game), 'tree meshes are not tapped as blocks');
 });
 
