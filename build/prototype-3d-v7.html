@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.136 (3D)</title>
+<title>Adventurers of Drenerics v0.6.137 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -716,6 +716,12 @@ const DECOR_KINDS = [   // the model files for each kind of scenery (which biome
   { kind: 'crystal',  files: [], made: 2 },
   { kind: 'snowman',  files: [], made: 1 },
   { kind: 'pumpkin',  files: [], made: 2 },
+  // The snow lands (0.6.137, Nick's photos of real snowy places): snowy spruces, rock spires, frozen pools, ice slabs, elk
+  { kind: 'snowpine', files: [], made: 2 },
+  { kind: 'spire',    files: [], made: 2 },
+  { kind: 'icepool',  files: [], made: 2 },
+  { kind: 'iceslab',  files: [], made: 2 },
+  { kind: 'elk',      files: [], made: 2 },
 ];
 const DECOR_CLEAR = 6;
 const DECOR_NEAR = 4;   // scenery is drawn within this many chunks of the player   // no scenery within this many blocks of the start point
@@ -731,7 +737,15 @@ const BIOMES = [   // t = warmth, r = wetness (0..1); top = surface block; under
   { name: 'grassland',  t: 0.55, r: 0.30, top: T.GRASS, under: T.DIRT, shares: { grass: 0.05, flower: 0.03, bush: 0.01, stone: 0.01, pumpkin: 0.004 } },
   { name: 'forest',     t: 0.55, r: 0.70, top: T.GRASS, under: T.DIRT, shares: { common: 0.02, bush: 0.03, grass: 0.03, flower: 0.02, mushroom: 0.02, stump: 0.005, pumpkin: 0.003 } },
   { name: 'taiga',      t: 0.25, r: 0.60, top: T.GRASS, under: T.DIRT, shares: { pine: 0.02, bush: 0.01, mushroom: 0.01, stone: 0.02, grass: 0.02, stump: 0.005 } },
-  { name: 'tundra',     t: 0.10, r: 0.30, top: T.SNOW,  under: T.DIRT, shares: { plant: 0.005, stone: 0.03, crystal: 0.01, snowman: 0.002 } },
+  { name: 'tundra',     t: 0.10, r: 0.30, top: T.SNOW,  under: T.DIRT, shares: { plant: 0.005, stone: 0.03, crystal: 0.01, snowman: 0.0002 },
+    // 0.6.137: the snow land has three kinds of place, from a smooth noise map (snowZoneAt), like Nick's photos: snowy woods
+    // with elk, rocky land with tall rock spires (placed by spireSpot, solid), and an ice field with slabs and frozen pools.
+    // Snowmen are rare now (Nick: "so many snowmen it's ridiculous"): one in 5,000 snow blocks, ten times fewer than before.
+    zones: {
+      woods: { snowpine: 0.025, elk: 0.0015, stone: 0.008, plant: 0.004, snowman: 0.0002 },
+      rocks: { stone: 0.035, plant: 0.004, crystal: 0.004, snowman: 0.0002 },
+      ice:   { iceslab: 0.02, icepool: 0.012, crystal: 0.012, snowman: 0.0002 },
+    } },
 ];
 const BIOME_W = new Float64Array(BIOMES.length);
 // Index of the biome for the column at (x, z). The same answer every time for the same place and seed.
@@ -958,6 +972,13 @@ function treeLive(t) {
 // is drawn: an upright circle of the trunk's real width at its foot (Nick, 1 Dec 2026: "Real width, matched"), from the
 // ground to the top of the tree. Solid from 50 cm (at the tree's age and the scale); young trees never. Never a block.
 function trunkHitBox(x, y, z, hw, hh) {
+  // rock spires in the snow lands are solid too (0.6.137): an upright circle one block across, SPIRE_H blocks tall
+  for (let ox = Math.floor(x - hw - 1); ox <= Math.floor(x + hw); ox++) for (let oz = Math.floor(z - hw - 1); oz <= Math.floor(z + hw); oz++) {
+    const sp = spireSpot(ox, oz);
+    if (!sp || y + hh <= sp.gy + 1 || y >= sp.gy + 1 + SPIRE_H) continue;
+    const nx = Math.max(x - hw, Math.min(ox + 0.5, x + hw)), nz = Math.max(z - hw, Math.min(oz + 0.5, z + hw));
+    if ((nx - ox - 0.5) * (nx - ox - 0.5) + (nz - oz - 0.5) * (nz - oz - 0.5) < 0.25 && spireCell(ox, sp.gy + 1, oz)) return true;
+  }
   if (!treeTable) return false;
   const x0 = Math.floor(x - hw - 2), x1 = Math.floor(x + hw + 1), z0 = Math.floor(z - hw - 2), z1 = Math.floor(z + hw + 1);
   for (let ox = x0; ox <= x1; ox++) for (let oz = z0; oz <= z1; oz++) {
@@ -1003,7 +1024,13 @@ function decorAt(x, y, z) {
       return look === 1 ? { kind: 'stump', pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 } : { kind: 'rtree', t: look === 2 ? treeYoung(rt) : rt, pick: 0, rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
     }
   }
-  const bi = biomeIndexAt(x, z), shares = BIOMES[bi].shares;
+  const bi = biomeIndexAt(x, z);
+  let shares = BIOMES[bi].shares;
+  if (BIOMES[bi].zones) {   // the snow lands (0.6.137): a rock spire stands here, or the scenery of this kind of place
+    const sp = spireSpot(x, z);
+    if (sp && sp.gy === y) return { kind: 'spire', pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
+    shares = BIOMES[bi].zones[snowZoneAt(x, z)];
+  }
   const r = hash3(x, y, z, seed + 31);
   let acc = 0;
   for (const kind in shares) {
@@ -1016,6 +1043,43 @@ function decorAt(x, y, z) {
   }
   return null;
 }
+// ---- Snow lands (0.6.137) ----
+// Scenery only: the land, caves and castles are not changed, so every world keeps its land (see "The land-maker" in
+// CLAUDE.md). Everything comes from the seed and the place, so every device in a shared world sees the same snow land.
+const SNOW_ZONE_SCALE = 0.018;   // about 55 blocks across: woods, rocks and ice fields take turns inside the snow land
+function snowZoneAt(x, z) {
+  const n = noise3(x * SNOW_ZONE_SCALE, 0.5, z * SNOW_ZONE_SCALE, seed + 7400);
+  return n < 0.45 ? 'woods' : n < 0.56 ? 'rocks' : 'ice';
+}
+// Rock spires are solid (like a big tree trunk): one block across, SPIRE_H blocks tall, on the snow of the rocky places
+const SPIRE_H = 7, SPIRE_SHARE = 0.006;
+const spireCache = new Map();
+function spireSpot(x, z) {
+  if (!(hash3(x, 53, z, seed + 7301) < SPIRE_SHARE)) return null;   // cheap first: almost every block has no spire
+  const key = x * 1000003 + z;
+  if (spireCache.has(key)) return spireCache.get(key);
+  if (spireCache.size > 20000) spireCache.clear();
+  let sp = null;
+  if (inPlay(x, z) && Math.hypot(x - CENTER, z - CENTER) >= DECOR_CLEAR && BIOMES[biomeIndexAt(x, z)].zones && snowZoneAt(x, z) === 'rocks') {
+    const gy = groundY(x, z);
+    if (gy >= WATER_Y && !(castlesOn() && castleCovers(x, z, 3)) && !(maker >= 3 && roadAt(x, z))) sp = { x, z, gy };
+  }
+  spireCache.set(key, sp);
+  return sp;
+}
+// Is the block cell (cx, cy, cz) inside a rock spire that stands now (its snow not dug or built on, no real tree there)?
+function spireCell(cx, cy, cz) {
+  const sp = spireSpot(cx, cz);
+  if (!sp || cy <= sp.gy || cy > sp.gy + SPIRE_H) return false;
+  if (get(cx, sp.gy, cz) !== T.SNOW || get(cx, sp.gy + 1, cz) !== T.AIR) return false;
+  return !(treeTable && treeSpot(cx, cz));
+}
+// The snow lands things a tap opens a card for: their name, and the size of the space a tap counts (radius, height)
+const SNOW_THINGS = {
+  snowpine: { name: 'Snowy spruce', r: 1.0, h: 6 }, spire: { name: 'Rock spire', r: 0.6, h: SPIRE_H }, icepool: { name: 'Frozen pool', r: 0.9, h: 0.5 },
+  iceslab: { name: 'Ice slabs', r: 0.6, h: 1.1 }, crystal: { name: 'Ice crystal', r: 0.45, h: 1.2 }, elk: { name: 'Elk', r: 0.75, h: 2.4 }, snowman: { name: 'Snowman', r: 0.45, h: 1.5 },
+};
+// ---- end of snow lands ----
 
 // ======== Land-maker version 2 (0.6.76, SPEC-016 parts F and G): caves to walk into, and castles ========
 // Everything below comes from the seed (and, for castles, the world's castle spacing) alone: nothing new is saved, and
@@ -2959,6 +3023,7 @@ function buildChunkMeshes(cx, cz) {
   const decorBins = new Map();   // one bin per model part: its geometry, material and instance matrices
   let decorCount = 0;
   const treeCells = [];          // real trees: [tree, x, y, z] (0.6.132)
+  const snowCells = [];          // snow lands things a tap can open (0.6.137): [kind, world x, surface y, world z]
   for (let y = 0; y < H; y++) for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
     const i = cellIndex(lx, y, lz);
     const t = data[i];
@@ -2968,7 +3033,7 @@ function buildChunkMeshes(cx, cz) {
     if ((decorReady || treeTable) && (t === T.GRASS || t === T.SAND || t === T.SNOW) && y + 1 < H && data[cellIndex(lx, y + 1, lz)] === T.AIR) {
       const d = decorAt(x, y, z);
       if (d && d.t) { treeCells.push([d.t, lx, y + 1, lz]); decorCount++; }   // a real tree (0.6.132): drawn in code, one mesh a chunk
-      else if (d && decorReady && addDecor(decorBins, d, lx, y + 1, lz)) decorCount++;
+      else if (d && decorReady && addDecor(decorBins, d, lx, y + 1, lz)) { decorCount++; if (t === T.SNOW && SNOW_THINGS[d.kind]) snowCells.push([d.kind, x, y, z]); }
     }
     // Inside the chunk the six neighbours are read straight from the data; the edges use the general lookup
     const inside = lx > 0 && lx < CS - 1 && lz > 0 && lz < CS - 1 && y > 0 && y < H - 1;
@@ -3018,7 +3083,7 @@ function buildChunkMeshes(cx, cz) {
   if (decor.children.length) worldGroup.add(decor);
   const trees = treeCells.length ? realTreesMesh(treeCells) : null;   // 0.6.132 (SPEC-063)
   if (trees) { trees.position.set(ox, 0, oz); trees.updateMatrixWorld(true); trees.userData.trees = true; worldGroup.add(trees); }
-  return { cx, cz, list, count, decor, decorCount, trees, treeList: treeCells.map(c => c[0]) };
+  return { cx, cz, list, count, decor, decorCount, trees, treeList: treeCells.map(c => c[0]), snowList: snowCells };
 }
 function dropChunk(k) {
   const c = chunkMeshes.get(k);
@@ -3888,6 +3953,11 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.137', title: 'Real snow lands', items: [
+    'The snow land looks like real snowy places: snowy spruce woods with elk, tall rock spires and ice fields with frozen pools and broken ice.',
+    'Snowmen are rare now. Can you find one?',
+    'Tap a snowy spruce, a rock spire, a frozen pool, ice slabs, an ice crystal, an elk or a snowman for a fun fact.',
+  ] },
   { v: '0.6.136', title: 'Tree trunks stop you where you see them', items: [
     'A big tree trunk now stops you exactly at its edge, with no invisible wall around it.',
   ] },
@@ -4952,7 +5022,7 @@ function loadModel(file) {
   return modelCache[file];
 }
 // Scenery models: each is scaled to a target height in blocks, with its base on the ground
-const DECOR_HEIGHT = { common: 6, pine: 7, palm: 6, bush: 1.3, grass: 0.8, flower: 0.8, plant: 1.0, mushroom: 0.4, stone: 0.7, stump: 1.0, cactus: 2.4, crystal: 1.2, snowman: 1.5, pumpkin: 0.5 };
+const DECOR_HEIGHT = { common: 6, pine: 7, palm: 6, bush: 1.3, grass: 0.8, flower: 0.8, plant: 1.0, mushroom: 0.4, stone: 0.7, stump: 1.0, cactus: 2.4, crystal: 1.2, snowman: 1.5, pumpkin: 0.5, snowpine: 6, spire: SPIRE_H, icepool: 0.08, iceslab: 1.1, elk: 2.4 };
 // ---- Scenery made in code: simple low-poly shapes joined into one mesh each, so each kind costs one draw call per chunk ----
 const propMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
 // parts: [geometry, colour, x, y, z, turn about x, turn about z, [scale x, y, z]]
@@ -4984,6 +5054,24 @@ const cactusArm = (side, y, up) => [
   [cyl(0.1, 0.11, up), CACTUS_DARK, side * 0.48, y + up / 2 - 0.05, 0],
   [blob(0.1), CACTUS_DARK, side * 0.48, y + up - 0.05, 0],
 ];
+// Snow lands (0.6.137): rock, elk and a snowy spruce built from tiers of cones with snow on their tops and edges
+const ROCK = 0x8a9096, ROCK_LIGHT = 0xa3a8ad, ROCK_DARK = 0x747a81, ELK_BODY = 0xb08a5e, ELK_DARK = 0x5e4330, ELK_RUMP = 0xe6d3ad, ELK_ANTLER = 0xd8c8a8;
+const elkBody = () => [
+  [blob(0.5, 1), ELK_BODY, 0, 1.35, 0, 0, 0, [0.7, 0.66, 1.45]], [blob(0.32, 1), ELK_RUMP, 0, 1.38, -0.6, 0, 0, [1, 1.05, 0.5]],
+  ...[[-0.2, 0.48], [0.2, 0.48], [-0.2, -0.48], [0.2, -0.48]].map(([x, z]) => [cyl(0.075, 0.06, 1.1), ELK_DARK, x, 0.55, z]),
+];
+const elkEars = (y, z) => [-1, 1].map(sx => [cyl(0, 0.06, 0.18, 5), ELK_DARK, sx * 0.12, y, z, -0.3, -sx * 0.6]);
+function snowPine(tiers, r0, green) {
+  return () => {
+    const parts = [[cyl(0.12, 0.16, 1.2), 0x5a3a24, 0, 0.6, 0]];
+    for (let i = 0; i < tiers; i++) {
+      const base = 0.9 + i * 4.6 / tiers, r = r0 * (1 - i * 0.7 / tiers), h = 1.9 - i * 0.6 / tiers;
+      parts.push([cyl(0, r, h, 8), green, 0, base + h / 2, 0], [cyl(0, r * 0.56, h * 0.5, 8), SNOW_WHITE, 0, base + h * 0.75 + 0.03, 0]);
+      for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + i; parts.push([blob(0.14 + r * 0.06), SNOW_WHITE, Math.cos(a) * r * 0.85, base + 0.12, Math.sin(a) * r * 0.85, 0, 0, [1.4, 0.6, 1.4]]); }
+    }
+    return prop(parts);
+  };
+}
 const DECOR_MADE = {
   cactus: [
     () => prop([[cyl(0.2, 0.22, 2.0), CACTUS, 0, 1.0, 0], [blob(0.2), CACTUS, 0, 2.0, 0], ...cactusArm(-1, 0.9, 0.7), ...cactusArm(1, 1.2, 0.6)]),
@@ -5007,6 +5095,38 @@ const DECOR_MADE = {
   pumpkin: [
     () => prop([[blob(0.3, 1), PUMPKIN, 0, 0.21, 0, 0, 0, [1, 0.7, 1]], [cyl(0.03, 0.045, 0.14, 5), 0x5a7a2a, 0, 0.45, 0]]),
     () => prop([[blob(0.3, 1), 0xf0a03a, 0, 0.24, 0, 0, 0, [0.85, 0.8, 0.85]], [cyl(0.03, 0.045, 0.14, 5), 0x5a7a2a, 0, 0.5, 0, 0, 0.3]]),
+  ],
+  // ---- Snow lands scenery (0.6.137) ----
+  snowpine: [snowPine(4, 1.25, 0x24513a), snowPine(5, 1.0, 0x2c5a40)],
+  spire: [   // a jagged tower of rock pieces, each a little crooked, with snow on its ledges and rubble at its foot
+    () => prop([[cyl(0.75, 1.0, 0.25, 7), SNOW_WHITE, 0, 0.12, 0], [blob(0.28), ROCK, 0.55, 0.2, 0.3], [blob(0.22), ROCK_DARK, -0.5, 0.15, -0.35],
+      [cyl(0.62, 0.72, 2.0, 5), ROCK_LIGHT, 0, 1.0, 0], [cyl(0.5, 0.64, 0.14, 5), SNOW_WHITE, 0, 2.05, 0],
+      [cyl(0.5, 0.6, 1.8, 6), ROCK, 0.08, 2.95, -0.05, -0.04, 0.06], [cyl(0.34, 0.48, 1.6, 5), ROCK_DARK, 0.02, 4.6, 0.06, 0.05, -0.05],
+      [cyl(0.3, 0.4, 0.12, 5), SNOW_WHITE, 0.02, 5.45, 0.06], [cyl(0.1, 0.3, 1.4, 5), ROCK_LIGHT, 0.05, 6.2, 0, 0, 0.04], [cyl(0.02, 0.14, 0.3, 5), SNOW_WHITE, 0.07, 6.95, 0]]),
+    () => prop([[cyl(0.75, 1.0, 0.25, 7), SNOW_WHITE, 0, 0.12, 0], [blob(0.3), ROCK_DARK, -0.55, 0.22, 0.25], [cyl(0.12, 0.26, 1.6, 5), ROCK, 0.5, 0.8, -0.2, 0.08, -0.12],
+      [cyl(0.55, 0.7, 2.6, 6), ROCK, 0, 1.3, 0], [cyl(0.42, 0.56, 0.12, 6), SNOW_WHITE, 0, 2.62, 0],
+      [cyl(0.36, 0.5, 2.2, 5), ROCK_LIGHT, -0.06, 3.75, 0.05, 0.05, 0.05], [cyl(0.32, 0.38, 0.1, 5), SNOW_WHITE, -0.06, 4.88, 0.05],
+      [cyl(0.08, 0.34, 1.9, 5), ROCK_DARK, -0.02, 5.85, 0.02, -0.04, -0.03], [cyl(0.02, 0.12, 0.25, 5), SNOW_WHITE, 0, 6.9, 0]]),
+  ],
+  icepool: [
+    () => prop([[cyl(0.95, 0.98, 0.04, 12), SNOW_WHITE, 0, 0.02, 0], [cyl(0.85, 0.85, 0.06, 12), ICE_DEEP, 0, 0.03, 0], [cyl(0.55, 0.55, 0.065, 12), 0xc8ecfa, 0.15, 0.0325, -0.1], [cyl(0.015, 0.015, 1.3, 4), 0x5f9fca, 0, 0.065, 0, Math.PI / 2, 0.6]]),
+    () => prop([[cyl(0.95, 0.98, 0.04, 12), SNOW_WHITE, 0, 0.02, 0, 0, 0, [0.9, 1, 0.6]], [cyl(0.85, 0.85, 0.06, 12), 0x6fb4dc, 0, 0.03, 0, 0, 0, [0.9, 1, 0.6]], [cyl(0.4, 0.4, 0.065, 10), 0xc8ecfa, -0.2, 0.0325, 0, 0, 0, [1, 1, 0.6]]]),
+  ],
+  iceslab: [
+    () => prop([[new THREE.BoxGeometry(0.9, 0.12, 0.7), ICE, 0, 0.3, 0, 0.5, 0.2], [new THREE.BoxGeometry(0.8, 0.12, 0.6), ICE_DEEP, 0.32, 0.34, -0.22, -0.6, 0],
+      [new THREE.BoxGeometry(0.7, 0.1, 0.5), SNOW_WHITE, -0.3, 0.22, 0.28, 0, 0.7], [new THREE.BoxGeometry(0.6, 0.1, 0.45), 0xd6f0fb, -0.08, 0.62, -0.12, 1.1, -0.3]]),
+    () => prop([[new THREE.BoxGeometry(1.0, 0.14, 0.5), ICE_DEEP, 0, 0.35, 0, 0.9, 0], [new THREE.BoxGeometry(0.9, 0.12, 0.5), ICE, 0.05, 0.3, 0.3, -0.8, 0.1],
+      [new THREE.BoxGeometry(0.5, 0.1, 0.4), SNOW_WHITE, 0.35, 0.15, -0.3, 0.2, 0.3]]),
+  ],
+  // An elk bull looking up (antlers), and an elk cow grazing. The cow carries a dot too small to see at the bull's antler
+  // height, so both are sized to the same scale.
+  elk: [
+    () => prop([...elkBody(), [cyl(0.17, 0.24, 0.75), ELK_DARK, 0, 1.7, 0.68, 0.6, 0], [blob(0.18, 1), ELK_DARK, 0, 2.0, 1.0, 0.4, 0, [0.8, 0.85, 1.7]],
+      [blob(0.04), 0x1a1410, 0, 1.93, 1.29], ...elkEars(2.12, 0.92), ...[-1, 1].flatMap(sx => [
+        [cyl(0.025, 0.04, 0.8), ELK_ANTLER, sx * 0.25, 2.45, 0.82, -0.5, -sx * 0.5], [cyl(0.015, 0.025, 0.32), ELK_ANTLER, sx * 0.3, 2.45, 1.0, 0.7, -sx * 0.2],
+        [cyl(0.015, 0.025, 0.3), ELK_ANTLER, sx * 0.4, 2.68, 0.84, 0.6, -sx * 0.25], [cyl(0.015, 0.022, 0.26), ELK_ANTLER, sx * 0.47, 2.78, 0.62, 0.3, -sx * 0.3]])]),
+    () => prop([...elkBody(), [cyl(0.15, 0.22, 0.85), ELK_DARK, 0, 1.12, 0.85, 2.1, 0], [blob(0.17, 1), ELK_DARK, 0, 0.62, 1.22, 1.1, 0, [0.8, 0.85, 1.7]],
+      ...elkEars(0.82, 1.12), [blob(0.001), ELK_BODY, 0, 2.82, 0]]),
   ],
 };
 const decorTpl = {};   // kind -> [Group], ready to clone
@@ -6052,7 +6172,7 @@ function blockFromQuickBar() {
 }
 
 canvas.addEventListener('pointerdown', e => {
-  if (e.button === 2 && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY))) return;   // a right-click on a bird never places a block or casts (0.6.98)
+  if (e.button === 2 && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY) || snowTapAt(e.clientX, e.clientY))) return;   // a right-click on a bird never places a block or casts (0.6.98)
   if (e.button === 2 && defOf(held()) && defOf(held()).kind === 'spell') { fireAt(e.clientX, e.clientY); return; }
   if (e.button === 2) {
     const a = aim(e);
@@ -6080,8 +6200,12 @@ canvas.addEventListener('pointerdown', e => {
   pendingBird = birdTapAt(e.clientX, e.clientY);
   if (pendingBird) return;
   // A press on a tree in front of every block never digs, builds, fights or casts: a tap opens its card (0.6.134, SPEC-064)
+  // A press on a snowy spruce, rock spire, frozen pool, ice slab, ice crystal, elk or snowman: a tap opens its card (0.6.137).
+  // With a tree on the same line, the nearer one is tapped.
   pendingTree = treeTapAt(e.clientX, e.clientY);
-  if (pendingTree) return;
+  pendingSnow = snowTapAt(e.clientX, e.clientY);
+  if (pendingTree && pendingSnow) { if (tapDist.snow < tapDist.tree) pendingTree = null; else pendingSnow = null; }
+  if (pendingTree || pendingSnow) return;
   // The Spell button is lit: this tap only casts. It does not dig, build or hit (0.6.74)
   if (spellArmed) { pendingCast = { x: e.clientX, y: e.clientY }; return; }
   if (defOf(held()) && defOf(held()).kind === 'spell') { pendingCast = { x: e.clientX, y: e.clientY }; return; }
@@ -6141,6 +6265,8 @@ canvas.addEventListener('pointerup', e => {
   if (press && press.id === e.pointerId && !press.moved && pendingBird) openBirdCard(pendingBird.kind);
   if (press && press.id === e.pointerId && !press.moved && pendingTree) openTreeCard(pendingTree);
   pendingTree = null;
+  if (press && press.id === e.pointerId && !press.moved && pendingSnow) openSnowCard(pendingSnow);
+  pendingSnow = null;
   pendingFriend = false;
   pendingMerchant = null;
   pendingBird = null;
@@ -11811,7 +11937,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.136';
+const VERSION = '0.6.137';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14032,7 +14158,7 @@ birdCardEl.id = 'birdCard';
 birdCardEl.style.cssText = 'position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:12;width:min(300px,46vw);max-height:92vh;overflow:auto;box-sizing:border-box;padding:12px 14px 14px;border-radius:18px;background:#fff8e6;color:#2a2233;box-shadow:0 6px 24px rgba(0,0,0,.45);display:none;font-family:system-ui,sans-serif;text-align:center';
 document.body.append(birdCardEl);
 document.head.append(Object.assign(document.createElement('style'), { textContent: '#birdCard canvas{width:min(150px,30vh);height:min(150px,30vh);border-radius:14px;display:block;margin:0 auto}#birdCard .bcName{font-size:30px;font-weight:800;margin:6px 0 4px}#birdCard .bcFact{font-size:22px;line-height:1.3;margin:4px 0 10px}#birdCard .bcX{position:absolute;right:6px;top:6px;min-width:48px;min-height:48px;border:0;border-radius:12px;background:#e9dcc0;color:#2a2233;font-size:22px;font-weight:700;cursor:pointer}#birdCard .bcFlag{display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;color:#6a5f55}#birdCard .aiThanks{font-size:18px;font-weight:600;color:#2a2233}#birdCard .aiThanks~span{display:none}' }));
-let birdCard = null, birdCardClosed = -1e9, birdCardTimer = 0, pendingBird = null, pendingTree = null;
+let birdCard = null, birdCardClosed = -1e9, birdCardTimer = 0, pendingBird = null, pendingTree = null, pendingSnow = null;
 function closeBirdCard() {
   if (!birdCard) return;
   birdCard = null; birdCardEl.style.display = 'none'; clearTimeout(birdCardTimer); birdCardClosed = performance.now();
@@ -14053,7 +14179,7 @@ function openBirdCard(kind) {
 }
 birdCardEl.addEventListener('click', e => { if (e.target.closest('.bcX')) closeBirdCard(); if (e.target.closest('[data-treebook]')) { closeBirdCard(); if (openTreeBook) openTreeBook(); } });
 // A tap anywhere else closes the card (a tap on another bird opens that bird's card instead)
-document.addEventListener('pointerdown', e => { if (birdCard && !birdCardEl.contains(e.target) && !(e.target === renderer.domElement && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY)))) closeBirdCard(); }, true);
+document.addEventListener('pointerdown', e => { if (birdCard && !birdCardEl.contains(e.target) && !(e.target === renderer.domElement && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY) || snowTapAt(e.clientX, e.clientY)))) closeBirdCard(); }, true);
 // The bird under a tap: any bird drawn now within 25 blocks that nothing hides, with a generous area around it
 // (at least 1.5 blocks, and never less than a fingertip). Cheap: one screen position for each of the 40 birds at most.
 const birdTapV = new THREE.Vector3();
@@ -14114,8 +14240,10 @@ function treeTapAt(x, y) {
   }
   if (!best) return null;
   for (let s = 0.5; s < bt - 0.3; s += 0.5) if (solid(get(Math.floor(o.x + d.x * s), Math.floor(o.y + d.y * s), Math.floor(o.z + d.z * s)))) return null;   // a block is in front: dig it
+  tapDist.tree = bt;   // how far along the tap's line (0.6.137: the nearer of a tree and a snow thing is the one tapped)
   return best;
 }
+const tapDist = { tree: Infinity, snow: Infinity };
 // The tree's shape with the hero beside it, drawn on the card's canvas (shapes only)
 function treeCardPicture(t, canvas) {
   try {
@@ -14165,6 +14293,152 @@ function openTreeCard(t) {
 }
 document.head.append(Object.assign(document.createElement('style'), { textContent: '#birdCard .tcLine{font-size:18px;line-height:1.3;margin:2px 0}#birdCard .tcCredit{font-size:13px;color:#6a5f55;margin-top:8px}#birdCard .tcFound{font-size:20px;font-weight:800;color:#2f7a2f;margin:4px 40px 4px 0}#birdCard .tcBook{min-height:56px;margin:8px 0 0;padding:0 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:17px;font-weight:800;cursor:pointer}' }));
 // ---- end of tap a tree ----
+// ---- Snow lands fun facts (0.6.137) ----
+// A tap on a snowy spruce, a rock spire, a frozen pool, ice slabs, an ice crystal, an elk or a snowman opens the bird card
+// with a picture, the name and a fun fact. The facts come with the game (Nick's request, 1 Dec 2026), three for each thing,
+// in the same five reading versions and word limits as the bird facts (10, 12, 15, 18 and 20 words). They were written with
+// an AI system, so they carry the same flag; their numbers start with "s-". The record is the birds' "animal_fact", with
+// "snow_" and the thing's kind. A tap never digs, builds or fights; a block in front of the thing is dug as usual.
+const SNOW_FACTS = {
+  snowpine: [
+    ["Spruce trees stay green all winter long.", "Spruce trees keep their green needles all winter long.", "Spruce trees keep their green needles all winter, even in deep snow.", "Spruce trees keep their green needles all winter, so they can make food on sunny days.", "Spruce trees are evergreen, which means they keep their needles all year, even through snowy winters."],
+    ["Snow slides off a spruce's pointy shape.", "A spruce is shaped like a cone, so snow slides off.", "A spruce has a cone shape and bendy branches, so heavy snow slides off.", "A spruce has a cone shape and bendy branches that droop, so heavy snow slides off them.", "A spruce's cone shape and flexible branches bend under heavy snow, so it slides off instead of snapping them."],
+    ["You can roll a spruce needle between your fingers.", "A spruce needle has four sides, so it rolls between your fingers.", "A spruce needle has four sides, so you can roll it between your fingers.", "A spruce needle has four sides and rolls between your fingers, but a flat fir needle will not.", "Spruce needles are four-sided, so they roll between your fingers; flat fir needles do not, which helps tell them apart."],
+  ],
+  spire: [
+    ["Ice in cracks can split big rocks apart.", "Water gets into cracks in rock, freezes, and pushes the rock apart.", "Water seeps into cracks in rock, then freezes and grows, slowly pushing the rock apart.", "Water seeps into cracks in rock, and when it freezes it grows bigger, slowly splitting the rock apart.", "Frost weathering happens when water in rock cracks freezes and expands, slowly splitting even huge rocks apart."],
+    ["A rock spire is the hard rock left behind.", "Wind, rain and ice wear soft rock away, leaving tall spires.", "Wind, rain and ice wear soft rock away, and the hard rock stays standing tall.", "Over a long time, wind, rain and ice wear soft rock away, leaving hard rock as tall spires.", "Erosion, the slow wearing away of land by wind, water and ice, removes soft rock and leaves hard spires standing."],
+    ["Tiny lichens can grow on bare, cold rock.", "Lichens can grow on bare rock where almost nothing else grows.", "Lichens are tiny living crusts that can grow on bare rock in very cold places.", "Lichens are colourful crusts on rock that can grow in cold places where few plants live.", "A lichen is a fungus and an alga living together as partners, and it can grow on bare, frozen rock."],
+  ],
+  icepool: [
+    ["Ice floats, so ponds freeze from the top.", "Ice is lighter than water, so ponds freeze from the top down.", "Ice floats on water, so a pond freezes on top and fish stay safe below.", "Ice floats, so a pond freezes on top, and fish keep swimming in the water underneath.", "Water expands when it freezes, so ice is less dense and floats, letting fish live in the liquid water beneath."],
+    ["Under the tundra, the ground stays frozen all year.", "Tundra pools form because frozen ground underneath stops the water draining away.", "Deep tundra ground stays frozen, so melted snow cannot sink in and forms pools.", "Deep under the tundra the ground stays frozen, so melted snow cannot sink in and forms pools.", "Tundra ground has permafrost, a layer that stays frozen all year, so melted snow cannot drain and forms shallow pools."],
+    ["Very thick ice can look blue.", "Thick, clear ice looks blue because it soaks up red light.", "Thick, clear ice looks blue because it soaks up some red sunlight.", "Thick ice looks blue because it soaks up some red sunlight and lets the blue light through.", "Thick, clear ice absorbs, or soaks up, a little red light, so the light passing through it looks blue."],
+  ],
+  iceslab: [
+    ["Big sheets of ice can crack with a loud boom.", "Frozen lakes can make booming and singing sounds as the ice cracks.", "Frozen lakes can make booming, pinging and singing sounds as the ice cracks and moves.", "Frozen lakes can boom, ping and sing as the ice cracks while it warms and cools.", "Lake ice expands and contracts as the temperature changes, and the cracks send pinging, singing sounds across the lake."],
+    ["When ice sheets push together, they pile up.", "When two ice sheets push together, the ice piles up into ridges.", "When wind pushes two ice sheets together, the broken ice piles up into a ridge.", "When wind and water push two sheets of ice together, the broken edges pile up into a ridge.", "A pressure ridge forms when wind and currents push ice sheets together, piling broken slabs into a long, bumpy wall."],
+    ["Antarctica is covered in ice, but it is a desert.", "Antarctica is a desert, because very little snow falls there each year.", "Antarctica is the biggest desert in the world, because very little snow falls there.", "Antarctica is covered in ice, but so little snow falls there that it is the biggest desert.", "A desert is any place with very little rain or snow, so icy Antarctica is the largest desert on Earth."],
+  ],
+  crystal: [
+    ["Every snowflake has six sides or six arms.", "Snowflakes almost always have six sides or six arms.", "Snowflakes almost always have six sides or six arms, because of how water freezes.", "Snowflakes almost always have six sides or six arms, because water freezes into six-sided shapes.", "Water molecules link up in six-sided patterns when they freeze, so snowflakes almost always have six arms."],
+    ["Frost can grow from wet air on cold nights.", "On cold nights, water in the air can turn straight into frost.", "On cold nights, water in the air turns straight into feathery ice crystals called frost.", "On cold, still nights, water in the air can turn straight into ice, growing feathery crystals of frost.", "Hoar frost forms when water vapour, water as an invisible gas, turns straight into ice crystals without becoming liquid first."],
+    ["Ice is a crystal, just like salt and gems.", "Ice is a crystal, just like salt, sugar and sparkly gems.", "Ice is a crystal: its tiny parts line up in a neat repeating pattern.", "Ice is a crystal, like salt and gems, because its tiny parts line up in a repeating pattern.", "Scientists count natural ice as a mineral, just like quartz, because it is a solid crystal formed in nature."],
+  ],
+  elk: [
+    ["A bull elk grows new antlers every year.", "Bull elk drop their antlers in late winter and grow new ones.", "Bull elk drop their antlers in late winter, then grow a new set by autumn.", "Bull elk drop their antlers in late winter, and a new, often bigger set grows back by autumn.", "Antlers are made of bone, and bull elk shed them every late winter, then grow a fresh set by autumn."],
+    ["Elk make a high, whistling call called a bugle.", "In autumn, bull elk make a loud, whistling call called a bugle.", "In autumn, bull elk make a loud, whistling call called a bugle that echoes far.", "In autumn, bull elk make a loud, whistling call called a bugle, which can be heard far away.", "Each autumn, bull elk bugle, which means they make a loud, high whistle that can carry a long way."],
+    ["Elk paw at snow to find grass underneath.", "In winter, elk scrape away snow with their hooves to find grass.", "In winter, elk scrape away snow with their hooves to reach the grass hiding underneath.", "In winter, elk grow a thick coat and scrape away snow with their hooves to reach grass underneath.", "Elk grow a thick, hollow-haired winter coat that traps warmth, and they scrape snow aside with their hooves to graze."],
+  ],
+  snowman: [
+    ["Fresh snow is mostly air, so it is soft.", "Fresh snow is mostly air, which is why it feels so fluffy.", "Fresh snow is mostly air trapped between snowflakes, which is why it feels so fluffy.", "Fresh snow is mostly air trapped between snowflakes, so it is fluffy and makes the world quieter.", "Fresh snow is mostly trapped air, which makes it fluffy and also soaks up sound, so snowy days feel quiet."],
+    ["Wet snow sticks best for building a snowman.", "Snow sticks together best when it is close to melting.", "Snow close to melting is a bit wet, so it packs into great snowballs.", "Snow close to melting is a little wet, so it sticks together and rolls into great snowmen.", "Snow near its melting point holds a little liquid water, which glues the flakes together, perfect for rolling a snowman."],
+    ["Snow looks white, but ice is clear.", "Each snowflake is clear ice, but lots together look white.", "Each snowflake is made of clear ice, but a big pile of them looks white.", "Each snowflake is clear ice, but light bounces around a big pile of them, so snow looks white.", "Snowflakes are clear ice, but their many edges scatter, or bounce, all colours of light, so snow looks white."],
+  ],
+};
+// A fact about this thing not seen yet on this device (or flagged here); when all were seen they start again, oldest first
+function nextSnowFact(kind) {
+  const list = SNOW_FACTS[kind] || [];
+  const ids = list.map((_, i) => 's-' + kind + '-' + i).filter(id => !aiLineHidden(id));
+  if (!ids.length) return null;
+  const all = readJSON(FACTS_SEEN_KEY, {}), seen = all && typeof all === 'object' && !Array.isArray(all) ? all : {}, key = 'snow_' + kind;
+  const was = (Array.isArray(seen[key]) ? seen[key] : []).map(String).filter(id => ids.includes(id));
+  const fresh = ids.filter(id => !was.includes(id));
+  const id = fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : was[0];
+  seen[key] = [...was.filter(x => x !== id), id];
+  writeJSON(FACTS_SEEN_KEY, seen);
+  return { id, text: list[+id.split('-')[2]][factBand() - 1] };
+}
+// The snow thing under a tap: one within reach (FACT_REACH) that the tap's line meets before any block, or null
+function snowTapAt(x, y) {
+  if (anyPanelOpen()) return null;
+  tapRay.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+  const o = tapRay.ray.origin, d = tapRay.ray.direction, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS);
+  // where a line meets an upright cylinder (centre cx, cz; radius r; from y0 to y1): the distance, or Infinity
+  const upright = (cx, cz, r, y0, y1) => {
+    const ox = o.x - cx, oz = o.z - cz, a = d.x * d.x + d.z * d.z, b = 2 * (ox * d.x + oz * d.z), c = ox * ox + oz * oz - r * r, disc = b * b - 4 * a * c;
+    if (a < 1e-9 || disc < 0) return Infinity;
+    for (const t of [(-b - Math.sqrt(disc)) / (2 * a), (-b + Math.sqrt(disc)) / (2 * a)]) { const yy = o.y + d.y * t; if (t > 0 && yy >= y0 && yy <= y1) return t; }
+    return Infinity;
+  };
+  let best = null, bt = Infinity;
+  for (const c of chunkMeshes.values()) {
+    if (!c.snowList || Math.abs(c.cx - pcx) > 2 || Math.abs(c.cz - pcz) > 2) continue;
+    for (const [kind, sx, gy, sz] of c.snowList) {
+      const S = SNOW_THINGS[kind], cx = sx + 0.5, cz = sz + 0.5;
+      if (!S || Math.hypot(cx - px, cz - pz) > FACT_REACH + S.r) continue;
+      if (get(sx, gy, sz) !== T.SNOW || get(sx, gy + 1, sz) !== T.AIR) continue;   // dug away or built on since it was drawn
+      const hit = upright(cx, cz, S.r, gy + 1, gy + 1 + S.h);
+      if (hit < bt && Math.hypot(o.x + d.x * hit - px, o.z + d.z * hit - pz) <= FACT_REACH) { best = { kind, x: sx, y: gy, z: sz }; bt = hit; }
+    }
+  }
+  if (!best) return null;
+  for (let s = 0.5; s < bt - 0.3; s += 0.5) if (solid(get(Math.floor(o.x + d.x * s), Math.floor(o.y + d.y * s), Math.floor(o.z + d.z * s)))) return null;   // a block is in front: dig it
+  tapDist.snow = bt;
+  return best;
+}
+// The thing's picture on the card's canvas, drawn from shapes
+function snowPicture(kind, canvas) {
+  try {
+    const g = canvas.getContext('2d'), W = canvas.width, Hh = canvas.height, base = Hh - 30, cx = W / 2;
+    const fill = (c, f) => { g.fillStyle = c; g.beginPath(); f(); g.fill(); };
+    const tri = (x, top, w, bot) => { g.moveTo(x, top); g.lineTo(x - w / 2, bot); g.lineTo(x + w / 2, bot); g.closePath(); };
+    g.fillStyle = '#d8ecff'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#f4f8fb'; g.fillRect(0, base, W, Hh - base);
+    if (kind === 'snowpine') {
+      g.fillStyle = '#5a3a24'; g.fillRect(cx - 7, base - 30, 14, 30);
+      for (let i = 0; i < 4; i++) { const bot = base - 20 - i * 34, w = 120 - i * 24; fill('#24513a', () => tri(cx, bot - 56, w, bot)); fill('#f4f8fb', () => tri(cx, bot - 56, w * 0.5, bot - 28)); }
+    } else if (kind === 'spire') {
+      fill('#7d838b', () => { g.moveTo(cx - 34, base); g.lineTo(cx - 22, base - 70); g.lineTo(cx - 12, base - 120); g.lineTo(cx, base - 150); g.lineTo(cx + 10, base - 118); g.lineTo(cx + 20, base - 72); g.lineTo(cx + 32, base); g.closePath(); });
+      fill('#686e76', () => { g.moveTo(cx + 4, base); g.lineTo(cx + 10, base - 118); g.lineTo(cx + 20, base - 72); g.lineTo(cx + 32, base); g.closePath(); });
+      fill('#f4f8fb', () => tri(cx, base - 150, 18, base - 132));
+    } else if (kind === 'icepool') {
+      fill('#f4f8fb', () => g.ellipse(cx, base + 6, 82, 22, 0, 0, Math.PI * 2));
+      fill('#7fbfe8', () => g.ellipse(cx, base + 6, 72, 17, 0, 0, Math.PI * 2));
+      fill('#c8ecfa', () => g.ellipse(cx + 12, base + 3, 36, 8, 0, 0, Math.PI * 2));
+    } else if (kind === 'iceslab') {
+      for (const [x, yy, w, h, a, c] of [[-30, -22, 70, 16, 0.5, '#a8dcf5'], [20, -30, 64, 16, -0.6, '#7fbfe8'], [-6, -48, 56, 14, 1.1, '#d6f0fb'], [30, -10, 50, 12, 0.2, '#f4f8fb']]) {
+        g.save(); g.translate(cx + x, base + yy); g.rotate(a); g.fillStyle = c; g.fillRect(-w / 2, -h / 2, w, h); g.restore();
+      }
+    } else if (kind === 'crystal') {
+      for (const [x, h, w, a, c] of [[0, 110, 30, 0, '#a8dcf5'], [-22, 70, 22, -0.4, '#7fbfe8'], [22, 64, 20, 0.45, '#7fbfe8']]) {
+        g.save(); g.translate(cx + x, base); g.rotate(a); fill(c, () => tri(0, -h, w, 0)); g.restore();
+      }
+    } else if (kind === 'elk') {
+      g.strokeStyle = '#5e4330'; g.lineWidth = 7; g.beginPath();
+      for (const x of [-34, -22, 24, 36]) { g.moveTo(cx + x, base - 50); g.lineTo(cx + x, base); }
+      g.stroke();
+      fill('#b08a5e', () => g.ellipse(cx, base - 62, 52, 26, 0, 0, Math.PI * 2));
+      fill('#e6d3ad', () => g.ellipse(cx - 44, base - 64, 14, 20, 0, 0, Math.PI * 2));
+      fill('#5e4330', () => { g.moveTo(cx + 30, base - 76); g.lineTo(cx + 58, base - 118); g.lineTo(cx + 72, base - 110); g.lineTo(cx + 50, base - 58); g.closePath(); });
+      fill('#5e4330', () => g.ellipse(cx + 72, base - 112, 20, 11, 0.3, 0, Math.PI * 2));
+      g.strokeStyle = '#d8c8a8'; g.lineWidth = 4; g.beginPath();
+      g.moveTo(cx + 62, base - 122); g.lineTo(cx + 44, base - 160); g.moveTo(cx + 52, base - 140); g.lineTo(cx + 66, base - 152); g.moveTo(cx + 47, base - 152); g.lineTo(cx + 58, base - 168);
+      g.moveTo(cx + 68, base - 122); g.lineTo(cx + 74, base - 162); g.moveTo(cx + 71, base - 142); g.lineTo(cx + 84, base - 150);
+      g.stroke();
+    } else if (kind === 'snowman') {
+      for (const [yy, r] of [[-34, 34], [-86, 26], [-124, 19]]) fill('#f4f8fb', () => g.arc(cx, base + yy, r, 0, Math.PI * 2));
+      g.strokeStyle = '#c9d6e0'; g.lineWidth = 2; for (const [yy, r] of [[-34, 34], [-86, 26], [-124, 19]]) { g.beginPath(); g.arc(cx, base + yy, r, 0, Math.PI * 2); g.stroke(); }
+      fill('#f08a2a', () => tri(cx + 14, base - 124, 8, base - 118));
+      for (const x of [-7, 7]) fill('#222', () => g.arc(cx + x, base - 130, 3, 0, Math.PI * 2));
+    } else return false;
+    return true;
+  } catch (e) { return false; }
+}
+function openSnowCard(thing) {
+  if (!thing || !SNOW_THINGS[thing.kind]) return false;
+  if (!birdCard && performance.now() - birdCardClosed < FACT_GAP_MS) return false;
+  const kind = 'snow_' + thing.kind, f = nextSnowFact(thing.kind);
+  birdCard = { kind, id: f ? f.id : null, band: factBand(), text: f ? f.text : '', at: performance.now() };
+  birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button><canvas width="192" height="192"></canvas><div class="bcName">' + esc(SNOW_THINGS[thing.kind].name) + '</div>' +
+    (f ? '<div class="bcFact">' + esc(f.text) + '</div><div class="bcFlag">' + aiFlagHtml(f.id) + '<span>Something wrong?</span></div>' : '');
+  birdCard.picture = snowPicture(thing.kind, birdCardEl.querySelector('canvas'));
+  birdCardEl.style.display = 'block';
+  clearTimeout(birdCardTimer); birdCardTimer = setTimeout(closeBirdCard, FACT_SHOW_MS);
+  sfx('tap');
+  logOnce('animal_fact', kind + ' ' + (f ? f.id : 'none') + ' band' + birdCard.band);
+  return true;
+}
+// ---- end of snow lands fun facts ----
 // ---- Collection books (0.6.135, SPEC-065) ----
 // One "collection book" any feature can use: a list of things to find, the place tabs, which are secret, the badge set of
 // its levels and how a card looks. Trees are the first book; birds or dragons can get one later with no new screen. The
@@ -15972,6 +16246,12 @@ window.gameTest = {
   // Scenery made in code: for each kind, how many shapes were built and how many corner points the smallest one has
   decorMade: () => DECOR_KINDS.filter(d => d.made).map(d => ({ kind: d.kind, want: d.made, shapes: (decorTpl[d.kind] || []).length,
     points: Math.min(...(decorTpl[d.kind] || [[]]).map(parts => parts.reduce((n, p) => n + p.geo.attributes.position.count, 0))) })),
+  // Snow lands (0.6.137)
+  snow: { zoneAt: (x, z) => snowZoneAt(x, z), spireSpot: (x, z) => spireSpot(x, z), spireCell: (x, y, z) => spireCell(x, y, z), trunk: (x, y, z) => trunkCell(x, y, z),
+    biome: (x, z) => BIOMES[biomeIndexAt(x, z)].name, decorAt: (x, y, z) => { const d = decorAt(x, y, z); return d && d.kind; }, groundY: (x, z) => groundY(x, z),
+    tapAt: (x, y) => snowTapAt(x, y), tapDist: (x, y) => { const t = treeTapAt(x, y), n = snowTapAt(x, y); return { tree: t ? tapDist.tree : null, treeAt: t && [t.x, t.z, t.h], snow: n ? tapDist.snow : null }; }, open: kind => openSnowCard({ kind, x: 0, y: 0, z: 0 }), card: () => birdCard && { kind: birdCard.kind, id: birdCard.id, text: birdCard.text, picture: birdCard.picture },
+    near: () => { const out = []; for (const c of chunkMeshes.values()) for (const t of c.snowList || []) out.push(t); return out; },
+    screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; } },
   spawnKind: kind => !!spawnEnemy(kind),
   // For each enemy that has a loaded model: is the model in the scene, and does it have its own skeleton?
   rigged: kind => enemies.filter(e => e.kind === kind && e.group.userData.rig).map(e => {

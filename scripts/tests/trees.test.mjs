@@ -23,6 +23,7 @@ function trees(opts = {}) {
     BIOMES: [{ name: 'forest' }, { name: 'taiga' }, { name: 'grassland' }, { name: 'tundra' }, { name: 'desert' }],
     biomeIndexAt: opts.biome || (() => 0), groundY: opts.groundY || (() => 20), inPlay: () => true, castlesOn: () => false, castleCovers: () => false, maker: 3, roadAt: () => false,
     T: { AIR: 0, GRASS: 1, SNOW: 2, SAND: 3 }, get: (x, y) => y === 20 ? 1 : 0, eatenTrees: new Map(), treeLook: () => 0, viewReset: false,
+    spireSpot: () => null, spireCell: () => false, SPIRE_H: 7,   // no rock spires in this pretend world (snow lands, 0.6.137)
   };
   vm.createContext(ctx);
   vm.runInContext(TREES + '\n;globalThis.out = { TREE, treeTableFrom, treeSized, treeSpot, trunkCell, setTreeSettings, treeColour, treeYoung, besideTrunk, treeHomeAt, trunkHitBox, set table(t) { treeTable = t; treeCache.clear(); treeKindPick.clear(); }, get table() { return treeTable; } };', ctx);

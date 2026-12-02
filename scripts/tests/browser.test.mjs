@@ -646,11 +646,11 @@ test('trees and other scenery load and appear on the grass around the player', {
   }));
 
 // Scenery made in code (0.6.58): every shape of every kind is built, with no model files
-test('cactuses, ice crystals, snowmen and pumpkins are built in the game', { skip, timeout: 180000 }, () =>
+test('cactuses, ice crystals, snowmen, pumpkins and the snow lands things are built in the game', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => window.gameTest.decorReady(), null, { timeout: 90000 });
     const made = await page.evaluate(() => window.gameTest.decorMade());
-    assert.deepEqual(made.map(m => m.kind).sort(), ['cactus', 'crystal', 'pumpkin', 'snowman']);
+    assert.deepEqual(made.map(m => m.kind).sort(), ['cactus', 'crystal', 'elk', 'iceslab', 'icepool', 'pumpkin', 'snowman', 'snowpine', 'spire'].sort());   // the snow lands (0.6.137)
     for (const m of made) {
       assert.equal(m.shapes, m.want, m.kind + ' should have ' + m.want + ' shapes, has ' + m.shapes);
       assert.ok(m.points > 0, m.kind + ' has an empty shape');
@@ -5173,6 +5173,53 @@ test('SPEC-064: a tree card has the name and sizes from the table (red maple, we
       const after = await page.evaluate(() => window.gameTest.trees.cardText());
       assert.ok(after && after.tree === r.spot.no, 'the card opened');
     }
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));
+
+// ---- 0.6.137: the snow lands ----
+test('snow lands: every snow thing opens a card with a picture, a fun fact and the flag; a rock spire is solid; a real tap on a spire opens its card without digging', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.decorReady(), null, { timeout: 90000 });
+    const r = await page.evaluate(async () => {
+      const G = window.gameTest, S = G.snow, out = { cards: {} };
+      for (const kind of ['snowpine', 'spire', 'icepool', 'iceslab', 'crystal', 'elk', 'snowman']) { G.facts.close(); G.facts.wait(5000); S.open(kind); out.cards[kind] = S.card(); out.flag = !!document.querySelector('#birdCard [data-aiflag]'); }
+      G.facts.close(); G.facts.wait(5000);
+      // the nearest rock spire to the start
+      let spot = null;
+      for (let rr = 10; rr < 1800 && !spot; rr += 6) for (let a = 0; a < 720 && !spot; a++) { const x = Math.floor(200000 + Math.cos(a / 720 * 6.283) * rr), z = Math.floor(200000 + Math.sin(a / 720 * 6.283) * rr), sp = S.spireSpot(x, z); if (sp && S.decorAt(x, sp.gy, z) === 'spire') spot = sp; }
+      if (!spot) return out;
+      out.spot = spot;
+      G.setPos(spot.x + 7.5, spot.gy + 1.01, spot.z + 0.5);
+      const t0 = performance.now(); while (performance.now() - t0 < 30000 && !S.near().some(t => t[0] === 'spire' && t[1] === spot.x && t[3] === spot.z)) await new Promise(ok => setTimeout(ok, 300));
+      await new Promise(ok => setTimeout(ok, 2000));
+      out.solid = [S.trunk(spot.x, spot.gy + 1, spot.z), S.trunk(spot.x, spot.gy + 7, spot.z), S.trunk(spot.x, spot.gy + 8, spot.z), S.trunk(spot.x + 1, spot.gy + 2, spot.z)];
+      G.facts.faceTo(spot.x + 0.5, spot.z + 0.5);
+      return out;
+    });
+    for (const [kind, c] of Object.entries(r.cards)) {
+      assert.ok(c && c.kind === 'snow_' + kind && /^s-/.test(c.id) && c.text.length > 10 && c.picture === true, kind + ': ' + JSON.stringify(c));
+    }
+    assert.equal(r.flag, true, 'the flag of SPEC-038 beside the fact');
+    assert.ok(r.spot, 'there is a rock spire within 1,800 blocks of the start');
+    assert.deepEqual(r.solid, [true, true, false, false], 'solid from the block above the snow up to 7 blocks, and only in its own column');
+    // stand where no tree is between the hero and the spire
+    let tap = null;
+    for (let a = 0; a < 8 && !(tap && tap.hit && tap.hit.kind === 'spire' && !(tap.dist.tree !== null && tap.dist.tree < tap.dist.snow)); a++) {
+      tap = await page.evaluate(([s, a]) => new Promise(ok => {
+        const G = window.gameTest, S = G.snow, ang = a / 8 * Math.PI * 2;
+        G.setPos(s.x + 0.5 + Math.cos(ang) * 7, s.gy + 1.01, s.z + 0.5 + Math.sin(ang) * 7);
+        G.facts.faceTo(s.x + 0.5, s.z + 0.5);
+        setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { const at = S.screen(s.x + 0.5, s.gy + 3, s.z + 0.5); ok({ at, hit: S.tapAt(at[0], at[1]), dist: S.tapDist(at[0], at[1]) }); })), 1500);
+      }), [r.spot, a]);
+    }
+    assert.ok(tap.at[2] < 1 && tap.at[0] > 0 && tap.at[0] < 800 && tap.at[1] > 0 && tap.at[1] < 600, 'the spire is on screen: ' + JSON.stringify(tap));
+    assert.ok(tap.hit && tap.hit.kind === 'spire' && tap.hit.x === r.spot.x && tap.hit.z === r.spot.z, 'a tap on the spire finds it: ' + JSON.stringify(tap));
+    assert.ok(!(tap.dist.tree !== null && tap.dist.tree < tap.dist.snow), 'no tree in front: ' + JSON.stringify(tap));
+    await page.mouse.click(tap.at[0], tap.at[1]);
+    await page.waitForTimeout(800);
+    const after = await page.evaluate(s => ({ card: window.gameTest.snow.card(), snow: window.gameTest.snow.trunk(s.x, s.gy + 1, s.z) }), r.spot);
+    assert.ok(after.card && after.card.kind === 'snow_spire', 'the card opened: ' + JSON.stringify(after));
+    assert.equal(after.snow, true, 'nothing was dug');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 
