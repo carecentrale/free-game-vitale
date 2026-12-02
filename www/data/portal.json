@@ -1,0 +1,58 @@
+{
+  "about": "The parent portal's five parts and their rows (SPEC-067, game 0.6.147). The website (admin.html, at /parents) and the game's For grown-ups panel both draw from this one list. A later feature adds its row here once, naming its part and group, and gives the row a control in each place. safe: the values from safest to least safe (Undo and, on the website, SPEC-068's asked-again check use it); 'limit' means a gem limit, where 0 is no limit.",
+  "parts": [
+    { "id": "home", "name": "Home", "line": "Requests waiting for you, today's gems and the controls used most." },
+    { "id": "activity", "name": "Activity", "line": "Gems earned and spent, trades and reports." },
+    { "id": "limits", "name": "Limits and safety", "line": "Who your child plays with, gem limits and what the game shows." },
+    { "id": "learning", "name": "Learning", "line": "Levels and the quiz report." },
+    { "id": "account", "name": "Account", "line": "Sign-in, cloud save, the PIN and your data." }
+  ],
+  "groups": {
+    "limits": [
+      { "id": "others", "name": "Playing with others" },
+      { "id": "gems", "name": "Gems and spending" },
+      { "id": "shows", "name": "What the game shows" }
+    ]
+  },
+  "home": ["together", "trading", "day_limit", "power_ups"],
+  "rows": [
+    { "id": "requests", "part": "home", "name": "Requests waiting", "line": "Ask a grown-up requests and big trades. Answer Yes or No." },
+    { "id": "today", "part": "home", "name": "Today", "line": "Gems earned and spent today." },
+    { "id": "protected", "part": "home", "name": "Your account", "line": "Whether you are signed in, and how your account is protected." },
+
+    { "id": "gems", "part": "activity", "name": "Gems", "line": "Gems earned and spent for today, this week or this month." },
+    { "id": "gem_history", "part": "activity", "name": "Every gem", "line": "Every gem earned and spent in the last 90 days." },
+    { "id": "trades", "part": "activity", "name": "Trades", "line": "Trades and trading worlds." },
+    { "id": "reports_sent", "part": "activity", "name": "Reports sent from this game", "line": "Reports your child sent from this game." },
+    { "id": "email_reports", "part": "activity", "name": "Email me a report", "line": "Off, daily, weekly or monthly. Only to your sign-in address.", "key": "email_reports" },
+    { "id": "email_requests", "part": "activity", "name": "Email me when a request is waiting", "line": "A short note when your child asks a grown-up.", "key": "email_requests" },
+
+    { "id": "together", "part": "limits", "group": "others", "name": "Playing together", "line": "Join a friend's world with a code. Off: your child plays on their own.", "key": "together", "safe": ["off", "on"] },
+    { "id": "trading", "part": "limits", "group": "others", "name": "Trading", "line": "Trade with friends at the trading posts.", "key": "trading_on", "safe": [false, true] },
+    { "id": "big_trade", "part": "limits", "group": "others", "name": "Ask me for big trades", "line": "A big trade waits for your yes.", "key": "big_trade_on", "safe": [true, false] },
+    { "id": "big_trade_amount", "part": "limits", "group": "others", "name": "A big trade is", "line": "How many gems make a trade big.", "key": "big_trade_amount", "safe": [50, 100, 200, 500, 1000] },
+    { "id": "typed_names", "part": "limits", "group": "others", "name": "Typed hero names", "line": "Your child can ask for a typed name; you approve each one.", "key": "own_names", "safe": [false, true] },
+    { "id": "day_limit", "part": "limits", "group": "gems", "name": "Daily gem limit", "line": "Gems your child can spend in a day. Earning is never limited.", "key": "day_limit", "safe": "limit" },
+    { "id": "month_limit", "part": "limits", "group": "gems", "name": "Monthly gem limit", "line": "Gems your child can spend in a month.", "key": "month_limit", "safe": "limit" },
+    { "id": "ask_all", "part": "limits", "group": "gems", "name": "Ask me for every purchase", "line": "Every purchase waits for your yes.", "key": "ask_all", "safe": [true, false] },
+    { "id": "power_ups", "part": "limits", "group": "gems", "name": "Power-ups", "line": "The Alchemist's power-ups. Off: none can be bought or used.", "key": "power_ups", "safe": [false, true] },
+    { "id": "sky_gems", "part": "limits", "group": "gems", "name": "Buy sky tickets with gems", "line": "Off: tickets are only earned.", "key": "sky_gems", "safe": [false, true] },
+    { "id": "dragons", "part": "limits", "group": "shows", "name": "Dragons", "line": "Friendly dragons. Stay high keeps them in the sky; Off removes them.", "key": "dragons", "safe": ["off", "high", "on"] },
+    { "id": "calm", "part": "limits", "group": "shows", "name": "Calm motion", "line": "No swaying, falling leaves or effects.", "key": "calm" },
+    { "id": "neutral_avatars", "part": "limits", "group": "shows", "name": "Neutral avatars", "line": "Also show avatars with a neutral body.", "key": "neutral_avatars" },
+    { "id": "sky_on", "part": "limits", "group": "shows", "name": "Sky travel", "line": "The airships and sky harbours.", "key": "sky_on", "safe": [false, true] },
+
+    { "id": "levels", "part": "learning", "name": "Maths and Words levels", "line": "Keep the questions in one range, set a level, or start again.", "key": "learn" },
+    { "id": "quiz_report", "part": "learning", "name": "Quiz friends report", "line": "Questions seen and answered right, for maths and for words." },
+    { "id": "mirelo", "part": "learning", "name": "Teacher Mirelo", "line": "Mirelo's lessons (when they are switched on).", "where": ["game"] },
+
+    { "id": "signin", "part": "account", "name": "Sign-in and security", "line": "Who is signed in. Sign out." },
+    { "id": "cloud_save", "part": "account", "name": "Cloud save", "line": "Keep one game safe online." },
+    { "id": "pin", "part": "account", "name": "Game PIN", "line": "The PIN that opens For grown-ups on each device." },
+    { "id": "history", "part": "account", "name": "Change history", "line": "Every change to a control, with Undo." },
+    { "id": "share", "part": "account", "name": "Share the game", "line": "Tell another family about the game." },
+    { "id": "rate", "part": "account", "name": "Rate the game", "line": "On Google Play, in the Android app.", "where": ["game"] },
+    { "id": "game_details", "part": "account", "name": "Game details", "line": "The world and drawing status, for when you write to us.", "where": ["game"] },
+    { "id": "delete", "part": "account", "name": "Delete my data", "line": "Removes everything the game holds." }
+  ]
+}
