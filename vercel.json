@@ -1,5 +1,21 @@
 {
   "redirects": [
-    { "source": "/:path*", "has": [{ "type": "host", "value": "free-game-vitale.vercel.app" }], "destination": "https://dreneric.com/:path*", "permanent": true }
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "free-game-vitale.vercel.app"
+        }
+      ],
+      "destination": "https://dreneric.com/:path*",
+      "permanent": true
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/report-sync",
+      "schedule": "17 9 * * *"
+    }
   ]
 }

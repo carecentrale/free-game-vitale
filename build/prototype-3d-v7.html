@@ -3,7 +3,116 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.143 (3D)</title>
+<title>Adventurers of Drenerics v0.6.144 (3D)</title>
+<!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
+     The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
+     that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
+     Every error becomes one report: game version, visit code, the error's words, where it was seen and when. Nothing about
+     the child. Reports wait on this device (kidsgame.errq, 30 at most) until they are delivered:
+       1. to the database's error table (game_errors), straight from here, without the database library;
+       2. only if the database cannot be reached: to our website host (dreneric.com/api/report), which keeps it and moves it
+          into the same table once the database answers again, so every report ends up in one place;
+       3. if neither answers (no internet): kept here and sent the next time the game opens or the internet comes back.
+     The report number (report_id) makes a report count once however many ways it arrives.
+     An error before the game has finished starting shows a friendly card with Try again, instead of red technical text.
+     The same error is reported once a visit, and at most 20 reports a visit. -->
+<script>
+(function () {
+  var SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co', SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
+  var BACKUP = 'https://dreneric.com/api/report', QKEY = 'kidsgame.errq', QMAX = 30, VISIT_MAX = 20;
+  var id = function () { return Math.random().toString(36).slice(2) + Date.now().toString(36); };
+  var S = window.__startup = {
+    done: false,
+    version: (document.title.match(/v(\d+\.\d+\.\d+)/) || [])[1] || '',
+    visit: id(),
+    sent: 0, seen: {}, card: null, lines: [], busy: false,
+  };
+  var cut = function (s, n) { return String(s == null ? '' : s).slice(0, n); };
+  var load = function () { try { var q = JSON.parse(localStorage.getItem(QKEY) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; } };
+  var keep = function (q) { try { localStorage.setItem(QKEY, JSON.stringify(q.slice(-QMAX))); } catch (e) {} };
+  var post = function (url, headers, body) {
+    return fetch(url, { method: 'POST', headers: headers, body: body, keepalive: true }).then(function (r) { return r.ok; }, function () { return false; });
+  };
+  var toDatabase = function (r) {
+    return post(SB_URL + '/rest/v1/game_errors?on_conflict=report_id',
+      { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
+      JSON.stringify([r]));
+  };
+  var toBackup = function (r) { return post(BACKUP, { 'Content-Type': 'text/plain' }, JSON.stringify(r)); };
+  // Sends what waits, oldest first; stops at the first report nothing could take (no internet), to try again later
+  S.flush = function () {
+    if (S.busy) return Promise.resolve();
+    var q = load();
+    if (!q.length) return Promise.resolve();
+    S.busy = true;
+    var r = q[0];
+    return toDatabase(r).then(function (ok) { return ok || toBackup(r); }).then(function (ok) {
+      S.busy = false;
+      if (!ok) return;
+      keep(load().filter(function (x) { return x.report_id !== r.report_id; }));
+      return S.flush();
+    }, function () { S.busy = false; });
+  };
+  S.report = function (err, where) {
+    try {
+      var message = cut((err && err.message) || err, 500), place = cut(where || 'window', 80);
+      if (!S.done && !/^startup/.test(place)) place = cut('startup ' + place, 80);
+      var key = place + '|' + message;
+      if (S.seen[key] || S.sent >= VISIT_MAX) return;
+      S.seen[key] = 1; S.sent++;
+      var q = load();
+      q.push({ report_id: id(), version: cut(S.version, 20), player_id: cut(S.visit, 40), message: message,
+        stack: cut((err && err.stack) || '', 2000), where_seen: place, seen_at: new Date().toISOString(), via: 'game' });
+      keep(q);
+      S.flush();
+    } catch (e) {}
+  };
+  // The card for a child when the game could not start: words for the child, the technical lines folded away for grown-ups
+  S.showCard = function (line) {
+    try {
+      if (line) S.lines.push(cut(line, 300));
+      if (!document.body) { document.addEventListener('DOMContentLoaded', function () { S.showCard(); }); return; }
+      if (!S.card) {
+        var c = S.card = document.createElement('div');
+        c.id = 'startFail';
+        c.setAttribute('role', 'alertdialog');
+        c.style.cssText = 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(40,25,10,.55);font-family:system-ui,sans-serif';
+        c.innerHTML = '<div style="background:#f6e3c6;border:4px solid #9a6a3c;border-radius:18px;color:#4a2c17;max-width:min(420px,90vw);padding:18px 20px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.35)">' +
+          '<div style="font-size:21px;font-weight:700">Oh no! The game could not start.</div>' +
+          '<div style="margin-top:8px;font-size:16px">It is not your fault. The game makers get a note about it.</div>' +
+          '<button id="startFailRetry" style="margin-top:14px;min-height:56px;padding:0 28px;border:0;border-radius:999px;background:#3aa83a;color:#fff;font-size:19px;font-weight:700">Try again</button>' +
+          '<details style="margin-top:12px;text-align:left;font-size:12px"><summary style="cursor:pointer">For grown-ups</summary><div id="startFailLines" style="white-space:pre-wrap;word-break:break-word;margin-top:4px"></div></details></div>';
+        document.body.appendChild(c);
+        document.getElementById('startFailRetry').addEventListener('click', function () { location.reload(); });
+        var splash = document.getElementById('splash'); if (splash) splash.remove();
+      }
+      document.getElementById('startFailLines').textContent = 'Version ' + (S.version || '?') + '\n' + S.lines.join('\n');
+    } catch (e) {}
+  };
+  // Every error on the page. Capturing also catches a game script that could not be downloaded (it does not bubble).
+  addEventListener('error', function (e) {
+    var t = e && e.target;
+    if (t && t !== window) {
+      if (t.tagName !== 'SCRIPT') return;   // a picture or sound that did not load is not an error of the game
+      var msg = 'A part of the game could not be downloaded: ' + (t.src || 'the game script');
+      S.report(msg, 'script'); if (!S.done) S.showCard(msg);
+      return;
+    }
+    var m = (e && e.message) || 'Error';
+    S.report((e && e.error) || m, 'window');
+    if (!S.done) S.showCard(m + (e && e.lineno ? ' (line ' + e.lineno + ')' : ''));
+  }, true);
+  addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason;
+    S.report(r, 'promise');
+    if (!S.done) S.showCard(String((r && r.message) || r));
+  });
+  // A game that has not finished starting after 90 seconds is reported (not shown: a slow phone may still get there)
+  setTimeout(function () { if (!S.done) S.report('The game had not finished starting after 90 seconds', 'startup slow'); }, 90000);
+  addEventListener('online', function () { S.flush(); });
+  setTimeout(function () { S.flush(); }, 3000);   // reports kept from an earlier visit
+})();
+</script>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -489,9 +598,11 @@ var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LIN
 </div>
 
 <script type="module">
-// Shows any error on the page itself, so it can be read without a developer console
+// Shows any error on the page itself, so it can be read without a developer console. Before the game has finished starting,
+// the safety net at the top of the page shows its friendly card instead (0.6.144).
 function showErr(msg) {
   try {
+    if (window.__startup && !window.__startup.done) return;
     let b = document.getElementById('errBanner');
     if (!b) {
       b = document.createElement('div');
@@ -506,6 +617,17 @@ addEventListener('error', e => showErr('Error: ' + e.message + ' (line ' + e.lin
 addEventListener('unhandledrejection', e => showErr('Error: ' + ((e.reason && e.reason.message) || e.reason)));
 
 import * as THREE from 'three';
+
+// Rounded boxes on canvases (castle life's sign) for browsers that cannot draw them (0.6.144: "g.roundRect is not a
+// function" on older phones). Same shape, made of four arcs.
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    r = Math.max(0, Math.min(Number(Array.isArray(r) ? r[0] : r) || 0, Math.abs(w) / 2, Math.abs(h) / 2));
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+    return this;
+  };
+}
 
 // ---- World settings ----
 // ---- World: 400,000 x 400,000 blocks, generated on demand from a seed. Only the 4000 x 4000 area around the start can be played. ----
@@ -4345,6 +4467,11 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.144', title: 'When the game cannot start', items: [
+    'If something goes wrong while the game starts, a friendly card now says so, with a Try again button.',
+    'The game makers now hear about problems by themselves, even when the internet is away for a while.',
+    'Fixed: castle signs on some older phones and tablets.',
+  ] },
   { v: '0.6.143', title: 'Tidier trees', items: [
     'Tall, narrow trees like cottonwoods no longer have branches poking out of their leaves.',
     'Leaf clumps no longer float beside trees: every one is part of the tree.',
@@ -12460,7 +12587,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.143';
+const VERSION = '0.6.144';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12593,7 +12720,7 @@ function togetherCard() {
   });
 }
 // Random id for this visit only. It is never stored, so it cannot follow a player from one visit to the next.
-const pid = Math.random().toString(36).slice(2) + Date.now().toString(36);
+const pid = (window.__startup && window.__startup.visit) || Math.random().toString(36).slice(2) + Date.now().toString(36);   // made by the safety net, so its reports carry it (0.6.144)
 try { localStorage.removeItem('kidsgame.pid'); } catch (e) {}   // remove the old stored device code
 
 // ---- Enemy debug log: enemies that leave the map. Kept on this device (parent area) and sent to the admin log.
@@ -13343,17 +13470,12 @@ addEventListener('pagehide', () => {
   if (worldId && channelJoined && !leftLogged) { leftLogged = true; logEvent('world_left', 'players ' + playersInWorld()); }
 });
 addEventListener('pagehide', flushEvents);
+// Every error report goes through the safety net at the top of the page (0.6.144): it keeps the report on the device until
+// the database (or, when the database cannot be reached, the website's backup) has it. The safety net also listens for
+// the page's own errors, so there is no second listener here.
 function logError(err, where) {
-  if (!sb) return;
-  sb.from('game_errors').insert({
-    version: VERSION, player_id: pid,
-    message: String((err && err.message) || err).slice(0, 500),
-    stack: String((err && err.stack) || '').slice(0, 2000),
-    where_seen: String(where).slice(0, 80)
-  }).then(() => {}, () => {});
+  try { window.__startup.report(err, where); } catch (e) {}
 }
-addEventListener('error', e => logError(e.error || e.message, 'window'));
-addEventListener('unhandledrejection', e => logError(e.reason, 'promise'));
 
 // ---- Looks: race sets skin and hair, sex sets shirt and trousers ----
 const RACE = {
@@ -17656,6 +17778,8 @@ window.gameTest = {
 };
 // ---- Start-up done (0.6.142) ----
 // Everything above is set up now. The Gem Jar waited for this: its goal from the saved game is checked and shown.
+// The safety net stops treating errors as a game that could not start (0.6.144).
+if (window.__startup) window.__startup.done = true;
 jarReady = true;
 if (jarGoal && jarPrice() === null) jarGoal = null;
 renderJar();

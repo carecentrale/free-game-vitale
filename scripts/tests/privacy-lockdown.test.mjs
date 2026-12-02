@@ -15,7 +15,14 @@ const sql = read('docs/migrations/0007_lockdown.sql');
 test('the game never stores a device or player code', () => {
   assert.ok(!/localStorage\.setItem\(\s*'kidsgame\.pid'/.test(game), 'the game still saves kidsgame.pid on the device');
   assert.match(game, /localStorage\.removeItem\('kidsgame\.pid'\)/, 'the old stored code is not removed');
-  assert.match(game, /const pid = Math\.random\(\)/, 'the visit code is not made fresh on each visit');
+  // 0.6.144: the visit code is made by the safety net at the top of the page (so start-up error reports carry it), fresh on
+  // each visit and never stored by itself. A report waiting on the device to be delivered carries the code of its own visit
+  // only, and is deleted once delivered (privacy page, "Error reports").
+  assert.match(game, /const pid = \(window\.__startup && window\.__startup\.visit\) \|\| Math\.random\(\)/, 'the visit code is not made fresh on each visit');
+  const net = game.slice(game.indexOf("<!-- ---- Safety net (0.6.144"), game.indexOf('</script>', game.indexOf("<!-- ---- Safety net (0.6.144")));
+  assert.match(net, /var id = function \(\) \{ return Math\.random\(\)\.toString\(36\)\.slice\(2\) \+ Date\.now\(\)\.toString\(36\); \};/);
+  assert.match(net, /    visit: id\(\),/);
+  assert.doesNotMatch(net, /setItem\('kidsgame\.(pid|visit)/, 'the safety net never stores the visit code by itself');
 });
 
 test('the game reaches shared worlds only through the by-code functions', () => {

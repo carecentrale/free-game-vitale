@@ -31,6 +31,8 @@ const sent = {
   sent['shared-world presence fields'] = [...new Set([...ret.matchAll(/(?:^|,)\s*([a-zA-Z_]+)\s*(?=[:,]|$)/g)].map(m => m[1]))].sort();
 }
 if (/capacitor-app-update|AppUpdate/.test(game)) sent['other requests'] = ['google_play_update_check'];
+// 0.6.144: the safety net's backup route for error reports, used when the database cannot be reached
+if (game.includes('/api/report')) (sent['other requests'] = sent['other requests'] || []).push('error_report_backup');
 
 test('the game code sends records of every kind this test looks for (the patterns still match the code)', () => {
   for (const [what, names] of Object.entries(sent)) assert.ok(names.length > 0, 'found nothing for ' + what);

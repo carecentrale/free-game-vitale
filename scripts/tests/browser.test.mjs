@@ -138,6 +138,7 @@ async function setupPage(page, base, opts = {}) {
     }
   }, { saves, choice, quiz: !!opts.quiz, vital: !!opts.vital, togetherCard: !!opts.togetherCard, story: !!opts.story });
   if (opts.init) await page.addInitScript(opts.init);   // runs before the game, e.g. to stand in for the Android app
+  if (opts.routes) await opts.routes(page);   // the test's own answers for some addresses (0.6.144)
   await page.goto(base + '/play/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof window.gameProbe === 'function', null, { timeout: 60000 });
 }
@@ -5412,4 +5413,60 @@ for (const [what, key, icon] of [['a dye', 'v_dye_red', 'gem'], ['a Tailor look'
       assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
       assert.match(r.jar, /\bon\b/, 'the jar should still show the goal');
     }, { saves: [JSON.stringify({ ...JSON.parse(savedGame()), jar: { key, icon, name: 'Goal', where: 'x', reached: false } })] }));
+}
+
+
+// 0.6.144 (Nick's rule of 2 Dec 2026): a game that cannot start tells the child kindly and tells us, even when the
+// database is down. The game is served with a crash at the top of its script, as on 2 Dec with the Gem Jar.
+async function crashAtStart(page, { db }) {
+  const got = { db: [], backup: [] };
+  await page.route(/\/play\/(index\.html)?$/, route => {
+    const html = fs.readFileSync(path.join(root, 'www', 'play', 'index.html'), 'utf8')
+      .replace("import * as THREE from 'three';\n", "import * as THREE from 'three';\nthrow new Error('Test crash at start');\n");
+    route.fulfill({ status: 200, contentType: 'text/html', body: html });
+  });
+  await page.route(/\/rest\/v1\/game_errors/, route => {
+    got.db.push({ url: route.request().url(), rows: JSON.parse(route.request().postData()) });
+    route.fulfill({ status: db === 'ok' ? 201 : 503, body: '' });
+  });
+  await page.route('https://dreneric.com/api/report', route => {
+    got.backup.push(JSON.parse(route.request().postData()));
+    route.fulfill({ status: 200, body: 'kept' });
+  });
+  return got;
+}
+for (const db of ['ok', 'down']) {
+  test(`0.6.144 a game that crashes at start shows the friendly card and its report reaches ${db === 'ok' ? 'the database' : 'the website backup (database down)'}`, { skip, timeout: 120000 }, async () => {
+    const server = await serveWww();
+    const browser = await chromium.launch({ ...(CHROME_PATH ? { executablePath: CHROME_PATH } : {}), args: await browserArgs() });
+    try {
+      const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
+      await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\//, route => {
+        const local = path.join(THREE_DIR, new URL(route.request().url()).pathname.replace('/npm/three@0.160.0/', ''));
+        route.fulfill(fs.existsSync(local) ? { status: 200, contentType: 'text/javascript', body: fs.readFileSync(local) } : { status: 404, body: '' });
+      });
+      const got = await crashAtStart(page, { db });
+      await page.goto(`http://127.0.0.1:${server.address().port}/play/`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => !!document.getElementById('startFail'), null, { timeout: 30000 });
+      const card = await page.evaluate(() => ({ text: document.getElementById('startFail').innerText, lines: document.getElementById('startFailLines').textContent, banner: !!document.getElementById('errBanner') }));
+      assert.match(card.text, /Oh no! The game could not start\./);
+      assert.match(card.text, /Try again/);
+      assert.match(card.lines, /Test crash at start/);
+      assert.equal(card.banner, false, 'no red technical text for the child');
+      for (let i = 0; i < 50 && !(db === 'ok' ? got.db.length : got.backup.length); i++) await page.waitForTimeout(100);
+      assert.equal(got.db.length, 1, 'the database is tried first');
+      const r = got.db[0].rows[0];
+      assert.equal(r.message, 'Test crash at start');
+      assert.equal(r.where_seen, 'startup window');
+      assert.match(r.report_id, /^[a-z0-9]{8,40}$/);
+      if (db === 'ok') {
+        assert.equal(got.backup.length, 0);
+        assert.equal(await page.evaluate(() => localStorage.getItem('kidsgame.errq')), '[]', 'nothing left waiting');
+      } else {
+        assert.equal(got.backup.length, 1, 'the backup gets it when the database is down');
+        assert.equal(got.backup[0].report_id, r.report_id, 'the same report number, so it is stored once');
+      }
+    } finally { await browser.close(); server.close(); }
+  });
 }

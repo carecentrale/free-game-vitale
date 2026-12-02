@@ -115,5 +115,5 @@ test('0.6.142 before start-up is done, a saved goal is kept and the jar reads no
   assert.deepEqual(j.says, []);
   assert.ok(block.includes('var jarReady = false;'), 'a var, so reading it early is never an error');
   const end = game.slice(game.indexOf('// ---- Start-up done (0.6.142) ----'));
-  assert.match(end, /^\/\/ ---- Start-up done \(0\.6\.142\) ----\n[^\n]*\njarReady = true;\nif \(jarGoal && jarPrice\(\) === null\) jarGoal = null;\nrenderJar\(\);\nwindow\.gameProbe = /);
+  assert.match(end, /^\/\/ ---- Start-up done \(0\.6\.142\) ----\n(?:\/\/[^\n]*\n)+(?:if \(window\.__startup\) window\.__startup\.done = true;\n)?jarReady = true;\nif \(jarGoal && jarPrice\(\) === null\) jarGoal = null;\nrenderJar\(\);\nwindow\.gameProbe = /);
 });

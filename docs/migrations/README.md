@@ -47,7 +47,7 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 35 | 0033_sky_travel.sql | 0033_sky_travel | Applied 2 Dec 2026 at 09:45 Toronto time (live version 20261202144527; Nick: "I approve 1-4"). Game 0.6.140, EPIC-5: parent_settings.sky_on and sky_gems (both On at first); the sky goods in the Market catalog (sky ticket, umbrella, glider levels 1 to 5, sky goggles, brass backpack). |
 | 36 | 0034_sky_settings.sql | 0034_sky_settings | Applied 2 Dec 2026 at 09:45 Toronto time (live version 20261202144541; same approval). Data only: the Sky travel card's 36 rows in market_settings at their starting values, with sky_records 1 (the seven sky records are sent). |
 
-**Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
+**Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database. `0035_error_reports.sql` (game 0.6.144: report number, time seen and route for error reports) waits for Nick's yes; the game 0.6.144 must not go live before it is applied.
 
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.
 Keep the order of the table, not of the file names.

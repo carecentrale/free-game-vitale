@@ -94,6 +94,8 @@ async function load() {
   $('treesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('badgesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Badges: the owner's account only (0.6.133, SPEC-070)   // Trees: the owner's account only (0.6.132, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
+  $('startFailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // games that failed to start: owner only (0.6.144)
+  if (session.user.email === OWNER_EMAIL) loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
@@ -790,6 +792,45 @@ function renderErrors(errors) {
     : '<div class="muted">No errors recorded. 🎉</div>';
 }
 
+// ---- Games that failed to start (0.6.144) ----
+// One row per game version: games that stopped while starting, games still not started after 90 seconds, the last one,
+// and the error seen most. Reports moved in by the website's backup are counted too (via 'backup').
+async function loadStartFails() {
+  const since = new Date(Date.now() - 14 * DAY).toISOString();
+  const { data, error } = await sb.from('game_errors').select('created_at,seen_at,version,message,where_seen,via,player_id')
+    .like('where_seen', 'startup%').gte('created_at', since).order('created_at', { ascending: false }).limit(2000);
+  if (error) { $('startFails').textContent = 'Not available: ' + error.message + ' (needs migration 0035)'; return; }
+  $('startFails').innerHTML = startFailTable(data);
+  fetch('/api/report-sync?count=1').then(r => r.json()).then(j => {
+    $('backupWaiting').textContent = j.waiting ? j.waiting + ' report(s) waiting in the website\'s backup.' : 'Nothing waiting in the website\'s backup.';
+  }, () => { $('backupWaiting').textContent = 'The website\'s backup could not be asked.'; });
+}
+function startFailTable(rows) {
+  const by = new Map();
+  for (const r of rows) {
+    const v = r.version || '?', g = by.get(v) || { v, stopped: new Set(), slow: new Set(), last: '', backup: 0, msgs: new Map() };
+    const when = r.seen_at || r.created_at;
+    (r.where_seen === 'startup slow' ? g.slow : g.stopped).add(r.player_id || when);   // one game is one visit code
+    if (when > g.last) g.last = when;
+    if (r.via === 'backup') g.backup++;
+    if (r.where_seen !== 'startup slow') g.msgs.set(r.message, (g.msgs.get(r.message) || 0) + 1);
+    by.set(v, g);
+  }
+  if (!by.size) return '<div class="muted">No game failed to start. 🎉</div>';
+  const list = [...by.values()].sort((a, b) => b.last.localeCompare(a.last));
+  return '<table><tr><th>Version</th><th>Stopped while starting</th><th>Not started after 90 s</th><th>Last one</th><th>Error seen most</th><th>Via backup</th></tr>' +
+    list.map(g => { const top = [...g.msgs].sort((a, b) => b[1] - a[1])[0]; return `<tr><td>${esc(g.v)}</td><td>${g.stopped.size}</td><td>${g.slow.size}</td><td>${esc(new Date(g.last).toLocaleString())}</td><td>${top ? esc(top[0]) : ''}</td><td>${g.backup}</td></tr>`; }).join('') +
+    '</table>';
+}
+$('backupMove').addEventListener('click', async () => {
+  $('backupWaiting').textContent = 'Moving...';
+  try {
+    const j = await (await fetch('/api/report-sync', { method: 'POST' })).json();
+    $('backupWaiting').textContent = j.error ? 'Could not move them: ' + j.error : `Moved ${j.moved}; ${j.waiting} still waiting.`;
+    if (!j.error) loadStartFails().catch(() => {});
+  } catch (e) { $('backupWaiting').textContent = 'Could not move them: ' + e.message; }
+});
+
 $('refresh').addEventListener('click', load);
 $('clearErrors').addEventListener('click', async () => {
   if (!confirm('Clear all recorded errors? This cannot be undone.')) return;
@@ -1259,6 +1300,17 @@ $('activityBody').addEventListener('click', async e => {
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
     <div class="card"><b>Visits per day (last 14 days)</b><div id="daily" class="bars" style="margin-top:8px"></div></div>
     <div class="card"><b>What people did (last 7 days)</b><div id="kinds" class="bars" style="margin-top:8px"></div></div>
+  </div>
+
+  <!-- Games that failed to start (0.6.144, owner only): from the safety net's reports (where_seen starting "startup") -->
+  <div class="card hide" id="startFailCard">
+    <b>Games that failed to start (last 14 days)</b>
+    <div class="muted">A game that stopped while starting, or had not finished starting after 90 seconds. Reports wait on the
+      player's device until they arrive; when the database cannot be reached they go to the website's backup and are moved in
+      here once a day, or with the button.</div>
+    <div id="startFails" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><span class="muted" id="backupWaiting"></span>
+      <button class="secondary" id="backupMove">Move them in now</button></div>
   </div>
 
   <div class="card">
