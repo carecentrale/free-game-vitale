@@ -11716,9 +11716,8 @@ if (saved) {
   skyLoad(saved.sky);
   sellLoad(saved.sold);
   missionLoad(saved.ms);
-  lookLoad(saved.look);
+  lateLoad = saved;          // looks and the tree book are read at Startup, once their lists exist (0.6.134: a game with a bought look stopped here)
   badgeLoad(saved.badges);   // 0.6.132 (SPEC-070)
-  bookLoad(saved.book);       // 0.6.134 (SPEC-065)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
   tradeLoad(saved.tr);
@@ -14148,6 +14147,7 @@ const BOOKS = {
   trees: { items: () => treeTable || [], id: k => k.no, place: k => k.home, places: () => treeHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'trees' },
 };
 var bookFound = { trees: new Set() };   // what this child has found, by book
+var lateLoad;   // the saved game, for the parts read at Startup (no starting value here: it is set before this line runs)
 const bookSave = () => Object.fromEntries(Object.entries(bookFound).map(([b, s]) => [b, [...s]]));
 function bookLoad(g) {
   bookFound = { trees: new Set() };
@@ -15773,6 +15773,10 @@ document.getElementById('newerGo').addEventListener('click', async () => {
 });
 
 // ---- Startup ----
+// Read now, not with the rest of the saved game: the lists they check (the Tailor's looks, the Dyer's colours, the books)
+// are made further down the file than the saved game is read. Before 0.6.134 a saved game with a bought look or colour
+// stopped the game here ("Cannot access 'TAILOR_ITEMS' before initialization").
+if (lateLoad) { try { lookLoad(lateLoad.look); } catch (e) { logError(e, 'looks'); } try { bookLoad(lateLoad.book); } catch (e) { logError(e, 'book'); } lateLoad = null; }
 // A game saved before 0.6.126: its old answer and look become the matching avatar number; the picture does not change (SPEC-060)
 if (profile && !avatarOk(profile.avatar)) { const n = heroOf(profile).avatar; if (n !== null) profile.avatar = n; }
 applyLook();

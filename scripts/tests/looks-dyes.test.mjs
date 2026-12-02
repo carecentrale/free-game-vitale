@@ -38,7 +38,7 @@ test('D2: Basic 15, Bright 60, Shiny 250, Glow 800, Rainbow 2,500; a step opens 
 test('D3: a bought colour goes on shirt, trousers, shoes and belt, for free, and is kept with the save', () => {
   assert.deepEqual(api.LOOK_PARTS, ['shirt', 'pants', 'shoes', 'belt']);
   assert.match(block, /LOOK_PARTS\.includes\(what\) && \(value === '' \|\| dyesOwned\.has\(value\)\)/);
-  assert.ok(game.includes('look: lookSave(),') && game.includes('lookLoad(saved.look);'));
+  assert.ok(game.includes('look: lookSave(),') && game.includes('lookLoad(lateLoad.look);'));   // read at Startup since 0.6.134
   assert.match(block, /gemChange\(-g\.price, 'dyer:' \+ g\.id\)/);
 });
 

@@ -5160,7 +5160,7 @@ test('SPEC-064: a tree card has the name and sizes from the table (red maple, we
     assert.equal(r.band1.fact, 'Maple leaves turn red.'); assert.equal(r.band5.fact, 'In autumn, red maple leaves turn brilliant scarlet before they fall.');
     assert.equal(r.band1.flag, true, 'the flag of SPEC-038 beside the fact');
     // the real tap
-    await page.evaluate(() => { window.gameTest.facts.close(); window.gameTest.facts.wait(5000); });
+    await page.evaluate(() => { window.gameTest.facts.close(); window.gameTest.facts.wait(5000); const c = document.getElementById('bookBadge'); if (c) c.remove(); });   // ten kinds found: the Seedling card (0.6.134) is put away
     const tap = await page.evaluate(s => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => {
       const T = window.gameTest.trees, at = T.screen(s.x + 0.5 + (s.two ? 0.5 : 0), s.gy + 2.2, s.z + 0.5 + (s.two ? 0.5 : 0));
       ok({ at, hit: T.tapAt(at[0], at[1]) });
@@ -5221,3 +5221,14 @@ test('SPEC-065: a new kind goes into the book once; a secret tree shows only ? a
     assert.deepEqual(JSON.parse(r.save).trees.sort((a, b) => a - b), [1, 10, 36]);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// 0.6.134: a saved game with a bought look and an earned look and a tree book opens (before, it stopped with
+// "Cannot access 'TAILOR_ITEMS' before initialization": the looks were read before their lists were made)
+test('0.6.134: a saved game with a bought cape, the leaf hat and a tree book reopens with them', { skip, timeout: 120000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.earned, null, { timeout: 60000 });
+    const r = await page.evaluate(() => ({ save: window.gameTest.earned.save(), book: window.gameTest.trees.book.found() }));
+    assert.deepEqual(r.save.owned, ['cape_plain_0']); assert.equal(r.save.me.wear.cape, 'cape_plain_0'); assert.equal(r.save.me.wear.hat, 'hat_leaf');
+    assert.deepEqual(r.save.earned, [['hat_leaf', 'trees']]); assert.deepEqual(r.book.sort((a, b) => a - b), [1, 36]);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [(() => { const g = JSON.parse(phoneGame()); g.look = { me: { skin: 1, hairC: 1, hairS: 'curly', wear: { cape: 'cape_plain_0', hat: 'hat_leaf' } }, dyes: [], owned: ['cape_plain_0'], earned: [['hat_leaf', 'trees']] }; g.book = { trees: [36, 1] }; return JSON.stringify(g); })()] }));
