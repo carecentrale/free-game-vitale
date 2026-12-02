@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.132 (3D)</title>
+<title>Adventurers of Drenerics v0.6.133 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -781,7 +781,7 @@ function treeLook(x, z) {
 // are solid. Tree sizes come from Natural Resources Canada fact sheets; the words in the game are our own.
 const TREE_CREDIT = 'Tree sizes come from Natural Resources Canada (tidcf.nrcan.gc.ca). The words are our own.';
 // The owner's Trees card (market_settings rows tree_*): scale, ages, autumn colour, how many trees, how often each kind
-const TREE = { mpb: 1, young: 30, grown: 55, full: 15, autumn: 15, dens: { Forest: 1, Taiga: 1, Grassland: 0.3, 'Cold edge': 0.2 }, often: { Common: 70, Uncommon: 25, Rare: 5 }, book: [10, 25, 50, 100] };
+const TREE = { facts: false, mpb: 1, young: 30, grown: 55, full: 15, autumn: 15, dens: { Forest: 1, Taiga: 1, Grassland: 0.3, 'Cold edge': 0.2 }, often: { Common: 70, Uncommon: 25, Rare: 5 }, book: [10, 25, 50, 100] };
 const TREE_AGES = { young: [0.25, 0.5], grown: [0.5, 0.8], full: [0.8, 1] };   // share of the full-grown height for each age
 // Shape families. trunk: usual trunk width as a share of the height (when the table has none); top: where a bird can
 // sit, as a share of the height; crown: half the crown's width as a share of the height; low: where the crown starts.
@@ -870,7 +870,7 @@ function treeColour(text, young, fallback) {
 // The owner's settings (Trees card) in use
 function setTreeSettings(v) {
   const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
-  const next = { mpb: n('tree_mpb', 1), young: n('tree_young', 30), grown: n('tree_grown', 55), full: n('tree_full', 15), autumn: n('tree_autumn', 15),
+  const next = { facts: v.tree_facts === 1, mpb: n('tree_mpb', 1), young: n('tree_young', 30), grown: n('tree_grown', 55), full: n('tree_full', 15), autumn: n('tree_autumn', 15),
     dens: { Forest: n('tree_forest', 1), Taiga: n('tree_taiga', 1), Grassland: n('tree_grass', 0.3), 'Cold edge': n('tree_cold', 0.2) },
     often: { Common: n('tree_common', 70), Uncommon: n('tree_uncommon', 25), Rare: n('tree_rare', 5) },
     book: [n('tree_b1', 10), n('tree_b2', 25), n('tree_b3', 50), n('tree_b4', 100)] };
@@ -3881,6 +3881,9 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.133', title: 'Tap a tree', items: [
+    'Tap any tree to learn its name and its real size.',
+  ] },
   { v: '0.6.132', title: 'All your badges in one place, and a My looks tab', items: [
     'New: all your badges in one place! Tap Powers, then Badges. Every badge now gives gems, and you get gems for the badges you already have.',
     'The bag has a new My looks tab. Your leaf hat from the tree book grows a new leaf at every tree badge.',
@@ -6032,7 +6035,7 @@ function blockFromQuickBar() {
 }
 
 canvas.addEventListener('pointerdown', e => {
-  if (e.button === 2 && birdTapAt(e.clientX, e.clientY)) return;   // a right-click on a bird never places a block or casts (0.6.98)
+  if (e.button === 2 && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY))) return;   // a right-click on a bird never places a block or casts (0.6.98)
   if (e.button === 2 && defOf(held()) && defOf(held()).kind === 'spell') { fireAt(e.clientX, e.clientY); return; }
   if (e.button === 2) {
     const a = aim(e);
@@ -6059,6 +6062,9 @@ canvas.addEventListener('pointerdown', e => {
   // A press on a bird never digs, builds, fights or casts: if it was a tap, its fun fact opens on release (0.6.98, SPEC-037)
   pendingBird = birdTapAt(e.clientX, e.clientY);
   if (pendingBird) return;
+  // A press on a tree in front of every block never digs, builds, fights or casts: a tap opens its card (0.6.133, SPEC-064)
+  pendingTree = treeTapAt(e.clientX, e.clientY);
+  if (pendingTree) return;
   // The Spell button is lit: this tap only casts. It does not dig, build or hit (0.6.74)
   if (spellArmed) { pendingCast = { x: e.clientX, y: e.clientY }; return; }
   if (defOf(held()) && defOf(held()).kind === 'spell') { pendingCast = { x: e.clientX, y: e.clientY }; return; }
@@ -6116,6 +6122,8 @@ canvas.addEventListener('pointerup', e => {
   pendingPal = false;
   if (press && press.id === e.pointerId && !press.moved && pendingMerchant) { tapMerchant(pendingMerchant); if (spellArmed) armSpell(false); }
   if (press && press.id === e.pointerId && !press.moved && pendingBird) openBirdCard(pendingBird.kind);
+  if (press && press.id === e.pointerId && !press.moved && pendingTree) openTreeCard(pendingTree);
+  pendingTree = null;
   pendingFriend = false;
   pendingMerchant = null;
   pendingBird = null;
@@ -11786,7 +11794,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.132';
+const VERSION = '0.6.133';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12041,6 +12049,7 @@ const MARKET_SETTINGS = [
   ['tree_mpb', 'trees', 1, 0.25, 2, true], ['tree_young', 'trees', 30, 0, 100], ['tree_grown', 'trees', 55, 0, 100], ['tree_full', 'trees', 15, 0, 100], ['tree_autumn', 'trees', 15, 0, 100],
   ['tree_forest', 'trees', 1, 0, 10, true], ['tree_taiga', 'trees', 1, 0, 10, true], ['tree_grass', 'trees', 0.3, 0, 10, true], ['tree_cold', 'trees', 0.2, 0, 10, true],
   ['tree_common', 'trees', 70, 0, 100], ['tree_uncommon', 'trees', 25, 0, 100], ['tree_rare', 'trees', 5, 0, 100],
+  ['tree_facts', 'trees', 0, 0, 1],   // 0.6.133 (SPEC-064): tree fun facts on (1) or off (0); off until the owner has reviewed the facts
   // 0.6.132 (SPEC-070): the Badges card. One gem ladder for every set (level 1 to 5) and the thresholds of the quiz badges,
   // Learning with Mirelo and the Trader's collection. 0.6.134 (SPEC-065) adds the tree book's thresholds to the Trees card.
   ['badge_g1', 'badges', 25, 0, 100000], ['badge_g2', 'badges', 75, 0, 100000], ['badge_g3', 'badges', 250, 0, 100000], ['badge_g4', 'badges', 800, 0, 100000], ['badge_g5', 'badges', 2500, 0, 100000],
@@ -13827,8 +13836,9 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 const BIRD_NAMES = { songbird: 'Songbird', parrot: 'Parrot', owl: 'Owl', duck: 'Duck', penguin: 'Penguin', gull: 'Gull', geese: 'Goose', hawk: 'Hawk' };
 const FACTS_KEY = 'kidsgame.birdFacts', FACTS_SEEN_KEY = 'kidsgame.birdSeen';
 const FACT_REACH = 25, FACT_SHOW_MS = 12000, FACT_GAP_MS = 2000;
-const factRowOk = r => !!r && Number.isInteger(r.id) && !!BIRD_KINDS[r.kind] && [r.v1, r.v2, r.v3, r.v4, r.v5].every(t => typeof t === 'string' && t.length > 0 && t.length <= 200);
-const factsFrom = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [id, f] of Object.entries(v)) if (/^\d{1,12}$/.test(id) && Array.isArray(f) && f.length === 6 && BIRD_KINDS[f[0]] && f.slice(1).every(t => typeof t === 'string' && t.length <= 200)) out[id] = f; return out; };
+const factKindOk = k => !!BIRD_KINDS[k] || /^tree_\d{1,4}$/.test(String(k));   // birds and trees share the pool (0.6.133, SPEC-064)
+const factRowOk = r => !!r && Number.isInteger(r.id) && factKindOk(r.kind) && [r.v1, r.v2, r.v3, r.v4, r.v5].every(t => typeof t === 'string' && t.length > 0 && t.length <= 200);
+const factsFrom = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [id, f] of Object.entries(v)) if (/^\d{1,12}$/.test(id) && Array.isArray(f) && f.length === 6 && factKindOk(f[0]) && f.slice(1).every(t => typeof t === 'string' && t.length <= 200)) out[id] = f; return out; };
 let birdFacts = factsFrom(readJSON(FACTS_KEY, {}));   // fact number -> [kind, version 1 ... version 5]
 // Facts that come with the game (0.6.101, Nick's request of 25 Nov 2026): six for each kind of bird, in the same five
 // reading versions and word limits. A bird's card uses them whenever this device has no downloaded fact for that kind
@@ -13984,7 +13994,7 @@ birdCardEl.id = 'birdCard';
 birdCardEl.style.cssText = 'position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:12;width:min(300px,46vw);max-height:92vh;overflow:auto;box-sizing:border-box;padding:12px 14px 14px;border-radius:18px;background:#fff8e6;color:#2a2233;box-shadow:0 6px 24px rgba(0,0,0,.45);display:none;font-family:system-ui,sans-serif;text-align:center';
 document.body.append(birdCardEl);
 document.head.append(Object.assign(document.createElement('style'), { textContent: '#birdCard canvas{width:min(150px,30vh);height:min(150px,30vh);border-radius:14px;display:block;margin:0 auto}#birdCard .bcName{font-size:30px;font-weight:800;margin:6px 0 4px}#birdCard .bcFact{font-size:22px;line-height:1.3;margin:4px 0 10px}#birdCard .bcX{position:absolute;right:6px;top:6px;min-width:48px;min-height:48px;border:0;border-radius:12px;background:#e9dcc0;color:#2a2233;font-size:22px;font-weight:700;cursor:pointer}#birdCard .bcFlag{display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;color:#6a5f55}#birdCard .aiThanks{font-size:18px;font-weight:600;color:#2a2233}#birdCard .aiThanks~span{display:none}' }));
-let birdCard = null, birdCardClosed = -1e9, birdCardTimer = 0, pendingBird = null;
+let birdCard = null, birdCardClosed = -1e9, birdCardTimer = 0, pendingBird = null, pendingTree = null;
 function closeBirdCard() {
   if (!birdCard) return;
   birdCard = null; birdCardEl.style.display = 'none'; clearTimeout(birdCardTimer); birdCardClosed = performance.now();
@@ -14003,9 +14013,9 @@ function openBirdCard(kind) {
   logOnce('animal_fact', kind + ' ' + (f ? f.id : 'none') + ' band' + birdCard.band);
   return true;
 }
-birdCardEl.addEventListener('click', e => { if (e.target.closest('.bcX')) closeBirdCard(); });
+birdCardEl.addEventListener('click', e => { if (e.target.closest('.bcX')) closeBirdCard(); if (e.target.closest('[data-treebook]')) { closeBirdCard(); if (openTreeBook) openTreeBook(); } });
 // A tap anywhere else closes the card (a tap on another bird opens that bird's card instead)
-document.addEventListener('pointerdown', e => { if (birdCard && !birdCardEl.contains(e.target) && !(e.target === renderer.domElement && birdTapAt(e.clientX, e.clientY))) closeBirdCard(); }, true);
+document.addEventListener('pointerdown', e => { if (birdCard && !birdCardEl.contains(e.target) && !(e.target === renderer.domElement && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY)))) closeBirdCard(); }, true);
 // The bird under a tap: any bird drawn now within 25 blocks that nothing hides, with a generous area around it
 // (at least 1.5 blocks, and never less than a fingertip). Cheap: one screen position for each of the 40 birds at most.
 const birdTapV = new THREE.Vector3();
@@ -14029,6 +14039,94 @@ function birdTapAt(x, y) {
   return best;
 }
 
+// ---- Tap a tree (0.6.133, SPEC-064) ----
+// A tap on a tree within reach opens the same card as a bird: the tree's name, a drawing of its shape with the hero beside
+// it for size, this tree's height in blocks, its full-grown height in metres and in heroes, its trunk, how long it can live,
+// and a fun fact at the child's reading level from the one nature-facts pool (the same AI writer and checker, the same five
+// versions and the same flag as birds). Every number comes from the tree table, never from the AI; a line is left out when
+// the table has none. The fun facts show only when the owner's switch is on (tree_facts, the Trees card): they stay off until
+// the owner has reviewed the facts table and the Play AI declaration covers trees. Nothing about the child is sent; the
+// record is the birds' "animal_fact", with the tree kind. A tap on a tree never digs, builds or fights, and only a tree in
+// front of every block counts, so digging the ground in front of a tree still digs.
+const HERO_TALL = 1.8;
+const treeKindName = t => 'tree_' + t.kind.no;
+const TREE_CARD_TEXT = { tall: 'This one is {h} blocks tall', full: 'Full-grown: up to {m} metres, about {n} of you', trunk: 'Trunk: up to {cm} cm wide', life: 'Can live to {y} years', credit: 'Sizes from Natural Resources Canada.' };
+const tapRay = new THREE.Raycaster();
+// The tree under a tap: a tree within reach (FACT_REACH) whose trunk or crown the tap's line meets before any block
+function treeTapAt(x, y) {
+  if (!treeTable || anyPanelOpen()) return null;
+  tapRay.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
+  const o = tapRay.ray.origin, d = tapRay.ray.direction, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS);
+  let best = null, bt = Infinity;
+  // where a line meets an upright cylinder (centre cx, cz; radius r; from y0 to y1): the distance, or Infinity
+  const cyl = (cx, cz, r, y0, y1) => {
+    const ox = o.x - cx, oz = o.z - cz, a = d.x * d.x + d.z * d.z, b = 2 * (ox * d.x + oz * d.z), c = ox * ox + oz * oz - r * r, disc = b * b - 4 * a * c;
+    if (a < 1e-9 || disc < 0) return Infinity;
+    for (const t of [(-b - Math.sqrt(disc)) / (2 * a), (-b + Math.sqrt(disc)) / (2 * a)]) { const yy = o.y + d.y * t; if (t > 0 && yy >= y0 && yy <= y1) return t; }
+    return Infinity;
+  };
+  for (const c of chunkMeshes.values()) {
+    if (!c.treeList || Math.abs(c.cx - pcx) > 2 || Math.abs(c.cz - pcz) > 2) continue;
+    for (const t of c.treeList) {
+      const f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, k = t.two ? 1 : 0.5, cx = t.x + k, cz = t.z + k;
+      if (Math.hypot(cx - px, cz - pz) > FACT_REACH + t.h * f.crown || !treeLive(t)) continue;
+      const g = t.gy + 1, hit = Math.min(cyl(cx, cz, Math.max(0.35, t.w / 2), g, g + t.h), cyl(cx, cz, Math.max(0.6, t.h * f.crown * 0.9), g + t.h * f.low, g + t.h));
+      if (hit < bt && Math.hypot(o.x + d.x * hit - px, o.z + d.z * hit - pz) <= FACT_REACH) { best = t; bt = hit; }
+    }
+  }
+  if (!best) return null;
+  for (let s = 0.5; s < bt - 0.3; s += 0.5) if (solid(get(Math.floor(o.x + d.x * s), Math.floor(o.y + d.y * s), Math.floor(o.z + d.z * s)))) return null;   // a block is in front: dig it
+  return best;
+}
+// The tree's shape with the hero beside it, drawn on the card's canvas (shapes only)
+function treeCardPicture(t, canvas) {
+  try {
+    const ctx = canvas.getContext('2d'), W = canvas.width, Hh = canvas.height, f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round;
+    ctx.fillStyle = '#d8ecff'; ctx.fillRect(0, 0, W, Hh); ctx.fillStyle = '#8fc46a'; ctx.fillRect(0, Hh - 18, W, 18);
+    const tall = Math.max(t.h, HERO_TALL * 1.2), sc = (Hh - 34) / tall, base = Hh - 18, tx = W * 0.58, cw = Math.max(8, t.h * f.crown * 2 * sc), hex = c => '#' + c.toString(16).padStart(6, '0');
+    ctx.fillStyle = hex(treeBarkHex(t)); const tw = Math.max(3, t.w * sc); ctx.fillRect(tx - tw / 2, base - t.h * sc, tw, t.h * sc);
+    ctx.fillStyle = hex(treeLeafHex(t)); ctx.beginPath();
+    const top = base - t.h * sc, low = base - t.h * f.low * sc;
+    if (['spire', 'cedar', 'larch', 'droop'].includes(t.fam)) { ctx.moveTo(tx, top); ctx.lineTo(tx - cw / 2, low); ctx.lineTo(tx + cw / 2, low); ctx.closePath(); }
+    else ctx.ellipse(tx, (top + low) / 2, cw / 2, Math.max(4, (low - top) / 2), 0, 0, Math.PI * 2);
+    ctx.fill();
+    const hx = W * 0.2, hh = HERO_TALL * sc;   // the hero, at the same scale
+    ctx.fillStyle = '#2e6fb5'; ctx.fillRect(hx - Math.max(2, hh * 0.12), base - hh * 0.75, Math.max(4, hh * 0.24), hh * 0.5);
+    ctx.fillStyle = '#e0b090'; ctx.beginPath(); ctx.arc(hx, base - hh * 0.86, Math.max(2, hh * 0.13), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#4a3a2a'; ctx.fillRect(hx - Math.max(2, hh * 0.1), base - hh * 0.26, Math.max(4, hh * 0.2), hh * 0.26);
+    return true;
+  } catch (e) { return false; }
+}
+// The card's lines: every number from the table row, a line left out when the table has none
+function treeCardLines(t) {
+  const k = t.kind, fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, w) => v[w]);
+  const out = [fill(TREE_CARD_TEXT.tall, { h: Math.round(t.h) }), fill(TREE_CARD_TEXT.full, { m: k.full, n: Math.max(1, Math.round(k.full / HERO_TALL)) })];
+  if (k.cm) out.push(fill(TREE_CARD_TEXT.trunk, { cm: k.cm }));
+  if (k.life) out.push(fill(TREE_CARD_TEXT.life, { y: k.life }));
+  return out;
+}
+var treeFound = null;   // the tree book's answer when a tree card opens (SPEC-065): { line } or null
+function openTreeCard(t) {
+  if (!t) return false;
+  if (!birdCard && performance.now() - birdCardClosed < FACT_GAP_MS) return false;
+  const kind = treeKindName(t), f = TREE.facts ? nextBirdFact(kind) : null;
+  const found = treeFound ? treeFound(t) : null;
+  birdCard = { kind, tree: t.kind.no, id: f ? f.id : null, band: factBand(), text: f ? f.text : '', at: performance.now() };
+  birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button>' + (found && found.line ? `<div class="tcFound">${esc(found.line)}</div>` : '') +
+    '<canvas width="192" height="192"></canvas><div class="bcName">' + esc(t.kind.name.charAt(0).toUpperCase() + t.kind.name.slice(1)) + '</div>' +
+    treeCardLines(t).map(l => `<div class="tcLine">${esc(l)}</div>`).join('') +
+    (f ? '<div class="bcFact">' + esc(f.text) + '</div><div class="bcFlag">' + aiFlagHtml(f.id) + '<span>Something wrong?</span></div>' : '') +
+    (found && found.book ? `<button class="tcBook" data-treebook="1">${esc(found.book)}</button>` : '') +
+    `<div class="tcCredit">${esc(TREE_CARD_TEXT.credit)}</div>`;
+  birdCard.picture = treeCardPicture(t, birdCardEl.querySelector('canvas'));
+  birdCardEl.style.display = 'block';
+  clearTimeout(birdCardTimer); birdCardTimer = setTimeout(closeBirdCard, FACT_SHOW_MS);
+  sfx('tap');
+  logOnce('animal_fact', kind + ' ' + (f ? f.id : 'none') + ' band' + birdCard.band);
+  return true;
+}
+document.head.append(Object.assign(document.createElement('style'), { textContent: '#birdCard .tcLine{font-size:18px;line-height:1.3;margin:2px 0}#birdCard .tcCredit{font-size:13px;color:#6a5f55;margin-top:8px}#birdCard .tcFound{font-size:20px;font-weight:800;color:#2f7a2f;margin:4px 40px 4px 0}#birdCard .tcBook{min-height:56px;margin:8px 0 0;padding:0 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:17px;font-weight:800;cursor:pointer}' }));
+// ---- end of tap a tree ----
 // ---- The report panel: opened from Settings in a shared world ----
 const reportEl = document.createElement('div');
 reportEl.id = 'reportPanel';
@@ -15775,6 +15873,12 @@ window.gameTest = {
     trunk: (x, y, z) => trunkCell(x, y, z), set: v => setTreeSettings({ ...marketValues([]), ...v }), table: text => { treeTable = treeTableFrom(text); treeHomes = [...new Set((treeTable || []).map(k => k.home))]; treeCache.clear(); treeKindPick.clear(); viewReset = true; },
     near: (r = 40) => { const out = []; const x0 = Math.floor(px), z0 = Math.floor(pz); for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const t = treeSpot(x0 + dx, z0 + dz); if (t && treeLive(t)) out.push({ x: t.x, z: t.z, no: t.kind.no, age: t.age, h: t.h, solid: t.solid, two: t.two, gy: t.gy, home: t.home }); } return out; },
     newer: v => friendsNewer([v]), newerShown: () => newerCard.style.display === 'block',
+    // Tap a tree (0.6.133, SPEC-064)
+    card: (no, age = 'grown') => { const k = (treeTable || []).find(r => r.no === no); if (!k) return false; birdCardClosed = -1e9; closeBirdCard(); birdCardClosed = -1e9; return openTreeCard({ ...treeSized(k, age, 1), x: Math.floor(px), z: Math.floor(pz), gy: Math.floor(py) - 1, home: k.home }); },
+    lines: (no, age = 'full') => { const k = (treeTable || []).find(r => r.no === no); return k ? treeCardLines(treeSized(k, age, 1)) : null; },
+    cardText: () => birdCard && birdCard.tree ? { tree: birdCard.tree, text: birdCardEl.innerText, fact: (birdCardEl.querySelector('.bcFact') || {}).textContent || '', flag: !!birdCardEl.querySelector('[data-aiflag]'), credit: !!birdCardEl.querySelector('.tcCredit'), pic: birdCard.picture } : null,
+    tapAt: (x, y) => { const t = treeTapAt(x, y); return t && { no: t.kind.no, x: t.x, z: t.z }; }, screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; },
+    addFact: (id, kind, v) => { birdFacts[id] = [kind, ...v]; }, setFacts: on => setTreeSettings({ ...marketValues([]), tree_facts: on ? 1 : 0 }), setBand: b => { quizLevels.band = b; },
     meshes: () => [...chunkMeshes.values()].filter(c => c.trees).length, fade: () => treeFade.n.value, hits: (x, y, z) => hits(x, y, z) },
   get spellArmed() { return spellArmed; }, armSpell, ageSpell: ms => { spellArmedAt -= ms; }, SPELL_ARM_MS, SWORD_REACH, swordGap, handSlow, digTime,
   get handDigTold() { return handDigTold; }, get powersOpen() { return powersOpen; }, togglePowers, fitRecent, get hudText() { return hud.textContent; },

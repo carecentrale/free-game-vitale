@@ -5127,3 +5127,51 @@ test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge 
     assert.match(off, /Not open yet/);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [(() => { const g = JSON.parse(phoneGame()); g.quiz = { math: { opened: 30, first: 30, later: 0 }, words: { opened: 0, first: 0, later: 0 } }; return JSON.stringify(g); })()] }));
+
+// ---- 0.6.133 (SPEC-064): tap a tree to learn about it ----
+test('SPEC-064: a tree card has the name and sizes from the table (red maple, western larch, Canada yew), opens with no fact and no error words while facts are off, shows the fact at the reading level with the flag once on, and a real tap on a tree opens it without digging', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const T = window.gameTest.trees, out = {};
+      out.maple = T.lines(36); out.larch = T.lines(1); out.yew = T.lines(100);
+      out.ten = []; for (const no of [1, 5, 10, 20, 30, 36, 50, 70, 90, 100]) { T.card(no); const c = T.cardText(); out.ten.push(!!c && c.tree === no && /blocks tall/.test(c.text) && /Full-grown: up to \d+ metres, about \d+ of you/.test(c.text) && c.pic && c.credit); }
+      T.card(36); out.off = T.cardText();
+      T.setFacts(true);
+      T.addFact(999001, 'tree_36', ['Maple leaves turn red.', 'Maple leaves can turn bright red.', 'In autumn, red maple leaves turn a bright red.', 'In autumn, the leaves of the red maple turn a bright, fiery red.', 'In autumn, red maple leaves turn brilliant scarlet before they fall.']);
+      T.setBand(1); T.card(36); out.band1 = T.cardText();
+      T.setBand(5); T.card(36); out.band5 = T.cardText();
+      T.setFacts(false);
+      // a real tap: the nearest tree in view near the start, tapped on its trunk
+      let spot = null;
+      for (let rr = 20; rr < 1500 && !spot; rr += 37) for (let a = 0; a < 24 && !spot; a++) { const x = Math.floor(200000 + Math.cos(a / 24 * 6.283) * rr), z = Math.floor(200000 + Math.sin(a / 24 * 6.283) * rr); for (let dx = -10; dx <= 10 && !spot; dx++) for (let dz = -10; dz <= 10 && !spot; dz++) { const t = T.spot(x + dx, z + dz); if (t && t.h > 6) spot = t; } }
+      window.gameTest.setPos(spot.x + 6.5, spot.gy + 1.01, spot.z + 0.5);
+      window.gameTest.trees.set({});
+      const t0 = performance.now(); while (performance.now() - t0 < 20000 && !T.near(8).some(t => t.x === spot.x && t.z === spot.z)) await new Promise(ok => setTimeout(ok, 300));
+      await new Promise(ok => setTimeout(ok, 3000));
+      window.gameTest.facts.faceTo(spot.x + 0.5, spot.z + 0.5);
+      return { ...out, spot };
+    });
+    assert.deepEqual(r.maple, ['This one is 25 blocks tall', 'Full-grown: up to 25 metres, about 14 of you', 'Trunk: up to 60 cm wide', 'Can live to 100 years']);
+    assert.deepEqual(r.larch.slice(1), ['Full-grown: up to 70 metres, about 39 of you', 'Trunk: up to 200 cm wide', 'Can live to 400 years']);
+    assert.deepEqual(r.yew, ['This one is 2 blocks tall', 'Full-grown: up to 2 metres, about 1 of you'], 'no trunk or age line for the Canada yew');
+    assert.deepEqual(r.ten, Array(10).fill(true), 'ten kinds open a card');
+    assert.equal(r.off.fact, ''); assert.equal(r.off.flag, false); assert.doesNotMatch(r.off.text, /error|failed|undefined|null/i);
+    assert.equal(r.band1.fact, 'Maple leaves turn red.'); assert.equal(r.band5.fact, 'In autumn, red maple leaves turn brilliant scarlet before they fall.');
+    assert.equal(r.band1.flag, true, 'the flag of SPEC-038 beside the fact');
+    // the real tap
+    await page.evaluate(() => { window.gameTest.facts.close(); window.gameTest.facts.wait(5000); });
+    const tap = await page.evaluate(s => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => {
+      const T = window.gameTest.trees, at = T.screen(s.x + 0.5 + (s.two ? 0.5 : 0), s.gy + 2.2, s.z + 0.5 + (s.two ? 0.5 : 0));
+      ok({ at, hit: T.tapAt(at[0], at[1]) });
+    }))), r.spot);
+    assert.ok(tap.at[2] < 1 && tap.at[0] > 0 && tap.at[0] < 800 && tap.at[1] > 0 && tap.at[1] < 600, 'the tree is on screen: ' + JSON.stringify(tap));
+    {
+      assert.ok(tap.hit && tap.hit.x === r.spot.x && tap.hit.z === r.spot.z, 'a tap on the trunk finds the tree: ' + JSON.stringify(tap));
+      await page.mouse.click(tap.at[0], tap.at[1]);
+      await page.waitForTimeout(800);
+      const after = await page.evaluate(() => window.gameTest.trees.cardText());
+      assert.ok(after && after.tree === r.spot.no, 'the card opened');
+    }
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));

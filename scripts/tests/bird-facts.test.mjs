@@ -53,7 +53,7 @@ test('the requests to the AI carry only the bird kind, the place, the rules and 
   assert.match(RULES.join(' '), /hurt, killed or eaten/); assert.match(RULES.join(' '), /No people, brands, films, games, politics or religion/);
   // the function takes nothing from the caller but the bird kind, and reads only the facts table and the daily limit
   const plain = fn.replace(/\/\/.*$/gm, '');
-  assert.deepEqual([...plain.matchAll(/db\.from\('([a-z_]+)'\)/g)].map(m => m[1]).filter((v, i, a) => a.indexOf(v) === i).sort(), ['ai_runs', 'bird_facts', 'game_settings']);   // ai_runs: the note of each run, nothing about a player
+  assert.deepEqual([...plain.matchAll(/db\.from\('([a-z_]+)'\)/g)].map(m => m[1]).filter((v, i, a) => a.indexOf(v) === i).sort(), ['ai_runs', 'bird_facts', 'game_settings', 'market_settings']);   // ai_runs: the note of each run, nothing about a player; market_settings: the owner's tree facts switch (0.6.133)
   assert.deepEqual([...plain.matchAll(/body\.(\w+)/g)].map(m => m[1]).filter((v, i, a) => a.indexOf(v) === i), ['kind']);
   assert.doesNotMatch(plain, /players|game_events|cloud_saves|reports'/);
   assert.match(plain, /data\.user\.email === OWNER/); assert.match(plain, /db\.rpc\('bird_facts_cron_ok', \{ p: cron \}\)/);
@@ -109,7 +109,7 @@ test('the game: facts are only downloaded, all five versions, never one band; se
   // a press on a bird returns before digging, fighting, building or casting
   const down = game.slice(game.indexOf('pendingMerchant = merchantAt(e.clientX, e.clientY);'), game.indexOf('if (spellArmed) { pendingCast = { x: e.clientX'));
   assert.match(down, /pendingBird = birdTapAt\(e\.clientX, e\.clientY\);\s+if \(pendingBird\) return;/);
-  assert.match(game, /if \(e\.button === 2 && birdTapAt\(e\.clientX, e\.clientY\)\) return;/);
+  assert.match(game, /if \(e\.button === 2 && \(?birdTapAt\(e\.clientX, e\.clientY\)/);
 });
 
 test('the admin page has the owner\'s card: every fact with its status and reason, remove, the daily limit and "Write new facts now"', () => {
@@ -181,4 +181,24 @@ test('0.6.102: every run of the AI writer is noted (worked or failed, with the r
   const admin = read('www/admin.html');
   assert.match(admin, /sb\.from\('ai_runs'\)/); assert.match(admin, /id="factsAlert"/);
   assert.match(admin, /The AI writer could not write new facts on /);
+});
+
+// ---- 0.6.133 (SPEC-064): trees in the same pool ----
+import { treeKindsFrom, setTreeKinds, TREE_CHECKS, isTreeKind } from '../../docs/functions/bird-facts/logic.mjs';
+test('trees: kinds from the tree table, the row given to the writer, and the checker rejects a fact whose numbers differ from the row', () => {
+  const kinds = treeKindsFrom(fs.readFileSync(path.join(root, 'www/data/trees.csv'), 'utf8'));
+  assert.equal(Object.keys(kinds).length, 100);
+  assert.ok(isTreeKind('tree_36') && !isTreeKind('penguin'));
+  assert.equal(kinds.tree_36.name, 'red maple');
+  assert.match(kinds.tree_36.sizes, /up to 25 metres; trunk: up to 60 cm wide; can live to 100 years/);
+  assert.doesNotMatch(kinds.tree_100.sizes, /trunk|live/, 'no trunk or age when the table has none');
+  setTreeKinds(kinds);
+  const w = writerRequest('tree_36', 'forest', [], 3, 'm'), c = checkerRequest('tree_36', ['a', 'b', 'c', 'd', 'e'], [], 'm');
+  assert.match(w.system, /real trees/); assert.match(w.messages[0].content, /red maple tree/); assert.match(w.messages[0].content, /may use these numbers only/);
+  assert.match(c.messages[0].content, /"numbers"/);
+  const good = ['Maple leaves turn red.', 'Maple leaves can turn bright red.', 'In autumn, red maple leaves turn a bright red.', 'In autumn, the leaves of the red maple turn bright red.', 'In autumn, red maple leaves turn brilliant scarlet before they fall.'];
+  const yes = '{"true":true,"safe":true,"simple":true,"limits":true,"new":true,"same":true}';
+  assert.equal(judge(good, yes, TREE_CHECKS).ok, false, 'no answer to "numbers": rejected');
+  assert.equal(judge(good, yes.replace('}', ',"numbers":true}'), TREE_CHECKS).ok, true);
+  setTreeKinds({});
 });

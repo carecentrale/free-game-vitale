@@ -10,7 +10,7 @@
 // POST {action:'run', kind?} with the owner's sign-in, or with the weekly call's header x-cron-secret: writes and checks new
 // facts, for 100 seconds at most in one call (the weekly schedule calls three times, ten minutes apart).
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { run, DAILY_START, KINDS } from './logic.mjs';
+import { run, DAILY_START, KINDS, treeKindsFrom, setTreeKinds, isTreeKind } from './logic.mjs';
 
 const OWNER = 'yammay@gmail.com';   // the owner's sign-in account (only it may ask for new facts), not the public contact
 const SITE = 'https://dreneric.com';
@@ -57,7 +57,12 @@ Deno.serve(async (req: Request) => {
     source = byCron ? 'weekly' : 'owner';
     if (!Deno.env.get('ANTHROPIC_API_KEY')) { await note(source, false, {}, 'the key ANTHROPIC_API_KEY is not set'); return json({ ok: false, error: 'no key' }); }
     const body = await req.json().catch(() => ({}));
-    const only = typeof body.kind === 'string' && KINDS[body.kind as keyof typeof KINDS] ? body.kind : null;
+    // Trees (0.6.133, SPEC-064): only when the owner's switch is on (market_settings tree_facts = 1). Their names and sizes
+    // come from the tree table on our own site; nothing else is read or sent.
+    setTreeKinds({});
+    const { data: tf } = await db.from('market_settings').select('value').eq('key', 'tree_facts').maybeSingle();
+    if (tf && Number(tf.value) === 1) { const r = await fetch(SITE + '/data/trees.csv'); if (r.ok) setTreeKinds(treeKindsFrom(await r.text())); }
+    const only = typeof body.kind === 'string' && (KINDS[body.kind as keyof typeof KINDS] || isTreeKind(body.kind)) ? body.kind : null;
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
     const began = Date.now();
     const out = await run({

@@ -42,6 +42,7 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 31 | 0029_hero_names.sql | 0029_hero_names | Applied 30 Nov 2026 at 21:13 Toronto time (live version 20261201021335; Nick: "push db changes"). Game 0.6.125; Nick's yes to user names and typed names a grown-up approves, 30 Nov 2026). |
 | 32 | 0030_neutral_avatars.sql | 0030_neutral_avatars | Applied 1 Dec 2026 at 12:17 Toronto time (live version 20261201171730; Nick: "Yes apply changes and release and build"). Game 0.6.126, SPEC-060: one new column, neutral_avatars (boolean, off at first), on parent_settings. Checked after: the column is there, and the live list matches this table. |
 | 33 | 0031_share_reward_1000.sql | 0031_share_reward_1000 | Applied 1 Dec 2026 at 18:38 Toronto time (live version 20261201233806; Nick: "Push db changes and to main and the build to the playstore"). Game 0.6.130, SPEC-058 version 2: the share reward's stored value went from its old starting value of 500 gems to 1,000 (it was still 500). No structure or access rule change. Checked after: share_gems reads 1000; the live list has 33 entries and matches this table. |
+| (34) | 0032_tree_facts.sql | (not applied) | **Waiting for Nick's review** of the facts table and the Play AI declaration (SPEC-064, game 0.6.133): the facts pool takes tree kinds (tree_1 to tree_9999). Not in the live list until applied. |
 
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database.
 
