@@ -200,3 +200,27 @@ test('broadleaf trees fork low into branches under a crown of many leaf clusters
   assert.ok(ctx.draw(tree('spire')).some(p => p[0] === 'cone'), 'a spruce is still a cone');
   void T;
 });
+
+// ---- 0.6.143 (Nick's photos): branches and clusters stay inside the crown ----
+test('every branch ends inside the crown and no leaf cluster floats off it, for every broadleaf shape and many trees', () => {
+  const fn = block('function drawTreeParts(t) {', '\n// One chunk\'s trees as one mesh');
+  const ctx = { Math, hash3: (x, y, z, s) => ((Math.imul(x ^ y, 2654435761) ^ Math.imul(z ^ s, 40503)) >>> 0) / 4294967295, seed: 3 };
+  vm.createContext(ctx);
+  vm.runInContext(TREES.slice(TREES.indexOf('const TREE_FAMILIES = {'), TREES.indexOf('// The table\'s shape family words')) + fn + ';globalThis.draw = drawTreeParts; globalThis.F = TREE_FAMILIES;', ctx);
+  const args = { round: [0.24, 0.57, 1, 0.68], small: [0.2, 0.55, 1, 0.66], narrow: [0.16, 0.56, 1.1, 0.8], vase: [0.3, 0.66, 1, 0.55] };
+  for (const fam of Object.keys(args)) for (const h of [3, 8, 20, 35]) for (let x = 0; x < 25; x++) {
+    const t = { h, w: 0.6, fam, x: x * 7, z: x * 13 }, [fork, mid, wk, tk] = args[fam];
+    const wide = h * ctx.F[fam].crown * 2 * wk, tall = h * tk, rx = 0.3 * wide, ry = 0.3 * tall, cy = h * mid;
+    const parts = ctx.draw(t), where = fam + ' h' + h + ' tree ' + x;
+    for (const p of parts.filter(p => p[1] === 'bark').slice(1)) {   // branches: [shape, bark, x, y, z, w, len, w, -tilt, sway, shade, turn]
+      const len = p[6], tilt = -p[8], d = Math.hypot(len * Math.sin(tilt) / rx, (p[3] + len * Math.cos(tilt) - cy) / ry);
+      assert.ok(d <= 0.7, where + ': a branch tip sticks out (' + d.toFixed(2) + ')');
+    }
+    for (const p of parts.filter(p => p[1] === 'leaf').slice(1)) {
+      const d = Math.hypot(Math.hypot(p[2], p[4]) / rx, (p[3] - cy) / ry);
+      assert.ok(d <= 1.001, where + ': a leaf cluster floats off the crown (' + d.toFixed(2) + ')');
+    }
+  }
+  const top = ctx.draw({ h: 30, w: 0.6, fam: 'droop', x: 1, z: 2 });   // a hemlock's nodding top grows out of its cone
+  assert.equal(top[2][2], 0); assert.ok(top[2][3] < 30 * (0.08 + 0.86), 'the top starts inside the cone'); assert.ok(Math.abs(top[2][8]) <= 0.25, 'it nods, not hangs');
+});

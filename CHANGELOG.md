@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.143: Tidier trees (Nick's photos of 2 Dec 2026)
+- Nick's photos: the tall, narrow trees (cottonwoods, tulip-tree) had two or three long dark branches sticking far out of the crown like a slingshot, and small leaf clusters floating beside and above the crown.
+- Broadleaf trees (round, small, narrow and vase shapes): every branch now ends well inside the crown (its tip within two thirds of the crown's middle mass; the branch is tilted less, then shortened, until it does), and every leaf cluster and tuft sits inside or on the crown's middle mass instead of off it. Wide trees look nearly the same; narrow trees lose the slingshot. Hemlocks and Douglas-firs: their nodding top now grows out of the top of the cone (it hung off one side). Other conifers and yews are unchanged. Scenery only: no change to where trees grow, their kinds, sizes, trunks or collisions.
+- Checked: fast tests, with a new one drawing 400 trees of every broadleaf shape and size (branch tips and clusters inside the crown); before-and-after pictures of the narrow, vase, small and round trees. Not checked on a phone.
+
 ## 0.6.142: Fix: some saved games stopped at start ("Cannot access 'DYES' before initialization"), and a start-order check
 - **What happened**: Nick's screen showed a red error list (DYES, sb, friendMirrors, pendingBird, pendingTree, bookOpen). There was one cause: a saved game whose **Gem Jar** goal was a **dye** or a **Tailor look** stopped while the game was starting. Loading the jar read the goal's price (at the restore of the saved game, and again when the owner's prices were applied), but the dye and Tailor lists are set up further down the game. The game stopped on that line, so nothing after it was set up, and every frame and tap afterwards failed with the other errors in the list. A goal of a power-up or a castle merchant's offer was not affected.
 - **Fix**: the jar now waits for the end of start-up (`jarReady`). Until then a saved goal is only kept. At the end of the game script (new mark `// ---- Start-up done (0.6.142) ----`) it is checked and shown. Nothing a child sees changes, and their saved goal is kept.
