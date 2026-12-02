@@ -5136,7 +5136,7 @@ test('SPEC-064: a tree card has the name and sizes from the table (red maple, we
       const T = window.gameTest.trees, out = {};
       out.maple = T.lines(36); out.larch = T.lines(1); out.yew = T.lines(100);
       out.ten = []; for (const no of [1, 5, 10, 20, 30, 36, 50, 70, 90, 100]) { T.card(no); const c = T.cardText(); out.ten.push(!!c && c.tree === no && /blocks tall/.test(c.text) && /Full-grown: up to \d+ metres, about \d+ of you/.test(c.text) && c.pic && c.credit); }
-      T.setFacts(false); T.card(36); out.off = T.cardText();   // facts are on by default since 0.6.138: turned off here first
+      T.setFacts(false); T.card(36); out.off = T.cardText();   // facts are on by default since 0.6.139: turned off here first
       T.setFacts(true);
       T.addFact(999001, 'tree_36', ['Maple leaves turn red.', 'Maple leaves can turn bright red.', 'In autumn, red maple leaves turn a bright red.', 'In autumn, the leaves of the red maple turn a bright, fiery red.', 'In autumn, red maple leaves turn brilliant scarlet before they fall.']);
       T.setBand(1); T.card(36); out.band1 = T.cardText();
@@ -5234,8 +5234,8 @@ test('0.6.135: a saved game with a bought cape, the leaf hat and a tree book reo
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [(() => { const g = JSON.parse(phoneGame()); g.look = { me: { skin: 1, hairC: 1, hairS: 'curly', wear: { cape: 'cape_plain_0', hat: 'hat_leaf' } }, dyes: [], owned: ['cape_plain_0'], earned: [['hat_leaf', 'trees']] }; g.book = { trees: [36, 1] }; return JSON.stringify(g); })()] }));
 
-// ---- 0.6.138: the frame rate record (Nick, 1 Dec 2026) ----
-test('0.6.138: the frame rate is sent as one gameplay record after a minute of play, then every 5 minutes, with numbers and game words only', { skip, timeout: 120000 }, () =>
+// ---- 0.6.139: the frame rate record (Nick, 1 Dec 2026) ----
+test('0.6.139: the frame rate is sent as one gameplay record after a minute of play, then every 5 minutes, with numbers and game words only', { skip, timeout: 120000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
     const r = await page.evaluate(() => {

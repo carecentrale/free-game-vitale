@@ -167,7 +167,7 @@ test('the tree card: numbers from the table only, lines left out when the table 
   assert.match(card, /TREE\.facts \? nextBirdFact\(kind\) : null/);
   assert.match(card, /aiFlagHtml\(f\.id\)/);
   assert.match(card, /logOnce\('animal_fact', kind \+ ' ' \+ \(f \? f\.id : 'none'\) \+ ' band' \+ birdCard\.band\)/);
-  assert.match(game, /\['tree_facts', 'trees', 1, 0, 1\]/, 'on by default (0.6.138)');
+  assert.match(game, /\['tree_facts', 'trees', 1, 0, 1\]/, 'on by default (0.6.139)');
   assert.match(game, /const TREE = \{ facts: true,/);
   assert.match(game, /const factKindOk = k => !!BIRD_KINDS\[k\] \|\| \/\^tree_\\d\{1,4\}\$\/\.test\(String\(k\)\)/);
   assert.doesNotMatch(card, /fetch\(|anthropic/i, 'the game never calls an AI');
@@ -180,7 +180,7 @@ test('the tree facts migration is applied, and the facts function asks for trees
   assert.match(fn, /eq\('key', 'tree_facts'\)/); assert.match(fn, /if \(!tf \|\| Number\(tf\.value\) === 1\)/);
 });
 
-// ---- 0.6.137 (Nick's review): leafier broadleaf trees ----
+// ---- 0.6.138 (Nick's review): leafier broadleaf trees ----
 test('broadleaf trees fork low into branches under a crown of many leaf clusters, the same on every device; conifers keep their shape', () => {
   const fn = block('function drawTreeParts(t) {', '\n// One chunk\'s trees as one mesh');
   const T = trees();

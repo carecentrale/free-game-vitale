@@ -176,11 +176,11 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 ## Collection books (0.6.135, SPEC-065)
 - One collection book: `BOOKS` (items, id, place, places, secret, order, badge set) and `BOOK_TEXT`. The tree book is the first. Tabs come from the table's Home column, secret cards from its "Secret card in the book" column: never pick a tree out in code.
 - What a child found is kept with the saved game (`book`), one book per child. A thing counts when its card opens (`bookFind`). The grid draws only the rows on screen and one either side (`bookDraw`).
-- Keep the marks `// ---- Collection books (0.6.135, SPEC-065) ----` and `// ---- end of collection books ----`, and `// ---- Tap a tree (0.6.134, SPEC-064) ----` and `// ---- end of tap a tree ----`. Tree facts are on by default since 0.6.138 (`tree_facts` 1, Nick's "in by default"); migration 0032 is applied.
-- Names come from the lore (0.6.138, the Lore Keeper's SUP-005): the book is the Ringbook, the tree badges Leafspotter, Barkreader, Ringreader and Keeper of Years, the leaf hat the Greenbrim. New names for things a child sees come from the Lore Keeper's supplements, not from the builder.
+- Keep the marks `// ---- Collection books (0.6.135, SPEC-065) ----` and `// ---- end of collection books ----`, and `// ---- Tap a tree (0.6.134, SPEC-064) ----` and `// ---- end of tap a tree ----`. Tree facts are on by default since 0.6.139 (`tree_facts` 1, Nick's "in by default"); migration 0032 is applied.
+- Names come from the lore (0.6.139, the Lore Keeper's SUP-005): the book is the Ringbook, the tree badges Leafspotter, Barkreader, Ringreader and Keeper of Years, the leaf hat the Greenbrim. New names for things a child sees come from the Lore Keeper's supplements, not from the builder.
 
-## Frame rate record (0.6.138)
-- `frame_rate` (a gameplay record) is sent after 1 minute of play, then every 5 minutes, from the 2-second samples of `perfTick`. It holds numbers and game words only: never a device model, screen size or anything that tells devices apart (`scripts/tests/frame-rate.test.mjs`). Keep the marks `// ---- Frame rate record (0.6.138) ----` and `// ---- end of frame rate record ----`.
+## Frame rate record (0.6.139)
+- `frame_rate` (a gameplay record) is sent after 1 minute of play, then every 5 minutes, from the 2-second samples of `perfTick`. It holds numbers and game words only: never a device model, screen size or anything that tells devices apart (`scripts/tests/frame-rate.test.mjs`). Keep the marks `// ---- Frame rate record (0.6.139) ----` and `// ---- end of frame rate record ----`.
 
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.

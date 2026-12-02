@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     // come from the tree table on our own site; nothing else is read or sent.
     setTreeKinds({});
     const { data: tf } = await db.from('market_settings').select('value').eq('key', 'tree_facts').maybeSingle();
-    // on unless the owner turned it off (on by default since 0.6.138)
+    // on unless the owner turned it off (on by default since 0.6.139)
     if (!tf || Number(tf.value) === 1) { const r = await fetch(SITE + '/data/trees.csv'); if (r.ok) setTreeKinds(treeKindsFrom(await r.text())); }
     const only = typeof body.kind === 'string' && (KINDS[body.kind as keyof typeof KINDS] || isTreeKind(body.kind)) ? body.kind : null;
     const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);

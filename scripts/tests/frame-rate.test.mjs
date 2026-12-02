@@ -1,4 +1,4 @@
-// The frame rate record (0.6.138, Nick, 1 Dec 2026): what it holds and when it is sent. The browser test is in
+// The frame rate record (0.6.139, Nick, 1 Dec 2026): what it holds and when it is sent. The browser test is in
 // browser.test.mjs. Run:  node --test scripts/tests/frame-rate.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html');
-const i = game.indexOf('// ---- Frame rate record (0.6.138) ----'), j = game.indexOf('// ---- end of frame rate record ----');
+const i = game.indexOf('// ---- Frame rate record (0.6.139) ----'), j = game.indexOf('// ---- end of frame rate record ----');
 
 test('the frame rate record is one gameplay record, sent after a minute of play and then every 5 minutes, only while playing and shown', () => {
   assert.ok(i > 0 && j > i, 'the block and its marks');
