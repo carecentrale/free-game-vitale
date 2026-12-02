@@ -5426,7 +5426,7 @@ async function crashAtStart(page, { db }) {
     route.fulfill({ status: 200, contentType: 'text/html', body: html });
   });
   await page.route(/\/rest\/v1\/game_errors/, route => {
-    got.db.push({ url: route.request().url(), rows: JSON.parse(route.request().postData()) });
+    got.db.push({ url: route.request().url(), rows: [JSON.parse(route.request().postData())] });
     route.fulfill({ status: db === 'ok' ? 201 : 503, body: '' });
   });
   await page.route('https://dreneric.com/api/report', route => {

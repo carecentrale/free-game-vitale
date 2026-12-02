@@ -30,13 +30,14 @@ function page({ db = 'ok', backup = 'ok', store = {}, title = 'Adventurers of Dr
   const answer = (how, list, req) => {
     if (how === 'offline') return Promise.reject(new TypeError('Failed to fetch'));
     list.push(req);
+    if (how === 'has') return Promise.resolve({ ok: false, status: 409 });
     return Promise.resolve({ ok: how === 'ok', status: how === 'ok' ? 201 : 503 });
   };
   const ctx = {
     document: { title, body, createElement: mk, getElementById: id => els[id] || null, addEventListener() {} },
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
     fetch: (url, o) => url.startsWith('https://rsrmuruskjtnxqmzvmnl.supabase.co/rest/v1/game_errors')
-      ? answer(db, sent.db, { url, ...o, rows: JSON.parse(o.body) })
+      ? answer(db, sent.db, { url, ...o, rows: [JSON.parse(o.body)] })
       : answer(backup, sent.backup, { url, ...o, row: JSON.parse(o.body) }),
     setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; },
     location: { reload() { ctx.reloaded = true; } },
@@ -74,8 +75,8 @@ test('a report goes to the database, with report number, version, visit code, wh
   await settle();
   assert.equal(p.sent.db.length, 1);
   const r = p.sent.db[0];
-  assert.match(r.url, /\/rest\/v1\/game_errors\?on_conflict=report_id$/);
-  assert.equal(r.headers.Prefer, 'resolution=ignore-duplicates,return=minimal', 'a report that arrives twice is kept once');
+  assert.match(r.url, /\/rest\/v1\/game_errors$/);
+  assert.equal(r.headers.Prefer, 'return=minimal', 'a plain insert: the public key cannot read the table');
   assert.deepEqual(Object.keys(r.rows[0]).sort(), ['message', 'player_id', 'report_id', 'seen_at', 'stack', 'version', 'via', 'where_seen']);
   assert.equal(r.rows[0].version, '0.6.144');
   assert.equal(r.rows[0].message, 'Boom');
@@ -113,6 +114,15 @@ test('when the database is down, the report goes to the website backup; when bot
   assert.equal(later.sent.db[0].rows[0].message, 'No internet');
   assert.equal(later.sent.db[0].rows[0].report_id, keptId, 'the same report number, so it is stored once');
   assert.deepEqual(queue(later), []);
+});
+
+test('a report the database already has (409: its number is there) counts as delivered, and is not sent to the backup', async () => {
+  const p = page({ db: 'has' });
+  p.S.report(new Error('Twice'), 'window');
+  await settle();
+  assert.equal(p.sent.db.length, 1);
+  assert.equal(p.sent.backup.length, 0);
+  assert.deepEqual(queue(p), []);
 });
 
 test('the same error is reported once a visit, at most 20 reports a visit, and at most 30 wait on the device', async () => {

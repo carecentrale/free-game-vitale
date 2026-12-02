@@ -29,9 +29,9 @@ test('the backup tries the database first; a report the database takes is not ke
   const out = await handleReport({ method: 'POST', origin: 'https://dreneric.com', body: JSON.stringify(report()) }, { fetch: d.fetch, putBlob: async (...a) => kept.push(a), now: () => NOW });
   assert.equal(out.status, 200); assert.equal(out.body, 'database');
   assert.equal(kept.length, 0);
-  assert.match(d.rows[0].url, /\/rest\/v1\/game_errors\?on_conflict=report_id$/);
-  assert.equal(d.rows[0].headers.Prefer, 'resolution=ignore-duplicates,return=minimal');
-  assert.equal(d.rows[0].body[0].via, 'backup');
+  assert.match(d.rows[0].url, /\/rest\/v1\/game_errors$/);
+  assert.equal(d.rows[0].headers.Prefer, 'return=minimal');
+  assert.equal(d.rows[0].body.via, 'backup');
   assert.equal(out.headers['Access-Control-Allow-Origin'], 'https://dreneric.com');
 });
 
@@ -75,7 +75,8 @@ test('kept reports are moved into the database and deleted from the backup only 
 
 test('toDatabase says no when the database does not answer', async () => {
   assert.equal(await toDatabase(report(), async () => { throw new Error('x'); }), false);
-  assert.equal(await toDatabase(report(), async () => ({ ok: false })), false);
+  assert.equal(await toDatabase(report(), async () => ({ ok: false, status: 503 })), false);
+  assert.equal(await toDatabase(report(), async () => ({ ok: false, status: 409 })), true, '409: the database has this report number already');
 });
 
 test('the routes, the daily move-in, the private store and the database change are in place', () => {

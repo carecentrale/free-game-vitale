@@ -30,13 +30,12 @@
   var cut = function (s, n) { return String(s == null ? '' : s).slice(0, n); };
   var load = function () { try { var q = JSON.parse(localStorage.getItem(QKEY) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; } };
   var keep = function (q) { try { localStorage.setItem(QKEY, JSON.stringify(q.slice(-QMAX))); } catch (e) {} };
+  // 409: the database has this report number already (it came another way), so it is delivered too
   var post = function (url, headers, body) {
-    return fetch(url, { method: 'POST', headers: headers, body: body, keepalive: true }).then(function (r) { return r.ok; }, function () { return false; });
+    return fetch(url, { method: 'POST', headers: headers, body: body, keepalive: true }).then(function (r) { return r.ok || r.status === 409; }, function () { return false; });
   };
   var toDatabase = function (r) {
-    return post(SB_URL + '/rest/v1/game_errors?on_conflict=report_id',
-      { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      JSON.stringify([r]));
+    return post(SB_URL + '/rest/v1/game_errors', { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, JSON.stringify(r));
   };
   var toBackup = function (r) { return post(BACKUP, { 'Content-Type': 'text/plain' }, JSON.stringify(r)); };
   // Sends what waits, oldest first; stops at the first report nothing could take (no internet), to try again later

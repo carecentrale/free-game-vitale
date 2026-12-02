@@ -27,15 +27,16 @@ export function cleanReport(r, now = Date.now()) {
   };
 }
 
-// True when the database has the report (also when it had it already)
+// True when the database has the report, also when it had it already: 409 is "this report number is there". (A plain
+// insert: "insert or skip" needs the right to read the table, which the game's public key rightly does not have.)
 export async function toDatabase(row, fetchFn = fetch) {
   try {
-    const r = await fetchFn(SB_URL + '/rest/v1/game_errors?on_conflict=report_id', {
+    const r = await fetchFn(SB_URL + '/rest/v1/game_errors', {
       method: 'POST',
-      headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=ignore-duplicates,return=minimal' },
-      body: JSON.stringify([row]),
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(row),
     });
-    return r.ok;
+    return r.ok || r.status === 409;
   } catch (e) { return false; }
 }
 
