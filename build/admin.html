@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Adventurers of Drenerics Admin</title>
+<title>Adventurers of Drenerics: parent portal</title>
 <style>
   :root{--bg:#f4f6fb;--card:#fff;--ink:#1d2433;--muted:#667085;--line:#e4e7ee;--accent:#3b6fd8;--bad:#c0392b}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111521;--card:#1a2030;--ink:#e8ecf5;--muted:#9aa3b5;--line:#2a3247;--accent:#6f9cf0;--bad:#ff6b5b}}
@@ -27,6 +27,17 @@
   .err{color:var(--bad);font-size:13px;margin-top:8px}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .hide{display:none}
+  /* the parent portal (0.6.148, SPEC-067): tabs across the top on a computer, a bar at the bottom on a phone; text 16 px, buttons 44 px */
+  .ptabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .ptabs button{min-height:44px;font-size:16px}
+  .pcount{display:inline-block;min-width:20px;border-radius:999px;background:#c0392b;color:#fff;font-size:13px;padding:0 6px}
+  .prow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:16px}
+  .prow:last-child{border-bottom:0}
+  .prow .muted{font-size:14px}
+  .prow select{font-size:16px;min-height:44px}
+  section.part .card{margin-bottom:10px}
+  @media (max-width:700px){.ptabs{position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px;background:var(--card);border-top:1px solid var(--line);z-index:20;flex-wrap:nowrap;overflow-x:auto}
+    .ptabs button{flex:1 0 auto;font-size:14px;padding:8px}body{padding-bottom:80px}.prow{flex-wrap:wrap}}
   .muted{color:var(--muted);font-size:13px}
   @media (max-width:600px){table{font-size:12px}}
 </style>
@@ -85,6 +96,12 @@ async function load() {
   if (!session) { show('signin'); return; }
   show('dash');
   $('who').textContent = 'Signed in as ' + (session.user.email || 'admin');
+  // The parent portal (0.6.148, SPEC-067): its own address, five parts, Owner admin for the owner only.
+  // The old address /admin.html takes a parent to /parents and the owner to Owner admin.
+  const fromOld = /\/admin\.html$/.test(location.pathname);
+  portalIsOwner = session.user.email === OWNER_EMAIL;
+  await portalStart();
+  showPart(fromOld && portalIsOwner ? 'owner' : (location.hash || '#home').slice(1));
   $('insightsBar').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Insights: the owner's account only (SPEC-040)
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
@@ -911,9 +928,13 @@ const MARKET = [
   ['gate_tries', 'grownup', 5, 3, 20, false, 'Wrong PIN tries before the pad rests'],
   ['gate_rest', 'grownup', 5, 1, 60, false, 'Minutes the PIN pad rests'],
   ['gate_days', 'grownup', 7, 1, 30, false, 'Days an unlock code works'],
+  // 0.6.148 (SPEC-067): the parent portal (owner only)
+  ['portal_idle', 'portal', 2, 1, 10, false, 'Minutes before For grown-ups in the game closes by itself'],
+  ['portal_lines', 'portal', 4, 2, 20, false, 'Lines shown before Show more'],
+  ['portal_days', 'portal', 90, 30, 365, false, 'Days the change history is kept'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -1123,7 +1144,7 @@ const PART_WORDS = { quiz: 'Quiz friend', monster: 'Monster', mining: 'Found whi
   supporter_chest: 'Supporter chest', store_grant: 'Gift', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', trade: 'Trade', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', start: 'Gems the game had already', earlier: 'Earlier changes', admin_fix: 'Fixed by the game' };
 const tday = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const reasonWords = r => { const [p, id] = String(r).split(':'); return (PART_WORDS[p] || p) + (id ? ': ' + id.replace(/^(dye_)/, '').replace(/_/g, ' ') : ''); };
-let parentState = null, actPeriod = 'day', actFilter = 'all', actShown = 50;
+let parentState = null, actPeriod = 'day', actFilter = 'all', actShown = 4;   // 0.6.148: the newest lines first (the owner's portal_lines), Show more for the rest
 function actSince(period, now = Date.now()) {
   const d = tday(now);
   if (period === 'day') return e => tday(e[0]) === d;
@@ -1159,14 +1180,17 @@ function renderActivity() {
   const log = P.save && P.save.gems && Array.isArray(P.save.gems.log) ? P.save.gems.log.filter(e => Array.isArray(e) && e[0] >= Date.now() - 90 * 86400e3) : [];
   const waiting = P.requests.filter(r => r.status === 'waiting');
   let h = '';
+  renderPortal();   // 0.6.148 (SPEC-067): Home, Limits and safety, Learning and Account are drawn from the same state
   if (!P.ready) h += '<div class="muted">Limits and requests are not set up in the database yet (migration 0026). The Activity below works already.</div>';
-  else if (!P.settings.setup_seen) h += setupCardHtml();
   // 0.6.125: a typed hero name waits like a purchase; the grown-up checks it is not the child's real name
   const reqWords = r => r.kind === 'name'
     ? `${esc(gameOf(r))} would like to be called <b>${esc(r.label)}</b>. Check it is not your child's full real name; only friends in their shared worlds see it.`
     : `${esc(P.save && P.save.name ? P.save.name : 'Your child')} asks: buy ${esc(r.label)} (${r.gems} gems)`;
   const gameOf = r => { const g = (P.games || []).find(x => 'name:' + x.id === r.what); return g ? g.name + (g.tag ? ' (' + g.tag + ')' : '') : 'Your child'; };
-  h += waiting.length ? '<div class="card" style="border-color:var(--accent)"><b>Requests waiting</b>' + waiting.map(r => `<div class="row" style="justify-content:space-between;margin-top:6px"><span>${reqWords(r)}</span><span class="row"><button data-req="${r.id}:yes">Yes</button><button class="secondary" data-req="${r.id}:no">Not this time</button></span></div>`).join('') + '</div>' : '';
+  // Requests waiting are answered on Home (0.6.148); the set-up card is there too
+  P.homeTop = (!P.ready ? '' : !P.settings.setup_seen ? setupCardHtml() : '') +
+    (waiting.length ? '<div class="card" style="border-color:var(--accent)"><b>Requests waiting</b>' + waiting.map(r => `<div class="row" style="justify-content:space-between;margin-top:6px"><span>${reqWords(r)}</span><span class="row"><button data-req="${r.id}:yes">Yes</button><button class="secondary" data-req="${r.id}:no">Not this time</button></span></div>`).join('') + '</div>'
+      : '<div class="muted">No requests waiting.</div>');
   if (!P.save) h += '<div class="muted">No game in the cloud yet. In the game, open the parent area, sign in and turn on cloud save: then your child\'s gems show here.</div>';
   else {
     const s = actSummary(log, actPeriod);
@@ -1179,13 +1203,14 @@ function renderActivity() {
     const rows = []; for (const e of log.slice().reverse()) { if (f(e)) rows.push([e, bal]); bal -= e[1]; }
     h += `<div class="row" style="margin-top:10px"><b>Gem history (last 90 days)</b>${['all', 'earned', 'spent', 'trades'].map(k => `<button class="${k === actFilter ? '' : 'secondary'}" data-afilter="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>` +
       '<table><tr><th>When</th><th>What</th><th>Balance after</th></tr>' + rows.slice(0, actShown).map(([e, b]) => `<tr><td>${new Date(e[0]).toLocaleString()}</td><td>${e[1] > 0 ? '+' : ''}${e[1]} ${esc(reasonWords(e[2]))}</td><td>${b}</td></tr>`).join('') + '</table>' +
-      (rows.length > actShown ? '<button class="secondary" data-amore="1">Show 50 more</button>' : '') +
+      (rows.length > actShown ? '<button class="secondary" data-amore="1">Show more</button>' : '') +
       `<div class="muted">This is the game last saved to the cloud (${new Date((P.save.at || Date.now())).toLocaleString()}).</div>`;
   }
-  if (P.ready) h += limitsHtml();
   $('activityBody').innerHTML = h;
+  if ($('emailBody')) $('emailBody').innerHTML = P.ready ? portalRows(['email_reports', 'email_requests'], P.settings) + '<div class="muted" style="margin-top:6px">Emails go only to your verified sign-in address' + (P.email ? ' (' + esc(P.email) + ')' : '') + ', from reports@send.dreneric.com. Every email has an unsubscribe link.</div>' : '';
 }
-const psSel = (k, list, cur, label) => `<label class="muted">${label}<select data-ps="${k}" style="display:block;padding:8px;margin-top:4px">${list.map(([v, l]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+const psSel = (k, list, cur, label, bare) => bare ? `<select data-ps="${k}" aria-label="${label}" style="padding:8px;min-width:140px">${list.map(([v, l]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`).join('')}</select>`
+  : `<label class="muted">${label}<select data-ps="${k}" style="display:block;padding:8px;margin-top:4px">${list.map(([v, l]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
 function limitsFields(S) {
   return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">` +
     psSel('trading_on', [['true', 'On'], ['false', 'Off']], S.trading_on, 'Trading (comes with the Trading posts)') +
@@ -1217,7 +1242,7 @@ function setupCardHtml() {
     limitsFields(parentState.settings) + '<div class="row" style="margin-top:8px"><button data-psave="setup">Done</button><button class="secondary" data-pskip="1">Skip</button></div></div>';
 }
 async function saveParent(extra, readFields = true) {
-  const P = parentState, row = { ...P.settings, ...extra, user_id: P.uid, updated_at: new Date().toISOString() };
+  const P = parentState, row = { ...P.settings, ...extra, user_id: P.uid, changed_from: 'website', changed_device: portalDevice(), updated_at: new Date().toISOString() };
   if (readFields) for (const el of $('activityBody').querySelectorAll('[data-ps]')) { const k = el.dataset.ps, v = el.value; row[k] = v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v; }
   let { data, error } = await sb.from('parent_settings').upsert(row).select('*');
   let late = false;   // 0.6.126: until migration 0030 is applied the database has no neutral_avatars; the other settings are still saved
@@ -1234,8 +1259,8 @@ async function saveParent(extra, readFields = true) {
 $('activityBody').addEventListener('click', async e => {
   const t = e.target;
   if (t.dataset.period) { actPeriod = t.dataset.period; return renderActivity(); }
-  if (t.dataset.afilter) { actFilter = t.dataset.afilter; actShown = 50; return renderActivity(); }
-  if (t.dataset.amore) { actShown += 50; return renderActivity(); }
+  if (t.dataset.afilter) { actFilter = t.dataset.afilter; actShown = PORTAL_CFG.lines; return renderActivity(); }
+  if (t.dataset.amore) { actShown += Math.max(PORTAL_CFG.lines, 20); return renderActivity(); }
   if (t.dataset.psave) return saveParent(t.dataset.psave === 'setup' ? { setup_seen: true } : {});
   if (t.dataset.pskip) return saveParent({ setup_seen: true }, false);   // Skip keeps the starting values
   if (t.dataset.req) {
@@ -1245,11 +1270,194 @@ $('activityBody').addEventListener('click', async e => {
     return loadActivity();
   }
 });
+// ---- The parent portal in five parts (0.6.148, SPEC-067) ----
+// One list of parts and rows, www/data/portal.json, also read by the game's For grown-ups panel, so a control has the same
+// name, line and place in both. Owner admin is a sixth part for the owner's account only; every owner card's data is
+// checked by the database itself (owner rules on its tables and functions), the tab only hides the frames.
+// A change here is written to parent_settings with where it came from; the database lists it in parent_changes (Undo).
+let PORTAL = null, portalPart = 'home', portalIsOwner = false, histShown = 0, histRows = [];
+const PORTAL_CFG = { lines: 4, days: 90 };   // the owner's portal_lines and portal_days (market_settings), read at start
+const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true };   // the game's own starting values, until a grown-up chooses here
+const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
+// parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
+// web, and the kind of device. Nothing about the child or the account.
+function portalRec(what, part) {
+  try { sb.from('game_events').insert({ kind: 'parent_portal', version: 'web', detail: `${what} ${part} web ${portalDevice()}` }).then(() => {}, () => {}); } catch (e) {}
+}
+const portalRow = id => (PORTAL && PORTAL.rows.find(r => r.id === id)) || null;
+const portalHere = r => !r.where || r.where.includes('web');
+// Is going from a to b less safe? (Undo of a change that made things safer asks again; SPEC-068 uses it too)
+function portalLessSafe(row, a, b) {
+  if (!row || !row.safe) return false;
+  if (row.safe === 'limit') { const n = x => Number(x) === 0 ? Infinity : Number(x); return n(b) > n(a); }
+  const i = v => row.safe.findIndex(x => String(x) === String(v));
+  return i(b) > i(a) && i(a) >= 0;
+}
+const onOff = [['true', 'On'], ['false', 'Off']], offOn = [['false', 'Off'], ['true', 'On']];
+// Each row's control on the website: one select (no typing); the same keys as the game's controls
+const WEB_CTL = {
+  together: S => psSel('together', [['on', 'On'], ['off', 'Off']], S.together ?? PORTAL_DEFAULTS.together, 'Playing together', true),
+  trading: S => psSel('trading_on', onOff, S.trading_on, 'Trading', true),
+  big_trade: S => psSel('big_trade_on', onOff, S.big_trade_on, 'Ask me for big trades', true),
+  big_trade_amount: S => psSel('big_trade_amount', [50, 100, 200, 500, 1000].map(n => [n, n + ' gems or more']), S.big_trade_amount, 'A big trade is', true),
+  typed_names: S => psSel('own_names', offOn, S.own_names, 'Typed hero names', true),
+  day_limit: S => psSel('day_limit', [[0, 'No limit'], ...[50, 100, 250, 500, 1000].map(n => [n, n + ' gems'])], S.day_limit, 'Daily gem limit', true),
+  month_limit: S => psSel('month_limit', [[0, 'No limit'], ...[500, 1000, 2500, 5000].map(n => [n, n.toLocaleString('en-US') + ' gems'])], S.month_limit, 'Monthly gem limit', true),
+  ask_all: S => psSel('ask_all', offOn, S.ask_all, 'Ask me for every purchase', true),
+  power_ups: S => psSel('power_ups', onOff, S.power_ups ?? PORTAL_DEFAULTS.power_ups, 'Power-ups', true),
+  sky_gems: S => psSel('sky_gems', onOff, S.sky_gems, 'Buy sky tickets with gems', true),
+  dragons: S => psSel('dragons', [['on', 'On'], ['high', 'Stay high'], ['off', 'Off']], S.dragons ?? PORTAL_DEFAULTS.dragons, 'Dragons', true),
+  calm: S => psSel('calm', offOn, S.calm ?? PORTAL_DEFAULTS.calm, 'Calm motion', true),
+  neutral_avatars: S => psSel('neutral_avatars', offOn, S.neutral_avatars, 'Neutral avatars', true),
+  sky_on: S => psSel('sky_on', onOff, S.sky_on, 'Sky travel', true),
+  email_reports: S => psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email me a report', true),
+  email_requests: S => psSel('email_requests', offOn, S.email_requests, 'Email me when a request is waiting', true),
+};
+function portalRows(ids, S) {
+  return '<div class="prows">' + ids.map(portalRow).filter(r => r && portalHere(r) && WEB_CTL[r.id]).map(r =>
+    `<div class="prow" data-row="${r.id}"><div><b>${esc(r.name)}</b><div class="muted">${esc(r.line)}</div></div>${WEB_CTL[r.id](S)}</div>`).join('') + '</div>';
+}
+function portalTabs() {
+  const parts = (PORTAL ? PORTAL.parts : []).concat(portalIsOwner ? [{ id: 'owner', name: 'Owner admin' }] : []);
+  const wait = parentState ? parentState.requests.filter(r => r.status === 'waiting').length : 0;
+  $('portalTabs').innerHTML = parts.map(p => `<button class="${p.id === portalPart ? '' : 'secondary'}" data-part="${p.id}" aria-current="${p.id === portalPart}">${esc(p.name)}${p.id === 'home' && wait ? ` <span class="pcount">${wait}</span>` : ''}</button>`).join('');
+}
+function showPart(id, rec = true) {
+  if (id === 'owner' && !portalIsOwner) id = 'home';
+  if (!['home', 'activity', 'limits', 'learning', 'account', 'owner'].includes(id)) id = 'home';
+  portalPart = id;
+  for (const el of document.querySelectorAll('section.part')) el.classList.toggle('hide', el.dataset.part !== id);
+  portalTabs();
+  try { history.replaceState(null, '', '/parents#' + id); } catch (e) {}
+  if (id === 'account') loadHistory().catch(() => { $('historyBody').textContent = 'Not available right now.'; portalRec('fail', 'account'); });
+  if (rec) portalRec('open', id);
+  scrollTo(0, 0);
+}
+function renderPortal() {
+  const P = parentState;
+  if (!P || !PORTAL) return;
+  const S = P.settings;
+  const log = P.save && P.save.gems && Array.isArray(P.save.gems.log) ? P.save.gems.log : [];
+  const t = actSummary(log, 'day');
+  $('homeBody').innerHTML = (P.homeTop || '') +
+    `<div class="card"><b>Today</b><div class="grid" style="margin-top:6px"><div class="stat"><b>${t.earned}</b><span>gems earned</span></div><div class="stat"><b>${t.spent}</b><span>gems spent</span></div></div>${P.save ? '' : '<div class="muted">No game in the cloud yet: turn on cloud save in the game, under For grown-ups, Account.</div>'}</div>` +
+    (P.ready ? `<div class="card"><b>Used most</b>${portalRows(PORTAL.home, S)}<div id="homeMsg" class="muted"></div></div>` : '') +
+    `<div class="card"><b>${esc(portalRow('protected').name)}</b><div class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</div></div>`;
+  $('limitsBody').innerHTML = !P.ready ? '<div class="muted">Not set up in the database yet.</div>' :
+    PORTAL.groups.limits.map(g => `<div class="card"><b>${esc(g.name)}</b>${portalRows(PORTAL.rows.filter(r => r.part === 'limits' && r.group === g.id).map(r => r.id), S)}</div>`).join('') +
+    '<div class="muted">Earning gems is never limited. A yes to a request is for that request only. Changes reach the game the next time it is online. All of these are free.</div><div id="limitsMsg" class="muted"></div>' +
+    ((P.games || []).length ? '<div class="muted" style="margin-top:6px">Your games: ' + P.games.map(g => `${esc(g.name)}${g.tag ? ' <b>' + esc(g.tag) + '</b>' : ''}${g.own ? ' (friends see ' + esc(g.own) + ')' : ''}`).join(' · ') + '</div>' : '');
+  renderLearnPart();
+  $('accountBody').innerHTML = `<div class="card"><b>${esc(portalRow('signin').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</span><button class="secondary" data-portalout="1">Sign out</button></div></div>` +
+    `<div class="card"><b>${esc(portalRow('pin').name)}</b><div class="muted">Each device has its own PIN, chosen in the game: Settings, For grown-ups. It stays on that device. Forgot it? Tap Forgot the PIN? there.</div></div>` +
+    `<div class="card"><b>${esc(portalRow('delete').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">${esc(portalRow('delete').line)}</span><a href="/delete-my-data.html">Delete my data</a></div></div>`;
+  portalTabs();
+}
+// How the account is protected (SPEC-068 adds the second step)
+const portalProtection = () => 'Two-step sign-in is coming soon.';
+// ---- Learning: the levels from the cloud save; a choice here is applied by the game the next time it is online ----
+const LEARN_BANDS_WEB = ['Auto', 'Levels 1 to 20 (about ages 6 to 7)', 'Levels 21 to 40 (about ages 7 to 8)', 'Levels 41 to 60 (about ages 9 to 10)', 'Levels 61 to 80 (about ages 10 to 11)', 'Levels 81 to 100 (about ages 11 to 12)'];
+const learnRange = b => b ? [(b - 1) * 20 + 1, b * 20] : [1, 100];
+let learnDraft = null;
+function renderLearnPart() {
+  const P = parentState, lv = P.save && P.save.levels, S = P.settings;
+  if (!learnDraft) learnDraft = { band: lv && Number.isInteger(lv.band) ? lv.band : 0, math: lv && lv.math ? lv.math.use || 1 : 1, words: lv && lv.words ? lv.words.use || 1 : 1 };
+  const [lo, hi] = learnRange(learnDraft.band), D = learnDraft;
+  const pend = S.learn && S.learn.at && (!P.save || !P.save.at || P.save.at < S.learn.at);
+  $('learnBody').innerHTML = `<div class="muted">${esc(portalRow('levels').line)} The game never asks an age: the ages are a rough guide.</div>` +
+    (lv ? `<div class="muted" style="margin:6px 0">In the game now: Maths level ${lv.math ? lv.math.best : 1}, Words level ${lv.words ? lv.words.best : 1}.</div>` : '<div class="muted" style="margin:6px 0">The levels show here when cloud save is on.</div>') +
+    psSel('learn_band', LEARN_BANDS_WEB.map((n, i) => [i, n]), D.band, 'Range', false) +
+    ['math', 'words'].map(k => `<div class="row" style="margin-top:6px"><span style="min-width:60px">${k === 'math' ? 'Maths' : 'Words'}</span><button class="secondary" data-lstep="${k}:-1" aria-label="${k} level down">&minus;</button><b>${Math.max(lo, Math.min(hi, D[k]))}</b><button class="secondary" data-lstep="${k}:1" aria-label="${k} level up">+</button></div>`).join('') +
+    `<div class="row" style="margin-top:8px"><button data-learn="set">Set the level</button><button class="secondary" data-learn="restart">Start again</button><span id="learnMsg" class="muted">${pend ? 'Waiting for the game to be online.' : ''}</span></div>`;
+}
+async function portalSet(changes, where) {
+  const P = parentState, row = { user_id: P.uid, ...changes, changed_from: 'website', changed_device: portalDevice(), updated_at: new Date().toISOString() };
+  const { data, error } = await sb.from('parent_settings').upsert(row).select('*');
+  const msg = $(where === 'home' ? 'homeMsg' : where === 'learning' ? 'learnMsg' : where === 'activity' ? 'emailBody' : 'limitsMsg');
+  if (error || !data || !data.length) { portalRec('nosave', where); if (msg) msg.insertAdjacentHTML('beforeend', '<div class="err">Not saved. Please try again.</div>'); return false; }
+  const wasOn = P.settings.own_names;
+  P.settings = { ...PARENT_DEFAULTS, ...data[0] };
+  if (wasOn && !P.settings.own_names) { try { await sb.rpc('hero_names_off_for_parent'); } catch (e) {} }
+  renderActivity();
+  return true;
+}
+const psValue = v => v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v;
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.ps || !el.closest('.prow,#learnBody')) return;
+  if (el.dataset.ps === 'learn_band') { learnDraft.band = Number(el.value); const [lo, hi] = learnRange(learnDraft.band); learnDraft.math = Math.max(lo, Math.min(hi, learnDraft.math)); learnDraft.words = Math.max(lo, Math.min(hi, learnDraft.words)); return renderLearnPart(); }
+  const k = el.dataset.ps, row = PORTAL.rows.find(r => r.key === k);
+  portalSafe(row, parentState.settings[k] ?? PORTAL_DEFAULTS[k], psValue(el.value)).then(ok => ok ? portalSet({ [k]: psValue(el.value) }, el.closest('#homeBody') ? 'home' : el.closest('#emailBody') ? 'activity' : 'limits') : renderActivity());
+});
+// Making things less safe (a safety control turned off, a limit raised): SPEC-068 asks for the second step here
+async function portalSafe(row, from, to) { return true; }
+document.addEventListener('click', async e => {
+  const t = e.target;
+  const tab = t.closest && t.closest('#portalTabs [data-part]');
+  if (tab) return showPart(tab.dataset.part);
+  if (t.dataset && t.dataset.portalout) { await sb.auth.signOut(); show('signin'); return; }
+  if (t.dataset && t.dataset.lstep) { const [k, d] = t.dataset.lstep.split(':'); const [lo, hi] = learnRange(learnDraft.band); learnDraft[k] = Math.max(lo, Math.min(hi, learnDraft[k] + Number(d))); return renderLearnPart(); }
+  if (t.dataset && t.dataset.learn) {
+    if (t.dataset.learn === 'restart' && !confirm('Start both levels again? Your child starts at the first level of the range.')) return;
+    const ok = await portalSet({ learn: { band: learnDraft.band, math: learnDraft.math, words: learnDraft.words, restart: t.dataset.learn === 'restart', at: Date.now() } }, 'learning');
+    if (ok && $('learnMsg')) $('learnMsg').textContent = 'Saved. The game uses it the next time it is online.';
+    return;
+  }
+  if (t.closest && t.closest('#homeBody')) {   // requests and the set-up card moved to Home
+    if (t.dataset.psave) return saveParentFrom('homeBody', { setup_seen: true });
+    if (t.dataset.pskip) return saveParent({ setup_seen: true }, false);
+    if (t.dataset.req) {
+      const [id, ans] = t.dataset.req.split(':');
+      const { error } = await sb.from('parent_requests').update({ status: ans }).eq('id', Number(id)).eq('status', 'waiting');
+      if (error) portalRec('nosave', 'home');
+      return loadActivity();
+    }
+  }
+  if (t.dataset && t.dataset.hmore) { histShown += Math.max(PORTAL_CFG.lines, 10); return drawHistory(); }
+  if (t.dataset && t.dataset.undo2) return portalUndo(histRows.find(r => String(r.id) === t.dataset.undo2));
+});
+function saveParentFrom(where, extra) {   // the set-up card's fields, read from where it is shown
+  const P = parentState, row = { ...extra };
+  for (const el of $(where).querySelectorAll('.card [data-ps]')) row[el.dataset.ps] = psValue(el.value);
+  return portalSet(row, 'home');
+}
+// ---- Change history with Undo ----
+const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
+  trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+const histVal = (k, v) => v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
+async function loadHistory() {
+  const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);
+  if (error) throw error;
+  histRows = data || []; histShown = PORTAL_CFG.lines;
+  drawHistory();
+}
+function drawHistory() {
+  $('historyBody').innerHTML = histRows.length ? '<table><tr><th>What changed</th><th>When</th><th>From</th><th></th></tr>' + histRows.slice(0, histShown).map(r =>
+    `<tr><td>${esc(HIST_WORDS[r.key] || r.key)}: ${esc(histVal(r.key, r.old_value))} to ${esc(histVal(r.key, r.new_value))}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.from_where === 'game' ? 'The game' : 'This website'}${r.device ? ', ' + esc(r.device) : ''}</td><td>${r.key === 'learn' ? '' : `<button class="secondary" data-undo2="${r.id}">Undo</button>`}</td></tr>`).join('') + '</table>' +
+    (histRows.length > histShown ? '<button class="secondary" data-hmore="1">Show more</button>' : '') + `<div class="muted">Kept ${PORTAL_CFG.days} days.</div>` : `<span class="muted">No changes yet. Changes are kept ${PORTAL_CFG.days} days.</span>`;
+}
+const histParse = (k, v) => v === null ? null : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v;
+async function portalUndo(r) {
+  if (!r) return;
+  const row = PORTAL.rows.find(x => x.key === r.key), back = histParse(r.key, r.old_value);
+  if (!(await portalSafe(row, histParse(r.key, r.new_value), back))) return;
+  if (await portalSet({ [r.key]: back }, 'account')) loadHistory().catch(() => {});
+}
+async function portalStart() {
+  try { PORTAL = await (await fetch('/data/portal.json', { cache: 'no-cache' })).json(); } catch (e) { portalRec('fail', 'all'); }
+  try {
+    const { data } = await sb.from('market_settings').select('key,value').in('key', ['portal_lines', 'portal_days']);
+    for (const r of data || []) { if (r.key === 'portal_lines' && r.value >= 2 && r.value <= 20) PORTAL_CFG.lines = r.value; if (r.key === 'portal_days' && r.value >= 30 && r.value <= 365) PORTAL_CFG.days = r.value; }
+  } catch (e) {}
+  actShown = PORTAL_CFG.lines;
+}
+// ---- end of the parent portal ----
 </script>
 </head>
 <body>
-<h1>Adventurers of Drenerics: admin</h1>
-<div class="sub">Statistics and errors from the game. Only the parent's account can see this page.</div>
+<h1>Adventurers of Drenerics: parent portal</h1>
+<div class="sub">For parents and guardians. Each grown-up sees only their own family's settings and games.</div>
 
 <div id="signin" class="card hide">
   <div class="row">
@@ -1273,11 +1481,48 @@ $('activityBody').addEventListener('click', async e => {
     </span>
   </div>
   <div id="loadErr" class="err"></div>
+  <!-- The parent portal (0.6.148, SPEC-067): five parts drawn from www/data/portal.json, and Owner admin for the owner only -->
+  <nav id="portalTabs" class="ptabs" aria-label="Parent portal"></nav>
+  <section id="partHome" data-part="home" class="part"><div id="homeBody"></div></section>
+  <section id="partActivity" data-part="activity" class="part hide">
   <div class="card" id="activityCard">
     <b>Activity, limits and reports</b>
     <div class="muted" style="margin:6px 0">What your child earned and spent today, this week or this month, every gem for the last 90 days, requests waiting for you, and your limits. Read from your own cloud save: nothing new is collected about your child.</div>
     <div id="activityBody"></div>
   </div>
+  <div class="card" id="familyTradesCard">
+    <b>Trades and trading worlds</b>
+    <div class="muted" style="margin:6px 0">Every trade and move of your games (from the trading posts), and the worlds your child may trade with. Big trades wait for your yes in Requests above. Trading on or off and the big trade line are in Limits.</div>
+    <div id="familyTrades"></div>
+  </div>
+  <div class="card" id="emailCard"><b>Email me a report</b><div id="emailBody"></div></div>
+  </section>
+  <section id="partLimits" data-part="limits" class="part hide"><div id="limitsBody"></div></section>
+  <section id="partLearning" data-part="learning" class="part hide"><div class="card" id="learnCard"><b>Maths and Words levels</b><div id="learnBody"></div></div>
+  <div class="card">
+    <b>Quiz friends report (your cloud save)</b>
+    <div id="quizReport" class="muted" style="margin-top:8px">Loading...</div>
+  </div>
+  </section>
+  <section id="partAccount" data-part="account" class="part hide"><div id="accountBody"></div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Cloud save (this account)</b>
+      <button class="danger" id="deleteCloud">Delete cloud save</button>
+    </div>
+    <div class="muted" id="cloudNote">Deletes the game saved to the cloud for the account you are signed in with. The game on each device is not changed. Automatic cloud saves stay off until a game presses Save now.</div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Share the game</b>
+      <button class="secondary" id="shareGame">Share the game</button>
+    </div>
+    <div class="muted" id="shareLine">Tell another family about Adventurers of Drenerics.</div>
+    <div id="shareMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+  <div class="card" id="historyCard"><b>Change history</b><div id="historyBody" class="muted">Loading...</div></div>
+  </section>
+  <section id="partOwner" data-part="owner" class="part hide">
 
   <div class="row hide" id="insightsBar" style="margin-bottom:14px"><button id="openInsights">Insights</button><span class="muted">Charts of everything the game records, and of errors by game version (owner only).</span></div>
   <div class="card hide" id="insightsCard">
@@ -1296,11 +1541,6 @@ $('activityBody').addEventListener('click', async e => {
 
   <div id="stats" class="grid" style="margin-bottom:14px"></div>
 
-  <div class="card" id="familyTradesCard">
-    <b>Trades and trading worlds</b>
-    <div class="muted" style="margin:6px 0">Every trade and move of your games (from the trading posts), and the worlds your child may trade with. Big trades wait for your yes in Requests above. Trading on or off and the big trade line are in Limits.</div>
-    <div id="familyTrades"></div>
-  </div>
   <div class="card" id="reportsCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <b>Reports (owner only)</b>
@@ -1347,18 +1587,7 @@ $('activityBody').addEventListener('click', async e => {
     <div id="errors"></div>
   </div>
 
-  <div class="card">
-    <b>Quiz friends report (your cloud save)</b>
-    <div id="quizReport" class="muted" style="margin-top:8px">Loading...</div>
-  </div>
 
-  <div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <b>Cloud save (this account)</b>
-      <button class="danger" id="deleteCloud">Delete cloud save</button>
-    </div>
-    <div class="muted" id="cloudNote">Deletes the game saved to the cloud for the account you are signed in with. The game on each device is not changed. Automatic cloud saves stay off until a game presses Save now.</div>
-  </div>
 
   <div class="card" id="factsCard">
     <b>Bird facts (owner only)</b>
@@ -1492,14 +1721,6 @@ $('activityBody').addEventListener('click', async e => {
     <div id="badgesParts"></div>
   </div>
 
-  <div class="card">
-    <div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <b>Share the game</b>
-      <button class="secondary" id="shareGame">Share the game</button>
-    </div>
-    <div class="muted" id="shareLine">Tell another family about Adventurers of Drenerics.</div>
-    <div id="shareMsg" class="muted" style="margin-top:6px"></div>
-  </div>
 
   <div class="card hide" id="shareRateCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
@@ -1574,6 +1795,7 @@ $('activityBody').addEventListener('click', async e => {
     <div id="debugErr" class="err"></div>
     <div id="debugLog" style="overflow-x:auto;margin-top:8px"></div>
   </div>
+  </section>
 </div>
 
 <noscript>This page needs JavaScript.</noscript>

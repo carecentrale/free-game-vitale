@@ -5540,3 +5540,51 @@ test('SPEC-061: Settings, For grown-ups asks for a new PIN twice, then opens the
     assert.equal(r.corner, false, 'the hidden corner is gone');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// ---- One parent portal in five parts (0.6.148, SPEC-067) ----
+test('SPEC-067: For grown-ups shows five tiles; each opens one short screen with Back; every old control is in one; it closes by itself after the idle minutes; the website\'s choices reach the game', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.portal, null, { timeout: 60000 });
+    await page.evaluate(PARENT_OPEN_JS);
+    await page.waitForFunction(() => window.gameTest.portal.tiles().length === 5, null, { timeout: 10000 });
+    const r = await page.evaluate(async () => {
+      const P = window.gameTest.portal, out = { tiles: P.tiles(), screens: {}, heights: {} };
+      out.signInNote = /Controls work on this device\. Sign in with Google to change them from your own phone too\./.test(P.html());
+      const box = document.getElementById('parentBox');
+      for (const id of out.tiles) {
+        document.querySelector(`[data-ptile="${id}"]`).click();
+        const scr = document.querySelector(`[data-pscr="${id}"]`);
+        out.screens[id] = [...scr.querySelectorAll('[id]')].filter(e => e.offsetParent !== null).map(e => e.id);
+        out.heights[id] = Math.round(box.scrollHeight / innerHeight * 10) / 10;
+        out.back = getComputedStyle(document.getElementById('pBack')).visibility;
+        document.getElementById('pBack').click();
+      }
+      out.afterBack = P.screen() === null && getComputedStyle(document.getElementById('pTiles')).display !== 'none';
+      out.recs = P.recs().filter(x => x.startsWith('open '));
+      // the website's choices: newer than this device's own change, so they are used
+      P.apply({ together: 'off', dragons: 'high', calm: true, power_ups: false, learn: { band: 2, math: 30, words: 25, restart: false, at: Date.now() } }, Date.now() + 1000);
+      out.applied = P.state();
+      // an older server value than this device's own change is not used: a grown-up taps Stay high here, then an older value arrives
+      P.open('limits'); document.querySelector('[data-dragon="high"]').click(); document.getElementById('pBack').click();
+      P.apply({ dragons: 'on' }, Date.now() - 60000);
+      out.kept = P.state().dragons;
+      out.safer = [P.lessSafe({ safe: ['off', 'on'] }, 'off', 'on'), P.lessSafe({ safe: 'limit' }, 100, 0), P.lessSafe({ safe: 'limit' }, 0, 100)];
+      P.idle(); await new Promise(r => setTimeout(r, 5600));
+      out.idleClosed = !P.isOpen(); out.idleRec = P.recs().some(x => x.startsWith('idle '));
+      return out;
+    });
+    assert.deepEqual(r.tiles, ['home', 'activity', 'limits', 'learning', 'account']);
+    assert.ok(r.signInNote, 'not signed in: the card about signing in');
+    assert.equal(r.back, 'visible', 'each screen has Back');
+    assert.ok(r.afterBack);
+    const all = Object.values(r.screens).flat();
+    for (const id of ['pHome', 'pActivity', 'reportsSent', 'togetherCtl', 'heroCtl', 'puCtl', 'dragonCtl', 'calmCtl', 'learnLevel', 'quizReport', 'parentLink', 'cloudCtl', 'gateCtl', 'pHistory', 'shareCtl', 'pDelete', 'devLog'])
+      assert.ok(all.includes(id), id + ' is in one of the five parts');
+    for (const [id, h] of Object.entries(r.heights)) assert.ok(id === 'limits' || h <= 2.2, id + ' needs ' + h + ' screens');
+    assert.deepEqual(r.recs.map(x => x.split(' ').slice(0, 3).join(' ')), ['open home game', 'open activity game', 'open limits game', 'open learning game', 'open account game']);
+    assert.deepEqual([r.applied.together, r.applied.dragons, r.applied.calm, r.applied.power_ups, r.applied.band, r.applied.math], ['off', 'high', true, false, 2, 30]);
+    assert.equal(r.kept, 'high', 'an older server value does not win over this device');
+    assert.deepEqual(r.safer, [true, true, false]);
+    assert.ok(r.idleClosed && r.idleRec, 'closes by itself, with a record');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));

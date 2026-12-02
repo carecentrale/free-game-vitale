@@ -1,4 +1,4 @@
--- 0037: one parent portal in five parts (SPEC-067 version 4, game 0.6.147). Approved by Nick on 1 Dec 2026 (spec
+-- 0037: one parent portal in five parts (SPEC-067 version 4, game 0.6.148). Approved by Nick on 1 Dec 2026 (spec
 -- question 4: the record parent_portal; "approved specs") and the EPIC-4 build of 2 Dec 2026 ("go ahead"), which covers
 -- the epic's database changes.
 -- 1. One store of settings: parent_settings (migration 0026) gets the game's own controls, so a signed-in grown-up's

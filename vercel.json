@@ -17,5 +17,11 @@
       "path": "/api/report-sync",
       "schedule": "17 9 * * *"
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/parents",
+      "destination": "/admin.html"
+    }
   ]
 }

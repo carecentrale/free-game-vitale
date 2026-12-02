@@ -49,7 +49,7 @@ test('1, 2 and 5: the Activity page summarises the ledger, lists 90 days with fi
   assert.equal(a.actSummary(ledger, 'month', now).spent, 360);
   assert.match(ab, /\['all', 'earned', 'spent', 'trades'\]/);
   assert.match(ab, /90 \* 86400e3/);
-  assert.match(ab, /if \(!P\.settings\.setup_seen\) h \+= setupCardHtml\(\);/);
+  assert.match(ab, /P\.homeTop = \(!P\.ready \? '' : !P\.settings\.setup_seen \? setupCardHtml\(\) : ''\)/, 'the set-up card once, on Home (0.6.148, SPEC-067)');
   assert.match(fs.readFileSync(path.join(root, 'docs/migrations/0026_parent_controls.sql'), 'utf8'), /email_reports text not null default 'off'/);
 });
 

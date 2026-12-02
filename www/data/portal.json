@@ -1,5 +1,5 @@
 {
-  "about": "The parent portal's five parts and their rows (SPEC-067, game 0.6.147). The website (admin.html, at /parents) and the game's For grown-ups panel both draw from this one list. A later feature adds its row here once, naming its part and group, and gives the row a control in each place. safe: the values from safest to least safe (Undo and, on the website, SPEC-068's asked-again check use it); 'limit' means a gem limit, where 0 is no limit.",
+  "about": "The parent portal's five parts and their rows (SPEC-067, game 0.6.148). The website (admin.html, at /parents) and the game's For grown-ups panel both draw from this one list. A later feature adds its row here once, naming its part and group, and gives the row a control in each place. safe: the values from safest to least safe (Undo and, on the website, SPEC-068's asked-again check use it); 'limit' means a gem limit, where 0 is no limit.",
   "parts": [
     { "id": "home", "name": "Home", "line": "Requests waiting for you, today's gems and the controls used most." },
     { "id": "activity", "name": "Activity", "line": "Gems earned and spent, trades and reports." },
