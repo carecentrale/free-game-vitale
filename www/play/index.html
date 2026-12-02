@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.146 (3D)</title>
+<title>Adventurers of Drenerics v0.6.147 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4615,6 +4615,9 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.147', title: 'Behind the scenes', items: [
+    'Small changes in how the game keeps its notes about sky travel. Nothing changes in play.',
+  ] },
   { v: '0.6.146', title: 'For grown-ups, with a PIN', items: [
     'Grown-ups: the parent area is now in Settings, under For grown-ups, and opens with a PIN you choose.'] },
   { v: '0.6.145', title: 'Walk aboard the airships', items: [
@@ -12752,7 +12755,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.146';
+const VERSION = '0.6.147';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15740,9 +15743,18 @@ const skyParentOn = () => !(parentCfg && parentCfg.sky_on === false);     // the
 const skyGemsOn = () => !(parentCfg && parentCfg.sky_gems === false);     // the grown-up's Buy tickets with gems switch
 const skyTickets = () => inv.sky_ticket || 0;
 // A sky record: sent only once the owner has switched sky records on (after the privacy review); always seen by the tests
+// Every sky travel record goes through here (Nick, 2 Dec 2026: "make sure we are recording items consistently"): sent only
+// while the owner's sky_records is 1; game words only. skyLogOnce: for taps a child can repeat, once a minute per detail.
 function skyLog(kind, detail = '') {
   if (SKY.records) logEvent(kind, detail);
   else { evSeen.push(kind + (detail === '' ? '' : ' ' + detail)); if (evSeen.length > 300) evSeen.shift(); }
+}
+const skyLoggedAt = new Map();
+function skyLogOnce(kind, detail = '', ms = 60000) {
+  const k = kind + ' ' + detail, now = Date.now();
+  if (skyLoggedAt.has(k) && now - skyLoggedAt.get(k) < ms) return;
+  skyLoggedAt.set(k, now);
+  skyLog(kind, detail);
 }
 // What the rules need about this hero
 const skyHasGlider = () => skyHero.glider > 0;
@@ -16333,6 +16345,7 @@ function skyOpenPilot(j, force = false) {
     if (e.target.closest('.qnot')) { closeTrade(); return; }
     if (!b || !P) return;
     sfx('tap');
+    if (SKY_ASK.includes(b.dataset.sky)) skyLogOnce('captain_asked', b.dataset.sky);
     skyRenderPilot(b.dataset.sky);
   });
   document.body.appendChild(el);
@@ -16440,13 +16453,13 @@ async function skyChestOpen(I) {
 
 // ---- Ottie's workshop (SPEC-077) ----
 function skyWorkshopGot(id) {
-  if (/^glider_[1-5]$/.test(id)) { skyHero.glider = +id.slice(7); skyFloatModels(); logEvent('look_bought', 'workshop ' + id); return; }
-  if (id === 'umbrella') { inv.umbrella = 1; logEvent('look_bought', 'workshop umbrella'); return; }
+  if (/^glider_[1-5]$/.test(id)) { skyHero.glider = +id.slice(7); skyFloatModels(); skyLog('sky_good_bought', id); return; }
+  if (id === 'umbrella') { inv.umbrella = 1; skyLog('sky_good_bought', 'umbrella'); return; }
   looksOwned.add(id);
   const k = TAILOR_ITEMS[id].kind;
   if (!myLook) myLook = lookStart();
   myLook.wear[k] = id; applyLook();
-  logEvent('look_bought', 'workshop ' + id);
+  logEvent('look_bought', 'workshop ' + id);   // goggles and backpack are looks: recorded like every other look (Dyer, Tailor)
 }
 function skyOpenWorkshop(I, force = false) {
   if (tradePanel || (!force && anyPanelOpen())) return;
@@ -18099,7 +18112,7 @@ window.gameTest = {
     ship: j => { const o = skyShipObjs[j || 0]; return o && o.s ? { s: { ...o.s }, L: o.G.L, hw: o.G.hw, plank: o.plank, here: skyShipHere() } : null; },
     local: j => { const o = skyShipObjs[j || 0]; return o && o.s ? skyLocal(o.s, px, py, pz) : null; }, toShip: (j, l) => { const o = skyShipObjs[j || 0]; if (o && o.s) { [px, py, pz] = skyWorldOf(o.s, l); vx = vy = vz = 0; } },
     pilot: (j = 0) => { skyOpenPilot(j, true); return !!tradePanel; }, onPos: () => skyBodiesHit(px, py - 0.05, pz), chart: i => skyChartFound(i), riddle: () => skyRiddleChart(), chest: () => { const I = skyPlan().islands.find(x => x.extra === 'challenge'); return I ? skyChestOpen(I) : null; },
-    block: (x, y, z) => get(x, y, z), parent: o => { parentCfg = { ...(parentCfg || {}), ...o }; }, seen: () => evSeen.filter(e => /^(sky_|tour_|island_)/.test(e)), card: () => vitalCardHtml('next', { pics: tutPics(), done: { sky: skyHero.first } }),
+    block: (x, y, z) => get(x, y, z), parent: o => { parentCfg = { ...(parentCfg || {}), ...o }; }, seen: () => evSeen.filter(e => /^(sky_|tour_|island_|captain_)/.test(e)), card: () => vitalCardHtml('next', { pics: tutPics(), done: { sky: skyHero.first } }),
     float: () => skyFloat, gusts: () => skyGusts, badges: () => badgesHtml(), shift: ms => { skyTimeShift += ms; return skyTimeShift; }, dockIn: (i, j = 0) => { const P = skyPlan(), t0 = trustedNow() + skyTimeShift; for (let k = 0; k < 4000; k++) { const s = skyShipAt(P, SKY, j, t0 + k * 500, skyDeckAt); if (s && s.stop === i) return k * 500; } return -1; }, stopIndex: id => skyPlan().stops.findIndex(s => s.id === id), save: () => airSave(), load: a => skyLoadHero(a), resume: () => skyResume() },
   // SPEC-050 I (0.6.119): choose several, for the tests
   choose: { set: ids => { chosen = new Set(ids); }, get chosen() { return [...chosen]; }, sale: offers => chosenSale(offers), sell: sellChosen, back: takeSaleBack, bin: binChosen, binBack: takeBinBack },

@@ -5382,6 +5382,7 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
     assert.doesNotMatch(r.hud, /Get off here|Jump off/); assert.match(r.hud, /Walk off at a stop, or over the rail\./);
     assert.equal(r.pilot, true); assert.equal(r.pilotOff, true);
     assert.equal(r.float, 'umbrella'); assert.equal(r.umbrellaAfter, 0, 'the umbrella is used up'); assert.equal(r.rideAfter, false);
+    assert.ok(r.seen.includes('captain_asked off'), 'the question is recorded ' + JSON.stringify(r.seen));
     assert.ok(r.seen.includes('tour_boarded h0') && r.seen.includes('tour_left jump') && r.seen.includes('sky_ticket_earned first'), JSON.stringify(r.seen));
     assert.ok(r.lift.hi > r.lift.h - 0.1 && r.lift.lo < r.lift.y0 + 0.1, 'the lift went up and down ' + JSON.stringify(r.lift));
     assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));

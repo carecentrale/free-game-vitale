@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.147: Sky travel records kept the same way (Nick, 2 Dec 2026)
+- Nick: "Yes for the question if recording, make sure we are recording items consistently. No for free ride home."
+- **New record `captain_asked`**: which question a hero asks the captain at the wheel (`where`, `off`, `about` or `steer`), at most once a minute for each question.
+- **Checked every sky travel record**: all now go through the one sky record path, so the owner's `sky_records` switch covers them all. One was out of line: buying a glider, a glider upgrade or a spare umbrella at Ottie's workshop was recorded as `look_bought` (they are not looks) and outside that switch. It is now `sky_good_bought` (the thing's game word). Sky goggles and the brass backpack are looks and stay `look_bought`, like every look from the Dyer and the Tailor.
+- **Ride home**: unchanged (Nick: no free ride home). Every boarding needs a ticket.
+- Privacy page: no change (both are gameplay records). `docs/EVENTS.md`: the two kinds, and `look_bought` now names the workshop's looks.
+- **Tests**: a new check that every sky travel record goes through the sky record path, is listed in `docs/EVENTS.md`, and that only looks are recorded as looks; the Sky travel browser test checks the captain's question is recorded.
+- Checked: syntax; fast tests; the Sky travel browser tests. Not checked: played by Nick.
+
 ## 0.6.146: For grown-ups in Settings, with a grown-up PIN (SPEC-061 version 2, EPIC-4 part 1)
 - **Why**: Nick, 1 Dec 2026: "can we have the parents portal now accessible through the settings?" and "a pin that can be reset by contacting support". Built on his "go ahead" to EPIC-4 (SPEC-061, SPEC-067, SPEC-068) on 2 Dec 2026.
 - **The way in**: Settings has a new row near the bottom, **For grown-ups** ("Parent area and parent portal. Needs the grown-up PIN.") with **Open**. The hidden way in (five taps in the top-left corner) is removed.

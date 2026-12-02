@@ -113,7 +113,7 @@ test('SPEC-073 done when 8, SPEC-074 7, SPEC-077 7, SPEC-076 7: How to play has 
   assert.match(guide, /<h2 id="sky">\d+\. Sky travel<\/h2>/);
   assert.match(guide, /^Places to go: sky$/m, 'its own group, "Places to go"');
   for (const words of ['Look for the tall towers with a lantern on top', 'The airships are big enough to explore', 'Visit a workshop on the sky islands', 'Sky islands float high above the land']) assert.ok(guide.includes(words), words);
-  const hist = game.slice(game.indexOf('const GAME_HISTORY = ['), game.indexOf('const GAME_HISTORY = [') + 3000);
+  const hist = game.slice(game.indexOf('const GAME_HISTORY = ['), game.indexOf('const GAME_HISTORY = [') + 8000);
   for (const words of ['sky harbours and the Skyround airship', 'Ride the Skyround', 'gliders you can upgrade', 'Sky islands to explore']) assert.ok(hist.includes(words), words);
 });
 
@@ -433,4 +433,17 @@ test('the airships fly right over every secret island, halfway along its leg, hi
     assert.ok(Math.hypot(best.x - I.x - 0.5, best.z - I.z - 0.5) < 3, I.id + ' passed ' + Math.hypot(best.x - I.x, best.z - I.z));
     assert.ok(best.y > I.top + 40);
   }
+});
+
+test('sky travel records are kept the same way (Nick, 2 Dec 2026): all through skyLog (the owner\'s switch), game words only; looks like every other look', () => {
+  const rules = game.slice(game.indexOf('// ---- Sky travel: the rules'), game.indexOf('// ---- end of sky travel rules'));
+  const world = game.slice(game.indexOf('// ---- Sky travel in the world'), game.indexOf('// ---- end of sky travel in the world'));
+  const direct = [...(rules + world).matchAll(/logEvent\('([a-z_]+)'/g)].map(m => m[1]);
+  assert.deepEqual([...new Set(direct)], ['look_bought'], 'only looks are recorded outside skyLog, as at the Dyer and the Tailor');
+  assert.match(world, /if \(SKY\.records\) logEvent\(kind, detail\);/);
+  const kinds = [...new Set([...world.matchAll(/skyLog(?:Once)?\('([a-z_]+)'/g)].map(m => m[1]))].sort();
+  assert.deepEqual(kinds, ['captain_asked', 'island_visited', 'sky_challenge_done', 'sky_chart_found', 'sky_good_bought', 'sky_ticket_bought', 'sky_ticket_earned', 'tour_boarded', 'tour_left']);
+  for (const k of kinds) assert.match(events, new RegExp('\\| `' + k + '` \\|'), k + ' is listed in docs/EVENTS.md');
+  assert.match(world, /if \(SKY_ASK\.includes\(b\.dataset\.sky\)\) skyLogOnce\('captain_asked', b\.dataset\.sky\);/, 'a question, once a minute each');
+  assert.doesNotMatch(world, /logEvent\('look_bought', 'workshop (umbrella|' \+ id\); return)/, 'gliders and umbrellas are not looks');
 });

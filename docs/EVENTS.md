@@ -57,7 +57,7 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `mission_given_back` | A child gives a mission back (0.6.114, SPEC-050 part C) | The vendor and the kind | "Gameplay records" |
 | `mission_riddle` | A mission's riddle is answered to the end (0.6.114, SPEC-050 part C). The questions and answers are never sent | The vendor, who asked it (`tilla`, `stan`, `nell` or `stall`) and how many questions | "Gameplay records" |
 | `look_changed` | A child changes their skin, hair or clothes colour in My looks, at most once a minute for each (0.6.115, SPEC-050 part D) | Which choice: `skin`, `hairC`, `hairS`, `shirt`, `pants`, `shoes` or `belt` | "Gameplay records" |
-| `look_bought` | A child buys a look (0.6.115: a colour from the Dyer, SPEC-050 part D; 0.6.116: a cape, hat, pet or sparkle trail from the Tailor, part G) | The vendor and the look, for example `dyer dye_red` or `tailor hat_fine_1` | "Gameplay records" |
+| `look_bought` | A child buys a look (0.6.115: a colour from the Dyer, SPEC-050 part D; 0.6.116: a cape, hat, pet or sparkle trail from the Tailor, part G; 0.6.140: sky goggles or the brass backpack from Ottie's workshop) | The vendor and the look, for example `dyer dye_red`, `tailor hat_fine_1` or `workshop hat_goggles` | "Gameplay records" |
 | `castle_gift` | A child gives gems or blocks to a castle's restoration project (0.6.117, SPEC-050 part H) | The project, `gems` or `blocks`, and how many, for example `bridge gems 50` | "Gameplay records" |
 | `castle_step` | A restoration step is finished, on every device that sees it (0.6.117, SPEC-050 part H) | The project and the step, for example `hall 3` | "Gameplay records" |
 | `bag_binned` | A child throws away chosen things from the bag (0.6.119, SPEC-050 part I) | How many kinds of thing, for example `things 3` | "Gameplay records" |
@@ -92,6 +92,8 @@ Since 23 Nov 2026 the "Gameplay records" row on the privacy page describes these
 | `tour_left` | A hero leaves the Skyround (0.6.140, SPEC-074) | `stop` or `jump` | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
 | `island_visited` | A hero stands on a sky island for the first time (0.6.140, SPEC-076) | The island's game word, for example `kettlecloud` | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
 | `sky_challenge_done` | A hero opens a sky challenge's chest and gets gems (0.6.140, SPEC-076) | `first` or `day` | Approved by Nick on 2 Dec 2026 (privacy review); sent since then (owner's switch `sky_records` is 1, migration 0034). "Gameplay records" |
+| `sky_good_bought` | A hero buys a glider, a glider upgrade or a spare umbrella at Ottie's workshop (0.6.147; recorded as `look_bought` from 0.6.140 to 0.6.145, though they are not looks) | The thing, for example `glider_2` or `umbrella` | Approved by Nick on 2 Dec 2026 (records kept the same way); sent while the owner's switch `sky_records` is 1. "Gameplay records" |
+| `captain_asked` | A hero asks the captain at the wheel a question (0.6.147) | The question's game word: `where`, `off`, `about` or `steer`; at most once a minute for each | Approved by Nick on 2 Dec 2026; sent while the owner's switch `sky_records` is 1. "Gameplay records" |
 
 ## 2. Error reports: table `game_errors`
 | Record | When | Fields | Privacy page row |
