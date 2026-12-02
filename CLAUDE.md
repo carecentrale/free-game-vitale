@@ -159,6 +159,13 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - The row and card show only when Google Play has answered on the device (`kidsgame.playStore`, set by the new-version check). The card's state is on the device only (`kidsgame.rate`); its rules are `rateCardDue` and `rateAnswer`. The owner's switches and numbers are the `rate_` rows of `MARKET_SETTINGS` (game) and `MARKET` (admin page).
 - Keep the marks `// ---- Rate the game (0.6.130, SPEC-058) ----`, `// ---- end of rate the game ----`, `// ---- Rate the game on screen ----` and `// ---- end of rate the game on screen ----` (`scripts/tests/rate-the-game.test.mjs`).
 
+## Real trees (0.6.131, SPEC-063)
+- The tree table is `www/data/trees.csv`, exported from the PM's sheet (EPIC-3, version 3). The game reads it at start (`loadTreeTable`). Never write a tree's name, height or width in code: a new table version comes as a new hand-off and replaces the file. Columns are found by their headings.
+- Kind, age and place come from the seed and the owner's Trees settings (`tree_*` rows of `MARKET_SETTINGS` / `MARKET`, part `trees`) only (`treeSpot`, cached in `treeCache`, cleared when a setting changes), so every device in a shared world sees the same trees.
+- Trees are scenery drawn in code (`drawTreeParts`, one mesh a chunk in `realTreesMesh`), never blocks. Only trunks of 50 cm or more (not young trees) are solid: `trunkCell` is checked by `hits`, `solidBox` and `friendFloor`; `updateTrees` moves anyone found inside a trunk beside it. Taps go through crowns.
+- Keep the marks `// ---- Real trees (0.6.131, SPEC-063) ----`, `// ---- end of real trees ----`, `// ---- Real trees on screen (0.6.131, SPEC-063) ----` and `// ---- end of real trees on screen ----` (`scripts/tests/trees.test.mjs`).
+- Presence carries the game version (`v`); a device with an older version shows "Your friends have a newer version" (`friendsNewer`).
+
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.
 

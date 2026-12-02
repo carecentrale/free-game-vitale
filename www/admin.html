@@ -90,7 +90,8 @@ async function load() {
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
   loadActivity().then(() => loadFamilyTrades()).catch(e => { $('activityBody').textContent = 'Not available: ' + e.message; });   // SPEC-052, SPEC-051
   $('tradingCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Trading: the owner's account only (SPEC-051)
-  $('shareRateCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
+  $('shareRateCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
+  $('treesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Trees: the owner's account only (0.6.131, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
@@ -832,10 +833,15 @@ const MARKET = [
   ['rate_on', 'rate', 1, 0, 1, false, 'Rate button on (1) or off (0)'], ['rate_card', 'rate', 1, 0, 1, false, 'Rating card on (1) or off (0)'], ['rate_opens', 'rate', 3, 1, 50, false, 'Parent area openings before the card first shows'],
   ['rate_days', 'rate', 3, 0, 365, false, 'Days since the game was first played before the card shows'], ['rate_later', 'rate', 30, 1, 365, false, 'Days before a reminder (after Remind me later)'], ['rate_year', 'rate', 3, 1, 12, false, 'Most times the card shows in a year'],
   ['story_on', 'story', 1, 0, 1, false, 'Opening story on (1) or off (0): the welcome, the story, the start-menu offer and the arrival cards'],   // 0.6.126, SPEC-059
+  // 0.6.131, SPEC-063: the Trees card
+  ['tree_mpb', 'trees', 1, 0.25, 2, true, 'Metres per block (1: a 25 m tree is 25 blocks)'], ['tree_young', 'trees', 30, 0, 100, false, 'Young trees (percent; 25 to 50% of full height)'], ['tree_grown', 'trees', 55, 0, 100, false, 'Grown trees (percent; 50 to 80%)'], ['tree_full', 'trees', 15, 0, 100, false, 'Full-size trees (percent; 80 to 100%)'],
+  ['tree_autumn', 'trees', 15, 0, 100, false, 'Trees in autumn colour (percent, where the table gives one)'],
+  ['tree_forest', 'trees', 1, 0, 10, true, 'Trees per 100 ground blocks: forest'], ['tree_taiga', 'trees', 1, 0, 10, true, 'Trees per 100 ground blocks: taiga'], ['tree_grass', 'trees', 0.3, 0, 10, true, 'Trees per 100 ground blocks: grassland'], ['tree_cold', 'trees', 0.2, 0, 10, true, 'Trees per 100 ground blocks: cold edge'],
+  ['tree_common', 'trees', 70, 0, 100, false, 'Common kinds (percent)'], ['tree_uncommon', 'trees', 25, 0, 100, false, 'Uncommon kinds (percent)'], ['tree_rare', 'trees', 5, 0, 100, false, 'Rare kinds (percent)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []]];
-const MARKET_ELSEWHERE = { rate: 'rateParts' };   // parts drawn in another card of this page (same saving, same log)
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []]];
+const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
 function marketCurve(part) {
@@ -871,6 +877,9 @@ async function saveMarket(part, reset) {
     rows.push({ key: r[0], value: Number(el.value), changed_at: new Date().toISOString() });
   }
   if (part === 'selling' && !(rows[1].value <= rows[2].value && rows[2].value <= rows[3].value)) { $('mmsg_' + part).textContent = 'Not saved: each selling value must be at least the one before.'; return; }
+  const sumOf = keys => keys.reduce((a, k) => a + (rows.find(r => r.key === k) || { value: 0 }).value, 0);   // 0.6.131: the Trees card's shares make 100
+  if (part === 'trees' && sumOf(['tree_young', 'tree_grown', 'tree_full']) !== 100) { $('mmsg_' + part).textContent = 'Not saved: young, grown and full-size trees must add up to 100 percent.'; return; }
+  if (part === 'trees' && sumOf(['tree_common', 'tree_uncommon', 'tree_rare']) !== 100) { $('mmsg_' + part).textContent = 'Not saved: Common, Uncommon and Rare must add up to 100 percent.'; return; }
   const changed = rows.filter(r => marketNow[r.key] === undefined ? r.value !== MARKET.find(x => x[0] === r.key)[2] || reset : marketNow[r.key] !== r.value);
   if (!changed.length) { $('mmsg_' + part).textContent = 'Nothing changed.'; return; }
   const { data, error } = await sb.from('market_settings').upsert(changed).select('key,value');
@@ -915,6 +924,7 @@ const marketClick = e => {
 };
 $('marketParts').addEventListener('click', marketClick);
 $('rateParts').addEventListener('click', marketClick);
+$('treesParts').addEventListener('click', marketClick);
 $('marketLog').addEventListener('click', async e => {
   const b = e.target.closest('[data-undo]');
   if (!b) return;
@@ -1397,6 +1407,12 @@ $('activityBody').addEventListener('click', async e => {
     <div id="shareSetMsg" class="muted" style="margin-top:6px"></div>
     <div id="rateParts"></div>
     <div class="muted">Rate the game (SPEC-058) is for grown-ups, in the parent area of the Android app only. Nothing is ever given for rating: Google does not allow it. Changes here are listed with who, when and Undo in "Market prices", under the log of changes.</div>
+  </div>
+
+  <div class="card hide" id="treesCard">
+    <b>Trees (owner only)</b>
+    <div class="muted">The real trees of the forests, the taiga, the grassland and the cold edge (SPEC-063). Kinds, heights and trunk widths come from the tree table (www/data/trees.csv) and never change here. Running games pick up a change within 5 minutes and draw the land again. Changes are listed with who, when and Undo in "Market prices", under the log of changes, and marked on its chart. These are owner settings only: nothing about any player.</div>
+    <div id="treesParts"></div>
   </div>
 
   <div class="card hide" id="parentEmailCard">

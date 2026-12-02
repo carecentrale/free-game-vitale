@@ -111,6 +111,9 @@ async function setupPage(page, base, opts = {}) {
   // opts.noSupabase: the Supabase library cannot be loaded, as with no internet (0.6.90)
   await page.route(/cdn\.jsdelivr\.net\/npm\/@supabase/, route => opts.noSupabase ? route.abort() : route.fulfill({ status: 200, contentType: 'text/javascript', body: SUPABASE_STUB }));
   // The castle spacing set by the owner (0.6.76): read once when the game opens
+  // The owner's Market settings and catalog (0.6.118): none saved, so the starting values are used. Before 0.6.131 these were
+  // aborted like the rest of the internet, and the "Failed to load resource" lines failed every test that checks for errors.
+  await page.route(/\/rest\/v1\/market_(settings|catalog)/, route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.route(/\/rest\/v1\/game_settings/, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ value: opts.castleGap || 500 }]) }));
   // opts.audioList: stands in for www/audio/credits.json, so the sound tests have files to ask for
   if (opts.audioList) await page.route(/\/audio\/credits\.json$/, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(opts.audioList) }));
@@ -639,7 +642,7 @@ test('trees and other scenery load and appear on the grass around the player', {
     const r = await page.evaluate(() => ({ count: window.gameTest.decorCount(), kinds: window.gameTest.decorKinds(), clear: window.gameTest.DECOR_CLEAR }));
     assert.ok(r.count > 0, 'no scenery was placed: ' + JSON.stringify(r));
     assert.ok(r.kinds.includes('common') && r.kinds.includes('grass'), 'scenery kinds: ' + r.kinds.join(','));
-    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));   // the owner's settings cannot be read with no internet (as before 0.6.131)
   }));
 
 // Scenery made in code (0.6.58): every shape of every kind is built, with no model files
@@ -4802,7 +4805,9 @@ test('SPEC-026: digging, placing, landing and gems make small effects (60 at mos
       for (let i = 0; i < 200 && F.list().some(p => p.kind !== 'leaf'); i++) await wait(250);
       out.after = F.list().filter(p => p.kind !== 'leaf').length; out.wind2 = F.wind();
       // a leaf: asked for many times, as the game does every 5 seconds
-      const tree = F.tree(P[0], P[2], 80); out.tree = !!tree;
+      // 0.6.131: real trees are fewer and grow only in forest, taiga, grassland and the cold edge: look further, once the table is read
+      for (let i = 0; i < 100 && !G.trees.ready(); i++) await wait(200);
+      const tree = F.tree(P[0], P[2], 160); out.tree = !!tree;
       if (tree) { G.setPos(tree.x + 3, P[1] + 6, tree.z + 3); await wait(500); }
       const P2 = G.pos; P[0] = P2[0]; P[1] = P2[1]; P[2] = P2[2];
       let leaf = null; for (let i = 0; i < 400 && !leaf; i++) { if (F.leaf()) leaf = F.list().find(p => p.kind === 'leaf'); }
@@ -4823,7 +4828,7 @@ test('SPEC-026: digging, placing, landing and gems make small effects (60 at mos
     assert.equal(r.dust, 8); assert.equal(r.sparkle, 8);
     assert.equal(r.most, 60, 'at most 60 at once'); assert.ok(r.lives <= 1.5, 'each lasts at most 1.5 seconds'); assert.ok(r.draws > 0 && r.draws <= 60);
     assert.equal(r.after, 0, 'they are gone after 1.5 seconds'); assert.ok(r.wind2.t > r.wind1.t, 'the wind moves on');
-    assert.ok(r.tree, 'there is a tree within 80 blocks of the start'); assert.ok(r.leaf, 'a leaf falls from a tree near the player'); assert.ok(r.leaf.d <= 22, 'within 20 blocks: ' + r.leaf.d); assert.equal(r.leafGone, true);
+    assert.ok(r.tree, 'there is a tree within 160 blocks of the start'); assert.ok(r.leaf, 'a leaf falls from a tree near the player'); assert.ok(r.leaf.d <= 22, 'within 20 blocks: ' + r.leaf.d); assert.equal(r.leafGone, true);
     for (const k of ['grass', 'flower', 'plant', 'bush']) { const [a, b] = r.windy[k].split('/').map(Number); assert.ok(a === b && b > 0, k + ' moves: ' + r.windy[k]); }
     for (const k of ['common', 'pine', 'palm']) { const [a, b] = r.windy[k].split('/').map(Number); assert.ok(a > 0 && a < b, k + ': the top moves, the trunk does not: ' + r.windy[k]); }
     for (const k of ['mushroom', 'stone', 'stump', 'cactus', 'snowman']) assert.match(r.windy[k], /^0\//, k + ' stays still');
@@ -4976,3 +4981,61 @@ test('SPEC-050 C missions: take, Bring and Hand over once, riddle at the child\'
     assert.ok(r.marks);
     assert.deepEqual(errors, []);
   }));
+
+// ---- 0.6.131 (SPEC-063): real trees at their real size ----
+test('SPEC-063: the forests grow real trees from the table, drawn as one mesh a chunk; a big trunk stops the hero, a young tree does not; a hero saved inside a trunk is moved beside it', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const T = window.gameTest.trees, C = 200000, out = { kinds: T.kinds() };
+      // a place with trees near the start (seed 4242)
+      let spot = null;
+      for (let rr = 20; rr < 1500 && !spot; rr += 37) for (let a = 0; a < 24 && !spot; a++) {
+        const x = Math.floor(C + Math.cos(a / 24 * 6.283) * rr), z = Math.floor(C + Math.sin(a / 24 * 6.283) * rr);
+        let n = 0; for (let dx = -12; dx <= 12; dx++) for (let dz = -12; dz <= 12; dz++) if (T.spot(x + dx, z + dz)) n++;
+        if (n >= 4) spot = { x, z };
+      }
+      out.spot = !!spot;
+      window.gameTest.setPos(spot.x + 0.5, 90, spot.z + 0.5);
+      const t0 = performance.now(); while (performance.now() - t0 < 20000 && T.meshes() < 4) await new Promise(ok => setTimeout(ok, 300));
+      out.meshes = T.meshes();
+      const near = T.near(40);
+      out.near = near.length; out.kindsNear = new Set(near.map(t => t.no)).size;
+      // make every tree a full-size western larch-sized trunk to test solid trunks: the first solid one near
+      T.set({ tree_young: 0, tree_grown: 0, tree_full: 100, tree_forest: 10, tree_taiga: 10 });
+      const solid = T.near(40).find(t => t.solid);
+      out.solid = !!solid;
+      if (solid) {
+        out.trunk = T.trunk(solid.x, solid.gy + 1, solid.z);
+        out.hits = T.hits(solid.x + 0.5, solid.gy + 1.01, solid.z + 0.5);
+        window.gameTest.setPos(solid.x + 0.5, solid.gy + 1.01, solid.z + 0.5);   // as if saved inside the trunk
+        const t1 = performance.now(); while (performance.now() - t1 < 8000 && T.hits(...window.gameTest.pos)) await new Promise(ok => setTimeout(ok, 200));
+        out.freed = !T.hits(...window.gameTest.pos);
+      }
+      T.set({ tree_young: 100, tree_grown: 0, tree_full: 0, tree_forest: 10, tree_taiga: 10 });
+      out.youngSolid = T.near(40).filter(t => t.solid).length;
+      return out;
+    });
+    assert.equal(r.kinds, 100);
+    assert.ok(r.spot, 'a place with real trees near the start');
+    assert.ok(r.meshes >= 4, 'tree meshes drawn: ' + r.meshes);
+    assert.ok(r.near >= 4 && r.kindsNear >= 2, JSON.stringify(r));
+    assert.ok(r.solid && r.trunk && r.hits, 'a big trunk is solid: ' + JSON.stringify(r));
+    assert.ok(r.freed, 'the hero inside a trunk was moved beside it');
+    assert.equal(r.youngSolid, 0, 'young trees are walk-through');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));
+
+test('0.6.131: a friend in the shared world with a newer version shows the update card once; Later hides it', { skip, timeout: 120000 }, () =>
+  withGame(async (page, errors) => {
+    const r = await page.evaluate(() => {
+      const T = window.gameTest.trees, out = {};
+      out.older = T.newer('0.6.1'); out.olderShown = T.newerShown();
+      out.newer = T.newer('9.9.9'); out.shown = T.newerShown();
+      document.getElementById('newerLater').click();
+      out.after = T.newerShown(); out.again = T.newer('9.9.9');
+      return out;
+    });
+    assert.deepEqual(r, { older: false, olderShown: false, newer: true, shown: true, after: false, again: false });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));

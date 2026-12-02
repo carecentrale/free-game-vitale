@@ -39,6 +39,8 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `rate_opened` | A grown-up tapped Rate on Google Play in the parent area of the Android app and the game's Google Play page was asked for (0.6.130, SPEC-058; approved by Nick 1 Dec 2026). Nothing is given for it, and nothing is known about whether a rating was left | `row` or `card` (where it was tapped) | "Gameplay records" |
 | `rate_card` | The rating card in the parent area of the Android app is shown, or answered (0.6.130, SPEC-058; approved by Nick 1 Dec 2026). Rate on Google Play on the card is counted as `rate_opened card` | `shown`, `later` (Remind me later, or the card closed another way) or `never` (Never again) | "Gameplay records" |
 | `spawn_moved` | The character had to be moved so it was not inside the ground (0.6.87) | `start` or `up`, and `join` or `reload` | "Gameplay records" |
+| `trunk_moved` | The character was inside a solid tree trunk (a game saved before the real trees, 0.6.131, SPEC-063) and was moved beside it. At most once in 10 minutes | `hero` | "Gameplay records" |
+| `friend_newer` | A friend in the same shared world has a newer game version, and the card suggesting an update showed (0.6.131). At most once an hour | this device's game version | "Gameplay records" |
 | `map_opened` | The map is opened; at most once a minute (`logOnce`, 0.6.87) | `players N` | "Gameplay records" |
 | `log_opened` | The world's log is opened; at most once a minute (`logOnce`, 0.6.87) | `notes N` | "Gameplay records" |
 | `together_switch` | A grown-up signed in with Google changes Playing together in the parent area (0.6.90, SPEC-039; approved by Nick 24 Nov 2026) | `on` or `off` | "Gameplay records" |
@@ -202,12 +204,14 @@ Each device in a shared world sends this about its own player twice a second to 
 | `mk` | This child's mission Askers (Tilla, Stan or Nell) and marked monsters out in the world, so the other players see them too: kind and place only, at most 3 (0.6.114, SPEC-050 part C) | "Your character in a shared world" |
 | `nk` | Only when this child has a typed hero name a grown-up approved (0.6.125): a random key; friends' devices ask the server for the approved name with it. Never the name itself | "User names and typed hero names (since 0.6.125)" |
 | `lk` | This child's looks once changed in My looks (0.6.115, SPEC-050 part D): skin tone, hair colour and style as numbers, the colour name on each clothing part, and (0.6.116, part G) the cape, hat, pet and sparkle trail worn and the cape's and hat's colours | "Your character in a shared world" |
+| `v` | The game version of this device (0.6.131), so a device with an older version can suggest updating. A version number only | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device
 | Record | What | Privacy page row |
 |---|---|---|
 | `google_play_update_check` | Android app only (0.6.80): when the game opens and comes back, it asks Google Play whether a newer version is on the store. Google says its in-app update library collects no data | "Google Play" (service providers) |
 | `credits.json` | The list of sound files, from our own site | Not needed: our own website, nothing about the player |
+| `trees.csv` | The tree table (0.6.131, SPEC-063), from our own site | Not needed: our own website, nothing about the player |
 
 ## Kept on the device only (never sent)
 Not tracking records, listed so nothing is missed: the saved games, the view (behind or through the eyes, on the page as "The view"), "Load my game by itself" (0.6.83, not on the page), tips seen, sound and music levels. The rating card's state (0.6.130, SPEC-058, `kidsgame.rate`): how many times the parent area was opened in the Android app, the day the game was first seen on the device, the days the card showed, the day of Remind me later, and whether Never again or Rate on Google Play was tapped; and a yes/no mark that Google Play has answered on this device (`kidsgame.playStore`). Rate on Google Play opens this app's own page in the Play Store app: the game sends nothing with it.

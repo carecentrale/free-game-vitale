@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.130 (3D)</title>
+<title>Adventurers of Drenerics v0.6.131 (3D)</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
@@ -772,17 +772,236 @@ function treeLook(x, z) {
   if (today >= e.back) { eatenTrees.delete(x + ',' + z); return 0; }
   return today <= e.day ? 1 : 2;
 }
+// ---- Real trees (0.6.131, SPEC-063) ----
+// The forests, the taiga, the grassland and the cold edge beside the snow grow 100 kinds of real tree, each at its real
+// size (one block is one metre at the owner's starting scale). Everything about a kind comes from one table,
+// www/data/trees.csv, exported from the PM's tree table (version 3): never change its numbers in code. A new row is a new
+// kind with no other change. Kind, age and place come from the seed and the owner's Trees settings alone, so every device
+// in a shared world sees the same tree in the same spot. Trees are scenery drawn in code (no model files); only big trunks
+// are solid. Tree sizes come from Natural Resources Canada fact sheets; the words in the game are our own.
+const TREE_CREDIT = 'Tree sizes come from Natural Resources Canada (tidcf.nrcan.gc.ca). The words are our own.';
+// The owner's Trees card (market_settings rows tree_*): scale, ages, autumn colour, how many trees, how often each kind
+const TREE = { mpb: 1, young: 30, grown: 55, full: 15, autumn: 15, dens: { Forest: 1, Taiga: 1, Grassland: 0.3, 'Cold edge': 0.2 }, often: { Common: 70, Uncommon: 25, Rare: 5 }, book: [10, 25, 50, 100] };
+const TREE_AGES = { young: [0.25, 0.5], grown: [0.5, 0.8], full: [0.8, 1] };   // share of the full-grown height for each age
+// Shape families. trunk: usual trunk width as a share of the height (when the table has none); top: where a bird can
+// sit, as a share of the height; crown: half the crown's width as a share of the height; low: where the crown starts.
+// The drawing of each family is in drawTreeParts.
+const TREE_FAMILIES = {
+  round:   { trunk: 0.025, top: 0.93, crown: 0.3,  low: 0.42, bark: 0x6b4a2e, leaf: 0x4f9a43 },
+  small:   { trunk: 0.03,  top: 0.92, crown: 0.34, low: 0.34, bark: 0x7a5636, leaf: 0x5aa548 },
+  narrow:  { trunk: 0.02,  top: 0.98, crown: 0.14, low: 0.2,  bark: 0x8a8070, leaf: 0x5c9a3c },
+  pine:    { trunk: 0.025, top: 0.92, crown: 0.19, low: 0.58, bark: 0x7a4a2a, leaf: 0x2f6b3a },
+  spire:   { trunk: 0.02,  top: 1,    crown: 0.2,  low: 0.08, bark: 0x6a4a34, leaf: 0x2c5e35 },
+  cedar:   { trunk: 0.025, top: 1,    crown: 0.2,  low: 0.05, bark: 0x7a4a30, leaf: 0x3f7a3a },
+  vase:    { trunk: 0.025, top: 0.93, crown: 0.4,  low: 0.5,  bark: 0x6a5a4a, leaf: 0x4c8f3f },
+  larch:   { trunk: 0.02,  top: 1,    crown: 0.14, low: 0.2,  bark: 0x7a4a34, leaf: 0x8fc25a },
+  droop:   { trunk: 0.025, top: 1,    crown: 0.2,  low: 0.08, bark: 0x5a4030, leaf: 0x2f6538 },
+  yew:     { trunk: 0.1,   top: 0.9,  crown: 0.65, low: 0,    bark: 0x6a3a2a, leaf: 0x2f5e30 },
+};
+// The table's shape family words, by their first word
+const TREE_FAMILY_WORDS = { round: 'round', small: 'small', tall: 'narrow', pine: 'pine', spire: 'spire', cedar: 'cedar', vase: 'vase', larch: 'larch', drooping: 'droop', yew: 'yew' };
+let treeTable = null;          // the kinds, once www/data/trees.csv is read; until then the old trees are drawn
+let treeHomes = [];            // the places in the table, in its order ('Forest', 'Taiga', ...): the tree book's tabs
+const treeCache = new Map();   // column -> its tree (from the seed and the settings only) or null
+// Comma-separated values with quotes (the table's own format)
+function csvRows(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
+}
+// The table's rows as kinds. Columns are found by their headings, so a new column never breaks it.
+function treeTableFrom(text) {
+  const rows = csvRows(String(text || ''));
+  if (rows.length < 2) return null;
+  const head = rows[0].map(h => h.trim().toLowerCase()), col = w => head.findIndex(h => h.startsWith(w));
+  const C = { no: col('no'), name: col('tree'), full: col('full-grown height'), cm: col('trunk width'), life: col('can live'), bark: col('bark'), leaf: col('leaf'), autumn: col('autumn'), fam: col('shape'), home: col('home'), often: col('how often'), secret: col('secret') };
+  if ([C.no, C.name, C.full, C.fam, C.home].some(i => i < 0)) return null;
+  const num = s => { const n = parseFloat(String(s || '').replace(/[^0-9.]/g, ' ').trim().split(/\s+/)[0]); return Number.isFinite(n) && n > 0 ? n : null; };
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const no = parseInt(r[C.no], 10), full = num(r[C.full]), name = String(r[C.name] || '').trim();
+    if (!Number.isInteger(no) || !full || !name) continue;
+    const famWord = String(r[C.fam] || '').trim().toLowerCase().split(/[\s(]/)[0];
+    const at = i => i >= 0 ? String(r[i] || '').trim() : '';
+    out.push({ no, name, full, cm: num(at(C.cm)), life: at(C.life), bark: at(C.bark), leaf: at(C.leaf), autumn: at(C.autumn),
+      fam: TREE_FAMILY_WORDS[famWord] || 'round', home: at(C.home) || 'Forest', often: /^rare/i.test(at(C.often)) ? 'Rare' : /^uncommon/i.test(at(C.often)) ? 'Uncommon' : 'Common', secret: /^yes/i.test(at(C.secret)) });
+  }
+  return out.length ? out : null;
+}
+// A colour from the table's words ("Dark reddish-brown", "Shiny pale green"). Unknown words give the family's colour.
+const TREE_HUES = { green: [0x4c9a40], yellow: [0xe6c33a], red: [0xc4362c], scarlet: [0xd8322a], orange: [0xe8842c], brown: [0x7a5032], grey: [0x8a8a86], gray: [0x8a8a86],
+  purple: [0x7a3a7a], purplish: [0x7a3a7a, 1], bronze: [0xa0682e], black: [0x2e2a28], white: [0xe8e6e0], blue: [0x4a7aa8], pink: [0xd89aa0], pinkish: [0xd89aa0, 1], gold: [0xe0b43a], golden: [0xe0b43a],
+  silver: [0xc8ccd0], silvery: [0xc8ccd0, 1], reddish: [0xc4362c, 1], yellowish: [0xe6c33a, 1], bluish: [0x4a7aa8, 1], greyish: [0x8a8a86, 1], greenish: [0x4c9a40, 1], brownish: [0x7a5032, 1], orangey: [0xe8842c, 1], tinged: null, ash: [0xa0a09a, 1] };
+function treeColourPart(text, young) {
+  let s = String(text || '').toLowerCase();
+  if (!s) return '';
+  if (/when young/.test(s)) { const [a, b] = s.split(/when young/); s = young ? a : (b && /becoming/.test(b) ? b.split('becoming')[1] : a); }
+  else if (/becoming/.test(s)) s = young ? s.split('becoming')[0] : s.split('becoming')[1];
+  s = s.replace(/^may turn/, '').split(/,| above| below| to | or | with| on both|streaked|blotched|turning|in winter/)[0];
+  return s.trim();
+}
+function treeColour(text, young, fallback) {
+  const s = treeColourPart(text, young);
+  if (!s) return fallback;
+  const words = s.split(/[\s-]+/).filter(Boolean);
+  let base = null; const tints = []; let k = 1, mixWhite = 0, sat = 1;
+  for (const w of words) {
+    if (w === 'dark' || w === 'deep') k *= 0.7; else if (w === 'very') k *= 0.85; else if (w === 'light' || w === 'pale') mixWhite += 0.3;
+    else if (w === 'dull') sat *= 0.7; else if (w === 'bright' || w === 'shiny' || w === 'rich') sat *= 1.15;
+    else if (w === 'almost' || w === 'nearly') mixWhite += 0.05;
+    else if (TREE_HUES[w]) { if (TREE_HUES[w][1]) tints.push(TREE_HUES[w][0]); else { if (base !== null) tints.push(base); base = TREE_HUES[w][0]; } }
+  }
+  if (base === null) { if (!tints.length) return fallback; base = tints.pop(); }
+  let r = (base >> 16) & 255, g = (base >> 8) & 255, b = base & 255;
+  for (const t of tints) { r = r * 0.7 + ((t >> 16) & 255) * 0.3; g = g * 0.7 + ((t >> 8) & 255) * 0.3; b = b * 0.7 + (t & 255) * 0.3; }
+  const m = (r + g + b) / 3; r = m + (r - m) * sat; g = m + (g - m) * sat; b = m + (b - m) * sat;
+  r = (r * k) * (1 - mixWhite) + 235 * mixWhite; g = (g * k) * (1 - mixWhite) + 235 * mixWhite; b = (b * k) * (1 - mixWhite) + 230 * mixWhite;
+  const c = v => Math.max(0, Math.min(255, Math.round(v)));
+  return (c(r) << 16) | (c(g) << 8) | c(b);
+}
+// The owner's settings (Trees card) in use
+function setTreeSettings(v) {
+  const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
+  const next = { mpb: n('tree_mpb', 1), young: n('tree_young', 30), grown: n('tree_grown', 55), full: n('tree_full', 15), autumn: n('tree_autumn', 15),
+    dens: { Forest: n('tree_forest', 1), Taiga: n('tree_taiga', 1), Grassland: n('tree_grass', 0.3), 'Cold edge': n('tree_cold', 0.2) },
+    often: { Common: n('tree_common', 70), Uncommon: n('tree_uncommon', 25), Rare: n('tree_rare', 5) },
+    book: [n('tree_b1', 10), n('tree_b2', 25), n('tree_b3', 50), n('tree_b4', 100)] };
+  if (!(next.young + next.grown + next.full > 0)) { next.young = 30; next.grown = 55; next.full = 15; }
+  if (!(next.often.Common + next.often.Uncommon + next.often.Rare > 0)) next.often = { Common: 70, Uncommon: 25, Rare: 5 };
+  for (let i = 1; i < 4; i++) if (next.book[i] <= next.book[i - 1]) next.book = [10, 25, 50, 100];
+  const was = JSON.stringify(TREE);
+  Object.assign(TREE, next);
+  if (JSON.stringify(TREE) !== was) { treeCache.clear(); treeKindPick.clear(); if (treeTable) viewReset = true; }
+}
+// Where trees of each home grow. The cold edge is the band of taiga and snow either side of their border.
+const COLD_EDGE_T = 0.175, COLD_EDGE_BAND = 0.06;
+const warmthAt = (x, z) => Math.max(0, Math.min(1, 0.5 + (noise3(x * CLIMATE_SCALE, 0.5, z * CLIMATE_SCALE, seed + 800) - 0.5) * 2.5));
+function treeHomeAt(x, z) {
+  const b = BIOMES[biomeIndexAt(x, z)].name;
+  if (b === 'forest') return 'Forest';
+  if (b === 'grassland') return 'Grassland';
+  if (b !== 'taiga' && b !== 'tundra') return null;
+  if (Math.abs(warmthAt(x, z) - COLD_EDGE_T) < COLD_EDGE_BAND) return 'Cold edge';
+  return b === 'taiga' ? 'Taiga' : null;
+}
+// The kinds of a home, each with its chance (Common, Uncommon and Rare share the owner's percents)
+const treeKindPick = new Map();
+function treeKindsOf(home) {
+  if (treeKindPick.has(home)) return treeKindPick.get(home);
+  const kinds = (treeTable || []).filter(k => k.home === home), classes = ['Common', 'Uncommon', 'Rare'].filter(c => kinds.some(k => k.often === c));
+  const total = classes.reduce((a, c) => a + Math.max(0, TREE.often[c]), 0) || 1;
+  let acc = 0;
+  const list = kinds.map(k => { acc += Math.max(0, TREE.often[k.often]) / total / kinds.filter(o => o.often === k.often).length; return [acc, k]; });
+  treeKindPick.set(home, list);
+  return list;
+}
+const TREE_CLEAR = DECOR_CLEAR + 3;   // no tree this close to the start point
+// The tree whose trunk stands at column (x, z), from the seed and the owner's settings only, or null. Cached.
+function treeSpot(x, z) {
+  if (!treeTable) return null;
+  const key = x * 1000003 + z;
+  if (treeCache.has(key)) return treeCache.get(key);
+  if (treeCache.size > 60000) treeCache.clear();
+  const t = treeSpotMake(x, z);
+  treeCache.set(key, t);
+  return t;
+}
+function treeSpotMake(x, z) {
+  const d = TREE.dens, most = Math.max(d.Forest, d.Taiga, d.Grassland, d['Cold edge']);
+  const r = hash3(x, 71, z, seed + 7101);
+  if (!(r < most / 100)) return null;
+  if (!inPlay(x, z) || Math.hypot(x - CENTER, z - CENTER) < TREE_CLEAR) return null;
+  const home = treeHomeAt(x, z);
+  if (!home || !(r < (d[home] || 0) / 100)) return null;
+  const list = treeKindsOf(home);
+  if (!list.length) return null;
+  const rk = hash3(x, 73, z, seed + 7103) * list[list.length - 1][0];
+  const kind = (list.find(([a]) => rk < a) || list[list.length - 1])[1];
+  const gy = groundY(x, z);
+  if (gy < WATER_Y) return null;
+  const ra = hash3(x, 79, z, seed + 7107) * (TREE.young + TREE.grown + TREE.full);
+  const age = ra < TREE.young ? 'young' : ra < TREE.young + TREE.grown ? 'grown' : 'full';
+  const t = treeSized(kind, age, hash3(x, 83, z, seed + 7109));
+  t.x = x; t.z = z; t.gy = gy; t.home = home;
+  t.autumn = !!kind.autumn && age !== 'young' && hash3(x, 89, z, seed + 7111) * 100 < TREE.autumn;
+  t.cells = t.two ? [[x, z], [x + 1, z], [x, z + 1], [x + 1, z + 1]] : [[x, z]];
+  if (t.two && t.cells.some(([cx, cz]) => groundY(cx, cz) !== gy)) return null;   // a two-block trunk stands on level ground
+  if (castlesOn() && t.cells.some(([cx, cz]) => castleCovers(cx, cz, 6))) return null;
+  if (maker >= 3 && t.cells.some(([cx, cz]) => roadAt(cx, cz))) return null;
+  return t;
+}
+// A kind at an age: its height and trunk in blocks, and whether the trunk is solid. f: 0..1, where in the age's range.
+function treeSized(kind, age, f) {
+  const fam = TREE_FAMILIES[kind.fam] || TREE_FAMILIES.round, [lo, hi] = TREE_AGES[age], share = lo + (hi - lo) * f;
+  const h = Math.max(2, kind.full * TREE.mpb * share);
+  const w = kind.cm ? kind.cm / 100 * TREE.mpb * share : h * fam.trunk;
+  const solid = age !== 'young' && w >= 0.5;
+  return { kind, age, h, w, solid, two: solid && w >= 1.5, fam: kind.fam, top: fam.top };
+}
+// A tree eaten by a dragon grows back as a young tree of the same kind
+function treeYoung(t) { const y = treeSized(t.kind, 'young', 0.3); return { ...t, ...y, autumn: false, cells: [[t.x, t.z]] }; }
+// The tree is there now: its ground is not dug or built on, and no dragon has eaten it
+function treeLive(t) {
+  const g = get(t.x, t.gy, t.z);
+  if (!(g === T.GRASS || g === T.SNOW || g === T.SAND) || get(t.x, t.gy + 1, t.z) !== T.AIR) return false;
+  return !eatenTrees.size || treeLook(t.x, t.z) === 0;
+}
+// Is the block cell (cx, cy, cz) inside a solid trunk? (one block across from 50 cm, two from 150 cm; never a block)
+function trunkCell(cx, cy, cz) {
+  if (!treeTable) return false;
+  for (let i = 0; i < 4; i++) {
+    const ox = cx - (i & 1), oz = cz - (i >> 1), t = treeSpot(ox, oz);
+    if (!t || !t.solid || (i && !t.two)) continue;
+    if (cy > t.gy && cy <= t.gy + Math.ceil(t.h) && treeLive(t)) return true;
+  }
+  return false;
+}
+// The tree standing at (x, z) now, or null (for taps, birds, leaves and dragons)
+function treeAtCell(x, z) {
+  for (let i = 0; i < 4; i++) {
+    const t = treeSpot(x - (i & 1), z - (i >> 1));
+    if (t && (i === 0 || t.two) && treeLive(t)) return t;
+  }
+  return null;
+}
+// Nobody is trapped: a body inside a trunk is moved to the nearest free spot beside it. hit(x, z) says whether a spot is
+// taken. Returns the new place, or null when nothing had to move.
+function besideTrunk(x, y, z, hit) {
+  if (!hit(x, z)) return null;
+  for (let r = 1; r <= 4; r++) for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2, nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r;
+    if (!hit(nx, nz)) return [nx, nz];
+  }
+  return null;
+}
+// ---- end of real trees ----
 // What scenery sits on the surface block at (x, y, z), or null. y is the surface block's height.
 function decorAt(x, y, z) {
   if (y < WATER_Y || Math.hypot(x - CENTER, z - CENTER) < DECOR_CLEAR) return null;
   if (castlesOn() && castleCovers(x, z, 3)) return null;   // no trees in or against a castle
   if (maker >= 3 && roadAt(x, z)) return null;             // nor on a road (0.6.81)
-  const shares = BIOMES[biomeIndexAt(x, z)].shares;
+  if (treeTable) {   // real trees (0.6.131, SPEC-063): a stump, then a young tree, after a dragon has eaten one
+    const rt = treeSpot(x, z);
+    if (rt && rt.gy === y) {
+      const look = eatenTrees.size ? treeLook(x, z) : 0;
+      return look === 1 ? { kind: 'stump', pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 } : { kind: 'rtree', t: look === 2 ? treeYoung(rt) : rt, pick: 0, rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
+    }
+  }
+  const bi = biomeIndexAt(x, z), shares = BIOMES[bi].shares;
   const r = hash3(x, y, z, seed + 31);
   let acc = 0;
   for (const kind in shares) {
     acc += shares[kind];
     if (r < acc) {
+      if (treeTable && (kind === 'pine' || (kind === 'common' && BIOMES[bi].name === 'forest'))) return null;   // the forest's and taiga's old trees: real trees now
       const look = (kind === 'common' || kind === 'pine' || kind === 'palm') && eatenTrees.size ? treeLook(x, z) : 0;   // eaten by a dragon (0.6.81)
       return { kind: look === 1 ? 'stump' : look === 2 ? 'bush' : kind, pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
     }
@@ -2621,15 +2840,17 @@ function buildChunkMeshes(cx, cz) {
   const SY = CS * CS;
   const decorBins = new Map();   // one bin per model part: its geometry, material and instance matrices
   let decorCount = 0;
+  const treeCells = [];          // real trees: [tree, x, y, z] (0.6.131)
   for (let y = 0; y < H; y++) for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
     const i = cellIndex(lx, y, lz);
     const t = data[i];
     if (!t) continue;
     const x = cx * CS + lx, z = cz * CS + lz;
     // Scenery stands on grass that has air above it (so digging the grass away removes its scenery when the chunk is redrawn)
-    if (decorReady && (t === T.GRASS || t === T.SAND || t === T.SNOW) && y + 1 < H && data[cellIndex(lx, y + 1, lz)] === T.AIR) {
+    if ((decorReady || treeTable) && (t === T.GRASS || t === T.SAND || t === T.SNOW) && y + 1 < H && data[cellIndex(lx, y + 1, lz)] === T.AIR) {
       const d = decorAt(x, y, z);
-      if (d && addDecor(decorBins, d, lx, y + 1, lz)) decorCount++;
+      if (d && d.t) { treeCells.push([d.t, lx, y + 1, lz]); decorCount++; }   // a real tree (0.6.131): drawn in code, one mesh a chunk
+      else if (d && decorReady && addDecor(decorBins, d, lx, y + 1, lz)) decorCount++;
     }
     // Inside the chunk the six neighbours are read straight from the data; the edges use the general lookup
     const inside = lx > 0 && lx < CS - 1 && lz > 0 && lz < CS - 1 && y > 0 && y < H - 1;
@@ -2677,13 +2898,16 @@ function buildChunkMeshes(cx, cz) {
   decor.position.set(ox, 0, oz);
   decor.updateMatrixWorld(true);
   if (decor.children.length) worldGroup.add(decor);
-  return { cx, cz, list, count, decor, decorCount };
+  const trees = treeCells.length ? realTreesMesh(treeCells) : null;   // 0.6.131 (SPEC-063)
+  if (trees) { trees.position.set(ox, 0, oz); trees.updateMatrixWorld(true); trees.userData.trees = true; worldGroup.add(trees); }
+  return { cx, cz, list, count, decor, decorCount, trees, treeList: treeCells.map(c => c[0]) };
 }
 function dropChunk(k) {
   const c = chunkMeshes.get(k);
   if (!c) return;
   for (const im of c.list) { worldGroup.remove(im); im.dispose(); }
   if (c.decor.children.length) { worldGroup.remove(c.decor); for (const im of c.decor.children) im.dispose(); }
+  if (c.trees) { worldGroup.remove(c.trees); c.trees.geometry.dispose(); }
   lastDrawn -= c.count;
   chunkMeshes.delete(k);
 }
@@ -2715,6 +2939,7 @@ function updateView(budgetMs = BUILD_MS) {
   }
   // Scenery is drawn only close to the player; the blocks are drawn across the whole view
   for (const c of chunkMeshes.values()) c.decor.visible = Math.abs(c.cx - pcx) <= DECOR_NEAR && Math.abs(c.cz - pcz) <= DECOR_NEAR;
+  for (const c of chunkMeshes.values()) if (c.trees) c.trees.visible = Math.abs(c.cx - pcx) <= TREE_NEAR && Math.abs(c.cz - pcz) <= TREE_NEAR;
   // Chunks a player changed are drawn again first
   for (const [k, c] of touched) {
     if (chunkMeshes.has(k)) dropChunk(k);
@@ -2907,6 +3132,14 @@ function waterNear(x, y, z) {
 const FOOT = 0.01;   // the feet and the top of the head are checked this far inside the body
 function hits(x, y, z) {
   for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [FOOT, HH - FOOT]) {
+    const cx = Math.floor(x + dx), cy = Math.floor(y + dy), cz = Math.floor(z + dz);
+    if (solid(get(cx, cy, cz)) || trunkCell(cx, cy, cz)) return true;   // big trunks are solid (0.6.131, SPEC-063)
+  }
+  return false;
+}
+// The same, for blocks only (a hero standing in a trunk is moved beside it, not to the start)
+function hitsBlocks(x, y, z) {
+  for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [FOOT, HH - FOOT]) {
     if (solid(get(Math.floor(x + dx), Math.floor(y + dy), Math.floor(z + dz)))) return true;
   }
   return false;
@@ -3041,9 +3274,10 @@ function paintVol(k) {
 }
 // The credits list in Settings. Source addresses are plain text, not links, so nothing leads a child outside the game.
 function creditsHtml() {
-  if (!audioList) return 'Loading...';
-  if (!audioList.credits.length) return 'No music or sound files are in the game yet.';
-  return '<ul style="margin:6px 0 0 18px;padding:0">' + audioList.credits.map(c => `<li style="margin:5px 0">${esc(c)}</li>`).join('') + '</ul>';
+  const tree = `<div id="treeCredit" style="margin-top:6px">${esc(TREE_CREDIT)}</div>`;   // 0.6.131 (SPEC-063)
+  if (!audioList) return 'Loading...' + tree;
+  if (!audioList.credits.length) return 'No music or sound files are in the game yet.' + tree;
+  return '<ul style="margin:6px 0 0 18px;padding:0">' + audioList.credits.map(c => `<li style="margin:5px 0">${esc(c)}</li>`).join('') + '</ul>' + tree;
 }
 
 // ---- Input ----
@@ -3525,6 +3759,11 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.131', title: 'Real trees at their real size', items: [
+    '100 kinds of real trees, each at its real size. Can you find a giant?',
+    'Big trunks are solid: walk around them. Trees cannot be dug.',
+    'In a shared world, a card tells you when your friends have a newer version.',
+  ] },
   { v: '0.6.130', title: 'A bigger thank-you for sharing', items: [
     'Sharing the game now gives 1,000 gems, once.',
   ], web: ["Grown-ups can open the game's Google Play page from the parent area to rate it."] },
@@ -4661,6 +4900,149 @@ function addDecor(bins, d, x, y, z) {
   return true;
 }
 loadDecor();   // start loading the scenery models now; chunks are redrawn when they are ready
+// ---- Real trees on screen (0.6.131, SPEC-063) ----
+// Each chunk's trees are one mesh, made from three shapes (a trunk, a cone and a ball) placed, sized and coloured from the
+// tree table, so a chunk's trees cost one draw. Crowns lean with the wind (Calm motion stops it). A crown between the
+// camera and the hero is thinned to a see-through pattern so the child can always see their hero.
+const TREE_NEAR = 7;   // trees are drawn within this many chunks of the player (bigger than other scenery: they are tall)
+const flatGeo = g => g.index ? g.toNonIndexed() : g;
+const TREE_SHAPES = {
+  trunk: flatGeo(new THREE.CylinderGeometry(0.36, 0.5, 1, 6).translate(0, 0.5, 0)),
+  cone: flatGeo(new THREE.ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0)),
+  ball: flatGeo(new THREE.IcosahedronGeometry(0.5, 1)),
+  lump: flatGeo(new THREE.IcosahedronGeometry(0.5, 0)),
+};
+const treeFade = { n: { value: 0 }, at: { value: [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()] } };
+const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, metalness: 0 });
+treeMat.onBeforeCompile = sh => {
+  sh.uniforms.uWind = windU; sh.uniforms.uWindOn = windOn; sh.uniforms.uFadeN = treeFade.n; sh.uniforms.uFade = treeFade.at;
+  sh.vertexShader = 'uniform float uWind;\nuniform float uWindOn;\nuniform int uFadeN;\nuniform vec2 uFade[4];\nattribute float aSway;\nattribute vec2 aRoot;\nvarying float vFade;\n' +
+    sh.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = vec4( transformed, 1.0 );
+  vec2 rootW = aRoot + modelMatrix[ 3 ].xz;
+  float windA = sin( uWind * 1.1 + rootW.x * 0.35 + rootW.y * 0.27 ) * 0.65 + sin( uWind * 1.9 + rootW.x * 0.13 - rootW.y * 0.41 ) * 0.35;
+  float windB = sin( uWind * 0.8 + rootW.y * 0.3 + rootW.x * 0.19 );
+  mvPosition.x += aSway * uWindOn * windA;
+  mvPosition.z += aSway * uWindOn * 0.6 * windB;
+  vFade = 0.0;
+  for ( int i = 0; i < 4; i ++ ) { if ( i < uFadeN && aSway > 0.0 && distance( rootW, uFade[ i ] ) < 0.3 ) vFade = 1.0; }
+  mvPosition = modelViewMatrix * mvPosition;
+  gl_Position = projectionMatrix * mvPosition;`);
+  sh.fragmentShader = 'varying float vFade;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if ( vFade > 0.5 && mod( floor( gl_FragCoord.x ) + floor( gl_FragCoord.y ) * 2.0, 4.0 ) > 0.5 ) discard;`);
+};
+treeMat.customProgramCacheKey = () => 'realtrees';
+// The colours of one tree: bark, leaves (or autumn leaves)
+function treeBarkHex(t) { return treeColour(t.kind.bark, t.age === 'young', (TREE_FAMILIES[t.fam] || TREE_FAMILIES.round).bark); }
+function treeLeafHex(t, shade = 1) {
+  const fam = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, c = t.autumn ? treeColour(t.kind.autumn, false, 0xd9822b) : treeColour(t.kind.leaf, false, fam.leaf);
+  if (shade === 1) return c;
+  const k = v => Math.max(0, Math.min(255, Math.round(v * shade)));
+  return (k((c >> 16) & 255) << 16) | (k((c >> 8) & 255) << 8) | k(c & 255);
+}
+// The parts of a tree, by its shape family: [shape, 'bark' or 'leaf', x, y, z, width, height, depth, lean, sway, shade].
+// Heights in blocks from the ground; h is the tree's height and w its trunk width.
+function drawTreeParts(t) {
+  const h = t.h, w = Math.max(0.12, t.w), f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, cw = h * f.crown * 2, s = Math.min(0.6, 0.15 + h * 0.012);
+  const trunk = up => ['trunk', 'bark', 0, 0, 0, w, h * up, w, 0, 0, 1];
+  switch (t.fam) {
+    case 'small': return [trunk(0.5), ['ball', 'leaf', 0, h * 0.64, 0, cw, h * 0.6, cw, 0, s, 1], ['lump', 'leaf', cw * 0.25, h * 0.55, -cw * 0.15, cw * 0.55, h * 0.4, cw * 0.55, 0, s, 0.9]];
+    case 'narrow': return [trunk(0.4), ['ball', 'leaf', 0, h * 0.6, 0, cw, h * 0.8, cw, 0, s, 1]];
+    case 'pine': return [trunk(0.86), ['ball', 'leaf', 0, h * 0.8, 0, cw, h * 0.24, cw, 0, s, 1], ['lump', 'leaf', cw * 0.18, h * 0.66, cw * 0.1, cw * 0.7, h * 0.16, cw * 0.7, 0, s, 0.88]];
+    case 'spire': return [trunk(0.4), ['cone', 'leaf', 0, h * 0.08, 0, cw * 1.05, h * 0.62, cw * 1.05, 0, s * 0.6, 0.9], ['cone', 'leaf', 0, h * 0.38, 0, cw * 0.75, h * 0.62, cw * 0.75, 0, s, 1]];
+    case 'cedar': return [trunk(0.3), ['cone', 'leaf', 0, h * 0.05, 0, cw, h * 0.95, cw, 0, s, 1], ['lump', 'leaf', 0, h * 0.25, 0, cw * 0.9, h * 0.3, cw * 0.9, 0, s * 0.5, 0.9]];
+    case 'vase': return [trunk(0.62), ['ball', 'leaf', 0, h * 0.76, 0, cw, h * 0.38, cw, 0, s, 1], ['lump', 'leaf', -cw * 0.3, h * 0.66, 0, cw * 0.4, h * 0.25, cw * 0.4, 0, s, 0.9], ['lump', 'leaf', cw * 0.3, h * 0.66, 0, cw * 0.4, h * 0.25, cw * 0.4, 0, s, 0.9]];
+    case 'larch': return [trunk(0.6), ['cone', 'leaf', 0, h * 0.2, 0, cw, h * 0.8, cw, 0, s, 1]];
+    case 'droop': return [trunk(0.4), ['cone', 'leaf', 0, h * 0.08, 0, cw, h * 0.86, cw, 0, s, 1], ['cone', 'leaf', h * 0.02, h * 0.88, 0, cw * 0.18, h * 0.14, cw * 0.18, -0.45, s, 1]];
+    case 'yew': return [trunk(0.3), ['ball', 'leaf', 0, h * 0.42, 0, cw, h * 0.84, cw, 0, s * 0.5, 1], ['lump', 'leaf', cw * 0.25, h * 0.3, cw * 0.1, cw * 0.6, h * 0.5, cw * 0.6, 0, s * 0.5, 0.88]];
+    default: return [trunk(0.6), ['ball', 'leaf', 0, h * 0.68, 0, cw, h * 0.5, cw, 0, s, 1], ['lump', 'leaf', -cw * 0.28, h * 0.58, cw * 0.1, cw * 0.55, h * 0.32, cw * 0.55, 0, s, 0.9], ['lump', 'leaf', cw * 0.26, h * 0.6, -cw * 0.12, cw * 0.5, h * 0.3, cw * 0.5, 0, s, 0.92]];
+  }
+}
+// One chunk's trees as one mesh. list: [[tree, x, y, z]] with x and z counted from the chunk's corner.
+const TREE_M = new THREE.Matrix4(), TREE_R = new THREE.Matrix4(), TREE_N = new THREE.Matrix3(), TREE_P = new THREE.Vector3();
+function realTreesMesh(list) {
+  let n = 0;
+  const parts = list.map(([t]) => drawTreeParts(t));
+  for (const ps of parts) for (const p of ps) n += TREE_SHAPES[p[0]].attributes.position.count;
+  if (!n) return null;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), sway = new Float32Array(n), root = new Float32Array(n * 2), c = new THREE.Color();
+  let at = 0;
+  list.forEach(([t, x, y, z], i) => {
+    const o = t.two ? 1 : 0.5, rot = hash3(t.x, 97, t.z, seed + 7113) * Math.PI * 2, bark = treeBarkHex(t);
+    for (const [shape, what, dx, dy, dz, sx, sy, sz, lean, sw, shade] of parts[i]) {
+      const g = TREE_SHAPES[shape], P = g.attributes.position.array, N = g.attributes.normal.array, k = g.attributes.position.count;
+      TREE_M.makeTranslation(x + o, y, z + o).multiply(TREE_R.makeRotationY(rot)).multiply(TREE_R.makeTranslation(dx, dy, dz)).multiply(TREE_R.makeRotationZ(lean)).multiply(TREE_R.makeScale(sx, sy, sz));
+      TREE_N.getNormalMatrix(TREE_M);
+      c.setHex(what === 'bark' ? bark : treeLeafHex(t, shade));
+      for (let v = 0; v < k; v++) {
+        TREE_P.set(P[3 * v], P[3 * v + 1], P[3 * v + 2]).applyMatrix4(TREE_M);
+        pos[3 * at] = TREE_P.x; pos[3 * at + 1] = TREE_P.y; pos[3 * at + 2] = TREE_P.z;
+        TREE_P.set(N[3 * v], N[3 * v + 1], N[3 * v + 2]).applyMatrix3(TREE_N).normalize();
+        nor[3 * at] = TREE_P.x; nor[3 * at + 1] = TREE_P.y; nor[3 * at + 2] = TREE_P.z;
+        col[3 * at] = c.r; col[3 * at + 1] = c.g; col[3 * at + 2] = c.b;
+        sway[at] = sw * Math.max(0, Math.min(1, (pos[3 * at + 1] - y) / t.h));   // the higher, the more it leans; trunks stay still
+        root[2 * at] = x + o; root[2 * at + 1] = z + o;
+        at++;
+      }
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSway', new THREE.BufferAttribute(sway, 1));
+  geo.setAttribute('aRoot', new THREE.BufferAttribute(root, 2));
+  geo.computeBoundingSphere();
+  return new THREE.Mesh(geo, treeMat);
+}
+// The crowns between the camera and the hero (four at most) are thinned
+function updateTreeFade() {
+  treeFade.n.value = 0;
+  if (!treeTable) return;
+  const cam = camera.position, hx = px, hy = py + 1.6, hz = pz, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS), found = [];
+  for (const c of chunkMeshes.values()) {
+    if (!c.treeList || Math.abs(c.cx - pcx) > 3 || Math.abs(c.cz - pcz) > 3) continue;
+    for (const t of c.treeList) {
+      const f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, o = t.two ? 1 : 0.5, rx = t.x + o, rz = t.z + o, r = Math.max(0.8, t.h * f.crown), y0 = t.gy + 1 + t.h * f.low, y1 = t.gy + 1 + t.h;
+      for (let i = 1; i < 12; i++) {
+        const k = i / 12, sx = cam.x + (hx - cam.x) * k, sy = cam.y + (hy - cam.y) * k, sz = cam.z + (hz - cam.z) * k;
+        if (sy >= y0 && sy <= y1 && Math.hypot(sx - rx, sz - rz) < r) { found.push([rx, rz]); break; }
+      }
+      if (found.length >= 4) break;
+    }
+    if (found.length >= 4) break;
+  }
+  found.forEach(([x, z], i) => treeFade.at.value[i].set(x, z));
+  treeFade.n.value = found.length;
+}
+// Nobody is trapped in a trunk (a saved game, a world from before 0.6.131, a monster or a friend that came to stand there):
+// checked twice a second, and the body is moved to the nearest free spot beside the trunk
+let trunkCheckT = 0;
+function updateTrees(dt) {
+  updateTreeFade();
+  trunkCheckT -= dt;
+  if (trunkCheckT > 0 || !treeTable) return;
+  trunkCheckT = 0.5;
+  const inTrunk = (x, y, z, hw) => { for (const dx of [-hw, hw]) for (const dz of [-hw, hw]) for (const dy of [0.05, 1]) if (trunkCell(Math.floor(x + dx), Math.floor(y + dy), Math.floor(z + dz))) return true; return false; };
+  const hero = besideTrunk(px, py, pz, (x, z) => inTrunk(x, py, z, HW) || hitsBlocks(x, py, z));
+  if (hero && inTrunk(px, py, pz, HW)) { px = hero[0]; pz = hero[1]; logOnce('trunk_moved', 'hero', 600000); }
+  if (pal) { const b = besideTrunk(pal.x, pal.y, pal.z, (x, z) => inTrunk(x, pal.y, z, 0.3)); if (b) { pal.x = b[0]; pal.z = b[1]; } }
+  if (friend && Number.isFinite(friend.x)) { const b = besideTrunk(friend.x, friend.y, friend.z, (x, z) => inTrunk(x, friend.y, z, 0.3)); if (b) { friend.x = b[0]; friend.z = b[1]; } }
+  if (!sharedOn() || sharedLead()) for (const en of enemies) { const b = besideTrunk(en.x, en.y, en.z, (x, z) => inTrunk(x, en.y, z, 0.3)); if (b) { en.x = b[0]; en.z = b[1]; } }
+}
+// Read the tree table (www/data/trees.csv). Without it the old trees stay, so the game still has forests.
+function loadTreeTable() {
+  return fetch('/data/trees.csv').then(r => r.ok ? r.text() : null).then(text => {
+    const table = treeTableFrom(text);
+    if (!table) return;
+    treeTable = table;
+    treeHomes = [...new Set(table.map(k => k.home))];
+    treeCache.clear(); treeKindPick.clear();
+    viewReset = true;   // draw the land again with its real trees
+    trunkCheckT = 0;
+  }).catch(() => {});
+}
+loadTreeTable();
+// ---- end of real trees on screen ----
 // ---- Model rigs: the monster models have a skeleton but no ready-made animation, so the game moves the bones itself ----
 const RIG_BONES = ['thigh_l', 'thigh_r', 'calf_l', 'calf_r', 'upperarm_l', 'upperarm_r', 'Head'];
 // Records each bone's rest pose. Call it on a fresh copy of the model, before it is scaled or placed.
@@ -4909,7 +5291,8 @@ function updateSpawns(dt) {
 // Like hits(), but for any size of box
 function solidBox(x, y, z, hw, hh) {
   for (const dx of [-hw, hw]) for (const dz of [-hw, hw]) for (const dy of [0.01, hh - 0.01]) {
-    if (solid(get(Math.floor(x + dx), Math.floor(y + dy), Math.floor(z + dz)))) return true;
+    const cx = Math.floor(x + dx), cy = Math.floor(y + dy), cz = Math.floor(z + dz);
+    if (solid(get(cx, cy, cz)) || trunkCell(cx, cy, cz)) return true;   // monsters walk around big trunks (0.6.131)
   }
   return false;
 }
@@ -7216,7 +7599,7 @@ function friendModel(kind) {
 function friendFloor(x, z, yRef) {
   const cx = Math.floor(x), cz = Math.floor(z), open = t => t === T.AIR;
   for (let y = Math.min(H - 2, Math.floor(yRef) + 3); y >= Math.max(1, Math.floor(yRef) - 8); y--) {
-    if (!open(get(cx, y - 1, cz)) && open(get(cx, y, cz)) && open(get(cx, y + 1, cz))) return y;
+    if (!open(get(cx, y - 1, cz)) && open(get(cx, y, cz)) && open(get(cx, y + 1, cz))) return trunkCell(cx, y, cz) ? null : y;   // friends and Vital walk around big trunks (0.6.131)
   }
   return null;
 }
@@ -8954,7 +9337,7 @@ function dragonPicker() {
   const first = list.find(r => r[2] === 'on');
   return !!first && first[1] === pid;
 }
-const TREE_KINDS = ['common', 'pine', 'palm'];
+const TREE_KINDS = ['common', 'pine', 'palm', 'rtree'];
 // A tree 15 to 60 blocks from a child, in view, on open ground, not in or by a castle, and not within 8 blocks of any child
 function pickTree() {
   const ps = playersHere(), p = ps[Math.floor(Math.random() * ps.length)], v3 = viewDir(innerWidth / 2, innerHeight / 2), vl = Math.hypot(v3.x, v3.z) || 1, view = { x: v3.x / vl, z: v3.z / vl };
@@ -9054,7 +9437,8 @@ function updateDragons(dt) {
     else if (E.what === 'fish' && near && dragonMode === 'on') { for (let i = 0; i < 3; i++) steamPuff(E.wx + (Math.random() - 0.5) * 1.5, E.wy + 0.2, E.wz + (Math.random() - 0.5) * 1.5); if (Math.hypot(E.wx - px, E.wz - pz) < 40) sfx('splash'); }   // the splash
     if (E.what === 'tree' && near && dragonMode !== 'off') {
       leafBurst(E.tx + 0.5, E.ty + 3, E.tz + 0.5);
-      crownFx = makeCrown(E.tx + 0.5, E.ty + 1, E.tz + 0.5);
+      const eatenRt = treeSpot(E.tx, E.tz), big = eatenRt ? Math.max(1, eatenRt.h / 4.5) : 1;   // a real tree's crown at its size (0.6.131)
+      crownFx = makeCrown(E.tx + 0.5, E.ty + 1, E.tz + 0.5, big);
       if (dragonMode === 'on' && !dragonTold) { dragonTold = true; say('Look! A dragon is eating a tree!', 3500); }
     }
   }
@@ -9067,7 +9451,7 @@ function updateDragons(dt) {
   if (crownFx) {
     crownFx.t += dt;
     const s = Math.max(0, 1 - crownFx.t / 5);
-    crownFx.g.scale.setScalar(s);
+    crownFx.g.scale.setScalar(s * (crownFx.base || 1));
     if (dragonEat && dragonEat.marked && crownFx.t < 5 && Math.floor(crownFx.t / 0.6) !== crownFx.k) { crownFx.k = Math.floor(crownFx.t / 0.6); if (Math.hypot(crownFx.g.position.x - px, crownFx.g.position.z - pz) < 40) sfx('dig'); if (Math.random() < 0.5) leafBurst(crownFx.g.position.x, crownFx.g.position.y + 2 * s, crownFx.g.position.z); }
     if (s <= 0) { dropGroup(crownFx.g); crownFx = null; }
   }
@@ -9149,10 +9533,11 @@ function fxLeaf() {
   const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 13;
   const tr = treeNear(px + Math.cos(a) * r, pz + Math.sin(a) * r, 4);
   if (!tr || Math.hypot(tr.x - px, tr.z - pz) > LEAF_REACH) return false;
-  const gx = Math.floor(tr.x), gz = Math.floor(tr.z), gy = groundY(gx, gz), dec = decorAt(gx, gy, gz);
+  const gx = tr.ox !== undefined ? tr.ox : Math.floor(tr.x), gz = tr.oz !== undefined ? tr.oz : Math.floor(tr.z), gy = groundY(gx, gz), dec = decorAt(gx, gy, gz);
   if (!dec || !solid(get(gx, gy, gz)) || eatenTrees.has(gx + ',' + gz)) return false;   // dug away, or eaten by a dragon
-  const b = Math.random() * Math.PI * 2, out = 0.6 + Math.random() * 0.9, cols = LEAF_COLS[dec.kind] || LEAF_COLS.common;
-  return fxAdd({ kind: 'leaf', x: tr.x + Math.cos(b) * out, y: gy + 1 + DECOR_HEIGHT[dec.kind] * 0.36, z: tr.z + Math.sin(b) * out, vx: rnd(-0.3, 0.3), vy: -1.6, vz: rnd(-0.3, 0.3), g: 0, life: FX_LIFE, size: 0.14, col: cols[Math.floor(Math.random() * cols.length)], spin: 3, flat: true, floor: gy + 1.02, sway: Math.random() * 6 });
+  const rt = dec.t, b = Math.random() * Math.PI * 2, out = rt ? Math.random() * Math.max(0.6, rt.h * (TREE_FAMILIES[rt.fam] || TREE_FAMILIES.round).crown * 0.8) : 0.6 + Math.random() * 0.9;
+  const cols = rt ? [treeLeafHex(rt), treeLeafHex(rt, 0.85)] : LEAF_COLS[dec.kind] || LEAF_COLS.common;   // a real tree drops its own leaves (0.6.131)
+  return fxAdd({ kind: 'leaf', x: tr.x + Math.cos(b) * out, y: gy + 1 + (rt ? Math.max(1, rt.h * ((TREE_FAMILIES[rt.fam] || TREE_FAMILIES.round).low + 0.1)) : DECOR_HEIGHT[dec.kind] * 0.36), z: tr.z + Math.sin(b) * out, vx: rnd(-0.3, 0.3), vy: -1.6, vz: rnd(-0.3, 0.3), g: 0, life: FX_LIFE, size: 0.14, col: cols[Math.floor(Math.random() * cols.length)], spin: 3, flat: true, floor: gy + 1.02, sway: Math.random() * 6 });
 }
 function updateFx(dt) {
   windU.value = (windU.value + dt) % 10000;
@@ -9219,7 +9604,7 @@ const birdBelongs = (kind, x, z) => !!birdForce || BIRD_HOME[kind].includes(BIOM
 const birdForce = (/[?&]birds=(songbird|parrot|owl|duck|penguin|gull|geese|hawk|off)\b/.exec(location.search) || [])[1] || null;
 const birdCells = new Map();    // square -> its group of birds, or null
 const birdMoves = new Map();    // group id -> where it has moved to on this device: { hx, hz, fx, fz, t0 }
-const TREES = ['common', 'pine', 'palm'];
+const TREES = ['common', 'pine', 'palm', 'rtree'];
 const isWaterAt = (x, z) => groundY(Math.floor(x), Math.floor(z)) < WATER_Y;
 // A tree near (x, z): the first one found going round in a fixed order, so every device finds the same. Its top, or null.
 function treeNear(x, z, reach = 12) {
@@ -9229,6 +9614,7 @@ function treeNear(x, z, reach = 12) {
     const gy = groundY(x0 + dx, z0 + dz);
     if (gy < WATER_Y) continue;
     const dec = decorAt(x0 + dx, gy, z0 + dz);
+    if (dec && dec.t) { const o = dec.t.two ? 1 : 0.5; return { x: x0 + dx + o, y: gy + 1 + dec.t.h * dec.t.top, z: z0 + dz + o, ox: x0 + dx, oz: z0 + dz }; }   // a real tree: its top (0.6.131)
     if (dec && TREES.includes(dec.kind)) return { x: x0 + dx + 0.5, y: gy + 1 + DECOR_HEIGHT[dec.kind] * 0.82, z: z0 + dz + 0.5 };
   }
   return null;
@@ -9449,13 +9835,14 @@ function leafBurst(x, y, z) {
   }
 }
 // The tree's top while it is eaten: a green crown on a trunk that shrinks away in about 5 seconds
-function makeCrown(x, y, z) {
+function makeCrown(x, y, z, base = 1) {
   const g = new THREE.Group(), bin = shapeBin().at(0, 0, 0, 0);
   bin.cyl(0.25, 2.2, 0x6b4423, 0, 1.1, 0).ball(1.4, 0x3f8f4a, 0, 2.9, 0).ball(1.0, 0x4caf50, 0.6, 3.4, 0.3).ball(0.9, 0x4caf50, -0.5, 3.6, -0.3);
   for (const m of bin.meshes()) g.add(m);
   g.position.set(x, y, z);
   scene.add(g);
-  return { g, t: 0, k: -1 };
+  g.scale.setScalar(base);
+  return { g, t: 0, k: -1, base };
 }
 // A tree is eaten: it becomes a stump in the world's list (saved with the world), and its land is drawn again
 function eatTree(x, z) {
@@ -11160,6 +11547,7 @@ function frame(now) {
   try { updateDragons(dt); } catch (e) { logError(e, 'dragons'); }
   try { updateBirds(dt); } catch (e) { logError(e, 'birds'); }   // 0.6.97 (SPEC-034)
   try { updateFx(dt); } catch (e) { logError(e, 'effects'); }   // 0.6.99 (SPEC-026)
+  try { updateTrees(dt); } catch (e) { logError(e, 'trees'); }   // 0.6.131 (SPEC-063)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -11194,7 +11582,7 @@ if (saved) {
   if (Array.isArray(saved.skills)) skills = saved.skills.filter(id => SKILLS[id]);
   loadMirelo(saved.mirelo);   // 0.6.93
   if (Number.isInteger(saved.sel) && saved.sel >= 0 && saved.sel < 6) sel = saved.sel;
-  if (Array.isArray(saved.pos) && saved.pos.length === 3 && !hits(...saved.pos)) [px, py, pz] = saved.pos;
+  if (Array.isArray(saved.pos) && saved.pos.length === 3 && !hitsBlocks(...saved.pos)) [px, py, pz] = saved.pos;   // inside a trunk: moved beside it once the trees are read (0.6.131)
   if (Number.isFinite(saved.yaw)) camYaw = saved.yaw;
   restoreDrops(saved.drops);
   quizStats = quizStatsFrom(saved.quiz);
@@ -11260,7 +11648,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.130';
+const VERSION = '0.6.131';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -11518,6 +11906,11 @@ const MARKET_SETTINGS = [
   // the first play, days before a reminder, most times the card shows in a year
   ['rate_on', 'rate', 1, 0, 1], ['rate_card', 'rate', 1, 0, 1], ['rate_opens', 'rate', 3, 1, 50], ['rate_days', 'rate', 3, 0, 365], ['rate_later', 'rate', 30, 1, 365], ['rate_year', 'rate', 3, 1, 12],
   ['story_on', 'story', 1, 0, 1],   // 0.6.126 (SPEC-059): the owner's Opening story switch, on (1) to start; changes are logged with who, when and undo like the rest
+  // 0.6.131 (SPEC-063): the Trees card. Metres per block, the share of young, grown and full-size trees, the share in autumn
+  // colour (percent), trees per 100 ground blocks in each place, and how often Common, Uncommon and Rare kinds grow (percent)
+  ['tree_mpb', 'trees', 1, 0.25, 2, true], ['tree_young', 'trees', 30, 0, 100], ['tree_grown', 'trees', 55, 0, 100], ['tree_full', 'trees', 15, 0, 100], ['tree_autumn', 'trees', 15, 0, 100],
+  ['tree_forest', 'trees', 1, 0, 10, true], ['tree_taiga', 'trees', 1, 0, 10, true], ['tree_grass', 'trees', 0.3, 0, 10, true], ['tree_cold', 'trees', 0.2, 0, 10, true],
+  ['tree_common', 'trees', 70, 0, 100], ['tree_uncommon', 'trees', 25, 0, 100], ['tree_rare', 'trees', 5, 0, 100],
 ];
 const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
 let STORY_ON = true;   // off: no welcome, no story, no start-menu offer and no arrival cards (the hero maker lines still show)
@@ -11548,6 +11941,7 @@ function applyMarket(v) {
   RESTORE_OFF = new Set(['bridge', 'towers', 'hall', 'garden', 'banners'].filter(p => !v['castle_on_' + p]));
   SELL_STEP = v.sell_step; SELL_FACTORS[1] = v.sell_f2; SELL_FACTORS[2] = v.sell_f3; SELL_FACTORS[3] = v.sell_f4;
   STORY_ON = v.story_on !== 0;
+  setTreeSettings(v);   // 0.6.131 (SPEC-063)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
 const MARKET_KEY = 'kidsgame.marketSettings';
@@ -12553,7 +12947,7 @@ function myMeta() {
   // 0.6.81 (SPEC-024): when this device joined (the first one leads), a counter (so a device that goes quiet is noticed),
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
-  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta() };
+  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), v: VERSION };
 }
 function onPresence() {
   if (!channel) return;
@@ -12578,6 +12972,7 @@ function onPresence() {
     o.hidden = hiddenPlayers.has(key); o.g.visible = !o.hidden;   // hidden on this device (0.6.91, SPEC-038)
   }
   for (const [key, o] of others) if (!seen.has(key)) { scene.remove(o.g); others.delete(key); }
+  try { friendsNewer(Object.values(st).map(ms => ms && ms[ms.length - 1] && ms[ms.length - 1].v).filter(v => typeof v === 'string')); } catch (e) {}   // 0.6.131
   // Notes when someone comes or goes (0.6.87). The first list after connecting says who is already here.
   const after = new Map([...others].map(([k, o]) => [k, o.name]));
   const shown = new Map([...after].filter(([k]) => !hiddenPlayers.has(k)));   // a hidden player is not named in the log
@@ -14932,6 +15327,35 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) updC
 // Opened with the new version already downloaded: "Restart now"
 // The loading screen (0.6.83) waits for this first check (Google Play answers within 5 seconds or is passed over)
 const updFirstCheck = updPlugin() ? updCheck().then(() => { if (upd.downloaded) upd.restartLabel = 'Restart now'; }) : Promise.resolve();
+// ---- Friends have a newer version (0.6.131, Nick's request of 1 Dec 2026) ----
+// Every device sends its game version with its shared-world place (presence v: a version number, nothing about the child).
+// When a friend in the same world has a newer one, a card suggests updating so everyone sees the same world (the real
+// trees of 0.6.131, for example). Update saves first, then reloads the website game or opens Google Play's update in the
+// app. Later hides it until the game is opened again. Nobody is sent out of the world.
+const verNum = v => String(v || '').split('.').slice(0, 3).reduce((a, n) => a * 1000 + (parseInt(n, 10) || 0), 0);
+const newer = { seen: false, later: false };
+const newerCard = document.createElement('div');
+newerCard.id = 'newerCard';
+newerCard.style.cssText = updCard.style.cssText;
+newerCard.innerHTML = '<div style="font-size:17px;font-weight:900;color:#9a5a1e">Your friends have a newer version</div><div style="font-size:14px;margin:2px 0 10px">Update to see the same world as them. Your game is saved first.</div>' +
+  '<button id="newerGo" class="updGo" style="min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:16px;font-weight:800;cursor:pointer">Update</button>' +
+  '<button id="newerLater" style="min-height:44px;padding:8px 18px;margin-left:8px;border:2px solid #9a6a3c;border-radius:999px;background:#fff6e6;color:#5a3416;font-size:16px;font-weight:800;cursor:pointer">Later</button>';
+document.body.appendChild(newerCard);
+function friendsNewer(versions) {
+  if (newer.later || newer.seen || !versions.some(v => verNum(v) > verNum(VERSION))) return false;
+  newer.seen = true;
+  newerCard.style.display = 'block';
+  logOnce('friend_newer', VERSION, 3600000);
+  return true;
+}
+document.getElementById('newerLater').addEventListener('click', () => { newer.later = true; newerCard.style.display = 'none'; sfx('tap'); });
+document.getElementById('newerGo').addEventListener('click', async () => {
+  sfx('tap');
+  if (!(await updSave())) { newerCard.querySelector('#newerGo').textContent = 'Could not save. Try again'; return; }
+  newerCard.style.display = 'none';
+  if (updPlugin()) { upd.offeredFlex = false; await updCheck(); if (upd.want === 'force') updForceNow(); else updFlexNow(); }
+  else location.reload();
+});
 
 // ---- Startup ----
 // A game saved before 0.6.126: its old answer and look become the matching avatar number; the picture does not change (SPEC-060)
@@ -15142,6 +15566,12 @@ window.gameTest = {
   get viewMode() { return viewMode; }, setView, get pitch() { return camPitch; }, setPitch: p => { camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, p)); }, PITCH_MAX,
   get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear,
   setPos: (x, y, z) => { px = x; py = y; pz = z; vx = vy = vz = 0; },
+  // Real trees (0.6.131, SPEC-063)
+  trees: { ready: () => !!treeTable, kinds: () => (treeTable || []).length, spot: (x, z) => { const t = treeSpot(x, z); return t && { no: t.kind.no, name: t.kind.name, age: t.age, h: t.h, w: t.w, solid: t.solid, two: t.two, gy: t.gy, home: t.home, x: t.x, z: t.z, live: treeLive(t) }; },
+    trunk: (x, y, z) => trunkCell(x, y, z), set: v => setTreeSettings({ ...marketValues([]), ...v }), table: text => { treeTable = treeTableFrom(text); treeHomes = [...new Set((treeTable || []).map(k => k.home))]; treeCache.clear(); treeKindPick.clear(); viewReset = true; },
+    near: (r = 40) => { const out = []; const x0 = Math.floor(px), z0 = Math.floor(pz); for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const t = treeSpot(x0 + dx, z0 + dz); if (t && treeLive(t)) out.push({ x: t.x, z: t.z, no: t.kind.no, age: t.age, h: t.h, solid: t.solid, two: t.two, gy: t.gy, home: t.home }); } return out; },
+    newer: v => friendsNewer([v]), newerShown: () => newerCard.style.display === 'block',
+    meshes: () => [...chunkMeshes.values()].filter(c => c.trees).length, fade: () => treeFade.n.value, hits: (x, y, z) => hits(x, y, z) },
   get spellArmed() { return spellArmed; }, armSpell, ageSpell: ms => { spellArmedAt -= ms; }, SPELL_ARM_MS, SWORD_REACH, swordGap, handSlow, digTime,
   get handDigTold() { return handDigTold; }, get powersOpen() { return powersOpen; }, togglePowers, fitRecent, get hudText() { return hud.textContent; },
   setMouse: (x, y) => { mouseAt = { x, y }; },

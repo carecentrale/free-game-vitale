@@ -194,7 +194,7 @@ test('done when 4 and 6: the owner\'s settings: six rows in the game and the adm
   assert.match(game, /RATE\.on = v\.rate_on !== 0; RATE\.card = v\.rate_card !== 0; RATE\.opens = v\.rate_opens; RATE\.days = v\.rate_days; RATE\.later = v\.rate_later; RATE\.year = v\.rate_year;/);
   assert.match(admin, /<b>Share and rate \(owner only\)<\/b>/);
   assert.doesNotMatch(admin, /Share reward \(owner only\)/);
-  assert.match(admin, /const MARKET_ELSEWHERE = \{ rate: 'rateParts' \};/);
+  assert.match(admin, /const MARKET_ELSEWHERE = \{ rate: 'rateParts'[,} ]/);   // 0.6.131: other cards (Trees) follow it
   assert.match(admin, /\$\('rateParts'\)\.addEventListener\('click', marketClick\);/, 'saved through the same code, so every change is logged with who, when and Undo');
   // share reward
   assert.match(game, /let shareOn = true, shareGems = 1000, shareGiven = false;/);

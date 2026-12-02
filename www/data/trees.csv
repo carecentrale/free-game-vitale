@@ -1,0 +1,101 @@
+No.,Tree,Full-grown height (metres = blocks at scale 1),Heroes tall (height / 1.8),Trunk width (cm),Can live to (years),Bark colour (from the sheet),Leaf colour (from the sheet),Autumn colour (from the sheet),Solid trunk at full size (50 cm or more),Shape family,Home in the game (PM proposal),How often (PM proposal),"Secret card in the book (5 per place, PM pick)",Source fact sheet
+1,western larch,70,39,200,400,Reddish-brown,Shiny pale green,,2 blocks,Larch,Forest,Rare,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/289
+2,Douglas-fir,60,33,200,500,"Grey when young, becoming dark reddish-brown",,,2 blocks,Drooping cone (hemlock and Douglas-fir),Forest,Rare,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/122
+3,western redcedar,60,33,250,800,Reddish-brown,Shiny yellowish-green,,2 blocks,Cedar and juniper,Forest,Rare,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/133
+4,Sitka spruce,55,31,200,700 to 800,Reddish-brown,,,2 blocks,Spire (fir and spruce),Forest,Rare,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/287
+5,western hemlock,50,28,120,500,"Reddish-brown when young, becoming darker",,,1 block,Drooping cone (hemlock and Douglas-fir),Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/119
+6,western white pine,50,28,150,400,"Greyish-green when young, becoming dark grey to nearly black",Bluish-green,,2 blocks,Pine,Forest,Rare,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/292
+7,Shumard oak,40,22,,,Dark grey,"Dark shiny green above, paler below",Rich red,No,Round crown,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/454
+8,amabilis fir,40,22,90,300,"Light grey, blotched with white patches",,,1 block,Spire (fir and spruce),Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/296
+9,Engelmann spruce,35,19,90,300,Brownish,,,1 block,Spire (fir and spruce),Cold edge,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/286
+10,basswood,35,19,100,200,"Light greenish-brown when young, becoming dark greyish-brown","Dull green above, lighter green below",,1 block,Round crown,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/74
+11,black cottonwood,35,19,120,165,,,,1 block,Tall and narrow,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/115
+12,ponderosa pine,35,19,100,several hundred,"Dark grey when young, becoming orange-brown with age",Dark yellowish-green,,1 block,Pine,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/294
+13,silver maple,35,19,100,130,"Grey when young, becoming dark reddish-brown","Light green above, silvery-white below","Pale yellow or brownish, rarely red",1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/85
+14,sugar maple,35,19,90,200,"Grey, becoming dark grey",,Yellow to bright orange to bright red,1 block,Round crown,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/86
+15,sycamore,35,19,200,250,,,,2 blocks,Round crown,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/442
+16,tulip-tree,35,19,100,150,"Dark green when young, becoming brownish",Light green,Yellow,1 block,Tall and narrow,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/328
+17,white elm,35,19,175,200,,"Dark green above, paler below",Yellow,2 blocks,Vase (elm shape),Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/76
+18,white oak,35,19,120,several hundred,"Pale grey, often with a reddish cast",,Orange to reddish-purple,1 block,Round crown,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/63
+19,bigleaf maple,30,17,100,250,Greyish-brown,"Shiny dark green above, paler below",Bright orange or yellow,1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/322
+20,black spruce,30,17,,200,,,,No,Spire (fir and spruce),Taiga,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/39
+21,black walnut,30,17,120,150,"Light brown when young, becoming darker, almost black",Yellowish-green,,1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/31
+22,eastern cottonwood,30,17,100,50,"Yellowish-grey, becoming dark grey with age",,,1 block,Tall and narrow,Grassland,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/54
+23,eastern hemlock,30,17,100,600,,,,1 block,Drooping cone (hemlock and Douglas-fir),Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/75
+24,eastern white pine,30,17,100,200,"Greyish-green when young, becoming dark greyish-brown",Bluish-green,,1 block,Pine,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/50
+25,honey-locust,30,17,90,120,Brownish,,Yellow,1 block,Vase (elm shape),Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/95
+26,lodgepole pine,30,17,60,200,Orange-brown to grey,Dark green to yellowish-green,,1 block,Pine,Taiga,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/140
+27,subalpine fir,30,17,75,200,"Ash-grey when young, becoming greyish-brown with age",,,1 block,Spire (fir and spruce),Cold edge,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/123
+28,white ash,30,17,150,200,Light grey,"Dark green above, very pale green below",Bronze-purple,2 blocks,Round crown,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/26
+29,American beech,25,14,100,200,"Light bluish-grey, often mottled, darker with age","Dark bluish-green above, lighter below",,1 block,Round crown,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/25
+30,Kentucky coffeetree,25,14,60,75,Dark grey,Bluish-green,,1 block,Round crown,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/433
+31,balsam fir,25,14,70,150,"Greyish when young, becoming brownish with age",,,1 block,Spire (fir and spruce),Taiga,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/80
+32,balsam poplar,25,14,50,70,"Greenish-brown when young, becoming grey",,,1 block,Tall and narrow,Taiga,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/53
+33,butternut,25,14,75,80,"Light grey when young, becoming dark grey","Yellowish-green above, paler below",,1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/30
+34,cucumber-tree,25,14,75,,Greyish-brown,,,1 block,Round crown,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/436
+35,red alder,25,14,60,75,"Light grey, usually almost white with lichens","Dull dark green above, greyish below",,1 block,Tall and narrow,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/6
+36,red maple,25,14,60,100,"Light grey when young, becoming dark greyish-brown","Light green above, whitened below",Bright red,1 block,Round crown,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/84
+37,red oak,25,14,90,150,,"Dull yellowish-green above, paler below",,1 block,Round crown,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/66
+38,red pine,25,14,75,200,Reddish to pinkish,Shiny dark green,,1 block,Pine,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/49
+39,rock elm,25,14,75,175,"Dark grey, tinged with red","Very dark green above, paler below",Bright yellow,1 block,Vase (elm shape),Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/369
+40,shagbark hickory,25,14,60,200,Dark grey,"Yellowish-green above, paler below",,1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/19
+41,tamarack,25,14,40,150,,Bluish-green,,No,Larch,Taiga,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/34
+42,trembling aspen,25,14,40,80,"Pale green to almost white when young, becoming darker","Deep green above, paler below",,No,Tall and narrow,Taiga,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/58
+43,white birch,25,14,40,120,,"Dull green above, lighter green below",,No,Tall and narrow,Taiga,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/16
+44,white spruce,25,14,60,200,,Green to bluish-green,,1 block,Spire (fir and spruce),Taiga,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/38
+45,yellow birch,25,14,60,150,,,,1 block,Tall and narrow,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/15
+46,yellow-cedar,25,14,90,,Greyish-brown,Dull bluish-green,,1 block,Cedar and juniper,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/376
+47,black cherry,22,12,60,150,,,,1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/60
+48,Oregon ash,21,12,100,,Reddish-brown to grey,,,1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/430
+49,Garry oak,20,11,150,200,Dark greyish-brown,,May turn red,2 blocks,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/308
+50,Manitoba maple,20,11,75,60,"Light greyish-brown, becoming darker with age","Light green above, greyish-green below",Yellow,1 block,Round crown,Grassland,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/81
+51,arbutus,20,11,60,200,,,,1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/336
+52,black ash,20,11,50,,Light grey,Dark green on both sides,Reddish-brown,1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/27
+53,black-gum,20,11,,,"Grey when young, becoming dark grey","Shiny dark green above, whitened below",,No,Round crown,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/329
+54,jack pine,20,11,30,150,"Reddish-brown to grey when young, becoming dark brown",Light yellowish-green,,No,Pine,Taiga,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/43
+55,pin oak,20,11,60,100,Greyish-brown,"Shiny dark green above, paler below",,1 block,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/452
+56,pitch pine,20,11,30,200,"Reddish-brown, becoming dark grey with age",Yellowish-green,,No,Pine,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/199
+57,red mulberry,20,11,75,,Reddish-brown,Yellowish-green,Yellow,1 block,Round crown,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/439
+58,sassafras,20,11,50,,Dark brownish,,Yellow to red,1 block,Round crown,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/479
+59,western yew,20,11,,,,"Dark yellowish-green above, pale below",,No,Yew,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/288
+60,whitebark pine,20,11,50,500,,Dark yellowish-green,,1 block,Pine,Cold edge,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/291
+61,western flowering dogwood,18,10,30,,Light grey to reddish-brown,,Dull red,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/418
+62,Ohio buckeye,15,8,50,80,"Grey, becoming dark brown","Yellowish-green above, paler below",Orange or yellow,1 block,Round crown,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/398
+63,Sitka alder,15,8,20,,Reddish- to greyish-brown,"Shiny, deep yellowish-green",,No,Small tree,Cold edge,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/320
+64,bur oak,15,8,60,200,Dark grey,"Shiny green above, paler below",,1 block,Round crown,Grassland,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/65
+65,eastern white-cedar,15,8,30,several hundred,"Shiny reddish-brown when young, becoming grey with age","Dull yellowish-green, turning bronze in winter",,No,Cedar and juniper,Forest,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/73
+66,hackberry,15,8,50,150,Grey to light yellowish-brown,"Deep bluish-green above, paler below",Yellow,1 block,Vase (elm shape),Grassland,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/21
+67,showy mountain-ash,15,8,25,,Light greyish-green to golden-brown,"Blue-green above, paler below",,No,Small tree,Taiga,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/72
+68,black willow,12,7,30,70,"Very dark, black or dark brown","Green above, paler below",,No,Round crown,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/468
+69,downy serviceberry,12,7,20,,Grey,,,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/148
+70,grey birch,12,7,15,50,,"Shiny dark green above, lighter below",,No,Tall and narrow,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/17
+71,ironwood,12,7,25,,Greyish-brown,Dark yellowish-green,Dull yellow,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/36
+72,pin cherry,12,7,25,40,Dark reddish-brown,Shiny yellowish-green,Bright purplish-red,No,Small tree,Taiga,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/59
+73,subalpine larch,12,7,50,several hundred,"Grey to yellowish-grey when young, becoming reddish",,,1 block,Larch,Cold edge,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/290
+74,black hawthorn,11,6,,,,,,No,Small tree,Grassland,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/383
+75,American chestnut,10,6,50,,Dark brown,Yellowish-green,,1 block,Small tree,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/326
+76,Rocky Mountain juniper,10,6,30,,Reddish- or greyish-brown,Pale yellowish-green to whitish-green,,No,Cedar and juniper,Cold edge,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/100
+77,alternate-leaf dogwood,10,6,15,,Reddish-brown,"Dark green above, whitish below",Red,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/416
+78,blue-berry elder,10,6,20,,"Light brown, often reddish","Bluish-green above, paler below",,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/476
+79,button-bush,10,6,20,,,Dark green,,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/414
+80,eastern flowering dogwood,10,6,20,,,,Red,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/417
+81,eastern redcedar,10,6,20,,Reddish-brown,"Dark bluish-green, yellowish-brown in winter",,No,Cedar and juniper,Grassland,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/99
+82,pawpaw,10,6,,,Shiny dark brown with greyish blotches when young,,,No,Small tree,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/405
+83,striped maple,10,6,25,100,,Pale yellowish-green,Yellow,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/83
+84,sweet viburnum,10,6,15,,Greyish-brown,,Reddish orange,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/207
+85,vine maple,10,6,15,,"Greenish, becoming bright reddish-brown",,Red or yellow,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/321
+86,American plum,9,5,25,,Reddish-brown or dark grey to nearly black,Dull dark green,,No,Small tree,Grassland,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/445
+87,choke cherry,9,5,15,,"Dark greyish-brown, becoming almost black with age","Dull green above, paler below",,No,Small tree,Grassland,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/62
+88,wild crab apple,9,5,30,,Reddish-brown,,,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/437
+89,Bebb willow,8,4,15,20,Reddish-brown or greyish-brown when young,"Dull green above, whitish below",,No,Small tree,Taiga,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/463
+90,blue-beech,8,4,25,,Slate grey,"Bluish-green above, yellowish-green below",Red,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/327
+91,redbud,8,4,,,"Grey with reddish streaks when young, becoming reddish-brown","Pale bluish-green above, lighter below",,No,Small tree,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/415
+92,speckled alder,8,4,12,,Reddish-brown,Dull green,,No,Small tree,Taiga,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/14
+93,witch-hazel,8,4,15,,Light brown,"Dark green above, lighter below",Yellow,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/434
+94,burning-bush euonymus,6,3,,,Greenish-grey streaked with reddish-brown,Green tinged with red,Red,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/429
+95,cascara buckthorn,6,3,25,,Dark greyish-brown,,,No,Small tree,Forest,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/456
+96,pussy willow,6,3,,,"Greyish-brown, tinged with red",,,No,Small tree,Taiga,Uncommon,Yes,https://tidcf.nrcan.gc.ca/en/trees/factsheet/464
+97,staghorn sumac,6,3,10,50,Dark yellowish-brown,,Bright scarlet or orange,No,Small tree,Grassland,Common,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/159
+98,mountain maple,5,3,15,,"Reddish to greyish-brown, often with light blotches","Yellowish-green above, white below","Red, yellow or brown",No,Small tree,Taiga,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/88
+99,Saskatoon,4,2,,,"Brown to grey, tinged with red","Dark green above, paler below",,No,Small tree,Grassland,Uncommon,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/385
+100,Canada yew,2,1,,,,,,No,Yew,Forest,Rare,,https://tidcf.nrcan.gc.ca/en/trees/factsheet/102

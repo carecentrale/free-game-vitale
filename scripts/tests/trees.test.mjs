@@ -1,0 +1,157 @@
+// Real trees (0.6.131, SPEC-063): the tree table, sizes, solid trunks, the same trees on every device, the Trees card and
+// the credit line. The trees on screen are checked in the browser tests. Run:  node --test scripts/tests/trees.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+const game = read('build/prototype-3d-v7.html');
+const csv = read('www/data/trees.csv');
+const block = (a, b) => { const i = game.indexOf(a), j = game.indexOf(b, i); assert.ok(i > 0 && j > i, 'block ' + a); return game.slice(i, j); };
+const TREES = block('// ---- Real trees (0.6.131, SPEC-063) ----', '// ---- end of real trees ----');
+
+// The tree code, with a small pretend world: every column is forest at height 20 unless the test says otherwise
+function trees(opts = {}) {
+  const hashes = (x, y, z, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2246822519) ^ Math.imul(s | 0, 3266489917); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967295; };
+  const ctx = {
+    Math, Number, JSON, Map, Set, String, Object, parseInt, parseFloat,
+    hash3: opts.hash3 || hashes, noise3: () => 0.5, seed: opts.seed || 7, CLIMATE_SCALE: 0.006, DECOR_CLEAR: 6, CENTER: 0, WATER_Y: 8,
+    BIOMES: [{ name: 'forest' }, { name: 'taiga' }, { name: 'grassland' }, { name: 'tundra' }, { name: 'desert' }],
+    biomeIndexAt: opts.biome || (() => 0), groundY: opts.groundY || (() => 20), inPlay: () => true, castlesOn: () => false, castleCovers: () => false, maker: 3, roadAt: () => false,
+    T: { AIR: 0, GRASS: 1, SNOW: 2, SAND: 3 }, get: (x, y) => y === 20 ? 1 : 0, eatenTrees: new Map(), treeLook: () => 0, viewReset: false,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(TREES + '\n;globalThis.out = { TREE, treeTableFrom, treeSized, treeSpot, trunkCell, setTreeSettings, treeColour, treeYoung, besideTrunk, treeHomeAt, set table(t) { treeTable = t; treeCache.clear(); treeKindPick.clear(); }, get table() { return treeTable; } };', ctx);
+  return ctx.out;
+}
+const rowsOf = text => JSON.parse(JSON.stringify(trees().treeTableFrom(text)));   // plain objects of this realm
+const kind = (list, name) => list.find(k => k.name === name);
+
+test('the tree table is in the repository: 100 kinds, numbered 1 to 100, five secret trees in each of the four places', () => {
+  const list = rowsOf(csv);
+  assert.equal(list.length, 100);
+  assert.deepEqual(list.map(k => k.no), Array.from({ length: 100 }, (_, i) => i + 1));
+  const homes = [...new Set(list.map(k => k.home))];
+  assert.deepEqual(homes.sort(), ['Cold edge', 'Forest', 'Grassland', 'Taiga']);
+  for (const h of homes) assert.equal(list.filter(k => k.home === h && k.secret).length, 5, h);
+  assert.ok(list.every(k => k.full > 0 && k.fam), 'every kind has a height and a shape family');
+  assert.equal(new Set(list.map(k => k.fam)).size, 10, 'ten shape families');
+});
+
+test('the numbers come from the table only: no tree name or size is written in the game code', () => {
+  for (const name of ['western larch', 'red maple', 'Douglas-fir', 'Canada yew', 'basswood']) assert.ok(!game.includes(name), name + ' is written in the game');
+  assert.match(game, /fetch\('\/data\/trees\.csv'\)/);
+});
+
+test('the table reads the same with Windows line endings, quotes and a new row (a 101st kind needs no other change)', () => {
+  const a = rowsOf(csv), b = rowsOf(csv.replace(/\r?\n/g, '\r\n'));
+  assert.deepEqual(a, b);
+  const more = rowsOf(csv.trimEnd() + '\n101,test tree,12,7,30,50,"Grey, becoming brown",Dark green,,No,Round crown,Forest,Common,,https://example.org\n');
+  assert.equal(more.length, 101);
+  assert.equal(kind(more, 'test tree').full, 12);
+  assert.equal(kind(more, 'test tree').cm, 30);
+});
+
+test('real sizes: one block is one metre; a full-size red maple is up to 25 blocks, 12.5 at 0.5 metres per block; nothing is under 2 blocks', () => {
+  const T = trees(), list = rowsOf(csv);
+  const maple = kind(list, 'red maple');
+  assert.equal(maple.full, 25); assert.equal(maple.cm, 60); assert.equal(maple.life, '100');
+  assert.equal(T.treeSized(maple, 'full', 1).h, 25);
+  assert.ok(T.treeSized(maple, 'full', 0).h >= 20);
+  T.setTreeSettings({ tree_mpb: 0.5 });
+  const half = T.treeSized(maple, 'full', 1).h;
+  assert.ok(half >= 12 && half <= 13, 'at 0.5 metres per block: ' + half);
+  T.setTreeSettings({});
+  const yew = kind(list, 'Canada yew');
+  assert.equal(yew.cm, null);
+  assert.equal(T.treeSized(yew, 'young', 0).h, 2);
+  assert.equal(T.treeSized(kind(list, 'western larch'), 'full', 1).h, 70);
+});
+
+test('solid trunks: 50 cm or more is one block, 150 cm or more two blocks across; thin and young trees are walk-through', () => {
+  const T = trees(), list = rowsOf(csv);
+  const larch = kind(list, 'western larch'), maple = kind(list, 'red maple');
+  assert.deepEqual([T.treeSized(larch, 'full', 1).solid, T.treeSized(larch, 'full', 1).two], [true, true]);
+  assert.deepEqual([T.treeSized(maple, 'full', 1).solid, T.treeSized(maple, 'full', 1).two], [true, false]);   // 60 cm
+  assert.equal(T.treeSized(larch, 'young', 1).solid, false, 'young trees are walk-through');
+  const thin = list.find(k => k.cm && k.cm < 50);
+  assert.equal(T.treeSized(thin, 'full', 1).solid, false);
+});
+
+test('a solid trunk stops a body in its cells only, and a body inside it is moved beside it', () => {
+  const T = trees();
+  T.table = rowsOf(csv).filter(k => k.name === 'western larch');   // every tree a western larch
+  T.setTreeSettings({ tree_forest: 10, tree_young: 0, tree_grown: 0, tree_full: 100 });
+  let spot = null;
+  for (let x = 20; x < 200 && !spot; x++) for (let z = 20; z < 40 && !spot; z++) { const t = T.treeSpot(x, z); if (t) spot = t; }
+  assert.ok(spot, 'a tree grows');
+  assert.ok(spot.two);
+  assert.equal(T.trunkCell(spot.x, 21, spot.z), true);
+  assert.equal(T.trunkCell(spot.x + 1, 21, spot.z + 1), true, 'two blocks across');
+  assert.equal(T.trunkCell(spot.x, 20, spot.z), false, 'the ground under it is ground, not trunk');
+  const hit = (x, z) => T.trunkCell(Math.floor(x), 21, Math.floor(z));
+  const out = T.besideTrunk(spot.x + 0.5, 21, spot.z + 0.5, hit);
+  assert.ok(out && !hit(out[0], out[1]), 'moved to a free spot');
+});
+
+test('every device makes the same trees: kind, age and size come from the seed alone', () => {
+  const a = trees({ seed: 4242 }), b = trees({ seed: 4242 }), c = trees({ seed: 99 });
+  for (const T of [a, b, c]) { T.table = rowsOf(csv); T.setTreeSettings({ tree_forest: 5 }); }
+  const pick = T => { const out = []; for (let x = 30; x < 130; x++) { const t = T.treeSpot(x, 50); if (t) out.push([x, t.kind.no, t.age, t.h.toFixed(3)]); } return JSON.stringify(out); };
+  assert.equal(pick(a), pick(b));
+  assert.notEqual(pick(a), pick(c));
+});
+
+test('only the forest, the taiga, the grassland and the cold edge grow real trees, each its own kinds', () => {
+  const homes = ['Forest', 'Taiga', 'Grassland', null, null];
+  for (let i = 0; i < 5; i++) {
+    const T = trees({ biome: () => i });
+    T.table = rowsOf(csv); T.setTreeSettings({ tree_forest: 10, tree_taiga: 10, tree_grass: 10, tree_cold: 10 });
+    const got = new Set();
+    for (let x = 30; x < 400; x++) { const t = T.treeSpot(x, 70); if (t) got.add(t.kind.home); }
+    if (homes[i]) assert.deepEqual([...got], [homes[i]], 'biome ' + i);
+    else if (i === 4) assert.equal(got.size, 0, 'no real trees in the desert');
+  }
+});
+
+test('colours from the table words: bark brown or grey, leaves green, autumn red or yellow', () => {
+  const T = trees(), rgb = c => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+  const [r1, g1, b1] = rgb(T.treeColour('Dark reddish-brown', false, 0));
+  assert.ok(r1 > b1 && r1 < 160, 'dark reddish-brown');
+  const [r2, g2, b2] = rgb(T.treeColour('Shiny pale green', false, 0));
+  assert.ok(g2 > r2 && g2 > b2, 'green');
+  const [r3, g3] = rgb(T.treeColour('Bright red', false, 0));
+  assert.ok(r3 > g3 * 2, 'red');
+  assert.equal(T.treeColour('', false, 0x123456), 0x123456, 'no words: the family colour');
+  const young = T.treeColour('Grey when young, becoming dark reddish-brown', true, 0), old = T.treeColour('Grey when young, becoming dark reddish-brown', false, 0);
+  assert.notEqual(young, old, 'young bark has its own colour');
+});
+
+test('the Trees card: the same settings in the game and the admin page, owner only, logged with who, when and undo', () => {
+  const admin = read('build/admin.html');
+  for (const k of ['tree_mpb', 'tree_young', 'tree_grown', 'tree_full', 'tree_autumn', 'tree_forest', 'tree_taiga', 'tree_grass', 'tree_cold', 'tree_common', 'tree_uncommon', 'tree_rare']) {
+    assert.match(game, new RegExp("\\['" + k + "', 'trees'"), 'game ' + k);
+    assert.match(admin, new RegExp("\\['" + k + "', 'trees'"), 'admin ' + k);
+  }
+  assert.match(admin, /Trees \(owner only\)/);
+  assert.match(admin, /\$\('treesCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
+  assert.match(admin, /must add up to 100 percent/);
+  assert.equal(read('build/admin.html'), read('www/admin.html'));
+});
+
+test('the credit line is in Settings credits and on the terms page, with no Natural Resources Canada text or link', () => {
+  const line = 'Tree sizes come from Natural Resources Canada (tidcf.nrcan.gc.ca). The words are our own.';
+  assert.ok(game.includes(line));
+  assert.ok(read('www/terms.html').includes(line));
+  assert.ok(!/href="[^"]*nrcan/.test(read('www/terms.html')));
+});
+
+test('trees are not blocks: they cannot be dug, and the old forest and pine trees give way to them', () => {
+  assert.match(game, /if \(treeTable && \(kind === 'pine' \|\| \(kind === 'common' && BIOMES\[bi\]\.name === 'forest'\)\)\) return null;/);
+  assert.match(game, /solid\(get\(cx, cy, cz\)\) \|\| trunkCell\(cx, cy, cz\)/);
+  assert.ok(!/function solidMeshes\(\)[^}]*trees/.test(game), 'tree meshes are not tapped as blocks');
+});
