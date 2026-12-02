@@ -139,8 +139,50 @@ test('records: people, class and avatar number only; parent_avatars when the swi
   assert.match(ev, /\| `parent_settings` \(`neutral_avatars`\) \|/);
   assert.match(privacy, /Neutral avatars: whether avatars with a neutral body are also shown when your child makes or changes their hero/);
   assert.match(privacy, /Last updated: 1 December 2026/);
-  assert.match(guide, /Pick your people \(Human, Elf or Dwarf\) and a kind of hero \(Wizard, Warrior or Rogue: for now this changes only how your hero looks\)\. Then tap the avatar you like\./);
+  assert.match(guide, /Pick your people \(Human, Elf or Dwarf\) and a kind of hero \(Wizard, Warrior or Rogue: for now this changes only how your hero looks\)\. One avatar is already picked to start: tap another one if you like it better, then Next\. Your hero in the world has the same skin, hair and clothes colour as the picture\./);
   assert.match(guide, /<tr><td>Neutral avatars<\/td><td>Your child picks a hero from a set of avatars and is never asked if they are a boy or a girl\./);
   assert.match(game, /'Making a hero is simpler: pick your people, your kind of hero, and the avatar you like\.'/);
   assert.match(game, /'Grown-ups have a new switch for neutral avatars in the parent area\.'/);
+});
+
+// 0.6.131 (Nick, 1 Dec 2026): an avatar is picked to start, so the child can press Next at once; and the body in the game
+// matches the picture (skin, hair colour, hair style, the class's clothes colour).
+test('the start wizard picks an open avatar to start, by chance, never a neutral one', () => {
+  const open = between('function openWizard() {', '\n}\n');
+  assert.match(open, /if \(wiz\.avatar === null\) setAvatar\(wiz, pick\(avatarsShown\(\{\}, null\)\)\.n\);/);
+  assert.ok(open.indexOf('setAvatar(wiz') < open.indexOf('wiz.name = playerName || makeName(wiz.who)'), 'picked before the name is rolled, so the title fits the picture');
+  for (const a of plain(H.avatarsShown({}, null))) assert.equal(a.gate, '', 'only open avatars are picked to start');
+});
+
+test('the body in the game follows the hero picture', () => {
+  const T = { Color: class { constructor(c) { this.c = c; } multiplyScalar() { return this; } getHex() { return this.c; } } };   // skinDark is not checked here
+  const looks = game.slice(game.indexOf('// ---- Looks: race sets skin and hair'), game.indexOf('// ---- Free looks and dyes'));
+  const parts = between('// The colours and hair of a hero', 'function heroSvg(');
+  const ctx = vm.createContext({ THREE: T, heroOf: H.heroOf, HERO_SKIN: null, HERO_HAIR: null, HERO_CLS: null, HERO_LOOKS: H.HERO_LOOKS });
+  const lists = between('const HERO_SKIN = [', 'const hexMul') + between('const hexMul', '\nlet heroUid');
+  const L = vm.runInContext(lists + parts + looks + '; ({ lookOf, heroParts })', ctx);
+  const hex = c => parseInt(c.slice(1), 16);
+  for (const cls of ['wizard', 'warrior', 'rogue']) for (const race of ['human', 'elf', 'dwarf']) for (const n of [0, 1, 6, 11]) {
+    const p = { race, cls, avatar: n }, P = L.heroParts(H.heroOf(p)), b = L.lookOf(p);
+    assert.equal(b.skin, hex(P.skin)); assert.equal(b.hair, hex(P.hc)); assert.equal(b.shirt, hex(P.c1));
+    assert.ok(['short', 'curly', 'long', 'tied'].includes(b.style));
+  }
+  assert.equal(L.lookOf({ race: 'elf', sex: 'girl' }).shirt, 0xd54a9c, 'a game made before classes keeps its old look');
+  // the picture uses the same parts, and a made or changed hero copies them into the child's look (sent to friends)
+  assert.match(game, /function heroSvg\(h, size = 72\) \{\n  const \{ race, cls, who, v, skin, hc, c1 \} = heroParts\(h\);/);
+  assert.match(game, /playerName = wiz\.name;\n  heroLookToBody\(\); applyLook\(\);/);
+  assert.match(game, /avatar: P\.h\.avatar \};\n      heroLookToBody\(\); applyLook\(\);/);
+});
+
+test('friends in a shared world see the same clothes colour: cl is the class and its shade only', () => {
+  const meta = game.match(/return \{ name: playerName, nk: [^\n]+/)[0];
+  assert.match(meta, /cl: classMeta\(\)[,}]/);   // 0.6.132: the version (v) follows it
+  assert.match(game, /function classMeta\(\) \{ if \(!profile \|\| !profile\.cls\) return null; const h = heroOf\(profile\); return h\.avatar === null \? null : \[heroParts\(h\)\.cls, heroParts\(h\)\.v % 3\]; \}/);
+  assert.match(read('docs/EVENTS.md'), /\| `cl` \| The hero's class/);
+  const looks = game.slice(game.indexOf('// ---- Looks: race sets skin and hair'), game.indexOf('// ---- Free looks and dyes'));
+  const ctx = vm.createContext({ THREE: { Color: class { constructor(c) { this.c = c; } multiplyScalar() { return this; } getHex() { return this.c; } } }, heroOf: H.heroOf, HERO_LOOKS: H.HERO_LOOKS });
+  const L = vm.runInContext(between('const HERO_SKIN = [', 'const hexMul') + between('const hexMul', '\nlet heroUid') + between('// The colours and hair of a hero', 'function heroSvg(') + looks + '; ({ lookOf, heroParts })', ctx);
+  const me = { race: 'elf', cls: 'rogue', avatar: 7 }, P = L.heroParts(H.heroOf(me));
+  assert.equal(L.lookOf({ race: 'elf', sex: 'girl', cl: ['rogue', P.v % 3] }).shirt, L.lookOf(me).shirt, 'a friend sees my clothes colour');
+  assert.equal(L.lookOf({ race: 'elf', sex: 'girl', cl: ['<b>', 9] }).shirt, 0xd54a9c, 'anything else is ignored');
 });

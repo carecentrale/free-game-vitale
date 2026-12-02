@@ -206,6 +206,7 @@ Each device in a shared world sends this about its own player twice a second to 
 | `dr` | The dragons choice of this device | "Your character in a shared world" |
 | `mk` | This child's mission Askers (Tilla, Stan or Nell) and marked monsters out in the world, so the other players see them too: kind and place only, at most 3 (0.6.114, SPEC-050 part C) | "Your character in a shared world" |
 | `nk` | Only when this child has a typed hero name a grown-up approved (0.6.125): a random key; friends' devices ask the server for the approved name with it. Never the name itself | "User names and typed hero names (since 0.6.125)" |
+| `cl` | The hero's class (wizard, warrior or rogue) and its clothes shade as a number from 0 to 2, so friends see the same clothes colour (0.6.131) | "Your character in a shared world" |
 | `lk` | This child's looks once changed in My looks (0.6.115, SPEC-050 part D): skin tone, hair colour and style as numbers, the colour name on each clothing part, and (0.6.116, part G) the cape, hat, pet and sparkle trail worn and the cape's and hat's colours | "Your character in a shared world" |
 | `v` | The game version of this device (0.6.132), so a device with an older version can suggest updating. A version number only | "Your character in a shared world" |
 
