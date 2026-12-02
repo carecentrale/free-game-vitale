@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.147 (3D)</title>
+<title>Adventurers of Drenerics v0.6.148 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4615,6 +4615,8 @@ function updateTeleport(dt) {
 const GAME_HISTORY = [
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
+  { v: '0.6.148', title: 'One parent portal in five parts', items: [
+    'Grown-ups: the parent portal is now five short parts instead of one long page, the same in the game and at dreneric.com/parents.'] },
   { v: '0.6.147', title: 'Behind the scenes', items: [
     'Small changes in how the game keeps its notes about sky travel. Nothing changes in play.',
   ] },
@@ -12554,21 +12556,70 @@ function approvedBuy(what) {
   if (job === 'sky' || job === 'workshop') { const r = skyBuy(id, true); return typeof r === 'string' ? r : 'Not enough gems yet.'; }   // 0.6.140
   return '';
 }
+// ---- One store of settings (0.6.148, SPEC-067) ----
+// The game's own controls (Playing together, Dragons, Calm motion, Power-ups) and the Learning level choice are also kept
+// in the signed-in grown-up's parent_settings (migration 0037), so a change on the website reaches the game the next time
+// it is online, and a change here reaches the website. Null there: the game keeps its own value. The later change wins:
+// a value from the server is used only when the server row is newer than this device's own last change of that control
+// (kidsgame.portalLocal, times only). With no grown-up signed in, the controls stay on this device, as before.
+const PORTAL_LOCAL_KEY = 'kidsgame.portalLocal', LEARN_AT_KEY = 'kidsgame.learnAt';
+const portalRecs = [];   // the parent_portal records of this visit (the tests read them)
+const portalLocal = () => { try { return JSON.parse(localStorage.getItem(PORTAL_LOCAL_KEY) || '{}') || {}; } catch (e) { return {}; } };
+const portalDeviceKind = () => isPhone() ? 'phone' : isTouch ? 'tablet' : 'computer';
+// Is going from a to b less safe? (the row's safe list from www/data/portal.json, safest first; 'limit': 0 is no limit)
+function portalLessSafe(row, a, b) {
+  if (!row || !row.safe) return false;
+  if (row.safe === 'limit') { const n = x => Number(x) === 0 ? Infinity : Number(x); return n(b) > n(a); }
+  const i = v => row.safe.findIndex(x => String(x) === String(v));
+  return i(b) > i(a) && i(a) >= 0;
+}
+// A grown-up's change in the game: noted on this device, and written for the website when signed in
+async function portalPush(changes, part = 'limits') {
+  const loc = portalLocal(), now = Date.now();
+  for (const k of Object.keys(changes)) loc[k] = now;
+  try { localStorage.setItem(PORTAL_LOCAL_KEY, JSON.stringify(loc)); } catch (e) {}
+  parentCfg = { ...(parentCfg || {}), ...changes };
+  try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
+  if (!sb || !cloudSignedIn() || !cloudUserId()) return true;
+  const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), ...changes, changed_from: 'game', changed_device: portalDeviceKind(), updated_at: new Date().toISOString() });
+  if (error) { const d = `nosave ${part} game ${portalDeviceKind()}`; portalRecs.push(d); logEvent('parent_portal', d); return false; }
+  return true;
+}
+// The server's values, used where they are newer than this device's own change
+function portalApplyNow(cfg, rowAt = Infinity) {
+  if (!cfg) return;
+  const loc = portalLocal(), newer = k => cfg[k] !== null && cfg[k] !== undefined && rowAt > (loc[k] || 0);
+  if (newer('together') && cfg.together !== playTogether) setTogether(cfg.together, 'google');
+  if (newer('dragons') && DRAGON_MODES.includes(cfg.dragons) && cfg.dragons !== dragonMode) { dragonMode = cfg.dragons; saveGame(); }
+  if (newer('calm') && !!cfg.calm !== calmMotion) { setCalm(!!cfg.calm); saveGame(); }
+  if (newer('power_ups') && !!cfg.power_ups !== powerupsOn) puSet(!!cfg.power_ups);
+  const L = cfg.learn;
+  if (L && Number.isFinite(L.at) && L.at > (Number(localStorage.getItem(LEARN_AT_KEY)) || 0)) {   // once per choice
+    if (Number.isInteger(L.band) && L.band >= 0 && L.band < QUIZ_BANDS.length) quizSetBand(L.band);
+    if (L.restart) quizLevelsRestart();
+    else { if (Number.isInteger(L.math)) quizSetLevel('math', L.math); if (Number.isInteger(L.words)) quizSetLevel('words', L.words); }
+    try { localStorage.setItem(LEARN_AT_KEY, String(L.at)); } catch (e) {}
+    saveGame();
+  }
+}
+// ---- end of one store of settings ----
 async function syncParent() {
   if (!sb || !cloudSignedIn() || !cloudUserId()) return;
   try {
     // neutral_avatars (0.6.126, SPEC-060, migration 0030) is read by itself, so the other settings still arrive if it cannot be read
-    const [st, rq, av, sk] = await Promise.all([
+    const [st, rq, av, sk, po] = await Promise.all([
       sb.from('parent_settings').select('day_limit,month_limit,ask_all,big_trade_on,big_trade_amount,trading_on,own_names').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_requests').select('id,what,label,gems,status').in('status', ['waiting', 'yes', 'no']).order('id').limit(50),
       sb.from('parent_settings').select('neutral_avatars').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_settings').select('sky_on,sky_gems').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.140 (SPEC-073, migration 0033)
-    ]);
+      sb.from('parent_settings').select('together,dragons,calm,power_ups,learn,email_reports,email_requests,updated_at').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.148 (SPEC-067, migration 0037)
+    ]).then(r => r);
     if (!st.error) {
       const was = !!(parentCfg && parentCfg.neutral_avatars);   // not read this time: the last value known on this device
       parentCfg = st.data || null;
       if (parentCfg) parentCfg.neutral_avatars = av.error ? was : !!(av.data && av.data.neutral_avatars);
       if (parentCfg && !sk.error && sk.data) { parentCfg.sky_on = sk.data.sky_on !== false; parentCfg.sky_gems = sk.data.sky_gems !== false; }   // not there yet: On
+      if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
       try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
     }
     if (rq.error) return;
@@ -12755,7 +12806,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.147';
+const VERSION = '0.6.148';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13033,9 +13084,12 @@ const MARKET_SETTINGS = [
   ['sky_records', 'sky', 0, 0, 1],
   // 0.6.146 (SPEC-061): the grown-up PIN. Its length, wrong tries before a rest, minutes of rest, days an unlock code works
   ['gate_len', 'grownup', 4, 4, 6], ['gate_tries', 'grownup', 5, 3, 20], ['gate_rest', 'grownup', 5, 1, 60], ['gate_days', 'grownup', 7, 1, 30],
+  // 0.6.148 (SPEC-067): the parent portal. Minutes before For grown-ups closes by itself, lines shown before Show more, days the change history is kept
+  ['portal_idle', 'portal', 2, 1, 10], ['portal_lines', 'portal', 4, 2, 20], ['portal_days', 'portal', 90, 30, 365],
 ];
 const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
-const GATE = { len: 4, tries: 5, rest: 5, days: 7 };   // the grown-up check (SPEC-061): PIN length, wrong tries, minutes of rest, days an unlock code works
+const GATE = { len: 4, tries: 5, rest: 5, days: 7 };
+const PORTAL_NUM = { idle: 2, lines: 4, days: 90 };   // the parent portal (SPEC-067): idle minutes, lines before Show more, days of history   // the grown-up check (SPEC-061): PIN length, wrong tries, minutes of rest, days an unlock code works
 let STORY_ON = true;   // off: no welcome, no story, no start-menu offer and no arrival cards (the hero maker lines still show)
 // A value from the server, or null when it is broken
 function marketValue(row, v) {
@@ -13072,6 +13126,7 @@ function applyMarket(v) {
     linked: v.sky_linked, secret: v.sky_secret, far: v.sky_far, top: v.sky_top, chestFirst: v.sky_chest_first, chestDay: v.sky_chest_day,
     glider: [v.sky_glider_1, v.sky_glider_2, v.sky_glider_3, v.sky_glider_4, v.sky_glider_5], goggles: v.sky_goggles, backpack: v.sky_backpack, umbrella: v.sky_umbrella, glideFall: v.sky_glide_fall,
     badges: [v.sky_badge_1, v.sky_badge_2, v.sky_badge_3, v.sky_badge_4], records: v.sky_records });
+  PORTAL_NUM.idle = v.portal_idle; PORTAL_NUM.lines = v.portal_lines; PORTAL_NUM.days = v.portal_days;   // SPEC-067
   GATE.len = v.gate_len; GATE.tries = v.gate_tries; GATE.rest = v.gate_rest; GATE.days = v.gate_days;   // SPEC-061
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -13261,7 +13316,7 @@ async function gateUnlockAsk(unlock) {
 const gateRecs = [];
 function gateRec(what) { gateRecs.push(what); if (gateRecs.length > 50) gateRecs.shift(); logEvent('grownup_gate', what); }
 const gateHooks = { google: null, open: false, close: () => {}, pinTried: false };   // pinTried: a sign-in asked for by the Forgot the PIN? card   // google: set by the parent area (sign-in lives there)
-const parentHooks = { open: () => {}, isOpen: () => false, close: () => {} };   // set by the parent area below
+const parentHooks = { open: () => {}, isOpen: () => false, close: () => {}, tile: () => {}, tiles: () => [], screen: () => null, idleNow: () => {} };   // set by the parent area below
 // ---- The PIN pad on screen ----
 const gateEl = document.createElement('div');
 gateEl.id = 'gateCard';
@@ -13409,11 +13464,42 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
   const panel = document.createElement('div');
   panel.id = 'parentArea';
   panel.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:40;';
-  panel.innerHTML = '<div style="background:#1e2236;color:#fff;border-radius:14px;padding:20px;max-width:380px;max-height:92vh;overflow:auto;box-sizing:border-box;font-family:system-ui,sans-serif;text-align:center">' +
-    '<div style="font-size:18px;font-weight:700;margin-bottom:8px">Parent area</div>' +
-    '<div style="font-size:14px;opacity:.85;margin-bottom:14px">See this game\'s stats and what has been played. You will sign in with your email.</div>' +
+  // 0.6.148 (SPEC-067): one full-size warm panel with five tiles, from the same list as the website (www/data/portal.json).
+  // Each tile opens one short screen with a Back button. The parts' controls are the ones the parent area had before.
+  panel.innerHTML = '<div id="parentBox" style="background:#1e2236;color:#fff;border-radius:14px;padding:18px;width:min(760px,96vw);max-height:92vh;overflow:auto;box-sizing:border-box;font-family:system-ui,sans-serif;text-align:center">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><button id="pBack" style="visibility:hidden;min-height:56px;background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px 16px;cursor:pointer;font-size:16px">&#8592; Back</button>' +
+    '<div id="pTitle" style="font-size:22px;font-weight:900">For grown-ups</div>' +
+    '<button id="parentClose" style="min-height:56px;background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px 14px;cursor:pointer;font-size:16px">Close</button></div>' +
+    '<div id="pTiles"></div>' +
+    '<div data-pscr="home" style="display:none">' +
+    '<div id="pHome" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '</div>' +
+    '<div data-pscr="activity" style="display:none">' +
+    '<div id="pActivity" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="reportsSent" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pEmail" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '</div>' +
+    '<div data-pscr="limits" style="display:none">' +
+    '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">Playing with others</div>' +
+    '<div id="togetherCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pOthers" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="heroCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">Gems and spending</div>' +
+    '<div id="pGems" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="puCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">What the game shows</div>' +
+    '<div id="dragonCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="calmCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pShows" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '</div>' +
+    '<div data-pscr="learning" style="display:none">' +
+    '<div id="learnLevel" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="quizReport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="teachCtl" style="margin:0;text-align:left"></div>' +
+    '</div>' +
+    '<div data-pscr="account" style="display:none">' +
     '<a id="parentLink" target="_blank" rel="noopener" style="display:block;background:#3b6fd8;color:#fff;border-radius:10px;padding:12px;text-decoration:none;font-weight:600;margin-bottom:10px">Open parent portal</a>' +
-    '<div style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left">' +
+    '<div id="cloudCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left">' +
     '<div style="font-size:15px;font-weight:700;margin-bottom:6px">Save to the cloud</div>' +
     '<div id="cloudStatus" style="font-size:13px;opacity:.85;margin-bottom:10px">Checking sign-in...</div>' +
     '<button id="cloudGoogle" style="display:none;width:100%;background:#fff;color:#222;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">Sign in with Google</button>' +
@@ -13423,19 +13509,13 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
     '<button id="cloudDelete" style="display:none;width:100%;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">Delete cloud save</button>' +
     '<button id="cloudOut" style="display:none;width:100%;background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px;cursor:pointer">Sign out</button>' +
     '</div>' +
-    '<div id="togetherCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
-    '<div id="learnLevel" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
-    '<div id="dragonCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
-    '<div id="puCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
-    '<div id="calmCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
-    '<div id="teachCtl" style="margin:0;text-align:left"></div>' +
-    '<div id="shareCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
-    '<div id="heroCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
-    '<div id="quizReport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
-    '<div id="reportsSent" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="gateCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pHistory" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="shareCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pDelete" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="devLog" style="max-height:30vh;overflow:auto;margin-bottom:10px"></div>' +
-    '<button id="parentClose" style="background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px 14px;cursor:pointer">Close</button></div>';
+    '</div>' +
+    '</div>';
   document.body.append(panel);
   parentHooks.open = () => openParentArea();
   // Change the PIN (SPEC-061): the old PIN first, then the new one twice
@@ -13453,6 +13533,7 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
     renderGateCtl(ok ? GATE_TEXT.changed : '');
   });
   function openParentArea() {
+    pTouch = Date.now(); showTiles();   // SPEC-067: the five tiles first
     renderGateCtl('');
     document.getElementById('parentLink').href = '/admin.html';
     renderDevLog();
@@ -13469,6 +13550,170 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
   document.getElementById('parentClose').addEventListener('click', () => { rateHooks.answer('later'); panel.style.display = 'none'; panel.style.zIndex = '40'; });
   parentHooks.isOpen = () => panel.style.display === 'flex';
   parentHooks.close = () => document.getElementById('parentClose').click();
+  parentHooks.tile = id => openScreen(id); parentHooks.tiles = () => [...panel.querySelectorAll('[data-ptile]')].map(b => b.dataset.ptile); parentHooks.screen = () => pScreen; parentHooks.idleNow = () => { pTouch = 0; };
+  // ---- The parent portal in the game (0.6.148, SPEC-067) ----
+  // Five tiles from the same list as the website (www/data/portal.json): Home, Activity, Limits and safety, Learning,
+  // Account. A tile opens one short screen with Back. The PIN (SPEC-061) is enough to change controls on this device.
+  // A signed-in grown-up's change is also written to parent_settings (changed_from 'game'), so it reaches the website and
+  // their other devices, and the change history lists it. Closes by itself after the owner's portal_idle minutes.
+  const P_FALLBACK = { parts: [{ id: 'home', name: 'Home' }, { id: 'activity', name: 'Activity' }, { id: 'limits', name: 'Limits and safety' }, { id: 'learning', name: 'Learning' }, { id: 'account', name: 'Account' }], rows: [] };
+  const P_ICON = { home: '&#127968;', activity: '&#128142;', limits: '&#128737;', learning: '&#128218;', account: '&#128100;' };
+  let pList = null, pScreen = null, pTouch = 0, pHist = [], pHistShown = 0;
+  fetch('/data/portal.json').then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.parts)) pList = j; }).catch(() => {});
+  const pParts = () => (pList || P_FALLBACK).parts;
+  const pRowOf = id => ((pList || P_FALLBACK).rows || []).find(r => r.id === id);
+  const pDevice = () => isPhone() ? 'phone' : isTouch ? 'tablet' : 'computer';
+  const pRec = (what, part) => { const d = `${what} ${part} game ${pDevice()}`; portalRecs.push(d); logEvent('parent_portal', d); };
+  const pSigned = () => !!(cloudSignedIn() && cloudUserId() && sb);
+  const pBtn = 'min-height:48px;padding:8px 14px;border-radius:999px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;';
+  const pWaiting = () => (parentReqs || []).filter(r => r.status === 'waiting').length;
+  function renderTiles() {
+    document.getElementById('pTiles').innerHTML = (pSigned() ? '' : '<div style="padding:10px 12px;border:2px dashed var(--wb);border-radius:14px;margin-bottom:12px;font-size:15px;text-align:left">Controls work on this device. Sign in with Google to change them from your own phone too.</div>') +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">' + pParts().map(p =>
+        `<button data-ptile="${p.id}" style="${pBtn}position:relative;min-height:96px;border-radius:18px;font-size:18px;border:3px solid var(--wb);background:#fff6e6;color:var(--wt);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><span style="font-size:30px">${P_ICON[p.id] || ''}</span>${esc(p.name)}` +
+        (p.id === 'home' && pWaiting() ? `<span style="position:absolute;top:6px;right:8px;min-width:24px;border-radius:999px;background:#c0392b;color:#fff;font-size:14px;padding:2px 6px">${pWaiting()}</span>` : '') + '</button>').join('') + '</div>';
+  }
+  function showTiles() {
+    pScreen = null;
+    for (const el of panel.querySelectorAll('[data-pscr]')) el.style.display = 'none';
+    document.getElementById('pTiles').style.display = '';
+    document.getElementById('pBack').style.visibility = 'hidden';
+    document.getElementById('pTitle').textContent = 'For grown-ups';
+    renderTiles();
+  }
+  const P_RENDER = {
+    home: () => renderPHome(),
+    activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); },
+    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount']); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); },
+    learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
+    account: () => { renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
+  };
+  function openScreen(id) {
+    if (!P_RENDER[id]) return;
+    pScreen = id;
+    document.getElementById('pTiles').style.display = 'none';
+    for (const el of panel.querySelectorAll('[data-pscr]')) el.style.display = el.dataset.pscr === id ? '' : 'none';
+    document.getElementById('pBack').style.visibility = '';
+    document.getElementById('pTitle').textContent = (pParts().find(p => p.id === id) || {}).name || id;
+    try { P_RENDER[id](); } catch (e) { pRec('fail', id); logError(e, 'parent portal ' + id); }
+    pRec('open', id);
+    document.getElementById('parentBox').scrollTop = 0;
+  }
+  // The controls kept in parent_settings (signed-in grown-up): the same keys and words as the website
+  const P_SET = {
+    trading: ['trading_on', [[true, 'On'], [false, 'Off']]], big_trade: ['big_trade_on', [[true, 'On'], [false, 'Off']]],
+    big_trade_amount: ['big_trade_amount', [50, 100, 200, 500, 1000].map(n => [n, String(n)])],
+    day_limit: ['day_limit', [[0, 'No limit'], ...[50, 100, 250, 500, 1000].map(n => [n, String(n)])]], month_limit: ['month_limit', [[0, 'No limit'], ...[500, 1000, 2500, 5000].map(n => [n, String(n)])]],
+    ask_all: ['ask_all', [[false, 'Off'], [true, 'On']]], sky_gems: ['sky_gems', [[true, 'On'], [false, 'Off']]], sky_on: ['sky_on', [[true, 'On'], [false, 'Off']]],
+    email_reports: ['email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]], email_requests: ['email_requests', [[false, 'Off'], [true, 'On']]],
+  };
+  const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false };
+  function renderPSet(el, ids) {
+    const C = parentCfg || {}, box = document.getElementById(el);
+    if (!box) return;
+    box.innerHTML = ids.map(id => {
+      const r = pRowOf(id) || { name: id, line: '' }, [k, opts] = P_SET[id], cur = C[k] === undefined || C[k] === null ? P_START[k] : C[k];
+      return `<div style="margin-bottom:10px"><div style="font-size:15px;font-weight:700">${esc(r.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(r.line)}</div>` +
+        (pSigned() ? `<div style="display:flex;flex-wrap:wrap;gap:6px">${opts.map(([v, l]) => `<button data-pset="${k}" data-pv='${JSON.stringify(v)}' aria-pressed="${v === cur}" style="${pBtn}border:2px solid var(--wb);background:${v === cur ? '#3b6fd8' : '#fff6e6'};color:${v === cur ? '#fff' : 'var(--wt)'}">${v === cur ? '&#10003; ' : ''}${esc(l)}</button>`).join('')}</div>`
+          : `<div style="font-size:13px">${esc((opts.find(o => o[0] === cur) || [0, String(cur)])[1])}. Sign in under Account to change this.</div>`) + '</div>';
+    }).join('') + `<div id="${el}Msg" style="font-size:13px"></div>`;
+  }
+  // Home: requests waiting, today's gems, the four controls used most, and whether the account is protected
+  function renderPHome() {
+    const day = torontoDay(trustedNow()), today = gemLog.filter(e => torontoDay(e[0]) === day && !['start', 'earlier', 'admin_fix'].includes(String(e[2]).split(':')[0]));
+    const earned = today.filter(e => e[1] > 0).reduce((a, e) => a + e[1], 0), spent = spentNow().day;
+    const wait = (parentReqs || []).filter(r => r.status === 'waiting');
+    document.getElementById('pHome').innerHTML =
+      `<div style="font-size:16px;font-weight:800;margin-bottom:6px">${esc((pRowOf('requests') || { name: 'Requests waiting' }).name)}</div>` +
+      (!pSigned() ? '<div style="font-size:14px;margin-bottom:10px">Sign in under Account to see your child\'s requests here.</div>' : navigator.onLine === false ? '<div style="font-size:14px;margin-bottom:10px">Connect to the internet to see this.</div>'
+        : wait.length ? wait.map(r => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:14px">${String(r.what).startsWith('name:') ? 'A typed name: <b>' + esc(r.label) + '</b>' : 'Buy ' + esc(r.label) + ' (' + r.gems + ' gems)'}</span>` +
+          `<span style="display:flex;gap:6px"><button data-preq="${r.id}:yes" style="${pBtn}border:0;background:#2e9e4f;color:#fff">Yes</button><button data-preq="${r.id}:no" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">No</button></span></div>`).join('')
+        : '<div style="font-size:14px;margin-bottom:10px">No requests waiting.</div>') +
+      `<div style="font-size:16px;font-weight:800;margin:10px 0 4px">Today</div><div style="font-size:15px;margin-bottom:10px"><b>${earned}</b> gems earned, <b>${spent}</b> gems spent.</div>` +
+      '<div style="font-size:16px;font-weight:800;margin:10px 0 6px">Used most</div><div id="pHomeCtl"></div>' +
+      `<div style="font-size:16px;font-weight:800;margin:10px 0 4px">${esc((pRowOf('protected') || { name: 'Your account' }).name)}</div><div style="font-size:14px">${pSigned() ? 'Signed in with Google. The PIN keeps this area for grown-ups on this device.' : 'Not signed in. The PIN keeps this area for grown-ups on this device.'}</div>`;
+    const home = (pList && pList.home) || ['together', 'trading', 'day_limit', 'power_ups'];
+    const ctl = document.getElementById('pHomeCtl'), quick = [];
+    for (const id of home) {
+      if (id === 'together') quick.push(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:15px;font-weight:700">Playing together</span><span style="font-size:14px">${playTogether === 'off' ? 'Off' : 'On'}: change it in Limits and safety</span></div>`);
+      else if (id === 'power_ups') quick.push(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:15px;font-weight:700">Power-ups</span><span style="display:flex;gap:6px">${[true, false].map(on => `<button data-phpu="${on ? 1 : 0}" aria-pressed="${on === powerupsOn}" style="${pBtn}border:2px solid var(--wb);background:${on === powerupsOn ? '#3b6fd8' : '#fff6e6'};color:${on === powerupsOn ? '#fff' : 'var(--wt)'}">${on ? 'On' : 'Off'}</button>`).join('')}</span></div>`);
+      else if (P_SET[id]) quick.push(`<div id="pHq_${id}"></div>`);
+    }
+    ctl.innerHTML = quick.join('');
+    for (const id of home) if (P_SET[id] && document.getElementById('pHq_' + id)) renderPSet('pHq_' + id, [id]);
+  }
+  // Activity: gems for today, this week and this month, and the newest lines of every gem (90 days)
+  let pPeriod = 'day', pLines = 0;
+  function renderPActivity() {
+    const now = trustedNow(), day = torontoDay(now);
+    const inP = { day: e => torontoDay(e[0]) === day, week: e => now - e[0] < 7 * 864e5, month: e => torontoDay(e[0]).slice(0, 7) === day.slice(0, 7) }[pPeriod];
+    const list = gemLog.filter(e => inP(e) && !['start', 'earlier', 'admin_fix'].includes(String(e[2]).split(':')[0]));
+    const earned = list.filter(e => e[1] > 0).reduce((a, e) => a + e[1], 0), spent = -list.filter(e => e[1] < 0).reduce((a, e) => a + e[1], 0);
+    if (!pLines) pLines = PORTAL_NUM.lines;
+    const lines = gemLog.filter(e => now - e[0] < 90 * 864e5).slice().reverse();
+    document.getElementById('pActivity').innerHTML = `<div style="display:flex;gap:6px;margin-bottom:8px">${[['day', 'Today'], ['week', 'Week'], ['month', 'Month']].map(([k, l]) => `<button data-pper="${k}" aria-pressed="${k === pPeriod}" style="${pBtn}flex:1;border:2px solid var(--wb);background:${k === pPeriod ? '#3b6fd8' : '#fff6e6'};color:${k === pPeriod ? '#fff' : 'var(--wt)'}">${l}</button>`).join('')}</div>` +
+      `<div style="font-size:15px;margin-bottom:10px"><b>${earned}</b> gems earned, <b>${spent}</b> gems spent.</div>` +
+      `<div style="font-size:16px;font-weight:800;margin-bottom:4px">${esc((pRowOf('gem_history') || { name: 'Every gem' }).name)}</div>` +
+      (lines.length ? lines.slice(0, pLines).map(e => `<div style="font-size:14px;margin:2px 0">${esc(gemWords(e))}</div>`).join('') : '<div style="font-size:14px">No gems yet.</div>') +
+      (lines.length > pLines ? `<button data-pmore="1" style="${pBtn}margin-top:6px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Show more</button>` : '') +
+      '<div style="font-size:13px;opacity:.8;margin-top:6px">This saved game, on this device. Trades are in the parent portal on the website.</div>';
+  }
+  // Account: the change history (signed in), with Undo; Delete my data
+  async function renderPHistory(reload) {
+    const el = document.getElementById('pHistory');
+    if (!el) return;
+    if (!pSigned()) { el.innerHTML = '<div style="font-size:15px;font-weight:700">Change history</div><div style="font-size:13px">Sign in above to see every change to a control, from here and from the website.</div>'; return; }
+    if (reload) {
+      if (navigator.onLine === false) { el.innerHTML = '<div style="font-size:15px;font-weight:700">Change history</div><div style="font-size:13px">Connect to the internet to see this.</div>'; return; }
+      const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(100);
+      if (error) { pRec('fail', 'account'); el.innerHTML = '<div style="font-size:15px;font-weight:700">Change history</div><div style="font-size:13px">Not available right now.</div>'; return; }
+      pHist = data || []; pHistShown = PORTAL_NUM.lines;
+    }
+    const v = (k, x) => x === null || x === undefined ? 'not set' : x === 'true' ? 'On' : x === 'false' ? 'Off' : k === 'learn' ? 'a new level' : x === 'high' ? 'Stay high' : x === 'on' ? 'On' : x === 'off' ? 'Off' : (k.endsWith('limit') && x === '0') ? 'No limit' : x;
+    el.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Change history</div>' + (pHist.length ? pHist.slice(0, pHistShown).map(r =>
+      `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:13px"><span><b>${esc(P_WORDS[r.key] || r.key)}</b>: ${esc(v(r.key, r.old_value))} to ${esc(v(r.key, r.new_value))}<br>${new Date(r.changed_at).toLocaleString()}, ${r.from_where === 'game' ? 'the game' : 'the website'}${r.device ? ', ' + esc(r.device) : ''}</span>` +
+      (r.key === 'learn' ? '' : `<button data-pundo="${r.id}" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Undo</button>`) + '</div>').join('') +
+      (pHist.length > pHistShown ? `<button data-phmore="1" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Show more</button>` : '') : '<div style="font-size:13px">No changes yet.</div>') +
+      `<div style="font-size:12px;opacity:.75;margin-top:4px">Kept ${PORTAL_NUM.days} days.</div>`;
+  }
+  const P_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is', trading_on: 'Trading',
+    email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names', neutral_avatars: 'Neutral avatars',
+    sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+  function renderPDelete() {
+    document.getElementById('pDelete').innerHTML = `<div style="font-size:15px;font-weight:700">Delete my data</div><div style="font-size:13px;margin-bottom:6px">Removes everything the game holds.</div><button id="pDeleteBtn" style="${pBtn}border:2px solid #855;background:#fff6e6;color:#8a2c1c">Delete my data</button>`;
+  }
+  // Undo: back to the earlier value. When the change had made things safer, the PIN is asked for first.
+  async function pUndo(r) {
+    const key = r.key, parse = x => x === null ? null : x === 'true' ? true : x === 'false' ? false : /^\d+$/.test(x) ? Number(x) : x;
+    const row = ((pList || P_FALLBACK).rows || []).find(x => x.key === key), back = parse(r.old_value);
+    if (portalLessSafe(row, parse(r.new_value), back) && !(await grownupCheck('undo'))) return;
+    await portalPush({ [key]: back }, 'account');
+    portalApplyNow(parentCfg);
+    renderPHistory(true);
+  }
+  panel.addEventListener('click', async e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.id === 'pBack') { showTiles(); return; }
+    if (t.dataset.ptile) return openScreen(t.dataset.ptile);
+    if (t.dataset.pset) { await portalPush({ [t.dataset.pset]: JSON.parse(t.dataset.pv) }, pScreen || 'home'); return P_RENDER[pScreen || 'home'](); }
+    if (t.dataset.phpu) { puSet(t.dataset.phpu === '1'); portalPush({ power_ups: t.dataset.phpu === '1' }, 'home'); return renderPHome(); }
+    if (t.dataset.preq) {
+      const [id, ans] = t.dataset.preq.split(':');
+      const { error } = await sb.from('parent_requests').update({ status: ans }).eq('id', Number(id)).eq('status', 'waiting');
+      if (error) pRec('nosave', 'home');
+      await syncParent(); return renderPHome();
+    }
+    if (t.dataset.pper) { pPeriod = t.dataset.pper; return renderPActivity(); }
+    if (t.dataset.pmore) { pLines += 20; return renderPActivity(); }
+    if (t.dataset.phmore) { pHistShown += 10; return renderPHistory(false); }
+    if (t.dataset.pundo) return pUndo(pHist.find(r => String(r.id) === t.dataset.pundo));
+    if (t.id === 'pDeleteBtn') { panel.style.display = 'none'; dmdOpen(); }
+  });
+  // Closes by itself after portal_idle minutes without a touch, back to the game
+  for (const ev of ['pointerdown', 'keydown', 'wheel']) panel.addEventListener(ev, () => { pTouch = Date.now(); }, true);
+  setInterval(() => { if (panel.style.display === 'flex' && !gate && Date.now() - pTouch > PORTAL_NUM.idle * 60e3) { pRec('idle', pScreen || 'tiles'); parentHooks.close(); } }, 5000);
+  // ---- end of the parent portal in the game ----
 
   // ---- Names (0.6.125): this game's user name, the switch for typed names, and a typed name waiting for a yes ----
   // Typed names need the grown-up signed in here (the same account answers in the parent portal).
@@ -13502,13 +13747,13 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
     if (!b || !sb) return;
     if (b.id === 'ownNamesSw') {
       const on = !(parentCfg && parentCfg.own_names);
-      const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), own_names: on, updated_at: new Date().toISOString() });
+      const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), own_names: on, changed_from: 'game', changed_device: portalDeviceKind(), updated_at: new Date().toISOString() });
       if (!error) { parentCfg = { ...(parentCfg || {}), own_names: on }; if (!on) await ownNameOff(); logEvent('parent_names', 'typed ' + (on ? 'on' : 'off')); }
     } else if (b.id === 'ownNameRemove') { await ownNameOff(); logEvent('parent_names', 'typed name removed'); }
     else if (b.id === 'neutralSw') {   // only a signed-in grown-up reaches this switch; the child's hero never changes with it
       if (!cloudSignedIn() || !cloudUserId()) return;
       const on = !(parentCfg && parentCfg.neutral_avatars);
-      const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), neutral_avatars: on, updated_at: new Date().toISOString() });
+      const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), neutral_avatars: on, changed_from: 'game', changed_device: portalDeviceKind(), updated_at: new Date().toISOString() });
       if (!error) { parentCfg = { ...(parentCfg || {}), neutral_avatars: on }; try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {} logEvent('parent_avatars', 'neutral ' + (on ? 'on' : 'off')); }
       renderHeroCtl();
       if (error) { const m = document.getElementById('neutralMsg'); if (m) m.textContent = 'Not saved. Try again when the game is online.'; }
@@ -13558,12 +13803,13 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
       '<div style="font-size:12px;opacity:.75;margin-top:6px">Kept in this saved game.</div>';
   }
   renderPuCtl();
-  document.getElementById('puCtl').addEventListener('click', e => { const b = e.target.closest('[data-pu]'); if (!b) return; puSet(b.dataset.pu === 'on'); renderPuCtl(); });
+  document.getElementById('puCtl').addEventListener('click', e => { const b = e.target.closest('[data-pu]'); if (!b) return; puSet(b.dataset.pu === 'on'); portalPush({ power_ups: b.dataset.pu === 'on' }); renderPuCtl(); });
   document.getElementById('dragonCtl').addEventListener('click', e => {
     const b = e.target.closest('[data-dragon]');
     if (!b) return;
     dragonMode = b.dataset.dragon;
     saveGame();
+    portalPush({ dragons: dragonMode });   // SPEC-067
     renderDragons();
   });
   // Calm motion (0.6.99, SPEC-026): off to start. On: plants stand still, no effects show and water does not ripple.
@@ -13588,6 +13834,7 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
     if (!b) return;
     setCalm(b.dataset.calm === '1');
     saveGame();
+    portalPush({ calm: b.dataset.calm === '1' });   // SPEC-067: one store of settings
     renderCalm();
   });
   // ---- Share the game (0.6.88, SPEC-030): grown-ups only, inside the parent area. The device's own share window opens
@@ -13749,6 +13996,7 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
     const b = e.target.closest('[data-together]');
     if (!b || !googleUser() || b.dataset.together === playTogether) return;
     setTogether(b.dataset.together, 'google');
+    portalPush({ together: b.dataset.together }, 'limits');   // SPEC-067
     renderTogether();
   });
   togetherHooks.render = renderTogether;
@@ -18097,6 +18345,9 @@ window.gameTest = {
   gate: { check: why => grownupCheck(why), open: () => !!gate, mode: () => gate && gate.mode, html: () => gateEl.innerHTML,
     type: async pin => { for (const d of String(pin)) await gateDigit(Number(d)); return gate && gate.mode; }, parentOpen: () => parentHooks.isOpen(),
     events: () => gateRecs.slice(), back: () => backAction() },
+  // The parent portal in the game (0.6.148, SPEC-067)
+  portal: { tiles: () => parentHooks.tiles(), open: id => parentHooks.tile(id), screen: () => parentHooks.screen(), recs: () => portalRecs.slice(), idle: () => parentHooks.idleNow(), isOpen: () => parentHooks.isOpen(),
+    html: () => document.getElementById('parentBox').innerHTML, apply: (cfg, at) => portalApplyNow(cfg, at), state: () => ({ together: playTogether, dragons: dragonMode, calm: calmMotion, power_ups: powerupsOn, band: quizLevels.band, math: quizLevels.math.use }), lessSafe: (row, a, b) => portalLessSafe(row, a, b) },
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
