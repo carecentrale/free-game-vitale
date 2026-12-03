@@ -32,3 +32,8 @@ Play build by itself (2 Dec 2026, Nick): about once a minute the watcher reads t
 When it is new, it starts a quick build by itself, posted on build-status like a GitHub request. A commit that does not
 change the version starts nothing. The last version is in build-requests\auto-version.txt. Pause: create
 build-requests\auto-off.txt. Old copy of the watcher before this change: build-requests\build-watcher-before-20261202.ps1.txt
+
+Build improvements (2 Dec 2026, Nicola's yes): the "test" request (also from GitHub: remote-build.sh test), Gradle's
+build cache (build-android.ps1 --build-cache; -NoBuildCache turns it off for one build), and build-log.csv columns
+gradle_from_cache, flaky_tests, failed_tests and failure, so every failure keeps its reason in Drive. Old copies of the
+changed files: build-requests\*-before-20261203.*.txt
