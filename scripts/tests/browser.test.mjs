@@ -20,8 +20,10 @@ try { ({ chromium } = require('playwright')); } catch (e) { /* not installed */ 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.css': 'text/css', '.svg': 'image/svg+xml' };
 const THREE_DIR = path.join(root, 'node_modules', 'three');
 // Replaces the Supabase library: every call returns a harmless empty result
+// presenceState gives an empty list, as a real channel does before anyone joins: a Proxy there broke updateFriendMirrors
+// ("Cannot convert object to primitive value", 2 Dec 2026)
 const SUPABASE_STUB = `
-const h = { get: (t, p) => p === 'then' ? (r) => r({ data: { session: null, user: null }, error: null }) : P, apply: () => P };
+const h = { get: (t, p) => p === 'then' ? (r) => r({ data: { session: null, user: null }, error: null }) : p === 'presenceState' ? () => ({}) : P, apply: () => P };
 const P = new Proxy(function () {}, h);
 export const createClient = () => P;
 `;
@@ -2219,8 +2221,8 @@ test('the quiz report counts questions seen and right answers for maths and word
     const all = await page.evaluate(() => Object.keys(localStorage).map(k => k + '=' + localStorage.getItem(k)).join('\n'));
     assert.ok(!/How many|What is|comes next|the most|Spell the word|"answers"|"letters"|"word"/.test(all), 'a question or an answer is stored on the device');
     // Nothing was sent anywhere: every request went to the game's own address or was a library file
-    // (reading the owner's settings when the game opens sends nothing about the player: docs/EVENTS.md, part 6)
-    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/game_settings\?/.test(u));
+    // (reading the owner's settings and Market catalog when the game opens sends nothing about the player: docs/EVENTS.md, part 6)
+    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog)\?/.test(u));
     assert.deepEqual(out, [], 'requests to other places');
     // The parent area (Settings, For grown-ups and the PIN since 0.6.146) shows the report
     await page.evaluate(PARENT_OPEN_JS);
@@ -2380,7 +2382,7 @@ test('learning level: three right first maths answers give "Maths level 16" with
     await page.reload({ waitUntil: 'domcontentloaded' });
     await playing(page);
     assert.deepEqual(await page.evaluate(() => window.gameTest.quizLevels), kept, 'the levels were not there after reopening the game');
-    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/game_settings\?/.test(u));   // (the owner's settings are only read: nothing about the player is sent)
+    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog)\?/.test(u));   // (the owner's settings are only read: nothing about the player is sent)
     assert.deepEqual(out, [], 'requests to other places');
     assert.deepEqual(errors, [], errors.join('\n'));
   }, { saves: [readyGame()], quiz: true }));
@@ -3035,9 +3037,9 @@ test('SPEC-016 H: the powers are in the Powers panel, not at the top left; gems 
     assert.ok(/Gems \d+/.test(hud) && /Bag \d+\/\d+/.test(hud), 'the top left shows the gem count and the bag count: ' + hud);
     assert.ok(!/Lv|Digging|Building|Fighting|Inventory|Magic|World/.test(hud), 'no power levels at the top left: ' + hud);
     assert.equal(await page.evaluate(() => document.querySelectorAll('#hud .bar').length), 0, 'no bars at the top left');
-    const btn = await page.evaluate(() => { const b = document.getElementById('powersBtn').getBoundingClientRect(), s = document.getElementById('settingsBtn').getBoundingClientRect(), m = document.getElementById('mapBtn').getBoundingClientRect(); return { h: b.height, w: b.width, top: b.top, right: innerWidth - b.right, beside: Math.abs(m.left - b.right) < 16 && Math.abs(s.left - m.right) < 16, star: document.getElementById('powersBtn').textContent.includes('★') }; });
+    const btn = await page.evaluate(() => { const kids = [...document.getElementById('topbar').children].map(e => e.id), between = kids.slice(kids.indexOf('powersBtn') + 1, kids.indexOf('mapBtn')); const b = document.getElementById('powersBtn').getBoundingClientRect(), s = document.getElementById('settingsBtn').getBoundingClientRect(), m = document.getElementById('mapBtn').getBoundingClientRect(); return { h: b.height, w: b.width, top: b.top, right: innerWidth - b.right, beside: b.right <= m.left + 1 && Math.abs(s.left - m.right) < 16 && Math.abs((b.top + b.bottom) - (m.top + m.bottom)) < 8 && between.every(id => id === 'jarBtn' || id === 'puIcons'), star: document.getElementById('powersBtn').textContent.includes('★') }; });
     assert.ok(btn.h >= 44 && btn.w >= 44, 'the Powers button is at least 44 px: ' + JSON.stringify(btn));
-    assert.ok(btn.beside && btn.star && btn.top < 60, 'the Powers button has a star and sits at the top right beside Map and Settings (the Map button came between them in 0.6.87): ' + JSON.stringify(btn));
+    assert.ok(btn.beside && btn.star && btn.top < 60, 'the Powers button has a star and sits at the top right before Map and Settings, on the same row (the Map button came between them in 0.6.87; only the Gem Jar and the power-up icons may sit between Powers and Map): ' + JSON.stringify(btn));
     const panel = () => page.evaluate(() => ({ open: window.gameTest.powersOpen, shown: getComputedStyle(document.getElementById('powers')).display !== 'none', text: document.getElementById('powers').textContent,
       rows: [...document.querySelectorAll('#powers .prow')].map(r => r.textContent.trim()), bars: document.querySelectorAll('#powers .prow .bar').length }));
     await page.click('#powersBtn');
@@ -3068,8 +3070,7 @@ test('SPEC-016 H: the powers are in the Powers panel, not at the top left; gems 
     assert.deepEqual(p.rows, ['Digging Lv 2', 'Building Lv 1', 'Inventory Lv 1', 'Fighting Lv 2', 'Magic Lv 1']);
     await page.click('#powersClose');
     // Settings, For grown-ups and the PIN open the parent area (0.6.146, SPEC-061: the five taps are gone)
-    await page.evaluate(PARENT_OPEN_JS);
-    const parent = await page.evaluate(() => [...document.querySelectorAll('div')].some(d => d.textContent.trim().startsWith('Parent area') && d.getClientRects().length > 0));
+    const parent = await page.evaluate(PARENT_OPEN_JS);   // since 0.6.148 (SPEC-067) the panel opens on its five tiles, so ask the game
     assert.ok(parent, 'For grown-ups opens the parent area');
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { device: PC, saves: [phoneGame()] }));
@@ -3373,7 +3374,7 @@ test('0.6.125: Make your hero, roll a name, then Settings > Me changes the pictu
     const r = await page.evaluate(() => {
       const q = s => document.querySelector(s), out = {};
       out.step0 = /Make your hero/.test(q('#wizBody').textContent);
-      out.nextOff = q('#wizNext').disabled;
+      out.nextOff = q('#wizNext').disabled;   // false since 0.6.131 (Nick): one avatar is picked to start, so Next works at once
       // 0.6.126 (SPEC-060): no "You are" row; 12 avatars with no labels (no grown-up is signed in, so no neutral ones)
       out.avatars = document.querySelectorAll('#wizBody [data-avatar]').length;
       out.noWords = !/\b(boy|girl|neither|you are)\b/i.test(q('#wizBody').textContent) && !q('#wizBody [data-who]');
@@ -3393,7 +3394,7 @@ test('0.6.125: Make your hero, roll a name, then Settings > Me changes the pictu
       out.thatsMe = q('#wizNext').textContent;
       return out;
     });
-    assert.deepEqual(r, { step0: true, nextOff: true, avatars: 12, noWords: true, peopleLine: 'Dwarves build strong and true. They hear the song in stone and gems.',
+    assert.deepEqual(r, { step0: true, nextOff: false, avatars: 12, noWords: true, peopleLine: 'Dwarves build strong and true. They hear the song in stone and gems.',
       classLine: 'Rogues are finders. They go off the road to find hidden things.', pic: 'dwarf rogue', nextOn: true, rolled: true, recent: true, title: true, thatsMe: "That's me!" });
     await page.evaluate(() => document.getElementById('wizNext').click());
     await page.evaluate(() => document.getElementById('wizNext').click());
