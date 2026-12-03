@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.152: Earn a sky ticket with wood, stone or dirt (Nick's report of 2 Dec 2026)
+- Nick: "How do I get wood? I can't get any."
+- **Why it happened**: the harbour chore always started with wood, and only moved on to stone and dirt once the wood was given. Wood (Wood Floor) comes only from castle floors, wooden bridges or some merchants; trees are scenery and give none. A child with no wood was stuck on the first chore.
+- **Now**: Captain Gusterby takes whichever of the three the hero has enough of (the owner's numbers, 10 each by default), starting with the one he asked for. The card says so: "The captain takes 10 wood, 10 stone or 10 dirt. Stone and dirt are easy to dig anywhere!" A ticket is still one chore; the next ask moves on from the thing given.
+- **Next**: chopping trees for wood (Nick: "a great idea"), to be built separately.
+- **Tests**: the Sky travel browser test gives 12 dirt and no wood, opens the harbour (the button says Give 10 dirt, the line names all three) and gets a ticket; `sky-travel.test.mjs` checks the rule. Guide: the Sky travel part names the three.
+- Checked: syntax, fast tests, the Sky travel browser test. Not checked: played by Nick.
+
 ## 0.6.151: Clearer sky tickets at the harbour (Nick's report of 2 Dec 2026)
 - Nick: "I couldn't buy from Captain Gusterby" (15 gems; a ticket is 40).
 - **Short of gems**: the harbour card showed "Get a sky ticket" with an "Ask a grown-up" button. Tapping it asked a grown-up to approve a buy the child could not pay for, which leads nowhere until gem top-ups exist (X2). Now the row says "Not enough gems yet. Keep collecting, or try the other ways!" with a grey "Not yet" button, still with no price shown (SPEC-073's rule). Ottie's workshop does the same. The grown-up ask stays for buys the child can pay for but that pass a gem limit (the parent's limits).

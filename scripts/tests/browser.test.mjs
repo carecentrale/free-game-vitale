@@ -5334,6 +5334,10 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
       out.noBoardButton = !S.html().includes('data-sky="board"');
       out.waysShown = S.html().includes('Ways to get a sky ticket');
       S.close();
+      // the chore (Nick, 2 Dec 2026: "I can't get any wood"): with no wood, the captain takes stone or dirt
+      { const t0 = S.hero().tickets; S.items({ wood_floor: 0, stone: 0, dirt: 12 }); S.harbour(0); const h = S.html();
+        out.chore = { dirtBtn: /Give 10 dirt/.test(h), anyLine: h.includes('The captain takes 10 wood, 10 stone or 10 dirt') };
+        S.tap('[data-sky="chore"]'); out.chore.ticket = S.hero().tickets - t0; S.close(); S.give(-out.chore.ticket); }
       // short of gems (Nick, 2 Dec 2026): no dead-end "Ask a grown-up", no price, a plain "Not yet"
       { S.gemsSet(15); S.harbour(0); const h = S.html(); out.short = { noAsk: !h.includes('Ask a grown-up'), notYet: h.includes('Not enough gems yet'), noPrice: !/Buy one for/.test(h), wood: !/wood floor/i.test(h) }; S.close(); }
       // an airship ties up at the harbour
@@ -5386,6 +5390,7 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
     });
     assert.ok(r.harbours >= 3 && r.islands >= 11, JSON.stringify(r));
     assert.equal(r.open, true); assert.equal(r.noBoardButton, true, 'no Board button: you walk aboard'); assert.equal(r.waysShown, true);
+    assert.deepEqual(r.chore, { dirtBtn: true, anyLine: true, ticket: 1 }, 'dirt for a ticket ' + JSON.stringify(r.chore));
     assert.deepEqual(r.short, { noAsk: true, notYet: true, noPrice: true, wood: true }, 'short of gems at the harbour');
     assert.equal(r.platform, true, 'standing on the platform ' + JSON.stringify(r));
     assert.deepEqual(r.noTicket, { here: -1, ride: false, panel: true }, 'no ticket: kept on the gangplank, shown the ways');
