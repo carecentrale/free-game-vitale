@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.152 (3D)</title>
+<title>Adventurers of Drenerics v0.6.153 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -694,10 +694,12 @@ const ITEMS = {
   spike_quill:   { name: 'Spike Quill',    kind: 'part', color: 0xb0a080 },
   beast_hide:    { name: 'Beast Hide',     kind: 'part', color: 0x9a7a4a },
 };
+for (let no = 1; no <= 200; no++) ITEMS['wood_' + no] = { name: 'Wood', kind: 'block', color: 0xa0703f, block: T.WOOD, wood: no };   // chopped wood, one for each tree kind (0.6.153)
 // Gear templates. Each piece of gear is its own item with its own durability (dur = uses before it breaks).
 // dmg = weapon damage; armor = armour value (no effect yet: enemies do not hurt the player); power = the least power level that drops it.
 const GEAR = {
   pick:          { name: 'Pickaxe',       kind: 'tool',   dur: 100, color: 0xb0b0b0 },
+  axe:           { name: 'Axe',           kind: 'tool',   dur: 80,  color: 0x9e9e9e },   // chops trees faster (0.6.153)
   sword:         { name: 'Sword',         kind: 'weapon', dur: 60,  dmg: 1, color: 0xdfe6ee },
   wood_sword:    { name: 'Wooden Sword',  kind: 'weapon', dur: 40,  dmg: 2, color: 0x9b6b3a, power: 1 },
   iron_sword:    { name: 'Iron Sword',    kind: 'weapon', dur: 90,  dmg: 4, color: 0xc8d4e0, power: 2 },
@@ -707,7 +709,7 @@ const GEAR = {
   iron_helmet:   { name: 'Iron Helmet',   kind: 'armor',  dur: 80,  armor: 2, color: 0xa9b3bd, power: 2 },
 };
 // Gear that can drop from enemies (the starting pickaxe and sword can drop too, so a broken one can be replaced)
-const GEAR_LOOT = ['pick', 'sword', 'wood_sword', 'leather_armor', 'iron_sword', 'iron_helmet', 'gold_sword'];
+const GEAR_LOOT = ['pick', 'sword', 'wood_sword', 'leather_armor', 'iron_sword', 'iron_helmet', 'gold_sword', 'axe'];
 const hex = n => '#' + n.toString(16).padStart(6, '0');
 
 // Items in the bag: stackable items are counted in inv; each piece of gear is in gear (with its own durability)
@@ -3991,6 +3993,10 @@ const pickGroup = new THREE.Group();                 // pickaxe, right hand
 pickGroup.add(part(0.06, 0.5, 0.06, 0x8b5a2b, 0, -0.4, 0.12));
 pickGroup.add(part(0.3, 0.07, 0.07, 0x9e9e9e, 0, -0.66, 0.12));
 armR.add(pickGroup);
+const axeGroup = new THREE.Group();                  // axe, right hand (0.6.153)
+axeGroup.add(part(0.06, 0.55, 0.06, 0x8b5a2b, 0, -0.42, 0.12));
+axeGroup.add(part(0.05, 0.16, 0.2, 0x9e9e9e, 0, -0.62, 0.2));
+armR.add(axeGroup);
 const swordGroup = new THREE.Group();                // sword, left hand
 swordGroup.add(part(0.05, 0.5, 0.05, 0xdfe6ee, 0, -0.4, 0.12));
 swordGroup.add(part(0.2, 0.05, 0.06, 0x8b5a2b, 0, -0.16, 0.12));
@@ -4009,6 +4015,7 @@ function updateHand() {
   const d = id ? defOf(id) : null;
   const kind = d ? d.kind : null;
   pickGroup.visible = tplOf(id) === 'pick';
+  axeGroup.visible = tplOf(id) === 'axe';
   swordGroup.visible = kind === 'weapon' || swordShown;
   heldCube.visible = kind === 'block' || kind === 'gem' || kind === 'spell';
   if (heldCube.visible) heldCube.material.color.setHex(d.color);
@@ -4701,6 +4708,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.153', title: 'Chop trees for wood', items: [
+    'Hold your finger (or the mouse button) on a tree to chop it. By hand it takes a while; with an axe it is much faster.',
+    'Each tree gives its own wood, like Sugar maple wood or White pine wood. Build with it, or bring it to Captain Gusterby.',
+    'A chopped tree leaves a stump and grows back in a day or two.',
+    'Merchants now sell axes.',
+  ] },
   { v: '0.6.152', title: 'Earn a sky ticket with what you have', items: [
     'Captain Gusterby now takes 10 wood, 10 stone or 10 dirt for a sky ticket, whichever you have. Stone and dirt are easy to dig anywhere!',
   ] },
@@ -6213,6 +6226,7 @@ function loadTreeTable() {
     treeTable = table;
     treeHomes = [...new Set(table.map(k => k.home))].sort((a, b) => table.filter(k => k.home === b).length - table.filter(k => k.home === a).length);   // the book's tabs: the places with most kinds first
     treeCache.clear(); treeKindPick.clear();
+    woodNames();   // chopped wood takes the tree's name (0.6.153)
     viewReset = true;   // draw the land again with its real trees
     trunkCheckT = 0;
   }).catch(() => {}).then(loadBushTable);
@@ -7115,6 +7129,7 @@ canvas.addEventListener('pointerdown', e => {
   // A press on a snowy spruce, rock spire, frozen pool, ice slab, ice crystal, elk or snowman: a tap opens its card (0.6.137).
   // With a tree on the same line, the nearer one is tapped.
   pendingTree = treeTapAt(e.clientX, e.clientY);
+  if (pendingTree) chopStart(pendingTree);   // held, it chops (0.6.153); a tap opens the card (chopTick lets go of a snow thing's tap)
   pendingSnow = snowTapAt(e.clientX, e.clientY);
   if (pendingTree && pendingSnow) { if (tapDist.snow < tapDist.tree) pendingTree = null; else pendingSnow = null; }
   if (pendingTree || pendingSnow) return;
@@ -7176,7 +7191,7 @@ canvas.addEventListener('pointerup', e => {
   if (press && press.id === e.pointerId && !press.moved && pendingMerchant) { tapMerchant(pendingMerchant); if (spellArmed) armSpell(false); }
   if (press && press.id === e.pointerId && !press.moved && pendingBird) openBirdCard(pendingBird.kind);
   if (press && press.id === e.pointerId && !press.moved && pendingTree) openTreeCard(pendingTree);
-  pendingTree = null;
+  pendingTree = null; chopping = null;
   if (press && press.id === e.pointerId && !press.moved && pendingSnow) openSnowCard(pendingSnow);
   pendingSnow = null;
   pendingFriend = false;
@@ -7207,6 +7222,54 @@ function updateDig(dt) {
     if (!done) press = null;
   }
 }
+
+// ---- Chopping trees (0.6.153, Nick's idea of 2 Dec 2026) ----
+// Hold a finger (or the mouse button) on a tree to chop it: slow by hand, faster with an axe, like digging with or without
+// the pickaxe (Nick: "by hand, just takes longer like the mining"). The tree falls to a stump and grows back as a young tree
+// in a day or two: the same list as the trees dragons eat, kept with the world and sent to friends in a shared world. It
+// gives wood of its own kind (Nick: "wood matching the tree chopped"), "Sugar maple wood" and so on: each builds like Wood
+// Floor, and any wood counts for Captain Gusterby. A short tap still opens the tree's card. Record: tree_chopped.
+const CHOP_HAND = 6, CHOP_AXE = 1.6, CHOP_HOLD = 0.35;   // seconds (power level 1) by hand and with an axe; how long a press is a tap
+const isWood = id => /^wood_\d+$/.test(id);
+const woodCount = () => (inv.wood_floor || 0) + Object.keys(inv).filter(isWood).reduce((a, k) => a + (inv[k] || 0), 0);
+function woodTake(n) { for (const k of ['wood_floor', ...Object.keys(inv).filter(isWood)]) { const t = Math.min(n, inv[k] || 0); if (t) inv[k] -= t; n -= t; if (n <= 0) break; } }
+const woodFor = t => t.age === 'young' ? 1 : Math.max(2, Math.min(8, Math.round((t.w || 0.5) * 3 + t.h / 8)));
+const axeHeld = () => tplOf(held()) === 'axe' && gearUsable(held());
+const chopTime = () => digTime() * (axeHeld() ? CHOP_AXE * Math.pow(0.97, gearLv(gearOf(held()))) : CHOP_HAND);
+let chopping = null, chopHandTold = false;
+function chopStart(t) { chopping = { t, s: 0 }; }
+function chopTick(dt) {
+  if (!chopping) return;
+  const t = chopping.t;
+  if (!press || press.moved || pendingSnow || !treeLive(t) || Math.hypot(t.x + 0.5 - px, t.z + 0.5 - pz) > FACT_REACH + 2) { chopping = null; return; }
+  chopping.s += dt;
+  if (chopping.s < CHOP_HOLD) return;
+  pendingTree = null;   // held: chopping, not a tap for the card
+  if (!axeHeld() && !chopHandTold) { chopHandTold = true; say('Chopping by hand is slow. An axe is faster.', 3500); }
+  const p = Math.min(1, (chopping.s - CHOP_HOLD) / chopTime());
+  crack.visible = true; crack.position.set(t.x + (t.two ? 1 : 0.5), t.gy + 1.5, t.z + (t.two ? 1 : 0.5)); crack.material.opacity = p * 0.6;
+  if (p >= 1) chopDone(t);
+}
+function chopDone(t) {
+  chopping = null; crack.visible = false; press = null;
+  const n = woodFor(t), id = 'wood_' + t.kind.no, how = axeHeld() ? 'axe' : 'hand';
+  if (!ITEMS[id]) return;
+  if (invTotal() + n > invCap()) { say('Your bag is full. Drop something to make room for the wood.', 2500); return; }
+  if (how === 'axe') wear(held());
+  addItem(id, n);
+  eatTree(t.x, t.z);
+  sendSync('chop', { x: t.x, z: t.z });
+  sfx('dig');
+  say(`+${n} ${ITEMS[id].name}`, 1800);
+  logEvent('tree_chopped', treeKindName(t) + ' ' + how);
+}
+// A friend chopped a tree in this shared world
+function onChop(p) { if (p && Number.isInteger(p.x) && Number.isInteger(p.z) && !eatenTrees.has(p.x + ',' + p.z)) eatTree(p.x, p.z); }
+// The wood items take their names and colours from the tree table
+function woodNames() {
+  for (const k of treeTable || []) { const it = ITEMS['wood_' + k.no]; if (it) { it.name = k.name.charAt(0).toUpperCase() + k.name.slice(1) + ' wood'; it.color = treeColour(k.bark, false, 0x8a5a3a); } }
+}
+// ---- end of chopping trees ----
 
 // ---- First adventure (0.6.129, SPEC-041) ----
 // Vital the elephant takes a new player through nine steps, each done by doing it, and walks beside the child. Later he
@@ -9264,7 +9327,8 @@ const handView = new THREE.Group();
   const pick = new THREE.Group(); pick.add(hv(0.05, 0.42, 0.05, 0x8b5a2b, 0, 0, 0), hv(0.28, 0.06, 0.06, 0x9e9e9e, 0, 0.2, 0)); pick.name = 'pick';
   const sword = new THREE.Group(); sword.add(hv(0.045, 0.46, 0.03, 0xdfe6ee, 0, 0.08, 0), hv(0.18, 0.04, 0.05, 0x8b5a2b, 0, -0.15, 0)); sword.name = 'sword';
   const cube = hv(0.2, 0.2, 0.2, 0xffffff, 0, 0, 0); cube.name = 'held';
-  handView.add(pick, sword, cube);
+  const axe = new THREE.Group(); axe.add(hv(0.05, 0.44, 0.05, 0x8b5a2b, 0, 0, 0), hv(0.04, 0.14, 0.18, 0x9e9e9e, 0, 0.17, 0.08)); axe.name = 'axe';
+  handView.add(pick, sword, cube, axe);
   handView.position.set(0.42, -0.34, -0.75);
   handView.rotation.set(0.15, -0.35, 0.1);
   handView.visible = false;
@@ -9276,6 +9340,7 @@ function updateHandView() {
   const id = held(), d = id ? defOf(id) : null, kind = d ? d.kind : null;
   handView.visible = viewMode === 'eyes';
   handView.getObjectByName('pick').visible = tplOf(id) === 'pick';
+  handView.getObjectByName('axe').visible = tplOf(id) === 'axe';
   handView.getObjectByName('sword').visible = kind === 'weapon';
   const cube = handView.getObjectByName('held');
   cube.visible = kind === 'block' || kind === 'gem' || kind === 'spell';
@@ -9365,6 +9430,7 @@ function update(dt) {
   } else invTimer = 0;
 
   updateDig(dt);
+  chopTick(dt);   // chopping a tree (0.6.153)
   mireloTick(dt);   // 0.6.93 (SPEC-028): Mirelo teaches the fireball; the old panel is the fallback
   updateFight(dt);
   updateFireballs(dt);
@@ -11154,7 +11220,7 @@ const MONSTER_PARTS = Object.keys(ITEMS).filter(k => ITEMS[k].kind === 'part');
 const SELLS = [{ give: [['dirt', 8]], get: ['gem', 1] }, { give: [['stone', 6]], get: ['gem', 1] }, { give: [['castle_stone', 6]], get: ['gem', 1] }];
 const BUYS = [
   { give: [['gem', 3]], get: ['castle_stone', 10] }, { give: [['gem', 2]], get: ['roof_tile', 6] }, { give: [['gem', 2]], get: ['roof_tile_blue', 6] },
-  { give: [['gem', 2]], get: ['wood_floor', 8] }, { give: [['gem', 4]], gear: 'pick' }, { give: [['gem', 5]], gear: 'wood_sword' },
+  { give: [['gem', 2]], get: ['wood_floor', 8] }, { give: [['gem', 4]], gear: 'pick' }, { give: [['gem', 4]], gear: 'axe' }, { give: [['gem', 5]], gear: 'wood_sword' },
   { give: [['gem', 8]], gear: 'leather_armor' }, { give: [['gem', 15]], gear: 'iron_sword' }, { give: [['gem', 15]], gear: 'iron_helmet' },
   { give: [['gem', 30]], gear: 'gold_sword' },
 ];
@@ -12959,7 +13025,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.152';
+const VERSION = '0.6.153';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14547,7 +14613,7 @@ function lookPreview(el, look) {
     if (prevModel) prevScene.remove(prevModel);
     prevModel = TEMPLATE.clone(true);
     prevModel.traverse(o => { if (o.isMesh) o.material = o.material.clone(); });
-    for (const n of ['pick', 'sword', 'held']) { const x = prevModel.getObjectByName(n); if (x) x.visible = false; }
+    for (const n of ['pick', 'axe', 'sword', 'held']) { const x = prevModel.getObjectByName(n); if (x) x.visible = false; }
     paintLook(prevModel, look);
     prevScene.add(prevModel);
     el.appendChild(prevR.domElement);
@@ -14789,7 +14855,7 @@ function updateTrails(dt) {
 }
 
 // Snapshot of the character, used to build the other players
-pickGroup.name = 'pick'; swordGroup.name = 'sword'; heldCube.name = 'held';
+pickGroup.name = 'pick'; axeGroup.name = 'axe'; swordGroup.name = 'sword'; heldCube.name = 'held';
 legL.name = 'legL'; legR.name = 'legR';
 headGroup.name = 'head';
 tagParts(avatar);   // before the copy, so every copy knows its parts (SPEC-050 D)
@@ -14813,7 +14879,7 @@ function nameTag(text) {
 function makeOther(id, meta) {
   const g = TEMPLATE.clone(true);
   g.traverse(o => { if (o.isMesh) o.material = o.material.clone(); });
-  for (const n of ['pick', 'sword', 'held']) { const x = g.getObjectByName(n); if (x) x.visible = false; }
+  for (const n of ['pick', 'axe', 'sword', 'held']) { const x = g.getObjectByName(n); if (x) x.visible = false; }
   const look = lookFromMeta(meta.lk);
   paintLook(g, lookFrom(meta, look));   // with the child's own looks (SPEC-050 D)
   const tag = nameTag(shownName(meta.name, meta.nk)); tag.name = 'nameTag';
@@ -16633,11 +16699,12 @@ function skyFirstTicket() {
 function skyChoreAt(k) { const [id, line, word] = SKY_TEXT.chores[k % 3]; return { id, n: SKY.chores[k % 3], line, word, k: k % 3 }; }
 // 0.6.152 (Nick: "I can't get any wood"): the captain takes wood, stone or dirt, whichever the hero has enough of,
 // starting with the one he asked for last; with none ready, the one he asked for
-function skyChore() { for (let d = 0; d < 3; d++) { const c = skyChoreAt(skyHero.chore + d); if ((inv[c.id] || 0) >= c.n) return c; } return skyChoreAt(skyHero.chore); }
+const skyChoreHave = c => c.id === 'wood_floor' ? woodCount() : inv[c.id] || 0;   // any wood counts: Wood Floor or chopped wood (0.6.153)
+function skyChore() { for (let d = 0; d < 3; d++) { const c = skyChoreAt(skyHero.chore + d); if (skyChoreHave(c) >= c.n) return c; } return skyChoreAt(skyHero.chore); }
 function skyChoreGive() {
   const c = skyChore();
-  if ((inv[c.id] || 0) < c.n) return fillText(SKY_TEXT.choreNeed, { have: inv[c.id] || 0, n: c.n });
-  inv[c.id] -= c.n;
+  if (skyChoreHave(c) < c.n) return fillText(SKY_TEXT.choreNeed, { have: skyChoreHave(c), n: c.n });
+  if (c.id === 'wood_floor') woodTake(c.n); else inv[c.id] -= c.n;
   skyHero.chore = (c.k + 1) % 3;
   skyGiveTicket(SKY.choreTickets, 'chore');
   sfx('gem');
@@ -16699,7 +16766,7 @@ function skyRenderHarbour(note = '') {
     if (skyTickets() > 0) body += `<div class="trow"><div class="tside"><b>${esc(fillText(SKY_TEXT.tickets, { n: skyTickets() }))}</b><br><small>${esc(SKY_TEXT.walkOn)}</small></div></div>`;
     const ways = [];
     if (!skyHero.first && SKY.first) ways.push(`<div class="trow"><div class="tside">${esc(SKY_TEXT.wayFirst)}</div><button class="tbuy" data-sky="first">OK</button></div>`);
-    const c = skyChore(), have = inv[c.id] || 0, thing = c.word;
+    const c = skyChore(), have = skyChoreHave(c), thing = c.word;
     ways.push(`<div class="trow"><div class="tside"><small>${esc(fillText(SKY_TEXT.choreAny, { a: SKY.chores[0], b: SKY.chores[1], c: SKY.chores[2] }))}</small></div></div>`);
     ways.push(`<div class="trow"><div class="tside"><span>${esc(fillText(SKY_TEXT.wayChore, { line: fillText(c.line, { n: c.n }) }))}<br><small>${esc(fillText(SKY_TEXT.choreNeed, { have, n: c.n }))}</small></span></div><button class="tbuy${have >= c.n ? '' : ' off'}" data-sky="chore">${esc(fillText(SKY_TEXT.choreGive, { n: c.n, thing }))}</button></div>`);
     ways.push(`<div class="trow"><div class="tside">${esc(SKY_TEXT.wayMission)}</div></div>`);
@@ -17181,7 +17248,7 @@ function connectWorld() {
   ch.on('presence', { event: 'sync' }, onPresence);
   // 0.6.81 (SPEC-024): the state of game things, from the leading device and to it (never text or anything about a child)
   const on = (ev, fn) => ch.on('broadcast', { event: ev }, ({ payload }) => { try { if (payload && typeof payload.from === 'string' && !verOff.has(payload.from)) fn(payload, payload.from); } catch (e) { logError(e, 'shared world'); } });
-  on('ws', onWorldState); on('hit', onHit); on('defeat', onDefeat); on('drop', onDrop); on('pick', onPick); on('taken', onTaken);
+  on('ws', onWorldState); on('hit', onHit); on('defeat', onDefeat); on('drop', onDrop); on('pick', onPick); on('chop', onChop); on('taken', onTaken);
   on('drops', onDropsList); on('snapreq', onSnapReq); on('snap', onSnap); on('eat', onEat); on('give', onGive);
   // 0.6.91 (SPEC-038): from the owner's admin page. Neither is trusted by itself: the game asks the server first.
   on('mpstop', p => { if (p.code === pid) checkMpStop(); });
@@ -18767,7 +18834,13 @@ window.gameTest = {
   earned: { award: id => awardLook(id, 'test'), setLeaf: n => { leafLevel = () => n; applyLook(); }, list: () => [...earnedLooks.keys()], line: () => leafHatLine(), hat: () => myLook && myLook.wear.hat,
     meta: () => lookMeta(), fromMeta: lk => lookFromMeta(lk), tab: () => bagTab, goods: () => tailorGoods(null).map(g => g.id), owned: () => [...looksOwned], save: () => lookSave(), load: g => lookLoad(g) },
   // Real trees (0.6.132, SPEC-063)
-  trees: { ready: () => !!treeTable, kinds: () => (treeTable || []).length, spot: (x, z) => { const t = treeSpot(x, z); return t && { no: t.kind.no, name: t.kind.name, age: t.age, h: t.h, w: t.w, solid: t.solid, two: t.two, gy: t.gy, home: t.home, x: t.x, z: t.z, live: treeLive(t) }; },
+  trees: { ready: () => !!treeTable, kinds: () => (treeTable || []).length,
+    // 0.6.153: hold on a tree until it falls (by hand, or with an axe in hand); the seconds it took and what came of it
+    chop: (x, z, axe = false) => { const t = treeSpot(x, z); if (!t || !treeLive(t)) return null;
+      if (axe) { if (!gear.some(g => g.t === 'axe')) gear.push({ uid: 'gx', t: 'axe', dur: GEAR.axe.dur }); qb[sel] = gear.find(g => g.t === 'axe').uid; } else qb[sel] = null;
+      const id = 'wood_' + t.kind.no, before = inv[id] || 0; press = { id: -1, moved: false }; chopStart(t);
+      let s = 0; while (chopping && s < 60) { chopTick(0.05); s += 0.05; }
+      return { secs: +s.toFixed(2), wood: (inv[id] || 0) - before, name: ITEMS[id].name, live: treeLive(t), eaten: eatenTrees.has(t.x + ',' + t.z), woodAll: woodCount() }; }, spot: (x, z) => { const t = treeSpot(x, z); return t && { no: t.kind.no, name: t.kind.name, age: t.age, h: t.h, w: t.w, solid: t.solid, two: t.two, gy: t.gy, home: t.home, x: t.x, z: t.z, live: treeLive(t) }; },
     trunk: (x, y, z) => trunkCell(x, y, z), set: v => setTreeSettings({ ...marketValues([]), ...v }), table: text => { treeTable = treeTableFrom(text); treeHomes = [...new Set((treeTable || []).map(k => k.home))]; treeCache.clear(); treeKindPick.clear(); viewReset = true; },
     near: (r = 40) => { const out = []; const x0 = Math.floor(px), z0 = Math.floor(pz); for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const t = treeSpot(x0 + dx, z0 + dz); if (t && treeLive(t)) out.push({ x: t.x, z: t.z, no: t.kind.no, age: t.age, h: t.h, solid: t.solid, two: t.two, gy: t.gy, home: t.home }); } return out; },
     newer: v => versionGate([v]), newerShown: () => newerCard.style.display === 'block', gate: list => versionGate(list), get blocked() { return verGate.blocked; }, get older() { return verGate.older; }, sameVer: v => sameVer(v), verOff: () => [...verOff], alone: () => document.getElementById('newerAlone').click(),
