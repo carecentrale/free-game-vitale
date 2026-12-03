@@ -11,7 +11,7 @@ import { SITE, CONTACT_EMAIL, SITE_PAGES, robotsTxt, sitemapXml } from '../site-
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const walk = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).flatMap(e => {
-  const f = path.join(d, e.name);
+  const f = `${d}/${e.name}`;   // always / (path.join gives \ on the Windows build laptop, and the names below use /)
   return e.isDirectory() ? walk(f) : [f];
 });
 const textFiles = dirs => dirs.flatMap(walk).filter(f => /\.(html|js|mjs|ts|json|css|txt|xml|md|sql)$/.test(f))
