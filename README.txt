@@ -26,3 +26,8 @@ The game folder holds only the game, its tests and its documents.
 Version history: these files are saved on the branch "build-tools" of the game's GitHub repository
 (not on main, so they are not in the game folder). After changing a file here, run save-tools.ps1.
 Older versions, up to 17 Nov 2026, are in the main branch's history (last in commit efd5f65).
+
+Play build by itself (2 Dec 2026, Nick): about once a minute the watcher reads the game version on main (GitHub).
+When it is new, it starts a quick build by itself, posted on build-status like a GitHub request. A commit that does not
+change the version starts nothing. The last version is in build-requests\auto-version.txt. Pause: create
+build-requests\auto-off.txt. Old copy of the watcher before this change: build-requests\build-watcher-before-20261202.ps1.txt

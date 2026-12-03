@@ -28,6 +28,12 @@
 #   build-log.csv and rewrites latest-build.txt in the Google Drive folder "Adventurers of Drenerics - Build machine reports";
 #   about once an hour it checks whether the weekly machine report (machine-status.ps1, cleaned) is due. Only numbers and
 #   cleaned log lines go there, never keys. A report problem never stops a build (see watcher-errors.log).
+# Time limits (25 Nov 2026): a run that takes longer than its limit is stopped with everything it started, and reported as
+#   FAILED ("BUILD STOPPED: ... took longer than N minutes"). Minutes: full 75, build 75, quick 30, run 60, check 5, status 5, push 5.
+# Health (25 Nov 2026): about every 5 minutes, also during a run, the watcher writes health.txt into the Drive reports folder
+#   (time, idle or what is running and for how long, the last finished run). If its "Written" time is older than 15 minutes,
+#   the laptop is off, asleep, logged out, or the watcher stopped. During a run asked for through GitHub, the status on the
+#   branch build-status is also refreshed about every 5 minutes with the minutes so far.
 # Builds run hidden: no windows open. Before each request the watcher closes finished .bat windows from this folder.
 # When this file changes, the watcher stops itself and the scheduled task starts the new version within 5 minutes.
 # Install or reinstall: install-build-watcher.bat. Remove: remove-build-watcher.bat.
@@ -119,6 +125,27 @@ function RemoteRequest {
 $awakeOk = $true
 try { Add-Type -Namespace Drenerics -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);' -ErrorAction Stop }
 catch { $awakeOk = $false }
+# ---- Play build when main gets a new game version (Nick, 2 Dec 2026) ----
+# About once a minute: if main on GitHub has a new game version, ask for a quick build here, as a GitHub request would
+# (the result is posted on build-status the same way). A commit that does not change the version starts nothing.
+# The first run only remembers the version. Pause: create build-requests\auto-off.txt.
+$autoLast = Join-Path $dir 'auto-version.txt'   # the last game version on main that was built (or seen at the first run)
+function AutoMainCheck {
+  if (Test-Path (Join-Path $dir 'auto-off.txt')) { return $null }
+  try {
+    & git fetch --quiet origin '+refs/heads/main:refs/remotes/origin/main' 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { return $null }
+    $src = (& git show 'origin/main:build/prototype-3d-v7.html' 2>$null) -join "`n"
+    if ($src -notmatch "const VERSION = '([0-9.]+)'") { return $null }
+    $ver = $Matches[1]
+    if (-not (Test-Path $autoLast)) { Set-Content $autoLast $ver; return $null }
+    if (([string](Get-Content $autoLast -Raw)).Trim() -eq $ver) { return $null }
+    Set-Content $autoLast $ver
+    Add-Content $history ((Stamp) + "  main is now $ver`: quick Play build started by itself")
+    return "quick $(Get-Date -Format 'yyyyMMddTHHmmss') auto $ver"
+  } catch { Add-Content $watcherErrors ((Stamp) + "  auto build: " + $_); return $null }
+}
+
 function StayAwake {
   if (-not $awakeOk) { return }
   # ES_CONTINUOUS (0x80000000) + ES_SYSTEM_REQUIRED (0x1), or ES_CONTINUOUS alone to allow sleep again
@@ -154,6 +181,31 @@ function Tidy {
   return $closed
 }
 
+# ---- Time limits and health (see the top of this file) ----
+$limits = @{ full = 75; build = 75; quick = 30; run = 60; check = 5; status = 5; push = 5 }   # minutes
+$healthFolderName = 'Adventurers of Drenerics - Build machine reports'
+function HealthFolder {
+  $named = Join-Path $dir 'reports-folder.txt'
+  if (Test-Path $named) { $p = ([string](Get-Content $named -Raw)).Trim(); if ($p -and (Test-Path $p)) { return $p } }
+  foreach ($d in 'GHIJKLMNOPQRSTUVWXYZDEF'.ToCharArray()) { $p = "${d}:\My Drive\$healthFolderName"; if (Test-Path $p) { return $p } }
+  return $null
+}
+# Writes health.txt in the Drive reports folder. Never stops the watcher.
+function Health($state) {
+  try {
+    $f = HealthFolder
+    if (-not $f) { return }
+    $last = ''
+    if (Test-Path $history) { $last = [string](Get-Content $history -Tail 1) }
+    Set-Content (Join-Path $f 'health.txt') @(
+      'Build machine health. Written by the build watcher about every 5 minutes.',
+      'If "Written" is older than 15 minutes: the laptop is off, asleep, logged out, or the watcher stopped.',
+      ("Written: " + (Stamp) + " (build laptop time)"),
+      "State: $state",
+      "Last line of history.log: $last")
+  } catch { Add-Content $watcherErrors ((Stamp) + "  health: " + $_) }
+}
+
 # Keeps the full logs of the last 30 runs
 function Archive($mode, $result) {
   $name = (Get-Date -Format 'yyyyMMdd-HHmmss') + "-$mode-$result.log"
@@ -180,10 +232,16 @@ while ($true) {
       $remoteLine = RemoteRequest
       if ($remoteLine) { Set-Content $req (($remoteLine -split '\s+')[0].ToLower()) }
     }
+    # A new game version on main: a quick Play build by itself (2 Dec 2026, see AutoMainCheck)
+    if (-not $remoteLine -and ($tick % 4) -eq 0 -and -not (Test-Path $req)) {
+      $remoteLine = AutoMainCheck
+      if ($remoteLine) { Set-Content $req 'quick' }
+    }
     # About once an hour: the weekly machine report for the Drive reports folder (build-report.mjs decides if it is due)
     if (($tick % 240) -eq 2 -and -not (Test-Path $req)) {
       try { & node (Join-Path $tools 'build-report.mjs') weekly 2>&1 | Out-Null } catch { Add-Content $watcherErrors ((Stamp) + "  weekly report: " + $_) }
     }
+    if (($tick % 20) -eq 1) { Health 'idle, waiting for requests' }
     $tick++
     if (Test-Path $req) {
       $mode = ''
@@ -233,8 +291,30 @@ while ($true) {
         # Waits for the run itself only: Start-Process -Wait would also wait for any background process the build left running
         $p = Start-Process -FilePath $ps -ArgumentList $argList -WorkingDirectory $root -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError $errLog
         $null = $p.Handle   # keeps the exit code readable after the process ends
-        $p.WaitForExit()
-        $code = $p.ExitCode
+        $limit = if ($limits.ContainsKey($mode)) { $limits[$mode] } else { 60 }
+        $began = Get-Date
+        $beat = 0
+        $timedOut = $false
+        Health "running $mode, started $start (limit $limit min)"
+        while (-not $p.WaitForExit(15000)) {
+          $mins = [int][Math]::Floor(((Get-Date) - $began).TotalMinutes)
+          StayAwake
+          Set-Content $alive ("Watcher running. Last check: " + (Stamp) + " (busy: $mode for $mins min, limit $limit min)")
+          $beat++
+          if (($beat % 20) -eq 0) {
+            Health "running $mode for $mins min (limit $limit min), started $start"
+            if ($remoteLine) { Report $remoteLine "RUNNING: $mode, started $start, $mins min so far (limit $limit min)" }
+          }
+          if ($mins -ge $limit) {
+            $timedOut = $true
+            & taskkill.exe /PID $p.Id /T /F 2>$null | Out-Null
+            $p.WaitForExit(15000) | Out-Null
+            Start-Sleep -Seconds 2
+            Add-Content $log "`r`nBUILD STOPPED: the $mode run took longer than $limit minutes and was stopped by the build watcher."
+            break
+          }
+        }
+        $code = if ($timedOut) { 124 } else { $p.ExitCode }
       } catch { Add-Content $errLog ("Watcher could not start the run: " + $_) }
       $text = ''
       if (Test-Path $log) { $text = [string](Get-Content $log -Raw) }
@@ -270,6 +350,7 @@ while ($true) {
         Notify "Drenerics: $mode OK" ($(if ($detail) { $detail } else { "Finished at $end" }))
       }
       if ($remoteLine) { Report $remoteLine ("$result`: $mode, started $start, finished $end, exit code $code. $tests $detail").Trim() }
+      Health "idle, the last run ($mode) ended $result at $end"
     }
   } catch {
     Add-Content $watcherErrors ((Stamp) + "  " + $_)
