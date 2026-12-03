@@ -1,3 +1,5 @@
+Replaced by docs/STORE_LISTING.md (SPEC-056, 3 Dec 2026): the store words are kept there now. This draft from 0.6.55 is out of date and kept only for its history.
+
 # Google Play: store listing and release prep
 
 Status: draft. Items marked **DECIDE** need the parent's decision before the store form is filled in.
