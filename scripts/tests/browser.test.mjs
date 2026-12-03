@@ -5608,3 +5608,33 @@ test('SPEC-067: For grown-ups shows five tiles; each opens one short screen with
     assert.ok(r.idleClosed && r.idleRec, 'closes by itself, with a record');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// ---- 0.6.153 (Nick, 2 Dec 2026): chop trees for wood, by hand (slow) or with an axe ----
+test('Chopping trees: hold on a tree to chop it; by hand is slower than with an axe; the wood is the tree\'s own kind and counts for Captain Gusterby; the tree becomes a stump', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const T = window.gameTest.trees, C = 200000, out = {};
+      let spot = null;
+      for (let rr = 20; rr < 1500 && !spot; rr += 37) for (let a = 0; a < 24 && !spot; a++) {
+        const x = Math.floor(C + Math.cos(a / 24 * 6.283) * rr), z = Math.floor(C + Math.sin(a / 24 * 6.283) * rr);
+        let n = 0; for (let dx = -12; dx <= 12; dx++) for (let dz = -12; dz <= 12; dz++) if (T.spot(x + dx, z + dz)) n++;
+        if (n >= 4) spot = { x, z };
+      }
+      window.gameTest.setPos(spot.x + 0.5, 90, spot.z + 0.5);
+      const t0 = performance.now(); while (performance.now() - t0 < 20000 && T.near(12).length < 2) await new Promise(ok => setTimeout(ok, 300));
+      const [a, b] = T.near(12);
+      window.gameTest.setPos(a.x + 2.5, 90, a.z + 0.5); await new Promise(ok => setTimeout(ok, 300));
+      out.hand = T.chop(a.x, a.z, false);
+      window.gameTest.setPos(b.x + 2.5, 90, b.z + 0.5); await new Promise(ok => setTimeout(ok, 300));
+      out.axe = T.chop(b.x, b.z, true);
+      return out;
+    });
+    assert.ok(r.hand && r.axe, JSON.stringify(r));
+    assert.ok(r.hand.wood >= 1 && r.axe.wood >= 1, 'wood from both ' + JSON.stringify(r));
+    assert.match(r.hand.name, /^[A-Z][a-z].* wood$/, 'named for the tree ' + r.hand.name);
+    assert.ok(r.hand.secs > r.axe.secs * 2.5, 'by hand takes longer ' + r.hand.secs + ' vs ' + r.axe.secs);
+    assert.equal(r.hand.live, false); assert.equal(r.hand.eaten, true, 'a stump, growing back');
+    assert.ok(r.axe.woodAll >= r.hand.wood + r.axe.wood, 'any wood counts as wood');
+    assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+  }));

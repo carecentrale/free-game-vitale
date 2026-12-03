@@ -2,6 +2,17 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.153: Chop trees for wood (Nick's idea of 2 Dec 2026)
+- Nick: "wood matching the tree chopped" and "you can do it by hand, just takes longer like the mining"; an axe, "a great idea".
+- **Chopping**: hold a finger (or the mouse button) on a tree within reach. After a short hold (0.35 s) it is chopping, not a tap: the crack box shows at the trunk's foot as it goes. By hand it takes 6 seconds at power level 1, with an axe 1.6 (both get quicker with the Dig power, like digging). A quick tap still opens the tree's card.
+- **The tree** falls to a stump and grows back as a young tree in a day or two: it goes in the same list as the trees dragons eat (kept with the world, 500 at most). In a shared world the chopper sends `chop` (the tree's place) so every device shows the stump; the world's record keeps it as before.
+- **Wood of its own kind**: one item for each tree kind in the table, named from it ("Sugar maple wood") with its bark's colour. A young tree gives 1, a grown tree 2 to 8 (by its trunk and height). Wood builds like Wood Floor (it places a Wood Floor block). Captain Gusterby counts any wood (Wood Floor or chopped wood) for his wood chore.
+- **The axe**: a new tool (80 uses), sold by merchants for 4 gems like the pickaxe, and sometimes dropped by monsters. Drawn in the hero's hand. Chopping with it wears it; the Blacksmith's levels make it 3% faster each, like the pickaxe.
+- **Records**: new kind `tree_chopped` (the tree kind and `axe` or `hand`), and the shared-world message `chop`. Both in `docs/EVENTS.md` (Nick: "track almost everything"); no change to the privacy page (gameplay records, shared-world game things).
+- **Built without a spec** (for the PM): wood names come from the tree table (never written in code); the numbers (times, wood per tree, axe price and uses) are the builder's first guess, for the PM to tune.
+- **Tests**: browser test "Chopping trees" (by hand slower than with an axe, wood named for the tree, the tree a stump, any wood counts as wood); `chop-trees.test.mjs` (records listed, the hold before chopping, the captain's wood).
+- Checked: syntax, fast tests, the chopping and sky browser tests. Not checked: played by Nick.
+
 ## 0.6.152: Earn a sky ticket with wood, stone or dirt (Nick's report of 2 Dec 2026)
 - Nick: "How do I get wood? I can't get any."
 - **Why it happened**: the harbour chore always started with wood, and only moved on to stone and dirt once the wood was given. Wood (Wood Floor) comes only from castle floors, wooden bridges or some merchants; trees are scenery and give none. A child with no wood was stuck on the first chore.

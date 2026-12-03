@@ -228,6 +228,9 @@ Requirements come from the Google Drive folder "Adventurers of Drenerics - PM re
 - Walking aboard (0.6.145, Nick's review of 2 Dec 2026): airships are cells (`skyHull`, `skyHullAt`: three decks, stairs of half-block steps, 19 wide, at least 64 long) and the Lanternmast is a ramp stair, platform, rail gates and a gear lift (`skyMastGeo`, `skyMastPt`, `skyLiftY`), all in the rules block. They are solid through `skyBodies` (set every frame by `skyDrawShips`, which also carries a hero aboard or on a lift, even while a card is open); `hits()` and the camera check them. Only they have a half-block step-up (`skyStepUp`): never add one for land blocks. Boarding is stepping inside a hull (`skyAboardCheck`); there are no Board, Get off or Jump off buttons. The captain at the wheel has a card of questions (`skyOpenPilot`, words in `SKY_TEXT.ask4`).
 
 
+## Chopping trees (0.6.153, Nick's idea of 2 Dec 2026)
+- Hold on a tree to chop it (`chopStart`, `chopTick`, `chopDone`): by hand slow, with an axe (`GEAR.axe`) fast. A chopped tree goes in `eatenTrees` through `eatTree` (stump, then young, then back) and is sent to friends as `chop`. Wood items are `wood_<tree no>` (registered for 1 to 200, named and coloured from the tree table by `woodNames`); any wood counts for Captain Gusterby (`woodCount`, `woodTake`). Record: `tree_chopped`. Keep the marks `// ---- Chopping trees (0.6.153, Nick's idea of 2 Dec 2026) ----` and `// ---- end of chopping trees ----` (`scripts/tests/chop-trees.test.mjs`).
+
 ## The grown-up check (0.6.146, SPEC-061)
 - `grownupCheck(why)` is the one grown-up check of the whole game: the parent area (`openParentGated`), and later purchases, the Official Store and fingerprint or face, call it. Never build a second one. It answers true after the right PIN or a new PIN.
 - The way in is Settings, For grown-ups. The five-tap corner is gone. Only the return after a Google sign-in in a browser (0.6.127) opens the parent area without the PIN.
