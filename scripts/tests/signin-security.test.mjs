@@ -97,7 +97,7 @@ test('rules: 5 wrong codes rest 15 minutes; numbers are owner settings; records 
   for (const k of ['signin_trust', 'signin_tries', 'signin_rest', 'signin_code_min', 'signin_backup', 'signin_days']) assert.match(admin, new RegExp(`\\['${k}', 'signin',`));
   assert.match(block, /detail: `\$\{outcome\} web \$\{signinDevice\(\)\}`/);
   assert.match(read('docs/EVENTS.md'), /\| `parent_signin` \|/);
-  assert.match(read('www/privacy.html'), /<td>Parent sign-in security \(since 0\.6\.149\)<\/td>/);
+  assert.match(read('www/privacy.html'), /<td>Parent sign-in security \(since 0\.6\.150\)<\/td>/);
   assert.match(read('docs/migrations/README.md'), /0038_signin_security\.sql/);
 });
 
