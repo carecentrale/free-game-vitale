@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.149: A clear way up the Lanternmast (Nick's report of 2 Dec 2026)
+- Nick: "trees go through the stair way. And I am stuck, I can't get to the top."
+- **Stuck on the stair**: the platform's opening over the stair's last turn was too small. A hero stepping up the last part met the platform with their head and could not go on (the new browser test reproduced it: stuck 3 blocks below the top). The opening now covers the last 3.6 blocks of climb (was 2.8), still on the far side from the gangplank, and the step-up on airships and the mast tries the smallest step that fits first.
+- **Trees through the stair**: trees are scenery placed from the seed, and nothing kept them away from the Lanternmasts. No tree now grows within 16 blocks of a Lanternmast (mast, stair, platform, lift) or under the place where its airship moors. Trees elsewhere are unchanged.
+- **Tests**: the Sky travel browser test now walks the stair from the bottom step to the platform with the game's own walking; `sky-travel.test.mjs` checks the tree-free circle and the space under the moored airship, and the opening's head room.
+- Checked: syntax, fast tests, the Sky travel browser tests. Not checked: played by Nick.
+
 ## 0.6.148: One parent portal in five parts, on the website and in the game (SPEC-067 version 4, EPIC-4 part 2)
 - **Why**: Nick, 1 Dec 2026: "the parents portal needs a complete rehaul. There is too much in there and the page scrolls." Built on his "go ahead" to EPIC-4 on 2 Dec 2026; migration 0037 on his "do the 037 db change yes".
 - **One list**: `www/data/portal.json` holds the five parts (Home, Activity, Limits and safety, Learning, Account), the three groups of Limits and safety, the four controls on Home and every row with its name, one line and how safe each value is. The website and the game both read it, so a row has the same words in both.

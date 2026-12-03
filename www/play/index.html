@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.148 (3D)</title>
+<title>Adventurers of Drenerics v0.6.149 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -2842,14 +2842,27 @@ function skyMastGeo(s, deck, liftTop = null) {
   const side = -nz * s.out[0] + nx * s.out[1] >= 0 ? 1 : -1, liftA = Math.atan2(nx * side, -nz * side);
   const lc = [Math.cos(liftA) * SKY_LIFT_D, Math.sin(liftA) * SKY_LIFT_D];
   const y0 = liftTop === null ? 0 : skyClamp(liftTop + 1 - (s.gy + 1), 0, h - 4);
-  const plankA = Math.atan2(nz, nx), phase = plankA + Math.PI - ((h % SKY_RAMP) - 1.4) / SKY_RAMP * Math.PI * 2;   // the stair comes out on the far side from the gangplank
+  const plankA = Math.atan2(nz, nx), phase = plankA + Math.PI - ((h % SKY_RAMP) - SKY_HOLE / 2) / SKY_RAMP * Math.PI * 2;   // the stair comes out on the far side from the gangplank
   return { h, plankA, liftA, lc, phase, y0, ox: s.x + 0.5, oy: s.gy + 1, oz: s.z + 0.5, open: false };
 }
 const skyAng = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d < 0) d += Math.PI * 2; return Math.min(d, Math.PI * 2 - d); };
 const skyRampBase = (M, a) => { let t = (a - M.phase) % (Math.PI * 2); if (t < 0) t += Math.PI * 2; return t / (Math.PI * 2) * SKY_RAMP; };
 // The stair's top under or near height ly at angle a (the turn just above ly), or -1
 function skyRampTop(M, a, ly) { const b = skyRampBase(M, a), top = b + Math.max(0, Math.ceil((ly - b) / SKY_RAMP)) * SKY_RAMP; return top <= M.h + 1e-6 ? top : -1; }
-const skyHoleAt = (M, a) => { const b = skyRampBase(M, a); return b + Math.floor((M.h - b) / SKY_RAMP) * SKY_RAMP > M.h - 2.8; };
+const SKY_HOLE = 3.6;   // 0.6.149: the platform is open over the stair's last 3.6 blocks of climb, so a hero's head never meets it
+const skyHoleAt = (M, a) => { const b = skyRampBase(M, a); return b + Math.floor((M.h - b) / SKY_RAMP) * SKY_RAMP > M.h - SKY_HOLE; };
+// No trees round a Lanternmast or under its moored airship (0.6.149, Nick: "trees go through the stair way")
+function skyHarbourClear(x, z) {
+  const P = skyPlan();
+  for (const s of P.harbours || []) {
+    const mx = x + 0.5 - (s.x + 0.5), mz = z + 0.5 - (s.z + 0.5);
+    if (mx * mx + mz * mz < 16 * 16) return true;
+    if (!s.dock) continue;
+    const dx = x + 0.5 - s.dock.x, dz = z + 0.5 - s.dock.z, sn = Math.sin(s.dock.yaw), cs = Math.cos(s.dock.yaw);
+    if (Math.abs(dx * sn + dz * cs) < 54 && Math.abs(dx * cs - dz * sn) < 14) return true;
+  }
+  return false;
+}
 // The lift's floor height now (local), by the shared clock: rests 4 seconds at the bottom and the top, rises 3 blocks a second
 function skyLiftY(M, t) {
   const up = Math.max(0.5, (M.h - M.y0) / 3), T = 8 + up * 2, k = ((t / 1000) % T + T) % T;
@@ -2899,7 +2912,7 @@ var skyHero = skyHeroNew();
 var skyRide = null;        // { wait: stop } waiting at a harbour, or { j, a, b, stop, last } aboard airship j (deck spot a, b)
 var skyFloat = null;       // 'umbrella' or 'glider' while floating down
 var skyFromSky = false;    // this fall began on a sky island or an airship
-skyTreeAt = (x, z) => { const I = skyIslandCol(x, z); return I ? skyTreeSpot(I, x, z) : undefined; };
+skyTreeAt = (x, z) => { const I = skyIslandCol(x, z); return I ? skyTreeSpot(I, x, z) : skyHarbourClear(x, z) ? null : undefined; };
 // ---- end of sky travel rules ----
 // ---- Castle life and travelling merchants (0.6.77) ----
 // Worked out from each castle's plan and the seed alone. Nothing here changes the land: the stalls, wells and people in the
@@ -4613,6 +4626,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.149', title: 'A clear way up the Lanternmast', items: [
+    'Fixed: you could get stuck near the top of the Lanternmast stair. The stair now opens onto the platform with plenty of head room.',
+    'Trees no longer grow through the Lanternmast, its stair, its lift or under a moored airship.',
+  ] },
   // `web` lines show on the website's What is new page only, never in the game's Settings, which a child can read (SPEC-058:
   // nothing outside the parent area mentions rating)
   { v: '0.6.148', title: 'One parent portal in five parts', items: [
@@ -12806,7 +12823,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.148';
+const VERSION = '0.6.149';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16197,9 +16214,8 @@ function skyShipHere(x = px, y = py, z = pz) { for (let j = 0; j < skyShipObjs.l
 // One step up (half a block) onto an airship's stair or a Lanternmast's ramp; never onto the land's blocks
 function skyStepUp(x, z) {
   if (vy > 0.5 || !skyBodies.length || !skyBodiesHit(x, py, z)) return false;
-  if (hits(x, py + 0.52, z)) return false;
-  py += 0.52;
-  return true;
+  for (const up of [0.08, 0.18, 0.3, 0.52]) if (!hits(x, py + up, z)) { py += up; return true; }   // the smallest step that fits (0.6.149)
+  return false;
 }
 // Landing on an airship or a Lanternmast: rest right on its floor (between a free height and one that hits)
 function skySettle(free, hit) { for (let k = 0; k < 12; k++) { const m = (free + hit) / 2; if (hits(px, m, pz)) hit = m; else free = m; } return free; }

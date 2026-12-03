@@ -5364,6 +5364,17 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
       S.step(170);
       out.rideAfter = !!S.ride();
       out.seen = S.seen();
+      // the stair (Nick, 2 Dec 2026: "I am stuck, I can't get to the top"): walk it from the bottom step, round and up, to the platform
+      { const M3 = S.mast(0), r = 3.1;
+        g.setPos(M3.ox + Math.cos(M3.phase + 0.25) * r, M3.oy + 0.2, M3.oz + Math.sin(M3.phase + 0.25) * r); S.step(3);
+        let best = -1e9;
+        for (let k = 0; k < 2400 && best < M3.oy + M3.h - 0.05; k++) {
+          const p = window.gameProbe(), a = Math.atan2(p.pz - M3.oz, p.px - M3.ox), rr = Math.hypot(p.px - M3.ox, p.pz - M3.oz);
+          // along the stair (anticlockwise, the way it climbs), pulled back to the middle of its width
+          const tx = -Math.sin(a) + (r - rr) * Math.cos(a) * 0.8, tz = Math.cos(a) + (r - rr) * Math.sin(a) * 0.8;
+          const q = S.walk(tx, tz, 1); best = Math.max(best, q[1]);
+        }
+        out.climb = { top: +(best - M3.oy).toFixed(2), h: M3.h }; }
       // the gear lift: stand on it, and it takes you up to the platform and back down, with no button
       const M2 = S.mast(0), lx = M2.ox + Math.cos(M2.liftA) * 7.5, lz = M2.oz + Math.sin(M2.liftA) * 7.5;
       g.setPos(lx, M2.oy + M2.lift + 0.05, lz); S.step(2);
@@ -5384,6 +5395,7 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
     assert.equal(r.float, 'umbrella'); assert.equal(r.umbrellaAfter, 0, 'the umbrella is used up'); assert.equal(r.rideAfter, false);
     assert.ok(r.seen.includes('captain_asked off'), 'the question is recorded ' + JSON.stringify(r.seen));
     assert.ok(r.seen.includes('tour_boarded h0') && r.seen.includes('tour_left jump') && r.seen.includes('sky_ticket_earned first'), JSON.stringify(r.seen));
+    assert.ok(r.climb.top > r.climb.h - 0.1, 'walked up the stair to the platform ' + JSON.stringify(r.climb));
     assert.ok(r.lift.hi > r.lift.h - 0.1 && r.lift.lo < r.lift.y0 + 0.1, 'the lift went up and down ' + JSON.stringify(r.lift));
     assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
   }));

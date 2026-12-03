@@ -15,7 +15,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html'), admin = read('build/admin.html'), guide = read('www/how-to-play.html'), events = read('docs/EVENTS.md');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ CENTER, H, T, CS, initWorld, get, groundY, makeChunk, castlesIn, castleMid, encodeWorld, applyWorld, chunks, edited, setBlock,
-  SKY, SKY_LANE0, SKY_TEXT, SKY_SHIPS, SKY_ISLANDS, GLIDER_LEVELS, UMBRELLA_FALL, skyPlan, skyPlanMake, skyShipAt, skyKindAt, skyDeckFor, skyIslandBlock, skyGears,
+  skyHarbourClear, SKY_HOLE, SKY, SKY_LANE0, SKY_TEXT, SKY_SHIPS, SKY_ISLANDS, GLIDER_LEVELS, UMBRELLA_FALL, skyPlan, skyPlanMake, skyShipAt, skyKindAt, skyDeckFor, skyIslandBlock, skyGears,
   SKY_HW, SKY_Y0, SKY_NY, SKY_RAMP, SKY_STAIR_R, SKY_PLAT_R, SKY_LIFT_D, skyShipLen, skyHull, skyHullAt, skyLocal, skyWorldOf, skyInHull, skyMastGeo, skyMastPt, skyRampTop, skyHoleAt, skyLiftY, skyLiftUV,
   skyHeroFrom, skyHeroNew, skyBoardWhy, skyChestPay, skySecretStops, gliderNext, skyIslandCol, setSky: o => setSkySettings(o) })`;
 // One device: its own copy of the world code (two devices in a shared world each run their own)
@@ -446,4 +446,16 @@ test('sky travel records are kept the same way (Nick, 2 Dec 2026): all through s
   for (const k of kinds) assert.match(events, new RegExp('\\| `' + k + '` \\|'), k + ' is listed in docs/EVENTS.md');
   assert.match(world, /if \(SKY_ASK\.includes\(b\.dataset\.sky\)\) skyLogOnce\('captain_asked', b\.dataset\.sky\);/, 'a question, once a minute each');
   assert.doesNotMatch(world, /logEvent\('look_bought', 'workshop (umbrella|' \+ id\); return)/, 'gliders and umbrellas are not looks');
+});
+
+test('no trees round a Lanternmast or under its moored airship (Nick, 2 Dec 2026: trees went through the stair)', () => {
+  for (const h of PA.harbours) {
+    for (let a = 0; a < 6.28; a += 0.3) for (const r of [0, 3, 7.5, 9, 14]) assert.ok(A.skyHarbourClear(Math.floor(h.x + Math.cos(a) * r), Math.floor(h.z + Math.sin(a) * r)), h.id + ' r ' + r);
+    for (const along of [-40, 0, 40]) { const w = A.skyWorldOf({ x: h.dock.x, y: 0, z: h.dock.z, yaw: h.dock.yaw }, [0, 0, along]); assert.ok(A.skyHarbourClear(Math.floor(w[0]), Math.floor(w[2])), 'under the moored airship'); }
+    assert.ok(!A.skyHarbourClear(Math.floor(h.x + 60), Math.floor(h.z + 60)) || Math.hypot(60, 60) < 54, 'trees further away');
+  }
+  assert.match(game, /skyTreeAt = \(x, z\) => \{ const I = skyIslandCol\(x, z\); return I \? skyTreeSpot\(I, x, z\) : skyHarbourClear\(x, z\) \? null : undefined; \};/);
+});
+test('the platform is open over the stair\'s last climb, wide enough for a hero stepping up', () => {
+  assert.ok(A.SKY_HOLE >= 1.6 + 1 + 0.52 + 0.3, 'head room ' + A.SKY_HOLE);
 });
