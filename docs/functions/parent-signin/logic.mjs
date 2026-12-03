@@ -1,0 +1,69 @@
+// Sign-in with a second step, and account security for grown-ups (SPEC-068, game 0.6.150): the words and rules of the two
+// emails the server function parent-signin sends, through Resend (the mail service Nick chose on 30 Nov 2026):
+// - the emailed second-step code (6 digits, 10 minutes, once), only to a grown-up whose first step was Google;
+// - security emails, which no setting turns off: a sign-in from a new device, a safety control turned off or a limit raised.
+// They say what happened, when and on what kind of device, with one link to Account. No tracking pictures, no marketing,
+// nothing about a child. They are transactional emails (about the grown-up's own account), so they carry no unsubscribe link,
+// but they still name the sender and how to reach us.
+export const SENDER_NAME = 'Adventurers of Drenerics';
+export const FROM_ADDRESS = 'reports@send.dreneric.com';
+export const CONTACT_EMAIL = 'drenerics@gmail.com';
+export const SITE = 'https://dreneric.com';
+export const ACCOUNT_URL = SITE + '/parents#account';
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades',
+  big_trade_amount: 'A big trade is', trading_on: 'Trading', own_names: 'Typed hero names', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems',
+  together: 'Playing together', dragons: 'Dragons', power_ups: 'Power-ups' };
+const value = (k, v) => v === 'true' ? 'On' : v === 'false' ? 'Off' : v === 'on' ? 'On' : v === 'high' ? 'Stay high' : (k.endsWith('limit') && v === '0') ? 'No limit' : k.endsWith('limit') || k === 'big_trade_amount' ? v + ' gems' : v;
+
+// A 6-digit code: rand(n) gives n random bytes
+export function makeCode(rand) { const b = rand(4); return String(((b[0] << 24) >>> 0) + (b[1] << 16) + (b[2] << 8) + b[3]).slice(-6).padStart(6, '0'); }
+export const codeHashText = (u, code) => u + ':' + code;   // hashed with SHA-256, the same way as the database's signin_sha
+
+function shell(title, lines, button) {
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title></head>` +
+    `<body style="margin:0;padding:24px 12px;background:#efe2cc;font-family:'Trebuchet MS',Verdana,Arial,sans-serif;color:#4a2e14">` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" style="max-width:560px;background:#f6e3c6;border:3px solid #9a6a3c;border-radius:14px" cellpadding="0" cellspacing="0">` +
+    `<tr><td style="padding:20px 24px"><div style="font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#6b4a2b">${esc(SENDER_NAME)}</div><h1 style="font-size:22px;margin:8px 0 12px">${esc(title)}</h1>` +
+    lines.map(l => `<p style="font-size:16px;line-height:1.5;margin:0 0 10px">${esc(l)}</p>`).join('') +
+    (button ? `<p style="margin:16px 0"><a href="${esc(button.url)}" style="display:inline-block;background:#3aa83a;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:999px">${esc(button.text)}</a></p>` : '') +
+    `<p style="font-size:13px;color:#6b4a2b;margin:16px 0 0">Sent by ${esc(SENDER_NAME)} about your own parent account. Questions: ${esc(CONTACT_EMAIL)}.</p></td></tr></table></td></tr></table></body></html>`;
+  const text = [title, '', ...lines, ...(button ? ['', button.text + ': ' + button.url] : []), '', `Sent by ${SENDER_NAME} about your own parent account. Questions: ${CONTACT_EMAIL}.`].join('\n');
+  return { html, text };
+}
+const from = `${SENDER_NAME} <${FROM_ADDRESS}>`;
+const when = at => new Date(at).toLocaleString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'long', timeStyle: 'short' }) + ' (Toronto time)';
+
+export function codeEmail({ to, code, minutes = 10 }) {
+  const { html, text } = shell('Your sign-in code', [`Your second sign-in code for the parent portal is ${code}.`, `It works once, for ${minutes} minutes.`,
+    'If you did not try to sign in, someone may know your Google sign-in. You can sign out everywhere in Account.'], { text: 'Open Account', url: ACCOUNT_URL });
+  return { from, to, reply_to: CONTACT_EMAIL, subject: 'Your sign-in code: ' + code, html, text };
+}
+// one security email; q: a row of security_mail_queue
+export function securityEmail({ to, q }) {
+  const dev = q.device ? 'a ' + q.device : 'a device';
+  let title, lines;
+  if (q.what === 'new_device') {
+    title = 'A new device signed in to your parent account';
+    lines = [`Your parent account was signed in on ${dev} we had not seen before, on ${when(q.at)}.`, 'If this was you, there is nothing to do.', 'If it was not you, open Account, sign out everywhere and set up your second step again.'];
+  } else {
+    const [k, v] = String(q.detail || '').split(':');
+    title = 'A safety control was changed';
+    lines = [`${WORDS[k] || 'A control'} was changed to ${value(k, v)} on ${dev}, on ${when(q.at)}.`, 'If this was you, there is nothing to do.', 'If it was not you, open Account to undo it, and sign out everywhere.'];
+  }
+  const { html, text } = shell(title, lines, { text: 'Open Account', url: ACCOUNT_URL });
+  return { from, to, reply_to: CONTACT_EMAIL, subject: title, html, text };
+}
+// Checked before every send: our sender, a real address, no tracking pictures, no marketing words, one link (to Account)
+const PROMO = /\b(sale|discount|offer|deal|buy now|upgrade|premium|subscribe|% off|free trial|limited time|coupon|promo)\b/i;
+export function checkMail(m) {
+  const p = [];
+  if (m.from !== from) p.push('From is not ours');
+  if (!m.to || !/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(m.to)) p.push('no address');
+  if (/<img/i.test(m.html)) p.push('picture');
+  if (PROMO.test(m.subject + ' ' + m.text)) p.push('marketing words');
+  const links = [...m.html.matchAll(/href="([^"]+)"/g)].map(x => x[1]);
+  if (links.some(l => l !== ACCOUNT_URL)) p.push('a link that is not Account');
+  return p;
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.149 (3D)</title>
+<title>Adventurers of Drenerics v0.6.150 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4626,6 +4626,8 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.150', title: 'Safer sign-in for grown-ups', items: [
+    'Grown-ups: signing in to the parent portal now takes two steps, and Account shows every device that is signed in.'] },
   { v: '0.6.149', title: 'A clear way up the Lanternmast', items: [
     'Fixed: you could get stuck near the top of the Lanternmast stair. The stair now opens onto the platform with plenty of head room.',
     'Trees no longer grow through the Lanternmast, its stair, its lift or under a moored airship.',
@@ -12823,7 +12825,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.149';
+const VERSION = '0.6.150';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13103,10 +13105,14 @@ const MARKET_SETTINGS = [
   ['gate_len', 'grownup', 4, 4, 6], ['gate_tries', 'grownup', 5, 3, 20], ['gate_rest', 'grownup', 5, 1, 60], ['gate_days', 'grownup', 7, 1, 30],
   // 0.6.148 (SPEC-067): the parent portal. Minutes before For grown-ups closes by itself, lines shown before Show more, days the change history is kept
   ['portal_idle', 'portal', 2, 1, 10], ['portal_lines', 'portal', 4, 2, 20], ['portal_days', 'portal', 90, 30, 365],
+  // 0.6.150 (SPEC-068): sign-in on the website (the game keeps them only so both lists stay the same): days a device is trusted,
+  // wrong codes before a rest, minutes of rest, minutes an emailed code works, backup codes in a set, days sign-in events are kept
+  ['signin_trust', 'signin', 30, 1, 90], ['signin_tries', 'signin', 5, 3, 20], ['signin_rest', 'signin', 15, 5, 120], ['signin_code_min', 'signin', 10, 5, 30], ['signin_backup', 'signin', 10, 5, 20], ['signin_days', 'signin', 90, 30, 365],
 ];
 const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
 const GATE = { len: 4, tries: 5, rest: 5, days: 7 };
-const PORTAL_NUM = { idle: 2, lines: 4, days: 90 };   // the parent portal (SPEC-067): idle minutes, lines before Show more, days of history   // the grown-up check (SPEC-061): PIN length, wrong tries, minutes of rest, days an unlock code works
+const PORTAL_NUM = { idle: 2, lines: 4, days: 90 };
+const SIGNIN_NUM = { trust: 30, tries: 5, rest: 15, code: 10, backup: 10, days: 90 };   // sign-in on the website (SPEC-068): read by the database, kept here so the lists match   // the parent portal (SPEC-067): idle minutes, lines before Show more, days of history   // the grown-up check (SPEC-061): PIN length, wrong tries, minutes of rest, days an unlock code works
 let STORY_ON = true;   // off: no welcome, no story, no start-menu offer and no arrival cards (the hero maker lines still show)
 // A value from the server, or null when it is broken
 function marketValue(row, v) {
@@ -13143,6 +13149,7 @@ function applyMarket(v) {
     linked: v.sky_linked, secret: v.sky_secret, far: v.sky_far, top: v.sky_top, chestFirst: v.sky_chest_first, chestDay: v.sky_chest_day,
     glider: [v.sky_glider_1, v.sky_glider_2, v.sky_glider_3, v.sky_glider_4, v.sky_glider_5], goggles: v.sky_goggles, backpack: v.sky_backpack, umbrella: v.sky_umbrella, glideFall: v.sky_glide_fall,
     badges: [v.sky_badge_1, v.sky_badge_2, v.sky_badge_3, v.sky_badge_4], records: v.sky_records });
+  SIGNIN_NUM.trust = v.signin_trust; SIGNIN_NUM.tries = v.signin_tries; SIGNIN_NUM.rest = v.signin_rest; SIGNIN_NUM.code = v.signin_code_min; SIGNIN_NUM.backup = v.signin_backup; SIGNIN_NUM.days = v.signin_days;   // SPEC-068 (website only)
   PORTAL_NUM.idle = v.portal_idle; PORTAL_NUM.lines = v.portal_lines; PORTAL_NUM.days = v.portal_days;   // SPEC-067
   GATE.len = v.gate_len; GATE.tries = v.gate_tries; GATE.rest = v.gate_rest; GATE.days = v.gate_days;   // SPEC-061
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;

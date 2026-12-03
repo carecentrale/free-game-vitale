@@ -55,10 +55,16 @@ let allEvents = [];
 let selectedPid = '';
 
 function show(view) {
-  for (const v of ['signin', 'dash']) $(v).classList.toggle('hide', v !== view);
+  for (const v of ['signin', 'step2', 'dash']) $(v).classList.toggle('hide', v !== view);
 }
 
 // ---- Sign in with a one-time code emailed to the admin ----
+// Step 1 with Google (SPEC-068): back to this page, which then asks for the second step
+$('googleIn').addEventListener('click', async () => {
+  $('signinErr').textContent = '';
+  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/admin.html' } });
+  if (error) $('signinErr').textContent = 'Google sign-in is not available right now. Use your email instead.';
+});
 $('sendCode').addEventListener('click', async () => {
   const email = $('email').value.trim();
   if (!email) return;
@@ -94,6 +100,7 @@ $('deleteCloud').addEventListener('click', async () => {
 async function load() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { show('signin'); return; }
+  if (!(await step2Gate(session))) return;   // SPEC-068: the second step before any part
   show('dash');
   $('who').textContent = 'Signed in as ' + (session.user.email || 'admin');
   // The parent portal (0.6.148, SPEC-067): its own address, five parts, Owner admin for the owner only.
@@ -111,7 +118,8 @@ async function load() {
   $('treesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('badgesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Badges: the owner's account only (0.6.133, SPEC-070)   // Trees: the owner's account only (0.6.132, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
-  $('pinResetCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // PIN reset (SPEC-061): owner only, and checked by the database function
+  $('pinResetCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
+  $('signinHelpCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Sign-in help (SPEC-068): owner only, and checked by the database   // PIN reset (SPEC-061): owner only, and checked by the database function
   if (session.user.email === OWNER_EMAIL) loadPinResets().catch(() => {});
   $('startFailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // games that failed to start: owner only (0.6.144)
   if (session.user.email === OWNER_EMAIL) loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; });
@@ -932,9 +940,16 @@ const MARKET = [
   ['portal_idle', 'portal', 2, 1, 10, false, 'Minutes before For grown-ups in the game closes by itself'],
   ['portal_lines', 'portal', 4, 2, 20, false, 'Lines shown before Show more'],
   ['portal_days', 'portal', 90, 30, 365, false, 'Days the change history is kept'],
+  // 0.6.150 (SPEC-068): sign-in with a second step (owner only); the database reads them
+  ['signin_trust', 'signin', 30, 1, 90, false, 'Days "Trust this device" lasts'],
+  ['signin_tries', 'signin', 5, 3, 20, false, 'Wrong codes before a rest'],
+  ['signin_rest', 'signin', 15, 5, 120, false, 'Minutes of rest after too many wrong codes'],
+  ['signin_code_min', 'signin', 10, 5, 30, false, 'Minutes an emailed code works'],
+  ['signin_backup', 'signin', 10, 5, 20, false, 'Backup codes in a set'],
+  ['signin_days', 'signin', 90, 30, 365, false, 'Days sign-in events are kept (Recent sign-ins, Sign-in help)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -1329,7 +1344,7 @@ function showPart(id, rec = true) {
   for (const el of document.querySelectorAll('section.part')) el.classList.toggle('hide', el.dataset.part !== id);
   portalTabs();
   try { history.replaceState(null, '', '/parents#' + id); } catch (e) {}
-  if (id === 'account') loadHistory().catch(() => { $('historyBody').textContent = 'Not available right now.'; portalRec('fail', 'account'); });
+  if (id === 'account') { loadHistory().catch(() => { $('historyBody').textContent = 'Not available right now.'; portalRec('fail', 'account'); }); renderSecurity().catch(() => portalRec('fail', 'account')); }
   if (rec) portalRec('open', id);
   scrollTo(0, 0);
 }
@@ -1348,13 +1363,13 @@ function renderPortal() {
     '<div class="muted">Earning gems is never limited. A yes to a request is for that request only. Changes reach the game the next time it is online. All of these are free.</div><div id="limitsMsg" class="muted"></div>' +
     ((P.games || []).length ? '<div class="muted" style="margin-top:6px">Your games: ' + P.games.map(g => `${esc(g.name)}${g.tag ? ' <b>' + esc(g.tag) + '</b>' : ''}${g.own ? ' (friends see ' + esc(g.own) + ')' : ''}`).join(' · ') + '</div>' : '');
   renderLearnPart();
-  $('accountBody').innerHTML = `<div class="card"><b>${esc(portalRow('signin').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</span><button class="secondary" data-portalout="1">Sign out</button></div></div>` +
+  $('accountBody').innerHTML = `<div class="card"><b>${esc(portalRow('signin').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</span><button class="secondary" data-portalout="1">Sign out</button></div><div id="securityBody" style="margin-top:8px"></div></div>` +
     `<div class="card"><b>${esc(portalRow('pin').name)}</b><div class="muted">Each device has its own PIN, chosen in the game: Settings, For grown-ups. It stays on that device. Forgot it? Tap Forgot the PIN? there.</div></div>` +
     `<div class="card"><b>${esc(portalRow('delete').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">${esc(portalRow('delete').line)}</span><a href="/delete-my-data.html">Delete my data</a></div></div>`;
   portalTabs();
 }
 // How the account is protected (SPEC-068 adds the second step)
-const portalProtection = () => 'Two-step sign-in is coming soon.';
+const portalProtection = () => portalProtectionWords(s2Status);
 // ---- Learning: the levels from the cloud save; a choice here is applied by the game the next time it is online ----
 const LEARN_BANDS_WEB = ['Auto', 'Levels 1 to 20 (about ages 6 to 7)', 'Levels 21 to 40 (about ages 7 to 8)', 'Levels 41 to 60 (about ages 9 to 10)', 'Levels 61 to 80 (about ages 10 to 11)', 'Levels 81 to 100 (about ages 11 to 12)'];
 const learnRange = b => b ? [(b - 1) * 20 + 1, b * 20] : [1, 100];
@@ -1390,7 +1405,7 @@ document.addEventListener('change', e => {
   portalSafe(row, parentState.settings[k] ?? PORTAL_DEFAULTS[k], psValue(el.value)).then(ok => ok ? portalSet({ [k]: psValue(el.value) }, el.closest('#homeBody') ? 'home' : el.closest('#emailBody') ? 'activity' : 'limits') : renderActivity());
 });
 // Making things less safe (a safety control turned off, a limit raised): SPEC-068 asks for the second step here
-async function portalSafe(row, from, to) { return true; }
+let portalSafe = async (row, from, to) => true;   // SPEC-068 below replaces it with the asked-again check
 document.addEventListener('click', async e => {
   const t = e.target;
   const tab = t.closest && t.closest('#portalTabs [data-part]');
@@ -1453,21 +1468,240 @@ async function portalStart() {
   actShown = PORTAL_CFG.lines;
 }
 // ---- end of the parent portal ----
+// ---- Sign-in with a second step (0.6.150, SPEC-068) ----
+// Every grown-up account needs a second step on the website: an authenticator app (the sign-in service's own, aal2) or a
+// code we email (only when step 1 was Google: two codes to one inbox are one step). 10 backup codes, Trust this device for
+// 30 days, asked again before anything less safe, Account security (devices, sign out, recent sign-ins) and the owner's
+// Sign-in help. The rules live in the database (migration 0038) and the server function parent-signin; this page asks them.
+// Codes and keys are never kept here or in a record. The game is not changed: there the PIN (SPEC-061) is the check.
+// Note: the database still answers a sign-in that has only step 1, because the game signs in that way (behind its PIN).
+let s2 = null;                                   // { status, mode: 'choose'|'app'|'email'|'backup'|'setup-app'|'setup-email'|'codes'|'again', ... }
+const S2_MARK_KEY = 'drenerics.deviceMark';
+const signinDevice = () => portalDevice();
+function deviceMark() {
+  let m = null;
+  try { m = localStorage.getItem(S2_MARK_KEY); } catch (e) {}
+  if (!/^[0-9a-f]{32}$/.test(m || '')) { m = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(S2_MARK_KEY, m); } catch (e) {} }
+  return m;
+}
+// parent_signin records (for Insights' chart): the outcome and the kind of device only
+function signRec(outcome) { try { sb.from('game_events').insert({ kind: 'parent_signin', version: 'web', detail: `${outcome} web ${signinDevice()}` }).then(() => {}, () => {}); } catch (e) {} }
+let s2Status = null;
+async function step2Status() { const { data, error } = await sb.rpc('step2_status'); if (error) throw error; s2Status = data; return data; }
+const portalProtectionWords = st => !st ? '' : st.method === 'app' ? 'Two-step sign-in is on: an authenticator app.' : st.method === 'email' ? 'Two-step sign-in is on: a code we email you.' : 'Two-step sign-in is not set up yet.';
+// Called by load(): true when this sign-in may open the portal
+async function step2Gate(session) {
+  let st;
+  try { st = await step2Status(); } catch (e) { show('step2'); $('step2Body').innerHTML = '<div class="err">The sign-in check is not available right now. Please try again in a minute.</div><button data-s2="retry">Try again</button>'; return false; }
+  const sid = (() => { try { return JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id; } catch (e) { return ''; } })();
+  try { if (sessionStorage.getItem('drenerics.step1') !== sid) { sessionStorage.setItem('drenerics.step1', sid); const how = st.step1_email ? 'step 1 email' : 'step 1 google'; sb.rpc('signin_note', { p_outcome: how, p_device: signinDevice() }); signRec(how); } } catch (e) {}
+  if (st.done) return true;
+  if (st.method) { const { data: ok } = await sb.rpc('device_check', { p_mark: deviceMark(), p_device: signinDevice() }); if (ok) { signRec('signed in'); s2Status.done = true; return true; } }
+  s2 = { status: st, mode: !st.method ? 'choose' : st.method === 'app' ? 'app' : 'email', trust: true, msg: '' };
+  show('step2'); drawStep2();
+  return false;
+}
+const s2Btn = (act, label, sec) => `<button data-s2="${act}"${sec ? ' class="secondary"' : ''}>${label}</button>`;
+const s2Code = (id, ph = '6 numbers') => `<input id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="${ph}" style="max-width:200px;font-size:20px;letter-spacing:3px">`;
+const s2Trust = () => `<label class="muted" style="display:block;margin-top:8px"><input type="checkbox" id="s2trust"${s2.trust ? ' checked' : ''}> Trust this device for ${(s2.status && s2.status.trust_days) || 30} days</label>`;
+function drawStep2() {
+  const st = s2.status, rest = st.rest_until && Date.parse(st.rest_until) > Date.now();
+  let h = s2.mode === 'again' ? '<h2 style="margin:0 0 6px">Please confirm it is you</h2><div class="muted">This makes things less safe, so we ask for your second step again.</div>' : '<h2 style="margin:0 0 6px">Second step</h2>';
+  if (rest) h += '<div style="margin:10px 0">Too many tries. Please try again a little later.</div>';
+  else if (s2.mode === 'choose') {
+    h += '<div style="margin:8px 0">Choose your second step. You use it each time you sign in on a new device.</div>' +
+      `<div class="card"><b>Authenticator app</b> <span class="muted">(the stronger of the two)</span><div class="muted">Google Authenticator, Microsoft Authenticator, or one you already use.</div><div style="margin-top:8px">${s2Btn('setup-app', 'Set up the app')}</div></div>` +
+      (st.step1_email ? '<div class="muted">You already used your email for step 1, so step 2 is the app.</div>'
+        : `<div class="card"><b>Code sent to my email</b><div class="muted">We email you a second 6-digit code each time.</div><div style="margin-top:8px">${s2Btn('setup-email', 'Use an emailed code', true)}</div></div>`);
+  } else if (s2.mode === 'setup-app') {
+    h += '<ol style="padding-left:20px"><li>Get an authenticator app (Google Authenticator, Microsoft Authenticator, or one you already use).</li><li>Scan this picture with the app, or type the key shown under it.</li><li>Type the 6 numbers the app shows, then Turn on 2-step sign-in.</li></ol>' +
+      (s2.qr ? `<div style="background:#fff;display:inline-block;padding:8px;border-radius:8px"><img alt="QR code for your authenticator app" src="${s2.qr}" width="180" height="180"></div><div class="muted" style="margin:6px 0">Key: <code style="user-select:all">${esc(s2.secret)}</code></div>` : '<div class="muted">Getting the picture...</div>') +
+      `<div class="row">${s2Code('s2code')}${s2Btn('verify-setup-app', 'Turn on 2-step sign-in')}</div>` + s2Trust() +
+      (st.step1_email ? '' : `<div style="margin-top:8px"><a href="#" data-s2="setup-email">No authenticator app? Use an emailed code</a></div>`);
+  } else if (s2.mode === 'app' || (s2.mode === 'again' && st.method === 'app')) {
+    h += `<div style="margin:8px 0">Type the 6 numbers from your authenticator app.</div><div class="row">${s2Code('s2code')}${s2Btn('verify-app', 'Continue')}</div>` + (s2.mode === 'again' ? '' : s2Trust()) +
+      `<div class="row" style="margin-top:10px">${s2Btn('backup', 'Use a backup code', true)}${s2Btn('lost', 'I lost my phone', true)}</div>`;
+  } else if (s2.mode === 'email' || s2.mode === 'setup-email' || (s2.mode === 'again' && st.method === 'email')) {
+    h += `<div style="margin:8px 0">We email a 6-digit code to your sign-in address. It works once, for 10 minutes.</div><div class="row">${s2Btn('send-email', s2.sent ? 'Send a new code' : 'Email me a code', !!s2.sent)}</div>` +
+      (s2.sent ? `<div class="row" style="margin-top:8px">${s2Code('s2code')}${s2Btn('verify-email', 'Continue')}</div>` : '') + (s2.mode === 'again' ? '' : s2Trust()) +
+      (s2.mode === 'setup-email' ? '' : `<div class="row" style="margin-top:10px">${s2Btn('backup', 'Use a backup code', true)}</div>`);
+  } else if (s2.mode === 'backup') {
+    h += `<div style="margin:8px 0">Type one of your backup codes. Each works once.</div><div class="row">${s2Code('s2code', 'Backup code')}${s2Btn('verify-backup', 'Continue')}</div>` + s2Trust() +
+      `<div style="margin-top:8px">${s2Btn('back', 'Back', true)}</div>`;
+  } else if (s2.mode === 'lost') {
+    h += `<div style="margin:8px 0">No phone and no backup codes? Write to <b>${esc(SUPPORT_EMAIL_WEB)}</b> from your sign-in address. After a check, we reset your second step and you set it up again.</div>${s2Btn('back', 'Back', true)}`;
+  } else if (s2.mode === 'codes') {
+    h += '<div style="margin:8px 0"><b>Your backup codes.</b> Save or print them now: they are shown once. Each works once in place of your second step.</div>' +
+      `<pre id="s2codes" style="font-size:18px;line-height:1.6;background:#fff;padding:10px;border-radius:8px;user-select:all">${(s2.codes || []).map(esc).join('\n')}</pre>` +
+      `<div class="row">${s2Btn('print', 'Print', true)}${s2Btn('copy', 'Copy', true)}${s2Btn('codes-done', 'I saved them')}</div>`;
+  }
+  if (s2.mode !== 'again' && s2.mode !== 'codes') h += `<div style="margin-top:12px">${s2Btn('signout', 'Sign out', true)}</div>`;
+  else if (s2.mode === 'again') h += `<div style="margin-top:12px">${s2Btn('cancel', 'Cancel', true)}</div>`;
+  $('step2Body').innerHTML = h + `<div id="s2msg" class="muted" style="margin-top:8px">${esc(s2.msg || '')}</div>`;
+}
+const SUPPORT_EMAIL_WEB = 'support@send.dreneric.com';
+async function s2SetupApp() {
+  s2.mode = 'setup-app'; s2.qr = null; drawStep2(); signRec('set-up started'); sb.rpc('signin_note', { p_outcome: 'set-up started', p_device: signinDevice() });
+  const { data: f } = await sb.auth.mfa.listFactors();
+  for (const x of (f && f.all) || []) if (x.factor_type === 'totp' && x.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: x.id });
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Drenerics parent portal ' + Date.now() });
+  if (error) { s2.msg = 'The app set-up is not available right now: ' + error.message; return drawStep2(); }
+  Object.assign(s2, { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret }); drawStep2();
+}
+async function s2Wrong(kind) {
+  if (kind === 'app') { const { data } = await sb.rpc('signin_app_wrong', { p_device: signinDevice() }); if (data) { s2.status.rest_until = data; signRec('rested'); } }
+  signRec('wrong code');
+  s2.msg = 'That code did not work. Please check it and try again.'; drawStep2();
+}
+async function s2Passed(how, setup) {
+  signRec('step 2 ' + how); if (s2.trust && s2.mode !== 'again') signRec('device trusted');
+  if (setup) { signRec('set-up finished'); const { data } = await sb.rpc('backup_codes_make'); s2.codes = data || []; s2.mode = 'codes'; return drawStep2(); }
+  if (s2.resolve) { const r = s2.resolve; s2 = null; $('step2').classList.add('hide'); $('dash').classList.remove('hide'); return r(true); }
+  s2 = null; load();
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-s2]');
+  if (!t || !s2 && t.dataset.s2 !== 'retry') return;
+  e.preventDefault();
+  const a = t.dataset.s2, code = () => (($('s2code') || {}).value || '').replace(/\s/g, ''), trust = () => !!($('s2trust') && $('s2trust').checked);
+  if ($('s2trust')) s2.trust = trust();
+  s2 && (s2.msg = '');
+  if (a === 'retry') return load();
+  if (a === 'signout') { s2 = null; await sb.auth.signOut(); return show('signin'); }
+  if (a === 'cancel') { const r = s2.resolve; s2 = null; $('step2').classList.add('hide'); $('dash').classList.remove('hide'); return r && r(false); }
+  if (a === 'setup-app') return s2SetupApp();
+  if (a === 'setup-email') { s2.mode = 'setup-email'; s2.sent = false; return drawStep2(); }
+  if (a === 'backup') { s2.prev = s2.mode; s2.mode = 'backup'; return drawStep2(); }
+  if (a === 'lost') { s2.prev = s2.mode; s2.mode = 'lost'; return drawStep2(); }
+  if (a === 'back') { s2.mode = s2.prev || 'choose'; return drawStep2(); }
+  if (a === 'print') { const w = open('', '_blank'); if (w) { w.document.write('<pre style="font-size:20px">Adventurers of Drenerics: backup codes\n\n' + (s2.codes || []).join('\n') + '</pre>'); w.print(); } return; }
+  if (a === 'copy') { try { await navigator.clipboard.writeText((s2.codes || []).join('\n')); s2.msg = 'Copied.'; } catch (x) {} return drawStep2(); }
+  if (a === 'codes-done') { const r = s2.resolve; s2 = null; if (r) { $('step2').classList.add('hide'); $('dash').classList.remove('hide'); return r(true); } return load(); }
+  if (a === 'verify-setup-app' || a === 'verify-app') {
+    let fid = s2.factorId;
+    if (!fid) { const { data: f } = await sb.auth.mfa.listFactors(); const v = ((f && f.totp) || []).find(x => x.status === 'verified'); fid = v && v.id; }
+    if (!fid) { s2.msg = 'No authenticator app is set up on this account.'; return drawStep2(); }
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: fid, code: code() });
+    if (error) return s2Wrong('app');
+    await sb.auth.refreshSession();
+    const { data: ok } = await sb.rpc('step2_app_done', { p_device: signinDevice(), p_trust: s2.mode !== 'again' && s2.trust, p_mark: deviceMark(), p_setup: a === 'verify-setup-app' });
+    if (!ok) { s2.msg = 'Please try again.'; return drawStep2(); }
+    return s2Passed('app', a === 'verify-setup-app');
+  }
+  if (a === 'send-email') {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(SUPABASE_URL + '/functions/v1/parent-signin', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token }, body: '{"action":"send"}' }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : { error: 'mail' };
+    if (r && r.ok) { s2.sent = true; s2.msg = 'Sent. Check your email.'; }
+    else s2.msg = { same_inbox: 'You already used your email for step 1, so step 2 is the app.', rest: 'Too many tries. Please try again a little later.', wait: 'A code was sent less than a minute ago. Please check your email.' }[j.error] || 'We could not send the email. Use your app or a backup code.';
+    return drawStep2();
+  }
+  if (a === 'verify-email' || a === 'verify-backup') {
+    const fn = a === 'verify-email' ? 'step2_email_check' : 'backup_code_use';
+    const args = { p_code: code(), p_device: signinDevice(), p_trust: s2.mode !== 'again' && s2.trust, p_mark: deviceMark() };
+    if (a === 'verify-email') args.p_setup = s2.mode === 'setup-email';
+    const { data } = await sb.rpc(fn, args);
+    if (data === 'ok') return s2Passed(a === 'verify-email' ? 'email' : 'backup', a === 'verify-email' && s2.mode === 'setup-email');
+    if (data === 'rest') { s2.status.rest_until = new Date(Date.now() + 15 * 60e3).toISOString(); signRec('rested'); return drawStep2(); }
+    if (data === 'old') { s2.msg = 'That code is too old or was used. Ask for a new one.'; return drawStep2(); }
+    if (data === 'same_inbox') { s2.msg = 'You already used your email for step 1, so step 2 is the app.'; return drawStep2(); }
+    return s2Wrong(a === 'verify-email' ? 'email' : 'backup');
+  }
+});
+// Asked again: before anything less safe on the website (a safety control off, a limit raised, an Undo of a safer change,
+// Delete my data, changing the second step, new backup codes). Making things safer never asks.
+function askAgain() {
+  return new Promise(async res => {
+    let st; try { st = await step2Status(); } catch (e) { return res(false); }
+    if (!st.method) return res(true);   // no second step yet (it is set up at the next sign-in)
+    s2 = { status: st, mode: 'again', trust: false, resolve: res, msg: '' };
+    $('dash').classList.add('hide'); $('step2').classList.remove('hide'); drawStep2();
+  });
+}
+portalSafe = async (row, from, to) => !portalLessSafe(row, from, to) || await askAgain();
+// ---- Account: Sign-in and security ----
+let signinRows = [], signinShown = 0;
+async function renderSecurity() {
+  const el = $('securityBody'); if (!el) return;
+  let st = s2Status; try { st = await step2Status(); } catch (e) {}
+  const { data: devs } = await sb.from('parent_devices').select('id,kind,first_at,last_at,trusted_until,session_id').order('last_at', { ascending: false });
+  const { data: ev } = await sb.from('parent_signin_events').select('at,device,outcome').order('at', { ascending: false }).limit(200);
+  signinRows = ev || []; if (!signinShown) signinShown = PORTAL_CFG.lines;
+  const now = Date.now();
+  el.innerHTML = `<div class="muted">${esc(portalProtectionWords(st))}${st && st.method ? ` Backup codes left: ${st.backup_left}.` : ''}</div>` +
+    `<div class="row" style="margin:8px 0">${st && st.method ? '<button class="secondary" data-sec="codes">Make new backup codes</button><button class="secondary" data-sec="restep">Change the second step</button>' : ''}</div>` +
+    '<b>Devices signed in</b>' + ((devs || []).length ? '<table><tr><th>Device</th><th>Last use</th><th>Trusted</th><th></th></tr>' + devs.map(d => `<tr><td>${esc(d.kind)}</td><td>${new Date(d.last_at).toLocaleString()}</td><td>${d.trusted_until && Date.parse(d.trusted_until) > now ? 'until ' + new Date(d.trusted_until).toLocaleDateString() : 'No'}</td>` +
+      `<td>${d.session_id ? `<button class="secondary" data-sec="out:${d.id}">Sign out</button>` : ''}${d.trusted_until && Date.parse(d.trusted_until) > now ? ` <button class="secondary" data-sec="forget:${d.id}">Forget this device</button>` : ''}</td></tr>`).join('') + '</table>' : '<div class="muted">None yet.</div>') +
+    '<div class="row" style="margin:8px 0"><button class="secondary" data-sec="everywhere">Sign out everywhere</button><button class="secondary" data-sec="forgetall">Forget all devices</button></div>' +
+    '<b>Recent sign-ins</b>' + (signinRows.length ? '<table><tr><th>When</th><th>Device</th><th>What happened</th></tr>' + signinRows.slice(0, signinShown).map(r => `<tr><td>${new Date(r.at).toLocaleString()}</td><td>${esc(r.device || '')}</td><td>${esc(r.outcome)}</td></tr>`).join('') + '</table>' +
+      (signinRows.length > signinShown ? '<button class="secondary" data-sec="more">Show more</button>' : '') : '<div class="muted">None yet.</div>');
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-sec]'); if (!t) return;
+  const [a, id] = t.dataset.sec.split(':');
+  if (a === 'more') { signinShown += 20; return renderSecurity(); }
+  if (a === 'forget') { await sb.rpc('device_forget', { p_id: Number(id) }); signRec('device forgotten'); return renderSecurity(); }
+  if (a === 'forgetall') { await sb.rpc('device_forget', { p_id: null }); signRec('device forgotten'); return renderSecurity(); }
+  if (a === 'out') { await sb.rpc('device_sign_out', { p_id: Number(id) }); return renderSecurity(); }
+  if (a === 'everywhere') { if (!confirm('Sign out on every device, this one too?')) return; await sb.rpc('signin_everywhere_out'); signRec('signed out everywhere'); await sb.auth.signOut({ scope: 'global' }); return show('signin'); }
+  if (a === 'codes') { if (!(await askAgain())) return; const { data } = await sb.rpc('backup_codes_make'); s2 = { status: s2Status, mode: 'codes', codes: data || [], resolve: () => renderSecurity() }; $('dash').classList.add('hide'); $('step2').classList.remove('hide'); return drawStep2(); }
+  if (a === 'restep') { if (!(await askAgain())) return; await sb.rpc('step2_restart'); s2 = { status: { ...s2Status, method: null }, mode: 'choose', trust: true, resolve: () => renderSecurity() }; $('dash').classList.add('hide'); $('step2').classList.remove('hide'); return drawStep2(); }
+});
+// Delete my data asks again first
+document.addEventListener('click', async e => {
+  const a = e.target.closest && e.target.closest('a[href="/delete-my-data.html"]');
+  if (!a || !a.closest('#accountBody')) return;
+  e.preventDefault();
+  if (await askAgain()) location.href = '/delete-my-data.html';
+}, true);
+// ---- the owner's Sign-in help (Owner admin) ----
+let helpEmail = '';
+document.addEventListener('click', async e => {
+  const t = e.target;
+  if (t.id === 'helpLook') {
+    helpEmail = $('helpEmail').value.trim();
+    const { data, error } = await sb.rpc('signin_help', { p_email: helpEmail });
+    if (error || !data) { $('helpOut').textContent = 'Not available: only the owner\'s account can look up.'; return; }
+    if (!data.found) { $('helpOut').textContent = 'No account with that email.'; return; }
+    $('helpOut').innerHTML = `<div>Second step: <b>${esc(data.method || 'not set up')}</b>${data.app ? ' (an app is set up)' : ''}. Backup codes left: ${data.backup_left}.</div>` +
+      '<b>Devices</b>' + (data.devices.length ? '<table>' + data.devices.map(d => `<tr><td>${esc(d.kind)}</td><td>last ${new Date(d.last_at).toLocaleString()}</td><td>${d.trusted_until ? 'trusted until ' + new Date(d.trusted_until).toLocaleDateString() : ''}</td></tr>`).join('') + '</table>' : ' none') +
+      '<br><b>Sign-ins, last 90 days</b>' + (data.events.length ? '<table>' + data.events.slice(0, 50).map(r => `<tr><td>${new Date(r.at).toLocaleString()}</td><td>${esc(r.device || '')}</td><td>${esc(r.outcome)}</td></tr>`).join('') + '</table>' : ' none') +
+      '<div class="row" style="margin-top:8px"><button class="secondary" id="helpReset">Reset the second step</button><button class="secondary" id="helpOutAll">Sign out everywhere</button></div>';
+  }
+  if (t.id === 'helpReset' || t.id === 'helpOutAll') {
+    const what = t.id === 'helpReset' ? 'reset the second step' : 'sign out everywhere';
+    if (!confirm('For ' + helpEmail + ': ' + what + '?')) return;
+    const { data } = await sb.rpc('signin_help_act', { p_email: helpEmail, p_what: what });
+    $('helpOut').insertAdjacentHTML('beforeend', `<div class="muted">${data ? 'Done: ' + esc(what) + '.' : 'Not done.'}</div>`);
+    if (data && what === 'reset the second step') signRec('reset by support');
+  }
+});
+// ---- end of sign-in with a second step ----
 </script>
 </head>
 <body>
 <h1>Adventurers of Drenerics: parent portal</h1>
 <div class="sub">For parents and guardians. Each grown-up sees only their own family's settings and games.</div>
 
+<div id="step2" class="card hide"><div id="step2Body"></div></div>
 <div id="signin" class="card hide">
+  <!-- Step 1 (0.6.150, SPEC-068; Nick's "a login/signup for parents, voluntarily", 2 Dec 2026): one card to sign in or to
+       make a free parent account. An account is optional: the game plays fully without one. -->
+  <h2 style="margin:0 0 6px">Sign in, or make a free parent account</h2>
+  <div class="muted" style="margin-bottom:10px">An account is optional. Your child can play without one, and the controls in the game's For grown-ups work on that device.
+    With an account you can change the controls from any phone or computer, keep a game safe in the cloud, answer your child's requests and get reports.
+    Only grown-ups make accounts. We never ask anything about your child.</div>
+  <div class="row"><button id="googleIn" class="secondary" style="background:#fff;color:#222;border:1px solid var(--line)">Continue with Google</button></div>
+  <div class="muted" style="margin:10px 0 6px">Or with your email. No password: we email you a 6-digit code. New here? The code makes your account.</div>
   <div class="row">
     <input id="email" type="email" placeholder="Your email" autocomplete="email" style="max-width:320px">
-    <button id="sendCode">Send sign-in code</button>
+    <button id="sendCode">Email me a code</button>
   </div>
   <div id="codeRow" class="row hide" style="margin-top:10px">
     <input id="code" inputmode="numeric" placeholder="6-digit code" style="max-width:200px">
-    <button id="verifyCode">Sign in</button>
+    <button id="verifyCode">Continue</button>
   </div>
+  <div class="muted" style="margin-top:10px">After this first step you set up a second step (an authenticator app or a second emailed code), so only you can open your account. By making an account you agree to the <a href="/terms.html">terms</a> and the <a href="/privacy.html">privacy policy</a>.</div>
   <div id="signinMsg" class="muted" style="margin-top:8px"></div>
   <div id="signinErr" class="err"></div>
 </div>
@@ -1741,6 +1975,13 @@ async function portalStart() {
     <b>Trees (owner only)</b>
     <div class="muted">The real trees of the forests, the taiga, the grassland and the cold edge (SPEC-063). Kinds, heights and trunk widths come from the tree table (www/data/trees.csv) and never change here. Running games pick up a change within 5 minutes and draw the land again. Changes are listed with who, when and Undo in "Market prices", under the log of changes, and marked on its chart. These are owner settings only: nothing about any player.</div>
     <div id="treesParts"></div>
+  </div>
+
+  <div class="card hide" id="signinHelpCard">
+    <b>Sign-in help (owner only)</b>
+    <div class="muted">Type the email a grown-up wrote from to see their sign-ins of the last 90 days, their second step and their trusted devices (never a code). Reset the second step only after a check that the email really is theirs. Every look-up and reset is logged.</div>
+    <div class="row" style="margin-top:8px"><input id="helpEmail" type="email" placeholder="The grown-up's email" style="max-width:280px"><button id="helpLook">Look up</button></div>
+    <div id="helpOut" class="muted" style="margin-top:8px"></div>
   </div>
 
   <div class="card hide" id="pinResetCard">

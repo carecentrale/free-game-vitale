@@ -1,0 +1,108 @@
+// Sign-in with a second step, and account security for grown-ups (0.6.150, SPEC-068).
+// Run:  node --test scripts/tests/signin-security.test.mjs
+// The database rules were checked live in a rolled-back transaction (docs/migrations/README.md, row 40); here: the page,
+// the server function's words and checks, and the migration's rules as written.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as L from '../../docs/functions/parent-signin/logic.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const admin = read('www/admin.html'), sql = read('docs/migrations/0038_signin_security.sql'), fn = read('docs/functions/parent-signin/index.ts');
+const block = admin.slice(admin.indexOf('// ---- Sign-in with a second step (0.6.150, SPEC-068) ----'), admin.indexOf('// ---- end of sign-in with a second step ----'));
+
+test('done when 1: no part opens after step 1 alone; an emailed code is never step 2 after an emailed step 1', () => {
+  assert.ok(block.length > 1000);
+  assert.match(admin, /if \(!\(await step2Gate\(session\)\)\) return;   \/\/ SPEC-068: the second step before any part\n  show\('dash'\);/);
+  assert.match(block, /if \(st\.done\) return true;/);
+  assert.match(block, /st\.step1_email \? '<div class="muted">You already used your email for step 1, so step 2 is the app\.<\/div>'/);
+  assert.match(sql, /if public\.step1_by_email\(\) then return 'same_inbox'; end if;/);
+  assert.match(fn, /if \(amr\.some\(\(m: string\) => \['otp', 'magiclink', 'email\/signup', 'email_change'\]\.includes\(m\)\)\) return json\(\{ error: 'same_inbox' \}, 403\);/);
+  // the sign-in card: optional account, Google or an emailed code (Nick, 2 Dec 2026: "a login/signup for parents, voluntarily")
+  assert.match(admin, /<h2 style="margin:0 0 6px">Sign in, or make a free parent account<\/h2>/);
+  assert.match(admin, /An account is optional\. Your child can play without one/);
+  assert.match(admin, /<button id="googleIn"[^>]*>Continue with Google<\/button>/);
+});
+
+test('done when 2: set-up shows a QR code and a key; turned on only after a right code; 10 backup codes, each once', () => {
+  assert.match(block, /sb\.auth\.mfa\.enroll\(\{ factorType: 'totp'/);
+  assert.match(block, /<img alt="QR code for your authenticator app" src="\$\{s2\.qr\}"/);
+  assert.match(block, /Key: <code style="user-select:all">\$\{esc\(s2\.secret\)\}<\/code>/);
+  assert.match(block, /sb\.auth\.mfa\.challengeAndVerify\(\{ factorId: fid, code: code\(\) \}\)/);
+  assert.match(sql, /if coalesce\(auth\.jwt\(\) ->> 'aal', ''\) <> 'aal2' then return false; end if;/, 'the app step needs the sign-in service\'s aal2');
+  assert.match(sql, /for n in 1\.\.public\.signin_num\('signin_backup', 10\) loop/);
+  assert.match(sql, /if u is null or not public\.step2_ok\(\) then return null; end if;/, 'backup codes only after the second step');
+  assert.match(sql, /update public\.parent_backup_codes set used_at = now\(\) where id = b;/);
+  assert.match(sql, /code_hash text not null check \(code_hash ~ '\^\[0-9a-f\]\{64\}\$'\)/, 'kept as hashes');
+});
+
+test('done when 3: Trust this device for 30 days; Forget makes it ask again', () => {
+  assert.match(block, /Trust this device for \$\{\(s2\.status && s2\.status\.trust_days\) \|\| 30\} days/);
+  assert.match(block, /trust: true/);
+  assert.match(sql, /select \* into d from public\.parent_devices where user_id = u and mark_hash = public\.signin_sha\(p_mark\) and trusted_until > now\(\);/);
+  assert.match(sql, /update public\.parent_devices set trusted_until = null where user_id = auth\.uid\(\) and \(p_id is null or id = p_id\);/);
+  assert.match(sql, /mark_hash text not null unique/, 'only a hash of the device mark');
+});
+
+test('done when 4: turning a safety control off asks for step 2; turning it on does not', () => {
+  assert.match(block, /portalSafe = async \(row, from, to\) => !portalLessSafe\(row, from, to\) \|\| await askAgain\(\);/);
+  // the website's rule: playing together on is less safe; off is safer
+  const lessSafe = new Function(admin.slice(admin.indexOf('function portalLessSafe'), admin.indexOf('const onOff')) + '\nreturn portalLessSafe;')();
+  const list = JSON.parse(read('www/data/portal.json'));
+  const row = id => list.rows.find(r => r.id === id);
+  assert.equal(lessSafe(row('together'), 'off', 'on'), true); assert.equal(lessSafe(row('together'), 'on', 'off'), false);
+  assert.equal(lessSafe(row('day_limit'), 100, 0), true); assert.equal(lessSafe(row('trading'), false, true), true);
+  assert.match(block, /if \(await askAgain\(\)\) location\.href = '\/delete-my-data\.html';/);
+  assert.match(block, /if \(a === 'codes'\) \{ if \(!\(await askAgain\(\)\)\) return;/); assert.match(block, /if \(a === 'restep'\) \{ if \(!\(await askAgain\(\)\)\) return;/);
+});
+
+test('done when 5: security emails for a new device and a safety control turned off; no setting turns them off', () => {
+  assert.match(sql, /insert into public\.security_mail_queue \(user_id, what, device\) values \(u, 'new_device', dev\);/);
+  assert.match(sql, /create trigger security_mail_trigger after insert on public\.parent_changes/);
+  assert.match(sql, /select cron\.schedule\('parent-signin', '\*\/5 \* \* \* \*'/);
+  const q = { what: 'safety_off', detail: 'together:on', device: 'tablet', at: Date.UTC(2026, 11, 2, 20) };
+  const m = L.securityEmail({ to: 'grown-up@example.com', q });
+  assert.deepEqual(L.checkMail(m), []);
+  assert.equal(m.subject, 'A safety control was changed');
+  assert.match(m.text, /Playing together was changed to On on a tablet/);
+  const n = L.securityEmail({ to: 'grown-up@example.com', q: { what: 'new_device', device: 'phone', at: Date.now() } });
+  assert.deepEqual(L.checkMail(n), []); assert.match(n.text, /signed in on a phone we had not seen before/);
+  for (const mail of [m, n]) { assert.doesNotMatch(mail.html, /<img/i); assert.deepEqual([...mail.html.matchAll(/href="([^"]+)"/g)].map(x => x[1]), [L.ACCOUNT_URL]); }
+  for (const mail of [m, n]) assert.ok(!mail.headers && !/unsubscribe/i.test(mail.html + mail.text), 'security emails cannot be turned off');
+  // the emailed code: 6 digits, its hash only is kept
+  const c = L.makeCode(n => crypto.getRandomValues(new Uint8Array(n)));
+  assert.match(c, /^\d{6}$/);
+  assert.deepEqual(L.checkMail(L.codeEmail({ to: 'a@example.com', code: c })), []);
+  assert.match(fn, /code_hash: await sha\(codeHashText\(user\.id, code\)\)/);
+  assert.match(sql, /c\.code_hash <> public\.signin_sha\(u::text \|\| ':' \|\| coalesce\(p_code, ''\)\)/, 'the same hash as the server function');
+  assert.match(block, /We could not send the email\. Use your app or a backup code\./);
+});
+
+test('done when 6: the owner\'s Sign-in help shows events with outcomes and no codes, and Reset the second step makes them set up again', () => {
+  assert.match(admin, /<b>Sign-in help \(owner only\)<\/b>/);
+  assert.match(admin, /\$\('signinHelpCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\);/);
+  assert.equal(admin.indexOf('id="signinHelpCard"') > admin.indexOf('<section id="partOwner"'), true, 'in Owner admin');
+  assert.match(sql, /create or replace function public\.signin_help\(p_email text\) returns jsonb[\s\S]*?if coalesce\(auth\.jwt\(\) ->> 'email', ''\) <> 'yammay@gmail\.com' then return null; end if;\n  insert into public\.signin_lookups \(what\) values \('look-up'\);/);
+  assert.match(sql, /delete from auth\.mfa_factors where user_id = u;\n    delete from public\.parent_step2 where user_id = u;/);
+  assert.doesNotMatch(sql.slice(sql.indexOf('function public.signin_help('), sql.indexOf('function public.signin_help_act')), /code_hash|mark_hash/, 'no codes in Sign-in help');
+});
+
+test('rules: 5 wrong codes rest 15 minutes; numbers are owner settings; records hold the outcome only; listed and explained', () => {
+  assert.match(sql, /if r\.wrong >= public\.signin_num\('signin_tries', 5\) then/);
+  assert.match(sql, /until = now\(\) \+ make_interval\(mins => public\.signin_num\('signin_rest', 15\)\)/);
+  assert.match(block, /Too many tries\. Please try again a little later\./);
+  for (const k of ['signin_trust', 'signin_tries', 'signin_rest', 'signin_code_min', 'signin_backup', 'signin_days']) assert.match(admin, new RegExp(`\\['${k}', 'signin',`));
+  assert.match(block, /detail: `\$\{outcome\} web \$\{signinDevice\(\)\}`/);
+  assert.match(read('docs/EVENTS.md'), /\| `parent_signin` \|/);
+  assert.match(read('www/privacy.html'), /<td>Parent sign-in security \(since 0\.6\.149\)<\/td>/);
+  assert.match(read('docs/migrations/README.md'), /0038_signin_security\.sql/);
+});
+
+test('done when 7: the guide and the release notes', () => {
+  const guide = read('www/how-to-play.html');
+  assert.ok(guide.includes('Signing in at dreneric.com/parents takes two steps. First sign in with Google or a code we email you.'));
+  assert.match(read('build/prototype-3d-v7.html'), /'Grown-ups: signing in to the parent portal now takes two steps, and Account shows every device that is signed in\.'/);
+});
