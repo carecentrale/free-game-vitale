@@ -181,6 +181,11 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - Keep the marks `// ---- Collection books (0.6.135, SPEC-065) ----` and `// ---- end of collection books ----`, and `// ---- Tap a tree (0.6.134, SPEC-064) ----` and `// ---- end of tap a tree ----`. Tree facts are on by default since 0.6.139 (`tree_facts` 1, Nick's "in by default"); migration 0032 is applied.
 - Names come from the lore (0.6.139, the Lore Keeper's SUP-005): the book is the Ringbook, the tree badges Leafspotter, Barkreader, Ringreader and Keeper of Years, the leaf hat the Greenbrim. New names for things a child sees come from the Lore Keeper's supplements, not from the builder.
 
+## Real bushes and stumps (0.6.154)
+- The bush table is `www/data/bushes.csv` (made by the builder from Canadian plant guides, a source on every row). The game reads it after the tree table (`loadBushTable`); never write a bush's name, size or colour in code.
+- A bush grows on the old bush's scenery spots in the Forest, Taiga, Grassland and Cold edge only (`bushSpot`, from the seed and the table); it is a tree-like object with `bush: true` in the chunk's `treeList`, drawn by `drawBushParts`, never solid and never chopped. Stumps in those lands are in the chunk's `stumpList`; a stump knows its tree (`was`) when it is a chopped or eaten real tree.
+- The Ringbook has two books, `trees` and `bushes` (a switch at the top); the bush badge set is `bushes` (`bush_b1` to `bush_b4`). Bush facts are kind `bush_N` in the same pool (migration 0039) with the tree facts' switch. Every plant fact must pass "noeat" (never suggests eating any part of a plant), and no card says it either (`scripts/tests/bushes.test.mjs`). Keep the marks `// ---- Real bushes (0.6.154, ...) ----` and `// ---- end of real bushes ----`.
+
 ## Frame rate record (0.6.139)
 - `frame_rate` (a gameplay record) is sent after 1 minute of play, then every 5 minutes, from the 2-second samples of `perfTick`. It holds numbers and game words only: never a device model, screen size or anything that tells devices apart (`scripts/tests/frame-rate.test.mjs`). Keep the marks `// ---- Frame rate record (0.6.139) ----` and `// ---- end of frame rate record ----`.
 

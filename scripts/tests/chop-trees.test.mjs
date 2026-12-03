@@ -18,7 +18,7 @@ test('the chopping block is marked and recorded the same way as everything else'
 test('a short tap still opens the card; holding chops; by hand is slower than with an axe', () => {
   assert.match(block, /const CHOP_HAND = 6, CHOP_AXE = 1\.6, CHOP_HOLD = 0\.35;/);
   assert.match(block, /if \(chopping\.s < CHOP_HOLD\) return;\n  pendingTree = null;/);
-  assert.match(game, /if \(pendingTree\) chopStart\(pendingTree\);/);
+  assert.match(game, /if \(pendingTree && !pendingTree\.bush && !pendingTree\.stump\) chopStart\(pendingTree\);/);
   assert.match(game, /pendingTree = null; chopping = null;/, 'letting go stops chopping');
 });
 test('the tree grows back (the dragons\' list) and the wood is the tree\'s own kind; any wood counts for the captain', () => {

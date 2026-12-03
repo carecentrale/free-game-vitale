@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.153 (3D)</title>
+<title>Adventurers of Drenerics v0.6.154 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4708,6 +4708,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.154', title: 'Bushes and stumps to find', items: [
+    'Eighteen kinds of real Canadian bushes now grow in the forest, the taiga, the grassland and the cold edge: hazel, wild rose, Labrador tea, blueberries and more, each at its real size.',
+    'Tap a bush to see its name, its size and what to look for, like its flowers or berries. Most bushes will have a fun fact too.',
+    'The Ringbook has a Bushes side, with its own badges.',
+    'Tap a stump to see which tree it was.',
+  ] },
   { v: '0.6.153', title: 'Chop trees for wood', items: [
     'Hold your finger (or the mouse button) on a tree to chop it. By hand it takes a while; with an axe it is much faster.',
     'Each tree gives its own wood, like Sugar maple wood or White pine wood. Build with it, or bring it to Captain Gusterby.',
@@ -7129,7 +7135,7 @@ canvas.addEventListener('pointerdown', e => {
   // A press on a snowy spruce, rock spire, frozen pool, ice slab, ice crystal, elk or snowman: a tap opens its card (0.6.137).
   // With a tree on the same line, the nearer one is tapped.
   pendingTree = treeTapAt(e.clientX, e.clientY);
-  if (pendingTree) chopStart(pendingTree);   // held, it chops (0.6.153); a tap opens the card (chopTick lets go of a snow thing's tap)
+  if (pendingTree && !pendingTree.bush && !pendingTree.stump) chopStart(pendingTree);   // held, a tree is chopped (0.6.153; never a bush or a stump, 0.6.154); a tap opens the card (chopTick lets go of a snow thing's tap)
   pendingSnow = snowTapAt(e.clientX, e.clientY);
   if (pendingTree && pendingSnow) { if (tapDist.snow < tapDist.tree) pendingTree = null; else pendingSnow = null; }
   if (pendingTree || pendingSnow) return;
@@ -13025,7 +13031,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.153';
+const VERSION = '0.6.154';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15874,10 +15880,11 @@ function treeCardLines(t) {
 var treeFound = null;   // the tree book's answer when a tree card opens (SPEC-065): { line } or null
 var bushFound = null;   // the same for a bush (0.6.154)
 // Bushes and stumps (0.6.154). The words a child reads; the card never says to eat or taste any part of a plant.
-const BUSH_CARD_TEXT = { tall: 'This one is about {h} metres tall', full: 'Full-grown: up to {m} metres tall and {w} metres wide', look: 'Look for: {b}', credit: 'Sizes from Canadian plant guides. The words are our own.' };
-const STUMP_TEXT = { was: 'Stump of a {name}', old: 'An old stump', eaten: 'A dragon tasted its rings. A young {name} will grow here.', rings: 'Count its rings: each ring is one year of the tree\'s life.' };
+const BUSH_CARD_TEXT = { tall: 'This one is about {h} tall', full: 'Full-grown: up to {m} tall and {w} wide', metre: '{n} metre', metres: '{n} metres', look: 'Look for: {b}', credit: 'Sizes from Canadian plant guides. The words are our own.' };
+const STUMP_TEXT = { was: 'Stump of a {name}', old: 'An old stump', regrow: 'A young {name} will grow here again.', rings: 'Count its rings: each ring is one year of the tree\'s life.' };
 function bushCardLines(t) {
-  const k = t.kind, r1 = v => Math.round(v * 10) / 10, out = [fillText(BUSH_CARD_TEXT.tall, { h: r1(t.h / TREE.mpb) }), fillText(BUSH_CARD_TEXT.full, { m: k.full, w: k.wide })];
+  const k = t.kind, r1 = v => Math.round(v * 10) / 10, m = v => fillText(v === 1 ? BUSH_CARD_TEXT.metre : BUSH_CARD_TEXT.metres, { n: v });
+  const out = [fillText(BUSH_CARD_TEXT.tall, { h: m(r1(t.h / TREE.mpb)) }), fillText(BUSH_CARD_TEXT.full, { m: m(k.full), w: m(k.wide) })];
   if (k.berry) out.push(fillText(BUSH_CARD_TEXT.look, { b: k.berry.charAt(0).toLowerCase() + k.berry.slice(1) }));
   return out;
 }
@@ -15915,7 +15922,7 @@ function openTreeCard(t) {
   const found = t.stump ? null : t.bush ? (bushFound ? bushFound(t) : null) : treeFound ? treeFound(t) : null;
   const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
   const name = t.stump ? (t.was ? fillText(STUMP_TEXT.was, { name: t.was.kind.name }) : STUMP_TEXT.old) : cap(t.kind.name);
-  const lines = t.stump ? [t.was ? fillText(STUMP_TEXT.eaten, { name: t.was.kind.name }) : STUMP_TEXT.rings] : t.bush ? bushCardLines(t) : treeCardLines(t);
+  const lines = t.stump ? [t.was ? fillText(STUMP_TEXT.regrow, { name: t.was.kind.name }) : STUMP_TEXT.rings] : t.bush ? bushCardLines(t) : treeCardLines(t);
   birdCard = { kind, tree: t.stump ? null : t.kind.no, id: f ? f.id : null, band: factBand(), text: f ? f.text : '', at: performance.now() };
   birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button>' + (found && found.line ? `<div class="tcFound">${esc(found.line)}</div>` : '') +
     '<canvas width="192" height="192"></canvas><div class="bcName">' + esc(name) + '</div>' +

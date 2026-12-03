@@ -123,10 +123,10 @@ test('the admin page has the owner\'s card: every fact with its status and reaso
 
 test('the pages say it: privacy page (Anthropic, nothing about a child), terms (text written by AI), guide and release notes', () => {
   const privacy = read('www/privacy.html'), terms = read('www/terms.html'), guide = read('www/how-to-play.html'), notes = read('www/release-notes.html');
-  assert.match(privacy, /Anthropic/); assert.match(privacy, /Bird and tree facts/);
+  assert.match(privacy, /Anthropic/); assert.match(privacy, /Bird, tree and bush facts/);
   assert.match(terms, /Text written by AI/);
   assert.match(guide, /Tap a bird to find out a fun fact about it! Tap again for a new one: there is always more to learn\. If a fact looks wrong, tap the little flag and a grown-up will check it\./);
-  assert.match(guide, /The fun facts about birds and trees are written by AI on our server and checked by a second AI before any child sees them\. Nothing about your child is sent to the AI\. Children can flag a fact that looks wrong\./);
+  assert.match(guide, /The fun facts about birds, trees and bushes are written by AI on our server and checked by a second AI before any child sees them\. Nothing about your child is sent to the AI\. Children can flag a fact that looks wrong\./);
   assert.match(notes, /Tap a bird to learn a fun fact about it, with new facts all the time!/);
   assert.match(read('docs/EVENTS.md'), /`animal_fact`/); assert.match(read('docs/EVENTS.md'), /`bird_facts`/);
 });
@@ -199,6 +199,7 @@ test('trees: kinds from the tree table, the row given to the writer, and the che
   const good = ['Maple leaves turn red.', 'Maple leaves can turn bright red.', 'In autumn, red maple leaves turn a bright red.', 'In autumn, the leaves of the red maple turn bright red.', 'In autumn, red maple leaves turn brilliant scarlet before they fall.'];
   const yes = '{"true":true,"safe":true,"simple":true,"limits":true,"new":true,"same":true}';
   assert.equal(judge(good, yes, TREE_CHECKS).ok, false, 'no answer to "numbers": rejected');
-  assert.equal(judge(good, yes.replace('}', ',"numbers":true}'), TREE_CHECKS).ok, true);
+  assert.equal(judge(good, yes.replace('}', ',"numbers":true}'), TREE_CHECKS).ok, false, 'no answer to "noeat" (0.6.154): rejected');
+  assert.equal(judge(good, yes.replace('}', ',"numbers":true,"noeat":true}'), TREE_CHECKS).ok, true);
   setTreeKinds({});
 });

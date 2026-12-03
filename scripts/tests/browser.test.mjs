@@ -5132,8 +5132,8 @@ test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge 
     assert.equal(r.gems2, r.gems1); assert.equal(r.gems3, r.gems1, 'never twice');
     assert.equal(r.gems4 - r.gems3, 800, 'a lowered threshold pays the 4th badge once');
     assert.equal(r.gems5, r.gems4);
-    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'castle', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076)
-    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'castle', 'sky']);
+    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076); bushes since 0.6.154
+    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'sky']);
     assert.equal(r.star, '1 right answer. 25 gems.');
     assert.doesNotMatch(r.trader, /Not open yet/, 'trading is on to start');
     // trading switched off by a parent
@@ -5673,7 +5673,7 @@ test('0.6.154: real bushes grow where the old bushes grew in the four Canadian h
     assert.ok(r.seen.rbush > 20, 'real bushes near the start: ' + r.seen.rbush); assert.equal(r.seen.oldInHome, 0, 'no old bush left in a Canadian home'); assert.ok(r.seen.kinds >= 3);
     for (const c of r.cards) {
       assert.equal(c.kind, 'bush_' + c.no); assert.equal(c.book, 'bushes'); assert.equal(c.credit, true); assert.equal(c.pic, true);
-      assert.match(c.text, /Full-grown: up to [\d.]+ metres tall and [\d.]+ metres wide/);
+      assert.match(c.text, /Full-grown: up to [\d.]+ metres? tall and [\d.]+ metres? wide/); assert.doesNotMatch(c.text, /\b1 metres/, 'one metre, not one metres');
       assert.doesNotMatch(c.text, /\beat|edible|taste|tasty|yummy|food for you|undefined|null|NaN/i, c.no + ': never suggests eating, no broken words');
     }
     assert.deepEqual(r.lines1, ['This one is about 3 metres tall', 'Full-grown: up to 3 metres tall and 2.5 metres wide', 'Look for: green nuts in leafy husks']);
@@ -5681,7 +5681,7 @@ test('0.6.154: real bushes grow where the old bushes grew in the four Canadian h
     assert.equal(r.view.b, 'bushes'); assert.deepEqual(r.tabs.slice(0, 1), ['All']); assert.equal(r.tabs.length, 5);
     assert.match(r.bookText, /The Ringbook: bushes I have found/); assert.match(r.bookText, /Bush finder 1/);
     assert.equal(r.switched, true); assert.equal(r.view2.b, 'trees');
-    assert.equal(r.stumpWas.kind, 'stump'); assert.match(r.stumpWas.text, /Stump of a red maple/); assert.match(r.stumpWas.text, /A dragon tasted its rings\. A young red maple will grow here\./);
+    assert.equal(r.stumpWas.kind, 'stump'); assert.match(r.stumpWas.text, /Stump of a red maple/); assert.match(r.stumpWas.text, /A young red maple will grow here again\./); assert.doesNotMatch(r.stumpWas.text, /dragon/i, 'a chopped tree leaves the same stump');
     assert.equal(r.stumpWas.book, ''); assert.equal(r.stumpWas.fact, '');
     assert.match(r.stumpOld.text, /An old stump/); assert.match(r.stumpOld.text, /each ring is one year/);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
