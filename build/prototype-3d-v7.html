@@ -919,7 +919,7 @@ function treeLook(x, z) {
 // are solid. Tree sizes come from Natural Resources Canada fact sheets; the words in the game are our own.
 const TREE_CREDIT = 'Tree sizes come from Natural Resources Canada (tidcf.nrcan.gc.ca). The words are our own.';
 // The owner's Trees card (market_settings rows tree_*): scale, ages, autumn colour, how many trees, how often each kind
-const TREE = { facts: true, mpb: 1, young: 30, grown: 55, full: 15, autumn: 15, dens: { Forest: 1, Taiga: 1, Grassland: 0.3, 'Cold edge': 0.2 }, often: { Common: 70, Uncommon: 25, Rare: 5 }, book: [10, 25, 50, 100] };
+const TREE = { facts: true, mpb: 1, young: 30, grown: 55, full: 15, autumn: 15, dens: { Forest: 1, Taiga: 1, Grassland: 0.3, 'Cold edge': 0.2 }, often: { Common: 70, Uncommon: 25, Rare: 5 }, book: [10, 25, 50, 100], bbook: [5, 10, 15, 18] };
 const TREE_AGES = { young: [0.25, 0.5], grown: [0.5, 0.8], full: [0.8, 1] };   // share of the full-grown height for each age
 // Shape families. trunk: usual trunk width as a share of the height (when the table has none); top: where a bird can
 // sit, as a share of the height; crown: half the crown's width as a share of the height; low: where the crown starts.
@@ -935,10 +935,76 @@ const TREE_FAMILIES = {
   larch:   { trunk: 0.02,  top: 1,    crown: 0.14, low: 0.2,  bark: 0x7a4a34, leaf: 0x8fc25a },
   droop:   { trunk: 0.025, top: 1,    crown: 0.2,  low: 0.08, bark: 0x5a4030, leaf: 0x2f6538 },
   yew:     { trunk: 0.1,   top: 0.9,  crown: 0.65, low: 0,    bark: 0x6a3a2a, leaf: 0x2f5e30 },
+  // bushes (0.6.154): their real width is in the bush table; crown here is only a fallback
+  bround:  { trunk: 0.04,  top: 0.95, crown: 0.5,  low: 0,    bark: 0x6a4a34, leaf: 0x4f8f3f },
+  bclump:  { trunk: 0.03,  top: 0.95, crown: 0.4,  low: 0.2,  bark: 0x7a4a34, leaf: 0x4c8a3c },
+  bmat:    { trunk: 0.05,  top: 1,    crown: 1.5,  low: 0,    bark: 0x6a4a34, leaf: 0x3f7a36 },
+  bprickly:{ trunk: 0.03,  top: 0.95, crown: 0.5,  low: 0.1,  bark: 0x8a5a3a, leaf: 0x4f8f3f },
 };
 // The table's shape family words, by their first word
 const TREE_FAMILY_WORDS = { round: 'round', small: 'small', tall: 'narrow', pine: 'pine', spire: 'spire', cedar: 'cedar', vase: 'vase', larch: 'larch', drooping: 'droop', yew: 'yew' };
 let treeTable = null;          // the kinds, once www/data/trees.csv is read; until then the old trees are drawn
+// ---- Real bushes (0.6.154, Nick's "build it" of 2 Dec 2026: the bush requirement for the Canadian lands) ----
+// The bush table is www/data/bushes.csv (made by the builder from Canadian plant guides, each row with its source). A bush
+// grows where the old bush grew (the same scenery spots, so every world keeps its places), but only in the Forest, Taiga,
+// Grassland and the Cold edge; its kind and size come from the seed and the table. Walk-through scenery drawn in code with
+// the trees, never a block. A bush's name, size or colour is never written in code: the table holds them.
+const BUSH_FAMILY_WORDS = { round: 'bround', upright: 'bclump', low: 'bmat', prickly: 'bprickly' };
+let bushTable = null, bushHomes = [];
+const bushCache = new Map();
+function bushTableFrom(text) {
+  const rows = csvRows(String(text || ''));
+  if (rows.length < 2) return null;
+  const head = rows[0].map(h => h.trim().toLowerCase()), col = w => head.findIndex(h => h.startsWith(w));
+  const C = { no: col('no'), name: col('bush'), full: col('full-grown height'), wide: col('width'), fam: col('shape'), leaf: col('leaf'), autumn: col('autumn'), berry: col('berries'), home: col('home'), often: col('how often'), secret: col('secret') };
+  if ([C.no, C.name, C.full, C.fam, C.home].some(i => i < 0)) return null;
+  const num = s => { const n = parseFloat(String(s || '').replace(/[^0-9.]/g, ' ').trim().split(/\s+/)[0]); return Number.isFinite(n) && n > 0 ? n : null; };
+  const out = [];
+  for (const r of rows.slice(1)) {
+    const at = i => i >= 0 ? String(r[i] || '').trim() : '';
+    const no = parseInt(r[C.no], 10), full = num(r[C.full]), name = at(C.name);
+    if (!Number.isInteger(no) || !full || !name) continue;
+    const homes = at(C.home).split(/;|,/).map(h => h.trim()).filter(Boolean);
+    out.push({ no, name, full, wide: num(at(C.wide)) || full, bush: true, fam: BUSH_FAMILY_WORDS[at(C.fam).toLowerCase().split(/[\s(]/)[0]] || 'bround',
+      leaf: at(C.leaf), autumn: at(C.autumn), berry: at(C.berry), home: homes[0] || 'Forest', homes: homes.length ? homes : ['Forest'],
+      often: /^rare/i.test(at(C.often)) ? 'Rare' : /^uncommon/i.test(at(C.often)) ? 'Uncommon' : 'Common', secret: /^yes/i.test(at(C.secret)) });
+  }
+  return out.length ? out : null;
+}
+// The bush kinds of a home, each with its chance (the same Common, Uncommon and Rare shares as the trees)
+const bushKindPick = new Map();
+function bushKindsOf(home) {
+  if (bushKindPick.has(home)) return bushKindPick.get(home);
+  const kinds = (bushTable || []).filter(k => k.homes.includes(home)), classes = ['Common', 'Uncommon', 'Rare'].filter(c => kinds.some(k => k.often === c));
+  const total = classes.reduce((a, c) => a + Math.max(0, TREE.often[c]), 0) || 1;
+  let acc = 0;
+  const list = kinds.map(k => { acc += Math.max(0, TREE.often[k.often]) / total / kinds.filter(o => o.often === k.often).length; return [acc, k]; });
+  bushKindPick.set(home, list);
+  return list;
+}
+// A bush of a kind at a share (0..1) of its full size, at the world's scale
+function bushSized(kind, share) {
+  const h = Math.max(0.3, kind.full * TREE.mpb * share), wide = Math.max(0.5, kind.wide * TREE.mpb * share);
+  return { kind, age: 'grown', h, w: Math.max(0.04, h * 0.04), wide, solid: false, two: false, fam: kind.fam, top: (TREE_FAMILIES[kind.fam] || TREE_FAMILIES.bround).top, bush: true };
+}
+// The bush standing on (x, gy, z) in a Canadian home, from the seed and the table only, or null. Cached.
+function bushSpot(x, gy, z) {
+  if (!bushTable) return null;
+  const key = x * 1000003 + z;
+  if (bushCache.has(key)) return bushCache.get(key);
+  if (bushCache.size > 30000) bushCache.clear();
+  let b = null;
+  const home = treeHomeAt(x, z), list = home ? bushKindsOf(home) : [];
+  if (list.length) {
+    const kind = (list.find(([a]) => hash3(x, 113, z, seed + 7131) * list[list.length - 1][0] < a) || list[list.length - 1])[1];
+    b = bushSized(kind, 0.6 + hash3(x, 117, z, seed + 7133) * 0.4);
+    b.x = x; b.z = z; b.gy = gy; b.home = home; b.cells = [];
+    b.autumn = !!kind.autumn && hash3(x, 119, z, seed + 7137) * 100 < TREE.autumn;
+  }
+  bushCache.set(key, b);
+  return b;
+}
+// ---- end of real bushes ----
 let treeHomes = [];            // the places in the table, in its order ('Forest', 'Taiga', ...): the tree book's tabs
 const treeCache = new Map();   // column -> its tree (from the seed and the settings only) or null
 // Comma-separated values with quotes (the table's own format)
@@ -1011,13 +1077,14 @@ function setTreeSettings(v) {
   const next = { facts: v.tree_facts === 1, mpb: n('tree_mpb', 1), young: n('tree_young', 30), grown: n('tree_grown', 55), full: n('tree_full', 15), autumn: n('tree_autumn', 15),
     dens: { Forest: n('tree_forest', 1), Taiga: n('tree_taiga', 1), Grassland: n('tree_grass', 0.3), 'Cold edge': n('tree_cold', 0.2) },
     often: { Common: n('tree_common', 70), Uncommon: n('tree_uncommon', 25), Rare: n('tree_rare', 5) },
-    book: [n('tree_b1', 10), n('tree_b2', 25), n('tree_b3', 50), n('tree_b4', 100)] };
+    book: [n('tree_b1', 10), n('tree_b2', 25), n('tree_b3', 50), n('tree_b4', 100)], bbook: [n('bush_b1', 5), n('bush_b2', 10), n('bush_b3', 15), n('bush_b4', 18)] };
   if (!(next.young + next.grown + next.full > 0)) { next.young = 30; next.grown = 55; next.full = 15; }
   if (!(next.often.Common + next.often.Uncommon + next.often.Rare > 0)) next.often = { Common: 70, Uncommon: 25, Rare: 5 };
   for (let i = 1; i < 4; i++) if (next.book[i] <= next.book[i - 1]) next.book = [10, 25, 50, 100];
+  for (let i = 1; i < 4; i++) if (next.bbook[i] <= next.bbook[i - 1]) next.bbook = [5, 10, 15, 18];
   const was = JSON.stringify(TREE);
   Object.assign(TREE, next);
-  if (JSON.stringify(TREE) !== was) { treeCache.clear(); treeKindPick.clear(); if (treeTable) viewReset = true; }
+  if (JSON.stringify(TREE) !== was) { treeCache.clear(); treeKindPick.clear(); bushCache.clear(); bushKindPick.clear(); if (treeTable || bushTable) viewReset = true; }
 }
 // Where trees of each home grow. The cold edge is the band of taiga and snow either side of their border.
 const COLD_EDGE_T = 0.175, COLD_EDGE_BAND = 0.06;
@@ -1148,7 +1215,7 @@ function decorAt(x, y, z) {
     const rt = treeSpot(x, z);
     if (rt && rt.gy === y) {
       const look = eatenTrees.size ? treeLook(x, z) : 0;
-      return look === 1 ? { kind: 'stump', pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 } : { kind: 'rtree', t: look === 2 ? treeYoung(rt) : rt, pick: 0, rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
+      return look === 1 ? { kind: 'stump', was: rt, pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 } : { kind: 'rtree', t: look === 2 ? treeYoung(rt) : rt, pick: 0, rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
     }
   }
   const bi = biomeIndexAt(x, z);
@@ -1164,6 +1231,7 @@ function decorAt(x, y, z) {
     acc += shares[kind];
     if (r < acc) {
       if (treeTable && (kind === 'pine' || (kind === 'common' && BIOMES[bi].name === 'forest'))) return null;   // the forest's and taiga's old trees: real trees now
+      if (kind === 'bush' && bushTable) { const b = bushSpot(x, y, z); if (b) return { kind: 'rbush', t: b, pick: 0, rot: 0 }; }   // real bushes (0.6.154)
       const look = (kind === 'common' || kind === 'pine' || kind === 'palm') && eatenTrees.size ? treeLook(x, z) : 0;   // eaten by a dragon (0.6.81)
       return { kind: look === 1 ? 'stump' : look === 2 ? 'bush' : kind, pick: hash3(x, y, z, seed + 37), rot: hash3(x, y, z, seed + 41) * Math.PI * 2 };
     }
@@ -3267,6 +3335,7 @@ const BADGE_SET_TEXT = {
   trader: { name: "Trader's collection", what: 'toys', names: ['Little Trader', 'Traveller', 'Explorer', 'Master Collector'] },
   trees: { name: 'Ringbook', what: 'kinds of tree', names: ['Leafspotter', 'Barkreader', 'Ringreader', 'Keeper of Years'],   // names and lines: the Lore Keeper's SUP-005 (1 Dec 2026)
     cheer: ['{n} kinds! You\'re a Leafspotter. A birch leaf for your hat!', '{n} kinds! You\'re a Barkreader. An oak leaf for your hat!', '{n} kinds! The Ringreaders say you\'re one of them now!', 'All {n}! The dragons call you a Keeper of Years.'] },
+  bushes: { name: 'Bush finder', what: 'kinds of bush' },   // working name (0.6.154): the level names wait for the Lore Keeper
   castle: { name: 'Castle restorer', what: 'Castle projects you helped finish' },
   sky: { name: 'Sky explorer', what: 'sky islands visited', names: ['Cloud hopper', 'Island hopper', 'Sky wanderer', 'Sky explorer'] },   // 0.6.140 (SPEC-076)
 };
@@ -3277,6 +3346,7 @@ const BADGE_SETS = [
   { id: 'mirelo', levels: () => TEACH_BADGES, count: () => (mir && mir.teach ? mir.teach.right : 0), floor: () => (mir && mir.teach ? mir.teach.badges : 0), open: () => teachOn || !!(mir && mir.teach && mir.teach.right) },
   { id: 'trader', levels: () => TOY_BADGES.map(([k]) => k), count: () => toysGot.size, open: () => !(parentCfg && parentCfg.trading_on === false) },
   { id: 'trees', levels: () => TREE.book, count: () => treeBookCount(), open: () => !!treeTable, items: () => LEAF_TOPPERS.slice(1).map(l => l[0]) },
+  { id: 'bushes', levels: () => TREE.bbook, count: () => bookCount('bushes'), open: () => !!bushTable },   // 0.6.154
   { id: 'castle', counter: true, count: () => restoreBadge, open: () => true },
   { id: 'sky', levels: () => SKY.badges, count: () => skyHero.visited.length, open: () => true, extra: () => fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }) },   // islands visited; sky charts on the same row
 ];
@@ -3354,7 +3424,7 @@ function badgesHtml() {
     const next = lv < L.length ? fillText(BADGE_TEXT.progress, { n, t: L[lv], what: T.what, name: badgeName(s, lv), gems: badgeGems(s, lv) }) : BADGE_TEXT.all;
     return `<div class="pbadges" data-bset="${s.id}"><div class="pbtitle">${esc(T.name)}: ${Math.min(lv, L.length)} of ${L.length}</div>` +
       `<div class="pbrow">` + L.map((t, i) => `<div class="pb${i < lv ? '' : ' off'}" role="button" data-bstar="${s.id}:${i}" style="cursor:pointer">${badgeStar(i < lv)}${esc(String(t))}</div>`).join('') + `</div>` +
-      `<div class="pbnext">${esc(why || next)}</div>` + (s.extra ? `<div class="pbnext">${esc(s.extra())}</div>` : '') + (s.id === 'trees' && treeTable ? `<button class="bookBtn" data-book="1" style="margin-top:6px;min-height:56px;width:100%;border:0;border-radius:999px;background:#3aa83a;color:#fff;font-weight:800;font-size:16px;cursor:pointer">${esc(BADGE_TEXT.book)}</button>` : '') + `</div>`;
+      `<div class="pbnext">${esc(why || next)}</div>` + (s.extra ? `<div class="pbnext">${esc(s.extra())}</div>` : '') + ((s.id === 'trees' && treeTable) || (s.id === 'bushes' && bushTable) ? `<button class="bookBtn" data-book="${s.id}" style="margin-top:6px;min-height:56px;width:100%;border:0;border-radius:999px;background:#3aa83a;color:#fff;font-weight:800;font-size:16px;cursor:pointer">${esc(BADGE_TEXT.book)}</button>` : '') + `</div>`;
   });
   return `<div class="pname">${esc(BADGE_TEXT.title)}</div>` + (badgeTip ? `<div id="badgeTip" class="pbnext" style="margin:0 0 8px;font-weight:700">${esc(badgeTip)}</div>` : '') + rows.join('') +
     `<button id="badgesBack">${esc(BADGE_TEXT.back)}</button>`;
@@ -3703,6 +3773,7 @@ function buildChunkMeshes(cx, cz) {
   let decorCount = 0;
   const treeCells = [];          // real trees: [tree, x, y, z] (0.6.132)
   const snowCells = [];          // snow lands things a tap can open (0.6.137): [kind, world x, surface y, world z]
+  const stumpCells = [];         // stumps in the Canadian lands a tap can open (0.6.154)
   for (let y = 0; y < H; y++) for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
     const i = cellIndex(lx, y, lz);
     const t = data[i];
@@ -3712,7 +3783,7 @@ function buildChunkMeshes(cx, cz) {
     if ((decorReady || treeTable) && (t === T.GRASS || t === T.SAND || t === T.SNOW) && y + 1 < H && data[cellIndex(lx, y + 1, lz)] === T.AIR) {
       const d = decorAt(x, y, z);
       if (d && d.t) { treeCells.push([d.t, lx, y + 1, lz]); decorCount++; }   // a real tree (0.6.132): drawn in code, one mesh a chunk
-      else if (d && decorReady && addDecor(decorBins, d, lx, y + 1, lz)) { decorCount++; if (t === T.SNOW && SNOW_THINGS[d.kind]) snowCells.push([d.kind, x, y, z]); }
+      else if (d && decorReady && addDecor(decorBins, d, lx, y + 1, lz)) { decorCount++; if (t === T.SNOW && SNOW_THINGS[d.kind]) snowCells.push([d.kind, x, y, z]); if (d.kind === 'stump' && treeTable && treeHomeAt(x, z)) stumpCells.push({ stump: true, was: d.was || null, x, z, gy: y, h: 1, w: 0.8, fam: 'round' }); }
     }
     // Inside the chunk the six neighbours are read straight from the data; the edges use the general lookup
     const inside = lx > 0 && lx < CS - 1 && lz > 0 && lz < CS - 1 && y > 0 && y < H - 1;
@@ -3762,7 +3833,7 @@ function buildChunkMeshes(cx, cz) {
   if (decor.children.length) worldGroup.add(decor);
   const trees = treeCells.length ? realTreesMesh(treeCells) : null;   // 0.6.132 (SPEC-063)
   if (trees) { trees.position.set(ox, 0, oz); trees.updateMatrixWorld(true); trees.userData.trees = true; worldGroup.add(trees); }
-  return { cx, cz, list, count, decor, decorCount, trees, treeList: treeCells.map(c => c[0]), snowList: snowCells };
+  return { cx, cz, list, count, decor, decorCount, trees, treeList: treeCells.map(c => c[0]), snowList: snowCells, stumpList: stumpCells };
 }
 function dropChunk(k) {
   const c = chunkMeshes.get(k);
@@ -5376,7 +5447,7 @@ powersEl.addEventListener('click', e => {
   if (e.target.closest('#badgesBack')) { powersView = 'powers'; sfx('tap'); return renderPowers(); }
   const st = e.target.closest('[data-bstar]');
   if (st) { const [id, i] = st.dataset.bstar.split(':'); badgeTip = badgeStarLine(badgeSetOf(id), +i); sfx('tap'); return renderPowers(); }
-  if (e.target.closest('[data-book]')) { togglePowers(false); if (openTreeBook) openTreeBook(); }
+  const bk = e.target.closest('[data-book]'); if (bk) { togglePowers(false); if (openTreeBook) openTreeBook(bk.dataset.book); }
 });
 // A tap outside the panel closes it; it is used up here, so it does not dig, build or fight
 addEventListener('pointerdown', e => {
@@ -5966,6 +6037,7 @@ function treeLeafHex(t, shade = 1) {
 // The parts of a tree, by its shape family: [shape, 'bark' or 'leaf', x, y, z, width, height, depth, lean, sway, shade].
 // Heights in blocks from the ground; h is the tree's height and w its trunk width.
 function drawTreeParts(t) {
+  if (t.bush) return drawBushParts(t);
   const h = t.h, w = Math.max(0.12, t.w), f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, cw = h * f.crown * 2, s = Math.min(0.6, 0.15 + h * 0.012);
   const trunk = up => ['trunk', 'bark', 0, 0, 0, w, h * up, w, 0, 0, 1];
   // Broadleaf trees (0.6.138, Nick's review: "a lollipop"): a trunk that forks into branches low down, and a crown of many
@@ -6020,6 +6092,45 @@ function drawTreeParts(t) {
     default: return broadleaf(0.24, 0.57, cw, h * 0.68, 12);
   }
 }
+// A bush's parts (0.6.154), by its shape family, in the same form as a tree's; 'dot' parts are its berries or flowers.
+// W is the bush's real width and h its height, from the table at the world's scale. Every part comes from its place.
+function bushDotHex(k) {
+  if (k._dot !== undefined) return k._dot;
+  const parts = String(k.berry || '').split(',').map(p => p.trim().toLowerCase()).filter(Boolean);
+  const p = parts.find(q => /berr|hip|cone|nut|catkin/.test(q)) || parts.find(q => /flower/.test(q)) || '';
+  const c = p ? treeColour(p.replace(/berries|berry|rose hips|hips|cones|cone-like|berry-like|nuts|catkins|flowers|small|in leafy husks/g, ' '), false, null) : null;
+  k._dot = c === null || /^green/.test(p) ? null : c;   // green nuts hide in the leaves: no dots
+  return k._dot;
+}
+function drawBushParts(t) {
+  const h = t.h, W = t.wide, s = 0.1, rnd = k => hash3(t.x, 300 + k, t.z, seed + 7241), out = [];
+  const lump = (x, y, z, sx, sy, sz, shade) => out.push(['lump', 'leaf', x, y, z, sx, sy, sz, (rnd(out.length + 90) - 0.5) * 0.4, s, shade]);
+  const stem = (a, lean, len) => out.push(['trunk', 'bark', Math.cos(a) * W * 0.08, 0, Math.sin(a) * W * 0.08, Math.max(0.035, W * 0.03), len, Math.max(0.035, W * 0.03), -lean, s * 0.5, 1, a]);
+  if (t.fam === 'bmat') {   // a low mat hugging the ground: wide, flat clumps
+    lump(0, h * 0.5, 0, W * 0.75, h, W * 0.75, 1);
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + rnd(i) * 0.8, r = W * (0.22 + rnd(i + 10) * 0.12); lump(Math.cos(a) * r, h * 0.45, Math.sin(a) * r, W * 0.42, h * 0.9, W * 0.42, 0.85 + rnd(i + 20) * 0.25); }
+  } else if (t.fam === 'bclump') {   // upright stems, leafy in their upper part
+    const n = 5 + Math.floor(rnd(1) * 3);
+    for (let i = 0; i < n; i++) stem(i / n * Math.PI * 2 + rnd(i + 30), 0.05 + rnd(i + 40) * 0.2, h * (0.55 + rnd(i + 50) * 0.2));   // stems end inside the leaves
+    lump(0, h * 0.56, 0, W * 0.6, h * 0.8, W * 0.6, 1);   // leafy from low on the stems to the top
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + rnd(i + 60), r = W * (0.16 + rnd(i + 70) * 0.1), yy = h * (0.3 + rnd(i + 80) * 0.5); lump(Math.cos(a) * r, yy, Math.sin(a) * r, W * 0.36, h * 0.34, W * 0.36, 0.84 + rnd(i + 85) * 0.26); }
+  } else if (t.fam === 'bprickly') {   // arching canes under loose clumps
+    for (let i = 0; i < 6; i++) stem(i / 6 * Math.PI * 2 + rnd(i + 30), 0.2 + rnd(i + 40) * 0.25, h * (0.55 + rnd(i + 50) * 0.2));   // canes end inside the leaves
+    lump(0, h * 0.46, 0, W * 0.62, h * 0.92, W * 0.62, 1);   // leafy down to the ground
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + rnd(i + 60), r = W * (0.2 + rnd(i + 70) * 0.1); lump(Math.cos(a) * r, h * (0.22 + rnd(i + 80) * 0.45), Math.sin(a) * r, W * 0.34, h * 0.44, W * 0.34, 0.84 + rnd(i + 85) * 0.26); }
+  } else {   // a round bush: a dome of clumps from the ground up
+    lump(0, h * 0.5, 0, W * 0.8, h, W * 0.8, 1);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + rnd(i + 60), r = W * (0.2 + rnd(i + 70) * 0.1); lump(Math.cos(a) * r, h * (0.3 + rnd(i + 80) * 0.45), Math.sin(a) * r, W * 0.42, h * 0.5, W * 0.42, 0.84 + rnd(i + 85) * 0.26); }
+  }
+  if (!t.autumn && bushDotHex(t.kind) !== null) {   // berries or flowers on the outside of the bush
+    const d = Math.max(0.06, Math.min(0.14, W * 0.07)), leaves = out.filter(q => q[1] === 'leaf');
+    for (let i = 0; i < 12; i++) {   // each on the skin of a leaf clump, on its sunny side
+      const q = leaves[Math.floor(rnd(i + 100) * leaves.length)], a = rnd(i + 110) * Math.PI * 2, e = rnd(i + 120) * 1.1 - 0.2;
+      out.push(['ball', 'dot', q[2] + Math.cos(a) * Math.cos(e) * q[5] * 0.46, q[3] + Math.sin(e) * q[6] * 0.46, q[4] + Math.sin(a) * Math.cos(e) * q[7] * 0.46, d, d, d, 0, s, 1]);
+    }
+  }
+  return out;
+}
 // One chunk's trees as one mesh. list: [[tree, x, y, z]] with x and z counted from the chunk's corner.
 const TREE_M = new THREE.Matrix4(), TREE_R = new THREE.Matrix4(), TREE_N = new THREE.Matrix3(), TREE_P = new THREE.Vector3();
 function realTreesMesh(list) {
@@ -6035,7 +6146,7 @@ function realTreesMesh(list) {
       const g = TREE_SHAPES[shape], P = g.attributes.position.array, N = g.attributes.normal.array, k = g.attributes.position.count;
       TREE_M.makeTranslation(x + o, y, z + o).multiply(TREE_R.makeRotationY(rot)).multiply(TREE_R.makeTranslation(dx, dy, dz)).multiply(TREE_R.makeRotationY(turn)).multiply(TREE_R.makeRotationZ(lean)).multiply(TREE_R.makeScale(sx, sy, sz));
       TREE_N.getNormalMatrix(TREE_M);
-      c.setHex(what === 'bark' ? bark : treeLeafHex(t, shade));
+      c.setHex(what === 'bark' ? bark : what === 'dot' ? bushDotHex(t.kind) : treeLeafHex(t, shade));
       for (let v = 0; v < k; v++) {
         TREE_P.set(P[3 * v], P[3 * v + 1], P[3 * v + 2]).applyMatrix4(TREE_M);
         pos[3 * at] = TREE_P.x; pos[3 * at + 1] = TREE_P.y; pos[3 * at + 2] = TREE_P.z;
@@ -6104,6 +6215,17 @@ function loadTreeTable() {
     treeCache.clear(); treeKindPick.clear();
     viewReset = true;   // draw the land again with its real trees
     trunkCheckT = 0;
+  }).catch(() => {}).then(loadBushTable);
+}
+// Read the bush table (www/data/bushes.csv, 0.6.154). Without it the old bushes stay.
+function loadBushTable() {
+  return fetch('/data/bushes.csv').then(r => r.ok ? r.text() : null).then(text => {
+    const table = bushTableFrom(text);
+    if (!table) return;
+    bushTable = table;
+    bushHomes = [...new Set(table.flatMap(k => k.homes))].sort((a, b) => table.filter(k => k.homes.includes(b)).length - table.filter(k => k.homes.includes(a)).length);
+    bushCache.clear(); bushKindPick.clear();
+    viewReset = true;
   }).catch(() => {});
 }
 loadTreeTable();
@@ -13093,6 +13215,7 @@ const MARKET_SETTINGS = [
   ['tree_forest', 'trees', 1, 0, 10, true], ['tree_taiga', 'trees', 1, 0, 10, true], ['tree_grass', 'trees', 0.3, 0, 10, true], ['tree_cold', 'trees', 0.2, 0, 10, true],
   ['tree_common', 'trees', 70, 0, 100], ['tree_uncommon', 'trees', 25, 0, 100], ['tree_rare', 'trees', 5, 0, 100],
   ['tree_facts', 'trees', 1, 0, 1],   // on by default (Nick, 1 Dec 2026: "in by default")
+  ['bush_b1', 'trees', 5, 1, 1000], ['bush_b2', 'trees', 10, 1, 1000], ['bush_b3', 'trees', 15, 1, 1000], ['bush_b4', 'trees', 18, 1, 1000],   // 0.6.154: the bush badges (kinds found)
   ['tree_b1', 'trees', 10, 1, 1000], ['tree_b2', 'trees', 25, 1, 1000], ['tree_b3', 'trees', 50, 1, 1000], ['tree_b4', 'trees', 100, 1, 1000],   // 0.6.135 (SPEC-065): the tree badges (kinds found)   // 0.6.134 (SPEC-064): tree fun facts on (1) or off (0); off until the owner has reviewed the facts
   // 0.6.133 (SPEC-070): the Badges card. One gem ladder for every set (level 1 to 5) and the thresholds of the quiz badges,
   // Learning with Mirelo and the Trader's collection. 0.6.135 (SPEC-065) adds the tree book's thresholds to the Trees card.
@@ -15404,7 +15527,7 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 const BIRD_NAMES = { songbird: 'Songbird', parrot: 'Parrot', owl: 'Owl', duck: 'Duck', penguin: 'Penguin', gull: 'Gull', geese: 'Goose', hawk: 'Hawk' };
 const FACTS_KEY = 'kidsgame.birdFacts', FACTS_SEEN_KEY = 'kidsgame.birdSeen';
 const FACT_REACH = 25, FACT_SHOW_MS = 12000, FACT_GAP_MS = 2000;
-const factKindOk = k => !!BIRD_KINDS[k] || /^tree_\d{1,4}$/.test(String(k));   // birds and trees share the pool (0.6.134, SPEC-064)
+const factKindOk = k => !!BIRD_KINDS[k] || /^(tree|bush)_\d{1,4}$/.test(String(k));   // birds, trees (0.6.134, SPEC-064) and bushes (0.6.154) share the pool
 const factRowOk = r => !!r && Number.isInteger(r.id) && factKindOk(r.kind) && [r.v1, r.v2, r.v3, r.v4, r.v5].every(t => typeof t === 'string' && t.length > 0 && t.length <= 200);
 const factsFrom = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [id, f] of Object.entries(v)) if (/^\d{1,12}$/.test(id) && Array.isArray(f) && f.length === 6 && factKindOk(f[0]) && f.slice(1).every(t => typeof t === 'string' && t.length <= 200)) out[id] = f; return out; };
 let birdFacts = factsFrom(readJSON(FACTS_KEY, {}));   // fact number -> [kind, version 1 ... version 5]
@@ -15581,7 +15704,7 @@ function openBirdCard(kind) {
   logOnce('animal_fact', kind + ' ' + (f ? f.id : 'none') + ' band' + birdCard.band);
   return true;
 }
-birdCardEl.addEventListener('click', e => { if (e.target.closest('.bcX')) closeBirdCard(); if (e.target.closest('[data-treebook]')) { closeBirdCard(); if (openTreeBook) openTreeBook(); } });
+birdCardEl.addEventListener('click', e => { if (e.target.closest('.bcX')) closeBirdCard(); const tb = e.target.closest('[data-treebook]'); if (tb) { closeBirdCard(); if (openTreeBook) openTreeBook(tb.dataset.treebook === 'bushes' ? 'bushes' : 'trees'); } });
 // A tap anywhere else closes the card (a tap on another bird opens that bird's card instead)
 document.addEventListener('pointerdown', e => { if (birdCard && !birdCardEl.contains(e.target) && !(e.target === renderer.domElement && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY) || snowTapAt(e.clientX, e.clientY)))) closeBirdCard(); }, true);
 // The bird under a tap: any bird drawn now within 25 blocks that nothing hides, with a generous area around it
@@ -15617,7 +15740,7 @@ function birdTapAt(x, y) {
 // record is the birds' "animal_fact", with the tree kind. A tap on a tree never digs, builds or fights, and only a tree in
 // front of every block counts, so digging the ground in front of a tree still digs.
 const HERO_TALL = 1.8;
-const treeKindName = t => 'tree_' + t.kind.no;
+const treeKindName = t => t.stump ? 'stump' : (t.bush ? 'bush_' : 'tree_') + t.kind.no;
 const TREE_CARD_TEXT = { tall: 'This one is {h} blocks tall', full: 'Full-grown: up to {m} metres, about {n} of you', trunk: 'Trunk: up to {cm} cm wide', life: 'Can live to {y} years', credit: 'Sizes from Natural Resources Canada.' };
 const tapRay = new THREE.Raycaster();
 // The tree under a tap: a tree within reach (FACT_REACH) whose trunk or crown the tap's line meets before any block
@@ -15635,8 +15758,15 @@ function treeTapAt(x, y) {
   };
   for (const c of chunkMeshes.values()) {
     if (!c.treeList || Math.abs(c.cx - pcx) > 2 || Math.abs(c.cz - pcz) > 2) continue;
-    for (const t of c.treeList) {
+    for (const t of [...c.treeList, ...(c.stumpList || [])]) {
       const f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, k = t.two ? 1 : 0.5, cx = t.x + k, cz = t.z + k;
+      if (t.bush || t.stump) {   // a bush or a stump (0.6.154): one upright shape from the ground
+        const r = t.stump ? 0.45 : Math.max(0.45, t.wide / 2);
+        if (Math.hypot(cx - px, cz - pz) > FACT_REACH + r || !treeLive(t)) continue;
+        const hit = cyl(cx, cz, r, t.gy + 1, t.gy + 1 + Math.max(0.5, t.h));
+        if (hit < bt && Math.hypot(o.x + d.x * hit - px, o.z + d.z * hit - pz) <= FACT_REACH) { best = t; bt = hit; }
+        continue;
+      }
       if (Math.hypot(cx - px, cz - pz) > FACT_REACH + t.h * f.crown || !treeLive(t)) continue;
       const g = t.gy + 1, hit = Math.min(cyl(cx, cz, Math.max(0.35, t.w / 2), g, g + t.h), cyl(cx, cz, Math.max(0.6, t.h * f.crown * 0.9), g + t.h * f.low, g + t.h));
       if (hit < bt && Math.hypot(o.x + d.x * hit - px, o.z + d.z * hit - pz) <= FACT_REACH) { best = t; bt = hit; }
@@ -15676,19 +15806,58 @@ function treeCardLines(t) {
   return out;
 }
 var treeFound = null;   // the tree book's answer when a tree card opens (SPEC-065): { line } or null
+var bushFound = null;   // the same for a bush (0.6.154)
+// Bushes and stumps (0.6.154). The words a child reads; the card never says to eat or taste any part of a plant.
+const BUSH_CARD_TEXT = { tall: 'This one is about {h} metres tall', full: 'Full-grown: up to {m} metres tall and {w} metres wide', look: 'Look for: {b}', credit: 'Sizes from Canadian plant guides. The words are our own.' };
+const STUMP_TEXT = { was: 'Stump of a {name}', old: 'An old stump', eaten: 'A dragon tasted its rings. A young {name} will grow here.', rings: 'Count its rings: each ring is one year of the tree\'s life.' };
+function bushCardLines(t) {
+  const k = t.kind, r1 = v => Math.round(v * 10) / 10, out = [fillText(BUSH_CARD_TEXT.tall, { h: r1(t.h / TREE.mpb) }), fillText(BUSH_CARD_TEXT.full, { m: k.full, w: k.wide })];
+  if (k.berry) out.push(fillText(BUSH_CARD_TEXT.look, { b: k.berry.charAt(0).toLowerCase() + k.berry.slice(1) }));
+  return out;
+}
+// A bush on the card's canvas, with the hero beside it at the same scale (shapes only)
+function bushCardPicture(t, canvas) {
+  try {
+    const ctx = canvas.getContext('2d'), W = canvas.width, Hh = canvas.height, hex = c => '#' + c.toString(16).padStart(6, '0');
+    ctx.fillStyle = '#d8ecff'; ctx.fillRect(0, 0, W, Hh); ctx.fillStyle = '#8fc46a'; ctx.fillRect(0, Hh - 18, W, 18);
+    const tall = Math.max(t.h, HERO_TALL * 1.2), sc = (Hh - 34) / tall, base = Hh - 18, bx = W * 0.62, bw = Math.max(10, t.wide * sc), bh = Math.max(6, t.h * sc);
+    ctx.fillStyle = hex(treeLeafHex(t)); ctx.beginPath(); ctx.ellipse(bx, base - bh / 2, bw / 2, bh / 2, 0, 0, Math.PI * 2); ctx.fill();
+    const dot = bushDotHex(t.kind);
+    if (dot !== null && !t.autumn) { ctx.fillStyle = hex(dot); for (let i = 0; i < 7; i++) { const a = i * 2.4, r = 0.7; ctx.beginPath(); ctx.arc(bx + Math.cos(a) * bw / 2 * r, base - bh / 2 + Math.sin(a) * bh / 2 * r, Math.max(2, bw * 0.05), 0, Math.PI * 2); ctx.fill(); } }
+    const hx = W * 0.2, hh = HERO_TALL * sc;
+    ctx.fillStyle = '#2e6fb5'; ctx.fillRect(hx - Math.max(2, hh * 0.12), base - hh * 0.75, Math.max(4, hh * 0.24), hh * 0.5);
+    ctx.fillStyle = '#e0b090'; ctx.beginPath(); ctx.arc(hx, base - hh * 0.86, Math.max(2, hh * 0.13), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#4a3a2a'; ctx.fillRect(hx - Math.max(2, hh * 0.1), base - hh * 0.26, Math.max(4, hh * 0.2), hh * 0.26);
+    return true;
+  } catch (e) { return false; }
+}
+// A stump seen from the side, with its rings on top
+function stumpPicture(t, canvas) {
+  try {
+    const g = canvas.getContext('2d'), W = canvas.width, Hh = canvas.height, base = Hh - 30, cx = W / 2;
+    g.fillStyle = '#d8ecff'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#8fc46a'; g.fillRect(0, base, W, Hh - base);
+    g.fillStyle = '#6b4a2e'; g.fillRect(cx - 50, base - 60, 100, 60);
+    g.fillStyle = '#d9b98a'; g.beginPath(); g.ellipse(cx, base - 60, 50, 16, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#a0784a'; g.lineWidth = 2; for (let r = 10; r < 50; r += 8) { g.beginPath(); g.ellipse(cx, base - 60, r, r * 0.32, 0, 0, Math.PI * 2); g.stroke(); }
+    return true;
+  } catch (e) { return false; }
+}
 function openTreeCard(t) {
   if (!t) return false;
   if (!birdCard && performance.now() - birdCardClosed < FACT_GAP_MS) return false;
-  const kind = treeKindName(t), f = TREE.facts ? nextBirdFact(kind) : null;
-  const found = treeFound ? treeFound(t) : null;
-  birdCard = { kind, tree: t.kind.no, id: f ? f.id : null, band: factBand(), text: f ? f.text : '', at: performance.now() };
+  const kind = treeKindName(t), f = TREE.facts && !t.stump ? nextBirdFact(kind) : null;
+  const found = t.stump ? null : t.bush ? (bushFound ? bushFound(t) : null) : treeFound ? treeFound(t) : null;
+  const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+  const name = t.stump ? (t.was ? fillText(STUMP_TEXT.was, { name: t.was.kind.name }) : STUMP_TEXT.old) : cap(t.kind.name);
+  const lines = t.stump ? [t.was ? fillText(STUMP_TEXT.eaten, { name: t.was.kind.name }) : STUMP_TEXT.rings] : t.bush ? bushCardLines(t) : treeCardLines(t);
+  birdCard = { kind, tree: t.stump ? null : t.kind.no, id: f ? f.id : null, band: factBand(), text: f ? f.text : '', at: performance.now() };
   birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button>' + (found && found.line ? `<div class="tcFound">${esc(found.line)}</div>` : '') +
-    '<canvas width="192" height="192"></canvas><div class="bcName">' + esc(t.kind.name.charAt(0).toUpperCase() + t.kind.name.slice(1)) + '</div>' +
-    treeCardLines(t).map(l => `<div class="tcLine">${esc(l)}</div>`).join('') +
+    '<canvas width="192" height="192"></canvas><div class="bcName">' + esc(name) + '</div>' +
+    lines.map(l => `<div class="tcLine">${esc(l)}</div>`).join('') +
     (f ? '<div class="bcFact">' + esc(f.text) + '</div><div class="bcFlag">' + aiFlagHtml(f.id) + '<span>Something wrong?</span></div>' : '') +
-    (found && found.book ? `<button class="tcBook" data-treebook="1">${esc(found.book)}</button>` : '') +
-    `<div class="tcCredit">${esc(TREE_CARD_TEXT.credit)}</div>`;
-  birdCard.picture = treeCardPicture(t, birdCardEl.querySelector('canvas'));
+    (found && found.book ? `<button class="tcBook" data-treebook="${t.bush ? 'bushes' : 'trees'}">${esc(found.book)}</button>` : '') +
+    (t.stump ? '' : `<div class="tcCredit">${esc(t.bush ? BUSH_CARD_TEXT.credit : TREE_CARD_TEXT.credit)}</div>`);
+  birdCard.picture = t.stump ? stumpPicture(t, birdCardEl.querySelector('canvas')) : t.bush ? bushCardPicture(t, birdCardEl.querySelector('canvas')) : treeCardPicture(t, birdCardEl.querySelector('canvas'));
   birdCardEl.style.display = 'block';
   clearTimeout(birdCardTimer); birdCardTimer = setTimeout(closeBirdCard, FACT_SHOW_MS);
   sfx('tap');
@@ -15853,15 +16022,19 @@ function openSnowCard(thing) {
 // (SPEC-070): the tree book's set is 'trees', its thresholds the owner's Trees card (tree_b1 to tree_b4).
 const BOOK_TEXT = {
   trees: { title: 'The Ringbook: trees I have found', intro: 'Every tree keeps its years. Find each kind, and help the dragons keep them.', open: 'Open my Ringbook', newOne: 'New tree found! {n} of {t}', secret: 'You found a secret tree! {n} of {t}', livesIn: 'Lives in: {home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },
+  bushes: { title: 'The Ringbook: bushes I have found', intro: 'Bushes give birds and small animals food and a place to hide. Find each kind.', open: 'Open my Ringbook', newOne: 'New bush found! {n} of {t}', secret: 'You found a secret bush! {n} of {t}', livesIn: 'Lives in: {home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },
+  switchTrees: 'Trees', switchBushes: 'Bushes'
 };
 const BOOKS = {
   trees: { items: () => treeTable || [], id: k => k.no, place: k => k.home, places: () => treeHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'trees' },
+  bushes: { items: () => bushTable || [], id: k => k.no, place: k => k.homes, places: () => bushHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'bushes' },   // 0.6.154
 };
-var bookFound = { trees: new Set() };   // what this child has found, by book
+const inPlace = (B, k, p) => [].concat(B.place(k)).includes(p);   // a bush can live in several places
+var bookFound = { trees: new Set(), bushes: new Set() };   // what this child has found, by book
 var lateLoad;   // the saved game, for the parts read at Startup (no starting value here: it is set before this line runs)
 const bookSave = () => Object.fromEntries(Object.entries(bookFound).map(([b, s]) => [b, [...s]]));
 function bookLoad(g) {
-  bookFound = { trees: new Set() };
+  bookFound = { trees: new Set(), bushes: new Set() };
   if (g && typeof g === 'object') for (const b of Object.keys(BOOKS)) if (Array.isArray(g[b])) bookFound[b] = new Set(g[b].filter(n => Number.isInteger(n) && n > 0 && n < 100000).slice(0, 5000));
 }
 const bookCount = b => { const ids = new Set(BOOKS[b].items().map(BOOKS[b].id)); return [...bookFound[b]].filter(n => ids.has(n)).length; };
@@ -15873,6 +16046,7 @@ function bookFind(b, item) {
   return { line: isNew ? fill(B.secret(item) ? T.secret : T.newOne, { n, t }) : '', book: T.open, isNew };
 }
 treeFound = t => bookFind('trees', t.kind);
+bushFound = t => bookFind('bushes', t.kind);
 treeBookCount = () => bookCount('trees');
 leafLevel = () => { const s = badgeSetOf('trees'); return Math.min(4, Math.max(badgeLevel(s), badgeState.seen.trees || 0)); };
 // The book on screen
@@ -15885,18 +16059,19 @@ let bookOpen = false;
 const BOOK_ROW_H = 150;
 function bookList() {
   const B = BOOKS[bookView.b], f = bookFound[bookView.b];
-  return B.items().filter(k => (bookView.tab === 'All' || B.place(k) === bookView.tab) && (bookView.show === 'all' || (bookView.show === 'found') === f.has(B.id(k)))).sort(B.order);
+  return B.items().filter(k => (bookView.tab === 'All' || inPlace(B, k, bookView.tab)) && (bookView.show === 'all' || (bookView.show === 'found') === f.has(B.id(k)))).sort(B.order);
 }
 const bookCols = () => innerWidth < 600 ? 3 : 5;
 function bookHtml() {
   const b = bookView.b, B = BOOKS[b], T = BOOK_TEXT[b], set = badgeSetOf(B.set), items = B.items(), f = bookFound[b];
-  const tabs = ['All', ...B.places()].map(p => { const all = items.filter(k => p === 'All' || B.place(k) === p); const got = all.filter(k => f.has(B.id(k))).length;
+  const tabs = ['All', ...B.places()].map(p => { const all = items.filter(k => p === 'All' || inPlace(B, k, p)); const got = all.filter(k => f.has(B.id(k))).length;
     return `<span role="button" data-btab="${esc(p)}" style="flex:none;display:inline-flex;align-items:center;min-height:56px;padding:0 14px;border-radius:999px;cursor:pointer;font-weight:800;${p === bookView.tab ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(p === 'All' ? T.all : p)} (${got} of ${all.length})</span>`; }).join('');
   const shows = [['all', T.all], ['found', T.found], ['still', T.still]].map(([v, w]) => `<span role="button" data-bshow="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:700;${v === bookView.show ? 'background:#3aa83a;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('');
   const lv = Math.max(badgeLevel(set), badgeState.seen[set.id] || 0), L = set.levels();
   const stars = `<div style="display:flex;gap:6px;justify-content:center">` + L.map((t, i) => `<div style="text-align:center;font-size:13px;font-weight:700;${i < lv ? '' : 'opacity:.45'}"><svg viewBox="0 0 24 24" width="36" height="36">${badgeStar(i < lv).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><div>${esc(badgeName(set, i))}</div></div>`).join('') + '</div>';
   const next = lv < L.length ? fillText(BADGE_TEXT.progress, { n: set.count(), t: L[lv], what: BADGE_SET_TEXT[set.id].what, name: badgeName(set, lv), gems: badgeGems(set, lv) }) : BADGE_TEXT.all;
   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:22px;color:#9a5a1e">${esc(T.title)}</b><span role="button" data-bclose="1" style="display:inline-flex;align-items:center;min-height:56px;padding:0 16px;border-radius:999px;cursor:pointer;background:#fff6e6;border:2px solid #9a6a3c;font-weight:800">${esc(T.close)} &#10005;</span></div>` +
+    ((BOOKS.bushes.items().length) ? `<div style="display:flex;gap:6px;margin:4px 0">` + [['trees', BOOK_TEXT.switchTrees], ['bushes', BOOK_TEXT.switchBushes]].map(([v, w]) => `<span role="button" data-bbook="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:800;${v === b ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('') + `</div>` : '') +
     (T.intro ? `<div style="font-size:15px;margin:2px 0 6px">${esc(T.intro)}</div>` : '') +
     stars + `<div id="bookNext" style="text-align:center;font-size:15px;margin:2px 0 6px">${esc(next)}</div>` +
     `<div id="bookTabs" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px">${tabs}</div><div style="display:flex;gap:6px;margin:6px 0">${shows}</div>` +
@@ -15914,12 +16089,12 @@ function bookDraw() {
     const k = list[r * cols + c]; if (!k) break;
     const got = f.has(B.id(k)), hidden = !got && B.secret(k);
     const body = hidden ? `<div style="font-size:54px;font-weight:900;line-height:80px">?</div>` : `<canvas width="96" height="80" data-bpic="${B.id(k)}" style="width:96px;height:80px;${got ? '' : 'filter:grayscale(1) brightness(1.4);opacity:.5'}"></canvas>`;
-    const sub = hidden ? '' : got ? `<div style="font-size:12px">${esc(String(k.full))} m</div>` : `<div style="font-size:12px">${fillText(T.livesIn, { home: esc(B.place(k)) })}</div>`;
+    const sub = hidden ? '' : got ? `<div style="font-size:12px">${esc(String(k.full))} m</div>` : `<div style="font-size:12px">${fillText(T.livesIn, { home: esc([].concat(B.place(k)).join(', ')) })}</div>`;
     cards.push(`<div class="bookCard" data-bcard="${B.id(k)}" style="position:absolute;left:${c * w}%;top:${r * BOOK_ROW_H}px;width:${w}%;height:${BOOK_ROW_H - 6}px;box-sizing:border-box;padding:4px;text-align:center"><div style="height:100%;border-radius:14px;background:${got ? '#ecd2ac' : '#e4dccd'};border:2px solid #d8b88a;overflow:hidden">` +
       `${body}<div style="font-size:13px;font-weight:800;line-height:1.15;padding:0 3px">${hidden || got ? esc(k.name.charAt(0).toUpperCase() + k.name.slice(1)) : '?'}</div>${sub}</div></div>`);
   }
   space.innerHTML = cards.join('');
-  for (const cv of space.querySelectorAll('canvas[data-bpic]')) { const k = B.items().find(x => B.id(x) === +cv.dataset.bpic); if (k) treeCardPicture({ ...treeSized(k, 'full', 1), autumn: false }, cv); }
+  for (const cv of space.querySelectorAll('canvas[data-bpic]')) { const k = B.items().find(x => B.id(x) === +cv.dataset.bpic); if (k) { if (k.bush) bushCardPicture({ ...bushSized(k, 1), autumn: false }, cv); else treeCardPicture({ ...treeSized(k, 'full', 1), autumn: false }, cv); } }
   bookView.top = grid.scrollTop;
 }
 function renderBook() {
@@ -15937,9 +16112,10 @@ function setBookOpen(on) {
   if (bookOpen) { renderBook(); logOnce('book_open', bookView.b, 600000); }
   sfx(bookOpen ? 'open' : 'close');
 }
-openTreeBook = () => { bookView.b = 'trees'; setBookOpen(true); };
+openTreeBook = b => { const next = b === 'bushes' ? 'bushes' : 'trees'; if (next !== bookView.b) { bookView.b = next; bookView.tab = 'All'; bookView.top = 0; } setBookOpen(true); };
 bookEl.addEventListener('click', e => {
   if (e.target.closest('[data-bclose]')) return setBookOpen(false);
+  const bb = e.target.closest('[data-bbook]'); if (bb) { if (bb.dataset.bbook !== bookView.b) { bookView.b = bb.dataset.bbook; bookView.tab = 'All'; bookView.top = 0; logOnce('book_open', bookView.b, 600000); } sfx('tap'); return renderBook(); }
   const t = e.target.closest('[data-btab]'); if (t) { bookView.tab = t.dataset.btab; bookView.top = 0; sfx('tap'); return renderBook(); }
   const s = e.target.closest('[data-bshow]'); if (s) { bookView.show = s.dataset.bshow; bookView.top = 0; sfx('tap'); return renderBook(); }
 });
@@ -18606,6 +18782,22 @@ window.gameTest = {
     tapAt: (x, y) => { const t = treeTapAt(x, y); return t && { no: t.kind.no, x: t.x, z: t.z }; }, screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; },
     addFact: (id, kind, v) => { birdFacts[id] = [kind, ...v]; }, setFacts: on => setTreeSettings({ ...marketValues([]), tree_facts: on ? 1 : 0 }), setBand: b => { quizLevels.band = b; },
     meshes: () => [...chunkMeshes.values()].filter(c => c.trees).length, fade: () => treeFade.n.value, hits: (x, y, z) => hits(x, y, z) },
+  // Real bushes and stumps (0.6.154)
+  bushes: {
+    ready: () => !!bushTable, table: () => (bushTable || []).map(k => ({ no: k.no, name: k.name, homes: k.homes, fam: k.fam })), homes: () => [...bushHomes],
+    kinds: home => bushKindsOf(home).map(([, k]) => k.no), dot: no => { const k = (bushTable || []).find(r => r.no === no); return k ? bushDotHex(k) : undefined; },
+    parts: no => { const k = (bushTable || []).find(r => r.no === no); if (!k) return null; const t = { ...bushSized(k, 1), x: 5, z: 7, gy: 0, autumn: false }; return drawTreeParts(t).map(p => [p[0], p[1], p[3], p[5], p[6]]).concat([['size', t.h, t.wide]]); },
+    // the scenery at a column: 'rbush' with its kind, or another kind, or null (searches the ground for the scenery spot)
+    decor: (x, z) => { const gy = groundY(x, z), d = decorAt(x, gy, z); return d ? { kind: d.kind, no: d.t && d.t.kind && d.t.kind.no, home: treeHomeAt(x, z), was: d.was ? d.was.kind.no : null } : null; },
+    near: () => { const out = []; for (const c of chunkMeshes.values()) for (const t of c.treeList || []) if (t.bush) out.push({ no: t.kind.no, x: t.x, z: t.z, gy: t.gy, h: t.h }); return out; },
+    stumps: () => { const out = []; for (const c of chunkMeshes.values()) for (const t of c.stumpList || []) out.push({ x: t.x, z: t.z, gy: t.gy, was: t.was ? t.was.kind.no : null }); return out; },
+    card: no => { const k = (bushTable || []).find(r => r.no === no); if (!k) return false; birdCardClosed = -1e9; closeBirdCard(); birdCardClosed = -1e9; return openTreeCard({ ...bushSized(k, 1), x: Math.floor(px), z: Math.floor(pz), gy: Math.floor(py) - 1, autumn: false }); },
+    stumpCard: treeNo => { const k = treeNo && (treeTable || []).find(r => r.no === treeNo); birdCardClosed = -1e9; closeBirdCard(); birdCardClosed = -1e9; return openTreeCard({ stump: true, was: k ? { kind: k } : null, x: Math.floor(px), z: Math.floor(pz), gy: Math.floor(py) - 1, h: 1, w: 0.8, fam: 'round' }); },
+    cardText: () => birdCard ? { kind: birdCard.kind, text: birdCardEl.innerText, fact: (birdCardEl.querySelector('.bcFact') || {}).textContent || '', book: (birdCardEl.querySelector('[data-treebook]') || {}).dataset?.treebook || '', credit: !!birdCardEl.querySelector('.tcCredit'), pic: !!birdCard.picture } : null,
+    lines: no => { const k = (bushTable || []).find(r => r.no === no); return k ? bushCardLines(bushSized(k, 1)) : null; },
+    book: { found: () => [...bookFound.bushes], count: () => bookCount('bushes'), open: b => openTreeBook(b), view: () => ({ ...bookView }), list: () => bookList().map(k => k.no), switchTo: b => { const el = bookEl.querySelector('[data-bbook="' + b + '"]'); if (el) el.click(); return !!el; },
+      tabs: () => [...bookEl.querySelectorAll('[data-btab]')].map(e => e.dataset.btab), text: () => bookEl.innerText, cards: () => [...bookEl.querySelectorAll('.bookCard')].map(c => ({ no: +c.dataset.bcard, text: c.innerText })) },
+  },
   get spellArmed() { return spellArmed; }, armSpell, ageSpell: ms => { spellArmedAt -= ms; }, SPELL_ARM_MS, SWORD_REACH, swordGap, handSlow, digTime,
   get handDigTold() { return handDigTold; }, get powersOpen() { return powersOpen; }, togglePowers, fitRecent, get hudText() { return hud.textContent; },
   setMouse: (x, y) => { mouseAt = { x, y }; },

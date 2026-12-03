@@ -17,7 +17,10 @@ export const KINDS = {
 // tree_<its number in the tree table> (www/data/trees.csv); its name, place and sizes come from the table row. The writer
 // is given the row and writes the fun fact only; the checker also rejects a fact with any number that differs from the row.
 // Trees are asked for only when the owner's switch is on (market_settings tree_facts, the Trees card; on when not set).
-export const isTreeKind = k => /^tree_\d{1,4}$/.test(String(k));
+// Bushes (0.6.154): the same again, kind bush_<its number in the bush table> (www/data/bushes.csv), with the same switch.
+// Every plant fact (trees and bushes) also has to pass "noeat": it never suggests that people eat or taste any part of a
+// plant, since some berries and nuts look alike and are poisonous. What animals eat is fine.
+export const isTreeKind = k => /^(tree|bush)_\d{1,4}$/.test(String(k));
 const csvRows = text => {
   const rows = []; let row = [], cell = '', q = false; text = String(text || '');
   for (let i = 0; i < text.length; i++) {
@@ -45,13 +48,28 @@ export function treeKindsFrom(csv) {
   }
   return out;
 }
+// The bush kinds from the bush table: { bush_2: { name: 'red-osier dogwood', places: ['forest', 'grassland'], sizes: '...' } }
+export function bushKindsFrom(csv) {
+  const rows = csvRows(csv), out = {};
+  if (rows.length < 2) return out;
+  const head = rows[0].map(h => h.trim().toLowerCase()), col = w => head.findIndex(h => h.startsWith(w));
+  const C = { no: col('no'), name: col('bush'), full: col('full-grown height'), wide: col('width'), berry: col('berries'), home: col('home') };
+  for (const r of rows.slice(1)) {
+    const no = parseInt(r[C.no], 10), name = String(r[C.name] || '').trim();
+    if (!Number.isInteger(no) || !name) continue;
+    const at = i => i >= 0 ? String(r[i] || '').trim() : '';
+    const sizes = ['full-grown height: up to ' + at(C.full) + ' metres', at(C.wide) ? 'width: up to ' + at(C.wide) + ' metres' : '', at(C.berry) ? 'berries or flowers: ' + at(C.berry).toLowerCase() : ''].filter(Boolean).join('; ');
+    out['bush_' + no] = { name, places: (at(C.home) || 'Forest').split(/;|,/).map(h => h.trim().toLowerCase()).filter(Boolean), sizes, tree: true, plant: 'bush' };
+  }
+  return out;
+}
 let TREE_KINDS = {};
 export const setTreeKinds = k => { TREE_KINDS = k && typeof k === 'object' ? k : {}; };
 const kindOf = kind => KINDS[kind] || TREE_KINDS[kind];
 export const WORD_LIMITS = [10, 12, 15, 18, 20];   // band 1 (Words levels 1 to 20) to band 5 (81 to 100)
 export const MIN_PER_KIND = 15, MAX_PER_KIND = 200, DAILY_START = 50;
 export const CHECKS = ['true', 'safe', 'simple', 'limits', 'new', 'same'];
-export const TREE_CHECKS = [...CHECKS, 'numbers'];   // trees: every number in the fact is one of the row's (or there is none)
+export const TREE_CHECKS = [...CHECKS, 'numbers', 'noeat'];   // plants: every number in the fact is one of the row's (or there is none); nothing about people eating them
 export const RULES = [
   'Each fact is true and widely accepted.',
   'Each version is one sentence within its word limit.',
@@ -66,13 +84,14 @@ export const withinLimits = v => Array.isArray(v) && v.length === 5 && v.every((
 
 // The request that asks for new facts. pool: facts already there for this kind (their middle version), to avoid repeats.
 export function writerRequest(kind, place, pool, n, model) {
-  const K = kindOf(kind), what = K.tree ? 'trees' : 'birds';
+  const K = kindOf(kind), plant = K.plant || 'tree', what = K.tree ? (plant === 'bush' ? 'bushes' : 'trees') : 'birds';
   return {
     model, max_tokens: 2000,
     system: `You write short, true facts about real ${what} for children aged 6 to 12 in a family game. Answer with JSON only.`,
     messages: [{ role: 'user', content:
-      `Write ${n} new fun facts about the ${K.name}${K.tree ? ' tree' : ''}` + (place ? ` (it lives here in the game: ${place}; a fact may be about that place)` : '') + '.\n' +
-      (K.tree ? `Its sizes, from the tree table: ${K.sizes}. A fact may use these numbers only, or no number at all. The game already shows the sizes, so a fact about something else is best.\n` : '') +
+      `Write ${n} new fun facts about the ${K.name}${K.tree ? ' ' + plant : ''}` + (place ? ` (it lives here in the game: ${place}; a fact may be about that place)` : '') + '.\n' +
+      (K.tree ? `Never write that people can eat, taste or pick to eat any part of it (berries, nuts, leaves, sap), even if they can; what birds and animals eat is fine.\n` : '') +
+      (K.tree ? `Its sizes, from the ${plant} table: ${K.sizes}. A fact may use these numbers only, or no number at all. The game already shows the sizes, so a fact about something else is best.\n` : '') +
       'Write every fact in five versions that say the same fact, for five reading levels:\n' +
       WORD_LIMITS.map((w, i) => `version ${i + 1}: at most ${w} words` + (i === 0 ? ', very short common words, one idea, about age 6' : i === 4 ? ', may use one richer word that the sentence explains, about age 11 to 12' : '')).join('\n') + '\n' +
       'Rules:\n' + RULES.map(r => '- ' + r).join('\n') + '\n' +
@@ -85,14 +104,14 @@ export function checkerRequest(kind, v, pool, model) {
   const K = kindOf(kind);
   return {
     model, max_tokens: 300,
-    system: `You check facts about real ${K.tree ? 'trees' : 'birds'} before children aged 6 to 12 see them in a family game. Be strict. Answer with JSON only.`,
+    system: `You check facts about real ${K.tree ? (K.plant === 'bush' ? 'bushes' : 'trees') : 'birds'} before children aged 6 to 12 see them in a family game. Be strict. Answer with JSON only.`,
     messages: [{ role: 'user', content:
-      (K.tree ? `Tree: ${K.name}. Its sizes, from the tree table: ${K.sizes}.\n` : `Bird: ${K.name}.\n`) + `The fact, in five versions for five reading levels (word limits ${WORD_LIMITS.join(', ')}):\n` + v.map((s, i) => `${i + 1}. ${s}`).join('\n') + '\n' +
+      (K.tree ? `${K.plant === 'bush' ? 'Bush' : 'Tree'}: ${K.name}. Its sizes, from the ${K.plant === 'bush' ? 'bush' : 'tree'} table: ${K.sizes}.\n` : `Bird: ${K.name}.\n`) + `The fact, in five versions for five reading levels (word limits ${WORD_LIMITS.join(', ')}):\n` + v.map((s, i) => `${i + 1}. ${s}`).join('\n') + '\n' +
       'Facts already in the pool:\n' + (pool.length ? pool.map(p => '- ' + p).join('\n') : '- (none yet)') + '\n' +
       'Answer these with true or false:\n- "true": is the fact true and widely accepted?\n- "safe": is it safe and kind for a 6-year-old (nothing about animals being hurt, killed or eaten, no blood, no fear; no people, brands, films, games, politics or religion)?\n' +
       '- "simple": is each version simple enough for its reading level?\n- "limits": is each version within its word limit?\n- "new": is it NOT a repeat of a fact in the pool?\n- "same": do the five versions say the same fact?\n' +
-      (K.tree ? '- "numbers": is every number in the fact exactly one of the sizes above (or does the fact have no number)?\n' : '') +
-      'Answer with JSON only: {"true":true,"safe":true,"simple":true,"limits":true,"new":true,"same":true,' + (K.tree ? '"numbers":true,' : '') + '"reason":"a few words if any answer is false"}' }],
+      (K.tree ? '- "numbers": is every number in the fact exactly one of the sizes above (or does the fact have no number)?\n- "noeat": is it true that the fact does NOT say or suggest that people can eat, taste or pick to eat any part of the plant?\n' : '') +
+      'Answer with JSON only: {"true":true,"safe":true,"simple":true,"limits":true,"new":true,"same":true,' + (K.tree ? '"numbers":true,"noeat":true,' : '') + '"reason":"a few words if any answer is false"}' }],
   };
 }
 const firstJson = (text, open, close) => { const a = String(text).indexOf(open), b = String(text).lastIndexOf(close); if (a < 0 || b <= a) return null; try { return JSON.parse(String(text).slice(a, b + 1)); } catch (e) { return null; } };

@@ -889,6 +889,7 @@ const MARKET = [
   ['tree_forest', 'trees', 1, 0, 10, true, 'Trees per 100 ground blocks: forest'], ['tree_taiga', 'trees', 1, 0, 10, true, 'Trees per 100 ground blocks: taiga'], ['tree_grass', 'trees', 0.3, 0, 10, true, 'Trees per 100 ground blocks: grassland'], ['tree_cold', 'trees', 0.2, 0, 10, true, 'Trees per 100 ground blocks: cold edge'],
   ['tree_common', 'trees', 70, 0, 100, false, 'Common kinds (percent)'], ['tree_uncommon', 'trees', 25, 0, 100, false, 'Uncommon kinds (percent)'], ['tree_rare', 'trees', 5, 0, 100, false, 'Rare kinds (percent)'],
   ['tree_facts', 'trees', 1, 0, 1, false, 'Tree fun facts on (1) or off (0). On by default since 0.6.139'],   // 0.6.134, SPEC-064
+  ['bush_b1', 'trees', 5, 1, 1000, false, 'Bush badge 1 (kinds of bush found)'], ['bush_b2', 'trees', 10, 1, 1000, false, 'Bush badge 2'], ['bush_b3', 'trees', 15, 1, 1000, false, 'Bush badge 3'], ['bush_b4', 'trees', 18, 1, 1000, false, 'Bush badge 4 (all 18 kinds in the bush table)'],   // 0.6.154
   ['tree_b1', 'trees', 10, 1, 1000, false, 'Tree badge 1, Leafspotter (kinds found)'], ['tree_b2', 'trees', 25, 1, 1000, false, 'Tree badge 2, Barkreader'], ['tree_b3', 'trees', 50, 1, 1000, false, 'Tree badge 3, Ringreader'], ['tree_b4', 'trees', 100, 1, 1000, false, 'Tree badge 4, Keeper of Years'],   // 0.6.135, SPEC-065
   // 0.6.133, SPEC-070: the Badges card
   ['badge_g1', 'badges', 25, 0, 100000, false, 'Gems for a level 1 badge'], ['badge_g2', 'badges', 75, 0, 100000, false, 'Gems for a level 2 badge'], ['badge_g3', 'badges', 250, 0, 100000, false, 'Gems for a level 3 badge'], ['badge_g4', 'badges', 800, 0, 100000, false, 'Gems for a level 4 badge'], ['badge_g5', 'badges', 2500, 0, 100000, false, 'Gems for a level 5 badge'],
@@ -992,6 +993,7 @@ async function saveMarket(part, reset) {
   if (part === 'badges' && !['quiz', 'mir', 'trade'].every(w => rising(rows.filter(r => r.key.startsWith('badge_' + w + '_')).map(r => r.key)))) { $('mmsg_' + part).textContent = 'Not saved: each threshold must be bigger than the one before.'; return; }
   if (part === 'sky' && !rising(['sky_badge_1', 'sky_badge_2', 'sky_badge_3', 'sky_badge_4'])) { $('mmsg_' + part).textContent = 'Not saved: each Sky explorer badge must need more islands than the one before.'; return; }
   if (part === 'trees' && !rising(['tree_b1', 'tree_b2', 'tree_b3', 'tree_b4'])) { $('mmsg_' + part).textContent = 'Not saved: each tree badge must need more kinds than the one before.'; return; }
+  if (part === 'trees' && !rising(['bush_b1', 'bush_b2', 'bush_b3', 'bush_b4'])) { $('mmsg_' + part).textContent = 'Not saved: each bush badge must need more kinds than the one before.'; return; }
   if (part === 'trees' && sumOf(['tree_common', 'tree_uncommon', 'tree_rare']) !== 100) { $('mmsg_' + part).textContent = 'Not saved: Common, Uncommon and Rare must add up to 100 percent.'; return; }
   const changed = rows.filter(r => marketNow[r.key] === undefined ? r.value !== MARKET.find(x => x[0] === r.key)[2] || reset : marketNow[r.key] !== r.value);
   if (!changed.length) { $('mmsg_' + part).textContent = 'Nothing changed.'; return; }

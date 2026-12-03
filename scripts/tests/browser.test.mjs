@@ -5608,3 +5608,52 @@ test('SPEC-067: For grown-ups shows five tiles; each opens one short screen with
     assert.ok(r.idleClosed && r.idleRec, 'closes by itself, with a record');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// ---- 0.6.154: real bushes and stumps in the Canadian lands ----
+test('0.6.154: real bushes grow where the old bushes grew in the four Canadian homes, each kind opens a card with its sizes and never mentions eating, goes into the Bushes side of the Ringbook, and stumps open a card', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.bushes.ready() && window.gameTest.trees.ready(), null, { timeout: 60000 });
+    const r = await page.evaluate(() => {
+      const B = window.gameTest.bushes, out = {};
+      out.table = B.table(); out.homes = B.homes();
+      out.perHome = Object.fromEntries(['Forest', 'Taiga', 'Grassland', 'Cold edge'].map(h => [h, B.kinds(h).length]));
+      out.parts = out.table.map(k => ({ no: k.no, parts: B.parts(k.no), dot: B.dot(k.no) }));
+      // the scenery around the start: every bush in a Canadian home is a real bush; elsewhere the old bush stays
+      out.seen = { rbush: 0, oldInHome: 0, kinds: new Set() };
+      for (let x = 199700; x < 200300; x += 3) for (let z = 199700; z < 200300; z += 3) { const d = B.decor(x, z); if (!d) continue; if (d.kind === 'rbush') { out.seen.rbush++; out.seen.kinds.add(d.no); } else if (d.kind === 'bush' && d.home) out.seen.oldInHome++; }
+      out.seen.kinds = out.seen.kinds.size;
+      out.cards = out.table.map(k => { B.card(k.no); return { no: k.no, ...B.cardText() }; });
+      out.lines1 = B.lines(1);
+      out.found = B.book.count();
+      B.book.open('bushes'); out.view = B.book.view(); out.tabs = B.book.tabs(); out.bookText = B.book.text();
+      out.switched = B.book.switchTo('trees'); out.view2 = B.book.view(); window.gameTest.trees.book.close();
+      B.stumpCard(36); out.stumpWas = B.cardText();
+      B.stumpCard(null); out.stumpOld = B.cardText();
+      return out;
+    });
+    assert.equal(r.table.length, 18);
+    assert.deepEqual([...r.homes].sort(), ['Cold edge', 'Forest', 'Grassland', 'Taiga']);
+    for (const [h, n] of Object.entries(r.perHome)) assert.ok(n >= 5, h + ' has at least 5 kinds of bush (' + n + ')');
+    for (const k of r.parts) {
+      const [, h, wide] = k.parts.at(-1), body = k.parts.slice(0, -1);
+      assert.ok(body.every(p => p[2] >= 0 && p[2] <= h * 1.05), k.no + ': every part stands within the bush\'s height');
+      assert.ok(body.filter(p => p[1] === 'bark').every(p => p[4] <= h * 0.8), k.no + ': stems and canes end inside the leaves');
+      assert.equal(body.some(p => p[1] === 'dot'), k.dot !== null, k.no + ': berries or flowers drawn when the table names a colour');
+      assert.ok(h > 0 && wide > 0);
+    }
+    assert.ok(r.seen.rbush > 20, 'real bushes near the start: ' + r.seen.rbush); assert.equal(r.seen.oldInHome, 0, 'no old bush left in a Canadian home'); assert.ok(r.seen.kinds >= 3);
+    for (const c of r.cards) {
+      assert.equal(c.kind, 'bush_' + c.no); assert.equal(c.book, 'bushes'); assert.equal(c.credit, true); assert.equal(c.pic, true);
+      assert.match(c.text, /Full-grown: up to [\d.]+ metres tall and [\d.]+ metres wide/);
+      assert.doesNotMatch(c.text, /\beat|edible|taste|tasty|yummy|food for you|undefined|null|NaN/i, c.no + ': never suggests eating, no broken words');
+    }
+    assert.deepEqual(r.lines1, ['This one is about 3 metres tall', 'Full-grown: up to 3 metres tall and 2.5 metres wide', 'Look for: green nuts in leafy husks']);
+    assert.equal(r.found, 18, 'every card opened goes into the book once');
+    assert.equal(r.view.b, 'bushes'); assert.deepEqual(r.tabs.slice(0, 1), ['All']); assert.equal(r.tabs.length, 5);
+    assert.match(r.bookText, /The Ringbook: bushes I have found/); assert.match(r.bookText, /Bush finder 1/);
+    assert.equal(r.switched, true); assert.equal(r.view2.b, 'trees');
+    assert.equal(r.stumpWas.kind, 'stump'); assert.match(r.stumpWas.text, /Stump of a red maple/); assert.match(r.stumpWas.text, /A dragon tasted its rings\. A young red maple will grow here\./);
+    assert.equal(r.stumpWas.book, ''); assert.equal(r.stumpWas.fact, '');
+    assert.match(r.stumpOld.text, /An old stump/); assert.match(r.stumpOld.text, /each ring is one year/);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));

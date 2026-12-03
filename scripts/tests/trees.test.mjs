@@ -165,12 +165,12 @@ test('trees are not blocks: they cannot be dug, and the old forest and pine tree
 test('the tree card: numbers from the table only, lines left out when the table has none, the same facts pool and flag as birds, facts off until the owner turns them on', () => {
   const card = block('// ---- Tap a tree (0.6.134, SPEC-064) ----', '// ---- end of tap a tree ----');
   assert.match(card, /if \(k\.cm\) out\.push/); assert.match(card, /if \(k\.life\) out\.push/);
-  assert.match(card, /TREE\.facts \? nextBirdFact\(kind\) : null/);
+  assert.match(card, /TREE\.facts && !t\.stump \? nextBirdFact\(kind\) : null/);
   assert.match(card, /aiFlagHtml\(f\.id\)/);
   assert.match(card, /logOnce\('animal_fact', kind \+ ' ' \+ \(f \? f\.id : 'none'\) \+ ' band' \+ birdCard\.band\)/);
   assert.match(game, /\['tree_facts', 'trees', 1, 0, 1\]/, 'on by default (0.6.139)');
   assert.match(game, /const TREE = \{ facts: true,/);
-  assert.match(game, /const factKindOk = k => !!BIRD_KINDS\[k\] \|\| \/\^tree_\\d\{1,4\}\$\/\.test\(String\(k\)\)/);
+  assert.match(game, /const factKindOk = k => !!BIRD_KINDS\[k\] \|\| \/\^\(tree\|bush\)_\\d\{1,4\}\$\/\.test\(String\(k\)\)/);
   assert.doesNotMatch(card, /fetch\(|anthropic/i, 'the game never calls an AI');
 });
 

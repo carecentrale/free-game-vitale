@@ -14,7 +14,7 @@ const block = game.slice(game.indexOf('// ---- Badges (0.6.133, SPEC-070) ----')
 test('one badge list: quiz, Learning with Mirelo, the Trader\'s collection, the tree book and Castle restorer, in that order', () => {
   assert.ok(block.length > 1000);
   const ids = [...block.slice(block.indexOf('const BADGE_SETS = [')).matchAll(/\{ id: '(\w+)'/g)].map(m => m[1]);
-  assert.deepEqual(ids.slice(0, 5), ['quiz', 'mirelo', 'trader', 'trees', 'castle']);
+  assert.deepEqual(ids.slice(0, 6), ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle']);   // bushes since 0.6.154
   assert.match(block, /\{ id: 'castle', counter: true/);
 });
 
