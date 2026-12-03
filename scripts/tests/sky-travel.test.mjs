@@ -80,7 +80,7 @@ test('SPEC-073 done when 5: a harbour chore gives a ticket and the next chore; t
   const fn = game.slice(game.indexOf('function skyChoreGive'), game.indexOf('// Buy a ticket with gems'));
   assert.match(fn, /skyHero\.chore = \(c\.k \+ 1\) % 3;/, 'the next chore moves on from the thing given');
   // 0.6.152: wood, stone or dirt, whichever the hero has enough of, starting with the one asked for
-  assert.match(game, /function skyChore\(\) \{ for \(let d = 0; d < 3; d\+\+\) \{ const c = skyChoreAt\(skyHero\.chore \+ d\); if \(\(inv\[c\.id\] \|\| 0\) >= c\.n\) return c; \} return skyChoreAt\(skyHero\.chore\); \}/);
+  assert.match(game, /function skyChore\(\) \{ for \(let d = 0; d < 3; d\+\+\) \{ const c = skyChoreAt\(skyHero\.chore \+ d\); if \(skyChoreHave\(c\) >= c\.n\) return c; \} return skyChoreAt\(skyHero\.chore\); \}/);
   assert.match(fn, /skyGiveTicket\(SKY\.choreTickets, 'chore'\)/);
   assert.match(game, /const tradable = id => [^\n]*ITEMS\[id\]\.kind !== 'sky'/, 'not on a trading post shelf');
   assert.match(game, /const choosable = id => [^\n]*ITEMS\[id\]\.kind !== 'sky'/, 'not sold or thrown away');
