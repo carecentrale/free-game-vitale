@@ -2,6 +2,18 @@
 
 Weekly check of the build laptop (LAPTOP-N8LD8GM1): build watcher, recent runs, Play key, git, disk, and ideas to make builds faster and steadier. Newest section first. Recommendations stay listed until marked done.
 
+## Tune-up 30 Nov 2026 (week 23 to 29 Nov, laptop time)
+**Health: yes, healthy.** `check` sent through GitHub at 01:35 UTC was answered in 10 seconds: watcher alive, Play key OK. Laptop game folder at 3d8b411 = origin/main (0 behind). origin/main is inside origin/dev; dev is 1 commit ahead.
+- **Builds this week (build-log.csv):** 20 runs, 18 OK, 2 FAILED. 22 Nov 22:00 quick (0.6.80, 2.3 min; cause not in Drive, the next quick 37 min later was OK). 25 Nov 15:15 full (0.6.100, 176 min, 52 browser tests failed; cause found and fixed the same day, see "Why 52 browser tests failed"). Every other run was `quick`: 1.4 to 2.9 min, Gradle 42 to 102 s, 227 of 227 Gradle tasks executed every time, npm ci skipped on all OK runs but one (25 Nov 15:30).
+- **Disk:** free 73.0 GB on 22 Nov, 71.2 GB on 29 Nov (about 0.3 GB a day, steady). Builds kept 10; releases folder 67 MB to 104 MB because the app grew from 7.0 to 10.5 MB, not because more builds are kept.
+- **GitHub Tests:** 37 runs this week, all passed, 1 to 3 min each (quick tests only; the browser tests run on GitHub only by hand). No flaky or slow runs. Not done: no test fixes were needed.
+- **Seen:** no full run (browser tests) on the laptop since 25 Nov: 0.6.101 to 0.6.121 went out with `quick` builds. On 25 Nov the laptop still had 9 browser tests failing (listed below), so a `full` would not pass yet. Also seen: up to about 11 pushes to main on 29 Nov (the rule in CLAUDE.md is at most one a day); noted, not changed.
+- **Needs Nicola:** a decision on recommendation 1.
+- **Recommendations:**
+  1. Run the browser tests on the laptop at least once a week (about 7 minutes with the graphics chip). Today nothing runs them, so a broken game feature can reach players unseen. Either allow the weekly tune-up to send `build` (tests and build, no Play upload), or add a `test` word to the watcher (tests only; build tools change, laptop work). First fix or explain the 9 tests that fail only on the laptop. Benefit: every release checked by all tests. Needs: Nicola's yes.
+  2. Gradle reruns all 227 tasks on every build. Turning on Gradle's build cache (`org.gradle.caching=true` in the Android project's `gradle.properties`, copied in by the build) could cut the 50 to 100 s Gradle step to perhaps 15 to 30 s. Benefit small (builds are already under 3 min). Needs: a change in the build tools, laptop work.
+  3. Post the last error line of a FAILED run into `latest-build.txt` and the `build-status` line (it already does for test counts). The 22 Nov quick failure left no cause anywhere outside the laptop. Benefit: failures understood without asking Nicola for `last.log`. Needs: build tools change, laptop work.
+
 ## 2026-11-17: the build tools left the game folder
 
 Nicola's decision: tools that only help to build the game are not part of the game folder. Moved to `Desktop\Claude tools for access\drenerics-build\` and removed from git: the build watcher, `build-android.ps1`, `upload-play.mjs` and its test, `machine-status.ps1`, `install-build-watcher.ps1`, `remote-build.sh`, all the build `.bat` files, and the folders `build-requests\`, `build-android-work\` and `releases\`. Their last versions in git are in commit efd5f65. File names in the older sections below (`scripts/...`) are the old places.
