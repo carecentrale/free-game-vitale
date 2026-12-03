@@ -158,6 +158,8 @@ test('a test run gets a row with its failure and failed tests; an old csv header
   const latest = fs.readFileSync(path.join(out, 'latest-build.txt'), 'utf8');
   assert.match(latest, /Why it failed: BUILD STOPPED/);
   assert.match(latest, /Failed tests: sound and music; Vital one/);
+  assert.match(latest, /tests only, no app was built/);
+  assert.doesNotMatch(latest, /Gradle|\.\./);
   assert.equal(upgradeHeader(path.join(out, 'build-log.csv')), false);
   fs.rmSync(d, { recursive: true, force: true });
 });

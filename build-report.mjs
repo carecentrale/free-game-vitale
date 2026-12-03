@@ -113,11 +113,17 @@ export function buildReport({ mode, result, code, start, end, logText, errText =
   if (!fs.existsSync(csv)) fs.writeFileSync(csv, CSV_HEADER + '\n');
   else upgradeHeader(csv);
   fs.appendFileSync(csv, csvRow(row) + '\n');
+  const testsOnly = mode === 'test';
   const lines = [
     `Last build on the build laptop: ${result} (${mode}), started ${start}, finished ${end} (laptop time), exit code ${code}.`,
+    ...(testsOnly ? [
+      `Version ${info.version || '?'}: tests only, no app was built or uploaded. Total ${minutesBetween(start, end) || '?'} min.`,
+      `Tests: ${String(info.tests).replace(/\.$/, '')}. Free disk: ${diskFreeGb(toolsDir) || '?'} GB.`,
+    ] : [
     `Version ${info.version || '?'}, build number ${info.buildNumber || '?'}, app ${appMb || '?'} MB.`,
     `Total ${minutesBetween(start, end) || '?'} min; Gradle ${info.gradleSeconds || '?'} s, ${info.gradleExecuted || '?'} of ${info.gradleTasks || '?'} tasks executed, ${info.fromCache || '0'} from the build cache (the rest were up to date).`,
-    `npm ci skipped: ${info.npmCiSkipped || '?'}. Tests: ${info.tests}. Builds kept: ${kept || '?'} (${folderMb(relDir) || '?'} MB). Free disk: ${diskFreeGb(toolsDir) || '?'} GB.`,
+    `npm ci skipped: ${info.npmCiSkipped || '?'}. Tests: ${String(info.tests).replace(/\.$/, '')}. Builds kept: ${kept || '?'} (${folderMb(relDir) || '?'} MB). Free disk: ${diskFreeGb(toolsDir) || '?'} GB.`,
+    ]),
   ];
   if (info.flaky) lines.push(`Flaky (failed, then passed on the rerun): ${clean(info.flaky) ?? '(hidden)'}`);
   if (result !== 'OK') {
