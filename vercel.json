@@ -23,5 +23,12 @@
       "source": "/parents",
       "destination": "/admin.html"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true,
+      "preview": true
+    }
+  }
 }
