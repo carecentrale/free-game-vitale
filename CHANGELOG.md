@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.155: Readable colours (Nick's report of 3 Dec 2026)
+- Nick: the Fireball card on "Magic unlocked!" was "barely visible", and the same with a light blue.
+- **The cause**: the warm panels (0.6.124) turn the old dark box into parchment but leave its buttons alone, so the skill buttons kept white words on a see-through white background (1.2 to 1, unreadable). They are now dark brown words on a light warm button, with a wooden border.
+- **A safety rule** in the warm panels block: any old see-through white button left in a warm panel now turns light with brown words.
+- **Every colour checked** against the readability line for normal text (WCAG AA, 4.5 to 1), and the ones below it darkened in the same colour family: green buttons `#3aa83a` to `#2e852e` (edge `#1f5f1f`; the other greens `#2e9e4f` and `#3b9a4a` too), blue "chosen" `#3d7fc4` to `#3977b8`, grey "off" `#a9a29a` to `#79746e`, orange `#e8892e` to `#a96422`, red `#d9473b` to `#cf4438`, Log off orange `#e08a1e` to `#a66616`, headings `#9a5a1e` to `#864e1a`, amber words `#a8561a` to `#8e4916`, the dimmed trade words `#8a7a66` to `#5a4f42`. The gold Roll button keeps its gold and gets brown words.
+- **Built differently** (for the PM): Nick asked in chat, built at once on his request, no hand-off. Colours of the warm panels (Nick's choice of 29 Nov 2026) are slightly darker. Kept as they were: Facebook's brand blue on its hidden sign-in button; the parent emails and the website (not checked in this release).
+- **Test**: `scripts/tests/readable-colours.test.mjs` measures every text and background pair set together in the game file, the warm panels' colours, and the skill button.
+- Checked: syntax, fast tests, the colour measurements. Not checked: looked at in a browser (the game's libraries cannot load here), played by Nick. The light blue Nick saw is not known for sure: the blue buttons are darker now; if it is still faint, a screenshot will find it.
+
 ## 0.6.154: Bushes and stumps to find in the Canadian lands (Nick's "build it" of 2 Dec 2026)
 - Built from the builder's own requirement "Builder to PM 2 Dec 2026: requirement, the bushes and stumps of the Canadian lands (Ringbook part 2)" (Drive, PM requirements), on Nick's "build it". No PM hand-off: the six open questions were answered with the requirement's recommendations (below).
 - **The bush table** `www/data/bushes.csv`: 18 real Canadian shrubs, made by the builder (not the PM), each row with its source: the Government of Alberta's Guide to the Common Native Trees and Shrubs of Alberta (14 rows), the Garry Oak Ecosystems Recovery Team (common juniper), South Nation Conservation (highbush cranberry), Montreal's Space for Life (bearberry) and The Canadian Encyclopedia (lowbush blueberry). Not one of them is already in the tree table (Saskatoon, choke cherry, Canada yew, speckled alder and others are trees there). Every home has at least 5 kinds: Forest 10, Taiga 9, Grassland 10, Cold edge 5. Three secret cards: bracted honeysuckle, swamp birch, wild gooseberry.

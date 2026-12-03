@@ -5533,7 +5533,7 @@ test('SPEC-061: Settings, For grown-ups asks for a new PIN twice, then opens the
       const p = G.check('purchase'); out.oneCall = G.open() && G.mode() === 'pad';
       for (let i = 0; i < 5; i++) await G.type('0000');
       out.rest = /Too many tries\. Please try again a little later\./.test(G.html()) && !/data-gk/.test(G.html());
-      out.calm = !/error|red|#d9473b|#b3402e/i.test(G.html());
+      out.calm = !/error|red|#d9473b|#cf4438|#b3402e/i.test(G.html());
       G.back(); out.answer = await p;
       out.events = G.events();
       // the PIN: on this device only, not readable back, not in any saved game or record

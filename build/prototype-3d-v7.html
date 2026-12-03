@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.154 (3D)</title>
+<title>Adventurers of Drenerics v0.6.155 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -79,7 +79,7 @@
         c.innerHTML = '<div style="background:#f6e3c6;border:4px solid #9a6a3c;border-radius:18px;color:#4a2c17;max-width:min(420px,90vw);padding:18px 20px;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.35)">' +
           '<div style="font-size:21px;font-weight:700">Oh no! The game could not start.</div>' +
           '<div style="margin-top:8px;font-size:16px">It is not your fault. The game makers get a note about it.</div>' +
-          '<button id="startFailRetry" style="margin-top:14px;min-height:56px;padding:0 28px;border:0;border-radius:999px;background:#3aa83a;color:#fff;font-size:19px;font-weight:700">Try again</button>' +
+          '<button id="startFailRetry" style="margin-top:14px;min-height:56px;padding:0 28px;border:0;border-radius:999px;background:#2e852e;color:#fff;font-size:19px;font-weight:700">Try again</button>' +
           '<details style="margin-top:12px;text-align:left;font-size:12px"><summary style="cursor:pointer">For grown-ups</summary><div id="startFailLines" style="white-space:pre-wrap;word-break:break-word;margin-top:4px"></div></details></div>';
         document.body.appendChild(c);
         document.getElementById('startFailRetry').addEventListener('click', function () { location.reload(); });
@@ -149,7 +149,7 @@
   #chatBtn svg{width:28px;height:28px}
   #chatBtn.new{border-color:#ffd43b;animation:chatGlow 1.2s ease-in-out infinite}
   @keyframes chatGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,212,59,.9)}50%{box-shadow:0 0 0 10px rgba(255,212,59,0)}}
-  #chatCount{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#d9473b;color:#fff;font:bold 13px sans-serif;display:none;align-items:center;justify-content:center;padding:0 5px;box-sizing:border-box}
+  #chatCount{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#cf4438;color:#fff;font:bold 13px sans-serif;display:none;align-items:center;justify-content:center;padding:0 5px;box-sizing:border-box}
   #chatBtn.new #chatCount{display:flex}
   #chatPeek{position:fixed;left:78px;bottom:26px;max-width:min(60vw,340px);background:rgba(0,0,0,.6);color:#fff;font-size:14px;padding:6px 10px;border-radius:10px;pointer-events:none;z-index:11;transition:opacity .6s;opacity:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3}
   #chatLog{position:fixed;left:16px;bottom:80px;width:min(340px,80vw);max-height:40vh;background:rgba(10,12,25,.85);color:#fff;border-radius:12px;z-index:21;display:none;flex-direction:column;box-sizing:border-box}
@@ -186,9 +186,9 @@
   .vol .vs.off.on{background:#8a4038}
   #quit{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,86vw);background:rgba(20,20,35,.96);color:#fff;border-radius:16px;padding:18px;display:none;z-index:30;box-sizing:border-box;text-align:center;font-size:17px}
   #quit button{display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer}
-  #quitYes{background:#d9473b;color:#fff}
+  #quitYes{background:#cf4438;color:#fff}
   #quitNo{background:#3b6fd8;color:#fff}
-  #quitLogOff{background:#e08a1e;color:#fff}
+  #quitLogOff{background:#a66616;color:#fff}
   #teleBtn{flex:none;width:36px;height:36px;border-radius:50%;background:#8e44ad;border:2px solid #d7b3ee;box-shadow:0 0 8px rgba(142,68,173,.8);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;user-select:none;box-sizing:border-box}
   #teleBtn.wait{opacity:.45}
   #settings{position:fixed;left:8%;right:8%;top:6%;bottom:6%;background:rgba(20,20,35,.94);color:#fff;border-radius:16px;padding:14px;display:none;overflow:auto;z-index:21;box-sizing:border-box;font-size:15px}
@@ -287,7 +287,7 @@
   #tipPanel .tname{font-size:clamp(15px,3.8vmin,19px);font-weight:700;color:#ffd54a}
   #tipPanel .ttext{font-size:clamp(22px,6vmin,32px);font-weight:700;margin:8px 0 14px;line-height:1.25}
   #tipPanel button{display:block;margin:0 auto;font-family:inherit;color:#fff;cursor:pointer}
-  #tipPanel .tbig{min-height:clamp(60px,15vmin,84px);width:min(320px,100%);border:3px solid rgba(255,255,255,.35);border-radius:16px;background:#2e9e4f;font-size:clamp(24px,6.5vmin,34px);font-weight:700}
+  #tipPanel .tbig{min-height:clamp(60px,15vmin,84px);width:min(320px,100%);border:3px solid rgba(255,255,255,.35);border-radius:16px;background:#2e852e;font-size:clamp(24px,6.5vmin,34px);font-weight:700}
   #tipPanel .tsmall{margin-top:10px;min-height:48px;min-width:160px;padding:8px 20px;border:2px solid rgba(255,255,255,.35);border-radius:12px;background:transparent;font-size:clamp(15px,4vmin,18px)}
   /* Quiz Friends question panel (0.6.63): large text, three big answer buttons and "Not now"; it fits a phone held either way */
   #quizPanel{position:fixed;inset:0;background:rgba(10,12,25,.8);display:flex;align-items:center;justify-content:center;z-index:55;padding:8px;box-sizing:border-box}
@@ -317,7 +317,7 @@
   #quizPanel .qs.fix{border-style:solid;border-color:#ffd54a;color:#ffd54a}
   #quizPanel .qt{background:#3b6fd8;border:3px solid rgba(255,255,255,.35)}
   #quizPanel .qt.used{opacity:.2}
-  #quizPanel .qa.ok{background:#2e9e4f;border-color:#fff}
+  #quizPanel .qa.ok{background:#2e852e;border-color:#fff}
   /* Hint, Another question and Not now (0.6.75): three small buttons in one row under the answers, each at least 48 px tall */
   #tradePanel{position:fixed;inset:0;background:rgba(10,12,25,.8);display:flex;align-items:center;justify-content:center;z-index:55;padding:8px;box-sizing:border-box}
   #tradePanel .qbox{position:relative;background:#1d2440;color:#fff;border-radius:18px;padding:clamp(10px,3vmin,20px);width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;text-align:center}
@@ -327,7 +327,7 @@
   #tradePanel .tside{flex:1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-size:clamp(13px,3.6vmin,17px)}
   #tradePanel .ti{width:28px;height:28px;flex:none;background-size:cover;image-rendering:pixelated;border-radius:4px}
   #tradePanel .tarrow{font-size:20px;opacity:.8}
-  #tradePanel .tbuy{flex:none;min-width:72px;min-height:44px;border:0;border-radius:12px;background:#3b9a4a;color:#fff;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer}
+  #tradePanel .tbuy{flex:none;min-width:72px;min-height:44px;border:0;border-radius:12px;background:#2e852e;color:#fff;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer}
   #tradePanel .tbuy.off{background:#555;opacity:.6}
   #tradePanel .tsave{flex:none;min-height:44px;padding:4px 10px;border:2px solid #f2c94c;border-radius:12px;background:transparent;color:#f2c94c;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
   #jarBtn{display:none;align-items:center;gap:6px;padding:4px 10px;background:rgba(0,0,0,.4);color:#fff;border-radius:8px;font-size:14px;cursor:pointer;white-space:nowrap;min-height:36px;box-sizing:border-box}
@@ -350,7 +350,7 @@
   /* After a right answer (0.6.78): "Play again" and "Done", big enough for small fingers */
   #quizPanel .qend{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
   #quizPanel .qend button{flex:1 1 140px;min-height:64px;border:3px solid rgba(255,255,255,.35);border-radius:16px;color:#fff;font-family:inherit;font-size:clamp(20px,5.5vmin,28px);font-weight:700;cursor:pointer}
-  #quizPanel .qagain{background:#2e9e4f}
+  #quizPanel .qagain{background:#2e852e}
   #quizPanel .qdone{background:#3b6fd8}
   #quizPanel .qbadge{margin-top:6px;font-size:clamp(18px,4.8vmin,24px);font-weight:700;color:#7df9ff}
   #quizPanel .qnot{margin-top:10px;min-height:48px;min-width:160px;padding:10px 22px;border:2px solid rgba(255,255,255,.35);border-radius:12px;background:transparent;color:#fff;font-family:inherit;font-size:18px;cursor:pointer}
@@ -362,7 +362,7 @@
      Parchment, a wooden border, brown words, round pill buttons. Panels are 25% smaller than before (zoom .75); buttons in
      them are drawn at least 56 px tall, so on screen they stay about 42 px, close to the 44 px phones advise for small fingers. The backdrops behind the panels stay dark. Inline dark boxes made
      by the script are matched by their style text, so a panel added later in the old colours still turns warm. */
-  :root{--wp:#f6e3c6;--wp2:#ecd2ac;--wb:#9a6a3c;--wt:#5a3416;--wh:#9a5a1e;--wa:#a8561a;--wg:#3aa83a;--wgd:#22762a;--wbr:#6b4a2e}
+  :root{--wp:#f6e3c6;--wp2:#ecd2ac;--wb:#9a6a3c;--wt:#5a3416;--wh:#864e1a;--wa:#8e4916;--wg:#2e852e;--wgd:#1f5f1f;--wbr:#6b4a2e}
   #powers,#quit,#settings,#bag,#chatLog,#wiz .box,#slots .box,#tipPanel .tbox,#quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#teachPanel>div,#heroPanel .box,
   [style*="background:#1d2440"],[style*="background:rgba(20,20,35"],[style*="background:#1e2236"],#updNeeded>div{background:var(--wp)!important;color:var(--wt)!important;border:5px solid var(--wb)!important;border-radius:22px!important;box-shadow:0 6px 0 rgba(60,35,15,.45)!important}
   /* Quiz friends, Vital's tips, the start wizard and the save slots keep their full size: small children use them on their own */
@@ -381,9 +381,9 @@
   /* buttons: round pills with a darker bottom edge; plain (outlined) buttons turn brown on parchment */
   #tradePanel .tbuy,#wiz .nav button,#slots button.play{border:0!important;border-radius:999px!important;background:var(--wg)!important;color:#fff!important;box-shadow:inset 0 -4px 0 var(--wgd)!important;font-weight:800}
   /* quiz answers and letters keep their 3 px border (their size counts it), in a darker edge of their own colour */
-  #quizPanel .qa,#quizPanel .qend button,#tipPanel .tbig{border-color:#22762a!important;background:var(--wg)!important;color:#fff!important;box-shadow:inset 0 -4px 0 var(--wgd)!important}
-  #quizPanel .qdone,#quizPanel .qt{background:#3d7fc4!important;border-color:#245a92!important;color:#fff!important;box-shadow:inset 0 -4px 0 #245a92!important}
-  #tradePanel .tbuy.off{background:#a9a29a!important;box-shadow:inset 0 -4px 0 #7c766f!important;opacity:1!important}
+  #quizPanel .qa,#quizPanel .qend button,#tipPanel .tbig{border-color:#1f5f1f!important;background:var(--wg)!important;color:#fff!important;box-shadow:inset 0 -4px 0 var(--wgd)!important}
+  #quizPanel .qdone,#quizPanel .qt{background:#3977b8!important;border-color:#245a92!important;color:#fff!important;box-shadow:inset 0 -4px 0 #245a92!important}
+  #tradePanel .tbuy.off{background:#79746e!important;box-shadow:inset 0 -4px 0 #57534f!important;opacity:1!important}
   #tradePanel .qnot,#quizPanel .qnot,#quizPanel .qrow button,#tipPanel .tsmall,#jarPanel button,#slots button:not(.play),#wiz .nav button.secondary,#quit button,#settings button,#bag button,#chatLog .head button{border:2px solid var(--wb)!important;border-radius:999px!important;background:#fff6e6!important;color:var(--wt)!important;font-weight:800}
   #quitYes{background:var(--wg)!important;color:#fff!important;border-color:var(--wgd)!important}
   #tradePanel .tsave{border-color:var(--wa)!important;color:var(--wa)!important;border-radius:999px!important}
@@ -395,9 +395,9 @@
   /* close buttons (an X) become round brown buttons */
   #powersClose,#settingsClose,#bagClose{min-height:40px;min-width:40px;padding:6px 14px!important;border-radius:999px!important;background:var(--wbr)!important;color:#fff!important;border:0!important;display:inline-flex!important;align-items:center;justify-content:center;font-weight:800;box-sizing:border-box}
   /* buttons that show a choice by their colour keep it, in the warm colours: green on, grey off, blue chosen */
-  #settings button[style*="background:#2e9e4f"],#bag button[style*="background:#2e9e4f"],#settings button[style*="background:#3b9a4a"]{background:var(--wg)!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 var(--wgd)!important}
-  #settings button[style*="background:#666b80"],#settings button[style*="background:#555"],#bag button[style*="background:#666b80"]{background:#a9a29a!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 #7c766f!important}
-  #settings button[style*="background:#3b6fd8"],#bag button[style*="background:#3b6fd8"],[style*="background:#1d2440"] button[style*="background:#3b6fd8"]{background:#3d7fc4!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 #245a92!important}
+  #settings button[style*="background:#2e852e"],#bag button[style*="background:#2e852e"],#settings button[style*="background:#2e852e"]{background:var(--wg)!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 var(--wgd)!important}
+  #settings button[style*="background:#666b80"],#settings button[style*="background:#555"],#bag button[style*="background:#666b80"]{background:#79746e!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 #57534f!important}
+  #settings button[style*="background:#3b6fd8"],#bag button[style*="background:#3b6fd8"],[style*="background:#1d2440"] button[style*="background:#3b6fd8"]{background:#3977b8!important;color:#fff!important;border:0!important;box-shadow:inset 0 -4px 0 #245a92!important}
   #tradePanel .tcount{display:inline-block;min-width:26px;padding:2px 8px;border-radius:999px;background:#d63a2f;color:#fff;font-weight:900;font-size:14px;text-align:center}
   /* merchant and trading post (0.6.124) */
   #tradePanel .thead{display:flex;align-items:center;gap:8px}#tradePanel .thead .qtext{flex:1}
@@ -415,8 +415,8 @@
   #tradePanel .tnone{grid-column:1/-1;opacity:.6;font-size:13px;padding:10px}
   #tradePanel .tbar{display:flex;align-items:center;gap:8px;background:var(--wp2);border-radius:16px;padding:8px 10px;margin-top:10px;text-align:left}
   #tradePanel .tbtext{flex:1;font-weight:800;font-size:15px}#tradePanel .tbtext small{display:block;font-weight:600;opacity:.75}
-  #tradePanel .tlans.lok{background:var(--wg)!important}#tradePanel .tlans.lno{background:#e8892e!important;box-shadow:inset 0 -4px 0 #b0601a!important}
-  #tradePanel .tlans.ldim{background:#cfc4b4!important;box-shadow:none!important;color:#8a7a66!important}
+  #tradePanel .tlans.lok{background:var(--wg)!important}#tradePanel .tlans.lno{background:#a96422!important;box-shadow:inset 0 -4px 0 #7d4818!important}
+  #tradePanel .tlans.ldim{background:#cfc4b4!important;box-shadow:none!important;color:#5a4f42!important}
   #tradePanel .tlwhy{display:flex;flex-direction:column;gap:2px;text-align:left;border-radius:14px;padding:10px 12px;margin-top:6px}
   #tradePanel .tlwhy.ok{background:#dff3d6;color:#235c1e}#tradePanel .tlwhy.no{background:#fde2c8;color:#7a3e0c}
   #quit button,#powers button,#tradePanel .qbox button,#jarPanel .qbox button,#teachPanel>div button,[style*="background:#1d2440"] button{min-height:56px}
@@ -427,6 +427,9 @@
   #updNeeded #updGo{background:var(--wg)!important;box-shadow:inset 0 -5px 0 var(--wgd);border-radius:999px!important}
   [style*="background:#1e2236"] [style*="color:#fff"]:not(button),[style*="background:#1d2440"] [style*="color:#fff"]:not(button){color:inherit!important}
   [style*="color:#ffb4b4"]{color:#b3261e!important}
+  /* Readable colours (0.6.155): a see-through white button left from the old dark panels (white words) turns into a light warm button with brown words */
+  [style*="background:#1e2236"] button[style*="background:rgba(255,255,255"],[style*="background:#1d2440"] button[style*="background:rgba(255,255,255"]{background:#fff6e6!important;color:var(--wt)!important;border-color:var(--wb)!important}
+  [style*="background:#1e2236"] button[style*="background:rgba(255,255,255"] *,[style*="background:#1d2440"] button[style*="background:rgba(255,255,255"] *{color:inherit!important;opacity:1!important}
   [style*="background:#1e2236"] button[style*="background:transparent"],[style*="background:#1d2440"] button[style*="background:transparent"],#updNeeded button[style*="background:transparent"]{color:var(--wt)!important;border:2px solid var(--wb)!important;border-radius:999px!important}
   [style*="background:#2a3050"]{background:var(--wbr)!important;color:#fff!important}
   [style*="background:#1e2236"] input,[style*="background:#1d2440"] input{border:2px solid var(--wb)!important;background:#fff!important;color:var(--wt)!important}
@@ -493,7 +496,7 @@
   #tutBar .tdots i.star{width:auto;height:auto;background:none;color:#e8a628;font-size:16px;line-height:1}
   #tutBar .tdots span{margin-left:6px}
   #tutBar button{flex:none;min-height:48px;padding:4px 14px;border:2px solid var(--wb);border-radius:999px;background:#fff6e6;color:var(--wt);font:800 15px system-ui,sans-serif;cursor:pointer}
-  #tutBar .tgo{border-color:#22762a;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
+  #tutBar .tgo{border-color:#1f5f1f;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
   @media (max-height:500px){#tutBar{width:min(720px,calc(100vw - 16px));padding:5px 8px}#tutBar.show{display:flex;align-items:center;gap:8px}#tutBar .trow:first-child{flex:1;min-width:0}#tutBar .tface{width:40px;height:40px}#tutBar .tbtns{flex:none;margin-top:0}#tutBar .tdots{flex:none}#tutBar .tdots i{display:none}#tutBar .tdots span{margin-left:0}}
   @media (max-width:480px){#tutBar .tdots span{display:none}#tutBar button{padding:4px 10px;font-size:14px}}
   body.tuton #topbar,body.tuton #bagBtn,body.tuton #hudBtn,body.tuton #hud{margin-top:var(--tutH,0px)}
@@ -503,8 +506,8 @@
   #tipPanel .tpic{flex:none;width:clamp(40px,11vmin,56px);height:clamp(40px,11vmin,56px);line-height:0}
   #tipPanel .tpic svg{width:100%;height:100%}
   #tipPanel .ttick{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:0 0 12px;padding:8px 12px;border:2px solid var(--wb);border-radius:14px;background:#fff6e6;color:var(--wt);font-size:clamp(16px,4.2vmin,20px);font-weight:800;text-align:left}
-  #tipPanel .ttick .tsq{flex:none;width:32px;height:32px;border:3px solid var(--wb);border-radius:8px;background:#fff;color:#22762a;font-size:24px;line-height:28px;text-align:center}
-  #tipPanel .ttick.on{border-color:#22762a}
+  #tipPanel .ttick .tsq{flex:none;width:32px;height:32px;border:3px solid var(--wb);border-radius:8px;background:#fff;color:#1f5f1f;font-size:24px;line-height:28px;text-align:center}
+  #tipPanel .ttick.on{border-color:#1f5f1f}
   #tipPanel .tsmall.off{opacity:.45}
   #tipPanel .tnote{margin-top:10px;font-size:clamp(14px,3.6vmin,16px);font-weight:700}
   #tipPanel .tread{margin-top:10px}
@@ -513,7 +516,7 @@
   .tutPulse.tutStill{animation:none}
   .hlooks{display:flex;justify-content:space-between;gap:0}.hlook{padding:2px;border:3px solid transparent;border-radius:50%;background:transparent;line-height:0;cursor:pointer}.hlook.on{border-color:#e8a628}
   .hname{margin:8px 0;padding:12px 8px;border-radius:16px;background:#fff6e6;border:3px solid #e8a628;font-size:26px;font-weight:900;color:var(--wh)}
-  .hroll{display:block;width:100%;min-height:58px;border:0;border-radius:999px;background:#e8a628;box-shadow:inset 0 -5px 0 #b07a12;color:#fff;font-size:20px;font-weight:900;cursor:pointer;margin-bottom:8px;font-family:inherit}
+  .hroll{display:block;width:100%;min-height:58px;border:0;border-radius:999px;background:#e8a628;box-shadow:inset 0 -5px 0 #b07a12;color:#5a3416;font-size:20px;font-weight:900;cursor:pointer;margin-bottom:8px;font-family:inherit}
   .hnote{font-size:13px;opacity:.8}
   #meBox{margin-top:12px;padding:12px;border-radius:16px;background:var(--wp2);text-align:left}
   #meBox .mehead{font-size:13px;font-weight:900;letter-spacing:.05em;color:var(--wh)}
@@ -3426,7 +3429,7 @@ function badgesHtml() {
     const next = lv < L.length ? fillText(BADGE_TEXT.progress, { n, t: L[lv], what: T.what, name: badgeName(s, lv), gems: badgeGems(s, lv) }) : BADGE_TEXT.all;
     return `<div class="pbadges" data-bset="${s.id}"><div class="pbtitle">${esc(T.name)}: ${Math.min(lv, L.length)} of ${L.length}</div>` +
       `<div class="pbrow">` + L.map((t, i) => `<div class="pb${i < lv ? '' : ' off'}" role="button" data-bstar="${s.id}:${i}" style="cursor:pointer">${badgeStar(i < lv)}${esc(String(t))}</div>`).join('') + `</div>` +
-      `<div class="pbnext">${esc(why || next)}</div>` + (s.extra ? `<div class="pbnext">${esc(s.extra())}</div>` : '') + ((s.id === 'trees' && treeTable) || (s.id === 'bushes' && bushTable) ? `<button class="bookBtn" data-book="${s.id}" style="margin-top:6px;min-height:56px;width:100%;border:0;border-radius:999px;background:#3aa83a;color:#fff;font-weight:800;font-size:16px;cursor:pointer">${esc(BADGE_TEXT.book)}</button>` : '') + `</div>`;
+      `<div class="pbnext">${esc(why || next)}</div>` + (s.extra ? `<div class="pbnext">${esc(s.extra())}</div>` : '') + ((s.id === 'trees' && treeTable) || (s.id === 'bushes' && bushTable) ? `<button class="bookBtn" data-book="${s.id}" style="margin-top:6px;min-height:56px;width:100%;border:0;border-radius:999px;background:#2e852e;color:#fff;font-weight:800;font-size:16px;cursor:pointer">${esc(BADGE_TEXT.book)}</button>` : '') + `</div>`;
   });
   return `<div class="pname">${esc(BADGE_TEXT.title)}</div>` + (badgeTip ? `<div id="badgeTip" class="pbnext" style="margin:0 0 8px;font-weight:700">${esc(badgeTip)}</div>` : '') + rows.join('') +
     `<button id="badgesBack">${esc(BADGE_TEXT.back)}</button>`;
@@ -4708,6 +4711,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.155', title: 'Easier to read', items: [
+    'The Fireball card on "Magic unlocked!" was very faint. Its words are now dark brown on a light button.',
+    'Some buttons and titles were a little pale. Their colours are a bit darker now, so every word is easy to read.',
+  ] },
   { v: '0.6.154', title: 'Bushes and stumps to find', items: [
     'Eighteen kinds of real Canadian bushes now grow in the forest, the taiga, the grassland and the cold edge: hazel, wild rose, Labrador tea, blueberries and more, each at its real size.',
     'Tap a bush to see its name, its size and what to look for, like its flowers or berries. Most bushes will have a fun fact too.',
@@ -5284,26 +5291,26 @@ function renderSettings() {
     `<div style="margin-top:14px"><b>&#127925; Music</b>${volHtml('music')}</div>` +
     // Quiz friends switch (0.6.63): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#10067; Quiz friends</b><div style="font-size:13px;opacity:.8;margin-top:2px">A friendly character asks a maths question or a word to spell, for gems</div></div>` +
-    `<button id="quizSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${quizOn ? '#2e9e4f' : '#666b80'}">${quizOn ? 'On' : 'Off'}</button></div>` +
+    `<button id="quizSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${quizOn ? '#2e852e' : '#666b80'}">${quizOn ? 'On' : 'Off'}</button></div>` +
     // Show other players' pets and trails (0.6.116, SPEC-050 G): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128062; Show other players' pets and trails</b><div style="font-size:13px;opacity:.8;margin-top:2px">Turn off on a small screen if it gets busy</div></div>` +
-    `<button id="petsSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${otherPetsOn ? '#2e9e4f' : '#666b80'}">${otherPetsOn ? 'On' : 'Off'}</button></div>` +
+    `<button id="petsSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${otherPetsOn ? '#2e852e' : '#666b80'}">${otherPetsOn ? 'On' : 'Off'}</button></div>` +
     // Tips from Vital switch (0.6.73): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128024; Tips from Vital</b><div style="font-size:13px;opacity:.8;margin-top:2px">Vital the elephant shows you what to do the first time something new happens</div></div>` +
-    `<button id="vitalSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${vital.on ? '#2e9e4f' : '#666b80'}">${vital.on ? 'On' : 'Off'}</button></div>` +
+    `<button id="vitalSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${vital.on ? '#2e852e' : '#666b80'}">${vital.on ? 'On' : 'Off'}</button></div>` +
     // The first adventure (0.6.129, SPEC-041): play it again, see What to do next, call Vital back when he is resting
     `<div id="vitalBtns" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button id="tutAgainBtn" style="flex:1 1 200px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">Play the help adventure again</button>` +
     `<button id="tutNextBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">What to do next</button>` +
     (vital.pal === 'rest' && vital.adv !== 'run' && vital.adv !== 'new' ? `<button id="vitalBackBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">Call Vital back</button>` : '') + '</div>' +
     // Tips from Mirelo switch (0.6.93, SPEC-028): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#10024; Tips from Mirelo</b><div style="font-size:13px;opacity:.8;margin-top:2px">Mirelo the mage drops by with magic tips</div></div>` +
-    `<button id="mireloSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${mireloOn ? '#2e9e4f' : '#666b80'}">${mireloOn ? 'On' : 'Off'}</button></div>` +
+    `<button id="mireloSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${mireloOn ? '#2e852e' : '#666b80'}">${mireloOn ? 'On' : 'Off'}</button></div>` +
     // Mirelo's voice (0.6.103): only shown while Teacher Mirelo is on (the test switch); on at first, kept on this device
     (teachOn ? `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128266; Mirelo's voice</b><div style="font-size:13px;opacity:.8;margin-top:2px">Turn his talking voice on or off</div></div>` +
-    `<button id="mireloVoiceSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${mireloVoice ? '#2e9e4f' : '#666b80'}">${mireloVoice ? 'On' : 'Off'}</button></div>` : '') +
+    `<button id="mireloVoiceSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${mireloVoice ? '#2e852e' : '#666b80'}">${mireloVoice ? 'On' : 'Off'}</button></div>` : '') +
     // Load my game by itself (0.6.83): the same choice as the tick box on the start menu, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#127984; Load my game by itself</b><div style="font-size:13px;opacity:.8;margin-top:2px">Opens the game you played last, with no start menu. Off: the menu shows each time</div></div>` +
-    `<button id="autoLoadSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${autoLoadOn() ? '#2e9e4f' : '#666b80'}">${autoLoadOn() ? 'On' : 'Off'}</button></div>` +
+    `<button id="autoLoadSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${autoLoadOn() ? '#2e852e' : '#666b80'}">${autoLoadOn() ? 'On' : 'Off'}</button></div>` +
     `<details style="margin-top:14px"><summary style="cursor:pointer;padding:12px 0">Music, sound and picture credits</summary><div id="creditList" style="font-size:13px;opacity:.9">${creditsHtml()}</div><div id="picCredit" style="font-size:13px;opacity:.9;margin-top:8px">Pictures in word questions: Twemoji, copyright Twitter, Inc and other contributors, licensed under CC BY 4.0.</div><div id="modelCredit" style="font-size:13px;opacity:.9;margin-top:8px">One of the Brute's looks: &quot;Big arm&quot; by Quaternius (poly.pizza/m/KaVJET0WHx), CC BY 3.0 (creativecommons.org/licenses/by/3.0). Changed: texture re-saved as WebP. The other creature and dragon models are by Quaternius, public domain (CC0).</div></details>` +
     `<div style="margin-top:10px"><b>Game version ${esc(VERSION)}</b>${updLine() ? `<div id="updLine" style="font-size:14px;opacity:.85;margin-top:2px">${esc(updLine())}</div>` : ''}</div>` +
     // The list of changes is folded away, so the Quit button below is easy to reach
@@ -5318,7 +5325,7 @@ function renderSettings() {
     // Delete my data, above Quit (0.6.92, SPEC-010): for grown-ups; it opens its own screens and deletes nothing by itself
     `<button id="settingsDelete" style="display:block;width:100%;margin-top:28px;min-height:48px;padding:12px;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Delete my data</button>` +
     `<div style="font-size:13px;opacity:.8;margin-top:4px;text-align:center">For grown-ups: removes everything the game holds</div>` +
-    `<button id="settingsQuit" style="display:block;width:100%;margin-top:14px;min-height:48px;padding:12px;background:#d9473b;color:#fff;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Quit the game</button>`;
+    `<button id="settingsQuit" style="display:block;width:100%;margin-top:14px;min-height:48px;padding:12px;background:#cf4438;color:#fff;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Quit the game</button>`;
 }
 function toggleSettings(force) {
   const was = settingsOpen;
@@ -5434,7 +5441,7 @@ let powersShown = '';
 function powersHtml() {
   const row = (k, ratio) => `<div class="prow">${LABEL[k]} Lv ${pw[k].lvl}<div class="bar"><div style="width:${Math.min(1, ratio) * 100}%;background:${BAR[k]}"></div></div></div>`;
   if (powersView === 'badges') return badgesHtml();   // the Badges page (0.6.133, SPEC-070)
-  return `<div class="pname">${esc(playerName)}</div>` + `<button id="badgesBtn" style="display:block;width:100%;min-height:56px;margin:4px 0 12px;border:0;border-radius:999px;background:#3aa83a;color:#fff;font-size:18px;font-weight:800;cursor:pointer">&#11088; ${esc(BADGE_TEXT.open)}</button>` +   // the quiz stars and Castle restorer moved to the Badges page
+  return `<div class="pname">${esc(playerName)}</div>` + `<button id="badgesBtn" style="display:block;width:100%;min-height:56px;margin:4px 0 12px;border:0;border-radius:999px;background:#2e852e;color:#fff;font-size:18px;font-weight:800;cursor:pointer">&#11088; ${esc(BADGE_TEXT.open)}</button>` +   // the quiz stars and Castle restorer moved to the Badges page
     row('dig', pw.dig.xp / need(pw.dig.lvl)) + row('build', pw.build.xp / need(pw.build.lvl)) + row('inv', invTotal() / invCap()) +
     row('fight', pw.fight.xp / need(pw.fight.lvl)) + (skills.length ? row('magic', pw.magic.xp / need(pw.magic.lvl)) : '') +
     (missions.n ? `<div class="prow">Missions done: ${missions.n}</div>` : '') +   // SPEC-050 C
@@ -5539,28 +5546,28 @@ function dmdRender() {
       `<ul style="margin:6px 0 0 20px;padding:0;font-size:14px;opacity:.9"><li>Gameplay records and error reports. They are kept under one-visit codes and cannot be tied to a person.</li>` +
       `<li>Shared worlds. They are kept, so friends do not lose them.</li></ul>` +
       (dmd.signedIn ? `<div style="margin-top:12px;font-size:14px;opacity:.9">A code will be sent by email to the address you signed in with.</div>` : '') +
-      btn('want', 'I want to delete my data', '#d9473b') + cancel;
+      btn('want', 'I want to delete my data', '#cf4438') + cancel;
   } else if (dmd.step === 'sure') {
     body = `<div style="margin-top:4px;font-weight:700;font-size:18px">This cannot be undone.</div>` +
       `<div style="margin-top:8px">Once deleted, the saved games${dmd.signedIn ? ', the cloud save and the parent account' : ''} cannot be brought back.</div>` +
       `<div style="margin-top:8px">To go on, press and hold the button for 3 seconds.</div>` +
       `<button data-dmd="hold" id="dmdHold" style="position:relative;overflow:hidden;display:block;width:100%;margin-top:14px;min-height:56px;padding:12px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer;color:#fff;background:#7a2a24;touch-action:none;user-select:none;-webkit-user-select:none">` +
-      `<span id="dmdFill" style="position:absolute;left:0;top:0;bottom:0;width:0;background:#d9473b"></span><span style="position:relative">Delete everything (hold)</span></button>` + cancel;
+      `<span id="dmdFill" style="position:absolute;left:0;top:0;bottom:0;width:0;background:#cf4438"></span><span style="position:relative">Delete everything (hold)</span></button>` + cancel;
   } else if (dmd.step === 'word') {
     body = `<div style="margin-top:4px">Last check: type the word <b>DELETE</b> in capital letters.</div>` +
       input('dmdWord', 'type="text" maxlength="6" autocapitalize="characters" aria-label="Type the word DELETE"') + msg +
-      btn('word', dmd.busy ? 'Please wait...' : 'Continue', '#d9473b', 'id="dmdWordGo" disabled') + cancel;
+      btn('word', dmd.busy ? 'Please wait...' : 'Continue', '#cf4438', 'id="dmdWordGo" disabled') + cancel;
   } else if (dmd.step === 'code') {
     body = `<div style="margin-top:4px">We sent a 6-digit code by email to the address you signed in with. Type it here within 15 minutes.</div>` +
       `<div style="margin-top:8px;font-size:14px;opacity:.9">Nothing has been deleted yet.</div>` +
       input('dmdCode', 'type="text" inputmode="numeric" maxlength="6" aria-label="The 6-digit code"') + msg +
-      btn('code', dmd.busy ? 'Please wait...' : 'Delete my data now', '#d9473b') +
+      btn('code', dmd.busy ? 'Please wait...' : 'Delete my data now', '#cf4438') +
       btn('again', 'Send the code again', '#666b80') + cancel;
   } else if (dmd.step === 'stopped') {
     body = `<div id="dmdMsg" style="margin-top:4px">${esc(dmd.msg)}</div>` + btn('cancel', 'Close', '#3b6fd8');
   } else if (dmd.step === 'done') {
     body = `<div id="dmdMsg" style="margin-top:4px;font-weight:700;font-size:18px">Your data has been deleted.</div>` +
-      `<div style="margin-top:8px">The game will now open as on a first visit.</div>` + btn('restart', 'OK', '#2e9e4f');
+      `<div style="margin-top:8px">The game will now open as on a first visit.</div>` + btn('restart', 'OK', '#2e852e');
   }
   dmdEl.innerHTML = `<div id="dmdBox" data-step="${dmd.step}" style="background:#1e2236;color:#fff;border-radius:16px;padding:18px;width:min(420px,92vw);max-height:92vh;overflow:auto;box-sizing:border-box;font-size:16px;line-height:1.4">` +
     `<div style="font-weight:700;font-size:20px;margin-bottom:8px">Delete my data</div>${body}</div>`;
@@ -6809,7 +6816,7 @@ function showSkillChoice(taught = false) {
     `<h2 style="margin:0 0 8px;font-size:22px">${taught ? 'Fireball is yours!' : 'Magic unlocked!'}</h2>` +
     `<p style="margin:8px 0;font-size:15px;opacity:.9">${taught ? 'Mirelo taught you your first skill. Tap it to keep it.' : 'Choose your first skill.'}</p>` +
     Object.entries(SKILLS).map(([id, sk]) =>
-      `<button data-skill="${id}" style="display:block;width:100%;margin:10px 0;padding:14px;border-radius:12px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font-size:17px;cursor:pointer"><b>${sk.name}</b><br><span style="font-size:14px;opacity:.85">${sk.desc}</span></button>`).join('') +
+      `<button data-skill="${id}" style="display:block;width:100%;margin:10px 0;padding:14px;border-radius:12px;border:2px solid #9a6a3c;background:#fff6e6;color:#5a3416;font-size:17px;cursor:pointer"><b>${sk.name}</b><br><span style="font-size:14px">${sk.desc}</span></button>`).join('') +
     '</div>';
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-skill]');
@@ -8436,7 +8443,7 @@ function openTeach() {
   teachMenu();
   return true;
 }
-document.head.append(Object.assign(document.createElement('style'), { textContent: '#teachPanel{position:fixed;inset:0;background:rgba(10,12,25,.8);display:flex;align-items:center;justify-content:center;z-index:55;padding:8px;box-sizing:border-box}#teachPanel .tbox{background:#1d2440;color:#fff;border-radius:18px;padding:clamp(12px,3vmin,22px);width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;text-align:center;font-family:system-ui,sans-serif}#teachPanel .tname{font-size:clamp(15px,3.8vmin,19px);font-weight:700;color:#ffd54a}#teachPanel .tai{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:#ffd54a;color:#1d2440;font-size:.8em}#teachPanel .tsay{font-size:clamp(20px,5vmin,26px);font-weight:600;margin:8px 0 10px;line-height:1.3}#teachPanel .tq{font-size:clamp(22px,6vmin,30px);font-weight:700;margin:6px 0}#teachPanel .tshow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:clamp(24px,7vmin,36px);font-weight:700;margin:6px 0 10px;letter-spacing:2px}#teachPanel .tshow .qg{display:inline-grid;gap:3px}#teachPanel .treplies{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#teachPanel button[data-reply]{min-height:clamp(56px,14vmin,76px);min-width:min(120px,28%);flex:1 1 auto;padding:6px 12px;border:3px solid rgba(255,255,255,.35);border-radius:16px;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}#teachPanel .tans{background:#3b6fd8;font-size:clamp(22px,6vmin,32px)}#teachPanel .tsay2{background:#2e9e4f;font-size:clamp(17px,4.4vmin,22px)}#teachPanel .tstop{display:block;margin:10px auto 0;min-height:48px;min-width:180px;padding:8px 20px;border:2px solid rgba(255,255,255,.35);border-radius:12px;background:transparent;color:#fff;font-family:inherit;font-size:clamp(15px,4vmin,18px);cursor:pointer}#teachPanel .tflag{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:15px;opacity:.85}#teachPanel .aiThanks~span{display:none}#teachPanel .tstars{margin-top:8px;font-size:16px;color:#ffd54a;min-height:1em}' }));
+document.head.append(Object.assign(document.createElement('style'), { textContent: '#teachPanel{position:fixed;inset:0;background:rgba(10,12,25,.8);display:flex;align-items:center;justify-content:center;z-index:55;padding:8px;box-sizing:border-box}#teachPanel .tbox{background:#1d2440;color:#fff;border-radius:18px;padding:clamp(12px,3vmin,22px);width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;text-align:center;font-family:system-ui,sans-serif}#teachPanel .tname{font-size:clamp(15px,3.8vmin,19px);font-weight:700;color:#ffd54a}#teachPanel .tai{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:#ffd54a;color:#1d2440;font-size:.8em}#teachPanel .tsay{font-size:clamp(20px,5vmin,26px);font-weight:600;margin:8px 0 10px;line-height:1.3}#teachPanel .tq{font-size:clamp(22px,6vmin,30px);font-weight:700;margin:6px 0}#teachPanel .tshow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:clamp(24px,7vmin,36px);font-weight:700;margin:6px 0 10px;letter-spacing:2px}#teachPanel .tshow .qg{display:inline-grid;gap:3px}#teachPanel .treplies{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#teachPanel button[data-reply]{min-height:clamp(56px,14vmin,76px);min-width:min(120px,28%);flex:1 1 auto;padding:6px 12px;border:3px solid rgba(255,255,255,.35);border-radius:16px;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}#teachPanel .tans{background:#3b6fd8;font-size:clamp(22px,6vmin,32px)}#teachPanel .tsay2{background:#2e852e;font-size:clamp(17px,4.4vmin,22px)}#teachPanel .tstop{display:block;margin:10px auto 0;min-height:48px;min-width:180px;padding:8px 20px;border:2px solid rgba(255,255,255,.35);border-radius:12px;background:transparent;color:#fff;font-family:inherit;font-size:clamp(15px,4vmin,18px);cursor:pointer}#teachPanel .tflag{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:15px;opacity:.85}#teachPanel .aiThanks~span{display:none}#teachPanel .tstars{margin-top:8px;font-size:16px;color:#ffd54a;min-height:1em}' }));
 
 // ---- Quiz questions (0.6.63, SPEC-003): made at random by this code, which also works out the right answer ----
 // No internet and no AI at play time. Nothing about questions or answers is stored, logged or sent: the last 10
@@ -13031,7 +13038,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.154';
+const VERSION = '0.6.155';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13858,7 +13865,7 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
       `<div style="font-size:16px;font-weight:800;margin-bottom:6px">${esc((pRowOf('requests') || { name: 'Requests waiting' }).name)}</div>` +
       (!pSigned() ? '<div style="font-size:14px;margin-bottom:10px">Sign in under Account to see your child\'s requests here.</div>' : navigator.onLine === false ? '<div style="font-size:14px;margin-bottom:10px">Connect to the internet to see this.</div>'
         : wait.length ? wait.map(r => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:14px">${String(r.what).startsWith('name:') ? 'A typed name: <b>' + esc(r.label) + '</b>' : 'Buy ' + esc(r.label) + ' (' + r.gems + ' gems)'}</span>` +
-          `<span style="display:flex;gap:6px"><button data-preq="${r.id}:yes" style="${pBtn}border:0;background:#2e9e4f;color:#fff">Yes</button><button data-preq="${r.id}:no" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">No</button></span></div>`).join('')
+          `<span style="display:flex;gap:6px"><button data-preq="${r.id}:yes" style="${pBtn}border:0;background:#2e852e;color:#fff">Yes</button><button data-preq="${r.id}:no" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">No</button></span></div>`).join('')
         : '<div style="font-size:14px;margin-bottom:10px">No requests waiting.</div>') +
       `<div style="font-size:16px;font-weight:800;margin:10px 0 4px">Today</div><div style="font-size:15px;margin-bottom:10px"><b>${earned}</b> gems earned, <b>${spent}</b> gems spent.</div>` +
       '<div style="font-size:16px;font-weight:800;margin:10px 0 6px">Used most</div><div id="pHomeCtl"></div>' +
@@ -13961,15 +13968,15 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
         `<div style="font-size:22px;font-weight:900;text-align:center;margin:4px 0">${esc(wait.label)}</div>` +
         '<div style="font-size:13px;margin-bottom:8px">Please check it is not your child\'s full real name, and nothing they would not want strangers to see. Only friends in worlds your child joins with a code see it.</div>' +
         `<div style="display:flex;gap:8px"><button data-nameans="no" data-id="${wait.id}" style="${nameBtn}flex:1;background:transparent;color:#fff;border:1px solid #556">Say no</button>` +
-        `<button data-nameans="yes" data-id="${wait.id}" style="${nameBtn}flex:1;background:#2e9e4f;color:#fff;border:0">Approve</button></div></div>` : '') +
+        `<button data-nameans="yes" data-id="${wait.id}" style="${nameBtn}flex:1;background:#2e852e;color:#fff;border:0">Approve</button></div></div>` : '') +
       (signed ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-size:13px">Let my child ask for a typed hero name (you approve each one)</div>` +
-        `<button id="ownNamesSw" style="${nameBtn}flex:none;border:0;color:#fff;background:${on ? '#2e9e4f' : '#666b80'}">${on ? 'On' : 'Off'}</button></div>` +
+        `<button id="ownNamesSw" style="${nameBtn}flex:none;border:0;color:#fff;background:${on ? '#2e852e' : '#666b80'}">${on ? 'On' : 'Off'}</button></div>` +
         (profile && profile.own ? `<button id="ownNameRemove" style="${nameBtn}margin-top:8px;background:transparent;color:#fff;border:1px solid #556">Take the typed name back</button>` : '')
         : '<div style="font-size:13px;opacity:.85">Sign in above to let your child ask for a typed hero name.</div>') +
       // Your child's hero (0.6.126, SPEC-060): the Neutral avatars switch, Off to start, for a signed-in grown-up only
       '<div style="font-size:15px;font-weight:700;margin:14px 0 4px">Your child\'s hero</div>' +
       (signed ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="font-size:13px"><b>Neutral avatars</b><br>Also show avatars with a neutral body when your child makes or changes their hero.</div>` +
-        `<button id="neutralSw" style="${nameBtn}flex:none;border:0;color:#fff;background:${neutralOn ? '#2e9e4f' : '#666b80'}">${neutralOn ? 'On' : 'Off'}</button></div>` +
+        `<button id="neutralSw" style="${nameBtn}flex:none;border:0;color:#fff;background:${neutralOn ? '#2e852e' : '#666b80'}">${neutralOn ? 'On' : 'Off'}</button></div>` +
         '<div style="font-size:13px;opacity:.85;margin-top:4px">Turning it off later never changes a hero your child already has.</div><div id="neutralMsg" style="font-size:13px"></div>'
         : '<div style="font-size:13px;opacity:.85"><b>Neutral avatars</b>: Off. Sign in above to also show avatars with a neutral body when your child makes or changes their hero.</div>');
   }
@@ -14110,9 +14117,9 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
   rateCard.style.cssText = 'position:fixed;inset:0;z-index:47;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);font-family:system-ui,sans-serif';
   const ratePill = 'display:block;width:100%;min-height:48px;margin-top:10px;padding:10px 16px;border-radius:999px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;';
   rateCard.innerHTML = '<div id="rateCardBox" role="dialog" aria-labelledby="rateCardTitle" style="width:min(360px,92vw);box-sizing:border-box;padding:18px;border-radius:22px;background:#f6e3c6;border:5px solid #9a6a3c;box-shadow:0 6px 0 rgba(60,35,10,.45);color:#5a3416;text-align:center">' +
-    `<div id="rateCardTitle" style="font-size:21px;font-weight:900;color:#9a5a1e;margin-bottom:6px">${RATE_WORDS.card}</div>` +
+    `<div id="rateCardTitle" style="font-size:21px;font-weight:900;color:#864e1a;margin-bottom:6px">${RATE_WORDS.card}</div>` +
     `<div style="font-size:15px;margin-bottom:6px">${RATE_WORDS.line}</div>` +
-    `<button data-rate="rated" style="${ratePill}border:0;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff">${RATE_WORDS.go}</button>` +
+    `<button data-rate="rated" style="${ratePill}border:0;background:#2e852e;box-shadow:inset 0 -4px 0 #1f5f1f;color:#fff">${RATE_WORDS.go}</button>` +
     `<button data-rate="later" style="${ratePill}border:2px solid #9a6a3c;background:#fff6e6;color:#5a3416">${RATE_WORDS.later}</button>` +
     `<button data-rate="never" style="${ratePill}border:2px solid #9a6a3c;background:#fff6e6;color:#5a3416">${RATE_WORDS.never}</button></div>`;
   document.body.append(rateCard);
@@ -14544,7 +14551,7 @@ function setLook(what, value) {
 var looksOpen = false;
 function myLooksHtml() {
   const L = myLook || lookStart(), sw = (c, on, data, title) => `<span role="button" data-lk="${data}" title="${title}" style="display:inline-block;width:40px;height:40px;margin:3px;border-radius:10px;cursor:pointer;background:#${c.toString(16).padStart(6, '0')};border:3px solid ${on ? '#ffd43b' : 'rgba(255,255,255,.3)'}"></span>`;
-  const btn = (label, on, data) => `<span role="button" data-lk="${data}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;margin:3px;border-radius:10px;cursor:pointer;background:${on ? '#3b9a4a' : 'rgba(255,255,255,.12)'}">${label}</span>`;
+  const btn = (label, on, data) => `<span role="button" data-lk="${data}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;margin:3px;border-radius:10px;cursor:pointer;background:${on ? '#2e852e' : 'rgba(255,255,255,.12)'}">${label}</span>`;
   let h = '<div class="title" style="margin-top:6px">Me (free)</div><div style="font-size:14px;opacity:.85">Skin</div>' + SKIN_TONES.map((c, i) => sw(c, L.skin === i, 'skin:' + i, 'Skin ' + (i + 1))).join('') +
     '<div style="font-size:14px;opacity:.85">Hair colour</div>' + HAIR_COLORS.map((c, i) => sw(c, L.hairC === i, 'hairC:' + i, HAIR_NAMES[i])).join('') +
     '<div style="font-size:14px;opacity:.85">Hair style</div>' + HAIR_STYLES.map(s => btn(HAIR_STYLE_NAMES[s], L.hairS === s, 'hairS:' + s)).join('');
@@ -14570,7 +14577,7 @@ function myLooksHtml() {
     const it = TAILOR_ITEMS[id], got = earnedLooks.has(id), on = L.wear && L.wear[it.kind] === id;
     const line = id === 'hat_leaf' && got ? leafHatLine() : got ? '' : how();
     h += `<div class="earnedRow" data-earned="${id}" style="display:flex;align-items:center;gap:8px;margin:4px 0;${got ? '' : 'opacity:.5;filter:grayscale(1)'}">` +
-      (got ? `<span role="button" data-lk="${it.kind}:${on ? '' : id}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;cursor:pointer;background:${on ? '#3b9a4a' : 'rgba(255,255,255,.12)'}">${esc(it.name)}${on ? ' (on)' : ''}</span>` : `<b>${esc(it.name)}</b>`) +
+      (got ? `<span role="button" data-lk="${it.kind}:${on ? '' : id}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;cursor:pointer;background:${on ? '#2e852e' : 'rgba(255,255,255,.12)'}">${esc(it.name)}${on ? ' (on)' : ''}</span>` : `<b>${esc(it.name)}</b>`) +
       `<span style="font-size:14px">${esc(line)}</span></div>`;
   }
   return h;
@@ -15937,7 +15944,7 @@ function openTreeCard(t) {
   logOnce('animal_fact', kind + ' ' + (f ? f.id : 'none') + ' band' + birdCard.band);
   return true;
 }
-document.head.append(Object.assign(document.createElement('style'), { textContent: '#birdCard .tcLine{font-size:18px;line-height:1.3;margin:2px 0}#birdCard .tcCredit{font-size:13px;color:#6a5f55;margin-top:8px}#birdCard .tcFound{font-size:20px;font-weight:800;color:#2f7a2f;margin:4px 40px 4px 0}#birdCard .tcBook{min-height:56px;margin:8px 0 0;padding:0 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:17px;font-weight:800;cursor:pointer}' }));
+document.head.append(Object.assign(document.createElement('style'), { textContent: '#birdCard .tcLine{font-size:18px;line-height:1.3;margin:2px 0}#birdCard .tcCredit{font-size:13px;color:#6a5f55;margin-top:8px}#birdCard .tcFound{font-size:20px;font-weight:800;color:#2f7a2f;margin:4px 40px 4px 0}#birdCard .tcBook{min-height:56px;margin:8px 0 0;padding:0 18px;border:0;border-radius:999px;background:#2e852e;box-shadow:inset 0 -4px 0 #1f5f1f;color:#fff;font-size:17px;font-weight:800;cursor:pointer}' }));
 // ---- end of tap a tree ----
 // ---- Snow lands fun facts (0.6.137) ----
 // A tap on a snowy spruce, a rock spire, a frozen pool, ice slabs, an ice crystal, an elk or a snowman opens the bird card
@@ -16139,11 +16146,11 @@ function bookHtml() {
   const b = bookView.b, B = BOOKS[b], T = BOOK_TEXT[b], set = badgeSetOf(B.set), items = B.items(), f = bookFound[b];
   const tabs = ['All', ...B.places()].map(p => { const all = items.filter(k => p === 'All' || inPlace(B, k, p)); const got = all.filter(k => f.has(B.id(k))).length;
     return `<span role="button" data-btab="${esc(p)}" style="flex:none;display:inline-flex;align-items:center;min-height:56px;padding:0 14px;border-radius:999px;cursor:pointer;font-weight:800;${p === bookView.tab ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(p === 'All' ? T.all : p)} (${got} of ${all.length})</span>`; }).join('');
-  const shows = [['all', T.all], ['found', T.found], ['still', T.still]].map(([v, w]) => `<span role="button" data-bshow="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:700;${v === bookView.show ? 'background:#3aa83a;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('');
+  const shows = [['all', T.all], ['found', T.found], ['still', T.still]].map(([v, w]) => `<span role="button" data-bshow="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:700;${v === bookView.show ? 'background:#2e852e;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('');
   const lv = Math.max(badgeLevel(set), badgeState.seen[set.id] || 0), L = set.levels();
   const stars = `<div style="display:flex;gap:6px;justify-content:center">` + L.map((t, i) => `<div style="text-align:center;font-size:13px;font-weight:700;${i < lv ? '' : 'opacity:.45'}"><svg viewBox="0 0 24 24" width="36" height="36">${badgeStar(i < lv).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><div>${esc(badgeName(set, i))}</div></div>`).join('') + '</div>';
   const next = lv < L.length ? fillText(BADGE_TEXT.progress, { n: set.count(), t: L[lv], what: BADGE_SET_TEXT[set.id].what, name: badgeName(set, lv), gems: badgeGems(set, lv) }) : BADGE_TEXT.all;
-  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:22px;color:#9a5a1e">${esc(T.title)}</b><span role="button" data-bclose="1" style="display:inline-flex;align-items:center;min-height:56px;padding:0 16px;border-radius:999px;cursor:pointer;background:#fff6e6;border:2px solid #9a6a3c;font-weight:800">${esc(T.close)} &#10005;</span></div>` +
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:22px;color:#864e1a">${esc(T.title)}</b><span role="button" data-bclose="1" style="display:inline-flex;align-items:center;min-height:56px;padding:0 16px;border-radius:999px;cursor:pointer;background:#fff6e6;border:2px solid #9a6a3c;font-weight:800">${esc(T.close)} &#10005;</span></div>` +
     ((BOOKS.bushes.items().length) ? `<div style="display:flex;gap:6px;margin:4px 0">` + [['trees', BOOK_TEXT.switchTrees], ['bushes', BOOK_TEXT.switchBushes]].map(([v, w]) => `<span role="button" data-bbook="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:800;${v === b ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('') + `</div>` : '') +
     (T.intro ? `<div style="font-size:15px;margin:2px 0 6px">${esc(T.intro)}</div>` : '') +
     stars + `<div id="bookNext" style="text-align:center;font-size:15px;margin:2px 0 6px">${esc(next)}</div>` +
@@ -16199,10 +16206,10 @@ function bookBadgeCard(i) {
   const el = document.createElement('div');
   el.id = 'bookBadge';
   el.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:46;width:min(340px,92vw);box-sizing:border-box;padding:14px;border-radius:20px;background:#f6e3c6;border:5px solid #9a6a3c;color:#5a3416;text-align:center;font-family:system-ui,sans-serif;box-shadow:0 6px 0 rgba(60,35,15,.45)';
-  el.innerHTML = `<svg viewBox="0 0 24 24" width="64" height="64">${badgeStar(true).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><div style="font-size:22px;font-weight:900;color:#9a5a1e">${esc(fillText(BADGE_TEXT.newBadge, { name: badgeName(set, i) }))}</div>` +
+  el.innerHTML = `<svg viewBox="0 0 24 24" width="64" height="64">${badgeStar(true).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><div style="font-size:22px;font-weight:900;color:#864e1a">${esc(fillText(BADGE_TEXT.newBadge, { name: badgeName(set, i) }))}</div>` +
     (cheer ? `<div style="font-size:17px;margin:4px 0">${esc(fillText(cheer, { n: TREE.book[i] }))}</div>` : '') +
     `<div style="font-size:17px;margin:4px 0">+${badgeGems(set, i)} gems</div>` + (leaf ? `<div style="font-size:16px">${esc(leaf[2])}</div>` : '') +
-    '<button style="margin-top:10px;min-height:56px;padding:0 26px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:18px;font-weight:800;cursor:pointer">Hooray!</button>';
+    '<button style="margin-top:10px;min-height:56px;padding:0 26px;border:0;border-radius:999px;background:#2e852e;box-shadow:inset 0 -4px 0 #1f5f1f;color:#fff;font-size:18px;font-weight:800;cursor:pointer">Hooray!</button>';
   el.querySelector('button').addEventListener('click', () => el.remove());
   const old = document.getElementById('bookBadge'); if (old) old.remove();
   document.body.append(el);
@@ -16346,7 +16353,7 @@ function skyMapCanvas() {
   const at = s => [18 + (s.x - x0) * sc, 18 + (s.z - z0) * sc];
   c.strokeStyle = '#8a6a3a'; c.lineWidth = 2; c.setLineDash([6, 5]); c.beginPath();
   P.stops.forEach((s, i) => { const [x, y] = at(s); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.closePath(); c.stroke(); c.setLineDash([]);
-  for (const s of P.stops) { const [x, y] = at(s); c.fillStyle = s.kind === 'harbour' ? '#3d7fc4' : '#3aa83a'; c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fill(); }
+  for (const s of P.stops) { const [x, y] = at(s); c.fillStyle = s.kind === 'harbour' ? '#3977b8' : '#2e852e'; c.beginPath(); c.arc(x, y, 6, 0, Math.PI * 2); c.fill(); }
   for (const s of pts.slice(P.stops.length)) { const [x, y] = at(s); c.fillStyle = '#f2c94c'; c.beginPath(); c.arc(x, y, 8, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#b8860b'; c.stroke(); }
   return cv;
 }
@@ -16866,7 +16873,7 @@ function skyRideHud() {
     skyRideEl.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:30;background:var(--wp);color:var(--wt);border:4px solid var(--wb);border-radius:18px;padding:6px 12px;max-width:94vw;font:600 14px sans-serif;text-align:center;box-shadow:0 4px 0 rgba(60,35,15,.45);pointer-events:none';
     document.body.appendChild(skyRideEl);
   }
-  const dots = P.stops.map((x, i) => `<i title="${esc(x.name)}" style="display:inline-block;width:12px;height:12px;margin:0 3px;border-radius:50%;background:${i === at ? '#3aa83a' : i === s.leg && at < 0 ? '#e8a23a' : '#c9ab84'}"></i>`).join('');
+  const dots = P.stops.map((x, i) => `<i title="${esc(x.name)}" style="display:inline-block;width:12px;height:12px;margin:0 3px;border-radius:50%;background:${i === at ? '#2e852e' : i === s.leg && at < 0 ? '#e8a23a' : '#c9ab84'}"></i>`).join('');
   const line = sec ? fillText(SKY_TEXT.secretBelow, { name: sec.name }) : at >= 0 ? P.stops[at].name : fillText(SKY_TEXT.next, { name: next.name });
   skyRideEl.innerHTML = `<div style="font-weight:900;color:var(--wh)">${esc(SKY_SHIPS[o.kind].name.replace(/^the /, 'The '))}</div><div>${dots}</div><div style="margin-top:4px">${esc(line)}</div><div style="font-size:12px;opacity:.8">${esc(SKY_TEXT.rideHint)}</div>`;
 }
@@ -17209,7 +17216,7 @@ function drawMapDots() {
     g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 4 : 9; g.lineTo(p.sx + Math.cos(a) * r, p.sy + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke();
   }
   const me = mapSpot(px, pz, cx + 0.5, cz + 0.5, MAP_R, S);
-  g.fillStyle = '#fff'; g.strokeStyle = '#d9473b'; g.lineWidth = 3;
+  g.fillStyle = '#fff'; g.strokeStyle = '#cf4438'; g.lineWidth = 3;
   g.beginPath(); g.arc(me.sx, me.sy, 8, 0, Math.PI * 2); g.fill(); g.stroke();
 }
 function toggleMap(on = !mapOpen) {
@@ -18444,12 +18451,12 @@ updBtn.id = 'updRestart';
 // 0.6.124: a calm card under the top row instead of a green button squeezed on top of it. "Restart now" saves and installs;
 // "Later" tucks the card away until the game is opened again (the new version still installs by itself then).
 updBtn.className = 'updGo';
-updBtn.style.cssText = 'display:none;min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:16px;font-weight:800;cursor:pointer;font-family:system-ui,sans-serif';
+updBtn.style.cssText = 'display:none;min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:#2e852e;box-shadow:inset 0 -4px 0 #1f5f1f;color:#fff;font-size:16px;font-weight:800;cursor:pointer;font-family:system-ui,sans-serif';
 const updCard = document.createElement('div');
 updCard.id = 'updCard';
 updCard.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:45;display:none;width:min(340px,92vw);box-sizing:border-box;padding:12px 14px;border-radius:18px;background:#f6e3c6;border:4px solid #9a6a3c;box-shadow:0 6px 0 rgba(60,35,15,.45);color:#5a3416;font-family:system-ui,sans-serif';
 const updWords = document.createElement('div');
-updWords.innerHTML = '<div style="font-size:17px;font-weight:900;color:#9a5a1e">New version ready!</div><div style="font-size:14px;margin:2px 0 10px">Your world is saved. Restart when you like.</div>';
+updWords.innerHTML = '<div style="font-size:17px;font-weight:900;color:#864e1a">New version ready!</div><div style="font-size:14px;margin:2px 0 10px">Your world is saved. Restart when you like.</div>';
 const updLater = document.createElement('button');
 updLater.textContent = 'Later';
 updLater.style.cssText = 'min-height:44px;padding:8px 18px;margin-left:8px;border:2px solid #9a6a3c;border-radius:999px;background:#fff6e6;color:#5a3416;font-size:16px;font-weight:800;cursor:pointer;font-family:system-ui,sans-serif';
@@ -18460,7 +18467,7 @@ const updScreen = document.createElement('div');
 updScreen.id = 'updNeeded';
 updScreen.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(10,12,25,.94);color:#fff;font-family:system-ui,sans-serif;padding:16px;box-sizing:border-box;text-align:center';
 updScreen.innerHTML = '<div style="max-width:420px"><div id="updText" style="font-size:22px;font-weight:700;margin-bottom:22px">A new version is needed to keep playing.</div>' +
-  '<button id="updGo" style="display:block;width:100%;min-height:64px;border:0;border-radius:16px;background:#2e9e4f;color:#fff;font-size:24px;font-weight:700;cursor:pointer">Update</button>' +
+  '<button id="updGo" style="display:block;width:100%;min-height:64px;border:0;border-radius:16px;background:#2e852e;color:#fff;font-size:24px;font-weight:700;cursor:pointer">Update</button>' +
   '<button id="updQuit" style="margin-top:18px;min-height:44px;min-width:110px;border:1px solid #667;border-radius:12px;background:transparent;color:#fff;font-size:16px;cursor:pointer">Quit</button></div>';
 document.body.appendChild(updScreen);
 function updShowNeeded(text) {
@@ -18543,8 +18550,8 @@ const verGate = { blocked: false, older: false, newest: '' };
 const newerCard = document.createElement('div');
 newerCard.id = 'newerCard';
 newerCard.style.cssText = updCard.style.cssText;
-newerCard.innerHTML = '<div style="font-size:17px;font-weight:900;color:#9a5a1e">Your friends have a newer version</div><div id="newerWhy" style="font-size:14px;margin:2px 0 10px">Update to play in this world together. Your game is saved first.</div>' +
-  '<button id="newerGo" class="updGo" style="min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:#3aa83a;box-shadow:inset 0 -4px 0 #22762a;color:#fff;font-size:16px;font-weight:800;cursor:pointer">Update</button>' +
+newerCard.innerHTML = '<div style="font-size:17px;font-weight:900;color:#864e1a">Your friends have a newer version</div><div id="newerWhy" style="font-size:14px;margin:2px 0 10px">Update to play in this world together. Your game is saved first.</div>' +
+  '<button id="newerGo" class="updGo" style="min-height:44px;padding:8px 18px;border:0;border-radius:999px;background:#2e852e;box-shadow:inset 0 -4px 0 #1f5f1f;color:#fff;font-size:16px;font-weight:800;cursor:pointer">Update</button>' +
   '<button id="newerAlone" style="min-height:44px;padding:8px 18px;margin-left:8px;border:2px solid #9a6a3c;border-radius:999px;background:#fff6e6;color:#5a3416;font-size:16px;font-weight:800;cursor:pointer">Play on my own</button>';
 document.body.appendChild(newerCard);
 // versions: the other devices' versions ('' for one that sends none). 'newer', 'older' or 'same'.
