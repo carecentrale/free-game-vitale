@@ -5334,6 +5334,8 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
       out.noBoardButton = !S.html().includes('data-sky="board"');
       out.waysShown = S.html().includes('Ways to get a sky ticket');
       S.close();
+      // short of gems (Nick, 2 Dec 2026): no dead-end "Ask a grown-up", no price, a plain "Not yet"
+      { S.gemsSet(15); S.harbour(0); const h = S.html(); out.short = { noAsk: !h.includes('Ask a grown-up'), notYet: h.includes('Not enough gems yet'), noPrice: !/Buy one for/.test(h), wood: !/wood floor/i.test(h) }; S.close(); }
       // an airship ties up at the harbour
       const i = S.stopIndex(h.id);
       let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
@@ -5384,6 +5386,7 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
     });
     assert.ok(r.harbours >= 3 && r.islands >= 11, JSON.stringify(r));
     assert.equal(r.open, true); assert.equal(r.noBoardButton, true, 'no Board button: you walk aboard'); assert.equal(r.waysShown, true);
+    assert.deepEqual(r.short, { noAsk: true, notYet: true, noPrice: true, wood: true }, 'short of gems at the harbour');
     assert.equal(r.platform, true, 'standing on the platform ' + JSON.stringify(r));
     assert.deepEqual(r.noTicket, { here: -1, ride: false, panel: true }, 'no ticket: kept on the gangplank, shown the ways');
     assert.equal(r.tickets0, 1);

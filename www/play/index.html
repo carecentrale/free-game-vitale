@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.150 (3D)</title>
+<title>Adventurers of Drenerics v0.6.151 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -2417,9 +2417,10 @@ const SKY_TEXT = {
   waysTitle: 'Ways to get a sky ticket', wayChore: 'Help at the harbour: {line}', wayMission: 'Some castle missions give a sky ticket.', wayFirst: 'Your first ticket is free!',
   buy: 'Buy one for {gems} gems', ask: 'Ask a grown-up', bought: 'One sky ticket, fresh from my pocket!',
   first: 'Your first flight is on me! Hesper would want it so.',
-  chores: [['wood_floor', 'The engines are hungry! Bring me {n} wood, and here is a ticket.'], ['stone', 'The mast needs mending! Bring me {n} stone, and here is a ticket.'], ['dirt', 'The landing yard has a hole! Bring me {n} dirt, and here is a ticket.']],
+  chores: [['wood_floor', 'The engines are hungry! Bring me {n} wood, and here is a ticket.', 'wood'], ['stone', 'The mast needs mending! Bring me {n} stone, and here is a ticket.', 'stone'], ['dirt', 'The landing yard has a hole! Bring me {n} dirt, and here is a ticket.', 'dirt']],
+  gemsShort: 'Not enough gems yet. Keep collecting, or try the other ways!', gemsShortBtn: 'Not yet',
   choreGive: 'Give {n} {thing}', choreDone: 'Lovely! One sky ticket, fresh from my pocket.', choreNeed: 'You have {have} of {n}.',
-  noGems: 'Ask a grown-up. The Skyround comes round again, no hurry.',
+  noGems: 'Not enough gems yet. The Skyround comes round again, no hurry.',
   resting: 'The airships are resting today. The sky is having a quiet day.',
   greet: 'Fair winds!', waiting: 'Lanternmast ahead! Look for the light on top.',
   boarded: "Welcome aboard! Here's your umbrella. Pop it open if you hop off.", boardedNoUmbrella: 'Welcome aboard! Fair winds!',
@@ -2549,6 +2550,8 @@ function skyPlanMake(W, S) {
   });
   // The tour: harbours and tour islands in order round the start point
   const ang = s => Math.atan2(s.z - C, s.x - C);
+  { const used = new Set();   // 0.6.151: two harbours never share a castle's name (Nick saw two "Lanternmast (Highcrag)" stops)
+    for (const h of harbours) { let k = CASTLE_NAMES.indexOf(h.castle); if (k >= 0) { for (let t = 0; t < CASTLE_NAMES.length && used.has(CASTLE_NAMES[k]); t++) k = (k + 1) % CASTLE_NAMES.length; h.castle = CASTLE_NAMES[k]; } used.add(h.castle); } }
   const stops = [...harbours, ...isl.map(I => ({ ...I, kind: 'island' }))].sort((a, b) => ang(a) - ang(b));
   const n = stops.length;
   // Where an airship ties up: beside the stop, across its way in, deck level with the island's grass or the lantern's platform
@@ -4626,6 +4629,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.151', title: 'Clearer sky tickets', items: [
+    'Captain Gusterby now says plainly when you do not have enough gems yet for a sky ticket, instead of a button that did nothing.',
+    'The harbour chore asks for wood, stone or dirt in plain words.',
+    'Every Lanternmast has its own castle name on the Skyround: no more two stops with the same name.',
+  ] },
   { v: '0.6.150', title: 'Safer sign-in for grown-ups', items: [
     'Grown-ups: signing in to the parent portal now takes two steps, and Account shows every device that is signed in.'] },
   { v: '0.6.149', title: 'A clear way up the Lanternmast', items: [
@@ -12825,7 +12833,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.150';
+const VERSION = '0.6.151';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16442,7 +16450,7 @@ function skyFirstTicket() {
   skyGiveTicket(1, 'first');
   return SKY_TEXT.first;
 }
-function skyChore() { const [id, line] = SKY_TEXT.chores[skyHero.chore % 3]; return { id, n: SKY.chores[skyHero.chore % 3], line }; }
+function skyChore() { const [id, line, word] = SKY_TEXT.chores[skyHero.chore % 3]; return { id, n: SKY.chores[skyHero.chore % 3], line, word }; }
 function skyChoreGive() {
   const c = skyChore();
   if ((inv[c.id] || 0) < c.n) return fillText(SKY_TEXT.choreNeed, { have: inv[c.id] || 0, n: c.n });
@@ -16482,7 +16490,7 @@ function skyOpenHarbour(o, force = false) {
     if (what === 'tour' || what === 'friend') { P.tab = what; return skyRenderHarbour(); }
     if (what === 'first') return skyRenderHarbour(skyFirstTicket());
     if (what === 'chore') return skyRenderHarbour(skyChoreGive());
-    if (what === 'buy') { const r = skyBuy('sky_ticket'); if (r && r.ask) { P.ask = r; return skyRenderHarbour(r.ask); } P.ask = null; return skyRenderHarbour(r); }
+    if (what === 'buy') { const r = skyBuy('sky_ticket'); if (r && r.ask && !r.poor) { P.ask = r; return skyRenderHarbour(r.ask); } P.ask = null; return skyRenderHarbour(r && r.ask ? r.ask : r); }   // short of gems: no grown-up to ask (0.6.151)
     if (what === 'ask' && P.ask) { const msg = await askGrownUp(P.ask.what, P.ask.label, P.ask.gems); return skyRenderHarbour(msg); }
   });
   document.body.appendChild(el);
@@ -16508,13 +16516,13 @@ function skyRenderHarbour(note = '') {
     if (skyTickets() > 0) body += `<div class="trow"><div class="tside"><b>${esc(fillText(SKY_TEXT.tickets, { n: skyTickets() }))}</b><br><small>${esc(SKY_TEXT.walkOn)}</small></div></div>`;
     const ways = [];
     if (!skyHero.first && SKY.first) ways.push(`<div class="trow"><div class="tside">${esc(SKY_TEXT.wayFirst)}</div><button class="tbuy" data-sky="first">OK</button></div>`);
-    const c = skyChore(), have = inv[c.id] || 0, thing = ITEMS[c.id].name.toLowerCase();
+    const c = skyChore(), have = inv[c.id] || 0, thing = c.word;
     ways.push(`<div class="trow"><div class="tside"><span>${esc(fillText(SKY_TEXT.wayChore, { line: fillText(c.line, { n: c.n }) }))}<br><small>${esc(fillText(SKY_TEXT.choreNeed, { have, n: c.n }))}</small></span></div><button class="tbuy${have >= c.n ? '' : ' off'}" data-sky="chore">${esc(fillText(SKY_TEXT.choreGive, { n: c.n, thing }))}</button></div>`);
     ways.push(`<div class="trow"><div class="tside">${esc(SKY_TEXT.wayMission)}</div></div>`);
     if (skyGemsOn() && skySells('sky_ticket')) {
       ways.push(P.ask && P.ask.what ? `<div class="trow"><div class="tside">${esc(P.ask.ask)}</div><button class="tbuy" data-sky="ask">${esc(SKY_TEXT.ask)}</button></div>`
         : (inv.gem || 0) >= skyPrice('sky_ticket') ? `<div class="trow"><div class="tside">${esc(SKY_TEXT.getTicket)}</div><button class="tbuy" data-sky="buy">${esc(fillText(SKY_TEXT.buy, { gems: skyPrice('sky_ticket') }))}</button></div>`
-        : `<div class="trow"><div class="tside">${esc(SKY_TEXT.getTicket)}</div><button class="tbuy" data-sky="buy">${esc(SKY_TEXT.ask)}</button></div>`);   // not enough gems: no price shown
+        : `<div class="trow"><div class="tside">${esc(SKY_TEXT.getTicket)}<br><small>${esc(SKY_TEXT.gemsShort)}</small></div><button class="tbuy off" disabled>${esc(SKY_TEXT.gemsShortBtn)}</button></div>`);   // not enough gems: no price shown (SPEC-073); 0.6.151: no grown-up to ask until top-ups exist, so it says to keep collecting
     }
     body += `<div class="qlvl" style="margin-top:8px;font-weight:800">${esc(SKY_TEXT.waysTitle)}</div><div class="tlist">${ways.join('')}</div>` +
       `<div style="font-size:14px;margin-top:6px">${esc(fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }))}</div>`;
@@ -16747,7 +16755,8 @@ function skyOpenWorkshop(I, force = false) {
     if (id === 'umbrella' && inv.umbrella > 0) return skyRenderWorkshop(SKY_TEXT.umbrellaHave);
     if (/^glider_/.test(id) && +id.slice(7) !== skyHero.glider + 1) return skyRenderWorkshop();
     const r = skyBuy(id);
-    if (r && r.ask) { P.ask = r; return skyRenderWorkshop(r.ask); }
+    if (r && r.ask && !r.poor) { P.ask = r; return skyRenderWorkshop(r.ask); }
+    if (r && r.ask) { P.ask = null; return skyRenderWorkshop(r.ask); }   // short of gems: says so, no grown-up to ask (0.6.151)
     P.ask = null; skyRenderWorkshop(r);
   });
   document.body.appendChild(el);
@@ -18374,7 +18383,7 @@ window.gameTest = {
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
-    give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, setHero: o => Object.assign(skyHero, o), gems: n => { gemChange(n, 'admin_fix'); renderUI(); },
+    give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },
     harbour: i => { const P = skyPlan(), s = P.stops.find(x => x.id === P.harbours[i || 0].id); skyOpenHarbour({ s, i: P.stops.indexOf(s) }, true); return !!tradePanel; },
     workshop: () => { const I = skyPlan().islands.find(x => x.workshop); if (I) skyOpenWorkshop(I, true); return !!tradePanel; },
     html: () => tradePanel && tradePanel.sky ? tradePanel.el.innerHTML : '', tap: sel => { const b = tradePanel && tradePanel.el.querySelector(sel); if (b) b.click(); return !!b; }, close: () => closeTrade(),

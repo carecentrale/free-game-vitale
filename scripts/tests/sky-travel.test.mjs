@@ -106,7 +106,11 @@ test('SPEC-073 done when 7: the grown-up\'s switches: Sky travel Off rests the a
   assert.doesNotMatch(game, /\bCAD\b|\$1\.99|\$4\.99/, 'no real-money prices anywhere in the game');
   // a ticket with gems counts toward the parent's gem limits, and a child without enough gems is never shown a price
   assert.match(game, /const SPEND_PARTS = new Set\(\[[^\]]*'sky', 'workshop'\]\)/);
-  assert.match(game, /: `<div class="trow"><div class="tside">\$\{esc\(SKY_TEXT\.getTicket\)\}<\/div><button class="tbuy" data-sky="buy">\$\{esc\(SKY_TEXT\.ask\)\}<\/button><\/div>`\);   \/\/ not enough gems: no price shown/);
+  assert.match(game, /: `<div class="trow"><div class="tside">\$\{esc\(SKY_TEXT\.getTicket\)\}<br><small>\$\{esc\(SKY_TEXT\.gemsShort\)\}<\/small><\/div><button class="tbuy off" disabled>\$\{esc\(SKY_TEXT\.gemsShortBtn\)\}<\/button><\/div>`\);   \/\/ not enough gems: no price shown/);
+  assert.doesNotMatch(game.match(/gemsShort: '[^']*'/)[0], /\d|\{gems\}/, 'no price in the short-of-gems words');
+  // 0.6.151 (Nick: "I couldn't buy from Captain Gusterby"): short of gems is never an empty "Ask a grown-up"
+  assert.match(game, /if \(r && r\.ask && !r\.poor\) \{ P\.ask = r; return skyRenderHarbour\(r\.ask\); \}/);
+  assert.match(game, /if \(r && r\.ask && !r\.poor\) \{ P\.ask = r; return skyRenderWorkshop\(r\.ask\); \}/);
 });
 
 test('SPEC-073 done when 8, SPEC-074 7, SPEC-077 7, SPEC-076 7: How to play has a Sky travel part and What is new has the release', () => {
@@ -458,4 +462,15 @@ test('no trees round a Lanternmast or under its moored airship (Nick, 2 Dec 2026
 });
 test('the platform is open over the stair\'s last climb, wide enough for a hero stepping up', () => {
   assert.ok(A.SKY_HOLE >= 1.6 + 1 + 0.52 + 0.3, 'head room ' + A.SKY_HOLE);
+});
+
+test('every harbour has its own castle name, and the chore button says the thing in plain words (0.6.151)', () => {
+  const C = device();
+  for (const seedN of [4242, 7, 99, 1234, 55, 808]) {
+    C.initWorld(seedN);
+    const names = C.skyPlan().harbours.map(h => h.castle);
+    assert.equal(new Set(names).size, names.length, seedN + ': ' + names.join(', '));
+  }
+  for (const c of A.SKY_TEXT.chores) assert.ok(c[2] && /^[a-z]+$/.test(c[2]), 'chore word ' + c);
+  assert.equal(A.SKY_TEXT.chores[0][2], 'wood');
 });

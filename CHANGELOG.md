@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.151: Clearer sky tickets at the harbour (Nick's report of 2 Dec 2026)
+- Nick: "I couldn't buy from Captain Gusterby" (15 gems; a ticket is 40).
+- **Short of gems**: the harbour card showed "Get a sky ticket" with an "Ask a grown-up" button. Tapping it asked a grown-up to approve a buy the child could not pay for, which leads nowhere until gem top-ups exist (X2). Now the row says "Not enough gems yet. Keep collecting, or try the other ways!" with a grey "Not yet" button, still with no price shown (SPEC-073's rule). Ottie's workshop does the same. The grown-up ask stays for buys the child can pay for but that pass a gem limit (the parent's limits).
+- **Chore button**: it said "Give 10 wood floor" (the item's name); it now says "Give 10 wood", like the captain's line.
+- **Two stops with one name**: castle names are picked from a list of 12 by chance, so two harbours could share one ("Lanternmast (Highcrag)" twice). Each harbour now takes the next free name. Only the words change; no harbour, island or airship moves.
+- **Built differently** (for the PM): SPEC-073 had "Ask a grown-up" when a child is short of gems; until the top-up flow exists it now says "Not yet" instead.
+- **Tests**: `sky-travel.test.mjs` (no grown-up ask when short of gems, no price in its words, harbour names never repeat in six worlds, the chore words); the Sky travel browser test opens the harbour with 15 gems.
+- Checked: syntax, fast tests, the Sky travel browser tests. Not checked: played by Nick.
+
 ## 0.6.150: Sign-in with a second step, and account security for grown-ups (SPEC-068 version 3, EPIC-4 part 3)
 - **Why**: Nick, 1 Dec 2026: "make sure it's easy to use and requires MFA and security measures." Built on his "go ahead" to EPIC-4 (2 Dec 2026; security emails through Resend) and "yes apply 0038". The sign-in card also follows his 2 Dec 2026 request "a login/signup for parents, voluntarily".
 - **Step 1** (website): one card, "Sign in, or make a free parent account": an account is optional (the game plays fully without one); Continue with Google, or Email me a code (no password; for someone new the code makes the account). Links to the terms and the privacy page.
