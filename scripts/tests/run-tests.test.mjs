@@ -1,7 +1,7 @@
 // Tests for scripts/run-tests.mjs: when the build reruns failed browser tests, and when it stops at once.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseJunit, decide, isBrowserTest, namePattern, MAX_RETRY } from '../run-tests.mjs';
+import { parseJunit, decide, isBrowserTest, namePattern, failedLine, MAX_RETRY, MAX_LISTED } from '../run-tests.mjs';
 
 const src = "test('a fireball flies', () => {});\ntest('the bag\\'s grid', () => {});\ntest('jump (extra), once', () => {});\n";
 const junit = cases => '<testsuites>' + cases.map(([n, f]) => `<testcase name="${n}" time="1"${f ? ' failure="x"><failure/></testcase>' : '/>'}`).join('') + '</testsuites>';
@@ -27,4 +27,13 @@ test('the rerun pattern matches exactly the failed names, with special character
   const re = new RegExp(namePattern(['jump (extra), once', 'a fireball flies']));
   assert.ok(re.test('jump (extra), once') && re.test('a fireball flies'));
   assert.ok(!re.test('a fireball flies far') && !re.test('jump extra, once'));
+});
+
+test('failed tests are listed by name on one line, at most 20 of them (for the build report)', () => {
+  assert.equal(failedLine(['a fireball flies', "the bag's grid"]), "Failed tests: a fireball flies; the bag's grid");
+  const many = Array.from({ length: MAX_LISTED + 3 }, (_, i) => 't' + i);
+  const line = failedLine(many);
+  assert.match(line, /^Failed tests: t0; t1; /);
+  assert.match(line, /; t19; and 3 more$/);
+  assert.doesNotMatch(line, /t20/);
 });
