@@ -15,7 +15,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const FOLDER_NAME = 'Adventurers of Drenerics - Build machine reports';
-const CSV_HEADER = 'finished,mode,result,exit_code,minutes,version,build_number,app_mb,gradle_seconds,gradle_tasks,gradle_tasks_executed,npm_ci_skipped,tests,old_builds_removed,builds_kept,releases_mb,disk_free_gb';
+const CSV_HEADER = 'finished,mode,result,exit_code,minutes,version,build_number,app_mb,gradle_seconds,gradle_tasks,gradle_tasks_executed,npm_ci_skipped,tests,old_builds_removed,builds_kept,releases_mb,disk_free_gb,gradle_from_cache,flaky_tests,failed_tests,failure';
+// The last four columns were added on 2 Dec 2026 (rows before that have 17 cells). When an older file is found, only its
+// header line is brought up to date; old rows are kept as they are.
 
 const SECRET = /(password|passwd|secret|token|bearer|authorization|private[ _-]?key|api[ _-]?key|BEGIN [A-Z ]*KEY|storePass|keyPass|client_secret|credential)/i;
 const LONG_BLOB = /[A-Za-z0-9+/=_-]{40,}/;   // base64-like strings: keys and tokens look like this
@@ -48,7 +50,7 @@ export function parseLog(text) {
   if (/Tests skipped/.test(t)) tests = 'skipped';
   else { const p = t.match(/Tests: ([^\r\n]*)/) || t.match(/# pass (\d+)/); if (p) tests = p[1]; }
   return {
-    version: m(/Version ([0-9][0-9.]*), build number/),
+    version: m(/Version ([0-9][0-9.]*)(?:, build number| \(tests only)/),
     buildNumber: m(/build number (\d+)/),
     appMb: m(/Uploading \S+ \(([\d.]+) MB\)/),
     appFile: m(/App file: ([^\r\n]+\.aab)/).trim(),
@@ -59,6 +61,9 @@ export function parseLog(text) {
     tests,
     oldRemoved: String((t.match(/Old build removed:/g) || []).length),
     stopped: m(/((?:BUILD|UPLOAD) STOPPED:[^\r\n]*)/),
+    fromCache: tasks ? ((tasks[2].match(/(\d+) from cache/) || [, '0'])[1]) : '',
+    flaky: [...t.matchAll(/FLAKY \(failed, then passed on the rerun\): ([^\r\n]*)/g)].map((x) => x[1].trim()).join('; '),
+    failedTests: m(/Failed tests: ([^\r\n]*)/).trim(),
   };
 }
 
@@ -100,18 +105,24 @@ export function buildReport({ mode, result, code, start, end, logText, errText =
   try { kept = String(fs.readdirSync(relDir).filter((f) => f.endsWith('.aab')).length); } catch { }
   let appMb = info.appMb;
   if (!appMb && info.appFile) { try { appMb = (fs.statSync(info.appFile).size / 1048576).toFixed(1); } catch { } }
+  const failure = failureReason(result, info, logText, errText);
   const row = [end, mode, result, code, minutesBetween(start, end), info.version, info.buildNumber, appMb, info.gradleSeconds,
-    info.gradleTasks, info.gradleExecuted, info.npmCiSkipped, info.tests, info.oldRemoved, kept, folderMb(relDir), diskFreeGb(toolsDir)];
+    info.gradleTasks, info.gradleExecuted, info.npmCiSkipped, info.tests, info.oldRemoved, kept, folderMb(relDir), diskFreeGb(toolsDir),
+    info.fromCache, clean(info.flaky) ?? '', clean(info.failedTests) ?? '', failure];
   const csv = path.join(outDir, 'build-log.csv');
   if (!fs.existsSync(csv)) fs.writeFileSync(csv, CSV_HEADER + '\n');
+  else upgradeHeader(csv);
   fs.appendFileSync(csv, csvRow(row) + '\n');
   const lines = [
     `Last build on the build laptop: ${result} (${mode}), started ${start}, finished ${end} (laptop time), exit code ${code}.`,
     `Version ${info.version || '?'}, build number ${info.buildNumber || '?'}, app ${appMb || '?'} MB.`,
-    `Total ${minutesBetween(start, end) || '?'} min; Gradle ${info.gradleSeconds || '?'} s, ${info.gradleExecuted || '?'} of ${info.gradleTasks || '?'} tasks executed (the rest came from cache or were up to date).`,
+    `Total ${minutesBetween(start, end) || '?'} min; Gradle ${info.gradleSeconds || '?'} s, ${info.gradleExecuted || '?'} of ${info.gradleTasks || '?'} tasks executed, ${info.fromCache || '0'} from the build cache (the rest were up to date).`,
     `npm ci skipped: ${info.npmCiSkipped || '?'}. Tests: ${info.tests}. Builds kept: ${kept || '?'} (${folderMb(relDir) || '?'} MB). Free disk: ${diskFreeGb(toolsDir) || '?'} GB.`,
   ];
+  if (info.flaky) lines.push(`Flaky (failed, then passed on the rerun): ${clean(info.flaky) ?? '(hidden)'}`);
   if (result !== 'OK') {
+    lines.push('', `Why it failed: ${failure || '(no reason found in the log)'}`);
+    if (info.failedTests) lines.push(`Failed tests: ${clean(info.failedTests) ?? '(hidden)'}`);
     if (info.stopped) lines.push('', clean(info.stopped) ?? '(the stop message was hidden: it looked like it held a key)');
     lines.push('', 'Last log lines (cleaned):', cleanText(String(logText).split(/\r?\n/).slice(-25).join('\n')));
     const errTail = cleanText(String(errText).split(/\r?\n/).filter((l) => l.trim() && !/^Note: /.test(l)).slice(-12).join('\n'));
@@ -120,6 +131,27 @@ export function buildReport({ mode, result, code, start, end, logText, errText =
   lines.push('', 'Full history: build-log.csv in this folder.');
   fs.writeFileSync(path.join(outDir, 'latest-build.txt'), lines.join('\n') + '\n');
   return row;
+}
+
+// One line saying why a run failed, kept in the CSV for good (latest-build.txt is overwritten by the next run).
+// The stop message, else the test summary, else the last error-stream line, else the last log line. Cleaned, at most 300 characters.
+export function failureReason(result, info, logText, errText = '') {
+  if (result === 'OK') return '';
+  const lastLine = (t) => String(t ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/^Note: /.test(l)).map(clean).filter(Boolean).pop() || '';
+  let why = clean(info.stopped) || '';
+  if (/^Tests:/.test(info.tests || '') || /failed/.test(info.tests || '')) why = why ? `${why} Tests: ${info.tests}` : `Tests: ${info.tests}`;
+  if (!why) why = lastLine(errText) || lastLine(logText);
+  return why.length > 300 ? why.slice(0, 300) + '...' : why;
+}
+
+// Brings an older build-log.csv's header line up to date (new columns are only ever added at the end).
+export function upgradeHeader(csv) {
+  const text = fs.readFileSync(csv, 'utf8');
+  const nl = text.indexOf('\n');
+  const first = (nl < 0 ? text : text.slice(0, nl)).replace(/\r$/, '');
+  if (first === CSV_HEADER || !CSV_HEADER.startsWith(first)) return false;
+  fs.writeFileSync(csv, CSV_HEADER + (nl < 0 ? '\n' : text.slice(nl)));
+  return true;
 }
 
 // Once a week (7 days after the last one): the machine status report, cleaned, kept 12 weeks.

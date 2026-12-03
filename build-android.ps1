@@ -11,12 +11,17 @@
 #   4. Signs it with the upload key in "Claude tools for access\drenerics-upload-key".
 #   5. Saves it as releases\drenerics-<version>-code<N>.aab (in this folder) and raises the build number in the game folder's
 #      android-version-code.txt. Old builds are then removed: the last 10 are kept, plus the last build of every month.
+#   With -TestsOnly (the watcher's "test" request, 2 Dec 2026): only steps 0 and 2, after checking Node.js. No Java, key,
+#      build number or app file is used. The last line says "Tests: ..." and, when tests failed, "Failed tests: ...".
+#   Gradle's build cache is on (--build-cache, 2 Dec 2026): the work folder's android project is made new every time, so
+#      without it all ~227 Gradle tasks ran on every build. The cache is in %USERPROFILE%\.gradle\caches\build-cache-1;
+#      Gradle removes entries unused for 7 days by itself. Turn it off for one build with -NoBuildCache.
 #   6. With -Upload (build-android-upload.bat): sends the file to Google Play's internal testing track
 #      (upload-play.mjs in this folder; needs the Play service account key, see docs\RELEASE.md).
 #
 # Without -Upload, upload the .aab in Play Console: Test and release > Testing > Internal testing > Create new release.
 
-param([switch]$SkipTests, [switch]$Upload, [switch]$NoUpdate, [switch]$FreshInstall)
+param([switch]$SkipTests, [switch]$Upload, [switch]$NoUpdate, [switch]$FreshInstall, [switch]$TestsOnly, [switch]$NoBuildCache)
 $ErrorActionPreference = 'Stop'
 $tools = $PSScriptRoot
 $root = Join-Path ([Environment]::GetFolderPath('Desktop')) 'adventurers-of-drenerics-game'
@@ -63,6 +68,23 @@ $node = Get-Command node -ErrorAction SilentlyContinue
 if (-not $node) { Fail 'Node.js is not installed. Install Node.js 22 (LTS) from https://nodejs.org, then run this again.' }
 $nodeMajor = [int]((& node -v).TrimStart('v').Split('.')[0])
 if ($nodeMajor -lt 22) { Fail "Node.js 22 or newer is needed (this PC has $(& node -v)). Install it from https://nodejs.org." }
+
+# ---- Tests only (-TestsOnly): no build, no key, no build number ----
+if ($TestsOnly) {
+  $game = Get-Content 'build\prototype-3d-v7.html' -Raw
+  $tv = if ($game -match "const VERSION = '([0-9]+\.[0-9]+\.[0-9]+)'") { $matches[1] } else { '?' }
+  $commit = ((& git rev-parse --short HEAD 2>$null) -join '').Trim()
+  Write-Host "Version $tv (tests only, no build), game folder commit $commit"
+  Say 'Running all the tests (tests only: nothing is built or uploaded)'
+  Install-Packages 'in the game folder'
+  & npx playwright install chromium; if ($LASTEXITCODE) { Fail 'Could not install the test browser (Chromium).' }
+  $env:CI = '1'
+  & node scripts\run-tests.mjs; $testCode = $LASTEXITCODE
+  Remove-Item Env:CI
+  if ($testCode) { Write-Host ''; Write-Host 'BUILD STOPPED: some tests failed (tests only run; nothing was built).' -ForegroundColor Red; exit 1 }
+  Say 'DONE: all tests passed (nothing was built or uploaded)'
+  exit 0
+}
 
 if (-not $env:JAVA_HOME -or -not (Test-Path "$env:JAVA_HOME\bin\java.exe")) {
   foreach ($j in @("$env:ProgramFiles\Android\Android Studio\jbr", "$env:LOCALAPPDATA\Programs\Android Studio\jbr")) {
@@ -179,7 +201,8 @@ try {
   & .\gradlew.bat --stop | Out-Null
   # --no-daemon and in-process Kotlin: no Gradle or Kotlin background process is left running after the build
   # (one left running kept the build watcher waiting for hours). --stop afterwards ends any that started anyway.
-  & .\gradlew.bat bundleRelease --no-daemon '-Pkotlin.compiler.execution.strategy=in-process'
+  $cacheArg = if ($NoBuildCache) { '--no-build-cache' } else { '--build-cache' }
+  & .\gradlew.bat bundleRelease --no-daemon $cacheArg '-Pkotlin.compiler.execution.strategy=in-process'
   $ok = ($LASTEXITCODE -eq 0)
   & .\gradlew.bat --stop | Out-Null
   Pop-Location

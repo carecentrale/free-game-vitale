@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { clean, cleanText, parseLog, csvRow, minutesBetween, findReportsFolder, buildReport, weeklyReport, FOLDER_NAME } from '../build-report.mjs';
+import { clean, cleanText, parseLog, csvRow, minutesBetween, findReportsFolder, buildReport, weeklyReport, failureReason, upgradeHeader, FOLDER_NAME } from '../build-report.mjs';
 
 const LOG = `== Getting the latest game from GitHub
 Packages already installed in the work folder (package-lock.json unchanged): npm ci skipped.
@@ -122,5 +122,42 @@ test('the weekly report runs once a week and keeps the last 12', () => {
   assert.doesNotMatch(body, /password/);
   assert.equal(fs.readdirSync(out).filter((f) => f.startsWith('machine-weekly-')).length, 12);
   assert.ok(weeklyReport({ toolsDir: tools, outDir: out, now: new Date('2026-11-27T12:00:01Z'), runStatus }));
+  fs.rmSync(d, { recursive: true, force: true });
+});
+
+// ---- 2 Dec 2026: build cache, test runs, failure reason kept in the CSV ----
+test('build cache hits, flaky tests and failed tests are read from the log', () => {
+  const i = parseLog('227 actionable tasks: 40 executed, 180 from cache, 7 up-to-date\nFLAKY (failed, then passed on the rerun): a b\nFLAKY (failed, then passed on the rerun): c');
+  assert.equal(i.fromCache, '180');
+  assert.equal(i.gradleExecuted, '40');
+  assert.equal(i.flaky, 'a b; c');
+  assert.equal(parseLog('Failed tests: x; y\nTests: 9 run, 7 passed, 2 failed (not only browser tests failed: x).').failedTests, 'x; y');
+  assert.equal(parseLog('Version 0.6.121 (tests only, no build), game folder commit abc1234').version, '0.6.121');
+});
+
+test('a failure keeps one cleaned reason line; an OK run has none', () => {
+  assert.equal(failureReason('OK', parseLog('BUILD STOPPED: x'), ''), '');
+  assert.equal(failureReason('FAILED', parseLog('BUILD STOPPED: no Java'), ''), 'BUILD STOPPED: no Java');
+  assert.match(failureReason('FAILED', parseLog('Tests: 9 run, 7 passed, 2 failed.\nBUILD STOPPED: some tests failed'), ''), /BUILD STOPPED: some tests failed Tests: 9 run, 7 passed, 2 failed/);
+  assert.equal(failureReason('FAILED', parseLog('step one\nstep two'), 'step one\nstep two', 'Note: x\nerror: lock file exists\ntoken=abc'), 'error: lock file exists');
+  assert.equal(failureReason('FAILED', parseLog('a\nlast line'), 'a\nlast line', ''), 'last line');
+  assert.ok(failureReason('FAILED', parseLog('BUILD STOPPED: ' + 'x '.repeat(400)), '').length <= 303);
+});
+
+test('a test run gets a row with its failure and failed tests; an old csv header is brought up to date', () => {
+  const { d, tools, out } = temp();
+  const old = 'finished,mode,result,exit_code,minutes,version,build_number,app_mb,gradle_seconds,gradle_tasks,gradle_tasks_executed,npm_ci_skipped,tests,old_builds_removed,builds_kept,releases_mb,disk_free_gb\nold,row\n';
+  fs.writeFileSync(path.join(out, 'build-log.csv'), old);
+  const log = 'Version 0.6.121 (tests only, no build), game folder commit abc1234\nFailed tests: sound and music; Vital one\nTests: 488 run, 486 passed, 2 failed; still failing on the rerun: sound and music; Vital one.\nBUILD STOPPED: some tests failed (tests only run; nothing was built).';
+  buildReport({ mode: 'test', result: 'FAILED', code: '1', start: '2026-12-02 10:00:00', end: '2026-12-02 10:07:00', logText: log, toolsDir: tools, outDir: out });
+  const csv = fs.readFileSync(path.join(out, 'build-log.csv'), 'utf8').trim().split('\n');
+  assert.match(csv[0], /disk_free_gb,gradle_from_cache,flaky_tests,failed_tests,failure$/);
+  assert.equal(csv[1], 'old,row');
+  assert.match(csv[2], /^2026-12-02 10:07:00,test,FAILED,1,7\.0,0\.6\.121,/);
+  assert.match(csv[2], /sound and music; Vital one,"?BUILD STOPPED: some tests failed/);
+  const latest = fs.readFileSync(path.join(out, 'latest-build.txt'), 'utf8');
+  assert.match(latest, /Why it failed: BUILD STOPPED/);
+  assert.match(latest, /Failed tests: sound and music; Vital one/);
+  assert.equal(upgradeHeader(path.join(out, 'build-log.csv')), false);
   fs.rmSync(d, { recursive: true, force: true });
 });

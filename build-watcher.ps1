@@ -3,6 +3,7 @@
 #   full   update from GitHub, run the tests, build, sign, upload to Play internal testing
 #   quick  update, build, sign, upload (no tests: only when the tests already passed for this version)
 #   build  update, run the tests, build and sign (no upload)
+#   test   update and run all the tests only: no app build, no upload, no build number used (2 Dec 2026; the weekly tune-up sends it)
 #   check  only check that the Play key works (uploads nothing)
 #   push   push this folder's main branch to GitHub (needs github-sign-in.bat once)
 #   tidy   close finished "Press any key" windows left by the project's .bat files
@@ -13,7 +14,7 @@
 #   restart  stop this watcher; the scheduled task starts it again within 5 minutes (picks up a new version)
 # Requests from anywhere (remote requests): about once a minute the watcher also looks at the GitHub branch "build-remote"
 #   for a file request.txt holding one line: a word and an id, e.g. "quick 20261117T233000Z". A new line is run once.
-#   Only full, quick, build, check and status are accepted this way (never run, push, restart or tidy).
+#   Only full, quick, build, test, check and status are accepted this way (never run, push, restart or tidy).
 #   The result goes back to the GitHub branch "build-status" as status.txt (one short status, no logs: the repository is public).
 #   Posting the result needs github-sign-in.bat done once on this PC; without it the build still runs.
 #   Ask from any clone of the repository with: remote-build.sh quick   (and: remote-build.sh result; the script is in this folder and in the project doc)
@@ -25,11 +26,11 @@
 #   watcher-alive.txt   updated every 15 seconds; watcher-errors.log: problems in the watcher itself
 # Every finished build, push or failure also shows a Windows notification on this PC.
 # Build reports for the Cost and Build Optimizer: after every full, quick or build request, build-report.mjs adds a row to
-#   build-log.csv and rewrites latest-build.txt in the Google Drive folder "Adventurers of Drenerics - Build machine reports";
+#   build-log.csv and rewrites latest-build.txt (also after test; a failure keeps its reason in the CSV column "failure") in the Google Drive folder "Adventurers of Drenerics - Build machine reports";
 #   about once an hour it checks whether the weekly machine report (machine-status.ps1, cleaned) is due. Only numbers and
 #   cleaned log lines go there, never keys. A report problem never stops a build (see watcher-errors.log).
 # Time limits (25 Nov 2026): a run that takes longer than its limit is stopped with everything it started, and reported as
-#   FAILED ("BUILD STOPPED: ... took longer than N minutes"). Minutes: full 75, build 75, quick 30, run 60, check 5, status 5, push 5.
+#   FAILED ("BUILD STOPPED: ... took longer than N minutes"). Minutes: full 75, build 75, test 45, quick 30, run 60, check 5, status 5, push 5.
 # Health (25 Nov 2026): about every 5 minutes, also during a run, the watcher writes health.txt into the Drive reports folder
 #   (time, idle or what is running and for how long, the last finished run). If its "Written" time is older than 15 minutes,
 #   the laptop is off, asleep, logged out, or the watcher stopped. During a run asked for through GitHub, the status on the
@@ -65,7 +66,7 @@ $env:GIT_TERMINAL_PROMPT = '0'
 $env:GCM_INTERACTIVE = 'never'
 $remoteLast = Join-Path $dir 'remote-last.txt'      # the last request line seen on GitHub, so each one runs once
 $remoteStatus = Join-Path $dir 'remote-status.txt'  # what was last posted to the build-status branch
-$remoteAllowed = @('full', 'quick', 'build', 'check', 'status')
+$remoteAllowed = @('full', 'quick', 'build', 'test', 'check', 'status')
 $tick = 0
 
 # Posts a short status to the GitHub branch "build-status" (file status.txt). It does not touch the game's files or the main branch.
@@ -109,7 +110,7 @@ function RemoteRequest {
     $word = ($line -split '\s+')[0].ToLower()
     if ($remoteAllowed -notcontains $word) {
       Add-Content $history ((Stamp) + "  remote request '$line'  REFUSED")
-      Report $line "REFUSED: '$word' cannot be asked for from GitHub (use full, quick, build, check or status)"
+      Report $line "REFUSED: '$word' cannot be asked for from GitHub (use full, quick, build, test, check or status)"
       return $null
     }
     return $line
@@ -182,7 +183,7 @@ function Tidy {
 }
 
 # ---- Time limits and health (see the top of this file) ----
-$limits = @{ full = 75; build = 75; quick = 30; run = 60; check = 5; status = 5; push = 5 }   # minutes
+$limits = @{ full = 75; build = 75; test = 45; quick = 30; run = 60; check = 5; status = 5; push = 5 }   # minutes
 $healthFolderName = 'Adventurers of Drenerics - Build machine reports'
 function HealthFolder {
   $named = Join-Path $dir 'reports-folder.txt'
@@ -258,6 +259,7 @@ while ($true) {
         'full'  { $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$build`" -Upload" }
         'quick' { $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$build`" -Upload -SkipTests" }
         'build' { $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$build`"" }
+        'test'  { $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$build`" -TestsOnly" }
         'check' { $argList = "-NoProfile -ExecutionPolicy Bypass -Command `"node '$(Join-Path $tools 'upload-play.mjs')' --check; exit `$LASTEXITCODE`"" }
         'push'  { $argList = "-NoProfile -ExecutionPolicy Bypass -Command `"`$env:GCM_INTERACTIVE='never'; `$env:GIT_TERMINAL_PROMPT='0'; cmd /c 'git push origin main 2>&1'; exit `$LASTEXITCODE`"" }
         'run'   {
@@ -279,7 +281,7 @@ while ($true) {
       }
       if ($handled) { continue }
       if (-not $argList) {
-        Set-Content $status "FAILED: unknown request '$mode' (use full, quick, build, check, push, tidy, run, status or restart). At $start"
+        Set-Content $status "FAILED: unknown request '$mode' (use full, quick, build, test, check, push, tidy, run, status or restart). At $start"
         Add-Content $history "$start  '$mode'  FAILED  unknown request"
         continue
       }
@@ -323,8 +325,10 @@ while ($true) {
       $detail = ''
       if ($text -match 'Done: build (\d+) is on the (\w+) track[^\r\n]*') { $detail = $matches[0] }
       elseif ($text -match '(BUILD|UPLOAD) STOPPED:[^\r\n]*') { $detail = $matches[0] }
+      # The failed tests by name (test names only: no logs go to GitHub), so the cause shows outside the laptop (2 Dec 2026)
+      if ($result -eq 'FAILED' -and $text -match 'Failed tests: ([^\r\n]*)') { $f = $matches[1]; if ($f.Length -gt 300) { $f = $f.Substring(0, 300) + '...' }; $detail = ("$detail Failed tests: $f").Trim() }
       $tests = ''
-      if ($text -match 'Tests: ([^\r\n]*)') { $tests = 'Tests: ' + $matches[1] }
+      if ($text -match '(?m)^Tests: ([^\r\n]*)') { $tests = 'Tests: ' + $matches[1] }   # at a line start: not the "Failed tests:" line
       elseif ($text -match '# pass (\d+)') { $tests = "tests passed: $($matches[1])" }
       $flaky = @([regex]::Matches($text, 'FLAKY \(failed, then passed on the rerun\): ([^\r\n]*)') | ForEach-Object { $_.Groups[1].Value })
       if ($flaky.Count) { Add-Content (Join-Path $dir 'flaky.log') ($flaky | ForEach-Object { "$start  $mode  $_" }) }
@@ -338,7 +342,7 @@ while ($true) {
       }
       Set-Content $status ("$result`: $mode, started $start, finished $end, exit code $code. $tests $detail Full log: history\$saved").Trim()
       Add-Content $history ("$start  $mode  $result  exit $code  $tests  $detail").TrimEnd()
-      if ($mode -in @('full', 'quick', 'build')) {
+      if ($mode -in @('full', 'quick', 'build', 'test')) {
         try { & node (Join-Path $tools 'build-report.mjs') build $mode $result $code $start $end $log 2>&1 | Out-Null } catch { Add-Content $watcherErrors ((Stamp) + "  build report: " + $_) }
       }
       if ($result -eq 'FAILED') {
@@ -346,7 +350,7 @@ while ($true) {
         if ($text) { ($text -split "`r?`n" | Select-Object -Last 30) | Add-Content $errors }
         if ((Test-Path $errLog) -and (Get-Item $errLog).Length -gt 0) { Add-Content $errors '-- error stream (end) --'; Get-Content $errLog | Select-Object -Last 15 | Add-Content $errors }
         Notify "Drenerics: $mode FAILED" ($(if ($detail) { $detail } else { "Exit code $code. See build-requests\errors.log" }))
-      } elseif ($mode -notin @('check', 'run', 'status')) {
+      } elseif ($mode -notin @('check', 'run', 'status', 'test')) {
         Notify "Drenerics: $mode OK" ($(if ($detail) { $detail } else { "Finished at $end" }))
       }
       if ($remoteLine) { Report $remoteLine ("$result`: $mode, started $start, finished $end, exit code $code. $tests $detail").Trim() }

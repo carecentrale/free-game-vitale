@@ -20,6 +20,7 @@ The game folder holds only the game, its tests and its documents.
   tests\                       tests for upload-play.mjs and serve-local.mjs (run: node --test tests\serve-local.test.mjs)
 
   build-requests\              write one word into request.txt to ask for a build; status and logs are here
+                               ("test", added 2 Dec 2026: all tests only, no build or upload; the weekly tune-up sends it)
   build-android-work\          the build's work folder (safe to delete; it is made again)
   releases\                    the built app files (.aab). Kept: the last 10 builds, plus the last build of every month.
 
