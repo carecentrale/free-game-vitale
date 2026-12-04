@@ -120,6 +120,8 @@ async function load() {
   $('badgesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Badges: the owner's account only (0.6.133, SPEC-070)   // Trees: the owner's account only (0.6.132, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
   $('pinResetCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
+  $('helpCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-081: owner only, and checked by the database
+  if (session.user.email === OWNER_EMAIL) sb.rpc('support_message_counts').then(({ data, error }) => { $('helpCounts').innerHTML = error ? 'Not set up in the database yet (migration 0041).' : (data || []).length ? '<table><tr><th>Day</th><th>Kind</th><th>Topic</th><th>Messages</th></tr>' + data.map(r => `<tr><td>${esc(r.day)}</td><td>${r.kind === 'problem' ? 'A child tapped' : 'A grown-up wrote'}</td><td>${esc(r.topic)}</td><td>${r.n}</td></tr>`).join('') + '</table>' : 'No messages in the last 30 days.'; }, () => {});
   $('signinHelpCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Sign-in help (SPEC-068): owner only, and checked by the database   // PIN reset (SPEC-061): owner only, and checked by the database function
   if (session.user.email === OWNER_EMAIL) loadPinResets().catch(() => {});
   $('startFailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // games that failed to start: owner only (0.6.144)
@@ -948,6 +950,11 @@ const MARKET = [
   ['gate_budget_max', 'grownup', 200, 5, 10000, false, 'Highest monthly budget a grown-up can set (whole units of their currency, CAD to start)'],
   ['gate_email_min', 'grownup', 15, 5, 60, false, 'Minutes an emailed PIN code works'],
   ['gate_email_hour', 'grownup', 3, 1, 10, false, 'Emailed PIN codes a device can ask for in an hour'],
+  // 0.6.157 (SPEC-081): the help centre (owner only)
+  ['help_popular', 'help', 5, 1, 20, false, 'Articles on the help home page\'s Popular list'],
+  ['help_reply_days', 'help', 3, 1, 30, false, 'Reply time we promise (working days; shown on Contact and in the game)'],
+  ['help_msgs_day', 'help', 3, 1, 20, false, 'Game messages a device can send a day (Get help)'],
+  ['help_keep_days', 'help', 30, 7, 365, false, 'Days a game message\'s note is kept (delete support emails 30 days after closing)'],
   // 0.6.148 (SPEC-067): the parent portal (owner only)
   ['portal_idle', 'portal', 2, 1, 10, false, 'Minutes before For grown-ups in the game closes by itself'],
   ['portal_lines', 'portal', 4, 2, 20, false, 'Lines shown before Show more'],
@@ -961,7 +968,7 @@ const MARKET = [
   ['signin_days', 'signin', 90, 30, 365, false, 'Days sign-in events are kept (Recent sign-ins, Sign-in help)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -2121,6 +2128,11 @@ document.addEventListener('click', async e => {
     <div id="helpOut" class="muted" style="margin-top:8px"></div>
   </div>
 
+  <div class="card hide" id="helpCountsCard">
+    <b>Help centre messages (owner only)</b>
+    <div class="muted">Messages sent from the game's Get help panel (SPEC-081), by day, kind and topic, for the last 30 days. They arrive in the support inbox (support@send.dreneric.com, received by Resend) with the topic in the subject; reply from there. Delete each support email 30 days after the request is closed (the privacy page says so). No device or account is shown here.</div>
+    <div id="helpCounts" class="muted" style="margin-top:8px"></div>
+  </div>
   <div class="card hide" id="pinResetCard">
     <b>PIN reset (owner only)</b>
     <div class="muted">A grown-up who forgot the game's grown-up PIN emails a reset code (8 letters and numbers) to support@send.dreneric.com. Type it here to get the unlock code to send back. An unlock code works once, for that reset code only, for the days set under "Grown-up PIN" in Market prices. Answer every request; ask nothing back. Do not keep the grown-up's email address anywhere else. Every unlock code made here is listed below with when it was made and whether it was used (never the codes).</div>

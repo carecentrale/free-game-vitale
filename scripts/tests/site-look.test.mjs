@@ -33,10 +33,11 @@ test('the top bar: logo and name to the home page, How to play, What is new, Con
   const how = read('www/how-to-play.html');
   const bar = how.slice(how.indexOf('<header class="topbar">'), how.indexOf('</header>'));
   assert.ok(bar.includes('<a class="brand" href="/">') && bar.includes('Adventurers of Drenerics'));
-  const order = ['href="/how-to-play.html"', 'href="/release-notes.html"', 'href="/contact.html"', 'href="/play/"'].map(h => bar.indexOf(h));
+  // 0.6.157 (SPEC-081): How to play is in the help centre, and Help is in the top bar
+  const order = ['href="/help/playing/"', 'href="/release-notes.html"', 'href="/help/"', 'href="/contact.html"', 'href="/play/"'].map(h => bar.indexOf(h));
   assert.ok(order.every((x, i) => x > 0 && (i === 0 || x > order[i - 1])), 'top bar links out of order');
   assert.match(bar, /<details class="menu"><summary>Menu<\/summary>/);
-  assert.ok(bar.includes('<a href="/how-to-play.html" aria-current="page">How to play</a>'));
+  assert.ok(bar.includes('<a href="/help/playing/" aria-current="page">How to play</a>'));
   assert.ok(!read('www/privacy.html').includes('aria-current'), 'no top-bar link is marked on Privacy');
   assert.ok(!/<script/i.test(bar));
 });
@@ -44,7 +45,7 @@ test('the top bar: logo and name to the home page, How to play, What is new, Con
 test('the footer on every page: How to play, What is new, Privacy, Terms, Contact and the line for players of every age', () => {
   for (const file of SIX) {
     const html = read(file), foot = html.slice(html.indexOf('<footer class="foot">'));
-    for (const [h, t] of [['/how-to-play.html', 'How to play'], ['/release-notes.html', 'What is new'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/contact.html', 'Contact']])
+    for (const [h, t] of [['/help/playing/', 'How to play'], ['/release-notes.html', 'What is new'], ['/help/', 'Help'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/contact.html', 'Contact']])   // 0.6.157 (SPEC-081)
       assert.ok(foot.includes(`<a href="${h}">${t}</a>`), file + ' footer misses ' + t);
     assert.ok(foot.includes('For kids, families and players of every age.'), file);
     assert.ok(!foot.includes('Store'), 'the Store link waits for SPEC-029');

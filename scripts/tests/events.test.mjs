@@ -56,7 +56,13 @@ test('records are never sent with a typed name, chat or anything typed', () => {
   assert.equal((game.match(/type="text"/g) || []).length, (dmdBlock.match(/type="text"/g) || []).length, 'a text box outside Delete my data would let a child type');
   assert.equal((dmdBlock.match(/type="text"/g) || []).length, 2, 'Delete my data has two boxes: the word DELETE and the code');
   assert.doesNotMatch(dmdBlock, /logEvent|logOnce|channel\.send/, 'what is typed there is never recorded or sent to players');
-  assert.doesNotMatch(game, /<textarea/i, 'a text box would let a child type');
+  // 0.6.157 (SPEC-081): the one box to type in is the grown-up's message in Get help, shown only after the PIN
+  const helpBlock = game.slice(game.indexOf('// ---- Get help (0.6.157, SPEC-081) ----'), game.indexOf('// ---- end of get help ----'));
+  assert.equal((game.match(/<textarea/gi) || []).length, 1, 'a text box would let a child type');
+  assert.equal((helpBlock.match(/<textarea/gi) || []).length, 1, 'the only text box is the grown-up\'s message in Get help');
+  assert.match(helpBlock, /if \(a === 'grown'\) \{\n\s*helpEl\.style\.display = 'none';\n\s*const ok = await grownupCheck\('help'\);/, 'behind the PIN');
+  assert.match(helpBlock, /else if \(h\.view === 'grown'\) \{/, 'the box is drawn only in the grown-up view');
+  assert.doesNotMatch(helpBlock.replace(/helpRec\(r === 'ok' \? \(grown \? 'message ' \+ h\.topic/, ''), /helpRec\([^)]*h\.text/, 'the message is never in a record');
 });
 
 // Every table row of docs/EVENTS.md: a backticked name in the first column, the privacy-page row in the last

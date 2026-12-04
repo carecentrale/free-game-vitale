@@ -5510,6 +5510,47 @@ for (const db of ['ok', 'down']) {
   });
 }
 
+// ---- Get help (0.6.157, SPEC-081) ----
+test('SPEC-081: Settings, Get help opens for everyone; a child taps a problem and Send (version, device kind, nothing typed); Help for grown-ups needs the PIN and is the only place to type; 3 messages a day', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    const bodies = [];
+    await page.route(/\/functions\/v1\/support-message/, route => { bodies.push(JSON.parse(route.request().postData() || '{}')); route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); });
+    await page.waitForFunction(() => window.gameTest && window.gameTest.help, null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const H = window.gameTest.help, G = window.gameTest.gate, out = {}, wait = ms => new Promise(res => setTimeout(res, ms));
+      const said = async () => { for (let i = 0; i < 200; i++) { const m = document.getElementById('helpMsg'); if (m && m.textContent.trim()) return; await wait(50); } };
+      document.getElementById('settingsBtn').click();
+      out.row = !!document.getElementById('settingsHelp');
+      document.getElementById('settingsHelp').click();
+      out.menu = H.view() === 'menu' && !G.open() && /How to play/.test(H.html()) && /Tell us about a problem/.test(H.html()) && /Help for grown-ups/.test(H.html());
+      out.noBoxForChild = !/<textarea|<input/i.test(H.html());
+      H.click('[data-help="how"]'); out.leave = /This opens the Help pages on our website\./.test(H.html());
+      H.click('#helpBack');
+      H.click('[data-help="problem"]'); out.problemBox = !/<textarea|<input/i.test(H.html());
+      H.click('[data-hpick="stuck"]'); H.click('[data-help="send"]'); await said();
+      out.thanks = /Thanks! A grown-up in your family will hear back from us\./.test(H.html()); out.dbg = H.html().replace(/<[^>]+>/g, ' ').slice(0, 400);
+      H.click('[data-hpick="broken"]'); H.click('[data-help="send"]'); await said();
+      H.click('[data-hpick="lost"]'); H.click('[data-help="send"]'); await said();
+      H.click('[data-hpick="else"]'); H.click('[data-help="send"]'); await said();
+      out.limit = /We have your messages\. A grown-up will hear back soon\./.test(H.html());
+      H.click('#helpBack'); H.click('[data-help="grown"]'); await wait(50);
+      out.pinAsked = G.open();
+      if (G.mode() === 'words') await G.type(G.words());
+      await G.type('2580'); await G.type('2580'); await wait(100);
+      out.grownView = H.view() === 'grown' && /<textarea/.test(H.html());
+      H.back = null; window.gameTest.gate.back(); window.gameTest.gate.back();
+      out.events = JSON.stringify(window.gameTest.gate.events());
+      return out;
+    });
+    assert.ok(r.row, 'Get help row in Settings'); assert.ok(r.menu, 'the panel opens with no grown-up card'); assert.ok(r.noBoxForChild && r.problemBox, 'no box a child can type into');
+    assert.ok(r.leave, 'a calm line before leaving the game'); assert.ok(r.thanks, r.dbg); assert.ok(r.limit, 'after 3 messages a day');
+    assert.ok(r.pinAsked, 'Help for grown-ups asks for the PIN'); assert.ok(r.grownView, 'the message box only after the PIN');
+    assert.equal(bodies.length, 3, 'three messages, then the device holds the rest');
+    assert.deepEqual(Object.keys(bodies[0]).sort(), ['device', 'deviceKind', 'kind', 'topic', 'version']);
+    assert.equal(bodies[0].kind, 'problem'); assert.equal(bodies[0].topic, 'stuck'); assert.match(bodies[0].device, /^[0-9a-f]{64}$/);
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }));
+
 // ---- A real grown-up check before the PIN, and a stronger check for money (0.6.156, SPEC-079) ----
 test('SPEC-079: a PIN from before asks the number words once after the PIN; the money level needs the PIN and a new sign-in; Fewer requests passes with the PIN only; an old sign-in is refused', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {

@@ -10,6 +10,11 @@
       ],
       "destination": "https://dreneric.com/:path*",
       "permanent": true
+    },
+    {
+      "source": "/how-to-play.html",
+      "destination": "/help/playing/",
+      "permanent": true
     }
   ],
   "crons": [

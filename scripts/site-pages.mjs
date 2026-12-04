@@ -59,10 +59,146 @@ export const SITE_PAGES = {
   'www/delete-my-data.html': { path: '/delete-my-data.html', current: null },   // SPEC-010 (0.6.92)
   'www/404.html': { path: '/404.html', current: null, noPreview: true },
 };
-export const TOP_LINKS = [['how', '/how-to-play.html', 'How to play'], ['new', '/release-notes.html', 'What is new'], ['contact', '/contact.html', 'Contact']];
+// 0.6.157 (SPEC-081): the How to play guide lives in the help centre (/help/playing/; /how-to-play.html sends visitors there),
+// and Help is in the top bar and the footer of every page
+export const TOP_LINKS = [['how', '/help/playing/', 'How to play'], ['new', '/release-notes.html', 'What is new'], ['help', '/help/', 'Help'], ['contact', '/contact.html', 'Contact']];
 // The footer line: "Made for children and families." until SPEC-013, then this (SPEC-013, owner 23 Nov 2026)
 export const FOOTER_LINE = 'For kids, families and players of every age.';
-export const FOOTER_LINKS = [['/how-to-play.html', 'How to play'], ['/release-notes.html', 'What is new'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/contact.html', 'Contact']];
+export const FOOTER_LINKS = [['/help/playing/', 'How to play'], ['/release-notes.html', 'What is new'], ['/help/', 'Help'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/contact.html', 'Contact']];
+
+// ---- The help centre (0.6.157, SPEC-081) ----
+// One list of articles, www/data/help.json: the help home (/help/), Playing (/help/playing/: the How to play guide, copied
+// from www/how-to-play.html, which is still the file written by hand), For grown-ups (/help/grown-ups/ and one page per
+// article), and Contact (/help/contact/). Search runs in the page over an index written into it: nothing typed leaves the
+// page. Popular comes from page-open counts (help_centre records, nothing about the visitor).
+export const HELP_FILE = 'www/data/help.json';
+export const GUIDE_FILE = 'www/how-to-play.html';
+export const HELP_PLAYING = 'www/help/playing/index.html';
+export function helpList() { return JSON.parse(fs.readFileSync(path.join(root, HELP_FILE), 'utf8')); }
+export const helpShown = H => H.articles.filter(a => !a.hidden);
+export const helpFile = p => 'www' + p + 'index.html';
+const HELP = helpList();
+for (const sec of HELP.sections) SITE_PAGES[helpFile(sec.path)] = { path: sec.path, current: sec.id === 'playing' ? 'how' : 'help' };
+for (const a of helpShown(HELP)) SITE_PAGES[helpFile(a.path)] = { path: a.path, current: 'help' };
+SITE_PAGES['www/help/index.html'] = { path: '/help/', current: 'help' };
+const linkify = t => esc(t).replace(/\b(dreneric\.com(\/[a-z0-9\-./#]*[a-z0-9\/])?)/g, (m, _a, p) => `<a href="${p || '/'}">${m}</a>`)
+  .replace(/\b(support@send\.dreneric\.com)\b/g, '<a href="mailto:$1">$1</a>');
+// an article's text: paragraphs, and lines starting "- " as a list
+export function helpText(lines) {
+  let out = '', list = [];
+  const flush = () => { if (list.length) { out += '<ul>' + list.map(l => `<li>${linkify(l)}</li>`).join('') + '</ul>\n'; list = []; } };
+  for (const l of lines) { if (l.startsWith('- ')) list.push(l.slice(2)); else { flush(); out += `<p>${linkify(l)}</p>\n`; } }
+  flush();
+  return out;
+}
+const helpShell = (title, desc, body, script = '') => `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}: Adventurers of Drenerics help</title>
+<meta name="description" content="${esc(desc)}">
+<!-- site-head -->
+<!-- /site-head -->
+</head>
+<body>
+<!-- site-header -->
+<!-- /site-header -->
+<main id="main" class="page help">
+${body}
+</main>
+<!-- site-footer -->
+<!-- /site-footer -->
+${script}</body>
+</html>
+`;
+const crumbs = (...c) => '<nav class="muted crumbs" aria-label="Where you are"><a href="/help/">Help</a>' + c.map(([u, t]) => u ? ` &rsaquo; <a href="${u}">${esc(t)}</a>` : ` &rsaquo; ${esc(t)}`).join('') + '</nav>';
+// A page open, counted for Popular: the section and the article's id only (no visitor, no visit code)
+const openScript = (sec, id) => `<script>
+// help_centre record (SPEC-081): which help page was opened, nothing about the visitor
+try { fetch('${'https://rsrmuruskjtnxqmzvmnl.supabase.co'}/rest/v1/game_events', { method: 'POST', keepalive: true, headers: { apikey: '${'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU'}', 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+  body: JSON.stringify({ kind: 'help_centre', version: 'web', detail: 'open ${sec} ${id}' }) }).catch(() => {}); } catch (e) {}
+</script>
+`;
+// The search index: every shown article and every part of the guide, as plain words
+export function helpIndex(H, guide) {
+  const plain = h => h.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
+  const items = helpShown(H).map(a => ({ t: a.title, u: a.path, s: 'For grown-ups', x: plain(a.text.join(' ')) }));
+  const re = /<h2 id="([a-z-]+)">(?:\d+\. )?([^<]*)<\/h2>([\s\S]*?)(?=<h2 id=|<\/main>)/g;
+  for (const m of guide.matchAll(re)) items.push({ t: m[2], u: '/help/playing/#' + m[1], s: 'Playing', x: plain(m[3]).slice(0, 8000) });
+  return items;
+}
+export function helpPages(H, guide) {
+  const pages = {};
+  const shown = helpShown(H), gu = H.sections.find(s => s.id === 'grownups'), con = H.sections.find(s => s.id === 'contact');
+  // Home: three cards, Popular, Search help
+  const cards = '<div class="cards help-cards">' + H.sections.map(s => `<a class="card" href="${s.path}"><b>${esc(s.name)}</b><div class="muted">${esc(s.line)}</div></a>`).join('') + '</div>';
+  const first = shown.slice(0, 5).map(a => `<li><a href="${a.path}">${esc(a.title)}</a></li>`).join('');
+  pages['www/help/index.html'] = helpShell('Help', 'Help for Adventurers of Drenerics: how to play, the parent portal, the grown-up PIN, purchases, your data, and how to reach us.',
+    `  <h1>Help</h1>\n  ${cards}\n  <h2>Popular</h2>\n  <ol id="popular">${first}</ol>\n` +
+    `  <h2>Search help</h2>\n  <form id="helpSearch" role="search" onsubmit="return false"><label for="helpQ">Search help</label> <input id="helpQ" type="search" autocomplete="off" style="font-size:16px;min-height:44px;max-width:360px;width:100%"></form>\n  <div id="helpFound" role="status"></div>`,
+    `<script>
+// Search runs here, in the page, over the index below: nothing typed is sent anywhere or kept (SPEC-081)
+const INDEX = ${JSON.stringify(helpIndex(H, guide))};
+function helpFind(q) {
+  const words = String(q || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1);
+  if (!words.length) return [];
+  return INDEX.map(a => ({ a, n: words.filter(w => (a.t + ' ' + a.x).toLowerCase().includes(w)).length + words.filter(w => a.t.toLowerCase().includes(w)).length }))
+    .filter(r => r.n >= words.length).sort((p, q2) => q2.n - p.n).slice(0, 12).map(r => r.a);
+}
+// one line of a list: a link and, after it, a grey word
+function helpLi(u, t, s) {
+  const li = document.createElement('li'), a = document.createElement('a');
+  a.setAttribute('href', u); a.textContent = t; li.append(a);
+  if (s) { const m = document.createElement('span'); m.className = 'muted'; m.textContent = ' ' + s; li.append(m); }
+  return li;
+}
+document.getElementById('helpQ').addEventListener('input', e => {
+  const q = e.target.value, found = helpFind(q), el = document.getElementById('helpFound');
+  el.textContent = '';
+  if (!q.trim()) return;
+  if (!found.length) { el.innerHTML = '<p>Nothing found. Try another word, or see <a href="/help/contact/">Contact</a>.</p>'; return; }
+  const ul = document.createElement('ul'); for (const a of found) ul.append(helpLi(a.u, a.t, a.s)); el.append(ul);
+});
+// Popular: the most opened help pages, counted without anything about the visitor (the owner's help_popular number)
+const SHOWN = ${JSON.stringify(Object.fromEntries(shown.map(a => [a.id, [a.title, a.path]])))};
+fetch('https://rsrmuruskjtnxqmzvmnl.supabase.co/rest/v1/rpc/help_popular', { method: 'POST', headers: { apikey: 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU', 'Content-Type': 'application/json' }, body: '{}' })
+  .then(r => r.ok ? r.json() : null).then(rows => {
+    const list = (rows || []).filter(r => SHOWN[r.id]);
+    if (list.length) document.getElementById('popular').replaceChildren(...list.map(r => helpLi(SHOWN[r.id][1], SHOWN[r.id][0], '')));
+  }).catch(() => {});
+</script>
+` + openScript('home', 'home'));
+  // Playing: the How to play guide as it is
+  pages[HELP_PLAYING] = guide.replace(/<title>[^<]*<\/title>/, '<title>How to play: Adventurers of Drenerics help</title>')
+    .replace('<main id="main"', '<nav class="muted crumbs page" aria-label="Where you are"><a href="/help/">Help</a> &rsaquo; Playing</nav>\n<main id="main"')
+    .replace('</body>', openScript('playing', 'guide') + '</body>');
+  // For grown-ups: the list, and one page per article
+  pages[helpFile(gu.path)] = helpShell(gu.name, 'Help for parents, guardians and teachers: the parent portal, the grown-up PIN, purchases, refunds and your data.',
+    crumbs([null, gu.name]) + `\n  <h1>${esc(gu.name)}</h1>\n  <p>Short answers for parents, guardians and teachers. Can't find it? See <a href="/help/contact/">Contact</a>.</p>\n  <ul class="help-list">` +
+    shown.filter(a => a.section === 'grownups').map(a => `<li><a href="${a.path}">${esc(a.title)}</a> <span class="muted">Last changed ${esc(a.changed)}</span></li>`).join('') + '</ul>', openScript('grownups', 'list'));
+  for (const a of shown.filter(x => x.section === 'grownups'))
+    pages[helpFile(a.path)] = helpShell(a.title, a.text[0].slice(0, 155), crumbs([gu.path, gu.name], [null, a.title]) +
+      `\n  <h1>${esc(a.title)}</h1>\n  <div class="muted">Last changed ${esc(a.changed)}</div>\n${helpText(a.text)}  <p class="muted">More help: <a href="${gu.path}">${esc(gu.name)}</a> · <a href="/help/contact/">Contact</a></p>`, openScript('grownups', a.id));
+  // Contact
+  pages[helpFile(con.path)] = helpShell(con.name, 'How to reach the Adventurers of Drenerics team, and what to include.',
+    crumbs([null, con.name]) + `\n  <h1>${esc(con.name)}</h1>
+  <p>Read the <a href="${gu.path}">For grown-ups</a> articles first; most answers are there.</p>
+  <div class="card"><p style="margin:0"><b>Email:</b> <a href="mailto:support@send.dreneric.com">support@send.dreneric.com</a></p>
+  <p style="margin:8px 0 0">Please include which game (the hero's name from the game), the device (phone, tablet or computer), and the reset code or Google Play order number if you have one. Never your child's real name.</p>
+  <p style="margin:8px 0 0">Grown-ups can also send us a message from the game: Settings, Get help, Help for grown-ups.</p>
+  <p class="muted" style="margin:8px 0 0">We usually reply within <span id="replyDays">3</span> working days.</p></div>
+  <div class="card"><b>Children</b><p style="margin:6px 0 0">Ask a grown-up to write to us, or tell us from the game (Settings, Get help).</p></div>
+  <p class="muted">Ideas and suggestions are welcome on the <a href="/contact.html">Contact page</a>.</p>`,
+    `<script>
+// The reply time is the owner's setting help_reply_days (Market prices, Help centre)
+fetch('https://rsrmuruskjtnxqmzvmnl.supabase.co/rest/v1/market_settings?key=eq.help_reply_days&select=value', { headers: { apikey: 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU' } })
+  .then(r => r.ok ? r.json() : []).then(rows => { const n = rows && rows[0] && Number(rows[0].value); if (n >= 1 && n <= 30) document.getElementById('replyDays').textContent = String(n); }).catch(() => {});
+</script>
+` + openScript('contact', 'contact'));
+  for (const f of Object.keys(pages)) pages[f] = withSiteBlocks(f, pages[f]);
+  return pages;
+}
 
 export function siteHeader(current) {
   const links = TOP_LINKS.map(([k, href, label]) => `<li><a href="${href}"${k === current ? ' aria-current="page"' : ''}>${label}</a></li>`).join('');
@@ -234,4 +370,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     fs.writeFileSync(p, html);
     console.log(file + ': top bar, footer and preview tags written');
   }
+  // the help centre (SPEC-081), from www/data/help.json and the guide just written
+  const pages = helpPages(helpList(), fs.readFileSync(path.join(root, GUIDE_FILE), 'utf8'));
+  for (const [file, html] of Object.entries(pages)) { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), html); }
+  console.log('help centre: ' + Object.keys(pages).length + ' pages written');
 }

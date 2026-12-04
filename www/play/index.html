@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.156 (3D)</title>
+<title>Adventurers of Drenerics v0.6.157 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4711,6 +4711,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.157', title: 'A help centre', items: [
+    'New: a Help centre at dreneric.com/help, and Get help in Settings to tell us about a problem.',
+  ] },
   { v: '0.6.156', title: 'A real grown-up check', items: [
     'Grown-ups: setting the PIN now starts with a quick grown-up check, and anything with real money will need you to sign in.',
     'Grown-ups: set a monthly budget for real money in For grown-ups, Limits and safety. Forgot the PIN? Sign in, get a code by email, or reset it in the parent portal.',
@@ -5323,6 +5326,9 @@ function renderSettings() {
       `<div style="margin-top:14px"><b>${esc(h.v)}: ${esc(h.title)}</b>` +
       `<ul style="margin:6px 0 0 18px;padding:0">${h.items.map(i => `<li style="margin:3px 0">${esc(i)}</li>`).join('')}</ul></div>`
     ).join('') + `</details>` +
+    // Get help (0.6.157, SPEC-081): for everyone, with no grown-up card
+    `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#10067; Get help</b><div style="font-size:13px;opacity:.8;margin-top:2px">How to play, tell us about a problem, help for grown-ups.</div></div>` +
+    `<button id="settingsHelp" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Open</button></div>` +
     // For grown-ups (0.6.146, SPEC-061): the way into the parent area, through the grown-up PIN
     `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128272; For grown-ups</b><div style="font-size:13px;opacity:.8;margin-top:2px">Parent area and parent portal. Needs the grown-up PIN.</div></div>` +
     `<button id="settingsGrown" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Open</button></div>` +
@@ -5346,6 +5352,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#meStoryBtn')) storyOpening(true);   // a replay: it ends back here and changes nothing (0.6.126, SPEC-059)
   else if (e.target.closest('#settingsReport')) { toggleSettings(false); openReport(true); }
   else if (e.target.closest('#settingsGrown')) { toggleSettings(false); openParentGated(); }   // SPEC-061
+  else if (e.target.closest('#settingsHelp')) { toggleSettings(false); helpOpen(); }   // SPEC-081
   // Quit the game: Settings closes and the same question as Esc and Back is asked (0.6.60)
   else if (e.target.closest('#settingsQuit')) { toggleSettings(false); toggleQuit(true); }
   else if (e.target.closest('#settingsDelete')) { toggleSettings(false); dmdOpen(); }
@@ -5421,6 +5428,7 @@ function logOff() {
 function backAction() {
   if (rateHooks.cardOpen()) { rateHooks.answer('later'); return; }   // the rating card (SPEC-058): Back and Esc mean Remind me later
   if (gate) { gateBack(); return; }   // the PIN card (SPEC-061; 0.6.156: back to where the grown-up came from)
+  if (help) { helpBack(); return; }   // Get help (0.6.157, SPEC-081): one step back
   if (togetherCardOpen) return;   // the joining card (0.6.90) closes with OK only
   if (reportOpen) { openReport(false); return; }   // the report panel (0.6.91)
   if (bookOpen) { setBookOpen(false); return; }   // the tree book (0.6.135, SPEC-065)
@@ -13042,7 +13050,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.156';
+const VERSION = '0.6.157';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13326,6 +13334,9 @@ const MARKET_SETTINGS = [
   // budget's currency, whole units), the emailed code's minutes and emails a device an hour
   ['gate_words', 'grownup', 3, 2, 5], ['gate_word_lo', 'grownup', 11, 1, 98], ['gate_word_hi', 'grownup', 99, 12, 999], ['gate_words_tries', 'grownup', 3, 1, 10], ['gate_words_rest', 'grownup', 5, 1, 60],
   ['gate_money_fresh', 'grownup', 0, 0, 60], ['gate_budget_max', 'grownup', 200, 5, 10000], ['gate_email_min', 'grownup', 15, 5, 60], ['gate_email_hour', 'grownup', 3, 1, 10],
+  // 0.6.157 (SPEC-081): the help centre. Articles on Popular, the reply time we promise (working days), game messages a device
+  // a day, days a message's note is kept
+  ['help_popular', 'help', 5, 1, 20], ['help_reply_days', 'help', 3, 1, 30], ['help_msgs_day', 'help', 3, 1, 20], ['help_keep_days', 'help', 30, 7, 365],
   // 0.6.148 (SPEC-067): the parent portal. Minutes before For grown-ups closes by itself, lines shown before Show more, days the change history is kept
   ['portal_idle', 'portal', 2, 1, 10], ['portal_lines', 'portal', 4, 2, 20], ['portal_days', 'portal', 90, 30, 365],
   // 0.6.150 (SPEC-068): sign-in on the website (the game keeps them only so both lists stay the same): days a device is trusted,
@@ -13333,6 +13344,7 @@ const MARKET_SETTINGS = [
   ['signin_trust', 'signin', 30, 1, 90], ['signin_tries', 'signin', 5, 3, 20], ['signin_rest', 'signin', 15, 5, 120], ['signin_code_min', 'signin', 10, 5, 30], ['signin_backup', 'signin', 10, 5, 20], ['signin_days', 'signin', 90, 30, 365],
 ];
 const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
+const HELP = { site: 'https://dreneric.com', msgsDay: 3, replyDays: 3 };   // Get help (0.6.157, SPEC-081): the website, the owner's messages a day and reply days
 const GATE = { len: 4, tries: 5, rest: 5, days: 7, words: 3, wordLo: 11, wordHi: 99, wordsTries: 3, wordsRest: 5, fresh: 0, budgetMax: 200, emailMin: 15, emailHour: 3 };
 const PORTAL_NUM = { idle: 2, lines: 4, days: 90 };
 const SIGNIN_NUM = { trust: 30, tries: 5, rest: 15, code: 10, backup: 10, days: 90 };   // sign-in on the website (SPEC-068): read by the database, kept here so the lists match   // the parent portal (SPEC-067): idle minutes, lines before Show more, days of history   // the grown-up check (SPEC-061): PIN length, wrong tries, minutes of rest, days an unlock code works
@@ -13377,6 +13389,7 @@ function applyMarket(v) {
   GATE.len = v.gate_len; GATE.tries = v.gate_tries; GATE.rest = v.gate_rest; GATE.days = v.gate_days;   // SPEC-061
   Object.assign(GATE, { words: v.gate_words, wordLo: Math.min(v.gate_word_lo, v.gate_word_hi - 1), wordHi: Math.max(v.gate_word_hi, v.gate_word_lo + 1), wordsTries: v.gate_words_tries, wordsRest: v.gate_words_rest,
     fresh: v.gate_money_fresh, budgetMax: v.gate_budget_max, emailMin: v.gate_email_min, emailHour: v.gate_email_hour });   // 0.6.156 (SPEC-079)
+  HELP.msgsDay = v.help_msgs_day; HELP.replyDays = v.help_reply_days;   // 0.6.157 (SPEC-081)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
 // The Badges card (SPEC-070): thresholds that do not go up one after another are not used (the starting ones are)
@@ -13919,6 +13932,133 @@ addEventListener('keydown', e => {
 // The parent area through the check: from Settings, and from any other place that opens it later
 async function openParentGated() { if (await grownupCheck('parent')) parentHooks.open(); }
 // ---- end of grown-up check ----
+// ---- Get help (0.6.157, SPEC-081) ----
+// Settings, Get help, for everyone (no grown-up card): How to play, Tell us about a problem, Help for grown-ups.
+// - Opening a help page leaves the game: a calm card says so first ("This opens the Help pages on our website.").
+// - Tell us about a problem: a child taps one of four problems and Send. Nothing is typed. The server function
+//   support-message emails the support inbox with the game version, the kind of device and the family's grown-up account.
+// - Help for grown-ups needs the PIN (grownupCheck): a topic, a message of up to 1,000 characters, and Send; the answer
+//   goes to the grown-up's own sign-in email. "Someone was unkind" points to the Report button, as before.
+// - At most HELP.msgsDay messages a device a day (the server holds it too). Records: help_centre (game words only).
+const HELP_SENT_KEY = 'kidsgame.helpSent';
+const HELP_TEXT = {
+  title: 'Get help', how: 'How to play', problem: 'Tell us about a problem', grown: 'Help for grown-ups',
+  leave: 'This opens the Help pages on our website.', open: 'Open', back: 'Back', offline: 'Connect to the internet to open help.',
+  pick: 'What is the problem?', send: 'Send', thanks: 'Thanks! A grown-up in your family will hear back from us.',
+  limit: 'We have your messages. A grown-up will hear back soon.', unkind: 'Someone was unkind? Use the Report button in Settings.',
+  failed: 'That did not go. Please try again a little later.', grownLine: n => `We usually reply within ${n} working days.`,
+  topic: 'What is it about?', message: 'Your message (do not write your child\'s name)', grownHelp: 'Open Help for grown-ups',
+  account: 'So we can answer you, sign in first: For grown-ups, Account. Or email support@send.dreneric.com.',
+  sentGrown: 'Thanks! We will answer at your sign-in email.',
+};
+const HELP_PROBLEMS = [['stuck', "I'm stuck"], ['broken', 'Something is broken'], ['lost', 'I lost my things'], ['else', 'Something else']];
+const HELP_TOPICS = [['playing', 'Playing'], ['purchases', 'Purchases and refunds'], ['pin', 'PIN and account'], ['privacy', 'Privacy and data'], ['other', 'Something else']];
+const helpDeviceKind = () => isPhone() ? 'phone' : isTouch ? 'tablet' : 'computer';
+// Messages sent today on this device: { day, n } (the Toronto day of the shared clock)
+function helpSentToday() { const s = gateRead(HELP_SENT_KEY); return s && s.day === torontoDay(trustedNow()) ? s.n || 0 : 0; }
+function helpSentAdd() { gateWrite(HELP_SENT_KEY, { day: torontoDay(trustedNow()), n: helpSentToday() + 1 }); }
+const helpRec = what => logEvent('help_centre', what);
+// The help page's address on the website for a part of the panel
+const HELP_PAGES = { playing: '/help/playing/', grownups: '/help/grown-ups/' };
+// Leaves the game for the website: in a browser a new tab; in the app the phone's browser (the app's web view sends any
+// page that is not the game's own there)
+function helpOpenPage(id) {
+  const url = HELP.site + HELP_PAGES[id];
+  helpRec('open ' + id + ' game');
+  const C = window.Capacitor;
+  try { if (C && C.isNativePlatform && C.isNativePlatform()) location.assign(url); else window.open(url, '_blank', 'noopener'); } catch (e) {}
+}
+// The server's answer: 'ok', 'limit', 'account', 'offline' or 'failed'
+async function helpSend(body) {
+  if (navigator.onLine === false) return 'offline';
+  if (helpSentToday() >= HELP.msgsDay) return 'limit';
+  try {
+    const headers = { apikey: SB_KEY, 'Content-Type': 'application/json' };
+    const tok = gateHooks.token ? await gateHooks.token() : null;
+    if (tok) headers.authorization = 'Bearer ' + tok;
+    const r = await fetch(SB_URL + '/functions/v1/support-message', { method: 'POST', headers,
+      body: JSON.stringify({ ...body, device: gateDevice(), version: VERSION, deviceKind: helpDeviceKind() }) });
+    const j = await r.json().catch(() => ({}));
+    if (j && j.ok) { helpSentAdd(); return 'ok'; }
+    if (j && j.error === 'limit') { gateWrite(HELP_SENT_KEY, { day: torontoDay(trustedNow()), n: HELP.msgsDay }); return 'limit'; }
+    return j && j.error === 'account' ? 'account' : 'failed';
+  } catch (e) { return 'offline'; }
+}
+// ---- Get help on screen ----
+const helpEl = document.createElement('div');
+helpEl.id = 'helpPanel';
+helpEl.setAttribute('role', 'dialog');
+helpEl.style.cssText = 'position:fixed;inset:0;background:rgba(30,18,8,.6);display:none;align-items:center;justify-content:center;z-index:58;font-family:system-ui,sans-serif';
+document.body.append(helpEl);
+let help = null;   // { view: 'menu' | 'leave' | 'problem' | 'grown', page, pick, topic, msg, busy }
+const helpBtn = 'min-height:56px;border-radius:999px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;padding:8px 18px;';
+const helpPill = (attr, text, main, on) => `<button ${attr} aria-pressed="${!!on}" style="${helpBtn}margin:6px 4px 0;${main ? 'border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)' : on ? 'border:2px solid var(--wb);background:#3977b8;color:#fff' : 'border:2px solid var(--wb);background:#fff6e6;color:var(--wt)'}">${on ? '&#10003; ' : ''}${esc(text)}</button>`;
+function helpOpen() { help = { view: 'menu', msg: '' }; helpRec('panel'); helpDraw(); }
+function helpClose() { help = null; helpEl.style.display = 'none'; }
+function helpDraw() {
+  if (!help) return;
+  const T = HELP_TEXT, h = help;
+  let body = `<div style="font-size:26px;font-weight:900;color:var(--wh)">${T.title}</div>`;
+  if (h.view === 'menu') {
+    body += `<div style="display:flex;flex-direction:column;gap:10px;margin-top:14px">${helpPill('data-help="how"', T.how, false)}${helpPill('data-help="problem"', T.problem, false)}${helpPill('data-help="grown"', T.grown, false)}</div>` +
+      `<div style="font-size:15px;margin-top:12px">${T.unkind}</div>`;
+  } else if (h.view === 'leave') {
+    body += `<div style="font-size:18px;margin:14px 0">${navigator.onLine === false ? T.offline : T.leave}</div>` + (navigator.onLine === false ? '' : helpPill('data-help="go"', T.open, true));
+  } else if (h.view === 'problem') {
+    body += `<div style="font-size:18px;margin-top:10px">${T.pick}</div><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">` +
+      HELP_PROBLEMS.map(([id, w]) => helpPill(`data-hpick="${id}"`, w, false, h.pick === id)).join('') + '</div>' +
+      `<div>${helpPill('data-help="send"', T.send, true)}</div><div style="font-size:15px;margin-top:10px">${T.unkind}</div>`;
+  } else if (h.view === 'grown') {
+    body += `<div>${helpPill('data-help="grownpage"', T.grownHelp, false)}</div>` +
+      `<div style="font-size:17px;margin-top:12px">${T.topic}</div><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:4px">` +
+      HELP_TOPICS.map(([id, w]) => helpPill(`data-htopic="${id}"`, w, false, h.topic === id)).join('') + '</div>' +
+      `<label for="helpText" style="display:block;font-size:15px;margin-top:10px">${T.message}</label>` +
+      `<textarea id="helpText" maxlength="1000" rows="5" style="width:100%;box-sizing:border-box;font-size:16px;padding:8px;border:2px solid var(--wb);border-radius:12px;background:#fff;color:var(--wt);font-family:inherit">${esc(h.text || '')}</textarea>` +
+      `<div>${helpPill('data-help="sendgrown"', T.send, true)}</div><div style="font-size:14px;margin-top:8px">${esc(T.grownLine(HELP.replyDays))}</div>`;
+  }
+  helpEl.innerHTML = `<div class="helpbox" style="background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(60,35,15,.45);padding:20px 18px;width:min(460px,94vw);max-height:94vh;overflow:auto;box-sizing:border-box;text-align:center">` +
+    body + `<div id="helpMsg" role="status" style="min-height:24px;font-size:17px;font-weight:700;margin-top:10px;color:var(--wa)">${esc(h.msg)}</div>` +
+    `<button id="helpBack" style="${helpBtn}margin-top:6px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${h.view === 'menu' ? HELP_TEXT.back + ' to the game' : HELP_TEXT.back}</button></div>`;
+  helpEl.style.display = 'flex';
+}
+// Android Back and Esc: one step back, then out
+function helpBack() { if (!help) return; if (help.view === 'menu') return helpClose(); help = { view: help.from || 'menu', msg: '', topic: help.topic, text: help.text }; if (help.view === 'grown') help.from = 'menu'; helpDraw(); }
+helpEl.addEventListener('click', async e => {
+  if (!help) return;
+  const h = help, t = e.target.closest('[data-help],[data-hpick],[data-htopic],#helpBack');
+  if (!t) { if (e.target === helpEl) helpClose(); return; }
+  sfx('tap');
+  if (t.id === 'helpBack') return helpBack();
+  if (t.dataset.hpick) { h.pick = t.dataset.hpick; h.msg = ''; return helpDraw(); }
+  if (t.dataset.htopic) { h.text = (document.getElementById('helpText') || {}).value || ''; h.topic = t.dataset.htopic; h.msg = ''; return helpDraw(); }
+  const a = t.dataset.help;
+  if (a === 'how') { help = { view: 'leave', page: 'playing', from: 'menu', msg: '' }; return helpDraw(); }
+  if (a === 'grownpage') { h.text = (document.getElementById('helpText') || {}).value || ''; help = { view: 'leave', page: 'grownups', from: 'grown', msg: '', topic: h.topic, text: h.text }; return helpDraw(); }
+  if (a === 'go') { helpOpenPage(h.page); return helpClose(); }
+  if (a === 'problem') { help = { view: 'problem', from: 'menu', msg: helpSentToday() >= HELP.msgsDay ? HELP_TEXT.limit : '' }; return helpDraw(); }
+  if (a === 'grown') {
+    helpEl.style.display = 'none';
+    const ok = await grownupCheck('help');   // typing is only behind the PIN
+    if (!ok) return helpDraw();
+    help = { view: 'grown', from: 'menu', msg: helpSentToday() >= HELP.msgsDay ? HELP_TEXT.limit : '' };
+    return helpDraw();
+  }
+  if ((a === 'send' || a === 'sendgrown') && !h.busy) {
+    const grown = a === 'sendgrown';
+    if (grown) h.text = (document.getElementById('helpText') || {}).value || '';
+    if (!grown && !h.pick) return;
+    if (grown && !h.topic) { h.msg = HELP_TEXT.topic; return helpDraw(); }
+    h.busy = true;
+    const r = await helpSend(grown ? { kind: 'grownup', topic: h.topic, text: String(h.text).slice(0, 1000) } : { kind: 'problem', topic: h.pick });
+    h.busy = false;
+    if (help !== h) return;
+    helpRec(r === 'ok' ? (grown ? 'message ' + h.topic : 'problem ' + h.pick) : r === 'limit' ? 'limit' : 'not sent ' + r);
+    h.msg = r === 'ok' ? (grown ? HELP_TEXT.sentGrown : HELP_TEXT.thanks) : r === 'limit' ? HELP_TEXT.limit : r === 'offline' ? HELP_TEXT.offline : r === 'account' ? HELP_TEXT.account : HELP_TEXT.failed;
+    if (r === 'ok') { h.pick = null; h.text = ''; }
+    return helpDraw();
+  }
+});
+// ---- end of get help ----
 
 // Parent area: opened from Settings, For grown-ups, through the grown-up PIN (0.6.146, SPEC-061). The hidden way in (five
 // taps in the top-left corner) is gone. It shows a link to the parent portal, which needs its own sign-in.
@@ -14640,6 +14780,7 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
   const MONEY_BACK = 'drenerics.moneyBack';
   let moneyTok = '';
   gateHooks.signedIn = () => !!(cloudUser && sb);
+  gateHooks.token = async () => { if (!cloudUser || !sb) return null; try { const { data: { session } } = await sb.auth.getSession(); return session ? session.access_token : null; } catch (e) { return null; } };   // Get help (SPEC-081): a grown-up's message carries their sign-in
   gateHooks.rpc = async (fn, args) => { if (!sb) throw new Error('offline'); const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
   gateHooks.money = (token, why) => { moneyTok = token; try { sessionStorage.setItem(MONEY_BACK, JSON.stringify({ token, why, at: Date.now() })); } catch (e) {} cloudSignIn('google'); };
   async function moneyWaiting(session) {
@@ -18954,6 +19095,8 @@ window.gameTest = {
     // stand-ins for the server and the sign-in, and the money step just passed
     words: () => gate && gate.mode === 'words' ? gate.words.answer : '', hooks: gateHooks, moneySignedIn: t => gateMoneySignedIn(t), moneyLast: () => gateMoneyLast,
     wordsMake: (n, lo, hi) => gateWordsMake(k => crypto.getRandomValues(new Uint8Array(k)), n, lo, hi), numWord: n => gateNumWord(n) },
+  // Get help (0.6.157, SPEC-081)
+  help: { open: () => helpOpen(), view: () => help && help.view, html: () => helpEl.innerHTML, click: sel => { const b = helpEl.querySelector(sel); if (b) b.click(); return !!b; }, isOpen: () => !!help, sent: () => helpSentToday() },
   // The parent portal in the game (0.6.148, SPEC-067)
   portal: { tiles: () => parentHooks.tiles(), open: id => parentHooks.tile(id), screen: () => parentHooks.screen(), recs: () => portalRecs.slice(), idle: () => parentHooks.idleNow(), isOpen: () => parentHooks.isOpen(),
     html: () => document.getElementById('parentBox').innerHTML, apply: (cfg, at) => portalApplyNow(cfg, at), state: () => ({ together: playTogether, dragons: dragonMode, calm: calmMotion, power_ups: powerupsOn, band: quizLevels.band, math: quizLevels.math.use }), lessSafe: (row, a, b) => portalLessSafe(row, a, b) },

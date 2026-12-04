@@ -2,6 +2,28 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.157: The help centre on the website, and Get help in the game (SPEC-081 version 2, EPIC-6)
+- **Why**: the hand-off "SPEC-079 to SPEC-083", approved by Nick on 3 Dec 2026 at 22:42 (second of five releases).
+- **The help centre** at dreneric.com/help: three cards (Playing, For grown-ups, Contact), Popular (the 5 most opened articles, from page-open counts with nothing about the visitor: `help_popular`) and Search help (runs in the page over an index written into it; nothing typed leaves the page). All pages are written by `scripts/site-pages.mjs` from one list, `www/data/help.json`; a later spec adds one entry.
+- **Playing**: the How to play guide, as it is, at /help/playing/. dreneric.com/how-to-play.html sends visitors there (Vercel redirect; a #part link keeps its part). `www/how-to-play.html` is still the file written by hand; the script copies it.
+- **For grown-ups**: The parent portal, The grown-up PIN, Monthly budget for real money, Playing together and trading safely, Delete my data, Privacy in plain words, For teachers, Getting help, each with Last changed. Purchases and receipts and Refunds are in the list but hidden until SPEC-080 is built.
+- **Contact** (/help/contact/): read the articles first, the support address, what to include (never a child's real name), the reply time from the owner's setting (3 working days), and the line for children.
+- **Help** in the top bar and footer of every page.
+- **Get help in the game** (Settings, for everyone): How to play (a calm line first: "This opens the Help pages on our website."), Tell us about a problem (I'm stuck, Something is broken, I lost my things, Something else; Send; nothing typed), Help for grown-ups (the PIN, then a topic and a message of up to 1,000 characters; the answer goes to the grown-up's sign-in email). "Someone was unkind" points to the Report button. 3 messages a device a day ("We have your messages. A grown-up will hear back soon.").
+- **Support inbox**: the server function `support-message` (verify_jwt off, `RESEND_API_KEY`) emails support@send.dreneric.com (received by Resend) with the topic in the subject, the game version, the kind of device and the family's grown-up account; reply-to is the grown-up's sign-in address. The database keeps a note per message (device code scrambled, account, kind, topic, time; never the words) for 30 days (`support_messages`, migration 0041). Owner admin: "Help centre messages" (counts only).
+- **Owner settings** (Market prices, Help centre; who, when, Undo): articles on Popular (5), reply days (3), messages a device a day (3), days a note is kept (30).
+- **Records**: `help_centre` (game and website). Privacy page: new row "Support messages (since 0.6.157)".
+- **Builder questions** (answers written in the spec):
+  - Q4: yes. Plain pages written by `scripts/site-pages.mjs` from `www/data/help.json`, with the search index written into the help home page and run there.
+  - Q5: the mail service the game already uses, Resend (sender reports@send.dreneric.com; support@send.dreneric.com already receives at Resend). Its key is the Supabase secret `RESEND_API_KEY`, already set; no new company. The same service will send SPEC-079's purchase notes.
+- **Built differently** (for the PM):
+  - The guide's grown-ups part (part 28) is not cut down to a pointer: it starts with the pointer line, and keeps its detail for now, because earlier specs' rules and tests read the parental controls there (Nick, 17 Nov 2026). The PM can decide to move it.
+  - The top bar's How to play link goes to /help/playing/; Contact still opens the Contact page (/contact.html), and the help centre's own Contact is /help/contact/.
+  - A grown-up's message needs a grown-up account (signed in, or the one linked to the device) so we can answer; without one the panel says to sign in first or email support.
+  - In the Android app the help page opens in the phone's browser (the app sends any outside page there).
+- **Tests**: new `scripts/tests/help-centre.test.mjs` (every done-when line that can be checked here); browser test "SPEC-081"; `site-look`, `dreneric` and `events` tests updated (Help in the bar, the guide's new address, the one text box behind the PIN).
+- **Checked**: syntax and fast tests; the Get help browser test; the help pages looked at in a browser here (home, search, an article, Contact); the database rules (three messages a day, then limit). **Not checked**: played by Nick; a message reaching the support inbox (the server function cannot be reached from the build workspace); the help page opening from the Android app; Popular with real counts.
+
 ## 0.6.156: A real grown-up check before the PIN, and a stronger check for money (SPEC-079 version 4, EPIC-4)
 - **Why**: the hand-off "SPEC-079 to SPEC-083", approved by Nick on 3 Dec 2026 at 22:42 (first of five releases). Fixes Compliance CF-017.
 - **The number-words check** (part A): with no PIN, For grown-ups shows "Type these numbers to show you are a grown-up." and three numbers from 11 to 99 written in words (made on the device, new each time, never shown as digits); typing them as digits leads to Choose a grown-up PIN. A wrong try shows new numbers; 3 wrong tries rest the card 5 minutes ("Please try again a little later."). A device where a grown-up signed in before shows "Sign in to choose the grown-up PIN." instead, and only that account can set the PIN.

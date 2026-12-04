@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to play: Adventurers of Drenerics help</title>
+<meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
+<!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
+     and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
+<meta name="guide-version" content="0.6.157">
+<!-- site-head -->
+<link rel="stylesheet" href="/site.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/png" href="/icon-96.png" sizes="96x96">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="canonical" href="https://dreneric.com/help/playing/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Adventurers of Drenerics">
+<meta property="og:title" content="How to play: Adventurers of Drenerics help">
+<meta property="og:description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
+<meta property="og:url" content="https://dreneric.com/help/playing/">
+<meta property="og:image" content="https://dreneric.com/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Adventurers of Drenerics logo: a floating block island with a castle">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /site-head -->
+</head>
+<body>
+<!-- site-header -->
+<a class="skip" href="#main">Skip to the page</a>
+<header class="topbar"><div class="in">
+  <a class="brand" href="/"><img src="/icon-96.png" alt="" width="44" height="44"><span>Adventurers of Drenerics</span></a>
+  <nav class="desk" aria-label="Site"><ul class="links"><li><a href="/help/playing/" aria-current="page">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/help/">Help</a></li><li><a href="/contact.html">Contact</a></li></ul></nav>
+  <details class="menu"><summary>Menu</summary><nav aria-label="Site"><ul class="links"><li><a href="/help/playing/" aria-current="page">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/help/">Help</a></li><li><a href="/contact.html">Contact</a></li></ul></nav></details>
+  <a class="btn btn-play" href="/play/">Play</a>
+</div></header>
+<!-- /site-header -->
+<div class="guide">
+<!-- guide-list -->
+<nav class="side" aria-label="Parts of the guide">
+<h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
+<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li></ol>
+<h2>Places to go</h2><ol><li><a href="#sky">Sky travel</a></li></ol>
+<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
+<h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
+</nav>
+<!-- /guide-list -->
+<nav class="muted crumbs page" aria-label="Where you are"><a href="/help/">Help</a> &rsaquo; Playing</nav>
+<main id="main">
+
+  <h1>How to play</h1>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.157</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+
+  <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
+  <a class="btn btn-play" href="/play/">Play now</a>
+
+<!-- guide-groups
+  The groups of the guide (SPEC-014), kept in this one place. scripts/site-pages.mjs makes the list on the left and the
+  "Jump to a part" box from it. Every part (h2 with an id) is in exactly one group, and no group is empty:
+  scripts/tests/site-look.test.mjs fails otherwise. A new part goes in the group its spec names.
+Start here: start, vital, mirelo, controls
+Things you do: quickbar, dig, build, bagfull, powers, monsters, gear, magic, powerups, water, world, teleport, saving
+Collect and learn: gems, missions, quiz, badges, trees
+Places to go: sky
+With others: friends, report, trading
+Settings and grown-ups: settings, grownups
+-->
+  <!-- guide-jump -->
+<details class="jump"><summary>Jump to a part</summary><div>
+<h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
+<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li></ol>
+<h2>Places to go</h2><ol><li><a href="#sky">Sky travel</a></li></ol>
+<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
+<h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
+</div></details>
+<!-- /guide-jump -->
+
+  <section class="part">
+  <h2 id="start">1. Starting a game</h2>
+  <p>Play at <strong>dreneric.com</strong>, in any web browser, or get the app.</p>
+  <p>The first time you play, the game welcomes you to Drenerics, your world of learning and solving, and tells a short story: four cards, tap <em>Next</em> to go on, or <em>Skip</em>. Tap <em>Read to me</em> on a card to hear it read aloud. Then you make your hero: each people and each kind of hero has a line that tells you about them. Every hero can learn every power, whichever you pick. When your world opens, Vital the elephant is waiting for you. To hear the story again, tap <em>The story of Drenerics</em> on the start menu, or <em>Hear the story again</em> in Settings, under <em>Me</em>.</p>
+  <p>Then the game asks three short questions:</p>
+  <ol>
+    <li><strong>Make your hero.</strong> Pick your people (Human, Elf or Dwarf) and a kind of hero (Wizard, Warrior or Rogue: for now this changes only how your hero looks). One avatar is already picked to start: tap another one if you like it better, then Next. Your hero in the world has the same skin, hair and clothes colour as the picture.</li>
+    <li><strong>Your name.</strong> The game makes a name for you, so nobody types one. Tap <em>Roll a name</em> to get another; your last few names are shown, so you can go back to one you liked.</li>
+    <li><strong>Your world.</strong> <em>Start a new world</em>, or <em>Join a friend's world</em> with their 4-letter world code.</li>
+  </ol>
+  <p>Each game also gets a <strong>user name</strong>, made by the game from your first name, such as <em>BraveMossa-482</em>. No other game has the same one. It never changes, even when you change your name, and only you and your grown-ups see it: it is in Settings, under <em>Me</em>.</p>
+  <p>Then tap <em>Start playing</em>. Every new world is different: its hills, caves and gems are in new places each time.</p>
+  <h3>What you need to play</h3>
+  <ul>
+    <li><strong>Android app:</strong> Android 7.0 or newer.</li>
+    <li><strong>In a browser:</strong> a recent Chrome, Edge, Firefox or Safari, on a tablet, phone or computer.</li>
+    <li>On older or slower devices the game may run slowly.</li>
+  </ul>
+  <p>Each time the game opens, a castle shows while the game gets ready and checks for a new version.</p>
+  <p>When you come back, the start menu has two big buttons: <strong>Load my game</strong> carries on with the game you played last, and <strong>Start a new game</strong> begins a new one. <em>All my saved games</em>, below them, lists every saved game: tap <em>Play</em> on one to carry on with it.</p>
+  <p>Tick <strong>Load my game by itself next time</strong> to skip the menu: the game then opens the game you played last straight away. To see the menu again, switch <em>Load my game by itself</em> off in Settings.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="vital">2. Vital and your first adventure</h2>
+  <p>When your world opens, Vital the elephant is waiting. He takes you on your first adventure and shows you one thing at a time: walking, turning, jumping, digging, finding a gem, building, your bag and your sword. Do each thing and you get a star. Vital stays with you, and keeps walking with you afterwards. To send him away, tap him and choose <em>Go and rest</em>. Call him back in <a href="#settings">Settings</a>. Tap <em>Read to me</em> to hear a step read aloud. Everything Vital says also shows in the chat bubble, so you can read it again in the Activity log. At the end you get 5 gems and ideas for what to do next. There is no timer. If you already know how to play, tap <em>Skip</em>, tick the box and tap <em>Stop</em>. If a step is hard, Vital shows you the way, and after a while a <em>Next</em> button appears. Later, Vital comes back the first time something new happens, like swimming, a full bag or your first castle market, and shows you what to do. In Settings you can play the help adventure again, see What to do next, or turn Tips from Vital off.</p>
+  <ul>
+    <li>The step you are on shows in a bar at the top of the screen, with dots for the nine steps. The game does not stand still: you play while Vital walks beside you.</li>
+    <li>The flag, the glowing blocks and the straw target are only on your screen. The straw target is not a monster: it wobbles, falls over and pops back up.</li>
+    <li>No monster comes close and no <a href="#quiz">quiz friend</a> comes during the first adventure. The first quiz friend comes a little after it ends.</li>
+    <li>In a world you share with friends, the first adventure waits for your next game on your own.</li>
+    <li>If you had saved games before this version, Vital asks once: <em>Want to try the first adventure?</em></li>
+    <li>Which steps you have done is kept on this phone, tablet or computer only.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="mirelo">3. Mirelo, the wandering mage</h2>
+  <p>Mirelo is a wandering mage who walks the roads and fields of every world. He teaches you magic when you are ready, and every now and then he stops by with a magic tip. When he has a tip he shows a ! over his head: tap him to hear it. While he visits, he walks along with you for a little while. Tap Come back later if you want him to leave you be for a day, or turn his tips off with Tips from Mirelo in Settings. In a shared world everyone sees the same Mirelo.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="controls">4. Controls</h2>
+  <div class="ctl">
+    <figure><img class="shot" src="/guide/controls-phone.webp" width="1200" height="554" loading="lazy" alt="The game on a phone with its buttons named: thumb stick to walk, Jump, hand buttons, Activity log, Teleport, Powers, Map, Settings, Change view and Bag"><figcaption>On a phone or tablet</figcaption></figure>
+    <figure><img class="shot" src="/guide/controls-computer.webp" width="1200" height="750" loading="lazy" alt="The game on a computer with its buttons named: quick bar, Activity log, Teleport, Powers, Map, Settings, Change view and Bag"><figcaption>On a computer</figcaption></figure>
+  </div>
+  <div class="scroll">
+  <table>
+    <tr><th>To do this</th><th>On a computer</th><th>On a tablet or phone</th></tr>
+    <tr><td>Walk</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys</td><td>Push the thumb stick. A small push walks slowly, a full push goes at full speed</td></tr>
+    <tr><td>Jump</td><td><kbd>Space</kbd></td><td>The JUMP button</td></tr>
+    <tr><td>Turn the view</td><td>Drag sideways with the mouse</td><td>Drag sideways with a finger</td></tr>
+    <tr><td>Look up and down</td><td>Drag up or down</td><td>Drag a finger up or down</td></tr>
+    <tr><td>Change view</td><td><kbd>V</kbd>, or the View button (the eye at the top right)</td><td>The View button (the eye at the top right)</td></tr>
+    <tr><td>Zoom in and out</td><td>Mouse wheel</td><td>Pinch with two fingers</td></tr>
+    <tr><td>Choose what is in your hand</td><td><kbd>1</kbd> to <kbd>6</kbd>, or click a quick bar slot</td><td>Tap a quick bar slot or a hand button</td></tr>
+    <tr><td>Dig</td><td>Hold the mouse button on a block. The pickaxe is the fastest way. You can also dig by hand, with any tool or an empty hand; it is slower, and hard blocks like stone take the longest</td><td>Hold a finger on a block. The pickaxe is the fastest way. You can also dig by hand, with any tool or an empty hand; it is slower, and hard blocks like stone take the longest</td></tr>
+    <tr><td>Build</td><td>With a block in hand, click the side or top of a block. Right-click also builds</td><td>With a block in hand, tap the side or top of a block</td></tr>
+    <tr><td>Fight</td><td>With a sword in hand, walk up to a monster (2 blocks or closer) and click it, or hold the mouse button on it</td><td>Walk up to a monster (2 blocks or closer) and tap it (with a sword on a hand button), or hold on it with the sword in hand</td></tr>
+    <tr><td>Cast the fireball</td><td>Point with the mouse and press <kbd>F</kbd>. With the on-screen controls on: tap the Spell button, then click a monster or a place</td><td>Tap the Spell button. It lights up. Now tap a monster or a place, and the fireball flies there. Tap the Spell button again if you change your mind</td></tr>
+    <tr><td>See your powers</td><td>The Powers button (the star at the top right)</td><td>The Powers button (the star at the top right)</td></tr>
+    <tr><td>See the map</td><td><kbd>M</kbd>, or the Map button at the top right. Press <kbd>M</kbd> again or click the map to close it</td><td>The Map button at the top right. Tap the map to close it</td></tr>
+    <tr><td>Open the activity log (game tips, and who joined and left)</td><td>Click the speech bubble at the bottom left. <kbd>Esc</kbd> closes it</td><td>Tap the speech bubble at the bottom left (above the thumb stick). Tap it again to close it</td></tr>
+    <tr><td>Open the bag</td><td><kbd>B</kbd>, or the Bag button</td><td>The Bag button</td></tr>
+    <tr><td>Close a panel, or quit</td><td><kbd>Esc</kbd></td><td>Tap outside the panel. On Android, the Back button</td></tr>
+  </table>
+  </div>
+  <p>There are two views. One is from behind your character. The other is through your character's eyes, which is best in caves and rooms. Through the eyes you see the item in your hand at the bottom right. The game remembers the view you used last. Indoors, the view from behind moves in close so you can always see your character.</p>
+  <p>The <em>Controls</em> button switches the on-screen stick and buttons on or off. On a touch screen they start switched on.</p>
+  <p>You can only dig, build or fight close to you: 7 blocks for digging and building, 2 blocks for a sword. If the game says "Too far away! Get closer", walk nearer.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="quickbar">5. The quick bar and the bag</h2>
+  <p>The <strong>quick bar</strong> is the row of 6 slots at the bottom. The slot you choose is the item in your hand: the pickaxe digs, a sword fights, a block builds.</p>
+  <p>The <strong>bag</strong> holds everything you own. Open it, then tap an item to put it in the slot you have chosen. The <em>Recent</em> list shows the things you picked up last; tap one to put it in the quick bar. It is always at the top of the bag. On a big screen it is also at the side, as long as it does not cover a button.</p>
+  <p>The bag has two tabs. Things holds what you carry. My looks is where you change how your hero looks: tap a look to put it on, tap it again to take it off. Looks you have earned are under Earned, like the Greenbrim from the Ringbook: it gets a new leaf at every tree badge.</p>
+  <p><strong>To fill a slot quickly:</strong> press and hold the slot for a moment (with a finger or the mouse). The bag opens with that slot chosen; tap an item and it goes into the slot. A short tap only chooses the slot.</p>
+  <h3>On tablets and phones</h3>
+  <ul>
+    <li>Two round <strong>hand buttons</strong> above JUMP show quick bar slots 1 and 2. Tap one to hold that item. The one in your hand has a bright ring. Tapping an empty hand button opens the bag so you can fill it. Press and hold a hand button to open the bag and change what is on it.</li>
+    <li>On a phone the quick bar is hidden to leave room. The button at the top left shows the item in your hand; tap it to show the quick bar, and choosing a tool hides it again.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="dig">6. Digging</h2>
+  <p>Hold on a block to dig it. The pickaxe is the fastest way. You can also dig by hand, with any tool or an empty hand; it is slower, and hard blocks like stone take the longest.</p>
+  <ul>
+    <li>A crack grows while you hold; when it is complete the block comes out and goes into your bag.</li>
+    <li>By hand, sand, snow, dirt and grass take 2 times as long as with the pickaxe, stone 4 times and gems 6 times. Digging by hand wears out nothing.</li>
+    <li>With a block in your hand, a tap builds; it does not dig.</li>
+  </ul>
+  <p>Digging is how you get blocks to build with, and how you find gems. Each block you dig also makes your Digging power grow.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="build">7. Building</h2>
+  <ol>
+    <li>Put a block in a quick bar slot and choose it.</li>
+    <li>Tap or click the side or the top of a block that is already there. Your block goes next to it.</li>
+  </ol>
+  <ul>
+    <li>A drag only turns the view; it does not build.</li>
+    <li>On a computer, a right-click builds with a block from the quick bar even when another item is in your hand.</li>
+    <li>You cannot build on yourself, or on a spot where something is lying on the ground. Walk over the item to pick it up first.</li>
+    <li>When you run out, the game says "No ... left! Dig some first."</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="bagfull">8. When the bag is full</h2>
+  <p>The bag holds a set number of things, and it grows as your Inventory power goes up (12 things at level 1, and 4 more with each level). Gems do not count: only blocks, monster parts and gear take room. The Inventory power grows while you carry a full bag.</p>
+  <ul>
+    <li>If the bag is full, you can still dig. The block falls on the ground as a small spinning cube.</li>
+    <li>To make room, open the bag and tap <strong>Drop</strong> next to a block or a monster part. One of them goes on the ground near you.</li>
+    <li>Walk next to something on the ground to pick it up again, once there is room.</li>
+    <li>Buying from a castle vendor with a full bag, while online: the thing waits in your <a href="#trading">Keeper's chest</a> at any trading post.</li>
+    <li>Things on the ground disappear after 5 minutes. Up to 40 things can lie on the ground at once.</li>
+    <li>Gems, tools, weapons and spells cannot be dropped.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="powers">9. Powers and levels</h2>
+  <p>Tap the Powers button at the top right to see your powers, their levels and how close each one is to the next level.</p>
+  <p>You have five powers. Each one grows when you use it, and the game tells you when one goes up a level. The Powers panel also shows your name, the world code and the game version. Your badges are on their own page: see <a href="#badges">Badges</a>. Close it with its Close button, a tap outside it, <kbd>Esc</kbd> or the Android Back button. During play the top left of the screen shows your gems and how full your bag is.</p>
+  <div class="scroll">
+  <table>
+    <tr><th>Power</th><th>How it grows</th><th>What it does</th></tr>
+    <tr><td>Digging</td><td>Digging blocks</td><td>You dig faster with each level</td></tr>
+    <tr><td>Building</td><td>Placing blocks</td><td>Shows how much you have built. It changes nothing else yet</td></tr>
+    <tr><td>Inventory</td><td>Carrying a full bag</td><td>A bigger bag: 4 more places with each level</td></tr>
+    <tr><td>Fighting</td><td>Defeating monsters</td><td>Harder and faster sword hits. At level 2 it unlocks magic</td></tr>
+    <tr><td>Magic</td><td>Casting spells</td><td>From level 2, a bigger fireball with a wider burst</td></tr>
+  </table>
+  </div>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="monsters">10. Monsters and fighting</h2>
+  <p>Monsters walk around the land. They never hurt you. Defeat them to earn gems, monster parts and sometimes gear.</p>
+  <p>Your sword reaches 2 blocks. Walk up to a monster before you tap it. The fireball reaches much further.</p>
+  <ul>
+    <li><strong>With the sword in your hand:</strong> get close and tap or click the monster to hit it once. Hold on it to keep hitting. Each hit takes away some of its health.</li>
+    <li><strong>On a touch screen, with something else in your hand:</strong> tap a close monster. A sword on one of your hand buttons swings once, and your item stays in your hand. If there is no sword there, the game says "Put a sword on a hand button".</li>
+    <li>Once you have hit a monster, a small <strong>life bar</strong> shows over its head. It shows how much health the monster has left: green when it is healthy, yellow when it is getting weaker, red when it is nearly defeated.</li>
+    <li>After a hit, the game also shows in words how much health the monster has left and what it is weak to.</li>
+    <li>A sword hits for your Fighting level, plus the sword's own extra damage. A monster's toughness takes some of that damage off, so tough monsters need a stronger sword or a higher Fighting level.</li>
+    <li>A defeated monster lies on the ground for 5 minutes, then sinks away.</li>
+  </ul>
+  <div class="scroll">
+  <table>
+    <tr><th>Monster</th><th>Power</th><th>Health</th><th>Toughness</th><th>Weak to</th><th>Gems</th><th>Parts it drops</th></tr>
+    <tr><td>Goblin</td><td>1</td><td>3</td><td>0</td><td>Fire</td><td>1</td><td>Goblin Ear, Goblin Skin</td></tr>
+    <tr><td>Imp</td><td>2</td><td>4</td><td>0</td><td>Holy light</td><td>1</td><td>Imp Horn, Imp Tail</td></tr>
+    <tr><td>Spear Imp</td><td>3</td><td>6</td><td>1</td><td>Holy light</td><td>2</td><td>Spear Imp Horn, Spear Shaft</td></tr>
+    <tr><td>Hood Goblin</td><td>3</td><td>6</td><td>1</td><td>Fire</td><td>2</td><td>Hood Cloth, Bone Charm</td></tr>
+    <tr><td>Spike Beast</td><td>3</td><td>8</td><td>3</td><td>Nothing</td><td>2</td><td>Spike Quill, Beast Hide</td></tr>
+    <tr><td>Brute</td><td>4</td><td>9</td><td>2</td><td>Fire</td><td>3</td><td>Brute Tooth, Brute Hide</td></tr>
+  </table>
+  <p>Every monster has its own way of moving. Goblins scurry, Imps bounce, Spike Beasts trot, and Brutes stomp around and puff out their chests when you come near. Like every monster, they never hurt you. Watch them flinch when you hit them!</p>
+  </div>
+  <p class="muted">There is no holy light spell in the game yet. Monster parts stack in the bag; they have no use yet.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="gear">11. Gear and durability</h2>
+  <p>Tools and weapons wear out. A pickaxe loses one point for each block it digs, and a weapon loses one for each hit. At zero it breaks and leaves your bag.</p>
+  <div class="scroll">
+  <table>
+    <tr><th>Gear</th><th>Kind</th><th>Durability</th><th>What it adds</th></tr>
+    <tr><td>Pickaxe</td><td>Tool</td><td>100</td><td>Digs blocks</td></tr>
+    <tr><td>Sword</td><td>Weapon</td><td>60</td><td>No extra damage</td></tr>
+    <tr><td>Wooden Sword</td><td>Weapon</td><td>40</td><td>1 extra damage</td></tr>
+    <tr><td>Iron Sword</td><td>Weapon</td><td>90</td><td>3 extra damage</td></tr>
+    <tr><td>Gold Sword</td><td>Weapon</td><td>120</td><td>5 extra damage</td></tr>
+    <tr><td>Leather Armor</td><td>Armour</td><td>50</td><td>Nothing yet</td></tr>
+    <tr><td>Iron Helmet</td><td>Armour</td><td>80</td><td>Nothing yet</td></tr>
+  </table>
+  </div>
+  <p>Monsters sometimes drop gear. Stronger monsters drop better gear. Armour can be collected, but it does nothing yet.</p>
+  <p>The Blacksmith at every castle repairs your gear and upgrades it, from +1 up to +15. Each level costs more gems and materials, and makes your gear last longer and work better. Upgrade a gold sword to +10 to unlock the Ringtrue sword: the Blacksmith reforges your gold sword with 10 sky iron. Look for sky iron, warm lumps that fell from the sky, on snow and desert sand.</p>
+  <ul>
+    <li>Repair costs 2 gems. Gear at +1 or more never breaks: when it is worn out it says "Needs repair" and waits for the Blacksmith.</li>
+    <li>Materials: stone for +1 to +5, monster parts for +6 to +10, sky iron for +11 to +15.</li>
+    <li>Gear of the same kind that is like new shows once, with how many you have (for example <em>x8</em>). Upgrade on that row upgrades one of them. Worn gear has a row of its own.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="magic">12. Magic</h2>
+  <p>When your Fighting power reaches level 2, Mirelo the wandering mage comes to teach you your first spell, the Fireball. Tap him, tap Show me, watch him cast, then tap the Spell button and the glowing target. If you are busy, tap Not now and he will come back.</p>
+  <p>If you tap Not now twice, or play for a few minutes without the lesson, the game says "Magic unlocked!" and gives you the Fireball anyway.</p>
+  <ul>
+    <li>Tap the Spell button. It lights up. Now tap a monster or a place, and the fireball flies there. Tap the Spell button again if you change your mind. On a computer you can also point with the mouse and press <kbd>F</kbd>.</li>
+    <li>The Spell button stays lit after a fireball, so you can keep casting: each tap or click sends another one. Tap the Spell button to switch it off. It also goes dark by itself 5 seconds after your last fireball. While it is lit, dragging still turns the view.</li>
+    <li>With the on-screen controls off, the fireball sits in a quick bar slot: choose it, then tap or click where it should go.</li>
+    <li>The fireball flies to the block or monster you aim at and bursts. Every monster inside the burst is hurt.</li>
+    <li>Monsters that are weak to fire take double damage.</li>
+    <li>A fireball that reaches water fizzles out in a puff of steam and does no damage.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="powerups">13. Power-ups</h2>
+  <p>Buy power-ups from the Alchemist at any castle: Spring berries to jump high, Quick feet to run fast, Quick dig, Glow drink for dark places, or the Trader's charm for all of them. Tap one in your bag or quick bar to use it. The round icon shows how much is left. It only counts while you play.</p>
+  <ul>
+    <li>Using another of the same kind adds more time (up to 30 minutes). It never makes you twice as strong.</li>
+    <li>A grown-up can turn power-ups off in the parent area.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="water">14. Water and swimming</h2>
+  <ul>
+    <li>Water fills the low places: lakes and the sea, with sand on the shore.</li>
+    <li>In water you move slower and sink slowly. Hold jump to swim up.</li>
+    <li>To climb out, swim to the shore and hold jump while pushing toward the land.</li>
+    <li>You can dig and build under water.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="world">15. The world</h2>
+  <ul>
+    <li>The land has different regions: desert, savanna, rainforest, grassland, forest, taiga and tundra. Deserts are sand and the tundra is snow.</li>
+    <li>Each region has its own trees and plants, and some have special scenery: cactuses, ice crystals, snowmen and pumpkins. Scenery is decoration; you can walk and dig through it. Rock spires in the snow are the one thing that is solid: walk around them.</li>
+  </ul>
+  <p>The forests grow 100 kinds of real trees, and every one is its real size. One block is one metre: a red maple can be 25 blocks tall, about 14 of you! Look for young trees, grown trees and rare giants. Big trunks are solid, so walk around them: they stop you right at their bark. Trees cannot be dug.</p>
+  <ul>
+    <li>There are mountains, valleys, canyons and caves to explore.</li>
+    <li>You can play in an area of 4000 by 4000 blocks around the place where you start.</li>
+  </ul>
+  <h3>The snow lands</h3>
+  <p>The tundra looks like real snowy places. It has three kinds of land: snowy spruce woods where elk graze, rocky land with tall rock spires, and ice fields with broken ice slabs, frozen pools and ice crystals. Rock spires are solid, so walk around them. Snowmen are rare now: if you find one, you are lucky!</p>
+  <p>Tap a snowy spruce, a rock spire, a frozen pool, ice slabs, an ice crystal, an elk or a snowman (within 25 blocks) to see its picture and a fun fact. Each one has three facts. The facts were written with the help of an AI tool: if one looks wrong, tap the red flag.</p>
+  <h3>Caves</h3>
+  <p>Look for dark openings in the hills. They are cave mouths. Walk in and follow the tunnels to big rooms with stone spikes, pools and gems in the walls. It is dim under ground but never black. Lost? Tap Teleport to go back to the start. Tip: the view through your character's eyes is best in a cave.</p>
+  <h3>Castles</h3>
+  <p>Castles come in three styles: strong fortresses with a moat, tall fairy-tale castles on rocks, and palaces with gardens and pools. Most castles mix the styles, so no two are the same. Go in through the gatehouse, sit at the long tables in the great hall, and explore the bedrooms, the library, the kitchen and the store room on the way up to the tower tops and the treasure room at the very top. New blocks: pale stone, sandstone, dark stone, slate roof, window and iron bars. Dig them to take them home, or buy them from merchants. Your older worlds get the new castles too. Castles you have already dug or built in keep their old look, so nothing you made is lost.</p>
+  <p>Some castles are small towers, some are huge. Climb the towers, walk along the top of the wall, and look for the treasure room high in the main building: its gems are yours to dig. Castle blocks can be dug and used for your own buildings.</p>
+  <ul>
+    <li>A tower house always stands a short walk from where you start a new world. Big castles can be seen from far away.</li>
+    <li>Inside, stairs go round and round up the towers. Rooms are dim, but windows let the light in.</li>
+    <li>Castle blocks: castle stone, pale stone, sandstone, dark stone, wood floor, windows, iron bars, and roof tiles in red, blue or slate. Stone blocks and iron bars are as hard as stone to dig by hand.</li>
+    <li>Castle courtyards are busy: market stalls with their keepers, a well, barrels, crates, hay and hand carts, banners and lanterns, and villagers walking about. They are for looking at: you can walk through them. Since version 0.6.77, in every world that has castles.</li>
+    <li>Every castle courtyard has four vendors: the Tailor, the Dyer, the Blacksmith and the Alchemist. Walk up and tap one to see what they sell and what mission they have for you. Prices are a little different at every castle, so look around for the best one.</li>
+    <li>Restore a castle: tap the Restoration board inside the gate. Give gems and blocks to mend the bridge, light the towers, open the market hall, plant the garden and raise the banners. Each step costs more than the last, and the castle changes when a step is done. With friends, everyone's gifts add up.</li>
+    <li>Each project has 5 steps: 50, 150, 450, 1,350 and 4,050 gems, and 10, 20, 30, 40 and 50 of its block. Give 1, 10, 50, or all you can; giving 50 or more asks first. Gifts are spent at once and never come back.</li>
+    <li>A restored market hall (steps 3 and 5) gives merchants who stop at that castle an extra trade. Every project you helped finish adds to your Castle restorer badge (Powers, then Badges), and a castle with all 25 steps done flies a golden flag, also on the map.</li>
+    <li>With friends in a shared world, one child can give at most half of a step, so leave some for your friends! Giving needs the shared world to be reachable.</li>
+  </ul>
+  <h3>Merchants</h3>
+  <p>Merchants buy dirt and stone for gems as much as you like, but the more of one block you sell in a day, the less it is worth. Prices are fresh again every day. Sometimes a grown-up wants to say yes first. Tap Ask a grown-up and keep playing. Tap Choose in your bag to sell or throw away lots of things at once: at a merchant, Sell shows what you get first, and Take it back works until you leave. Throwing away something rare needs a second tap. The trade shows today's value before you sell. Monster parts always sell for the same.</p>
+  <h3>Roads</h3>
+  <p>Roads join every castle to the others. Busy main roads are cobbled; quiet lanes are packed earth. Follow any road and you will reach another castle; signposts with a castle picture show the way at crossroads. Roads cross rivers and canyons on bridges like real ones: small wooden footbridges over streams, stone arch bridges with low stone walls along the sides, and long timber bridges with stone towers over wide water. Main roads have the widest bridges. Road blocks can be dug and built with: Cobblestone and Packed Earth.</p>
+  <h3>Dragons</h3>
+  <p>Wild dragons fly over the land. They are friendly and only eat trees! No two dragons are the same: some are big, some are small, some fly with their babies, and a few are very rare. How many different dragons can you spot? Every few minutes a dragon glides down, lands beside a tree, munches it and flies away. Come back in a day or two and the tree has grown back. If dragons scare you, ask a grown-up: they can keep them high in the sky or turn them off.</p>
+  <p>Dragons also like to rest up high: look for them on castle towers, bridges and mountain tops. And they love fish! Watch one dive down to the water, splash, and fly off with its catch.</p>
+  <h3>The living world</h3>
+  <p>The wind moves the grass, flowers and trees, and sometimes a leaf falls. Water ripples. When you dig, land from a jump or pick up a gem, you see a little puff or sparkle.</p>
+  <h3>Birds</h3>
+  <p>Every part of the world has its own birds! Songbirds hop in the grass and fly away if you walk up to them. Parrots live in the rainforest, owls doze in the forest trees, ducks paddle on lakes, gulls glide by the sea, and hawks circle high over open land. In the snow, look for penguins sliding on their bellies! Birds are just for watching: you can't catch them, and they never bother you.</p>
+  <p>Tap a bird to find out a fun fact about it! Tap again for a new one: there is always more to learn. If a fact looks wrong, tap the little flag and a grown-up will check it.
+  <h3>Merchants</h3>
+  <p>Merchants ride hover carts along the roads from one castle to the next, and wait a little at each gate. Walk up to a cart and it stops; a gem bubble shows over the merchant. Tap the cart to see the trades. If you do not trade, the merchant waits about 20 seconds, then waves and rides on; walk away and come back to stop it again. Merchants trade for gems only, never real money.</p>
+  <ul>
+    <li>The merchant's panel has two sides: <strong>Your bag</strong> (what the merchant buys from you) and the <strong>Shop</strong> (what you can buy). Tap a thing, read the trade under it, then tap Sell or Buy.</li>
+    <li>Every merchant buys all your monster parts (1 gem each) and some blocks (for example 8 dirt for 1 gem).</li>
+    <li>Every merchant sells five things for gems: gear such as a pickaxe, swords and armour, castle blocks, and one of the new castle blocks. Different merchants sell different things. Prices can change from time to time.</li>
+    <li>Merchants with valuable goods hire guards. The more guards travel with a cart, the better the things it sells. Some ride horses or hover sleds, some march on foot (then the cart goes slower), and the richest carts have a captain with a banner. Guards fight off monsters that come near the cart, and they will help you too. They keep what the monsters drop, and a monster they drive off sinks into the ground after a few seconds. They are friendly: they stop when the merchant stops and wish you a safe journey.</li>
+    <li>The Trade button is grey when you do not have enough, or when your bag has no room. Tap Bye! (or Back) to go on your way.</li>
+    <li>Caves are in worlds started from version 0.6.76 on. Since version 0.6.81 every world has castles and roads, also worlds started before 0.6.76; land you have changed is kept as it is.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="teleport">16. Teleport to the start</h2>
+  <p>Lost, or far from home? The purple button at the top right takes you back to the place where you started, safely on top of the land.</p>
+  <ul>
+    <li>The teleport takes 5 minutes to cast. The button counts down, and you can keep playing while you wait.</li>
+    <li>After you use it, it needs 1 hour before it works again.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="saving">17. Saving your game</h2>
+  <ul>
+    <li>The game saves by itself on the device you play on: your character, bag, quick bar, powers, where you are and what you changed in the world.</li>
+    <li>When you open the game, tap <em>Load my game</em> to carry on with the game you played last, or open <em>All my saved games</em> to pick another one or delete one, or start a new one. With <em>Load my game by itself</em> on, the game you played last opens straight away.</li>
+    <li>You can keep up to 100 saved games on one device.</li>
+    <li><em>Start a new game</em> is also at the bottom of the bag. Your other saved games are kept.</li>
+  </ul>
+  <div class="tip">Saved games live on the device and in the browser you used. A different tablet, phone or browser will not show them.</div>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="gems">18. Gems</h2>
+  <p>Gems sparkle inside some blocks. Dig the block to collect the gem. Monsters also give gems when you defeat them: stronger monsters give more. You can also earn gems by answering a question from a <a href="#quiz">quiz friend</a>.</p>
+  <p>Gems never take room in your bag: you can carry as many as you like.</p>
+  <p>Tap your gem count to see where your gems came from and where they went. In the bag, tap <strong>See my gems</strong>.</p>
+  <p>Saving up: when something costs more gems than you have, tap Save for this. Your Gem Jar fills as you collect gems and tells you how many more you need. Your gems are still yours to spend. Tap the jar at the top of the screen to see your goal, change it or empty the jar.</p>
+  <h3 id="looks">Looks</h3>
+  <p>Choose your skin, hair colour and hair style for free in My looks. Buy colours for your clothes from the Dyer at any castle. Once you have a colour, use it on anything, as often as you like.</p>
+  <ul>
+    <li>Open your bag and tap the My looks tab. Me has 8 skin tones, 8 hair colours and 4 hair styles (short, curly, long and tied up). They are always free.</li>
+    <li>The Dyer sells colours in five steps: Basic (15 gems), Bright (60), Shiny (250), Glow (800) and Rainbow (2,500). Own 3 colours of one step to open the next.</li>
+    <li>Before you buy, Try it shows the colour on your character, turning slowly.</li>
+    <li>Put your colours on your shirt, trousers, shoes and belt. Usual puts the first colour back.</li>
+    <li>Glow colours glow softly, more in dark places. Rainbow changes colour slowly.</li>
+    <li>Looks never make you stronger or faster. Friends in a shared world see your looks.</li>
+  </ul>
+  <p>Find the Tailor in any castle courtyard. Buy capes, hats, pets and sparkle trails with gems. Each kind has five steps, Plain to Legend; get one from a step to open the next. Wear your looks from My looks in the bag. Looks are just for fun: they never make you stronger.</p>
+  <ul>
+    <li>Prices for each kind: Plain 25 gems, Fine 75, Grand 250, Royal 800 and Legend 2,500. Each step has 3 choices. Before you buy, you see it on your character.</li>
+    <li>Pets (a fox cub, an owl chick, a little turtle or a slime pup) follow a few blocks behind you, hop along and sit when you stop. They never fight and never get in the way.</li>
+    <li>Once you have a Legend pet, the Tailor offers the baby dragon for 20,000 gems. It flutters behind you and never breathes fire.</li>
+    <li>Sparkle trails leave a few soft sparkles behind you when you run.</li>
+    <li>Your cape and hat can take any colour you bought from the Dyer.</li>
+    <li>In Settings, Show other players' pets and trails can be turned off on a small screen.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="missions">19. Missions</h2>
+  <p>Every vendor has a mission for you. Tap a vendor, open Mission and tap Take it. Bring them blocks, find a glowing treasure, scare away a monster that is holding one, deliver a parcel to a cousin at another castle, or answer a riddle from Tilla the Riddle Owl, Stan the Stone Troll or Nell the Sand Cat. Hand it over for gems. New missions come four times a day, and a mission you took never runs out. You can have three at once.</p>
+  <ul>
+    <li>A "!" on a vendor's sign means a new mission is waiting.</li>
+    <li>Your missions are in your bag, under My missions, with how far along you are. Give back drops one, and nothing is lost.</li>
+    <li>A yellow arrow and a star on the map show where to go. When you can see the place or the Asker, the arrow floats above it and points down at it; otherwise it sits at the edge of the screen and turns the way to go.</li>
+    <li>Easy missions give 10 gems, medium ones 25 and hard ones 60. The reward is shown before you take it.</li>
+    <li>A riddle is 3 questions (5 for a hard one) at your own learning level. A wrong answer loses nothing, and a hint comes after two tries.</li>
+    <li>The Tailor, the Dyer, the Blacksmith and the Alchemist all have missions.</li>
+    <li>Playing with friends, everyone sees the Askers and the monsters with a "!", but only the child with the mission can answer the riddle or get the treasure.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="quiz">20. Quiz friends</h2>
+  <p>Now and then a friendly character walks up to you with a <strong>?</strong> over its head and waves, to ask a maths question or a word to spell. There are three: an owl, a turtle and a small robot. The first friend comes as soon as you start playing, or 20 seconds after <a href="#vital">Vital</a> has left if he came first. After you answer right, the next one comes after about a minute of moving around. If a friend leaves without a right answer, the next one comes 4 to 7 minutes later. Apart from the first one, a friend waits until no monster is close.</p>
+  <ul>
+    <li>The friend stops two blocks away and waits. It never opens anything by itself.</li>
+    <li>Tap or click the friend, or the <strong>?</strong> bubble over its head. One question opens, with three small buttons under the answers: <em>Hint</em>, <em>Another question</em> and <em>Not now</em>. The game stands still while the question is open, and there is no timer: take as long as you like.</li>
+    <li>About half the questions are <strong>maths</strong>, with pictures and three big answer buttons. They start easy: count the pictures, add or take away up to 10, which has the most, and what comes next in a pattern. Higher levels bring bigger sums, times tables, dividing and number patterns.</li>
+    <li>The other half are <strong>word scrambles</strong>. The letters of a word are mixed up. Tap the letters in the right order to spell the word. Tap a letter you have placed to take it back. Words start with 3 letters and grow to 8.</li>
+    <li><strong>Your levels.</strong> You have a Maths level and a Words level, each from 1 to 100. Answer right the first time and that level goes up. Higher levels bring bigger sums and longer words. Short words come with a picture; from 6 letters on you spell the word with no picture. A wrong answer never takes a level away.</li>
+    <li>The question shows your level at the top, such as <em>Maths level 23</em>. When it rises you see <em>Level up!</em> with the new number. At the start you climb five levels at a time, until your first wrong first answer; after that, one level at a time.</li>
+    <li>A right answer gives <strong>5 gems</strong>. The question stays open with two big buttons: <em>Play again</em> asks you a new question from the same friend (you can play as many as you like, with the same gems each time), and <em>Done</em> closes it, and the friend waves and leaves. <kbd>Esc</kbd> or the Android Back button also mean Done.</li>
+    <li><strong>Quiz badges.</strong> You earn a badge for your 1st, 5th, 25th, 100th and 500th right answer, maths and words together. A new badge shows with a star when you earn it. To see them, tap Powers, then <a href="#badges">Badges</a>: five stars that light up as you earn them, with how many right answers you have and when the next badge comes. Every badge gives gems.</li>
+    <li>A wrong answer takes nothing away. The button wobbles and you can try again. After two wrong tries you get help: a picture with dots for the easy maths, one wrong answer taken away for bigger sums, or the first letter put in place for a word. A right answer after a wrong try gives <strong>2 gems</strong>.</li>
+    <li><strong>Help and swaps.</strong> Stuck? Tap <em>Hint</em> for a clue. You get 2 gems instead of 5 when you use one. Want a different question? Tap <em>Another question</em>. You can swap twice for each question.</li>
+    <li>A hint for a word puts the next letter in its place, up to half of the letters. A hint for maths shows the same help as after two wrong tries; for the picture questions a second hint takes one wrong answer away. A hint is not a wrong answer, and your level stays where it is. A swapped question is of the same kind (maths stays maths, words stay words) and counts as neither right nor wrong. A button turns grey when it has nothing left to give.</li>
+    <li><em>Not now</em> closes the question and nothing is lost. The friend waits a little longer, then leaves. Tap it again before it goes to get the same question back.</li>
+    <li>A friend leaves by itself after a minute and a half, or when you walk far away. Another one comes later.</li>
+    <li>Friends cannot be hit, and monsters leave them alone. You cannot dig the block a friend stands on.</li>
+    <li>When you play with others, each player has their own friend, seen only on their own screen.</li>
+    <li>To turn quiz friends off or on, use the <strong>Quiz friends</strong> switch in <a href="#settings">Settings</a>.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="badges">21. Badges</h2>
+  <p>Tap Powers, then Badges, to see every badge you can earn: quiz badges, Learning with Mirelo, the Trader's collection, the Ringbook and Castle restorer. Each one shows how close you are to the next badge. Every badge gives gems!</p>
+  <p>Tap a star to see what it took and what it gave. A badge's gems go straight into your bag and show in My gems as "Badges". Badges you earned before version 0.6.133 gave their gems once, the first time you played this version. A set that is not open for you yet says <em>Not open yet</em>.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="trees">22. Trees, bushes and the Ringbook</h2>
+  <p>Tap a tree to learn about it. The card tells you its name, how tall this one is, how tall it can grow, how wide its trunk is and how long it can live.</p>
+  <p>The card also shows the tree's shape with you beside it, so you can see how big it is. Tapping a tree never digs: to dig the ground in front of a tree, tap the ground.</p>
+  <p><strong>Chop a tree for wood:</strong> hold your finger (or the mouse button) on a tree instead of tapping it. By hand it takes a while, like digging stone without a pickaxe. With an <strong>axe</strong> in your hand it is much faster: merchants sell axes, and monsters sometimes drop one. Each tree gives wood of its own kind, like Sugar maple wood. You can build with it like Wood Floor, and Captain Gusterby takes any wood for a sky ticket. A chopped tree leaves a stump and grows back as a young tree in a day or two. In a shared world, your friends see it too.</p>
+  <p>Most trees also have a fun fact on their card, written for your reading level. If a fact looks wrong, tap the little flag and a grown-up will check it.</p>
+  <p>Every tree keeps its years, one ring for each year. The Ringreaders ask every adventurer to help the dragons keep them: every new kind of tree you tap goes into your Ringbook. Open it from the tree card or from Badges. Use the tabs to see the trees of each place, and the switch to see only the ones you still need to find. Five trees in each place are secret: you only see their name until you find them.</p>
+  <p>Find 10, 25, 50 and all 100 kinds to become a Leafspotter, a Barkreader, a Ringreader and a Keeper of Years. Each badge gives gems, and a dragon drops a new leaf on your Greenbrim, the Ringreaders' green hat: a birch leaf, an oak leaf, a red maple leaf and, last of all, a golden larch leaf.</p>
+  <p><strong>Bushes:</strong> eighteen kinds of real Canadian bushes grow in the forest, the taiga, the grassland and the cold edge, like hazel, wild rose, Labrador tea and blueberries. Tap one to see its name, its size and what to look for, like its flowers or berries. Bushes have their own side of the Ringbook: tap Bushes at the top of the book. Find 5, 10, 15 and all 18 kinds for the bush badges and their gems. Look but never eat: some wild berries make people sick, so the game never says which ones to taste.</p>
+  <p><strong>Stumps:</strong> tap a stump to see which tree it was. A young tree grows back where a tree was chopped or eaten.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="sky">23. Sky travel</h2>
+  <p>Look for the tall towers with a lantern on top: they are sky harbours, called Lanternmasts. Climb up by the stair that winds round the mast, or step into the <strong>gear lift</strong> beside it: it goes up and down by itself, no button. At the top, Captain Gusterby waits by the gangplank. You can earn sky tickets by helping at the harbour (bring Captain Gusterby 10 wood, 10 stone or 10 dirt, whichever you have), from some missions, and your first one is free. Find sky charts to add secret islands to your tour!</p>
+  <p>When an airship ties up, its gangplank reaches the platform. <strong>Walk across it</strong>: your ticket is used the moment you step aboard, and you get a free umbrella if you don't have one. No ticket yet? The captain shows you how to earn one. If you miss an airship, the next one comes round.</p>
+  <p>The airships are big enough to explore, with room for 20 heroes. Walk the <strong>top deck</strong> and lean on the rail. Take the stair down to the <strong>lower deck</strong>: a lounge with benches and big windows, and a map room with the tour on the wall (your secret islands shine gold). Further down is the <strong>belly</strong>: cargo, bunks, a tea room and the engine room. Captain Gusterby flies the airship at the wheel at the back: tap him and pick a question, like <em>Where are we going?</em> The strip at the top of the screen shows the airship's name and its stops.</p>
+  <p>To get off, <strong>walk down the gangplank</strong> at any stop, onto the island or the Lanternmast's platform. Or <strong>hop over the rail</strong> anywhere: your umbrella (or your glider) opens and you float down. Come back aboard within a few seconds and it is still the same ride. The airships fly right over the secret islands: with the sky chart, hop over the rail when the captain says the island is right below.</p>
+  <p>Visit a workshop on the sky islands to buy a glider. It opens every time you jump, and you can upgrade it five times to glide farther and steer better.</p>
+  <p>Sky islands float high above the land. Look for sky birds and rare trees, visit a workshop, and try the jumping challenge for a chest of gems. Some islands are secret: find a sky chart to add them to your tour.</p>
+  <ul>
+    <li><strong>Captain Gusterby</strong> stands at the top of every Lanternmast, by the gangplank. Tap him to see the stops of the Skyround or get a ticket. There are ten airships, from the Brass Gull to the Hummingbird, and they take turns.</li>
+    <li><strong>Sky tickets</strong> are yours only: they cannot be traded, sold or put on a trading post shelf. In a shared world each hero needs their own ticket, and you see your friends on the same airship.</li>
+    <li>Falling from the sky never hurts. With no umbrella and no glider, a kind gust sets you down. Once you have a glider, it opens on any fall of 30 blocks or more, on the ground too.</li>
+    <li><strong>Ottie Spannerly</strong> keeps the workshop on Kettlecloud: the Driftwing glider and its upgrades, sky goggles, a brass backpack and spare umbrellas (you can carry one).</li>
+    <li>Spindlespire has the jumping challenge: jump from gear to gear up to the chest. The first time gives a chest of gems, then a little each day. Visiting islands earns the <strong>Sky explorer</strong> badges. No monsters live on the islands.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="friends">24. Playing with friends</h2>
+  <p>The first time you play together, read the Playing together card: only play with friends and family you know, keep your world code for them, be kind, and tap Report if something looks wrong.</p>
+  <p>If a grown-up has turned off playing together, the game says <em>A grown-up turned off playing together.</em> and you play in your own world.</p>
+  <ol>
+    <li>One player starts a new world. The game shows a <strong>4-letter world code</strong> when the world begins.</li>
+    <li>Give the code to your friend.</li>
+    <li>Your friend chooses <em>Join a friend's world</em> and types the code.</li>
+  </ol>
+  <p>Everything dug or built in a shared world shows for everyone in it. A world can only be opened with its code; worlds are never listed publicly. Players cannot chat or type messages to each other, and names come from the game's list.</p>
+  <p>In a shared world, everyone sees the same world: the same merchants, monsters, villagers and dragons, in the same places. You can fight the same monster together and share the gems. If you have wandered off, your share waits on the ground where the monster was. Quiz friends and Vital are there for everyone, but each of you gets your own questions. Things on the ground belong to whoever picks them up first. Your bag, gems and quiz friends are still your own.</p>
+  <p>Everyone in a shared world plays the same version of the game, so you all see the same world. If your friends have a newer version, the game saves and a card says <em>Your friends have a newer version</em>: tap Update to get it, and you come back to the world by yourself. Or tap Play on my own to keep the world on your device without your friends. If a friend has an older version, you see <em>A friend needs to update to play with you</em>, and you keep playing while they update.</p>
+  <p>When you join a friend's world, you start on top of the land at that world's start point. The top left shows how many players are in your world (for example <em>Players 3</em>, you included).</p>
+  <p>The <strong>activity log</strong> at the bottom left (the speech bubble) lights up, with a red number, when a friend joins or leaves your world, and the newest news shows beside it for a moment. Game tips, like “Too far away! Get closer.”, also show beside it for a moment and go in the log, without the red number; the same tip again adds to its line (“x3”). Tap it to see what happened since you opened the game, with the time of each. Only the game writes in it, and nobody can type messages.</p>
+  <p>The <strong>map</strong> (press <kbd>M</kbd>, or tap the Map button at the top right) shows the land around you from above. You are the white dot; your friends are yellow dots with their names. A friend who is far away is shown as a smaller yellow dot on the edge of the map, in their direction. Land you have not been near yet is dark. Tap the map, or press <kbd>M</kbd> again, to close it.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="report">25. Reporting and hiding</h2>
+  <p>If something looks wrong, rude or scary, you can tell us. Tap the flag on a fun fact, or open Settings in a shared world and tap Report. Choose what it is about and what is wrong. A grown-up will look at it. You can also hide a player: you will not see them for the rest of your visit. If something upset you, tell a grown-up you trust.</p>
+  <ol>
+    <li>In a shared world, open <em>Settings</em> and tap <em>Report something wrong</em>.</li>
+    <li>Tap what it is about: <em>Something someone built</em> (what you are looking at), <em>A player</em> (then tap their name) or <em>Something else</em>.</li>
+    <li>Tap what is wrong: <em>Rude or mean</em>, <em>Scary</em> or <em>Not right</em>.</li>
+    <li>After reporting a player, you can tap <em>Yes, hide them</em>. Their character and name are no longer shown to you until you leave the world. What they built stays.</li>
+  </ol>
+  <p>You can send up to 5 reports in 10 minutes. Nobody types anything, and reports never go to other players.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="trading">26. Trading posts and the Keeper's chest</h2>
+  <p>Trading posts stand beside most castle roads. A few are <strong>hidden huts</strong> out in the wild land. Each post has a keeper, a notice board and the <strong>Keeper's chest</strong>. Walk up and tap the keeper. Everything is in gems or swaps: no real money.</p>
+  <ul>
+    <li>The first time, the keeper gives you the <strong>Smart trader lesson</strong>: three short questions about fair trades. The answer you tap turns green with a tick when it is right, or orange with a hint; then tap Next question.</li>
+    <li><strong>Buy and swap.</strong> In a shared world, the shelf shows what other players put up, with the usual value in grey (<em>Usually 75 gems</em>). Tap Buy, or Offer this swap, then Yes. A swap costs 1 gem.</li>
+    <li><strong>My items.</strong> Put up to 5 things on a shelf, for gems or for a swap. If your price is far from the usual value, the keeper checks with you. Things not sold in 7 days come back to your Keeper's chest. Take back anything that has not sold.</li>
+    <li>Your first tools stay with you, and very rare things show a lock: <em>Yours to keep</em>.</li>
+    <li><strong>Big trades</strong> wait for a grown-up's yes in the parent portal. Keep playing: you hear a chime when it is done. A grown-up can also turn trading off.</li>
+    <li>A small trading fee goes out of the game each week. Tap the <strong>i</strong> button at the top of the keeper's panel: it says how much in words (for example 1 gem out of every 20), and the exact % for grown-ups.</li>
+    <li><strong>My games.</strong> Send things to your other saved games on this device, or of the same grown-up. Gems never move between games.</li>
+    <li><strong>Requests.</strong> Keepers ask for things to bring, questions to answer or 3 fireball hits. Bring things for gems; answers and magic win one of 12 toys, such as a kite, a baby elephant or a bear cub. Collect them for badges: Little Trader, Traveller, Explorer and Master Collector. The elephant and the bear cub follow you like pets: wear them from My looks.</li>
+    <li><strong>The Keeper's chest</strong> is the same at every post. <em>Waiting for you</em> holds things that came back from a shelf, a keeper's reward, or something you bought when your bag was full. <em>My storage</em> keeps up to 30 things safe. Tap Take, or Take all. The chest glows when something waits. It needs the internet.</li>
+    <li>A castle's notice board shows the nearest trading posts and a riddle about where a hidden hut is. Tap <strong>Show the way</strong> next to a post: an arrow at the edge of the screen leads you there, and goes away when you arrive.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="settings">27. Settings, sound and quitting</h2>
+  <p>The <em>Settings</em> button is at the top right. In Settings you will find:</p>
+  <ul>
+    <li><strong>Me</strong>, at the top: your hero's picture, your name and your user name. <em>Change my hero</em> picks a new picture. <em>Change my name</em> rolls a new name, or builds one from two word pieces (tap a first piece and a last piece). If a grown-up has turned typed names on, <em>Type my own name</em> is there too: the name waits until your grown-up says yes.</li>
+    <li>The game's version, and <em>What has changed</em> in each version.</li>
+    <li><strong>Sounds</strong> and <strong>Music</strong> sliders to make them louder, quieter or silent.</li>
+    <li>The <strong>Quiz friends</strong> switch: on at first. Off means no friend comes to ask a question. The choice is kept on this phone, tablet or computer.</li>
+    <li><strong>Tips from Mirelo</strong>: switch the mage's magic tips on or off. He still teaches the Fireball once. The choice is kept on this phone, tablet or computer.</li>
+    <li><strong>Tips from Vital</strong>: switch on or off the tips Vital gives the first time something new happens. The choice, and which steps and tips you have done, are kept on this phone, tablet or computer.</li>
+    <li><strong>Play the help adventure again</strong>: Vital's <a href="#vital">first adventure</a> starts again from step 1. <strong>What to do next</strong> shows his three ideas again. <strong>Call Vital back</strong> shows when he is resting: he walks up and follows you again.</li>
+    <li><strong>Load my game by itself</strong>: on means the game you played last opens straight away, with no start menu. Off at first. The choice is kept on this phone, tablet or computer.</li>
+    <li>The music, sound and picture credits.</li>
+    <li><strong>Get help</strong>: for everyone. <em>How to play</em> opens this guide in the <a href="/help/">Help centre</a> (the game says first that it opens our website). <em>Tell us about a problem</em>: tap I'm stuck, Something is broken, I lost my things or Something else, then <em>Send</em>; a grown-up in your family will hear back from us. Nothing is typed. Someone was unkind? Use the Report button. <em>Help for grown-ups</em> needs the grown-up PIN: a grown-up can pick a topic and write to us, and we answer at their sign-in email. A phone, tablet or computer can send 3 messages a day.</li>
+    <li><strong>For grown-ups</strong>: this row opens the parent area. It needs the grown-up PIN.</li>
+    <li><strong>Delete my data</strong>, above Quit. This one is for grown-ups: it removes everything the game holds. See the part <a href="#grownups">For grown-ups</a>.</li>
+    <li><strong>Quit the game</strong>, at the bottom. The game asks first, then saves and closes. <em>Keep playing</em> takes you back.</li>
+    <li><strong>Log off</strong>, in the same question. It saves your game and takes you back to the start menu, where you can load another saved game or world (under <em>All my saved games</em>), or start a new one. It goes to the menu even when <em>Load my game by itself</em> is on (to join a friend's world, start a new game and pick <em>Join a friend's world</em>).</li>
+  </ul>
+  <p>On a computer, <kbd>Esc</kbd> closes the bag or Settings; pressed again, it asks if you want to quit. In the Android app, the phone's Back button does the same.</p>
+  <h3 id="new-version">Getting the new version</h3>
+  <p>When there is a new version of the game, Google Play asks you when the game opens. Tap <em>Update</em> and keep playing while it downloads. When it is ready, a card says <em>New version ready!</em>: tap <strong>Restart now</strong>, or <strong>Later</strong> to keep playing (the card comes back the next time the game opens). Your game is saved first, so your world, gems and bag stay safe. If you wait too long, you have to update before you can play. Settings shows if your game is up to date.</p>
+  <h3 id="cannot-start">If the game cannot start</h3>
+  <p>If something goes wrong while the game is starting, a card says <em>Oh no! The game could not start.</em> It is not your fault: tap <strong>Try again</strong>. The game makers get a short note about the problem by themselves (no name, nothing typed), even when the internet is away: the note waits on your device and goes later. Grown-ups can open <em>For grown-ups</em> on the card to read what went wrong.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+  <section class="part grown">
+  <h2 id="grownups">28. For grown-ups: parental controls</h2>
+  <p>This part is for parents and guardians.</p>
+  <p class="card"><strong>Grown-ups: everything about the parent portal, the PIN, purchases and refunds is in <a href="/help/grown-ups/">Help, For grown-ups</a>.</strong> To tell us about a problem from the game, open Settings and tap <em>Get help</em>.</p>
+  <h3>What is built in for every child</h3>
+  <ul>
+    <li>No sign-in is needed to play, and children are never asked to sign in or to give a name, an email or any other personal detail.</li>
+    <li>Players cannot chat or type messages to each other. Names are made by the game: rolled, or built from two word pieces.</li>
+    <li><strong>Typed names.</strong> Children cannot type a name unless you allow it. You turn typed names on in the parent area or the parent portal (signed in). Your child then types a name, and it waits until you tap <em>Approve</em> or <em>Say no</em>. An approved name is shown only to friends in a shared world joined with a code, never at trading posts or anywhere public; everyone else sees the game-made name. Turning typed names off removes every typed name at once.</li>
+    <li><strong>User names.</strong> Each game has a user name made by the game (for example <em>BraveMossa-482</em>), so you can tell your children's games apart. Only your child and you see it: in Settings under <em>Me</em>, and in the parent portal under <em>Your games</em>.</li>
+    <li>A shared world can only be joined with its 4-letter code. Worlds are never listed publicly, so your child only plays with people who were given the code.</li>
+    <li>In a shared world the devices send each other where the monsters, merchants and dropped things are. They never send messages, names typed by a child or anything about your child.</li>
+    <li>The game has no advertising.</li>
+    <li>Updates come from Google Play, and the game offers each new version when it opens (it needs the internet and uses data, often 20 to 40 MB). After a new version has waited about a month, it must be installed before playing. To get updates before the game asks, open the game's page in the Play Store app, tap the three dots and turn on Enable auto update. The game never opens the Play Store itself.</li>
+    <li>Quiz friends ask easy maths questions and words to spell, made by the game itself with no internet. The game keeps a small <strong>quiz friends report</strong> with each saved game: how many questions were shown and how many were answered right, for maths and for words, and the dates of the first and last one. The quiz friends report also counts how many hints and swaps your child used. The questions and the answers themselves are never kept. You can turn quiz friends off in Settings.</li>
+    <li><strong>Learning level.</strong> The game never asks your child's age. On Auto the questions follow how your child answers. To keep them in one range, choose a band of levels in the parent area; the ages beside each band are a rough guide. You can also set a level yourself or start the levels again there. The levels are saved with the game. If you have signed in and turned cloud save on, they are kept in your cloud save too.</li>
+  </ul>
+  <h3>The parent area</h3>
+  <p>The parent area is a panel inside the game. It opens only with a PIN that a grown-up chooses.</p>
+  <p>Open Settings and tap For grown-ups. The first time, type the numbers shown in words, then choose a four-digit PIN. If you have signed in on this device, sign in instead. Spending real money needs the PIN and a new sign-in every time. Set a monthly budget for real money in the parent portal first; you can turn on Fewer requests within my budget so purchases inside the budget need only the PIN. Forgot the PIN? If you have signed in on this device, sign in again, tap Email me a code, or use Reset a game's grown-up PIN in the parent portal at dreneric.com/parents. If you have never signed in on this device, email the reset code to support@send.dreneric.com.</p>
+  <ul>
+    <li>A child who taps For grown-ups sees "This part is for grown-ups." and <em>Back to the game</em>. After 5 wrong PINs the pad rests for a few minutes.</li>
+    <li>The numbers in words are a check a young child cannot pass. A child who reads well can pass it and reach the free safety switches, as before, but never anything with real money: that always needs a grown-up's account. A PIN chosen before version 0.6.156 keeps working; the first time after the update the words check is asked once, after the PIN.</li>
+    <li><strong>Monthly budget for real money</strong> (Limits and safety, Gems and spending): the most real money that can be spent in a calendar month, in your own time zone. Real-money purchases stay off until you set one. You see Spent this month and Left this month. A purchase that would go past the budget does not happen. Raising the budget asks you to sign in again; lowering it needs only the PIN.</li>
+    <li>The PIN is kept on this device only, in a form that cannot be read back. Each device has its own PIN. <em>Change the PIN</em>, inside the parent area, asks for the old one first. Delete my data removes it.</li>
+    <li><em>Close</em>, <kbd>Esc</kbd> or the phone's Back button takes you back to the game. After you sign in with Google in a browser, the parent area opens again without asking for the PIN a second time.</li>
+  </ul>
+  <p>Opening the panel changes nothing by itself. Some controls also need a grown-up's sign-in.</p>
+  <h3 id="portal">The parent portal: five parts</h3>
+  <p>The parent portal has five parts. Home: answer your child's requests and see today. Activity: gems, trades and reports. Limits and safety: who your child plays with, gem limits and what the game shows. Learning: levels and the quiz report. Account: sign-in, cloud save and your data. Open it in the game from Settings, For grown-ups, or on any device at dreneric.com/parents.</p>
+  <ul>
+    <li>In the game, For grown-ups shows the five parts as tiles. Each opens one short screen; <em>Back</em> goes back to the tiles. It closes by itself after 2 minutes without a touch.</li>
+    <li>Signed in with Google, a change in the game reaches the website (and your other devices) the next time the game is online, and the other way round. Not signed in, the controls stay on this device.</li>
+    <li>Account lists every change to a control: what changed, when, from the website or the game and the kind of device, with <em>Undo</em>. Undoing a change that made things safer asks for the PIN first. Changes are kept 90 days.</li>
+    <li>On the website, Learning lets you choose the range of levels, set the Maths and Words levels, or start again; the game uses it the next time it is online.</li>
+  </ul>
+  <h3 id="signin">Signing in to the parent portal</h3>
+  <p>A parent account is free and optional: your child can play without one. Signing in at dreneric.com/parents takes two steps. First sign in with Google or a code we email you. Then type the 6 numbers from your authenticator app, or a second code we email you. Tick Trust this device so you are not asked again for 30 days. Keep your backup codes somewhere safe. In Account you can see every device that is signed in and sign any of them out.</p>
+  <ul>
+    <li>If you signed in with an emailed code, the second step is the app (two codes to the same inbox would be one step).</li>
+    <li>Turning a safety control off, raising a limit, Delete my data, changing the second step or making new backup codes asks for the second step again. Making things safer never asks.</li>
+    <li>We email you when a new device signs in, and when a safety control is turned off or a limit raised. These emails cannot be turned off.</li>
+    <li>Lost your phone and your backup codes? Write to support@send.dreneric.com from your sign-in address; after a check we reset your second step.</li>
+  </ul>
+  <h3>What you can do there</h3>
+  <div class="scroll">
+  <table>
+    <tr><th>Control</th><th>What it does</th><th>How</th></tr>
+    <tr><td>Quiz friends report</td><td>Shows how many maths questions and words your child has seen, got right first time, got right after a retry, or left unfinished, and how many hints and swaps your child used, for the saved game that is open</td><td>It is in the parent area, under the cloud save buttons. It stays on the device. If you turn on cloud save, it is saved with the game and also shows on the parent portal when you sign in there with the same account</td></tr>
+    <tr><td>Learning level</td><td>Keeps the quiz friends' questions in one range of levels, sets the Maths level or the Words level, or starts both again. After two wrong first answers in a row the questions get a little easier, but the number your child sees does not go down</td><td>Under the cloud save buttons. Tap <em>Auto</em> or one of the five bands (Levels 1 to 20, 21 to 40, 41 to 60, 61 to 80, 81 to 100). Use the minus and plus buttons or the slider to set a level. <em>Start levels again</em> asks <em>Are you sure?</em> first</td></tr>
+    <tr><td>Share the game</td><td>Share the game: in the parent area, tap Share the game to send the game's address to another family. As a thank-you, the game gets 1,000 gems, once.</td><td>Tap <em>Share the game</em>. Your device's own share window opens with a short message and the game's address; nobody types anything. The same button is on the parent portal when you are signed in: a game signed in to the same account in the parent area then gets the gems, once</td></tr>
+    <tr><td>Rate the game</td><td>Rate the game: in the parent area, tap Rate on Google Play to open the game's page on Google Play. A rating helps other families find the game. There is no reward for rating. Sometimes a card in the parent area asks if you want to rate: tap Remind me later, or Never again to stop it.</td><td>In the Android app only, under <em>Help other families find the game</em>, below Share the game. Tap <em>Rate on Google Play</em>: the Play Store app opens on the game's page, where you rate with your own Google account. The game never knows whether you rated</td></tr>
+    <tr><td>Power-ups</td><td>The Alchemist sells power-ups for gems (jump high, run fast, dig fast, glow in the dark). Off: nothing can be bought or used, and one in use ends</td><td>In the parent area, under Dragons: tap On or Off</td></tr>
+    <tr><td>Dragons</td><td>Friendly dragons fly over the land and sometimes come down to eat a tree. Stay high keeps them in the sky; Off removes them</td><td>In the parent area, next to Learning level: tap On, Stay high or Off</td></tr>
+    <tr><td>Calm motion</td><td>Calm motion: no swaying, falling leaves or effects. Plants stand still, water does not ripple and digging, landing and gems make no puff or sparkle. It is off to start</td><td>In the parent area, under Dragons: tap <em>On</em> or <em>Off</em>. It is kept in the saved game</td></tr>
+    <tr><td>Bird, tree and bush facts</td><td>The fun facts about birds, trees and bushes are written by AI on our server and checked by a second AI before any child sees them. Nothing about your child is sent to the AI. Children can flag a fact that looks wrong. The game also carries a small set of facts of its own, used when none can be downloaded.</td><td>Your child taps a bird or a tree. The facts are written for your child's Words level, which you can set under Learning level</td></tr>
+    <tr><td>Names</td><td>Lets your child type their own hero name. Off to start. Every typed name waits for your yes, and is shown only to friends in shared worlds joined with a code</td><td>In the parent area, sign in, then tap <em>On</em> or <em>Off</em> under Names. A name waiting for you shows <em>Approve</em> and <em>Say no</em>; <em>Remove the typed name</em> goes back to the game-made name. The same switch is in the parent portal</td></tr>
+    <tr><td>Sky travel</td><td><em>Sky travel</em> On or Off: with Off, the airships rest and the harbour says "The airships are resting today"; nothing else changes. <em>Buy sky tickets with gems</em> On or Off: with Off, tickets are only earned (harbour chores, some missions, the free first one). Gems spent on tickets and at Ottie's workshop count toward your daily and monthly gem limits, and Ask me for every purchase covers them too. No real money is used for sky travel. Both are free and On to start</td><td>In the parent portal, signed in, under <em>Sky travel</em></td></tr>
+    <tr><td>Neutral avatars</td><td>Your child picks a hero from a set of avatars and is never asked if they are a boy or a girl. You can also show avatars with a neutral body. Off to start. Turning it off never changes a hero your child already has</td><td>In the parent area or the parent portal, signed in, turn <em>Neutral avatars</em> <em>On</em>, under <em>Your child's hero</em></td></tr>
+    <tr><td>Parent portal</td><td>Shows the game's stats and what has been played</td><td>Tap <em>Open parent portal</em>. A page opens and asks you to sign in with your email</td></tr>
+    <tr><td>Reports</td><td>Your child can report AI-written text, things other players built, and players, with taps only. Reports hold no names, pictures or typed words.</td><td>You can see the reports sent from this game in the parent area, under <em>Reports sent from this game</em>.</td></tr>
+    <tr><td>Playing together</td><td>Children can join a friend's world with a code. You can turn this off: if your child is in a shared world, they leave it and keep playing on their own.</td><td>In the parent area, tap <em>Sign in with Google</em>, then tap <em>On</em> or <em>Off</em> under Playing together. Only a parent or teacher signed in with Google, or a teacher signed in with their school email code (once the teacher sign-in opens), can change this. Using a school Google account? If Google says your administrator blocked access, sign in with your school email code instead (once the teacher sign-in opens), or ask your school's IT team to allow Adventurers of Drenerics.</td></tr>
+    <tr><td>Save to the cloud</td><td>Keeps one game safe online, so it can be carried on from another device</td><td>Tap <em>Sign in with Google</em>. In a browser, Google's page opens and the game starts again when you come back, with the parent area open again. While you are signed in, the game saves to the cloud every 30 seconds</td></tr>
+    <tr><td>Save now</td><td>Saves this game to the cloud straight away</td><td>Tap <em>Save now</em>. If the cloud already holds a different game, it asks before replacing it</td></tr>
+    <tr><td>Load from the cloud</td><td>Brings the cloud save onto this device</td><td>On the other device, open the parent area, sign in, and tap <em>Load saved game from the cloud</em>. It asks first, because it replaces the game that is open</td></tr>
+    <tr><td>Delete the cloud save</td><td>Removes your saved game from the cloud. The game on the device is not changed</td><td>Tap <em>Delete cloud save</em> and confirm. Automatic cloud saves then stay off until you tap <em>Save now</em> again</td></tr>
+    <tr><td>Sign out</td><td>Ends the grown-up sign-in on this device</td><td>Tap <em>Sign out</em>. Do this on a device your child uses alone</td></tr>
+  </table>
+  </div>
+  <p>The free cloud save holds one game for each parent account. Saved games on the device itself are not limited by it.</p>
+  <h3>Other things a parent can do</h3>
+  <ul>
+    <li><strong>Delete a saved game on the device:</strong> open the game and tap <em>Delete</em> under that game in the list.</li>
+    <li><strong>Turn the sound down or off:</strong> Settings, then the Sounds and Music sliders.</li>
+    <li><strong>Delete all your data:</strong> open Settings and tap <em>Delete my data</em>. The game shows what will be removed and asks you three times. If you are signed in, it then emails a 6-digit code to your sign-in address; type it within 15 minutes. After that, the saved games on this device, your cloud save and your parent account are gone and cannot be brought back. If you no longer have the game, use the <a href="/delete-my-data.html">Delete my data page</a> on this website.</li>
+    <li><strong>Stop sharing a world:</strong> start a new world. It gets a new code that nobody else has.</li>
+  </ul>
+  <p>What the game stores and why is explained on the <a href="/privacy.html">privacy page</a>; the rules of use are on the <a href="/terms.html">terms page</a>. Questions and ideas are welcome through the <a href="/contact.html">contact and suggestion box</a>.</p>
+    <h3>Activity, limits and reports</h3>
+  <p>In the parent portal, Activity shows what your child earned, spent and traded today, this week or this month, and every gem for the last 90 days. You can set a gem spending limit for each day and choose how big a trade must be to need your yes. Requests wait for you at the top of the page. Want a summary by email? Pick daily, weekly or monthly; it is off until you choose.</p>
+  <ul>
+    <li>Sign in in the game's parent area and turn on cloud save: the portal reads your child's game from your cloud save. Then sign in to the parent portal with the same account.</li>
+    <li>Limits: a gem spending limit per day (50 to 1,000) and per month (500 to 5,000), and Ask me for every purchase. Earning gems is never limited. Over a limit, your child sees Ask a grown-up; a yes buys it at that moment's price, and a request not answered in 3 days is cancelled.</li>
+    <li>The first time you open the portal, a Set up card shows every choice once.</li>
+    <li>Emails: turn on play reports (daily, weekly or monthly) and notes when a request is waiting. Reports come at 6 pm (Toronto time); a weekly report covers the last 7 days and every report shows its dates. They show play time, gems found and spent, the shared worlds played in and how many times friends joined (counts only, never names), what was bought and waiting requests. Emails go only to your verified sign-in address, and each one has an Unsubscribe link that needs no sign-in.</li>
+  </ul>
+<a class="top" href="#main">Back to top</a>
+  </section>
+
+  <p class="muted">Something in this guide does not match the game? Please tell us through the <a href="/contact.html">suggestion box</a>.</p>
+</main>
+</div>
+<!-- site-footer -->
+<footer class="foot"><div class="in">
+  <ul><li><a href="/help/playing/">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/help/">Help</a></li><li><a href="/privacy.html">Privacy</a></li><li><a href="/terms.html">Terms</a></li><li><a href="/contact.html">Contact</a></li></ul>
+  <p>For kids, families and players of every age.</p>
+</div></footer>
+<!-- /site-footer -->
+<script>
+// help_centre record (SPEC-081): which help page was opened, nothing about the visitor
+try { fetch('https://rsrmuruskjtnxqmzvmnl.supabase.co/rest/v1/game_events', { method: 'POST', keepalive: true, headers: { apikey: 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU', 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+  body: JSON.stringify({ kind: 'help_centre', version: 'web', detail: 'open playing guide' }) }).catch(() => {}); } catch (e) {}
+</script>
+</body>
+</html>
