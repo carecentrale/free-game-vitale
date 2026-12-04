@@ -2305,7 +2305,8 @@ test('on a touch screen, holding a hand button opens the bag for its slot; a qui
 // The parent area through Settings, For grown-ups and the grown-up PIN (0.6.146, SPEC-061): the first time the test chooses
 // the PIN 2468 like a grown-up, after that it types it. Inside the page, like a grown-up's taps.
 const PARENT_OPEN_JS = `(async () => { const G = window.gameTest.gate; if (!document.getElementById('settingsGrown')) document.getElementById('settingsBtn').click();
-  document.getElementById('settingsGrown').click(); if (G.mode() === 'set') { await G.type('2468'); await G.type('2468'); } else await G.type('2468');
+  document.getElementById('settingsGrown').click(); if (G.mode() === 'words') await G.type(G.words());   // 0.6.156 (SPEC-079): the number-words check first
+  if (G.mode() === 'set') { await G.type('2468'); await G.type('2468'); } else { await G.type('2468'); if (G.mode() === 'words') await G.type(G.words()); }
   await new Promise(r => setTimeout(r, 30)); return G.parentOpen(); })()`;
 const openParentArea = async page => { await page.evaluate(PARENT_OPEN_JS); return page.evaluate(() => !!document.querySelector('#learnLevel button')); };
 const learnState = page => page.evaluate(() => {
@@ -5509,6 +5510,49 @@ for (const db of ['ok', 'down']) {
   });
 }
 
+// ---- A real grown-up check before the PIN, and a stronger check for money (0.6.156, SPEC-079) ----
+test('SPEC-079: a PIN from before asks the number words once after the PIN; the money level needs the PIN and a new sign-in; Fewer requests passes with the PIN only; an old sign-in is refused', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.gate, null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const G = window.gameTest.gate, out = {}, wait = ms => new Promise(res => setTimeout(res, ms));
+      // a PIN chosen like before 0.6.156: no words mark
+      const p = G.check('parent'); await G.type(G.words()); await G.type('2580'); await G.type('2580'); out.set = await p;
+      localStorage.removeItem('kidsgame.pinWords');
+      const p2 = G.check('parent'); out.pad = G.mode(); await G.type('2580'); out.wordsAfterPin = G.mode(); await G.type(G.words()); out.open2 = await p2;
+      const p3 = G.check('parent'); await G.type('2580'); await wait(30); out.open3 = await p3; out.noWordsAgain = !G.open();
+      // the money level, with stand-ins for the server and the sign-in
+      const calls = []; let finish = 'ok', pinAns = 'signin';
+      G.hooks.signedIn = () => true;
+      G.hooks.rpc = async (fn, args) => { calls.push(fn); return fn === 'money_step_begin' ? 'tok' + calls.length : fn === 'money_step_finish' ? finish : fn === 'money_step_pin' ? pinAns : null; };
+      G.hooks.money = tok => setTimeout(() => G.moneySignedIn(tok), 20);
+      const m1 = G.check('purchase', 'money'); await G.type('2580'); await wait(30);
+      out.moneyCard = G.mode() === 'money' && /Sign in/.test(G.html()); out.notYet = G.open();
+      document.getElementById('gateMoneyIn').click(); out.m1 = await m1; out.how1 = G.moneyLast() && G.moneyLast().how;
+      finish = 'old';
+      const m2 = G.check('purchase', 'money'); await G.type('2580'); await wait(30); document.getElementById('gateMoneyIn').click(); await wait(120);
+      out.oldRefused = G.open() && /That sign-in was made before/.test(G.html()); G.back(); out.m2 = await m2;
+      pinAns = 'ok';
+      const m3 = G.check('purchase', 'money', { cents: 499 }); await G.type('2580'); out.m3 = await m3; out.how3 = G.moneyLast() && G.moneyLast().how;
+      pinAns = 'over';
+      const m4 = G.check('purchase', 'money', { cents: 99999 }); await G.type('2580'); await wait(60);
+      out.over = /go past this month's budget/.test(G.html()) && !document.getElementById('gateMoneyIn'); G.back(); out.m4 = await m4;
+      out.events = G.events();
+      return out;
+    });
+    assert.equal(r.set, true);
+    assert.equal(r.pad, 'pad'); assert.equal(r.wordsAfterPin, 'words', 'an old PIN: the words once, after the PIN'); assert.equal(r.open2, true);
+    assert.ok(r.open3 && r.noWordsAgain, 'later opens: the PIN alone');
+    assert.ok(r.moneyCard && r.notYet, 'after the PIN the money level asks for a sign-in');
+    assert.equal(r.m1, true); assert.equal(r.how1, 'signin');
+    assert.ok(r.oldRefused, 'a sign-in from before the step is refused'); assert.equal(r.m2, false);
+    assert.equal(r.m3, true); assert.equal(r.how3, 'pin', 'inside the budget with Fewer requests: the PIN only');
+    assert.ok(r.over, 'past the budget: no purchase, calm words'); assert.equal(r.m4, false);
+    for (const o of ['words_passed', 'money_signin_asked', 'money_passed', 'money_pin_only', 'money_budget_blocked']) assert.ok(r.events.includes(o), o);
+    assert.ok(!JSON.stringify(r.events).includes('2580'));
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }));
+
 // ---- For grown-ups with a PIN (0.6.146, SPEC-061) ----
 test('SPEC-061: Settings, For grown-ups asks for a new PIN twice, then opens the parent area; next time only the right PIN opens it; 5 wrong tries rest the pad; another feature asks with one call; the PIN is in no save and no record', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
@@ -5518,6 +5562,9 @@ test('SPEC-061: Settings, For grown-ups asks for a new PIN twice, then opens the
       document.getElementById('settingsBtn').click();
       out.row = !!document.getElementById('settingsGrown') && /For grown-ups/.test(document.getElementById('settings').innerHTML);
       document.getElementById('settingsGrown').click();
+      out.words = G.mode(); const ans = G.words(); out.wordsCard = /Type these numbers to show you are a grown-up\./.test(G.html()) && !G.html().replace(/<[^>]+>/g, '').includes(ans.slice(0, 2));   // 0.6.156 (SPEC-079): words, never digits
+      await G.type('9'.repeat(ans.length)); out.wrongWords = /Not quite\. Here are new numbers\./.test(G.html()) && G.words() !== ans && G.mode() === 'words';
+      await G.type(G.words());
       out.first = G.mode(); out.firstWords = /Choose a grown-up PIN/.test(G.html()) && !/sum|plus|\+/.test(G.html().replace(/<[^>]+>/g, ''));
       await G.type('2580'); out.again = /Type it again/.test(G.html());
       await G.type('2580');
@@ -5545,6 +5592,7 @@ test('SPEC-061: Settings, For grown-ups asks for a new PIN twice, then opens the
       return out;
     });
     assert.ok(r.row, 'the For grown-ups row in Settings');
+    assert.equal(r.words, 'words', 'SPEC-079: the number-words check first'); assert.ok(r.wordsCard, 'the numbers in words, never as digits'); assert.ok(r.wrongWords, 'a wrong try shows new numbers');
     assert.equal(r.first, 'set'); assert.ok(r.firstWords, 'choose a PIN, no sum'); assert.ok(r.again);
     assert.ok(r.openedAfterSet && r.gateGone, 'the parent area opens after the PIN is chosen');
     assert.ok(r.closedByBack, 'Back closes the parent area');
@@ -5554,7 +5602,7 @@ test('SPEC-061: Settings, For grown-ups asks for a new PIN twice, then opens the
     assert.ok(r.oneCall, 'grownupCheck(why) is one call');
     assert.ok(r.rest, 'after 5 wrong tries the pad rests'); assert.ok(r.calm, 'no red, no error words');
     assert.equal(r.answer, false, 'Back to the game answers no');
-    assert.deepEqual(r.events, ['pin set', 'wrong', 'opened', 'wrong', 'wrong', 'wrong', 'wrong', 'wrong', 'rested']);
+    assert.deepEqual(r.events, ['words_failed', 'words_passed', 'pin set', 'wrong', 'opened', 'wrong', 'wrong', 'wrong', 'wrong', 'wrong', 'rested']);
     assert.deepEqual(Object.keys(r.pinKey).sort(), ['h', 'n', 's']); assert.equal(r.pinKey.n, 4); assert.notEqual(r.pinKey.h, '2580'); assert.equal(r.pinKey.h.length, 64);
     assert.deepEqual(r.inSaves, [], 'the digits are in no saved game or other key');
     assert.equal(r.inRecords, false);

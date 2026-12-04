@@ -105,7 +105,9 @@ test('SPEC-073 done when 7: the grown-up\'s switches: Sky travel Off rests the a
   assert.match(admin, /psSel\('sky_gems', \[\['true', 'On'\], \['false', 'Off'\]\]/);
   assert.match(read('www/privacy.html'), /<tr><td>Sky travel \(since 0\.6\.140\)<\/td>/, 'the saved-game sky things are on the privacy page');
   assert.match(admin, /const SKY_TOPUPS_ON = false;/, 'top-ups ship switched off until the purchase flow');
-  assert.doesNotMatch(game, /\bCAD\b|\$1\.99|\$4\.99/, 'no real-money prices anywhere in the game');
+  // 0.6.156 (SPEC-079): the grown-up's Monthly budget for real money (behind the PIN) names its currency; nowhere else
+  const noBudget = game.replace(game.slice(game.indexOf('// ---- Monthly budget for real money (0.6.156'), game.indexOf('// ---- end of monthly budget ----')), '');
+  assert.doesNotMatch(noBudget, /\bCAD\b|\$1\.99|\$4\.99/, 'no real-money prices anywhere in the game');
   // a ticket with gems counts toward the parent's gem limits, and a child without enough gems is never shown a price
   assert.match(game, /const SPEND_PARTS = new Set\(\[[^\]]*'sky', 'workshop'\]\)/);
   assert.match(game, /: `<div class="trow"><div class="tside">\$\{esc\(SKY_TEXT\.getTicket\)\}<br><small>\$\{esc\(SKY_TEXT\.gemsShort\)\}<\/small><\/div><button class="tbuy off" disabled>\$\{esc\(SKY_TEXT\.gemsShortBtn\)\}<\/button><\/div>`\);   \/\/ not enough gems: no price shown/);

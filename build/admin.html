@@ -109,6 +109,7 @@ async function load() {
   portalIsOwner = session.user.email === OWNER_EMAIL;
   await portalStart();
   showPart(fromOld && portalIsOwner ? 'owner' : (location.hash || '#home').slice(1));
+  setTimeout(() => moneyBackWeb().catch(() => {}), 500);   // SPEC-079: back from Google for the money level
   $('insightsBar').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Insights: the owner's account only (SPEC-040)
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
@@ -937,6 +938,16 @@ const MARKET = [
   ['gate_tries', 'grownup', 5, 3, 20, false, 'Wrong PIN tries before the pad rests'],
   ['gate_rest', 'grownup', 5, 1, 60, false, 'Minutes the PIN pad rests'],
   ['gate_days', 'grownup', 7, 1, 30, false, 'Days an unlock code works'],
+  // 0.6.156 (SPEC-079 v4): the number-words check, the money level, the monthly budget's highest amount, emailed codes
+  ['gate_words', 'grownup', 3, 2, 5, false, 'Numbers in the number-words check'],
+  ['gate_word_lo', 'grownup', 11, 1, 98, false, 'Lowest number in the words check'],
+  ['gate_word_hi', 'grownup', 99, 12, 999, false, 'Highest number in the words check'],
+  ['gate_words_tries', 'grownup', 3, 1, 10, false, 'Wrong tries before the words check rests'],
+  ['gate_words_rest', 'grownup', 5, 1, 60, false, 'Minutes the words check rests'],
+  ['gate_money_fresh', 'grownup', 0, 0, 60, false, 'Money: minutes a sign-in counts (0: a new sign-in every time)'],
+  ['gate_budget_max', 'grownup', 200, 5, 10000, false, 'Highest monthly budget a grown-up can set (whole units of their currency, CAD to start)'],
+  ['gate_email_min', 'grownup', 15, 5, 60, false, 'Minutes an emailed PIN code works'],
+  ['gate_email_hour', 'grownup', 3, 1, 10, false, 'Emailed PIN codes a device can ask for in an hour'],
   // 0.6.148 (SPEC-067): the parent portal (owner only)
   ['portal_idle', 'portal', 2, 1, 10, false, 'Minutes before For grown-ups in the game closes by itself'],
   ['portal_lines', 'portal', 4, 2, 20, false, 'Lines shown before Show more'],
@@ -1121,6 +1132,11 @@ document.addEventListener('click', async e => {
   const code = $('pinResetCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   $('pinResetOut').textContent = ''; $('pinResetMsg').textContent = '';
   if (!/^[A-Z0-9]{8}$/.test(code)) { $('pinResetMsg').textContent = 'A reset code has 8 letters and numbers.'; return; }
+  // 0.6.156 (SPEC-079 part D): does the device that showed this code have a signed-in grown-up? One yes or no, nothing else
+  const { data: linked } = await sb.rpc('pin_reset_linked', { p_reset: code });
+  $('pinResetLinked').textContent = linked === 'yes' ? 'Device has a signed-in grown-up: Yes. Answer only an email sent from that grown-up\'s own sign-in address (check it on Sign-in help; each look-up is logged). Otherwise reply: "Sign in on the game, tap Email me a code, or use Reset a game\'s grown-up PIN in the parent portal."'
+    : linked === 'no' ? 'Device has a signed-in grown-up: No. Reply with the unlock code below, and suggest signing in once as a grown-up.' : 'Device has a signed-in grown-up: not known (the game is older than 0.6.156). Reply with the unlock code below.';
+  if (linked === 'yes' && !confirm('This device has a signed-in grown-up. Did the email come from that grown-up\'s own sign-in address (checked on Sign-in help)?')) { $('pinResetMsg').textContent = 'Not made.'; return; }
   const { data, error } = await sb.rpc('pin_unlock_make', { p_reset: code });
   if (error || !data) { $('pinResetMsg').textContent = 'Not made: ' + (error ? error.message : 'only the owner\'s account can do this.'); return; }
   $('pinResetOut').textContent = data;
@@ -1329,6 +1345,7 @@ const WEB_CTL = {
   sky_on: S => psSel('sky_on', onOff, S.sky_on, 'Sky travel', true),
   email_reports: S => psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email me a report', true),
   email_requests: S => psSel('email_requests', offOn, S.email_requests, 'Email me when a request is waiting', true),
+  money_budget: () => moneyCtl(), money_fewer: () => moneyFewerCtl(),   // 0.6.156 (SPEC-079)
 };
 function portalRows(ids, S) {
   return '<div class="prows">' + ids.map(portalRow).filter(r => r && portalHere(r) && WEB_CTL[r.id]).map(r =>
@@ -1367,6 +1384,9 @@ function renderPortal() {
   renderLearnPart();
   $('accountBody').innerHTML = `<div class="card"><b>${esc(portalRow('signin').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</span><button class="secondary" data-portalout="1">Sign out</button></div><div id="securityBody" style="margin-top:8px"></div></div>` +
     `<div class="card"><b>${esc(portalRow('pin').name)}</b><div class="muted">Each device has its own PIN, chosen in the game: Settings, For grown-ups. It stays on that device. Forgot it? Tap Forgot the PIN? there.</div></div>` +
+    `<div class="card" id="pinPortalCard"><b>${esc((portalRow('pin_reset') || { name: 'Reset a game\'s grown-up PIN' }).name)}</b><div class="muted">${esc((portalRow('pin_reset') || { line: '' }).line)}</div>` +
+    `<div class="row" style="margin-top:8px"><input id="pinPortalCode" placeholder="Reset code" maxlength="12" autocomplete="off" style="max-width:180px;text-transform:uppercase;font-family:ui-monospace,monospace"><button id="pinPortalMake">Get an unlock code</button></div>` +
+    `<div id="pinPortalOut" style="margin-top:8px;font-size:22px;font-weight:700;font-family:ui-monospace,monospace"></div><div id="pinPortalMsg" class="muted"></div></div>` +
     `<div class="card"><b>${esc(portalRow('delete').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">${esc(portalRow('delete').line)}</span><a href="/delete-my-data.html">Delete my data</a></div></div>`;
   portalTabs();
 }
@@ -1461,6 +1481,120 @@ async function portalUndo(r) {
   if (!(await portalSafe(row, histParse(r.key, r.new_value), back))) return;
   if (await portalSet({ [r.key]: back }, 'account')) loadHistory().catch(() => {});
 }
+// ---- Monthly budget for real money (0.6.156, SPEC-079 part C) ----
+// Kept and checked on the server: parent_settings.money_budget (cents), money_currency, money_fewer, money_tz; Spent and Left
+// this month from money_status, in the grown-up's own time zone. A first budget, a higher one, another currency or Fewer
+// requests turned on is the money level: the grown-up signs in again, every time (the database refuses it otherwise:
+// money_step_finish reads the new sign-in's time from the signed sign-in token). Lowering or No budget needs nothing more.
+let moneyWeb = null;
+const MONEY_CURRENCIES = ['CAD', 'USD', 'EUR', 'GBP', 'AUD', 'NZD'];
+const MONEY_AMOUNTS_WEB = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+const moneyFmtWeb = (c, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur || 'CAD' }).format(c / 100); } catch (e) { return (cur || 'CAD') + ' ' + (c / 100).toFixed(2); } };
+async function moneyLoad() { try { const { data } = await sb.rpc('money_status'); moneyWeb = data || null; } catch (e) { moneyWeb = null; } }
+function moneyCtl() {
+  const M = moneyWeb;
+  if (!M) return '<span class="muted">Not available right now.</span>';
+  const cur = M.currency || 'CAD';
+  return `<div><select data-money="amount" aria-label="Monthly budget for real money"><option value="">No budget</option>${MONEY_AMOUNTS_WEB.filter(a => a * 100 <= M.max).map(a => `<option value="${a * 100}"${M.budget === a * 100 ? ' selected' : ''}>${esc(moneyFmtWeb(a * 100, cur))}</option>`).join('')}</select>` +
+    ` <select data-money="currency" aria-label="Currency of the budget">${MONEY_CURRENCIES.map(c => `<option${c === cur ? ' selected' : ''}>${c}</option>`).join('')}</select>` +
+    (M.budget !== null ? `<div class="muted">Spent this month: <b>${esc(moneyFmtWeb(M.spent, cur))}</b>. Left this month: <b>${esc(moneyFmtWeb(M.left, cur))}</b>.</div>` : '<div class="muted">Real-money purchases stay off until a budget is set.</div>') + '</div>';
+}
+function moneyFewerCtl() {
+  const M = moneyWeb;
+  if (!M) return '';
+  if (M.budget === null) return '<span class="muted">Set a budget first.</span>';
+  return `<select data-money="fewer" aria-label="Fewer requests within my budget"><option value="false"${!M.fewer ? ' selected' : ''}>Off</option><option value="true"${M.fewer ? ' selected' : ''}>On</option></select>`;
+}
+const MONEY_BACK_WEB = 'drenerics.moneyBackWeb';
+// Saves a budget change; a raise first asks for the new sign-in (moneySignIn), which comes back here
+async function moneyChange(ch, signedNow) {
+  const M = moneyWeb || {};
+  const up = ('money_budget' in ch && ch.money_budget !== null && (M.budget === null || M.budget === undefined || ch.money_budget > M.budget || (ch.money_currency && ch.money_currency !== M.currency))) || (ch.money_fewer === true && !M.fewer);
+  if (up && !signedNow) return moneySignIn(ch);
+  if ('money_budget' in ch && ch.money_budget !== null) { ch.money_currency = ch.money_currency || M.currency || 'CAD'; try { ch.money_tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) {} }
+  const P = parentState, row = { user_id: P.uid, ...ch, changed_from: 'website', changed_device: portalDevice(), updated_at: new Date().toISOString() };
+  const { error } = await sb.from('parent_settings').upsert(row);
+  const msg = $('limitsMsg');
+  if (error) { portalRec('nosave', 'limits'); if (msg) msg.textContent = /money_signin/.test(error.message) ? 'Please sign in again to raise the budget.' : /money_budget_max/.test(error.message) ? 'That is more than the highest budget allowed.' : 'Not saved. Please try again.'; }
+  else { moneyRec('money_budget_set'); if (msg) msg.textContent = 'Saved.'; }
+  await moneyLoad(); renderPortal();
+}
+const moneyRec = what => { try { sb.from('game_events').insert({ kind: 'grownup_gate', version: 'web', detail: what }).then(() => {}, () => {}); } catch (e) {} };
+// The new sign-in for the money level: Google (this page reloads; the change waits in this tab) or a code by email (here)
+let moneyPend = null;
+async function moneySignIn(ch) {
+  const { data: token, error } = await sb.rpc('money_step_begin');
+  if (error || !token) { $('limitsMsg').textContent = 'Connect to the internet to sign in.'; return; }
+  moneyPend = { token, ch };
+  moneyRec('money_signin_asked');
+  const P = parentState;
+  $('limitsMsg').innerHTML = `<div class="card"><b>Spending real money needs a new sign-in each time.</b><div class="muted">Sign in again to go on.</div>` +
+    `<div class="row" style="margin-top:8px"><button class="secondary" data-money="google">Continue with Google</button><button class="secondary" data-money="email">Email me a code</button><button class="secondary" data-money="cancel">Not now</button></div>` +
+    `<div class="row hide" id="moneyCodeRow" style="margin-top:8px"><input id="moneyCode" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="max-width:160px"><button data-money="verify">Sign in</button></div><div id="moneyMsg" class="muted"></div></div>`;
+  if (!P.email) $('limitsBody').querySelector('[data-money="email"]')?.classList.add('hide');
+}
+async function moneyFinish() {
+  const p = moneyPend; moneyPend = null;
+  if (!p) return;
+  const { data } = await sb.rpc('money_step_finish', { p_token: p.token });
+  if (data === 'ok') { moneyRec('money_passed'); return moneyChange(p.ch, true); }
+  $('limitsMsg').textContent = data === 'old' ? 'That sign-in was made before. Please sign in again.' : 'Not saved. Please try again.';
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-money]');
+  if (!t || t.tagName === 'SELECT') return;
+  const a = t.dataset.money;
+  if (a === 'cancel') { moneyPend = null; $('limitsMsg').textContent = ''; return; }
+  if (a === 'google' && moneyPend) {
+    try { sessionStorage.setItem(MONEY_BACK_WEB, JSON.stringify({ ...moneyPend, at: Date.now() })); } catch (e) {}
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/parents#limits' } });
+    if (error) $('moneyMsg').textContent = 'Google sign-in is not available right now. Use Email me a code.';
+    return;
+  }
+  if (a === 'email' && moneyPend) {
+    const { error } = await sb.auth.signInWithOtp({ email: parentState.email, options: { shouldCreateUser: false } });
+    $('moneyMsg').textContent = error ? 'Not sent. Please try again in a minute.' : 'We emailed a code to your sign-in address.';
+    if (!error) $('moneyCodeRow').classList.remove('hide');
+    return;
+  }
+  if (a === 'verify' && moneyPend) {
+    const { error } = await sb.auth.verifyOtp({ email: parentState.email, token: $('moneyCode').value.trim(), type: 'email' });
+    if (error) { $('moneyMsg').textContent = 'That code does not work. Check it and try again.'; return; }
+    return moneyFinish();
+  }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.money) return;
+  if (el.dataset.money === 'amount') moneyChange({ money_budget: el.value ? Number(el.value) : null });
+  if (el.dataset.money === 'currency' && moneyWeb && moneyWeb.budget !== null) moneyChange({ money_budget: moneyWeb.budget, money_currency: el.value });
+  if (el.dataset.money === 'fewer') moneyChange({ money_fewer: el.value === 'true' });
+});
+// after Google's page: the change that asked for the sign-in is finished here
+async function moneyBackWeb() {
+  let m = null;
+  try { m = JSON.parse(sessionStorage.getItem(MONEY_BACK_WEB) || 'null'); sessionStorage.removeItem(MONEY_BACK_WEB); } catch (e) {}
+  if (!m || !m.token || !(Date.now() - m.at < 30 * 60e3)) return;
+  moneyPend = { token: m.token, ch: m.ch };
+  showPart('limits');
+  await moneyFinish();
+}
+// ---- Reset a game's grown-up PIN (0.6.156, SPEC-079 part D) ----
+// The grown-up types the reset code shown on the game's Forgot the PIN? card and gets an unlock code to type in the game.
+// Only for a device where this grown-up's account signed in before (the database checks it: pin_portal_unlock).
+document.addEventListener('click', async e => {
+  if (!e.target || e.target.id !== 'pinPortalMake') return;
+  const code = $('pinPortalCode').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  $('pinPortalOut').textContent = ''; $('pinPortalMsg').textContent = '';
+  if (!/^[A-Z0-9]{8}$/.test(code)) { $('pinPortalMsg').textContent = 'A reset code has 8 letters and numbers.'; return; }
+  const { data, error } = await sb.rpc('pin_portal_unlock', { p_reset: code });
+  if (error || !data || data === 'sign_in') { $('pinPortalMsg').textContent = 'Please sign in again to do this.'; return; }
+  if (data === 'not_linked') { $('pinPortalMsg').textContent = 'This game is not connected to your account yet. Sign in on the game once, or write to support.'; return; }
+  moneyRec('reset_portal_made');
+  $('pinPortalOut').textContent = data;
+  $('pinPortalMsg').textContent = 'Type this unlock code on the game\'s Forgot the PIN? card, then choose a new PIN. It works once.';
+  $('pinPortalCode').value = '';
+});
 async function portalStart() {
   try { PORTAL = await (await fetch('/data/portal.json', { cache: 'no-cache' })).json(); } catch (e) { portalRec('fail', 'all'); }
   try {
@@ -1468,6 +1602,7 @@ async function portalStart() {
     for (const r of data || []) { if (r.key === 'portal_lines' && r.value >= 2 && r.value <= 20) PORTAL_CFG.lines = r.value; if (r.key === 'portal_days' && r.value >= 30 && r.value <= 365) PORTAL_CFG.days = r.value; }
   } catch (e) {}
   actShown = PORTAL_CFG.lines;
+  await moneyLoad();   // SPEC-079
 }
 // ---- end of the parent portal ----
 // ---- Sign-in with a second step (0.6.150, SPEC-068) ----
@@ -1990,6 +2125,7 @@ document.addEventListener('click', async e => {
     <b>PIN reset (owner only)</b>
     <div class="muted">A grown-up who forgot the game's grown-up PIN emails a reset code (8 letters and numbers) to support@send.dreneric.com. Type it here to get the unlock code to send back. An unlock code works once, for that reset code only, for the days set under "Grown-up PIN" in Market prices. Answer every request; ask nothing back. Do not keep the grown-up's email address anywhere else. Every unlock code made here is listed below with when it was made and whether it was used (never the codes).</div>
     <div class="row" style="margin-top:8px"><input id="pinResetCode" placeholder="Reset code" maxlength="12" autocomplete="off" style="max-width:180px;text-transform:uppercase;font-family:ui-monospace,monospace"><button id="pinResetMake">Make the unlock code</button></div>
+    <div id="pinResetLinked" style="margin-top:8px"></div>
     <div id="pinResetOut" style="margin-top:8px;font-size:22px;font-weight:700;font-family:ui-monospace,monospace"></div>
     <div id="pinResetMsg" class="muted"></div>
     <div id="pinResetList" class="muted" style="margin-top:8px"></div>

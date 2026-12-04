@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.155 (3D)</title>
+<title>Adventurers of Drenerics v0.6.156 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4711,6 +4711,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.156', title: 'A real grown-up check', items: [
+    'Grown-ups: setting the PIN now starts with a quick grown-up check, and anything with real money will need you to sign in.',
+    'Grown-ups: set a monthly budget for real money in For grown-ups, Limits and safety. Forgot the PIN? Sign in, get a code by email, or reset it in the parent portal.',
+  ] },
   { v: '0.6.155', title: 'Easier to read', items: [
     'The Fireball card on "Magic unlocked!" was very faint. Its words are now dark brown on a light button.',
     'Some buttons and titles were a little pale. Their colours are a bit darker now, so every word is easy to read.',
@@ -5416,7 +5420,7 @@ function logOff() {
 // Esc and the Android Back button: close an open panel first; with nothing open, ask whether to quit
 function backAction() {
   if (rateHooks.cardOpen()) { rateHooks.answer('later'); return; }   // the rating card (SPEC-058): Back and Esc mean Remind me later
-  if (gate) { if (gate.mode === 'forgot' && gateHas()) { gate.mode = 'pad'; gate.msg = ''; gateDraw(); } else gateHooks.close(); return; }   // the PIN card (SPEC-061): back to the game
+  if (gate) { gateBack(); return; }   // the PIN card (SPEC-061; 0.6.156: back to where the grown-up came from)
   if (togetherCardOpen) return;   // the joining card (0.6.90) closes with OK only
   if (reportOpen) { openReport(false); return; }   // the report panel (0.6.91)
   if (bookOpen) { setBookOpen(false); return; }   // the tree book (0.6.135, SPEC-065)
@@ -13038,7 +13042,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.155';
+const VERSION = '0.6.156';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13317,6 +13321,11 @@ const MARKET_SETTINGS = [
   ['sky_records', 'sky', 0, 0, 1],
   // 0.6.146 (SPEC-061): the grown-up PIN. Its length, wrong tries before a rest, minutes of rest, days an unlock code works
   ['gate_len', 'grownup', 4, 4, 6], ['gate_tries', 'grownup', 5, 3, 20], ['gate_rest', 'grownup', 5, 1, 60], ['gate_days', 'grownup', 7, 1, 30],
+  // 0.6.156 (SPEC-079 v4): the number-words check (how many numbers, lowest, highest, wrong tries before a rest, minutes of
+  // rest), the money level's sign-in freshness (0: every time), the highest monthly budget a grown-up can set (in the
+  // budget's currency, whole units), the emailed code's minutes and emails a device an hour
+  ['gate_words', 'grownup', 3, 2, 5], ['gate_word_lo', 'grownup', 11, 1, 98], ['gate_word_hi', 'grownup', 99, 12, 999], ['gate_words_tries', 'grownup', 3, 1, 10], ['gate_words_rest', 'grownup', 5, 1, 60],
+  ['gate_money_fresh', 'grownup', 0, 0, 60], ['gate_budget_max', 'grownup', 200, 5, 10000], ['gate_email_min', 'grownup', 15, 5, 60], ['gate_email_hour', 'grownup', 3, 1, 10],
   // 0.6.148 (SPEC-067): the parent portal. Minutes before For grown-ups closes by itself, lines shown before Show more, days the change history is kept
   ['portal_idle', 'portal', 2, 1, 10], ['portal_lines', 'portal', 4, 2, 20], ['portal_days', 'portal', 90, 30, 365],
   // 0.6.150 (SPEC-068): sign-in on the website (the game keeps them only so both lists stay the same): days a device is trusted,
@@ -13324,7 +13333,7 @@ const MARKET_SETTINGS = [
   ['signin_trust', 'signin', 30, 1, 90], ['signin_tries', 'signin', 5, 3, 20], ['signin_rest', 'signin', 15, 5, 120], ['signin_code_min', 'signin', 10, 5, 30], ['signin_backup', 'signin', 10, 5, 20], ['signin_days', 'signin', 90, 30, 365],
 ];
 const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
-const GATE = { len: 4, tries: 5, rest: 5, days: 7 };
+const GATE = { len: 4, tries: 5, rest: 5, days: 7, words: 3, wordLo: 11, wordHi: 99, wordsTries: 3, wordsRest: 5, fresh: 0, budgetMax: 200, emailMin: 15, emailHour: 3 };
 const PORTAL_NUM = { idle: 2, lines: 4, days: 90 };
 const SIGNIN_NUM = { trust: 30, tries: 5, rest: 15, code: 10, backup: 10, days: 90 };   // sign-in on the website (SPEC-068): read by the database, kept here so the lists match   // the parent portal (SPEC-067): idle minutes, lines before Show more, days of history   // the grown-up check (SPEC-061): PIN length, wrong tries, minutes of rest, days an unlock code works
 let STORY_ON = true;   // off: no welcome, no story, no start-menu offer and no arrival cards (the hero maker lines still show)
@@ -13366,6 +13375,8 @@ function applyMarket(v) {
   SIGNIN_NUM.trust = v.signin_trust; SIGNIN_NUM.tries = v.signin_tries; SIGNIN_NUM.rest = v.signin_rest; SIGNIN_NUM.code = v.signin_code_min; SIGNIN_NUM.backup = v.signin_backup; SIGNIN_NUM.days = v.signin_days;   // SPEC-068 (website only)
   PORTAL_NUM.idle = v.portal_idle; PORTAL_NUM.lines = v.portal_lines; PORTAL_NUM.days = v.portal_days;   // SPEC-067
   GATE.len = v.gate_len; GATE.tries = v.gate_tries; GATE.rest = v.gate_rest; GATE.days = v.gate_days;   // SPEC-061
+  Object.assign(GATE, { words: v.gate_words, wordLo: Math.min(v.gate_word_lo, v.gate_word_hi - 1), wordHi: Math.max(v.gate_word_hi, v.gate_word_lo + 1), wordsTries: v.gate_words_tries, wordsRest: v.gate_words_rest,
+    fresh: v.gate_money_fresh, budgetMax: v.gate_budget_max, emailMin: v.gate_email_min, emailHour: v.gate_email_hour });   // 0.6.156 (SPEC-079)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
 // The Badges card (SPEC-070): thresholds that do not go up one after another are not used (the starting ones are)
@@ -13397,6 +13408,7 @@ const ownerFirst = new Promise(ok => setTimeout(() => {
 setInterval(loadMarket, 5 * 60e3);
 let cloudSaveForUpdate = async () => true;   // set by the cloud save below (0.6.80)
 const togetherHooks = { render: () => {}, signIn: () => {} };   // set by the parent area below (0.6.90)
+const moneyHooks = { resume: () => {}, render: () => {} };   // set by the parent area below (0.6.156, SPEC-079): a money step finished after a browser sign-in goes on
 // Reports sent from this game (0.6.91, SPEC-038): kept on this device only
 function renderReportsSent() {
   const list = reportList();
@@ -13472,17 +13484,31 @@ const rateHooks = { cardOpen: () => false, answer: () => {}, tap: async () => fa
 // ---- end of rate the game ----
 
 // ---- Grown-up check (0.6.146, SPEC-061) ----
-// The one grown-up check of the whole game: grownupCheck(why) shows the PIN pad and answers true when the right PIN was
-// typed (or a new one chosen). The parent area uses it now; purchases, the Official Store and any later grown-up-only step
+// The one grown-up check of the whole game: grownupCheck(why, level) shows the PIN pad and answers true when the right PIN
+// was typed (or a new one chosen). The parent area uses it now; purchases, the Official Store and any later grown-up-only step
 // call the same part, never one of their own. The PIN is kept on this device only, as a salted hash that cannot be read
 // back (PBKDF2), never in the saved game, the cloud save or any record. Delete my data removes it (localStorage.clear).
 // A forgotten PIN: a reset code (random, says nothing about the device or the player) is emailed to support; the owner's
 // admin card makes an unlock code for it (database function pin_unlock_make, migration 0036); the game checks it with
 // pin_unlock_check, which works once, for that reset code only, within the owner's days. A grown-up who signed in with
 // Google on this device before can sign in with the same account instead. Records: grownup_gate, the outcome only.
+// 0.6.156 (SPEC-079 v4, migration 0040): a real grown-up check before the PIN, and a stronger check for money.
+// - The first PIN is set only after the number-words check (three numbers written in words, typed as digits; made on this
+//   device, new each time, never shown as digits). On a device where a grown-up signed in before, the words are not shown:
+//   only that account, signing in, can set the PIN. A PIN set before 0.6.156 asks the words once, after the PIN.
+// - Two levels: 'grownup' (the PIN) and 'money' (the PIN, then the grown-up signs in again, every time; the server reads
+//   the new sign-in's time from the signed sign-in token, money_step_finish). With Fewer requests within my budget on, a
+//   purchase inside the month's budget needs the PIN only (money_step_pin). Fingerprint or face never counts for money.
+// - Forgot the PIN? starts with the words check, then: sign in on the device, Email me a code (server function grownup-pin,
+//   to the device's grown-up sign-in address), or the reset code typed in the parent portal's "Reset a game's grown-up PIN".
+//   On a device where no grown-up ever signed in, the support reset code works as before.
+// - This device's random code (kidsgame.pinDevice) is linked to the grown-up who signs in behind the PIN (pin_device_link);
+//   it says nothing about the child. The number words, the PIN and every code are never in a record.
 const GATE_KEY = 'kidsgame.pin', GATE_TRY_KEY = 'kidsgame.pinTries', GATE_RESET_KEY = 'kidsgame.pinResets', GATE_GOOGLE_KEY = 'kidsgame.pinGoogle';
+const GATE_DEVICE_KEY = 'kidsgame.pinDevice', GATE_WORDS_KEY = 'kidsgame.pinWords', GATE_WTRY_KEY = 'kidsgame.pinWordTries';   // 0.6.156 (SPEC-079)
 const GATE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0, O, 1, I: easy to read and type
 const SUPPORT_EMAIL = 'support@send.dreneric.com';
+const PORTAL_ADDRESS = 'dreneric.com/parents';
 const GATE_TEXT = {
   setTitle: 'Choose a grown-up PIN', setLine: n => `This part is for grown-ups. Choose a ${gateDigits(n)} PIN.`, again: 'Type it again.',
   note: 'Write it down. If you forget it, we can help you choose a new one.', notSame: 'The two PINs are not the same. Try again.',
@@ -13494,19 +13520,58 @@ const GATE_TEXT = {
   unlockNo: 'That unlock code does not work. Check it and try again.', unlockUsed: 'That unlock code was used already. Email us the new reset code.',
   unlockOld: 'That unlock code is too old. Email us the new reset code.', orGoogle: 'Signed in with Google on this device before? Sign in again to choose a new PIN.',
   google: 'Sign in with Google', googleOther: 'That is not the Google account used on this device before.', changed: 'The PIN is changed.',
+  // 0.6.156 (SPEC-079 v4): the number-words check, the money level and the three ways back in
+  wordsLine: 'Type these numbers to show you are a grown-up.', wordsWrong: 'Not quite. Here are new numbers.', wordsRest: 'Please try again a little later.',
+  signinSet: 'Sign in to choose the grown-up PIN.', signIn: 'Sign in', notNow: 'Not now',
+  moneyFirst: 'Spending real money needs a grown-up\'s account. Sign in to go on.', moneyAgain: 'Spending real money needs a new sign-in each time. Sign in to go on.',
+  moneyOld: 'That sign-in was made before. Please sign in again.', connect: 'Connect to the internet to sign in.',
+  overBudget: 'This would go past this month\'s budget. A grown-up can change the budget in the parent portal.',
+  noBudget: 'Set a monthly budget for real money in the parent portal first.',
+  signinNew: 'Sign in to choose a new PIN.', emailMe: 'Email me a code', emailSent: to => `We emailed a code to ${to}. It works for ${GATE.emailMin} minutes.`,
+  emailLimit: 'We have sent a few codes already. Please try again a little later.', emailNone: 'This game is not connected to a grown-up\'s account yet.',
+  emailLabel: 'Code from the email', useEmail: 'Use the code', emailNo: 'That code does not work. Check it and try again.',
+  emailOld: 'That code is too old or was used. Tap Email me a code for a new one.', offlineEmail: 'Connect to the internet to use a code.',
+  portalLine: `Or use the parent portal at ${PORTAL_ADDRESS}: Account, Reset a game's grown-up PIN. Type this reset code there:`,
+  portalAfter: 'You get an unlock code to type below.', supportLinked: `Or email the reset code to ${SUPPORT_EMAIL} from your sign-in email address.`,
+  tip: 'Tip: sign in once as a grown-up, so next time you can reset the PIN yourself.',
 };
 function gateDigits(n) { return ({ 4: 'four-digit', 5: 'five-digit', 6: 'six-digit' })[n] || n + '-digit'; }
 // A reset code: 8 letters and numbers, new each time. rand(n) gives n random bytes.
 function gateCodeMake(rand) { return Array.from(rand(8), b => GATE_ABC[b % GATE_ABC.length]).join(''); }
 const gateCodeClean = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 // Wrong tries: after GATE.tries wrong the pad rests GATE.rest minutes. st = { w, until }; ok = the PIN was right.
-function gateTry(st, now, ok) {
+function gateTry(st, now, ok, tries = GATE.tries, rest = GATE.rest) {
   st = { w: (st && st.w) || 0, until: (st && st.until) || 0 };
   if (st.until > now) return { st, res: 'rest' };
   if (ok) return { st: { w: 0, until: 0 }, res: 'ok' };
   const w = st.w + 1;
-  return w >= GATE.tries ? { st: { w: 0, until: now + GATE.rest * 60e3 }, res: 'rested' } : { st: { w, until: 0 }, res: 'wrong' };
+  return w >= tries ? { st: { w: 0, until: now + rest * 60e3 }, res: 'rested' } : { st: { w, until: 0 }, res: 'wrong' };
 }
+// ---- Number words (0.6.156, SPEC-079 part A) ----
+// A number from 0 to 999 in words, the way a grown-up reads it: 47 is "forty-seven", 118 "one hundred eighteen"
+const GATE_ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const GATE_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function gateNumWord(n) {
+  n = Math.floor(Math.abs(n)) % 1000;
+  if (n < 20) return GATE_ONES[n];
+  if (n < 100) return GATE_TENS[Math.floor(n / 10)] + (n % 10 ? '-' + GATE_ONES[n % 10] : '');
+  return GATE_ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + gateNumWord(n % 100) : '');
+}
+// GATE.words numbers from GATE.wordLo to GATE.wordHi, picked at random (rand(n) gives n random bytes), no two the same
+// when there is room. answer: the digits typed one after another (47, 18, 92 is 471892).
+function gateWordsMake(rand, count = GATE.words, lo = GATE.wordLo, hi = GATE.wordHi) {
+  const span = Math.max(1, hi - lo + 1), nums = [];
+  const bytes = rand(count * 8);
+  for (let j = 0; nums.length < count && j < bytes.length - 1; j += 2) {
+    const n = lo + ((bytes[j] << 8) + bytes[j + 1]) % span;
+    if (!nums.includes(n) || span < count) nums.push(n);
+  }
+  while (nums.length < count) nums.push(lo + nums.length % span);
+  return { nums, words: nums.map(gateNumWord), answer: nums.join('') };
+}
+const gateWordsDone = () => !!gateRead(GATE_WORDS_KEY);
+const gateWordsMark = () => gateWrite(GATE_WORDS_KEY, 1);
+// ---- The PIN on the device ----
 const gateHex = buf => Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
 async function gateHash(pin, salt) {
   const s = crypto.subtle, key = await s.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
@@ -13520,6 +13585,7 @@ async function gateSet(pin) {
   const salt = gateHex(crypto.getRandomValues(new Uint8Array(16)));
   gateWrite(GATE_KEY, { s: salt, h: await gateHash(pin, salt), n: String(pin).length });
   gateWrite(GATE_TRY_KEY, { w: 0, until: 0 });
+  gateWordsMark();   // 0.6.156: a PIN chosen now came after the words check or a grown-up's sign-in
 }
 // 'ok', 'wrong', 'rested' (this try started the rest) or 'rest' (still resting: the PIN is not even checked)
 async function gateCheck(pin) {
@@ -13530,7 +13596,23 @@ async function gateCheck(pin) {
   gateWrite(GATE_TRY_KEY, r.st);
   return r.res;
 }
+// The words check's tries: 'ok', 'wrong', 'rested' or 'rest' (GATE.wordsTries wrong, then GATE.wordsRest minutes)
+function gateWordsTry(typed, answer) {
+  const r = gateTry(gateRead(GATE_WTRY_KEY), Date.now(), String(typed) === String(answer), GATE.wordsTries, GATE.wordsRest);
+  gateWrite(GATE_WTRY_KEY, r.st);
+  return r.res;
+}
+const gateWordsResting = () => (gateRead(GATE_WTRY_KEY) || {}).until > Date.now();
 const gateLen = () => { const p = gateRead(GATE_KEY); return (p && p.n) || GATE.len; };
+// This device's random code (64 hex characters), made once. It is linked on the server to the grown-up who signs in
+// behind the PIN, so Email me a code and the portal's reset know which grown-up's device this is.
+function gateDevice() {
+  let d = gateRead(GATE_DEVICE_KEY);
+  if (typeof d !== 'string' || !/^[0-9a-f]{64}$/.test(d)) { d = gateHex(crypto.getRandomValues(new Uint8Array(32))); gateWrite(GATE_DEVICE_KEY, d); }
+  return d;
+}
+// A grown-up has signed in behind the PIN on this device before (the scrambled account number is kept here)
+const gateLinked = () => !!gateRead(GATE_GOOGLE_KEY);
 // Reset codes shown on this device, kept GATE.days so an unlock code that comes back days later still matches one
 function gateResetNew() {
   const code = gateCodeMake(n => crypto.getRandomValues(new Uint8Array(n))), now = Date.now();
@@ -13539,21 +13621,40 @@ function gateResetNew() {
   return code;
 }
 const gateResets = () => (gateRead(GATE_RESET_KEY) || []).filter(r => r && r.code && Date.now() - r.at < GATE.days * 864e5).map(r => r.code);
-// The server's answer: 'ok', 'no', 'used', 'old', or 'offline' when it cannot be reached
+const gateRpc = async (fn, body) => {
+  const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('rpc ' + r.status);
+  return r.json();
+};
+// The server's answer: 'ok' (with who made the unlock code: 'owner' or 'portal'), 'no', 'used', 'old', or 'offline'
 async function gateUnlockAsk(unlock) {
   if (navigator.onLine === false) return 'offline';
   try {
-    const r = await fetch(SB_URL + '/rest/v1/rpc/pin_unlock_check', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_resets: gateResets(), p_unlock: gateCodeClean(unlock) }) });
-    if (!r.ok) return 'offline';
-    const a = await r.json();
-    return ['ok', 'no', 'used', 'old'].includes(a) ? a : 'no';
+    const a = await gateRpc('pin_unlock_check_by', { p_resets: gateResets(), p_unlock: gateCodeClean(unlock) });
+    return ['ok:owner', 'ok:portal', 'no', 'used', 'old'].includes(a) ? a : 'no';
   } catch (e) { return 'offline'; }
 }
-// The one record of the grown-up check: its outcome only (pin set, opened, wrong, rested, reset by support, reset by sign-in)
+// The reset code shown on the card is noted on the server with this device, so the portal can match it (and the owner's
+// card can show whether this device has a grown-up account: one yes or no)
+async function gateResetNote(code) { try { if (navigator.onLine !== false) await gateRpc('pin_reset_note', { p_device: gateDevice(), p_reset: code }); } catch (e) {} }
+// Email me a code: the server function sends it to the device's grown-up sign-in address. { ok, to } or { error }
+async function gateEmailAsk() {
+  if (navigator.onLine === false) return { error: 'offline' };
+  try {
+    const r = await fetch(SB_URL + '/functions/v1/grownup-pin', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'email', device: gateDevice() }) });
+    const j = await r.json().catch(() => ({}));
+    return j && j.ok ? { ok: true, to: String(j.to || '') } : { error: (j && j.error) || 'mail' };
+  } catch (e) { return { error: 'offline' }; }
+}
+async function gateEmailCheck(code) {
+  if (navigator.onLine === false) return 'offline';
+  try { const a = await gateRpc('pin_email_check', { p_device: gateDevice(), p_code: String(code || '').replace(/\D/g, '') }); return ['ok', 'no', 'used', 'old'].includes(a) ? a : 'no'; }
+  catch (e) { return 'offline'; }
+}
+// The one record of the grown-up check: its outcome only (never the numbers, the PIN or a code)
 const gateRecs = [];
 function gateRec(what) { gateRecs.push(what); if (gateRecs.length > 50) gateRecs.shift(); logEvent('grownup_gate', what); }
-const gateHooks = { google: null, open: false, close: () => {}, pinTried: false };   // pinTried: a sign-in asked for by the Forgot the PIN? card   // google: set by the parent area (sign-in lives there)
+const gateHooks = { google: null, open: false, close: () => {}, pinTried: false, money: null, signedIn: () => false };   // pinTried: a sign-in asked for by the Forgot the PIN? card   // google: set by the parent area (sign-in lives there)   // money: starts the new sign-in for the money level (0.6.156)
 const parentHooks = { open: () => {}, isOpen: () => false, close: () => {}, tile: () => {}, tiles: () => [], screen: () => null, idleNow: () => {} };   // set by the parent area below
 // ---- The PIN pad on screen ----
 const gateEl = document.createElement('div');
@@ -13561,15 +13662,24 @@ gateEl.id = 'gateCard';
 gateEl.setAttribute('role', 'dialog');
 gateEl.style.cssText = 'position:fixed;inset:0;background:rgba(30,18,8,.6);display:none;align-items:center;justify-content:center;z-index:60;font-family:system-ui,sans-serif';
 document.body.append(gateEl);
-let gate = null;   // { mode: 'set' | 'pad' | 'old' | 'forgot', why, entry, first, msg, reset, done(ok) }
-function grownupCheck(why = 'parent') {
+let gate = null;   // { mode: 'set' | 'pad' | 'old' | 'forgot' | 'words' | 'signinset' | 'money' | 'email', why, level, entry, first, msg, reset, done(ok) }
+let gateMoneyLast = null;   // the money step just passed: { token, how } for the purchase that asked (SPEC-082 reads it)
+const gateNew = (o, why = 'parent', level = 'grownup') => { let done; const promise = new Promise(r => { done = r; }); gate = { why, level, entry: '', first: '', msg: '', promise, done, ...o }; gateHooks.open = true; return gate; };
+// level 'grownup' (the PIN) or 'money' (the PIN, then a new sign-in). opts.pinDone: the PIN was typed just now to open the
+// parent area, so the money level goes straight to the sign-in. opts.cents: the purchase's price, for Fewer requests.
+function grownupCheck(why = 'parent', level = 'grownup', opts = {}) {
   if (gate) return gate.promise;
-  let done;
-  const promise = new Promise(r => { done = r; });
-  gate = { mode: gateHas() ? 'pad' : 'set', why, entry: '', first: '', msg: '', promise, done };
-  gateHooks.open = true;
+  const g = gateNew({}, why, level === 'money' ? 'money' : 'grownup');
+  g.cents = Number.isFinite(opts.cents) ? opts.cents : null;
+  if (g.level === 'money' && opts.pinDone && gateHas()) { gateMoneyStart(g); return g.promise; }
+  if (gateHas()) g.mode = 'pad';
+  else if (gateLinked() && gateHooks.google) g.mode = 'signinset';   // a grown-up signed in here before: only that account sets the PIN
+  else gateWordsShow(g, 'set');
   gateDraw();
-  return promise;
+  return g.promise;
+}
+function gateWordsShow(g, next) {
+  Object.assign(g, { mode: 'words', next, entry: '', words: gateWordsMake(n => crypto.getRandomValues(new Uint8Array(n))) });
 }
 function gateEnd(ok) {
   if (!gate) return;
@@ -13579,58 +13689,131 @@ function gateEnd(ok) {
   g.done(!!ok);
 }
 gateHooks.close = () => gateEnd(false);
+// The grown-up level passed: open, or go on to the money level
+function gatePassed(g) {
+  if (g.level === 'money') return gateMoneyStart(g);
+  gateEnd(true);
+}
+// ---- The money level (0.6.156, SPEC-079 part C) ----
+async function gateMoneyStart(g) {
+  g.mode = 'money'; g.entry = ''; g.msg = '';
+  gateDraw();
+  if (navigator.onLine === false) { g.msg = GATE_TEXT.connect; return gateDraw(); }
+  // Fewer requests within my budget: a purchase inside the budget needs the PIN only (the server decides)
+  if (g.cents !== null && gateHooks.signedIn()) {
+    try {
+      const token = await gateHooks.rpc('money_step_begin', {});
+      const a = await gateHooks.rpc('money_step_pin', { p_token: token, p_cents: g.cents });
+      if (gate !== g) return;
+      if (a === 'ok') { gateMoneyLast = { token, how: 'pin' }; gateRec('money_pin_only'); return gateEnd(true); }
+      if (a === 'over') { gateRec('money_budget_blocked'); g.msg = GATE_TEXT.overBudget; g.blocked = true; return gateDraw(); }
+      if (a === 'no_budget') { g.msg = GATE_TEXT.noBudget; g.blocked = true; return gateDraw(); }
+    } catch (e) {}
+  }
+  gateRec('money_signin_asked');
+}
+async function gateMoneySignIn(g) {
+  if (navigator.onLine === false || !gateHooks.money) { g.msg = GATE_TEXT.connect; return gateDraw(); }
+  try { g.token = await (gateHooks.signedIn() ? gateHooks.rpc('money_step_begin', {}) : gateRpc('money_step_begin', {})); } catch (e) { g.msg = GATE_TEXT.connect; return gateDraw(); }
+  gateHooks.money(g.token, g.why);
+}
+// After the new sign-in (in the app at once; in a browser when the game comes back from Google's page)
+async function gateMoneySignedIn(token) {
+  let a = 'no';
+  try { a = await gateHooks.rpc('money_step_finish', { p_token: token }); } catch (e) {}
+  const g = gate && gate.mode === 'money' ? gate : null;
+  if (a === 'ok') { gateMoneyLast = { token, how: 'signin' }; gateRec('money_passed'); if (g) gateEnd(true); return true; }
+  if (g) { g.msg = a === 'old' ? GATE_TEXT.moneyOld : GATE_TEXT.connect; gateDraw(); }
+  return false;
+}
 // Change the PIN, inside the parent area: the old PIN first, then the new one twice
 function gateChange() {
   if (gate) return gate.promise;
-  let done;
-  const promise = new Promise(r => { done = r; });
-  gate = { mode: 'old', why: 'change', entry: '', first: '', msg: '', promise, done };
-  gateHooks.open = true; gateDraw();
-  return promise;
+  const g = gateNew({ mode: 'old' }, 'change');
+  gateDraw();
+  return g.promise;
 }
 // Back on the Forgot the PIN? card with a message (a Google sign-in with another account)
 function gateForgotMsg(msg) {
-  if (!gate) { let done; const promise = new Promise(r => { done = r; }); gate = { why: 'parent', promise, done }; }
+  if (!gate) gateNew({});
   Object.assign(gate, { mode: 'forgot', entry: '', first: '', msg, reset: gate.reset || gateResetNew() });
   gateHooks.open = true; gateDraw();
 }
-// Choose a new PIN after an unlock code or a Google sign-in
+// Choose a new PIN after an unlock code, an emailed code or a sign-in
 function gateChooseNew(how) {
-  if (!gate) { let done; const promise = new Promise(r => { done = r; }); gate = { why: 'parent', promise, done }; }
+  if (!gate) gateNew({});
   Object.assign(gate, { mode: 'set', entry: '', first: '', msg: '', reset: how });
   gateHooks.open = true; gateDraw();
   return gate.promise;
 }
+function gateForgotOpen(g) {
+  Object.assign(g, { mode: 'forgot', reset: gateResetNew(), msg: '', emailTo: '' });
+  gateResetNote(g.reset);
+  if (gateLinked()) gateRec('reset_signin_only');
+  gateDraw();
+}
+// Android Back and Esc: back to where the grown-up came from
+function gateBack() {
+  const g = gate;
+  if (!g) return;
+  if ((g.mode === 'forgot' || g.mode === 'email' || (g.mode === 'words' && g.next === 'forgot')) && gateHas()) { Object.assign(g, { mode: 'pad', msg: '', entry: '' }); return gateDraw(); }
+  if (g.mode === 'email') { g.mode = 'forgot'; g.msg = ''; return gateDraw(); }
+  gateEnd(false);
+}
 const gateBtn = 'min-height:56px;border-radius:999px;font-size:18px;font-weight:800;cursor:pointer;font-family:inherit;padding:8px 18px;';
+const gatePill = (id, text, main) => `<button id="${id}" style="${gateBtn}margin:6px 4px 0;${main ? 'border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)' : 'border:2px solid var(--wb);background:#fff6e6;color:var(--wt)'}">${text}</button>`;
 function gatePadHtml(n) {
   const dots = Array.from({ length: n }, (_, i) => `<span style="display:inline-block;width:18px;height:18px;margin:0 7px;border-radius:50%;border:3px solid var(--wb);background:${i < gate.entry.length ? 'var(--wt)' : 'transparent'}"></span>`).join('');
   const key = k => `<button data-gk="${k}" aria-label="${k === 'del' ? 'Take back a number' : k}" style="${gateBtn}min-height:64px;font-size:26px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${k === 'del' ? '&#9003;' : k}</button>`;
   return `<div aria-label="PIN" style="margin:14px 0 12px">${dots}</div>` +
     `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<span></span>${key(0)}${key('del')}</div>`;
 }
+// How many digits the pad takes in each mode
+const gateNeed = g => g.mode === 'set' ? GATE.len : g.mode === 'words' ? g.words.answer.length : gateLen();
 function gateDraw() {
   if (!gate) return;
-  const T = GATE_TEXT, g = gate, n = g.mode === 'set' ? GATE.len : gateLen();
+  const T = GATE_TEXT, g = gate, n = gateNeed(g);
   const resting = (gateRead(GATE_TRY_KEY) || {}).until > Date.now();
+  const title = t => `<div style="font-size:26px;font-weight:900;color:var(--wh)">${t}</div>`;
   let body = '';
   if (g.mode === 'set') {
-    body = `<div style="font-size:26px;font-weight:900;color:var(--wh)">${T.setTitle}</div>` +
-      `<div style="font-size:18px;margin-top:8px">${g.first ? T.again : T.setLine(n)}</div>` + gatePadHtml(n) +
+    body = title(T.setTitle) + `<div style="font-size:18px;margin-top:8px">${g.first ? T.again : T.setLine(n)}</div>` + gatePadHtml(n) +
       `<div style="font-size:15px;margin-top:12px">${T.note}</div>`;
+  } else if (g.mode === 'words') {
+    // the numbers in words only, never as digits; the typed digits show as dots
+    body = title(T.padTitle) + `<div style="font-size:18px;margin-top:8px">${T.wordsLine}</div>` +
+      (gateWordsResting() ? `<div style="font-size:18px;margin:24px 0">${T.wordsRest}</div>`
+        : `<div id="gateWords" style="font-size:22px;font-weight:800;margin:12px 0 0;line-height:1.4">${g.words.words.map(esc).join(', ')}</div>` + gatePadHtml(n));
+  } else if (g.mode === 'signinset') {
+    body = title(T.padTitle) + `<div style="font-size:18px;margin:12px 0">${T.signinSet}</div>` + gatePill('gateGoogle', T.signIn, true);
+  } else if (g.mode === 'money') {
+    body = title(T.padTitle) + (g.blocked ? '' : `<div style="font-size:18px;margin:12px 0">${gateHooks.signedIn() ? T.moneyAgain : T.moneyFirst}</div>` +
+      gatePill('gateMoneyIn', T.signIn, true)) + gatePill('gateNotNow', T.notNow, false);
   } else if (g.mode === 'pad' || g.mode === 'old') {
-    body = `<div style="font-size:26px;font-weight:900;color:var(--wh)">${T.padTitle}</div>` +
+    body = title(T.padTitle) +
       `<div style="font-size:18px;margin-top:8px">${g.mode === 'old' ? T.oldLine : T.padKid + ' ' + T.padLine}</div>` +
       (resting ? `<div style="font-size:18px;margin:24px 0">${T.rest}</div>` : gatePadHtml(n)) +
       (g.mode === 'pad' ? `<button id="gateForgot" style="${gateBtn}margin-top:12px;border:0;background:transparent;color:var(--wa);text-decoration:underline">${T.forgot}</button>` : '');
+  } else if (g.mode === 'email') {
+    body = title(T.forgotTitle) + `<div style="font-size:16px;margin-top:10px">${esc(T.emailSent(g.emailTo))}</div>` +
+      `<label style="display:block;font-size:15px;margin-top:10px" for="gateEmailCode">${T.emailLabel}</label>` +
+      `<input id="gateEmailCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="font-size:26px;letter-spacing:6px;text-align:center;width:200px;padding:8px;border:2px solid var(--wb);border-radius:12px;background:#fff;color:var(--wt);font-family:ui-monospace,monospace">` +
+      `<div>${gatePill('gateUseEmail', T.useEmail, true)}</div>`;
   } else if (g.mode === 'forgot') {
-    const google = !!gateRead(GATE_GOOGLE_KEY) && gateHooks.google;
-    body = `<div style="font-size:24px;font-weight:900;color:var(--wh)">${T.forgotTitle}</div>` +
-      `<div style="font-size:15px;margin-top:10px">Reset code</div><div id="gateReset" style="font-size:30px;font-weight:900;letter-spacing:4px;font-family:ui-monospace,monospace;user-select:all">${esc(g.reset)}</div>` +
-      `<ol style="text-align:left;font-size:16px;margin:10px auto;max-width:380px;padding-left:22px">${T.steps.map(s => `<li style="margin:4px 0">${esc(s)}</li>`).join('')}</ol>` +
-      `<label style="display:block;font-size:15px;margin-top:6px" for="gateUnlock">${T.unlockLabel}</label>` +
+    const linked = gateLinked(), google = linked && gateHooks.google;
+    const unlock = `<label style="display:block;font-size:15px;margin-top:10px" for="gateUnlock">${T.unlockLabel}</label>` +
       `<input id="gateUnlock" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" style="font-size:24px;letter-spacing:3px;text-align:center;width:220px;padding:8px;border:2px solid var(--wb);border-radius:12px;background:#fff;color:var(--wt);font-family:ui-monospace,monospace;text-transform:uppercase">` +
-      `<div><button id="gateUseUnlock" style="${gateBtn}margin-top:10px;border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)">${T.useUnlock}</button></div>` +
-      (google ? `<div style="font-size:15px;margin-top:14px">${T.orGoogle}</div><button id="gateGoogle" style="${gateBtn}margin-top:6px;border:2px solid var(--wb);background:#fff;color:#222">${T.google}</button>` : '');
+      `<div><button id="gateUseUnlock" style="${gateBtn}margin-top:10px;border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)">${T.useUnlock}</button></div>`;
+    const code = `<div id="gateReset" style="font-size:30px;font-weight:900;letter-spacing:4px;font-family:ui-monospace,monospace;user-select:all">${esc(g.reset)}</div>`;
+    body = `<div style="font-size:24px;font-weight:900;color:var(--wh)">${T.forgotTitle}</div>` + (linked
+      // a grown-up signed in on this device before: sign in, an emailed code, or the parent portal; support only from their own address
+      ? `<div style="font-size:17px;margin-top:10px">${T.signinNew}</div>` + (google ? gatePill('gateGoogle', T.signIn, true) : '') + gatePill('gateEmail', T.emailMe, false) +
+        `<div style="font-size:15px;margin-top:14px">${esc(T.portalLine)}</div>` + code + `<div style="font-size:15px">${T.portalAfter}</div>` + unlock +
+        `<div style="font-size:14px;margin-top:10px">${esc(T.supportLinked)}</div>`
+      // never: the support reset code, as before, with a tip
+      : `<div style="font-size:15px;margin-top:10px">Reset code</div>` + code +
+        `<ol style="text-align:left;font-size:16px;margin:10px auto;max-width:380px;padding-left:22px">${T.steps.map(s => `<li style="margin:4px 0">${esc(s)}</li>`).join('')}</ol>` + unlock +
+        `<div style="font-size:14px;margin-top:10px">${T.tip}</div>`);
   }
   gateEl.innerHTML = `<div class="gatebox" style="background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(60,35,15,.45);padding:20px 18px;width:min(440px,94vw);max-height:94vh;overflow:auto;box-sizing:border-box;text-align:center">` +
     body + `<div id="gateMsg" role="status" style="min-height:24px;font-size:17px;font-weight:700;margin-top:10px;color:var(--wa)">${esc(g.msg)}</div>` +
@@ -13639,8 +13822,9 @@ function gateDraw() {
 }
 async function gateDigit(k) {
   const g = gate;
-  if (!g || g.busy) return;
-  const n = g.mode === 'set' ? GATE.len : gateLen();
+  if (!g || g.busy || !['set', 'pad', 'old', 'words'].includes(g.mode)) return;
+  if (g.mode === 'words' && gateWordsResting()) return;
+  const n = gateNeed(g);
   if (k === 'del') { g.entry = g.entry.slice(0, -1); return gateDraw(); }
   if (g.entry.length >= n) return;
   g.entry += String(k); g.msg = '';
@@ -13648,19 +13832,35 @@ async function gateDigit(k) {
   if (g.entry.length < n) return;
   g.busy = true;
   try {
+    if (g.mode === 'words') {
+      const r = gateWordsTry(g.entry, g.words.answer);
+      g.entry = '';
+      if (r === 'ok') {
+        gateRec('words_passed');
+        if (g.next === 'set') { Object.assign(g, { mode: 'set', first: '', msg: '' }); return; }
+        if (g.next === 'forgot') return gateForgotOpen(g);
+        gateWordsMark(); return gatePassed(g);   // 'open': a PIN from before 0.6.156, asked once after the PIN
+      }
+      gateRec('words_failed');
+      if (r === 'rested') { gateRec('words_rested'); g.msg = ''; return; }
+      g.msg = GATE_TEXT.wordsWrong;
+      g.words = gateWordsMake(n2 => crypto.getRandomValues(new Uint8Array(n2)));
+      return;
+    }
     if (g.mode === 'set') {
       if (!g.first) { g.first = g.entry; g.entry = ''; return; }
       if (g.first !== g.entry) { g.first = ''; g.entry = ''; g.msg = GATE_TEXT.notSame; return; }
       await gateSet(g.entry);
-      gateRec(g.reset === 'support' ? 'reset by support' : g.reset === 'google' ? 'reset by sign-in' : 'pin set');
-      return gateEnd(true);
+      gateRec(g.reset === 'support' ? 'reset by support' : g.reset === 'google' ? 'reset by sign-in' : g.reset === 'email' ? 'reset_email_used' : g.reset === 'portal' ? 'reset_portal_used' : 'pin set');
+      return gatePassed(g);
     }
     const r = await gateCheck(g.entry);
     g.entry = '';
     if (r === 'ok') {
       if (g.mode === 'old') { Object.assign(g, { mode: 'set', first: '', msg: '' }); return; }
       gateRec('opened');
-      return gateEnd(true);
+      if (!gateWordsDone()) { gateWordsShow(g, 'open'); return; }   // part E: once, after the PIN, for a PIN from before
+      return gatePassed(g);
     }
     if (r === 'wrong') { g.msg = GATE_TEXT.wrong; gateRec('wrong'); }
     else if (r === 'rested') { g.msg = ''; gateRec('wrong'); gateRec('rested'); }
@@ -13668,19 +13868,43 @@ async function gateDigit(k) {
 }
 gateEl.addEventListener('click', async e => {
   if (!gate) return;
+  const g = gate;
   const k = e.target.closest('[data-gk]');
   if (k) { sfx('tap'); return gateDigit(k.dataset.gk === 'del' ? 'del' : Number(k.dataset.gk)); }
-  if (e.target.closest('#gateBack')) { sfx('close'); return gate.mode === 'forgot' ? (gate.mode = 'pad', gate.msg = '', gateDraw()) : gateEnd(false); }
-  if (e.target.closest('#gateForgot')) { Object.assign(gate, { mode: 'forgot', reset: gateResetNew(), msg: '' }); return gateDraw(); }
-  if (e.target.closest('#gateGoogle') && gateHooks.google) { gate.msg = ''; return gateHooks.google(); }
+  if (e.target.closest('#gateBack')) { sfx('close'); return gateBack(); }
+  if (e.target.closest('#gateNotNow')) { sfx('close'); return gateEnd(false); }
+  if (e.target.closest('#gateForgot')) { gateWordsShow(g, 'forgot'); return gateDraw(); }   // part D: the words check first
+  if (e.target.closest('#gateGoogle') && gateHooks.google) { g.msg = ''; if (navigator.onLine === false) { g.msg = GATE_TEXT.connect; return gateDraw(); } return gateHooks.google(); }
+  if (e.target.closest('#gateMoneyIn')) { g.msg = ''; return gateMoneySignIn(g); }
+  if (e.target.closest('#gateEmail')) {
+    if (g.busy) return;
+    g.busy = true;
+    const a = await gateEmailAsk();
+    g.busy = false;
+    if (gate !== g) return;
+    if (a.ok) { gateRec('reset_email_sent'); Object.assign(g, { mode: 'email', emailTo: a.to, msg: '' }); return gateDraw(); }
+    g.msg = a.error === 'offline' ? GATE_TEXT.connect : a.error === 'limit' ? GATE_TEXT.emailLimit : a.error === 'none' ? GATE_TEXT.emailNone : GATE_TEXT.emailLimit;
+    return gateDraw();
+  }
+  if (e.target.closest('#gateUseEmail')) {
+    const code = String((document.getElementById('gateEmailCode') || {}).value || '').replace(/\D/g, '');
+    if (code.length !== 6 || g.busy) return;
+    g.busy = true;
+    const a = await gateEmailCheck(code);
+    g.busy = false;
+    if (gate !== g) return;
+    if (a === 'ok') return gateChooseNew('email');
+    g.msg = a === 'offline' ? GATE_TEXT.offlineEmail : a === 'no' ? GATE_TEXT.emailNo : GATE_TEXT.emailOld;
+    return gateDraw();
+  }
   if (e.target.closest('#gateUseUnlock')) {
-    const g = gate, code = gateCodeClean((document.getElementById('gateUnlock') || {}).value);
+    const code = gateCodeClean((document.getElementById('gateUnlock') || {}).value);
     if (!code || g.busy) return;
     g.busy = true;
     const a = await gateUnlockAsk(code);
     g.busy = false;
     if (gate !== g) return;
-    if (a === 'ok') return gateChooseNew('support');
+    if (a === 'ok:owner' || a === 'ok:portal') return gateChooseNew(a === 'ok:portal' ? 'portal' : 'support');
     g.msg = { offline: GATE_TEXT.offline, used: GATE_TEXT.unlockUsed, old: GATE_TEXT.unlockOld }[a] || GATE_TEXT.unlockNo;
     gateDraw();
     const inp = document.getElementById('gateUnlock'); if (inp) inp.value = code;
@@ -13688,7 +13912,7 @@ gateEl.addEventListener('click', async e => {
 });
 // Typing digits on a keyboard works too (a PC); Esc and Back are handled in backAction
 addEventListener('keydown', e => {
-  if (!gate || gate.mode === 'forgot') return;
+  if (!gate || !['set', 'pad', 'old', 'words'].includes(gate.mode)) return;
   if (/^[0-9]$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); gateDigit(Number(e.key)); }
   else if (e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); gateDigit('del'); }
 }, true);
@@ -13724,6 +13948,7 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
     '<div id="heroCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">Gems and spending</div>' +
     '<div id="pGems" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pMoney" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="puCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">What the game shows</div>' +
     '<div id="dragonCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
@@ -13822,7 +14047,7 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); },
-    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount']); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); },
+    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount']); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); },
     learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     account: () => { renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
   };
@@ -13856,6 +14081,66 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
           : `<div style="font-size:13px">${esc((opts.find(o => o[0] === cur) || [0, String(cur)])[1])}. Sign in under Account to change this.</div>`) + '</div>';
     }).join('') + `<div id="${el}Msg" style="font-size:13px"></div>`;
   }
+  // ---- Monthly budget for real money (0.6.156, SPEC-079 part C) ----
+  // Kept and checked on the server (parent_settings.money_budget in cents, money_currency, money_fewer, money_tz). A first
+  // budget, a higher one or Fewer requests turned on is the money level: the PIN (typed to open this area) and a new
+  // sign-in; the database refuses it otherwise. Lowering the budget, No budget and turning the switch off need the PIN only.
+  // Spent and Left this month come from the server (money_status), in the grown-up's own time zone.
+  let moneyNow = null;
+  const MONEY_AMOUNTS = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+  const moneyTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { return null; } };
+  const moneyFmt = (cents, cur) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur || 'CAD' }).format(cents / 100); } catch (e) { return (cur || 'CAD') + ' ' + (cents / 100).toFixed(2); } };
+  async function renderMoney(msg) {
+    const el = document.getElementById('pMoney');
+    if (!el) return;
+    const rB = pRowOf('money_budget') || { name: 'Monthly budget for real money', line: '' }, rF = pRowOf('money_fewer') || { name: 'Fewer requests within my budget', line: '' };
+    const head = `<div style="font-size:15px;font-weight:700">${esc(rB.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(rB.line)}</div>`;
+    if (!pSigned()) { el.innerHTML = head + '<div style="font-size:13px">Sign in under Account to set a budget. Real-money purchases stay off until a budget is set.</div>'; return; }
+    if (navigator.onLine === false) { el.innerHTML = head + '<div style="font-size:13px">Connect to the internet to see this.</div>'; return; }
+    try { moneyNow = await gateHooks.rpc('money_status', {}); } catch (e) { moneyNow = null; }
+    const M = moneyNow;
+    if (!M) { el.innerHTML = head + '<div style="font-size:13px">Not available right now.</div>'; return; }
+    const pill = (attr, v, on, label) => `<button ${attr}='${JSON.stringify(v)}' aria-pressed="${on}" style="${pBtn}border:2px solid var(--wb);background:${on ? '#3b6fd8' : '#fff6e6'};color:${on ? '#fff' : 'var(--wt)'}">${on ? '&#10003; ' : ''}${esc(label)}</button>`;
+    const amounts = MONEY_AMOUNTS.filter(a => a * 100 <= M.max);
+    el.innerHTML = head + `<div style="display:flex;flex-wrap:wrap;gap:6px">${pill('data-pmoney', null, M.budget === null, 'No budget')}${amounts.map(a => pill('data-pmoney', a * 100, M.budget === a * 100, moneyFmt(a * 100, M.currency))).join('')}</div>` +
+      (M.budget !== null ? `<div style="font-size:15px;margin:8px 0">Spent this month: <b>${moneyFmt(M.spent, M.currency)}</b>. Left this month: <b>${moneyFmt(M.left, M.currency)}</b>.</div>` : '<div style="font-size:13px;margin:8px 0">Real-money purchases stay off until a budget is set.</div>') +
+      `<div style="font-size:15px;font-weight:700;margin-top:8px">${esc(rF.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(rF.line)}</div>` +
+      (M.budget === null ? '<div style="font-size:13px">Set a budget first.</div>' : `<div style="display:flex;gap:6px">${pill('data-pfewer', false, !M.fewer, 'Off')}${pill('data-pfewer', true, !!M.fewer, 'On')}</div>`) +
+      `<div style="font-size:12px;opacity:.75;margin-top:6px">Raising the budget or turning this on asks you to sign in again. Every purchase is listed in Activity.</div>` +
+      `<div id="pMoneyMsg" role="status" style="font-size:13px;margin-top:4px">${esc(msg || '')}</div>`;
+  }
+  // a higher budget, a first budget or the switch turned on: the money level first (the PIN was typed to open this area)
+  const moneyUp = (M, ch) => ('money_budget' in ch && ch.money_budget !== null && (!M || M.budget === null || ch.money_budget > M.budget)) || (ch.money_fewer === true && !(M && M.fewer));
+  async function moneySet(ch, checked) {
+    if (!pSigned()) return;
+    if (!checked && moneyUp(moneyNow, ch)) {
+      panel.style.visibility = 'hidden';
+      const ok = await grownupCheck('money:' + JSON.stringify(ch), 'money', { pinDone: true });
+      panel.style.visibility = '';
+      if (!ok) return renderMoney('');
+    }
+    const extra = 'money_budget' in ch && ch.money_budget !== null ? { money_currency: (moneyNow && moneyNow.currency) || 'CAD', money_tz: moneyTz() } : {};
+    const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), ...ch, ...extra, changed_from: 'game', changed_device: pDevice(), updated_at: new Date().toISOString() });
+    if (error) { pRec('nosave', 'limits'); return renderMoney(/money_signin/.test(error.message || '') ? 'Please sign in again to raise the budget.' : /money_budget_max/.test(error.message || '') ? 'That is more than the highest budget allowed.' : 'Not saved. Please try again.'); }
+    if ('money_budget' in ch) gateRec('money_budget_set');
+    renderMoney('Saved.');
+  }
+  // back from Google's page in a browser: the step is finished; the change that asked for it is made now
+  moneyHooks.resume = (why, token) => {
+    if (!String(why || '').startsWith('money:')) return;
+    let ch = null; try { ch = JSON.parse(String(why).slice(6)); } catch (e) {}
+    if (!ch || typeof ch !== 'object') return;
+    const ok = Object.keys(ch).every(k => ['money_budget', 'money_fewer'].includes(k));
+    if (!ok) return;
+    setTimeout(async () => { if (!parentHooks.isOpen()) return; openScreen('limits'); await moneySet(ch, true); }, 300);
+  };
+  moneyHooks.render = renderMoney;
+  document.getElementById('pMoney').addEventListener('click', e => {
+    const b = e.target.closest('[data-pmoney]'), f = e.target.closest('[data-pfewer]');
+    if (b) moneySet({ money_budget: JSON.parse(b.dataset.pmoney) });
+    else if (f) moneySet({ money_fewer: JSON.parse(f.dataset.pfewer) });
+  });
+  // ---- end of monthly budget ----
   // Home: requests waiting, today's gems, the four controls used most, and whether the account is protected
   function renderPHome() {
     const day = torontoDay(trustedNow()), today = gemLog.filter(e => torontoDay(e[0]) === day && !['start', 'earlier', 'admin_fix'].includes(String(e[2]).split(':')[0]));
@@ -14306,11 +14591,13 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
       const { data: signed, error } = await sb.auth.signInWithIdToken({ provider: 'google', token });
       if (error) { setStatus('Could not sign in with Google: ' + error.message); logEvent('signin_app', 'refused'); if (pinAt) { pinAt = 0; gateForgotMsg(GATE_TEXT.googleOther); } return; }
       if (pinAt) { const at = pinAt; pinAt = 0; try { sessionStorage.removeItem(PIN_BACK); } catch (e) {} gateSignedIn(signed && signed.user, at); }   // SPEC-061
+      if (moneyTok) { const t = moneyTok; moneyTok = ''; try { sessionStorage.removeItem(MONEY_BACK); } catch (e) {} gateMoneySignedIn(t); }   // SPEC-079: the money level's new sign-in
       logEvent('signin_app', 'ok');   // the sign-in itself shows through onAuthStateChange, as in a browser
     } catch (e) {
       // closed by the grown-up, no Google account on the phone, or the app is not registered with Google yet
       setStatus('Google sign-in was closed or is not available on this phone.');
       if (pinAt) { pinAt = 0; gateForgotMsg(''); }
+      if (moneyTok) { moneyTok = ''; try { sessionStorage.removeItem(MONEY_BACK); } catch (e) {} if (gate && gate.mode === 'money') { gate.msg = ''; gateDraw(); } }
       logEvent('signin_app', 'closed or failed');
     }
   }
@@ -14345,6 +14632,23 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
   const PIN_BACK = 'drenerics.pinBack';
   let pinAt = 0;   // pinAt: when Sign in with Google was tapped on the Forgot the PIN? card (the shared clock)
   gateHooks.google = () => { gateHooks.pinTried = true; pinAt = trustedNow(); try { sessionStorage.setItem(PIN_BACK, String(pinAt)); } catch (e) {} cloudSignIn('google'); };
+  // ---- The money level's new sign-in (0.6.156, SPEC-079 part C) ----
+  // Every money step asks the grown-up to sign in again; the server checks that the sign-in came after the step started.
+  // In a browser Google's page replaces the game: the step's code waits in this tab (sessionStorage, 30 minutes at most),
+  // and when the game comes back the step is finished and the action that asked for it goes on (moneyResume), without
+  // the PIN a second time. Nothing about the account is kept by this.
+  const MONEY_BACK = 'drenerics.moneyBack';
+  let moneyTok = '';
+  gateHooks.signedIn = () => !!(cloudUser && sb);
+  gateHooks.rpc = async (fn, args) => { if (!sb) throw new Error('offline'); const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
+  gateHooks.money = (token, why) => { moneyTok = token; try { sessionStorage.setItem(MONEY_BACK, JSON.stringify({ token, why, at: Date.now() })); } catch (e) {} cloudSignIn('google'); };
+  async function moneyWaiting(session) {
+    let m = null;
+    try { m = JSON.parse(sessionStorage.getItem(MONEY_BACK) || 'null'); sessionStorage.removeItem(MONEY_BACK); } catch (e) {}
+    if (!m || !m.token || !(Date.now() - m.at >= 0 && Date.now() - m.at < 30 * 60e3) || !session) return;
+    if (await gateMoneySignedIn(m.token)) moneyHooks.resume(m.why, m.token);
+  }
+  // ---- end of the money level's new sign-in ----
   // At the start, after Google's page in a browser: was this sign-in asked for by the Forgot the PIN? card?
   function gatePinWaiting() {
     let at = 0;
@@ -14355,12 +14659,15 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
   }
   // at: 0 for an ordinary sign-in (behind the PIN): the account is noted. Otherwise it must be the noted account, and
   // signed in just now (after at), so an older session on the device or a cancelled sign-in never unlocks anything.
+  // 0.6.156 (SPEC-079): this device's random code is linked on the server to the grown-up signed in here (once a session)
+  let gateLinkedNow = false;
+  function gateLink() { if (gateLinkedNow || !sb) return; gateLinkedNow = true; sb.rpc('pin_device_link', { p_device: gateDevice() }).then(() => {}, () => { gateLinkedNow = false; }); }
   async function gateSignedIn(user, at) {
     const google = !!(user && user.app_metadata && (user.app_metadata.provider === 'google' || (user.app_metadata.providers || []).includes('google')));
-    if (!at) { if (google) gateWrite(GATE_GOOGLE_KEY, await gateSha('drenerics-pin:' + user.id)); return; }
+    if (!at) { if (google) { gateWrite(GATE_GOOGLE_KEY, await gateSha('drenerics-pin:' + user.id)); gateLink(); } return; }
     const fresh = !!(user && user.last_sign_in_at && Date.parse(user.last_sign_in_at) >= at - 60e3);
     const same = google && fresh && gateRead(GATE_GOOGLE_KEY) === await gateSha('drenerics-pin:' + user.id);
-    if (same) { const ok = await gateChooseNew('google'); if (ok) openParentArea(); return; }
+    if (same) { gateLink(); const ok = await gateChooseNew('google'); if (ok) openParentArea(); return; }
     if (user && fresh && sb) { try { await sb.auth.signOut(); } catch (e) {} }
     gateForgotMsg(GATE_TEXT.googleOther);
   }
@@ -14379,6 +14686,7 @@ async function openParentGated() { if (await grownupCheck('parent')) parentHooks
     showSignedIn(session);
     if (pinBack) gateSignedIn(session && session.user, pinBack);
     signInBack(session);
+    moneyWaiting(session);   // SPEC-079: back from Google's page for the money level
     sb.auth.onAuthStateChange((_e, sess) => showSignedIn(sess));
   });
 })();
@@ -18639,9 +18947,13 @@ Promise.all([
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
   // The grown-up check (0.6.146, SPEC-061): any feature asks with one call; the test taps the pad like a grown-up
-  gate: { check: why => grownupCheck(why), open: () => !!gate, mode: () => gate && gate.mode, html: () => gateEl.innerHTML,
+  gate: { check: (why, level, opts) => grownupCheck(why, level, opts), open: () => !!gate, mode: () => gate && gate.mode, html: () => gateEl.innerHTML,
     type: async pin => { for (const d of String(pin)) await gateDigit(Number(d)); return gate && gate.mode; }, parentOpen: () => parentHooks.isOpen(),
-    events: () => gateRecs.slice(), back: () => backAction() },
+    events: () => gateRecs.slice(), back: () => backAction(),
+    // 0.6.156 (SPEC-079): the digits the number words stand for (a test reads them like a grown-up reads the words), the
+    // stand-ins for the server and the sign-in, and the money step just passed
+    words: () => gate && gate.mode === 'words' ? gate.words.answer : '', hooks: gateHooks, moneySignedIn: t => gateMoneySignedIn(t), moneyLast: () => gateMoneyLast,
+    wordsMake: (n, lo, hi) => gateWordsMake(k => crypto.getRandomValues(new Uint8Array(k)), n, lo, hi), numWord: n => gateNumWord(n) },
   // The parent portal in the game (0.6.148, SPEC-067)
   portal: { tiles: () => parentHooks.tiles(), open: id => parentHooks.tile(id), screen: () => parentHooks.screen(), recs: () => portalRecs.slice(), idle: () => parentHooks.idleNow(), isOpen: () => parentHooks.isOpen(),
     html: () => document.getElementById('parentBox').innerHTML, apply: (cfg, at) => portalApplyNow(cfg, at), state: () => ({ together: playTogether, dragons: dragonMode, calm: calmMotion, power_ups: powerupsOn, band: quizLevels.band, math: quizLevels.math.use }), lessSafe: (row, a, b) => portalLessSafe(row, a, b) },

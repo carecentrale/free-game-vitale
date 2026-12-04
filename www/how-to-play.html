@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.155">
+<meta name="guide-version" content="0.6.156">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -50,7 +50,7 @@
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.155</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.156</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -616,9 +616,11 @@ Settings and grown-ups: settings, grownups
   </ul>
   <h3>The parent area</h3>
   <p>The parent area is a panel inside the game. It opens only with a PIN that a grown-up chooses.</p>
-  <p>Open Settings and tap For grown-ups. The first time, choose a four-digit PIN. After that, type your PIN to open the parent area. Forgot it? Tap Forgot the PIN?, email the reset code to support@send.dreneric.com, and type the unlock code we send you. If you have signed in with Google on this device, you can sign in instead.</p>
+  <p>Open Settings and tap For grown-ups. The first time, type the numbers shown in words, then choose a four-digit PIN. If you have signed in on this device, sign in instead. Spending real money needs the PIN and a new sign-in every time. Set a monthly budget for real money in the parent portal first; you can turn on Fewer requests within my budget so purchases inside the budget need only the PIN. Forgot the PIN? If you have signed in on this device, sign in again, tap Email me a code, or use Reset a game's grown-up PIN in the parent portal at dreneric.com/parents. If you have never signed in on this device, email the reset code to support@send.dreneric.com.</p>
   <ul>
     <li>A child who taps For grown-ups sees "This part is for grown-ups." and <em>Back to the game</em>. After 5 wrong PINs the pad rests for a few minutes.</li>
+    <li>The numbers in words are a check a young child cannot pass. A child who reads well can pass it and reach the free safety switches, as before, but never anything with real money: that always needs a grown-up's account. A PIN chosen before version 0.6.156 keeps working; the first time after the update the words check is asked once, after the PIN.</li>
+    <li><strong>Monthly budget for real money</strong> (Limits and safety, Gems and spending): the most real money that can be spent in a calendar month, in your own time zone. Real-money purchases stay off until you set one. You see Spent this month and Left this month. A purchase that would go past the budget does not happen. Raising the budget asks you to sign in again; lowering it needs only the PIN.</li>
     <li>The PIN is kept on this device only, in a form that cannot be read back. Each device has its own PIN. <em>Change the PIN</em>, inside the parent area, asks for the old one first. Delete my data removes it.</li>
     <li><em>Close</em>, <kbd>Esc</kbd> or the phone's Back button takes you back to the game. After you sign in with Google in a browser, the parent area opens again without asking for the PIN a second time.</li>
   </ul>

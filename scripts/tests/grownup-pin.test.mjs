@@ -115,15 +115,15 @@ test('done when 5: the PIN is kept as a salted hash on the device only; never in
   for (const k of ['GATE_KEY', 'GATE_TRY_KEY', 'GATE_RESET_KEY']) assert.ok(!(game.slice(0, a) + game.slice(b)).includes(k), k);
   // records: one place, the outcome only
   const recs = [...block.matchAll(/gateRec\(([^)]*)\)/g)].map(m => m[1]).filter(x => x !== 'what');
-  for (const r of recs) assert.match(r, /^('[a-z -]+'|g\.reset === 'support' \? 'reset by support' : g\.reset === 'google' \? 'reset by sign-in' : 'pin set')$/, r);
+  for (const r of recs) assert.match(r, /^('[a-z_ -]+'|g\.reset === 'support' \? 'reset by support' : g\.reset === 'google' \? 'reset by sign-in' : g\.reset === 'email' \? 'reset_email_used' : g\.reset === 'portal' \? 'reset_portal_used' : 'pin set')$/, r);   // 0.6.156: SPEC-079's outcomes too
   assert.equal([...block.matchAll(/logEvent\(/g)].length, 1);
   // Delete my data clears the device (the PIN with it)
   assert.match(game, /function dmdWipeDevice\(\) \{[\s\S]*?localStorage\.clear\(\);/);
 });
 
 test('done when 6: one call for any feature; grownup_gate is listed in docs/EVENTS.md; the unlock check is listed too', () => {
-  assert.match(block, /function grownupCheck\(why = 'parent'\) \{/);
-  assert.match(game, /check: why => grownupCheck\(why\)/, 'the browser test asks with one call');
+  assert.match(block, /function grownupCheck\(why = 'parent', level = 'grownup', opts = \{\}\) \{/);   // 0.6.156 (SPEC-079): a level
+  assert.match(game, /check: \(why, level, opts\) => grownupCheck\(why, level, opts\)/, 'the browser test asks with one call');
   const ev = read('docs/EVENTS.md');
   assert.match(ev, /\| `grownup_gate` \|.*`pin set`, `opened`, `wrong`, `rested`, `reset by support`, `reset by sign-in`/);
   assert.match(ev, /\| `pin_unlock_check` \|/);
@@ -140,14 +140,15 @@ test('Google: only the account noted behind the PIN, signed in just now, may cho
   assert.match(game, /const fresh = !!\(user && user\.last_sign_in_at && Date\.parse\(user\.last_sign_in_at\) >= at - 60e3\);/);
   assert.match(game, /const same = google && fresh && gateRead\(GATE_GOOGLE_KEY\) === await gateSha\('drenerics-pin:' \+ user\.id\);/);
   assert.match(game, /else if \(!gateHooks\.pinTried && !pinAt\) gateSignedIn\(cloudUser, 0\);/, 'a sign-in from the reset card is never noted');
-  assert.match(game, /if \(gate\) \{ if \(gate\.mode === 'forgot' && gateHas\(\)\) \{[^}]*\} else gateHooks\.close\(\); return; \}/);
+  assert.match(game, /if \(gate\) \{ gateBack\(\); return; \}/);   // 0.6.156 (SPEC-079): back to where the grown-up came from
+  assert.match(block, /function gateBack\(\) \{/);
   assert.match(game, /if \(parentHooks\.isOpen\(\)\) \{ parentHooks\.close\(\); return; \}/);
 });
 
 test('done when 7: the How to play guide and the release notes', () => {
   const guide = read('www/how-to-play.html');
   assert.match(guide, /For grown-ups<\/strong>: this row opens the parent area\. It needs the grown-up PIN\./);
-  assert.match(guide, /Open Settings and tap For grown-ups\. The first time, choose a four-digit PIN\./);
+  assert.match(guide, /Open Settings and tap For grown-ups\. The first time, type the numbers shown in words, then choose a four-digit PIN\./);   // 0.6.156 (SPEC-079)
   assert.doesNotMatch(guide, /top-left corner of the screen 5 times/);
   assert.match(game, /'Grown-ups: the parent area is now in Settings, under For grown-ups, and opens with a PIN you choose\.'/);
 });
