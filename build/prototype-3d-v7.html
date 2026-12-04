@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.158 (3D)</title>
+<title>Adventurers of Drenerics v0.6.159 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4384,7 +4384,7 @@ const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mi
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Supporter chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
@@ -4437,6 +4437,54 @@ function gemWords(e) {
 }
 const myGemsHtml = () => '<div class="title" style="margin-top:8px">My gems</div>' +
   (gemLog.length ? gemLog.slice(-20).reverse().map(e => `<div class="gemRow" style="font-size:14px;margin:2px 0">${esc(gemWords(e))}</div>`).join('') : '<div style="font-size:14px;opacity:.8">No gems yet.</div>');
+
+// ---- Purchase engine (0.6.159, SPEC-082) ----
+// One engine for every paid thing. The game never gives anything itself: the server checks the purchase with Google Play,
+// acknowledges it, writes the purchase record (SPEC-080) and gives what it gives, once, to the grown-up's account
+// (family_grants). Here the game adds those gems to the saved game with one-time keys (grantOnce: play:<order>), and takes
+// them back the same way after a refund (back:<key>, never below zero). A child's screen shows no offer and no price: the
+// gems show in My gems as a gift from a grown-up. Mirelo's live talks (SPEC-027, later) ask the server first; when the
+// family's talks or the game's monthly AI cap run out, he gives his built-in talks with the calm line below.
+const BUY_TEXT = {
+  resting: "Mirelo's lantern is resting. He has a story from his book instead.",
+  webOnly: 'Purchases are made in the Android app.',
+  signIn: 'Sign in under Account first: what you buy belongs to your account, on every device.',
+  renew: 'Renews every month at {price} until you cancel. Cancel any time in Google Play.',
+  thanks: 'Thank you. {name} is ready.',
+  pending: 'Google Play is still confirming the payment. It will be ready as soon as Google says it is paid.',
+  failed: 'The purchase did not go through. Nothing was charged.',
+  cancelled: 'Stopped. Nothing was charged.',
+  offline: 'Connect to the internet to buy.',
+  budget: 'This is more than is left of your monthly budget. Raise it in Limits and safety, or wait for next month.',
+  no_budget: 'Set a monthly budget for real money first (Limits and safety).',
+  currency: 'Your budget is in another currency than Google Play\'s price. Change the budget\'s currency first.',
+  step: 'The check took too long. Tap Buy again.',
+  off: 'This is not offered any more.',
+  state: { active: 'Active', grace: 'Payment problem: Google Play is retrying, everything keeps working', hold: 'Payment problem: on hold in Google Play', paused: 'Paused in Google Play', cancelled: 'Cancelled: works until {until}', ended: 'Ended', pending: 'Waiting for payment' },
+  manage: 'Manage or cancel',
+};
+// Is this a talk Mirelo may give live? The server's answer to ai_talk_take: daily:..., bank:..., none or cap
+const mireloLive = answer => /^(daily|bank):/.test(String(answer || ''));
+const mireloRestLine = answer => mireloLive(answer) ? '' : BUY_TEXT.resting;
+// The server's gifts for this grown-up, added once to this saved game; a refund takes them back once
+async function buyGrants() {
+  if (!sb || !cloudSignedIn()) return 0;
+  let rows = [];
+  try { const { data, error } = await sb.rpc('grants_mine'); if (error) return 0; rows = data || []; } catch (e) { return 0; }
+  let n = 0;
+  for (const g of rows) {
+    const key = String(g.grant_key || '');
+    if (!key || !(g.gems > 0)) continue;
+    if (!g.taken_back) { if (await grantOnce(key, g.gems, 'family_gift')) n++; }
+    else if (gemKeys.includes(key) && !gemKeys.includes('back:' + key)) {
+      const take = Math.min(g.gems, inv.gem || 0);
+      if (take > 0) await grantOnce('back:' + key, -take, 'family_back'); else gemKeys.push('back:' + key);
+    }
+  }
+  if (n && typeof saveGame === 'function') saveGame();
+  return n;
+}
+// ---- end of purchase engine ----
 
 // ---- Time you can trust (0.6.109, SPEC-050 part K) ----
 // Online: the database's clock. Offline: the last server time seen plus the time played since, never a device clock that
@@ -4711,6 +4759,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.159', title: 'Behind the scenes for grown-ups', items: [
+    'Behind the scenes: a safe way for grown-ups to support the game, checked by our server.',
+  ], web: [
+    'Grown-ups: the Android app is ready for Supporter packages, bought only by a grown-up in For grown-ups, with the PIN, a sign-in and your monthly budget. They will be offered soon.',
+  ] },
   { v: '0.6.158', title: 'Receipts and refunds for grown-ups', items: [
     'Grown-ups: see every purchase with a receipt in the parent portal, and ask for a refund from there.',
   ] },
@@ -13053,7 +13106,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.158';
+const VERSION = '0.6.159';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13232,6 +13285,7 @@ function flushEvents() {
   sb.from('game_events').insert(rows).then(() => {}, () => {});
 }
 setInterval(flushEvents, 10000);
+setInterval(() => { if (navigator.onLine !== false) buyGrants().catch(() => {}); }, 15 * 60 * 1000);   // SPEC-082: a purchase paid while away arrives within 15 minutes
 // ---- Economy record, once per play session (0.6.109, SPEC-050 part K) ----
 // One count-only record: gems earned per reason, spent per part, gems held and play time as bands, game version.
 // No visit code, no world code, nothing about the child (owner, 27 Nov 2026). Sent when the game closes, after 10 minutes in
@@ -13342,6 +13396,15 @@ const MARKET_SETTINGS = [
   ['help_popular', 'help', 5, 1, 20], ['help_reply_days', 'help', 3, 1, 30], ['help_msgs_day', 'help', 3, 1, 20], ['help_keep_days', 'help', 30, 7, 365],
   // 0.6.158 (SPEC-080): the hours Google Play handles refunds, purchase lines before Show more (the website reads them)
   ['refund_window_hours', 'purchases', 48, 1, 168], ['purchase_lines', 'purchases', 4, 2, 20],
+  // 0.6.159 (SPEC-082): the purchase engine and AI costs. buy_live: the owner's one switch for every offer (0 until the
+  // lawyer review, CF-001); Google's fee (%), US dollar to Canadian dollar rate, the model's prices (US dollars per million
+  // tokens in and out), the AI cap's base (Canadian dollars) and share of purchase money (%), Anthropic's margin (%), the high-usage line
+  // (%), the warning at this share of the cap (%). Each product: on (0 or 1), gems it gives, talks (a subscription's a day,
+  // a one-time product's in all)
+  ['buy_live', 'engine', 0, 0, 1], ['buy_fee', 'engine', 15, 0, 50, 1], ['ai_usd_cad', 'engine', 1.4, 0.5, 3, 1], ['ai_in_usd', 'engine', 2, 0, 100, 1], ['ai_out_usd', 'engine', 10, 0, 300, 1],
+  ['ai_base', 'engine', 20, 0, 10000], ['ai_share', 'engine', 100, 0, 200], ['ai_margin', 'engine', 10, 0, 100], ['ai_high', 'engine', 15, 0, 500], ['ai_warn', 'engine', 80, 10, 100],
+  ['prod_supporter_monthly_on', 'products', 0, 0, 1], ['prod_supporter_monthly_gems', 'products', 0, 0, 100000], ['prod_supporter_monthly_talks', 'products', 0, 0, 1000],
+  ['prod_supporter_lifetime_on', 'products', 0, 0, 1], ['prod_supporter_lifetime_gems', 'products', 0, 0, 100000], ['prod_supporter_lifetime_talks', 'products', 0, 0, 10000],
   // 0.6.148 (SPEC-067): the parent portal. Minutes before For grown-ups closes by itself, lines shown before Show more, days the change history is kept
   ['portal_idle', 'portal', 2, 1, 10], ['portal_lines', 'portal', 4, 2, 20], ['portal_days', 'portal', 90, 30, 365],
   // 0.6.150 (SPEC-068): sign-in on the website (the game keeps them only so both lists stay the same): days a device is trusted,
@@ -13353,6 +13416,7 @@ const HELP = { site: 'https://dreneric.com', msgsDay: 3, replyDays: 3 };   // Ge
 const GATE = { len: 4, tries: 5, rest: 5, days: 7, words: 3, wordLo: 11, wordHi: 99, wordsTries: 3, wordsRest: 5, fresh: 0, budgetMax: 200, emailMin: 15, emailHour: 3 };
 const PORTAL_NUM = { idle: 2, lines: 4, days: 90 };
 const SIGNIN_NUM = { trust: 30, tries: 5, rest: 15, code: 10, backup: 10, days: 90 };   // sign-in on the website (SPEC-068): read by the database, kept here so the lists match   // the parent portal (SPEC-067): idle minutes, lines before Show more, days of history   // the grown-up check (SPEC-061): PIN length, wrong tries, minutes of rest, days an unlock code works
+let BUY_ON = new Set();   // products offered (SPEC-082): only with the owner's buy_live switch and the product's own switch
 let STORY_ON = true;   // off: no welcome, no story, no start-menu offer and no arrival cards (the hero maker lines still show)
 // A value from the server, or null when it is broken
 function marketValue(row, v) {
@@ -13381,6 +13445,7 @@ function applyMarket(v) {
   RESTORE_OFF = new Set(['bridge', 'towers', 'hall', 'garden', 'banners'].filter(p => !v['castle_on_' + p]));
   SELL_STEP = v.sell_step; SELL_FACTORS[1] = v.sell_f2; SELL_FACTORS[2] = v.sell_f3; SELL_FACTORS[3] = v.sell_f4;
   STORY_ON = v.story_on !== 0;
+  BUY_ON = v.buy_live === 1 ? new Set(MARKET_SETTINGS.filter(r => /^prod_.+_on$/.test(r[0]) && v[r[0]] === 1).map(r => r[0].slice(5, -3))) : new Set();   // 0.6.159 (SPEC-082)
   setTreeSettings(v);   // 0.6.132 (SPEC-063)
   setBadgeSettings(v);  // 0.6.133 (SPEC-070)
   setSkySettings({   // 0.6.140 (EPIC-5): the Sky travel card
@@ -14118,6 +14183,7 @@ helpEl.addEventListener('click', async e => {
     '<button id="cloudDelete" style="display:none;width:100%;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">Delete cloud save</button>' +
     '<button id="cloudOut" style="display:none;width:100%;background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px;cursor:pointer">Sign out</button>' +
     '</div>' +
+    '<div id="pSupport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="gateCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pHistory" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="shareCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
@@ -14195,7 +14261,7 @@ helpEl.addEventListener('click', async e => {
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
     limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount']); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); },
     learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
-    account: () => { renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
+    account: () => { renderSupport(''); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
   };
   function openScreen(id) {
     if (!P_RENDER[id]) return;
@@ -14240,6 +14306,94 @@ helpEl.addEventListener('click', async e => {
     logEvent('purchase_history', ok ? 'open game' : 'open offline');
     if (!ok) document.getElementById('pPurchMsg').textContent = 'Connect to the internet to open it.';
   });
+  // ---- Purchase engine on screen (0.6.159, SPEC-082) ----
+  // Offers only here, inside For grown-ups (behind the PIN), only in the Android app, only for products the owner switched on
+  // (and only after the owner's buy_live switch). Buy: SPEC-079's money check (a new sign-in, or the PIN alone within the
+  // budget when Fewer requests is on), the budget on the server, then Google Play's own sheet; the server checks and gives.
+  let supOffers = null, supMine = null, supBusy = false;
+  const buyPlugin = () => { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && (!C.getPlatform || C.getPlatform() === 'android') && C.Plugins && C.Plugins.NativePurchases && (!C.isPluginAvailable || C.isPluginAvailable('NativePurchases')) ? C.Plugins.NativePurchases : null; };
+  const supFail = (why, product) => logEvent('purchase_failed', (product || '') + ' ' + why);
+  async function buyCall(body) {
+    const tok = gateHooks.token ? await gateHooks.token() : null;
+    if (!tok) return { error: 'signin' };
+    const r = await fetch(SB_URL + '/functions/v1/purchase-engine', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify(body) });
+    return r.json().catch(() => ({ error: 'server' }));
+  }
+  async function supLoad() {
+    supOffers = []; supMine = null;
+    if (pSigned()) { try { supMine = await gateHooks.rpc('engine_mine', {}); } catch (e) { supMine = null; } }
+    if (!BUY_ON.size) return;   // nothing offered: nothing is asked
+    try { const r = await fetch(SB_URL + '/rest/v1/products?select=product_id,kind,plan_id,name,gives,sort&order=sort', { headers: { apikey: SB_KEY } }); const data = r.ok ? await r.json() : []; supOffers = (Array.isArray(data) ? data : []).filter(o => BUY_ON.has(o.product_id)); } catch (e) { supOffers = []; }
+    const NP = buyPlugin();
+    if (!NP || !supOffers.length) return;
+    for (const kind of ['subs', 'inapp']) {
+      const ids = supOffers.filter(o => (o.kind === 'subs') === (kind === 'subs')).map(o => o.product_id);
+      if (!ids.length) continue;
+      try {
+        const { products } = await NP.getProducts({ productIdentifiers: ids, productType: kind });
+        for (const g of products || []) { const o = supOffers.find(x => x.product_id === g.identifier || (x.kind === 'subs' && x.plan_id === g.identifier)); if (o && (!o.g || kind === 'subs' && g.planIdentifier === o.plan_id)) o.g = g; }
+      } catch (e) {}
+    }
+  }
+  async function renderSupport(msg) {
+    const el = document.getElementById('pSupport');
+    if (!el) return;
+    const r = pRowOf('support_game') || { name: 'Support the game', line: '' };
+    el.innerHTML = '';
+    if (navigator.onLine === false) return;
+    await supLoad();
+    const subs = (supMine && supMine.subs) || [];
+    if (!supOffers.length && !subs.length) return;   // nothing offered and nothing bought: the row stays hidden
+    const head = `<div style="font-size:15px;font-weight:700">${esc(r.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(r.line)}</div>`;
+    const NP = buyPlugin();
+    const mine = subs.map(x => { const o = supOffers.find(p => p.product_id === x.product) || { name: x.product };
+      return `<div style="margin:6px 0"><b>${esc(o.name)}</b>: ${esc(fillText(BUY_TEXT.state[x.state] || x.state, { until: x.until ? new Date(x.until).toLocaleDateString() : '' }))}` +
+        (NP && x.state !== 'ended' ? ` <button data-supmanage style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${esc(BUY_TEXT.manage)}</button>` : '') + '</div>'; }).join('');
+    let offers = '';
+    if (supOffers.length && !NP) offers = `<div style="font-size:13px">${esc(BUY_TEXT.webOnly)}</div>`;
+    else if (supOffers.length && !pSigned()) offers = `<div style="font-size:13px">${esc(BUY_TEXT.signIn)}</div>`;
+    else offers = supOffers.filter(o => o.g).map(o => `<div style="border:2px solid var(--wb);border-radius:14px;padding:10px;margin:8px 0;background:#fff6e6">` +
+      `<div style="font-size:16px;font-weight:800">${esc(o.name)} <span style="float:right">${esc(o.g.priceString)}</span></div><div style="font-size:14px;margin:4px 0">${esc(o.gives)}</div>` +
+      (o.kind === 'subs' ? `<div style="font-size:13px;opacity:.85">${esc(fillText(BUY_TEXT.renew, { price: o.g.priceString }))}</div>` : '') +
+      `<button data-supbuy="${esc(o.product_id)}" ${supBusy ? 'disabled' : ''} style="${pBtn}margin-top:6px;border:0;background:var(--wg);color:#fff">Buy</button></div>`).join('');
+    el.innerHTML = head + mine + offers + `<div id="pSupportMsg" style="font-size:14px;margin-top:6px">${msg || ''}</div>`;
+  }
+  async function supBuy(id) {
+    const o = (supOffers || []).find(x => x.product_id === id), NP = buyPlugin(), say = t => renderSupport(esc(t));
+    if (!o || !o.g || !NP || supBusy) return;
+    if (navigator.onLine === false) { supFail('offline', id); return say(BUY_TEXT.offline); }
+    const cents = Math.round(Number(o.g.price) * 100), currency = String(o.g.currencyCode || '').toUpperCase();
+    supBusy = true;
+    try {
+      const passed = await grownupCheck('buy', 'money', { pinDone: true, cents });
+      if (!passed || !gateMoneyLast) { supFail('step', id); return say(BUY_TEXT.cancelled); }
+      const start = await buyCall({ action: 'start', product: id, cents, currency, step: gateMoneyLast.token });
+      gateMoneyLast = null;
+      if (!start.ok) return say(BUY_TEXT[start.error] || BUY_TEXT.failed);
+      let tx = null;
+      try {
+        tx = await NP.purchaseProduct({ productIdentifier: id, productType: o.kind === 'subs' ? 'subs' : 'inapp', ...(o.kind === 'subs' ? { planIdentifier: o.plan_id } : {}),
+          appAccountToken: start.buyer, quantity: 1, isConsumable: false, autoAcknowledgePurchases: false });
+      } catch (e) { supFail('cancelled', id); return say(BUY_TEXT.cancelled); }
+      if (!tx || !tx.purchaseToken) { supFail('google', id); return say(BUY_TEXT.failed); }
+      const v = await buyCall({ action: 'verify', product: id, token: tx.purchaseToken });
+      if (v.ok && v.state === 'paid') {
+        await buyGrants();
+        return renderSupport(esc(fillText(BUY_TEXT.thanks, { name: o.name })) + ` <button data-supreceipt style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Receipt</button>`);
+      }
+      if (v.ok) { supFail('pending', id); return say(BUY_TEXT.pending); }
+      supFail(v.error === 'google' ? 'google' : 'server', id);
+      return say(BUY_TEXT.pending);   // the server learns of it from Google's notice and gives it then
+    } catch (e) { supFail('server', id); return say(BUY_TEXT.failed); }
+    finally { supBusy = false; }
+  }
+  document.getElementById('pSupport').addEventListener('click', async e => {
+    const b = e.target.closest('[data-supbuy]');
+    if (b) return supBuy(b.dataset.supbuy);
+    if (e.target.closest('[data-supmanage]')) { const NP = buyPlugin(); try { if (NP) await NP.manageSubscriptions(); } catch (x) {} return; }
+    if (e.target.closest('[data-supreceipt]')) openOutside('purchases');
+  });
+  // ---- end of purchase engine on screen ----
   // ---- Monthly budget for real money (0.6.156, SPEC-079 part C) ----
   // Kept and checked on the server (parent_settings.money_budget in cents, money_currency, money_fewer, money_tz). A first
   // budget, a higher one or Fewer requests turned on is the money level: the PIN (typed to open this area) and a new
@@ -14650,6 +14804,7 @@ helpEl.addEventListener('click', async e => {
   const setStatus = t => { $c('cloudStatus').textContent = t; };
   function showSignedIn(session) {
     cloudUser = session ? session.user : null;
+    if (cloudUser) setTimeout(() => buyGrants().catch(() => {}), 1500);   // SPEC-082: what the server gave this grown-up's account
     if (!cloudUser) gateHooks.pinTried = false;   // signed out: the next sign-in (behind the PIN) may be noted again
     else if (!gateHooks.pinTried && !pinAt) gateSignedIn(cloudUser, 0);   // SPEC-061: this device's Google account, signed in behind the PIN, is noted
     setStatus(cloudUser
@@ -19115,6 +19270,7 @@ window.gameTest = {
     words: () => gate && gate.mode === 'words' ? gate.words.answer : '', hooks: gateHooks, moneySignedIn: t => gateMoneySignedIn(t), moneyLast: () => gateMoneyLast,
     wordsMake: (n, lo, hi) => gateWordsMake(k => crypto.getRandomValues(new Uint8Array(k)), n, lo, hi), numWord: n => gateNumWord(n) },
   // Get help (0.6.157, SPEC-081)
+  buy: { text: BUY_TEXT, on: () => [...BUY_ON], setOn: ids => { BUY_ON = new Set(ids); }, rest: a => mireloRestLine(a), grants: () => buyGrants() },   // 0.6.159 (SPEC-082)
   help: { open: () => helpOpen(), view: () => help && help.view, html: () => helpEl.innerHTML, click: sel => { const b = helpEl.querySelector(sel); if (b) b.click(); return !!b; }, isOpen: () => !!help, sent: () => helpSentToday() },
   // The parent portal in the game (0.6.148, SPEC-067)
   portal: { tiles: () => parentHooks.tiles(), open: id => parentHooks.tile(id), screen: () => parentHooks.screen(), recs: () => portalRecs.slice(), idle: () => parentHooks.idleNow(), isOpen: () => parentHooks.isOpen(),

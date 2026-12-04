@@ -5527,6 +5527,30 @@ test('SPEC-080: For grown-ups, Activity has one Purchases and receipts row that 
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }));
 
+// ---- Purchase engine (0.6.159, SPEC-082) ----
+test('SPEC-082: no offer anywhere until the owner offers one; then only in For grown-ups, Account, and on the web only "Purchases are made in the Android app."', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.route(/\/rest\/v1\/products/, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ product_id: 'supporter_monthly', kind: 'subs', plan_id: 'monthly', name: 'Supporter Monthly', gives: 'A daily chest', sort: 1 }]) }));
+    await page.waitForFunction(() => window.gameTest && window.gameTest.portal && window.gameTest.buy, null, { timeout: 60000 });
+    const child = await page.evaluate(() => ({ on: window.gameTest.buy.on(), text: document.body.innerText }));
+    assert.deepEqual(child.on, [], 'nothing offered while buy_live is 0');
+    assert.ok(!/Supporter|Buy\b|CA\$|Renews every month/.test(child.text), 'no offer or price on a child\'s screen');
+    await page.evaluate(PARENT_OPEN_JS);
+    const r = await page.evaluate(async () => {
+      const P = window.gameTest.portal, B = window.gameTest.buy, wait = ms => new Promise(res => setTimeout(res, ms)), box = () => document.getElementById('pSupport').innerHTML;
+      P.open('account'); await wait(300);
+      const off = box();
+      B.setOn(['supporter_monthly']); P.open('account');
+      for (let i = 0; i < 60 && !/Android app/.test(box()); i++) await wait(50);
+      return { off, on: box(), rest: B.rest('cap'), live: B.rest('daily:supporter_monthly') };
+    });
+    assert.equal(r.off, '', 'the row stays hidden when nothing is offered');
+    assert.match(r.on, /Support the game/); assert.match(r.on, /Purchases are made in the Android app\./);
+    assert.ok(!/data-supbuy/.test(r.on), 'no Buy button outside the Android app');
+    assert.equal(r.rest, "Mirelo's lantern is resting. He has a story from his book instead."); assert.equal(r.live, '');
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }));
+
 // ---- Get help (0.6.157, SPEC-081) ----
 test('SPEC-081: Settings, Get help opens for everyone; a child taps a problem and Send (version, device kind, nothing typed); Help for grown-ups needs the PIN and is the only place to type; 3 messages a day', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {

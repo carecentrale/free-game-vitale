@@ -27,6 +27,7 @@
     { "id": "email_reports", "part": "activity", "name": "Email me a report", "line": "Off, daily, weekly or monthly. Only to your sign-in address.", "key": "email_reports" },
     { "id": "purchases", "part": "activity", "name": "Purchases (real money)", "line": "Every real-money purchase, with a receipt and Ask for a refund.", "where": ["web"] },
     { "id": "purchases_game", "part": "activity", "name": "Purchases and receipts", "line": "Opens on the website", "where": ["game"] },
+    { "id": "support_game", "part": "account", "name": "Support the game", "line": "Supporter packages for your family, bought by a grown-up in the Android app. Shown only when one is offered.", "where": ["game"] },
     { "id": "email_requests", "part": "activity", "name": "Email me when a request is waiting", "line": "A short note when your child asks a grown-up.", "key": "email_requests" },
 
     { "id": "together", "part": "limits", "group": "others", "name": "Playing together", "line": "Join a friend's world with a code. Off: your child plays on their own.", "key": "together", "safe": ["off", "on"] },

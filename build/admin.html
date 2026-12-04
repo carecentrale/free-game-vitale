@@ -123,7 +123,9 @@ async function load() {
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
   $('pinResetCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('helpCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
-  $('refundCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-080: owner only, and checked by the database
+  $('refundCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
+  $('engineCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL); $('aiCostsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-082: owner only, and checked by the database
+  if (session.user.email === OWNER_EMAIL) loadEngine().catch(() => {});   // SPEC-080: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) loadRefunds().catch(() => {});   // SPEC-081: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) sb.rpc('support_message_counts').then(({ data, error }) => { $('helpCounts').innerHTML = error ? 'Not set up in the database yet (migration 0041).' : (data || []).length ? '<table><tr><th>Day</th><th>Kind</th><th>Topic</th><th>Messages</th></tr>' + data.map(r => `<tr><td>${esc(r.day)}</td><td>${r.kind === 'problem' ? 'A child tapped' : 'A grown-up wrote'}</td><td>${esc(r.topic)}</td><td>${r.n}</td></tr>`).join('') + '</table>' : 'No messages in the last 30 days.'; }, () => {});
   $('signinHelpCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Sign-in help (SPEC-068): owner only, and checked by the database   // PIN reset (SPEC-061): owner only, and checked by the database function
@@ -962,6 +964,23 @@ const MARKET = [
   // 0.6.158 (SPEC-080): purchases and refunds (owner only)
   ['refund_window_hours', 'purchases', 48, 1, 168, false, 'Hours Google Play handles refunds (the receipt sends grown-ups to Google Play inside it)'],
   ['purchase_lines', 'purchases', 4, 2, 20, false, 'Purchase lines shown before Show more'],
+  // 0.6.159 (SPEC-082): the purchase engine and AI costs (owner only); the server and the database read them
+  ['buy_live', 'engine', 0, 0, 1, false, 'Offers in For grown-ups: 1 shows the products switched on (only after the lawyer review, CF-001)'],
+  ['buy_fee', 'engine', 15, 0, 50, true, 'Google Play service fee (%)'],
+  ['ai_usd_cad', 'engine', 1.4, 0.5, 3, true, 'US dollar to Canadian dollar, for Anthropic costs'],
+  ['ai_in_usd', 'engine', 2, 0, 100, true, "Model price: US dollars per million tokens in"],
+  ['ai_out_usd', 'engine', 10, 0, 300, true, "Model price: US dollars per million tokens out"],
+  ['ai_base', 'engine', 20, 0, 10000, false, 'AI cap: base amount each month (CAD)'],
+  ['ai_share', 'engine', 100, 0, 200, false, 'AI cap: share of money kept from purchases with talks (%)'],
+  ['ai_margin', 'engine', 10, 0, 100, false, "Anthropic's limit: margin above the AI cap (%)"],
+  ['ai_high', 'engine', 15, 0, 500, false, 'High-usage line: AI cost above what talks earned (%)'],
+  ['ai_warn', 'engine', 80, 10, 100, false, 'Warn at this share of the AI cap (%)'],
+  ['prod_supporter_monthly_on', 'products', 0, 0, 1, false, 'Supporter Monthly: offered (1) or not (0)'],
+  ['prod_supporter_monthly_gems', 'products', 0, 0, 100000, false, 'Supporter Monthly: gems with the first month'],
+  ['prod_supporter_monthly_talks', 'products', 0, 0, 1000, false, 'Supporter Monthly: Mirelo talks a day'],
+  ['prod_supporter_lifetime_on', 'products', 0, 0, 1, false, 'Supporter Lifetime: offered (1) or not (0)'],
+  ['prod_supporter_lifetime_gems', 'products', 0, 0, 100000, false, 'Supporter Lifetime: gems once'],
+  ['prod_supporter_lifetime_talks', 'products', 0, 0, 10000, false, 'Supporter Lifetime: Mirelo talks (in all)'],
   // 0.6.148 (SPEC-067): the parent portal (owner only)
   ['portal_idle', 'portal', 2, 1, 10, false, 'Minutes before For grown-ups in the game closes by itself'],
   ['portal_lines', 'portal', 4, 2, 20, false, 'Lines shown before Show more'],
@@ -975,8 +994,8 @@ const MARKET = [
   ['signin_days', 'signin', 90, 30, 365, false, 'Days sign-in events are kept (Recent sign-ins, Sign-in help)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []]];
-const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts' };   // parts drawn in another card of this page (same saving, same log)
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []]];
+const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
 function marketCurve(part) {
@@ -1698,6 +1717,75 @@ document.addEventListener('click', async e => {
   loadRefunds();
 });
 // ---- end of purchases ----
+// ---- Purchase engine and AI costs (0.6.159, SPEC-082) ----
+// Owner only (engine_owner and ai_costs_owner answer nothing to anyone else). Every number is a Market prices row (who,
+// when, Undo, chart marker); accepting a pricing-check suggestion saves the product's talks the same way.
+const ENGINE = { data: null, ai: null };
+const centsOf = t => { const m = String(t || '').replace(/[^0-9.]/g, ''); return m ? Math.round(Number(m) * 100) : null; };
+const SYNC_WORDS = { not_yet: 'Not set yet', ok: 'Set', no_key: 'Anthropic limit not synced: no Admin key yet. Set it in the Console.', no_access: 'Anthropic limit not synced: set it in the Console (Admin API access not granted yet).', failed: 'Anthropic limit not synced: set it in the Console.' };
+async function loadEngine() {
+  const [e, a] = await Promise.all([sb.rpc('engine_owner'), sb.rpc('ai_costs_owner')]);
+  if (e.error || a.error) { $('engineProducts').textContent = $('aiCosts').textContent = 'Not set up in the database yet (migration 0043).'; return; }
+  ENGINE.data = e.data; ENGINE.ai = a.data;
+  const live = Number(marketNow.buy_live || 0) === 1;
+  $('engineProducts').innerHTML = (live ? '' : '<div class="muted"><b>Offers are off</b> ("Offers in For grown-ups" is 0).</div>') + '<table><tr><th>Product</th><th>Kind</th><th>Game text</th><th>Google (Canada)</th><th>Offered</th></tr>' +
+    (e.data.products || []).map(p => { const diff = p.play_price_cents !== null && centsOf(p.display_price) !== null && centsOf(p.display_price) !== p.play_price_cents;
+      return `<tr><td>${esc(p.name)}<div class="muted">${esc(p.product_id)}${p.plan_id ? ' (' + esc(p.plan_id) + ')' : ''}: ${esc(p.gives)}</div></td><td>${p.kind === 'subs' ? 'Subscription' : p.kind === 'consumable' ? 'Consumable' : 'One-time'}</td><td>${esc(p.display_price || '')}</td>` +
+        `<td>${p.play_price ? esc(p.play_price) + (diff ? ' <b style="color:#c0392b">Differs from the game\'s text</b>' : '') : '<span class="muted">Not read yet</span>'}</td><td>${Number(marketNow['prod_' + p.product_id + '_on'] || 0) === 1 ? 'Yes' : 'No'}</td></tr>`; }).join('') + '</table>' +
+    `<div class="muted">Paid purchases: ${e.data.paid}. Gifts given: ${e.data.grants}. Subscriptions: ${Object.entries(e.data.subs || {}).map(([k, n]) => esc(k) + ' ' + n).join(', ') || 'none'}.</div>`;
+  renderAi();
+}
+function renderAi() {
+  const A = ENGINE.ai; if (!A) return;
+  const fee = Number(marketNow.buy_fee ?? 15), cost = (A.models || []).reduce((s, m) => s + m.talks * m.per_talk, 0), n = (A.models || []).reduce((s, m) => s + m.talks, 0);
+  const per = n ? cost / n : 0, lastN = (A.last_month || []).reduce((s, m) => s + m.talks, 0), lastPer = lastN ? (A.last_month || []).reduce((s, m) => s + m.talks * m.per_talk, 0) / lastN : per;
+  const cap = A.cap || {}, capCad = Number(cap.cap_cad || marketNow.ai_base || 20), used = Number(A.month_cost || 0);
+  const due = new Date().getDate() >= 1 && A.pricing_check !== A.month;
+  const prods = (A.products || []).filter(p => p.talks > 0);
+  const sug = p => p.per_talk !== null && lastPer > 0 ? Math.floor(p.price_cents * (1 - fee / 100) / 100 / lastPer / (p.kind === 'subs' ? 30 : 1)) : null;
+  const sugPrice = p => p.talks > 0 && lastPer > 0 ? Math.ceil(p.talks * lastPer / (1 - fee / 100)) - 0.01 : null;
+  const warn = [];
+  if (capCad > 0 && used >= capCad * Number(marketNow.ai_warn ?? 80) / 100) warn.push('Mirelo\'s AI talks have used ' + Math.round(used / capCad * 100) + '% of this month\'s cap.');
+  if (cap.sync_state === 'ok' && cap.limit_usd_cents / 100 * Number(marketNow.ai_usd_cad ?? 1.4) < capCad) warn.push('Anthropic\'s monthly limit is below the game\'s AI cap.');
+  if ((cap.sync_fails || 0) >= 2) warn.push('Anthropic\'s limit could not be set twice in a row.');
+  $('aiCosts').innerHTML = (warn.length ? '<div style="color:#c0392b;font-weight:700">' + warn.map(esc).join('<br>') + '</div>' : '') +
+    `<div><b>This month</b>: AI cost CAD ${used.toFixed(2)} of the cap CAD ${capCad.toFixed(2)} (money kept from purchases with talks CAD ${Number(cap.kept_cad || 0).toFixed(2)}). ` +
+    `Anthropic's limit: ${esc(SYNC_WORDS[cap.sync_state || 'not_yet'])}${cap.sync_state === 'ok' ? ' (US$ ' + (cap.limit_usd_cents / 100).toFixed(2) + ')' : ''}` +
+    (cap.sync_state && cap.sync_state !== 'ok' ? ' <a href="https://platform.claude.com/settings/limits" target="_blank" rel="noopener"><button class="secondary">Open Anthropic billing</button></a>' : '') + '</div>' +
+    '<div style="margin-top:6px"><b>Cost per talk, last 30 days</b>: ' + ((A.models || []).length ? A.models.map(m => esc(m.model) + ' CAD ' + Number(m.per_talk).toFixed(4) + ' (' + m.talks + ' talks)').join('; ') : 'no live talks yet') + '</div>' +
+    '<table style="margin-top:6px"><tr><th>Product</th><th>Talks it gives</th><th>Money kept per talk</th><th>Break-even</th></tr>' + (A.products || []).map(p => {
+      const below = p.per_talk !== null && per > 0 && p.per_talk < per;
+      return `<tr><td>${esc(p.name)}</td><td>${p.talks ? p.talks + (p.kind === 'subs' ? ' a month' : '') : '<span class="muted">none</span>'}</td><td>${p.per_talk !== null ? 'CAD ' + Number(p.per_talk).toFixed(4) : '<span class="muted">-</span>'}</td>` +
+        `<td>${below ? '<b style="color:#c0392b">Below break-even</b>: ' + sug(p) + (p.kind === 'subs' ? ' talks a day' : ' talks') + ' would break even' : p.per_talk !== null && per > 0 ? 'Above' : '<span class="muted">-</span>'}</td></tr>`; }).join('') + '</table>' +
+    (due && prods.length ? '<div class="card" style="margin:8px 0"><b>Pricing check due</b> (' + esc(A.month) + '). Last month\'s cost per talk: CAD ' + lastPer.toFixed(4) + '.<table>' + prods.map(p =>
+      `<tr><td>${esc(p.name)}</td><td>Kept per talk CAD ${p.per_talk !== null ? Number(p.per_talk).toFixed(4) : '-'}</td><td>Suggested: ${sug(p) ?? '-'} ${p.kind === 'subs' ? 'talks a day' : 'talks'}${sugPrice(p) ? ', or a Google price of CAD ' + sugPrice(p).toFixed(2) + ' (set in Play Console)' : ''}</td>` +
+      `<td>${sug(p) !== null ? `<button class="secondary" data-aiaccept="${esc(p.product_id)}:${sug(p)}">Accept</button>` : ''}</td></tr>`).join('') + '</table><button class="secondary" data-aiaccept="none">Leave as it is</button></div>' : '') +
+    '<div style="margin-top:6px"><b>High usage, last 30 days</b> (more than ' + esc(marketNow.ai_high ?? 15) + '% above what their talks earned; shown only, nothing is sent or changed): ' +
+    ((A.high || []).length ? '<table><tr><th>Family</th><th>Talks</th><th>AI cost</th><th>Talks earned</th><th>Over</th></tr>' + A.high.map(h => `<tr><td>${esc(h.family)}</td><td>${h.talks}</td><td>CAD ${Number(h.cost).toFixed(2)}</td><td>CAD ${Number(h.earned).toFixed(2)}</td><td>${h.over === null ? '-' : h.over + '%'}</td></tr>`).join('') + '</table>' : 'none') + '</div>';
+  $('aiModel').value = A.model || ''; $('aiWorkspace').value = A.workspace || '';
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-aiaccept]');
+  if (t) {
+    const [id, n] = t.dataset.aiaccept.split(':');
+    if (id !== 'none') {
+      const { data } = await sb.from('market_settings').upsert([{ key: 'prod_' + id + '_talks', value: Number(n), changed_at: new Date().toISOString() }]).select('key,value');
+      if (!data || !data.length) { $('aiTextMsg').textContent = 'Not saved.'; return; }
+    }
+    await sb.from('owner_text_settings').update({ value: ENGINE.ai.month, updated_at: new Date().toISOString() }).eq('key', 'pricing_check');
+    await loadMarketPrices(); await loadEngine();
+    $('aiTextMsg').textContent = id === 'none' ? 'Left as it is for this month.' : 'Saved. Listed with who, when and Undo in Market prices.';
+    return;
+  }
+  if (e.target && e.target.id === 'aiTextSave') {
+    const model = $('aiModel').value.trim(), ws = $('aiWorkspace').value.trim();
+    if (!/^[a-z0-9.-]{3,60}$/.test(model) || (ws && !/^wrkspc_[A-Za-z0-9]+$/.test(ws))) { $('aiTextMsg').textContent = 'Not saved: check the model name and the workspace id (wrkspc_...).'; return; }
+    const a = await sb.from('owner_text_settings').update({ value: model, updated_at: new Date().toISOString() }).eq('key', 'ai_model').select('key');
+    const b = await sb.from('owner_text_settings').update({ value: ws, updated_at: new Date().toISOString() }).eq('key', 'ai_workspace').select('key');
+    $('aiTextMsg').textContent = a.data && a.data.length && b.data && b.data.length ? 'Saved. Anthropic\'s limit follows within the hour.' : 'Not saved: only the owner\'s account can change this.';
+  }
+});
+// ---- end of purchase engine and AI costs ----
 // ---- Reset a game's grown-up PIN (0.6.156, SPEC-079 part D) ----
 // The grown-up types the reset code shown on the game's Forgot the PIN? card and gets an unlock code to type in the game.
 // Only for a device where this grown-up's account signed in before (the database checks it: pin_portal_unlock).
@@ -1988,7 +2076,7 @@ document.addEventListener('click', async e => {
   </div>
   <div class="card" id="emailCard"><b>Email me a report</b><div id="emailBody"></div></div>
   <!-- Purchases (real money), 0.6.158 (SPEC-080): the website only; the game's For grown-ups opens this card -->
-  <div class="card" id="purchasesCard"><b>Purchases (real money)</b><div id="purchasesBody" style="font-size:16px"></div></div>
+  <div class="card" id="purchasesCard"><b>Purchases (real money)</b><div class="muted">Purchases are made in the Android app (Settings, For grown-ups).</div><div id="purchasesBody" style="font-size:16px"></div></div>
   </section>
   <section id="partLimits" data-part="limits" class="part hide"><div id="limitsBody"></div></section>
   <section id="partLearning" data-part="learning" class="part hide"><div class="card" id="learnCard"><b>Maths and Words levels</b><div id="learnBody"></div></div>
@@ -2243,6 +2331,20 @@ document.addEventListener('click', async e => {
     <div id="helpOut" class="muted" style="margin-top:8px"></div>
   </div>
 
+  <div class="card hide" id="engineCard">
+    <b>Purchases: products (owner only)</b>
+    <div class="muted">The purchase engine (SPEC-082): every paid thing is a product here, sold through Google Play billing in the Android app only, inside For grown-ups, after the money check and the monthly budget. Prices are set in Play Console; Google's price for Canada is read every hour and shown beside the game's text price, with a warning when they differ. A product is offered only when its own switch is 1 and "Offers in For grown-ups" is 1 (keep it 0 until the lawyer review, CF-001). Switching a product off hides it; what families bought keeps working. Changes are listed with who, when and Undo in "Market prices".</div>
+    <div id="engineProducts" style="margin-top:8px"></div>
+    <div id="productParts"></div>
+  </div>
+  <div class="card hide" id="aiCostsCard">
+    <b>AI costs (owner only)</b>
+    <div class="muted">Mirelo's live talks (SPEC-082 part E): what each talk really cost (Anthropic's token counts times the model's prices), money kept per talk for each product (Google's price after its fee, divided by the talks it gives in a month), and families whose AI cost in the last 30 days is above what their talks earned by more than the high-usage line. The list only shows: nothing is sent to a family and nothing changes for them. The game's monthly AI cap is worked out every hour (money kept this month from purchases with talks times the share, plus the base) and only goes up during a month; when it is reached every family gets Mirelo's built-in talks until the 1st. Anthropic's monthly limit follows it (the cap in US dollars plus the margin).</div>
+    <div id="aiCosts" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><label>Model <input id="aiModel" style="max-width:200px"></label><label>Anthropic workspace (empty: the whole organization) <input id="aiWorkspace" placeholder="wrkspc_..." style="max-width:220px"></label><button class="secondary" id="aiTextSave">Save</button></div>
+    <div id="aiTextMsg" class="muted"></div>
+    <div id="engineParts"></div>
+  </div>
   <div class="card hide" id="refundCard">
     <b>Refund requests (owner only)</b>
     <div class="muted">Requests made in the parent portal after Google Play's first 48 hours (SPEC-080). Our policy (Help, Refunds): a purchase made by a child or by mistake is refunded if asked within 14 days, once per family per year; anything that did not arrive or does not work is always refunded. "Policy says" is a hint only. To approve, tap Approve, then refund the order in Play Console (Order management): Google tells the game, the receipt shows Refunded and what was bought is taken back. Refuse needs a reason.</div>

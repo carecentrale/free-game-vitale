@@ -2,7 +2,7 @@
 
 Words: a **guardian** is the adult account (parent or legal guardian) that signs in, buys and manages. The paid packs are still called Supporter (monthly / lifetime) in Google Play; their IDs cannot change.
 
-Status: DECIDED BY THE PARENT (11 Nov 2026). Purchase code, admin panel and server checks are NOT BUILT yet.
+Status: DECIDED BY THE PARENT (11 Nov 2026). The purchase engine (server check, products, grants, admin cards) is built in 0.6.159 (SPEC-082, migration 0043); what the packages give is SPEC-083. The tables planned below became `products`, `subscriptions` and `family_grants` (migration 0043).
 Purchases are Android only (Google Play billing). The website shows "available in the Android app".
 
 ## Packages

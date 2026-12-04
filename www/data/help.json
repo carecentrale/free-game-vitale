@@ -84,6 +84,23 @@
       ]
     },
     {
+      "id": "buying",
+      "section": "grownups",
+      "title": "Buying and subscriptions",
+      "path": "/help/buying/",
+      "changed": "4 December 2026",
+      "text": [
+        "Purchases are made by a grown-up in the Android app, under Settings, For grown-ups, with your PIN and a sign-in. You see the price and what it gives before you pay. Subscriptions renew every month until you cancel; cancel any time in Google Play (For grown-ups, Manage or cancel). Receipts and refunds: see Purchases and receipts.",
+        "- Where do I buy? In the Android app: Settings, For grown-ups, Account, Support the game. Nothing is offered until a package is available.",
+        "- Can my child buy without me? No. Offers are only inside For grown-ups, behind your PIN. Buying asks for your PIN and a new sign-in every time (or your PIN alone within your monthly budget, if you turned that on), and never goes past your monthly budget. Your child never sees an offer or a price.",
+        "- How do I cancel? In Google Play: For grown-ups, Account, Manage or cancel opens your subscription there. After you cancel, everything keeps working to the end of the month you paid for.",
+        "- What if a payment fails? Google Play tries again for a while. Everything keeps working during Google's grace period; the parent portal shows Payment problem until it is fixed in Google Play.",
+        "- Can I buy on the web? No, purchases are made in the Android app for now.",
+        "- What happens after I pay? Our server checks the purchase with Google Play before anything is given, and gives it once, to your account, on every device where you are signed in. If the connection drops after paying, it arrives the next time the game opens.",
+        "Purchases are kept with your account (never your child's details). See Purchases and receipts (dreneric.com/help/purchases/) and Refunds (dreneric.com/help/refunds/)."
+      ]
+    },
+    {
       "id": "refunds",
       "section": "grownups",
       "title": "Refunds",
