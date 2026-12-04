@@ -159,9 +159,11 @@ async function prices() {
       const plan = g.ok && (g.j.basePlans || []).find((b: any) => b.basePlanId === p.plan_id);
       m = plan && ((plan.regionalConfigs || []).find((c: any) => c.regionCode === 'CA') || {}).price;
     } else {
-      const g = await play('/onetimeproducts/' + encodeURIComponent(p.product_id));
+      const g = await play('/oneTimeProducts/' + encodeURIComponent(p.product_id));
+      if (!g.ok) console.log('price onetime', p.product_id, g.status, JSON.stringify(g.j || {}).slice(0, 300));
       if (g.ok) for (const o of g.j.purchaseOptions || []) { const c = (o.regionalPricingAndAvailabilityConfigs || []).find((c: any) => c.regionCode === 'CA'); if (c && c.price) { m = c.price; break; } }
-      if (!m) { const h = await play('/inappproducts/' + encodeURIComponent(p.product_id)); const pr = h.ok && ((h.j.prices || {}).CA || h.j.defaultPrice); if (pr) m = { currencyCode: pr.currency, units: Math.floor(Number(pr.priceMicros) / 1e6), nanos: (Number(pr.priceMicros) % 1e6) * 1000 }; }
+      if (!m && g.ok) console.log('price onetime shape', p.product_id, JSON.stringify(g.j).slice(0, 400));
+      if (!m) { const h = await play('/inappproducts/' + encodeURIComponent(p.product_id)); if (!h.ok) console.log('price inapp', p.product_id, h.status); const pr = h.ok && ((h.j.prices || {}).CA || h.j.defaultPrice); if (pr) m = { currencyCode: pr.currency, units: Math.floor(Number(pr.priceMicros) / 1e6), nanos: (Number(pr.priceMicros) % 1e6) * 1000 }; }
     }
     if (m && m.currencyCode) {
       const c = cents(m);

@@ -54,8 +54,8 @@ create policy "owner words products" on public.products for update to authentica
   using (coalesce(auth.jwt() ->> 'email', '') = 'yammay@gmail.com') with check (coalesce(auth.jwt() ->> 'email', '') = 'yammay@gmail.com');
 -- the two products already in Play Console (docs/SUPPORTER_PACKAGES.md); what they give is SPEC-083's; both off
 insert into public.products (product_id, kind, plan_id, name, gives, sort, display_price) values
-  ('supporter_monthly', 'subs', 'monthly', 'Supporter Monthly', 'A daily chest of gems and more for your family', 1, 'CA$5.00'),
-  ('supporter_lifetime', 'inapp', null, 'Supporter Lifetime', '1,000 gems once, a daily chest of gems and more', 2, 'CA$100.00')
+  ('supporter_monthly', 'subs', 'monthly', 'Supporter Monthly', 'A daily chest of gems and more for your family', 1, 'CA$4.99'),
+  ('supporter_lifetime', 'inapp', null, 'Supporter Lifetime', '1,000 gems once, a daily chest of gems and more', 2, 'CA$99.99')
   on conflict (product_id) do nothing;
 
 -- ---- 2. Buyers and tokens ----

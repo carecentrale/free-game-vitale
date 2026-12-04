@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## After 0.6.160 (4 Dec 2026, no new game version): Google's prices read
+- The owner's Google service account (`drenerics-purchases@drenerics-play`, Play Console account ProJinx, Adventurers of Drenerics only: view financial data, manage orders and subscriptions) is set as the secret `GOOGLE_PLAY_SERVICE_ACCOUNT`. The server now reads Google's prices: Supporter Monthly CA$4.99, Supporter Lifetime CA$99.99.
+- Fix in the server function `purchase-engine` (version 3): Google's address for one-time products is `oneTimeProducts` (it asked `onetimeproducts`); it also notes in its log why a price could not be read.
+- The game's text prices in `products` were CA$5.00 and CA$100.00 (0043's starting rows); now CA$4.99 and CA$99.99 like Google's (the file 0043 says the same for a fresh database).
+
 ## 0.6.160: Supporter packages (SPEC-083 version 2, EPIC-7)
 - **Why**: the hand-off "SPEC-079 to SPEC-083", approved by Nick on 3 Dec 2026 at 22:42 (last of five releases). Built entirely on the purchase engine (0.6.159): no purchase code of its own. **Not offered yet**: the owner's "Offers in For grown-ups" stays 0 until the lawyer review (CF-001) and the Teacher Approved review; free Supporter given by the owner works now.
 - **Builder question 3** (answer written in the spec): the table is `supporters` (0008_guardian_packages was never applied; it is now marked superseded).
