@@ -64,7 +64,7 @@ export const SITE_PAGES = {
 export const TOP_LINKS = [['how', '/help/playing/', 'How to play'], ['new', '/release-notes.html', 'What is new'], ['help', '/help/', 'Help'], ['contact', '/contact.html', 'Contact']];
 // The footer line: "Made for children and families." until SPEC-013, then this (SPEC-013, owner 23 Nov 2026)
 export const FOOTER_LINE = 'For kids, families and players of every age.';
-export const FOOTER_LINKS = [['/help/playing/', 'How to play'], ['/release-notes.html', 'What is new'], ['/help/', 'Help'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/contact.html', 'Contact']];
+export const FOOTER_LINKS = [['/help/playing/', 'How to play'], ['/release-notes.html', 'What is new'], ['/help/', 'Help'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/help/refunds/', 'Refunds'], ['/contact.html', 'Contact']];   // 0.6.158 (SPEC-080): Refunds
 
 // ---- The help centre (0.6.157, SPEC-081) ----
 // One list of articles, www/data/help.json: the help home (/help/), Playing (/help/playing/: the How to play guide, copied

@@ -5510,6 +5510,23 @@ for (const db of ['ok', 'down']) {
   });
 }
 
+// ---- Purchases and receipts (0.6.158, SPEC-080) ----
+test('SPEC-080: For grown-ups, Activity has one Purchases and receipts row that opens the website; the game shows no purchase list', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.portal, null, { timeout: 60000 });
+    await page.evaluate(PARENT_OPEN_JS);
+    const r = await page.evaluate(async () => {
+      const P = window.gameTest.portal; P.open('activity');
+      const html = P.html(), box = document.getElementById('pPurchases');
+      const opened = []; const was = window.open; window.open = (u) => { opened.push(u); return null; };
+      document.getElementById('pPurchOpen').click(); await new Promise(r => setTimeout(r, 50)); window.open = was;
+      return { row: !!box && /Purchases and receipts/.test(box.innerHTML) && /Opens on the website/.test(box.innerHTML), list: /Order number|Refund asked|Receipt/.test(html), opened };
+    });
+    assert.ok(r.row, 'one row in Activity'); assert.equal(r.list, false, 'no purchase list in the game');
+    assert.deepEqual(r.opened, ['https://dreneric.com/parents#purchases']);
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }));
+
 // ---- Get help (0.6.157, SPEC-081) ----
 test('SPEC-081: Settings, Get help opens for everyone; a child taps a problem and Send (version, device kind, nothing typed); Help for grown-ups needs the PIN and is the only place to type; 3 messages a day', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {

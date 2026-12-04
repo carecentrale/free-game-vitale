@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.157 (3D)</title>
+<title>Adventurers of Drenerics v0.6.158 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4711,6 +4711,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.158', title: 'Receipts and refunds for grown-ups', items: [
+    'Grown-ups: see every purchase with a receipt in the parent portal, and ask for a refund from there.',
+  ] },
   { v: '0.6.157', title: 'A help centre', items: [
     'New: a Help centre at dreneric.com/help, and Get help in Settings to tell us about a problem.',
   ] },
@@ -13050,7 +13053,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.157';
+const VERSION = '0.6.158';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13337,6 +13340,8 @@ const MARKET_SETTINGS = [
   // 0.6.157 (SPEC-081): the help centre. Articles on Popular, the reply time we promise (working days), game messages a device
   // a day, days a message's note is kept
   ['help_popular', 'help', 5, 1, 20], ['help_reply_days', 'help', 3, 1, 30], ['help_msgs_day', 'help', 3, 1, 20], ['help_keep_days', 'help', 30, 7, 365],
+  // 0.6.158 (SPEC-080): the hours Google Play handles refunds, purchase lines before Show more (the website reads them)
+  ['refund_window_hours', 'purchases', 48, 1, 168], ['purchase_lines', 'purchases', 4, 2, 20],
   // 0.6.148 (SPEC-067): the parent portal. Minutes before For grown-ups closes by itself, lines shown before Show more, days the change history is kept
   ['portal_idle', 'portal', 2, 1, 10], ['portal_lines', 'portal', 4, 2, 20], ['portal_days', 'portal', 90, 30, 365],
   // 0.6.150 (SPEC-068): sign-in on the website (the game keeps them only so both lists stay the same): days a device is trusted,
@@ -13483,13 +13488,13 @@ function rateStore() {
 // The one helper that opens an outside page from the parent area (SPEC-058). A new link is a new row here, not new code:
 // { store: true } opens this app's own page in the Play Store app; { url } would open a web address in the browser.
 // It is only ever called from a grown-up's tap inside the parent area. true when the page was asked for.
-const OUTSIDE_PAGES = { play: { store: true } };
+const OUTSIDE_PAGES = { play: { store: true }, purchases: { url: 'https://dreneric.com/parents#purchases' } };   // 0.6.158 (SPEC-080): Purchases and receipts opens on the website
 async function openOutside(id) {
   const row = OUTSIDE_PAGES[id];
   if (!row || navigator.onLine === false) return false;
   try {
     if (row.store) { const p = rateStore(); if (!p) return false; await p.openAppStore(); return true; }
-    if (row.url) { window.open(row.url, '_blank', 'noopener'); return true; }
+    if (row.url) { const C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) location.assign(row.url); else window.open(row.url, '_blank', 'noopener'); return true; }   // in the app the phone's browser opens it
   } catch (e) {}
   return false;
 }
@@ -14080,6 +14085,7 @@ helpEl.addEventListener('click', async e => {
     '<div id="pActivity" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="reportsSent" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pEmail" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pPurchases" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '</div>' +
     '<div data-pscr="limits" style="display:none">' +
     '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">Playing with others</div>' +
@@ -14186,7 +14192,7 @@ helpEl.addEventListener('click', async e => {
   }
   const P_RENDER = {
     home: () => renderPHome(),
-    activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); },
+    activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
     limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount']); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); },
     learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     account: () => { renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
@@ -14221,6 +14227,19 @@ helpEl.addEventListener('click', async e => {
           : `<div style="font-size:13px">${esc((opts.find(o => o[0] === cur) || [0, String(cur)])[1])}. Sign in under Account to change this.</div>`) + '</div>';
     }).join('') + `<div id="${el}Msg" style="font-size:13px"></div>`;
   }
+  // ---- Purchases and receipts (0.6.158, SPEC-080): one row that opens the parent portal on the website. The game shows no
+  // purchase list of its own (the owner's choice: "add this into the webpage not in app").
+  function renderPPurchases() {
+    const r = pRowOf('purchases_game') || { name: 'Purchases and receipts', line: 'Opens on the website' };
+    document.getElementById('pPurchases').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><span style="font-size:15px;font-weight:700">${esc(r.name)}</span><br><span style="font-size:13px;opacity:.8">${esc(r.line)}</span></span>` +
+      `<button id="pPurchOpen" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Open</button></div><div id="pPurchMsg" style="font-size:13px"></div>`;
+  }
+  document.getElementById('pPurchases').addEventListener('click', async e => {
+    if (!e.target.closest('#pPurchOpen')) return;
+    const ok = await openOutside('purchases');
+    logEvent('purchase_history', ok ? 'open game' : 'open offline');
+    if (!ok) document.getElementById('pPurchMsg').textContent = 'Connect to the internet to open it.';
+  });
   // ---- Monthly budget for real money (0.6.156, SPEC-079 part C) ----
   // Kept and checked on the server (parent_settings.money_budget in cents, money_currency, money_fewer, money_tz). A first
   // budget, a higher one or Fewer requests turned on is the money level: the PIN (typed to open this area) and a new

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Adventurers of Drenerics: parent portal</title>
 <style>
+@media print{body *{visibility:hidden}#receipt,#receipt *{visibility:visible}#receipt{position:absolute;left:0;top:0;width:100%}}   /* SPEC-080: Print prints the receipt only */
   :root{--bg:#f4f6fb;--card:#fff;--ink:#1d2433;--muted:#667085;--line:#e4e7ee;--accent:#3b6fd8;--bad:#c0392b}
   @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111521;--card:#1a2030;--ink:#e8ecf5;--muted:#9aa3b5;--line:#2a3247;--accent:#6f9cf0;--bad:#ff6b5b}}
   :root[data-theme="dark"]{--bg:#111521;--card:#1a2030;--ink:#e8ecf5;--muted:#9aa3b5;--line:#2a3247;--accent:#6f9cf0;--bad:#ff6b5b}
@@ -114,13 +115,16 @@ async function load() {
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
   loadActivity().then(() => loadFamilyTrades()).catch(e => { $('activityBody').textContent = 'Not available: ' + e.message; });   // SPEC-052, SPEC-051
+  loadPurchases().catch(() => { $('purchasesBody').textContent = 'Not available right now.'; });   // SPEC-080
   $('tradingCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Trading: the owner's account only (SPEC-051)
   $('shareRateCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('treesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('badgesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Badges: the owner's account only (0.6.133, SPEC-070)   // Trees: the owner's account only (0.6.132, SPEC-063)   // Share and rate: the owner's account only, so the parent portal never mentions rating (SPEC-058)
   $('parentEmailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // parent emails switch: the owner's account only
   $('pinResetCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
-  $('helpCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-081: owner only, and checked by the database
+  $('helpCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
+  $('refundCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-080: owner only, and checked by the database
+  if (session.user.email === OWNER_EMAIL) loadRefunds().catch(() => {});   // SPEC-081: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) sb.rpc('support_message_counts').then(({ data, error }) => { $('helpCounts').innerHTML = error ? 'Not set up in the database yet (migration 0041).' : (data || []).length ? '<table><tr><th>Day</th><th>Kind</th><th>Topic</th><th>Messages</th></tr>' + data.map(r => `<tr><td>${esc(r.day)}</td><td>${r.kind === 'problem' ? 'A child tapped' : 'A grown-up wrote'}</td><td>${esc(r.topic)}</td><td>${r.n}</td></tr>`).join('') + '</table>' : 'No messages in the last 30 days.'; }, () => {});
   $('signinHelpCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Sign-in help (SPEC-068): owner only, and checked by the database   // PIN reset (SPEC-061): owner only, and checked by the database function
   if (session.user.email === OWNER_EMAIL) loadPinResets().catch(() => {});
@@ -955,6 +959,9 @@ const MARKET = [
   ['help_reply_days', 'help', 3, 1, 30, false, 'Reply time we promise (working days; shown on Contact and in the game)'],
   ['help_msgs_day', 'help', 3, 1, 20, false, 'Game messages a device can send a day (Get help)'],
   ['help_keep_days', 'help', 30, 7, 365, false, 'Days a game message\'s note is kept (delete support emails 30 days after closing)'],
+  // 0.6.158 (SPEC-080): purchases and refunds (owner only)
+  ['refund_window_hours', 'purchases', 48, 1, 168, false, 'Hours Google Play handles refunds (the receipt sends grown-ups to Google Play inside it)'],
+  ['purchase_lines', 'purchases', 4, 2, 20, false, 'Purchase lines shown before Show more'],
   // 0.6.148 (SPEC-067): the parent portal (owner only)
   ['portal_idle', 'portal', 2, 1, 10, false, 'Minutes before For grown-ups in the game closes by itself'],
   ['portal_lines', 'portal', 4, 2, 20, false, 'Lines shown before Show more'],
@@ -968,7 +975,7 @@ const MARKET = [
   ['signin_days', 'signin', 90, 30, 365, false, 'Days sign-in events are kept (Recent sign-ins, Sign-in help)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -1365,7 +1372,10 @@ function portalTabs() {
 }
 function showPart(id, rec = true) {
   if (id === 'owner' && !portalIsOwner) id = 'home';
+  const toPurchases = id === 'purchases';   // 0.6.158 (SPEC-080): the game's Purchases and receipts row opens /parents#purchases
+  if (toPurchases) id = 'activity';
   if (!['home', 'activity', 'limits', 'learning', 'account', 'owner'].includes(id)) id = 'home';
+  if (toPurchases) setTimeout(() => { const c = $('purchasesCard'); if (c) c.scrollIntoView(); }, 300);
   portalPart = id;
   for (const el of document.querySelectorAll('section.part')) el.classList.toggle('hide', el.dataset.part !== id);
   portalTabs();
@@ -1394,6 +1404,7 @@ function renderPortal() {
     `<div class="card" id="pinPortalCard"><b>${esc((portalRow('pin_reset') || { name: 'Reset a game\'s grown-up PIN' }).name)}</b><div class="muted">${esc((portalRow('pin_reset') || { line: '' }).line)}</div>` +
     `<div class="row" style="margin-top:8px"><input id="pinPortalCode" placeholder="Reset code" maxlength="12" autocomplete="off" style="max-width:180px;text-transform:uppercase;font-family:ui-monospace,monospace"><button id="pinPortalMake">Get an unlock code</button></div>` +
     `<div id="pinPortalOut" style="margin-top:8px;font-size:22px;font-weight:700;font-family:ui-monospace,monospace"></div><div id="pinPortalMsg" class="muted"></div></div>` +
+    `<div class="card"><b>Purchases and refunds</b><div class="muted">Every real-money purchase, with its receipt, is in Activity, <a href="/parents#purchases">Purchases (real money)</a>. How refunds work: <a href="/help/refunds/">Help, Refunds</a>.</div></div>` +
     `<div class="card"><b>${esc(portalRow('delete').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">${esc(portalRow('delete').line)}</span><a href="/delete-my-data.html">Delete my data</a></div></div>`;
   portalTabs();
 }
@@ -1586,6 +1597,107 @@ async function moneyBackWeb() {
   showPart('limits');
   await moneyFinish();
 }
+// ---- Purchases, receipts and refunds (0.6.158, SPEC-080) ----
+// One purchase record for every paid thing, written only on the server from Google Play's verified information. The
+// grown-up sees their own: newest first, Show more, a filter, Download (CSV), a receipt that prints, and Ask for a refund
+// (in Google Play's first hours: Google Play's own page; after that: a reason from a list, sent to the owner's card).
+// Records: purchase_history (website), counts only.
+const PURCH = { window: 48, rows: [], shown: 0, period: 'month', open: null, seller: null };
+const PURCH_STATE = { pending: 'Pending', paid: 'Paid', refund_asked: 'Refund asked', refunded: 'Refunded', refused: 'Refused by the budget' };
+const PURCH_HOW = { signin: 'PIN and sign-in', pin: 'PIN, inside the budget' };
+const REFUND_REASONS = [['mistake', 'Bought by mistake'], ['child', 'A child bought it'], ['not_arrived', 'It did not arrive'], ['not_working', 'It does not work'], ['other', 'Something else']];
+const REFUND_PLAY_URL = 'https://support.google.com/googleplay/answer/15574897';
+const purchRec = what => { try { sb.from('game_events').insert({ kind: 'purchase_history', version: 'web', detail: what }).then(() => {}, () => {}); } catch (e) {} };
+const purchMoney = (c, cur) => moneyFmtWeb(c, cur);
+const purchWhen = r => new Date(r.paid_at || r.created_at);
+function purchIn(r) {
+  const t = purchWhen(r), now = new Date();
+  if (PURCH.period === 'month') return t.getFullYear() === now.getFullYear() && t.getMonth() === now.getMonth();
+  if (PURCH.period === 'three') return now - t < 92 * 864e5;
+  if (PURCH.period === 'year') return t.getFullYear() === now.getFullYear();
+  return true;
+}
+async function loadPurchases() {
+  if (navigator.onLine === false) { $('purchasesBody').innerHTML = '<div class="muted">Connect to the internet to see purchases.</div>'; return; }
+  const [p, s] = await Promise.all([sb.from('purchases').select('id,order_id,product_name,gives,game_name,currency,price_cents,tax_cents,total_cents,state,approved_how,approved_mask,created_at,paid_at,refunded_at,refund_route').order('created_at', { ascending: false }).limit(1000), PURCH.seller ? null : sb.rpc('seller_info')]);
+  if (s && s.data) PURCH.seller = s.data;
+  if (p.error) { $('purchasesBody').innerHTML = '<div class="muted">Not set up in the database yet (migration 0042).</div>'; return; }
+  PURCH.rows = p.data || []; if (!PURCH.shown) PURCH.shown = PORTAL_CFG.lines;
+  drawPurchases();
+}
+function drawPurchases() {
+  const M = moneyWeb, list = PURCH.rows.filter(purchIn);
+  if (PURCH.open) return drawReceipt(PURCH.rows.find(r => r.id === PURCH.open));
+  $('purchasesBody').innerHTML = (M && M.budget !== null ? `<div>Spent this month: <b>${esc(purchMoney(M.spent, M.currency))}</b>. Left this month: <b>${esc(purchMoney(M.left, M.currency))}</b>.</div>` : '<div class="muted">No monthly budget yet: real-money purchases stay off until you set one in Limits and safety.</div>') +
+    `<div class="row" style="margin:8px 0">${[['month', 'This month'], ['three', 'Last 3 months'], ['year', 'This year'], ['all', 'All']].map(([k, l]) => `<button class="${k === PURCH.period ? '' : 'secondary'}" data-purch="period:${k}">${l}</button>`).join('')}<button class="secondary" data-purch="csv">Download</button></div>` +
+    (list.length ? '<table><tr><th>When</th><th>What</th><th>Game</th><th>Price</th><th>Approved</th><th>State</th></tr>' + list.slice(0, PURCH.shown).map(r =>
+      `<tr><td>${purchWhen(r).toLocaleString()}</td><td><button class="secondary" data-purch="open:${r.id}">${esc(r.product_name)}</button></td><td>${esc(r.game_name || '')}</td><td>${esc(purchMoney(r.total_cents, r.currency))}</td><td>${esc(PURCH_HOW[r.approved_how] || '')}</td><td>${esc(PURCH_STATE[r.state] || r.state)}</td></tr>`).join('') + '</table>' +
+      (list.length > PURCH.shown ? '<button class="secondary" data-purch="more">Show more</button>' : '') : '<div class="muted">No purchases in this time.</div>') +
+    '<div class="muted" style="margin-top:6px">Purchases are made in the Android app, by a grown-up. Kept six years for the tax records. How refunds work: <a href="/help/refunds/">Help, Refunds</a>.</div>';
+}
+function drawReceipt(r) {
+  if (!r) { PURCH.open = null; return drawPurchases(); }
+  const S = PURCH.seller || {}, inWindow = Date.now() - purchWhen(r).getTime() < PURCH.window * 3600e3;
+  $('purchasesBody').innerHTML = `<div id="receipt"><h3 style="margin:6px 0">Receipt</h3>` +
+    `<div><b>${esc(S.name || 'Adventurers of Drenerics')}</b><br>${esc(S.address || '')}<br>${esc(S.email || 'support@send.dreneric.com')}</div>` +
+    '<table style="margin-top:8px">' + [['Google Play order number', r.order_id], ['Date and time', purchWhen(r).toLocaleString()], ['Item', r.product_name], ['What it gives', r.gives || ''], ['Game', r.game_name || ''],
+      ['Price', purchMoney(r.price_cents, r.currency)], ['Tax', purchMoney(r.tax_cents, r.currency)], ['Total', purchMoney(r.total_cents, r.currency)], ['Paid', 'Paid through Google Play'],
+      ['Approved by', (r.approved_mask || '') + (r.approved_how ? ', ' + PURCH_HOW[r.approved_how] : '')], ['State', (PURCH_STATE[r.state] || r.state) + (r.refunded_at ? ' on ' + new Date(r.refunded_at).toLocaleDateString() : '')]]
+      .map(([k, v]) => `<tr><td class="muted">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('') + '</table></div>' +
+    `<div class="row" style="margin-top:8px"><button class="secondary" data-purch="print">Print or save as PDF</button>${r.state === 'paid' ? '<button class="secondary" data-purch="refund">Ask for a refund</button>' : ''}<button class="secondary" data-purch="close">Back to purchases</button></div>` +
+    `<div id="refundBox" style="margin-top:8px"></div><div class="muted">How refunds work: <a href="/help/refunds/">Help, Refunds</a>.</div>`;
+  PURCH.inWindow = inWindow;
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-purch]'); if (!t) return;
+  const [a, v] = t.dataset.purch.split(':');
+  if (a === 'period') { PURCH.period = v; PURCH.shown = PORTAL_CFG.lines; return drawPurchases(); }
+  if (a === 'more') { PURCH.shown += Math.max(PORTAL_CFG.lines, 10); return drawPurchases(); }
+  if (a === 'open') { PURCH.open = Number(v); purchRec('receipt'); return drawPurchases(); }
+  if (a === 'close') { PURCH.open = null; return drawPurchases(); }
+  if (a === 'print') return window.print();
+  if (a === 'csv') {
+    const rows = PURCH.rows.filter(purchIn), q = s => '"' + String(s ?? '').replace(/"/g, '""') + '"';
+    const csv = ['Date,Order number,Item,Game,Currency,Price,Tax,Total,Approved,State'].concat(rows.map(r => [purchWhen(r).toISOString(), r.order_id, r.product_name, r.game_name || '', r.currency,
+      (r.price_cents / 100).toFixed(2), (r.tax_cents / 100).toFixed(2), (r.total_cents / 100).toFixed(2), PURCH_HOW[r.approved_how] || '', PURCH_STATE[r.state] || r.state].map(q).join(','))).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })), link = document.createElement('a');
+    link.href = url; link.download = 'drenerics-purchases.csv'; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    purchRec('download'); return;
+  }
+  if (a === 'refund') {
+    $('refundBox').innerHTML = PURCH.inWindow
+      ? `<div class="card">Google Play handles refunds in the first ${PURCH.window} hours.<div class="row" style="margin-top:8px"><a class="btn btn-line" href="${REFUND_PLAY_URL}" target="_blank" rel="noopener" data-purch="playpage">Ask Google Play for a refund</a></div></div>`
+      : `<div class="card"><b>Why do you ask for a refund?</b>${REFUND_REASONS.map(([k, l]) => `<label style="display:block;margin:6px 0;min-height:44px"><input type="radio" name="refundWhy" value="${k}"> ${esc(l)}</label>`).join('')}<button data-purch="send">Send</button><div id="refundMsg" class="muted"></div></div>`;
+    return;
+  }
+  if (a === 'playpage') { purchRec('refund play'); return; }
+  if (a === 'send') {
+    const why = (document.querySelector('input[name="refundWhy"]:checked') || {}).value;
+    if (!why) { $('refundMsg').textContent = 'Pick one reason.'; return; }
+    const { data } = await sb.rpc('refund_ask', { p_purchase: PURCH.open, p_reason: why });
+    if (data === 'ok') { purchRec('refund us ' + why); await loadPurchases(); return; }
+    $('refundMsg').textContent = data === 'play' ? 'Google Play handles refunds in the first hours: ask there.' : 'Not sent. Please try again.';
+  }
+});
+// The owner's card: refund requests
+async function loadRefunds() {
+  const { data, error } = await sb.rpc('refund_requests_owner');
+  if (error) { $('refundList').textContent = 'Not set up in the database yet (migration 0042).'; return; }
+  const reasonWord = k => (REFUND_REASONS.find(x => x[0] === k) || [k, k])[1];
+  $('refundList').innerHTML = (data || []).length ? '<table><tr><th>Asked</th><th>Order</th><th>Item</th><th>Total</th><th>Reason</th><th>Policy says</th><th></th></tr>' + data.map(r =>
+    `<tr><td>${new Date(r.at).toLocaleString()}</td><td>${esc(r.order_id)}</td><td>${esc(r.product_name)}</td><td>${esc(moneyFmtWeb(r.total_cents, r.currency))}</td><td>${esc(reasonWord(r.reason))}</td><td>${r.in_policy === null ? 'Your call' : r.in_policy ? 'Refund' : 'Outside the policy'}</td>` +
+    `<td>${r.decision === 'waiting' ? `<button class="secondary" data-refund="approved:${r.id}">Approve</button> <select data-refundwhy="${r.id}" aria-label="Reason to refuse"><option value="outside_policy">Outside the policy</option><option value="already_refunded_this_year">Already refunded this year</option><option value="used_or_received">Used or received</option><option value="not_found">Order not found</option><option value="other">Other</option></select> <button class="secondary" data-refund="refused:${r.id}">Refuse</button>`
+      : esc(r.decision === 'approved' ? 'Approved: refund it in Play Console' : 'Refused (' + (r.refuse_reason || '') + ')')}</td></tr>`).join('') + '</table>' : '<span class="muted">No refund requests.</span>';
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-refund]'); if (!t) return;
+  const [d, id] = t.dataset.refund.split(':');
+  const why = d === 'refused' ? (document.querySelector(`[data-refundwhy="${id}"]`) || {}).value : null;
+  const { data } = await sb.rpc('refund_decide', { p_request: Number(id), p_decision: d, p_reason: why });
+  if (data) purchRec('decided ' + d);
+  loadRefunds();
+});
+// ---- end of purchases ----
 // ---- Reset a game's grown-up PIN (0.6.156, SPEC-079 part D) ----
 // The grown-up types the reset code shown on the game's Forgot the PIN? card and gets an unlock code to type in the game.
 // Only for a device where this grown-up's account signed in before (the database checks it: pin_portal_unlock).
@@ -1605,8 +1717,9 @@ document.addEventListener('click', async e => {
 async function portalStart() {
   try { PORTAL = await (await fetch('/data/portal.json', { cache: 'no-cache' })).json(); } catch (e) { portalRec('fail', 'all'); }
   try {
-    const { data } = await sb.from('market_settings').select('key,value').in('key', ['portal_lines', 'portal_days']);
-    for (const r of data || []) { if (r.key === 'portal_lines' && r.value >= 2 && r.value <= 20) PORTAL_CFG.lines = r.value; if (r.key === 'portal_days' && r.value >= 30 && r.value <= 365) PORTAL_CFG.days = r.value; }
+    const { data } = await sb.from('market_settings').select('key,value').in('key', ['portal_lines', 'portal_days', 'refund_window_hours', 'purchase_lines']);
+    for (const r of data || []) { if (r.key === 'portal_lines' && r.value >= 2 && r.value <= 20) PORTAL_CFG.lines = r.value; if (r.key === 'portal_days' && r.value >= 30 && r.value <= 365) PORTAL_CFG.days = r.value;
+      if (r.key === 'refund_window_hours' && r.value >= 1 && r.value <= 168) PURCH.window = Number(r.value); if (r.key === 'purchase_lines' && r.value >= 2 && r.value <= 20) PURCH.shown = Number(r.value); }   // SPEC-080
   } catch (e) {}
   actShown = PORTAL_CFG.lines;
   await moneyLoad();   // SPEC-079
@@ -1874,6 +1987,8 @@ document.addEventListener('click', async e => {
     <div id="familyTrades"></div>
   </div>
   <div class="card" id="emailCard"><b>Email me a report</b><div id="emailBody"></div></div>
+  <!-- Purchases (real money), 0.6.158 (SPEC-080): the website only; the game's For grown-ups opens this card -->
+  <div class="card" id="purchasesCard"><b>Purchases (real money)</b><div id="purchasesBody" style="font-size:16px"></div></div>
   </section>
   <section id="partLimits" data-part="limits" class="part hide"><div id="limitsBody"></div></section>
   <section id="partLearning" data-part="learning" class="part hide"><div class="card" id="learnCard"><b>Maths and Words levels</b><div id="learnBody"></div></div>
@@ -2128,6 +2243,11 @@ document.addEventListener('click', async e => {
     <div id="helpOut" class="muted" style="margin-top:8px"></div>
   </div>
 
+  <div class="card hide" id="refundCard">
+    <b>Refund requests (owner only)</b>
+    <div class="muted">Requests made in the parent portal after Google Play's first 48 hours (SPEC-080). Our policy (Help, Refunds): a purchase made by a child or by mistake is refunded if asked within 14 days, once per family per year; anything that did not arrive or does not work is always refunded. "Policy says" is a hint only. To approve, tap Approve, then refund the order in Play Console (Order management): Google tells the game, the receipt shows Refunded and what was bought is taken back. Refuse needs a reason.</div>
+    <div id="refundList" style="margin-top:8px"></div>
+  </div>
   <div class="card hide" id="helpCountsCard">
     <b>Help centre messages (owner only)</b>
     <div class="muted">Messages sent from the game's Get help panel (SPEC-081), by day, kind and topic, for the last 30 days. They arrive in the support inbox (support@send.dreneric.com, received by Resend) with the topic in the subject; reply from there. Delete each support email 30 days after the request is closed (the privacy page says so). No device or account is shown here.</div>
