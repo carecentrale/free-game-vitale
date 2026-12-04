@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.162: Save button in Change my hero (Nick's request, 4 Dec 2026)
+- **Why**: Nick, testing 0.6.161: the Cancel and Save buttons at the bottom of Change my hero were small grey browser buttons (the hero panel's buttons never had the warm style, since 0.6.125). His choice: "Just do save, x can be top right".
+- Change my hero and Change my name (and the word pieces): one big green Save button at the bottom, which stays in view while the choices scroll; a round X at the top right closes without saving (in the word pieces it goes back). Type your own name keeps its Back button.
+- **Tests**: `heroes-3d.test.mjs` (the X, the one Save, the style). **Checked**: fast tests; browser tests SPEC-078 and 0.6.125; a picture of the panel. **Not checked**: played by Nick.
+
 ## 0.6.161: 3D heroes that swim, cast and fight (SPEC-078 version 2)
 - **Why**: SPEC-078 v2, marked Ready to build; Nick's "Ready to build 078 go ahead" (4 Dec 2026). The block-built hero becomes a cute 3D hero, like the monsters.
 - **Files** (all CC0, from the PM's zip, checksums checked): five KayKit Adventurers heroes and five held items by Kay Lousberg, and one moves file (13 KayKit Character Animations clips plus Swim_Fwd_Loop and Swim_Idle_Loop from Quaternius, moved onto the KayKit skeleton) in `www/models/heroes/`; rows in `docs/ASSETS.md`; licence copies in `docs/licences/`. The Barbarian is not used.

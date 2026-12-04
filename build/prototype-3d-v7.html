@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.161 (3D)</title>
+<title>Adventurers of Drenerics v0.6.162 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -463,6 +463,11 @@
   @media (max-height:720px){.hpre svg{width:84px;height:84px}}
   /* 3D heroes (0.6.161, SPEC-078): the turning hero beside the choices (above them on a narrow phone), faces, hair colours, skins */
   #heroPanel .box.wide{width:min(780px,100%)}
+  /* 0.6.162: Cancel and Save in Change my hero / Change my name: warm pill buttons, kept in view at the bottom while the choices scroll */
+  #heroPanel .nav{display:flex;gap:10px;position:sticky;bottom:-16px;margin:14px -16px -16px;padding:10px 16px 14px;background:var(--wp);border-top:2px solid var(--wb)}
+  #heroPanel .nav button{flex:1;min-height:52px;border:0;border-radius:999px;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd);font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
+  #heroPanel .nav button.secondary{background:#fff6e6;color:var(--wt);border:2px solid var(--wb);box-shadow:none}
+  #heroPanel .box{position:relative}#heroPanel .hx{position:absolute;top:10px;right:10px;z-index:2;width:48px;height:48px;border-radius:50%;border:2px solid var(--wb);background:#fff6e6;color:var(--wt);font-size:22px;font-weight:900;line-height:1;cursor:pointer;font-family:inherit}
   .hmk{display:block}.hside{text-align:center}
   @media (min-width:640px){.hmk{display:grid;grid-template-columns:232px minmax(0,1fr);gap:16px;align-items:start}.hside{position:sticky;top:0}.hopts .hline:first-child{margin-top:0}}
   .hpre.h3pre{border-radius:20px;width:220px;height:260px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#fffaf0,#f0d6ac)}
@@ -4880,6 +4885,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.162', title: 'Bigger Save button', items: [
+    'Change my hero and Change my name have a big Save button that stays in view, and an X at the top to close.',
+  ] },
   { v: '0.6.161', title: 'Your hero is now 3D!', items: [
     'Your hero is now 3D! Pick an outfit, a face, a hair colour and a skin tone. Heroes really swim, cast fireballs and swing their swords.',
     'Two new kinds of hero: Explorer and Ranger. The kind of hero only changes how your hero looks.',
@@ -13241,7 +13249,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.161';
+const VERSION = '0.6.162';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19056,7 +19064,8 @@ function renderHeroPanel() {
   const body = P.mode === 'hero' ? heroMakerHtml(P.h, P.own)
     : P.mode === 'pieces' ? piecesHtml()
     : heroNameHtml(P.name, P.recent, '<button class="hpill wide" data-pieces="1">Make my own name</button>' + nameOwnButton());
-  P.el.innerHTML = `<div class="box${P.mode === 'hero' ? ' wide' : ''}"><h2>${title}</h2>${body}<div class="nav"><button data-hcancel="1" class="secondary">${P.mode === 'pieces' ? 'Back' : 'Cancel'}</button><button data-hsave="1">Save</button></div></div>`;
+  // 0.6.162 (Nick, 4 Dec 2026): Save only at the bottom; the X at the top right closes without saving (in word pieces: back)
+  P.el.innerHTML = `<div class="box${P.mode === 'hero' ? ' wide' : ''}"><button class="hx" data-hcancel="1" aria-label="${P.mode === 'pieces' ? 'Back' : 'Close'}">&#10005;</button><h2>${title}</h2>${body}<div class="nav"><button data-hsave="1">Save</button></div></div>`;
   if (P.mode === 'hero') heroMakerMounted(P.el, P.h);
 }
 function openHeroPanel(mode) {
