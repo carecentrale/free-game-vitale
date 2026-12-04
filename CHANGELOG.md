@@ -5,6 +5,8 @@ Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one versio
 ## After 0.6.160 (4 Dec 2026, no new game version): Google's prices read
 - The owner's Google service account (`drenerics-purchases@drenerics-play`, Play Console account ProJinx, Adventurers of Drenerics only: view financial data, manage orders and subscriptions) is set as the secret `GOOGLE_PLAY_SERVICE_ACCOUNT`. The server now reads Google's prices: Supporter Monthly CA$4.99, Supporter Lifetime CA$99.99.
 - Fix in the server function `purchase-engine` (version 3): Google's address for one-time products is `oneTimeProducts` (it asked `onetimeproducts`); it also notes in its log why a price could not be read.
+- Google's purchase notices: topic `play-billing` and push subscription `play-billing-to-server` (never expires) in the Cloud project drenerics-play; Play Console, Monetization setup: real-time notifications on (subscriptions, voided purchases and all one-time products). Instead of a key in the address (a secret the owner would have to type), each notice is signed by Google for the service account drenerics-purchases, and the server checks the signature with Google's published keys (`googleSigned`, `pushClaimsOk`, tested). Google's test notification arrived and passed the check (4 Dec 2026, 16:00 UTC). Server function version 4.
+- License testing: a new Play Console email list "License testers" with the owner's account only (the existing "Family" list was left off).
 - The game's text prices in `products` were CA$5.00 and CA$100.00 (0043's starting rows); now CA$4.99 and CA$99.99 like Google's (the file 0043 says the same for a fresh database).
 
 ## 0.6.160: Supporter packages (SPEC-083 version 2, EPIC-7)

@@ -3,7 +3,7 @@
 // schedule's vault secret). The rules are in logic.mjs.
 // Secrets (set in Supabase only, never in the game, the website, the repository or a chat):
 //   GOOGLE_PLAY_SERVICE_ACCOUNT  the Google Cloud service account key (JSON) with Play Developer API access
-//   PLAY_RTDN_KEY                the key in the address Google's Pub/Sub push subscription calls (?key=...)
+//   PLAY_RTDN_KEY                (optional) a key in the push address (?key=...); since 4 Dec 2026 Google signs each notice instead
 //   ANTHROPIC_ADMIN_KEY          Anthropic Admin key, used only here, only to set the monthly spend limit
 //   RESEND_API_KEY               the owner's warning emails
 // Calls:
@@ -11,11 +11,12 @@
 //        { ok, start, buyer } (buyer: the code the game gives Google Play) or { error }.
 //   POST { action: 'verify', product, token }                 grown-up signed in: after Google's sheet. Google is asked; the
 //        server acknowledges, writes the purchase record and gives what it gives, once. { ok, state } or { error }.
-//   POST ?key=<PLAY_RTDN_KEY> (Google Pub/Sub push)            renewals, cancellations, payment problems, refunds.
+//   POST from Google Pub/Sub push, signed by Google (OIDC token for PUSH_ACCOUNT, audience PUSH_URL): renewals,
+//        cancellations, payment problems, refunds. (Or ?key=<PLAY_RTDN_KEY> if that secret is set.)
 //   POST { action: 'hourly' } with x-cron-secret               prices, the AI cap, Anthropic's limit, warnings, flags, refunds.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { ORIGINS, PACKAGE, readStart, readVerify, startAnswer, readNotice, oneTimeState, subState, subPaid, subExpiry, buyerOf, gives,
-  cents, capCad, anthropicAmount, warnings, warnEmail } from './logic.mjs';
+  cents, capCad, anthropicAmount, warnings, warnEmail, pushClaimsOk } from './logic.mjs';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const cors = (req: Request) => { const o = req.headers.get('origin') || ''; return { 'access-control-allow-origin': ORIGINS.includes(o) ? o : ORIGINS[0], 'vary': 'origin', 'access-control-allow-headers': 'content-type, apikey, authorization', 'access-control-allow-methods': 'POST, OPTIONS' }; };
@@ -53,6 +54,24 @@ async function play(path: string, method = 'GET', body?: unknown) {
 }
 const settings = async () => { const { data } = await db.from('market_settings').select('key,value'); return Object.fromEntries((data || []).map((r: any) => [r.key, Number(r.value)])); };
 const num = (S: any, k: string, d: number) => Number.isFinite(S[k]) ? S[k] : d;
+
+// ---- Google's signature on a push notice (RS256, Google's published keys) ----
+let gCerts: { keys: any[], until: number } | null = null;
+const b64uBytes = (t: string) => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)), c => c.charCodeAt(0));
+async function googleSigned(req: Request): Promise<boolean> {
+  const tok = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+  const parts = tok.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const head = JSON.parse(new TextDecoder().decode(b64uBytes(parts[0]))), claims = JSON.parse(new TextDecoder().decode(b64uBytes(parts[1])));
+    if (head.alg !== 'RS256' || !pushClaimsOk(claims)) return false;
+    if (!gCerts || gCerts.until < Date.now()) { const r = await fetch('https://www.googleapis.com/oauth2/v3/certs'); gCerts = { keys: (await r.json()).keys || [], until: Date.now() + 3600e3 }; }
+    const jwk = gCerts.keys.find((k: any) => k.kid === head.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64uBytes(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
+  } catch (e) { return false; }
+}
 
 // ---- One purchase token: ask Google, acknowledge, record, give once ----
 async function handle(token: string, productId: string, hintUser: string | null): Promise<{ ok: boolean, state: string }> {
@@ -215,11 +234,14 @@ Deno.serve(async req => {
   let b: any = {};
   try { b = await req.json(); } catch { /* empty */ }
   try {
-    // Google's notice (Pub/Sub push): the key in the address; the message is only a pointer: Google is asked again
+    // Google's notice (Pub/Sub push), signed by Google (or with the key in the address); the message is only a pointer:
+    // Google is asked again
     const key = new URL(req.url).searchParams.get('key');
-    if (key !== null) {
+    if (key !== null || (b && b.message && b.subscription)) {
       const want = Deno.env.get('PLAY_RTDN_KEY');
-      if (!want || key !== want) return json({ error: 'bad' }, 403);
+      const ok = key !== null ? !!want && key === want : await googleSigned(req);
+      if (!ok) return json({ error: 'bad' }, 403);
+      if (readNotice(b)?.kind === 'test') console.log('play notice test received');
       const n = readNotice(b);
       if (n && n.kind === 'voided') await refunded(n.token || null, n.order || null);
       else if (n && (n.kind === 'subs' || n.kind === 'inapp') && n.token && n.product) await handle(n.token, n.product, null);

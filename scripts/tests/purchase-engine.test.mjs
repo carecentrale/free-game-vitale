@@ -53,7 +53,12 @@ test('done when 2 and 3: Google\'s notices (paid offline, renewals, payment prob
   assert.match(sql, /s\.state in \('active', 'grace'\) or \(s\.state = 'cancelled' and s\.expires_at > now\(\)\)/);
   assert.equal(L.oneTimeState({ purchaseState: 0 }), 'paid'); assert.equal(L.oneTimeState({ purchaseState: 2 }), 'pending', 'a pending payment gives nothing');
   // the notice is only a pointer: Google is asked again; the push is checked with its own key
-  assert.match(fn, /key !== want/); assert.match(fn, /PLAY_RTDN_KEY/);
+  assert.match(fn, /key === want/); assert.match(fn, /await googleSigned\(req\)/);
+  // a signed notice must name Google, our address and our service account, and be in date (4 Dec 2026: no key to type)
+  const now = 1800000000, ok = { iss: 'https://accounts.google.com', aud: L.PUSH_URL, email: L.PUSH_ACCOUNT, email_verified: true, exp: now + 600, iat: now };
+  assert.ok(L.pushClaimsOk(ok, now));
+  for (const bad of [{ iss: 'https://evil.example' }, { aud: L.PUSH_URL + '?x' }, { email: 'someone@gmail.com' }, { email_verified: false }, { exp: now - 1 }]) assert.ok(!L.pushClaimsOk({ ...ok, ...bad }, now), JSON.stringify(bad));
+  assert.match(fn, /crypto\.subtle\.verify\('RSASSA-PKCS1-v1_5'/);
   // a refund: the receipt says Refunded (SPEC-080) and what was given is taken back
   assert.match(fn, /rpc\('purchase_refunded'/); assert.match(fn, /rpc\('engine_take_back'/);
   assert.match(sql, /update public\.talk_balances set bank = greatest\(0, bank - g\.talks\)/);

@@ -41,6 +41,15 @@ export function readNotice(body) {
   return null;
 }
 
+// Google's signed notices (Pub/Sub push with authentication): the token's claims must name Google, our address and the
+// service account the push subscription signs with. The signature itself is checked in index.ts with Google's keys.
+export const PUSH_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co/functions/v1/purchase-engine';
+export const PUSH_ACCOUNT = 'drenerics-purchases@drenerics-play.iam.gserviceaccount.com';
+export function pushClaimsOk(c, nowSec = Math.floor(Date.now() / 1000)) {
+  return !!c && ['https://accounts.google.com', 'accounts.google.com'].includes(c.iss) && c.aud === PUSH_URL
+    && c.email === PUSH_ACCOUNT && c.email_verified === true && Number(c.exp) > nowSec && Number(c.iat) <= nowSec + 300;
+}
+
 // What a product gives, from the owner's numbers (prod_<id>_gems, prod_<id>_talks). A subscription's talks are a daily
 // allowance (kept by its state), not a bank; its gems come once, with its first order only.
 export function gives(product, settings, firstOrder) {
