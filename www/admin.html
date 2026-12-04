@@ -124,8 +124,9 @@ async function load() {
   $('pinResetCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('helpCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('refundCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
-  $('engineCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL); $('aiCostsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-082: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadEngine().catch(() => {});   // SPEC-080: owner only, and checked by the database
+  $('engineCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL); $('aiCostsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL); $('supporterCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-082, SPEC-083: owner only, and checked by the database
+  if (session.user.email === OWNER_EMAIL) loadEngine().catch(() => {});
+  if (session.user.email === OWNER_EMAIL) loadSupporters().catch(() => {});   // SPEC-080: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) loadRefunds().catch(() => {});   // SPEC-081: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) sb.rpc('support_message_counts').then(({ data, error }) => { $('helpCounts').innerHTML = error ? 'Not set up in the database yet (migration 0041).' : (data || []).length ? '<table><tr><th>Day</th><th>Kind</th><th>Topic</th><th>Messages</th></tr>' + data.map(r => `<tr><td>${esc(r.day)}</td><td>${r.kind === 'problem' ? 'A child tapped' : 'A grown-up wrote'}</td><td>${esc(r.topic)}</td><td>${r.n}</td></tr>`).join('') + '</table>' : 'No messages in the last 30 days.'; }, () => {});
   $('signinHelpCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Sign-in help (SPEC-068): owner only, and checked by the database   // PIN reset (SPEC-061): owner only, and checked by the database function
@@ -977,10 +978,16 @@ const MARKET = [
   ['ai_warn', 'engine', 80, 10, 100, false, 'Warn at this share of the AI cap (%)'],
   ['prod_supporter_monthly_on', 'products', 0, 0, 1, false, 'Supporter Monthly: offered (1) or not (0)'],
   ['prod_supporter_monthly_gems', 'products', 0, 0, 100000, false, 'Supporter Monthly: gems with the first month'],
-  ['prod_supporter_monthly_talks', 'products', 0, 0, 1000, false, 'Supporter Monthly: Mirelo talks a day'],
+  ['prod_supporter_monthly_talks', 'products', 1, 0, 1000, false, 'Supporter Monthly: Mirelo talks a day'],
   ['prod_supporter_lifetime_on', 'products', 0, 0, 1, false, 'Supporter Lifetime: offered (1) or not (0)'],
-  ['prod_supporter_lifetime_gems', 'products', 0, 0, 100000, false, 'Supporter Lifetime: gems once'],
-  ['prod_supporter_lifetime_talks', 'products', 0, 0, 10000, false, 'Supporter Lifetime: Mirelo talks (in all)'],
+  ['prod_supporter_lifetime_gems', 'products', 1000, 0, 100000, false, 'Supporter Lifetime: gems once (the first gift)'],
+  ['prod_supporter_lifetime_talks', 'products', 365, 0, 10000, false, 'Supporter Lifetime: Mirelo talks (in all)'],
+  // 0.6.160 (SPEC-083): Supporter packages (owner only); the database reads them
+  ['sup_chest', 'supporter', 50, 0, 1000, false, 'Gems in each daily chest (each player in a Supporter family)'],
+  ['sup_buildup', 'supporter', 1, 0, 1, false, "Monthly: unopened days add up (1) or not (0)"],
+  ['sup_slots', 'supporter', 10, 0, 50, false, 'Extra cloud saves for a Supporter family'],
+  ['sup_history', 'supporter', 180, 90, 730, false, 'Days of gem history in the parent portal for a Supporter family'],
+  ['sup_hold', 'supporter', 365, 30, 1095, false, 'Days extra cloud saves are kept, locked, after Supporter ends'],
   // 0.6.148 (SPEC-067): the parent portal (owner only)
   ['portal_idle', 'portal', 2, 1, 10, false, 'Minutes before For grown-ups in the game closes by itself'],
   ['portal_lines', 'portal', 4, 2, 20, false, 'Lines shown before Show more'],
@@ -994,8 +1001,8 @@ const MARKET = [
   ['signin_days', 'signin', 90, 30, 365, false, 'Days sign-in events are kept (Recent sign-ins, Sign-in help)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []]];
-const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts' };   // parts drawn in another card of this page (same saving, same log)
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']]];
+const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
 function marketCurve(part) {
@@ -1226,24 +1233,33 @@ function actSummary(log, period, now = Date.now()) {
   const top = {}; for (const e of list) if (e[1] < 0 && SPEND.has(part(e))) top[e[2]] = (top[e[2]] || 0) + 1;
   return { earned, spent, trades, top: Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([r]) => reasonWords(r)) };
 }
+// 0.6.160 (SPEC-083): days of gem history (180 for a Supporter family), and the note before extra saves are deleted
+const histDays = P => P && P.sup && P.sup.kind ? Math.max(90, Number(P.sup.history) || 180) : 90;
+function supHoldNote(P) {
+  const h = P && P.sup && !P.sup.kind && P.sup.hold_until && (P.sup.saved || []).length ? new Date(P.sup.hold_until) : null;
+  if (!h) return '';
+  const days = Math.ceil((h - Date.now()) / 864e5);
+  return days <= 30 ? `<div class="card" style="border-color:#c0392b"><b>Extra cloud saves</b>: your ${P.sup.saved.length} extra saves will be deleted on ${h.toLocaleDateString()} (in ${days} days). Become a Supporter again in the Android app to keep them.</div>` : '';
+}
 async function loadActivity() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return;
   const uid = session.user.id;
-  const [cs, ps, rq, tags] = await Promise.all([
+  const [cs, ps, rq, tags, sup] = await Promise.all([
     sb.from('cloud_saves').select('save,updated_at').eq('user_id', uid).maybeSingle(),
     sb.from('parent_settings').select('*').eq('user_id', uid).maybeSingle(),
     sb.from('parent_requests').select('id,kind,what,label,gems,status,created_at').order('id', { ascending: false }).limit(50),
     sb.rpc('hero_tags_for_parent'),   // each of this grown-up's games: name, user name, approved typed name (0.6.125)
+    sb.rpc('supporter_mine'),   // 0.6.160 (SPEC-083): a Supporter family keeps 180 days of history; extra saves held after the end
   ]).then(r => r);
   let save = null; try { save = cs.data ? JSON.parse(cs.data.save) : null; } catch (e) {}
-  parentState = { uid, email: session.user.email || '', save, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [], games: Array.isArray(tags && tags.data) ? tags.data : [] };
+  parentState = { uid, email: session.user.email || '', save, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [], games: Array.isArray(tags && tags.data) ? tags.data : [], sup: sup && !sup.error ? sup.data : null };
   renderActivity();
 }
 function renderActivity() {
   const P = parentState;
   if (!P) return;
-  const log = P.save && P.save.gems && Array.isArray(P.save.gems.log) ? P.save.gems.log.filter(e => Array.isArray(e) && e[0] >= Date.now() - 90 * 86400e3) : [];
+  const log = P.save && P.save.gems && Array.isArray(P.save.gems.log) ? P.save.gems.log.filter(e => Array.isArray(e) && e[0] >= Date.now() - histDays(P) * 86400e3) : [];
   const waiting = P.requests.filter(r => r.status === 'waiting');
   let h = '';
   renderPortal();   // 0.6.148 (SPEC-067): Home, Limits and safety, Learning and Account are drawn from the same state
@@ -1267,12 +1283,12 @@ function renderActivity() {
     const f = { all: () => true, earned: e => e[1] > 0, spent: e => e[1] < 0, trades: e => part(e) === 'trade' }[actFilter];
     let bal = log.reduce((a, e) => a + e[1], 0);
     const rows = []; for (const e of log.slice().reverse()) { if (f(e)) rows.push([e, bal]); bal -= e[1]; }
-    h += `<div class="row" style="margin-top:10px"><b>Gem history (last 90 days)</b>${['all', 'earned', 'spent', 'trades'].map(k => `<button class="${k === actFilter ? '' : 'secondary'}" data-afilter="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>` +
+    h += `<div class="row" style="margin-top:10px"><b>Gem history (last ${histDays(P)} days)</b>${['all', 'earned', 'spent', 'trades'].map(k => `<button class="${k === actFilter ? '' : 'secondary'}" data-afilter="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>` +
       '<table><tr><th>When</th><th>What</th><th>Balance after</th></tr>' + rows.slice(0, actShown).map(([e, b]) => `<tr><td>${new Date(e[0]).toLocaleString()}</td><td>${e[1] > 0 ? '+' : ''}${e[1]} ${esc(reasonWords(e[2]))}</td><td>${b}</td></tr>`).join('') + '</table>' +
       (rows.length > actShown ? '<button class="secondary" data-amore="1">Show more</button>' : '') +
       `<div class="muted">This is the game last saved to the cloud (${new Date((P.save.at || Date.now())).toLocaleString()}).</div>`;
   }
-  $('activityBody').innerHTML = h;
+  $('activityBody').innerHTML = supHoldNote(P) + h;   // SPEC-083: the note 30 days (and 7) before extra saves are deleted
   if ($('emailBody')) $('emailBody').innerHTML = P.ready ? portalRows(['email_reports', 'email_requests'], P.settings) + '<div class="muted" style="margin-top:6px">Emails go only to your verified sign-in address' + (P.email ? ' (' + esc(P.email) + ')' : '') + ', from reports@send.dreneric.com. Every email has an unsubscribe link.</div>' : '';
 }
 const psSel = (k, list, cur, label, bare) => bare ? `<select data-ps="${k}" aria-label="${label}" style="padding:8px;min-width:140px">${list.map(([v, l]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`).join('')}</select>`
@@ -1786,6 +1802,26 @@ document.addEventListener('click', async e => {
   }
 });
 // ---- end of purchase engine and AI costs ----
+// ---- Supporters (0.6.160, SPEC-083): owner only (supporters_owner and the free grants answer nothing to anyone else) ----
+const SUP_REASONS = { cost: "Can't afford it", school: 'School', tester: 'Tester', other: 'Other' };
+async function loadSupporters() {
+  const { data, error } = await sb.rpc('supporters_owner');
+  if (error || !data) { $('supOwner').textContent = 'Not set up in the database yet (migration 0044).'; return; }
+  $('supOwner').innerHTML = `<div>Lifetime: ${data.lifetime}. Monthly: ${data.monthly}. Free: ${(data.free || []).filter(f => !f.ended && (!f.until || new Date(f.until) > new Date())).length}. Extra saves held after the end: ${data.held}.</div>` +
+    ((data.free || []).length ? '<table style="margin-top:6px"><tr><th>Account</th><th>Reason</th><th>From</th><th>Until</th><th>Ended</th></tr>' + data.free.map(f =>
+      `<tr><td>${esc(f.email)}</td><td>${esc(SUP_REASONS[f.reason] || f.reason)}</td><td>${new Date(f.from).toLocaleDateString()}</td><td>${f.until ? new Date(f.until).toLocaleDateString() : 'No end'}</td><td>${f.ended ? new Date(f.ended).toLocaleDateString() : ''}</td></tr>`).join('') + '</table>' : '');
+}
+document.addEventListener('click', async e => {
+  if (!e.target || (e.target.id !== 'supGrant' && e.target.id !== 'supEnd')) return;
+  const email = $('supEmail').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('supMsg').textContent = 'Type the grown-up\'s sign-in address.'; return; }
+  const { data } = e.target.id === 'supGrant'
+    ? await sb.rpc('supporter_free_set', { p_email: email, p_until: $('supUntil').value || null, p_reason: $('supReason').value })
+    : await sb.rpc('supporter_free_end', { p_email: email });
+  $('supMsg').textContent = data === 'ok' ? (e.target.id === 'supGrant' ? 'Free Supporter given.' : 'Free Supporter ended.') : data === 'not_found' ? 'No account with that address (they must sign in once first).' : 'Not saved.';
+  if (data === 'ok') { $('supEmail').value = ''; loadSupporters(); }
+});
+// ---- end of supporters ----
 // ---- Reset a game's grown-up PIN (0.6.156, SPEC-079 part D) ----
 // The grown-up types the reset code shown on the game's Forgot the PIN? card and gets an unlock code to type in the game.
 // Only for a device where this grown-up's account signed in before (the database checks it: pin_portal_unlock).
@@ -2336,6 +2372,16 @@ document.addEventListener('click', async e => {
     <div class="muted">The purchase engine (SPEC-082): every paid thing is a product here, sold through Google Play billing in the Android app only, inside For grown-ups, after the money check and the monthly budget. Prices are set in Play Console; Google's price for Canada is read every hour and shown beside the game's text price, with a warning when they differ. A product is offered only when its own switch is 1 and "Offers in For grown-ups" is 1 (keep it 0 until the lawyer review, CF-001). Switching a product off hides it; what families bought keeps working. Changes are listed with who, when and Undo in "Market prices".</div>
     <div id="engineProducts" style="margin-top:8px"></div>
     <div id="productParts"></div>
+  </div>
+  <div class="card hide" id="supporterCard">
+    <b>Supporters (owner only)</b>
+    <div class="muted">Supporter packages (SPEC-083): how many families are Supporters, and free Supporter for families who can't pay. Type the grown-up's sign-in address, an end date (or none) and a reason. No proof is asked for. A purchase ends a free grant by itself. The numbers (gems per chest, build-up, extra saves, history days, hold time) are below; the Lifetime first gift and the talks are in "Purchases: products".</div>
+    <div id="supOwner" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><input id="supEmail" type="email" placeholder="Grown-up's sign-in address" style="max-width:260px"><label class="muted">Until <input id="supUntil" type="date"></label>
+      <select id="supReason" aria-label="Reason"><option value="cost">Can't afford it</option><option value="school">School</option><option value="tester">Tester</option><option value="other">Other</option></select>
+      <button id="supGrant">Give free Supporter</button><button class="secondary" id="supEnd">End free Supporter</button></div>
+    <div id="supMsg" class="muted"></div>
+    <div id="supporterParts"></div>
   </div>
   <div class="card hide" id="aiCostsCard">
     <b>AI costs (owner only)</b>

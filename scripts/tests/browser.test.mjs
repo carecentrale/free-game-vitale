@@ -5551,6 +5551,24 @@ test('SPEC-082: no offer anywhere until the owner offers one; then only in For g
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }));
 
+// ---- Supporter packages (0.6.160, SPEC-083) ----
+test('SPEC-083: a child sees only a Chest button (no price, offer or Supporter word); For grown-ups thanks a Supporter family and lists what each package gives', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.route(/\/rest\/v1\/products/, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ product_id: 'supporter_monthly', kind: 'subs', plan_id: 'monthly', name: 'Supporter Monthly', gives: '', sort: 1 }, { product_id: 'supporter_lifetime', kind: 'inapp', plan_id: null, name: 'Supporter Lifetime', gives: '', sort: 2 }]) }));
+    await page.waitForFunction(() => window.gameTest && window.gameTest.buy && window.gameTest.portal, null, { timeout: 60000 });
+    const child = await page.evaluate(() => {
+      const B = window.gameTest.buy;
+      const before = B.chestShown();
+      B.setSup({ kind: 'lifetime', slots: 10, history: 180, saved: [] }, true);
+      return { before, after: B.chestShown(), btn: document.getElementById('supChestBtn').textContent, text: document.body.innerText, gives: B.gives('supporter_lifetime') };
+    });
+    assert.equal(child.before, false, 'no chest for a family that is not a Supporter'); assert.equal(child.after, true);
+    assert.match(child.btn, /Chest/);
+    assert.ok(!/Supporter|CA\$|Renews/.test(child.text), 'no price, offer or Supporter word on a child\'s screen');
+    assert.deepEqual(child.gives, ['1,000 gems once, then a chest of 50 gems a day for each player in your family', '10 more cloud saves', '180 days of history in the parent portal']);
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }));
+
 // ---- Get help (0.6.157, SPEC-081) ----
 test('SPEC-081: Settings, Get help opens for everyone; a child taps a problem and Send (version, device kind, nothing typed); Help for grown-ups needs the PIN and is the only place to type; 3 messages a day', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {

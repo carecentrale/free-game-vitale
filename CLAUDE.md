@@ -266,6 +266,13 @@ Requirements come from the Google Drive folder "Adventurers of Drenerics - PM re
 - Mirelo's live talks (SPEC-027, later) must ask `ai_talk_take(u)` first (anything but `daily:`/`bank:` means built-in talks with `BUY_TEXT.resting`) and record `ai_talk_cost` with Anthropic's `usage` after each answer. The model is the owner text setting `ai_model`.
 - Tests: `scripts/tests/purchase-engine.test.mjs`, browser test "SPEC-082".
 
+## Supporter packages (0.6.160, SPEC-083)
+- Built on the purchase engine only. State: `supporter_now(u)` (lifetime, then monthly, then the owner's free grant); the game reads `supporter_mine` into `SUP` (block `// ---- Supporter packages (0.6.160, SPEC-083) ----` / `// ---- end of supporter packages ----`). Every word is in `SUP_TEXT`; what each package gives is `supGives` from the owner's numbers (`sup_*` rows, part `supporter`, and the products' rows).
+- The daily chest: the server decides (`supporter_chest_peek`, `supporter_chest_open`, Toronto days, per player by a scrambled hero id); the game opens it only on a tap of the Chest button and adds the gems with the server's one-time key. A child never sees a price, an offer or the word Supporter; nothing goes to other players.
+- Extra cloud saves: `cloud_save_slots` through `supporter_slot_put/get/drop` (Account, `renderSlots`); held `sup_hold` days after the end (`supporter_daily`). History days: `supHistoryDays()` and the website's `histDays`.
+- `MIRELO_LIVE` stays false until SPEC-027's live talks exist: the offer lists no talks before then.
+- Tests: `scripts/tests/supporters.test.mjs`, browser test "SPEC-083".
+
 ## The parent portal (0.6.148, SPEC-067)
 - One list, `www/data/portal.json`: the five parts, the groups of Limits and safety, the four Home controls and every row (name, one line, key, safe order). The website (`www/admin.html`, served at /parents by a Vercel rewrite) and the game's For grown-ups panel both read it. A new control is a new row there (with its part and group) plus its control in each place (`WEB_CTL` on the website; a screen render in `P_RENDER` in the game).
 - Owner admin is the website's sixth tab, for the owner's account only. Owner cards go inside `<section id="partOwner">`; their data must be refused by the database for anyone else (owner rules), never only hidden by the page.

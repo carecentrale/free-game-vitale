@@ -101,11 +101,27 @@
       ]
     },
     {
+      "id": "supporter",
+      "section": "grownups",
+      "title": "Supporter packages",
+      "path": "/help/supporter/",
+      "changed": "4 December 2026",
+      "text": [
+        "Grown-ups can support the game with Supporter Monthly or Supporter Lifetime in the Android app (Settings, For grown-ups). Supporters get a daily chest of gems for each player in the family, extra cloud saves, 180 days of history in the parent portal and daily talks with Teacher Mirelo. The gems are the same gems everyone earns. If you can't afford it, write to us and we'll give your family Supporter for free.",
+        "- What do we get? Monthly: a chest of 50 gems a day for each player in your family (days you don't open it add up while you are subscribed), 10 more cloud saves and 180 days of history. Lifetime: 1,000 gems once, then a chest of 50 gems a day for each player (days don't add up), 10 more cloud saves and 180 days of history. Talks with Teacher Mirelo come with both once his live talks open.",
+        "- Are Supporter gems different? No. They are the same gems every player earns, with the same rules. Everything gems buy can also be earned by playing.",
+        "- Does my child see that we pay? No. Your child never sees a price, an offer or that your family is a Supporter, and other players see nothing. Your child only finds a chest that says it is a gift from your family's support.",
+        "- What happens when we cancel? Everything keeps working to the end of the month you paid for. Gems already given stay. Your extra cloud saves are kept, locked, for 1 year; the parent portal tells you 30 days and 7 days before they are deleted. Becoming a Supporter again unlocks them.",
+        "- Can we get it free? Yes. Write to us (in the game: Settings, Get help, Help for grown-ups) and we'll give your family Supporter for free. We don't ask for proof.",
+        "A refund takes back the gems from chests opened in that paid period, down to zero, never below. See Buying and subscriptions (dreneric.com/help/buying/) and Refunds (dreneric.com/help/refunds/)."
+      ]
+    },
+    {
       "id": "refunds",
       "section": "grownups",
       "title": "Refunds",
       "path": "/help/refunds/",
-      "changed": "3 December 2026",
+      "changed": "4 December 2026",
       "text": [
         "Purchases in Adventurers of Drenerics are made through Google Play, in the Android app.",
         "- In the first 48 hours after a purchase, Google Play handles refunds. Open the receipt in the parent portal and tap Ask for a refund: it opens Google Play's refund request page (support.google.com/googleplay/answer/15574897).",
@@ -115,6 +131,7 @@
         "- Anything that did not arrive or does not work is always refunded.",
         "What happens to a refunded purchase: what was bought is taken back. A pass ends. Gems it gave are taken back; if they were already spent, the gem balance shows what is owed and the gems are earned back by playing. This month's Spent goes down, and the receipt shows Refunded with the date. A refund asked from Google Play directly, or a chargeback from your bank, shows the same way.",
         "How long it takes: we answer a request within the reply time shown on the Contact page (dreneric.com/help/contact/). A refund we approve is made through Google Play, which returns the money to the way you paid.",
+        "Supporter packages: a refund takes back the gems from the chests opened in the refunded period, down to zero, never below. Gems from other play stay.",
         "Questions: support@send.dreneric.com. If this policy changes, the change is dated here and announced in What is new.",
         "Seller: Adventurers of Drenerics, 4725 Gouin East, Montréal, Québec, Canada."
       ]

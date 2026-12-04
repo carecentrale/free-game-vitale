@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.159 (3D)</title>
+<title>Adventurers of Drenerics v0.6.160 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4380,10 +4380,10 @@ function gain(p, n) {
 // Every change of gems goes through gemChange with a reason, so "My gems" can show where gems came from and went, and the
 // balance always equals the sum of the ledger. The save keeps the last 500 entries; older ones are folded into one total.
 // A grant from the server carries a one-time key (grantOnce): the same key is never added twice.
-const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest'];
+const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'family_gift'];
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
-  pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Supporter chest',
+  pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
   store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
@@ -4481,10 +4481,112 @@ async function buyGrants() {
       if (take > 0) await grantOnce('back:' + key, -take, 'family_back'); else gemKeys.push('back:' + key);
     }
   }
+  // SPEC-083: chests of a refunded Supporter period are taken back the same way
+  try {
+    const { data } = await sb.rpc('supporter_chests_back');
+    for (const c of data || []) {
+      const key = String(c.grant_key || '');
+      if (!key || !gemKeys.includes(key) || gemKeys.includes('back:' + key)) continue;
+      const take = Math.min(c.gems, inv.gem || 0);
+      if (take > 0) await grantOnce('back:' + key, -take, 'family_back'); else gemKeys.push('back:' + key);
+    }
+  } catch (e) {}
+  supLoadState().catch(() => {});
   if (n && typeof saveGame === 'function') saveGame();
   return n;
 }
 // ---- end of purchase engine ----
+
+// ---- Supporter packages (0.6.160, SPEC-083) ----
+// Built on the purchase engine: the family's Supporter state comes from the server (supporter_mine: lifetime wins over
+// monthly, which wins over the owner's free grant). What a Supporter family gets: a daily chest of ordinary gems for each
+// player (the server decides, by its own days; Monthly's unopened days build up), extra cloud saves (held a year after the
+// end), 180 days of gem history, and Mirelo's talks (SPEC-082). A child sees only the chest and "A gift from your family's
+// support.": never a price, an offer or who is a Supporter. Nothing changes for other players.
+const SUP_TEXT = {
+  chestBtn: 'Chest',
+  chestTitle: 'A chest is waiting for you!',
+  open: 'Open',
+  gift: "A gift from your family's support.",
+  gems: '+{gems} gems',
+  next: 'The next chest comes tomorrow.',
+  offline: 'Connect to the internet to open it.',
+  thanks: 'Your family is a Supporter. Thank you!',
+  both: 'You already have Lifetime. You can cancel Monthly in Google Play.',
+  free: "Can't afford it? Write to us and we'll give your family Supporter for free.",
+  freeBtn: 'Write to us',
+  kind: { lifetime: 'Supporter Lifetime', monthly: 'Supporter Monthly', free: 'Supporter (a gift from us)' },
+  held: 'Your {n} extra cloud saves are kept, locked, until {date}. Become a Supporter again to use them.',
+  heldSoon: 'Your extra cloud saves will be deleted on {date} ({days} days). Become a Supporter again to keep them.',
+};
+// What each package gives, in the words grown-ups read (from the owner's numbers). Mirelo's live talks are listed only
+// once they exist (SPEC-027): until then nothing is promised that the game cannot give.
+const MIRELO_LIVE = false;
+const SUP_NUM = { chest: 50, buildup: 1, slots: 10, history: 180, hold: 365 };
+function supGives(id, v) {
+  const n = k => Number(v[k]) || 0, out = [];
+  if (id === 'supporter_monthly') {
+    out.push(`A chest of ${SUP_NUM.chest} gems a day for each player in your family` + (SUP_NUM.buildup ? ' (unopened days add up)' : ''));
+  } else if (id === 'supporter_lifetime') {
+    out.push(`${n('prod_supporter_lifetime_gems').toLocaleString('en-US')} gems once, then a chest of ${SUP_NUM.chest} gems a day for each player in your family`);
+  } else return [];
+  if (SUP_NUM.slots) out.push(`${SUP_NUM.slots} more cloud saves`);
+  out.push(`${SUP_NUM.history} days of history in the parent portal`);
+  const t = n('prod_' + id + '_talks');
+  if (MIRELO_LIVE && t) out.push(id === 'supporter_monthly' ? (t === 1 ? '1 talk a day' : t + ' talks a day') + ' with Teacher Mirelo' : t + ' talks with Teacher Mirelo');
+  return out;
+}
+let SUP = null;            // this grown-up's Supporter state (supporter_mine), or null
+var supSlotsHook = () => {};   // draws the extra cloud saves in the parent area (set by the cloud save)
+let supChest = null;       // { hero, day } while a chest is waiting for this hero
+var supMarket = {};        // the owner's numbers, as read
+async function supLoadState() {
+  if (!sb || !cloudSignedIn()) { SUP = null; supChestShow(); return null; }
+  try { const { data, error } = await sb.rpc('supporter_mine'); SUP = error ? null : data; } catch (e) { SUP = null; }
+  try { supSlotsHook(''); } catch (e) {}
+  await supChestPeek();
+  return SUP;
+}
+const supIsOn = () => !!(SUP && SUP.kind);
+const supHistoryDays = () => supIsOn() ? Math.max(90, Number(SUP.history) || SUP_NUM.history) : 90;
+// Is a chest waiting for this hero today? (the server also notes a new player, who gets the chest from the next day)
+async function supChestPeek() {
+  supChest = null;
+  if (supIsOn() && sb && badgeState.hero) {
+    try { const { data } = await sb.rpc('supporter_chest_peek', { p_hero: badgeState.hero }); if (data && data.waiting) supChest = { hero: badgeState.hero }; } catch (e) {}
+  }
+  supChestShow();
+}
+async function supChestOpen() {
+  if (!supChest || !sb) return null;
+  if (navigator.onLine === false) { say(SUP_TEXT.offline, 3000); return null; }
+  let a = null;
+  try { const { data, error } = await sb.rpc('supporter_chest_open', { p_hero: supChest.hero }); a = error ? null : data; } catch (e) { a = null; }
+  supChest = null; supChestShow();
+  if (!a || !(a.gems > 0) || !a.key) { say(SUP_TEXT.next, 3000); return null; }
+  const ok = await grantOnce(a.key, a.gems, 'supporter_chest');
+  if (ok) {
+    try { sfx('gem'); } catch (e) {}
+    try { fxSparkle(px, py + 0.9, pz); } catch (e) {}   // the short sparkle of a gem (0.6.99)
+    say(SUP_TEXT.gift + ' ' + fillText(SUP_TEXT.gems, { gems: a.gems }), 4000);
+    if (typeof saveGame === 'function') saveGame();
+  }
+  return ok ? a.gems : null;
+}
+let supChestBtn = null;   // made the first time it is needed
+function supChestShow() {
+  if (!supChestBtn) {
+    supChestBtn = document.createElement('div');
+    supChestBtn.id = 'supChestBtn'; supChestBtn.setAttribute('role', 'button'); supChestBtn.title = SUP_TEXT.chestTitle;
+    supChestBtn.style.cssText = 'display:none;padding:6px 10px;background:#7a4a23;color:#fff;border-radius:8px;font-size:14px;cursor:pointer;white-space:nowrap;font-weight:700';
+    supChestBtn.innerHTML = '&#127873; ' + SUP_TEXT.chestBtn;
+    supChestBtn.addEventListener('click', e => { e.stopPropagation(); supChestOpen(); });
+  }
+  const bar = document.getElementById('topbar');
+  if (bar && !supChestBtn.parentNode) bar.insertBefore(supChestBtn, document.getElementById('mapBtn'));
+  supChestBtn.style.display = supChest ? '' : 'none';
+}
+// ---- end of supporter packages ----
 
 // ---- Time you can trust (0.6.109, SPEC-050 part K) ----
 // Online: the database's clock. Offline: the last server time seen plus the time played since, never a device clock that
@@ -4759,6 +4861,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.160', title: 'Family gift chests', items: [
+    'Behind the scenes: a daily gift chest of gems, ready for families who support the game.',
+  ], web: [
+    'Families can now become Supporters: a daily gem chest, extra saves and more history for grown-ups. Supporter packages will be offered in the Android app soon; families who cannot pay can write to us for free Supporter.',
+  ] },
   { v: '0.6.159', title: 'Behind the scenes for grown-ups', items: [
     'Behind the scenes: a safe way for grown-ups to support the game, checked by our server.',
   ], web: [
@@ -12946,11 +13053,11 @@ setInterval(syncParent, 60e3);
 const parentSave = () => [...parentSeen].slice(-200);
 function parentLoad(a) { parentSeen = new Set(Array.isArray(a) ? a.filter(Number.isInteger).slice(-200) : []); }
 // The cloud copy keeps 90 days of the ledger (the keep period on the server); older lines fold into one "earlier" line
-function trimLedgerForCloud(saveText, now = Date.now()) {
+function trimLedgerForCloud(saveText, now = Date.now(), days = typeof supHistoryDays === 'function' ? supHistoryDays() : 90) {   // 180 days for a Supporter family (SPEC-083)
   try {
     const s = JSON.parse(saveText);
     if (!s || !s.gems || !Array.isArray(s.gems.log)) return saveText;
-    const cut = now - 90 * 86400e3, old = s.gems.log.filter(e => e[0] < cut);
+    const cut = now - days * 86400e3, old = s.gems.log.filter(e => e[0] < cut);
     if (!old.length) return saveText;
     s.gems.log = [[cut, old.reduce((a, e) => a + e[1], 0), 'earlier'], ...s.gems.log.filter(e => e[0] >= cut)];
     return JSON.stringify(s);
@@ -13106,7 +13213,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.159';
+const VERSION = '0.6.160';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13403,8 +13510,11 @@ const MARKET_SETTINGS = [
   // a one-time product's in all)
   ['buy_live', 'engine', 0, 0, 1], ['buy_fee', 'engine', 15, 0, 50, 1], ['ai_usd_cad', 'engine', 1.4, 0.5, 3, 1], ['ai_in_usd', 'engine', 2, 0, 100, 1], ['ai_out_usd', 'engine', 10, 0, 300, 1],
   ['ai_base', 'engine', 20, 0, 10000], ['ai_share', 'engine', 100, 0, 200], ['ai_margin', 'engine', 10, 0, 100], ['ai_high', 'engine', 15, 0, 500], ['ai_warn', 'engine', 80, 10, 100],
-  ['prod_supporter_monthly_on', 'products', 0, 0, 1], ['prod_supporter_monthly_gems', 'products', 0, 0, 100000], ['prod_supporter_monthly_talks', 'products', 0, 0, 1000],
-  ['prod_supporter_lifetime_on', 'products', 0, 0, 1], ['prod_supporter_lifetime_gems', 'products', 0, 0, 100000], ['prod_supporter_lifetime_talks', 'products', 0, 0, 10000],
+  ['prod_supporter_monthly_on', 'products', 0, 0, 1], ['prod_supporter_monthly_gems', 'products', 0, 0, 100000], ['prod_supporter_monthly_talks', 'products', 1, 0, 1000],
+  ['prod_supporter_lifetime_on', 'products', 0, 0, 1], ['prod_supporter_lifetime_gems', 'products', 1000, 0, 100000], ['prod_supporter_lifetime_talks', 'products', 365, 0, 10000],
+  // 0.6.160 (SPEC-083): Supporter packages. Gems in each daily chest, Monthly's unopened days add up (1) or not (0), extra
+  // cloud saves, days of gem history in the parent portal, days extra saves are held after Supporter ends
+  ['sup_chest', 'supporter', 50, 0, 1000], ['sup_buildup', 'supporter', 1, 0, 1], ['sup_slots', 'supporter', 10, 0, 50], ['sup_history', 'supporter', 180, 90, 730], ['sup_hold', 'supporter', 365, 30, 1095],
   // 0.6.148 (SPEC-067): the parent portal. Minutes before For grown-ups closes by itself, lines shown before Show more, days the change history is kept
   ['portal_idle', 'portal', 2, 1, 10], ['portal_lines', 'portal', 4, 2, 20], ['portal_days', 'portal', 90, 30, 365],
   // 0.6.150 (SPEC-068): sign-in on the website (the game keeps them only so both lists stay the same): days a device is trusted,
@@ -13445,6 +13555,7 @@ function applyMarket(v) {
   RESTORE_OFF = new Set(['bridge', 'towers', 'hall', 'garden', 'banners'].filter(p => !v['castle_on_' + p]));
   SELL_STEP = v.sell_step; SELL_FACTORS[1] = v.sell_f2; SELL_FACTORS[2] = v.sell_f3; SELL_FACTORS[3] = v.sell_f4;
   STORY_ON = v.story_on !== 0;
+  Object.assign(SUP_NUM, { chest: v.sup_chest, buildup: v.sup_buildup, slots: v.sup_slots, history: v.sup_history, hold: v.sup_hold }); supMarket = v;   // 0.6.160 (SPEC-083)
   BUY_ON = v.buy_live === 1 ? new Set(MARKET_SETTINGS.filter(r => /^prod_.+_on$/.test(r[0]) && v[r[0]] === 1).map(r => r[0].slice(5, -3))) : new Set();   // 0.6.159 (SPEC-082)
   setTreeSettings(v);   // 0.6.132 (SPEC-063)
   setBadgeSettings(v);  // 0.6.133 (SPEC-070)
@@ -14182,6 +14293,7 @@ helpEl.addEventListener('click', async e => {
     '<button id="cloudLoad" style="display:none;width:100%;background:#3b6fd8;color:#fff;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">Load saved game from the cloud</button>' +
     '<button id="cloudDelete" style="display:none;width:100%;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">Delete cloud save</button>' +
     '<button id="cloudOut" style="display:none;width:100%;background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px;cursor:pointer">Sign out</button>' +
+    '<div id="cloudSlots" style="margin-top:10px"></div>' +
     '</div>' +
     '<div id="pSupport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="gateCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
@@ -14343,20 +14455,27 @@ helpEl.addEventListener('click', async e => {
     if (navigator.onLine === false) return;
     await supLoad();
     const subs = (supMine && supMine.subs) || [];
-    if (!supOffers.length && !subs.length) return;   // nothing offered and nothing bought: the row stays hidden
+    if (pSigned()) await supLoadState().catch(() => null);   // SPEC-083: the family's Supporter state
+    if (!supOffers.length && !subs.length && !supIsOn()) return;   // nothing offered and nothing bought: the row stays hidden
     const head = `<div style="font-size:15px;font-weight:700">${esc(r.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(r.line)}</div>`;
     const NP = buyPlugin();
     const mine = subs.map(x => { const o = supOffers.find(p => p.product_id === x.product) || { name: x.product };
       return `<div style="margin:6px 0"><b>${esc(o.name)}</b>: ${esc(fillText(BUY_TEXT.state[x.state] || x.state, { until: x.until ? new Date(x.until).toLocaleDateString() : '' }))}` +
         (NP && x.state !== 'ended' ? ` <button data-supmanage style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${esc(BUY_TEXT.manage)}</button>` : '') + '</div>'; }).join('');
+    // SPEC-083: a Supporter family is thanked (with its state); Lifetime and Monthly together: Monthly can be cancelled
+    const thanks = supIsOn() ? `<div style="margin:6px 0;font-size:15px"><b>${esc(SUP_TEXT.thanks)}</b> ${esc(SUP_TEXT.kind[SUP.kind] || '')}${SUP.until ? ' (until ' + esc(new Date(SUP.until).toLocaleDateString()) + ')' : ''}</div>` +
+      (SUP.both ? `<div style="font-size:13px;margin-bottom:6px">${esc(SUP_TEXT.both)}</div>` : '') : '';
+    const giveList = id => { const g = supGives(id, supMarket); return g.length ? '<ul style="margin:4px 0 4px 18px;padding:0;font-size:14px">' + g.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''; };
+    const isSupProduct = id => id === 'supporter_monthly' || id === 'supporter_lifetime';
+    const freeLine = supOffers.some(o => isSupProduct(o.product_id)) && !supIsOn() ? `<div style="font-size:14px;margin-top:8px">${esc(SUP_TEXT.free)} <button data-supfree style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${esc(SUP_TEXT.freeBtn)}</button></div>` : '';
     let offers = '';
     if (supOffers.length && !NP) offers = `<div style="font-size:13px">${esc(BUY_TEXT.webOnly)}</div>`;
     else if (supOffers.length && !pSigned()) offers = `<div style="font-size:13px">${esc(BUY_TEXT.signIn)}</div>`;
-    else offers = supOffers.filter(o => o.g).map(o => `<div style="border:2px solid var(--wb);border-radius:14px;padding:10px;margin:8px 0;background:#fff6e6">` +
-      `<div style="font-size:16px;font-weight:800">${esc(o.name)} <span style="float:right">${esc(o.g.priceString)}</span></div><div style="font-size:14px;margin:4px 0">${esc(o.gives)}</div>` +
+    else offers = supOffers.filter(o => o.g && !(supIsOn() && isSupProduct(o.product_id) && (SUP.kind === 'lifetime' || o.product_id === 'supporter_monthly'))).map(o => `<div style="border:2px solid var(--wb);border-radius:14px;padding:10px;margin:8px 0;background:#fff6e6">` +
+      `<div style="font-size:16px;font-weight:800">${esc(o.name)} <span style="float:right">${esc(o.g.priceString)}</span></div>${isSupProduct(o.product_id) ? giveList(o.product_id) : `<div style="font-size:14px;margin:4px 0">${esc(o.gives)}</div>`}` +
       (o.kind === 'subs' ? `<div style="font-size:13px;opacity:.85">${esc(fillText(BUY_TEXT.renew, { price: o.g.priceString }))}</div>` : '') +
       `<button data-supbuy="${esc(o.product_id)}" ${supBusy ? 'disabled' : ''} style="${pBtn}margin-top:6px;border:0;background:var(--wg);color:#fff">Buy</button></div>`).join('');
-    el.innerHTML = head + mine + offers + `<div id="pSupportMsg" style="font-size:14px;margin-top:6px">${msg || ''}</div>`;
+    el.innerHTML = head + thanks + mine + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${offers}</div>` + freeLine + `<div id="pSupportMsg" style="font-size:14px;margin-top:6px">${msg || ''}</div>`;
   }
   async function supBuy(id) {
     const o = (supOffers || []).find(x => x.product_id === id), NP = buyPlugin(), say = t => renderSupport(esc(t));
@@ -14392,6 +14511,7 @@ helpEl.addEventListener('click', async e => {
     if (b) return supBuy(b.dataset.supbuy);
     if (e.target.closest('[data-supmanage]')) { const NP = buyPlugin(); try { if (NP) await NP.manageSubscriptions(); } catch (x) {} return; }
     if (e.target.closest('[data-supreceipt]')) openOutside('purchases');
+    if (e.target.closest('[data-supfree]')) { logEvent('supporter_free', 'asked game'); try { helpOpen(); helpEl.querySelector('[data-help="grown"]').click(); } catch (x) {} }   // SPEC-083 part D: through Get help (SPEC-081)
   });
   // ---- end of purchase engine on screen ----
   // ---- Monthly budget for real money (0.6.156, SPEC-079 part C) ----
@@ -14805,6 +14925,7 @@ helpEl.addEventListener('click', async e => {
   function showSignedIn(session) {
     cloudUser = session ? session.user : null;
     if (cloudUser) setTimeout(() => buyGrants().catch(() => {}), 1500);   // SPEC-082: what the server gave this grown-up's account
+    else { SUP = null; supChest = null; supChestShow(); renderSlots(''); }   // SPEC-083: signed out: no chest, no extra saves
     if (!cloudUser) gateHooks.pinTried = false;   // signed out: the next sign-in (behind the PIN) may be noted again
     else if (!gateHooks.pinTried && !pinAt) gateSignedIn(cloudUser, 0);   // SPEC-061: this device's Google account, signed in behind the PIN, is noted
     setStatus(cloudUser
@@ -14874,6 +14995,57 @@ helpEl.addEventListener('click', async e => {
     setChoice(target);
     location.reload();
   }
+  // ---- Extra cloud saves for Supporter families (0.6.160, SPEC-083) ----
+  // Up to the owner's sup_slots (10) more saves, kept on the server for this grown-up. When Supporter ends they stay,
+  // locked, until hold_until (a year), then the server deletes them; Activity shows the date 30 days before. Deleting one
+  // is always allowed. Nothing is uploaded by itself: Save here and Load are a grown-up's taps.
+  async function renderSlots(msg) {
+    const el = $c('cloudSlots');
+    if (!el) return;
+    if (!cloudUser || !SUP) { el.innerHTML = ''; return; }
+    const saved = Array.isArray(SUP.saved) ? SUP.saved : [], on = supIsOn(), n = on ? (Number(SUP.slots) || 0) : saved.length;
+    if (!n && !saved.length) { el.innerHTML = ''; return; }
+    const hold = !on && SUP.hold_until ? new Date(SUP.hold_until) : null;
+    const left = hold ? Math.ceil((hold - Date.now()) / 864e5) : null;
+    const note = hold ? fillText(left <= 30 ? SUP_TEXT.heldSoon : SUP_TEXT.held, { n: saved.length, date: hold.toLocaleDateString(), days: left }) : '';
+    const rows = Array.from({ length: Math.max(n, ...saved.map(x => x.slot)) }, (_, i) => i + 1).map(k => {
+      const it = saved.find(x => x.slot === k);
+      return `<div style="display:flex;gap:6px;align-items:center;margin:4px 0;font-size:13px"><span style="flex:1">Extra save ${k}: ${it ? 'world ' + esc(it.world || '?') + ', ' + esc(new Date(it.at).toLocaleDateString()) : 'empty'}</span>` +
+        (on ? `<button data-slotput="${k}" style="border-radius:8px;padding:4px 8px;cursor:pointer">Save here</button>` : '') +
+        (on && it ? `<button data-slotget="${k}" style="border-radius:8px;padding:4px 8px;cursor:pointer">Load</button>` : '') +
+        (it ? `<button data-slotdrop="${k}" style="border-radius:8px;padding:4px 8px;cursor:pointer">Delete</button>` : '') + '</div>';
+    }).join('');
+    el.innerHTML = `<div style="font-size:15px;font-weight:700;margin-bottom:4px">Extra cloud saves</div>${note ? `<div style="font-size:13px;margin-bottom:6px">${esc(note)}</div>` : ''}${rows}<div id="cloudSlotsMsg" style="font-size:13px">${esc(msg || '')}</div>`;
+  }
+  supSlotsHook = renderSlots;
+  $c('cloudSlots').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || !sb || !cloudUser) return;
+    const k = Number(b.dataset.slotput || b.dataset.slotget || b.dataset.slotdrop);
+    if (b.dataset.slotput) {
+      saveGame();
+      const save = activeSlot === null ? null : localStorage.getItem(slotKey(activeSlot));
+      if (!save) return renderSlots('Pick a saved game first.');
+      const { data } = await sb.rpc('supporter_slot_put', { p_slot: k, p_save: trimLedgerForCloud(save) });
+      logEvent('cloud_slot', 'save ' + (data || 'failed'));
+      await supLoadState(); return renderSlots(data === 'ok' ? 'Saved in extra save ' + k + '.' : 'Could not save.');
+    }
+    if (b.dataset.slotget) {
+      const { data } = await sb.rpc('supporter_slot_get', { p_slot: k });
+      if (!data) return renderSlots('Could not load.');
+      if (!confirm('Load extra save ' + k + ' onto this device as a new saved game?')) return;
+      const target = freeSlot();
+      if (target === null) return renderSlots('You already have 100 saved games. Delete one first.');
+      logEvent('cloud_slot', 'load');
+      wiping = true; localStorage.setItem(slotKey(target), data); setChoice(target); location.reload();
+      return;
+    }
+    if (b.dataset.slotdrop) {
+      if (!confirm('Delete extra save ' + k + '? This cannot be undone.')) return;
+      const { data } = await sb.rpc('supporter_slot_drop', { p_slot: k });
+      logEvent('cloud_slot', 'delete');
+      await supLoadState(); return renderSlots(data ? 'Deleted.' : 'Could not delete.');
+    }
+  });
   // Deleting the cloud save turns automatic uploads off, so the next 30-second save does not recreate it.
   // "Save now" turns them back on. The switch is kept on this device.
   const cloudPaused = () => { try { return localStorage.getItem('cloudPaused') === '1'; } catch (e) { return false; } };
@@ -19270,7 +19442,7 @@ window.gameTest = {
     words: () => gate && gate.mode === 'words' ? gate.words.answer : '', hooks: gateHooks, moneySignedIn: t => gateMoneySignedIn(t), moneyLast: () => gateMoneyLast,
     wordsMake: (n, lo, hi) => gateWordsMake(k => crypto.getRandomValues(new Uint8Array(k)), n, lo, hi), numWord: n => gateNumWord(n) },
   // Get help (0.6.157, SPEC-081)
-  buy: { text: BUY_TEXT, on: () => [...BUY_ON], setOn: ids => { BUY_ON = new Set(ids); }, rest: a => mireloRestLine(a), grants: () => buyGrants() },   // 0.6.159 (SPEC-082)
+  buy: { text: BUY_TEXT, on: () => [...BUY_ON], setOn: ids => { BUY_ON = new Set(ids); }, setSup: (o, chest) => { SUP = o; supChest = chest ? { hero: 'testhero1' } : null; supChestShow(); }, chestShown: () => !!supChestBtn && supChestBtn.style.display !== 'none' && !!supChestBtn.parentNode, gives: id => supGives(id, supMarket), rest: a => mireloRestLine(a), grants: () => buyGrants() },   // 0.6.159 (SPEC-082)
   help: { open: () => helpOpen(), view: () => help && help.view, html: () => helpEl.innerHTML, click: sel => { const b = helpEl.querySelector(sel); if (b) b.click(); return !!b; }, isOpen: () => !!help, sent: () => helpSentToday() },
   // The parent portal in the game (0.6.148, SPEC-067)
   portal: { tiles: () => parentHooks.tiles(), open: id => parentHooks.tile(id), screen: () => parentHooks.screen(), recs: () => portalRecs.slice(), idle: () => parentHooks.idleNow(), isOpen: () => parentHooks.isOpen(),
