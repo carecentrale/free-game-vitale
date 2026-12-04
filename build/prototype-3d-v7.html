@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.160 (3D)</title>
+<title>Adventurers of Drenerics v0.6.161 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -461,6 +461,24 @@
   /* The hero maker is taller now: on a short screen the questions scroll and Back and Next stay in view */
   #wiz .box{display:flex;flex-direction:column;max-height:96vh}#wizBody{flex:1 1 auto;min-height:0;overflow:auto}#wiz .nav,#wizErr{flex:none}
   @media (max-height:720px){.hpre svg{width:84px;height:84px}}
+  /* 3D heroes (0.6.161, SPEC-078): the turning hero beside the choices (above them on a narrow phone), faces, hair colours, skins */
+  #heroPanel .box.wide{width:min(780px,100%)}
+  .hmk{display:block}.hside{text-align:center}
+  @media (min-width:640px){.hmk{display:grid;grid-template-columns:232px minmax(0,1fr);gap:16px;align-items:start}.hside{position:sticky;top:0}.hopts .hline:first-child{margin-top:0}}
+  .hpre.h3pre{border-radius:20px;width:220px;height:260px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#fffaf0,#f0d6ac)}
+  .h3can{width:220px!important;height:260px!important;display:block}
+  @media (max-width:639px) and (max-height:820px){.hpre.h3pre{width:150px;height:178px}.h3can{width:150px!important;height:178px!important}}
+  .hwrap{flex-wrap:wrap}.hwrap .hpill{flex:1 1 28%}
+  .hfaces{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .hface{padding:3px;border:3px solid var(--wb);border-radius:16px;background:#fff6e6;cursor:pointer;line-height:0;min-height:64px;font-family:inherit}
+  .hface.on{border-color:#e8a628;box-shadow:0 0 0 3px #e8a628}
+  .hface img{width:100%;aspect-ratio:1;border-radius:12px}
+  .hsw{display:flex;flex-wrap:wrap;gap:6px}
+  .hswb{display:inline-flex;align-items:center;gap:6px;min-height:46px;padding:4px 12px 4px 6px;border:2px solid var(--wb);border-radius:999px;background:#fff6e6;color:var(--wt);font-weight:800;font-size:15px;cursor:pointer;font-family:inherit}
+  .hswb span{display:inline-block;width:28px;height:28px;border-radius:50%;border:2px solid rgba(60,40,20,.35)}.hswb.sk{padding:4px 6px}.hswb.sk span{width:34px;height:34px}
+  .hswb.on{border-color:#e8a628;box-shadow:0 0 0 3px #e8a628}
+  img.h3shot{display:none}img.h3shot.ok{display:block}.h3wrap img.h3shot.ok~svg{display:none}
+  .mepic img.h3shot{width:64px;height:64px;border-radius:50%;background:#fff6e6}.hpic.big img.h3shot{width:120px;height:120px;border-radius:50%;background:#fff6e6}
   /* Story cards (0.6.126, SPEC-059): the warm look at full size; the picture shrinks first on a small screen */
   #story{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;background:rgba(10,12,25,.85);font-family:system-ui,sans-serif}
   #story.world{background:rgba(10,12,25,.35)}
@@ -4008,6 +4026,7 @@ const heldCube = part(0.22, 0.22, 0.22, 0xffffff, 0, -0.72, 0.1); // a block or 
 armR.add(heldCube);
 
 avatar.add(legL, legR, armL, armR);
+for (const c of avatar.children) c.userData.box = true;   // the box hero's parts: hidden once the 3D hero is ready (0.6.161, SPEC-078)
 scene.add(avatar);
 
 var handViewOn = false;   // set once the first-person hand exists (0.6.76)
@@ -4784,7 +4803,7 @@ bagEl.addEventListener('click', e => {
   const bt = e.target.closest('[data-bagtab]');
   if (bt) { bagTab = bt.dataset.bagtab; sfx('tap'); bagEl.scrollTop = 0; return renderBag(); }   // the two tabs (SPEC-066)
   const lk = e.target.closest('[data-lk]');
-  if (lk) { const [w, ...v] = lk.dataset.lk.split(':'); setLook(w, v.join(':')); return renderBag(); }   // My looks (SPEC-050 D)
+  if (lk) { const [w, ...v] = lk.dataset.lk.split(':'); if (w === 'hero') { sfx('tap'); return openHeroPanel('hero'); } setLook(w, v.join(':')); return renderBag(); }   // My looks (SPEC-050 D); the hero maker (SPEC-078)
   if (e.target.closest('#newGame')) {
     if (listSlots().length >= SLOT_MAX) { say('You have 100 saved games. Delete one the next time you open the game, then start a new one.', 5000); return; }
     if (confirm('Start a new game? Your current game stays in your saved games.')) {
@@ -4861,6 +4880,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.161', title: 'Your hero is now 3D!', items: [
+    'Your hero is now 3D! Pick an outfit, a face, a hair colour and a skin tone. Heroes really swim, cast fireballs and swing their swords.',
+    'Two new kinds of hero: Explorer and Ranger. The kind of hero only changes how your hero looks.',
+    'Your hero from before got the nearest 3D look. Change it any time, for free, in Settings, Me, Change my hero.',
+  ] },
   { v: '0.6.160', title: 'Family gift chests', items: [
     'Behind the scenes: a daily gift chest of gems, ready for families who support the game.',
   ], web: [
@@ -5481,7 +5505,7 @@ function renderSettings() {
     // Load my game by itself (0.6.83): the same choice as the tick box on the start menu, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#127984; Load my game by itself</b><div style="font-size:13px;opacity:.8;margin-top:2px">Opens the game you played last, with no start menu. Off: the menu shows each time</div></div>` +
     `<button id="autoLoadSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${autoLoadOn() ? '#2e852e' : '#666b80'}">${autoLoadOn() ? 'On' : 'Off'}</button></div>` +
-    `<details style="margin-top:14px"><summary style="cursor:pointer;padding:12px 0">Music, sound and picture credits</summary><div id="creditList" style="font-size:13px;opacity:.9">${creditsHtml()}</div><div id="picCredit" style="font-size:13px;opacity:.9;margin-top:8px">Pictures in word questions: Twemoji, copyright Twitter, Inc and other contributors, licensed under CC BY 4.0.</div><div id="modelCredit" style="font-size:13px;opacity:.9;margin-top:8px">One of the Brute's looks: &quot;Big arm&quot; by Quaternius (poly.pizza/m/KaVJET0WHx), CC BY 3.0 (creativecommons.org/licenses/by/3.0). Changed: texture re-saved as WebP. The other creature and dragon models are by Quaternius, public domain (CC0).</div></details>` +
+    `<details style="margin-top:14px"><summary style="cursor:pointer;padding:12px 0">Music, sound and picture credits</summary><div id="creditList" style="font-size:13px;opacity:.9">${creditsHtml()}</div><div id="picCredit" style="font-size:13px;opacity:.9;margin-top:8px">Pictures in word questions: Twemoji, copyright Twitter, Inc and other contributors, licensed under CC BY 4.0.</div><div id="modelCredit" style="font-size:13px;opacity:.9;margin-top:8px">One of the Brute's looks: &quot;Big arm&quot; by Quaternius (poly.pizza/m/KaVJET0WHx), CC BY 3.0 (creativecommons.org/licenses/by/3.0). Changed: texture re-saved as WebP. The other creature and dragon models are by Quaternius, public domain (CC0).</div><div id="heroCredit" style="font-size:13px;opacity:.9;margin-top:8px">3D heroes and moves: KayKit by Kay Lousberg, www.kaylousberg.com (CC0). Swimming moves: Quaternius (CC0).</div></details>` +
     `<div style="margin-top:10px"><b>Game version ${esc(VERSION)}</b>${updLine() ? `<div id="updLine" style="font-size:14px;opacity:.85;margin-top:2px">${esc(updLine())}</div>` : ''}</div>` +
     // The list of changes is folded away, so the Quit button below is easy to reach
     `<details><summary style="cursor:pointer;padding:12px 0;opacity:.85">What has changed, newest first</summary>` +
@@ -5499,6 +5523,7 @@ function renderSettings() {
     `<button id="settingsDelete" style="display:block;width:100%;margin-top:28px;min-height:48px;padding:12px;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Delete my data</button>` +
     `<div style="font-size:13px;opacity:.8;margin-top:4px;text-align:center">For grown-ups: removes everything the game holds</div>` +
     `<button id="settingsQuit" style="display:block;width:100%;margin-top:14px;min-height:48px;padding:12px;background:#cf4438;color:#fff;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Quit the game</button>`;
+  heroShotsFill(settingsEl);   // the 3D hero's picture in Me (0.6.161)
 }
 function toggleSettings(force) {
   const was = settingsOpen;
@@ -7023,7 +7048,8 @@ function castFireball(dir, target = null) {
   const d = dir.clone().normalize();
   const mesh = new THREE.Mesh(fireGeo, fireMat);
   mesh.scale.setScalar(s.size);
-  const f = { mesh, x: px, y: py + HH * 0.7, z: pz, vx: d.x * s.speed, vy: d.y * s.speed, vz: d.z * s.speed, t: 0, tier, homing: target, life: s.life + (target ? 1.5 : 0) };
+  const hand = hero3CastFrom(d) || { x: px, y: py + HH * 0.7, z: pz };   // from the 3D hero's raised hand (SPEC-078)
+  const f = { mesh, x: hand.x, y: hand.y, z: hand.z, vx: d.x * s.speed, vy: d.y * s.speed, vz: d.z * s.speed, t: 0, tier, homing: target, life: s.life + (target ? 1.5 : 0) };
   mesh.position.set(f.x, f.y, f.z);
   scene.add(mesh);
   fireballs.push(f);
@@ -9526,7 +9552,7 @@ const handView = new THREE.Group();
 }
 function updateHandView() {
   const id = held(), d = id ? defOf(id) : null, kind = d ? d.kind : null;
-  handView.visible = viewMode === 'eyes';
+  handView.visible = viewMode === 'eyes' && !(hero3EyesHolder && hero3EyesHolder.visible);   // the 3D arms replace it once ready (SPEC-078)
   handView.getObjectByName('pick').visible = tplOf(id) === 'pick';
   handView.getObjectByName('axe').visible = tplOf(id) === 'axe';
   handView.getObjectByName('sword').visible = kind === 'weapon';
@@ -9658,6 +9684,7 @@ function update(dt) {
   const sq = squash * 0.2;
   avatar.position.set(px, py, pz);
   avatar.scale.set(1 + sq, 1 - sq, 1 + sq);
+  try { hero3Tick(dt, inWater); } catch (e) { logError(e, '3D hero'); }   // the 3D heroes and their moves (0.6.161, SPEC-078)
 
   placeCamera(dt);
 
@@ -9713,6 +9740,7 @@ function perfTick(now) {
       pb.textContent = perfStats.fps + ' fps · ' + perfStats.frameMs + ' ms';
     }
     frameSample(perfStats.fps);
+    hero3Fps(perfStats.fps);   // far heroes drawn simpler first on a slow device (SPEC-078)
     perfSum = 0; perfFrames = 0;
   }
 }
@@ -13213,7 +13241,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.160';
+const VERSION = '0.6.161';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13520,7 +13548,12 @@ const MARKET_SETTINGS = [
   // 0.6.150 (SPEC-068): sign-in on the website (the game keeps them only so both lists stay the same): days a device is trusted,
   // wrong codes before a rest, minutes of rest, minutes an emailed code works, backup codes in a set, days sign-in events are kept
   ['signin_trust', 'signin', 30, 1, 90], ['signin_tries', 'signin', 5, 3, 20], ['signin_rest', 'signin', 15, 5, 120], ['signin_code_min', 'signin', 10, 5, 30], ['signin_backup', 'signin', 10, 5, 20], ['signin_days', 'signin', 90, 30, 365],
+  // 0.6.161 (SPEC-078): 3D heroes. Blocks past which other heroes are drawn simpler, the most heroes drawn in 3D at once,
+  // seconds for one turn of the hero picture
+  ['hero_far', 'heroes', 40, 8, 200], ['hero_most', 'heroes', 8, 0, 30], ['hero_turn', 'heroes', 12, 3, 60],
 ];
+const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
+let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
 const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
 const HELP = { site: 'https://dreneric.com', msgsDay: 3, replyDays: 3 };   // Get help (0.6.157, SPEC-081): the website, the owner's messages a day and reply days
 const GATE = { len: 4, tries: 5, rest: 5, days: 7, words: 3, wordLo: 11, wordHi: 99, wordsTries: 3, wordsRest: 5, fresh: 0, budgetMax: 200, emailMin: 15, emailHour: 3 };
@@ -13571,6 +13604,7 @@ function applyMarket(v) {
   Object.assign(GATE, { words: v.gate_words, wordLo: Math.min(v.gate_word_lo, v.gate_word_hi - 1), wordHi: Math.max(v.gate_word_hi, v.gate_word_lo + 1), wordsTries: v.gate_words_tries, wordsRest: v.gate_words_rest,
     fresh: v.gate_money_fresh, budgetMax: v.gate_budget_max, emailMin: v.gate_email_min, emailHour: v.gate_email_hour });   // 0.6.156 (SPEC-079)
   HELP.msgsDay = v.help_msgs_day; HELP.replyDays = v.help_reply_days;   // 0.6.157 (SPEC-081)
+  HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
 // The Badges card (SPEC-070): thresholds that do not go up one after another are not used (the starting ones are)
@@ -15347,9 +15381,8 @@ var looksOpen = false;
 function myLooksHtml() {
   const L = myLook || lookStart(), sw = (c, on, data, title) => `<span role="button" data-lk="${data}" title="${title}" style="display:inline-block;width:40px;height:40px;margin:3px;border-radius:10px;cursor:pointer;background:#${c.toString(16).padStart(6, '0')};border:3px solid ${on ? '#ffd43b' : 'rgba(255,255,255,.3)'}"></span>`;
   const btn = (label, on, data) => `<span role="button" data-lk="${data}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 12px;margin:3px;border-radius:10px;cursor:pointer;background:${on ? '#2e852e' : 'rgba(255,255,255,.12)'}">${label}</span>`;
-  let h = '<div class="title" style="margin-top:6px">Me (free)</div><div style="font-size:14px;opacity:.85">Skin</div>' + SKIN_TONES.map((c, i) => sw(c, L.skin === i, 'skin:' + i, 'Skin ' + (i + 1))).join('') +
-    '<div style="font-size:14px;opacity:.85">Hair colour</div>' + HAIR_COLORS.map((c, i) => sw(c, L.hairC === i, 'hairC:' + i, HAIR_NAMES[i])).join('') +
-    '<div style="font-size:14px;opacity:.85">Hair style</div>' + HAIR_STYLES.map(s => btn(HAIR_STYLE_NAMES[s], L.hairS === s, 'hairS:' + s)).join('');
+  // Me (free): the face, hair colour and skin are in Change my hero since the 3D heroes (0.6.161, SPEC-078)
+  let h = '<div class="title" style="margin-top:6px">Me (free)</div><div style="font-size:14px;opacity:.85">Your face, hair colour and skin, any time, for free.</div>' + btn('Change my hero', false, 'hero:');
   h += '<div class="title" style="margin-top:8px">Clothes</div>';
   for (const p of LOOK_PARTS) {
     const on = (L.wear && L.wear[p]) || '';
@@ -15693,7 +15726,7 @@ function makeOther(id, meta) {
   const tag = nameTag(shownName(meta.name, meta.nk)); tag.name = 'nameTag';
   g.add(tag);
   scene.add(g);
-  return { g, name: shownName(meta.name, meta.nk), shown: shownName(meta.name, meta.nk), x: meta.x, y: meta.y, z: meta.z, yaw: meta.yaw, legL: g.getObjectByName('legL'), legR: g.getObjectByName('legR'), walk: 0, lk: JSON.stringify(meta.lk || null), look: look && look.wear };
+  return { g, m: meta, name: shownName(meta.name, meta.nk), shown: shownName(meta.name, meta.nk), x: meta.x, y: meta.y, z: meta.z, yaw: meta.yaw, legL: g.getObjectByName('legL'), legR: g.getObjectByName('legR'), walk: 0, lk: JSON.stringify(meta.lk || null), look: look && look.wear };
 }
 function updateOthers(dt) {
   for (const o of others.values()) {
@@ -15715,7 +15748,7 @@ function myMeta() {
   // 0.6.81 (SPEC-024): when this device joined (the first one leads), a counter (so a device that goes quiet is noticed),
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
-  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), v: VERSION, air: skyAirMeta() };
+  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta() };
 }
 function onPresence() {
   if (!channel) return;
@@ -15733,7 +15766,7 @@ function onPresence() {
     if (m.n !== (others.get(key) || {}).n) heard.set(key, Date.now());
     let o = others.get(key);
     if (!o) { o = makeOther(key, m); others.set(key, o); }
-    Object.assign(o, { name: shownName(m.name, m.nk), x: m.x, y: m.y, z: m.z, yaw: m.yaw, n: m.n, tk: typeof m.tk === 'string' ? m.tk : null,
+    Object.assign(o, { m, name: shownName(m.name, m.nk), x: m.x, y: m.y, z: m.z, yaw: m.yaw, n: m.n, tk: typeof m.tk === 'string' ? m.tk : null,
       air: Array.isArray(m.air) && m.air.length === 4 && m.air.every(Number.isFinite) ? m.air : null });   // aboard an airship: drawn where they are on it (0.6.140; across, up, along since 0.6.145)
     // a friend's typed name a grown-up approved (0.6.125): asked from the server by its key; the tag changes once it is known
     if (typeof m.nk === 'string' && !ownNameCache.has(m.nk)) ownNamesFetch([m.nk]);
@@ -18448,7 +18481,7 @@ async function resumeWorld(id) {
 // yet), then an avatar (0.6.126, SPEC-060: the child is never asked who they are; they tap the picture they like). The
 // picture is drawn here from shapes, so there is no outside art to license. Names: rolled from the lists, or made from two word pieces in Settings. Nothing is typed here.
 const HERO_PEOPLE = [['human', 'Human'], ['elf', 'Elf'], ['dwarf', 'Dwarf']];
-const HERO_CLASSES = [['wizard', 'Wizard'], ['warrior', 'Warrior'], ['rogue', 'Rogue']];
+const HERO_CLASSES = [['wizard', 'Wizard'], ['warrior', 'Warrior'], ['rogue', 'Rogue'], ['explorer', 'Explorer'], ['ranger', 'Ranger']];   // kind of hero: the outfit (Explorer and Ranger: 0.6.161, SPEC-078)
 const HERO_LOOKS = 6;
 // Avatars (0.6.126, SPEC-060): one list for every people and class. Each row: n (the avatar number, kept in the save),
 // body (which body the picture is drawn with: a drawing word, never shown to a child), look (skin and hair, 0 to 5) and
@@ -18468,6 +18501,8 @@ const HERO_CLS = {
   wizard: { bg: ['#6a5ad0', '#2a2060'], c1s: ['#3e2f9e', '#20304f', '#6a3a8a'] },
   warrior: { bg: ['#b07a4a', '#4a2a16'], c1s: ['#c0392b', '#2f6fb0', '#c89a2a'] },
   rogue: { bg: ['#4a7a5a', '#16261c'], c1s: ['#2f5d2a', '#3a3550', '#5a3a2a'] },
+  explorer: { bg: ['#5a8a4a', '#1c2e16'], c1s: ['#2f7a3a', '#3f6a2a', '#5a4a2a'] },
+  ranger: { bg: ['#8a6a4a', '#2e2216'], c1s: ['#e6cfb4', '#6b5c53', '#3a6fb0'] },
 };
 const hexMul = (c, f) => '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * f))).toString(16).padStart(2, '0')).join('');
 let heroUid = 0;
@@ -18562,6 +18597,383 @@ function makeName(who) {
 }
 // ---- end of heroes and names ----
 
+// ---- 3D heroes (0.6.161, SPEC-078) ----
+// The hero is a cute 3D hero, like the monsters: free KayKit Adventurers heroes and items by Kay Lousberg (CC0), moves from
+// KayKit Character Animations (CC0) and swimming from the Quaternius Universal Animation Library (CC0), moved onto the
+// KayKit skeleton (www/models/heroes/, docs/ASSETS.md). One list for each choice: a later outfit, face, hair colour or skin
+// tone is a new row here, not new code. Row numbers never change once used: they are saved with the hero and sent to
+// friends in a shared world (numbers only, nothing about the child). gate '' shows always; 'neutral' only while the
+// grown-up's Neutral avatars switch is On, or when it is the hero's own (SPEC-060). body: a drawing word for the name's
+// title and the box look, never shown to a child. Hats, helmets, masks, capes and quivers are separate parts, so every
+// face fits every outfit. Kind of hero is a look only: it never changes powers.
+const HERO_OUTFITS = [
+  { n: 0, cls: 'wizard', name: 'Wizard', file: 'hero-mage', parts: ['Hat', 'Cape'], spell: 'staff' },
+  { n: 1, cls: 'warrior', name: 'Warrior', file: 'hero-knight', parts: ['Helmet', 'Cape'], spell: 'wand' },
+  { n: 2, cls: 'rogue', name: 'Rogue', file: 'hero-rogue-hooded', parts: ['Mask', 'Cape'], spell: 'wand' },
+  { n: 3, cls: 'explorer', name: 'Explorer', file: 'hero-rogue', parts: ['Cape'], spell: 'wand' },
+  { n: 4, cls: 'ranger', name: 'Ranger', file: 'hero-ranger', parts: ['Quiver', 'Cape'], spell: 'wand' },
+];
+const HERO_FACES = [
+  { n: 0, file: 'hero-mage', hair: 2, body: 'girl', style: 'long', gate: '' },             // long black hair
+  { n: 1, file: 'hero-rogue', hair: 5, body: 'girl', style: 'tied', gate: '' },            // brown hair
+  { n: 2, file: 'hero-knight', hair: 0, body: 'boy', style: 'short', gate: '' },           // short blond hair
+  { n: 3, file: 'hero-ranger', hair: 5, body: 'boy', style: 'short', gate: '' },           // brown hair, a small beard
+  { n: 4, file: 'hero-rogue-hooded', hair: 5, body: 'neither', style: 'short', gate: 'neutral' },   // hood and mask
+];
+const HERO_HAIR3 = [{ n: 0, name: 'Blond', c: '#e2b45e' }, { n: 1, name: 'Red', c: '#b8452a' }, { n: 2, name: 'Black', c: '#2a2220' },
+  { n: 3, name: 'White', c: '#f2eee6' }, { n: 4, name: 'Grey', c: '#8e8c8a' }, { n: 5, name: 'Brown', c: '#8a5038' }];
+const HERO_SKIN3 = [{ n: 0, name: 'Skin 1', c: '#f5cfb0' }, { n: 1, name: 'Skin 2', c: '#eab48f' }, { n: 2, name: 'Skin 3', c: '#cf9a72' },
+  { n: 3, name: 'Skin 4', c: '#a87452' }, { n: 4, name: 'Skin 5', c: '#82553a' }, { n: 5, name: 'Skin 6', c: '#664230' }];
+// The moves (one file for the KayKit skeleton, only the clips used). Later characters with this skeleton can reuse it.
+const HERO_MOVES = { idle: 'Idle_A', walk: 'Walking_A', run: 'Running_A', jump: 'Jump_Full_Short', swim: 'Swim_Fwd_Loop', tread: 'Swim_Idle_Loop',
+  cast: 'Ranged_Magic_Shoot', raise: 'Ranged_Magic_Raise', sword: 'Melee_1H_Attack_Slice_Diagonal', dig: 'Pickaxing', hit: 'Hit_A', sit: 'Sit_Floor_Down', use: 'Interact' };
+const HERO_ONCE = { jump: 1, cast: 1.5, raise: 2.5, sword: 1.7, hit: 1, sit: 1, use: 1.6 };   // moves played once, and how much faster than the file
+const HERO3_DIR = '/models/heroes/', HERO3_SIZE = 0.82, HERO3_FLOOR = 30;
+const h3in = (list, n) => Number.isInteger(n) && n >= 0 && n < list.length;
+const h3gateOk = (row, gates, own) => !row.gate || !!(gates && gates[row.gate]) || row.n === own;
+const facesShown = (gates, own) => HERO_FACES.filter(r => h3gateOk(r, gates, own));
+const hexNum = c => typeof c === 'number' ? c : parseInt(String(c).slice(1), 16);
+function nearestRow(list, c) {
+  const v = hexNum(c), d = x => { const w = hexNum(x.c); return [16, 8, 0].reduce((t, s) => t + (((w >> s) & 255) - ((v >> s) & 255)) ** 2, 0); };
+  return list.reduce((b, x) => d(x) < d(b) ? x : b, list[0]).n;
+}
+const outfitOf = cls => HERO_OUTFITS.find(r => r.cls === cls) || HERO_OUTFITS[1];
+// The 3D look of a hero: { o, f, h, s, race }. A hero saved before 0.6.161 has no 3D look: the nearest one is worked out
+// once from the old picture (kind of hero becomes the outfit, hair colour and skin carry over, hair style picks the face).
+function hero3Of(p, L) {
+  const race = ['human', 'elf', 'dwarf'].includes(p && p.race) ? p.race : 'human', o = outfitOf(p && p.cls).n, h = p && p.h3;
+  if (h && h3in(HERO_FACES, h.f) && h3in(HERO_HAIR3, h.h) && h3in(HERO_SKIN3, h.s)) return { o, f: h.f, h: h.h, s: h.s, race };
+  return { o, ...hero3Nearest(p, L), race };
+}
+function hero3Nearest(p, L) {
+  const look = lookFrom(p || {}, L || null), hh = p && p.cls ? heroOf(p) : null, P = hh && hh.avatar !== null ? heroParts(hh) : null;
+  const style = L && L.hairS ? L.hairS : P ? P.style : look.style;
+  const beard = !!(P && P.race === 'dwarf' && P.who === 'boy');
+  const f = beard ? 3 : ({ long: 0, bob: 0, braids: 1, bun: 1, tied: 1, curly: 1, short: 2, side: 3 })[style] ?? 2;
+  return { f, h: nearestRow(HERO_HAIR3, look.hair), s: nearestRow(HERO_SKIN3, look.skin) };
+}
+// Sent to friends with the presence: outfit, face, hair colour and skin numbers only
+function hero3Meta() { const h = hero3Of(profile, myLook); return [h.o, h.f, h.h, h.s]; }
+function hero3FromMeta(m) {
+  const a = Array.isArray(m && m.h3) ? m.h3 : null, cls = Array.isArray(m && m.cl) ? m.cl[0] : null;
+  if (a && a.length === 4 && h3in(HERO_OUTFITS, a[0]) && h3in(HERO_FACES, a[1]) && h3in(HERO_HAIR3, a[2]) && h3in(HERO_SKIN3, a[3]))
+    return { o: a[0], f: a[1], h: a[2], s: a[3], race: ['human', 'elf', 'dwarf'].includes(m.race) ? m.race : 'human' };
+  return hero3Of({ race: m && m.race, cls, sex: m && m.sex }, lookFromMeta(m && m.lk));
+}
+const hero3Key = l => [l.o, l.f, l.h, l.s, l.race].join(':');
+// The box look that goes with a 3D look (older devices, and the box hero shown while the 3D one loads)
+function hero3ToBox(l) {
+  const near = (list, c) => list.reduce((b, x, i) => { const e = [16, 8, 0].reduce((t, s) => t + (((x >> s) & 255) - ((hexNum(c) >> s) & 255)) ** 2, 0); return !b || e < b.e ? { i, e } : b; }, null).i;
+  myLook = { ...(myLook || { wear: {} }), skin: near(SKIN_TONES, HERO_SKIN3[l.s].c), hairC: near(HAIR_COLORS, HERO_HAIR3[l.h].c), hairS: HERO_FACES[l.f].style };
+}
+// ---- Loading, colouring and building ----
+const hero3Files = {};
+function hero3File(name) {
+  if (!hero3Files[name]) hero3Files[name] = Promise.all([import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js'), import(SKELETON_UTILS)])
+    .then(([{ GLTFLoader }, SU]) => new Promise((ok, bad) => new GLTFLoader().load(HERO3_DIR + name + '.glb', g => ok({ g, clone: SU.clone }), undefined, bad)))
+    .catch(e => { delete hero3Files[name]; throw e; });   // tried again next time (slow or lost connection)
+  return hero3Files[name];
+}
+// Each hero file's colours are one palette picture of 8 by 4 cells. The skin is the first cell (and any cell of the same
+// colour, such as the Wizard's hands), the hair the second; eyes have their own cell and never change. A copy of the
+// palette is made for each hair and skin colour, keeping light and dark shading.
+const hero3Tex = new Map();
+function hero3Paint(img, key, hair, skin) {
+  if (hero3Tex.has(key)) return hero3Tex.get(key);
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const cw = img.width / 8, ch = img.height / 4, at = (x, y) => g.getImageData(Math.floor((x + 0.5) * cw), Math.floor((y + 0.5) * ch), 1, 1).data, s0 = at(0, 0);
+  const cells = [[0, 0, skin], [1, 0, hair]], luma = (r, gg, b) => 0.299 * r + 0.587 * gg + 0.114 * b;
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) { const p = at(x, y); if ((x || y) && !(x === 1 && y === 0) && Math.abs(p[0] - s0[0]) + Math.abs(p[1] - s0[1]) + Math.abs(p[2] - s0[2]) < 40) cells.push([x, y, skin]); }
+  for (const [x, y, to] of cells) {
+    const x0 = Math.floor(x * cw), y0 = Math.floor(y * ch), w = Math.floor(cw), h = Math.floor(ch), d = g.getImageData(x0, y0, w, h), p = d.data;
+    const m = Math.floor(h * 0.65) * w * 4 + Math.floor(w / 2) * 4, ref = Math.max(8, luma(p[m], p[m + 1], p[m + 2]));
+    const n = hexNum(to), tr = (n >> 16) & 255, tg = (n >> 8) & 255, tb = n & 255;   // the picture's own (sRGB) numbers, not three.js's linear colour
+    for (let i = 0; i < p.length; i += 4) { const f = luma(p[i], p[i + 1], p[i + 2]) / ref; p[i] = Math.min(255, tr * f); p[i + 1] = Math.min(255, tg * f); p[i + 2] = Math.min(255, tb * f); }
+    g.putImageData(d, x0, y0);
+  }
+  const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
+  if (hero3Tex.size >= 40) { const [k, old] = hero3Tex.entries().next().value; old.dispose(); hero3Tex.delete(k); }
+  hero3Tex.set(key, tex);
+  return tex;
+}
+function hero3Mat(m, file, l) {
+  const mm = m.clone(), hair = HERO_HAIR3[l.h].c, skin = HERO_SKIN3[l.s].c;
+  if (m.map && m.map.image) { mm.map = hero3Paint(m.map.image, file + hair + skin, hair, skin); mm.map.magFilter = m.map.magFilter; mm.map.minFilter = m.map.minFilter; }
+  return mm;
+}
+// Things in the hand, on the hand bone: the KayKit sword, staff and wand; the pickaxe, axe and block are drawn here
+function hero3Items(slot, O) {
+  const items = {}, box = (g, w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); g.add(m); };
+  const mk = (name, fill) => { const g = new THREE.Group(); g.name = 'h3' + name; g.visible = false; fill(g); slot.add(g); items[name] = g; };
+  mk('pick', g => { box(g, 0.07, 0.62, 0.07, 0x8b5a2b, 0, 0.2, 0); box(g, 0.4, 0.08, 0.08, 0x9e9e9e, 0, 0.5, 0); });
+  mk('axe', g => { box(g, 0.07, 0.66, 0.07, 0x8b5a2b, 0, 0.22, 0); box(g, 0.06, 0.2, 0.24, 0x9e9e9e, 0, 0.46, 0.12); });
+  mk('cube', g => box(g, 0.26, 0.26, 0.26, 0xffffff, 0, 0.12, 0.05));
+  for (const [name, file] of [['sword', 'sword-1handed'], ['spell', O.spell]]) mk(name, g => hero3File('items/item-' + file).then(({ g: it }) => g.add(it.scene.clone(true))).catch(() => {}));
+  return items;
+}
+// Builds a hero for a 3D look: the outfit's file, the face's head bound to the same skeleton by bone name, the colours,
+// small pointed ears for Elves, 90% height for Dwarves. opts.bare: no hat, helmet or mask (the face pictures).
+async function hero3Build(l, opts = {}) {
+  const O = HERO_OUTFITS[l.o], F = HERO_FACES[l.f];
+  const [A, B] = await Promise.all([hero3File(O.file), hero3File(F.file)]);
+  const root = A.clone(A.g.scene), bones = {};
+  root.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  let oldHead = null;
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const part = o.name.split('_').slice(1).join('_');
+    if (part === 'Head') oldHead = o;
+    else if (['Hat', 'Helmet', 'HelmetVisor', 'Mask', 'Cape', 'Quiver'].includes(part)) o.visible = O.parts.includes(part) && !(opts.bare && part !== 'Cape' && part !== 'Quiver');
+    o.material = hero3Mat(o.material, O.file, l);
+    o.castShadow = true; o.frustumCulled = false;
+  });
+  let src = null;
+  B.g.scene.traverse(o => { if (o.isSkinnedMesh && /_Head$/.test(o.name)) src = o; });
+  if (src && oldHead) {
+    const head = new THREE.SkinnedMesh(src.geometry, hero3Mat(src.material, F.file, l));
+    head.name = 'h3head'; head.frustumCulled = false; head.castShadow = true;
+    oldHead.parent.add(head);
+    head.bind(new THREE.Skeleton(src.skeleton.bones.map(b => bones[b.name]), src.skeleton.boneInverses), oldHead.bindMatrix);
+    oldHead.visible = false;
+  }
+  if (l.race === 'elf' && bones.head) {   // the one ear part the builder made, on the head bone, fitting every face
+    const em = new THREE.MeshStandardMaterial({ color: HERO_SKIN3[l.s].c, roughness: 0.8 });
+    for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.32, 8), em); e.name = 'h3ear'; e.position.set(sx * 0.52, 0.55, -0.02); e.rotation.z = -sx * 1.15; e.scale.set(1, 1, 0.45); bones.head.add(e); }
+  }
+  root.scale.setScalar(HERO3_SIZE * (l.race === 'dwarf' ? 0.9 : 1));
+  root.name = 'hero3d';
+  return { root, bones, items: bones.handslotr ? hero3Items(bones.handslotr, O) : {} };
+}
+var hero3Clips = null;
+function hero3Moves() {
+  if (!hero3Clips) hero3Clips = hero3File('hero-moves').then(({ g }) => g.animations).catch(e => { hero3Clips = null; throw e; });
+  return hero3Clips;
+}
+// ---- A hero in the world: the 3D hero inside the box hero's group, the box parts hidden once it is ready ----
+const hero3Of_ = new WeakMap();   // group -> { key, want, root, mixer, acts, now, onceT, items, ready, on }
+function hero3Want(group, l, arms = false) {
+  let st = hero3Of_.get(group);
+  if (!st) { st = { key: '', want: '', on: false, retry: 0 }; hero3Of_.set(group, st); }
+  const key = hero3Key(l);
+  if (st.want === key || performance.now() < st.retry) return st;
+  st.want = key;
+  Promise.all([hero3Build(l), hero3Moves()]).then(([b, clips]) => {
+    if (st.want !== key) return;   // changed again while loading
+    if (st.root) { group.remove(st.root); }
+    const mixer = new THREE.AnimationMixer(b.root), acts = {};
+    for (const [k, name] of Object.entries(HERO_MOVES)) {
+      const c = clips.find(x => x.name === name);
+      if (!c) continue;
+      const a = mixer.clipAction(c);
+      if (HERO_ONCE[k]) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = HERO_ONCE[k]; }
+      acts[k] = a;
+    }
+    if (arms) {   // first-person: arms and the item in hand only
+      b.root.traverse(o => { if ((o.isSkinnedMesh && !/Arm(Left|Right)$/.test(o.name)) || o.name === 'h3ear') o.visible = false; if (o.isMesh) o.castShadow = false; });
+      b.root.rotation.y = Math.PI; b.root.position.set(0.24, -1.5 * (l.race === 'dwarf' ? 0.9 : 1), 0.38);
+    }
+    Object.assign(st, { key, root: b.root, bones: b.bones, items: b.items, mixer, acts, now: '', onceT: 0, ready: true });
+    group.add(b.root);
+    hero3Set(st, 'idle');
+    hero3Show(group, st.on);
+  }).catch(e => { if (st.want === key) { st.want = ''; st.retry = performance.now() + 30000; } if (!st.told) { st.told = true; logError(e, '3D hero'); } });   // the box hero stays; tried again in 30 seconds
+  return st;
+}
+// 3D on (box parts hidden) or off (the box hero, for far heroes or while loading)
+function hero3Show(group, on) {
+  const st = hero3Of_.get(group);
+  if (st) st.on = on;
+  const shown = !!(on && st && st.ready);
+  for (const c of group.children) if (c.userData.box) c.visible = !shown;
+  for (const a of group.userData.acc || []) a.visible = !shown;   // Tailor capes and hats are for the box hero (Market looks on 3D heroes: a later spec)
+  if (st && st.root) st.root.visible = shown;
+}
+const hero3Ready = group => { const st = hero3Of_.get(group); return !!(st && st.ready && st.on) ? st : null; };
+function hero3Set(st, k, fade = 0.18, again = false) {
+  if (!st.acts || (st.now === k && !again) || !st.acts[k]) return;
+  const prev = st.acts[st.now], next = st.acts[k];
+  next.reset().setEffectiveWeight(1).fadeIn(fade).play();
+  if (prev && prev !== next) prev.fadeOut(fade);
+  st.now = k;
+  st.onceT = HERO_ONCE[k] ? next.getClip().duration / next.timeScale - fade : 0;
+}
+// A move played once (sword, cast, a hit...); the moves under it come back after it
+function hero3Once(group, k) { const st = hero3Ready(group); if (st && st.acts[k]) hero3Set(st, k, 0.08, true); }
+// The deep-water rule: a hero swims only where the water is at least 2 blocks deep
+function waterDepthAt(x, y, z) {
+  const fx = Math.floor(x), fz = Math.floor(z);
+  let top = Math.floor(y + 0.9);
+  if (get(fx, top, fz) !== T.WATER) { top = Math.floor(y + 0.2); if (get(fx, top, fz) !== T.WATER) return 0; }
+  while (top + 1 < H && get(fx, top + 1, fz) === T.WATER) top++;
+  let d = 0;
+  for (let k = top; k >= 0 && get(fx, k, fz) === T.WATER; k--) d++;
+  return d;
+}
+// The base move from what the hero does: swimming, in the air, running, walking or standing
+function hero3Base(speed, air, swim) {
+  if (swim) return speed > 0.4 ? 'swim' : 'tread';
+  if (air) return 'jump';
+  return speed > 4.2 ? 'run' : speed > 0.3 ? 'walk' : 'idle';
+}
+function hero3Step(st, base, speed, dt) {
+  if (st.onceT > 0) st.onceT -= dt;
+  else hero3Set(st, base);   // a jump plays once and holds its end until the hero lands
+  const a = st.acts[st.now];
+  if (a && (st.now === 'walk' || st.now === 'run' || st.now === 'swim')) a.timeScale = Math.max(0.6, Math.min(1.6, speed / (st.now === 'walk' ? 2.6 : st.now === 'run' ? 5.5 : 2.5)));
+  st.mixer.update(dt);
+}
+// The item in this hero's hand: pick, axe, sword, spell, cube or nothing
+function hero3Hold(st, what, color) {
+  if (!st || !st.items) return;
+  for (const [k, g] of Object.entries(st.items)) g.visible = k === what;
+  if (what === 'cube' && st.items.cube) st.items.cube.children[0].material.color.setHex(color);
+}
+var hero3Cast = 0, hero3LodT = 0, hero3Swing = 0, hero3Arm = 0;   // var: read by code that can run before this block (0.6.161)
+function hero3MyLook() { return hero3Of(profile, myLook); }
+// Every frame: this child's hero (always 3D) and the other heroes (3D near, the box far or on a slow device)
+function hero3Tick(dt, inWater) {
+  if (!profile) return;
+  if (!profile.h3) {   // a hero saved before 0.6.161: the nearest 3D look, once (SPEC-078 part C); the child can change it in Settings > Me
+    const l = hero3Of(profile, myLook); profile.h3 = { f: l.f, h: l.h, s: l.s };
+    logEvent('hero_changed', 'converted ' + l.race + ' ' + HERO_OUTFITS[l.o].cls + ' face ' + (l.f + 1) + ' hair ' + (l.h + 1) + ' skin ' + (l.s + 1));
+    saveGame();
+  }
+  const myL = hero3MyLook(), me = hero3Want(avatar, myL);
+  if (!me.on) hero3Show(avatar, true);
+  // First-person view: only the arms and the item in hand, on the camera, with the same moves (the box hand until ready)
+  const eyes = viewMode === 'eyes' ? hero3Want(hero3EyesG(), myL, true) : null;
+  if (eyes && !eyes.on) hero3Show(hero3EyesG(), true);
+  hero3EyesG().visible = !!(eyes && eyes.ready);
+  if (handViewOn) handView.visible = viewMode === 'eyes' && !(eyes && eyes.ready);
+  const id = held(), d = id ? defOf(id) : null, kind = d ? d.kind : null;
+  const hold = tplOf(id) === 'pick' ? 'pick' : tplOf(id) === 'axe' ? 'axe' : kind === 'weapon' || swordShown ? 'sword' : kind === 'spell' ? 'spell' : (kind === 'block' || kind === 'gem') ? 'cube' : '';
+  const once = swingT > hero3Swing + 0.01 || (fight && me.ready && me.onceT <= 0) ? 'sword' : hero3Cast ? 'cast' : armSwing > hero3Arm + 0.01 ? 'use' : '';   // a new sword swing (or holding on a monster), a cast, placing a block
+  hero3Cast = 0; hero3Swing = swingT; hero3Arm = armSwing;
+  const speed = Math.hypot(vx, vz), swim = inWater && waterDepthAt(px, py, pz) >= 2;
+  let base = hero3Base(speed, !onGround && !swim, swim);
+  if ((digging || (chopping && chopping.s >= CHOP_HOLD)) && !swim) base = 'dig';
+  for (const st of [me, eyes]) {
+    if (!st || !st.ready) continue;
+    hero3Hold(st, hold, d && d.color);
+    if (once && st.acts[once]) hero3Set(st, once, 0.08, true);
+    hero3Step(st, base, speed, dt);
+  }
+  hero3LodT -= dt;
+  const list = [...others.values()];
+  if (hero3LodT <= 0) {   // twice a second: who is drawn in 3D
+    hero3LodT = 0.5;
+    const near = list.filter(o => !o.hidden && Math.hypot(o.x - px, o.z - pz) <= HERO3.far).sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz)).slice(0, Math.min(HERO3.most, hero3Budget));
+    for (const o of list) { const want = near.includes(o); if (want) hero3Want(o.g, hero3FromMeta(o.m || {})); hero3Show(o.g, want); }
+  }
+  for (const o of list) {
+    const st = hero3Ready(o.g);
+    if (!st) continue;
+    const p = o.g.position, sp = o.lastP ? Math.hypot(p.x - o.lastP.x, p.z - o.lastP.z) / Math.max(dt, 1e-3) : 0;
+    o.lastP = { x: p.x, y: p.y, z: p.z };
+    o.spd = (o.spd || 0) + (sp - (o.spd || 0)) * Math.min(1, dt * 6);
+    const swim = waterDepthAt(p.x, p.y, p.z) >= 2;
+    hero3Step(st, hero3Base(o.spd, false, swim), o.spd, dt);
+  }
+}
+// The frame rate: below the floor, far heroes are drawn simpler first (fewer in 3D); this child's own hero stays 3D
+var hero3FpsHold = false;   // tests only: the slow test browser would draw every friend as the box hero
+function hero3Fps(fps) {
+  if (!(fps > 0) || hero3FpsHold) return;
+  if (fps < HERO3_FLOOR) hero3Budget = Math.max(0, Math.min(hero3Budget, HERO3.most) - 1);
+  else if (fps > HERO3_FLOOR + 12) hero3Budget = Math.min(HERO3.most, hero3Budget + 1);
+}
+// The first-person arms: a second hero on the camera, only its arms shown, leaning so the hands are in view
+var hero3EyesHolder = null;
+function hero3EyesG() {
+  if (!hero3EyesHolder) { hero3EyesHolder = new THREE.Group(); hero3EyesHolder.rotation.x = 1.42; hero3EyesHolder.visible = false; camera.add(hero3EyesHolder); }
+  return hero3EyesHolder;
+}
+// Where the fireball leaves the hand: the hero turns to the tap and raises the hand
+function hero3CastFrom(d) {
+  hero3Cast = 1;
+  if (!hero3Ready(avatar) || viewMode === 'eyes') return null;
+  avatar.rotation.y = Math.atan2(d.x, d.z);
+  const s = avatar.rotation.y, side = -0.28, fwd = 0.55;
+  return { x: px + Math.sin(s) * fwd + Math.cos(s) * side, y: py + 1.3 * (profile && profile.race === 'dwarf' ? 0.9 : 1), z: pz + Math.cos(s) * fwd - Math.sin(s) * side };
+}
+// ---- The hero picture: a big 3D hero turning slowly beside the choices, and still pictures of faces and heroes ----
+const heroPic = { r: null, scene: null, cam: null, st: null, key: '', want: '', raf: 0, t: 0, last: 0, shots: new Map() };
+function heroPicInit() {
+  if (heroPic.r) return true;
+  try {
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.setSize(220, 260); r.outputColorSpace = THREE.SRGBColorSpace;
+    r.domElement.className = 'h3can';
+    const sc = new THREE.Scene();
+    sc.add(new THREE.HemisphereLight(0xfff6e6, 0x8a6a4a, 1.7));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(2, 4, 5); sc.add(sun);
+    heroPic.r = r; heroPic.scene = sc; heroPic.cam = new THREE.PerspectiveCamera(30, 220 / 260, 0.1, 50);
+    return true;
+  } catch (e) { logError(e, 'hero picture'); return false; }
+}
+// Puts the turning picture into host (the .hpre box of the hero maker) for look l
+function heroPicMount(host, l) {
+  if (!host || !heroPicInit()) return;
+  host.innerHTML = ''; host.append(heroPic.r.domElement);
+  const key = hero3Key(l);
+  if (heroPic.want !== key) {
+    heroPic.want = key;
+    Promise.all([hero3Build(l), hero3Moves()]).then(([b, clips]) => {
+      if (heroPic.want !== key) return;
+      if (heroPic.st) heroPic.scene.remove(heroPic.st.root);
+      const mixer = new THREE.AnimationMixer(b.root), idle = clips.find(c => c.name === HERO_MOVES.idle);
+      if (idle) mixer.clipAction(idle).play();
+      b.root.rotation.y = heroPic.st ? heroPic.st.root.rotation.y : 0;
+      heroPic.st = { root: b.root, mixer }; heroPic.key = key;
+      heroPic.scene.add(b.root);
+    }).catch(e => logError(e, 'hero picture'));
+  }
+  if (!heroPic.raf) heroPicLoop();
+}
+function heroPicLoop() {
+  const r = heroPic.r;
+  if (!r || !r.domElement.isConnected || !r.domElement.offsetParent) { heroPic.raf = 0; return; }   // the panel closed: stop drawing
+  heroPic.raf = requestAnimationFrame(heroPicLoop);
+  const now = performance.now(), dt = Math.min(0.1, heroPic.last ? (now - heroPic.last) / 1000 : 0); heroPic.last = now;
+  heroPic.cam.position.set(0, 1.05, 5.6); heroPic.cam.lookAt(0, 0.86, 0); heroPic.cam.aspect = 220 / 260; heroPic.cam.updateProjectionMatrix();
+  if (heroPic.st) { heroPic.st.root.rotation.y += dt * Math.PI * 2 / HERO3.turn; heroPic.st.mixer.update(dt); }
+  r.render(heroPic.scene, heroPic.cam);
+}
+// A still picture (face: the head close up, no hat; body: the whole hero), as an image address, made once for each look
+function heroShot(l, what) {
+  const key = what + hero3Key(l);
+  if (heroPic.shots.has(key)) return heroPic.shots.get(key);
+  const p = (heroPicInit() ? Promise.all([hero3Build(l, { bare: what === 'face' }), hero3Moves()]) : Promise.reject(new Error('no picture'))).then(([b, clips]) => {
+    const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(what === 'face' ? 22 : 30, 1, 0.1, 50);
+    sc.add(new THREE.HemisphereLight(0xfff6e6, 0x8a6a4a, 1.7)); const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(2, 4, 5); sc.add(sun);
+    const idle = clips.find(c => c.name === HERO_MOVES.idle), mixer = new THREE.AnimationMixer(b.root);
+    if (idle) { mixer.clipAction(idle).play(); mixer.update(0.2); }
+    b.root.rotation.y = 0.35; sc.add(b.root); b.root.updateMatrixWorld(true);
+    const hy = new THREE.Vector3(); (b.bones.head || b.root).getWorldPosition(hy);
+    if (what === 'face') { cam.position.set(0, hy.y + 0.38, 2.6); cam.lookAt(0, hy.y + 0.3, 0); } else { cam.position.set(0, 1.0, 5.4); cam.lookAt(0, 0.86, 0); }
+    const r = heroPic.r, was = [r.getSize(new THREE.Vector2()).x, r.getSize(new THREE.Vector2()).y];
+    r.setSize(128, 128, false); r.render(sc, cam);
+    const url = r.domElement.toDataURL('image/png');
+    r.setSize(was[0], was[1], false);
+    return url;
+  });
+  p.catch(() => heroPic.shots.delete(key));
+  heroPic.shots.set(key, p);
+  return p;
+}
+// Fills every <img data-shot="..."> in el once its picture is made
+function heroShotsFill(el) {
+  if (!el) return;
+  for (const img of el.querySelectorAll('img[data-shot]')) {
+    const [what, o, f, h, s, race] = img.dataset.shot.split(':');
+    heroShot({ o: +o, f: +f, h: +h, s: +s, race }, what).then(url => { img.src = url; img.classList.add('ok'); }).catch(() => {});
+  }
+}
+const heroShotTag = (l, what, cls = '') => `<img class="h3shot ${cls}" alt="" data-shot="${what}:${hero3Key(l)}">`;
+// ---- end of 3D heroes ----
+
+
 // ---- Hero panel (0.6.125): Settings > Me opens it to change the picture or the name ----
 // mode 'hero': people, class, avatar. 'name': roll, the last rolls, Make my own name. 'pieces': start + end.
 const heroPanel = { el: null, mode: '', h: null, name: '', recent: [], a: 0, b: 0, sa: 0, sb: 0 };
@@ -18573,18 +18985,47 @@ const avatarGates = () => ({ neutral: neutralAvatarsOn() });
 function setAvatar(h, n) { if (!avatarOk(n)) return; const a = HERO_AVATARS[n]; h.avatar = n; h.who = a.body; h.look = a.look; }
 // h: the hero being made. own: the avatar the saved hero has (always shown, so a hero made earlier can be kept).
 // The lines (0.6.126, SPEC-059 part C) are text ids in STORY_TEXT: one for the people or class tapped last.
-function heroMakerHtml(h, own = null, gates = avatarGates()) {
-  const row = (title, key, list, cur) => `<div class="hrow"><div class="hrt">${title}</div><div class="hpills">` +
-    list.map(([v, l]) => `<button class="hpill${cur === v ? ' on' : ''}" data-${key}="${v}">${l}</button>`).join('') + '</div></div>';
-  const who = h.who || 'boy', list = avatarsShown(gates, own);
-  return `<p class="hline soft">${esc(storyText('hero.welcome'))}</p>` +
-    `<div class="hpre">${heroSvg({ ...h, who }, 120)}</div><div class="hcap">${esc(HERO_PEOPLE.find(p => p[0] === h.race)[1] + ' ' + HERO_CLASSES.find(c => c[0] === h.cls)[1].toLowerCase())}</div>` +
-    `<p class="hline" id="heroLine">${esc(storyText('hero.' + (h.last === 'race' ? h.race : h.cls)))}</p>` +
-    row('Your people', 'race', HERO_PEOPLE, h.race) + row('Your class', 'cls', HERO_CLASSES, h.cls) +
-    `<p class="hline soft">${esc(storyText('hero.powers'))}</p>` +
-    `<div class="hrow"><div class="hrt">Pick your avatar</div><div class="havs">` +
-    list.map((a, i) => `<button class="hlook${h.avatar === a.n ? ' on' : ''}" data-avatar="${a.n}" aria-label="Avatar ${i + 1}">${heroSvg({ ...h, who: a.body, look: a.look }, 46)}</button>`).join('') + '</div></div>';
+// The look being made, from the maker's state h ({ race, cls, h3: { f, h, s } })
+const makerLook = h => ({ o: outfitOf(h.cls).n, f: h.h3.f, h: h.h3.h, s: h.h3.s, race: h.race });
+// A tap on a face: the face's number is kept; the avatar number and the name's title follow it (body: never shown)
+function setFace(h, n) {
+  if (!h3in(HERO_FACES, n)) return;
+  const b = Math.max(0, HERO_BODIES.indexOf(HERO_FACES[n].body));
+  h.h3 = { ...h.h3, f: n }; h.who = HERO_BODIES[b]; h.look = Math.abs(Math.floor(+h.look || 0)) % HERO_LOOKS; h.avatar = h.look * 3 + b;
 }
+// The first 3D look of a new hero: a face that is always shown, its own hair colour, any skin
+function newMakerLook(h) { const f = pick(facesShown({}, null)); h.h3 = { f: f.n, h: f.hair, s: Math.floor(Math.random() * HERO_SKIN3.length) }; setFace(h, f.n); }
+// h: the hero being made. own: the face the saved hero has (always shown, so a hero made earlier can be kept).
+// Make your hero (0.6.161, SPEC-078): a big 3D hero turning beside the choices; every tap changes it at once. People,
+// kind of hero (the outfit), face, hair colour and skin. No word for who the child is, anywhere.
+function heroMakerHtml(h, own = null, gates = avatarGates()) {
+  const row = (title, key, list, cur) => `<div class="hrow"><div class="hrt">${title}</div><div class="hpills hwrap">` +
+    list.map(([v, l]) => `<button class="hpill${cur === v ? ' on' : ''}" data-${key}="${v}">${l}</button>`).join('') + '</div></div>';
+  const l = makerLook(h);
+  return `<div class="hmk"><div class="hside"><div class="hpre h3pre"></div><div class="hcap">${esc(HERO_PEOPLE.find(p => p[0] === h.race)[1] + ' ' + outfitOf(h.cls).name.toLowerCase())}</div></div><div class="hopts">` +
+    `<p class="hline soft">${esc(storyText('hero.welcome'))}</p>` +
+    `<p class="hline" id="heroLine">${esc(storyText('hero.' + (h.last === 'race' ? h.race : h.cls)))}</p>` +
+    row('Your people', 'race', HERO_PEOPLE, h.race) + row('Kind of hero', 'cls', HERO_CLASSES, h.cls) +
+    `<p class="hline soft">${esc(storyText('hero.powers'))}</p>` +
+    `<div class="hrow"><div class="hrt">Face</div><div class="hfaces">` +
+    facesShown(gates, own).map((r, i) => `<button class="hface${l.f === r.n ? ' on' : ''}" data-face="${r.n}" aria-label="Face ${i + 1}">${heroShotTag({ ...l, f: r.n }, 'face')}</button>`).join('') + '</div></div>' +
+    `<div class="hrow"><div class="hrt">Hair colour</div><div class="hsw">` +
+    HERO_HAIR3.map(r => `<button class="hswb${l.h === r.n ? ' on' : ''}" data-hair="${r.n}"><span style="background:${r.c}"></span>${esc(r.name)}</button>`).join('') + '</div></div>' +
+    `<div class="hrow"><div class="hrt">Skin</div><div class="hsw">` +
+    HERO_SKIN3.map(r => `<button class="hswb sk${l.s === r.n ? ' on' : ''}" data-skin="${r.n}" aria-label="${esc(r.name)}"><span style="background:${r.c}"></span></button>`).join('') + '</div></div></div></div>';
+}
+// After the maker is drawn: the turning picture and the face pictures
+function heroMakerMounted(el, h) { heroPicMount(el.querySelector('.h3pre'), makerLook(h)); heroShotsFill(el); }
+// A tap in the maker that changes the look (face, hair colour, skin): true when it was one
+function makerTap(h, d) {
+  if (d.face !== undefined) setFace(h, +d.face);
+  else if (d.hair !== undefined && h3in(HERO_HAIR3, +d.hair)) h.h3 = { ...h.h3, h: +d.hair };
+  else if (d.skin !== undefined && h3in(HERO_SKIN3, +d.skin)) h.h3 = { ...h.h3, s: +d.skin };
+  else return false;
+  return true;
+}
+// What hero_made and hero_changed keep: people, kind of hero, avatar number, face, hair colour and skin numbers (SPEC-078)
+const heroRecord = h => h.race + ' ' + h.cls + ' avatar ' + (h.avatar + 1) + ' face ' + (h.h3.f + 1) + ' hair ' + (h.h3.h + 1) + ' skin ' + (h.h3.s + 1);
 function heroNameHtml(name, recent, own) {
   return `<div class="hname">${esc(name)}</div><button class="hroll" data-shuffle="1">Roll again</button>` +
     (recent.length ? `<div class="hrt" style="text-align:center">Liked one before? Tap it to go back</div><div class="hpills" style="flex-wrap:wrap;justify-content:center">` +
@@ -18615,7 +19056,8 @@ function renderHeroPanel() {
   const body = P.mode === 'hero' ? heroMakerHtml(P.h, P.own)
     : P.mode === 'pieces' ? piecesHtml()
     : heroNameHtml(P.name, P.recent, '<button class="hpill wide" data-pieces="1">Make my own name</button>' + nameOwnButton());
-  P.el.innerHTML = `<div class="box"><h2>${title}</h2>${body}<div class="nav"><button data-hcancel="1" class="secondary">${P.mode === 'pieces' ? 'Back' : 'Cancel'}</button><button data-hsave="1">Save</button></div></div>`;
+  P.el.innerHTML = `<div class="box${P.mode === 'hero' ? ' wide' : ''}"><h2>${title}</h2>${body}<div class="nav"><button data-hcancel="1" class="secondary">${P.mode === 'pieces' ? 'Back' : 'Cancel'}</button><button data-hsave="1">Save</button></div></div>`;
+  if (P.mode === 'hero') heroMakerMounted(P.el, P.h);
 }
 function openHeroPanel(mode) {
   const P = heroPanel;
@@ -18628,7 +19070,8 @@ function openHeroPanel(mode) {
   P.mode = mode; P.h = { ...heroOf(profile) }; P.name = playerName; P.recent = [];
   if (!P.h.race) P.h.race = 'human'; if (!P.h.cls) P.h.cls = 'warrior';
   if (!avatarOk(P.h.avatar)) setAvatar(P.h, 0);
-  P.own = P.h.avatar; P.h.last = 'cls';   // the hero's own avatar stays on show, whatever the grown-up's switch says (SPEC-060 part C)
+  const l3 = hero3Of(profile, myLook); P.h.h3 = { f: l3.f, h: l3.h, s: l3.s };
+  P.own = l3.f; P.h.last = 'cls';   // the hero's own face stays on show, whatever the grown-up's switch says (SPEC-060 part C)
   P.el.style.display = 'flex';
   paused = true;
   renderHeroPanel();
@@ -18644,7 +19087,7 @@ function heroPanelClick(e) {
   const P = heroPanel, b = e.target.closest('button');
   if (!b) { if (e.target === P.el) closeHeroPanel(); return; }
   const d = b.dataset;
-  if (d.race) { P.h.race = d.race; P.h.last = 'race'; } else if (d.cls) { P.h.cls = d.cls; P.h.last = 'cls'; } else if (d.avatar !== undefined) setAvatar(P.h, +d.avatar);
+  if (d.race) { P.h.race = d.race; P.h.last = 'race'; } else if (d.cls) { P.h.cls = d.cls; P.h.last = 'cls'; } else if (makerTap(P.h, d)) {}
   else if (d.shuffle) rollInto(P, P.h.who);
   else if (d.recent !== undefined) { const n = P.recent[+d.recent]; P.recent = P.recent.filter(x => x !== n); if (P.name) P.recent.unshift(P.name); P.name = n; }
   else if (d.pieces) { P.mode = 'pieces'; P.a = Math.floor(Math.random() * NAME_STARTS.length); P.b = Math.floor(Math.random() * NAME_ENDS.length); P.sa = P.a; P.sb = P.b; P.name = NAME_STARTS[P.a] + NAME_ENDS[P.b]; }
@@ -18661,9 +19104,9 @@ function heroPanelClick(e) {
   else if (d.hcancel) { if (P.mode === 'pieces' || P.mode === 'own') { P.mode = 'name'; P.name = playerName; } else return closeHeroPanel(); }
   else if (d.hsave) {
     if (P.mode === 'hero') {
-      profile = { ...(profile || {}), race: P.h.race, cls: P.h.cls, who: P.h.who, sex: P.h.who, look: P.h.look, avatar: P.h.avatar };
-      heroLookToBody(); applyLook();
-      logEvent('hero_changed', 'picture ' + P.h.race + ' ' + P.h.cls + ' avatar ' + (P.h.avatar + 1));   // people, class and avatar number only (SPEC-060)
+      profile = { ...(profile || {}), race: P.h.race, cls: P.h.cls, who: P.h.who, sex: P.h.who, look: P.h.look, avatar: P.h.avatar, h3: { ...P.h.h3 } };
+      hero3ToBox(hero3Of(profile)); applyLook();
+      logEvent('hero_changed', 'picture ' + heroRecord(P.h));   // people, kind of hero, avatar, face, hair colour and skin numbers only (SPEC-078)
     } else if (P.name !== playerName) {
       playerName = P.name;
       logEvent('hero_changed', 'name ' + (P.mode === 'pieces' ? 'pieces' : 'rolled'));
@@ -18678,7 +19121,7 @@ function heroPanelClick(e) {
 }
 // The Me part at the top of Settings: picture, name, and the two buttons that open the hero panel
 function meSettingsHtml() {
-  return `<div id="meBox"><div class="mehead">ME</div><div class="merow"><button id="meHeroBtn" class="mepic" aria-label="Change my hero">${heroSvg(heroOf(profile), 64)}</button>` +
+  return `<div id="meBox"><div class="mehead">ME</div><div class="merow"><button id="meHeroBtn" class="mepic h3wrap" aria-label="Change my hero">${profile ? heroShotTag(hero3Of(profile, myLook), 'body') : ''}${heroSvg(heroOf(profile), 64)}</button>` +
     `<div class="mewho"><span>Your name</span><b id="meName">${esc(playerName)}</b></div></div>` +
     `<div class="mebtns"><button id="meNameBtn">Change my name</button><button id="meHeroBtn2">Change my hero</button></div>` +
     (storyShows.replay(storyFacts()) ? '<div class="mebtns" style="margin-top:8px"><button id="meStoryBtn">Hear the story again</button></div>' : '') +
@@ -18797,6 +19240,8 @@ const STORY_TEXT = {
   'hero.wizard': 'Wizards learn to hum notes of the song. Magic starts by listening.',
   'hero.warrior': 'Warriors keep travellers safe and send lost monsters home.',
   'hero.rogue': 'Rogues are finders. They go off the road to find hidden things.',
+  'hero.explorer': 'Explorers love maps. They walk past the edge to see what is there.',   // 0.6.161 (SPEC-078): the builder's words, for the Lore Keeper to check
+  'hero.ranger': 'Rangers know the wild places. They read tracks in mud and snow.',
   'hero.powers': 'Every hero can learn every power, whichever you pick.',
   'hero.ready': 'Ready? Listen... the song is starting!',
   'offer.line': 'New: the story of Drenerics. Want to hear it?',
@@ -18983,7 +19428,7 @@ async function storyArrival(friendWorld) {
 // ---- end of story cards ----
 
 // ---- Start wizard (0.6.125): make your hero, roll a name, then a new or joined world ----
-const wiz = { step: 0, race: null, cls: null, who: null, look: 0, avatar: null, own: null, last: 'cls', name: '', recent: [], mode: 'new', code: '' };
+const wiz = { step: 0, race: null, cls: null, who: null, look: 0, avatar: null, own: null, h3: { f: 0, h: 0, s: 0 }, last: 'cls', name: '', recent: [], mode: 'new', code: '' };
 const wizEl = document.getElementById('wiz');
 const wizBody = document.getElementById('wizBody');
 const wizNext = document.getElementById('wizNext');
@@ -18999,9 +19444,9 @@ function wizRender() {
   if (wiz.step === 0) {
     // Make your hero: the picture follows every tap; Next once an avatar is picked
     html = '<h2>Make your hero</h2>' + heroMakerHtml(wiz, wiz.own);
-    ok = avatarOk(wiz.avatar);
+    ok = h3in(HERO_FACES, wiz.h3.f);
   } else if (wiz.step === 1) {
-    html = '<h2>Your name</h2><button class="hpic" data-back="1" aria-label="Change my hero">' + heroSvg(wiz, 96) + '</button>' +
+    html = '<h2>Your name</h2><button class="hpic h3wrap big" data-back="1" aria-label="Change my hero">' + heroShotTag(makerLook(wiz), 'body') + heroSvg(wiz, 96) + '</button>' +
       heroNameHtml(wiz.name, wiz.recent, '<p class="hnote">You can change your name any time in Settings.</p>');
   } else {
     if (!togetherOn()) {   // 0.6.90 (SPEC-039): a new world stays on this device; joining is not offered
@@ -19014,6 +19459,7 @@ function wizRender() {
     ok = wiz.mode === 'new' || wiz.code.length === 4;
   }
   wizBody.innerHTML = html;
+  if (wiz.step === 0) heroMakerMounted(wizBody, wiz); else heroShotsFill(wizBody);   // the 3D hero (0.6.161, SPEC-078)
   wizNext.textContent = wiz.step === 2 ? 'Start playing' : wiz.step === 1 ? "That's me!" : 'Next';
   wizNext.disabled = !ok;
 }
@@ -19023,9 +19469,9 @@ wizBody.addEventListener('click', e => {
   const d = b.dataset;
   if (d.race) { wiz.race = d.race; wiz.last = 'race'; }
   else if (d.cls) { wiz.cls = d.cls; wiz.last = 'cls'; }
-  else if (d.avatar !== undefined && avatarOk(+d.avatar)) {   // the rolled name's title goes with the picture, until the child rolls one
-    const was = avatarOk(wiz.avatar) ? wiz.who : null;
-    setAvatar(wiz, +d.avatar);
+  else if (d.face !== undefined || d.hair !== undefined || d.skin !== undefined) {   // the rolled name's title goes with the face, until the child rolls one
+    const was = wiz.who;
+    makerTap(wiz, d);
     if (was !== wiz.who && !wiz.picked) wiz.name = makeName(wiz.who);
   }
   else if (d.mode) wiz.mode = d.mode;
@@ -19050,8 +19496,10 @@ function openWizard() {
   const h0 = profile ? heroOf(profile) : randomHero();
   wiz.race = h0.race || 'human'; wiz.cls = h0.cls || pick(HERO_CLASSES)[0]; wiz.who = h0.who || null;
   wiz.look = +h0.look || 0; wiz.recent = []; wiz.picked = false;
-  wiz.avatar = avatarOk(h0.avatar) ? h0.avatar : null; wiz.own = wiz.avatar; wiz.last = 'cls';
-  if (wiz.avatar === null) setAvatar(wiz, pick(avatarsShown({}, null)).n);   // one is picked to start, so Next works at once (0.6.131, Nick)
+  wiz.avatar = avatarOk(h0.avatar) ? h0.avatar : null; wiz.last = 'cls';
+  if (profile) { const l3 = hero3Of(profile, myLook); wiz.h3 = { f: l3.f, h: l3.h, s: l3.s }; wiz.own = l3.f; }
+  else { newMakerLook(wiz); wiz.own = null; }   // a face is picked to start, so Next works at once (0.6.131, Nick)
+  if (wiz.avatar === null) setFace(wiz, wiz.h3.f);
   wiz.name = playerName || makeName(wiz.who);
   wiz.mode = 'new';
   wiz.code = '';
@@ -19081,12 +19529,12 @@ async function finishWizard() {
   }
   activeSlot = slot;
   setChoice(slot);
-  profile = { sex: wiz.who, who: wiz.who, race: wiz.race, cls: wiz.cls, look: wiz.look, avatar: wiz.avatar, tagBase: tagBaseOf(wiz.name) };
+  profile = { sex: wiz.who, who: wiz.who, race: wiz.race, cls: wiz.cls, look: wiz.look, avatar: wiz.avatar, h3: { ...wiz.h3 }, tagBase: tagBaseOf(wiz.name) };
   playerName = wiz.name;
-  heroLookToBody(); applyLook();
+  hero3ToBox(hero3Of(profile)); applyLook();
   if (worldId) { localWorld = false; connectWorld(); }
   logEvent('game_started', wiz.mode);
-  logEvent('hero_made', wiz.race + ' ' + wiz.cls + ' avatar ' + (wiz.avatar + 1));   // people, class and avatar number only (0.6.126, SPEC-060)
+  logEvent('hero_made', heroRecord(wiz));   // people, kind of hero, avatar, face, hair colour and skin numbers only (SPEC-060, SPEC-078)
   wizEl.classList.add('hide');
   tutNewGame(wiz.mode);   // the first adventure (0.6.129, SPEC-041)
   paused = false;
@@ -19433,6 +19881,10 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  // 3D heroes (0.6.161, SPEC-078): this child's hero (ready, shown, the move now, its look) and the other heroes drawn in 3D
+  hero3Eyes: () => { const st = hero3EyesHolder && hero3Of_.get(hero3EyesHolder); return { ready: !!(st && st.ready), shown: !!(hero3EyesHolder && hero3EyesHolder.visible), box: handView.visible, now: st ? st.now : '' }; },
+  hero3: () => { const st = hero3Of_.get(avatar) || {}, box = avatar.children.filter(c => c.userData.box); return { ready: !!st.ready, on: !!st.on, now: st.now || '', key: st.key || '', boxShown: box.some(c => c.visible), h3: profile && profile.h3, others3d: [...others.values()].filter(o => !!hero3Ready(o.g)).length, budget: hero3Budget }; },
+  hero3Swing: () => { swingT = 0.3; }, hero3HoldFps: () => { hero3FpsHold = true; hero3Budget = HERO3.most; }, hero3Depth: (x, y, z) => waterDepthAt(x, y, z), hero3Of: (p, L) => hero3Of(p, L), hero3FromMeta: m => hero3FromMeta(m), heroPicKey: () => heroPic.key, HERO3,
   // The grown-up check (0.6.146, SPEC-061): any feature asks with one call; the test taps the pad like a grown-up
   gate: { check: (why, level, opts) => grownupCheck(why, level, opts), open: () => !!gate, mode: () => gate && gate.mode, html: () => gateEl.innerHTML,
     type: async pin => { for (const d of String(pin)) await gateDigit(Number(d)); return gate && gate.mode; }, parentOpen: () => parentHooks.isOpen(),

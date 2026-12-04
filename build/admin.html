@@ -999,9 +999,13 @@ const MARKET = [
   ['signin_code_min', 'signin', 10, 5, 30, false, 'Minutes an emailed code works'],
   ['signin_backup', 'signin', 10, 5, 20, false, 'Backup codes in a set'],
   ['signin_days', 'signin', 90, 30, 365, false, 'Days sign-in events are kept (Recent sign-ins, Sign-in help)'],
+  // 0.6.161 (SPEC-078): 3D heroes
+  ['hero_far', 'heroes', 40, 8, 200, false, 'Blocks past which other heroes are drawn simpler'],
+  ['hero_most', 'heroes', 8, 0, 30, false, 'Most other heroes drawn in 3D at once'],
+  ['hero_turn', 'heroes', 12, 3, 60, false, 'Seconds for one turn of the hero picture'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};

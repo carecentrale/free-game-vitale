@@ -17,7 +17,7 @@ const between = (a, b) => { const i = game.indexOf(a); assert.ok(i >= 0, 'missin
 const listOf = name => new Function(game.match(new RegExp('const ' + name + ' = \\[[\\s\\S]*?\\];'))[0] + '\nreturn ' + name + ';')();
 
 function heroes() {
-  const code = between('// ---- Heroes and names (0.6.125', '// ---- Hero panel (0.6.125)');
+  const code = between('// ---- Heroes and names (0.6.125', '// ---- end of heroes and names');
   const ctx = vm.createContext({ Math, titles: listOf('titles'), names: listOf('names'), pick: a => a[0] });
   return vm.runInContext(code + '; ({ heroSvg, heroOf, makeName, TITLES_BY_WHO, HERO_LOOKS, HERO_PEOPLE, HERO_CLASSES, HERO_BODIES })', ctx);
 }
@@ -29,7 +29,7 @@ function nameRules() {
 test('Make your hero: 3 people x 3 classes x 3 bodies, each in 6 looks, all drawn (no outside art)', () => {
   const H = heroes();
   assert.deepEqual(JSON.parse(JSON.stringify(H.HERO_PEOPLE.map(p => p[0]))), ['human', 'elf', 'dwarf']);
-  assert.deepEqual(JSON.parse(JSON.stringify(H.HERO_CLASSES.map(p => p[0]))), ['wizard', 'warrior', 'rogue']);
+  assert.deepEqual(JSON.parse(JSON.stringify(H.HERO_CLASSES.map(p => p[0]))), ['wizard', 'warrior', 'rogue', 'explorer', 'ranger']);   // Explorer and Ranger: 0.6.161 (SPEC-078)
   assert.deepEqual(JSON.parse(JSON.stringify(H.HERO_BODIES)), ['boy', 'girl', 'neither']);   // drawing words only, never shown (0.6.126)
   assert.equal(H.HERO_LOOKS, 6);
   const seen = new Set();
@@ -64,7 +64,7 @@ test('user names: made from the first rolled name plus 4 digits, once; only the 
   assert.equal(tagBaseOf('Captain O\'Rin 5'), 'captain-rin');
   assert.equal(tagBaseOf(''), 'hero');
   assert.match(game, /if \(!profile \|\| profile\.tag \|\| !tradeGame\) return;/, 'made once, kept with the save');
-  assert.match(game, /profile = \{ sex: wiz\.who, who: wiz\.who, race: wiz\.race, cls: wiz\.cls, look: wiz\.look, avatar: wiz\.avatar, tagBase: tagBaseOf\(wiz\.name\) \};/);
+  assert.match(game, /profile = \{ sex: wiz\.who, who: wiz\.who, race: wiz\.race, cls: wiz\.cls, look: wiz\.look, avatar: wiz\.avatar, h3: \{ \.\.\.wiz\.h3 \}, tagBase: tagBaseOf\(wiz\.name\) \};/);
   assert.match(mig, /create unique index if not exists trade_games_tag on public\.trade_games \(tag\)/, 'unique');
   assert.match(mig, /tag ~ '\^\[a-z\]\{2,20\}\(-\[a-z\]\{2,20\}\)\{0,2\}-\[0-9\]\{4\}\$'/);
   assert.match(mig, /if g\.tag is not null then return g\.tag; end if;/, 'it never changes');

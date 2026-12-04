@@ -1,0 +1,7 @@
+Licence record for www/models/heroes/*.glb and www/models/heroes/items/*.glb (written by the product manager)
+Checked: 4 Dec 2026
+
+What it is: 5 heroes (Mage, Knight, Rogue, Rogue_Hooded, Ranger) and 5 items (sword_1handed, staff, wand, dagger, bow) from KayKit Adventurers Character Pack 2.0 by Kay Lousberg. The Barbarian is not included (shirtless body; not for this game).
+Licence: the pack's own licence file (kaykit-adventurers-LICENSE.txt in this folder: "KayKit : Adventurers Character Pack (2.0) ... Creation date: 22/10/2025 ... License: (Creative Commons Zero, CC0)") and the pack page https://kaylousberg.itch.io/kaykit-adventurers (free tier "Free 2.0", 12 MB, 27 Oct 2025, CC0).
+Copy used: the files as kept in the public GitHub repository https://github.com/WahahaYes/GdPlanningAI (examples/source_3d/assets/vendored/KayKit_Adventurers/), which carries the licence file above, because the cloud workspace cannot download from itch.io and the itch.io download did not start in the owner's Chrome on 4 Dec 2026. CC0 lets anyone copy and pass on the files, so a copy carries the same licence. If you prefer the official zip, download "Free 2.0" from itch.io and run the same steps (README).
+What we did: textures made 512 px and WebP; items packed from .gltf + .bin to one .glb (glTF-Transform 4: copy, resize, webp, prune).

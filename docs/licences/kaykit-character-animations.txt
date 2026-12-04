@@ -1,0 +1,9 @@
+Licence record for the KayKit clips in www/models/heroes/hero-moves.glb (written by the product manager)
+Checked: 4 Dec 2026
+
+What it is: 13 animation clips from KayKit Character Animations by Kay Lousberg (free tier, Rig_Medium files General, MovementBasic, CombatRanged, CombatMelee, Tools, Simulation), with no mesh. They play by bone name on the KayKit heroes (same Rig_Medium skeleton).
+Licence page: https://kaylousberg.itch.io/kaykit-character-animations : "Creative Commons Zero v1.0 Universal" (CC0); free for personal and commercial use, no attribution required. Kay Lousberg's licence file for his packs says the same and asks, not as a must, for the credit "Kay Lousberg, www.kaylousberg.com".
+Copy used: the Rig_Medium .glb files as kept in the public GitHub repository https://github.com/alvarosabu/alvarosabu (public/models/animations/Rig_Medium/), because the cloud workspace cannot download from itch.io and the itch.io download did not start in the owner's Chrome on 4 Dec 2026. CC0 lets anyone copy and pass on the files, so a copy carries the same licence. If you prefer the official zip, download the free tier from itch.io and run the same steps (README).
+Also in the same file: Swim_Fwd_Loop and Swim_Idle_Loop from Quaternius Universal Animation Library (see quaternius-universal-animation-library.txt), retargeted onto the KayKit skeleton.
+
+The CC0 1.0 legal text is in CC0-1.0-legalcode.txt in this folder.

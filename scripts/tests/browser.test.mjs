@@ -3375,16 +3375,16 @@ test('0.6.125: Make your hero, roll a name, then Settings > Me changes the pictu
     const r = await page.evaluate(() => {
       const q = s => document.querySelector(s), out = {};
       out.step0 = /Make your hero/.test(q('#wizBody').textContent);
-      out.nextOff = q('#wizNext').disabled;   // false since 0.6.131 (Nick): one avatar is picked to start, so Next works at once
-      // 0.6.126 (SPEC-060): no "You are" row; 12 avatars with no labels (no grown-up is signed in, so no neutral ones)
-      out.avatars = document.querySelectorAll('#wizBody [data-avatar]').length;
+      out.nextOff = q('#wizNext').disabled;   // false since 0.6.131 (Nick): one is picked to start, so Next works at once
+      // 0.6.126 (SPEC-060): no "You are" row; 0.6.161 (SPEC-078): 4 faces with no labels (no grown-up is signed in, so not the hooded one)
+      out.avatars = document.querySelectorAll('#wizBody [data-face]').length;
       out.noWords = !/\b(boy|girl|neither|you are)\b/i.test(q('#wizBody').textContent) && !q('#wizBody [data-who]');
       q('#wizBody [data-race="dwarf"]').click();
       out.peopleLine = q('#heroLine').textContent;
       q('#wizBody [data-cls="rogue"]').click();
       out.classLine = q('#heroLine').textContent;
-      q('#wizBody [data-avatar="10"]').click();
-      out.pic = q('#wizBody .hpre svg').getAttribute('aria-label');
+      q('#wizBody [data-face="1"]').click();
+      out.pic = q('#wizBody .hcap').textContent;
       out.nextOn = !q('#wizNext').disabled;
       q('#wizNext').click();
       const n1 = q('#wizBody .hname').textContent;
@@ -3395,8 +3395,8 @@ test('0.6.125: Make your hero, roll a name, then Settings > Me changes the pictu
       out.thatsMe = q('#wizNext').textContent;
       return out;
     });
-    assert.deepEqual(r, { step0: true, nextOff: false, avatars: 12, noWords: true, peopleLine: 'Dwarves build strong and true. They hear the song in stone and gems.',
-      classLine: 'Rogues are finders. They go off the road to find hidden things.', pic: 'dwarf rogue', nextOn: true, rolled: true, recent: true, title: true, thatsMe: "That's me!" });
+    assert.deepEqual(r, { step0: true, nextOff: false, avatars: 4, noWords: true, peopleLine: 'Dwarves build strong and true. They hear the song in stone and gems.',
+      classLine: 'Rogues are finders. They go off the road to find hidden things.', pic: 'Dwarf rogue', nextOn: true, rolled: true, recent: true, title: true, thatsMe: "That's me!" });
     await page.evaluate(() => document.getElementById('wizNext').click());
     await page.evaluate(() => document.getElementById('wizNext').click());
     await page.waitForFunction(() => document.getElementById('wiz').classList.contains('hide'), null, { timeout: 60000 });
@@ -3449,16 +3449,16 @@ test('0.6.126: welcome, story, hero maker, arrival cards and Vital on a new devi
     await page.waitForFunction(() => !document.getElementById('wiz').classList.contains('hide'), null, { timeout: 20000 });
     assert.equal(await card(), null);
     assert.equal(await page.evaluate(() => localStorage.getItem('kidsgame.storySeen')), '1');
-    // Part C and SPEC-060: the lines, 12 avatars, no "You are"
+    // Part C and SPEC-060: the lines, no "You are"; 4 faces since 0.6.161 (SPEC-078)
     const w = await page.evaluate(() => {
-      const q = s => document.querySelector(s), t = q('#wizBody').textContent, out = { welcome: /Every voice is welcome\./.test(t), powers: /Every hero can learn every power, whichever you pick\./.test(t), avatars: document.querySelectorAll('#wizBody [data-avatar]').length };
+      const q = s => document.querySelector(s), t = q('#wizBody').textContent, out = { welcome: /Every voice is welcome\./.test(t), powers: /Every hero can learn every power, whichever you pick\./.test(t), avatars: document.querySelectorAll('#wizBody [data-face]').length };
       q('#wizBody [data-race="elf"]').click(); out.line = q('#heroLine').textContent;
-      q('#wizBody [data-avatar="3"]').click(); q('#wizNext').click(); q('#wizNext').click();
+      q('#wizBody [data-face="3"]').click(); q('#wizNext').click(); q('#wizNext').click();
       out.ready = q('#wizReady').textContent;
       q('#wizNext').click();
       return out;
     });
-    assert.deepEqual(w, { welcome: true, powers: true, avatars: 12, line: 'Elves are patient listeners. They hear the song in leaves and rivers.', ready: 'Ready? Listen... the song is starting!' });
+    assert.deepEqual(w, { welcome: true, powers: true, avatars: 4, line: 'Elves are patient listeners. They hear the song in leaves and rivers.', ready: 'Ready? Listen... the song is starting!' });
     // Part D: 3 cards over the new world, which is paused; then Vital is beside the hero and step 1 of the first adventure
     // shows at once, with no second welcome card (0.6.129, SPEC-041)
     await page.waitForFunction(() => document.querySelector('#story.world .sbox'), null, { timeout: 60000 });
@@ -3469,7 +3469,7 @@ test('0.6.126: welcome, story, hero maker, arrival cards and Vital on a new devi
     c = await card();
     assert.deepEqual([c.i, c.btn], [2, "Let's go!"]);
     await tap('#story .snext');
-    const after = await page.evaluate(() => { const g = window.gameTest; g.stepFrames(Array(10).fill(0.05)); return { open: document.getElementById('story').style.display, paused: g.paused, vital: !!g.tut.pal && g.tut.card === null && !!g.tut.now && g.tut.now.id === 'walk' && g.vital.adv === 'run', saved: JSON.parse(localStorage.getItem('kidsgame.slot.0')).profile.avatar, arrived: localStorage.getItem('kidsgame.storyArrived') }; });
+    const after = await page.evaluate(() => { const g = window.gameTest; g.stepFrames(Array(10).fill(0.05)); return { open: document.getElementById('story').style.display, paused: g.paused, vital: !!g.tut.pal && g.tut.card === null && !!g.tut.now && g.tut.now.id === 'walk' && g.vital.adv === 'run', saved: JSON.parse(localStorage.getItem('kidsgame.slot.0')).profile.h3.f, arrived: localStorage.getItem('kidsgame.storyArrived') }; });
     assert.deepEqual(after, { open: 'none', paused: false, vital: true, saved: 3, arrived: '1' });
     // Part E: Hear the story again in Settings > Me plays it and changes nothing in the game
     await page.evaluate(() => { document.getElementById('settingsBtn').click(); document.getElementById('meStoryBtn').click(); });
@@ -3477,7 +3477,7 @@ test('0.6.126: welcome, story, hero maker, arrival cards and Vital on a new devi
     assert.equal(c.i, 0);
     await page.evaluate(() => document.querySelector('#story .sskip').click());
     assert.equal(await card(), null);
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kidsgame.slot.0')).profile.avatar), 3);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kidsgame.slot.0')).profile.h3.f), 3);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [], choice: 'new', story: true, vital: true, init: () => { try { localStorage.setItem('kidsgame.together', 'off'); } catch (e) {} } }));   // a world on this device: no server needed
 
@@ -4158,8 +4158,8 @@ test('SPEC-039: Playing together needs a Google sign-in; Off leaves the shared w
     await page.evaluate(() => { sessionStorage.setItem('kidsgame.choice', 'new'); });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.gameTest && !document.getElementById('wiz').classList.contains('hide'), null, { timeout: 60000 });
-    // 0.6.126: Make your hero (tap an avatar), then the name, then the world
-    await page.evaluate(() => { document.querySelector('#wizBody [data-avatar]').click(); document.getElementById('wizNext').click(); document.getElementById('wizNext').click(); });
+    // 0.6.126: Make your hero (tap a face since 0.6.161), then the name, then the world
+    await page.evaluate(() => { document.querySelector('#wizBody [data-face]').click(); document.getElementById('wizNext').click(); document.getElementById('wizNext').click(); });
     st = await page.evaluate(() => ({ off: document.getElementById('wizTogetherOff') && document.getElementById('wizTogetherOff').textContent, join: document.getElementById('wizJoinOff') && document.getElementById('wizJoinOff').disabled }));
     assert.equal(st.off, 'A grown-up turned off playing together.'); assert.equal(st.join, true);
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
@@ -5835,3 +5835,72 @@ test('0.6.154: real bushes grow where the old bushes grew in the four Canadian h
     assert.match(r.stumpOld.text, /An old stump/); assert.match(r.stumpOld.text, /each ring is one year/);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// ---- 3D heroes (0.6.161, SPEC-078) ----
+// A hero saved before 0.6.161 opens with the nearest 3D look; the box hero is hidden once the 3D hero is ready; Change my
+// hero shows the turning picture, 5 kinds of hero, 4 faces (the hooded one behind the grown-up's switch), 6 hair colours
+// and 6 skins; the hero swims in deep water, casts from the hand and swings the sword. SHOTS=dir saves pictures to look at.
+test('SPEC-078: 3D heroes: a saved hero gets the nearest 3D look; Change my hero; swimming, casting and the sword', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    const shot = async name => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, name + '.png') }); };
+    await page.waitForFunction(() => window.gameTest && window.gameTest.hero3().ready, null, { timeout: 120000 });
+    await page.evaluate(() => window.gameTest.stepFrames(Array(10).fill(0.05)));
+    const a = await page.evaluate(() => window.gameTest.hero3());
+    assert.equal(a.boxShown, false, 'the box hero is hidden once the 3D hero is ready');
+    assert.deepEqual(a.h3, { f: 1, h: a.h3.h, s: a.h3.s }, 'the braids of the old picture pick the second face');
+    assert.match(a.key, /^2:1:\d:\d:elf$/, 'Rogue outfit, an elf');
+    assert.equal(a.now, 'idle');
+    await page.waitForTimeout(800); await shot('spec078-world');
+    // Change my hero
+    const m = await page.evaluate(() => {
+      const q = s => document.querySelector(s);
+      document.getElementById('settingsBtn').click(); q('#meHeroBtn2').click();
+      const P = q('#heroPanel'), out = {};
+      out.kinds = [...P.querySelectorAll('[data-cls]')].map(b => b.textContent);
+      out.faces = P.querySelectorAll('[data-face]').length; out.hair = [...P.querySelectorAll('[data-hair]')].map(b => b.textContent);
+      out.skins = P.querySelectorAll('[data-skin]').length; out.canvas = !!P.querySelector('.h3pre canvas');
+      out.noWords = !/\b(boy|girl|neither)\b/i.test(P.textContent);
+      P.querySelector('[data-cls="ranger"]').click(); P.querySelector('[data-face="3"]').click(); P.querySelector('[data-hair="1"]').click(); P.querySelector('[data-skin="4"]').click();
+      out.cap = P.querySelector('.hcap').textContent;
+      return out;
+    });
+    assert.deepEqual(m, { kinds: ['Wizard', 'Warrior', 'Rogue', 'Explorer', 'Ranger'], faces: 4, hair: ['Blond', 'Red', 'Black', 'White', 'Grey', 'Brown'], skins: 6, canvas: true, noWords: true, cap: 'Elf ranger' });
+    await page.waitForFunction(() => window.gameTest.heroPicKey() === '4:3:1:4:elf', null, { timeout: 60000 });
+    await page.waitForFunction(() => document.querySelectorAll('#heroPanel img.h3shot.ok').length === 4, null, { timeout: 60000 });
+    await page.waitForTimeout(600); await shot('spec078-maker');
+    await page.evaluate(() => document.querySelector('#heroPanel [data-hsave]').click());
+    await page.waitForFunction(() => window.gameTest.hero3().key === '4:3:1:4:elf', null, { timeout: 60000 });
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('kidsgame.slot.0')).profile.h3);
+    assert.deepEqual(saved, { f: 3, h: 1, s: 4 });
+    await page.evaluate(() => document.getElementById('settingsClose').click());
+    // casting: the hero raises the hand; the sword swings with the whole body
+    const c = await page.evaluate(() => { const g = window.gameTest, [x, y, z] = g.pos; g.castAt(1, 0, 0); g.stepFrames([0.05]); const cast = g.hero3().now; g.stepFrames(Array(40).fill(0.05)); g.hero3Swing(); g.stepFrames([0.05]); return { cast, sword: g.hero3().now }; });
+    assert.deepEqual(c, { cast: 'cast', sword: 'sword' });
+    // first-person view: the 3D arms and the item in hand replace the box hand, with the same moves
+    await page.evaluate(() => document.getElementById('viewBtn').click());
+    await page.waitForFunction(() => { window.gameTest.stepFrames([0.05]); return window.gameTest.hero3Eyes().shown; }, null, { timeout: 60000, polling: 300 });
+    const e = await page.evaluate(() => { const g = window.gameTest; g.hero3Swing(); g.stepFrames([0.05]); return g.hero3Eyes(); });
+    assert.deepEqual(e, { ready: true, shown: true, box: false, now: 'sword' });
+    await page.waitForTimeout(400); await shot('spec078-eyes');
+    await page.evaluate(() => document.getElementById('viewBtn').click());
+    assert.equal(await page.evaluate(() => { window.gameTest.stepFrames([0.05]); return window.gameTest.hero3Eyes().shown; }), false);
+    // other heroes: the nearest 8 within 40 blocks in 3D (the owner's numbers), the far one and the rest as the box hero
+    await page.evaluate(() => { const g = window.gameTest, [x, y, z] = g.pos; g.hero3HoldFps(); for (let i = 0; i < 10; i++) g.addOtherForTest('p' + i, { name: 'Friend', x: x + 2 + i * 0.8, y, z: z + 2, yaw: 0, race: 'dwarf', h3: [i % 5, i % 4, i % 6, (i + 2) % 6] }); g.addOtherForTest('far', { name: 'Far', x: x + 60, y, z, yaw: 0, h3: [0, 0, 0, 0] }); });
+    await page.waitForFunction(() => { window.gameTest.stepFrames([0.6]); return window.gameTest.hero3().others3d === 8; }, null, { timeout: 120000, polling: 500 });
+    assert.equal(await page.evaluate(() => { window.gameTest.HERO3.most = 3; window.gameTest.hero3HoldFps(); window.gameTest.stepFrames([0.6, 0.6]); return window.gameTest.hero3().others3d; }), 3, 'the owner\'s number is followed at once');
+    await page.waitForTimeout(500); await shot('spec078-friends');
+    await page.evaluate(() => { window.gameTest.HERO3.most = 8; window.gameTest.hero3HoldFps(); });
+    // deep water: swimming (flat), treading water when still
+    const w = await page.evaluate(() => {
+      const g = window.gameTest, [x0, , z0] = g.pos;
+      for (let r = 0; r < 120; r++) for (let dx = -r; dx <= r; dx++) for (const dz of [-r, r]) for (let y = 40; y > 2; y--) {
+        const x = Math.floor(x0) + dx + 0.5, z = Math.floor(z0) + dz + 0.5;
+        if (g.hero3Depth(x, y, z) >= 3) { g.setPos(x, y - 1, z); g.stepFrames(Array(30).fill(0.05)); return { found: true, now: g.hero3().now }; }
+      }
+      return { found: false };
+    });
+    if (process.env.SHOTS) console.log('# deep water: ' + JSON.stringify(w));
+    if (w.found) assert.ok(['swim', 'tread'].includes(w.now), 'in deep water the hero swims: ' + w.now);
+    await page.waitForTimeout(500); await shot('spec078-swim');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { device: PC, saves: [(() => { const g = JSON.parse(shoreGame()); g.profile = { sex: 'girl', who: 'girl', race: 'elf', cls: 'rogue', look: 2, avatar: 7 }; g.skills = ['fireball']; return JSON.stringify(g); })()] }));

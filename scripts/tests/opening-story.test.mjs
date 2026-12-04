@@ -39,6 +39,8 @@ test('the words are the spec\'s final lines, each under 15 words, kept by text i
   assert.equal(T['hero.wizard'], 'Wizards learn to hum notes of the song. Magic starts by listening.');
   assert.equal(T['hero.warrior'], 'Warriors keep travellers safe and send lost monsters home.');
   assert.equal(T['hero.rogue'], 'Rogues are finders. They go off the road to find hidden things.');
+  assert.equal(T['hero.explorer'], 'Explorers love maps. They walk past the edge to see what is there.');   // 0.6.161 (SPEC-078): the builder's lines, for the Lore Keeper to check
+  assert.equal(T['hero.ranger'], 'Rangers know the wild places. They read tracks in mud and snow.');
   assert.equal(T['hero.powers'], 'Every hero can learn every power, whichever you pick.');
   assert.equal(T['hero.ready'], 'Ready? Listen... the song is starting!');
   assert.equal(T['offer.line'], 'New: the story of Drenerics. Want to hear it?');

@@ -22,6 +22,20 @@
   ],
   "articles": [
     {
+      "id": "your-hero",
+      "section": "grownups",
+      "title": "Your child's hero",
+      "path": "/help/your-hero/",
+      "changed": "4 December 2026",
+      "text": [
+        "Can I change my hero's look? Yes, any time, for free: Settings, Me, Change my hero.",
+        "Does the kind of hero change what I can do? No. Every hero can swim, cast and fight. It only changes how your hero looks.",
+        "Why does my child's hero look different after the update? Heroes are now 3D. The game picked the nearest look to the old one; your child can change it in Settings, Me.",
+        "What do other players see? Only the hero's look. Nothing about your child is shared.",
+        "Some faces are missing? The hooded face shows when you turn on Neutral avatars in the parent area."
+      ]
+    },
+    {
       "id": "parent-portal",
       "section": "grownups",
       "title": "The parent portal",
