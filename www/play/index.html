@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.166 (3D)</title>
+<title>Adventurers of Drenerics v0.6.167 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3042,6 +3042,24 @@ function skyBodiesHit(x, y, z) {
   return false;
 }
 const skyBodyPoint = (x, y, z) => skyBodies.some(b => b.pt(x, y, z));
+// ---- Friends aboard (0.6.167, Nick's report of 4 Dec 2026: Vital was flying) ----
+// The floor of an airship or a Lanternmast in column (x, z), between yTop and yBot: the top of its planks with room above
+// for a friend to stand, or null. Vital and the quiz friends stand on it like on the land's blocks (friendFloor).
+function skyBodyFloor(x, z, yTop, yBot) {
+  if (!skyBodies.length) return null;
+  let above = skyBodyPoint(x, yTop, z);
+  for (let y = yTop - 0.25; y >= yBot; y -= 0.25) {
+    const here = skyBodyPoint(x, y, z);
+    if (here && !above) {   // the top of a plank lies between y and y + 0.25
+      let lo = y, hi = y + 0.25;
+      for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (skyBodyPoint(x, m, z)) lo = m; else hi = m; }
+      if (!skyBodyPoint(x, hi + 0.4, z) && !skyBodyPoint(x, hi + 1.1, z) && !skyBodyPoint(x, hi + 1.7, z)) return hi;
+    }
+    above = here;
+  }
+  return null;
+}
+// ---- end of friends aboard ----
 // A hero's state (read and written while the saved game loads, so declared here)
 var skyHero = skyHeroNew();
 var skyRide = null;        // { wait: stop } waiting at a harbour, or { j, a, b, stop, last } aboard airship j (deck spot a, b)
@@ -5695,6 +5713,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.167', title: 'Vital rides the airship', items: [
+    'Vital and the quiz friends now stand on the airship deck and the Lanternmast with you, and ride along. No more floating in the sky!',
+  ] },
   { v: '0.6.166', title: 'Dungeon leaderboards', items: [
     'Leaderboards for dungeon points: today, this week and this month. A grown-up decides if your username joins the lists.',
     'The yellow arrow now points at the real place, even high up a hill, and shows how far it is (metres, then km).',
@@ -9922,12 +9943,15 @@ function friendModel(kind) {
 }
 
 // The floor a friend stands on in column (x, z), near height yRef: the top of the ground or of the water. null if there is none close.
+// An airship's deck or a Lanternmast counts too, when it is higher than the land there (0.6.167: Vital was flying beside the airship).
 function friendFloor(x, z, yRef) {
   const cx = Math.floor(x), cz = Math.floor(z), open = t => t === T.AIR;
+  let land = null;
   for (let y = Math.min(H - 2, Math.floor(yRef) + 3); y >= Math.max(1, Math.floor(yRef) - 8); y--) {
-    if (!open(get(cx, y - 1, cz)) && open(get(cx, y, cz)) && open(get(cx, y + 1, cz))) return trunkCell(cx, y, cz) ? null : y;   // friends and Vital walk around big trunks (0.6.132)
+    if (!open(get(cx, y - 1, cz)) && open(get(cx, y, cz)) && open(get(cx, y + 1, cz))) { land = trunkCell(cx, y, cz) ? null : y; break; }   // friends and Vital walk around big trunks (0.6.132)
   }
-  return null;
+  const sky = skyBodyFloor(x, z, yRef + 3, yRef - 8);
+  return sky !== null && (land === null || sky > land) ? sky : land;
 }
 const monsterNear = r => enemies.some(en => Math.hypot(en.x - px, en.z - pz) <= r);
 // Puts a friend on the ground 7 to 11 blocks from the child. Returns false if no good spot was found (it tries again a second later).
@@ -14121,7 +14145,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.166';
+const VERSION = '0.6.167';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18288,6 +18312,7 @@ function skyDrawShips(dt) {
     if (o.s && (o.s.x !== s.x || o.s.y !== s.y || o.s.z !== s.z || o.s.yaw !== s.yaw)) {   // a hero aboard moves and turns with the airship
       const l = skyLocal(o.s, px, py, pz);
       if (skyInHull(o.G, l)) { [px, py, pz] = skyWorldOf(s, l); const d = s.yaw - o.s.yaw; avatar.rotation.y += d; camYaw += d; fallTop += s.y - o.s.y; }
+      for (const f of [pal, friend]) if (f) { const lf = skyLocal(o.s, f.x, f.y, f.z); if (skyInHull(o.G, lf)) [f.x, f.y, f.z] = skyWorldOf(s, lf); }   // Vital and a quiz friend aboard ride along (0.6.167)
     }
     o.s = s;
     const st = s.stop >= 0 ? P.stops[s.stop] : null;

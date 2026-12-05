@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.167: Vital rides the airship (Nick's report of 4 Dec 2026: "Vital is flying")
+- **Why**: Nick's screenshots: aboard an airship, Vital hung in the open sky beside it. Vital and the quiz friends found their floor only on the land's blocks (`friendFloor`); airships and Lanternmasts are not blocks, so up there no floor was found, Vital was put at the hero's height beside the hero, and he was not carried when the airship moved.
+- **Fix**: `skyBodyFloor` (block `// ---- Friends aboard (0.6.167 ...) ----`) finds the top of an airship's planks or a Lanternmast's ramp and platform near the hero; `friendFloor` uses it when it is higher than the land there. `skyDrawShips` carries Vital and a quiz friend who are aboard, as it carries the hero. Off the deck there is no floor, so Vital no longer walks or is put out over the rail.
+- **Pages**: How to play (sky travel: Vital comes aboard too); What is new.
+- **Records**: none new. **Database**: no change.
+- **Tests**: `scripts/tests/friends-aboard.test.mjs` (a real airship hull: the top deck is found; no floor beside the airship; friendFloor and the carrying). **Not checked**: played by Nick on an airship.
+
 ## 0.6.166: Dungeon leaderboards and records on; the arrow and dungeon signs fixed (EPIC-8)
 - **Why**: Nick's "1. privacy is reviewed 2. finish it" (4 Dec 2026), and two bugs he reported the same evening.
 - **Database**: migration 0046 applied (leaderboard_on, dungeon_runs, dungeon_board, the leaderboard functions, the nightly clean-up). Migration 0047: the owner's `dun_records` = 1 (dungeon records are sent from now on) and `lb_on` = 1 (leaderboards open); the change history and the security email cover the grown-up's Leaderboards switch.
