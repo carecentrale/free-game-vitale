@@ -50,8 +50,25 @@ test('0.6.166: the distance under the arrow is in metres, then kilometres from 1
 });
 
 test('the arrow aims above the goal\'s own ground height, not the child\'s, and the bob stays small', () => {
-  assert.match(game, /missionScr\.set\(best\.t\[0\], ty \+ 1\.6, best\.t\[1\]\)\.project\(camera\)/);
+  assert.match(game, /missionScr\.set\(best\.t\[0\], ty \+ 1\.6, best\.t\[1\]\)\.sub\(camera\.position\)/);
   assert.match(game, /bm && bm\.y \? bm\.y : lt > 1 \? lt : py/);
   const lo = place(200, 300, true, 0, W, H, 0), hi = place(200, 300, true, 0, W, H, 1);
   assert.ok(Math.abs(lo.y - hi.y) <= 8);
+});
+
+test('0.6.168: a goal farther than the camera draws still counts as in front (no arrow at the sky for a far goal)', () => {
+  assert.match(game, /const front = missionScr\.dot\(fwd\) > 0\.1;/, 'in front by direction, not by the drawing distance');
+  assert.match(game, /if \(missionScr\.length\(\) > 100\) missionScr\.setLength\(100\);/, 'far goals are projected 100 blocks out, same direction');
+  assert.doesNotMatch(game, /const front = v\.z > -1 && v\.z < 1;/);
+  // straight ahead and far, on the horizon: the arrow floats over it and points down
+  const a = place(180, 340, true, 0, 360, 780, 0);
+  assert.equal(a.over, true); assert.equal(a.rot, Math.PI);
+});
+
+test('0.6.168: the hero is hidden while the camera is squeezed in close to the head, and shown again when it backs out', () => {
+  const blk = game.slice(game.indexOf('function placeCamera('), game.indexOf('// The held item seen through'));
+  assert.match(game, /const CAM_HIDE_NEAR = 1\.3, CAM_SHOW_FAR = 1\.6;/);
+  assert.match(blk, /if \(avatar\.visible && near < CAM_HIDE_NEAR\) avatar\.visible = false;/);
+  assert.match(blk, /else if \(!avatar\.visible && near > CAM_SHOW_FAR\) avatar\.visible = true;/);
+  assert.ok(blk.indexOf('near < CAM_HIDE_NEAR') > blk.indexOf("viewMode === 'eyes'"), 'only in the view from behind (the eyes view returns first)');
 });

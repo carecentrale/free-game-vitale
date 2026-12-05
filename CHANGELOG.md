@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.168: The arrow for far places, and the camera in the hero's face (Nick's reports of 5 Dec 2026)
+- **Why**: Nick's screenshot after 0.6.166: a goal 1.9 km away, straight ahead; the arrow sat at the top edge pointing up.
+- **Fix**: the arrow decided "in front" by whether the camera draws that far. A goal beyond the drawing distance (a few hundred blocks) counted as behind the child, so the arrow used the old edge rule, which points up for "straight ahead". Now "in front" is the goal's direction from the camera, and a far goal is projected 100 blocks out in the same direction (the same spot on the screen), so it floats just above the horizon and points down.
+- **Fix: the camera in the hero's face** (Nick's report of 5 Dec 2026, same evening): turning the camera beside a wall, a tree or a hill pulled the camera in to just in front of the head, so the screen showed the inside of the hero's face. Now the hero is hidden while the camera is closer than 1.3 blocks to the head, and shown again past 1.6 (no flicker in between). Only in the view from behind.
+- **Tests**: `quest-arrow.test.mjs` (two 0.6.168 lines). **Not checked**: seen on a screen by Nick.
+
 ## 0.6.167: Vital rides the airship (Nick's report of 4 Dec 2026: "Vital is flying")
 - **Why**: Nick's screenshots: aboard an airship, Vital hung in the open sky beside it. Vital and the quiz friends found their floor only on the land's blocks (`friendFloor`); airships and Lanternmasts are not blocks, so up there no floor was found, Vital was put at the hero's height beside the hero, and he was not carried when the airship moved.
 - **Fix**: `skyBodyFloor` (block `// ---- Friends aboard (0.6.167 ...) ----`) finds the top of an airship's planks or a Lanternmast's ramp and platform near the hero; `friendFloor` uses it when it is higher than the land there. `skyDrawShips` carries Vital and a quiz friend who are aboard, as it carries the hero. Off the deck there is no floor, so Vital no longer walks or is put out over the rail.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.167 (3D)</title>
+<title>Adventurers of Drenerics v0.6.168 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5713,6 +5713,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.168', title: 'The arrow and the camera', items: [
+    'When a place is very far away and in front of you, the yellow arrow now floats over it on the horizon instead of pointing at the sky.',
+    'When the camera is squeezed close by a wall, a tree or a hill, your hero is hidden for a moment instead of filling the screen.',
+  ] },
   { v: '0.6.167', title: 'Vital rides the airship', items: [
     'Vital and the quiz friends now stand on the airship deck and the Lanternmast with you, and ride along. No more floating in the sky!',
   ] },
@@ -10379,6 +10383,7 @@ function camRoom(hx, hy, hz, dx, dy, dz, want) {
   return want;
 }
 const camHead = new THREE.Vector3(), camDir = new THREE.Vector3();
+const CAM_HIDE_NEAR = 1.3, CAM_SHOW_FAR = 1.6;   // hide the hero when the camera is this close (0.6.168)
 // Puts the camera for this frame. 'eyes': at the character's eyes, looking along the yaw and look angle. 'back': behind
 // and above as before, following smoothly, and moved in closer when a wall or roof is between it and the character.
 // No bobbing and no shake in either view. snap: no smoothing (a change of view, the start, the tests).
@@ -10405,6 +10410,11 @@ function placeCamera(dt, snap = false) {
     if (room < want) cp.copy(camHead).addScaledVector(camDir, room);
   }
   camera.lookAt(px, py + 1, pz);
+  // Too close to the hero (0.6.168, Nick's report: turning the camera by a wall or hill zoomed into the hero's face):
+  // the hero is hidden while the camera is closer than 1.3 blocks to the head, and shown again past 1.6.
+  const near = cp.distanceTo(camHead);
+  if (avatar.visible && near < CAM_HIDE_NEAR) avatar.visible = false;
+  else if (!avatar.visible && near > CAM_SHOW_FAR) avatar.visible = true;
 }
 // The held item seen through the character's eyes: at the bottom right of the screen (0.6.76)
 const handView = new THREE.Group();
@@ -13482,8 +13492,13 @@ function missionArrow() {
   const ang = Math.atan2(best.t[0] - px, best.t[1] - pz) - Math.atan2(fwd.x, fwd.z);   // 0 is straight ahead
   // The goal's own ground height (0.6.166): before, a goal with no height of its own used the child's, so the arrow hung in the air
   const bm = missions.taken.find(m => m.at === best.t), lt = landTop(best.t[0], best.t[1]), ty = best.t.y !== undefined ? best.t.y - 0.6 : bm && bm.y ? bm.y : lt > 1 ? lt : py;
-  const v = missionScr.set(best.t[0], ty + 1.6, best.t[1]).project(camera);   // just above the goal's head
-  const front = v.z > -1 && v.z < 1;
+  // A goal farther than the camera draws (0.6.168): before, it was taken as behind the child, so the arrow went back to the top
+  // edge and pointed at the sky. Now in front means in front of the camera, and a far goal is projected at the same direction
+  // but 100 blocks out, which lands on the same spot of the screen (near the horizon).
+  missionScr.set(best.t[0], ty + 1.6, best.t[1]).sub(camera.position);
+  const front = missionScr.dot(fwd) > 0.1;
+  if (missionScr.length() > 100) missionScr.setLength(100);
+  const v = missionScr.add(camera.position).project(camera);   // just above the goal's head
   const a = missionArrowPlace((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, front, ang, innerWidth, innerHeight, Math.abs(Math.sin(performance.now() / 250)));
   missionArrowEl.style.display = 'block';
   missionArrowEl.style.left = a.x + 'px';
@@ -14145,7 +14160,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.167';
+const VERSION = '0.6.168';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
