@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.168 (3D)</title>
+<title>Adventurers of Drenerics v0.6.169 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4477,6 +4477,27 @@ const blockMats = {
   [T.COBBLE]: Array(6).fill(0).map(() => mapMat(texCobble)),
   [T.EARTH]: [mapMat(texDirt), mapMat(texDirt), mapMat(texEarth), mapMat(texDirt), mapMat(texDirt), mapMat(texDirt)],
 };
+// ---- See-through land (0.6.169, Nick's idea of 5 Dec 2026) ----
+// When land is between the camera and the hero in the open (a hillside, a mountain), the camera stays back and the land
+// in front of the hero is cut away in a round window around the hero, with a dotted soft edge, like trees fade. In caves
+// and under roofs the camera still comes in close (camRoof). Done on the graphics card: no new draws, no change to the world.
+// uCut: the hero's place on the screen (x, y in pixels), the window's radius in pixels, the hero's distance from the camera.
+const landCut = { on: { value: 0 }, at: { value: new THREE.Vector4() } };
+function cutMat(m) {
+  if (!m || m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || !(m.isMeshLambertMaterial || m.isMeshStandardMaterial || m.isMeshPhongMaterial)) return;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uCutOn = landCut.on; sh.uniforms.uCut = landCut.at;
+    sh.fragmentShader = 'uniform float uCutOn;\nuniform vec4 uCut;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if ( uCutOn > 0.5 && vViewPosition.z < uCut.w - 0.7 ) {
+    vec2 cutD = ( gl_FragCoord.xy - uCut.xy ) / vec2( uCut.z, uCut.z * 1.35 );
+    float cutR = length( cutD );
+    if ( cutR < 0.8 || ( cutR < 1.0 && mod( floor( gl_FragCoord.x ) + floor( gl_FragCoord.y ) * 2.0, 4.0 ) > 0.5 ) ) discard;
+  }`);
+  };
+  m.customProgramCacheKey = () => 'landcut';
+}
+for (const list of Object.values(blockMats)) for (const m of new Set(list)) cutMat(m);
+// ---- end of see-through land ----
 
 // ---- Three.js scene ----
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -5713,6 +5734,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.169', title: 'See through hills', items: [
+    'When a hill or a wall is between the camera and you outside, it turns see-through around you, so the camera stays back and you still see yourself. In caves and houses the camera comes in close, as before.',
+  ] },
   { v: '0.6.168', title: 'The arrow and the camera', items: [
     'When a place is very far away and in front of you, the yellow arrow now floats over it on the horizon instead of pointing at the sky.',
     'When the camera is squeezed close by a wall, a tree or a hill, your hero is hidden for a moment instead of filling the screen.',
@@ -8105,7 +8129,9 @@ function aim(e) {
   ndc.x = (e.clientX / window.innerWidth) * 2 - 1;
   ndc.y = -(e.clientY / window.innerHeight) * 2 + 1;
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects([...solidMeshes(), ...enemies.map(en => en.group)], true)[0];
+  // Land cut away around the hero (0.6.169) cannot be tapped: the tap goes through it, as the eye does
+  const cutOut = landCutHides(e.clientX, e.clientY);
+  const hit = ray.intersectObjects([...solidMeshes(), ...enemies.map(en => en.group)], true).find(h => !(cutOut && !h.object.userData.enemy && cutOut(h.distance)));
   if (!hit) return null;
   const enemy = hit.object.userData.enemy || null;
   const d = ray.ray.direction, p = hit.point, e2 = 0.01;
@@ -10384,6 +10410,37 @@ function camRoom(hx, hy, hz, dx, dy, dz, want) {
 }
 const camHead = new THREE.Vector3(), camDir = new THREE.Vector3();
 const CAM_HIDE_NEAR = 1.3, CAM_SHOW_FAR = 1.6;   // hide the hero when the camera is this close (0.6.168)
+// A roof over the hero: a solid block 2 to 6 blocks above the head (a cave, a house, a castle hall): the camera comes in
+function camRoof(x, y, z) {
+  const X = Math.floor(x), Z = Math.floor(z);
+  for (let k = 2; k <= 6; k++) if (solid(get(X, Math.floor(y) + k, Z))) return true;
+  return false;
+}
+// Whether the land (blocks, not an airship or a Lanternmast) is what stands between the hero and the camera:
+// only land is cut away; an airship's hull still brings the camera in
+function camLandHit(hx, hy, hz, dx, dy, dz, want) {
+  for (let t = 0.1; t <= want; t += 0.25) if (solid(get(Math.floor(hx + dx * t), Math.floor(hy + dy * t), Math.floor(hz + dz * t)))) return true;
+  return false;
+}
+// Whether a tap at (cx, cy) on the screen is inside the see-through window: then a function that says whether land
+// at a given distance from the camera is cut away there (nearer than the hero); otherwise null
+function landCutHides(cx, cy) {
+  if (!landCut.on.value) return null;
+  const C = landCut.at.value, r = renderer.getPixelRatio();
+  const dx = (cx * r - C.x) / C.z, dy = ((innerHeight - cy) * r - C.y) / (C.z * 1.35);
+  return Math.hypot(dx, dy) < 1 ? dist => dist < C.w - 0.7 : null;
+}
+// Where the see-through window goes: around the hero's middle, about 1.6 blocks wide, in the screen's own pixels
+const landCutV = new THREE.Vector3(), landCutSize = new THREE.Vector2();
+function landCutPlace() {
+  camera.updateMatrixWorld();
+  landCutV.set(px, py + 1, pz);
+  const d = landCutV.distanceTo(camera.position);
+  landCutV.project(camera);
+  renderer.getDrawingBufferSize(landCutSize);
+  const focal = landCutSize.y / 2 / Math.tan(camera.fov * Math.PI / 360);
+  landCut.at.value.set((landCutV.x + 1) / 2 * landCutSize.x, (landCutV.y + 1) / 2 * landCutSize.y, 1.6 * focal / Math.max(d, 0.5), d);
+}
 // Puts the camera for this frame. 'eyes': at the character's eyes, looking along the yaw and look angle. 'back': behind
 // and above as before, following smoothly, and moved in closer when a wall or roof is between it and the character.
 // No bobbing and no shake in either view. snap: no smoothing (a change of view, the start, the tests).
@@ -10394,6 +10451,7 @@ function placeCamera(dt, snap = false) {
     cp.set(px, py + EYE, pz);
     camera.lookAt(px - Math.sin(camYaw) * c, py + EYE + Math.sin(camPitch), pz - Math.cos(camYaw) * c);
     camGoalSet = false;
+    landCut.on.value = 0;
     return;
   }
   backGoal(camGoal);
@@ -10404,12 +10462,16 @@ function placeCamera(dt, snap = false) {
   camHead.set(px, py + 1.2, pz);
   camDir.copy(cp).sub(camHead);
   const want = camDir.length();
+  landCut.on.value = 0;
   if (want > 0.01) {
     camDir.multiplyScalar(1 / want);
     const room = camRoom(camHead.x, camHead.y, camHead.z, camDir.x, camDir.y, camDir.z, want);
-    if (room < want) cp.copy(camHead).addScaledVector(camDir, room);
+    // Land in the way: in the open the camera stays back and the land is cut away around the hero (0.6.169);
+    // in a cave or under a roof it comes in close, as before.
+    if (room < want) { if (camRoof(px, py, pz) || !camLandHit(camHead.x, camHead.y, camHead.z, camDir.x, camDir.y, camDir.z, want)) cp.copy(camHead).addScaledVector(camDir, room); else landCut.on.value = 1; }
   }
   camera.lookAt(px, py + 1, pz);
+  if (landCut.on.value) landCutPlace();
   // Too close to the hero (0.6.168, Nick's report: turning the camera by a wall or hill zoomed into the hero's face):
   // the hero is hidden while the camera is closer than 1.3 blocks to the head, and shown again past 1.6.
   const near = cp.distanceTo(camHead);
@@ -14160,7 +14222,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.168';
+const VERSION = '0.6.169';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22057,7 +22119,7 @@ window.gameTest = {
   drawnBlocks: () => { let n = 0, bad = 0; const m = new THREE.Matrix4(), v = new THREE.Vector3(); for (const c of chunkMeshes.values()) for (const im of c.list) for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); v.setFromMatrixPosition(m).applyMatrix4(im.matrixWorld); n++; if (get(Math.floor(v.x), Math.floor(v.y), Math.floor(v.z)) === T.AIR) bad++; } return { n, bad }; },
   perf: () => ({ ...perfStats, ...perfSnapshot() }),
   frame: { reset: () => { frameSamples = []; frameSent = 0; }, sample: f => frameSample(f), detail: a => frameDetail(a), get waiting() { return frameSamples.length; }, get sent() { return frameSent; }, get events() { return evSeen.filter(e => /^frame_rate/.test(e)); } },
-  camDist: () => camera.position.distanceTo(new THREE.Vector3(px, py, pz)), drawCalls: () => renderer.info.render.calls, triangles: () => renderer.info.render.triangles, settleCamera: () => { placeCamera(0, true); camera.updateMatrixWorld(); }, pendingChunks: () => waiting.length, fireAtNearestWater: (r) => {   // test hook: fire at the closest water block that has a clear line from the player (no solid block in between)
+  camDist: () => camera.position.distanceTo(new THREE.Vector3(px, py, pz)), landCutOn: () => landCut.on.value, drawCalls: () => renderer.info.render.calls, triangles: () => renderer.info.render.triangles, settleCamera: () => { placeCamera(0, true); camera.updateMatrixWorld(); }, pendingChunks: () => waiting.length, fireAtNearestWater: (r) => {   // test hook: fire at the closest water block that has a clear line from the player (no solid block in between)
     const cx = Math.floor(px), cz = Math.floor(pz), cy = Math.floor(py);
     const origin = new THREE.Vector3(px, py + HH * 0.7, pz);
     let best = null, bd = 1e9;

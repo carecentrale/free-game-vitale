@@ -72,3 +72,14 @@ test('0.6.168: the hero is hidden while the camera is squeezed in close to the h
   assert.match(blk, /else if \(!avatar\.visible && near > CAM_SHOW_FAR\) avatar\.visible = true;/);
   assert.ok(blk.indexOf('near < CAM_HIDE_NEAR') > blk.indexOf("viewMode === 'eyes'"), 'only in the view from behind (the eyes view returns first)');
 });
+
+test('0.6.169: see-through land: only land blocks are cut (in the fragment shader, around the hero, nearer than the hero); caves and airships keep the close camera; taps go through cut land', () => {
+  const blk = game.slice(game.indexOf('// ---- See-through land (0.6.169'), game.indexOf('// ---- end of see-through land ----'));
+  assert.ok(blk.length > 200);
+  assert.match(blk, /for \(const list of Object\.values\(blockMats\)\) for \(const m of new Set\(list\)\) cutMat\(m\);/);
+  assert.match(blk, /vViewPosition\.z < uCut\.w - 0\.7/, 'only what is nearer than the hero');
+  assert.match(game, /if \(camRoof\(px, py, pz\) \|\| !camLandHit\(/, 'a roof or an airship hull still brings the camera in');
+  assert.match(game, /landCutHides\(e\.clientX, e\.clientY\)/, 'a tap goes through cut-away land');
+  const eyes = game.slice(game.indexOf("if (viewMode === 'eyes') {", game.indexOf('function placeCamera(')), game.indexOf('backGoal(camGoal);', game.indexOf('function placeCamera(')));
+  assert.match(eyes, /landCut\.on\.value = 0;/, 'nothing is cut through the eyes');
+});

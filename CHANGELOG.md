@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.169: See-through hills (Nick's idea of 5 Dec 2026: "make a few blocks invisible like trees")
+- **Why**: after 0.6.168 Nick saw the camera pulled in against dirt on a hillside and asked for the land to go see-through, as trees do. Nick chose "build it now" (camera stays back outside; in caves it still comes in).
+- **What**: in the view from behind, when land blocks are between the camera and the hero and there is no roof over the hero (no block 2 to 6 above the head), the camera stays where it would be and the land nearer than the hero is cut away in a round window around the hero (an upright oval about 1.6 blocks wide at the hero, with a dotted soft edge like the trees' fade). Done in the block materials' shader (`cutMat`, uniforms `landCut`): no new draws, nothing changes in the world, nothing sent.
+- **Kept**: under a roof (caves, houses, castle halls) and on airships (their hulls are not land) the camera comes in close as before; the hero still hides when the camera is squeezed within 1.3 blocks (0.6.168). Through the eyes nothing is cut.
+- **Taps**: a tap inside the window goes through the cut-away land (`landCutHides` in `aim`), so a child never digs a block they cannot see.
+- **Tests**: browser test "0.6.169: a hill behind the hero..." (a stone wall behind the hero: camera stays back and the window opens; a roof: camera comes in); `quest-arrow.test.mjs` 0.6.169 line. A picture in the test browser showed the window. **Not checked**: played by Nick, on a phone (frame rate).
+
 ## 0.6.168: The arrow for far places, and the camera in the hero's face (Nick's reports of 5 Dec 2026)
 - **Why**: Nick's screenshot after 0.6.166: a goal 1.9 km away, straight ahead; the arrow sat at the top edge pointing up.
 - **Fix**: the arrow decided "in front" by whether the camera draws that far. A goal beyond the drawing distance (a few hundred blocks) counted as behind the child, so the arrow used the old edge rule, which points up for "straight ahead". Now "in front" is the goal's direction from the camera, and a far goal is projected 100 blocks out in the same direction (the same spot on the screen), so it floats just above the horizon and points down.

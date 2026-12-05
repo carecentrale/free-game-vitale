@@ -3314,6 +3314,31 @@ test('SPEC-016 E: from behind, in a tunnel 2 blocks high, the camera comes in cl
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { device: PC, saves: [phoneGame()] }));
 
+test('0.6.169: a hill behind the hero in the open: the camera stays back and the land is cut away; under a roof it comes in', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await settle(page);
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, [px, py, pz] = g.pos.map(Math.floor), out = {};
+      g.setView('back'); g.setYaw(0); g.setPitch(-0.4); g.settleCamera();
+      out.open = +g.camDist().toFixed(2); out.cutOpen = g.landCutOn();
+      const c0 = g.camPos(), sz = Math.sign(c0[2] - pz) || 1;   // the camera's side
+      g.inv.stone = 5000;
+      for (let x = px - 6; x <= px + 6; x++) for (let k = 2; k <= 5; k++) for (let y = py; y <= py + 8; y++) g.placeCell(x, y, pz + sz * k, 'stone');
+      g.settleCamera();
+      out.hill = +g.camDist().toFixed(2); out.cutHill = g.landCutOn();
+      for (let x = px - 1; x <= px + 1; x++) for (let z = pz - 1; z <= pz + 1; z++) g.placeCell(x, py + 3, z, 'stone');
+      g.settleCamera();
+      out.roof = +g.camDist().toFixed(2); out.cutRoof = g.landCutOn();
+      return out;
+    });
+    assert.equal(r.cutOpen, 0, 'nothing is cut in the open: ' + JSON.stringify(r));
+    assert.equal(r.cutHill, 1, 'the hill is cut away around the hero: ' + JSON.stringify(r));
+    assert.ok(Math.abs(r.hill - r.open) < 0.5, 'the camera stays back: ' + JSON.stringify(r));
+    assert.ok(r.roof < r.open - 1 && r.cutRoof === 0, 'under a roof the camera comes in, as before: ' + JSON.stringify(r));
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { device: PC, saves: [phoneGame()] }));
+
 test('SPEC-016 E: with ?perf=1 the frame rate shows on the screen', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
