@@ -33,6 +33,10 @@ test('done when 1: dreneric.com/help shows the three cards, Popular and Search h
 test('done when 2: every part of How to play is under Playing; the old address and each part link go there', () => {
   const playing = read('www/help/playing/index.html');
   for (const m of guide.matchAll(/<h2 id="([a-z-]+)">/g)) assert.ok(playing.includes(`<h2 id="${m[1]}">`), m[1]);
+  const grid = playing.slice(playing.indexOf('<div class="guide">'));
+  const kids = grid.replace(/<!--[\s\S]*?-->/g, '').match(/<div class="guide">\s*<nav class="side"[\s\S]*?<\/nav>\s*<(\w+)/);
+  assert.equal(kids && kids[1], 'main', 'the guide grid holds the side list then the article: nothing between them, or the article falls under the side list (4 Dec 2026)');
+  assert.match(playing, /<main id="main">\s*<nav class="muted crumbs page"/, 'the crumbs sit inside the article');
   assert.match(playing, /<link rel="canonical" href="https:\/\/dreneric\.com\/help\/playing\/">/);
   const v = JSON.parse(read('vercel.json'));
   assert.ok(v.redirects.some(r => r.source === '/how-to-play.html' && r.destination === '/help/playing/' && r.permanent), 'the old address sends to Playing (a #part stays with it)');

@@ -171,7 +171,8 @@ fetch('https://rsrmuruskjtnxqmzvmnl.supabase.co/rest/v1/rpc/help_popular', { met
 ` + openScript('home', 'home'));
   // Playing: the How to play guide as it is
   pages[HELP_PLAYING] = guide.replace(/<title>[^<]*<\/title>/, '<title>How to play: Adventurers of Drenerics help</title>')
-    .replace('<main id="main"', '<nav class="muted crumbs page" aria-label="Where you are"><a href="/help/">Help</a> &rsaquo; Playing</nav>\n<main id="main"')
+    // The crumbs go inside <main>: .guide is a two-column grid (side list, article), so a third child pushed the article under the side list (fixed 4 Dec 2026)
+    .replace(/<main id="main"([^>]*)>/, '<main id="main"$1>\n<nav class="muted crumbs page" aria-label="Where you are"><a href="/help/">Help</a> &rsaquo; Playing</nav>')
     .replace('</body>', openScript('playing', 'guide') + '</body>');
   // For grown-ups: the list, and one page per article
   pages[helpFile(gu.path)] = helpShell(gu.name, 'Help for parents, guardians and teachers: the parent portal, the grown-up PIN, purchases, refunds and your data.',
