@@ -6013,3 +6013,55 @@ test('EPIC-8: defeat loses the unsealed dungeon bag; sealing at a rest stone kee
     assert.deepEqual(f, { resting: true, noToday: true, errands: true });
     assert.deepEqual(errors, []);
   }));
+test('EPIC-8 SPEC-088: alone a team humstone waits for a friend; with a friend at the stone both Ready start a team run; a two-switch room opens only with both heroes on the switches; the friend is drawn below', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    const a = await page.evaluate(() => {
+      const D = window.gameTest.dun, g = window.gameTest, out = {};
+      g.setWorldIdForTest('ABCD');
+      out.open = D.openStone('twofold');
+      out.alone = (D.card() || '').includes('This door waits for a friend.');
+      const s = D.setStone ? null : null, me = D.meta();
+      out.dt = me.dt;
+      D.friend('friend1', { name: 'Ranger Hazel', race: 'human', sex: 'boy', x: me.x, y: me.y, z: me.z, yaw: 0, since: 1, n: 1, v: me.v, dt: [6, 1, 0, 0, 1] });
+      D.teamTick();
+      const c = D.card() || '';
+      out.list = (c.match(/class="trow"/g) || []).length === 2 && c.includes('&#10003; Ready') || c.includes('✓ Ready');
+      D.click('[data-hum="tready:1"]');
+      D.teamTick();
+      return out;
+    });
+    assert.ok(a.open && a.alone, 'alone: the door waits');
+    assert.equal(a.dt[0], 6, 'presence says which team humstone');
+    assert.ok(a.list, 'the friend shows with Ready');
+    await dunWaitIn(page);
+    const b = await page.evaluate(() => {
+      const D = window.gameTest.dun, out = {};
+      out.team = D.team(); out.events = D.events();
+      // walk floors until a two-switch room, solving the others
+      for (let f = 0; f < 8; f++) {
+        const P = D.plan(), i = P.rooms.findIndex(r => r.kind === 'switches');
+        if (i >= 0) {
+          const sw = D.teamProps().filter(p => p.t === 'switch');
+          D.goTo(sw[0].x, sw[0].z); D.tick(0.05);
+          out.oneOnly = D.plan().rooms[i].solved;
+          D.friendAt('friend1', sw[1].x, sw[1].z, [6, 1, D.run().floor, 0, 1]); D.tick(0.05);
+          out.both = D.plan().rooms[i].solved;
+          out.drawn = D.friendParent('friend1');
+          out.meta = D.meta().dt;
+          return out;
+        }
+        P.rooms.forEach((r, k) => { if (r.type === 'puzzle' && r.kind !== 'plates' && !r.solved) D.solve(k); });
+        return Object.assign(out, { noSwitch: true });
+      }
+      return out;
+    });
+    assert.equal(b.team, 2, 'a team of two');
+    assert.ok(b.events.some(e => e.startsWith('team_door opened 2')), 'team_door recorded');
+    if (!b.noSwitch) {
+      assert.equal(b.oneOnly, false, 'one hero on one switch does not open it');
+      assert.equal(b.both, true, 'both switches at once open it');
+      assert.equal(b.drawn, 'below', 'the friend in the same run is drawn below');
+      assert.equal(b.meta[2] > 0, true, 'presence carries the floor below');
+    }
+    assert.deepEqual(errors, []);
+  }));

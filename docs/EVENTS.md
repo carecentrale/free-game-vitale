@@ -126,6 +126,12 @@ Since 23 Nov 2026 the "Gameplay records" row on the privacy page describes these
 | `secret_room_solved` | A hero cracks a secret room (0.6.163, SPEC-087) | The floor | Waits for Nick's privacy review; sent only while the owner's switch `dun_records` is 1 (0 to start). "Gameplay records" |
 | `dungeon_setting_changed` | A grown-up changes the Dungeons controls in the game (0.6.163, SPEC-090) | `gentle`, `bold`, `daring`, `dungeons on` or `dungeons off` | Waits for Nick's privacy review; sent only while the owner's switch `dun_records` is 1 (0 to start). "Gameplay records" |
 | `dungeon_setting_picked` | A child picks Gentle, Bold or Daring at a humstone or a rest stone (0.6.163, SPEC-090) | `gentle`, `bold` or `daring` | Waits for Nick's privacy review; sent only while the owner's switch `dun_records` is 1 (0 to start). "Gameplay records" |
+| `points_earned` | A hero earns dungeon points at the end of a run (0.6.164, SPEC-089) | The points and `run` or `replay`, for example `25 run` | Waits for Nick's privacy review; sent only while the owner's switch `dun_records` is 1 (0 to start). "Gameplay records" |
+| `leaderboard_opened` | A hero opens the leaderboards (0.6.164, SPEC-089; only once the owner turns them on) | `day`, `week` or `month`, at most once a minute | Waits for Nick's privacy review; sent only while the owner's switch `dun_records` is 1 (0 to start). "Gameplay records" |
+| `leaderboard_on` | A grown-up turns the leaderboards on for their child (0.6.164, SPEC-089) | none | Waits for Nick's privacy review; sent only while the owner's switch `dun_records` is 1 (0 to start). "Gameplay records" |
+| `leaderboard_off` | A grown-up turns the leaderboards off (0.6.164, SPEC-089) | none | Waits for Nick's privacy review; sent only while the owner's switch `dun_records` is 1 (0 to start). "Gameplay records" |
+| `team_door` | A hero taps Ready at a team humstone, or a team run starts (0.6.165, SPEC-088) | `waited` or `opened` and how many heroes, for example `opened 3` | Waits for Nick's privacy review; sent only while the owner's switch `dun_records` is 1 (0 to start). "Gameplay records" |
+| `team_run_ended` | A team run ends for this hero (0.6.165, SPEC-088) | How (`completed`, `sealed`, `left` or `defeated`) and the team size | Waits for Nick's privacy review; sent only while the owner's switch `dun_records` is 1 (0 to start). "Gameplay records" |
 
 ## 2. Error reports: table `game_errors`
 | Record | When | Fields | Privacy page row |
@@ -167,6 +173,11 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 | `help_popular` | The help home page (0.6.157, SPEC-081), on the website only: the most opened help pages | Nothing: the answer is a list of article names and counts | "Gameplay records" |
 | `claim_grant` | A parent is signed in and the game adds a gem gift that carries a one-time key, such as the share reward (0.6.109, SPEC-050 part K): has this key been used before? | The one-time key only. Nothing about the player | "Gameplay records" |
 | `world_restores_get` | When a shared world is opened, and when the owner's page says so (0.6.91, SPEC-038): the owner's "put the land back" steps for this world | World code (read only) | "Shared world" |
+
+| `dungeon_run_add` | A finished dungeon run, only while the owner's `lb_on` is 1 and the grown-up turned Leaderboards on (0.6.164, SPEC-089, migration 0046, not applied) | The game's id and secret, the dungeon's game word, time label, band, shuffles, floors, minutes and the time guess; the server works out the points | Not yet: the privacy page row "Leaderboards" comes with Nick's privacy review |
+| `dungeon_board_top` | The leaderboards are opened (0.6.164, SPEC-089) | The period (day, week or month); the answer is game-made user names and points only | Not yet: the privacy page row "Leaderboards" comes with Nick's privacy review |
+| `dungeon_board_mine` | The leaderboards are opened (0.6.164, SPEC-089) | The game's id and secret and the period; the answer is this game's place | Not yet: the privacy page row "Leaderboards" comes with Nick's privacy review |
+
 
 ## 5. Cloud save: table `cloud_saves` (parent signed in only)
 | Record | When | Fields | Privacy page row |
@@ -281,6 +292,7 @@ Each device in a shared world sends this about its own player twice a second to 
 | `v` | The game version of this device (0.6.132), so a device with an older version can suggest updating. A version number only | "Your character in a shared world" |
 | `air` | Only while this hero rides the Skyround (0.6.140, SPEC-074): the airship's number (0 to 7) and the spot aboard (two numbers until 0.6.144; since 0.6.145 three: across, up, along, as the airships have three decks), so friends see them on the same airship. Nothing else | "Your character in a shared world" |
 | `dg` | Only while this hero is below in the Underhum (0.6.163, EPIC-8): `1`, so the device stops leading the world and friends see the hero at the humstone (`x`, `y`, `z` are the humstone's place then). Nothing else | "Your character in a shared world" |
+| `dt` | Only while this hero has a team humstone's card open or is in a team run (0.6.165, SPEC-088): five numbers: the dungeon's number, ready (0 or 1), the floor (0 at the stone), the shuffle number they said Yes to, and their grown-up's Gentle, Bold or Daring choice as 0, 1 or 2. In a team run `x`, `y`, `z` are where the hero is below, so friends in the same run see each other. Nothing else | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device
 | Record | What | Privacy page row |

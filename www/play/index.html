@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.163 (3D)</title>
+<title>Adventurers of Drenerics v0.6.165 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3298,7 +3298,7 @@ const DUN_TEXT = {
   gems: '{n} gems', points: '{n} points', took: 'took {m} min', arrowSet: 'Follow the arrow to a glowing humstone.', newList: 'New quests today!',
   humTitle: 'The humstone of {name}', delving: 'Delving level {n}', deepest: 'Deepest open: {band}', triesLeft: 'Tries left today: {n} of {of}',
   startAt: 'Start at', floor1: 'Floor 1', restAt: 'Rest stone, floor {n}', todayRun: "Today's run: {n} floors, about {m} min", dive: 'Dive deeper', enter: 'Enter', bye: 'Not now',
-  pick: 'How bold do you feel?', locked: 'A grown-up can open this', restingNight: 'The way down is resting until midnight.', waitFriend: 'This door waits for a friend.',
+  pick: 'How bold do you feel?', ready: 'Ready', notReady: 'Not ready yet', teamShuffle: 'Shuffle the rooms (everyone taps Yes)', teamSetting: 'Your team goes in {s}: the gentlest choice of your grown-ups.', roomWaits: 'This room waits for a friend. Walk out keeps your bag.', locked: 'A grown-up can open this', restingNight: 'The way down is resting until midnight.', waitFriend: 'This door waits for a friend.',
   gentle: 'Gentle', bold: 'Bold', daring: 'Daring', gentleLine: 'Bright halls and friendly monsters.', boldLine: 'Dimmer caves, spooky sounds and rattlers.', daringLine: 'The darkest caves, fog and the toughest monsters.',
   loading: ['The stones are shuffling into tune...', 'Old Hum is practising today\'s rooms...', 'Lighting the lanterns below...', 'Dunna is chalking the way...',
     'Counting the steps down...', 'Waking the crystals...', 'Sweeping the rune floors...', 'Finding the missing note...'],
@@ -3318,6 +3318,8 @@ const DUN_TEXT = {
   rattlerHome: 'The rattler giggled and sank away.', endLine: 'You reached the bottom of today\'s tune! The Underhum hums back.',
   tookLonger: 'This one took {m} minutes, longer than we guessed. Nice persistence!', tookShorter: 'This one took {m} minutes.', levelUp: 'Delving level {n}!',
   summary: 'Floors cleared: {f}', puzzlesBy: 'Puzzles solved', bagTitle: 'Dungeon bag', xp: 'Delving XP +{n}', reward: 'Reward: {r}', ok: 'Back to the world', empty: 'Empty',
+  speed: '{p}% faster than we guessed: +{p}% points', pointsTotal: 'Dungeon points: {n}',
+  boards: 'Leaderboards', today: 'Today', week: 'This week', month: 'This month', yourPlace: 'Your place: {n}', notOn: 'A grown-up can put you on the leaderboards.', noRows: 'Nobody yet. Finish a run!', boardsOff: 'The leaderboards are not open yet.',
   undo: 'Undo', reset: 'Reset room', hint: 'Hint', leave: 'Walk out', leaveAsk: 'Walk back up to the humstone? You keep your dungeon bag.', bagBtn: 'Bag',
   secret: 'Even Dunna hasn\'t cracked this one. Yet!', secretSolved: 'You cracked it! Note-finder!', vault: 'A lava vault gate. Onward and downward!',
   pop: 'Not that one. Try again!', doorOpen: 'The door hums open!', stairs: 'The way down', chest: 'The chest of today\'s tune', notReady: 'Solve this room first.',
@@ -3348,7 +3350,7 @@ const DUN_LOOKS = { mine: { wall: 'STONE', floor: 'WOOD' }, halls: { wall: 'CSTO
 const DUN = { drop1: 15, dropStep: 5, dropFloor: 25, resetHour: 0, specialDays: 3, mix: [10, 30, 60], mixSpecial: 75, mixTeam: 30, glow: 1,
   count: 10, stones: 20, door: 3, hearts: [8, 6, 4], refill: 8, tries: 25, rest: 5, bandFloors: [1, 11, 26, 51, 101], bandLevels: [1, 5, 15, 30, 50],
   xpBase: 60, xpGrowth: 1.06, xpFloor: 8, xpPuzzle: 12, xpEnd: 40, runMin: 3, runMax: 10, timePct: 170, records: 0,
-  gems: [10, 25, 50, 80], looks: [1, 1, 1, 1, 1, 1], hintChance: 30,
+  looks: [1, 1, 1, 1, 1, 1], hintChance: 30,
   kindsOn: {}, kindsW: {}, modBase: 5, modStep: 2, hintSec: 180, moves: 50000, ms: 200, misses: 3, secret: 10 };
 function setDunSettings(v) {
   const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
@@ -3358,13 +3360,15 @@ function setDunSettings(v) {
     refill: n('dun_refill', 8), tries: n('dun_tries', 25), rest: n('dun_rest', 5), timePct: n('dun_time_pct', 170), records: n('dun_records', 0), hintChance: n('dun_hint', 30),
     xpBase: n('dun_xp_base', 60), xpGrowth: n('dun_xp_growth', 1.06), xpFloor: n('dun_xp_floor', 8), xpPuzzle: n('dun_xp_puzzle', 12), xpEnd: n('dun_xp_end', 40),
     runMin: n('dun_run_min', 3), runMax: Math.max(n('dun_run_min', 3), n('dun_run_max', 10)),
-    gems: [n('dun_gems_10', 10), n('dun_gems_30', 25), n('dun_gems_60', 50), n('dun_gems_sp', 80)],
     looks: ['mine', 'halls', 'runes', 'crystal', 'float', 'lava'].map(k => n('dun_look_' + k, 1)),
     modBase: n('pz_mod_base', 5), modStep: n('pz_mod_step', 2), hintSec: n('pz_hint', 180), moves: n('pz_moves', 50000), ms: n('pz_ms', 200), misses: n('pz_misses', 3), secret: n('pz_secret', 10) });
   const bf = [1, n('dun_b2', 11), n('dun_b3', 26), n('dun_b4', 51), n('dun_b5', 101)], bl = [1, n('dun_l2', 5), n('dun_l3', 15), n('dun_l4', 30), n('dun_l5', 50)];
   if (bf.every((x, i) => i === 0 || x > bf[i - 1])) DUN.bandFloors = bf;   // bands that do not go up one after another are not used (the starting ones are)
   if (bl.every((x, i) => i === 0 || x >= bl[i - 1])) DUN.bandLevels = bl;
   for (const k of PUZZLE_KINDS) { DUN.kindsOn[k.id] = n('pz_' + k.id + '_on', 1) !== 0; DUN.kindsW[k.id] = n('pz_' + k.id + '_w', k.w); }
+  Object.assign(DUN_PTS, { base: n('pts_base', 10), band: [n('pts_band_1', 1), n('pts_band_2', 1.5), n('pts_band_3', 2.5), n('pts_band_4', 4), n('pts_band_5', 6)],
+    label: { 10: n('pts_10', 1), 30: n('pts_30', 2.5), 60: n('pts_60', 5), sp: n('pts_sp', 8) }, lbOn: n('lb_on', 0), top: n('lb_top', 100), team: n('pts_team', 1.5) });   // SPEC-089, SPEC-088
+  const sp = [n('pts_speed_1', 10), n('pts_speed_2', 25), n('pts_speed_3', 50)]; DUN_PTS.speed = sp[0] < sp[1] && sp[1] < sp[2] ? sp : [10, 25, 50];
 }
 // ---- Numbers from words: the same answer on every device ----
 function dunHash(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -3409,10 +3413,25 @@ function dunShuffleLeft(n) {
   return left;
 }
 const dunNextDrop = n => DUN.drop1 + DUN.dropStep * n;
-// The reward of a run in gems (until SPEC-089's dungeon points): by time label and band, lowered by shuffles
-function dunRewardGems(label, band, shuffles) {
-  const base = DUN.gems[Math.max(0, [10, 30, 60, 'sp'].indexOf(label))] || DUN.gems[0];
-  return Math.max(1, Math.round(base * (1 + band * 0.5) * dunShuffleLeft(shuffles) / 100));
+// ---- Dungeon points (SPEC-089, 0.6.164): a dungeon-only score. Never gems, never bought, never traded. ----
+// More for deeper bands and longer time labels, lowered by shuffles. Never from the Gentle, Bold or Daring choice.
+const DUN_PTS = { team: 1.5, base: 10, band: [1, 1.5, 2.5, 4, 6], label: { 10: 1, 30: 2.5, 60: 5, sp: 8 }, speed: [10, 25, 50], lbOn: 0, top: 100 };
+function dunPoints(label, band, shuffles, floors = 3) {
+  const m = label === 'dive' || !DUN_PTS.label[label] ? Math.max(1, floors / 3) : DUN_PTS.label[label];
+  return Math.max(1, Math.round(DUN_PTS.base * (DUN_PTS.band[band] || 1) * m * dunShuffleLeft(shuffles) / 100));
+}
+// The speed bonus: 10, 25 or 50% more for finishing at least that much faster than the time label's guess; slower adds nothing and loses nothing
+function dunSpeedBonus(mins, est) {
+  if (!(est > 0) || !(mins >= 0)) return 0;
+  const faster = (est - mins) / est * 100;
+  let b = 0; for (const st of DUN_PTS.speed) if (faster >= st) b = st;
+  return b;
+}
+// A run's points: the base once a day for each dungeon run, then a replay adds only the difference up to its best speed bonus
+function dunRunPoints(prev, base, bonus) {
+  if (!prev || !prev.base) return { add: Math.round(base * (1 + bonus / 100)), base, bonus };
+  const best = Math.max(prev.bonus || 0, bonus);
+  return { add: Math.round(prev.base * (best - (prev.bonus || 0)) / 100), base: prev.base, bonus: best };
 }
 // ---- Puzzle rooms (SPEC-087): the room kinds are data; each kind has the same five parts ----
 // make(r, ctx): a room built backwards from its answer; solve(p, limit): the game plays it through (moves counted, so every
@@ -3728,6 +3747,26 @@ const PUZZLE_KINDS = [
       return { ok: true, path: [{ cross: 1 }] };
     },
     act: (p, st, a) => a.cross ? { crossed: true } : st, done: (p, st) => st.crossed, hint: () => ({ cross: 1 }), answer: p => p.n },
+  // ---- Team rooms (SPEC-088, 0.6.165): every hero's own device works out the room from where the heroes stand ----
+  { id: 'switches', no: 38, name: 'Two switches far apart', subject: 'Team', play: 'team', w: 10, est: 60, goal: 'Stand on both switches at once',
+    make: (r, c) => ({ kind: 'switches', apart: c.depth < 26 ? 8 : 9, st: { on: [false, false] } }),
+    solve: (p, lim) => (c => c >= 2 && lim > 0 ? { ok: true, path: [{ s: 0, on: true }, { s: 1, on: true }] } : { ok: false, why: 'proven impossible' })(p.heroes || 2),
+    act: (p, st, a) => { const on = st.on.slice(); on[a.s] = !!a.on; return { on }; },
+    done: (p, st) => st.on.every(Boolean), hint: (p, st) => ({ s: st.on.indexOf(false), on: true }), answer: () => 2 },
+  { id: 'plates', no: 40, name: 'Weight plates', subject: 'Team', play: 'team', w: 10, est: 70, goal: 'Stand on plates that add up to the number',
+    make(r, c) {
+      const n = Math.max(2, Math.min(4, c.heroes || 2)), top = c.math <= 10 ? 5 : c.math <= 40 ? 9 : 20;
+      const vals = Array.from({ length: n + 2 }, () => r.int(1, top)), pick = r.shuffle([...vals.keys()]).slice(0, n);
+      return { kind: 'plates', n, vals, target: pick.reduce((a, i) => a + vals[i], 0), st: { on: vals.map(() => false) } };
+    },
+    solve(p, lim) {
+      const m = p.vals.length; if ((1 << m) > lim) return { ok: false, why: 'too long to check' };
+      for (let b = 0; b < (1 << m); b++) { let c = 0, t = 0; for (let i = 0; i < m; i++) if (b >> i & 1) { c++; t += p.vals[i]; } if (c === p.n && t === p.target) return { ok: true, path: [...Array(m).keys()].filter(i => b >> i & 1).map(i => ({ p: i })) }; }
+      return { ok: false, why: 'proven impossible' };
+    },
+    act(p, st, a) { const on = st.on.slice(); on[a.p] = !on[a.p]; return { on }; },
+    done: (p, st) => st.on.filter(Boolean).length === p.n && p.vals.reduce((a, v, i) => a + (st.on[i] ? v : 0), 0) === p.target,
+    hint(p, st) { const s2 = this.solve(p, 1e5); return s2.ok ? s2.path.find(a => !st.on[a.p]) || null : null; }, answer: p => p.target },
 ];
 const pzKind = id => PUZZLE_KINDS.find(k => k.id === id) || null;
 // Build and check one puzzle room: rooms that fail are thrown away and noted; after misses the room is one step easier
@@ -3765,7 +3804,11 @@ const dunModChance = floor => Math.min(80, DUN.modBase + DUN.modStep * Math.floo
 // The plan of a floor. o: { seed, dun, day, floor, shuffle, replay, setting, math, words, last (the run's last floor), prev (kind before), easy }
 function dunFloorPlan(o) {
   const base = [o.seed, o.dun, o.day, o.floor, o.shuffle || 0, o.replay || 0].join('|'), r = dunRng(base);
-  const D = dunById(o.dun), kinds = dunFloorKinds(base, o.floor, dunRoomsOn(o.floor), o.prev, null, o.easy), rejected = [];
+  const D = dunById(o.dun), extra = o.team ? Math.max(0, o.team - D.min) : 0, kinds = dunFloorKinds(base, o.floor, dunRoomsOn(o.floor) + (extra ? 1 : 0), o.prev, null, o.easy), rejected = [];
+  if (o.team) {   // team dungeons (SPEC-088): one room on every floor needs everyone
+    const tk = PUZZLE_KINDS.filter(k => k.play === 'team' && DUN.kindsOn[k.id] !== false);
+    if (tk.length) kinds.splice(Math.min(1, kinds.length), 0, dunRng(base + '|team').weighted(tk, k => DUN.kindsW[k.id] === undefined ? k.w : DUN.kindsW[k.id]).id);
+  }
   const rooms = [{ type: 'start', len: 7 }];
   let chain;
   kinds.forEach((k, i) => {
@@ -3774,7 +3817,8 @@ function dunFloorPlan(o) {
     if (r() * 100 < mc) mods.mirror = true;
     if (o.setting !== 'gentle' && r() * 100 < mc) mods.hazard = true;
     if (r() * 100 < mc) mods.fewHints = true;
-    const ctx = { depth: o.floor, math: o.math || 1, words: o.words || 1, setting: o.setting, mods, chain: k === 'code' && o.floor >= 26 ? chain : undefined };
+    const ctx = { depth: o.floor, math: o.teamMath || o.math || 1, words: o.words || 1, setting: o.setting, mods, heroes: o.team || 1, chain: k === 'code' && o.floor >= 26 ? chain : undefined };
+    if (pzKind(k).play === 'team') { for (const key of Object.keys(mods)) delete mods[key]; }
     const p = pzRoom(k, base + '|room' + i, ctx, rejected);
     const room = p ? { type: 'puzzle', kind: k, p, mods, len: k === 'statues' ? 11 : k === 'tiles' ? (p.L + 4) : k === 'mirrors' ? 11 : 9 } : { type: 'hall', len: 7 };
     rooms.push(room);
@@ -3825,7 +3869,7 @@ function dunFloorPlan(o) {
       if (rm.exit === 'vault') props.push({ t: 'vaultgate', x: 6, z: rm.z1 });
     }
     if (rm.type === 'monsters') {
-      const n = o.setting === 'gentle' ? 2 : o.setting === 'bold' ? 3 : 4;
+      const n = (o.setting === 'gentle' ? 2 : o.setting === 'bold' ? 3 : 4) + extra;   // a bit harder for every hero above the minimum (SPEC-088)
       for (let i = 0; i < n; i++) props.push({ t: 'monster', x: 2 + ((i * 3) % 9), z: rm.z0 + 2 + (i % 3) * 2, rattler: o.setting !== 'gentle' && i % 2 === 1 });
       if (rm.pit) { for (let x = 1; x <= 11; x++) if (x < 5 || x > 7) for (let zz = mid - 1; zz <= mid + 1; zz++) for (let y = 0; y < FL; y++) set(x, y, zz, DC.AIR); }
     }
@@ -3837,6 +3881,8 @@ function dunFloorPlan(o) {
     if (rm.kind === 'levers') { props.push({ t: 'plaque', x: 6, z: rm.z1 }); p.cols.forEach((col, i) => { const x = 2 + Math.round(i * 8 / Math.max(1, p.cols.length - 1)); props.push({ t: 'lever', i, col, x, z: z0 + 2 }); }); }
     if (rm.kind === 'scale') { props.push({ t: 'scale', x: 6, z: z0 + 4 }); set(5, FL, z0 + 4, DC.PED); set(6, FL, z0 + 4, DC.PED); set(7, FL, z0 + 4, DC.PED); p.shelf.forEach((w, i) => props.push({ t: 'weight', i, x: 2 + i * 2 > 10 ? 10 : 2 + i * 2, z: z0 + 1 })); }
     if (rm.kind === 'runes') { props.push({ t: 'runeboard', x: 6, z: z0 + 4 }); }
+    if (rm.kind === 'switches') { props.push({ t: 'switch', i: 0, x: 6 - p.apart / 2, z: z0 + 4 }, { t: 'switch', i: 1, x: 6 + p.apart / 2, z: z0 + 4 }, { t: 'plaque', x: 6, z: rm.z1, words: [pzKind('switches').goal] }); }
+    if (rm.kind === 'plates') { p.vals.forEach((v, i) => props.push({ t: 'tplate', i, x: 2 + Math.round(i * 8 / Math.max(1, p.vals.length - 1)), z: z0 + 4 })); props.push({ t: 'plaque', x: 6, z: rm.z1, words: [pzKind('plates').goal + ': ' + p.target] }); }
     if (rm.kind === 'tiles') { props.push({ t: 'tilefloor', x: 3, z: z0 + 2, rule: p.rule.text }); for (let zz = z0 + 2; zz < z0 + 2 + p.L; zz++) for (const x of [1, 2, 10, 11]) for (let y = FL; y < FL + 2; y++) set(x, y, zz, DC.WALL); }
     if (rm.kind === 'mirrors') { props.push({ t: 'beam', x: 2, z: z0 + 1 }); p.mirrors.forEach((m, i) => { props.push({ t: 'mirror', i, x: 2 + m.x, z: z0 + 1 + m.z }); set(2 + m.x, FL, z0 + 1 + m.z, DC.PED); }); props.push({ t: 'crystal', x: 2 + p.target[0], z: z0 + 1 + p.target[1] }); set(2 + p.target[0], FL, z0 + 1 + p.target[1], DC.PED); }
     if (rm.kind === 'statues') {
@@ -3958,24 +4004,27 @@ function dunWay(fx, fz, tx, tz) {
   return DUN_TEXT.ways[i];
 }
 // ---- A hero's dungeon things (kept with the saved game) ----
-function dunHeroNew() { return { xp: 0, found: [], hinted: [], rest: {}, day: '', tries: 0, shuf: {}, entered: [], done: {}, special: null, glow: false, seen: '', solved: [], notes: 0, log: [], doors: [], lastHint: '', replay: {} }; }
+function dunHeroNew() { return { teamRuns: 0, points: 0, pday: '', ptoday: 0, xp: 0, found: [], hinted: [], rest: {}, day: '', tries: 0, shuf: {}, entered: [], done: {}, special: null, glow: false, seen: '', solved: [], notes: 0, log: [], doors: [], lastHint: '', replay: {} }; }
 function dunHeroFrom(a) {
   const h = dunHeroNew();
   if (!a || typeof a !== 'object') return h;
   const ids = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && dunById(x)).slice(0, 20) : [];
   h.xp = Number.isFinite(a.xp) && a.xp >= 0 ? Math.min(1e9, Math.floor(a.xp)) : 0;
+  h.points = Number.isFinite(a.points) && a.points >= 0 ? Math.min(1e9, Math.floor(a.points)) : 0;   // SPEC-089: dungeon points (never gems)
+  h.pday = typeof a.pday === 'string' ? a.pday.slice(0, 10) : ''; h.ptoday = Number.isFinite(a.ptoday) && a.ptoday >= 0 ? Math.floor(a.ptoday) : 0;
   h.found = ids(a.found); h.hinted = ids(a.hinted); h.entered = ids(a.entered);
   if (a.rest && typeof a.rest === 'object') for (const k of Object.keys(a.rest)) if (dunById(k) && Number.isInteger(a.rest[k]) && a.rest[k] > 0) h.rest[k] = Math.min(100000, a.rest[k]);
   h.day = typeof a.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(a.day) ? a.day : '';
   h.seen = typeof a.seen === 'string' ? a.seen.slice(0, 10) : '';
   h.tries = Number.isInteger(a.tries) && a.tries >= 0 ? Math.min(a.tries, 1000) : 0;
   if (a.shuf && typeof a.shuf === 'object') for (const k of Object.keys(a.shuf)) if (dunById(k) && Number.isInteger(a.shuf[k])) h.shuf[k] = Math.max(0, Math.min(50, a.shuf[k]));
-  if (a.done && typeof a.done === 'object') for (const k of Object.keys(a.done).slice(0, 20)) { const v = a.done[k]; if (v && Number.isFinite(v.min)) h.done[k] = { min: Math.max(0, Math.round(v.min)), label: v.label, bonus: Number(v.bonus) || 0, pts: Number(v.pts) || 0 }; }
+  if (a.done && typeof a.done === 'object') for (const k of Object.keys(a.done).slice(0, 20)) { const v = a.done[k]; if (v && Number.isFinite(v.min)) h.done[k] = { min: Math.max(0, Math.round(v.min)), label: v.label, bonus: Number(v.bonus) || 0, base: Number(v.base) || 0, pts: Number(v.pts) || 0 }; }
   if (a.replay && typeof a.replay === 'object') for (const k of Object.keys(a.replay)) if (dunById(k) && Number.isInteger(a.replay[k])) h.replay[k] = Math.max(0, Math.min(100, a.replay[k]));
   if (a.special && dunById(a.special.id) && typeof a.special.from === 'string') h.special = { id: a.special.id, from: a.special.from.slice(0, 10), label: 'sp', mins: DUN.mixSpecial, done: !!a.special.done, partly: !!a.special.partly };
   h.glow = a.glow === true;
   h.solved = Array.isArray(a.solved) ? a.solved.filter(x => typeof x === 'string').slice(-400) : [];
   h.notes = Number.isInteger(a.notes) && a.notes >= 0 ? a.notes : 0;
+  h.teamRuns = Number.isInteger(a.teamRuns) && a.teamRuns >= 0 ? a.teamRuns : 0;   // SPEC-088: the Team diver badge
   h.log = Array.isArray(a.log) ? a.log.filter(e => Array.isArray(e) && typeof e[0] === 'string' && e.length >= 5).slice(-90) : [];
   h.doors = Array.isArray(a.doors) ? a.doors.filter(d => d && Number.isFinite(d.x) && Number.isFinite(d.z) && Number.isFinite(d.y) && dunById(d.id)).slice(-10) : [];
   h.lastHint = typeof a.lastHint === 'string' ? a.lastHint.slice(0, 120) : '';
@@ -4121,10 +4170,11 @@ const BADGE_SET_TEXT = {
   bushes: { name: 'Bush finder', what: 'kinds of bush' },   // working name (0.6.154): the level names wait for the Lore Keeper
   castle: { name: 'Castle restorer', what: 'Castle projects you helped finish' },
   sky: { name: 'Sky explorer', what: 'sky islands visited', names: ['Cloud hopper', 'Island hopper', 'Sky wanderer', 'Sky explorer'] },   // 0.6.140 (SPEC-076)
-  notes: { name: 'Note-finder', what: 'secret rooms cracked' },   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
+  notes: { name: 'Note-finder', what: 'secret rooms cracked' },
+  teamdiver: { name: 'Team diver', what: 'team dungeons finished' },   // 0.6.165 (SPEC-088)   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
 };
 let BADGE_LADDER = [25, 75, 250, 800, 2500];
-let NOTE_BADGES = [1, 3, 10, 25];   // Note-finder: secret rooms cracked (the owner's badge_note_1 to 4)   // the owner's Badges card (badge_g1 to badge_g5)
+let NOTE_BADGES = [1, 3, 10, 25], TEAM_BADGES = [1, 5, 15, 40];   // Note-finder: secret rooms cracked (the owner's badge_note_1 to 4)   // the owner's Badges card (badge_g1 to badge_g5)
 // The sets, in the page's order. levels(): thresholds; count(): how far this child is; open(): '' or why not
 const BADGE_SETS = [
   { id: 'quiz', levels: () => quizBadges, count: () => quizRightTotal(), open: () => quizOn },
@@ -4134,6 +4184,7 @@ const BADGE_SETS = [
   { id: 'bushes', levels: () => TREE.bbook, count: () => bookCount('bushes'), open: () => !!bushTable },   // 0.6.154
   { id: 'castle', counter: true, count: () => restoreBadge, open: () => true },
   { id: 'notes', levels: () => NOTE_BADGES, count: () => dunHero.notes, open: () => true },   // 0.6.163 (SPEC-087)
+  { id: 'teamdiver', levels: () => TEAM_BADGES, count: () => dunHero.teamRuns || 0, open: () => playTogether !== 'off' },   // 0.6.165 (SPEC-088)
   { id: 'sky', levels: () => SKY.badges, count: () => skyHero.visited.length, open: () => true, extra: () => fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }) },   // islands visited; sky charts on the same row
 ];
 const badgeSetOf = id => BADGE_SETS.find(s => s.id === id);
@@ -5644,6 +5695,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.165', title: 'Team dungeons', items: [
+    'Team dungeons! Bring friends to four new dungeons where some doors need everyone.',
+  ] },
+  { v: '0.6.164', title: 'Dungeon points', items: [
+    'Dungeon points: finish a run to earn them. Harder and longer runs give more. Beat our time guess for a bonus, and replay to chase a better time.',
+  ] },
   { v: '0.6.163', title: 'Quests and dungeons!', items: [
     'New Quests tab in the chat! Three dungeon runs, a special quest and a team dungeon every day. Finish them all to glow gold.',
     'Glowing humstones now lead down to the Underhum: ten dungeons to find, rest stones, a dungeon bag and a new level, Delving.',
@@ -13841,7 +13898,7 @@ async function syncParent() {
       sb.from('parent_requests').select('id,what,label,gems,status').in('status', ['waiting', 'yes', 'no']).order('id').limit(50),
       sb.from('parent_settings').select('neutral_avatars').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_settings').select('sky_on,sky_gems').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.140 (SPEC-073, migration 0033)
-      sb.from('parent_settings').select('dungeons_on,dungeon_max').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.163 (SPEC-090, migration 0045)
+      sb.from('parent_settings').select(DUN_PTS.lbOn === 1 ? 'dungeons_on,dungeon_max,leaderboard_on' : 'dungeons_on,dungeon_max').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.163 (SPEC-090, migration 0045); leaderboard_on (SPEC-089, migration 0046)
       sb.from('parent_settings').select('together,dragons,calm,power_ups,learn,email_reports,email_requests,updated_at').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.148 (SPEC-067, migration 0037)
     ]).then(r => r);
     if (!st.error) {
@@ -13849,7 +13906,7 @@ async function syncParent() {
       parentCfg = st.data || null;
       if (parentCfg) parentCfg.neutral_avatars = av.error ? was : !!(av.data && av.data.neutral_avatars);
       if (parentCfg && !sk.error && sk.data) { parentCfg.sky_on = sk.data.sky_on !== false; parentCfg.sky_gems = sk.data.sky_gems !== false; }   // not there yet: On
-      if (parentCfg && dg && !dg.error && dg.data) { const loc = portalLocal(), at = Date.parse((po && po.data && po.data.updated_at) || '') || 0; for (const k of ['dungeons_on', 'dungeon_max']) if (dg.data[k] !== null && dg.data[k] !== undefined && at > (loc[k] || 0)) parentCfg[k] = dg.data[k]; }   // SPEC-090: newer than this device's own change
+      if (parentCfg && dg && !dg.error && dg.data) { const loc = portalLocal(), at = Date.parse((po && po.data && po.data.updated_at) || '') || 0; for (const k of ['dungeons_on', 'dungeon_max', 'leaderboard_on']) if (dg.data[k] !== null && dg.data[k] !== undefined && at > (loc[k] || 0)) parentCfg[k] = dg.data[k]; }   // SPEC-090: newer than this device's own change
       if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
       try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
     }
@@ -14041,7 +14098,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.163';
+const VERSION = '0.6.165';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14388,10 +14445,6 @@ const MARKET_SETTINGS = [
   ['dun_run_min', 'dungeons', 3, 1, 20],
   ['dun_run_max', 'dungeons', 10, 1, 40],
   ['dun_time_pct', 'dungeons', 170, 20, 500],
-  ['dun_gems_10', 'dungeons', 10, 0, 10000],
-  ['dun_gems_30', 'dungeons', 25, 0, 10000],
-  ['dun_gems_60', 'dungeons', 50, 0, 10000],
-  ['dun_gems_sp', 'dungeons', 80, 0, 10000],
   ['dun_look_mine', 'dungeons', 1, 0, 10],
   ['dun_look_halls', 'dungeons', 1, 0, 10],
   ['dun_look_runes', 'dungeons', 1, 0, 10],
@@ -14427,6 +14480,32 @@ const MARKET_SETTINGS = [
   ['pz_ms', 'puzzles', 200, 20, 2000],
   ['pz_misses', 'puzzles', 3, 1, 10],
   ['pz_secret', 'puzzles', 10, 0, 100],
+  // 0.6.164 (SPEC-089): dungeon points, the speed bonus and the leaderboards' switch
+  ['pts_base', 'points', 10, 1, 10000],
+  ['pts_band_1', 'points', 1, 0, 100, true],
+  ['pts_band_2', 'points', 1.5, 0, 100, true],
+  ['pts_band_3', 'points', 2.5, 0, 100, true],
+  ['pts_band_4', 'points', 4, 0, 100, true],
+  ['pts_band_5', 'points', 6, 0, 100, true],
+  ['pts_10', 'points', 1, 0, 100, true],
+  ['pts_30', 'points', 2.5, 0, 100, true],
+  ['pts_60', 'points', 5, 0, 100, true],
+  ['pts_sp', 'points', 8, 0, 100, true],
+  ['pts_speed_1', 'points', 10, 1, 99],
+  ['pts_speed_2', 'points', 25, 1, 99],
+  ['pts_speed_3', 'points', 50, 1, 99],
+  ['lb_on', 'points', 0, 0, 1],
+  ['lb_top', 'points', 100, 10, 500],
+  // 0.6.165 (SPEC-088): team rooms, team pay and the Team diver badges
+  ['pz_switches_on', 'puzzles', 1, 0, 1],
+  ['pz_switches_w', 'puzzles', 10, 0, 100],
+  ['pz_plates_on', 'puzzles', 1, 0, 1],
+  ['pz_plates_w', 'puzzles', 10, 0, 100],
+  ['pts_team', 'points', 1.5, 1, 10, true],
+  ['badge_team_1', 'badges', 1, 1, 1000],
+  ['badge_team_2', 'badges', 5, 1, 1000],
+  ['badge_team_3', 'badges', 15, 1, 1000],
+  ['badge_team_4', 'badges', 40, 1, 1000],
   ['badge_note_1', 'badges', 1, 1, 1000],
   ['badge_note_2', 'badges', 3, 1, 1000],
   ['badge_note_3', 'badges', 10, 1, 1000],
@@ -14497,6 +14576,7 @@ function setBadgeSettings(v) {
   const t = [1, 2, 3, 4].map(i => v['badge_trade_' + i]), names = ['Little Trader', 'Traveller', 'Explorer', 'Master Collector'];
   TOY_BADGES = (up(t) ? t : [1, 4, 8, 12]).map((k, i) => [k, names[i]]);
   const nb = [1, 2, 3, 4].map(i => v['badge_note_' + i]); NOTE_BADGES = up(nb) ? nb : [1, 3, 10, 25];   // 0.6.163
+  const tb = [1, 2, 3, 4].map(i => v['badge_team_' + i]); TEAM_BADGES = up(tb) ? tb : [1, 5, 15, 40];   // 0.6.165 (SPEC-088)
 }
 const MARKET_KEY = 'kidsgame.marketSettings';
 function loadMarket() {
@@ -15676,12 +15756,15 @@ helpEl.addEventListener('click', async e => {
     el.innerHTML = `<div style="font-size:17px;font-weight:800;margin-bottom:4px">${T2.title}</div><div style="font-size:15px;font-weight:700;margin-bottom:4px">${T2.ask}</div>` +
       DUN_LEVELS.map(k => `<button data-dunmax="${k}" aria-pressed="${k === cur}" style="${learnBtn}display:block;width:100%;text-align:left;margin:4px 0;padding:10px;background:${k === cur ? '#3b6fd8' : 'transparent'};color:${k === cur ? '#fff' : 'inherit'};font-weight:${k === cur ? 700 : 400}">${k === cur ? '&#10003; ' : ''}${esc(T2[k])}</button>`).join('') +
       `<div style="font-size:15px;font-weight:700;margin:10px 0 4px">${T2.on}</div><div style="display:flex;gap:6px">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => { const c = (k === 'on') === on; return `<button data-dunon="${k}" aria-pressed="${c}" style="${learnBtn}flex:1;padding:10px;background:${c ? '#3b6fd8' : 'transparent'};color:${c ? '#fff' : 'inherit'};font-weight:${c ? 700 : 400}">${c ? '&#10003; ' : ''}${l}</button>`; }).join('')}</div>` +
-      `<div style="font-size:12px;opacity:.75;margin-top:6px">${T2.team} ${pSigned() ? '' : 'Kept on this device until you sign in under Account.'}</div>`;
+      `<div style="font-size:12px;opacity:.75;margin-top:6px">${T2.team} ${pSigned() ? '' : 'Kept on this device until you sign in under Account.'}</div>` +
+      (DUN_PTS.lbOn === 1 ? `<div style="font-size:15px;font-weight:700;margin:10px 0 4px">${T2.lb}</div><div style="font-size:12px;opacity:.75;margin-bottom:6px">${T2.lbLine}</div>` + (pSigned() ? `<div style="display:flex;gap:6px">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => { const c = (k === 'on') === !!(parentCfg && parentCfg.leaderboard_on); return `<button data-dunlb="${k}" aria-pressed="${c}" style="${learnBtn}flex:1;padding:10px;background:${c ? '#3b6fd8' : 'transparent'};color:${c ? '#fff' : 'inherit'}">${c ? '&#10003; ' : ''}${l}</button>`; }).join('')}</div>` : '<div style="font-size:13px">Off. Sign in under Account to change this.</div>') : '');
   }
   document.getElementById('dunCtl').addEventListener('click', e => {
     const m = e.target.closest('[data-dunmax]'), o = e.target.closest('[data-dunon]');
     if (m) { portalPush({ dungeon_max: m.dataset.dunmax }); dunLog('dungeon_setting_changed', m.dataset.dunmax); sfx('tap'); renderDunCtl(); }
     if (o) { portalPush({ dungeons_on: o.dataset.dunon === 'on' }); dunLog('dungeon_setting_changed', 'dungeons ' + o.dataset.dunon); sfx('tap'); renderDunCtl(); humT = 0; }
+    const lb = e.target.closest('[data-dunlb]');
+    if (lb && pSigned()) { const on = lb.dataset.dunlb === 'on'; portalPush({ leaderboard_on: on }); dunLog(on ? 'leaderboard_on' : 'leaderboard_off'); sfx('tap'); renderDunCtl(); }
   });
   // Power-ups (0.6.111, SPEC-050 part F): On or Off. Off: the Alchemist sells nothing, power-ups cannot be used, one in use ends.
   function renderPuCtl() {
@@ -16646,8 +16729,8 @@ function myMeta() {
   // 0.6.81 (SPEC-024): when this device joined (the first one leads), a counter (so a device that goes quiet is noticed),
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
-  const at = dunSavePos() || [px, py, pz];   // below in the Underhum (0.6.163): friends see the hero at the humstone
-  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined };
+  const at = DG && DG.team ? [px, py, pz] : dunSavePos() || [px, py, pz];   // below in the Underhum (0.6.163): friends see the hero at the humstone; in a team run, where they are below (SPEC-088)
+  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined, dt: dunTeamMeta() };
 }
 function onPresence() {
   if (!channel) return;
@@ -18829,7 +18912,7 @@ var DG = null;              // the run below: { id, label, from, last, floor, se
 var dunCells = null, dunPlat = [];   // the floor's cells as they are now, the platforms up (true) or down (dunP and DUN_X0: before get())
 const dunInside = () => !!(DG && DG.inside);
 const dunParentOn = () => !(parentCfg && parentCfg.dungeons_on === false);   // the grown-up's Dungeons switch (On to start)
-const dunTeamsOn = () => !!worldId && playTogether !== false;                // team dungeons follow Playing together (SPEC-090, SPEC-088)
+const dunTeamsOn = () => !!worldId && playTogether !== 'off';                // team dungeons follow Playing together (SPEC-090, SPEC-088)
 function dunLog(kind, detail = '') {
   if (DUN.records) logEvent(kind, detail);
   else { evSeen.push(kind + (detail === '' ? '' : ' ' + detail)); if (evSeen.length > 300) evSeen.shift(); }
@@ -18857,7 +18940,7 @@ function dunPlatAt(lx, lz) { const rm = dunP && dunP.rooms.find(r => r.kind === 
 const dunSetCell = (lx, ly, lz, v) => { if (dunCells && lx >= 0 && lx < DUN_WS && ly >= 0 && ly < DUN_HY && lz >= 0 && lz < dunP.DZ) dunCells[(lz * DUN_HY + ly) * DUN_WS + lx] = v; };
 // ---- Humstones in the world ----
 const humObjs = new Map();   // humstone number -> { hum: true, i, d, x, y, z, group }
-let humT = 0, dunGoal = null, dunGoalId = '', dunHintT = 0;
+let dunTeamT = 0, humT = 0, dunGoal = null, dunGoalId = '', dunHintT = 0;
 function humModel(door) {
   const b = shapeBin().at(0, 0, 0, 0);
   if (door) { b.box(1.4, 2.2, 0.4, 0x4a4f5c, 0, 1.1, 0); b.box(1.0, 1.7, 0.42, 0x2b3550, 0, 0.95, 0); }
@@ -18880,7 +18963,8 @@ function dunNearestStone(id) {
 }
 const dunKnown = () => DUNGEONS.filter((d, i) => i < DUN.count && (i < 3 || dunHero.found.includes(d.id))).map(d => d.id);
 function updateHumstones(dt) {
-  dunStonesStep(1);   // the humstones' plan, one cave cell a frame until it is finished (about 80 frames once per world)
+  dunStonesStep(1);
+  if (tradePanel && tradePanel.hum && DUNGEONS[tradePanel.hum.d].min > 1) { dunTeamT -= dt; if (dunTeamT <= 0) { dunTeamT = 0.5; dunTeamTick(); } }   // the humstones' plan, one cave cell a frame until it is finished (about 80 frames once per world)
   humT -= dt;
   if (humT > 0) return;
   humT = 0.5;
@@ -18981,13 +19065,13 @@ const dunStartBand = setting => Math.min(dunBandOpen(dunLevelOf(dunHero.xp).lvl)
 function dunRowInfo(q) {
   const band = dunStartBand(), from = DUN.bandFloors[band], sh = dunHero.shuf[q.id] || 0;
   const rf = dunRunFloors(seed, q.id, q.label === 'sp' ? q.from : dunToday(), from, q.mins, 'bold', sh);
-  return { band, from, floors: rf.floors, est: dunAboutMin(rf.est), sh, reward: dunRewardGems(q.label, band, sh) };
+  return { band, from, floors: rf.floors, est: dunAboutMin(rf.est), sh, reward: dunPoints(q.label, band, sh) };
 }
 const dunDoneKey = q => q.id + ':' + q.label;
 function dunQuestsHtml() {
   const L = dunDailyNow(), mk = q => {
     const D = dunById(q.id), I = dunRowInfo(q), done = dunHero.done[dunDoneKey(q)], entered = dunHero.entered.includes(q.id), key = dunDoneKey(q);
-    const sub = `${esc(DUN_BAND_NAMES[I.band])} · ${fillText(DUN_TEXT.floors, { n: I.floors })} · ${fillText(DUN_TEXT.about, { m: I.est })} · ${fillText(DUN_TEXT.gems, { n: I.reward })}` +
+    const sub = `${esc(DUN_BAND_NAMES[I.band])} · ${fillText(DUN_TEXT.floors, { n: I.floors })} · ${fillText(DUN_TEXT.about, { m: I.est })} · ${fillText(DUN_TEXT.points, { n: I.reward })}` +
       (I.sh ? ' · ' + (I.sh === 1 ? DUN_TEXT.shuffled1 : fillText(DUN_TEXT.shuffled, { n: I.sh })) : '') + (q.label === 'sp' && !done ? ' · ' + (DUN.specialDays - 1 - (dunDayNum(dunToday()) - dunDayNum(q.from)) === 1 ? DUN_TEXT.staysDay : DUN.specialDays - 1 - (dunDayNum(dunToday()) - dunDayNum(q.from)) > 1 ? fillText(DUN_TEXT.staysDays, { n: DUN.specialDays - 1 - (dunDayNum(dunToday()) - dunDayNum(q.from)) }) : '') : '');
     if (dunConfirm === key) return `<div class="qrow"><div class="qn">${esc(fillText(DUN_TEXT.shuffleAsk, { p: dunNextDrop(I.sh) }))}</div><button data-qyes="${key}">${DUN_TEXT.yes}</button><button data-qno="1">${DUN_TEXT.no}</button></div>`;
     const btns = done ? `<span class="qok">&#10003; ${esc(fillText(DUN_TEXT.took, { m: done.min }))}</span><button data-qgo="${key}">${DUN_TEXT.replay}</button>`
@@ -19000,8 +19084,9 @@ function dunQuestsHtml() {
   const nDone = L.three.filter(q => dunHero.done[dunDoneKey(q)]).length + (dunHero.special && dunHero.special.done ? 1 : 0);
   const team = L.team && dunTeamsOn() ? `<div class="qh">${DUN_TEXT.team}</div><div class="qrow"><div class="qn"><b>${esc(dunTitle(dunById(L.team.id)))}</b><div class="qs">${dunById(L.team.id).min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2}</div></div><button data-qgo="${dunDoneKey(L.team)}">${DUN_TEXT.go}</button></div>` : '';
   return `<div class="qh">${DUN_TEXT.today3}</div>` + L.three.map(mk).join('') + `<div class="qh">${DUN_TEXT.special}</div>` + mk(L.special) + team + errHtml +
-    `<div class="qs" style="margin-top:8px">${fillText(DUN_TEXT.found, { n: dunKnown().length, of: Math.min(DUN.count, DUNGEONS.length) })}${dunHero.lastHint ? '<br>' + esc(fillText(DUN_TEXT.lastHint, { line: dunHero.lastHint })) : ''}</div>` +
-    (DUN.glow ? `<div class="qs">${dunHero.glow ? esc(DUN_TEXT.glowDone) : fillText(DUN_TEXT.glowLine, { n: nDone })}</div>` : '');
+    `<div class="qs" style="margin-top:8px">${fillText(DUN_TEXT.pointsTotal, { n: dunHero.points })} · ${fillText(DUN_TEXT.found, { n: dunKnown().length, of: Math.min(DUN.count, DUNGEONS.length) })}${dunHero.lastHint ? '<br>' + esc(fillText(DUN_TEXT.lastHint, { line: dunHero.lastHint })) : ''}</div>` +
+    (DUN.glow ? `<div class="qs">${dunHero.glow ? esc(DUN_TEXT.glowDone) : fillText(DUN_TEXT.glowLine, { n: nDone })}</div>` : '') +
+    (DUN_PTS.lbOn === 1 ? `<button data-qboard="day" style="display:block;width:100%;margin-top:8px">${DUN_TEXT.boards}</button>` : '');
 }
 function dunQuestFind(key) { const L = dunDailyNow(); return [...L.three, L.special, L.team].find(q => q && dunDoneKey(q) === key) || null; }
 function drawQuests() { const el = document.getElementById('questList'); if (el && logTab === 'quests') el.innerHTML = dunQuestsHtml(); }
@@ -19029,6 +19114,7 @@ function dunQuestClick(e) {
     toggleLog(false); say(DUN_TEXT.arrowSet, 2500);
     return;
   }
+  if (b.dataset.qboard) { toggleLog(false); dunBoards(b.dataset.qboard); return; }
   if (b.dataset.qshow) {
     const [kind, key] = [b.dataset.qshow.slice(0, 1), b.dataset.qshow.slice(2)];
     if (kind === 'k') { const r = keeperReqs.find(x => x.key === key), o = r && postObjs.get(r.post); if (o) postGoal = { x: o.x, z: o.z }; }
@@ -19052,6 +19138,9 @@ function openHumstone(o, force = false) {
     const [k, v] = b.dataset.hum.split(':');
     if (k === 'set') { if (!dunAllowed(v, parentCfg)) { say(DUN_TEXT.locked, 2000); return; } P.pick = v; sfx('tap'); dunLog('dungeon_setting_picked', v); return renderHumstone(); }
     if (k === 'from') { P.from = +v; sfx('tap'); return renderHumstone(); }
+    if (k === 'tready') { dunTeamReady = !dunTeamReady; sfx('tap'); if (dunTeamReady) dunLog('team_door', 'waited ' + (dunTeamAtStone(P.hum.d, P.hum).length + 1)); return renderHumstone(); }
+    if (k === 'tshuf') { dunTeamYes = (dunHero.shuf[D.id] || 0) + 1; sfx('tap'); return renderHumstone(); }
+    if (k === 'tyes') { dunTeamYes = v === '1' ? Math.max(dunTeamYes, (dunHero.shuf[D.id] || 0) + 1) : 0; sfx('tap'); return renderHumstone(); }
     if (k === 'go') { const q = v === 'run' ? P.q : null; closeTrade(); dunHero.pick = P.pick; dunStart(D.id, q, q ? null : P.from, P.pick, o); }
   });
   document.body.appendChild(el); paused = true;
@@ -19066,7 +19155,8 @@ function renderHumstone() {
   const head = `<div class="qbox"><div class="thead"><div class="qtext">${esc(fillText(DUN_TEXT.humTitle, { name: D.name }))}</div></div><div class="qlvl">${esc(D.line)}</div>`;
   let body = '';
   if (!dunParentOn()) body = `<div class="qmsg">${DUN_TEXT.resting}</div>`;
-  else if (D.min > 1 && (!dunTeamsOn() || others.size + 1 < D.min)) body = `<div class="qmsg">${DUN_TEXT.waitFriend}</div>`;
+  else if (D.min > 1 && !dunTeamsOn()) body = `<div class="qmsg">${DUN_TEXT.waitFriend}</div>`;
+  else if (D.min > 1) body = left <= 0 ? `<div class="qmsg">${DUN_TEXT.restingNight}</div>` : dunTeamCard(P, D);
   else if (left <= 0) body = `<div class="qmsg">${DUN_TEXT.restingNight}</div>`;
   else {
     const rests = Object.keys(dunHero.rest).includes(D.id) ? Array.from({ length: Math.floor(dunHero.rest[D.id] / DUN.rest) }, (_, i) => (i + 1) * DUN.rest).filter(f => dunBandOf(f) <= band) : [];
@@ -19083,21 +19173,22 @@ function renderHumstone() {
 }
 // ---- Going down and coming back up ----
 let dunScene = null, dunLight = null, dunAmb = null, dunGroup = null, dunTaps = [], dunRoomNow = -1, dunHud = null, dunHudKey = '', dunPrevBg = null;
-function dunStart(id, q, from, setting, stone) {
+function dunStart(id, q, from, setting, stone, team = 0) {
   if (DG || !dunParentOn()) return;
   dunDayCheck();
   if (dunHero.tries >= DUN.tries) { say(DUN_TEXT.restingNight, 2500); return; }
   const band = dunStartBand(setting), lvl = dunLevelOf(dunHero.xp).lvl;
   let first, last;
-  if (q) { const I = dunRowInfo(q); first = I.from; last = first + I.floors - 1; }
+  if (team) { first = 1; last = dunRunFloors(seed, id, dunToday(), 1, DUN.mixTeam, 'bold', dunHero.shuf[id] || 0).floors; }   // a team run: the same floors on every hero's device
+  else if (q) { const I = dunRowInfo(q); first = I.from; last = first + I.floors - 1; }
   else { first = from || DUN.bandFloors[band]; last = Math.max(first, Math.min(dunBandLast(Math.min(dunBandOpen(lvl), dunSettingBand(setting))), first + 49)); }
   dunHero.tries++;
   if (!dunHero.entered.includes(id)) dunHero.entered.push(id);
   const replay = q && dunHero.done[dunDoneKey(q)] ? (dunHero.replay[id] = (dunHero.replay[id] || 0) + 1) : 0;
   DG = { id, q, label: q ? q.label : null, day: q && q.label === 'sp' ? q.from : dunToday(), from: first, last, floor: first, setting, max: dunHearts(setting), hearts: dunHearts(setting), bag: {}, secs: 0, est: 0,
-    subjects: {}, cleared: 0, xp: 0, puzzles: 0, deepest: first, stone: { x: stone.x, y: stone.y, z: stone.z }, back: [px, py, pz], replay, shuffle: q ? dunHero.shuf[id] || 0 : 0, hurtT: 0, prev: '' };
+    subjects: {}, cleared: 0, xp: 0, puzzles: 0, deepest: first, stone: { x: stone.x, y: stone.y, z: stone.z }, back: [px, py, pz], replay, shuffle: q || team ? dunHero.shuf[id] || 0 : 0, team, hurtT: 0, prev: '' };
   dunLog('tries_used', String(dunHero.tries));
-  dunLog('dungeon_entered', id + ' ' + DUN_BAND_NAMES[dunBandOf(first)] + ' ' + setting + ' solo');
+  dunLog('dungeon_entered', id + ' ' + DUN_BAND_NAMES[dunBandOf(first)] + ' ' + setting + ' ' + (team ? 'team ' + team : 'solo'));
   dunPendingQ = null; dunGoal = null;
   saveGame();
   dunLoadFloor(first, true);
@@ -19111,7 +19202,7 @@ function dunLoadFloor(floor, first) {
   const t0 = performance.now();
   setTimeout(() => {
     try {
-      const P = dunFloorPlan({ seed, dun: DG.id, day: DG.day, floor, shuffle: DG.shuffle, replay: DG.replay, setting: DG.setting, math: quizLevels.math.use, words: quizLevels.words.use, last: DG.last, prev: DG.prev });
+      const P = dunFloorPlan({ seed, dun: DG.id, day: DG.day, floor, shuffle: DG.shuffle, replay: DG.replay, setting: DG.setting, math: quizLevels.math.use, words: quizLevels.words.use, last: DG.last, prev: DG.prev, team: DG.team || 0, teamMath: DG.team ? 20 : 0 });
       for (const r of P.rejected) dunLog('room_rejected', r.kind + ' ' + r.depth + ' ' + r.reason);
       dunUseFloor(P);
       DG.floor = floor; DG.deepest = Math.max(DG.deepest, floor); DG.est += P.est;
@@ -19231,7 +19322,9 @@ function dunBuildProps() {
     if (pr.t === 'pad') { const g = new THREE.Group(); [['U', 0, 0.25], ['D', 0, -0.25], ['L', -0.3, 0], ['R', 0.3, 0]].forEach(([b, x, y]) => { const m = dunLabel({ U: '↑', D: '↓', L: '←', R: '→' }[b], 0.26, 0.26, '#3b6fd8', '#ffffff'); m.position.set(x, y, 0); dunTap(m, { t: 'pad', b, rm }); g.add(m); }); g.rotation.y = Math.PI; dunPut(g, pr.x, pr.z, 1.45); }
     if (pr.t === 'riddleboard') { const l = dunLabel(dunWrap(p.clue, 22), 3.6, 1.3); dunPut(l, pr.x, pr.z - 0.02, 2.1); l.rotation.y = Math.PI; dunTap(l, { t: 'read', text: p.clue }); }
     if (pr.t === 'thing') { const g = dunThing(p.things[pr.i]); dunPut(g, pr.x, pr.z, 1.0); dunTap(g, { t: 'thing', i: pr.i, rm }); if (p.labels) { const l = dunLabel(p.things[pr.i], 0.8, 0.3); dunPut(l, pr.x, pr.z - 0.52, 0.6); l.rotation.y = Math.PI; } }
-    if (pr.t === 'plaque') { const l = dunLabel(p.words, 3.6, 0.35 * p.words.length + 0.3); dunPut(l, pr.x, pr.z - 0.02, 2.2); l.rotation.y = Math.PI; dunTap(l, { t: 'read', text: p.words.join(' ') }); }
+    if (pr.t === 'switch') { const m = dunBox(1.2, 0.08, 1.2, 0xd9b45a, 0x6a4a10); dunPut(m, pr.x, pr.z, 0.04); (rm.sw = rm.sw || [])[pr.i] = m; }
+    if (pr.t === 'tplate') { const m = dunLabel(String(p.vals[pr.i]), 1, 1, '#d9b45a', '#2b2238'); m.rotation.x = -Math.PI / 2; dunPut(m, pr.x, pr.z, 0.05); (rm.tp = rm.tp || [])[pr.i] = m; }
+    if (pr.t === 'plaque') { const words = pr.words || p.words, l = dunLabel(words, 3.6, 0.35 * words.length + 0.3); dunPut(l, pr.x, pr.z - 0.02, 2.2); l.rotation.y = Math.PI; dunTap(l, { t: 'read', text: words.join(' ') }); }
     if (pr.t === 'lever') { const g = new THREE.Group(); const base = dunBox(0.5, 0.3, 0.3, 0x55575e); g.add(base); const h = dunBox(0.12, 0.8, 0.12, DUN_PZCOL[pr.col]); h.position.y = 0.45; h.rotation.x = -0.5; h.name = 'h'; g.add(h); dunPut(g, pr.x, pr.z, 0.15); dunTap(g, { t: 'lever', i: pr.i, rm }); (rm.levers = rm.levers || [])[pr.i] = g; }
     if (pr.t === 'scale') { const g = new THREE.Group(); g.add(dunBox(0.15, 1.4, 0.15, 0x8a6a3a)); const beam = dunBox(2.6, 0.1, 0.12, 0xb8862b); beam.position.y = 0.75; beam.name = 'beam'; g.add(beam); const L2 = dunLabel(p.left.join(' + '), 0.9, 0.45, '#ffe9a8', '#2b2238'); L2.position.set(-1.2, 0.35, -0.08); L2.rotation.y = Math.PI; g.add(L2); dunPut(g, pr.x, pr.z, 0.3); rm.scaleG = g; }
     if (pr.t === 'weight') { const m = dunLabel(String(p.shelf[pr.i]), 0.45, 0.45, '#5a5f6a', '#ffffff'); m.rotation.y = Math.PI; dunPut(m, pr.x, pr.z, 0.9); dunTap(m, { t: 'weight', i: pr.i, rm }); (rm.wts = rm.wts || [])[pr.i] = { m, home: m.position.clone() }; }
@@ -19392,6 +19485,7 @@ function dunTick(dt) {
     const rs = dunP.props.find(p => p.t === 'reststone');
     if (rs && Math.hypot(lx - rs.x - 0.5, lz - rs.z - 0.5) < 2.5) { DG.restT = (DG.restT || 0) + dt; if (DG.restT > DUN.refill && DG.hearts < DG.max) { DG.restT = 0; DG.hearts++; dunHudKey = ''; } if (!DG.restSaid) { DG.restSaid = true; say(DUN_TEXT.rest, 2500); } }
   } else if (rm && rm.secret && dunP.secret && !dunP.secret.solved) dunPushTick({ secret: true, ...dunP.secret, kind: 'statues', p: dunP.secret.p, st: dunP.secret.st || (dunP.secret.st = JSON.parse(JSON.stringify(dunP.secret.p.st))), rm2: dunP.secret }, dt);
+  if (DG.team) { dunTeamRooms(); dunTeamDraw(); }
   dunMonsters(dt);
   DG.hurtT = Math.max(0, DG.hurtT - dt);
   dunHudT -= dt; if (dunHudT <= 0) { dunHudT = 0.25; dunHudDraw(); }
@@ -19480,15 +19574,17 @@ function dunTapChest() {
 }
 function dunEnding() {
   const mins = Math.max(1, Math.round(DG.secs / 60)), est = DG.q ? dunRowInfo(DG.q).est : Math.round(DG.est / 60);
-  let reward = 0;
-  if (DG.q) {
-    const key = dunDoneKey(DG.q), first = !dunHero.done[key];
-    if (first) { reward = dunRewardGems(DG.q.label, dunBandOf(DG.from), DG.shuffle); grantOnce('dun:' + badgeState.hero + ':' + DG.day + ':' + key, reward, 'dungeon:' + DG.id); }
-    dunHero.done[key] = { min: mins, label: DG.q.label };
-    if (DG.q.label === 'sp' && dunHero.special) dunHero.special.done = true;
-    dunGlowCheck();
-  }
-  dunExit('completed', { mins, est, reward });
+  // SPEC-089: dungeon points, base once a day for each run, a replay only adds up to its best speed bonus
+  const key = DG.q ? dunDoneKey(DG.q) : (DG.team ? 'team:' : 'dive:') + DG.id, prev = dunHero.done[key];
+  const base = Math.round(dunPoints(DG.q ? DG.q.label : 'dive', dunBandOf(DG.from), DG.shuffle, DG.cleared) * (DG.team ? DUN_PTS.team : 1)), bonus = dunSpeedBonus(DG.secs / 60, est);
+  const P = dunRunPoints(prev, base, bonus);
+  if (dunHero.pday !== dunToday()) { dunHero.pday = dunToday(); dunHero.ptoday = 0; }
+  dunHero.points += P.add; dunHero.ptoday += P.add;
+  if (P.add) dunLog('points_earned', P.add + ' ' + (prev ? 'replay' : 'run'));
+  dunHero.done[key] = { min: prev ? Math.min(prev.min, mins) : mins, label: DG.q ? DG.q.label : 'dive', base: P.base, bonus: P.bonus, pts: (prev ? prev.pts || 0 : 0) + P.add };
+  if (DG.q) { if (DG.q.label === 'sp' && dunHero.special) dunHero.special.done = true; dunGlowCheck(); }
+  if (DUN_PTS.lbOn === 1 && dunBoardOn()) dunBoardSend({ d: DG.id, l: DG.q ? String(DG.q.label) : 'dive', b: dunBandOf(DG.from), s: DG.shuffle, f: DG.cleared, m: DG.secs / 60, e: est });
+  dunExit('completed', { mins, est, reward: P.add, bonus, replay: !!prev });
 }
 function dunGlowCheck() {
   const L = dunDailyNow(), all = L.three.every(q => dunHero.done[dunDoneKey(q)]) && dunHero.special && dunHero.special.done;
@@ -19508,7 +19604,8 @@ function dunExit(how, sum = {}) {
     if (id === 'gem') gemChange(n, 'dungeon:' + R.id);
     else if (ITEMS[id]) { if (invTotal() + n <= invCap()) inv[id] = (inv[id] || 0) + n; else for (let k = 0; k < n; k++) putDrop(Math.floor(R.stone.x) + 1, Math.floor(R.stone.y), Math.floor(R.stone.z) + 1, id); }
   }
-  dunLog('run_ended', how + ' ' + R.cleared + ' ' + mins + ' ' + (R.label || 'dive'));
+  dunLog('run_ended', how + ' ' + R.cleared + ' ' + mins + ' ' + (R.label || (R.team ? 'team' : 'dive')));
+  if (R.team) { dunLog('team_run_ended', how + ' ' + R.team); if (how === 'completed') dunHero.teamRuns = (dunHero.teamRuns || 0) + 1; for (const f of others.values()) if (f.g.parent !== scene) scene.add(f.g); }
   dunLogAdd(dunHero, dunToday(), { runs: 1, deepest: R.deepest, minutes: mins, subjects: R.subjects });
   if (dunScene) { scene.add(avatar); scene.add(camera); if (dunGroup) { dunScene.remove(dunGroup); dunGroup = null; } }
   dunSecretG = null;
@@ -19525,7 +19622,7 @@ function dunExit(how, sum = {}) {
   else if (how === 'completed') {
     const subj = Object.entries(R.subjects).map(([k, n]) => (PZ_SUBJECT[k] || k) + ' ' + n).join(', ') || '0';
     dunCard(DUN_TEXT.endLine, [fillText(DUN_TEXT.summary, { f: R.cleared }), DUN_TEXT.puzzlesBy + ': ' + subj, DUN_TEXT.bagTitle + ': ' + items, fillText(DUN_TEXT.xp, { n: R.xp }),
-      (sum.mins > sum.est ? fillText(DUN_TEXT.tookLonger, { m: sum.mins }) : fillText(DUN_TEXT.tookShorter, { m: sum.mins })), sum.reward ? fillText(DUN_TEXT.reward, { r: fillText(DUN_TEXT.gems, { n: sum.reward }) }) : '']);
+      (sum.mins > sum.est ? fillText(DUN_TEXT.tookLonger, { m: sum.mins }) : fillText(DUN_TEXT.tookShorter, { m: sum.mins })), fillText(DUN_TEXT.reward, { r: fillText(DUN_TEXT.points, { n: sum.reward }) }), sum.bonus ? fillText(DUN_TEXT.speed, { p: sum.bonus }) : '']);
     sfx('gem');
   } else if (how === 'sealed') dunCard(DUN_TEXT.sealed, [DUN_TEXT.bagTitle + ': ' + items]);
   else if (how === 'left') say(DUN_TEXT.bagTitle + ': ' + items, 2500);
@@ -19630,14 +19727,105 @@ function dunLeaveAsk() {
 function dunHudDraw() {
   if (!DG || !dunHud) return;
   const rm = dunP && dunP.rooms[dunRoomNow], puzzle = rm && rm.p && !rm.solved, mins = Math.floor(DG.secs / 60), plan = DG.q ? dunRowInfo(DG.q).est : 0;
-  const key = [DG.hearts, DG.max, mins, dunRoomNow, puzzle, rm && rm.hinted, Object.values(DG.bag).reduce((a, b) => a + b, 0), DG.floor].join('|');
+  const key = [DG.hearts, DG.max, mins, dunRoomNow, puzzle, rm && rm.hinted, Object.values(DG.bag).reduce((a, b) => a + b, 0), DG.floor, DG.alone].join('|');
   if (key === dunHudKey) return;
   dunHudKey = key;
   dunHud.innerHTML = `<div class="hearts">${'&#10084;'.repeat(DG.hearts)}<span class="off">${'&#10084;'.repeat(Math.max(0, DG.max - DG.hearts))}</span></div>` +
     `<div class="clock">${esc(plan ? fillText(DUN_TEXT.clock, { m: mins, p: plan }) : fillText(DUN_TEXT.clockS, { m: mins }))} · ${esc(fillText(DUN_TEXT.loadFloor, { n: DG.floor }))}</div>` +
-    (puzzle ? `<div class="goal">${esc(pzKind(rm.kind).goal)}</div>` : '') +
+    (puzzle ? `<div class="goal">${esc(DG.team && DG.alone && pzKind(rm.kind).play === 'team' ? DUN_TEXT.roomWaits : pzKind(rm.kind).goal)}</div>` : '') +
     `<div class="btns"><button data-dh="bag">${DUN_TEXT.bagBtn}</button>` + (puzzle ? `<button data-dh="undo">${DUN_TEXT.undo}</button><button data-dh="reset">${DUN_TEXT.reset}</button>` + (rm.hinted ? `<button data-dh="hint" class="glow">${DUN_TEXT.hint}</button>` : '') : '') +
     `<button data-dh="leave">${DUN_TEXT.leave}</button></div>`;
+}
+// ---- The leaderboards (SPEC-089): off until the owner's lb_on is 1 (after Nick's privacy review, migration 0046) ----
+// The game-made user name and points only, top 100, nothing to tap. A child is on a list only after their grown-up turned it on.
+const dunBoardOn = () => !!(parentCfg && parentCfg.leaderboard_on === true) && cloudSignedIn();
+async function dunBoardSend(r) {
+  if (!tradeGame || !tradeGame.id) return;
+  await tradeRpc('dungeon_run_add', { p_game: tradeGame.id, p_secret: tradeGame.secret, p_dungeon: r.d, p_label: r.l, p_band: r.b, p_shuffles: r.s, p_floors: r.f, p_minutes: Math.round(r.m * 10) / 10, p_est: Math.max(1, r.e) });
+}
+async function dunBoards(period) {
+  if (DUN_PTS.lbOn !== 1 || tradePanel || anyPanelOpen()) return;
+  const el = document.createElement('div'); el.id = 'tradePanel'; tradePanel = { boards: period, el };
+  el.addEventListener('click', e => { if (e.target.closest('.qnot')) return closeTrade(); const t = e.target.closest('[data-board]'); if (t) { closeTrade(); dunBoards(t.dataset.board); } });
+  document.body.appendChild(el); paused = true;
+  dunLogOnce('leaderboard_opened', period);
+  const tabs = ['day', 'week', 'month'].map(p => `<button class="tbuy${p === period ? '' : ' off'}" data-board="${p}">${DUN_TEXT[p === 'day' ? 'today' : p]}</button>`).join(' ');
+  el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${DUN_TEXT.boards}</div></div><div>${tabs}</div><div class="qmsg">...</div><div class="qrow"><button class="qnot">${DUN_TEXT.ok}</button></div></div>`;
+  const top = await tradeRpc('dungeon_board_top', { p_period: period }), mine = dunBoardOn() && tradeGame ? await tradeRpc('dungeon_board_mine', { p_game: tradeGame.id, p_secret: tradeGame.secret, p_period: period }) : null;
+  if (!tradePanel || tradePanel.el !== el) return;
+  const rows = top && !top.error && Array.isArray(top.data) ? top.data : null;
+  el.querySelector('.qmsg').innerHTML = !rows ? esc(DUN_TEXT.boardsOff) : (rows.length ? rows.map(r => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${Number(r.place)}. ${esc(r.name)}</span><b>${Number(r.points)}</b></div>`).join('') : esc(DUN_TEXT.noRows)) +
+    `<div style="margin-top:8px;font-weight:800">${dunBoardOn() ? (mine && Number.isFinite(mine.data) ? esc(fillText(DUN_TEXT.yourPlace, { n: mine.data })) : '') : esc(DUN_TEXT.notOn)}</div>`;
+}
+// ---- Team dungeons (SPEC-088, 0.6.165): only friends already in the same shared world, no matchmaking, no text ----
+// While a hero has a team humstone's card open, or is below in a team run, presence carries `dt`: [dungeon number, ready (0
+// or 1), floor (0 at the stone), the shuffle number they said Yes to, their grown-up's ceiling (0 Gentle, 1 Bold, 2 Daring)].
+// In a team run the hero's place is sent as it is in the box, so friends in the same run see each other below. Every device
+// works out the run, its rooms and the team rooms itself from the seed, the dungeon, the day, the floor and where the heroes
+// stand. Each hero's tries, hearts, bag, points and Delving stay their own; each opens their own chest.
+let dunTeamReady = false, dunTeamYes = 0;
+function dunTeamMeta() {
+  const P = tradePanel && tradePanel.hum ? tradePanel : null, d = DG && DG.team ? DUNGEONS.findIndex(x => x.id === DG.id) : P && DUNGEONS[P.hum.d].min > 1 ? P.hum.d : -1;
+  if (d < 0) return undefined;
+  return [d, dunTeamReady ? 1 : 0, DG && DG.team ? DG.floor : 0, dunTeamYes, DUN_LEVELS.indexOf(dunCeiling(parentCfg))];
+}
+// Friends at this team humstone with its card open (a friend below in a run is not "at the stone")
+function dunTeamAtStone(d, o) {
+  const out = [];
+  for (const [k, f] of others) { const t = f.m && Array.isArray(f.m.dt) ? f.m.dt : null; if (t && t[0] === d && !t[2] && Math.hypot(f.x - o.x, f.z - o.z) < 8 && !f.hidden) out.push({ k, name: f.name, ready: !!t[1], yes: t[3] | 0, ceil: Math.max(0, Math.min(2, t[4] | 0)) }); }
+  return out.slice(0, 3);   // up to 4 heroes
+}
+function dunTeamCard(P, D) {
+  const d = P.hum.d, list = dunTeamAtStone(d, P.hum), n = list.length + 1;
+  if (n < D.min) return `<div class="qmsg">${DUN_TEXT.waitFriend}</div><div class="qlvl">${esc(D.min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2)}</div>`;
+  const sh = dunHero.shuf[D.id] || 0, asked = dunTeamYes > sh || list.some(f => f.yes > sh);
+  const rows = [{ name: playerName, ready: dunTeamReady, me: true }, ...list].map(f => `<div class="trow"><span style="flex:1">${esc(f.name)}${f.me ? ' (you)' : ''}</span><b>${f.ready ? '&#10003; ' + DUN_TEXT.ready : '...'}</b></div>`).join('');
+  return rows + (asked ? `<div class="qmsg">${esc(fillText(DUN_TEXT.shuffleAsk, { p: dunNextDrop(sh) }))}</div><div class="qrow"><button class="tbuy" data-hum="tyes:1">${DUN_TEXT.yes}</button><button class="tbuy off" data-hum="tyes:0">${DUN_TEXT.no}</button></div>`
+      : `<button class="tbuy off" data-hum="tshuf:1" style="display:block;width:100%;margin-top:6px" aria-label="Shuffle">&#10227; ${DUN_TEXT.teamShuffle}</button>`) +
+    `<button class="tbuy${dunTeamReady ? ' off' : ''}" data-hum="tready:1" style="display:block;width:100%;margin-top:8px">${dunTeamReady ? DUN_TEXT.notReady : DUN_TEXT.ready}</button>` +
+    `<div class="qlvl">${esc(fillText(DUN_TEXT.teamSetting, { s: DUN_TEXT[DUN_LEVELS[Math.min(DUN_LEVELS.indexOf(dunCeiling(parentCfg)), ...list.map(f => f.ceil))]] }))}</div>`;
+}
+// Checked twice a second while a team card is open: the shuffle when every hero said Yes, the start when every hero is ready
+function dunTeamTick() {
+  const P = tradePanel && tradePanel.hum ? tradePanel : null;
+  if (!P || DUNGEONS[P.hum.d].min <= 1) { dunTeamReady = false; dunTeamYes = 0; return; }
+  const D = DUNGEONS[P.hum.d], list = dunTeamAtStone(P.hum.d, P.hum), sh = dunHero.shuf[D.id] || 0;
+  if (dunTeamYes > sh && list.length + 1 >= D.min && list.every(f => f.yes === dunTeamYes)) { dunHero.shuf[D.id] = dunTeamYes; dunLog('quest_refreshed', D.id + ' ' + dunTeamYes); saveGame(); }
+  if (dunTeamReady && list.length + 1 >= D.min && list.every(f => f.ready) && dunHero.tries < DUN.tries) {
+    const setting = DUN_LEVELS[Math.min(DUN_LEVELS.indexOf(dunCeiling(parentCfg)), ...list.map(f => f.ceil))], n = list.length + 1;
+    dunLog('team_door', 'opened ' + n);
+    closeTrade(); dunTeamReady = false;
+    dunStart(D.id, null, 1, setting, P.hum, n);
+    return;
+  }
+  renderHumstone();
+}
+// Where the heroes of this team run stand now (this hero and the friends below on the same floor), in box cells
+function dunTeamHeroes() {
+  const out = [[Math.floor(px - DUN_X0), Math.floor(pz - DUN_Z0)]], d = DUNGEONS.findIndex(x => x.id === DG.id);
+  for (const f of others.values()) { const t = f.m && Array.isArray(f.m.dt) ? f.m.dt : null; if (t && t[0] === d && t[2] === DG.floor) out.push([Math.floor(f.x - DUN_X0), Math.floor(f.z - DUN_Z0)]); }
+  return out;
+}
+// Friends below on this floor are drawn in the Underhum; everyone else stays in the world
+function dunTeamDraw() {
+  const d = DG && DG.team ? DUNGEONS.findIndex(x => x.id === DG.id) : -1;
+  for (const f of others.values()) {
+    const t = f.m && Array.isArray(f.m.dt) ? f.m.dt : null, below = d >= 0 && t && t[0] === d && t[2] === DG.floor;
+    const want = below ? dunScene : scene;
+    if (f.g.parent !== want) want.add(f.g);
+  }
+}
+// The team rooms: worked out every frame from where the heroes stand (no message needed for a switch or a plate)
+function dunTeamRooms() {
+  if (!DG || !DG.team || !dunP) return;
+  const H2 = dunTeamHeroes();
+  DG.alone = H2.length < dunById(DG.id).min;
+  for (const rm of dunP.rooms) {
+    if (rm.solved || !rm.p || pzKind(rm.kind).play !== 'team') continue;
+    if (rm.kind === 'switches') { const sw = dunP.props.filter(q => q.t === 'switch' && q.z >= rm.z0 && q.z <= rm.z1); rm.st = { on: sw.map(q => H2.some(([x, z]) => x === q.x && z === q.z)) }; (rm.sw || []).forEach((m, i) => m.material.emissive.setHex(rm.st.on[i] ? 0xffd54a : 0x6a4a10)); }
+    if (rm.kind === 'plates') { const tp = dunP.props.filter(q => q.t === 'tplate' && q.z >= rm.z0 && q.z <= rm.z1); rm.st = { on: tp.map(q => H2.some(([x, z]) => x === q.x && z === q.z)) }; }
+    if (pzKind(rm.kind).done(rm.p, rm.st)) dunSolved(rm);
+  }
 }
 // ---- Saved with the game ----
 // A game closed while below comes back at the humstone with the dungeon bag (as if the hero walked out)
@@ -19657,6 +19845,7 @@ const dunSavePos = () => DG ? [DG.stone.x + 1.5, humTop(Math.floor(DG.stone.x + 
 const DUN_PARENT_TEXT = { title: 'Dungeons', ask: 'How intense can dungeons be?', on: 'Dungeons',
   gentle: 'Gentle (about 6+): bright and friendly, cute monsters, nothing scary. Toe-deep and Knee-deep only.', bold: 'Bold (about 10+): dimmer caves, spookier sounds, cartoon rattlers. Down to Over-my-head.',
   daring: 'Daring (about 16+): the darkest caves, fog, the toughest monsters. Tense but no jump scares. Every band.', team: 'Team dungeons follow Playing together.',
+  lb: 'Leaderboards', lbLine: 'Off until you turn it on. On: your child\'s game-made user name and dungeon points can show on the daily, weekly and monthly lists to all players. Nothing on the lists can be tapped. Off removes them at once.',
   activity: 'Dungeons, last 90 days', runs: 'Runs: {n}', deepest: 'Deepest floor: {n}', time: 'Time in dungeons: {n} min', puzzles: 'Puzzles solved: {list}', none: 'No dungeon runs yet.' };
 function dunActivityHtml() {
   const t = dunLogTotals(dunHero, dunToday());
@@ -21655,8 +21844,12 @@ window.gameTest = {
     card: () => tradePanel && tradePanel.el.innerHTML, closeCard: () => closeTrade(), hud: () => dunHud ? (dunHudKey = '', dunHudDraw(), dunHud.innerHTML) : '',
     openStone: id => { dunStones(); const d = DUNGEONS.findIndex(x => x.id === id), s = dunNearestStone(id); if (!s) return false; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; humT = 0; updateHumstones(0); const o = [...humObjs.values()].find(x => x.d === d); if (o) openHumstone(o, true); return !!(o && tradePanel); },
     humShown: id => { dunStones(); humT = 0; updateHumstones(0); const d = DUNGEONS.findIndex(x => x.id === id); const o = [...humObjs.values()].find(x => x.d === d); return o ? o.group.visible : null; },
-    activity: () => dunActivityHtml(), day: () => dunToday(), newDay: d => dunNewDay(dunHero, d), glow: () => !!(avatarGlow && avatarGlow.visible), goal: () => dunGoal, events: () => evSeen.filter(e => /^(quests_|quest_|daily_all|dungeon_|floor_|run_|tries_|hint_|puzzle_|room_|secret_|bag_)/.test(e)),
+    activity: () => dunActivityHtml(), day: () => dunToday(), newDay: d => dunNewDay(dunHero, d), glow: () => !!(avatarGlow && avatarGlow.visible), goal: () => dunGoal, events: () => evSeen.filter(e => /^(quests_|quest_|daily_all|dungeon_|floor_|run_|tries_|hint_|puzzle_|room_|secret_|bag_|team_|points_|leaderboard_)/.test(e)),
     setStone: () => DG && DG.stone, ceiling: () => dunCeiling(parentCfg),
+    friend: (key, meta) => { let o = others.get(key); if (!o) { o = makeOther(key, meta); others.set(key, o); } Object.assign(o, { name: safeName(meta.name), m: meta, x: meta.x, y: meta.y, z: meta.z }); return true; },
+    friendAt: (key, lx, lz, dt) => { const o = others.get(key); o.x = DUN_X0 + lx + 0.5; o.z = DUN_Z0 + lz + 0.5; o.y = dunWY(0.01); o.m = { ...o.m, dt }; },
+    teamTick: () => { dunTeamT = 0; dunTeamTick(); }, team: () => DG && DG.team, meta: () => JSON.parse(JSON.stringify(myMeta())), friendParent: key => { const o = others.get(key); return o && o.g.parent === dunScene ? 'below' : 'world'; },
+    teamProps: () => dunP && dunP.props.filter(p => p.t === 'switch' || p.t === 'tplate').map(p => ({ t: p.t, i: p.i, x: p.x, z: p.z })),
   },
   // 3D heroes (0.6.161, SPEC-078): this child's hero (ready, shown, the move now, its look) and the other heroes drawn in 3D
   hero3Eyes: () => { const st = hero3EyesHolder && hero3Of_.get(hero3EyesHolder); return { ready: !!(st && st.ready), shown: !!(hero3EyesHolder && hero3EyesHolder.visible), box: handView.visible, now: st ? st.now : '' }; },

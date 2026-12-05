@@ -1040,10 +1040,6 @@ const MARKET = [
   ['dun_run_min', 'dungeons', 3, 1, 20, false, 'Daily runs: fewest floors'],
   ['dun_run_max', 'dungeons', 10, 1, 40, false, 'Daily runs: most floors (the special quest: 2 more)'],
   ['dun_time_pct', 'dungeons', 170, 20, 500, false, "Time labels: our guess of a room's time, in % (correct it from real times in Insights, record run_ended)"],
-  ['dun_gems_10', 'dungeons', 10, 0, 10000, false, 'Reward of the about-10-minute run (gems, Toe-deep; deeper bands pay more)'],
-  ['dun_gems_30', 'dungeons', 25, 0, 10000, false, 'Reward of the about-30-minute run (gems)'],
-  ['dun_gems_60', 'dungeons', 50, 0, 10000, false, 'Reward of the about-1-hour run (gems)'],
-  ['dun_gems_sp', 'dungeons', 80, 0, 10000, false, 'Reward of the special quest (gems)'],
   ['dun_look_mine', 'dungeons', 1, 0, 10, false, 'Look pieces: old mine (weight)'],
   ['dun_look_halls', 'dungeons', 1, 0, 10, false, 'Look pieces: stone halls (weight)'],
   ['dun_look_runes', 'dungeons', 1, 0, 10, false, 'Look pieces: rune floors (weight)'],
@@ -1079,13 +1075,39 @@ const MARKET = [
   ['pz_ms', 'puzzles', 200, 20, 2000, false, 'Solver: about this many milliseconds (moves decide, so every phone agrees)'],
   ['pz_misses', 'puzzles', 3, 1, 10, false, 'Solver: misses before a room is made one step easier'],
   ['pz_secret', 'puzzles', 10, 0, 100, false, 'Chance of a secret side room on a floor (%)'],
+  // 0.6.164 (SPEC-089), owner only
+  ['pts_base', 'points', 10, 1, 10000, false, 'Dungeon points: base points of a run'],
+  ['pts_band_1', 'points', 1, 0, 100, true, 'Points: times for Toe-deep'],
+  ['pts_band_2', 'points', 1.5, 0, 100, true, 'Points: times for Knee-deep'],
+  ['pts_band_3', 'points', 2.5, 0, 100, true, 'Points: times for Chin-deep'],
+  ['pts_band_4', 'points', 4, 0, 100, true, 'Points: times for Over-my-head'],
+  ['pts_band_5', 'points', 6, 0, 100, true, 'Points: times for Bottomless'],
+  ['pts_10', 'points', 1, 0, 100, true, 'Points: times for the about-10-minute run'],
+  ['pts_30', 'points', 2.5, 0, 100, true, 'Points: times for the about-30-minute run'],
+  ['pts_60', 'points', 5, 0, 100, true, 'Points: times for the about-1-hour run'],
+  ['pts_sp', 'points', 8, 0, 100, true, 'Points: times for the special quest'],
+  ['pts_speed_1', 'points', 10, 1, 99, false, 'Speed bonus step 1 (% faster, % more points)'],
+  ['pts_speed_2', 'points', 25, 1, 99, false, 'Speed bonus step 2 (%)'],
+  ['pts_speed_3', 'points', 50, 1, 99, false, 'Speed bonus step 3 (%, the most)'],
+  ['lb_on', 'points', 0, 0, 1, false, 'Leaderboards on (1) or off (0). Off until your privacy review; a child appears only after a grown-up turns it on'],
+  ['lb_top', 'points', 100, 10, 500, false, 'Leaderboards: how many places shown'],
+  // 0.6.165 (SPEC-088), owner only
+  ['pz_switches_on', 'puzzles', 1, 0, 1, false, 'Two switches far apart (team): on (1) or off (0)'],
+  ['pz_switches_w', 'puzzles', 10, 0, 100, false, 'Two switches far apart: how often (weight)'],
+  ['pz_plates_on', 'puzzles', 1, 0, 1, false, 'Weight plates (team): on (1) or off (0)'],
+  ['pz_plates_w', 'puzzles', 10, 0, 100, false, 'Weight plates: how often (weight)'],
+  ['pts_team', 'points', 1.5, 1, 10, true, 'Points: times for a team run'],
+  ['badge_team_1', 'badges', 1, 1, 1000, false, 'Team diver 1: team dungeons finished'],
+  ['badge_team_2', 'badges', 5, 1, 1000, false, 'Team diver 2'],
+  ['badge_team_3', 'badges', 15, 1, 1000, false, 'Team diver 3'],
+  ['badge_team_4', 'badges', 40, 1, 1000, false, 'Team diver 4'],
   ['badge_note_1', 'badges', 1, 1, 1000, false, 'Note-finder 1: secret rooms cracked'],
   ['badge_note_2', 'badges', 3, 1, 1000, false, 'Note-finder 2: secret rooms cracked'],
   ['badge_note_3', 'badges', 10, 1, 1000, false, 'Note-finder 3: secret rooms cracked'],
   ['badge_note_4', 'badges', 25, 1, 1000, false, 'Note-finder 4: secret rooms cracked'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};

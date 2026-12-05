@@ -225,7 +225,8 @@
         "Why is my reward smaller? You shuffled the rooms. Each shuffle lowers the reward, and it is back to full at midnight, Toronto time.",
         "Why don't I see the team dungeon? Team dungeons are only in a shared world with friends, and only when a grown-up allows Playing together.",
         "What is the Golden glow? Finish the three runs and the special quest, and your hero glows gold until midnight. It can't be bought.",
-        "Is there a timer? No countdown. A time label says about how long a run takes, and the clock below only counts up: slower never loses anything."
+        "Is there a timer? No countdown. A time label says about how long a run takes, and the clock below only counts up: slower never loses anything.",
+        "What are dungeon points for? Finishing runs: more for deeper and longer runs, and a bonus for beating the time guess. They can't be bought or turned into gems. Leaderboards come later, only with a grown-up's yes, showing the game-made user name and points only."
       ]
     },
     {
@@ -267,6 +268,19 @@
         "Are the puzzles always different? Yes, every room is built fresh each day from the world, and friends in the same world get the same rooms.",
         "What if a puzzle can't be solved? The game solves every room itself before showing it. Rooms it cannot check in time only appear behind optional secret doors.",
         "Does it follow the school curriculum? The puzzles are built around the Grade 1 to 8 maths strands, but this is not an official curriculum product."
+      ]
+    },
+    {
+      "id": "team-dungeons",
+      "section": "grownups",
+      "title": "Who can my child dive with?",
+      "path": "/help/team-dungeons/",
+      "changed": "4 December 2026",
+      "text": [
+        "Only friends already in the same shared world, joined with its code. There is no matchmaking and never a stranger; nobody can type or chat.",
+        "Why can't my child see team dungeons? Playing together is off, or your child is not in a shared world.",
+        "Can friends take my child's treasure? No. Everyone has their own chest, hearts, dungeon bag and points.",
+        "How scary is a team run? The team goes in at the gentlest Gentle, Bold or Daring choice of all the heroes' grown-ups."
       ]
     }
   ]

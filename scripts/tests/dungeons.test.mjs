@@ -18,7 +18,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html'), admin = read('build/admin.html'), events = read('docs/EVENTS.md'), guide = read('www/how-to-play.html');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ initWorld, DUN, DUNGEONS, DUN_TEXT, PUZZLE_KINDS, pzRoom, pzKind, dunFloorPlan, dunFloorWalkable, dunStones, dunStonesStep, dunDaily, dunRunFloors, dunShuffleLeft,
-  dunLevelOf, dunBandOpen, dunBandOf, dunHearts, dunCeiling, dunAllowed, dunSettingBand, dunRewardGems, dunHeroFrom, dunHeroNew, dunNewDay, dunLogAdd, dunLogTotals, dunDayOf, dunWay,
+  dunLevelOf, dunBandOpen, dunBandOf, dunHearts, dunCeiling, dunAllowed, dunSettingBand, dunPoints, dunSpeedBonus, dunRunPoints, DUN_PTS, dunHeroFrom, dunHeroNew, dunNewDay, dunLogAdd, dunLogTotals, dunDayOf, dunWay,
   setDunSettings, dunCellAt, DC, DUN_FL, DUN_W, groundY })`;
 function device() {
   const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
@@ -41,7 +41,7 @@ test('the two marked blocks are there, and the rules draw nothing, send nothing 
 // ---- SPEC-085 ----
 test('SPEC-085 done when 4: shuffling the same dungeon five times leaves 85, 68, 51, 36, 25 of 100; a sixth still 25', () => {
   eq([1, 2, 3, 4, 5, 6].map(A.dunShuffleLeft), [85, 68, 51, 36, 25, 25]);
-  assert.ok(A.dunRewardGems(10, 0, 2) < A.dunRewardGems(10, 0, 0), 'a shuffled run pays less');
+  assert.ok(A.dunPoints(10, 0, 2) < A.dunPoints(10, 0, 0), 'a shuffled run gives fewer points');
 });
 test('SPEC-085 done when 2 and 3: the daily list comes from the seed and the day, the same on two devices: today\'s 3 (10, 30, 60 min), the special quest and the team pick', () => {
   const day = '2026-12-05', a = A.dunDaily(SEED, day, [], null), b = B.dunDaily(SEED, day, [], null);
@@ -191,7 +191,7 @@ test('SPEC-087 done when 5 and 6: "too long to check" rooms appear only behind t
   assert.match(game, /notes: \{ name: 'Note-finder'/);
 });
 test('SPEC-087: every kind is tagged with its school subject, solo or team, an estimate, a goal; generic puzzle types only', () => {
-  eq(A.PUZZLE_KINDS.map(k => k.no), [1, 2, 9, 10, 11, 12, 15, 16, 18, 20]);
+  eq(A.PUZZLE_KINDS.map(k => k.no), [1, 2, 9, 10, 11, 12, 15, 16, 18, 20, 38, 40]);
   for (const K of A.PUZZLE_KINDS) { assert.ok(K.subject && ['solo', 'team'].includes(K.play) && K.est > 0 && K.goal, K.id); for (const f of ['make', 'solve', 'act', 'done', 'hint']) assert.equal(typeof K[f], 'function', K.id + ' ' + f); }
   for (const k of A.PUZZLE_KINDS) for (const s of ['on', 'w']) assert.ok(admin.includes("['pz_" + k.id + '_' + s + "', 'puzzles'"), k.id + ' ' + s);
 });
@@ -202,7 +202,7 @@ test('SPEC-090 done when 1 and 2: the parent\'s setting is a ceiling (Bold until
   eq(['gentle', 'bold', 'daring'].map(s => A.dunAllowed(s, { dungeon_max: 'gentle' })), [true, false, false]);
   eq(['gentle', 'bold', 'daring'].map(s => A.dunAllowed(s, null)), [true, true, false]);
   eq(['gentle', 'bold', 'daring'].map(A.dunSettingBand), [1, 3, 4], 'Gentle to Knee-deep, Bold to Over-my-head, Daring every band');
-  assert.doesNotMatch(block.slice(block.indexOf('function dunRewardGems'), block.indexOf('// ---- Puzzle rooms')), /setting/);
+  assert.doesNotMatch(block.slice(block.indexOf('function dunPoints'), block.indexOf('// ---- Puzzle rooms')), /setting/);
   assert.match(worldBlock, /A grown-up can open this|DUN_TEXT\.locked/);
   assert.ok(!/years old|your age|how old/i.test(JSON.stringify(A.DUN_TEXT)), 'a child is never asked their age');
 });
@@ -223,9 +223,61 @@ test('EPIC-8: the guide, the help centre and the release notes show the feature'
   assert.match(guide, /Quests and dungeons/);
   const help = JSON.parse(read('www/data/help.json'));
   for (const t of ['What is the Quests tab?', 'What happens if I\'m defeated in a dungeon?', 'How scary are the dungeons?', 'What do the puzzles teach?']) assert.ok(help.articles.some(a => a.title === t), t);
-  assert.match(game, /v: '0\.6\.163'/);
+  assert.match(game, /v: '0\.6\.163'/); assert.match(game, /v: '0\.6\.164'/); assert.match(game, /v: '0\.6\.165'/);
 });
 // The hint line's direction: north is -z, as on the map
 test('SPEC-086: a hint names the way to a humstone in plain words', () => {
   assert.equal(A.dunWay(0, 0, 0, -10), 'north'); assert.equal(A.dunWay(0, 0, 10, 0), 'east'); assert.equal(A.dunWay(0, 0, -10, 10), 'south-west');
+});
+
+// ---- SPEC-089 (0.6.164) ----
+test('SPEC-089 done when 1: points for finishing, more for deeper bands and longer runs, fewer after a shuffle', () => {
+  assert.ok(A.dunPoints(30, 0, 0) > A.dunPoints(10, 0, 0) && A.dunPoints(60, 0, 0) > A.dunPoints(30, 0, 0) && A.dunPoints('sp', 0, 0) > A.dunPoints(60, 0, 0));
+  assert.ok(A.dunPoints(10, 2, 0) > A.dunPoints(10, 0, 0));
+  assert.equal(A.dunPoints(10, 0, 0), 10);
+  assert.ok(A.dunPoints(10, 0, 3) < A.dunPoints(10, 0, 0));
+});
+test('SPEC-089 done when 2: 25% faster than the guess adds 25%; slower adds nothing and loses nothing', () => {
+  eq([[30, 30], [27, 30], [22.5, 30], [15, 30], [5, 30], [45, 30]].map(([m, e]) => A.dunSpeedBonus(m, e)), [0, 10, 25, 50, 50, 0]);
+  eq(A.dunRunPoints(null, 100, 25), { add: 125, base: 100, bonus: 25 });
+  eq(A.dunRunPoints(null, 100, 0), { add: 100, base: 100, bonus: 0 });
+});
+test('SPEC-089 done when 3: a replay the same day adds only the difference up to the best bonus; a third at the same speed adds 0', () => {
+  const first = A.dunRunPoints(null, 100, 10), second = A.dunRunPoints(first, 100, 50), third = A.dunRunPoints(second, 100, 50), slower = A.dunRunPoints(second, 100, 0);
+  eq([first.add, second.add, third.add, slower.add], [110, 40, 0, 0]);
+});
+test('SPEC-089: points never become gems; the leaderboards stay off until the owner\'s privacy review; the owner\'s numbers', () => {
+  const end = worldBlock.slice(worldBlock.indexOf('function dunEnding'), worldBlock.indexOf('function dunGlowCheck'));
+  assert.doesNotMatch(end, /gemChange|grantOnce|addItem/);
+  assert.equal(A.DUN_PTS.lbOn, 0);
+  assert.match(game, /\['lb_on', 'points', 0, 0, 1\]/);
+  for (const k of ['pts_base', 'pts_band_1', 'pts_10', 'pts_sp', 'pts_speed_1', 'pts_speed_3', 'lb_top']) assert.ok(admin.includes("['" + k + "', 'points'"), k);
+  assert.ok(events.includes('`points_earned`'));
+});
+
+// ---- SPEC-088 (0.6.165) ----
+test('SPEC-088 done when 2 and 3: a team floor has a room that needs everyone; two devices build the same team floor; a third hero makes it harder', () => {
+  const o = { seed: SEED, dun: 'twofold', day: '2026-12-05', floor: 2, setting: 'bold', math: 30, words: 30, last: 6, team: 2 };
+  for (let f = 1; f <= 6; f++) {
+    const a = A.dunFloorPlan({ ...o, floor: f }), b = B.dunFloorPlan({ ...o, floor: f });
+    assert.ok(a.kinds.some(k => ['switches', 'plates'].includes(k)), 'floor ' + f + ': ' + a.kinds);
+    eq(a.kinds, b.kinds); eq([...a.cells], [...b.cells]);
+    assert.ok(A.dunFloorWalkable(a).ok, 'walkable ' + f);
+    const three = A.dunFloorPlan({ ...o, floor: f, team: 3 });
+    assert.ok(three.kinds.length > a.kinds.length || three.props.filter(p => p.t === 'monster').length > a.props.filter(p => p.t === 'monster').length, 'harder with a third hero');
+  }
+  const sw = A.pzRoom('switches', 's', { depth: 3, math: 5, words: 5, setting: 'bold', mods: {}, heroes: 2 }, []), K = A.pzKind('switches');
+  assert.ok(!K.done(sw, { on: [true, false] }) && K.done(sw, { on: [true, true] }), 'both switches at once');
+  const pl = A.pzRoom('plates', 'p', { depth: 3, math: 5, words: 5, setting: 'bold', mods: {}, heroes: 3 }, []), KP = A.pzKind('plates');
+  assert.equal(pl.n, 3); let st = pl.st; for (const a of pl.sol) st = KP.act(pl, st, a); assert.ok(KP.done(pl, st));
+  // solo dungeons never get a team room
+  for (let f = 1; f <= 20; f++) assert.ok(!A.dunFloorPlan({ ...o, dun: 'clinkety', team: 0, floor: f }).kinds.some(k => ['switches', 'plates'].includes(k)));
+});
+test('SPEC-088: only friends already in the same world, no text; team humstones follow Playing together; the two records; the Team diver badge', () => {
+  assert.match(worldBlock, /function dunTeamAtStone\(d, o\)/);
+  assert.doesNotMatch(worldBlock.slice(worldBlock.indexOf('// ---- Team dungeons'), worldBlock.indexOf('// ---- Saved with the game')), /sendSync|channel\.send|input|textarea/);
+  assert.match(worldBlock, /const dunTeamsOn = \(\) => !!worldId && playTogether !== 'off'/);
+  for (const k of ['team_door', 'team_run_ended']) assert.ok(events.includes('`' + k + '`') && worldBlock.includes("'" + k + "'"), k);
+  assert.ok(events.includes('`dt`'), 'the presence field');
+  assert.match(game, /teamdiver: \{ name: 'Team diver'/);
 });
