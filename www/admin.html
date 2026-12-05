@@ -1003,9 +1003,89 @@ const MARKET = [
   ['hero_far', 'heroes', 40, 8, 200, false, 'Blocks past which other heroes are drawn simpler'],
   ['hero_most', 'heroes', 8, 0, 30, false, 'Most other heroes drawn in 3D at once'],
   ['hero_turn', 'heroes', 12, 3, 60, false, 'Seconds for one turn of the hero picture'],
+  // 0.6.163 (EPIC-8): Quests (SPEC-085), Dungeons (SPEC-086) and Puzzle rooms (SPEC-087), owner only
+  ['q_drop1', 'quests', 15, 0, 90, false, 'Quests: the first shuffle takes this share of the reward (%)'],
+  ['q_step', 'quests', 5, 0, 50, false, 'Quests: each next shuffle takes this much more (% points)'],
+  ['q_floor', 'quests', 25, 0, 100, false, 'Quests: a shuffled reward never goes below this share (%)'],
+  ['q_reset_hour', 'quests', 0, 0, 23, false, 'Quests: the new list comes at this hour, Toronto time (0 is midnight)'],
+  ['q_special_days', 'quests', 3, 1, 7, false, 'Quests: days an unfinished special quest stays'],
+  ['q_mix_short', 'quests', 10, 3, 60, false, 'Quests: the first daily run (about minutes)'],
+  ['q_mix_mid', 'quests', 30, 5, 120, false, 'Quests: the second daily run (about minutes)'],
+  ['q_mix_long', 'quests', 60, 10, 240, false, 'Quests: the third daily run (about minutes)'],
+  ['q_mix_special', 'quests', 75, 30, 300, false, 'Quests: the special quest (about minutes, 60 or more)'],
+  ['q_mix_team', 'quests', 30, 5, 120, false, 'Quests: the team dungeon (about minutes)'],
+  ['q_glow', 'quests', 1, 0, 1, false, 'Quests: the Golden glow on (1) or off (0)'],
+  ['dun_count', 'dungeons', 10, 3, 10, false, 'Dungeons per world (the first six are solo, the last four team)'],
+  ['dun_stones', 'dungeons', 20, 10, 60, false, 'Humstones per world'],
+  ['dun_door', 'dungeons', 3, 0, 1000, false, 'Hidden doors: chance in 1,000 when digging a block at level 6 or below'],
+  ['dun_hearts_g', 'dungeons', 8, 1, 20, false, 'Hearts in Gentle'],
+  ['dun_hearts_b', 'dungeons', 6, 1, 20, false, 'Hearts in Bold'],
+  ['dun_hearts_d', 'dungeons', 4, 1, 20, false, 'Hearts in Daring'],
+  ['dun_refill', 'dungeons', 8, 1, 120, false, 'Seconds for one heart to come back at a rest stone'],
+  ['dun_tries', 'dungeons', 25, 1, 200, false, 'Tries a day across all dungeons'],
+  ['dun_rest', 'dungeons', 5, 2, 20, false, 'A rest stone every this many floors'],
+  ['dun_b2', 'dungeons', 11, 2, 1000, false, 'Knee-deep starts at floor'],
+  ['dun_b3', 'dungeons', 26, 3, 1000, false, 'Chin-deep starts at floor'],
+  ['dun_b4', 'dungeons', 51, 4, 1000, false, 'Over-my-head starts at floor'],
+  ['dun_b5', 'dungeons', 101, 5, 1000, false, 'Bottomless starts at floor'],
+  ['dun_l2', 'dungeons', 5, 1, 100, false, 'Knee-deep opens at Delving level'],
+  ['dun_l3', 'dungeons', 15, 1, 100, false, 'Chin-deep opens at Delving level'],
+  ['dun_l4', 'dungeons', 30, 1, 100, false, 'Over-my-head opens at Delving level'],
+  ['dun_l5', 'dungeons', 50, 1, 100, false, 'Bottomless opens at Delving level'],
+  ['dun_xp_base', 'dungeons', 60, 1, 10000, false, 'Delving: XP for level 2'],
+  ['dun_xp_growth', 'dungeons', 1.06, 1, 2, true, 'Delving: each level needs this many times more XP'],
+  ['dun_xp_floor', 'dungeons', 8, 0, 1000, false, 'Delving XP for a floor cleared (times the band, 1 to 5)'],
+  ['dun_xp_puzzle', 'dungeons', 12, 0, 1000, false, 'Delving XP for a puzzle solved'],
+  ['dun_xp_end', 'dungeons', 40, 0, 10000, false, 'Delving XP for reaching the chest'],
+  ['dun_run_min', 'dungeons', 3, 1, 20, false, 'Daily runs: fewest floors'],
+  ['dun_run_max', 'dungeons', 10, 1, 40, false, 'Daily runs: most floors (the special quest: 2 more)'],
+  ['dun_time_pct', 'dungeons', 170, 20, 500, false, "Time labels: our guess of a room's time, in % (correct it from real times in Insights, record run_ended)"],
+  ['dun_gems_10', 'dungeons', 10, 0, 10000, false, 'Reward of the about-10-minute run (gems, Toe-deep; deeper bands pay more)'],
+  ['dun_gems_30', 'dungeons', 25, 0, 10000, false, 'Reward of the about-30-minute run (gems)'],
+  ['dun_gems_60', 'dungeons', 50, 0, 10000, false, 'Reward of the about-1-hour run (gems)'],
+  ['dun_gems_sp', 'dungeons', 80, 0, 10000, false, 'Reward of the special quest (gems)'],
+  ['dun_look_mine', 'dungeons', 1, 0, 10, false, 'Look pieces: old mine (weight)'],
+  ['dun_look_halls', 'dungeons', 1, 0, 10, false, 'Look pieces: stone halls (weight)'],
+  ['dun_look_runes', 'dungeons', 1, 0, 10, false, 'Look pieces: rune floors (weight)'],
+  ['dun_look_crystal', 'dungeons', 1, 0, 10, false, 'Look pieces: crystal caverns (weight)'],
+  ['dun_look_float', 'dungeons', 1, 0, 10, false, 'Look pieces: floating rocks (weight, more with depth)'],
+  ['dun_look_lava', 'dungeons', 1, 0, 10, false, 'Look pieces: lava (weight, more with depth)'],
+  ['dun_hint', 'dungeons', 30, 0, 100, false, 'Chance a character gives a humstone hint when you talk to them (%)'],
+  ['dun_records', 'dungeons', 0, 0, 1, false, 'Dungeon records sent (1) or not (0). Set to 1 after your privacy review'],
+  ['pz_code_on', 'puzzles', 1, 0, 1, false, 'Hidden number code: on (1) or off (0)'],
+  ['pz_code_w', 'puzzles', 10, 0, 100, false, 'Hidden number code: how often (weight)'],
+  ['pz_arrow_on', 'puzzles', 1, 0, 1, false, 'Arrow lock: on (1) or off (0)'],
+  ['pz_arrow_w', 'puzzles', 10, 0, 100, false, 'Arrow lock: how often (weight)'],
+  ['pz_tiles_on', 'puzzles', 1, 0, 1, false, 'Safe-path tile floor: on (1) or off (0)'],
+  ['pz_tiles_w', 'puzzles', 10, 0, 100, false, 'Safe-path tile floor: how often (weight)'],
+  ['pz_statues_on', 'puzzles', 1, 0, 1, false, 'Statues onto plates: on (1) or off (0)'],
+  ['pz_statues_w', 'puzzles', 8, 0, 100, false, 'Statues onto plates: how often (weight)'],
+  ['pz_riddle_on', 'puzzles', 1, 0, 1, false, 'Riddle door: on (1) or off (0)'],
+  ['pz_riddle_w', 'puzzles', 8, 0, 100, false, 'Riddle door: how often (weight)'],
+  ['pz_levers_on', 'puzzles', 1, 0, 1, false, 'Lever order: on (1) or off (0)'],
+  ['pz_levers_w', 'puzzles', 10, 0, 100, false, 'Lever order: how often (weight)'],
+  ['pz_mirrors_on', 'puzzles', 1, 0, 1, false, 'Mirrors and light beams: on (1) or off (0)'],
+  ['pz_mirrors_w', 'puzzles', 8, 0, 100, false, 'Mirrors and light beams: how often (weight)'],
+  ['pz_runes_on', 'puzzles', 1, 0, 1, false, 'Rune board: on (1) or off (0)'],
+  ['pz_runes_w', 'puzzles', 10, 0, 100, false, 'Rune board: how often (weight)'],
+  ['pz_scale_on', 'puzzles', 1, 0, 1, false, 'Balance scale: on (1) or off (0)'],
+  ['pz_scale_w', 'puzzles', 10, 0, 100, false, 'Balance scale: how often (weight)'],
+  ['pz_lava_on', 'puzzles', 1, 0, 1, false, 'Platforms over lava: on (1) or off (0)'],
+  ['pz_lava_w', 'puzzles', 6, 0, 100, false, 'Platforms over lava: how often (weight)'],
+  ['pz_mod_base', 'puzzles', 5, 0, 100, false, 'Modifiers (dark, mirrored, a moving hazard, fewer hints): chance on any room (%)'],
+  ['pz_mod_step', 'puzzles', 2, 0, 50, false, 'Modifiers: more for every 10 floors down (% points)'],
+  ['pz_hint', 'puzzles', 180, 30, 1800, false, 'Seconds stuck before a gentle hint glows'],
+  ['pz_moves', 'puzzles', 50000, 1000, 500000, false, 'Solver: most moves before a room counts as too long to check'],
+  ['pz_ms', 'puzzles', 200, 20, 2000, false, 'Solver: about this many milliseconds (moves decide, so every phone agrees)'],
+  ['pz_misses', 'puzzles', 3, 1, 10, false, 'Solver: misses before a room is made one step easier'],
+  ['pz_secret', 'puzzles', 10, 0, 100, false, 'Chance of a secret side room on a floor (%)'],
+  ['badge_note_1', 'badges', 1, 1, 1000, false, 'Note-finder 1: secret rooms cracked'],
+  ['badge_note_2', 'badges', 3, 1, 1000, false, 'Note-finder 2: secret rooms cracked'],
+  ['badge_note_3', 'badges', 10, 1, 1000, false, 'Note-finder 3: secret rooms cracked'],
+  ['badge_note_4', 'badges', 25, 1, 1000, false, 'Note-finder 4: secret rooms cracked'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -1215,7 +1295,7 @@ document.addEventListener('click', async e => {
 // Everything comes from the grown-up's own cloud save (its gem ledger: 90 days kept) and their own rows in
 // parent_settings and parent_requests (migration 0026). Nothing new is recorded about the child.
 const SKY_TOPUPS_ON = false;   // ticket packs and gem top-ups (SPEC-073): off until the purchase flow (X2) exists and the parent purchase consent rules are decided; nothing is shown or sold until then
-const PARENT_DEFAULTS = { day_limit: 0, month_limit: 0, ask_all: false, big_trade_on: true, big_trade_amount: 200, trading_on: true, email_reports: 'off', email_requests: false, email_limits: false, setup_seen: false, own_names: false, neutral_avatars: false, sky_on: true, sky_gems: true };
+const PARENT_DEFAULTS = { day_limit: 0, month_limit: 0, ask_all: false, big_trade_on: true, big_trade_amount: 200, trading_on: true, email_reports: 'off', email_requests: false, email_limits: false, setup_seen: false, own_names: false, neutral_avatars: false, sky_on: true, sky_gems: true, dungeons_on: true, dungeon_max: 'bold' };
 const SPEND = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade']);
 const PART_WORDS = { quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging', pickup: 'Picked up', selling: 'Sold to a merchant', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing',
   supporter_chest: 'Supporter chest', store_grant: 'Gift', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', trade: 'Trade', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', start: 'Gems the game had already', earlier: 'Earlier changes', admin_fix: 'Fixed by the game' };
@@ -1260,6 +1340,14 @@ async function loadActivity() {
   parentState = { uid, email: session.user.email || '', save, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [], games: Array.isArray(tags && tags.data) ? tags.data : [], sup: sup && !sup.error ? sup.data : null };
   renderActivity();
 }
+// Dungeons (0.6.163, SPEC-090): runs, the deepest floor, time and puzzles by school subject for the last 90 days, from the
+// cloud save's dungeon log (dg.log: one line per Toronto day). Counts only.
+const DUN_SUBJECTS = { Number: 'Number', Algebra: 'Algebra', Spatial: 'Spatial sense', Data: 'Data', Money: 'Financial literacy', Logic: 'Logic', Words: 'Words', Timing: 'Timing', Team: 'Teamwork' };
+function dunWebHtml(P) {
+  const log = P.save && P.save.dg && Array.isArray(P.save.dg.log) ? P.save.dg.log : [], cut = Date.now() - 90 * 864e5, t = { runs: 0, deepest: 0, minutes: 0, subj: {} };
+  for (const e of log) { if (!Array.isArray(e) || Date.parse(e[0] + 'T12:00:00Z') < cut) continue; t.runs += e[1] || 0; t.deepest = Math.max(t.deepest, e[2] || 0); t.minutes += e[3] || 0; for (const [k, v] of Object.entries(e[4] || {})) t.subj[k] = (t.subj[k] || 0) + v; }
+  return `<div class="card" style="margin-top:10px" id="dunWeb"><b>Dungeons (last 90 days)</b><div class="muted">` + (t.runs ? `Runs: ${t.runs} · Deepest floor: ${t.deepest} · Time in dungeons: ${t.minutes} min<br>Puzzles solved: ${Object.entries(t.subj).map(([k, v]) => esc(DUN_SUBJECTS[k] || k) + ' ' + v).join(', ') || '0'}` : 'No dungeon runs yet.') + '</div></div>';
+}
 function renderActivity() {
   const P = parentState;
   if (!P) return;
@@ -1292,6 +1380,7 @@ function renderActivity() {
       (rows.length > actShown ? '<button class="secondary" data-amore="1">Show more</button>' : '') +
       `<div class="muted">This is the game last saved to the cloud (${new Date((P.save.at || Date.now())).toLocaleString()}).</div>`;
   }
+  h += dunWebHtml(P);   // 0.6.163 (SPEC-090): dungeon counts from the cloud save, last 90 days
   $('activityBody').innerHTML = supHoldNote(P) + h;   // SPEC-083: the note 30 days (and 7) before extra saves are deleted
   if ($('emailBody')) $('emailBody').innerHTML = P.ready ? portalRows(['email_reports', 'email_requests'], P.settings) + '<div class="muted" style="margin-top:6px">Emails go only to your verified sign-in address' + (P.email ? ' (' + esc(P.email) + ')' : '') + ', from reports@send.dreneric.com. Every email has an unsubscribe link.</div>' : '';
 }
@@ -1335,6 +1424,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /neutral_avatars/.test(error.message || '')) { late = true; delete row.neutral_avatars; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
   let skyLate = false;   // 0.6.140: until migration 0033 is applied the database has no sky_on or sky_gems; the rest is still saved
   if (error && /sky_on|sky_gems/.test(error.message || '')) { skyLate = true; delete row.sky_on; delete row.sky_gems; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
+  if (error && /dungeons_on|dungeon_max/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
   if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
   const wasOn = P.settings.own_names;
   P.settings = { ...PARENT_DEFAULTS, ...data[0] };
@@ -1396,6 +1486,8 @@ const WEB_CTL = {
   calm: S => psSel('calm', offOn, S.calm ?? PORTAL_DEFAULTS.calm, 'Calm motion', true),
   neutral_avatars: S => psSel('neutral_avatars', offOn, S.neutral_avatars, 'Neutral avatars', true),
   sky_on: S => psSel('sky_on', onOff, S.sky_on, 'Sky travel', true),
+  dungeon_max: S => psSel('dungeon_max', [['gentle', 'Gentle (about 6+)'], ['bold', 'Bold (about 10+)'], ['daring', 'Daring (about 16+)']], S.dungeon_max || 'bold', 'How intense can dungeons be?', true),   // 0.6.163 (SPEC-090)
+  dungeons_on: S => psSel('dungeons_on', onOff, S.dungeons_on !== false, 'Dungeons', true),
   email_reports: S => psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email me a report', true),
   email_requests: S => psSel('email_requests', offOn, S.email_requests, 'Email me when a request is waiting', true),
   money_budget: () => moneyCtl(), money_fewer: () => moneyFewerCtl(),   // 0.6.156 (SPEC-079)
@@ -1518,7 +1610,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
 const histVal = (k, v) => v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);

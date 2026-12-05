@@ -33,9 +33,10 @@ test('J2: a wrong value is never used; without the server the starting values ar
 });
 
 test('J2: every setting is applied in the game, read at the start and every 5 minutes', () => {
-  const apply = game.slice(game.indexOf('function applyMarket'), game.indexOf("const MARKET_KEY = 'kidsgame.marketSettings';"));
+  const apply = game.slice(game.indexOf('function applyMarket'), game.indexOf("const MARKET_KEY = 'kidsgame.marketSettings';"))
+    + game.slice(game.indexOf('function setDunSettings'), game.indexOf('// ---- Numbers from words'));   // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards
   for (const [k] of api.MARKET_SETTINGS) {
-    const used = apply.includes("v." + k) || apply.includes("v['" + k + "']") || /'dye_' \+ k|'pu_' \+ id|'tailor_' \+ k|'castle_on_' \+ p/.test(apply);
+    const used = apply.includes("v." + k) || apply.includes("v['" + k + "']") || apply.includes("n('" + k + "'") || (/^pz_[a-z]+_(on|w)$/.test(k) && apply.includes("n('pz_' + k.id + '_on'")) || (/^dun_look_/.test(k) && apply.includes("n('dun_look_' + k")) || (/^badge_note_/.test(k) && apply.includes("v['badge_note_' + i]")) || /'dye_' \+ k|'pu_' \+ id|'tailor_' \+ k|'castle_on_' \+ p/.test(apply);
     assert.ok(used, k);
   }
   assert.match(game, /setInterval\(loadMarket, 5 \* 60e3\);/);

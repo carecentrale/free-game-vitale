@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.162">
+<meta name="guide-version" content="0.6.163">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -41,7 +41,7 @@
 <nav class="side" aria-label="Parts of the guide">
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
-<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li></ol>
+<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li><li><a href="#dungeons">Quests and dungeons</a></li></ol>
 <h2>Places to go</h2><ol><li><a href="#sky">Sky travel</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
@@ -50,7 +50,7 @@
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.162</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.163</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -61,7 +61,7 @@
   scripts/tests/site-look.test.mjs fails otherwise. A new part goes in the group its spec names.
 Start here: start, vital, mirelo, controls
 Things you do: quickbar, dig, build, bagfull, powers, monsters, gear, magic, powerups, water, world, teleport, saving
-Collect and learn: gems, missions, quiz, badges, trees
+Collect and learn: gems, missions, quiz, badges, trees, dungeons
 Places to go: sky
 With others: friends, report, trading
 Settings and grown-ups: settings, grownups
@@ -70,7 +70,7 @@ Settings and grown-ups: settings, grownups
 <details class="jump"><summary>Jump to a part</summary><div>
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
-<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li></ol>
+<h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li><li><a href="#dungeons">Quests and dungeons</a></li></ol>
 <h2>Places to go</h2><ol><li><a href="#sky">Sky travel</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
@@ -506,7 +506,21 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="sky">23. Sky travel</h2>
+  <h2 id="dungeons">23. Quests and dungeons</h2>
+  <p>Tap the chat button, then <strong>Quests</strong>. Every day you get three dungeon runs (about 10 minutes, 30 minutes and 1 hour), one special quest and, with friends, one team dungeon. Tap <strong>Go</strong> and follow the arrow to a glowing humstone. Don't like the rooms? Tap <strong>&#10227;</strong> to shuffle them, but each shuffle gives a smaller reward. Finish the three runs and the special quest to glow gold until midnight. Your errands for the Market are here too, with <strong>Show me</strong>.</p>
+  <p>Glowing <strong>humstones</strong> lead down to the Underhum. You always know three of the ten; find the others by walking up to them, by a hint from a character you meet (Vital, Mirelo, Captain Gusterby, a keeper, the Blacksmith or Dunna), or sometimes by a hidden door when you dig deep. At a humstone, pick how bold you feel, <strong>Gentle</strong>, <strong>Bold</strong> or <strong>Daring</strong>, then step in. Daring is darker and tougher. If a choice has a lock, a grown-up decides.</p>
+  <p>Below, you have <strong>hearts</strong>: lava and monsters take them, and a deep pit takes them all. If they run out, the Underhum sings you back up to the humstone. Things you find go in your <strong>dungeon bag</strong>. Every five floors there's a <strong>rest stone</strong>: your hearts come back slowly, and you can <strong>seal your bag</strong> there to keep it safe and head home. You can walk out at any time with Walk out and keep your dungeon bag. Reach the bottom for a chest and a level in <strong>Delving</strong> (it is with your other powers). Deeper bands open at Delving 5, 15, 30 and 50: Toe-deep, Knee-deep, Chin-deep, Over-my-head and Bottomless. The clock below only counts up: slow is fine.</p>
+  <p>Every room is a puzzle. Look around for the clue: numbers on the walls, arrows, colours or a picture. The puzzles are hidden number codes, arrow locks, safe tiles to cross, statues to push onto plates, riddle doors, levers to pull in order, mirrors and light beams, rune boards, balance scales and stones over lava. Sums follow your own maths level. Wrong moves cost nothing, and <strong>Undo</strong> or <strong>Reset room</strong> is always there. Stuck for a while? A hint will glow. Some side doors hide rooms nobody has solved, not even Dunna Deepwick: crack one for the <strong>Note-finder</strong> badge.</p>
+  <ul>
+    <li>25 runs a day across all dungeons. After that the humstones rest until midnight (Toronto time).</li>
+    <li>Nothing in the dungeons can be bought: no shuffles, keys, chests or tries.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="sky">24. Sky travel</h2>
   <p>Look for the tall towers with a lantern on top: they are sky harbours, called Lanternmasts. Climb up by the stair that winds round the mast, or step into the <strong>gear lift</strong> beside it: it goes up and down by itself, no button. At the top, Captain Gusterby waits by the gangplank. You can earn sky tickets by helping at the harbour (bring Captain Gusterby 10 wood, 10 stone or 10 dirt, whichever you have), from some missions, and your first one is free. Find sky charts to add secret islands to your tour!</p>
   <p>When an airship ties up, its gangplank reaches the platform. <strong>Walk across it</strong>: your ticket is used the moment you step aboard, and you get a free umbrella if you don't have one. No ticket yet? The captain shows you how to earn one. If you miss an airship, the next one comes round.</p>
   <p>The airships are big enough to explore, with room for 20 heroes. Walk the <strong>top deck</strong> and lean on the rail. Take the stair down to the <strong>lower deck</strong>: a lounge with benches and big windows, and a map room with the tour on the wall (your secret islands shine gold). Further down is the <strong>belly</strong>: cargo, bunks, a tea room and the engine room. Captain Gusterby flies the airship at the wheel at the back: tap him and pick a question, like <em>Where are we going?</em> The strip at the top of the screen shows the airship's name and its stops.</p>
@@ -525,7 +539,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="friends">24. Playing with friends</h2>
+  <h2 id="friends">25. Playing with friends</h2>
   <p>The first time you play together, read the Playing together card: only play with friends and family you know, keep your world code for them, be kind, and tap Report if something looks wrong.</p>
   <p>If a grown-up has turned off playing together, the game says <em>A grown-up turned off playing together.</em> and you play in your own world.</p>
   <ol>
@@ -544,7 +558,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="report">25. Reporting and hiding</h2>
+  <h2 id="report">26. Reporting and hiding</h2>
   <p>If something looks wrong, rude or scary, you can tell us. Tap the flag on a fun fact, or open Settings in a shared world and tap Report. Choose what it is about and what is wrong. A grown-up will look at it. You can also hide a player: you will not see them for the rest of your visit. If something upset you, tell a grown-up you trust.</p>
   <ol>
     <li>In a shared world, open <em>Settings</em> and tap <em>Report something wrong</em>.</li>
@@ -558,7 +572,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="trading">26. Trading posts and the Keeper's chest</h2>
+  <h2 id="trading">27. Trading posts and the Keeper's chest</h2>
   <p>Trading posts stand beside most castle roads. A few are <strong>hidden huts</strong> out in the wild land. Each post has a keeper, a notice board and the <strong>Keeper's chest</strong>. Walk up and tap the keeper. Everything is in gems or swaps: no real money.</p>
   <ul>
     <li>The first time, the keeper gives you the <strong>Smart trader lesson</strong>: three short questions about fair trades. The answer you tap turns green with a tick when it is right, or orange with a hint; then tap Next question.</li>
@@ -577,7 +591,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="settings">27. Settings, sound and quitting</h2>
+  <h2 id="settings">28. Settings, sound and quitting</h2>
   <p>The <em>Settings</em> button is at the top right. In Settings you will find:</p>
   <ul>
     <li><strong>Me</strong>, at the top: your hero's picture, your name and your user name. <em>Change my hero</em> picks a new picture. <em>Change my name</em> rolls a new name, or builds one from two word pieces (tap a first piece and a last piece). If a grown-up has turned typed names on, <em>Type my own name</em> is there too: the name waits until your grown-up says yes.</li>
@@ -604,7 +618,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part grown">
-  <h2 id="grownups">28. For grown-ups: parental controls</h2>
+  <h2 id="grownups">29. For grown-ups: parental controls</h2>
   <p>This part is for parents and guardians.</p>
   <p class="card"><strong>Grown-ups: everything about the parent portal, the PIN, purchases and refunds is in <a href="/help/grown-ups/">Help, For grown-ups</a>.</strong> To tell us about a problem from the game, open Settings and tap <em>Get help</em>.</p>
   <h3>What is built in for every child</h3>
@@ -619,6 +633,13 @@ Settings and grown-ups: settings, grownups
     <li>Updates come from Google Play, and the game offers each new version when it opens (it needs the internet and uses data, often 20 to 40 MB). After a new version has waited about a month, it must be installed before playing. To get updates before the game asks, open the game's page in the Play Store app, tap the three dots and turn on Enable auto update. The game never opens the Play Store itself.</li>
     <li>Quiz friends ask easy maths questions and words to spell, made by the game itself with no internet. The game keeps a small <strong>quiz friends report</strong> with each saved game: how many questions were shown and how many were answered right, for maths and for words, and the dates of the first and last one. The quiz friends report also counts how many hints and swaps your child used. The questions and the answers themselves are never kept. You can turn quiz friends off in Settings.</li>
     <li><strong>Learning level.</strong> The game never asks your child's age. On Auto the questions follow how your child answers. To keep them in one range, choose a band of levels in the parent area; the ages beside each band are a rough guide. You can also set a level yourself or start the levels again there. The levels are saved with the game. If you have signed in and turned cloud save on, they are kept in your cloud save too.</li>
+  </ul>
+  <h3>Dungeons (0.6.163)</h3>
+  <ul>
+    <li><strong>How intense can dungeons be?</strong> In Limits and safety, Dungeons: Gentle (about 6+: bright and friendly, cute monsters, nothing scary), Bold (about 10+: dimmer caves, spookier sounds, cartoon skeletons called rattlers) or Daring (about 16+: the darkest caves, fog, the toughest monsters; tense but no jump scares). Bold until you choose. Your child picks at or below your choice at every humstone; the others show a lock. No setting ever shows blood or gore, and rewards never depend on the setting. You know your child best.</li>
+    <li><strong>Dungeons On or Off.</strong> Off: no humstone opens and the Quests tab shows only errands. Team dungeons follow Playing together. These controls are free.</li>
+    <li>Your child is only hurt inside dungeons, as hearts. Nothing in the world outside takes hearts.</li>
+    <li>Activity shows dungeon runs, the deepest floor, the time in dungeons and the puzzles solved by school subject for the last 90 days (counts only).</li>
   </ul>
   <h3>The parent area</h3>
   <p>The parent area is a panel inside the game. It opens only with a PIN that a grown-up chooses.</p>

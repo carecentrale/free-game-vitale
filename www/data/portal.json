@@ -11,7 +11,8 @@
     "limits": [
       { "id": "others", "name": "Playing with others" },
       { "id": "gems", "name": "Gems and spending" },
-      { "id": "shows", "name": "What the game shows" }
+      { "id": "shows", "name": "What the game shows" },
+      { "id": "dungeons", "name": "Dungeons" }
     ]
   },
   "home": ["together", "trading", "day_limit", "power_ups"],
@@ -46,6 +47,8 @@
     { "id": "calm", "part": "limits", "group": "shows", "name": "Calm motion", "line": "No swaying, falling leaves or effects.", "key": "calm" },
     { "id": "neutral_avatars", "part": "limits", "group": "shows", "name": "Neutral avatars", "line": "Also show avatars with a neutral body.", "key": "neutral_avatars" },
     { "id": "sky_on", "part": "limits", "group": "shows", "name": "Sky travel", "line": "The airships and sky harbours.", "key": "sky_on", "safe": [false, true] },
+    { "id": "dungeon_max", "part": "limits", "group": "dungeons", "name": "How intense can dungeons be?", "line": "Gentle (about 6+), Bold (about 10+) or Daring (about 16+). Your child picks at or below it at every humstone.", "key": "dungeon_max", "safe": ["gentle", "bold", "daring"] },
+    { "id": "dungeons_on", "part": "limits", "group": "dungeons", "name": "Dungeons", "line": "The humstones and the Underhum. Off: no humstone opens. Team dungeons follow Playing together.", "key": "dungeons_on", "safe": [false, true] },
 
     { "id": "levels", "part": "learning", "name": "Maths and Words levels", "line": "Keep the questions in one range, set a level, or start again.", "key": "learn" },
     { "id": "quiz_report", "part": "learning", "name": "Quiz friends report", "line": "Questions seen and answered right, for maths and for words." },

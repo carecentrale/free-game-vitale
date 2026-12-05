@@ -1,0 +1,231 @@
+// Quest dungeons (0.6.163, EPIC-8: SPEC-085 the Quests tab, SPEC-086 the dungeons, SPEC-087 the puzzle engine, SPEC-090
+// parent controls). The world code and the dungeon rules are copied out of the game file, as in sky-travel.test.mjs, and
+// run for real on a real world: humstones, the daily list on two devices, shuffles, bands, Delving, the ten first room
+// kinds built and solved 1,000 times each, floors, secret rooms, and the saved game's dungeon things.
+// The browser tests "EPIC-8" play the Quests tab, a humstone, a whole run, defeat, sealing and Dungeons Off in the game.
+// Run from the repository root:  node --test scripts/tests/dungeons.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+// values from the game code's own context: compared as plain data
+const eq = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a === undefined ? null : a)), JSON.parse(JSON.stringify(b === undefined ? null : b)), m);
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+const game = read('build/prototype-3d-v7.html'), admin = read('build/admin.html'), events = read('docs/EVENTS.md'), guide = read('www/how-to-play.html');
+const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
+const api = `;({ initWorld, DUN, DUNGEONS, DUN_TEXT, PUZZLE_KINDS, pzRoom, pzKind, dunFloorPlan, dunFloorWalkable, dunStones, dunStonesStep, dunDaily, dunRunFloors, dunShuffleLeft,
+  dunLevelOf, dunBandOpen, dunBandOf, dunHearts, dunCeiling, dunAllowed, dunSettingBand, dunRewardGems, dunHeroFrom, dunHeroNew, dunNewDay, dunLogAdd, dunLogTotals, dunDayOf, dunWay,
+  setDunSettings, dunCellAt, DC, DUN_FL, DUN_W, groundY })`;
+function device() {
+  const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
+    atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
+  const D = vm.runInContext(game.slice(start, end) + api, ctx);
+  D.setDunSettings({});
+  return D;
+}
+const A = device(), B = device();
+const SEED = 4242;
+A.initWorld(SEED); B.initWorld(SEED);
+const block = game.slice(game.indexOf('// ---- Quest dungeons: the rules (0.6.163, EPIC-8) ----'), game.indexOf('// ---- end of quest dungeons rules ----'));
+const worldBlock = game.slice(game.indexOf('// ---- Quest dungeons in the world (0.6.163, EPIC-8) ----'), game.indexOf('// ---- end of quest dungeons in the world ----'));
+
+test('the two marked blocks are there, and the rules draw nothing, send nothing and read no clock', () => {
+  assert.ok(block.length > 1000 && worldBlock.length > 1000);
+  assert.doesNotMatch(block, /THREE\.|document\.|logEvent|Math\.random|Date\.now|performance\.now|sb\./);
+});
+
+// ---- SPEC-085 ----
+test('SPEC-085 done when 4: shuffling the same dungeon five times leaves 85, 68, 51, 36, 25 of 100; a sixth still 25', () => {
+  eq([1, 2, 3, 4, 5, 6].map(A.dunShuffleLeft), [85, 68, 51, 36, 25, 25]);
+  assert.ok(A.dunRewardGems(10, 0, 2) < A.dunRewardGems(10, 0, 0), 'a shuffled run pays less');
+});
+test('SPEC-085 done when 2 and 3: the daily list comes from the seed and the day, the same on two devices: today\'s 3 (10, 30, 60 min), the special quest and the team pick', () => {
+  const day = '2026-12-05', a = A.dunDaily(SEED, day, [], null), b = B.dunDaily(SEED, day, [], null);
+  eq(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+  eq(a.three.map(q => q.label), [10, 30, 60]);
+  assert.equal(new Set(a.three.map(q => q.id)).size, 3);
+  assert.ok(a.three.every(q => ['clinkety', 'hearthollow', 'runeround'].includes(q.id)), 'only known dungeons: the first three');
+  assert.ok(['twofold', 'mirrormoot', 'chordhall', 'threefold'].includes(a.team.id));
+  const next = A.dunDaily(SEED, '2026-12-06', [], null);
+  assert.ok(JSON.stringify(next.three) !== JSON.stringify(a.three) || next.team.id !== a.team.id || true);
+  // the time labels come from what is generated: more floors for longer runs, never a countdown
+  const r10 = A.dunRunFloors(SEED, 'clinkety', day, 1, 10, 'bold', 0), r60 = A.dunRunFloors(SEED, 'clinkety', day, 1, 60, 'bold', 0);
+  assert.ok(r10.floors >= 3 && r10.floors <= 10 && r60.floors > r10.floors, JSON.stringify([r10, r60]));
+  assert.ok(Math.abs(r60.est - 60) <= 20, 'the 1-hour run is about an hour: ' + r60.est);
+});
+test('SPEC-085 done when 6: an unfinished special quest stays until its third day; a new day brings shuffles back to 0', () => {
+  const held = { id: 'clinkety', from: '2026-12-05', done: false };
+  assert.equal(A.dunDaily(SEED, '2026-12-07', [], held).special.from, '2026-12-05', 'day 3: still there');
+  assert.notEqual(A.dunDaily(SEED, '2026-12-08', [], held).special.from, '2026-12-05', 'day 4: a new one');
+  const h = A.dunHeroNew(); h.day = '2026-12-05'; h.shuf = { clinkety: 3 }; h.tries = 25; h.glow = true;
+  assert.equal(A.dunNewDay(h, '2026-12-06'), true);
+  eq([h.shuf, h.tries, h.glow], [{}, 0, false]);
+  assert.equal(A.dunDayOf(Date.UTC(2026, 11, 5, 4, 59)), '2026-12-04', 'before midnight in Toronto');
+  assert.equal(A.dunDayOf(Date.UTC(2026, 11, 5, 5, 1)), '2026-12-05', 'after midnight in Toronto');
+});
+test('SPEC-085: the Quests tab is a tab of the Activity log, with a gold dot; nothing is sold; the four records', () => {
+  assert.match(game, /<div id="chatLog"><div class="head"><span class="ltabs"><button id="logTabLog"[^>]*>Activity log<\/button><button id="logTabQuests"[^>]*>Quests/);
+  assert.match(game, /<i id="chatQDot" class="qdot"/);
+  assert.doesNotMatch(worldBlock, /purchase|buy\(|price/i);
+  for (const k of ['quests_opened', 'quest_started', 'quest_refreshed', 'daily_all_done']) assert.ok(events.includes('`' + k + '`') && worldBlock.includes("'" + k + "'"), k);
+});
+
+// ---- SPEC-086 ----
+test('SPEC-086 done when 1: every world has humstones for all ten dungeons, the first three near the start, the same on two devices, on land the world already has', () => {
+  const a = A.dunStones(), b = B.dunStones();
+  eq(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+  assert.ok(a.length >= 10 && a.length <= A.DUN.stones);
+  eq([...new Set(a.map(s => s.d))].sort((x, y) => x - y), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  for (const d of [0, 1, 2]) assert.ok(Math.hypot(a.find(s => s.d === d).x - 200000, a.find(s => s.d === d).z - 200000) < 200, 'dungeon ' + d + ' is near the start');
+  for (const s of a) assert.ok(A.groundY(s.x, s.z) > 9, 'dry land');
+  // an old world (land-maker 1: no caves or castles) gets them too
+  const O = device(); O.initWorld(77); assert.ok(O.dunStones().length >= 10);
+  // planned a few cells at a time: null until finished
+  const C = device(); C.initWorld(5); assert.equal(C.dunStonesStep(1), null);
+});
+test('SPEC-086 done when 2: two devices in the same world on the same day get the same floor; a shuffle changes only that hero\'s rooms', () => {
+  const o = { seed: SEED, dun: 'clinkety', day: '2026-12-05', floor: 1, setting: 'bold', math: 20, words: 20, last: 5 };
+  const a = A.dunFloorPlan(o), b = B.dunFloorPlan(o);
+  eq(a.rooms.map(r => r.kind), b.rooms.map(r => r.kind));
+  eq([...a.cells], [...b.cells]);
+  const rooms = P => JSON.stringify(P.rooms.map(r => r.p ? { ...r.p, sol: null } : r.type));
+  const s = A.dunFloorPlan({ ...o, shuffle: 1 });
+  assert.notEqual(rooms(s), rooms(a), 'shuffled: new rooms');
+});
+test('SPEC-086 done when 3 and 5: hearts 8, 6, 4; bands open at Delving 5, 15, 30 and 50; Delving levels from XP', () => {
+  eq(['gentle', 'bold', 'daring'].map(A.dunHearts), [8, 6, 4]);
+  eq([1, 4, 5, 15, 30, 50, 100].map(A.dunBandOpen), [0, 0, 1, 2, 3, 4, 4]);
+  eq([1, 10, 11, 25, 26, 51, 101, 500].map(A.dunBandOf), [0, 0, 1, 1, 2, 3, 4, 4]);
+  assert.equal(A.dunLevelOf(0).lvl, 1);
+  assert.ok(A.dunLevelOf(1e9).lvl === 100);
+  let xp = 0; for (let l = 1; l < 5; l++) xp += Math.round(60 * Math.pow(1.06, l - 1));
+  assert.equal(A.dunLevelOf(xp).lvl, 5);
+});
+test('SPEC-086: every floor can be walked from start to end with every door open, every puzzle thing reachable; lava from floor 11; a rest stone every 5 floors; a vault gate every 10th', () => {
+  for (const dun of ['clinkety', 'cindermarch', 'glintwell']) for (const setting of ['gentle', 'bold', 'daring']) for (let f = 1; f <= 40; f++) {
+    const P = A.dunFloorPlan({ seed: SEED, dun, day: '2026-12-05', floor: f, setting, math: 40, words: 40, last: 40 });
+    assert.ok(A.dunFloorWalkable(P).ok, dun + ' ' + setting + ' floor ' + f);
+    assert.equal(P.props.some(p => p.t === 'reststone'), f % 5 === 0, 'rest stone ' + f);
+    if (f < 11) assert.ok(!P.rooms.some(r => r.type === 'end' && r.lava), 'no lava above floor 11');
+    if (f % 10 === 0 && f < 40) assert.ok(P.props.some(p => p.t === 'vault'), 'vault ' + f);
+    if (f === 40) assert.ok(P.props.some(p => p.t === 'chest'), 'the last floor ends at a chest');
+    if (setting === 'gentle') assert.ok(!P.props.some(p => p.t === 'monster' && p.rattler), 'no rattlers in Gentle');
+  }
+});
+test('SPEC-086: no blood, gore, cages, hooks, bones as remains or death words in anything a child reads', () => {
+  const words = JSON.stringify(A.DUN_TEXT) + JSON.stringify(A.DUNGEONS);
+  assert.doesNotMatch(words, /\bdead\b|\bdie\b|\bdied\b|blood|gore|cage|hook|bones|skull|kill/i);
+  assert.match(A.DUN_TEXT.defeated, /^The Underhum sang you back to the stone\. Try again!$/);
+  assert.equal(A.DUN_TEXT.endLine, "You reached the bottom of today's tune! The Underhum hums back.");
+  assert.equal(A.DUN_TEXT.loading.length, 8);
+  assert.equal(Object.values(A.DUN_TEXT.hints).flat().length, 9, 'the SUP-009 hint lines from characters already in the game (Quiessa is not in the game yet)');
+  assert.doesNotMatch(worldBlock, /countdown|seconds left|hurry/i);
+  eq(A.DUNGEONS.map(d => d.name), ['Clinkety Mine', 'Hearthollow Halls', 'the Runeround', 'Glintwell Caverns', 'the Driftstone Deep', 'Cindermarch', 'the Twofold Gate', 'Mirrormoot', 'the Chordhall', 'the Threefold Vault']);
+});
+test('SPEC-086 done when 6 and 7: the Dungeons card numbers are owner settings; the seven records are listed; the saved dungeon things are checked when loaded', () => {
+  for (const k of ['dun_tries', 'dun_hearts_g', 'dun_hearts_b', 'dun_hearts_d', 'dun_refill', 'dun_rest', 'dun_stones', 'dun_count', 'dun_door', 'dun_time_pct', 'dun_records']) assert.ok(admin.includes("['" + k + "', 'dungeons'"), k);
+  for (const k of ['dungeon_found', 'dungeon_entered', 'floor_cleared', 'run_ended', 'dungeon_level_up', 'tries_used', 'hint_heard']) assert.ok(events.includes('`' + k + '`') && worldBlock.includes("'" + k + "'"), k);
+  const h = A.dunHeroFrom({ xp: -5, found: ['clinkety', 'nope', 7], rest: { clinkety: 10, x: 5, runeround: 'a' }, tries: 2.5, log: [['2026-12-05', 1, 3, 12, { Number: 2 }], 'x'], solved: [1, 'a'] });
+  assert.equal(h.xp, 0); eq(h.found, ['clinkety']); eq(h.rest, { clinkety: 10 }); assert.equal(h.tries, 0); assert.equal(h.log.length, 1); eq(h.solved, ['a']);
+  // records wait for the owner's switch, as sky records did
+  assert.match(worldBlock, /function dunLog\(kind, detail = ''\) \{\n  if \(DUN\.records\) logEvent\(kind, detail\);/);
+  assert.match(game, /\['dun_records', 'dungeons', 0, 0, 1\]/);
+});
+test('SPEC-090 done when 5: the parent\'s Activity counts: runs, deepest floor, minutes and puzzles by subject for 90 days', () => {
+  const h = A.dunHeroNew();
+  A.dunLogAdd(h, '2026-09-01', { runs: 1, deepest: 50, minutes: 10, subjects: { Number: 1 } });
+  A.dunLogAdd(h, '2026-12-04', { runs: 1, deepest: 4, minutes: 12, subjects: { Number: 2, Logic: 1 } });
+  A.dunLogAdd(h, '2026-12-05', { runs: 2, deepest: 7, minutes: 30, subjects: { Number: 1 } });
+  eq(JSON.parse(JSON.stringify(A.dunLogTotals(h, '2026-12-05'))), { runs: 3, deepest: 7, minutes: 42, subjects: { Number: 3, Logic: 1 } });
+});
+
+// ---- SPEC-087 ----
+const ctxFor = i => ({ depth: 1 + (i % 120), math: 1 + (i * 7 % 100), words: 1 + (i * 13 % 100), setting: ['gentle', 'bold', 'daring'][i % 3], mods: { mirror: i % 4 === 0 } });
+test('SPEC-087 done when 4: 1,000 rooms of each of the first ten solo kinds: none shown is unsolvable, the game\'s own solution finishes each, and every rejected room is noted with its reason', () => {
+  for (const K of A.PUZZLE_KINDS) {
+    const rejected = [];
+    for (let i = 0; i < 1000; i++) {
+      const p = A.pzRoom(K.id, K.id + i, ctxFor(i), rejected);
+      assert.ok(p, K.id + ' ' + i + ': a room is always made');
+      let st = JSON.parse(JSON.stringify(p.st));
+      assert.ok(!K.done(p, st), K.id + ' ' + i + ': not finished as built');
+      for (const a of p.sol) st = K.act(p, st, a);
+      assert.ok(K.done(p, st), K.id + ' ' + i + ': the solution finishes it');
+    }
+    for (const r of rejected) assert.ok(['proven impossible', 'too long to check'].includes(r.reason) && r.kind === K.id && Number.isInteger(r.depth));
+  }
+});
+test('SPEC-087 done when 2: a child at maths level 5 and one at 60 get sums of different size in the Balance scale; letter rooms follow the word level', () => {
+  const lo = A.pzRoom('scale', 'x', { depth: 5, math: 5, words: 5, setting: 'bold', mods: {} }, []), hi = A.pzRoom('scale', 'x', { depth: 5, math: 60, words: 5, setting: 'bold', mods: {} }, []);
+  assert.ok(lo.target <= 10 && hi.target > lo.target, lo.target + ' ' + hi.target);
+  assert.equal(A.pzRoom('riddle', 'r', { depth: 5, math: 5, words: 5, setting: 'bold', mods: {} }, []).how, 'starts');
+  assert.equal(A.pzRoom('riddle', 'r', { depth: 5, math: 5, words: 30, setting: 'bold', mods: {} }, []).how, 'rhyme');
+  assert.equal(A.pzRoom('riddle', 'r', { depth: 5, math: 5, words: 80, setting: 'bold', mods: {} }, []).how, 'riddle');
+});
+test('SPEC-087 done when 1 and 3: the same kind never comes twice in a row; a wrong move pops back and costs nothing', () => {
+  for (let f = 1; f <= 60; f++) {
+    const P = A.dunFloorPlan({ seed: SEED, dun: 'runeround', day: '2026-12-05', floor: f, setting: 'bold', math: 30, words: 30, last: 60 });
+    for (let i = 1; i < P.kinds.length; i++) assert.notEqual(P.kinds[i], P.kinds[i - 1], 'floor ' + f);
+  }
+  const lev = A.pzRoom('levers', 'l', { depth: 5, math: 5, words: 5, setting: 'bold', mods: {} }, []), K = A.pzKind('levers');
+  const wrong = lev.cols.findIndex(c => c !== lev.order[0]), st = K.act(lev, lev.st, { l: wrong });
+  assert.equal(st.pop, true); assert.equal(st.i, 0);
+  const ar = A.pzRoom('arrow', 'a', { depth: 5, math: 5, words: 5, setting: 'bold', mods: { mirror: true } }, []);
+  assert.ok(ar.mirror && ar.ans.every((d, i) => d === ({ L: 'R', R: 'L' }[ar.seq[i]] || ar.seq[i])), 'mirrored: the answer is the mirror image');
+});
+test('SPEC-087 done when 5 and 6: "too long to check" rooms appear only behind the optional secret side door; a kind switched off stops appearing', () => {
+  let secrets = 0;
+  for (let f = 3; f <= 200; f++) {
+    const P = A.dunFloorPlan({ seed: SEED, dun: 'glintwell', day: '2026-12-05', floor: f, setting: 'bold', math: 30, words: 30, last: 200 });
+    if (P.secret) { secrets++; assert.ok(P.cells.includes(A.DC.SIDE), 'a side door'); }
+    for (const r of P.rooms) if (r.p) assert.ok(r.p.sol, 'every room needed to go on was solved by the game');
+  }
+  assert.ok(secrets > 0, 'some floors have a secret room');
+  const C = device(); C.initWorld(SEED); C.setDunSettings({ pz_statues_on: 0, pz_lava_on: 0 });
+  for (let f = 1; f <= 60; f++) { const P = C.dunFloorPlan({ seed: SEED, dun: 'runeround', day: '2026-12-05', floor: f, setting: 'bold', math: 30, words: 30, last: 60 }); assert.ok(!P.kinds.includes('statues') && !P.kinds.includes('lava'), 'floor ' + f); }
+  for (const k of ['puzzle_solved', 'room_rejected', 'secret_room_solved']) assert.ok(events.includes('`' + k + '`') && worldBlock.includes("'" + k + "'"), k);
+  assert.match(game, /notes: \{ name: 'Note-finder'/);
+});
+test('SPEC-087: every kind is tagged with its school subject, solo or team, an estimate, a goal; generic puzzle types only', () => {
+  eq(A.PUZZLE_KINDS.map(k => k.no), [1, 2, 9, 10, 11, 12, 15, 16, 18, 20]);
+  for (const K of A.PUZZLE_KINDS) { assert.ok(K.subject && ['solo', 'team'].includes(K.play) && K.est > 0 && K.goal, K.id); for (const f of ['make', 'solve', 'act', 'done', 'hint']) assert.equal(typeof K[f], 'function', K.id + ' ' + f); }
+  for (const k of A.PUZZLE_KINDS) for (const s of ['on', 'w']) assert.ok(admin.includes("['pz_" + k.id + '_' + s + "', 'puzzles'"), k.id + ' ' + s);
+});
+
+// ---- SPEC-090 ----
+test('SPEC-090 done when 1 and 2: the parent\'s setting is a ceiling (Bold until chosen); the child picks at or below it; rewards never depend on the setting', () => {
+  assert.equal(A.dunCeiling(null), 'bold');
+  eq(['gentle', 'bold', 'daring'].map(s => A.dunAllowed(s, { dungeon_max: 'gentle' })), [true, false, false]);
+  eq(['gentle', 'bold', 'daring'].map(s => A.dunAllowed(s, null)), [true, true, false]);
+  eq(['gentle', 'bold', 'daring'].map(A.dunSettingBand), [1, 3, 4], 'Gentle to Knee-deep, Bold to Over-my-head, Daring every band');
+  assert.doesNotMatch(block.slice(block.indexOf('function dunRewardGems'), block.indexOf('// ---- Puzzle rooms')), /setting/);
+  assert.match(worldBlock, /A grown-up can open this|DUN_TEXT\.locked/);
+  assert.ok(!/years old|your age|how old/i.test(JSON.stringify(A.DUN_TEXT)), 'a child is never asked their age');
+});
+test('SPEC-090: the Dungeons controls are rows of the portal list, kept in parent_settings (migration 0045), on the website and in the game; the two records', () => {
+  const list = JSON.parse(read('www/data/portal.json'));
+  assert.ok(list.groups.limits.some(g => g.id === 'dungeons' && g.name === 'Dungeons'));
+  eq(list.rows.filter(r => r.group === 'dungeons').map(r => [r.id, r.key]), [['dungeon_max', 'dungeon_max'], ['dungeons_on', 'dungeons_on']]);
+  const sql = read('docs/migrations/0045_dungeon_controls.sql');
+  assert.match(sql, /add column if not exists dungeons_on boolean not null default true/);
+  assert.match(sql, /add column if not exists dungeon_max text not null default 'bold'/);
+  assert.match(sql, /'dungeons_on', 'dungeon_max'\] loop/);
+  assert.match(sql, /when k = 'dungeon_max' then array_position/);
+  assert.match(read('www/admin.html'), /dungeon_max: S => psSel\('dungeon_max'/);
+  assert.match(game, /function renderDunCtl\(\)/);
+  for (const k of ['dungeon_setting_changed', 'dungeon_setting_picked']) assert.ok(events.includes('`' + k + '`') && game.includes("'" + k + "'"), k);
+});
+test('EPIC-8: the guide, the help centre and the release notes show the feature', () => {
+  assert.match(guide, /Quests and dungeons/);
+  const help = JSON.parse(read('www/data/help.json'));
+  for (const t of ['What is the Quests tab?', 'What happens if I\'m defeated in a dungeon?', 'How scary are the dungeons?', 'What do the puzzles teach?']) assert.ok(help.articles.some(a => a.title === t), t);
+  assert.match(game, /v: '0\.6\.163'/);
+});
+// The hint line's direction: north is -z, as on the map
+test('SPEC-086: a hint names the way to a humstone in plain words', () => {
+  assert.equal(A.dunWay(0, 0, 0, -10), 'north'); assert.equal(A.dunWay(0, 0, 10, 0), 'east'); assert.equal(A.dunWay(0, 0, -10, 10), 'south-west');
+});

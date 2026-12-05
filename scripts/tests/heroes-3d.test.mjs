@@ -98,7 +98,7 @@ test('the owner\'s three settings, in the game and the admin page, logged like e
   assert.match(admin, /\['hero_far', 'heroes', 40, 8, 200, false, 'Blocks past which other heroes are drawn simpler'\],/);
   assert.match(admin, /\['hero_most', 'heroes', 8, 0, 30, false, 'Most other heroes drawn in 3D at once'\],/);
   assert.match(admin, /\['hero_turn', 'heroes', 12, 3, 60, false, 'Seconds for one turn of the hero picture'\],/);
-  assert.match(admin, /\['heroes', '3D heroes \(owner only\)', \[\]\]\];/);
+  assert.match(admin, /\['heroes', '3D heroes \(owner only\)', \[\]\]/);
   assert.match(game, /HERO3\.far = v\.hero_far; HERO3\.most = v\.hero_most; HERO3\.turn = v\.hero_turn;/);
   assert.match(block, /heroPic\.st\.root\.rotation\.y \+= dt \* Math\.PI \* 2 \/ HERO3\.turn;/);
   assert.equal(read('build/admin.html'), read('www/admin.html'));

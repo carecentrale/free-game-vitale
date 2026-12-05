@@ -13,9 +13,9 @@ const web = admin.slice(admin.indexOf('// ---- The parent portal in five parts (
 const inGame = game.slice(game.indexOf('// ---- The parent portal in the game (0.6.148, SPEC-067) ----'), game.indexOf('// ---- end of the parent portal in the game ----'));
 const store = game.slice(game.indexOf('// ---- One store of settings (0.6.148, SPEC-067) ----'), game.indexOf('// ---- end of one store of settings ----'));
 
-test('one list: five parts with the spec\'s names, three groups in Limits and safety, every row in a part', () => {
+test('one list: five parts with the spec\'s names, four groups in Limits and safety (Dungeons since 0.6.163, SPEC-090), every row in a part', () => {
   assert.deepEqual(list.parts.map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account']);
-  assert.deepEqual(list.groups.limits.map(g => g.name), ['Playing with others', 'Gems and spending', 'What the game shows']);
+  assert.deepEqual(list.groups.limits.map(g => g.name), ['Playing with others', 'Gems and spending', 'What the game shows', 'Dungeons']);
   assert.deepEqual(list.home, ['together', 'trading', 'day_limit', 'power_ups'], 'the four most used controls on Home');
   const ids = new Set();
   for (const r of list.rows) {

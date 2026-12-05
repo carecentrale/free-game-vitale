@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.162 (3D)</title>
+<title>Adventurers of Drenerics v0.6.163 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -157,6 +157,35 @@
   #chatLog .head{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid #445;font-weight:700}
   #chatLog .head button{background:transparent;color:#fff;border:1px solid #556;border-radius:8px;min-height:36px;min-width:44px;font-size:16px;cursor:pointer}
   #chatLines{overflow-y:auto;padding:6px 10px 10px;font-size:14px;line-height:1.5}
+  /* ---- Quest dungeons (0.6.163, EPIC-8): the Quests tab, the hearts and clock below, the loading moment ---- */
+  #chatLog .ltabs{display:flex;gap:6px}
+  #chatLog .ltabs button{min-height:36px;padding:0 12px;font-size:15px}
+  #chatLog .ltabs button[aria-pressed="true"]{background:#3b6fd8!important;color:#fff!important}
+  #chatLog.quests{max-height:75vh;width:min(440px,92vw)}
+  #questList{overflow-y:auto;padding:6px 10px 10px;font-size:14px;line-height:1.35}
+  #questList .qh{font-weight:800;margin:8px 0 4px}
+  #questList .qrow{display:flex;align-items:center;gap:6px;margin:4px 0;padding:6px;border-radius:10px;background:rgba(154,106,60,.12)}
+  #questList .qn{flex:1;min-width:0}
+  #questList .qs{font-size:12px;opacity:.85}
+  #questList .qok{font-size:12px;font-weight:700;color:#2e852e}
+  #questList button{min-height:40px;min-width:44px;padding:0 10px}
+  #questList button[disabled]{opacity:.4}
+  .qdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ffd54a;border:2px solid #b8860b;margin-left:4px;vertical-align:top}
+  #chatBtn .qdot{position:absolute;top:-2px;left:-2px}
+  #dunHud{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:22;background:#f6e3c6;color:#4a2e14;border:3px solid #9a6a3c;border-radius:14px;padding:6px 10px;text-align:center;max-width:94vw;box-sizing:border-box}
+  #dunHud .hearts{font-size:22px;color:#d63a2f;letter-spacing:2px}
+  #dunHud .hearts .off{color:#c9b89c}
+  #dunHud .clock,#dunHud .goal{font-size:14px;font-weight:700}
+  #dunHud .btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:4px}
+  #dunHud button{min-height:42px;min-width:44px;padding:0 12px;border:2px solid #9a6a3c;border-radius:999px;background:#fff6e6;color:#4a2e14;font-weight:800;font-size:14px}
+  #dunHud button.glow{background:#ffd54a}
+  #dunFlash{position:fixed;inset:0;background:#d63a2f;opacity:0;pointer-events:none;transition:opacity .2s;z-index:21}
+  #dunLoad{position:fixed;inset:0;z-index:60;background:#2b2238;display:flex;align-items:center;justify-content:center}
+  #dunLoad .box{background:#f6e3c6;color:#4a2e14;border:4px solid #9a6a3c;border-radius:18px;padding:18px 22px;text-align:center;max-width:90vw}
+  #dunLoad .line{font-size:20px;font-weight:800}
+  #dunLoad .fl{font-size:16px;margin-top:6px}
+  #dunLoad .gl{font-size:14px;margin-top:6px}
+  body.dunIn #hudBtn,body.dunIn #mapBtn{display:none}
   #chatLines .t{opacity:.6;font-size:12px;margin-right:6px}
   body.padon #chatBtn{bottom:calc(clamp(96px,30vmin,150px) + 28px)}
   body.padon #chatPeek{bottom:calc(clamp(96px,30vmin,150px) + 38px)}
@@ -597,9 +626,9 @@
 var i=0;try{var n=parseInt(localStorage.getItem('kidsgame.safetyLine'),10);i=isFinite(n)?(n+1)%L.length:Math.floor(Math.random()*L.length);localStorage.setItem('kidsgame.safetyLine',String(i));}catch(e){}
 var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LINES=L;})();</script>
 <div id="hud"></div>
-<div id="chatBtn" role="button" aria-label="Activity log" title="Activity log"><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="8" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="12" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="16" cy="10.5" r="1.4" fill="#3b6fd8"/></svg><span id="chatCount"></span></div>
+<div id="chatBtn" role="button" aria-label="Activity log" title="Activity log"><i id="chatQDot" class="qdot" style="display:none"></i><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="8" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="12" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="16" cy="10.5" r="1.4" fill="#3b6fd8"/></svg><span id="chatCount"></span></div>
 <div id="chatPeek"></div>
-<div id="chatLog"><div class="head"><span>Activity log</span><button id="chatClose" aria-label="Close">&#10005;</button></div><div id="chatLines"></div></div>
+<div id="chatLog"><div class="head"><span class="ltabs"><button id="logTabLog" aria-pressed="true">Activity log</button><button id="logTabQuests" aria-pressed="false">Quests<i id="logQDot" class="qdot" style="display:none"></i></button></span><button id="chatClose" aria-label="Close">&#10005;</button></div><div id="chatLines"></div><div id="questList" style="display:none"></div></div>
 <div id="mapBox" class="hide" title="Tap to close the map"><canvas id="mapLand" width="96" height="96"></canvas><canvas id="mapDots" width="384" height="384"></canvas><div class="mapKey">You: white &nbsp; Friends: yellow &nbsp; Tap or M to close</div></div>
 <div id="hudBtn"></div>
 <div id="quit"><div style="font-weight:700;font-size:19px">Quit the game?</div><div style="margin-top:6px;opacity:.85;font-size:14px">Your game is saved first.</div><button id="quitYes">Save and quit</button><button id="quitLogOff">Log off (pick another game)</button><button id="quitNo">Keep playing</button></div>
@@ -704,6 +733,9 @@ const ITEMS = {
   glow_drink:     { name: 'Glow Drink',     kind: 'powerup', color: 0xf7e463 },
   traders_charm:  { name: "Trader's Charm", kind: 'powerup', color: 0xb07cf0 },
   sky_iron:       { name: 'Sky Iron',       kind: 'material', color: 0x6d7f99 },
+  // Found only below in the Underhum (0.6.163, EPIC-8: SPEC-086)
+  glow_crystal:   { name: 'Glowing Crystal', kind: 'material', color: 0x8fdcff },
+  lava_stone:     { name: 'Lava Stone',     kind: 'material', color: 0xc8502a },
   // Sky travel (0.6.140, EPIC-5): the hero's own, never traded, sold or dropped; they take no room in the bag
   sky_ticket:     { name: 'Sky ticket',     kind: 'sky', color: 0xe8c86a },
   umbrella:       { name: 'Umbrella',       kind: 'sky', color: 0xd63a2f },   // fell from the sky, faintly warm (SPEC-050 E)
@@ -2443,9 +2475,12 @@ function chunkAt(cx, cz) {
   if (!c) { c = { cx, cz, data: makeChunk(cx, cz) }; chunks.set(k, c); }
   return c;
 }
+// The Underhum's box (0.6.163, EPIC-8): the floor being played below, and where its box is (outside the playable land)
+var dunP = null;
+const DUN_X0 = PMAX + 200, DUN_Z0 = CENTER;
 // The block at (x, y, z). Past the playable edge is solid stone, so the land has a boundary.
 function get(x, y, z) {
-  if (!inPlay(x, z) || y < 0) return T.STONE;
+  if (!inPlay(x, z) || y < 0) return dunP && x >= DUN_X0 - 2 ? dunGet(x, y, z) : T.STONE;   // below in the Underhum (0.6.163, EPIC-8): its own box
   if (y >= H) return T.AIR;
   const cx = Math.floor(x / CS), cz = Math.floor(z / CS);
   return chunkAt(cx, cz).data[cellIndex(x - cx * CS, y, z - cz * CS)];
@@ -3247,6 +3282,726 @@ function loadShared(text, code) {
     return true;
   } catch (e) { return false; }
 }
+// ---- Quest dungeons: the rules (0.6.163, EPIC-8) ----
+// SPEC-085 (the Quests tab's daily list, shuffles and the Golden glow), SPEC-086 (humstones, the Underhum, bands, Delving,
+// hearts, the dungeon bag and rest stones), SPEC-087 (the puzzle engine: room kinds as data, built backwards from the
+// answer and solved by the game before a child sees them), SPEC-090 (Gentle, Bold and Daring). Nothing here draws, sends or
+// reads the clock: everything comes from the world seed, the dungeon, the Toronto day, the floor and the owner's numbers, so
+// friends in the same shared world on the same day get the same rooms, and the world tests can run it all.
+// Every word a child reads is in DUN_TEXT (the Lore Keeper's SUP-009, accepted by Nick 4 Dec 2026). No countdowns.
+const DUN_TEXT = {
+  quests: 'Quests', log: 'Activity log', today3: "Today's 3", special: 'Special quest', team: 'Team dungeon', errands: 'Errands',
+  found: 'Dungeons found: {n} of {of}', lastHint: 'Last hint: {line}', glowLine: "Finish today's 3 and the special quest for the Golden glow, {n} of 4 done",
+  glowDone: "You sang the whole of today's tune! The humstones ring gold.", go: 'Go', showMe: 'Show me', replay: 'Replay', shuffled: 'shuffled {n} times', shuffled1: 'shuffled once',
+  shuffleAsk: 'Shuffle the rooms? Rewards go down {p}%.', yes: 'Yes', no: 'No', about: 'about {m} min', floors: '{n} floors', heroes2: '2+ heroes', heroes3: '3+ heroes',
+  resting: 'Dungeons are resting for now.', partly: 'partly done', staysDays: 'stays {n} more days', staysDay: 'stays 1 more day', noErrands: 'No errands right now. Vendors and keepers have some.',
+  gems: '{n} gems', points: '{n} points', took: 'took {m} min', arrowSet: 'Follow the arrow to a glowing humstone.', newList: 'New quests today!',
+  humTitle: 'The humstone of {name}', delving: 'Delving level {n}', deepest: 'Deepest open: {band}', triesLeft: 'Tries left today: {n} of {of}',
+  startAt: 'Start at', floor1: 'Floor 1', restAt: 'Rest stone, floor {n}', todayRun: "Today's run: {n} floors, about {m} min", dive: 'Dive deeper', enter: 'Enter', bye: 'Not now',
+  pick: 'How bold do you feel?', locked: 'A grown-up can open this', restingNight: 'The way down is resting until midnight.', waitFriend: 'This door waits for a friend.',
+  gentle: 'Gentle', bold: 'Bold', daring: 'Daring', gentleLine: 'Bright halls and friendly monsters.', boldLine: 'Dimmer caves, spooky sounds and rattlers.', daringLine: 'The darkest caves, fog and the toughest monsters.',
+  loading: ['The stones are shuffling into tune...', 'Old Hum is practising today\'s rooms...', 'Lighting the lanterns below...', 'Dunna is chalking the way...',
+    'Counting the steps down...', 'Waking the crystals...', 'Sweeping the rune floors...', 'Finding the missing note...'],
+  loadFloor: 'Floor {n}', goal: 'Goal: {goal}', clock: '{m} min, about {p} planned', clockS: '{m} min',
+  dunna: ['Knock knock! I\'m Dunna Deepwick. Welcome to the Underhum.', 'Every stone has a way through. Let\'s listen for it.', 'Stuck? Look again. The clue is usually hiding in plain sight.',
+    'A rest stone! Seal your bag here and it stays safe.', 'Mind the lava. It\'s too hot to hum near.', 'Slow is fine. The stones aren\'t going anywhere till midnight.', 'You sang the missing note! Onward and downward.'],
+  dunnaName: 'Dunna Deepwick', firstLesson: 'Things you find below go in your dungeon bag. Seal it at a rest stone to keep it safe.',
+  hints: { vital: ['I feel a humstone through my feet. Try {way}.', 'A dungeon door hides {way}. Dig gently, and listen.'],
+    mirelo: ['A stone is humming {way}. I can hear its note from here.', 'Caves that hum go deep. There\'s one {way} of here.'],
+    captain: ['From up high I saw a stone glowing {way}. Fair winds!'],
+    keeper: ['Fair road! A traveller said an old stone glows {way}.', 'Count twice, trade once. And look {way} for a humming stone.'],
+    smith: ['My anvil rings funny when I face {way}. Something deep is there.'],
+    dunna: ['My lamp flickers blue near a door. I\'d look {way}.'] },
+  ways: ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'],
+  rest: 'Rest stone. Seal your bag, and it waits for you.', seal: 'Seal the bag', sealed: 'Bag sealed! It is safe in your own bag now.', keepGoing: 'Keep going', pickLower: 'Pick lower',
+  defeated: 'The Underhum sang you back to the stone. Try again!', lava: 'Too hot to hum near!', pit: 'Too deep to hum across!', home: 'A wrong note went home to be re-tuned.',
+  rattlerHome: 'The rattler giggled and sank away.', endLine: 'You reached the bottom of today\'s tune! The Underhum hums back.',
+  tookLonger: 'This one took {m} minutes, longer than we guessed. Nice persistence!', tookShorter: 'This one took {m} minutes.', levelUp: 'Delving level {n}!',
+  summary: 'Floors cleared: {f}', puzzlesBy: 'Puzzles solved', bagTitle: 'Dungeon bag', xp: 'Delving XP +{n}', reward: 'Reward: {r}', ok: 'Back to the world', empty: 'Empty',
+  undo: 'Undo', reset: 'Reset room', hint: 'Hint', leave: 'Walk out', leaveAsk: 'Walk back up to the humstone? You keep your dungeon bag.', bagBtn: 'Bag',
+  secret: 'Even Dunna hasn\'t cracked this one. Yet!', secretSolved: 'You cracked it! Note-finder!', vault: 'A lava vault gate. Onward and downward!',
+  pop: 'Not that one. Try again!', doorOpen: 'The door hums open!', stairs: 'The way down', chest: 'The chest of today\'s tune', notReady: 'Solve this room first.',
+  stuck: 'Stuck? Look again. The clue is usually hiding in plain sight.', mirrorNote: 'Read it in the mirror!', lantern: 'It is dark in here. Your lantern helps.',
+};
+// The ten dungeons of every world (SUP-009): four need friends (SPEC-088)
+const DUNGEONS = [
+  { id: 'clinkety', name: 'Clinkety Mine', min: 1, look: 'mine', line: 'An old mine where goblins once rolled shinies to hear them hum.' },
+  { id: 'hearthollow', name: 'Hearthollow Halls', min: 1, look: 'halls', line: 'Great stone halls. Light every hearth to find the way.' },
+  { id: 'runeround', name: 'the Runeround', min: 1, look: 'runes', line: 'Round rooms with carved floors. Every rune is a clue.' },
+  { id: 'glintwell', name: 'Glintwell Caverns', min: 1, look: 'crystal', line: 'Crystal caves that glow brighter when you hum.' },
+  { id: 'driftstone', name: 'the Driftstone Deep', min: 1, look: 'float', line: 'Rocks that float in the dark, like little sky islands underground.' },
+  { id: 'cindermarch', name: 'Cindermarch', min: 1, look: 'lava', line: 'Rivers of lava. The stones are warm, so step with care.' },
+  { id: 'twofold', name: 'the Twofold Gate', min: 2, look: 'halls', line: 'Some doors open only when two push at once.' },
+  { id: 'mirrormoot', name: 'Mirrormoot', min: 2, look: 'crystal', line: 'Two rooms that copy each other. Meet in the middle!' },
+  { id: 'chordhall', name: 'the Chordhall', min: 3, look: 'runes', line: 'Three notes make a chord. Three friends make it ring.' },
+  { id: 'threefold', name: 'the Threefold Vault', min: 3, look: 'mine', line: 'Three locks, three keys, three friends. The deepest vault of all.' },
+];
+const DUN_SOLO = DUNGEONS.filter(d => d.min === 1).map(d => d.id), DUN_TEAMS = DUNGEONS.filter(d => d.min > 1).map(d => d.id);
+const dunById = id => DUNGEONS.find(d => d.id === id) || null;
+const dunTitle = d => d.name.replace(/^the /, 'The ');
+const DUN_BAND_NAMES = ['Toe-deep', 'Knee-deep', 'Chin-deep', 'Over-my-head', 'Bottomless'];
+const DUN_LEVELS = ['gentle', 'bold', 'daring'];
+// The look pieces a floor is built from, mixed by the seed (weights shift with depth: lava and floating rocks deeper)
+const DUN_LOOKS = { mine: { wall: 'STONE', floor: 'WOOD' }, halls: { wall: 'CSTONE', floor: 'COBBLE' }, runes: { wall: 'PALE', floor: 'SLATE' },
+  crystal: { wall: 'DARK', floor: 'PALE' }, float: { wall: 'SLATE', floor: 'SANDST' }, lava: { wall: 'DARK', floor: 'SANDST' } };
+// The owner's numbers (admin page, parts quests, dungeons and puzzles): set by setDunSettings, starting values here
+const DUN = { drop1: 15, dropStep: 5, dropFloor: 25, resetHour: 0, specialDays: 3, mix: [10, 30, 60], mixSpecial: 75, mixTeam: 30, glow: 1,
+  count: 10, stones: 20, door: 3, hearts: [8, 6, 4], refill: 8, tries: 25, rest: 5, bandFloors: [1, 11, 26, 51, 101], bandLevels: [1, 5, 15, 30, 50],
+  xpBase: 60, xpGrowth: 1.06, xpFloor: 8, xpPuzzle: 12, xpEnd: 40, runMin: 3, runMax: 10, timePct: 170, records: 0,
+  gems: [10, 25, 50, 80], looks: [1, 1, 1, 1, 1, 1], hintChance: 30,
+  kindsOn: {}, kindsW: {}, modBase: 5, modStep: 2, hintSec: 180, moves: 50000, ms: 200, misses: 3, secret: 10 };
+function setDunSettings(v) {
+  const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
+  Object.assign(DUN, { drop1: n('q_drop1', 15), dropStep: n('q_step', 5), dropFloor: n('q_floor', 25), resetHour: n('q_reset_hour', 0), specialDays: n('q_special_days', 3),
+    mix: [n('q_mix_short', 10), n('q_mix_mid', 30), n('q_mix_long', 60)], mixSpecial: n('q_mix_special', 75), mixTeam: n('q_mix_team', 30), glow: n('q_glow', 1),
+    count: n('dun_count', 10), stones: n('dun_stones', 20), door: n('dun_door', 3), hearts: [n('dun_hearts_g', 8), n('dun_hearts_b', 6), n('dun_hearts_d', 4)],
+    refill: n('dun_refill', 8), tries: n('dun_tries', 25), rest: n('dun_rest', 5), timePct: n('dun_time_pct', 170), records: n('dun_records', 0), hintChance: n('dun_hint', 30),
+    xpBase: n('dun_xp_base', 60), xpGrowth: n('dun_xp_growth', 1.06), xpFloor: n('dun_xp_floor', 8), xpPuzzle: n('dun_xp_puzzle', 12), xpEnd: n('dun_xp_end', 40),
+    runMin: n('dun_run_min', 3), runMax: Math.max(n('dun_run_min', 3), n('dun_run_max', 10)),
+    gems: [n('dun_gems_10', 10), n('dun_gems_30', 25), n('dun_gems_60', 50), n('dun_gems_sp', 80)],
+    looks: ['mine', 'halls', 'runes', 'crystal', 'float', 'lava'].map(k => n('dun_look_' + k, 1)),
+    modBase: n('pz_mod_base', 5), modStep: n('pz_mod_step', 2), hintSec: n('pz_hint', 180), moves: n('pz_moves', 50000), ms: n('pz_ms', 200), misses: n('pz_misses', 3), secret: n('pz_secret', 10) });
+  const bf = [1, n('dun_b2', 11), n('dun_b3', 26), n('dun_b4', 51), n('dun_b5', 101)], bl = [1, n('dun_l2', 5), n('dun_l3', 15), n('dun_l4', 30), n('dun_l5', 50)];
+  if (bf.every((x, i) => i === 0 || x > bf[i - 1])) DUN.bandFloors = bf;   // bands that do not go up one after another are not used (the starting ones are)
+  if (bl.every((x, i) => i === 0 || x >= bl[i - 1])) DUN.bandLevels = bl;
+  for (const k of PUZZLE_KINDS) { DUN.kindsOn[k.id] = n('pz_' + k.id + '_on', 1) !== 0; DUN.kindsW[k.id] = n('pz_' + k.id + '_w', k.w); }
+}
+// ---- Numbers from words: the same answer on every device ----
+function dunHash(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function dunRng(s) {
+  let a = dunHash(s) || 1;
+  const r = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  r.int = (lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
+  r.pick = a2 => a2[Math.floor(r() * a2.length)];
+  r.shuffle = a2 => { const b = a2.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+  r.weighted = (items, w) => { const tot = items.reduce((s, it) => s + Math.max(0, w(it)), 0); if (!(tot > 0)) return null; let x = r() * tot; for (const it of items) { x -= Math.max(0, w(it)); if (x < 0) return it; } return items[items.length - 1]; };
+  return r;
+}
+// The day the lists belong to: Toronto's calendar day, starting at the owner's reset hour (midnight to start)
+function dunDayOf(ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  let d = Date.UTC(+p.year, +p.month - 1, +p.day);
+  if (+p.hour < DUN.resetHour) d -= 864e5;
+  return new Date(d).toISOString().slice(0, 10);
+}
+const dunDayNum = day => Math.round(Date.parse(day + 'T00:00:00Z') / 864e5);
+// ---- Bands and Delving (SPEC-086) ----
+const dunBandOf = floor => { let b = 0; for (let i = 0; i < 5; i++) if (floor >= DUN.bandFloors[i]) b = i; return b; };
+const dunBandOpen = lvl => { let b = 0; for (let i = 0; i < 5; i++) if (lvl >= DUN.bandLevels[i]) b = i; return b; };
+const dunBandLast = b => b < 4 ? DUN.bandFloors[b + 1] - 1 : Infinity;   // the deepest floor of a band (Bottomless has none)
+const dunXpNeed = lvl => Math.round(DUN.xpBase * Math.pow(DUN.xpGrowth, lvl - 1));
+function dunLevelOf(xp) {
+  let lvl = 1, left = Math.max(0, Math.floor(xp) || 0);
+  while (lvl < 100 && left >= dunXpNeed(lvl)) { left -= dunXpNeed(lvl); lvl++; }
+  return { lvl, into: left, need: lvl < 100 ? dunXpNeed(lvl) : 0 };
+}
+const dunHearts = setting => DUN.hearts[Math.max(0, DUN_LEVELS.indexOf(setting))] || 6;
+// What a child can pick at a humstone: at or below the grown-up's ceiling (Bold until a grown-up chooses)
+const dunCeiling = cfg => DUN_LEVELS.includes(cfg && cfg.dungeon_max) ? cfg.dungeon_max : 'bold';
+const dunAllowed = (setting, cfg) => DUN_LEVELS.indexOf(setting) <= DUN_LEVELS.indexOf(dunCeiling(cfg));
+// The deepest band a setting reaches (SPEC-090: Gentle Toe-deep and Knee-deep, Bold to Over-my-head, Daring every band)
+const dunSettingBand = setting => setting === 'gentle' ? 1 : setting === 'bold' ? 3 : 4;
+// ---- Shuffles and rewards (SPEC-085): each shuffle takes 15%, 20%, 25%... of what is left, never below 25% ----
+function dunShuffleLeft(n) {
+  let left = 100;
+  for (let i = 0; i < n; i++) left = Math.max(DUN.dropFloor, Math.round(left * (100 - (DUN.drop1 + DUN.dropStep * i)) / 100));
+  return left;
+}
+const dunNextDrop = n => DUN.drop1 + DUN.dropStep * n;
+// The reward of a run in gems (until SPEC-089's dungeon points): by time label and band, lowered by shuffles
+function dunRewardGems(label, band, shuffles) {
+  const base = DUN.gems[Math.max(0, [10, 30, 60, 'sp'].indexOf(label))] || DUN.gems[0];
+  return Math.max(1, Math.round(base * (1 + band * 0.5) * dunShuffleLeft(shuffles) / 100));
+}
+// ---- Puzzle rooms (SPEC-087): the room kinds are data; each kind has the same five parts ----
+// make(r, ctx): a room built backwards from its answer; solve(p, limit): the game plays it through (moves counted, so every
+// phone decides the same), returning the actions that finish it; act(p, st, a): one move (a wrong one pops back, costing
+// nothing); done(p, st); hint(p, st): the next right action. ctx: depth (floor), math and words (the child's learning
+// levels, SPEC-004), setting, mods (dark, mirror, hazard, fewHints), size.
+const PZ_SUBJECT = { Number: 'Number', Algebra: 'Algebra', Spatial: 'Spatial sense', Data: 'Data', Money: 'Financial literacy', Logic: 'Logic', Words: 'Words', Timing: 'Timing', Team: 'Teamwork' };
+// A sum for the child's maths level whose answer is n (a digit, 0 to 9, or a bigger number)
+function pzSum(r, n, math) {
+  if (math <= 10) return String(n);
+  if (math <= 30) { const a = r.int(0, n); return a + ' + ' + (n - a); }
+  if (math <= 60) { if (r() < 0.5) { const a = r.int(0, n); return a + ' + ' + (n - a); } const b = r.int(1, 9); return (n + b) + ' − ' + b; }
+  const f = [];
+  for (let a = 2; a <= 12; a++) if (n % a === 0 && n / a >= 2 && n / a <= 12) f.push(a);
+  if (f.length && r() < 0.7) { const a = r.pick(f); return a + ' × ' + (n / a); }
+  const b = r.int(10, 40); return (n + b) + ' − ' + b;
+}
+const pzEval = s => { const m = String(s).match(/^(\d+)(?: ([+−×]) (\d+))?$/); if (!m) return NaN; const a = +m[1], b = +m[3]; return !m[2] ? a : m[2] === '+' ? a + b : m[2] === '−' ? a - b : a * b; };
+const PZ_COLOURS = ['red', 'blue', 'green', 'yellow', 'purple'];
+const PZ_RUNES = ['circle', 'triangle', 'square', 'star'];
+// Riddle things (words level): the first letter, a rhyme, or a riddle. Every riddle is our own.
+const PZ_THINGS = [
+  { w: 'key', rh: 'ee', rw: 'tree', rid: 'I open a door, but I have no hands.' }, { w: 'bell', rh: 'ell', rw: 'shell', rid: 'Shake me and I ring.' },
+  { w: 'lamp', rh: 'amp', rw: 'stamp', rid: 'I glow in the dark and help you see.' }, { w: 'crown', rh: 'own', rw: 'brown', rid: 'A king or a queen wears me on their head.' },
+  { w: 'boat', rh: 'oat', rw: 'coat', rid: 'I float on the water and carry you across.' }, { w: 'fish', rh: 'ish', rw: 'dish', rid: 'I swim all day and never walk.' },
+  { w: 'star', rh: 'ar', rw: 'car', rid: 'I twinkle in the night sky.' }, { w: 'moon', rh: 'oon', rw: 'spoon', rid: 'I shine at night and change my shape.' },
+  { w: 'cup', rh: 'up', rw: 'pup', rid: 'You drink from me.' }, { w: 'hat', rh: 'at', rw: 'cat', rid: 'I sit on your head to keep off the sun.' },
+  { w: 'book', rh: 'ook', rw: 'cook', rid: 'I have pages full of stories.' }, { w: 'drum', rh: 'um', rw: 'thumb', rid: 'Tap me and I go boom.' },
+  { w: 'sock', rh: 'ock', rw: 'rock', rid: 'I keep your foot warm inside a shoe.' }, { w: 'cake', rh: 'ake', rw: 'lake', rid: 'Put candles on me for a party.' },
+  { w: 'egg', rh: 'eg', rw: 'leg', rid: 'Crack me open to find a yellow yolk.' }, { w: 'kite', rh: 'ite', rw: 'night', rid: 'I fly on a string when the wind blows.' },
+];
+// A walking grid (rows of strings): '#' wall, '.' floor. Is there a way from a to b (4 ways)? Counts its moves.
+function pzReach(grid, a, b, cnt) {
+  const H2 = grid.length, W2 = grid[0].length, seen = new Set([a[0] + ',' + a[1]]), q = [a];
+  while (q.length) {
+    const [x, z] = q.shift(); if (cnt) cnt.n++;
+    if (x === b[0] && z === b[1]) return true;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (nx < 0 || nz < 0 || nx >= W2 || nz >= H2 || seen.has(k) || grid[nz][nx] === '#') continue;
+      seen.add(k); q.push([nx, nz]);
+    }
+  }
+  return false;
+}
+const PZ_DIRS = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+const PUZZLE_KINDS = [
+  { id: 'code', no: 1, name: 'Hidden number code', subject: 'Number', play: 'solo', w: 10, est: 110, goal: 'Find the numbers and set the dial',
+    make(r, c) {
+      const n = c.depth < 11 || c.setting === 'gentle' ? 3 : 4, digits = Array.from({ length: n }, () => r.int(0, 9));
+      if (c.chain !== undefined) digits[0] = c.chain % 10;   // chaining: the room before gives the first number
+      const spots = r.shuffle([['W', 1], ['W', 4], ['W', 7], ['E', 1], ['E', 4], ['E', 7], ['S', 2], ['S', 10]]).slice(0, n);
+      return { kind: 'code', n, digits, clues: digits.map(d => pzSum(r, d, c.math)), spots, chained: c.chain !== undefined, st: { wheels: new Array(n).fill(0) } };
+    },
+    solve(p, lim) {
+      if (p.clues.some((s, i) => pzEval(s) !== p.digits[i]) || p.spots.length !== p.n) return { ok: false, why: 'proven impossible' };
+      const path = []; p.digits.forEach((d, i) => { for (let k = 0; k < d; k++) path.push({ w: i }); });
+      return path.length <= lim ? { ok: true, path } : { ok: false, why: 'too long to check' };
+    },
+    act(p, st, a) { const w = st.wheels.slice(); w[a.w] = (w[a.w] + 1) % 10; return { wheels: w }; },
+    done: (p, st) => st.wheels.every((v, i) => v === p.digits[i]),
+    hint: (p, st) => { const i = st.wheels.findIndex((v, k) => v !== p.digits[k]); return i < 0 ? null : { w: i }; },
+    answer: p => p.digits.reduce((a, d) => a + d, 0) },
+  { id: 'arrow', no: 2, name: 'Arrow lock', subject: 'Algebra', play: 'solo', w: 10, est: 80, goal: 'Enter the arrows on the lock',
+    make(r, c) {
+      const len = Math.min(7, 3 + Math.floor(c.depth / 15) + (c.setting === 'daring' ? 1 : 0)), seq = Array.from({ length: len }, () => r.pick(['U', 'D', 'L', 'R']));
+      const flip = d => d === 'L' ? 'R' : d === 'R' ? 'L' : d;
+      return { kind: 'arrow', seq, mirror: !!c.mods.mirror, ans: c.mods.mirror ? seq.map(flip) : seq.slice(), st: { i: 0 } };
+    },
+    solve(p, lim) { return p.ans.length <= lim && p.ans.length === p.seq.length ? { ok: true, path: p.ans.map(b => ({ b })) } : { ok: false, why: 'proven impossible' }; },
+    act(p, st, a) { return a.b === p.ans[st.i] ? { i: st.i + 1 } : { i: 0, pop: true }; },
+    done: (p, st) => st.i >= p.ans.length, hint: (p, st) => ({ b: p.ans[st.i] }), answer: p => p.ans.length },
+  { id: 'tiles', no: 9, name: 'Safe-path tile floor', subject: 'Number', play: 'solo', w: 10, est: 90, goal: 'Cross on the right tiles',
+    make(r, c) {
+      const W2 = 7, L = c.depth < 11 ? 5 : 7, m = c.math;
+      let rule, ok, val;
+      if (m <= 8) { const col = r.pick(['blue', 'green', 'yellow']); rule = { text: 'Step only on ' + col + ' tiles', col }; ok = v => v === col; val = good => good ? col : r.pick(['red', 'purple', 'blue', 'green', 'yellow'].filter(x => x !== col)); }
+      else {
+        const k = m <= 25 ? 2 : m <= 50 ? r.pick([3, 4, 5]) : r.pick([6, 7, 8, 9, 11, 12]), top = m <= 25 ? 20 : m <= 50 ? 50 : 144;
+        rule = { text: k === 2 ? 'Step only on even numbers' : 'Step only on numbers in the ' + k + ' times table', k }; ok = v => v % k === 0;
+        val = good => { for (;;) { const v = r.int(1, top); if (ok(v) === good) return v; } };
+      }
+      // the safe path first (forward, left or right, never back), then every other tile
+      const safe = new Set(); let x = r.int(1, W2 - 2), z = 0; safe.add(x + ',' + z);
+      while (z < L - 1) { const step = r(); if (step < 0.5 || (x === 0 && step < 0.75) || (x === W2 - 1 && step >= 0.75)) z++; else if (step < 0.75 && x > 0 && !safe.has((x - 1) + ',' + z)) x--; else if (x < W2 - 1 && !safe.has((x + 1) + ',' + z)) x++; else z++; safe.add(x + ',' + z); }
+      const tiles = []; for (let zz = 0; zz < L; zz++) { const row = []; for (let xx = 0; xx < W2; xx++) row.push(val(safe.has(xx + ',' + zz))); tiles.push(row); }
+      return { kind: 'tiles', W: W2, L, rule, tiles, safeSet: [...safe], st: { at: null, reached: false } };
+    },
+    solve(p, lim) {
+      const okAt = (x, z) => p.safeSet.includes(x + ',' + z) || (p.rule.k ? p.tiles[z][x] % p.rule.k === 0 : p.tiles[z][x] === p.rule.col);
+      const cnt = { n: 0 }, prev = new Map(), q = [];
+      for (let x = 0; x < p.W; x++) if (okAt(x, 0)) { q.push([x, 0]); prev.set(x + ',0', null); }
+      while (q.length) {
+        const [x, z] = q.shift(); if (++cnt.n > lim) return { ok: false, why: 'too long to check' };
+        if (z === p.L - 1) { const path = []; let k = x + ',' + z; while (k) { const [a, b] = k.split(',').map(Number); path.unshift({ x: a, z: b }); k = prev.get(k); } return { ok: true, path }; }
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz; if (nx < 0 || nz < 0 || nx >= p.W || nz >= p.L || prev.has(k) || !okAt(nx, nz)) continue; prev.set(k, x + ',' + z); q.push([nx, nz]); }
+      }
+      return { ok: false, why: 'proven impossible' };
+    },
+    act(p, st, a) {
+      const good = p.rule.k ? p.tiles[a.z][a.x] % p.rule.k === 0 : p.tiles[a.z][a.x] === p.rule.col;
+      if (!good) return { at: null, reached: false, pop: true };
+      return { at: [a.x, a.z], reached: st.reached || a.z === p.L - 1 };
+    },
+    done: (p, st) => st.reached, hint: (p, st) => { const s = PUZZLE_KINDS.find(k => k.id === 'tiles').solve(p, 1e5); return s.ok ? s.path[0] : null; }, answer: p => p.rule.k || 1 },
+  { id: 'statues', no: 10, name: 'Statues onto plates', subject: 'Spatial', play: 'solo', w: 8, est: 200, goal: 'Push every statue onto a plate',
+    make(r, c) {
+      const S = c.big ? 9 : 7, k = c.big ? 3 : c.setting === 'gentle' || c.depth < 6 ? 1 : c.depth < 26 ? 2 : 3;
+      const grid = []; for (let z = 0; z < S; z++) { let row = ''; for (let x = 0; x < S; x++) row += (x === 0 || z === 0 || x === S - 1 || z === S - 1) ? '#' : '.'; grid.push(row); }
+      const pillars = c.big ? 5 : 2;
+      for (let i = 0; i < pillars; i++) { const x = r.int(2, S - 3), z = r.int(2, S - 3); grid[z] = grid[z].slice(0, x) + '#' + grid[z].slice(x + 1); }
+      const free = []; for (let z = 1; z < S - 1; z++) for (let x = 1; x < S - 1; x++) if (grid[z][x] === '.') free.push([x, z]);
+      const plates = r.shuffle(free).slice(0, k), boxes = plates.map(p2 => p2.slice());
+      let hero = r.pick(free.filter(f => !boxes.some(b => b[0] === f[0] && b[1] === f[1]))) || free[0];
+      // pulls backwards from the answer: the hero steps back from a statue, pulling it along
+      const isFree = (x, z) => grid[z] && grid[z][x] === '.' && !boxes.some(b => b[0] === x && b[1] === z);
+      for (let i = 0, pulls = 0; i < 400 && pulls < (c.big ? 60 : 24); i++) {
+        const bi = r.int(0, boxes.length - 1), d = r.pick(Object.values(PZ_DIRS)), b = boxes[bi];
+        const hx = b[0] + d[0], hz = b[1] + d[1], tx = hx + d[0], tz = hz + d[1];
+        if (!isFree(hx, hz) || !isFree(tx, tz)) continue;
+        if (!pzReach(grid.map((row, z) => [...row].map((ch, x) => boxes.some(bb => bb[0] === x && bb[1] === z) ? '#' : ch).join('')), hero, [hx, hz])) continue;
+        b[0] = hx; b[1] = hz; hero = [tx, tz]; pulls++;
+      }
+      return { kind: 'statues', S, grid, plates, start: { boxes: boxes.map(b => b.slice()), hero: hero.slice() }, st: { boxes: boxes.map(b => b.slice()), hero: hero.slice() } };
+    },
+    solve(p, lim) {
+      const key = s => s.hero.join(',') + '|' + s.boxes.map(b => b.join(',')).sort().join(';');
+      const onPlates = s => s.boxes.every(b => p.plates.some(q2 => q2[0] === b[0] && q2[1] === b[1]));
+      const start = { hero: p.start.hero, boxes: p.start.boxes }, seen = new Map([[key(start), null]]), q = [start];
+      let moves = 0;
+      while (q.length) {
+        const s = q.shift();
+        if (onPlates(s)) { const path = []; let k = key(s); while (seen.get(k)) { const [pk, a] = seen.get(k); path.unshift(a); k = pk; } return { ok: true, path }; }
+        for (const [dn, [dx, dz]] of Object.entries(PZ_DIRS)) {
+          if (++moves > lim) return { ok: false, why: 'too long to check' };
+          const nx = s.hero[0] + dx, nz = s.hero[1] + dz;
+          if (p.grid[nz][nx] === '#') continue;
+          const bi = s.boxes.findIndex(b => b[0] === nx && b[1] === nz);
+          let boxes = s.boxes;
+          if (bi >= 0) {
+            const tx = nx + dx, tz = nz + dz;
+            if (p.grid[tz][tx] === '#' || s.boxes.some(b => b[0] === tx && b[1] === tz)) continue;
+            boxes = s.boxes.map((b, i) => i === bi ? [tx, tz] : b);
+          }
+          const ns = { hero: [nx, nz], boxes }, k = key(ns);
+          if (seen.has(k)) continue;
+          seen.set(k, [key(s), { d: dn }]); q.push(ns);
+        }
+      }
+      return { ok: false, why: 'proven impossible' };
+    },
+    act(p, st, a) {
+      const [dx, dz] = PZ_DIRS[a.d], nx = st.hero[0] + dx, nz = st.hero[1] + dz;
+      if (p.grid[nz][nx] === '#') return st;
+      const bi = st.boxes.findIndex(b => b[0] === nx && b[1] === nz);
+      if (bi < 0) return { boxes: st.boxes, hero: [nx, nz] };
+      const tx = nx + dx, tz = nz + dz;
+      if (p.grid[tz][tx] === '#' || st.boxes.some(b => b[0] === tx && b[1] === tz)) return { ...st, pop: true };
+      return { boxes: st.boxes.map((b, i) => i === bi ? [tx, tz] : b), hero: [nx, nz], moved: bi };
+    },
+    done: (p, st) => st.boxes.every(b => p.plates.some(q2 => q2[0] === b[0] && q2[1] === b[1])),
+    hint(p, st) { const s = this.solve({ ...p, start: st }, DUN.moves); return s.ok && s.path.length ? s.path[0] : null; }, answer: p => p.plates.length },
+  { id: 'riddle', no: 11, name: 'Riddle door', subject: 'Words', play: 'solo', w: 8, est: 60, goal: 'Give the door the right thing', words: true,
+    make(r, c) {
+      const how = c.words <= 15 ? 'starts' : c.words <= 40 ? 'rhyme' : 'riddle', ans = r.pick(PZ_THINGS);
+      const ok = t => t !== ans && (how === 'starts' ? t.w[0] !== ans.w[0] : how === 'rhyme' ? t.rh !== ans.rh : true);
+      const things = r.shuffle([ans, ...r.shuffle(PZ_THINGS.filter(ok)).slice(0, c.depth < 11 ? 2 : 3)]);
+      const clue = how === 'starts' ? 'Which one starts with the letter ' + ans.w[0].toUpperCase() + '?' : how === 'rhyme' ? 'Which one rhymes with ' + ans.rw.toUpperCase() + '?' : ans.rid;
+      return { kind: 'riddle', how, clue, things: things.map(t => t.w), ans: things.indexOf(ans), labels: c.words <= 40, st: { given: false } };
+    },
+    solve(p, lim) {
+      const fits = p.things.map(w => { const t = PZ_THINGS.find(x => x.w === w); return p.how === 'starts' ? p.clue.endsWith(w[0].toUpperCase() + '?') : p.how === 'rhyme' ? p.clue.includes(t.rw.toUpperCase()) : t.rid === p.clue; });
+      return fits.filter(Boolean).length === 1 && fits[p.ans] && lim > 0 ? { ok: true, path: [{ o: p.ans }] } : { ok: false, why: 'proven impossible' };
+    },
+    act: (p, st, a) => a.o === p.ans ? { given: true } : { given: false, pop: true },
+    done: (p, st) => st.given, hint: p => ({ o: p.ans }), answer: p => p.things[p.ans].length },
+  { id: 'levers', no: 12, name: 'Lever order', subject: 'Logic', play: 'solo', w: 10, est: 110, goal: 'Pull the levers in the right order',
+    make(r, c) {
+      const n = c.depth < 11 || c.setting === 'gentle' ? 3 : c.depth < 51 ? 4 : 5, cols = PZ_COLOURS.slice(0, n), order = r.shuffle(cols);
+      const perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p2 => [x, ...p2]));
+      const facts = [];
+      facts.push(['first', order[0]], ['last', order[n - 1]]);
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i < j) { facts.push(['before', order[i], order[j]]); if (j === i + 1) facts.push(['after', order[j], order[i]]); }
+      for (let i = 1; i < n; i++) facts.push(['notfirst', order[i]]);
+      const test = (f, p2) => f[0] === 'first' ? p2[0] === f[1] : f[0] === 'last' ? p2[n - 1] === f[1] : f[0] === 'before' ? p2.indexOf(f[1]) < p2.indexOf(f[2]) : f[0] === 'after' ? p2.indexOf(f[1]) === p2.indexOf(f[2]) + 1 : p2[0] !== f[1];
+      const all = perms(cols), clues = [];
+      for (const f of r.shuffle(facts)) {
+        if (all.filter(p2 => clues.every(g => test(g, p2))).length === 1) break;
+        if (all.filter(p2 => clues.every(g => test(g, p2))).length > all.filter(p2 => [...clues, f].every(g => test(g, p2))).length) clues.push(f);
+      }
+      const cap = s => s[0].toUpperCase() + s.slice(1);
+      const words = clues.map(f => f[0] === 'first' ? cap(f[1]) + ' goes first.' : f[0] === 'last' ? cap(f[1]) + ' goes last.' : f[0] === 'before' ? cap(f[1]) + ' comes before ' + f[2] + '.' : f[0] === 'after' ? cap(f[1]) + ' comes right after ' + f[2] + '.' : cap(f[1]) + ' is not first.');
+      return { kind: 'levers', cols: r.shuffle(cols), order, clues, words, st: { i: 0 } };
+    },
+    solve(p, lim) {
+      const n = p.order.length, perms = a => a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(p2 => [x, ...p2]));
+      const test = (f, p2) => f[0] === 'first' ? p2[0] === f[1] : f[0] === 'last' ? p2[n - 1] === f[1] : f[0] === 'before' ? p2.indexOf(f[1]) < p2.indexOf(f[2]) : f[0] === 'after' ? p2.indexOf(f[1]) === p2.indexOf(f[2]) + 1 : p2[0] !== f[1];
+      const all = perms(p.cols); if (all.length > lim) return { ok: false, why: 'too long to check' };
+      const fit = all.filter(p2 => p.clues.every(g => test(g, p2)));
+      return fit.length === 1 && fit[0].join() === p.order.join() ? { ok: true, path: p.order.map(c2 => ({ l: p.cols.indexOf(c2) })) } : { ok: false, why: 'proven impossible' };
+    },
+    act: (p, st, a) => p.cols[a.l] === p.order[st.i] ? { i: st.i + 1 } : { i: 0, pop: true },
+    done: (p, st) => st.i >= p.order.length, hint: (p, st) => ({ l: p.cols.indexOf(p.order[st.i]) }), answer: p => p.order.length },
+  { id: 'mirrors', no: 15, name: 'Mirrors and light beams', subject: 'Spatial', play: 'solo', w: 8, est: 140, goal: 'Turn the mirrors so the light reaches the crystal',
+    make(r, c) {
+      const GW = 9, GH = 9, turns = c.depth < 11 ? 2 : c.depth < 51 ? 3 : 4;
+      for (let tries = 0; tries < 60; tries++) {
+        let x = 0, z = r.int(1, GH - 2), d = 'E'; const src = [x, z], used = new Set([x + ',' + z]), mirrors = [];
+        let ok = true;
+        for (let t = 0; t <= turns && ok; t++) {
+          const len = r.int(2, 4);
+          for (let s = 0; s < len; s++) { x += PZ_DIRS[d][0]; z += PZ_DIRS[d][1]; if (x < 1 || z < 1 || x >= GW - 1 || z >= GH - 1 || used.has(x + ',' + z)) { ok = false; break; } used.add(x + ',' + z); }
+          if (!ok) break;
+          if (t < turns) { const nd = d === 'E' || d === 'W' ? r.pick(['N', 'S']) : r.pick(['E', 'W']); mirrors.push({ x, z, o: (d === 'E' && nd === 'N') || (d === 'W' && nd === 'S') || (d === 'N' && nd === 'E') || (d === 'S' && nd === 'W') ? 0 : 1 }); d = nd; }
+        }
+        if (!ok) continue;
+        const target = [x, z], extra = c.depth < 11 ? 0 : r.int(1, 2);
+        for (let i = 0; i < extra; i++) { const ex = r.int(1, GW - 2), ez = r.int(1, GH - 2); if (!used.has(ex + ',' + ez)) { used.add(ex + ',' + ez); mirrors.push({ x: ex, z: ez, o: r.int(0, 1), extra: true }); } }
+        const p = { kind: 'mirrors', GW, GH, src, target, mirrors: mirrors.map(m => ({ x: m.x, z: m.z, extra: !!m.extra })), ans: mirrors.map(m => m.o) };
+        let st = mirrors.map(m => 1 - m.o); if (!p.ans.length) continue;
+        p.st = { o: st };
+        if (PUZZLE_KINDS.find(k => k.id === 'mirrors').done(p, p.st)) continue;
+        return p;
+      }
+      return { kind: 'mirrors', GW, GH, src: [0, 4], target: [8, 4], mirrors: [], ans: [], st: { o: [] }, broken: true };
+    },
+    beam(p, o) {   // the cells the light passes, and whether it reaches the crystal
+      let [x, z] = p.src, d = 'E'; const cells = [];
+      for (let s = 0; s < 200; s++) {
+        x += PZ_DIRS[d][0]; z += PZ_DIRS[d][1];
+        if (x < 0 || z < 0 || x >= p.GW || z >= p.GH) return { cells, hit: false };
+        cells.push([x, z]);
+        if (x === p.target[0] && z === p.target[1]) return { cells, hit: true };
+        const mi = p.mirrors.findIndex(m => m.x === x && m.z === z);
+        if (mi >= 0) d = o[mi] === 0 ? { E: 'N', N: 'E', W: 'S', S: 'W' }[d] : { E: 'S', S: 'E', W: 'N', N: 'W' }[d];
+      }
+      return { cells, hit: false };
+    },
+    solve(p, lim) {
+      if (p.broken) return { ok: false, why: 'proven impossible' };
+      const n = p.mirrors.length; if ((1 << n) > lim) return { ok: false, why: 'too long to check' };
+      for (let m = 0; m < (1 << n); m++) { const o = p.mirrors.map((_, i) => (m >> i) & 1); if (this.beam(p, o).hit) { const path = []; o.forEach((v, i) => { if (v !== p.st.o[i]) path.push({ m: i }); }); return { ok: true, path }; } }
+      return { ok: false, why: 'proven impossible' };
+    },
+    act(p, st, a) { const o = st.o.slice(); o[a.m] = 1 - o[a.m]; return { o }; },
+    done(p, st) { return this.beam(p, st.o).hit; },
+    hint(p, st) { const s = this.solve({ ...p, st }, 1e5); return s.ok && s.path.length ? s.path[0] : null; }, answer: p => p.mirrors.length },
+  { id: 'runes', no: 16, name: 'Rune board', subject: 'Algebra', play: 'solo', w: 10, est: 100, goal: 'Finish the pattern of runes',
+    make(r, c) {
+      const per = c.depth < 11 ? 2 : c.depth < 51 ? r.pick([2, 3]) : r.pick([3, 4]), N = per === 2 ? r.pick([6, 8]) : per === 3 ? r.pick([6, 9]) : 8;
+      const pool = r.shuffle(PZ_RUNES), base = per === 2 ? [pool[0], pool[1]] : per === 3 ? r.pick([[pool[0], pool[1], pool[2]], [pool[0], pool[0], pool[1]]]) : r.pick([[pool[0], pool[0], pool[1], pool[1]], [pool[0], pool[1], pool[2], pool[3]], [pool[0], pool[1], pool[0], pool[2]]]);
+      const ring = Array.from({ length: N }, (_, i) => base[i % per]);
+      const k = Math.min(N - per, c.depth < 11 ? 2 : c.depth < 51 ? 3 : 4), blanks = [];
+      for (const i of r.shuffle([...ring.keys()])) {
+        if (blanks.length >= k) break;
+        const cls = i % per, others = [...ring.keys()].filter(j => j % per === cls && j !== i && !blanks.includes(j));
+        if (others.length) blanks.push(i);   // the same place in the pattern can still be seen elsewhere
+      }
+      blanks.sort((a, b) => a - b);
+      return { kind: 'runes', per, N, ring, blanks, st: { put: blanks.map(() => -1) } };
+    },
+    solve(p, lim) {
+      const k = p.blanks.length, ways = Math.pow(PZ_RUNES.length, k);
+      if (ways > lim) return { ok: false, why: 'too long to check' };
+      const fits = [];
+      for (let m = 0; m < ways; m++) {
+        const fill = p.blanks.map((_, i) => Math.floor(m / Math.pow(PZ_RUNES.length, i)) % PZ_RUNES.length), ring = p.ring.slice();
+        p.blanks.forEach((b, i) => { ring[b] = PZ_RUNES[fill[i]]; });
+        if (ring.every((v, i) => v === ring[(i + p.per) % p.N])) fits.push(fill);
+      }
+      if (fits.length !== 1) return { ok: false, why: 'proven impossible' };
+      const path = []; fits[0].forEach((f, i) => { for (let t = 0; t <= f; t++) path.push({ s: i }); });
+      return { ok: true, path };
+    },
+    act(p, st, a) { const put = st.put.slice(); put[a.s] = (put[a.s] + 1) % PZ_RUNES.length; return { put }; },
+    done: (p, st) => p.blanks.every((b, i) => PZ_RUNES[st.put[i]] === p.ring[b]),
+    hint: (p, st) => { const i = p.blanks.findIndex((b, j) => PZ_RUNES[st.put[j]] !== p.ring[b]); return i < 0 ? null : { s: i }; }, answer: p => p.per },
+  { id: 'scale', no: 18, name: 'Balance scale', subject: 'Algebra', play: 'solo', w: 10, est: 100, goal: 'Balance the scale',
+    make(r, c) {
+      const m = c.math, top = m <= 10 ? 10 : m <= 30 ? 20 : m <= 60 ? 100 : 500, k = m <= 10 ? 2 : r.int(2, 3);
+      const ws = Array.from({ length: k }, () => r.int(1, Math.max(2, Math.floor(top / k)))), target = ws.reduce((a, b) => a + b, 0);
+      let left = [String(target)];
+      if (m > 60) { const f = []; for (let a = 2; a <= 12; a++) if (target % a === 0 && target / a <= 12) f.push(a); if (f.length) { const a = r.pick(f); left = [a + ' × ' + (target / a)]; } }
+      else if (m > 20) { const a = r.int(1, target - 1); left = [String(a), String(target - a)]; }
+      const decoys = Array.from({ length: c.depth < 11 ? 2 : 3 }, () => r.int(1, Math.max(2, Math.floor(top / 2))));
+      const shelf = r.shuffle([...ws, ...decoys]);
+      return { kind: 'scale', left, target, shelf, st: { on: shelf.map(() => false) } };
+    },
+    solve(p, lim) {
+      const n = p.shelf.length; if ((1 << n) > lim) return { ok: false, why: 'too long to check' };
+      if (p.left.reduce((a, s) => a + pzEval(s), 0) !== p.target) return { ok: false, why: 'proven impossible' };
+      for (let m = 1; m < (1 << n); m++) { let s = 0; for (let i = 0; i < n; i++) if (m >> i & 1) s += p.shelf[i]; if (s === p.target) { const path = []; for (let i = 0; i < n; i++) if (m >> i & 1) path.push({ w: i }); return { ok: true, path }; } }
+      return { ok: false, why: 'proven impossible' };
+    },
+    act(p, st, a) { const on = st.on.slice(); on[a.w] = !on[a.w]; return { on }; },
+    done: (p, st) => p.shelf.reduce((a, w, i) => a + (st.on[i] ? w : 0), 0) === p.target,
+    hint(p, st) { const s = this.solve(p, 1e5); if (!s.ok) return null; const want = new Set(s.path.map(x => x.w)); const i = st.on.findIndex((v, j) => v !== want.has(j)); return i < 0 ? null : { w: i }; },
+    answer: p => p.target },
+  { id: 'lava', no: 20, name: 'Platforms over lava', subject: 'Timing', play: 'solo', w: 6, est: 70, goal: 'Hop across the stones over the lava', minDepth: 1,
+    make(r, c) {
+      const n = c.depth < 11 ? 3 : c.depth < 51 ? 4 : 5, gi = Math.max(0, DUN_LEVELS.indexOf(c.setting));
+      const period = [4.4, 3.6, 3][gi], up = [0.8, 0.68, 0.6][gi], off = r.pick([0.12, 0.18, 0.24]);
+      return { kind: 'lava', n, period, up, phase: Array.from({ length: n }, (_, i) => (i * off) % 1), st: { crossed: false } };
+    },
+    upAt: (p, i, t) => ((t / p.period + p.phase[i]) % 1) < p.up,
+    solve(p, lim) {   // each stone must be up together with the next for at least half a second of every turn
+      let moves = 0;
+      for (let i = 0; i + 1 < p.n; i++) {
+        let both = 0;
+        for (let s = 0; s < 100; s++) { if (++moves > lim) return { ok: false, why: 'too long to check' }; const t = p.period * s / 100; if (this.upAt(p, i, t) && this.upAt(p, i + 1, t)) both += p.period / 100; }
+        if (both < 0.5) return { ok: false, why: 'proven impossible' };
+      }
+      return { ok: true, path: [{ cross: 1 }] };
+    },
+    act: (p, st, a) => a.cross ? { crossed: true } : st, done: (p, st) => st.crossed, hint: () => ({ cross: 1 }), answer: p => p.n },
+];
+const pzKind = id => PUZZLE_KINDS.find(k => k.id === id) || null;
+// Build and check one puzzle room: rooms that fail are thrown away and noted; after misses the room is one step easier
+function pzRoom(kindId, seedText, ctx, rejected, limits = { moves: DUN.moves }) {
+  const K = pzKind(kindId);
+  for (let miss = 0, step = 0; miss < 9; miss++) {
+    const easier = Math.floor(miss / DUN.misses);
+    const c = { ...ctx, depth: Math.max(1, ctx.depth - easier * 10), math: Math.max(1, ctx.math - easier * 10), words: Math.max(1, ctx.words - easier * 10) };
+    const r = dunRng(seedText + '#' + miss), p = K.make(r, c), s = K.solve(p, limits.moves);
+    if (s.ok && K.done(p, p.st)) continue;   // already finished as built: made again
+    if (s.ok) { p.sol = s.path; p.est = K.est; return p; }
+    rejected.push({ kind: kindId, depth: ctx.depth, reason: s.why, p });
+    step++;
+  }
+  return null;
+}
+// ---- One floor of a dungeon (SPEC-086, SPEC-087) ----
+// The floor is a row of rooms along z inside a box of cells: a start room (Dunna on floor 1 and at rest stones), puzzle
+// rooms (and a monster hall in Gentle, Bold and Daring alike, with rattlers only in Bold and Daring), and an end room with
+// the way down, the chest (the run's last floor) or a lava vault gate (every 10th floor). Lava from floor 11; deep pits deeper.
+const DUN_W = 13, DUN_WS = 24, DUN_Y0 = 12, DUN_HY = 18, DUN_FL = 8;   // cells across (24 with a secret room), the box's lowest block, its height, the floor's walking level in the box
+const DC = { AIR: 0, WALL: 1, FLOOR: 2, DOOR: 3, LAVA: 4, STATUE: 5, PED: 6, PLAT: 7, SIDE: 8 };
+function dunFloorKinds(seedText, floor, n, prev, solvedKinds, easy) {
+  const r = dunRng(seedText + '|kinds'), out = [];
+  let last = prev || '';
+  for (let i = 0; i < n; i++) {
+    const ok = PUZZLE_KINDS.filter(k => k.play === 'solo' && DUN.kindsOn[k.id] !== false && k.id !== last && !(easy && k.words) && !(k.id === 'lava' && floor < 4));
+    const k = r.weighted(ok.length ? ok : PUZZLE_KINDS.filter(k2 => k2.id === 'code'), k2 => DUN.kindsW[k2.id] === undefined ? k2.w : DUN.kindsW[k2.id]);
+    out.push(k.id); last = k.id;
+  }
+  return out;
+}
+const dunRoomsOn = floor => floor < 6 ? 1 : floor < 26 ? 2 : 3;
+const dunModChance = floor => Math.min(80, DUN.modBase + DUN.modStep * Math.floor(floor / 10));
+// The plan of a floor. o: { seed, dun, day, floor, shuffle, replay, setting, math, words, last (the run's last floor), prev (kind before), easy }
+function dunFloorPlan(o) {
+  const base = [o.seed, o.dun, o.day, o.floor, o.shuffle || 0, o.replay || 0].join('|'), r = dunRng(base);
+  const D = dunById(o.dun), kinds = dunFloorKinds(base, o.floor, dunRoomsOn(o.floor), o.prev, null, o.easy), rejected = [];
+  const rooms = [{ type: 'start', len: 7 }];
+  let chain;
+  kinds.forEach((k, i) => {
+    const mods = {}, mc = dunModChance(o.floor);
+    if (r() * 100 < mc) mods.dark = true;
+    if (r() * 100 < mc) mods.mirror = true;
+    if (o.setting !== 'gentle' && r() * 100 < mc) mods.hazard = true;
+    if (r() * 100 < mc) mods.fewHints = true;
+    const ctx = { depth: o.floor, math: o.math || 1, words: o.words || 1, setting: o.setting, mods, chain: k === 'code' && o.floor >= 26 ? chain : undefined };
+    const p = pzRoom(k, base + '|room' + i, ctx, rejected);
+    const room = p ? { type: 'puzzle', kind: k, p, mods, len: k === 'statues' ? 11 : k === 'tiles' ? (p.L + 4) : k === 'mirrors' ? 11 : 9 } : { type: 'hall', len: 7 };
+    rooms.push(room);
+    if (p) chain = pzKind(k).answer(p);
+    if (i === 0 && kinds.length > 1 && r() < 0.6) rooms.push({ type: 'monsters', len: 9, pit: o.floor >= 26 && r() < 0.5 });
+  });
+  if (kinds.length === 1 && o.floor > 1 && r() < 0.5) rooms.splice(1, 0, { type: 'monsters', len: 9, pit: false });
+  const lastFloor = o.floor === o.last, vault = o.floor % 10 === 0 && !lastFloor;
+  rooms.push({ type: 'end', len: 7, exit: lastFloor ? 'chest' : vault ? 'vault' : 'stairs', lava: o.floor >= 11 });
+  // secret side door: a room the solver could not finish in time (or a big statue room), never needed to go on
+  let secret = null;
+  if (r() * 100 < DUN.secret && o.floor >= 3) {
+    const rr = [];
+    const big = pzRoom('statues', base + '|secret', { depth: o.floor + 20, math: o.math, words: o.words, setting: o.setting, mods: {}, big: true }, rr, { moves: Math.floor(DUN.moves / 10) });
+    const tooLong = rr.find(x => x.reason === 'too long to check');
+    secret = { p: tooLong ? tooLong.p : big, unchecked: !!tooLong };
+    if (secret.p) secret.p.sol = secret.p.sol || null; else secret = null;
+    for (const x of rr) if (x.reason === 'proven impossible') rejected.push(x);
+    if (tooLong) rejected.push({ kind: 'statues', depth: o.floor, reason: 'too long to check', secret: true });
+  }
+  // lay the rooms out along z
+  let z = 1;
+  for (const rm of rooms) { rm.z0 = z; rm.z1 = z + rm.len - 1; z = rm.z1 + 2; }
+  const DZ = z, cells = new Uint8Array(DUN_WS * DUN_HY * DZ);
+  const at = (x, y, zz) => (zz * DUN_HY + y) * DUN_WS + x;
+  const set = (x, y, zz, v) => { if (x >= 0 && x < DUN_WS && y >= 0 && y < DUN_HY && zz >= 0 && zz < DZ) cells[at(x, y, zz)] = v; };
+  const FL = DUN_FL, CEIL = FL + 6;
+  for (let zz = 0; zz < DZ; zz++) for (let x = 0; x < DUN_W; x++) for (let y = 0; y < DUN_HY; y++) {
+    const inside = x > 0 && x < DUN_W - 1 && y >= FL && y < CEIL && rooms.some(rm => zz >= rm.z0 && zz <= rm.z1);
+    set(x, y, zz, inside ? DC.AIR : (y === FL - 1 && x > 0 && x < DUN_W - 1 ? DC.FLOOR : DC.WALL));
+  }
+  // doors between rooms: open walkways (3 wide), closed gates after a puzzle room until it is solved
+  rooms.forEach((rm, i) => {
+    if (i === rooms.length - 1) return;
+    const dz = rm.z1 + 1, closed = rm.type === 'puzzle';
+    for (let x = 5; x <= 7; x++) for (let y = FL; y < FL + 3; y++) set(x, y, dz, closed ? DC.DOOR : DC.AIR);
+    for (let x = 5; x <= 7; x++) set(x, FL - 1, dz, DC.FLOOR);
+    rm.door = closed ? dz : null;
+  });
+  // what stands in each room
+  const props = [];
+  for (const rm of rooms) {
+    const mid = Math.floor((rm.z0 + rm.z1) / 2);
+    if (rm.type === 'start') props.push({ t: 'arrive', x: 6, z: rm.z0 + 1 }, { t: o.floor % DUN.rest === 0 ? 'reststone' : 'lamp', x: 3, z: mid });
+    if (rm.type === 'end') {
+      props.push({ t: rm.exit, x: 6, z: rm.z1 - 1 });
+      if (rm.lava) { for (const x of [2, 3, 9, 10]) for (let zz = rm.z0 + 1; zz <= rm.z0 + 3; zz++) set(x, FL - 1, zz, DC.LAVA); }
+      if (rm.exit === 'vault') props.push({ t: 'vaultgate', x: 6, z: rm.z1 });
+    }
+    if (rm.type === 'monsters') {
+      const n = o.setting === 'gentle' ? 2 : o.setting === 'bold' ? 3 : 4;
+      for (let i = 0; i < n; i++) props.push({ t: 'monster', x: 2 + ((i * 3) % 9), z: rm.z0 + 2 + (i % 3) * 2, rattler: o.setting !== 'gentle' && i % 2 === 1 });
+      if (rm.pit) { for (let x = 1; x <= 11; x++) if (x < 5 || x > 7) for (let zz = mid - 1; zz <= mid + 1; zz++) for (let y = 0; y < FL; y++) set(x, y, zz, DC.AIR); }
+    }
+    if (rm.type !== 'puzzle') continue;
+    const p = rm.p, z0 = rm.z0;
+    if (rm.kind === 'code') { props.push({ t: 'dial', x: 6, z: z0 + 2 }); p.spots.forEach(([wall, off], i) => props.push({ t: 'plate', i, wall, x: wall === 'W' ? 1 : wall === 'E' ? 11 : off, z: wall === 'S' ? rm.z1 : z0 + off })); set(6, FL, z0 + 2, DC.PED); }
+    if (rm.kind === 'arrow') { props.push({ t: 'arrowwall', x: 6, z: rm.z1 }, { t: 'pad', x: 6, z: z0 + 3 }); set(6, FL, z0 + 3, DC.PED); }
+    if (rm.kind === 'riddle') { props.push({ t: 'riddleboard', x: 6, z: rm.z1 }); p.things.forEach((w, i) => { const x = 2 + Math.round(i * 8 / Math.max(1, p.things.length - 1)); props.push({ t: 'thing', i, w, x, z: z0 + 3 }); set(x, FL, z0 + 3, DC.PED); }); }
+    if (rm.kind === 'levers') { props.push({ t: 'plaque', x: 6, z: rm.z1 }); p.cols.forEach((col, i) => { const x = 2 + Math.round(i * 8 / Math.max(1, p.cols.length - 1)); props.push({ t: 'lever', i, col, x, z: z0 + 2 }); }); }
+    if (rm.kind === 'scale') { props.push({ t: 'scale', x: 6, z: z0 + 4 }); set(5, FL, z0 + 4, DC.PED); set(6, FL, z0 + 4, DC.PED); set(7, FL, z0 + 4, DC.PED); p.shelf.forEach((w, i) => props.push({ t: 'weight', i, x: 2 + i * 2 > 10 ? 10 : 2 + i * 2, z: z0 + 1 })); }
+    if (rm.kind === 'runes') { props.push({ t: 'runeboard', x: 6, z: z0 + 4 }); }
+    if (rm.kind === 'tiles') { props.push({ t: 'tilefloor', x: 3, z: z0 + 2, rule: p.rule.text }); for (let zz = z0 + 2; zz < z0 + 2 + p.L; zz++) for (const x of [1, 2, 10, 11]) for (let y = FL; y < FL + 2; y++) set(x, y, zz, DC.WALL); }
+    if (rm.kind === 'mirrors') { props.push({ t: 'beam', x: 2, z: z0 + 1 }); p.mirrors.forEach((m, i) => { props.push({ t: 'mirror', i, x: 2 + m.x, z: z0 + 1 + m.z }); set(2 + m.x, FL, z0 + 1 + m.z, DC.PED); }); props.push({ t: 'crystal', x: 2 + p.target[0], z: z0 + 1 + p.target[1] }); set(2 + p.target[0], FL, z0 + 1 + p.target[1], DC.PED); }
+    if (rm.kind === 'statues') {
+      const ox = 2, oz = z0 + 1;
+      p.grid.forEach((row, gz) => [...row].forEach((ch, gx) => { if (ch === '#' && gx > 0 && gz > 0 && gx < p.S - 1 && gz < p.S - 1) for (let y = FL; y < FL + 2; y++) set(ox + gx, y, oz + gz, DC.WALL); }));
+      p.st.boxes.forEach((b, i) => { set(ox + b[0], FL, oz + b[1], DC.STATUE); set(ox + b[0], FL + 1, oz + b[1], DC.STATUE); props.push({ t: 'statue', i }); });
+      p.plates.forEach((q, i) => props.push({ t: 'statplate', i, x: ox + q[0], z: oz + q[1] }));
+      rm.ox = ox; rm.oz = oz;
+    }
+    if (rm.kind === 'lava') {
+      const a = z0 + 2, b = a + p.n + 1;
+      for (let zz = a; zz < b; zz++) for (let x = 1; x <= 11; x++) set(x, FL - 1, zz, DC.LAVA);
+      for (let i = 0; i < p.n; i++) props.push({ t: 'platform', i, x: 6, z: a + 1 + i }), set(6, FL - 1, a + 1 + i, DC.PLAT);
+      rm.lavaFrom = a; rm.lavaTo = b - 1;
+    }
+    if (rm.mods.hazard) props.push({ t: 'monster', x: 2, z: rm.z1 - 1, rattler: o.setting !== 'gentle', patrol: true });
+  }
+  if (secret) {   // the side door is in the east wall of the first puzzle room
+    const rm = rooms.find(x => x.type === 'puzzle') || rooms[0], dz = Math.floor((rm.z0 + rm.z1) / 2);
+    for (let y = FL; y < FL + 2; y++) set(DUN_W - 1, y, dz, DC.SIDE);
+    const S = secret.p.S, z0 = Math.max(1, dz - Math.floor(S / 2));
+    for (let x = DUN_W; x < DUN_W + S; x++) for (let zz = z0; zz < z0 + S; zz++) for (let y = FL - 1; y < CEIL; y++) set(x, y, zz, y === FL - 1 ? DC.FLOOR : (x === DUN_W + S - 1 || zz === z0 || zz === z0 + S - 1) ? DC.WALL : DC.AIR);
+    for (let y = FL; y < FL + 2; y++) set(DUN_W, y, dz, DC.AIR);
+    secret.p.grid.forEach((row, gz) => [...row].forEach((ch, gx) => { if (ch === '#' && gx > 0 && gz > 0 && gx < S - 1 && gz < S - 1) for (let y = FL; y < FL + 2; y++) set(DUN_W + gx, y, z0 + gz, DC.WALL); }));
+    secret.p.st.boxes.forEach(b => { set(DUN_W + b[0], FL, z0 + b[1], DC.STATUE); set(DUN_W + b[0], FL + 1, z0 + b[1], DC.STATUE); });
+    secret.dz = dz; secret.ox = DUN_W; secret.oz = z0;
+  }
+  const est = (rooms.reduce((s, rm) => s + (rm.p ? rm.p.est : rm.type === 'monsters' ? 50 : 15), 0) + 25) * DUN.timePct / 100;
+  return { floor: o.floor, dun: o.dun, look: dunLookOf(o, r), DZ, cells, rooms, props, secret, rejected, est, setting: o.setting, kinds };
+}
+function dunLookOf(o, r) {
+  const keys = ['mine', 'halls', 'runes', 'crystal', 'float', 'lava'], D = dunById(o.dun);
+  const w = k => (DUN.looks[keys.indexOf(k)] || 0) * (k === D.look ? 3 : 1) * ((k === 'lava' || k === 'float') ? 1 + o.floor / 25 : 1);
+  return r.weighted(keys, w) || D.look;
+}
+const dunCellAt = (P, x, y, z) => (x < 0 || x >= DUN_WS || y < 0 || y >= DUN_HY || z < 0 || z >= P.DZ) ? DC.WALL : P.cells[(z * DUN_HY + y) * DUN_WS + x];
+// Can the hero walk from the start to the end with every door open, and reach every puzzle thing? (the solvability check's
+// part about the floor itself: no key locked behind its own door, every clue and lever reachable)
+function dunFloorWalkable(P) {
+  const FL = DUN_FL, walk = (x, z) => { const c = dunCellAt(P, x, FL, z), u = dunCellAt(P, x, FL - 1, z); return (c === DC.AIR || c === DC.DOOR) && (u === DC.FLOOR || u === DC.PLAT || u === DC.LAVA); };
+  const start = P.props.find(p => p.t === 'arrive'), end = P.props.find(p => ['stairs', 'chest', 'vault'].includes(p.t));
+  const seen = new Set([start.x + ',' + start.z]), q = [[start.x, start.z]];
+  while (q.length) {
+    const [x, z] = q.shift();
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, k = nx + ',' + nz; if (seen.has(k) || !walk(nx, nz)) continue; seen.add(k); q.push([nx, nz]); }
+  }
+  const near = (x, z) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => seen.has((x + dx) + ',' + (z + dz)));
+  const things = P.props.filter(p => ['dial', 'pad', 'thing', 'lever', 'scale', 'weight', 'runeboard', 'mirror'].includes(p.t));
+  return { ok: near(end.x, end.z) && things.every(t => near(t.x, t.z)), cells: seen.size };
+}
+// ---- The Quests tab's daily list (SPEC-085) ----
+// From the seed and the day alone, so every hero in a shared world sees the same dungeons. Today's 3 come from the solo
+// dungeons this hero knows (the first three are always known); the special quest stays up to its third day; the team pick
+// is one of the four team dungeons.
+function dunDaily(seedV, day, known, specialHeld) {
+  const inWorld = id => DUNGEONS.findIndex(d => d.id === id) < DUN.count;
+  const r = dunRng(seedV + '|daily|' + day), solo = DUN_SOLO.filter(inWorld), teams = DUN_TEAMS.filter(inWorld);
+  const pool = solo.filter(id => known.includes(id) || DUN_SOLO.indexOf(id) < 3);
+  const three = r.shuffle(pool).slice(0, 3).map((id, i) => ({ id, label: [10, 30, 60][i], mins: DUN.mix[i] }));
+  const sNum = Math.floor(dunDayNum(day) / Math.max(1, DUN.specialDays)), rs = dunRng(seedV + '|special|' + sNum);
+  const special = specialHeld && dunDayNum(day) - dunDayNum(specialHeld.from) < DUN.specialDays && !specialHeld.done ? specialHeld : { id: rs.pick(pool), from: day, label: 'sp', mins: DUN.mixSpecial };
+  const team = teams.length ? { id: r.pick(teams), label: 30, mins: DUN.mixTeam } : null;
+  return { day, three, special, team };
+}
+// How many floors a daily run has, for its time label: floors are added until the planned time is reached (3 to 10, the special up to 12)
+function dunRunFloors(seedV, dunId, day, startFloor, mins, setting, shuffle) {
+  let s = 0, f = 0;
+  const max = mins > DUN.mix[2] ? DUN.runMax + 2 : DUN.runMax;
+  while (f < max && (f < DUN.runMin || s < mins * 60)) {
+    const fl = startFloor + f, kinds = dunFloorKinds([seedV, dunId, day, fl, shuffle || 0, 0].join('|'), fl, dunRoomsOn(fl), '', null, false);
+    s += (kinds.reduce((a, k) => a + pzKind(k).est, 0) + 25 + (fl > 1 ? 25 : 0)) * DUN.timePct / 100;
+    f++;
+  }
+  return { floors: f, est: Math.max(1, Math.round(s / 60)) };
+}
+const dunAboutMin = m => m < 10 ? Math.max(1, Math.round(m)) : Math.round(m / 5) * 5;
+// ---- Humstones (SPEC-086): placed by the seed on land every world already has ----
+// Cave mouths, mountain sides, near castles and near the Lanternmasts. Old worlds get them too. Each of the ten dungeons has
+// one or more; the first three dungeons get the humstones nearest the start, so a child always knows three.
+let dunStonesCache = null, dunStoneWork = null;
+// Planned a few cave cells at a time (budget), so the screen never stops: null until the plan is finished
+function dunStonesStep(budget = 3) {
+  const sig = seed + '|' + gen + '|' + DUN.stones + '|' + DUN.count;
+  if (dunStonesCache && dunStonesCache.sig === sig) return dunStonesCache.list;
+  if (!dunStoneWork || dunStoneWork.sig !== sig) dunStoneWork = { sig, gx: -4, gz: -4, cand: [] };
+  const W = dunStoneWork, R = 900, ok = (x, z) => inPlay(x - 4, z - 4) && inPlay(x + 4, z + 4) && groundY(x, z) > WATER_Y && Math.hypot(x - CENTER, z - CENTER) > 24;
+  while (budget-- > 0 && W.gx <= 4) {
+    const m = gen >= 2 ? mouthInCell(W.gx, W.gz) : null;
+    if (m && m.steps && m.steps.length) { const s = m.steps[0], x = s[0] + 3, z = s[1] + 3; if (ok(x, z)) W.cand.push({ x, z, why: 'cave' }); }
+    if (++W.gz > 4) { W.gz = -4; W.gx++; }
+  }
+  if (W.gx <= 4) return null;
+  const cand = W.cand.slice();
+  try { for (const c of castlesIn(CENTER - R, CENTER - R, CENTER + R, CENTER + R)) { const [mx, mz] = castleMid(c); for (let k = 0; k < 8; k++) { const a = hash3(Math.round(mx), k, Math.round(mz), seed + 8801) * Math.PI * 2, d = Math.max(c.W, c.D) / 2 + 10; const x = Math.round(mx + Math.cos(a) * d), z = Math.round(mz + Math.sin(a) * d); if (ok(x, z) && !castlesIn(x - 2, z - 2, x + 2, z + 2).length) { cand.push({ x, z, why: 'castle' }); break; } } } } catch (e) {}
+  for (let gx = -R; gx <= R; gx += 60) for (let gz = -R; gz <= R; gz += 60) {
+    const x = CENTER + gx + Math.floor(hash3(gx, 3, gz, seed + 8811) * 40), z = CENTER + gz + Math.floor(hash3(gx, 4, gz, seed + 8821) * 40);
+    if (!ok(x, z)) continue;
+    const h = groundY(x, z), rise = Math.max(...[[5, 0], [-5, 0], [0, 5], [0, -5]].map(([dx, dz]) => groundY(x + dx, z + dz) - h));
+    if (rise >= 4) cand.push({ x, z, why: 'mountain' }); else if (Math.abs(gx) + Math.abs(gz) <= 240) cand.push({ x, z, why: 'land' });
+  }
+  try { if (typeof skyPlan === 'function') for (const hb of skyPlan().harbours || []) { const x = Math.round(hb.x) + 8, z = Math.round(hb.z) + 8; if (ok(x, z)) cand.push({ x, z, why: 'mast' }); } } catch (e) {}
+  const byDist = cand.sort((a, b) => Math.hypot(a.x - CENTER, a.z - CENTER) - Math.hypot(b.x - CENTER, b.z - CENTER) || a.x - b.x || a.z - b.z);
+  const list = [], far = (c, d) => list.every(s => Math.hypot(s.x - c.x, s.z - c.z) >= d);
+  const n = Math.min(DUNGEONS.length, DUN.count);
+  for (let d = 0; d < Math.min(3, n); d++) { const c = byDist.find(c2 => far(c2, 30)); if (c) list.push({ ...c, d, i: list.length }); }
+  for (const c of dunRng(seed + '|stones').shuffle(byDist)) {
+    if (list.length >= Math.max(n, DUN.stones)) break;
+    if (!far(c, 40)) continue;
+    const counts = DUNGEONS.slice(0, n).map((_, i) => list.filter(s => s.d === i).length), d = counts.indexOf(Math.min(...counts));
+    list.push({ ...c, d, i: list.length });
+  }
+  dunStonesCache = { sig, list };
+  return list;
+}
+function dunStones() { let l = null; while (!(l = dunStonesStep(100))); return l; }
+// A hint's direction word (8 ways; north is -z, the way the map shows it)
+function dunWay(fx, fz, tx, tz) {
+  const a = Math.atan2(tx - fx, -(tz - fz)), i = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+  return DUN_TEXT.ways[i];
+}
+// ---- A hero's dungeon things (kept with the saved game) ----
+function dunHeroNew() { return { xp: 0, found: [], hinted: [], rest: {}, day: '', tries: 0, shuf: {}, entered: [], done: {}, special: null, glow: false, seen: '', solved: [], notes: 0, log: [], doors: [], lastHint: '', replay: {} }; }
+function dunHeroFrom(a) {
+  const h = dunHeroNew();
+  if (!a || typeof a !== 'object') return h;
+  const ids = v => Array.isArray(v) ? v.filter(x => typeof x === 'string' && dunById(x)).slice(0, 20) : [];
+  h.xp = Number.isFinite(a.xp) && a.xp >= 0 ? Math.min(1e9, Math.floor(a.xp)) : 0;
+  h.found = ids(a.found); h.hinted = ids(a.hinted); h.entered = ids(a.entered);
+  if (a.rest && typeof a.rest === 'object') for (const k of Object.keys(a.rest)) if (dunById(k) && Number.isInteger(a.rest[k]) && a.rest[k] > 0) h.rest[k] = Math.min(100000, a.rest[k]);
+  h.day = typeof a.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(a.day) ? a.day : '';
+  h.seen = typeof a.seen === 'string' ? a.seen.slice(0, 10) : '';
+  h.tries = Number.isInteger(a.tries) && a.tries >= 0 ? Math.min(a.tries, 1000) : 0;
+  if (a.shuf && typeof a.shuf === 'object') for (const k of Object.keys(a.shuf)) if (dunById(k) && Number.isInteger(a.shuf[k])) h.shuf[k] = Math.max(0, Math.min(50, a.shuf[k]));
+  if (a.done && typeof a.done === 'object') for (const k of Object.keys(a.done).slice(0, 20)) { const v = a.done[k]; if (v && Number.isFinite(v.min)) h.done[k] = { min: Math.max(0, Math.round(v.min)), label: v.label, bonus: Number(v.bonus) || 0, pts: Number(v.pts) || 0 }; }
+  if (a.replay && typeof a.replay === 'object') for (const k of Object.keys(a.replay)) if (dunById(k) && Number.isInteger(a.replay[k])) h.replay[k] = Math.max(0, Math.min(100, a.replay[k]));
+  if (a.special && dunById(a.special.id) && typeof a.special.from === 'string') h.special = { id: a.special.id, from: a.special.from.slice(0, 10), label: 'sp', mins: DUN.mixSpecial, done: !!a.special.done, partly: !!a.special.partly };
+  h.glow = a.glow === true;
+  h.solved = Array.isArray(a.solved) ? a.solved.filter(x => typeof x === 'string').slice(-400) : [];
+  h.notes = Number.isInteger(a.notes) && a.notes >= 0 ? a.notes : 0;
+  h.log = Array.isArray(a.log) ? a.log.filter(e => Array.isArray(e) && typeof e[0] === 'string' && e.length >= 5).slice(-90) : [];
+  h.doors = Array.isArray(a.doors) ? a.doors.filter(d => d && Number.isFinite(d.x) && Number.isFinite(d.z) && Number.isFinite(d.y) && dunById(d.id)).slice(-10) : [];
+  h.lastHint = typeof a.lastHint === 'string' ? a.lastHint.slice(0, 120) : '';
+  return h;
+}
+// A new day: the list is new, shuffles go back to 0, tries come back; an unfinished special quest stays (dunDaily)
+function dunNewDay(h, day) {
+  if (h.day === day) return false;
+  h.day = day; h.tries = 0; h.shuf = {}; h.entered = []; h.done = {}; h.glow = false; h.replay = {};
+  return true;
+}
+// The parent's Activity counts (SPEC-090): one line per Toronto day for 90 days: [day, runs, deepest floor, minutes, { subject: puzzles }]
+function dunLogAdd(h, day, o) {
+  let e = h.log.find(x => x[0] === day);
+  if (!e) { e = [day, 0, 0, 0, {}]; h.log.push(e); }
+  e[1] += o.runs || 0; e[2] = Math.max(e[2], o.deepest || 0); e[3] += o.minutes || 0;
+  for (const [k, v] of Object.entries(o.subjects || {})) e[4][k] = (e[4][k] || 0) + v;
+  const cut = dunDayNum(day) - 90;
+  h.log = h.log.filter(x => dunDayNum(x[0]) > cut).slice(-90);
+}
+function dunLogTotals(h, today) {
+  const cut = dunDayNum(today) - 90, out = { runs: 0, deepest: 0, minutes: 0, subjects: {} };
+  for (const e of h.log) if (dunDayNum(e[0]) > cut) { out.runs += e[1]; out.deepest = Math.max(out.deepest, e[2]); out.minutes += e[3]; for (const [k, v] of Object.entries(e[4] || {})) out.subjects[k] = (out.subjects[k] || 0) + v; }
+  return out;
+}
+// ---- end of quest dungeons rules ----
 // ---- Saving: the character and the world are kept on this device (no accounts, no personal data) ----
 const SAVE_KEY = 'kidsgame.save.v1';   // the old single save; moved into a slot on first start
 const SLOT_MAX = 100;                    // fail-safe limit on saved games on this device
@@ -3288,8 +4043,8 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
-      pos: [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
   } catch (e) {}
@@ -3366,8 +4121,10 @@ const BADGE_SET_TEXT = {
   bushes: { name: 'Bush finder', what: 'kinds of bush' },   // working name (0.6.154): the level names wait for the Lore Keeper
   castle: { name: 'Castle restorer', what: 'Castle projects you helped finish' },
   sky: { name: 'Sky explorer', what: 'sky islands visited', names: ['Cloud hopper', 'Island hopper', 'Sky wanderer', 'Sky explorer'] },   // 0.6.140 (SPEC-076)
+  notes: { name: 'Note-finder', what: 'secret rooms cracked' },   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
 };
-let BADGE_LADDER = [25, 75, 250, 800, 2500];   // the owner's Badges card (badge_g1 to badge_g5)
+let BADGE_LADDER = [25, 75, 250, 800, 2500];
+let NOTE_BADGES = [1, 3, 10, 25];   // Note-finder: secret rooms cracked (the owner's badge_note_1 to 4)   // the owner's Badges card (badge_g1 to badge_g5)
 // The sets, in the page's order. levels(): thresholds; count(): how far this child is; open(): '' or why not
 const BADGE_SETS = [
   { id: 'quiz', levels: () => quizBadges, count: () => quizRightTotal(), open: () => quizOn },
@@ -3376,6 +4133,7 @@ const BADGE_SETS = [
   { id: 'trees', levels: () => TREE.book, count: () => treeBookCount(), open: () => !!treeTable, items: () => LEAF_TOPPERS.slice(1).map(l => l[0]) },
   { id: 'bushes', levels: () => TREE.bbook, count: () => bookCount('bushes'), open: () => !!bushTable },   // 0.6.154
   { id: 'castle', counter: true, count: () => restoreBadge, open: () => true },
+  { id: 'notes', levels: () => NOTE_BADGES, count: () => dunHero.notes, open: () => true },   // 0.6.163 (SPEC-087)
   { id: 'sky', levels: () => SKY.badges, count: () => skyHero.visited.length, open: () => true, extra: () => fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }) },   // islands visited; sky charts on the same row
 ];
 const badgeSetOf = id => BADGE_SETS.find(s => s.id === id);
@@ -4098,6 +4856,7 @@ function waterNear(x, y, z) {
 
 const FOOT = 0.01;   // the feet and the top of the head are checked this far inside the body
 function hits(x, y, z) {
+  if (dunP) return hitsBlocks(x, y, z);   // the Underhum has no trees or airships (0.6.163)
   for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [FOOT, HH - FOOT]) {
     if (solid(get(Math.floor(x + dx), Math.floor(y + dy), Math.floor(z + dz)))) return true;
   }
@@ -4404,9 +5163,9 @@ function gain(p, n) {
 // Every change of gems goes through gemChange with a reason, so "My gems" can show where gems came from and went, and the
 // balance always equals the sum of the ledger. The save keeps the last 500 entries; older ones are folded into one total.
 // A grant from the server carries a one-time key (grantOnce): the same key is never added twice.
-const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'family_gift'];
+const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'family_gift', 'dungeon'];
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
-const GEM_WORDS = { start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
+const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
   store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
@@ -4885,6 +5644,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.163', title: 'Quests and dungeons!', items: [
+    'New Quests tab in the chat! Three dungeon runs, a special quest and a team dungeon every day. Finish them all to glow gold.',
+    'Glowing humstones now lead down to the Underhum: ten dungeons to find, rest stones, a dungeon bag and a new level, Delving.',
+    'Every dungeon room is a new puzzle: light beams, rune boards, balance scales, lava platforms and more, at your own maths level.',
+    'Grown-ups can now choose how intense dungeons are: Gentle, Bold or Daring.',
+  ] },
   { v: '0.6.162', title: 'Bigger Save button', items: [
     'Change my hero and Change my name have a big Save button that stays in view, and an X at the top to close.',
   ] },
@@ -5652,6 +6417,7 @@ function powersHtml() {
   return `<div class="pname">${esc(playerName)}</div>` + `<button id="badgesBtn" style="display:block;width:100%;min-height:56px;margin:4px 0 12px;border:0;border-radius:999px;background:#2e852e;color:#fff;font-size:18px;font-weight:800;cursor:pointer">&#11088; ${esc(BADGE_TEXT.open)}</button>` +   // the quiz stars and Castle restorer moved to the Badges page
     row('dig', pw.dig.xp / need(pw.dig.lvl)) + row('build', pw.build.xp / need(pw.build.lvl)) + row('inv', invTotal() / invCap()) +
     row('fight', pw.fight.xp / need(pw.fight.lvl)) + (skills.length ? row('magic', pw.magic.xp / need(pw.magic.lvl)) : '') +
+    (() => { const L = dunLevelOf(dunHero.xp); return `<div class="prow">Delving Lv ${L.lvl}<div class="bar"><div style="width:${L.need ? Math.min(1, L.into / L.need) * 100 : 100}%;background:#8e7bff"></div></div></div>`; })() +   // 0.6.163 (SPEC-086)
     (missions.n ? `<div class="prow">Missions done: ${missions.n}</div>` : '') +   // SPEC-050 C
     `<div class="small">World ${esc(worldId || 'alone')} &middot; v${VERSION}` + (others.size ? ' &middot; With: ' + [...others.values()].filter(o => !o.hidden).map(o => esc(o.name)).join(', ') : '') + `</div>` +
     `<button id="powersClose">Close</button>`;
@@ -5919,6 +6685,7 @@ function digCell(x, y, z) {
   gain('dig', 1);
   dirty = true;
   tutEvent('dig', { x, y, z });
+  try { dunDugCheck(x, y, z); } catch (e) { logError(e, 'dungeons'); }   // a hidden door, sometimes, deep down (0.6.163, SPEC-086)
   return true;
 }
 
@@ -7319,7 +8086,14 @@ function blockFromQuickBar() {
   return qb.find(isBlock) || null;
 }
 
+let pendingDun = null;   // a tap on something below in the Underhum (0.6.163)
 canvas.addEventListener('pointerdown', e => {
+  if (dunInside()) {   // below, a tap plays the room: it never digs, builds or casts
+    if (e.button === 2 || touches.size > 1) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
+    pendingDun = dunTapAt(e.clientX, e.clientY);
+    return;
+  }
   if (e.button === 2 && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY) || snowTapAt(e.clientX, e.clientY))) return;   // a right-click on a bird never places a block or casts (0.6.98)
   if (e.button === 2 && defOf(held()) && defOf(held()).kind === 'spell') { fireAt(e.clientX, e.clientY); return; }
   if (e.button === 2) {
@@ -7399,6 +8173,8 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointerup', e => {
   if (press && press.id === e.pointerId && !press.moved && pendingPlace) placeCell(...pendingPlace);
+  if (pendingDun && press && press.id === e.pointerId && !press.moved) { try { dunTapDo(pendingDun); } catch (er) { logError(er, 'dungeons'); } }   // a tap below (0.6.163)
+  pendingDun = null;
   if (press && press.id === e.pointerId && !press.moved && pendingCast) {
     const before = fireballs.length;
     fireAt(pendingCast.x, pendingCast.y);
@@ -7852,6 +8628,7 @@ function vitalCardEnd(what) {
 // A tap on Vital: during the nine steps, Stop the help adventure?; afterwards, Shall I go and rest for a while?
 function tapPal() {
   if (!pal || pal.mode === 'leave' || anyPanelOpen()) return;
+  dunHint('vital');   // a hint about a humstone, now and then (0.6.163, SPEC-086)
   if (tutRunning()) vitalCard('stop');
   else if (!tut) vitalCard('rest');
 }
@@ -8279,6 +9056,7 @@ function mireloPanelHtml(f) {
 function openMirelo() {
   const f = friend;
   if (!f || !f.mage || tipPanel || mireloRun.lesson) return;
+  dunHint('mirelo');   // 0.6.163 (SPEC-086)
   if (f.state === 'come') f.state = 'wait';
   if (teachOn && !mireloNeedsLesson()) { openTeach(); return; }   // Teacher Mirelo (0.6.103, test switch only)
   f.talk = mireloNeedsLesson() ? 'lesson' : 'tip';
@@ -9598,7 +10376,7 @@ function update(dt) {
   vx = wx * speed;
   vz = wz * speed;
   const skyPrev = [px, py, pz];   // 0.6.145: where the hero stood before this step (a gangplank without a ticket sends them back)
-  skyFloatSteer(dt, wx, wz);   // floating down under an umbrella or a glider (SPEC-074, SPEC-077)
+  if (!dunP) skyFloatSteer(dt, wx, wz);   // floating down under an umbrella or a glider (SPEC-074, SPEC-077)
 
   // A wall or a shore stops the character walking. Recorded so that jump can climb it from the water.
   let blocked = false;
@@ -9639,11 +10417,13 @@ function update(dt) {
     vy = 0;
   }
 
+  if (!dunP) {   // below in the Underhum (0.6.163) the world's things wait
   skyGearStand();   // the gear steps of a sky challenge (SPEC-076)
   skyFallCheck();   // a glider opens on a fall of 30 blocks or more; an umbrella or glider on a fall from the sky
   if (py < -10) { [px, py, pz] = topSpawnPoint(); vy = 0; }
   try { skyAboardCheck(skyPrev, dt); } catch (e) { logError(e, 'sky travel'); }   // stepping aboard or off an airship (0.6.145)
   try { skyIslandTick(); } catch (e) { logError(e, 'sky islands'); }
+  }
 
   // Inventory power grows while the bag is full
   if (invTotal() >= invCap()) {
@@ -9651,6 +10431,7 @@ function update(dt) {
     if (invTimer >= 1) { invTimer -= 1; gain('inv', 1); }
   } else invTimer = 0;
 
+  if (!dunP) {   // the world's things wait while the hero is below (0.6.163)
   updateDig(dt);
   chopTick(dt);   // chopping a tree (0.6.153)
   mireloTick(dt);   // 0.6.93 (SPEC-028): Mirelo teaches the fireball; the old panel is the fallback
@@ -9662,6 +10443,7 @@ function update(dt) {
   updateFriend(dt);
   try { tutTick(dt); } catch (e) { logError(e, 'first adventure'); }   // 0.6.129 (SPEC-041)
   updateDrops(performance.now() / 1000);
+  }
 
   const moving = sx || sz;
   if (moving) avatar.rotation.y = Math.atan2(vx, vz);
@@ -9697,7 +10479,7 @@ function update(dt) {
   placeCamera(dt);
 
   const head = get(Math.floor(px), Math.floor(py + HH), Math.floor(pz));
-  const under = solid(head);
+  const under = solid(head) && !dunP;
   scene.background.setHex(under ? 0x2b2238 : head === T.WATER ? 0x3d7fb0 : 0x87ceeb);
   skyGroup.visible = !under;
 
@@ -11391,6 +12173,8 @@ function mergeEaten(list) {
 }
 // The merchant whose cart (or one of its guards) is under the screen point (x, y), or null
 function merchantAt(x, y) {
+  const hm = humAt(x, y);   // a humstone (0.6.163, EPIC-8)
+  if (hm) return hm;
   const sk = skyTapAt(x, y);   // Captain Gusterby, Ottie, a sky challenge's chest (0.6.140)
   if (sk) return sk;
   for (const o of [...missionObjs.values(), ...missionMirrors.values()]) {   // an Asker or a marked monster (SPEC-050 C)
@@ -11826,6 +12610,7 @@ function vendorGoods(v) {
 }
 function openVendor(v) {
   if (tradePanel || anyPanelOpen() || !VENDOR_BUILT[v.job]) return;
+  if (v.job === 'blacksmith') dunHint('smith');   // 0.6.163 (SPEC-086)
   tutEvent('seller');
   const el = document.createElement('div');
   el.id = 'tradePanel';
@@ -12567,6 +13352,7 @@ function missionTargets() {
     else if (missionShows(m) && m.at) out.push(m.at);
   }
   if (typeof postGoal !== 'undefined' && postGoal) out.push([postGoal.x, postGoal.z]);   // a trading post chosen on a castle board (0.6.122, SPEC-051)
+  if (typeof dunGoal !== 'undefined' && dunGoal) out.push([dunGoal.x, dunGoal.z]);   // Go on the Quests tab: the nearest humstone (0.6.163, SPEC-085)
   return out;
 }
 // ---- Quest arrow place (0.6.123) ----
@@ -13050,11 +13836,12 @@ async function syncParent() {
   if (!sb || !cloudSignedIn() || !cloudUserId()) return;
   try {
     // neutral_avatars (0.6.126, SPEC-060, migration 0030) is read by itself, so the other settings still arrive if it cannot be read
-    const [st, rq, av, sk, po] = await Promise.all([
+    const [st, rq, av, sk, dg, po] = await Promise.all([
       sb.from('parent_settings').select('day_limit,month_limit,ask_all,big_trade_on,big_trade_amount,trading_on,own_names').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_requests').select('id,what,label,gems,status').in('status', ['waiting', 'yes', 'no']).order('id').limit(50),
       sb.from('parent_settings').select('neutral_avatars').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_settings').select('sky_on,sky_gems').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.140 (SPEC-073, migration 0033)
+      sb.from('parent_settings').select('dungeons_on,dungeon_max').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.163 (SPEC-090, migration 0045)
       sb.from('parent_settings').select('together,dragons,calm,power_ups,learn,email_reports,email_requests,updated_at').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.148 (SPEC-067, migration 0037)
     ]).then(r => r);
     if (!st.error) {
@@ -13062,6 +13849,7 @@ async function syncParent() {
       parentCfg = st.data || null;
       if (parentCfg) parentCfg.neutral_avatars = av.error ? was : !!(av.data && av.data.neutral_avatars);
       if (parentCfg && !sk.error && sk.data) { parentCfg.sky_on = sk.data.sky_on !== false; parentCfg.sky_gems = sk.data.sky_gems !== false; }   // not there yet: On
+      if (parentCfg && dg && !dg.error && dg.data) { const loc = portalLocal(), at = Date.parse((po && po.data && po.data.updated_at) || '') || 0; for (const k of ['dungeons_on', 'dungeon_max']) if (dg.data[k] !== null && dg.data[k] !== undefined && at > (loc[k] || 0)) parentCfg[k] = dg.data[k]; }   // SPEC-090: newer than this device's own change
       if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
       try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
     }
@@ -13110,6 +13898,7 @@ function closeTrade() {
 function tapMerchant(m) {
   if (!m || anyPanelOpen()) return;
   if (m.sky) { skyTap(m); return; }   // 0.6.140 (EPIC-5)
+  if (m.hum) { openHumstone(m); return; }   // 0.6.163 (EPIC-8)
   if (m.mtap) { tapMissionObj(m); return; }
   if (m.post) { if (Math.hypot(m.x - px, m.z - pz) > MERCH_REACH + 2) { say('Walk closer to the trading post.', 2000); return; } openPost(m); return; }
   if (m.board) { const p = m.group.position; if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say('Walk closer to the board.', 2000); return; } openBoard(m); return; }
@@ -13121,6 +13910,7 @@ function frame(now) {
   perfTick(now);
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
+  if (dunInside()) { try { dunFrame(dt); } catch (e) { logError(e, 'dungeons'); } requestAnimationFrame(frame); return; }   // below in the Underhum (0.6.163, EPIC-8)
   if (!paused) update(dt);
   else if (sharedLead()) { try { updateEnemies(dt); updateSpawns(dt); } catch (e) { logError(e, 'shared world'); } }   // the leading device keeps the world going while its child reads a question (SPEC-024)
   updateOthers(dt);
@@ -13140,6 +13930,7 @@ function frame(now) {
   try { updateFx(dt); } catch (e) { logError(e, 'effects'); }   // 0.6.99 (SPEC-026)
   try { updateTrees(dt); } catch (e) { logError(e, 'trees'); }   // 0.6.132 (SPEC-063)
   try { updateSkyTravel(dt); } catch (e) { logError(e, 'sky travel'); }   // 0.6.140 (EPIC-5)
+  try { updateHumstones(dt); } catch (e) { logError(e, 'dungeons'); }   // 0.6.163 (EPIC-8)
   try { if (!paused) badgeCheck(dt); } catch (e) { logError(e, 'badges'); }   // 0.6.133 (SPEC-070)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -13159,6 +13950,7 @@ if (saved) {
   puLoad(saved.pu);
   skyLoad(saved.sky);
   skyLoadHero(saved.air);   // sky travel (0.6.140, EPIC-5)
+  dunLoad(saved.dg);   // quest dungeons (0.6.163, EPIC-8)
   sellLoad(saved.sold);
   missionLoad(saved.ms);
   lateLoad = saved;          // looks and the tree book are read at Startup, once their lists exist (0.6.135: a game with a bought look stopped here)
@@ -13249,7 +14041,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.162';
+const VERSION = '0.6.163';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -13559,6 +14351,86 @@ const MARKET_SETTINGS = [
   // 0.6.161 (SPEC-078): 3D heroes. Blocks past which other heroes are drawn simpler, the most heroes drawn in 3D at once,
   // seconds for one turn of the hero picture
   ['hero_far', 'heroes', 40, 8, 200], ['hero_most', 'heroes', 8, 0, 30], ['hero_turn', 'heroes', 12, 3, 60],
+  // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards (SPEC-085, SPEC-086, SPEC-087) and the Note-finder badges
+  ['q_drop1', 'quests', 15, 0, 90],
+  ['q_step', 'quests', 5, 0, 50],
+  ['q_floor', 'quests', 25, 0, 100],
+  ['q_reset_hour', 'quests', 0, 0, 23],
+  ['q_special_days', 'quests', 3, 1, 7],
+  ['q_mix_short', 'quests', 10, 3, 60],
+  ['q_mix_mid', 'quests', 30, 5, 120],
+  ['q_mix_long', 'quests', 60, 10, 240],
+  ['q_mix_special', 'quests', 75, 30, 300],
+  ['q_mix_team', 'quests', 30, 5, 120],
+  ['q_glow', 'quests', 1, 0, 1],
+  ['dun_count', 'dungeons', 10, 3, 10],
+  ['dun_stones', 'dungeons', 20, 10, 60],
+  ['dun_door', 'dungeons', 3, 0, 1000],
+  ['dun_hearts_g', 'dungeons', 8, 1, 20],
+  ['dun_hearts_b', 'dungeons', 6, 1, 20],
+  ['dun_hearts_d', 'dungeons', 4, 1, 20],
+  ['dun_refill', 'dungeons', 8, 1, 120],
+  ['dun_tries', 'dungeons', 25, 1, 200],
+  ['dun_rest', 'dungeons', 5, 2, 20],
+  ['dun_b2', 'dungeons', 11, 2, 1000],
+  ['dun_b3', 'dungeons', 26, 3, 1000],
+  ['dun_b4', 'dungeons', 51, 4, 1000],
+  ['dun_b5', 'dungeons', 101, 5, 1000],
+  ['dun_l2', 'dungeons', 5, 1, 100],
+  ['dun_l3', 'dungeons', 15, 1, 100],
+  ['dun_l4', 'dungeons', 30, 1, 100],
+  ['dun_l5', 'dungeons', 50, 1, 100],
+  ['dun_xp_base', 'dungeons', 60, 1, 10000],
+  ['dun_xp_growth', 'dungeons', 1.06, 1, 2, true],
+  ['dun_xp_floor', 'dungeons', 8, 0, 1000],
+  ['dun_xp_puzzle', 'dungeons', 12, 0, 1000],
+  ['dun_xp_end', 'dungeons', 40, 0, 10000],
+  ['dun_run_min', 'dungeons', 3, 1, 20],
+  ['dun_run_max', 'dungeons', 10, 1, 40],
+  ['dun_time_pct', 'dungeons', 170, 20, 500],
+  ['dun_gems_10', 'dungeons', 10, 0, 10000],
+  ['dun_gems_30', 'dungeons', 25, 0, 10000],
+  ['dun_gems_60', 'dungeons', 50, 0, 10000],
+  ['dun_gems_sp', 'dungeons', 80, 0, 10000],
+  ['dun_look_mine', 'dungeons', 1, 0, 10],
+  ['dun_look_halls', 'dungeons', 1, 0, 10],
+  ['dun_look_runes', 'dungeons', 1, 0, 10],
+  ['dun_look_crystal', 'dungeons', 1, 0, 10],
+  ['dun_look_float', 'dungeons', 1, 0, 10],
+  ['dun_look_lava', 'dungeons', 1, 0, 10],
+  ['dun_hint', 'dungeons', 30, 0, 100],
+  ['dun_records', 'dungeons', 0, 0, 1],
+  ['pz_code_on', 'puzzles', 1, 0, 1],
+  ['pz_code_w', 'puzzles', 10, 0, 100],
+  ['pz_arrow_on', 'puzzles', 1, 0, 1],
+  ['pz_arrow_w', 'puzzles', 10, 0, 100],
+  ['pz_tiles_on', 'puzzles', 1, 0, 1],
+  ['pz_tiles_w', 'puzzles', 10, 0, 100],
+  ['pz_statues_on', 'puzzles', 1, 0, 1],
+  ['pz_statues_w', 'puzzles', 8, 0, 100],
+  ['pz_riddle_on', 'puzzles', 1, 0, 1],
+  ['pz_riddle_w', 'puzzles', 8, 0, 100],
+  ['pz_levers_on', 'puzzles', 1, 0, 1],
+  ['pz_levers_w', 'puzzles', 10, 0, 100],
+  ['pz_mirrors_on', 'puzzles', 1, 0, 1],
+  ['pz_mirrors_w', 'puzzles', 8, 0, 100],
+  ['pz_runes_on', 'puzzles', 1, 0, 1],
+  ['pz_runes_w', 'puzzles', 10, 0, 100],
+  ['pz_scale_on', 'puzzles', 1, 0, 1],
+  ['pz_scale_w', 'puzzles', 10, 0, 100],
+  ['pz_lava_on', 'puzzles', 1, 0, 1],
+  ['pz_lava_w', 'puzzles', 6, 0, 100],
+  ['pz_mod_base', 'puzzles', 5, 0, 100],
+  ['pz_mod_step', 'puzzles', 2, 0, 50],
+  ['pz_hint', 'puzzles', 180, 30, 1800],
+  ['pz_moves', 'puzzles', 50000, 1000, 500000],
+  ['pz_ms', 'puzzles', 200, 20, 2000],
+  ['pz_misses', 'puzzles', 3, 1, 10],
+  ['pz_secret', 'puzzles', 10, 0, 100],
+  ['badge_note_1', 'badges', 1, 1, 1000],
+  ['badge_note_2', 'badges', 3, 1, 1000],
+  ['badge_note_3', 'badges', 10, 1, 1000],
+  ['badge_note_4', 'badges', 25, 1, 1000],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -13612,6 +14484,7 @@ function applyMarket(v) {
   Object.assign(GATE, { words: v.gate_words, wordLo: Math.min(v.gate_word_lo, v.gate_word_hi - 1), wordHi: Math.max(v.gate_word_hi, v.gate_word_lo + 1), wordsTries: v.gate_words_tries, wordsRest: v.gate_words_rest,
     fresh: v.gate_money_fresh, budgetMax: v.gate_budget_max, emailMin: v.gate_email_min, emailHour: v.gate_email_hour });   // 0.6.156 (SPEC-079)
   HELP.msgsDay = v.help_msgs_day; HELP.replyDays = v.help_reply_days;   // 0.6.157 (SPEC-081)
+  setDunSettings(v);   // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -13623,6 +14496,7 @@ function setBadgeSettings(v) {
   const m = [1, 2, 3, 4].map(i => v['badge_mir_' + i]); TEACH_BADGES = up(m) ? m : [5, 20, 50, 100];
   const t = [1, 2, 3, 4].map(i => v['badge_trade_' + i]), names = ['Little Trader', 'Traveller', 'Explorer', 'Master Collector'];
   TOY_BADGES = (up(t) ? t : [1, 4, 8, 12]).map((k, i) => [k, names[i]]);
+  const nb = [1, 2, 3, 4].map(i => v['badge_note_' + i]); NOTE_BADGES = up(nb) ? nb : [1, 3, 10, 25];   // 0.6.163
 }
 const MARKET_KEY = 'kidsgame.marketSettings';
 function loadMarket() {
@@ -14318,6 +15192,7 @@ helpEl.addEventListener('click', async e => {
     '<div id="dragonCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="calmCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pShows" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="dunCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '</div>' +
     '<div data-pscr="learning" style="display:none">' +
     '<div id="learnLevel" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
@@ -14413,7 +15288,7 @@ helpEl.addEventListener('click', async e => {
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount']); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); },
+    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount']); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); renderDunCtl(); },
     learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     account: () => { renderSupport(''); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
   };
@@ -14654,7 +15529,7 @@ helpEl.addEventListener('click', async e => {
       `<div style="font-size:16px;font-weight:800;margin-bottom:4px">${esc((pRowOf('gem_history') || { name: 'Every gem' }).name)}</div>` +
       (lines.length ? lines.slice(0, pLines).map(e => `<div style="font-size:14px;margin:2px 0">${esc(gemWords(e))}</div>`).join('') : '<div style="font-size:14px">No gems yet.</div>') +
       (lines.length > pLines ? `<button data-pmore="1" style="${pBtn}margin-top:6px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Show more</button>` : '') +
-      '<div style="font-size:13px;opacity:.8;margin-top:6px">This saved game, on this device. Trades are in the parent portal on the website.</div>';
+      '<div style="font-size:13px;opacity:.8;margin-top:6px">This saved game, on this device. Trades are in the parent portal on the website.</div>' + dunActivityHtml();   // 0.6.163 (SPEC-090)
   }
   // Account: the change history (signed in), with Undo; Delete my data
   async function renderPHistory(reload) {
@@ -14676,7 +15551,7 @@ helpEl.addEventListener('click', async e => {
   }
   const P_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is', trading_on: 'Trading',
     email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names', neutral_avatars: 'Neutral avatars',
-    sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+    sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
   function renderPDelete() {
     document.getElementById('pDelete').innerHTML = `<div style="font-size:15px;font-weight:700">Delete my data</div><div style="font-size:13px;margin-bottom:6px">Removes everything the game holds.</div><button id="pDeleteBtn" style="${pBtn}border:2px solid #855;background:#fff6e6;color:#8a2c1c">Delete my data</button>`;
   }
@@ -14793,6 +15668,21 @@ helpEl.addEventListener('click', async e => {
       '<div style="font-size:12px;opacity:.75;margin-top:6px">Kept in this saved game.</div>';
   }
   renderDragons();
+  // Dungeons (0.6.163, SPEC-090): how intense dungeons can be (the child picks at or below it) and the Dungeons switch.
+  // Kept in the grown-up's parent_settings when signed in (dungeon_max, dungeons_on; migration 0045), else on this device.
+  function renderDunCtl() {
+    const el = document.getElementById('dunCtl'); if (!el) return;
+    const cur = dunCeiling(parentCfg), on = dunParentOn(), T2 = DUN_PARENT_TEXT;
+    el.innerHTML = `<div style="font-size:17px;font-weight:800;margin-bottom:4px">${T2.title}</div><div style="font-size:15px;font-weight:700;margin-bottom:4px">${T2.ask}</div>` +
+      DUN_LEVELS.map(k => `<button data-dunmax="${k}" aria-pressed="${k === cur}" style="${learnBtn}display:block;width:100%;text-align:left;margin:4px 0;padding:10px;background:${k === cur ? '#3b6fd8' : 'transparent'};color:${k === cur ? '#fff' : 'inherit'};font-weight:${k === cur ? 700 : 400}">${k === cur ? '&#10003; ' : ''}${esc(T2[k])}</button>`).join('') +
+      `<div style="font-size:15px;font-weight:700;margin:10px 0 4px">${T2.on}</div><div style="display:flex;gap:6px">${[['on', 'On'], ['off', 'Off']].map(([k, l]) => { const c = (k === 'on') === on; return `<button data-dunon="${k}" aria-pressed="${c}" style="${learnBtn}flex:1;padding:10px;background:${c ? '#3b6fd8' : 'transparent'};color:${c ? '#fff' : 'inherit'};font-weight:${c ? 700 : 400}">${c ? '&#10003; ' : ''}${l}</button>`; }).join('')}</div>` +
+      `<div style="font-size:12px;opacity:.75;margin-top:6px">${T2.team} ${pSigned() ? '' : 'Kept on this device until you sign in under Account.'}</div>`;
+  }
+  document.getElementById('dunCtl').addEventListener('click', e => {
+    const m = e.target.closest('[data-dunmax]'), o = e.target.closest('[data-dunon]');
+    if (m) { portalPush({ dungeon_max: m.dataset.dunmax }); dunLog('dungeon_setting_changed', m.dataset.dunmax); sfx('tap'); renderDunCtl(); }
+    if (o) { portalPush({ dungeons_on: o.dataset.dunon === 'on' }); dunLog('dungeon_setting_changed', 'dungeons ' + o.dataset.dunon); sfx('tap'); renderDunCtl(); humT = 0; }
+  });
   // Power-ups (0.6.111, SPEC-050 part F): On or Off. Off: the Alchemist sells nothing, power-ups cannot be used, one in use ends.
   function renderPuCtl() {
     document.getElementById('puCtl').innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Power-ups</div>' +
@@ -15756,7 +16646,8 @@ function myMeta() {
   // 0.6.81 (SPEC-024): when this device joined (the first one leads), a counter (so a device that goes quiet is noticed),
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
-  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: px, y: py, z: pz, yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta() };
+  const at = dunSavePos() || [px, py, pz];   // below in the Underhum (0.6.163): friends see the hero at the humstone
+  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined };
 }
 function onPresence() {
   if (!channel) return;
@@ -16005,6 +16896,7 @@ const postAtTap = () => [...postObjs.values()];
 // ---- The keeper's panel: Buy and swap, My items for trade, My games, Requests, Keeper's chest ----
 function openPost(o, tab, force) {
   if (tradePanel || (anyPanelOpen() && !force)) return;
+  dunHint('keeper');   // 0.6.163 (SPEC-086)
   const el = document.createElement('div');
   el.id = 'tradePanel';
   tradePanel = { post: true, m: o, el, tab: tab || (lessonDone ? 'buy' : 'lesson'), shelf: null, mine: null, chest: null, family: null, pick: null, ask: null, li: 0, from: 0 };
@@ -17578,6 +18470,7 @@ const skyGoodName = id => id === 'umbrella' ? 'spare umbrella' : id === 'hat_gog
 // ---- The harbour panel (SPEC-073), opened by tapping Captain Gusterby ----
 function skyOpenHarbour(o, force = false) {
   if (tradePanel || (!force && anyPanelOpen())) return;
+  dunHint('captain');   // 0.6.163 (SPEC-086)
   const el = document.createElement('div');
   el.id = 'tradePanel';
   tradePanel = { sky: 'harbour', o, el, tab: 'tour', ask: null };
@@ -17923,6 +18816,854 @@ function updateSkyTravel(dt) {
   skyShowFloat();
 }
 // ---- end of sky travel in the world ----
+// ---- Quest dungeons in the world (0.6.163, EPIC-8) ----
+// The rules are in "Quest dungeons: the rules" near the land code. Here: the humstones in the world, the Quests tab, the
+// humstone card, the Underhum (its own space: going in never changes the world's land), puzzles, hearts, the dungeon bag,
+// rest stones, the ending and the grown-ups' Dungeons controls (SPEC-090).
+// The Underhum is built as a box of cells outside the playable land (DUN_X0): while a hero is below, get() reads that box,
+// so walking, the camera and every block check work as in the world, and the world itself is not drawn or changed.
+// A hero's dungeon things (Delving, humstones found, rest stones reached, today's list) are kept with the saved game (`dg`).
+// Records (counts and game words only) wait for the owner's switch (dun_records) before they are sent, as sky records did.
+var dunHero = dunHeroNew();
+var DG = null;              // the run below: { id, label, from, last, floor, setting, hearts, max, bag, secs, ... }
+var dunCells = null, dunPlat = [];   // the floor's cells as they are now, the platforms up (true) or down (dunP and DUN_X0: before get())
+const dunInside = () => !!(DG && DG.inside);
+const dunParentOn = () => !(parentCfg && parentCfg.dungeons_on === false);   // the grown-up's Dungeons switch (On to start)
+const dunTeamsOn = () => !!worldId && playTogether !== false;                // team dungeons follow Playing together (SPEC-090, SPEC-088)
+function dunLog(kind, detail = '') {
+  if (DUN.records) logEvent(kind, detail);
+  else { evSeen.push(kind + (detail === '' ? '' : ' ' + detail)); if (evSeen.length > 300) evSeen.shift(); }
+}
+const dunLoggedAt = new Map();
+function dunLogOnce(kind, detail = '', ms = 60000) { const k = kind + ' ' + detail, now = Date.now(); if (dunLoggedAt.has(k) && now - dunLoggedAt.get(k) < ms) return; dunLoggedAt.set(k, now); dunLog(kind, detail); }
+const dunToday = () => dunDayOf(trustedNow());
+// The cells of the box as blocks (DC codes to the look's blocks); platforms are solid only while up
+function dunGet(x, y, z) {
+  if (!dunP) return T.STONE;
+  const lx = x - DUN_X0, ly = y - DUN_Y0, lz = z - DUN_Z0;
+  if (lx < 0 || lx >= DUN_WS || ly < 0 || ly >= DUN_HY || lz < 0 || lz >= dunP.DZ) return T.STONE;
+  const c = dunCells[(lz * DUN_HY + ly) * DUN_WS + lx], L = DUN_LOOKS[dunP.look] || DUN_LOOKS.halls;
+  if (c === DC.AIR || c === DC.LAVA) return T.AIR;
+  if (c === DC.WALL) return T[L.wall];
+  if (c === DC.FLOOR) return T[L.floor];
+  if (c === DC.DOOR) return T.IRON;
+  if (c === DC.STATUE) return T.PALE;
+  if (c === DC.PED) return T.DARK;
+  if (c === DC.SIDE) return T.SLATE;
+  if (c === DC.PLAT) { const i = dunPlatAt(lx, lz); return i >= 0 && !dunPlat[i] ? T.AIR : T.SANDST; }
+  return T.STONE;
+}
+function dunPlatAt(lx, lz) { const rm = dunP && dunP.rooms.find(r => r.kind === 'lava' && lz >= r.lavaFrom && lz <= r.lavaTo); return rm && lx === 6 ? lz - rm.lavaFrom - 1 : -1; }
+const dunSetCell = (lx, ly, lz, v) => { if (dunCells && lx >= 0 && lx < DUN_WS && ly >= 0 && ly < DUN_HY && lz >= 0 && lz < dunP.DZ) dunCells[(lz * DUN_HY + ly) * DUN_WS + lx] = v; };
+// ---- Humstones in the world ----
+const humObjs = new Map();   // humstone number -> { hum: true, i, d, x, y, z, group }
+let humT = 0, dunGoal = null, dunGoalId = '', dunHintT = 0;
+function humModel(door) {
+  const b = shapeBin().at(0, 0, 0, 0);
+  if (door) { b.box(1.4, 2.2, 0.4, 0x4a4f5c, 0, 1.1, 0); b.box(1.0, 1.7, 0.42, 0x2b3550, 0, 0.95, 0); }
+  else { b.box(1.2, 3.2, 0.8, 0x8e9196, 0, 1.6, 0); b.ball(0.62, 0x8e9196, 0, 3.2, 0, 0.6); }
+  const g = new THREE.Group();
+  for (const m of b.meshes()) g.add(m);
+  for (let k = 0; k < 3; k++) {   // the Ollowen's three short lines, glowing
+    const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.09, 0.05), new THREE.MeshBasicMaterial({ color: 0x9fd8ff }));
+    l.position.set(0, (door ? 1.2 : 1.9) + k * 0.32, (door ? 0.24 : 0.42)); l.name = 'line'; g.add(l);
+  }
+  return g;
+}
+function humTop(x, z) { let y = H - 1; while (y > 0 && !solid(get(x, y, z))) y--; return y + 1; }
+function dunStoneList() { const l = dunStonesStep(0) || []; return l.filter(s => s.d < Math.min(DUN.count, DUNGEONS.length)); }
+function dunNearestStone(id) {
+  const d = DUNGEONS.findIndex(x => x.id === id);
+  const list = [...dunStoneList().filter(s => s.d === d), ...dunHero.doors.filter(o => o.id === id).map(o => ({ ...o, d }))];
+  let best = null; for (const s of list) { const g = Math.hypot(s.x - px, s.z - pz); if (!best || g < best.g) best = { ...s, g }; }
+  return best;
+}
+const dunKnown = () => DUNGEONS.filter((d, i) => i < DUN.count && (i < 3 || dunHero.found.includes(d.id))).map(d => d.id);
+function updateHumstones(dt) {
+  dunStonesStep(1);   // the humstones' plan, one cave cell a frame until it is finished (about 80 frames once per world)
+  humT -= dt;
+  if (humT > 0) return;
+  humT = 0.5;
+  const all = [...dunStoneList(), ...dunHero.doors.map((o, k) => ({ ...o, d: DUNGEONS.findIndex(x => x.id === o.id), i: 'door' + k, door: true }))];
+  const near = new Set();
+  for (const s of all) {
+    if (Math.hypot(s.x - px, s.z - pz) > 100) continue;
+    near.add(s.i);
+    let o = humObjs.get(s.i);
+    if (!o) {
+      const y = s.door ? s.y : humTop(s.x, s.z);
+      o = { hum: true, i: s.i, d: s.d, x: s.x + 0.5, y, z: s.z + 0.5, door: !!s.door, group: humModel(s.door) };
+      o.group.position.set(o.x, o.y, o.z); o.group.rotation.y = hash3(s.x, 9, s.z, seed) * Math.PI * 2;
+      scene.add(o.group); humObjs.set(s.i, o);
+    }
+    const D = DUNGEONS[s.d], open = dunParentOn() && !(D.min > 1 && !dunTeamsOn());
+    o.group.visible = !(D.min > 1 && !dunTeamsOn());   // team humstones only show where Playing together is on (SPEC-088)
+    for (const l of o.group.children) if (l.name === 'line') l.material.color.setHex(open ? (dunHero.glow ? 0xffd54a : 0x9fd8ff) : 0x55606a);
+    if (open && Math.hypot(o.x - px, o.z - pz) < 4.5 && !dunHero.found.includes(D.id) && o.group.visible) dunFound(D.id, o.door ? 'dug' : 'walked');
+  }
+  for (const [k, o] of humObjs) if (!near.has(k)) { scene.remove(o.group); humObjs.delete(k); }
+  if (dunGoal && Math.hypot(dunGoal.x - px, dunGoal.z - pz) < 4) { dunGoal = null; dunGoalId = ''; }
+}
+function dunFound(id, how) {
+  if (dunHero.found.includes(id)) return;
+  dunHero.found.push(id);
+  const D = dunById(id);
+  addNote('You found the humstone of ' + D.name + '!');
+  sfx('teleport');
+  dunLog('dungeon_found', how);
+  dunDot(true);
+  saveGame();
+}
+// A humstone tapped (merchantAt finds it)
+function humAt(x, y) {
+  for (const o of humObjs.values()) {
+    if (!o.group.visible) continue;
+    const mid = new THREE.Vector3(o.x, o.y + 1.6, o.z), c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+    if (Math.hypot(x - sx, y - sy) <= Math.max(44, 1.6 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid))) return o;
+  }
+  return null;
+}
+// A hidden door, sometimes found when digging deep (the owner's chance in 1,000 digs below level 7)
+function dunDugCheck(x, y, z) {
+  if (y > 6 || !dunParentOn() || hash3(x, y, z, seed + 8901) * 1000 >= DUN.door) return;
+  const unfound = DUNGEONS.filter((d, i) => i < DUN.count && d.min === 1 && !dunHero.found.includes(d.id));
+  const D = unfound.length ? unfound[Math.floor(hash3(x, y + 1, z, seed + 8911) * unfound.length)] : DUNGEONS[Math.floor(hash3(x, y + 2, z, seed + 8921) * Math.min(6, DUN.count))];
+  dunHero.doors.push({ id: D.id, x, y, z }); if (dunHero.doors.length > 10) dunHero.doors.shift();
+  addNote('A hidden door! It hums like ' + D.name + '.');
+  dunFound(D.id, 'dug');
+  humT = 0;
+  saveGame();
+}
+// ---- Hints from characters (SUP-009): a hint heard lets the arrow point to a dungeon not found yet ----
+function dunHint(who) {
+  if (!dunParentOn() || Date.now() - dunHintT < 120000) return;
+  const lines = DUN_TEXT.hints[who];
+  if (!lines || Math.random() * 100 >= DUN.hintChance) return;
+  const hidden = DUNGEONS.filter((d, i) => i < DUN.count && i >= 3 && !dunHero.found.includes(d.id) && d.min === 1);
+  if (!hidden.length) return;
+  const D = hidden[Math.floor(Math.random() * hidden.length)], s = dunNearestStone(D.id);
+  if (!s) return;
+  dunHintT = Date.now();
+  const line = fillText(lines[Math.floor(Math.random() * lines.length)], { way: dunWay(px, pz, s.x, s.z) });
+  if (!dunHero.hinted.includes(D.id)) dunHero.hinted.push(D.id);
+  dunHero.lastHint = line;
+  addNote(line);
+  dunLog('hint_heard', who);
+  dunDot(true);
+  saveGame();
+}
+// ---- The Quests tab (SPEC-085) ----
+let logTab = 'log', dunConfirm = '', dunDotOn = false;
+function dunDot(on) {
+  dunDotOn = on;
+  const d1 = document.getElementById('chatQDot'), d2 = document.getElementById('logQDot');
+  if (d1) d1.style.display = on ? '' : 'none';
+  if (d2) d2.style.display = on ? '' : 'none';
+}
+function dunDayCheck() {
+  const today = dunToday();
+  if (!dunNewDay(dunHero, today)) return;
+  if (dunHero.seen !== today) dunDot(true);
+  if (dunHero.special && !dunHero.special.done && dunDayNum(today) - dunDayNum(dunHero.special.from) >= DUN.specialDays) dunHero.special = null;
+  if (avatarGlow) avatarGlow.visible = false;
+  saveGame();
+}
+function dunDailyNow() {
+  const today = dunToday(), list = dunDaily(seed, today, dunKnown(), dunHero.special);
+  if (!dunHero.special || dunHero.special.from !== list.special.from || dunHero.special.id !== list.special.id) { if (!(dunHero.special && !dunHero.special.done && dunDayNum(today) - dunDayNum(dunHero.special.from) < DUN.specialDays)) dunHero.special = { ...list.special, done: false }; }
+  list.special = dunHero.special;
+  return list;
+}
+// The band a hero's daily runs and dives start in: the deepest open, no deeper than the setting allows
+const dunStartBand = setting => Math.min(dunBandOpen(dunLevelOf(dunHero.xp).lvl), dunSettingBand(setting || dunCeiling(parentCfg)));
+function dunRowInfo(q) {
+  const band = dunStartBand(), from = DUN.bandFloors[band], sh = dunHero.shuf[q.id] || 0;
+  const rf = dunRunFloors(seed, q.id, q.label === 'sp' ? q.from : dunToday(), from, q.mins, 'bold', sh);
+  return { band, from, floors: rf.floors, est: dunAboutMin(rf.est), sh, reward: dunRewardGems(q.label, band, sh) };
+}
+const dunDoneKey = q => q.id + ':' + q.label;
+function dunQuestsHtml() {
+  const L = dunDailyNow(), mk = q => {
+    const D = dunById(q.id), I = dunRowInfo(q), done = dunHero.done[dunDoneKey(q)], entered = dunHero.entered.includes(q.id), key = dunDoneKey(q);
+    const sub = `${esc(DUN_BAND_NAMES[I.band])} · ${fillText(DUN_TEXT.floors, { n: I.floors })} · ${fillText(DUN_TEXT.about, { m: I.est })} · ${fillText(DUN_TEXT.gems, { n: I.reward })}` +
+      (I.sh ? ' · ' + (I.sh === 1 ? DUN_TEXT.shuffled1 : fillText(DUN_TEXT.shuffled, { n: I.sh })) : '') + (q.label === 'sp' && !done ? ' · ' + (DUN.specialDays - 1 - (dunDayNum(dunToday()) - dunDayNum(q.from)) === 1 ? DUN_TEXT.staysDay : DUN.specialDays - 1 - (dunDayNum(dunToday()) - dunDayNum(q.from)) > 1 ? fillText(DUN_TEXT.staysDays, { n: DUN.specialDays - 1 - (dunDayNum(dunToday()) - dunDayNum(q.from)) }) : '') : '');
+    if (dunConfirm === key) return `<div class="qrow"><div class="qn">${esc(fillText(DUN_TEXT.shuffleAsk, { p: dunNextDrop(I.sh) }))}</div><button data-qyes="${key}">${DUN_TEXT.yes}</button><button data-qno="1">${DUN_TEXT.no}</button></div>`;
+    const btns = done ? `<span class="qok">&#10003; ${esc(fillText(DUN_TEXT.took, { m: done.min }))}</span><button data-qgo="${key}">${DUN_TEXT.replay}</button>`
+      : `<button data-qgo="${key}">${DUN_TEXT.go}</button><button data-qshuf="${key}" ${entered ? 'disabled' : ''} aria-label="Shuffle">&#10227;</button>`;
+    return `<div class="qrow"><div class="qn"><b>${esc(dunTitle(D))}</b><div class="qs">${sub}</div></div>${btns}</div>`;
+  };
+  const errands = [...missions.taken.map(m => ({ t: missionLine(m, m.keeper || ''), k: 'm:' + m.key })), ...keeperReqs.map(r => ({ t: keeperLine(r), k: 'k:' + r.key }))];
+  const errHtml = `<div class="qh">${DUN_TEXT.errands}</div>` + (errands.length ? errands.map(e => `<div class="qrow"><div class="qn">${esc(e.t)}</div><button data-qshow="${esc(e.k)}">${DUN_TEXT.showMe}</button></div>`).join('') : `<div class="qs">${DUN_TEXT.noErrands}</div>`);
+  if (!dunParentOn()) return errHtml + `<div class="qs" style="margin-top:8px">${DUN_TEXT.resting}</div>`;
+  const nDone = L.three.filter(q => dunHero.done[dunDoneKey(q)]).length + (dunHero.special && dunHero.special.done ? 1 : 0);
+  const team = L.team && dunTeamsOn() ? `<div class="qh">${DUN_TEXT.team}</div><div class="qrow"><div class="qn"><b>${esc(dunTitle(dunById(L.team.id)))}</b><div class="qs">${dunById(L.team.id).min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2}</div></div><button data-qgo="${dunDoneKey(L.team)}">${DUN_TEXT.go}</button></div>` : '';
+  return `<div class="qh">${DUN_TEXT.today3}</div>` + L.three.map(mk).join('') + `<div class="qh">${DUN_TEXT.special}</div>` + mk(L.special) + team + errHtml +
+    `<div class="qs" style="margin-top:8px">${fillText(DUN_TEXT.found, { n: dunKnown().length, of: Math.min(DUN.count, DUNGEONS.length) })}${dunHero.lastHint ? '<br>' + esc(fillText(DUN_TEXT.lastHint, { line: dunHero.lastHint })) : ''}</div>` +
+    (DUN.glow ? `<div class="qs">${dunHero.glow ? esc(DUN_TEXT.glowDone) : fillText(DUN_TEXT.glowLine, { n: nDone })}</div>` : '');
+}
+function dunQuestFind(key) { const L = dunDailyNow(); return [...L.three, L.special, L.team].find(q => q && dunDoneKey(q) === key) || null; }
+function drawQuests() { const el = document.getElementById('questList'); if (el && logTab === 'quests') el.innerHTML = dunQuestsHtml(); }
+function setLogTab(t) {
+  logTab = t;
+  chatLog.classList.toggle('quests', t === 'quests');
+  document.getElementById('logTabLog').setAttribute('aria-pressed', String(t === 'log'));
+  document.getElementById('logTabQuests').setAttribute('aria-pressed', String(t === 'quests'));
+  document.getElementById('chatLines').style.display = t === 'log' ? '' : 'none';
+  document.getElementById('questList').style.display = t === 'quests' ? '' : 'none';
+  if (t === 'quests') { dunDayCheck(); dunConfirm = ''; drawQuests(); dunHero.seen = dunToday(); dunDot(false); dunLogOnce('quests_opened'); }
+}
+function dunQuestClick(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  sfx('tap');
+  if (b.dataset.qshuf) { dunConfirm = b.dataset.qshuf; return drawQuests(); }
+  if (b.dataset.qno) { dunConfirm = ''; return drawQuests(); }
+  if (b.dataset.qyes) { const q = dunQuestFind(b.dataset.qyes); dunConfirm = ''; if (q && !dunHero.entered.includes(q.id)) { dunHero.shuf[q.id] = (dunHero.shuf[q.id] || 0) + 1; dunLog('quest_refreshed', q.id + ' ' + dunHero.shuf[q.id]); saveGame(); } return drawQuests(); }
+  if (b.dataset.qgo) {
+    const q = dunQuestFind(b.dataset.qgo); if (!q) return;
+    const s = dunNearestStone(q.id);
+    if (s) { dunGoal = { x: s.x + 0.5, z: s.z + 0.5 }; dunGoalId = q.id; }
+    dunPendingQ = q;
+    dunLog('quest_started', (q.label === 'sp' ? 'special' : dunById(q.id).min > 1 ? 'team' : 'daily') + ' ' + q.label);
+    toggleLog(false); say(DUN_TEXT.arrowSet, 2500);
+    return;
+  }
+  if (b.dataset.qshow) {
+    const [kind, key] = [b.dataset.qshow.slice(0, 1), b.dataset.qshow.slice(2)];
+    if (kind === 'k') { const r = keeperReqs.find(x => x.key === key), o = r && postObjs.get(r.post); if (o) postGoal = { x: o.x, z: o.z }; }
+    dunGoal = null; toggleLog(false); say('Follow the arrow.', 2000);
+  }
+}
+let dunPendingQ = null;
+// ---- The humstone card (SPEC-086, SPEC-090) ----
+function openHumstone(o, force = false) {
+  if (tradePanel || (!force && anyPanelOpen())) return;
+  if (Math.hypot(o.x - px, o.z - pz) > 6) { say('Walk closer to the humstone.', 2000); return; }
+  dunDayCheck();
+  const D = DUNGEONS[o.d];
+  if (!dunHero.found.includes(D.id)) dunFound(D.id, 'walked');
+  const el = document.createElement('div'); el.id = 'tradePanel';
+  tradePanel = { hum: o, el, pick: DUN_LEVELS.includes(dunHero.pick) && dunAllowed(dunHero.pick, parentCfg) ? dunHero.pick : dunCeiling(parentCfg), from: 0 };
+  el.addEventListener('click', e => {
+    const P = tradePanel; if (!P || !P.hum) return;
+    if (e.target.closest('.qnot')) { closeTrade(); return; }
+    const b = e.target.closest('[data-hum]'); if (!b) return;
+    const [k, v] = b.dataset.hum.split(':');
+    if (k === 'set') { if (!dunAllowed(v, parentCfg)) { say(DUN_TEXT.locked, 2000); return; } P.pick = v; sfx('tap'); dunLog('dungeon_setting_picked', v); return renderHumstone(); }
+    if (k === 'from') { P.from = +v; sfx('tap'); return renderHumstone(); }
+    if (k === 'go') { const q = v === 'run' ? P.q : null; closeTrade(); dunHero.pick = P.pick; dunStart(D.id, q, q ? null : P.from, P.pick, o); }
+  });
+  document.body.appendChild(el); paused = true;
+  const L = dunDailyNow(), q = [...L.three, L.special].find(x => x.id === D.id && !dunHero.done[dunDoneKey(x)]) || (dunPendingQ && dunPendingQ.id === D.id ? dunPendingQ : null);
+  tradePanel.q = q;
+  if (!dunHero.met) { dunHero.met = true; tradePanel.first = true; }
+  renderHumstone(); sfx('open');
+}
+function renderHumstone() {
+  const P = tradePanel; if (!P || !P.hum) return;
+  const D = DUNGEONS[P.hum.d], lv = dunLevelOf(dunHero.xp).lvl, band = dunStartBand(P.pick), left = Math.max(0, DUN.tries - dunHero.tries);
+  const head = `<div class="qbox"><div class="thead"><div class="qtext">${esc(fillText(DUN_TEXT.humTitle, { name: D.name }))}</div></div><div class="qlvl">${esc(D.line)}</div>`;
+  let body = '';
+  if (!dunParentOn()) body = `<div class="qmsg">${DUN_TEXT.resting}</div>`;
+  else if (D.min > 1 && (!dunTeamsOn() || others.size + 1 < D.min)) body = `<div class="qmsg">${DUN_TEXT.waitFriend}</div>`;
+  else if (left <= 0) body = `<div class="qmsg">${DUN_TEXT.restingNight}</div>`;
+  else {
+    const rests = Object.keys(dunHero.rest).includes(D.id) ? Array.from({ length: Math.floor(dunHero.rest[D.id] / DUN.rest) }, (_, i) => (i + 1) * DUN.rest).filter(f => dunBandOf(f) <= band) : [];
+    const sets = DUN_LEVELS.map(s => { const ok = dunAllowed(s, parentCfg); return `<button class="tbuy${s === P.pick ? '' : ' off'}" data-hum="set:${s}" style="flex:1;min-width:0">${ok ? '' : '&#128274; '}${esc(DUN_TEXT[s])}<div style="font-size:12px;font-weight:400">${esc(ok ? DUN_TEXT[s + 'Line'] : DUN_TEXT.locked)}</div></button>`; }).join('');
+    const starts = [0, ...rests].map(f => `<button class="tbuy${f === P.from ? '' : ' off'}" data-hum="from:${f}">${f ? esc(fillText(DUN_TEXT.restAt, { n: f })) : DUN_TEXT.floor1 === 'Floor 1' && band ? esc(DUN_BAND_NAMES[band]) + ' · floor ' + DUN.bandFloors[band] : DUN_TEXT.floor1}</button>`).join(' ');
+    const I = P.q ? dunRowInfo(P.q) : null;
+    body = (P.first ? `<div class="qmsg" style="font-weight:800">${esc(DUN_TEXT.dunna[0])} ${esc(DUN_TEXT.firstLesson)}</div>` : '') +
+      `<div class="qlvl">${esc(fillText(DUN_TEXT.delving, { n: lv }))} · ${esc(fillText(DUN_TEXT.deepest, { band: DUN_BAND_NAMES[band] }))} · ${esc(fillText(DUN_TEXT.triesLeft, { n: left, of: DUN.tries }))}</div>` +
+      `<div class="qlvl" style="margin-top:6px">${DUN_TEXT.pick}</div><div style="display:flex;gap:6px">${sets}</div>` +
+      (I ? `<button class="tbuy" data-hum="go:run" style="display:block;width:100%;margin-top:10px">${DUN_TEXT.enter}: ${esc(fillText(DUN_TEXT.todayRun, { n: I.floors, m: I.est }))}</button>` : '') +
+      `<div class="qlvl" style="margin-top:8px">${DUN_TEXT.dive}: ${DUN_TEXT.startAt}</div><div>${starts}</div><button class="tbuy" data-hum="go:dive" style="display:block;width:100%;margin-top:6px">${DUN_TEXT.enter}: ${DUN_TEXT.dive}</button>`;
+  }
+  P.el.innerHTML = head + body + `<div class="qrow"><button class="qnot">${DUN_TEXT.bye}</button></div></div>`;
+}
+// ---- Going down and coming back up ----
+let dunScene = null, dunLight = null, dunAmb = null, dunGroup = null, dunTaps = [], dunRoomNow = -1, dunHud = null, dunHudKey = '', dunPrevBg = null;
+function dunStart(id, q, from, setting, stone) {
+  if (DG || !dunParentOn()) return;
+  dunDayCheck();
+  if (dunHero.tries >= DUN.tries) { say(DUN_TEXT.restingNight, 2500); return; }
+  const band = dunStartBand(setting), lvl = dunLevelOf(dunHero.xp).lvl;
+  let first, last;
+  if (q) { const I = dunRowInfo(q); first = I.from; last = first + I.floors - 1; }
+  else { first = from || DUN.bandFloors[band]; last = Math.max(first, Math.min(dunBandLast(Math.min(dunBandOpen(lvl), dunSettingBand(setting))), first + 49)); }
+  dunHero.tries++;
+  if (!dunHero.entered.includes(id)) dunHero.entered.push(id);
+  const replay = q && dunHero.done[dunDoneKey(q)] ? (dunHero.replay[id] = (dunHero.replay[id] || 0) + 1) : 0;
+  DG = { id, q, label: q ? q.label : null, day: q && q.label === 'sp' ? q.from : dunToday(), from: first, last, floor: first, setting, max: dunHearts(setting), hearts: dunHearts(setting), bag: {}, secs: 0, est: 0,
+    subjects: {}, cleared: 0, xp: 0, puzzles: 0, deepest: first, stone: { x: stone.x, y: stone.y, z: stone.z }, back: [px, py, pz], replay, shuffle: q ? dunHero.shuf[id] || 0 : 0, hurtT: 0, prev: '' };
+  dunLog('tries_used', String(dunHero.tries));
+  dunLog('dungeon_entered', id + ' ' + DUN_BAND_NAMES[dunBandOf(first)] + ' ' + setting + ' solo');
+  dunPendingQ = null; dunGoal = null;
+  saveGame();
+  dunLoadFloor(first, true);
+}
+function dunLoadFloor(floor, first) {
+  const el = document.createElement('div');
+  el.id = 'dunLoad';
+  el.innerHTML = `<div class="box"><div class="line">${esc(DUN_TEXT.loading[Math.floor(Math.random() * DUN_TEXT.loading.length)])}</div><div class="fl">${esc(fillText(DUN_TEXT.loadFloor, { n: floor }))}</div><div class="gl" id="dunLoadGoal"></div></div>`;
+  document.body.appendChild(el);
+  paused = true;
+  const t0 = performance.now();
+  setTimeout(() => {
+    try {
+      const P = dunFloorPlan({ seed, dun: DG.id, day: DG.day, floor, shuffle: DG.shuffle, replay: DG.replay, setting: DG.setting, math: quizLevels.math.use, words: quizLevels.words.use, last: DG.last, prev: DG.prev });
+      for (const r of P.rejected) dunLog('room_rejected', r.kind + ' ' + r.depth + ' ' + r.reason);
+      dunUseFloor(P);
+      DG.floor = floor; DG.deepest = Math.max(DG.deepest, floor); DG.est += P.est;
+      const g = document.getElementById('dunLoadGoal');
+      if (g) g.textContent = fillText(DUN_TEXT.goal, { goal: (P.rooms.find(r => r.p) ? pzKind(P.rooms.find(r => r.p).kind).goal : DUN_TEXT.stairs) }) + (DG.q ? ' · ' + fillText(DUN_TEXT.about, { m: dunRowInfo(DG.q).est }) : '');
+    } catch (e) { logError(e, 'dungeon floor'); el.remove(); paused = false; dunExit('left'); return; }
+    setTimeout(() => { el.remove(); paused = false; if (first) say(DUN_TEXT.dunna[0], 3000); }, Math.max(200, 1100 - (performance.now() - t0)));
+  }, 30);
+}
+function dunUseFloor(P) {
+  dunP = P; dunCells = P.cells.slice(); dunPlat = [];
+  for (const rm of P.rooms) { rm.st = rm.p ? JSON.parse(JSON.stringify(rm.p.st)) : null; rm.hist = []; rm.t = 0; rm.solved = !rm.p; rm.hinted = false; }
+  if (!dunScene) {
+    dunScene = new THREE.Scene();
+    dunAmb = new THREE.HemisphereLight(0xfff2dd, 0x40384a, 1);
+    dunLight = new THREE.PointLight(0xffd9a0, 1.4, 14, 1.5);
+    dunScene.add(dunAmb, dunLight);
+  }
+  const s = DG.setting, dark = P.rooms.some(r => r.mods && r.mods.dark);
+  dunAmb.intensity = s === 'gentle' ? 1.15 : s === 'bold' ? 0.7 : 0.42;
+  dunLight.intensity = (s === 'gentle' ? 0.8 : 1.4) + (dark ? 0.8 : 0);
+  dunScene.background = new THREE.Color(s === 'gentle' ? 0x4a4458 : s === 'bold' ? 0x221d2c : 0x0e0c14);
+  dunScene.fog = s === 'gentle' ? null : new THREE.FogExp2(dunScene.background.getHex(), s === 'bold' ? 0.03 : 0.065);
+  if (dunGroup) { dunScene.remove(dunGroup); dunGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
+  dunGroup = new THREE.Group(); dunTaps = [];
+  dunScene.add(dunGroup);
+  dunBuildCells();
+  dunBuildProps();
+  const a = P.props.find(p => p.t === 'arrive');
+  if (!DG.inside) { DG.inside = true; dunScene.add(avatar); dunScene.add(camera); }
+  px = DUN_X0 + a.x + 0.5; py = DUN_Y0 + DUN_FL + 0.01; pz = DUN_Z0 + a.z + 0.5; vx = vy = vz = 0;
+  camYaw = Math.PI; placeCamera(0, true);
+  dunRoomNow = -1; dunHudKey = '';
+  dunHudShow(true);
+  if (P.floor % DUN.rest === 0) { dunHero.rest[DG.id] = Math.max(dunHero.rest[DG.id] || 0, P.floor); saveGame(); }
+}
+const DUN_COL = { [T.STONE]: 0x7c7f86, [T.WOOD]: 0x8a6238, [T.CSTONE]: 0xb5ae9f, [T.COBBLE]: 0x77736c, [T.PALE]: 0xd8d0bd, [T.SLATE]: 0x4c5660, [T.DARK]: 0x4a4c54, [T.SANDST]: 0xc6a46c, [T.IRON]: 0x3b3f46 };
+const dunBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+// The walls, floors and doors: one instanced mesh per kind of block, only the faces that can be seen
+function dunBuildCells() {
+  const P = dunP, buckets = new Map(), m4 = new THREE.Matrix4(), col = new THREE.Color();
+  const cellAt = (x, y, z) => (x < 0 || x >= DUN_WS || y < 0 || y >= DUN_HY || z < 0 || z >= P.DZ) ? DC.WALL : dunCells[(z * DUN_HY + y) * DUN_WS + x];
+  for (let z = 0; z < P.DZ; z++) for (let y = 0; y < DUN_HY; y++) for (let x = 0; x < DUN_WS; x++) {
+    const c = dunCells[(z * DUN_HY + y) * DUN_WS + x];
+    if (c === DC.AIR || c === DC.PLAT || c === DC.STATUE) continue;
+    if (c === DC.WALL && ![[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([dx, dy, dz]) => { const n = cellAt(x + dx, y + dy, z + dz); return n === DC.AIR || n === DC.LAVA || n === DC.DOOR || n === DC.PLAT || n === DC.STATUE || n === DC.PED; })) continue;
+    const t = c === DC.LAVA ? 'lava' : String(dunGet(DUN_X0 + x, DUN_Y0 + y, DUN_Z0 + z)) + (c === DC.DOOR ? 'd' : c === DC.SIDE ? 's' : '');
+    if (!buckets.has(t)) buckets.set(t, []);
+    buckets.get(t).push([x, y, z]);
+  }
+  for (const [t, list] of buckets) {
+    const lava = t === 'lava', door = t.endsWith('d'), side = t.endsWith('s'), base = lava ? 0xff6a1a : DUN_COL[parseInt(t, 10)] || 0x777777;
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: lava ? 0xff4a00 : side ? 0x203a66 : 0, emissiveIntensity: lava ? 0.9 : side ? 0.6 : 0 });
+    const mesh = new THREE.InstancedMesh(dunBoxGeo, mat, list.length);
+    list.forEach(([x, y, z], i) => {
+      m4.makeTranslation(DUN_X0 + x + 0.5, DUN_Y0 + y + (lava ? 0.35 : 0.5), DUN_Z0 + z + 0.5);
+      if (lava) m4.scale(new THREE.Vector3(1, 0.7, 1));
+      mesh.setMatrixAt(i, m4);
+      const v = 0.9 + ((x * 73856093 ^ y * 19349663 ^ z * 83492791) >>> 0) % 100 / 500;
+      mesh.setColorAt(i, col.setHex(base).multiplyScalar(door ? 1 : v));
+    });
+    mesh.userData.dunCells = t;
+    if (door) mesh.name = 'doors';
+    dunGroup.add(mesh);
+  }
+}
+// A picture with words on it, for walls, plates and plaques
+function dunLabel(lines, w = 1.6, h = 0.8, bg = '#f6e3c6', fg = '#4a2e14') {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = Math.round(256 * h / w);
+  const g = cv.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height); g.strokeStyle = '#9a6a3c'; g.lineWidth = 8; g.strokeRect(4, 4, cv.width - 8, cv.height - 8);
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const L = [].concat(lines), fs = Math.min(cv.height / (L.length + 0.6), 64 * Math.min(1, 9 / Math.max(...L.map(s => String(s).length), 1) * 1.6));
+  g.font = 'bold ' + Math.max(14, Math.floor(fs)) + 'px sans-serif';
+  L.forEach((s, i) => g.fillText(String(s), cv.width / 2, cv.height * (i + 0.5 + 0.3) / (L.length + 0.6)));
+  const tex = new THREE.CanvasTexture(cv);
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: false, side: THREE.DoubleSide, fog: false }));
+}
+const dunWX = x => DUN_X0 + x + 0.5, dunWZ = z => DUN_Z0 + z + 0.5, dunWY = (up = 0) => DUN_Y0 + DUN_FL + up;
+const DUN_PZCOL = { red: 0xd63a2f, blue: 0x3b6fd8, green: 0x3aa83a, yellow: 0xf2c230, purple: 0x8e5bd6, circle: 0x3b6fd8, triangle: 0xd63a2f, square: 0x3aa83a, star: 0xf2c230 };
+function dunTap(mesh, info) { mesh.userData.dun = info; dunTaps.push(mesh); return mesh; }
+function dunPut(o, x, z, up = 0) { o.position.set(dunWX(x), dunWY(up), dunWZ(z)); dunGroup.add(o); return o; }
+function dunBox(w, h, d, c, emis = 0) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c, emissive: emis || 0, emissiveIntensity: emis ? 0.7 : 0 })); }
+// Dunna Deepwick, drawn in code: a short Dwarf, round brass helmet, blue gem lamp, long chalk-dusty coat
+function dunDunna() {
+  const b = shapeBin().at(0, 0, 0, 0);
+  b.cyl(0.32, 0.8, 0x6b5a7a, 0, 0.45, 0); b.ball(0.26, 0xe8c7a0, 0, 1.05, 0); b.ball(0.28, 0xb8862b, 0, 1.18, 0, 0.6); b.box(0.5, 0.12, 0.08, 0x8a7766, 0, 0.92, 0.2);
+  b.cyl(0.08, 0.3, 0x5a4636, -0.12, 0.08, 0); b.cyl(0.08, 0.3, 0x5a4636, 0.12, 0.08, 0);
+  const g = new THREE.Group(); for (const m of b.meshes()) g.add(m);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0x6fc3ff })); lamp.position.set(0, 1.32, 0.18); g.add(lamp);
+  return g;
+}
+// A rattler (Bold and Daring only): a round cartoon skeleton with big round eye holes, more wind chime than scary.
+// A wrong note (every setting): a round, bouncy blob. Neither leaves anything behind when sent home.
+function dunMonsterModel(rattler) {
+  const b = shapeBin().at(0, 0, 0, 0);
+  if (rattler) { b.ball(0.3, 0xf0ead8, 0, 1.0, 0); b.ball(0.07, 0x2a2430, -0.1, 1.04, 0.26); b.ball(0.07, 0x2a2430, 0.1, 1.04, 0.26); for (let k = 0; k < 3; k++) b.box(0.42 - k * 0.05, 0.06, 0.2, 0xf0ead8, 0, 0.66 - k * 0.12, 0); b.cyl(0.05, 0.5, 0xf0ead8, -0.12, 0.2, 0); b.cyl(0.05, 0.5, 0xf0ead8, 0.12, 0.2, 0); }
+  else { b.ball(0.42, 0x8e5bd6, 0, 0.42, 0, 0.85); b.ball(0.09, 0xffffff, -0.13, 0.55, 0.33); b.ball(0.09, 0xffffff, 0.13, 0.55, 0.33); b.ball(0.045, 0x222222, -0.13, 0.55, 0.41); b.ball(0.045, 0x222222, 0.13, 0.55, 0.41); }
+  const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); return g;
+}
+function dunBuildProps() {
+  const P = dunP;
+  DG.mons = []; DG.platMeshes = []; DG.statueMeshes = [];
+  for (const pr of P.props) {
+    const rm = P.rooms.find(r => pr.z >= r.z0 && pr.z <= r.z1 + 1) || null, p = rm && rm.p;
+    if (pr.t === 'arrive' && (P.floor === DG.from || P.floor % DUN.rest === 0)) { const d = dunPut(dunDunna(), pr.x + 3, pr.z + 1); d.rotation.y = Math.PI; dunTap(d, { t: 'dunna' }); }
+    if (pr.t === 'lamp') { const l = dunPut(dunBox(0.2, 0.4, 0.2, 0xffe2a0, 0xffb040), pr.x, pr.z, 2.5); }
+    if (pr.t === 'reststone') { const g = dunPut(humModel(false), pr.x, pr.z); g.scale.setScalar(0.6); dunTap(g, { t: 'rest' }); }
+    if (pr.t === 'stairs') { const g = dunPut(dunBox(1.8, 0.1, 1.8, 0x111018, 0x3050a0), pr.x, pr.z, 0.02); dunGroup.add(g); const s = dunPut(dunLabel(DUN_TEXT.stairs, 1.6, 0.4), pr.x, pr.z, 2.6); s.rotation.y = Math.PI; }
+    if (pr.t === 'vault') { const g = dunPut(dunBox(1.8, 0.1, 1.8, 0x111018, 0xff5a1a), pr.x, pr.z, 0.02); }
+    if (pr.t === 'vaultgate') { const g = dunPut(dunBox(3.2, 3, 0.2, 0x5a2a1a, 0xff5a1a), pr.x, pr.z - 0.4, 1.5); }
+    if (pr.t === 'chest') { const g = new THREE.Group(); g.add(dunBox(1.2, 0.7, 0.8, 0x8a5a2b)); const lid = dunBox(1.25, 0.25, 0.85, 0xd9b45a, 0x8a6a10); lid.position.y = 0.45; lid.name = 'lid'; g.add(lid); dunPut(g, pr.x, pr.z, 0.35); dunTap(g, { t: 'chest' }); DG.chest = g; }
+    if (pr.t === 'monster') { const g = dunPut(dunMonsterModel(pr.rattler), pr.x, pr.z); dunTap(g, { t: 'mon', i: DG.mons.length }); DG.mons.push({ g, x: dunWX(pr.x), z: dunWZ(pr.z), hp: DG.setting === 'gentle' ? 2 : 3, rattler: pr.rattler, patrol: !!pr.patrol, room: rm, home: [dunWX(pr.x), dunWZ(pr.z)], t: Math.random() * 6 }); }
+    if (!p) continue;
+    if (pr.t === 'dial') { const g = new THREE.Group(); p.digits.forEach((_, i) => { const w = dunLabel('0', 0.4, 0.5, '#2b2238', '#ffe9a8'); w.position.set((i - (p.n - 1) / 2) * 0.48, 0, 0); dunTap(w, { t: 'wheel', i, rm }); g.add(w); }); g.rotation.y = Math.PI; dunPut(g, pr.x, pr.z, 1.35); rm.wheels = g.children; }
+    if (pr.t === 'plate') { const l = dunLabel([p.clues[pr.i], '•'.repeat(pr.i + 1)], 0.9, 0.7, '#ffe9a8', '#2b2238'); dunPut(l, pr.x, pr.z, 1.6); if (pr.wall === 'W') { l.position.x = DUN_X0 + 1.02; l.rotation.y = Math.PI / 2; } else if (pr.wall === 'E') { l.position.x = DUN_X0 + DUN_W - 1.02; l.rotation.y = -Math.PI / 2; } else { l.position.z = DUN_Z0 + pr.z + 0.98; l.rotation.y = Math.PI; } dunTap(l, { t: 'read', text: 'Number ' + (pr.i + 1) + ': ' + p.clues[pr.i] }); if (p.chained && pr.i === 0) { l.visible = false; rm.chainPlate = l; } }
+    if (pr.t === 'arrowwall') { const sym = { U: '↑', D: '↓', L: '←', R: '→' }; const l = dunLabel([p.seq.map(d => sym[d]).join(' '), p.mirror ? DUN_TEXT.mirrorNote : ''].filter(Boolean), 3.2, 1.1); dunPut(l, pr.x, pr.z - 0.02, 2.2); l.rotation.y = Math.PI; if (p.mirror) l.scale.x = -1; dunTap(l, { t: 'read', text: p.mirror ? DUN_TEXT.mirrorNote : DUN_TEXT.goal.replace('{goal}', pzKind('arrow').goal) }); }
+    if (pr.t === 'pad') { const g = new THREE.Group(); [['U', 0, 0.25], ['D', 0, -0.25], ['L', -0.3, 0], ['R', 0.3, 0]].forEach(([b, x, y]) => { const m = dunLabel({ U: '↑', D: '↓', L: '←', R: '→' }[b], 0.26, 0.26, '#3b6fd8', '#ffffff'); m.position.set(x, y, 0); dunTap(m, { t: 'pad', b, rm }); g.add(m); }); g.rotation.y = Math.PI; dunPut(g, pr.x, pr.z, 1.45); }
+    if (pr.t === 'riddleboard') { const l = dunLabel(dunWrap(p.clue, 22), 3.6, 1.3); dunPut(l, pr.x, pr.z - 0.02, 2.1); l.rotation.y = Math.PI; dunTap(l, { t: 'read', text: p.clue }); }
+    if (pr.t === 'thing') { const g = dunThing(p.things[pr.i]); dunPut(g, pr.x, pr.z, 1.0); dunTap(g, { t: 'thing', i: pr.i, rm }); if (p.labels) { const l = dunLabel(p.things[pr.i], 0.8, 0.3); dunPut(l, pr.x, pr.z - 0.52, 0.6); l.rotation.y = Math.PI; } }
+    if (pr.t === 'plaque') { const l = dunLabel(p.words, 3.6, 0.35 * p.words.length + 0.3); dunPut(l, pr.x, pr.z - 0.02, 2.2); l.rotation.y = Math.PI; dunTap(l, { t: 'read', text: p.words.join(' ') }); }
+    if (pr.t === 'lever') { const g = new THREE.Group(); const base = dunBox(0.5, 0.3, 0.3, 0x55575e); g.add(base); const h = dunBox(0.12, 0.8, 0.12, DUN_PZCOL[pr.col]); h.position.y = 0.45; h.rotation.x = -0.5; h.name = 'h'; g.add(h); dunPut(g, pr.x, pr.z, 0.15); dunTap(g, { t: 'lever', i: pr.i, rm }); (rm.levers = rm.levers || [])[pr.i] = g; }
+    if (pr.t === 'scale') { const g = new THREE.Group(); g.add(dunBox(0.15, 1.4, 0.15, 0x8a6a3a)); const beam = dunBox(2.6, 0.1, 0.12, 0xb8862b); beam.position.y = 0.75; beam.name = 'beam'; g.add(beam); const L2 = dunLabel(p.left.join(' + '), 0.9, 0.45, '#ffe9a8', '#2b2238'); L2.position.set(-1.2, 0.35, -0.08); L2.rotation.y = Math.PI; g.add(L2); dunPut(g, pr.x, pr.z, 0.3); rm.scaleG = g; }
+    if (pr.t === 'weight') { const m = dunLabel(String(p.shelf[pr.i]), 0.45, 0.45, '#5a5f6a', '#ffffff'); m.rotation.y = Math.PI; dunPut(m, pr.x, pr.z, 0.9); dunTap(m, { t: 'weight', i: pr.i, rm }); (rm.wts = rm.wts || [])[pr.i] = { m, home: m.position.clone() }; }
+    if (pr.t === 'runeboard') { const g = new THREE.Group(); const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.08, 32), new THREE.MeshLambertMaterial({ color: 0x9a8f80 })); g.add(disc); rm.sockets = []; p.ring.forEach((sym, i) => { const a = i / p.N * Math.PI * 2, bl = p.blanks.indexOf(i), m = dunLabel(bl >= 0 ? '?' : dunRuneChar(sym), 0.6, 0.6, bl >= 0 ? '#2b2238' : '#f6e3c6', bl >= 0 ? '#ffe9a8' : '#' + DUN_PZCOL[sym].toString(16).padStart(6, '0')); m.rotation.x = -Math.PI / 2; m.position.set(Math.cos(a) * 1.9, 0.06, Math.sin(a) * 1.9); if (bl >= 0) { dunTap(m, { t: 'rune', s: bl, rm }); rm.sockets[bl] = m; } g.add(m); }); dunPut(g, pr.x, pr.z, 0.02); }
+    if (pr.t === 'tilefloor') { rm.tileMeshes = []; p.tiles.forEach((row, z) => row.forEach((v, x) => { const m = dunLabel(typeof v === 'number' ? String(v) : '', 0.94, 0.94, typeof v === 'number' ? '#e8dcc0' : '#' + DUN_PZCOL[v].toString(16).padStart(6, '0'), '#2b2238'); m.rotation.x = -Math.PI / 2; dunPut(m, pr.x + x, pr.z + z, 0.02); rm.tileMeshes.push(m); })); const l = dunLabel(p.rule.text, 3.6, 0.5); dunPut(l, 6, rm.z0 + 0.6, 2.4); l.rotation.y = Math.PI; rm.tx0 = pr.x; rm.tz0 = pr.z; }
+    if (pr.t === 'beam') { rm.beamG = new THREE.Group(); dunGroup.add(rm.beamG); const src = dunBox(0.4, 0.4, 0.4, 0xfff0a0, 0xffe060); dunPut(src, 1 + p.src[0] + 0.6, rm.z0 + 1 + p.src[1], 1.0); }
+    if (pr.t === 'mirror') { const g = new THREE.Group(); const m = dunBox(0.9, 0.9, 0.08, 0xcfe6ff, 0x406080); m.name = 'glass'; g.add(m); dunPut(g, pr.x, pr.z, 1.45); dunTap(g, { t: 'mirror', m: pr.i, rm }); (rm.mirrorsG = rm.mirrorsG || [])[pr.i] = g; }
+    if (pr.t === 'crystal') { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshLambertMaterial({ color: 0x9fd8ff, emissive: 0x204060 })); dunPut(c, pr.x, pr.z, 1.4); rm.crystal = c; }
+    if (pr.t === 'statue') { const b = p.st.boxes[pr.i], g = dunStatue(); dunPut(g, rm.ox + b[0], rm.oz + b[1]); DG.statueMeshes.push({ g, rm, i: pr.i }); }
+    if (pr.t === 'statplate') { const m = dunBox(0.9, 0.04, 0.9, 0x6fc3ff, 0x2070a0); dunPut(m, pr.x, pr.z, 0.02); }
+    if (pr.t === 'platform') { const m = dunBox(1, 0.5, 1, 0xc6a46c); dunPut(m, pr.x, pr.z, -0.25); DG.platMeshes.push({ m, i: pr.i, rm }); }
+  }
+  if (P.secret) { const l = dunLabel(dunWrap(DUN_TEXT.secret, 18), 1.4, 0.6); dunPut(l, DUN_W - 1.04 - 0.5, P.secret.dz, 2.3); l.position.x = DUN_X0 + DUN_W - 1.02; l.rotation.y = -Math.PI / 2; dunTap(l, { t: 'side' }); }
+  for (const rm of P.rooms) if (rm.p) dunDrawRoom(rm);
+}
+const dunWrap = (s, n) => { const out = []; let line = ''; for (const w of String(s).split(' ')) { if ((line + ' ' + w).trim().length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; };
+const dunRuneChar = s => ({ circle: '●', triangle: '▲', square: '■', star: '★' }[s] || '?');
+function dunStatue() { const b = shapeBin().at(0, 0, 0, 0); b.box(0.9, 0.3, 0.9, 0xbdb5a2, 0, 0.15, 0); b.cyl(0.3, 1.1, 0xd8d0bd, 0, 0.85, 0); b.ball(0.3, 0xd8d0bd, 0, 1.6, 0); const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); return g; }
+// Riddle things, drawn from a few shapes each
+function dunThing(w) {
+  const b = shapeBin().at(0, 0, 0, 0), C = { key: 0xd9b45a, bell: 0xd9b45a, lamp: 0xffd76a, crown: 0xf2c230, boat: 0x8a5a2b, fish: 0x3fb8e0, star: 0xf2c230, moon: 0xf6f0c8, cup: 0xd63a2f, hat: 0x3b3f46, book: 0x3b6fd8, drum: 0xd63a2f, sock: 0x8e5bd6, cake: 0xf3c6d8, egg: 0xf6f0e0, kite: 0x3aa83a }[w] || 0xaaaaaa;
+  if (w === 'key') { b.box(0.08, 0.5, 0.06, C, 0, 0.25, 0); b.ball(0.13, C, 0, 0.56, 0); b.box(0.14, 0.06, 0.06, C, 0.07, 0.06, 0); }
+  else if (w === 'bell' || w === 'cup' || w === 'drum' || w === 'hat') { b.cyl(w === 'hat' ? 0.4 : 0.22, w === 'drum' ? 0.32 : 0.06, C, 0, 0.05, 0); b.cyl(0.2, 0.4, C, 0, 0.3, 0); }
+  else if (w === 'lamp') { b.cyl(0.12, 0.4, 0x8a6a3a, 0, 0.2, 0); b.ball(0.18, C, 0, 0.5, 0); }
+  else if (w === 'crown') { b.cyl(0.25, 0.2, C, 0, 0.1, 0); for (let k = 0; k < 5; k++) b.box(0.07, 0.18, 0.07, C, Math.cos(k * 1.26) * 0.22, 0.28, Math.sin(k * 1.26) * 0.22); }
+  else if (w === 'boat') { b.box(0.7, 0.18, 0.3, C, 0, 0.1, 0); b.box(0.04, 0.5, 0.04, 0x6b4a2a, 0, 0.4, 0); b.box(0.02, 0.3, 0.28, 0xf6f0e0, 0.06, 0.45, 0); }
+  else if (w === 'fish') { b.ball(0.2, C, 0, 0.25, 0, 0.6); b.box(0.04, 0.2, 0.18, C, -0.24, 0.25, 0); }
+  else if (w === 'star') { for (let k = 0; k < 5; k++) b.box(0.08, 0.32, 0.06, C, 0, 0.35, 0, 0, 0, k * 1.26); }
+  else if (w === 'moon') { b.ball(0.24, C, 0, 0.3, 0); b.ball(0.2, 0x2b2238, 0.12, 0.33, 0.05); }
+  else if (w === 'book') { b.box(0.4, 0.08, 0.3, C, 0, 0.1, 0); b.box(0.38, 0.06, 0.28, 0xf6f0e0, 0, 0.16, 0); }
+  else if (w === 'sock') { b.box(0.14, 0.4, 0.14, C, 0, 0.3, 0); b.box(0.26, 0.12, 0.14, C, 0.07, 0.06, 0); }
+  else if (w === 'cake') { b.cyl(0.28, 0.3, C, 0, 0.15, 0); b.cyl(0.03, 0.15, 0xffffff, 0, 0.38, 0); }
+  else if (w === 'egg') { b.ball(0.18, C, 0, 0.25, 0, 1.3); }
+  else if (w === 'kite') { b.box(0.4, 0.4, 0.03, C, 0, 0.45, 0, 0, 0, Math.PI / 4); b.box(0.02, 0.4, 0.02, 0x6b4a2a, 0, 0.1, 0); }
+  else b.ball(0.2, C, 0, 0.25, 0);
+  const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); return g;
+}
+// What a room shows now, from its state
+function dunDrawRoom(rm) {
+  const p = rm.p, st = rm.st;
+  if (rm.kind === 'code' && rm.wheels) rm.wheels.forEach((w, i) => { const v = String(st.wheels[i]); if (w.userData.v !== v) { w.userData.v = v; const nw = dunLabel(v, 0.4, 0.5, '#2b2238', '#ffe9a8'); w.material.map.dispose(); w.material.map = nw.material.map; w.material.needsUpdate = true; } });
+  if (rm.kind === 'levers' && rm.levers) rm.levers.forEach((g, i) => { const n = p.order.indexOf(p.cols[i]); g.getObjectByName('h').rotation.x = n < st.i ? 0.5 : -0.5; });
+  if (rm.kind === 'scale' && rm.scaleG) {
+    const on = p.shelf.reduce((a, w, i) => a + (st.on[i] ? w : 0), 0), tilt = on === p.target ? 0 : on < p.target ? 0.18 : -0.18;
+    rm.scaleG.getObjectByName('beam').rotation.z = -tilt;
+    let k = 0; rm.wts.forEach((w, i) => { if (st.on[i]) { w.m.position.set(rm.scaleG.position.x - 1.2 + (k++) * 0.5, dunWY(1.35), rm.scaleG.position.z - 0.1); } else w.m.position.copy(w.home); });
+    // the right pan is on the hero's left as they face the scale: the left pan shows the number to match
+  }
+  if (rm.kind === 'runes' && rm.sockets) rm.sockets.forEach((m, i) => { const s = st.put[i], key = String(s); if (m.userData.v === key) return; m.userData.v = key; const sym = PZ_RUNES[s], nm = dunLabel(s < 0 ? '?' : dunRuneChar(sym), 0.6, 0.6, s < 0 ? '#2b2238' : '#f6e3c6', s < 0 ? '#ffe9a8' : '#' + DUN_PZCOL[sym].toString(16).padStart(6, '0')); m.material.map.dispose(); m.material.map = nm.material.map; m.material.needsUpdate = true; });
+  if (rm.kind === 'mirrors' && rm.mirrorsG) {
+    rm.mirrorsG.forEach((g, i) => { g.rotation.y = st.o[i] === 0 ? Math.PI / 4 : -Math.PI / 4; });
+    const K = pzKind('mirrors'), B = K.beam(p, st.o);
+    rm.beamG.clear();
+    for (const [x, z] of [[p.src[0] - 0.4, p.src[1]], ...B.cells]) { const m = dunBox(0.5, 0.08, 0.5, 0xfff0a0, 0xffe060); m.position.set(dunWX(1 + x + 1), dunWY(1.35), dunWZ(rm.z0 + 1 + z)); rm.beamG.add(m); }
+    if (rm.crystal) rm.crystal.material.emissive.setHex(B.hit ? 0x6fc3ff : 0x204060);
+  }
+  if (rm.kind === 'statues') for (const s of DG.statueMeshes) if (s.rm === rm) { const b = st.boxes[s.i]; s.g.position.set(dunWX(rm.ox + b[0]), dunWY(), dunWZ(rm.oz + b[1])); }
+}
+// ---- Playing a room: every move goes through the kind's act(); a wrong move pops back and costs nothing ----
+function dunAct(rm, a, quiet) {
+  if (!rm || !rm.p || rm.solved) return;
+  const K = pzKind(rm.kind), before = rm.st;
+  let st = K.act(rm.p, rm.st, a);
+  if (st.pop) {
+    sfx('fizzle'); if (!quiet) say(DUN_TEXT.pop, 1500);
+    st = { ...st }; delete st.pop;
+    if (rm.kind === 'tiles') dunToRoomStart(rm);
+  } else sfx('tap');
+  if (rm.kind === 'statues') { const m = st.moved; delete st.moved; if (m !== undefined) dunStatueCells(rm, before, st); }
+  rm.hist.push(before); if (rm.hist.length > 200) rm.hist.shift();
+  rm.st = st;
+  dunDrawRoom(rm);
+  if (K.done(rm.p, rm.st)) dunSolved(rm);
+}
+function dunStatueCells(rm, a, b) {
+  for (const x of a.boxes) { dunSetCell(rm.ox + x[0], DUN_FL, rm.oz + x[1], DC.AIR); dunSetCell(rm.ox + x[0], DUN_FL + 1, rm.oz + x[1], DC.AIR); }
+  for (const x of b.boxes) { dunSetCell(rm.ox + x[0], DUN_FL, rm.oz + x[1], DC.STATUE); dunSetCell(rm.ox + x[0], DUN_FL + 1, rm.oz + x[1], DC.STATUE); }
+}
+function dunToRoomStart(rm) { px = DUN_X0 + 6.5; pz = DUN_Z0 + rm.z0 + 0.5; py = dunWY(0.01); vx = vz = vy = 0; }
+function dunUndo(rm) { if (!rm || rm.solved || !rm.hist.length) return; const b = rm.st; rm.st = rm.hist.pop(); if (rm.kind === 'statues') dunStatueCells(rm, b, rm.st); dunDrawRoom(rm); sfx('tap'); }
+function dunReset(rm) { if (!rm || rm.solved) return; const b = rm.st; rm.st = JSON.parse(JSON.stringify(rm.p.st)); rm.hist = []; if (rm.kind === 'statues') { dunStatueCells(rm, b, rm.st); dunToRoomStart(rm); } if (rm.kind === 'tiles' || rm.kind === 'lava') dunToRoomStart(rm); dunDrawRoom(rm); sfx('tap'); }
+function dunSolved(rm) {
+  rm.solved = true;
+  if (rm.door !== null && rm.door !== undefined) for (let x = 5; x <= 7; x++) for (let y = DUN_FL; y < DUN_FL + 3; y++) dunSetCell(x, y, rm.door, DC.AIR);
+  const doors = dunGroup.children.filter(o => o.name === 'doors'); for (const d of doors) dunGroup.remove(d);
+  dunRebuildDoors();
+  const K = pzKind(rm.kind);
+  DG.subjects[K.subject] = (DG.subjects[K.subject] || 0) + 1; DG.puzzles++;
+  dunXp(DUN.xpPuzzle);
+  dunLog('puzzle_solved', rm.kind + ' ' + K.subject + ' ' + Math.round(rm.t) + ' ' + (rm.hinted ? 'hint' : 'nohint'));
+  dunHero.solved.push(dunP.floor + ':' + rm.kind + ':' + dunHash(JSON.stringify(rm.p.st))); if (dunHero.solved.length > 400) dunHero.solved.shift();
+  dunBagAdd('gem', 1 + dunBandOf(dunP.floor));
+  if (dunHash(seed + '|' + DG.id + '|' + dunP.floor + '|' + rm.z0) % 4 === 0) dunBagAdd(dunP.floor >= 11 ? 'lava_stone' : 'glow_crystal', 1);
+  const nxp = dunP.rooms.slice(dunP.rooms.indexOf(rm) + 1).find(r => r.p);   // chaining: this room's answer shows in the next room
+  if (nxp && nxp.chainPlate) nxp.chainPlate.visible = true;
+  sfx('gem'); say(DUN_TEXT.doorOpen, 1800);
+  if (Math.random() < 0.3) say(DUN_TEXT.dunna[6], 2200);
+  dunHudKey = '';
+}
+function dunRebuildDoors() {
+  for (const o of [...dunGroup.children]) if (o.userData.dunCells && String(o.userData.dunCells).endsWith('d')) { dunGroup.remove(o); o.geometry !== dunBoxGeo && o.geometry.dispose(); }
+  const list = []; for (let z = 0; z < dunP.DZ; z++) for (let y = 0; y < DUN_HY; y++) for (let x = 0; x < DUN_W; x++) if (dunCells[(z * DUN_HY + y) * DUN_WS + x] === DC.DOOR) list.push([x, y, z]);
+  if (!list.length) return;
+  const mesh = new THREE.InstancedMesh(dunBoxGeo, new THREE.MeshLambertMaterial({ color: DUN_COL[T.IRON] }), list.length), m4 = new THREE.Matrix4();
+  list.forEach(([x, y, z], i) => { m4.makeTranslation(DUN_X0 + x + 0.5, DUN_Y0 + y + 0.5, DUN_Z0 + z + 0.5); mesh.setMatrixAt(i, m4); });
+  mesh.userData.dunCells = 'iron d'; dunGroup.add(mesh);
+}
+function dunXp(n) {
+  const before = dunLevelOf(dunHero.xp).lvl;
+  dunHero.xp += n; DG.xp += n;
+  const after = dunLevelOf(dunHero.xp).lvl;
+  if (after > before) { sfx('gem'); fxSparkle(px, py + 1, pz); say(fillText(DUN_TEXT.levelUp, { n: after }), 2500); dunLog('dungeon_level_up', String(after)); }
+}
+function dunBagAdd(id, n) { DG.bag[id] = (DG.bag[id] || 0) + n; dunHudKey = ''; }
+// The room the hero stands in now
+function dunRoomAt() { if (!dunP) return null; const lz = pz - DUN_Z0, lx = px - DUN_X0; if (lx >= DUN_W) return dunP.secret ? { secret: true } : null; return dunP.rooms.find(r => lz >= r.z0 && lz < r.z1 + 1) || null; }
+// ---- Every frame below ----
+let dunPushT = 0, dunPushD = '', dunHudT = 0, dunLavaT = 0;
+function dunFrame(dt) {
+  if (!paused) update(dt);
+  updateOthers(dt);
+  if (!paused && DG) dunTick(dt);
+  if (DG && dunScene) renderer.render(dunScene, camera); else renderer.render(scene, camera);
+}
+function dunTick(dt) {
+  if (!dunP) return;
+  DG.secs += dt;
+  dunLight.position.set(px, py + 2.2, pz);
+  const lx = px - DUN_X0, lz = pz - DUN_Z0, ly = py - DUN_Y0;
+  // lava below the feet drains hearts; a deep pit takes them all
+  const under = dunCells[(Math.floor(lz) * DUN_HY + Math.floor(ly + 0.01)) * DUN_WS + Math.floor(lx)];
+  if (ly < DUN_FL - 0.05 && (under === DC.LAVA || dunCells[(Math.floor(lz) * DUN_HY + DUN_FL - 1) * DUN_WS + Math.floor(lx)] === DC.LAVA)) {
+    dunLavaT += dt;
+    if (dunLavaT > 0.8) { dunLavaT = 0; dunHurt(1, DUN_TEXT.lava); }
+  } else dunLavaT = 0.6;
+  if (ly < DUN_FL - 4) { dunHurt(DG.hearts, DUN_TEXT.pit); return; }
+  if (!DG) return;
+  // platforms over lava rise and sink
+  for (const rm of dunP.rooms) if (rm.kind === 'lava' && !rm.solved) {
+    for (let i = 0; i < rm.p.n; i++) dunPlat[i] = pzKind('lava').upAt(rm.p, i, DG.secs);
+    for (const pm of DG.platMeshes) pm.m.position.y = dunWY(dunPlat[pm.i] ? -0.25 : -1.1);
+    if (lz > rm.lavaTo + 1 && lz < rm.z1 + 1) dunAct(rm, { cross: 1 }, true);
+  }
+  const rm = dunRoomAt();
+  if (rm && !rm.secret) {
+    const i = dunP.rooms.indexOf(rm);
+    if (i !== dunRoomNow) { dunRoomNow = i; dunHudKey = ''; }
+    if (rm.p && !rm.solved) {
+      rm.t += dt;
+      if (!rm.hinted && rm.t > DUN.hintSec * (rm.mods.fewHints ? 2 : 1)) { rm.hinted = true; say(DUN_TEXT.stuck, 3000); dunHudKey = ''; }
+      if (rm.kind === 'tiles') { const tx = Math.floor(lx) - rm.tx0, tz = Math.floor(lz) - rm.tz0; if (tx >= 0 && tz >= 0 && tx < rm.p.W && tz < rm.p.L && onGround) { const k = tx + ',' + tz; if (rm.lastTile !== k) { rm.lastTile = k; dunAct(rm, { x: tx, z: tz }); } } else if (tz < 0) rm.lastTile = ''; }
+      if (rm.kind === 'statues') dunPushTick(rm, dt);
+    }
+    // the end of the floor
+    const ex = dunP.props.find(p => ['stairs', 'chest', 'vault'].includes(p.t));
+    if (ex && Math.hypot(lx - ex.x - 0.5, lz - ex.z - 0.5) < 1.3 && ex.t !== 'chest' && !DG.next) { DG.next = true; dunNextFloor(ex.t === 'vault'); return; }
+    // rest stones refill hearts slowly
+    const rs = dunP.props.find(p => p.t === 'reststone');
+    if (rs && Math.hypot(lx - rs.x - 0.5, lz - rs.z - 0.5) < 2.5) { DG.restT = (DG.restT || 0) + dt; if (DG.restT > DUN.refill && DG.hearts < DG.max) { DG.restT = 0; DG.hearts++; dunHudKey = ''; } if (!DG.restSaid) { DG.restSaid = true; say(DUN_TEXT.rest, 2500); } }
+  } else if (rm && rm.secret && dunP.secret && !dunP.secret.solved) dunPushTick({ secret: true, ...dunP.secret, kind: 'statues', p: dunP.secret.p, st: dunP.secret.st || (dunP.secret.st = JSON.parse(JSON.stringify(dunP.secret.p.st))), rm2: dunP.secret }, dt);
+  dunMonsters(dt);
+  DG.hurtT = Math.max(0, DG.hurtT - dt);
+  dunHudT -= dt; if (dunHudT <= 0) { dunHudT = 0.25; dunHudDraw(); }
+}
+// Pushing a statue: walking against it for a moment slides it one cell, if the cell behind it is free
+function dunPushTick(rm, dt) {
+  const ox = rm.ox, oz = rm.oz, gx = Math.floor(px - DUN_X0) - ox, gz = Math.floor(pz - DUN_Z0) - oz;
+  const mvx = Math.abs(vx) > Math.abs(vz) ? Math.sign(vx) : 0, mvz = mvx ? 0 : Math.sign(vz);
+  if (!mvx && !mvz) { dunPushT = 0; return; }
+  const d = mvx > 0 ? 'E' : mvx < 0 ? 'W' : mvz > 0 ? 'S' : 'N', [dx, dz] = PZ_DIRS[d];
+  const st = rm.st, bi = st.boxes.findIndex(b => b[0] === gx + dx && b[1] === gz + dz);
+  const fx = (px - DUN_X0) - (ox + gx + 0.5), fz = (pz - DUN_Z0) - (oz + gz + 0.5);
+  if (bi < 0 || (dx && Math.abs(fx) < 0.1) || (dz && Math.abs(fz) < 0.1)) { dunPushT = 0; return; }
+  if (dunPushD !== d) { dunPushD = d; dunPushT = 0; }
+  dunPushT += dt;
+  if (dunPushT < 0.3) return;
+  dunPushT = 0;
+  if (rm.secret) {
+    const K = pzKind('statues'), before = rm.st, ns = K.act(rm.p, { ...st, hero: [gx, gz] }, { d });
+    if (ns.pop || ns.moved === undefined) { sfx('fizzle'); return; }
+    delete ns.moved; rm.rm2.st = ns; dunStatueCells(rm, before, ns); sfx('place');
+    dunSecretDraw(rm.rm2);
+    if (K.done(rm.p, ns)) { rm.rm2.solved = true; dunHero.notes++; sfx('gem'); say(DUN_TEXT.secretSolved, 3000); dunLog('secret_room_solved', String(dunP.floor)); saveGame(); }
+    return;
+  }
+  st.hero = [gx, gz];
+  dunAct(rm, { d });
+  sfx('place');
+}
+let dunSecretG = null;
+function dunSecretDraw(S) {
+  if (!dunSecretG) { dunSecretG = []; }
+  for (const g of dunSecretG) dunGroup.remove(g);
+  dunSecretG = S.st.boxes.map(b => dunPut(dunStatue(), S.ox + b[0], S.oz + b[1]));
+}
+// Monsters below: wrong notes (and rattlers in Bold and Daring). A touch takes a heart; a few taps send one home.
+function dunMonsters(dt) {
+  const sp = DG.setting === 'gentle' ? 0.9 : DG.setting === 'bold' ? 1.4 : 1.9;
+  for (const m of DG.mons) {
+    if (m.gone) { m.sink = (m.sink || 0) + dt; m.g.position.y -= dt * 1.2; m.g.rotation.y += dt * 8; if (m.sink > 1) { dunGroup.remove(m.g); m.dead = true; } continue; }
+    m.t += dt;
+    const d = Math.hypot(px - m.x, pz - m.z), near = d < 6 && Math.abs(py - dunWY()) < 2;
+    let tx = m.home[0] + Math.sin(m.t * 0.7) * 2.5, tz = m.home[1] + Math.cos(m.t * 0.5) * 1.5;
+    if (m.patrol) { tx = DUN_X0 + 2 + (Math.sin(m.t * 0.4) + 1) * 4.5; tz = m.home[1]; }
+    else if (near) { tx = px; tz = pz; }
+    const dx = tx - m.x, dz = tz - m.z, L = Math.hypot(dx, dz) || 1, step = Math.min(L, sp * dt);
+    const nx = m.x + dx / L * step, nz = m.z + dz / L * step;
+    if (!solid(dunGet(Math.floor(nx), DUN_Y0 + DUN_FL, Math.floor(nz))) && dunGet(Math.floor(nx), DUN_Y0 + DUN_FL - 1, Math.floor(nz)) !== T.AIR) { m.x = nx; m.z = nz; }
+    m.g.position.set(m.x, dunWY(Math.abs(Math.sin(m.t * 5)) * 0.15), m.z); m.g.rotation.y = Math.atan2(px - m.x, pz - m.z);
+    if (d < 0.8 && DG.hurtT <= 0 && Math.abs(py - dunWY()) < 1.5) { dunHurt(1, ''); const k = 1.2 / (d || 1); px = Math.max(DUN_X0 + 1.4, Math.min(DUN_X0 + DUN_W - 1.4, px + (px - m.x) * k)); }
+  }
+  DG.mons = DG.mons.filter(m => !m.dead);
+}
+function dunHitMonster(i) {
+  const m = DG.mons[i]; if (!m || m.gone) return;
+  if (Math.hypot(px - m.x, pz - m.z) > 3.5) { say('Too far away! Get closer.', 1500); return; }
+  m.hp--; sfx('hit'); swingT = 0.3;
+  if (m.hp <= 0) { m.gone = true; sfx('defeat'); say(m.rattler ? DUN_TEXT.rattlerHome : DUN_TEXT.home, 1800); dunBagAdd('gem', 1); dunLogOnce('dungeon_monster', m.rattler ? 'rattler' : 'note', 5000); }
+}
+function dunHurt(n, line) {
+  if (!DG) return;
+  DG.hearts = Math.max(0, DG.hearts - n); DG.hurtT = 1.5; dunHudKey = '';
+  sfx('hit'); if (line) say(line, 1500);
+  const f = document.getElementById('dunFlash'); if (f) { f.style.opacity = '0.45'; setTimeout(() => { f.style.opacity = '0'; }, 160); }
+  if (DG.hearts <= 0) dunExit('defeated');
+}
+function dunNextFloor(vault) {
+  DG.cleared++; dunXp(DUN.xpFloor * (1 + dunBandOf(dunP.floor)));
+  dunBagAdd('gem', 1 + dunBandOf(dunP.floor)); if (dunP.floor >= 11) dunBagAdd('lava_stone', 1); else dunBagAdd('stone', 2);
+  dunLog('floor_cleared', DG.id + ' ' + dunP.floor);
+  DG.prev = dunP.kinds[dunP.kinds.length - 1] || '';
+  if (vault) say(DUN_TEXT.vault, 2000);
+  DG.next = false;
+  if (dunP.floor >= DG.last) { dunEnding(); return; }
+  dunLoadFloor(dunP.floor + 1, false);
+}
+// The chest at the bottom of the run (SPEC-086): the summary card, Delving XP, the reward
+function dunTapChest() {
+  if (!DG || !DG.chest) return;
+  if (Math.hypot(DG.chest.position.x - px, DG.chest.position.z - pz) > 3) { say('Walk closer to the chest.', 1500); return; }
+  if (DG.opened) return;
+  DG.opened = true; DG.chest.getObjectByName('lid').rotation.x = -1.1; fxSparkle(DG.chest.position.x, DG.chest.position.y + 0.6, DG.chest.position.z);
+  DG.cleared++; dunXp(DUN.xpEnd);
+  dunLog('floor_cleared', DG.id + ' ' + dunP.floor);
+  setTimeout(dunEnding, 700);
+}
+function dunEnding() {
+  const mins = Math.max(1, Math.round(DG.secs / 60)), est = DG.q ? dunRowInfo(DG.q).est : Math.round(DG.est / 60);
+  let reward = 0;
+  if (DG.q) {
+    const key = dunDoneKey(DG.q), first = !dunHero.done[key];
+    if (first) { reward = dunRewardGems(DG.q.label, dunBandOf(DG.from), DG.shuffle); grantOnce('dun:' + badgeState.hero + ':' + DG.day + ':' + key, reward, 'dungeon:' + DG.id); }
+    dunHero.done[key] = { min: mins, label: DG.q.label };
+    if (DG.q.label === 'sp' && dunHero.special) dunHero.special.done = true;
+    dunGlowCheck();
+  }
+  dunExit('completed', { mins, est, reward });
+}
+function dunGlowCheck() {
+  const L = dunDailyNow(), all = L.three.every(q => dunHero.done[dunDoneKey(q)]) && dunHero.special && dunHero.special.done;
+  if (all && !dunHero.glow && DUN.glow) { dunHero.glow = true; addNote(DUN_TEXT.glowDone); dunLog('daily_all_done'); setAvatarGlow(true); }
+}
+let avatarGlow = null;
+function setAvatarGlow(on) {
+  if (!avatarGlow) { avatarGlow = new THREE.PointLight(0xffd54a, 1.2, 5); avatarGlow.position.set(0, 1.2, 0); avatar.add(avatarGlow); }
+  avatarGlow.visible = !!on;
+}
+// Coming back up: completed, sealed at a rest stone, walked out or defeated. The hero comes out at the humstone they used.
+function dunExit(how, sum = {}) {
+  if (!DG) return;
+  const R = DG, mins = Math.max(0, Math.round(R.secs / 60));
+  const keep = how !== 'defeated', bag = R.bag;
+  if (keep) for (const [id, n] of Object.entries(bag)) {
+    if (id === 'gem') gemChange(n, 'dungeon:' + R.id);
+    else if (ITEMS[id]) { if (invTotal() + n <= invCap()) inv[id] = (inv[id] || 0) + n; else for (let k = 0; k < n; k++) putDrop(Math.floor(R.stone.x) + 1, Math.floor(R.stone.y), Math.floor(R.stone.z) + 1, id); }
+  }
+  dunLog('run_ended', how + ' ' + R.cleared + ' ' + mins + ' ' + (R.label || 'dive'));
+  dunLogAdd(dunHero, dunToday(), { runs: 1, deepest: R.deepest, minutes: mins, subjects: R.subjects });
+  if (dunScene) { scene.add(avatar); scene.add(camera); if (dunGroup) { dunScene.remove(dunGroup); dunGroup = null; } }
+  dunSecretG = null;
+  dunP = null; dunCells = null; DG = null;
+  const s = R.stone; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; vx = vy = vz = 0;
+  if (hitsBlocks(px, py, pz)) [px, py, pz] = R.back;
+  placeCamera(0, true);
+  dunHudShow(false);
+  paused = false;
+  if (dunHero.glow) setAvatarGlow(true);
+  saveGame();
+  const items = Object.entries(bag).map(([id, n]) => n + ' ' + (ITEMS[id] ? ITEMS[id].name : id)).join(', ') || DUN_TEXT.empty;
+  if (how === 'defeated') dunCard(DUN_TEXT.defeated, [fillText(DUN_TEXT.summary, { f: R.cleared })]);
+  else if (how === 'completed') {
+    const subj = Object.entries(R.subjects).map(([k, n]) => (PZ_SUBJECT[k] || k) + ' ' + n).join(', ') || '0';
+    dunCard(DUN_TEXT.endLine, [fillText(DUN_TEXT.summary, { f: R.cleared }), DUN_TEXT.puzzlesBy + ': ' + subj, DUN_TEXT.bagTitle + ': ' + items, fillText(DUN_TEXT.xp, { n: R.xp }),
+      (sum.mins > sum.est ? fillText(DUN_TEXT.tookLonger, { m: sum.mins }) : fillText(DUN_TEXT.tookShorter, { m: sum.mins })), sum.reward ? fillText(DUN_TEXT.reward, { r: fillText(DUN_TEXT.gems, { n: sum.reward }) }) : '']);
+    sfx('gem');
+  } else if (how === 'sealed') dunCard(DUN_TEXT.sealed, [DUN_TEXT.bagTitle + ': ' + items]);
+  else if (how === 'left') say(DUN_TEXT.bagTitle + ': ' + items, 2500);
+}
+function dunCard(title, lines) {
+  if (tradePanel) closeTrade();
+  const el = document.createElement('div'); el.id = 'tradePanel'; tradePanel = { dunCard: true, el };
+  el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext" style="font-size:22px">${esc(title)}</div></div>` + lines.filter(Boolean).map(l => `<div class="qmsg">${esc(l)}</div>`).join('') + `<div class="qrow"><button class="qnot">${DUN_TEXT.ok}</button></div></div>`;
+  el.addEventListener('click', e => { if (e.target.closest('.qnot')) closeTrade(); });
+  document.body.appendChild(el); paused = true;
+}
+// The rest stone card: seal the bag (ends the run), keep going, or pick a lower setting (the bag stays)
+function dunRestCard() {
+  if (tradePanel || !DG) return;
+  const el = document.createElement('div'); el.id = 'tradePanel'; tradePanel = { dunRest: true, el };
+  const lower = DUN_LEVELS.slice(0, DUN_LEVELS.indexOf(DG.setting));
+  el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(DUN_TEXT.rest)}</div></div><div class="qmsg">${esc(DUN_TEXT.dunna[3])}</div>` +
+    `<button class="tbuy" data-rest="seal" style="display:block;width:100%;margin:5px 0">${DUN_TEXT.seal}</button><button class="tbuy off" data-rest="go" style="display:block;width:100%;margin:5px 0">${DUN_TEXT.keepGoing}</button>` +
+    lower.map(s => `<button class="tbuy off" data-rest="set:${s}" style="display:block;width:100%;margin:5px 0">${DUN_TEXT.pickLower}: ${esc(DUN_TEXT[s])}</button>`).join('') + '</div>';
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-rest]'); if (!b) return;
+    closeTrade();
+    const v = b.dataset.rest;
+    if (v === 'seal') { dunLog('bag_sealed', DG.id + ' ' + dunP.floor); dunExit('sealed'); }
+    else if (v.startsWith('set:')) { DG.setting = v.slice(4); DG.max = dunHearts(DG.setting); DG.hearts = Math.min(DG.hearts, DG.max); dunLog('dungeon_setting_picked', DG.setting); dunHudKey = ''; }
+  });
+  document.body.appendChild(el); paused = true; sfx('open');
+}
+// ---- Taps below ----
+function dunTapAt(x, y) {
+  ndc.x = (x / innerWidth) * 2 - 1; ndc.y = -(y / innerHeight) * 2 + 1;
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(dunTaps, true)[0];
+  if (!hit) return null;
+  let o = hit.object; while (o && !o.userData.dun) o = o.parent;
+  return o ? o.userData.dun : null;
+}
+function dunTapDo(info) {
+  if (!info || !DG) return;
+  const rm = info.rm;
+  if (rm && !rm.solved && rm.p && rm.kind !== 'statues') { const g = Math.hypot((px - DUN_X0) - 6, (pz - DUN_Z0) - (rm.z0 + rm.z1) / 2); if (g > 9) { say('Walk closer.', 1200); return; } }
+  if (info.t === 'wheel') return dunAct(rm, { w: info.i });
+  if (info.t === 'pad') return dunAct(rm, { b: info.b });
+  if (info.t === 'thing') return dunAct(rm, { o: info.i });
+  if (info.t === 'lever') return dunAct(rm, { l: info.i });
+  if (info.t === 'weight') return dunAct(rm, { w: info.i });
+  if (info.t === 'rune') return dunAct(rm, { s: info.s });
+  if (info.t === 'mirror') return dunAct(rm, { m: info.m });
+  if (info.t === 'mon') return dunHitMonster(info.i);
+  if (info.t === 'chest') return dunTapChest();
+  if (info.t === 'rest') return dunRestCard();
+  if (info.t === 'dunna') { say(DUN_TEXT.dunna[1 + Math.floor(Math.random() * 5)], 2500); dunHint('dunna'); return; }
+  if (info.t === 'read') { say(info.text, 3000); return; }
+  if (info.t === 'side' && dunP.secret) {
+    if (Math.abs((px - DUN_X0) - (DUN_W - 1)) > 3 || Math.abs((pz - DUN_Z0) - dunP.secret.dz) > 3) { say('Walk closer.', 1200); return; }
+    for (let y = DUN_FL; y < DUN_FL + 2; y++) dunSetCell(DUN_W - 1, y, dunP.secret.dz, DC.AIR);
+    for (const o of [...dunGroup.children]) if (o.userData.dunCells && String(o.userData.dunCells).endsWith('s')) dunGroup.remove(o);
+    dunSecretDraw({ ...dunP.secret, st: dunP.secret.st || (dunP.secret.st = JSON.parse(JSON.stringify(dunP.secret.p.st))) });
+    say(DUN_TEXT.secret, 3000); sfx('teleport');
+  }
+}
+// ---- What a hero sees below: hearts, the count-up clock (never red), the goal, the bag and the room buttons ----
+function dunHudShow(on) {
+  if (!dunHud) {
+    dunHud = document.createElement('div'); dunHud.id = 'dunHud'; document.body.appendChild(dunHud);
+    const f = document.createElement('div'); f.id = 'dunFlash'; document.body.appendChild(f);
+    dunHud.addEventListener('click', e => {
+      const b = e.target.closest('[data-dh]'); if (!b || !DG) return;
+      const rm = dunP && dunP.rooms[dunRoomNow];
+      sfx('tap');
+      if (b.dataset.dh === 'undo') dunUndo(rm);
+      if (b.dataset.dh === 'reset') dunReset(rm);
+      if (b.dataset.dh === 'hint' && rm && rm.p && !rm.solved) { const h = pzKind(rm.kind).hint(rm.p, rm.st); say(dunHintWords(rm, h), 3000); rm.hinted = true; }
+      if (b.dataset.dh === 'bag') say(DUN_TEXT.bagTitle + ': ' + (Object.entries(DG.bag).map(([id, n]) => n + ' ' + (ITEMS[id] ? ITEMS[id].name : id)).join(', ') || DUN_TEXT.empty), 3000);
+      if (b.dataset.dh === 'leave') dunLeaveAsk();
+    });
+  }
+  dunHud.style.display = on ? '' : 'none';
+  document.body.classList.toggle('dunIn', !!on);
+}
+function dunHintWords(rm, h) {
+  if (!h) return DUN_TEXT.stuck;
+  const p = rm.p;
+  if (rm.kind === 'code') return 'Look for number ' + (h.w + 1) + ' on the walls.';
+  if (rm.kind === 'arrow') return 'The next arrow is ' + ({ U: 'up', D: 'down', L: 'left', R: 'right' }[h.b]) + '.';
+  if (rm.kind === 'levers') return 'Try the ' + p.cols[h.l] + ' lever next.';
+  if (rm.kind === 'scale') return 'Try the ' + p.shelf[h.w] + ' stone.';
+  if (rm.kind === 'runes') return 'Look at the runes across the board. The pattern repeats every ' + p.per + '.';
+  if (rm.kind === 'mirrors') return 'Turn mirror ' + (h.m + 1) + '.';
+  if (rm.kind === 'riddle') return p.how === 'starts' ? 'Say each name. Which sound comes first?' : DUN_TEXT.stuck;
+  if (rm.kind === 'tiles') return p.rule.text + '. Look before you step.';
+  if (rm.kind === 'statues') return 'Push from the other side. Push the statue ' + ({ N: 'forward', S: 'back', E: 'right', W: 'left' }[h.d]) + '.';
+  return DUN_TEXT.stuck;
+}
+function dunLeaveAsk() {
+  if (tradePanel) return;
+  const el = document.createElement('div'); el.id = 'tradePanel'; tradePanel = { dunLeave: true, el };
+  el.innerHTML = `<div class="qbox"><div class="qmsg">${esc(DUN_TEXT.leaveAsk)}</div><div class="qrow"><button class="tbuy" data-lv="1">${DUN_TEXT.leave}</button><button class="qnot">${DUN_TEXT.no}</button></div></div>`;
+  el.addEventListener('click', e => { if (e.target.closest('.qnot')) return closeTrade(); if (e.target.closest('[data-lv]')) { closeTrade(); dunExit('left'); } });
+  document.body.appendChild(el); paused = true;
+}
+function dunHudDraw() {
+  if (!DG || !dunHud) return;
+  const rm = dunP && dunP.rooms[dunRoomNow], puzzle = rm && rm.p && !rm.solved, mins = Math.floor(DG.secs / 60), plan = DG.q ? dunRowInfo(DG.q).est : 0;
+  const key = [DG.hearts, DG.max, mins, dunRoomNow, puzzle, rm && rm.hinted, Object.values(DG.bag).reduce((a, b) => a + b, 0), DG.floor].join('|');
+  if (key === dunHudKey) return;
+  dunHudKey = key;
+  dunHud.innerHTML = `<div class="hearts">${'&#10084;'.repeat(DG.hearts)}<span class="off">${'&#10084;'.repeat(Math.max(0, DG.max - DG.hearts))}</span></div>` +
+    `<div class="clock">${esc(plan ? fillText(DUN_TEXT.clock, { m: mins, p: plan }) : fillText(DUN_TEXT.clockS, { m: mins }))} · ${esc(fillText(DUN_TEXT.loadFloor, { n: DG.floor }))}</div>` +
+    (puzzle ? `<div class="goal">${esc(pzKind(rm.kind).goal)}</div>` : '') +
+    `<div class="btns"><button data-dh="bag">${DUN_TEXT.bagBtn}</button>` + (puzzle ? `<button data-dh="undo">${DUN_TEXT.undo}</button><button data-dh="reset">${DUN_TEXT.reset}</button>` + (rm.hinted ? `<button data-dh="hint" class="glow">${DUN_TEXT.hint}</button>` : '') : '') +
+    `<button data-dh="leave">${DUN_TEXT.leave}</button></div>`;
+}
+// ---- Saved with the game ----
+// A game closed while below comes back at the humstone with the dungeon bag (as if the hero walked out)
+const dunSave = () => ({ ...dunHero, met: !!dunHero.met, pick: dunHero.pick || '', bagUp: DG ? DG.bag : undefined });
+function dunLoad(a) {
+  dunHero = dunHeroFrom(a); dunHero.met = !!(a && a.met); dunHero.pick = a && DUN_LEVELS.includes(a.pick) ? a.pick : '';
+  if (dunHero.glow) setTimeout(() => setAvatarGlow(true), 0);
+  const up = a && a.bagUp && typeof a.bagUp === 'object' ? a.bagUp : null;
+  if (up) setTimeout(() => {
+    for (const [id, n] of Object.entries(up)) if (Number.isInteger(n) && n > 0 && n < 10000) { if (id === 'gem') gemChange(n, 'dungeon:bag'); else if (ITEMS[id]) inv[id] = (inv[id] || 0) + n; }
+    dunLog('run_ended', 'left 0 0 closed'); renderUI(); saveGame();
+  }, 0);
+}
+// While below, the saved place is the humstone, never the box
+const dunSavePos = () => DG ? [DG.stone.x + 1.5, humTop(Math.floor(DG.stone.x + 1.5), Math.floor(DG.stone.z + 1.5)) + 0.01, DG.stone.z + 1.5] : null;
+// ---- The grown-ups' Dungeons controls (SPEC-090): the parent's ceiling and the Dungeons switch ----
+const DUN_PARENT_TEXT = { title: 'Dungeons', ask: 'How intense can dungeons be?', on: 'Dungeons',
+  gentle: 'Gentle (about 6+): bright and friendly, cute monsters, nothing scary. Toe-deep and Knee-deep only.', bold: 'Bold (about 10+): dimmer caves, spookier sounds, cartoon rattlers. Down to Over-my-head.',
+  daring: 'Daring (about 16+): the darkest caves, fog, the toughest monsters. Tense but no jump scares. Every band.', team: 'Team dungeons follow Playing together.',
+  activity: 'Dungeons, last 90 days', runs: 'Runs: {n}', deepest: 'Deepest floor: {n}', time: 'Time in dungeons: {n} min', puzzles: 'Puzzles solved: {list}', none: 'No dungeon runs yet.' };
+function dunActivityHtml() {
+  const t = dunLogTotals(dunHero, dunToday());
+  if (!t.runs) return `<div style="font-size:15px;font-weight:800;margin-top:10px">${DUN_PARENT_TEXT.activity}</div><div style="font-size:14px">${DUN_PARENT_TEXT.none}</div>`;
+  return `<div style="font-size:15px;font-weight:800;margin-top:10px">${DUN_PARENT_TEXT.activity}</div><div style="font-size:14px" id="dunActivity">${esc(fillText(DUN_PARENT_TEXT.runs, { n: t.runs }))} · ${esc(fillText(DUN_PARENT_TEXT.deepest, { n: t.deepest }))} · ${esc(fillText(DUN_PARENT_TEXT.time, { n: t.minutes }))}<br>${esc(fillText(DUN_PARENT_TEXT.puzzles, { list: Object.entries(t.subjects).map(([k, n]) => (PZ_SUBJECT[k] || k) + ' ' + n).join(', ') || '0' }))}</div>`;
+}
+// ---- end of quest dungeons in the world ----
 // ---- Stop multiplayer (the owner's choice in the admin page): asked for this visit's code before joining or sharing,
 // and when the owner's page says so on the world's channel. Then the child leaves the world and plays alone.
 async function checkMpStop() {
@@ -17976,7 +19717,7 @@ function drawLog() {
   chatLines.scrollTop = chatLines.scrollHeight;
 }
 function drawBubble() {
-  chatBtn.classList.toggle('on', !!worldId || worldLog.length > 0);
+  chatBtn.classList.toggle('on', true);   // 0.6.163: the Quests tab is always there
   chatBtn.classList.toggle('new', logUnread > 0 && !logOpen);
   chatCount.textContent = logUnread > 9 ? '9+' : String(logUnread);
 }
@@ -18002,10 +19743,13 @@ for (const [t, m] of sayQueue.splice(0)) addNote(t, { hint: true, ms: m });
 function toggleLog(on = !logOpen) {
   logOpen = on;
   chatLog.classList.toggle('open', on);
-  if (on) { logOnce('log_opened', 'notes ' + worldLog.length); logUnread = 0; drawLog(); chatPeek.style.opacity = '0'; }
+  if (on) { logOnce('log_opened', 'notes ' + worldLog.length); logUnread = 0; drawLog(); chatPeek.style.opacity = '0'; if (logTab === 'quests') setLogTab('quests'); }
   drawBubble();
 }
 chatBtn.addEventListener('click', () => toggleLog());
+document.getElementById('logTabLog').addEventListener('click', () => { sfx('tap'); setLogTab('log'); });
+document.getElementById('logTabQuests').addEventListener('click', () => { sfx('tap'); setLogTab('quests'); });
+document.getElementById('questList').addEventListener('click', e => { try { dunQuestClick(e); } catch (er) { logError(er, 'quests'); } });
 document.getElementById('chatClose').addEventListener('click', () => toggleLog(false));
 const playersInWorld = () => worldId ? 1 + others.size : 1;
 
@@ -18152,11 +19896,12 @@ const isLeader = () => !sharedOn() || leaderKey === pid;
 const sharedLead = () => sharedOn() && leaderKey === pid;
 function chooseLeader() {
   const st = channel ? channel.presenceState() : {}, now = Date.now();
-  const list = [[joinedAt, pid]];
+  const list = [[dunInside() ? Infinity : joinedAt, pid]];   // a hero below in the Underhum (0.6.163) leads only when everyone is
   for (const key of Object.keys(st)) {
     if (key === pid) continue;
     const metas = st[key], m = metas && metas[metas.length - 1];
     if (!m || !Number.isFinite(m.since)) continue;
+    if (m.dg) { list.push([Infinity, key]); continue; }
     if (!sameVer(m.v)) continue;   // a device on another version never leads (0.6.141)
     if (now - (heard.get(key) || 0) > SYNC_QUIET) continue;   // gone quiet: it does not lead
     list.push([m.since, key]);
@@ -19890,6 +21635,29 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  // Quest dungeons (0.6.163, EPIC-8): the hero's dungeon things, the daily list, a run below and its rooms
+  dun: {
+    hero: () => JSON.parse(JSON.stringify(dunSave())), load: a => dunLoad(a), stones: () => dunStones().map(s => ({ ...s })), daily: () => JSON.parse(JSON.stringify(dunDailyNow())),
+    quests: () => { toggleLog(true); setLogTab('quests'); return document.getElementById('questList').innerHTML; }, click: sel => { const b = document.querySelector(sel); if (b) b.click(); return !!b; },
+    start: (id, setting = 'bold', q = null, from = 0) => { const s = dunNearestStone(id) || { x: px, y: py, z: pz }; dunStart(id, q, from, setting, s); },
+    inside: () => dunInside(), loading: () => !!document.getElementById('dunLoad'),
+    run: () => DG && JSON.parse(JSON.stringify({ id: DG.id, floor: DG.floor, hearts: DG.hearts, max: DG.max, setting: DG.setting, from: DG.from, last: DG.last, bag: DG.bag, cleared: DG.cleared, xp: DG.xp, subjects: DG.subjects, label: DG.label })),
+    plan: () => dunP && { floor: dunP.floor, rooms: dunP.rooms.map(r => ({ type: r.type, kind: r.kind, solved: r.solved, z0: r.z0, z1: r.z1, door: r.door })), props: dunP.props.map(p => p.t), look: dunP.look, secret: !!dunP.secret, mons: DG.mons.map(m => ({ rattler: m.rattler })) },
+    room: i => dunP && JSON.parse(JSON.stringify({ p: dunP.rooms[i].p, st: dunP.rooms[i].st })),
+    solve: i => { const rm = dunP.rooms[i]; for (const a of rm.p.sol) dunAct(rm, a, true); return rm.solved; },
+    act: (i, a) => { dunAct(dunP.rooms[i], a, true); return JSON.parse(JSON.stringify(dunP.rooms[i].st)); },
+    undo: i => dunUndo(dunP.rooms[i]), reset: i => dunReset(dunP.rooms[i]), hurt: n => dunHurt(n, ''), next: () => dunNextFloor(false),
+    chest: () => { if (DG && DG.chest) { px = DG.chest.position.x; pz = DG.chest.position.z + 1.2; dunTapChest(); } return !!(DG && DG.opened); },
+    exit: how => dunExit(how), get: (lx, ly, lz) => get(DUN_X0 + lx, DUN_Y0 + ly, DUN_Z0 + lz), goTo: (lx, lz, up = 0.01, yaw) => { px = DUN_X0 + lx + 0.5; pz = DUN_Z0 + lz + 0.5; py = dunWY(up); vx = vy = vz = 0; if (yaw !== undefined) { camYaw = yaw; placeCamera(0, true); } },
+    pos: () => [px - DUN_X0, py - DUN_Y0, pz - DUN_Z0], tick: dt => dunTick(dt), set: v => setDunSettings({ ...marketValues([]), ...v }),
+    hint: who => { dunHintT = 0; const c = DUN.hintChance; DUN.hintChance = 100; dunHint(who); DUN.hintChance = c; return dunHero.lastHint; },
+    dig: (x, y, z) => dunDugCheck(x, y, z), parent: cfg => { parentCfg = { ...(parentCfg || {}), ...cfg }; },
+    card: () => tradePanel && tradePanel.el.innerHTML, closeCard: () => closeTrade(), hud: () => dunHud ? (dunHudKey = '', dunHudDraw(), dunHud.innerHTML) : '',
+    openStone: id => { dunStones(); const d = DUNGEONS.findIndex(x => x.id === id), s = dunNearestStone(id); if (!s) return false; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; humT = 0; updateHumstones(0); const o = [...humObjs.values()].find(x => x.d === d); if (o) openHumstone(o, true); return !!(o && tradePanel); },
+    humShown: id => { dunStones(); humT = 0; updateHumstones(0); const d = DUNGEONS.findIndex(x => x.id === id); const o = [...humObjs.values()].find(x => x.d === d); return o ? o.group.visible : null; },
+    activity: () => dunActivityHtml(), day: () => dunToday(), newDay: d => dunNewDay(dunHero, d), glow: () => !!(avatarGlow && avatarGlow.visible), goal: () => dunGoal, events: () => evSeen.filter(e => /^(quests_|quest_|daily_all|dungeon_|floor_|run_|tries_|hint_|puzzle_|room_|secret_|bag_)/.test(e)),
+    setStone: () => DG && DG.stone, ceiling: () => dunCeiling(parentCfg),
+  },
   // 3D heroes (0.6.161, SPEC-078): this child's hero (ready, shown, the move now, its look) and the other heroes drawn in 3D
   hero3Eyes: () => { const st = hero3EyesHolder && hero3Of_.get(hero3EyesHolder); return { ready: !!(st && st.ready), shown: !!(hero3EyesHolder && hero3EyesHolder.visible), box: handView.visible, now: st ? st.now : '' }; },
   hero3: () => { const st = hero3Of_.get(avatar) || {}, box = avatar.children.filter(c => c.userData.box); return { ready: !!st.ready, on: !!st.on, now: st.now || '', key: st.key || '', boxShown: box.some(c => c.visible), h3: profile && profile.h3, others3d: [...others.values()].filter(o => !!hero3Ready(o.g)).length, budget: hero3Budget }; },

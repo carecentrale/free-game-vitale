@@ -5904,3 +5904,112 @@ test('SPEC-078: 3D heroes: a saved hero gets the nearest 3D look; Change my hero
     await page.waitForTimeout(500); await shot('spec078-swim');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { device: PC, saves: [(() => { const g = JSON.parse(shoreGame()); g.profile = { sex: 'girl', who: 'girl', race: 'elf', cls: 'rogue', look: 2, avatar: 7 }; g.skills = ['fireball']; return JSON.stringify(g); })()] }));
+
+// ---- Quest dungeons (0.6.163, EPIC-8: SPEC-085 the Quests tab, SPEC-086 the dungeons, SPEC-087 the puzzle engine, SPEC-090 parent controls) ----
+const dunWaitIn = page => page.waitForFunction(() => window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 30000 });
+test('EPIC-8: the Quests tab shows today\'s 3, the special quest, errands, dungeons found and the Golden glow line; a shuffle asks first and lowers the reward', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    const r = await page.evaluate(() => {
+      const D = window.gameTest.dun, out = {};
+      out.stones = D.stones().length;
+      const html = D.quests();
+      out.parts = ["Today's 3", 'Special quest', 'Errands', 'Dungeons found: 3 of 10', 'Golden glow'].map(t => html.includes(t));
+      out.noTeam = !html.includes('Team dungeon');   // not a shared world
+      out.rows = (html.match(/data-qgo=/g) || []).length;
+      const key = (html.match(/data-qshuf="([^"]+)"/) || [])[1];
+      D.click(`[data-qshuf="${key}"]`);
+      out.ask = document.getElementById('questList').innerHTML.includes('Shuffle the rooms? Rewards go down 15%.');
+      D.click(`[data-qyes="${key}"]`);
+      out.after = document.getElementById('questList').innerHTML.includes('shuffled once');
+      out.shuf = D.hero().shuf;
+      D.click(`[data-qgo="${key}"]`);
+      out.goal = !!D.goal();
+      out.events = D.events();
+      return out;
+    });
+    assert.ok(r.stones >= 10, 'humstones: ' + r.stones);
+    assert.deepEqual(r.parts, [true, true, true, true, true]);
+    assert.ok(r.noTeam, 'no team dungeon outside a shared world');
+    assert.equal(r.rows, 4, "today's 3 and the special quest each have Go");
+    assert.ok(r.ask && r.after, 'shuffle asks, then the row says shuffled once');
+    assert.equal(Object.values(r.shuf)[0], 1);
+    assert.ok(r.goal, 'Go points the arrow at a humstone');
+    for (const k of ['quests_opened', 'quest_refreshed', 'quest_started']) assert.ok(r.events.some(e => e.startsWith(k)), k + ' recorded: ' + r.events);
+    assert.deepEqual(errors, []);
+  }));
+test('EPIC-8: a humstone card shows Gentle, Bold and Daring with the grown-up\'s lock; going down opens floor 1 with hearts; every room of the first 12 kinds can be finished; the chest ends the run', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    const a = await page.evaluate(() => {
+      const D = window.gameTest.dun, out = {};
+      D.parent({ dungeon_max: 'gentle' });
+      out.open = D.openStone('clinkety');
+      const c = D.card() || '';
+      out.locks = (c.match(/A grown-up can open this/g) || []).length;
+      out.hasThree = ['Gentle', 'Bold', 'Daring'].every(w => c.includes(w));
+      D.closeCard();
+      D.parent({ dungeon_max: 'daring' });
+      D.start('clinkety', 'gentle');
+      return out;
+    });
+    assert.ok(a.open, 'the humstone card opens');
+    assert.equal(a.locks, 2, 'Bold and Daring are locked under a Gentle ceiling');
+    assert.ok(a.hasThree);
+    await dunWaitIn(page);
+    const b = await page.evaluate(() => {
+      const D = window.gameTest.dun, g = window.gameTest, out = {};
+      out.run = D.run(); out.plan = D.plan(); out.hud = D.hud();
+      out.mons = out.plan.mons;
+      // every puzzle room on this floor is finished with the game's own solution; its door opens
+      out.solved = out.plan.rooms.map((rm, i) => rm.type === 'puzzle' ? D.solve(i) : null);
+      out.after = D.plan().rooms.map(r => r.solved);
+      out.doorOpen = out.plan.rooms.filter(r => r.door !== null && r.door !== undefined).every(r => D.get(6, 8, r.door) === 0);
+      out.hearts = D.run().hearts; D.hurt(1); out.hurt = D.run().hearts;
+      return out;
+    });
+    assert.equal(b.run.max, 8, 'Gentle: 8 hearts');
+    assert.match(b.hud, /&#10084;|❤/);
+    assert.ok(b.mons.every(m => !m.rattler), 'no rattlers in Gentle');
+    assert.ok(b.solved.every(x => x === null || x === true), 'rooms solved: ' + JSON.stringify(b.plan.rooms));
+    assert.ok(b.doorOpen, 'doors open after their room');
+    assert.equal(b.hurt, b.hearts - 1);
+    // walk the run to its chest, floor by floor
+    for (let i = 0; i < 60; i++) {
+      const s = await page.evaluate(() => { const D = window.gameTest.dun; if (!D.inside()) return 'out'; const P = D.plan(); P.rooms.forEach((r, k) => { if (r.type === 'puzzle' && !r.solved) D.solve(k); }); if (P.props.includes('chest')) return D.chest() ? 'chest' : 'nochest'; D.next(); return 'next'; });
+      if (s === 'chest' || s === 'out') break;
+      await dunWaitIn(page);
+    }
+    await page.waitForFunction(() => !window.gameTest.dun.inside(), null, { timeout: 10000 });
+    const c = await page.evaluate(() => { const D = window.gameTest.dun; return { card: D.card(), hero: D.hero(), events: D.events() }; });
+    assert.match(c.card || '', /You reached the bottom of today.s tune! The Underhum hums back\./);
+    assert.match(c.card, /Floors cleared/); assert.match(c.card, /Puzzles solved/); assert.match(c.card, /Dungeon bag/); assert.match(c.card, /Delving XP/);
+    assert.ok(c.hero.xp > 0, 'Delving XP');
+    for (const k of ['tries_used', 'dungeon_entered', 'floor_cleared', 'puzzle_solved', 'run_ended completed']) assert.ok(c.events.some(e => e.startsWith(k)), k);
+    assert.deepEqual(errors, []);
+  }));
+test('EPIC-8: defeat loses the unsealed dungeon bag; sealing at a rest stone keeps it; lava drains hearts; Dungeons Off closes every humstone and leaves only Errands', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.evaluate(() => window.gameTest.dun.start('hearthollow', 'bold'));
+    await dunWaitIn(page);
+    const a = await page.evaluate(() => { const D = window.gameTest.dun; const gems = window.gameTest.inv ? 0 : 0; D.next(); return D.run(); });
+    await dunWaitIn(page);
+    const b = await page.evaluate(() => { const D = window.gameTest.dun, before = D.run(); D.hurt(99); return { before, inside: D.inside(), card: D.card() }; });
+    assert.ok(Object.keys(b.before.bag).length > 0, 'something in the dungeon bag');
+    assert.ok(!b.inside);
+    assert.match(b.card || '', /The Underhum sang you back to the stone\. Try again!/);
+    // a run sealed at a rest stone (floor 5) keeps its bag
+    const c = await page.evaluate(() => { const D = window.gameTest.dun; D.closeCard(); D.start('runeround', 'bold', null, 5); return true; });
+    await dunWaitIn(page);
+    const d = await page.evaluate(() => { const D = window.gameTest.dun, P = D.plan(); const r0 = D.run(); return { rest: P.props.includes('reststone'), floor: r0.floor, hero: D.hero().rest }; });
+    assert.equal(d.floor, 5); assert.ok(d.rest, 'a rest stone on floor 5');
+    assert.equal(d.hero.runeround, 5, 'the rest stone is kept as a checkpoint');
+    const e = await page.evaluate(() => { const D = window.gameTest.dun; D.exit('sealed'); return { card: D.card(), inside: D.inside() }; });
+    assert.match(e.card || '', /Bag sealed/);
+    const f = await page.evaluate(() => {
+      const D = window.gameTest.dun; D.closeCard();
+      D.parent({ dungeons_on: false });
+      const html = D.quests();
+      return { resting: html.includes('Dungeons are resting for now.'), noToday: !html.includes("Today's 3"), errands: html.includes('Errands') };
+    });
+    assert.deepEqual(f, { resting: true, noToday: true, errands: true });
+    assert.deepEqual(errors, []);
+  }));

@@ -228,7 +228,7 @@ test('the page-not-found page: in the site\'s look, "This page is not here", Pla
 
 // ---- SPEC-031: Activity log ----
 test('the panel of who joined and left is called the Activity log; "chat log" is gone from the game, the guide and the notes', () => {
-  assert.ok(game.includes('<div class="head"><span>Activity log</span>'));
+  assert.ok(game.includes('<div class="head"><span class="ltabs"><button id="logTabLog" aria-pressed="true">Activity log</button>'));   // 0.6.163: the Activity log and Quests tabs (SPEC-085)
   assert.ok(game.includes('aria-label="Activity log" title="Activity log"'));
   assert.ok(game.includes("an activity log and a map'"));
   for (const t of [game, read('www/how-to-play.html'), read('www/release-notes.html'), read('www/index.html')]) assert.ok(!/chat log/i.test(t), 'chat log');
