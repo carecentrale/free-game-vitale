@@ -1,0 +1,4 @@
+request: quick 20261204T230628 auto 0.6.167
+status: OK: quick, started 2026-12-04 23:06:28, finished 2026-12-04 23:07:51, exit code 0.  Done: build 71 is on the internal track.
+reported: 2026-12-04 23:07:51 (build laptop time)
+game folder commit: 2d44f87
