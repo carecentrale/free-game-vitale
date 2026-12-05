@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.170 (3D)</title>
+<title>Adventurers of Drenerics v0.6.171 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3917,7 +3917,7 @@ function dunFloorPlan(o) {
     if (rm.kind === 'statues') {
       const ox = 2, oz = z0 + 1;
       p.grid.forEach((row, gz) => [...row].forEach((ch, gx) => { if (ch === '#' && gx > 0 && gz > 0 && gx < p.S - 1 && gz < p.S - 1) for (let y = FL; y < FL + 2; y++) set(ox + gx, y, oz + gz, DC.WALL); }));
-      p.st.boxes.forEach((b, i) => { set(ox + b[0], FL, oz + b[1], DC.STATUE); set(ox + b[0], FL + 1, oz + b[1], DC.STATUE); props.push({ t: 'statue', i }); });
+      p.st.boxes.forEach((b, i) => { set(ox + b[0], FL, oz + b[1], DC.STATUE); set(ox + b[0], FL + 1, oz + b[1], DC.STATUE); props.push({ t: 'statue', i, x: ox + b[0], z: oz + b[1] }); });   // x, z place it in its room (0.6.171: without them the statue was never drawn)
       p.plates.forEach((q, i) => props.push({ t: 'statplate', i, x: ox + q[0], z: oz + q[1] }));
       rm.ox = ox; rm.oz = oz;
     }
@@ -5745,6 +5745,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.171', title: 'Steady camera and dungeon fixes', items: [
+    'The camera no longer shakes when you walk along a hillside.',
+    'Statues in the dungeon rooms can be seen now (they were invisible), and they are golden so they never look like a pillar.',
+    'In the dungeons, tap to hit the nearest monster. With a spell in hand, a tap throws a fireball from further away.',
+    'Losing your last heart in a dungeon brings you back to the humstone, not into a purple screen.',
+  ] },
   { v: '0.6.170', title: 'Better statue hints', items: [
     'In the statue rooms, Hint now lights up the square to stand on and shows an arrow on the floor for the way to walk. A statue that cannot move tells you something is behind it.',
   ] },
@@ -8215,10 +8221,11 @@ function blockFromQuickBar() {
 
 let pendingDun = null;   // a tap on something below in the Underhum (0.6.163)
 canvas.addEventListener('pointerdown', e => {
-  if (dunInside()) {   // below, a tap plays the room: it never digs, builds or casts
+  if (dunInside()) {   // below, a tap plays the room or hits a monster (a fireball with a spell in hand): it never digs or builds
     if (e.button === 2 || touches.size > 1) return;
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
     pendingDun = dunTapAt(e.clientX, e.clientY);
+    if (!pendingDun) { const m = dunNearMonster(); if (m) pendingDun = { t: 'mon', m }; }   // a tap anywhere hits the nearest monster in reach (0.6.171)
     return;
   }
   if (e.button === 2 && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY) || snowTapAt(e.clientX, e.clientY))) return;   // a right-click on a bird never places a block or casts (0.6.98)
@@ -10432,8 +10439,14 @@ function camRoof(x, y, z) {
 }
 // Whether the land (blocks, not an airship or a Lanternmast) is what stands between the hero and the camera:
 // only land is cut away; an airship's hull still brings the camera in
+// 0.6.171: the same steps and the same small box as camRoom, so the two never disagree (before, land that only grazed
+// the camera's box counted as "in the way" for one and not for the other, and the camera jumped in and out every frame)
 function camLandHit(hx, hy, hz, dx, dy, dz, want) {
-  for (let t = 0.1; t <= want; t += 0.25) if (solid(get(Math.floor(hx + dx * t), Math.floor(hy + dy * t), Math.floor(hz + dz * t)))) return true;
+  const r = 0.2;
+  for (let t = 0.1; t <= want; t += 0.1) {
+    const x = hx + dx * t, y = hy + dy * t, z = hz + dz * t;
+    for (const ox of [-r, r]) for (const oy of [-r, r]) for (const oz of [-r, r]) if (solid(get(Math.floor(x + ox), Math.floor(y + oy), Math.floor(z + oz)))) return true;
+  }
   return false;
 }
 // Whether a tap at (cx, cy) on the screen is inside the see-through window: then a function that says whether land
@@ -10648,6 +10661,8 @@ function update(dt) {
   avatar.scale.set(1 + sq, 1 - sq, 1 + sq);
   try { hero3Tick(dt, inWater); } catch (e) { logError(e, '3D hero'); }   // the 3D heroes and their moves (0.6.161, SPEC-078)
 
+  // Safety net (0.6.171, Nick's purple screen): back up in the world, never left out in the Underhum's box
+  if (!dunP && dunUpSpot && px >= DUN_X0 - 2) { [px, py, pz] = dunUpSpot; vx = vy = vz = 0; logError(new Error('hero left in the dungeon box after a run'), 'dungeons'); }
   placeCamera(dt);
 
   const head = get(Math.floor(px), Math.floor(py + HH), Math.floor(pz));
@@ -14236,7 +14251,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.170';
+const VERSION = '0.6.171';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19311,6 +19326,7 @@ function renderHumstone() {
   P.el.innerHTML = head + body + `<div class="qrow"><button class="qnot">${DUN_TEXT.bye}</button></div></div>`;
 }
 // ---- Going down and coming back up ----
+let dunUpSpot = null;   // where the hero came back up after the last run (0.6.171)
 let dunScene = null, dunLight = null, dunAmb = null, dunGroup = null, dunTaps = [], dunRoomNow = -1, dunHud = null, dunHudKey = '', dunPrevBg = null;
 function dunStart(id, q, from, setting, stone, team = 0) {
   if (DG || !dunParentOn()) return;
@@ -19468,7 +19484,7 @@ function dunBuildProps() {
     if (pr.t === 'vault') { const g = dunPut(dunBox(1.8, 0.1, 1.8, 0x111018, 0xff5a1a), pr.x, pr.z, 0.02); }
     if (pr.t === 'vaultgate') { const g = dunPut(dunBox(3.2, 3, 0.2, 0x5a2a1a, 0xff5a1a), pr.x, pr.z - 0.4, 1.5); }
     if (pr.t === 'chest') { const g = new THREE.Group(); g.add(dunBox(1.2, 0.7, 0.8, 0x8a5a2b)); const lid = dunBox(1.25, 0.25, 0.85, 0xd9b45a, 0x8a6a10); lid.position.y = 0.45; lid.name = 'lid'; g.add(lid); dunPut(g, pr.x, pr.z, 0.35); dunTap(g, { t: 'chest' }); DG.chest = g; }
-    if (pr.t === 'monster') { const g = dunPut(dunMonsterModel(pr.rattler), pr.x, pr.z); dunTap(g, { t: 'mon', i: DG.mons.length }); DG.mons.push({ g, x: dunWX(pr.x), z: dunWZ(pr.z), hp: DG.setting === 'gentle' ? 2 : 3, rattler: pr.rattler, patrol: !!pr.patrol, room: rm, home: [dunWX(pr.x), dunWZ(pr.z)], t: Math.random() * 6 }); }
+    if (pr.t === 'monster') { const g = dunPut(dunMonsterModel(pr.rattler), pr.x, pr.z); const mon = { g, x: dunWX(pr.x), z: dunWZ(pr.z), hp: DG.setting === 'gentle' ? 2 : 3, rattler: pr.rattler, patrol: !!pr.patrol, room: rm, home: [dunWX(pr.x), dunWZ(pr.z)], t: Math.random() * 6 }; dunTap(g, { t: 'mon', m: mon }); DG.mons.push(mon); }   // the tap keeps the monster itself (0.6.171: an index went wrong once one was sent home)
     if (!p) continue;
     if (pr.t === 'dial') { const g = new THREE.Group(); p.digits.forEach((_, i) => { const w = dunLabel('0', 0.4, 0.5, '#2b2238', '#ffe9a8'); w.position.set((i - (p.n - 1) / 2) * 0.48, 0, 0); dunTap(w, { t: 'wheel', i, rm }); g.add(w); }); g.rotation.y = Math.PI; dunPut(g, pr.x, pr.z, 1.35); rm.wheels = g.children; }
     if (pr.t === 'plate') { const l = dunLabel([p.clues[pr.i], '•'.repeat(pr.i + 1)], 0.9, 0.7, '#ffe9a8', '#2b2238'); dunPut(l, pr.x, pr.z, 1.6); if (pr.wall === 'W') { l.position.x = DUN_X0 + 1.02; l.rotation.y = Math.PI / 2; } else if (pr.wall === 'E') { l.position.x = DUN_X0 + DUN_W - 1.02; l.rotation.y = -Math.PI / 2; } else { l.position.z = DUN_Z0 + pr.z + 0.98; l.rotation.y = Math.PI; } dunTap(l, { t: 'read', text: 'Number ' + (pr.i + 1) + ': ' + p.clues[pr.i] }); if (p.chained && pr.i === 0) { l.visible = false; rm.chainPlate = l; } }
@@ -19496,7 +19512,7 @@ function dunBuildProps() {
 }
 const dunWrap = (s, n) => { const out = []; let line = ''; for (const w of String(s).split(' ')) { if ((line + ' ' + w).trim().length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; };
 const dunRuneChar = s => ({ circle: '●', triangle: '▲', square: '■', star: '★' }[s] || '?');
-function dunStatue() { const b = shapeBin().at(0, 0, 0, 0); b.box(0.9, 0.3, 0.9, 0xbdb5a2, 0, 0.15, 0); b.cyl(0.3, 1.1, 0xd8d0bd, 0, 0.85, 0); b.ball(0.3, 0xd8d0bd, 0, 1.6, 0); const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); return g; }
+function dunStatue() { const b = shapeBin().at(0, 0, 0, 0); b.box(0.9, 0.3, 0.9, 0xb8862b, 0, 0.15, 0); b.cyl(0.32, 1.1, 0xf2d27a, 0, 0.85, 0); b.ball(0.32, 0xf2d27a, 0, 1.6, 0); const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); return g; }   // golden, so it never looks like a grey pillar (0.6.171)
 // Riddle things, drawn from a few shapes each
 function dunThing(w) {
   const b = shapeBin().at(0, 0, 0, 0), C = { key: 0xd9b45a, bell: 0xd9b45a, lamp: 0xffd76a, crown: 0xf2c230, boat: 0x8a5a2b, fish: 0x3fb8e0, star: 0xf2c230, moon: 0xf6f0c8, cup: 0xd63a2f, hat: 0x3b3f46, book: 0x3b6fd8, drum: 0xd63a2f, sock: 0x8e5bd6, cake: 0xf3c6d8, egg: 0xf6f0e0, kite: 0x3aa83a }[w] || 0xaaaaaa;
@@ -19707,14 +19723,35 @@ function dunMonsters(dt) {
     const nx = m.x + dx / L * step, nz = m.z + dz / L * step;
     if (!solid(dunGet(Math.floor(nx), DUN_Y0 + DUN_FL, Math.floor(nz))) && dunGet(Math.floor(nx), DUN_Y0 + DUN_FL - 1, Math.floor(nz)) !== T.AIR) { m.x = nx; m.z = nz; }
     m.g.position.set(m.x, dunWY(Math.abs(Math.sin(m.t * 5)) * 0.15), m.z); m.g.rotation.y = Math.atan2(px - m.x, pz - m.z);
-    if (d < 0.8 && DG.hurtT <= 0 && Math.abs(py - dunWY()) < 1.5) { dunHurt(1, ''); const k = 1.2 / (d || 1); px = Math.max(DUN_X0 + 1.4, Math.min(DUN_X0 + DUN_W - 1.4, px + (px - m.x) * k)); }
+    if (d < 0.8 && DG.hurtT <= 0 && Math.abs(py - dunWY()) < 1.5) { dunHurt(1, ''); if (!DG) return; const k = 1.2 / (d || 1); px = Math.max(DUN_X0 + 1.4, Math.min(DUN_X0 + DUN_W - 1.4, px + (px - m.x) * k)); }
   }
   DG.mons = DG.mons.filter(m => !m.dead);
 }
-function dunHitMonster(i) {
-  const m = DG.mons[i]; if (!m || m.gone) return;
-  if (Math.hypot(px - m.x, pz - m.z) > 3.5) { say('Too far away! Get closer.', 1500); return; }
-  m.hp--; sfx('hit'); swingT = 0.3;
+// A tap on a monster (or anywhere, with one near): a hit with what is in hand (0.6.171). With a spell in hand it is a
+// fireball from up to 9 blocks away that counts as two hits; otherwise a hit from up to 3.5 blocks. Spells cost nothing below.
+const DUN_REACH = 3.5, DUN_FIRE_REACH = 9;
+let dunFireT = 0;
+function dunSpellHeld() { const d = defOf(held()); return !!(d && d.kind === 'spell'); }
+function dunNearMonster() {
+  const reach = dunSpellHeld() ? DUN_FIRE_REACH : DUN_REACH;
+  let best = null, bd = reach;
+  for (const m of (DG && DG.mons) || []) { if (m.gone) continue; const d = Math.hypot(px - m.x, pz - m.z); if (d <= bd) { bd = d; best = m; } }
+  return best;
+}
+function dunHitMonster(m) {
+  if (typeof m === 'number') m = DG.mons[m];
+  if (!m || m.gone) return;
+  const fire = dunSpellHeld(), d = Math.hypot(px - m.x, pz - m.z);
+  if (d > (fire ? DUN_FIRE_REACH : DUN_REACH)) { say('Too far away! Get closer.', 1500); return; }
+  if (fire) {
+    if (performance.now() - dunFireT < 600) return;
+    dunFireT = performance.now(); sfx('fireball');
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
+    ball.position.set(m.x, dunWY(0.8), m.z); dunGroup.add(ball);
+    setTimeout(() => { dunGroup && dunGroup.remove(ball); ball.geometry.dispose(); ball.material.dispose(); }, 350);
+    m.hp -= 2;
+  } else { m.hp--; swingT = 0.3; }
+  sfx('hit');
   if (m.hp <= 0) { m.gone = true; sfx('defeat'); say(m.rattler ? DUN_TEXT.rattlerHome : DUN_TEXT.home, 1800); dunBagAdd('gem', 1); dunLogOnce('dungeon_monster', m.rattler ? 'rattler' : 'note', 5000); }
 }
 function dunHurt(n, line) {
@@ -19784,6 +19821,7 @@ function dunExit(how, sum = {}) {
   dunP = null; dunCells = null; DG = null;
   const s = R.stone; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; vx = vy = vz = 0;
   if (hitsBlocks(px, py, pz)) [px, py, pz] = R.back;
+  dunUpSpot = [px, py, pz];
   placeCamera(0, true);
   dunHudShow(false);
   paused = false;
@@ -19843,7 +19881,7 @@ function dunTapDo(info) {
   if (info.t === 'weight') return dunAct(rm, { w: info.i });
   if (info.t === 'rune') return dunAct(rm, { s: info.s });
   if (info.t === 'mirror') return dunAct(rm, { m: info.m });
-  if (info.t === 'mon') return dunHitMonster(info.i);
+  if (info.t === 'mon') return dunHitMonster(info.m);
   if (info.t === 'chest') return dunTapChest();
   if (info.t === 'rest') return dunRestCard();
   if (info.t === 'dunna') { say(DUN_TEXT.dunna[1 + Math.floor(Math.random() * 5)], 2500); dunHint('dunna'); return; }
@@ -22008,11 +22046,11 @@ window.gameTest = {
     start: (id, setting = 'bold', q = null, from = 0) => { const s = dunNearestStone(id) || { x: px, y: py, z: pz }; dunStart(id, q, from, setting, s); },
     inside: () => dunInside(), loading: () => !!document.getElementById('dunLoad'),
     run: () => DG && JSON.parse(JSON.stringify({ id: DG.id, floor: DG.floor, hearts: DG.hearts, max: DG.max, setting: DG.setting, from: DG.from, last: DG.last, bag: DG.bag, cleared: DG.cleared, xp: DG.xp, subjects: DG.subjects, label: DG.label })),
-    plan: () => dunP && { floor: dunP.floor, rooms: dunP.rooms.map(r => ({ type: r.type, kind: r.kind, solved: r.solved, z0: r.z0, z1: r.z1, door: r.door, ox: r.ox, oz: r.oz })), props: dunP.props.map(p => p.t), look: dunP.look, secret: !!dunP.secret, mons: DG.mons.map(m => ({ rattler: m.rattler })) },
+    plan: () => dunP && { floor: dunP.floor, rooms: dunP.rooms.map(r => ({ type: r.type, kind: r.kind, solved: r.solved, z0: r.z0, z1: r.z1, door: r.door, ox: r.ox, oz: r.oz })), props: dunP.props.map(p => p.t), look: dunP.look, secret: !!dunP.secret, mons: DG.mons.map(m => ({ rattler: m.rattler, hp: m.hp, gone: !!m.gone, lx: m.x - DUN_X0 - 0.5, lz: m.z - DUN_Z0 - 0.5 })) },
     room: i => dunP && JSON.parse(JSON.stringify({ p: dunP.rooms[i].p, st: dunP.rooms[i].st })),
     solve: i => { const rm = dunP.rooms[i]; for (const a of rm.p.sol) dunAct(rm, a, true); return rm.solved; },
     act: (i, a) => { dunAct(dunP.rooms[i], a, true); return JSON.parse(JSON.stringify(dunP.rooms[i].st)); },
-    hintPress: i => { const rm = dunP.rooms[i]; rm.hinted = true; dunHudKey = ''; dunHudDraw(); const b = document.querySelector('[data-dh="hint"]'); if (b) b.click(); return { mark: !!dunMarkG, msg: typeof lastSay !== 'undefined' ? lastSay : '' }; },
+    hintPress: i => { const rm = dunP.rooms[i]; rm.hinted = true; dunHudKey = ''; dunHudDraw(); const b = document.querySelector('[data-dh="hint"]'); if (b) b.click(); return { mark: !!dunMarkG }; },
     undo: i => dunUndo(dunP.rooms[i]), reset: i => dunReset(dunP.rooms[i]), hurt: n => dunHurt(n, ''), next: () => dunNextFloor(false),
     chest: () => { if (DG && DG.chest) { px = DG.chest.position.x; pz = DG.chest.position.z + 1.2; dunTapChest(); } return !!(DG && DG.opened); },
     exit: how => dunExit(how), get: (lx, ly, lz) => get(DUN_X0 + lx, DUN_Y0 + ly, DUN_Z0 + lz), goTo: (lx, lz, up = 0.01, yaw) => { px = DUN_X0 + lx + 0.5; pz = DUN_Z0 + lz + 0.5; py = dunWY(up); vx = vy = vz = 0; if (yaw !== undefined) { camYaw = yaw; placeCamera(0, true); } },

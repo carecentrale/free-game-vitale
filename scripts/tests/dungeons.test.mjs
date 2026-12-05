@@ -328,3 +328,22 @@ test('0.6.170: the statue hint is always a real push: stand there, walk that way
   assert.match(game, /if \(rm\.kind === 'statues'\) return DUN_TEXT\.statueHint;/, 'no left or right: the camera can face any way');
   assert.match(game, /if \(rm\.kind === 'statues'\) dunStatueMark\(rm, h\);/, 'the hint shows the place on the floor');
 });
+
+test('0.6.171: every statue is drawn: its prop has a place inside its room (Nick: "the statue was invisible")', () => {
+  assert.match(game, /props\.push\(\{ t: 'statue', i, x: ox \+ b\[0\], z: oz \+ b\[1\] \}\)/);
+  assert.match(game, /function dunStatue\(\) \{[^\n]*0xf2d27a/, 'golden, not grey like the pillars');
+});
+
+test('0.6.171: losing the last heart to a monster never leaves the hero in the dungeon\'s box (Nick\'s purple screen); a safety net puts them back', () => {
+  assert.match(game, /\{ dunHurt\(1, ''\); if \(!DG\) return; const k = 1\.2/, 'no push after the run has ended');
+  assert.match(game, /if \(!dunP && dunUpSpot && px >= DUN_X0 - 2\) \{ \[px, py, pz\] = dunUpSpot;/);
+  assert.match(game, /dunUpSpot = \[px, py, pz\];\n  placeCamera\(0, true\);/);
+});
+test('0.6.171: fighting below works: a tap keeps the monster itself (not a number that shifts), a tap anywhere hits the nearest monster in reach, and a spell in hand is a fireball from further away', () => {
+  assert.match(game, /dunTap\(g, \{ t: 'mon', m: mon \}\)/);
+  assert.match(game, /if \(info\.t === 'mon'\) return dunHitMonster\(info\.m\);/);
+  assert.doesNotMatch(game, /t: 'mon', i: DG\.mons\.length/);
+  assert.match(game, /if \(!pendingDun\) \{ const m = dunNearMonster\(\); if \(m\) pendingDun = \{ t: 'mon', m \}; \}/);
+  assert.match(game, /const DUN_REACH = 3\.5, DUN_FIRE_REACH = 9;/);
+  assert.match(game, /m\.hp -= 2;/);
+});

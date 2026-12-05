@@ -83,3 +83,12 @@ test('0.6.169: see-through land: only land blocks are cut (in the fragment shade
   const eyes = game.slice(game.indexOf("if (viewMode === 'eyes') {", game.indexOf('function placeCamera(')), game.indexOf('backGoal(camGoal);', game.indexOf('function placeCamera(')));
   assert.match(eyes, /landCut\.on\.value = 0;/, 'nothing is cut through the eyes');
 });
+
+test('0.6.171: no shaking: the land check walks the same steps with the same small box as the camera check, so they never disagree', () => {
+  const room = game.slice(game.indexOf('function camRoom('), game.indexOf('const camHead'));
+  const land = game.slice(game.indexOf('function camLandHit('), game.indexOf('// Where the see-through window goes:'));
+  assert.match(room, /t \+= 0\.1/); assert.match(land, /t \+= 0\.1/);
+  assert.match(game.slice(game.indexOf('function camClear('), game.indexOf('function camRoom(')), /const r = 0\.2;/);
+  assert.match(land, /const r = 0\.2;/);
+  assert.match(land, /for \(const ox of \[-r, r\]\) for \(const oy of \[-r, r\]\) for \(const oz of \[-r, r\]\)/);
+});

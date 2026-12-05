@@ -6011,6 +6011,28 @@ test('EPIC-8: a humstone card shows Gentle, Bold and Daring with the grown-up\'s
     for (const k of ['tries_used', 'dungeon_entered', 'floor_cleared', 'puzzle_solved', 'run_ended completed']) assert.ok(c.events.some(e => e.startsWith(k)), k);
     assert.deepEqual(errors, []);
   }));
+test('0.6.171: below, a tap hits the nearest monster (by hand from close, a fireball from further with a spell); the last heart lost to a monster brings the hero up in the world', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await page.evaluate(() => window.gameTest.dun.start('hearthollow', 'bold'));
+    await dunWaitIn(page);
+    let ok = false;
+    for (let k = 0; k < 10 && !ok; k++) {
+      ok = await page.evaluate(() => window.gameTest.dun.plan().mons.length > 0);
+      if (!ok) { await page.evaluate(() => window.gameTest.dun.next()); await dunWaitIn(page); }
+    }
+    assert.ok(ok, 'a floor with monsters');
+    const tap = () => page.evaluate(() => { const c = document.querySelector('body > canvas'), ev = t => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: 300, clientY: 300, pointerId: 9, button: 0, pointerType: 'mouse' })); ev('pointerdown'); ev('pointerup'); });
+    const r = await page.evaluate(() => { const D = window.gameTest.dun, m = D.plan().mons[0]; D.goTo(m.lx + 1.5, m.lz); return m.hp; });
+    await tap();
+    const after = await page.evaluate(() => window.gameTest.dun.plan().mons[0].hp);
+    assert.ok(after < r, 'a tap by hand hits the monster close by: ' + r + ' -> ' + after);
+    const back = await page.evaluate(() => { const g = window.gameTest, D = g.dun, m = D.plan().mons.find(x => !x.gone); D.hurt(D.run().hearts - 1); D.goTo(m.lx, m.lz); return true; });
+    await page.waitForFunction(() => !window.gameTest.dun.inside(), null, { timeout: 20000 });
+    await page.waitForTimeout(500);
+    const up = await page.evaluate(() => { const g = window.gameTest; return { head: g.isSolid(g.blockAt(Math.floor(g.pos[0]), Math.floor(g.pos[1] + 1.6), Math.floor(g.pos[2]))), inside: g.dun.inside() }; });
+    assert.ok(!up.inside && !up.head, 'up in the world, not inside stone: ' + JSON.stringify(up));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }));
 test('EPIC-8: defeat loses the unsealed dungeon bag; sealing at a rest stone keeps it; lava drains hearts; Dungeons Off closes every humstone and leaves only Errands', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await page.evaluate(() => window.gameTest.dun.start('hearthollow', 'bold'));
