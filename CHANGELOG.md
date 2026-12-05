@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.170: Statue hints that work (Nick's report of 5 Dec 2026: "can't figure this one out")
+- **Why**: in a statue room the Hint said "Push from the other side. Push the statue left." Two bugs: (1) the hint was the first step of the answer, often only a step of walking, and worked out from where the hero last pushed, not where the hero stood; (2) "left", "right", "forward" and "back" were the map's directions, which change with the camera.
+- **Fix**: the hint is now the next push on the way to the answer, worked out from where the hero stands: a green glow on the square to stand on and a green arrow on the floor for the way to walk (`dunStatueMark`), with the words "Stand on the green glow, then walk toward the arrow to push the statue." The marks go away after the next push, Undo or Reset room.
+- **Words**: a statue that cannot move (wall or statue behind it) now says "Something is behind that statue. Try pushing it another way." instead of "Not that one. Try again!".
+- **Guide**: how statues move, that they cannot be pulled, and the new Hint.
+- **Tests**: `dungeons.test.mjs` 0.6.170 (60 statue rooms finished by following the hints alone; every hint is a real push). **Not checked**: the marks on a screen; played by Nick.
+
 ## 0.6.169: See-through hills (Nick's idea of 5 Dec 2026: "make a few blocks invisible like trees")
 - **Why**: after 0.6.168 Nick saw the camera pulled in against dirt on a hillside and asked for the land to go see-through, as trees do. Nick chose "build it now" (camera stays back outside; in caves it still comes in).
 - **What**: in the view from behind, when land blocks are between the camera and the hero and there is no roof over the hero (no block 2 to 6 above the head), the camera stays where it would be and the land nearer than the hero is cut away in a round window around the hero (an upright oval about 1.6 blocks wide at the hero, with a dotted soft edge like the trees' fade). Done in the block materials' shader (`cutMat`, uniforms `landCut`): no new draws, nothing changes in the world, nothing sent.

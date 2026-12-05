@@ -304,3 +304,27 @@ test('0.6.166: a sign\'s words always fit: smaller first, then split at a space 
   assert.equal(two.lines.length, 2); assert.ok(two.lines.every(l => measure(l, two.fs) <= 260 - 36));
   assert.equal(two.lines.join(' '), 'Step only on numbers in the 3 times table', 'no word is lost');
 });
+
+// ---- 0.6.170: the statue hint (Nick's report: "can't figure this one out", the hint said "push the statue left") ----
+test('0.6.170: the statue hint is always a real push: stand there, walk that way, and a statue moves; following hints finishes the room', () => {
+  const K = A.pzKind('statues');
+  let rooms = 0;
+  for (let i = 0; i < 60; i++) {
+    const p = A.pzRoom('statues', 'hint' + i, { depth: 5 + i % 30, math: 5, words: 5, setting: 'bold', mods: {} }, []);
+    if (!p) continue;
+    rooms++;
+    let st = JSON.parse(JSON.stringify(p.st));
+    for (let step = 0; step < 80 && !K.done(p, st); step++) {
+      const h = K.hint(p, st);
+      assert.ok(h && h.stand && h.d, 'a hint with a place to stand and a way');
+      const moved = K.act(p, { ...st, hero: h.stand }, { d: h.d });
+      assert.ok(moved.moved !== undefined && !moved.pop, 'standing there and walking that way pushes a statue');
+      delete moved.moved; st = moved;
+    }
+    assert.ok(K.done(p, st), 'following the hints finishes the room');
+  }
+  assert.ok(rooms > 30);
+  assert.match(A.DUN_TEXT.statueHint, /green glow/);
+  assert.match(game, /if \(rm\.kind === 'statues'\) return DUN_TEXT\.statueHint;/, 'no left or right: the camera can face any way');
+  assert.match(game, /if \(rm\.kind === 'statues'\) dunStatueMark\(rm, h\);/, 'the hint shows the place on the floor');
+});

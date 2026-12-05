@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.169 (3D)</title>
+<title>Adventurers of Drenerics v0.6.170 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3340,7 +3340,7 @@ const DUN_TEXT = {
   boards: 'Leaderboards', today: 'Today', week: 'This week', month: 'This month', yourPlace: 'Your place: {n}', notOn: 'A grown-up can put you on the leaderboards.', noRows: 'Nobody yet. Finish a run!', boardsOff: 'The leaderboards are not open yet.',
   undo: 'Undo', reset: 'Reset room', hint: 'Hint', leave: 'Walk out', leaveAsk: 'Walk back up to the humstone? You keep your dungeon bag.', bagBtn: 'Bag',
   secret: 'Even Dunna hasn\'t cracked this one. Yet!', secretSolved: 'You cracked it! Note-finder!', vault: 'A lava vault gate. Onward and downward!',
-  pop: 'Not that one. Try again!', doorOpen: 'The door hums open!', stairs: 'The way down', chest: 'The chest of today\'s tune', notReady: 'Solve this room first.',
+  pop: 'Not that one. Try again!', statueStuck: 'Something is behind that statue. Try pushing it another way.', statueHint: 'Stand on the green glow, then walk toward the arrow to push the statue.', doorOpen: 'The door hums open!', stairs: 'The way down', chest: 'The chest of today\'s tune', notReady: 'Solve this room first.',
   stuck: 'Stuck? Look again. The clue is usually hiding in plain sight.', mirrorNote: 'Read it in the mirror!', lantern: 'It is dark in here. Your lantern helps.',
 };
 // The ten dungeons of every world (SUP-009): four need friends (SPEC-088)
@@ -3611,7 +3611,18 @@ const PUZZLE_KINDS = [
       return { boxes: st.boxes.map((b, i) => i === bi ? [tx, tz] : b), hero: [nx, nz], moved: bi };
     },
     done: (p, st) => st.boxes.every(b => p.plates.some(q2 => q2[0] === b[0] && q2[1] === b[1])),
-    hint(p, st) { const s = this.solve({ ...p, start: st }, DUN.moves); return s.ok && s.path.length ? s.path[0] : null; }, answer: p => p.plates.length },
+    // The hint is the next push on the way to the answer (0.6.170): which statue, which way, and where to stand.
+    // Before, it was the first step of the answer, often just a step of walking, so "push the statue left" was wrong.
+    hint(p, st) {
+      const s = this.solve({ ...p, start: st }, DUN.moves); if (!s.ok) return null;
+      let h = st.hero, boxes = st.boxes;
+      for (const a of s.path) {
+        const [dx, dz] = PZ_DIRS[a.d], n = [h[0] + dx, h[1] + dz], bi = boxes.findIndex(b => b[0] === n[0] && b[1] === n[1]);
+        if (bi >= 0) return { d: a.d, stand: h.slice(), box: bi };
+        h = n;
+      }
+      return null;
+    }, answer: p => p.plates.length },
   { id: 'riddle', no: 11, name: 'Riddle door', subject: 'Words', play: 'solo', w: 8, est: 60, goal: 'Give the door the right thing', words: true,
     make(r, c) {
       const how = c.words <= 15 ? 'starts' : c.words <= 40 ? 'rhyme' : 'riddle', ans = r.pick(PZ_THINGS);
@@ -5734,6 +5745,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.170', title: 'Better statue hints', items: [
+    'In the statue rooms, Hint now lights up the square to stand on and shows an arrow on the floor for the way to walk. A statue that cannot move tells you something is behind it.',
+  ] },
   { v: '0.6.169', title: 'See through hills', items: [
     'When a hill or a wall is between the camera and you outside, it turns see-through around you, so the camera stays back and you still see yourself. In caves and houses the camera comes in close, as before.',
   ] },
@@ -14222,7 +14236,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.169';
+const VERSION = '0.6.170';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19529,7 +19543,7 @@ function dunAct(rm, a, quiet) {
   const K = pzKind(rm.kind), before = rm.st;
   let st = K.act(rm.p, rm.st, a);
   if (st.pop) {
-    sfx('fizzle'); if (!quiet) say(DUN_TEXT.pop, 1500);
+    sfx('fizzle'); if (!quiet) say(rm.kind === 'statues' ? DUN_TEXT.statueStuck : DUN_TEXT.pop, 1500);
     st = { ...st }; delete st.pop;
     if (rm.kind === 'tiles') dunToRoomStart(rm);
   } else sfx('tap');
@@ -19539,7 +19553,25 @@ function dunAct(rm, a, quiet) {
   dunDrawRoom(rm);
   if (K.done(rm.p, rm.st)) dunSolved(rm);
 }
+// Statue hints on the floor (0.6.170): a green glow where to stand and an arrow showing the way to push; gone after a push
+let dunMarkG = null;
+function dunStatueHero(rm) {
+  const gx = Math.floor(px - DUN_X0) - rm.ox, gz = Math.floor(pz - DUN_Z0) - rm.oz, p = rm.p;
+  const ok = p.grid[gz] && p.grid[gz][gx] === '.' && !rm.st.boxes.some(b => b[0] === gx && b[1] === gz);
+  return ok ? [gx, gz] : rm.st.hero;
+}
+function dunStatueMark(rm, h) {
+  if (dunMarkG) { dunMarkG.parent && dunMarkG.parent.remove(dunMarkG); dunMarkG = null; }
+  if (!h || !h.stand) return;
+  const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0x6dff6d, transparent: true, opacity: 0.55, depthWrite: false });
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), mat); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.04; g.add(pad);
+  const [dx, dz] = PZ_DIRS[h.d], arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 3), new THREE.MeshBasicMaterial({ color: 0x6dff6d }));
+  arrow.rotation.set(Math.PI / 2, 0, 0); arrow.position.y = 0.25;   // lying flat, pointing along +z, then turned to the push's way
+  const turn = new THREE.Group(); turn.add(arrow); turn.rotation.y = Math.atan2(dx, dz); turn.position.set(dx * 0.75, 0, dz * 0.75); g.add(turn);
+  dunPut(g, rm.ox + h.stand[0], rm.oz + h.stand[1]); dunMarkG = g; g.userData.rm = rm;
+}
 function dunStatueCells(rm, a, b) {
+  if (dunMarkG && dunMarkG.userData.rm === rm) { dunMarkG.parent && dunMarkG.parent.remove(dunMarkG); dunMarkG = null; }
   for (const x of a.boxes) { dunSetCell(rm.ox + x[0], DUN_FL, rm.oz + x[1], DC.AIR); dunSetCell(rm.ox + x[0], DUN_FL + 1, rm.oz + x[1], DC.AIR); }
   for (const x of b.boxes) { dunSetCell(rm.ox + x[0], DUN_FL, rm.oz + x[1], DC.STATUE); dunSetCell(rm.ox + x[0], DUN_FL + 1, rm.oz + x[1], DC.STATUE); }
 }
@@ -19835,7 +19867,11 @@ function dunHudShow(on) {
       sfx('tap');
       if (b.dataset.dh === 'undo') dunUndo(rm);
       if (b.dataset.dh === 'reset') dunReset(rm);
-      if (b.dataset.dh === 'hint' && rm && rm.p && !rm.solved) { const h = pzKind(rm.kind).hint(rm.p, rm.st); say(dunHintWords(rm, h), 3000); rm.hinted = true; }
+      if (b.dataset.dh === 'hint' && rm && rm.p && !rm.solved) {
+        if (rm.kind === 'statues') rm.st.hero = dunStatueHero(rm);   // where the hero really is now (pushes only noted it before)
+        const h = pzKind(rm.kind).hint(rm.p, rm.st); say(dunHintWords(rm, h), 4000); rm.hinted = true;
+        if (rm.kind === 'statues') dunStatueMark(rm, h);
+      }
       if (b.dataset.dh === 'bag') say(DUN_TEXT.bagTitle + ': ' + (Object.entries(DG.bag).map(([id, n]) => n + ' ' + (ITEMS[id] ? ITEMS[id].name : id)).join(', ') || DUN_TEXT.empty), 3000);
       if (b.dataset.dh === 'leave') dunLeaveAsk();
     });
@@ -19854,7 +19890,7 @@ function dunHintWords(rm, h) {
   if (rm.kind === 'mirrors') return 'Turn mirror ' + (h.m + 1) + '.';
   if (rm.kind === 'riddle') return p.how === 'starts' ? 'Say each name. Which sound comes first?' : DUN_TEXT.stuck;
   if (rm.kind === 'tiles') return p.rule.text + '. Look before you step.';
-  if (rm.kind === 'statues') return 'Push from the other side. Push the statue ' + ({ N: 'forward', S: 'back', E: 'right', W: 'left' }[h.d]) + '.';
+  if (rm.kind === 'statues') return DUN_TEXT.statueHint;
   return DUN_TEXT.stuck;
 }
 function dunLeaveAsk() {
@@ -21972,10 +22008,11 @@ window.gameTest = {
     start: (id, setting = 'bold', q = null, from = 0) => { const s = dunNearestStone(id) || { x: px, y: py, z: pz }; dunStart(id, q, from, setting, s); },
     inside: () => dunInside(), loading: () => !!document.getElementById('dunLoad'),
     run: () => DG && JSON.parse(JSON.stringify({ id: DG.id, floor: DG.floor, hearts: DG.hearts, max: DG.max, setting: DG.setting, from: DG.from, last: DG.last, bag: DG.bag, cleared: DG.cleared, xp: DG.xp, subjects: DG.subjects, label: DG.label })),
-    plan: () => dunP && { floor: dunP.floor, rooms: dunP.rooms.map(r => ({ type: r.type, kind: r.kind, solved: r.solved, z0: r.z0, z1: r.z1, door: r.door })), props: dunP.props.map(p => p.t), look: dunP.look, secret: !!dunP.secret, mons: DG.mons.map(m => ({ rattler: m.rattler })) },
+    plan: () => dunP && { floor: dunP.floor, rooms: dunP.rooms.map(r => ({ type: r.type, kind: r.kind, solved: r.solved, z0: r.z0, z1: r.z1, door: r.door, ox: r.ox, oz: r.oz })), props: dunP.props.map(p => p.t), look: dunP.look, secret: !!dunP.secret, mons: DG.mons.map(m => ({ rattler: m.rattler })) },
     room: i => dunP && JSON.parse(JSON.stringify({ p: dunP.rooms[i].p, st: dunP.rooms[i].st })),
     solve: i => { const rm = dunP.rooms[i]; for (const a of rm.p.sol) dunAct(rm, a, true); return rm.solved; },
     act: (i, a) => { dunAct(dunP.rooms[i], a, true); return JSON.parse(JSON.stringify(dunP.rooms[i].st)); },
+    hintPress: i => { const rm = dunP.rooms[i]; rm.hinted = true; dunHudKey = ''; dunHudDraw(); const b = document.querySelector('[data-dh="hint"]'); if (b) b.click(); return { mark: !!dunMarkG, msg: typeof lastSay !== 'undefined' ? lastSay : '' }; },
     undo: i => dunUndo(dunP.rooms[i]), reset: i => dunReset(dunP.rooms[i]), hurt: n => dunHurt(n, ''), next: () => dunNextFloor(false),
     chest: () => { if (DG && DG.chest) { px = DG.chest.position.x; pz = DG.chest.position.z + 1.2; dunTapChest(); } return !!(DG && DG.opened); },
     exit: how => dunExit(how), get: (lx, ly, lz) => get(DUN_X0 + lx, DUN_Y0 + ly, DUN_Z0 + lz), goTo: (lx, lz, up = 0.01, yaw) => { px = DUN_X0 + lx + 0.5; pz = DUN_Z0 + lz + 0.5; py = dunWY(up); vx = vy = vz = 0; if (yaw !== undefined) { camYaw = yaw; placeCamera(0, true); } },
