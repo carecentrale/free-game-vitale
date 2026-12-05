@@ -1317,7 +1317,7 @@ document.addEventListener('click', async e => {
 // Everything comes from the grown-up's own cloud save (its gem ledger: 90 days kept) and their own rows in
 // parent_settings and parent_requests (migration 0026). Nothing new is recorded about the child.
 const SKY_TOPUPS_ON = false;   // ticket packs and gem top-ups (SPEC-073): off until the purchase flow (X2) exists and the parent purchase consent rules are decided; nothing is shown or sold until then
-const PARENT_DEFAULTS = { day_limit: 0, month_limit: 0, ask_all: false, big_trade_on: true, big_trade_amount: 200, trading_on: true, email_reports: 'off', email_requests: false, email_limits: false, setup_seen: false, own_names: false, neutral_avatars: false, sky_on: true, sky_gems: true, dungeons_on: true, dungeon_max: 'bold' };
+const PARENT_DEFAULTS = { day_limit: 0, month_limit: 0, ask_all: false, big_trade_on: true, big_trade_amount: 200, trading_on: true, email_reports: 'off', email_requests: false, email_limits: false, setup_seen: false, own_names: false, neutral_avatars: false, sky_on: true, sky_gems: true, dungeons_on: true, dungeon_max: 'bold', leaderboard_on: false };
 const SPEND = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade']);
 const PART_WORDS = { quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging', pickup: 'Picked up', selling: 'Sold to a merchant', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing',
   supporter_chest: 'Supporter chest', store_grant: 'Gift', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', trade: 'Trade', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', start: 'Gems the game had already', earlier: 'Earlier changes', admin_fix: 'Fixed by the game' };
@@ -1446,7 +1446,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /neutral_avatars/.test(error.message || '')) { late = true; delete row.neutral_avatars; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
   let skyLate = false;   // 0.6.140: until migration 0033 is applied the database has no sky_on or sky_gems; the rest is still saved
   if (error && /sky_on|sky_gems/.test(error.message || '')) { skyLate = true; delete row.sky_on; delete row.sky_gems; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
-  if (error && /dungeons_on|dungeon_max/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
+  if (error && /dungeons_on|dungeon_max|leaderboard_on/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; delete row.leaderboard_on; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
   if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
   const wasOn = P.settings.own_names;
   P.settings = { ...PARENT_DEFAULTS, ...data[0] };
@@ -1510,6 +1510,7 @@ const WEB_CTL = {
   sky_on: S => psSel('sky_on', onOff, S.sky_on, 'Sky travel', true),
   dungeon_max: S => psSel('dungeon_max', [['gentle', 'Gentle (about 6+)'], ['bold', 'Bold (about 10+)'], ['daring', 'Daring (about 16+)']], S.dungeon_max || 'bold', 'How intense can dungeons be?', true),   // 0.6.163 (SPEC-090)
   dungeons_on: S => psSel('dungeons_on', onOff, S.dungeons_on !== false, 'Dungeons', true),
+  leaderboard_on: S => psSel('leaderboard_on', offOn, S.leaderboard_on === true, 'Leaderboards', true),   // 0.6.166 (SPEC-089, migration 0046)
   email_reports: S => psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email me a report', true),
   email_requests: S => psSel('email_requests', offOn, S.email_requests, 'Email me when a request is waiting', true),
   money_budget: () => moneyCtl(), money_fewer: () => moneyFewerCtl(),   // 0.6.156 (SPEC-079)
@@ -1632,7 +1633,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
 const histVal = (k, v) => v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);

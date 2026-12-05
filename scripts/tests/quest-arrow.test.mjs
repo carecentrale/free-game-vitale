@@ -22,18 +22,36 @@ test('a goal on the screen gets the arrow just above it, pointing down at it', (
   assert.equal(a.rot, Math.PI, 'pointing down');
 });
 
-test('a goal behind the camera or off the screen gets the edge arrow, turned toward it', () => {
-  for (const [sx, sy, front] of [[270, 180, false], [-50, 300, true], [200, 30, true], [200, H - 50, true]]) {
-    const a = place(sx, sy, front, Math.PI / 2, W, H, 0);
+test('a goal behind the camera gets the edge arrow, turned toward it along the ground', () => {
+  for (const [sx, sy] of [[270, 180], [-50, 300]]) {
+    const a = place(sx, sy, false, Math.PI / 2, W, H, 0);
     assert.equal(a.over, false);
     assert.ok(a.x < W / 2, 'a goal to the left puts the arrow on the left');
     assert.equal(a.rot, -Math.PI / 2);
   }
 });
 
+test('0.6.166: a goal in front but off the screen gets the arrow at the nearest edge, pointing at its real place', () => {
+  const left = place(-50, 300, true, 0, W, H, 0);
+  assert.equal(left.x, 30); assert.equal(left.y, 300); assert.equal(left.rot, -Math.PI / 2, 'points left');
+  const up = place(200, 10, true, 0, W, H, 0);
+  assert.equal(up.x, 200); assert.equal(up.y, 70); assert.equal(up.rot, 0, 'a goal high up a hill: points up at it, from the edge just under it');
+  const low = place(200, H, true, 0, W, H, 0);
+  assert.equal(Math.abs(low.rot), Math.PI, 'below: points down');
+});
+
+test('0.6.166: the distance under the arrow is in metres, then kilometres from 1000 m, and the arrow uses the goal\'s own ground', () => {
+  const blk = game.slice(game.indexOf('function missionDistWords'), game.indexOf('// ---- end Quest arrow place'));
+  const words = new Function(blk + '; return missionDistWords;')();
+  assert.equal(words(12.4), '12 m away'); assert.equal(words(999), '999 m away');
+  assert.equal(words(1000), '1 km away'); assert.equal(words(1240), '1.2 km away'); assert.equal(words(0.2), '1 m away');
+  assert.match(game, /lt = landTop\(best\.t\[0\], best\.t\[1\]\)/);
+  assert.match(game, /md\.textContent = dw/);
+});
+
 test('the arrow aims above the goal\'s own ground height, not the child\'s, and the bob stays small', () => {
   assert.match(game, /missionScr\.set\(best\.t\[0\], ty \+ 1\.6, best\.t\[1\]\)\.project\(camera\)/);
-  assert.match(game, /bm && bm\.y \? bm\.y : py/);
+  assert.match(game, /bm && bm\.y \? bm\.y : lt > 1 \? lt : py/);
   const lo = place(200, 300, true, 0, W, H, 0), hi = place(200, 300, true, 0, W, H, 1);
   assert.ok(Math.abs(lo.y - hi.y) <= 8);
 });

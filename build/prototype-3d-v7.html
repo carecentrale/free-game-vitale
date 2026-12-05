@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.165 (3D)</title>
+<title>Adventurers of Drenerics v0.6.166 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5695,6 +5695,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.166', title: 'Dungeon leaderboards', items: [
+    'Leaderboards for dungeon points: today, this week and this month. A grown-up decides if your username joins the lists.',
+    'The yellow arrow now points at the real place, even high up a hill, and shows how far it is (metres, then km).',
+    'Signs in the dungeons fit their words: long rules go on two lines.',
+  ] },
   { v: '0.6.165', title: 'Team dungeons', items: [
     'Team dungeons! Bring friends to four new dungeons where some doors need everyone.',
   ] },
@@ -13418,17 +13423,31 @@ function missionTargets() {
 // sits at the screen edge and turns toward the goal, as before. sx, sy: the goal's place on the screen; front: it is in
 // front of the camera; ang: the goal's direction on the ground (0 is straight ahead); w, h: screen size; bob: 0 to 1.
 function missionArrowPlace(sx, sy, front, ang, w, h, bob) {
-  if (front && sx >= 30 && sx <= w - 30 && sy >= 70 && sy <= h - 120) return { x: sx, y: sy - 26 - bob * 8, rot: Math.PI, over: true };
+  const x0 = 30, x1 = w - 30, y0 = 70, y1 = h - 120;
+  if (front && sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) return { x: sx, y: sy - 26 - bob * 8, rot: Math.PI, over: true };
+  // In front but off the screen (0.6.166: a goal high up a hill or far to the side): the arrow sits at the nearest edge
+  // and points at the goal's real place on the screen, not along the ground (which looked like pointing at the sky).
+  if (front && isFinite(sx) && isFinite(sy)) {
+    const cx = Math.min(x1, Math.max(x0, sx)), cy = Math.min(y1, Math.max(y0, sy));
+    return { x: cx, y: cy, rot: Math.atan2(sx - cx, -(sy - cy)), over: false };
+  }
   const rx = w / 2 - 40, ry = h / 2 - 60;
   return { x: w / 2 - Math.sin(ang) * rx, y: h / 2 - Math.cos(ang) * ry, rot: -ang, over: false };
+}
+// How far away the goal is, in words under the arrow (0.6.166, Nick's request): one block is one metre; from 1000 m on,
+// kilometres with one decimal ("1.2 km away"). It counts down as the child walks closer.
+function missionDistWords(d) {
+  const m = Math.max(1, Math.round(d));
+  return m >= 1000 ? (Math.round(m / 100) / 10).toFixed(1).replace(/\.0$/, '') + ' km away' : m + ' m away';
 }
 // ---- end Quest arrow place ----
 function missionArrow() {
   if (!missionArrowEl) {
     missionArrowEl = document.createElement('div');
     missionArrowEl.id = 'missionArrow';
-    missionArrowEl.style.cssText = 'position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:8;pointer-events:none;display:none;filter:drop-shadow(0 0 3px #000)';
-    missionArrowEl.innerHTML = '<svg viewBox="0 0 24 24" width="44" height="44"><polygon points="12,2 22,20 12,15 2,20" fill="#ffd43b" stroke="#1d2440" stroke-width="1.5"/></svg>';
+    missionArrowEl.style.cssText = 'position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:8;pointer-events:none;display:none';
+    missionArrowEl.innerHTML = '<div class="ma" style="width:44px;height:44px;filter:drop-shadow(0 0 3px #000)"><svg viewBox="0 0 24 24" width="44" height="44"><polygon points="12,2 22,20 12,15 2,20" fill="#ffd43b" stroke="#1d2440" stroke-width="1.5"/></svg></div>' +
+      '<div class="md" style="position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font:bold 13px sans-serif;color:#fff;background:rgba(29,36,64,.75);border-radius:10px;padding:2px 8px"></div>';
     document.body.appendChild(missionArrowEl);
   }
   const ts = missionTargets();
@@ -13437,14 +13456,18 @@ function missionArrow() {
   if (!best || best.d < (best.t.near !== undefined ? best.t.near : 6) || anyPanelOpen()) { missionArrowEl.style.display = 'none'; return; }
   const fwd = camera.getWorldDirection(missionFwd);
   const ang = Math.atan2(best.t[0] - px, best.t[1] - pz) - Math.atan2(fwd.x, fwd.z);   // 0 is straight ahead
-  const bm = missions.taken.find(m => m.at === best.t), ty = best.t.y !== undefined ? best.t.y - 0.6 : bm && bm.y ? bm.y : py;
+  // The goal's own ground height (0.6.166): before, a goal with no height of its own used the child's, so the arrow hung in the air
+  const bm = missions.taken.find(m => m.at === best.t), lt = landTop(best.t[0], best.t[1]), ty = best.t.y !== undefined ? best.t.y - 0.6 : bm && bm.y ? bm.y : lt > 1 ? lt : py;
   const v = missionScr.set(best.t[0], ty + 1.6, best.t[1]).project(camera);   // just above the goal's head
   const front = v.z > -1 && v.z < 1;
   const a = missionArrowPlace((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, front, ang, innerWidth, innerHeight, Math.abs(Math.sin(performance.now() / 250)));
   missionArrowEl.style.display = 'block';
   missionArrowEl.style.left = a.x + 'px';
   missionArrowEl.style.top = a.y + 'px';
-  missionArrowEl.style.transform = `rotate(${a.rot}rad)`;
+  missionArrowEl.firstChild.style.transform = `rotate(${a.rot}rad)`;
+  const md = missionArrowEl.lastChild, dw = missionDistWords(best.d);
+  if (md.textContent !== dw) md.textContent = dw;
+  md.style.top = a.y > innerHeight - 170 ? '-22px' : '46px';   // under the arrow, or above it near the bottom edge
 }
 // ---- The riddle: 3 or 5 questions from the child's own learning level, maths and words in turn, tap answers only ----
 // No timer, no gems lost on a wrong answer, a picture hint after 2 wrong tries, Another question works. Riddle answers
@@ -14098,7 +14121,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.165';
+const VERSION = '0.6.166';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15631,7 +15654,7 @@ helpEl.addEventListener('click', async e => {
   }
   const P_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is', trading_on: 'Trading',
     email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names', neutral_avatars: 'Neutral avatars',
-    sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+    sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
   function renderPDelete() {
     document.getElementById('pDelete').innerHTML = `<div style="font-size:15px;font-weight:700">Delete my data</div><div style="font-size:13px;margin-bottom:6px">Removes everything the game holds.</div><button id="pDeleteBtn" style="${pBtn}border:2px solid #855;background:#fff6e6;color:#8a2c1c">Delete my data</button>`;
   }
@@ -19270,13 +19293,28 @@ function dunBuildCells() {
   }
 }
 // A picture with words on it, for walls, plates and plaques
+// Fit the words on a sign (0.6.166): the biggest size at which the widest line fits inside the border; when even the
+// smallest size is too wide, a line is split at a space into two. measure(text, size) gives the width in pixels.
+function dunLabelFit(lines, W, H, measure) {
+  let L = [].concat(lines).map(String);
+  const room = W - 36, fit = (L, fs) => L.every(t => measure(t, fs) <= room);
+  for (let pass = 0; pass < 3; pass++) {
+    let fs = Math.floor(Math.min(64, H / (L.length + 0.6)));
+    while (fs > 14 && !fit(L, fs)) fs--;
+    if (fit(L, fs) || pass === 2) return { lines: L, fs };
+    const i = L.reduce((b, t, k) => measure(t, 14) > measure(L[b], 14) ? k : b, 0), t = L[i], sp = [...t.matchAll(/ /g)].map(m => m.index);
+    if (!sp.length) return { lines: L, fs };
+    const cut = sp.reduce((b, k) => Math.abs(k - t.length / 2) < Math.abs(b - t.length / 2) ? k : b);
+    L = [...L.slice(0, i), t.slice(0, cut), t.slice(cut + 1), ...L.slice(i + 1)];
+  }
+}
 function dunLabel(lines, w = 1.6, h = 0.8, bg = '#f6e3c6', fg = '#4a2e14') {
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = Math.round(256 * h / w);
-  const g = cv.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height); g.strokeStyle = '#9a6a3c'; g.lineWidth = 8; g.strokeRect(4, 4, cv.width - 8, cv.height - 8);
+  const cv = document.createElement('canvas'), cw = w >= 2 ? 512 : 256; cv.width = cw; cv.height = Math.round(cw * h / w);
+  const g = cv.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height); g.strokeStyle = '#9a6a3c'; g.lineWidth = 12; g.strokeRect(6, 6, cv.width - 12, cv.height - 12);
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const L = [].concat(lines), fs = Math.min(cv.height / (L.length + 0.6), 64 * Math.min(1, 9 / Math.max(...L.map(s => String(s).length), 1) * 1.6));
-  g.font = 'bold ' + Math.max(14, Math.floor(fs)) + 'px sans-serif';
-  L.forEach((s, i) => g.fillText(String(s), cv.width / 2, cv.height * (i + 0.5 + 0.3) / (L.length + 0.6)));
+  const F = dunLabelFit(lines, cv.width, cv.height, (t, fs) => { g.font = 'bold ' + fs + 'px sans-serif'; return g.measureText(t).width; });
+  g.font = 'bold ' + F.fs + 'px sans-serif';
+  F.lines.forEach((s, i) => g.fillText(s, cv.width / 2, cv.height * (i + 0.5 + 0.3) / (F.lines.length + 0.6)));
   const tex = new THREE.CanvasTexture(cv);
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: false, side: THREE.DoubleSide, fog: false }));
 }
@@ -19329,7 +19367,7 @@ function dunBuildProps() {
     if (pr.t === 'scale') { const g = new THREE.Group(); g.add(dunBox(0.15, 1.4, 0.15, 0x8a6a3a)); const beam = dunBox(2.6, 0.1, 0.12, 0xb8862b); beam.position.y = 0.75; beam.name = 'beam'; g.add(beam); const L2 = dunLabel(p.left.join(' + '), 0.9, 0.45, '#ffe9a8', '#2b2238'); L2.position.set(-1.2, 0.35, -0.08); L2.rotation.y = Math.PI; g.add(L2); dunPut(g, pr.x, pr.z, 0.3); rm.scaleG = g; }
     if (pr.t === 'weight') { const m = dunLabel(String(p.shelf[pr.i]), 0.45, 0.45, '#5a5f6a', '#ffffff'); m.rotation.y = Math.PI; dunPut(m, pr.x, pr.z, 0.9); dunTap(m, { t: 'weight', i: pr.i, rm }); (rm.wts = rm.wts || [])[pr.i] = { m, home: m.position.clone() }; }
     if (pr.t === 'runeboard') { const g = new THREE.Group(); const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.08, 32), new THREE.MeshLambertMaterial({ color: 0x9a8f80 })); g.add(disc); rm.sockets = []; p.ring.forEach((sym, i) => { const a = i / p.N * Math.PI * 2, bl = p.blanks.indexOf(i), m = dunLabel(bl >= 0 ? '?' : dunRuneChar(sym), 0.6, 0.6, bl >= 0 ? '#2b2238' : '#f6e3c6', bl >= 0 ? '#ffe9a8' : '#' + DUN_PZCOL[sym].toString(16).padStart(6, '0')); m.rotation.x = -Math.PI / 2; m.position.set(Math.cos(a) * 1.9, 0.06, Math.sin(a) * 1.9); if (bl >= 0) { dunTap(m, { t: 'rune', s: bl, rm }); rm.sockets[bl] = m; } g.add(m); }); dunPut(g, pr.x, pr.z, 0.02); }
-    if (pr.t === 'tilefloor') { rm.tileMeshes = []; p.tiles.forEach((row, z) => row.forEach((v, x) => { const m = dunLabel(typeof v === 'number' ? String(v) : '', 0.94, 0.94, typeof v === 'number' ? '#e8dcc0' : '#' + DUN_PZCOL[v].toString(16).padStart(6, '0'), '#2b2238'); m.rotation.x = -Math.PI / 2; dunPut(m, pr.x + x, pr.z + z, 0.02); rm.tileMeshes.push(m); })); const l = dunLabel(p.rule.text, 3.6, 0.5); dunPut(l, 6, rm.z0 + 0.6, 2.4); l.rotation.y = Math.PI; rm.tx0 = pr.x; rm.tz0 = pr.z; }
+    if (pr.t === 'tilefloor') { rm.tileMeshes = []; p.tiles.forEach((row, z) => row.forEach((v, x) => { const m = dunLabel(typeof v === 'number' ? String(v) : '', 0.94, 0.94, typeof v === 'number' ? '#e8dcc0' : '#' + DUN_PZCOL[v].toString(16).padStart(6, '0'), '#2b2238'); m.rotation.x = -Math.PI / 2; dunPut(m, pr.x + x, pr.z + z, 0.02); rm.tileMeshes.push(m); })); const l = dunLabel(p.rule.text, 3.6, 0.8); dunPut(l, 6, rm.z0 + 0.6, 2.4); l.rotation.y = Math.PI; rm.tx0 = pr.x; rm.tz0 = pr.z; }
     if (pr.t === 'beam') { rm.beamG = new THREE.Group(); dunGroup.add(rm.beamG); const src = dunBox(0.4, 0.4, 0.4, 0xfff0a0, 0xffe060); dunPut(src, 1 + p.src[0] + 0.6, rm.z0 + 1 + p.src[1], 1.0); }
     if (pr.t === 'mirror') { const g = new THREE.Group(); const m = dunBox(0.9, 0.9, 0.08, 0xcfe6ff, 0x406080); m.name = 'glass'; g.add(m); dunPut(g, pr.x, pr.z, 1.45); dunTap(g, { t: 'mirror', m: pr.i, rm }); (rm.mirrorsG = rm.mirrorsG || [])[pr.i] = g; }
     if (pr.t === 'crystal') { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshLambertMaterial({ color: 0x9fd8ff, emissive: 0x204060 })); dunPut(c, pr.x, pr.z, 1.4); rm.crystal = c; }
@@ -19740,6 +19778,7 @@ function dunHudDraw() {
 // The game-made user name and points only, top 100, nothing to tap. A child is on a list only after their grown-up turned it on.
 const dunBoardOn = () => !!(parentCfg && parentCfg.leaderboard_on === true) && cloudSignedIn();
 async function dunBoardSend(r) {
+  if (!tradeGame || !tradeGame.id) { try { await tradeJoin(); } catch (e) {} }   // the game's record on the server (made once, as for trading)
   if (!tradeGame || !tradeGame.id) return;
   await tradeRpc('dungeon_run_add', { p_game: tradeGame.id, p_secret: tradeGame.secret, p_dungeon: r.d, p_label: r.l, p_band: r.b, p_shuffles: r.s, p_floors: r.f, p_minutes: Math.round(r.m * 10) / 10, p_est: Math.max(1, r.e) });
 }

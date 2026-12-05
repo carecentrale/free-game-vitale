@@ -2,6 +2,17 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.166: Dungeon leaderboards and records on; the arrow and dungeon signs fixed (EPIC-8)
+- **Why**: Nick's "1. privacy is reviewed 2. finish it" (4 Dec 2026), and two bugs he reported the same evening.
+- **Database**: migration 0046 applied (leaderboard_on, dungeon_runs, dungeon_board, the leaderboard functions, the nightly clean-up). Migration 0047: the owner's `dun_records` = 1 (dungeon records are sent from now on) and `lb_on` = 1 (leaderboards open); the change history and the security email cover the grown-up's Leaderboards switch.
+- **Grown-ups**: new control "Leaderboards" in Limits and safety, Dungeons (Off until a signed-in grown-up turns it on), on the website and in the game. Off removes the child's rows from the lists.
+- **Privacy page**: new row "Leaderboards (since 0.6.166)" and a new Last updated date; the User names row mentions leaderboards. Help article "What does the leaderboard show about my child?".
+- **Fix: the yellow arrow**: a goal with no height of its own (a humstone, a trading post) used the child's height, so on a hill the arrow hung in the air. It now uses the goal's own ground. A goal in front but off the screen gets the arrow at the nearest edge, pointing at its real place (before: along the ground, which looked like pointing at the sky).
+- **New: distance under the arrow**: "12 m away", from 1000 m "1.2 km away" (one block is one metre); it counts down as the child walks closer.
+- **Fix: dungeon signs**: words were cut off on long signs (the size guess counted letters). The sign now measures its words, shrinks them to fit and splits a long rule onto two lines; the tile-room rule sign is taller.
+- **Tests**: `dungeons.test.mjs` (0.6.166 switches, signs fit), `quest-arrow.test.mjs` (edge aim, distance words, the goal's ground). **Not checked**: played by Nick; the live leaderboard with real devices.
+- **For Nick**: the Play Console Data safety form needs "username and points shown to other players" for the leaderboards, and the IARC answers for the Daring setting.
+
 ## 0.6.165: Team dungeons (EPIC-8: SPEC-088)
 - **Why**: EPIC-8 hand-off, part 6 (SPEC-088), after the solo dungeons.
 - **Team humstones**: the Twofold Gate and Mirrormoot (2+ heroes), the Chordhall and the Threefold Vault (3+). Shown only in a shared world with Playing together on. Alone: "This door waits for a friend." With enough heroes at the stone: each hero's name with Ready; the run starts on every device when everyone is ready (up to 4). The setting is the gentlest grown-up ceiling among the heroes. A team shuffle asks every hero at the stone and happens only when all tap Yes.

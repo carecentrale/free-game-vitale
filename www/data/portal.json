@@ -49,6 +49,7 @@
     { "id": "sky_on", "part": "limits", "group": "shows", "name": "Sky travel", "line": "The airships and sky harbours.", "key": "sky_on", "safe": [false, true] },
     { "id": "dungeon_max", "part": "limits", "group": "dungeons", "name": "How intense can dungeons be?", "line": "Gentle (about 6+), Bold (about 10+) or Daring (about 16+). Your child picks at or below it at every humstone.", "key": "dungeon_max", "safe": ["gentle", "bold", "daring"] },
     { "id": "dungeons_on", "part": "limits", "group": "dungeons", "name": "Dungeons", "line": "The humstones and the Underhum. Off: no humstone opens. Team dungeons follow Playing together.", "key": "dungeons_on", "safe": [false, true] },
+    { "id": "leaderboard_on", "part": "limits", "group": "dungeons", "name": "Leaderboards", "line": "Off until you turn it on. On: your child's game-made user name and dungeon points show on the daily, weekly and monthly lists to all players. Nothing can be tapped. Off removes them at once.", "key": "leaderboard_on", "safe": [false, true] },
 
     { "id": "levels", "part": "learning", "name": "Maths and Words levels", "line": "Keep the questions in one range, set a level, or start again.", "key": "learn" },
     { "id": "quiz_report", "part": "learning", "name": "Quiz friends report", "line": "Questions seen and answered right, for maths and for words." },

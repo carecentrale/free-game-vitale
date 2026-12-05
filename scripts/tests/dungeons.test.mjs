@@ -209,7 +209,7 @@ test('SPEC-090 done when 1 and 2: the parent\'s setting is a ceiling (Bold until
 test('SPEC-090: the Dungeons controls are rows of the portal list, kept in parent_settings (migration 0045), on the website and in the game; the two records', () => {
   const list = JSON.parse(read('www/data/portal.json'));
   assert.ok(list.groups.limits.some(g => g.id === 'dungeons' && g.name === 'Dungeons'));
-  eq(list.rows.filter(r => r.group === 'dungeons').map(r => [r.id, r.key]), [['dungeon_max', 'dungeon_max'], ['dungeons_on', 'dungeons_on']]);
+  eq(list.rows.filter(r => r.group === 'dungeons').map(r => [r.id, r.key]), [['dungeon_max', 'dungeon_max'], ['dungeons_on', 'dungeons_on'], ['leaderboard_on', 'leaderboard_on']]);
   const sql = read('docs/migrations/0045_dungeon_controls.sql');
   assert.match(sql, /add column if not exists dungeons_on boolean not null default true/);
   assert.match(sql, /add column if not exists dungeon_max text not null default 'bold'/);
@@ -280,4 +280,27 @@ test('SPEC-088: only friends already in the same world, no text; team humstones 
   for (const k of ['team_door', 'team_run_ended']) assert.ok(events.includes('`' + k + '`') && worldBlock.includes("'" + k + "'"), k);
   assert.ok(events.includes('`dt`'), 'the presence field');
   assert.match(game, /teamdiver: \{ name: 'Team diver'/);
+});
+
+// ---- 0.6.166: records and leaderboards on after Nick's privacy review (migrations 0046, 0047) ----
+test('0.6.166: the leaderboards and records are switched on by migration 0047, with a privacy page row and a grown-up switch (Off until chosen)', () => {
+  const m47 = read('docs/migrations/0047_dungeon_switches_on.sql');
+  assert.match(m47, /\('dun_records', 1\), \('lb_on', 1\)/);
+  assert.match(m47, /'dungeons_on', 'leaderboard_on'\) then coalesce\(o, 'false'\) = 'false'/);
+  assert.match(read('docs/migrations/0046_dungeon_leaderboards.sql'), /leaderboard_on boolean not null default false/);
+  assert.match(read('www/privacy.html'), /Leaderboards \(since 0\.6\.166\)/);
+  assert.match(read('www/admin.html'), /leaderboard_on: S => psSel\('leaderboard_on'/);
+  assert.match(game, /v: '0\.6\.166'/);
+  assert.match(read('docs/migrations/README.md'), /\| 50 \| 0047_dungeon_switches_on\.sql/);
+});
+
+test('0.6.166: a sign\'s words always fit: smaller first, then split at a space into two lines', () => {
+  const blk = game.slice(game.indexOf('function dunLabelFit'), game.indexOf('function dunLabel('));
+  const fit = new Function(blk + '; return dunLabelFit;')();
+  const measure = (t, fs) => t.length * fs * 0.6;
+  const one = fit('Step only on even numbers', 512, 114, measure);
+  assert.equal(one.lines.length, 1); assert.ok(measure(one.lines[0], one.fs) <= 512 - 36);
+  const two = fit('Step only on numbers in the 3 times table', 260, 114, measure);
+  assert.equal(two.lines.length, 2); assert.ok(two.lines.every(l => measure(l, two.fs) <= 260 - 36));
+  assert.equal(two.lines.join(' '), 'Step only on numbers in the 3 times table', 'no word is lost');
 });
