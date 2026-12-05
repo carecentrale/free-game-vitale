@@ -158,6 +158,7 @@ section.note ul{margin:0;padding-left:22px}
 .jump>div{padding:0 16px 12px}
 .jump a{min-height:44px}
 .part{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:4px 22px 16px;margin:20px 0;scroll-margin-top:80px}
+.guide main [id]{scroll-margin-top:84px}
 .part>h2{margin-top:16px}
 .part.grown{background:var(--gem-soft);border-color:var(--gem)}
 .top{display:inline-flex;min-height:44px;align-items:center;font-size:.9em}

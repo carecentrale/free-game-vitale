@@ -5,7 +5,7 @@ Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one versio
 ## After 0.6.162 (4 Dec 2026, no new game version): help page layout fix
 - **Why**: Nick's screenshot of dreneric.com/help/playing/#vital: the guide's words were hidden; only the side list showed.
 - **Cause**: the "Help › Playing" line (0.6.157) was put between the side list and the article. The guide is a two-column layout, so that line took the wide right-hand column and the whole article dropped into the narrow left column, behind the side list.
-- **Fix**: `scripts/site-pages.mjs` puts the line inside the article instead; `www/help/playing/index.html` rewritten. The game and the app are unchanged (no Play build).
+- **Fix**: `scripts/site-pages.mjs` puts the line inside the article instead; `www/help/playing/index.html` rewritten. A link to a part (such as #vital) now stops below the sticky top bar instead of hiding the heading under it (`www/site.css`). The game and the app are unchanged (no Play build).
 - **Tests**: `help-centre.test.mjs` checks the article comes straight after the side list. **Checked**: fast tests; the live page's layout read in Chrome before the fix. **Not checked**: looked at by Nick after the fix.
 
 ## 0.6.162: Save button in Change my hero (Nick's request, 4 Dec 2026)

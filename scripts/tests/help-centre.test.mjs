@@ -36,6 +36,7 @@ test('done when 2: every part of How to play is under Playing; the old address a
   const grid = playing.slice(playing.indexOf('<div class="guide">'));
   const kids = grid.replace(/<!--[\s\S]*?-->/g, '').match(/<div class="guide">\s*<nav class="side"[\s\S]*?<\/nav>\s*<(\w+)/);
   assert.equal(kids && kids[1], 'main', 'the guide grid holds the side list then the article: nothing between them, or the article falls under the side list (4 Dec 2026)');
+  assert.match(read('www/site.css'), /\.guide main \[id\]\{scroll-margin-top:(\d+)px\}/, 'a #part link stops below the sticky top bar (4 Dec 2026)');
   assert.match(playing, /<main id="main">\s*<nav class="muted crumbs page"/, 'the crumbs sit inside the article');
   assert.match(playing, /<link rel="canonical" href="https:\/\/dreneric\.com\/help\/playing\/">/);
   const v = JSON.parse(read('vercel.json'));
