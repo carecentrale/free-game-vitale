@@ -60,7 +60,7 @@ test('6: the cloud copy keeps 90 days of the ledger; nothing new is recorded abo
   assert.equal(out.length, 2);
   assert.equal(out[0][1], 30, 'folded into one earlier line, so the total stays');
   assert.equal(out[0][2], 'earlier');
-  assert.match(game, /save: trimLedgerForCloud\(save\)/);
+  assert.match(game, /const packed = await cloudPack\(trimLedgerForCloud\(save\)\);/);   // 0.6.181: packed to fit, then sent
 });
 
 test('7: the guide, the privacy page and the release notes show it', () => {

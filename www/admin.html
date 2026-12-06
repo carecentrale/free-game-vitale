@@ -50,6 +50,31 @@ const SUPABASE_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true } });
 
 const $ = id => document.getElementById(id);
+
+// ---- The page's own yes/no box (0.6.181, Nick's report of 6 Dec 2026) ----
+// Never the browser's alert(), confirm() or prompt(): they show the site's address and the browser's own look, not the portal's.
+// askBox(words, yes, no) answers true for yes; no = null shows one button only. Tapping outside, the X or Escape answers no.
+function askBox(text, yes = 'Yes', no = 'Cancel') {
+  return new Promise(done => {
+    const bg = document.createElement('div');
+    bg.id = 'askBox';
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px;box-sizing:border-box';
+    bg.innerHTML = '<div class="card" role="dialog" aria-modal="true" style="position:relative;max-width:440px;width:100%;margin:0;text-align:left">' +
+      '<button type="button" data-ask="no" aria-label="Close" class="secondary" style="position:absolute;top:8px;right:8px;width:40px;height:40px;padding:0;border-radius:50%">&#10005;</button>' +
+      '<div class="askText" style="margin:6px 44px 16px 0;line-height:1.45"></div><div class="row" style="justify-content:flex-end;gap:8px">' +
+      (no ? '<button type="button" data-ask="no" class="secondary"></button>' : '') + '<button type="button" data-ask="yes"></button></div></div>';
+    bg.querySelector('.askText').textContent = text;
+    bg.querySelector('[data-ask="yes"]').textContent = yes;
+    if (no) bg.querySelector('.row [data-ask="no"]').textContent = no;
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); end(false); } };
+    const end = v => { bg.remove(); document.removeEventListener('keydown', key, true); done(v); };
+    bg.addEventListener('click', e => { if (e.target === bg) return end(false); const b = e.target.closest('[data-ask]'); if (b) { e.stopPropagation(); end(b.dataset.ask === 'yes'); } });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(bg);
+    bg.querySelector('[data-ask="yes"]').focus();
+  });
+}
+// ---- end of the page's own yes/no box ----
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DAY = 86400000;
 let allEvents = [];
@@ -89,7 +114,7 @@ $('signOut').addEventListener('click', async () => { await sb.auth.signOut(); sh
 $('deleteCloud').addEventListener('click', async () => {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { show('signin'); return; }
-  if (!confirm('Delete the cloud save for ' + (session.user.email || 'this account') + '? The game on each device is not changed.')) return;
+  if (!await askBox('Delete the cloud save for ' + (session.user.email || 'this account') + '? The game on each device is not changed.')) return;
   const { error } = await sb.from('cloud_saves').delete().eq('user_id', session.user.id);
   if (error) { $('loadErr').textContent = 'Could not delete the cloud save: ' + error.message; return; }
   // Same key the game uses, so the game stops re-creating the cloud save until Save now is pressed
@@ -342,7 +367,7 @@ $('reportRows').addEventListener('click', async e => {
   let res;
   if (b.dataset.rdone) res = await sb.from('reports').update({ status: 'done', done_at: new Date().toISOString() }).eq('id', row.id).select('id');
   else if (b.dataset.rrestore) {
-    if (!confirm(`Put the land back as the seed made it in the 32 by 32 box around ${row.x}, ${row.z} in world ${row.world_code}? Everything players built or dug there goes, for everyone.`)) return;
+    if (!await askBox(`Put the land back as the seed made it in the 32 by 32 box around ${row.x}, ${row.z} in world ${row.world_code}? Everything players built or dug there goes, for everyone.`)) return;
     res = await sb.from('world_restores').insert({ world_code: row.world_code, x: row.x, z: row.z }).select('id');
     if (!res.error) await worldSay(row.world_code, 'restore', {});
   } else if (b.dataset.rstop) {
@@ -425,7 +450,7 @@ async function loadTeachers() {
 $('teacherRows').addEventListener('click', async e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
   const row = teacherList.find(r => String(r.id) === b.dataset.del);
-  if (!row || !confirm('Delete ' + row.email + ' from the list? This cannot be undone.')) return;
+  if (!row || !await askBox('Delete ' + row.email + ' from the list? This cannot be undone.')) return;
   const { data, error } = await sb.from('teacher_interest').delete().eq('id', row.id).select('id');
   $('teacherMsg').textContent = error ? 'Not deleted: ' + error.message : (data && data.length ? 'Deleted.' : 'Not deleted: only the owner\'s account can delete.');
   loadTeachers();
@@ -870,7 +895,7 @@ $('backupMove').addEventListener('click', async () => {
 
 $('refresh').addEventListener('click', load);
 $('clearErrors').addEventListener('click', async () => {
-  if (!confirm('Clear all recorded errors? This cannot be undone.')) return;
+  if (!await askBox('Clear all recorded errors? This cannot be undone.')) return;
   const { error } = await sb.from('game_errors').delete().gt('id', 0);
   if (error) $('loadErr').textContent = error.message; else load();
 });
@@ -1237,7 +1262,7 @@ document.addEventListener('click', async e => {
   if (!t.closest || !t.closest('#tradingBody')) return;
   let r = null;
   if (t.dataset.tresume) r = await sb.rpc('trade_resume', { p_pause: +t.dataset.tresume });
-  else if (t.dataset.treverse) { if (!confirm('Reverse this trade? Both sides get their things back and both games rest for 3 days.')) return; r = await sb.rpc('trade_reverse', { p_trade: +t.dataset.treverse, p_rest_both: true }); }
+  else if (t.dataset.treverse) { if (!await askBox('Reverse this trade? Both sides get their things back and both games rest for 3 days.')) return; r = await sb.rpc('trade_reverse', { p_trade: +t.dataset.treverse, p_rest_both: true }); }
   else if (t.id === 'tpGo') { const lv = $('tpLevel').value, key = $('tpKey').value.trim(); if (lv !== 'all' && !/^[A-Za-z0-9_\-\/,>.]{4,90}$/.test(key)) return renderTrading('Type a world code or a game id.'); r = await sb.rpc('trade_pause', { p_level: lv, p_key: lv === 'all' ? '' : key, p_why: 'Paused from the admin page' }); }
   else if (t.id === 'tsSave') {
     for (const inp of document.querySelectorAll('[data-tset]')) { const v = Number(inp.value); if (!Number.isFinite(v) || v < 0 || v > 1e6) return renderTrading('Check the numbers: whole numbers from 0.'); }
@@ -1285,7 +1310,7 @@ document.addEventListener('click', async e => {
   const { data: linked } = await sb.rpc('pin_reset_linked', { p_reset: code });
   $('pinResetLinked').textContent = linked === 'yes' ? 'Device has a signed-in grown-up: Yes. Answer only an email sent from that grown-up\'s own sign-in address (check it on Sign-in help; each look-up is logged). Otherwise reply: "Sign in on the game, tap Email me a code, or use Reset a game\'s grown-up PIN in the parent portal."'
     : linked === 'no' ? 'Device has a signed-in grown-up: No. Reply with the unlock code below, and suggest signing in once as a grown-up.' : 'Device has a signed-in grown-up: not known (the game is older than 0.6.156). Reply with the unlock code below.';
-  if (linked === 'yes' && !confirm('This device has a signed-in grown-up. Did the email come from that grown-up\'s own sign-in address (checked on Sign-in help)?')) { $('pinResetMsg').textContent = 'Not made.'; return; }
+  if (linked === 'yes' && !await askBox('This device has a signed-in grown-up. Did the email come from that grown-up\'s own sign-in address (checked on Sign-in help)?')) { $('pinResetMsg').textContent = 'Not made.'; return; }
   const { data, error } = await sb.rpc('pin_unlock_make', { p_reset: code });
   if (error || !data) { $('pinResetMsg').textContent = 'Not made: ' + (error ? error.message : 'only the owner\'s account can do this.'); return; }
   $('pinResetOut').textContent = data;
@@ -1304,7 +1329,7 @@ async function loadParentEmails() {
 }
 document.addEventListener('click', async e => {
   if (e.target.id === 'peToggle') {
-    if (peOn && !confirm('Pause every parent email, for everyone, until you resume?')) return;
+    if (peOn && !await askBox('Pause every parent email, for everyone, until you resume?')) return;
     const { error } = await sb.from('owner_text_settings').update({ value: peOn ? 'paused' : 'on', updated_at: new Date().toISOString() }).eq('key', 'parent_emails');
     $('peMsg').textContent = error ? 'Not saved: ' + error.message : (peOn ? 'Paused.' : 'Resumed.');
     loadParentEmails();
@@ -1467,7 +1492,7 @@ $('activityBody').addEventListener('click', async e => {
   if (t.dataset.req) {
     const [id, ans] = t.dataset.req.split(':');
     const { error } = await sb.from('parent_requests').update({ status: ans }).eq('id', Number(id)).eq('status', 'waiting');
-    if (error) alert('Not saved: ' + error.message);
+    if (error) askBox('Not saved: ' + error.message, 'OK', null);
     return loadActivity();
   }
 });
@@ -1610,7 +1635,7 @@ document.addEventListener('click', async e => {
   if (t.dataset && t.dataset.portalout) { await sb.auth.signOut(); show('signin'); return; }
   if (t.dataset && t.dataset.lstep) { const [k, d] = t.dataset.lstep.split(':'); const [lo, hi] = learnRange(learnDraft.band); learnDraft[k] = Math.max(lo, Math.min(hi, learnDraft[k] + Number(d))); return renderLearnPart(); }
   if (t.dataset && t.dataset.learn) {
-    if (t.dataset.learn === 'restart' && !confirm('Start both levels again? Your child starts at the first level of the range.')) return;
+    if (t.dataset.learn === 'restart' && !await askBox('Start both levels again? Your child starts at the first level of the range.')) return;
     const ok = await portalSet({ learn: { band: learnDraft.band, math: learnDraft.math, words: learnDraft.words, restart: t.dataset.learn === 'restart', at: Date.now() } }, 'learning');
     if (ok && $('learnMsg')) $('learnMsg').textContent = 'Saved. The game uses it the next time it is online.';
     return;
@@ -2000,16 +2025,25 @@ async function step2Gate(session) {
   try { if (sessionStorage.getItem('drenerics.step1') !== sid) { sessionStorage.setItem('drenerics.step1', sid); const how = st.step1_email ? 'step 1 email' : 'step 1 google'; sb.rpc('signin_note', { p_outcome: how, p_device: signinDevice() }); signRec(how); } } catch (e) {}
   if (st.done) return true;
   if (st.method) { const { data: ok } = await sb.rpc('device_check', { p_mark: deviceMark(), p_device: signinDevice() }); if (ok) { signRec('signed in'); s2Status.done = true; return true; } }
-  s2 = { status: st, mode: !st.method ? 'choose' : st.method === 'app' ? 'app' : 'email', trust: true, msg: '' };
+  s2 = { status: st, mode: !st.method ? 'choose' : st.method === 'app' ? 'app' : 'email', trust: true, msg: '', who: session.user.email || '' };
   show('step2'); drawStep2();
   return false;
 }
+// 0.6.181 (Nick's report of 6 Dec 2026): the sign-in service gives the QR as an SVG picture (raw, or a data: address with the
+// SVG's quotes and angle brackets left in). Written straight into src="..." it broke the tag. Always hand over an encoded data: address.
+const qrSrc = q => {
+  q = String(q || '');
+  const svg = q.startsWith('<') ? q : /^data:image\/svg\+xml[^,]*,\s*</.test(q) ? q.slice(q.indexOf(',') + 1) : null;
+  return esc(svg !== null ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : q);
+};
 const s2Btn = (act, label, sec) => `<button data-s2="${act}"${sec ? ' class="secondary"' : ''}>${label}</button>`;
 const s2Code = (id, ph = '6 numbers') => `<input id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="${ph}" style="max-width:200px;font-size:20px;letter-spacing:3px">`;
-const s2Trust = () => `<label class="muted" style="display:block;margin-top:8px"><input type="checkbox" id="s2trust"${s2.trust ? ' checked' : ''}> Trust this device for ${(s2.status && s2.status.trust_days) || 30} days</label>`;
+const s2Trust = () => `<label class="muted" style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="s2trust" style="width:auto;min-height:0;margin:0;flex:none"${s2.trust ? ' checked' : ''}> Trust this device for ${(s2.status && s2.status.trust_days) || 30} days</label>`;
 function drawStep2() {
   const st = s2.status, rest = st.rest_until && Date.parse(st.rest_until) > Date.now();
-  let h = s2.mode === 'again' ? '<h2 style="margin:0 0 6px">Please confirm it is you</h2><div class="muted">This makes things less safe, so we ask for your second step again.</div>' : '<h2 style="margin:0 0 6px">Second step</h2>';
+  let h = s2.mode === 'again' ? '<h2 style="margin:0 0 6px">Please confirm it is you</h2><div class="muted">This makes things less safe, so we ask for your second step again.</div>' : '<h2 style="margin:0 0 6px">Second step</h2>' +
+    // 0.6.181 (Nick's report of 6 Dec 2026): coming from the game, the grown-up is already signed in; say so, so this step does not look like a second sign-in
+    (s2.who && s2.mode !== 'codes' ? `<div class="muted" id="s2who">You are signed in as ${esc(s2.who)}. The parent portal asks for one more step on each new device, to keep your family's settings safe.</div>` : '');
   if (rest) h += '<div style="margin:10px 0">Too many tries. Please try again a little later.</div>';
   else if (s2.mode === 'choose') {
     h += '<div style="margin:8px 0">Choose your second step. You use it each time you sign in on a new device.</div>' +
@@ -2018,7 +2052,7 @@ function drawStep2() {
         : `<div class="card"><b>Code sent to my email</b><div class="muted">We email you a second 6-digit code each time.</div><div style="margin-top:8px">${s2Btn('setup-email', 'Use an emailed code', true)}</div></div>`);
   } else if (s2.mode === 'setup-app') {
     h += '<ol style="padding-left:20px"><li>Get an authenticator app (Google Authenticator, Microsoft Authenticator, or one you already use).</li><li>Scan this picture with the app, or type the key shown under it.</li><li>Type the 6 numbers the app shows, then Turn on 2-step sign-in.</li></ol>' +
-      (s2.qr ? `<div style="background:#fff;display:inline-block;padding:8px;border-radius:8px"><img alt="QR code for your authenticator app" src="${s2.qr}" width="180" height="180"></div><div class="muted" style="margin:6px 0">Key: <code style="user-select:all">${esc(s2.secret)}</code></div>` : '<div class="muted">Getting the picture...</div>') +
+      (s2.qr ? `<div style="background:#fff;display:inline-block;padding:8px;border-radius:8px"><img alt="QR code for your authenticator app" src="${qrSrc(s2.qr)}" width="180" height="180"></div><div class="muted" style="margin:6px 0">Key: <code style="user-select:all">${esc(s2.secret)}</code></div>` : '<div class="muted">Getting the picture...</div>') +
       `<div class="row">${s2Code('s2code')}${s2Btn('verify-setup-app', 'Turn on 2-step sign-in')}</div>` + s2Trust() +
       (st.step1_email ? '' : `<div style="margin-top:8px"><a href="#" data-s2="setup-email">No authenticator app? Use an emailed code</a></div>`);
   } else if (s2.mode === 'app' || (s2.mode === 'again' && st.method === 'app')) {
@@ -2146,7 +2180,7 @@ document.addEventListener('click', async e => {
   if (a === 'forget') { await sb.rpc('device_forget', { p_id: Number(id) }); signRec('device forgotten'); return renderSecurity(); }
   if (a === 'forgetall') { await sb.rpc('device_forget', { p_id: null }); signRec('device forgotten'); return renderSecurity(); }
   if (a === 'out') { await sb.rpc('device_sign_out', { p_id: Number(id) }); return renderSecurity(); }
-  if (a === 'everywhere') { if (!confirm('Sign out on every device, this one too?')) return; await sb.rpc('signin_everywhere_out'); signRec('signed out everywhere'); await sb.auth.signOut({ scope: 'global' }); return show('signin'); }
+  if (a === 'everywhere') { if (!await askBox('Sign out on every device, this one too?')) return; await sb.rpc('signin_everywhere_out'); signRec('signed out everywhere'); await sb.auth.signOut({ scope: 'global' }); return show('signin'); }
   if (a === 'codes') { if (!(await askAgain())) return; const { data } = await sb.rpc('backup_codes_make'); s2 = { status: s2Status, mode: 'codes', codes: data || [], resolve: () => renderSecurity() }; $('dash').classList.add('hide'); $('step2').classList.remove('hide'); return drawStep2(); }
   if (a === 'restep') { if (!(await askAgain())) return; await sb.rpc('step2_restart'); s2 = { status: { ...s2Status, method: null }, mode: 'choose', trust: true, resolve: () => renderSecurity() }; $('dash').classList.add('hide'); $('step2').classList.remove('hide'); return drawStep2(); }
 });
@@ -2173,7 +2207,7 @@ document.addEventListener('click', async e => {
   }
   if (t.id === 'helpReset' || t.id === 'helpOutAll') {
     const what = t.id === 'helpReset' ? 'reset the second step' : 'sign out everywhere';
-    if (!confirm('For ' + helpEmail + ': ' + what + '?')) return;
+    if (!await askBox('For ' + helpEmail + ': ' + what + '?')) return;
     const { data } = await sb.rpc('signin_help_act', { p_email: helpEmail, p_what: what });
     $('helpOut').insertAdjacentHTML('beforeend', `<div class="muted">${data ? 'Done: ' + esc(what) + '.' : 'Not done.'}</div>`);
     if (data && what === 'reset the second step') signRec('reset by support');

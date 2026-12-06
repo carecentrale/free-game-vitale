@@ -44,6 +44,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Anything lying on a floor (tiles, plates, switches, boards) is drawn above the floor's own models, which stand a little above the walking level (`DUN_ON_FLOOR`); check it in a picture with the real models loaded (0.6.180).
 
 ## Colours and readability
+- Never use the browser's own `alert()`, `confirm()` or `prompt()`: they show "dreneric.com says" in the browser's look. Use `askBox` (the game's warm box, or the portal's card); a test fails otherwise (0.6.181).
 - Every word on a button or panel passes the 4.5 to 1 contrast line; new panels use the warm panel colours, and any leftover white-on-white is caught by the safety rule (0.6.155).
 - Distant textures use mipmaps; nearest-pixel only up close (0.6.82).
 
@@ -69,6 +70,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A lit or chosen tool stays lit after use until the child turns it off (0.6.107).
 
 ## Tests and checks
+- Anything that grows with play (a saved game, a list) is checked against the database's limits with a big example, not only a fresh game; a value from an outside service (a QR picture, a message) goes into a page tag encoded, never written in raw (0.6.181).
 - Browser tests do run in the cloud workspace (`CHROME_PATH=/usr/bin/google-chrome`), even though older notes say they cannot: use them to reproduce a reported bug before fixing it (0.6.177).
 - When a browser test fails, first check whether the test is out of date (it taps something that moved); fix old tests in the same release (0.6.100).
 - Browser tests wait for the game's own clock, never for wall time (0.6.100).

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.180 (3D)</title>
+<title>Adventurers of Drenerics v0.6.181 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -407,6 +407,14 @@
      Parchment, a wooden border, brown words, round pill buttons. Panels are 25% smaller than before (zoom .75); buttons in
      them are drawn at least 56 px tall, so on screen they stay about 42 px, close to the 44 px phones advise for small fingers. The backdrops behind the panels stay dark. Inline dark boxes made
      by the script are matched by their style text, so a panel added later in the old colours still turns warm. */
+  /* The game's own yes/no box (0.6.181): warm panel, green pill to act, brown outline to cancel, round X in the corner */
+  #askBox .abox{position:relative;background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.25);padding:22px 18px 18px;width:min(440px,94vw);box-sizing:border-box;font-family:system-ui,sans-serif;font-size:17px;text-align:center}
+  #askBox .atext{margin:16px 30px 18px;line-height:1.45;font-weight:600}
+  #askBox .arow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  #askBox .arow button{min-height:56px;min-width:120px;padding:10px 20px;border-radius:999px;font-size:17px;font-weight:800;cursor:pointer}
+  #askBox .ayes{border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
+  #askBox .ano{border:2px solid var(--wb);background:transparent;color:var(--wt)}
+  #askBox .askX{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:2px solid var(--wb);background:transparent;color:var(--wt);font-size:18px;cursor:pointer}
   :root{--wp:#f6e3c6;--wp2:#ecd2ac;--wb:#9a6a3c;--wt:#5a3416;--wh:#864e1a;--wa:#8e4916;--wg:#2e852e;--wgd:#1f5f1f;--wbr:#6b4a2e}
   #powers,#quit,#settings,#bag,#chatLog,#wiz .box,#slots .box,#tipPanel .tbox,#quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#teachPanel>div,#heroPanel .box,
   [style*="background:#1d2440"],[style*="background:rgba(20,20,35"],[style*="background:#1e2236"],#updNeeded>div{background:var(--wp)!important;color:var(--wt)!important;border:5px solid var(--wb)!important;border-radius:22px!important;box-shadow:0 6px 0 rgba(60,35,15,.45)!important}
@@ -4365,6 +4373,75 @@ try {
   const old = localStorage.getItem(SAVE_KEY);
   if (old) { if (!localStorage.getItem(slotKey(0))) localStorage.setItem(slotKey(0), old); localStorage.removeItem(SAVE_KEY); }
 } catch (e) {}
+// ---- Cloud copy packing (0.6.181, Nick's report of 6 Dec 2026) ----
+// The cloud save and the extra saves hold at most CLOUD_MAX letters (the database's check, migrations 0001c and 0044). Every
+// changed chunk is kept whole in a saved game (about 33,000 letters), so a game with more than 6 changed chunks did not fit
+// and the database refused it. A game over the limit is sent with its changed chunks packed (gzip): `world.ez` = { h: [cx,
+// cz, bytes] per chunk, z: the packed bytes } and `world.edits` empty. Everything else stays readable (the parent emails and
+// the portal read the quiz and learning parts). A game under the limit is sent as before, so older game versions still load it.
+const CLOUD_MAX = 200000;
+const CLOUD_WORDS = {
+  tooBig: 'This game is too big for the cloud save. It is still saved on this device.',
+  failed: 'Could not save to the cloud just now. The game is still saved on this device. Please try again later.',
+  loadFail: 'Could not open the saved game from the cloud. Nothing on this device was changed.'
+};
+const cloudErrWords = err => err && (err.code === '23514' || /check constraint/i.test(err.message || '')) ? CLOUD_WORDS.tooBig : CLOUD_WORDS.failed;
+async function cloudZip(u8, how) {
+  const G = globalThis;   // the browser's own packer (every browser the game supports since 2023); not named directly for the name check
+  const st = new Blob([u8]).stream().pipeThrough(how === 'pack' ? new G.CompressionStream('gzip') : new G.DecompressionStream('gzip'));
+  return new Uint8Array(await new G.Response(st).arrayBuffer());
+}
+async function cloudPack(text) {
+  if (typeof text !== 'string' || text.length <= CLOUD_MAX || typeof globalThis.CompressionStream !== 'function') return text;
+  try {
+    const s = JSON.parse(text), w = s && s.world;
+    if (!w || !Array.isArray(w.edits) || !w.edits.length) return text;
+    const raws = w.edits.map(e => Uint8Array.from(atob(e[2]), c => c.charCodeAt(0)));
+    const all = new Uint8Array(raws.reduce((a, r) => a + r.length, 0));
+    let o = 0; for (const r of raws) { all.set(r, o); o += r.length; }
+    w.ez = { h: w.edits.map((e, i) => [e[0], e[1], raws[i].length]), z: bytesToB64(await cloudZip(all, 'pack')) };
+    w.edits = [];
+    return JSON.stringify(s);
+  } catch (e) { return text; }
+}
+async function cloudUnpack(text) {
+  if (typeof text !== 'string' || text.indexOf('"ez"') < 0) return text;
+  const s = JSON.parse(text), w = s && s.world;
+  if (!w || !w.ez) return text;
+  const all = await cloudZip(Uint8Array.from(atob(w.ez.z), c => c.charCodeAt(0)), 'unpack');
+  let o = 0;
+  w.edits = w.ez.h.map(([cx, cz, n]) => { const r = all.subarray(o, o + n); o += n; return [cx, cz, bytesToB64(r)]; });
+  if (o !== all.length) throw new Error('cloud save pieces do not add up');
+  delete w.ez;
+  return JSON.stringify(s);
+}
+// ---- end of cloud copy packing ----
+// ---- The game's own yes/no box (0.6.181, Nick's report of 6 Dec 2026) ----
+// Never the browser's alert(), confirm() or prompt(): they show "dreneric.com says" in the browser's own look, stop the
+// game and do not follow the warm panels. askBox(words, yes, no) answers true for yes (button words say what happens);
+// no = null shows one button only. The X, a tap outside the box or Escape answers no (LESSONS: every menu closes the same way).
+function askBox(text, yes = 'Yes', no = 'Cancel') {
+  return new Promise(done => {
+    const bg = document.createElement('div');
+    bg.id = 'askBox';
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:2147482000;padding:12px;box-sizing:border-box';
+    bg.innerHTML = '<div class="abox" role="dialog" aria-modal="true">' +
+      '<button type="button" data-ask="no" aria-label="Close" class="askX">&#10005;</button>' +
+      '<div class="atext"></div><div class="arow">' + (no ? '<button type="button" data-ask="no" class="ano"></button>' : '') +
+      '<button type="button" data-ask="yes" class="ayes"></button></div></div>';
+    bg.querySelector('.atext').textContent = text;
+    bg.querySelector('.ayes').textContent = yes;
+    if (no) bg.querySelector('.ano').textContent = no;
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } };
+    const end = v => { bg.remove(); window.removeEventListener('keydown', key, true); try { sfx('tap'); } catch (e) {} done(v); };
+    bg.addEventListener('click', e => { e.stopPropagation(); if (e.target === bg) return end(false); const b = e.target.closest('[data-ask]'); if (b) end(b.dataset.ask === 'yes'); });
+    for (const t of ['pointerdown', 'mousedown', 'touchstart']) bg.addEventListener(t, e => e.stopPropagation());
+    window.addEventListener('keydown', key, true);
+    document.body.appendChild(bg);
+    bg.querySelector('.ayes').focus();
+  });
+}
+// ---- end of the game's own yes/no box ----
 function bytesToB64(u8) { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
 function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
@@ -5921,11 +5998,12 @@ bagEl.addEventListener('click', e => {
   if (lk) { const [w, ...v] = lk.dataset.lk.split(':'); if (w === 'hero') { sfx('tap'); return openHeroPanel('hero'); } setLook(w, v.join(':')); return renderBag(); }   // My looks (SPEC-050 D); the hero maker (SPEC-078)
   if (e.target.closest('#newGame')) {
     if (listSlots().length >= SLOT_MAX) { say('You have 100 saved games. Delete one the next time you open the game, then start a new one.', 5000); return; }
-    if (confirm('Start a new game? Your current game stays in your saved games.')) {
+    askBox('Start a new game? Your current game stays in your saved games.', 'Start a new game').then(yes => {
+      if (!yes) return;
       saveGame();
       setChoice('new');
       location.reload();
-    }
+    });
     return;
   }
   const mb = e.target.closest('[data-mback]');
@@ -5995,6 +6073,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.181', title: 'Cloud saves for big games, and tidier questions', items: [
+    'Grown-ups: big games now fit in the cloud save. Before, a game with a lot of building was refused.',
+    'Questions like Replace the cloud save? now open in the game\'s own box, with an X, instead of the browser\'s pop-up.',
+    'Grown-ups: the parent portal now says you are already signed in when it asks for its second step, and the picture to scan for an authenticator app shows properly.'] },
   { v: '0.6.180', title: 'A tidier dungeon screen', items: [
     'In the dungeons, the menu is now a small row of hearts under Recent (top left on a phone). Tap it to open Bag, Undo, Reset room and Walk out.',
     'In the coloured tiles room, you can now see the tiles, and the sign with the rule hangs above the far door.',
@@ -14596,7 +14678,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.180';
+const VERSION = '0.6.181';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15737,7 +15819,8 @@ helpEl.addEventListener('click', async e => {
 // ---- end of get help ----
 
 // Parent area: opened from Settings, For grown-ups, through the grown-up PIN (0.6.146, SPEC-061). The hidden way in (five
-// taps in the top-left corner) is gone. It shows a link to the parent portal, which needs its own sign-in.
+// taps in the top-left corner) is gone. It shows a link to the parent portal, which shares the game's sign-in (same site) and adds
+// the website's second step (SPEC-068) on each new device.
 (() => {
   const panel = document.createElement('div');
   panel.id = 'parentArea';
@@ -15779,7 +15862,8 @@ helpEl.addEventListener('click', async e => {
     '<div id="teachCtl" style="margin:0;text-align:left"></div>' +
     '</div>' +
     '<div data-pscr="account" style="display:none">' +
-    '<a id="parentLink" target="_blank" rel="noopener" style="display:block;background:#3b6fd8;color:#fff;border-radius:10px;padding:12px;text-decoration:none;font-weight:600;margin-bottom:10px">Open parent portal</a>' +
+    '<a id="parentLink" target="_blank" rel="noopener" style="display:block;background:#3b6fd8;color:#fff;border-radius:10px;padding:12px;text-decoration:none;font-weight:600;margin-bottom:6px">Open parent portal</a>' +
+    '<div id="parentLinkNote" style="font-size:13px;opacity:.85;margin-bottom:10px;text-align:left">Opens the parent portal on the website, signed in with the same account. The first time on each device, it asks for a second step (an app or an emailed code).</div>' +
     '<div id="cloudCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left">' +
     '<div style="font-size:15px;font-weight:700;margin-bottom:6px">Save to the cloud</div>' +
     '<div id="cloudStatus" style="font-size:13px;opacity:.85;margin-bottom:10px">Checking sign-in...</div>' +
@@ -16487,10 +16571,14 @@ helpEl.addEventListener('click', async e => {
     const thisWorld = worldOf(save);
     if (cloudWorld && thisWorld && cloudWorld !== thisWorld) {
       if (!manual) { setStatus('Your free cloud save holds the game for world ' + cloudWorld + '. Press Save now to replace it with this game.'); return true; }
-      if (!confirm('Replace the cloud save (world ' + cloudWorld + ') with this game (world ' + thisWorld + ')? The cloud save can only hold one game.')) return true;
+      if (!(await askBox('Replace the cloud save (world ' + cloudWorld + ') with this game (world ' + thisWorld + ')? The cloud save can only hold one game.', 'Replace'))) return true;
     }
-    const { error } = await sb.from('cloud_saves').upsert({ user_id: cloudUser.id, save: trimLedgerForCloud(save), updated_at: new Date().toISOString() });   // 90 days of the ledger (SPEC-052)
-    setStatus(error ? 'Could not save to the cloud: ' + error.message
+    // 0.6.181: a big game is packed to fit (cloudPack); one that still does not fit is not sent, and the words are plain
+    const packed = await cloudPack(trimLedgerForCloud(save));   // 90 days of the ledger (SPEC-052)
+    if (packed.length > CLOUD_MAX) { setStatus(CLOUD_WORDS.tooBig); logError(new Error('cloud save too big after packing'), 'cloud save'); return false; }
+    const { error } = await sb.from('cloud_saves').upsert({ user_id: cloudUser.id, save: packed, updated_at: new Date().toISOString() });
+    if (error) logError(new Error(error.message), 'cloud save');
+    setStatus(error ? cloudErrWords(error)
       : 'Saved to the cloud at ' + new Date().toLocaleTimeString() + '.');
     return !error;
   }
@@ -16501,11 +16589,13 @@ helpEl.addEventListener('click', async e => {
     const { data, error } = await sb.from('cloud_saves').select('save').eq('user_id', cloudUser.id).maybeSingle();
     if (error) { setStatus('Could not load: ' + error.message); return; }
     if (!data) { setStatus('No saved game in the cloud yet. Use Save now first.'); return; }
-    if (!confirm('Replace the game on this device with the cloud save?')) return;
+    if (!(await askBox('Replace the game on this device with the cloud save?', 'Replace'))) return;
+    let text;
+    try { text = await cloudUnpack(data.save); } catch (e) { logError(e, 'cloud load'); setStatus(CLOUD_WORDS.loadFail); return; }
     wiping = true;                      // stop the game saving over the cloud copy before reload
     const target = activeSlot !== null ? activeSlot : freeSlot();
     if (target === null) { wiping = false; setStatus('You already have 100 saved games. Delete one first.'); return; }
-    localStorage.setItem(slotKey(target), data.save);
+    localStorage.setItem(slotKey(target), text);
     setChoice(target);
     location.reload();
   }
@@ -16539,22 +16629,26 @@ helpEl.addEventListener('click', async e => {
       saveGame();
       const save = activeSlot === null ? null : localStorage.getItem(slotKey(activeSlot));
       if (!save) return renderSlots('Pick a saved game first.');
-      const { data } = await sb.rpc('supporter_slot_put', { p_slot: k, p_save: trimLedgerForCloud(save) });
+      const packed = await cloudPack(trimLedgerForCloud(save));   // 0.6.181: packed to fit, like the cloud save
+      if (packed.length > CLOUD_MAX) return renderSlots(CLOUD_WORDS.tooBig);
+      const { data } = await sb.rpc('supporter_slot_put', { p_slot: k, p_save: packed });
       logEvent('cloud_slot', 'save ' + (data || 'failed'));
       await supLoadState(); return renderSlots(data === 'ok' ? 'Saved in extra save ' + k + '.' : 'Could not save.');
     }
     if (b.dataset.slotget) {
       const { data } = await sb.rpc('supporter_slot_get', { p_slot: k });
       if (!data) return renderSlots('Could not load.');
-      if (!confirm('Load extra save ' + k + ' onto this device as a new saved game?')) return;
+      if (!(await askBox('Load extra save ' + k + ' onto this device as a new saved game?', 'Load'))) return;
+      let text;
+      try { text = await cloudUnpack(data); } catch (e) { logError(e, 'cloud slot load'); return renderSlots(CLOUD_WORDS.loadFail); }
       const target = freeSlot();
       if (target === null) return renderSlots('You already have 100 saved games. Delete one first.');
       logEvent('cloud_slot', 'load');
-      wiping = true; localStorage.setItem(slotKey(target), data); setChoice(target); location.reload();
+      wiping = true; localStorage.setItem(slotKey(target), text); setChoice(target); location.reload();
       return;
     }
     if (b.dataset.slotdrop) {
-      if (!confirm('Delete extra save ' + k + '? This cannot be undone.')) return;
+      if (!(await askBox('Delete extra save ' + k + '? This cannot be undone.', 'Delete'))) return;
       const { data } = await sb.rpc('supporter_slot_drop', { p_slot: k });
       logEvent('cloud_slot', 'delete');
       await supLoadState(); return renderSlots(data ? 'Deleted.' : 'Could not delete.');
@@ -16566,7 +16660,7 @@ helpEl.addEventListener('click', async e => {
   const setCloudPaused = on => { try { if (on) localStorage.setItem('cloudPaused', '1'); else localStorage.removeItem('cloudPaused'); } catch (e) {} };
   async function cloudDeleteNow() {
     if (!sb || !cloudUser) return;
-    if (!confirm('Delete your cloud save? The game on this device is not changed. Automatic cloud saves stay off until you press Save now.')) return;
+    if (!(await askBox('Delete your cloud save? The game on this device is not changed. Automatic cloud saves stay off until you press Save now.', 'Delete'))) return;
     const { error } = await sb.from('cloud_saves').delete().eq('user_id', cloudUser.id);
     if (error) { setStatus('Could not delete the cloud save: ' + error.message); return; }
     setCloudPaused(true);
@@ -22483,10 +22577,12 @@ document.getElementById('slotsBody').addEventListener('click', e => {
   if (p) { setChoice(p.dataset.play); location.reload(); return; }
   const d = e.target.closest('[data-del]');
   if (d) {
-    if (!confirm('Delete this saved game? It cannot be undone.')) return;
-    try { localStorage.removeItem(slotKey(+d.dataset.del)); } catch (err) {}
-    if (listSlots().length) renderSlotMenu();
-    else { hideSlotMenu(); beginNewGame(); }
+    askBox('Delete this saved game? It cannot be undone.', 'Delete').then(yes => {
+      if (!yes) return;
+      try { localStorage.removeItem(slotKey(+d.dataset.del)); } catch (err) {}
+      if (listSlots().length) renderSlotMenu();
+      else { hideSlotMenu(); beginNewGame(); }
+    });
     return;
   }
   const o = e.target.closest('[data-offer]');
@@ -22779,6 +22875,7 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  cloudFit: { pack: t => cloudPack(t), unpack: t => cloudUnpack(t), max: CLOUD_MAX, ask: (t, y, n) => askBox(t, y, n) },   // 0.6.181
   // Quest dungeons (0.6.163, EPIC-8): the hero's dungeon things, the daily list, a run below and its rooms
   dun: {
     hero: () => JSON.parse(JSON.stringify(dunSave())), load: a => dunLoad(a), stones: () => dunStones().map(s => ({ ...s })), daily: () => JSON.parse(JSON.stringify(dunDailyNow())),

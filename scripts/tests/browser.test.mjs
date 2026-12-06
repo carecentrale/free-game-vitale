@@ -6324,3 +6324,37 @@ test('0.6.180: Leaderboards closes with an X or a tap outside it, like the other
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
 
+
+// 0.6.181 (Nick's reports of 6 Dec 2026): a big game is packed to fit the cloud save in a real browser, and questions open in
+// the game's own warm box (no browser pop-up): the green button answers yes, a tap outside or the X answers no.
+test('0.6.181: big games pack to fit the cloud save; questions use the game\'s own box', { skip, timeout: 240000 }, async () => {
+  await withGame(async page => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.cloudFit, null, { timeout: 120000 });
+    let popups = 0;
+    page.on('dialog', d => { popups++; d.dismiss(); });
+    const r = await page.evaluate(async () => {
+      const edits = [];
+      for (let i = 0; i < 40; i++) { const d = new Uint8Array(24576); for (let k = 0; k < d.length; k++) d[k] = (k % 96) < 32 ? 1 : 0; d[i * 50] = 5; let s = ''; for (const b of d) s += String.fromCharCode(b); edits.push([i, i, btoa(s)]); }
+      const text = JSON.stringify({ worldId: 'T1', world: { v: 2, seed: 1, edits } });
+      const packed = await window.gameTest.cloudFit.pack(text);
+      return { before: text.length, after: packed.length, max: window.gameTest.cloudFit.max, same: (await window.gameTest.cloudFit.unpack(packed)) === text };
+    });
+        assert.ok(r.before > r.max && r.after <= r.max, JSON.stringify(r));
+    assert.equal(r.same, true);
+    await page.evaluate(() => { window.__ans = []; window.gameTest.cloudFit.ask('Replace the cloud save?', 'Replace').then(v => window.__ans.push(v)); });
+    const box = await page.waitForSelector('#askBox .abox');
+    const look = await box.evaluate(el => { const c = getComputedStyle(el); return { bg: c.backgroundColor, words: el.textContent }; });
+    assert.equal(look.bg, 'rgb(246, 227, 198)', 'the warm parchment');
+    assert.match(look.words, /Replace the cloud save\?/);
+    await page.click('#askBox .ayes');
+    await page.evaluate(() => { window.gameTest.cloudFit.ask('Delete?', 'Delete').then(v => window.__ans.push(v)); });
+    await page.waitForSelector('#askBox');
+    await page.mouse.click(5, 5);   // outside the box
+    await page.evaluate(() => { window.gameTest.cloudFit.ask('Delete?', 'Delete').then(v => window.__ans.push(v)); });
+    await page.click('#askBox .askX');
+    await page.waitForFunction(() => window.__ans.length === 3);
+    assert.deepEqual(await page.evaluate(() => window.__ans), [true, false, false]);
+    assert.equal(await page.$('#askBox'), null, 'the box is gone');
+    assert.equal(popups, 0, 'no browser pop-up');
+  }, { device: PC, saves: [shoreGame()] });
+});

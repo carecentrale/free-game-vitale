@@ -29,7 +29,7 @@ test('done when 1: no part opens after step 1 alone; an emailed code is never st
 
 test('done when 2: set-up shows a QR code and a key; turned on only after a right code; 10 backup codes, each once', () => {
   assert.match(block, /sb\.auth\.mfa\.enroll\(\{ factorType: 'totp'/);
-  assert.match(block, /<img alt="QR code for your authenticator app" src="\$\{s2\.qr\}"/);
+  assert.match(block, /<img alt="QR code for your authenticator app" src="\$\{qrSrc\(s2\.qr\)\}"/);
   assert.match(block, /Key: <code style="user-select:all">\$\{esc\(s2\.secret\)\}<\/code>/);
   assert.match(block, /sb\.auth\.mfa\.challengeAndVerify\(\{ factorId: fid, code: code\(\) \}\)/);
   assert.match(sql, /if coalesce\(auth\.jwt\(\) ->> 'aal', ''\) <> 'aal2' then return false; end if;/, 'the app step needs the sign-in service\'s aal2');
@@ -105,4 +105,37 @@ test('done when 7: the guide and the release notes', () => {
   const guide = read('www/how-to-play.html');
   assert.ok(guide.includes('Signing in at dreneric.com/parents takes two steps. First sign in with Google or a code we email you.'));
   assert.match(read('build/prototype-3d-v7.html'), /'Grown-ups: signing in to the parent portal now takes two steps, and Account shows every device that is signed in\.'/);
+});
+
+// 0.6.181 (Nick's reports of 6 Dec 2026): the QR picture's tag broke (raw SVG in src="..."), the Trust tick sat far from its
+// words, and the second step looked like being asked to sign in again after Open parent portal in the game.
+test('0.6.181: the QR is one picture with an encoded address, whatever form the sign-in service gives it', () => {
+  const escSrc = admin.slice(admin.indexOf('const esc = '), admin.indexOf('\n', admin.indexOf('const esc = ')));
+  const qrSrc = new Function(escSrc + '\n' + block.slice(block.indexOf('const qrSrc'), block.indexOf('const s2Btn')) + '\nreturn qrSrc;')();
+  const svg = '<?xml version="1.0" encoding="utf-8" ?><svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><rect x="0" y="0" width="1" height="1"/></svg>';
+  for (const given of ['data:image/svg+xml;utf-8,' + svg, svg, 'data:image/svg+xml;charset=utf-8,' + svg]) {
+    const src = qrSrc(given);
+    assert.doesNotMatch(src, /["<>]/, 'nothing in the address can end the attribute or start a tag');
+    assert.ok(src.startsWith('data:image/svg+xml;charset=utf-8,'));
+    assert.equal(decodeURIComponent(src.slice(src.indexOf(',') + 1)), svg);
+    // the whole tag stays one img
+    const tag = `<img alt="QR code for your authenticator app" src="${src}" width="180" height="180">`;
+    assert.equal((tag.match(/</g) || []).length, 1); assert.equal((tag.match(/"/g) || []).length, 8);
+  }
+  assert.equal(qrSrc('data:image/png;base64,AAAA'), 'data:image/png;base64,AAAA', 'a picture address that is already safe is kept');
+});
+
+test('0.6.181: the Trust tick sits beside its words (not stretched by the page-wide input width)', () => {
+  assert.match(admin, /input\{[^}]*width:100%/, 'the page gives inputs the full width, so the tick must undo it');
+  assert.match(block, /<label class="muted" style="display:flex;align-items:center;gap:8px;[^"]*"><input type="checkbox" id="s2trust" style="width:auto;min-height:0;margin:0;flex:none"/);
+});
+
+test('0.6.181: the second step says the grown-up is already signed in; the game says what the portal will ask', () => {
+  assert.match(block, /who: session\.user\.email \|\| ''/);
+  assert.match(block, /You are signed in as \$\{esc\(s2\.who\)\}\. The parent portal asks for one more step on each new device/);
+  // the step itself is still required before any part (SPEC-068): unchanged
+  assert.match(block, /if \(st\.done\) return true;/);
+  const game = read('build/prototype-3d-v7.html');
+  assert.match(game, /document\.getElementById\('parentLink'\)\.href = '\/admin\.html';/, 'same site as the game, so the sign-in is shared');
+  assert.match(game, /<div id="parentLinkNote"[^>]*>Opens the parent portal on the website, signed in with the same account\. The first time on each device, it asks for a second step/);
 });
