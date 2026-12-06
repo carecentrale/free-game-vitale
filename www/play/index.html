@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.178 (3D)</title>
+<title>Adventurers of Drenerics v0.6.179 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5993,6 +5993,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.179', title: 'Your hero appears without the old look first', items: [
+    'When the game opens, your hero no longer shows the old block look for a moment before the new hero appears.',
+  ] },
   { v: '0.6.178', title: 'The quest arrow leads where you chose', items: [
     'When you tap Go on a quest, the arrow now leads only to that quest\'s humstone and says Humstone. Before, it could lead to an errand instead.',
     'The quest you are following shows Following on the Quests tab.',
@@ -14585,7 +14588,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.178';
+const VERSION = '0.6.179';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21644,16 +21647,17 @@ function hero3Want(group, l, arms = false) {
     group.add(b.root);
     hero3Set(st, 'idle');
     hero3Show(group, st.on);
-  }).catch(e => { if (st.want === key) { st.want = ''; st.retry = performance.now() + 30000; } if (!st.told) { st.told = true; logError(e, '3D hero'); } });   // the box hero stays; tried again in 30 seconds
+  }).catch(e => { if (st.want === key) { st.want = ''; st.retry = performance.now() + 30000; hero3Show(group, st.on); } if (!st.told) { st.told = true; logError(e, '3D hero'); } });   // the box hero comes back; tried again in 30 seconds
   return st;
 }
-// 3D on (box parts hidden) or off (the box hero, for far heroes or while loading)
+// 3D on (box parts hidden) or off (the box hero, for far heroes). While the 3D hero is still loading nothing is drawn, so the
+// old box hero never flashes up first (0.6.179, Nick's report of 6 Dec 2026); the box comes back only if loading failed.
 function hero3Show(group, on) {
   const st = hero3Of_.get(group);
   if (st) st.on = on;
-  const shown = !!(on && st && st.ready);
-  for (const c of group.children) if (c.userData.box) c.visible = !shown;
-  for (const a of group.userData.acc || []) a.visible = !shown;   // Tailor capes and hats are for the box hero (Market looks on 3D heroes: a later spec)
+  const shown = !!(on && st && st.ready), loading = !!(on && st && !st.ready && st.want);
+  for (const c of group.children) if (c.userData.box) c.visible = !shown && !loading;
+  for (const a of group.userData.acc || []) a.visible = !shown && !loading;   // Tailor capes and hats are for the box hero (Market looks on 3D heroes: a later spec)
   if (st && st.root) st.root.visible = shown;
 }
 const hero3Ready = group => { const st = hero3Of_.get(group); return !!(st && st.ready && st.on) ? st : null; };

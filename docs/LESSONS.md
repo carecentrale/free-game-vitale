@@ -32,6 +32,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Tap targets that move (monsters) need a generous hit area; a tap should carry the thing itself, not its number in a list that can shrink (0.6.171).
 
 ## Things drawn on top of each other
+- While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).
 - Labels, numbers, stones and signs placed in 3D must never sit on the number or words a child has to read. Lay several things out in rows with their own spots, and test that none overlap each other or the label (0.6.177, 0.6.172).
 - Signs measure their words and shrink or wrap to fit; never guess the size from the letter count (0.6.166).
 - Signs and boards go above doors and openings, never in front of them (0.6.173).

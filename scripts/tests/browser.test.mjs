@@ -5930,6 +5930,30 @@ test('SPEC-078: 3D heroes: a saved hero gets the nearest 3D look; Change my hero
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { device: PC, saves: [(() => { const g = JSON.parse(shoreGame()); g.profile = { sex: 'girl', who: 'girl', race: 'elf', cls: 'rogue', look: 2, avatar: 7 }; g.skills = ['fireball']; return JSON.stringify(g); })()] }));
 
+// 0.6.179 (Nick's report of 6 Dec 2026): when the game opens, the old box hero showed while the 3D hero loaded, then the
+// 3D hero came on top. Now nothing of the box hero is drawn while the 3D files load; if they cannot load, the box comes back.
+test('0.6.179: no box hero while the 3D hero loads; the box comes back only if loading fails', { skip, timeout: 240000 }, async () => {
+  const saves = [(() => { const g = JSON.parse(shoreGame()); g.profile = { sex: 'girl', who: 'girl', race: 'elf', cls: 'rogue', look: 2, avatar: 7 }; return JSON.stringify(g); })()];
+  let release;
+  const held = new Promise(r => { release = r; });
+  await withGame(async page => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.hero3().on, null, { timeout: 120000 });
+    await page.evaluate(() => window.gameTest.stepFrames(Array(10).fill(0.05)));
+    const a = await page.evaluate(() => window.gameTest.hero3());
+    assert.equal(a.ready, false, 'the 3D files are held back');
+    assert.equal(a.boxShown, false, 'the box hero is not drawn while the 3D hero loads');
+    release();
+    await page.waitForFunction(() => window.gameTest.hero3().ready, null, { timeout: 120000 });
+    await page.evaluate(() => window.gameTest.stepFrames(Array(5).fill(0.05)));
+    assert.equal((await page.evaluate(() => window.gameTest.hero3())).boxShown, false, 'and not after it is ready');
+  }, { device: PC, saves, routes: page => page.route(/\/models\/heroes\//, async route => { await held; route.continue(); }) });
+  await withGame(async page => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.hero3().on, null, { timeout: 120000 });
+    await page.waitForFunction(() => { window.gameTest.stepFrames([0.05]); return window.gameTest.hero3().boxShown; }, null, { timeout: 60000, polling: 200 });
+    assert.equal((await page.evaluate(() => window.gameTest.hero3())).ready, false, 'the box hero is back when the 3D files cannot load');
+  }, { device: PC, saves, routes: page => page.route(/\/models\/heroes\//, route => route.abort()) });
+});
+
 // ---- Quest dungeons (0.6.163, EPIC-8: SPEC-085 the Quests tab, SPEC-086 the dungeons, SPEC-087 the puzzle engine, SPEC-090 parent controls) ----
 const dunWaitIn = page => page.waitForFunction(() => window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 30000 });
 // SPEC-093 (0.6.175): the Underhum look pass. Nothing of it loads when the game opens; going down loads the look's models

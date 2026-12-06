@@ -8,6 +8,13 @@ Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one versio
 - **CLAUDE.md**: every build reads `docs/LESSONS.md` first, and a fix that teaches something adds a line there in the same commit.
 - The game, the website and the app are unchanged (no Play build). **Checked**: fast tests. Nothing to play.
 
+## 0.6.179: No old hero before the 3D hero (Nick's report of 6 Dec 2026)
+- **Why**: Nick: "it show it loading the old hero look and then adds the new heros on top", when the page is opened or refreshed. Since 0.6.161 (SPEC-078) the old box hero was drawn on purpose while the 3D hero's files loaded, and hidden once the 3D hero was ready, so every start showed the old look for a moment and then the new hero in its place.
+- **Fix**: while a hero's 3D files are loading, nothing of the box hero is drawn (`hero3Show`): the hero appears once, in 3D. The same goes for friends who come near. If the 3D files cannot load (no connection), the box hero comes back as before and loading is tried again in 30 seconds.
+- **Built differently** (for the PM): SPEC-078 showed the box hero while the 3D one loaded. Now nothing is shown until the 3D hero is ready. Built directly from Nick's report.
+- **Records**: none new.
+- **Tests**: browser test "0.6.179" (the hero files held back: the box hero is not drawn while loading, nor after; the hero files refused: the box hero comes back). It failed before the fix (the box hero was drawn while loading) and passes now. The SPEC-078 browser test was run again. **Not checked**: played by Nick.
+
 ## 0.6.178: The quest arrow leads where you chose (Nick's reports of 6 Dec 2026)
 - **Why**: Nick tapped Go on the special quest, and the arrow led him to a castle, pointing at its roof. He found nothing to enter ("where is the quest?"). He also said "I can't even see if it's selected" and asked "why is it pointing to the castle flag roof?". The arrow went to the nearest of all goals (taken missions, an errand's or castle board's trading post, and the Go quest's humstone), so a nearby errand castle won over the humstone. A goal with no height of its own stood on the tallest block at its spot, which for anyone inside a castle is the roof.
 - **One goal at a time**: while a quest chosen with Go is on, it is the arrow's only goal, and the arrow reads "Humstone · 45 m away". Show me on an errand, or a trading post chosen on a castle board, takes the arrow back (as Show me already did).
