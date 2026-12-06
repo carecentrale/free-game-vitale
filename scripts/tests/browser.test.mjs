@@ -6002,7 +6002,7 @@ test('EPIC-8: the Quests tab shows today\'s 3, the special quest, errands, dunge
       const D = window.gameTest.dun, out = {};
       out.stones = D.stones().length;
       const html = D.quests();
-      out.parts = ["Today's 3", 'Special quest', 'Errands', 'Dungeons found: 3 of 10', 'Golden glow'].map(t => html.includes(t));
+      out.parts = ["Today's quests", 'Special quest', 'Errands', 'Dungeons found: 3 of 10', 'Golden glow'].map(t => html.includes(t));
       out.noTeam = !html.includes('Team dungeon');   // not a shared world
       out.rows = (html.match(/data-qgo=/g) || []).length;
       const key = (html.match(/data-qshuf="([^"]+)"/) || [])[1];
@@ -6165,7 +6165,7 @@ test('EPIC-8: defeat loses the unsealed dungeon bag; sealing at a rest stone kee
       const D = window.gameTest.dun; D.closeCard();
       D.parent({ dungeons_on: false });
       const html = D.quests();
-      return { resting: html.includes('Dungeons are resting for now.'), noToday: !html.includes("Today's 3"), errands: html.includes('Errands') };
+      return { resting: html.includes('Dungeons are resting for now.'), noToday: !html.includes("Today's quests"), errands: html.includes('Errands') };
     });
     assert.deepEqual(f, { resting: true, noToday: true, errands: true });
     assert.deepEqual(errors, []);
@@ -6253,7 +6253,7 @@ test('0.6.177: turning beside a wall below, the camera does not jump back and fo
 
 // 0.6.178 (Nick's report of 6 Dec 2026: Go on the special quest led him to an errand's castle, and "I can't even see if it's
 // selected"): a quest chosen with Go is the arrow's only goal, its row says Following, and the arrow says Humstone.
-test('0.6.178: Go makes the arrow lead only to the quest\'s humstone; the row shows Following; Show me on an errand takes the arrow back', { skip, timeout: 180000 }, () =>
+test('0.6.178: Go makes the arrow lead only to the quest\'s humstone; the row shows Following with Stop (0.6.180); Show me on an errand takes the arrow back', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
     await page.waitForFunction(() => window.gameTest.dun.planned(), null, { timeout: 60000 });   // the humstones' plan, a little each frame
@@ -6272,7 +6272,11 @@ test('0.6.178: Go makes the arrow lead only to the quest\'s humstone; the row sh
       const html1 = D.quests();
       out.follow = (html1.match(/class="qrow qfollow"/g) || []).length;
       out.followRow = html1.includes(`qfollow"><div class="qn"><b>`) && /Following/.test(html1);
-      out.followKey = new RegExp(`qfollow[\\s\\S]*?data-qgo="${out.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(html1);
+      out.stops = (html1.match(/data-qstop=/g) || []).length;   // 0.6.180: the followed row has Stop, not Go
+      out.goGone = !html1.includes(`data-qgo="${out.key}"`);
+      out.followKey = out.stops === 1 && out.goGone && /qfollow[\s\S]*?data-qstop=/.test(html1);
+      out.stopped = D.click('[data-qstop]'); out.afterStop = M.targets().length; out.stopHtml = (D.quests().match(/qfollow|data-qstop/g) || []).length;
+      D.click(`[data-qgo="${out.key}"]`);
       out.showMe = D.click('[data-qshow]');
       out.back = M.targets().length;
       out.followAfter = (D.quests().match(/qfollow/g) || []).length;
@@ -6288,8 +6292,35 @@ test('0.6.178: Go makes the arrow lead only to the quest\'s humstone; the row sh
     assert.equal(r.what, 'Humstone', JSON.stringify(r));
     assert.equal(r.follow, 1, 'one row shows Following');
     assert.ok(r.followRow && r.followKey, 'the chosen row: ' + JSON.stringify(r));
+    assert.ok(r.stopped && r.stopHtml === 0 && r.afterStop === r.before, 'Stop turns the quest\'s arrow off and the errand\'s comes back: ' + JSON.stringify(r));
     assert.ok(r.showMe && r.back >= 1 && r.followAfter === 0, 'Show me takes the arrow back: ' + JSON.stringify(r));
     assert.equal(r.floor, r.floorY, 'a castle goal stands on the castle\'s floor: ' + JSON.stringify(r));
     assert.ok(r.roof > r.floor + 3, 'the roof is well above it: ' + JSON.stringify(r));
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
+
+// 0.6.180 (Nick's report of 6 Dec 2026: the Leaderboards "menu is not consistent with others, no x ... and you can't click
+// away to close"): an X in the corner, a tap outside the box closes it; on the Quests tab, Today's quests, and Stop (not Go)
+// on the quest being followed (in the 0.6.178 test)
+test('0.6.180: Leaderboards closes with an X or a tap outside it, like the other menus; the Quests tab says Today\'s quests', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const D = window.gameTest.dun, out = {};
+      D.set({ lb_on: 1 });
+      const html = D.quests();
+      out.today = html.includes("Today's quests") && !html.includes("Today's 3");
+      out.opened = D.click('[data-qboard]');
+      const P = () => document.getElementById('tradePanel');
+      out.x = !!(P() && P().querySelector('.qx')); out.back = !!(P() && P().querySelector('.qnot'));
+      P().querySelector('.qx').click(); out.closedByX = !P();
+      D.quests(); D.click('[data-qboard]');
+      out.reopened = !!P();
+      P().querySelector('.qbox').click(); out.staysOnBoxTap = !!P();
+      P().click(); out.closedOutside = !P();
+      return out;
+    });
+    assert.deepEqual(r, { today: true, opened: true, x: true, back: false, closedByX: true, reopened: true, staysOnBoxTap: true, closedOutside: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+

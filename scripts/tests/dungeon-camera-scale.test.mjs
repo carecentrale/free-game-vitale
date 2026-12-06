@@ -50,3 +50,18 @@ test('balance stones sit on the other pan: never on the number to match and neve
   assert.match(game, /const at = dunScaleSpot\(k\+\+\);/, 'the scale uses the spots');
   assert.match(game, /L2\.position\.set\(DUN_SCALE_NUM\.x,/, 'the number is where the spots expect it');
 });
+
+// 0.6.180 (Nick's report of 6 Dec 2026, a picture of a tiles room): the rule sign hung over the way in, in front of the camera,
+// and the coloured tiles were hidden under the Underhum's floor stones (only their edges showed). The sign now hangs above the
+// far door like the other signs, and everything lying on the floor is drawn on top of the stones.
+test('0.6.180: the tiles room\'s rule hangs above the far door; tiles, plates, switches and boards lie on top of the floor stones', () => {
+  assert.match(game, /const DUN_ON_FLOOR = 0\.12;/);
+  const props = cut('function dunBuildProps() {', '\n}\n');
+  assert.match(props, /const l = dunLabel\(p\.rule\.text, 3\.6, 0\.8\); dunPut\(l, 6, rm\.z1 - 0\.02, 3\.05 \+ 0\.4\)/, 'above the far door');
+  assert.doesNotMatch(props, /rm\.z0 \+ 0\.6, 2\.4/, 'not over the way in');
+  for (const t of ['tilefloor', 'statplate', 'switch', 'tplate', 'runeboard', 'stairs', 'vault']) {
+    const line = props.split('\n').find(l => l.includes(`pr.t === '${t}'`)) || '';
+    assert.match(line, /DUN_ON_FLOOR\)/, t + ' on top of the floor stones');
+    assert.doesNotMatch(line, /pr\.z( \+ z)?, 0\.0[0-9]\)/, t + ' not at the old height');
+  }
+});

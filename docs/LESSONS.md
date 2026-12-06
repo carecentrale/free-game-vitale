@@ -30,6 +30,8 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - New buttons never cover other buttons: measure the gap on screen, and give rows room to grow when their words get longer (0.6.69, 0.6.100, 0.6.176).
 - Build actions for taps first: a touch screen has no right-click (0.6.62).
 - Tap targets that move (monsters) need a generous hit area; a tap should carry the thing itself, not its number in a list that can shrink (0.6.171).
+- A panel that must stay on screen during play (the dungeon hearts) is a small strip that opens on a tap, on every screen size, placed next to the other status lists, never in the middle of the view (0.6.180).
+- Every menu closes the same way: an X in the corner and a tap outside the box (0.6.180).
 
 ## Things drawn on top of each other
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).
@@ -39,6 +41,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Two surfaces in the same place fight and flicker: cut the far-view copy wherever the real one is drawn, for every material (0.6.86).
 - Things placed by the seed (trees) must keep clear of things built later in the same place (stairs, masts, moorings) (0.6.149).
 - Branches, leaves and decorations stay inside the shape they belong to (0.6.143).
+- Anything lying on a floor (tiles, plates, switches, boards) is drawn above the floor's own models, which stand a little above the walking level (`DUN_ON_FLOOR`); check it in a picture with the real models loaded (0.6.180).
 
 ## Colours and readability
 - Every word on a button or panel passes the 4.5 to 1 contrast line; new panels use the warm panel colours, and any leftover white-on-white is caught by the safety rule (0.6.155).

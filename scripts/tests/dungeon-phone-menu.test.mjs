@@ -20,12 +20,13 @@ function page(width, height, phone) {
   const el = id => ({ id, style: {}, innerHTML: '', classes: new Set(), handlers: {},
     classList: { toggle(c, on) { on ? this.o.classes.add(c) : this.o.classes.delete(c); } },
     addEventListener(k, f) { this.handlers[k] = f; },
-    getBoundingClientRect: () => id === 'topbar' ? { left: width - 100, width: 92 } : { left: 0, width: 0 } });
+    getBoundingClientRect: () => id === 'topbar' ? { left: width - 100, width: 92 } : id === 'recent' && !phone ? { right: width - 10, bottom: 200, height: 90 } : { left: 0, width: 0, height: 0 } });
   const topbar = el('topbar'); topbar.classList.o = topbar;
+  const recent = el('recent'); recent.classList.o = recent;
   const document = {
     body: { classList: { toggle() {} }, appendChild: e => made.push(e) },
     createElement: () => { const e = el(); e.classList.o = e; return e; },
-    getElementById: id => id === 'topbar' ? topbar : null,
+    getElementById: id => id === 'topbar' ? topbar : id === 'recent' ? recent : null,
   };
   const goal = 'Give the door the right thing';
   const ctx = vm.createContext({
@@ -41,19 +42,21 @@ function page(width, height, phone) {
 }
 const tap = (P, what) => P.hud.handlers.click({ target: { closest: () => ({ dataset: { dh: what } }) } });
 
-test('on a phone the dungeon menu is a small strip: hearts and the goal on one line, the full menu closed', () => {
+test('on a phone the dungeon menu is a small strip: only the hearts (0.6.180), the full menu closed', () => {
   const P = page(412, 915, true); P.show(true); P.draw();
   assert.ok(P.hud.classes.has('compact'));
   assert.ok(!P.hud.classes.has('open'));
   assert.match(P.hud.innerHTML, /class="dhTop" data-dh="more"/);
-  assert.match(P.hud.innerHTML, new RegExp('<span class="dhGoal">' + P.goal + '</span>'));
+  assert.doesNotMatch(P.hud.innerHTML.split('<div class="dhFull">')[0], /dhGoal|Give the door/, 'the strip shows only the hearts');
+  assert.match(P.hud.innerHTML.split('<div class="dhFull">')[1], new RegExp(P.goal), 'the goal is in the full menu');
   assert.match(P.hud.innerHTML, /data-dh="leave"/, 'the buttons are still there, inside the full menu');
 });
 
-test('the strip stays left of the buttons at the top right', () => {
+test('on a phone the strip stays left of the buttons at the top right', () => {
   const P = page(412, 915, true); P.show(true); P.draw();
-  // the top bar starts at 312 px: the strip ends 8 px before it
-  assert.equal(P.hud.style.right, (412 - 312 + 8) + 'px');
+  // the top bar starts at 312 px: the strip (from 8 px) may reach 8 px before it
+  assert.equal(P.hud.style.maxWidth, (312 - 8 - 8) + 'px');
+  assert.equal(P.hud.style.right, '');
 });
 
 test('a tap on the strip opens the full menu and a second tap closes it; a new trip down starts closed', () => {
@@ -64,16 +67,17 @@ test('a tap on the strip opens the full menu and a second tap closes it; a new t
   tap(P, 'more'); P.show(true); P.draw(); assert.ok(!P.hud.classes.has('open'));
 });
 
-test('a narrow computer window gets the strip too; a tablet or a computer keeps the full menu as before', () => {
-  const N = page(500, 800, false); N.show(true); N.draw(); assert.ok(N.hud.classes.has('compact'));
+test('0.6.180: a computer gets the strip too, under the Recent list on the right (Nick: "can it be under recent")', () => {
   const W = page(1280, 800, false); W.show(true); W.draw();
-  assert.ok(!W.hud.classes.has('compact'));
-  assert.equal(W.hud.style.right, '');
+  assert.ok(W.hud.classes.has('compact') && W.hud.classes.has('side'));
+  assert.equal(W.hud.style.top, '208px', '8 px under Recent');
+  assert.equal(W.hud.style.right, '10px', 'lined up with Recent');
+  assert.equal(W.hud.style.left, 'auto');
 });
 
 test('the page styles hide the full menu in the strip until it is opened, and the strip leaves the middle of the screen', () => {
   assert.match(game, /#dunHud\.compact\{left:8px;top:6px;transform:none/);
   assert.match(game, /#dunHud\.compact \.dhFull\{display:none\}/);
   assert.match(game, /#dunHud\.compact\.open \.dhFull\{display:block/);
-  assert.match(game, /#dunHud \.dhTop\{display:none\}/, 'computers and tablets do not see the strip');
+  assert.match(game, /const dunHudCompact = \(\) => true;/, 'every screen gets the strip (0.6.180)');
 });
