@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.173 (3D)</title>
+<title>Adventurers of Drenerics v0.6.174 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5745,6 +5745,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.174', title: 'Calmer mouse', items: [
+    'On a computer, turning the camera with the mouse is slower and steadier. Phones and tablets feel the same as before.',
+  ] },
   { v: '0.6.173', title: 'Arrow lock count and signs', items: [
     'When a dungeon run carries on after the game was closed, the game notes it with your other play records.',
     'The arrow lock shows how many arrows you have put in (like 2 of 3).',
@@ -8209,8 +8212,9 @@ canvas.addEventListener('pointermove', e => {
   if (press && press.id === e.pointerId && touches.size === 1) {
     if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { press.moved = true; digging = null; fight = null; }
     if (press.moved) {
-      camYaw -= (e.clientX - press.lastX) * 0.01;
-      camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, camPitch - (e.clientY - press.lastY) * 0.008));   // drag up looks up (0.6.76)
+      const turn = dragTurn(e.pointerType, innerHeight);
+      camYaw -= (e.clientX - press.lastX) * turn;
+      camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, camPitch - (e.clientY - press.lastY) * turn * 0.8));   // drag up looks up (0.6.76)
     }
     press.lastX = e.clientX;
     press.lastY = e.clientY;
@@ -8243,6 +8247,10 @@ function blockFromQuickBar() {
   return qb.find(isBlock) || null;
 }
 
+// How far the camera turns for each pixel of a drag (0.6.174, Nick: "the mouse sensitivity is a bit too fast on PC").
+// A mouse uses the three.js camera controls' standard: a drag the height of the screen is one full turn (2 pi / screen
+// height; about 0.33 degrees a pixel on a 1080-pixel screen, before: 0.57). Fingers keep 0.01 a pixel, as before.
+function dragTurn(kind, height) { return kind === 'mouse' ? 2 * Math.PI / Math.max(400, height || 0) : 0.01; }
 let pendingDun = null;   // a tap on something below in the Underhum (0.6.163)
 canvas.addEventListener('pointerdown', e => {
   if (dunInside()) {   // below, a tap on a room thing plays the room; anything else is handled as up in the world (0.6.172)
@@ -14282,7 +14290,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.173';
+const VERSION = '0.6.174';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -2,6 +2,10 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.174: Calmer mouse (Nick's report of 5 Dec 2026: "the mouse sensitivity is a bit too fast on PC")
+- **What**: a mouse drag now turns the camera by the three.js camera controls' standard (OrbitControls at its default speed): a drag the height of the screen is one full turn (2 pi / screen height a pixel; about 0.33 degrees a pixel on a 1080-pixel screen, before 0.57; never faster than on a 400-pixel screen). Looking up and down turns at 0.8 of that, as before. Fingers and pens keep 0.01 a pixel (`dragTurn`).
+- **Tests**: `scripts/tests/mouse-turn.test.mjs`. **Not checked**: played by Nick.
+
 ## 0.6.173: Arrow lock count, signs above doors, and a record for a resumed run (Nick's feedback of 5 Dec 2026)
 - **Record**: `run_resumed` (the dungeon and the floor), sent when a run kept with the saved game carries on after the game is opened again; waits for the owner's `dun_records` like the other dungeon records. Listed in `docs/EVENTS.md` under "Gameplay records" (no change to the privacy page: same kind of information, same place).
 - **Arrow lock count** (Nick: "needs a small numeric indicator that a direction was taken"): a small "1 of 3" above the arrow buttons, counting the arrows put in (back to 0 after a wrong one).
