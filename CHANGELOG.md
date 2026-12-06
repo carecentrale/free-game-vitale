@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.173: Arrow lock count, signs above doors, and a record for a resumed run (Nick's feedback of 5 Dec 2026)
+- **Record**: `run_resumed` (the dungeon and the floor), sent when a run kept with the saved game carries on after the game is opened again; waits for the owner's `dun_records` like the other dungeon records. Listed in `docs/EVENTS.md` under "Gameplay records" (no change to the privacy page: same kind of information, same place).
+- **Arrow lock count** (Nick: "needs a small numeric indicator that a direction was taken"): a small "1 of 3" above the arrow buttons, counting the arrows put in (back to 0 after a wrong one).
+- **Signs above the door** (Nick: "covers the door"): the riddle board, the arrow sign and the plaques on a room's far wall now hang just above the door (which is 3 blocks high), not in front of it.
+- **Tests**: `events.test.mjs`, `dungeons.test.mjs`; a picture in the test browser showed "1 of 3". **Not checked**: played by Nick.
+
 ## 0.6.172: The same hero in the dungeons (Nick's feedback of 5 Dec 2026)
 - **Why**: Nick: "in the dungeon the character should be able to do everything they normally do so there isn't uniqueness, reusability and scale"; Nick chose "all but digging and building".
 - **One way to fight**: the monsters below (wrong notes and rattlers) are now kinds of the game's own monsters (`ENEMY_KINDS` `note` and `rattler`, `below: true`, never met up in the world). Held swords, swords on hand buttons, Fireball (homing), life bars and the damage rules are the world's own (`updateFight`, `updateFireballs`, `updateLifeBars`, `hurtEnemy`, `defeatEnemy`). Fireballs, sparks, bodies and life bars go into the place the hero is in (`playRoot`). The 0.6.171 dungeon-only tap fighting and free fireballs are gone (spells below now cost what they cost above). The world's monsters wait above while the hero is below and come back after. Digging and building do nothing below (the dungeon's walls are not part of the world).
@@ -12,7 +18,7 @@ Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one versio
 - **Quieter humstone card** (Nick: "a very very busy menu"): the setting (with a line for the one chosen), one Enter button, Not now. Dunna's welcome shows only on the first visit; the level line is gone; tries show only when 5 or fewer are left; starting at a rest stone is behind "Dive deeper...".
 - **Balance scale** (Nick: "I can't even see the number"): the scale stood inside its stand; it now stands on top, with a bigger number above the left pan.
 - **Camera below** (Nick's screenshots: zoomed out above the rooms; a dark screen on a new floor): since 0.6.169 the camera could stay out behind the dungeon's walls. Below, it now always comes in, stays under the top of the walls and within 4 blocks, and a new floor starts a few steps in from the back wall so the hero shows.
-- **Records**: no new kind. A record for a resumed run (`run_resumed`) waits for Nick's yes.
+- **Records**: no new kind (a record for a resumed run, `run_resumed`, came in 0.6.173 after Nick's yes).
 - **Tests**: browser tests "0.6.172: below, a sword hits a monster..." and "0.6.172: a dungeon run is kept..." (closed and opened again: same floor, room solved, same place, hearts and tries; the chosen quest kept); `dungeons.test.mjs` and `quest-arrow.test.mjs` 0.6.172 lines. A picture in the test browser showed the hero on a new floor. **Not checked**: played by Nick.
 
 ## 0.6.171: Steady camera, visible statues, fighting below and no purple screen (Nick's reports of 5 Dec 2026)

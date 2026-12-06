@@ -366,3 +366,14 @@ test('0.6.172: the humstone card is quieter: setting, one Enter, Not now; diving
   assert.match(game, /L2\.position\.set\(-1\.2, 1\.25, -0\.08\)/);
   assert.match(game, /for \(let k = 0; k < 3 && !hitsBlocks\(px, py, pz \+ 1\); k\+\+\) pz \+= 1;/);
 });
+
+test('0.6.173: a resumed run is recorded (Nick\'s yes), in game words only', () => {
+  assert.match(game, /dunLog\('run_resumed', r\.id \+ ' ' \+ r\.floor\);/);
+  assert.ok(events.includes('`run_resumed`'));
+});
+test('0.6.173: the arrow lock shows how many arrows are in ("2 of 3"); signs on the far wall hang above the door, not over it', () => {
+  assert.match(game, /const dunArrowCount = rm => \(\(rm\.st && rm\.st\.i\) \|\| 0\) \+ ' of ' \+ rm\.p\.ans\.length;/);
+  assert.match(game, /rm\.padCount = cnt;/);
+  assert.match(game, /dunLabel\(dunWrap\(p\.clue, 22\), 3\.6, 1\.3\); dunPut\(l, pr\.x, pr\.z - 0\.02, 3\.7\);/);
+  assert.match(game, /dunPut\(l, pr\.x, pr\.z - 0\.02, 3\.6\); l\.rotation\.y = Math\.PI; if \(p\.mirror\)/);
+});
