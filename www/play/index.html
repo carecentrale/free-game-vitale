@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.176 (3D)</title>
+<title>Adventurers of Drenerics v0.6.177 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5991,6 +5991,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.177', title: 'A steady camera in the dungeons', items: [
+    'In the dungeons, the camera no longer shakes when you turn beside a wall.',
+    'On the balance scale, the stones you put on now sit on the other pan, so they no longer cover the number to match.',
+  ] },
   { v: '0.6.176', title: 'A smaller dungeon menu on phones', items: [
     'On a phone, the dungeon menu is now a small strip in the top corner with your hearts and the room\'s goal, so you can see your hero and the room.',
     'Tap the strip to open the full menu with Bag, Undo, Reset room and Walk out. Tap it again to close it. When a hint is ready, the little arrow glows.',
@@ -10692,7 +10696,7 @@ function followStep(cam, goalBefore, goal, dt) {
   const lag = (goal - goalBefore) / (CAM_RATE * dt);
   return goal - lag + (cam - goalBefore + lag) * Math.exp(-CAM_RATE * dt);
 }
-const camGoal = new THREE.Vector3(), camGoalBefore = new THREE.Vector3();
+const camGoal = new THREE.Vector3(), camGoalBefore = new THREE.Vector3(), camFollow = new THREE.Vector3();
 let camGoalSet = false;
 const EYE = 1.5;   // eye height above the feet, for the view through the character's eyes
 // The view from behind: the camera's spot for the given yaw and look angle, before walls are allowed for
@@ -10710,7 +10714,16 @@ function camClear(x, y, z) {
 // The block reader is used, so no new data is needed (0.6.76).
 function camRoom(hx, hy, hz, dx, dy, dz, want) {
   let ok = 0;
-  for (let t = 0.1; t <= want; t += 0.1) { if (!camClear(hx + dx * t, hy + dy * t, hz + dz * t)) return Math.max(0.15, ok - 0.15); ok = t; }
+  for (let t = 0.1; t <= want; t += 0.1) {
+    if (!camClear(hx + dx * t, hy + dy * t, hz + dz * t)) {
+      // 0.6.177: find the wall to about 1 cm between the last clear step and this one, so the distance changes smoothly
+      // as the camera turns, not in jumps of 0.1 block
+      let lo = ok, hi = t;
+      for (let k = 0; k < 4; k++) { const m = (lo + hi) / 2; if (camClear(hx + dx * m, hy + dy * m, hz + dz * m)) lo = m; else hi = m; }
+      return Math.max(0.15, lo - 0.15);
+    }
+    ok = t;
+  }
   return want;
 }
 const camHead = new THREE.Vector3(), camDir = new THREE.Vector3();
@@ -10770,9 +10783,13 @@ function placeCamera(dt, snap = false) {
     const ox = camGoal.x - px, oz = camGoal.z - pz, flat = Math.hypot(ox, oz), k = flat > 4 ? 4 / flat : 1;
     camGoal.set(px + ox * k, Math.min(camGoal.y, py + 2.4), pz + oz * k);
   }
-  if (!camGoalSet || snap) { camGoalBefore.copy(camGoal); cp.copy(camGoal); camGoalSet = true; }
-  else cp.set(followStep(cp.x, camGoalBefore.x, camGoal.x, dt), followStep(cp.y, camGoalBefore.y, camGoal.y, dt), followStep(cp.z, camGoalBefore.z, camGoal.z, dt));
+  // 0.6.177 (Nick's report of 6 Dec 2026, the screen shaking below on PC): the smooth follow runs on its own spot (camFollow),
+  // never on the camera after a wall pulled it in. Before, the next frame followed on from the pulled-in camera, slid back
+  // out past the wall, was pulled in again, and so on: 1.25 and 1.35 blocks from the head, every other frame, while turning.
+  if (!camGoalSet || snap) { camGoalBefore.copy(camGoal); camFollow.copy(camGoal); camGoalSet = true; }
+  else camFollow.set(followStep(camFollow.x, camGoalBefore.x, camGoal.x, dt), followStep(camFollow.y, camGoalBefore.y, camGoal.y, dt), followStep(camFollow.z, camGoalBefore.z, camGoal.z, dt));
   camGoalBefore.copy(camGoal);
+  cp.copy(camFollow);
   // A wall or roof in the way: the camera comes in along the line to the head and stops just before the first block
   camHead.set(px, py + 1.2, pz);
   camDir.copy(cp).sub(camHead);
@@ -14545,7 +14562,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.176';
+const VERSION = '0.6.177';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20049,6 +20066,12 @@ const dunWX = x => DUN_X0 + x + 0.5, dunWZ = z => DUN_Z0 + z + 0.5, dunWY = (up 
 const DUN_PZCOL = { red: 0xd63a2f, blue: 0x3b6fd8, green: 0x3aa83a, yellow: 0xf2c230, purple: 0x8e5bd6, circle: 0x3b6fd8, triangle: 0xd63a2f, square: 0x3aa83a, star: 0xf2c230 };
 // How many arrows of the lock are in so far, above its pad (0.6.173, Nick: "needs a small numeric indicator"): "2 of 3"
 const dunArrowCount = rm => ((rm.st && rm.st.i) || 0) + ' of ' + rm.p.ans.length;
+// ---- Balance stones on the pan (0.6.177, Nick's report of 6 Dec 2026: "the balance is showing the numbers on top of the others") ----
+// Where the k-th stone put on the scale sits, from the scale's middle: on the pan across from the number to match (before,
+// they sat on the number's own side and covered it), three to a row, one row above the other. The number is at x -1.2.
+const DUN_SCALE_NUM = { x: -1.2, w: 1.3 }, DUN_STONE = 0.45;
+const dunScaleSpot = k => ({ x: 1.2 + ((k % 3) - 1) * 0.5, up: Math.floor(k / 3) * 0.5 });
+// ---- end of balance stones on the pan ----
 function dunTap(mesh, info) { mesh.userData.dun = info; dunTaps.push(mesh); return mesh; }
 function dunPut(o, x, z, up = 0) { o.position.set(dunWX(x), dunWY(up), dunWZ(z)); dunGroup.add(o); return o; }
 function dunBox(w, h, d, c, emis = 0) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c, emissive: emis || 0, emissiveIntensity: emis ? 0.7 : 0 })); }
@@ -20099,8 +20122,8 @@ function dunBuildProps() {
     if (pr.t === 'tplate') { const m = dunLabel(String(p.vals[pr.i]), 1, 1, '#d9b45a', '#2b2238'); m.rotation.x = -Math.PI / 2; dunPut(m, pr.x, pr.z, 0.05); (rm.tp = rm.tp || [])[pr.i] = m; }
     if (pr.t === 'plaque') { const words = pr.words || p.words, l = dunLabel(words, 3.6, 0.35 * words.length + 0.3); dunPut(l, pr.x, pr.z - 0.02, 3.05 + (0.35 * words.length + 0.3) / 2); l.rotation.y = Math.PI; dunTap(l, { t: 'read', text: words.join(' ') }); }
     if (pr.t === 'lever') { const g = new THREE.Group(); const base = dunBox(0.5, 0.3, 0.3, 0x55575e); g.add(base); const h = dunBox(0.12, 0.8, 0.12, DUN_PZCOL[pr.col]); h.position.y = 0.45; h.rotation.x = -0.5; h.name = 'h'; g.add(h); const cog = dunKitOn && dunKitOn.look === 'halls' && dunKitModel('cog'); if (cog) { cog.position.set(0, 0.55, 0.32); g.add(cog); } dunPut(g, pr.x, pr.z, 0.15); dunTap(g, { t: 'lever', i: pr.i, rm }); (rm.levers = rm.levers || [])[pr.i] = g; }
-    if (pr.t === 'scale') { const g = new THREE.Group(); g.add(dunBox(0.15, 1.4, 0.15, 0x8a6a3a)); const beam = dunBox(2.6, 0.1, 0.12, 0xb8862b); beam.position.y = 0.75; beam.name = 'beam'; g.add(beam); const L2 = dunLabel(p.left.join(' + '), 1.3, 0.65, '#ffe9a8', '#2b2238'); L2.position.set(-1.2, 1.25, -0.08); L2.rotation.y = Math.PI; g.add(L2); dunPut(g, pr.x, pr.z, 1.0); rm.scaleG = g; }   // on top of its stand, the number above the left pan (0.6.172: it was inside the stand)
-    if (pr.t === 'weight') { const m = dunLabel(String(p.shelf[pr.i]), 0.45, 0.45, '#5a5f6a', '#ffffff'); m.rotation.y = Math.PI; dunPut(m, pr.x, pr.z, 0.9); dunTap(m, { t: 'weight', i: pr.i, rm }); (rm.wts = rm.wts || [])[pr.i] = { m, home: m.position.clone() }; }
+    if (pr.t === 'scale') { const g = new THREE.Group(); g.add(dunBox(0.15, 1.4, 0.15, 0x8a6a3a)); const beam = dunBox(2.6, 0.1, 0.12, 0xb8862b); beam.position.y = 0.75; beam.name = 'beam'; g.add(beam); const L2 = dunLabel(p.left.join(' + '), DUN_SCALE_NUM.w, 0.65, '#ffe9a8', '#2b2238'); L2.position.set(DUN_SCALE_NUM.x, 1.25, -0.08); L2.rotation.y = Math.PI; g.add(L2); dunPut(g, pr.x, pr.z, 1.0); rm.scaleG = g; }   // on top of its stand, the number above the left pan (0.6.172: it was inside the stand)
+    if (pr.t === 'weight') { const m = dunLabel(String(p.shelf[pr.i]), DUN_STONE, DUN_STONE, '#5a5f6a', '#ffffff'); m.rotation.y = Math.PI; dunPut(m, pr.x, pr.z, 0.9); dunTap(m, { t: 'weight', i: pr.i, rm }); (rm.wts = rm.wts || [])[pr.i] = { m, home: m.position.clone() }; }
     if (pr.t === 'runeboard') { const g = new THREE.Group(); const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.08, 32), new THREE.MeshLambertMaterial({ color: 0x9a8f80 })); g.add(disc); rm.sockets = []; p.ring.forEach((sym, i) => { const a = i / p.N * Math.PI * 2, bl = p.blanks.indexOf(i), m = dunLabel(bl >= 0 ? '?' : dunRuneChar(sym), 0.6, 0.6, bl >= 0 ? '#2b2238' : '#f6e3c6', bl >= 0 ? '#ffe9a8' : '#' + DUN_PZCOL[sym].toString(16).padStart(6, '0')); m.rotation.x = -Math.PI / 2; m.position.set(Math.cos(a) * 1.9, 0.06, Math.sin(a) * 1.9); if (bl >= 0) { dunTap(m, { t: 'rune', s: bl, rm }); rm.sockets[bl] = m; } g.add(m); }); dunPut(g, pr.x, pr.z, 0.02); }
     if (pr.t === 'tilefloor') { rm.tileMeshes = []; p.tiles.forEach((row, z) => row.forEach((v, x) => { const m = dunLabel(typeof v === 'number' ? String(v) : '', 0.94, 0.94, typeof v === 'number' ? '#e8dcc0' : '#' + DUN_PZCOL[v].toString(16).padStart(6, '0'), '#2b2238'); m.rotation.x = -Math.PI / 2; dunPut(m, pr.x + x, pr.z + z, 0.02); rm.tileMeshes.push(m); })); const l = dunLabel(p.rule.text, 3.6, 0.8); dunPut(l, 6, rm.z0 + 0.6, 2.4); l.rotation.y = Math.PI; rm.tx0 = pr.x; rm.tz0 = pr.z; }
     if (pr.t === 'beam') { rm.beamG = new THREE.Group(); dunGroup.add(rm.beamG); const src = dunBox(0.4, 0.4, 0.4, 0xfff0a0, 0xffe060); dunPut(src, 1 + p.src[0] + 0.6, rm.z0 + 1 + p.src[1], 1.0); }
@@ -20144,7 +20167,7 @@ function dunDrawRoom(rm) {
   if (rm.kind === 'scale' && rm.scaleG) {
     const on = p.shelf.reduce((a, w, i) => a + (st.on[i] ? w : 0), 0), tilt = on === p.target ? 0 : on < p.target ? 0.18 : -0.18;
     rm.scaleG.getObjectByName('beam').rotation.z = -tilt;
-    let k = 0; rm.wts.forEach((w, i) => { if (st.on[i]) { w.m.position.set(rm.scaleG.position.x - 1.2 + (k++) * 0.5, dunWY(2.05), rm.scaleG.position.z - 0.1); } else w.m.position.copy(w.home); });
+    let k = 0; rm.wts.forEach((w, i) => { if (st.on[i]) { const at = dunScaleSpot(k++); w.m.position.set(rm.scaleG.position.x + at.x, dunWY(2.05 + at.up), rm.scaleG.position.z - 0.1); } else w.m.position.copy(w.home); });
     // the right pan is on the hero's left as they face the scale: the left pan shows the number to match
   }
   if (rm.kind === 'runes' && rm.sockets) rm.sockets.forEach((m, i) => { const s = st.put[i], key = String(s); if (m.userData.v === key) return; m.userData.v = key; const sym = PZ_RUNES[s], nm = dunLabel(s < 0 ? '?' : dunRuneChar(sym), 0.6, 0.6, s < 0 ? '#2b2238' : '#f6e3c6', s < 0 ? '#ffe9a8' : '#' + DUN_PZCOL[sym].toString(16).padStart(6, '0')); m.material.map.dispose(); m.material.map = nm.material.map; m.material.needsUpdate = true; });

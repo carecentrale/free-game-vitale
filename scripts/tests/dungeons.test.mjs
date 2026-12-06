@@ -363,7 +363,8 @@ test('0.6.172: the humstone card is quieter: setting, one Enter, Not now; diving
   const card = game.slice(game.indexOf('function renderHumstone()'), game.indexOf('// ---- Going down and coming back up ----'));
   assert.match(card, /DUN_TEXT\.more/); assert.match(card, /P\.more \?/);
   assert.doesNotMatch(card, /DUN_TEXT\.delving/, 'no level line on the card');
-  assert.match(game, /L2\.position\.set\(-1\.2, 1\.25, -0\.08\)/);
+  assert.match(game, /L2\.position\.set\(DUN_SCALE_NUM\.x, 1\.25, -0\.08\)/);   // 0.6.177: the place is one number, shared with the stones
+  assert.match(game, /const DUN_SCALE_NUM = \{ x: -1\.2,/);
   assert.match(game, /for \(let k = 0; k < 3 && !hitsBlocks\(px, py, pz \+ 1\); k\+\+\) pz \+= 1;/);
 });
 

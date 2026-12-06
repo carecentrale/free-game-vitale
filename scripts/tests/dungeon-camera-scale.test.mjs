@@ -1,0 +1,52 @@
+// Two dungeon fixes of 0.6.177 (Nick's reports of 6 Dec 2026):
+// 1. "its still vibrating the screen": beside a wall below, the camera went 1.25 and 1.35 blocks from the head every other
+//    frame while turning, because the smooth follow started each frame from the camera a wall had pulled in. The follow now
+//    runs on its own spot (camFollow) and the wall is found to about 1 cm. The browser test "0.6.177: turning beside a wall
+//    below" plays it; here the code is checked.
+// 2. "the balance is showing the numbers on top of the others": the stones put on the scale covered the number to match.
+// Run from the repository root:  node --test scripts/tests/dungeon-camera-scale.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
+const cut = (a, b) => { const i = game.indexOf(a), j = game.indexOf(b, i); assert.ok(i > 0 && j > i, 'mark missing: ' + a); return game.slice(i, j); };
+
+test('the camera follows its own spot: the pulled-in camera is never the start of the next frame\'s follow', () => {
+  const place = cut('function placeCamera(dt, snap = false) {', '\n}\n');
+  assert.match(place, /camFollow\.set\(followStep\(camFollow\.x/);
+  assert.doesNotMatch(place, /cp\.set\(followStep\(cp\./, 'the old follow from the camera itself');
+  assert.match(place, /cp\.copy\(camFollow\);[\s\S]*cp\.copy\(camHead\)\.addScaledVector\(camDir, room\)/, 'the wall pulls in a copy, after the follow');
+});
+
+test('the wall is found to about 1 cm, so the camera comes in smoothly as it turns', () => {
+  const room = cut('function camRoom(', '\n}\n') + '\n}';
+  const wallAt = 1.234;   // a wall straight along x, 1.234 blocks from the head
+  const ctx = vm.createContext({ camClear: x => x < wallAt });
+  vm.runInContext(room, ctx);
+  const r = ctx.camRoom(0, 0, 0, 1, 0, 0, 4);
+  assert.ok(Math.abs(r - (wallAt - 0.15)) < 0.02, 'room ' + r);
+  // moving the wall a little moves the camera a little (before: steps of 0.1)
+  const r2 = vm.runInContext('camClear = x => x < 1.26; camRoom(0, 0, 0, 1, 0, 0, 4)', ctx);
+  assert.ok(r2 > r && r2 - r < 0.05, [r, r2].join(' '));
+});
+
+test('balance stones sit on the other pan: never on the number to match and never on each other, up to six', () => {
+  const ctx = vm.createContext({});
+  vm.runInContext(cut('// ---- Balance stones on the pan (0.6.177', '// ---- end of balance stones on the pan ----') + ';this.A = { dunScaleSpot, DUN_SCALE_NUM, DUN_STONE };', ctx);
+  const { dunScaleSpot, DUN_SCALE_NUM: N, DUN_STONE: S } = ctx.A;
+  for (let n = 1; n <= 6; n++) {
+    const spots = Array.from({ length: n }, (_, k) => dunScaleSpot(k));
+    for (const a of spots) assert.ok(a.x - S / 2 > N.x + N.w / 2 + 0.2, 'a stone on the number: ' + JSON.stringify(a));
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const a = spots[i], b = spots[j];
+      assert.ok(Math.abs(a.x - b.x) >= S || Math.abs(a.up - b.up) >= S, 'two stones overlap: ' + JSON.stringify([a, b]));
+    }
+  }
+  assert.match(game, /const at = dunScaleSpot\(k\+\+\);/, 'the scale uses the spots');
+  assert.match(game, /L2\.position\.set\(DUN_SCALE_NUM\.x,/, 'the number is where the spots expect it');
+});

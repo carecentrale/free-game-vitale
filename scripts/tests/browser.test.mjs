@@ -6198,3 +6198,31 @@ test('EPIC-8 SPEC-088: alone a team humstone waits for a friend; with a friend a
     }
     assert.deepEqual(errors, []);
   }));
+
+// 0.6.177 (Nick's report of 6 Dec 2026: "its still vibrating the screen", on PC): beside a wall below, turning slowly at
+// 144 frames a second (a mouse drag) put the camera 1.25 and 1.35 blocks from the head every other frame (652 jumps of
+// more than 0.08 block in one full turn). Now it moves one way at a time.
+test('0.6.177: turning beside a wall below, the camera does not jump back and forth (no shaking)', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.evaluate(() => { const D = window.gameTest.dun; D.parent({ dungeon_max: 'daring' }); D.start('clinkety', 'gentle'); });
+    await dunWaitIn(page);
+    const r = await page.evaluate(() => {
+      const D = window.gameTest.dun, g = window.gameTest, P = D.plan(), rm = P.rooms[1] || P.rooms[0];
+      D.goTo(1, (rm.z0 + rm.z1) / 2, 0.01, 0);   // one cell from the room's side wall
+      g.stepFrames(Array(30).fill(1 / 144));
+      const d = []; let jumps = 0;
+      for (let i = 0; i < 1440; i++) {
+        g.setYaw(window.gameProbe().camYaw + Math.PI * 2 / 1440); g.stepFrames([1 / 144]);
+        const c = g.camPos(), p = window.gameProbe(), dist = Math.hypot(c[0] - p.px, c[1] - p.py, c[2] - p.pz);
+        if (d.length && Math.abs(dist - d[d.length - 1]) > 0.08) jumps++;
+        d.push(dist);
+      }
+      let rev = 0, sg = 0;
+      for (let i = 1; i < d.length; i++) { const dd = d[i] - d[i - 1]; if (Math.abs(dd) < 0.03) continue; const n = Math.sign(dd); if (sg && n !== sg) rev++; sg = n; }
+      return { jumps, rev, min: Math.min(...d), max: Math.max(...d) };
+    });
+    assert.ok(r.min < 2, 'the wall did pull the camera in: ' + JSON.stringify(r));
+    assert.ok(r.rev <= 4, 'the camera went back and forth: ' + JSON.stringify(r));
+    assert.ok(r.jumps < 60, 'too many jumps: ' + JSON.stringify(r));
+    assert.deepEqual(errors, []);
+  }));
