@@ -1,0 +1,71 @@
+# Lessons from past fixes
+
+Read this before building anything new. Each line is a rule learned from a bug that reached Nick (or nearly did), with the version that fixed it, so the details can be found in `CHANGELOG.md`. Every fix already has an automated test; this list is for the next feature, so the same kind of bug is not built again somewhere else.
+
+**Adding a lesson**: when a fix teaches something a later feature could get wrong, add one line here in the same commit as the fix: the rule first, then the version in brackets. Put it under the area it belongs to (start a new area if none fits). Keep each line short; the story belongs in `CHANGELOG.md`. If a lesson becomes a rule in `CLAUDE.md` or a test that checks every feature, keep the line here and say so.
+
+## Camera
+- A smoothed (eased) position keeps its own value from frame to frame. Anything that pulls the drawn camera in (a wall, a roof, a hull) is applied after the smoothing, on a copy, never written back into it, or the camera jumps in and out every frame (0.6.177).
+- Find walls and obstacles finely (about 1 cm), not in big steps, so the camera moves smoothly as it turns (0.6.177).
+- Two checks that answer the same question ("is something between the camera and the hero?") must use the same steps and the same box, or their answers flip frame to frame and the picture shakes (0.6.171).
+- Ease by elapsed time, not by a fixed share per frame; uneven frame times otherwise shake the picture (0.6.54).
+- Test camera changes on a PC with a mouse as well as on a phone: a mouse turns the camera a little every frame, which shows shaking that a finger hides (0.6.177). Mouse and finger turn speeds are set separately (0.6.174).
+- When the camera is squeezed close to the head, hide the hero (with a gap between hide and show distances so it does not flicker) rather than showing the inside of the face (0.6.168).
+- Every new place (a dungeon, an airship, a castle hall) needs its own camera check: walls, roof height, and a start spot that leaves room behind the hero (0.6.172).
+
+## The quest arrow and goal markers
+- There is one goal arrow. A goal the child chose (Go, Show me) is the arrow's only goal while it is on; never pick "the nearest of all goals" when the child chose one (0.6.178).
+- A goal with no height of its own stands on the floor where the child walks there (a castle's `floorY`), never on the tallest block at its spot, which is often a roof (0.6.178), and never at the child's own height (0.6.166).
+- "In front of the camera" is the goal's direction from the camera, not whether the camera draws that far; far goals are projected in the same direction (0.6.168).
+- An arrow on screen floats above its goal and points down at it; off screen it sits at the nearest edge and points toward the goal's real place (0.6.123, 0.6.166).
+- Whatever the arrow follows must also be marked as chosen where the child chose it (the Quests tab's "Following" frame) (0.6.178).
+
+## Selection and chosen states
+- Anything a child can choose shows that it is chosen, in the warm panels' blue, until something else is chosen (0.6.178: "I can't even see if it's selected").
+- A choice the child made (a quest, a goal) is kept with the saved game, so it survives closing and reopening (0.6.172).
+
+## Phone, tablet and PC layouts
+- Every new panel, menu or button row is checked on a phone held upright (about 360 and 320 px wide), a phone on its side, a tablet and a PC. A panel that is fine on a PC can cover a phone's whole screen (0.6.176).
+- On a phone, show the few things needed all the time and put the rest one tap away (0.6.176).
+- New buttons never cover other buttons: measure the gap on screen, and give rows room to grow when their words get longer (0.6.69, 0.6.100, 0.6.176).
+- Build actions for taps first: a touch screen has no right-click (0.6.62).
+- Tap targets that move (monsters) need a generous hit area; a tap should carry the thing itself, not its number in a list that can shrink (0.6.171).
+
+## Things drawn on top of each other
+- Labels, numbers, stones and signs placed in 3D must never sit on the number or words a child has to read. Lay several things out in rows with their own spots, and test that none overlap each other or the label (0.6.177, 0.6.172).
+- Signs measure their words and shrink or wrap to fit; never guess the size from the letter count (0.6.166).
+- Signs and boards go above doors and openings, never in front of them (0.6.173).
+- Two surfaces in the same place fight and flicker: cut the far-view copy wherever the real one is drawn, for every material (0.6.86).
+- Things placed by the seed (trees) must keep clear of things built later in the same place (stairs, masts, moorings) (0.6.149).
+- Branches, leaves and decorations stay inside the shape they belong to (0.6.143).
+
+## Colours and readability
+- Every word on a button or panel passes the 4.5 to 1 contrast line; new panels use the warm panel colours, and any leftover white-on-white is caught by the safety rule (0.6.155).
+- Distant textures use mipmaps; nearest-pixel only up close (0.6.82).
+
+## Start-up order and saved games
+- Nothing may read a list or setting before the line that makes it. Saved games are read early, so anything they point to (dyes, looks, prices) must wait for start-up to finish (`jarReady`, Startup). `scripts/start-order.mjs` checks this (0.6.142, 0.6.133).
+- Test every new saved field by closing and reopening a game that has it, with each kind of value it can hold (0.6.142).
+- Never set a saved value back to new after it has been loaded (a `var x = new()` lower in the file undid the load) (0.6.172).
+- Errors before start-up need their own safety net, set up first on the page; a logger further down never sees them (0.6.144).
+- Check that newer browser drawing calls exist on older browsers (`roundRect`) before using them, or add a small stand-in (0.6.144).
+
+## Movement, places and collision
+- Anything that moves the hero (a push, a knock-back) must not run after the hero has left that place; check the hero is still where the move was meant for (0.6.171).
+- Collision follows exactly what is drawn: a solid edge at the drawn edge, no invisible walls (0.6.136); a model's face on the cell wall it stands for (0.6.175).
+- Friends, pets and helpers find their floor on everything a hero can stand on (airships, masts), not only on land blocks (0.6.167).
+- Walk every new climb, stair or path with the game's own walking in a test, from bottom to top (0.6.149).
+- A place joined from elsewhere uses that place's own start point, never the spot picked for a new world (0.6.87).
+
+## Hints, words and buttons
+- A hint is the next real step from where the child stands now, in words that do not change with the camera ("toward the arrow", not "left") (0.6.170).
+- A button never leads nowhere: when a child cannot do something yet, say so with a "Not yet" button, not one that asks a grown-up for something impossible (0.6.151).
+- Button words say what happens ("Give 10 wood"), not an item's internal name (0.6.151).
+- Names picked by chance from a short list must not repeat in one world (0.6.151).
+- A lit or chosen tool stays lit after use until the child turns it off (0.6.107).
+
+## Tests and checks
+- Browser tests do run in the cloud workspace (`CHROME_PATH=/usr/bin/google-chrome`), even though older notes say they cannot: use them to reproduce a reported bug before fixing it (0.6.177).
+- When a browser test fails, first check whether the test is out of date (it taps something that moved); fix old tests in the same release (0.6.100).
+- Browser tests wait for the game's own clock, never for wall time (0.6.100).
+- Every bug report gets a test that fails before the fix and passes after; say in the changelog what was checked and what Nick has not played yet.

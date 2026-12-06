@@ -42,6 +42,7 @@ A 3D block-world game for kids and families (dig, build, gems, power levels, ene
 - Supabase client loads on demand from the jsDelivr CDN (version 2.45.4). Three.js 0.160.0 via importmap.
 
 ## How to change the game
+0. Before building, read `docs/LESSONS.md` (rules learned from past bugs: camera, quest arrow, phone and PC layouts, chosen states, overlapping labels, start-up order and more) and check the new work against the areas it touches. Whenever a fix teaches something a later feature could get wrong, add a line there in the same commit as the fix.
 1. Edit `build/prototype-3d-v7.html`. Check syntax: extract the module script and run `node --check`.
    While working, `npm run test:quick` runs the fast checks only, and `npm run test:quick -- "word|word"` adds the browser tests whose names match.
    Then run `npm test`. Every version must pass all tests before it is pushed. CI runs them on every push too (.github/workflows/tests.yml).

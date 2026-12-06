@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## After 0.6.178 (6 Dec 2026, no new game version): a lessons list for builders
+- **Why**: Nick asked whether the fixes are kept somewhere to look at when building new features. Each fix was in this changelog and had a test, but there was no short list of what each fix teaches.
+- **New**: `docs/LESSONS.md`, rules learned from past bugs, grouped by area (camera, the quest arrow and markers, chosen states, phone, tablet and PC layouts, things drawn on top of each other, colours, start-up order and saved games, movement and collision, hints and buttons, tests). It includes the lessons of 0.6.176 to 0.6.178 (the camera shaking beside walls, the balance stones over the number, the dungeon menu covering a phone, the arrow to the nearest goal and to a castle roof, the chosen quest not shown).
+- **CLAUDE.md**: every build reads `docs/LESSONS.md` first, and a fix that teaches something adds a line there in the same commit.
+- The game, the website and the app are unchanged (no Play build). **Checked**: fast tests. Nothing to play.
+
 ## 0.6.178: The quest arrow leads where you chose (Nick's reports of 6 Dec 2026)
 - **Why**: Nick tapped Go on the special quest, and the arrow led him to a castle, pointing at its roof. He found nothing to enter ("where is the quest?"). He also said "I can't even see if it's selected" and asked "why is it pointing to the castle flag roof?". The arrow went to the nearest of all goals (taken missions, an errand's or castle board's trading post, and the Go quest's humstone), so a nearby errand castle won over the humstone. A goal with no height of its own stood on the tallest block at its spot, which for anyone inside a castle is the roof.
 - **One goal at a time**: while a quest chosen with Go is on, it is the arrow's only goal, and the arrow reads "Humstone · 45 m away". Show me on an errand, or a trading post chosen on a castle board, takes the arrow back (as Show me already did).
