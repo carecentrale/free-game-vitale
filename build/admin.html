@@ -156,7 +156,9 @@ async function load() {
   if (session.user.email === OWNER_EMAIL) sb.rpc('support_message_counts').then(({ data, error }) => { $('helpCounts').innerHTML = error ? 'Not set up in the database yet (migration 0041).' : (data || []).length ? '<table><tr><th>Day</th><th>Kind</th><th>Topic</th><th>Messages</th></tr>' + data.map(r => `<tr><td>${esc(r.day)}</td><td>${r.kind === 'problem' ? 'A child tapped' : 'A grown-up wrote'}</td><td>${esc(r.topic)}</td><td>${r.n}</td></tr>`).join('') + '</table>' : 'No messages in the last 30 days.'; }, () => {});
   $('signinHelpCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Sign-in help (SPEC-068): owner only, and checked by the database   // PIN reset (SPEC-061): owner only, and checked by the database function
   if (session.user.email === OWNER_EMAIL) loadPinResets().catch(() => {});
-  $('startFailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // games that failed to start: owner only (0.6.144)
+  $('startFailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
+  $('cloudSizeCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // 0.6.182: owner only, and the database lets only the owner read every record
+  if (session.user.email === OWNER_EMAIL) loadCloudSizes().catch(e => { $('cloudSizes').textContent = 'Not available: ' + e.message; });   // games that failed to start: owner only (0.6.144)
   if (session.user.email === OWNER_EMAIL) loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
@@ -857,6 +859,35 @@ function renderErrors(errors) {
 // ---- Games that failed to start (0.6.144) ----
 // One row per game version: games that stopped while starting, games still not started after 90 seconds, the last one,
 // and the error seen most. Reports moved in by the website's backup are counted too (via 'backup').
+// ---- Cloud save size (0.6.182, Nick's request of 6 Dec 2026) ----
+// The game's cloud_save_size records: "main|slot P% LETTERS near|too-big|failed". A warning line when any save was refused or
+// too big; then one row per world (its code, the largest share seen, how many records, the newest outcome and day).
+function cloudSizeRows(rows) {
+  const by = new Map();
+  for (const r of rows || []) {
+    const m = /^(main|slot) (\d+)% (\d+) (near|too-big|failed)$/.exec(r.detail || '');
+    if (!m) continue;
+    const k = r.world_id || '?', o = by.get(k) || { world: k, pct: 0, n: 0, bad: 0, last: null, outcome: '' };
+    o.n++; o.pct = Math.max(o.pct, +m[2]); if (m[4] !== 'near') o.bad++;
+    if (!o.last || r.created_at > o.last) { o.last = r.created_at; o.outcome = m[4]; }
+    by.set(k, o);
+  }
+  return [...by.values()].sort((a, b) => b.bad - a.bad || b.pct - a.pct);
+}
+function cloudSizeHtml(list) {
+  if (!list.length) return 'No cloud save came near the limit.';
+  const bad = list.filter(x => x.bad).length;
+  return (bad ? `<div class="err" style="margin-bottom:6px">${bad} world(s) had a cloud save refused or too big. Time to raise the limit or slim the save.</div>` : '') +
+    '<table><tr><th>World</th><th>Largest</th><th>Records</th><th>Refused or too big</th><th>Newest</th></tr>' +
+    list.map(x => `<tr><td>${esc(x.world)}</td><td>${x.pct}%</td><td>${x.n}</td><td>${x.bad}</td><td>${esc(x.outcome)}, ${esc(new Date(x.last).toLocaleDateString())}</td></tr>`).join('') + '</table>';
+}
+async function loadCloudSizes() {
+  const since = new Date(Date.now() - 30 * DAY).toISOString();
+  const { data, error } = await sb.from('game_events').select('created_at,world_id,detail').eq('kind', 'cloud_save_size').gte('created_at', since).order('created_at', { ascending: false }).limit(2000);
+  if (error) throw error;
+  $('cloudSizes').innerHTML = cloudSizeHtml(cloudSizeRows(data));
+}
+// ---- end of cloud save size ----
 async function loadStartFails() {
   const since = new Date(Date.now() - 14 * DAY).toISOString();
   const { data, error } = await sb.from('game_errors').select('created_at,seen_at,version,message,where_seen,via,player_id')
@@ -2342,6 +2373,12 @@ document.addEventListener('click', async e => {
   </div>
 
   <!-- Games that failed to start (0.6.144, owner only): from the safety net's reports (where_seen starting "startup") -->
+  <div class="card hide" id="cloudSizeCard">
+    <b>Cloud save size (last 30 days)</b>
+    <div class="muted">Cloud saves and extra saves over 75% of the size limit (200,000 letters after packing), and any that were
+      refused or too big. Nothing here means every cloud save has room. Since 0.6.182.</div>
+    <div id="cloudSizes" style="margin-top:8px"></div>
+  </div>
   <div class="card hide" id="startFailCard">
     <b>Games that failed to start (last 14 days)</b>
     <div class="muted">A game that stopped while starting, or had not finished starting after 90 seconds. Reports wait on the

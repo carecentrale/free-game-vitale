@@ -75,3 +75,67 @@ test('no browser pop-ups: alert(), confirm() and prompt() are not used in the ga
   assert.match(game, /askBox\('Replace the game on this device with the cloud save\?', 'Replace'\)/);
   assert.equal(read('build/admin.html'), admin, 'build/admin.html is the same page');
 });
+
+// ---- Size watch (0.6.182, Nick, 6 Dec 2026: "put in some tracking pieces so it doesn't happen in production without our knowledge") ----
+import vm from 'node:vm';
+const wStart = game.indexOf('// ---- World: 400,000'), wEnd = game.indexOf('// ---- Saving: the character', wStart);
+const W = vm.runInContext(game.slice(wStart, wEnd) + '\n;({ CENTER, H, T, initWorld, get, setBlock, groundY, encodeWorld })', vm.createContext({
+  Math, Uint8Array, Map, Set, JSON, Number, String,
+  atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u8 => Buffer.from(u8).toString('base64'),
+}));
+
+// Measured 6 Dec 2026: about 1,000 letters per built chunk after packing, so the limit is reached near 200 built chunks and the
+// size record starts near 150. 80 built chunks (a 160 by 128 block area with building in every chunk) must stay under half.
+test('a big real world (built and dug in 80 chunks) packs to under half the cloud limit', async () => {
+  W.initWorld(777);
+  let n = 0;
+  for (let cx = 0; cx < 10; cx++) for (let cz = 0; cz < 8; cz++) {
+    // in every chunk: a 4 by 4 pit dug 6 deep, a small house of planks, and a row of mixed blocks, like a child's building
+    const x0 = W.CENTER + cx * 16 + 3, z0 = W.CENTER + cz * 16 + 3, g = W.groundY(x0, z0);
+    for (let x = 0; x < 4; x++) for (let z = 0; z < 4; z++) for (let y = 0; y < 6; y++) { W.setBlock(x0 + x, g - y, z0 + z, W.T.AIR); n++; }
+    const kinds = Object.values(W.T).filter(v => v !== W.T.AIR && Number.isInteger(v)).slice(0, 8);
+    for (let x = 6; x < 12; x++) for (let y = 1; y < 5; y++) { W.setBlock(x0 + x, g + y, z0, kinds[(x + y + cx) % kinds.length]); W.setBlock(x0 + x, g + y, z0 + 6, kinds[(x * y + cz) % kinds.length]); n += 2; }
+  }
+  const text = JSON.stringify({ v: 9, worldId: 'BIG100', world: W.encodeWorld() });
+  assert.equal(JSON.parse(text).world.edits.length, 80);
+  const packed = await P.cloudPack(text);
+  assert.ok(text.length > P.CLOUD_MAX * 10, 'without packing: ' + text.length);
+  assert.ok(packed.length < P.CLOUD_MAX * 0.5, `packed ${packed.length} letters (${Math.round(packed.length / P.CLOUD_MAX * 100)}% of the limit) for 80 chunks: the cloud save needs more room before players reach it`);
+  assert.equal(await P.cloudUnpack(packed), text);
+});
+
+test('a save over 75% of the limit, or one refused or too big, sends one cloud_save_size record of numbers and game words', () => {
+  const sent = [];
+  const note = new Function('logEvent', b64 + '\n' + packBlock + '\nreturn cloudSizeNote;')((k, d) => sent.push([k, d]));
+  assert.equal(note('main', 100000, 'ok'), null, 'half full: nothing sent');
+  assert.equal(note('main', 150000, 'ok'), null, '75% exactly: nothing sent');
+  assert.equal(note('main', 162345, 'ok'), 'main 81% 162345 near');
+  assert.equal(note('slot', 210000, 'too-big'), 'slot 105% 210000 too-big');
+  assert.equal(note('main', 1200, 'failed'), 'main 1% 1200 failed', 'any refusal is recorded, whatever the size');
+  assert.deepEqual(sent.map(x => x[0]), ['cloud_save_size', 'cloud_save_size', 'cloud_save_size']);
+  for (const [, d] of sent) assert.match(d, /^(main|slot) \d+% \d+ (near|too-big|failed)$/, 'numbers and game words only');
+  // every place that writes a cloud save notes its size
+  assert.match(game, /cloudSizeNote\('main', packed\.length, error \? 'failed' : 'ok'\)/);
+  assert.match(game, /cloudSizeNote\('main', packed\.length, 'too-big'\)/);
+  assert.match(game, /cloudSizeNote\('slot', packed\.length, data === 'ok' \? 'ok' : 'failed'\)/);
+  assert.match(game, /cloudSizeNote\('slot', packed\.length, 'too-big'\)/);
+  assert.match(read('docs/EVENTS.md'), /\| `cloud_save_size` \|[^\n]*\| "Gameplay records" \|/);
+});
+
+test('the owner\'s Cloud save size card: owner only, a warning for refused saves, one row per world', () => {
+  assert.match(admin, /<div class="card hide" id="cloudSizeCard">/);
+  assert.match(admin, /\$\('cloudSizeCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\);/);
+  assert.match(admin, /if \(session\.user\.email === OWNER_EMAIL\) loadCloudSizes\(\)/);
+  const esc = admin.slice(admin.indexOf('const esc = '), admin.indexOf('\n', admin.indexOf('const esc = ')));
+  const blk = cut(admin, '// ---- Cloud save size (0.6.182', '// ---- end of cloud save size ----');
+  const C = new Function(esc + '\n' + blk + '\nreturn { cloudSizeRows, cloudSizeHtml };')();
+  assert.equal(C.cloudSizeHtml(C.cloudSizeRows([])), 'No cloud save came near the limit.');
+  const rows = C.cloudSizeRows([
+    { created_at: '2026-12-06T10:00:00Z', world_id: 'W1', detail: 'main 81% 162345 near' },
+    { created_at: '2026-12-06T11:00:00Z', world_id: 'W1', detail: 'main 92% 184000 near' },
+    { created_at: '2026-12-06T12:00:00Z', world_id: 'W2', detail: 'slot 105% 210000 too-big' },
+    { created_at: '2026-12-06T12:00:00Z', world_id: 'W3', detail: 'something else' },
+  ]);
+  assert.deepEqual(rows.map(r => [r.world, r.pct, r.n, r.bad, r.outcome]), [['W2', 105, 1, 1, 'too-big'], ['W1', 92, 2, 0, 'near']]);
+  assert.match(C.cloudSizeHtml(rows), /1 world\(s\) had a cloud save refused or too big/);
+});

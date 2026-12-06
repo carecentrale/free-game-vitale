@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.181 (3D)</title>
+<title>Adventurers of Drenerics v0.6.182 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4385,6 +4385,17 @@ const CLOUD_WORDS = {
   failed: 'Could not save to the cloud just now. The game is still saved on this device. Please try again later.',
   loadFail: 'Could not open the saved game from the cloud. Nothing on this device was changed.'
 };
+// Size watch (Nick, 6 Dec 2026: "put in some tracking pieces so it doesn't happen in production without our knowledge"):
+// a cloud save or extra save over CLOUD_WATCH of the limit, or one that fails, sends one `cloud_save_size` record (numbers
+// and game words only; the world code comes with every record). The owner's Cloud save size card reads them.
+const CLOUD_WATCH = 0.75;
+function cloudSizeNote(where, letters, outcome) {
+  const pct = Math.round(letters / CLOUD_MAX * 100);
+  if (outcome === 'ok' && letters <= CLOUD_MAX * CLOUD_WATCH) return null;
+  const detail = `${where} ${pct}% ${letters} ${outcome === 'ok' ? 'near' : outcome}`;
+  try { logEvent('cloud_save_size', detail); } catch (e) {}
+  return detail;
+}
 const cloudErrWords = err => err && (err.code === '23514' || /check constraint/i.test(err.message || '')) ? CLOUD_WORDS.tooBig : CLOUD_WORDS.failed;
 async function cloudZip(u8, how) {
   const G = globalThis;   // the browser's own packer (every browser the game supports since 2023); not named directly for the name check
@@ -6073,6 +6084,8 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.182', title: 'Watching cloud save sizes', items: [
+    'Behind the scenes: we now get a note when a cloud save comes close to its size limit, so we can make room before it fills up.'] },
   { v: '0.6.181', title: 'Cloud saves for big games, and tidier questions', items: [
     'Grown-ups: big games now fit in the cloud save. Before, a game with a lot of building was refused.',
     'Questions like Replace the cloud save? now open in the game\'s own box, with an X, instead of the browser\'s pop-up.',
@@ -14678,7 +14691,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.181';
+const VERSION = '0.6.182';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16575,8 +16588,9 @@ helpEl.addEventListener('click', async e => {
     }
     // 0.6.181: a big game is packed to fit (cloudPack); one that still does not fit is not sent, and the words are plain
     const packed = await cloudPack(trimLedgerForCloud(save));   // 90 days of the ledger (SPEC-052)
-    if (packed.length > CLOUD_MAX) { setStatus(CLOUD_WORDS.tooBig); logError(new Error('cloud save too big after packing'), 'cloud save'); return false; }
+    if (packed.length > CLOUD_MAX) { setStatus(CLOUD_WORDS.tooBig); cloudSizeNote('main', packed.length, 'too-big'); logError(new Error('cloud save too big after packing'), 'cloud save'); return false; }
     const { error } = await sb.from('cloud_saves').upsert({ user_id: cloudUser.id, save: packed, updated_at: new Date().toISOString() });
+    cloudSizeNote('main', packed.length, error ? 'failed' : 'ok');
     if (error) logError(new Error(error.message), 'cloud save');
     setStatus(error ? cloudErrWords(error)
       : 'Saved to the cloud at ' + new Date().toLocaleTimeString() + '.');
@@ -16630,8 +16644,9 @@ helpEl.addEventListener('click', async e => {
       const save = activeSlot === null ? null : localStorage.getItem(slotKey(activeSlot));
       if (!save) return renderSlots('Pick a saved game first.');
       const packed = await cloudPack(trimLedgerForCloud(save));   // 0.6.181: packed to fit, like the cloud save
-      if (packed.length > CLOUD_MAX) return renderSlots(CLOUD_WORDS.tooBig);
+      if (packed.length > CLOUD_MAX) { cloudSizeNote('slot', packed.length, 'too-big'); return renderSlots(CLOUD_WORDS.tooBig); }
       const { data } = await sb.rpc('supporter_slot_put', { p_slot: k, p_save: packed });
+      cloudSizeNote('slot', packed.length, data === 'ok' ? 'ok' : 'failed');
       logEvent('cloud_slot', 'save ' + (data || 'failed'));
       await supLoadState(); return renderSlots(data === 'ok' ? 'Saved in extra save ' + k + '.' : 'Could not save.');
     }
@@ -22875,7 +22890,7 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
-  cloudFit: { pack: t => cloudPack(t), unpack: t => cloudUnpack(t), max: CLOUD_MAX, ask: (t, y, n) => askBox(t, y, n) },   // 0.6.181
+  cloudFit: { pack: t => cloudPack(t), unpack: t => cloudUnpack(t), max: CLOUD_MAX, note: (w, n, o) => cloudSizeNote(w, n, o), ask: (t, y, n) => askBox(t, y, n) },   // 0.6.181
   // Quest dungeons (0.6.163, EPIC-8): the hero's dungeon things, the daily list, a run below and its rooms
   dun: {
     hero: () => JSON.parse(JSON.stringify(dunSave())), load: a => dunLoad(a), stones: () => dunStones().map(s => ({ ...s })), daily: () => JSON.parse(JSON.stringify(dunDailyNow())),
