@@ -2,6 +2,19 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.172: The same hero in the dungeons (Nick's feedback of 5 Dec 2026)
+- **Why**: Nick: "in the dungeon the character should be able to do everything they normally do so there isn't uniqueness, reusability and scale"; Nick chose "all but digging and building".
+- **One way to fight**: the monsters below (wrong notes and rattlers) are now kinds of the game's own monsters (`ENEMY_KINDS` `note` and `rattler`, `below: true`, never met up in the world). Held swords, swords on hand buttons, Fireball (homing), life bars and the damage rules are the world's own (`updateFight`, `updateFireballs`, `updateLifeBars`, `hurtEnemy`, `defeatEnemy`). Fireballs, sparks, bodies and life bars go into the place the hero is in (`playRoot`). The 0.6.171 dungeon-only tap fighting and free fireballs are gone (spells below now cost what they cost above). The world's monsters wait above while the hero is below and come back after. Digging and building do nothing below (the dungeon's walls are not part of the world).
+- **Built differently** (for the PM): a wrong note now takes 2 hits and a rattler 3 in every setting (before: 2 in Gentle, 3 otherwise), so the same life bar fits every setting.
+- **Closing the game below** (Nick: "when I log out and back in I teleport back, it doesn't save my position"): the run is kept with the saved game (floor, hearts, dungeon bag, rooms solved, place on the floor) and the hero is back in it on return, with no try used again. Team runs still end at the humstone (friends cannot wait).
+- **Fix: dungeon progress lost on every start**: the dungeon hero (Delving XP, points, tries, dungeons found) was read from the saved game and then set back to new a moment later on every start (`var dunHero = dunHeroNew()` ran after the load). It is kept now.
+- **The chosen quest** (Nick: "I select a quest and it was reset"): the quest picked on the Quests tab and its arrow are kept with the saved game.
+- **Quieter humstone card** (Nick: "a very very busy menu"): the setting (with a line for the one chosen), one Enter button, Not now. Dunna's welcome shows only on the first visit; the level line is gone; tries show only when 5 or fewer are left; starting at a rest stone is behind "Dive deeper...".
+- **Balance scale** (Nick: "I can't even see the number"): the scale stood inside its stand; it now stands on top, with a bigger number above the left pan.
+- **Camera below** (Nick's screenshots: zoomed out above the rooms; a dark screen on a new floor): since 0.6.169 the camera could stay out behind the dungeon's walls. Below, it now always comes in, stays under the top of the walls and within 4 blocks, and a new floor starts a few steps in from the back wall so the hero shows.
+- **Records**: no new kind. A record for a resumed run (`run_resumed`) waits for Nick's yes.
+- **Tests**: browser tests "0.6.172: below, a sword hits a monster..." and "0.6.172: a dungeon run is kept..." (closed and opened again: same floor, room solved, same place, hearts and tries; the chosen quest kept); `dungeons.test.mjs` and `quest-arrow.test.mjs` 0.6.172 lines. A picture in the test browser showed the hero on a new floor. **Not checked**: played by Nick.
+
 ## 0.6.171: Steady camera, visible statues, fighting below and no purple screen (Nick's reports of 5 Dec 2026)
 - **Why**: a fault in 0.6.169. Two checks decide what is between the camera and the hero: `camRoom` (a small box around each point, steps of 0.1) and `camLandHit` (points only, steps of 0.25). Walking along a hillside, land that only grazed the box counted as in the way for the first and not the second, which meant "an airship, bring the camera in"; the next frame the camera was in a different place and the answer flipped, so it jumped in and out every frame.
 - **Fix**: `camLandHit` now walks the same steps with the same box as `camRoom`, without the airships, so both always agree.

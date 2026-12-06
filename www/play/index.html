@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.171 (3D)</title>
+<title>Adventurers of Drenerics v0.6.172 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3315,7 +3315,7 @@ const DUN_TEXT = {
   resting: 'Dungeons are resting for now.', partly: 'partly done', staysDays: 'stays {n} more days', staysDay: 'stays 1 more day', noErrands: 'No errands right now. Vendors and keepers have some.',
   gems: '{n} gems', points: '{n} points', took: 'took {m} min', arrowSet: 'Follow the arrow to a glowing humstone.', newList: 'New quests today!',
   humTitle: 'The humstone of {name}', delving: 'Delving level {n}', deepest: 'Deepest open: {band}', triesLeft: 'Tries left today: {n} of {of}',
-  startAt: 'Start at', floor1: 'Floor 1', restAt: 'Rest stone, floor {n}', todayRun: "Today's run: {n} floors, about {m} min", dive: 'Dive deeper', enter: 'Enter', bye: 'Not now',
+  startAt: 'Start at', more: 'Dive deeper...', fewer: 'Less', triesFew: 'Tries left today: {n}', floor1: 'Floor 1', restAt: 'Rest stone, floor {n}', todayRun: "Today's run: {n} floors, about {m} min", dive: 'Dive deeper', enter: 'Enter', bye: 'Not now',
   pick: 'How bold do you feel?', ready: 'Ready', notReady: 'Not ready yet', teamShuffle: 'Shuffle the rooms (everyone taps Yes)', teamSetting: 'Your team goes in {s}: the gentlest choice of your grown-ups.', roomWaits: 'This room waits for a friend. Walk out keeps your bag.', locked: 'A grown-up can open this', restingNight: 'The way down is resting until midnight.', waitFriend: 'This door waits for a friend.',
   gentle: 'Gentle', bold: 'Bold', daring: 'Daring', gentleLine: 'Bright halls and friendly monsters.', boldLine: 'Dimmer caves, spooky sounds and rattlers.', daringLine: 'The darkest caves, fog and the toughest monsters.',
   loading: ['The stones are shuffling into tune...', 'Old Hum is practising today\'s rooms...', 'Lighting the lanterns below...', 'Dunna is chalking the way...',
@@ -5745,6 +5745,14 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.172', title: 'The same hero in the dungeons', items: [
+    'In the dungeons you fight and cast spells just as up in the world: hold on a monster with a sword, or use Fireball. Monsters show their health bar. Digging and building stay up in the world.',
+    'Close the game in a dungeon and you come back to the same floor, in the same place, with your rooms still solved.',
+    'Your Delving level, dungeon points and tries are kept when you close the game.',
+    'The quest you pick on the Quests tab is kept too.',
+    'The humstone card is simpler: pick how bold you feel, then Enter. Dive deeper is under "Dive deeper...".',
+    'The balance scale shows its number, the camera stays inside the dungeon, and each floor starts a few steps in so you can see yourself.',
+  ] },
   { v: '0.6.171', title: 'Steady camera and dungeon fixes', items: [
     'The camera no longer shakes when you walk along a hillside.',
     'Statues in the dungeon rooms can be seen now (they were invisible), and they are golden so they never look like a pillar.',
@@ -6954,15 +6962,25 @@ const ENEMY_KINDS = {
   brute:  { name: 'Brute',       power: 4, health: 9,  toughness: 2, weak: ['fire'], parts: ['brute_tooth', 'brute_hide'], body: 0x6b4a8a, head: 0x7a5aa0, cloth: 0x4a3a2a, scale: 1.35, fight: 2.2, gems: 3, pack: true, height: 1.3, looks: ['brute-yeti', 'brute-orc', 'brute-blue-demon', 'brute-big-arm'] },
   spear:  { name: 'Spear Imp',   power: 3, health: 6,  toughness: 1, weak: ['holy'], parts: ['spear_horn', 'spear_shaft'], body: 0xc0392b, head: 0xd9574a, cloth: 0x5a4a3a, scale: 0.95, fight: 1.2, gems: 2, spear: true, horns: true, height: 1.37, looks: ['spear-imp-demon-2', 'spear-imp-demon'] },
   hood:   { name: 'Hood Goblin', power: 3, health: 6,  toughness: 1, weak: ['fire'], parts: ['hood_cloth', 'bone_charm'], body: 0x2f6b3a, head: 0x3f8a4c, cloth: 0x2a2a2a, scale: 1.0,  fight: 1.1, gems: 2, hood: true, scythe: true, height: 1.3, looks: ['hood-goblin-ninja', 'hood-goblin-ninja-2'] },
+  // Below in the Underhum (0.6.172): the same monsters as up in the world, for the same swords and spells. Drawn in code;
+  // never met up in the world (not in ENEMY_LIST). Wrong notes come in every setting, rattlers in Bold and Daring.
+  note:    { name: 'Wrong note', power: 1, health: 2, toughness: 0, weak: ['fire'], parts: [], body: 0x8e5bd6, head: 0x8e5bd6, cloth: 0x8e5bd6, scale: 1.0, fight: 0.8, gems: 0, below: true },
+  rattler: { name: 'Rattler', power: 1, health: 3, toughness: 0, weak: ['holy'], parts: [], body: 0xf0ead8, head: 0xf0ead8, cloth: 0xf0ead8, scale: 1.0, fight: 1.0, gems: 0, below: true },
   spike:  { name: 'Spike Beast', power: 3, health: 8,  toughness: 3, weak: [], parts: ['spike_quill', 'beast_hide'],       body: 0x8a6a3a, head: 0x9a7a4a, cloth: 0x5a4a2a, scale: 1.1,  fight: 1.6, gems: 2, beast: true, file: '/models/puglin.glb', height: 0.9, moves: true },
 };
+// Where play happens (0.6.172, Nick: "in the dungeon the character should be able to do everything they normally do"):
+// monsters, fireballs, sparks, life bars and bodies go into the place the hero is in, the world or the Underhum below,
+// so every fight and spell works the same in both. unplace takes a thing out of whichever it is in.
+let playBelow = null;   // the Underhum's scene while the hero is below (set by dunUseFloor, cleared by dunExit)
+const playRoot = () => playBelow || scene;
+function unplace(o) { if (o && o.parent) o.parent.remove(o); }
 // Damage to an enemy: the base damage less its toughness (at least 1), doubled if the enemy is weak to that kind of damage
 function damageTo(en, base, type) {
   const k = ENEMY_KINDS[en.kind];
   const hit = Math.max(1, base - k.toughness);
   return k.weak.includes(type) ? hit * 2 : hit;
 }
-const ENEMY_LIST = Object.keys(ENEMY_KINDS);
+const ENEMY_LIST = Object.keys(ENEMY_KINDS).filter(k => !ENEMY_KINDS[k].below);
 const modelCache = {};
 function loadModel(file) {
   if (!modelCache[file]) {
@@ -7586,7 +7604,7 @@ function spawnEnemy(forceKind, near = null) {
     if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) < (tutSafe() ? TUT_SAFE + 2 : 6) || (near && Math.hypot(x + 0.5 - near.x, z + 0.5 - near.z) < 6)) continue;   // the first adventure keeps monsters 20 blocks away (SPEC-041)
     const kind = forceKind || ENEMY_LIST[Math.floor(Math.random() * ENEMY_LIST.length)];
     const id = enemyTag + (++enemySeq).toString(36), group = enemyModel(kind, id);
-    scene.add(group);
+    playRoot().add(group);
     const en = { id, group, kind, hp: ENEMY_KINDS[kind].health, base: ENEMY_KINDS[kind].scale, x: x + 0.5, y: y + 1.01, z: z + 0.5, vx: 0, vy: 0, vz: 0, timer: 1, hitP: 0 };
     group.traverse(c => { c.userData.enemy = en; });
     group.userData.enemy = en; // so a model that loads later can be tagged too
@@ -7648,7 +7666,7 @@ function drawLifeBar(b, en) {
 function updateLifeBars() {
   for (const [en, b] of lifeBars) {
     if (enemies.includes(en)) continue;
-    scene.remove(b.sprite);
+    unplace(b.sprite);
     b.sprite.material.map.dispose();
     b.sprite.material.dispose();
     lifeBars.delete(en);
@@ -7660,7 +7678,7 @@ function updateLifeBars() {
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
       sprite.scale.set(LIFE_BAR_W, LIFE_BAR_H, 1);
-      scene.add(sprite);
+      playRoot().add(sprite);
       b = { sprite, cx: c.getContext('2d'), hp: null, part: 1, color: '', top: lifeTop(en.kind) };
       lifeBars.set(en, b);
     }
@@ -7678,13 +7696,13 @@ function updateEnemies(dt) {
     const en = enemies[i];
     if (en.mirror) continue;   // drawn from the leading device's messages (SPEC-024)
     en.airT = groundBelow(en.x, en.z, en.y) ? 0 : (en.airT || 0) + dt;
-    if ((sharedOn() ? nearestPlayer(en.x, en.z) : Math.hypot(en.x - px, en.z - pz)) > 90) { scene.remove(en.group); enemies.splice(i, 1); continue; } // far from every player: leave quietly
+    if ((sharedOn() ? nearestPlayer(en.x, en.z) : Math.hypot(en.x - px, en.z - pz)) > 90) { unplace(en.group); enemies.splice(i, 1); continue; } // far from every player: leave quietly
     const why = en.y < 1 ? 'below the island'
       : !inPlay(en.x, en.z) ? 'outside the world'
       : en.airT > 3 ? 'stuck in the air' : '';
     if (why) {
       debugLog('enemy_off_map', why, en, en.x, en.y, en.z);
-      scene.remove(en.group);
+      unplace(en.group);
       enemies.splice(i, 1);
     }
   }
@@ -7755,7 +7773,7 @@ function updateCorpses(dt) {
       const s = Math.min(1, (c.t - CORPSE_TIME) / CORPSE_SINK);
       c.group.position.y = c.sinkY - s * 1.6;
       if (s >= 1) {
-        scene.remove(c.group);
+        unplace(c.group);
         corpses.splice(i, 1);
       }
       continue;
@@ -7766,7 +7784,7 @@ function updateCorpses(dt) {
       const cy = Math.floor(ny - 0.01); // the block the body is about to enter
       if (cy < 0) {
         debugLog('corpse_void', 'fell into the void', { kind: c.kind }, c.x, ny, c.z);
-        scene.remove(c.group); corpses.splice(i, 1); continue;
+        unplace(c.group); corpses.splice(i, 1); continue;
       }
       // Only land on blocks inside the island. Outside it, keep falling until the body leaves the map.
       const inside = inPlay(c.x, c.z);
@@ -7841,7 +7859,7 @@ let lastFightAt = 0;   // when an enemy was last hit: the update window waits un
 function hurtEnemy(en, amount) {
   lastFightAt = Date.now();
   const k = ENEMY_KINDS[en.kind];
-  if (sharedOn() && !isLeader()) {   // another device leads the shared world: the hit is sent there (SPEC-024)
+  if (sharedOn() && !isLeader() && !en.below) {   // another device leads the shared world: the hit is sent there (SPEC-024); monsters below are each device's own
     sendHit(en, amount);
     sfx('hit');
     say(k.name + ': hit!', 1200);
@@ -7849,7 +7867,7 @@ function hurtEnemy(en, amount) {
   }
   en.hp -= amount;
   if (sharedOn()) { (en.hitters = en.hitters || new Map()).set(pid, Date.now()); en.lastHitter = pid; }
-  if (en.hp <= 0) { if (sharedOn()) leaderDefeat(en); else defeatEnemy(en); return; }
+  if (en.hp <= 0) { if (sharedOn() && !en.below) leaderDefeat(en); else defeatEnemy(en); return; }
   sfx('hit');
   say(k.name + ': ' + en.hp + ' health left' + (k.weak.length ? ' (weak to ' + k.weak.join(', ') + ')' : ''), 2000);
 }
@@ -7858,6 +7876,7 @@ function hurtEnemy(en, amount) {
 function defeatEnemy(en, how = null) {
   if (!enemies.includes(en)) return;
   enemies.splice(enemies.indexOf(en), 1);
+  if (en.below) { en.group.traverse(c => { c.userData.enemy = null; }); dunMonsterHome(en); return; }   // below: it sinks home (0.6.172)
   // Leave the body lying on its side. It is no longer an enemy, so it can't be hit.
   en.group.traverse(c => { c.userData.enemy = null; });
   en.group.userData.enemy = null;
@@ -7957,7 +7976,7 @@ function castFireball(dir, target = null) {
   const hand = hero3CastFrom(d) || { x: px, y: py + HH * 0.7, z: pz };   // from the 3D hero's raised hand (SPEC-078)
   const f = { mesh, x: hand.x, y: hand.y, z: hand.z, vx: d.x * s.speed, vy: d.y * s.speed, vz: d.z * s.speed, t: 0, tier, homing: target, life: s.life + (target ? 1.5 : 0) };
   mesh.position.set(f.x, f.y, f.z);
-  scene.add(mesh);
+  playRoot().add(mesh);
   fireballs.push(f);
   spellCool = 0.4;
   armSwing = 0.3;
@@ -7991,7 +8010,7 @@ function fireBurst(x, y, z, size) {
     const m = new THREE.Mesh(fireGeo, mat);
     m.scale.setScalar(0.22 * Math.max(0.6, size));
     m.position.set(x, y, z);
-    scene.add(m);
+    playRoot().add(m);
     const a = Math.random() * Math.PI * 2, sp = 2.5 + Math.random() * 3;
     sparks.push({ m, mat, x, y, z, vx: Math.cos(a) * sp, vy: 2 + Math.random() * 4, vz: Math.sin(a) * sp, t: 0 });
   }
@@ -8004,7 +8023,7 @@ function steamPuff(x, y, z) {
     const m = new THREE.Mesh(fireGeo, mat);
     m.scale.setScalar(0.25);
     m.position.set(x, y, z);
-    scene.add(m);
+    playRoot().add(m);
     const a = Math.random() * Math.PI * 2, sp = 0.8 + Math.random() * 0.8;
     sparks.push({ m, mat, x, y, z, vx: Math.cos(a) * sp, vy: 1.5 + Math.random() * 1.5, vz: Math.sin(a) * sp, t: 0, steam: true });
   }
@@ -8061,7 +8080,7 @@ function updateFireballs(dt) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
     p.m.position.set(p.x, p.y, p.z);
     p.mat.opacity = Math.max(0, 1 - p.t / 0.5);
-    if (p.t >= 0.5) { scene.remove(p.m); p.mat.dispose(); sparks.splice(i, 1); }
+    if (p.t >= 0.5) { unplace(p.m); p.mat.dispose(); sparks.splice(i, 1); }
   }
   for (let i = fireballs.length - 1; i >= 0; i--) {
     const f = fireballs[i], s = FIRE[f.tier];
@@ -8089,7 +8108,7 @@ function updateFireballs(dt) {
         lastShot.burstBy = 'water';
         if (fireDebug) console.log('[fireDebug] shot', JSON.stringify(lastShot));
       }
-      scene.remove(f.mesh);
+      unplace(f.mesh);
       fireballs.splice(i, 1);
       steamPuff(f.x, f.y, f.z);
       sfx('fizzle');
@@ -8106,12 +8125,12 @@ function updateFireballs(dt) {
       lastShot.burstBy = f.t >= f.life ? 'time' : (here !== T.AIR ? 'block' : 'enemy');
       if (fireDebug) console.log('[fireDebug] shot', JSON.stringify(lastShot));
     }
-    scene.remove(f.mesh);
+    unplace(f.mesh);
     fireballs.splice(i, 1);
     const mat = new THREE.MeshBasicMaterial({ color: 0xffc04a, transparent: true, opacity: 0.8 });
     const flash = new THREE.Mesh(fireGeo, mat);
     flash.position.set(f.x, f.y, f.z);
-    scene.add(flash);
+    playRoot().add(flash);
     blasts.push({ mesh: flash, mat, t: 0, max: s.boom });
     fireBurst(f.x, f.y, f.z, s.boom);
   }
@@ -8121,7 +8140,7 @@ function updateFireballs(dt) {
     const k = Math.min(1, b.t / 0.3);
     b.mesh.scale.setScalar(0.2 + k * b.max);
     b.mat.opacity = 0.8 * (1 - k);
-    if (k >= 1) { scene.remove(b.mesh); b.mat.dispose(); blasts.splice(i, 1); }
+    if (k >= 1) { unplace(b.mesh); b.mat.dispose(); blasts.splice(i, 1); }
   }
 }
 
@@ -8221,12 +8240,10 @@ function blockFromQuickBar() {
 
 let pendingDun = null;   // a tap on something below in the Underhum (0.6.163)
 canvas.addEventListener('pointerdown', e => {
-  if (dunInside()) {   // below, a tap plays the room or hits a monster (a fireball with a spell in hand): it never digs or builds
-    if (e.button === 2 || touches.size > 1) return;
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
-    pendingDun = dunTapAt(e.clientX, e.clientY);
-    if (!pendingDun) { const m = dunNearMonster(); if (m) pendingDun = { t: 'mon', m }; }   // a tap anywhere hits the nearest monster in reach (0.6.171)
-    return;
+  if (dunInside()) {   // below, a tap on a room thing plays the room; anything else is handled as up in the world (0.6.172)
+    if (touches.size > 1) return;
+    const t = e.button === 2 ? null : dunTapAt(e.clientX, e.clientY);
+    if (t) { press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false }; pendingDun = t; return; }
   }
   if (e.button === 2 && (birdTapAt(e.clientX, e.clientY) || treeTapAt(e.clientX, e.clientY) || snowTapAt(e.clientX, e.clientY))) return;   // a right-click on a bird never places a block or casts (0.6.98)
   if (e.button === 2 && defOf(held()) && defOf(held()).kind === 'spell') { fireAt(e.clientX, e.clientY); return; }
@@ -10482,6 +10499,10 @@ function placeCamera(dt, snap = false) {
     return;
   }
   backGoal(camGoal);
+  if (dunP) {   // below (0.6.172): the camera stays low and close, under the top of the walls, so it never looks down on the rooms
+    const ox = camGoal.x - px, oz = camGoal.z - pz, flat = Math.hypot(ox, oz), k = flat > 4 ? 4 / flat : 1;
+    camGoal.set(px + ox * k, Math.min(camGoal.y, py + 2.4), pz + oz * k);
+  }
   if (!camGoalSet || snap) { camGoalBefore.copy(camGoal); cp.copy(camGoal); camGoalSet = true; }
   else cp.set(followStep(cp.x, camGoalBefore.x, camGoal.x, dt), followStep(cp.y, camGoalBefore.y, camGoal.y, dt), followStep(cp.z, camGoalBefore.z, camGoal.z, dt));
   camGoalBefore.copy(camGoal);
@@ -10495,7 +10516,7 @@ function placeCamera(dt, snap = false) {
     const room = camRoom(camHead.x, camHead.y, camHead.z, camDir.x, camDir.y, camDir.z, want);
     // Land in the way: in the open the camera stays back and the land is cut away around the hero (0.6.169);
     // in a cave or under a roof it comes in close, as before.
-    if (room < want) { if (camRoof(px, py, pz) || !camLandHit(camHead.x, camHead.y, camHead.z, camDir.x, camDir.y, camDir.z, want)) cp.copy(camHead).addScaledVector(camDir, room); else landCut.on.value = 1; }
+    if (room < want) { if (dunP || camRoof(px, py, pz) || !camLandHit(camHead.x, camHead.y, camHead.z, camDir.x, camDir.y, camDir.z, want)) cp.copy(camHead).addScaledVector(camDir, room); else landCut.on.value = 1; }
   }
   camera.lookAt(px, py + 1, pz);
   if (landCut.on.value) landCutPlace();
@@ -10543,6 +10564,7 @@ function setView(mode, remember = true) {
 document.getElementById('viewBtn').addEventListener('click', () => { if (!anyPanelOpen()) { sfx('tap'); setView(viewMode === 'eyes' ? 'back' : 'eyes'); } });
 
 function update(dt) {
+  if (dunResumeRun && !DG && !paused) dunResume();   // back into a dungeon run kept with the game (0.6.172)
   const k = c => !!keys[c];
   // Keys give full speed; the analog stick gives anything from slow to full speed
   const clamp1 = v => Math.max(-1, Math.min(1, v));
@@ -10628,6 +10650,10 @@ function update(dt) {
   updateFriend(dt);
   try { tutTick(dt); } catch (e) { logError(e, 'first adventure'); }   // 0.6.129 (SPEC-041)
   updateDrops(performance.now() / 1000);
+  } else {   // below: the same fights, spells and life bars as up in the world (0.6.172); the Underhum moves its own monsters
+    updateFight(dt);
+    updateFireballs(dt);
+    updateLifeBars();
   }
 
   const moving = sx || sz;
@@ -14251,7 +14277,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.171';
+const VERSION = '0.6.172';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19061,7 +19087,8 @@ function updateSkyTravel(dt) {
 // so walking, the camera and every block check work as in the world, and the world itself is not drawn or changed.
 // A hero's dungeon things (Delving, humstones found, rest stones reached, today's list) are kept with the saved game (`dg`).
 // Records (counts and game words only) wait for the owner's switch (dun_records) before they are sent, as sky records did.
-var dunHero = dunHeroNew();
+var dunHero;   // read from the saved game further up (dunLoad); 0.6.172: before, this line then set it back to a new hero on every start
+if (!dunHero) dunHero = dunHeroNew();
 var DG = null;              // the run below: { id, label, from, last, floor, setting, hearts, max, bag, secs, ... }
 var dunCells = null, dunPlat = [];   // the floor's cells as they are now, the platforms up (true) or down (dunP and DUN_X0: before get())
 const dunInside = () => !!(DG && DG.inside);
@@ -19292,6 +19319,7 @@ function openHumstone(o, force = false) {
     const [k, v] = b.dataset.hum.split(':');
     if (k === 'set') { if (!dunAllowed(v, parentCfg)) { say(DUN_TEXT.locked, 2000); return; } P.pick = v; sfx('tap'); dunLog('dungeon_setting_picked', v); return renderHumstone(); }
     if (k === 'from') { P.from = +v; sfx('tap'); return renderHumstone(); }
+    if (k === 'more') { P.more = !P.more; sfx('tap'); return renderHumstone(); }
     if (k === 'tready') { dunTeamReady = !dunTeamReady; sfx('tap'); if (dunTeamReady) dunLog('team_door', 'waited ' + (dunTeamAtStone(P.hum.d, P.hum).length + 1)); return renderHumstone(); }
     if (k === 'tshuf') { dunTeamYes = (dunHero.shuf[D.id] || 0) + 1; sfx('tap'); return renderHumstone(); }
     if (k === 'tyes') { dunTeamYes = v === '1' ? Math.max(dunTeamYes, (dunHero.shuf[D.id] || 0) + 1) : 0; sfx('tap'); return renderHumstone(); }
@@ -19314,14 +19342,19 @@ function renderHumstone() {
   else if (left <= 0) body = `<div class="qmsg">${DUN_TEXT.restingNight}</div>`;
   else {
     const rests = Object.keys(dunHero.rest).includes(D.id) ? Array.from({ length: Math.floor(dunHero.rest[D.id] / DUN.rest) }, (_, i) => (i + 1) * DUN.rest).filter(f => dunBandOf(f) <= band) : [];
-    const sets = DUN_LEVELS.map(s => { const ok = dunAllowed(s, parentCfg); return `<button class="tbuy${s === P.pick ? '' : ' off'}" data-hum="set:${s}" style="flex:1;min-width:0">${ok ? '' : '&#128274; '}${esc(DUN_TEXT[s])}<div style="font-size:12px;font-weight:400">${esc(ok ? DUN_TEXT[s + 'Line'] : DUN_TEXT.locked)}</div></button>`; }).join('');
+    // A quieter card (0.6.172, Nick: "a very very busy menu"): the setting, one big Enter, Not now. Dunna's first welcome is
+    // a line on its own; levels and tries show only when tries run low; diving deeper is behind "Dive deeper...".
+    const sets = DUN_LEVELS.map(s => { const ok = dunAllowed(s, parentCfg); return `<button class="tbuy${s === P.pick ? '' : ' off'}" data-hum="set:${s}" style="flex:1;min-width:0">${ok ? '' : '&#128274; '}${esc(DUN_TEXT[s])}</button>`; }).join('');
+    const pickLine = dunAllowed(P.pick, parentCfg) ? DUN_TEXT[P.pick + 'Line'] : DUN_TEXT.locked;
     const starts = [0, ...rests].map(f => `<button class="tbuy${f === P.from ? '' : ' off'}" data-hum="from:${f}">${f ? esc(fillText(DUN_TEXT.restAt, { n: f })) : DUN_TEXT.floor1 === 'Floor 1' && band ? esc(DUN_BAND_NAMES[band]) + ' · floor ' + DUN.bandFloors[band] : DUN_TEXT.floor1}</button>`).join(' ');
     const I = P.q ? dunRowInfo(P.q) : null;
-    body = (P.first ? `<div class="qmsg" style="font-weight:800">${esc(DUN_TEXT.dunna[0])} ${esc(DUN_TEXT.firstLesson)}</div>` : '') +
-      `<div class="qlvl">${esc(fillText(DUN_TEXT.delving, { n: lv }))} · ${esc(fillText(DUN_TEXT.deepest, { band: DUN_BAND_NAMES[band] }))} · ${esc(fillText(DUN_TEXT.triesLeft, { n: left, of: DUN.tries }))}</div>` +
-      `<div class="qlvl" style="margin-top:6px">${DUN_TEXT.pick}</div><div style="display:flex;gap:6px">${sets}</div>` +
-      (I ? `<button class="tbuy" data-hum="go:run" style="display:block;width:100%;margin-top:10px">${DUN_TEXT.enter}: ${esc(fillText(DUN_TEXT.todayRun, { n: I.floors, m: I.est }))}</button>` : '') +
-      `<div class="qlvl" style="margin-top:8px">${DUN_TEXT.dive}: ${DUN_TEXT.startAt}</div><div>${starts}</div><button class="tbuy" data-hum="go:dive" style="display:block;width:100%;margin-top:6px">${DUN_TEXT.enter}: ${DUN_TEXT.dive}</button>`;
+    const enter = I ? `<button class="tbuy" data-hum="go:run" style="display:block;width:100%;margin-top:10px">${DUN_TEXT.enter}: ${esc(fillText(DUN_TEXT.todayRun, { n: I.floors, m: I.est }))}</button>`
+      : `<button class="tbuy" data-hum="go:dive" style="display:block;width:100%;margin-top:10px">${DUN_TEXT.enter}</button>`;
+    body = (P.first ? `<div class="qlvl">${esc(DUN_TEXT.dunna[0])} ${esc(DUN_TEXT.firstLesson)}</div>` : '') +
+      `<div class="qlvl" style="margin-top:6px">${DUN_TEXT.pick}</div><div style="display:flex;gap:6px">${sets}</div><div class="qlvl" style="font-size:13px">${esc(pickLine)}</div>` +
+      enter + (left <= 5 ? `<div class="qlvl">${esc(fillText(DUN_TEXT.triesFew, { n: left }))}</div>` : '') +
+      (I || rests.length ? `<div style="text-align:center;margin-top:6px"><button class="hmore" data-hum="more" style="background:none;border:none;text-decoration:underline;color:inherit;font:inherit;cursor:pointer">${P.more ? DUN_TEXT.fewer : DUN_TEXT.more}</button></div>` : '') +
+      (P.more ? `<div class="qlvl">${DUN_TEXT.startAt}</div><div>${starts}</div><button class="tbuy" data-hum="go:dive" style="display:block;width:100%;margin-top:6px">${DUN_TEXT.enter}: ${DUN_TEXT.dive}</button>` : '');
   }
   P.el.innerHTML = head + body + `<div class="qrow"><button class="qnot">${DUN_TEXT.bye}</button></div></div>`;
 }
@@ -19348,7 +19381,7 @@ function dunStart(id, q, from, setting, stone, team = 0) {
   saveGame();
   dunLoadFloor(first, true);
 }
-function dunLoadFloor(floor, first) {
+function dunLoadFloor(floor, first, after) {
   const el = document.createElement('div');
   el.id = 'dunLoad';
   el.innerHTML = `<div class="box"><div class="line">${esc(DUN_TEXT.loading[Math.floor(Math.random() * DUN_TEXT.loading.length)])}</div><div class="fl">${esc(fillText(DUN_TEXT.loadFloor, { n: floor }))}</div><div class="gl" id="dunLoadGoal"></div></div>`;
@@ -19360,7 +19393,8 @@ function dunLoadFloor(floor, first) {
       const P = dunFloorPlan({ seed, dun: DG.id, day: DG.day, floor, shuffle: DG.shuffle, replay: DG.replay, setting: DG.setting, math: quizLevels.math.use, words: quizLevels.words.use, last: DG.last, prev: DG.prev, team: DG.team || 0, teamMath: DG.team ? 20 : 0 });
       for (const r of P.rejected) dunLog('room_rejected', r.kind + ' ' + r.depth + ' ' + r.reason);
       dunUseFloor(P);
-      DG.floor = floor; DG.deepest = Math.max(DG.deepest, floor); DG.est += P.est;
+      DG.floor = floor; DG.deepest = Math.max(DG.deepest, floor); if (!after) DG.est += P.est;
+      if (after) after();
       const g = document.getElementById('dunLoadGoal');
       if (g) g.textContent = fillText(DUN_TEXT.goal, { goal: (P.rooms.find(r => r.p) ? pzKind(P.rooms.find(r => r.p).kind).goal : DUN_TEXT.stairs) }) + (DG.q ? ' · ' + fillText(DUN_TEXT.about, { m: dunRowInfo(DG.q).est }) : '');
     } catch (e) { logError(e, 'dungeon floor'); el.remove(); paused = false; dunExit('left'); return; }
@@ -19384,11 +19418,17 @@ function dunUseFloor(P) {
   if (dunGroup) { dunScene.remove(dunGroup); dunGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
   dunGroup = new THREE.Group(); dunTaps = [];
   dunScene.add(dunGroup);
+  // 0.6.172: the world's monsters wait up above while the hero is below; the last floor's monsters go
+  if (!DG.inside) DG.worldEnemies = enemies.splice(0);
+  for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].below) enemies.splice(i, 1);
+  fight = null;
   dunBuildCells();
   dunBuildProps();
   const a = P.props.find(p => p.t === 'arrive');
   if (!DG.inside) { DG.inside = true; dunScene.add(avatar); dunScene.add(camera); }
+  playBelow = dunScene;
   px = DUN_X0 + a.x + 0.5; py = DUN_Y0 + DUN_FL + 0.01; pz = DUN_Z0 + a.z + 0.5; vx = vy = vz = 0;
+  for (let k = 0; k < 3 && !hitsBlocks(px, py, pz + 1); k++) pz += 1;   // a few steps in from the back wall, so the camera has room behind and the hero shows (0.6.172)
   camYaw = Math.PI; placeCamera(0, true);
   dunRoomNow = -1; dunHudKey = '';
   dunHudShow(true);
@@ -19484,7 +19524,13 @@ function dunBuildProps() {
     if (pr.t === 'vault') { const g = dunPut(dunBox(1.8, 0.1, 1.8, 0x111018, 0xff5a1a), pr.x, pr.z, 0.02); }
     if (pr.t === 'vaultgate') { const g = dunPut(dunBox(3.2, 3, 0.2, 0x5a2a1a, 0xff5a1a), pr.x, pr.z - 0.4, 1.5); }
     if (pr.t === 'chest') { const g = new THREE.Group(); g.add(dunBox(1.2, 0.7, 0.8, 0x8a5a2b)); const lid = dunBox(1.25, 0.25, 0.85, 0xd9b45a, 0x8a6a10); lid.position.y = 0.45; lid.name = 'lid'; g.add(lid); dunPut(g, pr.x, pr.z, 0.35); dunTap(g, { t: 'chest' }); DG.chest = g; }
-    if (pr.t === 'monster') { const g = dunPut(dunMonsterModel(pr.rattler), pr.x, pr.z); const mon = { g, x: dunWX(pr.x), z: dunWZ(pr.z), hp: DG.setting === 'gentle' ? 2 : 3, rattler: pr.rattler, patrol: !!pr.patrol, room: rm, home: [dunWX(pr.x), dunWZ(pr.z)], t: Math.random() * 6 }; dunTap(g, { t: 'mon', m: mon }); DG.mons.push(mon); }   // the tap keeps the monster itself (0.6.171: an index went wrong once one was sent home)
+    if (pr.t === 'monster') {   // a monster below is one of the game's monsters (0.6.172): held swords, spells and life bars work on it
+      const g = dunPut(dunMonsterModel(pr.rattler), pr.x, pr.z), kind = pr.rattler ? 'rattler' : 'note';
+      const en = { id: 'dun' + DG.mons.length + '.' + P.floor, group: g, g, kind, hp: ENEMY_KINDS[kind].health, base: 1, x: dunWX(pr.x), y: dunWY(), z: dunWZ(pr.z), vx: 0, vy: 0, vz: 0, timer: 1, hitP: 0,
+        below: true, rattler: pr.rattler, patrol: !!pr.patrol, room: rm, home: [dunWX(pr.x), dunWZ(pr.z)], t: Math.random() * 6 };
+      g.traverse(c => { c.userData.enemy = en; }); g.userData.enemy = en;
+      DG.mons.push(en); enemies.push(en);
+    }
     if (!p) continue;
     if (pr.t === 'dial') { const g = new THREE.Group(); p.digits.forEach((_, i) => { const w = dunLabel('0', 0.4, 0.5, '#2b2238', '#ffe9a8'); w.position.set((i - (p.n - 1) / 2) * 0.48, 0, 0); dunTap(w, { t: 'wheel', i, rm }); g.add(w); }); g.rotation.y = Math.PI; dunPut(g, pr.x, pr.z, 1.35); rm.wheels = g.children; }
     if (pr.t === 'plate') { const l = dunLabel([p.clues[pr.i], '•'.repeat(pr.i + 1)], 0.9, 0.7, '#ffe9a8', '#2b2238'); dunPut(l, pr.x, pr.z, 1.6); if (pr.wall === 'W') { l.position.x = DUN_X0 + 1.02; l.rotation.y = Math.PI / 2; } else if (pr.wall === 'E') { l.position.x = DUN_X0 + DUN_W - 1.02; l.rotation.y = -Math.PI / 2; } else { l.position.z = DUN_Z0 + pr.z + 0.98; l.rotation.y = Math.PI; } dunTap(l, { t: 'read', text: 'Number ' + (pr.i + 1) + ': ' + p.clues[pr.i] }); if (p.chained && pr.i === 0) { l.visible = false; rm.chainPlate = l; } }
@@ -19496,7 +19542,7 @@ function dunBuildProps() {
     if (pr.t === 'tplate') { const m = dunLabel(String(p.vals[pr.i]), 1, 1, '#d9b45a', '#2b2238'); m.rotation.x = -Math.PI / 2; dunPut(m, pr.x, pr.z, 0.05); (rm.tp = rm.tp || [])[pr.i] = m; }
     if (pr.t === 'plaque') { const words = pr.words || p.words, l = dunLabel(words, 3.6, 0.35 * words.length + 0.3); dunPut(l, pr.x, pr.z - 0.02, 2.2); l.rotation.y = Math.PI; dunTap(l, { t: 'read', text: words.join(' ') }); }
     if (pr.t === 'lever') { const g = new THREE.Group(); const base = dunBox(0.5, 0.3, 0.3, 0x55575e); g.add(base); const h = dunBox(0.12, 0.8, 0.12, DUN_PZCOL[pr.col]); h.position.y = 0.45; h.rotation.x = -0.5; h.name = 'h'; g.add(h); dunPut(g, pr.x, pr.z, 0.15); dunTap(g, { t: 'lever', i: pr.i, rm }); (rm.levers = rm.levers || [])[pr.i] = g; }
-    if (pr.t === 'scale') { const g = new THREE.Group(); g.add(dunBox(0.15, 1.4, 0.15, 0x8a6a3a)); const beam = dunBox(2.6, 0.1, 0.12, 0xb8862b); beam.position.y = 0.75; beam.name = 'beam'; g.add(beam); const L2 = dunLabel(p.left.join(' + '), 0.9, 0.45, '#ffe9a8', '#2b2238'); L2.position.set(-1.2, 0.35, -0.08); L2.rotation.y = Math.PI; g.add(L2); dunPut(g, pr.x, pr.z, 0.3); rm.scaleG = g; }
+    if (pr.t === 'scale') { const g = new THREE.Group(); g.add(dunBox(0.15, 1.4, 0.15, 0x8a6a3a)); const beam = dunBox(2.6, 0.1, 0.12, 0xb8862b); beam.position.y = 0.75; beam.name = 'beam'; g.add(beam); const L2 = dunLabel(p.left.join(' + '), 1.3, 0.65, '#ffe9a8', '#2b2238'); L2.position.set(-1.2, 1.25, -0.08); L2.rotation.y = Math.PI; g.add(L2); dunPut(g, pr.x, pr.z, 1.0); rm.scaleG = g; }   // on top of its stand, the number above the left pan (0.6.172: it was inside the stand)
     if (pr.t === 'weight') { const m = dunLabel(String(p.shelf[pr.i]), 0.45, 0.45, '#5a5f6a', '#ffffff'); m.rotation.y = Math.PI; dunPut(m, pr.x, pr.z, 0.9); dunTap(m, { t: 'weight', i: pr.i, rm }); (rm.wts = rm.wts || [])[pr.i] = { m, home: m.position.clone() }; }
     if (pr.t === 'runeboard') { const g = new THREE.Group(); const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.08, 32), new THREE.MeshLambertMaterial({ color: 0x9a8f80 })); g.add(disc); rm.sockets = []; p.ring.forEach((sym, i) => { const a = i / p.N * Math.PI * 2, bl = p.blanks.indexOf(i), m = dunLabel(bl >= 0 ? '?' : dunRuneChar(sym), 0.6, 0.6, bl >= 0 ? '#2b2238' : '#f6e3c6', bl >= 0 ? '#ffe9a8' : '#' + DUN_PZCOL[sym].toString(16).padStart(6, '0')); m.rotation.x = -Math.PI / 2; m.position.set(Math.cos(a) * 1.9, 0.06, Math.sin(a) * 1.9); if (bl >= 0) { dunTap(m, { t: 'rune', s: bl, rm }); rm.sockets[bl] = m; } g.add(m); }); dunPut(g, pr.x, pr.z, 0.02); }
     if (pr.t === 'tilefloor') { rm.tileMeshes = []; p.tiles.forEach((row, z) => row.forEach((v, x) => { const m = dunLabel(typeof v === 'number' ? String(v) : '', 0.94, 0.94, typeof v === 'number' ? '#e8dcc0' : '#' + DUN_PZCOL[v].toString(16).padStart(6, '0'), '#2b2238'); m.rotation.x = -Math.PI / 2; dunPut(m, pr.x + x, pr.z + z, 0.02); rm.tileMeshes.push(m); })); const l = dunLabel(p.rule.text, 3.6, 0.8); dunPut(l, 6, rm.z0 + 0.6, 2.4); l.rotation.y = Math.PI; rm.tx0 = pr.x; rm.tz0 = pr.z; }
@@ -19540,7 +19586,7 @@ function dunDrawRoom(rm) {
   if (rm.kind === 'scale' && rm.scaleG) {
     const on = p.shelf.reduce((a, w, i) => a + (st.on[i] ? w : 0), 0), tilt = on === p.target ? 0 : on < p.target ? 0.18 : -0.18;
     rm.scaleG.getObjectByName('beam').rotation.z = -tilt;
-    let k = 0; rm.wts.forEach((w, i) => { if (st.on[i]) { w.m.position.set(rm.scaleG.position.x - 1.2 + (k++) * 0.5, dunWY(1.35), rm.scaleG.position.z - 0.1); } else w.m.position.copy(w.home); });
+    let k = 0; rm.wts.forEach((w, i) => { if (st.on[i]) { w.m.position.set(rm.scaleG.position.x - 1.2 + (k++) * 0.5, dunWY(2.05), rm.scaleG.position.z - 0.1); } else w.m.position.copy(w.home); });
     // the right pan is on the hero's left as they face the scale: the left pan shows the number to match
   }
   if (rm.kind === 'runes' && rm.sockets) rm.sockets.forEach((m, i) => { const s = st.put[i], key = String(s); if (m.userData.v === key) return; m.userData.v = key; const sym = PZ_RUNES[s], nm = dunLabel(s < 0 ? '?' : dunRuneChar(sym), 0.6, 0.6, s < 0 ? '#2b2238' : '#f6e3c6', s < 0 ? '#ffe9a8' : '#' + DUN_PZCOL[sym].toString(16).padStart(6, '0')); m.material.map.dispose(); m.material.map = nm.material.map; m.material.needsUpdate = true; });
@@ -19727,32 +19773,11 @@ function dunMonsters(dt) {
   }
   DG.mons = DG.mons.filter(m => !m.dead);
 }
-// A tap on a monster (or anywhere, with one near): a hit with what is in hand (0.6.171). With a spell in hand it is a
-// fireball from up to 9 blocks away that counts as two hits; otherwise a hit from up to 3.5 blocks. Spells cost nothing below.
-const DUN_REACH = 3.5, DUN_FIRE_REACH = 9;
-let dunFireT = 0;
-function dunSpellHeld() { const d = defOf(held()); return !!(d && d.kind === 'spell'); }
-function dunNearMonster() {
-  const reach = dunSpellHeld() ? DUN_FIRE_REACH : DUN_REACH;
-  let best = null, bd = reach;
-  for (const m of (DG && DG.mons) || []) { if (m.gone) continue; const d = Math.hypot(px - m.x, pz - m.z); if (d <= bd) { bd = d; best = m; } }
-  return best;
-}
-function dunHitMonster(m) {
-  if (typeof m === 'number') m = DG.mons[m];
-  if (!m || m.gone) return;
-  const fire = dunSpellHeld(), d = Math.hypot(px - m.x, pz - m.z);
-  if (d > (fire ? DUN_FIRE_REACH : DUN_REACH)) { say('Too far away! Get closer.', 1500); return; }
-  if (fire) {
-    if (performance.now() - dunFireT < 600) return;
-    dunFireT = performance.now(); sfx('fireball');
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
-    ball.position.set(m.x, dunWY(0.8), m.z); dunGroup.add(ball);
-    setTimeout(() => { dunGroup && dunGroup.remove(ball); ball.geometry.dispose(); ball.material.dispose(); }, 350);
-    m.hp -= 2;
-  } else { m.hp--; swingT = 0.3; }
-  sfx('hit');
-  if (m.hp <= 0) { m.gone = true; sfx('defeat'); say(m.rattler ? DUN_TEXT.rattlerHome : DUN_TEXT.home, 1800); dunBagAdd('gem', 1); dunLogOnce('dungeon_monster', m.rattler ? 'rattler' : 'note', 5000); }
+// A monster below sent home: it sinks and spins away, and leaves a gem in the dungeon bag (0.6.172: reached through the
+// game's own hits and fireballs, defeatEnemy)
+function dunMonsterHome(m) {
+  if (!DG || m.gone) return;
+  m.gone = true; sfx('defeat'); say(m.rattler ? DUN_TEXT.rattlerHome : DUN_TEXT.home, 1800); dunBagAdd('gem', 1); dunLogOnce('dungeon_monster', m.rattler ? 'rattler' : 'note', 5000);
 }
 function dunHurt(n, line) {
   if (!DG) return;
@@ -19816,7 +19841,15 @@ function dunExit(how, sum = {}) {
   dunLog('run_ended', how + ' ' + R.cleared + ' ' + mins + ' ' + (R.label || (R.team ? 'team' : 'dive')));
   if (R.team) { dunLog('team_run_ended', how + ' ' + R.team); if (how === 'completed') dunHero.teamRuns = (dunHero.teamRuns || 0) + 1; for (const f of others.values()) if (f.g.parent !== scene) scene.add(f.g); }
   dunLogAdd(dunHero, dunToday(), { runs: 1, deepest: R.deepest, minutes: mins, subjects: R.subjects });
+  playBelow = null;
   if (dunScene) { scene.add(avatar); scene.add(camera); if (dunGroup) { dunScene.remove(dunGroup); dunGroup = null; } }
+  // 0.6.172: the monsters below go, the world's come back; fireballs and sparks still flying below are put out
+  for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].below) enemies.splice(i, 1);
+  if (R.worldEnemies) enemies.push(...R.worldEnemies);
+  fight = null;
+  for (const f of fireballs.splice(0)) unplace(f.mesh);
+  for (const p2 of sparks.splice(0)) { unplace(p2.m); p2.mat.dispose(); }
+  for (const b2 of blasts.splice(0)) { unplace(b2.mesh); b2.mat.dispose(); }
   dunSecretG = null;
   dunP = null; dunCells = null; DG = null;
   const s = R.stone; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; vx = vy = vz = 0;
@@ -19881,7 +19914,6 @@ function dunTapDo(info) {
   if (info.t === 'weight') return dunAct(rm, { w: info.i });
   if (info.t === 'rune') return dunAct(rm, { s: info.s });
   if (info.t === 'mirror') return dunAct(rm, { m: info.m });
-  if (info.t === 'mon') return dunHitMonster(info.m);
   if (info.t === 'chest') return dunTapChest();
   if (info.t === 'rest') return dunRestCard();
   if (info.t === 'dunna') { say(DUN_TEXT.dunna[1 + Math.floor(Math.random() * 5)], 2500); dunHint('dunna'); return; }
@@ -20043,8 +20075,21 @@ function dunTeamRooms() {
   }
 }
 // ---- Saved with the game ----
-// A game closed while below comes back at the humstone with the dungeon bag (as if the hero walked out)
-const dunSave = () => ({ ...dunHero, met: !!dunHero.met, pick: dunHero.pick || '', bagUp: DG ? DG.bag : undefined });
+// A game closed while below (0.6.172, Nick: "when I log out and back in I teleport back"): the run is kept with the game,
+// floor, hearts, dungeon bag, rooms solved and the place on the floor, and the hero is back in it on return. A team run
+// cannot wait for its friends, so it ends as before: back at the humstone with the dungeon bag. The quest chosen on the
+// Quests tab (and its arrow) is kept too.
+const DUN_RUN_KEYS = ['id', 'q', 'label', 'day', 'from', 'last', 'floor', 'setting', 'max', 'hearts', 'bag', 'secs', 'est', 'subjects', 'cleared', 'xp', 'puzzles', 'deepest', 'stone', 'back', 'replay', 'shuffle', 'prev'];
+function dunRunSave() {
+  if (!DG || DG.team || !dunP) return undefined;
+  const r = {}; for (const k of DUN_RUN_KEYS) r[k] = DG[k];
+  r.solved = dunP.rooms.map((rm, i) => rm.p && rm.solved ? i : -1).filter(i => i >= 0);
+  r.at = [px - DUN_X0, py - DUN_Y0, pz - DUN_Z0].map(v => Math.round(v * 100) / 100);
+  return JSON.parse(JSON.stringify(r));
+}
+const dunSave = () => ({ ...dunHero, met: !!dunHero.met, pick: dunHero.pick || '', bagUp: DG && DG.team ? DG.bag : undefined, run: dunRunSave(),
+  goalQ: !DG && dunPendingQ ? JSON.parse(JSON.stringify(dunPendingQ)) : undefined, goalAt: !DG && dunGoal ? [dunGoal.x, dunGoal.z] : undefined });
+let dunResumeRun = null;
 function dunLoad(a) {
   dunHero = dunHeroFrom(a); dunHero.met = !!(a && a.met); dunHero.pick = a && DUN_LEVELS.includes(a.pick) ? a.pick : '';
   if (dunHero.glow) setTimeout(() => setAvatarGlow(true), 0);
@@ -20053,6 +20098,39 @@ function dunLoad(a) {
     for (const [id, n] of Object.entries(up)) if (Number.isInteger(n) && n > 0 && n < 10000) { if (id === 'gem') gemChange(n, 'dungeon:bag'); else if (ITEMS[id]) inv[id] = (inv[id] || 0) + n; }
     dunLog('run_ended', 'left 0 0 closed'); renderUI(); saveGame();
   }, 0);
+  setTimeout(() => {   // after the game has started (these are set up further down)
+    dunResumeRun = dunRunOk(a && a.run) ? a.run : null;
+    if (!dunResumeRun && a && a.goalQ && typeof a.goalQ === 'object' && typeof a.goalQ.id === 'string' && DUNGEONS.some(d => d.id === a.goalQ.id)) {
+      dunPendingQ = a.goalQ;
+      if (Array.isArray(a.goalAt) && a.goalAt.length === 2 && a.goalAt.every(Number.isFinite)) { dunGoal = { x: a.goalAt[0], z: a.goalAt[1] }; dunGoalId = a.goalQ.id; }
+    }
+  }, 0);
+}
+function dunRunOk(r) {
+  return !!(r && typeof r === 'object' && DUNGEONS.some(d => d.id === r.id) && Number.isInteger(r.floor) && r.floor >= 1 && r.floor <= 1000 && Number.isInteger(r.hearts) && r.hearts > 0
+    && ['gentle', 'bold', 'daring'].includes(r.setting) && r.stone && Number.isFinite(r.stone.x) && Number.isFinite(r.stone.z) && Array.isArray(r.back) && Array.isArray(r.at) && r.bag && typeof r.bag === 'object');
+}
+// Back into a kept run, once the game is running (called from the game loop): no try is used, nothing is given again
+function dunResume() {
+  const r = dunResumeRun; dunResumeRun = null;
+  if (!r || DG) return;
+  DG = { ...r, team: 0, hurtT: 0, inside: false, solved: undefined, at: undefined, bag: { ...r.bag }, subjects: { ...(r.subjects || {}) } };
+  dunLoadFloor(r.floor, false, () => {
+    for (const i of r.solved || []) { const rm = dunP.rooms[i]; if (rm && rm.p && !rm.solved) dunReopen(rm); }
+    const [x, y, z] = r.at; if ([x, y, z].every(Number.isFinite) && !hitsBlocks(DUN_X0 + x, DUN_Y0 + y, DUN_Z0 + z)) { px = DUN_X0 + x; py = DUN_Y0 + y; pz = DUN_Z0 + z; }
+    placeCamera(0, true); dunHudKey = '';
+  });
+}
+// A room solved before the game was closed: it stands solved again (its door open, its answer showing), with no reward again
+function dunReopen(rm) {
+  const K = pzKind(rm.kind), before = rm.st;
+  let st = JSON.parse(JSON.stringify(rm.p.st)); for (const a of rm.p.sol || []) { st = K.act(rm.p, st, a); delete st.pop; }
+  if (rm.kind === 'statues') { delete st.moved; dunStatueCells(rm, before, st); }
+  rm.st = st; rm.solved = true;
+  if (rm.door !== null && rm.door !== undefined) for (let x = 5; x <= 7; x++) for (let y = DUN_FL; y < DUN_FL + 3; y++) dunSetCell(x, y, rm.door, DC.AIR);
+  for (const d of dunGroup.children.filter(o => o.name === 'doors')) dunGroup.remove(d);
+  dunRebuildDoors();
+  try { dunDrawRoom(rm); } catch (e) { logError(e, 'dungeon resume'); }
 }
 // While below, the saved place is the humstone, never the box
 const dunSavePos = () => DG ? [DG.stone.x + 1.5, humTop(Math.floor(DG.stone.x + 1.5), Math.floor(DG.stone.z + 1.5)) + 0.01, DG.stone.z + 1.5] : null;
@@ -22060,7 +22138,7 @@ window.gameTest = {
     card: () => tradePanel && tradePanel.el.innerHTML, closeCard: () => closeTrade(), hud: () => dunHud ? (dunHudKey = '', dunHudDraw(), dunHud.innerHTML) : '',
     openStone: id => { dunStones(); const d = DUNGEONS.findIndex(x => x.id === id), s = dunNearestStone(id); if (!s) return false; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; humT = 0; updateHumstones(0); const o = [...humObjs.values()].find(x => x.d === d); if (o) openHumstone(o, true); return !!(o && tradePanel); },
     humShown: id => { dunStones(); humT = 0; updateHumstones(0); const d = DUNGEONS.findIndex(x => x.id === id); const o = [...humObjs.values()].find(x => x.d === d); return o ? o.group.visible : null; },
-    activity: () => dunActivityHtml(), day: () => dunToday(), newDay: d => dunNewDay(dunHero, d), glow: () => !!(avatarGlow && avatarGlow.visible), goal: () => dunGoal, events: () => evSeen.filter(e => /^(quests_|quest_|daily_all|dungeon_|floor_|run_|tries_|hint_|puzzle_|room_|secret_|bag_|team_|points_|leaderboard_)/.test(e)),
+    activity: () => dunActivityHtml(), day: () => dunToday(), newDay: d => dunNewDay(dunHero, d), glow: () => !!(avatarGlow && avatarGlow.visible), goal: () => dunGoal, pending: () => dunPendingQ && dunPendingQ.id, events: () => evSeen.filter(e => /^(quests_|quest_|daily_all|dungeon_|floor_|run_|tries_|hint_|puzzle_|room_|secret_|bag_|team_|points_|leaderboard_)/.test(e)),
     setStone: () => DG && DG.stone, ceiling: () => dunCeiling(parentCfg),
     friend: (key, meta) => { let o = others.get(key); if (!o) { o = makeOther(key, meta); others.set(key, o); } Object.assign(o, { name: safeName(meta.name), m: meta, x: meta.x, y: meta.y, z: meta.z }); return true; },
     friendAt: (key, lx, lz, dt) => { const o = others.get(key); o.x = DUN_X0 + lx + 0.5; o.z = DUN_Z0 + lz + 0.5; o.y = dunWY(0.01); o.m = { ...o.m, dt }; },
@@ -22390,6 +22468,7 @@ window.gameTest = {
   askKind: kind => { if (friend) { friend.q = makeQuestion(kind); friend.wrong = 0; friend.spell = []; friend.fixed = 0; friend.help = 0; friend.hints = 0; } },   // gives the friend on screen a question of one kind
   walkAway: blocks => { px += blocks; let y = H - 1; while (y > 0 && !solid(get(Math.floor(px), y, Math.floor(pz)))) y--; py = y + 1.01; vy = 0; },   // puts the character this many blocks to the side, on the ground FRIEND: { GAP: FRIEND_GAP, FIRST: FRIEND_FIRST, AFTER_SOLVE: FRIEND_AFTER_SOLVE, STOP: FRIEND_STOP, STAY: FRIEND_STAY, FAR: FRIEND_FAR, CLEAR: FRIEND_MONSTER_CLEAR },
   // Where an enemy's middle is on the screen: [x, y] (y from the top), and whether it is in front of the camera
+  dunX0: DUN_X0, dunZ0: DUN_Z0, dunWorldEnemies: () => DG && DG.worldEnemies,
   screenOf: en => { const v = new THREE.Vector3(en.x, en.y + 0.5, en.z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z < 1]; },
 };
 // ---- Start-up done (0.6.142) ----

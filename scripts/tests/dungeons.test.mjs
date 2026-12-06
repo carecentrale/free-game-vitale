@@ -339,11 +339,30 @@ test('0.6.171: losing the last heart to a monster never leaves the hero in the d
   assert.match(game, /if \(!dunP && dunUpSpot && px >= DUN_X0 - 2\) \{ \[px, py, pz\] = dunUpSpot;/);
   assert.match(game, /dunUpSpot = \[px, py, pz\];\n  placeCamera\(0, true\);/);
 });
-test('0.6.171: fighting below works: a tap keeps the monster itself (not a number that shifts), a tap anywhere hits the nearest monster in reach, and a spell in hand is a fireball from further away', () => {
-  assert.match(game, /dunTap\(g, \{ t: 'mon', m: mon \}\)/);
-  assert.match(game, /if \(info\.t === 'mon'\) return dunHitMonster\(info\.m\);/);
-  assert.doesNotMatch(game, /t: 'mon', i: DG\.mons\.length/);
-  assert.match(game, /if \(!pendingDun\) \{ const m = dunNearMonster\(\); if \(m\) pendingDun = \{ t: 'mon', m \}; \}/);
-  assert.match(game, /const DUN_REACH = 3\.5, DUN_FIRE_REACH = 9;/);
-  assert.match(game, /m\.hp -= 2;/);
+test('0.6.172: below, the hero is the same hero: monsters are the game\'s own monsters (held swords, spells, life bars), the world\'s fights and spells run below, and a monster sent home leaves a gem', () => {
+  assert.match(game, /note: +\{ name: 'Wrong note'[^\n]*below: true \}/);
+  assert.match(game, /rattler: \{ name: 'Rattler'[^\n]*below: true \}/);
+  assert.match(game, /const ENEMY_LIST = Object\.keys\(ENEMY_KINDS\)\.filter\(k => !ENEMY_KINDS\[k\]\.below\);/, 'never met up in the world');
+  assert.match(game, /DG\.mons\.push\(en\); enemies\.push\(en\);/);
+  assert.match(game, /if \(en\.below\) \{ en\.group\.traverse\(c => \{ c\.userData\.enemy = null; \}\); dunMonsterHome\(en\); return; \}/);
+  assert.match(game, /\} else \{   \/\/ below: the same fights, spells and life bars as up in the world \(0\.6\.172\)[^\n]*\n    updateFight\(dt\);\n    updateFireballs\(dt\);\n    updateLifeBars\(\);/);
+  assert.match(game, /const playRoot = \(\) => /);
+  assert.doesNotMatch(game, /dunNearMonster|DUN_FIRE_REACH/, 'no fighting of its own below');
+  assert.match(game, /if \(!DG\.inside\) DG\.worldEnemies = enemies\.splice\(0\);/);
+  assert.match(game, /if \(R\.worldEnemies\) enemies\.push\(\.\.\.R\.worldEnemies\);/);
+});
+
+test('0.6.172: the dungeon progress survives closing the game (it was set back to new on every start), and a run below is kept', () => {
+  assert.match(game, /var dunHero;   \/\/ read from the saved game further up[^\n]*\nif \(!dunHero\) dunHero = dunHeroNew\(\);/);
+  assert.doesNotMatch(game, /var dunHero = dunHeroNew\(\);/);
+  assert.match(game, /run: dunRunSave\(\),/);
+  assert.match(game, /if \(dunResumeRun && !DG && !paused\) dunResume\(\);/);
+  assert.match(game, /goalQ: !DG && dunPendingQ \?/, 'the quest chosen on the Quests tab is kept');
+});
+test('0.6.172: the humstone card is quieter: setting, one Enter, Not now; diving deeper behind "Dive deeper..."; the scale\'s number sits above the left pan; a new floor starts a few steps in', () => {
+  const card = game.slice(game.indexOf('function renderHumstone()'), game.indexOf('// ---- Going down and coming back up ----'));
+  assert.match(card, /DUN_TEXT\.more/); assert.match(card, /P\.more \?/);
+  assert.doesNotMatch(card, /DUN_TEXT\.delving/, 'no level line on the card');
+  assert.match(game, /L2\.position\.set\(-1\.2, 1\.25, -0\.08\)/);
+  assert.match(game, /for \(let k = 0; k < 3 && !hitsBlocks\(px, py, pz \+ 1\); k\+\+\) pz \+= 1;/);
 });

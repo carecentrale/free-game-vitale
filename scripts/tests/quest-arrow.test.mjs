@@ -78,7 +78,7 @@ test('0.6.169: see-through land: only land blocks are cut (in the fragment shade
   assert.ok(blk.length > 200);
   assert.match(blk, /for \(const list of Object\.values\(blockMats\)\) for \(const m of new Set\(list\)\) cutMat\(m\);/);
   assert.match(blk, /vViewPosition\.z < uCut\.w - 0\.7/, 'only what is nearer than the hero');
-  assert.match(game, /if \(camRoof\(px, py, pz\) \|\| !camLandHit\(/, 'a roof or an airship hull still brings the camera in');
+  assert.match(game, /if \(dunP \|\| camRoof\(px, py, pz\) \|\| !camLandHit\(/, 'below (0.6.172), a roof or an airship hull still brings the camera in');
   assert.match(game, /landCutHides\(e\.clientX, e\.clientY\)/, 'a tap goes through cut-away land');
   const eyes = game.slice(game.indexOf("if (viewMode === 'eyes') {", game.indexOf('function placeCamera(')), game.indexOf('backGoal(camGoal);', game.indexOf('function placeCamera(')));
   assert.match(eyes, /landCut\.on\.value = 0;/, 'nothing is cut through the eyes');
@@ -91,4 +91,8 @@ test('0.6.171: no shaking: the land check walks the same steps with the same sma
   assert.match(game.slice(game.indexOf('function camClear('), game.indexOf('function camRoom(')), /const r = 0\.2;/);
   assert.match(land, /const r = 0\.2;/);
   assert.match(land, /for \(const ox of \[-r, r\]\) for \(const oy of \[-r, r\]\) for \(const oz of \[-r, r\]\)/);
+});
+
+test('0.6.172: below, the camera stays low and close (Nick: zoomed out above the dungeon)', () => {
+  assert.match(game, /if \(dunP\) \{   \/\/ below \(0\.6\.172\): the camera stays low and close[^\n]*\n[^\n]*flat > 4 \? 4 \/ flat : 1;\n    camGoal\.set\(px \+ ox \* k, Math\.min\(camGoal\.y, py \+ 2\.4\), pz \+ oz \* k\);/);
 });

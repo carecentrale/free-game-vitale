@@ -5969,7 +5969,7 @@ test('EPIC-8: a humstone card shows Gentle, Bold and Daring with the grown-up\'s
       D.parent({ dungeon_max: 'gentle' });
       out.open = D.openStone('clinkety');
       const c = D.card() || '';
-      out.locks = (c.match(/A grown-up can open this/g) || []).length;
+      out.locks = (c.match(/\u{1F512}/gu) || []).length;   // 0.6.172: a lock on each locked setting (the quieter card)
       out.hasThree = ['Gentle', 'Bold', 'Daring'].every(w => c.includes(w));
       D.closeCard();
       D.parent({ dungeon_max: 'daring' });
@@ -6011,8 +6011,10 @@ test('EPIC-8: a humstone card shows Gentle, Bold and Daring with the grown-up\'s
     for (const k of ['tries_used', 'dungeon_entered', 'floor_cleared', 'puzzle_solved', 'run_ended completed']) assert.ok(c.events.some(e => e.startsWith(k)), k);
     assert.deepEqual(errors, []);
   }));
-test('0.6.171: below, a tap hits the nearest monster (by hand from close, a fireball from further with a spell); the last heart lost to a monster brings the hero up in the world', { skip, timeout: 300000 }, () =>
+test('0.6.172: below, a sword hits a monster as up in the world (with its life bar); the last heart lost to a monster brings the hero up in the world', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await settle(page);
     await page.evaluate(() => window.gameTest.dun.start('hearthollow', 'bold'));
     await dunWaitIn(page);
     let ok = false;
@@ -6021,18 +6023,62 @@ test('0.6.171: below, a tap hits the nearest monster (by hand from close, a fire
       if (!ok) { await page.evaluate(() => window.gameTest.dun.next()); await dunWaitIn(page); }
     }
     assert.ok(ok, 'a floor with monsters');
-    const tap = () => page.evaluate(() => { const c = document.querySelector('body > canvas'), ev = t => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: 300, clientY: 300, pointerId: 9, button: 0, pointerType: 'mouse' })); ev('pointerdown'); ev('pointerup'); });
-    const r = await page.evaluate(() => { const D = window.gameTest.dun, m = D.plan().mons[0]; D.goTo(m.lx + 1.5, m.lz); return m.hp; });
-    await tap();
-    const after = await page.evaluate(() => window.gameTest.dun.plan().mons[0].hp);
-    assert.ok(after < r, 'a tap by hand hits the monster close by: ' + r + ' -> ' + after);
-    const back = await page.evaluate(() => { const g = window.gameTest, D = g.dun, m = D.plan().mons.find(x => !x.gone); D.hurt(D.run().hearts - 1); D.goTo(m.lx, m.lz); return true; });
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, D = g.dun, en = g.enemies.find(e => e.below);
+      D.goTo(en.x - g.dunX0 - 0.5, en.z - g.dunZ0 - 0.5 + 1.4, 0.01, Math.PI);
+      g.settleCamera();
+      const hp = en.hp, [sx, sy] = g.screenOf(en), a = g.aimAt(sx, sy);
+      const c = document.querySelector('body > canvas'), ev = t => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: sx, clientY: sy, pointerId: 9, button: 0, pointerType: 'mouse' }));
+      ev('pointerdown'); ev('pointerup');
+      return { kind: en.kind, aimed: !!(a && a.enemy === en), hp, after: en.hp, worldKept: (g.dunWorldEnemies() || []).length >= 0 };
+    });
+    assert.ok(r.aimed, 'the monster is under the pointer: ' + JSON.stringify(r));
+    assert.ok(r.after < r.hp, 'the sword hit it: ' + JSON.stringify(r));
+    await page.evaluate(() => { const g = window.gameTest, D = g.dun, en = g.enemies.find(e => e.below && !e.gone); D.hurt(D.run().hearts - 1); D.goTo(en.x - g.dunX0 - 0.5, en.z - g.dunZ0 - 0.5); });
     await page.waitForFunction(() => !window.gameTest.dun.inside(), null, { timeout: 20000 });
     await page.waitForTimeout(500);
-    const up = await page.evaluate(() => { const g = window.gameTest; return { head: g.isSolid(g.blockAt(Math.floor(g.pos[0]), Math.floor(g.pos[1] + 1.6), Math.floor(g.pos[2]))), inside: g.dun.inside() }; });
-    assert.ok(!up.inside && !up.head, 'up in the world, not inside stone: ' + JSON.stringify(up));
+    const up = await page.evaluate(() => { const g = window.gameTest; return { head: g.isSolid(g.blockAt(Math.floor(g.pos[0]), Math.floor(g.pos[1] + 1.6), Math.floor(g.pos[2]))), inside: g.dun.inside(), below: g.enemies.filter(e => e.below).length }; });
+    assert.ok(!up.inside && !up.head && up.below === 0, 'up in the world, not inside stone, no monster from below left: ' + JSON.stringify(up));
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
-  }));
+  }, { device: PC, saves: [phoneGame()] }));
+test('0.6.172: a dungeon run is kept when the game is closed: back on the same floor, with the room solved and the same place; a chosen quest keeps its arrow', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.evaluate(() => window.gameTest.dun.start('hearthollow', 'bold'));
+    await dunWaitIn(page);
+    await page.evaluate(() => window.gameTest.dun.next());
+    await dunWaitIn(page);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: '/home/claude/scratch/floor2.png' });
+    const before = await page.evaluate(() => {
+      const g = window.gameTest, D = g.dun, P = D.plan(), i = P.rooms.findIndex(r => r.kind && !r.solved);
+      if (i >= 0) D.solve(i);
+      const a = P.props.length; D.goTo(6, P.rooms[0].z0 + 1);
+      g.saveGame();
+      return { floor: D.run().floor, i, pos: g.pos.slice(), hearts: D.run().hearts, tries: D.hero().tries, day: D.hero().day, saved: JSON.parse(localStorage.getItem('kidsgame.slot.0') || '{}').dg };
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.gameTest && window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 90000 });
+    await page.waitForTimeout(500);
+    const after = await page.evaluate(() => { const g = window.gameTest, D = g.dun; return { floor: D.run().floor, solved: D.plan().rooms.map(r => r.solved), pos: g.pos.slice(), hearts: D.run().hearts, tries: D.hero().tries }; });
+    assert.equal(after.floor, before.floor, 'the same floor');
+    if (before.i >= 0) assert.ok(after.solved[before.i], 'the solved room stays solved');
+    assert.ok(Math.hypot(after.pos[0] - before.pos[0], after.pos[2] - before.pos[2]) < 0.6, 'the same place: ' + JSON.stringify([before.pos, after.pos]));
+    assert.equal(after.hearts, before.hearts); assert.equal(after.tries, before.tries, 'no try used again ' + JSON.stringify({ d: before.day, t: before.tries, s: before.saved && [before.saved.tries, before.saved.day, !!before.saved.run]}));
+    // a quest chosen on the Quests tab keeps its arrow after closing the game
+    await page.evaluate(() => window.gameTest.dun.exit('left'));
+    const q = await page.evaluate(() => { const g = window.gameTest, D = g.dun; D.closeCard && D.closeCard(); const html = D.quests(); const clicked = D.click('[data-qgo]'); return { clicked, goal: D.goal(), pending: D.pending() }; });
+    assert.ok(q.clicked && q.pending, 'a quest was chosen: ' + JSON.stringify(q));
+    await page.evaluate(() => window.gameTest.saveGame());
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await playing(page);
+    await page.waitForTimeout(300);
+    const kept = await page.evaluate(() => ({ pending: window.gameTest.dun.pending(), goal: window.gameTest.dun.goal() }));
+    assert.equal(kept.pending, q.pending, 'the chosen quest is kept');
+    assert.equal(!!kept.goal, !!q.goal, 'and its arrow');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
+
 test('EPIC-8: defeat loses the unsealed dungeon bag; sealing at a rest stone keeps it; lava drains hearts; Dungeons Off closes every humstone and leaves only Errands', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await page.evaluate(() => window.gameTest.dun.start('hearthollow', 'bold'));
