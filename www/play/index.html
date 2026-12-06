@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.177 (3D)</title>
+<title>Adventurers of Drenerics v0.6.178 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -167,6 +167,8 @@
   #questList .qrow{display:flex;align-items:center;gap:6px;margin:4px 0;padding:6px;border-radius:10px;background:rgba(154,106,60,.12)}
   #questList .qn{flex:1;min-width:0}
   #questList .qs{font-size:12px;opacity:.85}
+  #questList .qrow.qfollow{background:rgba(59,111,216,.16);box-shadow:inset 0 0 0 3px #3b6fd8}
+  #questList .qon{font-weight:800;color:#2a56b0}
   #questList .qok{font-size:12px;font-weight:700;color:#2e852e}
   #questList button{min-height:40px;min-width:44px;padding:0 10px}
   #questList button[disabled]{opacity:.4}
@@ -3325,7 +3327,7 @@ const DUN_TEXT = {
   glowDone: "You sang the whole of today's tune! The humstones ring gold.", go: 'Go', showMe: 'Show me', replay: 'Replay', shuffled: 'shuffled {n} times', shuffled1: 'shuffled once',
   shuffleAsk: 'Shuffle the rooms? Rewards go down {p}%.', yes: 'Yes', no: 'No', about: 'about {m} min', floors: '{n} floors', heroes2: '2+ heroes', heroes3: '3+ heroes',
   resting: 'Dungeons are resting for now.', partly: 'partly done', staysDays: 'stays {n} more days', staysDay: 'stays 1 more day', noErrands: 'No errands right now. Vendors and keepers have some.',
-  gems: '{n} gems', points: '{n} points', took: 'took {m} min', arrowSet: 'Follow the arrow to a glowing humstone.', newList: 'New quests today!',
+  gems: '{n} gems', points: '{n} points', took: 'took {m} min', arrowSet: 'Follow the arrow to a glowing humstone.', arrowWhat: 'Humstone', following: 'Following', newList: 'New quests today!',
   humTitle: 'The humstone of {name}', delving: 'Delving level {n}', deepest: 'Deepest open: {band}', triesLeft: 'Tries left today: {n} of {of}',
   startAt: 'Start at', more: 'Dive deeper...', fewer: 'Less', triesFew: 'Tries left today: {n}', floor1: 'Floor 1', restAt: 'Rest stone, floor {n}', todayRun: "Today's run: {n} floors, about {m} min", dive: 'Dive deeper', enter: 'Enter', bye: 'Not now',
   pick: 'How bold do you feel?', ready: 'Ready', notReady: 'Not ready yet', teamShuffle: 'Shuffle the rooms (everyone taps Yes)', teamSetting: 'Your team goes in {s}: the gentlest choice of your grown-ups.', roomWaits: 'This room waits for a friend. Walk out keeps your bag.', locked: 'A grown-up can open this', restingNight: 'The way down is resting until midnight.', waitFriend: 'This door waits for a friend.',
@@ -5991,6 +5993,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.178', title: 'The quest arrow leads where you chose', items: [
+    'When you tap Go on a quest, the arrow now leads only to that quest\'s humstone and says Humstone. Before, it could lead to an errand instead.',
+    'The quest you are following shows Following on the Quests tab.',
+    'An arrow to someone in a castle now points at them, not at the castle roof.',
+  ] },
   { v: '0.6.177', title: 'A steady camera in the dungeons', items: [
     'In the dungeons, the camera no longer shakes when you turn beside a wall.',
     'On the balance scale, the stones you put on now sit on the other pan, so they no longer cover the number to match.',
@@ -13844,15 +13851,31 @@ function tapMissionObj(o) {
 function missionTargets() {
   const tg = tutGoal();   // the first adventure uses this one arrow (0.6.129, SPEC-041)
   if (tg) return [tg];
+  // 0.6.178 (Nick's report of 6 Dec 2026: Go on the special quest led to an errand's castle): a quest chosen with Go is the
+  // only goal while it is on; before, the arrow went to whichever goal was nearest, an errand or a trading post too
+  if (typeof dunGoal !== 'undefined' && dunGoal) { const t = [dunGoal.x, dunGoal.z]; t.what = DUN_TEXT.arrowWhat; return [t]; }
   const out = [];
   for (const m of missions.taken) {
-    if (m.kind === 'deliver' && m.at) out.push(m.at);
+    if (m.kind === 'deliver' && m.at) out.push(missionCousinAt(m) || m.at);
     else if (missionShows(m) && m.at) out.push(m.at);
   }
   if (typeof postGoal !== 'undefined' && postGoal) out.push([postGoal.x, postGoal.z]);   // a trading post chosen on a castle board (0.6.122, SPEC-051)
-  if (typeof dunGoal !== 'undefined' && dunGoal) out.push([dunGoal.x, dunGoal.z]);   // Go on the Quests tab: the nearest humstone (0.6.163, SPEC-085)
   return out;
 }
+// ---- The arrow at a person, not on a roof (0.6.178, Nick's report of 6 Dec 2026: "why is it pointing to the castle flag roof?") ----
+// A parcel's goal is the cousin's castle. Once that castle is drawn, the arrow leads to the cousin at their stall (with the
+// height of their feet); farther away it leads to the castle, at the height of its ground, not above its tallest block.
+const missionCousinPt = new THREE.Vector3();
+function missionCousinAt(m) {
+  const v = vendorsNear().find(x => x.job === m.job && x.c && castleId(x.c) === m.to);
+  if (!v || !v.group) return null;
+  v.group.getWorldPosition(missionCousinPt);
+  const t = [missionCousinPt.x, missionCousinPt.z]; t.y = missionCousinPt.y + 0.6; t.near = 3;
+  return t;
+}
+// The height the arrow stands on where a goal has none of its own: inside a castle, the castle's ground (its roof is not the goal)
+const missionGoalFloor = (x, z) => { const c = castlesIn(Math.floor(x), Math.floor(z), Math.floor(x), Math.floor(z))[0]; return c && c.floorY ? c.floorY : landTop(x, z); };
+// ---- end of the arrow at a person ----
 // ---- Quest arrow place (0.6.123) ----
 // Where the quest arrow goes on the screen. When the goal is in front and on the screen, the arrow floats just above it and
 // points down at it (before, it stayed at the top edge pointing up, which looked like pointing at the sky). Otherwise it
@@ -13893,7 +13916,7 @@ function missionArrow() {
   const fwd = camera.getWorldDirection(missionFwd);
   const ang = Math.atan2(best.t[0] - px, best.t[1] - pz) - Math.atan2(fwd.x, fwd.z);   // 0 is straight ahead
   // The goal's own ground height (0.6.166): before, a goal with no height of its own used the child's, so the arrow hung in the air
-  const bm = missions.taken.find(m => m.at === best.t), lt = landTop(best.t[0], best.t[1]), ty = best.t.y !== undefined ? best.t.y - 0.6 : bm && bm.y ? bm.y : lt > 1 ? lt : py;
+  const bm = missions.taken.find(m => m.at === best.t), lt = missionGoalFloor(best.t[0], best.t[1]), ty = best.t.y !== undefined ? best.t.y - 0.6 : bm && bm.y ? bm.y : lt > 1 ? lt : py;
   // A goal farther than the camera draws (0.6.168): before, it was taken as behind the child, so the arrow went back to the top
   // edge and pointed at the sky. Now in front means in front of the camera, and a far goal is projected at the same direction
   // but 100 blocks out, which lands on the same spot of the screen (near the horizon).
@@ -13906,7 +13929,7 @@ function missionArrow() {
   missionArrowEl.style.left = a.x + 'px';
   missionArrowEl.style.top = a.y + 'px';
   missionArrowEl.firstChild.style.transform = `rotate(${a.rot}rad)`;
-  const md = missionArrowEl.lastChild, dw = missionDistWords(best.d);
+  const md = missionArrowEl.lastChild, dw = (best.t.what ? best.t.what + ' · ' : '') + missionDistWords(best.d);   // 0.6.178: 'Humstone · 45 m away'
   if (md.textContent !== dw) md.textContent = dw;
   md.style.top = a.y > innerHeight - 170 ? '-22px' : '46px';   // under the arrow, or above it near the bottom edge
 }
@@ -14562,7 +14585,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.177';
+const VERSION = '0.6.178';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17371,7 +17394,7 @@ var postGoal = null;
 function followPost(c, i) {
   const p = postsForBoard(c).road[i], e = p && castleNetwork().edges.find(x => x.key === p.key), at = e && postSpot(e);
   if (!at) return 'That road is not ready yet.';
-  postGoal = { id: p.id, x: at[0], z: at[1], name: p.name };
+  postGoal = { id: p.id, x: at[0], z: at[1], name: p.name }; dunGoal = null; dunGoalId = '';   // one goal at a time (0.6.178)
   logOnce('post_arrow', p.kind, 10000);
   return 'Follow the arrow to the ' + p.name + '!';
 }
@@ -19535,6 +19558,9 @@ function dunRowInfo(q) {
   return { band, from, floors: rf.floors, est: dunAboutMin(rf.est), sh, reward: dunPoints(q.label, band, sh) };
 }
 const dunDoneKey = q => q.id + ':' + q.label;
+// ---- The quest being followed (0.6.178, Nick's report of 6 Dec 2026: "I can't even see if it's selected") ----
+const dunFollowing = key => !!(dunGoal && dunPendingQ && dunDoneKey(dunPendingQ) === key);
+// ---- end of the quest being followed ----
 function dunQuestsHtml() {
   const L = dunDailyNow(), mk = q => {
     const D = dunById(q.id), I = dunRowInfo(q), done = dunHero.done[dunDoneKey(q)], entered = dunHero.entered.includes(q.id), key = dunDoneKey(q);
@@ -19543,13 +19569,14 @@ function dunQuestsHtml() {
     if (dunConfirm === key) return `<div class="qrow"><div class="qn">${esc(fillText(DUN_TEXT.shuffleAsk, { p: dunNextDrop(I.sh) }))}</div><button data-qyes="${key}">${DUN_TEXT.yes}</button><button data-qno="1">${DUN_TEXT.no}</button></div>`;
     const btns = done ? `<span class="qok">&#10003; ${esc(fillText(DUN_TEXT.took, { m: done.min }))}</span><button data-qgo="${key}">${DUN_TEXT.replay}</button>`
       : `<button data-qgo="${key}">${DUN_TEXT.go}</button><button data-qshuf="${key}" ${entered ? 'disabled' : ''} aria-label="Shuffle">&#10227;</button>`;
-    return `<div class="qrow"><div class="qn"><b>${esc(dunTitle(D))}</b><div class="qs">${sub}</div></div>${btns}</div>`;
+    const on = dunFollowing(key);   // 0.6.178: the quest the arrow leads to shows "Following"
+    return `<div class="qrow${on ? ' qfollow' : ''}"><div class="qn"><b>${esc(dunTitle(D))}</b><div class="qs">${on ? `<span class="qon">${DUN_TEXT.following}</span> · ` : ''}${sub}</div></div>${btns}</div>`;
   };
   const errands = [...missions.taken.map(m => ({ t: missionLine(m, m.keeper || ''), k: 'm:' + m.key })), ...keeperReqs.map(r => ({ t: keeperLine(r), k: 'k:' + r.key }))];
   const errHtml = `<div class="qh">${DUN_TEXT.errands}</div>` + (errands.length ? errands.map(e => `<div class="qrow"><div class="qn">${esc(e.t)}</div><button data-qshow="${esc(e.k)}">${DUN_TEXT.showMe}</button></div>`).join('') : `<div class="qs">${DUN_TEXT.noErrands}</div>`);
   if (!dunParentOn()) return errHtml + `<div class="qs" style="margin-top:8px">${DUN_TEXT.resting}</div>`;
   const nDone = L.three.filter(q => dunHero.done[dunDoneKey(q)]).length + (dunHero.special && dunHero.special.done ? 1 : 0);
-  const team = L.team && dunTeamsOn() ? `<div class="qh">${DUN_TEXT.team}</div><div class="qrow"><div class="qn"><b>${esc(dunTitle(dunById(L.team.id)))}</b><div class="qs">${dunById(L.team.id).min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2}</div></div><button data-qgo="${dunDoneKey(L.team)}">${DUN_TEXT.go}</button></div>` : '';
+  const team = L.team && dunTeamsOn() ? `<div class="qh">${DUN_TEXT.team}</div><div class="qrow${dunFollowing(dunDoneKey(L.team)) ? ' qfollow' : ''}"><div class="qn"><b>${esc(dunTitle(dunById(L.team.id)))}</b><div class="qs">${dunFollowing(dunDoneKey(L.team)) ? `<span class="qon">${DUN_TEXT.following}</span> · ` : ''}${dunById(L.team.id).min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2}</div></div><button data-qgo="${dunDoneKey(L.team)}">${DUN_TEXT.go}</button></div>` : '';
   return `<div class="qh">${DUN_TEXT.today3}</div>` + L.three.map(mk).join('') + `<div class="qh">${DUN_TEXT.special}</div>` + mk(L.special) + team + errHtml +
     `<div class="qs" style="margin-top:8px">${fillText(DUN_TEXT.pointsTotal, { n: dunHero.points })} · ${fillText(DUN_TEXT.found, { n: dunKnown().length, of: Math.min(DUN.count, DUNGEONS.length) })}${dunHero.lastHint ? '<br>' + esc(fillText(DUN_TEXT.lastHint, { line: dunHero.lastHint })) : ''}</div>` +
     (DUN.glow ? `<div class="qs">${dunHero.glow ? esc(DUN_TEXT.glowDone) : fillText(DUN_TEXT.glowLine, { n: nDone })}</div>` : '') +
@@ -22743,7 +22770,7 @@ window.gameTest = {
     card: () => tradePanel && tradePanel.el.innerHTML, closeCard: () => closeTrade(), hud: () => dunHud ? (dunHudKey = '', dunHudDraw(), dunHud.innerHTML) : '',
     openStone: id => { dunStones(); const d = DUNGEONS.findIndex(x => x.id === id), s = dunNearestStone(id); if (!s) return false; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; humT = 0; updateHumstones(0); const o = [...humObjs.values()].find(x => x.d === d); if (o) openHumstone(o, true); return !!(o && tradePanel); },
     humShown: id => { dunStones(); humT = 0; updateHumstones(0); const d = DUNGEONS.findIndex(x => x.id === id); const o = [...humObjs.values()].find(x => x.d === d); return o ? o.group.visible : null; },
-    activity: () => dunActivityHtml(), day: () => dunToday(), newDay: d => dunNewDay(dunHero, d), glow: () => !!(avatarGlow && avatarGlow.visible), goal: () => dunGoal, pending: () => dunPendingQ && dunPendingQ.id, events: () => evSeen.filter(e => /^(quests_|quest_|daily_all|dungeon_|floor_|run_|tries_|hint_|puzzle_|room_|secret_|bag_|team_|points_|leaderboard_)/.test(e)),
+    activity: () => dunActivityHtml(), day: () => dunToday(), newDay: d => dunNewDay(dunHero, d), glow: () => !!(avatarGlow && avatarGlow.visible), goal: () => dunGoal, planned: () => !!dunStonesStep(0), pending: () => dunPendingQ && dunPendingQ.id, events: () => evSeen.filter(e => /^(quests_|quest_|daily_all|dungeon_|floor_|run_|tries_|hint_|puzzle_|room_|secret_|bag_|team_|points_|leaderboard_)/.test(e)),
     setStone: () => DG && DG.stone, ceiling: () => dunCeiling(parentCfg),
     friend: (key, meta) => { let o = others.get(key); if (!o) { o = makeOther(key, meta); others.set(key, o); } Object.assign(o, { name: safeName(meta.name), m: meta, x: meta.x, y: meta.y, z: meta.z }); return true; },
     friendAt: (key, lx, lz, dt) => { const o = others.get(key); o.x = DUN_X0 + lx + 0.5; o.z = DUN_Z0 + lz + 0.5; o.y = dunWY(0.01); o.m = { ...o.m, dt }; },
@@ -22805,7 +22832,7 @@ window.gameTest = {
     open: v => { openVendor(v); return !!tradePanel; },   // 0.6.124: opens a vendor's panel, for the tests and screenshots
     vendor: job => { const c = castlesIn(Math.floor(px - 600), Math.floor(pz - 600), Math.ceil(px + 600), Math.ceil(pz + 600)).find(k => k.kind !== 'tower') || towerNearStart(); return { vendor: true, job, c, group: new THREE.Group() }; },
     take: v => takeMission(v), body: v => missionBody(v), hand: (v, i = 0) => handOver(missions.taken[i], v), back: i => missionGiveBack(missions.taken[i]),
-    state: () => JSON.parse(JSON.stringify(missionSave())), shows: () => missions.taken.map(missionShows), targets: () => missionTargets(), marks: () => missionMarks(),
+    state: () => JSON.parse(JSON.stringify(missionSave())), shows: () => missions.taken.map(missionShows), targets: () => missionTargets(), marks: () => missionMarks(), goalFloor: (x, z) => missionGoalFloor(x, z), roofTop: (x, z) => landTop(x, z), castleMid: c => castleMid(c),
     update: dt => updateMissions(dt), objs: () => [...missionObjs.values()].map(o => ({ what: o.what, x: o.x, y: o.y, z: o.z })), tap: i => tapMissionObj([...missionObjs.values()][i]),
     riddle: i => openRiddle(missions.taken[i]), answer: () => { const R = tradePanel && tradePanel.m.r; if (!R) return false; if (R.q.kind === 'word') { const q = R.q; [...q.word].forEach((ch, j) => { if (j >= R.spell.length) { const k = q.letters.findIndex((c2, t) => c2 === ch && !R.spell.includes(t)); riddleTile(k); } }); } else riddleAnswer(R.q.right); return true; },
     wrong: () => { const R = tradePanel.m.r; if (R.q.kind === 'word') return false; riddleAnswer((R.q.right + 1) % R.q.answers.length); return R.wrong; },

@@ -6226,3 +6226,46 @@ test('0.6.177: turning beside a wall below, the camera does not jump back and fo
     assert.ok(r.jumps < 60, 'too many jumps: ' + JSON.stringify(r));
     assert.deepEqual(errors, []);
   }));
+
+// 0.6.178 (Nick's report of 6 Dec 2026: Go on the special quest led him to an errand's castle, and "I can't even see if it's
+// selected"): a quest chosen with Go is the arrow's only goal, its row says Following, and the arrow says Humstone.
+test('0.6.178: Go makes the arrow lead only to the quest\'s humstone; the row shows Following; Show me on an errand takes the arrow back', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => window.gameTest.dun.planned(), null, { timeout: 60000 });   // the humstones' plan, a little each frame
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, M = g.missions, D = g.dun, out = {};
+      M.forceOffer('blacksmith', 'find', 'easy'); M.load({ taken: [], done: [], n: 0 });
+      out.took = M.take(M.vendor('blacksmith'));
+      out.before = M.targets().length;
+      const html0 = D.quests();
+      out.followBefore = (html0.match(/qfollow/g) || []).length;
+      const key = (html0.match(/data-qgo="([^"]+)"/g) || [])[3];   // the special quest's Go (after today's 3)
+      out.key = key && key.slice(10, -1);
+      out.clicked = D.click(`[data-qgo="${out.key}"]`);
+      const t = M.targets();
+      out.after = t.length; out.what = t[0] && t[0].what; out.goal = D.goal(); out.t0 = t[0];
+      const html1 = D.quests();
+      out.follow = (html1.match(/class="qrow qfollow"/g) || []).length;
+      out.followRow = html1.includes(`qfollow"><div class="qn"><b>`) && /Following/.test(html1);
+      out.followKey = new RegExp(`qfollow[\\s\\S]*?data-qgo="${out.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`).test(html1);
+      out.showMe = D.click('[data-qshow]');
+      out.back = M.targets().length;
+      out.followAfter = (D.quests().match(/qfollow/g) || []).length;
+      // the arrow's height inside a castle: the castle's walking level, not its roof (Nick: "why is it pointing to the castle flag roof?")
+      const c = M.vendor('blacksmith').c, [mx, mz] = M.castleMid(c);
+      out.floor = M.goalFloor(mx, mz); out.roof = M.roofTop(mx, mz); out.floorY = c.floorY;
+      return out;
+    });
+    assert.ok(r.took && r.before >= 1, 'an errand has an arrow: ' + JSON.stringify(r));
+    assert.equal(r.followBefore, 0, 'nothing is followed before Go');
+    assert.ok(r.clicked, JSON.stringify(r));
+    assert.equal(r.after, 1, 'only the quest\'s humstone: ' + JSON.stringify(r));
+    assert.equal(r.what, 'Humstone', JSON.stringify(r));
+    assert.equal(r.follow, 1, 'one row shows Following');
+    assert.ok(r.followRow && r.followKey, 'the chosen row: ' + JSON.stringify(r));
+    assert.ok(r.showMe && r.back >= 1 && r.followAfter === 0, 'Show me takes the arrow back: ' + JSON.stringify(r));
+    assert.equal(r.floor, r.floorY, 'a castle goal stands on the castle\'s floor: ' + JSON.stringify(r));
+    assert.ok(r.roof > r.floor + 3, 'the roof is well above it: ' + JSON.stringify(r));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));

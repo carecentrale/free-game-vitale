@@ -45,7 +45,7 @@ test('0.6.166: the distance under the arrow is in metres, then kilometres from 1
   const words = new Function(blk + '; return missionDistWords;')();
   assert.equal(words(12.4), '12 m away'); assert.equal(words(999), '999 m away');
   assert.equal(words(1000), '1 km away'); assert.equal(words(1240), '1.2 km away'); assert.equal(words(0.2), '1 m away');
-  assert.match(game, /lt = landTop\(best\.t\[0\], best\.t\[1\]\)/);
+  assert.match(game, /lt = missionGoalFloor\(best\.t\[0\], best\.t\[1\]\)/);   // 0.6.178: a castle's floor, not its roof
   assert.match(game, /md\.textContent = dw/);
 });
 
@@ -95,4 +95,16 @@ test('0.6.171: no shaking: the land check walks the same steps with the same sma
 
 test('0.6.172: below, the camera stays low and close (Nick: zoomed out above the dungeon)', () => {
   assert.match(game, /if \(dunP\) \{   \/\/ below \(0\.6\.172\): the camera stays low and close[^\n]*\n[^\n]*flat > 4 \? 4 \/ flat : 1;\n    camGoal\.set\(px \+ ox \* k, Math\.min\(camGoal\.y, py \+ 2\.4\), pz \+ oz \* k\);/);
+});
+
+// 0.6.178 (Nick's report of 6 Dec 2026: "why is it pointing to the castle flag roof?"): inside a castle the arrow stands on the
+// castle's walking level; a parcel's arrow leads to the cousin at their stall once that castle is drawn; Go is the only goal
+test('0.6.178: a goal inside a castle uses the castle floor; a parcel leads to the cousin; a quest chosen with Go is the only goal', () => {
+  const blk = game.slice(game.indexOf("// ---- The arrow at a person, not on a roof (0.6.178"), game.indexOf('// ---- end of the arrow at a person ----'));
+  const floor = new Function('castlesIn', 'landTop', 'THREE', 'vendorsNear', 'castleId', blk + '; return missionGoalFloor;');
+  const inCastle = floor((x0, z0) => x0 > 100 ? [{ floorY: 14 }] : [], () => 46, { Vector3: class {} }, () => [], c => c);
+  assert.equal(inCastle(150, 0), 14, 'the castle floor');
+  assert.equal(inCastle(50, 0), 46, 'elsewhere the top of the land, as before');
+  assert.match(game, /m\.kind === 'deliver' && m\.at\) out\.push\(missionCousinAt\(m\) \|\| m\.at\)/);
+  assert.match(game, /if \(typeof dunGoal !== 'undefined' && dunGoal\) \{ const t = \[dunGoal\.x, dunGoal\.z\]; t\.what = DUN_TEXT\.arrowWhat; return \[t\]; \}/);
 });

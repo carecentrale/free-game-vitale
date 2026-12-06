@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.178: The quest arrow leads where you chose (Nick's reports of 6 Dec 2026)
+- **Why**: Nick tapped Go on the special quest, and the arrow led him to a castle, pointing at its roof. He found nothing to enter ("where is the quest?"). He also said "I can't even see if it's selected" and asked "why is it pointing to the castle flag roof?". The arrow went to the nearest of all goals (taken missions, an errand's or castle board's trading post, and the Go quest's humstone), so a nearby errand castle won over the humstone. A goal with no height of its own stood on the tallest block at its spot, which for anyone inside a castle is the roof.
+- **One goal at a time**: while a quest chosen with Go is on, it is the arrow's only goal, and the arrow reads "Humstone · 45 m away". Show me on an errand, or a trading post chosen on a castle board, takes the arrow back (as Show me already did).
+- **Following**: the quest the arrow leads to has a blue frame and the word "Following" on the Quests tab (Today's 3, the special quest and the team dungeon).
+- **Arrow height**: inside a castle the arrow stands on the castle's walking level (`floorY`), not its roof (`missionGoalFloor`). A parcel's arrow leads to the cousin at their stall once that castle is drawn (`missionCousinAt`), and to the castle before that.
+- **Built differently** (for the PM): SPEC-085 had Go set an arrow beside the other goals. Now Go's quest is the only goal while it is on, and its row shows Following. Built directly from Nick's report.
+- **Records**: none new.
+- **Tests**: `scripts/tests/quest-arrow.test.mjs` (the castle floor, the cousin, Go as the only goal); browser test "0.6.178" (with an errand taken, Go leaves one goal, Humstone, one Following row on the chosen quest; Show me takes the arrow back; a castle's goal stands on its floor, 32 blocks below its roof in the test world). **Not checked**: played by Nick.
+
 ## 0.6.177: A steady camera below and the balance stones (Nick's reports of 6 Dec 2026)
 - **Shaking below on PC** (Nick: "its still vibrating the screen it's almost unplayable", "on pc not on the phone"): beside a wall in a dungeon, turning the camera put it 1.25 and then 1.35 blocks from the hero's head, every other frame. The smooth follow started each frame from where the wall had pulled the camera in, slid back out past the wall, and was pulled in again. A mouse turns the camera a little on every frame, so this showed most on a PC. Now the smooth follow keeps its own spot (`camFollow`) and only the camera that is drawn is pulled in by the wall. The wall is also found to about 1 cm, not in steps of 0.1 block, so the camera comes in smoothly as it turns. This applies up in the world too (caves, houses), where the same thing could happen.
 - **Balance scale** (Nick: "the balance is showing the numbers on top of the others", with a picture): the stones put on the scale sat on the same side as the number to match and covered it. They now sit on the other pan, three to a row, with a second row above (`dunScaleSpot`), and never cover the number or each other.
