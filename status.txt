@@ -1,0 +1,4 @@
+request: quick 20261206T114836 auto 0.6.180
+status: OK: quick, started 2026-12-06 11:48:36, finished 2026-12-06 11:50:04, exit code 0.  Done: build 84 is on the internal track.
+reported: 2026-12-06 11:50:05 (build laptop time)
+game folder commit: 7516e17
