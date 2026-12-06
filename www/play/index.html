@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.175 (3D)</title>
+<title>Adventurers of Drenerics v0.6.176 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -179,6 +179,18 @@
   #dunHud .btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:4px}
   #dunHud button{min-height:42px;min-width:44px;padding:0 12px;border:2px solid #9a6a3c;border-radius:999px;background:#fff6e6;color:#4a2e14;font-weight:800;font-size:14px}
   #dunHud button.glow{background:#ffd54a}
+  /* Phones and narrow screens (0.6.176, Nick's report of 6 Dec 2026: "almost impossible to see with this menu"): one small strip in the
+     top-left corner (hearts and the goal on one line), clear of the bag and controls on the right; a tap opens the full menu under it */
+  #dunHud .dhTop{display:none}
+  #dunHud.compact{left:8px;top:6px;transform:none;max-width:none;padding:3px 8px;border-width:2px;border-radius:12px;text-align:left}
+  #dunHud.compact .dhTop{display:flex;align-items:center;gap:6px;min-height:34px;cursor:pointer;white-space:nowrap}
+  #dunHud.compact .dhTop .hearts{font-size:14px;letter-spacing:0;flex:none}
+  #dunHud.compact .dhGoal{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+  #dunHud.compact .dhMore{flex:none;font-size:13px;font-weight:800;border:2px solid #9a6a3c;border-radius:999px;padding:2px 8px;background:#fff6e6}
+  #dunHud.compact .dhMore.glow{background:#ffd54a}
+  #dunHud.compact .dhFull{display:none}
+  #dunHud.compact.open .dhFull{display:block;margin-top:4px;text-align:center}
+  #dunHud.compact .dhFull .hearts{display:none}
   #dunFlash{position:fixed;inset:0;background:#d63a2f;opacity:0;pointer-events:none;transition:opacity .2s;z-index:21}
   #dunLoad{position:fixed;inset:0;z-index:60;background:#2b2238;display:flex;align-items:center;justify-content:center}
   #dunLoad .box{background:#f6e3c6;color:#4a2e14;border:4px solid #9a6a3c;border-radius:18px;padding:18px 22px;text-align:center;max-width:90vw}
@@ -5979,6 +5991,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.176', title: 'A smaller dungeon menu on phones', items: [
+    'On a phone, the dungeon menu is now a small strip in the top corner with your hearts and the room\'s goal, so you can see your hero and the room.',
+    'Tap the strip to open the full menu with Bag, Undo, Reset room and Walk out. Tap it again to close it. When a hint is ready, the little arrow glows.',
+  ] },
   { v: '0.6.175', title: 'The Underhum got a new look', items: [
     'The Underhum got a new look: mines, torch-lit halls, glowing runes, crystal caves, floating stones and lava vaults.',
     'Torches, lanterns, crystals and lava light up the rooms around them. On Gentle, everything is brighter and friendlier.',
@@ -14529,7 +14545,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.175';
+const VERSION = '0.6.176';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20488,9 +20504,12 @@ function dunHudShow(on) {
       }
       if (b.dataset.dh === 'bag') say(DUN_TEXT.bagTitle + ': ' + (Object.entries(DG.bag).map(([id, n]) => n + ' ' + (ITEMS[id] ? ITEMS[id].name : id)).join(', ') || DUN_TEXT.empty), 3000);
       if (b.dataset.dh === 'leave') dunLeaveAsk();
+      if (b.dataset.dh === 'more') { dunHudOpen = !dunHudOpen; dunHudKey = ''; dunHudDraw(); }
     });
+    addEventListener('resize', () => { dunHudKey = ''; });
   }
   dunHud.style.display = on ? '' : 'none';
+  if (on) { dunHudOpen = false; dunHudKey = ''; }   // each trip down starts with the small strip on a phone
   document.body.classList.toggle('dunIn', !!on);
 }
 function dunHintWords(rm, h) {
@@ -20514,17 +20533,35 @@ function dunLeaveAsk() {
   el.addEventListener('click', e => { if (e.target.closest('.qnot')) return closeTrade(); if (e.target.closest('[data-lv]')) { closeTrade(); dunExit('left'); } });
   document.body.appendChild(el); paused = true;
 }
+// ---- Small dungeon menu on phones (0.6.176, Nick's report of 6 Dec 2026) ----
+// On a phone or a narrow screen the menu is one strip in the top-left corner, kept left of the buttons at the top right
+// (measured, so it never covers them); a tap on the strip opens the full menu under it and a second tap closes it.
+let dunHudOpen = false;
+const dunHudCompact = () => isPhone() || innerWidth <= 560;
+function dunHudPlace(compact) {
+  dunHud.classList.toggle('compact', compact);
+  dunHud.classList.toggle('open', compact && dunHudOpen);
+  const tb = document.getElementById('topbar'), r = tb && tb.getBoundingClientRect ? tb.getBoundingClientRect() : null;
+  dunHud.style.right = compact ? Math.max(8, Math.round(innerWidth - (r && r.width ? r.left : innerWidth - 110) + 8)) + 'px' : '';
+}
+// ---- end of small dungeon menu on phones ----
 function dunHudDraw() {
   if (!DG || !dunHud) return;
   const rm = dunP && dunP.rooms[dunRoomNow], puzzle = rm && rm.p && !rm.solved, mins = Math.floor(DG.secs / 60), plan = DG.q ? dunRowInfo(DG.q).est : 0;
-  const key = [DG.hearts, DG.max, mins, dunRoomNow, puzzle, rm && rm.hinted, Object.values(DG.bag).reduce((a, b) => a + b, 0), DG.floor, DG.alone].join('|');
+  const compact = dunHudCompact();
+  const key = [DG.hearts, DG.max, mins, dunRoomNow, puzzle, rm && rm.hinted, Object.values(DG.bag).reduce((a, b) => a + b, 0), DG.floor, DG.alone, compact, dunHudOpen].join('|');
   if (key === dunHudKey) return;
   dunHudKey = key;
-  dunHud.innerHTML = `<div class="hearts">${'&#10084;'.repeat(DG.hearts)}<span class="off">${'&#10084;'.repeat(Math.max(0, DG.max - DG.hearts))}</span></div>` +
-    `<div class="clock">${esc(plan ? fillText(DUN_TEXT.clock, { m: mins, p: plan }) : fillText(DUN_TEXT.clockS, { m: mins }))} · ${esc(fillText(DUN_TEXT.loadFloor, { n: DG.floor }))} · ${esc(DUN_BAND_NAMES[dunBandOf(DG.floor)])}</div>` +
-    (puzzle ? `<div class="goal">${esc(DG.team && DG.alone && pzKind(rm.kind).play === 'team' ? DUN_TEXT.roomWaits : pzKind(rm.kind).goal)}</div>` : '') +
+  dunHudPlace(compact);
+  const hearts = `<span class="hearts">${'&#10084;'.repeat(DG.hearts)}<span class="off">${'&#10084;'.repeat(Math.max(0, DG.max - DG.hearts))}</span></span>`;
+  const goal = puzzle ? (DG.team && DG.alone && pzKind(rm.kind).play === 'team' ? DUN_TEXT.roomWaits : pzKind(rm.kind).goal) : '';
+  const floor = fillText(DUN_TEXT.loadFloor, { n: DG.floor });
+  dunHud.innerHTML = `<div class="dhTop" data-dh="more" role="button" aria-expanded="${dunHudOpen}">${hearts}<span class="dhGoal">${esc(goal || floor)}</span><span class="dhMore${puzzle && rm.hinted && !dunHudOpen ? ' glow' : ''}">${dunHudOpen ? '&#9650;' : '&#9660;'}</span></div>` +
+    `<div class="dhFull"><div class="hearts">${hearts}</div>` +
+    `<div class="clock">${esc(plan ? fillText(DUN_TEXT.clock, { m: mins, p: plan }) : fillText(DUN_TEXT.clockS, { m: mins }))} · ${esc(floor)} · ${esc(DUN_BAND_NAMES[dunBandOf(DG.floor)])}</div>` +
+    (puzzle ? `<div class="goal">${esc(goal)}</div>` : '') +
     `<div class="btns"><button data-dh="bag">${DUN_TEXT.bagBtn}</button>` + (puzzle ? `<button data-dh="undo">${DUN_TEXT.undo}</button><button data-dh="reset">${DUN_TEXT.reset}</button>` + (rm.hinted ? `<button data-dh="hint" class="glow">${DUN_TEXT.hint}</button>` : '') : '') +
-    `<button data-dh="leave">${DUN_TEXT.leave}</button></div>`;
+    `<button data-dh="leave">${DUN_TEXT.leave}</button></div></div>`;
 }
 // ---- The leaderboards (SPEC-089): off until the owner's lb_on is 1 (after Nick's privacy review, migration 0046) ----
 // The game-made user name and points only, top 100, nothing to tap. A child is on a list only after their grown-up turned it on.
