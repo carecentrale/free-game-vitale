@@ -42,7 +42,7 @@ export function gameVersion(game) {
 // www.dreneric.com send every visitor here (vercel.json). The game keeps its own copy as SHARE_URL (site-look test checks they match).
 export const SITE = 'https://dreneric.com';
 // The public contact address shown on the website (SPEC-055). Not the owner's sign-in account.
-export const CONTACT_EMAIL = 'drenerics@gmail.com';
+export const CONTACT_EMAIL = 'support@send.dreneric.com';   // since 6 Dec 2026 (Nick's choice); drenerics@gmail.com only sends the teacher emails
 // The home page's Google Play badge shows only once the game is public on Google Play (SPEC-013). Internal testing: false.
 export const PLAY_PUBLIC = false;
 // address of each page, and which top-bar link it marks (null: none)

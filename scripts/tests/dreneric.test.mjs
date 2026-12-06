@@ -31,8 +31,9 @@ test('"vercel.app" appears nowhere in www/, build/, scripts/ or docs/functions/ 
   assert.deepEqual(hits, []);
 });
 
-test('the public contact is drenerics@gmail.com on the website; the old address is only the owner sign-in account', () => {
-  assert.equal(CONTACT_EMAIL, 'drenerics@gmail.com');
+test('the public contact is support@send.dreneric.com on the website (Nick, 6 Dec 2026); the owner sign-in account is never shown', () => {
+  assert.equal(CONTACT_EMAIL, 'support@send.dreneric.com');
+  for (const f of ['www/contact.html', 'www/privacy.html']) assert.ok(!read(f).includes('drenerics@gmail.com') || f === 'www/privacy.html' && /drenerics@gmail\.com still sends the teacher emails/.test(read(f)), f + ' still gives the old address');
   assert.ok(read('www/contact.html').includes(`mailto:${CONTACT_EMAIL}`));
   assert.ok(read('www/privacy.html').includes(CONTACT_EMAIL));
   for (const f of Object.keys(SITE_PAGES)) assert.ok(!read(f).includes('yammay@gmail.com'), f);

@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## After 0.6.182 (6 Dec 2026, no new game version): the website's contact is the support inbox (Nick's choice)
+- **Why**: Nick chose "Yes, switch the website too" (6 Dec 2026), after the grown-up emails moved to support@send.dreneric.com.
+- **Changed**: the contact page (email link and the suggestion form's email) and the privacy page's "Anything else" deletion request now give support@send.dreneric.com. The privacy page has a new "Last updated: 6 December 2026" line saying so. `CONTACT_EMAIL` in `scripts/site-pages.mjs` and the project notes (`CLAUDE.md`) say the same.
+- **Kept**: drenerics@gmail.com still sends the teacher emails (its row on the providers page stays; the privacy page says so).
+- **Tests**: `dreneric.test.mjs` (the contact is the support inbox; the contact and privacy pages no longer give the Gmail address except to say it sends the teacher emails). **Checked**: fast tests. The game and the app are unchanged (no Play build).
+
 ## After 0.6.182 (6 Dec 2026, no new game version): grown-up emails give the support inbox and name the control (Nick's report)
 - **Why**: Nick's picture of the "A safety control was changed" email: "Small bug says old email". The email also said "A control was changed to On" without naming the control (Leaderboards).
 - **Contact address**: every email to grown-ups (security emails and second-step codes from `parent-signin`, reports and request notes from `parent-email`, the PIN code from `grownup-pin`) now gives support@send.dreneric.com, the support inbox that Get help and the PIN reset already use, as "Questions:" or "Contact us:", as Reply-To and in the unsubscribe mail link. Before, it gave drenerics@gmail.com. The teacher emails still go out from that Gmail account (it is their sender), and the website's contact and privacy pages still show it: waiting for Nick's answer on whether those change too.
