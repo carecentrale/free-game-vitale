@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.174 (3D)</title>
+<title>Adventurers of Drenerics v0.6.175 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3368,7 +3368,7 @@ const DUN_LOOKS = { mine: { wall: 'STONE', floor: 'WOOD' }, halls: { wall: 'CSTO
 const DUN = { drop1: 15, dropStep: 5, dropFloor: 25, resetHour: 0, specialDays: 3, mix: [10, 30, 60], mixSpecial: 75, mixTeam: 30, glow: 1,
   count: 10, stones: 20, door: 3, hearts: [8, 6, 4], refill: 8, tries: 25, rest: 5, bandFloors: [1, 11, 26, 51, 101], bandLevels: [1, 5, 15, 30, 50],
   xpBase: 60, xpGrowth: 1.06, xpFloor: 8, xpPuzzle: 12, xpEnd: 40, runMin: 3, runMax: 10, timePct: 170, records: 0,
-  looks: [1, 1, 1, 1, 1, 1], hintChance: 30,
+  looks: [1, 1, 1, 1, 1, 1], hintChance: 30, lights: 6, shadows: 1, gentleLight: 40,
   kindsOn: {}, kindsW: {}, modBase: 5, modStep: 2, hintSec: 180, moves: 50000, ms: 200, misses: 3, secret: 10 };
 function setDunSettings(v) {
   const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
@@ -3379,6 +3379,7 @@ function setDunSettings(v) {
     xpBase: n('dun_xp_base', 60), xpGrowth: n('dun_xp_growth', 1.06), xpFloor: n('dun_xp_floor', 8), xpPuzzle: n('dun_xp_puzzle', 12), xpEnd: n('dun_xp_end', 40),
     runMin: n('dun_run_min', 3), runMax: Math.max(n('dun_run_min', 3), n('dun_run_max', 10)),
     looks: ['mine', 'halls', 'runes', 'crystal', 'float', 'lava'].map(k => n('dun_look_' + k, 1)),
+    lights: n('dun_lights', 6), shadows: n('dun_shadows', 1), gentleLight: n('dun_gentle_light', 40),   // SPEC-093
     modBase: n('pz_mod_base', 5), modStep: n('pz_mod_step', 2), hintSec: n('pz_hint', 180), moves: n('pz_moves', 50000), ms: n('pz_ms', 200), misses: n('pz_misses', 3), secret: n('pz_secret', 10) });
   const bf = [1, n('dun_b2', 11), n('dun_b3', 26), n('dun_b4', 51), n('dun_b5', 101)], bl = [1, n('dun_l2', 5), n('dun_l3', 15), n('dun_l4', 30), n('dun_l5', 50)];
   if (bf.every((x, i) => i === 0 || x > bf[i - 1])) DUN.bandFloors = bf;   // bands that do not go up one after another are not used (the starting ones are)
@@ -4079,6 +4080,238 @@ function dunLogTotals(h, today) {
   for (const e of h.log) if (dunDayNum(e[0]) > cut) { out.runs += e[1]; out.deepest = Math.max(out.deepest, e[2]); out.minutes += e[3]; for (const [k, v] of Object.entries(e[4] || {})) out.subjects[k] = (out.subjects[k] || 0) + v; }
   return out;
 }
+// ---- The Underhum look pieces (0.6.175, SPEC-093) ----
+// SPEC-093 changes the look only. Here: which model stands where on a floor, worked out from the floor's cells and the seed
+// (the same on every device), as a plain list; "The Underhum look on screen" draws it. Every model is from the SPEC-093
+// package (www/models/underhum/, CC0, rows in docs/ASSETS.md). Places are in cells of the box: x across, z along, y up from
+// the walking level. Collision stays with the cells: a wall piece's face is on the cell wall, a floor tile's top is the floor,
+// and nothing here changes a cell. Builder's answers (5 Dec 2026): cells unchanged, KayKit and Kenney 4-unit pieces at full
+// size (a wall piece covers 4 cells along the wall and 4 up, a band of wall above it up to the ceiling), floor tiles at half
+// size (2 x 2 cells), blocks made 1 cell, mine timbers 4 times; the cave rooms are built from the Cave Kit's own straight
+// rock walls (its wide corridor's wall), not its round rooms (they would cut through the corners where heroes walk).
+// Crystals, glowing mushrooms, the rune ring, beams of light, mist, braziers, lanterns, guardians and the deep are drawn
+// in code ('code' in the list). Gentle never gets the pieces of DUN_GENTLE_NOT (SPEC-090, SPEC-093).
+const DUN_KIT = {   // name: [file in www/models/underhum/ without .glb, size]
+  wall: ['kaykit-dungeon/wall', 1], wallArch: ['kaykit-dungeon/wall_arched', 1], wallScaf: ['kaykit-dungeon/wall_scaffold', 1],
+  wallCracked: ['kaykit-dungeon/wall_cracked', 1], wallBroken: ['kaykit-dungeon/wall_broken', 1],
+  gate: ['kaykit-dungeon/wall_gated', 0.75], vaultGate: ['kaykit-dungeon/wall_archedwindow_gated', 1],
+  tile: ['kaykit-dungeon/floor_tile_large', 0.5], tileRocks: ['kaykit-dungeon/floor_tile_large_rocks', 0.5], grate: ['kaykit-dungeon/floor_tile_big_grate', 0.5],
+  dirt: ['kaykit-dungeon/floor_dirt_large', 0.5], dirtRocky: ['kaykit-dungeon/floor_dirt_large_rocky', 0.5], planks: ['kaykit-dungeon/floor_wood_large', 0.5],
+  spikes: ['kaykit-dungeon/floor_tile_big_spikes', 0.25],
+  pillar: ['kaykit-dungeon/pillar_decorated', 0.6], column: ['kaykit-dungeon/column', 1.2], pillarPlain: ['kaykit-dungeon/pillar', 0.6],
+  bannerBlue: ['kaykit-dungeon/banner_patternA_blue', 1], bannerRed: ['kaykit-dungeon/banner_thin_red', 1],
+  barrel: ['kaykit-dungeon/barrel_large', 0.45], crates: ['kaykit-dungeon/crates_stacked', 0.45], torch: ['kaykit-dungeon/torch_mounted', 1], torchLit: ['kaykit-dungeon/torch_lit', 1],
+  candles: ['kaykit-dungeon/candle_triple', 1], candle: ['kaykit-dungeon/candle_lit', 1], coins: ['kaykit-dungeon/coin_stack_medium', 0.8], keyring: ['kaykit-dungeon/keyring_hanging', 1],
+  rubble: ['kaykit-dungeon/rubble_half', 0.35], rubbleBig: ['kaykit-dungeon/rubble_large', 0.3],
+  chest: ['kaykit-dungeon/chest', 0.7], chestGold: ['kaykit-dungeon/chest_gold', 0.7],
+  rock: ['kenney-cave/corridor-wide', 1], caveGate: ['kenney-cave/gate-metal-bars', 0.68],
+  timber: ['kenney-mini/wood-support', 4], rocks: ['kenney-mini/rocks', 1], stones: ['kenney-mini/stones', 1],
+  blkStone: ['kaykit-blocks/stone', 0.5], blkDark: ['kaykit-blocks/stone_dark', 0.5], blkBricks: ['kaykit-blocks/bricks_A', 0.5], blkBricks2: ['kaykit-blocks/bricks_B', 0.5],
+  blkGold: ['kaykit-blocks/stone_with_gold', 0.5], blkSilver: ['kaykit-blocks/stone_with_silver', 0.5], blkCopper: ['kaykit-blocks/stone_with_copper', 0.5],
+  blkLava: ['kaykit-blocks/lava', 0.5], blkDirt: ['kaykit-blocks/dirt', 0.5], blkGravel: ['kaykit-blocks/gravel', 0.5], blkMetal: ['kaykit-blocks/metal', 0.5],
+  gold: ['kaykit-resource/Gold_Nugget_Large', 1.4], goldSmall: ['kaykit-resource/Gold_Nugget_Medium', 1.4], silver: ['kaykit-resource/Silver_Nugget_Large', 1.4],
+  copper: ['kaykit-resource/Copper_Nugget_Large', 1.4], iron: ['kaykit-resource/Iron_Nugget_Large', 1.4], logs: ['kaykit-resource/Wood_Log_Stack', 0.8],
+  planksStack: ['kaykit-resource/Wood_Planks_Stack_Medium', 0.8], pallet: ['kaykit-resource/Pallet_Wood', 0.9], chunks: ['kaykit-resource/Stone_Chunks_Large', 0.7],
+  chunksSmall: ['kaykit-resource/Stone_Chunks_Small', 0.8], cog: ['kaykit-resource/Parts_Cog', 3],
+};
+const DUN_GENTLE_NOT = ['spikes', 'rubble', 'rubbleBig', 'wallCracked', 'wallBroken'];   // floor_tile_big_spikes, rubble_*, wall_broken, wall_cracked
+// Each look: its walls (kit pieces, or the cave's rock), floor tiles, blocks for inner walls, ceiling, and the light it gives
+const DUN_LOOK_SET = {
+  mine: { cave: true, floor: ['dirt', 'dirt', 'dirtRocky', 'planks'], blk: ['blkStone', 'blkStone', 'blkStone', 'blkGold', 'blkSilver', 'blkCopper'], ceil: 'dirtRocky', gate: 'caveGate', tint: 0xffffff,
+    things: ['logs', 'pallet', 'planksStack', 'gold', 'silver', 'copper', 'iron', 'goldSmall', 'chunksSmall', 'stones'] },
+  halls: { wall: ['wall', 'wall', 'wall', 'wall', 'wallArch', 'wallScaf'], bold: ['wallCracked', 'wallBroken'], floor: ['tile', 'tile', 'tile', 'tile', 'tileRocks'], blk: ['blkBricks'], ceil: 'tile', gate: 'gate',
+    things: ['barrel', 'crates', 'barrel', 'candles', 'keyring'] },
+  runes: { wall: ['wall', 'wall', 'wallArch'], bold: ['wallCracked'], floor: ['tile'], blk: ['blkBricks2'], ceil: 'tile', gate: 'gate', things: ['candles', 'candle', 'chunksSmall'] },
+  crystal: { cave: true, floor: ['dirt', 'dirtRocky', 'dirt'], blk: ['blkDark'], ceil: 'dirtRocky', gate: 'caveGate', tint: 0x8088c8, things: ['chunks', 'chunksSmall', 'rocks', 'stones'] },
+  float: { float: true, floor: ['tile', 'tile', 'tileRocks'], blk: ['blkStone', 'blkStone', 'blkDark', 'blkGravel'], wallBlk: 'blkBricks', gate: 'gate', things: ['chunksSmall', 'stones'] },
+  lava: { wall: ['wall', 'wall', 'wall', 'wallArch'], bold: ['wallCracked', 'wallCracked'], floor: ['tile', 'tile', 'tile', 'grate'], blk: ['blkDark'], ceil: 'tile', gate: 'gate', things: ['coins', 'chunksSmall', 'barrel'] },
+};
+// What the floor of each look is lit by (colours of the light each kind gives)
+const DUN_LIGHT_COL = { torch: 0xffa24a, lantern: 0xffc47a, lava: 0xff5a1a, brazier: 0xff7a2a, beam: 0xfff0d0, ring: 0x6fe3ff,
+  crystal: [0xb36bff, 0x6fb8ff, 0xff7fd0], mushroom: 0x7fffd4 };
+const DUN_CEIL = 6;   // the ceiling, in blocks above the walking level (DUN_FL to the box's CEIL)
+function dunLookPieces(P, setting, key) {
+  const r = dunRng(key + '|look'), L = DUN_LOOK_SET[P.look] ? P.look : 'halls', S = DUN_LOOK_SET[L], gentle = setting === 'gentle', FL = DUN_FL;
+  const out = { look: L, pieces: [], lights: [], code: [] };
+  const ok = k => !(gentle && DUN_GENTLE_NOT.includes(k));
+  const add = (k, x, y, z, rot, s, room, more) => { if (ok(k)) out.pieces.push({ k, x, y, z, r: rot || 0, s: Array.isArray(s) ? s : [s || 1, s || 1, s || 1], room, ...(more || {}) }); };
+  const light = (kind, x, y, z, room, c) => out.lights.push({ kind, x, y, z, room, c: c === undefined ? DUN_LIGHT_COL[kind] : c });
+  const code = (t, room, o) => out.code.push({ t, room, ...o });
+  const pick = a => { const ok2 = a.filter(ok); return ok2.length ? ok2[Math.floor(r() * ok2.length)] : a.find(ok); };
+  const cell = (x, y, z) => dunCellAt(P, x, y, z);
+  const nr = P.rooms.length, roomOfZ = z => { for (let i = 0; i < nr; i++) if (z >= P.rooms[i].z0 - 1 && z <= P.rooms[i].z1) return i; return nr - 1; };
+  const firstPuzzle = Math.max(0, P.rooms.findIndex(rm => rm.type === 'puzzle'));
+  const roomOf = (x, z) => x >= DUN_W ? firstPuzzle : roomOfZ(z);
+  // places a puzzle or story thing uses (walls and floor): decorations keep away from them
+  const busy = P.props.map(p => [p.x + 0.5, p.z + 0.5]);
+  if (P.secret) busy.push([DUN_W - 0.5, P.secret.dz + 0.5]);
+  const free = (x, z, d = 1.6) => busy.every(([bx, bz]) => Math.hypot(bx - x, bz - z) >= d);
+  const walkable = (x, z) => cell(x, FL, z) === DC.AIR && cell(x, FL - 1, z) === DC.FLOOR;
+  // ---- walls: pieces along each room's four walls (front on the cell wall), a band above them, gates in the doorways ----
+  // A wall from a to b along the tangent of a plane: plane 'x' at x = at (normal +1 or -1 into the room), or plane 'z'
+  const wallRun = (room, plane, at, n, a, b, y0, y1) => {
+    const len = b - a; if (len <= 0.01) return;
+    const rot = plane === 'x' ? (n > 0 ? Math.PI / 2 : -Math.PI / 2) : (n > 0 ? 0 : Math.PI);
+    const place = (k, c, y, sx, sy, back) => { const px2 = plane === 'x' ? at - n * back : c, pz2 = plane === 'x' ? c : at - n * back; add(k, px2, y, pz2, rot, [sx, sy, 1], room); };
+    if (S.cave) {   // the Cave Kit's rock wall: 8 blocks long, stretched to fit, as tall as the room (y0 to y1)
+      const pieces = Math.max(1, Math.ceil(len / 8)), w = len / pieces;
+      for (let i = 0; i < pieces; i++) place('rock', a + w * (i + 0.5), y0, w / 8, (y1 - y0) / 4.4, 0);
+      return;
+    }
+    const pieces = Math.max(1, Math.ceil(len / 4));
+    for (let i = 0; i < pieces; i++) {
+      const sx = len < 4 ? len / 4 : 1, c = len < 4 ? (a + b) / 2 : Math.min(a + 2 + 4 * i, b - 2);
+      const back = 0.5 + (len >= 4 && i === pieces - 1 && c < a + 2 + 4 * i ? 0.02 : 0);   // the last piece moved back to end flush: a hair behind, so faces never fight
+      if (y1 - y0 >= 4) {
+        const k = gentle ? pick(S.wall) : r() < 0.15 && S.bold ? pick(S.bold) : pick(S.wall);
+        place(k, c, y0, sx, 1, back);
+        if (y1 - y0 > 4) place('wall', c, y0 + 4, sx, (y1 - y0 - 4) / 4, back);   // the band up to the ceiling
+      } else place('wall', c, y0, sx, (y1 - y0) / 4, back);
+    }
+  };
+  const rowWall = (room, z, n, door) => {   // a wall across the box (x from 1 to 12) with a doorway (5 to 8, 3 high) or not
+    if (door) { wallRun(room, 'z', z, n, 1, 5, 0, DUN_CEIL); wallRun(room, 'z', z, n, 8, DUN_W, 0, DUN_CEIL); wallRun(room, 'z', z, n, 5, 8, 3, DUN_CEIL); }
+    else wallRun(room, 'z', z, n, 1, DUN_W, 0, DUN_CEIL);
+  };
+  P.rooms.forEach((rm, i) => {
+    if (S.float) return;
+    const side = P.secret && i === firstPuzzle ? P.secret.dz : -1;
+    wallRun(i, 'x', 1, 1, rm.z0, rm.z1 + 1, 0, DUN_CEIL);
+    if (side >= 0) { wallRun(i, 'x', DUN_W - 1, -1, rm.z0, side, 0, DUN_CEIL); wallRun(i, 'x', DUN_W - 1, -1, side + 1, rm.z1 + 1, 0, DUN_CEIL); wallRun(i, 'x', DUN_W - 1, -1, side, side + 1, 2, DUN_CEIL); }
+    else wallRun(i, 'x', DUN_W - 1, -1, rm.z0, rm.z1 + 1, 0, DUN_CEIL);
+    rowWall(i, rm.z0, 1, i > 0);
+    rowWall(i, rm.z1 + 1, -1, i < nr - 1);
+  });
+  // ---- floors: big tiles over 2 x 2 cells where all four can take one, small ones elsewhere; stone blocks at the edge of
+  // lava, platforms and pits (their sides show) ----
+  const sec = P.secret, inSecret = (x, z) => !!sec && x >= DUN_W && x < DUN_W + sec.p.S && z >= sec.oz && z < sec.oz + sec.p.S;
+  const cellIn = (x, y, z) => x >= DUN_W && !inSecret(x, z) ? DC.WALL : cell(x, y, z);   // outside the box and the secret room: rock
+  const used = new Set(), solidUnder = (x, z) => { const c = cellIn(x, FL - 1, z); return c === DC.FLOOR || (c === DC.WALL && !S.float); };
+  const edge = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => { const c = cellIn(x + dx, FL - 1, z + dz); return c === DC.LAVA || c === DC.PLAT || c === DC.AIR; });
+  for (let z = 0; z < P.DZ; z++) for (let x = 1; x < DUN_WS; x++) {
+    if (cellIn(x, FL - 1, z) !== DC.FLOOR || used.has(x + ',' + z)) continue;
+    const room = roomOf(x, z), above = cellIn(x, FL, z);
+    if (above === DC.WALL) { if (S.float && x < DUN_W) add(S.wallBlk, x + 0.5, -0.5, z + 0.5, 0, 1, room, { edge: true }); continue; }   // under a wall: hidden (a low wall's foot over the deep)
+    const rowCell = x < DUN_W && P.rooms.every(rm => z < rm.z0 || z > rm.z1);   // a doorway between rooms
+    if (edge(x, z) || (S.float && (x === 1 || x === DUN_W - 2 || rowCell))) {
+      add(pick(S.float ? S.blk : ['blkStone']), x + 0.5, -0.5, z + 0.5, 0, 1, room, { edge: true });
+      if (S.float) { add(pick(S.blk), x + 0.5, -1.5, z + 0.5, 0, 1, room); if (r() < 0.35) add(pick(S.blk), x + 0.5, -2.5, z + 0.5, 0, 0.8, room); }
+      if (edge(x, z) || rowCell) continue;
+    }
+    const bx = x - ((x - 1) % 2), bz = z - (z % 2), four = [[bx, bz], [bx + 1, bz], [bx, bz + 1], [bx + 1, bz + 1]];
+    const big = four.every(([cx, cz]) => solidUnder(cx, cz) && !used.has(cx + ',' + cz) && !(cellIn(cx, FL - 1, cz) === DC.FLOOR && edge(cx, cz)) && (cx < DUN_W) === (x < DUN_W) && !(S.float && (cx === 0 || cx >= DUN_W - 1)));
+    const k = pick(S.floor), turn = Math.floor(r() * 4) * Math.PI / 2;
+    if (big) { add(k, bx + 1, 0, bz + 1, turn, 1, room, { floor: true }); for (const [cx, cz] of four) used.add(cx + ',' + cz); }
+    else { add(k, x + 0.5, 0, z + 0.5, turn, 0.5, room, { floor: true }); used.add(x + ',' + z); }
+  }
+  // ---- ceilings (none over the floating deep: its sky is the deep) ----
+  if (S.ceil) P.rooms.forEach((rm, i) => {
+    for (let z = rm.z0 - (rm.z0 % 2); z <= rm.z1 + 1; z += 2) for (let x = 1; x < DUN_W; x += 2) add(S.ceil, x + 1, DUN_CEIL, z + 1, 0, 1, i, { flip: true });
+  });
+  if (S.ceil && P.secret) { const sp = P.secret.p, z0 = P.secret.oz; for (let z = z0; z < z0 + sp.S; z += 2) for (let x = DUN_W; x < DUN_W + sp.S; x += 2) add(S.ceil, x + 1, DUN_CEIL, z + 1, 0, 1, firstPuzzle, { flip: true }); }
+  // ---- blocks: walls inside rooms (statue rooms, the tile room's sides, the secret room), pit sides, pedestals, lava ----
+  for (let z = 0; z < P.DZ; z++) for (let x = 0; x < DUN_WS; x++) for (let y = FL - 3; y < FL + DUN_CEIL; y++) {
+    if (x >= DUN_W && !inSecret(x, z)) continue;
+    const c = cell(x, y, z), room = roomOf(x, z), ly = y - FL;
+    if (c === DC.LAVA) { add('blkLava', x + 0.5, -0.8, z + 0.5, 0, 1, room, { lava: true }); continue; }
+    if (c === DC.PED) { add('blkDark', x + 0.5, 0.5, z + 0.5, 0, 1, room); continue; }
+    if (c !== DC.WALL) continue;
+    const open = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([dx, dy, dz]) => { const n = cellIn(x + dx, y + dy, z + dz); return n === DC.AIR || n === DC.PLAT || n === DC.STATUE || n === DC.PED; });
+    if (!open) continue;
+    const inBox = x < DUN_W, outer = inBox && (x === 0 || x === DUN_W - 1), rowWallCell = inBox && P.rooms.some(rm => z === rm.z0 - 1 || z === rm.z1 + 1);
+    if (S.float) {
+      if (outer) continue;
+      if (rowWallCell && ly >= 0 && ly < 2) add(S.wallBlk, x + 0.5, ly + 0.5, z + 0.5, 0, 1, room);
+      if (rowWallCell || ly >= 2 && !inSecret(x, z) && P.rooms.every(rm => z < rm.z0 || z > rm.z1)) continue;
+    } else if (inBox && ly >= 0 && (outer || rowWallCell)) continue;   // covered by the wall pieces
+    if (ly >= DUN_CEIL || ly < -3) continue;
+    add(pick(S.blk), x + 0.5, ly + 0.5, z + 0.5, 0, 1, room);
+  }
+  // lava gives light: one light over each room's lava
+  P.rooms.forEach((rm, i) => {
+    let n = 0, sx = 0, sz = 0;
+    for (let z = rm.z0; z <= rm.z1; z++) for (let x = 1; x < DUN_W - 1; x++) if (cell(x, FL - 1, z) === DC.LAVA) { n++; sx += x + 0.5; sz += z + 0.5; }
+    if (n) light('lava', sx / n, 0.6, sz / n, i);
+  });
+  // ---- decoration and light, look by look, kept away from the puzzle things ----
+  const wallSpots = [];   // [x, z, rotation into the room, room] on the side walls every 4 blocks, at hand height
+  P.rooms.forEach((rm, i) => {
+    for (let z = rm.z0 + 2; z <= rm.z1 - 1; z += 4) for (const [x, rot, ix] of [[1, Math.PI / 2, 1.5], [DUN_W - 1, -Math.PI / 2, DUN_W - 1.5]]) if (free(ix, z + 0.5, 1.2)) wallSpots.push([x, z + 0.5, rot, i, ix]);
+  });
+  const corners = [];   // [x, z, room]: room corners free of puzzle things and walkable
+  P.rooms.forEach((rm, i) => {
+    for (const [x, z] of [[1, rm.z0], [DUN_W - 2, rm.z0], [1, rm.z1], [DUN_W - 2, rm.z1]]) if (walkable(x, z) && free(x + 0.5, z + 0.5, 1.8)) corners.push([x + 0.5, z + 0.5, i]);
+  });
+  const thing = (x, z, room) => { const k = pick(S.things); add(k, x, 0, z, r() * Math.PI * 2, 1, room, { thing: true }); };
+  const start = P.rooms[0], end = P.rooms[nr - 1], endI = nr - 1, mid = rm => (rm.z0 + rm.z1 + 1) / 2;
+  if (!S.cave && !S.float) for (const [x, z, rot, i] of wallSpots) { add('torch', x, 2.2, z, rot, 1, i); light('torch', x + (x === 1 ? 0.55 : -0.55), 2.85, z, i); }
+  for (const [x, z, i] of corners) if (r() < 0.75) thing(x, z, i);
+  if (L === 'halls') {
+    P.rooms.forEach((rm, i) => {
+      for (const [x, z] of [[1, rm.z1 + 1], [DUN_W - 1, rm.z1 + 1]]) add('pillar', x, 0, z, 0, 1, i);   // the far corners only: near ones would stand in front of the close camera
+      for (const [x, z, rot] of [[2.6, rm.z1 + 1, Math.PI], [10.4, rm.z1 + 1, Math.PI], [2.6, rm.z0, 0], [10.4, rm.z0, 0]]) if (free(x, z, 1.6)) add(r() < 0.5 ? 'bannerBlue' : 'bannerRed', x, 0.1, z - Math.cos(rot) * 0.36, rot, 1, i);
+      if (!gentle && rm.type === 'monsters') for (const [x, z] of [[1.6, rm.z0 + 1.6], [DUN_W - 1.6, rm.z1 - 0.6]]) if (free(x, z, 1.5)) add(r() < 0.5 ? 'rubble' : 'rubbleBig', x, 0, z, r() * 6.28, 1, i);
+    });
+    code('beam', 0, { x: 6.5, z: mid(start) + 0.5 }); light('beam', 6.5, 4.5, mid(start) + 0.5, 0);
+    code('beam', endI, { x: 6.5, z: mid(end) - 0.5 }); light('beam', 6.5, 4.5, mid(end) - 0.5, endI);
+  }
+  if (L === 'runes') {
+    P.rooms.forEach((rm, i) => {
+      for (const [x, z] of [[1.5, rm.z0 + 0.6], [DUN_W - 1.5, rm.z0 + 0.6]]) if (free(x, z, 1.2)) add('column', x, 0, z, 0, 1, i);
+      if (i < nr - 1 || true) for (const x of [3.5, 9.5]) if (free(x, rm.z1 + 0.6, 1.3)) code('guardian', i, { x, z: rm.z1 + 0.65 });
+    });
+    const ringRoom = P.rooms.find(rm => rm.kind === 'runes') ? -1 : 0;
+    if (ringRoom === 0) { code('ring', 0, { x: 6.5, z: mid(start) + 0.5, rr: 2.2 }); light('ring', 6.5, 1, mid(start) + 0.5, 0); }
+    P.props.filter(p => p.t === 'runeboard').forEach(p => { const i = roomOfZ(p.z); code('ring', i, { x: p.x + 0.5, z: p.z + 0.5, rr: 2.75 }); light('ring', p.x + 0.5, 1, p.z + 0.5, i); });
+  }
+  if (L === 'lava') {
+    P.rooms.forEach((rm, i) => { if (!gentle && r() < 0.5) for (const [x, z] of [[1.6, rm.z1 - 0.4]]) if (free(x, z, 1.5)) add('rubble', x, 0, z, r() * 6.28, 1, i); });
+    for (const [rm, i] of [[start, 0], [end, endI]]) for (const x of [2.5, DUN_W - 2.5]) { const z = rm === end ? rm.z1 - 0.5 : rm.z0 + 1.5; if (free(x, z, 1.3)) { code('brazier', i, { x, z }); light('brazier', x, 1.3, z, i); } }
+  }
+  if (S.cave) {
+    P.rooms.forEach((rm, i) => {
+      if (L === 'mine') {
+        wallSpots.forEach(([x, z, rot, ri, ix], k) => { if (ri !== i || k % 2) return; add('timber', x + (x === 1 ? 0.05 : -0.05), 0, z, rot, 1, ri); code('lantern', ri, { x: ix - (x === 1 ? 0.75 : -0.75), y: 3.1, z }); light('lantern', ix, 2.9, z, ri); });
+        for (let k = 0; k < 3; k++) {   // ore in the walls: half in, half out
+          const west = r() < 0.5, z = rm.z0 + 0.5 + Math.floor(r() * (rm.z1 - rm.z0 + 1)), y = 0.5 + Math.floor(r() * 3);
+          if (free(west ? 1.5 : DUN_W - 1.5, z, 1.0)) add(pick(['blkGold', 'blkSilver', 'blkCopper']), west ? 0.7 : DUN_W - 0.7, y, z, 0, 1, i);
+        }
+      } else {
+        const n = 2 + Math.floor(r() * 3);
+        for (let k = 0; k < n; k++) {   // crystal clusters against the walls, and glowing mushrooms
+          const west = r() < 0.5, z = rm.z0 + 0.5 + Math.floor(r() * (rm.z1 - rm.z0 + 1)), x = west ? 1.35 : DUN_W - 1.35;
+          if (!free(x, z, 1.3)) continue;
+          const c = DUN_LIGHT_COL.crystal[Math.floor(r() * 3)];
+          code('crystal', i, { x, z, c, h: 1 + r() * 1.2, n: 3 + Math.floor(r() * 3), lean: west ? 1 : -1 }); light('crystal', x + (west ? 0.4 : -0.4), 1.2, z, i, c);
+        }
+        for (let k = 0; k < 3; k++) { const x = 1.5 + Math.floor(r() * 10), z = rm.z0 + 0.5 + Math.floor(r() * (rm.z1 - rm.z0 + 1)); if (walkable(Math.floor(x), Math.floor(z)) && free(x, z, 1.4) && (x < 3 || x > 10)) { code('mushroom', i, { x, z, h: 0.3 + r() * 0.35 }); if (k === 0) light('mushroom', x, 0.6, z, i); } }
+        code('mist', i, { z0: rm.z0, z1: rm.z1 + 1 });
+      }
+    });
+  }
+  if (S.float) {
+    code('stars', 0, { z0: 0, z1: P.DZ });
+    P.props.filter(p => p.t === 'plate' && (p.wall === 'W' || p.wall === 'E')).forEach(p => add('pillarPlain', p.wall === 'W' ? 0.55 : DUN_W - 0.55, 0, p.z + 0.5, 0, 1, roomOfZ(p.z)));
+    P.rooms.forEach((rm, i) => {
+      if (i === 0 || i === nr - 1 || r() < 0.4) for (const x of [1.5, DUN_W - 1.5]) { const z = i === nr - 1 ? rm.z1 - 0.5 : rm.z0 + 1.5; if (free(x, z, 1.3)) { add('column', x, 0, z, 0, 1, i); add('torchLit', x, 1.85, z, 0, 1, i); light('torch', x, 2.4, z, i); } }
+      if (r() < 0.6) { const west = r() < 0.5, x = west ? 1.5 : DUN_W - 1.5, z = rm.z0 + 0.5 + Math.floor(r() * (rm.z1 - rm.z0 + 1)); if (free(x, z, 1.4)) { const c = DUN_LIGHT_COL.crystal[Math.floor(r() * 3)]; code('crystal', i, { x, z, c, h: 0.8 + r() * 0.8, n: 3, lean: 0 }); light('crystal', x, 1, z, i, c); } }
+    });
+  }
+  // Bold and Daring: a few spike tiles in the corners of monster halls (decoration only: the cells are as before)
+  if (!gentle) P.rooms.forEach((rm, i) => { if (rm.type === 'monsters') for (const [x, z] of [[1.5, rm.z1 + 0.5]]) if (free(x, z, 1.5) && walkable(Math.floor(x), Math.floor(z))) add('spikes', x, 0, z, 0, 1, i); });
+  return out;
+}
+// The kit pieces a look can use (what is loaded on entering a floor of that look)
+function dunLookKit(look) {
+  const S = DUN_LOOK_SET[look] || DUN_LOOK_SET.halls, set = new Set(['blkLava', 'blkStone', 'blkDark', 'chest', 'chestGold', 'vaultGate', 'gate', 'caveGate', 'cog', 'wall', ...S.floor, ...S.blk, ...(S.things || [])]);
+  for (const k of [...(S.wall || []), ...(S.bold || [])]) set.add(k);
+  if (S.cave) { set.add('rock'); set.add('timber'); set.add('blkGold'); set.add('blkSilver'); set.add('blkCopper'); }
+  if (S.ceil) set.add(S.ceil);
+  if (S.wallBlk) set.add(S.wallBlk);
+  for (const k of ['torch', 'pillar', 'pillarPlain', 'bannerBlue', 'bannerRed', 'rubble', 'rubbleBig', 'column', 'torchLit', 'spikes']) set.add(k);
+  return [...set].filter(k => DUN_KIT[k]);
+}
+// ---- end of the Underhum look pieces ----
 // ---- end of quest dungeons rules ----
 // ---- Saving: the character and the world are kept on this device (no accounts, no personal data) ----
 const SAVE_KEY = 'kidsgame.save.v1';   // the old single save; moved into a slot on first start
@@ -4514,6 +4747,7 @@ for (const list of Object.values(blockMats)) for (const m of new Set(list)) cutM
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;   // only the Underhum's lights cast shadows (SPEC-093); no light up in the world does, so nothing changes there
 document.body.appendChild(renderer.domElement);
 // Block textures seen at a slant stay clear (0.6.82). Capped at 4 so older phones keep their speed.
 { const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy() || 1); for (const t of blockTextures) { t.anisotropy = aniso; t.needsUpdate = true; } }
@@ -5745,6 +5979,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.175', title: 'The Underhum got a new look', items: [
+    'The Underhum got a new look: mines, torch-lit halls, glowing runes, crystal caves, floating stones and lava vaults.',
+    'Torches, lanterns, crystals and lava light up the rooms around them. On Gentle, everything is brighter and friendlier.',
+  ] },
   { v: '0.6.174', title: 'Calmer mouse', items: [
     'On a computer, turning the camera with the mouse is slower and steadier. Phones and tablets feel the same as before.',
   ] },
@@ -10757,6 +10995,7 @@ function perfTick(now) {
     }
     frameSample(perfStats.fps);
     hero3Fps(perfStats.fps);   // far heroes drawn simpler first on a slow device (SPEC-078)
+    if (dunInside()) dunKitFps(perfStats.fps);   // no shadows below on a slow device (SPEC-093)
     perfSum = 0; perfFrames = 0;
   }
 }
@@ -14290,7 +14529,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.174';
+const VERSION = '0.6.175';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -14644,6 +14883,7 @@ const MARKET_SETTINGS = [
   ['dun_look_float', 'dungeons', 1, 0, 10],
   ['dun_look_lava', 'dungeons', 1, 0, 10],
   ['dun_hint', 'dungeons', 30, 0, 100],
+  ['dun_lights', 'dungeons', 6, 1, 12], ['dun_shadows', 'dungeons', 1, 0, 1], ['dun_gentle_light', 'dungeons', 40, 0, 100],   // SPEC-093
   ['dun_records', 'dungeons', 0, 0, 1],
   ['pz_code_on', 'puzzles', 1, 0, 1],
   ['pz_code_w', 'puzzles', 10, 0, 100],
@@ -19400,19 +19640,34 @@ function dunLoadFloor(floor, first, after) {
   el.innerHTML = `<div class="box"><div class="line">${esc(DUN_TEXT.loading[Math.floor(Math.random() * DUN_TEXT.loading.length)])}</div><div class="fl">${esc(fillText(DUN_TEXT.loadFloor, { n: floor }))}</div><div class="gl" id="dunLoadGoal"></div></div>`;
   document.body.appendChild(el);
   paused = true;
-  const t0 = performance.now();
+  const t0 = performance.now(), fail = e => { logError(e, 'dungeon floor'); el.remove(); paused = false; dunExit('left'); };
   setTimeout(() => {
+    let P;
     try {
-      const P = dunFloorPlan({ seed, dun: DG.id, day: DG.day, floor, shuffle: DG.shuffle, replay: DG.replay, setting: DG.setting, math: quizLevels.math.use, words: quizLevels.words.use, last: DG.last, prev: DG.prev, team: DG.team || 0, teamMath: DG.team ? 20 : 0 });
+      P = dunFloorPlan({ seed, dun: DG.id, day: DG.day, floor, shuffle: DG.shuffle, replay: DG.replay, setting: DG.setting, math: quizLevels.math.use, words: quizLevels.words.use, last: DG.last, prev: DG.prev, team: DG.team || 0, teamMath: DG.team ? 20 : 0 });
       for (const r of P.rejected) dunLog('room_rejected', r.kind + ' ' + r.depth + ' ' + r.reason);
-      dunUseFloor(P);
-      DG.floor = floor; DG.deepest = Math.max(DG.deepest, floor); if (!after) DG.est += P.est;
-      if (after) after();
-      const g = document.getElementById('dunLoadGoal');
-      if (g) g.textContent = fillText(DUN_TEXT.goal, { goal: (P.rooms.find(r => r.p) ? pzKind(P.rooms.find(r => r.p).kind).goal : DUN_TEXT.stairs) }) + (DG.q ? ' · ' + fillText(DUN_TEXT.about, { m: dunRowInfo(DG.q).est }) : '');
-    } catch (e) { logError(e, 'dungeon floor'); el.remove(); paused = false; dunExit('left'); return; }
-    setTimeout(() => { el.remove(); paused = false; if (first) say(DUN_TEXT.dunna[0], 3000); }, Math.max(200, 1100 - (performance.now() - t0)));
+    } catch (e) { fail(e); return; }
+    // SPEC-093: the look's models load behind this loading moment (the first time only; they stay for the session)
+    dunKitReady(P.look).then(() => {
+      if (!DG || !document.body.contains(el)) { el.remove(); return; }
+      try {
+        dunUseFloor(P);
+        DG.floor = floor; DG.deepest = Math.max(DG.deepest, floor); if (!after) DG.est += P.est;
+        if (after) after();
+        const g = document.getElementById('dunLoadGoal');
+        if (g) g.textContent = fillText(DUN_TEXT.goal, { goal: (P.rooms.find(r => r.p) ? pzKind(P.rooms.find(r => r.p).kind).goal : DUN_TEXT.stairs) }) + (DG.q ? ' · ' + fillText(DUN_TEXT.about, { m: dunRowInfo(DG.q).est }) : '');
+      } catch (e) { fail(e); return; }
+      setTimeout(() => { el.remove(); paused = false; if (first) say(DUN_TEXT.dunna[0], 3000); }, Math.max(200, 1100 - (performance.now() - t0)));
+    });
   }, 30);
+}
+// How bright a floor is (SPEC-093): Gentle brighter by the owner's number, deeper bands a little darker, the deep dark blue
+function dunKitLight(P) {
+  if (!dunKitOn) { for (const l of dunKitPool) l.intensity = 0; return; }
+  const s = DG.setting, band = dunBandOf(P.floor), deeper = 1 - 0.06 * band;
+  dunAmb.intensity = (s === 'gentle' ? 0.62 * dunGentleK() : s === 'bold' ? 0.62 : 0.4) * deeper;
+  dunLight.intensity = ((s === 'gentle' ? 1 : 1.6) + (P.rooms.some(r => r.mods && r.mods.dark) ? 0.8 : 0)) * dunGentleK();
+  if (dunKitOn.S.float) { dunScene.background = new THREE.Color(s === 'gentle' ? 0x1c2450 : 0x0a0e26); if (dunScene.fog) dunScene.fog.color.copy(dunScene.background); }
 }
 function dunUseFloor(P) {
   dunP = P; dunCells = P.cells.slice(); dunPlat = [];
@@ -19428,14 +19683,18 @@ function dunUseFloor(P) {
   dunLight.intensity = (s === 'gentle' ? 0.8 : 1.4) + (dark ? 0.8 : 0);
   dunScene.background = new THREE.Color(s === 'gentle' ? 0x4a4458 : s === 'bold' ? 0x221d2c : 0x0e0c14);
   dunScene.fog = s === 'gentle' ? null : new THREE.FogExp2(dunScene.background.getHex(), s === 'bold' ? 0.03 : 0.065);
-  if (dunGroup) { dunScene.remove(dunGroup); dunGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
+  // the models of the SPEC-093 kit stay for the session: only their instance lists are let go (0.6.175)
+  if (dunGroup) { dunScene.remove(dunGroup); dunGroup.traverse(o => { if (o.userData.kit || o.userData.kitGeo) { if (o.isInstancedMesh) o.dispose(); return; } if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
+  dunKitOn = null;
   dunGroup = new THREE.Group(); dunTaps = [];
   dunScene.add(dunGroup);
   // 0.6.172: the world's monsters wait up above while the hero is below; the last floor's monsters go
   if (!DG.inside) DG.worldEnemies = enemies.splice(0);
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].below) enemies.splice(i, 1);
   fight = null;
-  dunBuildCells();
+  // SPEC-093: the look's models when they are loaded (they always are, unless loading failed: then the floor is drawn as before)
+  if (!dunLookKit(P.look).every(k => dunKitBuilt[k]) || !dunKitDraw(P)) dunBuildCells();
+  dunKitLight(P);
   dunBuildProps();
   const a = P.props.find(p => p.t === 'arrive');
   if (!DG.inside) { DG.inside = true; dunScene.add(avatar); dunScene.add(camera); }
@@ -19477,6 +19736,273 @@ function dunBuildCells() {
     dunGroup.add(mesh);
   }
 }
+// ---- The Underhum look on screen (0.6.175, SPEC-093) ----
+// The SPEC-093 models load only when a hero goes down, behind the loading moment (dunLoadFloor waits for them), and stay
+// for the session: nothing of the Underhum loads when the game opens. The list from dunLookPieces is drawn as one instanced
+// mesh per model in each room; only the hero's room and the rooms beside it are shown. Light: the owner's "Underhum
+// lights" (dun_lights) is how many lights may cast light at once, the hero's lamp included; they go to the nearest torches,
+// lanterns, crystals, mushrooms, braziers and lava, and every other one only glows. Shadows come from at most the owner's
+// "Underhum shadows" (dun_shadows) light, and none for the rest of the session after a frame-rate sample below 28 a second
+// while below. Gentle is brighter by the owner's "Gentle brightness" (dun_gentle_light, %), deeper bands a little darker.
+const DUN_KIT_DIR = '/models/underhum/';
+const dunKitFiles = {}, dunKitBuilt = {}, dunKitMats = {};
+let dunKitOn = null, dunKitPool = [], dunShadowsAuto = 1, dunKitT = 0, dunKitClock = 0;
+const dunKitLoaded = () => Object.keys(dunKitFiles);   // the files asked for so far (none until a hero goes down)
+function dunKitParts(file) {
+  if (!dunKitFiles[file]) dunKitFiles[file] = import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js')
+    .then(({ GLTFLoader }) => new Promise((ok, bad) => new GLTFLoader().load(DUN_KIT_DIR + file + '.glb', ok, undefined, bad)))
+    .then(g => {
+      g.scene.updateMatrixWorld(true);
+      const parts = [];
+      g.scene.traverse(o => {
+        if (!o.isMesh) return;
+        const src = o.material;
+        const mat = new THREE.MeshLambertMaterial({ map: src.map || null, color: src.color ? src.color.getHex() : 0xffffff, vertexColors: !!o.geometry.attributes.color, side: src.side });
+        parts.push({ geo: o.geometry, mat, m: o.matrixWorld.clone(), name: o.name });
+      });
+      return parts;
+    }).catch(() => null);
+  return dunKitFiles[file];
+}
+// The Cave Kit's rock wall: the -z wall of its wide corridor, moved so its innermost rock is on the line z = 0 (the room side)
+function dunKitRock(parts) {
+  const v = new THREE.Vector3();
+  return parts.map(p => {
+    const g = p.geo.clone(); g.applyMatrix4(p.m);
+    const pos = g.attributes.position, n = g.index ? g.index.count : pos.count, at = i => g.index ? g.index.getX(i) : i, keep = [];
+    let front = -1e9;
+    for (let t = 0; t < n; t += 3) {
+      let cz = 0; for (let k = 0; k < 3; k++) cz += pos.getZ(at(t + k));
+      if (cz / 3 < -2) { for (let k = 0; k < 3; k++) { const i = at(t + k); keep.push(i); v.fromBufferAttribute(pos, i); if (v.y > 0.5) front = Math.max(front, v.z); } }
+    }
+    g.setIndex(keep); g.translate(0, 0, -front);
+    return { geo: g, mat: p.mat, m: new THREE.Matrix4(), name: p.name };
+  });
+}
+// Load what a look needs; true when every piece is ready (false after 20 seconds: the floor is then drawn as before)
+function dunKitReady(look) {
+  const names = dunLookKit(look), files = [...new Set(names.map(k => DUN_KIT[k][0]))];
+  const ready = () => names.every(k => dunKitBuilt[k]);
+  if (ready()) return Promise.resolve(true);
+  return Promise.race([
+    Promise.all(files.map(f => dunKitParts(f))).then(list => {
+      const byFile = {}; files.forEach((f, i) => { byFile[f] = list[i]; });
+      for (const k of names) {
+        const parts = byFile[DUN_KIT[k][0]];
+        if (dunKitBuilt[k] || !parts) continue;
+        dunKitBuilt[k] = k === 'rock' ? dunKitRock(parts) : k === 'blkLava' ? parts.map(p => { const mat = p.mat.clone(); mat.emissive.setHex(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = 0.85; return { ...p, mat }; }) : parts;
+      }
+      return ready();
+    }),
+    new Promise(ok => setTimeout(() => ok(false), 20000)),
+  ]);
+}
+// A material for a piece in a look (the caverns' rock and earth are tinted cool)
+function dunKitMat(k, i, part, S) {
+  if (!S.tint || S.tint === 0xffffff || !['rock', 'dirt', 'dirtRocky', 'rocks', 'stones', 'chunks', 'chunksSmall'].includes(k)) return part.mat;
+  const key = k + i + S.tint;
+  if (!dunKitMats[key]) { dunKitMats[key] = part.mat.clone(); dunKitMats[key].color.multiply(new THREE.Color(S.tint)); }
+  return dunKitMats[key];
+}
+// One model as a plain group (chests, gates, the vault gate, platforms, cogs): its meshes with their places in the model
+function dunKitModel(k, size) {
+  const parts = dunKitBuilt[k]; if (!parts) return null;
+  const g = new THREE.Group(), s = size === undefined ? DUN_KIT[k][1] : size;
+  for (const p of parts) { const m = new THREE.Mesh(p.geo, p.mat); m.applyMatrix4(p.m); m.userData.kitGeo = true; m.castShadow = true; m.receiveShadow = true; g.add(m); }
+  g.scale.setScalar(s);
+  return g;
+}
+// The chest of the run's end (KayKit chest, its lid on the hinge so the chest opens as before): a gold one in a lava vault look
+function dunKitChest() {
+  const k = dunKitOn && dunKitOn.look === 'lava' && dunKitBuilt.chestGold ? 'chestGold' : 'chest', parts = dunKitBuilt[k]; if (!parts) return null;
+  const g = new THREE.Group(), lid = new THREE.Group(); lid.name = 'lid';
+  for (const p of parts) {
+    const m = new THREE.Mesh(p.geo, p.mat); m.userData.kitGeo = true; m.castShadow = true;
+    if (/lid/.test(p.name)) { lid.position.setFromMatrixPosition(p.m); lid.add(m); } else { m.applyMatrix4(p.m); g.add(m); }
+  }
+  g.add(lid); g.scale.setScalar(DUN_KIT[k][1]); g.rotation.y = Math.PI;
+  return g;
+}
+const DUN_LIGHT_POWER = { torch: [7, 9], lantern: [6, 8], lava: [10, 10], brazier: [8, 8], beam: [10, 9], ring: [5, 6], crystal: [6, 7], mushroom: [2.5, 4] };   // [intensity, reach]
+const dunGentleK = () => DG && DG.setting === 'gentle' ? 1 + DUN.gentleLight / 100 : 1;
+function dunKitDraw(P) {
+  const L = dunLookPieces(P, DG.setting, [seed, DG.id, DG.day, P.floor, DG.shuffle || 0, DG.replay || 0].join('|')), S = DUN_LOOK_SET[L.look];
+  const rooms = P.rooms.map(() => { const g = new THREE.Group(); g.userData.kit = true; dunGroup.add(g); return g; });
+  const by = new Map();
+  for (const p of L.pieces) { if (!dunKitBuilt[p.k]) continue; const key = p.room + '|' + p.k; if (!by.has(key)) by.set(key, []); by.get(key).push(p); }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  const casters = new Set(['pillar', 'column', 'barrel', 'crates', 'logs', 'pallet', 'planksStack', 'chunks', 'coins', 'candles', 'timber']);
+  for (const [key, list] of by) {
+    const bar = key.indexOf('|'), room = +key.slice(0, bar), k = key.slice(bar + 1), size = DUN_KIT[k][1];
+    dunKitBuilt[k].forEach((part, pi) => {
+      const mesh = new THREE.InstancedMesh(part.geo, dunKitMat(k, pi, part, S), list.length);
+      list.forEach((p, i) => {
+        e.set(p.flip ? Math.PI : 0, p.r, 0); q.setFromEuler(e);
+        v.set(DUN_X0 + p.x, dunWY(p.y), DUN_Z0 + p.z); sc.set(size * p.s[0], size * p.s[1], size * p.s[2]);
+        mesh.setMatrixAt(i, m4.compose(v, q, sc).multiply(part.m));
+      });
+      mesh.userData.kit = k; mesh.receiveShadow = true; mesh.castShadow = casters.has(k);
+      mesh.computeBoundingSphere();
+      rooms[room].add(mesh);
+    });
+  }
+  // the things drawn in code
+  const every = new THREE.Group(); every.userData.kit = true; dunGroup.add(every);
+  const anim = [];
+  for (const c of L.code) {
+    const g = dunKitCode(c, P, anim);
+    if (g) (c.t === 'stars' ? every : rooms[c.room] || every).add(g);
+  }
+  for (const l of L.lights) if (l.kind === 'torch') { const f = dunKitFlame(); f.position.set(DUN_X0 + l.x, dunWY(l.y - 0.2), DUN_Z0 + l.z); rooms[l.room].add(f); anim.push({ flame: f, t: l.x * 7 + l.z }); }
+  // the secret room's side door glows as before (a magic door, not a wall)
+  const side = []; for (let z = 0; z < P.DZ; z++) for (let y = 0; y < DUN_HY; y++) if (dunCells[(z * DUN_HY + y) * DUN_WS + DUN_W - 1] === DC.SIDE) side.push([DUN_W - 1, y, z]);
+  if (side.length) {
+    const mesh = new THREE.InstancedMesh(dunBoxGeo, new THREE.MeshLambertMaterial({ color: 0x4c5660, emissive: 0x203a66, emissiveIntensity: 0.6 }), side.length);
+    side.forEach(([x, y, z], i) => mesh.setMatrixAt(i, m4.makeTranslation(DUN_X0 + x + 0.5, DUN_Y0 + y + 0.5, DUN_Z0 + z + 0.5)));
+    mesh.userData.dunCells = 'side s'; dunGroup.add(mesh);
+  }
+  // the light pool: the hero's lamp plus (owner's number - 1) lights moved to the nearest light-giving things
+  const want = Math.max(0, Math.round(DUN.lights) - 1);
+  if (dunKitPool.length !== want) {
+    for (const l of dunKitPool) dunScene.remove(l);
+    dunKitPool = Array.from({ length: want }, () => { const l = new THREE.PointLight(0xffffff, 0, 8, 1.6); l.shadow.mapSize.set(512, 512); l.shadow.bias = -0.004; l.shadow.camera.near = 0.15; dunScene.add(l); return l; });
+  }
+  dunKitOn = { L, S, rooms, every, anim, look: L.look, cur: -2 };
+  dunKitDoors();
+  dunKitTick(0, true);
+  return dunKitOn;
+}
+function dunKitFlame() {
+  const g = new THREE.Group();
+  const o = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.32, 6), new THREE.MeshBasicMaterial({ color: 0xff8a2a })); o.position.y = 0.16; g.add(o);
+  const i = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 6), new THREE.MeshBasicMaterial({ color: 0xffe27a })); i.position.y = 0.12; g.add(i);
+  return g;
+}
+// Crystals, mushrooms, mist, beams of light, the rune ring, guardians, braziers, lanterns and the deep's stars
+function dunKitCode(c, P, anim) {
+  const at = (o, x, y, z) => { o.position.set(DUN_X0 + x, dunWY(y), DUN_Z0 + z); return o; };
+  const glow = (col, k = 0.7, op = 1) => new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: k, transparent: op < 1, opacity: op });
+  const basic = (col, op, add) => new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide });
+  const g = new THREE.Group();
+  if (c.t === 'crystal') {
+    const mat = glow(c.c, 0.75, 0.92), geo = new THREE.OctahedronGeometry(0.2, 0);
+    for (let i = 0; i < c.n; i++) {
+      const m = new THREE.Mesh(geo, mat), h = c.h * (0.55 + ((i * 37) % 10) / 20), a = i * 2.4;
+      m.scale.set(1, h * 2.6, 1); m.position.set(Math.cos(a) * 0.22, h * 0.45, Math.sin(a) * 0.22);
+      m.rotation.set(Math.sin(a) * 0.35, 0, (c.lean || 0) * -0.25 + Math.cos(a) * 0.3); g.add(m);
+    }
+    return at(g, c.x, 0, c.z);
+  }
+  if (c.t === 'mushroom') {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, c.h, 6), new THREE.MeshLambertMaterial({ color: 0xe8e0f0 })); stem.position.y = c.h / 2; g.add(stem);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow(0x7fffd4, 0.8)); cap.position.y = c.h; cap.scale.y = 0.6; g.add(cap);
+    return at(g, c.x, 0, c.z);
+  }
+  if (c.t === 'mist') {
+    for (let k = 0; k < 1; k++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(DUN_W - 2, c.z1 - c.z0), basic(0x9c6bff, 0.09)); m.rotation.x = -Math.PI / 2;
+      at(m, DUN_W / 2, 0.12, (c.z0 + c.z1) / 2); m.renderOrder = 2; g.add(m); anim.push({ mist: m, k, x: m.position.x });
+    }
+    return g;
+  }
+  if (c.t === 'beam') {
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.5, DUN_CEIL, 20, 1, true), basic(0xfff3d0, 0.1, true)); at(cone, c.x, DUN_CEIL / 2, c.z); g.add(cone);
+    const spot = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24), basic(0xfff3d0, 0.22, true)); spot.rotation.x = -Math.PI / 2; at(spot, c.x, 0.04, c.z); g.add(spot);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.75, 16), new THREE.MeshBasicMaterial({ color: 0xfff6dc })); hole.rotation.x = Math.PI / 2; at(hole, c.x, DUN_CEIL - 0.05, c.z); g.add(hole);
+    return g;
+  }
+  if (c.t === 'ring') {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(c.rr, 0.09, 6, 48), new THREE.MeshBasicMaterial({ color: 0x8ff0ff })); ring.rotation.x = -Math.PI / 2; at(ring, c.x, 0.06, c.z); g.add(ring);
+    const glowRing = new THREE.Mesh(new THREE.RingGeometry(c.rr - 0.35, c.rr + 0.35, 48), basic(0x6fe3ff, 0.25, true)); glowRing.rotation.x = -Math.PI / 2; at(glowRing, c.x, 0.05, c.z); g.add(glowRing);
+    if (c.rr < 2.5) for (let i = 0; i < 4; i++) {   // sockets with their gems (decoration in the start room; the rune puzzle has its own)
+      const a = i * Math.PI / 2 + Math.PI / 4, s = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.2, 10), new THREE.MeshLambertMaterial({ color: 0x2b3048 }));
+      at(s, c.x + Math.cos(a) * c.rr, 0.1, c.z + Math.sin(a) * c.rr); g.add(s);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), glow([0xff8a8a, 0xffe27a, 0x9cff9c, 0x8ab8ff][i], 0.8)); at(gem, c.x + Math.cos(a) * c.rr, 0.32, c.z + Math.sin(a) * c.rr); g.add(gem);
+    }
+    anim.push({ ring: glowRing });
+    return g;
+  }
+  if (c.t === 'guardian') {   // a stone guardian with glowing eyes, its back to the wall
+    const stone = new THREE.MeshLambertMaterial({ color: 0x8d8a84 }), eye = new THREE.MeshBasicMaterial({ color: 0x8ff0ff });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 0.6), stone); base.position.y = 0.15; g.add(base);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 0.5), stone); body.position.y = 1.05; g.add(body);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.55), stone); head.position.y = 2.1; g.add(head);
+    for (const x of [-0.14, 0.14]) { const e2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.04), eye); e2.position.set(x, 2.15, -0.29); g.add(e2); }
+    for (const m of g.children) m.castShadow = true;
+    return at(g, c.x, 0, c.z);
+  }
+  if (c.t === 'brazier') {
+    const metal = new THREE.MeshLambertMaterial({ color: 0x3a3236 });
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.12, 0.8, 8), metal); leg.position.y = 0.4; g.add(leg);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.22, 0.32, 10), metal); bowl.position.y = 0.95; g.add(bowl);
+    const coals = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 10), new THREE.MeshBasicMaterial({ color: 0xff5a1a })); coals.position.y = 1.1; g.add(coals);
+    const f = dunKitFlame(); f.scale.setScalar(2.2); f.position.y = 1.1; g.add(f); anim.push({ flame: f, t: c.x * 3 + c.z, big: true });
+    return at(g, c.x, 0, c.z);
+  }
+  if (c.t === 'lantern') {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.26), new THREE.MeshLambertMaterial({ color: 0x3a2a1c })); g.add(frame);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.2), new THREE.MeshBasicMaterial({ color: 0xffd18a })); lamp.position.y = 0; lamp.scale.set(1.02, 1, 1.02); g.add(lamp);
+    const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4), frame.material); hook.position.y = 0.3; g.add(hook);
+    return at(g, c.x, c.y, c.z);
+  }
+  if (c.t === 'stars') {   // the deep below the floating stones: far stars all round and below
+    const n = 700, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const h = dunHash(seed + '|star' + i), a = (h % 6283) / 1000, d = 22 + (h >>> 13) % 40, y = -6 - ((h >>> 5) % 60);
+      pos[i * 3] = DUN_X0 + DUN_W / 2 + Math.cos(a) * d; pos[i * 3 + 1] = dunWY(y * (i % 3 === 0 ? 0.3 : 1)); pos[i * 3 + 2] = DUN_Z0 + c.z0 + ((h >>> 9) % 1000) / 1000 * (c.z1 - c.z0 + 40) - 20 + Math.sin(a) * 6;
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xdfe8ff, size: 0.22, sizeAttenuation: true, fog: false }));
+  }
+  return null;
+}
+// The doors between rooms: a gate while the room is not solved (the look's gate model), nothing once it is open
+function dunKitDoors() {
+  if (!dunKitOn || !dunGroup) return;
+  for (const o of [...dunGroup.children]) if (o.userData.kitDoor) dunGroup.remove(o);
+  const k = dunKitOn.S.gate, rows = new Set();
+  for (let z = 0; z < dunP.DZ; z++) if (dunCells[(z * DUN_HY + DUN_FL) * DUN_WS + 6] === DC.DOOR) rows.add(z);
+  for (const z of rows) {
+    const g = dunKitModel(k) || dunKitModel('gate'); if (!g) continue;
+    g.position.set(DUN_X0 + 6.5, dunWY(0), DUN_Z0 + z + 0.5); g.name = 'doors'; g.userData.kitDoor = true; dunGroup.add(g);
+  }
+}
+// Every frame below: which rooms show, where the lights are, flames and mist
+function dunKitTick(dt, now) {
+  const K = dunKitOn; if (!K || !dunP) return;
+  dunKitClock += dt;
+  for (const a of K.anim) {
+    if (a.flame) { const f = 1 + Math.sin(dunKitClock * 9 + a.t) * 0.08 + Math.sin(dunKitClock * 23 + a.t * 2) * 0.05; a.flame.scale.y = (a.big ? 2.2 : 1) * f; }
+    if (a.mist) a.mist.position.x = a.x + Math.sin(dunKitClock * 0.25 + a.k * 2) * 0.6;
+    if (a.ring) a.ring.material.opacity = 0.2 + Math.sin(dunKitClock * 2) * 0.08;
+  }
+  dunKitT -= dt; if (dunKitT > 0 && !now) return; dunKitT = 0.2;
+  const here = dunRoomAt(), first = Math.max(0, dunP.rooms.findIndex(r => r.type === 'puzzle')), cur = here ? (here.secret ? first : dunP.rooms.indexOf(here)) : Math.max(0, dunRoomNow);
+  const reach = K.S.float ? 2 : 1, shown = i => Math.abs(i - cur) <= reach;
+  if (cur !== K.cur) { K.cur = cur; K.rooms.forEach((g, i) => { g.visible = shown(i); }); }
+  const gk = dunGentleK(), lx = px - DUN_X0, lz = pz - DUN_Z0, ly = py - dunWY(0);
+  const near = K.L.lights.filter(l => shown(l.room)).map(l => ({ l, d: Math.hypot(l.x - lx, (l.y - ly - 1) * 0.6, l.z - lz) })).sort((a, b) => a.d - b.d);
+  const shadows = Math.min(Math.round(DUN.shadows), dunShadowsAuto) > 0;
+  const spare = avatarGlow && avatarGlow.visible ? 1 : 0;   // the Golden glow lights the hero too: one light fewer, so the number stays the owner's
+  dunKitPool.forEach((pl, j) => {
+    const c = j < dunKitPool.length - spare ? near[j] : null;
+    if (!c) { pl.intensity = 0; pl.castShadow = false; return; }
+    const [I, R] = DUN_LIGHT_POWER[c.l.kind] || [6, 8], fl = ['torch', 'brazier', 'lava', 'lantern'].includes(c.l.kind) ? 0.92 + Math.sin(dunKitClock * 7 + j) * 0.08 : 1;
+    pl.position.set(DUN_X0 + c.l.x, dunWY(c.l.y), DUN_Z0 + c.l.z); pl.color.setHex(c.l.c); pl.intensity = I * gk * fl; pl.distance = R * (gk > 1 ? 1.15 : 1);
+    pl.castShadow = shadows && j === 0; pl.shadow.camera.far = pl.distance;
+  });
+}
+// A slow device below: no shadows for the rest of the session (perfTick sends the 2-second samples)
+function dunKitFps(fps) { if (dunKitOn && fps > 0 && fps < 28 && Math.min(DUN.shadows, dunShadowsAuto) > 0) dunShadowsAuto = 0; }
+// What the tests read: the look drawn now, the pieces placed (by model file), the lights casting light now, rooms shown
+function dunKitInfo() {
+  const K = dunKitOn; if (!K) return null;
+  const placed = {}; K.rooms.forEach(g => g.children.forEach(m => { if (m.isInstancedMesh && m.userData.kit) placed[DUN_KIT[m.userData.kit][0]] = (placed[DUN_KIT[m.userData.kit][0]] || 0) + m.count; }));
+  let lit = 0; dunScene.traverse(o => { if (o.isLight && o.isPointLight && o.visible && o.intensity > 0) lit++; });
+  return { look: K.look, placed, lit, pool: dunKitPool.length + 1, shown: K.rooms.map(g => g.visible), code: K.L.code.map(c => c.t), lights: K.L.lights.length,
+    shadows: dunKitPool.some(l => l.castShadow && l.intensity > 0), amb: dunAmb.intensity, boxes: dunGroup.children.filter(o => o.isInstancedMesh && o.userData.dunCells && !String(o.userData.dunCells).startsWith('side')).length };
+}
+// ---- end of the Underhum look on screen ----
 // A picture with words on it, for walls, plates and plaques
 // Fit the words on a sign (0.6.166): the biggest size at which the widest line fits inside the border; when even the
 // smallest size is too wide, a line is split at a space into two. measure(text, size) gives the width in pixels.
@@ -19537,8 +20063,8 @@ function dunBuildProps() {
     if (pr.t === 'reststone') { const g = dunPut(humModel(false), pr.x, pr.z); g.scale.setScalar(0.6); dunTap(g, { t: 'rest' }); }
     if (pr.t === 'stairs') { const g = dunPut(dunBox(1.8, 0.1, 1.8, 0x111018, 0x3050a0), pr.x, pr.z, 0.02); dunGroup.add(g); const s = dunPut(dunLabel(DUN_TEXT.stairs, 1.6, 0.4), pr.x, pr.z, 2.6); s.rotation.y = Math.PI; }
     if (pr.t === 'vault') { const g = dunPut(dunBox(1.8, 0.1, 1.8, 0x111018, 0xff5a1a), pr.x, pr.z, 0.02); }
-    if (pr.t === 'vaultgate') { const g = dunPut(dunBox(3.2, 3, 0.2, 0x5a2a1a, 0xff5a1a), pr.x, pr.z - 0.4, 1.5); }
-    if (pr.t === 'chest') { const g = new THREE.Group(); g.add(dunBox(1.2, 0.7, 0.8, 0x8a5a2b)); const lid = dunBox(1.25, 0.25, 0.85, 0xd9b45a, 0x8a6a10); lid.position.y = 0.45; lid.name = 'lid'; g.add(lid); dunPut(g, pr.x, pr.z, 0.35); dunTap(g, { t: 'chest' }); DG.chest = g; }
+    if (pr.t === 'vaultgate') { const k = dunKitOn && dunKitModel('vaultGate'); if (k) { k.rotation.y = Math.PI; dunPut(k, pr.x, pr.z + 0.9); } else dunPut(dunBox(3.2, 3, 0.2, 0x5a2a1a, 0xff5a1a), pr.x, pr.z - 0.4, 1.5); }   // SPEC-093: the gated arch
+    if (pr.t === 'chest') { const g = new THREE.Group(), kc = dunKitOn && dunKitChest(); if (kc) { g.add(kc); dunPut(g, pr.x, pr.z, 0.12); } else { g.add(dunBox(1.2, 0.7, 0.8, 0x8a5a2b)); const lid = dunBox(1.25, 0.25, 0.85, 0xd9b45a, 0x8a6a10); lid.position.y = 0.45; lid.name = 'lid'; g.add(lid); dunPut(g, pr.x, pr.z, 0.35); } dunTap(g, { t: 'chest' }); DG.chest = g; }
     if (pr.t === 'monster') {   // a monster below is one of the game's monsters (0.6.172): held swords, spells and life bars work on it
       const g = dunPut(dunMonsterModel(pr.rattler), pr.x, pr.z), kind = pr.rattler ? 'rattler' : 'note';
       const en = { id: 'dun' + DG.mons.length + '.' + P.floor, group: g, g, kind, hp: ENEMY_KINDS[kind].health, base: 1, x: dunWX(pr.x), y: dunWY(), z: dunWZ(pr.z), vx: 0, vy: 0, vz: 0, timer: 1, hitP: 0,
@@ -19556,7 +20082,7 @@ function dunBuildProps() {
     if (pr.t === 'switch') { const m = dunBox(1.2, 0.08, 1.2, 0xd9b45a, 0x6a4a10); dunPut(m, pr.x, pr.z, 0.04); (rm.sw = rm.sw || [])[pr.i] = m; }
     if (pr.t === 'tplate') { const m = dunLabel(String(p.vals[pr.i]), 1, 1, '#d9b45a', '#2b2238'); m.rotation.x = -Math.PI / 2; dunPut(m, pr.x, pr.z, 0.05); (rm.tp = rm.tp || [])[pr.i] = m; }
     if (pr.t === 'plaque') { const words = pr.words || p.words, l = dunLabel(words, 3.6, 0.35 * words.length + 0.3); dunPut(l, pr.x, pr.z - 0.02, 3.05 + (0.35 * words.length + 0.3) / 2); l.rotation.y = Math.PI; dunTap(l, { t: 'read', text: words.join(' ') }); }
-    if (pr.t === 'lever') { const g = new THREE.Group(); const base = dunBox(0.5, 0.3, 0.3, 0x55575e); g.add(base); const h = dunBox(0.12, 0.8, 0.12, DUN_PZCOL[pr.col]); h.position.y = 0.45; h.rotation.x = -0.5; h.name = 'h'; g.add(h); dunPut(g, pr.x, pr.z, 0.15); dunTap(g, { t: 'lever', i: pr.i, rm }); (rm.levers = rm.levers || [])[pr.i] = g; }
+    if (pr.t === 'lever') { const g = new THREE.Group(); const base = dunBox(0.5, 0.3, 0.3, 0x55575e); g.add(base); const h = dunBox(0.12, 0.8, 0.12, DUN_PZCOL[pr.col]); h.position.y = 0.45; h.rotation.x = -0.5; h.name = 'h'; g.add(h); const cog = dunKitOn && dunKitOn.look === 'halls' && dunKitModel('cog'); if (cog) { cog.position.set(0, 0.55, 0.32); g.add(cog); } dunPut(g, pr.x, pr.z, 0.15); dunTap(g, { t: 'lever', i: pr.i, rm }); (rm.levers = rm.levers || [])[pr.i] = g; }
     if (pr.t === 'scale') { const g = new THREE.Group(); g.add(dunBox(0.15, 1.4, 0.15, 0x8a6a3a)); const beam = dunBox(2.6, 0.1, 0.12, 0xb8862b); beam.position.y = 0.75; beam.name = 'beam'; g.add(beam); const L2 = dunLabel(p.left.join(' + '), 1.3, 0.65, '#ffe9a8', '#2b2238'); L2.position.set(-1.2, 1.25, -0.08); L2.rotation.y = Math.PI; g.add(L2); dunPut(g, pr.x, pr.z, 1.0); rm.scaleG = g; }   // on top of its stand, the number above the left pan (0.6.172: it was inside the stand)
     if (pr.t === 'weight') { const m = dunLabel(String(p.shelf[pr.i]), 0.45, 0.45, '#5a5f6a', '#ffffff'); m.rotation.y = Math.PI; dunPut(m, pr.x, pr.z, 0.9); dunTap(m, { t: 'weight', i: pr.i, rm }); (rm.wts = rm.wts || [])[pr.i] = { m, home: m.position.clone() }; }
     if (pr.t === 'runeboard') { const g = new THREE.Group(); const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 0.08, 32), new THREE.MeshLambertMaterial({ color: 0x9a8f80 })); g.add(disc); rm.sockets = []; p.ring.forEach((sym, i) => { const a = i / p.N * Math.PI * 2, bl = p.blanks.indexOf(i), m = dunLabel(bl >= 0 ? '?' : dunRuneChar(sym), 0.6, 0.6, bl >= 0 ? '#2b2238' : '#f6e3c6', bl >= 0 ? '#ffe9a8' : '#' + DUN_PZCOL[sym].toString(16).padStart(6, '0')); m.rotation.x = -Math.PI / 2; m.position.set(Math.cos(a) * 1.9, 0.06, Math.sin(a) * 1.9); if (bl >= 0) { dunTap(m, { t: 'rune', s: bl, rm }); rm.sockets[bl] = m; } g.add(m); }); dunPut(g, pr.x, pr.z, 0.02); }
@@ -19566,7 +20092,7 @@ function dunBuildProps() {
     if (pr.t === 'crystal') { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshLambertMaterial({ color: 0x9fd8ff, emissive: 0x204060 })); dunPut(c, pr.x, pr.z, 1.4); rm.crystal = c; }
     if (pr.t === 'statue') { const b = p.st.boxes[pr.i], g = dunStatue(); dunPut(g, rm.ox + b[0], rm.oz + b[1]); DG.statueMeshes.push({ g, rm, i: pr.i }); }
     if (pr.t === 'statplate') { const m = dunBox(0.9, 0.04, 0.9, 0x6fc3ff, 0x2070a0); dunPut(m, pr.x, pr.z, 0.02); }
-    if (pr.t === 'platform') { const m = dunBox(1, 0.5, 1, 0xc6a46c); dunPut(m, pr.x, pr.z, -0.25); DG.platMeshes.push({ m, i: pr.i, rm }); }
+    if (pr.t === 'platform') { const k = dunKitOn && dunKitModel('blkStone'); if (k) k.scale.set(0.5, 0.25, 0.5); const m = k || dunBox(1, 0.5, 1, 0xc6a46c); dunPut(m, pr.x, pr.z, -0.25); DG.platMeshes.push({ m, i: pr.i, rm }); }   // SPEC-093: a stone block
   }
   if (P.secret) { const l = dunLabel(dunWrap(DUN_TEXT.secret, 18), 1.4, 0.6); dunPut(l, DUN_W - 1.04 - 0.5, P.secret.dz, 2.3); l.position.x = DUN_X0 + DUN_W - 1.02; l.rotation.y = -Math.PI / 2; dunTap(l, { t: 'side' }); }
   for (const rm of P.rooms) if (rm.p) dunDrawRoom(rm);
@@ -19675,6 +20201,7 @@ function dunSolved(rm) {
   dunHudKey = '';
 }
 function dunRebuildDoors() {
+  if (dunKitOn) { dunKitDoors(); return; }   // SPEC-093: the look's gates
   for (const o of [...dunGroup.children]) if (o.userData.dunCells && String(o.userData.dunCells).endsWith('d')) { dunGroup.remove(o); o.geometry !== dunBoxGeo && o.geometry.dispose(); }
   const list = []; for (let z = 0; z < dunP.DZ; z++) for (let y = 0; y < DUN_HY; y++) for (let x = 0; x < DUN_W; x++) if (dunCells[(z * DUN_HY + y) * DUN_WS + x] === DC.DOOR) list.push([x, y, z]);
   if (!list.length) return;
@@ -19738,6 +20265,7 @@ function dunTick(dt) {
   if (DG.team) { dunTeamRooms(); dunTeamDraw(); }
   dunMonsters(dt);
   DG.hurtT = Math.max(0, DG.hurtT - dt);
+  dunKitTick(dt);
   dunHudT -= dt; if (dunHudT <= 0) { dunHudT = 0.25; dunHudDraw(); }
 }
 // Pushing a statue: walking against it for a moment slides it one cell, if the cell behind it is free
@@ -19867,7 +20395,7 @@ function dunExit(how, sum = {}) {
   for (const p2 of sparks.splice(0)) { unplace(p2.m); p2.mat.dispose(); }
   for (const b2 of blasts.splice(0)) { unplace(b2.mesh); b2.mat.dispose(); }
   dunSecretG = null;
-  dunP = null; dunCells = null; DG = null;
+  dunP = null; dunCells = null; DG = null; dunKitOn = null; for (const l of dunKitPool) l.intensity = 0;
   const s = R.stone; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; vx = vy = vz = 0;
   if (hitsBlocks(px, py, pz)) [px, py, pz] = R.back;
   dunUpSpot = [px, py, pz];
@@ -19993,7 +20521,7 @@ function dunHudDraw() {
   if (key === dunHudKey) return;
   dunHudKey = key;
   dunHud.innerHTML = `<div class="hearts">${'&#10084;'.repeat(DG.hearts)}<span class="off">${'&#10084;'.repeat(Math.max(0, DG.max - DG.hearts))}</span></div>` +
-    `<div class="clock">${esc(plan ? fillText(DUN_TEXT.clock, { m: mins, p: plan }) : fillText(DUN_TEXT.clockS, { m: mins }))} · ${esc(fillText(DUN_TEXT.loadFloor, { n: DG.floor }))}</div>` +
+    `<div class="clock">${esc(plan ? fillText(DUN_TEXT.clock, { m: mins, p: plan }) : fillText(DUN_TEXT.clockS, { m: mins }))} · ${esc(fillText(DUN_TEXT.loadFloor, { n: DG.floor }))} · ${esc(DUN_BAND_NAMES[dunBandOf(DG.floor)])}</div>` +
     (puzzle ? `<div class="goal">${esc(DG.team && DG.alone && pzKind(rm.kind).play === 'team' ? DUN_TEXT.roomWaits : pzKind(rm.kind).goal)}</div>` : '') +
     `<div class="btns"><button data-dh="bag">${DUN_TEXT.bagBtn}</button>` + (puzzle ? `<button data-dh="undo">${DUN_TEXT.undo}</button><button data-dh="reset">${DUN_TEXT.reset}</button>` + (rm.hinted ? `<button data-dh="hint" class="glow">${DUN_TEXT.hint}</button>` : '') : '') +
     `<button data-dh="leave">${DUN_TEXT.leave}</button></div>`;
@@ -22161,6 +22689,8 @@ window.gameTest = {
     friendAt: (key, lx, lz, dt) => { const o = others.get(key); o.x = DUN_X0 + lx + 0.5; o.z = DUN_Z0 + lz + 0.5; o.y = dunWY(0.01); o.m = { ...o.m, dt }; },
     teamTick: () => { dunTeamT = 0; dunTeamTick(); }, team: () => DG && DG.team, meta: () => JSON.parse(JSON.stringify(myMeta())), friendParent: key => { const o = others.get(key); return o && o.g.parent === dunScene ? 'below' : 'world'; },
     teamProps: () => dunP && dunP.props.filter(p => p.t === 'switch' || p.t === 'tplate').map(p => ({ t: p.t, i: p.i, x: p.x, z: p.z })),
+    // SPEC-093: the look drawn now, the model files asked for so far, frames of the game below
+    kit: () => dunKitInfo(), kitFiles: () => dunKitLoaded(), kitTick: dt => dunKitTick(dt || 0, true), autoShadows: v => { if (v !== undefined) dunShadowsAuto = v; return dunShadowsAuto; },
   },
   // 3D heroes (0.6.161, SPEC-078): this child's hero (ready, shown, the move now, its look) and the other heroes drawn in 3D
   hero3Eyes: () => { const st = hero3EyesHolder && hero3Of_.get(hero3EyesHolder); return { ready: !!(st && st.ready), shown: !!(hero3EyesHolder && hero3EyesHolder.visible), box: handView.visible, now: st ? st.now : '' }; },

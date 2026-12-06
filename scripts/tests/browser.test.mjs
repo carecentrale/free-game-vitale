@@ -5932,6 +5932,46 @@ test('SPEC-078: 3D heroes: a saved hero gets the nearest 3D look; Change my hero
 
 // ---- Quest dungeons (0.6.163, EPIC-8: SPEC-085 the Quests tab, SPEC-086 the dungeons, SPEC-087 the puzzle engine, SPEC-090 parent controls) ----
 const dunWaitIn = page => page.waitForFunction(() => window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 30000 });
+// SPEC-093 (0.6.175): the Underhum look pass. Nothing of it loads when the game opens; going down loads the look's models
+// behind the loading moment; each of the six looks is drawn with its models and no plain boxes; at most the owner's number
+// of lights light a floor at once; Gentle is brighter and has none of the excluded pieces. The look pieces themselves are
+// checked on many floors in underhum-look.test.mjs.
+test('SPEC-093: no Underhum model loads at the start; the first floor loads them; six looks drawn with models and no plain boxes; lights at once follow the owner\'s number; Gentle brighter, without spikes, rubble or broken walls', { skip, timeout: 420000 }, () =>
+  withGame(async (page, errors, requests) => {
+    await page.waitForTimeout(1500);
+    const before = await page.evaluate(() => window.gameTest.dun.kitFiles());
+    assert.deepEqual(before, [], 'no Underhum file asked for at the start');
+    assert.ok(!requests.some(u => u.includes('/models/underhum/')), 'no Underhum file requested at the start');
+    const looks = { mine: ['kenney-cave/corridor-wide', 'kenney-mini/wood-support'], halls: ['kaykit-dungeon/wall', 'kaykit-dungeon/pillar_decorated', 'kaykit-dungeon/torch_mounted'],
+      runes: ['kaykit-dungeon/wall', 'kaykit-dungeon/floor_tile_large'], crystal: ['kenney-cave/corridor-wide'], float: ['kaykit-blocks/stone', 'kaykit-dungeon/floor_tile_large'], lava: ['kaykit-dungeon/wall', 'kaykit-dungeon/torch_mounted'] };
+    const seen = {};
+    for (const [look, setting, floor] of [['halls', 'bold', 2], ['mine', 'bold', 3], ['runes', 'daring', 5], ['crystal', 'bold', 7], ['float', 'bold', 12], ['lava', 'daring', 20], ['halls', 'gentle', 2]]) {
+      await page.evaluate(([look, setting, floor]) => {
+        const D = window.gameTest.dun; if (D.inside()) D.exit('left');
+        const w = { dun_lights: setting === 'daring' ? 3 : 6 }; ['mine', 'halls', 'runes', 'crystal', 'float', 'lava'].forEach(k => { w['dun_look_' + k] = k === look ? 1 : 0; });
+        D.set(w); D.parent({ dungeon_max: 'daring' }); D.start('clinkety', setting, null, floor);
+      }, [look, setting, floor]);
+      await dunWaitIn(page);
+      const k = await page.evaluate(() => { const D = window.gameTest.dun; D.kitTick(0.25); return { kit: D.kit(), plan: D.plan() }; });
+      seen[look + setting] = k.kit;
+      assert.ok(k.kit, look + ': drawn with the look\'s models');
+      assert.equal(k.kit.look, look);
+      assert.equal(k.kit.boxes, 0, look + ': no wall or floor drawn as a plain box');
+      for (const f of looks[look]) assert.ok(k.kit.placed[f] > 0, look + ': ' + f + ' placed ' + JSON.stringify(k.kit.placed));
+      const most = setting === 'daring' ? 3 : 6;
+      assert.equal(k.kit.pool, most, 'the light pool is the owner\'s number (the hero\'s lamp included)');
+      assert.ok(k.kit.lit <= most && k.kit.lit >= 2, look + ': lights casting light now ' + k.kit.lit + ' of at most ' + most);
+      assert.ok(k.kit.shown.filter(Boolean).length <= (look === 'float' ? 5 : 3), 'only the rooms near the hero are drawn');
+      if (setting === 'gentle') assert.ok(!Object.keys(k.kit.placed).some(f => /floor_tile_big_spikes|\/rubble_|wall_broken|wall_cracked/.test(f)), 'Gentle: none of the excluded pieces');
+    }
+    assert.ok(seen.hallsgentle.amb > seen.hallsbold.amb * 1.3, 'Gentle brighter than Bold: ' + seen.hallsgentle.amb + ' vs ' + seen.hallsbold.amb);
+    assert.ok(requests.some(u => u.includes('/models/underhum/kaykit-dungeon/wall.glb')), 'the models came from www/models/underhum/');
+    assert.ok(!requests.some(u => /room-(large|small|wide)/.test(u)), 'the big cave rooms are never loaded (not used)');
+    // the run still plays as before: the floor's rooms can be solved and the hero walks on
+    const r = await page.evaluate(() => { const D = window.gameTest.dun, P = D.plan(); return P.rooms.map((rm, i) => rm.type === 'puzzle' ? D.solve(i) : null); });
+    assert.ok(r.every(x => x === null || x === true));
+    assert.deepEqual(errors, []);
+  }));
 test('EPIC-8: the Quests tab shows today\'s 3, the special quest, errands, dungeons found and the Golden glow line; a shuffle asks first and lowers the reward', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     const r = await page.evaluate(() => {

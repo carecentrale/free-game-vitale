@@ -121,7 +121,7 @@ test('SPEC-073 done when 8, SPEC-074 7, SPEC-077 7, SPEC-076 7: How to play has 
   assert.match(guide, /<h2 id="sky">\d+\. Sky travel<\/h2>/);
   assert.match(guide, /^Places to go: sky$/m, 'its own group, "Places to go"');
   for (const words of ['Look for the tall towers with a lantern on top', 'The airships are big enough to explore', 'Visit a workshop on the sky islands', 'Sky islands float high above the land']) assert.ok(guide.includes(words), words);
-  const hist = game.slice(game.indexOf('const GAME_HISTORY = ['), game.indexOf('const GAME_HISTORY = [') + 12000);
+  const hist = game.slice(game.indexOf('const GAME_HISTORY = ['), game.indexOf('const GAME_HISTORY = [') + 30000);
   for (const words of ['sky harbours and the Skyround airship', 'Ride the Skyround', 'gliders you can upgrade', 'Sky islands to explore']) assert.ok(hist.includes(words), words);
 });
 

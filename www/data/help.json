@@ -248,13 +248,14 @@
       "section": "grownups",
       "title": "How scary are the dungeons?",
       "path": "/help/dungeon-settings/",
-      "changed": "4 December 2026",
+      "changed": "5 December 2026",
       "text": [
         "- Gentle: nothing scary. Bright halls and friendly monsters.",
         "- Bold: a little spooky, with cartoon skeletons called rattlers that giggle and sink away when sent home.",
         "- Daring: dark and tense, with fog and the toughest monsters, but no jump scares. Never blood or gore.",
         "Which should I choose? As a guide: Gentle about 6+, Bold about 10+, Daring about 16+. You know your child best. Bold is used until you choose, and your child can always pick a gentler one.",
-        "Can I turn dungeons off? Yes: in the parent portal or the game's For grown-ups, Limits and safety, Dungeons. These controls are free."
+        "Can I turn dungeons off? Yes: in the parent portal or the game's For grown-ups, Limits and safety, Dungeons. These controls are free.",
+        "Do the dungeons look different on Gentle? Yes. Gentle floors are brighter and have no spikes, rubble or skeleton monsters. The rooms and puzzles are the same."
       ]
     },
     {
