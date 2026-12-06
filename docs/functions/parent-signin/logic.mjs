@@ -7,15 +7,18 @@
 // but they still name the sender and how to reach us.
 export const SENDER_NAME = 'Adventurers of Drenerics';
 export const FROM_ADDRESS = 'reports@send.dreneric.com';
-export const CONTACT_EMAIL = 'drenerics@gmail.com';
+export const CONTACT_EMAIL = 'support@send.dreneric.com';   // 0.6.183 (Nick, 6 Dec 2026: the Gmail address is the old one): the support inbox, as in Get help
 export const SITE = 'https://dreneric.com';
 export const ACCOUNT_URL = SITE + '/parents#account';
 
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades',
   big_trade_amount: 'A big trade is', trading_on: 'Trading', own_names: 'Typed hero names', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems',
-  together: 'Playing together', dragons: 'Dragons', power_ups: 'Power-ups' };
-const value = (k, v) => v === 'true' ? 'On' : v === 'false' ? 'Off' : v === 'on' ? 'On' : v === 'high' ? 'Stay high' : (k.endsWith('limit') && v === '0') ? 'No limit' : k.endsWith('limit') || k === 'big_trade_amount' ? v + ' gems' : v;
+  together: 'Playing together', dragons: 'Dragons', power_ups: 'Power-ups',
+  // 0.6.183 (Nick's report of 6 Dec 2026: "A control was changed to On"): the dungeon controls of migrations 0045 and 0047.
+  // Every key the database's signin_less_safe can send has a name here (scripts/tests/signin-security.test.mjs checks it).
+  dungeons_on: 'Dungeons', dungeon_max: 'How intense dungeons can be', leaderboard_on: 'Leaderboards' };
+const value = (k, v) => v === 'true' ? 'On' : v === 'false' ? 'Off' : v === 'on' ? 'On' : v === 'high' ? 'Stay high' : (k.endsWith('limit') && v === '0') ? 'No limit' : k.endsWith('limit') || k === 'big_trade_amount' ? v + ' gems' : /^[a-z]+$/.test(v) ? v[0].toUpperCase() + v.slice(1) : v;
 
 // A 6-digit code: rand(n) gives n random bytes
 export function makeCode(rand) { const b = rand(4); return String(((b[0] << 24) >>> 0) + (b[1] << 16) + (b[2] << 8) + b[3]).slice(-6).padStart(6, '0'); }

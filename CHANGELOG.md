@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## After 0.6.182 (6 Dec 2026, no new game version): grown-up emails give the support inbox and name the control (Nick's report)
+- **Why**: Nick's picture of the "A safety control was changed" email: "Small bug says old email". The email also said "A control was changed to On" without naming the control (Leaderboards).
+- **Contact address**: every email to grown-ups (security emails and second-step codes from `parent-signin`, reports and request notes from `parent-email`, the PIN code from `grownup-pin`) now gives support@send.dreneric.com, the support inbox that Get help and the PIN reset already use, as "Questions:" or "Contact us:", as Reply-To and in the unsubscribe mail link. Before, it gave drenerics@gmail.com. The teacher emails still go out from that Gmail account (it is their sender), and the website's contact and privacy pages still show it: waiting for Nick's answer on whether those change too.
+- **Control named**: the safety email's list of names had no row for the dungeon controls added in 0.6.163 to 0.6.178 (Dungeons, How intense dungeons can be, Leaderboards), so it fell back to "A control". They now have names, and words like "daring" start with a capital. A test now fails if the database's list of less-safe changes (`signin_less_safe`) names a control the email has no name for.
+- **Server functions deployed**: `parent-signin` version 3, `parent-email` version 4, `grownup-pin` version 4 (verify_jwt off, as before). The game and the website are unchanged (no Play build).
+- **Tests**: `signin-security.test.mjs` (every key has a name, "Leaderboards was changed to On", the support address in the three functions and none of the old one). **Checked**: fast tests. **Not checked**: a real email after the change.
+
 ## 0.6.182: Watching cloud save sizes (Nick's request of 6 Dec 2026)
 - **Why**: Nick: "just put in some tracking pieces so it doesn't happen in production without our knowledge", after the cloud save refused big games (0.6.181).
 - **New record** `cloud_save_size`: sent when a cloud save or an extra save (after packing) is over 75% of the database's limit of 200,000 letters, or is too big, or the database refuses it. It holds `main` or `slot`, the share of the limit, the size in letters and `near`, `too-big` or `failed` (for example `main 81% 162345 near`); the world code comes with every record. Numbers and game words only. Listed in `docs/EVENTS.md` under "Gameplay records" (like `frame_rate`), so the privacy page needs no change.

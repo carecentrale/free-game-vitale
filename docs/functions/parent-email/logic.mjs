@@ -12,7 +12,7 @@
 
 export const SENDER_NAME = 'Adventurers of Drenerics';
 export const FROM_ADDRESS = 'reports@send.dreneric.com';
-export const CONTACT_EMAIL = 'drenerics@gmail.com';
+export const CONTACT_EMAIL = 'support@send.dreneric.com';   // 0.6.183 (Nick, 6 Dec 2026: the Gmail address is the old one): the support inbox, as in Get help
 export const SITE = 'https://dreneric.com';
 export const OWNER_EMAIL = 'yammay@gmail.com';   // the owner's sign-in account: never shown in an email
 

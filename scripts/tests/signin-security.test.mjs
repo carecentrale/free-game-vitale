@@ -139,3 +139,23 @@ test('0.6.181: the second step says the grown-up is already signed in; the game 
   assert.match(game, /document\.getElementById\('parentLink'\)\.href = '\/admin\.html';/, 'same site as the game, so the sign-in is shared');
   assert.match(game, /<div id="parentLinkNote"[^>]*>Opens the parent portal on the website, signed in with the same account\. The first time on each device, it asks for a second step/);
 });
+
+// 0.6.183 (Nick's report of 6 Dec 2026: the safety email said "A control was changed to On" and "Questions: drenerics@gmail.com", the old address)
+test('0.6.183: every key the database can send names its control; grown-up emails give the support inbox', () => {
+  const migs = fs.readdirSync(path.join(root, 'docs/migrations')).filter(f => /^\d{4}.*\.sql$/.test(f)).sort();
+  const last = migs.map(f => read('docs/migrations/' + f)).filter(t => t.includes('function public.signin_less_safe')).pop();
+  const body = last.slice(last.indexOf('function public.signin_less_safe'), last.indexOf('else false end', last.indexOf('function public.signin_less_safe')));
+  const keys = new Set([...body.matchAll(/'([a-z_]+)'/g)].map(m => m[1]).filter(k => !['off', 'on', 'high', 'true', 'false', 'gentle', 'bold', 'daring', '0', '200'].includes(k)));
+  assert.ok(keys.has('leaderboard_on') && keys.has('dungeons_on'));
+  for (const k of keys) assert.ok(L.WORDS[k], 'no name for ' + k + ' in the security email');
+  const m = L.securityEmail({ to: 'p@example.com', q: { what: 'safety_off', detail: 'leaderboard_on:true', device: 'computer', at: '2026-12-06T17:08:00Z' } });
+  assert.match(m.text, /^A safety control was changed\n\nLeaderboards was changed to On on a computer, on /);
+  assert.match(L.securityEmail({ to: 'p@example.com', q: { what: 'safety_off', detail: 'dungeon_max:daring', at: '2026-12-06T17:08:00Z' } }).text, /How intense dungeons can be was changed to Daring/);
+  for (const f of ['parent-signin', 'parent-email', 'grownup-pin']) {
+    const t = read(`docs/functions/${f}/logic.mjs`);
+    assert.match(t, /export const CONTACT_EMAIL = 'support@send\.dreneric\.com';/, f);
+    assert.doesNotMatch(t.replace(/\/\/.*$/gm, ''), /drenerics@gmail\.com/, f + ' still gives the old address');
+  }
+  assert.match(m.text, /Questions: support@send\.dreneric\.com\.$/);
+  assert.equal(m.reply_to, 'support@send.dreneric.com');
+});
