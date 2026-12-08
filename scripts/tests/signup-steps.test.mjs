@@ -13,11 +13,12 @@ const code = read('www/parents.mjs'), page = read('www/admin.html'), sql = read(
 const game = read('build/prototype-3d-v7.html'), list = JSON.parse(read('www/data/portal.json'));
 const block = code.slice(code.indexOf('// ---- Parent sign-up steps (0.6.203, SPEC-100 parts A to D and I) ----'), code.indexOf('// ---- end of parent sign-up steps ----'));
 
-test('A: seven steps; 2 and 4 only while offers are on; 5 and 6 wait for parts F and G; the step is kept on the server', () => {
+test('A: seven steps; 2 and 4 only while offers are on; 5 and 6 are parts F and G (0.6.208); the step is kept on the server', () => {
   assert.ok(block.length > 3000);
-  assert.match(block, /const funnelSteps = plan => \[1, \.\.\.\(funnelOffers\(\) \? \[2\] : \[\]\), 3, \.\.\.\(funnelOffers\(\) && plan && plan !== 'free' \? \[4\] : \[\]\), 7\];/);
+  assert.match(block, /const funnelSteps = plan => \[1, \.\.\.\(funnelOffers\(\) \? \[2\] : \[\]\), 3, \.\.\.\(funnelOffers\(\) && plan && plan !== 'free' \? \[4\] : \[\]\), 5, 6, 7\];/);
   assert.match(block, /const funnelOffers = \(\) => PORTAL_CFG\.buyLive === 1;/);
-  assert.match(block, /if \(step === 5 \|\| step === 6\) \{ step = 7; await funnelGo\(7\); \}/);
+  assert.match(block, /if \(step === 5\) \{ await kidsStep\(plan\); return true; \}/);
+  assert.match(block, /if \(step === 6\) \{ await spendStep\(plan\); return true; \}/);
   assert.match(code, /const prof = await funnelProfile\(session\);\n  if \(prof && prof\.step < 8 && await funnelHold\(session, prof\)\) return;\n  if \(!\(await step2Gate\(session\)\)\) return;/);
   // step 3 is SPEC-068's second step, unchanged
   assert.match(block, /if \(!\(await step2Gate\(session\)\)\) \{ funnelRec\('shown', 3, plan\); return true; \}/);
@@ -81,7 +82,7 @@ test('in Chrome: step 1 from Make a free parent account; the plan step with Play
     await p.click('#makeAccount');
     await p.waitForFunction(() => !document.getElementById('funnel').classList.contains('hide'));
     const s1 = await p.evaluate(() => ({ bar: document.getElementById('funnelBar').textContent, boxes: document.querySelectorAll('#funnel input[type=checkbox]').length, ticked: document.getElementById('fNews').checked, sw: document.documentElement.scrollWidth }));
-    assert.match(s1.bar, /Step 1 of 3: Make your free parent account/);
+    assert.match(s1.bar, /Step 1 of 5: Make your free parent account/);
     assert.equal(s1.boxes, 1); assert.equal(s1.ticked, false); assert.ok(s1.sw <= 412);
     await p.close();
     // offers on, signed in at step 2: four plans, Canada's prices from the server, Family has none yet
@@ -94,7 +95,7 @@ test('in Chrome: step 1 from Make a free parent account; the plan step with Play
     assert.match(s2.prices[1], /4\.99/); assert.match(s2.prices[3], /99\.99/);
     assert.equal(s2.prices[2], 'See the price after you make your free parent account.');
     assert.equal(s2.rec, 'Family'); assert.equal(s2.picked, 'guardian');
-    assert.match(s2.bar, /Step 2 of 5: Choose your plan/);
+    assert.match(s2.bar, /Step 2 of 7: Choose your plan/);
     await p.close();
     // coming back at step 7
     p = await openPortal(browser, { width: 412, signedIn: true, data: { rpc: { signup_mine: { user_id: 'u1', step: 7, plan: 'free', first_name: 'Sam' } } } });

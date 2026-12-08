@@ -1007,18 +1007,18 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // ---- Parent sign-up steps (0.6.203, SPEC-100 parts A to D and I) ----
 // Seven steps with a step bar, Back and the main button on the right: 1 Account, 2 Plan, 3 Keep your account safe,
 // 4 Pay, 5 Connect your children, 6 Your child's spending, 7 You're all set. Steps 2 and 4 show only while Offers in For
-// grown-ups (buy_live) is on; 5 and 6 come with parts F and G, so they are passed for now. The step reached is kept on the
+// grown-ups (buy_live) is on; 5 and 6 are parts F and G (0.6.208, block "Connect your children"). The step reached is kept on the
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
 const AGREED = { terms: '8 December 2026', privacy: '8 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
-const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 7: "You're all set" };
+const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set" };
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {
   try { sb.from('game_events').insert({ kind: 'signup_step', version: 'web', detail: `${what} ${step} ${plan || funnelPlan} ${funnelWay} ${portalDevice()}` }).then(() => {}, () => {}); } catch (e) {}
 }
 const funnelOffers = () => PORTAL_CFG.buyLive === 1;
-const funnelSteps = plan => [1, ...(funnelOffers() ? [2] : []), 3, ...(funnelOffers() && plan && plan !== 'free' ? [4] : []), 7];
+const funnelSteps = plan => [1, ...(funnelOffers() ? [2] : []), 3, ...(funnelOffers() && plan && plan !== 'free' ? [4] : []), 5, 6, 7];
 function funnelBar(step, plan) {
   const list = funnelSteps(plan), i = list.indexOf(step) + 1;
   const bar = $('funnelBar');
@@ -1109,16 +1109,17 @@ async function funnelHold(session, prof) {
     if (!(await step2Gate(session))) { funnelRec('shown', 3, plan); return true; }
     funnelRec('done', 3, plan); step = 4; await funnelGo(4);
   }
-  if (step === 4 && payResult && payResult.ok) { payResult = null; funnelRec('done', 4, plan); step = 7; await funnelGo(7); }
+  if (step === 4 && payResult && payResult.ok) { payResult = null; funnelRec('done', 4, plan); step = 5; await funnelGo(5); }
   if (step === 4) {
     if (funnelOffers() && plan !== 'free') {
       await funnelPayStep(plan);
       if (payResult && !payResult.ok && $('payMsg')) { payResult = null; $('payMsg').textContent = "The payment didn't go through. Nothing was charged."; }
       return true;
     }
-    step = 7; await funnelGo(7);
+    step = 5; await funnelGo(5);
   }
-  if (step === 5 || step === 6) { step = 7; await funnelGo(7); }   // parts F and G: not built yet
+  if (step === 5) { await kidsStep(plan); return true; }   // part F
+  if (step === 6) { await spendStep(plan); return true; }   // part G
   if (step === 7) { await funnelDoneStep(prof, plan); return true; }
   return false;
 }
@@ -1297,7 +1298,7 @@ async function funnelDoneStep(prof, plan) {
   const P = await funnelPlans(), p = (P && P.list.find(x => x.id === plan)) || { name: 'Free' };
   funnelShow(`<div class="card fcard"><h2>You're all set${prof.first_name ? ', ' + esc(prof.first_name) : ''}</h2>` +
     `<p>Plan: <b>${esc(p.name)}</b>${plan !== 'free' ? ' (finish in the Android app: Settings, For grown-ups, Account, Support the game)' : ''}</p>` +
-    '<p class="muted">Your parent portal has five parts: Home, Activity, Limits and safety, Learning and Account. To see a child there, sign in once in the game: Settings, For grown-ups, after your grown-up PIN.</p>' +
+    '<p class="muted">Your parent portal has six parts: Home, Activity, Limits and safety, Learning, Account and Support. To connect another child later: Account, Your children.</p>' +
     fBtns('', 'finish', 'Go to my parent portal'), 7, plan);
 }
 document.addEventListener('click', async e => {
@@ -1345,11 +1346,104 @@ document.addEventListener('click', async e => {
     funnelRec('done', 2, v); await funnelGo(3, v); return load();
   }
   if (a === 'back-plan') { await funnelGo(2); return load(); }
-  if (a === 'pay-later') { funnelRec('done', 4); await funnelGo(7); return load(); }
+  if (a === 'pay-later') { funnelRec('done', 4); await funnelGo(5); return load(); }
+  if (a === 'kids-next' || a === 'kids-later') { funnelRec(a === 'kids-later' ? 'later' : 'done', 5); await funnelGo(6); return load(); }
+  if (a === 'spend-back') { await funnelGo(5); return load(); }
+  if (a === 'spend-next') { if (await spendSave()) { funnelRec('done', 6); await funnelGo(7); return load(); } return; }
   if (a === 'finish') { funnelRec('done', 7); await funnelGo(8); show('dash'); return load(); }
 });
 // The parents page's own buttons ?signup=<plan> (the Plans block) open step 1 with that plan picked
 { const q = new URLSearchParams(location.search).get('signup'); if (q && ['free', 'guardian', 'family', 'lifetime'].includes(q)) setTimeout(() => sb.auth.getSession().then(({ data: { session } }) => { if (!session) funnelOpen(q === 'free' ? 'start_free' : 'choose_' + q, q); }), 0); }
+// ---- Connect your children (0.6.208, SPEC-100 parts F and G) ----
+// Step 5 and Account, Your children: the grown-up types a game's user name (made by the game, seen in Settings, Me) and the
+// request waits until someone says Yes on that device, after the grown-up PIN (connect_ask, connect_mine, connect_cancel,
+// migration 0050). Nothing shows on a child's screen. After the owner's connect_tries wrong names, a rest of connect_rest_min
+// minutes. Step 6: the family's gem limits (SPEC-052's day_limit and ask_all in parent_settings), for every child.
+const KIDS_TEXT = {
+  line: "Connecting your children gives you access to reports and parental controls over your child's learning experience.",
+  where: 'In the game: Settings, Me. It is the user name under the hero’s name, for example brave-mossa-4821.',
+  ok: "Request sent. On your child's device, open Settings, For grown-ups, enter your grown-up PIN and say Yes.",
+  none: "We couldn't find that name. Check Settings, Me in the game.",
+  rest: m => `That's a few names that didn't match. Please try again in ${m} minutes.`,
+  already: 'That game is already connected to you.', waiting: 'A request for that game is already waiting for Yes on that device.',
+  many: 'Many requests are waiting. Cancel some first.', signin: 'Please sign in again.', off: 'Could not reach the server. Please try again.',
+  states: { yes: 'Connected', waiting: 'Waiting for your Yes on that device', expired: 'Expired, try again', no: 'Said No on that device', cancelled: 'Cancelled' },
+  shared: 'Connected (another grown-up’s settings apply to this game for now)',
+};
+let kidsRest = 15;
+async function kidsLoad() {
+  const [g, r, m] = await Promise.all([sb.rpc('hero_tags_for_parent'), sb.rpc('connect_mine'), sb.from('market_settings').select('key,value').eq('key', 'connect_rest_min')].map(q => Promise.resolve(q).catch(() => ({}))));
+  const row = ((m && m.data) || [])[0]; if (row) kidsRest = Number(row.value) || 15;
+  return { games: Array.isArray(g && g.data) ? g.data : [], reqs: Array.isArray(r && r.data) ? r.data : [] };
+}
+function kidsListHtml({ games, reqs }) {
+  const tags = new Set(games.map(x => x.tag).filter(Boolean));
+  const rows = games.map(x => `<li><b>${esc(x.tag || x.name || 'A game')}</b> <span class="muted">${KIDS_TEXT.states.yes}</span></li>`)
+    .concat(reqs.filter(q => !(q.state === 'yes' && tags.has(q.tag)) && q.state !== 'cancelled').map(q => `<li><b>${esc(q.tag)}</b> <span class="muted">${esc(q.shared ? KIDS_TEXT.shared : KIDS_TEXT.states[q.state] || q.state)}</span>` +
+      (q.state === 'waiting' ? ` <button class="secondary" data-kid="cancel:${Number(q.id)}">Cancel</button>` : '') + '</li>'));
+  return rows.length ? `<ul class="kids">${rows.join('')}</ul>` : '<div class="muted">No children connected yet.</div>';
+}
+async function kidsRender(el) {
+  if (!el) return;
+  el.innerHTML = `<p>${esc(KIDS_TEXT.line)}</p><label>Your child's user name<input id="kidTag" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="brave-mossa-4821"></label>` +
+    `<div class="row"><button data-kid="ask">Connect</button><a href="#" data-kid="where">Where do I find it?</a></div><div id="kidWhere" class="muted hide">${esc(KIDS_TEXT.where)}</div>` +
+    '<div id="kidMsg" class="muted" role="status"></div><div id="kidList" class="muted">Loading...</div>';
+  try { $('kidList').innerHTML = kidsListHtml(await kidsLoad()); } catch (e) { $('kidList').textContent = ''; }
+}
+async function kidsStep(plan) {
+  funnelShow(`<div class="card fcard"><h2>Connect your children</h2><div id="kidsFunnel"></div>` +
+    `<div class="fbtns"><button class="secondary" data-fn="kids-later">I'll do this later</button><button data-fn="kids-next">Continue</button></div></div>`, 5, plan);
+  await kidsRender($('kidsFunnel'));
+}
+const SPEND_DAY = [[100, '100'], [250, '250'], [500, '500'], [0, 'No limit']];   // SPEC-052's daily gem limit (the allowed values)
+async function spendStep(plan) {
+  let S = {}, kids = { games: [], reqs: [] };
+  try { const { data: { session } } = await sb.auth.getSession(); const r = await sb.from('parent_settings').select('day_limit,ask_all').eq('user_id', session.user.id).maybeSingle(); S = (r && r.data) || {}; } catch (e) {}
+  try { kids = await kidsLoad(); } catch (e) {}
+  const day = S.day_limit !== undefined && S.day_limit !== null && S.day_limit !== 0 ? S.day_limit : 250;
+  const waiting = kids.reqs.filter(q => q.state === 'waiting').map(q => q.tag);
+  funnelShow(`<div class="card fcard"><h2>Your child's spending</h2>` +
+    '<p>Setting limits helps children learn to spend and save responsibly. Gems are earned by playing; you decide how many they can spend.</p>' +
+    (kids.games.length ? `<p class="muted">For ${kids.games.map(g => '<b>' + esc(g.tag || g.name || 'your game') + '</b>').join(', ')} and every child you connect later.</p>` : '<p class="muted">For every child you connect.</p>') +
+    (waiting.length ? `<p class="muted">${waiting.map(esc).join(', ')}: you can set this once it is connected. These limits will apply to it then.</p>` : '') +
+    `<fieldset class="fspend"><legend>Gems they can spend each day</legend>${SPEND_DAY.map(([v, n]) => `<label class="fcheck"><input type="radio" name="fDay" value="${v}"${v === day ? ' checked' : ''}> ${n}</label>`).join('')}</fieldset>` +
+    `<label class="fcheck"><input type="checkbox" id="fAsk"${S.ask_all ? ' checked' : ''}> Ask me before they spend gems (every purchase waits for your yes)</label>` +
+    '<p class="muted">Earning gems is never limited. You can change these any time in Limits and safety. All of these are free.</p><div id="spendMsg" class="err"></div>' +
+    fBtns('spend-back', 'spend-next', 'Continue') + '</div>', 6, plan);
+}
+async function spendSave() {
+  const v = Number((document.querySelector('input[name="fDay"]:checked') || {}).value || 0), ask = !!($('fAsk') || {}).checked;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const { error } = await sb.from('parent_settings').upsert({ user_id: session.user.id, day_limit: v, ask_all: ask, changed_from: 'website', changed_device: portalDevice(), updated_at: new Date().toISOString() });
+    if (error) throw error;
+    return true;
+  } catch (e) { $('spendMsg').textContent = 'Not saved. Please try again.'; return false; }
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-kid]');
+  if (!t) return;
+  e.preventDefault();
+  const a = t.dataset.kid, msg = $('kidMsg');
+  if (a === 'where') { $('kidWhere').classList.toggle('hide'); return; }
+  if (a === 'ask') {
+    const tag = ($('kidTag').value || '').trim().toLowerCase();
+    if (!tag) { msg.textContent = KIDS_TEXT.none; return; }
+    t.disabled = true;
+    let r = null; try { r = await sb.rpc('connect_ask', { p_tag: tag }); } catch (er) {}
+    t.disabled = false;
+    const ans = r && !r.error ? r.data : 'off';
+    msg.textContent = ans === 'rest' ? KIDS_TEXT.rest(kidsRest) : KIDS_TEXT[ans] || KIDS_TEXT.off;
+    try { sb.from('game_events').insert({ kind: 'connect_child', version: 'web', detail: `ask ${['ok', 'none', 'rest', 'already', 'waiting', 'many'].includes(ans) ? ans : 'fail'} ${portalDevice()}` }).then(() => {}, () => {}); } catch (er) {}
+    if (ans === 'ok') { $('kidTag').value = ''; try { $('kidList').innerHTML = kidsListHtml(await kidsLoad()); } catch (er) {} }
+    return;
+  }
+  if (a.startsWith('cancel:')) {
+    try { await sb.rpc('connect_cancel', { p_id: Number(a.slice(7)) }); } catch (er) {}
+    try { $('kidList').innerHTML = kidsListHtml(await kidsLoad()); } catch (er) {}
+  }
+});
+// ---- end of connect your children ----
 // ---- end of parent sign-up steps ----
 
 load();
@@ -1465,6 +1559,13 @@ const MARKET = [
   ['web_pay', 'engine', 0, 0, 1, false, 'Pay by card on the website (Stripe): 1 on. Only once the Stripe keys are set in Supabase'],
   ['stripe_tax', 'engine', 0, 0, 1, false, 'Stripe Tax adds sales tax at checkout: 1 on (needs Stripe Tax set up in Stripe)'],
   ['pay_budget_default', 'engine', 20, 5, 200, false, 'Pay step: the monthly budget picked first when a grown-up has none (in their currency)'],
+  // 0.6.208 (SPEC-100 F and J): connecting children and the plan rules (owner only); the database and the portal read them
+  ['connect_tries', 'signup', 5, 1, 20, false, 'Connect a child: wrong user names in a row before a rest'],
+  ['connect_rest_min', 'signup', 15, 1, 240, false, 'Connect a child: minutes of rest after too many wrong names'],
+  ['connect_days', 'signup', 7, 1, 30, false, 'Connect a child: days a request waits for Yes on the child\'s device'],
+  ['plan_kids_free', 'signup', 1, 1, 20, false, 'Free plan: children with full learning reports (safety controls are for every child)'],
+  ['plan_kids_paid', 'signup', 6, 1, 20, false, 'Guardian, Family and Lifetime: children with full learning reports'],
+  ['plan_adults_family', 'signup', 3, 1, 10, false, 'Family and Lifetime: grown-ups who share everything'],
   // 0.6.160 (SPEC-083): Supporter packages (owner only); the database reads them
   ['sup_chest', 'supporter', 50, 0, 1000, false, 'Gems in each daily chest (each player in a Supporter family)'],
   ['sup_buildup', 'supporter', 1, 0, 1, false, "Monthly: unopened days add up (1) or not (0)"],
@@ -1712,7 +1813,7 @@ const MARKET = [
   ['cat_boots_fade', 'catapult', 1, 0.3, 3, true, 'Fire Boots flames fade time (seconds)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -2169,6 +2270,7 @@ function renderPortal() {
   renderLearnPart();
   renderSupportPart(P);   // SPEC-098 / SPEC-100 part I
   renderDetails(P);   // SPEC-100: Your details (first name, mobile, news)
+  kidsRender($('kidsBody'));   // SPEC-100 F: Your children (connect another)
   $('accountBody').innerHTML = `<div class="card"><b>${esc(portalRow('signin').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</span><button class="secondary" data-portalout="1">Sign out</button></div><div id="securityBody" style="margin-top:8px"></div></div>` +
     `<div class="card"><b>${esc(portalRow('pin').name)}</b><div class="muted">Each device has its own PIN, chosen in the game: Settings, For grown-ups. It stays on that device. Forgot it? Tap Forgot the PIN? there.</div></div>` +
     `<div class="card" id="pinPortalCard"><b>${esc((portalRow('pin_reset') || { name: 'Reset a game\'s grown-up PIN' }).name)}</b><div class="muted">${esc((portalRow('pin_reset') || { line: '' }).line)}</div>` +

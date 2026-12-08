@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.207 (3D)</title>
+<title>Adventurers of Drenerics v0.6.208 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7509,6 +7509,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.208', title: 'Grown-ups can connect a game', items: [
+    'Grown-ups: a parent can now ask to connect this game from the parents website. The question shows only in For grown-ups, after the grown-up PIN, with the grown-up\'s first name. Say Yes only if you made the request.',
+  ], web: [
+    'Grown-ups: after making your parent account, connect your children by typing the user name from the game (Settings, Me), then say Yes on their device after your grown-up PIN. You can also do it later in the parent portal, Account, Your children.',
+    'Grown-ups: the sign-up steps now let you choose how many gems your children can spend each day, and whether every purchase waits for your yes.',
+  ] },
   { v: '0.6.207', title: 'Turning on 2-step sign-in works', items: [
     'Grown-ups: turning on the authenticator app for the parent portal works again. Before, the page could quietly start the set-up over with a new picture, so the code from your app was refused.'] },
   { v: '0.6.206', title: 'Behind the scenes for grown-ups', items: [
@@ -17723,7 +17729,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.207';
+const VERSION = '0.6.208';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18023,7 +18029,9 @@ const MARKET_SETTINGS = [
   ['prod_supporter_monthly_on', 'products', 0, 0, 1], ['prod_supporter_monthly_gems', 'products', 0, 0, 100000], ['prod_supporter_monthly_talks', 'products', 1, 0, 1000],
   ['prod_supporter_lifetime_on', 'products', 0, 0, 1], ['prod_supporter_lifetime_gems', 'products', 1000, 0, 100000], ['prod_supporter_lifetime_talks', 'products', 365, 0, 10000],
   ['prod_family_monthly_on', 'products', 0, 0, 1], ['prod_family_monthly_gems', 'products', 0, 0, 100000], ['prod_family_monthly_talks', 'products', 1, 0, 1000],   // 0.6.206 (SPEC-100 J)
-  ['web_pay', 'engine', 0, 0, 1], ['stripe_tax', 'engine', 0, 0, 1], ['pay_budget_default', 'engine', 20, 5, 200],   // 0.6.206 (SPEC-100 E): the website's card payments (the game never pays by card)
+  ['web_pay', 'engine', 0, 0, 1], ['stripe_tax', 'engine', 0, 0, 1], ['pay_budget_default', 'engine', 20, 5, 200],
+  ['connect_tries', 'signup', 5, 1, 20], ['connect_rest_min', 'signup', 15, 1, 240], ['connect_days', 'signup', 7, 1, 30],   // 0.6.208 (SPEC-100 F): connecting children (the database reads them)
+  ['plan_kids_free', 'signup', 1, 1, 20], ['plan_kids_paid', 'signup', 6, 1, 20], ['plan_adults_family', 'signup', 3, 1, 10],   // 0.6.208 (SPEC-100 J): the plan rules (the portal reads them)   // 0.6.206 (SPEC-100 E): the website's card payments (the game never pays by card)
   // 0.6.160 (SPEC-083): Supporter packages. Gems in each daily chest, Monthly's unopened days add up (1) or not (0), extra
   // cloud saves, days of gem history in the parent portal, days extra saves are held after Supporter ends
   ['sup_chest', 'supporter', 50, 0, 1000], ['sup_buildup', 'supporter', 1, 0, 1], ['sup_slots', 'supporter', 10, 0, 50], ['sup_history', 'supporter', 180, 90, 730], ['sup_hold', 'supporter', 365, 30, 1095],
@@ -18810,6 +18818,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); gateDigit('del'); }
 }, true);
 // The parent area through the check: from Settings, and from any other place that opens it later
+const connectHooks = { check: () => {}, list: () => [], answer: () => {}, rpc: null };   // SPEC-100 F, filled in by the parent area
 async function openParentGated() { if (await grownupCheck('parent')) parentHooks.open(); }
 // ---- end of grown-up check ----
 // ---- Get help (0.6.157, SPEC-081) ----
@@ -18953,6 +18962,7 @@ helpEl.addEventListener('click', async e => {
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><button id="pBack" style="visibility:hidden;min-height:56px;background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px 16px;cursor:pointer;font-size:16px">&#8592; Back</button>' +
     '<div id="pTitle" style="font-size:22px;font-weight:900">For grown-ups</div>' +
     '<button id="parentClose" style="min-height:56px;background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px 14px;cursor:pointer;font-size:16px">Close</button></div>' +
+    '<div id="pConnect"></div>' +
     '<div id="pTiles"></div>' +
     '<div data-pscr="home" style="display:none">' +
     '<div id="pHome" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
@@ -19035,6 +19045,7 @@ helpEl.addEventListener('click', async e => {
     renderReportsSent();
     panel.style.display = 'flex';
     rateOpened();   // SPEC-058: counts this opening and shows the rating card when it is due
+    connectHooks.check();   // SPEC-100 F: a grown-up's connect request waits behind the PIN only
   }
   document.getElementById('parentClose').addEventListener('click', () => { rateHooks.answer('later'); panel.style.display = 'none'; panel.style.zIndex = '40'; });
   parentHooks.isOpen = () => panel.style.display === 'flex';
@@ -19070,6 +19081,56 @@ helpEl.addEventListener('click', async e => {
     document.getElementById('pTitle').textContent = 'For grown-ups';
     renderTiles();
   }
+  // ---- Connect children (0.6.208, SPEC-100 F) ----
+  // A grown-up typed this game's user name on the parents website. The question shows only here, after the grown-up PIN,
+  // never on a child's screen. Yes links the game to that grown-up (as a sign-in in the game does). The device shows the
+  // grown-up's first name and last initial only; nothing is typed here. Records: connect_child (shown, yes, no, gone).
+  const CONNECT_TEXT = {
+    title: 'Connect this game to a grown-up?',
+    who: (tag, who) => `Game: <b>${esc(tag || 'this game')}</b>. Grown-up: <b>${esc(who)}</b>.`,
+    what: 'They will see this game’s reports and learning, and can change its grown-up controls from the parents website.',
+    only: 'Only say Yes if you made this request.',
+    yes: 'Yes, connect', no: 'No',
+    done: who => `Connected. ${esc(who)} can now see this game in the parent portal.`,
+    said_no: 'Not connected. The request is gone.',
+    gone: 'That request has ended. Ask again from the parents website.',
+  };
+  let connectList = [], connectNote = '';
+  function renderConnect() {
+    const el = document.getElementById('pConnect'); if (!el) return;
+    const r = connectList[0];
+    if (!r) { el.innerHTML = connectNote ? `<div style="padding:10px 12px;border:2px solid var(--wb);border-radius:14px;margin-bottom:12px;font-size:16px;text-align:left">${connectNote}</div>` : ''; return; }
+    el.innerHTML = '<div data-connect="' + Number(r.id) + '" style="padding:14px;border:3px solid var(--wb);border-radius:16px;margin-bottom:12px;background:#fff6e6;color:var(--wt);text-align:left">' +
+      `<div style="font-size:20px;font-weight:900;margin-bottom:6px">${CONNECT_TEXT.title}</div>` +
+      `<div style="font-size:16px;margin-bottom:6px">${CONNECT_TEXT.who(profile && profile.tag, r.who)}</div>` +
+      `<div style="font-size:15px;margin-bottom:6px">${CONNECT_TEXT.what}</div>` +
+      `<div style="font-size:15px;font-weight:800;margin-bottom:10px">${CONNECT_TEXT.only}</div>` +
+      `<div style="display:flex;gap:10px;flex-wrap:wrap"><button data-cyes style="${pBtn}border:0;background:#3aa83a;color:#fff">${CONNECT_TEXT.yes}</button>` +
+      `<button data-cno style="${pBtn}border:0;background:#8a8a8a;color:#fff">${CONNECT_TEXT.no}</button></div></div>`;
+    el.querySelector('[data-cyes]').onclick = () => connectAnswer(r, true);
+    el.querySelector('[data-cno]').onclick = () => connectAnswer(r, false);
+  }
+  async function connectCheck() {
+    connectList = []; connectNote = ''; renderConnect();
+    const rpc = connectHooks.rpc || tradeRpc;   // connectHooks.rpc: the browser test's stand-in for the server
+    if (!connectHooks.rpc && (!sb || !tradeGame)) return;
+    const { data, error } = await rpc('connect_waiting', tg());
+    if (error || !Array.isArray(data)) return;
+    connectList = data.filter(r => r && r.id && typeof r.who === 'string').slice(0, 5);
+    if (connectList.length) logEvent('connect_child', 'shown');
+    renderConnect();
+  }
+  async function connectAnswer(r, yes) {
+    pTouch = Date.now();
+    const { data, error } = await (connectHooks.rpc || tradeRpc)('connect_answer', { ...tg(), p_id: r.id, p_yes: yes });
+    if (error) { connectNote = 'Could not reach the game’s server. Try again in a moment.'; renderConnect(); return; }
+    connectList = connectList.filter(x => x.id !== r.id);
+    connectNote = data === 'yes' ? CONNECT_TEXT.done(r.who) : data === 'no' ? CONNECT_TEXT.said_no : CONNECT_TEXT.gone;
+    logEvent('connect_child', data === 'yes' || data === 'no' ? data : 'gone');
+    renderConnect();
+  }
+  connectHooks.check = connectCheck; connectHooks.list = () => connectList.slice(); connectHooks.answer = (yes) => connectList[0] && connectAnswer(connectList[0], yes);
+  // ---- end of connect children ----
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
@@ -26396,7 +26457,8 @@ window.gameTest = {
   help: { open: () => helpOpen(), view: () => help && help.view, html: () => helpEl.innerHTML, click: sel => { const b = helpEl.querySelector(sel); if (b) b.click(); return !!b; }, isOpen: () => !!help, sent: () => helpSentToday() },
   // The parent portal in the game (0.6.148, SPEC-067)
   portal: { tiles: () => parentHooks.tiles(), open: id => parentHooks.tile(id), screen: () => parentHooks.screen(), recs: () => portalRecs.slice(), idle: () => parentHooks.idleNow(), isOpen: () => parentHooks.isOpen(),
-    html: () => document.getElementById('parentBox').innerHTML, apply: (cfg, at) => portalApplyNow(cfg, at), state: () => ({ together: playTogether, dragons: dragonMode, calm: calmMotion, power_ups: powerupsOn, band: quizLevels.band, math: quizLevels.math.use }), lessSafe: (row, a, b) => portalLessSafe(row, a, b) },
+    html: () => document.getElementById('parentBox').innerHTML, apply: (cfg, at) => portalApplyNow(cfg, at), state: () => ({ together: playTogether, dragons: dragonMode, calm: calmMotion, power_ups: powerupsOn, band: quizLevels.band, math: quizLevels.math.use }), lessSafe: (row, a, b) => portalLessSafe(row, a, b),
+    connect: { check: () => connectHooks.check(), list: () => connectHooks.list(), answer: yes => connectHooks.answer(yes), rpc: f => { connectHooks.rpc = f; } } },   // 0.6.208 (SPEC-100 F)
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),

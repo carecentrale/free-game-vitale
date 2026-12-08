@@ -7180,3 +7180,29 @@ for (const [name, device, pc] of [['a PC laptop at 150%', PC_LAPTOP, true], ['a 
       assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
     }, { device, saves: [shoreGame()] }));
 }
+
+// ---- Connect children (0.6.208, SPEC-100 F) ----
+test('SPEC-100 F: a grown-up\'s connect request shows only in For grown-ups, after the PIN; Yes answers the server once', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.portal && window.gameTest.portal.connect, null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const C = window.gameTest.portal.connect, wait = ms => new Promise(res => setTimeout(res, ms)), calls = [];
+      C.rpc(async (fn, args) => { calls.push(fn + (args && 'p_yes' in args ? ':' + args.p_yes : '')); return { data: fn === 'connect_waiting' ? [{ id: 7, who: 'Sam R.' }] : 'yes', error: null }; });
+      const out = { before: /Connect this game/.test(document.body.innerText), callsBefore: calls.length };
+      await wait(3000);
+      out.quiet = calls.length;   // nothing asks the server during play
+      await C.check();
+      out.list = C.list(); out.html = document.getElementById('pConnect').innerHTML;
+      out.shownOutside = document.getElementById('parentArea').style.display !== 'flex' && /Connect this game/.test(document.body.innerText);
+      C.answer(true); for (let i = 0; i < 50 && C.list().length; i++) await wait(50);
+      out.after = document.getElementById('pConnect').textContent; out.calls = calls;
+      return out;
+    });
+    assert.equal(r.before, false, 'nothing on the child\'s screen'); assert.equal(r.quiet, 0);
+    assert.equal(r.shownOutside, false, 'the card is inside the closed grown-up panel only');
+    assert.deepEqual(r.list, [{ id: 7, who: 'Sam R.' }]);
+    assert.match(r.html, /Connect this game to a grown-up\?/); assert.match(r.html, /Sam R\./); assert.match(r.html, /Only say Yes if you made this request\./);
+    assert.match(r.after, /Connected\. Sam R\. can now see this game in the parent portal\./);
+    assert.deepEqual(r.calls, ['connect_waiting', 'connect_answer:true']);
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }));
