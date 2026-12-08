@@ -109,7 +109,7 @@ begin
   insert into public.purchase_starts (user_id, product_id, cents, currency, how) values (u, p_product, p_cents, p_currency, 'signin') returning id into sid;
   return 'ok:' || sid;
 end $$;
-revoke all on function public.engine_web_start(uuid, text, text, integer, integer, integer, integer) from public, anon, authenticated;
+revoke all on function public.engine_web_start(uuid, text, text, integer, text, integer, integer) from public, anon, authenticated;
 revoke all on function public.engine_have(uuid) from public, anon, authenticated;
 revoke all on function public.money_allowance(uuid) from public, anon, authenticated;
 
