@@ -71,7 +71,7 @@ test('SPEC-101: the owner\'s double jump height changes the jump; the switch val
     assert.match(admin, new RegExp(`\\['${k}', 'jump', ${v}, `), 'admin row ' + k);
   }
   assert.match(admin, /\['jump', 'Jumping and climbing \(owner only\)', \[\]\]/);
-  assert.match(admin, /CHART_NO_MARK = new Set\(\['jump'\]\)/, 'not economy numbers: no marker on the economy chart');
+  assert.match(admin, /CHART_NO_MARK = new Set\(\['jump'[,\]]/, 'not economy numbers: no marker on the economy chart');
 });
 
 // A test wall: solid blocks listed as 'x,y,z' on flat ground (y < 0 is ground)

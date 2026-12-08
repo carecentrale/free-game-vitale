@@ -48,6 +48,7 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `power_up` | A power goes up a level | Power name and level | "Gameplay records" |
 | `enemy_defeated` | A monster is defeated (alone or in a shared world) | Monster kind | "Gameplay records" |
 | `climb` | Double jump and climbing (0.6.190, SPEC-101), each kind at most once every 5 minutes: the hero's second jump, a pull-up onto a ledge, the first-time tip shown, a monster climbing a 2-block ledge, a monster giving up a chase | `double_jump`, `pull_up`, `tip`, `monster_climb`, `monster_gave_up`. Game words only | Nick's tracking rule of 23 Nov 2026 (every feature records). "Gameplay records" |
+| `catapult` | Catapult ranges at castles (0.6.195, SPEC-103), each kind at most once every 5 minutes: the hero steps up to a catapult, throws (with what), hits the ring, a bullseye, knocks the practice hut down, a resident's tip shown, a stage reached, today's Catapult practice started or done, Fire Boots earned, a tree burnt by a fireball | `step_up`, `throw pumpkin` (or `rock`, `fireball`, `cannonball`), `hit`, `bullseye`, `hut_down`, `tip`, `stage steady`, `stage sure_shot`, `quest_go`, `quest_done`, `boots`, `tree_burnt`. Game words only | Nick's tracking rule of 23 Nov 2026 (every feature records). "Gameplay records" |
 | `world_entered` | This device is connected to its shared world's live channel (0.6.87) | None | "Gameplay records" |
 | `world_players` | First list of players after connecting (0.6.87) | `players N`, this child included | "Gameplay records" |
 | `player_joined` | Another device came into the world; recorded by the leading device only, so it is not counted twice (0.6.87) | Its visit code, `players N` | "Gameplay records" |
@@ -265,6 +266,8 @@ Sent over the shared world's live connection to the other devices in that world 
 | `taken` | Who picked a thing up (visit code) | "Shared world: game things (since 0.6.81)" |
 | `give` | A gift to a castle's restoration (0.6.117, SPEC-050 part H): the castle, the project, gems or blocks, how many and the step it was for (no player name) | "Shared world: game things (since 0.6.81)" |
 | `chop` | A tree chopped (0.6.153): the tree's place (two numbers), so every device shows the stump | "Shared world: game things (since 0.6.81)" |
+| `cat` | A hero's catapult throw at a castle's range (0.6.195, SPEC-103): the range (the castle's place), the catapult's number, the angle, the pull, the turn and what was thrown (a number 0 to 3), so friends see the same throw. One per throw, at most one every 2 seconds | "Shared world: game things (since 0.6.81)" |
+| `cath` | The leading device's practice hut at a range (0.6.195, SPEC-103): the range, the hut's spot number, how damaged it is (0 to 100) and how long ago it fell. Sent when it changes and every 10 seconds while a player is near | "Shared world: game things (since 0.6.81)" |
 | `snap` | Things on the ground and the eaten trees, for a device that just joined | "Shared world: game things (since 0.6.81)" |
 | `snapreq` | Asking for a `snap` | "Shared world: game things (since 0.6.81)" |
 | `eat` | A dragon comes down: to eat a tree, to rest, or to catch a fish (0.6.95: a place and a time in the game, what for, how long) | "Shared world: game things (since 0.6.81)" |
@@ -302,6 +305,8 @@ Each device in a shared world sends this about its own player twice a second to 
 | `dg` | Only while this hero is below in the Underhum (0.6.163, EPIC-8): `1`, so the device stops leading the world and friends see the hero at the humstone (`x`, `y`, `z` are the humstone's place then). Nothing else | "Your character in a shared world" |
 | `dt` | Only while this hero has a team humstone's card open or is in a team run (0.6.165, SPEC-088): five numbers: the dungeon's number, ready (0 or 1), the floor (0 at the stone), the shuffle number they said Yes to, and their grown-up's Gentle, Bold or Daring choice as 0, 1 or 2. In a team run `x`, `y`, `z` are where the hero is below, so friends in the same run see each other. Nothing else | "Your character in a shared world" |
 | `mv` | Only for about a second after this hero's second jump or pull-up onto a ledge (0.6.190, SPEC-101): a counter from 0 to 99 and `dj` (second jump) or `up` (pull-up), so friends see the move, the puff and the pull-up on this hero. Nothing else | "Your character in a shared world" |
+| `ct` | Only while this hero is at a catapult (0.6.195, SPEC-103): the range (the castle's place), the catapult's number and its turn in degrees, so friends see the catapult in use and turned the same way. Nothing else | "Your character in a shared world" |
+| `fb` | Only on a day this hero earned Fire Boots (0.6.195, SPEC-103): `1`, so friends see the little flames behind the boots. Nothing else | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device
 | Record | What | Privacy page row |

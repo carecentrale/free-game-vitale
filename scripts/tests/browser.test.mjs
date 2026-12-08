@@ -5171,7 +5171,7 @@ test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge 
     assert.equal(r.gems4 - r.gems3, 800, 'a lowered threshold pays the 4th badge once');
     assert.equal(r.gems5, r.gems4);
     assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'winter', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076); bushes since 0.6.154
-    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'winter', 'sky']);   // notes and teamdiver (dungeons), firstdive since 0.6.183 (SPEC-099), winter since 0.6.189 (SPEC-094)
+    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'catapult', 'winter', 'sky']);   // notes and teamdiver (dungeons), firstdive since 0.6.183 (SPEC-099), winter since 0.6.189 (SPEC-094)
     assert.equal(r.star, '1 right answer. 25 gems.');
     assert.doesNotMatch(r.trader, /Not open yet/, 'trading is on to start');
     // trading switched off by a parent
@@ -6990,3 +6990,73 @@ test('0.6.192: capes, hats, the leaf hat and the Winter scarf are worn by the 3D
     assert.ok(scarf.shown.includes('Cape'), 'a scarf keeps the outfit\'s cape');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { saves: [readyGame()] }));
+
+// ---- SPEC-103 (0.6.195): catapult ranges at castles ----
+// A land-maker 2 world (seed 4242) with the hero beside the range of the castle at 200878,199579 (its catapult at 200866.5, 199611.5)
+function catapultGame() {
+  const g = JSON.parse(savedGame());
+  g.world = { v: 2, seed: 4242, gen: 2, castleGap: 500, edits: [] };
+  g.worldId = 'TESTWORLD';
+  g.pos = [200869.5, 30, 199611.5];
+  g.profile = { sex: 'boy', race: 'human', name: 'Test Hero' };
+  return JSON.stringify(g);
+}
+test('SPEC-103: the range is drawn with its catapult, ring, hut and two residents; the hero steps up, aims and throws; the panel, the keys, the practice row, the arrow and stepping away work', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const C = () => page.evaluate(() => window.gameTest.cat.near());
+    await page.waitForFunction(() => { const n = window.gameTest.cat.near(); return n.length && n[0].cats.every(k => k.body); }, null, { timeout: 90000 });
+    const near = (await C())[0];
+    assert.equal(near.id, '200878,199579');
+    assert.equal(near.people, 2, 'two residents');
+    assert.ok(near.hut, 'the practice hut');
+    assert.deepEqual(await page.evaluate(() => window.gameTest.cat.model()), { loaded: true, failed: false }, 'the Kenney catapult model loaded');
+    const up = await page.evaluate(() => { const K = window.gameTest.cat; K.goTo(); K.step(0); return { at: K.at(), panel: K.panel(), meta: K.meta(), shown: getComputedStyle(document.getElementById('catPanel')).display, ev: [] }; });
+    assert.deepEqual(up.at, { id: '200878,199579', i: 0, turn: 0 });
+    assert.match(up.panel, /Learner, stage 1 of 3/); assert.match(up.panel, /THROW/); assert.match(up.panel, /Step away/);
+    assert.deepEqual(up.meta.ct, ['200878,199579', 0, 0], 'friends see the catapult in use (presence ct)');
+    assert.notEqual(up.shown, 'none');
+    if (process.env.CAT_SHOT) {   // pictures for the builder: at the catapult, from the side, and the arm mid-swing
+      await page.screenshot({ path: process.env.CAT_SHOT + '-1.png' });
+      await page.evaluate(() => { const G = window.gameTest, K = G.cat, c = K.near()[0].cats[0]; K.away(); G.setPos(c.x, c.y + 0.5, c.z + 6); G.setYaw(0); G.stepFrames(Array(5).fill(0.02)); });
+      await page.waitForTimeout(800); await page.screenshot({ path: process.env.CAT_SHOT + '-2.png' });
+      await page.evaluate(() => { const K = window.gameTest.cat; K.goTo(); K.step(0); K.throwNow(); K.tick(0.08, 2); });
+      await page.waitForTimeout(100); await page.screenshot({ path: process.env.CAT_SHOT + '-3.png' });
+      await page.evaluate(() => { const K = window.gameTest.cat; K.tick(0.05, 80); K.load({}); K.step(0); });
+    }
+    // keys: Up raises the angle, Right pulls harder, A turns left, 4 picks the cannonball
+    await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('KeyA'); await page.keyboard.press('Digit4');
+    const k = await page.evaluate(() => ({ h: window.gameTest.cat.hero(), at: window.gameTest.cat.at() }));
+    assert.equal(k.h.ang, 50); assert.equal(k.h.pull, 7); assert.equal(k.h.what, 3); assert.equal(k.at.turn, 5);
+    assert.ok(await page.evaluate(() => !!document.querySelector('#catPanel .cw.on[data-cw="3"]')), 'the chosen thing shows in blue');
+    // a throw at the ring with the right pull lands near it; the result line says where it landed
+    const shot = await page.evaluate(async () => {
+      const K = window.gameTest.cat; K.set({ what: 1 }); const aim = K.aimAtRing(); K.throwNow();
+      const n0 = K.near()[0].flights;
+      for (let i = 0; i < 120 && K.msg()[0] === 'Set the angle and the pull, then THROW.'; i++) K.tick(0.05);
+      return { aim, n0, msg: K.msg(), hero: K.hero() };
+    });
+    assert.ok(shot.n0 >= 1, 'the throw flies');
+    assert.match(shot.msg[0], /Landed \d+ m\. Target \d+ m\./, 'the result line: ' + shot.msg.join(' / '));
+    // the practice row on the Quests tab, Go sets the one arrow, stepping up ends it
+    const q = await page.evaluate(() => {
+      const K = window.gameTest.cat; K.away();
+      const html = K.quests(), el = document.getElementById('questList'); el.innerHTML = html; el.querySelector('[data-qcat="go"]').click();
+      const out = { html, goal: K.goal(), arrow: K.arrow() && K.arrow().what };
+      K.goTo(); K.step(0); out.after = K.goal(); return out;
+    });
+    assert.match(q.html, /Catapult practice/); assert.match(q.html, /Hit \d targets at any castle/);
+    assert.ok(q.goal, 'Go sets the goal'); assert.equal(q.arrow, 'Catapult range');
+    assert.equal(q.after, null, 'the arrow is done once the hero is at a catapult');
+    // hits: the stage moves on at 10, the practice gives Fire Boots for the day, and friends see them (presence fb)
+    const hits = await page.evaluate(() => { const K = window.gameTest.cat; K.load({}); for (let i = 0; i < 10; i++) K.scored(); return { h: K.hero(), panel: K.panel(), boots: K.boots(), meta: K.meta() }; });
+    assert.equal(hits.h.hits, 10); assert.match(hits.panel, /Steady, stage 2 of 3/); assert.equal(hits.h.q.done, true); assert.equal(hits.boots, true); assert.equal(hits.meta.fb, 1);
+    // Escape steps away; the panel goes
+    await page.keyboard.press('Escape');
+    const away = await page.evaluate(() => ({ at: window.gameTest.cat.at(), shown: getComputedStyle(document.getElementById('catPanel')).display, ct: window.gameTest.cat.meta().ct }));
+    assert.deepEqual(away, { at: null, shown: 'none', ct: undefined });
+    // saved with the game and read back
+    const saved = await page.evaluate(() => { const K = window.gameTest.cat, h = K.hero(); K.load(JSON.parse(JSON.stringify(h))); return [h, K.hero()]; });
+    assert.deepEqual(saved[1], saved[0]);
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [catapultGame()] }));

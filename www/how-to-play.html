@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.194">
+<meta name="guide-version" content="0.6.195">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -40,7 +40,7 @@
 <!-- guide-list -->
 <nav class="side" aria-label="Parts of the guide">
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
-<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#catapults">Catapult ranges</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
 <h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#winterlights">Winter Lights</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li><li><a href="#dungeons">Quests and dungeons</a></li></ol>
 <h2>Places to go</h2><ol><li><a href="#sky">Sky travel</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
@@ -50,7 +50,7 @@
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.194</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.195</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -60,7 +60,7 @@
   "Jump to a part" box from it. Every part (h2 with an id) is in exactly one group, and no group is empty:
   scripts/tests/site-look.test.mjs fails otherwise. A new part goes in the group its spec names.
 Start here: start, vital, mirelo, controls
-Things you do: quickbar, dig, build, bagfull, powers, monsters, gear, magic, powerups, water, world, teleport, saving
+Things you do: quickbar, dig, build, bagfull, powers, monsters, catapults, gear, magic, powerups, water, world, teleport, saving
 Collect and learn: gems, missions, winterlights, quiz, badges, trees, dungeons
 Places to go: sky
 With others: friends, report, trading
@@ -69,7 +69,7 @@ Settings and grown-ups: settings, grownups
   <!-- guide-jump -->
 <details class="jump"><summary>Jump to a part</summary><div>
 <h2>Start here</h2><ol><li><a href="#start">Starting a game</a></li><li><a href="#vital">Vital and your first adventure</a></li><li><a href="#mirelo">Mirelo, the wandering mage</a></li><li><a href="#controls">Controls</a></li></ol>
-<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
+<h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#catapults">Catapult ranges</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#teleport">Teleport to the start</a></li><li><a href="#saving">Saving your game</a></li></ol>
 <h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#winterlights">Winter Lights</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li><li><a href="#dungeons">Quests and dungeons</a></li></ol>
 <h2>Places to go</h2><ol><li><a href="#sky">Sky travel</a></li></ol>
 <h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
@@ -104,7 +104,7 @@ Settings and grown-ups: settings, grownups
 
   <section class="part">
   <h2 id="vital">2. Vital and your first adventure</h2>
-  <p>When your world opens, Vital the elephant is waiting. He takes you on your first adventure and shows you one thing at a time: walking, turning, jumping, digging, finding a gem, building, your bag and your sword. Do each thing and you get a star. Vital stays with you, and keeps walking with you afterwards. To send him away, tap him and choose <em>Go and rest</em>. Call him back in <a href="#settings">Settings</a>. Tap <em>Read to me</em> to hear a step read aloud. Everything Vital says also shows in the chat bubble, so you can read it again in the Activity log. At the end you get 5 gems and ideas for what to do next. There is no timer. If you already know how to play, tap <em>Skip</em>, tick the box and tap <em>Stop</em>. If a step is hard, Vital shows you the way, and after a while a <em>Next</em> button appears. Later, Vital comes back the first time something new happens, like swimming, a full bag or your first castle market, and shows you what to do. In Settings you can play the help adventure again, see What to do next, or turn Tips from Vital off. After the adventure, try &#11088; First dive on the Quests tab (<a href="#dungeons">part 23</a>).</p>
+  <p>When your world opens, Vital the elephant is waiting. He takes you on your first adventure and shows you one thing at a time: walking, turning, jumping, digging, finding a gem, building, your bag and your sword. Do each thing and you get a star. Vital stays with you, and keeps walking with you afterwards. To send him away, tap him and choose <em>Go and rest</em>. Call him back in <a href="#settings">Settings</a>. Tap <em>Read to me</em> to hear a step read aloud. Everything Vital says also shows in the chat bubble, so you can read it again in the Activity log. At the end you get 5 gems and ideas for what to do next. There is no timer. If you already know how to play, tap <em>Skip</em>, tick the box and tap <em>Stop</em>. If a step is hard, Vital shows you the way, and after a while a <em>Next</em> button appears. Later, Vital comes back the first time something new happens, like swimming, a full bag or your first castle market, and shows you what to do. In Settings you can play the help adventure again, see What to do next, or turn Tips from Vital off. After the adventure, try &#11088; First dive on the Quests tab (<a href="#dungeons">part 25</a>).</p>
   <ul>
     <li>The step you are on shows in a bar at the top of the screen, with dots for the nine steps. The game does not stand still: you play while Vital walks beside you.</li>
     <li>The flag, the glowing blocks and the straw target are only on your screen. The straw target is not a monster: it wobbles, falls over and pops back up.</li>
@@ -271,7 +271,18 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="gear">11. Gear and durability</h2>
+  <h2 id="catapults">11. Catapult ranges</h2>
+  <p>Every castle has a catapult range just outside its walls, where the castle folk practise for fun. Walk up to a free catapult and tap it (on a computer, click it or press E). Pick what to throw: a <strong>pumpkin</strong>, a <strong>rock</strong>, a <strong>fireball</strong> or a <strong>cannonball</strong>. Set the <strong>angle</strong> (how steep) and the <strong>pull</strong> (how hard), then tap <strong>THROW</strong>. Drag sideways on the field to turn the catapult a little.</p>
+  <p>Watch where it lands: the game tells you how far it went and how far the target is. Hit the ring on the ground, or knock down the practice hut. The castle folk will build it again somewhere else!</p>
+  <p>At first a dotted line shows where your throw will go. After 10 hits you only see your last throws, and after 25 hits you are on your own. The castle folk give you a tip when you miss twice.</p>
+  <p class="tip">Good to know: 45 degrees throws the farthest, and heavy things go less far. A fireball can burn a tree, which grows back slowly. Nothing you throw can hurt anyone or break a block.</p>
+  <p>On a computer: Up and Down arrows for the angle, Left and Right for the pull, A and D to turn, 1 to 4 for what to throw, Space to throw. Tap Step away, press Esc or walk off to leave.</p>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="gear">12. Gear and durability</h2>
   <p>Tools and weapons wear out. A pickaxe loses one point for each block it digs, and a weapon loses one for each hit. At zero it breaks and leaves your bag.</p>
   <div class="scroll">
   <table>
@@ -297,7 +308,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="magic">12. Magic</h2>
+  <h2 id="magic">13. Magic</h2>
   <p>When your Fighting power reaches level 2, Mirelo the wandering mage comes to teach you your first spell, the Fireball. Tap him, tap Show me, watch him cast, then tap the Spell button and the glowing target. If you are busy, tap Not now and he will come back.</p>
   <p>If you tap Not now twice, or play for a few minutes without the lesson, the game says "Magic unlocked!" and gives you the Fireball anyway.</p>
   <ul>
@@ -313,7 +324,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="powerups">13. Power-ups</h2>
+  <h2 id="powerups">14. Power-ups</h2>
   <p>Buy power-ups from the Alchemist at any castle: Spring berries to jump high (they make your first jump higher; your double jump stays the same), Quick feet to run fast, Quick dig, Glow drink for dark places, or the Trader's charm for all of them. Tap one in your bag or quick bar to use it. The round icon shows how much is left. It only counts while you play.</p>
   <ul>
     <li>Using another of the same kind adds more time (up to 30 minutes). It never makes you twice as strong.</li>
@@ -324,7 +335,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="water">14. Water and swimming</h2>
+  <h2 id="water">15. Water and swimming</h2>
   <ul>
     <li>Water fills the low places: lakes and the sea, with sand on the shore.</li>
     <li>In water you move slower and sink slowly. Hold jump to swim up.</li>
@@ -337,7 +348,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="world">15. The world</h2>
+  <h2 id="world">16. The world</h2>
   <ul>
     <li>The land has different regions: desert, savanna, rainforest, grassland, forest, taiga and tundra. Deserts are sand and the tundra is snow.</li>
     <li>Each region has its own trees and plants, and some have special scenery: cactuses, ice crystals, snowmen and pumpkins. Scenery is decoration; you can walk and dig through it. Rock spires in the snow are the one thing that is solid: walk around them.</li>
@@ -393,7 +404,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="teleport">16. Teleport to the start</h2>
+  <h2 id="teleport">17. Teleport to the start</h2>
   <p>Lost, or far from home? The purple button at the top right takes you back to the place where you started, safely on top of the land.</p>
   <ul>
     <li>The teleport takes 5 minutes to cast. The button counts down, and you can keep playing while you wait.</li>
@@ -404,7 +415,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="saving">17. Saving your game</h2>
+  <h2 id="saving">18. Saving your game</h2>
   <ul>
     <li>The game saves by itself on the device you play on: your character, bag, quick bar, powers, where you are and what you changed in the world.</li>
     <li>When you open the game, tap <em>Load my game</em> to carry on with the game you played last, or open <em>All my saved games</em> to pick another one or delete one, or start a new one. With <em>Load my game by itself</em> on, the game you played last opens straight away.</li>
@@ -417,7 +428,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="gems">18. Gems</h2>
+  <h2 id="gems">19. Gems</h2>
   <p>Gems sparkle inside some blocks. Dig the block to collect the gem. Monsters also give gems when you defeat them: stronger monsters give more. You can also earn gems by answering a question from a <a href="#quiz">quiz friend</a>.</p>
   <p>Gems never take room in your bag: you can carry as many as you like.</p>
   <p>Tap your gem count to see where your gems came from and where they went. In the bag, tap <strong>See my gems</strong>.</p>
@@ -449,7 +460,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="missions">19. Missions</h2>
+  <h2 id="missions">20. Missions</h2>
   <p>Every vendor has a mission for you. Tap a vendor, open Mission and tap Take it. Bring them blocks, find a glowing treasure, scare away a monster that is holding one, deliver a parcel to a cousin at another castle, or answer a riddle from Tilla the Riddle Owl, Stan the Stone Troll or Nell the Sand Cat. Hand it over for gems. New missions come four times a day, and a mission you took never runs out. You can have three at once.</p>
   <ul>
     <li>A "!" on a vendor's sign means a new mission is waiting.</li>
@@ -465,7 +476,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="winterlights">20. Winter Lights</h2>
+  <h2 id="winterlights">21. Winter Lights</h2>
   <p>From 18 December to 7 January the castles light up for Winter Lights. Every day one lantern is hidden near you: tap the lantern at the top to find it, then tap the lantern to light it. Light 10 to earn the Winter Lights badge and a winter scarf.</p>
   <ul>
     <li>Winter Lights comes back every year, on the same dates. During the festival there is snow on castle roofs and wall tops, paper lanterns on castle walls, trading posts and sky harbours, and soft snow sparkles near castles. The land itself never changes.</li>
@@ -482,7 +493,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="quiz">21. Quiz friends</h2>
+  <h2 id="quiz">22. Quiz friends</h2>
   <p>Now and then a friendly character walks up to you with a <strong>?</strong> over its head and waves, to ask a maths question or a word to spell. There are three: an owl, a turtle and a small robot. The first friend comes as soon as you start playing, or 20 seconds after <a href="#vital">Vital</a> has left if he came first. After you answer right, the next one comes after about a minute of moving around. If a friend leaves without a right answer, the next one comes 4 to 7 minutes later. Apart from the first one, a friend waits until no monster is close.</p>
   <ul>
     <li>The friend stops two blocks away and waits. It never opens anything by itself.</li>
@@ -507,20 +518,21 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="badges">22. Badges</h2>
-  <p>Tap Powers, then Badges, to see every badge you can earn: quiz badges, Learning with Mirelo, the Trader's collection, the Ringbook and Castle restorer. Each one shows how close you are to the next badge. Every badge gives gems, except <strong>First dive</strong>: you get it for finishing the &#11088; <a href="#first-dive">First dive</a>, and it just shows you did it.</p>
+  <h2 id="badges">23. Badges</h2>
+  <p>Tap Powers, then Badges, to see every badge you can earn: quiz badges, Learning with Mirelo, the Trader's collection, the Ringbook and Castle restorer. Each one shows how close you are to the next badge. Every badge gives gems, except <strong>First dive</strong>: you get it for finishing the &#11088; <a href="#first-dive">First dive</a>, and it just shows you did it. Four catapult badges, Steady Arm, Sure Shot, Far Flinger and Range Champion, come at 10, 25, 50 and 100 hits at catapult ranges; they give no gems.</p>
   <p>Tap a star to see what it took and what it gave. A badge's gems go straight into your bag and show in My gems as "Badges". Badges you earned before version 0.6.133 gave their gems once, the first time you played this version. A set that is not open for you yet says <em>Not open yet</em>.</p>
   <a class="top" href="#main">Back to top</a>
   </section>
 
 
   <section class="part">
-  <h2 id="trees">23. Trees, bushes and the Ringbook</h2>
+  <h2 id="trees">24. Trees, bushes and the Ringbook</h2>
   <p>Tap a tree to learn about it. The card tells you its name, how tall this one is, how tall it can grow, how wide its trunk is and how long it can live.</p>
   <p>The card also shows the tree's shape with you beside it, so you can see how big it is. Tapping a tree never digs: to dig the ground in front of a tree, tap the ground.</p>
   <p><strong>Chop a tree for wood:</strong> hold your finger (or the mouse button) on a tree instead of tapping it. By hand it takes a while, like digging stone without a pickaxe. With an <strong>axe</strong> in your hand it is much faster: merchants sell axes, and monsters sometimes drop one. Each tree gives wood of its own kind, like Sugar maple wood. You can build with it like Wood Floor, and Captain Gusterby takes any wood for a sky ticket. A chopped tree leaves a stump and grows back as a young tree in a day or two. In a shared world, your friends see it too.</p>
   <p>Most trees also have a fun fact on their card, written for your reading level. If a fact looks wrong, tap the little flag and a grown-up will check it.</p>
   <p>Every tree keeps its years, one ring for each year. The Ringreaders ask every adventurer to help the dragons keep them: every new kind of tree you tap goes into your Ringbook. Open it from the tree card or from Badges. Use the tabs to see the trees of each place, and the switch to see only the ones you still need to find. Five trees in each place are secret: you only see their name until you find them.</p>
+  <p>A fireball from a catapult can burn a tree. It grows back, just like a chopped tree.</p>
   <p>Find 10, 25, 50 and all 100 kinds to become a Leafspotter, a Barkreader, a Ringreader and a Keeper of Years. Each badge gives gems, and a dragon drops a new leaf on your Greenbrim, the Ringreaders' green hat: a birch leaf, an oak leaf, a red maple leaf and, last of all, a golden larch leaf.</p>
   <p><strong>Bushes:</strong> eighteen kinds of real Canadian bushes grow in the forest, the taiga, the grassland and the cold edge, like hazel, wild rose, Labrador tea and blueberries. Tap one to see its name, its size and what to look for, like its flowers or berries. Bushes have their own side of the Ringbook: tap Bushes at the top of the book. Find 5, 10, 15 and all 18 kinds for the bush badges and their gems. Look but never eat: some wild berries make people sick, so the game never says which ones to taste.</p>
   <p><strong>Stumps:</strong> tap a stump to see which tree it was. A young tree grows back where a tree was chopped or eaten.</p>
@@ -529,7 +541,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="dungeons">24. Quests and dungeons</h2>
+  <h2 id="dungeons">25. Quests and dungeons</h2>
   <div class="box" id="first-dive">
   <h3>Your first dive in 5 steps</h3>
   <p>New to dungeons? Tap &#11088; <strong>First dive</strong> on the Quests tab and Vital and Dunna will show you.</p>
@@ -542,8 +554,9 @@ Settings and grown-ups: settings, grownups
   </ol>
   <p>Want to stop early? Tap Walk out and keep your dungeon bag.</p>
   <p class="tip">Finish today's quests and the special quest to glow gold until midnight.</p>
-  <p>Grown-ups: you choose how intense dungeons can be (Gentle, Bold or Daring), or turn them off, in For grown-ups, Limits and safety, Dungeons. Nothing in the dungeons can be bought. More in <a href="#grownups">part 29</a>.</p>
+  <p>Grown-ups: you choose how intense dungeons can be (Gentle, Bold or Daring), or turn them off, in For grown-ups, Limits and safety, Dungeons. Nothing in the dungeons can be bought. More in <a href="#grownups">part 31</a>.</p>
   </div>
+  <p><strong>Catapult practice:</strong> Today's quests also has a row to hit a few targets at any castle's catapult range. The number changes every day. Tap Go and the arrow shows you the nearest range. Finish it to get <strong>Fire Boots</strong> until midnight: a trail of little flames wherever you run! They burn nothing, go out in water, and friends see them too.</p>
   <h3>More about dungeons</h3>
   <h4>The Quests tab</h4>
   <p>Tap the chat button, then <strong>Quests</strong>. Every day you get three dungeon runs (about 10 minutes, 30 minutes and 1 hour), one special quest and, with friends, one team dungeon. Tap <strong>Go</strong> and follow the arrow to a glowing humstone, a standing stone on the ground. While you follow a quest, the arrow says Humstone and leads only there, and the quest shows <strong>Following</strong>. When you reach the humstone, its card opens by itself: tap <strong>Enter</strong> to go in. The quest stays followed until you go in or tap <strong>Stop</strong> on it, which turns the arrow off. When you finish the quest's dungeon, the end card says <strong>Quest done</strong> with its name, and the quest gets a &#10003; in Quests. Tap <strong>Show me</strong> on an errand to follow the errand instead. Don't like the rooms? Tap <strong>&#10227;</strong> to shuffle them, but each shuffle gives a smaller reward. Finish the three runs and the special quest to glow gold until midnight. Your errands for the Market are here too, with <strong>Show me</strong>.</p>
@@ -571,7 +584,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="sky">25. Sky travel</h2>
+  <h2 id="sky">26. Sky travel</h2>
   <p>Look for the tall towers with a lantern on top: they are sky harbours, called Lanternmasts. Climb up by the stair that winds round the mast, or step into the <strong>gear lift</strong> beside it: it goes up and down by itself, no button. At the top, Captain Gusterby waits by the gangplank. You can earn sky tickets by helping at the harbour (bring Captain Gusterby 10 wood, 10 stone or 10 dirt, whichever you have), from some missions, and your first one is free. Find sky charts to add secret islands to your tour!</p>
   <p>When an airship ties up, its gangplank reaches the platform. <strong>Walk across it</strong>: your ticket is used the moment you step aboard, and you get a free umbrella if you don't have one. No ticket yet? The captain shows you how to earn one. If you miss an airship, the next one comes round.</p>
   <p>The airships are big enough to explore, with room for 20 heroes. Walk the <strong>top deck</strong> and lean on the rail. Take the stair down to the <strong>lower deck</strong>: a lounge with benches and big windows, and a map room with the tour on the wall (your secret islands shine gold). Further down is the <strong>belly</strong>: cargo, bunks, a tea room and the engine room. Captain Gusterby flies the airship at the wheel at the back: tap him and pick a question, like <em>Where are we going?</em> The strip at the top of the screen shows the airship's name and its stops. Vital, or a quiz friend who is with you, comes aboard too: they walk the deck beside you and ride along.</p>
@@ -590,7 +603,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="friends">26. Playing with friends</h2>
+  <h2 id="friends">27. Playing with friends</h2>
   <p>The first time you play together, read the Playing together card: only play with friends and family you know, keep your world code for them, be kind, and tap Report if something looks wrong.</p>
   <p>If a grown-up has turned off playing together, the game says <em>A grown-up turned off playing together.</em> and you play in your own world.</p>
   <ol>
@@ -609,7 +622,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="report">27. Reporting and hiding</h2>
+  <h2 id="report">28. Reporting and hiding</h2>
   <p>If something looks wrong, rude or scary, you can tell us. Tap the flag on a fun fact, or open Settings in a shared world and tap Report. Choose what it is about and what is wrong. A grown-up will look at it. You can also hide a player: you will not see them for the rest of your visit. If something upset you, tell a grown-up you trust.</p>
   <ol>
     <li>In a shared world, open <em>Settings</em> and tap <em>Report something wrong</em>.</li>
@@ -623,7 +636,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="trading">28. Trading posts and the Keeper's chest</h2>
+  <h2 id="trading">29. Trading posts and the Keeper's chest</h2>
   <p>Trading posts stand beside most castle roads. A few are <strong>hidden huts</strong> out in the wild land. Each post has a keeper, a notice board and the <strong>Keeper's chest</strong>. Walk up and tap the keeper. Everything is in gems or swaps: no real money.</p>
   <ul>
     <li>The first time, the keeper gives you the <strong>Smart trader lesson</strong>: three short questions about fair trades. The answer you tap turns green with a tick when it is right, or orange with a hint; then tap Next question.</li>
@@ -642,7 +655,7 @@ Settings and grown-ups: settings, grownups
 
 
   <section class="part">
-  <h2 id="settings">29. Settings, sound and quitting</h2>
+  <h2 id="settings">30. Settings, sound and quitting</h2>
   <p>The <em>Settings</em> button is at the top right. In Settings you will find:</p>
   <ul>
     <li><strong>Me</strong>, at the top: your hero's picture, your name and your user name. <em>Change my hero</em> picks a new picture. <em>Change my name</em> rolls a new name, or builds one from two word pieces (tap a first piece and a last piece). If a grown-up has turned typed names on, <em>Type my own name</em> is there too: the name waits until your grown-up says yes.</li>
@@ -672,7 +685,7 @@ Settings and grown-ups: settings, grownups
   </section>
 
   <section class="part grown">
-  <h2 id="grownups">30. For grown-ups: parental controls</h2>
+  <h2 id="grownups">31. For grown-ups: parental controls</h2>
   <p>This part is for parents and guardians.</p>
   <p class="card"><strong>Grown-ups: everything about the parent portal, the PIN, purchases and refunds is in <a href="/help/grown-ups/">Help, For grown-ups</a>.</strong> To tell us about a problem from the game, open Settings and tap <em>Get help</em>.</p>
   <h3>What is built in for every child</h3>

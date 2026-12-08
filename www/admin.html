@@ -1244,9 +1244,45 @@ const MARKET = [
   ['mon_detour', 'jump', 6, 0, 12, false, 'Easy way first (blocks): how far a monster looks for a lower way up before climbing'],
   ['mon_giveup', 'jump', 10, 3, 60, false, 'Give up after (seconds): a monster stops chasing a hero it cannot reach and wanders home'],
   ['dj_tip', 'jump', 1, 0, 1, false, 'First-time tip on (1) or off (0): "Tap JUMP twice to climb up!" once per hero'],
+  // 0.6.195 (SPEC-103): the Catapult range card (owner only)
+  ['cat_on', 'catapult', 1, 0, 1, false, 'Catapult ranges on (1) or off (0): the ranges at every castle, the practice and Fire Boots'],
+  ['cat_gravity', 'catapult', 9.8, 3, 20, true, 'Gravity (m/s²): how fast throws fall. Earth is 9.8'],
+  ['cat_vmax', 'catapult', 26, 10, 40, true, 'Top speed (m/s): how fast a throw leaves the catapult at pull 10'],
+  ['cat_speed_pumpkin', 'catapult', 1.1, 0.5, 1.5, true, 'Pumpkin speed factor: a light pumpkin flies a bit farther'],
+  ['cat_speed_rock', 'catapult', 1, 0.5, 1.5, true, 'Rock speed factor'],
+  ['cat_speed_fireball', 'catapult', 1, 0.5, 1.5, true, 'Fireball speed factor'],
+  ['cat_speed_cannonball', 'catapult', 0.85, 0.5, 1.5, true, 'Cannonball speed factor: a heavy cannonball does not go as far'],
+  ['cat_stage_2', 'catapult', 10, 1, 500, false, 'Hits for stage 2 (Steady): no aim line, the last 3 paths show'],
+  ['cat_stage_3', 'catapult', 25, 2, 1000, false, 'Hits for stage 3 (Sure Shot): no lines at all'],
+  ['cat_dist_1_lo', 'catapult', 12, 3, 100, false, 'Stage 1 ring: nearest (m)'],
+  ['cat_dist_1_hi', 'catapult', 25, 4, 100, false, 'Stage 1 ring: farthest (m)'],
+  ['cat_dist_2_lo', 'catapult', 20, 3, 100, false, 'Stage 2 ring: nearest (m)'],
+  ['cat_dist_2_hi', 'catapult', 40, 4, 100, false, 'Stage 2 ring: farthest (m)'],
+  ['cat_dist_3_lo', 'catapult', 30, 3, 100, false, 'Stage 3 ring: nearest (m)'],
+  ['cat_dist_3_hi', 'catapult', 60, 4, 100, false, 'Stage 3 ring: farthest (m)'],
+  ['cat_hit_r', 'catapult', 2.5, 1, 6, true, "Hit radius (m): a landing this close to the ring's middle is a hit"],
+  ['cat_hut_pumpkin', 'catapult', 3, 1, 10, false, 'Pumpkins to knock the hut down'],
+  ['cat_hut_rock', 'catapult', 2, 1, 10, false, 'Rocks to knock the hut down'],
+  ['cat_hut_fireball', 'catapult', 1, 1, 10, false, 'Fireballs to knock the hut down'],
+  ['cat_hut_cannonball', 'catapult', 1, 1, 10, false, 'Cannonballs to knock the hut down'],
+  ['cat_hut_rebuild', 'catapult', 30, 5, 300, false, 'Hut rebuild time (seconds) after it falls'],
+  ['cat_tree_burn', 'catapult', 1, 0, 1, false, 'Fireballs burn trees (1) or not (0): a burnt tree grows back like a chopped one'],
+  ['cat_burn_s', 'catapult', 4, 1, 20, true, 'Burning time (seconds) before the tree becomes a stump'],
+  ['cat_tip_after', 'catapult', 2, 1, 10, false, 'Misses in a row before a resident gives a tip'],
+  ['cat_res_every', 'catapult', 12, 3, 120, false, "Seconds between the residents' practice throws"],
+  ['cat_quest_lo', 'catapult', 3, 1, 20, false, 'Daily practice: fewest targets to hit'],
+  ['cat_quest_hi', 'catapult', 6, 1, 20, false, 'Daily practice: most targets to hit'],
+  ['cat_badge_1', 'catapult', 10, 1, 1000, false, 'Hits for the Steady Arm badge'],
+  ['cat_badge_2', 'catapult', 25, 1, 1000, false, 'Hits for the Sure Shot badge'],
+  ['cat_badge_3', 'catapult', 50, 1, 5000, false, 'Hits for the Far Flinger badge'],
+  ['cat_badge_4', 'catapult', 100, 1, 10000, false, 'Hits for the Range Champion badge'],
+  ['cat_per_castle', 'catapult', 1, 1, 2, false, "Catapults at a castle's range"],
+  ['cat_per_great', 'catapult', 2, 1, 3, false, "Catapults at a great castle's range"],
+  ['cat_boots_on', 'catapult', 1, 0, 1, false, "Fire Boots on (1) or off (0) as the daily practice's reward"],
+  ['cat_boots_fade', 'catapult', 1, 0.3, 3, true, 'Fire Boots flames fade time (seconds)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -1317,7 +1353,7 @@ async function loadMarketPrices() {
   const days = (snap.data || []).slice().reverse();
   $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
 }
-const CHART_NO_MARK = new Set(['jump']);   // 0.6.190 (SPEC-101): parts that are not economy numbers get no marker
+const CHART_NO_MARK = new Set(['jump', 'catapult']);   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103): parts that are not economy numbers get no marker
 // Earned and spent per day, with a marker for every change in the log, so the owner sees what each change did
 function snapChart(days, marks) {
   const W = 640, H = 180, P = 30, max = Math.max(1, ...days.map(d => Math.max(d.earned, d.spent)));

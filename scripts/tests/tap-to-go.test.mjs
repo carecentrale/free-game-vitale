@@ -70,7 +70,7 @@ test('wired into the game: the press, the release, the walk, the hop and Setting
   assert.match(game, /if \(tapGoOn && goTopFace\(a\) && !\(held\(\) && ITEMS\[held\(\)\] && ITEMS\[held\(\)\]\.kind === 'block'\)\) \{ pendingGo = /);
   assert.match(game, /if \(pendingGo && press && press\.id === e\.pointerId && !press\.moved\) \{ goStart\(pendingGo\.a\.dig\);/);
   assert.match(game, /const goWay = goSteer\(sx, sz, dt\);/);
-  assert.match(game, /const jd = k\('Space'\) \|\| touch\.J \|\| !!\(goWay && blocked && onGround\);/);
+  assert.match(game, /const jd = !catAt && \(k\('Space'\) \|\| touch\.J \|\| !!\(goWay && blocked && onGround\)\);/);   // 0.6.195: no jump while at a catapult (SPEC-103)
   assert.match(game, /goTick\(\);/);
   assert.match(game, /id="tapGoSwitch"/);
   assert.match(block, /const GO_HOLD = 0\.3;/);

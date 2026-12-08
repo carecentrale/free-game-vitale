@@ -355,6 +355,21 @@
         "What is recorded? Only that a lantern was lit (the festival day number) and that the badge was earned (the year), like other gameplay records. No names, nothing typed.",
         "The snow sparkles stop when Calm motion is on."
       ]
+    },
+    {
+      "id": "catapults",
+      "section": "grownups",
+      "title": "Catapult ranges: what are they?",
+      "path": "/help/catapults/",
+      "changed": "8 December 2026",
+      "text": [
+        "How do I use a catapult? Walk up to a free catapult at a castle and tap it, pick what to throw, set the angle and the pull, and tap THROW.",
+        "Why can't I see the dotted line any more? After 10 hits you are good enough to aim without it; you still see your last 3 throws. After 25 hits there are no lines.",
+        "Can a catapult hurt anyone or break what I built? No. Throws pass through people, creatures and heroes, and never break blocks. Only a fireball can burn a tree, and the tree grows back.",
+        "What does my child learn? How a throw flies: the angle and the pull change how far and how high it goes, 45 degrees goes farthest, heavy things go less far. Distances are in real metres and angles in real degrees.",
+        "What are Fire Boots? A reward for finishing the daily Catapult practice: a trail of little flames behind the boots until midnight. It is just for fun and burns nothing.",
+        "Nothing at a catapult range can be bought, and no gems are given or taken. What is recorded? Only game words such as a throw, a hit or the practice finished, like other gameplay records. No names, nothing typed."
+      ]
     }
   ]
 }
