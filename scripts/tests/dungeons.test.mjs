@@ -191,7 +191,7 @@ test('SPEC-087 done when 5 and 6: "too long to check" rooms appear only behind t
   assert.match(game, /notes: \{ name: 'Note-finder'/);
 });
 test('SPEC-087: every kind is tagged with its school subject, solo or team, an estimate, a goal; generic puzzle types only', () => {
-  eq(A.PUZZLE_KINDS.map(k => k.no), [1, 2, 9, 10, 11, 12, 15, 16, 18, 20, 38, 40]);
+  eq(A.PUZZLE_KINDS.map(k => k.no).sort((a, b) => a - b), [1, 2, 3, 5, 8, 9, 10, 11, 12, 15, 16, 18, 20, 27, 28, 32, 33, 34, 35, 37, 38, 40]);
   for (const K of A.PUZZLE_KINDS) { assert.ok(K.subject && ['solo', 'team'].includes(K.play) && K.est > 0 && K.goal, K.id); for (const f of ['make', 'solve', 'act', 'done', 'hint']) assert.equal(typeof K[f], 'function', K.id + ' ' + f); }
   for (const k of A.PUZZLE_KINDS) for (const s of ['on', 'w']) assert.ok(admin.includes("['pz_" + k.id + '_' + s + "', 'puzzles'"), k.id + ' ' + s);
 });
@@ -377,4 +377,57 @@ test('0.6.173: the arrow lock shows how many arrows are in ("2 of 3"); signs on 
   assert.match(game, /rm\.padCount = cnt;/);
   assert.match(game, /dunLabel\(dunWrap\(p\.clue, 22\), 3\.6, 1\.3\); dunPut\(l, pr\.x, pr\.z - 0\.02, 3\.7\);/);
   assert.match(game, /dunPut\(l, pr\.x, pr\.z - 0\.02, 3\.6\); l\.rotation\.y = Math\.PI; if \(p\.mirror\)/);
+});
+
+// ---- 0.6.187: the rest of SPEC-087's catalogue, as data ----
+test('SPEC-087 more kinds (0.6.187): every kind drawn by its view keeps its pieces inside its room, none on top of another, every tap a move, and the sign clear of wall pieces', () => {
+  const kinds = A.PUZZLE_KINDS.filter(k => k.view);
+  assert.ok(kinds.length >= 10);
+  for (const K of kinds) {
+    assert.equal(typeof K.tip, 'function', K.id + ' has hint words');
+    for (let i = 0; i < 200; i++) {
+      const p = A.pzRoom(K.id, 'v' + K.id + i, ctxFor(i), []);
+      const len = K.len ? K.len(p) : 9;
+      let st = JSON.parse(JSON.stringify(p.st));
+      const states = [st]; for (const a of p.sol) { st = K.act(p, st, a); states.push(st); }
+      for (const s of [states[0], states[Math.floor(states.length / 2)], st]) {
+        const v = K.view(p, s), ps = v.pieces;
+        assert.equal(new Set(ps.map(x => x.k)).size, ps.length, K.id + ': piece names are unique');
+        for (const pc of ps) {
+          assert.ok(['stand', 'floor', 'wall', 'wallW', 'wallE'].includes(pc.at), K.id + ' ' + pc.at);
+          if (pc.at === 'stand' || pc.at === 'floor') assert.ok(pc.x >= 1 && pc.x <= 11 && pc.z >= 0.5 && pc.z <= len - 1.5, K.id + ' ' + i + ' ' + pc.k + ' inside: ' + pc.x + ',' + pc.z + ' len ' + len);
+          if (pc.a) { const n = K.act(p, s, pc.a); assert.ok(n && typeof n === 'object', K.id + ' tap is a move'); }
+        }
+        for (const at of ['stand', 'floor']) {
+          const L = ps.filter(x => x.at === at && !x.thing && !x.vox);
+          for (let a = 0; a < L.length; a++) for (let b = a + 1; b < L.length; b++) {
+            const P = L[a], Q = L[b], dz = Math.abs(P.z - Q.z), dx = Math.abs(P.x - Q.x);
+            const sameRow = at === 'stand' ? dz < 0.5 && Math.abs((P.up || 1.2) - (Q.up || 1.2)) < ((P.h || 0.8) + (Q.h || 0.8)) / 2 : dz < ((P.h || 0.8) + (Q.h || 0.8)) / 2 - 0.01;
+            assert.ok(!(sameRow && dx < ((P.w || 0.8) + (Q.w || 0.8)) / 2 - 0.01), K.id + ' ' + i + ': ' + P.k + ' and ' + Q.k + ' overlap');
+          }
+        }
+        if (v.sign) for (const pc of ps.filter(x => x.at === 'wall')) assert.ok((pc.up || 4) - (pc.h || 0.8) / 2 >= 3.05 + 0.35 * v.sign.length + 0.3 - 0.01, K.id + ': ' + pc.k + ' clear of the sign');
+      }
+    }
+  }
+});
+test('SPEC-087 more kinds (0.6.187): maths rooms follow the maths level, word rooms the word level, and Easier reading leaves word rooms out', () => {
+  const at = (id, math, words) => A.pzRoom(id, 'lvl' + id, { depth: 20, math, words, setting: 'bold', mods: {} }, []);
+  assert.ok(at('change', 5, 5).toll <= 15 && at('change', 90, 5).purse.some(v => v === 25 || v === 10), 'coins grow with the maths level');
+  assert.ok(at('times', 5, 5).skip && !at('times', 80, 5).skip, 'skip counting first, then times tables');
+  assert.ok(at('count', 5, 5).total <= 9 && at('count', 90, 5).each > 1, 'counting, then groups');
+  assert.match(at('fraction', 90, 5).words, /\//); assert.doesNotMatch(at('fraction', 10, 5).words, /\//);
+  assert.equal(at('letters', 5, 5).how, 'copy'); assert.equal(at('letters', 5, 30).how, 'picture'); assert.equal(at('letters', 5, 90).how, 'riddle');
+  assert.ok(at('symbols', 5, 5).ans.every(c => /\d/.test(c)) && at('symbols', 5, 60).ans.every(c => /[A-Z]/.test(c)), 'numbers for early readers, words later');
+  for (const id of ['symbols', 'letters', 'riddle']) assert.ok(A.pzKind(id).words, id + ' is a word room');
+  for (let f = 1; f <= 80; f++) { const P = A.dunFloorPlan({ seed: SEED, dun: 'runeround', day: '2026-12-08', floor: f, setting: 'bold', math: 30, words: 30, last: 80, easy: true }); assert.ok(!P.kinds.some(k => A.pzKind(k).words), 'floor ' + f); }
+});
+test('SPEC-087 more kinds (0.6.187): floors with the new kinds can be walked from start to end, every piece to tap within reach', () => {
+  const seen = new Set();
+  for (let f = 1; f <= 120; f++) {
+    const P = A.dunFloorPlan({ seed: SEED, dun: 'glintwell', day: '2026-12-08', floor: f, setting: 'bold', math: 1 + (f * 7) % 100, words: 1 + (f * 13) % 100, last: 120 });
+    P.kinds.forEach(k => seen.add(k));
+    assert.ok(A.dunFloorWalkable(P).ok, 'floor ' + f + ': ' + P.kinds.join(' '));
+  }
+  for (const K of A.PUZZLE_KINDS.filter(k => k.view && k.play === 'solo')) assert.ok(seen.has(K.id), K.id + ' appears in a dungeon');
 });

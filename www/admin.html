@@ -1127,6 +1127,26 @@ const MARKET = [
   ['pz_scale_w', 'puzzles', 10, 0, 100, false, 'Balance scale: how often (weight)'],
   ['pz_lava_on', 'puzzles', 1, 0, 1, false, 'Platforms over lava: on (1) or off (0)'],
   ['pz_lava_w', 'puzzles', 6, 0, 100, false, 'Platforms over lava: how often (weight)'],
+  ['pz_symbols_on', 'puzzles', 1, 0, 1, false, 'Symbol code: on (1) or off (0)'],
+  ['pz_symbols_w', 'puzzles', 8, 0, 100, false, 'Symbol code: how often (weight)'],
+  ['pz_count_on', 'puzzles', 1, 0, 1, false, 'Counting room: on (1) or off (0)'],
+  ['pz_count_w', 'puzzles', 8, 0, 100, false, 'Counting room: how often (weight)'],
+  ['pz_colours_on', 'puzzles', 1, 0, 1, false, 'Colour code: on (1) or off (0)'],
+  ['pz_colours_w', 'puzzles', 8, 0, 100, false, 'Colour code: how often (weight)'],
+  ['pz_mixing_on', 'puzzles', 1, 0, 1, false, 'Colour mixing: on (1) or off (0)'],
+  ['pz_mixing_w', 'puzzles', 6, 0, 100, false, 'Colour mixing: how often (weight)'],
+  ['pz_memory_on', 'puzzles', 1, 0, 1, false, 'Memory tiles: on (1) or off (0)'],
+  ['pz_memory_w', 'puzzles', 8, 0, 100, false, 'Memory tiles: how often (weight)'],
+  ['pz_latin_on', 'puzzles', 1, 0, 1, false, 'Logic grid: on (1) or off (0)'],
+  ['pz_latin_w', 'puzzles', 8, 0, 100, false, 'Logic grid: how often (weight)'],
+  ['pz_fraction_on', 'puzzles', 1, 0, 1, false, 'Fraction ring: on (1) or off (0)'],
+  ['pz_fraction_w', 'puzzles', 8, 0, 100, false, 'Fraction ring: how often (weight)'],
+  ['pz_times_on', 'puzzles', 1, 0, 1, false, 'Times-table door: on (1) or off (0)'],
+  ['pz_times_w', 'puzzles', 8, 0, 100, false, 'Times-table door: how often (weight)'],
+  ['pz_change_on', 'puzzles', 1, 0, 1, false, 'Exact change: on (1) or off (0)'],
+  ['pz_change_w', 'puzzles', 8, 0, 100, false, 'Exact change: how often (weight)'],
+  ['pz_letters_on', 'puzzles', 1, 0, 1, false, 'Letter runes: on (1) or off (0)'],
+  ['pz_letters_w', 'puzzles', 8, 0, 100, false, 'Letter runes: how often (weight)'],
   ['pz_mod_base', 'puzzles', 5, 0, 100, false, 'Modifiers (dark, mirrored, a moving hazard, fewer hints): chance on any room (%)'],
   ['pz_mod_step', 'puzzles', 2, 0, 50, false, 'Modifiers: more for every 10 floors down (% points)'],
   ['pz_hint', 'puzzles', 180, 30, 1800, false, 'Seconds stuck before a gentle hint glows'],
@@ -1431,7 +1451,7 @@ async function loadActivity() {
 }
 // Dungeons (0.6.163, SPEC-090): runs, the deepest floor, time and puzzles by school subject for the last 90 days, from the
 // cloud save's dungeon log (dg.log: one line per Toronto day). Counts only.
-const DUN_SUBJECTS = { Number: 'Number', Algebra: 'Algebra', Spatial: 'Spatial sense', Data: 'Data', Money: 'Financial literacy', Logic: 'Logic', Words: 'Words', Timing: 'Timing', Team: 'Teamwork' };
+const DUN_SUBJECTS = { Number: 'Number', Algebra: 'Algebra', Spatial: 'Spatial sense', Data: 'Data', Money: 'Financial literacy', Logic: 'Logic', Words: 'Words', Timing: 'Timing', Team: 'Teamwork', Memory: 'Memory' };
 function dunWebHtml(P) {
   const log = P.save && P.save.dg && Array.isArray(P.save.dg.log) ? P.save.dg.log : [], cut = Date.now() - 90 * 864e5, t = { runs: 0, deepest: 0, minutes: 0, subj: {} };
   for (const e of log) { if (!Array.isArray(e) || Date.parse(e[0] + 'T12:00:00Z') < cut) continue; t.runs += e[1] || 0; t.deepest = Math.max(t.deepest, e[2] || 0); t.minutes += e[3] || 0; for (const [k, v] of Object.entries(e[4] || {})) t.subj[k] = (t.subj[k] || 0) + v; }

@@ -6592,3 +6592,41 @@ test('0.6.186: below, a monster has the life bar of the world just over its head
     assert.ok(r.squash < 0.97, 'it squashes as the hit comes, as up in the world: ' + JSON.stringify(r));
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [phoneGame()] }));
+// ---- 0.6.187: the rest of SPEC-087's room kinds, as data ----
+// Every kind drawn by its view: it comes up in a dungeon, its pieces are drawn and can be tapped (walked up to, as a child
+// would), the hint's arrow shows over the next piece, a wrong tap pops back with nothing lost, and the game's own answer
+// tapped piece by piece opens the door. Undo and Reset room work.
+test('SPEC-087 more kinds (0.6.187): every new kind is drawn, tapped through to an open door, with Hint, Undo and Reset room', { skip, timeout: 600000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    const ids = await page.evaluate(() => window.gameTest.dun.viewKinds());
+    assert.ok(ids.length >= 10, 'kinds: ' + ids);
+    const done = {};
+    for (const id of ids) {
+      await page.evaluate(id => { const D = window.gameTest.dun; if (D.inside()) D.exit('left'); const w = {}; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === id ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); }, id);
+      await dunWaitIn(page);
+      const r = await page.evaluate(id => {
+        const D = window.gameTest.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === id), rm = P.rooms[i], out = { i };
+        if (i < 0) return out;
+        D.goTo(6, rm.z0 + 1, 0.01, Math.PI); D.tick(0.01);
+        const pcs = D.pieces(i); out.n = pcs.length; out.taps = pcs.filter(p => p.tap).length; out.inRoom = pcs.every(p => p.at[2] >= rm.z0 - 0.6 && p.at[2] <= rm.z1 + 1.6 && p.at[0] > 0.5 && p.at[0] < 12.5);
+        const room = D.room(i), sol = room.p.sol;
+        D.hintPress(i); out.mark = D.mark(i);
+        // a first move, then Undo and Reset room bring the start back
+        if (sol.length > 1) {   // (a one-move room is finished by its first move)
+          D.tapPiece(i, sol[0]); out.moved = JSON.stringify(D.room(i).st) !== JSON.stringify(room.st); D.undo(i); out.undone = JSON.stringify(D.room(i).st) === JSON.stringify(room.st);
+          D.tapPiece(i, sol[0]); D.reset(i); out.reset = JSON.stringify(D.room(i).st) === JSON.stringify(room.st);
+        } else out.moved = out.undone = out.reset = true;
+        out.tapped = sol.every(a => D.tapPiece(i, a));
+        out.solved = D.plan().rooms[i].solved; out.door = D.get(6, 8, rm.door) === 0;
+        return out;
+      }, id);
+      done[id] = r;
+      assert.ok(r.i >= 0, id + ' appears on the floor');
+      assert.ok(r.n > 0 && r.taps > 0 && r.inRoom, id + ': pieces drawn in the room ' + JSON.stringify(r));
+      assert.ok(r.mark, id + ': the hint arrow shows');
+      assert.ok(r.moved && r.undone && r.reset, id + ': Undo and Reset room ' + JSON.stringify(r));
+      assert.ok(r.tapped && r.solved && r.door, id + ': tapped through, the door opens ' + JSON.stringify(r));
+    }
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
