@@ -354,7 +354,14 @@ async function stripeRefund(n: any) {
   if (pid) { await db.rpc('engine_take_back', { p_purchase: pid }); await rec('subscription_state', n.dispute ? 'dispute' : 'refund'); }
 }
 async function stripeNotice(raw: string, sig: string) {
-  if (!await stripeSigOk(sig, raw, Deno.env.get('STRIPE_WEBHOOK_SECRET') || '')) return false;
+  const secret = (Deno.env.get('STRIPE_WEBHOOK_SECRET') || '').trim();
+  if (!await stripeSigOk(sig, raw, secret)) {
+    // why a notice was turned away, without the secret or the notice: is the secret there and shaped right, is the time fresh
+    const t = Number((sig.split(',').find(p => p.startsWith('t=')) || '').slice(2));
+    console.log('stripe notice refused', secret ? (secret.startsWith('whsec_') ? 'secret whsec len ' + secret.length : 'secret not whsec') : 'no secret',
+      'age ' + (Number.isFinite(t) ? Math.floor(Date.now() / 1000) - t : 'none'), 'v1 ' + sig.split(',').filter(p => p.startsWith('v1=')).length);
+    return false;
+  }
   let ev: any = null;
   try { ev = JSON.parse(raw); } catch { return false; }
   const { error } = await db.from('stripe_events').insert({ id: ev.id, kind: String(ev.type).slice(0, 60) });
