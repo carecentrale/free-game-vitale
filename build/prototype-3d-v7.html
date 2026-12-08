@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.189 (3D)</title>
+<title>Adventurers of Drenerics v0.6.190 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -4694,7 +4694,11 @@ function pzRoom(kindId, seedText, ctx, rejected, limits = { moves: DUN.moves }) 
 // The floor is a row of rooms along z inside a box of cells: a start room (Dunna on floor 1 and at rest stones), puzzle
 // rooms (and a monster hall in Gentle, Bold and Daring alike, with rattlers only in Bold and Daring), and an end room with
 // the way down, the chest (the run's last floor) or a lava vault gate (every 10th floor). Lava from floor 11; deep pits deeper.
-const DUN_W = 13, DUN_WS = 24, DUN_Y0 = 12, DUN_HY = 18, DUN_FL = 8;   // cells across (24 with a secret room), the box's lowest block, its height, the floor's walking level in the box
+const DUN_W = 13, DUN_WS = 24, DUN_Y0 = 12, DUN_HY = 18, DUN_FL = 8;
+// 0.6.190 (SPEC-101): heroes reach 2 blocks with the double jump, so the walls inside puzzle rooms (the tile room's sides, the
+// statue rooms) and the statues are 3 blocks high; the lava under the rising and sinking stones has 2 rows at each end and
+// a roof 3 blocks over it (a double jump would otherwise carry a hero over the stones). The double jump works everywhere below.
+const DUN_LOW_WALL = 3, DUN_LAVA_GAP = 2, DUN_LAVA_ROOF = 3;   // cells across (24 with a secret room), the box's lowest block, its height, the floor's walking level in the box
 const DC = { AIR: 0, WALL: 1, FLOOR: 2, DOOR: 3, LAVA: 4, STATUE: 5, PED: 6, PLAT: 7, SIDE: 8 };
 function dunFloorKinds(seedText, floor, n, prev, solvedKinds, easy, only) {
   const r = dunRng(seedText + '|kinds'), out = [];
@@ -4729,7 +4733,7 @@ function dunFloorPlan(o) {
     const ctx = { depth: o.floor, math: o.teamMath || o.math || 1, words: o.words || 1, setting: o.setting, mods, heroes: o.team || 1, chain: k === 'code' && o.floor >= 26 ? chain : undefined };
     if (pzKind(k).play === 'team') { for (const key of Object.keys(mods)) delete mods[key]; }
     const p = pzRoom(k, base + '|room' + i, ctx, rejected);
-    const room = p ? { type: 'puzzle', kind: k, p, mods, len: pzKind(k).len ? pzKind(k).len(p) : k === 'statues' ? 11 : k === 'tiles' ? (p.L + 4) : k === 'mirrors' ? 11 : 9 } : { type: 'hall', len: 7 };
+    const room = p ? { type: 'puzzle', kind: k, p, mods, len: pzKind(k).len ? pzKind(k).len(p) : k === 'statues' ? 11 : k === 'tiles' ? (p.L + 4) : k === 'mirrors' ? 11 : k === 'lava' ? p.n + 2 * DUN_LAVA_GAP + 4 : 9 } : { type: 'hall', len: 7 };
     rooms.push(room);
     if (p) chain = pzKind(k).answer(p);
     if (i === 0 && kinds.length > 1 && r() < 0.6) rooms.push({ type: 'monsters', len: 9, pit: o.floor >= 26 && r() < 0.5 });
@@ -4792,19 +4796,23 @@ function dunFloorPlan(o) {
     if (rm.kind === 'runes') { props.push({ t: 'runeboard', x: 6, z: z0 + 4 }); }
     if (rm.kind === 'switches') { props.push({ t: 'switch', i: 0, x: 6 - p.apart / 2, z: z0 + 4 }, { t: 'switch', i: 1, x: 6 + p.apart / 2, z: z0 + 4 }, { t: 'plaque', x: 6, z: rm.z1, words: [pzKind('switches').goal] }); }
     if (rm.kind === 'plates') { p.vals.forEach((v, i) => props.push({ t: 'tplate', i, x: 2 + Math.round(i * 8 / Math.max(1, p.vals.length - 1)), z: z0 + 4 })); props.push({ t: 'plaque', x: 6, z: rm.z1, words: [pzKind('plates').goal + ': ' + p.target] }); }
-    if (rm.kind === 'tiles') { props.push({ t: 'tilefloor', x: 3, z: z0 + 2, rule: p.rule.text }); for (let zz = z0 + 2; zz < z0 + 2 + p.L; zz++) for (const x of [1, 2, 10, 11]) for (let y = FL; y < FL + 2; y++) set(x, y, zz, DC.WALL); }
+    if (rm.kind === 'tiles') { props.push({ t: 'tilefloor', x: 3, z: z0 + 2, rule: p.rule.text }); for (let zz = z0 + 2; zz < z0 + 2 + p.L; zz++) for (const x of [1, 2, 10, 11]) for (let y = FL; y < FL + DUN_LOW_WALL; y++) set(x, y, zz, DC.WALL); }
     if (rm.kind === 'mirrors') { props.push({ t: 'beam', x: 2, z: z0 + 1 }); p.mirrors.forEach((m, i) => { props.push({ t: 'mirror', i, x: 2 + m.x, z: z0 + 1 + m.z }); set(2 + m.x, FL, z0 + 1 + m.z, DC.PED); }); props.push({ t: 'crystal', x: 2 + p.target[0], z: z0 + 1 + p.target[1] }); set(2 + p.target[0], FL, z0 + 1 + p.target[1], DC.PED); }
     if (rm.kind === 'statues') {
       const ox = 2, oz = z0 + 1;
-      p.grid.forEach((row, gz) => [...row].forEach((ch, gx) => { if (ch === '#' && gx > 0 && gz > 0 && gx < p.S - 1 && gz < p.S - 1) for (let y = FL; y < FL + 2; y++) set(ox + gx, y, oz + gz, DC.WALL); }));
-      p.st.boxes.forEach((b, i) => { set(ox + b[0], FL, oz + b[1], DC.STATUE); set(ox + b[0], FL + 1, oz + b[1], DC.STATUE); props.push({ t: 'statue', i, x: ox + b[0], z: oz + b[1] }); });   // x, z place it in its room (0.6.171: without them the statue was never drawn)
+      p.grid.forEach((row, gz) => [...row].forEach((ch, gx) => { if (ch === '#' && gx > 0 && gz > 0 && gx < p.S - 1 && gz < p.S - 1) for (let y = FL; y < FL + DUN_LOW_WALL; y++) set(ox + gx, y, oz + gz, DC.WALL); }));
+      p.st.boxes.forEach((b, i) => { for (let y = FL; y < FL + DUN_LOW_WALL; y++) set(ox + b[0], y, oz + b[1], DC.STATUE); props.push({ t: 'statue', i, x: ox + b[0], z: oz + b[1] }); });   // x, z place it in its room (0.6.171: without them the statue was never drawn)
       p.plates.forEach((q, i) => props.push({ t: 'statplate', i, x: ox + q[0], z: oz + q[1] }));
       rm.ox = ox; rm.oz = oz;
     }
     if (rm.kind === 'lava') {
-      const a = z0 + 2, b = a + p.n + 1;
+      // 0.6.190 (SPEC-101): two rows of lava before the first stone and after the last (one before, none after until then),
+      // and a low roof 3 blocks over the lava, so a double jump (up to about 8 blocks at a run in the open, about 6 under
+      // the roof) cannot carry a hero over the stones; one jump still reaches the first stone
+      const a = z0 + 2, b = a + p.n + 2 * DUN_LAVA_GAP;
       for (let zz = a; zz < b; zz++) for (let x = 1; x <= 11; x++) set(x, FL - 1, zz, DC.LAVA);
-      for (let i = 0; i < p.n; i++) props.push({ t: 'platform', i, x: 6, z: a + 1 + i }), set(6, FL - 1, a + 1 + i, DC.PLAT);
+      for (let zz = a; zz < b; zz++) for (let x = 1; x <= 11; x++) for (let y = FL + DUN_LAVA_ROOF; y < CEIL; y++) set(x, y, zz, DC.WALL);
+      for (let i = 0; i < p.n; i++) props.push({ t: 'platform', i, x: 6, z: a + DUN_LAVA_GAP + i }), set(6, FL - 1, a + DUN_LAVA_GAP + i, DC.PLAT);
       rm.lavaFrom = a; rm.lavaTo = b - 1;
     }
     if (pzKind(rm.kind).view) {   // kinds drawn by their view (0.6.187): their pieces, as they stand at the start and once solved
@@ -4822,8 +4830,8 @@ function dunFloorPlan(o) {
     const S = secret.p.S, z0 = Math.max(1, dz - Math.floor(S / 2));
     for (let x = DUN_W; x < DUN_W + S; x++) for (let zz = z0; zz < z0 + S; zz++) for (let y = FL - 1; y < CEIL; y++) set(x, y, zz, y === FL - 1 ? DC.FLOOR : (x === DUN_W + S - 1 || zz === z0 || zz === z0 + S - 1) ? DC.WALL : DC.AIR);
     for (let y = FL; y < FL + 2; y++) set(DUN_W, y, dz, DC.AIR);
-    secret.p.grid.forEach((row, gz) => [...row].forEach((ch, gx) => { if (ch === '#' && gx > 0 && gz > 0 && gx < S - 1 && gz < S - 1) for (let y = FL; y < FL + 2; y++) set(DUN_W + gx, y, z0 + gz, DC.WALL); }));
-    secret.p.st.boxes.forEach(b => { set(DUN_W + b[0], FL, z0 + b[1], DC.STATUE); set(DUN_W + b[0], FL + 1, z0 + b[1], DC.STATUE); });
+    secret.p.grid.forEach((row, gz) => [...row].forEach((ch, gx) => { if (ch === '#' && gx > 0 && gz > 0 && gx < S - 1 && gz < S - 1) for (let y = FL; y < FL + DUN_LOW_WALL; y++) set(DUN_W + gx, y, z0 + gz, DC.WALL); }));
+    secret.p.st.boxes.forEach(b => { for (let y = FL; y < FL + DUN_LOW_WALL; y++) set(DUN_W + b[0], y, z0 + b[1], DC.STATUE); });
     secret.dz = dz; secret.ox = DUN_W; secret.oz = z0;
   }
   const est = (rooms.reduce((s, rm) => s + (rm.p ? rm.p.est : rm.type === 'monsters' ? 50 : 15), 0) + 25) * DUN.timePct / 100;
@@ -5225,6 +5233,74 @@ function dunLookKit(look) {
 }
 // ---- end of the Underhum look pieces ----
 // ---- end of quest dungeons rules ----
+// ---- Double jump and climbing: the rules (0.6.190, SPEC-101) ----
+// The owner's numbers: the "Jumping and climbing" card (owner only), part 'jump' of the Market settings, read with the rest
+// (applyMarket). Every hero has the double jump from the start, free. These rules draw nothing, send nothing, read no clock
+// and use no chance: scripts/tests/double-jump.test.mjs runs them on a real world.
+const CLIMB = { on: 1, height: 2.5, air: 1, reach: 2, time: 0.5, monOn: 1, monFast: 0.5, monSlow: 1, detour: 6, giveup: 10, tip: 1 };
+function setClimbSettings(v) {
+  Object.assign(CLIMB, { on: v.dj_on, height: v.dj_height, air: v.dj_air_jumps, reach: v.ledge_reach, time: v.ledge_time, monOn: v.mon_climb_on,
+    monFast: v.mon_climb_fast, monSlow: v.mon_climb_slow, detour: v.mon_detour, giveup: v.mon_giveup, tip: v.dj_tip });
+}
+const JUMP_PEAK = JUMP * JUMP / (2 * GRAV);   // how high one normal jump lifts the feet (1.28 blocks)
+const CLIMB_CATCH = 0.6;   // the hands catch an edge once the feet are this close below its top (a single jump misses a 2-block top by 0.72)
+const MON_REACH = 2;       // no monster climbs higher than 2 blocks, whatever the owner's hero settings
+// The upward speed of the second jump. from: where the feet were when the hero left the ground; y: the feet now.
+// Used any time before the top of the first jump, the feet reach CLIMB.height above `from` (2.5: a 2-block wall is cleared,
+// a 3-block wall is not). It always lifts at least as much as from the top of a normal jump (so after a Spring berries
+// jump, the second jump is the normal one: about 1.2 more blocks), and never more than a whole double jump from here.
+function djSpeed(y, from) {
+  const own = Math.max(0.3, CLIMB.height - JUMP_PEAK);
+  const rise = Math.min(CLIMB.height, Math.max(own, from + CLIMB.height - y));
+  return Math.sqrt(2 * GRAV * rise);
+}
+// The ledge ahead of a climber standing (or flying) with its feet at y in the cell of (x, z): the wall in the cell of
+// (fx, fz) must start at the feet and its top must be at most `reach` above `from`, with `room` open blocks on top (the
+// climber's height) and the climber's own column open up to there (so a pull-up never goes through a block, and never
+// works upward on the underside of a ceiling). isSolid(x, y, z) says whether a block cell is solid. The top's height, or null.
+function ledgeTop(isSolid, x, y, z, fx, fz, from, reach, room) {
+  const cx = Math.floor(x), cz = Math.floor(z), gx = Math.floor(fx), gz = Math.floor(fz), y0 = Math.floor(y + 0.01);
+  if (gx === cx && gz === cz) return null;
+  if (!isSolid(gx, y0, gz)) return null;   // nothing to climb at the feet
+  let ty = y0;
+  while (isSolid(gx, ty, gz)) { ty++; if (ty - from > reach + 0.05) return null; }   // a little give: a hero standing on the ground can be a hair below the block top
+  for (let k = 0; k < room; k++) if (isSolid(gx, ty + k, gz)) return null;   // room to stand on top
+  for (let yy = y0; yy < ty + room; yy++) if (isSolid(cx, yy, cz)) return null;   // open above the climber all the way up
+  return ty;
+}
+// Easy way first (SPEC-101): before a monster climbs a 2-block ledge, a short search (at most r blocks each way, a fixed
+// number of cells) for a way it can walk: over cells at its own height, one block up (a hop) or one block down, to a
+// cell at least as high as wantY. The way found nearest to the hero (tx, tz) wins; its cells are returned in order
+// ([x, y, z] where y is the walking level), or null. room: the monster's height in blocks.
+function monEasyWay(isSolid, x, y, z, tx, tz, wantY, r, room) {
+  const sx = Math.floor(x), sz = Math.floor(z), sy = Math.floor(y + 0.01);
+  if (!(r >= 1)) return null;
+  const stand = (cx, cy, cz) => { if (!isSolid(cx, cy - 1, cz)) return false; for (let k = 0; k < room; k++) if (isSolid(cx, cy + k, cz)) return false; return true; };
+  const key = (cx, cy, cz) => cx + ',' + cy + ',' + cz, from = new Map([[key(sx, sy, sz), null]]), q = [[sx, sy, sz]];
+  let best = null, bestD = Infinity;
+  for (let i = 0; i < q.length && q.length < 2000; i++) {
+    const [cx, cy, cz] = q[i];
+    if (cy >= wantY - 0.01 && (cx !== sx || cz !== sz)) { const d = Math.hypot(cx + 0.5 - tx, cz + 0.5 - tz); if (d < bestD) { bestD = d; best = [cx, cy, cz]; } continue; }
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, nz = cz + dz;
+      if (Math.abs(nx - sx) > r || Math.abs(nz - sz) > r) continue;
+      for (const ny of [cy, cy + 1, cy - 1]) {
+        if (from.has(key(nx, ny, nz)) || !stand(nx, ny, nz)) continue;
+        if (ny === cy + 1 && isSolid(cx, cy + room, cz)) continue;   // a hop needs head room where it starts
+        from.set(key(nx, ny, nz), [cx, cy, cz]); q.push([nx, ny, nz]);
+        break;
+      }
+    }
+  }
+  if (!best) return null;
+  const way = [];
+  for (let c = best; c && key(...c) !== key(sx, sy, sz); c = from.get(key(...c))) way.unshift(c);
+  return way;
+}
+// How long a monster takes to pull itself up a 2-block ledge: strong ones (power 3 and up) are quick, Goblins and Imps
+// scramble. A one-block step is a hop.
+const monClimbTime = (power, up) => up <= 1.05 ? 0.25 : power >= 3 ? CLIMB.monFast : CLIMB.monSlow;
+// ---- end of double jump and climbing rules ----
 // ---- Saving: the character and the world are kept on this device (no accounts, no personal data) ----
 const SAVE_KEY = 'kidsgame.save.v1';   // the old single save; moved into a slot on first start
 const SLOT_MAX = 100;                    // fail-safe limit on saved games on this device
@@ -6977,6 +7053,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.190', title: 'Double jump', items: [
+    'New: double jump! Jump again in the air to climb up 2 blocks. Watch out: monsters have learned to climb too.',
+    'Monsters follow you for a little while when you come close, and look for the easy way up. Climb 3 blocks high and you are safe. They still never hurt you.',
+    'In the dungeons, low walls, statues and the lava rooms are a little taller and longer, so every puzzle still has to be solved.'] },
   { v: '0.6.189', title: 'Winter Lights', items: [
     'Winter Lights is here! Find one hidden lantern every day and light it. Light 10 for a badge and a cosy scarf.',
     'From 18 December to 7 January, every year: snow on the castle roofs, lanterns on the walls, trading posts and sky harbours, and 10 gems for each lantern you light.'] },
@@ -9032,8 +9112,12 @@ function updateEnemies(dt) {
       enemies.splice(i, 1);
     }
   }
+  monLooked = false;
   for (const en of enemies) {
     if (en.mirror) continue;
+    const sx0 = en.x, sz0 = en.z;
+    const smart = CLIMB.monOn ? monSmart(en, dt) : 0;   // chasing and climbing (0.6.190, SPEC-101)
+    if (!smart) {
     en.timer -= dt;
     if (en.timer <= 0) {
       en.timer = 1.5 + Math.random() * 2.5;
@@ -9044,17 +9128,19 @@ function updateEnemies(dt) {
     }
     // 0.6.96 (SPEC-035): it turns smoothly to face the way it will walk, and walks once it faces it (within 15 degrees)
     enemyTurn(en, en.vx || en.vz ? Math.atan2(en.vx, en.vz) : null, dt);
-    const sx0 = en.x, sz0 = en.z;
     if (!en.turning) {
       const nx = en.x + en.vx * dt;
       if (!solidBox(nx, en.y, en.z, 0.3, 0.8) && groundBelow(nx, en.z, en.y)) en.x = nx; else en.timer = 0;
       const nz = en.z + en.vz * dt;
       if (!solidBox(en.x, en.y, nz, 0.3, 0.8) && groundBelow(en.x, nz, en.y)) en.z = nz; else en.timer = 0;
     }
+    }
     en.walked = Math.hypot(en.x - sx0, en.z - sz0) / Math.max(dt, 0.001);   // how fast it really moved (blocks a second)
-    en.vy = Math.max(en.vy - GRAV * dt, -30);
-    const ny = en.y + en.vy * dt;
-    if (!solidBox(en.x, ny, en.z, 0.3, 0.8)) en.y = ny; else en.vy = 0;
+    if (smart !== 2) {
+      en.vy = Math.max(en.vy - GRAV * dt, -30);
+      const ny = en.y + en.vy * dt;
+      if (!solidBox(en.x, ny, en.z, 0.3, 0.8)) en.y = ny; else en.vy = 0;
+    }
 
     const moving = (en.vx || en.vz) && !en.turning;
     en.group.position.set(en.x, en.y, en.z);
@@ -9074,6 +9160,118 @@ function updateEnemies(dt) {
   updateCorpses(dt);
 }
 
+// ---- Smart monsters (0.6.190, SPEC-101) ----
+// With the owner's mon_climb_on, a monster that sees a hero within 8 blocks walks after them (it never hurts anyone: it stops
+// a little way off). While it chases a hero who stands higher, it hops up one-block steps and pulls itself up a ledge of up
+// to 2 blocks, after looking a few blocks around for an easier way up first. A monster that cannot reach the hero for
+// mon_giveup seconds gives up and wanders back to where it started. Only blocks count: monsters never climb airships or the
+// Lanternmast, and never near a humstone or a trading post's Keeper's chest. In a shared world only the leading device runs it.
+const MON_CHASE_R = 8, MON_CHASE_UP = 5, MON_CHASE_SPEED = 1.7, MON_STOP = 1.6, MON_WALK = 1.0;
+let monLooked = false;   // an easy-way look was made this frame
+const monClimbLocks = new Map();   // the top of an edge being climbed ('x,y,z') -> the monster on it: one at a time
+const monSolid = (x, y, z) => solid(get(x, y, z));
+const monHeight = en => { const k = ENEMY_KINDS[en.kind]; return (k.file ? k.height : k.beast ? 0.95 : 1.45) * k.scale; };
+const monRoom = en => Math.max(1, Math.ceil(monHeight(en) - 0.05));
+const monHW = en => 0.3 * Math.max(1, ENEMY_KINDS[en.kind].scale);
+function monNoClimb(x, z) {
+  for (const o of humObjs.values()) if (Math.hypot(o.x - x, o.z - z) < 3) return true;
+  for (const o of postObjs.values()) if (Math.hypot(o.x - x, o.z - z) < 5) return true;
+  return false;
+}
+// The hero a monster chases: the nearest within reach (this child's hero, and in a shared world the others too). A child
+// at a stall or with a card open is left alone.
+function monTarget(en) {
+  let best = null, bd = MON_CHASE_R;
+  const try1 = (x, y, z) => { const d = Math.hypot(x - en.x, z - en.z); if (d < bd && Math.abs(y - en.y) <= MON_CHASE_UP) { bd = d; best = { x, y, z, d }; } };
+  if (!anyPanelOpen() && !skyRide && !heroLedge) try1(px, py, pz);
+  for (const o of others.values()) if (!o.hidden && !o.air && Number.isFinite(o.y)) try1(o.x, o.y, o.z);
+  return best;
+}
+function monTurn(en, wx, wz, dt) {
+  const off = angDiff(Math.atan2(wx, wz), en.group.rotation.y), step = Math.sign(off) * Math.min(Math.abs(off), 7 * dt);
+  en.group.rotation.y += step;
+}
+// One step toward (gx, gz) at speed sp. Returns true when the way was blocked.
+function monWalkTo(en, gx, gz, sp, dt) {
+  const dx = gx - en.x, dz = gz - en.z, L = Math.hypot(dx, dz);
+  if (L < 0.05) { en.vx = en.vz = 0; return false; }
+  en.vx = dx / L * sp; en.vz = dz / L * sp; en.turning = false;
+  monTurn(en, dx, dz, dt);
+  let hit = false;
+  const nx = en.x + en.vx * dt;
+  if (!solidBox(nx, en.y, en.z, 0.3, 0.8) && groundBelow(nx, en.z, en.y)) en.x = nx; else hit = true;
+  const nz = en.z + en.vz * dt;
+  if (!solidBox(en.x, en.y, nz, 0.3, 0.8) && groundBelow(en.x, nz, en.y)) en.z = nz; else hit = true;
+  return hit;
+}
+// Starts a climb onto the ledge ahead (toward ux, uz). 'wait' when another monster is on that edge.
+function monClimbStart(en, ux, uz, wantUp) {
+  const k = ENEMY_KINDS[en.kind], fx = en.x + ux * 0.7, fz = en.z + uz * 0.7, room = monRoom(en);
+  const top = ledgeTop(monSolid, en.x, en.y, en.z, fx, fz, en.y, MON_REACH, room);
+  if (top === null || top <= en.y + 0.3 || (top - en.y > 1.05 && !wantUp)) return null;
+  const tx = Math.floor(fx) + 0.5, tz = Math.floor(fz) + 0.5;
+  if (monNoClimb(tx, tz) || solidBox(tx, top + 0.01, tz, monHW(en), monHeight(en)) || !groundBelow(tx, tz, top + 0.01)) return null;
+  const key = Math.floor(fx) + ',' + top + ',' + Math.floor(fz), on = monClimbLocks.get(key);
+  if (on && on !== en && on.climb && enemies.includes(on)) return 'wait';
+  monClimbLocks.set(key, en);
+  const up = top - en.y;
+  en.climb = { t: 0, dur: monClimbTime(k.power, up), x0: en.x, y0: en.y, z0: en.z, tx, ty: top + 0.01, tz, key };
+  en.vy = 0; en.path = null;
+  if (up > 1.05) climbLog('monster_climb');
+  return 'climb';
+}
+function monClimbTick(en, dt) {
+  const C = en.climb;
+  C.t += dt;
+  const s = Math.min(1, C.t / Math.max(0.05, C.dur)), up = Math.min(1, s / 0.7), on = Math.max(0, (s - 0.7) / 0.3);
+  en.y = C.y0 + (C.ty - C.y0) * up;
+  en.x = C.x0 + (C.tx - C.x0) * on; en.z = C.z0 + (C.tz - C.z0) * on;
+  en.vx = (C.tx - C.x0) || 0.001; en.vz = (C.tz - C.z0); en.turning = false;
+  if (s >= 1) { if (monClimbLocks.get(C.key) === en) monClimbLocks.delete(C.key); en.climb = null; en.vy = 0; en.stuckT = 0; }
+}
+// Every frame for each monster this device moves. 0: it wanders as before; 1: it chased or walked home (moved here);
+// 2: it is climbing (moved here, no falling).
+function monSmart(en, dt) {
+  if (en.climb) { monClimbTick(en, dt); return 2; }
+  if (en.waitT > 0) { en.waitT -= dt; en.vx = en.vz = 0; return 1; }
+  if (en.giveUp > 0) {   // given up: back to where it started, then wandering again
+    en.giveUp -= dt;
+    const blocked = en.home ? monWalkTo(en, en.home[0], en.home[1], MON_WALK, dt) : true;
+    if (blocked || en.giveUp <= 0 || !en.home || Math.hypot(en.home[0] - en.x, en.home[1] - en.z) < 0.6) { en.giveUp = 0; en.home = null; en.timer = 0; en.calmT = 20; }
+    return 1;
+  }
+  if (en.calmT > 0) { en.calmT -= dt; return 0; }
+  const t = monTarget(en);
+  if (!t) { en.stuckT = 0; en.path = null; en.home = null; return 0; }
+  if (!en.home) en.home = [en.x, en.z];
+  const above = t.y - en.y, near = t.d < MON_STOP + monHW(en) && Math.abs(above) < 1.2;
+  en.stuckT = near || above <= 0.9 ? 0 : (en.stuckT || 0) + dt;
+  if (en.stuckT > CLIMB.giveup) { en.giveUp = 30; en.stuckT = 0; en.path = null; climbLog('monster_gave_up'); return 1; }
+  if (near) { en.vx = en.vz = 0; monTurn(en, t.x - en.x, t.z - en.z, dt); return 1; }
+  // the way: the easy way found, else straight at the hero
+  if (en.path && en.path.length) {
+    const c = en.path[0];
+    if (Math.hypot(c[0] + 0.5 - en.x, c[2] + 0.5 - en.z) < 0.3 && Math.abs(c[1] - en.y) < 0.6) en.path.shift();
+  }
+  const way = en.path && en.path.length ? [en.path[0][0] + 0.5, en.path[0][2] + 0.5] : [t.x, t.z];
+  const blocked = monWalkTo(en, way[0], way[1], MON_CHASE_SPEED, dt);
+  if (!blocked || above <= 0.5) return 1;   // climbing only toward a hero who stands higher
+  const L = Math.hypot(way[0] - en.x, way[1] - en.z) || 1, ux = (way[0] - en.x) / L, uz = (way[1] - en.z) / L;
+  const top = ledgeTop(monSolid, en.x, en.y, en.z, en.x + ux * 0.7, en.z + uz * 0.7, en.y, MON_REACH, monRoom(en));
+  if (top !== null && top - en.y > 1.05 && !en.path) {   // a 2-block ledge: look for an easier way first, at most once a second
+    if (!(en.lookT > 0) && !monLooked) {   // one monster looks a frame (builder question 5): the others wait their turn
+      en.lookT = 1; monLooked = true;
+      const w = monEasyWay(monSolid, en.x, en.y, en.z, t.x, t.z, top, CLIMB.detour, monRoom(en));
+      if (w && w.length) { en.path = w; return 1; }
+    } else if (!(en.lookT > 0)) return 1;   // another monster looked this frame: this one looks next frame before climbing
+  }
+  if (en.lookT > 0) en.lookT -= dt;
+  const r = monClimbStart(en, ux, uz, true);
+  if (r === 'wait') { en.waitT = 0.6; en.vx = en.vz = 0; }
+  else if (!r && en.path) en.path = null;   // the found way does not go on: straight at the hero again
+  return 1;
+}
+// ---- end of smart monsters ----
 // Defeated enemies lie on the ground for CORPSE_TIME seconds, then sink into the ground
 const CORPSE_TIME = 300; // 5 minutes
 const CORPSE_SINK = 3;   // seconds to sink out of sight
@@ -11989,6 +12187,67 @@ let wasInWater = null;   // whether the character was in water on the last frame
 // The extra jump: once in the air, shortly after leaving the water, one more jump (a smaller one, 1.5 jumps in all)
 let airJumpLeft = 1;
 const AIR_JUMP = JUMP * 0.75;
+// ---- Double jump and climbing in the world (0.6.190, SPEC-101) ----
+// The second jump and the pull-up onto a ledge of up to 2 blocks (the rules are in "Double jump and climbing: the rules").
+let jumpFrom = 0, jumped = false;   // where the feet were when the hero last left the ground; whether that was a jump (or the water)
+var heroLedge = null;               // the pull-up under way: { t, dur, x0, y0, z0, tx, ty, tz }
+var hero3Dj = 0, hero3Up = 0;       // the 3D hero's moves to start on the next frame: the second jump's tuck, the pull-up
+let climbMv = null, climbMvN = 0, climbMvT = 0;   // the last move, sent to friends in presence for a moment ([n, 'dj' or 'up'])
+const climbLogged = {};
+// One gameplay record of each kind every 5 minutes at most: game words only (double_jump, pull_up, tip, monster_climb, monster_gave_up)
+function climbLog(what) { const now = Date.now(); if (climbLogged[what] && now - climbLogged[what] < 300000) return; climbLogged[what] = now; logEvent('climb', what); }
+// No second jump while swimming or treading water, with the umbrella or glider open, or with a card or panel open
+const djAllowed = inWater => CLIMB.air > 0 && !inWater && !skyFloat && !anyPanelOpen() && (jumped || wetT > 0);
+function climbSend(kind) { climbMv = [climbMvN = (climbMvN + 1) % 100, kind]; climbMvT = 1.2; }
+// A small white puff of air under the feet
+function djPuff(x, y, z) {
+  for (let i = 0; i < 9; i++) {
+    const a = i * Math.PI * 2 / 9 + Math.random() * 0.4, sp = 1.2 + Math.random() * 0.6;
+    fxAdd({ kind: 'dust', x: x + Math.cos(a) * 0.2, y: y - 0.05, z: z + Math.sin(a) * 0.2, vx: Math.cos(a) * sp, vy: -0.4 + Math.random() * 0.3, vz: Math.sin(a) * sp, g: 0, drag: 4, life: 0.4 + Math.random() * 0.2, size: 0.16, col: 0xffffff, spin: 0 });
+  }
+}
+function heroDoubleJump() {
+  djPuff(px, py, pz); hero3Dj = 1; climbSend('dj'); climbLog('double_jump');
+}
+const heroSolid = (x, y, z) => solid(get(x, y, z)) || (!dunP && skyBodies.length > 0 && skyBodyPoint(x + 0.5, y + 0.5, z + 0.5));
+// In a jump, moving toward a wall whose top is at most ledge_reach above the ground the hero jumped from: the hands catch the
+// edge by themselves once the feet come within CLIMB_CATCH of the top. With no room on top the hero simply drops back down.
+// On the ground, walking into a 2-block wall shows the first-time tip once for this hero.
+function heroLedgeCheck(wx, wz, inWater, blocked) {
+  if (!CLIMB.on || inWater || skyFloat || heroLedge) return;
+  const L = Math.hypot(wx, wz);
+  if (L < 0.2) return;
+  const ux = wx / L, uz = wz / L, fx = px + ux * (HW + 0.3), fz = pz + uz * (HW + 0.3);
+  if (onGround) {
+    if (!blocked || !CLIMB.tip || !profile || profile.djTip || anyPanelOpen()) return;
+    const top = ledgeTop(heroSolid, px, py, pz, fx, fz, py, 2, 2);
+    if (top === null || top - py < 1.5) return;
+    profile.djTip = 1;
+    say(isTouch ? 'Two blocks high? Tap JUMP twice to climb up!' : 'Two blocks high? Press Space twice to climb up!', 6000);
+    climbLog('tip'); saveGame();
+    return;
+  }
+  if (!jumped || anyPanelOpen()) return;
+  const top = ledgeTop(heroSolid, px, py, pz, fx, fz, jumpFrom, CLIMB.reach, 2);
+  if (top === null || top <= py + 0.02 || top - py > CLIMB_CATCH) return;
+  const tx = Math.floor(fx) + 0.5, tz = Math.floor(fz) + 0.5;
+  if (hits(tx, top + 0.001, tz) || hits(px, top + 0.001, pz)) return;   // no room: the hero drops back down
+  heroLedge = { t: 0, dur: CLIMB.time, x0: px, y0: py, z0: pz, tx, ty: top + 0.001, tz };
+  vy = 0; hero3Up = 1; climbSend('up'); climbLog('pull_up');
+}
+// The pull-up: up the wall first (seven tenths of the time), then onto the top
+function heroLedgeTick(dt) {
+  const L = heroLedge;
+  L.t += dt;
+  const s = Math.min(1, L.t / Math.max(0.05, L.dur)), up = Math.min(1, s / 0.7), on = Math.max(0, (s - 0.7) / 0.3);
+  const e = v => v * v * (3 - 2 * v);
+  py = L.y0 + (L.ty - L.y0) * e(up);
+  px = L.x0 + (L.tx - L.x0) * e(on);
+  pz = L.z0 + (L.tz - L.z0) * e(on);
+  vx = vz = vy = 0; onGround = false; fallTop = py;
+  if (s >= 1) { heroLedge = null; airJumpLeft = CLIMB.air; }
+}
+// ---- end of double jump and climbing in the world ----
 const LAND_SQUASH_SPEED = 2;   // blocks a second: slower touches than this are just standing, not landing
 
 // Easing by elapsed time. The old code moved a fixed share each frame (camera 12%, head 15%, other players 25%),
@@ -12182,15 +12441,21 @@ function update(dt) {
 
   // A wall or a shore stops the character walking. Recorded so that jump can climb it from the water.
   let blocked = false;
+  if (heroLedge) heroLedgeTick(dt);   // pulling up onto a ledge (0.6.190, SPEC-101): the move carries the hero, nothing else moves it
+  else {
   const nx = px + vx * dt;
   if (!hits(nx, py, pz)) px = nx; else if (skyStepUp(nx, pz)) px = nx; else blocked = true;   // half-block steps of airship stairs and mast ramps (0.6.145)
   const nz = pz + vz * dt;
   if (!hits(px, py, nz)) pz = nz; else if (skyStepUp(px, nz)) pz = nz; else blocked = true;
 
   const jd = k('Space') || touch.J || !!(goWay && blocked && onGround);   // walking to a tapped spot hops up a one-block step (0.6.185)
-  if (onGround || inWater) airJumpLeft = 1;   // the extra jump comes back when you land or are in water
-  if (jd && !jumpHeld && onGround) { vy = JUMP * (puOn('jump') ? PU_JUMP : 1); onGround = false; squash = 1; sfx('jump'); }   // Spring berries (SPEC-050 F)
-  else if (jd && !jumpHeld && !onGround && airJumpLeft > 0 && wetT > 0) { vy = AIR_JUMP; airJumpLeft = 0; squash = 1; sfx('jump'); }   // the extra jump, just after leaving the water
+  if (onGround || inWater) { airJumpLeft = CLIMB.on ? CLIMB.air : 1; jumpFrom = py; jumped = inWater; }   // the extra jump comes back when you land or are in water
+  if (jd && !jumpHeld && onGround) { vy = JUMP * (puOn('jump') ? PU_JUMP : 1); onGround = false; squash = 1; sfx('jump'); jumped = true; jumpFrom = py; }   // Spring berries (SPEC-050 F)
+  else if (jd && !jumpHeld && !onGround && airJumpLeft > 0 && (CLIMB.on ? djAllowed(inWater) : wetT > 0)) {
+    if (CLIMB.on) { vy = djSpeed(py, jumpFrom); heroDoubleJump(); }   // the double jump (0.6.190, SPEC-101): Spring berries boost the first jump only
+    else vy = AIR_JUMP;   // the old extra jump, just after leaving the water (the owner's switch off)
+    airJumpLeft--; squash = 1; sfx('jump');
+  }
   jumpHeld = jd;
   // Climbing out: pressed against a shore next to water, holding jump lifts the character over the edge
   const climbing = jd && blocked && (wetT > 0 || waterNear(px, py, pz));
@@ -12217,6 +12482,8 @@ function update(dt) {
       else if (rest < py && !hits(px, rest, pz)) py = rest;
     }
     vy = 0;
+  }
+  heroLedgeCheck(wx, wz, inWater, blocked);   // catching the edge of a ledge in a jump, and the first-time tip (0.6.190, SPEC-101)
   }
 
   if (!dunP) {   // below in the Underhum (0.6.163) the world's things wait
@@ -16201,7 +16468,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.189';
+const VERSION = '0.6.190';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16672,6 +16939,9 @@ const MARKET_SETTINGS = [
   ['fd_arrow', 'firstdive', 1, 0, 1],
   ['fd_hint', 'firstdive', 60, 10, 1800],
   ['fd_badge', 'firstdive', 1, 0, 1],
+  // 0.6.190 (SPEC-101): the Jumping and climbing card (owner only). Not economy numbers: no marker on the economy chart
+  ['dj_on', 'jump', 1, 0, 1], ['dj_height', 'jump', 2.5, 1.3, 4, true], ['dj_air_jumps', 'jump', 1, 0, 3], ['ledge_reach', 'jump', 2, 1, 3, true], ['ledge_time', 'jump', 0.5, 0.2, 2, true],
+  ['mon_climb_on', 'jump', 1, 0, 1], ['mon_climb_fast', 'jump', 0.5, 0.2, 3, true], ['mon_climb_slow', 'jump', 1, 0.2, 5, true], ['mon_detour', 'jump', 6, 0, 12], ['mon_giveup', 'jump', 10, 3, 60], ['dj_tip', 'jump', 1, 0, 1],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -16726,6 +16996,7 @@ function applyMarket(v) {
     fresh: v.gate_money_fresh, budgetMax: v.gate_budget_max, emailMin: v.gate_email_min, emailHour: v.gate_email_hour });   // 0.6.156 (SPEC-079)
   HELP.msgsDay = v.help_msgs_day; HELP.replyDays = v.help_reply_days;   // 0.6.157 (SPEC-081)
   setDunSettings(v);   // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards
+  setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -18918,7 +19189,7 @@ function myMeta() {
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
   const at = DG && DG.team ? [px, py, pz] : dunSavePos() || [px, py, pz];   // below in the Underhum (0.6.163): friends see the hero at the humstone; in a team run, where they are below (SPEC-088)
-  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined, dt: dunTeamMeta() };
+  return { name: playerName, nk: profile && profile.own ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined, dt: dunTeamMeta(), mv: climbMv || undefined };
 }
 function onPresence() {
   if (!channel) return;
@@ -18937,7 +19208,8 @@ function onPresence() {
     let o = others.get(key);
     if (!o) { o = makeOther(key, m); others.set(key, o); }
     Object.assign(o, { m, name: shownName(m.name, m.nk), x: m.x, y: m.y, z: m.z, yaw: m.yaw, n: m.n, tk: typeof m.tk === 'string' ? m.tk : null,
-      air: Array.isArray(m.air) && m.air.length === 4 && m.air.every(Number.isFinite) ? m.air : null });   // aboard an airship: drawn where they are on it (0.6.140; across, up, along since 0.6.145)
+      air: Array.isArray(m.air) && m.air.length === 4 && m.air.every(Number.isFinite) ? m.air : null,
+      mv: Array.isArray(m.mv) && m.mv.length === 2 && Number.isInteger(m.mv[0]) && (m.mv[1] === 'dj' || m.mv[1] === 'up') ? m.mv : o.mv });   // a second jump or pull-up (0.6.190, SPEC-101)   // aboard an airship: drawn where they are on it (0.6.140; across, up, along since 0.6.145)
     // a friend's typed name a grown-up approved (0.6.125): asked from the server by its key; the tag changes once it is known
     if (typeof m.nk === 'string' && !ownNameCache.has(m.nk)) ownNamesFetch([m.nk]);
     if (o.name !== o.shown) { const old = o.g.getObjectByName('nameTag'); if (old) o.g.remove(old); const t = nameTag(o.name); t.name = 'nameTag'; o.g.add(t); o.shown = o.name; }
@@ -21126,7 +21398,7 @@ function dunGet(x, y, z) {
   if (c === DC.PLAT) { const i = dunPlatAt(lx, lz); return i >= 0 && !dunPlat[i] ? T.AIR : T.SANDST; }
   return T.STONE;
 }
-function dunPlatAt(lx, lz) { const rm = dunP && dunP.rooms.find(r => r.kind === 'lava' && lz >= r.lavaFrom && lz <= r.lavaTo); return rm && lx === 6 ? lz - rm.lavaFrom - 1 : -1; }
+function dunPlatAt(lx, lz) { const rm = dunP && dunP.rooms.find(r => r.kind === 'lava' && lz >= r.lavaFrom && lz <= r.lavaTo), i = rm ? lz - rm.lavaFrom - DUN_LAVA_GAP : -1; return rm && lx === 6 && i >= 0 && i < rm.p.n ? i : -1; }
 const dunSetCell = (lx, ly, lz, v) => { if (dunCells && lx >= 0 && lx < DUN_WS && ly >= 0 && ly < DUN_HY && lz >= 0 && lz < dunP.DZ) dunCells[(lz * DUN_HY + ly) * DUN_WS + lx] = v; };
 // ---- Humstones in the world ----
 const humObjs = new Map();   // humstone number -> { hum: true, i, d, x, y, z, group }
@@ -21981,7 +22253,7 @@ function dunBuildProps() {
 }
 const dunWrap = (s, n) => { const out = []; let line = ''; for (const w of String(s).split(' ')) { if ((line + ' ' + w).trim().length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; };
 const dunRuneChar = s => ({ circle: '●', triangle: '▲', square: '■', star: '★' }[s] || '?');
-function dunStatue() { const b = shapeBin().at(0, 0, 0, 0); b.box(0.9, 0.3, 0.9, 0xb8862b, 0, 0.15, 0); b.cyl(0.32, 1.1, 0xf2d27a, 0, 0.85, 0); b.ball(0.32, 0xf2d27a, 0, 1.6, 0); const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); return g; }   // golden, so it never looks like a grey pillar (0.6.171)
+function dunStatue() { const b = shapeBin().at(0, 0, 0, 0); b.box(0.9, 0.3, 0.9, 0xb8862b, 0, 0.15, 0); b.cyl(0.32, 2.05, 0xf2d27a, 0, 1.32, 0); b.ball(0.32, 0xf2d27a, 0, 2.6, 0);   /* 3 blocks high since 0.6.190, like its cells */ const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); return g; }   // golden, so it never looks like a grey pillar (0.6.171)
 // Riddle things, drawn from a few shapes each
 function dunThing(w) {
   const b = shapeBin().at(0, 0, 0, 0), C = { key: 0xd9b45a, bell: 0xd9b45a, lamp: 0xffd76a, crown: 0xf2c230, boat: 0x8a5a2b, fish: 0x3fb8e0, star: 0xf2c230, moon: 0xf6f0c8, cup: 0xd63a2f, hat: 0x3b3f46, book: 0x3b6fd8, drum: 0xd63a2f, sock: 0x8e5bd6, cake: 0xf3c6d8, egg: 0xf6f0e0, kite: 0x3aa83a }[w] || 0xaaaaaa;
@@ -22059,8 +22331,8 @@ function dunStatueMark(rm, h) {
 }
 function dunStatueCells(rm, a, b) {
   if (dunMarkG && dunMarkG.userData.rm === rm) { dunMarkG.parent && dunMarkG.parent.remove(dunMarkG); dunMarkG = null; }
-  for (const x of a.boxes) { dunSetCell(rm.ox + x[0], DUN_FL, rm.oz + x[1], DC.AIR); dunSetCell(rm.ox + x[0], DUN_FL + 1, rm.oz + x[1], DC.AIR); }
-  for (const x of b.boxes) { dunSetCell(rm.ox + x[0], DUN_FL, rm.oz + x[1], DC.STATUE); dunSetCell(rm.ox + x[0], DUN_FL + 1, rm.oz + x[1], DC.STATUE); }
+  for (const x of a.boxes) for (let y = DUN_FL; y < DUN_FL + DUN_LOW_WALL; y++) dunSetCell(rm.ox + x[0], y, rm.oz + x[1], DC.AIR);
+  for (const x of b.boxes) for (let y = DUN_FL; y < DUN_FL + DUN_LOW_WALL; y++) dunSetCell(rm.ox + x[0], y, rm.oz + x[1], DC.STATUE);   // 3 high (0.6.190)
 }
 function dunToRoomStart(rm) { px = DUN_X0 + 6.5; pz = DUN_Z0 + rm.z0 + 0.5; py = dunWY(0.01); vx = vz = vy = 0; }
 function dunUndo(rm) { if (!rm || rm.solved || !rm.hist.length) return; const b = rm.st; rm.st = rm.hist.pop(); if (rm.kind === 'statues') dunStatueCells(rm, b, rm.st); dunDrawRoom(rm); sfx('tap'); }
@@ -23507,6 +23779,12 @@ function hero3Set(st, k, fade = 0.18, again = false) {
 }
 // A move played once (sword, cast, a hit...); the moves under it come back after it
 function hero3Once(group, k) { const st = hero3Ready(group); if (st && st.acts[k]) hero3Set(st, k, 0.08, true); }
+// The second jump (Jump_Full_Short started again from its middle, with a short tuck) or the pull-up (SPEC-101)
+function hero3Climb(st, k) {
+  if (!st.acts || !st.acts[k]) return;
+  hero3Set(st, k, 0.08, true);
+  if (k === 'jump') { const a = st.acts.jump; a.time = a.getClip().duration * 0.5; st.onceT = a.getClip().duration * 0.5 / a.timeScale; if (st.root && st.root.parent !== hero3EyesHolder) st.tuck = 0.3; }
+}
 // The deep-water rule: a hero swims only where the water is at least 2 blocks deep
 function waterDepthAt(x, y, z) {
   const fx = Math.floor(x), fz = Math.floor(z);
@@ -23524,6 +23802,7 @@ function hero3Base(speed, air, swim) {
   return speed > 4.2 ? 'run' : speed > 0.3 ? 'walk' : 'idle';
 }
 function hero3Step(st, base, speed, dt) {
+  if (st.tuck > 0) { st.tuck = Math.max(0, st.tuck - dt); if (st.root) st.root.rotation.x = Math.sin(st.tuck / 0.3 * Math.PI) * 0.35; }   // the second jump's forward tuck (SPEC-101)
   if (st.onceT > 0) st.onceT -= dt;
   else hero3Set(st, base);   // a jump plays once and holds its end until the hero lands
   const a = st.acts[st.now];
@@ -23560,10 +23839,14 @@ function hero3Tick(dt, inWater) {
   const speed = Math.hypot(vx, vz), swim = inWater && waterDepthAt(px, py, pz) >= 2;
   let base = hero3Base(speed, !onGround && !swim, swim);
   if ((digging || (chopping && chopping.s >= CHOP_HOLD)) && !swim) base = 'dig';
+  const climbOnce = hero3Up ? 'use' : hero3Dj ? 'jump' : '';   // the pull-up (Interact, until the PM's climb clip comes) or the second jump (SPEC-101)
+  hero3Up = hero3Dj = 0;
+  if (climbMvT > 0 && (climbMvT -= dt) <= 0) climbMv = null;
   for (const st of [me, eyes]) {
     if (!st || !st.ready) continue;
     hero3Hold(st, hold, d && d.color);
     if (once && st.acts[once]) hero3Set(st, once, 0.08, true);
+    if (climbOnce) hero3Climb(st, climbOnce);
     hero3Step(st, base, speed, dt);
   }
   hero3LodT -= dt;
@@ -23580,6 +23863,7 @@ function hero3Tick(dt, inWater) {
     o.lastP = { x: p.x, y: p.y, z: p.z };
     o.spd = (o.spd || 0) + (sp - (o.spd || 0)) * Math.min(1, dt * 6);
     const swim = waterDepthAt(p.x, p.y, p.z) >= 2;
+    if (o.mv && o.mv[0] !== o.mvSeen) { const first = o.mvSeen === undefined; o.mvSeen = o.mv[0]; if (!first) { hero3Climb(st, o.mv[1] === 'up' ? 'use' : 'jump'); if (o.mv[1] === 'dj') djPuff(p.x, p.y, p.z); } }   // a friend's second jump or pull-up (SPEC-101)
     hero3Step(st, hero3Base(o.spd, false, swim), o.spd, dt);
   }
 }
@@ -24845,6 +25129,12 @@ window.gameTest = {
   get viewMode() { return viewMode; }, setView, get pitch() { return camPitch; }, setPitch: p => { camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, p)); }, PITCH_MAX,
   get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear,
   setPos: (x, y, z) => { px = x; py = y; pz = z; vx = vy = vz = 0; },
+  // 0.6.190 (SPEC-101): double jump and climbing. set: the owner's numbers (the rest at their starting values); block: a stone
+  // or air block; state: the hero's climbing state; mons: the monsters' chase and climb
+  climb: { set: v => setClimbSettings({ ...marketValues([]), ...v }), get settings() { return { ...CLIMB }; }, block: (x, y, z, air) => setBlock(x, y, z, air ? T.AIR : T.STONE),
+    state: () => ({ px, py, pz, vy, onGround, ledge: heroLedge && { ...heroLedge }, airJumpLeft, jumped, jumpFrom, tip: !!(profile && profile.djTip), mv: climbMv && [...climbMv] }),
+    mons: () => enemies.map(e => ({ kind: e.kind, x: e.x, y: e.y, z: e.z, climb: e.climb ? { dur: e.climb.dur, ty: e.climb.ty } : null, giveUp: e.giveUp || 0, stuck: e.stuckT || 0, path: !!e.path })),
+    monAt: (kind, x, y, z) => { const en = spawnEnemy(kind); if (!en) return false; Object.assign(en, { x, y, z, timer: 99 }); en.group.position.set(x, y, z); return true; } },
   // Badges (0.6.133, SPEC-070)
   badges: { check: () => { badgeT = 0; badgeCheck(0); }, state: () => JSON.parse(JSON.stringify(badgeState)), load: b => badgeLoad(b), set: v => setBadgeSettings({ ...marketValues([]), ...v }),
     sets: () => BADGE_SETS.map(st => ({ id: st.id, level: badgeLevel(st), open: !!st.open(), levels: st.counter ? null : st.levels().slice() })), ledger: () => gemLog.slice(-12).map(gemWords), keys: () => gemKeys.filter(k => k.startsWith('badge:')),

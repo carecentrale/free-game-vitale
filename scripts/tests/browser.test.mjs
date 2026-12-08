@@ -6650,6 +6650,109 @@ test('SPEC-087 more kinds (0.6.187): every new kind is drawn, tapped through to 
     }
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [phoneGame()] }));
+
+// ---- SPEC-101 (0.6.190): double jump to climb up 2 blocks ----
+// A small stone arena is built next to the hero (a wall 2 or 3 blocks high, 2 blocks ahead in +x), and the game's own frames
+// are played (stepFrames), so the checks do not depend on how fast the test machine draws.
+test('SPEC-101: two taps of jump pull the hero up a 2-block wall; one tap or a 3-block wall does not; a third tap does nothing; the tip shows once', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, C = G.climb, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      const s0 = C.state(), x0 = Math.floor(s0.px), z0 = Math.floor(s0.pz), y0 = Math.floor(s0.py + 0.01);
+      const arena = h => {
+        for (let x = x0 - 2; x <= x0 + 6; x++) for (let z = z0 - 3; z <= z0 + 3; z++) { C.block(x, y0 - 1, z, false); for (let y = y0; y < y0 + 8; y++) C.block(x, y, z, !(x >= x0 + 2 && y < y0 + h)); }
+        G.setPos(x0 + 0.5, y0 + 0.001, z0 + 0.5); G.setYaw(0); G.stepFrames(Array(10).fill(1 / 60));
+      };
+      const play = (taps, frames = 90) => {   // hold right (+x); taps: frame numbers at which jump is tapped for one frame
+        let ledge = false, mv = null; key('keydown', 'KeyD');
+        for (let f = 0; f < frames; f++) {
+          if (taps.includes(f)) key('keydown', 'Space');
+          G.stepFrames([1 / 60]);
+          if (taps.includes(f)) key('keyup', 'Space');
+          const s = C.state(); if (s.ledge) ledge = true; if (s.mv) mv = s.mv[1];
+        }
+        key('keyup', 'KeyD'); const s = C.state();
+        return { up: Math.round((s.py - y0) * 100) / 100, past: s.px > x0 + 2, ledge, mv };
+      };
+      const out = { y0 };
+      arena(2);
+      out.tipBefore = C.state().tip;
+      out.walkIn = play([], 40);   // walking into the wall on the ground: the tip
+      out.msg = G.msg; out.tipAfter = C.state().tip;
+      arena(2); out.one = play([2]);
+      arena(2); out.two = play([2, 14]);
+      arena(3); out.three = play([2, 14]);
+      // a third tap in the air does nothing new
+      arena(0);
+      key('keydown', 'Space'); G.stepFrames([1 / 60]); key('keyup', 'Space'); G.stepFrames(Array(10).fill(1 / 60));
+      key('keydown', 'Space'); G.stepFrames([1 / 60]); key('keyup', 'Space'); const after2 = C.state(); G.stepFrames(Array(4).fill(1 / 60));
+      const v4 = C.state().vy; key('keydown', 'Space'); G.stepFrames([1 / 60]); key('keyup', 'Space');
+      out.third = { left: after2.airJumpLeft, slowed: C.state().vy < v4 };
+      // the owner's switch off: no double jump, no pull-up
+      C.set({ dj_on: 0 }); arena(2); out.off = play([2, 14]); C.set({});
+      return out;
+    });
+    assert.equal(r.tipBefore, false, 'the tip has not been seen');
+    assert.ok(Math.abs(r.walkIn.up) < 0.05, 'walking into the wall leaves the hero on the ground: ' + JSON.stringify(r.walkIn));
+    assert.match(r.msg, /^Two blocks high\? (Press Space|Tap JUMP) twice to climb up!$/);
+    assert.equal(r.tipAfter, true, 'kept with the hero, so it shows once');
+    assert.ok(!r.one.past && r.one.up < 1, 'one tap does not climb 2 blocks: ' + JSON.stringify(r.one));
+    assert.ok(r.two.ledge && r.two.past && Math.abs(r.two.up - 2) < 0.05 && r.two.mv === 'up', 'two taps pull up onto the 2-block wall: ' + JSON.stringify(r.two));
+    assert.ok(!r.three.past && !r.three.ledge, 'a 3-block wall is not climbed: ' + JSON.stringify(r.three));
+    assert.ok(r.third.left === 0 && r.third.slowed, 'a third tap does nothing: ' + JSON.stringify(r.third));
+    assert.ok(!r.off.past && !r.off.ledge, 'switched off by the owner: ' + JSON.stringify(r.off));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
+test('SPEC-101: a Spear Imp chasing the hero pulls up a 2-block ledge in about half a second, a Goblin in about a second; a monster under a 3-block pillar gives up', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, C = G.climb;
+      const s0 = C.state(), x0 = Math.floor(s0.px), z0 = Math.floor(s0.pz), y0 = Math.floor(s0.py + 0.01);
+      C.set({ mon_detour: 0, mon_giveup: 3 });   // no easy way in the made-up arena (the search is checked in double-jump.test.mjs)
+      const arena = h => {
+        G.clearEnemies();
+        for (let x = x0 - 4; x <= x0 + 6; x++) for (let z = z0 - 3; z <= z0 + 3; z++) { C.block(x, y0 - 1, z, false); for (let y = y0; y < y0 + 8; y++) C.block(x, y, z, !(x >= x0 + 2 && y < y0 + h)); }
+        G.setPos(x0 + 3.5, y0 + h + 0.001, z0 + 0.5); G.stepFrames(Array(5).fill(1 / 60));
+      };
+      const watch = (kind, h, frames) => {
+        arena(h); C.monAt(kind, x0 - 2.5, y0 + 0.01, z0 + 0.5);
+        let climb = null, top = -9, gaveUp = false;
+        for (let f = 0; f < frames; f++) { G.stepFrames([1 / 30]); const m = C.mons().find(e => e.kind === kind); if (!m) break; if (m.climb && !climb) climb = m.climb; top = Math.max(top, m.y - y0); if (m.giveUp > 0) gaveUp = true; }
+        return { climb, top: Math.round(top * 100) / 100, gaveUp };
+      };
+      return { spear: watch('spear', 2, 150), goblin: watch('goblin', 2, 150), pillar: watch('goblin', 3, 200) };
+    });
+    assert.ok(r.spear.climb && r.spear.climb.dur === 0.5 && r.spear.top > 1.9, 'Spear Imp: ' + JSON.stringify(r.spear));
+    assert.ok(r.goblin.climb && r.goblin.climb.dur === 1 && r.goblin.top > 1.9, 'Goblin: ' + JSON.stringify(r.goblin));
+    assert.ok(!r.pillar.climb && r.pillar.top < 0.5 && r.pillar.gaveUp, '3-block pillar: ' + JSON.stringify(r.pillar));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
+test('SPEC-101 with Tap to go (0.6.185): walking to a spot behind a 2-block wall, two taps of jump still climb it', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, C = G.climb, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      const s0 = C.state(), x0 = Math.floor(s0.px), z0 = Math.floor(s0.pz), y0 = Math.floor(s0.py + 0.01);
+      for (let x = x0 - 2; x <= x0 + 7; x++) for (let z = z0 - 3; z <= z0 + 3; z++) { C.block(x, y0 - 1, z, false); for (let y = y0; y < y0 + 8; y++) C.block(x, y, z, !(x >= x0 + 2 && y < y0 + 2)); }
+      G.setPos(x0 + 0.5, y0 + 0.001, z0 + 0.5); G.stepFrames(Array(5).fill(1 / 60));
+      G.tapGo.set(true); G.tapGo.go([x0 + 5, y0 + 1, z0]);
+      G.stepFrames(Array(40).fill(1 / 60));   // walks to the wall and hops at it (one block only)
+      const stuckBelow = C.state().py < y0 + 1.5;
+      let best = 0;
+      for (let k = 0; k < 4 && best < 1.9; k++) {   // the child taps twice, a few times if the first try came at a hop's end
+        for (let f = 0; f < 60; f++) { if (C.state().onGround && f < 30) { key('keydown', 'Space'); G.stepFrames([1 / 60]); key('keyup', 'Space'); G.stepFrames(Array(11).fill(1 / 60)); key('keydown', 'Space'); G.stepFrames([1 / 60]); key('keyup', 'Space'); f += 13; } G.stepFrames([1 / 60]); best = Math.max(best, C.state().py - y0); }
+      }
+      G.tapGo.set(false);
+      return { stuckBelow, best: Math.round(best * 100) / 100 };
+    });
+    assert.ok(r.stuckBelow, 'Tap to go alone hops one block only: ' + JSON.stringify(r));
+    assert.ok(r.best > 1.9, 'two taps climb the wall while walking to the spot: ' + JSON.stringify(r));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
 test('SPEC-094 Winter Lights: nothing on 17 December; on 18 December the button, the lantern and decorations; lighting gives 10 gems once; ten lanterns give the badge and the scarf; Calm motion stops the snow; on 8 January all of it is gone and the world\'s blocks are unchanged', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);

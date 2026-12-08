@@ -241,6 +241,18 @@
       ]
     },
     {
+      "id": "double-jump",
+      "section": "grownups",
+      "title": "Climbing with the double jump",
+      "path": "/help/double-jump/",
+      "changed": "8 December 2026",
+      "text": [
+        "How do I climb up two blocks? Jump, then jump again in the air; your hero grabs the edge and pulls up.",
+        "Why can't I climb higher? The double jump reaches 2 blocks. Build steps or use the lift on a Lanternmast.",
+        "Can monsters follow me up? Yes, up to 2 blocks, and they look for an easy way up. Goblins and Imps climb more slowly. At 3 blocks high you are safe. Monsters never hurt you."
+      ]
+    },
+    {
       "id": "first-dive",
       "section": "grownups",
       "title": "How do I start my first dungeon?",

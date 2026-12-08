@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.189">
+<meta name="guide-version" content="0.6.190">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -50,7 +50,7 @@
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.189</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.190</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -135,6 +135,7 @@ Settings and grown-ups: settings, grownups
     <tr><th>To do this</th><th>On a computer</th><th>On a tablet or phone</th></tr>
     <tr><td>Walk</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys. With <em>Tap to go</em> on, click the ground</td><td>Push the thumb stick. A small push walks slowly, a full push goes at full speed. With <em>Tap to go</em> on, tap the ground</td></tr>
     <tr><td>Jump</td><td><kbd>Space</kbd></td><td>The JUMP button</td></tr>
+    <tr><td>Double jump</td><td><kbd>Space</kbd> again while you are in the air</td><td>Tap JUMP again while you are in the air</td></tr>
     <tr><td>Turn the view</td><td>Drag sideways with the mouse. Too fast or too slow? Change <em>Turning with the mouse</em> in <a href="#settings">Settings</a></td><td>Drag sideways with a finger. Change <em>Turning with a finger</em> in <a href="#settings">Settings</a></td></tr>
     <tr><td>Look up and down</td><td>Drag up or down</td><td>Drag a finger up or down</td></tr>
     <tr><td>Change view</td><td><kbd>V</kbd>, or the View button (the eye at the top right)</td><td>The View button (the eye at the top right)</td></tr>
@@ -151,6 +152,7 @@ Settings and grown-ups: settings, grownups
     <tr><td>Close a panel, or quit</td><td><kbd>Esc</kbd></td><td>Tap outside the panel. On Android, the Back button</td></tr>
   </table>
   </div>
+  <p><strong>Double jump:</strong> jump, then jump again while you are in the air to go higher. If a ledge up to 2 blocks high is in front of you, your hero grabs the edge and pulls up. Higher than that? Build some steps!</p>
   <p>There are two views. One is from behind your character. The other is through your character's eyes, which is best in caves and rooms. Through the eyes you see the item in your hand at the bottom right. The game remembers the view you used last. Outside, when a hill or a wall is between the camera and your character, a round window opens in it around your character, so you can still see yourself and the camera stays back. Taps go through the window too. In caves, houses and castles (anything with a roof over you) the view from behind moves in close instead. When something squeezes the camera right up to your character, your character is hidden for a moment, so the screen never fills with your own face.</p>
   <p>The <em>Controls</em> button switches the on-screen stick and buttons on or off. On a touch screen they start switched on.</p>
   <p>You can only dig, build or fight close to you: 7 blocks for digging and building, 2 blocks for a sword. If the game says "Too far away! Get closer", walk nearer.</p>
@@ -238,6 +240,8 @@ Settings and grown-ups: settings, grownups
   <section class="part">
   <h2 id="monsters">10. Monsters and fighting</h2>
   <p>Monsters walk around the land. They never hurt you. Defeat them to earn gems, monster parts and sometimes gear.</p>
+  <p>When you come close, a monster follows you for a little while. It still never hurts you.</p>
+  <p>Monsters can climb too! They can pull themselves up a 2-block ledge when they chase you, and they look for the easy way up first. Goblins and Imps are slower climbers. Climb 3 blocks high and you are safe: they will soon give up and wander off.</p>
   <p>Your sword reaches 2 blocks. Walk up to a monster before you tap it. The fireball reaches much further.</p>
   <p>Your hero raises a hand to cast the fireball and swings the sword with the whole body. The sword still reaches 2 blocks.</p>
   <ul>
@@ -310,7 +314,7 @@ Settings and grown-ups: settings, grownups
 
   <section class="part">
   <h2 id="powerups">13. Power-ups</h2>
-  <p>Buy power-ups from the Alchemist at any castle: Spring berries to jump high, Quick feet to run fast, Quick dig, Glow drink for dark places, or the Trader's charm for all of them. Tap one in your bag or quick bar to use it. The round icon shows how much is left. It only counts while you play.</p>
+  <p>Buy power-ups from the Alchemist at any castle: Spring berries to jump high (they make your first jump higher; your double jump stays the same), Quick feet to run fast, Quick dig, Glow drink for dark places, or the Trader's charm for all of them. Tap one in your bag or quick bar to use it. The round icon shows how much is left. It only counts while you play.</p>
   <ul>
     <li>Using another of the same kind adds more time (up to 30 minutes). It never makes you twice as strong.</li>
     <li>A grown-up can turn power-ups off in the parent area.</li>

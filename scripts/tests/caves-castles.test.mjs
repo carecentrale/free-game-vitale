@@ -1,6 +1,6 @@
 // Caves and castles (0.6.76, SPEC-016 parts F and G): the world code is copied out of the game file, as in terrain.test.mjs,
-// and checked here. The walking checks follow the game's own rules: a child walks, jumps up one block at a time, and drops
-// at most 3 blocks; water can be waded through.
+// and checked here. The walking checks follow the game's own rules: a child walks, climbs up to 2 blocks at a time (the double
+// jump and the pull-up, 0.6.190 SPEC-101; one block before), and drops at most 3 blocks; water can be waded through.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,6 +19,8 @@ const W = vm.runInContext(game.slice(start, end) + api, ctx);
 const T = W.T, solid = t => t !== T.AIR && t !== T.WATER, open = t => !solid(t);
 const stand = (x, y, z) => open(W.get(x, y, z)) && open(W.get(x, y + 1, z)) && solid(W.get(x, y - 1, z));
 function standAt(x, z, y) { for (let d = 0; d < 6; d++) for (const yy of [y - d, y + d]) if (stand(x, yy, z)) return [x, yy, z]; return null; }
+// A hero's reach: 2 blocks with the double jump and the pull-up (SPEC-101)
+const REACH = 2;
 // Every place reachable from `from` inside the box [x0, x1) x [z0, z1)
 function reach(from, box) {
   const key = (x, y, z) => x + ',' + y + ',' + z, seen = new Set([key(...from)]), q = [from], out = [];
@@ -31,6 +33,7 @@ function reach(from, box) {
       if (open(W.get(nx, y, nz)) && open(W.get(nx, y + 1, nz))) {
         for (let d = 0; d <= 3; d++) { if (!open(W.get(nx, y - d, nz)) || !open(W.get(nx, y - d + 1, nz))) break; if (solid(W.get(nx, y - d - 1, nz))) { ny = y - d; break; } }
       } else if (solid(W.get(nx, y, nz)) && open(W.get(nx, y + 1, nz)) && open(W.get(nx, y + 2, nz)) && open(W.get(x, y + 2, z))) ny = y + 1;
+      else if (REACH >= 2 && solid(W.get(nx, y, nz)) && solid(W.get(nx, y + 1, nz)) && open(W.get(nx, y + 2, nz)) && open(W.get(nx, y + 3, nz)) && open(W.get(x, y + 2, z)) && open(W.get(x, y + 3, z))) ny = y + 2;   // the double jump's pull-up (SPEC-101)
       if (ny === null) continue;
       const k = key(nx, ny, nz);
       if (!seen.has(k)) { seen.add(k); q.push([nx, ny, nz]); }

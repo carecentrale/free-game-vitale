@@ -1222,9 +1222,21 @@ const MARKET = [
   ['fd_arrow', 'firstdive', 1, 0, 1, false, 'First dive rooms: Arrow lock on (1) or off (0)'],
   ['fd_hint', 'firstdive', 60, 10, 1800, false, 'First dive: seconds stuck before a room\'s hint glows'],
   ['fd_badge', 'firstdive', 1, 0, 1, false, 'First dive badge on (1) or off (0)'],
+  // 0.6.190 (SPEC-101): Jumping and climbing, owner only (not economy numbers: no marker on the economy chart)
+  ['dj_on', 'jump', 1, 0, 1, false, 'Double jump on (1) or off (0): the double jump and the pull-up for every player'],
+  ['dj_height', 'jump', 2.5, 1.3, 4, true, 'Double jump height (blocks): how high the feet go from the ground with the second jump. 2.5 clears 2 blocks, not 3'],
+  ['dj_air_jumps', 'jump', 1, 0, 3, false, 'Jumps in the air: extra jumps before landing (1 = double jump)'],
+  ['ledge_reach', 'jump', 2, 1, 3, true, 'Highest ledge to pull up (blocks): the highest ledge the hero catches and climbs onto'],
+  ['ledge_time', 'jump', 0.5, 0.2, 2, true, 'Pull-up time (seconds): how long the pull-up move takes'],
+  ['mon_climb_on', 'jump', 1, 0, 1, false, 'Monsters climb on (1) or off (0): every monster chases and can pull up a 2-block ledge while chasing'],
+  ['mon_climb_fast', 'jump', 0.5, 0.2, 3, true, 'Climb time, power 3 and up (seconds): strong monsters climb quickly'],
+  ['mon_climb_slow', 'jump', 1, 0.2, 5, true, 'Climb time, power 1 and 2 (seconds): Goblins and Imps scramble'],
+  ['mon_detour', 'jump', 6, 0, 12, false, 'Easy way first (blocks): how far a monster looks for a lower way up before climbing'],
+  ['mon_giveup', 'jump', 10, 3, 60, false, 'Give up after (seconds): a monster stops chasing a hero it cannot reach and wanders home'],
+  ['dj_tip', 'jump', 1, 0, 1, false, 'First-time tip on (1) or off (0): "Tap JUMP twice to climb up!" once per hero'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -1293,8 +1305,9 @@ async function loadMarketPrices() {
     `<tr><td>${esc(label(r.key))}</td><td>${r.old_value ?? '(start)'}</td><td>${r.new_value ?? '(start)'}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.auto ? 'Automatic' : 'Owner'}</td><td><button class="secondary" data-undo="${r.id}">Undo</button></td></tr>`).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
   $('marketLog').dataset.log = JSON.stringify(log.data || []);
   const days = (snap.data || []).slice().reverse();
-  $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
+  $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
 }
+const CHART_NO_MARK = new Set(['jump']);   // 0.6.190 (SPEC-101): parts that are not economy numbers get no marker
 // Earned and spent per day, with a marker for every change in the log, so the owner sees what each change did
 function snapChart(days, marks) {
   const W = 640, H = 180, P = 30, max = Math.max(1, ...days.map(d => Math.max(d.earned, d.spent)));

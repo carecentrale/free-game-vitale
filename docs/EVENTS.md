@@ -47,6 +47,7 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `opening_story` | The opening story (0.6.126, SPEC-059): the welcome and story end, are skipped or are played again, the start-menu offer is answered, Read to me is tapped (once per story), the arrival cards end or are skipped | `finished`, `skipped at card N` (0 is the welcome card), `replayed`, `offer yes`, `offer not now`, `read to me`, `arrival finished`, `arrival skipped at card N`. A count with its outcome only | "Gameplay records" |
 | `power_up` | A power goes up a level | Power name and level | "Gameplay records" |
 | `enemy_defeated` | A monster is defeated (alone or in a shared world) | Monster kind | "Gameplay records" |
+| `climb` | Double jump and climbing (0.6.190, SPEC-101), each kind at most once every 5 minutes: the hero's second jump, a pull-up onto a ledge, the first-time tip shown, a monster climbing a 2-block ledge, a monster giving up a chase | `double_jump`, `pull_up`, `tip`, `monster_climb`, `monster_gave_up`. Game words only | Nick's tracking rule of 23 Nov 2026 (every feature records). "Gameplay records" |
 | `world_entered` | This device is connected to its shared world's live channel (0.6.87) | None | "Gameplay records" |
 | `world_players` | First list of players after connecting (0.6.87) | `players N`, this child included | "Gameplay records" |
 | `player_joined` | Another device came into the world; recorded by the leading device only, so it is not counted twice (0.6.87) | Its visit code, `players N` | "Gameplay records" |
@@ -300,6 +301,7 @@ Each device in a shared world sends this about its own player twice a second to 
 | `air` | Only while this hero rides the Skyround (0.6.140, SPEC-074): the airship's number (0 to 7) and the spot aboard (two numbers until 0.6.144; since 0.6.145 three: across, up, along, as the airships have three decks), so friends see them on the same airship. Nothing else | "Your character in a shared world" |
 | `dg` | Only while this hero is below in the Underhum (0.6.163, EPIC-8): `1`, so the device stops leading the world and friends see the hero at the humstone (`x`, `y`, `z` are the humstone's place then). Nothing else | "Your character in a shared world" |
 | `dt` | Only while this hero has a team humstone's card open or is in a team run (0.6.165, SPEC-088): five numbers: the dungeon's number, ready (0 or 1), the floor (0 at the stone), the shuffle number they said Yes to, and their grown-up's Gentle, Bold or Daring choice as 0, 1 or 2. In a team run `x`, `y`, `z` are where the hero is below, so friends in the same run see each other. Nothing else | "Your character in a shared world" |
+| `mv` | Only for about a second after this hero's second jump or pull-up onto a ledge (0.6.190, SPEC-101): a counter from 0 to 99 and `dj` (second jump) or `up` (pull-up), so friends see the move, the puff and the pull-up on this hero. Nothing else | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device
 | Record | What | Privacy page row |
