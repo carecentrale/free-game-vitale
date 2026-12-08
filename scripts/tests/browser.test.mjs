@@ -6596,6 +6596,58 @@ test('0.6.186: below, a monster has the life bar of the world just over its head
 // Every kind drawn by its view: it comes up in a dungeon, its pieces are drawn and can be tapped (walked up to, as a child
 // would), the hint's arrow shows over the next piece, a wrong tap pops back with nothing lost, and the game's own answer
 // tapped piece by piece opens the door. Undo and Reset room work.
+test('SPEC-087 last kinds (0.6.191): a Falling bridge is crossed on foot (a wrong block sends the hero back); Block climb blocks are one high; Hold the gate shuts until a hero stands on a plate and opens for good once everyone is through', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    const only = async (id, dun) => { await page.evaluate(([id, dun]) => { const D = window.gameTest.dun; if (D.inside()) D.exit('left'); const w = {}; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === id ? 1 : 0; D.set(w); if (dun) D.start(dun, 'bold', null, 3); }, [id, dun]); };
+    await only('bridge', 'clinkety'); await dunWaitIn(page);
+    const b = await page.evaluate(() => {
+      const g = window.gameTest, D = g.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'bridge'), rm = P.rooms[i], p = D.room(i).p, out = { i };
+      const on = (vx, vz) => { D.goTo(12 - vx, rm.z0 + vz, 0.01, Math.PI); g.stepFrames([0.05]); D.tick(0.05); };
+      on(5 + p.safe[0], 2); out.row1 = D.room(i).st.row;
+      on(5 + (p.safe[1] + 1) % 3, 3); out.after = D.room(i).st.row; out.back = D.pos()[2] < rm.z0 + 1.5;
+      out.side = D.get(12 - 2, 8, rm.z0 + 3);
+      for (let z = 0; z < p.L; z++) on(5 + p.safe[z], 2 + z);
+      out.solved = D.plan().rooms[i].solved;
+      return out;
+    });
+    assert.ok(b.i >= 0);
+    assert.equal(b.row1, 1, 'stepping on the right block counts'); assert.equal(b.after, 1); assert.ok(b.back, 'a wrong block: back to the start of the room');
+    assert.notEqual(b.side, 0, 'the bridge has walls at its sides');
+    assert.ok(b.solved, 'crossing on the pattern opens the door');
+    await only('climb', 'clinkety'); await dunWaitIn(page);
+    const c = await page.evaluate(() => {
+      const D = window.gameTest.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'climb'), rm = P.rooms[i], p = D.room(i).p, bx = p.st.boxes[0];
+      const out = { i, low: D.get(rm.ox + bx[0], 9, rm.oz + bx[1]) === 0, block: D.get(rm.ox + bx[0], 8, rm.oz + bx[1]) !== 0, ledge: D.get(rm.ox + 1, 9, rm.oz + p.S - 2) !== 0 };
+      D.solve(i); out.solved = D.plan().rooms[i].solved; return out;
+    });
+    assert.ok(c.i >= 0 && c.low && c.block && c.ledge, 'one-high blocks, a three-high ledge ' + JSON.stringify(c));
+    assert.ok(c.solved);
+    // a team run with a friend, only Hold the gate as the team room
+    await page.evaluate(() => { const D = window.gameTest.dun; if (D.inside()) D.exit('left'); const w = {}; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'gate' || k === 'code' ? 1 : 0; D.set(w); });
+    await page.evaluate(() => {
+      const D = window.gameTest.dun, g = window.gameTest; g.setWorldIdForTest('ABCD'); D.openStone('twofold'); const me = D.meta();
+      D.friend('friend1', { name: 'Ranger Hazel', race: 'human', sex: 'boy', x: me.x, y: me.y, z: me.z, yaw: 0, since: 1, n: 1, v: me.v, dt: [6, 1, 0, 0, 1] });
+      D.teamTick(); D.click('[data-hum="tready:1"]'); D.teamTick();
+    });
+    await dunWaitIn(page);
+    const t = await page.evaluate(() => {
+      const D = window.gameTest.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'gate'), out = { i };
+      if (i < 0) return out;
+      const rm = P.rooms[i], f = D.run().floor, dt = [6, 1, f, 0, 1], W = v => 12 - v;
+      D.friendAt('friend1', 6, rm.z0 - 1, dt); D.goTo(6, rm.z0 + 1); D.tick(0.05);
+      out.shut = D.get(W(6), 8, rm.z0 + 4) !== 0;
+      D.goTo(W(3), rm.z0 + 2); D.tick(0.05); out.open = D.get(W(6), 8, rm.z0 + 4) === 0;
+      D.friendAt('friend1', W(9), rm.z0 + 6, dt); D.tick(0.05); out.oneThrough = D.plan().rooms[i].solved;
+      D.goTo(W(6), rm.z0 + 6); D.tick(0.05); out.solved = D.plan().rooms[i].solved; out.openAfter = D.get(W(6), 8, rm.z0 + 4) === 0;
+      return out;
+    });
+    assert.ok(t.i >= 0, 'the team floor has the gate room');
+    assert.ok(t.shut, 'shut with nobody on a plate'); assert.ok(t.open, 'open while a hero stands on the plate');
+    assert.equal(t.oneThrough, false, 'not done while one hero is still behind');
+    assert.ok(t.solved && t.openAfter, 'done once everyone is through, and it stays open');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
 test('SPEC-087 more kinds (0.6.188): Bell tune rings its tune on Listen (one note a bell, lit as it rings) without counting a move, and a view reads left to right as the hero walks in', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
@@ -6623,13 +6675,13 @@ test('SPEC-087 more kinds (0.6.187): every new kind is drawn, tapped through to 
     assert.ok(ids.length >= 10, 'kinds: ' + ids);
     const done = {};
     for (const id of ids) {
-      await page.evaluate(id => { const D = window.gameTest.dun; if (D.inside()) D.exit('left'); const w = {}; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === id ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); }, id);
+      await page.evaluate(id => { const D = window.gameTest.dun; if (D.inside()) D.exit('left'); const w = { dun_tries: 99 }; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === id ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); }, id);   // (more kinds than a day's tries)
       await dunWaitIn(page);
       const r = await page.evaluate(id => {
         const D = window.gameTest.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === id), rm = P.rooms[i], out = { i };
         if (i < 0) return out;
         D.goTo(6, rm.z0 + 1, 0.01, Math.PI); D.tick(0.01);
-        const pcs = D.pieces(i); out.n = pcs.length; out.taps = pcs.filter(p => p.tap).length; out.inRoom = pcs.every(p => p.at[2] >= rm.z0 - 0.6 && p.at[2] <= rm.z1 + 1.6 && p.at[0] > 0.5 && p.at[0] < 12.5);
+        const pcs = D.pieces(i); out.walk = D.walks().includes(id); out.n = pcs.length; out.taps = pcs.filter(p => p.tap).length; out.inRoom = pcs.every(p => p.at[2] >= rm.z0 - 0.6 && p.at[2] <= rm.z1 + 1.6 && p.at[0] > 0.5 && p.at[0] < 12.5);
         const room = D.room(i), sol = room.p.sol;
         D.hintPress(i); out.mark = D.mark(i);
         // a first move, then Undo and Reset room bring the start back
@@ -6643,7 +6695,7 @@ test('SPEC-087 more kinds (0.6.187): every new kind is drawn, tapped through to 
       }, id);
       done[id] = r;
       assert.ok(r.i >= 0, id + ' appears on the floor');
-      assert.ok(r.n > 0 && r.taps > 0 && r.inRoom, id + ': pieces drawn in the room ' + JSON.stringify(r));
+      assert.ok(r.n > 0 && (r.taps > 0 || r.walk) && r.inRoom, id + ': pieces drawn in the room ' + JSON.stringify(r));
       assert.ok(r.mark, id + ': the hint arrow shows');
       assert.ok(r.moved && r.undone && r.reset, id + ': Undo and Reset room ' + JSON.stringify(r));
       assert.ok(r.tapped && r.solved && r.door, id + ': tapped through, the door opens ' + JSON.stringify(r));

@@ -137,6 +137,7 @@ test('SPEC-101: nothing in a dungeon puzzle room can be skipped with a 2-block r
     for (let z = 0; z < P.DZ; z++) for (let x = 1; x < W.DUN_WS - 1; x++) {
       const c = cell(x, FL, z);
       if (c !== W.DC.WALL && c !== W.DC.STATUE) continue;
+      if (c === W.DC.STATUE && P.rooms.some(rm => rm.kind === 'climb' && z >= rm.z0 && z <= rm.z1)) continue;   // Block climb's blocks are one high on purpose (0.6.191): the stair up its 3-high ledge
       const inside = x < W.DUN_W - 1 ? inRoom(z) : !!(P.secret && x > W.DUN_W && x < W.DUN_W + P.secret.p.S - 1 && z > P.secret.oz && z < P.secret.oz + P.secret.p.S - 1);
       if (!inside) continue;
       for (let y = FL; y < FL + 3; y++) assert.ok([W.DC.WALL, W.DC.STATUE].includes(cell(x, y, z)), `${dun} ${setting} floor ${f}: ${x},${z} is lower than 3 blocks`);

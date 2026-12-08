@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.190 (3D)</title>
+<title>Adventurers of Drenerics v0.6.191 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3736,6 +3736,9 @@ function pzRun(p, prog) {
   for (const m of prog) { const [dx, dz] = PZ_SLIDE[PZ_CODE_DIRS[m.d]]; for (let k = 0; k < m.n; k++) { x += dx; z += dz; if (x < 0 || z < 0 || x >= p.W || z >= p.H || p.grid[z][x] === '#') return false; } }
   return x === p.goal[0] && z === p.goal[1];
 }
+// Team rooms' places (0.6.191): the split clue's nine tiles, and a twin board's four runes (whole cells, so a hero stands on one)
+const pzSplitAt = i => [4 + 2 * (i % 3), 3 + 2 * Math.floor(i / 3)];
+const pzTwinAt = (p, side, s) => { const i = p[side].runes.indexOf(s); return [(side === 'L' ? 2 : 9) + i % 2, 4 + Math.floor(i / 2)]; };
 const PUZZLE_KINDS = [
   { id: 'code', no: 1, name: 'Hidden number code', subject: 'Number', play: 'solo', w: 10, est: 110, goal: 'Find the numbers and set the dial',
     make(r, c) {
@@ -4654,6 +4657,53 @@ const PUZZLE_KINDS = [
       for (let k = 0; k < p.N * p.N; k++) { const j = k % p.N, i = Math.floor(k / p.N); pieces.push({ k: 's' + k, at: 'floor', x: 6 + (j - (p.N - 1) / 2) * 1.2, z: 2 + (p.N - 1 - i) * 1.2, w: 1.05, h: 1.05, text: p.lm[k] || '', bg: '#c9b48c', fg: '#2b2238', a: p.lm[k] ? undefined : { t: k } }); }
       return { pieces };
     } },
+  { id: 'climb', no: 17, name: 'Block climb', subject: 'Spatial', play: 'solo', w: 6, est: 180, goal: 'Push the blocks into a stair up to the ledge', push: true,
+    make(r, c) {
+      // the statues' room (pushed by walking into them), with a ledge two blocks high along the far side: blocks one high
+      // pushed onto the marks at its foot make the stair up. Built backwards: the blocks are pulled away from the marks.
+      const S = 7, k = c.setting === 'gentle' || c.depth < 11 ? 1 : c.depth < 51 ? 2 : 3, grid = [];
+      for (let z = 0; z < S; z++) { let row = ''; for (let x = 0; x < S; x++) row += (x === 0 || z === 0 || x === S - 1 || z === S - 1 || z === S - 2) ? '#' : '.'; grid.push(row); }
+      if (c.depth >= 26) { const x = r.int(2, S - 3), z = r.int(2, S - 4); grid[z] = grid[z].slice(0, x) + '#' + grid[z].slice(x + 1); }
+      const foot = []; for (let x = 1; x < S - 1; x++) if (grid[S - 3][x] === '.') foot.push([x, S - 3]);
+      const free = []; for (let z = 1; z < S - 2; z++) for (let x = 1; x < S - 1; x++) if (grid[z][x] === '.') free.push([x, z]);
+      const plates = r.shuffle(foot).slice(0, k), boxes = plates.map(q => q.slice());
+      let hero = r.pick(free.filter(f => !boxes.some(b => b[0] === f[0] && b[1] === f[1]))) || free[0];
+      const isFree = (x, z) => grid[z] && grid[z][x] === '.' && !boxes.some(b => b[0] === x && b[1] === z);
+      for (let i = 0, pulls = 0; i < 400 && pulls < 8 + 6 * k; i++) {
+        const bi = r.int(0, boxes.length - 1), d = r.pick(Object.values(PZ_DIRS)), b = boxes[bi];
+        const hx = b[0] + d[0], hz = b[1] + d[1], tx = hx + d[0], tz = hz + d[1];
+        if (!isFree(hx, hz) || !isFree(tx, tz)) continue;
+        if (!pzReach(grid.map((row, z) => [...row].map((ch, x) => boxes.some(bb => bb[0] === x && bb[1] === z) ? '#' : ch).join('')), hero, [hx, hz])) continue;
+        b[0] = hx; b[1] = hz; hero = [tx, tz]; pulls++;
+      }
+      return { kind: 'climb', S, grid, plates, low: true, start: { boxes: boxes.map(b => b.slice()), hero: hero.slice() }, st: { boxes: boxes.map(b => b.slice()), hero: hero.slice() } };
+    },
+    solve(p, lim) { return pzKind('statues').solve(p, lim); },
+    act(p, st, a) { return pzKind('statues').act(p, st, a); },
+    done: (p, st) => pzKind('statues').done(p, st), hint(p, st) { return pzKind('statues').hint(p, st); }, answer: p => p.plates.length },
+  { id: 'bridge', no: 24, name: 'Falling bridge', subject: 'Algebra', play: 'solo', w: 6, est: 80, goal: 'Cross the bridge on the blocks that follow the pattern',
+    make(r, c) {
+      const per = c.setting === 'gentle' || c.depth < 11 ? 2 : 3, cols = ['L', 'M', 'R'];
+      let unit; do { unit = Array.from({ length: per }, () => r.int(0, 2)); } while (new Set(unit).size < 2);
+      const show = per, L = show + (c.depth < 11 ? 3 : 4), safe = Array.from({ length: L }, (_, i) => unit[i % per]);
+      return { kind: 'bridge', per, show, L, safe, st: { row: 0 } };
+    },
+    len: p => p.L + 4,
+    solve(p, lim) { return p.L <= lim && p.safe.every(v => v >= 0 && v < 3) ? { ok: true, path: p.safe.map((x, z) => ({ x, z })) } : { ok: false, why: 'proven impossible' }; },
+    act: (p, st, a) => a.x !== p.safe[a.z] ? { row: st.row, pop: true } : { row: a.z <= st.row ? Math.max(st.row, a.z + 1) : st.row },   // a row jumped over is not crossed
+    done: (p, st) => st.row >= p.L, hint: (p, st) => ({ x: p.safe[st.row], z: st.row }), answer: p => p.per,
+    back: true,   // a wrong block drops: back to the start of the room
+    tip: (p, h) => 'The glowing blocks show the pattern: ' + p.safe.slice(0, p.show).map(x => ['left', 'middle', 'right'][x]).join(', ') + '. Then it starts again.',
+    walls: p => { const out = []; for (let z = 2; z < 2 + p.L; z++) for (const x of [1, 2, 3, 4, 8, 9, 10, 11]) out.push([x, z]); return out; },
+    stepAt: (p, st, x, z) => x >= 5 && x <= 7 && z >= 2 && z < 2 + p.L ? { x: x - 5, z: z - 2 } : null,
+    view(p, st) {
+      const pieces = [];
+      for (let z = 0; z < p.L; z++) for (let x = 0; x < 3; x++) {
+        const shown = z < p.show && x === p.safe[z], crossed = z < st.row && x === p.safe[z];
+        pieces.push({ k: 'b' + x + ',' + z, at: 'floor', x: 5 + x, z: 2 + z, w: 0.95, h: 0.95, text: shown ? '★' : '', bg: crossed ? '#d9b45a' : shown ? '#6dff6d' : '#8a7a66', fg: '#2b2238', a: { x, z } });
+      }
+      return { pieces, sign: ['Follow the pattern of the glowing blocks'] };
+    } },
   // ---- Team rooms (SPEC-088, 0.6.165): every hero's own device works out the room from where the heroes stand ----
   { id: 'switches', no: 38, name: 'Two switches far apart', subject: 'Team', play: 'team', w: 10, est: 60, goal: 'Stand on both switches at once',
     make: (r, c) => ({ kind: 'switches', apart: c.depth < 26 ? 8 : 9, st: { on: [false, false] } }),
@@ -4673,9 +4723,61 @@ const PUZZLE_KINDS = [
     },
     act(p, st, a) { const on = st.on.slice(); on[a.p] = !on[a.p]; return { on }; },
     done: (p, st) => st.on.filter(Boolean).length === p.n && p.vals.reduce((a, v, i) => a + (st.on[i] ? v : 0), 0) === p.target,
-    hint(p, st) { const s2 = this.solve(p, 1e5); return s2.ok ? s2.path.find(a => !st.on[a.p]) || null : null; }, answer: p => p.target },
+    hint(p, st) { const s2 = this.solve(p, 1e5); return s2.ok ? s2.path.find(a => !st.on[a.p]) || null : null; }, answer: p => p.target },  // ---- More team rooms (0.6.191, SPEC-087's catalogue): worked out from where the heroes stand, like the switches ----
+  // stand(p, st, heroes, me): heroes are the cells of the heroes on this floor in the view's own places ([x, z] from the room's
+  // start, x left to right); me is this device's place in the team (0 or 1, from the sorted presence keys): nothing is sent.
+  { id: 'gate', no: 39, name: 'Hold the gate', subject: 'Team', play: 'team', w: 8, est: 70, goal: 'One holds the gate open while the others pass, then swap',
+    make: () => ({ kind: 'gate', A: [3, 2], B: [9, 6], row: 4, st: { open: false, past: 0, n: 0 } }),
+    solve: (p, lim) => (p.heroes || 2) >= 2 && lim > 2 ? { ok: true, path: [{ at: [[3, 2], [6, 6]] }, { at: [[6, 6], [9, 6]] }] } : { ok: false, why: 'proven impossible' },
+    act(p, st, a) { const H = a.at, on = q => H.some(h => h[0] === q[0] && h[1] === q[1]); return { open: on(p.A) || on(p.B), past: H.filter(h => h[1] > p.row).length, n: H.length }; },
+    stand(p, st, heroes) { return this.act(p, st, { at: heroes }); },
+    done: (p, st) => st.n >= 2 && st.past === st.n, hint: (p, st) => ({ wait: st.open ? 'B' : 'A' }), answer: () => 2,
+    tip: (p, h) => h.wait === 'A' ? 'One hero stands on the plate to open the gate. The others walk through.' : 'Someone past the gate stands on the other plate, so the last hero can come through too.',
+    gate: (p, st) => st.open ? [] : Array.from({ length: 11 }, (_, i) => [i + 1, p.row]),
+    view(p, st) {
+      const pieces = [{ k: 'A', at: 'floor', x: p.A[0], z: p.A[1], w: 0.95, h: 0.95, text: '◉', bg: '#d9b45a', fg: '#2b2238' }, { k: 'B', at: 'floor', x: p.B[0], z: p.B[1], w: 0.95, h: 0.95, text: '◉', bg: '#d9b45a', fg: '#2b2238' }];
+      if (!st.open) [2.5, 6, 9.5].forEach((x, i) => pieces.push({ k: 'bar' + i, at: 'stand', x, z: p.row, up: 1.0, w: 3.4, h: 1.9, text: '▮ ▮ ▮ ▮', bg: '#5a5f6a', fg: '#2b2238' }));
+      return { pieces, sign: ['Hold the gate for each other'] };
+    } },
+  { id: 'split', no: 41, name: 'Split clue', subject: 'Team', play: 'team', w: 8, est: 80, goal: 'Each of you sees half the clue: find the tile and stand on it together',
+    make(r) {
+      const cols = r.shuffle(['red', 'blue', 'green', 'yellow']).slice(0, 3), shapes = r.shuffle(PZ_RUNES.slice()).slice(0, 3);
+      const tiles = r.shuffle(cols.flatMap(c => shapes.map(s => ({ c, s })))), ans = r.int(0, 8);
+      return { kind: 'split', tiles, ans, st: { me: 0, on: 0 } };
+    },
+    solve: (p, lim) => (p.heroes || 2) >= 2 && lim > 1 ? { ok: true, path: [{ at: [pzSplitAt(p.ans), pzSplitAt(p.ans)] }] } : { ok: false, why: 'proven impossible' },
+    act(p, st, a) { const t = pzSplitAt(p.ans); return { me: a.me === undefined ? st.me : a.me, on: a.at.filter(h => h[0] === t[0] && h[1] === t[1]).length }; },
+    stand(p, st, heroes, me) { return this.act(p, st, { at: heroes, me }); },
+    done: (p, st) => st.on >= 2, hint: (p, st) => ({ half: st.me % 2 }), answer: () => 9,
+    tip: (p, h) => h.half ? 'Stand on a tile with your rune. Your friend knows the colour: walk to the tile they stand on, if it has your rune.' : 'Stand on a tile of your colour. Your friend knows the rune: they come to you when it is right.',
+    view(p, st) {
+      const t = p.tiles[p.ans], half = st.me % 2;
+      const pieces = p.tiles.map((x, i) => { const [vx, vz] = pzSplitAt(i); return { k: 't' + i, at: 'floor', x: vx, z: vz, w: 1.2, h: 1.2, text: pzRuneChar(x.s), bg: x.c, fg: '#ffffff' }; });
+      pieces.push({ k: 'half' + half, at: 'stand', x: 6, z: 1, up: 1.6, w: 2.4, h: 0.6, text: half ? 'Your half: the rune ' + pzRuneChar(t.s) : 'Your half: the colour ' + t.c, bg: half ? '#f6e3c6' : t.c, fg: '#2b2238' });
+      return { pieces, sign: ['Stand on the tile together'] };
+    } },
+  { id: 'twin', no: 42, name: 'Twin rune boards', subject: 'Team', play: 'team', w: 8, est: 80, goal: 'Finish both rune boards at the same time',
+    make(r, c) {
+      const board = () => { const per = c.depth < 11 ? 2 : 3; let unit; do { unit = Array.from({ length: per }, () => r.int(0, 3)); } while (new Set(unit).size < 2); const seq = Array.from({ length: per * 2 + 1 }, (_, i) => unit[i % per]); return { seq: seq.slice(0, -1), ans: seq[seq.length - 1], runes: r.shuffle(PZ_RUNES.slice()) }; };
+      return { kind: 'twin', L: board(), R: board(), st: { l: false, r: false } };
+    },
+    solve: (p, lim) => (p.heroes || 2) >= 2 && lim > 1 ? { ok: true, path: [{ at: [pzTwinAt(p, 'L', PZ_RUNES[p.L.ans]), pzTwinAt(p, 'R', PZ_RUNES[p.R.ans])] }] } : { ok: false, why: 'proven impossible' },
+    act(p, st, a) { const on = q => a.at.some(h => h[0] === q[0] && h[1] === q[1]); return { l: on(pzTwinAt(p, 'L', PZ_RUNES[p.L.ans])), r: on(pzTwinAt(p, 'R', PZ_RUNES[p.R.ans])) }; },
+    stand(p, st, heroes) { return this.act(p, st, { at: heroes }); },
+    done: (p, st) => st.l && st.r, hint: (p, st) => ({ side: st.l ? 'R' : 'L' }), answer: () => 2,
+    tip: (p, h) => 'Read the runes over each board: which comes next? One hero stands on the next rune of each board, both at once.',
+    view(p, st) {
+      const pieces = [];
+      for (const side of ['L', 'R']) {
+        const B = p[side], cx = side === 'L' ? 2.5 : 9.5;
+        pieces.push({ k: 'seq' + side, at: 'stand', x: cx, z: 2, up: 1.6, w: 2.8, h: 0.55, text: B.seq.map(i => pzRuneChar(PZ_RUNES[i])).join(' ') + ' ?', bg: '#2b2238', fg: '#ffe9a8' });
+        B.runes.forEach(s => { const [vx, vz] = pzTwinAt(p, side, s), lit = side === 'L' ? st.l : st.r; pieces.push({ k: side + s, at: 'floor', x: vx, z: vz, w: 0.95, h: 0.95, text: pzRuneChar(s), bg: lit && PZ_RUNES[B.ans] === s ? '#6dff6d' : '#f6e3c6', fg: PZ_RCOL[s] }); });
+      }
+      return { pieces, sign: ['Both boards at once'] };
+    } },
 ];
 const pzKind = id => PUZZLE_KINDS.find(k => k.id === id) || null;
+const dunPushy = id => id === 'statues' || !!(pzKind(id) && pzKind(id).push);   // rooms of blocks pushed by walking into them (statues; Block climb, 0.6.191)
 // Build and check one puzzle room: rooms that fail are thrown away and noted; after misses the room is one step easier
 function pzRoom(kindId, seedText, ctx, rejected, limits = { moves: DUN.moves }) {
   const K = pzKind(kindId);
@@ -4733,7 +4835,7 @@ function dunFloorPlan(o) {
     const ctx = { depth: o.floor, math: o.teamMath || o.math || 1, words: o.words || 1, setting: o.setting, mods, heroes: o.team || 1, chain: k === 'code' && o.floor >= 26 ? chain : undefined };
     if (pzKind(k).play === 'team') { for (const key of Object.keys(mods)) delete mods[key]; }
     const p = pzRoom(k, base + '|room' + i, ctx, rejected);
-    const room = p ? { type: 'puzzle', kind: k, p, mods, len: pzKind(k).len ? pzKind(k).len(p) : k === 'statues' ? 11 : k === 'tiles' ? (p.L + 4) : k === 'mirrors' ? 11 : k === 'lava' ? p.n + 2 * DUN_LAVA_GAP + 4 : 9 } : { type: 'hall', len: 7 };
+    const room = p ? { type: 'puzzle', kind: k, p, mods, len: pzKind(k).len ? pzKind(k).len(p) : dunPushy(k) ? 11 : k === 'tiles' ? (p.L + 4) : k === 'mirrors' ? 11 : k === 'lava' ? p.n + 2 * DUN_LAVA_GAP + 4 : 9 } : { type: 'hall', len: 7 };
     rooms.push(room);
     if (p) chain = pzKind(k).answer(p);
     if (i === 0 && kinds.length > 1 && r() < 0.6) rooms.push({ type: 'monsters', len: 9, pit: o.floor >= 26 && r() < 0.5 });
@@ -4798,10 +4900,10 @@ function dunFloorPlan(o) {
     if (rm.kind === 'plates') { p.vals.forEach((v, i) => props.push({ t: 'tplate', i, x: 2 + Math.round(i * 8 / Math.max(1, p.vals.length - 1)), z: z0 + 4 })); props.push({ t: 'plaque', x: 6, z: rm.z1, words: [pzKind('plates').goal + ': ' + p.target] }); }
     if (rm.kind === 'tiles') { props.push({ t: 'tilefloor', x: 3, z: z0 + 2, rule: p.rule.text }); for (let zz = z0 + 2; zz < z0 + 2 + p.L; zz++) for (const x of [1, 2, 10, 11]) for (let y = FL; y < FL + DUN_LOW_WALL; y++) set(x, y, zz, DC.WALL); }
     if (rm.kind === 'mirrors') { props.push({ t: 'beam', x: 2, z: z0 + 1 }); p.mirrors.forEach((m, i) => { props.push({ t: 'mirror', i, x: 2 + m.x, z: z0 + 1 + m.z }); set(2 + m.x, FL, z0 + 1 + m.z, DC.PED); }); props.push({ t: 'crystal', x: 2 + p.target[0], z: z0 + 1 + p.target[1] }); set(2 + p.target[0], FL, z0 + 1 + p.target[1], DC.PED); }
-    if (rm.kind === 'statues') {
+    if (dunPushy(rm.kind)) {
       const ox = 2, oz = z0 + 1;
       p.grid.forEach((row, gz) => [...row].forEach((ch, gx) => { if (ch === '#' && gx > 0 && gz > 0 && gx < p.S - 1 && gz < p.S - 1) for (let y = FL; y < FL + DUN_LOW_WALL; y++) set(ox + gx, y, oz + gz, DC.WALL); }));
-      p.st.boxes.forEach((b, i) => { for (let y = FL; y < FL + DUN_LOW_WALL; y++) set(ox + b[0], y, oz + b[1], DC.STATUE); props.push({ t: 'statue', i, x: ox + b[0], z: oz + b[1] }); });   // x, z place it in its room (0.6.171: without them the statue was never drawn)
+      p.st.boxes.forEach((b, i) => { for (let y = FL; y < FL + (p.low ? 1 : DUN_LOW_WALL); y++) set(ox + b[0], y, oz + b[1], DC.STATUE); props.push({ t: 'statue', i, x: ox + b[0], z: oz + b[1], crate: !!p.low }); });   // x, z place it in its room (0.6.171: without them the statue was never drawn); Block climb's blocks are one high (0.6.191)
       p.plates.forEach((q, i) => props.push({ t: 'statplate', i, x: ox + q[0], z: oz + q[1] }));
       rm.ox = ox; rm.oz = oz;
     }
@@ -4821,6 +4923,7 @@ function dunFloorPlan(o) {
       const seenAt = new Set();
       for (const pc of [...v.pieces, ...K.view(p, st).pieces]) if (pc.at === 'stand' || pc.at === 'floor') { const k = Math.round(pc.x) + ',' + Math.round(pc.z); if (seenAt.has(k)) continue; seenAt.add(k); props.push({ t: pc.a ? 'pv' : 'pvz', x: 12 - Math.round(pc.x), z: z0 + Math.round(pc.z) }); }
       if (v.sign) props.push({ t: 'plaque', x: 6, z: rm.z1, words: v.sign });
+      if (K.walls) for (const [x, zz] of K.walls(p)) for (let y = FL; y < FL + DUN_LOW_WALL; y++) set(12 - x, y, z0 + zz, DC.WALL);   // the sides of a bridge (0.6.191), too high for a double jump
     }
     if (rm.mods.hazard) props.push({ t: 'monster', x: 2, z: rm.z1 - 1, rattler: o.setting !== 'gentle', patrol: true });
   }
@@ -7053,6 +7156,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.191', title: 'The last five puzzle rooms', items: [
+    'Block climb: push the wooden blocks onto the marks to build a stair up to the ledge.',
+    'Falling bridge: the glowing blocks show a pattern. Keep to it, or the block drops and you start the bridge again.',
+    'Three new rooms for friends playing together: hold the gate for each other, a split clue where each of you sees half, and twin rune boards finished at the same time.'] },
   { v: '0.6.190', title: 'Double jump', items: [
     'New: double jump! Jump again in the air to climb up 2 blocks. Watch out: monsters have learned to climb too.',
     'Monsters follow you for a little while when you come close, and look for the easy way up. Climb 3 blocks high and you are safe. They still never hurt you.',
@@ -16468,7 +16575,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.190';
+const VERSION = '0.6.191';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16894,6 +17001,10 @@ const MARKET_SETTINGS = [
   ['pz_coded_w', 'puzzles', 6, 0, 100],
   ['pz_map_on', 'puzzles', 1, 0, 1],
   ['pz_map_w', 'puzzles', 8, 0, 100],
+  ['pz_climb_on', 'puzzles', 1, 0, 1],
+  ['pz_climb_w', 'puzzles', 6, 0, 100],
+  ['pz_bridge_on', 'puzzles', 1, 0, 1],
+  ['pz_bridge_w', 'puzzles', 6, 0, 100],
   ['pz_mod_base', 'puzzles', 5, 0, 100],
   ['pz_mod_step', 'puzzles', 2, 0, 50],
   ['pz_hint', 'puzzles', 180, 30, 1800],
@@ -16922,6 +17033,12 @@ const MARKET_SETTINGS = [
   ['pz_switches_w', 'puzzles', 10, 0, 100],
   ['pz_plates_on', 'puzzles', 1, 0, 1],
   ['pz_plates_w', 'puzzles', 10, 0, 100],
+  ['pz_gate_on', 'puzzles', 1, 0, 1],
+  ['pz_gate_w', 'puzzles', 8, 0, 100],
+  ['pz_split_on', 'puzzles', 1, 0, 1],
+  ['pz_split_w', 'puzzles', 8, 0, 100],
+  ['pz_twin_on', 'puzzles', 1, 0, 1],
+  ['pz_twin_w', 'puzzles', 8, 0, 100],
   ['pts_team', 'points', 1.5, 1, 10, true],
   ['badge_team_1', 'badges', 1, 1, 1000],
   ['badge_team_2', 'badges', 5, 1, 1000],
@@ -22148,7 +22265,7 @@ function dunViewDraw(rm) {
     }
     dunPiecePlace(e.o, pc, rm);
     const face = e.o.userData.face || e.o;
-    if (pc.a) { face.userData.dun = { t: 'pv', a: pc.a, rm }; if (!dunTaps.includes(face)) dunTaps.push(face); } else face.userData.dun = null;
+    if (pc.a && !K.stepAt) { face.userData.dun = { t: 'pv', a: pc.a, rm }; if (!dunTaps.includes(face)) dunTaps.push(face); } else face.userData.dun = null;
     e.a = pc.a ? JSON.stringify(pc.a) : '';
   }
   for (const k of Object.keys(have)) if (!seen.has(k)) { dunPieceDrop(have[k]); delete have[k]; }
@@ -22244,7 +22361,7 @@ function dunBuildProps() {
     if (pr.t === 'beam') { rm.beamG = new THREE.Group(); dunGroup.add(rm.beamG); const src = dunBox(0.4, 0.4, 0.4, 0xfff0a0, 0xffe060); dunPut(src, 1 + p.src[0] + 0.6, rm.z0 + 1 + p.src[1], 1.0); }
     if (pr.t === 'mirror') { const g = new THREE.Group(); const m = dunBox(0.9, 0.9, 0.08, 0xcfe6ff, 0x406080); m.name = 'glass'; g.add(m); dunPut(g, pr.x, pr.z, 1.45); dunTap(g, { t: 'mirror', m: pr.i, rm }); (rm.mirrorsG = rm.mirrorsG || [])[pr.i] = g; }
     if (pr.t === 'crystal') { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshLambertMaterial({ color: 0x9fd8ff, emissive: 0x204060 })); dunPut(c, pr.x, pr.z, 1.4); rm.crystal = c; }
-    if (pr.t === 'statue') { const b = p.st.boxes[pr.i], g = dunStatue(); dunPut(g, rm.ox + b[0], rm.oz + b[1]); DG.statueMeshes.push({ g, rm, i: pr.i }); }
+    if (pr.t === 'statue') { const b = p.st.boxes[pr.i], g = pr.crate ? dunCrate() : dunStatue(); dunPut(g, rm.ox + b[0], rm.oz + b[1]); DG.statueMeshes.push({ g, rm, i: pr.i }); }
     if (pr.t === 'statplate') { const m = dunBox(0.9, 0.04, 0.9, 0x6fc3ff, 0x2070a0); dunPut(m, pr.x, pr.z, DUN_ON_FLOOR); }
     if (pr.t === 'platform') { const k = dunKitOn && dunKitModel('blkStone'); if (k) k.scale.set(0.5, 0.25, 0.5); const m = k || dunBox(1, 0.5, 1, 0xc6a46c); dunPut(m, pr.x, pr.z, -0.25); DG.platMeshes.push({ m, i: pr.i, rm }); }   // SPEC-093: a stone block
   }
@@ -22253,6 +22370,7 @@ function dunBuildProps() {
 }
 const dunWrap = (s, n) => { const out = []; let line = ''; for (const w of String(s).split(' ')) { if ((line + ' ' + w).trim().length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; };
 const dunRuneChar = s => ({ circle: '●', triangle: '▲', square: '■', star: '★' }[s] || '?');
+function dunCrate() { const b = shapeBin().at(0, 0, 0, 0); b.box(0.94, 0.94, 0.94, 0x9a6a3c, 0, 0.47, 0); b.box(0.98, 0.12, 0.98, 0x6b4a28, 0, 0.9, 0); b.box(0.98, 0.12, 0.98, 0x6b4a28, 0, 0.06, 0); const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); return g; }   // Block climb's wooden block, one high (0.6.191)
 function dunStatue() { const b = shapeBin().at(0, 0, 0, 0); b.box(0.9, 0.3, 0.9, 0xb8862b, 0, 0.15, 0); b.cyl(0.32, 2.05, 0xf2d27a, 0, 1.32, 0); b.ball(0.32, 0xf2d27a, 0, 2.6, 0);   /* 3 blocks high since 0.6.190, like its cells */ const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); return g; }   // golden, so it never looks like a grey pillar (0.6.171)
 // Riddle things, drawn from a few shapes each
 function dunThing(w) {
@@ -22294,7 +22412,7 @@ function dunDrawRoom(rm) {
     for (const [x, z] of [[p.src[0] - 0.4, p.src[1]], ...B.cells]) { const m = dunBox(0.5, 0.08, 0.5, 0xfff0a0, 0xffe060); m.position.set(dunWX(1 + x + 1), dunWY(1.35), dunWZ(rm.z0 + 1 + z)); rm.beamG.add(m); }
     if (rm.crystal) rm.crystal.material.emissive.setHex(B.hit ? 0x6fc3ff : 0x204060);
   }
-  if (rm.kind === 'statues') for (const s of DG.statueMeshes) if (s.rm === rm) { const b = st.boxes[s.i]; s.g.position.set(dunWX(rm.ox + b[0]), dunWY(), dunWZ(rm.oz + b[1])); }
+  if (dunPushy(rm.kind)) for (const s of DG.statueMeshes) if (s.rm === rm) { const b = st.boxes[s.i]; s.g.position.set(dunWX(rm.ox + b[0]), dunWY(), dunWZ(rm.oz + b[1])); }
 }
 // ---- Playing a room: every move goes through the kind's act(); a wrong move pops back and costs nothing ----
 function dunAct(rm, a, quiet) {
@@ -22302,11 +22420,11 @@ function dunAct(rm, a, quiet) {
   const K = pzKind(rm.kind), before = rm.st;
   let st = K.act(rm.p, rm.st, a);
   if (st.pop) {
-    sfx('fizzle'); if (!quiet) say(rm.kind === 'statues' ? DUN_TEXT.statueStuck : DUN_TEXT.pop, 1500);
+    sfx('fizzle'); if (!quiet) say(dunPushy(rm.kind) ? DUN_TEXT.statueStuck : DUN_TEXT.pop, 1500);
     st = { ...st }; delete st.pop;
-    if (rm.kind === 'tiles') dunToRoomStart(rm);
+    if (rm.kind === 'tiles' || K.back) dunToRoomStart(rm);
   } else sfx('tap');
-  if (rm.kind === 'statues') { const m = st.moved; delete st.moved; if (m !== undefined) dunStatueCells(rm, before, st); }
+  if (dunPushy(rm.kind)) { const m = st.moved; delete st.moved; if (m !== undefined) dunStatueCells(rm, before, st); }
   rm.hist.push(before); if (rm.hist.length > 200) rm.hist.shift();
   rm.st = st; rm.glowA = '';
   dunDrawRoom(rm);
@@ -22332,11 +22450,11 @@ function dunStatueMark(rm, h) {
 function dunStatueCells(rm, a, b) {
   if (dunMarkG && dunMarkG.userData.rm === rm) { dunMarkG.parent && dunMarkG.parent.remove(dunMarkG); dunMarkG = null; }
   for (const x of a.boxes) for (let y = DUN_FL; y < DUN_FL + DUN_LOW_WALL; y++) dunSetCell(rm.ox + x[0], y, rm.oz + x[1], DC.AIR);
-  for (const x of b.boxes) for (let y = DUN_FL; y < DUN_FL + DUN_LOW_WALL; y++) dunSetCell(rm.ox + x[0], y, rm.oz + x[1], DC.STATUE);   // 3 high (0.6.190)
+  for (const x of b.boxes) for (let y = DUN_FL; y < DUN_FL + (rm.p.low ? 1 : DUN_LOW_WALL); y++) dunSetCell(rm.ox + x[0], y, rm.oz + x[1], DC.STATUE);   // 3 high (0.6.190); Block climb's blocks one high (0.6.191)
 }
 function dunToRoomStart(rm) { px = DUN_X0 + 6.5; pz = DUN_Z0 + rm.z0 + 0.5; py = dunWY(0.01); vx = vz = vy = 0; }
-function dunUndo(rm) { if (!rm || rm.solved || !rm.hist.length) return; const b = rm.st; rm.st = rm.hist.pop(); if (rm.kind === 'statues') dunStatueCells(rm, b, rm.st); dunDrawRoom(rm); sfx('tap'); }
-function dunReset(rm) { if (!rm || rm.solved) return; const b = rm.st; rm.st = JSON.parse(JSON.stringify(rm.p.st)); rm.hist = []; if (rm.kind === 'statues') { dunStatueCells(rm, b, rm.st); dunToRoomStart(rm); } if (rm.kind === 'tiles' || rm.kind === 'lava') dunToRoomStart(rm); dunDrawRoom(rm); sfx('tap'); }
+function dunUndo(rm) { if (!rm || rm.solved || !rm.hist.length) return; const b = rm.st; rm.st = rm.hist.pop(); if (dunPushy(rm.kind)) dunStatueCells(rm, b, rm.st); dunDrawRoom(rm); sfx('tap'); }
+function dunReset(rm) { if (!rm || rm.solved) return; const b = rm.st; rm.st = JSON.parse(JSON.stringify(rm.p.st)); rm.hist = []; if (dunPushy(rm.kind)) { dunStatueCells(rm, b, rm.st); dunToRoomStart(rm); } if (rm.kind === 'tiles' || rm.kind === 'lava' || pzKind(rm.kind).back) dunToRoomStart(rm); dunDrawRoom(rm); sfx('tap'); }
 function dunSolved(rm) {
   rm.solved = true;
   if (rm.door !== null && rm.door !== undefined) for (let x = 5; x <= 7; x++) for (let y = DUN_FL; y < DUN_FL + 3; y++) dunSetCell(x, y, rm.door, DC.AIR);
@@ -22409,7 +22527,8 @@ function dunTick(dt) {
       rm.t += dt;
       if (!rm.hinted && rm.t > (DG.fd ? FD.hint : DUN.hintSec) * (rm.mods.fewHints ? 2 : 1)) { rm.hinted = true; say(DUN_TEXT.stuck, 3000); dunHudKey = ''; }   // the First dive: sooner (SPEC-099)
       if (rm.kind === 'tiles') { const tx = Math.floor(lx) - rm.tx0, tz = Math.floor(lz) - rm.tz0; if (tx >= 0 && tz >= 0 && tx < rm.p.W && tz < rm.p.L && onGround) { const k = tx + ',' + tz; if (rm.lastTile !== k) { rm.lastTile = k; dunAct(rm, { x: tx, z: tz }); } } else if (tz < 0) rm.lastTile = ''; }
-      if (rm.kind === 'statues') dunPushTick(rm, dt);
+      if (dunPushy(rm.kind)) dunPushTick(rm, dt);
+      if (pzKind(rm.kind).stepAt) { const a = onGround ? pzKind(rm.kind).stepAt(rm.p, rm.st, 12 - Math.floor(lx), Math.floor(lz) - rm.z0) : null, k = a ? JSON.stringify(a) : ''; if (a && rm.lastTile !== k) { rm.lastTile = k; dunAct(rm, a); } else if (!a && onGround) rm.lastTile = ''; }   // rooms crossed on foot (Falling bridge, 0.6.191)
     }
     // the end of the floor
     const ex = dunP.props.find(p => ['stairs', 'chest', 'vault'].includes(p.t));
@@ -22427,6 +22546,7 @@ function dunTick(dt) {
 // Pushing a statue: walking against it for a moment slides it one cell, if the cell behind it is free
 function dunPushTick(rm, dt) {
   const ox = rm.ox, oz = rm.oz, gx = Math.floor(px - DUN_X0) - ox, gz = Math.floor(pz - DUN_Z0) - oz;
+  if (rm.p && rm.p.low && py > dunWY(0.5)) { dunPushT = 0; return; }   // standing on a Block climb block: walking off it pushes nothing
   const mvx = Math.abs(vx) > Math.abs(vz) ? Math.sign(vx) : 0, mvz = mvx ? 0 : Math.sign(vz);
   if (!mvx && !mvz) { dunPushT = 0; return; }
   const d = mvx > 0 ? 'E' : mvx < 0 ? 'W' : mvz > 0 ? 'S' : 'N', [dx, dz] = PZ_DIRS[d];
@@ -22611,7 +22731,7 @@ function dunTapAt(x, y) {
 function dunTapDo(info) {
   if (!info || !DG) return;
   const rm = info.rm;
-  if (rm && !rm.solved && rm.p && rm.kind !== 'statues') { const g = Math.hypot((px - DUN_X0) - 6, (pz - DUN_Z0) - (rm.z0 + rm.z1) / 2); if (g > 9) { say('Walk closer.', 1200); return; } }
+  if (rm && !rm.solved && rm.p && !dunPushy(rm.kind)) { const g = Math.hypot((px - DUN_X0) - 6, (pz - DUN_Z0) - (rm.z0 + rm.z1) / 2); if (g > 9) { say('Walk closer.', 1200); return; } }
   if (info.t === 'wheel') return dunAct(rm, { w: info.i });
   if (info.t === 'pad') return dunAct(rm, { b: info.b });
   if (info.t === 'thing') return dunAct(rm, { o: info.i });
@@ -22644,9 +22764,9 @@ function dunHudShow(on) {
       if (b.dataset.dh === 'undo') dunUndo(rm);
       if (b.dataset.dh === 'reset') dunReset(rm);
       if (b.dataset.dh === 'hint' && rm && rm.p && !rm.solved) {
-        if (rm.kind === 'statues') rm.st.hero = dunStatueHero(rm);   // where the hero really is now (pushes only noted it before)
+        if (dunPushy(rm.kind)) rm.st.hero = dunStatueHero(rm);   // where the hero really is now (pushes only noted it before)
         const h = pzKind(rm.kind).hint(rm.p, rm.st); say(dunHintWords(rm, h), 4000); rm.hinted = true;
-        if (rm.kind === 'statues') dunStatueMark(rm, h);
+        if (dunPushy(rm.kind)) dunStatueMark(rm, h);
         if (pzKind(rm.kind).view && h) { rm.glowA = JSON.stringify(h); dunDrawRoom(rm); }
       }
       if (b.dataset.dh === 'bag') say(DUN_TEXT.bagTitle + ': ' + (Object.entries(DG.bag).map(([id, n]) => n + ' ' + (ITEMS[id] ? ITEMS[id].name : id)).join(', ') || DUN_TEXT.empty), 3000);
@@ -22671,7 +22791,7 @@ function dunHintWords(rm, h) {
   if (rm.kind === 'mirrors') return 'Turn mirror ' + (h.m + 1) + '.';
   if (rm.kind === 'riddle') return p.how === 'starts' ? 'Say each name. Which sound comes first?' : DUN_TEXT.stuck;
   if (rm.kind === 'tiles') return p.rule.text + '. Look before you step.';
-  if (rm.kind === 'statues') return DUN_TEXT.statueHint;
+  if (dunPushy(rm.kind)) return DUN_TEXT.statueHint;
   return DUN_TEXT.stuck;
 }
 function dunLeaveAsk() {
@@ -22792,7 +22912,8 @@ function dunTeamTick() {
 // Where the heroes of this team run stand now (this hero and the friends below on the same floor), in box cells
 function dunTeamHeroes() {
   const out = [[Math.floor(px - DUN_X0), Math.floor(pz - DUN_Z0)]], d = DUNGEONS.findIndex(x => x.id === DG.id);
-  for (const f of others.values()) { const t = f.m && Array.isArray(f.m.dt) ? f.m.dt : null; if (t && t[0] === d && t[2] === DG.floor) out.push([Math.floor(f.x - DUN_X0), Math.floor(f.z - DUN_Z0)]); }
+  out[0].key = String(pid);   // presence keys only tell this device its place in the team (0.6.191): nothing is sent
+  for (const [key, f] of others) { const t = f.m && Array.isArray(f.m.dt) ? f.m.dt : null; if (t && t[0] === d && t[2] === DG.floor) { const h = [Math.floor(f.x - DUN_X0), Math.floor(f.z - DUN_Z0)]; h.key = String(key); out.push(h); } }
   return out;
 }
 // Friends below on this floor are drawn in the Underhum; everyone else stays in the world
@@ -22813,8 +22934,21 @@ function dunTeamRooms() {
     if (rm.solved || !rm.p || pzKind(rm.kind).play !== 'team') continue;
     if (rm.kind === 'switches') { const sw = dunP.props.filter(q => q.t === 'switch' && q.z >= rm.z0 && q.z <= rm.z1); rm.st = { on: sw.map(q => H2.some(([x, z]) => x === q.x && z === q.z)) }; (rm.sw || []).forEach((m, i) => m.material.emissive.setHex(rm.st.on[i] ? 0xffd54a : 0x6a4a10)); }
     if (rm.kind === 'plates') { const tp = dunP.props.filter(q => q.t === 'tplate' && q.z >= rm.z0 && q.z <= rm.z1); rm.st = { on: tp.map(q => H2.some(([x, z]) => x === q.x && z === q.z)) }; }
-    if (pzKind(rm.kind).done(rm.p, rm.st)) dunSolved(rm);
+    const K = pzKind(rm.kind);
+    if (K.stand) {   // the team rooms drawn by their view (0.6.191): the heroes' cells in the view's places, x left to right
+      const me = H2.map(h => h.key).sort().indexOf(String(pid)), ns = K.stand(rm.p, rm.st, H2.map(([x, z]) => [12 - x, z - rm.z0]), Math.max(0, me));
+      if (JSON.stringify(ns) !== JSON.stringify(rm.st)) { rm.st = ns; dunDrawRoom(rm); }
+      if (K.gate) dunGateCells(rm, K.gate(rm.p, rm.st), H2);
+    }
+    if (pzKind(rm.kind).done(rm.p, rm.st)) { dunSolved(rm); if (K.gate) { dunGateCells(rm, [], []); rm.st = { ...rm.st, open: true }; dunDrawRoom(rm); } }
   }
+}
+// Hold the gate (0.6.191): the gate's cells are solid while it is shut, except a cell a hero stands in
+function dunGateCells(rm, shut, H2) {
+  const want = new Set(shut.map(([x, z]) => (12 - x) + ',' + (rm.z0 + z)).filter(k => !H2.some(([x, z]) => x + ',' + z === k))), had = rm.gateShut || new Set();
+  for (const k of had) if (!want.has(k)) { const [x, z] = k.split(',').map(Number); for (let y = DUN_FL; y < DUN_FL + 3; y++) dunSetCell(x, y, z, DC.AIR); }
+  for (const k of want) if (!had.has(k)) { const [x, z] = k.split(',').map(Number); for (let y = DUN_FL; y < DUN_FL + 3; y++) dunSetCell(x, y, z, DC.STATUE); }
+  rm.gateShut = want;
 }
 // ---- Saved with the game ----
 // A game closed while below (0.6.172, Nick: "when I log out and back in I teleport back"): the run is kept with the game,
@@ -22868,7 +23002,7 @@ function dunResume() {
 function dunReopen(rm) {
   const K = pzKind(rm.kind), before = rm.st;
   let st = JSON.parse(JSON.stringify(rm.p.st)); for (const a of rm.p.sol || []) { st = K.act(rm.p, st, a); delete st.pop; }
-  if (rm.kind === 'statues') { delete st.moved; dunStatueCells(rm, before, st); }
+  if (dunPushy(rm.kind)) { delete st.moved; dunStatueCells(rm, before, st); }
   rm.st = st; rm.solved = true;
   if (rm.door !== null && rm.door !== undefined) for (let x = 5; x <= 7; x++) for (let y = DUN_FL; y < DUN_FL + 3; y++) dunSetCell(x, y, rm.door, DC.AIR);
   for (const d of dunGroup.children.filter(o => o.name === 'doors')) dunGroup.remove(d);
@@ -24893,7 +25027,8 @@ window.gameTest = {
     act: (i, a) => { dunAct(dunP.rooms[i], a, true); return JSON.parse(JSON.stringify(dunP.rooms[i].st)); },
     // 0.6.187: the pieces of a kind drawn by its view, and a tap on one (as a finger's tap reaches dunTapDo)
     pieces: i => { const rm = dunP.rooms[i]; return Object.entries(rm.pv || {}).map(([k, e]) => { const f = e.o.userData.face || e.o, w = new THREE.Vector3(); f.getWorldPosition(w); return { k, a: e.a, tap: dunTaps.includes(f) && !!(f.userData.dun), shown: e.o.parent === dunGroup, at: [w.x - DUN_X0, w.y - DUN_Y0, w.z - DUN_Z0] }; }); },
-    tapPiece: (i, a) => { const rm = dunP.rooms[i], e = Object.values(rm.pv || {}).find(x => x.a === JSON.stringify(a)); if (!e) return false; const f = e.o.userData.face || e.o; dunTapDo(f.userData.dun); return true; },
+    tapPiece: (i, a) => { const rm = dunP.rooms[i], e = Object.values(rm.pv || {}).find(x => x.a === JSON.stringify(a)); if (!e) return false; const f = e.o.userData.face || e.o; if (!f.userData.dun && pzKind(rm.kind).stepAt) { dunAct(rm, a); return true; } dunTapDo(f.userData.dun); return true; },   // a room crossed on foot: the step's move (0.6.191)
+    walks: () => PUZZLE_KINDS.filter(k => k.stepAt).map(k => k.id),
     mark: i => { const rm = dunP.rooms[i]; return !!rm.pvMark; },
     viewKinds: () => PUZZLE_KINDS.filter(k => k.view && k.play === 'solo').map(k => k.id), kindIds: () => PUZZLE_KINDS.map(k => k.id),
     hintPress: i => { const rm = dunP.rooms[i]; rm.hinted = true; dunHudKey = ''; dunHudDraw(); const b = document.querySelector('[data-dh="hint"]'); if (b) b.click(); return { mark: !!dunMarkG }; },

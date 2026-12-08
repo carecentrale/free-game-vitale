@@ -191,7 +191,7 @@ test('SPEC-087 done when 5 and 6: "too long to check" rooms appear only behind t
   assert.match(game, /notes: \{ name: 'Note-finder'/);
 });
 test('SPEC-087: every kind is tagged with its school subject, solo or team, an estimate, a goal; generic puzzle types only', () => {
-  eq(A.PUZZLE_KINDS.map(k => k.no).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40]);
+  eq(A.PUZZLE_KINDS.map(k => k.no).sort((a, b) => a - b), Array.from({ length: 42 }, (_, i) => i + 1));
   for (const K of A.PUZZLE_KINDS) { assert.ok(K.subject && ['solo', 'team'].includes(K.play) && K.est > 0 && K.goal, K.id); for (const f of ['make', 'solve', 'act', 'done', 'hint']) assert.equal(typeof K[f], 'function', K.id + ' ' + f); }
   for (const k of A.PUZZLE_KINDS) for (const s of ['on', 'w']) assert.ok(admin.includes("['pz_" + k.id + '_' + s + "', 'puzzles'"), k.id + ' ' + s);
 });
@@ -260,7 +260,7 @@ test('SPEC-088 done when 2 and 3: a team floor has a room that needs everyone; t
   const o = { seed: SEED, dun: 'twofold', day: '2026-12-05', floor: 2, setting: 'bold', math: 30, words: 30, last: 6, team: 2 };
   for (let f = 1; f <= 6; f++) {
     const a = A.dunFloorPlan({ ...o, floor: f }), b = B.dunFloorPlan({ ...o, floor: f });
-    assert.ok(a.kinds.some(k => ['switches', 'plates'].includes(k)), 'floor ' + f + ': ' + a.kinds);
+    assert.ok(a.kinds.some(k => A.pzKind(k).play === 'team'), 'floor ' + f + ': ' + a.kinds);
     eq(a.kinds, b.kinds); eq([...a.cells], [...b.cells]);
     assert.ok(A.dunFloorWalkable(a).ok, 'walkable ' + f);
     const three = A.dunFloorPlan({ ...o, floor: f, team: 3 });
@@ -271,7 +271,7 @@ test('SPEC-088 done when 2 and 3: a team floor has a room that needs everyone; t
   const pl = A.pzRoom('plates', 'p', { depth: 3, math: 5, words: 5, setting: 'bold', mods: {}, heroes: 3 }, []), KP = A.pzKind('plates');
   assert.equal(pl.n, 3); let st = pl.st; for (const a of pl.sol) st = KP.act(pl, st, a); assert.ok(KP.done(pl, st));
   // solo dungeons never get a team room
-  for (let f = 1; f <= 20; f++) assert.ok(!A.dunFloorPlan({ ...o, dun: 'clinkety', team: 0, floor: f }).kinds.some(k => ['switches', 'plates'].includes(k)));
+  for (let f = 1; f <= 20; f++) assert.ok(!A.dunFloorPlan({ ...o, dun: 'clinkety', team: 0, floor: f }).kinds.some(k => A.pzKind(k).play === 'team'));
 });
 test('SPEC-088: only friends already in the same world, no text; team humstones follow Playing together; the two records; the Team diver badge', () => {
   assert.match(worldBlock, /function dunTeamAtStone\(d, o\)/);
@@ -325,12 +325,12 @@ test('0.6.170: the statue hint is always a real push: stand there, walk that way
   }
   assert.ok(rooms > 30);
   assert.match(A.DUN_TEXT.statueHint, /green glow/);
-  assert.match(game, /if \(rm\.kind === 'statues'\) return DUN_TEXT\.statueHint;/, 'no left or right: the camera can face any way');
-  assert.match(game, /if \(rm\.kind === 'statues'\) dunStatueMark\(rm, h\);/, 'the hint shows the place on the floor');
+  assert.match(game, /if \(dunPushy\(rm\.kind\)\) return DUN_TEXT\.statueHint;/, 'no left or right: the camera can face any way');
+  assert.match(game, /if \(dunPushy\(rm\.kind\)\) dunStatueMark\(rm, h\);/, 'the hint shows the place on the floor');
 });
 
 test('0.6.171: every statue is drawn: its prop has a place inside its room (Nick: "the statue was invisible")', () => {
-  assert.match(game, /props\.push\(\{ t: 'statue', i, x: ox \+ b\[0\], z: oz \+ b\[1\] \}\)/);
+  assert.match(game, /props\.push\(\{ t: 'statue', i, x: ox \+ b\[0\], z: oz \+ b\[1\], crate: !!p\.low \}\)/);
   assert.match(game, /function dunStatue\(\) \{[^\n]*0xf2d27a/, 'golden, not grey like the pillars');
 });
 
@@ -430,4 +430,66 @@ test('SPEC-087 more kinds (0.6.187): floors with the new kinds can be walked fro
     assert.ok(A.dunFloorWalkable(P).ok, 'floor ' + f + ': ' + P.kinds.join(' '));
   }
   for (const K of A.PUZZLE_KINDS.filter(k => k.view && k.play === 'solo')) assert.ok(seen.has(K.id), K.id + ' appears in a dungeon');
+});
+
+// ---- 0.6.191: the last kinds of SPEC-087's catalogue ----
+const setDunAll = only => A.setDunSettings(only ? Object.fromEntries(A.PUZZLE_KINDS.filter(k => k.play === 'solo').map(k => ['pz_' + k.id + '_on', k.id === only ? 1 : 0])) : {});
+const findRoom = (kind, extra = {}) => { for (let f = 1; f <= 200; f++) { const P = A.dunFloorPlan({ seed: SEED, dun: extra.team ? 'twofold' : 'glintwell', day: '2026-12-08', floor: f, setting: 'bold', math: 40, words: 40, last: 200, ...extra }); const rm = P.rooms.find(r => r.kind === kind); if (rm) return { P, rm }; } return null; };
+test('SPEC-087 last kinds (0.6.191): Block climb is the statue room with a ledge three high: blocks one high are pushed onto the marks at its foot', () => {
+  const K = A.pzKind('climb');
+  assert.ok(K.push && A.pzKind('statues').push !== true, 'pushed by walking, like the statues');
+  for (let i = 0; i < 300; i++) {
+    const p = A.pzRoom('climb', 'c' + i, ctxFor(i), []);
+    assert.ok(p && p.low);
+    for (const q of p.plates) { assert.equal(q[1], p.S - 3); assert.equal(p.grid[p.S - 2][q[0]], '#', 'a mark is at the foot of the ledge'); }
+    let st = p.st; for (const a of p.sol) st = K.act(p, st, a); assert.ok(K.done(p, st));
+  }
+  setDunAll('climb'); const { P, rm } = findRoom('climb'); setDunAll();
+  const b = rm.p.st.boxes[0], ox = rm.ox, oz = rm.oz;
+  assert.equal(A.dunCellAt(P, ox + b[0], A.DUN_FL, oz + b[1]), A.DC.STATUE); assert.equal(A.dunCellAt(P, ox + b[0], A.DUN_FL + 1, oz + b[1]), A.DC.AIR, 'one high: a hero can climb on it');
+  assert.equal(A.dunCellAt(P, ox + 1, A.DUN_FL + 2, oz + rm.p.S - 2), A.DC.WALL, 'the ledge is three high (a double jump from a block)');
+  assert.ok(A.dunFloorWalkable(P).ok);
+  assert.match(game, /if \(rm\.p && rm\.p\.low && py > dunWY\(0\.5\)\) \{ dunPushT = 0; return; \}/, 'standing on a block pushes nothing');
+});
+test('SPEC-087 last kinds (0.6.191): Falling bridge: the glowing blocks show the pattern, a wrong block drops the hero back, sides are walls, the bridge is crossed on foot', () => {
+  const K = A.pzKind('bridge');
+  for (let i = 0; i < 300; i++) {
+    const p = A.pzRoom('bridge', 'b' + i, ctxFor(i), []);
+    assert.ok(p.show >= p.per && new Set(p.safe.slice(0, p.per)).size >= 2, 'one whole turn of the pattern shows');
+    for (let z = 0; z < p.L; z++) assert.equal(p.safe[z], p.safe[z % p.per]);
+    const wrong = (p.safe[0] + 1) % 3; assert.ok(K.act(p, p.st, { x: wrong, z: 0 }).pop);
+    assert.equal(K.act(p, p.st, { x: p.safe[2], z: 2 }).row, 0, 'a row jumped over is not crossed');
+    eq(K.stepAt(p, p.st, 6, 2), { x: 1, z: 0 }); assert.equal(K.stepAt(p, p.st, 4, 2), null);
+  }
+  assert.ok(K.back);
+  setDunAll('bridge'); const { P, rm } = findRoom('bridge'); setDunAll();
+  assert.equal(A.dunCellAt(P, 12 - 2, A.DUN_FL, rm.z0 + 3), A.DC.WALL); assert.equal(A.dunCellAt(P, 6, A.DUN_FL, rm.z0 + 3), A.DC.AIR);
+  assert.ok(A.dunFloorWalkable(P).ok);
+  assert.match(game, /if \(pc\.a && !K\.stepAt\) \{ face\.userData\.dun/, 'not crossed by tapping');
+});
+test('SPEC-087 last kinds (0.6.191): the three new team rooms need everyone, from where the heroes stand only', () => {
+  const G = A.pzKind('gate'), g = A.pzRoom('gate', 'g', { depth: 5, math: 5, words: 5, setting: 'bold', mods: {}, heroes: 2 }, []);
+  assert.equal(G.stand(g, g.st, [[3, 2]]).open, true); assert.equal(G.stand(g, g.st, [[3, 3]]).open, false);
+  assert.ok(!G.done(g, G.stand(g, g.st, [[6, 6]])), 'one hero alone never finishes');
+  assert.ok(!G.done(g, G.stand(g, g.st, [[3, 2], [6, 6]])), 'the holder is still behind');
+  assert.ok(G.done(g, G.stand(g, g.st, [[6, 5], [9, 6]])), 'everyone past');
+  assert.equal(G.gate(g, { open: false }).length, 11); assert.equal(G.gate(g, { open: true }).length, 0);
+  const S = A.pzKind('split');
+  for (let i = 0; i < 100; i++) {
+    const p = A.pzRoom('split', 's' + i, ctxFor(i), []), at = [4 + 2 * (p.ans % 3), 3 + 2 * Math.floor(p.ans / 3)];
+    assert.equal(new Set(p.tiles.map(t => t.c + t.s)).size, 9, 'nine different tiles');
+    assert.equal(p.tiles.filter(t => t.c === p.tiles[p.ans].c).length, 3, 'a colour alone leaves three');
+    assert.equal(p.tiles.filter(t => t.s === p.tiles[p.ans].s).length, 3, 'a rune alone leaves three');
+    assert.ok(!S.done(p, S.stand(p, p.st, [at], 0)) && S.done(p, S.stand(p, p.st, [at, at], 0)), 'two on the tile together');
+    const v0 = S.view(p, S.stand(p, p.st, [[6, 0]], 0)), v1 = S.view(p, S.stand(p, p.st, [[6, 0]], 1));
+    assert.match(v0.pieces.find(x => x.k === 'half0').text, /colour/); assert.match(v1.pieces.find(x => x.k === 'half1').text, /rune/);
+    assert.ok(!v0.pieces.some(x => x.k === 'half1'), 'each device shows only its own half');
+  }
+  const T = A.pzKind('twin');
+  for (let i = 0; i < 100; i++) {
+    const p = A.pzRoom('twin', 't' + i, ctxFor(i), []), l = p.sol[0].at[0], r = p.sol[0].at[1];
+    assert.ok(!T.done(p, T.stand(p, p.st, [l])) && !T.done(p, T.stand(p, p.st, [r])) && T.done(p, T.stand(p, p.st, [l, r])), 'both boards at once');
+  }
+  for (const k of ['gate', 'split', 'twin']) { assert.equal(A.pzKind(k).play, 'team'); assert.equal(typeof A.pzKind(k).stand, 'function'); }
+  assert.match(game, /const me = H2\.map\(h => h\.key\)\.sort\(\)\.indexOf\(String\(pid\)\)/, 'the place in the team comes from the presence keys already there');
 });
