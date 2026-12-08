@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.198 (3D)</title>
+<title>Adventurers of Drenerics v0.6.199 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7476,6 +7476,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.199', title: 'A page for parents', items: [
+    'Grown-ups: dreneric.com/parents now shows how the game keeps children safe, an example of your child\'s learning card and everything the parent portal can do.',
+  ] },
   { v: '0.6.198', title: 'No more getting stuck in the ground', items: [
     'Fixed: stepping up to some catapults could put your hero inside the ground, stuck with only the helmet showing.',
     'If a hero ever ends up inside blocks, the game now lifts them out onto the ground.'] },
@@ -17590,7 +17593,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.198';
+const VERSION = '0.6.199';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

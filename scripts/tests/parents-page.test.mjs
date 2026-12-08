@@ -112,7 +112,7 @@ test('done when 9: parent_landing records: what, the site name or direct, a part
   for (const w of ["landingRec('seen'", "landingRec('part'", "landingRec('tap'", "landingRec('question'", "landingRec('signin', 'make_account')", "landingRec('signin', 'google')", "landingRec('signin', 'email')"]) assert.ok(block.includes(w), w);
   assert.ok(!/\$\('email'\)\.value[^;]*landingRec\('signin', 'email', /.test(block), 'nothing typed is recorded');
   assert.match(read('docs/EVENTS.md'), /\| `parent_landing` \|[^\n]*\| "Parents page visits" \|/);
-  assert.match(read('www/privacy.html'), /<tr><td>Parents page visits \(since 0\.6\.197\)<\/td>/);
+  assert.match(read('www/privacy.html'), /<tr><td>Parents page visits \(since 0\.6\.199\)<\/td>/);
 });
 
 test('the top bar\'s and the home page\'s For parents lead here; signed in, Account opens this page again', () => {
