@@ -6,6 +6,8 @@
 //   PLAY_RTDN_KEY                (optional) a key in the push address (?key=...); since 4 Dec 2026 Google signs each notice instead
 //   ANTHROPIC_ADMIN_KEY          Anthropic Admin key, used only here, only to set the monthly spend limit
 //   RESEND_API_KEY               the owner's warning emails
+//   STRIPE_SECRET_KEY            Stripe's secret key (SPEC-100 E): checkout pages, the billing page, customers
+//   STRIPE_WEBHOOK_SECRET        the signing secret of Stripe's webhook endpoint (this function's address)
 // Calls:
 //   POST { action: 'start', product, cents, currency, step }   grown-up signed in: the money step (once) and the budget, then
 //        { ok, start, buyer } (buyer: the code the game gives Google Play) or { error }.
@@ -14,9 +16,15 @@
 //   POST from Google Pub/Sub push, signed by Google (OIDC token for PUSH_ACCOUNT, audience PUSH_URL): renewals,
 //        cancellations, payment problems, refunds. (Or ?key=<PLAY_RTDN_KEY> if that secret is set.)
 //   POST { action: 'hourly' } with x-cron-secret               prices, the AI cap, Anthropic's limit, warnings, flags, refunds.
+//   POST { action: 'checkout', product, country, cents, currency, step, budget?, topup? }   grown-up signed in on the website
+//        (SPEC-100 E): the money step, the limit and one plan per family (engine_web_start), then Stripe's checkout page for
+//        Google Play's price in that country. { ok, url } or { error }.
+//   POST { action: 'billing' }                                   grown-up signed in: Stripe's billing page (manage or cancel).
+//   POST from Stripe, signed (Stripe-Signature, STRIPE_WEBHOOK_SECRET): paid, renewed, changed, ended, refunded, disputed.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { ORIGINS, PACKAGE, readStart, readVerify, startAnswer, readNotice, oneTimeState, subState, subPaid, subExpiry, buyerOf, gives,
-  cents, capCad, anthropicAmount, warnings, warnEmail, pushClaimsOk } from './logic.mjs';
+  cents, capCad, anthropicAmount, warnings, warnEmail, pushClaimsOk, SITE, STRIPE_VERSION, stripeForm, stripeSigOk, readCheckout, webStartAnswer,
+  checkoutParams, readStripe } from './logic.mjs';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const cors = (req: Request) => { const o = req.headers.get('origin') || ''; return { 'access-control-allow-origin': ORIGINS.includes(o) ? o : ORIGINS[0], 'vary': 'origin', 'access-control-allow-headers': 'content-type, apikey, authorization', 'access-control-allow-methods': 'POST, OPTIONS' }; };
@@ -212,6 +220,7 @@ async function hourly() {
     const { data: late } = await db.from('subscriptions').select('token_hash,product_id').in('state', ['active', 'grace', 'cancelled', 'hold', 'paused']).lt('expires_at', new Date().toISOString()).limit(20);
     for (const s of late || []) { const { data: t } = await db.from('play_tokens').select('token').eq('token_hash', s.token_hash).maybeSingle(); if (t) await handle(t.token, s.product_id, null); }
   }
+  if (new Date().getUTCHours() === 10) await db.rpc('stripe_events_purge');   // Stripe's handled notices: 60 days
   // the game's AI cap, and Anthropic's limit after it
   const { data: capRow } = await db.rpc('ai_cap_now');
   const change = await syncAnthropic(capRow, S);
@@ -235,13 +244,144 @@ async function hourly() {
   return out;
 }
 
+// ---- Stripe, the second payment source (SPEC-100 version 4, part E) ----
+async function stripe(path: string, body?: Record<string, unknown>, idem?: string) {
+  const key = Deno.env.get('STRIPE_SECRET_KEY');
+  if (!key) return { ok: false, j: null as any };
+  const h: Record<string, string> = { authorization: 'Bearer ' + key, 'stripe-version': STRIPE_VERSION };
+  if (body) h['content-type'] = 'application/x-www-form-urlencoded';
+  if (idem) h['idempotency-key'] = idem;
+  const r = await fetch('https://api.stripe.com/v1' + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? stripeForm(body) : undefined });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) console.log('stripe', path, r.status, j && j.error && j.error.type);
+  return { ok: r.ok, j };
+}
+// the grown-up's Stripe customer: only their account id goes to Stripe (Stripe's page asks for the email for the receipt)
+async function stripeCustomer(user: string, make: boolean): Promise<string | null> {
+  const { data } = await db.from('stripe_customers').select('customer').eq('user_id', user).maybeSingle();
+  if (data) return data.customer;
+  if (!make) return null;
+  const c = await stripe('/customers', { metadata: { user } }, 'customer-' + user);
+  if (!c.ok || !c.j?.id) return null;
+  await db.from('stripe_customers').upsert({ user_id: user, customer: c.j.id }, { onConflict: 'user_id' });
+  return c.j.id;
+}
+// the price for a country: Google Play's, kept by the hourly job (product_prices); Canada falls back on the product's own
+async function priceFor(product: any, country: string): Promise<{ cents: number, currency: string } | null> {
+  const { data } = await db.from('product_prices').select('cents,currency').eq('product_id', product.product_id).eq('country', country).maybeSingle();
+  if (data) return { cents: data.cents, currency: data.currency };
+  if (country === 'CA' && product.play_price_cents) return { cents: product.play_price_cents, currency: product.play_currency || 'CAD' };
+  return null;
+}
+async function checkout(user: any, b: any) {
+  const r = readCheckout(b);
+  if (!r) return { error: 'bad' };
+  const { data: product } = await db.from('products').select('*').eq('product_id', r.product).maybeSingle();
+  if (!product) return { error: 'off' };
+  const pr = await priceFor(product, r.country);
+  if (!pr) return { error: 'price' };
+  if (!Deno.env.get('STRIPE_SECRET_KEY')) return { error: 'off' };
+  const { data: a } = await db.rpc('engine_web_start', { u: user.id, p_product: r.product, p_token: r.step, p_cents: pr.cents, p_currency: pr.currency,
+    p_budget: r.budget, p_topup: r.topup });
+  const ans = webStartAnswer(a);
+  if (!ans.ok) { await rec('purchase_failed', r.product + ' web ' + ans.error); return ans; }
+  const customer = await stripeCustomer(user.id, true);
+  if (!customer) return { error: 'server' };
+  const S = await settings();
+  const s = await stripe('/checkout/sessions', checkoutParams({ product, cents: pr.cents, currency: pr.currency, customer, user: user.id,
+    start: ans.start, site: SITE, tax: Number(S.stripe_tax || 0) === 1 }), 'checkout-' + ans.start);
+  if (!s.ok || !s.j?.url) { await rec('purchase_failed', r.product + ' web server'); return { error: 'server' }; }
+  await rec('purchase_started', r.product + ' web');
+  return { ok: true, url: s.j.url };
+}
+async function billing(user: any) {
+  const customer = await stripeCustomer(user.id, false);
+  if (!customer) return { error: 'none' };
+  const s = await stripe('/billing_portal/sessions', { customer, return_url: SITE + '/parents?part=support' });
+  return s.ok && s.j?.url ? { ok: true, url: s.j.url } : { error: 'server' };
+}
+// paid: a one-time payment (Checkout) or a subscription's invoice (first month or a renewal). Written and given once.
+async function stripePaid(n: any) {
+  const { data: product } = await db.from('products').select('*').eq('product_id', n.product || '').maybeSingle();
+  let user = n.user;
+  if (!user && n.sub) { const { data } = await db.from('subscriptions').select('user_id,product_id').eq('stripe_sub', n.sub).maybeSingle(); user = data?.user_id || null; }
+  if (!product || !user) { console.log('stripe paid: unknown product or grown-up'); return; }
+  const S = await settings();
+  if (n.sub) {
+    const th = await sha('stripe:' + n.sub);
+    const { data: was } = await db.from('subscriptions').select('state,first_order').eq('token_hash', th).maybeSingle();
+    await db.from('subscriptions').upsert({ token_hash: th, source: 'stripe', stripe_sub: n.sub, user_id: user, product_id: product.product_id, state: 'active',
+      expires_at: n.until ? new Date(n.until * 1000).toISOString() : null, first_order: was?.first_order || n.order, latest_order: n.order,
+      updated_at: new Date().toISOString() }, { onConflict: 'token_hash' });
+    if (!was || was.state !== 'active') await rec('subscription_state', product.product_id + ' active');
+  }
+  const { data: had } = await db.from('purchases').select('id,state').eq('order_id', n.order).maybeSingle();
+  let pid = had?.id;
+  if (!had) {
+    let how = null, by = null, mask = null;
+    const q = db.from('purchase_starts').select('id,how').eq('user_id', user).eq('product_id', product.product_id).is('done_at', null);
+    const { data: st } = n.start ? await q.eq('id', n.start).maybeSingle() : await q.gt('started_at', new Date(Date.now() - 3 * 3600e3).toISOString()).order('started_at', { ascending: false }).limit(1).maybeSingle();
+    if (st) { how = st.how; by = user; await db.from('purchase_starts').update({ done_at: new Date().toISOString() }).eq('id', st.id); }
+    if (by) { const { data: u } = await db.auth.admin.getUserById(user); const em = u?.user?.email || ''; if (em.includes('@')) mask = em[0] + '...@' + em.split('@')[1]; }
+    const { data: ins } = await db.from('purchases').insert({ user_id: user, order_id: n.order, purchase_token: n.pay, source: 'stripe', product_id: product.product_id,
+      product_name: product.name, gives: product.gives || null, currency: n.currency, price_cents: Math.max(0, n.total - n.tax), tax_cents: n.tax, total_cents: n.total,
+      state: 'paid', paid_at: new Date().toISOString(), approved_how: how, approved_by: by, approved_mask: mask }).select('id').maybeSingle();
+    pid = ins?.id;
+  }
+  if (!pid) return;
+  const g = gives(product, S, n.first);
+  const { data: isNew } = await db.rpc('engine_grant', { u: user, p_key: 'stripe:' + n.order, p_purchase: pid, p_product: product.product_id, p_gems: g.gems, p_talks: g.talks, p_features: g.features });
+  if (isNew) await rec('purchase_completed', product.product_id + ' web' + (n.sub && !n.first ? ' renewal' : ''));
+}
+async function stripeSub(n: any) {
+  const th = await sha('stripe:' + n.sub);
+  const { data: was } = await db.from('subscriptions').select('state,user_id').eq('token_hash', th).maybeSingle();
+  const until = n.until ? new Date(n.until * 1000).toISOString() : undefined;
+  if (was) {
+    await db.from('subscriptions').update({ state: n.state, ...(until ? { expires_at: until } : {}), updated_at: new Date().toISOString() }).eq('token_hash', th);
+  } else if (n.user && n.product && n.state !== 'ended') {
+    await db.from('subscriptions').upsert({ token_hash: th, source: 'stripe', stripe_sub: n.sub, user_id: n.user, product_id: n.product, state: n.state,
+      expires_at: until || null, updated_at: new Date().toISOString() }, { onConflict: 'token_hash' });
+  }
+  if (!was || was.state !== n.state) await rec('subscription_state', (n.product || 'stripe') + ' ' + n.state);
+}
+async function stripeRefund(n: any) {
+  const keys = [n.pay, n.invoice].filter(Boolean);
+  if (!keys.length) return;
+  const { data: p } = await db.from('purchases').select('order_id').eq('source', 'stripe').or(keys.map(k => `order_id.eq.${k},purchase_token.eq.${k}`).join(',')).limit(1).maybeSingle();
+  if (!p) return;
+  const { data: pid } = await db.rpc('purchase_refunded', { p_order: p.order_id, p_route: n.dispute ? 'chargeback' : 'us' });
+  if (pid) { await db.rpc('engine_take_back', { p_purchase: pid }); await rec('subscription_state', n.dispute ? 'dispute' : 'refund'); }
+}
+async function stripeNotice(raw: string, sig: string) {
+  if (!await stripeSigOk(sig, raw, Deno.env.get('STRIPE_WEBHOOK_SECRET') || '')) return false;
+  let ev: any = null;
+  try { ev = JSON.parse(raw); } catch { return false; }
+  const { error } = await db.from('stripe_events').insert({ id: ev.id, kind: String(ev.type).slice(0, 60) });
+  if (error) return true;   // seen before: handled once
+  const n = readStripe(ev);
+  try {
+    if (n?.kind === 'paid') await stripePaid(n);
+    else if (n?.kind === 'sub') await stripeSub(n);
+    else if (n?.kind === 'refund') await stripeRefund(n);
+  } catch (e) {
+    await db.from('stripe_events').delete().eq('id', ev.id);   // Stripe sends it again later
+    throw e;
+  }
+  return true;
+}
+
 Deno.serve(async req => {
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors(req), 'content-type': 'application/json' } });
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
   if (req.method !== 'POST') return json({ error: 'bad' }, 405);
+  const raw = await req.text();
   let b: any = {};
-  try { b = await req.json(); } catch { /* empty */ }
+  try { b = JSON.parse(raw); } catch { /* empty */ }
   try {
+    // Stripe's notice, signed with the webhook secret
+    const sig = req.headers.get('stripe-signature');
+    if (sig) return (await stripeNotice(raw, sig)) ? json({ ok: true }) : json({ error: 'bad' }, 400);
     // Google's notice (Pub/Sub push), signed by Google (or with the key in the address); the message is only a pointer:
     // Google is asked again
     const key = new URL(req.url).searchParams.get('key');
@@ -273,6 +413,8 @@ Deno.serve(async req => {
       await rec(ans.ok ? 'purchase_started' : 'purchase_failed', r.product + (ans.ok ? '' : ' ' + ans.error));
       return json(ans);
     }
+    if (b.action === 'checkout') return json(await checkout(user, b));
+    if (b.action === 'billing') return json(await billing(user));
     if (b.action === 'verify') {
       const r = readVerify(b);
       if (!r) return json({ error: 'bad' }, 400);

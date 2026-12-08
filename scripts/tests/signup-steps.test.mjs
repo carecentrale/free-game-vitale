@@ -107,3 +107,25 @@ test('in Chrome: step 1 from Make a free parent account; the plan step with Play
     await p.close();
   } finally { await browser.close(); }
 });
+
+test('in Chrome: the pay step by card (part E): price, the grown-up\'s limit, and Pay stays off until the limit covers it', { skip: !process.env.CHROME_PATH && 'needs CHROME_PATH' }, async () => {
+  const { openPortal } = await import(pathToFileURL(path.join(root, 'scripts/portal-shots.mjs')).href);
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+  try {
+    const data = { tables: { market_settings: [{ key: 'buy_live', value: 1 }, { key: 'web_pay', value: 1 }, { key: 'pay_budget_default', value: 20 }],
+      product_prices: [{ product_id: 'supporter_lifetime', country: 'CA', currency: 'CAD', cents: 9999 }] },
+      rpc: { signup_mine: { user_id: 'u1', step: 4, plan: 'lifetime', country: 'CA', first_name: 'Sam' }, money_status: { budget: 2000, spent: 0, topup: 0, left: 2000, currency: 'CAD', max: 20000 } } };
+    const p = await openPortal(browser, { width: 412, signedIn: true, data });
+    await p.waitForSelector('#payBox [data-pay="go"]');
+    const s = await p.evaluate(() => ({ text: document.getElementById('payBox').textContent, over: document.getElementById('payOver').textContent,
+      off: document.querySelector('#payBox [data-pay="go"]').disabled, top: document.getElementById('payTopup').value, sw: document.documentElement.scrollWidth }));
+    assert.match(s.text, /Lifetime/); assert.match(s.text, /99\.99/); assert.match(s.text, /Card numbers never reach us/);
+    assert.match(s.over, /more than your limit of .*20/); assert.match(s.over, /top-up of .*80/);
+    assert.equal(s.off, true); assert.equal(s.top, '0', 'a top-up is never picked for the grown-up'); assert.ok(s.sw <= 412);
+    await p.selectOption('#payTopup', '8000');
+    const after = await p.evaluate(() => ({ over: document.getElementById('payOver').textContent, off: document.querySelector('#payBox [data-pay="go"]').disabled }));
+    assert.equal(after.over, ''); assert.equal(after.off, false);
+    await p.close();
+  } finally { await browser.close(); }
+});

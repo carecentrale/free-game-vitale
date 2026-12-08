@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.205 (3D)</title>
+<title>Adventurers of Drenerics v0.6.206 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7509,6 +7509,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.206', title: 'Behind the scenes for grown-ups', items: [
+    'Behind the scenes: the parents website gets ready for grown-ups to support the game.',
+  ], web: [
+    'Grown-ups: the parents website is ready to take card, Google Pay and Apple Pay payments for a family plan, on Stripe\'s secure page, with a new sign-in and your own limit each time. It opens once payments are switched on.',
+    'A new plan for the whole family is added.',
+  ] },
   { v: '0.6.205', title: 'The hut moves farther as you get better', items: [
     'The better you get at the catapult, the farther the practice hut moves when it is rebuilt: about 30 metres for a Learner, 38 at Steady and 45 at Sure Shot.'] },
   { v: '0.6.204', title: 'The practice hut moves farther', items: [
@@ -17715,7 +17721,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.205';
+const VERSION = '0.6.206';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18014,6 +18020,8 @@ const MARKET_SETTINGS = [
   ['ai_base', 'engine', 20, 0, 10000], ['ai_share', 'engine', 100, 0, 200], ['ai_margin', 'engine', 10, 0, 100], ['ai_high', 'engine', 15, 0, 500], ['ai_warn', 'engine', 80, 10, 100],
   ['prod_supporter_monthly_on', 'products', 0, 0, 1], ['prod_supporter_monthly_gems', 'products', 0, 0, 100000], ['prod_supporter_monthly_talks', 'products', 1, 0, 1000],
   ['prod_supporter_lifetime_on', 'products', 0, 0, 1], ['prod_supporter_lifetime_gems', 'products', 1000, 0, 100000], ['prod_supporter_lifetime_talks', 'products', 365, 0, 10000],
+  ['prod_family_monthly_on', 'products', 0, 0, 1], ['prod_family_monthly_gems', 'products', 0, 0, 100000], ['prod_family_monthly_talks', 'products', 1, 0, 1000],   // 0.6.206 (SPEC-100 J)
+  ['web_pay', 'engine', 0, 0, 1], ['stripe_tax', 'engine', 0, 0, 1], ['pay_budget_default', 'engine', 20, 5, 200],   // 0.6.206 (SPEC-100 E): the website's card payments (the game never pays by card)
   // 0.6.160 (SPEC-083): Supporter packages. Gems in each daily chest, Monthly's unopened days add up (1) or not (0), extra
   // cloud saves, days of gem history in the parent portal, days extra saves are held after Supporter ends
   ['sup_chest', 'supporter', 50, 0, 1000], ['sup_buildup', 'supporter', 1, 0, 1], ['sup_slots', 'supporter', 10, 0, 50], ['sup_history', 'supporter', 180, 90, 730], ['sup_hold', 'supporter', 365, 30, 1095],

@@ -2,6 +2,18 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.206: Paying by card on the website, built and switched off (SPEC-100 version 4, part E; the Family product of part J)
+- **Why**: Nick's hand-off of 8 Dec 2026, part L step 2; Nick, 8 Dec 2026: "Use Stripe for this", with the dreneric.com business account.
+- **What**: one purchase engine, two sources. The parents website's step 4 (Pay) and Support's plans open Stripe's own checkout page (card, Google Pay, Apple Pay) through the server function `purchase-engine` (actions `checkout` and `billing`). The price is Google Play's for the grown-up's country, read again by the server. Before the page opens: a new sign-in every time (Google or an emailed code, the money level of SPEC-079) and the grown-up's own limit for real money (a monthly budget, plus an optional one-time top-up for this month; nothing is ever picked or raised for them). A plan turns on only when Stripe's signed notice reaches the server (`stripe:<order>` grants, one purchase record, refunds and disputes take the gifts back). Manage or cancel goes to Stripe's billing page. One plan per family, from either source (`have`).
+- **Family product** (part J): `family_monthly` (subscription, CA$8.99 until Google's price is read), counted by `supporter_now` like Guardian.
+- **Switched off**: the owner's `web_pay` is 0 until the Stripe keys are in Supabase; `stripe_tax` 0 until Nick answers the GST/HST question. Until then the website keeps saying to pay in the Android app.
+- **Database**: migration 0049 (sources on purchases and subscriptions, `stripe_customers`, `stripe_events`, the top-up columns and guard, `engine_web_start`, `money_allowance`, `engine_have`; `engine_start`, `supporter_now` and `money_status` replaced). Not applied yet when this version was pushed.
+- **Records**: none new on the device. New things sent and kept are listed in `docs/EVENTS.md` (Purchases row).
+- **Privacy, terms, providers, help**: new provider kind "Payments" (Stripe) on the privacy page, a Stripe row on the providers page, card payments in the terms and the help articles. **Needs Nick's yes before `web_pay` is switched on.**
+- **Built differently**: (1) The limit is a monthly budget plus a one-time top-up; there is no separate "Fixed limit" mode. (2) No list of countries where paying on the website is offered: every country Google Play has a price for. (3) Part J's plan rules (how many grown-ups and children each plan holds) are not enforced yet: they come with parts F and G, which connect children. (4) No Insights funnel for payments yet. (5) Stripe gets no email from us: the customer holds only our user code; Stripe's page asks the grown-up for the receipt email itself.
+- **Tests**: `stripe-engine.test.mjs` (signature check, checkout fields, Stripe notices to purchases, refunds, the function and the migration); `signup-steps.test.mjs` browser test "the pay step by card" (price, the limit message, Pay off until the top-up covers it, no top-up picked).
+- **Checked**: syntax, the fast tests, the new browser test. **Not checked**: no payment has gone through Stripe (no keys yet); Nick has not tried it.
+
 ## 0.6.205: The hut's move grows with the child's stage, set by the owner
 - **Why**: Nick, 8 Dec 2026: "maybe configurable" and "and dynamic depending on the childs lvl"; his yes on the card "Build it now".
 - **What**: three new owner numbers on the Catapult range card (part `catapult`, `market_settings`): `cat_hut_move_1` (Learner, 30 m), `cat_hut_move_2` (Steady, 38 m), `cat_hut_move_3` (Sure Shot, 45 m), each 5 to 60. A rebuilt hut moves at least that far for the child's stage (`CAT.hutMove[catStage(hits)]`).

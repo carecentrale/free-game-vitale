@@ -60,7 +60,8 @@
         "Why do you ask for my mobile? It is optional. Later, if you choose, we may text you your child's progress. We send no texts now, and the number is used for nothing else. Remove it any time in the parent portal, Account, Your details.",
         "Is anything about safety paid? No, never. Every safety control is free, for all your children.",
         "Do I have to pay? No. Plans add extras, such as a daily gem chest and full reports for more children, and help pay for the game.",
-        "How do I cancel? A plan paid in the Android app is managed in Google Play, Subscriptions. The parent portal's Support part shows your plan and how it was paid.",
+        "Can I pay on the website? Yes, when plans are offered: by card, Google Pay or Apple Pay on Stripe's secure page, within your own limit for real money (a monthly budget, and an optional one-time top-up). Or pay in the Android app through Google Play.",
+        "How do I cancel? A plan paid in the Android app is managed in Google Play, Subscriptions. A plan paid by card: the parent portal, Support, Manage or cancel. The Support part shows your plan and how it was paid.",
         "How do I see my child in the portal? Sign in once in the game: Settings, For grown-ups, after your grown-up PIN."
       ]
     },
@@ -88,7 +89,7 @@
       "text": [
         "Where do I see how my child is doing? On Home in the parent portal, one card for each game: maths and words levels, quiz questions right, quiz badges, and gems earned and spent this week. Learning has the full report.",
         "Why is the learning card empty? It comes from the game's cloud save. Turn on cloud save in Account, then open the game once.",
-            "Why does the card show an older date? It shows the game's last cloud save. Open the game to bring it up to date."
+        "Why does the card show an older date? It shows the game's last cloud save. Open the game to bring it up to date."
       ]
     },
     {
@@ -144,15 +145,15 @@
       "section": "grownups",
       "title": "Buying and subscriptions",
       "path": "/help/buying/",
-      "changed": "4 December 2026",
+      "changed": "8 December 2026",
       "text": [
-        "Purchases are made by a grown-up in the Android app, under Settings, For grown-ups, with your PIN and a sign-in. You see the price and what it gives before you pay. Subscriptions renew every month until you cancel; cancel any time in Google Play (For grown-ups, Manage or cancel). Receipts and refunds: see Purchases and receipts.",
-        "- Where do I buy? In the Android app: Settings, For grown-ups, Account, Support the game. Nothing is offered until a package is available.",
+        "Purchases are made by a grown-up: in the Android app, under Settings, For grown-ups, with your PIN and a sign-in, or on the website, dreneric.com/parents, by card, Google Pay or Apple Pay, with a new sign-in. You see the price and what it gives before you pay. Subscriptions renew every month until you cancel. Receipts and refunds: see Purchases and receipts.",
+        "- Where do I buy? In the Android app: Settings, For grown-ups, Account, Support the game. On the website: the parent portal, Support, or the Choose your plan step when you make your account. Nothing is offered until a plan is available.",
         "- Can my child buy without me? No. Offers are only inside For grown-ups, behind your PIN. Buying asks for your PIN and a new sign-in every time (or your PIN alone within your monthly budget, if you turned that on), and never goes past your monthly budget. Your child never sees an offer or a price.",
-        "- How do I cancel? In Google Play: For grown-ups, Account, Manage or cancel opens your subscription there. After you cancel, everything keeps working to the end of the month you paid for.",
-        "- What if a payment fails? Google Play tries again for a while. Everything keeps working during Google's grace period; the parent portal shows Payment problem until it is fixed in Google Play.",
-        "- Can I buy on the web? No, purchases are made in the Android app for now.",
-        "- What happens after I pay? Our server checks the purchase with Google Play before anything is given, and gives it once, to your account, on every device where you are signed in. If the connection drops after paying, it arrives the next time the game opens.",
+        "- How do I cancel? A plan paid in the app: in Google Play (For grown-ups, Account, Manage or cancel opens your subscription there). A plan paid by card: the parent portal, Support, Manage or cancel opens Stripe's billing page. After you cancel, everything keeps working to the end of the month you paid for.",
+        "- What if a payment fails? Google Play or Stripe tries again for a while, and everything keeps working meanwhile; the parent portal shows Payment problem until it is fixed.",
+        "- Can I buy on the web? Yes, by card, Google Pay or Apple Pay on Stripe's secure page, at the same price as Google Play for your country (sales tax is added where it applies). Card numbers never reach us. A family has one plan at a time, however it was paid.",
+        "- What happens after I pay? Our server checks the payment with Google Play or Stripe before anything is given, and gives it once, to your account, on every device where you are signed in. If the connection drops after paying, it arrives the next time the game opens.",
         "Purchases are kept with your account (never your child's details). See Purchases and receipts (dreneric.com/help/purchases/) and Refunds (dreneric.com/help/refunds/)."
       ]
     },
@@ -177,16 +178,16 @@
       "section": "grownups",
       "title": "Refunds",
       "path": "/help/refunds/",
-      "changed": "4 December 2026",
+      "changed": "8 December 2026",
       "text": [
-        "Purchases in Adventurers of Drenerics are made through Google Play, in the Android app.",
-        "- In the first 48 hours after a purchase, Google Play handles refunds. Open the receipt in the parent portal and tap Ask for a refund: it opens Google Play's refund request page (support.google.com/googleplay/answer/15574897).",
-        "- After 48 hours, ask us: open the receipt in the parent portal (dreneric.com/parents, Activity, Purchases), tap Ask for a refund and pick a reason. The receipt then shows Refund asked.",
+        "Purchases in Adventurers of Drenerics are made by a grown-up: in the Android app through Google Play, or on the website (dreneric.com/parents) by card, Google Pay or Apple Pay through Stripe.",
+        "- A purchase made in the Android app, in the first 48 hours: Google Play handles refunds. Open the receipt in the parent portal and tap Ask for a refund: it opens Google Play's refund request page (support.google.com/googleplay/answer/15574897).",
+        "- After 48 hours, or for a purchase paid by card on the website at any time, ask us: open the receipt in the parent portal (dreneric.com/parents, Activity, Purchases), tap Ask for a refund and pick a reason. The receipt then shows Refund asked.",
         "Our policy:",
         "- A purchase made by a child, or by mistake, is refunded if you ask within 14 days, once per family per year.",
         "- Anything that did not arrive or does not work is always refunded.",
         "What happens to a refunded purchase: what was bought is taken back. A pass ends. Gems it gave are taken back; if they were already spent, the gem balance shows what is owed and the gems are earned back by playing. This month's Spent goes down, and the receipt shows Refunded with the date. A refund asked from Google Play directly, or a chargeback from your bank, shows the same way.",
-        "How long it takes: we answer a request within the reply time shown on the Contact page (dreneric.com/help/contact/). A refund we approve is made through Google Play, which returns the money to the way you paid.",
+        "How long it takes: we answer a request within the reply time shown on the Contact page (dreneric.com/help/contact/). A refund we approve goes back the way you paid: through Google Play for a purchase in the app, through Stripe to your card for a purchase on the website.",
         "Supporter packages: a refund takes back the gems from the chests opened in the refunded period, down to zero, never below. Gems from other play stay.",
         "Questions: support@send.dreneric.com. If this policy changes, the change is dated here and announced in What is new.",
         "Seller: Adventurers of Drenerics, 4725 Gouin East, Montréal, Québec, Canada."

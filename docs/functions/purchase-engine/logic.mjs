@@ -7,7 +7,7 @@ export const PACKAGE = 'com.drenerics.adventurers';
 export const OWNER_MAIL = 'yammay@gmail.com';   // the owner's warnings go to the owner's sign-in address only (never shown on a page)
 export const FROM = 'Adventurers of Drenerics <reports@send.dreneric.com>';
 // The record purchase_failed carries a reason from this list only
-export const FAIL_REASONS = ['cancelled', 'step', 'budget', 'no_budget', 'currency', 'off', 'offline', 'not_app', 'google', 'not_paid', 'server', 'pending'];
+export const FAIL_REASONS = ['cancelled', 'step', 'budget', 'no_budget', 'currency', 'off', 'offline', 'not_app', 'google', 'not_paid', 'server', 'pending', 'have'];
 export const failReason = r => FAIL_REASONS.includes(r) ? r : 'server';
 
 // Google's money object { currencyCode, units, nanos } in cents
@@ -117,5 +117,121 @@ export function startAnswer(a) {
   const m = /^ok:([0-9a-f-]{36}):([0-9a-f]{32})$/.exec(String(a || ''));
   if (m) return { ok: true, start: m[1], buyer: m[2] };
   const e = String(a || 'server');
-  return { error: e === 'over' ? 'budget' : ['step', 'no_budget', 'currency', 'off'].includes(e) ? e : 'server' };
+  return { error: e === 'over' ? 'budget' : ['step', 'no_budget', 'currency', 'off', 'have'].includes(e) ? e : 'server' };
 }
+
+// ---- Stripe, the second payment source (SPEC-100 version 4, part E; game 0.6.206) ----
+// The server talks to Stripe's API with the secret STRIPE_SECRET_KEY and checks Stripe's notices with STRIPE_WEBHOOK_SECRET
+// (Supabase secrets only). Every call names the API version below, and the webhook endpoint is made with the same one, so
+// the fields read here do not move under us.
+export const STRIPE_VERSION = '2024-06-20';
+export const STRIPE_TAX_CODE = 'txcd_10000000';   // electronically supplied services (a game's digital extras)
+// Stripe's form encoding: nested objects and lists as a[b][0][c]=...
+export function stripeForm(obj, pre = '', out = []) {
+  for (const [k, v] of Object.entries(obj || {})) {
+    if (v === undefined || v === null) continue;
+    const key = pre ? pre + '[' + k + ']' : k;
+    if (typeof v === 'object') stripeForm(v, key, out);
+    else out.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(v)));
+  }
+  return out.join('&');
+}
+// Stripe's signature header "t=<seconds>,v1=<hex>[,v1=...]": HMAC-SHA256 of "<t>.<raw body>" with the webhook secret, no
+// older than 5 minutes. Compared in constant time.
+export async function stripeSigOk(header, raw, secret, nowSec = Math.floor(Date.now() / 1000), tolerance = 300) {
+  if (!header || !secret || typeof raw !== 'string') return false;
+  const parts = String(header).split(','), t = Number((parts.find(p => p.startsWith('t=')) || '').slice(2));
+  const sigs = parts.filter(p => p.startsWith('v1=')).map(p => p.slice(3));
+  if (!Number.isFinite(t) || !sigs.length || Math.abs(nowSec - t) > tolerance) return false;
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(t + '.' + raw)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  return sigs.some(s => s.length === mac.length && [...s].reduce((d, c, i) => d | (c.charCodeAt(0) ^ mac.charCodeAt(i)), 0) === 0);
+}
+// The website's Pay request: product, the price shown (Google Play's for the country, read again by the server), the money
+// step, and the limit chosen on the pay step (cents; null keeps what is set)
+export function readCheckout(b) {
+  const r = readStart(b);
+  if (!r) return null;
+  const country = String(b && b.country || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country)) return null;
+  const lim = v => v === undefined || v === null || v === '' ? null : Math.round(Number(v));
+  const budget = lim(b.budget), topup = lim(b.topup);
+  if ((budget !== null && !(budget >= 100 && budget <= 10000000)) || (topup !== null && !(topup >= 0 && topup <= 10000000))) return null;
+  return { ...r, country, budget, topup };
+}
+// engine_web_start's answer
+export function webStartAnswer(a) {
+  const m = /^ok:([0-9a-f-]{36})$/.exec(String(a || ''));
+  if (m) return { ok: true, start: m[1] };
+  const e = String(a || 'server');
+  return { error: e === 'over' ? 'budget' : ['step', 'no_budget', 'currency', 'off', 'have'].includes(e) ? e : 'server' };
+}
+// The Checkout Session for one product: Stripe-hosted page (card, Google Pay, Apple Pay); the price is the server's
+// (Google Play's for the country), never one the page sent; tax added by Stripe Tax when the owner's stripe_tax is 1.
+// Only ids go to Stripe: the grown-up's account id, the product and the start; the customer is the grown-up's own.
+export function checkoutParams({ product, cents, currency, customer, user, start, site, tax }) {
+  const subs = product.kind === 'subs';
+  const meta = { user, product: product.product_id, start };
+  return {
+    mode: subs ? 'subscription' : 'payment',
+    customer,
+    client_reference_id: user,
+    line_items: [{ quantity: 1, price_data: { currency: currency.toLowerCase(), unit_amount: cents, tax_behavior: 'exclusive',
+      product_data: { name: product.name, tax_code: STRIPE_TAX_CODE, metadata: { product: product.product_id } },
+      recurring: subs ? { interval: 'month' } : undefined } }],
+    automatic_tax: { enabled: !!tax },
+    customer_update: tax ? { address: 'auto' } : undefined,
+    metadata: meta,
+    subscription_data: subs ? { metadata: meta } : undefined,
+    payment_intent_data: subs ? undefined : { metadata: meta },
+    success_url: site + '/parents?paid=1',
+    cancel_url: site + '/parents?paid=0',
+  };
+}
+// Stripe's subscription status to the engine's states (subscriptions.state)
+export function stripeSubState(s) {
+  if (!s) return 'ended';
+  const st = s.status;
+  if (st === 'active' || st === 'trialing') return s.cancel_at_period_end ? 'cancelled' : 'active';
+  if (st === 'past_due') return 'grace';
+  if (st === 'unpaid') return 'hold';
+  if (st === 'paused') return 'paused';
+  if (st === 'incomplete') return 'pending';
+  return 'ended';   // canceled, incomplete_expired
+}
+const upperCur = c => String(c || '').toUpperCase();
+const metaOf = o => (o && (o.metadata || (o.subscription_details && o.subscription_details.metadata) ||
+  (o.parent && o.parent.subscription_details && o.parent.subscription_details.metadata))) || {};
+// One of Stripe's notices, read into what the engine does with it (null: nothing to do)
+export function readStripe(ev) {
+  const o = ev && ev.data && ev.data.object;
+  if (!o || !ev.id || !ev.type) return null;
+  if (ev.type === 'checkout.session.completed' || ev.type === 'checkout.session.async_payment_succeeded') {
+    if (o.mode !== 'payment' || o.payment_status !== 'paid' || !o.payment_intent) return null;
+    const m = metaOf(o);
+    return { kind: 'paid', order: String(o.payment_intent), pay: String(o.payment_intent), user: m.user || o.client_reference_id || null,
+      product: m.product || null, start: m.start || null, currency: upperCur(o.currency), total: o.amount_total || 0,
+      tax: (o.total_details && o.total_details.amount_tax) || 0, first: true };
+  }
+  if (ev.type === 'invoice.paid') {
+    if (!o.subscription) return null;
+    const m = metaOf(o), line = ((o.lines && o.lines.data) || [])[0] || {};
+    return { kind: 'paid', order: String(o.id), pay: o.payment_intent ? String(o.payment_intent) : null, sub: String(o.subscription),
+      user: m.user || null, product: m.product || null, start: m.start || null, currency: upperCur(o.currency), total: o.amount_paid || o.total || 0,
+      tax: o.tax || 0, first: o.billing_reason === 'subscription_create', until: line.period && line.period.end ? line.period.end : null };
+  }
+  if (ev.type === 'customer.subscription.created' || ev.type === 'customer.subscription.updated' || ev.type === 'customer.subscription.deleted') {
+    const m = metaOf(o);
+    return { kind: 'sub', sub: String(o.id), user: m.user || null, product: m.product || null,
+      state: ev.type === 'customer.subscription.deleted' ? 'ended' : stripeSubState(o), until: o.current_period_end || null };
+  }
+  if (ev.type === 'charge.refunded') {
+    if (!o.refunded) return null;   // a part refund keeps the purchase
+    return { kind: 'refund', pay: o.payment_intent ? String(o.payment_intent) : null, invoice: o.invoice ? String(o.invoice) : null };
+  }
+  if (ev.type === 'charge.dispute.created') return { kind: 'refund', pay: o.payment_intent ? String(o.payment_intent) : null, invoice: null, dispute: true };
+  return null;
+}
+// The notices the webhook endpoint asks Stripe for (made with STRIPE_VERSION)
+export const STRIPE_EVENTS = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'invoice.paid',
+  'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'charge.refunded', 'charge.dispute.created'];

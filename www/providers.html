@@ -36,7 +36,7 @@
 <main id="main" class="page">
 
   <h1>Service providers</h1>
-  <div class="muted">The companies we use today. Last updated: 4 December 2026 (Google Play billing for purchases made by a grown-up; Anthropic spending limit and token counts).</div>
+  <div class="muted">The companies we use today. Last updated: 8 December 2026 (Stripe, for card payments a grown-up makes on the website. Before: 4 December 2026, Google Play billing for purchases made by a grown-up; Anthropic spending limit and token counts).</div>
   <p>These are the companies that help us run Adventurers of Drenerics. Our <a href="/privacy.html#providers">Privacy Policy</a> describes each kind of provider and the rules every one of them must follow. We add a company here before we start using it.</p>
   <div class="tablewrap"><table class="stack">
     <thead><tr><th>Company</th><th>Kind of provider</th><th>What it does and receives</th></tr></thead>
@@ -48,6 +48,7 @@
     <tr><td>Google Play</td><td data-label="Kind">App stores</td><td data-label="What it does">Delivers the Android app and tells it when a newer version is available. Since 0.6.159 it also takes the payment when a grown-up buys something in the app (Google Play billing), and tells our server about the purchase, renewals and refunds. The game sends nothing about the player.</td></tr>
     <tr><td>Gmail (Google)</td><td data-label="Kind">Email delivery</td><td data-label="What it does">Sends the 6-digit code and news emails to teachers who ask to hear from us, from drenerics@gmail.com. Never used for children.</td></tr>
     <tr><td>Resend</td><td data-label="Kind">Email delivery</td><td data-label="What it does">Sends the emails parents turn on in the parent portal, from reports@send.dreneric.com. Receives the parent's email address and the email.</td></tr>
+    <tr><td>Stripe</td><td data-label="Kind">Payments</td><td data-label="What it does">Since 0.6.206: takes card, Google Pay and Apple Pay payments when a grown-up buys a plan on the website, adds sales tax, and handles renewals, cancellations and refunds. Receives what the grown-up types on Stripe's page (card details, an email for the receipt, a billing address) and from us only a random code for the grown-up's account, the plan and the price. Governed by its own privacy policy.</td></tr>
     <tr><td>Anthropic</td><td data-label="Kind">AI writing tools</td><td data-label="What it does">Its AI system (Claude) writes and checks the bird facts when our server asks. Receives only our writing rules, the kind of bird, the part of the world and facts already written. Since 0.6.159 our server also sets the monthly spending limit of our Anthropic account, and Anthropic returns the size of each answer (token counts) so we know what it cost.</td></tr>
     </tbody>
   </table></div>

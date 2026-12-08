@@ -5,6 +5,7 @@ import { glanceNumbers, glanceHtml } from '/glance.mjs';   // SPEC-098: Your chi
 
 const SUPABASE_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
+let payPend = null, payResult = null;   // SPEC-100 E: the pay step's sign-in, and the answer of Stripe's page (block "Pay by card")
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true } });
 
 // SPEC-084: the owner's address is not in the page either. The database's own owner rule (trade_is_owner, migration 0027)
@@ -107,6 +108,8 @@ async function load() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { show('signin'); return; }
   // SPEC-100: a new grown-up goes through the sign-up steps first, and comes back to the same step at the next sign-in
+  const pr = await payBack('paid'); if (pr) payResult = pr;   // SPEC-100 E: back from Stripe's page
+  if (new URLSearchParams(location.search).get('payback') === '1') setTimeout(() => payBack('google').catch(() => {}), 800);   // SPEC-100 E: back from Google for the money level before paying
   const prof = await funnelProfile(session);
   if (prof && prof.step < 8 && await funnelHold(session, prof)) return;
   if (!(await step2Gate(session))) return;   // SPEC-068: the second step before any part
@@ -127,6 +130,7 @@ async function load() {
   await portalStart();
   showPart(fromOld && portalIsOwner ? 'owner' : (location.hash || '#home').slice(1));
   setTimeout(() => moneyBackWeb().catch(() => {}), 500);   // SPEC-079: back from Google for the money level
+  if (payResult) { const pr2 = payResult; payResult = null; showPart('support'); const m = $('supportMsg'); if (m) m.textContent = pr2.ok ? 'Thank you! Your plan turns on as soon as Stripe confirms the payment (usually within a minute).' : "The payment didn't go through. Nothing was charged."; }
   $('insightsBar').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Insights: the owner's account only (SPEC-040)
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
@@ -1004,7 +1008,7 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
-const AGREED = { terms: '4 December 2026', privacy: '8 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
+const AGREED = { terms: '8 December 2026', privacy: '8 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
 const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 7: "You're all set" };
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {
@@ -1102,7 +1106,15 @@ async function funnelHold(session, prof) {
     if (!(await step2Gate(session))) { funnelRec('shown', 3, plan); return true; }
     funnelRec('done', 3, plan); step = 4; await funnelGo(4);
   }
-  if (step === 4) { if (funnelOffers() && plan !== 'free') { await funnelPayStep(plan); return true; } step = 7; await funnelGo(7); }
+  if (step === 4 && payResult && payResult.ok) { payResult = null; funnelRec('done', 4, plan); step = 7; await funnelGo(7); }
+  if (step === 4) {
+    if (funnelOffers() && plan !== 'free') {
+      await funnelPayStep(plan);
+      if (payResult && !payResult.ok && $('payMsg')) { payResult = null; $('payMsg').textContent = "The payment didn't go through. Nothing was charged."; }
+      return true;
+    }
+    step = 7; await funnelGo(7);
+  }
   if (step === 5 || step === 6) { step = 7; await funnelGo(7); }   // parts F and G: not built yet
   if (step === 7) { await funnelDoneStep(prof, plan); return true; }
   return false;
@@ -1122,12 +1134,162 @@ async function funnelPlanStep(plan) {
 }
 async function funnelPayStep(plan) {
   const P = await funnelPlans(), p = P.list.find(x => x.id === plan) || P.list[0];
+  if (await payWebOn()) { funnelShow(`<div class="card fcard" id="payBox"></div>`, 4, plan); await payRender($('payBox'), p, 'funnel'); return; }
   const price = await funnelPrice(p.product, funnelCountry);
   funnelShow(`<div class="card fcard"><h2>Pay</h2><p><b>${esc(p.name)}</b>${price ? ': ' + esc(price) + (p.per === 'month' ? ' a month' : ' once') : ''}</p>` +
     (p.per === 'month' ? '<p class="muted">Renews every month until you cancel. Cancel any time in Google Play, Subscriptions.</p>' : '') +
     `<p>Pay in the Android app: Settings, For grown-ups, Account, Support the game, Finish now. Your pick is kept.</p><p class="muted">${esc(P.proceeds)}</p>` +
     fBtns('back-plan', 'pay-later', 'Continue'), 4, plan);
 }
+// ---- Pay by card on the website (0.6.206, SPEC-100 version 4, part E) ----
+// Step 4 of the sign-up steps and the Support part's plans: Stripe's own checkout page (card, Google Pay, Apple Pay; Stripe
+// Tax adds the tax), opened by the server function purchase-engine (action checkout) after the money level: a new sign-in
+// each time (SPEC-079) and the grown-up's own limit for real money (a monthly budget, and an optional one-time top-up this
+// month; nothing is ever raised by itself). The price is Google Play's for the country, read again by the server. The
+// plan turns on only when Stripe's signed notice reaches the server. Card numbers never reach our servers or this page.
+// Shown only while the owner's web_pay and buy_live are 1 and the product is switched on.
+const PAY_BACK = 'drenerics.payBack';
+async function payWebOn() {
+  try { const { data } = await sb.from('market_settings').select('key,value').in('key', ['buy_live', 'web_pay', 'pay_budget_default']);
+    const m = Object.fromEntries((data || []).map(r => [r.key, Number(r.value)]));
+    PORTAL_CFG.buyLive = m.buy_live || 0; PORTAL_CFG.webPay = m.web_pay || 0; PORTAL_CFG.payDefault = m.pay_budget_default || 20; } catch (e) {}
+  return PORTAL_CFG.buyLive === 1 && PORTAL_CFG.webPay === 1;
+}
+const payMoney = (c, cur) => { try { return new Intl.NumberFormat(navigator.language || 'en-CA', { style: 'currency', currency: cur }).format(c / 100); } catch (e) { return cur + ' ' + (c / 100).toFixed(2); } };
+// The pay card for one plan: what is bought, the price and tax, the grown-up's limit, and the button to Stripe's page
+async function payRender(box, p, where) {
+  if (!funnelPrices) await funnelPrice('x', 'CA');
+  funnelCountry = funnelCountry || (parentState && parentState.profile && parentState.profile.country) || funnelGuessCountry();
+  const row = (funnelPrices || []).find(r => r.product_id === p.product && r.country === funnelCountry);
+  const P = await funnelPlans();
+  await moneyLoad();
+  const M = moneyWeb || { budget: null, spent: 0, topup: 0, left: null, currency: row ? row.currency : 'CAD', max: 20000 };
+  const back = where === 'funnel' ? 'back-plan' : 'pay-close';
+  if (!row) { box.innerHTML = `<h2>Pay</h2><p><b>${esc(p.name)}</b></p><p>${esc(P.noPrice)}</p><p>You can also pay in the Android app: Settings, For grown-ups, Account, Support the game, Finish now.</p>` + fBtns(back, where === 'funnel' ? 'pay-later' : 'pay-close', 'Continue'); return; }
+  const cur = row.currency, price = row.cents, sameCur = !M.currency || M.budget === null || M.currency === cur;
+  const left = M.budget === null || !sameCur ? null : M.left;
+  const budgets = MONEY_AMOUNTS_WEB.map(a => a * 100).filter(c => c <= (M.max || 20000));
+  const pick = M.budget !== null && sameCur ? M.budget : PORTAL_CFG.payDefault * 100;
+  const need = left === null ? Math.max(0, price - pick) : Math.max(0, price - left);
+  const topup = need > 0 ? Math.ceil(need / 100) * 100 : 0;
+  box.dataset.plan = p.id; box.dataset.product = p.product; box.dataset.cents = price; box.dataset.currency = cur; box.dataset.where = where;
+  box.innerHTML = `<h2>Pay</h2><div class="paygrid"><div>
+    <p><b>${esc(p.name)}</b>: ${esc(payMoney(price, cur))}${p.per === 'month' ? ' a month' : ' once'}, plus tax where it applies (shown on the next page).</p>
+    ${p.per === 'month' ? '<p class="muted">Renews every month until you cancel. Cancel any time in the parent portal, Support.</p>' : ''}
+    <p class="muted">${esc(P.proceeds)}</p></div><div>
+    <b>Your limit for real money</b><div class="muted">Needed before any purchase. Only you can change it.</div>
+    <label>Monthly budget <select id="payBudget">${budgets.map(c => `<option value="${c}"${c === pick ? ' selected' : ''}>${esc(payMoney(c, cur))}</option>`).join('')}</select></label>
+    <label>One-time top-up (this month only) <select id="payTopup"><option value="0">None</option>${[...new Set([topup, 1000, 2000, 5000, 10000].filter(c => c > 0))].sort((a, b) => a - b).map(c => `<option value="${c}">${esc(payMoney(c, cur))}</option>`).join('')}</select></label>
+    <div id="payOver" class="muted"></div></div></div>
+    <p class="muted">You pay on Stripe's secure page: card, Google Pay or Apple Pay. Card numbers never reach us. The plan turns on as soon as Stripe confirms the payment.</p>
+    <div id="payMsg" class="muted" role="status"></div>
+    <div class="row hide" id="payCodeRow"><input id="payCode" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="max-width:160px"><button data-pay="verify">Confirm</button></div>
+    <div class="fbtns"><button class="secondary" data-${where === 'funnel' ? 'fn' : 'pay'}="${back}">Back</button><button data-pay="go">Continue to payment</button></div>
+    ${where === 'funnel' ? '<p class="muted"><a href="#" data-fn="pay-later">Pay later in the Android app instead</a> (Settings, For grown-ups, Account, Support the game, Finish now). Your pick is kept.</p>' : ''}`;
+  payCheck(box);
+}
+// "Lifetime is CAD 99.99, more than your limit of CAD 20. Raise your limit or add a one-time top-up of CAD 80."
+function payCheck(box) {
+  const price = Number(box.dataset.cents), cur = box.dataset.currency, M = moneyWeb || {};
+  const budget = Number($('payBudget').value), top = Number($('payTopup').value);
+  const spent = M.budget !== null && M.currency === cur ? (M.spent || 0) : 0, had = M.budget !== null && M.currency === cur ? (M.topup || 0) : 0;
+  const room = budget + Math.max(top, had) - spent, name = (box.querySelector('b') || {}).textContent || 'This plan';
+  const need = Math.ceil(Math.max(0, price - room) / 100) * 100;
+  $('payOver').textContent = need > 0 ? `${name} is ${payMoney(price, cur)}, more than your limit of ${payMoney(Math.max(0, room), cur)}. Raise your limit or add a one-time top-up of ${payMoney(need, cur)}.` : '';
+  box.querySelector('[data-pay="go"]').disabled = need > 0;
+}
+document.addEventListener('change', e => { if (e.target && (e.target.id === 'payBudget' || e.target.id === 'payTopup')) { const b = e.target.closest('[data-plan]'); if (b) payCheck(b); } });
+// The money level, then the server: a new sign-in (Google, or a code by email), then Stripe's page
+async function payGo(box) {
+  const { data: token, error } = await sb.rpc('money_step_begin');
+  if (error || !token) { $('payMsg').textContent = 'Connect to the internet to go on.'; return; }
+  payPend = { token, plan: box.dataset.plan, product: box.dataset.product, cents: Number(box.dataset.cents), currency: box.dataset.currency,
+    budget: Number($('payBudget').value), topup: Number($('payTopup').value), where: box.dataset.where, country: funnelCountry };
+  moneyRec('money_signin_asked');
+  $('payMsg').innerHTML = '<b>Spending real money needs a new sign-in each time.</b> ' +
+    '<button class="secondary" data-pay="google">Continue with Google</button> <button class="secondary" data-pay="email">Email me a code</button>';
+}
+async function payFinish() {
+  const p = payPend; payPend = null;
+  if (!p) return;
+  const { data } = await sb.rpc('money_step_finish', { p_token: p.token });
+  if (data !== 'ok') { $('payMsg').textContent = data === 'old' ? 'That sign-in was made before. Please try again.' : 'That did not work. Please try again.'; return; }
+  moneyRec('money_passed');
+  $('payMsg').textContent = 'Opening Stripe\'s secure page...';
+  const { data: { session } } = await sb.auth.getSession();
+  const M = moneyWeb || {};
+  const r = await fetch(SUPABASE_URL + '/functions/v1/purchase-engine', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token },
+    body: JSON.stringify({ action: 'checkout', product: p.product, country: p.country || 'CA', cents: p.cents, currency: p.currency, step: p.token,
+      budget: M.budget === p.budget && M.currency === p.currency ? null : p.budget, topup: p.topup > 0 ? p.topup : null }) }).then(x => x.json()).catch(() => ({ error: 'offline' }));
+  if (r && r.ok && r.url) { try { sessionStorage.setItem(PAY_BACK + '.plan', p.plan); } catch (e) {} location.href = r.url; return; }
+  $('payMsg').textContent = PAY_ERRORS[r && r.error] || PAY_ERRORS.server;
+}
+const PAY_ERRORS = {
+  have: 'Your family already has a plan. Manage it in the parent portal, Support.',
+  budget: 'That is more than your limit for real money. Raise your limit or add a one-time top-up.',
+  no_budget: 'Please choose a monthly budget first.', currency: 'Your limit is in another currency. Change it in Limits and safety.',
+  step: 'The new sign-in did not go through. Please try again.', off: 'Paying on the website is not open right now. You can pay in the Android app.',
+  price: 'There is no price for your country yet. You can pay in the Android app.', offline: 'Connect to the internet and try again.',
+  server: 'The payment page did not open. Nothing was charged. Please try again.',
+};
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-pay]');
+  if (!t) return;
+  e.preventDefault();
+  const a = t.dataset.pay, box = t.closest('[data-plan]') || document.querySelector('[data-plan]');
+  if (a === 'go' && box) return payGo(box);
+  if (a === 'close') { renderPortal(); return; }
+  if (a === 'choose') { const L = PORTAL && PORTAL.plans, p = L && L.list.find(x => x.id === t.dataset.plan); const el = $('supportBody'); if (p && el) { el.innerHTML = '<div class="card" id="payBox"></div>'; await payRender($('payBox'), p, 'support'); } return; }
+  if (a === 'billing') {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch(SUPABASE_URL + '/functions/v1/purchase-engine', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token }, body: '{"action":"billing"}' }).then(x => x.json()).catch(() => null);
+    if (r && r.url) location.href = r.url; else { const m = $('supportMsg'); if (m) m.textContent = 'Stripe\'s page did not open. Please try again.'; }
+    return;
+  }
+  if (a === 'google' && payPend) {
+    try { sessionStorage.setItem(PAY_BACK, JSON.stringify({ ...payPend, at: Date.now() })); } catch (er) {}
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/parents?payback=1' } });
+    if (error) $('payMsg').textContent = 'Google sign-in is not available right now. Use Email me a code.';
+    return;
+  }
+  if (a === 'email' && payPend) {
+    const em = (parentState && parentState.email) || ((await sb.auth.getUser()).data.user || {}).email;
+    const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: false } });
+    if (error) { $('payMsg').textContent = 'Not sent. Please try again in a minute.'; return; }
+    payPend.email = em;
+    $('payMsg').textContent = 'We emailed a code to your sign-in address.'; $('payCodeRow').classList.remove('hide');
+    return;
+  }
+  if (a === 'verify' && payPend) {
+    const { error } = await sb.auth.verifyOtp({ email: payPend.email, token: $('payCode').value.trim(), type: 'email' });
+    if (error) { $('payMsg').textContent = 'That code does not work. Check it and try again.'; return; }
+    return payFinish();
+  }
+});
+// Back from Google's page (the money level) or from Stripe's page (?paid=1 or ?paid=0)
+async function payBack(kind) {
+  const q = new URLSearchParams(location.search);
+  if (kind === 'google' && q.get('payback') === '1') {
+    let m = null;
+    try { m = JSON.parse(sessionStorage.getItem(PAY_BACK) || 'null'); sessionStorage.removeItem(PAY_BACK); } catch (e) {}
+    history.replaceState(null, '', '/parents');
+    if (!m || !m.token || !(Date.now() - m.at < 30 * 60e3)) return;
+    const P = await funnelPlans(), p = P && P.list.find(x => x.id === m.plan);
+    let box = $('payBox');
+    if (!box && p) { if (m.where === 'funnel') { funnelShow('<div class="card fcard" id="payBox"></div>', 4, m.plan); } else { showPart('support'); $('supportBody').innerHTML = '<div class="card" id="payBox"></div>'; } box = $('payBox'); await payRender(box, p, m.where); }
+    payPend = m; funnelCountry = m.country || funnelCountry;
+    return payFinish();
+  }
+  if (kind === 'paid' && (q.get('paid') === '1' || q.get('paid') === '0')) {
+    const ok = q.get('paid') === '1';
+    history.replaceState(null, '', '/parents');
+    let plan = 'free'; try { plan = sessionStorage.getItem(PAY_BACK + '.plan') || 'free'; sessionStorage.removeItem(PAY_BACK + '.plan'); } catch (e) {}
+    funnelRec(ok ? 'paid' : 'pay_back', 4, plan);
+    return { ok, plan };
+  }
+  return null;
+}
+// ---- end of pay by card ----
 async function funnelDoneStep(prof, plan) {
   const P = await funnelPlans(), p = (P && P.list.find(x => x.id === plan)) || { name: 'Free' };
   funnelShow(`<div class="card fcard"><h2>You're all set${prof.first_name ? ', ' + esc(prof.first_name) : ''}</h2>` +
@@ -1293,6 +1455,13 @@ const MARKET = [
   ['prod_supporter_lifetime_on', 'products', 0, 0, 1, false, 'Supporter Lifetime: offered (1) or not (0)'],
   ['prod_supporter_lifetime_gems', 'products', 1000, 0, 100000, false, 'Supporter Lifetime: gems once (the first gift)'],
   ['prod_supporter_lifetime_talks', 'products', 365, 0, 10000, false, 'Supporter Lifetime: Mirelo talks (in all)'],
+  ['prod_family_monthly_on', 'products', 0, 0, 1, false, 'Family (monthly): offered (1) or not (0). Create family_monthly in Play Console first'],
+  ['prod_family_monthly_gems', 'products', 0, 0, 100000, false, 'Family: gems with the first month'],
+  ['prod_family_monthly_talks', 'products', 1, 0, 1000, false, 'Family: Mirelo talks a day'],
+  // 0.6.206 (SPEC-100 E): paying by card on the website through Stripe (owner only); the server and the database read them
+  ['web_pay', 'engine', 0, 0, 1, false, 'Pay by card on the website (Stripe): 1 on. Only once the Stripe keys are set in Supabase'],
+  ['stripe_tax', 'engine', 0, 0, 1, false, 'Stripe Tax adds sales tax at checkout: 1 on (needs Stripe Tax set up in Stripe)'],
+  ['pay_budget_default', 'engine', 20, 5, 200, false, 'Pay step: the monthly budget picked first when a grown-up has none (in their currency)'],
   // 0.6.160 (SPEC-083): Supporter packages (owner only); the database reads them
   ['sup_chest', 'supporter', 50, 0, 1000, false, 'Gems in each daily chest (each player in a Supporter family)'],
   ['sup_buildup', 'supporter', 1, 0, 1, false, "Monthly: unopened days add up (1) or not (0)"],
@@ -1910,7 +2079,7 @@ $('activityBody').addEventListener('click', async e => {
 // checked by the database itself (owner rules on its tables and functions), the tab only hides the frames.
 // A change here is written to parent_settings with where it came from; the database lists it in parent_changes (Undo).
 let PORTAL = null, portalPart = 'home', portalIsOwner = false, histShown = 0, histRows = [];
-const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, badges: [1, 5, 25, 100, 500], oldDays: 7 };   // the owner's portal_lines and portal_days (market_settings), read at start; SPEC-098: buy_live, the quiz badge steps, glance_old_days
+const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, badges: [1, 5, 25, 100, 500], oldDays: 7 };   // the owner's portal_lines and portal_days (market_settings), read at start; SPEC-098: buy_live, the quiz badge steps, glance_old_days
 const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true };   // the game's own starting values, until a grown-up chooses here
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
@@ -2024,15 +2193,20 @@ function glanceCards(P) {
 function renderSupportPart(P) {
   const el = $('supportBody'); if (!el) return;
   const L = (PORTAL && PORTAL.plans) || null, name = id => ((L && L.list.find(p => p.id === id)) || { name: id }).name;
-  const k = P.sup && P.sup.kind, pick = P.profile && P.profile.plan !== 'free' ? P.profile.plan : '';
-  const plan = k === 'lifetime' ? name('lifetime') : k === 'monthly' ? name('guardian') : k ? name('guardian') + ' (a gift from us)' : name('free');
-  const how = k === 'monthly' ? 'Paid through Google Play. Renews every month until you cancel. Manage or cancel in Google Play, Subscriptions.'
-    : k === 'lifetime' ? 'Paid once through Google Play. Thank you for supporting the game.' : k ? 'Given by us. Thank you.' : 'Every safety control is free, for every child.';
+  const k = P.sup && P.sup.kind, prod = P.sup && P.sup.product, card = P.sup && P.sup.source === 'stripe';
+  const pick = P.profile && P.profile.plan !== 'free' ? P.profile.plan : '';
+  const web = PORTAL_CFG.buyLive === 1 && PORTAL_CFG.webPay === 1;
+  const plan = k === 'lifetime' ? name('lifetime') : k === 'monthly' ? name(prod === 'family_monthly' ? 'family' : 'guardian') : k ? name('guardian') + ' (a gift from us)' : name('free');
+  const how = k === 'monthly' ? (card ? 'Paid by card. Renews every month until you cancel.' : 'Paid through Google Play. Renews every month until you cancel. Manage or cancel in Google Play, Subscriptions.')
+    : k === 'lifetime' ? (card ? 'Paid once by card.' : 'Paid once through Google Play.') + ' Thank you for supporting the game.' : k ? 'Given by us. Thank you.' : 'Every safety control is free, for every child.';
   let h = `<div class="card"><b>Your family</b><div>Plan: <b>${esc(plan)}</b></div><div class="muted">${esc(how)} Receipts are in Activity, Purchases (real money).</div>` +
-    (pick && !k ? `<p>You picked <b>${esc(name(pick))}</b>. Finish in the Android app: Settings, For grown-ups, Account, Support the game, Finish now.</p>` : '') + '</div>';
+    (k === 'monthly' && card ? '<p><button class="secondary" data-pay="billing">Manage or cancel</button></p>' : '') +
+    (pick && !k ? `<p>You picked <b>${esc(name(pick))}</b>. Finish in the Android app: Settings, For grown-ups, Account, Support the game, Finish now.${web ? ' Or pay for it below by card.' : ''}</p>` : '') +
+    '<div id="supportMsg" class="muted" role="status"></div></div>';
   if (L) h += `<div class="card"><b>Plans</b><div class="muted">${esc(L.line)}</div><div class="fplans">` + L.list.map(p =>
-    `<div class="fplan${p.recommended ? ' rec' : ''}"><b>${esc(p.name)}</b>${p.recommended ? ' <span class="tag">Recommended</span>' : ''}<ul>${p.gives.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>`).join('') +
-    `</div><div class="muted">To change your plan, use Support the game in the Android app (Settings, For grown-ups, Account). ${esc(L.proceeds)}</div></div>`;
+    `<div class="fplan${p.recommended ? ' rec' : ''}"><b>${esc(p.name)}</b>${p.recommended ? ' <span class="tag">Recommended</span>' : ''}<ul>${p.gives.map(g => `<li>${esc(g)}</li>`).join('')}</ul>` +
+    (web && !k && p.product ? `<button data-pay="choose" data-plan="${esc(p.id)}">${esc(p.button || 'Choose')}</button>` : '') + '</div>').join('') +
+    `</div><div class="muted">${web ? (k ? 'Your family has a plan. To change it, cancel it first (Manage or cancel), then choose another.' : 'Pay by card, Google Pay or Apple Pay, or in the Android app (Settings, For grown-ups, Account, Support the game).') : 'To change your plan, use Support the game in the Android app (Settings, For grown-ups, Account).'} ${esc(L.proceeds)}</div></div>`;
   h += `<div class="card"><b>Spending limit</b><div class="muted">Your own limit for real money is in Limits and safety.</div><p><button class="secondary" data-goto="limits">Open Limits and safety</button></p></div>` +
     `<div class="card"><b>Can't afford it?</b><div class="muted">Write to us and we'll give your family Supporter for free: <a href="/contact.html">Contact</a>.</div></div>`;
   el.innerHTML = h;
@@ -2490,9 +2664,9 @@ document.addEventListener('click', async e => {
 async function portalStart() {
   try { PORTAL = await (await fetch('/data/portal.json', { cache: 'no-cache' })).json(); } catch (e) { portalRec('fail', 'all'); }
   try {
-    const { data } = await sb.from('market_settings').select('key,value').in('key', ['portal_lines', 'portal_days', 'refund_window_hours', 'purchase_lines', 'buy_live', 'glance_old_days', 'badge_quiz_1', 'badge_quiz_2', 'badge_quiz_3', 'badge_quiz_4', 'badge_quiz_5']);
+    const { data } = await sb.from('market_settings').select('key,value').in('key', ['portal_lines', 'portal_days', 'refund_window_hours', 'purchase_lines', 'buy_live', 'web_pay', 'glance_old_days', 'badge_quiz_1', 'badge_quiz_2', 'badge_quiz_3', 'badge_quiz_4', 'badge_quiz_5']);
     const bq = {};
-    for (const r of data || []) { if (r.key === 'buy_live') PORTAL_CFG.buyLive = Number(r.value); if (r.key === 'glance_old_days' && r.value >= 1 && r.value <= 90) PORTAL_CFG.oldDays = Number(r.value); if (/^badge_quiz_\d$/.test(r.key)) bq[r.key] = Number(r.value); }
+    for (const r of data || []) { if (r.key === 'buy_live') PORTAL_CFG.buyLive = Number(r.value); if (r.key === 'web_pay') PORTAL_CFG.webPay = Number(r.value); if (r.key === 'glance_old_days' && r.value >= 1 && r.value <= 90) PORTAL_CFG.oldDays = Number(r.value); if (/^badge_quiz_\d$/.test(r.key)) bq[r.key] = Number(r.value); }
     if (Object.keys(bq).length) PORTAL_CFG.badges = [1, 2, 3, 4, 5].map((i, j) => bq['badge_quiz_' + i] || PORTAL_CFG.badges[j]);   // SPEC-098: the same steps as the game's Badges
     for (const r of data || []) { if (r.key === 'portal_lines' && r.value >= 2 && r.value <= 20) PORTAL_CFG.lines = r.value; if (r.key === 'portal_days' && r.value >= 30 && r.value <= 365) PORTAL_CFG.days = r.value;
       if (r.key === 'refund_window_hours' && r.value >= 1 && r.value <= 168) PURCH.window = Number(r.value); if (r.key === 'purchase_lines' && r.value >= 2 && r.value <= 20) PURCH.shown = Number(r.value); }   // SPEC-080

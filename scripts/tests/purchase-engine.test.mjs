@@ -18,7 +18,7 @@ const screen = between(game, '  // ---- Purchase engine on screen (0.6.159, SPEC
 test('builder question 3: Google Play billing through one Capacitor plugin, no outside purchase service', () => {
   assert.match(pkg.dependencies['@capgo/native-purchases'], /^\^8\./, 'version 8 matches Capacitor 8');
   assert.match(pkg.dependencies['@capacitor/core'], /^\^8\./);
-  for (const s of [/revenuecat/i, /purchases-capacitor/, /\bstripe\b/i]) assert.ok(!s.test(game) && !s.test(JSON.stringify(pkg)), String(s));
+  for (const s of [/revenuecat/i, /purchases-capacitor/, /stripe\.com|@stripe\/|Stripe\(/i]) assert.ok(!s.test(game) && !s.test(JSON.stringify(pkg)), String(s));   // 0.6.206: the game never talks to Stripe (only the owner's web_pay and stripe_tax rows, which the website and the server read)
   // one engine: only the on-screen block talks to the plugin, and only the server function talks to Google Play
   assert.equal(game.split('NativePurchases').length - 1, screen.split('NativePurchases').length - 1, 'the plugin is used in the engine block only');
   assert.ok(!game.includes('androidpublisher'), 'the game never calls Google Play itself');
@@ -145,7 +145,7 @@ test('done when 15 and 16; secrets; nothing about a child', () => {
   assert.equal(L.failReason('anything typed'), 'server');
   const art = help.articles.find(a => a.id === 'buying');
   assert.ok(art && art.section === 'grownups' && !art.hidden && art.title === 'Buying and subscriptions');
-  assert.match(art.text[0], /^Purchases are made by a grown-up in the Android app, under Settings, For grown-ups, with your PIN and a sign-in\./);
+  assert.match(art.text[0], /^Purchases are made by a grown-up: in the Android app, under Settings, For grown-ups, with your PIN and a sign-in, or on the website, dreneric\.com\/parents, by card, Google Pay or Apple Pay, with a new sign-in\./);   // 0.6.206
   assert.ok(portal.rows.find(r => r.id === 'support_game' && r.part === 'account'));
   // secret names only: no key in the game, the website, the repository
   for (const s of ['GOOGLE_PLAY_SERVICE_ACCOUNT', 'PLAY_RTDN_KEY', 'ANTHROPIC_ADMIN_KEY', 'RESEND_API_KEY']) assert.match(fn, new RegExp(`Deno\\.env\\.get\\('${s}'\\)`));
