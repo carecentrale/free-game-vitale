@@ -230,6 +230,17 @@
       ]
     },
     {
+      "id": "turning-and-tap-to-go",
+      "section": "grownups",
+      "title": "The view turns too fast, or my child finds walking hard",
+      "path": "/help/turning-and-tap-to-go/",
+      "changed": "8 December 2026",
+      "text": [
+        "Open Settings. Turning with the mouse (on a computer) and Turning with a finger (on a phone or tablet) each have a slider: tap a box to the left for slower, to the right for faster. Normal speed puts it back. Each phone, tablet or computer keeps its own choice.",
+        "For younger players, turn on Tap to go in Settings. Then a tap on the ground walks the hero there, and holding on a block still digs. It is off until someone turns it on, and it is kept on this phone, tablet or computer only."
+      ]
+    },
+    {
       "id": "first-dive",
       "section": "grownups",
       "title": "How do I start my first dungeon?",

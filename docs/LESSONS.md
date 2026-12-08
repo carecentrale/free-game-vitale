@@ -10,6 +10,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Two checks that answer the same question ("is something between the camera and the hero?") must use the same steps and the same box, or their answers flip frame to frame and the picture shakes (0.6.171).
 - Ease by elapsed time, not by a fixed share per frame; uneven frame times otherwise shake the picture (0.6.54).
 - Test camera changes on a PC with a mouse as well as on a phone: a mouse turns the camera a little every frame, which shows shaking that a finger hides (0.6.177). Mouse and finger turn speeds are set separately (0.6.174).
+- A mouse turns the view by a fixed angle a pixel (0.15 degrees, the genre's usual default), never a share of the screen height, which made small laptops faster; every turn speed has a slider in Settings (0.6.185).
 - When the camera is squeezed close to the head, hide the hero (with a gap between hide and show distances so it does not flicker) rather than showing the inside of the face (0.6.168).
 - Every new place (a dungeon, an airship, a castle hall) needs its own camera check: walls, roof height, and a start spot that leaves room behind the hero (0.6.172).
 

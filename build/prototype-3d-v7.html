@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.184 (3D)</title>
+<title>Adventurers of Drenerics v0.6.185 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -6125,6 +6125,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.185', title: 'Calmer turning and Tap to go', items: [
+    'Turning the view with a mouse is calmer now, like other block games. Settings has a slider for turning with the mouse and one for turning with a finger.',
+    'New in Settings: Tap to go, for younger players. Tap the ground and your hero walks there. It is off until you turn it on.'] },
   { v: '0.6.184', title: 'Fight without a sword', items: [
     'No sword? You can still fight! Tap a close monster to hit it with your pickaxe or with your hands, up in the world and in the dungeons.',
     'A sword is still best: the pickaxe and your hands hit softer and slower.'] },
@@ -6821,6 +6824,10 @@ function renderSettings() {
     (worldId ? `<button id="settingsReport" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px;min-height:56px;padding:10px;background:#b3402e;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:700;cursor:pointer"><span style="font-size:24px">&#9873;</span>${reportLimited() ? REPORT_LIMIT_MSG : 'Report something wrong'}</button>` : '') +
     `<div style="margin-top:14px"><b>&#128266; Sounds</b>${volHtml('sfx')}</div>` +
     `<div style="margin-top:14px"><b>&#127925; Music</b>${volHtml('music')}</div>` +
+    lookKinds().map(lookHtml).join('') +   // Look speed (0.6.185)
+    // Tap to go (0.6.185): off at first, kept on this device
+    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128073; Tap to go</b><div style="font-size:13px;opacity:.8;margin-top:2px">For younger players: tap the ground and your hero walks there. Hold on a block to dig</div></div>` +
+    `<button id="tapGoSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${tapGoOn ? '#2e852e' : '#666b80'}">${tapGoOn ? 'On' : 'Off'}</button></div>` +
     // Quiz friends switch (0.6.63): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#10067; Quiz friends</b><div style="font-size:13px;opacity:.8;margin-top:2px">A friendly character asks a maths question or a word to spell, for gems</div></div>` +
     `<button id="quizSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${quizOn ? '#2e852e' : '#666b80'}">${quizOn ? 'On' : 'Off'}</button></div>` +
@@ -6892,22 +6899,31 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#vitalSwitch')) { setVitalOn(!vital.on); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#autoLoadSwitch')) { setAutoLoad(!autoLoadOn()); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#petsSwitch')) { setOtherPets(!otherPetsOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (e.target.closest('#tapGoSwitch')) { setTapGo(!tapGoOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (e.target.closest('[data-look-normal]')) { const k = e.target.closest('[data-look-normal]').dataset.lookNormal; if (setLookSpeed(k, LOOK_NORMAL)) logEvent('look_speed_changed', k + ' ' + (LOOK_NORMAL + 1)); sfx('tap'); }
   else if (e.target.closest('#quizSwitch')) { setQuizOn(!quizOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
 });
 // Volume sliders: tap a step, or drag along the track
 {
-  let volDrag = null;
-  const stepAt = (el, e) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(5, Math.floor((e.clientX - r.left) / r.width * 6))); };
+  let volDrag = null, lookFrom = null;
+  // The volume sliders have 6 steps, the look speed sliders (data-look, 0.6.185) 10: one step for each box
+  const stepAt = (el, e) => { const n = el.children.length, r = el.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left) / r.width * n))); };
+  const setStep = (el, e) => { if (el.dataset.look) setLookSpeed(el.dataset.look, stepAt(el, e)); else setVol(el.dataset.vol, stepAt(el, e)); };
   settingsEl.addEventListener('pointerdown', e => {
     const el = e.target.closest && e.target.closest('.vol');
     if (!el) return;
     e.preventDefault();
     volDrag = el;
+    lookFrom = el.dataset.look ? lookSpeed[el.dataset.look] : null;
     try { el.setPointerCapture(e.pointerId); } catch (err) {}
-    setVol(el.dataset.vol, stepAt(el, e));
+    setStep(el, e);
   });
-  settingsEl.addEventListener('pointermove', e => { if (volDrag) setVol(volDrag.dataset.vol, stepAt(volDrag, e)); });
-  for (const ev of ['pointerup', 'pointercancel']) settingsEl.addEventListener(ev, () => { volDrag = null; });
+  settingsEl.addEventListener('pointermove', e => { if (volDrag) setStep(volDrag, e); });
+  for (const ev of ['pointerup', 'pointercancel']) settingsEl.addEventListener(ev, () => {
+    const k = volDrag && volDrag.dataset.look;
+    if (k && lookSpeed[k] !== lookFrom) logEvent('look_speed_changed', k + ' ' + (lookSpeed[k] + 1));   // one record when let go, the step 1 to 10
+    volDrag = null; lookFrom = null;
+  });
 }
 // Tap or click outside the panel to close it. The tap is used up here, so it does not also
 // dig, build or fight in the game behind it. The Settings button still works as before.
@@ -8655,7 +8671,7 @@ canvas.addEventListener('pointermove', e => {
   if (press && press.id === e.pointerId && touches.size === 1) {
     if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { press.moved = true; digging = null; fight = null; }
     if (press.moved) {
-      const turn = dragTurn(e.pointerType, innerHeight);
+      const turn = dragTurn(e.pointerType, lookSpeed[lookKind(e.pointerType)]);   // 0.6.185: the Settings slider
       camYaw -= (e.clientX - press.lastX) * turn;
       camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, camPitch - (e.clientY - press.lastY) * turn * 0.8));   // drag up looks up (0.6.76)
     }
@@ -8690,10 +8706,100 @@ function blockFromQuickBar() {
   return qb.find(isBlock) || null;
 }
 
-// How far the camera turns for each pixel of a drag (0.6.174, Nick: "the mouse sensitivity is a bit too fast on PC").
-// A mouse uses the three.js camera controls' standard: a drag the height of the screen is one full turn (2 pi / screen
-// height; about 0.33 degrees a pixel on a 1080-pixel screen, before: 0.57). Fingers keep 0.01 a pixel, as before.
-function dragTurn(kind, height) { return kind === 'mouse' ? 2 * Math.PI / Math.max(400, height || 0) : 0.01; }
+// ---- Look speed and Tap to go (0.6.185, Nick: his son "was struggling hard with the mouse sensitivity") ----
+// How far the camera turns for each pixel of a drag. A mouse starts at the block-building games' usual default of
+// 0.15 degrees a pixel (Minecraft's 100% sensitivity), whatever the screen's size; before (0.6.174) a drag the height of the
+// screen was a full turn, about 0.33 degrees a pixel on a 1080-pixel screen and more on a smaller laptop. Fingers start at
+// 0.01 a pixel, as before. Settings has a slider for each (10 steps, step 6 is the start); kept on this device only.
+const LOOK_BASE = { mouse: 0.15 * Math.PI / 180, touch: 0.01 };
+const LOOK_STEPS = [0.3, 0.4, 0.5, 0.65, 0.8, 1, 1.25, 1.5, 2, 2.5];
+const LOOK_NORMAL = 5;
+const lookKind = kind => kind === 'mouse' ? 'mouse' : 'touch';
+function dragTurn(kind, step) { return LOOK_BASE[lookKind(kind)] * (LOOK_STEPS[Number.isInteger(step) ? step : LOOK_NORMAL] || 1); }
+let lookSpeed = { mouse: LOOK_NORMAL, touch: LOOK_NORMAL };
+try { const s = JSON.parse(localStorage.getItem('kidsgame.look') || '{}'); for (const k of ['mouse', 'touch']) if (Number.isInteger(s[k]) && s[k] >= 0 && s[k] < LOOK_STEPS.length) lookSpeed[k] = s[k]; } catch (e) {}
+function setLookSpeed(k, step) {
+  if (!(k in lookSpeed) || !Number.isInteger(step) || step < 0 || step >= LOOK_STEPS.length || lookSpeed[k] === step) return false;
+  lookSpeed[k] = step;
+  try { localStorage.setItem('kidsgame.look', JSON.stringify(lookSpeed)); } catch (e) {}
+  const el = document.querySelector(`#settings .vol[data-look="${k}"]`);
+  if (el) [...el.children].forEach((c, i) => c.classList.toggle('on', i <= step));
+  return true;
+}
+// Which sliders Settings shows: a mouse's on a device with a mouse or touchpad, a finger's on a touch screen (both when unsure).
+function lookKinds() {
+  let fine = true, coarse = true;
+  try { fine = window.matchMedia('(any-pointer: fine)').matches; coarse = window.matchMedia('(any-pointer: coarse)').matches; } catch (e) {}
+  return fine || coarse ? [fine && 'mouse', coarse && 'touch'].filter(Boolean) : ['mouse', 'touch'];
+}
+function lookHtml(k) {
+  return `<div style="margin-top:14px"><b>&#128065; ${k === 'mouse' ? 'Turning with the mouse' : 'Turning with a finger'}</b>` +
+    `<div style="font-size:13px;opacity:.8;margin-top:2px">How fast the view turns when you drag. Tap a step: left is slower, right is faster</div>` +
+    `<div class="vol" data-look="${k}">` + LOOK_STEPS.map((_, i) =>
+      `<div class="vs${i <= lookSpeed[k] ? ' on' : ''}"><span style="display:inline-block;width:7px;height:${6 + i * 3.5}px;background:#fff;border-radius:2px"></span></div>`).join('') + '</div>' +
+    `<button data-look-normal="${k}" style="margin-top:6px;min-height:44px;padding:6px 14px;font-size:15px;cursor:pointer">Normal speed</button></div>`;
+}
+
+// Tap to go (Nick, 8 Dec 2026: "a click/tap to go option for younger children, off by default"). With it on, a quick tap
+// on the top of the ground walks the hero there; holding on a block still digs, a block in the hand still builds, and taps
+// on friends, monsters, trees and birds work as before. The hero hops up one-block steps and stops at the spot, when the
+// keys or the stick are used, or when the way is blocked. Kept on this device only.
+const GO_HOLD = 0.3;   // seconds: a press held longer than this digs instead
+let tapGoOn = false;
+try { tapGoOn = localStorage.getItem('kidsgame.tapGo') === '1'; } catch (e) {}
+let goTo = null;        // { x, y, z, best, still, t }: where the hero is walking to
+let pendingGo = null;   // { id, t, a }: a press on the ground that walks if it is let go quickly
+function setTapGo(on) {
+  tapGoOn = !!on;
+  try { localStorage.setItem('kidsgame.tapGo', tapGoOn ? '1' : '0'); } catch (e) {}
+  logEvent('tap_go_changed', tapGoOn ? 'on' : 'off');
+  if (!tapGoOn) goStop();
+}
+// The top of a block (the press hit its upper face): the only kind of tap that walks.
+const goTopFace = a => !!(a && !a.enemy && a.place[0] === a.dig[0] && a.place[2] === a.dig[2] && a.place[1] === a.dig[1] + 1);
+let goRing = null;
+function goStart(cell) {
+  goTo = { x: cell[0] + 0.5, y: cell[1] + 1, z: cell[2] + 0.5, best: Infinity, still: 0, t: 0 };
+  if (!goRing) {
+    goRing = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.36, 24), new THREE.MeshBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+    goRing.rotation.x = -Math.PI / 2;
+    goRing.renderOrder = 5;
+    scene.add(goRing);
+  }
+  goRing.position.set(goTo.x, goTo.y + 0.03, goTo.z);
+  goRing.visible = true;
+}
+function goStop(why) {
+  if (goTo && why) logOnce('tap_go_walk', why);
+  goTo = null;
+  if (goRing) goRing.visible = false;
+}
+// The stick and keys to use this frame: the player's own (which stop the walk), or the way to the tapped spot.
+function goSteer(sx, sz, dt) {
+  if (!goTo) return null;
+  if (sx || sz) { goStop('own'); return null; }
+  const dx = goTo.x - px, dz = goTo.z - pz, d = Math.hypot(dx, dz);
+  if (d < 0.3) { goStop('arrived'); return null; }
+  goTo.t += dt;
+  if (d < goTo.best - 0.2) { goTo.best = d; goTo.still = 0; } else goTo.still += dt;
+  if (goTo.still > 2 || goTo.t > 30) { goStop('stuck'); say('I can\'t get there. Try another way!', 2500); return null; }
+  const m = Math.min(1, 0.25 + d), wx = dx / d * m, wz = dz / d * m, c = Math.cos(camYaw), s = Math.sin(camYaw);
+  return { sx: wx * c - wz * s, sz: wx * s + wz * c };   // the camera's turn undone, so update() turns it back into (wx, wz)
+}
+// A press on the ground held past GO_HOLD digs, as without Tap to go; a drag turns the camera and walks nowhere.
+function goTick() {
+  if (!pendingGo) return;
+  if (!press || press.id !== pendingGo.id || press.moved) { pendingGo = null; return; }
+  if ((performance.now() - pendingGo.t) / 1000 < GO_HOLD) return;
+  const a = pendingGo.a; pendingGo = null;
+  const [dx, dy, dz] = a.dig;
+  if (a.dist > REACH) { say('Too far away! Get closer.'); return; }
+  if (!solid(get(dx, dy, dz))) return;
+  if (friendOn(dx, dy, dz)) { say('Your friend is standing there.', 2000); return; }
+  digging = { x: dx, y: dy, z: dz, t: 0 };
+  armSwing = 0;
+}
+// ---- end of look speed and tap to go ----
 let pendingDun = null;   // a tap on something below in the Underhum (0.6.163)
 canvas.addEventListener('pointerdown', e => {
   if (dunInside()) {   // below, a tap on a room thing plays the room; anything else is handled as up in the world (0.6.172)
@@ -8770,6 +8876,8 @@ canvas.addEventListener('pointerdown', e => {
     if (enemies.includes(a.enemy) && gearOf(sword)) fight = { e: a.enemy, t: 0, id: sword };
     return;
   }
+  // Tap to go (0.6.185): a quick tap on the top of the ground walks there; held, it digs (goTick). A block in the hand still builds.
+  if (tapGoOn && goTopFace(a) && !(held() && ITEMS[held()] && ITEMS[held()].kind === 'block')) { pendingGo = { id: e.pointerId, t: performance.now(), a }; digging = null; return; }
   if (a.dist > REACH) { say('Too far away! Get closer.'); return; }
   const [dx, dy, dz] = a.dig;
   // A block in hand builds: a tap on the side or top of a block puts the new block against it (0.6.62).
@@ -8788,6 +8896,8 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointerup', e => {
   if (press && press.id === e.pointerId && !press.moved && pendingPlace) placeCell(...pendingPlace);
+  if (pendingGo && press && press.id === e.pointerId && !press.moved) { goStart(pendingGo.a.dig); sfx('tap'); }   // Tap to go (0.6.185)
+  pendingGo = null;
   if (pendingDun && press && press.id === e.pointerId && !press.moved) { try { dunTapDo(pendingDun); } catch (er) { logError(er, 'dungeons'); } }   // a tap below (0.6.163)
   pendingDun = null;
   if (press && press.id === e.pointerId && !press.moved && pendingCast) {
@@ -11176,8 +11286,10 @@ function update(dt) {
   const k = c => !!keys[c];
   // Keys give full speed; the analog stick gives anything from slow to full speed
   const clamp1 = v => Math.max(-1, Math.min(1, v));
-  const sx = clamp1(((k('KeyD') || k('ArrowRight')) ? 1 : 0) - ((k('KeyA') || k('ArrowLeft')) ? 1 : 0) + stick.x);
-  const sz = clamp1(((k('KeyS') || k('ArrowDown')) ? 1 : 0) - ((k('KeyW') || k('ArrowUp')) ? 1 : 0) + stick.z);
+  let sx = clamp1(((k('KeyD') || k('ArrowRight')) ? 1 : 0) - ((k('KeyA') || k('ArrowLeft')) ? 1 : 0) + stick.x);
+  let sz = clamp1(((k('KeyS') || k('ArrowDown')) ? 1 : 0) - ((k('KeyW') || k('ArrowUp')) ? 1 : 0) + stick.z);
+  const goWay = goSteer(sx, sz, dt);   // Tap to go (0.6.185): walking to a tapped spot until the keys or the stick are used
+  if (goWay) { sx = goWay.sx; sz = goWay.sz; }
   const norm = Math.max(1, Math.hypot(sx, sz));
   // Move relative to the camera, so "up" is always away from you on screen
   const cosY = Math.cos(camYaw), sinY = Math.sin(camYaw);
@@ -11200,7 +11312,7 @@ function update(dt) {
   const nz = pz + vz * dt;
   if (!hits(px, py, nz)) pz = nz; else if (skyStepUp(px, nz)) pz = nz; else blocked = true;
 
-  const jd = k('Space') || touch.J;
+  const jd = k('Space') || touch.J || !!(goWay && blocked && onGround);   // walking to a tapped spot hops up a one-block step (0.6.185)
   if (onGround || inWater) airJumpLeft = 1;   // the extra jump comes back when you land or are in water
   if (jd && !jumpHeld && onGround) { vy = JUMP * (puOn('jump') ? PU_JUMP : 1); onGround = false; squash = 1; sfx('jump'); }   // Spring berries (SPEC-050 F)
   else if (jd && !jumpHeld && !onGround && airJumpLeft > 0 && wetT > 0) { vy = AIR_JUMP; airJumpLeft = 0; squash = 1; sfx('jump'); }   // the extra jump, just after leaving the water
@@ -11247,6 +11359,7 @@ function update(dt) {
   } else invTimer = 0;
 
   if (!dunP) {   // the world's things wait while the hero is below (0.6.163)
+  goTick();   // Tap to go: a held press on the ground digs (0.6.185)
   updateDig(dt);
   chopTick(dt);   // chopping a tree (0.6.153)
   mireloTick(dt);   // 0.6.93 (SPEC-028): Mirelo teaches the fireball; the old panel is the fallback
@@ -14903,7 +15016,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.184';
+const VERSION = '0.6.185';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23125,6 +23238,9 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  // Look speed and Tap to go (0.6.185)
+  turnSpeed: { get speed() { return { ...lookSpeed }; }, set: (k, n) => setLookSpeed(k, n), turn: (kind, n) => dragTurn(kind, n), kinds: () => lookKinds(), NORMAL: LOOK_NORMAL, STEPS: LOOK_STEPS.length },
+  tapGo: { get on() { return tapGoOn; }, set: on => setTapGo(on), go: cell => goStart(cell), get to() { return goTo && { ...goTo }; }, stop: () => goStop(), top: a => goTopFace(a), get pending() { return !!pendingGo; } },
   cloudFit: { pack: t => cloudPack(t), unpack: t => cloudUnpack(t), max: CLOUD_MAX, note: (w, n, o) => cloudSizeNote(w, n, o), ask: (t, y, n) => askBox(t, y, n) },   // 0.6.181
   // Quest dungeons (0.6.163, EPIC-8): the hero's dungeon things, the daily list, a run below and its rooms
   dun: {

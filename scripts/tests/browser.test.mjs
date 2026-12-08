@@ -6525,3 +6525,35 @@ test('SPEC-099: Skip on the row opens Stop the help adventure? and Stop works on
     assert.ok(r.events.includes('tutorial_step first_dive_1') && r.events.includes('tutorial_skipped first_dive_2') && r.events.includes('tutorial_again first_dive_1'), r.events.join(', '));
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [readyGame()], vital: true, init: tutSetup({ on: false, adv: 'stopped', pal: 'rest', asked: true }) }));
+
+// 0.6.185 (Nick's report of 8 Dec 2026): the turning speed sliders and the Tap to go switch in Settings; Tap to go walks
+// the hero to a tapped spot and stops there.
+test('0.6.185: turning speed sliders and Tap to go in Settings; Tap to go walks to the spot', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const T = window.gameTest, out = {};
+      document.getElementById('settingsBtn').click();
+      const S = document.getElementById('settings');
+      out.mouseSlider = S.querySelectorAll('.vol[data-look="mouse"] .vs').length;
+      out.tapOffAtFirst = T.tapGo.on === false && /Off/.test(S.querySelector('#tapGoSwitch').textContent);
+      S.querySelector('.vol[data-look="mouse"] .vs:nth-child(3)').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: S.querySelector('.vol[data-look="mouse"] .vs:nth-child(3)').getBoundingClientRect().left + 3 }));
+      S.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      out.slower = T.turnSpeed.speed.mouse === 2 && JSON.parse(localStorage.getItem('kidsgame.look')).mouse === 2;
+      S.querySelector('[data-look-normal="mouse"]').click();
+      out.normal = T.turnSpeed.speed.mouse === T.turnSpeed.NORMAL;
+      S.querySelector('#tapGoSwitch').click();
+      out.tapOn = T.tapGo.on && localStorage.getItem('kidsgame.tapGo') === '1';
+      document.getElementById('settings').querySelector('#settingsClose').click();
+      const [x, y, z] = T.pos;
+      out.from = [x, z];
+      T.tapGo.go([Math.floor(x) + 3, Math.floor(y) - 1, Math.floor(z)]);
+      out.walking = !!T.tapGo.to;
+      return out;
+    });
+    await page.waitForFunction(() => !window.gameTest.tapGo.to, null, { timeout: 60000 });
+    const moved = await page.evaluate(from => Math.hypot(window.gameTest.pos[0] - from[0], window.gameTest.pos[2] - from[1]), r.from);
+    assert.deepEqual({ ...r, from: 0 }, { mouseSlider: 10, tapOffAtFirst: true, slower: true, normal: true, tapOn: true, from: 0, walking: true });
+    assert.ok(moved > 1.5, 'the hero walked toward the spot: ' + moved);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
