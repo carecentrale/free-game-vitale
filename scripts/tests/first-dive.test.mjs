@@ -9,11 +9,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const eq = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a === undefined ? null : a)), JSON.parse(JSON.stringify(b === undefined ? null : b)), m);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('build/admin.html'), guide = read('www/how-to-play.html'), events = read('docs/EVENTS.md');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), guide = read('www/how-to-play.html'), events = read('docs/EVENTS.md');
 const plain = s => s.replace(/\/\/.*$/gm, '');
 // the world and the dungeon rules
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);

@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const sql = read('docs/migrations/0020_insights.sql'), admin = read('www/admin.html');
+const sql = read('docs/migrations/0020_insights.sql'), admin = portalPage('www');
 const code = admin.slice(admin.indexOf('// ---- Insights (SPEC-040)'), admin.indexOf('// ---- Reports (0.6.91, SPEC-038)'));
 const plainSql = sql.replace(/--.*$/gm, '');
 
@@ -35,7 +36,7 @@ test('migration 0020: counts only. No visit code or world code is returned, and 
 });
 
 test('the page: owner only, counts from the database functions, every kind without a list in the page, charts drawn by the page', () => {
-  assert.equal(admin, read('build/admin.html'));
+  assert.equal(admin, portalPage('build'));
   assert.match(admin, /<button id="openInsights">Insights<\/button>/);
   assert.match(admin, /\$\('insightsBar'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
   assert.match(admin, /id="insightsBar"[^>]*class="row hide"|class="row hide" id="insightsBar"/, 'hidden until the owner is signed in');

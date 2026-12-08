@@ -8,21 +8,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from '../../docs/functions/parent-signin/logic.mjs';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const admin = read('www/admin.html'), sql = read('docs/migrations/0038_signin_security.sql'), fn = read('docs/functions/parent-signin/index.ts');
+const admin = portalPage('www'), sql = read('docs/migrations/0038_signin_security.sql'), fn = read('docs/functions/parent-signin/index.ts');
 const block = admin.slice(admin.indexOf('// ---- Sign-in with a second step (0.6.150, SPEC-068) ----'), admin.indexOf('// ---- end of sign-in with a second step ----'));
 
 test('done when 1: no part opens after step 1 alone; an emailed code is never step 2 after an emailed step 1', () => {
   assert.ok(block.length > 1000);
-  assert.match(admin, /if \(!\(await step2Gate\(session\)\)\) return;   \/\/ SPEC-068: the second step before any part\n  show\('dash'\);/);
+  assert.match(admin, /if \(!\(await step2Gate\(session\)\)\) return;   \/\/ SPEC-068: the second step before any part\n(  if \(landingPeek\(\)\) \{[^\n]*\n(    [^\n]*\n)+  \}\n)?  show\('dash'\);/);   // SPEC-084: or the parents page, still signed in
   assert.match(block, /if \(st\.done\) return true;/);
   assert.match(block, /st\.step1_email \? '<div class="muted">You already used your email for step 1, so step 2 is the app\.<\/div>'/);
   assert.match(sql, /if public\.step1_by_email\(\) then return 'same_inbox'; end if;/);
   assert.match(fn, /if \(amr\.some\(\(m: string\) => \['otp', 'magiclink', 'email\/signup', 'email_change'\]\.includes\(m\)\)\) return json\(\{ error: 'same_inbox' \}, 403\);/);
   // the sign-in card: optional account, Google or an emailed code (Nick, 2 Dec 2026: "a login/signup for parents, voluntarily")
-  assert.match(admin, /<h2 style="margin:0 0 6px">Sign in, or make a free parent account<\/h2>/);
+  assert.match(admin, /<h2>Sign in, or make a free parent account<\/h2>/);
   assert.match(admin, /An account is optional\. Your child can play without one/);
   assert.match(admin, /<button id="googleIn"[^>]*>Continue with Google<\/button>/);
 });

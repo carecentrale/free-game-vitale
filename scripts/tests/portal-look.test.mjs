@@ -6,14 +6,17 @@ import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const admin = read('www/admin.html'), game = read('build/prototype-3d-v7.html'), list = JSON.parse(read('www/data/portal.json'));
+const admin = portalPage('www'), game = read('build/prototype-3d-v7.html'), list = JSON.parse(read('www/data/portal.json'));
 const G = await import(pathToFileURL(path.join(root, 'www/glance.mjs')).href);
 
 test('done when 1: the portal uses the website\'s look (site.css and the small portal.css), light and dark from the device', () => {
-  assert.match(admin, /<link rel="stylesheet" href="\/site\.css">\n<link rel="stylesheet" href="\/portal\.css">/);
+  assert.match(admin, /<link rel="stylesheet" href="\/site\.css">/);
+  assert.match(admin, /<link rel="stylesheet" href="\/portal\.css">\n<link rel="stylesheet" href="\/parents\.css">/);   // SPEC-084: the page's own layout
+  assert.ok(!/<style[\s>]/.test(admin), 'no styles of its own in the page');
   assert.match(admin, /<body class="portal">/);
   const style = admin.slice(admin.indexOf('<style>'), admin.indexOf('</style>'));
   assert.ok(!/--bg:|--card:|--ink:|#f4f6fb|#3b6fd8/.test(style), 'no colours of its own: they come from site.css');
@@ -23,14 +26,14 @@ test('done when 1: the portal uses the website\'s look (site.css and the small p
   assert.ok(!/@import|@font-face|url\(/i.test(css), 'no outside files');
   assert.ok(!/#[0-9a-f]{6}/i.test(css.replace(/#b3261e|#ffb4ab|#6b7587|#fff\b/gi, '')), 'only site.css colours (and the error red, switch grey)');
   // top bar: logo, "Parent portal", Sign out and Play
-  const top = admin.slice(admin.indexOf('<header class="topbar ptop">'), admin.indexOf('</header>'));
+  const top = admin.slice(admin.indexOf('<header class="topbar ptop">'), admin.indexOf('</header>', admin.indexOf('<header class="topbar ptop">')));
   for (const w of ['src="/icon-96.png"', 'Parent portal', 'id="signOut"', 'href="/play/"']) assert.ok(top.includes(w), w);
-  assert.equal(read('build/admin.html'), admin, 'build/admin.html is the same page');
+  assert.equal(portalPage('build'), admin, 'build/admin.html is the same page');
 });
 
 test('done when 2: no row, button or word of SPEC-067 is missing, moved or renamed', () => {
   const before = JSON.parse(read('scripts/tests/data/portal-rows-0.6.194.json'));
-  assert.deepEqual(list.rows, before.rows);
+  assert.deepEqual(list.rows.map(({ landing, ...r }) => r), before.rows);   // SPEC-084 adds only each row's parents page line
   assert.deepEqual(list.groups, before.groups);
   assert.deepEqual(list.home, before.home);
 });

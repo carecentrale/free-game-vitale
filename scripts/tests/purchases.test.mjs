@@ -8,10 +8,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { helpList } from '../site-pages.mjs';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('www/admin.html'), sql = read('docs/migrations/0042_purchases.sql');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('www'), sql = read('docs/migrations/0042_purchases.sql');
 const block = admin.slice(admin.indexOf('// ---- Purchases, receipts and refunds (0.6.158, SPEC-080) ----'), admin.indexOf('// ---- end of purchases ----'));
 
 test('done when 1: a line has date, item, game, price as charged, who approved and how, and the state', () => {
@@ -31,7 +32,7 @@ test('done when 2 and 3: the receipt has every field and prints; Download saves 
   assert.match(block, /S\.name \|\| 'Adventurers of Drenerics'/); assert.match(block, /S\.address/);
   assert.match(sql, /'address', \(select value from public\.owner_text_settings where key = 'mail_address'\)/);
   assert.match(block, /if \(a === 'print'\) return window\.print\(\);/);
-  assert.match(admin, /@media print\{body \*\{visibility:hidden\}#receipt,#receipt \*\{visibility:visible\}/);
+  assert.match(read('www/parents.css'), /@media print\{body \*\{visibility:hidden\}#receipt,#receipt \*\{visibility:visible\}/);
   assert.match(block, /'Date,Order number,Item,Game,Currency,Price,Tax,Total,Approved,State'/);
   assert.match(block, /new Blob\(\[csv\], \{ type: 'text\/csv' \}\)/); assert.match(block, /link\.download = 'drenerics-purchases\.csv'/);
 });

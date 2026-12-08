@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SITE_PAGES, withSiteBlocks, withWhatsNew, withGuideLists, guideGroupProblems, guideGroups, guideParts, gameHistory, GAME_FILE, SITE } from '../site-pages.mjs';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -73,7 +74,9 @@ test('no web fonts, no outside files, no cookies or storage on the pages, and th
     assert.deepEqual(loads, [], file + ' loads a file from outside the site');
     // no page gains a link outside the site; the terms page keeps its sound credits (licence pages), as before
     if (file !== 'www/terms.html') assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]).filter(outside), [], file + ' links outside the site');
-    assert.ok(!/document\.cookie|localStorage|sessionStorage/.test(html), file + ' uses cookies or storage');
+    // SPEC-084: /parents is also the parent portal, which keeps a grown-up's sign-in on the device (SPEC-067); its visitor
+    // records (parent_landing) use no cookie and store nothing (parents-page.test.mjs)
+    if (file !== 'www/admin.html') assert.ok(!/document\.cookie|localStorage|sessionStorage/.test(html), file + ' uses cookies or storage');
   }
 });
 
@@ -258,7 +261,7 @@ test('the share reward is given once per saved game, kept in the save, follows t
   assert.match(game, /shareGems = Number\.isInteger\(map\.share_gems\) && map\.share_gems >= 1 && map\.share_gems <= 5000 \? map\.share_gems : 1000;/);
   // the website path: the parent stats page writes the mark, the game reads its own mark only
   assert.match(game, /sb\.from\('parent_shares'\)\.select\('shared_at'\)\.eq\('user_id', cloudUser\.id\)/);
-  assert.ok(read('www/admin.html').includes("sb.from('parent_shares').insert({ user_id: session.user.id })"));
+  assert.ok(portalPage('www').includes("sb.from('parent_shares').insert({ user_id: session.user.id })"));
   assert.ok(read('docs/migrations/0013_share_reward.sql').includes('create table if not exists public.parent_shares'));
 });
 

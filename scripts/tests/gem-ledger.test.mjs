@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
@@ -180,7 +181,7 @@ test('migration 0023 holds the server clock, the one-time keys and the catalog, 
   assert.match(m, /revoke all on public\.gem_grant_claims from anon, authenticated;/);
   assert.match(m, /create table if not exists public\.market_catalog/);
   assert.match(m, /create policy "owner changes the catalog" on public\.market_catalog for all to authenticated\s+using \(\(auth\.jwt\(\) ->> 'email'\) = 'yammay@gmail\.com'\)/);
-  for (const f of ['www/admin.html', 'build/admin.html']) assert.ok(fs.readFileSync(path.join(root, f), 'utf8').includes("from('market_catalog').update({ is_on:"), f);
+  for (const f of ['www', 'build']) assert.ok(portalPage(f).includes("from('market_catalog').update({ is_on:"), f);
 });
 
 test('the guide, the release notes and the privacy page tell about My gems', () => {

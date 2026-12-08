@@ -50,6 +50,21 @@
       ]
     },
     {
+      "id": "parents-page",
+      "section": "grownups",
+      "title": "The parents page and your account",
+      "path": "/help/parents-page/",
+      "changed": "8 December 2026",
+      "text": [
+        "dreneric.com/parents shows how the game keeps children safe, what your child's learning card looks like and everything a grown-up can see, limit and approve, before you make your free account.",
+        "Do I need an account? No. Your child can play without one. A free account lets you use the controls from your own phone or computer.",
+        "Can other players talk to my child? No. There is no chat and no typed messages between players. Friends play together only when you allow it.",
+        "What do you know about my child? We never ask your child's name, age or anything else. The game keeps counts for the learning card (levels, right answers, gems), never a question, an answer or a typed word.",
+        "How do I see how my child is doing? Sign in at dreneric.com/parents. Home shows your child at a glance and Learning has the full report.",
+        "How do I delete everything? In Account, tap Delete my data."
+      ]
+    },
+    {
       "id": "child-at-a-glance",
       "section": "grownups",
       "title": "Your child at a glance",

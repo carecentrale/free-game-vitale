@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('www/admin.html');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('www');
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 const packBlock = cut(game, '// ---- Cloud copy packing (0.6.181', '// ---- end of cloud copy packing ----');
 const b64 = game.slice(game.indexOf('function bytesToB64'), game.indexOf('\n', game.indexOf('function bytesToB64')));
@@ -73,11 +73,12 @@ test('no browser pop-ups: alert(), confirm() and prompt() are not used in the ga
   assert.match(game, /#askBox \.abox\{[^}]*background:var\(--wp\)[^}]*border:5px solid var\(--wb\)/);
   assert.match(game, /class="askX"/); assert.match(game, /if \(e\.target === bg\) return end\(false\)/);
   assert.match(game, /askBox\('Replace the game on this device with the cloud save\?', 'Replace'\)/);
-  assert.equal(read('build/admin.html'), admin, 'build/admin.html is the same page');
+  assert.equal(portalPage('build'), admin, 'build/admin.html is the same page');
 });
 
 // ---- Size watch (0.6.182, Nick, 6 Dec 2026: "put in some tracking pieces so it doesn't happen in production without our knowledge") ----
 import vm from 'node:vm';
+import { portalPage } from './portal-page.mjs';
 const wStart = game.indexOf('// ---- World: 400,000'), wEnd = game.indexOf('// ---- Saving: the character', wStart);
 const W = vm.runInContext(game.slice(wStart, wEnd) + '\n;({ CENTER, H, T, initWorld, get, setBlock, groundY, encodeWorld })', vm.createContext({
   Math, Uint8Array, Map, Set, JSON, Number, String,

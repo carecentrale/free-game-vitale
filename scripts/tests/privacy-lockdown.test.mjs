@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html');
-const admin = read('build/admin.html');
+const admin = portalPage('build');
 const sql = read('docs/migrations/0007_lockdown.sql');
 
 test('the game never stores a device or player code', () => {

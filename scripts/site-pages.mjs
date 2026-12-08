@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { glanceHtml } from '../www/glance.mjs';   // SPEC-084: the parents page's Example card, the same card as the portal's
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GAME_FILE = 'build/prototype-3d-v7.html';
@@ -58,10 +59,11 @@ export const SITE_PAGES = {
   'www/teachers.html': { path: '/teachers.html', current: null },
   'www/delete-my-data.html': { path: '/delete-my-data.html', current: null },   // SPEC-010 (0.6.92)
   'www/404.html': { path: '/404.html', current: null, noPreview: true },
+  'www/admin.html': { path: '/parents', current: 'parents' },   // SPEC-084: the parents page (and the parent portal once signed in), served at /parents
 };
 // 0.6.157 (SPEC-081): the How to play guide lives in the help centre (/help/playing/; /how-to-play.html sends visitors there),
 // and Help is in the top bar and the footer of every page
-export const TOP_LINKS = [['how', '/help/playing/', 'How to play'], ['new', '/release-notes.html', 'What is new'], ['help', '/help/', 'Help'], ['contact', '/contact.html', 'Contact']];
+export const TOP_LINKS = [['how', '/help/playing/', 'How to play'], ['new', '/release-notes.html', 'What is new'], ['parents', '/parents', 'For parents'], ['help', '/help/', 'Help'], ['contact', '/contact.html', 'Contact']];
 // The footer line: "Made for children and families." until SPEC-013, then this (SPEC-013, owner 23 Nov 2026)
 export const FOOTER_LINE = 'For kids, families and players of every age.';
 export const FOOTER_LINKS = [['/help/playing/', 'How to play'], ['/release-notes.html', 'What is new'], ['/help/', 'Help'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/help/refunds/', 'Refunds'], ['/contact.html', 'Contact']];   // 0.6.158 (SPEC-080): Refunds
@@ -208,7 +210,7 @@ export function siteHeader(current) {
   <a class="brand" href="/"><img src="/icon-96.png" alt="" width="44" height="44"><span>Adventurers of Drenerics</span></a>
   <nav class="desk" aria-label="Site"><ul class="links">${links}</ul></nav>
   <details class="menu"><summary>Menu</summary><nav aria-label="Site"><ul class="links">${links}</ul></nav></details>
-  <a class="btn btn-play" href="/play/">Play</a>
+  ${current === 'parents' ? '<a class="btn btn-line signin" href="#signin" data-ltap="top_signin">Sign in</a>\n  ' : ''}<a class="btn btn-play" href="/play/">Play</a>
 </div></header>`;
 }
 
@@ -255,6 +257,42 @@ export function withSiteBlocks(file, html) {
   html = block(html, 'site-head', siteHead(page, html));
   html = block(html, 'site-header', siteHeader(page.current));
   return block(html, 'site-footer', siteFooter());
+}
+
+// ---- The parents page (SPEC-084): www/admin.html at /parents ----
+// Three blocks written from the lists, so the page is readable without its code and cannot differ from the portal:
+// the Example card (www/glance.mjs, with portal.json's made-up numbers), the portal's parts with their pictures
+// (portal.json's parts and each row's "landing" line; Support is added by the page only while offers are on) and the
+// common questions (help.json's article parents-page). The page is copied to build/admin.html.
+export const PARENTS_FILE = 'www/admin.html';
+export const PARENTS_PICS = ['home', 'activity', 'limits', 'learning', 'account'];
+export function parentsExample(list) {
+  return glanceHtml(list.glance, list.glance.example, { example: true, id: 'example' });
+}
+export function parentsPortal(list) {
+  const parts = list.parts.filter(p => !p.when);
+  const alt = { home: 'The parent portal\'s Home: the at-a-glance card and the first set-up, with made-up numbers',
+    activity: 'Activity: gems earned and spent, with made-up numbers', limits: 'Limits and safety: switches for playing together, trading and gem limits',
+    learning: 'Learning: maths and words levels and the quiz report, with made-up numbers', account: 'Account: sign-in, cloud save and change history' };
+  return `<p class="muted" id="lpartsLine" data-six="${esc(list.landing.six)}">${esc(list.landing.five)}</p>\n<div class="lparts">\n` + parts.map(p => {
+    const rows = list.rows.filter(r => r.part === p.id && r.landing && (!r.where || r.where.includes('web')));
+    const pic = PARENTS_PICS.includes(p.id) ? `<picture><source srcset="/parents/${p.id}-dark.webp" media="(prefers-color-scheme: dark)"><img src="/parents/${p.id}.webp" alt="${esc(alt[p.id] || p.name)}" width="640" height="400" loading="lazy"></picture>` : '';
+    return `<div class="lpart" data-lportal="${p.id}"><h3>${esc(p.name)}</h3><p>${esc(p.line)}</p>${pic}` +
+      (rows.length ? `<ul>${rows.map(r => `<li data-row="${r.id}">${esc(r.landing)}</li>`).join('')}</ul>` : '') + '</div>';
+  }).join('\n') + '\n</div>';
+}
+export function parentsQuestions(help) {
+  const a = help.articles.find(x => x.id === 'parents-page');
+  return '<div class="lqs">\n' + a.text.filter(t => /\? /.test(t)).map((t, i) => {
+    const k = t.indexOf('? ');
+    return `<details data-q="q${i + 1}"><summary>${esc(t.slice(0, k + 1))}</summary><p>${esc(t.slice(k + 2))}</p></details>`;
+  }).join('\n') + '\n</div>';
+}
+export function withParentsBlocks(html) {
+  const list = JSON.parse(fs.readFileSync(path.join(root, 'www/data/portal.json'), 'utf8'));
+  html = block(html, 'parents-example', parentsExample(list));
+  html = block(html, 'parents-portal', parentsPortal(list));
+  return block(html, 'parents-questions', parentsQuestions(helpList()));
 }
 
 // The three newest versions, for the home page's "What is new" (SPEC-013). Written between
@@ -368,6 +406,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     let html = withSiteBlocks(file, fs.readFileSync(p, 'utf8'));
     if (file === 'www/index.html') html = withWhatsNew(html, list);
     if (file === 'www/how-to-play.html') html = withGuideLists(html);
+    if (file === PARENTS_FILE) { html = withParentsBlocks(html); fs.writeFileSync(path.join(root, 'build/admin.html'), html); }   // SPEC-084
     fs.writeFileSync(p, html);
     console.log(file + ': top bar, footer and preview tags written');
   }

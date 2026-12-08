@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('www/admin.html'), list = JSON.parse(read('www/data/portal.json'));
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('www'), list = JSON.parse(read('www/data/portal.json'));
 const web = admin.slice(admin.indexOf('// ---- The parent portal in five parts (0.6.148, SPEC-067) ----'), admin.indexOf('// ---- end of the parent portal ----'));
 const inGame = game.slice(game.indexOf('// ---- The parent portal in the game (0.6.148, SPEC-067) ----'), game.indexOf('// ---- end of the parent portal in the game ----'));
 const store = game.slice(game.indexOf('// ---- One store of settings (0.6.148, SPEC-067) ----'), game.indexOf('// ---- end of one store of settings ----'));

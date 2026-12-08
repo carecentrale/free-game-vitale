@@ -9,10 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('build/admin.html'), guide = read('www/how-to-play.html'), events = read('docs/EVENTS.md');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), guide = read('www/how-to-play.html'), events = read('docs/EVENTS.md');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ CENTER, H, T, CS, initWorld, get, groundY, makeChunk, castlesIn, castleMid, encodeWorld, applyWorld, chunks, edited, setBlock,
   skyHarbourClear, SKY_HOLE, SKY, SKY_LANE0, SKY_TEXT, SKY_SHIPS, SKY_ISLANDS, GLIDER_LEVELS, UMBRELLA_FALL, skyPlan, skyPlanMake, skyShipAt, skyKindAt, skyDeckFor, skyIslandBlock, skyGears,

@@ -4,10 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as L from '../../docs/functions/purchase-engine/logic.mjs';
+import { portalPage } from './portal-page.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = f => readFileSync(new URL(f, root), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('www/admin.html'), sql = read('docs/migrations/0043_purchase_engine.sql');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('www'), sql = read('docs/migrations/0043_purchase_engine.sql');
 const fn = read('docs/functions/purchase-engine/index.ts'), events = read('docs/EVENTS.md'), pkg = JSON.parse(read('package.json'));
 const help = JSON.parse(read('www/data/help.json')), portal = JSON.parse(read('www/data/portal.json'));
 const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a); const j = s.indexOf(b, i); assert.ok(j > i, b); return s.slice(i, j); };

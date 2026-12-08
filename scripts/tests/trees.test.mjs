@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -137,7 +138,7 @@ test('colours from the table words: bark brown or grey, leaves green, autumn red
 });
 
 test('the Trees card: the same settings in the game and the admin page, owner only, logged with who, when and undo', () => {
-  const admin = read('build/admin.html');
+  const admin = portalPage('build');
   for (const k of ['tree_mpb', 'tree_young', 'tree_grown', 'tree_full', 'tree_autumn', 'tree_forest', 'tree_taiga', 'tree_grass', 'tree_cold', 'tree_common', 'tree_uncommon', 'tree_rare']) {
     assert.match(game, new RegExp("\\['" + k + "', 'trees'"), 'game ' + k);
     assert.match(admin, new RegExp("\\['" + k + "', 'trees'"), 'admin ' + k);
@@ -145,7 +146,7 @@ test('the Trees card: the same settings in the game and the admin page, owner on
   assert.match(admin, /Trees \(owner only\)/);
   assert.match(admin, /\$\('treesCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
   assert.match(admin, /must add up to 100 percent/);
-  assert.equal(read('build/admin.html'), read('www/admin.html'));
+  assert.equal(portalPage('build'), portalPage('www'));
 });
 
 test('the credit line is in Settings credits and on the terms page, with no Natural Resources Canada text or link', () => {

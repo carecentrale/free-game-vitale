@@ -9,10 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('build/admin.html');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('build');
 const A = '// ---- Rate the game (0.6.130, SPEC-058) ----', B = '// ---- end of rate the game ----';
 const C = '// ---- Rate the game on screen ----', D = '// ---- end of rate the game on screen ----';
 const a = game.indexOf(A), b = game.indexOf(B), c = game.indexOf(C), d = game.indexOf(D);

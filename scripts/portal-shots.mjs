@@ -57,7 +57,32 @@ export async function openPortal(browser, { width, height = 900, dark = false, s
   return page;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// SPEC-084: the parents page's pictures of the portal's parts, light and dark, 640 by 400, from the stand-in data only
+//   CHROME_PATH=/usr/bin/google-chrome node scripts/portal-shots.mjs parents
+export async function parentsPictures(browser, parts) {
+  const { execFileSync } = await import('node:child_process');
+  const out = path.join(root, 'www/parents'); fs.mkdirSync(out, { recursive: true });
+  for (const dark of [false, true]) for (const id of parts) {
+    const page = await openPortal(browser, { width: 1000, height: 1400, dark });
+    await page.waitForSelector('#portalTabs button, #portalTabs a', { timeout: 15000 });
+    await page.evaluate(id => { const t = document.querySelector(`#portalTabs [data-part="${id}"], #portalTabs [data-ptab="${id}"]`); if (t) t.click(); }, id);
+    await page.waitForTimeout(900);
+    const box = await page.evaluate(() => { const r = document.getElementById('partHead').getBoundingClientRect(); return { x: 0, y: Math.max(0, r.top + scrollY - 12) }; });
+    const png = path.join(out, `.${id}.png`);
+    await page.screenshot({ path: png, clip: { x: box.x, y: box.y, width: 1000, height: 625 }, fullPage: true });
+    await page.close();
+    const py = 'import sys,os\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert("RGB").resize((640,400),Image.LANCZOS)\nfor q in (80,70,60,50):\n    im.save(sys.argv[2],"WEBP",quality=q,method=6)\n    if os.path.getsize(sys.argv[2])<=45*1024: break\nprint(sys.argv[2],os.path.getsize(sys.argv[2])//1024,"KB")';
+    process.stdout.write(execFileSync('python3', ['-c', py, png, path.join(out, id + (dark ? '-dark' : '') + '.webp')]).toString());
+    fs.unlinkSync(png);
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === 'parents') {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+  const { PARENTS_PICS } = await import('./site-pages.mjs');
+  await parentsPictures(browser, PARENTS_PICS);
+  await browser.close();
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = process.argv[2] || '/tmp/portal-shots';
   fs.mkdirSync(out, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });

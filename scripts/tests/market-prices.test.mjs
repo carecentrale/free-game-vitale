@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
-const admin = fs.readFileSync(path.join(root, 'build/admin.html'), 'utf8');
+const admin = portalPage('build');
 const gblock = game.slice(game.indexOf('// ---- Market prices set by the owner (0.6.118'), game.indexOf('function applyMarket'));
 const api = new Function(gblock + '\nreturn { MARKET_SETTINGS, marketValue, marketValues };')();
 const ablock = admin.slice(admin.indexOf('const MARKET = ['), admin.indexOf('const MARKET_PARTS'));

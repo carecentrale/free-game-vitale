@@ -1,0 +1,322 @@
+<!-- Owner admin (SPEC-067; SPEC-084): the owner's cards. Loaded into <section id="partOwner"> only for the owner's account,
+     so no owner card is in the page a visitor or a parent receives. Every card's data is refused by the database for anyone else. -->
+
+  <div class="row hide" id="insightsBar" style="margin-bottom:14px"><button id="openInsights">Insights</button><span class="muted">Charts of everything the game records, and of errors by game version (owner only).</span></div>
+  <div class="card hide" id="insightsCard">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>Insights (owner only)</b><button class="secondary" id="closeInsights">Close</button></div>
+    <div class="row" style="margin-bottom:10px">
+      <label class="muted">Period <select id="insDays"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select></label>
+      <label class="muted">Game version <select id="insVersion"><option value="">All versions</option></select></label>
+      <span id="insMsg" class="muted"></span>
+    </div>
+    <div class="muted" style="margin-bottom:8px">Counts only: no visit code or world code is shown here. A detail is shown only when at least 3 different visits have it. Days are in world time (UTC).</div>
+    <h3 style="margin:14px 0 6px">Activity</h3>
+    <div id="insActivity"></div>
+    <h3 style="margin:18px 0 6px">Errors</h3>
+    <div id="insErrors"></div>
+  </div>
+
+  <div id="stats" class="grid" style="margin-bottom:14px"></div>
+
+  <div class="card" id="reportsCard">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Reports (owner only)</b>
+      <span class="row muted">Keep for <input id="reportsKeep" type="number" min="1" max="120" step="1" style="max-width:70px"> months <button class="secondary" id="saveReportsKeep">Save</button></span>
+    </div>
+    <div id="reportStats" class="grid" style="margin-bottom:10px"></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+      <div><b class="muted">Reports per day (last 30 days)</b><div id="reportDaily" class="bars" style="margin-top:6px"></div></div>
+      <div><b class="muted">By kind (last 30 days)</b><div id="reportKinds" class="bars" style="margin-top:6px"></div>
+        <b class="muted" style="display:block;margin-top:10px">By category (last 30 days)</b><div id="reportCats" class="bars" style="margin-top:6px"></div></div>
+    </div>
+    <div class="row" style="margin:12px 0 6px"><label class="muted"><input type="checkbox" id="reportsDoneToo"> Show done reports too</label></div>
+    <div id="reportRows" style="overflow-x:auto"></div>
+    <div id="reportMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <b>Visits (last 14 days)</b>
+    <div id="players" style="margin-top:8px;overflow-x:auto"></div>
+    <div id="playerDetail" style="margin-top:12px;overflow-x:auto"></div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">
+    <div class="card"><b>Visits per day (last 14 days)</b><div id="daily" class="bars" style="margin-top:8px"></div></div>
+    <div class="card"><b>What people did (last 7 days)</b><div id="kinds" class="bars" style="margin-top:8px"></div></div>
+  </div>
+
+  <!-- Games that failed to start (0.6.144, owner only): from the safety net's reports (where_seen starting "startup") -->
+  <div class="card hide" id="cloudSizeCard">
+    <b>Cloud save size (last 30 days)</b>
+    <div class="muted">Cloud saves and extra saves over 75% of the size limit (200,000 letters after packing), and any that were
+      refused or too big. Nothing here means every cloud save has room. Since 0.6.182.</div>
+    <div id="cloudSizes" style="margin-top:8px"></div>
+  </div>
+  <div class="card hide" id="startFailCard">
+    <b>Games that failed to start (last 14 days)</b>
+    <div class="muted">A game that stopped while starting, or had not finished starting after 90 seconds. Reports wait on the
+      player's device until they arrive; when the database cannot be reached they go to the website's backup and are moved in
+      here once a day, or with the button.</div>
+    <div id="startFails" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><span class="muted" id="backupWaiting"></span>
+      <button class="secondary" id="backupMove">Move them in now</button></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Recent errors</b>
+      <button class="danger" id="clearErrors">Clear errors</button>
+    </div>
+    <div id="errors"></div>
+  </div>
+
+
+
+  <div class="card" id="factsCard">
+    <b>Bird facts (owner only)</b>
+    <div class="muted" style="margin:6px 0">Fun facts about the game's birds, written by AI on the server and checked by a second AI request. Only approved facts reach a game. Nothing about any player is sent to the AI. A fact flagged by 3 different visits is held until you look at it.</div>
+    <div id="factsAlert" class="err" style="font-size:14px;margin:6px 0"></div>
+    <div class="grid" id="factsStats"></div>
+    <div class="row" style="margin:8px 0"><label class="muted">New facts a day at most (1 to 200): <input id="factsPerDay" type="number" min="1" max="200" step="1" style="max-width:90px"></label>
+      <button class="secondary" id="saveFacts">Save</button>
+      <button class="secondary" id="runFacts">Write new facts now</button>
+      <label class="muted">Show: <select id="factsShow"><option value="approved">Approved</option><option value="held">Held (flagged)</option><option value="rejected">Rejected</option><option value="removed">Removed</option></select></label>
+      <span id="factsMsg" class="muted"></span></div>
+    <div class="scroll" style="max-height:420px;overflow:auto"><table style="width:100%;font-size:14px" id="factsTable"></table></div>
+    <b class="muted" style="display:block;margin-top:10px">The last runs of the AI writer</b>
+    <div style="max-height:180px;overflow:auto"><table style="width:100%;font-size:13px" id="factsRuns"></table></div>
+  </div>
+
+  <div class="card hide" id="tradingCard">
+    <b>Trading (owner only)</b>
+    <div class="muted" style="margin:6px 0">Trading posts and the Keeper's chest (SPEC-051, SPEC-054). Counts, alerts, pauses, the last trades and the trading settings. Shows game names (made by the game) and world codes only: never anything typed.</div>
+    <div id="tradingMsg" class="muted"></div>
+    <div id="tradingBody"></div>
+  </div>
+  <div class="card hide" id="marketCard">
+    <b>Market prices (owner only)</b>
+    <div class="muted" style="margin:6px 0">Market prices: every price in one place. Each card holds every price, step, amount and time of one part of the Market, with its starting value. Save checks the numbers first; running games use them within 5 minutes, and a game without the internet keeps the values it last read. Gems only: no real money. Nothing here is about any player.</div>
+    <div id="marketMsg" class="muted"></div>
+    <div id="marketParts"></div>
+  <div class="card" style="margin:10px 0">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Merchant prices (owner only)</b>
+      <button class="secondary" id="savePrices">Save</button>
+    </div>
+    <div class="muted">Everything merchants sell and buy: the amount and its price in gems (amount 1 to 64, price 1 to 500). A merchant's list of goods does not change, only prices and amounts. Guards follow the prices in force. Gems only: no real money. Only the owner's account can change it. It holds nothing about any player.</div>
+    <table style="width:100%;font-size:13px;margin-top:6px"><tr class="muted"><td>Thing</td><td>Amount</td><td>Gems</td><td>At the start</td></tr><tbody id="priceRows"></tbody></table>
+    <div id="priceMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+    <b style="display:block;margin-top:10px">Changes</b>
+    <div class="muted">Every saved change, newest first, with who made it. Undo puts the old value back (and is listed too).</div>
+    <div id="marketLog" style="max-height:260px;overflow:auto;margin-top:6px"></div>
+    <b style="display:block;margin-top:10px">Daily economy snapshots</b>
+    <div class="muted">One game-wide row of counts each night: gems earned and spent by all players (trading and fees come with the Trading post). A dashed line marks a day with a price change. Kept 2 years.</div>
+    <div id="marketChart" style="margin-top:6px"></div>
+  </div>
+  <div class="card" id="catalogCard">
+    <b>Market catalog (owner only)</b>
+    <div class="muted" style="margin:6px 0">Every thing the Market sells (SPEC-050). Switch a row off and games stop selling it within 5 minutes; children who own it keep it. Prices and new rows come with the Market prices section (part J).</div>
+    <div id="catalogList" style="font-size:14px"></div><span id="catalogMsg" class="muted"></span>
+  </div>
+  <div class="card" id="dragonsCard">
+    <b>Dragons (owner only)</b>
+    <div class="muted" style="margin:6px 0">The names are for you only: no dragon name is shown to players. Rarity: how often each kind lives in a part of the sky, from 0 (never) to 100. A game uses new values the next time it opens.</div>
+    <table style="width:100%;font-size:14px"><tr class="muted"><td>Kind</td><td>Your name for it (up to 30 letters)</td><td>Rarity (0 to 100)</td></tr>
+      <tr><td>Small and quick</td><td><input data-dname="drake" maxlength="30"></td><td><input data-dragon="dragon_w_drake" type="number" min="0" max="100" step="1" style="max-width:90px"></td></tr>
+      <tr><td>Long tail, swoops</td><td><input data-dname="wyvern" maxlength="30"></td><td><input data-dragon="dragon_w_wyvern" type="number" min="0" max="100" step="1" style="max-width:90px"></td></tr>
+      <tr><td>The biggest, soars</td><td><input data-dname="great" maxlength="30"></td><td><input data-dragon="dragon_w_great" type="number" min="0" max="100" step="1" style="max-width:90px"></td></tr>
+      <tr><td>A grown dragon with 1 or 2 babies</td><td><input data-dname="family" maxlength="30"></td><td><input data-dragon="dragon_w_family" type="number" min="0" max="100" step="1" style="max-width:90px"></td></tr>
+    </table>
+    <div class="row" style="margin-top:8px"><label class="muted">Rare colours (gold, silver, pearl), dragons in 100: <input data-dragon="dragon_rare_pct" type="number" min="0" max="100" step="1" style="max-width:90px"></label>
+      <label class="muted">Landing distance from a player, in blocks (3 to 30): <input data-dragon="dragon_gap" type="number" min="3" max="30" step="1" style="max-width:90px"></label>
+      <button class="secondary" id="saveDragons">Save</button><span id="dragonsMsg" class="muted"></span></div>
+  </div>
+
+  <div class="card" id="mireloCard">
+    <b>Mirelo (owner only)</b>
+    <div class="grid" style="margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <label class="muted">Minutes of play between visits (1 to 120)<input data-mirelo="mirelo_visit_min" type="number" min="1" max="120" step="1"></label>
+      <label class="muted">Minutes a visit lasts (1 to 10)<input data-mirelo="mirelo_stay_min" type="number" min="1" max="10" step="1"></label>
+      <label class="muted">Hours away after "Come back later" (1 to 168)<input data-mirelo="mirelo_away_hours" type="number" min="1" max="168" step="1"></label>
+      <label class="muted">Minutes from level 2 before the fireball unlocks without the lesson (1 to 30)<input data-mirelo="mirelo_unlock_min" type="number" min="1" max="30" step="1"></label>
+      <label class="muted">Minutes before he comes back after "Not now" (1 to 30)<input data-mirelo="mirelo_retry_min" type="number" min="1" max="30" step="1"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="secondary" id="saveMirelo">Save</button><span id="mireloMsg" class="muted"></span></div>
+    <div class="muted" style="margin-top:6px">The game reads these when it opens. They start at 15, 3, 24, 5 and 2. Only the owner's account can change them. They hold nothing about any player.</div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Castle spacing (owner only)</b>
+      <span class="row">
+        <input id="castleGap" type="number" min="250" max="2000" step="50" style="max-width:110px">
+        <button class="secondary" id="saveGap">Save</button>
+      </span>
+    </div>
+    <div class="muted">One castle about every X blocks, from 250 to 2000 (it starts at 500). A change affects only worlds started afterwards; worlds already started keep their castles where they are. Only the owner's account can change it. It holds nothing about any player.</div>
+    <div id="gapMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Merchant traffic (owner only)</b>
+      <span class="row">
+        <input id="cartsMax" type="number" min="1" max="20" step="1" style="max-width:80px">
+        <button class="secondary" id="saveTraffic">Save</button>
+      </span>
+    </div>
+    <div class="muted">The most hover carts drawn on screen at once, from 1 to 20 (it starts at 6). If more carts are nearby, the closest ones are drawn. Saving changes it for every player the next time their game opens. Only the owner's account can change it. It holds nothing about any player.</div>
+    <div id="trafficMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Merchant guards (owner only)</b>
+      <button class="secondary" id="saveGuards">Save</button>
+    </div>
+    <div class="muted">The most guards a cart can have (0 to 6, it starts at 4; 0 turns guards off), and the gem worth of the goods a cart needs for each guard (it starts at 30, 40, 50, 58; each bigger than the one before, 1 to 500). Steps 5 and 6 are each 8 gems more than the step before. Only the owner's account can change it. It holds nothing about any player.</div>
+    <div class="row" style="margin-top:6px;gap:6px">Most <input id="guard_max" type="number" min="0" max="6" style="max-width:60px"> Steps
+      <input id="guard_step1" type="number" min="1" max="500" style="max-width:64px"><input id="guard_step2" type="number" min="1" max="500" style="max-width:64px">
+      <input id="guard_step3" type="number" min="1" max="500" style="max-width:64px"><input id="guard_step4" type="number" min="1" max="500" style="max-width:64px"></div>
+    <div id="guardInfo" class="muted" style="margin-top:6px"></div>
+    <div id="guardMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Forced update (owner only)</b>
+      <span class="row">
+        <input id="forceDays" type="number" min="0" max="180" step="1" style="max-width:90px">
+        <button class="secondary" id="saveForce">Save</button>
+      </span>
+    </div>
+    <div class="muted">Force the update when a new version has waited this many days. A number from 0 to 180 (it starts at 30). 0 means every new version is forced at once. Before that, the Android app offers the new version on Google Play's own small window and downloads it while the child plays. Saving changes it for every player the next time their game opens. Only the owner's account can change it. It holds nothing about any player.</div>
+    <div id="forceNow" class="muted" style="margin-top:6px"></div>
+    <div id="forceMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card hide" id="badgesCard">
+    <b>Badges (owner only)</b>
+    <div class="muted">Every badge set pays gems from one ladder (SPEC-070): level 1 to level 5 (it starts at 25, 75, 250, 800 and 2,500, the Tailor's prices); Castle restorer gives no gems. Below are the thresholds of the quiz badges (right answers), Learning with Mirelo (puzzles solved with Mirelo) and the Trader's collection (toys); the tree book's are in the Trees card. Each threshold must be bigger than the one before. Lowering a threshold pays the badges now reached, once; raising one takes nothing back. Running games pick up a change within 5 minutes. Changes are listed with who, when and Undo in "Market prices", under the log of changes, and marked on its chart. Owner settings only: nothing about any player.</div>
+    <div id="badgeLadder" class="muted" style="margin-top:6px"></div>
+    <div id="badgesParts"></div>
+  </div>
+
+
+  <div class="card hide" id="shareRateCard">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Share and rate (owner only)</b>
+      <span class="row">
+        <select id="shareOn" style="padding:8px;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"><option value="1">Reward on</option><option value="0">Reward off</option></select>
+        <input id="shareGems" type="number" min="1" max="5000" step="1" style="max-width:90px" aria-label="Gems">
+        <button class="secondary" id="saveShare">Save</button>
+      </span>
+    </div>
+    <div class="muted">The gems a game gets, once, when a grown-up taps Share the game in the parent area or on this page (1 to 5000, it starts at 1,000). With the reward off, the buttons still share but say nothing about gems. Games pick up a change the next time they open. Only the owner's account can change it. It holds nothing about any player.</div>
+    <div id="shareSetMsg" class="muted" style="margin-top:6px"></div>
+    <div id="rateParts"></div>
+    <div class="muted">Rate the game (SPEC-058) is for grown-ups, in the parent area of the Android app only. Nothing is ever given for rating: Google does not allow it. Changes here are listed with who, when and Undo in "Market prices", under the log of changes.</div>
+  </div>
+
+  <div class="card hide" id="treesCard">
+    <b>Trees (owner only)</b>
+    <div class="muted">The real trees of the forests, the taiga, the grassland and the cold edge (SPEC-063). Kinds, heights and trunk widths come from the tree table (www/data/trees.csv) and never change here. Running games pick up a change within 5 minutes and draw the land again. Changes are listed with who, when and Undo in "Market prices", under the log of changes, and marked on its chart. These are owner settings only: nothing about any player.</div>
+    <div id="treesParts"></div>
+  </div>
+
+  <div class="card hide" id="signinHelpCard">
+    <b>Sign-in help (owner only)</b>
+    <div class="muted">Type the email a grown-up wrote from to see their sign-ins of the last 90 days, their second step and their trusted devices (never a code). Reset the second step only after a check that the email really is theirs. Every look-up and reset is logged.</div>
+    <div class="row" style="margin-top:8px"><input id="helpEmail" type="email" placeholder="The grown-up's email" style="max-width:280px"><button id="helpLook">Look up</button></div>
+    <div id="helpOut" class="muted" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card hide" id="engineCard">
+    <b>Purchases: products (owner only)</b>
+    <div class="muted">The purchase engine (SPEC-082): every paid thing is a product here, sold through Google Play billing in the Android app only, inside For grown-ups, after the money check and the monthly budget. Prices are set in Play Console; Google's price for Canada is read every hour and shown beside the game's text price, with a warning when they differ. A product is offered only when its own switch is 1 and "Offers in For grown-ups" is 1 (keep it 0 until the lawyer review, CF-001). Switching a product off hides it; what families bought keeps working. Changes are listed with who, when and Undo in "Market prices".</div>
+    <div id="engineProducts" style="margin-top:8px"></div>
+    <div id="productParts"></div>
+  </div>
+  <div class="card hide" id="supporterCard">
+    <b>Supporters (owner only)</b>
+    <div class="muted">Supporter packages (SPEC-083): how many families are Supporters, and free Supporter for families who can't pay. Type the grown-up's sign-in address, an end date (or none) and a reason. No proof is asked for. A purchase ends a free grant by itself. The numbers (gems per chest, build-up, extra saves, history days, hold time) are below; the Lifetime first gift and the talks are in "Purchases: products".</div>
+    <div id="supOwner" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><input id="supEmail" type="email" placeholder="Grown-up's sign-in address" style="max-width:260px"><label class="muted">Until <input id="supUntil" type="date"></label>
+      <select id="supReason" aria-label="Reason"><option value="cost">Can't afford it</option><option value="school">School</option><option value="tester">Tester</option><option value="other">Other</option></select>
+      <button id="supGrant">Give free Supporter</button><button class="secondary" id="supEnd">End free Supporter</button></div>
+    <div id="supMsg" class="muted"></div>
+    <div id="supporterParts"></div>
+  </div>
+  <div class="card hide" id="aiCostsCard">
+    <b>AI costs (owner only)</b>
+    <div class="muted">Mirelo's live talks (SPEC-082 part E): what each talk really cost (Anthropic's token counts times the model's prices), money kept per talk for each product (Google's price after its fee, divided by the talks it gives in a month), and families whose AI cost in the last 30 days is above what their talks earned by more than the high-usage line. The list only shows: nothing is sent to a family and nothing changes for them. The game's monthly AI cap is worked out every hour (money kept this month from purchases with talks times the share, plus the base) and only goes up during a month; when it is reached every family gets Mirelo's built-in talks until the 1st. Anthropic's monthly limit follows it (the cap in US dollars plus the margin).</div>
+    <div id="aiCosts" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><label>Model <input id="aiModel" style="max-width:200px"></label><label>Anthropic workspace (empty: the whole organization) <input id="aiWorkspace" placeholder="wrkspc_..." style="max-width:220px"></label><button class="secondary" id="aiTextSave">Save</button></div>
+    <div id="aiTextMsg" class="muted"></div>
+    <div id="engineParts"></div>
+  </div>
+  <div class="card hide" id="refundCard">
+    <b>Refund requests (owner only)</b>
+    <div class="muted">Requests made in the parent portal after Google Play's first 48 hours (SPEC-080). Our policy (Help, Refunds): a purchase made by a child or by mistake is refunded if asked within 14 days, once per family per year; anything that did not arrive or does not work is always refunded. "Policy says" is a hint only. To approve, tap Approve, then refund the order in Play Console (Order management): Google tells the game, the receipt shows Refunded and what was bought is taken back. Refuse needs a reason.</div>
+    <div id="refundList" style="margin-top:8px"></div>
+  </div>
+  <div class="card hide" id="helpCountsCard">
+    <b>Help centre messages (owner only)</b>
+    <div class="muted">Messages sent from the game's Get help panel (SPEC-081), by day, kind and topic, for the last 30 days. They arrive in the support inbox (support@send.dreneric.com, received by Resend) with the topic in the subject; reply from there. Delete each support email 30 days after the request is closed (the privacy page says so). No device or account is shown here.</div>
+    <div id="helpCounts" class="muted" style="margin-top:8px"></div>
+  </div>
+  <div class="card hide" id="pinResetCard">
+    <b>PIN reset (owner only)</b>
+    <div class="muted">A grown-up who forgot the game's grown-up PIN emails a reset code (8 letters and numbers) to support@send.dreneric.com. Type it here to get the unlock code to send back. An unlock code works once, for that reset code only, for the days set under "Grown-up PIN" in Market prices. Answer every request; ask nothing back. Do not keep the grown-up's email address anywhere else. Every unlock code made here is listed below with when it was made and whether it was used (never the codes).</div>
+    <div class="row" style="margin-top:8px"><input id="pinResetCode" placeholder="Reset code" maxlength="12" autocomplete="off" style="max-width:180px;text-transform:uppercase;font-family:ui-monospace,monospace"><button id="pinResetMake">Make the unlock code</button></div>
+    <div id="pinResetLinked" style="margin-top:8px"></div>
+    <div id="pinResetOut" style="margin-top:8px;font-size:22px;font-weight:700;font-family:ui-monospace,monospace"></div>
+    <div id="pinResetMsg" class="muted"></div>
+    <div id="pinResetList" class="muted" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card hide" id="parentEmailCard">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Parent emails (owner only)</b>
+      <span class="row"><button class="secondary" id="peToggle">Pause all parent emails</button><button class="secondary" id="peTest">Send me a test report</button></span>
+    </div>
+    <div class="muted">Reports and request notes to parents who turned them on, from reports@send.dreneric.com (Resend, 100 a day on the free plan). Pause stops every email at once, for everyone, until you resume; unsubscribe links keep working. They show the mailing address saved below.</div>
+    <div id="peState" style="margin-top:8px;font-weight:600"></div>
+    <div id="peCounts" class="muted" style="margin-top:6px"></div>
+    <div id="peMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Teacher interest (owner only)</b>
+      <span class="row"><button class="secondary" id="teacherCsv">Download as a spreadsheet file (CSV)</button><button class="secondary" id="teacherTest">Send me a test news email</button></span>
+    </div>
+    <div class="muted">Teachers who asked, on the For teachers page, to hear when the teacher area opens. Only checked emails are on the list. Kept until the person unsubscribes or asks to be deleted; delete a row within 10 business days of a request. Never shared or sold.</div>
+    <div id="teacherCount" style="margin-top:8px;font-weight:600"></div>
+    <div id="teacherRows" style="margin-top:8px;overflow-x:auto"></div>
+    <div class="row" style="margin-top:10px;gap:6px"><label for="mailAddress"><b>Mailing address for emails</b></label>
+      <input id="mailAddress" maxlength="300" style="flex:1;min-width:220px"><button class="secondary" id="saveMail">Save</button></div>
+    <div class="muted">Every news email shows this address (Canada's anti-spam law and the US CAN-SPAM Act). No news email can be sent while it is empty.</div>
+    <div id="teacherMsg" class="muted" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <b>Enemy log (debug)</b>
+      <span class="row">
+        <select id="keepDays" style="padding:8px;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)">
+          <option value="30">Keep 30 days</option>
+          <option value="60">Keep 60 days</option>
+          <option value="90">Keep 90 days</option>
+          <option value="365">Keep 1 year</option>
+        </select>
+        <button class="secondary" id="saveKeep">Save</button>
+        <button class="danger" id="purgeLog">Delete old entries now</button>
+      </span>
+    </div>
+    <div class="muted" style="margin-bottom:8px">Enemies that left the map. Each entry shows the world (instance) it happened in. Players are not identified. Older entries are deleted automatically each time this page opens.</div>
+    <div id="debugErr" class="err"></div>
+    <div id="debugLog" style="overflow-x:auto;margin-top:8px"></div>
+  </div>

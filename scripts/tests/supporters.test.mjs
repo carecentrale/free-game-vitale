@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { portalPage } from './portal-page.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = f => readFileSync(new URL(f, root), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('www/admin.html'), sql = read('docs/migrations/0044_supporters.sql');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('www'), sql = read('docs/migrations/0044_supporters.sql');
 const help = JSON.parse(read('www/data/help.json')), guide = read('www/how-to-play.html'), events = read('docs/EVENTS.md');
 const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a); const j = s.indexOf(b, i); assert.ok(j > i, b); return s.slice(i, j); };
 const block = between(game, '// ---- Supporter packages (0.6.160, SPEC-083) ----', '// ---- end of supporter packages ----');

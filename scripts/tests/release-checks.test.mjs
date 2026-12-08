@@ -8,6 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -27,7 +28,7 @@ test('the live game copy matches the build file', () => {
 });
 
 test('the live admin copy matches the build admin file', () => {
-  assert.equal(read('www/admin.html'), read('build/admin.html'));
+  assert.equal(portalPage('www'), portalPage('build'));
 });
 
 test('the game script passes the JavaScript syntax check', () => {
@@ -53,6 +54,6 @@ test('the game history lists the version', () => {
 });
 
 test('the admin sign-in email link comes back to the admin page, not the home page', () => {
-  const admin = read('build/admin.html');
+  const admin = portalPage('build');
   assert.match(admin, /signInWithOtp\(\{[^}]*emailRedirectTo: location\.origin \+ '\/admin\.html'/);
 });

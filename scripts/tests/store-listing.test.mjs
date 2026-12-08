@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { PICTURES, FEATURE, SETS, BAND } from '../shots-list.mjs';
 import { SITE } from '../site-pages.mjs';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -51,7 +52,7 @@ test('SPEC-056 done when 3 and 5: every claim is marked true for the public buil
   assert.ok(full.includes(`Privacy: ${SITE}/privacy.html`));
   assert.ok(fs.existsSync(path.join(root, 'www/privacy.html')), 'the privacy page exists in the website');
   // "No purchases in this version" stays only while no purchase is switched on
-  const admin = read('www/admin.html');
+  const admin = portalPage('www');
   assert.match(admin, /SKY_TOPUPS_ON\s*=\s*false/, 'sky ticket top-ups are off, so "No purchases" is true');
   assert.ok(full.includes('No purchases in this version.'));
 });

@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
-const admin = fs.readFileSync(path.join(root, 'build/admin.html'), 'utf8');
+const admin = portalPage('build');
 const block = game.slice(game.indexOf('// ---- Parent controls: gem spending limits and Ask a grown-up (0.6.120'), game.indexOf('function closeTrade() {'));
 const tday = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const pure = block.slice(0, block.indexOf('const GATE_WORDS'));

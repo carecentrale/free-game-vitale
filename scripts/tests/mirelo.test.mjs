@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -45,7 +46,7 @@ test('the owner\'s timings: starting values, ranges, and out-of-range values fal
   M.setMireloTimes({ mirelo_visit_min: 0, mirelo_stay_min: 11, mirelo_away_hours: 169, mirelo_unlock_min: 2.5, mirelo_retry_min: 'x' });
   assert.deepEqual({ ...M.mireloSet }, { visit: 15, stay: 3, away: 24, unlock: 5, retry: 2 });
   const mig = read('docs/migrations/0017_mirelo_settings.sql');
-  for (const k of ['mirelo_visit_min', 'mirelo_stay_min', 'mirelo_away_hours', 'mirelo_unlock_min', 'mirelo_retry_min']) { assert.ok(mig.includes(`'${k}'`)); assert.ok(read('www/admin.html').includes(`data-mirelo="${k}"`)); }
+  for (const k of ['mirelo_visit_min', 'mirelo_stay_min', 'mirelo_away_hours', 'mirelo_unlock_min', 'mirelo_retry_min']) { assert.ok(mig.includes(`'${k}'`)); assert.ok(portalPage('www').includes(`data-mirelo="${k}"`)); }
   assert.match(mig, /mirelo_visit_min' or value between 1 and 120/);
   // every key the table allowed before is still allowed
   const before = read('docs/migrations/0015_reports.sql').match(/check \(key in \(([\s\S]*?)\)\);/)[1].match(/'[a-z0-9_]+'/g);

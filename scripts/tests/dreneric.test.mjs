@@ -19,7 +19,7 @@ const textFiles = dirs => dirs.flatMap(walk).filter(f => /\.(html|js|mjs|ts|json
 
 test('the site address is dreneric.com, in one place, and the game share link matches it', () => {
   assert.equal(SITE, 'https://dreneric.com');
-  for (const f of ['build/prototype-3d-v7.html', 'www/play/index.html', 'build/admin.html', 'www/admin.html'])
+  for (const f of ['build/prototype-3d-v7.html', 'www/play/index.html', 'www/parents.mjs'])   // SPEC-084: the parents page's code
     assert.ok(read(f).includes(`const SHARE_URL = '${SITE}/';`), f);
   for (const f of ['docs/functions/teacher-interest/index.ts', 'docs/functions/bird-facts/index.ts'])
     assert.ok(read(f).includes(`const SITE = '${SITE}';`), f);

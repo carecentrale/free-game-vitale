@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -47,7 +48,7 @@ test('friendly dragons: the attack and death clips are not used except the mouth
   assert.match(code, /DRAGON_WEIGHT_START = \{ drake: 45, wyvern: 30, great: 15, family: 10 \}/);
   assert.match(code, /DRAGON_LEAN = 35 \* Math\.PI \/ 180, DRAGON_TIP = 25 \* Math\.PI \/ 180/);
   assert.match(game, /logOnce\('dragon_landed'/);
-  const mig = read('docs/migrations/0018_dragons.sql'), admin = read('www/admin.html');
+  const mig = read('docs/migrations/0018_dragons.sql'), admin = portalPage('www');
   for (const k of ['dragon_w_drake', 'dragon_w_wyvern', 'dragon_w_great', 'dragon_w_family', 'dragon_rare_pct', 'dragon_gap']) { assert.ok(mig.includes(`'${k}'`)); assert.ok(admin.includes(`data-dragon="${k}"`)); }
   assert.match(mig, /revoke all on public\.dragon_names from anon, authenticated;/);
   assert.doesNotMatch(game, /dragon_names/, 'the game never loads the names');

@@ -1,0 +1,56 @@
+/* The parents page (SPEC-084) and the portal page's small details. Colours, cards, buttons and type come from site.css
+   (SPEC-012) and portal.css (SPEC-098); only the page's own layout is here. Keep under 8 KB (portal-look.test.mjs). */
+@media print{body *{visibility:hidden}#receipt,#receipt *{visibility:visible}#receipt{position:absolute;left:0;top:0;width:100%}}   /* SPEC-080: Print prints the receipt only */
+.bars div{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:.85em}
+.bars i{display:block;height:10px;border-radius:4px}
+.row{display:flex;flex-wrap:wrap;align-items:center}
+.hide{display:none}
+section.part .card{margin-bottom:12px}
+.muted{color:var(--muted);font-size:.85em}
+@media (max-width:600px){table{font-size:12px}}
+/* Which top bar: the website's for a visitor, the portal's once signed in (the page's code sets .signedin) */
+.portal .ptop{display:none}
+.signedin .portal .ptop{display:block}
+.signedin .portal > .topbar:not(.ptop),.signedin .portal .skip{display:none}
+.signedin #landing{display:none}
+.portal .topbar .signin{min-height:44px}
+/* The page for visitors, top to bottom */
+#landing > section{margin:0 0 34px}
+#landing h1{font-size:clamp(28px,5vw,44px);line-height:1.1;margin:0 0 12px}
+#landing h2{font-size:clamp(22px,3vw,28px)}
+.lhero{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;align-items:start;padding-top:10px}
+.lhero .lead{font-size:1.15em;margin:0 0 14px}
+.llabels{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:0 0 14px}
+.llabels li{border:2px solid var(--sky);color:var(--sky);border-radius:999px;padding:6px 14px;font-weight:700;font-size:.92em}
+#signin h2{font-size:22px;margin:0 0 10px}
+#signin .row{margin:8px 0;gap:8px}
+#signin input{flex:1 1 180px;min-width:0;max-width:100%}
+#signin .gbtn{background:#fff;color:#222;border:1px solid var(--line)}
+#signin #makeAccount{width:100%}
+.lalready{margin:14px 0 2px;font-weight:700}
+.lsmall{margin-top:10px}
+.ltiles{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.ltiles li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;line-height:1.45}
+.ltiles li b{display:block;font-size:1.08em;margin-bottom:4px}
+.ltiles.two{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.lex{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:24px;align-items:start}
+.lex .glance{margin:0}
+.lparts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.lpart{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.lpart h3{margin:0 0 4px}
+.lpart picture,.lpart img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);margin:10px 0}
+.lpart ul{margin:6px 0 0;padding-left:20px}
+.lband{background:var(--sky);color:var(--card);border-radius:18px;padding:18px 22px;font-size:1.15em}
+.lband p{margin:0}
+.lqs details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 16px;margin:0 0 10px}
+.lqs summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.lqs p{margin:4px 0 12px}
+.lready{text-align:center}
+.lready .btn{margin:6px}
+@media (max-width:760px){.lhero,.lex{grid-template-columns:1fr}.lparts{grid-template-columns:1fr}}
+/* "What the parent portal can do" from Account: the page, with a way back in place of the sign-in card */
+.lback{display:none}
+.peek #signin > *{display:none}
+.peek #signin > .lback{display:block}
+.btn.lgo{background:var(--sky);color:var(--card)}
+.portal .topbar .signin{padding:0 16px}

@@ -6,10 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
-const admin = fs.readFileSync(path.join(root, 'build/admin.html'), 'utf8');
+const admin = portalPage('build');
 const mig = fs.readFileSync(path.join(root, 'docs/migrations/0029_hero_names.sql'), 'utf8');
 const events = fs.readFileSync(path.join(root, 'docs/EVENTS.md'), 'utf8');
 const privacy = fs.readFileSync(path.join(root, 'www/privacy.html'), 'utf8');

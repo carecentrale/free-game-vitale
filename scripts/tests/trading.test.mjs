@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
-const admin = fs.readFileSync(path.join(root, 'build/admin.html'), 'utf8');
+const admin = portalPage('build');
 const sql = fs.readFileSync(path.join(root, 'docs/migrations/0027_trading.sql'), 'utf8');
 const start = game.indexOf("// ---- Trading posts and the Keeper's chest: the rules (0.6.121");
 const world = game.indexOf('// ---- Trading posts in the world ----');

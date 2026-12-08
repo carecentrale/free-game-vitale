@@ -11,10 +11,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('build/admin.html'), assets = read('docs/ASSETS.md');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), assets = read('docs/ASSETS.md');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = ';({ initWorld, dunFloorPlan, dunLookPieces, dunLookKit, setDunSettings, DUN, DUN_KIT, DUN_LOOK_SET, DUN_GENTLE_NOT, DUN_W, DUN_FL, DC, dunCellAt, DUN_CEIL })';
 function device() {
@@ -152,7 +153,7 @@ test('SPEC-093: the owner\'s Underhum lights, Underhum shadows and Gentle bright
   assert.deepEqual([D.DUN.lights, D.DUN.shadows, D.DUN.gentleLight], [6, 1, 40]);
   D.setDunSettings({ dun_lights: 3, dun_shadows: 0, dun_gentle_light: 60 });
   assert.deepEqual([D.DUN.lights, D.DUN.shadows, D.DUN.gentleLight], [3, 0, 60]);
-  assert.equal(read('www/admin.html'), admin, 'the website copy of the admin page is the same');
+  assert.equal(portalPage('www'), admin, 'the website copy of the admin page is the same');
 });
 
 test('SPEC-093 done when 7: nothing of the Underhum is loaded at game start: the models are asked for only by dunKitReady, which only dunLoadFloor calls', () => {

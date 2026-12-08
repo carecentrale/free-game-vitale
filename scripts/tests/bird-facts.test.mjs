@@ -113,8 +113,8 @@ test('the game: facts are only downloaded, all five versions, never one band; se
 });
 
 test('the admin page has the owner\'s card: every fact with its status and reason, remove, the daily limit and "Write new facts now"', () => {
-  const admin = read('www/admin.html');
-  assert.equal(admin, read('build/admin.html'));
+  const admin = portalPage('www');
+  assert.equal(admin, portalPage('build'));
   assert.match(admin, /Bird facts \(owner only\)/);
   assert.match(admin, /functions\.invoke\('bird-facts'/);
   assert.match(admin, /status: 'removed'/);
@@ -178,13 +178,14 @@ test('0.6.102: every run of the AI writer is noted (worked or failed, with the r
   assert.match(fn, /\.replace\(\/\[\^a-zA-Z0-9 _\.:-\]\/g, ''\)\.slice\(0, 90\)/, 'the reason is short plain text');
   assert.match(code, /if \(built\) logOnce\('fact_failover', kind \+ ' ' \+ \(Object\.keys\(birdFacts\)\.some\(k => birdFacts\[k\]\[0\] === kind\) \? 'flagged' : 'empty'\) \+ \(fresh\.length \? '' : ' all-seen'\), 600000\);/);
   assert.match(read('docs/EVENTS.md'), /`fact_failover`/);
-  const admin = read('www/admin.html');
+  const admin = portalPage('www');
   assert.match(admin, /sb\.from\('ai_runs'\)/); assert.match(admin, /id="factsAlert"/);
   assert.match(admin, /The AI writer could not write new facts on /);
 });
 
 // ---- 0.6.134 (SPEC-064): trees in the same pool ----
 import { treeKindsFrom, setTreeKinds, TREE_CHECKS, isTreeKind } from '../../docs/functions/bird-facts/logic.mjs';
+import { portalPage } from './portal-page.mjs';
 test('trees: kinds from the tree table, the row given to the writer, and the checker rejects a fact whose numbers differ from the row', () => {
   const kinds = treeKindsFrom(fs.readFileSync(path.join(root, 'www/data/trees.csv'), 'utf8'));
   assert.equal(Object.keys(kinds).length, 100);

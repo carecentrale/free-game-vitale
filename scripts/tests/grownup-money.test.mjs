@@ -9,10 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as L from '../../docs/functions/grownup-pin/logic.mjs';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('www/admin.html'), sql = read('docs/migrations/0040_grownup_money.sql');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('www'), sql = read('docs/migrations/0040_grownup_money.sql');
 const fn = read('docs/functions/grownup-pin/index.ts'), events = read('docs/EVENTS.md'), privacy = read('www/privacy.html');
 const a = game.indexOf('// ---- Grown-up check (0.6.146, SPEC-061) ----'), b = game.indexOf('// ---- end of grown-up check ----');
 const block = game.slice(a, b);

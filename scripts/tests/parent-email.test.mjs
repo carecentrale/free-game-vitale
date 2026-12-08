@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildEmail, checkEmail, FROM_ADDRESS, CONTACT_EMAIL, reportDue, reportLines, reportParts, rangeWords, diarySummary, playWords, requestLines, unsubChange, unsubPage, verifiedAddress, emailsOn } from '../../docs/functions/parent-email/logic.mjs';
+import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const privacy = fs.readFileSync(path.join(root, 'www/privacy.html'), 'utf8');
@@ -111,7 +112,7 @@ test('emails go only to a proven sign-in address, and the owner switch stops eve
   assert.match(fn, /return verifiedAddress\(data\?\.user\)/);
   const sql = fs.readFileSync(path.join(root, 'docs/migrations/0028_parent_emails.sql'), 'utf8');
   assert.match(sql, /check \(key <> 'parent_emails' or value in \('on', 'paused'\)\)/);
-  const admin = fs.readFileSync(path.join(root, 'build/admin.html'), 'utf8');
+  const admin = portalPage('build');
   assert.match(admin, /\$\('parentEmailCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
   assert.doesNotMatch(admin, /<input[^>]*(email_to|parentEmailAddress)/, 'no field to type an address for the emails');
 });

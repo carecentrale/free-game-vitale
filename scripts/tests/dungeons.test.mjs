@@ -10,12 +10,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { portalPage } from './portal-page.mjs';
 
 // values from the game code's own context: compared as plain data
 const eq = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a === undefined ? null : a)), JSON.parse(JSON.stringify(b === undefined ? null : b)), m);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-const game = read('build/prototype-3d-v7.html'), admin = read('build/admin.html'), events = read('docs/EVENTS.md'), guide = read('www/how-to-play.html');
+const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), events = read('docs/EVENTS.md'), guide = read('www/how-to-play.html');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ initWorld, DUN, DUNGEONS, DUN_TEXT, PUZZLE_KINDS, pzRoom, pzKind, dunFloorPlan, dunFloorWalkable, dunStones, dunStonesStep, dunDaily, dunRunFloors, dunShuffleLeft,
   dunLevelOf, dunBandOpen, dunBandOf, dunHearts, dunCeiling, dunAllowed, dunSettingBand, dunPoints, dunSpeedBonus, dunRunPoints, DUN_PTS, dunHeroFrom, dunHeroNew, dunNewDay, dunLogAdd, dunLogTotals, dunDayOf, dunWay,
@@ -215,7 +216,7 @@ test('SPEC-090: the Dungeons controls are rows of the portal list, kept in paren
   assert.match(sql, /add column if not exists dungeon_max text not null default 'bold'/);
   assert.match(sql, /'dungeons_on', 'dungeon_max'\] loop/);
   assert.match(sql, /when k = 'dungeon_max' then array_position/);
-  assert.match(read('www/admin.html'), /dungeon_max: S => psSel\('dungeon_max'/);
+  assert.match(portalPage('www'), /dungeon_max: S => psSel\('dungeon_max'/);
   assert.match(game, /function renderDunCtl\(\)/);
   for (const k of ['dungeon_setting_changed', 'dungeon_setting_picked']) assert.ok(events.includes('`' + k + '`') && game.includes("'" + k + "'"), k);
 });
@@ -289,7 +290,7 @@ test('0.6.166: the leaderboards and records are switched on by migration 0047, w
   assert.match(m47, /'dungeons_on', 'leaderboard_on'\) then coalesce\(o, 'false'\) = 'false'/);
   assert.match(read('docs/migrations/0046_dungeon_leaderboards.sql'), /leaderboard_on boolean not null default false/);
   assert.match(read('www/privacy.html'), /Leaderboards \(since 0\.6\.166\)/);
-  assert.match(read('www/admin.html'), /leaderboard_on: S => psSel\('leaderboard_on'/);
+  assert.match(portalPage('www'), /leaderboard_on: S => psSel\('leaderboard_on'/);
   assert.match(game, /v: '0\.6\.166'/);
   assert.match(read('docs/migrations/README.md'), /\| 50 \| 0047_dungeon_switches_on\.sql/);
 });
