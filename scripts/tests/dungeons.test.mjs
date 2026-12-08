@@ -340,8 +340,8 @@ test('0.6.171: losing the last heart to a monster never leaves the hero in the d
   assert.match(game, /dunUpSpot = \[px, py, pz\];\n  placeCamera\(0, true\);/);
 });
 test('0.6.172: below, the hero is the same hero: monsters are the game\'s own monsters (held swords, spells, life bars), the world\'s fights and spells run below, and a monster sent home leaves a gem', () => {
-  assert.match(game, /note: +\{ name: 'Wrong note'[^\n]*below: true \}/);
-  assert.match(game, /rattler: \{ name: 'Rattler'[^\n]*below: true \}/);
+  assert.match(game, /note: +\{ name: 'Wrong note'[^\n]*below: true, height: [0-9.]+ \}/);
+  assert.match(game, /rattler: \{ name: 'Rattler'[^\n]*below: true, height: [0-9.]+ \}/);
   assert.match(game, /const ENEMY_LIST = Object\.keys\(ENEMY_KINDS\)\.filter\(k => !ENEMY_KINDS\[k\]\.below\);/, 'never met up in the world');
   assert.match(game, /DG\.mons\.push\(en\); enemies\.push\(en\);/);
   assert.match(game, /if \(en\.below\) \{ en\.group\.traverse\(c => \{ c\.userData\.enemy = null; \}\); dunMonsterHome\(en\); return; \}/);

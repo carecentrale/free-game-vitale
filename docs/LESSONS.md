@@ -65,6 +65,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Friends, pets and helpers find their floor on everything a hero can stand on (airships, masts), not only on land blocks (0.6.167).
 - Walk every new climb, stair or path with the game's own walking in a test, from bottom to top (0.6.149).
 - A place joined from elsewhere uses that place's own start point, never the spot picked for a new world (0.6.87).
+- Monsters below (the Underhum) are world monsters (`ENEMY_KINDS`, in `enemies`): give a new kind its own `height` and reuse the world's functions (`updateLifeBars`, `enemyTurn`, `enemySquash`, `hurtEnemy`) instead of a copy; only where it goes and what a touch does are the Underhum's own (0.6.186). Test hooks that look for things in the scene use `playRoot()`, not `scene`.
 
 ## Hints, words and buttons
 - A hint is the next real step from where the child stands now, in words that do not change with the camera ("toward the arrow", not "left") (0.6.170).

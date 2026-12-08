@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.186: Dungeon monsters use the world's life bar and moves (Nick's report of 8 Dec 2026)
+- **Why**: Nick: "Seems the monsters are not using the same life bar as the rest of the game. We need to reuse as much as possible the mechanics from the world within the dungeon."
+- **Found**: since 0.6.172 the monsters below already use the world's life bar code (`updateLifeBars`, the same colours, shown only after the first hit), the world's swords, spells and hit messages. But the bar's height came from a rule for the world's monsters drawn in code (1.45 blocks tall), so it floated about a block over a wrong note (0.8 tall), near the hero's head, and did not look like the world's bar. The monsters below also had their own movement: no smooth turn, no squash as a hit comes, and a hop instead of the world's walk bounce.
+- **Changed**: the two monsters below have their own heights in `ENEMY_KINDS` (`note` 0.8, `rattler` 1.3), so `lifeTop` puts their bar 0.3 over their head, as up in the world. The world's turning (`enemyTurn`) and bounce and hit squash (`enemySquash`) are now shared functions, used by `updateEnemies` up in the world and by `dunMonsters` below. Where the monsters below go (chasing the hero inside their room) and what a touch does (a heart) stay the Underhum's own, since monsters up in the world never hurt the hero.
+- **Test hooks**: `lifeBars().inScene` and `lifeBarCount()` look in the place the hero is (the Underhum below); new `lifeTops()` and `dun.frames(dts)` (a frame below without drawing).
+- **Tests**: browser test "0.6.186" (below: no bar before the first hit, then the bar in the Underhum just over the monster's head, and the squash as the hit comes); the world's life bar and 0.6.172 tests still pass.
+- **Checked**: syntax, fast tests, the browser tests above in the test browser. **Not checked**: played by Nick; the Android app.
 ## 0.6.185: Calmer mouse turning, turning speed sliders and Tap to go (Nick's report of 8 Dec 2026)
 - **Why**: Nick: his son "was struggling hard with the mouse sensitivity"; he wants it at the industry standard and adjustable in Settings, and a click/tap to go option for younger children, off by default ("go ahead and build it").
 - **Mouse turning**: a mouse drag now turns 0.15 degrees a pixel, the usual default of block-building games (Minecraft's 100% sensitivity), on every screen size. Before (0.6.174) a drag the height of the screen was a full turn: about 0.33 degrees a pixel on a 1080-pixel screen and 0.47 on a 768-pixel laptop, so it is now 2 to 3 times calmer. Fingers keep 0.01 a pixel (about 0.57 degrees), as before. Looking up and down stays at 0.8 of the side-to-side speed.

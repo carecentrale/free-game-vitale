@@ -6557,3 +6557,38 @@ test('0.6.185: turning speed sliders and Tap to go in Settings; Tap to go walks 
     assert.ok(moved > 1.5, 'the hero walked toward the spot: ' + moved);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
+test('0.6.186: below, a monster has the life bar of the world just over its head, and squashes as the hit comes, as monsters do up in the world', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await settle(page);
+    const top = await page.evaluate(() => window.gameTest.lifeTops());
+    await page.evaluate(() => window.gameTest.dun.start('hearthollow', 'bold'));
+    await dunWaitIn(page);
+    let ok = false;
+    for (let k = 0; k < 10 && !ok; k++) {
+      ok = await page.evaluate(() => window.gameTest.dun.plan().mons.length > 0);
+      if (!ok) { await page.evaluate(() => window.gameTest.dun.next()); await dunWaitIn(page); }
+    }
+    assert.ok(ok, 'a floor with monsters');
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, D = g.dun, en = g.enemies.find(e => e.below);
+      D.goTo(en.x - g.dunX0 - 0.5, en.z - g.dunZ0 - 0.5 + 1.4, 0.01, Math.PI);
+      g.settleCamera();
+      const [sx, sy] = g.screenOf(en), i = g.enemies.indexOf(en);
+      const c = document.querySelector('body > canvas'), ev = t => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: sx, clientY: sy, pointerId: 9, button: 0, pointerType: 'mouse' }));
+      const before = g.lifeBars()[i];
+      ev('pointerdown');
+      let squash = 1;
+      for (let k = 0; k < 12; k++) { D.frames([0.03]); squash = Math.min(squash, en.group.scale.y / en.group.scale.x); }
+      ev('pointerup');
+      g.stepFrames([0.05]);
+      const bar = g.lifeBars()[g.enemies.indexOf(en)], count = g.lifeBarCount();
+      return { kind: en.kind, hp: en.hp, full: before && before.hp, before: before && before.shown, bar, count, squash };
+    });
+    assert.ok(r.before === false, 'no bar before the first hit, as up in the world: ' + JSON.stringify(r));
+    assert.ok(r.bar && r.bar.shown && r.bar.hp < r.full, 'the bar shows once it is hit: ' + JSON.stringify(r));
+    assert.ok(r.bar.inScene && r.count.inScene === r.count.bars, 'the bars are in the Underhum: ' + JSON.stringify(r));
+    assert.ok(Math.abs(r.bar.above - top[r.kind]) < 0.01 && Math.abs(top[r.kind] - (r.kind === 'note' ? 1.1 : 1.6)) < 0.01, 'just over its head (its height + 0.3, as the world): ' + JSON.stringify({ r, top }));
+    assert.ok(r.squash < 0.97, 'it squashes as the hit comes, as up in the world: ' + JSON.stringify(r));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
