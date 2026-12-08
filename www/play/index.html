@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.199 (3D)</title>
+<title>Adventurers of Drenerics v0.6.200 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -152,7 +152,7 @@
   #chatCount{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:#cf4438;color:#fff;font:bold 13px sans-serif;display:none;align-items:center;justify-content:center;padding:0 5px;box-sizing:border-box}
   #chatBtn.new #chatCount{display:flex}
   #chatPeek{position:fixed;left:78px;bottom:26px;max-width:min(60vw,340px);background:rgba(0,0,0,.6);color:#fff;font-size:14px;padding:6px 10px;border-radius:10px;pointer-events:none;z-index:11;transition:opacity .6s;opacity:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3}
-  #chatLog{position:fixed;left:16px;bottom:80px;width:min(340px,80vw);max-height:40vh;background:rgba(10,12,25,.85);color:#fff;border-radius:12px;z-index:21;display:none;flex-direction:column;box-sizing:border-box}
+  #chatLog{--clb:80px;position:fixed;left:16px;bottom:var(--clb);width:min(340px,80vw);max-height:min(40vh,calc(100vh - var(--clb) - 12px));background:rgba(10,12,25,.85);color:#fff;border-radius:12px;z-index:21;display:none;flex-direction:column;box-sizing:border-box}
   #chatLog.open{display:flex}
   #chatLog .head{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid #445;font-weight:700}
   #chatLog .head button{background:transparent;color:#fff;border:1px solid #556;border-radius:8px;min-height:36px;min-width:44px;font-size:16px;cursor:pointer}
@@ -162,6 +162,14 @@
   #chatLog .ltabs button{min-height:36px;padding:0 12px;font-size:15px}
   #chatLog .ltabs button[aria-pressed="true"]{background:#3b6fd8!important;color:#fff!important}
   #chatLog.quests{max-height:75vh;width:min(440px,92vw)}
+  /* 0.6.200 (Nick's report of 8 Dec 2026: "too big in the browser, look at quest log"): the log never reaches past the top of
+     the screen (--clb is how high its bottom sits), and on a PC with a mouse it is drawn smaller, like the other warm panels,
+     so it covers a corner of the game, not a third of it. Phones and tablets keep their finger-sized buttons. */
+  #chatLog.quests{max-height:min(75vh,calc(100vh - var(--clb) - 12px))}
+  @media (hover:hover) and (pointer:fine){
+    #chatLog{zoom:.8;bottom:calc(var(--clb) * 1.25)}   /* zoom shrinks the gap too: 1.25 keeps it clear of the bubble */
+    #chatLog.quests{width:min(400px,36vw);max-height:min(60vh,calc(100vh - var(--clb) - 12px))}
+  }
   #questList{overflow-y:auto;padding:6px 10px 10px;font-size:14px;line-height:1.35}
   #questList .qh{font-weight:800;margin:8px 0 4px}
   #questList .qrow{display:flex;align-items:center;gap:6px;margin:4px 0;padding:6px;border-radius:10px;background:rgba(154,106,60,.12)}
@@ -207,7 +215,7 @@
   #chatLines .t{opacity:.6;font-size:12px;margin-right:6px}
   body.padon #chatBtn{bottom:calc(clamp(96px,30vmin,150px) + 28px)}
   body.padon #chatPeek{bottom:calc(clamp(96px,30vmin,150px) + 38px)}
-  body.padon #chatLog{bottom:calc(clamp(96px,30vmin,150px) + 92px)}
+  body.padon #chatLog{--clb:calc(clamp(96px,30vmin,150px) + 92px)}
   #mapBox{position:fixed;top:44px;left:50%;transform:translateX(-50%);width:clamp(180px,46vmin,384px);z-index:20;background:rgba(0,0,0,.55);border-radius:12px;padding:6px;cursor:pointer}
   #mapBox.hide{display:none}
   #mapBox canvas{display:block;width:100%;aspect-ratio:1;border-radius:8px}
@@ -285,7 +293,7 @@
   body.phone #chatBtn{width:44px;height:44px;left:12px}
   body.phone #chatBtn svg{width:24px;height:24px}
   body.phone #chatPeek{left:66px;font-size:12px}
-  body.phone #chatLog{max-height:45vh}
+  body.phone #chatLog{max-height:min(45vh,calc(100vh - var(--clb) - 12px))}
   body.phone #toggle,body.phone #bagBtn,body.phone #settingsBtn,body.phone #mapBtn{font-size:12px;padding:5px 8px}
   body.phone #topbar{gap:6px;right:8px}
   body.phone #bagBtn{top:44px;right:8px}
@@ -7476,6 +7484,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.200', title: 'A smaller Quests panel on computers', items: [
+    'On a computer, the Activity log and Quests panel is smaller, so it no longer covers a third of the game.',
+    'On a tablet or phone, the top of the panel, with its tabs and X, always stays on the screen.',
+    'Tap or click outside the Activity log or Quests panel to close it, like the other menus.'] },
   { v: '0.6.199', title: 'A page for parents', items: [
     'Grown-ups: dreneric.com/parents now shows how the game keeps children safe, an example of your child\'s learning card and everything the parent portal can do.',
   ] },
@@ -17593,7 +17605,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.199';
+const VERSION = '0.6.200';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24256,6 +24268,16 @@ document.getElementById('logTabLog').addEventListener('click', () => { sfx('tap'
 document.getElementById('logTabQuests').addEventListener('click', () => { sfx('tap'); setLogTab('quests'); });
 document.getElementById('questList').addEventListener('click', e => { try { dunQuestClick(e); } catch (er) { logError(er, 'quests'); } });
 document.getElementById('chatClose').addEventListener('click', () => toggleLog(false));
+// 0.6.200 (Nick's report of 8 Dec 2026: "if you click away from the quest screen it doesn't close it"): a tap outside the log
+// closes it, like every other menu (LESSONS). The tap is used up, so it does not dig, build or fight. The bubble keeps its own
+// toggle, and taps on another panel opened over the log (a card, the leaderboards) leave the log alone.
+const logTapAway = t => logOpen && !(t && t.closest && (t.closest('#chatLog') || t.closest('#chatBtn'))) && !anyPanelOpen();
+addEventListener('pointerdown', e => {
+  if (!logTapAway(e.target)) return;
+  e.stopPropagation();
+  e.preventDefault();
+  toggleLog(false);
+}, true);
 const playersInWorld = () => worldId ? 1 + others.size : 1;
 
 // ---- The map (0.6.87): M on a keyboard, or the Map button. Shows the land around this child and where the players are. ----

@@ -34,6 +34,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Tap targets that move (monsters) need a generous hit area; a tap should carry the thing itself, not its number in a list that can shrink (0.6.171).
 - A panel that must stay on screen during play (the dungeon hearts) is a small strip that opens on a tap, on every screen size, placed next to the other status lists, never in the middle of the view (0.6.180).
 - Every menu closes the same way: an X in the corner and a tap outside the box (0.6.180).
+- A panel's height counts where its bottom sits (above the stick, the bubble): cap it at the screen's height minus that, so its tabs and X never go above the top (0.6.200, tablet). On a PC with a mouse, side panels are drawn smaller (zoom .8) so they cover a corner, not a third of the game (0.6.200).
 
 ## Things drawn on top of each other
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).

@@ -7108,3 +7108,44 @@ test('0.6.198: stepping up to a catapult never puts the hero inside the ground; 
     assert.equal(r.out.hit, false, 'lifted out: ' + JSON.stringify(r.out));
     assert.ok(r.out.w[1] >= r.out.top - 0.05, 'on top of the land');
   }, { saves: [catapultGame()] }));
+
+
+// 0.6.200 (Nick's reports of 8 Dec 2026: "too big in the browser, look at quest log" and "if you click away from the quest
+// screen it doesn't close it"): on a PC with a mouse the Activity log and Quests panel is drawn smaller (a corner of the game,
+// not a third of it); on every screen its top, with the tabs and the X, stays on the screen (a tablet with the stick showed
+// the panel above the top edge); a tap outside it closes it, a tap inside does not.
+const PC_LAPTOP = { viewport: { width: 1266, height: 584 }, deviceScaleFactor: 1.5 };   // a 1899 x 876 laptop at 150%
+for (const [name, device, pc] of [['a PC laptop at 150%', PC_LAPTOP, true], ['a tablet', TABLET, false], ['a phone on its side', PHONE_WIDE, false], ['a phone held upright', PHONE_TALL, false]]) {
+  test('0.6.200 quest log on ' + name + ': the right size, the top on screen, a tap outside closes it', { skip, timeout: 200000 }, () =>
+    withGame(async (page, errors) => {
+      await playing(page);
+      const box = () => page.evaluate(() => { const el = document.getElementById('chatLog'), b = el.getBoundingClientRect(), x = document.getElementById('chatClose').getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, w: b.width, h: b.height, vw: innerWidth, vh: innerHeight, xTop: x.top, zoom: +getComputedStyle(el).zoom, open: el.classList.contains('open'),
+          bubble: document.getElementById('chatBtn').getBoundingClientRect().top }; });
+      await page.evaluate(() => { document.getElementById('chatBtn').click(); document.getElementById('logTabQuests').click(); });
+      const q = await box();
+      assert.ok(q.open, 'the Quests tab opens');
+      assert.ok(q.top >= 0 && q.xTop >= 0, 'the tabs and the X are on the screen: ' + JSON.stringify(q));
+      assert.ok(q.bottom <= q.bubble, 'the panel does not cover the chat bubble: ' + JSON.stringify(q));
+      if (pc) {
+        assert.equal(q.zoom, 0.8, 'drawn smaller with a mouse');
+        assert.ok(q.w <= q.vw * 0.3, 'at most 30% of the width: ' + JSON.stringify(q));
+        assert.ok(q.h <= q.vh * 0.5, 'at most half the height: ' + JSON.stringify(q));
+      } else assert.equal(q.zoom, 1, 'finger-sized on touch screens');
+      await page.evaluate(() => document.getElementById('logTabLog').click());
+      const l = await box();
+      assert.ok(l.top >= 0 && l.bottom <= l.bubble, 'the Activity log tab fits too: ' + JSON.stringify(l));
+      // a tap inside keeps it open; a tap on the game outside closes it and is used up (nothing dug)
+      await page.mouse.click(40, Math.round(l.top + l.h / 2));
+      assert.ok((await box()).open, 'a tap inside keeps it open');
+      await page.evaluate(() => { window.__canvasDowns = 0; document.querySelector('canvas').addEventListener('pointerdown', () => window.__canvasDowns++); });
+      await page.mouse.click(Math.round(q.vw * 0.75), Math.round(q.vh * 0.5));
+      assert.equal((await box()).open, false, 'a tap outside closes it');
+      assert.equal(await page.evaluate(() => window.__canvasDowns), 0, 'the tap is used up: it does not reach the game to dig or fight');
+      await page.evaluate(() => document.getElementById('chatBtn').click());
+      assert.ok((await box()).open, 'the bubble opens it again');
+      await page.evaluate(() => document.getElementById('chatBtn').click());
+      assert.equal((await box()).open, false, 'and the bubble closes it');
+      assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+    }, { device, saves: [shoreGame()] }));
+}
