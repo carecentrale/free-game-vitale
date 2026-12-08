@@ -6689,6 +6689,67 @@ test('SPEC-087 last kinds (0.6.191): a Falling bridge is crossed on foot (a wron
     assert.ok(t.solved && t.openAfter, 'done once everyone is through, and it stays open');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [phoneGame()] }));
+// ---- 0.6.194: real gears (Nick's report of 8 Dec 2026: "unplayable. Should use real gears. and also need a way to remove them or place them") ----
+test('0.6.194: the gears room has real 3D gears that turn and mesh, no signboards; a box puts a gear in the gap, a tap on a gear takes it out; the door wheel turns only when the gap is full, and its arrow goes red the wrong way; the frame rises once the door opens', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await page.evaluate(() => { const D = window.gameTest.dun, w = {}; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'gears' ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); });
+    await dunWaitIn(page);
+    const r = await page.evaluate(() => {
+      const D = window.gameTest.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'gears'), rm = P.rooms[i], out = { i };
+      if (i < 0) return out;
+      D.goTo(6, rm.z0 + 1, 0.01, Math.PI); D.tick(0.01);
+      const room = D.room(i), p = room.p, g0 = D.gears(i);
+      out.keys = Object.keys(g0).sort(); out.text = Object.entries(g0).filter(([, v]) => v.text).map(([k]) => k);
+      const t0 = D.gears(i).motor.turn, t1 = D.gears(i, 0.5).motor.turn; out.motorTurns = t1 < t0;   // with the clock, as seen from the way in
+      const pcs = D.pieces(i), at = k => pcs.find(x => x.k === k).at;
+      out.eye = Math.abs(at('motor')[1] - 8 - 2) < 0.3; out.boxes = pcs.filter(x => x.k === 'small' || x.k === 'big').every(x => x.tap);
+      // put a small gear in, then another (never a full gap); tapping the first one takes both out
+      D.tapPiece(i, { g: 1 }); out.one = JSON.stringify(D.room(i).st.chain);
+      const a = D.gears(i, 0.4), b = D.gears(i, 0.4); out.gearTurns = a['g0.1'].turn > b['g0.1'].turn === false && a['g0.1'].turn !== b['g0.1'].turn;   // against the clock: the angle grows
+      out.doorStill = a.door.turn === b.door.turn;
+      if (p.L >= 3) { D.tapPiece(i, { g: 1 }); out.two = D.room(i).st.chain.length; out.gearTap = D.pieces(i).filter(x => /^g\d/.test(x.k)).every(x => x.tap); D.tapPiece(i, { take: 2 }); out.empty = D.room(i).st.chain.length; }
+      // fill the gap the wrong way: the door wheel turns, the wrong way, and its arrow goes red
+      const wrong = []; let s = 0; while (s < p.L) { const left = p.L - s; wrong.push(1); s += 1; if (left === 1) break; }
+      const want = p.want, n = wrong.length, ok = (n % 2 ? 'cw' : 'ccw') === want;
+      if (!ok && p.L >= 2) { wrong.pop(); wrong.pop(); wrong.push(2); }   // the other count of gears for the same gap
+      for (const g of wrong) D.tapPiece(i, { g });
+      const full = D.room(i).st.chain.reduce((x, y) => x + y, 0) === p.L, solvedWrong = D.plan().rooms[i].solved;
+      if (full && !solvedWrong) { const c = D.gears(i, 0.3), d = D.gears(i, 0.3); out.wrongTurns = c.door.turn !== d.door.turn; out.red = d.door.arrow === 0xd63a2f; }
+      else out.wrongTurns = out.red = 'skipped';
+      D.reset(i); out.green = D.gears(i).door.arrow === 0x3aa83a;
+      for (const a2 of room.p.sol) D.tapPiece(i, a2);
+      out.solved = D.plan().rooms[i].solved; out.door = D.get(6, 8, rm.door) === 0;
+      D.gears(i, 3); out.risen = D.pieces(i).find(x => x.k === 'motor').at[1] - 8 > 3.5;
+      const e = D.gears(i, 0.3), f = D.gears(i, 0.3); out.doorTurns = e.door.turn !== f.door.turn;
+      // neighbours mesh: the touch rule holds after turning (tooth in gap)
+      const ch = D.room(i).st.chain, T = { 1: 8, 2: 16 }; let prev = 1, ang = f.motor.turn, mesh = true;
+      ch.forEach((g, k) => { const want2 = Math.PI - Math.PI / T[g] - ang * T[prev] / T[g], got = f['g' + k + '.' + g].turn; if (Math.abs(want2 - got) > 1e-6) mesh = false; ang = got; prev = g; });
+      out.mesh = mesh;
+      return out;
+    });
+    assert.ok(r.i >= 0, 'the gears room is on the floor');
+    assert.deepEqual(r.keys.filter(k => !/^g\d/.test(k)), ['big', 'door', 'frame', 'motor', 'small']);
+    assert.deepEqual(r.text, [], 'no signboards: every piece is a 3D model');
+    assert.ok(r.motorTurns, 'the motor turns with the clock');
+    assert.ok(r.eye, 'the gear frame stands in the middle of the view'); assert.ok(r.risen, 'once the door opens, the frame rises above head height (a hero walks under it)');
+    assert.ok(r.boxes, 'both gear boxes can be tapped');
+    assert.equal(r.one, '[1]', 'a tap on the small box puts a small gear in');
+    assert.ok(r.gearTurns, 'the first gear turns against the motor');
+    assert.ok(r.doorStill, 'the door wheel stands still until the gap is full');
+    if (r.two !== undefined) { assert.equal(r.two, 2); assert.ok(r.gearTap, 'gears in the row can be tapped'); assert.equal(r.empty, 0, 'tapping the first gear takes it and the one after it out'); }
+    if (r.wrongTurns !== 'skipped') { assert.ok(r.wrongTurns, 'full the wrong way: the door wheel turns'); assert.ok(r.red, 'and its arrow is red'); }
+    assert.ok(r.green, 'the arrow is green again after Reset room');
+    assert.ok(r.solved && r.door && r.doorTurns, 'the right gears open the door, and the door wheel turns ' + JSON.stringify(r));
+    assert.ok(r.mesh, 'neighbouring gears keep their teeth in each other\'s gaps');
+    if (process.env.SHOTS) {   // a picture of a fresh gears room, one gear in (SHOTS=dir, GZ=steps into the room)
+      await page.evaluate(() => { const D = window.gameTest.dun; D.exit('left'); const w = { dun_tries: 99 }; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'gears' ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); });
+      await dunWaitIn(page);
+      await page.evaluate(gz => { const D = window.gameTest.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'gears'), rm = P.rooms[i]; D.goTo(6, rm.z0 + gz, 0.01, Math.PI); D.tick(0.01); D.tapPiece(i, D.room(i).p.sol[0]); D.tick(0.01); }, +process.env.GZ || 0);
+      await page.waitForTimeout(2500); await page.screenshot({ path: path.join(process.env.SHOTS, 'gears.png') });
+    }
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
 test('SPEC-087 more kinds (0.6.188): Bell tune rings its tune on Listen (one note a bell, lit as it rings) without counting a move, and a view reads left to right as the hero walks in', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });

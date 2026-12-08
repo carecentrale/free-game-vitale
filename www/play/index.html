@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.193 (3D)</title>
+<title>Adventurers of Drenerics v0.6.194 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3739,6 +3739,10 @@ function pzRun(p, prog) {
 // Team rooms' places (0.6.191): the split clue's nine tiles, and a twin board's four runes (whole cells, so a hero stands on one)
 const pzSplitAt = i => [4 + 2 * (i % 3), 3 + 2 * Math.floor(i / 3)];
 const pzTwinAt = (p, side, s) => { const i = p[side].runes.indexOf(s); return [(side === 'L' ? 2 : 9) + i % 2, 4 + Math.floor(i / 2)]; };
+// The gears room's frame (0.6.194): a small gear is PZ_GEAR_U across, a big one twice that; the frame's axles are PZ_GEAR_UP
+// above the floor (in the middle of the view) and PZ_GEAR_Z into the room; once the door opens, the frame rises by
+// PZ_GEAR_LIFT so a hero walks under it to the door
+const PZ_GEAR_U = 0.9, PZ_GEAR_UP = 2.0, PZ_GEAR_Z = 6.8, PZ_GEAR_LIFT = 1.8;
 const PUZZLE_KINDS = [
   { id: 'code', no: 1, name: 'Hidden number code', subject: 'Number', play: 'solo', w: 10, est: 110, goal: 'Find the numbers and set the dial',
     make(r, c) {
@@ -4460,24 +4464,33 @@ const PUZZLE_KINDS = [
       return ch ? { ok: true, path: ch.map(g => ({ g })) } : { ok: false, why: 'proven impossible' };
     },
     act(p, st, a) {
-      if (a.take) return st.chain.length ? { chain: st.chain.slice(0, -1) } : { ...st, pop: true };
+      if (a.take) return st.chain.length >= a.take ? { chain: st.chain.slice(0, -a.take) } : { ...st, pop: true };   // a gear tapped in the row comes out with the ones after it (0.6.194)
       const s = st.chain.reduce((x, y) => x + y, 0);
       return s + a.g > p.L ? { ...st, pop: true } : { chain: [...st.chain, a.g] };
     },
     done: (p, st) => st.chain.reduce((x, y) => x + y, 0) === p.L && (st.chain.length % 2 ? 'cw' : 'ccw') === p.want,
     hint(p, st) { const s = this.solve({ ...p, st }, 1e5); if (!s.ok) return null; const k = st.chain.findIndex((g, i) => !s.path[i] || g !== s.path[i].g); return k >= 0 || st.chain.length > s.path.length ? { take: 1 } : s.path[st.chain.length] || null; }, answer: p => p.L,
-    tip: (p, h) => h.take ? 'Take a gear back. Each gear turns the other way from the one before.' : 'Each gear turns the other way from the one before. Try a ' + (h.g === 2 ? 'big' : 'small') + ' gear.',
+    tip: (p, h) => h.take ? 'Tap the last gear in the row to take it out. Each gear turns the other way from the one before.' : 'Each gear turns the other way from the one before. Tap the box of ' + (h.g === 2 ? 'big' : 'small') + ' gears.',
+    // ---- Real gears (0.6.194, Nick's report of 8 Dec 2026: "should use real gears", and a way to put them in and take them out) ----
+    // A gear frame stands across the room before the door, rising out of the way once the door opens: the gold motor gear (with its crank) on the left,
+    // the iron door wheel on the right with a green arrow showing the way it must turn, and an empty peg for every free
+    // space of the gap. Two boxes near the way in hold small and big gears: a tap on a box puts the next gear in the gap;
+    // a tap on a gear in the row takes it out (with the ones after it). The gears really mesh and turn (dunGearsTick).
     view(p, st) {
-      const pieces = [], x0 = 6 - (p.L + 1) / 2 * 0.85, dir = i => i % 2 ? '↻' : '↺';
-      pieces.push({ k: 'motor', at: 'stand', x: x0, z: 3, up: 1.5, w: 0.8, h: 0.8, text: '↻', bg: '#d9b45a', fg: '#2b2238' });
-      let s = 0; st.chain.forEach((g, i) => { pieces.push({ k: 'g' + i + '.' + g, at: 'stand', x: x0 + 0.85 * (s + g / 2 + 0.5), z: 3, up: 1.5, w: 0.8 * g, h: 0.4 + 0.35 * g, text: dir(i), bg: g === 2 ? '#b8862b' : '#c9b48c', fg: '#2b2238' }); s += g; });
-      const n = st.chain.length, full = s === p.L;
-      pieces.push({ k: 'door', at: 'stand', x: x0 + 0.85 * (p.L + 1), z: 3, up: 1.5, w: 0.8, h: 0.8, text: full ? (n % 2 ? '↻' : '↺') : '?', bg: '#5a5f6a', fg: '#ffffff' });
-      pieces.push({ k: 'small', at: 'stand', x: 3.5, z: 5.5, up: 1.1, w: 1.3, h: 0.45, text: 'Small gear', bg: '#c9b48c', fg: '#2b2238', a: { g: 1 } });
-      pieces.push({ k: 'big', at: 'stand', x: 6, z: 5.5, up: 1.1, w: 1.3, h: 0.45, text: 'Big gear', bg: '#b8862b', fg: '#2b2238', a: { g: 2 } });
-      pieces.push({ k: 'take', at: 'stand', x: 8.5, z: 5.5, up: 1.1, w: 1.3, h: 0.45, text: 'Take back', bg: '#5a5f6a', fg: '#ffffff', a: { take: 1 } });
-      return { pieces, sign: ['Fill the gap. The door wheel must turn ' + (p.want === 'cw' ? '↻' : '↺')] };
+      const U = PZ_GEAR_U, up = PZ_GEAR_UP, x0 = 6 - (p.L + 1) / 2 * U, n = st.chain.length, pieces = [];
+      let s = 0; const at = [];
+      st.chain.forEach((g, i) => { at.push(x0 + U * (s + g / 2 + 0.5)); s += g; });
+      const full = s === p.L, turns = full ? (n % 2 ? 'cw' : 'ccw') : '', pegs = [];
+      for (let k = s; k < p.L; k++) pegs.push(+(x0 + U * (k + 1) - 6).toFixed(3));
+      pieces.push({ k: 'frame', at: 'stand', x: 6, z: PZ_GEAR_Z + 0.6, up, w: (p.L + 1) * U + 1.4, h: 0.2, gear: { frame: 1, span: (p.L + 1) * U + 1.4, pegs } });
+      pieces.push({ k: 'motor', at: 'stand', x: x0, z: PZ_GEAR_Z, up, w: U, h: U, gear: { size: 1, motor: 1 } });
+      st.chain.forEach((g, i) => pieces.push({ k: 'g' + i + '.' + g, at: 'stand', x: at[i], z: PZ_GEAR_Z, up, w: U * g, h: U * g, gear: { size: g }, a: { take: n - i } }));
+      pieces.push({ k: 'door', at: 'stand', x: x0 + U * (p.L + 1), z: PZ_GEAR_Z, up, w: U, h: U, gear: { size: 1, door: p.want, wrong: !!(full && turns !== p.want) } });
+      pieces.push({ k: 'small', at: 'stand', x: 3.5, z: 2.5, up: 0.5, w: 1.2, h: 0.6, gear: { box: 1 }, a: { g: 1 } });
+      pieces.push({ k: 'big', at: 'stand', x: 8.5, z: 2.5, up: 0.5, w: 1.6, h: 0.6, gear: { box: 2 }, a: { g: 2 } });
+      return { pieces };
     } },
+    // ---- end of real gears ----
   { id: 'slide', no: 25, name: 'Sliding blocks', subject: 'Spatial', play: 'solo', w: 6, est: 140, goal: 'Slide the blocks to free the gold key',
     make(r, c) {
       const want = c.depth < 11 ? [2, 4] : c.depth < 51 ? [4, 8] : [6, 14];
@@ -7156,6 +7169,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.194', title: 'Real gears in the gears room', items: [
+    'The gears room now has real gears that turn and fit together, instead of signs.',
+    'Tap the box of small gears or the box of big gears to put one in the gap. Tap a gear in the row to take it out again.',
+    'The green arrow round the door wheel shows which way it must turn. If it turns the other way, the arrow goes red.'] },
   { v: '0.6.193', title: 'The quest arrow stays on your humstone', items: [
     'When you follow a quest and reach its humstone, the humstone\'s card now opens by itself. Before, the arrow could jump to an errand far away.',
     'At the end of a quest\'s dungeon, the card now says "Quest done" with the quest\'s name.'] },
@@ -16581,7 +16598,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.193';
+const VERSION = '0.6.194';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22269,6 +22286,7 @@ function dunPiecePlace(o, pc, rm) {
   else { o.position.set(x, dunWY(0), z); o.rotation.y = Math.PI; }
 }
 function dunPieceMake(pc) {
+  if (pc.gear) return dunGearMake(pc);
   const m = dunPieceMesh(pc);
   if (pc.at !== 'stand') { m.userData.face = m; return m; }
   const g = new THREE.Group(), up = pc.up === undefined ? 1.2 : pc.up, h = pc.thing || pc.vox ? 0 : (pc.h || 0.8) / 2;
@@ -22281,7 +22299,7 @@ function dunViewDraw(rm) {
   const K = pzKind(rm.kind), v = K.view(rm.p, rm.st), have = rm.pv || (rm.pv = {}), seen = new Set();
   for (const pc of v.pieces) {
     seen.add(pc.k);
-    const sig = JSON.stringify([pc.at, pc.up, pc.w, pc.h, pc.text, pc.bg, pc.fg, pc.grid, pc.sel, pc.thing, pc.vox, pc.s]);
+    const sig = JSON.stringify([pc.at, pc.up, pc.w, pc.h, pc.text, pc.bg, pc.fg, pc.grid, pc.sel, pc.thing, pc.vox, pc.s, pc.gear]);
     let e = have[pc.k];
     if (e && e.sig !== sig) { dunPieceDrop(e); e = null; }
     if (!e) {
@@ -22300,7 +22318,7 @@ function dunViewDraw(rm) {
   if (hit) {
     const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.45, 8), new THREE.MeshBasicMaterial({ color: 0x6dff6d }));
     arrow.rotation.x = Math.PI; const f = hit.o.userData.face || hit.o, wp = new THREE.Vector3(); f.getWorldPosition(wp);
-    arrow.position.set(wp.x, wp.y + 0.75, wp.z); dunGroup.add(arrow); rm.pvMark = arrow;
+    arrow.position.set(wp.x, wp.y + (f.userData.top || 0.75), wp.z); dunGroup.add(arrow); rm.pvMark = arrow;
   }
 }
 function dunPieceDrop(e) {
@@ -22329,6 +22347,87 @@ function dunBellsPlay(rm) {
   rm.playing = true; const tune = pzKind(rm.kind).tune(rm.p);
   tune.forEach((b, k) => setTimeout(() => { if (DG) { dunTone(b); dunBellFlash(rm, b); } if (k === tune.length - 1) rm.playing = false; }, 300 + k * 650));
 }
+// ---- Real gears on screen (0.6.194, Nick's report of 8 Dec 2026) ----
+// Gears are made from their outline (teeth all round, a hub; windows in a big gear), one shape per size, kept for reuse.
+// Teeth have the same spacing on both sizes (a small gear 8, a big one 16), so neighbours mesh as they turn.
+const DUN_GEAR_TEETH = { 1: 8, 2: 16 }, DUN_GEAR_COL = { motor: 0xd9b45a, 1: 0xc98f3a, 2: 0x9a6a3c, door: 0x8a8f98 }, dunGearGeos = {};
+function dunGearGeo(size) {
+  if (dunGearGeos[size]) return dunGearGeos[size];
+  const N = DUN_GEAR_TEETH[size], r = PZ_GEAR_U * size / 2, tip = r + 0.1, root = r - 0.1, P = Math.PI * 2 / N, sh = new THREE.Shape();
+  for (let k = 0; k < N; k++) {
+    const a = k * P, pts = [[root, a - 0.32 * P], [tip, a - 0.17 * P], [tip, a + 0.17 * P], [root, a + 0.32 * P]];
+    pts.forEach(([R, t], j) => (k === 0 && j === 0 ? sh.moveTo : sh.lineTo).call(sh, R * Math.cos(t), R * Math.sin(t)));
+  }
+  sh.closePath();
+  const hole = (x, y, R) => { const h = new THREE.Path(); h.absarc(x, y, R, 0, Math.PI * 2, true); sh.holes.push(h); };
+  if (size === 2) for (let k = 0; k < 4; k++) hole(Math.cos(k * Math.PI / 2 + Math.PI / 4) * r * 0.55, Math.sin(k * Math.PI / 2 + Math.PI / 4) * r * 0.55, r * 0.2);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false, curveSegments: 10 }); geo.translate(0, 0, -0.07);
+  return (dunGearGeos[size] = geo);
+}
+// One gear, standing up and facing the way in; its turning part is userData.spin (turned about its axle by dunGearsTick)
+function dunGearOne(size, col) {
+  const spin = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.18 });
+  spin.add(new THREE.Mesh(dunGearGeo(size), mat));
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.24, 12), new THREE.MeshLambertMaterial({ color: 0x4a3a2a })); hub.rotation.x = Math.PI / 2; spin.add(hub);
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.05, PZ_GEAR_U * size / 2 - 0.2, 0.03), new THREE.MeshLambertMaterial({ color: 0x4a3a2a })); mark.position.set(0, (PZ_GEAR_U * size / 2 - 0.2) / 2 + 0.1, 0.085); spin.add(mark);   // a spoke, so the turning shows
+  return spin;
+}
+// The curved arrow round the door wheel: which way it must turn (green), red while the wheel turns the other way
+function dunGearArrow(want, wrong) {
+  const g = new THREE.Group(), R = PZ_GEAR_U / 2 + 0.28, arc = Math.PI * 1.3, a0 = Math.PI * 0.35, mat = new THREE.MeshBasicMaterial({ color: wrong ? 0xd63a2f : 0x3aa83a });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.06, 6, 28, arc), mat); ring.rotation.z = a0; g.add(ring);
+  const e = a0 + arc, head = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.32, 10), mat); head.position.set(R * Math.cos(e), R * Math.sin(e), 0); head.rotation.z = e; g.add(head);
+  if (want === 'cw') g.scale.x = -1;   // the arc is drawn turning against the clock; mirrored, it turns with it
+  g.position.z = 0.12; return g;
+}
+function dunGearMake(pc) {
+  const G = pc.gear, root = new THREE.Group(), up = pc.up;
+  if (G.frame) {   // the beam the axles go into, two posts down to the floor, and an empty peg for every free space
+    const wood = 0x6b4a2a, beam = dunBox(G.span, 0.22, 0.22, wood); beam.position.y = up; root.add(beam);
+    for (const sx of [-1, 1]) { const post = dunBox(0.22, up + 0.11, 0.22, wood); post.position.set(sx * G.span / 2, (up + 0.11) / 2, 0); root.add(post); }
+    for (const x of G.pegs) { const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.6, 8), new THREE.MeshLambertMaterial({ color: 0x3a2e24 })); peg.rotation.x = Math.PI / 2; peg.position.set(x, up, 0.3); root.add(peg); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffe9a8 })); ring.position.set(x, up, 0.6); root.add(ring); }
+    root.userData.face = beam; return root;
+  }
+  if (G.box) {   // a wooden box near the way in with gears standing in it: tap it to put one in the gap
+    const w = G.box === 2 ? 1.6 : 1.2, box = dunBox(w, 0.5, 0.7, 0x8a5a2b); box.position.y = 0.25; root.add(box);
+    const rim = dunBox(w + 0.06, 0.08, 0.76, 0x6b4423); rim.position.y = 0.52; root.add(rim);
+    const r = PZ_GEAR_U * G.box / 2, cnt = G.box === 2 ? 1 : 2;
+    for (let k = 0; k < cnt; k++) { const g = dunGearOne(G.box, DUN_GEAR_COL[G.box]); g.position.set(cnt === 1 ? 0 : (k - 0.5) * 0.5, 0.5 + r * 0.75, (k - 0.5) * 0.2); g.rotation.z = k * 0.4; root.add(g); }
+    root.userData.face = root; root.userData.top = 0.5 + r * 1.9 + 0.4; return root;
+  }
+  // a gear on its axle in the frame
+  const hold = new THREE.Group(); hold.position.y = up; root.add(hold);
+  const spin = dunGearOne(G.size, G.motor ? DUN_GEAR_COL.motor : G.door ? DUN_GEAR_COL.door : DUN_GEAR_COL[G.size]); hold.add(spin);
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.6, 8), new THREE.MeshLambertMaterial({ color: 0x3a2e24 })); axle.rotation.x = Math.PI / 2; axle.position.z = -0.3; hold.add(axle);
+  if (G.motor) { const arm = dunBox(0.08, 0.34, 0.06, 0x6b4a2a); arm.position.set(0, 0.17, 0.14); spin.add(arm); const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.22, 10), new THREE.MeshLambertMaterial({ color: 0xd63a2f })); knob.rotation.x = Math.PI / 2; knob.position.set(0, 0.34, 0.24); spin.add(knob); }   // the crank turns it
+  if (G.door) hold.add(dunGearArrow(G.door, G.wrong));
+  root.userData.face = hold; root.userData.spin = spin; hold.userData.top = PZ_GEAR_U * G.size / 2 + 0.55;
+  return root;
+}
+// Every frame below: the motor turns with the clock (as seen from the way in), and each gear in touch with it turns the
+// other way at the speed its teeth give; their teeth stay in each other's gaps. The door wheel turns only when the gap is
+// full. A gear touching the one before at angle 0 (to its right) and the next at angle PI: the next one's turn is
+// PI - PI/N2 - a1 * N1/N2 (tooth in gap at the touch).
+const DUN_GEAR_SPEED = 1.1;
+function dunGearAngles(chain, L, t) {
+  const N = g => DUN_GEAR_TEETH[g], out = [-t * DUN_GEAR_SPEED];
+  let s = 0, prev = 1;
+  for (const g of chain) { out.push(Math.PI - Math.PI / N(g) - out[out.length - 1] * N(prev) / N(g)); prev = g; s += g; }
+  out.push(s === L ? Math.PI - Math.PI / N(1) - out[out.length - 1] * N(prev) / N(1) : null);
+  return out;   // motor, each gear, the door wheel (null while it is not reached)
+}
+function dunGearsTick(dt) {
+  if (!dunP) return;
+  for (const rm of dunP.rooms) {
+    if (rm.kind !== 'gears' || !rm.pv || !rm.st) continue;
+    rm.gearT = (rm.gearT || 0) + dt;
+    const lift = rm.gearLift = Math.max(0, Math.min(PZ_GEAR_LIFT, (rm.gearLift || 0) + (rm.solved ? 1 : -1) * dt * 1.2));   // the frame rises once the door opens
+    for (const [k, e] of Object.entries(rm.pv)) if (k !== 'small' && k !== 'big') e.o.position.y = dunWY(lift);
+    const A = dunGearAngles(rm.st.chain, rm.p.L, rm.gearT), set = (k, a) => { const e = rm.pv[k]; if (e && e.o.userData.spin && a !== null) e.o.userData.spin.rotation.z = a; };
+    set('motor', A[0]); rm.st.chain.forEach((g, i) => set('g' + i + '.' + g, A[i + 1])); set('door', A[A.length - 1]);
+  }
+}
+// ---- end of real gears on screen ----
 // ---- end of pieces drawn by their view ----
 function dunPut(o, x, z, up = 0) { o.position.set(dunWX(x), dunWY(up), dunWZ(z)); dunGroup.add(o); return o; }
 function dunBox(w, h, d, c, emis = 0) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c, emissive: emis || 0, emissiveIntensity: emis ? 0.7 : 0 })); }
@@ -22566,6 +22665,7 @@ function dunTick(dt) {
   dunMonsters(dt);
   DG.hurtT = Math.max(0, DG.hurtT - dt);
   dunKitTick(dt);
+  dunGearsTick(dt);
   dunHudT -= dt; if (dunHudT <= 0) { dunHudT = 0.25; dunHudDraw(); }
 }
 // Pushing a statue: walking against it for a moment slides it one cell, if the cell behind it is free
@@ -25093,6 +25193,7 @@ window.gameTest = {
     tapPiece: (i, a) => { const rm = dunP.rooms[i], e = Object.values(rm.pv || {}).find(x => x.a === JSON.stringify(a)); if (!e) return false; const f = e.o.userData.face || e.o; if (!f.userData.dun && pzKind(rm.kind).stepAt) { dunAct(rm, a); return true; } dunTapDo(f.userData.dun); return true; },   // a room crossed on foot: the step's move (0.6.191)
     walks: () => PUZZLE_KINDS.filter(k => k.stepAt).map(k => k.id),
     mark: i => { const rm = dunP.rooms[i]; return !!rm.pvMark; },
+    gears: (i, dt) => { const rm = dunP.rooms[i]; if (dt) dunGearsTick(dt); const out = {}; for (const [k, e] of Object.entries(rm.pv || {})) { let text = false, meshes = 0; e.o.traverse(m => { if (m.isMesh) { meshes++; if (m.material && m.material.map) text = true; } }); out[k] = { turn: e.o.userData.spin ? e.o.userData.spin.rotation.z : null, text, meshes, arrow: k === 'door' ? (() => { let c = null; e.o.traverse(m => { if (m.isMesh && m.geometry.type === 'TorusGeometry') c = m.material.color.getHex(); }); return c; })() : undefined }; } return out; },   // the gears room (0.6.194)
     viewKinds: () => PUZZLE_KINDS.filter(k => k.view && k.play === 'solo').map(k => k.id), kindIds: () => PUZZLE_KINDS.map(k => k.id),
     hintPress: i => { const rm = dunP.rooms[i]; rm.hinted = true; dunHudKey = ''; dunHudDraw(); const b = document.querySelector('[data-dh="hint"]'); if (b) b.click(); return { mark: !!dunMarkG }; },
     undo: i => dunUndo(dunP.rooms[i]), reset: i => dunReset(dunP.rooms[i]), hurt: n => dunHurt(n, ''), next: () => dunNextFloor(false),

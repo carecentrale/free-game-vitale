@@ -45,6 +45,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Branches, leaves and decorations stay inside the shape they belong to (0.6.143).
 - Anything lying on a floor (tiles, plates, switches, boards) is drawn above the floor's own models, which stand a little above the walking level (`DUN_ON_FLOOR`); check it in a picture with the real models loaded (0.6.180).
 - Words lying flat on the floor are turned to read the right way up for a hero walking in (`dunFlat`); check a 6 and a 9 in a picture (0.6.187).
+- A puzzle piece that is a thing in the story (a gear, a box, a wheel) is drawn as that thing in 3D, not as a sign with its name or a symbol; signs on posts are for words a child reads, and buttons on posts crowd the hero. Taking a piece out is a tap on the piece itself, not a separate board (0.6.194).
 
 ## Colours and readability
 - Never use the browser's own `alert()`, `confirm()` or `prompt()`: they show "dreneric.com says" in the browser's look. Use `askBox` (the game's warm box, or the portal's card); a test fails otherwise (0.6.181).
