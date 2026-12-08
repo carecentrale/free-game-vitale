@@ -7048,7 +7048,7 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
     const hut = await page.evaluate(() => { const K = window.gameTest.cat, h0 = K.near()[0].hut; K.hutFall(); return h0; });
     await page.waitForTimeout(2500); await page.evaluate(() => window.gameTest.cat.tick(0.05));
     const hut2 = await page.evaluate(() => window.gameTest.cat.near()[0].hut);
-    assert.ok(Math.hypot(hut2.x - hut.x, hut2.z - hut.z) >= 10, 'the hut moves: ' + JSON.stringify([hut, hut2]));
+    assert.ok(Math.hypot(hut2.x - hut.x, hut2.z - hut.z) >= 15, 'the hut moves far (30 m where the field allows): ' + JSON.stringify([hut, hut2]));
     // 0.6.201 (Nick: "first person view doesn't work well"): at the catapult the camera is behind and above it, through the eyes too, and the eyes come back on stepping away
     const view = await page.evaluate(() => { const G = window.gameTest, K = G.cat; K.away(); G.setView('eyes'); K.goTo(); K.step(0); G.stepFrames(Array(30).fill(0.05));
       const c = K.near()[0].cats[0], cam = K.cam(), o = { up: cam[1] - c.y, back: Math.hypot(cam[0] - c.x, cam[2] - c.z), mode: G.viewMode, shown: G.avatarShown };
@@ -7056,6 +7056,13 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
     assert.ok(view.up > 7 && view.back > 2, 'the range view: ' + JSON.stringify(view));
     assert.equal(view.mode, 'back'); assert.equal(view.shown, true, 'the hero is seen beside the catapult');
     assert.equal(view.after, 'eyes', 'back through the eyes after stepping away');
+    // 0.6.204 (Nick: "maybe have scroll or zoom out function from aerial view?"): the wheel at a catapult zooms the range view out, not the hero camera
+    const zm = await page.evaluate(() => { const G = window.gameTest, K = G.cat; K.zoom(0.0001); G.stepFrames(Array(30).fill(0.05)); const c = K.near()[0].cats[0], a = K.cam()[1] - c.y;
+      K.zoom(3); G.stepFrames(Array(30).fill(0.05)); const b = K.cam()[1] - c.y, z = K.zoom(); K.zoom(0.0001); return { a, b, z }; });
+    assert.equal(zm.z, 3, 'zoomed out to the most'); assert.ok(zm.b > zm.a * 2, 'much higher when zoomed out: ' + JSON.stringify(zm));
+    await page.mouse.move(400, 300); await page.mouse.wheel(0, 400); await page.waitForTimeout(200);
+    assert.ok(await page.evaluate(() => window.gameTest.cat.zoom() > 1), 'the mouse wheel zooms the range view out');
+    await page.evaluate(() => window.gameTest.cat.zoom(0.0001));
     // keys: Up raises the angle, Right pulls harder, A turns left, 4 picks the cannonball
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('KeyA'); await page.keyboard.press('Digit4');
     const k = await page.evaluate(() => ({ h: window.gameTest.cat.hero(), at: window.gameTest.cat.at() }));

@@ -16,7 +16,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), events = read('docs/EVENTS.md');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ CAT, CAT_WHAT, CAT_REACH, CAT_TURN, CAT_BULL, CAT_LIFT, setCatSettings, catSpeed, catFlat, catPullFor, catPath, catScore, catStage,
-  catRingPick, catTipPick, catQuestN, catRange, catRangeCache, catCellOk, catSpotOnField, catHutSpot, catHutNext, catHutK0, CAT_HUT_MOVE, catResThrow, catClampTurn, catAngDiff,
+  catRingPick, catTipPick, catQuestN, catRange, catRangeCache, catCellOk, catSpotOnField, catHutSpot, catHutNext, catHutK0, CAT_HUT_MOVE, CAT_HUT_RISE, catResThrow, catClampTurn, catAngDiff,
   initWorld, frontTurn, castleNetwork, castleCovers, castleId, groundY, get, T, WATER_Y, roadAt, setDunSettings, inPlay, solid })`;
 const ctx = vm.createContext({ Math, Uint8Array, Int8Array, Int16Array, Int32Array, Float32Array, Float64Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
@@ -231,20 +231,25 @@ test('records and messages: the catapult record, cat and cath, ct and fb are lis
 test('0.6.202: the practice hut starts at a spot from the shared clock and every rebuild moves it at least 10 m', () => {
   defaults();
   W.initWorld(4242, 2);
-  let ranges = 0, moves = 0, far = 0;
+  let ranges = 0, moves = 0, far = 0, near = 1e9;
   for (const c of W.castleNetwork().nodes) {
     if (c.kind === 'tower') continue;
     const R = W.catRange(c); if (!R) continue;
     ranges++;
-    let s = W.catHutSpot(R, W.catHutK0(Date.UTC(2026, 11, 8, 14, 0)));
-    assert.ok(s, 'a spot from the clock');
-    for (let j = 0; j < 8; j++) { const n = W.catHutNext(R, s.k, s); assert.ok(n && n.k > s.k, 'a next spot'); moves++; if (Math.hypot(n.x - s.x, n.z - s.z) >= W.CAT_HUT_MOVE) far++; s = n; }
+    let s = W.catHutSpot(R, W.catHutK0(Date.UTC(2026, 11, 8, 14, 0)), true) || W.catHutNext(R, 0, null);
+    if (!s) continue;   // a range with no level spot keeps its first spot
+    for (let j = 0; j < 8; j++) { const n = W.catHutNext(R, s.k, s); assert.ok(n && n.k > s.k, 'a next spot'); moves++; const d = Math.hypot(n.x - s.x, n.z - s.z); near = Math.min(near, d); assert.ok(Math.abs(n.y - R.ring.y) <= W.CAT_HUT_RISE, 'on the range\'s level, never up a hill (0.6.204): ' + (n.y - R.ring.y)); if (d >= W.CAT_HUT_MOVE) far++; s = n; }
     if (ranges >= 8) break;
   }
   assert.ok(ranges >= 3, 'ranges checked: ' + ranges);
-  assert.equal(far, moves, 'every rebuild moves at least ' + W.CAT_HUT_MOVE + ' m');
+  assert.equal(W.CAT_HUT_MOVE, 30, '30 m (0.6.203, Nick: "10m is not a lot, try 30+ m")');
+  assert.ok(far >= moves * 0.75, 'most rebuilds move at least 30 m: ' + far + ' of ' + moves);
+  assert.ok(near >= 15, 'and never less than 15 m (a narrow field takes its farthest spot): ' + near.toFixed(1));
   assert.notEqual(W.catHutK0(Date.UTC(2026, 11, 8, 14, 0)), W.catHutK0(Date.UTC(2026, 11, 8, 14, 15)), 'another visit later: another first spot');
   assert.equal(W.catHutK0(Date.UTC(2026, 11, 8, 14, 1)), W.catHutK0(Date.UTC(2026, 11, 8, 14, 2)), 'the same for friends playing at the same time');
   assert.ok(!/H0\.next = catHutSpot\(L\.R, H0\.k \+ 1\)/.test(world), 'the rebuild no longer takes the very next number whatever its place');
   assert.match(world, /catHutK0\(sharedNow\(\)\)/, 'the first spot comes from the shared clock');
+  assert.equal(W.CAT_HUT_RISE, 4);
+  assert.match(game, /if \(!R\.ring \|\| !catHutSpot\(R, 0\)\) continue;/, 'placing a range keeps its old check, so no range moves');
+  assert.match(world, /H0\.spot = catHutSpot\(L\.R, p\.k, true\)/, 'friends place the hut by the same level rule');
 });

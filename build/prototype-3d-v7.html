@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.203 (3D)</title>
+<title>Adventurers of Drenerics v0.6.204 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5616,11 +5616,12 @@ function catSpotOnField(R, d, ang, tries = 1) {
   return null;
 }
 // The practice hut's spot number k (0 first, then each rebuild): 20 to 55 metres out, never on the ring
-function catHutSpot(R, k) {
+function catHutSpot(R, k, level = false) {   // level (0.6.204): only spots within CAT_HUT_RISE blocks of the ring's height
   for (let j = 0; j < 40; j++) {
     const h = q => hash3(R.num, k * 40 + j, q, seed + 10301);
     const d = 20 + h(1) * 35, ang = (h(2) - 0.5) * 2 * 25, s = catSpotOnField(R, d, ang, 3);
     if (!s || (R.ring && Math.hypot(s.x - R.ring.x, s.z - R.ring.z) < 5)) continue;
+    if (level && R.ring && Math.abs(s.y - R.ring.y) > CAT_HUT_RISE) continue;
     let ok = true;   // the hut's 3 by 3 floor
     for (let i = -1; i <= 1 && ok; i++) for (let q = -1; q <= 1 && ok; q++) { const y = catCellOk(Math.floor(s.x) + i, Math.floor(s.z) + q); ok = y !== null && Math.abs(y - s.y) <= 1; }
     if (ok) return { ...s, k };
@@ -5631,18 +5632,22 @@ function catHutSpot(R, k) {
 // Before, every range started with spot 0 each time it was made (coming near, or opening the game again), so the hut was
 // always back where it was, and a rebuild could land a few metres from the old spot. Now the first spot comes from the shared
 // clock (a new one every CAT_HUT_EVERY ms, the same on every device), and a rebuild takes the next spot at least
-// CAT_HUT_MOVE metres from the old one (the next number that is far enough, at most 12 tries).
-const CAT_HUT_EVERY = 10 * 60 * 1000, CAT_HUT_MOVE = 10;
+// CAT_HUT_MOVE metres from the old one (the next number that is far enough, at most 40 tries, else the farthest).
+const CAT_HUT_EVERY = 10 * 60 * 1000, CAT_HUT_MOVE = 30;   // 30 m since 0.6.204 (Nick: "10m is not a lot, try 30+ m")
+// 0.6.204 (Nick's picture: the hut rebuilt at the top of a hill, out of view): a hut spot in the game is on the range's own
+// level, at most CAT_HUT_RISE blocks above or below the ring. Placing a range still checks spot 0 without it, so no range moves.
+const CAT_HUT_RISE = 4;
 const catHutK0 = ms => Math.max(0, Math.floor(ms / CAT_HUT_EVERY) % 100000);
-function catHutNext(R, k, from) {
-  let first = null;
-  for (let n = k + 1; n <= k + 12; n++) {
-    const s = catHutSpot(R, n);
+function catHutNext(R, k, from) {   // the first of the next 40 numbers far enough away; else the farthest of them (0.6.203)
+  let best = null, bestD = -1;
+  for (let n = k + 1; n <= k + 40; n++) {
+    const s = catHutSpot(R, n, true);
     if (!s) continue;
-    if (!first) first = s;
-    if (!from || Math.hypot(s.x - from.x, s.z - from.z) >= CAT_HUT_MOVE) return s;
+    const d = from ? Math.hypot(s.x - from.x, s.z - from.z) : Infinity;
+    if (d >= CAT_HUT_MOVE) return s;
+    if (d > bestD) { best = s; bestD = d; }
   }
-  return first;
+  return best;
 }
 // ---- end of the hut's next spot ----
 // The residents' throw number k (one every cat_res_every seconds of the shared clock): which catapult, who throws, what,
@@ -7502,11 +7507,14 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.204', title: 'The practice hut moves farther', items: [
+    'A knocked-down practice hut is now rebuilt about 30 metres or more from where it stood, always on the range\'s own level ground, never up a hill.',
+    'At a catapult, scroll the mouse wheel or pinch with two fingers to zoom out and see the whole field.'] },
   { v: '0.6.203', title: 'Signing up as a parent', items: [
     'Grown-ups: making a parent account is now a few short steps at dreneric.com/parents, and the parent portal has a Support part showing your family\'s plan.',
   ] },
   { v: '0.6.202', title: 'The practice hut moves', items: [
-    'When the practice hut is knocked down, the castle folk build it again somewhere new, at least 10 metres away.',
+    'When the practice hut is knocked down, the castle folk build it again somewhere new, far from where it was.',
     'Come back to a range later and the hut may be in a new place.'] },
   { v: '0.6.201', title: 'Catapult practice starts right at the catapult', items: [
     'Follow Catapult practice to a range and you step up to the catapult by yourself, ready to throw. The arrow goes away once you are there.',
@@ -10252,7 +10260,7 @@ canvas.addEventListener('pointermove', e => {
   if (touches.size === 2) {
     const [a, b] = [...touches.values()];
     const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinchDist > 0) setZoom(zoom * pinchDist / d);
+    if (pinchDist > 0) { if (catAt) catZoomBy(pinchDist / d); else setZoom(zoom * pinchDist / d); }   // at a catapult: the range view (0.6.204)
     pinchDist = d;
     digging = null;
   }
@@ -10265,7 +10273,7 @@ canvas.addEventListener('pointerup', endTouch);
 canvas.addEventListener('pointercancel', endTouch);
 canvas.addEventListener('wheel', e => {
   e.preventDefault();
-  setZoom(zoom * (1 + e.deltaY * 0.001));
+  if (catAt) catZoomBy(1 + e.deltaY * 0.001); else setZoom(zoom * (1 + e.deltaY * 0.001));   // at a catapult: the range view (0.6.204)
 }, { passive: false });
 
 // Right-click: build with a block from the quick bar, even when another slot is selected.
@@ -16882,7 +16890,7 @@ function wlCardDraw() {
 // leading device), presence `ct` (at a catapult) and `fb` (Fire Boots).
 const CAT_TEXT = {
   title: 'Catapult', stage: ['Learner', 'Steady', 'Sure Shot'], stageOf: '{name}, stage {n} of 3', hits: 'Hits: {n}', more: '{m} more to {next}', top: 'Top stage!',
-  what: ['Pumpkin', 'Rock', 'Fireball', 'Cannonball'], angle: 'Angle', pull: 'Pull', turn: 'Turn: drag on the field', throwBtn: 'THROW', away: 'Step away',
+  what: ['Pumpkin', 'Rock', 'Fireball', 'Cannonball'], angle: 'Angle', pull: 'Pull', turn: 'Turn: drag on the field · Zoom: pinch or scroll', throwBtn: 'THROW', away: 'Step away',
   landed: 'Landed {land}. Target {target}.', short: '{m} short.', long: '{m} long.', left: '{m} to the left.', right: '{m} to the right.',   // {land}, {m}: unitsNear (0.6.197)
   hit: 'Hit!', bull: 'Bullseye!', high: 'Highest: {h}. In the air: {t} s.', water: 'Splash! It landed in the water.', tree: 'It hit a tree.', burn: 'The tree caught fire!',
   hutDown: 'You knocked down the hut! That counts as a hit.', hutHit: 'Thump! The hut shakes.', ready: 'Set the angle and the pull, then THROW.',
@@ -17038,8 +17046,8 @@ function catMakeRange(R) {
   L.ring = catRingMesh(false); L.ring.position.set(R.ring.x, R.ring.y + 0.04, R.ring.z); group.add(L.ring);
   L.myRing = catRingMesh(true); L.myRing.visible = false; group.add(L.myRing);
   const hm = catHutModel(); group.add(hm.g);
-  const k0 = catHutK0(sharedNow()), s0 = catHutSpot(R, k0);   // 0.6.202: from the shared clock, not always spot 0
-  L.hut = { k: s0 ? k0 : 0, dmg: 0, down: null, spot: s0 || catHutSpot(R, 0), ...hm, built: 1 };
+  const k0 = catHutK0(sharedNow()), s0 = catHutSpot(R, k0, true) || catHutNext(R, k0, null);   // 0.6.202: from the shared clock, not always spot 0
+  L.hut = { k: s0 ? s0.k : 0, dmg: 0, down: null, spot: s0 || catHutSpot(R, 0), ...hm, built: 1 };
   catPlaceHut(L);
   for (let i = 0; i < 2; i++) {
     const p = personModel(hash3(R.num, i, 4, seed + 10311)), home = catResHome(L, i);
@@ -17274,7 +17282,7 @@ function onCatHut(p, from) {
   const L = catNear.get(p.r);
   if (!L || !Number.isInteger(p.k) || p.k < 0 || p.k > 1e6 || !Number.isFinite(p.d) || !Number.isFinite(p.f)) return;
   const H0 = L.hut;
-  if (p.k !== H0.k) { H0.k = p.k; H0.spot = catHutSpot(L.R, p.k) || H0.spot; H0.next = null; catPlaceHut(L); for (const pc of H0.pieces) { pc.m.position.copy(pc.p); pc.m.rotation.copy(pc.r); pc.m.visible = true; } }
+  if (p.k !== H0.k) { H0.k = p.k; H0.spot = catHutSpot(L.R, p.k, true) || H0.spot; H0.next = null; catPlaceHut(L); for (const pc of H0.pieces) { pc.m.position.copy(pc.p); pc.m.rotation.copy(pc.r); pc.m.visible = true; } }
   H0.dmg = Math.max(0, Math.min(1, p.d / 100));
   if (p.f < 0) { if (H0.down !== null && !H0.next) { for (const pc of H0.pieces) { pc.m.position.copy(pc.p); pc.m.rotation.copy(pc.r); pc.m.visible = true; } } if (H0.down !== null && H0.next) return; H0.down = null; }
   else if (H0.down === null) { H0.down = sharedNow() - p.f; for (const pc of H0.pieces) pc.v = new THREE.Vector3(rnd(-3, 3), 3, rnd(-3, 3)); }
@@ -17334,17 +17342,20 @@ function catStepUp(L, i) {
 // At a catapult the camera rises behind and above the catapult and looks down the field at the hero's target, so the catapult
 // never fills the screen and the target, the hut and the landing spots are in view. It follows the catapult's turn. Through the
 // eyes, the view switches to behind the hero while at the catapult and back on stepping away (not remembered).
-let catEyesBack = false;
+let catEyesBack = false, catZoom = 1;
+const CAT_ZOOM_MAX = 3;
+function catZoomBy(f) { catZoom = Math.max(1, Math.min(CAT_ZOOM_MAX, catZoom * f)); }
 const catCamGoal = new THREE.Vector3(), catCamLook = new THREE.Vector3();
 // Where the range view's camera stands and looks, from the catapult (x, y, z), its facing (yaw) and the target's distance d
-function catCamSpot(x, y, z, yaw, d) {
-  const fx = Math.sin(yaw), fz = Math.cos(yaw), back = 3, up = 8 + Math.min(d, 60) * 0.1, ahead = Math.min(d, 60) * 0.6;   // close behind and high, so trees behind the range stay out of the way
+// zm: the child's zoom at the catapult (1 close, up to CAT_ZOOM_MAX far and high), by the mouse wheel or a two-finger pinch (0.6.204)
+function catCamSpot(x, y, z, yaw, d, zm = 1) {
+  const fx = Math.sin(yaw), fz = Math.cos(yaw), back = 3 + (zm - 1) * 12, up = (8 + Math.min(d, 60) * 0.1) * zm, ahead = Math.min(d, 60) * 0.6;   // close behind and high, so trees behind the range stay out of the way
   return { cam: [x - fx * back, y + up, z - fz * back], look: [x + fx * ahead, y, z + fz * ahead] };
 }
 function catCamPlace(cp, dt, snap) {
   if (!catAt || !catNear.has(catAt.L.R.id)) return false;
   const L = catAt.L, k = L.cats[catAt.i], r = catRingWorld(L), yaw = L.R.yaw + catAt.turn * Math.PI / 180;
-  const S = catCamSpot(k.x, k.y, k.z, yaw, Math.hypot(r.x - k.x, r.z - k.z));
+  const S = catCamSpot(k.x, k.y, k.z, yaw, Math.hypot(r.x - k.x, r.z - k.z), catZoom);
   catCamGoal.set(S.cam[0], S.cam[1], S.cam[2]);
   const t = snap || !dt ? 1 : Math.min(1, dt * 5);
   cp.lerp(catCamGoal, t);
@@ -17700,7 +17711,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.203';
+const VERSION = '0.6.204';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26598,6 +26609,7 @@ window.gameTest = {
     scored: () => catScored(), boots: () => catBootsOn(), meta: () => ({ ct: catMeta(), fb: catBootsMeta() }), settings: () => JSON.parse(JSON.stringify(CAT)), panel: () => catPanelEl ? catPanelEl.textContent : '',
     model: () => ({ loaded: !!catModel, failed: catModelFailed }), quests: () => catQuestHtml(),
     cam: () => [camera.position.x, camera.position.y, camera.position.z],   // 0.6.201: the range view
+    zoom: f => { if (f) catZoomBy(f); return catZoom; },
     hutFall: () => { const L = [...catNear.values()][0]; if (!L || L.hut.down !== null) return false; catHutFall(L, 'res'); return true; },
   },
   winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),

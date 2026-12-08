@@ -2,6 +2,16 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.204: The practice hut moves at least 30 m, stays on the range's level, and the catapult view zooms out
+- **Why**: Nick, 8 Dec 2026, on 0.6.202: "10m is not alot try 30+ m"; then a picture of the hut rebuilt at the top of a hill: "Now I can no longer see the target"; and "maybe have scroll or zoom out function from aerial view?".
+- **Fix**: (1) A rebuild takes the next spot at least 30 m from the old one (`CAT_HUT_MOVE` 30), trying up to 40 spots, else the farthest. (2) Every hut spot in the game is on the range's own level: at most 4 blocks above or below the ring (`CAT_HUT_RISE`); a range with no such spot keeps its first spot. Placing a range still checks its first spot the old way, so no range moves. Friends place the hut by the same rule. (3) At a catapult the mouse wheel or a two-finger pinch zooms the range view out, up to 3 times as far and high (`catZoom`), without changing the walking camera's zoom. The panel's bottom line says "Zoom: pinch or scroll".
+- **Limits**: the hut's field is 20 to 55 m out and 50 degrees wide (unchanged), so on narrow or hilly fields some moves are shorter (on 5 test worlds 64% to 96% of moves were 30 m or more; the shortest 9.5 m).
+- **Records**: none new.
+- **Tests**: `catapult.test.mjs` (30 m on most rebuilds, never under 15 m and always on the range's level on the test world, range placement unchanged); browser test "SPEC-103" (the hut moves at the test range; zoom 1 to 3 lifts the camera more than twice as high; the mouse wheel zooms the range view).
+- **Checked**: syntax, the fast tests, the SPEC-103 and 0.6.198 browser tests. **Not checked**: Nick has not played it; pinch on a real tablet.
+- **Numbering**: built as 0.6.203 and renumbered, as another builder released 0.6.203 (parent sign-up) first.
+- **Waiting for Nick**: an owner setting for the distance and a distance that grows with the child's stage (asked in chat; an owner setting needs a database change).
+
 ## 0.6.203: Signing up as a parent (SPEC-100 version 4, parts A to D and I)
 - **Why**: Nick's hand-off of 8 Dec 2026, part L step 1: the sign-up steps, the plans, the second step and the Support part, with the Android app's Finish now as the only payment.
 - **Sign-up steps** (`www/parents.mjs`, block "Parent sign-up steps"): Make a free parent account (and the Plans block's buttons) open step 1: Continue with Google, or first name, email and a 6-digit code; an optional mobile number; one news box, not ticked; the agree line under the button. Then 2 Choose your plan, 3 Keep your account safe (SPEC-068's second step, unchanged), 4 Pay, 7 You're all set. A step bar ("Step 2 of 5"), Back on the left, the main button on the right. The step is kept on the server, so a grown-up comes back to it at the next sign-in. Grown-ups who had an account before never see the steps (the server makes the row only for an account made in the last 2 hours).
