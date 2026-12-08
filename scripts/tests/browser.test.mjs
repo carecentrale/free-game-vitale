@@ -1250,13 +1250,24 @@ test('a tap on a close monster swings the sword from a hand button once, and the
     assert.equal(c.after.dirt, c.before.dirt, 'no block is placed');
     assert.equal(c.after.sel, 2, 'the block is still in hand');
     await page.evaluate(() => window.gameTest.stepFrames(Array(10).fill(0.05)));
-    // No sword in the hand or on a hand button: no hit, and the message shows
+    // No sword in the hand or on a hand button (0.6.184, Nick: fight with the hands or the pickaxe): the pickaxe hits,
+    // softer and slower than a sword, and wears by one; the sword does not show in the hand
     await page.evaluate(() => { const g = window.gameTest; g.wear(g.qb[1], 999); g.selectSlot(0); });
     const d = await tapMonster(page, {});
     assert.equal(d.error, undefined, d.error);
-    assert.equal(d.after.hp, d.before.hp, 'no hit without a sword');
-    assert.equal(d.after.msg, 'Put a sword on a hand button');
+    assert.equal(d.after.hp, d.before.hp - 1, 'the pickaxe hits without a sword');
+    assert.equal(d.after.dur.pick, d.before.dur.pick - 1, 'the pickaxe wears by one');
+    assert.match(d.after.msg, /Fighting with the pickaxe\. A sword hits harder\./);
     assert.equal(d.held.digging, false, 'the monster wins the tap: no block is dug');
+    const slow = await page.evaluate(() => { const g = window.gameTest; return { pick: g.fightSlow(g.qb[0]), hand: g.fightSlow(null), sword: g.fightSlow(g.gear.find(x => x.t === 'sword') ? g.gear.find(x => x.t === 'sword').uid : 'none') }; });
+    assert.ok(slow.pick > 1 && slow.hand > slow.pick, 'tools and hands hit more slowly: ' + JSON.stringify(slow));
+    await page.evaluate(() => window.gameTest.stepFrames(Array(20).fill(0.05)));
+    // Bare hands (an empty slot in the hand): they hit too, and nothing wears
+    await page.evaluate(() => { const g = window.gameTest; g.selectSlot(3); });
+    const e = await tapMonster(page, {});
+    assert.equal(e.error, undefined, e.error);
+    assert.equal(e.after.hp, e.before.hp - 1, 'bare hands hit');
+    assert.equal(e.after.dur.pick, e.before.dur.pick, 'nothing wears');
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [readyGame()] }));
 
@@ -6075,7 +6086,7 @@ test('EPIC-8: a humstone card shows Gentle, Bold and Daring with the grown-up\'s
     for (const k of ['tries_used', 'dungeon_entered', 'floor_cleared', 'puzzle_solved', 'run_ended completed']) assert.ok(c.events.some(e => e.startsWith(k)), k);
     assert.deepEqual(errors, []);
   }));
-test('0.6.172: below, a sword hits a monster as up in the world (with its life bar); the last heart lost to a monster brings the hero up in the world', { skip, timeout: 300000 }, () =>
+test('0.6.172 and 0.6.184: below, a sword (or without one the pickaxe) hits a monster as up in the world (with its life bar); the last heart lost to a monster brings the hero up in the world', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
     await settle(page);
@@ -6094,10 +6105,17 @@ test('0.6.172: below, a sword hits a monster as up in the world (with its life b
       const hp = en.hp, [sx, sy] = g.screenOf(en), a = g.aimAt(sx, sy);
       const c = document.querySelector('body > canvas'), ev = t => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: sx, clientY: sy, pointerId: 9, button: 0, pointerType: 'mouse' }));
       ev('pointerdown'); ev('pointerup');
-      return { kind: en.kind, aimed: !!(a && a.enemy === en), hp, after: en.hp, worldKept: (g.dunWorldEnemies() || []).length >= 0 };
+      // 0.6.184: without a sword, the pickaxe (or bare hands) hits below too, the same way as up in the world
+      g.stepFrames(Array(20).fill(0.05));
+      for (const x of g.gear.filter(x => g.defOf(x.uid) && g.defOf(x.uid).kind === 'weapon')) g.wear(x.uid, 999);
+      g.selectSlot(0);
+      const hp2 = en.hp;
+      ev('pointerdown'); ev('pointerup');
+      return { kind: en.kind, aimed: !!(a && a.enemy === en), hp, after: hp2, noSword: en.hp, worldKept: (g.dunWorldEnemies() || []).length >= 0 };
     });
     assert.ok(r.aimed, 'the monster is under the pointer: ' + JSON.stringify(r));
     assert.ok(r.after < r.hp, 'the sword hit it: ' + JSON.stringify(r));
+    assert.ok(r.noSword < r.after || r.noSword <= 0, 'without a sword the pickaxe hit it too: ' + JSON.stringify(r));
     await page.evaluate(() => { const g = window.gameTest, D = g.dun, en = g.enemies.find(e => e.below && !e.gone); D.hurt(D.run().hearts - 1); D.goTo(en.x - g.dunX0 - 0.5, en.z - g.dunZ0 - 0.5); });
     await page.waitForFunction(() => !window.gameTest.dun.inside(), null, { timeout: 20000 });
     await page.waitForTimeout(500);

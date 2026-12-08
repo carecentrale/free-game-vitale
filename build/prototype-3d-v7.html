@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.183 (3D)</title>
+<title>Adventurers of Drenerics v0.6.184 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -6125,6 +6125,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.184', title: 'Fight without a sword', items: [
+    'No sword? You can still fight! Tap a close monster to hit it with your pickaxe or with your hands, up in the world and in the dungeons.',
+    'A sword is still best: the pickaxe and your hands hit softer and slower.'] },
   { v: '0.6.183', title: 'First dive', items: [
     'New: First dive! Vital and Dunna show you your first dungeon, step by step. Already know how? Skip it.',
     'Find it at the top of the Quests tab. It is two short floors, uses none of your tries, and gives the First dive badge.'] },
@@ -8259,13 +8262,13 @@ function updateFight(dt) {
   if (!enemies.includes(en)) { fight = null; return; }
   if (swordGap(en) > SWORD_REACH) { fight = null; en.hitP = 0; return; }   // walked away: the hits stop
   fight.t += dt;
-  const hitTime = fightTime() * ENEMY_KINDS[en.kind].fight;
+  const hitTime = fightTime() * ENEMY_KINDS[en.kind].fight * fightSlow(fight.id);   // a tool or bare hands hit more slowly (0.6.184)
   en.hitP = Math.min(1, fight.t / hitTime);
   if (fight.t >= hitTime) {
     en.hitP = 0;
     fight.t = 0;   // keep hitting while the press is held
     const weapon = fight.id;
-    hurtEnemy(en, damageTo(en, weaponDamage(weapon), 'sword'));
+    hurtEnemy(en, damageTo(en, hitDamage(weapon), fightWith(weapon) === 'sword' ? 'sword' : 'hit'));
     wear(weapon);
     if (!enemies.includes(en)) fight = null;
   }
@@ -8273,12 +8276,35 @@ function updateFight(dt) {
 // One swing of a sword that is on a hand button (quick bar slot 1 or 2) but not in the hand (0.6.60).
 // It hits once and the sword wears by one. The item in the hand stays in the hand.
 function swingOnce(en, weapon) {
+  const w = fightWith(weapon);
   swingT = 0.3;
-  swingCool = 0.3;
+  swingBy = w;
+  swingCool = 0.3 * fightSlow(weapon);
   sfx('swing');
-  hurtEnemy(en, damageTo(en, weaponDamage(weapon), 'sword'));
+  hurtEnemy(en, damageTo(en, hitDamage(weapon), w === 'sword' ? 'sword' : 'hit'));
   wear(weapon);
 }
+// ---- Fighting without a sword (0.6.184) ----
+// With no sword in the hand or on a hand button, a tap on a close monster still fights: with the pickaxe or axe in the
+// hand, or with bare hands (anything else in the hand). Same reach as a sword, same rules up in the world and below in
+// the Underhum (one path). Less damage and slower hits than a sword: a tool hits for 3/4 of the Fighting level and takes
+// 1.5 times as long, bare hands half the level and twice as long (at least 1 a hit). A tool wears by one a hit; hands never do.
+const FIGHT_BY = { tool: { dmg: 0.75, slow: 1.5 }, hand: { dmg: 0.5, slow: 2 } };
+let handFightTold = false;
+let swingBy = 'sword';   // what the last swing was made with: the sword only shows in the hand for a sword's swing
+function fightWith(id) {
+  const d = defOf(id);
+  if (d && d.kind === 'weapon') return 'sword';
+  if (d && d.kind === 'tool' && gearOf(id) && gearOf(id).dur > 0) return 'tool';
+  return 'hand';
+}
+function hitDamage(id) {
+  const w = fightWith(id);
+  if (w === 'sword') return weaponDamage(id);
+  return Math.max(1, Math.floor(pw.fight.lvl * FIGHT_BY[w].dmg));
+}
+const fightSlow = id => { const w = fightWith(id); return w === 'sword' ? 1 : FIGHT_BY[w].slow; };
+// ---- end of fighting without a sword ----
 // Takes health off an enemy and says so. Defeats it when its health is gone.
 let lastFightAt = 0;   // when an enemy was last hit: the update window waits until a fight is over (0.6.80)
 function hurtEnemy(en, amount) {
@@ -8721,8 +8747,16 @@ canvas.addEventListener('pointerdown', e => {
     // (quick bar slot 1 or 2) swings once straight away; the item in the hand stays in the hand (0.6.60).
     const isWeapon = id => !!(id && defOf(id) && defOf(id).kind === 'weapon');
     const borrowed = isWeapon(held()) ? null : ([qb[0], qb[1]].find(isWeapon) || null);
-    if (!isWeapon(held()) && !borrowed) { say('Put a sword on a hand button', 2000); return; }
     digging = null;
+    // No sword in the hand or on a hand button: the hero fights with the pickaxe (or axe) in the hand, or with bare hands.
+    // Weaker and slower than a sword (0.6.184, Nick: "if I don't have a sword I need to be able to fight with my hands or the pickaxe").
+    if (!isWeapon(held()) && !borrowed) {
+      const by = held();
+      if (swingCool <= 0) swingOnce(a.enemy, by);
+      if (!handFightTold) { handFightTold = true; say(fightWith(by) === 'tool' ? 'Fighting with the ' + defOf(by).name.toLowerCase() + '. A sword hits harder.' : 'Fighting with your hands. A sword hits harder.', 3500); }   // after the hit, so its health line does not hide it
+      if (enemies.includes(a.enemy)) fight = { e: a.enemy, t: 0, id: by };
+      return;
+    }
     if (borrowed) {
       if (swingCool > 0) return;   // a swing takes a moment: faster taps do not hit again
       swingOnce(a.enemy, borrowed);
@@ -11245,7 +11279,7 @@ function update(dt) {
   // A swing from a hand button: the sword shows in the left hand for the swing, then the hands go back to the item in hand
   swingCool = Math.max(0, swingCool - dt);
   if (swingT > 0) { swingT -= dt; armL.rotation.x = -1.3 + Math.sin(performance.now() / 60) * 0.8; }
-  const showSword = swingT > 0 || !!(fight && fight.id !== held());
+  const showSword = (swingT > 0 && swingBy === 'sword') || !!(fight && fight.id !== held());   // never for a swing by hand or with a tool (0.6.184)
   if (showSword !== swordShown) { swordShown = showSword; updateHand(); }
   if (digging) {
     armR.rotation.x = -1.3 + Math.sin(performance.now() / 110) * 0.7;
@@ -14869,7 +14903,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.183';
+const VERSION = '0.6.184';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23300,7 +23334,7 @@ window.gameTest = {
   sightAt: (x, y) => { const p = sightPoint(x, y); return p ? [p.x, p.y, p.z] : null; }, cellAt: (x, y, z) => get(x, y, z), T,
   get lastShot() { return lastShot; }, setFireDebug: v => { fireDebug = v; },
   ENEMY_KINDS, GEAR, ITEMS, GEAR_LOOT, inv, pw,
-  damageTo, hurtEnemy, wear, addGear, waterNear, addItem, gearFor, gearOf, defOf, tplOf, labelOf, weaponDamage, invTotal, updateHand,
+  damageTo, hurtEnemy, wear, addGear, waterNear, addItem, gearFor, gearOf, defOf, tplOf, labelOf, weaponDamage, hitDamage, fightSlow, fightWith, invTotal, updateHand,
   get gear() { return gear; }, get qb() { return qb; }, get recent() { return recent; },
   get skills() { return skills; },
   // Controls and sound (0.6.60)

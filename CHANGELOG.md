@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.184: Fight without a sword (Nick's report of 8 Dec 2026)
+- **Why**: Nick: "if I don't have a sword I need to be able to fight with my hands or the pickaxe, it's just less damage and less effective". Before, a tap on a monster with no sword in the hand or on a hand button only said "Put a sword on a hand button".
+- **What**: with no sword, a tap or hold on a close monster (same 2-block reach) fights with what is in the hand: the pickaxe or axe hits for 3/4 of the Fighting level and takes 1.5 times as long per hit; bare hands (an empty slot, a block or anything else) hit for half the Fighting level and take twice as long. Every hit is at least 1. A tool wears by one a hit, hands never wear. A sword in the hand or on a hand button still comes first, as before. The first time, the hero is told "Fighting with the pickaxe. A sword hits harder." (or "with your hands"). The sword no longer shows in the hand for a swing made without it.
+- **Dungeons**: the same code path below in the Underhum (one tap handler and `updateFight` for both), as Nick wants; checked by a browser test in a dungeon.
+- **Records**: none new. Defeating a monster is still recorded by `enemy_defeated`. No change to what is collected.
+- **Website**: the guide's Fight row, the fighting part ("No sword at all?") and the dungeon part; the What is new line.
+- **Tests**: new `fight-no-sword.test.mjs` (pickaxe and hands hit less and more slowly than a sword at every level, never below 1; one path for world and dungeons; the sword shows only for a sword swing); browser tests updated: "a tap on a close monster swings the sword..." (the pickaxe and bare hands hit when there is no sword) and "0.6.172 and 0.6.184: below..." (the pickaxe hits a dungeon monster).
+- **Checked**: syntax, fast tests, the two browser tests. **Not checked**: played by Nick; the Android app.
+
 ## 0.6.183: First dive (SPEC-099)
 - **What**: a guided first dungeon for a hero who has never finished one, offered once Vital's first adventure is done or stopped (never with Dungeons off). The Quests tab has a "Start here" part with a gold row, "⭐ First dive. Vital and Dunna show you how. Toe-deep, 2 floors, about 10 min", a Go button and "I know how. Skip the first dive". Five steps on the first adventure's bar (Vital above ground, Dunna below): open Quests, tap Go, walk to the humstone and Enter, open the first door, open the chest. The run is 2 Toe-deep floors with only code and arrow rooms, no lava, no rattlers, at the nearest known humstone; it uses no try, no daily slot and does not count for the Golden glow. Reward: the normal 10-minute Toe-deep points and the First dive badge (no gems). At the end, the usual summary, then "Your first dive! New quests wait here every day." with OK, and a ✓ on the row. Skip goes to the usual Stop card with its tick box; Settings has "Play the first dive again".
 - **Records**: none new. The existing `tutorial_*` kinds with ids `first_dive_1` to `first_dive_5`; `quest_started`, `dungeon_entered` and `run_ended` carry the game word `first` (docs/EVENTS.md updated).

@@ -55,6 +55,9 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Errors before start-up need their own safety net, set up first on the page; a logger further down never sees them (0.6.144).
 - Check that newer browser drawing calls exist on older browsers (`roundRect`) before using them, or add a small stand-in (0.6.144).
 
+## Fighting
+- Every way of doing something has a weaker fallback rather than a dead end: no sword still fights with the pickaxe or bare hands, slower and softer (0.6.184). A rule for fighting is written once and used both up in the world and in the dungeons.
+
 ## Movement, places and collision
 - Anything that moves the hero (a push, a knock-back) must not run after the hero has left that place; check the hero is still where the move was meant for (0.6.171).
 - Collision follows exactly what is drawn: a solid edge at the drawn edge, no invisible walls (0.6.136); a model's face on the cell wall it stands for (0.6.175).
