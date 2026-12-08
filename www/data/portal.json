@@ -1,19 +1,36 @@
 {
-  "about": "The parent portal's five parts and their rows (SPEC-067, game 0.6.148). The website (admin.html, at /parents) and the game's For grown-ups panel both draw from this one list. A later feature adds its row here once, naming its part and group, and gives the row a control in each place. safe: the values from safest to least safe (Undo and, on the website, SPEC-068's asked-again check use it); 'limit' means a gem limit, where 0 is no limit.",
+  "about": "The parent portal's parts (five since SPEC-067; Support, the sixth, on the website only since SPEC-098 and SPEC-100, shown while offers are on or for a family with Supporter) and their rows (SPEC-067, game 0.6.148). The website (admin.html, at /parents) and the game's For grown-ups panel both draw from this one list. A later feature adds its row here once, naming its part and group, and gives the row a control in each place. safe: the values from safest to least safe (Undo and, on the website, SPEC-068's asked-again check use it); 'limit' means a gem limit, where 0 is no limit.",
   "parts": [
-    { "id": "home", "name": "Home", "line": "Requests waiting for you, today's gems and the controls used most." },
-    { "id": "activity", "name": "Activity", "line": "Gems earned and spent, trades and reports." },
-    { "id": "limits", "name": "Limits and safety", "line": "Who your child plays with, gem limits and what the game shows." },
-    { "id": "learning", "name": "Learning", "line": "Levels and the quiz report." },
-    { "id": "account", "name": "Account", "line": "Sign-in, cloud save, the PIN and your data." }
-  ],
-  "groups": {
+    { "id": "home", "name": "Home", "short": "Home", "line": "Requests waiting for you, today's gems and the controls used most." },
+    { "id": "activity", "name": "Activity", "short": "Activity", "line": "Gems earned and spent, trades and reports." },
+    { "id": "limits", "name": "Limits and safety", "short": "Limits", "line": "Who your child plays with, gem limits and what the game shows." },
+    { "id": "learning", "name": "Learning", "short": "Learning", "line": "Levels and the quiz report." },
+    { "id": "account", "name": "Account", "short": "Account", "line": "Sign-in, cloud save, the PIN and your data." },
+    { "id": "support", "name": "Support", "short": "Support", "line": "Your family's plan, how it renews, and cancel any time.", "where": ["web"], "when": "offers" }
+  ],  "groups": {
     "limits": [
       { "id": "others", "name": "Playing with others" },
       { "id": "gems", "name": "Gems and spending" },
       { "id": "shows", "name": "What the game shows" },
       { "id": "dungeons", "name": "Dungeons" }
     ]
+  },
+  "glance": {
+    "about": "Your child at a glance (SPEC-098): one card on the portal's Home per connected game, the same card in the game's For grown-ups Home (no plan line) and SPEC-084's Example card on the parents page. One list of lines, drawn by www/glance.mjs. Counts the saved game already holds; nothing new about a child.",
+    "lines": ["math", "words", "quiz_right", "quiz_badges", "gems_week"],
+    "words": {
+      "title": "{tag} at a glance", "noTag": "Your game", "exampleTitle": "Your adventurer", "example": "Example",
+      "from": "From the game's last cloud save: ", "fromDevice": "From the game on this device: ",
+      "math": "Maths level", "words": "Words level", "level": "{use} of 100 (best {best})",
+      "quizRight": "{n} quiz questions right", "quizBadges": "{got} of {of} quiz badges", "gemsWeek": "{earned} / {spent} gems earned and spent this week",
+      "linkLearning": "See the full learning report", "linkGems": "See every gem",
+      "noSave": "This game's learning shows here once it saves to the cloud. Turn on cloud save in Account.", "openAccount": "Open Account",
+      "noQuiz": "No quiz questions yet. Quiz friends are found around the world.",
+      "old": "Last saved {days} days ago. Open the game to bring this up to date.",
+      "waiting": "Waiting for your Yes on that device",
+      "planLine": "Full learning reports are free for one child. Guardian or Family shows them for up to 6.", "seePlans": "See plans in Support"
+    },
+    "example": { "math": { "use": 34, "best": 36 }, "words": { "use": 28, "best": 28 }, "right": 212, "seen": 240, "badges": { "got": 3, "of": 5 }, "week": { "earned": 140, "spent": 60 } }
   },
   "home": ["together", "trading", "day_limit", "power_ups"],
   "rows": [

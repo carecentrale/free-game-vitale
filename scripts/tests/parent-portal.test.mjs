@@ -14,7 +14,8 @@ const inGame = game.slice(game.indexOf('// ---- The parent portal in the game (0
 const store = game.slice(game.indexOf('// ---- One store of settings (0.6.148, SPEC-067) ----'), game.indexOf('// ---- end of one store of settings ----'));
 
 test('one list: five parts with the spec\'s names, four groups in Limits and safety (Dungeons since 0.6.163, SPEC-090), every row in a part', () => {
-  assert.deepEqual(list.parts.map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account']);
+  assert.deepEqual(list.parts.map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account', 'Support']);   // Support: SPEC-098 / SPEC-100, website only
+  assert.deepEqual(list.parts.filter(p => !p.where || p.where.includes('game')).map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account'], 'the game keeps five');
   assert.deepEqual(list.groups.limits.map(g => g.name), ['Playing with others', 'Gems and spending', 'What the game shows', 'Dungeons']);
   assert.deepEqual(list.home, ['together', 'trading', 'day_limit', 'power_ups'], 'the four most used controls on Home');
   const ids = new Set();
@@ -30,7 +31,7 @@ test('one list: five parts with the spec\'s names, four groups in Limits and saf
 
 test('done when 1 and 2: the website shows five tabs (Owner admin only for the owner); every control at 0.6.127 is two taps from the first screen', () => {
   for (const id of ['partHome', 'partActivity', 'partLimits', 'partLearning', 'partAccount', 'partOwner']) assert.match(admin, new RegExp(`<section id="${id}" data-part="`));
-  assert.match(web, /concat\(portalIsOwner \? \[\{ id: 'owner', name: 'Owner admin' \}\] : \[\]\)/);
+  assert.match(web, /concat\(portalIsOwner \? \[\{ id: 'owner', name: 'Owner admin', short: 'Owner' \}\] : \[\]\)/);
   assert.match(web, /if \(id === 'owner' && !portalIsOwner\) id = 'home';/);
   // the parent's cards of 0.6.127, each in its part (a tab, then the card)
   const part = id => { const i = admin.indexOf(id); const s = admin.lastIndexOf('<section id="part', i); return admin.slice(s, s + 30).match(/part(\w+)/)[1]; };

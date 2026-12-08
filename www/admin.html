@@ -4,46 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Adventurers of Drenerics: parent portal</title>
+<!-- SPEC-098: the website's look (site.css, SPEC-012) and the portal's own small pieces (portal.css) -->
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/portal.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/png" href="/icon-96.png" sizes="96x96">
 <style>
 @media print{body *{visibility:hidden}#receipt,#receipt *{visibility:visible}#receipt{position:absolute;left:0;top:0;width:100%}}   /* SPEC-080: Print prints the receipt only */
-  :root{--bg:#f4f6fb;--card:#fff;--ink:#1d2433;--muted:#667085;--line:#e4e7ee;--accent:#3b6fd8;--bad:#c0392b}
-  @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111521;--card:#1a2030;--ink:#e8ecf5;--muted:#9aa3b5;--line:#2a3247;--accent:#6f9cf0;--bad:#ff6b5b}}
-  :root[data-theme="dark"]{--bg:#111521;--card:#1a2030;--ink:#e8ecf5;--muted:#9aa3b5;--line:#2a3247;--accent:#6f9cf0;--bad:#ff6b5b}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;padding:16px;box-sizing:border-box}
-  h1{font-size:20px;margin:0 0 4px}
-  .sub{color:var(--muted);font-size:13px;margin-bottom:16px}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-  .stat b{display:block;font-size:24px}
-  .stat span{color:var(--muted);font-size:12px}
-  input{padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px;width:100%;box-sizing:border-box}
-  button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-size:15px;cursor:pointer}
-  button.secondary{background:transparent;color:var(--accent);border:1px solid var(--line)}
-  button.danger{background:var(--bad)}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-weight:600}
-  .bars div{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px}
-  .bars i{display:block;height:10px;background:var(--accent);border-radius:4px}
-  .err{color:var(--bad);font-size:13px;margin-top:8px}
-  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  /* SPEC-098: colours, cards, buttons and type come from site.css and portal.css; only page details stay here */
+  .bars div{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:.85em}
+  .bars i{display:block;height:10px;border-radius:4px}
+  .row{display:flex;flex-wrap:wrap;align-items:center}
   .hide{display:none}
-  /* the parent portal (0.6.148, SPEC-067): tabs across the top on a computer, a bar at the bottom on a phone; text 16 px, buttons 44 px */
-  .ptabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-  .ptabs button{min-height:44px;font-size:16px}
-  .pcount{display:inline-block;min-width:20px;border-radius:999px;background:#c0392b;color:#fff;font-size:13px;padding:0 6px}
-  .prow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:16px}
-  .prow:last-child{border-bottom:0}
-  .prow .muted{font-size:14px}
-  .prow select{font-size:16px;min-height:44px}
-  section.part .card{margin-bottom:10px}
-  @media (max-width:700px){.ptabs{position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px;background:var(--card);border-top:1px solid var(--line);z-index:20;flex-wrap:nowrap;overflow-x:auto}
-    .ptabs button{flex:1 0 auto;font-size:14px;padding:8px}body{padding-bottom:80px}.prow{flex-wrap:wrap}}
-  .muted{color:var(--muted);font-size:13px}
+  section.part .card{margin-bottom:12px}
+  .muted{color:var(--muted);font-size:.85em}
   @media (max-width:600px){table{font-size:12px}}
 </style>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { glanceNumbers, glanceHtml } from '/glance.mjs';   // SPEC-098: Your child at a glance, the same card as the game and the parents page
 
 const SUPABASE_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
@@ -82,6 +61,7 @@ let selectedPid = '';
 
 function show(view) {
   for (const v of ['signin', 'step2', 'dash']) $(v).classList.toggle('hide', v !== view);
+  $('signOut').classList.toggle('hide', view === 'signin');   // SPEC-098: Sign out sits in the top bar
 }
 
 // ---- Sign in with a one-time code emailed to the admin ----
@@ -1535,7 +1515,7 @@ async function loadActivity() {
     sb.rpc('supporter_mine'),   // 0.6.160 (SPEC-083): a Supporter family keeps 180 days of history; extra saves held after the end
   ]).then(r => r);
   let save = null; try { save = cs.data ? JSON.parse(cs.data.save) : null; } catch (e) {}
-  parentState = { uid, email: session.user.email || '', save, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [], games: Array.isArray(tags && tags.data) ? tags.data : [], sup: sup && !sup.error ? sup.data : null };
+  parentState = { uid, email: session.user.email || '', save, saveAt: cs.data && cs.data.updated_at ? Date.parse(cs.data.updated_at) : 0, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [], games: Array.isArray(tags && tags.data) ? tags.data : [], sup: sup && !sup.error ? sup.data : null };
   renderActivity();
 }
 // Dungeons (0.6.163, SPEC-090): runs, the deepest floor, time and puzzles by school subject for the last 90 days, from the
@@ -1563,6 +1543,7 @@ function renderActivity() {
   P.homeTop = (!P.ready ? '' : !P.settings.setup_seen ? setupCardHtml() : '') +
     (waiting.length ? '<div class="card" style="border-color:var(--accent)"><b>Requests waiting</b>' + waiting.map(r => `<div class="row" style="justify-content:space-between;margin-top:6px"><span>${reqWords(r)}</span><span class="row"><button data-req="${r.id}:yes">Yes</button><button class="secondary" data-req="${r.id}:no">Not this time</button></span></div>`).join('') + '</div>'
       : '<div class="muted">No requests waiting.</div>');
+  renderPortal();   // SPEC-098: drawn again now that Home's requests are known (the first draw above came before them, so Waiting for you was missing on opening)
   if (!P.save) h += '<div class="muted">No game in the cloud yet. In the game, open the parent area, sign in and turn on cloud save: then your child\'s gems show here.</div>';
   else {
     const s = actSummary(log, actPeriod);
@@ -1650,7 +1631,7 @@ $('activityBody').addEventListener('click', async e => {
 // checked by the database itself (owner rules on its tables and functions), the tab only hides the frames.
 // A change here is written to parent_settings with where it came from; the database lists it in parent_changes (Undo).
 let PORTAL = null, portalPart = 'home', portalIsOwner = false, histShown = 0, histRows = [];
-const PORTAL_CFG = { lines: 4, days: 90 };   // the owner's portal_lines and portal_days (market_settings), read at start
+const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, badges: [1, 5, 25, 100, 500], oldDays: 7 };   // the owner's portal_lines and portal_days (market_settings), read at start; SPEC-098: buy_live, the quiz badge steps, glance_old_days
 const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true };   // the game's own starting values, until a grown-up chooses here
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
@@ -1695,19 +1676,25 @@ function portalRows(ids, S) {
   return '<div class="prows">' + ids.map(portalRow).filter(r => r && portalHere(r) && WEB_CTL[r.id]).map(r =>
     `<div class="prow" data-row="${r.id}"><div><b>${esc(r.name)}</b><div class="muted">${esc(r.line)}</div></div>${WEB_CTL[r.id](S)}</div>`).join('') + '</div>';
 }
+// SPEC-098: six parts on the website (Support only while offers are on, or for a family with Supporter); a picture and a
+// short label on the phone's bottom bar, the full name on a computer and in each part's heading
+const PART_PIC = { home: '&#127968;', activity: '&#128142;', limits: '&#128737;', learning: '&#128218;', account: '&#128100;', support: '&#128155;', owner: '&#128295;' };
+const offersShown = () => PORTAL_CFG.buyLive === 1 || !!(parentState && parentState.sup && parentState.sup.kind);
+const portalParts = () => (PORTAL ? PORTAL.parts : []).filter(p => (!p.where || p.where.includes('web')) && (p.when !== 'offers' || offersShown()));
 function portalTabs() {
-  const parts = (PORTAL ? PORTAL.parts : []).concat(portalIsOwner ? [{ id: 'owner', name: 'Owner admin' }] : []);
+  const parts = portalParts().concat(portalIsOwner ? [{ id: 'owner', name: 'Owner admin', short: 'Owner' }] : []);
   const wait = parentState ? parentState.requests.filter(r => r.status === 'waiting').length : 0;
-  $('portalTabs').innerHTML = parts.map(p => `<button class="${p.id === portalPart ? '' : 'secondary'}" data-part="${p.id}" aria-current="${p.id === portalPart}">${esc(p.name)}${p.id === 'home' && wait ? ` <span class="pcount">${wait}</span>` : ''}</button>`).join('');
+  $('portalTabs').innerHTML = parts.map(p => `<button class="${p.id === portalPart ? '' : 'secondary'}" data-part="${p.id}" aria-current="${p.id === portalPart}" aria-label="${esc(p.name)}"><span class="pic" aria-hidden="true">${PART_PIC[p.id] || ''}</span><span class="full">${esc(p.name)}</span><span class="short">${esc(p.short || p.name)}</span>${p.id === 'home' && wait ? ` <span class="pcount">${wait}</span>` : ''}</button>`).join('');
 }
 function showPart(id, rec = true) {
   if (id === 'owner' && !portalIsOwner) id = 'home';
   const toPurchases = id === 'purchases';   // 0.6.158 (SPEC-080): the game's Purchases and receipts row opens /parents#purchases
   if (toPurchases) id = 'activity';
-  if (!['home', 'activity', 'limits', 'learning', 'account', 'owner'].includes(id)) id = 'home';
+  if (!portalParts().map(p => p.id).concat(['owner']).includes(id)) id = 'home';
   if (toPurchases) setTimeout(() => { const c = $('purchasesCard'); if (c) c.scrollIntoView(); }, 300);
   portalPart = id;
   for (const el of document.querySelectorAll('section.part')) el.classList.toggle('hide', el.dataset.part !== id);
+  $('partHead').textContent = id === 'owner' ? 'Owner admin' : (portalParts().find(p => p.id === id) || { name: '' }).name;   // SPEC-098: the full name
   portalTabs();
   try { history.replaceState(null, '', '/parents#' + id); } catch (e) {}
   if (id === 'account') { loadHistory().catch(() => { $('historyBody').textContent = 'Not available right now.'; portalRec('fail', 'account'); }); renderSecurity().catch(() => portalRec('fail', 'account')); }
@@ -1720,7 +1707,7 @@ function renderPortal() {
   const S = P.settings;
   const log = P.save && P.save.gems && Array.isArray(P.save.gems.log) ? P.save.gems.log : [];
   const t = actSummary(log, 'day');
-  $('homeBody').innerHTML = (P.homeTop || '') +
+  $('homeBody').innerHTML = glanceCards(P) + (P.homeTop || '') +
     `<div class="card"><b>Today</b><div class="grid" style="margin-top:6px"><div class="stat"><b>${t.earned}</b><span>gems earned</span></div><div class="stat"><b>${t.spent}</b><span>gems spent</span></div></div>${P.save ? '' : '<div class="muted">No game in the cloud yet: turn on cloud save in the game, under For grown-ups, Account.</div>'}</div>` +
     (P.ready ? `<div class="card"><b>Used most</b>${portalRows(PORTAL.home, S)}<div id="homeMsg" class="muted"></div></div>` : '') +
     `<div class="card"><b>${esc(portalRow('protected').name)}</b><div class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</div></div>`;
@@ -1729,6 +1716,7 @@ function renderPortal() {
     '<div class="muted">Earning gems is never limited. A yes to a request is for that request only. Changes reach the game the next time it is online. All of these are free.</div><div id="limitsMsg" class="muted"></div>' +
     ((P.games || []).length ? '<div class="muted" style="margin-top:6px">Your games: ' + P.games.map(g => `${esc(g.name)}${g.tag ? ' <b>' + esc(g.tag) + '</b>' : ''}${g.own ? ' (friends see ' + esc(g.own) + ')' : ''}`).join(' · ') + '</div>' : '');
   renderLearnPart();
+  renderSupportPart(P);   // SPEC-098 / SPEC-100 part I
   $('accountBody').innerHTML = `<div class="card"><b>${esc(portalRow('signin').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</span><button class="secondary" data-portalout="1">Sign out</button></div><div id="securityBody" style="margin-top:8px"></div></div>` +
     `<div class="card"><b>${esc(portalRow('pin').name)}</b><div class="muted">Each device has its own PIN, chosen in the game: Settings, For grown-ups. It stays on that device. Forgot it? Tap Forgot the PIN? there.</div></div>` +
     `<div class="card" id="pinPortalCard"><b>${esc((portalRow('pin_reset') || { name: 'Reset a game\'s grown-up PIN' }).name)}</b><div class="muted">${esc((portalRow('pin_reset') || { line: '' }).line)}</div>` +
@@ -1738,6 +1726,61 @@ function renderPortal() {
     `<div class="card"><b>${esc(portalRow('delete').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">${esc(portalRow('delete').line)}</span><a href="/delete-my-data.html">Delete my data</a></div></div>`;
   portalTabs();
 }
+// ---- Your child at a glance (SPEC-098) ----
+// The first cards on Home: one per game connected to this grown-up, newest save first. Today that is the grown-up's one
+// cloud save (SPEC-100 part F adds the others); every card is full until SPEC-100 part J. Numbers are read from the save
+// the same way Learning and Activity read them (actSummary for the week), so they always match.
+function glanceCards(P) {
+  if (!PORTAL || !PORTAL.glance) return '';
+  const log = P.save && P.save.gems && Array.isArray(P.save.gems.log) ? P.save.gems.log : [];
+  const week = actSummary(log, 'week');
+  const d = glanceNumbers(P.save, { badges: PORTAL_CFG.badges, week, at: P.saveAt, oldDays: PORTAL_CFG.oldDays });
+  const tag = d.tag || ((P.games || []).length === 1 ? P.games[0].tag || '' : '');
+  return glanceHtml(PORTAL.glance, d, { id: 'cloud', title: tag, when: P.saveAt ? new Date(P.saveAt).toLocaleString() : '' });
+}
+// The Support part (SPEC-098 frame; SPEC-100 part I): the family's plan, the spending limit and Can't afford it
+function renderSupportPart(P) {
+  const el = $('supportBody'); if (!el) return;
+  const k = P.sup && P.sup.kind, plan = k ? 'Supporter' + (k === 'lifetime' ? ' (Lifetime)' : k === 'monthly' ? ' (monthly)' : '') : 'Free';
+  el.innerHTML = `<div class="card"><b>Your family</b><div>Plan: <b>${esc(plan)}</b></div><div class="muted">${k === 'monthly' ? 'Renews every month until you cancel. Manage or cancel in Google Play, Subscriptions.' : k ? 'Thank you for supporting the game.' : 'Every safety control is free, for every child.'} Receipts are in Activity, Purchases (real money).</div></div>` +
+    `<div class="card"><b>Spending limit</b><div class="muted">Your own limit for real money is in Limits and safety.</div><p><button class="secondary" data-goto="limits">Open Limits and safety</button></p></div>` +
+    `<div class="card"><b>Can't afford it?</b><div class="muted">Write to us and we'll give your family Supporter for free: <a href="/contact.html">Contact</a>.</div></div>`;
+}
+// On/Off switches (SPEC-098): a select with only On and Off gets a switch in front of it (green on, grey off, with the
+// words); the switch sets the select and sends the same change, so every control keeps its own rules (portalSafe, Undo).
+function portalSwitches(root) {
+  for (const sel of root.querySelectorAll('select[data-ps]')) {
+    const opts = [...sel.options].map(o => o.textContent);
+    if (opts.length !== 2 || !opts.includes('On') || !opts.includes('Off')) continue;
+    let sw = sel.previousElementSibling;
+    if (!sw || !sw.classList.contains('sw')) { sw = document.createElement('button'); sw.type = 'button'; sw.className = 'sw'; sw.setAttribute('role', 'switch'); sw.innerHTML = '<i></i><span></span>'; sel.before(sw); }
+    const on = sel.options[sel.selectedIndex].textContent === 'On';
+    if (sw.getAttribute('aria-checked') !== String(on)) sw.setAttribute('aria-checked', String(on));
+    if (!sw.hasAttribute('aria-label')) sw.setAttribute('aria-label', sel.getAttribute('aria-label') || ((sel.closest('label') || {}).textContent || '').replace(/OnOff$/, '').trim());
+    const sp = sw.querySelector('span'); if (sp.textContent !== (on ? 'On' : 'Off')) sp.textContent = on ? 'On' : 'Off';   // only when it changed: the watcher below sees every change
+  }
+}
+document.addEventListener('click', e => {
+  const sw = e.target.closest && e.target.closest('button.sw');
+  if (!sw || !sw.nextElementSibling) return;
+  const sel = sw.nextElementSibling, want = sw.getAttribute('aria-checked') === 'true' ? 'Off' : 'On';
+  const o = [...sel.options].find(x => x.textContent === want); if (!o) return;
+  sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true }));
+  portalSwitches(sel.parentElement);
+});
+new MutationObserver(() => { const d = $('dash'); if (d && !d.classList.contains('hide')) portalSwitches(d); }).observe(document.body, { childList: true, subtree: true });
+// The card's two links and Open Account: which link was used goes on the parent_portal record (glance_link, counts only)
+document.addEventListener('click', e => {
+  const g = e.target.closest && e.target.closest('[data-goto]');
+  if (g) return showPart(g.dataset.goto);
+  const a = e.target.closest && e.target.closest('[data-glink]');
+  if (!a) return;
+  e.preventDefault();
+  const id = a.dataset.glink;
+  portalRec('glance_link', id);
+  showPart(id === 'gem_history' ? 'activity' : id);
+});
+// ---- end of your child at a glance ----
 // How the account is protected (SPEC-068 adds the second step)
 const portalProtection = () => portalProtectionWords(s2Status);
 // ---- Learning: the levels from the cloud save; a choice here is applied by the game the next time it is online ----
@@ -2136,7 +2179,10 @@ document.addEventListener('click', async e => {
 async function portalStart() {
   try { PORTAL = await (await fetch('/data/portal.json', { cache: 'no-cache' })).json(); } catch (e) { portalRec('fail', 'all'); }
   try {
-    const { data } = await sb.from('market_settings').select('key,value').in('key', ['portal_lines', 'portal_days', 'refund_window_hours', 'purchase_lines']);
+    const { data } = await sb.from('market_settings').select('key,value').in('key', ['portal_lines', 'portal_days', 'refund_window_hours', 'purchase_lines', 'buy_live', 'glance_old_days', 'badge_quiz_1', 'badge_quiz_2', 'badge_quiz_3', 'badge_quiz_4', 'badge_quiz_5']);
+    const bq = {};
+    for (const r of data || []) { if (r.key === 'buy_live') PORTAL_CFG.buyLive = Number(r.value); if (r.key === 'glance_old_days' && r.value >= 1 && r.value <= 90) PORTAL_CFG.oldDays = Number(r.value); if (/^badge_quiz_\d$/.test(r.key)) bq[r.key] = Number(r.value); }
+    if (Object.keys(bq).length) PORTAL_CFG.badges = [1, 2, 3, 4, 5].map((i, j) => bq['badge_quiz_' + i] || PORTAL_CFG.badges[j]);   // SPEC-098: the same steps as the game's Badges
     for (const r of data || []) { if (r.key === 'portal_lines' && r.value >= 2 && r.value <= 20) PORTAL_CFG.lines = r.value; if (r.key === 'portal_days' && r.value >= 30 && r.value <= 365) PORTAL_CFG.days = r.value;
       if (r.key === 'refund_window_hours' && r.value >= 1 && r.value <= 168) PURCH.window = Number(r.value); if (r.key === 'purchase_lines' && r.value >= 2 && r.value <= 20) PURCH.shown = Number(r.value); }   // SPEC-080
   } catch (e) {}
@@ -2364,7 +2410,14 @@ document.addEventListener('click', async e => {
 // ---- end of sign-in with a second step ----
 </script>
 </head>
-<body>
+<body class="portal">
+<!-- SPEC-098: the website's top bar, with the logo, "Parent portal", Sign out and Play -->
+<header class="topbar ptop"><div class="in">
+  <a class="brand" href="/"><img src="/icon-96.png" alt="" width="44" height="44"><span><span class="long">Adventurers of Drenerics </span><span class="tname">Parent portal</span></span></a>
+  <button class="secondary hide" id="signOut">Sign out</button>
+  <a class="btn btn-play" href="/play/">Play</a>
+</div></header>
+<main id="main" class="pwrap">
 <h1>Adventurers of Drenerics: parent portal</h1>
 <div class="sub">For parents and guardians. Each grown-up sees only their own family's settings and games.</div>
 
@@ -2396,12 +2449,12 @@ document.addEventListener('click', async e => {
     <span id="who" class="muted"></span>
     <span class="row">
       <button class="secondary" id="refresh">Refresh</button>
-      <button class="secondary" id="signOut">Sign out</button>
     </span>
   </div>
   <div id="loadErr" class="err"></div>
   <!-- The parent portal (0.6.148, SPEC-067): five parts drawn from www/data/portal.json, and Owner admin for the owner only -->
   <nav id="portalTabs" class="ptabs" aria-label="Parent portal"></nav>
+  <h2 id="partHead"></h2>
   <section id="partHome" data-part="home" class="part"><div id="homeBody"></div></section>
   <section id="partActivity" data-part="activity" class="part hide">
   <div class="card" id="activityCard">
@@ -2443,6 +2496,7 @@ document.addEventListener('click', async e => {
   </div>
   <div class="card" id="historyCard"><b>Change history</b><div id="historyBody" class="muted">Loading...</div></div>
   </section>
+  <section id="partSupport" data-part="support" class="part hide"><div id="supportBody"></div></section>
   <section id="partOwner" data-part="owner" class="part hide">
 
   <div class="row hide" id="insightsBar" style="margin-bottom:14px"><button id="openInsights">Insights</button><span class="muted">Charts of everything the game records, and of errors by game version (owner only).</span></div>
@@ -2766,6 +2820,7 @@ document.addEventListener('click', async e => {
   </div>
   </section>
 </div>
+</main>
 
 <noscript>This page needs JavaScript.</noscript>
 </body>

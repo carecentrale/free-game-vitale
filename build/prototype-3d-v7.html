@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.195 (3D)</title>
+<title>Adventurers of Drenerics v0.6.196 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -410,6 +410,17 @@
      Parchment, a wooden border, brown words, round pill buttons. Panels are 25% smaller than before (zoom .75); buttons in
      them are drawn at least 56 px tall, so on screen they stay about 42 px, close to the 44 px phones advise for small fingers. The backdrops behind the panels stay dark. Inline dark boxes made
      by the script are matched by their style text, so a panel added later in the old colours still turns warm. */
+  /* Your child at a glance in For grown-ups (SPEC-098): the same card as the parent portal's Home, in the warm look */
+  #pHome .glance{background:#fff6e6;border:3px solid var(--wb);border-radius:16px;padding:12px 14px;margin-bottom:12px;text-align:left}
+  #pHome .glance .ghead{font-size:17px;margin-bottom:4px}
+  #pHome .glance p{margin:4px 0;font-size:14px}
+  #pHome .gbar{margin:8px 0;font-size:15px}
+  #pHome .gbar .gname{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  #pHome .gtrack{height:12px;margin-top:3px;background:#ead2ae;border-radius:999px;overflow:hidden}
+  #pHome .gtrack i{display:block;height:100%;background:#3aa83a;border-radius:999px}
+  #pHome .gtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0 4px}
+  #pHome .gtile{background:var(--wp);border:2px solid var(--wb);border-radius:12px;padding:8px 10px;font-size:14px;line-height:1.3}
+  #pHome .gtile b{font-size:18px}
   /* The game's own yes/no box (0.6.181): warm panel, green pill to act, brown outline to cancel, round X in the corner */
   #askBox .abox{position:relative;background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.25);padding:22px 18px 18px;width:min(440px,94vw);box-sizing:border-box;font-family:system-ui,sans-serif;font-size:17px;text-align:center}
   #askBox .atext{margin:16px 30px 18px;line-height:1.45;font-weight:600}
@@ -7379,6 +7390,8 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.196', title: 'A fresh look for the parent portal', items: [
+    'Grown-ups: the parent portal has a fresh look, and Home now shows each child at a glance: levels, quiz answers, badges and gems.'] },
   { v: '0.6.195', title: 'Catapult ranges at every castle', items: [
     'New: catapult ranges at every castle! Throw pumpkins, rocks, fireballs and cannonballs, knock down the practice hut, learn how throws fly, and earn Fire Boots.',
     'The castle folk practise there for fun, cheer when they hit and give you a tip when you miss.',
@@ -17479,7 +17492,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.195';
+const VERSION = '0.6.196';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18803,7 +18816,7 @@ helpEl.addEventListener('click', async e => {
   const P_ICON = { home: '&#127968;', activity: '&#128142;', limits: '&#128737;', learning: '&#128218;', account: '&#128100;' };
   let pList = null, pScreen = null, pTouch = 0, pHist = [], pHistShown = 0;
   fetch('/data/portal.json').then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.parts)) pList = j; }).catch(() => {});
-  const pParts = () => (pList || P_FALLBACK).parts;
+  const pParts = () => (pList || P_FALLBACK).parts.filter(p => !p.where || p.where.includes('game'));   // SPEC-098: Support is a website part
   const pRowOf = id => ((pList || P_FALLBACK).rows || []).find(r => r.id === id);
   const pDevice = () => isPhone() ? 'phone' : isTouch ? 'tablet' : 'computer';
   const pRec = (what, part) => { const d = `${what} ${part} game ${pDevice()}`; portalRecs.push(d); logEvent('parent_portal', d); };
@@ -19035,7 +19048,7 @@ helpEl.addEventListener('click', async e => {
     const day = torontoDay(trustedNow()), today = gemLog.filter(e => torontoDay(e[0]) === day && !['start', 'earlier', 'admin_fix'].includes(String(e[2]).split(':')[0]));
     const earned = today.filter(e => e[1] > 0).reduce((a, e) => a + e[1], 0), spent = spentNow().day;
     const wait = (parentReqs || []).filter(r => r.status === 'waiting');
-    document.getElementById('pHome').innerHTML =
+    document.getElementById('pHome').innerHTML = '<div id="pGlance"></div>' +   // SPEC-098: Your child at a glance first
       `<div style="font-size:16px;font-weight:800;margin-bottom:6px">${esc((pRowOf('requests') || { name: 'Requests waiting' }).name)}</div>` +
       (!pSigned() ? '<div style="font-size:14px;margin-bottom:10px">Sign in under Account to see your child\'s requests here.</div>' : navigator.onLine === false ? '<div style="font-size:14px;margin-bottom:10px">Connect to the internet to see this.</div>'
         : wait.length ? wait.map(r => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:14px">${String(r.what).startsWith('name:') ? 'A typed name: <b>' + esc(r.label) + '</b>' : 'Buy ' + esc(r.label) + ' (' + r.gems + ' gems)'}</span>` +
@@ -19044,6 +19057,7 @@ helpEl.addEventListener('click', async e => {
       `<div style="font-size:16px;font-weight:800;margin:10px 0 4px">Today</div><div style="font-size:15px;margin-bottom:10px"><b>${earned}</b> gems earned, <b>${spent}</b> gems spent.</div>` +
       '<div style="font-size:16px;font-weight:800;margin:10px 0 6px">Used most</div><div id="pHomeCtl"></div>' +
       `<div style="font-size:16px;font-weight:800;margin:10px 0 4px">${esc((pRowOf('protected') || { name: 'Your account' }).name)}</div><div style="font-size:14px">${pSigned() ? 'Signed in with Google. The PIN keeps this area for grown-ups on this device.' : 'Not signed in. The PIN keeps this area for grown-ups on this device.'}</div>`;
+    renderPGlance();
     const home = (pList && pList.home) || ['together', 'trading', 'day_limit', 'power_ups'];
     const ctl = document.getElementById('pHomeCtl'), quick = [];
     for (const id of home) {
@@ -19054,13 +19068,32 @@ helpEl.addEventListener('click', async e => {
     ctl.innerHTML = quick.join('');
     for (const id of home) if (P_SET[id] && document.getElementById('pHq_' + id)) renderPSet('pHq_' + id, [id]);
   }
+  // ---- Your child at a glance in the game (SPEC-098) ----
+  // The same card as the parent portal's Home (www/glance.mjs, words from www/data/portal.json), for the game on this
+  // device, from this saved game: levels, quiz questions right, quiz badges and gems this week as Activity counts them.
+  // No plan line: nothing about plans in the child's game (SPEC-100 part K). Nothing new is kept or sent.
+  let pGlanceMod = null;
+  function renderPGlance() {
+    const el = document.getElementById('pGlance');
+    if (!el || !pList || !pList.glance) return;
+    if (!pGlanceMod) { import('/glance.mjs').then(m => { pGlanceMod = m; if (pScreen === 'home') renderPGlance(); }).catch(() => {}); return; }
+    const week = pGems('week');
+    const d = pGlanceMod.glanceNumbers({ levels: quizLevels, quiz: quizStats, profile, at: Date.now() }, { badges: quizBadges, week, at: Date.now() });
+    el.innerHTML = pGlanceMod.glanceHtml(pList.glance, d, { id: 'game', title: profile && profile.tag || '', when: '', links: false });
+  }
+  // ---- end of your child at a glance in the game ----
+  // Gems earned and spent for today, this week or this month: Activity and the glance card count them the same way
+  function pGems(period) {
+    const now = trustedNow(), day = torontoDay(now);
+    const inP = { day: e => torontoDay(e[0]) === day, week: e => now - e[0] < 7 * 864e5, month: e => torontoDay(e[0]).slice(0, 7) === day.slice(0, 7) }[period];
+    const list = gemLog.filter(e => inP(e) && !['start', 'earlier', 'admin_fix'].includes(String(e[2]).split(':')[0]));
+    return { earned: list.filter(e => e[1] > 0).reduce((a, e) => a + e[1], 0), spent: -list.filter(e => e[1] < 0).reduce((a, e) => a + e[1], 0) };
+  }
   // Activity: gems for today, this week and this month, and the newest lines of every gem (90 days)
   let pPeriod = 'day', pLines = 0;
   function renderPActivity() {
-    const now = trustedNow(), day = torontoDay(now);
-    const inP = { day: e => torontoDay(e[0]) === day, week: e => now - e[0] < 7 * 864e5, month: e => torontoDay(e[0]).slice(0, 7) === day.slice(0, 7) }[pPeriod];
-    const list = gemLog.filter(e => inP(e) && !['start', 'earlier', 'admin_fix'].includes(String(e[2]).split(':')[0]));
-    const earned = list.filter(e => e[1] > 0).reduce((a, e) => a + e[1], 0), spent = -list.filter(e => e[1] < 0).reduce((a, e) => a + e[1], 0);
+    const now = trustedNow();
+    const { earned, spent } = pGems(pPeriod);
     if (!pLines) pLines = PORTAL_NUM.lines;
     const lines = gemLog.filter(e => now - e[0] < 90 * 864e5).slice().reverse();
     document.getElementById('pActivity').innerHTML = `<div style="display:flex;gap:6px;margin-bottom:8px">${[['day', 'Today'], ['week', 'Week'], ['month', 'Month']].map(([k, l]) => `<button data-pper="${k}" aria-pressed="${k === pPeriod}" style="${pBtn}flex:1;border:2px solid var(--wb);background:${k === pPeriod ? '#3b6fd8' : '#fff6e6'};color:${k === pPeriod ? '#fff' : 'var(--wt)'}">${l}</button>`).join('')}</div>` +

@@ -126,7 +126,7 @@ test('0.6.181: the QR is one picture with an encoded address, whatever form the 
 });
 
 test('0.6.181: the Trust tick sits beside its words (not stretched by the page-wide input width)', () => {
-  assert.match(admin, /input\{[^}]*width:100%/, 'the page gives inputs the full width, so the tick must undo it');
+  assert.match(read('www/site.css'), /input,select,textarea\{width:100%/, 'the site look (SPEC-098) gives inputs the full width, so the tick must undo it');
   assert.match(block, /<label class="muted" style="display:flex;align-items:center;gap:8px;[^"]*"><input type="checkbox" id="s2trust" style="width:auto;min-height:0;margin:0;flex:none"/);
 });
 

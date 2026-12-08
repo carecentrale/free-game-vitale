@@ -5746,6 +5746,25 @@ test('SPEC-061: Settings, For grown-ups asks for a new PIN twice, then opens the
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 
+// ---- Your child at a glance in For grown-ups (SPEC-098) ----
+test('SPEC-098: For grown-ups Home starts with the at-a-glance card for this game, with the levels, quiz counts and gems, and no plan line', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.portal, null, { timeout: 60000 });
+    await page.evaluate(PARENT_OPEN_JS);
+    await page.waitForFunction(() => window.gameTest.portal.tiles().length === 5, null, { timeout: 10000 });
+    await page.evaluate(() => { window.gameTest.setQuizLevels({ band: 0, math: { use: 34, best: 36 }, words: { use: 28, best: 28 } }); document.querySelector('[data-ptile="home"]').click(); });
+    await page.waitForFunction(() => !!document.querySelector('#pGlance .glance'), null, { timeout: 15000 });
+    const r = await page.evaluate(() => { const g = document.querySelector('#pGlance .glance'); const home = document.getElementById('pHome');
+      return { text: g.textContent, first: home.firstElementChild.id, lines: [...g.querySelectorAll('[data-gline]')].map(e => e.dataset.gline), links: g.querySelectorAll('a,button').length }; });
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/game-glance.png' });
+    assert.equal(r.first, 'pGlance', 'the first thing on Home');
+    assert.deepEqual(r.lines, ['math', 'words', 'quiz_right', 'quiz_badges', 'gems_week']);
+    assert.match(r.text, /34 of 100 \(best 36\)/); assert.match(r.text, /28 of 100 \(best 28\)/);
+    assert.ok(!/Guardian|Family|plan|Support/i.test(r.text), 'no plan line in the child\'s game');
+    assert.equal(r.links, 0, 'no links out of For grown-ups');
+    assert.deepEqual(errors, []);
+  }));
+
 // ---- One parent portal in five parts (0.6.148, SPEC-067) ----
 test('SPEC-067: For grown-ups shows five tiles; each opens one short screen with Back; every old control is in one; it closes by itself after the idle minutes; the website\'s choices reach the game', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {

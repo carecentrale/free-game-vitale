@@ -40,13 +40,25 @@
       "section": "grownups",
       "title": "The parent portal",
       "path": "/help/parent-portal/",
-      "changed": "3 December 2026",
+      "changed": "8 December 2026",
       "text": [
-        "The parent portal is where you set your child's limits, answer their requests and see what they did. It has five parts: Home, Activity, Limits and safety, Learning and Account.",
+        "The parent portal is where you set your child's limits, answer their requests and see what they did. It has five parts: Home, Activity, Limits and safety, Learning and Account. On the website a sixth part, Support, shows your family's plan when a plan is offered.",
         "- In the game: Settings, For grown-ups, then type your grown-up PIN. The five parts show as tiles.",
         "- On any phone or computer: dreneric.com/parents. A parent account is free and optional; signing in takes two steps (Google or an emailed code, then your authenticator app or a second emailed code).",
         "- Signed in, a change in the game reaches the website the next time the game is online, and the other way round. Account lists every change with Undo, kept 90 days.",
         "Making things less safe on the website (a safety control off, a limit raised) asks for your second step again. Making things safer never asks."
+      ]
+    },
+    {
+      "id": "child-at-a-glance",
+      "section": "grownups",
+      "title": "Your child at a glance",
+      "path": "/help/child-at-a-glance/",
+      "changed": "8 December 2026",
+      "text": [
+        "Where do I see how my child is doing? On Home in the parent portal, one card for each game: maths and words levels, quiz questions right, quiz badges, and gems earned and spent this week. Learning has the full report.",
+        "Why is the learning card empty? It comes from the game's cloud save. Turn on cloud save in Account, then open the game once.",
+            "Why does the card show an older date? It shows the game's last cloud save. Open the game to bring it up to date."
       ]
     },
     {

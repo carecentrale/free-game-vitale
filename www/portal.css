@@ -1,0 +1,82 @@
+/* The parent portal's own pieces (SPEC-098). Everything else comes from site.css (SPEC-012): its colours, cards,
+   round buttons and type, light and dark following the device. Only what site.css lacks is here: the portal's top bar
+   line, round tabs on a computer and a six-button bar on a phone, On/Off switches, the at-a-glance card and the tour's
+   card. Same colours as site.css. Keep under 8 KB (scripts/tests/portal-look.test.mjs checks it). */
+.portal{--accent:var(--sky);--bad:#b3261e}
+@media (prefers-color-scheme:dark){.portal{--bad:#ffb4ab}}
+.portal .pwrap{max-width:1120px;margin:0 auto;padding:18px 16px 56px}
+.portal .card{margin:0 0 14px}
+.portal section.part{background:none;border:0;border-radius:0;padding:0;margin:0}
+.portal .row{margin:0;gap:8px}
+.portal h1{font-size:clamp(24px,4vw,32px);margin:0 0 4px}
+.portal h2{font-size:22px;margin:0 0 8px}
+.portal .sub{color:var(--muted);margin:0 0 14px}
+.portal button{min-height:44px;padding:0 18px;border-radius:999px;border:2px solid transparent;background:var(--sky);color:var(--card);font-weight:700;cursor:pointer}
+.portal button.secondary{background:transparent;color:var(--sky);border-color:var(--sky)}
+.portal button.danger{background:var(--bad);color:var(--card)}
+.portal button:disabled{opacity:.55;cursor:default}
+.portal input{min-height:44px;padding:8px 12px}
+.portal select{width:auto;min-height:44px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--bg)}
+.portal table{font-size:.85em}
+.portal .err{color:var(--bad);font-size:.9em}
+.portal .stat b{display:block;font-size:1.5em}
+.portal .stat span{color:var(--muted);font-size:.85em}
+.portal .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.portal .prow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.portal .prow:last-child{border-bottom:0}
+.portal .bars i{background:var(--sky)}
+.ptop .who{font-size:.9em;color:var(--muted)}
+.ptop .tname{color:var(--gem);font-weight:700}
+@media (max-width:760px){.ptop .long{display:none}.portal .topbar .in{flex-wrap:nowrap}.portal .topbar .btn-play{order:0}}
+@media (max-width:360px){.portal .ptop .brand span{display:inline}}
+
+/* Tabs: round tabs in a row on a computer */
+.ptabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.portal .ptabs button{background:var(--card);color:var(--sky);border-color:var(--line)}
+.portal .ptabs button[aria-current="true"]{background:var(--sky);color:var(--card);border-color:var(--sky)}
+.ptabs .pic,.ptabs .short{display:none}
+.pcount{display:inline-block;min-width:22px;border-radius:999px;background:#b3261e;color:#fff;font-size:13px;line-height:20px;padding:0 6px;margin-left:4px}
+/* a bottom bar of six equal buttons on a phone, each a picture and a short label (at least 56 points wide at 360) */
+@media (max-width:700px){
+  .ptabs{position:fixed;left:0;right:0;bottom:0;z-index:30;margin:0;padding:4px 2px calc(4px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);flex-wrap:nowrap;gap:0}
+  .portal .ptabs button{flex:1 1 0;min-width:0;min-height:58px;padding:2px 0;border:0;border-radius:12px;background:transparent;color:var(--ink);font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}
+  .portal .ptabs button[aria-current="true"]{background:var(--sky-soft);color:var(--sky)}
+  .ptabs .pic{display:block;font-size:20px;line-height:1.1}
+  .ptabs .full{display:none}
+  .ptabs .short{display:inline}
+  .ptabs .pcount{position:absolute;top:2px;right:4px;margin:0;font-size:11px;line-height:16px;min-width:18px}
+  body.portal{padding-bottom:86px}
+  .portal .prow{flex-wrap:wrap}
+}
+@media (max-width:359px){.portal .ptabs button{font-size:11px}}
+
+/* On/Off switches: green for on, grey for off, with the words beside them */
+.portal button.sw{display:inline-flex;align-items:center;gap:10px;background:none;border:0;color:var(--ink);padding:0 4px;min-height:44px;font-weight:600}
+.sw i{flex:none;width:50px;height:30px;border-radius:999px;background:#6b7587;position:relative}
+.sw i::after{content:"";position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked="true"] i{background:var(--grass)}
+.sw[aria-checked="true"] i::after{left:24px}
+.sw + select[data-ps]{display:none!important}
+.portal label > button.sw{display:flex;margin-top:4px}
+
+/* Your child at a glance (SPEC-098), also SPEC-084's Example card */
+.glance{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;margin:0 0 14px}
+.glance .ghead{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:1.1em}
+.glance p{margin:6px 0}
+.gbar{margin:10px 0}
+.gbar .gname{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.gbar .gname span:last-child{color:var(--muted)}
+.gtrack{height:12px;margin-top:4px;background:var(--sky-soft);border-radius:999px;overflow:hidden}
+.gtrack i{display:block;height:100%;background:var(--sky);border-radius:999px}
+.gtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 6px}
+.gtile{background:var(--sky-soft);border-radius:12px;padding:10px 12px;line-height:1.35}
+.gtile b{font-size:1.25em}
+.glinks{display:flex;flex-wrap:wrap;gap:4px 18px}
+.glinks a{display:inline-flex;align-items:center;min-height:44px}
+@media (max-width:600px){.gtiles{grid-template-columns:1fr}}
+
+/* The portal tour's card (SPEC-100 part H) */
+.tourdim{position:fixed;inset:0;background:rgba(10,16,28,.55);z-index:40}
+.tourlit{position:relative;z-index:41;box-shadow:0 0 0 4px var(--sun);border-radius:12px}
+.tourcard{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));z-index:42;background:var(--card);border:2px solid var(--sun);border-radius:var(--radius);padding:16px 18px}
+.tourcard .row{justify-content:space-between;margin-top:10px}
