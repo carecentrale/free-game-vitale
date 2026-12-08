@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.204 (3D)</title>
+<title>Adventurers of Drenerics v0.6.205 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5463,7 +5463,7 @@ const monClimbTime = (power, up) => up <= 1.05 ? 0.25 : power >= 3 ? CLIMB.monFa
 // nothing, send nothing, read no clock and use no chance: scripts/tests/catapult.test.mjs runs them on a real world.
 // The owner's numbers: the "Catapult range" card (owner only), part 'catapult' of the Market settings (applyMarket).
 const CAT = { on: 1, g: 9.8, vmax: 26, speed: [1.1, 1, 1, 0.85], stage: [10, 25], dist: [[12, 25], [20, 40], [30, 60]], hitR: 2.5, hutHits: [3, 2, 1, 1],
-  rebuild: 30, burn: 1, burnS: 4, tipAfter: 2, resEvery: 12, quest: [3, 6], badges: [10, 25, 50, 100], per: [1, 2], boots: 1, bootsFade: 1 };
+  hutMove: [30, 38, 45], rebuild: 30, burn: 1, burnS: 4, tipAfter: 2, resEvery: 12, quest: [3, 6], badges: [10, 25, 50, 100], per: [1, 2], boots: 1, bootsFade: 1 };
 const CAT_WHAT = ['pumpkin', 'rock', 'fireball', 'cannonball'];
 const CAT_REACH = 3;        // a hero this close to a free catapult (blocks) can step up to it
 const CAT_TURN = 30;        // the most a catapult turns left or right of its field (degrees)
@@ -5482,6 +5482,7 @@ function setCatSettings(v) {
   CAT.dist = [pair(v.cat_dist_1_lo, v.cat_dist_1_hi, [12, 25]), pair(v.cat_dist_2_lo, v.cat_dist_2_hi, [20, 40]), pair(v.cat_dist_3_lo, v.cat_dist_3_hi, [30, 60])];
   CAT.hitR = n(v.cat_hit_r, 2.5);
   CAT.hutHits = [n(v.cat_hut_pumpkin, 3), n(v.cat_hut_rock, 2), n(v.cat_hut_fireball, 1), n(v.cat_hut_cannonball, 1)];
+  CAT.hutMove = [n(v.cat_hut_move_1, 30), n(v.cat_hut_move_2, 38), n(v.cat_hut_move_3, 45)];   // 0.6.205: how far a rebuilt hut moves, by the child's stage
   CAT.rebuild = n(v.cat_hut_rebuild, 30); CAT.burn = n(v.cat_tree_burn, 1); CAT.burnS = n(v.cat_burn_s, 4); CAT.tipAfter = n(v.cat_tip_after, 2); CAT.resEvery = n(v.cat_res_every, 12);
   CAT.quest = Number.isFinite(v.cat_quest_lo) && Number.isFinite(v.cat_quest_hi) && v.cat_quest_lo <= v.cat_quest_hi ? [v.cat_quest_lo, v.cat_quest_hi] : [3, 6];
   const b = [v.cat_badge_1, v.cat_badge_2, v.cat_badge_3, v.cat_badge_4]; CAT.badges = up(b) ? b : [10, 25, 50, 100];
@@ -5638,13 +5639,14 @@ const CAT_HUT_EVERY = 10 * 60 * 1000, CAT_HUT_MOVE = 30;   // 30 m since 0.6.204
 // level, at most CAT_HUT_RISE blocks above or below the ring. Placing a range still checks spot 0 without it, so no range moves.
 const CAT_HUT_RISE = 4;
 const catHutK0 = ms => Math.max(0, Math.floor(ms / CAT_HUT_EVERY) % 100000);
-function catHutNext(R, k, from) {   // the first of the next 40 numbers far enough away; else the farthest of them (0.6.203)
+// move: how far (0.6.205: the owner's number for the child's stage, CAT.hutMove; CAT_HUT_MOVE when not given)
+function catHutNext(R, k, from, move = CAT_HUT_MOVE) {   // the first of the next 40 numbers far enough away; else the farthest of them (0.6.204)
   let best = null, bestD = -1;
   for (let n = k + 1; n <= k + 40; n++) {
     const s = catHutSpot(R, n, true);
     if (!s) continue;
     const d = from ? Math.hypot(s.x - from.x, s.z - from.z) : Infinity;
-    if (d >= CAT_HUT_MOVE) return s;
+    if (d >= move) return s;
     if (d > bestD) { best = s; bestD = d; }
   }
   return best;
@@ -7507,6 +7509,8 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.205', title: 'The hut moves farther as you get better', items: [
+    'The better you get at the catapult, the farther the practice hut moves when it is rebuilt: about 30 metres for a Learner, 38 at Steady and 45 at Sure Shot.'] },
   { v: '0.6.204', title: 'The practice hut moves farther', items: [
     'A knocked-down practice hut is now rebuilt about 30 metres or more from where it stood, always on the range\'s own level ground, never up a hill.',
     'At a catapult, scroll the mouse wheel or pinch with two fingers to zoom out and see the whole field.'] },
@@ -17223,7 +17227,7 @@ function catHutTick(L, dt) {
     return;
   }
   if (!H0.next) {   // the next spot, and a resident who carries the planks there
-    H0.next = catHutNext(L.R, H0.k, H0.spot) || H0.spot;   // 0.6.202: at least CAT_HUT_MOVE m from the old spot
+    H0.next = catHutNext(L.R, H0.k, H0.spot, CAT.hutMove[catStage(catHero.hits)] || CAT_HUT_MOVE) || H0.spot;   // 0.6.205: farther as the child's stage grows (the owner's numbers); with friends the leader's hut wins   // 0.6.202: at least CAT_HUT_MOVE m from the old spot
     H0.spot = H0.next; catPlaceHut(L);
     for (const pc of H0.pieces) { pc.m.position.copy(pc.p); pc.m.rotation.copy(pc.r); pc.m.visible = false; }
     const b = L.people[1]; if (b) { b.carry = true; catBubble(L, b.p, CAT_TEXT.newSpot); }
@@ -17711,7 +17715,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.204';
+const VERSION = '0.6.205';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18196,7 +18200,7 @@ const MARKET_SETTINGS = [
   ['dj_on', 'jump', 1, 0, 1], ['dj_height', 'jump', 2.5, 1.3, 4, true], ['dj_air_jumps', 'jump', 1, 0, 3], ['ledge_reach', 'jump', 2, 1, 3, true], ['ledge_time', 'jump', 0.5, 0.2, 2, true],
   ['mon_climb_on', 'jump', 1, 0, 1], ['mon_climb_fast', 'jump', 0.5, 0.2, 3, true], ['mon_climb_slow', 'jump', 1, 0.2, 5, true], ['mon_detour', 'jump', 6, 0, 12], ['mon_giveup', 'jump', 10, 3, 60], ['dj_tip', 'jump', 1, 0, 1],
   // 0.6.195 (SPEC-103): the Catapult range card (owner only). Not economy numbers: no marker on the economy chart
-  ['cat_on', 'catapult', 1, 0, 1], ['cat_gravity', 'catapult', 9.8, 3, 20, true], ['cat_vmax', 'catapult', 26, 10, 40, true], ['cat_speed_pumpkin', 'catapult', 1.1, 0.5, 1.5, true], ['cat_speed_rock', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_fireball', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_cannonball', 'catapult', 0.85, 0.5, 1.5, true], ['cat_stage_2', 'catapult', 10, 1, 500], ['cat_stage_3', 'catapult', 25, 2, 1000], ['cat_dist_1_lo', 'catapult', 12, 3, 100], ['cat_dist_1_hi', 'catapult', 25, 4, 100], ['cat_dist_2_lo', 'catapult', 20, 3, 100], ['cat_dist_2_hi', 'catapult', 40, 4, 100], ['cat_dist_3_lo', 'catapult', 30, 3, 100], ['cat_dist_3_hi', 'catapult', 60, 4, 100], ['cat_hit_r', 'catapult', 2.5, 1, 6, true], ['cat_hut_pumpkin', 'catapult', 3, 1, 10], ['cat_hut_rock', 'catapult', 2, 1, 10], ['cat_hut_fireball', 'catapult', 1, 1, 10], ['cat_hut_cannonball', 'catapult', 1, 1, 10], ['cat_hut_rebuild', 'catapult', 30, 5, 300], ['cat_tree_burn', 'catapult', 1, 0, 1], ['cat_burn_s', 'catapult', 4, 1, 20, true], ['cat_tip_after', 'catapult', 2, 1, 10], ['cat_res_every', 'catapult', 12, 3, 120], ['cat_quest_lo', 'catapult', 3, 1, 20], ['cat_quest_hi', 'catapult', 6, 1, 20], ['cat_badge_1', 'catapult', 10, 1, 1000], ['cat_badge_2', 'catapult', 25, 1, 1000], ['cat_badge_3', 'catapult', 50, 1, 5000], ['cat_badge_4', 'catapult', 100, 1, 10000], ['cat_per_castle', 'catapult', 1, 1, 2], ['cat_per_great', 'catapult', 2, 1, 3], ['cat_boots_on', 'catapult', 1, 0, 1], ['cat_boots_fade', 'catapult', 1, 0.3, 3, true],
+  ['cat_on', 'catapult', 1, 0, 1], ['cat_gravity', 'catapult', 9.8, 3, 20, true], ['cat_vmax', 'catapult', 26, 10, 40, true], ['cat_speed_pumpkin', 'catapult', 1.1, 0.5, 1.5, true], ['cat_speed_rock', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_fireball', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_cannonball', 'catapult', 0.85, 0.5, 1.5, true], ['cat_stage_2', 'catapult', 10, 1, 500], ['cat_stage_3', 'catapult', 25, 2, 1000], ['cat_dist_1_lo', 'catapult', 12, 3, 100], ['cat_dist_1_hi', 'catapult', 25, 4, 100], ['cat_dist_2_lo', 'catapult', 20, 3, 100], ['cat_dist_2_hi', 'catapult', 40, 4, 100], ['cat_dist_3_lo', 'catapult', 30, 3, 100], ['cat_dist_3_hi', 'catapult', 60, 4, 100], ['cat_hit_r', 'catapult', 2.5, 1, 6, true], ['cat_hut_pumpkin', 'catapult', 3, 1, 10], ['cat_hut_rock', 'catapult', 2, 1, 10], ['cat_hut_fireball', 'catapult', 1, 1, 10], ['cat_hut_cannonball', 'catapult', 1, 1, 10], ['cat_hut_move_1', 'catapult', 30, 5, 60], ['cat_hut_move_2', 'catapult', 38, 5, 60], ['cat_hut_move_3', 'catapult', 45, 5, 60], ['cat_hut_rebuild', 'catapult', 30, 5, 300], ['cat_tree_burn', 'catapult', 1, 0, 1], ['cat_burn_s', 'catapult', 4, 1, 20, true], ['cat_tip_after', 'catapult', 2, 1, 10], ['cat_res_every', 'catapult', 12, 3, 120], ['cat_quest_lo', 'catapult', 3, 1, 20], ['cat_quest_hi', 'catapult', 6, 1, 20], ['cat_badge_1', 'catapult', 10, 1, 1000], ['cat_badge_2', 'catapult', 25, 1, 1000], ['cat_badge_3', 'catapult', 50, 1, 5000], ['cat_badge_4', 'catapult', 100, 1, 10000], ['cat_per_castle', 'catapult', 1, 1, 2], ['cat_per_great', 'catapult', 2, 1, 3], ['cat_boots_on', 'catapult', 1, 0, 1], ['cat_boots_fade', 'catapult', 1, 0.3, 3, true],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)

@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.205: The hut's move grows with the child's stage, set by the owner
+- **Why**: Nick, 8 Dec 2026: "maybe configurable" and "and dynamic depending on the childs lvl"; his yes on the card "Build it now".
+- **What**: three new owner numbers on the Catapult range card (part `catapult`, `market_settings`): `cat_hut_move_1` (Learner, 30 m), `cat_hut_move_2` (Steady, 38 m), `cat_hut_move_3` (Sure Shot, 45 m), each 5 to 60. A rebuilt hut moves at least that far for the child's stage (`CAT.hutMove[catStage(hits)]`).
+- **Built differently**: (1) The card proposed 30, 40 and 50 m; the hut's field (20 to 55 m out, 50 degrees wide) leaves about 45 m at most between two spots, so Sure Shot starts at 45 and Steady at 38. Above what the field allows, the farthest spot is taken. (2) With friends, the hut is shared: each device moves it by its own child's stage, and the leading device's hut (`cath`) wins, as before.
+- **Database**: none. The Market settings table takes new keys as they are saved; until the owner saves them the game uses the starting numbers.
+- **Records**: none new.
+- **Tests**: `catapult.test.mjs`: the starting and the owner's numbers, a bigger number moves the hut farther on a real range, the three rows the same in the game and on the card, the rebuild uses the child's stage.
+- **Checked**: syntax, the fast tests. **Not checked**: Nick has not played it; the card's three rows not looked at on the owner page.
+
 ## 0.6.204: The practice hut moves at least 30 m, stays on the range's level, and the catapult view zooms out
 - **Why**: Nick, 8 Dec 2026, on 0.6.202: "10m is not alot try 30+ m"; then a picture of the hut rebuilt at the top of a hill: "Now I can no longer see the target"; and "maybe have scroll or zoom out function from aerial view?".
 - **Fix**: (1) A rebuild takes the next spot at least 30 m from the old one (`CAT_HUT_MOVE` 30), trying up to 40 spots, else the farthest. (2) Every hut spot in the game is on the range's own level: at most 4 blocks above or below the ring (`CAT_HUT_RISE`); a range with no such spot keeps its first spot. Placing a range still checks its first spot the old way, so no range moves. Friends place the hut by the same rule. (3) At a catapult the mouse wheel or a two-finger pinch zooms the range view out, up to 3 times as far and high (`catZoom`), without changing the walking camera's zoom. The panel's bottom line says "Zoom: pinch or scroll".

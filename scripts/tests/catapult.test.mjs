@@ -176,7 +176,7 @@ test('the turn stays within 30 degrees either way', () => {
 test('the owner\'s Catapult range card: every number, the same in the game and the admin page; a wrong one is not used', () => {
   const keys = [...game.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
   const akeys = [...admin.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
-  assert.equal(keys.length, 35); assert.deepEqual(akeys, keys);
+  assert.equal(keys.length, 38); assert.deepEqual(akeys, keys);   // 38 since 0.6.205 (the hut's move by stage)
   assert.match(admin, /\['catapult', 'Catapult range \(owner only\)', \[\]\]/);
   assert.match(admin, /const CHART_NO_MARK = new Set\(\['jump', 'catapult'\]\)/);
   for (const k of keys) assert.match(rules, new RegExp('v\\.' + k + '\\b'), k + ' is read by setCatSettings');
@@ -252,4 +252,21 @@ test('0.6.202: the practice hut starts at a spot from the shared clock and every
   assert.equal(W.CAT_HUT_RISE, 4);
   assert.match(game, /if \(!R\.ring \|\| !catHutSpot\(R, 0\)\) continue;/, 'placing a range keeps its old check, so no range moves');
   assert.match(world, /H0\.spot = catHutSpot\(L\.R, p\.k, true\)/, 'friends place the hut by the same level rule');
+});
+
+// 0.6.205 (Nick's yes of 8 Dec 2026: "Build it now"): how far a rebuilt hut moves is the owner's number for the child's stage
+// (Catapult range card: cat_hut_move_1 to _3, Learner 30, Steady 38, Sure Shot 45 metres)
+test('0.6.205: the hut moves farther as the child\'s stage grows, by the owner\'s numbers', () => {
+  defaults();
+  assert.deepEqual([...W.CAT.hutMove], [30, 38, 45], 'starting numbers');
+  W.setCatSettings({ cat_hut_move_1: 20, cat_hut_move_2: 35, cat_hut_move_3: 50 });
+  assert.deepEqual([...W.CAT.hutMove], [20, 35, 50], 'the owner\'s numbers');
+  defaults();
+  W.initWorld(4242, 2);
+  const R = W.castleNetwork().nodes.filter(c => c.kind !== 'tower').map(c => W.catRange(c)).find(R => R && W.catHutNext(R, 0, null));
+  let s = W.catHutNext(R, 0, null), sum = [0, 0];
+  for (let j = 0; j < 12; j++) { for (const [i, m] of [[0, 15], [1, 40]]) { const n = W.catHutNext(R, s.k, s, m); sum[i] += Math.hypot(n.x - s.x, n.z - s.z); } s = W.catHutNext(R, s.k, s); }
+  assert.ok(sum[1] > sum[0], 'a bigger number moves it farther: ' + sum.map(x => x.toFixed(0)));
+  for (const k of ['cat_hut_move_1', 'cat_hut_move_2', 'cat_hut_move_3']) { assert.match(game, new RegExp(`\\['${k}', 'catapult'`), k + ' in the game'); assert.match(admin, new RegExp(`\\['${k}', 'catapult'`), k + ' on the Catapult range card'); }
+  assert.match(world, /catHutNext\(L\.R, H0\.k, H0\.spot, CAT\.hutMove\[catStage\(catHero\.hits\)\]/, 'the rebuild uses the child\'s stage');
 });
