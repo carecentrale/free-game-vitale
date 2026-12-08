@@ -6870,3 +6870,21 @@ test('SPEC-094 Winter Lights: nothing on 17 December; on 18 December the button,
     assert.equal(after.world, before.world, 'the world\'s saved blocks are the same as before the festival');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { saves: [readyGame()] }));
+test('0.6.192: capes, hats, the leaf hat and the Winter scarf are worn by the 3D hero; a worn hat hides the outfit\'s helmet and a worn cape its cape, and taking them off shows them again', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => window.gameTest.look3.ready(), null, { timeout: 60000 });
+    const wear = (cape, hat) => page.evaluate(([cape, hat]) => { const G = window.gameTest; G.looks.load({ me: G.looks.state().me, owned: [cape, hat].filter(x => x && !/scarf|leaf/.test(x)), earned: [['cape_scarf_2026', 'winter'], ['hat_leaf', 'trees']] }); G.looks.set('cape', cape); G.looks.set('hat', hat); return { acc: G.look3.acc().sort(), shown: G.look3.shown() }; }, [cape, hat]);
+    await page.evaluate(() => window.gameTest.look3.cls('warrior'));
+    await page.waitForFunction(() => window.gameTest.look3.ready() && window.gameTest.look3.shown().includes('Helmet'), null, { timeout: 60000 });
+    const on = await wear('cape_plain_0', 'hat_plain_0');
+    assert.deepEqual(on.acc, ['h3acc_cape@chest', 'h3acc_hat@head']);
+    assert.ok(!on.shown.includes('Helmet') && !on.shown.includes('Cape'), 'the outfit\'s helmet and cape give way: ' + on.shown);
+    const off = await wear('', '');
+    assert.deepEqual(off.acc, []);
+    assert.ok(off.shown.includes('Helmet') && off.shown.includes('Cape'), 'taken off: the outfit\'s own show again');
+    const scarf = await wear('cape_scarf_2026', 'hat_leaf');
+    assert.deepEqual(scarf.acc, ['h3acc_hat@head', 'h3acc_scarf@chest']);
+    assert.ok(scarf.shown.includes('Cape'), 'a scarf keeps the outfit\'s cape');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { saves: [readyGame()] }));

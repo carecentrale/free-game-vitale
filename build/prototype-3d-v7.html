@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.191 (3D)</title>
+<title>Adventurers of Drenerics v0.6.192 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7156,6 +7156,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.192', title: 'Your looks on your 3D hero', items: [
+    'Capes, hats, the leaf hat, sky goggles, the brass backpack and the Winter scarf now show on your 3D hero, not only in My looks.',
+    'A hat you wear goes on in place of your outfit\'s hat or helmet, and a cape in place of its cape. Take them off and your outfit\'s own come back.'] },
   { v: '0.6.191', title: 'The last five puzzle rooms', items: [
     'Block climb: push the wooden blocks onto the marks to build a stair up to the ledge.',
     'Falling bridge: the glowing blocks show a pattern. Keep to it, or the block drops and you start the bridge again.',
@@ -16575,7 +16578,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.191';
+const VERSION = '0.6.192';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19183,6 +19186,7 @@ function dressAcc(root, look) {
     head.add(g); acc.push(g);
   }
   root.userData.acc = acc;
+  root.userData.accLook = look; hero3Dress(root);   // the same looks on the 3D hero (0.6.192)
 }
 // The leaf hat: a woven straw hat with a band of leaves, and on top the leaf of the tree badge level (drawn in code)
 function leafHatParts(g, mk, lv) {
@@ -23866,7 +23870,7 @@ function hero3Moves() {
 const hero3Of_ = new WeakMap();   // group -> { key, want, root, mixer, acts, now, onceT, items, ready, on }
 function hero3Want(group, l, arms = false) {
   let st = hero3Of_.get(group);
-  if (!st) { st = { key: '', want: '', on: false, retry: 0 }; hero3Of_.set(group, st); }
+  if (!st) { st = { key: '', want: '', on: false, retry: 0, arms }; hero3Of_.set(group, st); }
   const key = hero3Key(l);
   if (st.want === key || performance.now() < st.retry) return st;
   st.want = key;
@@ -23887,11 +23891,48 @@ function hero3Want(group, l, arms = false) {
     }
     Object.assign(st, { key, root: b.root, bones: b.bones, items: b.items, mixer, acts, now: '', onceT: 0, ready: true });
     group.add(b.root);
+    hero3Dress(group);   // capes, hats and scarves on the 3D hero (0.6.192)
     hero3Set(st, 'idle');
     hero3Show(group, st.on);
   }).catch(e => { if (st.want === key) { st.want = ''; st.retry = performance.now() + 30000; hero3Show(group, st.on); } if (!st.told) { st.told = true; logError(e, '3D hero'); } });   // the box hero comes back; tried again in 30 seconds
   return st;
 }
+// ---- Looks on 3D heroes (0.6.192, Nick's request of 8 Dec 2026) ----
+// Tailor capes and hats, earned looks (the Greenbrim, the Winter scarf) and Ottie's goggles and backpack are worn by the 3D
+// hero too: the same pieces dressAcc makes for the box hero, put on the 3D hero's bones (hat on the head, cape, scarf and
+// backpack on the chest) and sized to it. A worn hat hides the outfit's own hat, helmet and mask; a worn cape or backpack
+// hides the outfit's own cape and quiver; taking the look off shows them again. Not on the first-person arms.
+const H3_ACC = { hat: ['head', 0, 1.02, 0, 2.0], cape: ['chest', 0, 0.34, -0.42, 1.5], scarf: ['chest', 0, 0.3, 0, 1.6], backpack: ['chest', 0, 0.78, -0.5, 1.4] };
+const H3_HIDE = { hat: ['Hat', 'Helmet', 'HelmetVisor', 'Mask'], cape: ['Cape', 'Quiver'], backpack: ['Cape', 'Quiver'], scarf: [] };
+function hero3Dress(group) {
+  for (const o of group.userData.acc3 || []) o.parent && o.parent.remove(o);
+  group.userData.acc3 = [];
+  const st = hero3Of_.get(group);
+  if (!st || !st.ready || st.arms || !st.bones || !st.root) return;
+  const look = group.userData.accLook || {}, tmp = new THREE.Group(), head = new THREE.Group();
+  head.name = 'head'; tmp.add(head);
+  dressAcc(tmp, look);   // the box hero's pieces, made once more for the 3D hero
+  const hide = new Set(), put = (g, kind) => {
+    const [bone, x, y, z, k] = H3_ACC[kind], b = st.bones[bone];
+    if (!b) return;
+    g.parent && g.parent.remove(g);
+    g.position.set(x, y, z); g.scale.setScalar(k); g.name = 'h3acc_' + kind;
+    b.add(g); group.userData.acc3.push(g);
+    for (const part of H3_HIDE[kind]) hide.add(part);
+  };
+  const cape = TAILOR_ITEMS[look.cape];
+  for (const g of tmp.userData.acc || []) {
+    if (g.parent === head) put(g, 'hat');
+    else if (cape) put(g, cape.x === 'scarf' ? 'scarf' : cape.x === 'backpack' ? 'backpack' : 'cape');
+  }
+  st.root.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.userData.h3v === undefined) o.userData.h3v = o.visible;   // as the outfit shows it
+    const part = o.name.split('_').slice(1).join('_');
+    if (['Hat', 'Helmet', 'HelmetVisor', 'Mask', 'Cape', 'Quiver'].includes(part)) o.visible = o.userData.h3v && !hide.has(part);
+  });
+}
+// ---- end of looks on 3D heroes ----
 // 3D on (box parts hidden) or off (the box hero, for far heroes). While the 3D hero is still loading nothing is drawn, so the
 // old box hero never flashes up first (0.6.179, Nick's report of 6 Dec 2026); the box comes back only if loading failed.
 function hero3Show(group, on) {
@@ -23899,7 +23940,7 @@ function hero3Show(group, on) {
   if (st) st.on = on;
   const shown = !!(on && st && st.ready), loading = !!(on && st && !st.ready && st.want);
   for (const c of group.children) if (c.userData.box) c.visible = !shown && !loading;
-  for (const a of group.userData.acc || []) a.visible = !shown && !loading;   // Tailor capes and hats are for the box hero (Market looks on 3D heroes: a later spec)
+  for (const a of group.userData.acc || []) a.visible = !shown && !loading;   // the box hero's copies; the 3D hero wears its own (hero3Dress, 0.6.192)
   if (st && st.root) st.root.visible = shown;
 }
 const hero3Ready = group => { const st = hero3Of_.get(group); return !!(st && st.ready && st.on) ? st : null; };
@@ -25275,6 +25316,9 @@ window.gameTest = {
     sets: () => BADGE_SETS.map(st => ({ id: st.id, level: badgeLevel(st), open: !!st.open(), levels: st.counter ? null : st.levels().slice() })), ledger: () => gemLog.slice(-12).map(gemWords), keys: () => gemKeys.filter(k => k.startsWith('badge:')),
     ladder: () => BADGE_LADDER.slice(), star: (id, i) => badgeStarLine(badgeSetOf(id), i), view: () => powersView, setParent: c => { parentCfg = c; } },
   // Earned looks and the bag's tabs (0.6.133, SPEC-066)
+  // Looks on 3D heroes (0.6.192): what the 3D hero wears, which outfit parts show; cls() changes the outfit for a test
+  look3: { acc: () => (avatar.userData.acc3 || []).map(g => g.name + '@' + (g.parent ? g.parent.name : '')), shown: () => { const st = hero3Of_.get(avatar), out = []; if (st && st.root) st.root.traverse(o => { if (o.isMesh && o.visible) out.push(o.name.split('_').slice(1).join('_')); }); return out; },
+    ready: () => !!hero3Ready(avatar), cls: c => { profile.cls = c; }, face: (back) => { avatar.rotation.y = camYaw + (back ? Math.PI : 0); }, items: () => Object.keys(TAILOR_ITEMS).filter(id => ['cape', 'hat'].includes(TAILOR_ITEMS[id].kind)) },
   // Winter Lights (0.6.189, SPEC-094): at(ms) sets the festival's clock for a test (null: the trusted clock again)
   winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),
     dayOf: d => wlDayOf(d), spot: (year, n, ax, az) => wlSpot(wlWorld(), year, n, ax, az), lamp: () => wlLamp && { ...wlLamp }, drawn: () => wlObj && { x: wlObj.x, y: wlObj.y, z: wlObj.z },

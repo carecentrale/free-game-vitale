@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.192: Capes, hats and earned looks on the 3D heroes (Nick's request of 8 Dec 2026)
+- **Why**: Nick asked why the Winter scarf and the hats only showed in My looks. Since the 3D heroes (0.6.161, SPEC-078) the Tailor's capes and hats, the Greenbrim, Ottie's goggles and backpack were drawn only on the old box hero and hidden on the 3D hero, waiting for "a later spec" that was never written. Nick: "yes fix it".
+- **What**: the 3D hero now wears them. The same pieces the box hero wears (`dressAcc`) are made again and put on the 3D hero's bones (`hero3Dress`): hats on the head, capes, the Winter scarf and the brass backpack on the chest, sized to the 3D body, so they move with the hero. A worn hat hides the outfit's own hat, helmet or mask; a worn cape or backpack hides the outfit's own cape and quiver; a scarf hides nothing. Taking the look off shows the outfit's own part again. Friends' heroes wear theirs too. Not on the first-person arms.
+- **Records**: none new. No change to what is collected.
+- **Website**: the guide's Tailor part says looks show on the hero; the What is new line.
+- **Tests**: new `looks-3d.test.mjs`; browser test "0.6.192" (a warrior with a cape and a hat: the pieces on the chest and head bones, helmet and cape hidden; taken off, they come back; the scarf and leaf hat).
+- **Checked**: syntax, fast tests, the browser tests for looks, 3D heroes and Winter Lights, pictures of the warrior, wizard, ranger and rogue outfits from the front and back. **Not checked**: played by Nick; the Android app; dyed capes and hats on every outfit; every hat on every face.
+
 ## 0.6.191: The last five puzzle room kinds (SPEC-087's catalogue, part 3 of 3)
 - **What**: the catalogue is complete (42 kinds). Solo: Block climb (no. 17) and Falling bridge (24). Team: Hold the gate (39), Split clue (41) and Twin rune boards (42). Each is solved by the game before it is shown and has its switch and weight in the Puzzle rooms card (`pz_<kind>_on`, `pz_<kind>_w`; no database change).
 - **Block climb**: the statue room's push engine (walk into a block to push it; Undo, Reset room and the floor hint work as for statues) with a ledge 3 high along the far side and one-high wooden blocks; pushing the blocks onto the marks at the ledge's foot builds the stair (a block, then a double jump, reaches the top). The room opens when the stair is built. Standing on a block pushes nothing.
