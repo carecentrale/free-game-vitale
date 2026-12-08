@@ -19,6 +19,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A goal with no height of its own stands on the floor where the child walks there (a castle's `floorY`), never on the tallest block at its spot, which is often a roof (0.6.178), and never at the child's own height (0.6.166).
 - "In front of the camera" is the goal's direction from the camera, not whether the camera draws that far; far goals are projected in the same direction (0.6.168).
 - An arrow on screen floats above its goal and points down at it; off screen it sits at the nearest edge and points toward the goal's real place (0.6.123, 0.6.166).
+- Reaching a goal is not the end of the goal: keep it until the child does the thing it leads to (goes in, hands over), or taps Stop. Clearing it on arrival made the one arrow fall back to another goal far away (0.6.193: humstone, then an errand 2 km off). At the goal, say or open what to do next.
 - Whatever the arrow follows must also be marked as chosen where the child chose it (the Quests tab's "Following" frame) (0.6.178).
 
 ## Selection and chosen states

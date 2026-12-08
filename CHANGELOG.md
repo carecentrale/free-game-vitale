@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.193: The quest arrow stays on the humstone; "Quest done" on the end card (Nick's report of 8 Dec 2026)
+- **Why**: Nick followed Clinkety Mine; the arrow led to a humstone 41 m away, and once he reached it the arrow sent him 2 km away. Cause: reaching the followed quest's humstone cleared the quest's goal (`updateHumstones`, since 0.6.163), so the one arrow fell back to the next goal, a parcel errand far away, and nothing said what to do at the stone. Nick also asked whether anything shows that a quest is done.
+- **What**: the quest's goal now stays until the child goes in (`dunStart`), taps Stop, or picks another goal. Next to the stone the arrow hides (closer than 6 m), and the humstone's card opens by itself once (Enter with the quest's run); with another card open, a line says "You are here! Tap the humstone to go in." It opens again only after walking more than 10 m away and back (`dunArrive`, block `// ---- Arriving at the quest's humstone`). The end card of a quest's run now starts with "Quest done: <name> ✓" (the row's ✓ with "took N min" and Replay, and the Golden glow, were already there).
+- **Records**: none new. No change to what is collected.
+- **Website**: guide (Quests part), the What is new line. `docs/LESSONS.md`: a goal is kept until the thing it leads to is done.
+- **Tests**: `quest-arrow.test.mjs` (arriving keeps the goal, opens once, again only after walking away; `updateHumstones` never clears the goal); browser test "0.6.193: arriving" (an errand taken and a quest followed; at the stone the arrow still has only the humstone, the card opens with Enter, closing it does not reopen it; the run's end card says Quest done and the row gets its ✓). New test hook `gameTest.dun.ending`.
+- **Checked**: syntax, fast tests, the browser tests above and SPEC-099 (First dive), the 0.6.178 arrow test. **Not checked**: played by Nick; the Android app.
+
 ## 0.6.192: Capes, hats and earned looks on the 3D heroes (Nick's request of 8 Dec 2026)
 - **Why**: Nick asked why the Winter scarf and the hats only showed in My looks. Since the 3D heroes (0.6.161, SPEC-078) the Tailor's capes and hats, the Greenbrim, Ottie's goggles and backpack were drawn only on the old box hero and hidden on the 3D hero, waiting for "a later spec" that was never written. Nick: "yes fix it".
 - **What**: the 3D hero now wears them. The same pieces the box hero wears (`dressAcc`) are made again and put on the 3D hero's bones (`hero3Dress`): hats on the head, capes, the Winter scarf and the brass backpack on the chest, sized to the 3D body, so they move with the hero. A worn hat hides the outfit's own hat, helmet or mask; a worn cape or backpack hides the outfit's own cape and quiver; a scarf hides nothing. Taking the look off shows the outfit's own part again. Friends' heroes wear theirs too. Not on the first-person arms.

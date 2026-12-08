@@ -6317,6 +6317,47 @@ test('0.6.178: Go makes the arrow lead only to the quest\'s humstone; the row sh
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
 
+// 0.6.193 (Nick's report of 8 Dec 2026: following Clinkety Mine, the arrow led to a humstone 41 m away; once there it sent
+// him 2 km away, to an errand): at the quest's humstone the goal stays, the arrow does not jump to the errand, and the card opens.
+test('0.6.193: arriving at the followed quest\'s humstone keeps the goal (no jump to an errand) and opens the humstone\'s card', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => window.gameTest.dun.planned(), null, { timeout: 60000 });
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, M = g.missions, D = g.dun, out = {};
+      M.forceOffer('blacksmith', 'find', 'easy'); M.load({ taken: [], done: [], n: 0 });
+      out.took = M.take(M.vendor('blacksmith'));
+      const html0 = D.quests();
+      const key = (html0.match(/data-qgo="([^"]+)"/g) || [])[0];
+      out.key = key && key.slice(10, -1);
+      out.clicked = D.click(`[data-qgo="${out.key}"]`);
+      out.goal = D.goal() && { x: D.goal().x, z: D.goal().z };
+      if (out.goal) g.teleport(out.goal.x + 2, 95, out.goal.z);   // next to the stone (falls to the ground)
+      return out;
+    });
+    assert.ok(r.took && r.clicked && r.goal, 'a quest followed with an errand taken: ' + JSON.stringify(r));
+    await page.waitForFunction(() => !!window.gameTest.dun.card(), null, { timeout: 30000 });   // the humstone checks every half second of game time
+    const a = await page.evaluate(() => {
+      const g = window.gameTest, M = g.missions, D = g.dun, t = M.targets();
+      return { goal: !!D.goal(), n: t.length, what: t[0] && t[0].what, card: D.card(), pending: D.pending(), events: D.events() };
+    });
+    assert.ok(a.goal, 'the goal stays at the stone');
+    assert.equal(a.n, 1, 'the arrow still has only the quest\'s humstone, not the errand: ' + JSON.stringify(a));
+    assert.equal(a.what, 'Humstone');
+    assert.ok(/Enter/.test(a.card), 'the humstone\'s card opened with Enter');
+    // closing the card does not open it again while the child stands there
+    const b = await page.evaluate(async () => { const D = window.gameTest.dun; D.closeCard(); await new Promise(res => setTimeout(res, 2500)); return { card: !!D.card(), goal: !!D.goal(), html: /qfollow/.test(D.quests()) }; });
+    assert.ok(!b.card && b.goal && b.html, 'closed stays closed; the quest is still followed: ' + JSON.stringify(b));
+    // Nick, 8 Dec 2026: "once the dungeon is completed any indicator that the quest is completed?" The end card names the quest
+    const id = await page.evaluate(() => { const D = window.gameTest.dun, id = D.pending(); D.openStone(id); const e = document.querySelector('[data-hum="go:run"]'); if (e) e.click(); return id; });
+    await page.waitForFunction(() => window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 90000 });
+    const c = await page.evaluate(() => { const D = window.gameTest.dun; D.ending(); return { card: D.card(), quests: D.quests(), goal: !!D.goal() }; });
+    assert.match(c.card || '', /Quest done: [^<]+ \u2713/, 'the end card says the quest is done: ' + id);
+    assert.match(c.card, /You reached the bottom of today.s tune!/);
+    assert.ok(!c.goal && /(&#10003;|\u2713) took/.test(c.quests), 'the row has its tick, and nothing is followed any more: ' + c.goal + ' ' + c.quests.slice(0, 1500));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
 // 0.6.180 (Nick's report of 6 Dec 2026: the Leaderboards "menu is not consistent with others, no x ... and you can't click
 // away to close"): an X in the corner, a tap outside the box closes it; on the Quests tab, Today's quests, and Stop (not Go)
 // on the quest being followed (in the 0.6.178 test)

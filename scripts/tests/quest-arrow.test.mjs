@@ -108,3 +108,25 @@ test('0.6.178: a goal inside a castle uses the castle floor; a parcel leads to t
   assert.match(game, /m\.kind === 'deliver' && m\.at\) out\.push\(missionCousinAt\(m\) \|\| m\.at\)/);
   assert.match(game, /if \(typeof dunGoal !== 'undefined' && dunGoal\) \{ const t = \[dunGoal\.x, dunGoal\.z\]; t\.what = DUN_TEXT\.arrowWhat; return \[t\]; \}/);
 });
+
+// 0.6.193 (Nick's report of 8 Dec 2026: "I get to the destination and then once I reach it it sends me somewhere else"):
+// reaching the quest's humstone cleared the goal, so the one arrow fell back to an errand 2 km away. Now the goal stays
+// until the child goes in or taps Stop, and arriving opens the humstone's card once (or says to tap it).
+test('0.6.193: arriving at the quest\'s humstone keeps the goal and opens its card once; walking away and back opens it again', () => {
+  const a = game.slice(game.indexOf('// ---- Arriving at the quest\'s humstone'), game.indexOf('// ---- end of arriving at the quest\'s humstone'));
+  assert.ok(a.length > 100, 'the block is marked');
+  const arrive = new Function(a + '; return dunArrive;')();
+  const g = { x: 0, z: 0 };
+  assert.equal(arrive(g, 41, false), '', 'far away: nothing');
+  assert.equal(arrive(g, 3, false), 'open', 'at the stone: the card opens');
+  assert.equal(arrive(g, 2, false), '', 'only once while standing there');
+  assert.equal(arrive(g, 8, false), '', 'a few steps away: still nothing');
+  assert.equal(arrive(g, 3, false), '', 'and back: not again');
+  assert.equal(arrive(g, 12, false), '', 'walked away');
+  assert.equal(arrive(g, 3, true), 'line', 'back again with another card open: a line says to tap the humstone');
+  assert.equal(arrive(null, 1, false), '');
+  // the goal is no longer cleared on arrival: only going in (dunStart), Stop, another goal or the first dive's end clear it
+  const upd = game.slice(game.indexOf('function updateHumstones('), game.indexOf('// ---- Arriving at the quest\'s humstone'));
+  assert.ok(!/dunGoal\s*=\s*null/.test(upd), 'updateHumstones never clears the goal');
+  assert.ok(/arrived: 'You are here! Tap the humstone to go in\.'/.test(game));
+});

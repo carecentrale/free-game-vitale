@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.192 (3D)</title>
+<title>Adventurers of Drenerics v0.6.193 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3348,7 +3348,7 @@ const DUN_TEXT = {
   glowDone: "You sang the whole of today's tune! The humstones ring gold.", go: 'Go', showMe: 'Show me', replay: 'Replay', shuffled: 'shuffled {n} times', shuffled1: 'shuffled once',
   shuffleAsk: 'Shuffle the rooms? Rewards go down {p}%.', yes: 'Yes', no: 'No', about: 'about {m} min', floors: '{n} floors', heroes2: '2+ heroes', heroes3: '3+ heroes',
   resting: 'Dungeons are resting for now.', partly: 'partly done', staysDays: 'stays {n} more days', staysDay: 'stays 1 more day', noErrands: 'No errands right now. Vendors and keepers have some.',
-  gems: '{n} gems', points: '{n} points', took: 'took {m} min', arrowSet: 'Follow the arrow to a glowing humstone.', arrowWhat: 'Humstone', following: 'Following', newList: 'New quests today!',
+  gems: '{n} gems', points: '{n} points', took: 'took {m} min', arrowSet: 'Follow the arrow to a glowing humstone.', arrowWhat: 'Humstone', arrived: 'You are here! Tap the humstone to go in.', questDone: 'Quest done: {name} ✓', following: 'Following', newList: 'New quests today!',
   humTitle: 'The humstone of {name}', delving: 'Delving level {n}', deepest: 'Deepest open: {band}', triesLeft: 'Tries left today: {n} of {of}',
   startAt: 'Start at', more: 'Dive deeper...', fewer: 'Less', triesFew: 'Tries left today: {n}', floor1: 'Floor 1', restAt: 'Rest stone, floor {n}', todayRun: "Today's run: {n} floors, about {m} min", dive: 'Dive deeper', enter: 'Enter', bye: 'Not now',
   pick: 'How bold do you feel?', ready: 'Ready', notReady: 'Not ready yet', teamShuffle: 'Shuffle the rooms (everyone taps Yes)', teamSetting: 'Your team goes in {s}: the gentlest choice of your grown-ups.', roomWaits: 'This room waits for a friend. Walk out keeps your bag.', locked: 'A grown-up can open this', restingNight: 'The way down is resting until midnight.', waitFriend: 'This door waits for a friend.',
@@ -7156,6 +7156,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.193', title: 'The quest arrow stays on your humstone', items: [
+    'When you follow a quest and reach its humstone, the humstone\'s card now opens by itself. Before, the arrow could jump to an errand far away.',
+    'At the end of a quest\'s dungeon, the card now says "Quest done" with the quest\'s name.'] },
   { v: '0.6.192', title: 'Your looks on your 3D hero', items: [
     'Capes, hats, the leaf hat, sky goggles, the brass backpack and the Winter scarf now show on your 3D hero, not only in My looks.',
     'A hat you wear goes on in place of your outfit\'s hat or helmet, and a cape in place of its cape. Take them off and your outfit\'s own come back.'] },
@@ -16578,7 +16581,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.192';
+const VERSION = '0.6.193';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21569,8 +21572,26 @@ function updateHumstones(dt) {
     if (open && Math.hypot(o.x - px, o.z - pz) < 4.5 && !dunHero.found.includes(D.id) && o.group.visible) dunFound(D.id, o.door ? 'dug' : 'walked');
   }
   for (const [k, o] of humObjs) if (!near.has(k)) { scene.remove(o.group); humObjs.delete(k); }
-  if (dunGoal && Math.hypot(dunGoal.x - px, dunGoal.z - pz) < 4) { dunGoal = null; dunGoalId = ''; }
+  // 0.6.193: at the quest's humstone the goal stays (before, it was cleared here and the arrow jumped to an errand far away)
+  const ga = dunGoal && !DG ? dunArrive(dunGoal, Math.hypot(dunGoal.x - px, dunGoal.z - pz), anyPanelOpen()) : '';
+  if (ga) {
+    const o = [...humObjs.values()].find(x => Math.hypot(x.x - dunGoal.x, x.z - dunGoal.z) < 1.5 && x.group.visible);
+    if (ga === 'open' && o) openHumstone(o); else say(DUN_TEXT.arrived, 3000);   // no new record (a new kind needs Nick's yes)
+  }
 }
+// ---- Arriving at the quest's humstone (0.6.193, Nick's report of 8 Dec 2026: "I get to the destination and then it sends me somewhere else") ----
+// Before, reaching the humstone cleared the quest's goal, so the one arrow fell back to an errand 2 km away and the child was
+// never told what to do. Now the goal stays until the child goes in (dunStart) or taps Stop; next to the stone the arrow hides
+// (closer than 6 m), and the humstone's card opens by itself once (or a line says to tap it, when another card is open).
+// It opens again only after the child walked more than 10 m away and came back. g: the goal; d: how far the hero is; busy: a card is open.
+function dunArrive(g, d, busy) {
+  if (!g) return '';
+  if (d > 10) { g.here = false; return ''; }
+  if (g.here || d >= 4.5) return '';
+  g.here = true;
+  return busy ? 'line' : 'open';
+}
+// ---- end of arriving at the quest's humstone ----
 function dunFound(id, how) {
   if (dunHero.found.includes(id)) return;
   dunHero.found.push(id);
@@ -22692,7 +22713,8 @@ function dunExit(how, sum = {}) {
   if (how === 'defeated') dunCard(DUN_TEXT.defeated, [fillText(DUN_TEXT.summary, { f: R.cleared })]);
   else if (how === 'completed') {
     const subj = Object.entries(R.subjects).map(([k, n]) => (PZ_SUBJECT[k] || k) + ' ' + n).join(', ') || '0';
-    dunCard(DUN_TEXT.endLine, [fillText(DUN_TEXT.summary, { f: R.cleared }), DUN_TEXT.puzzlesBy + ': ' + subj, DUN_TEXT.bagTitle + ': ' + items, fillText(DUN_TEXT.xp, { n: R.xp }),
+    dunCard(DUN_TEXT.endLine, [R.q ? fillText(DUN_TEXT.questDone, { name: dunTitle(dunById(R.id)) }) : '', fillText(DUN_TEXT.summary, { f: R.cleared }),   // 0.6.193: the quest's name, done (Nick: "any indicator that the quest is completed?")
+       DUN_TEXT.puzzlesBy + ': ' + subj, DUN_TEXT.bagTitle + ': ' + items, fillText(DUN_TEXT.xp, { n: R.xp }),
       (sum.mins > sum.est ? fillText(DUN_TEXT.tookLonger, { m: sum.mins }) : fillText(DUN_TEXT.tookShorter, { m: sum.mins })), fillText(DUN_TEXT.reward, { r: fillText(DUN_TEXT.points, { n: sum.reward }) }), sum.bonus ? fillText(DUN_TEXT.speed, { p: sum.bonus }) : '']);
     sfx('gem');
     if (R.fd && vital.dive !== 'stopped') tutRun.diveCard = true;   // the First dive (SPEC-099): "Your first dive!" when the summary closes
@@ -25075,7 +25097,7 @@ window.gameTest = {
     hintPress: i => { const rm = dunP.rooms[i]; rm.hinted = true; dunHudKey = ''; dunHudDraw(); const b = document.querySelector('[data-dh="hint"]'); if (b) b.click(); return { mark: !!dunMarkG }; },
     undo: i => dunUndo(dunP.rooms[i]), reset: i => dunReset(dunP.rooms[i]), hurt: n => dunHurt(n, ''), next: () => dunNextFloor(false),
     chest: () => { if (DG && DG.chest) { px = DG.chest.position.x; pz = DG.chest.position.z + 1.2; dunTapChest(); } return !!(DG && DG.opened); },
-    exit: how => dunExit(how), get: (lx, ly, lz) => get(DUN_X0 + lx, DUN_Y0 + ly, DUN_Z0 + lz), goTo: (lx, lz, up = 0.01, yaw) => { px = DUN_X0 + lx + 0.5; pz = DUN_Z0 + lz + 0.5; py = dunWY(up); vx = vy = vz = 0; if (yaw !== undefined) { camYaw = yaw; placeCamera(0, true); } },
+    exit: how => dunExit(how), ending: () => dunEnding(), get: (lx, ly, lz) => get(DUN_X0 + lx, DUN_Y0 + ly, DUN_Z0 + lz), goTo: (lx, lz, up = 0.01, yaw) => { px = DUN_X0 + lx + 0.5; pz = DUN_Z0 + lz + 0.5; py = dunWY(up); vx = vy = vz = 0; if (yaw !== undefined) { camYaw = yaw; placeCamera(0, true); } },
     pos: () => [px - DUN_X0, py - DUN_Y0, pz - DUN_Z0], tick: dt => dunTick(dt), set: v => setDunSettings({ ...marketValues([]), ...v }),
     hint: who => { dunHintT = 0; const c = DUN.hintChance; DUN.hintChance = 100; dunHint(who); DUN.hintChance = c; return dunHero.lastHint; },
     dig: (x, y, z) => dunDugCheck(x, y, z), parent: cfg => { parentCfg = { ...(parentCfg || {}), ...cfg }; },
