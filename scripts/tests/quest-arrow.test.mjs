@@ -131,3 +131,47 @@ test('0.6.193: arriving at the quest\'s humstone keeps the goal and opens its ca
   assert.ok(!/dunGoal\s*=\s*null/.test(upd), 'updateHumstones never clears the goal');
   assert.ok(/arrived: 'You are here! Tap the humstone to go in\.'/.test(game));
 });
+
+// 0.6.201 (Nick's report of 8 Dec 2026, two pictures at a catapult range): following Catapult practice, the arrow still said
+// "Catapult range · 4 m away" beside the catapult and nothing said what to do; after stepping away, the practice (2 of 4) was no
+// longer followed and the one arrow pointed at an errand 2.6 km off. Now the arrow hides once a catapult is in reach, arriving
+// steps the hero up by itself (once, when no card is open), and the range stays the practice's goal until it is done or Stop.
+test('0.6.201: arriving at the practice\'s catapult steps up once; the range stays the goal until the practice is done', () => {
+  const a = game.slice(game.indexOf('// ---- Arriving at the practice\'s catapult'), game.indexOf('// ---- end of arriving at the practice\'s catapult ----'));
+  assert.ok(a.length > 100, 'the block is marked');
+  const arrive = new Function('CAT_REACH', a.slice(0, a.indexOf('// The goal range')) + '; return catArrive;')(3);
+  const g = { c: {} };
+  assert.equal(arrive(g, 40, false), '', 'far away: nothing');
+  assert.equal(arrive(g, 4, true), '', 'in reach with the Quests panel open: wait');
+  assert.equal(arrive(g, 4, false), 'step', 'in reach (4 m, as in the picture) with nothing open: step up');
+  assert.equal(arrive(g, 3, false), '', 'only once while standing there (stepping away does not step up again)');
+  assert.equal(arrive(g, 8, false), '', 'a few steps away: nothing');
+  assert.equal(arrive(g, 12, false), '', 'walked away');
+  assert.equal(arrive(g, 4.4, false), 'step', 'back again: step up again');
+  assert.equal(arrive(null, 1, false), '');
+  assert.equal(arrive({ c: {}, here: true }, 2, false), '', 'a goal set by stepping up is already here');
+  const w = game.slice(game.indexOf('// ---- Catapult ranges in the world (0.6.195'), game.indexOf('// ---- end of catapult ranges in the world ----'));
+  const up = w.slice(w.indexOf('function catStepUp('), w.indexOf('// Where the hero stands at a catapult'));
+  assert.ok(!/catGoal\s*=\s*null\s*;/.test(up.replace("catQuest().done ? null", '')), 'stepping up no longer clears the goal');
+  assert.match(up, /catGoal = catQuest\(\)\.done \? null : \{ c: R\.c, here: true \}/, 'stepping up makes this range the practice\'s goal');
+  assert.match(w, /q\.done = true; catHero\.boots = q\.day; catGoal = null;/, 'the goal ends with the practice');
+  assert.match(w, /t\.near = catAt && catAt\.L === G\.L \? Infinity : CAT_REACH \+ 1\.5/, 'the arrow hides in reach and at the catapult');
+  assert.match(w, /catArriveTick\(\);/, 'checked every frame');
+  assert.match(w, /const R = catRange\(c\), \[mx, mz\] = R \? \[R\.x, R\.z\] : castleMid\(c\)/, 'Go measures to the range, not the castle\'s middle');
+});
+
+// 0.6.201 (Nick, 8 Dec 2026: "first person view doesn't work well ... better yet an aerial view"): at a catapult the camera
+// rises behind and above it and looks down the field toward the target, through the eyes too.
+test('0.6.201: the range view stands behind and above the catapult and looks toward the target', () => {
+  const b = game.slice(game.indexOf('// ---- The range view (0.6.201'), game.indexOf('// ---- end of the range view ----'));
+  assert.ok(b.length > 100, 'the block is marked');
+  const spot = new Function(b.slice(b.indexOf('function catCamSpot'), b.indexOf('function catCamPlace')) + '; return catCamSpot;')();
+  const S = spot(0, 10, 0, 0, 30);   // facing +z, target 30 m off
+  assert.ok(S.cam[2] < -2 && S.cam[1] > 10 + 7, 'behind and above: ' + S.cam);
+  assert.ok(S.look[2] > 10 && S.look[2] < 30, 'looks down the field, short of the target: ' + S.look);
+  const far = spot(0, 10, 0, 0, 90);
+  assert.ok(far.cam[1] > S.cam[1], 'higher for a far target');
+  assert.match(game, /if \(catCamFn && catCamFn\(cp, dt, snap\)\) return;/, 'placeCamera uses it');
+  assert.match(game, /if \(viewMode === 'eyes'\) \{ catEyesBack = true; setView\('back', false\); \}/, 'through the eyes: behind the hero while at the catapult');
+  assert.match(game, /if \(catEyesBack\) \{ catEyesBack = false; setView\('eyes', false\); \}/, 'and back on stepping away');
+});

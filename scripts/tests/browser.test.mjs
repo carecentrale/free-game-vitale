@@ -7044,6 +7044,13 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
       await page.waitForTimeout(100); await page.screenshot({ path: process.env.CAT_SHOT + '-3.png' });
       await page.evaluate(() => { const K = window.gameTest.cat; K.tick(0.05, 80); K.load({}); K.step(0); });
     }
+    // 0.6.201 (Nick: "first person view doesn't work well"): at the catapult the camera is behind and above it, through the eyes too, and the eyes come back on stepping away
+    const view = await page.evaluate(() => { const G = window.gameTest, K = G.cat; K.away(); G.setView('eyes'); K.goTo(); K.step(0); G.stepFrames(Array(30).fill(0.05));
+      const c = K.near()[0].cats[0], cam = K.cam(), o = { up: cam[1] - c.y, back: Math.hypot(cam[0] - c.x, cam[2] - c.z), mode: G.viewMode, shown: G.avatarShown };
+      K.away(); o.after = G.viewMode; G.setView('back'); K.goTo(); K.step(0); G.stepFrames(Array(5).fill(0.05)); return o; });
+    assert.ok(view.up > 7 && view.back > 2, 'the range view: ' + JSON.stringify(view));
+    assert.equal(view.mode, 'back'); assert.equal(view.shown, true, 'the hero is seen beside the catapult');
+    assert.equal(view.after, 'eyes', 'back through the eyes after stepping away');
     // keys: Up raises the angle, Right pulls harder, A turns left, 4 picks the cannonball
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('KeyA'); await page.keyboard.press('Digit4');
     const k = await page.evaluate(() => ({ h: window.gameTest.cat.hero(), at: window.gameTest.cat.at() }));
@@ -7061,13 +7068,25 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
     // the practice row on the Quests tab, Go sets the one arrow, stepping up ends it
     const q = await page.evaluate(() => {
       const K = window.gameTest.cat; K.away();
-      const html = K.quests(), el = document.getElementById('questList'); el.innerHTML = html; el.querySelector('[data-qcat="go"]').click();
+      const el = document.getElementById('questList'); el.innerHTML = K.quests(); const was = el.querySelector('[data-qcat="stop"]'); if (was) was.click();   // 0.6.201: stepping up made it the goal
+      const html = K.quests(); el.innerHTML = html; el.querySelector('[data-qcat="go"]').click();
       const out = { html, goal: K.goal(), arrow: K.arrow() && K.arrow().what };
-      K.goTo(); K.step(0); out.after = K.goal(); return out;
+      K.goTo(); K.step(0); out.after = K.goal();
+      K.away(); out.afterAway = K.goal(); out.html2 = K.quests(); return out;
     });
     assert.match(q.html, /Catapult practice/); assert.match(q.html, /Hit \d targets at any castle/);
     assert.ok(q.goal, 'Go sets the goal'); assert.equal(q.arrow, 'Catapult range');
-    assert.equal(q.after, null, 'the arrow is done once the hero is at a catapult');
+    // 0.6.201 (Nick's report): stepping up keeps this range as the practice's goal, also after stepping away, so the one arrow does not go to an errand far off
+    assert.equal(q.after, '200878,199579', 'at the catapult the practice is this range');
+    assert.equal(q.afterAway, '200878,199579', 'still the goal after stepping away');
+    assert.match(q.html2, /Following/, 'the Quests tab says Following');
+    // arriving by the arrow steps up by itself once nothing is open (once; walking 10 m off and back does it again)
+    const arr = await page.evaluate(() => { const K = window.gameTest.cat, T = window.gameTest, a = {};
+      K.away(); K.tick(0.05); a.stayed = K.at(); const t = K.arrow(); a.near = t && t.near;
+      const [x, y, z] = K.where(); T.teleport(x + 15, y, z); K.tick(0.05); T.teleport(x, y, z); K.tick(0.05); a.back = K.at(); return a; });
+    assert.equal(arr.stayed, null, 'stepping away by choice does not step up again while standing there');
+    assert.equal(arr.near, 4.5, 'the arrow hides within the catapult\'s reach');
+    assert.ok(arr.back, 'walking off and back steps the hero up by itself');
     // hits: the stage moves on at 10, the practice gives Fire Boots for the day, and friends see them (presence fb)
     const hits = await page.evaluate(() => { const K = window.gameTest.cat; K.load({}); for (let i = 0; i < 10; i++) K.scored(); return { h: K.hero(), panel: K.panel(), boots: K.boots(), meta: K.meta() }; });
     assert.equal(hits.h.hits, 10); assert.match(hits.panel, /Steady, stage 2 of 3/); assert.equal(hits.h.q.done, true); assert.equal(hits.boots, true); assert.equal(hits.meta.fb, 1);

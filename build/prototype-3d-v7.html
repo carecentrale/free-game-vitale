@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.200 (3D)</title>
+<title>Adventurers of Drenerics v0.6.201 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7484,6 +7484,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.201', title: 'Catapult practice starts right at the catapult', items: [
+    'Follow Catapult practice to a range and you step up to the catapult by yourself, ready to throw. The arrow goes away once you are there.',
+    'Once you have thrown at a range, Catapult practice stays your quest there until it is done, so the arrow no longer sends you far away.'] },
   { v: '0.6.200', title: 'A smaller Quests panel on computers', items: [
     'On a computer, the Activity log and Quests panel is smaller, so it no longer covers a third of the game.',
     'On a tablet or phone, the top of the panel, with its tabs and X, always stays on the screen.',
@@ -12807,8 +12810,10 @@ function landCutPlace() {
 // Puts the camera for this frame. 'eyes': at the character's eyes, looking along the yaw and look angle. 'back': behind
 // and above as before, following smoothly, and moved in closer when a wall or roof is between it and the character.
 // No bobbing and no shake in either view. snap: no smoothing (a change of view, the start, the tests).
+var catCamFn = null;   // the range view at a catapult (0.6.201), set by the catapult block
 function placeCamera(dt, snap = false) {
   const cp = camera.position;
+  if (catCamFn && catCamFn(cp, dt, snap)) return;
   if (viewMode === 'eyes') {
     const c = Math.cos(camPitch);
     cp.set(px, py + EYE, pz);
@@ -16900,7 +16905,7 @@ function catScored() {   // a hit at a range: the ring or knocking the hut down
   if (!q.done) {
     q.got++;
     if (q.got >= q.n) {
-      q.done = true; catHero.boots = q.day;
+      q.done = true; catHero.boots = q.day; catGoal = null;   // the practice's goal ends with the practice (0.6.201)
       say(CAT_TEXT.qDone, 4500); addNote(CAT_TEXT.qDone); sfx('gem'); catLog('quest_done'); catLog('boots');
     }
     drawQuests();
@@ -17285,22 +17290,54 @@ function catKeyE() {
 function catStepUp(L, i) {
   const k = L.cats[i], R = L.R;
   catAt = { L, i, turn: 0 };
+  if (viewMode === 'eyes') { catEyesBack = true; setView('back', false); }   // the range view needs the camera outside the hero (0.6.201)
   [px, pz] = catStandAt(k, R.yaw);
   const gy = heroStandTop(px, pz); if (gy) py = gy;   // the whole body's floor, not the middle's: the back edge can be on a higher cell (0.6.198)
   vx = vz = 0;
   camPitch = -0.2;
   catMsg = CAT_TEXT.ready; catMsg2 = ''; catTipLine = '';
-  if (catGoal) catGoal = null;   // the practice's arrow is done once the child is at a catapult
-  catMyRing(); catQuest();
+  catMyRing();
+  // 0.6.201 (Nick's report of 8 Dec 2026): stepping up starts the practice here. Before, it cleared the goal, so after stepping away
+  // the one arrow fell back to an errand 2.6 km off while the practice was 2 of 4. Now this range is the practice's goal (Following on
+  // the Quests tab, the arrow hidden while here) until the practice is done, Stop, or another goal is chosen.
+  catGoal = catQuest().done ? null : { c: R.c, here: true };
   catLog('step_up');
   catPanelOpen(true);
   catDrawAim(); catDrawPaths();
 }
+// ---- The range view (0.6.201, Nick's report of 8 Dec 2026: "first person view doesn't work well ... so I can visibly see the targets, or better yet an aerial view") ----
+// At a catapult the camera rises behind and above the catapult and looks down the field at the hero's target, so the catapult
+// never fills the screen and the target, the hut and the landing spots are in view. It follows the catapult's turn. Through the
+// eyes, the view switches to behind the hero while at the catapult and back on stepping away (not remembered).
+let catEyesBack = false;
+const catCamGoal = new THREE.Vector3(), catCamLook = new THREE.Vector3();
+// Where the range view's camera stands and looks, from the catapult (x, y, z), its facing (yaw) and the target's distance d
+function catCamSpot(x, y, z, yaw, d) {
+  const fx = Math.sin(yaw), fz = Math.cos(yaw), back = 3, up = 8 + Math.min(d, 60) * 0.1, ahead = Math.min(d, 60) * 0.6;   // close behind and high, so trees behind the range stay out of the way
+  return { cam: [x - fx * back, y + up, z - fz * back], look: [x + fx * ahead, y, z + fz * ahead] };
+}
+function catCamPlace(cp, dt, snap) {
+  if (!catAt || !catNear.has(catAt.L.R.id)) return false;
+  const L = catAt.L, k = L.cats[catAt.i], r = catRingWorld(L), yaw = L.R.yaw + catAt.turn * Math.PI / 180;
+  const S = catCamSpot(k.x, k.y, k.z, yaw, Math.hypot(r.x - k.x, r.z - k.z));
+  catCamGoal.set(S.cam[0], S.cam[1], S.cam[2]);
+  const t = snap || !dt ? 1 : Math.min(1, dt * 5);
+  cp.lerp(catCamGoal, t);
+  catCamLook.set(S.look[0], (S.look[1] + r.y) / 2, S.look[2]);
+  camera.lookAt(catCamLook);
+  camGoalSet = false;
+  landCut.on.value = 0;
+  if (!avatar.visible) avatar.visible = true;
+  return true;
+}
+catCamFn = catCamPlace;
+// ---- end of the range view ----
 // Where the hero stands at a catapult: 3.2 m behind it and 1.1 m to its right, so the catapult and the field stay in view
 const catStandAt = (k, yaw) => [k.x - Math.sin(yaw) * 3.2 - Math.cos(yaw) * 1.1, k.z - Math.cos(yaw) * 3.2 + Math.sin(yaw) * 1.1];
 function catStepAway() {
   if (!catAt) return;
   catAt = null;
+  if (catEyesBack) { catEyesBack = false; setView('eyes', false); } else placeCamera(0, true);   // back to the child's own view (0.6.201)
   catPanelOpen(false);
   catDrawAim(); catDrawPaths();
 }
@@ -17410,17 +17447,49 @@ function catWalkOff(sx, sz) { return Math.hypot(stick.x, stick.z) > 0.55 || !!ke
 // ---- The arrow for the daily practice: the nearest range ----
 function catGoNearest() {
   let best = null;
-  for (const c of castleNetwork().nodes) { if (c.kind === 'tower') continue; const [mx, mz] = castleMid(c), d = Math.hypot(mx - px, mz - pz); if (!best || d < best.d) best = { c, d }; }
+  // 0.6.201: measured to the range itself (outside the back wall), not the castle's middle; a range already drawn here wins
+  for (const L of catNear.values()) for (const k of L.cats) { const d = Math.hypot(k.x - px, k.z - pz); if (!best || d < best.d) best = { c: L.R.c, d }; }
+  if (!best || best.d > 60) for (const c of castleNetwork().nodes) { if (c.kind === 'tower') continue; const R = catRange(c), [mx, mz] = R ? [R.x, R.z] : castleMid(c), d = Math.hypot(mx - px, mz - pz); if (!best || d < best.d) best = { c, d }; }
   if (!best) return false;
   catGoal = { c: best.c }; return true;
 }
 function catArrow() {
   if (!catGoal) return null;
-  const L = catNear.get(castleId(catGoal.c)), k = L ? L.cats[0] : null;
-  const t = k ? [k.x, k.z] : castleMid(catGoal.c); if (k) { t.y = k.y + 1.5; t.near = 3; }
+  const G = catGoalCat(), k = G ? G.k : null, R = catRange(catGoal.c);
+  // 0.6.201: the range itself while it is not drawn yet (before, the castle's middle); hidden once a catapult is in reach or the hero is at one
+  const t = k ? [k.x, k.z] : R ? [R.x, R.z] : castleMid(catGoal.c); if (k) { t.y = k.y + 1.5; t.near = catAt && catAt.L === G.L ? Infinity : CAT_REACH + 1.5; }
   t.what = CAT_TEXT.arrow;
   return t;
 }
+// ---- Arriving at the practice's catapult (0.6.201, Nick's report of 8 Dec 2026: standing at the catapult, the arrow still said "4 m away") ----
+// Before, the arrow led to the range's first catapult and hid only closer than 3 m, but a catapult can be used from 4.5 m
+// (CAT_REACH + 1.5), so a child standing beside it saw "Catapult range · 4 m away" and nothing said what to do. Now the arrow
+// leads to the nearest free catapult of the range and hides once it is in reach, and arriving steps the hero up to it by itself
+// (the aiming panel opens: "Set the angle and the pull, then THROW."), like the humstone's card (0.6.193). With a card or the
+// Quests panel open it waits until they close. Once the hero has stepped up the goal is done (catStepUp), as before.
+// g: the goal; d: how far the nearest free catapult is; busy: a card or panel is open.
+function catArrive(g, d, busy) {
+  if (!g) return '';
+  if (d > 10) { g.here = false; return ''; }
+  if (g.here || busy || !(d <= CAT_REACH + 1.5)) return '';
+  g.here = true;
+  return 'step';
+}
+// The goal range's nearest free catapult that is drawn (the first one while none is), with how far it is
+function catGoalCat() {
+  const L = catGoal && catNear.get(castleId(catGoal.c));
+  if (!L || !L.cats.length) return null;
+  let best = null;
+  for (const k of L.cats) { const d = Math.hypot(k.x - px, k.z - pz); if (k.body && !catBusy(L, k.i) && (!best || d < best.d)) best = { L, k, d }; }
+  return best || { L, k: L.cats[0], d: Math.hypot(L.cats[0].x - px, L.cats[0].z - pz), none: true };
+}
+function catArriveTick() {
+  if (!catGoal || catAt) return;
+  const G = catGoalCat();
+  if (!G || G.none) return;
+  if (catArrive(catGoal, G.d, anyPanelOpen() || logOpen || mapOpen) === 'step') { catStepUp(G.L, G.k.i); say(CAT_TEXT.ready, 3000); }
+}
+// ---- end of arriving at the practice's catapult ----
 function catQuestHtml() {
   if (!CAT.on) return '';
   const q = catQuest(), on = !!catGoal;
@@ -17498,6 +17567,7 @@ function updateCatapults(dt) {
     if (Math.hypot(k.x - px, k.z - pz) > CAT_REACH + 2 || anyPanelOpen() || !catNear.has(L.R.id)) catStepAway();
     else { [px, pz] = catStandAt(k, yaw); camYaw = yaw + Math.PI; avatar.rotation.y = yaw; }
   }
+  catArriveTick();   // 0.6.201: at the practice's catapult, step up by itself
   if (sharedLead()) { catHutSendT -= dt; if (catHutSendT <= 0) { catHutSendT = 10; for (const L of catNear.values()) if (nearestPlayer(L.R.x, L.R.z) < LIFE_NEAR) catSendHut(L); } }
   catBootsTick(dt);
 }
@@ -17605,7 +17675,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.200';
+const VERSION = '0.6.201';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26499,6 +26569,7 @@ window.gameTest = {
     hero: () => JSON.parse(JSON.stringify(catHero)), load: a => catLoad(a), msg: () => [catMsg, catMsg2, catTipLine], goal: () => catGoal ? castleId(catGoal.c) : null, arrow: () => catArrow(),
     scored: () => catScored(), boots: () => catBootsOn(), meta: () => ({ ct: catMeta(), fb: catBootsMeta() }), settings: () => JSON.parse(JSON.stringify(CAT)), panel: () => catPanelEl ? catPanelEl.textContent : '',
     model: () => ({ loaded: !!catModel, failed: catModelFailed }), quests: () => catQuestHtml(),
+    cam: () => [camera.position.x, camera.position.y, camera.position.z],   // 0.6.201: the range view
   },
   winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),
     dayOf: d => wlDayOf(d), spot: (year, n, ax, az) => wlSpot(wlWorld(), year, n, ax, az), lamp: () => wlLamp && { ...wlLamp }, drawn: () => wlObj && { x: wlObj.x, y: wlObj.y, z: wlObj.z },

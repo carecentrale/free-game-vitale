@@ -21,6 +21,8 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - An arrow on screen floats above its goal and points down at it; off screen it sits at the nearest edge and points toward the goal's real place (0.6.123, 0.6.166).
 - Reaching a goal is not the end of the goal: keep it until the child does the thing it leads to (goes in, hands over), or taps Stop. Clearing it on arrival made the one arrow fall back to another goal far away (0.6.193: humstone, then an errand 2 km off). At the goal, say or open what to do next.
 - Whatever the arrow follows must also be marked as chosen where the child chose it (the Quests tab's "Following" frame) (0.6.178).
+- The arrow hides where the thing can be used, not at a fixed 3 or 6 m: a goal used from 4.5 m (a catapult's reach) showed "4 m away" beside it. A goal that is a place to do something (a range) also starts when the child does it there without Go, and ends only when the task is done or Stop (0.6.201).
+- Something aimed at a far target (a catapult) gets its own camera that shows the target; through the eyes the hero's own machine fills the screen. Switch back to the child's view on leaving, without saving it (0.6.201).
 
 ## Selection and chosen states
 - Anything a child can choose shows that it is chosen, in the warm panels' blue, until something else is chosen (0.6.178: "I can't even see if it's selected").
