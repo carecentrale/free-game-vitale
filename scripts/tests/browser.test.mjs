@@ -5170,7 +5170,7 @@ test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge 
     assert.equal(r.gems2, r.gems1); assert.equal(r.gems3, r.gems1, 'never twice');
     assert.equal(r.gems4 - r.gems3, 800, 'a lowered threshold pays the 4th badge once');
     assert.equal(r.gems5, r.gems4);
-    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'winter', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076); bushes since 0.6.154
+    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'catapult', 'winter', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076); bushes since 0.6.154
     assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'catapult', 'winter', 'sky']);   // notes and teamdiver (dungeons), firstdive since 0.6.183 (SPEC-099), winter since 0.6.189 (SPEC-094)
     assert.equal(r.star, '1 right answer. 25 gems.');
     assert.doesNotMatch(r.trader, /Not open yet/, 'trading is on to start');
