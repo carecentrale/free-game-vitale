@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.201 (3D)</title>
+<title>Adventurers of Drenerics v0.6.202 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5627,6 +5627,24 @@ function catHutSpot(R, k) {
   }
   return null;
 }
+// ---- The hut's next spot (0.6.202, Nick's report of 8 Dec 2026: "the guy keeps rebuilding the target same place all the time") ----
+// Before, every range started with spot 0 each time it was made (coming near, or opening the game again), so the hut was
+// always back where it was, and a rebuild could land a few metres from the old spot. Now the first spot comes from the shared
+// clock (a new one every CAT_HUT_EVERY ms, the same on every device), and a rebuild takes the next spot at least
+// CAT_HUT_MOVE metres from the old one (the next number that is far enough, at most 12 tries).
+const CAT_HUT_EVERY = 10 * 60 * 1000, CAT_HUT_MOVE = 10;
+const catHutK0 = ms => Math.max(0, Math.floor(ms / CAT_HUT_EVERY) % 100000);
+function catHutNext(R, k, from) {
+  let first = null;
+  for (let n = k + 1; n <= k + 12; n++) {
+    const s = catHutSpot(R, n);
+    if (!s) continue;
+    if (!first) first = s;
+    if (!from || Math.hypot(s.x - from.x, s.z - from.z) >= CAT_HUT_MOVE) return s;
+  }
+  return first;
+}
+// ---- end of the hut's next spot ----
 // The residents' throw number k (one every cat_res_every seconds of the shared clock): which catapult, who throws, what,
 // at what (the hut while it stands, else the ring), the angle, the pull (a little off, like a real person) and the turn
 function catResThrow(R, k, hut) {
@@ -7484,6 +7502,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.202', title: 'The practice hut moves', items: [
+    'When the practice hut is knocked down, the castle folk build it again somewhere new, at least 10 metres away.',
+    'Come back to a range later and the hut may be in a new place.'] },
   { v: '0.6.201', title: 'Catapult practice starts right at the catapult', items: [
     'Follow Catapult practice to a range and you step up to the catapult by yourself, ready to throw. The arrow goes away once you are there.',
     'Once you have thrown at a range, Catapult practice stays your quest there until it is done, so the arrow no longer sends you far away.'] },
@@ -17014,7 +17035,8 @@ function catMakeRange(R) {
   L.ring = catRingMesh(false); L.ring.position.set(R.ring.x, R.ring.y + 0.04, R.ring.z); group.add(L.ring);
   L.myRing = catRingMesh(true); L.myRing.visible = false; group.add(L.myRing);
   const hm = catHutModel(); group.add(hm.g);
-  L.hut = { k: 0, dmg: 0, down: null, spot: catHutSpot(R, 0), ...hm, built: 1 };
+  const k0 = catHutK0(sharedNow()), s0 = catHutSpot(R, k0);   // 0.6.202: from the shared clock, not always spot 0
+  L.hut = { k: s0 ? k0 : 0, dmg: 0, down: null, spot: s0 || catHutSpot(R, 0), ...hm, built: 1 };
   catPlaceHut(L);
   for (let i = 0; i < 2; i++) {
     const p = personModel(hash3(R.num, i, 4, seed + 10311)), home = catResHome(L, i);
@@ -17190,14 +17212,14 @@ function catHutTick(L, dt) {
     return;
   }
   if (!H0.next) {   // the next spot, and a resident who carries the planks there
-    H0.next = catHutSpot(L.R, H0.k + 1) || H0.spot;
+    H0.next = catHutNext(L.R, H0.k, H0.spot) || H0.spot;   // 0.6.202: at least CAT_HUT_MOVE m from the old spot
     H0.spot = H0.next; catPlaceHut(L);
     for (const pc of H0.pieces) { pc.m.position.copy(pc.p); pc.m.rotation.copy(pc.r); pc.m.visible = false; }
     const b = L.people[1]; if (b) { b.carry = true; catBubble(L, b.p, CAT_TEXT.newSpot); }
   }
   const built = Math.min(1, (since - fall) / Math.max(1, CAT.rebuild));
   H0.pieces.forEach((pc, j) => { pc.m.visible = j / H0.pieces.length < built; });
-  if (built >= 1) { H0.k++; H0.dmg = 0; H0.down = null; H0.next = null; for (const pc of H0.pieces) pc.m.visible = true; const b = L.people[1]; if (b) b.carry = false; if (sharedLead()) catSendHut(L); }
+  if (built >= 1) { H0.k = H0.next && H0.next.k !== undefined ? H0.next.k : H0.k + 1; H0.dmg = 0; H0.down = null; H0.next = null; for (const pc of H0.pieces) pc.m.visible = true; const b = L.people[1]; if (b) b.carry = false; if (sharedLead()) catSendHut(L); }
 }
 // ---- Residents ----
 function catResTick(L, dt) {
@@ -17675,7 +17697,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.201';
+const VERSION = '0.6.202';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26570,6 +26592,7 @@ window.gameTest = {
     scored: () => catScored(), boots: () => catBootsOn(), meta: () => ({ ct: catMeta(), fb: catBootsMeta() }), settings: () => JSON.parse(JSON.stringify(CAT)), panel: () => catPanelEl ? catPanelEl.textContent : '',
     model: () => ({ loaded: !!catModel, failed: catModelFailed }), quests: () => catQuestHtml(),
     cam: () => [camera.position.x, camera.position.y, camera.position.z],   // 0.6.201: the range view
+    hutFall: () => { const L = [...catNear.values()][0]; if (!L || L.hut.down !== null) return false; catHutFall(L, 'res'); return true; },
   },
   winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),
     dayOf: d => wlDayOf(d), spot: (year, n, ax, az) => wlSpot(wlWorld(), year, n, ax, az), lamp: () => wlLamp && { ...wlLamp }, drawn: () => wlObj && { x: wlObj.x, y: wlObj.y, z: wlObj.z },

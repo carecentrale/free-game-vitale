@@ -16,7 +16,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), events = read('docs/EVENTS.md');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ CAT, CAT_WHAT, CAT_REACH, CAT_TURN, CAT_BULL, CAT_LIFT, setCatSettings, catSpeed, catFlat, catPullFor, catPath, catScore, catStage,
-  catRingPick, catTipPick, catQuestN, catRange, catRangeCache, catCellOk, catSpotOnField, catHutSpot, catResThrow, catClampTurn, catAngDiff,
+  catRingPick, catTipPick, catQuestN, catRange, catRangeCache, catCellOk, catSpotOnField, catHutSpot, catHutNext, catHutK0, CAT_HUT_MOVE, catResThrow, catClampTurn, catAngDiff,
   initWorld, frontTurn, castleNetwork, castleCovers, castleId, groundY, get, T, WATER_Y, roadAt, setDunSettings, inPlay, solid })`;
 const ctx = vm.createContext({ Math, Uint8Array, Int8Array, Int16Array, Int32Array, Float32Array, Float64Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
@@ -224,4 +224,27 @@ test('records and messages: the catapult record, cat and cath, ct and fb are lis
   const kinds = [...world.matchAll(/catLog\('([a-z_ ]+)'/g)].map(m => m[1].split(' ')[0]);
   for (const k of kinds) assert.ok(events.includes('`' + k), k + ' in docs/EVENTS.md');
   assert.match(world, /logEvent\('catapult', what\)/); assert.match(world, /< 300000\) return;/, 'at most once every 5 minutes each');
+});
+
+// 0.6.202 (Nick's report of 8 Dec 2026: "the guy keeps rebuilding the target same place all the time"): the hut's first spot
+// comes from the shared clock, not always spot 0, and a rebuild goes at least CAT_HUT_MOVE metres from the old spot
+test('0.6.202: the practice hut starts at a spot from the shared clock and every rebuild moves it at least 10 m', () => {
+  defaults();
+  W.initWorld(4242, 2);
+  let ranges = 0, moves = 0, far = 0;
+  for (const c of W.castleNetwork().nodes) {
+    if (c.kind === 'tower') continue;
+    const R = W.catRange(c); if (!R) continue;
+    ranges++;
+    let s = W.catHutSpot(R, W.catHutK0(Date.UTC(2026, 11, 8, 14, 0)));
+    assert.ok(s, 'a spot from the clock');
+    for (let j = 0; j < 8; j++) { const n = W.catHutNext(R, s.k, s); assert.ok(n && n.k > s.k, 'a next spot'); moves++; if (Math.hypot(n.x - s.x, n.z - s.z) >= W.CAT_HUT_MOVE) far++; s = n; }
+    if (ranges >= 8) break;
+  }
+  assert.ok(ranges >= 3, 'ranges checked: ' + ranges);
+  assert.equal(far, moves, 'every rebuild moves at least ' + W.CAT_HUT_MOVE + ' m');
+  assert.notEqual(W.catHutK0(Date.UTC(2026, 11, 8, 14, 0)), W.catHutK0(Date.UTC(2026, 11, 8, 14, 15)), 'another visit later: another first spot');
+  assert.equal(W.catHutK0(Date.UTC(2026, 11, 8, 14, 1)), W.catHutK0(Date.UTC(2026, 11, 8, 14, 2)), 'the same for friends playing at the same time');
+  assert.ok(!/H0\.next = catHutSpot\(L\.R, H0\.k \+ 1\)/.test(world), 'the rebuild no longer takes the very next number whatever its place');
+  assert.match(world, /catHutK0\(sharedNow\(\)\)/, 'the first spot comes from the shared clock');
 });

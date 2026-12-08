@@ -7044,6 +7044,11 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
       await page.waitForTimeout(100); await page.screenshot({ path: process.env.CAT_SHOT + '-3.png' });
       await page.evaluate(() => { const K = window.gameTest.cat; K.tick(0.05, 80); K.load({}); K.step(0); });
     }
+    // 0.6.202 (Nick: "the guy keeps rebuilding the target same place all the time"): knocked down, the hut goes up at least 10 m away
+    const hut = await page.evaluate(() => { const K = window.gameTest.cat, h0 = K.near()[0].hut; K.hutFall(); return h0; });
+    await page.waitForTimeout(2500); await page.evaluate(() => window.gameTest.cat.tick(0.05));
+    const hut2 = await page.evaluate(() => window.gameTest.cat.near()[0].hut);
+    assert.ok(Math.hypot(hut2.x - hut.x, hut2.z - hut.z) >= 10, 'the hut moves: ' + JSON.stringify([hut, hut2]));
     // 0.6.201 (Nick: "first person view doesn't work well"): at the catapult the camera is behind and above it, through the eyes too, and the eyes come back on stepping away
     const view = await page.evaluate(() => { const G = window.gameTest, K = G.cat; K.away(); G.setView('eyes'); K.goTo(); K.step(0); G.stepFrames(Array(30).fill(0.05));
       const c = K.near()[0].cats[0], cam = K.cam(), o = { up: cam[1] - c.y, back: Math.hypot(cam[0] - c.x, cam[2] - c.z), mode: G.viewMode, shown: G.avatarShown };

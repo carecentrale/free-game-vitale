@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.202: The practice hut is rebuilt somewhere new
+- **Why**: Nick, 8 Dec 2026: "the guy keeps rebuilding the target same place all the time" (two pictures of a range, the hut with its target board at the far end). Fixed straight away as a bug.
+- **Cause**: every time a range was made (coming near it, or opening the game again) its hut started at spot 0, so it was always back in the same place; and a rebuild took the next spot whatever its place, which could be a few metres from the old one.
+- **Fix**: the hut's first spot comes from the shared clock (a new one every 10 minutes, the same for friends playing together), and a rebuild goes to the next spot at least 10 m from the old one (block "The hut's next spot").
+- **Records**: none new.
+- **Tests**: `catapult.test.mjs`: on real ranges every rebuild moves at least 10 m, another visit later starts elsewhere, friends at the same time get the same spot. Browser test "SPEC-103": the hut knocked down goes up at least 10 m away.
+- **Checked**: syntax, the fast tests, the SPEC-103 browser test. **Not checked**: Nick has not played it; two friends at one range; the Android app.
+- **Note**: Nick's pictures still show "2.6 km away" at the range, so they were probably taken on 0.6.200 or before; 0.6.201 hides the arrow there after a reload.
+
 ## 0.6.201: Catapult practice starts at the catapult, and a view from above while aiming
 - **Why**: Nick, 8 Dec 2026, three pictures at a catapult range: following Catapult practice (2 of 4), standing at the catapult, the arrow still said "Catapult range · 4 m away" and nothing said what to do; with the practice not followed, the arrow pointed at an errand 2.6 km away ("Once selected it immediately points in the middle of nowhere"); and "first person view doesn't work well ... so I can visibly see the targets or better yet an aerial view". Fixed straight away as bugs.
 - **Cause**: (1) the arrow led to the range's first catapult and hid only closer than 3 m, but a catapult is used from 4.5 m. (2) Stepping up to a catapult cleared the practice's goal (the same mistake as the humstone, 0.6.193), so after stepping away the one arrow fell back to an errand far off. (3) Go measured to each castle's middle, not to its range. (4) Through the eyes, the catapult filled the screen and the target could not be seen.
