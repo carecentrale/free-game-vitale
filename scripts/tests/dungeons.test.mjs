@@ -191,7 +191,7 @@ test('SPEC-087 done when 5 and 6: "too long to check" rooms appear only behind t
   assert.match(game, /notes: \{ name: 'Note-finder'/);
 });
 test('SPEC-087: every kind is tagged with its school subject, solo or team, an estimate, a goal; generic puzzle types only', () => {
-  eq(A.PUZZLE_KINDS.map(k => k.no).sort((a, b) => a - b), [1, 2, 3, 5, 8, 9, 10, 11, 12, 15, 16, 18, 20, 27, 28, 32, 33, 34, 35, 37, 38, 40]);
+  eq(A.PUZZLE_KINDS.map(k => k.no).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 40]);
   for (const K of A.PUZZLE_KINDS) { assert.ok(K.subject && ['solo', 'team'].includes(K.play) && K.est > 0 && K.goal, K.id); for (const f of ['make', 'solve', 'act', 'done', 'hint']) assert.equal(typeof K[f], 'function', K.id + ' ' + f); }
   for (const k of A.PUZZLE_KINDS) for (const s of ['on', 'w']) assert.ok(admin.includes("['pz_" + k.id + '_' + s + "', 'puzzles'"), k.id + ' ' + s);
 });

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.187 (3D)</title>
+<title>Adventurers of Drenerics v0.6.188 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3560,6 +3560,174 @@ function pzLatinCount(p, most, cnt, lim = 1e9) {
   go(0);
   return found;
 }
+// Helpers for the second group of room kinds (0.6.188)
+// Things to sort (words level): game words only
+const PZ_SORT = {
+  birds: ['robin', 'owl', 'crow', 'duck', 'heron', 'wren'],
+  trees: ['maple', 'oak', 'birch', 'pine', 'cedar', 'spruce'],
+  blocks: ['stone', 'sand', 'dirt', 'snow', 'clay', 'gravel'],
+  tools: ['axe', 'shovel', 'hammer', 'saw', 'rake', 'pick'],
+};
+// The shortest way across a grid (rows; '#' is blocked) from a to b, 4 ways: a list of [x, z] from a to b, or null
+function pzPath(grid, a, b, cnt) {
+  const H2 = grid.length, W2 = grid[0].length, prev = new Map([[a[0] + ',' + a[1], null]]), q = [a];
+  while (q.length) {
+    const [x, z] = q.shift(); if (cnt) cnt.n++;
+    if (x === b[0] && z === b[1]) { const out = []; let k = x + ',' + z; while (k) { out.unshift(k.split(',').map(Number)); k = prev.get(k); } return out; }
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz, k = nx + ',' + nz;
+      if (nx < 0 || nz < 0 || nx >= W2 || nz >= H2 || prev.has(k) || grid[nz][nx] === '#') continue;
+      prev.set(k, x + ',' + z); q.push([nx, nz]);
+    }
+  }
+  return null;
+}
+// Two water tanks: fill one ({ f }), empty one ({ e }), pour one into the other ({ p }). A new pair of levels, or null if nothing changes.
+function pzJugMove(caps, w, a) {
+  const n = w.slice();
+  if (a.f !== undefined) n[a.f] = caps[a.f];
+  else if (a.e !== undefined) n[a.e] = 0;
+  else if (a.p !== undefined) { const o = 1 - a.p, m = Math.min(n[a.p], caps[o] - n[o]); n[a.p] -= m; n[o] += m; }
+  return n[0] === w[0] && n[1] === w[1] ? null : n;
+}
+// With no target: how few moves reach each amount (a Map amount -> moves). With a target: the moves from start, or null.
+function pzJugs(caps, lim, cnt, target, start = [0, 0]) {
+  const key = w => w.join(','), seen = new Map([[key(start), null]]), q = [start], best = new Map();
+  const acts = [{ f: 0 }, { f: 1 }, { e: 0 }, { e: 1 }, { p: 0 }, { p: 1 }], dist = new Map([[key(start), 0]]);
+  while (q.length) {
+    const w = q.shift(), d = dist.get(key(w));
+    if (target !== undefined && w.includes(target)) { const path = []; let k = key(w); while (seen.get(k)) { const [pk, a] = seen.get(k); path.unshift(a); k = pk; } return path; }
+    for (const v of w) if (v > 0 && !best.has(v)) best.set(v, d);
+    for (const a of acts) {
+      if (++cnt.n > lim) return target === undefined ? best : null;
+      const n = pzJugMove(caps, w, a); if (!n || seen.has(key(n))) continue;
+      seen.set(key(n), [key(w), a]); dist.set(key(n), d + 1); q.push(n);
+    }
+  }
+  return target === undefined ? best : null;
+}
+// Ice floor: the stone slides until a rock or the edge. U is away from the door (z - 1), R is to the right (x + 1).
+const PZ_SLIDE = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
+function pzSlide(p, at, d) {
+  const [dx, dz] = PZ_SLIDE[d]; let [x, z] = at;
+  for (;;) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= p.W || nz >= p.H || p.rocks.some(q => q[0] === nx && q[1] === nz)) return [x, z]; x = nx; z = nz; }
+}
+// With no start: how few slides reach each stopping place (a Map "x,z" -> slides). With a start: the slides to the goal, or null.
+function pzIceAll(p, lim, cnt, start) {
+  const from = start || p.start, key = a => a[0] + ',' + a[1], seen = new Map([[key(from), null]]), dist = new Map([[key(from), 0]]), q = [from];
+  while (q.length) {
+    const at = q.shift();
+    if (start && at[0] === p.goal[0] && at[1] === p.goal[1]) { const path = []; let k = key(at); while (seen.get(k)) { const [pk, d] = seen.get(k); path.unshift({ d }); k = pk; } return path; }
+    for (const d of ['U', 'D', 'L', 'R']) {
+      if (++cnt.n > lim) return start ? null : dist;
+      const to = pzSlide(p, at, d); if (seen.has(key(to))) continue;
+      seen.set(key(to), [key(at), d]); dist.set(key(to), dist.get(key(at)) + 1); q.push(to);
+    }
+  }
+  if (start) return null;
+  dist.delete(key(from)); return dist;
+}
+// Sliding blocks on a 6 by 6 floor: block i moves one cell (d is 1 or -1 along its own way). New places, or null.
+function pzSlideMove(p, b, i, d) {
+  const B = p.blocks[i], [x, z] = b[i], nx = B.h ? x + d : x, nz = B.h ? z : z + d;
+  if (nx < 0 || nz < 0 || (B.h ? nx + B.len > 6 : nx > 5) || (B.h ? nz > 5 : nz + B.len > 6)) return null;
+  const cells = []; for (let k = 0; k < B.len; k++) cells.push(B.h ? [nx + k, nz] : [nx, nz + k]);
+  for (let j = 0; j < p.blocks.length; j++) {
+    if (j === i) continue;
+    const C2 = p.blocks[j], [cx, cz] = b[j];
+    for (let k = 0; k < C2.len; k++) { const ox = C2.h ? cx + k : cx, oz = C2.h ? cz : cz + k; if (cells.some(c => c[0] === ox && c[1] === oz)) return null; }
+  }
+  const n = b.map(q => q.slice()); n[i] = [nx, nz]; return n;
+}
+// The fewest one-cell moves that free the key (it reaches x 4): a list of [block, letter], or null
+function pzSlideSolve(p, lim, cnt, b) {
+  const start = b || p.st.b, key = s => s.map(q => q.join(',')).join(';'), seen = new Map([[key(start), null]]), q = [start];
+  while (q.length) {
+    const s = q.shift();
+    if (s[0][0] === 4) { const path = []; let k = key(s); while (seen.get(k)) { const [pk, m] = seen.get(k); path.unshift(m); k = pk; } return path; }
+    for (let i = 0; i < p.blocks.length; i++) for (const d of [-1, 1]) {
+      if (++cnt.n > lim) return null;
+      const n = pzSlideMove(p, s, i, d); if (!n || seen.has(key(n))) continue;
+      seen.set(key(n), [key(s), [i, p.blocks[i].h ? (d > 0 ? 'R' : 'L') : (d > 0 ? 'D' : 'U')]]); q.push(n);
+    }
+  }
+  return null;
+}
+// Pipes: N is away from the door (z - 1), E is to the right (x + 1). A pipe's open sides after r quarter turns.
+const PZ_SIDES = ['N', 'E', 'S', 'W'], PZ_STEP = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+const PZ_PIPE = { I: ['│', '─', '│', '─'], L: ['└', '┌', '┐', '┘'] };
+const pzOpp = d => ({ N: 'S', S: 'N', E: 'W', W: 'E' }[d]);
+const pzDirTo = (a, b) => b[0] > a[0] ? 'E' : b[0] < a[0] ? 'W' : b[1] > a[1] ? 'S' : 'N';
+const pzPipeOpen = (t, r) => (t === 'I' ? ['N', 'S'] : ['N', 'E']).map(s => PZ_SIDES[(PZ_SIDES.indexOf(s) + r) % 4]);
+// Follow the water from the left of row sr: { ok (it reaches the pool right of row tr), cells (wet ones, "x,z") }
+function pzFlow(p, rot) {
+  const cells = new Set(); let x = 0, z = p.sr, from = 'W';
+  for (let k = 0; k < p.W * p.H + 1; k++) {
+    if (x < 0 || z < 0 || x >= p.W || z >= p.H) return { ok: x === p.W && z === p.tr, cells };
+    const o = pzPipeOpen(p.cells[z][x].t, rot[z][x]);
+    if (!o.includes(from) || cells.has(x + ',' + z)) return { ok: false, cells };
+    cells.add(x + ',' + z);
+    const out = o.find(s => s !== from), [dx, dz] = PZ_STEP[out];
+    x += dx; z += dz; from = pzOpp(out);
+  }
+  return { ok: false, cells };
+}
+// Turns for every pipe the water passes (-1 for pipes it never reaches), the fewest taps first; null when no way
+function pzPipeSolve(p, lim, cnt) {
+  const rot = p.cells.map(row => row.map(() => -1)), used = new Set();
+  const go = (x, z, from) => {
+    if (x < 0 || z < 0 || x >= p.W || z >= p.H) return x === p.W && z === p.tr;
+    if (used.has(x + ',' + z)) return false;
+    const c = p.cells[z][x], tried = new Set();
+    for (let k = 0; k < 4; k++) {
+      if (++cnt.n > lim) return false;
+      const r = (p.st.r[z][x] + k) % 4, o = pzPipeOpen(c.t, r), sig = o.slice().sort().join('');
+      if (tried.has(sig) || !o.includes(from)) continue;
+      tried.add(sig);
+      const out = o.find(s => s !== from), [dx, dz] = PZ_STEP[out];
+      used.add(x + ',' + z); rot[z][x] = r;
+      if (go(x + dx, z + dz, pzOpp(out))) return true;
+      used.delete(x + ',' + z); rot[z][x] = -1;
+    }
+    return false;
+  };
+  return go(0, p.sr, 'W') ? rot : null;
+}
+// Shadow match: a shape of little cubes. Turn spins it round (about up), Tip rolls it forward. Always moved back to 0.
+const pzNorm = v => { const m = [0, 1, 2].map(i => Math.min(...v.map(q => q[i]))); return v.map(q => q.map((c, i) => c - m[i])); };
+const pzTurn = (v, a) => pzNorm(v.map(([x, y, z]) => a === 'y' ? [z, y, -x] : [x, -z, y]));
+const pzShadowKey = v => pzNorm(v).map(q => q.join(',')).sort().join(';');
+// Its shadow on the far wall: rows from the top, '#' shadow, '.' none, joined by '/'
+function pzShadow(v) {
+  const n = pzNorm(v), W2 = Math.max(...n.map(q => q[0])) + 1, H2 = Math.max(...n.map(q => q[1])) + 1, rows = [];
+  for (let y = H2 - 1; y >= 0; y--) { let s = ''; for (let x = 0; x < W2; x++) s += n.some(q => q[0] === x && q[1] === y) ? '#' : '.'; rows.push(s); }
+  return rows.join('/');
+}
+// Coded path: a move is an arrow and a number of steps (1 to 4). U is away from the door.
+const PZ_CODE_DIRS = ['U', 'R', 'D', 'L'], PZ_CODE_SYM = ['↑', '→', '↓', '←'];
+// The fewest moves from start to goal: a list of { d, n }, or null
+function pzRuns(grid, a, b) {
+  const H2 = grid.length, W2 = grid[0].length, key = q => q[0] + ',' + q[1], seen = new Map([[key(a), null]]), q = [a];
+  while (q.length) {
+    const at = q.shift();
+    if (at[0] === b[0] && at[1] === b[1]) { const path = []; let k = key(at); while (seen.get(k)) { const [pk, m] = seen.get(k); path.unshift(m); k = pk; } return path; }
+    for (const d of PZ_CODE_DIRS) {
+      const [dx, dz] = PZ_SLIDE[d];
+      for (let n = 1; n <= 4; n++) {
+        const x = at[0] + dx * n, z = at[1] + dz * n;
+        if (x < 0 || z < 0 || x >= W2 || z >= H2 || grid[z][x] === '#') break;
+        if (!seen.has(x + ',' + z)) { seen.set(x + ',' + z, [key(at), { d, n }]); q.push([x, z]); }
+      }
+    }
+  }
+  return null;
+}
+// Runs a program: true when the cart ends on the star without hitting a rock or the edge
+function pzRun(p, prog) {
+  let [x, z] = p.start;
+  for (const m of prog) { const [dx, dz] = PZ_SLIDE[PZ_CODE_DIRS[m.d]]; for (let k = 0; k < m.n; k++) { x += dx; z += dz; if (x < 0 || z < 0 || x >= p.W || z >= p.H || p.grid[z][x] === '#') return false; } }
+  return x === p.goal[0] && z === p.goal[1];
+}
 const PUZZLE_KINDS = [
   { id: 'code', no: 1, name: 'Hidden number code', subject: 'Number', play: 'solo', w: 10, est: 110, goal: 'Find the numbers and set the dial',
     make(r, c) {
@@ -4071,6 +4239,413 @@ const PUZZLE_KINDS = [
       p.stones.forEach((ch, i) => pieces.push({ k: 's' + i, at: 'stand', x: pzRow(p.stones.length, i), z: 5, up: 1.1, w: 0.6, h: 0.6, text: ch, bg: '#5a5f6a', fg: '#ffffff', a: { c: ch } }));
       return { pieces, sign: p.how === 'riddle' ? pzWrap(p.clue, 26) : [p.clue] };
     } },
+  { id: 'jigsaw', no: 4, name: 'Jigsaw', subject: 'Spatial', play: 'solo', w: 8, est: 120, goal: 'Fit the pieces to make the picture',
+    make(r, c) {
+      const [R, C] = c.depth < 11 || c.setting === 'gentle' ? [2, 2] : c.depth < 51 ? [2, 3] : [3, 4];
+      const faces = r.shuffle(PZ_RUNES.flatMap(s => PZ_COLOURS.map(col => ({ c: col, t: pzRuneChar(s) })))).slice(0, R * C);
+      return { kind: 'jigsaw', R, C, cells: faces, order: r.shuffle([...faces.keys()]), st: { sel: -1, put: faces.map(() => -1) } };
+    },
+    solve(p, lim) { const path = []; p.order.forEach(i => path.push({ pick: i }, { slot: i })); return new Set(p.cells.map(f => f.c + f.t)).size === p.cells.length && path.length <= lim ? { ok: true, path } : { ok: false, why: 'proven impossible' }; },
+    act(p, st, a) {
+      if (a.pick !== undefined) return st.put.includes(a.pick) ? st : { sel: a.pick, put: st.put };
+      if (st.sel < 0 || st.put[a.slot] >= 0) return { ...st, pop: true };
+      if (st.sel !== a.slot) return { sel: -1, put: st.put, pop: true };
+      const put = st.put.slice(); put[a.slot] = st.sel; return { sel: -1, put };
+    },
+    done: (p, st) => st.put.every((v, i) => v === i),
+    hint: (p, st) => st.sel >= 0 ? { slot: st.sel } : (i => i < 0 ? null : { pick: i })(p.order.find(i => st.put[i] < 0) ?? -1), answer: p => p.R * p.C,
+    tip: (p, h) => h.slot !== undefined ? 'Put it where the picture shows the same colour and rune.' : 'Pick up a piece, then tap its place on the floor.',
+    view(p, st) {
+      const pieces = [{ k: 'pic', at: 'wall', x: 6, z: 0, up: 3.8, w: 0.4 * p.C + 0.3, h: 0.4 * p.R + 0.2, grid: Array.from({ length: p.R }, (_, i) => p.cells.slice(i * p.C, i * p.C + p.C)) }];
+      for (let i = 0; i < p.R; i++) for (let j = 0; j < p.C; j++) { const s = i * p.C + j, v = st.put[s]; pieces.push({ k: 'slot' + s, at: 'floor', x: 6 + (j - (p.C - 1) / 2) * 1.05, z: 2 + (p.R - 1 - i) * 1.05, w: 0.95, h: 0.95, text: v < 0 ? '?' : p.cells[v].t, bg: v < 0 ? '#2b2238' : p.cells[v].c, fg: v < 0 ? '#ffe9a8' : '#ffffff', a: v < 0 ? { slot: s } : undefined }); }
+      const left = p.order.filter(i => st.put[i] < 0), per = Math.min(6, left.length);
+      left.forEach((i, n) => pieces.push({ k: 'pc' + i, at: 'stand', x: pzRow(per, n % per), z: n < 6 ? 6 : 7, up: n < 6 ? 1.0 : 1.5, w: 0.7, h: 0.7, text: p.cells[i].t, bg: p.cells[i].c, fg: '#ffffff', sel: st.sel === i, a: { pick: i } }));
+      return { pieces };
+    } },
+  { id: 'spot', no: 6, name: 'Spot the difference', subject: 'Spatial', play: 'solo', w: 8, est: 90, goal: 'Find what changed in the mirror room',
+    make(r, c) {
+      const k = c.depth < 11 ? 1 : c.depth < 51 ? 2 : 3, left = Array.from({ length: 9 }, () => ({ c: r.pick(PZ_COLOURS), s: r.pick(PZ_RUNES) }));
+      const right = left.map((_, i) => ({ ...left[Math.floor(i / 3) * 3 + 2 - i % 3] })), diff = r.shuffle([...Array(9).keys()]).slice(0, k);
+      for (const d of diff) { if (r() < 0.5) right[d].c = r.pick(PZ_COLOURS.filter(x => x !== right[d].c)); else right[d].s = r.pick(PZ_RUNES.filter(x => x !== right[d].s)); }
+      return { kind: 'spot', left, right, diff: diff.sort((a, b) => a - b), st: { found: [] } };
+    },
+    solve(p, lim) {
+      const real = p.right.map((x, i) => { const m = p.left[Math.floor(i / 3) * 3 + 2 - i % 3]; return x.c !== m.c || x.s !== m.s; }).map((v, i) => v ? i : -1).filter(i => i >= 0);
+      return real.join() === p.diff.join() && real.length <= lim ? { ok: true, path: real.map(d => ({ t: d })) } : { ok: false, why: 'proven impossible' };
+    },
+    act: (p, st, a) => st.found.includes(a.t) ? st : p.diff.includes(a.t) ? { found: [...st.found, a.t] } : { found: st.found, pop: true },
+    done: (p, st) => st.found.length === p.diff.length, hint: (p, st) => (d => d === undefined ? null : { t: d })(p.diff.find(d => !st.found.includes(d))), answer: p => p.diff.length,
+    tip: (p, h) => 'Look at row ' + (Math.floor(h.t / 3) + 1) + ' on the right. Compare it with the left side, as in a mirror.',
+    view(p, st) {
+      const pieces = [], cell = (side, i, x) => ({ c: x.c, s: x.s, x: (side === 'L' ? 2 : 8) + (i % 3), z: 2 + Math.floor(i / 3) });
+      p.left.forEach((x, i) => { const q = cell('L', i, x); pieces.push({ k: 'l' + i, at: 'stand', x: q.x, z: q.z, up: 1.1 + 0.05 * Math.floor(i / 3), w: 0.8, h: 0.8, text: pzRuneChar(x.s), bg: '#f6e3c6', fg: x.c }); });
+      p.right.forEach((x, i) => { const q = cell('R', i, x), f = st.found.includes(i); pieces.push({ k: 'r' + i, at: 'stand', x: q.x, z: q.z, up: 1.1 + 0.05 * Math.floor(i / 3), w: 0.8, h: 0.8, text: pzRuneChar(x.s), bg: f ? '#6dff6d' : '#f6e3c6', fg: x.c, a: f ? undefined : { t: i } }); });
+      return { pieces, sign: ['The right side is the left in a mirror.', 'Tap the ' + (p.diff.length === 1 ? 'one change' : p.diff.length + ' changes') + ' on the right.'] };
+    } },
+  { id: 'bells', no: 7, name: 'Bell tune', subject: 'Algebra', play: 'solo', w: 6, est: 80, goal: 'Listen, then ring the tune back',
+    make(r, c) {
+      const n = c.depth < 11 ? 3 : 4, len = c.setting === 'gentle' || c.depth < 6 ? 3 : c.depth < 26 ? 4 : c.depth < 51 ? 5 : 6;
+      const unit = Array.from({ length: Math.max(2, Math.ceil(len / 2)) }, () => r.int(0, n - 1)), tune = Array.from({ length: len }, (_, i) => unit[i % unit.length]);
+      if (new Set(tune).size < 2) tune[len - 1] = (tune[0] + 1) % n;
+      return { kind: 'bells', n, tune, st: { i: 0 } };
+    },
+    solve(p, lim) { return p.tune.every(b => b >= 0 && b < p.n) && p.tune.length <= lim ? { ok: true, path: p.tune.map(b => ({ b })) } : { ok: false, why: 'proven impossible' }; },
+    act: (p, st, a) => a.listen ? st : a.b === p.tune[st.i] ? { i: st.i + 1 } : { i: 0, pop: true },
+    done: (p, st) => st.i >= p.tune.length, hint: (p, st) => ({ b: p.tune[st.i] }), answer: p => p.tune.length,
+    tip: (p, h) => 'Tap Listen again. The next bell is the ' + PZ_COLOURS[h.b] + ' one.',
+    tune: p => p.tune,
+    view(p, st) {
+      const pieces = [{ k: 'listen', at: 'stand', x: 6, z: 2, up: 1.5, w: 1.2, h: 0.5, text: '♪ Listen', bg: '#3aa83a', fg: '#ffffff', a: { listen: 1 } },
+        { k: 'got', at: 'stand', x: 6, z: 2, up: 0.85, w: 1.2, h: 0.35, text: st.i + ' of ' + p.tune.length, bg: '#2b2238', fg: '#ffe9a8' }];
+      for (let b = 0; b < p.n; b++) pieces.push({ k: 'b' + b, at: 'stand', x: pzRow(p.n, b, 3, 9), z: 5, up: 1.3, w: 0.8, h: 0.8, text: String(b + 1), bg: PZ_COLOURS[b], fg: '#ffffff', a: { b } });
+      return { pieces, sign: ['Listen, then ring the bells in the same order'] };
+    } },
+  { id: 'sorting', no: 13, name: 'Sorting room', subject: 'Data', play: 'solo', w: 8, est: 90, goal: 'Sort everything into the right alcove',
+    make(r, c) {
+      let groups, items;
+      if (c.words <= 15) { groups = r.shuffle(PZ_COLOURS).slice(0, c.depth < 11 ? 2 : 3).map(col => ({ name: col, col })); items = groups.flatMap((g, gi) => Array.from({ length: c.depth < 11 ? 2 : 3 }, () => ({ g: gi, t: pzRuneChar(r.pick(PZ_RUNES)), c: g.col }))); }
+      else { const sets = r.shuffle(Object.keys(PZ_SORT)).slice(0, c.depth < 11 ? 2 : 3); groups = sets.map(k => ({ name: k })); items = sets.flatMap((k, gi) => r.shuffle(PZ_SORT[k]).slice(0, c.depth < 11 ? 2 : 3).map(w => ({ g: gi, t: w }))); }
+      return { kind: 'sorting', groups, items: r.shuffle(items), st: { sel: -1, put: items.map(() => -1) } };
+    },
+    solve(p, lim) { const path = []; p.items.forEach((it, i) => path.push({ pick: i }, { box: it.g })); return p.items.every(it => it.g >= 0 && it.g < p.groups.length) && path.length <= lim ? { ok: true, path } : { ok: false, why: 'proven impossible' }; },
+    act(p, st, a) {
+      if (a.pick !== undefined) return st.put[a.pick] >= 0 ? st : { sel: a.pick, put: st.put };
+      if (st.sel < 0) return { ...st, pop: true };
+      if (p.items[st.sel].g !== a.box) return { sel: -1, put: st.put, pop: true };
+      const put = st.put.slice(); put[st.sel] = a.box; return { sel: -1, put };
+    },
+    done: (p, st) => st.put.every(v => v >= 0), hint: (p, st) => st.sel >= 0 ? { box: p.items[st.sel].g } : (i => i < 0 ? null : { pick: i })(st.put.indexOf(-1)), answer: p => p.items.length,
+    tip: (p, h) => h.box !== undefined ? 'That one goes with the ' + p.groups[h.box].name + '.' : 'Pick up a thing, then tap the alcove it belongs in.',
+    view(p, st) {
+      const pieces = [], n = p.groups.length;
+      p.groups.forEach((g, gi) => pieces.push({ k: 'g' + gi, at: 'stand', x: pzRow(n, gi, 3, 9), z: 6, up: 1.6, w: 1.6, h: 0.5, text: g.name[0].toUpperCase() + g.name.slice(1) + ': ' + st.put.filter(v => v === gi).length, bg: g.col || '#9a6a3c', fg: '#ffffff', a: { box: gi } }));
+      const left = p.items.map((it, i) => i).filter(i => st.put[i] < 0), per = Math.min(5, left.length);
+      left.forEach((i, m) => { const it = p.items[i]; pieces.push({ k: 'i' + i, at: 'stand', x: pzRow(per, m % per), z: m < 5 ? 2 : 3.5, up: 1.1, w: it.c ? 0.7 : 1.4, h: it.c ? 0.7 : 0.45, text: it.t, bg: it.c ? '#f6e3c6' : '#5a5f6a', fg: it.c || '#ffffff', sel: st.sel === i, a: { pick: i } }); });
+      return { pieces, sign: ['Sort them into the alcoves'] };
+    } },
+  { id: 'power', no: 14, name: 'Power path', subject: 'Spatial', play: 'solo', w: 8, est: 100, goal: 'Join the crystal to the door with glowing wire',
+    make(r, c) {
+      const W = 5, H = c.depth < 11 ? 4 : 5, rocks = c.depth < 11 ? 3 : 6;
+      for (let t = 0; t < 40; t++) {
+        const grid = Array.from({ length: H }, () => Array(W).fill('.')), from = [r.int(0, W - 1), 0], to = [r.int(0, W - 1), H - 1];
+        for (let k = 0; k < rocks; k++) { const x = r.int(0, W - 1), z = r.int(1, H - 2); grid[z][x] = '#'; }
+        const sp = pzPath(grid, from, to);
+        if (!sp || sp.length < 4) continue;
+        return { kind: 'power', W, H, grid: grid.map(g => g.join('')), from, to, wires: sp.length - 2, st: { on: [] } };
+      }
+      return { kind: 'power', W, H, grid: [], from: [0, 0], to: [0, 0], wires: 0, st: { on: [] }, broken: true };
+    },
+    solve(p, lim) {
+      if (p.broken) return { ok: false, why: 'proven impossible' };
+      const cnt = { n: 0 }, sp = pzPath(p.grid, p.from, p.to, cnt);
+      if (cnt.n > lim) return { ok: false, why: 'too long to check' };
+      return sp && sp.length - 2 <= p.wires ? { ok: true, path: sp.slice(1, -1).map(([x, z]) => ({ x, z })) } : { ok: false, why: 'proven impossible' };
+    },
+    act(p, st, a) {
+      if ((a.x === p.from[0] && a.z === p.from[1]) || (a.x === p.to[0] && a.z === p.to[1]) || p.grid[a.z][a.x] === '#') return { ...st, pop: true };
+      const k = a.x + ',' + a.z;
+      if (st.on.includes(k)) return { on: st.on.filter(x => x !== k) };
+      return st.on.length >= p.wires ? { ...st, pop: true } : { on: [...st.on, k] };
+    },
+    done(p, st) { const g = p.grid.map((row, z) => [...row].map((ch, x) => (x === p.to[0] && z === p.to[1]) || st.on.includes(x + ',' + z) ? '.' : '#').join('')); return !!pzPath(g, p.from, p.to); },
+    hint(p, st) { const s = this.solve(p, 1e5); if (!s.ok) return null; const want = new Set(s.path.map(a => a.x + ',' + a.z)), off = st.on.find(k => !want.has(k)); if (off) { const [x, z] = off.split(',').map(Number); return { x, z }; } return s.path.find(a => !st.on.includes(a.x + ',' + a.z)) || null; },
+    answer: p => p.wires,
+    tip: (p, h) => 'Wire blocks join side to side, not corner to corner. Try the glowing square.',
+    view(p, st) {
+      const pieces = [];
+      for (let z = 0; z < p.H; z++) for (let x = 0; x < p.W; x++) {
+        const k = x + ',' + z, rock = p.grid[z][x] === '#', fr = x === p.from[0] && z === p.from[1], to = x === p.to[0] && z === p.to[1], on = st.on.includes(k);
+        pieces.push({ k: 'c' + k, at: 'floor', x: 6 + (x - (p.W - 1) / 2) * 1.05, z: 1.5 + z * 1.05, w: 0.95, h: 0.95, text: rock ? '■' : fr ? '◆' : to ? '▲' : on ? '+' : '', bg: rock ? '#5a5f6a' : fr ? '#9fd8ff' : to ? '#d9b45a' : on ? '#ffd54a' : '#3a3a44', fg: rock ? '#2b2238' : '#2b2238', a: rock || fr || to ? undefined : { x, z } });
+      }
+      pieces.push({ k: 'left', at: 'stand', x: 10.5, z: 1, up: 1.4, w: 1.2, h: 0.45, text: (p.wires - st.on.length) + ' wire left', bg: '#2b2238', fg: '#ffe9a8' });
+      return { pieces, sign: ['Join ◆ to ▲ with ' + p.wires + ' wire blocks'] };
+    } },
+  { id: 'lights', no: 19, name: 'Light switches', subject: 'Spatial', play: 'solo', w: 6, est: 100, goal: 'Shine on the switches to raise every platform',
+    make(r, c) {
+      const P = c.depth < 11 ? 3 : c.depth < 51 ? 4 : 5, S = P, links = Array.from({ length: S }, (_, i) => { const a = new Set([i]); if (c.depth >= 6 && r() < 0.7) a.add((i + r.int(1, P - 1)) % P); return [...a].sort(); });
+      let up = (1 << P) - 1;
+      for (let t = 0; t < 10 && up === (1 << P) - 1; t++) for (const s of r.shuffle([...Array(S).keys()]).slice(0, t < 9 ? Math.min(S, c.depth < 11 ? 2 : 3) : 1)) for (const q of links[s]) up ^= 1 << q;   // started from every platform up, so always solvable
+      return { kind: 'lights', P, links, st: { up } };
+    },
+    solve(p, lim) {
+      const goal = (1 << p.P) - 1, seen = new Map([[p.st.up, null]]), q = [p.st.up]; let n = 0;
+      while (q.length) { const u = q.shift(); if (u === goal) { const path = []; let k = u; while (seen.get(k)) { const [pk, s] = seen.get(k); path.unshift({ s }); k = pk; } return { ok: true, path }; }
+        for (let s = 0; s < p.links.length; s++) { if (++n > lim) return { ok: false, why: 'too long to check' }; let v = u; for (const b of p.links[s]) v ^= 1 << b; if (!seen.has(v)) { seen.set(v, [u, s]); q.push(v); } } }
+      return { ok: false, why: 'proven impossible' };
+    },
+    act(p, st, a) { let up = st.up; for (const b of p.links[a.s]) up ^= 1 << b; return { up }; },
+    done: (p, st) => st.up === (1 << p.P) - 1,
+    hint(p, st) { const s = this.solve({ ...p, st }, 1e5); return s.ok && s.path.length ? s.path[0] : null; }, answer: p => p.P,
+    tip: (p, h) => 'Try crystal ' + (h.s + 1) + ' and watch which platforms move.',
+    view(p, st) {
+      const pieces = [];
+      for (let q = 0; q < p.P; q++) { const up = st.up >> q & 1; pieces.push({ k: 'p' + q, at: 'floor', x: pzRow(p.P, q, 3, 9), z: 5.5, w: 1, h: 1, text: up ? '▲' : '▼', bg: up ? '#d9b45a' : '#3a3a44', fg: up ? '#2b2238' : '#9a8f80' }); }
+      p.links.forEach((_, s) => pieces.push({ k: 's' + s, at: 'stand', x: pzRow(p.links.length, s, 3, 9), z: 2.5, up: 1.2, w: 0.6, h: 0.6, text: String(s + 1), bg: '#9fd8ff', fg: '#2b2238', a: { s } }));
+      return { pieces, sign: ['Raise every platform'] };
+    } },
+  { id: 'water', no: 21, name: 'Water levels', subject: 'Spatial', play: 'solo', w: 6, est: 110, goal: 'Get the water to the mark',
+    make(r, c) {
+      const caps = r.pick(c.depth < 11 ? [[2, 3], [3, 4], [2, 5]] : c.depth < 51 ? [[3, 5], [3, 4], [4, 7], [2, 7]] : [[3, 5], [4, 7], [5, 8], [3, 7]]);
+      const far = pzJugs(caps, 1e5, { n: 0 }), want = c.depth < 11 ? [2, 3] : c.depth < 51 ? [3, 5] : [4, 8];
+      const ok = [...far.entries()].filter(([t, d]) => d >= want[0] && d <= want[1]);
+      const [target] = ok.length ? r.pick(ok) : [...far.entries()].sort((a, b) => b[1] - a[1])[0];
+      return { kind: 'water', caps, target, st: { w: [0, 0] } };
+    },
+    solve(p, lim) { const cnt = { n: 0 }, path = pzJugs(p.caps, lim, cnt, p.target, p.st.w); if (cnt.n > lim) return { ok: false, why: 'too long to check' }; return path ? { ok: true, path } : { ok: false, why: 'proven impossible' }; },
+    act(p, st, a) { const w = pzJugMove(p.caps, st.w, a); return w ? { w } : { ...st, pop: true }; },
+    done: (p, st) => st.w.includes(p.target),
+    hint(p, st) { const s = this.solve({ ...p, st }, 1e5); return s.ok && s.path.length ? s.path[0] : null; }, answer: p => p.target,
+    tip: (p, h) => h.f !== undefined ? 'Fill tank ' + 'AB'[h.f] + '.' : h.e !== undefined ? 'Empty tank ' + 'AB'[h.e] + '.' : 'Pour tank ' + 'AB'[h.p] + ' into tank ' + 'AB'[1 - h.p] + '.',
+    view(p, st) {
+      const pieces = [];
+      [0, 1].forEach(t => {
+        const cx = t === 0 ? 3.5 : 8.5, lv = st.w[t], cap = p.caps[t];
+        pieces.push({ k: 'tank' + t, at: 'stand', x: cx, z: 5.5, up: 1.6, w: 0.9, h: 0.25 * cap + 0.2, grid: Array.from({ length: cap }, (_, i) => [cap - i <= lv ? 'blue' : '']) });
+        pieces.push({ k: 'lbl' + t, at: 'stand', x: cx, z: 5.5, up: 1.6 + (0.25 * cap + 0.2) / 2 + 0.25, w: 1.4, h: 0.35, text: 'Tank ' + 'AB'[t] + ': ' + lv + ' of ' + cap, bg: '#2b2238', fg: '#ffe9a8' });
+        pieces.push({ k: 'f' + t, at: 'stand', x: cx - 1.1, z: 2.5, up: 1.1, w: 1, h: 0.45, text: 'Fill', bg: '#3b6fd8', fg: '#ffffff', a: { f: t } });
+        pieces.push({ k: 'e' + t, at: 'stand', x: cx, z: 2.5, up: 1.1, w: 1, h: 0.45, text: 'Empty', bg: '#5a5f6a', fg: '#ffffff', a: { e: t } });
+        pieces.push({ k: 'p' + t, at: 'stand', x: cx + 1.1, z: 2.5, up: 1.1, w: 1, h: 0.45, text: t === 0 ? 'Pour → B' : 'Pour → A', bg: '#3aa83a', fg: '#ffffff', a: { p: t } });
+      });
+      return { pieces, sign: ['Get exactly ' + p.target + ' in a tank'] };
+    } },
+  { id: 'ice', no: 22, name: 'Ice floor', subject: 'Spatial', play: 'solo', w: 6, est: 100, goal: 'Slide the stone onto the star',
+    make(r, c) {
+      const W = c.depth < 11 ? 5 : 6, H = W, want = c.depth < 11 ? [2, 3] : c.depth < 51 ? [3, 5] : [4, 7];
+      for (let t = 0; t < 60; t++) {
+        const rocks = []; for (let k = 0; k < (W === 5 ? 4 : 7); k++) rocks.push([r.int(0, W - 1), r.int(0, H - 1)]);
+        const isRock = (x, z) => rocks.some(q => q[0] === x && q[1] === z), start = [r.int(0, W - 1), r.int(0, H - 1)]; if (isRock(...start)) continue;
+        const p = { kind: 'ice', W, H, rocks, start, goal: start };
+        const dist = pzIceAll(p, 1e5, { n: 0 }), ok = [...dist.entries()].filter(([k, d]) => d >= want[0] && d <= want[1]);
+        if (!ok.length) continue;
+        p.goal = r.pick(ok)[0].split(',').map(Number); p.st = { at: start.slice() };
+        return p;
+      }
+      return { kind: 'ice', W, H, rocks: [], start: [0, 0], goal: [0, 0], st: { at: [0, 0] }, broken: true };
+    },
+    solve(p, lim) { if (p.broken) return { ok: false, why: 'proven impossible' }; const cnt = { n: 0 }, path = pzIceAll(p, lim, cnt, p.st.at); if (cnt.n > lim) return { ok: false, why: 'too long to check' }; return path ? { ok: true, path } : { ok: false, why: 'proven impossible' }; },
+    act(p, st, a) { const to = pzSlide(p, st.at, a.d); return to[0] === st.at[0] && to[1] === st.at[1] ? { ...st, pop: true } : { at: to }; },
+    done: (p, st) => st.at[0] === p.goal[0] && st.at[1] === p.goal[1],
+    hint(p, st) { const s = this.solve({ ...p, st }, 1e5); return s.ok && s.path.length ? s.path[0] : null; }, answer: p => p.W,
+    tip: (p, h) => 'The stone slides until it hits a rock or the edge. Try ' + { L: 'left', R: 'right', U: 'up', D: 'down' }[h.d] + '.',
+    view(p, st) {
+      const pieces = [];
+      for (let z = 0; z < p.H; z++) for (let x = 0; x < p.W; x++) {
+        const rock = p.rocks.some(q => q[0] === x && q[1] === z), me = st.at[0] === x && st.at[1] === z, g = p.goal[0] === x && p.goal[1] === z;
+        pieces.push({ k: 'c' + x + ',' + z, at: 'floor', x: 6 + (x - (p.W - 1) / 2) * 0.9, z: 1.3 + (p.H - 1 - z) * 0.9, w: 0.85, h: 0.85, text: me ? '●' : rock ? '■' : g ? '★' : '', bg: rock ? '#5a5f6a' : '#cfe9f6', fg: me ? '#8a5a2b' : g ? '#d9a400' : '#2b2238' });
+      }
+      [['U', 6, 7.1, '↑'], ['D', 6, 6.4, '↓'], ['L', 5.2, 6.75, '←'], ['R', 6.8, 6.75, '→']].forEach(([d, x, up, t]) => pieces.push({ k: 'pad' + d, at: 'stand', x: x === 6 ? 6 : x, z: 7, up: d === 'U' ? 1.6 : d === 'D' ? 0.9 : 1.25, w: 0.5, h: 0.32, text: t, bg: '#3b6fd8', fg: '#ffffff', a: { d } }));
+      return { pieces, sign: ['Slide the ● onto the ★'] };
+    } },
+  { id: 'gears', no: 23, name: 'Gears', subject: 'Spatial', play: 'solo', w: 6, est: 90, goal: 'Fill the gap with gears so the door wheel turns the right way',
+    make(r, c) {
+      const L = c.depth < 11 ? 3 : c.depth < 51 ? r.int(4, 5) : r.int(5, 7);
+      let sizes; do { sizes = []; let s = 0; while (s < L) { const b = s + 2 <= L && r() < 0.5 ? 2 : 1; sizes.push(b); s += b; } } while (c.depth >= 11 && !sizes.includes(2) && L > 3);
+      return { kind: 'gears', L, want: sizes.length % 2 ? 'cw' : 'ccw', st: { chain: [] } };
+    },
+    solve(p, lim) {
+      let n = 0;
+      const go = (chain, s) => { if (++n > lim) return null; if (s === p.L) return (chain.length % 2 ? 'cw' : 'ccw') === p.want ? chain : null; for (const g of [1, 2]) if (s + g <= p.L) { const x = go([...chain, g], s + g); if (x) return x; } return null; };
+      const ch = go([], 0); if (n > lim) return { ok: false, why: 'too long to check' };
+      return ch ? { ok: true, path: ch.map(g => ({ g })) } : { ok: false, why: 'proven impossible' };
+    },
+    act(p, st, a) {
+      if (a.take) return st.chain.length ? { chain: st.chain.slice(0, -1) } : { ...st, pop: true };
+      const s = st.chain.reduce((x, y) => x + y, 0);
+      return s + a.g > p.L ? { ...st, pop: true } : { chain: [...st.chain, a.g] };
+    },
+    done: (p, st) => st.chain.reduce((x, y) => x + y, 0) === p.L && (st.chain.length % 2 ? 'cw' : 'ccw') === p.want,
+    hint(p, st) { const s = this.solve({ ...p, st }, 1e5); if (!s.ok) return null; const k = st.chain.findIndex((g, i) => !s.path[i] || g !== s.path[i].g); return k >= 0 || st.chain.length > s.path.length ? { take: 1 } : s.path[st.chain.length] || null; }, answer: p => p.L,
+    tip: (p, h) => h.take ? 'Take a gear back. Each gear turns the other way from the one before.' : 'Each gear turns the other way from the one before. Try a ' + (h.g === 2 ? 'big' : 'small') + ' gear.',
+    view(p, st) {
+      const pieces = [], x0 = 6 - (p.L + 1) / 2 * 0.85, dir = i => i % 2 ? '↻' : '↺';
+      pieces.push({ k: 'motor', at: 'stand', x: x0, z: 3, up: 1.5, w: 0.8, h: 0.8, text: '↻', bg: '#d9b45a', fg: '#2b2238' });
+      let s = 0; st.chain.forEach((g, i) => { pieces.push({ k: 'g' + i + '.' + g, at: 'stand', x: x0 + 0.85 * (s + g / 2 + 0.5), z: 3, up: 1.5, w: 0.8 * g, h: 0.4 + 0.35 * g, text: dir(i), bg: g === 2 ? '#b8862b' : '#c9b48c', fg: '#2b2238' }); s += g; });
+      const n = st.chain.length, full = s === p.L;
+      pieces.push({ k: 'door', at: 'stand', x: x0 + 0.85 * (p.L + 1), z: 3, up: 1.5, w: 0.8, h: 0.8, text: full ? (n % 2 ? '↻' : '↺') : '?', bg: '#5a5f6a', fg: '#ffffff' });
+      pieces.push({ k: 'small', at: 'stand', x: 3.5, z: 5.5, up: 1.1, w: 1.3, h: 0.45, text: 'Small gear', bg: '#c9b48c', fg: '#2b2238', a: { g: 1 } });
+      pieces.push({ k: 'big', at: 'stand', x: 6, z: 5.5, up: 1.1, w: 1.3, h: 0.45, text: 'Big gear', bg: '#b8862b', fg: '#2b2238', a: { g: 2 } });
+      pieces.push({ k: 'take', at: 'stand', x: 8.5, z: 5.5, up: 1.1, w: 1.3, h: 0.45, text: 'Take back', bg: '#5a5f6a', fg: '#ffffff', a: { take: 1 } });
+      return { pieces, sign: ['Fill the gap. The door wheel must turn ' + (p.want === 'cw' ? '↻' : '↺')] };
+    } },
+  { id: 'slide', no: 25, name: 'Sliding blocks', subject: 'Spatial', play: 'solo', w: 6, est: 140, goal: 'Slide the blocks to free the gold key',
+    make(r, c) {
+      const want = c.depth < 11 ? [2, 4] : c.depth < 51 ? [4, 8] : [6, 14];
+      for (let t = 0; t < 30; t++) {
+        const blocks = [{ x: 3, z: 2, len: 2, h: true, key: true }], occ = (x, z, bs) => bs.some(b => b.h ? z === b.z && x >= b.x && x < b.x + b.len : x === b.x && z >= b.z && z < b.z + b.len);
+        for (let k = 0; k < (c.depth < 11 ? 3 : 5); k++) { const h = r() < 0.4, len = r() < 0.7 ? 2 : 3, x = r.int(0, h ? 5 - len : 4), z = r.int(0, h ? 4 : 5 - len); const nb = { x, z, len, h }; let ok = true; for (let i = 0; i < len; i++) if (occ(h ? x + i : x, h ? z : z + i, blocks)) ok = false; if (ok && !(h && z === 2)) blocks.push(nb); }
+        let st = { b: blocks.map(b => [b.x, b.z]) }; const p = { kind: 'slide', blocks: blocks.map(b => ({ len: b.len, h: b.h, key: !!b.key })), st };
+        for (let k = 0; k < 80; k++) { const i = r.int(0, blocks.length - 1), d = r.pick([-1, 1]), n = pzSlideMove(p, st.b, i, d); if (n) st = { b: n }; }
+        p.st = { b: st.b, sel: -1 };
+        if (p.st.b[0][0] === 4) continue;
+        const s = pzSlideSolve(p, 2e4, { n: 0 });
+        if (s && s.length >= want[0] && s.length <= want[1]) return p;
+        if (s && t === 29) return p;
+      }
+      const p = { kind: 'slide', blocks: [{ len: 2, h: true, key: true }], st: { b: [[0, 2]], sel: -1 } }; return p;
+    },
+    solve(p, lim) {
+      const cnt = { n: 0 }, s = pzSlideSolve(p, lim, cnt); if (cnt.n > lim) return { ok: false, why: 'too long to check' };
+      if (!s) return { ok: false, why: 'proven impossible' };
+      const path = []; let sel = -1; for (const [i, d] of s) { if (sel !== i) { path.push({ sel: i }); sel = i; } path.push({ d }); } return { ok: true, path };
+    },
+    act(p, st, a) {
+      if (a.sel !== undefined) return { b: st.b, sel: a.sel };
+      if (st.sel < 0) return { ...st, pop: true };
+      const B = p.blocks[st.sel], d = B.h ? (a.d === 'R' ? 1 : a.d === 'L' ? -1 : 0) : (a.d === 'D' ? 1 : a.d === 'U' ? -1 : 0), n = d ? pzSlideMove(p, st.b, st.sel, d) : null;
+      return n ? { b: n, sel: st.sel } : { ...st, pop: true };
+    },
+    done: (p, st) => st.b[0][0] === 4,
+    hint(p, st) { const s = pzSlideSolve(p, 1e5, { n: 0 }, st.b); if (!s || !s.length) return null; const [i, d] = s[0]; return st.sel === i ? { d } : { sel: i }; }, answer: p => p.blocks.length,
+    tip: (p, h) => h.sel !== undefined ? (h.sel === 0 ? 'Move the gold key.' : 'Tap block ' + h.sel + ' first.') : 'Now slide it ' + { L: 'left', R: 'right', U: 'up', D: 'down' }[h.d] + '.',
+    view(p, st) {
+      const pieces = [], at = {};
+      p.blocks.forEach((B, i) => { const [x, z] = st.b[i]; for (let k = 0; k < B.len; k++) at[(B.h ? x + k : x) + ',' + (B.h ? z : z + k)] = i; });
+      for (let z = 0; z < 6; z++) for (let x = 0; x < 6; x++) { const i = at[x + ',' + z]; pieces.push({ k: 'c' + x + ',' + z, at: 'floor', x: 6 + (x - 2.5) * 0.9, z: 1.3 + (5 - z) * 0.9, w: 0.85, h: 0.85, text: i === undefined ? '' : i === 0 ? 'KEY' : String(i), bg: i === undefined ? '#3a3a44' : i === 0 ? '#d9b45a' : PZ_COLOURS[i % 5], fg: '#2b2238', sel: i !== undefined && st.sel === i, a: i === undefined ? undefined : { sel: i } }); }
+      pieces.push({ k: 'exit', at: 'floor', x: 6 + 3.5 * 0.9, z: 1.3 + 3 * 0.9, w: 0.6, h: 0.85, text: '→', bg: '#6dff6d', fg: '#2b2238' });
+      [['U', 1.6, '↑'], ['D', 0.9, '↓'], ['L', 1.25, '←'], ['R', 1.25, '→']].forEach(([d, up, t]) => pieces.push({ k: 'pad' + d, at: 'stand', x: d === 'L' ? 1.6 : d === 'R' ? 2.6 : 2.1, z: 3, up, w: 0.45, h: 0.3, text: t, bg: '#3b6fd8', fg: '#ffffff', a: { d } }));
+      return { pieces, sign: ['Tap a block, then an arrow. Free the KEY →'] };
+    } },
+  { id: 'pipes', no: 26, name: 'Pipes', subject: 'Spatial', play: 'solo', w: 6, est: 120, goal: 'Turn the pipes so the water reaches the pool',
+    make(r, c) {
+      const W = c.depth < 11 ? 3 : c.depth < 51 ? 4 : 5, H = c.depth < 11 ? 3 : 4;
+      for (let t = 0; t < 60; t++) {
+        const sr = r.int(0, H - 1), tr = r.int(0, H - 1), path = [[0, sr]], seen = new Set(['0,' + sr]);
+        let ok = false;
+        for (let k = 0; k < 40; k++) { const [x, z] = path[path.length - 1]; if (x === W - 1 && z === tr) { ok = true; break; } const nx = r.shuffle([[1, 0], [0, 1], [0, -1], [1, 0]]).map(([dx, dz]) => [x + dx, z + dz]).find(([a, b]) => a >= 0 && b >= 0 && a < W && b < H && !seen.has(a + ',' + b)); if (!nx) break; path.push(nx); seen.add(nx.join()); }
+        if (!ok) continue;
+        const cells = Array.from({ length: H }, () => Array.from({ length: W }, () => ({ t: r.pick(['I', 'L']), r: r.int(0, 3) })));
+        path.forEach(([x, z], i) => { const a = i ? pzDirTo(path[i - 1], [x, z]) : 'W', prev = i ? pzOpp(a) : 'W', next = i + 1 < path.length ? pzDirTo([x, z], path[i + 1]) : 'E'; const want = [prev, next].sort().join(''), I = want === 'EW' || want === 'NS'; cells[z][x] = { t: I ? 'I' : 'L', r: r.int(0, 3) }; });
+        const p = { kind: 'pipes', W, H, sr, tr, cells, st: { r: cells.map(row => row.map(c2 => c2.r)) } };
+        if (pzFlow(p, p.st.r).ok) continue;
+        return p;
+      }
+      return { kind: 'pipes', W: 1, H: 1, sr: 0, tr: 0, cells: [[{ t: 'I', r: 1 }]], st: { r: [[1]] }, broken: true };
+    },
+    solve(p, lim) {
+      const cnt = { n: 0 }, rot = pzPipeSolve(p, lim, cnt); if (cnt.n > lim) return { ok: false, why: 'too long to check' };
+      if (!rot) return { ok: false, why: 'proven impossible' };
+      const path = []; rot.forEach((row, z) => row.forEach((v, x) => { if (v < 0) return; for (let k = 0, q = p.st.r[z][x]; q !== v && k < 4; k++, q = (q + 1) % 4) path.push({ x, z }); }));
+      return path.length ? { ok: true, path } : { ok: false, why: 'proven impossible' };
+    },
+    act(p, st, a) { const r2 = st.r.map(row => row.slice()); r2[a.z][a.x] = (r2[a.z][a.x] + 1) % 4; return { r: r2 }; },
+    done: (p, st) => pzFlow(p, st.r).ok,
+    hint(p, st) { const s = this.solve({ ...p, st }, 1e5); return s.ok && s.path.length ? s.path[0] : null; }, answer: p => p.W,
+    tip: (p, h) => 'Follow the water from the left. Turn the glowing pipe.',
+    view(p, st) {
+      const pieces = [], wet = pzFlow(p, st.r).cells;
+      for (let z = 0; z < p.H; z++) for (let x = 0; x < p.W; x++) { const c2 = p.cells[z][x]; pieces.push({ k: 'c' + x + ',' + z, at: 'floor', x: 6 + (x - (p.W - 1) / 2) * 1.05, z: 2 + (p.H - 1 - z) * 1.05, w: 0.95, h: 0.95, text: PZ_PIPE[c2.t][st.r[z][x]], bg: wet.has(x + ',' + z) ? '#9fd8ff' : '#e8dcc0', fg: '#2b2238', a: { x, z } }); }
+      pieces.push({ k: 'src', at: 'floor', x: 6 - (p.W + 1) / 2 * 1.05, z: 2 + (p.H - 1 - p.sr) * 1.05, w: 0.7, h: 0.7, text: '≈', bg: '#3b6fd8', fg: '#ffffff' });
+      pieces.push({ k: 'pool', at: 'floor', x: 6 + (p.W + 1) / 2 * 1.05, z: 2 + (p.H - 1 - p.tr) * 1.05, w: 0.7, h: 0.7, text: '◎', bg: '#d9b45a', fg: '#2b2238' });
+      return { pieces, sign: ['Turn the pipes so the water reaches ◎'] };
+    } },
+  { id: 'pattern', no: 29, name: 'Pattern copy', subject: 'Spatial', play: 'solo', w: 8, est: 100, goal: 'Copy the wall\'s pattern onto the floor',
+    make(r, c) {
+      const R = 3, C = c.depth < 11 ? 3 : 4, cols = r.shuffle(PZ_COLOURS).slice(0, c.depth < 11 ? 2 : 3), mirror = c.depth >= 26 && r() < 0.5;
+      const pic = Array.from({ length: R }, () => Array.from({ length: C }, () => r.int(-1, cols.length - 1)));
+      if (pic.flat().every(v => v < 0)) pic[0][0] = 0;
+      const want = mirror ? pic.map(row => row.slice().reverse()) : pic;
+      return { kind: 'pattern', R, C, cols, pic, want, mirror, st: { put: want.map(row => row.map(() => -1)) } };
+    },
+    solve(p, lim) { const path = []; p.want.forEach((row, i) => row.forEach((v, j) => { for (let k = 0; k <= v; k++) path.push({ i, j }); })); return path.length && path.length <= lim ? { ok: true, path } : { ok: false, why: path.length ? 'too long to check' : 'proven impossible' }; },
+    act(p, st, a) { const put = st.put.map(row => row.slice()); put[a.i][a.j] = put[a.i][a.j] + 1 >= p.cols.length ? -1 : put[a.i][a.j] + 1; return { put }; },
+    done: (p, st) => st.put.every((row, i) => row.every((v, j) => v === p.want[i][j])),
+    hint: (p, st) => { for (let i = 0; i < p.R; i++) for (let j = 0; j < p.C; j++) if (st.put[i][j] !== p.want[i][j]) return { i, j }; return null; }, answer: p => p.C,
+    tip: (p, h) => 'Row ' + (h.i + 1) + ', square ' + (h.j + 1) + ' from the left' + (p.mirror ? ', as in a mirror.' : '.'),
+    view(p, st) {
+      const pieces = [{ k: 'pic', at: 'wall', x: 6, z: 0, up: 3.8, w: 0.4 * p.C + 0.3, h: 0.4 * p.R + 0.2, grid: p.pic.map(row => row.map(v => v < 0 ? '' : p.cols[v])) }];
+      for (let i = 0; i < p.R; i++) for (let j = 0; j < p.C; j++) { const v = st.put[i][j]; pieces.push({ k: 'c' + i + j, at: 'floor', x: 6 + (j - (p.C - 1) / 2) * 1.05, z: 2.5 + (p.R - 1 - i) * 1.05, w: 0.95, h: 0.95, text: '', bg: v < 0 ? '#3a3a44' : p.cols[v], a: { i, j } }); }
+      pieces.push({ k: 'say', at: 'stand', x: 6, z: 6.6, up: 1.9, w: 2.2, h: 0.45, text: p.mirror ? 'Copy it as in a mirror' : 'Copy the pattern', bg: '#2b2238', fg: '#ffe9a8' });
+      return { pieces };
+    } },
+  { id: 'shadow', no: 30, name: 'Shadow match', subject: 'Spatial', play: 'solo', w: 6, est: 90, goal: 'Turn the shape until its shadow fits the outline',
+    make(r, c) {
+      const n = c.depth < 11 ? 3 : c.depth < 51 ? 4 : 5;
+      for (let t = 0; t < 60; t++) {
+        const vox = [[0, 0, 0]]; while (vox.length < n) { const [x, y, z] = r.pick(vox), d = r.pick([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]), q = [x + d[0], y + d[1], z + d[2]]; if (!vox.some(v => v.join() === q.join())) vox.push(q); }
+        const turns = Array.from({ length: r.int(1, c.depth < 11 ? 2 : 4) }, () => r.pick(['y', 'x'])); let tv = vox; for (const a of turns) tv = pzTurn(tv, a);
+        const target = pzShadow(tv);
+        if (pzShadow(vox) === target) continue;
+        const p = { kind: 'shadow', vox, target, st: { v: vox } };
+        if (this.solve(p, 1e4).ok) return p;
+      }
+      return { kind: 'shadow', vox: [[0, 0, 0]], target: '', st: { v: [[0, 0, 0]] }, broken: true };
+    },
+    solve(p, lim) {
+      if (p.broken) return { ok: false, why: 'proven impossible' };
+      const key = v => pzShadowKey(v), start = p.st.v, seen = new Map([[key(start), null]]), q = [start]; let n = 0;
+      while (q.length) { const v = q.shift(); if (pzShadow(v) === p.target) { const path = []; let k = key(v); while (seen.get(k)) { const [pk, a] = seen.get(k); path.unshift({ r: a }); k = pk; } return path.length ? { ok: true, path } : { ok: false, why: 'proven impossible' }; }
+        for (const a of ['y', 'x']) { if (++n > lim) return { ok: false, why: 'too long to check' }; const w = pzTurn(v, a), k = key(w); if (!seen.has(k)) { seen.set(k, [key(v), a]); q.push(w); } } }
+      return { ok: false, why: 'proven impossible' };
+    },
+    act: (p, st, a) => ({ v: pzTurn(st.v, a.r) }),
+    done: (p, st) => pzShadow(st.v) === p.target,
+    hint(p, st) { const s = this.solve({ ...p, st }, 1e5); return s.ok && s.path.length ? s.path[0] : null; }, answer: p => p.vox.length,
+    tip: (p, h) => h.r === 'y' ? 'Try Turn: it spins the shape round.' : 'Try Tip: it rolls the shape forward.',
+    view(p, st) {
+      const g = s => s.split('/').map(row => [...row].map(ch => ch === '#' ? 'black' : ''));
+      return { pieces: [
+        { k: 'out', at: 'stand', x: 3.4, z: 4, up: 1.7, w: 1.0, h: 0.85, grid: g(p.target) },
+        { k: 'shape', at: 'stand', x: 6, z: 4, up: 1.3, vox: st.v, bg: 'yellow', s: 0.3 },
+        { k: 'mine', at: 'stand', x: 8.6, z: 4, up: 1.7, w: 1.0, h: 0.85, grid: g(pzShadow(st.v)) },
+        { k: 'turn', at: 'stand', x: 4.6, z: 2.2, up: 0.8, w: 1.1, h: 0.45, text: '⟳ Turn', bg: '#3b6fd8', fg: '#ffffff', a: { r: 'y' } },
+        { k: 'tip', at: 'stand', x: 7.4, z: 2.2, up: 0.8, w: 1.1, h: 0.45, text: '⤵ Tip', bg: '#3aa83a', fg: '#ffffff', a: { r: 'x' } }], sign: ['Make its shadow fit the outline'] };
+    } },
+  { id: 'coded', no: 31, name: 'Coded path', subject: 'Algebra', play: 'solo', w: 6, est: 120, goal: 'Write the moves that take the cart to the star',
+    make(r, c) {
+      const W = 5, H = 5;
+      for (let t = 0; t < 60; t++) {
+        const rocks = []; for (let k = 0; k < (c.depth < 11 ? 2 : 5); k++) rocks.push([r.int(0, W - 1), r.int(0, H - 1)]);
+        const grid = Array.from({ length: H }, (_, z) => Array.from({ length: W }, (_, x) => rocks.some(q => q[0] === x && q[1] === z) ? '#' : '.').join(''));
+        const start = [r.int(0, W - 1), H - 1], goal = [r.int(0, W - 1), 0];
+        if (grid[start[1]][start[0]] === '#' || grid[goal[1]][goal[0]] === '#') continue;
+        const runs = pzRuns(grid, start, goal);
+        if (!runs || runs.length < (c.depth < 11 ? 2 : 3) || runs.length > 4 || runs.some(x => x.n > 4)) continue;
+        return { kind: 'coded', W, H, grid, start, goal, slots: runs.length, st: { prog: runs.map(() => ({ d: 0, n: 1 })), won: false } };
+      }
+      return { kind: 'coded', W, H, grid: [], start: [0, 0], goal: [0, 0], slots: 0, st: { prog: [], won: false }, broken: true };
+    },
+    solve(p, lim) {
+      if (p.broken) return { ok: false, why: 'proven impossible' };
+      const runs = pzRuns(p.grid, p.start, p.goal); if (!runs || runs.length > p.slots) return { ok: false, why: 'proven impossible' };
+      const path = []; runs.forEach((x, i) => { const di = PZ_CODE_DIRS.indexOf(x.d); for (let k = 0; k < di; k++) path.push({ s: i, f: 'd' }); for (let k = 1; k < x.n; k++) path.push({ s: i, f: 'n' }); });
+      path.push({ go: 1 });
+      return path.length <= lim ? { ok: true, path } : { ok: false, why: 'too long to check' };
+    },
+    act(p, st, a) {
+      if (a.go) return pzRun(p, st.prog) ? { prog: st.prog, won: true } : { ...st, pop: true };
+      const prog = st.prog.map(x => ({ ...x }));
+      if (a.f === 'd') prog[a.s].d = (prog[a.s].d + 1) % 4; else prog[a.s].n = prog[a.s].n % 4 + 1;
+      return { prog, won: false };
+    },
+    done: (p, st) => st.won,
+    hint(p, st) { const runs = pzRuns(p.grid, p.start, p.goal); if (!runs) return null; for (let i = 0; i < p.slots; i++) { const want = runs[i]; if (!want) continue; if (PZ_CODE_DIRS[st.prog[i].d] !== want.d) return { s: i, f: 'd' }; if (st.prog[i].n !== want.n) return { s: i, f: 'n' }; } return { go: 1 }; },
+    answer: p => p.slots,
+    tip: (p, h) => h.go ? 'Now press Go!' : h.f === 'd' ? 'Change the arrow in move ' + (h.s + 1) + '.' : 'Change how many steps in move ' + (h.s + 1) + '.',
+    view(p, st) {
+      const pieces = [];
+      for (let z = 0; z < p.H; z++) for (let x = 0; x < p.W; x++) { const rock = p.grid[z][x] === '#', me = p.start[0] === x && p.start[1] === z, g = p.goal[0] === x && p.goal[1] === z; pieces.push({ k: 'c' + x + ',' + z, at: 'floor', x: 6 + (x - 2) * 0.9, z: 2 + (p.H - 1 - z) * 0.75, w: 0.85, h: 0.7, text: me ? '●' : g ? '★' : rock ? '■' : '', bg: rock ? '#5a5f6a' : '#e8dcc0', fg: me ? '#8a5a2b' : '#d9a400' }); }
+      st.prog.forEach((x, i) => { const cx = pzRow(p.slots + 1, i, 2.5, 9.5); pieces.push({ k: 'd' + i, at: 'stand', x: cx, z: 6.6, up: 1.55, w: 0.55, h: 0.45, text: PZ_CODE_SYM[x.d], bg: '#3b6fd8', fg: '#ffffff', a: { s: i, f: 'd' } }); pieces.push({ k: 'n' + i, at: 'stand', x: cx, z: 6.6, up: 1.0, w: 0.55, h: 0.45, text: '× ' + x.n, bg: '#5a5f6a', fg: '#ffffff', a: { s: i, f: 'n' } }); });
+      pieces.push({ k: 'go', at: 'stand', x: 9.5, z: 6.6, up: 1.3, w: 0.8, h: 0.5, text: 'Go', bg: '#3aa83a', fg: '#ffffff', a: { go: 1 } });
+      return { pieces, sign: ['Program the cart: arrow, then how many steps'] };
+    } },
+  { id: 'map', no: 36, name: 'Map reading', subject: 'Data', play: 'solo', w: 8, est: 80, goal: 'Read the map and find the hidden lever',
+    make(r, c) {
+      const N = c.depth < 11 ? 3 : 4, how = c.depth < 11 ? 'x' : c.depth < 51 ? 'grid' : 'steps';
+      const marks = r.shuffle([...Array(N * N).keys()]).slice(0, 3), lm = { [marks[0]]: '▲', [marks[1]]: '●' };
+      let ans = marks[2];
+      if (how === 'steps') { const from = marks[r.int(0, 1)], fx = from % N, fz = Math.floor(from / N), opts = []; for (let k = 0; k < N * N; k++) if (k !== from && !lm[k]) opts.push(k); ans = r.pick(opts); const dx = ans % N - fx, dz = Math.floor(ans / N) - fz; return { kind: 'map', N, how, lm, ans, clue: 'From the ' + lm[from] + ', go ' + [dx ? Math.abs(dx) + (dx > 0 ? ' right' : ' left') : '', dz ? Math.abs(dz) + (dz > 0 ? ' down' : ' up') : ''].filter(Boolean).join(' and ') + '.', st: { hit: false } }; }
+      return { kind: 'map', N, how, lm, ans, clue: how === 'x' ? 'The lever is under the X.' : 'The lever is under ' + 'ABCD'[ans % N] + (Math.floor(ans / N) + 1) + '.', st: { hit: false } };
+    },
+    solve(p, lim) { return !p.lm[p.ans] && lim > 0 ? { ok: true, path: [{ t: p.ans }] } : { ok: false, why: 'proven impossible' }; },
+    act: (p, st, a) => a.t === p.ans ? { hit: true } : { hit: false, pop: true },
+    done: (p, st) => st.hit, hint: p => ({ t: p.ans }), answer: p => p.ans + 1,
+    tip: (p, h) => p.how === 'grid' ? 'Letters go across, numbers go down.' : 'Find the same mark on the floor as on the map.',
+    view(p, st) {
+      const g = Array.from({ length: p.N + 1 }, (_, i) => Array.from({ length: p.N + 1 }, (_, j) => i === 0 && j === 0 ? '' : i === 0 ? (p.how === 'grid' ? 'ABCD'[j - 1] : '') : j === 0 ? (p.how === 'grid' ? String(i) : '') : (k => p.lm[k] || (p.how === 'x' && k === p.ans ? 'X' : ''))((i - 1) * p.N + j - 1)));
+      const pieces = [{ k: 'map', at: 'wall', x: 6, z: 0, up: 3.8, w: 1.6, h: 1.2, grid: g }, { k: 'clue', at: 'stand', x: 6, z: 7.2, up: 2.0, w: 2.6, h: 0.6, text: p.clue, bg: '#2b2238', fg: '#ffe9a8' }];
+      for (let k = 0; k < p.N * p.N; k++) { const j = k % p.N, i = Math.floor(k / p.N); pieces.push({ k: 's' + k, at: 'floor', x: 6 + (j - (p.N - 1) / 2) * 1.2, z: 2 + (p.N - 1 - i) * 1.2, w: 1.05, h: 1.05, text: p.lm[k] || '', bg: '#c9b48c', fg: '#2b2238', a: p.lm[k] ? undefined : { t: k } }); }
+      return { pieces };
+    } },
   // ---- Team rooms (SPEC-088, 0.6.165): every hero's own device works out the room from where the heroes stand ----
   { id: 'switches', no: 38, name: 'Two switches far apart', subject: 'Team', play: 'team', w: 10, est: 60, goal: 'Stand on both switches at once',
     make: (r, c) => ({ kind: 'switches', apart: c.depth < 26 ? 8 : 9, st: { on: [false, false] } }),
@@ -4228,7 +4803,7 @@ function dunFloorPlan(o) {
       const K = pzKind(rm.kind), v = K.view(p, p.st);
       let st = p.st; for (const a of p.sol || []) { st = K.act(p, st, a); }
       const seenAt = new Set();
-      for (const pc of [...v.pieces, ...K.view(p, st).pieces]) if (pc.at === 'stand' || pc.at === 'floor') { const k = Math.round(pc.x) + ',' + Math.round(pc.z); if (seenAt.has(k)) continue; seenAt.add(k); props.push({ t: pc.a ? 'pv' : 'pvz', x: Math.round(pc.x), z: z0 + Math.round(pc.z) }); }
+      for (const pc of [...v.pieces, ...K.view(p, st).pieces]) if (pc.at === 'stand' || pc.at === 'floor') { const k = Math.round(pc.x) + ',' + Math.round(pc.z); if (seenAt.has(k)) continue; seenAt.add(k); props.push({ t: pc.a ? 'pv' : 'pvz', x: 12 - Math.round(pc.x), z: z0 + Math.round(pc.z) }); }
       if (v.sign) props.push({ t: 'plaque', x: 6, z: rm.z1, words: v.sign });
     }
     if (rm.mods.hazard) props.push({ t: 'monster', x: 2, z: rm.z1 - 1, rattler: o.setting !== 'gentle', patrol: true });
@@ -6392,6 +6967,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.188', title: 'Fifteen more puzzle rooms', items: [
+    'Fifteen new kinds of dungeon room: jigsaws, spot the difference, bell tunes, sorting rooms, power paths, light switches, water tanks, ice floors, gears, sliding blocks, pipes, pattern copies, shadow shapes, coded cart paths and map reading.',
+    'In a bell room, tap Listen to hear the tune, then ring it back.',
+    'The stones and lamps in puzzle rooms now read left to right as you walk in.'] },
   { v: '0.6.187', title: 'Ten new puzzle rooms', items: [
     'Ten new kinds of dungeon room: symbol codes, counting rooms, colour codes, colour mixing, memory tiles, logic grids, fraction rings, times-table doors, exact change and letter runes.',
     'Sums, fractions and coins follow your own maths level, and letter rooms your reading level.'] },
@@ -15299,7 +15878,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.187';
+const VERSION = '0.6.188';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15695,6 +16274,36 @@ const MARKET_SETTINGS = [
   ['pz_change_w', 'puzzles', 8, 0, 100],
   ['pz_letters_on', 'puzzles', 1, 0, 1],
   ['pz_letters_w', 'puzzles', 8, 0, 100],
+  ['pz_jigsaw_on', 'puzzles', 1, 0, 1],
+  ['pz_jigsaw_w', 'puzzles', 8, 0, 100],
+  ['pz_spot_on', 'puzzles', 1, 0, 1],
+  ['pz_spot_w', 'puzzles', 8, 0, 100],
+  ['pz_bells_on', 'puzzles', 1, 0, 1],
+  ['pz_bells_w', 'puzzles', 6, 0, 100],
+  ['pz_sorting_on', 'puzzles', 1, 0, 1],
+  ['pz_sorting_w', 'puzzles', 8, 0, 100],
+  ['pz_power_on', 'puzzles', 1, 0, 1],
+  ['pz_power_w', 'puzzles', 8, 0, 100],
+  ['pz_lights_on', 'puzzles', 1, 0, 1],
+  ['pz_lights_w', 'puzzles', 6, 0, 100],
+  ['pz_water_on', 'puzzles', 1, 0, 1],
+  ['pz_water_w', 'puzzles', 6, 0, 100],
+  ['pz_ice_on', 'puzzles', 1, 0, 1],
+  ['pz_ice_w', 'puzzles', 6, 0, 100],
+  ['pz_gears_on', 'puzzles', 1, 0, 1],
+  ['pz_gears_w', 'puzzles', 6, 0, 100],
+  ['pz_slide_on', 'puzzles', 1, 0, 1],
+  ['pz_slide_w', 'puzzles', 6, 0, 100],
+  ['pz_pipes_on', 'puzzles', 1, 0, 1],
+  ['pz_pipes_w', 'puzzles', 6, 0, 100],
+  ['pz_pattern_on', 'puzzles', 1, 0, 1],
+  ['pz_pattern_w', 'puzzles', 8, 0, 100],
+  ['pz_shadow_on', 'puzzles', 1, 0, 1],
+  ['pz_shadow_w', 'puzzles', 6, 0, 100],
+  ['pz_coded_on', 'puzzles', 1, 0, 1],
+  ['pz_coded_w', 'puzzles', 6, 0, 100],
+  ['pz_map_on', 'puzzles', 1, 0, 1],
+  ['pz_map_w', 'puzzles', 8, 0, 100],
   ['pz_mod_base', 'puzzles', 5, 0, 100],
   ['pz_mod_step', 'puzzles', 2, 0, 50],
   ['pz_hint', 'puzzles', 180, 30, 1800],
@@ -20888,6 +21497,7 @@ function dunGridLabel(grid, w, h) {
   grid.forEach((row, i) => row.forEach((v, j) => {
     const x = ox + j * cs, y = oy + i * cs;
     if (v === null || v === undefined || v === '') { g.strokeStyle = '#c9b48c'; g.lineWidth = 2; g.strokeRect(x + 3, y + 3, cs - 6, cs - 6); return; }
+    if (typeof v === 'object') { g.fillStyle = dunCss(v.c); g.fillRect(x + 2, y + 2, cs - 4, cs - 4); g.fillStyle = '#ffffff'; g.strokeStyle = '#2b2238'; g.lineWidth = 4; g.font = 'bold ' + Math.floor(cs * 0.6) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText(String(v.t), x + cs / 2, y + cs / 2 + 2); g.fillText(String(v.t), x + cs / 2, y + cs / 2 + 2); return; }   // a picture square: colour and rune (jigsaw, 0.6.188)
     if (String(v).startsWith('#') || DUN_PZCOL[v] !== undefined) { g.fillStyle = dunCss(v); g.fillRect(x + 2, y + 2, cs - 4, cs - 4); }
     else { g.fillStyle = '#4a2e14'; g.font = 'bold ' + Math.floor(cs * 0.7) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(v), x + cs / 2, y + cs / 2 + 2); }
   }));
@@ -20901,8 +21511,9 @@ function dunPieceMesh(pc) {
   if (pc.grid) return dunGridLabel(pc.grid, pc.w || 1, pc.h || 1);
   return dunLabel(pc.text === undefined ? '' : pc.text, pc.w || 0.8, pc.h || 0.8, pc.sel ? '#3b6fd8' : dunCss(pc.bg) || '#f6e3c6', pc.sel ? '#ffffff' : dunCss(pc.fg) || '#4a2e14', true);
 }
+// A view's x runs left to right as the hero walks in (0.6.188: the camera looks along +z, so world x runs right to left)
 function dunPiecePlace(o, pc, rm) {
-  const x = dunWX(pc.x), z = dunWZ(rm.z0 + (pc.z || 0));
+  const x = dunWX(12 - pc.x), z = dunWZ(rm.z0 + (pc.z || 0));
   if (pc.at === 'floor') { o.position.set(x, dunWY(DUN_ON_FLOOR), z); if (!pc.vox && !pc.thing) dunFlat(o.userData.face || o); }
   else if (pc.at === 'wall') { o.position.set(x, dunWY(pc.up || 4), DUN_Z0 + rm.z1 + 0.48); o.rotation.y = Math.PI; }
   else if (pc.at === 'wallW' || pc.at === 'wallE') { const w = pc.at === 'wallW'; o.position.set(w ? DUN_X0 + 1.02 : DUN_X0 + DUN_W - 1.02, dunWY(pc.up || 2), z); o.rotation.y = w ? Math.PI / 2 : -Math.PI / 2; }
@@ -20946,6 +21557,28 @@ function dunViewDraw(rm) {
 function dunPieceDrop(e) {
   e.o.parent && e.o.parent.remove(e.o);
   e.o.traverse(m => { const i = dunTaps.indexOf(m); if (i >= 0) dunTaps.splice(i, 1); if (m.material && m.material.map) m.material.map.dispose(); });
+}
+// Bell tune (0.6.188): Listen rings the tune, each bell lights as it rings; a bell rings when tapped. The notes are made by the
+// device (no sound file) and follow the Sounds slider.
+let dunAudio = null;
+function dunTone(i) {
+  sfxLog.push('bell' + i); if (sfxLog.length > 200) sfxLog.shift();
+  if (!audioStarted || audioQuit || document.hidden || !vol.sfx) return;
+  try {
+    const C = dunAudio || (dunAudio = new (window.AudioContext || window.webkitAudioContext)()), o = C.createOscillator(), g = C.createGain(), t = C.currentTime;
+    o.type = 'sine'; o.frequency.value = [523.25, 659.25, 783.99, 1046.5][i % 4];
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35 * VOL[vol.sfx], t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    o.connect(g); g.connect(C.destination); o.start(t); o.stop(t + 0.75);
+  } catch (e) { /* no sound on this device: the bells still light */ }
+}
+function dunBellFlash(rm, i) {
+  const e = rm.pv && rm.pv['b' + i], f = e && (e.o.userData.face || e.o); if (!f) return;
+  f.scale.setScalar(1.35); setTimeout(() => f.scale.setScalar(1), 350);
+}
+function dunBellsPlay(rm) {
+  if (rm.playing || rm.solved) return;
+  rm.playing = true; const tune = pzKind(rm.kind).tune(rm.p);
+  tune.forEach((b, k) => setTimeout(() => { if (DG) { dunTone(b); dunBellFlash(rm, b); } if (k === tune.length - 1) rm.playing = false; }, 300 + k * 650));
 }
 // ---- end of pieces drawn by their view ----
 function dunPut(o, x, z, up = 0) { o.position.set(dunWX(x), dunWY(up), dunWZ(z)); dunGroup.add(o); return o; }
@@ -21379,7 +22012,7 @@ function dunTapDo(info) {
   if (info.t === 'weight') return dunAct(rm, { w: info.i });
   if (info.t === 'rune') return dunAct(rm, { s: info.s });
   if (info.t === 'mirror') return dunAct(rm, { m: info.m });
-  if (info.t === 'pv') return dunAct(rm, info.a);
+  if (info.t === 'pv') { const K = pzKind(rm.kind); if (K.tune && info.a.listen) return dunBellsPlay(rm); if (K.tune && info.a.b !== undefined) { dunTone(info.a.b); dunBellFlash(rm, info.a.b); } return dunAct(rm, info.a); }
   if (info.t === 'chest') return dunTapChest();
   if (info.t === 'rest') return dunRestCard();
   if (info.t === 'dunna') { say(DUN_TEXT.dunna[1 + Math.floor(Math.random() * 5)], 2500); dunHint('dunna'); return; }
@@ -23636,7 +24269,7 @@ window.gameTest = {
     frames: dts => { for (const dt of dts) { update(dt); if (DG) dunTick(dt); } },   /* a frame below without drawing (0.6.186) */ loading: () => !!document.getElementById('dunLoad'),
     run: () => DG && JSON.parse(JSON.stringify({ id: DG.id, floor: DG.floor, hearts: DG.hearts, max: DG.max, setting: DG.setting, from: DG.from, last: DG.last, bag: DG.bag, cleared: DG.cleared, xp: DG.xp, subjects: DG.subjects, label: DG.label })),
     plan: () => dunP && { floor: dunP.floor, rooms: dunP.rooms.map(r => ({ type: r.type, kind: r.kind, solved: r.solved, z0: r.z0, z1: r.z1, door: r.door, ox: r.ox, oz: r.oz })), props: dunP.props.map(p => p.t), look: dunP.look, secret: !!dunP.secret, mons: DG.mons.map(m => ({ rattler: m.rattler, hp: m.hp, gone: !!m.gone, lx: m.x - DUN_X0 - 0.5, lz: m.z - DUN_Z0 - 0.5 })) },
-    room: i => dunP && JSON.parse(JSON.stringify({ p: dunP.rooms[i].p, st: dunP.rooms[i].st })),
+    room: i => dunP && JSON.parse(JSON.stringify({ p: dunP.rooms[i].p, st: dunP.rooms[i].st, hist: (dunP.rooms[i].hist || []).length })),
     solve: i => { const rm = dunP.rooms[i]; for (const a of rm.p.sol) dunAct(rm, a, true); return rm.solved; },
     act: (i, a) => { dunAct(dunP.rooms[i], a, true); return JSON.parse(JSON.stringify(dunP.rooms[i].st)); },
     // 0.6.187: the pieces of a kind drawn by its view, and a tap on one (as a finger's tap reaches dunTapDo)

@@ -82,3 +82,4 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Browser tests wait for the game's own clock, never for wall time (0.6.100).
 - Every bug report gets a test that fails before the fix and passes after; say in the changelog what was checked and what Nick has not played yet.
 - A bar or strip shown at the top of the screen (the first adventure's step bar) must push down the other top strips under it, such as the dungeon's hearts (`--tutH`), checked on a phone picture (0.6.183).
+- Dungeon room pieces (0.6.188): below, the camera looks along +z, so world x runs right to left on screen. A kind's `view` gives x left to right as the child sees it; `dunPiecePlace` and the walk check's props turn it (12 - x). Never place a view piece at `dunWX(pc.x)` directly.

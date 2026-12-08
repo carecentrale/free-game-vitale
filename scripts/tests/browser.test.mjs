@@ -6596,6 +6596,26 @@ test('0.6.186: below, a monster has the life bar of the world just over its head
 // Every kind drawn by its view: it comes up in a dungeon, its pieces are drawn and can be tapped (walked up to, as a child
 // would), the hint's arrow shows over the next piece, a wrong tap pops back with nothing lost, and the game's own answer
 // tapped piece by piece opens the door. Undo and Reset room work.
+test('SPEC-087 more kinds (0.6.188): Bell tune rings its tune on Listen (one note a bell, lit as it rings) without counting a move, and a view reads left to right as the hero walks in', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await page.evaluate(() => { const D = window.gameTest.dun, w = {}; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'bells' ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); });
+    await dunWaitIn(page);
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, D = g.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'bells'), rm = P.rooms[i];
+      D.goTo(6, rm.z0 + 1, 0.01, Math.PI); D.tick(0.01);
+      const pcs = D.pieces(i), x = k => pcs.find(p => p.k === k).at[0], hist = D.room(i).hist, n0 = g.sfxLog.length;
+      D.tapPiece(i, { listen: 1 });
+      return { i, tune: D.room(i).p.tune, hist0: hist, hist1: D.room(i).hist, st: D.room(i).st.i, left: x('b0') > x('b1'), n0 };
+    });
+    assert.ok(r.i >= 0);
+    assert.ok(r.left, 'bell 1 is left of bell 2 on screen (world x runs right to left)');
+    assert.equal(r.hist1, r.hist0, 'Listen is not a move'); assert.equal(r.st, 0);
+    await page.waitForFunction(n => window.gameTest.sfxLog.filter(k => /^bell/.test(k)).length >= n, r.tune.length, { timeout: 30000 });
+    const heard = await page.evaluate(() => window.gameTest.sfxLog.filter(k => /^bell/.test(k)));
+    assert.deepEqual(heard.slice(-r.tune.length), r.tune.map(b => 'bell' + b), 'the tune, in order');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
 test('SPEC-087 more kinds (0.6.187): every new kind is drawn, tapped through to an open door, with Hint, Undo and Reset room', { skip, timeout: 600000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
