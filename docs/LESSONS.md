@@ -70,6 +70,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A place joined from elsewhere uses that place's own start point, never the spot picked for a new world (0.6.87).
 - Monsters below (the Underhum) are world monsters (`ENEMY_KINDS`, in `enemies`): give a new kind its own `height` and reuse the world's functions (`updateLifeBars`, `enemyTurn`, `enemySquash`, `hurtEnemy`) instead of a copy; only where it goes and what a touch does are the Underhum's own (0.6.186). Test hooks that look for things in the scene use `playRoot()`, not `scene`.
 
+- Anything that places the hero (a step-up, a jump to a spot) stands them on the highest land under the whole body (`heroStandTop`), never only under its middle: a body 0.6 wide can reach a higher cell next door and start inside it, stuck (0.6.198, catapults). A safety net lifts a hero found inside blocks; its error reports (`unstuck`) show places that still do it.
 - A hero standing on the ground can be a hair below the top of its block: height checks against "N blocks above the ground" need a little give (0.05), or a 2-block ledge reads as 2.01 and is refused (0.6.190).
 - A jump can carry a running hero much further than it lifts: a second jump tapped late nearly doubles the distance in the air. Before a jump change, check every gap a puzzle relies on (lava rows, pits), not only wall heights (0.6.190, SPEC-101).
 

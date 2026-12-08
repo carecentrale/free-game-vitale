@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.197 (3D)</title>
+<title>Adventurers of Drenerics v0.6.198 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -6664,6 +6664,41 @@ function hitsBlocks(x, y, z) {
   }
   return false;
 }
+// ---- Never stuck in the ground (0.6.198, Nick's bug of 8 Dec 2026) ----
+// Anything that puts the hero somewhere (a step-up, a jump to a spot) stands them on the highest land under the whole body,
+// never only under its middle. And a safety net: a hero found inside blocks for a moment is lifted onto the nearest free
+// spot above (at most 4 blocks), else beside (2 blocks around), else the world's start. Blocks only: trees and airships
+// have their own rules. Never while pulling up onto a ledge.
+// The highest land top under the hero's body at (x, z), or 0 where a chunk is not made yet
+function heroStandTop(x, z) {
+  let top = 0;
+  for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) { const t = landTopNow(x + dx, z + dz); if (!t) return 0; top = Math.max(top, t); }
+  return top;
+}
+let stuckT = 0;   // how long the hero has been inside blocks
+// A free spot for a hero stuck at (x, y, z): [x, y, z] or null
+function unstuckSpot(x, y, z) {
+  for (let n = 1; n <= 4; n++) { const ny = Math.floor(y + FOOT) + n; if (!hitsBlocks(x, ny, z)) return [x, ny, z]; }
+  for (let r = 1; r <= 2; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+    if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue;
+    const nx = Math.floor(x) + a + 0.5, nz = Math.floor(z) + b + 0.5;
+    for (let n = 0; n <= 4; n++) { const ny = Math.floor(y + FOOT) + n; if (!hitsBlocks(nx, ny, nz) && solid(get(Math.floor(nx), ny - 1, Math.floor(nz)))) return [nx, ny, nz]; }
+  }
+  return null;
+}
+// Every frame: true when the hero was lifted out
+function unstuckTick(dt) {
+  if (heroLedge || !hitsBlocks(px, py, pz)) { stuckT = 0; return false; }
+  stuckT += dt;
+  if (stuckT < 0.25) return false;
+  stuckT = 0;
+  const s = unstuckSpot(px, py, pz);
+  [px, py, pz] = s || topSpawnPoint();
+  vx = vy = vz = 0; onGround = false;
+  logError(new Error('hero inside blocks: lifted ' + (s ? 'out' : 'to the start')), 'unstuck');
+  return true;
+}
+// ---- end of never stuck in the ground ----
 
 // ---- Sound and music (0.6.60) ----
 // Every audio file comes from our own site (www/audio/). The list of files and their credits is www/audio/credits.json,
@@ -7441,6 +7476,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.198', title: 'No more getting stuck in the ground', items: [
+    'Fixed: stepping up to some catapults could put your hero inside the ground, stuck with only the helmet showing.',
+    'If a hero ever ends up inside blocks, the game now lifts them out onto the ground.'] },
   { v: '0.6.197', title: 'Yards and miles in the US', items: [
     'In the US, how far things are now shows in yards and miles (and heights in feet). Everywhere else it stays metres and km.',
     'New in Settings: Units. Pick Automatic, Metres and km, or Yards and miles.'] },
@@ -12971,6 +13009,7 @@ function update(dt) {
   try { hero3Tick(dt, inWater); } catch (e) { logError(e, '3D hero'); }   // the 3D heroes and their moves (0.6.161, SPEC-078)
 
   // Safety net (0.6.171, Nick's purple screen): back up in the world, never left out in the Underhum's box
+  unstuckTick(dt);   // never stuck in the ground (0.6.198)
   if (!dunP && dunUpSpot && px >= DUN_X0 - 2) { [px, py, pz] = dunUpSpot; vx = vy = vz = 0; logError(new Error('hero left in the dungeon box after a run'), 'dungeons'); }
   placeCamera(dt);
 
@@ -17232,7 +17271,7 @@ function catStepUp(L, i) {
   const k = L.cats[i], R = L.R;
   catAt = { L, i, turn: 0 };
   [px, pz] = catStandAt(k, R.yaw);
-  const gy = landTopNow(px, pz); if (gy) py = gy;
+  const gy = heroStandTop(px, pz); if (gy) py = gy;   // the whole body's floor, not the middle's: the back edge can be on a higher cell (0.6.198)
   vx = vz = 0;
   camPitch = -0.2;
   catMsg = CAT_TEXT.ready; catMsg2 = ''; catTipLine = '';
@@ -17551,7 +17590,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.197';
+const VERSION = '0.6.198';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26427,6 +26466,7 @@ window.gameTest = {
     range: () => { let best = null; for (const c of castlesIn(Math.floor(px - 300), Math.floor(pz - 300), Math.ceil(px + 300), Math.ceil(pz + 300))) { if (c.kind === 'tower') continue; const R = catRange(c), d = R ? Math.hypot(R.x - px, R.z - pz) : 1e9; if (R && (!best || d < best.d)) best = { d, R }; } return best ? { id: best.R.id, x: best.R.x, z: best.R.z, cats: best.R.cats, yaw: best.R.yaw, ring: best.R.ring } : null; },
     goTo: id => { const L = [...catNear.values()].find(x => !id || x.R.id === id); if (!L) return false; const k = L.cats[0]; px = k.x - L.R.dx * 2.4; pz = k.z - L.R.dz * 2.4; py = (landTopNow(px, pz) || k.y) + 0.01; vx = vy = vz = 0; return true; },
     step: (i = 0) => { const L = [...catNear.values()][0]; if (!L) return false; catStepUp(L, i); return true; },
+    where: () => [px, py, pz], hitsNow: () => hits(px, py, pz), top: (x, z) => landTopNow(x, z),
     away: () => catStepAway(), at: () => catAt ? { id: catAt.L.R.id, i: catAt.i, turn: catAt.turn } : null,
     set: (o = {}) => { if (Number.isInteger(o.what)) catHero.what = o.what; if (Number.isFinite(o.ang)) catHero.ang = o.ang; if (Number.isFinite(o.pull)) catHero.pull = o.pull; if (catAt && Number.isFinite(o.turn)) catAt.turn = catClampTurn(o.turn); catPanelDraw(); },
     aimAtRing: () => { if (!catAt) return null; const L = catAt.L, k = L.cats[catAt.i], r = catRingWorld(L), d = Math.hypot(r.x - k.x, r.z - k.z), yaw = Math.atan2(r.x - k.x, r.z - k.z); catAt.turn = catClampTurn(catAngDiff(yaw, L.R.yaw) * 180 / Math.PI); catHero.ang = 45; catHero.pull = Math.round(catPullFor(d + (r.y - k.y) * 0.4, 45, catHero.what) * 100) / 100; catPanelDraw(); return { d, turn: catAt.turn, pull: catHero.pull }; },

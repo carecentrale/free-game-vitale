@@ -7080,3 +7080,31 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
     assert.deepEqual(saved[1], saved[0]);
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [catapultGame()] }));
+// Nick's bug of 8 Dec 2026 (0.6.198): at this range the field points west, and the hero's spot behind the catapult had its back
+// edge on the next cell, one block higher: the hero started inside the ground and could not move. Now the hero stands on the
+// highest land under the whole body, and a hero found inside blocks is lifted out.
+test('0.6.198: stepping up to a catapult never puts the hero inside the ground; a hero inside blocks is lifted out', { skip, timeout: 300000 }, () =>
+  withGame(async (page) => {
+    await playing(page);
+    await page.waitForFunction(() => { const n = window.gameTest.cat.near(); return n.length && n[0].cats.every(k => k.body); }, null, { timeout: 90000 });
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, K = G.cat;
+      K.goTo(); K.step(0);
+      const up = { w: K.where(), hit: K.hitsNow() };
+      G.stepFrames(Array(20).fill(0.05));
+      const after = { w: K.where(), hit: K.hitsNow(), at: !!K.at() };
+      K.away();
+      // put the hero 1.5 blocks down into the ground beside the range: lifted out within half a second
+      const w = K.where(), top = K.top(w[0] + 3, w[2]);
+      G.setPos(w[0] + 3, top - 1.5, w[2]);
+      const buried = K.hitsNow();
+      G.stepFrames(Array(10).fill(0.05));
+      return { up, after, buried, out: { w: K.where(), hit: K.hitsNow(), top } };
+    });
+    assert.equal(r.up.hit, false, 'not inside the ground at the catapult: ' + JSON.stringify(r.up));
+    assert.equal(r.up.w[1], 11, 'standing on the higher cell under the back of the body');
+    assert.equal(r.after.hit, false); assert.ok(r.after.at, 'still at the catapult');
+    assert.ok(r.buried, 'the test really buried the hero');
+    assert.equal(r.out.hit, false, 'lifted out: ' + JSON.stringify(r.out));
+    assert.ok(r.out.w[1] >= r.out.top - 0.05, 'on top of the land');
+  }, { saves: [catapultGame()] }));

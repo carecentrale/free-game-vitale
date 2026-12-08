@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.198: No more getting stuck in the ground
+- **Why**: Nick, 8 Dec 2026: "I GOT STUCK IN THE FLOOR." (picture: the hero sunk in the grass beside a catapult range, only the helmet showing). Fixed straight away as a bug.
+- **Cause**: stepping up to a catapult (0.6.195) placed the hero 3.2 m behind it and stood them on the land under the middle of the body only. Where the field points west or north, the back edge of the body lands exactly on the next cell, outside the range's level pad, which can be a block higher. The hero started inside that block, and the game cannot move a body that is already inside blocks: no walking, falling or jumping. Reproduced at the test range (seed 4242, field pointing west).
+- **Fix**: (1) the catapult stands the hero on the highest land under the whole body (`heroStandTop`). (2) A safety net for every way in, block "Never stuck in the ground": a hero inside blocks for a quarter of a second is lifted onto the nearest free spot above (at most 4 blocks), else beside (2 blocks around), else the start of the world. Blocks only (trees and airships keep their own rules), never during a ledge pull-up. Each lift is written to the error reports (`unstuck`), so we can find other places that do it.
+- **Records**: none new; the lift goes to the existing error reports (no privacy change).
+- **Tests**: new `unstuck.test.mjs` (the block on a made-up world: the whole body's floor, the lift after a moment, beside, the start, not during a pull-up, the catapult uses it); browser test "0.6.198" (steps up at the test range: not inside the ground, standing at 11; a hero put 1.5 blocks into the ground is lifted out). The SPEC-103 browser test still passes.
+- **Checked**: syntax, the fast tests, the two browser tests in the cloud. **Not checked**: Nick has not played it; other catapult ranges in his own world; the Android app.
 ## 0.6.197: Yards and miles for US players, and a Units choice in Settings
 - **Why**: Nick, 8 Dec 2026: "KMs is for Canadians but for Americans it should be yards and miles." Built straight away at his request (not through the PM).
 - **What**: every distance and size a child reads now goes through one small block, Units (`unitsFar`, `unitsNear`, `unitsTall`, `unitsThin`): the quest arrow ("45 yards away", "1.2 miles away"; yards up to 999, then miles with one decimal), the catapult panel (landed, target, short, long, left, right in yards; the highest point in feet), the tree card (full-grown height in feet, trunk in inches), the bush card (feet) and the Ringbook's cards (feet). Metric words are unchanged.
