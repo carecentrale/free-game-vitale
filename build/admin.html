@@ -1164,9 +1164,17 @@ const MARKET = [
   ['badge_note_2', 'badges', 3, 1, 1000, false, 'Note-finder 2: secret rooms cracked'],
   ['badge_note_3', 'badges', 10, 1, 1000, false, 'Note-finder 3: secret rooms cracked'],
   ['badge_note_4', 'badges', 25, 1, 1000, false, 'Note-finder 4: secret rooms cracked'],
+  // 0.6.183 (SPEC-099), owner only: the First dive
+  ['fd_on', 'firstdive', 1, 0, 1, false, 'First dive on (1) or off (0)'],
+  ['fd_floors', 'firstdive', 2, 1, 5, false, 'First dive: floors'],
+  ['fd_band', 'firstdive', 1, 1, 5, false, 'First dive: band (1 Toe-deep, 2 Knee-deep, 3 Chin-deep, 4 Over-my-head, 5 Bottomless)'],
+  ['fd_code', 'firstdive', 1, 0, 1, false, 'First dive rooms: Hidden number code on (1) or off (0)'],
+  ['fd_arrow', 'firstdive', 1, 0, 1, false, 'First dive rooms: Arrow lock on (1) or off (0)'],
+  ['fd_hint', 'firstdive', 60, 10, 1800, false, 'First dive: seconds stuck before a room\'s hint glows'],
+  ['fd_badge', 'firstdive', 1, 0, 1, false, 'First dive badge on (1) or off (0)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};

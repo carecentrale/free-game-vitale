@@ -75,3 +75,4 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - When a browser test fails, first check whether the test is out of date (it taps something that moved); fix old tests in the same release (0.6.100).
 - Browser tests wait for the game's own clock, never for wall time (0.6.100).
 - Every bug report gets a test that fails before the fix and passes after; say in the changelog what was checked and what Nick has not played yet.
+- A bar or strip shown at the top of the screen (the first adventure's step bar) must push down the other top strips under it, such as the dungeon's hearts (`--tutH`), checked on a phone picture (0.6.183).

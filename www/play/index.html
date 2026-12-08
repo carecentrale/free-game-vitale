@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.182 (3D)</title>
+<title>Adventurers of Drenerics v0.6.183 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -170,6 +170,9 @@
   #questList .qrow.qfollow{background:rgba(59,111,216,.16);box-shadow:inset 0 0 0 3px #3b6fd8}
   #questList .qon{font-weight:800;color:#2a56b0}
   #questList .qok{font-size:12px;font-weight:700;color:#2e852e}
+  #questList .qrow.qgold{background:#fff1c4;box-shadow:inset 0 0 0 3px #c9971a}
+  #questList .qrow.qgold.qfollow{box-shadow:inset 0 0 0 3px #3b6fd8}
+  #questList .qlink{display:block;margin:2px 0 6px auto;min-height:40px;background:none;border:0;color:#6b4423;text-decoration:underline;font-size:13px;cursor:pointer}
   #questList button{min-height:40px;min-width:44px;padding:0 10px}
   #questList button[disabled]{opacity:.4}
   .qdot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#ffd54a;border:2px solid #b8860b;margin-left:4px;vertical-align:top}
@@ -575,7 +578,7 @@
   #tutBar .tgo{border-color:#1f5f1f;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
   @media (max-height:500px){#tutBar{width:min(720px,calc(100vw - 16px));padding:5px 8px}#tutBar.show{display:flex;align-items:center;gap:8px}#tutBar .trow:first-child{flex:1;min-width:0}#tutBar .tface{width:40px;height:40px}#tutBar .tbtns{flex:none;margin-top:0}#tutBar .tdots{flex:none}#tutBar .tdots i{display:none}#tutBar .tdots span{margin-left:0}}
   @media (max-width:480px){#tutBar .tdots span{display:none}#tutBar button{padding:4px 10px;font-size:14px}}
-  body.tuton #topbar,body.tuton #bagBtn,body.tuton #hudBtn,body.tuton #hud{margin-top:var(--tutH,0px)}
+  body.tuton #topbar,body.tuton #bagBtn,body.tuton #hudBtn,body.tuton #hud,body.tuton #dunHud:not(.side){margin-top:var(--tutH,0px)}
   #tipPanel .tbox.tnext{width:min(560px,100%)}
   #tipPanel .tgoals{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;text-align:left}
   #tipPanel .tgoal{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;background:#fff6e6;border:2px solid var(--wb);font-size:clamp(15px,4vmin,19px);font-weight:700;line-height:1.25}
@@ -3366,6 +3369,8 @@ const DUN_TEXT = {
   secret: 'Even Dunna hasn\'t cracked this one. Yet!', secretSolved: 'You cracked it! Note-finder!', vault: 'A lava vault gate. Onward and downward!',
   pop: 'Not that one. Try again!', statueStuck: 'Something is behind that statue. Try pushing it another way.', statueHint: 'Stand on the green glow, then walk toward the arrow to push the statue.', doorOpen: 'The door hums open!', stairs: 'The way down', chest: 'The chest of today\'s tune', notReady: 'Solve this room first.',
   stuck: 'Stuck? Look again. The clue is usually hiding in plain sight.', mirrorNote: 'Read it in the mirror!', lantern: 'It is dark in here. Your lantern helps.',
+  // the First dive (0.6.183, SPEC-099): the Start here row and the humstone card's Enter
+  startHere: 'Start here', fdTitle: '⭐ First dive', fdLine: 'Vital and Dunna show you how. {band}, {n} floors, about 10 min', fdSkip: 'I know how. Skip the first dive', fdEnter: 'Enter: First dive, {n} floors',
 };
 // The ten dungeons of every world (SUP-009): four need friends (SPEC-088)
 const DUNGEONS = [
@@ -3394,6 +3399,9 @@ const DUN = { drop1: 15, dropStep: 5, dropFloor: 25, resetHour: 0, specialDays: 
   xpBase: 60, xpGrowth: 1.06, xpFloor: 8, xpPuzzle: 12, xpEnd: 40, runMin: 3, runMax: 10, timePct: 170, records: 0,
   looks: [1, 1, 1, 1, 1, 1], hintChance: 30, lights: 6, shadows: 1, gentleLight: 40,
   kindsOn: {}, kindsW: {}, modBase: 5, modStep: 2, hintSec: 180, moves: 50000, ms: 200, misses: 3, secret: 10 };
+// The First dive (0.6.183, SPEC-099): the owner's First dive card (part firstdive). on; floors; band (0 = Toe-deep); the room
+// kinds it may use; seconds before a room's hint glows; the First dive badge on or off
+const FD = { on: 1, floors: 2, band: 0, kinds: ['code', 'arrow'], hint: 60, badge: 1 };
 function setDunSettings(v) {
   const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
   Object.assign(DUN, { drop1: n('q_drop1', 15), dropStep: n('q_step', 5), dropFloor: n('q_floor', 25), resetHour: n('q_reset_hour', 0), specialDays: n('q_special_days', 3),
@@ -3412,6 +3420,8 @@ function setDunSettings(v) {
   Object.assign(DUN_PTS, { base: n('pts_base', 10), band: [n('pts_band_1', 1), n('pts_band_2', 1.5), n('pts_band_3', 2.5), n('pts_band_4', 4), n('pts_band_5', 6)],
     label: { 10: n('pts_10', 1), 30: n('pts_30', 2.5), 60: n('pts_60', 5), sp: n('pts_sp', 8) }, lbOn: n('lb_on', 0), top: n('lb_top', 100), team: n('pts_team', 1.5) });   // SPEC-089, SPEC-088
   const sp = [n('pts_speed_1', 10), n('pts_speed_2', 25), n('pts_speed_3', 50)]; DUN_PTS.speed = sp[0] < sp[1] && sp[1] < sp[2] ? sp : [10, 25, 50];
+  const fk = [['code', n('fd_code', 1)], ['arrow', n('fd_arrow', 1)]].filter(x => x[1] === 1).map(x => x[0]);   // 0.6.183 (SPEC-099)
+  Object.assign(FD, { on: n('fd_on', 1), floors: Math.max(1, Math.min(5, n('fd_floors', 2))), band: Math.max(0, Math.min(4, n('fd_band', 1) - 1)), kinds: fk.length ? fk : ['code'], hint: n('fd_hint', 60), badge: n('fd_badge', 1) });
 }
 // ---- Numbers from words: the same answer on every device ----
 function dunHash(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -3843,11 +3853,11 @@ function pzRoom(kindId, seedText, ctx, rejected, limits = { moves: DUN.moves }) 
 // the way down, the chest (the run's last floor) or a lava vault gate (every 10th floor). Lava from floor 11; deep pits deeper.
 const DUN_W = 13, DUN_WS = 24, DUN_Y0 = 12, DUN_HY = 18, DUN_FL = 8;   // cells across (24 with a secret room), the box's lowest block, its height, the floor's walking level in the box
 const DC = { AIR: 0, WALL: 1, FLOOR: 2, DOOR: 3, LAVA: 4, STATUE: 5, PED: 6, PLAT: 7, SIDE: 8 };
-function dunFloorKinds(seedText, floor, n, prev, solvedKinds, easy) {
+function dunFloorKinds(seedText, floor, n, prev, solvedKinds, easy, only) {
   const r = dunRng(seedText + '|kinds'), out = [];
   let last = prev || '';
   for (let i = 0; i < n; i++) {
-    const ok = PUZZLE_KINDS.filter(k => k.play === 'solo' && DUN.kindsOn[k.id] !== false && k.id !== last && !(easy && k.words) && !(k.id === 'lava' && floor < 4));
+    const ok = PUZZLE_KINDS.filter(k => k.play === 'solo' && (only ? only.includes(k.id) && (k.id !== last || only.length < 2) : DUN.kindsOn[k.id] !== false && k.id !== last) && !(easy && k.words) && !(k.id === 'lava' && floor < 4));
     const k = r.weighted(ok.length ? ok : PUZZLE_KINDS.filter(k2 => k2.id === 'code'), k2 => DUN.kindsW[k2.id] === undefined ? k2.w : DUN.kindsW[k2.id]);
     out.push(k.id); last = k.id;
   }
@@ -3855,10 +3865,11 @@ function dunFloorKinds(seedText, floor, n, prev, solvedKinds, easy) {
 }
 const dunRoomsOn = floor => floor < 6 ? 1 : floor < 26 ? 2 : 3;
 const dunModChance = floor => Math.min(80, DUN.modBase + DUN.modStep * Math.floor(floor / 10));
-// The plan of a floor. o: { seed, dun, day, floor, shuffle, replay, setting, math, words, last (the run's last floor), prev (kind before), easy }
+// The plan of a floor. o: { seed, dun, day, floor, shuffle, replay, setting, math, words, last (the run's last floor), prev (kind before), easy,
+// fd (the First dive, SPEC-099: only its room kinds, no rattlers, no room changes, no lava room) }
 function dunFloorPlan(o) {
-  const base = [o.seed, o.dun, o.day, o.floor, o.shuffle || 0, o.replay || 0].join('|'), r = dunRng(base);
-  const D = dunById(o.dun), extra = o.team ? Math.max(0, o.team - D.min) : 0, kinds = dunFloorKinds(base, o.floor, dunRoomsOn(o.floor) + (extra ? 1 : 0), o.prev, null, o.easy), rejected = [];
+  const base = [o.seed, o.dun, o.day, o.floor, o.shuffle || 0, o.replay || 0].join('|') + (o.fd ? '|first' : ''), r = dunRng(base);
+  const D = dunById(o.dun), extra = o.team ? Math.max(0, o.team - D.min) : 0, kinds = dunFloorKinds(base, o.floor, dunRoomsOn(o.floor) + (extra ? 1 : 0), o.prev, null, o.easy, o.fd ? FD.kinds : null), rejected = [];
   if (o.team) {   // team dungeons (SPEC-088): one room on every floor needs everyone
     const tk = PUZZLE_KINDS.filter(k => k.play === 'team' && DUN.kindsOn[k.id] !== false);
     if (tk.length) kinds.splice(Math.min(1, kinds.length), 0, dunRng(base + '|team').weighted(tk, k => DUN.kindsW[k.id] === undefined ? k.w : DUN.kindsW[k.id]).id);
@@ -3871,6 +3882,7 @@ function dunFloorPlan(o) {
     if (r() * 100 < mc) mods.mirror = true;
     if (o.setting !== 'gentle' && r() * 100 < mc) mods.hazard = true;
     if (r() * 100 < mc) mods.fewHints = true;
+    if (o.fd) for (const key of Object.keys(mods)) delete mods[key];   // the First dive: plain rooms, no rattler on patrol
     const ctx = { depth: o.floor, math: o.teamMath || o.math || 1, words: o.words || 1, setting: o.setting, mods, heroes: o.team || 1, chain: k === 'code' && o.floor >= 26 ? chain : undefined };
     if (pzKind(k).play === 'team') { for (const key of Object.keys(mods)) delete mods[key]; }
     const p = pzRoom(k, base + '|room' + i, ctx, rejected);
@@ -3881,10 +3893,10 @@ function dunFloorPlan(o) {
   });
   if (kinds.length === 1 && o.floor > 1 && r() < 0.5) rooms.splice(1, 0, { type: 'monsters', len: 9, pit: false });
   const lastFloor = o.floor === o.last, vault = o.floor % 10 === 0 && !lastFloor;
-  rooms.push({ type: 'end', len: 7, exit: lastFloor ? 'chest' : vault ? 'vault' : 'stairs', lava: o.floor >= 11 });
+  rooms.push({ type: 'end', len: 7, exit: lastFloor ? 'chest' : vault ? 'vault' : 'stairs', lava: o.floor >= 11 && !o.fd });
   // secret side door: a room the solver could not finish in time (or a big statue room), never needed to go on
   let secret = null;
-  if (r() * 100 < DUN.secret && o.floor >= 3) {
+  if (r() * 100 < DUN.secret && o.floor >= 3 && !o.fd) {
     const rr = [];
     const big = pzRoom('statues', base + '|secret', { depth: o.floor + 20, math: o.math, words: o.words, setting: o.setting, mods: {}, big: true }, rr, { moves: Math.floor(DUN.moves / 10) });
     const tooLong = rr.find(x => x.reason === 'too long to check');
@@ -3924,7 +3936,7 @@ function dunFloorPlan(o) {
     }
     if (rm.type === 'monsters') {
       const n = (o.setting === 'gentle' ? 2 : o.setting === 'bold' ? 3 : 4) + extra;   // a bit harder for every hero above the minimum (SPEC-088)
-      for (let i = 0; i < n; i++) props.push({ t: 'monster', x: 2 + ((i * 3) % 9), z: rm.z0 + 2 + (i % 3) * 2, rattler: o.setting !== 'gentle' && i % 2 === 1 });
+      for (let i = 0; i < n; i++) props.push({ t: 'monster', x: 2 + ((i * 3) % 9), z: rm.z0 + 2 + (i % 3) * 2, rattler: o.setting !== 'gentle' && !o.fd && i % 2 === 1 });
       if (rm.pit) { for (let x = 1; x <= 11; x++) if (x < 5 || x > 7) for (let zz = mid - 1; zz <= mid + 1; zz++) for (let y = 0; y < FL; y++) set(x, y, zz, DC.AIR); }
     }
     if (rm.type !== 'puzzle') continue;
@@ -4013,6 +4025,31 @@ function dunRunFloors(seedV, dunId, day, startFloor, mins, setting, shuffle) {
   return { floors: f, est: Math.max(1, Math.round(s / 60)) };
 }
 const dunAboutMin = m => m < 10 ? Math.max(1, Math.round(m)) : Math.round(m / 5) * 5;
+// ---- The First dive (0.6.183, SPEC-099): a guided first quest you can skip ----
+// One row of the quest engine with source "guide" (Start here, above Today's quests) and five rows of TUT_ROWS (kind 'dive').
+// Its run: generated from the seed like any run, FD.floors floors from band FD.band, only FD.kinds rooms, no lava, no rattlers;
+// it uses no try and no daily slot and does not count toward the Golden glow. Its points are a 10-minute run's.
+// Who sees the row. v: what the device remembers (vitalFrom: adv, dive, dstep). o: { dungeons (the grown-up's switch),
+// finished (this hero has finished a dungeon run), doneToday (this hero finished the First dive today) }.
+// 'done': the row shows a tick until the next reset; 'offer': the row and the step bar; '': nothing.
+function diveOffer(v, o) {
+  if (!FD.on || !o.dungeons) return '';
+  if (o.doneToday) return 'done';
+  if (v.adv !== 'done' && v.adv !== 'stopped') return '';   // Vital's first adventure comes first
+  if (v.dive === 'stopped') return '';                      // skipped: Settings, Play the first dive again brings it back
+  if (v.dive === 'new' && o.finished) return '';            // a hero who has finished a run never sees it (unless played again)
+  return 'offer';
+}
+// The step the bar shows now (0 to 4), or -1. o also: busy (a menu, a fight), below (in the Underhum), fdRun (in the First
+// dive's own run). Above ground the steps that happen below wait at step 3 (walk to the humstone, then Enter).
+function diveStepNow(v, o) {
+  if (o.busy || diveOffer(v, o) !== 'offer') return -1;
+  if (o.below) return o.fdRun ? Math.max(3, v.dstep) : -1;
+  return Math.min(2, v.dstep);
+}
+const dunFinished = h => (h.points || 0) > 0 || (h.teamRuns || 0) > 0 || (h.fd || 0) > 0;
+const DIVE_KEY = 'first';   // its done mark in the hero's list for today: 'first:<dungeon>'
+const diveDoneToday = h => Object.keys(h.done || {}).some(k => k.startsWith(DIVE_KEY + ':'));
 // ---- Humstones (SPEC-086): placed by the seed on land every world already has ----
 // Cave mouths, mountain sides, near castles and near the Lanternmasts. Old worlds get them too. Each of the ten dungeons has
 // one or more; the first three dungeons get the humstones nearest the start, so a child always knows three.
@@ -4058,7 +4095,7 @@ function dunWay(fx, fz, tx, tz) {
   return DUN_TEXT.ways[i];
 }
 // ---- A hero's dungeon things (kept with the saved game) ----
-function dunHeroNew() { return { teamRuns: 0, points: 0, pday: '', ptoday: 0, xp: 0, found: [], hinted: [], rest: {}, day: '', tries: 0, shuf: {}, entered: [], done: {}, special: null, glow: false, seen: '', solved: [], notes: 0, log: [], doors: [], lastHint: '', replay: {} }; }
+function dunHeroNew() { return { fd: 0, teamRuns: 0, points: 0, pday: '', ptoday: 0, xp: 0, found: [], hinted: [], rest: {}, day: '', tries: 0, shuf: {}, entered: [], done: {}, special: null, glow: false, seen: '', solved: [], notes: 0, log: [], doors: [], lastHint: '', replay: {} }; }
 function dunHeroFrom(a) {
   const h = dunHeroNew();
   if (!a || typeof a !== 'object') return h;
@@ -4079,6 +4116,7 @@ function dunHeroFrom(a) {
   h.solved = Array.isArray(a.solved) ? a.solved.filter(x => typeof x === 'string').slice(-400) : [];
   h.notes = Number.isInteger(a.notes) && a.notes >= 0 ? a.notes : 0;
   h.teamRuns = Number.isInteger(a.teamRuns) && a.teamRuns >= 0 ? a.teamRuns : 0;   // SPEC-088: the Team diver badge
+  h.fd = Number.isInteger(a.fd) && a.fd >= 0 ? Math.min(a.fd, 1000) : 0;   // SPEC-099: First dives finished (the First dive badge)
   h.log = Array.isArray(a.log) ? a.log.filter(e => Array.isArray(e) && typeof e[0] === 'string' && e.length >= 5).slice(-90) : [];
   h.doors = Array.isArray(a.doors) ? a.doors.filter(d => d && Number.isFinite(d.x) && Number.isFinite(d.z) && Number.isFinite(d.y) && dunById(d.id)).slice(-10) : [];
   h.lastHint = typeof a.lastHint === 'string' ? a.lastHint.slice(0, 120) : '';
@@ -4537,6 +4575,7 @@ const BADGE_SET_TEXT = {
   castle: { name: 'Castle restorer', what: 'Castle projects you helped finish' },
   sky: { name: 'Sky explorer', what: 'sky islands visited', names: ['Cloud hopper', 'Island hopper', 'Sky wanderer', 'Sky explorer'] },   // 0.6.140 (SPEC-076)
   notes: { name: 'Note-finder', what: 'secret rooms cracked' },
+  firstdive: { name: 'First dive', what: 'First dive finished', names: ['First dive'], how: 'Finish the First dive on the Quests tab.' },   // 0.6.183 (SPEC-099): one step, no gems
   teamdiver: { name: 'Team diver', what: 'team dungeons finished' },   // 0.6.165 (SPEC-088)   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
 };
 let BADGE_LADDER = [25, 75, 250, 800, 2500];
@@ -4550,6 +4589,7 @@ const BADGE_SETS = [
   { id: 'bushes', levels: () => TREE.bbook, count: () => bookCount('bushes'), open: () => !!bushTable },   // 0.6.154
   { id: 'castle', counter: true, count: () => restoreBadge, open: () => true },
   { id: 'notes', levels: () => NOTE_BADGES, count: () => dunHero.notes, open: () => true },   // 0.6.163 (SPEC-087)
+  { id: 'firstdive', nogems: true, levels: () => [1], count: () => FD.badge === 1 ? Math.min(1, dunHero.fd || 0) : 0, open: () => FD.badge === 1 },   // 0.6.183 (SPEC-099)
   { id: 'teamdiver', levels: () => TEAM_BADGES, count: () => dunHero.teamRuns || 0, open: () => playTogether !== 'off' },   // 0.6.165 (SPEC-088)
   { id: 'sky', levels: () => SKY.badges, count: () => skyHero.visited.length, open: () => true, extra: () => fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }) },   // islands visited; sky charts on the same row
 ];
@@ -4574,7 +4614,7 @@ function badgeLevel(s) {
   return Math.max(got, s.floor ? Math.min(s.levels().length, s.floor()) : 0);
 }
 const badgeName = (s, i) => { const T = BADGE_SET_TEXT[s.id]; if (s.counter) return T.name + ' (' + (i + 1) + ')'; return T.level ? T.level(s.levels()[i]) : (T.names && T.names[i]) || T.name + ' ' + (i + 1); };
-const badgeGems = (s, i) => s.counter ? 0 : (BADGE_LADDER[i] || 0);
+const badgeGems = (s, i) => s.counter ? 0 : s.nogems ? 0 : (BADGE_LADDER[i] || 0);   // nogems: the First dive badge (SPEC-099: no extra gems)
 const badgeKey = (s, i) => 'badge:' + badgeState.hero + ':' + s.id + ':' + (i + 1);
 const fillText = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => v[k] !== undefined ? v[k] : m);
 // The one place a badge is earned: words, gems, the record (Google Play achievements can be added here later)
@@ -4616,6 +4656,7 @@ function badgeStarLine(s, i) {
   const T = BADGE_SET_TEXT[s.id], t = s.levels()[i], name = badgeName(s, i), took = fillText(BADGE_TEXT.took, { t, what: T.what }), gems = badgeGems(s, i), item = s.items && s.items()[i];
   const gave = item ? fillText(BADGE_TEXT.gaveItem, { gems, item }) : fillText(BADGE_TEXT.gave, { gems });
   const got = Math.max(badgeLevel(s), badgeState.seen[s.id] || 0) > i;
+  if (s.nogems) return got ? name + '.' : fillText(BADGE_TEXT.notYetShort, { name }) + (T.how ? ' ' + T.how : '');
   if (T.level) return got ? name + '. ' + gave + '.' : fillText(BADGE_TEXT.notYetShort, { name });   // the quiz badge's name says what it took
   return fillText(got ? BADGE_TEXT.star : BADGE_TEXT.notYet, { name, took, gave });
 }
@@ -4624,7 +4665,7 @@ function badgesHtml() {
     const T = BADGE_SET_TEXT[s.id], why = s.open() ? '' : BADGE_TEXT.closed;
     if (s.counter) return `<div class="pbadges" data-bset="${s.id}"><div class="pbtitle">&#127984; ${esc(T.name)}</div><div class="pbnext">${esc(fillText(BADGE_TEXT.count, { what: T.what, n: s.count() }))}</div></div>`;
     const lv = Math.max(badgeLevel(s), badgeState.seen[s.id] || 0), L = s.levels(), n = s.count();
-    const next = lv < L.length ? fillText(BADGE_TEXT.progress, { n, t: L[lv], what: T.what, name: badgeName(s, lv), gems: badgeGems(s, lv) }) : BADGE_TEXT.all;
+    const next = lv < L.length && s.nogems ? T.how || '' : lv < L.length ? fillText(BADGE_TEXT.progress, { n, t: L[lv], what: T.what, name: badgeName(s, lv), gems: badgeGems(s, lv) }) : BADGE_TEXT.all;
     return `<div class="pbadges" data-bset="${s.id}"><div class="pbtitle">${esc(T.name)}: ${Math.min(lv, L.length)} of ${L.length}</div>` +
       `<div class="pbrow">` + L.map((t, i) => `<div class="pb${i < lv ? '' : ' off'}" role="button" data-bstar="${s.id}:${i}" style="cursor:pointer">${badgeStar(i < lv)}${esc(String(t))}</div>`).join('') + `</div>` +
       `<div class="pbnext">${esc(why || next)}</div>` + (s.extra ? `<div class="pbnext">${esc(s.extra())}</div>` : '') + ((s.id === 'trees' && treeTable) || (s.id === 'bushes' && bushTable) ? `<button class="bookBtn" data-book="${s.id}" style="margin-top:6px;min-height:56px;width:100%;border:0;border-radius:999px;background:#2e852e;color:#fff;font-weight:800;font-size:16px;cursor:pointer">${esc(BADGE_TEXT.book)}</button>` : '') + `</div>`;
@@ -6084,6 +6125,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.183', title: 'First dive', items: [
+    'New: First dive! Vital and Dunna show you your first dungeon, step by step. Already know how? Skip it.',
+    'Find it at the top of the Quests tab. It is two short floors, uses none of your tries, and gives the First dive badge.'] },
   { v: '0.6.182', title: 'Watching cloud save sizes', items: [
     'Behind the scenes: we now get a note when a cloud save comes close to its size limit, so we can make room before it fills up.'] },
   { v: '0.6.181', title: 'Cloud saves for big games, and tidier questions', items: [
@@ -6785,6 +6829,7 @@ function renderSettings() {
     `<button id="vitalSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${vital.on ? '#2e852e' : '#666b80'}">${vital.on ? 'On' : 'Off'}</button></div>` +
     // The first adventure (0.6.129, SPEC-041): play it again, see What to do next, call Vital back when he is resting
     `<div id="vitalBtns" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button id="tutAgainBtn" style="flex:1 1 200px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">Play the help adventure again</button>` +
+    `<button id="diveAgainBtn" style="flex:1 1 200px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">Play the first dive again</button>` +   // 0.6.183 (SPEC-099)
     `<button id="tutNextBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">What to do next</button>` +
     (vital.pal === 'rest' && vital.adv !== 'run' && vital.adv !== 'new' ? `<button id="vitalBackBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">Call Vital back</button>` : '') + '</div>' +
     // Tips from Mirelo switch (0.6.93, SPEC-028): on at first, kept on this device
@@ -6838,6 +6883,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#mireloVoiceSwitch')) { setMireloVoice(!mireloVoice); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#mireloSwitch')) { setMireloOn(!mireloOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#tutAgainBtn')) { sfx('tap'); toggleSettings(false); tutAgain(); }
+  else if (e.target.closest('#diveAgainBtn')) { sfx('tap'); toggleSettings(false); diveAgain(); }   // 0.6.183 (SPEC-099)
   else if (e.target.closest('#tutNextBtn')) { sfx('tap'); toggleSettings(false); vitalCard('next'); }
   else if (e.target.closest('#vitalBackBtn')) { sfx('tap'); toggleSettings(false); palCallBack(); }
   else if (e.target.closest('#vitalSwitch')) { setVitalOn(!vital.on); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
@@ -8849,6 +8895,20 @@ const TUT_ROWS = [
     starts: f => f.played >= 300, done: (S, ev) => ev.type === 'ok' },
   { id: 'market', kind: 'lesson', touch: 'This castle has a market! Walk to a seller and tap them.', keys: 'This castle has a market! Walk to a seller and click them.', mark: 'seller',
     starts: f => f.courtyard, gone: f => !f.courtyard, done: (S, ev) => ev.type === 'seller' },
+  // The First dive (0.6.183, SPEC-099): five steps of their own (kind 'dive'), on the same bar. speaker: whose face the bar
+  // shows (Vital when left out; Dunna Deepwick below); below: the step happens in the Underhum; noNext: no Next button (the
+  // step is the way down or the chest at the bottom, which Next cannot do for the child; Skip is always there); arrow: the quest
+// arrow points to the First dive's humstone while the step is on.
+  { id: 'first_dive_1', kind: 'dive', touch: 'Something new! Tap the chat button, then Quests.', keys: 'Something new! Click the chat button, then Quests.', hintT: 'The chat button is glowing.', glow: 'quests',
+    done: (S, ev) => ev.type === 'quests' },
+  { id: 'first_dive_2', kind: 'dive', touch: 'Tap Go on First dive.', keys: 'Click Go on First dive.', hintT: "It's the gold one at the top.", glow: 'firstdive',
+    done: (S, ev) => ev.type === 'firstdive' },
+  { id: 'first_dive_3', kind: 'dive', touch: 'Walk to the glowing humstone, then tap Enter.', keys: 'Walk to the glowing humstone, then click Enter.', hintT: 'Follow the yellow arrow.', noNext: true, arrow: true,
+    done: (S, ev) => ev.type === 'below' && !!ev.fd },
+  { id: 'first_dive_4', kind: 'dive', speaker: 'dunna', below: true, touch: 'Every room is a puzzle. Find the clue and open the door!', hintT: 'Look at the walls. Stuck? Tap Hint.', hintK: 'Look at the walls. Stuck? Click Hint.',
+    done: (S, ev) => ev.type === 'door' && !!ev.fd },
+  { id: 'first_dive_5', kind: 'dive', speaker: 'dunna', below: true, touch: 'Find the chest at the bottom and open it!', hintT: 'Take the stairs down.', noNext: true,
+    done: (S, ev) => ev.type === 'chest' && !!ev.fd },
 ];
 const TUT_MAX_STEPS = 10;        // the first adventure never has more steps than this (9 today)
 const TUT_HINT_BIG = 60;         // after this many seconds of play on one step the hint shows larger and Vital walks to the marker
@@ -8866,6 +8926,7 @@ const VITAL_CARDS = {
   stop: { text: 'Stop the help adventure?', tick: 'I know how to play. Skip the rest.', big: ['Keep going', 'keep'], small: ['Stop', 'stop'] },
   rest: { text: 'Shall I go and rest for a while?', big: ['Stay with me', 'keep'], small: ['Go and rest', 'rest'], note: 'You can call Vital back in Settings.' },
   offer: { text: 'Want to try the first adventure?', big: ['Yes', 'yes'], small: ['Not now', 'notnow'] },
+  dive: { text: 'Your first dive! New quests wait here every day.', big: ['OK', 'ok'] },   // 0.6.183 (SPEC-099): after the First dive's summary
   next: { text: 'Here is what adventurers do:', big: ['OK', 'ok'], goals: [
     ['castle', 'Find a castle. Follow the arrow! Castles have a market and missions.'],
     ['friend', 'Answer a quiz friend. A friend with a ? gives gems for a right answer.'],
@@ -8873,7 +8934,7 @@ const VITAL_CARDS = {
     ['sky', 'Visit Captain Gusterby at a Lanternmast for your free first sky ticket.']] },   // 0.6.140 (SPEC-073): a card goal, so the adventure keeps its 9 steps
 };
 const VITAL_SAYS = { done: 'Well done!', walk: 'I will walk with you!', bye: 'Have fun! Call me back any time.' };
-const tutSteps = TUT_ROWS.filter(r => r.kind === 'step'), tutLessons = TUT_ROWS.filter(r => r.kind === 'lesson');
+const tutSteps = TUT_ROWS.filter(r => r.kind === 'step'), tutLessons = TUT_ROWS.filter(r => r.kind === 'lesson'), tutDive = TUT_ROWS.filter(r => r.kind === 'dive');
 const tutRow = id => TUT_ROWS.find(r => r.id === id) || null;
 // The line and the hint of a row, in touch wording or computer wording
 const tutLine = (row, touchScreen, S) => { const t = S && S.alt && row.alt ? row.alt : S && S.half && row.then ? row.then : row.touch; return touchScreen || !row.keys || t !== row.touch ? t : row.keys; };
@@ -8883,8 +8944,10 @@ const tutSpoken = (row, touchScreen, S, hint) => [tutLine(row, touchScreen, S), 
 // 'run' (begun, at step `step`), 'done' or 'stopped'. les: the lessons done. pal: Vital is 'with' the child or at 'rest'.
 // asked: a device that had saved games already was offered the adventure. paid: the 5 gems of the last step were given in
 // this run (a game closed on the last card does not give them twice). t: seconds of play counted on this device.
+// dive (0.6.183, SPEC-099): the First dive is 'new' (offered to a hero with no finished dungeon run), 'again' (Settings, Play the
+// first dive again: offered to any hero) or 'stopped' (skipped); dstep: the step reached (0 to 4).
 function vitalFrom(v) {
-  const out = { on: true, adv: 'new', step: 0, les: [], pal: 'rest', asked: false, paid: false, t: 0 };
+  const out = { on: true, adv: 'new', step: 0, les: [], pal: 'rest', asked: false, paid: false, t: 0, dive: 'new', dstep: 0 };
   if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
   out.on = v.on !== false;
   if (['new', 'run', 'done', 'stopped'].includes(v.adv)) out.adv = v.adv;
@@ -8894,6 +8957,8 @@ function vitalFrom(v) {
   out.asked = v.asked === true;
   out.paid = v.paid === true;
   if (typeof v.t === 'number' && v.t >= 0 && isFinite(v.t)) out.t = Math.min(Math.round(v.t), 1e7);
+  if (['new', 'again', 'stopped'].includes(v.dive)) out.dive = v.dive;
+  if (Number.isInteger(v.dstep) && v.dstep >= 0) out.dstep = Math.min(v.dstep, tutDive.length - 1);
   return out;
 }
 // The lesson to start now, or null. v: what the device remembers. f: the facts. run: this visit ({ count, gap }).
@@ -8914,6 +8979,12 @@ function tutBarHtml(o) {
     (o.next ? '<button class="tgo" data-tut="next">Next</button>' : '') + (o.ok ? '<button class="tgo" data-tut="ok">OK</button>' : '') +
     (o.i >= 0 ? '<button class="tskip" data-tut="skip">Skip</button>' : '') + '</div>';
 }
+// Dunna Deepwick's face for the bar (0.6.183, SPEC-099): drawn here from shapes, like Vital's; her helmet lamp glows blue
+const tutDunnaFace = () => '<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true"><ellipse cx="50" cy="94" rx="30" ry="5" fill="#000" opacity=".15"/>' +
+  '<rect x="24" y="64" width="52" height="30" rx="14" fill="#6b5a7a"/><circle cx="50" cy="52" r="24" fill="#e8c7a0"/>' +
+  '<path d="M24 48a26 26 0 0 1 52 0Z" fill="#b8862b"/><rect x="20" y="44" width="60" height="7" rx="3" fill="#9a6f22"/><circle cx="50" cy="32" r="7" fill="#6fc3ff" stroke="#2a6fa8" stroke-width="2"/>' +
+  '<circle cx="41" cy="56" r="3.4" fill="#2a2420"/><circle cx="59" cy="56" r="3.4" fill="#2a2420"/><circle cx="42" cy="55" r="1.1" fill="#fff"/><circle cx="60" cy="55" r="1.1" fill="#fff"/>' +
+  '<path d="M42 66q8 6 16 0" fill="none" stroke="#7a4a2e" stroke-width="2.5" stroke-linecap="round"/><ellipse cx="35" cy="63" rx="4" ry="2.4" fill="#ff8a7a" opacity=".45"/><ellipse cx="65" cy="63" rx="4" ry="2.4" fill="#ff8a7a" opacity=".45"/></svg>';
 // One of Vital's cards. o: { voice, ticked, pics }
 function vitalCardHtml(kind, o = {}) {
   const c = VITAL_CARDS[kind];
@@ -8936,7 +9007,7 @@ let pal = null;                  // Vital beside the child: { group, x, y, z, mo
 let tutBarEl = null, tutPulseEl = null, tutClock = 0, tutSaveT = 0, tutShooT = 0;
 const tutRun = { booted: false, fresh: false, joined: false, arrived: false, hold: false, walkUp: false, count: 0, gap: 0, lesT: 0, offer: -1, castle: null, start: null, yaw: null, turned: 0, card: null, cardDue: null, ticked: false };
 const tutRunning = () => !!tut && tut.i >= 0;     // a step of the first adventure is on screen
-const tutSafe = () => tutRunning();              // the safe start: no monster close, no quiz friend
+const tutSafe = () => tutRunning() && !tut.dive;  // the safe start: no monster close, no quiz friend (the first adventure only)
 function closeTip() {
   if (!tipPanel) return;
   tipPanel.remove();
@@ -9080,6 +9151,9 @@ const TUT_GLOW = {
   pick: () => tutHolds('the pickaxe', id => !!id && tplOf(id) === 'pick'),
   sword: () => tutHolds('the sword', id => !!(id && defOf(id) && defOf(id).kind === 'weapon')),
   block: () => { const r = tutHolds('a block', id => !!(id && ITEMS[id] && ITEMS[id].kind === 'block' && inv[id] > 0)); if (r.hint) r.hint = 'Put a block in your hand from the bag'; return r; },
+  // the First dive (0.6.183, SPEC-099): the chat button, then the Quests tab, then Go on the gold First dive row
+  quests: () => ({ el: logOpen ? document.getElementById('logTabQuests') : chatBtn }),
+  firstdive: () => ({ el: !logOpen ? chatBtn : logTab !== 'quests' ? document.getElementById('logTabQuests') : document.querySelector('#questList [data-qfd="go"]') }),
 };
 function tutPulse(el) {
   if (tutPulseEl && tutPulseEl !== el) tutPulseEl.classList.remove('tutPulse', 'tutStill');
@@ -9089,6 +9163,8 @@ function tutPulse(el) {
 }
 // Vital's face for the bar, and the small pictures of the What to do next card (drawn here, like the story pictures)
 const tutFace = () => `<svg viewBox="-60 -40 100 100" width="100%" height="100%" aria-hidden="true">${storyVital(-8, -6, 0.86)}</svg>`;
+const TUT_SPEAKERS = { vital: { name: 'Vital', face: tutFace }, dunna: { name: 'Dunna Deepwick', face: tutDunnaFace } };   // a row's speaker (0.6.183, SPEC-099)
+const tutSpeaker = row => TUT_SPEAKERS[row.speaker] || TUT_SPEAKERS.vital;
 const tutPics = () => ({
   castle: `<svg viewBox="0 0 60 60" aria-hidden="true"><g transform="translate(6 58) scale(.6)">${storyTower(18, 0)}</g></svg>`,
   friend: '<svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="27" r="21" fill="#fff" stroke="#6b4a2e" stroke-width="3"/><path d="M23 46l7 11l7 -11Z" fill="#fff" stroke="#6b4a2e" stroke-width="3"/><text x="30" y="38" font-size="32" font-weight="900" text-anchor="middle" font-family="system-ui,sans-serif" fill="#3b6fd8">?</text></svg>',
@@ -9105,7 +9181,7 @@ function tutBarDraw() {
   if (!tut) { tutBarEl.classList.remove('show'); document.body.classList.remove('tuton'); tutPulse(null); return; }
   const glow = tut.row.glow ? TUT_GLOW[tut.row.glow]() : {};
   const hint = glow.hint || tutHint(tut.row, isTouch, tut.S), line = tutLine(tut.row, isTouch, tut.S);
-  const html = tutBarHtml({ face: tutFace(), line, hint, i: tut.i, n: tutSteps.length, voice: storyVoice(), big: tut.big, next: tut.next, ok: !!tut.row.ok });
+  const html = tutBarHtml({ face: tutSpeaker(tut.row).face(), line, hint, i: tut.i, n: tut.dive ? tutDive.length : tutSteps.length, voice: storyVoice(), big: tut.big, next: tut.next, ok: !!tut.row.ok });
   if (tut.html !== html) { tut.html = html; tutBarEl.innerHTML = html; }
   tut.spoken = tutSpoken(tut.row, isTouch, tut.S, hint);
   tutBarEl.classList.add('show');
@@ -9149,6 +9225,7 @@ function vitalCard(kind) {
 }
 function vitalCardEnd(what) {
   const kind = tutRun.card;
+  if (what !== 'stop') tutRun.stopDive = false;   // the First dive's Skip link opened the card, and the child kept going
   storyHush();
   tutRun.card = null;
   closeTip();
@@ -9157,7 +9234,7 @@ function vitalCardEnd(what) {
   else if (what === 'notnow') { vital.asked = true; vital.adv = 'stopped'; vital.pal = 'rest'; vitalSave(); logEvent('tutorial_skipped', 'offer'); palLeave(); friendWait = Math.max(friendWait, VITAL_FRIEND_AFTER); }
   else if (what === 'stop') tutStop();
   else if (what === 'rest') palRest();
-  else if (what === 'ok') { if (tut && tut.row.card === kind) tutEvent('ok'); else tutCastleArrow(); }
+  else if (what === 'ok') { if (kind === 'dive') return; if (tut && tut.row.card === kind) tutEvent('ok'); else tutCastleArrow(); }
   else if (kind === 'stop' && !tut) tutRun.hold = false;   // Keep going on the start card's Skip
 }
 // A tap on Vital: during the nine steps, Stop the help adventure?; afterwards, Shall I go and rest for a while?
@@ -9168,7 +9245,7 @@ function tapPal() {
   else if (!tut) vitalCard('rest');
 }
 // Esc and the Android Back button with a card open: the same as its big button (Keep going, Stay with me), or Not now
-function vitalCardBack() { if (tutRun.card) vitalCardEnd(tutRun.card === 'offer' ? 'notnow' : tutRun.card === 'next' ? 'ok' : tutRun.card === 'start' ? 'go' : 'keep'); else closeTip(); }
+function vitalCardBack() { if (tutRun.card) vitalCardEnd(tutRun.card === 'offer' ? 'notnow' : tutRun.card === 'next' || tutRun.card === 'dive' ? 'ok' : tutRun.card === 'start' ? 'go' : 'keep'); else closeTip(); }
 // ---- Vital beside the child ----
 function palNeed(how) {
   if (pal) { if (pal.mode === 'leave') { pal.mode = 'follow'; pal.group.scale.setScalar(1); } return pal; }
@@ -9342,6 +9419,7 @@ function tutEvent(type, data) {
 }
 // how: undefined (the child did it) or 'next' (the Next button, after two minutes)
 function tutDone(how) {
+  if (tut.dive) { diveDone(how); return; }
   const row = tut.row, i = tut.i, S = tut.S;
   tutMarkClear();
   if (pal) { pal.cheer = 1.2; if (pal.mode !== 'follow') pal.mode = 'follow'; }
@@ -9373,6 +9451,7 @@ function tutDone(how) {
 }
 // Stop, with the box ticked: the adventure ends and Vital leaves. It can be played again from Settings.
 function tutStop() {
+  if ((tut && tut.dive) || tutRun.stopDive) { diveStop(); return; }   // the First dive's Skip (0.6.183, SPEC-099)
   const id = tut && tut.i >= 0 ? tut.row.id : tutSteps[vital.step].id;
   vital.adv = 'stopped'; vital.pal = 'rest'; vital.asked = true; vitalSave();
   logEvent('tutorial_skipped', id);
@@ -9391,6 +9470,102 @@ function tutAgain() {
   logEvent('tutorial_again', '');
   tutRun.hold = false; tutRun.walkUp = !pal; tutRun.castle = null;
   if (sharedOn()) say('The help adventure starts in your next game on your own.', 4000);
+}
+// ---- The First dive's steps (0.6.183, SPEC-099): the same bar, five rows of kind 'dive' ----
+// Vital speaks above ground and Dunna below. Each step is done only by doing it; the hint grows after a minute of play and
+// Next shows after two (not on the way down or the chest). Skip (the bar, the row's link, Esc, Back) opens Stop the help
+// adventure? with its tick box. The step reached is kept on this device (kidsgame.vital); the run below is kept as any run.
+const diveBusy = () => Date.now() - lastFightAt < 5000 || !!fight || !!quizPanel || anyPanelOpen() || togetherCardOpen || storyOpen();
+const diveFacts = busy => ({ dungeons: dunParentOn(), finished: dunFinished(dunHero), doneToday: diveDoneToday(dunHero), busy: !!busy, below: dunInside(), fdRun: !!(DG && DG.fd) });
+const diveOfferNow = () => diveOffer(vital, diveFacts(false));
+function diveStartStep(i) {
+  const row = tutDive[i];
+  tut = { row, S: {}, i, t: 0, big: false, next: false, html: '', dive: true };
+  if (vital.dstep !== i) { vital.dstep = i; vitalSave(); }
+  if (row.arrow) diveArrow(false);   // the quest arrow to the humstone (set by Go; set here when Next was used, or after a reload)
+  say(tutSpeaker(row).name + ': ' + tutLine(row, isTouch, tut.S), 3000);
+  tutBarDraw();
+}
+// Every half second: the step the bar should show now (a new one, or none: a menu, the Underhum, the grown-up's switch)
+function diveTick(dt) {
+  if ((tutRun.diveT = (tutRun.diveT || 0) - dt) > 0) return;
+  tutRun.diveT = 0.5;
+  if ((tut && !tut.dive) || (DG && DG.opened)) return;   // a first-time lesson is on the bar; the chest is open (the run is ending)
+  const i = diveStepNow(vital, diveFacts(false));
+  if (tut && i !== tut.i) { tut = null; tutBarDraw(); }
+  if (!tut && i >= 0 && !tipPanel && !diveBusy()) diveStartStep(i);
+}
+// Below in the Underhum the first adventure waits, but the First dive's steps go on (called from the game loop below)
+function diveBelowTick(dt) {
+  diveTick(dt);
+  if (!tut || !tut.dive) return;
+  tut.t += dt;
+  if (!tut.big && tut.t >= TUT_HINT_BIG) tut.big = true;
+  if (!tut.next && tut.t >= TUT_NEXT && !tut.row.noNext) tut.next = true;
+  if ((tut.drawT = (tut.drawT || 0) - dt) <= 0) { tut.drawT = 0.25; tutBarDraw(); }
+}
+function diveDone(how) {
+  const row = tut.row, i = tut.i;
+  logEvent('tutorial_step', row.id + (how ? ' ' + how : ''));
+  sfx('gem');
+  say(`Step ${i + 1} of ${tutDive.length} done! ★`, 2500);
+  tut = null;
+  if (i + 1 < tutDive.length) {
+    vital.dstep = i + 1; vitalSave();
+    const next = diveStepNow(vital, diveFacts(false));
+    if (next >= 0) diveStartStep(next); else tutBarDraw();
+    return;
+  }
+  // the last step: the steps are done; the card comes after the run's summary (dunExit)
+  vital.dive = 'new'; vital.dstep = 0; vitalSave();
+  logEvent('tutorial_done', row.id + (how ? ' ' + how : ''));
+  tutBarDraw();
+}
+// The quest arrow to the First dive's humstone: the nearest known one (the three always-known ones are always among them)
+function diveStone() {
+  let best = null;
+  for (const id of dunKnown()) { if (dunById(id).min !== 1) continue; const s = dunNearestStone(id); if (s && (!best || s.g < best.g)) best = { ...s, id }; }
+  return best;
+}
+function diveArrow(force) {
+  if (!force && dunPendingQ && dunPendingQ.fd && dunGoal) return;
+  if (dunStonesStep(0) === null) dunStones();   // the humstones' plan, finished now if it was not yet
+  const s = diveStone();
+  if (!s) return;
+  dunPendingQ = { id: s.id, label: DIVE_KEY, fd: true, mins: 10 };
+  dunGoal = { x: s.x + 0.5, z: s.z + 0.5 }; dunGoalId = s.id;
+}
+// The row's Go (the quest engine's First dive row)
+function diveGo() {
+  diveArrow(true);
+  dunLog('quest_started', 'guide first');
+  tutEvent('firstdive');
+  toggleLog(false); say(DUN_TEXT.arrowSet, 2500);
+}
+// Skip, with the box ticked: the row goes away, nothing is lost. Settings, Play the first dive again brings it back.
+function diveStop() {
+  const id = (tut && tut.dive ? tut.row : tutDive[vital.dstep]).id;
+  vital.dive = 'stopped'; vital.dstep = 0; vitalSave();
+  logEvent('tutorial_skipped', id);
+  tutRun.stopDive = false;
+  if (tut && tut.dive) { tut = null; tutBarDraw(); }
+  if (dunPendingQ && dunPendingQ.fd) { dunPendingQ = null; dunGoal = null; dunGoalId = ''; }
+  say('First dive skipped. You can play it again in Settings.', 4000);
+  drawQuests();
+}
+// The row's "I know how" link: the same Stop card as the bar's Skip
+function diveSkipAsk() {
+  toggleLog(false);
+  tutRun.stopDive = true;
+  if (!vitalCard('stop')) tutRun.stopDive = false;
+}
+// Settings, Play the first dive again: from step 1, for any hero (one who has finished runs too)
+function diveAgain() {
+  const id = tutDive[0].id;
+  if (tut && tut.dive) { tut = null; tutBarDraw(); }
+  vital.dive = 'again'; vital.dstep = 0; vitalSave();
+  logEvent('tutorial_again', id);
+  if (!dunParentOn()) say(DUN_TEXT.resting, 3000);
 }
 // What to do next: the goal arrow points to the nearest castle until the child is 30 blocks from it, or for 5 minutes of play
 function tutCastleArrow() {
@@ -9441,6 +9616,8 @@ function tutTick(dt) {
     if (anyPanelOpen() || tut) tutRun.offer = 1;
     else { tutRun.offer = -1; if (vital.adv === 'new' && !vital.asked) { vital.asked = true; vitalSave(); palNeed('come'); vitalCard('offer'); } }
   }
+  diveTick(dt);   // the First dive's steps (0.6.183, SPEC-099)
+  if (tutRun.diveCard && !tipPanel && !anyPanelOpen() && vitalCard('dive')) tutRun.diveCard = false;   // "Your first dive!" after the summary
   if (vital.adv === 'run') {
     if (!alone) { if (tutRunning()) { tutMarkClear(); tut = null; tutBarDraw(); } }   // a shared world: the adventure waits for a game alone
     else if (tutRun.hold) { if (!tipPanel && !anyPanelOpen()) { palNeed('beside'); vitalCard('start'); } }
@@ -9450,8 +9627,8 @@ function tutTick(dt) {
     const row = tut.row, f = tutFacts();
     tut.t += dt;
     if (tutRun.cardDue && !anyPanelOpen()) { const c = tutRun.cardDue; tutRun.cardDue = null; vitalCard(c); }
-    if (!tut.big && tut.t >= TUT_HINT_BIG) { tut.big = true; const m = tut.S.mark; if (pal && m && !m.vital && tut.i >= 0) { pal.mode = 'goto'; pal.to = { x: m.x + 0.5, z: m.z + 0.5 }; } }
-    if (!tut.next && tut.t >= TUT_NEXT && !row.card && !row.ok) tut.next = true;
+    if (!tut.big && tut.t >= TUT_HINT_BIG) { tut.big = true; const m = tut.S.mark; if (pal && m && !m.vital && tut.i >= 0 && !tut.dive) { pal.mode = 'goto'; pal.to = { x: m.x + 0.5, z: m.z + 0.5 }; } }
+    if (!tut.next && tut.t >= TUT_NEXT && !row.card && !row.ok && !row.noNext) tut.next = true;
     // the practice block was dug away or the child teleported: the marks are placed again near the child
     const m = tut.S.mark;
     if (tut.i >= 0 && row.mark && row.mark !== 'behind') {
@@ -11051,6 +11228,7 @@ function update(dt) {
     updateFight(dt);
     updateFireballs(dt);
     updateLifeBars();
+    try { diveBelowTick(dt); } catch (e) { logError(e, 'first dive'); }   // the First dive's steps below (0.6.183, SPEC-099)
   }
 
   const moving = sx || sz;
@@ -14691,7 +14869,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.182';
+const VERSION = '0.6.183';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15104,6 +15282,14 @@ const MARKET_SETTINGS = [
   ['badge_note_2', 'badges', 3, 1, 1000],
   ['badge_note_3', 'badges', 10, 1, 1000],
   ['badge_note_4', 'badges', 25, 1, 1000],
+  // 0.6.183 (SPEC-099): the First dive card
+  ['fd_on', 'firstdive', 1, 0, 1],
+  ['fd_floors', 'firstdive', 2, 1, 5],
+  ['fd_band', 'firstdive', 1, 1, 5],
+  ['fd_code', 'firstdive', 1, 0, 1],
+  ['fd_arrow', 'firstdive', 1, 0, 1],
+  ['fd_hint', 'firstdive', 60, 10, 1800],
+  ['fd_badge', 'firstdive', 1, 0, 1],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -19696,9 +19882,14 @@ function dunQuestsHtml() {
   const errands = [...missions.taken.map(m => ({ t: missionLine(m, m.keeper || ''), k: 'm:' + m.key })), ...keeperReqs.map(r => ({ t: keeperLine(r), k: 'k:' + r.key }))];
   const errHtml = `<div class="qh">${DUN_TEXT.errands}</div>` + (errands.length ? errands.map(e => `<div class="qrow"><div class="qn">${esc(e.t)}</div><button data-qshow="${esc(e.k)}">${DUN_TEXT.showMe}</button></div>`).join('') : `<div class="qs">${DUN_TEXT.noErrands}</div>`);
   if (!dunParentOn()) return errHtml + `<div class="qs" style="margin-top:8px">${DUN_TEXT.resting}</div>`;
+  // Start here (0.6.183, SPEC-099): the First dive, a row of the quest engine with source "guide", gold-framed above Today's quests
+  const fdState = diveOfferNow(), fdOn = !!(dunPendingQ && dunPendingQ.fd && dunGoal);
+  const fdHtml = !fdState ? '' : `<div class="qh">${DUN_TEXT.startHere}</div><div class="qrow qgold${fdOn ? ' qfollow' : ''}"><div class="qn"><b>${DUN_TEXT.fdTitle}</b><div class="qs">${fdOn ? `<span class="qon">${DUN_TEXT.following}</span> · ` : ''}${esc(fillText(DUN_TEXT.fdLine, { band: DUN_BAND_NAMES[FD.band], n: FD.floors }))}</div></div>` +
+    (fdState === 'done' ? '<span class="qok">&#10003;</span>' : fdOn ? `<button data-qstop="1">${DUN_TEXT.stop}</button>` : `<button data-qfd="go">${DUN_TEXT.go}</button>`) + '</div>' +
+    (fdState === 'offer' ? `<button class="qlink" data-qfd="skip">${DUN_TEXT.fdSkip}</button>` : '');
   const nDone = L.three.filter(q => dunHero.done[dunDoneKey(q)]).length + (dunHero.special && dunHero.special.done ? 1 : 0);
   const team = L.team && dunTeamsOn() ? `<div class="qh">${DUN_TEXT.team}</div><div class="qrow${dunFollowing(dunDoneKey(L.team)) ? ' qfollow' : ''}"><div class="qn"><b>${esc(dunTitle(dunById(L.team.id)))}</b><div class="qs">${dunFollowing(dunDoneKey(L.team)) ? `<span class="qon">${DUN_TEXT.following}</span> · ` : ''}${dunById(L.team.id).min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2}</div></div>${dunFollowing(dunDoneKey(L.team)) ? `<button data-qstop="1">${DUN_TEXT.stop}</button>` : `<button data-qgo="${dunDoneKey(L.team)}">${DUN_TEXT.go}</button>`}</div>` : '';
-  return `<div class="qh">${DUN_TEXT.today3}</div>` + L.three.map(mk).join('') + `<div class="qh">${DUN_TEXT.special}</div>` + mk(L.special) + team + errHtml +
+  return fdHtml + `<div class="qh">${DUN_TEXT.today3}</div>` + L.three.map(mk).join('') + `<div class="qh">${DUN_TEXT.special}</div>` + mk(L.special) + team + errHtml +
     `<div class="qs" style="margin-top:8px">${fillText(DUN_TEXT.pointsTotal, { n: dunHero.points })} · ${fillText(DUN_TEXT.found, { n: dunKnown().length, of: Math.min(DUN.count, DUNGEONS.length) })}${dunHero.lastHint ? '<br>' + esc(fillText(DUN_TEXT.lastHint, { line: dunHero.lastHint })) : ''}</div>` +
     (DUN.glow ? `<div class="qs">${dunHero.glow ? esc(DUN_TEXT.glowDone) : fillText(DUN_TEXT.glowLine, { n: nDone })}</div>` : '') +
     (DUN_PTS.lbOn === 1 ? `<button data-qboard="day" style="display:block;width:100%;margin-top:8px">${DUN_TEXT.boards}</button>` : '');
@@ -19712,11 +19903,13 @@ function setLogTab(t) {
   document.getElementById('logTabQuests').setAttribute('aria-pressed', String(t === 'quests'));
   document.getElementById('chatLines').style.display = t === 'log' ? '' : 'none';
   document.getElementById('questList').style.display = t === 'quests' ? '' : 'none';
-  if (t === 'quests') { dunDayCheck(); dunConfirm = ''; drawQuests(); dunHero.seen = dunToday(); dunDot(false); dunLogOnce('quests_opened'); }
+  if (t === 'quests') { dunDayCheck(); dunConfirm = ''; drawQuests(); dunHero.seen = dunToday(); dunDot(false); dunLogOnce('quests_opened'); tutEvent('quests'); }
 }
 function dunQuestClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   sfx('tap');
+  if (b.dataset.qfd === 'go') return diveGo();   // the First dive (SPEC-099)
+  if (b.dataset.qfd === 'skip') return diveSkipAsk();
   if (b.dataset.qshuf) { dunConfirm = b.dataset.qshuf; return drawQuests(); }
   if (b.dataset.qno) { dunConfirm = ''; return drawQuests(); }
   if (b.dataset.qyes) { const q = dunQuestFind(b.dataset.qyes); dunConfirm = ''; if (q && !dunHero.entered.includes(q.id)) { dunHero.shuf[q.id] = (dunHero.shuf[q.id] || 0) + 1; dunLog('quest_refreshed', q.id + ' ' + dunHero.shuf[q.id]); saveGame(); } return drawQuests(); }
@@ -19758,11 +19951,13 @@ function openHumstone(o, force = false) {
     if (k === 'tready') { dunTeamReady = !dunTeamReady; sfx('tap'); if (dunTeamReady) dunLog('team_door', 'waited ' + (dunTeamAtStone(P.hum.d, P.hum).length + 1)); return renderHumstone(); }
     if (k === 'tshuf') { dunTeamYes = (dunHero.shuf[D.id] || 0) + 1; sfx('tap'); return renderHumstone(); }
     if (k === 'tyes') { dunTeamYes = v === '1' ? Math.max(dunTeamYes, (dunHero.shuf[D.id] || 0) + 1) : 0; sfx('tap'); return renderHumstone(); }
-    if (k === 'go') { const q = v === 'run' ? P.q : null; closeTrade(); dunHero.pick = P.pick; dunStart(D.id, q, q ? null : P.from, P.pick, o); }
+    if (k === 'go') { const q = v === 'run' ? P.q : null; closeTrade(); dunHero.pick = P.pick; dunStart(D.id, q, q ? null : P.from, P.pick, o, 0, v === 'first'); }
   });
   document.body.appendChild(el); paused = true;
   const L = dunDailyNow(), q = [...L.three, L.special].find(x => x.id === D.id && !dunHero.done[dunDoneKey(x)]) || (dunPendingQ && dunPendingQ.id === D.id ? dunPendingQ : null);
   tradePanel.q = q;
+  // the First dive (SPEC-099): its Enter at the humstone the arrow leads to, or at any solo humstone while step 3 is on the bar
+  tradePanel.fd = D.min === 1 && diveOfferNow() === 'offer' && ((dunPendingQ && dunPendingQ.fd && dunPendingQ.id === D.id) || !!(tut && tut.dive && tut.row.arrow));
   if (!dunHero.met) { dunHero.met = true; tradePanel.first = true; }
   renderHumstone(); sfx('open');
 }
@@ -19774,7 +19969,7 @@ function renderHumstone() {
   if (!dunParentOn()) body = `<div class="qmsg">${DUN_TEXT.resting}</div>`;
   else if (D.min > 1 && !dunTeamsOn()) body = `<div class="qmsg">${DUN_TEXT.waitFriend}</div>`;
   else if (D.min > 1) body = left <= 0 ? `<div class="qmsg">${DUN_TEXT.restingNight}</div>` : dunTeamCard(P, D);
-  else if (left <= 0) body = `<div class="qmsg">${DUN_TEXT.restingNight}</div>`;
+  else if (left <= 0 && !P.fd) body = `<div class="qmsg">${DUN_TEXT.restingNight}</div>`;   // the First dive uses no try
   else {
     const rests = Object.keys(dunHero.rest).includes(D.id) ? Array.from({ length: Math.floor(dunHero.rest[D.id] / DUN.rest) }, (_, i) => (i + 1) * DUN.rest).filter(f => dunBandOf(f) <= band) : [];
     // A quieter card (0.6.172, Nick: "a very very busy menu"): the setting, one big Enter, Not now. Dunna's first welcome is
@@ -19782,36 +19977,36 @@ function renderHumstone() {
     const sets = DUN_LEVELS.map(s => { const ok = dunAllowed(s, parentCfg); return `<button class="tbuy${s === P.pick ? '' : ' off'}" data-hum="set:${s}" style="flex:1;min-width:0">${ok ? '' : '&#128274; '}${esc(DUN_TEXT[s])}</button>`; }).join('');
     const pickLine = dunAllowed(P.pick, parentCfg) ? DUN_TEXT[P.pick + 'Line'] : DUN_TEXT.locked;
     const starts = [0, ...rests].map(f => `<button class="tbuy${f === P.from ? '' : ' off'}" data-hum="from:${f}">${f ? esc(fillText(DUN_TEXT.restAt, { n: f })) : DUN_TEXT.floor1 === 'Floor 1' && band ? esc(DUN_BAND_NAMES[band]) + ' · floor ' + DUN.bandFloors[band] : DUN_TEXT.floor1}</button>`).join(' ');
-    const I = P.q ? dunRowInfo(P.q) : null;
-    const enter = I ? `<button class="tbuy" data-hum="go:run" style="display:block;width:100%;margin-top:10px">${DUN_TEXT.enter}: ${esc(fillText(DUN_TEXT.todayRun, { n: I.floors, m: I.est }))}</button>`
+    const I = P.q && !P.fd ? dunRowInfo(P.q) : null;
+    const enter = P.fd ? `<button class="tbuy${tut && tut.dive && tut.row.arrow ? ' tutPulse' + (calmMotion ? ' tutStill' : '') : ''}" data-hum="go:first" style="display:block;width:100%;margin-top:10px">${esc(fillText(DUN_TEXT.fdEnter, { n: FD.floors }))}</button>` : I ? `<button class="tbuy" data-hum="go:run" style="display:block;width:100%;margin-top:10px">${DUN_TEXT.enter}: ${esc(fillText(DUN_TEXT.todayRun, { n: I.floors, m: I.est }))}</button>`
       : `<button class="tbuy" data-hum="go:dive" style="display:block;width:100%;margin-top:10px">${DUN_TEXT.enter}</button>`;
     body = (P.first ? `<div class="qlvl">${esc(DUN_TEXT.dunna[0])} ${esc(DUN_TEXT.firstLesson)}</div>` : '') +
       `<div class="qlvl" style="margin-top:6px">${DUN_TEXT.pick}</div><div style="display:flex;gap:6px">${sets}</div><div class="qlvl" style="font-size:13px">${esc(pickLine)}</div>` +
       enter + (left <= 5 ? `<div class="qlvl">${esc(fillText(DUN_TEXT.triesFew, { n: left }))}</div>` : '') +
-      (I || rests.length ? `<div style="text-align:center;margin-top:6px"><button class="hmore" data-hum="more" style="background:none;border:none;text-decoration:underline;color:inherit;font:inherit;cursor:pointer">${P.more ? DUN_TEXT.fewer : DUN_TEXT.more}</button></div>` : '') +
-      (P.more ? `<div class="qlvl">${DUN_TEXT.startAt}</div><div>${starts}</div><button class="tbuy" data-hum="go:dive" style="display:block;width:100%;margin-top:6px">${DUN_TEXT.enter}: ${DUN_TEXT.dive}</button>` : '');
+      (!P.fd && (I || rests.length) ? `<div style="text-align:center;margin-top:6px"><button class="hmore" data-hum="more" style="background:none;border:none;text-decoration:underline;color:inherit;font:inherit;cursor:pointer">${P.more ? DUN_TEXT.fewer : DUN_TEXT.more}</button></div>` : '') +
+      (P.more && !P.fd ? `<div class="qlvl">${DUN_TEXT.startAt}</div><div>${starts}</div><button class="tbuy" data-hum="go:dive" style="display:block;width:100%;margin-top:6px">${DUN_TEXT.enter}: ${DUN_TEXT.dive}</button>` : '');
   }
   P.el.innerHTML = head + body + `<div class="qrow"><button class="qnot">${DUN_TEXT.bye}</button></div></div>`;
 }
 // ---- Going down and coming back up ----
 let dunUpSpot = null;   // where the hero came back up after the last run (0.6.171)
 let dunScene = null, dunLight = null, dunAmb = null, dunGroup = null, dunTaps = [], dunRoomNow = -1, dunHud = null, dunHudKey = '', dunPrevBg = null;
-function dunStart(id, q, from, setting, stone, team = 0) {
+function dunStart(id, q, from, setting, stone, team = 0, fd = false) {
   if (DG || !dunParentOn()) return;
   dunDayCheck();
-  if (dunHero.tries >= DUN.tries) { say(DUN_TEXT.restingNight, 2500); return; }
+  if (dunHero.tries >= DUN.tries && !fd) { say(DUN_TEXT.restingNight, 2500); return; }
   const band = dunStartBand(setting), lvl = dunLevelOf(dunHero.xp).lvl;
   let first, last;
-  if (team) { first = 1; last = dunRunFloors(seed, id, dunToday(), 1, DUN.mixTeam, 'bold', dunHero.shuf[id] || 0).floors; }   // a team run: the same floors on every hero's device
+  if (fd) { first = DUN.bandFloors[Math.min(FD.band, dunSettingBand(setting))]; last = first + FD.floors - 1; q = null; }   // the First dive (SPEC-099)
+  else if (team) { first = 1; last = dunRunFloors(seed, id, dunToday(), 1, DUN.mixTeam, 'bold', dunHero.shuf[id] || 0).floors; }   // a team run: the same floors on every hero's device
   else if (q) { const I = dunRowInfo(q); first = I.from; last = first + I.floors - 1; }
   else { first = from || DUN.bandFloors[band]; last = Math.max(first, Math.min(dunBandLast(Math.min(dunBandOpen(lvl), dunSettingBand(setting))), first + 49)); }
-  dunHero.tries++;
-  if (!dunHero.entered.includes(id)) dunHero.entered.push(id);
+  if (!fd) { dunHero.tries++; if (!dunHero.entered.includes(id)) dunHero.entered.push(id); }   // the First dive uses no try and no daily slot
   const replay = q && dunHero.done[dunDoneKey(q)] ? (dunHero.replay[id] = (dunHero.replay[id] || 0) + 1) : 0;
-  DG = { id, q, label: q ? q.label : null, day: q && q.label === 'sp' ? q.from : dunToday(), from: first, last, floor: first, setting, max: dunHearts(setting), hearts: dunHearts(setting), bag: {}, secs: 0, est: 0,
+  DG = { fd, id, q, label: fd ? DIVE_KEY : q ? q.label : null, day: q && q.label === 'sp' ? q.from : dunToday(), from: first, last, floor: first, setting, max: dunHearts(setting), hearts: dunHearts(setting), bag: {}, secs: 0, est: 0,
     subjects: {}, cleared: 0, xp: 0, puzzles: 0, deepest: first, stone: { x: stone.x, y: stone.y, z: stone.z }, back: [px, py, pz], replay, shuffle: q || team ? dunHero.shuf[id] || 0 : 0, team, hurtT: 0, prev: '' };
-  dunLog('tries_used', String(dunHero.tries));
-  dunLog('dungeon_entered', id + ' ' + DUN_BAND_NAMES[dunBandOf(first)] + ' ' + setting + ' ' + (team ? 'team ' + team : 'solo'));
+  if (!fd) dunLog('tries_used', String(dunHero.tries));
+  dunLog('dungeon_entered', id + ' ' + DUN_BAND_NAMES[dunBandOf(first)] + ' ' + setting + ' ' + (team ? 'team ' + team : fd ? 'first' : 'solo'));
   dunPendingQ = null; dunGoal = null;
   saveGame();
   dunLoadFloor(first, true);
@@ -19826,7 +20021,7 @@ function dunLoadFloor(floor, first, after) {
   setTimeout(() => {
     let P;
     try {
-      P = dunFloorPlan({ seed, dun: DG.id, day: DG.day, floor, shuffle: DG.shuffle, replay: DG.replay, setting: DG.setting, math: quizLevels.math.use, words: quizLevels.words.use, last: DG.last, prev: DG.prev, team: DG.team || 0, teamMath: DG.team ? 20 : 0 });
+      P = dunFloorPlan({ seed, dun: DG.id, day: DG.day, floor, shuffle: DG.shuffle, replay: DG.replay, setting: DG.setting, math: quizLevels.math.use, words: quizLevels.words.use, last: DG.last, prev: DG.prev, team: DG.team || 0, teamMath: DG.team ? 20 : 0, fd: !!DG.fd });
       for (const r of P.rejected) dunLog('room_rejected', r.kind + ' ' + r.depth + ' ' + r.reason);
     } catch (e) { fail(e); return; }
     // SPEC-093: the look's models load behind this loading moment (the first time only; they stay for the session)
@@ -19835,6 +20030,7 @@ function dunLoadFloor(floor, first, after) {
       try {
         dunUseFloor(P);
         DG.floor = floor; DG.deepest = Math.max(DG.deepest, floor); if (!after) DG.est += P.est;
+        if (first) tutEvent('below', { fd: !!DG.fd });   // the First dive's step 3 (SPEC-099)
         if (after) after();
         const g = document.getElementById('dunLoadGoal');
         if (g) g.textContent = fillText(DUN_TEXT.goal, { goal: (P.rooms.find(r => r.p) ? pzKind(P.rooms.find(r => r.p).kind).goal : DUN_TEXT.stairs) }) + (DG.q ? ' · ' + fillText(DUN_TEXT.about, { m: dunRowInfo(DG.q).est }) : '');
@@ -20390,6 +20586,7 @@ function dunSolved(rm) {
   sfx('gem'); say(DUN_TEXT.doorOpen, 1800);
   if (Math.random() < 0.3) say(DUN_TEXT.dunna[6], 2200);
   dunHudKey = '';
+  tutEvent('door', { fd: !!DG.fd });   // the First dive's step 4 (SPEC-099)
 }
 function dunRebuildDoors() {
   if (dunKitOn) { dunKitDoors(); return; }   // SPEC-093: the look's gates
@@ -20442,7 +20639,7 @@ function dunTick(dt) {
     if (i !== dunRoomNow) { dunRoomNow = i; dunHudKey = ''; }
     if (rm.p && !rm.solved) {
       rm.t += dt;
-      if (!rm.hinted && rm.t > DUN.hintSec * (rm.mods.fewHints ? 2 : 1)) { rm.hinted = true; say(DUN_TEXT.stuck, 3000); dunHudKey = ''; }
+      if (!rm.hinted && rm.t > (DG.fd ? FD.hint : DUN.hintSec) * (rm.mods.fewHints ? 2 : 1)) { rm.hinted = true; say(DUN_TEXT.stuck, 3000); dunHudKey = ''; }   // the First dive: sooner (SPEC-099)
       if (rm.kind === 'tiles') { const tx = Math.floor(lx) - rm.tx0, tz = Math.floor(lz) - rm.tz0; if (tx >= 0 && tz >= 0 && tx < rm.p.W && tz < rm.p.L && onGround) { const k = tx + ',' + tz; if (rm.lastTile !== k) { rm.lastTile = k; dunAct(rm, { x: tx, z: tz }); } } else if (tz < 0) rm.lastTile = ''; }
       if (rm.kind === 'statues') dunPushTick(rm, dt);
     }
@@ -20539,20 +20736,23 @@ function dunTapChest() {
   DG.opened = true; DG.chest.getObjectByName('lid').rotation.x = -1.1; fxSparkle(DG.chest.position.x, DG.chest.position.y + 0.6, DG.chest.position.z);
   DG.cleared++; dunXp(DUN.xpEnd);
   dunLog('floor_cleared', DG.id + ' ' + dunP.floor);
+  tutEvent('chest', { fd: !!DG.fd });   // the First dive's step 5 (SPEC-099)
   setTimeout(dunEnding, 700);
 }
 function dunEnding() {
   const mins = Math.max(1, Math.round(DG.secs / 60)), est = DG.q ? dunRowInfo(DG.q).est : Math.round(DG.est / 60);
   // SPEC-089: dungeon points, base once a day for each run, a replay only adds up to its best speed bonus
-  const key = DG.q ? dunDoneKey(DG.q) : (DG.team ? 'team:' : 'dive:') + DG.id, prev = dunHero.done[key];
-  const base = Math.round(dunPoints(DG.q ? DG.q.label : 'dive', dunBandOf(DG.from), DG.shuffle, DG.cleared) * (DG.team ? DUN_PTS.team : 1)), bonus = dunSpeedBonus(DG.secs / 60, est);
+  // the First dive (SPEC-099): a 10-minute run's points, marked done for today under its own key (the row's tick)
+  const key = DG.fd ? DIVE_KEY + ':' + DG.id : DG.q ? dunDoneKey(DG.q) : (DG.team ? 'team:' : 'dive:') + DG.id, prev = dunHero.done[key];
+  const base = Math.round(dunPoints(DG.fd ? 10 : DG.q ? DG.q.label : 'dive', dunBandOf(DG.from), DG.shuffle, DG.cleared) * (DG.team ? DUN_PTS.team : 1)), bonus = dunSpeedBonus(DG.secs / 60, est);
   const P = dunRunPoints(prev, base, bonus);
   if (dunHero.pday !== dunToday()) { dunHero.pday = dunToday(); dunHero.ptoday = 0; }
   dunHero.points += P.add; dunHero.ptoday += P.add;
   if (P.add) dunLog('points_earned', P.add + ' ' + (prev ? 'replay' : 'run'));
-  dunHero.done[key] = { min: prev ? Math.min(prev.min, mins) : mins, label: DG.q ? DG.q.label : 'dive', base: P.base, bonus: P.bonus, pts: (prev ? prev.pts || 0 : 0) + P.add };
+  dunHero.done[key] = { min: prev ? Math.min(prev.min, mins) : mins, label: DG.fd ? DIVE_KEY : DG.q ? DG.q.label : 'dive', base: P.base, bonus: P.bonus, pts: (prev ? prev.pts || 0 : 0) + P.add };
   if (DG.q) { if (DG.q.label === 'sp' && dunHero.special) dunHero.special.done = true; dunGlowCheck(); }
-  if (DUN_PTS.lbOn === 1 && dunBoardOn()) dunBoardSend({ d: DG.id, l: DG.q ? String(DG.q.label) : 'dive', b: dunBandOf(DG.from), s: DG.shuffle, f: DG.cleared, m: DG.secs / 60, e: est });
+  if (DG.fd) dunHero.fd = (dunHero.fd || 0) + 1;   // the First dive badge (SPEC-099); no leaderboard row for it
+  else if (DUN_PTS.lbOn === 1 && dunBoardOn()) dunBoardSend({ d: DG.id, l: DG.q ? String(DG.q.label) : 'dive', b: dunBandOf(DG.from), s: DG.shuffle, f: DG.cleared, m: DG.secs / 60, e: est });
   dunExit('completed', { mins, est, reward: P.add, bonus, replay: !!prev });
 }
 function dunGlowCheck() {
@@ -20602,6 +20802,7 @@ function dunExit(how, sum = {}) {
     dunCard(DUN_TEXT.endLine, [fillText(DUN_TEXT.summary, { f: R.cleared }), DUN_TEXT.puzzlesBy + ': ' + subj, DUN_TEXT.bagTitle + ': ' + items, fillText(DUN_TEXT.xp, { n: R.xp }),
       (sum.mins > sum.est ? fillText(DUN_TEXT.tookLonger, { m: sum.mins }) : fillText(DUN_TEXT.tookShorter, { m: sum.mins })), fillText(DUN_TEXT.reward, { r: fillText(DUN_TEXT.points, { n: sum.reward }) }), sum.bonus ? fillText(DUN_TEXT.speed, { p: sum.bonus }) : '']);
     sfx('gem');
+    if (R.fd && vital.dive !== 'stopped') tutRun.diveCard = true;   // the First dive (SPEC-099): "Your first dive!" when the summary closes
   } else if (how === 'sealed') dunCard(DUN_TEXT.sealed, [DUN_TEXT.bagTitle + ': ' + items]);
   else if (how === 'left') say(DUN_TEXT.bagTitle + ': ' + items, 2500);
 }
@@ -20848,7 +21049,7 @@ function dunTeamRooms() {
 // floor, hearts, dungeon bag, rooms solved and the place on the floor, and the hero is back in it on return. A team run
 // cannot wait for its friends, so it ends as before: back at the humstone with the dungeon bag. The quest chosen on the
 // Quests tab (and its arrow) is kept too.
-const DUN_RUN_KEYS = ['id', 'q', 'label', 'day', 'from', 'last', 'floor', 'setting', 'max', 'hearts', 'bag', 'secs', 'est', 'subjects', 'cleared', 'xp', 'puzzles', 'deepest', 'stone', 'back', 'replay', 'shuffle', 'prev'];
+const DUN_RUN_KEYS = ['fd', 'id', 'q', 'label', 'day', 'from', 'last', 'floor', 'setting', 'max', 'hearts', 'bag', 'secs', 'est', 'subjects', 'cleared', 'xp', 'puzzles', 'deepest', 'stone', 'back', 'replay', 'shuffle', 'prev'];
 function dunRunSave() {
   if (!DG || DG.team || !dunP) return undefined;
   const r = {}; for (const k of DUN_RUN_KEYS) r[k] = DG[k];
@@ -23199,6 +23400,9 @@ window.gameTest = {
     openCard: vitalCard, cardEnd: vitalCardEnd, tapPal, targetTap: () => { if (tut && tut.S.mark && tut.S.mark.target) tutTargetTap(); }, setT: s => { if (tut) tut.t = s; }, setGap: s => { tutRun.gap = s; }, setCount: n => { tutRun.count = n; },
     setPlayed: s => { vital.t = s; }, palSeen, callBack: palCallBack, reach: tutReach, lessonDue: tutLessonDue, barHtml: tutBarHtml, cardHtml: vitalCardHtml,
     dig: digCell, place: placeCell, bag: toggleBag, back: backAction, settings: toggleSettings, turn: a => { camYaw += a; }, get gems() { return inv.gem || 0; }, give: (id, n) => { inv[id] = (inv[id] || 0) + n; },
+    // the First dive (0.6.183, SPEC-099): what the device keeps, who sees the row, the step on the bar
+    get dive() { return { dive: vital.dive, dstep: vital.dstep, offer: diveOfferNow(), row: tut && tut.dive ? tut.row.id : null, card: !!tutRun.diveCard, pulse: tutPulseEl ? tutPulseEl.id || tutPulseEl.dataset.qfd || tutPulseEl.className : null }; },
+    diveAgain, diveStop, diveSkip: diveSkipAsk, diveRows: tutDive,
     get events() { return evSeen.filter(e => /^(tutorial_|lesson_done|vital_away)/.test(e)); }, get log() { return worldLog.map(e => e.text); }, get unread() { return logUnread; }, get friendWait() { return friendWait; },
   },
   get tipOpen() { return !!tipPanel; }, get tipText() { return tipPanel && tipPanel.querySelector('.ttext') ? tipPanel.querySelector('.ttext').textContent : null; },

@@ -127,9 +127,9 @@ test('lessons come only after the adventure, with the switch on, one every two m
 });
 
 test('grows with the game: a new row works with no other change', () => {
-  const more = rules.replace("    starts: f => f.courtyard, gone: f => !f.courtyard, done: (S, ev) => ev.type === 'seller' },\n];",
+  const more = rules.replace("    starts: f => f.courtyard, gone: f => !f.courtyard, done: (S, ev) => ev.type === 'seller' },\n",
     "    starts: f => f.courtyard, gone: f => !f.courtyard, done: (S, ev) => ev.type === 'seller' },\n" +
-    "  { id: 'torch', kind: 'lesson', touch: 'It is dark! Tap your torch.', keys: 'It is dark! Press T.', ok: true, starts: f => f.dark, done: (S, ev) => ev.type === 'ok' },\n];");
+    "  { id: 'torch', kind: 'lesson', touch: 'It is dark! Tap your torch.', keys: 'It is dark! Press T.', ok: true, starts: f => f.dark, done: (S, ev) => ev.type === 'ok' },\n");
   assert.notEqual(more, rules, 'the end of the list was not found');
   const W = load(more), v = W.vitalFrom({ adv: 'done', les: ['torch', 'nonsense'] });
   assert.equal(W.tutLessons.length, 7);
@@ -144,10 +144,13 @@ test('grows with the game: a new row works with no other change', () => {
 });
 
 test('what the device remembers is read safely, and nothing else is kept', () => {
-  const blank = { on: true, adv: 'new', step: 0, les: [], pal: 'rest', asked: false, paid: false, t: 0 };
+  const blank = { on: true, adv: 'new', step: 0, les: [], pal: 'rest', asked: false, paid: false, t: 0, dive: 'new', dstep: 0 };   // dive, dstep: the First dive (0.6.183, SPEC-099)
   for (const bad of [undefined, null, 'x', 7, []]) assert.deepEqual(clean(V.vitalFrom(bad)), blank);
   assert.deepEqual(clean(V.vitalFrom({ on: false, adv: 'run', step: 4, les: ['save', 'swim', 'x'], pal: 'with', asked: true, paid: true, t: 61.4, name: 'Sam', seen: 7 })),
-    { on: false, adv: 'run', step: 4, les: ['swim', 'save'], pal: 'with', asked: true, paid: true, t: 61 });
+    { on: false, adv: 'run', step: 4, les: ['swim', 'save'], pal: 'with', asked: true, paid: true, t: 61, dive: 'new', dstep: 0 });
+  assert.deepEqual(clean(V.vitalFrom({ dive: 'again', dstep: 3 })), { ...blank, dive: 'again', dstep: 3 });
+  assert.deepEqual(clean(V.vitalFrom({ dive: 'stopped', dstep: 99 })), { ...blank, dive: 'stopped', dstep: 4 });
+  assert.deepEqual(clean(V.vitalFrom({ dive: 'run', dstep: -1 })), blank);
   assert.deepEqual(clean(V.vitalFrom({ adv: 'gone', step: 99, pal: 'x', t: -5 })), { ...blank, step: 8 });
   // a child who had the old tips keeps the switch setting; the tips themselves are gone
   assert.deepEqual(clean(V.vitalFrom({ on: false, seen: 12, ask: true, skip: 2 })), { ...blank, on: false });

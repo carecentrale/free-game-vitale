@@ -133,7 +133,7 @@ async function setupPage(page, base, opts = {}) {
       if (!story) for (const k of ['storySeen', 'storyOffer', 'storyArrived']) localStorage.setItem('kidsgame.' + k, '1');
       if (!togetherCard) localStorage.setItem('kidsgame.togetherCard', '1');
       if (!quiz) localStorage.setItem('kidsgame.quiz', '0');
-      if (!vital) localStorage.setItem('kidsgame.vital', JSON.stringify({ on: false, adv: 'stopped', pal: 'rest', asked: true }));
+      if (!vital) localStorage.setItem('kidsgame.vital', JSON.stringify({ on: false, adv: 'stopped', pal: 'rest', asked: true, dive: 'stopped' }));
       saves.forEach((j, i) => localStorage.setItem('kidsgame.slot.' + i, j));
       if (choice !== null) sessionStorage.setItem('kidsgame.choice', choice);
       sessionStorage.setItem('seeded', '1');
@@ -2663,7 +2663,7 @@ test('first adventure: Skip, Esc and a tap on Vital open "Stop the help adventur
     assert.deepEqual(r.events.filter(e => !/^tutorial_step/.test(e)), ['tutorial_skipped dig', 'tutorial_again', 'tutorial_done', 'vital_away away', 'vital_away back']);
     for (const line of ['Help adventure stopped. You can play it again in Settings.', 'Vital waves goodbye.', 'Vital: Have fun! Call me back any time.']) assert.ok(r.log.includes(line), 'not in the Activity log: ' + line);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
-  }, { saves: [readyGame()], vital: true, init: tutSetup({ adv: 'run', step: 3, asked: true }) }));
+  }, { saves: [readyGame()], vital: true, init: tutSetup({ adv: 'run', step: 3, asked: true, dive: 'stopped' }) }));   // the First dive (0.6.183) would follow the adventure: tested by itself
 
 test('first adventure: a device that already has saved games is asked once; the first-time lessons come one at a time, two minutes apart, and end only when the child does the thing; touch wording on a phone', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
@@ -2714,7 +2714,7 @@ test('first adventure: a device that already has saved games is asked once; the 
     assert.ok(fit.left >= 0 && fit.right <= fit.w && fit.bottom <= fit.h * 0.5, 'the bar does not fit a phone held sideways: ' + JSON.stringify(fit));
     assert.ok(fit.btn >= 48, 'the OK button is only ' + fit.btn + ' high');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
-  }, { saves: [readyGame()], vital: true, device: { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true } }));
+  }, { saves: [readyGame()], vital: true, init: tutSetup({ dive: 'stopped' }), device: { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true } }));   // a new device apart from the First dive (0.6.183), which is tested by itself
 
 // ---- SPEC-016, release 1 (0.6.74): the fireball flies where you tap (A), sword reach (B), digging by hand (C), powers in a menu (H) ----
 // A tap (press and release) on the world at a screen point, with a finger or the mouse; `drag` moves the pointer before the release
@@ -5159,8 +5159,8 @@ test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge 
     assert.equal(r.gems2, r.gems1); assert.equal(r.gems3, r.gems1, 'never twice');
     assert.equal(r.gems4 - r.gems3, 800, 'a lowered threshold pays the 4th badge once');
     assert.equal(r.gems5, r.gems4);
-    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076); bushes since 0.6.154
-    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'sky']);
+    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076); bushes since 0.6.154
+    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'sky']);   // notes and teamdiver (dungeons), firstdive since 0.6.183 (SPEC-099)
     assert.equal(r.star, '1 right answer. 25 gems.');
     assert.doesNotMatch(r.trader, /Not open yet/, 'trading is on to start');
     // trading switched off by a parent
@@ -6358,3 +6358,152 @@ test('0.6.181: big games pack to fit the cloud save; questions use the game\'s o
     assert.equal(popups, 0, 'no browser pop-up');
   }, { device: PC, saves: [shoreGame()] });
 });
+
+// SPEC-099 (0.6.183): the First dive. A hero who has finished or stopped Vital's adventure and has no finished dungeon run
+// gets the step bar and the gold Start here row; each of the five steps is done only by doing it; the run is 2 Toe-deep
+// floors of hidden number code and arrow lock rooms with no rattlers, using no try; the chest gives points, the badge, the
+// tick on the row and the "Your first dive!" card, and no gems.
+test('SPEC-099: the First dive, step by step: the chat button, Go on the gold row, Enter at the humstone, the first door, the chest; no try used, the badge and the tick', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const a = await page.evaluate(() => {
+      const g = window.gameTest, t = g.tut, D = g.dun, out = {};
+      const run = (secs = 1) => { for (let k = 0; k < secs * 2; k++) g.stepFrames(Array(10).fill(0.05)); };
+      run(2);
+      out.s1 = t.dive; out.bar1 = t.bar; out.pulse1 = document.getElementById('chatBtn').classList.contains('tutPulse');
+      for (let k = 0; k < 20; k++) run(1);   // waiting does nothing
+      out.still1 = t.dive.row;
+      document.getElementById('chatBtn').click(); document.getElementById('logTabQuests').click();
+      out.s2 = t.dive.row;
+      const html = document.getElementById('questList').innerHTML;
+      out.row = ['Start here', '⭐ First dive', 'Vital and Dunna show you how. Toe-deep, 2 floors, about 10 min', 'I know how. Skip the first dive', 'qgold'].map(w => html.includes(w));
+      out.order = html.indexOf('Start here') < html.indexOf("Today's quests");
+      run(1);
+      out.pulse2 = (document.querySelector('[data-qfd="go"]') || {}).className;
+      out.tries0 = D.hero().tries;
+      document.querySelector('[data-qfd="go"]').click();
+      out.s3 = t.dive.row; out.goal = !!D.goal(); out.pending = D.pending();
+      out.opened = D.openStone(out.pending);
+      out.card = D.card();
+      return out;
+    });
+    assert.equal(a.s1.row, 'first_dive_1', 'step 1 starts by itself: ' + JSON.stringify(a.s1));
+    assert.match(a.bar1, /Something new! Click the chat button, then Quests\./);
+    assert.match(a.bar1, /1 of 5/);
+    assert.ok(a.pulse1, 'the chat button glows');
+    assert.equal(a.still1, 'first_dive_1', 'waiting does not finish a step');
+    assert.equal(a.s2, 'first_dive_2', 'opening the Quests tab finishes step 1');
+    assert.deepEqual(a.row, [true, true, true, true, true]);
+    assert.ok(a.order, 'Start here is above Today\'s quests');
+    assert.match(a.pulse2 || '', /tutPulse/, 'Go on the First dive glows');
+    assert.equal(a.s3, 'first_dive_3'); assert.ok(a.goal, 'the arrow points to the humstone'); assert.ok(a.opened, 'the humstone card opens');
+    assert.match(a.card, /data-hum="go:first"[^>]*>Enter: First dive, 2 floors</); assert.match(a.card, /tbuy tutPulse/, 'Enter glows');
+    assert.ok(['Gentle', 'Bold', 'Daring'].every(w => a.card.includes(w)), 'Gentle, Bold and Daring as usual');
+    await page.evaluate(() => document.querySelector('#tradePanel [data-hum="set:bold"]').click());
+    await page.evaluate(() => document.querySelector('#tradePanel [data-hum="go:first"]').click());
+    await dunWaitIn(page);
+    const b = await page.evaluate(async () => {
+      const g = window.gameTest, t = g.tut, D = g.dun, out = {};
+      const run = (secs = 1) => { for (let k = 0; k < secs * 2; k++) g.stepFrames(Array(10).fill(0.05)); };
+      run(1);
+      out.run = D.run(); out.tries = D.hero().tries; out.plan = D.plan(); out.s4 = t.dive.row; out.bar4 = t.bar;
+      const P = out.plan, i = P.rooms.findIndex(r => r.type === 'puzzle');
+      // the room's hint glows after 60 seconds in the room (not 3 minutes)
+      D.goTo(6, P.rooms[i].z0 + 1);
+      for (let k = 0; k < 58; k++) D.tick(1);
+      out.early = /data-dh="hint"/.test(D.hud());
+      for (let k = 0; k < 4; k++) D.tick(1);
+      out.hud = D.hud();
+      D.solve(i); run(1);
+      out.s5 = t.dive.row;
+      return out;
+    });
+    assert.deepEqual([b.run.from, b.run.last, b.run.label], [1, 2, 'first'], '2 Toe-deep floors: ' + JSON.stringify(b.run));
+    assert.equal(b.tries, a.tries0, 'no try used');
+    assert.equal(b.s4, 'first_dive_4', 'going below finishes step 3'); assert.match(b.bar4, /Every room is a puzzle\. Find the clue and open the door!/);
+    assert.ok(b.plan.rooms.filter(r => r.type === 'puzzle').every(r => ['code', 'arrow'].includes(r.kind)), 'only hidden number code and arrow lock: ' + JSON.stringify(b.plan.rooms));
+    assert.ok(b.plan.mons.every(m => !m.rattler), 'no rattlers in Bold');
+    assert.ok(!b.plan.props.includes('lava'), 'no lava');
+    assert.match(b.hud, /data-dh="hint"/, 'the hint glows after 60 seconds');
+    assert.ok(!b.early, 'not before 60 seconds');
+    assert.equal(b.s5, 'first_dive_5', 'the first door finishes step 4');
+    for (let i = 0; i < 6; i++) {
+      const s = await page.evaluate(() => { const D = window.gameTest.dun; if (!D.inside()) return 'out'; const P = D.plan(); P.rooms.forEach((r, k) => { if (r.type === 'puzzle' && !r.solved) D.solve(k); }); if (P.props.includes('chest')) return D.chest() ? 'chest' : 'nochest'; D.next(); return 'next'; });
+      if (s === 'chest' || s === 'out') break;
+      await dunWaitIn(page);
+      await page.evaluate(() => { for (let k = 0; k < 2; k++) window.gameTest.stepFrames(Array(10).fill(0.05)); });
+    }
+    await page.waitForFunction(() => !window.gameTest.dun.inside(), null, { timeout: 10000 });
+    const c = await page.evaluate(() => {
+      const g = window.gameTest, t = g.tut, D = g.dun, out = {};
+      const run = (secs = 1) => { for (let k = 0; k < secs * 2; k++) g.stepFrames(Array(10).fill(0.05)); };
+      out.summary = D.card(); out.gems0 = t.gems; out.dive = t.dive;
+      D.closeCard(); run(1);
+      out.tip = g.tipText;
+      const ok = document.querySelector('#tipPanel [data-vc="ok"]'); if (ok) ok.click();
+      run(1);
+      g.badges.check(); out.badges = g.badges.state().seen;
+      out.hero = D.hero(); out.quests = D.quests();
+      out.after = t.dive; out.events = t.events; out.dunEvents = D.events();
+      return out;
+    });
+    assert.match(c.summary || '', /You reached the bottom of today.s tune!/, 'the usual ending summary first');
+    assert.equal(c.tip, 'Your first dive! New quests wait here every day.');
+    assert.ok(c.hero.points >= 10, 'a 10-minute Toe-deep run\'s points: ' + c.hero.points);
+    assert.equal(c.hero.fd, 1);
+    assert.equal(c.badges.firstdive, 1, 'the First dive badge');
+    assert.match(c.quests, /Start here[\s\S]*First dive[\s\S]*qok">&#10003;|Start here[\s\S]*First dive[\s\S]*qok">✓/, 'the row shows a tick');
+    assert.ok(!/data-qfd=/.test(c.quests), 'no Go and no skip link once done');
+    assert.equal(c.after.offer, 'done');
+    assert.equal(c.after.row, null, 'the bar is gone');
+    for (const id of ['first_dive_1', 'first_dive_2', 'first_dive_3', 'first_dive_4', 'first_dive_5']) assert.ok(c.events.includes('tutorial_step ' + id), id + ' recorded: ' + c.events);
+    assert.ok(c.events.includes('tutorial_done first_dive_5'));
+    assert.ok(c.dunEvents.some(e => e === 'run_ended completed 2 ' + e.split(' ')[3] + ' first' || /^run_ended completed \d+ \d+ first$/.test(e)), 'the run is marked first: ' + c.dunEvents);
+    assert.ok(!c.dunEvents.some(e => e.startsWith('tries_used')), 'no try used');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [readyGame()], vital: true, init: tutSetup({ on: false, adv: 'done', pal: 'rest', asked: true }) }));
+
+test('SPEC-099: Skip on the row opens Stop the help adventure? and Stop works only when ticked; the row goes away; Settings, Play the first dive again brings it back; a hero with a finished run or Dungeons Off does not get it', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, t = g.tut, D = g.dun, out = {};
+      const run = (secs = 1) => { for (let k = 0; k < secs * 2; k++) g.stepFrames(Array(10).fill(0.05)); };
+      run(1);
+      out.start = t.dive.row;
+      t.back();   // Esc or Back during a step
+      out.esc = g.tipText; document.querySelector('#tipPanel [data-vc="keep"]').click();
+      D.quests();
+      document.querySelector('[data-qfd="skip"]').click();
+      out.card = g.tipText;
+      document.querySelector('#tipPanel [data-vc="stop"]').click();
+      out.notTicked = !!document.getElementById('tipPanel');
+      document.querySelector('#tipPanel [data-vc="tick"]').click(); document.querySelector('#tipPanel [data-vc="stop"]').click();
+      out.stopped = t.dive; run(1);
+      out.rowGone = !D.quests().includes('First dive');
+      t.settings(true);
+      out.again = (document.getElementById('diveAgainBtn') || {}).textContent;
+      document.getElementById('diveAgainBtn').click(); run(1);
+      out.back = t.dive; out.rowBack = D.quests().includes('First dive');
+      // a hero who has finished a run, with the First dive not asked for again: no row
+      t.diveStop(); D.load({ ...D.hero(), points: 40 });
+      const s = JSON.parse(localStorage.getItem('kidsgame.vital')); s.dive = 'new'; localStorage.setItem('kidsgame.vital', JSON.stringify(s));
+      out.finished = [t.dive.offer, D.quests().includes('First dive')];
+      D.load({ ...D.hero(), points: 0, teamRuns: 0, fd: 0 }); t.diveAgain();
+      D.parent({ dungeons_on: false }); out.off = [t.dive.offer, D.quests().includes('First dive')];
+      out.events = t.events;
+      return out;
+    });
+    assert.equal(r.start, 'first_dive_1');
+    assert.equal(r.esc, 'Stop the help adventure?', 'Esc and Back open the Stop card');
+    assert.equal(r.card, 'Stop the help adventure?', 'the row\'s link opens the same card');
+    assert.ok(r.notTicked, 'Stop does nothing until the box is ticked');
+    assert.equal(r.stopped.dive, 'stopped'); assert.equal(r.stopped.row, null);
+    assert.ok(r.rowGone, 'the row goes away');
+    assert.equal(r.again, 'Play the first dive again');
+    assert.equal(r.back.dive, 'again'); assert.equal(r.back.row, 'first_dive_1'); assert.ok(r.rowBack);
+    assert.deepEqual(r.finished, ['', false], 'a hero with a finished run: no First dive');
+    assert.deepEqual(r.off, ['', false], 'Dungeons Off: no First dive');
+    assert.ok(r.events.includes('tutorial_step first_dive_1') && r.events.includes('tutorial_skipped first_dive_2') && r.events.includes('tutorial_again first_dive_1'), r.events.join(', '));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [readyGame()], vital: true, init: tutSetup({ on: false, adv: 'stopped', pal: 'rest', asked: true }) }));

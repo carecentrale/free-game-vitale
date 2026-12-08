@@ -66,7 +66,7 @@ async function openGame(browser, base, device, o = {}) {
     if (sessionStorage.getItem('seeded')) return;
     localStorage.setItem('kidsgame.quiz', '0');
     for (const k of ['storySeen', 'storyOffer', 'storyArrived', 'togetherCard']) localStorage.setItem('kidsgame.' + k, '1');
-    localStorage.setItem('kidsgame.vital', JSON.stringify(vital || { on: false, adv: 'stopped', pal: 'rest', asked: true }));
+    localStorage.setItem('kidsgame.vital', JSON.stringify(vital || { on: false, adv: 'stopped', pal: 'rest', asked: true, dive: 'stopped' }));
     if (save) { localStorage.setItem('kidsgame.slot.0', save); sessionStorage.setItem('kidsgame.choice', '0'); }
     sessionStorage.setItem('seeded', '1');
   }, [o.save === false ? null : (o.save || testGame()), o.vital || null]);

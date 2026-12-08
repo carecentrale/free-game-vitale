@@ -230,6 +230,28 @@
       ]
     },
     {
+      "id": "first-dive",
+      "section": "grownups",
+      "title": "How do I start my first dungeon?",
+      "path": "/help/first-dive/",
+      "changed": "8 December 2026",
+      "text": [
+        "Tap the chat button, then Quests, then ⭐ First dive. Vital and Dunna show you five steps: open your quests, tap Go, walk to the glowing humstone and tap Enter, solve the first room, and open the chest at the bottom.",
+        "The First dive is 2 short Toe-deep floors and uses none of the day's 25 tries. It gives the usual points of a 10-minute run and the First dive badge. No extra gems, and nothing in it is sold.",
+        "Already know how? Tap \"I know how\" under the First dive and tick the box. You can play it again from Settings."
+      ]
+    },
+    {
+      "id": "first-dive-again",
+      "section": "grownups",
+      "title": "I skipped the First dive. Can I get it back?",
+      "path": "/help/first-dive-again/",
+      "changed": "8 December 2026",
+      "text": [
+        "Yes: Settings, Play the first dive again. The ⭐ First dive comes back on the Quests tab, from step 1."
+      ]
+    },
+    {
       "id": "dungeons",
       "section": "grownups",
       "title": "What happens if I'm defeated in a dungeon?",
