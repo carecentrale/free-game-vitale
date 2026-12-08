@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.188 (3D)</title>
+<title>Adventurers of Drenerics v0.6.189 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -418,6 +418,14 @@
   #askBox .ayes{border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
   #askBox .ano{border:2px solid var(--wb);background:transparent;color:var(--wt)}
   #askBox .askX{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:2px solid var(--wb);background:transparent;color:var(--wt);font-size:18px;cursor:pointer}
+  #wlCard .abox{position:relative;background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.25);padding:22px 18px 18px;width:min(440px,94vw);box-sizing:border-box;font-family:system-ui,sans-serif;font-size:17px;text-align:center}
+  #wlCard .atext{margin:16px 30px 18px;line-height:1.45;font-weight:600}
+  #wlCard .arow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  #wlCard .arow button{min-height:56px;min-width:120px;padding:10px 20px;border-radius:999px;font-size:17px;font-weight:800;cursor:pointer}
+  #wlCard .ayes{border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
+  #wlCard .ano{border:2px solid var(--wb);background:transparent;color:var(--wt)}
+  #wlCard .askX{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:2px solid var(--wb);background:transparent;color:var(--wt);font-size:18px;cursor:pointer}
+  #wlCard .atext{margin:8px 30px 10px}   /* the Winter Lights card (0.6.189, SPEC-094) */
   :root{--wp:#f6e3c6;--wp2:#ecd2ac;--wb:#9a6a3c;--wt:#5a3416;--wh:#864e1a;--wa:#8e4916;--wg:#2e852e;--wgd:#1f5f1f;--wbr:#6b4a2e}
   #powers,#quit,#settings,#bag,#chatLog,#wiz .box,#slots .box,#tipPanel .tbox,#quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#teachPanel>div,#heroPanel .box,
   [style*="background:#1d2440"],[style*="background:rgba(20,20,35"],[style*="background:#1e2236"],#updNeeded>div{background:var(--wp)!important;color:var(--wt)!important;border:5px solid var(--wb)!important;border-radius:22px!important;box-shadow:0 6px 0 rgba(60,35,15,.45)!important}
@@ -5338,7 +5346,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -5418,7 +5426,8 @@ const BADGE_SET_TEXT = {
   sky: { name: 'Sky explorer', what: 'sky islands visited', names: ['Cloud hopper', 'Island hopper', 'Sky wanderer', 'Sky explorer'] },   // 0.6.140 (SPEC-076)
   notes: { name: 'Note-finder', what: 'secret rooms cracked' },
   firstdive: { name: 'First dive', what: 'First dive finished', names: ['First dive'], how: 'Finish the First dive on the Quests tab.' },   // 0.6.183 (SPEC-099): one step, no gems
-  teamdiver: { name: 'Team diver', what: 'team dungeons finished' },   // 0.6.165 (SPEC-088)   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
+  teamdiver: { name: 'Team diver', what: 'team dungeons finished' },
+  winter: { name: 'Winter Lights', what: 'lanterns lit in one festival', names: ['Winter Lights'] },   // 0.6.189 (SPEC-094)   // 0.6.165 (SPEC-088)   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
 };
 let BADGE_LADDER = [25, 75, 250, 800, 2500];
 let NOTE_BADGES = [1, 3, 10, 25], TEAM_BADGES = [1, 5, 15, 40];   // Note-finder: secret rooms cracked (the owner's badge_note_1 to 4)   // the owner's Badges card (badge_g1 to badge_g5)
@@ -5433,6 +5442,7 @@ const BADGE_SETS = [
   { id: 'notes', levels: () => NOTE_BADGES, count: () => dunHero.notes, open: () => true },   // 0.6.163 (SPEC-087)
   { id: 'firstdive', nogems: true, levels: () => [1], count: () => FD.badge === 1 ? Math.min(1, dunHero.fd || 0) : 0, open: () => FD.badge === 1 },   // 0.6.183 (SPEC-099)
   { id: 'teamdiver', levels: () => TEAM_BADGES, count: () => dunHero.teamRuns || 0, open: () => playTogether !== 'off' },   // 0.6.165 (SPEC-088)
+  { id: 'winter', levels: () => [WL_GOAL], count: () => wlBadgeCount(), open: () => true, extra: () => wlToday() ? '' : WL_TEXT.later },   // 0.6.189 (SPEC-094): 10 lanterns in one festival
   { id: 'sky', levels: () => SKY.badges, count: () => skyHero.visited.length, open: () => true, extra: () => fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }) },   // islands visited; sky charts on the same row
 ];
 const badgeSetOf = id => BADGE_SETS.find(s => s.id === id);
@@ -6489,7 +6499,7 @@ const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mi
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', winter_lights: 'Winter Lights' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
@@ -6967,6 +6977,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.189', title: 'Winter Lights', items: [
+    'Winter Lights is here! Find one hidden lantern every day and light it. Light 10 for a badge and a cosy scarf.',
+    'From 18 December to 7 January, every year: snow on the castle roofs, lanterns on the walls, trading posts and sky harbours, and 10 gems for each lantern you light.'] },
   { v: '0.6.188', title: 'Fifteen more puzzle rooms', items: [
     'Fifteen new kinds of dungeon room: jigsaws, spot the difference, bell tunes, sorting rooms, power paths, light switches, water tanks, ice floors, gears, sliding blocks, pipes, pattern copies, shadow shapes, coded cart paths and map reading.',
     'In a bell room, tap Listen to hear the tune, then ring it back.',
@@ -13973,6 +13986,8 @@ function mergeEaten(list) {
 function merchantAt(x, y) {
   const hm = humAt(x, y);   // a humstone (0.6.163, EPIC-8)
   if (hm) return hm;
+  const wlt = wlTapAt(x, y);   // today's Winter Lights lantern (0.6.189, SPEC-094)
+  if (wlt) return wlt;
   const sk = skyTapAt(x, y);   // Captain Gusterby, Ottie, a sky challenge's chest (0.6.140)
   if (sk) return sk;
   for (const o of [...missionObjs.values(), ...missionMirrors.values()]) {   // an Asker or a marked monster (SPEC-050 C)
@@ -15147,6 +15162,7 @@ function missionTargets() {
   // 0.6.178 (Nick's report of 6 Dec 2026: Go on the special quest led to an errand's castle): a quest chosen with Go is the
   // only goal while it is on; before, the arrow went to whichever goal was nearest, an errand or a trading post too
   if (typeof dunGoal !== 'undefined' && dunGoal) { const t = [dunGoal.x, dunGoal.z]; t.what = DUN_TEXT.arrowWhat; return [t]; }
+  const wa = wlArrow(); if (wa) return [wa];   // Winter Lights: Show me the way on the festival card (0.6.189, SPEC-094)
   const out = [];
   for (const m of missions.taken) {
     if (m.kind === 'deliver' && m.at) out.push(missionCousinAt(m) || m.at);
@@ -15736,6 +15752,7 @@ function tapMerchant(m) {
   if (!m || anyPanelOpen()) return;
   if (m.sky) { skyTap(m); return; }   // 0.6.140 (EPIC-5)
   if (m.hum) { openHumstone(m); return; }   // 0.6.163 (EPIC-8)
+  if (m.wl) { wlLight(); return; }   // 0.6.189 (SPEC-094)
   if (m.mtap) { tapMissionObj(m); return; }
   if (m.post) { if (Math.hypot(m.x - px, m.z - pz) > MERCH_REACH + 2) { say('Walk closer to the trading post.', 2000); return; } openPost(m); return; }
   if (m.board) { const p = m.group.position; if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say('Walk closer to the board.', 2000); return; } openBoard(m); return; }
@@ -15769,6 +15786,7 @@ function frame(now) {
   try { updateSkyTravel(dt); } catch (e) { logError(e, 'sky travel'); }   // 0.6.140 (EPIC-5)
   try { updateHumstones(dt); } catch (e) { logError(e, 'dungeons'); }   // 0.6.163 (EPIC-8)
   try { if (!paused) badgeCheck(dt); } catch (e) { logError(e, 'badges'); }   // 0.6.133 (SPEC-070)
+  try { if (!paused) wlTick(dt); } catch (e) { logError(e, 'winter lights'); }   // 0.6.189 (SPEC-094)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -15777,6 +15795,310 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+// ---- Winter Lights (0.6.189, SPEC-094) ----
+// A winter festival (not a religious one) from 18 December to 7 January, every year, by the Toronto day of the trusted clock
+// only (never the device clock: with no server time seen yet, nothing of the festival shows). One unlit lantern a day waits
+// on a post 40 to 120 blocks from where the child was when the game first opened that day (in a shared world: from the
+// world's start point, so every device sees it in the same place), placed from the world seed and the day only. A tap
+// lights it: 10 gems through the gem ledger ('winter_lights'), once a day. Ten lanterns in one festival earn the Winter
+// Lights badge (All badges, SPEC-070, which pays it the way every badge is paid) and that year's Winter scarf (My looks,
+// SPEC-066). Snow on castle roofs and wall tops, lanterns on castle walls, trading posts and sky harbours, and snow sparkles
+// near castles are decorations drawn over the land: nothing is written into the world's blocks or saved with the world.
+// Sparkles go through fxAdd, so Calm motion stops them. Records: winter_lantern_lit (day 1 to 21), winter_badge (year).
+const WL_DAYS = 21, WL_GOAL = 10, WL_GEMS = 10, WL_NEAR = 15, WL_MIN = 40, WL_MAX = 120, WL_DECO = 140;
+const WL_FIRST = 2026, WL_LAST = 2045;   // the scarves registered as looks (one a year)
+// The scarf of each year: 2026 deep red with white stripes, then the six colours in turn
+const WL_SCARVES = [[0x9b1b30, 0xffffff], [0x1f6b3a, 0xffffff], [0x1d3f8a, 0xd8e4f0], [0x6a2c8a, 0xf2e6ff], [0x0f7a7a, 0xffffff], [0xc8641a, 0xfff2d8], [0xb8902a, 0xfffbe8]];
+const WL_TEXT = {
+  name: 'Winter Lights', btn: 'Winter Lights: find today\'s lantern', lit: 'Lanterns lit: {n} of {t}', find: 'Find today\'s lantern and light it!',
+  done: 'You lit today\'s lantern. Come back tomorrow for the next one!', later: 'See you next winter!', way: 'Show me the way', following: 'Following',
+  close: 'Close', gems: 'The lantern glows! +{gems} gems', already: 'You lit this lantern today.', closer: 'Walk closer to the lantern.',
+  hum: 'You hear a soft hum. A lantern is close by!', badge: 'Ten lanterns! You earned the Winter Lights badge and a Winter scarf. Wear it from My looks.',
+  greet: 'The Winter Lights are here! Each night one lantern waits for a friend to light it.', scarfHow: 'Light 10 lanterns during Winter Lights',
+  arrow: 'the lantern', dayLit: 'Lit', dayMissed: 'Missed', dayCome: 'Still to come', today: 'Today',
+};
+// The festival day of a Toronto day ('2026-12-18'): { year, n } (n 1 to 21; the year is December's), or null outside it
+function wlDayOf(day) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ''));
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3];
+  if (mo === 12 && d >= 18) return { year: y, n: d - 17 };
+  if (mo === 1 && d <= 7) return { year: y - 1, n: 14 + d };
+  return null;
+}
+const wlScarfId = y => 'cape_scarf_' + y;
+const wlScarfCols = y => WL_SCARVES[y <= WL_FIRST ? 0 : 1 + (y - WL_FIRST - 1) % (WL_SCARVES.length - 1)];
+// Where the lantern of a day stands: from the seed, the day and the anchor only. W: { seed, hash, ground, inPlay, water,
+// blocked(x, z) }. Dry ground (never in water), never in a castle, under a sky island or by a sky harbour. null if none fits.
+function wlSpot(W, year, n, ax, az) {
+  for (let k = 0; k < 60; k++) {
+    const a = W.hash(k, n, year, W.seed + 9401) * Math.PI * 2, r = WL_MIN + W.hash(k, n, year, W.seed + 9402) * (WL_MAX - WL_MIN);
+    const x = Math.floor(ax + Math.cos(a) * r), z = Math.floor(az + Math.sin(a) * r);
+    if (!W.inPlay(x, z) || W.ground(x, z) < W.water || W.blocked(x, z)) continue;
+    return { x, z };
+  }
+  return null;
+}
+// The festival state of this saved game: { y: festival year, lit: [day numbers], anchor: { day, x, z }, met: [who], done: [years] }
+const wlNew = () => ({ y: 0, lit: [], anchor: null, met: [], done: [] });
+let wl = wlNew();
+function wlLoad(a) {
+  wl = wlNew();
+  if (!a || typeof a !== 'object') return;
+  if (Number.isInteger(a.y)) wl.y = a.y;
+  if (Array.isArray(a.lit)) wl.lit = [...new Set(a.lit.filter(n => Number.isInteger(n) && n >= 1 && n <= WL_DAYS))];
+  if (a.anchor && typeof a.anchor.day === 'string' && Number.isFinite(a.anchor.x) && Number.isFinite(a.anchor.z)) wl.anchor = { day: a.anchor.day.slice(0, 10), x: a.anchor.x, z: a.anchor.z };
+  if (Array.isArray(a.met)) wl.met = a.met.filter(s => s === 'mirelo' || s === 'vital');
+  if (Array.isArray(a.done)) wl.done = [...new Set(a.done.filter(y => Number.isInteger(y) && y >= WL_FIRST && y <= 3000))];
+}
+const wlSave = () => wl;
+var wlNowTest = null;   // the browser tests' clock (gameTest.winter.at); the game itself uses the trusted clock only
+// Today's festival day, or null. With no server time seen yet (timeBase), the festival waits rather than trust the device.
+function wlToday() {
+  const ms = wlNowTest !== null ? wlNowTest : (timeBase ? trustedNow() : null);
+  if (ms === null) return null;
+  const day = torontoDay(ms), f = wlDayOf(day);
+  if (!f) return null;
+  if (wl.y !== f.year) { wl.y = f.year; wl.lit = []; wl.met = []; }   // a new festival: lanterns and greetings start again
+  return { ...f, day };
+}
+const wlBadgeCount = () => Math.max(Math.min(wl.lit.length, WL_GOAL), wl.done.length ? WL_GOAL : 0);
+const wlShared = () => !!worldId && !localWorld;
+// The lantern of today: { x, y, z } (y: the top of the ground, worked out once its land is loaded), or null
+let wlLamp = null, wlGoal = false, wlHummed = '', wlT = 0, wlSnowT = 0;
+const wlWorld = () => ({ seed, hash: hash3, ground: groundY, inPlay, water: WATER_Y,
+  blocked: (x, z) => castleCovers(x, z, 4) || !!skyIslandCol(x, z) || skyHarbourClear(x, z) });
+function wlLampOf(f) {
+  if (!f) return null;
+  let ax, az;
+  if (wlShared()) { ax = CENTER; az = CENTER; }   // the world's start point: the same on every device
+  else {
+    if (!wl.anchor || wl.anchor.day !== f.day) { wl.anchor = { day: f.day, x: Math.round(px), z: Math.round(pz) }; saveGame(); }
+    ax = wl.anchor.x; az = wl.anchor.z;
+  }
+  const s = wlSpot(wlWorld(), f.year, f.n, ax, az);
+  return s ? { ...s, day: f.day, n: f.n, year: f.year, ax, az } : null;
+}
+// The top of the land at (x, z) where its chunk is loaded (built blocks included, never a sky island), or null
+function wlTop(x, z) {
+  if (!chunks.has(ckey(Math.floor(x / CS), Math.floor(z / CS)))) return null;
+  let y = Math.min(H - 2, groundY(x, z) + 12);
+  while (y > 0 && !solid(get(x, y, z))) y--;
+  return y > 0 ? y + 1 : null;
+}
+// Drawn in code: a post with a paper lantern on an arm. glow 0 (unlit, a soft paper colour) to 1 (gold)
+const wlMats = {};
+function wlMat(k, c, glow) { if (!wlMats[k]) { wlMats[k] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, emissive: glow ? c : 0, emissiveIntensity: glow ? 0.9 : 1 }); wlMats[k].userData.shared = true; } return wlMats[k]; }
+function wlLanternModel(post) {
+  const g = new THREE.Group(), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  const wood = wlMat('wood', 0x5a3a22), cap = wlMat('cap', 0x3b2a1e);
+  if (post) { add(new THREE.BoxGeometry(0.14, 1.9, 0.14), wood, 0, 0.95, 0); add(new THREE.BoxGeometry(0.6, 0.1, 0.1), wood, 0.25, 1.85, 0); }
+  const ly = post ? 1.42 : 0, lx = post ? 0.5 : 0;
+  const body = add(new THREE.CylinderGeometry(0.22, 0.22, 0.42, 12), new THREE.MeshStandardMaterial({ color: 0xe8d8b0, roughness: 0.9, emissive: 0xffb347, emissiveIntensity: 0.05 }), lx, ly, 0);
+  add(new THREE.CylinderGeometry(0.12, 0.24, 0.08, 12), cap, lx, ly + 0.25, 0); add(new THREE.CylinderGeometry(0.24, 0.12, 0.08, 12), cap, lx, ly - 0.25, 0);
+  if (post) add(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 4), cap, lx, ly + 0.35, 0);
+  g.userData.body = body;
+  return g;
+}
+let wlObj = null;   // { group, body, x, y, z, lamp, wl: true } while today's lantern is drawn
+function wlSetGlow(o, lit, pulse) {
+  const m = o.body.material;
+  if (lit) { m.color.setHex(0xffd36b); m.emissive.setHex(0xffb000); m.emissiveIntensity = 1.1; }
+  else { m.color.setHex(0xe8d8b0); m.emissive.setHex(0xffb347); m.emissiveIntensity = 0.05 + pulse * 0.35; }
+}
+function wlDropLamp() { if (wlObj) { dropGroup(wlObj.group); wlObj = null; } }
+// Decorations near the child: castles (snow on roofs and wall tops, lanterns hung on the outer walls), trading posts and harbours
+const wlDecor = new Map();   // 'c:<sx>,<sz>' or 'h:<id>' -> group
+const wlBodyGeo = () => wlMats.geo || (wlMats.geo = new THREE.CylinderGeometry(0.2, 0.2, 0.38, 10));
+function wlCastleDecor(c) {
+  const base = c.floorY || groundY(Math.floor(castleMid(c)[0]), Math.floor(castleMid(c)[1]));
+  for (let x = c.fx0; x < c.fx1; x += 4) for (let z = c.fz0; z < c.fz1; z += 4) if (!chunks.has(ckey(Math.floor(x / CS), Math.floor(z / CS)))) return null;
+  const top = (x, z) => { let y = H - 2; while (y > 0 && get(x, y, z) === T.AIR) y--; return y; };
+  const snow = [], lamps = [], high = new Map();
+  for (let x = c.fx0; x < c.fx1; x++) for (let z = c.fz0; z < c.fz1; z++) { const y = top(x, z); if (y >= base + 3 && solid(get(x, y, z))) { high.set(x + ',' + z, y); snow.push([x, y, z]); } }
+  for (const [x, y, z] of snow) {
+    if ((x * 31 + z * 17) % 9 !== 0) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!high.has((x + dx) + ',' + (z + dz)) && y - 2 > base) { lamps.push([x + 0.5 + dx * 0.72, y - 0.55, z + 0.5 + dz * 0.72]); break; }
+    if (lamps.length >= 28) break;
+  }
+  const g = new THREE.Group(), x0 = c.fx0, z0 = c.fz0, M = new THREE.Matrix4();
+  g.position.set(x0, 0, z0);   // drawn from the castle's corner (the world is far from zero)
+  if (snow.length) {
+    const s = new THREE.InstancedMesh(new THREE.BoxGeometry(1.0, 0.09, 1.0), new THREE.MeshLambertMaterial({ color: 0xf4f8ff }), snow.length);
+    snow.forEach(([x, y, z], i) => s.setMatrixAt(i, M.makeTranslation(x - x0 + 0.5, y + 1.045, z - z0 + 0.5)));
+    s.instanceMatrix.needsUpdate = true; g.add(s);
+  }
+  if (lamps.length) {
+    const l = new THREE.InstancedMesh(wlBodyGeo(), wlMat('deco', 0xffc46b, true), lamps.length);
+    lamps.forEach(([x, y, z], i) => l.setMatrixAt(i, M.makeTranslation(x - x0, y, z - z0)));
+    l.instanceMatrix.needsUpdate = true; g.add(l);
+  }
+  g.userData.snow = snow.length; g.userData.lamps = lamps.length;
+  return g;
+}
+function wlPostDecor(o) {
+  const g = new THREE.Group(), road = o.p.kind === 'road', white = wlMat('snow', 0xf4f8ff);
+  if (road) { const s = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.08, 2.3), white); s.position.set(0, 2.74, 0.2); g.add(s); }
+  else { const s = new THREE.Mesh(new THREE.ConeGeometry(2.5, 0.55, 4), white); s.position.y = 3.22; s.rotation.y = Math.PI / 4; g.add(s); }
+  for (const sx of [-1, 1]) { const l = new THREE.Mesh(wlBodyGeo(), wlMat('deco', 0xffc46b, true)); l.position.set(sx * (road ? 1.4 : 1.25), road ? 2.3 : 1.7, road ? 1.05 : 1.45); g.add(l); }
+  return g;
+}
+function wlHarbourDecor(s) {
+  const g = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2, x = Math.floor(s.x + Math.cos(a) * 7), z = Math.floor(s.z + Math.sin(a) * 7), y = wlTop(x, z);
+    if (y === null) return null;
+    const l = wlLanternModel(true); l.position.set(x + 0.5, y, z + 0.5); l.rotation.y = -a; wlSetGlow({ body: l.userData.body }, true, 0); g.add(l);
+  }
+  return g;
+}
+function wlDecorClear() {
+  for (const g of wlDecor.values()) dropGroup(g);
+  wlDecor.clear();
+  for (const o of postObjs.values()) if (o.wlDeco) { o.group.remove(o.wlDeco); o.wlDeco = null; }
+}
+// Once a second: decorations, today's lantern, the greetings; every frame: the glow, the hum and the snow sparkles
+function wlTick(dt) {
+  const f = activeSlot === null ? null : wlToday();
+  wlBtnShow(f);
+  if (!f) { if (wlDecor.size || wlObj) { wlDecorClear(); wlDropLamp(); } wlGoal = false; return; }
+  wlT -= dt;
+  if (wlT <= 0) {
+    wlT = 1;
+    if (!wlLamp || wlLamp.day !== f.day || wlLamp.shared !== wlShared()) { wlDropLamp(); wlLamp = wlLampOf(f); if (wlLamp) wlLamp.shared = wlShared(); wlGoal = false; }
+    if (wlLamp && !wlObj) {
+      const y = wlTop(wlLamp.x, wlLamp.z);
+      if (y !== null) { wlLamp.y = y; const g = wlLanternModel(true); g.position.set(wlLamp.x + 0.5, y, wlLamp.z + 0.5); g.rotation.y = hash3(wlLamp.x, wlLamp.z, f.n, seed + 9403) * Math.PI * 2; scene.add(g); wlObj = { wl: true, group: g, body: g.userData.body, x: wlLamp.x + 0.5, y, z: wlLamp.z + 0.5 }; }
+    }
+    const keep = new Set();
+    for (const c of castlesIn(px - WL_DECO, pz - WL_DECO, px + WL_DECO, pz + WL_DECO)) {
+      const k = 'c:' + c.sx + ',' + c.sz; keep.add(k);
+      if (!wlDecor.has(k)) { const g = wlCastleDecor(c); if (g) { scene.add(g); wlDecor.set(k, g); } }
+    }
+    for (const s of skyPlan().harbours || []) {
+      if (Math.hypot(s.x - px, s.z - pz) > WL_DECO) continue;
+      const k = 'h:' + s.x + ',' + s.z; keep.add(k);
+      if (!wlDecor.has(k)) { const g = wlHarbourDecor(s); if (g) { scene.add(g); wlDecor.set(k, g); } }
+    }
+    for (const [k, g] of wlDecor) if (!keep.has(k)) { dropGroup(g); wlDecor.delete(k); }
+    for (const o of postObjs.values()) if (!o.wlDeco) { o.wlDeco = wlPostDecor(o); o.group.add(o.wlDeco); }
+    const meet = (who, o) => { if (o && !wl.met.includes(who) && Math.hypot(o.x - px, o.z - pz) < 10) { wl.met.push(who); const line = (who === 'mirelo' ? 'Mirelo' : 'Vital') + ': ' + WL_TEXT.greet; say(line, 5000); addNote(line); saveGame(); } };
+    meet('mirelo', friend && friend.kind === 'mirelo' && friend.state !== 'leave' ? friend : null);
+    meet('vital', pal && pal.mode !== 'leave' ? pal : null);
+  }
+  const litToday = wl.lit.includes(f.n);
+  if (wlObj) {
+    const d = Math.hypot(wlObj.x - px, wlObj.z - pz);
+    wlSetGlow(wlObj, litToday, !litToday && d < WL_NEAR ? 0.5 + 0.5 * Math.sin(performance.now() / 300) : 0);
+    if (!litToday && d < WL_NEAR && wlHummed !== f.day) { wlHummed = f.day; sfx('open'); say(WL_TEXT.hum, 3000); }
+    if (wlGoal && d < 3) wlGoal = false;
+  }
+  // soft snow sparkles drifting down near a castle (fxAdd: none with Calm motion)
+  wlSnowT -= dt;
+  if (wlSnowT <= 0) {
+    wlSnowT = 0.25;
+    const near = castlesIn(px - 40, pz - 40, px + 40, pz + 40).length > 0;
+    if (near) for (let i = 0; i < 2; i++) fxAdd({ kind: 'snow', x: px + rnd(-9, 9), y: py + rnd(2.5, 4.5), z: pz + rnd(-9, 9), vx: rnd(-0.2, 0.2), vy: -1.6, vz: rnd(-0.2, 0.2), g: 0, flat: true, sway: Math.random() * 6, life: 1.5, size: 0.07, col: 0xffffff, spin: 2 });
+  }
+}
+// Light today's lantern: once a day, 10 gems through the gem ledger; the tenth earns the badge's look and the scarf
+async function wlLight() {
+  const f = wlToday();
+  if (!f || !wlObj) return false;
+  if (Math.hypot(wlObj.x - px, wlObj.z - pz) > MERCH_REACH) { say(WL_TEXT.closer, 2000); return false; }
+  if (wl.lit.includes(f.n)) { say(WL_TEXT.already, 2000); return false; }
+  wl.lit.push(f.n);
+  wlGoal = false;
+  wlSetGlow(wlObj, true, 0);
+  sfx('gem');
+  fxSparkle(wlObj.x, wlObj.y + 1.5, wlObj.z);
+  logEvent('winter_lantern_lit', String(f.n));
+  const ok = await grantOnce('winter:' + badgeState.hero + ':' + f.day, WL_GEMS, 'winter_lights');
+  if (ok) say(fillText(WL_TEXT.gems, { gems: WL_GEMS }), 3000);
+  if (wl.lit.length >= WL_GOAL && !wl.done.includes(f.year)) {
+    wl.done.push(f.year);
+    awardLook(wlScarfId(f.year), 'winter');
+    logEvent('winter_badge', String(f.year));
+    addNote(WL_TEXT.badge);
+    setTimeout(() => say(WL_TEXT.badge, 5000), 3100);
+  }
+  renderUI(); saveGame(); wlBtnShow(f, true);
+  if (wlCard) wlCardDraw();
+  return true;
+}
+// The lantern under the screen point (x, y), or null (merchantAt asks; tapMerchant lights it)
+function wlTapAt(x, y) {
+  if (!wlObj) return null;
+  const mid = new THREE.Vector3(wlObj.x, wlObj.y + 1.4, wlObj.z), c = mid.clone().project(camera);
+  if (c.z >= 1) return null;
+  const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+  return Math.hypot(x - sx, y - sy) <= Math.max(44, 1.4 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid)) ? wlObj : null;
+}
+// The quest arrow's goal while the child chose Show me the way (the only goal then, LESSONS: one arrow)
+function wlArrow() {
+  if (!wlGoal || !wlLamp) return null;
+  const t = [wlLamp.x + 0.5, wlLamp.z + 0.5]; t.y = (wlLamp.y || groundY(wlLamp.x, wlLamp.z) + 1) + 1.4; t.what = WL_TEXT.arrow; t.near = 3;
+  return t;
+}
+// The lantern button at the top: pale while today's lantern waits, gold once it is lit; gone outside the festival
+const wlIcon = lit => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="11" y="1" width="2" height="3" fill="#3b2a1e"/><rect x="7" y="4" width="10" height="2" rx="1" fill="#3b2a1e"/><rect x="6.5" y="6" width="11" height="13" rx="4" fill="${lit ? '#ffc93b' : '#f3e6c8'}" stroke="${lit ? '#b8860b' : '#9a6a3c'}" stroke-width="1.2"/><rect x="7" y="19" width="10" height="2" rx="1" fill="#3b2a1e"/></svg>`;
+let wlBtn = null, wlBtnKey = null;
+function wlBtnShow(f = wlToday(), force) {
+  const key = f ? f.day + (wl.lit.includes(f.n) ? ':lit' : '') : '';
+  if (key === wlBtnKey && !force) return;
+  wlBtnKey = key;
+  if (!wlBtn) {
+    wlBtn = document.createElement('div');
+    wlBtn.id = 'wlBtn'; wlBtn.setAttribute('role', 'button'); wlBtn.setAttribute('aria-label', WL_TEXT.name); wlBtn.title = WL_TEXT.btn;
+    wlBtn.style.cssText = 'display:none;align-items:center;justify-content:center;min-width:34px;min-height:34px;padding:2px 4px;background:#7a4a23;border-radius:8px;cursor:pointer;box-sizing:border-box';
+    wlBtn.addEventListener('click', e => { e.stopPropagation(); sfx('tap'); openWinterCard(); });
+  }
+  const bar = document.getElementById('topbar');
+  if (bar && !wlBtn.parentNode) bar.insertBefore(wlBtn, document.getElementById('mapBtn'));
+  wlBtn.style.display = f ? 'flex' : 'none';
+  if (f) { wlBtn.innerHTML = wlIcon(wl.lit.includes(f.n)); wlBtn.dataset.lit = wl.lit.includes(f.n) ? '1' : '0'; }
+}
+// The festival card: lanterns lit, the 21 days (lit, missed, still to come), today's line and Show me the way
+let wlCard = null;
+function openWinterCard() {
+  if (wlCard) return;
+  wlCard = document.createElement('div');
+  wlCard.id = 'wlCard';
+  wlCard.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:2147482000;padding:12px;box-sizing:border-box';
+  const close = () => { if (!wlCard) return; wlCard.remove(); wlCard = null; window.removeEventListener('keydown', key, true); sfx('close'); };
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  wlCard.addEventListener('click', e => {
+    e.stopPropagation();
+    if (e.target === wlCard) return close();
+    const b = e.target.closest('[data-wl]');
+    if (!b) return;
+    if (b.dataset.wl === 'close') return close();
+    if (b.dataset.wl === 'way') { wlGoal = !wlGoal; sfx('tap'); wlCardDraw(); }
+  });
+  for (const t of ['pointerdown', 'mousedown', 'touchstart']) wlCard.addEventListener(t, e => e.stopPropagation());
+  window.addEventListener('keydown', key, true);
+  document.body.appendChild(wlCard);
+  wlCardDraw();
+}
+function wlCardDraw() {
+  if (!wlCard) return;
+  const f = wlToday(), litToday = f && wl.lit.includes(f.n);
+  let h = '<div class="abox" role="dialog" aria-modal="true" style="max-width:420px"><button type="button" data-wl="close" aria-label="Close" class="askX">&#10005;</button>' +
+    `<div class="atext" style="font-weight:700;font-size:20px">${esc(WL_TEXT.name)}</div>`;
+  if (!f) h += `<div class="atext">${esc(WL_TEXT.later)}</div>`;
+  else {
+    h += `<div class="atext" data-wlcount="${wl.lit.length}">${esc(fillText(WL_TEXT.lit, { n: Math.min(wl.lit.length, WL_GOAL), t: WL_GOAL }))}</div><div class="wlDays" style="display:flex;flex-wrap:wrap;justify-content:center;gap:3px;margin:6px 0">`;
+    for (let n = 1; n <= WL_DAYS; n++) {
+      const st = wl.lit.includes(n) ? 'lit' : n < f.n ? 'missed' : 'come', word = st === 'lit' ? WL_TEXT.dayLit : st === 'missed' ? WL_TEXT.dayMissed : n === f.n ? WL_TEXT.today : WL_TEXT.dayCome;
+      h += `<span data-wlday="${n}" data-st="${st}" title="${esc(word)}" style="display:inline-flex;width:30px;height:34px;align-items:center;justify-content:center;border-radius:6px;${n === f.n ? 'outline:3px solid #2f6fd0;' : ''}${st === 'missed' ? 'opacity:.4;filter:grayscale(1)' : ''}">${wlIcon(st === 'lit')}</span>`;
+    }
+    h += `</div><div class="atext">${esc(litToday ? WL_TEXT.done : WL_TEXT.find)}</div>`;
+  }
+  h += '<div class="arow">' + (f && !litToday && wlLamp ? `<button type="button" data-wl="way" class="${wlGoal ? 'ayes' : 'ano'}"${wlGoal ? ' style="background:#2f6fd0"' : ''}>${esc(wlGoal ? WL_TEXT.following : WL_TEXT.way)}</button>` : '') +
+    `<button type="button" data-wl="close" class="ayes">${esc(WL_TEXT.close)}</button></div></div>`;
+  wlCard.innerHTML = h;
+}
+// ---- end of Winter Lights ----
 // ---- Restore the saved character, then keep saving ----
 if (saved) {
   if (saved.inv) for (const k of Object.keys(saved.inv)) if (ITEMS[k] && typeof saved.inv[k] === 'number') inv[k] = saved.inv[k];
@@ -15792,6 +16114,7 @@ if (saved) {
   missionLoad(saved.ms);
   lateLoad = saved;          // looks and the tree book are read at Startup, once their lists exist (0.6.135: a game with a bought look stopped here)
   badgeLoad(saved.badges);   // 0.6.133 (SPEC-070)
+  wlLoad(saved.wl);   // Winter Lights (0.6.189, SPEC-094)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
   tradeLoad(saved.tr);
@@ -15878,7 +16201,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.188';
+const VERSION = '0.6.189';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18235,7 +18558,7 @@ function myLooksHtml() {
   if (!looksOwned.size) h += '<div style="font-size:14px;opacity:.85">Buy capes, hats, pets and sparkle trails from the Tailor at any castle.</div>';
   // Earned (SPEC-066): one tap puts a look on, a tap on it again (or on None) takes it off; not earned yet: grey, with how
   h += '<div class="title" style="margin-top:8px">Earned</div>';
-  for (const [id, , how] of EARNED_LOOKS) {
+  for (const [id, , how] of earnedLookRows()) {
     const it = TAILOR_ITEMS[id], got = earnedLooks.has(id), on = L.wear && L.wear[it.kind] === id;
     const line = id === 'hat_leaf' && got ? leafHatLine() : got ? '' : how();
     h += `<div class="earnedRow" data-earned="${id}" style="display:flex;align-items:center;gap:8px;margin:4px 0;${got ? '' : 'opacity:.5;filter:grayscale(1)'}">` +
@@ -18391,6 +18714,14 @@ function tailorLocked(id, owned) {
   return has ? '' : 'Get a ' + TAILOR_STEP_NAMES[TAILOR_STEPS[it.step - 1]] + ' ' + TAILOR_KIND_NAMES[it.kind].toLowerCase() + ' first';
 }
 // ---- The Tailor in the world ----
+// Winter scarves (0.6.189, SPEC-094): one a year, earned by lighting 10 lanterns in that year's Winter Lights; earlier ones are kept
+for (let y = WL_FIRST; y <= WL_LAST; y++) TAILOR_ITEMS[wlScarfId(y)] = { kind: 'cape', step: 0, c: wlScarfCols(y)[0], band: wlScarfCols(y)[1], x: 'scarf', name: 'Winter scarf ' + y, earned: true };
+// The rows of My looks' Earned part: the list, the scarves earned, and this festival's scarf while it can be earned
+function earnedLookRows() {
+  const f = wlToday(), rows = [...EARNED_LOOKS];
+  for (let y = WL_FIRST; y <= WL_LAST; y++) if (earnedLooks.has(wlScarfId(y)) || (f && f.year === y)) rows.push([wlScarfId(y), 'winter', () => WL_TEXT.scarfHow]);
+  return rows;
+}
 var looksOwned = new Set();   // bought capes, hats, pets and trails
 let otherPetsOn = true;       // Settings: Show other players' pets and trails (this device only)
 try { otherPetsOn = localStorage.getItem('kidsgame.otherPets') !== '0'; } catch (e) {}
@@ -18433,7 +18764,11 @@ function dressAcc(root, look) {
   for (const o of root.userData.acc || []) o.parent && o.parent.remove(o);
   const acc = [], mk = (geo, c, x, y, z, opts = {}) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: opts.metal ? 0.6 : 0, emissive: opts.glow ? c : 0, emissiveIntensity: opts.glow ? 0.4 : 1 })); m.position.set(x, y, z); return m; };
   const cape = TAILOR_ITEMS[look.cape], hat = TAILOR_ITEMS[look.hat];
-  if (cape && cape.x === 'backpack') {   // the brass backpack (SPEC-077): a box with straps and two little gears
+  if (cape && cape.x === 'scarf') {   // a Winter scarf (0.6.189, SPEC-094): round the neck, two striped ends hanging in front
+    const g = new THREE.Group(), ring = mk(new THREE.TorusGeometry(0.19, 0.065, 8, 18), cape.c, 0, 0, 0); ring.rotation.x = Math.PI / 2; g.add(ring);
+    for (const [sx, len] of [[0.1, 0.42], [-0.04, 0.32]]) { g.add(mk(new THREE.BoxGeometry(0.13, len, 0.05), cape.c, sx, -len / 2 - 0.02, 0.2)); for (let k = 1; k <= 2; k++) g.add(mk(new THREE.BoxGeometry(0.135, 0.04, 0.055), cape.band, sx, -len * k / 3 - 0.02, 0.2)); }
+    g.position.set(0, 1.4, 0.02); root.add(g); acc.push(g);
+  } else if (cape && cape.x === 'backpack') {   // the brass backpack (SPEC-077): a box with straps and two little gears
     const g = new THREE.Group();
     g.add(mk(new THREE.BoxGeometry(0.42, 0.5, 0.22), 0x9a6a3c, 0, -0.3, -0.05)); g.add(mk(new THREE.BoxGeometry(0.44, 0.08, 0.24), 0xb8860b, 0, -0.08, -0.05, { metal: true }));
     for (const s of [-1, 1]) g.add(mk(new THREE.TorusGeometry(0.07, 0.025, 6, 10), 0xd9b45a, s * 0.12, -0.35, -0.17, { metal: true }));
@@ -24515,6 +24850,14 @@ window.gameTest = {
     sets: () => BADGE_SETS.map(st => ({ id: st.id, level: badgeLevel(st), open: !!st.open(), levels: st.counter ? null : st.levels().slice() })), ledger: () => gemLog.slice(-12).map(gemWords), keys: () => gemKeys.filter(k => k.startsWith('badge:')),
     ladder: () => BADGE_LADDER.slice(), star: (id, i) => badgeStarLine(badgeSetOf(id), i), view: () => powersView, setParent: c => { parentCfg = c; } },
   // Earned looks and the bag's tabs (0.6.133, SPEC-066)
+  // Winter Lights (0.6.189, SPEC-094): at(ms) sets the festival's clock for a test (null: the trusted clock again)
+  winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),
+    dayOf: d => wlDayOf(d), spot: (year, n, ax, az) => wlSpot(wlWorld(), year, n, ax, az), lamp: () => wlLamp && { ...wlLamp }, drawn: () => wlObj && { x: wlObj.x, y: wlObj.y, z: wlObj.z },
+    tick: dt => wlTick(dt === undefined ? 1.01 : dt), light: () => wlLight(), toLamp: () => { if (wlObj) { px = wlObj.x + 1.5; pz = wlObj.z; py = wlObj.y + 0.01; } return !!wlObj; },
+    tapAt: () => { if (!wlObj) return false; camera.position.set(wlObj.x + 4, wlObj.y + 2.5, wlObj.z); camera.lookAt(wlObj.x, wlObj.y + 1.4, wlObj.z); camera.updateMatrixWorld(); const c = new THREE.Vector3(wlObj.x, wlObj.y + 1.4, wlObj.z).project(camera); return merchantAt((c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight) === wlObj; },
+    decor: () => [...wlDecor.entries()].map(([k, g]) => ({ k, snow: g.userData.snow || 0, lamps: g.userData.lamps || 0, kids: g.children.length })), postDecor: () => [...postObjs.values()].filter(o => o.wlDeco).length,
+    btn: () => wlBtn && wlBtn.style.display !== 'none' ? wlBtn.dataset.lit : null, open: () => openWinterCard(), card: () => wlCard ? wlCard.innerHTML : '', way: () => wlGoal, arrow: () => wlArrow(),
+    rows: () => earnedLookRows().map(r => r[0]), ev: () => evSeen.filter(e => /^winter_/.test(e)), worldNow: () => JSON.stringify(encodeWorld()), castlesNear: () => castlesIn(px - WL_DECO, pz - WL_DECO, px + WL_DECO, pz + WL_DECO).length, castleMid: () => { const c = castlesIn(px - WL_DECO, pz - WL_DECO, px + WL_DECO, pz + WL_DECO)[0]; return c ? castleMid(c) : null; }, scarf: y => wlScarfId(y), cols: y => wlScarfCols(y), fx: () => fxList.filter(p => p.kind === 'snow').length },
   earned: { award: id => awardLook(id, 'test'), setLeaf: n => { leafLevel = () => n; applyLook(); }, list: () => [...earnedLooks.keys()], line: () => leafHatLine(), hat: () => myLook && myLook.wear.hat,
     meta: () => lookMeta(), fromMeta: lk => lookFromMeta(lk), tab: () => bagTab, goods: () => tailorGoods(null).map(g => g.id), owned: () => [...looksOwned], save: () => lookSave(), load: g => lookLoad(g) },
   // Real trees (0.6.132, SPEC-063)

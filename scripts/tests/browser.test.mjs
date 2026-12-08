@@ -5170,8 +5170,8 @@ test('SPEC-070: a game saved with 3 quiz badges gets 350 gems once; a new badge 
     assert.equal(r.gems2, r.gems1); assert.equal(r.gems3, r.gems1, 'never twice');
     assert.equal(r.gems4 - r.gems3, 800, 'a lowered threshold pays the 4th badge once');
     assert.equal(r.gems5, r.gems4);
-    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076); bushes since 0.6.154
-    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'sky']);   // notes and teamdiver (dungeons), firstdive since 0.6.183 (SPEC-099)
+    assert.deepEqual(r.sets, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'winter', 'sky']);   // Sky explorer since 0.6.140 (SPEC-076); bushes since 0.6.154
+    assert.deepEqual(r.rows, ['quiz', 'mirelo', 'trader', 'trees', 'bushes', 'castle', 'notes', 'firstdive', 'teamdiver', 'winter', 'sky']);   // notes and teamdiver (dungeons), firstdive since 0.6.183 (SPEC-099), winter since 0.6.189 (SPEC-094)
     assert.equal(r.star, '1 right answer. 25 gems.');
     assert.doesNotMatch(r.trader, /Not open yet/, 'trading is on to start');
     // trading switched off by a parent
@@ -6650,3 +6650,68 @@ test('SPEC-087 more kinds (0.6.187): every new kind is drawn, tapped through to 
     }
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [phoneGame()] }));
+test('SPEC-094 Winter Lights: nothing on 17 December; on 18 December the button, the lantern and decorations; lighting gives 10 gems once; ten lanterns give the badge and the scarf; Calm motion stops the snow; on 8 January all of it is gone and the world\'s blocks are unchanged', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const day = d => Date.parse(d + 'T17:00:00Z');   // noon in Toronto
+    const before = await page.evaluate(ms => { const W = window.gameTest.winter; W.at(ms); W.tick(); return { world: W.worldNow(), today: W.today(), btn: W.btn(), lamp: W.lamp(), decor: W.decor().length }; }, day('2026-12-17'));
+    assert.deepEqual({ ...before, world: 0 }, { world: 0, today: null, btn: null, lamp: null, decor: 0 }, 'nothing of the festival on 17 December');
+    const on = await page.evaluate(async ms => {
+      const W = window.gameTest.winter, G = window.gameTest; W.at(ms); W.tick();
+      const lamp = W.lamp(), out = { today: W.today(), btn: W.btn(), lamp, spotAgain: W.spot(2026, 1, 200000, 200000) };
+      G.setPos(lamp.x + 2.5, 90, lamp.z + 0.5);
+      const t0 = performance.now(); while (performance.now() - t0 < 40000 && !W.drawn()) { await new Promise(ok => setTimeout(ok, 300)); W.tick(); }
+      out.drawn = W.drawn(); W.toLamp(); G.stepFrames(Array(10).fill(0.05));
+      out.tap = W.tapAt();
+      return out;
+    }, day('2026-12-18'));
+    assert.equal(on.today.n, 1); assert.equal(on.btn, '0', 'the lantern button, pale');
+    assert.ok(on.lamp, 'a lantern of the day');
+    const d = Math.hypot(on.lamp.x + 0.5 - 200000, on.lamp.z + 0.5 - 200000);
+    assert.ok(d >= 38 && d <= 122, 'in a shared world, 40 to 120 blocks from the start point: ' + d);
+    assert.deepEqual([on.spotAgain.x, on.spotAgain.z], [on.lamp.x, on.lamp.z], 'the same place from the seed and the day (any device)');
+    assert.ok(on.drawn, 'the lantern is drawn once its land is loaded');
+    assert.ok(on.tap, 'a tap on the lantern finds it');
+    const lit = await page.evaluate(async () => {
+      const W = window.gameTest.winter, G = window.gameTest, gems = () => G.badges.ledger();
+      const first = await W.light(), again = await W.light();
+      return { first, again, btn: W.btn(), ledger: gems(), ev: W.ev(), state: W.state() };
+    });
+    assert.equal(lit.first, true); assert.equal(lit.again, false, 'once a day');
+    assert.equal(lit.btn, '1', 'the button turns gold');
+    assert.ok(lit.ledger.includes('+10 Winter Lights'), 'the gem ledger says Winter Lights: ' + lit.ledger.join(' | '));
+    assert.deepEqual(lit.ev, ['winter_lantern_lit 1']);
+    const ten = await page.evaluate(async ms => {
+      const W = window.gameTest.winter, G = window.gameTest; W.at(ms);
+      W.load({ y: 2026, lit: [1, 2, 3, 4, 5, 6, 7, 8, 9], done: [], met: [] }); W.tick();
+      const lamp = W.lamp(); G.setPos(lamp.x + 2.5, 90, lamp.z + 0.5);
+      const t0 = performance.now(); while (performance.now() - t0 < 40000 && !W.drawn()) { await new Promise(ok => setTimeout(ok, 300)); W.tick(); }
+      W.toLamp(); const ok = await W.light();
+      G.badges.check();
+      W.open(); const card = W.card(); document.querySelector('#wlCard [data-wl="way"]') && document.querySelector('#wlCard [data-wl="way"]').click();
+      const way = W.way(), arrow = W.arrow(); document.querySelector('#wlCard .askX').click();
+      return { ok, ev: W.ev(), earned: G.earned.list(), rows: W.rows(), sets: G.badges.sets().find(s => s.id === 'winter'), card, way, arrow: !!arrow, cardGone: !W.card() };
+    }, day('2026-12-27'));
+    assert.equal(ten.ok, true);
+    assert.ok(ten.ev.includes('winter_lantern_lit 10') && ten.ev.includes('winter_badge 2026'), ten.ev.join(','));
+    assert.ok(ten.earned.includes('cape_scarf_2026'), 'the Winter scarf in My looks');
+    assert.ok(ten.rows.includes('cape_scarf_2026'));
+    assert.equal(ten.sets.level, 1, 'the Winter Lights badge in All badges');
+    assert.match(ten.card, /Lanterns lit: 10 of 10/); assert.equal((ten.card.match(/data-wlday=/g) || []).length, 21);
+    assert.ok(ten.cardGone, 'the X closes the card');
+    const calm = await page.evaluate(async () => {
+      const W = window.gameTest.winter, F = window.gameTest.fx, mid = W.castleMid();
+      if (mid) { window.gameTest.setPos(mid[0] + 0.5, 90, mid[1] + 0.5); const t0 = performance.now(); while (performance.now() - t0 < 60000 && !W.decor().some(x => x.k.startsWith('c:'))) { await new Promise(ok => setTimeout(ok, 400)); W.tick(); } }
+      const out = { castles: W.castlesNear(), decor: W.decor(), posts: W.postDecor() };
+      F.setCalm(false); for (let i = 0; i < 8; i++) W.tick(0.3); out.snowOn = W.fx();
+      F.setCalm(true); for (let i = 0; i < 8; i++) W.tick(0.3); out.snowCalm = W.fx(); F.setCalm(false);
+      return out;
+    });
+    assert.equal(calm.snowCalm, 0, 'with Calm motion on, no snow drifts');
+    if (calm.castles) assert.ok(calm.snowOn > 0, 'snow sparkles drift near a castle without Calm motion');
+    if (calm.castles) { assert.ok(calm.decor.some(x => x.k.startsWith('c:') && x.snow > 0), 'snow on a castle near the hero: ' + JSON.stringify(calm)); }
+    const after = await page.evaluate(async ms => { const W = window.gameTest.winter; W.at(ms); W.tick(); return { world: W.worldNow(), today: W.today(), btn: W.btn(), drawn: W.drawn(), decor: W.decor().length, posts: W.postDecor() }; }, day('2027-01-08'));
+    assert.deepEqual({ ...after, world: 0 }, { world: 0, today: null, btn: null, drawn: null, decor: 0, posts: 0 }, 'everything of the festival is gone on 8 January');
+    assert.equal(after.world, before.world, 'the world\'s saved blocks are the same as before the festival');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { saves: [readyGame()] }));
