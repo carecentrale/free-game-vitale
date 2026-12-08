@@ -32,7 +32,7 @@ test('done when 2: set-up shows a QR code and a key; turned on only after a righ
   assert.match(block, /sb\.auth\.mfa\.enroll\(\{ factorType: 'totp'/);
   assert.match(block, /<img alt="QR code for your authenticator app" src="\$\{qrSrc\(s2\.qr\)\}"/);
   assert.match(block, /Key: <code style="user-select:all">\$\{esc\(s2\.secret\)\}<\/code>/);
-  assert.match(block, /sb\.auth\.mfa\.challengeAndVerify\(\{ factorId: fid, code: code\(\) \}\)/);
+  assert.match(block, /sb\.auth\.mfa\.challengeAndVerify\(\{ factorId: fid, code: digits \}\)/);
   assert.match(sql, /if coalesce\(auth\.jwt\(\) ->> 'aal', ''\) <> 'aal2' then return false; end if;/, 'the app step needs the sign-in service\'s aal2');
   assert.match(sql, /for n in 1\.\.public\.signin_num\('signin_backup', 10\) loop/);
   assert.match(sql, /if u is null or not public\.step2_ok\(\) then return null; end if;/, 'backup codes only after the second step');
@@ -159,4 +159,33 @@ test('0.6.183: every key the database can send names its control; grown-up email
   }
   assert.match(m.text, /Questions: support@send\.dreneric\.com\.$/);
   assert.equal(m.reply_to, 'support@send.dreneric.com');
+});
+
+test('0.6.207: setting up the app keeps its key until the grown-up leaves the set-up (Nick\'s report of 8 Dec 2026)', () => {
+  const p = read('www/parents.mjs');
+  // an auth event (tab back in view, session refresh, a passed code) must not start the second step over while it is open
+  assert.match(p, /onAuthStateChange\(\(_evt, session\) => \{[^\n]*s2Keep\(session\)\) return;[^\n]*load\(\)/);
+  assert.match(p, /const s2Keep = session => !!\(s2 && s2\.uid && session && session\.user && s2\.uid === session\.user\.id\)/);
+  assert.match(p, /who: session\.user\.email \|\| '', uid: session\.user\.id \}/);
+  // one set-up at a time, a new picture on request, and unfinished set-ups dropped when leaving
+  assert.match(p, /if \(s2\.enrolling\) return;/);
+  assert.match(p, /status !== 'verified'\) await sb\.auth\.mfa\.unenroll/);
+  assert.match(p, /s2Btn\('new-key', 'Start again with a new picture', true\)/);
+  assert.match(p, /a === 'setup-app' \|\| a === 'new-key'\) return s2SetupApp\(\)/);
+  assert.match(p, /if \(a === 'signout'\) \{ await s2DropSetup\(\);/);
+  assert.match(p, /if \(a === 'setup-email'\) \{ await s2DropSetup\(\);/);
+  // only 6 numbers go to the sign-in service; an empty box is answered on the page
+  assert.match(p, /digits\.length !== 6\) \{ s2\.msg = 'Please type the 6 numbers your app shows\.'/);
+  assert.match(p, /challengeAndVerify\(\{ factorId: fid, code: digits \}\)/);
+});
+
+test('0.6.207: s2Keep keeps the open second step for the same account only', () => {
+  const p = read('www/parents.mjs');
+  const src = p.match(/const s2Keep = [^\n]+/)[0];
+  const body = src.replace('const s2Keep = ', '').replace(/;\s*$/, '');
+  const run = (s2, session) => new Function('s2', 'session', `return (${body})(session)`)(s2, session);
+  assert.equal(run({ uid: 'a', mode: 'setup-app' }, { user: { id: 'a' } }), true);
+  assert.equal(run({ uid: 'a' }, { user: { id: 'b' } }), false);
+  assert.equal(run(null, { user: { id: 'a' } }), false);
+  assert.equal(run({ mode: 'again' }, { user: { id: 'a' } }), false);
 });

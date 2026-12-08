@@ -925,7 +925,10 @@ $('clearErrors').addEventListener('click', async () => {
   if (error) $('loadErr').textContent = error.message; else load();
 });
 
-sb.auth.onAuthStateChange((_evt, session) => { if (session) load(); else show('signin'); });
+// 0.6.207 (Nick's report of 8 Dec 2026): the sign-in service also says "signed in" when the tab comes back into view, when the
+// session is refreshed and when a step-2 code passes. Each of those ran load(), which started step 2 over: the set-up made a new
+// key, so the code from the app (made with the first key) was refused. While the second-step screen is open, keep it as it is.
+sb.auth.onAuthStateChange((_evt, session) => { if (!session) { show('signin'); return; } if (s2Keep(session)) return; load(); });
 // ---- The parents page (SPEC-084) ----
 // The page a visitor sees before signing in is in www/admin.html, readable without this code. Here: the records of the
 // page (parent_landing: page seen with the name of the site the visitor came from, each part seen once a visit, taps by
@@ -2682,6 +2685,8 @@ async function portalStart() {
 // Sign-in help. The rules live in the database (migration 0038) and the server function parent-signin; this page asks them.
 // Codes and keys are never kept here or in a record. The game is not changed: there the PIN (SPEC-061) is the check.
 // Note: the database still answers a sign-in that has only step 1, because the game signs in that way (behind its PIN).
+// While the step-2 screen is open for this account, an auth event must not start it over (0.6.207)
+const s2Keep = session => !!(s2 && s2.uid && session && session.user && s2.uid === session.user.id);
 let s2 = null;                                   // { status, mode: 'choose'|'app'|'email'|'backup'|'setup-app'|'setup-email'|'codes'|'again', ... }
 const S2_MARK_KEY = 'drenerics.deviceMark';
 const signinDevice = () => portalDevice();
@@ -2704,7 +2709,7 @@ async function step2Gate(session) {
   try { if (sessionStorage.getItem('drenerics.step1') !== sid) { sessionStorage.setItem('drenerics.step1', sid); const how = st.step1_email ? 'step 1 email' : 'step 1 google'; sb.rpc('signin_note', { p_outcome: how, p_device: signinDevice() }); signRec(how); } } catch (e) {}
   if (st.done) return true;
   if (st.method) { const { data: ok } = await sb.rpc('device_check', { p_mark: deviceMark(), p_device: signinDevice() }); if (ok) { signRec('signed in'); s2Status.done = true; return true; } }
-  s2 = { status: st, mode: !st.method ? 'choose' : st.method === 'app' ? 'app' : 'email', trust: true, msg: '', who: session.user.email || '' };
+  s2 = { status: st, mode: !st.method ? 'choose' : st.method === 'app' ? 'app' : 'email', trust: true, msg: '', who: session.user.email || '', uid: session.user.id };
   show('step2'); drawStep2();
   return false;
 }
@@ -2733,6 +2738,7 @@ function drawStep2() {
     h += '<ol style="padding-left:20px"><li>Get an authenticator app (Google Authenticator, Microsoft Authenticator, or one you already use).</li><li>Scan this picture with the app, or type the key shown under it.</li><li>Type the 6 numbers the app shows, then Turn on 2-step sign-in.</li></ol>' +
       (s2.qr ? `<div style="background:#fff;display:inline-block;padding:8px;border-radius:8px"><img alt="QR code for your authenticator app" src="${qrSrc(s2.qr)}" width="180" height="180"></div><div class="muted" style="margin:6px 0">Key: <code style="user-select:all">${esc(s2.secret)}</code></div>` : '<div class="muted">Getting the picture...</div>') +
       `<div class="row">${s2Code('s2code')}${s2Btn('verify-setup-app', 'Turn on 2-step sign-in')}</div>` + s2Trust() +
+      (s2.qr ? `<div style="margin-top:8px">${s2Btn('new-key', 'Start again with a new picture', true)}</div>` : '') +
       (st.step1_email ? '' : `<div style="margin-top:8px"><a href="#" data-s2="setup-email">No authenticator app? Use an emailed code</a></div>`);
   } else if (s2.mode === 'app' || (s2.mode === 'again' && st.method === 'app')) {
     h += `<div style="margin:8px 0">Type the 6 numbers from your authenticator app.</div><div class="row">${s2Code('s2code')}${s2Btn('verify-app', 'Continue')}</div>` + (s2.mode === 'again' ? '' : s2Trust()) +
@@ -2757,17 +2763,28 @@ function drawStep2() {
 }
 const SUPPORT_EMAIL_WEB = 'support@send.dreneric.com';
 async function s2SetupApp() {
-  s2.mode = 'setup-app'; s2.qr = null; drawStep2(); signRec('set-up started'); sb.rpc('signin_note', { p_outcome: 'set-up started', p_device: signinDevice() });
+  if (s2.enrolling) return;   // one set-up at a time: a double tap must not make two keys (0.6.207)
+  s2.enrolling = true; try { await s2SetupAppNow(); } finally { if (s2) s2.enrolling = false; }
+}
+async function s2SetupAppNow() {
+  s2.mode = 'setup-app'; s2.qr = null; s2.factorId = null; drawStep2(); signRec('set-up started'); sb.rpc('signin_note', { p_outcome: 'set-up started', p_device: signinDevice() });
   const { data: f } = await sb.auth.mfa.listFactors();
   for (const x of (f && f.all) || []) if (x.factor_type === 'totp' && x.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: x.id });
   const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Drenerics parent portal ' + Date.now() });
   if (error) { s2.msg = 'The app set-up is not available right now: ' + error.message; return drawStep2(); }
   Object.assign(s2, { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret }); drawStep2();
 }
+// Drop a set-up that was not finished (its key is no longer good for anything), so a key that was seen is never turned on later
+async function s2DropSetup() {
+  const fid = s2 && s2.mode === 'setup-app' && s2.factorId;
+  if (fid) { s2.factorId = null; try { await sb.auth.mfa.unenroll({ factorId: fid }); } catch (e) {} }
+}
 async function s2Wrong(kind) {
   if (kind === 'app') { const { data } = await sb.rpc('signin_app_wrong', { p_device: signinDevice() }); if (data) { s2.status.rest_until = data; signRec('rested'); } }
   signRec('wrong code');
-  s2.msg = 'That code did not work. Please check it and try again.'; drawStep2();
+  s2.msg = 'That code did not work. Please check it and try again.' +
+    (s2.mode === 'setup-app' ? ' If your app shows more than one Drenerics entry, delete them all, tap Start again with a new picture, and scan the new one.' : '');
+  drawStep2();
 }
 async function s2Passed(how, setup) {
   signRec('step 2 ' + how); if (s2.trust && s2.mode !== 'again') signRec('device trusted');
@@ -2783,10 +2800,10 @@ document.addEventListener('click', async e => {
   if ($('s2trust')) s2.trust = trust();
   s2 && (s2.msg = '');
   if (a === 'retry') return load();
-  if (a === 'signout') { s2 = null; await sb.auth.signOut(); return show('signin'); }
+  if (a === 'signout') { await s2DropSetup(); s2 = null; await sb.auth.signOut(); return show('signin'); }
   if (a === 'cancel') { const r = s2.resolve; s2 = null; $('step2').classList.add('hide'); $('dash').classList.remove('hide'); return r && r(false); }
-  if (a === 'setup-app') return s2SetupApp();
-  if (a === 'setup-email') { s2.mode = 'setup-email'; s2.sent = false; return drawStep2(); }
+  if (a === 'setup-app' || a === 'new-key') return s2SetupApp();
+  if (a === 'setup-email') { await s2DropSetup(); s2.mode = 'setup-email'; s2.sent = false; return drawStep2(); }
   if (a === 'backup') { s2.prev = s2.mode; s2.mode = 'backup'; return drawStep2(); }
   if (a === 'lost') { s2.prev = s2.mode; s2.mode = 'lost'; return drawStep2(); }
   if (a === 'back') { s2.mode = s2.prev || 'choose'; return drawStep2(); }
@@ -2797,7 +2814,9 @@ document.addEventListener('click', async e => {
     let fid = s2.factorId;
     if (!fid) { const { data: f } = await sb.auth.mfa.listFactors(); const v = ((f && f.totp) || []).find(x => x.status === 'verified'); fid = v && v.id; }
     if (!fid) { s2.msg = 'No authenticator app is set up on this account.'; return drawStep2(); }
-    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: fid, code: code() });
+    const digits = code().replace(/\D/g, '');
+    if (digits.length !== 6) { s2.msg = 'Please type the 6 numbers your app shows.'; return drawStep2(); }
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: fid, code: digits });
     if (error) return s2Wrong('app');
     await sb.auth.refreshSession();
     const { data: ok } = await sb.rpc('step2_app_done', { p_device: signinDevice(), p_trust: s2.mode !== 'again' && s2.trust, p_mark: deviceMark(), p_setup: a === 'verify-setup-app' });
