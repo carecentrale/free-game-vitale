@@ -41,8 +41,9 @@ test('0.6.166: a goal in front but off the screen gets the arrow at the nearest 
 });
 
 test('0.6.166: the distance under the arrow is in metres, then kilometres from 1000 m, and the arrow uses the goal\'s own ground', () => {
+  const units = game.slice(game.indexOf('// ---- Units (0.6.197'), game.indexOf('// ---- end of units ----'));
   const blk = game.slice(game.indexOf('function missionDistWords'), game.indexOf('// ---- end Quest arrow place'));
-  const words = new Function(blk + '; return missionDistWords;')();
+  const words = new Function('localStorage', 'navigator', 'logEvent', units + blk + '; return missionDistWords;')({ getItem: () => 'metric' }, { language: 'en-US' }, () => {});
   assert.equal(words(12.4), '12 m away'); assert.equal(words(999), '999 m away');
   assert.equal(words(1000), '1 km away'); assert.equal(words(1240), '1.2 km away'); assert.equal(words(0.2), '1 m away');
   assert.match(game, /lt = missionGoalFloor\(best\.t\[0\], best\.t\[1\]\)/);   // 0.6.178: a castle's floor, not its roof

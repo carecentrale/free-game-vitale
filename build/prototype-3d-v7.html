@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.196 (3D)</title>
+<title>Adventurers of Drenerics v0.6.197 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5881,6 +5881,57 @@ const badgeName = (s, i) => { const T = BADGE_SET_TEXT[s.id]; if (s.counter) ret
 const badgeGems = (s, i) => s.counter ? 0 : s.nogems ? 0 : (BADGE_LADDER[i] || 0);   // nogems: the First dive badge (SPEC-099: no extra gems)
 const badgeKey = (s, i) => 'badge:' + badgeState.hero + ':' + s.id + ':' + (i + 1);
 const fillText = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => v[k] !== undefined ? v[k] : m);
+// ---- Units (0.6.197, Nick's request of 8 Dec 2026) ----
+// "KMs is for Canadians but for Americans it should be yards and miles." Every distance and size a child reads goes through
+// these helpers. Settings, Units: Automatic (the device's language: US English gives yards, miles, feet and inches;
+// everything else metres and km), Metric or Imperial. Kept on this device only (`kidsgame.units`). The device's language is
+// read on the device and never sent; the record `units_changed` holds the choice only (auto, metric or imperial).
+// One block is one metre, so every number comes in metres.
+const UNITS_KEY = 'kidsgame.units', UNITS = ['auto', 'metric', 'imperial'];
+const UNITS_TEXT = { title: 'Units', line: 'How far things are. Automatic: yards and miles on a US English device, metres everywhere else',
+  auto: 'Automatic', metric: 'Metres and km', imperial: 'Yards and miles' };
+const unitsAuto = lang => /^en[-_]us\b/i.test(String(lang || '')) ? 'imperial' : 'metric';
+let unitsPref = 'auto';
+try { const u = localStorage.getItem(UNITS_KEY); if (UNITS.includes(u)) unitsPref = u; } catch (e) {}
+function unitsNow() {
+  if (unitsPref !== 'auto') return unitsPref;
+  try { return unitsAuto(navigator.language); } catch (e) { return 'metric'; }
+}
+const unitsImp = () => unitsNow() === 'imperial';
+function setUnits(u) {
+  if (!UNITS.includes(u) || u === unitsPref) return false;
+  unitsPref = u;
+  try { localStorage.setItem(UNITS_KEY, u); } catch (e) {}
+  logEvent('units_changed', u);
+  return true;
+}
+const unitWord = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+// How far along the ground, for the arrow: "45 m", "1.2 km" / "49 yards", "1.2 miles" (yards up to 999, then miles)
+function unitsFar(m, imp = unitsImp()) {
+  const d = Math.max(0, m);
+  if (!imp) { const r = Math.max(1, Math.round(d)); return r >= 1000 ? (Math.round(r / 100) / 10).toFixed(1).replace(/\.0$/, '') + ' km' : r + ' m'; }
+  const yd = Math.max(1, Math.round(d * 1.0936133));
+  if (yd < 1000) return unitWord(yd, 'yard', 'yards');
+  const mi = Number((Math.round(d / 1609.344 * 10) / 10).toFixed(1));
+  return unitWord(mi, 'mile', 'miles');
+}
+// A short whole distance (catapult throws): "23 m" / "25 yards"
+function unitsNear(m, imp = unitsImp()) {
+  if (!imp) return Math.round(m) + ' m';
+  return unitWord(Math.round(m * 1.0936133), 'yard', 'yards');
+}
+// A height or a size: "25 metres" ("1 metre", short: "25 m") / "82 feet" ("1 foot", short: "82 ft")
+function unitsTall(m, imp = unitsImp(), short = false) {
+  if (!imp) return short ? m + ' m' : unitWord(m, 'metre', 'metres');
+  const ft = Math.max(1, Math.round(m * 3.2808399));
+  return short ? ft + ' ft' : unitWord(ft, 'foot', 'feet');
+}
+// A thin width in centimetres (a trunk): "60 cm" / "24 inches"
+function unitsThin(cm, imp = unitsImp()) {
+  if (!imp) return cm + ' cm';
+  return unitWord(Math.max(1, Math.round(cm / 2.54)), 'inch', 'inches');
+}
+// ---- end of units ----
 // The one place a badge is earned: words, gems, the record (Google Play achievements can be added here later)
 function badgeEarned(s, i, quiet) {
   const name = badgeName(s, i), gems = badgeGems(s, i);
@@ -7390,6 +7441,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.197', title: 'Yards and miles in the US', items: [
+    'In the US, how far things are now shows in yards and miles (and heights in feet). Everywhere else it stays metres and km.',
+    'New in Settings: Units. Pick Automatic, Metres and km, or Yards and miles.'] },
   { v: '0.6.196', title: 'A fresh look for the parent portal', items: [
     'Grown-ups: the parent portal has a fresh look, and Home now shows each child at a glance: levels, quiz answers, badges and gems.'] },
   { v: '0.6.195', title: 'Catapult ranges at every castle', items: [
@@ -8130,6 +8184,10 @@ function renderSettings() {
     // Tap to go (0.6.185): off at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128073; Tap to go</b><div style="font-size:13px;opacity:.8;margin-top:2px">For younger players: tap the ground and your hero walks there. Hold on a block to dig</div></div>` +
     `<button id="tapGoSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${tapGoOn ? '#2e852e' : '#666b80'}">${tapGoOn ? 'On' : 'Off'}</button></div>` +
+    // Units (0.6.197): Automatic, metres and km, or yards and miles; kept on this device
+    `<div style="margin-top:14px"><b>&#128207; ${UNITS_TEXT.title}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${UNITS_TEXT.line}</div>` +
+    `<div id="unitsRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + UNITS.map(u =>
+      `<button data-units="${u}" aria-pressed="${unitsPref === u}" style="flex:1 1 90px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${unitsPref === u ? '#3b6fd8' : '#666b80'}">${UNITS_TEXT[u]}</button>`).join('') + '</div></div>' +
     // Quiz friends switch (0.6.63): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#10067; Quiz friends</b><div style="font-size:13px;opacity:.8;margin-top:2px">A friendly character asks a maths question or a word to spell, for gems</div></div>` +
     `<button id="quizSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${quizOn ? '#2e852e' : '#666b80'}">${quizOn ? 'On' : 'Off'}</button></div>` +
@@ -8201,6 +8259,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#vitalSwitch')) { setVitalOn(!vital.on); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#autoLoadSwitch')) { setAutoLoad(!autoLoadOn()); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#petsSwitch')) { setOtherPets(!otherPetsOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (e.target.closest('[data-units]')) { setUnits(e.target.closest('[data-units]').dataset.units); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#tapGoSwitch')) { setTapGo(!tapGoOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-look-normal]')) { const k = e.target.closest('[data-look-normal]').dataset.lookNormal; if (setLookSpeed(k, LOOK_NORMAL)) logEvent('look_speed_changed', k + ' ' + (LOOK_NORMAL + 1)); sfx('tap'); }
   else if (e.target.closest('#quizSwitch')) { setQuizOn(!quizOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
@@ -15833,10 +15892,10 @@ function missionArrowPlace(sx, sy, front, ang, w, h, bob) {
   return { x: w / 2 - Math.sin(ang) * rx, y: h / 2 - Math.cos(ang) * ry, rot: -ang, over: false };
 }
 // How far away the goal is, in words under the arrow (0.6.166, Nick's request): one block is one metre; from 1000 m on,
-// kilometres with one decimal ("1.2 km away"). It counts down as the child walks closer.
+// kilometres with one decimal ("1.2 km away"). It counts down as the child walks closer. Yards and miles on a US English
+// device or when Settings says so (0.6.197, see Units).
 function missionDistWords(d) {
-  const m = Math.max(1, Math.round(d));
-  return m >= 1000 ? (Math.round(m / 100) / 10).toFixed(1).replace(/\.0$/, '') + ' km away' : m + ' m away';
+  return unitsFar(d) + ' away';
 }
 // ---- end Quest arrow place ----
 function missionArrow() {
@@ -16741,8 +16800,8 @@ function wlCardDraw() {
 const CAT_TEXT = {
   title: 'Catapult', stage: ['Learner', 'Steady', 'Sure Shot'], stageOf: '{name}, stage {n} of 3', hits: 'Hits: {n}', more: '{m} more to {next}', top: 'Top stage!',
   what: ['Pumpkin', 'Rock', 'Fireball', 'Cannonball'], angle: 'Angle', pull: 'Pull', turn: 'Turn: drag on the field', throwBtn: 'THROW', away: 'Step away',
-  landed: 'Landed {land} m. Target {target} m.', short: '{m} m short.', long: '{m} m long.', left: '{m} m to the left.', right: '{m} m to the right.',
-  hit: 'Hit!', bull: 'Bullseye!', high: 'Highest: {h} m. In the air: {t} s.', water: 'Splash! It landed in the water.', tree: 'It hit a tree.', burn: 'The tree caught fire!',
+  landed: 'Landed {land}. Target {target}.', short: '{m} short.', long: '{m} long.', left: '{m} to the left.', right: '{m} to the right.',   // {land}, {m}: unitsNear (0.6.197)
+  hit: 'Hit!', bull: 'Bullseye!', high: 'Highest: {h}. In the air: {t} s.', water: 'Splash! It landed in the water.', tree: 'It hit a tree.', burn: 'The tree caught fire!',
   hutDown: 'You knocked down the hut! That counts as a hit.', hutHit: 'Thump! The hut shakes.', ready: 'Set the angle and the pull, then THROW.',
   steady: 'Steady! Now you only see your last throws\' paths.', sure: 'Sure Shot! Now you aim with no lines at all.',
   walk: 'Walk closer to the catapult.', first: 'Tap the catapult to have a go!',
@@ -17038,14 +17097,14 @@ function catMyLanded(L, f) {
   let line = '';
   if (f.P.on === 'water') line = CAT_TEXT.water;
   if (ring) {
-    const S = catScore(k.x, k.z, f.P.x, f.P.z, ring.x, ring.z), nums = fillText(CAT_TEXT.landed, { land: S.land, target: S.target });
+    const S = catScore(k.x, k.z, f.P.x, f.P.z, ring.x, ring.z), nums = fillText(CAT_TEXT.landed, { land: unitsNear(S.land), target: unitsNear(S.target) });
     if (S.kind !== 'miss' && f.P.on !== 'tree') {
       line = (S.kind === 'bull' ? CAT_TEXT.bull : CAT_TEXT.hit) + ' ' + nums;
       catHero.miss = 0; catLog(S.kind === 'bull' ? 'bullseye' : 'hit');
       const watcher = L.people[0]; if (watcher) { watcher.clap = 1.5; catBubble(L, watcher.p, S.kind === 'bull' ? CAT_TEXT.bullseye : CAT_TEXT.gotIt); }
       catScored(); catNewRing();
     } else if (!catMsg2 || catMsg2 === CAT_TEXT.hutHit) {
-      line = (f.P.on === 'tree' ? CAT_TEXT.tree + ' ' : f.P.on === 'water' ? CAT_TEXT.water + ' ' : '') + nums + ' ' + fillText(CAT_TEXT[S.miss], { m: S.m });
+      line = (f.P.on === 'tree' ? CAT_TEXT.tree + ' ' : f.P.on === 'water' ? CAT_TEXT.water + ' ' : '') + nums + ' ' + fillText(CAT_TEXT[S.miss], { m: unitsNear(S.m) });
       catHero.miss++;
       if (catHero.miss >= CAT.tipAfter) {
         const pick = catTipPick(catHero.said, S.miss, Math.random());
@@ -17056,7 +17115,7 @@ function catMyLanded(L, f) {
       }
     }
   }
-  if (catStage(catHero.hits) >= 1) catMsg2 = (catMsg2 ? catMsg2 + ' ' : '') + fillText(CAT_TEXT.high, { h: Math.round(f.P.peak), t: f.P.t.toFixed(1) });
+  if (catStage(catHero.hits) >= 1) catMsg2 = (catMsg2 ? catMsg2 + ' ' : '') + fillText(CAT_TEXT.high, { h: unitsTall(Math.round(f.P.peak)), t: f.P.t.toFixed(1) });
   catMsg = line || catMsg;
   if (catStage(catHero.hits) === 1) { catPaths.push(f.P.pts.slice()); while (catPaths.length > 3) catPaths.shift(); catDrawPaths(); }
   saveGame(); catPanelDraw();
@@ -17492,7 +17551,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.196';
+const VERSION = '0.6.197';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21149,7 +21208,7 @@ function birdTapAt(x, y) {
 // front of every block counts, so digging the ground in front of a tree still digs.
 const HERO_TALL = 1.8;
 const treeKindName = t => t.stump ? 'stump' : (t.bush ? 'bush_' : 'tree_') + t.kind.no;
-const TREE_CARD_TEXT = { tall: 'This one is {h} blocks tall', full: 'Full-grown: up to {m} metres, about {n} of you', trunk: 'Trunk: up to {cm} cm wide', life: 'Can live to {y} years', credit: 'Sizes from Natural Resources Canada.' };
+const TREE_CARD_TEXT = { tall: 'This one is {h} blocks tall', full: 'Full-grown: up to {m}, about {n} of you', trunk: 'Trunk: up to {cm} wide', life: 'Can live to {y} years', credit: 'Sizes from Natural Resources Canada.' };
 const tapRay = new THREE.Raycaster();
 // The tree under a tap: a tree within reach (FACT_REACH) whose trunk or crown the tap's line meets before any block
 function treeTapAt(x, y) {
@@ -21208,8 +21267,8 @@ function treeCardPicture(t, canvas) {
 // The card's lines: every number from the table row, a line left out when the table has none
 function treeCardLines(t) {
   const k = t.kind, fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, w) => v[w]);
-  const out = [fill(TREE_CARD_TEXT.tall, { h: Math.round(t.h) }), fill(TREE_CARD_TEXT.full, { m: k.full, n: Math.max(1, Math.round(k.full / HERO_TALL)) })];
-  if (k.cm) out.push(fill(TREE_CARD_TEXT.trunk, { cm: k.cm }));
+  const out = [fill(TREE_CARD_TEXT.tall, { h: Math.round(t.h) }), fill(TREE_CARD_TEXT.full, { m: unitsTall(k.full), n: Math.max(1, Math.round(k.full / HERO_TALL)) })];
+  if (k.cm) out.push(fill(TREE_CARD_TEXT.trunk, { cm: unitsThin(k.cm) }));
   if (k.life) out.push(fill(TREE_CARD_TEXT.life, { y: k.life }));
   return out;
 }
@@ -21219,7 +21278,7 @@ var bushFound = null;   // the same for a bush (0.6.154)
 const BUSH_CARD_TEXT = { tall: 'This one is about {h} tall', full: 'Full-grown: up to {m} tall and {w} wide', metre: '{n} metre', metres: '{n} metres', look: 'Look for: {b}', credit: 'Sizes from Canadian plant guides. The words are our own.' };
 const STUMP_TEXT = { was: 'Stump of a {name}', old: 'An old stump', regrow: 'A young {name} will grow here again.', rings: 'Count its rings: each ring is one year of the tree\'s life.' };
 function bushCardLines(t) {
-  const k = t.kind, r1 = v => Math.round(v * 10) / 10, m = v => fillText(v === 1 ? BUSH_CARD_TEXT.metre : BUSH_CARD_TEXT.metres, { n: v });
+  const k = t.kind, r1 = v => Math.round(v * 10) / 10, m = v => unitsImp() ? unitsTall(v, true) : fillText(v === 1 ? BUSH_CARD_TEXT.metre : BUSH_CARD_TEXT.metres, { n: v });
   const out = [fillText(BUSH_CARD_TEXT.tall, { h: m(r1(t.h / TREE.mpb)) }), fillText(BUSH_CARD_TEXT.full, { m: m(k.full), w: m(k.wide) })];
   if (k.berry) out.push(fillText(BUSH_CARD_TEXT.look, { b: k.berry.charAt(0).toLowerCase() + k.berry.slice(1) }));
   return out;
@@ -21498,7 +21557,7 @@ function bookDraw() {
     const k = list[r * cols + c]; if (!k) break;
     const got = f.has(B.id(k)), hidden = !got && B.secret(k);
     const body = hidden ? `<div style="font-size:54px;font-weight:900;line-height:80px">?</div>` : `<canvas width="96" height="80" data-bpic="${B.id(k)}" style="width:96px;height:80px;${got ? '' : 'filter:grayscale(1) brightness(1.4);opacity:.5'}"></canvas>`;
-    const sub = hidden ? '' : got ? `<div style="font-size:12px">${esc(String(k.full))} m</div>` : `<div style="font-size:12px">${fillText(T.livesIn, { home: esc([].concat(B.place(k)).join(', ')) })}</div>`;
+    const sub = hidden ? '' : got ? `<div style="font-size:12px">${esc(unitsTall(k.full, unitsImp(), true))}</div>` : `<div style="font-size:12px">${fillText(T.livesIn, { home: esc([].concat(B.place(k)).join(', ')) })}</div>`;
     cards.push(`<div class="bookCard" data-bcard="${B.id(k)}" style="position:absolute;left:${c * w}%;top:${r * BOOK_ROW_H}px;width:${w}%;height:${BOOK_ROW_H - 6}px;box-sizing:border-box;padding:4px;text-align:center"><div style="height:100%;border-radius:14px;background:${got ? '#ecd2ac' : '#e4dccd'};border:2px solid #d8b88a;overflow:hidden">` +
       `${body}<div style="font-size:13px;font-weight:800;line-height:1.15;padding:0 3px">${hidden || got ? esc(k.name.charAt(0).toUpperCase() + k.name.slice(1)) : '?'}</div>${sub}</div></div>`);
   }

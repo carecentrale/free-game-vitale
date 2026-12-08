@@ -132,6 +132,7 @@ async function setupPage(page, base, opts = {}) {
     if (!sessionStorage.getItem('seeded')) {
       if (!story) for (const k of ['storySeen', 'storyOffer', 'storyArrived']) localStorage.setItem('kidsgame.' + k, '1');
       if (!togetherCard) localStorage.setItem('kidsgame.togetherCard', '1');
+      if (!localStorage.getItem('kidsgame.units')) localStorage.setItem('kidsgame.units', 'metric');   // 0.6.197: the test browser speaks US English
       if (!quiz) localStorage.setItem('kidsgame.quiz', '0');
       if (!vital) localStorage.setItem('kidsgame.vital', JSON.stringify({ on: false, adv: 'stopped', pal: 'rest', asked: true, dive: 'stopped' }));
       saves.forEach((j, i) => localStorage.setItem('kidsgame.slot.' + i, j));

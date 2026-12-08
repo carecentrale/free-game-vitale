@@ -74,6 +74,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A jump can carry a running hero much further than it lifts: a second jump tapped late nearly doubles the distance in the air. Before a jump change, check every gap a puzzle relies on (lava rows, pits), not only wall heights (0.6.190, SPEC-101).
 
 ## Hints, words and buttons
+- A distance or size a child reads goes through the Units helpers (`unitsFar`, `unitsNear`, `unitsTall`, `unitsThin`), never a number with "m" or "km" written after it: US players see yards, miles and feet (0.6.197).
 - A hint is the next real step from where the child stands now, in words that do not change with the camera ("toward the arrow", not "left") (0.6.170).
 - A button never leads nowhere: when a child cannot do something yet, say so with a "Not yet" button, not one that asks a grown-up for something impossible (0.6.151).
 - Button words say what happens ("Give 10 wood"), not an item's internal name (0.6.151).
