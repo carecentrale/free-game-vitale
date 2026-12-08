@@ -177,7 +177,7 @@ test('a part added without a group makes the check fail; in a group it shows in 
   const out = withGuideLists(grouped);
   assert.equal((out.match(/<li><a href="#testpart">Test part<\/a><\/li>/g) || []).length, 2, 'in the side list and the phone box');
   assert.match(guideGroupProblems(grouped.replace('Things you do: quickbar', 'Things you do: quiz, quickbar')).join(), /in two groups/);
-  assert.match(guideGroupProblems(grouped.replace('Settings and grown-ups: settings, grownups', 'Settings and grown-ups: \nOther: settings, grownups')).join(), /empty/);
+  assert.match(guideGroupProblems(grouped.replace('Settings and grown-ups: settings, parentstart, grownups', 'Settings and grown-ups: \nOther: settings, parentstart, grownups')).join(), /empty/);
 });
 
 test('the guide: a list that stays in view on a computer, "Jump to a part" on a phone, a box and "Back to top" for each part, the grown-ups part marked, two controls pictures, no script', () => {

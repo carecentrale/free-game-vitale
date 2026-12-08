@@ -54,3 +54,25 @@ section.part .card{margin-bottom:12px}
 .peek #signin > .lback{display:block}
 .btn.lgo{background:var(--sky);color:var(--card)}
 .portal .topbar .signin{padding:0 16px}
+/* SPEC-100: the sign-up steps */
+.fbarbox{max-width:640px;margin:0 auto 12px}
+.fbar{display:flex;gap:6px;margin:4px 0}
+.fbar i{flex:1;height:8px;border-radius:4px;background:var(--line)}
+.fbar i.on{background:var(--sky)}
+#funnel .fcard{max-width:640px;margin:0 auto 14px}
+#funnel label{display:block;margin:10px 0 0;font-weight:600}
+#funnel label input{display:block;width:100%;margin-top:4px}
+#funnel label.fcheck{display:flex;align-items:center;gap:8px;font-weight:400}
+#funnel label.fcheck input{width:auto;min-height:0;margin:0}
+.fbtns{display:flex;justify-content:space-between;gap:10px;margin:16px 0 6px}
+.fplans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}
+#funnel label.fplan{border:2px solid var(--line);border-radius:14px;padding:12px 14px;font-weight:400;cursor:pointer}
+#funnel label.fplan.rec{border-color:var(--sky)}
+#funnel label.fplan input{display:inline;width:auto;min-height:0;margin:0 6px 0 0}
+.fplan .fprice{display:block;font-weight:700;margin:6px 0}
+.fplan ul{margin:6px 0 0;padding-left:18px}
+#step2{max-width:640px;margin-left:auto;margin-right:auto}
+#detailsCard label{display:block;margin:8px 0 0;font-weight:600}
+#detailsCard label input{display:block;width:100%;max-width:360px;margin-top:4px}
+#detailsCard label.fcheck{display:flex;align-items:center;gap:8px;font-weight:400}
+#detailsCard label.fcheck input{width:auto;min-height:0;margin:0}

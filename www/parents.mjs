@@ -56,7 +56,8 @@ let allEvents = [];
 let selectedPid = '';
 
 function show(view) {
-  for (const v of ['step2', 'dash']) $(v).classList.toggle('hide', v !== view);
+  for (const v of ['step2', 'dash', 'funnel']) $(v).classList.toggle('hide', v !== view);
+  if (view !== 'funnel' && view !== 'step2') $('funnelBar').classList.add('hide');   // SPEC-100: the step bar only during sign-up
   $('signOut').classList.toggle('hide', view === 'signin');   // SPEC-098: Sign out sits in the top bar
   // SPEC-084: the sign-in card is part of the parents page; a visitor sees the page, a signed-in grown-up the portal
   document.documentElement.classList.toggle('signedin', view !== 'signin');
@@ -105,6 +106,9 @@ $('deleteCloud').addEventListener('click', async () => {
 async function load() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { show('signin'); return; }
+  // SPEC-100: a new grown-up goes through the sign-up steps first, and comes back to the same step at the next sign-in
+  const prof = await funnelProfile(session);
+  if (prof && prof.step < 8 && await funnelHold(session, prof)) return;
   if (!(await step2Gate(session))) return;   // SPEC-068: the second step before any part
   if (landingPeek()) {   // SPEC-084: Account's "What the parent portal can do": the parents page, still signed in
     document.documentElement.classList.remove('signedin'); document.documentElement.classList.add('peek');
@@ -942,8 +946,33 @@ async function landingSupport() {
     if (!p || !box || box.querySelector('[data-lportal="support"]')) return;
     box.insertAdjacentHTML('beforeend', `<div class="lpart" data-lportal="support"><h3>${esc(p.name)}</h3><p>${esc(p.line)}</p></div>`);
     const n = document.getElementById('lpartsLine'); if (n && n.dataset.six) n.textContent = n.dataset.six;
+    landingPlans(list.plans);
   } catch (e) {}
 }
+// A7, Plans for families (SPEC-084 with SPEC-100): only while offers are on. Prices are Google Play's for the visitor's
+// country, read from the server; no Buy button and no payment here: each button opens step 1 with that plan picked.
+async function landingPlans(L) {
+  const box = document.getElementById('landingPlans'); if (!box || !L || box.dataset.done) return;
+  box.dataset.done = '1';
+  const country = funnelGuessCountry(), cards = [];
+  for (const p of L.list) {
+    const price = p.product ? await funnelPrice(p.product, country) : null;
+    cards.push(`<div class="fplan${p.recommended ? ' rec' : ''}"><b>${esc(p.name)}</b>${p.recommended ? ' <span class="tag">Recommended</span>' : ''}` +
+      `<span class="fprice">${p.product ? (price ? esc(price) + (p.per === 'month' ? ' a month' : ' once') : esc(L.noPrice)) : 'Free'}</span>` +
+      `<ul>${p.gives.map(g => `<li>${esc(g)}</li>`).join('')}</ul><button data-lplan="${p.id}" data-ltap="plan_${p.id}">${esc(p.button)}</button></div>`);
+  }
+  box.innerHTML = `<section data-lpart="A7"><h2>Plans for families who want to support the game</h2><p>${esc(L.line)}</p><div class="fplans">${cards.join('')}</div>` +
+    `<p class="muted">You choose after making your free parent account. Pay in the Android app. ${esc(L.proceeds)} ${esc(L.afford)}</p></section>`;
+  landingRec('part', 'A7');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-lplan], [data-ltap="ready_make_account"]');
+  if (!b) return;
+  e.preventDefault();
+  const id = b.dataset.lplan || 'free';
+  if (b.dataset.lplan) landingRec('signin', id === 'free' ? 'start_free' : 'choose_' + id); else landingRec('signin', 'make_account');
+  funnelOpen(b.dataset.lplan ? (id === 'free' ? 'start_free' : 'choose_' + id) : 'make_account', id);
+});
 function landingStart() {
   if (landingOn) return;
   landingOn = true;
@@ -960,14 +989,203 @@ function landingStart() {
   landingSupport();
 }
 document.getElementById('makeAccount').addEventListener('click', () => {
-  // Until SPEC-100's sign-up steps: the emailed code makes the account
+  // SPEC-100: Make a free parent account opens the sign-up steps (parent_landing hands over to signup_step here)
   landingRec('signin', 'make_account');
-  $('newHere').classList.remove('hide');
-  $('email').focus();
+  funnelOpen('make_account');
 });
 document.getElementById('googleIn').addEventListener('click', () => landingRec('signin', 'google'));
 document.getElementById('sendCode').addEventListener('click', () => { if ($('email').value.trim()) landingRec('signin', 'email'); });
 // ---- end of the parents page ----
+
+// ---- Parent sign-up steps (0.6.203, SPEC-100 parts A to D and I) ----
+// Seven steps with a step bar, Back and the main button on the right: 1 Account, 2 Plan, 3 Keep your account safe,
+// 4 Pay, 5 Connect your children, 6 Your child's spending, 7 You're all set. Steps 2 and 4 show only while Offers in For
+// grown-ups (buy_live) is on; 5 and 6 come with parts F and G, so they are passed for now. The step reached is kept on the
+// server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
+// before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
+// The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
+const AGREED = { terms: '4 December 2026', privacy: '8 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
+const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 7: "You're all set" };
+let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
+function funnelRec(what, step, plan) {
+  try { sb.from('game_events').insert({ kind: 'signup_step', version: 'web', detail: `${what} ${step} ${plan || funnelPlan} ${funnelWay} ${portalDevice()}` }).then(() => {}, () => {}); } catch (e) {}
+}
+const funnelOffers = () => PORTAL_CFG.buyLive === 1;
+const funnelSteps = plan => [1, ...(funnelOffers() ? [2] : []), 3, ...(funnelOffers() && plan && plan !== 'free' ? [4] : []), 7];
+function funnelBar(step, plan) {
+  const list = funnelSteps(plan), i = list.indexOf(step) + 1;
+  const bar = $('funnelBar');
+  bar.innerHTML = `<div class="fbar" role="progressbar" aria-valuemin="1" aria-valuemax="${list.length}" aria-valuenow="${i}" aria-label="Step ${i} of ${list.length}">` +
+    list.map((s, k) => `<i class="${k < i ? 'on' : ''}"></i>`).join('') + `</div><div class="muted">Step ${i} of ${list.length}: ${esc(FUNNEL_NAMES[step])}</div>`;
+  bar.classList.remove('hide');
+}
+// The country for prices: from the browser's language (en-CA), Canada when it cannot tell
+function funnelGuessCountry() {
+  for (const l of navigator.languages || [navigator.language || '']) { const m = /-([A-Z]{2})$/i.exec(l || ''); if (m) return m[1].toUpperCase(); }
+  return 'CA';
+}
+async function funnelPlans() {
+  if (!PORTAL) { try { PORTAL = await (await fetch('/data/portal.json', { cache: 'no-cache' })).json(); } catch (e) { return null; } }
+  return PORTAL.plans;
+}
+// Google Play's price for the country, from the server; null when it cannot be read (nothing is guessed)
+async function funnelPrice(product, country) {
+  if (!product) return null;
+  if (!funnelPrices) { try { const { data } = await sb.from('product_prices').select('product_id,country,currency,cents'); funnelPrices = data || []; } catch (e) { funnelPrices = []; } }
+  const p = funnelPrices.find(r => r.product_id === product && r.country === country);
+  return p ? new Intl.NumberFormat(navigator.language || 'en-CA', { style: 'currency', currency: p.currency }).format(p.cents / 100) : null;
+}
+function funnelShow(html, step, plan) {
+  show('funnel'); funnelBar(step, plan);
+  $('funnelBody').innerHTML = html;
+  window.scrollTo(0, 0);
+  funnelRec('shown', step, plan);
+}
+const fBtns = (back, main, label) => `<div class="fbtns">${back ? `<button class="secondary" data-fn="${back}">Back</button>` : '<span></span>'}<button data-fn="${main}">${esc(label)}</button></div>`;
+const agreeLine = '<p class="muted">By continuing, you confirm you are the parent or guardian (18 or older) and agree to the <a href="/terms.html">terms of use</a> and <a href="/privacy.html">privacy policy</a>.</p>';
+
+// Step 1 (signed out): Continue with Google, or first name, email and a code; an optional mobile number; one news box
+async function funnelOpen(way, plan) {
+  funnelWay = way || 'make_account'; funnelPlan = plan || 'free'; funnelCountry = funnelCountry || funnelGuessCountry();
+  try { const { data } = await sb.from('market_settings').select('key,value').eq('key', 'buy_live'); PORTAL_CFG.buyLive = Number(((data || [])[0] || {}).value || 0); } catch (e) {}
+  let country = '';
+  if (funnelOffers()) {
+    const names = new Intl.DisplayNames([navigator.language || 'en'], { type: 'region' });
+    country = `<p class="muted">Prices for <b id="fCountryName">${esc(names.of(funnelCountry) || funnelCountry)}</b> <a href="#" data-fn="country">(change)</a></p>`;
+  }
+  funnelShow(`<div class="card fcard"><h2>Make your free parent account</h2>
+    <p>Free. No card needed. The game plays fully without an account.</p>
+    <p><button id="fGoogle" class="secondary gbtn">Continue with Google</button></p>
+    <div class="muted">Or with your email. No password: we email you a 6-digit code.</div>
+    <label>First name<input id="fFirst" autocomplete="given-name" maxlength="40"></label>
+    <label>Email<input id="fEmail" type="email" autocomplete="email"></label>
+    <label>Mobile number (optional)<input id="fMobile" type="tel" autocomplete="tel" maxlength="20"></label>
+    <div class="muted">Later, if you choose, we may text you your child's progress. We send no texts now, and the number is used for nothing else. You can remove it any time in Account.</div>
+    <label class="fcheck"><input type="checkbox" id="fNews"> Send me news about the game</label>
+    ${country}<div id="fCodeRow" class="row hide"><input id="fCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" aria-label="6-digit code"><button data-fn="verify">Continue</button></div>
+    <div id="fMsg" class="muted"></div><div id="fErr" class="err"></div>
+    ${fBtns('landing', 'email', 'Email me a code')}${agreeLine}</div>`, 1, funnelPlan);
+}
+function funnelPending() {
+  return { first: ($('fFirst').value || '').trim().slice(0, 40), mobile: ($('fMobile').value || '').trim().slice(0, 20), news: !!$('fNews').checked,
+    country: funnelCountry, plan: funnelPlan, way: funnelWay, terms: AGREED.terms, privacy: AGREED.privacy };
+}
+// After step 1: the grown-up's row, made once for a new account from what step 1 held (the sign-up's own details, or for
+// Google what was typed before going to Google, kept for this tab only and removed straight after)
+async function funnelProfile(session) {
+  let mine = null;
+  try { const r = await sb.rpc('signup_mine'); if (!r.error) mine = r.data && r.data.user_id ? r.data : null; } catch (e) { return null; }
+  if (mine) { funnelPlan = mine.plan; funnelWay = mine.way || funnelWay; funnelCountry = mine.country || funnelCountry; return mine; }
+  let p = session.user.user_metadata && session.user.user_metadata.signup;
+  try { const t = sessionStorage.getItem('drenerics.signup'); if (t) { p = p || JSON.parse(t); sessionStorage.removeItem('drenerics.signup'); } } catch (e) {}
+  if (!p) return null;
+  const first = p.first || (session.user.user_metadata || {}).given_name || ((session.user.user_metadata || {}).full_name || '').split(' ')[0] || '';
+  const { data, error } = await sb.rpc('signup_begin', { p_first: first, p_mobile: p.mobile || '', p_country: p.country || '', p_news: !!p.news, p_plan: p.plan || 'free', p_way: p.way || 'make_account', p_terms: p.terms || AGREED.terms, p_privacy: p.privacy || AGREED.privacy });
+  if (error || !data || !data.user_id) return null;   // an account from before: no sign-up steps
+  funnelPlan = data.plan; funnelWay = data.way || funnelWay; funnelCountry = data.country || funnelCountry;
+  funnelRec('done', 1, data.plan);
+  // the sign-up's details are kept in parent_profiles only: take them off the sign-in service's own record
+  if (session.user.user_metadata && session.user.user_metadata.signup) sb.auth.updateUser({ data: { signup: null } }).then(() => {}, () => {});
+  return data;
+}
+async function funnelGo(step, plan) {
+  const { data } = await sb.rpc('signup_set', { p_step: step, p_plan: plan || null });
+  return data;
+}
+// Where the grown-up is: shows their step and answers true, or false once the steps are done (the portal opens)
+async function funnelHold(session, prof) {
+  await portalStart();
+  let step = prof.step, plan = prof.plan;
+  if (step === 2) { if (funnelOffers()) { await funnelPlanStep(plan); return true; } step = 3; await funnelGo(3); }
+  if (step === 3) {
+    funnelBar(3, plan);
+    if (!(await step2Gate(session))) { funnelRec('shown', 3, plan); return true; }
+    funnelRec('done', 3, plan); step = 4; await funnelGo(4);
+  }
+  if (step === 4) { if (funnelOffers() && plan !== 'free') { await funnelPayStep(plan); return true; } step = 7; await funnelGo(7); }
+  if (step === 5 || step === 6) { step = 7; await funnelGo(7); }   // parts F and G: not built yet
+  if (step === 7) { await funnelDoneStep(prof, plan); return true; }
+  return false;
+}
+async function funnelPlanStep(plan) {
+  const P = await funnelPlans(); if (!P) return;
+  const cards = [];
+  for (const p of P.list) {
+    const price = p.product ? await funnelPrice(p.product, funnelCountry) : null;
+    cards.push(`<label class="fplan${p.recommended ? ' rec' : ''}"><input type="radio" name="fPlan" value="${p.id}"${p.id === plan ? ' checked' : ''}>` +
+      `<b>${esc(p.name)}</b>${p.recommended ? ' <span class="tag">Recommended</span>' : ''}` +
+      `<span class="fprice">${p.product ? (price ? esc(price) + (p.per === 'month' ? ' a month' : ' once') : esc(P.noPrice)) : 'Free'}</span>` +
+      `<ul>${p.gives.map(g => `<li>${esc(g)}</li>`).join('')}</ul></label>`);
+  }
+  funnelShow(`<div class="card fcard"><h2>${esc(P.heading)}</h2><p>${esc(P.line)}</p><div class="fplans">${cards.join('')}</div>` +
+    `<p class="muted">${esc(P.proceeds)} ${esc(P.afford)} <a href="/contact.html">Contact</a></p>${fBtns('', 'plan', 'Continue')}</div>`, 2, plan);
+}
+async function funnelPayStep(plan) {
+  const P = await funnelPlans(), p = P.list.find(x => x.id === plan) || P.list[0];
+  const price = await funnelPrice(p.product, funnelCountry);
+  funnelShow(`<div class="card fcard"><h2>Pay</h2><p><b>${esc(p.name)}</b>${price ? ': ' + esc(price) + (p.per === 'month' ? ' a month' : ' once') : ''}</p>` +
+    (p.per === 'month' ? '<p class="muted">Renews every month until you cancel. Cancel any time in Google Play, Subscriptions.</p>' : '') +
+    `<p>Pay in the Android app: Settings, For grown-ups, Account, Support the game, Finish now. Your pick is kept.</p><p class="muted">${esc(P.proceeds)}</p>` +
+    fBtns('back-plan', 'pay-later', 'Continue'), 4, plan);
+}
+async function funnelDoneStep(prof, plan) {
+  const P = await funnelPlans(), p = (P && P.list.find(x => x.id === plan)) || { name: 'Free' };
+  funnelShow(`<div class="card fcard"><h2>You're all set${prof.first_name ? ', ' + esc(prof.first_name) : ''}</h2>` +
+    `<p>Plan: <b>${esc(p.name)}</b>${plan !== 'free' ? ' (finish in the Android app: Settings, For grown-ups, Account, Support the game)' : ''}</p>` +
+    '<p class="muted">Your parent portal has five parts: Home, Activity, Limits and safety, Learning and Account. To see a child there, sign in once in the game: Settings, For grown-ups, after your grown-up PIN.</p>' +
+    fBtns('', 'finish', 'Go to my parent portal'), 7, plan);
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest && e.target.closest('[data-fn], #fGoogle');
+  if (!t || !document.getElementById('funnel').contains(t)) return;
+  e.preventDefault();
+  const a = t.id === 'fGoogle' ? 'google' : t.dataset.fn;
+  if (a === 'landing') { show('signin'); return; }
+  if (a === 'country') {
+    const names = new Intl.DisplayNames([navigator.language || 'en'], { type: 'region' });
+    if (!funnelPrices) await funnelPrice('x', 'CA');
+    const list = [...new Set(funnelPrices.map(r => r.country))].sort((x, y) => (names.of(x) || x).localeCompare(names.of(y) || y));
+    t.outerHTML = `<select id="fCountry" aria-label="Country for prices">${list.map(c => `<option value="${c}"${c === funnelCountry ? ' selected' : ''}>${esc(names.of(c) || c)}</option>`).join('')}</select>`;
+    return;
+  }
+  if (a === 'google') {
+    try { sessionStorage.setItem('drenerics.signup', JSON.stringify(funnelPending())); } catch (er) {}
+    landingRec('signin', 'google');
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/parents' } });
+    if (error) $('fErr').textContent = 'Google sign-in is not available right now. Use your email instead.';
+    return;
+  }
+  if (a === 'email') {
+    const email = ($('fEmail').value || '').trim(), first = ($('fFirst').value || '').trim();
+    $('fErr').textContent = '';
+    if (!first) { $('fErr').textContent = 'Please add your first name.'; return; }
+    if (!email) { $('fErr').textContent = 'Please add your email.'; return; }
+    const m = ($('fMobile').value || '').trim();
+    if (m && !/^\+?[0-9 ().-]{7,20}$/.test(m)) { $('fErr').textContent = 'That mobile number does not look right. You can leave it empty.'; return; }
+    const sel = document.getElementById('fCountry'); if (sel) funnelCountry = sel.value;
+    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/parents', data: { signup: funnelPending() } } });
+    if (error) { $('fErr').textContent = error.message; return; }
+    landingRec('signin', 'email');
+    $('fCodeRow').classList.remove('hide');
+    $('fMsg').textContent = 'An email was sent to ' + email + '. Enter the code below, or click the link in the email on this device.';
+    return;
+  }
+  if (a === 'verify') {
+    const { error } = await sb.auth.verifyOtp({ email: ($('fEmail').value || '').trim(), token: ($('fCode').value || '').trim(), type: 'email' });
+    if (error) { $('fErr').textContent = error.message; return; }
+    return load();
+  }
+  if (a === 'plan') {
+    const v = (document.querySelector('input[name="fPlan"]:checked') || {}).value || 'free';
+    funnelRec('done', 2, v); await funnelGo(3, v); return load();
+  }
+  if (a === 'back-plan') { await funnelGo(2); return load(); }
+  if (a === 'pay-later') { funnelRec('done', 4); await funnelGo(7); return load(); }
+  if (a === 'finish') { funnelRec('done', 7); await funnelGo(8); show('dash'); return load(); }
+});
+// The parents page's own buttons ?signup=<plan> (the Plans block) open step 1 with that plan picked
+{ const q = new URLSearchParams(location.search).get('signup'); if (q && ['free', 'guardian', 'family', 'lifetime'].includes(q)) setTimeout(() => sb.auth.getSession().then(({ data: { session } }) => { if (!session) funnelOpen(q === 'free' ? 'start_free' : 'choose_' + q, q); }), 0); }
+// ---- end of parent sign-up steps ----
 
 load();
 // ---- Market prices (0.6.118, SPEC-050 part J): every Market price in one place, owner only (migration 0025) ----
@@ -1564,15 +1782,16 @@ async function loadActivity() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return;
   const uid = session.user.id;
-  const [cs, ps, rq, tags, sup] = await Promise.all([
+  const [cs, ps, rq, tags, sup, prof] = await Promise.all([
     sb.from('cloud_saves').select('save,updated_at').eq('user_id', uid).maybeSingle(),
     sb.from('parent_settings').select('*').eq('user_id', uid).maybeSingle(),
     sb.from('parent_requests').select('id,kind,what,label,gems,status,created_at').order('id', { ascending: false }).limit(50),
     sb.rpc('hero_tags_for_parent'),   // each of this grown-up's games: name, user name, approved typed name (0.6.125)
     sb.rpc('supporter_mine'),   // 0.6.160 (SPEC-083): a Supporter family keeps 180 days of history; extra saves held after the end
+    sb.rpc('signup_mine').then(r => r, () => ({ data: null })),   // SPEC-100: first name, mobile, news, the plan picked
   ]).then(r => r);
   let save = null; try { save = cs.data ? JSON.parse(cs.data.save) : null; } catch (e) {}
-  parentState = { uid, email: session.user.email || '', save, saveAt: cs.data && cs.data.updated_at ? Date.parse(cs.data.updated_at) : 0, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [], games: Array.isArray(tags && tags.data) ? tags.data : [], sup: sup && !sup.error ? sup.data : null };
+  parentState = { uid, email: session.user.email || '', save, saveAt: cs.data && cs.data.updated_at ? Date.parse(cs.data.updated_at) : 0, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [], games: Array.isArray(tags && tags.data) ? tags.data : [], sup: sup && !sup.error ? sup.data : null , profile: prof && prof.data && prof.data.user_id ? prof.data : null };
   renderActivity();
 }
 // Dungeons (0.6.163, SPEC-090): runs, the deepest floor, time and puzzles by school subject for the last 90 days, from the
@@ -1774,6 +1993,7 @@ function renderPortal() {
     ((P.games || []).length ? '<div class="muted" style="margin-top:6px">Your games: ' + P.games.map(g => `${esc(g.name)}${g.tag ? ' <b>' + esc(g.tag) + '</b>' : ''}${g.own ? ' (friends see ' + esc(g.own) + ')' : ''}`).join(' · ') + '</div>' : '');
   renderLearnPart();
   renderSupportPart(P);   // SPEC-098 / SPEC-100 part I
+  renderDetails(P);   // SPEC-100: Your details (first name, mobile, news)
   $('accountBody').innerHTML = `<div class="card"><b>${esc(portalRow('signin').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</span><button class="secondary" data-portalout="1">Sign out</button></div><div id="securityBody" style="margin-top:8px"></div></div>` +
     `<div class="card"><b>${esc(portalRow('pin').name)}</b><div class="muted">Each device has its own PIN, chosen in the game: Settings, For grown-ups. It stays on that device. Forgot it? Tap Forgot the PIN? there.</div></div>` +
     `<div class="card" id="pinPortalCard"><b>${esc((portalRow('pin_reset') || { name: 'Reset a game\'s grown-up PIN' }).name)}</b><div class="muted">${esc((portalRow('pin_reset') || { line: '' }).line)}</div>` +
@@ -1795,14 +2015,45 @@ function glanceCards(P) {
   const tag = d.tag || ((P.games || []).length === 1 ? P.games[0].tag || '' : '');
   return glanceHtml(PORTAL.glance, d, { id: 'cloud', title: tag, when: P.saveAt ? new Date(P.saveAt).toLocaleString() : '' });
 }
-// The Support part (SPEC-098 frame; SPEC-100 part I): the family's plan, the spending limit and Can't afford it
+// The Support part (SPEC-098 frame; SPEC-100 part I): your family's plan and how it is paid, the four plans, the spending
+// limit and Can't afford it. Plan names come from portal.json's plans (Guardian is Google Play's Supporter Monthly). Paying
+// is in the Android app (Google Play) until card payments (part E). Receipts stay in Activity (SPEC-080).
 function renderSupportPart(P) {
   const el = $('supportBody'); if (!el) return;
-  const k = P.sup && P.sup.kind, plan = k ? 'Supporter' + (k === 'lifetime' ? ' (Lifetime)' : k === 'monthly' ? ' (monthly)' : '') : 'Free';
-  el.innerHTML = `<div class="card"><b>Your family</b><div>Plan: <b>${esc(plan)}</b></div><div class="muted">${k === 'monthly' ? 'Renews every month until you cancel. Manage or cancel in Google Play, Subscriptions.' : k ? 'Thank you for supporting the game.' : 'Every safety control is free, for every child.'} Receipts are in Activity, Purchases (real money).</div></div>` +
-    `<div class="card"><b>Spending limit</b><div class="muted">Your own limit for real money is in Limits and safety.</div><p><button class="secondary" data-goto="limits">Open Limits and safety</button></p></div>` +
+  const L = (PORTAL && PORTAL.plans) || null, name = id => ((L && L.list.find(p => p.id === id)) || { name: id }).name;
+  const k = P.sup && P.sup.kind, pick = P.profile && P.profile.plan !== 'free' ? P.profile.plan : '';
+  const plan = k === 'lifetime' ? name('lifetime') : k === 'monthly' ? name('guardian') : k ? name('guardian') + ' (a gift from us)' : name('free');
+  const how = k === 'monthly' ? 'Paid through Google Play. Renews every month until you cancel. Manage or cancel in Google Play, Subscriptions.'
+    : k === 'lifetime' ? 'Paid once through Google Play. Thank you for supporting the game.' : k ? 'Given by us. Thank you.' : 'Every safety control is free, for every child.';
+  let h = `<div class="card"><b>Your family</b><div>Plan: <b>${esc(plan)}</b></div><div class="muted">${esc(how)} Receipts are in Activity, Purchases (real money).</div>` +
+    (pick && !k ? `<p>You picked <b>${esc(name(pick))}</b>. Finish in the Android app: Settings, For grown-ups, Account, Support the game, Finish now.</p>` : '') + '</div>';
+  if (L) h += `<div class="card"><b>Plans</b><div class="muted">${esc(L.line)}</div><div class="fplans">` + L.list.map(p =>
+    `<div class="fplan${p.recommended ? ' rec' : ''}"><b>${esc(p.name)}</b>${p.recommended ? ' <span class="tag">Recommended</span>' : ''}<ul>${p.gives.map(g => `<li>${esc(g)}</li>`).join('')}</ul></div>`).join('') +
+    `</div><div class="muted">To change your plan, use Support the game in the Android app (Settings, For grown-ups, Account). ${esc(L.proceeds)}</div></div>`;
+  h += `<div class="card"><b>Spending limit</b><div class="muted">Your own limit for real money is in Limits and safety.</div><p><button class="secondary" data-goto="limits">Open Limits and safety</button></p></div>` +
     `<div class="card"><b>Can't afford it?</b><div class="muted">Write to us and we'll give your family Supporter for free: <a href="/contact.html">Contact</a>.</div></div>`;
+  el.innerHTML = h;
 }
+// Account, Your details (SPEC-100): what the sign-up steps kept, to change or remove. Only for a grown-up who has them.
+function renderDetails(P) {
+  const el = $('detailsCard'); if (!el) return;
+  const d = P.profile; el.classList.toggle('hide', !d); if (!d) return;
+  el.innerHTML = `<b>Your details</b><div class="muted">From when you made your account. Nothing here is about your child.</div>` +
+    `<label>First name<input id="dFirst" maxlength="40" value="${esc(d.first_name || '')}"></label>` +
+    `<label>Mobile number (optional)<input id="dMobile" type="tel" maxlength="20" value="${esc(d.mobile || '')}"></label>` +
+    `<div class="muted">We send no texts now. Leave it empty to remove it.</div>` +
+    `<label class="fcheck"><input type="checkbox" id="dNews"${d.news ? ' checked' : ''}> Send me news about the game</label>` +
+    `<div class="muted">You agreed to the terms (${esc(d.agreed_terms || '')}) and the privacy policy (${esc(d.agreed_privacy || '')}) on ${esc(new Date(d.agreed_at).toLocaleDateString())}.</div>` +
+    `<p><button data-details="save">Save</button> <span id="dMsg" class="muted"></span></p>`;
+}
+document.addEventListener('click', async e => {
+  if (!e.target.closest || !e.target.closest('[data-details="save"]')) return;
+  const m = $('dMobile').value.trim();
+  if (m && !/^\+?[0-9 ().-]{7,20}$/.test(m)) { $('dMsg').textContent = 'That mobile number does not look right.'; return; }
+  const { data, error } = await sb.rpc('profile_set', { p_first: $('dFirst').value.trim(), p_mobile: m, p_news: $('dNews').checked });
+  $('dMsg').textContent = error ? 'Not saved. Please try again.' : 'Saved.';
+  if (!error && parentState) parentState.profile = data;
+});
 // On/Off switches (SPEC-098): a select with only On and Off gets a switch in front of it (green on, grey off, with the
 // words); the switch sets the select and sends the same change, so every control keeps its own rules (portalSafe, Undo).
 function portalSwitches(root) {

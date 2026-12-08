@@ -1,0 +1,109 @@
+// Parent sign-up steps (0.6.203, SPEC-100 parts A to D and I). Run:  node --test scripts/tests/signup-steps.test.mjs
+// The browser part needs Chrome:  CHROME_PATH=/usr/bin/google-chrome node --test scripts/tests/signup-steps.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+const code = read('www/parents.mjs'), page = read('www/admin.html'), sql = read('docs/migrations/0048_parent_signup.sql');
+const game = read('build/prototype-3d-v7.html'), list = JSON.parse(read('www/data/portal.json'));
+const block = code.slice(code.indexOf('// ---- Parent sign-up steps (0.6.203, SPEC-100 parts A to D and I) ----'), code.indexOf('// ---- end of parent sign-up steps ----'));
+
+test('A: seven steps; 2 and 4 only while offers are on; 5 and 6 wait for parts F and G; the step is kept on the server', () => {
+  assert.ok(block.length > 3000);
+  assert.match(block, /const funnelSteps = plan => \[1, \.\.\.\(funnelOffers\(\) \? \[2\] : \[\]\), 3, \.\.\.\(funnelOffers\(\) && plan && plan !== 'free' \? \[4\] : \[\]\), 7\];/);
+  assert.match(block, /const funnelOffers = \(\) => PORTAL_CFG\.buyLive === 1;/);
+  assert.match(block, /if \(step === 5 \|\| step === 6\) \{ step = 7; await funnelGo\(7\); \}/);
+  assert.match(code, /const prof = await funnelProfile\(session\);\n  if \(prof && prof\.step < 8 && await funnelHold\(session, prof\)\) return;\n  if \(!\(await step2Gate\(session\)\)\) return;/);
+  // step 3 is SPEC-068's second step, unchanged
+  assert.match(block, /if \(!\(await step2Gate\(session\)\)\) \{ funnelRec\('shown', 3, plan\); return true; \}/);
+  // records: counts only, nothing typed
+  assert.match(block, /insert\(\{ kind: 'signup_step', version: 'web', detail: `\$\{what\} \$\{step\} \$\{plan \|\| funnelPlan\} \$\{funnelWay\} \$\{portalDevice\(\)\}` \}\)/);
+  assert.match(read('docs/EVENTS.md'), /\| `signup_step` \|/);
+});
+
+test('B: step 1 has one optional news box (not ticked), the agree line under the button and no other box', () => {
+  const s1 = block.slice(block.indexOf('async function funnelOpen'), block.indexOf('function funnelPending'));
+  assert.equal((s1.match(/type="checkbox"/g) || []).length, 1);
+  assert.match(s1, /<input type="checkbox" id="fNews"> Send me news about the game/);
+  assert.match(block, /By continuing, you confirm you are the parent or guardian \(18 or older\) and agree to the <a href="\/terms\.html">terms of use<\/a> and <a href="\/privacy\.html">privacy policy<\/a>\./);
+  assert.match(s1, /Free\. No card needed\. The game plays fully without an account\./);
+  // the mobile number: kept only (Nick, 8 Dec 2026): no texts, no code check, nothing sends it anywhere else
+  assert.match(s1, /We send no texts now, and the number is used for nothing else\./);
+  assert.ok(!/twilio|\bsms\b|text_code|mobile_check/i.test(code + sql));
+  assert.ok(!/funnelRec\([^)]*mobile/.test(block));
+  // the agreement record: the pages' own "Last updated" dates
+  const date = f => (read(f).match(/Last updated: (\d+ [A-Z][a-z]+ \d{4})/) || [])[1];
+  assert.match(block, new RegExp(`const AGREED = \\{ terms: '${date('www/terms.html')}', privacy: '${date('www/privacy.html')}' \\};`));
+  // only new accounts get the steps; the details come off the sign-in service's record once kept
+  assert.match(sql, /if made is null or made < now\(\) - interval '2 hours' then return null; end if;/);
+  assert.match(block, /sb\.auth\.updateUser\(\{ data: \{ signup: null \} \}\)/);
+  assert.match(sql, /user_id uuid primary key references auth\.users\(id\) on delete cascade/);
+  assert.match(sql, /revoke all on public\.parent_profiles from anon, authenticated;/);
+});
+
+test('C: four plans in order, Family recommended, prices only from the server (Google Play per country), never guessed', () => {
+  assert.deepEqual(list.plans.list.map(p => p.name), ['Free', 'Guardian', 'Family', 'Lifetime']);
+  assert.deepEqual(list.plans.list.filter(p => p.recommended).map(p => p.id), ['family']);
+  assert.equal(list.plans.list.find(p => p.id === 'guardian').product, 'supporter_monthly');
+  assert.ok(!JSON.stringify(list.plans).match(/\$\s?\d|\d+\.\d\d/), 'no prices in the list');
+  assert.match(block, /from\('product_prices'\)\.select\('product_id,country,currency,cents'\)/);
+  assert.match(block, /esc\(P\.noPrice\)/);
+  assert.match(sql, /create policy "prices are public" on public\.product_prices for select to anon, authenticated using \(true\);/);
+  assert.match(read('docs/functions/purchase-engine/index.ts'), /await regionPrices\(p\.product_id, \(plan\.regionalConfigs \|\| \[\]\)\.map/);
+  // no Skip: Free and Continue does the same
+  assert.ok(!/>Skip</.test(block));
+});
+
+test('I: Support shows the plan and how it is paid; the app puts the picked plan first as Finish now; children see nothing', () => {
+  const sp = code.slice(code.indexOf('function renderSupportPart'), code.indexOf('// Account, Your details (SPEC-100)'));
+  assert.match(sp, /Paid through Google Play\. Renews every month until you cancel\./);
+  assert.match(sp, /Finish in the Android app: Settings, For grown-ups, Account, Support the game, Finish now\./);
+  assert.match(game, /\$\{o\.product_id === picked \? 'Finish now' : 'Buy'\}/);
+  // the game never names a plan to a child: the words come only inside For grown-ups' Support the game
+  for (const w of ['Guardian', 'Family plan', 'Lifetime plan', 'Recommended']) assert.ok(!game.includes(w), w);
+  assert.match(page, /<div class="card hide" id="detailsCard"><\/div>/);
+  assert.match(sql, /create or replace function public\.profile_set\(p_first text, p_mobile text, p_news boolean\)/);
+  assert.match(read('www/privacy.html'), /<tr><td>Parent account details \(since 0\.6\.203\)<\/td>/);
+});
+
+test('in Chrome: step 1 from Make a free parent account; the plan step with Play prices; resume at step 7', { skip: !process.env.CHROME_PATH && 'needs CHROME_PATH' }, async () => {
+  const { openPortal } = await import(pathToFileURL(path.join(root, 'scripts/portal-shots.mjs')).href);
+  const { chromium } = createRequire(import.meta.url)('playwright');
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+  try {
+    let p = await openPortal(browser, { width: 412, signedIn: false });
+    await p.waitForSelector('#makeAccount'); await p.waitForTimeout(500);
+    await p.click('#makeAccount');
+    await p.waitForFunction(() => !document.getElementById('funnel').classList.contains('hide'));
+    const s1 = await p.evaluate(() => ({ bar: document.getElementById('funnelBar').textContent, boxes: document.querySelectorAll('#funnel input[type=checkbox]').length, ticked: document.getElementById('fNews').checked, sw: document.documentElement.scrollWidth }));
+    assert.match(s1.bar, /Step 1 of 3: Make your free parent account/);
+    assert.equal(s1.boxes, 1); assert.equal(s1.ticked, false); assert.ok(s1.sw <= 412);
+    await p.close();
+    // offers on, signed in at step 2: four plans, Canada's prices from the server, Family has none yet
+    const data = { tables: { market_settings: [{ key: 'buy_live', value: 1 }], product_prices: [{ product_id: 'supporter_monthly', country: 'CA', currency: 'CAD', cents: 499 }, { product_id: 'supporter_lifetime', country: 'CA', currency: 'CAD', cents: 9999 }] },
+      rpc: { signup_mine: { user_id: 'u1', step: 2, plan: 'guardian', country: 'CA', first_name: 'Sam' } } };
+    p = await openPortal(browser, { width: 1366, signedIn: true, data });
+    await p.waitForSelector('.fplan');
+    const s2 = await p.evaluate(() => ({ cards: [...document.querySelectorAll('#funnel .fplan b')].map(b => b.textContent), prices: [...document.querySelectorAll('#funnel .fprice')].map(x => x.textContent), rec: document.querySelector('#funnel .fplan.rec b').textContent, picked: document.querySelector('input[name=fPlan]:checked').value, bar: document.getElementById('funnelBar').textContent }));
+    assert.deepEqual(s2.cards, ['Free', 'Guardian', 'Family', 'Lifetime']);
+    assert.match(s2.prices[1], /4\.99/); assert.match(s2.prices[3], /99\.99/);
+    assert.equal(s2.prices[2], 'See the price after you make your free parent account.');
+    assert.equal(s2.rec, 'Family'); assert.equal(s2.picked, 'guardian');
+    assert.match(s2.bar, /Step 2 of 5: Choose your plan/);
+    await p.close();
+    // coming back at step 7
+    p = await openPortal(browser, { width: 412, signedIn: true, data: { rpc: { signup_mine: { user_id: 'u1', step: 7, plan: 'free', first_name: 'Sam' } } } });
+    await p.waitForFunction(() => /You're all set, Sam/.test(document.getElementById('funnelBody').textContent));
+    await p.close();
+    // an account from before (no row): straight to the portal
+    p = await openPortal(browser, { width: 412, signedIn: true });
+    await p.waitForFunction(() => !document.getElementById('dash').classList.contains('hide'));
+    assert.ok(await p.evaluate(() => document.getElementById('funnel').classList.contains('hide')));
+    await p.close();
+  } finally { await browser.close(); }
+});

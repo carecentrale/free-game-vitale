@@ -168,6 +168,12 @@ async function syncAnthropic(capRow: any, S: any) {
   return { sync_state: r && r.status === 403 ? 'no_access' : 'failed', limit_usd_cents: capRow.limit_usd_cents, sync_fails: (capRow.sync_fails || 0) + 1 };
 }
 
+// ---- Google's prices in every country (SPEC-100): product_prices, read by the parents page and the sign-up steps ----
+async function regionPrices(product: string, list: any[]) {
+  const rows = list.filter(([c, m]) => /^[A-Z]{2}$/.test(c || '') && m && /^[A-Z]{3}$/.test(m.currencyCode || ''))
+    .map(([c, m]) => ({ product_id: product, country: c, currency: m.currencyCode, cents: cents(m), checked_at: new Date().toISOString() }));
+  if (rows.length) { const { error } = await db.from('product_prices').upsert(rows); if (error) console.log('region prices', product, error.message); }
+}
 // ---- Google's prices beside each product (Canada) ----
 async function prices() {
   const { data: list } = await db.from('products').select('product_id,kind,plan_id');
@@ -177,10 +183,12 @@ async function prices() {
       const g = await play('/subscriptions/' + encodeURIComponent(p.product_id));
       const plan = g.ok && (g.j.basePlans || []).find((b: any) => b.basePlanId === p.plan_id);
       m = plan && ((plan.regionalConfigs || []).find((c: any) => c.regionCode === 'CA') || {}).price;
+      if (plan) await regionPrices(p.product_id, (plan.regionalConfigs || []).map((c: any) => [c.regionCode, c.price]));   // SPEC-100: every country
     } else {
       const g = await play('/oneTimeProducts/' + encodeURIComponent(p.product_id));
       if (!g.ok) console.log('price onetime', p.product_id, g.status, JSON.stringify(g.j || {}).slice(0, 300));
       if (g.ok) for (const o of g.j.purchaseOptions || []) { const c = (o.regionalPricingAndAvailabilityConfigs || []).find((c: any) => c.regionCode === 'CA'); if (c && c.price) { m = c.price; break; } }
+      if (g.ok) { const o = (g.j.purchaseOptions || []).find((o: any) => (o.regionalPricingAndAvailabilityConfigs || []).length); if (o) await regionPrices(p.product_id, o.regionalPricingAndAvailabilityConfigs.map((c: any) => [c.regionCode, c.price])); }   // SPEC-100
       if (!m && g.ok) console.log('price onetime shape', p.product_id, JSON.stringify(g.j).slice(0, 400));
       if (!m) { const h = await play('/inappproducts/' + encodeURIComponent(p.product_id)); if (!h.ok) console.log('price inapp', p.product_id, h.status); const pr = h.ok && ((h.j.prices || {}).CA || h.j.defaultPrice); if (pr) m = { currencyCode: pr.currency, units: Math.floor(Number(pr.priceMicros) / 1e6), nanos: (Number(pr.priceMicros) % 1e6) * 1000 }; }
     }

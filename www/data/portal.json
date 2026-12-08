@@ -9,6 +9,20 @@
     { "id": "support", "name": "Support", "short": "Support", "line": "Your family's plan, how it renews, and cancel any time.", "where": ["web"], "when": "offers" }
   ],
   "landing": { "about": "SPEC-084: the parents page's block of the portal's parts. Each row may have one \"landing\" line; the page shows a part's rows that have one, in this order. Support is added only while offers are on.", "five": "Five short parts, all also in the game, under Settings, For grown-ups.", "six": "Six short parts. The first five are also in the game, under Settings, For grown-ups." },
+  "plans": {
+    "about": "SPEC-100 part C and J: the four plans of the sign-up steps, the Support part and the parents page's Plans block. Prices are never here: the server reads Google Play's price for each country (product_prices). Shown only while Offers in For grown-ups (buy_live) is on. Guardian is the Play product Supporter Monthly.",
+    "heading": "Would your family like to support the game?",
+    "line": "The game is free and stays free. Every child gets all safety controls on every plan.",
+    "proceeds": "All proceeds go to running and growing the game.",
+    "afford": "Can't afford it? Write to us and we'll give your family Supporter for free.",
+    "noPrice": "See the price after you make your free parent account.",
+    "list": [
+      { "id": "free", "name": "Free", "product": null, "per": null, "button": "Start free", "gives": ["Every safety control, for all your children", "Full learning reports for 1 child", "1 grown-up, plus a second for safety controls"] },
+      { "id": "guardian", "name": "Guardian", "product": "supporter_monthly", "per": "month", "button": "Choose Guardian", "gives": ["Every safety control, for all your children", "Full learning reports for up to 6 children", "1 grown-up, plus a second for safety controls", "A daily gem chest, more cloud saves and 180 days of history"] },
+      { "id": "family", "name": "Family", "product": "family_monthly", "per": "month", "recommended": true, "button": "Choose Family", "gives": ["Everything in Guardian", "Up to 3 grown-ups share everything", "Full learning reports for up to 6 children"] },
+      { "id": "lifetime", "name": "Lifetime", "product": "supporter_lifetime", "per": "once", "button": "Choose Lifetime", "gives": ["Everything in Family, for good", "1,000 gems once"] }
+    ]
+  },
   "groups": {
     "limits": [
       { "id": "others", "name": "Playing with others" },

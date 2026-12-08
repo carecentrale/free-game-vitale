@@ -46,9 +46,10 @@ test('done when 2: the Example card says Example and has fixed numbers, the same
   assert.ok(!/data-glance="example"/.test(code));
 });
 
-test('done when 3: Make a free parent account opens today\'s sign-up; Google and the emailed code still sign in', () => {
+test('done when 3: Make a free parent account opens the sign-up steps; Google and the emailed code still sign in', () => {
   assert.match(landing, /<button id="makeAccount" data-ltap="make_account">Make a free parent account<\/button>/);
-  assert.match(code, /getElementById\('makeAccount'\)\.addEventListener\('click', \(\) => \{\n[^\n]*\n  landingRec\('signin', 'make_account'\);\n  \$\('newHere'\)\.classList\.remove\('hide'\);\n  \$\('email'\)\.focus\(\);/);
+  // since 0.6.203 (SPEC-100) it opens step 1 of the sign-up steps
+  assert.match(code, /getElementById\('makeAccount'\)\.addEventListener\('click', \(\) => \{\n[^\n]*\n  landingRec\('signin', 'make_account'\);\n  funnelOpen\('make_account'\);/);
   assert.match(landing, /<button id="googleIn" class="secondary gbtn">Continue with Google<\/button>/);
   assert.match(landing, /<button id="sendCode" class="secondary">Email me a 6-digit code<\/button>/);
   assert.match(code, /signInWithOAuth\(\{ provider: 'google'/); assert.match(code, /signInWithOtp\(\{ email, options: \{ shouldCreateUser: true/);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.202 (3D)</title>
+<title>Adventurers of Drenerics v0.6.203 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7502,6 +7502,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.203', title: 'Signing up as a parent', items: [
+    'Grown-ups: making a parent account is now a few short steps at dreneric.com/parents, and the parent portal has a Support part showing your family\'s plan.',
+  ] },
   { v: '0.6.202', title: 'The practice hut moves', items: [
     'When the practice hut is knocked down, the castle folk build it again somewhere new, at least 10 metres away.',
     'Come back to a range later and the hut may be in a new place.'] },
@@ -17697,7 +17700,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.202';
+const VERSION = '0.6.203';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19130,6 +19133,9 @@ helpEl.addEventListener('click', async e => {
     await supLoad();
     const subs = (supMine && supMine.subs) || [];
     if (pSigned()) await supLoadState().catch(() => null);   // SPEC-083: the family's Supporter state
+    // SPEC-100 part I: the plan a grown-up picked in the website's sign-up steps comes first here, as Finish now
+    let picked = '';
+    if (pSigned() && sb) { try { const { data } = await sb.rpc('signup_mine'); picked = data && data.plan ? ({ guardian: 'supporter_monthly', lifetime: 'supporter_lifetime', family: 'family_monthly' })[data.plan] || '' : ''; } catch (e) {} }
     if (!supOffers.length && !subs.length && !supIsOn()) return;   // nothing offered and nothing bought: the row stays hidden
     const head = `<div style="font-size:15px;font-weight:700">${esc(r.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(r.line)}</div>`;
     const NP = buyPlugin();
@@ -19145,10 +19151,10 @@ helpEl.addEventListener('click', async e => {
     let offers = '';
     if (supOffers.length && !NP) offers = `<div style="font-size:13px">${esc(BUY_TEXT.webOnly)}</div>`;
     else if (supOffers.length && !pSigned()) offers = `<div style="font-size:13px">${esc(BUY_TEXT.signIn)}</div>`;
-    else offers = supOffers.filter(o => o.g && !(supIsOn() && isSupProduct(o.product_id) && (SUP.kind === 'lifetime' || o.product_id === 'supporter_monthly'))).map(o => `<div style="border:2px solid var(--wb);border-radius:14px;padding:10px;margin:8px 0;background:#fff6e6">` +
+    else offers = supOffers.filter(o => o.g && !(supIsOn() && isSupProduct(o.product_id) && (SUP.kind === 'lifetime' || o.product_id === 'supporter_monthly'))).sort((x, y) => (y.product_id === picked) - (x.product_id === picked)).map(o => `<div style="border:2px solid var(--wb);border-radius:14px;padding:10px;margin:8px 0;background:#fff6e6">` +
       `<div style="font-size:16px;font-weight:800">${esc(o.name)} <span style="float:right">${esc(o.g.priceString)}</span></div>${isSupProduct(o.product_id) ? giveList(o.product_id) : `<div style="font-size:14px;margin:4px 0">${esc(o.gives)}</div>`}` +
       (o.kind === 'subs' ? `<div style="font-size:13px;opacity:.85">${esc(fillText(BUY_TEXT.renew, { price: o.g.priceString }))}</div>` : '') +
-      `<button data-supbuy="${esc(o.product_id)}" ${supBusy ? 'disabled' : ''} style="${pBtn}margin-top:6px;border:0;background:var(--wg);color:#fff">Buy</button></div>`).join('');
+      `<button data-supbuy="${esc(o.product_id)}" ${supBusy ? 'disabled' : ''} style="${pBtn}margin-top:6px;border:0;background:var(--wg);color:#fff">${o.product_id === picked ? 'Finish now' : 'Buy'}</button></div>`).join('');
     el.innerHTML = head + thanks + mine + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${offers}</div>` + freeLine + `<div id="pSupportMsg" style="font-size:14px;margin-top:6px">${msg || ''}</div>`;
   }
   async function supBuy(id) {
