@@ -72,7 +72,8 @@ export const SITE_PAGES = {
 // and Help is in the top bar and the footer of every page
 export const TOP_LINKS = [['how', '/help/playing/', 'How to play'], ['new', '/release-notes.html', 'What is new'], ['parents', '/parents', 'For parents'], ['help', '/help/', 'Help'], ['contact', '/contact.html', 'Contact']];
 // The footer line: "Made for children and families." until SPEC-013, then this (SPEC-013, owner 23 Nov 2026)
-export const FOOTER_LINE = 'For kids, families and players of every age.';
+// SPEC-125 (EPIC-15, 0.6.230): the game is for ages 6 to 17 and their families
+export const FOOTER_LINE = 'For ages 6 to 17 and their families.';
 export const FOOTER_LINKS = [['/help/playing/', 'How to play'], ['/release-notes.html', 'What is new'], ['/help/', 'Help'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/help/refunds/', 'Refunds'], ['/contact.html', 'Contact']];   // 0.6.158 (SPEC-080): Refunds
 
 // ---- The help centre (0.6.157, SPEC-081) ----

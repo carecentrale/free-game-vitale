@@ -43,12 +43,13 @@ test('the top bar: logo and name to the home page, How to play, What is new, Con
   assert.ok(!/<script/i.test(bar));
 });
 
-test('the footer on every page: How to play, What is new, Privacy, Terms, Contact and the line for players of every age', () => {
+test('the footer on every page: How to play, What is new, Privacy, Terms, Contact and the line for ages 6 to 17 (SPEC-125)', () => {
   for (const file of SIX) {
     const html = read(file), foot = html.slice(html.indexOf('<footer class="foot">'));
     for (const [h, t] of [['/help/playing/', 'How to play'], ['/release-notes.html', 'What is new'], ['/help/', 'Help'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/contact.html', 'Contact']])   // 0.6.157 (SPEC-081)
       assert.ok(foot.includes(`<a href="${h}">${t}</a>`), file + ' footer misses ' + t);
-    assert.ok(foot.includes('For kids, families and players of every age.'), file);
+    assert.ok(foot.includes('For ages 6 to 17 and their families.'), file);
+    assert.ok(!html.includes('players of every age'), file + ' still says players of every age');
     assert.ok(!foot.includes('Store'), 'the Store link waits for SPEC-029');
   }
 });
@@ -215,7 +216,7 @@ test('the six pages have the tab icon and link preview tags with their own title
     assert.match(html, /<meta property="og:description" content="[^"]{20,}">/);
     for (const m of html.matchAll(/content="(https?:[^"]+)"/g)) assert.ok(m[1].startsWith(SITE), file + ' names ' + m[1]);
   }
-  assert.ok(read('www/index.html').includes('<meta property="og:description" content="A block-building adventure for children and families. Dig, build, collect gems and explore, in your browser.">'));
+  assert.ok(read('www/index.html').includes('<meta property="og:description" content="A block-building adventure for kids, teens and their families. Dig, build, collect gems and explore, in your browser.">'));
   assert.ok(read('www/how-to-play.html').includes('<title>How to play: Adventurers of Drenerics</title>'));
   for (const f of ['favicon.ico', 'icon-96.png', 'icon-192.png', 'apple-touch-icon.png', 'preview.png']) assert.ok(fs.existsSync(path.join(root, 'www', f)), f);
   // SPEC-112: the tab icon, the top bar's mark and the home-screen icons are the app icon (the 3D hero), made by scripts/app-icon.py
@@ -256,7 +257,7 @@ test('Share the game is only inside the parent area, with fixed text and the pla
   const outside = game.replace(area, '');
   assert.ok(!/Share the game|shareBtn/.test(outside.replace(/\{ v: '0\.6\.88'[\s\S]*?\] \},/, '').replace(/\/\/[^\n]*/g, '')), 'share button outside the parent area');
   assert.ok(game.includes("const SHARE_URL = 'https://dreneric.com/';"));
-  assert.ok(game.includes("const SHARE_TEXT = 'Adventurers of Drenerics: a block-building adventure for children and families. Play free in your browser:';"));
+  assert.ok(game.includes("const SHARE_TEXT = 'Adventurers of Drenerics: a block-building adventure for kids, teens and their families. Play free in your browser:';"));
   assert.ok(!/referr|utm_|\?ref=/i.test(area), 'referral tracking');
   assert.ok(!/<script src=/.test(game.replace(/<script src="https:\/\/cdn\.jsdelivr[^>]+>/g, '')), 'a new script library');
 });

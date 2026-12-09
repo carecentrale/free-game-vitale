@@ -13,6 +13,11 @@ out, not reworded. No ranking or award words, no price or offer words, no calls 
 or other games, no quotes from players, no emoji, no capitals for emphasis, no lists of search words. Learning is described
 by what the game does, never by a promised result.
 
+SPEC-125 (EPIC-15, 9 Dec 2026, 0.6.230): the full description's first line is now "A block-building adventure for kids,
+teens and their families." (no age numbers: Google Play stays 9 and over). Not yet in Play Console: it goes out with the
+SPEC-115 `listing` step, or the PM pastes it, only after Nick says yes to that exact step. Target audience and content
+rating are unchanged.
+
 ## Title
 
 ```text
@@ -28,7 +33,7 @@ Dig, build and explore a block world. Maths and word quizzes. Parents in charge.
 ## Full description
 
 ```text
-Adventurers of Drenerics is a block world adventure for children and their families: your world of learning and solving. Dig, build, explore castles and practise maths and words along the way, with grown-ups in control.
+A block-building adventure for kids, teens and their families. Adventurers of Drenerics is your world of learning and solving. Dig, build, explore castles and practise maths and words along the way, with grown-ups in control.
 
 Dig, build and explore
 • Dig into hills, mountains and caves, and build your own places with the blocks you find.

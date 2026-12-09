@@ -399,7 +399,7 @@ $('saveReportsKeep').addEventListener('click', async () => {
 // window. As the window opens, one "shared" mark goes on this account (parent_shares, migration 0013): nothing about
 // who the link went to. A game signed in to this account in the parent area then gets the gems once.
 const SHARE_URL = 'https://dreneric.com/';
-const SHARE_TEXT = 'Adventurers of Drenerics: a block-building adventure for children and families. Play free in your browser:';
+const SHARE_TEXT = 'Adventurers of Drenerics: a block-building adventure for kids, teens and their families. Play free in your browser:';
 let shareReward = { on: true, gems: 1000 };   // 1,000 to start since 0.6.130 (SPEC-058)
 async function loadShare() {
   const { data } = await sb.from('game_settings').select('key,value').in('key', ['share_on', 'share_gems']);
@@ -1031,7 +1031,7 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
-const AGREED = { terms: '8 December 2026', privacy: '9 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
+const AGREED = { terms: '9 December 2026', privacy: '9 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
 const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set" };
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {

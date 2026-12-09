@@ -22,6 +22,37 @@
   ],
   "articles": [
     {
+      "id": "who-is-it-for",
+      "section": "grownups",
+      "title": "Who is the game for?",
+      "path": "/help/who-is-it-for/",
+      "changed": "9 December 2026",
+      "text": [
+        "Players aged 6 to 17 and their families. Grown-ups are welcome to play too."
+      ]
+    },
+    {
+      "id": "teen-rules",
+      "section": "grownups",
+      "title": "Are there different rules for teenagers?",
+      "path": "/help/teen-rules/",
+      "changed": "9 December 2026",
+      "text": [
+        "Almost none. Every player under 18 gets the same protections: no chat, no typed messages between players, and purchases only through a grown-up.",
+        "One difference: Open worlds, the Dreneric worlds and Friends start Off for a child under 13 until a grown-up turns them on. The game asks Under 13 or 13 or older before playing with others, and the answer stays on the device. It never asks for a birth date."
+      ]
+    },
+    {
+      "id": "play-nine-and-over",
+      "section": "grownups",
+      "title": "Why does Google Play say 9 and over?",
+      "path": "/help/play-nine-and-over/",
+      "changed": "9 December 2026",
+      "text": [
+        "The game's US rating (ESRB) is Everyone 10+, because monsters can hit your hero in a cartoon way, so Google Play lists it from age 9. In your browser it is free for ages 6 and up, and most countries rate it 6 or 7 and over."
+      ]
+    },
+    {
       "id": "your-hero",
       "section": "grownups",
       "title": "Your child's hero",

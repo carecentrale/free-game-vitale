@@ -26,9 +26,11 @@ const all = [title, short, full].join('\n');
 test('SPEC-056 done when 1: the words are the spec\'s, in docs/STORE_LISTING.md; the old draft says it is replaced', () => {
   assert.equal(title, 'Adventurers of Drenerics');
   assert.equal(short, 'Dig, build and explore a block world. Maths and word quizzes. Parents in charge.');
-  assert.ok(full.startsWith('Adventurers of Drenerics is a block world adventure for children and their families: your world of learning and solving.'));
+  // SPEC-125 (EPIC-15, 0.6.230) changed the first line: kids and teens, no age numbers (Play stays 9 and over)
+  assert.ok(full.startsWith('A block-building adventure for kids, teens and their families. Adventurers of Drenerics is your world of learning and solving.'));
+  assert.doesNotMatch(full.split('\n')[0], /\d/, 'no age numbers in the first line');
   assert.ok(full.endsWith('Privacy: https://dreneric.com/privacy.html'));
-  assert.equal(full.length, 2398, 'the full description of SPEC-056 version 3 has 2398 characters');
+  assert.equal(full.length, 2404, 'the full description of SPEC-056 version 3 with SPEC-125\'s first line has 2404 characters');
   assert.match(read('docs/PLAY_STORE_PREP.md').split('\n')[0], /Replaced by docs\/STORE_LISTING\.md/);
 });
 

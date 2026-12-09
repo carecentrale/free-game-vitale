@@ -3952,7 +3952,7 @@ test('share the game: the button is in the parent area; a tap opens the share wi
     await page.waitForFunction(() => window.__shared.length === 1);
     const d = await page.evaluate(() => window.__shared[0]);
     assert.equal(d.url, 'https://dreneric.com/');
-    assert.equal(d.text, 'Adventurers of Drenerics: a block-building adventure for children and families. Play free in your browser:');
+    assert.equal(d.text, 'Adventurers of Drenerics: a block-building adventure for kids, teens and their families. Play free in your browser:');
     assert.equal(await gems(), before + 1000);
     assert.equal(requests.slice(sent).filter(u => !u.startsWith('http://127.0.0.1')).length, 0, 'nothing is sent when the share window opens');
     assert.match(await page.evaluate(() => document.getElementById('shareLine').textContent), /The 1,000 gems have been added to this game/);

@@ -2,6 +2,22 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.230: Ages 6 to 17, the words everywhere (SPEC-125 v2, EPIC-15)
+- **What** (hand-off of 9 Dec 2026, approved by Nick 19:50 UTC): the footer of every website page says "For ages 6 to 17 and their families." (was "For kids, families and players of every age."). The home page lead is unchanged and the home page shows no age range. Meta, og and share texts that said "for children and families" say "for kids, teens and their families" (home, privacy, terms; the game's and the parents page's Share text).
+- **Terms**: "The Game is made for players aged 6 to 17 and their families. Children should play with a parent's or guardian's agreement, and younger children with a grown-up nearby." New date, 9 December 2026.
+- **Privacy**: a new paragraph in Children's privacy, and a new date line.
+- **Help centre** (For grown-ups): "Who is the game for?", "Are there different rules for teenagers?", "Why does Google Play say 9 and over?". **Guide**: Starting a game opens with who the game is for. **What is new**: "Who the game is for".
+- **Google Play listing**: `docs/STORE_LISTING.md` full description now starts "A block-building adventure for kids, teens and their families." It is not in Play Console yet: it goes out only after Nick says yes to that exact step (SPEC-115 `listing`, or the PM). Target audience (9-12, 13-15, 16-17, 18+) and content rating unchanged.
+- **Built differently**:
+  - The privacy paragraph and the teen-rules help answer: the spec (written against 0.6.222) said "not even their age" and "We never ask a player's age" / "No" different rules, which stopped being true with the 0.6.223 Under 13 question (CF-022). Nick chose the corrected wording on 9 Dec 2026: "...no personal information asked of the player. The only age question is a \"Under 13 or 13 or older\", asked before playing with others, and the answer stays on the device. ..." and the help answer says Open worlds, Dreneric worlds and Friends start Off under 13 until a grown-up turns them on.
+  - Terms: the new two sentences replace the old first two ("...made for children and their families. Children should play with a parent or guardian nearby."), since the new second sentence covers the old one.
+  - Play listing: the old first sentence ("...a block world adventure for children and their families: your world of learning and solving.") became "A block-building adventure for kids, teens and their families. Adventurers of Drenerics is your world of learning and solving."
+  - The What is new title is "Who the game is for" (no age range), because the home page lists the latest titles and v2 keeps ages off the home page.
+  - French and Spanish: SPEC-117 (string tables, translation job) is not built yet, so the new lines are English only for now; they go into the translation job when it exists.
+- **Renumbered**: built as 0.6.228; 0.6.228 and 0.6.229 went out from other threads first. With 0.6.229 (the answer can be changed twice), "a one-time" in the corrected privacy line became "asked before playing with others", and the help answer says the same.
+- **Records**: none new (wording only); `docs/EVENTS.md` and Data safety unchanged.
+- **Tests**: `ages-6-to-17.test.mjs` (new, 7); site-look, store-listing, audio (terms date), signup-steps (agreed terms date) and browser (share text) updated. **Checked**: syntax, the fast tests. **Not checked**: the pages on a phone; Nick has not looked at them yet.
+
 ## 0.6.229: The age answer can be changed in Settings, twice (CF-022 follow-up, Nick's choice)
 - **What** (Nick, 9 Dec 2026, "B with a few tries. it's in case of a mistake"): Settings has an *Age question* row once the question was answered. *Change* opens the same neutral screen again; a child can do this twice per game (`AGE_TRIES` 2, counted on the device). After that the row says a grown-up can change it, and *Change* asks for the grown-up PIN (the 0.6.226 fix: Turn them on, or Ask the age question again). A new answer is checked at once against the world the child is in (`ageReview`).
 - **Built differently from FTC guidance** (Nick's decision on the card): the guidance says a child should not be able to go back and change the age; Nick chose two tries, for mistakes.
