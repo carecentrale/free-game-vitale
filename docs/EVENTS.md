@@ -278,6 +278,7 @@ Sent over the shared world's live connection to the other devices in that world 
 | `snap` | Things on the ground and the eaten trees, for a device that just joined | "Shared world: game things (since 0.6.81)" |
 | `snapreq` | Asking for a `snap` | "Shared world: game things (since 0.6.81)" |
 | `eat` | A dragon comes down: to eat a tree, to rest, or to catch a fish (0.6.95: a place and a time in the game, what for, how long) | "Shared world: game things (since 0.6.81)" |
+| `pos` | Only while this hero moves (EPIC-12, SPEC-113 question 1): at most twice a second, the moving part of the presence below (`x`, `y`, `z`, `yaw`, `f`, `air`, `ct`, `mv`, `mk`) and the counter `n`, so the whole presence need not be sent so often. The same fields as the presence, nothing new | "Your character in a shared world" |
 
 Sent by the owner's admin page only, never by a game (0.6.91, SPEC-038). A game that receives one asks the server before doing anything:
 | Record | When | Fields | Privacy page row |
@@ -286,7 +287,7 @@ Sent by the owner's admin page only, never by a game (0.6.91, SPEC-038). A game 
 | `restore` | The owner put the land back in a 32 by 32 box of that world | None | "Shared world" |
 
 ## 8. Shared world presence (not stored on our servers)
-Each device in a shared world sends this about its own player twice a second to the other devices in that world, keyed by the visit code.
+Each device in a shared world sends this about its own player to the other devices in that world, keyed by the visit code: whenever something in it other than the moving part changes, and every 10 seconds (EPIC-12; twice a second before). While the hero moves, the moving part goes out as `pos` (section 7) at most twice a second.
 
 | Field | What it is | Privacy page row |
 |---|---|---|

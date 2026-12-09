@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.217: Lighter shared-world messages (EPIC-12, first part of SPEC-113)
+- **Why**: SPEC-113 open question 1 (server capacity). Supabase counts each message once sent and once per player who receives it. Every device sent its whole presence twice a second, so one full world of 8 was about 150 messages a second, over the free plan's 100.
+- **What** (`build/prototype-3d-v7.html`, block `// ---- Lighter shared-world messages (EPIC-12, SPEC-113 question 1) ----`): the moving part of the presence (place, turn, quiz friend, airship spot, catapult turn, second jump, marked monsters) goes out as a small `pos` broadcast at most twice a second and only when it changed; a hero standing still sends nothing. The whole presence goes out when anything else changes, and every 10 seconds. Everything that read the presence now reads it with the newest `pos` laid over it (`liveState`). A device standing still counts as gone quiet after 25 seconds instead of 4; the leading device still after 4 (it sends monsters 3 times a second).
+- **Records**: no new information: `pos` holds the same fields as the presence (`docs/EVENTS.md` sections 7 and 8). Privacy page unchanged.
+- **Builder's answers** written into SPEC-113 (questions 1 and 5) and SPEC-116 (question 3). Nick, 9 Dec 2026: stay on the free plan, 10 players per world, one Dreneric world.
+- **Tests**: `lighter-messages.test.mjs` (standing still sends nothing, moving sends only `pos`, a change or 10 seconds sends the presence, `pos` carries only the moving fields, the quiet times); `same-version.test.mjs` updated.
+- **Checked**: syntax, the fast tests, the shared-world browser tests (SPEC-039, SPEC-038). **Not checked**: two real devices in one shared world (the browser tests have no second player); Nick has not played it.
+
 ## 0.6.216: One short Sign up button on the parents page
 - **Why**: Nick, 9 Dec 2026, with a picture of the sign-up card: "repetetive text just \"Start or Signup\" for the CTA".
 - **Fix**: the card's heading stays "Make a free parent account"; its button now says "Sign up" (`www/admin.html`, `build/admin.html`). The guide says Sign up.

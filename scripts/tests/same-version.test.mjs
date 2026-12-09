@@ -14,7 +14,7 @@ test('a device on another version is not part of the world: not drawn, never lis
   assert.ok(i > 0 && j > i, 'the block and its marks');
   assert.match(game, /if \(!sameVer\(m\.v\)\) \{ verOff\.add\(key\); continue; \}/, 'onPresence leaves it out');
   assert.match(game, /if \(!sameVer\(m\.v\)\) continue;   \/\/ a device on another version never leads/, 'chooseLeader leaves it out');
-  assert.match(game, /typeof payload\.from === 'string' && !verOff\.has\(payload\.from\)\) fn\(payload, payload\.from\)/, 'its messages are dropped');
+  assert.match(game, /typeof payload\.from === 'string' && !verOff\.has\(payload\.from\)\) \{ heard\.set\(payload\.from, Date\.now\(\)\); fn\(payload, payload\.from\); \}/, 'its messages are dropped');
   assert.match(game, /versionGate\(Object\.keys\(st\)\.filter\(k => k !== pid\)/, 'every other device is checked, also one that sends no version');
 });
 

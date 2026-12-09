@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.216 (3D)</title>
+<title>Adventurers of Drenerics v0.6.217 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7512,6 +7512,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.217', title: 'Lighter playing together', items: [
+    'Behind the scenes: in a shared world, heroes now tell each other where they are only while they move, so more friends can play at once.',
+  ] },
   { v: '0.6.216', title: 'A shorter button for grown-ups', items: [
     'Behind the scenes: a tidier sign-up card on the parents website.',
   ], web: [
@@ -14272,8 +14275,8 @@ function dragonsNear() {
 function dragonPicker() {
   if (dragonMode !== 'on' || dragonsTestOff) return false;
   if (!sharedOn()) return true;
-  const st = channel.presenceState(), list = [[joinedAt, pid, dragonMode]];
-  for (const key of Object.keys(st)) { if (key === pid) continue; const m = st[key][st[key].length - 1]; if (m && Number.isFinite(m.since) && Date.now() - (heard.get(key) || 0) <= SYNC_QUIET) list.push([m.since, key, m.dr || 'on']); }
+  const st = liveState(), list = [[joinedAt, pid, dragonMode]];
+  for (const key of Object.keys(st)) { if (key === pid) continue; const m = st[key][st[key].length - 1]; if (m && Number.isFinite(m.since) && !quietKey(key)) list.push([m.since, key, m.dr || 'on']); }
   list.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
   const first = list.find(r => r[2] === 'on');
   return !!first && first[1] === pid;
@@ -15942,7 +15945,7 @@ function askerPose(o, dt) {
 }
 // Other players' Askers and marked monsters (from their presence): seen by everyone, opened only by their own child
 function updateMissionMirrors() {
-  const st = channel && channelJoined ? channel.presenceState() : {}, seen = new Set();
+  const st = channel && channelJoined ? liveState() : {}, seen = new Set();
   for (const [key, o] of others) {
     if (o.hidden) continue;
     const metas = st[key], mk = metas && metas[metas.length - 1] && metas[metas.length - 1].mk;
@@ -17755,7 +17758,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.216';
+const VERSION = '0.6.217';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20575,7 +20578,7 @@ function myMeta() {
 }
 function onPresence() {
   if (!channel) return;
-  const st = channel.presenceState();
+  const st = liveState();
   const seen = new Set();
   const before = new Map([...others].filter(([k]) => !hiddenPlayers.has(k)).map(([k, o]) => [k, o.name]));
   for (const key of Object.keys(st)) {
@@ -20586,7 +20589,7 @@ function onPresence() {
     if (!sameVer(m.v)) { verOff.add(key); continue; }   // another version: not part of this device's world (0.6.141)
     verOff.delete(key);
     seen.add(key);
-    if (m.n !== (others.get(key) || {}).n) heard.set(key, Date.now());
+    if (m.n !== (others.get(key) || {}).n) { heard.set(key, Date.now()); heardTrack.set(key, Date.now()); }
     let o = others.get(key);
     if (!o) { o = makeOther(key, m); others.set(key, o); }
     Object.assign(o, { m, name: shownName(m.name, m.nk), x: m.x, y: m.y, z: m.z, yaw: m.yaw, n: m.n, tk: typeof m.tk === 'string' ? m.tk : null,
@@ -24566,6 +24569,7 @@ function connectWorld() {
   for (const o of others.values()) scene.remove(o.g);
   others.clear();
   presenceSeen = false;
+  presReset();
   hiddenPlayers.clear();   // hiding lasts until the child leaves the world (0.6.91)
   drawBubble();   // in a shared world: the log's bubble shows (0.6.87)
   const ch = sb.channel('world-' + worldId, { config: { presence: { key: pid }, broadcast: { self: false } } });
@@ -24579,9 +24583,9 @@ function connectWorld() {
   });
   ch.on('presence', { event: 'sync' }, onPresence);
   // 0.6.81 (SPEC-024): the state of game things, from the leading device and to it (never text or anything about a child)
-  const on = (ev, fn) => ch.on('broadcast', { event: ev }, ({ payload }) => { try { if (payload && typeof payload.from === 'string' && !verOff.has(payload.from)) fn(payload, payload.from); } catch (e) { logError(e, 'shared world'); } });
+  const on = (ev, fn) => ch.on('broadcast', { event: ev }, ({ payload }) => { try { if (payload && typeof payload.from === 'string' && !verOff.has(payload.from)) { heard.set(payload.from, Date.now()); fn(payload, payload.from); } } catch (e) { logError(e, 'shared world'); } });
   on('ws', onWorldState); on('hit', onHit); on('defeat', onDefeat); on('drop', onDrop); on('pick', onPick); on('chop', onChop); on('taken', onTaken); on('cat', onCatThrow); on('cath', onCatHut);
-  on('drops', onDropsList); on('snapreq', onSnapReq); on('snap', onSnap); on('eat', onEat); on('give', onGive);
+  on('pos', onPos); on('drops', onDropsList); on('snapreq', onSnapReq); on('snap', onSnap); on('eat', onEat); on('give', onGive);
   // 0.6.91 (SPEC-038): from the owner's admin page. Neither is trusted by itself: the game asks the server first.
   on('mpstop', p => { if (p.code === pid) checkMpStop(); });
   on('restore', () => applyRestores());
@@ -24592,11 +24596,67 @@ function connectWorld() {
   channel = ch;
   applyRestores();   // the owner's "put the land back" steps not done yet in this world (0.6.91)
 }
-// 0.6.81: twice a second (was five times). Supabase's free plan allows 20 presence messages a second for the whole
-// project, so five a second let only four players play at once; the other players' moves are smoothed anyway.
+// ---- Lighter shared-world messages (EPIC-12, SPEC-113 question 1) ----
+// Supabase counts every message once when sent and once for every player who receives it, so a world's messages grow with
+// the square of its players. Before, every device sent its whole presence twice a second (one full world of 8 was about
+// 150 messages a second, over the free plan's 100). Now the things that move (place, turn, the quiz friend, the airship
+// spot, the catapult's turn, a second jump, marked monsters: POS_KEYS) go out as a small `pos` broadcast at most twice a
+// second and only when they changed, so a hero standing still sends nothing. The whole presence goes out when anything
+// else in it changes, and every PRES_BEAT ms so new players and the quiet check still see everyone. The same fields as
+// before, nothing new: only how often and by which road.
+const POS_MS = 500, PRES_BEAT = 10000, SYNC_QUIET_IDLE = 25000;
+const POS_KEYS = ['x', 'y', 'z', 'yaw', 'f', 'air', 'ct', 'mv', 'mk'];
+const posMeta = new Map();   // presence key -> the last `pos` broadcast from that device
+const heardTrack = new Map();   // presence key -> when its last whole presence came
+let posLast = '', presSlowLast = '', presAt = 0;
+// Split a presence object into the moving part and the rest (a test can call it)
+function metaSplit(m) {
+  const pos = {}, slow = {};
+  for (const k of Object.keys(m)) { if (POS_KEYS.includes(k)) pos[k] = m[k]; else if (k !== 'n') slow[k] = m[k]; }
+  return { pos, slow };
+}
+// What to send now: 'track' (the whole presence), 'pos' (the moving part only) or '' (nothing changed)
+function presStep(m, now) {
+  const { pos, slow } = metaSplit(m), ps = JSON.stringify(pos), ss = JSON.stringify(slow);
+  if (ss !== presSlowLast || now - presAt >= PRES_BEAT) { presSlowLast = ss; posLast = ps; presAt = now; return 'track'; }
+  if (ps !== posLast) { posLast = ps; return 'pos'; }
+  return '';
+}
+const presReset = () => { posLast = ''; presSlowLast = ''; presAt = 0; posMeta.clear(); };
+// The presence of every device, with the newest `pos` of each laid over it: read this, never presenceState() alone
+function liveState() {
+  const st = channel ? channel.presenceState() : {}, out = {};
+  for (const key of Object.keys(st)) {
+    const metas = st[key], m = metas && metas[metas.length - 1];
+    if (!m) continue;
+    const p = posMeta.get(key);   // a `pos` newer than the last whole presence wins
+    out[key] = [p && p.at > (heardTrack.get(key) || 0) ? { ...m, ...p.pos } : m];
+  }
+  return out;
+}
+// A device has gone quiet: the leading device sends monsters three times a second, so 4 seconds; any other device may
+// stand still and send only its presence every PRES_BEAT, so it is quiet after SYNC_QUIET_IDLE
+const quietKey = (key, now = Date.now()) => now - (heard.get(key) || 0) > (key === leaderKey ? SYNC_QUIET : SYNC_QUIET_IDLE);
+function onPos(p, from) {
+  if (!p || typeof from !== 'string' || from === pid || !p.pos || typeof p.pos !== 'object') return;
+  const pos = {};
+  for (const k of POS_KEYS) if (k in p.pos) pos[k] = p.pos[k];
+  posMeta.set(from, { pos, at: Date.now(), n: p.n });
+  heard.set(from, Date.now());
+  const o = others.get(from);
+  if (!o) return;
+  for (const k of ['x', 'y', 'z', 'yaw']) if (Number.isFinite(pos[k])) o[k] = pos[k];
+  o.air = Array.isArray(pos.air) && pos.air.length === 4 && pos.air.every(Number.isFinite) ? pos.air : null;
+  if (Array.isArray(pos.mv) && pos.mv.length === 2 && Number.isInteger(pos.mv[0]) && (pos.mv[1] === 'dj' || pos.mv[1] === 'up')) o.mv = pos.mv;
+  o.m = { ...(o.m || {}), ...pos };
+}
 setInterval(() => {
-  if (channel && channelJoined && profile) Promise.resolve(channel.track(myMeta())).catch(() => {});
-}, 500);
+  if (!channel || !channelJoined || !profile) return;
+  const m = myMeta(), what = presStep(m, Date.now());
+  if (what === 'track') Promise.resolve(channel.track(m)).catch(() => {});
+  else if (what === 'pos') sendSync('pos', { pos: metaSplit(m).pos, n: m.n });
+}, POS_MS);
+// ---- end of lighter shared-world messages ----
 setInterval(async () => {
   if (!sb || !worldId || !worldDirty || resumeWait) return;
   worldDirty = false;
@@ -24633,7 +24693,7 @@ const sharedOn = () => !!(channel && channelJoined && others.size > 0);
 const isLeader = () => !sharedOn() || leaderKey === pid;
 const sharedLead = () => sharedOn() && leaderKey === pid;
 function chooseLeader() {
-  const st = channel ? channel.presenceState() : {}, now = Date.now();
+  const st = liveState(), now = Date.now();
   const list = [[dunInside() ? Infinity : joinedAt, pid]];   // a hero below in the Underhum (0.6.163) leads only when everyone is
   for (const key of Object.keys(st)) {
     if (key === pid) continue;
@@ -24641,7 +24701,7 @@ function chooseLeader() {
     if (!m || !Number.isFinite(m.since)) continue;
     if (m.dg) { list.push([Infinity, key]); continue; }
     if (!sameVer(m.v)) continue;   // a device on another version never leads (0.6.141)
-    if (now - (heard.get(key) || 0) > SYNC_QUIET) continue;   // gone quiet: it does not lead
+    if (quietKey(key, now)) continue;   // gone quiet: it does not lead
     list.push([m.since, key]);
   }
   list.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
@@ -24877,7 +24937,7 @@ function onSnap(p, from) {
 // friend gives this child its own question, on its own screen; another child's Vital only talks to that child.
 const friendMirrors = new Map();   // presence key -> { kind, group, x, y, z, yaw }
 function updateFriendMirrors(dt) {
-  const st = channel ? channel.presenceState() : {}, seen = new Set();
+  const st = liveState(), seen = new Set();
   for (const [key] of others) {
     const metas = st[key], m = metas && metas[metas.length - 1];
     const f = m && Array.isArray(m.f) && m.f.length >= 5 && (m.f[0] === 'vital' || m.f[0] === 'mirelo' || FRIEND_KINDS.includes(m.f[0])) && [1, 2, 3, 4].every(i => Number.isFinite(m.f[i])) ? m.f : null;
