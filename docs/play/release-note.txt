@@ -1,1 +1,2 @@
-Where the ground is bumpy, a catapult now stands level on a wooden deck, instead of half sunk into the ground.
+Monsters no longer pile up on you or on each other. Each one keeps a little space.
+A monster that follows you gets bored after a while and walks off to wander somewhere else.

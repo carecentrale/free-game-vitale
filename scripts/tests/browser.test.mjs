@@ -6905,6 +6905,34 @@ test('SPEC-101: a Spear Imp chasing the hero pulls up a 2-block ledge in about h
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
 
+test('0.6.228 monsters keep their room (Nick\'s picture of 9 Dec 2026): four Goblins on a standing hero spread out, none on the hero or each other; after a while they lose interest and walk off', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, C = G.climb;
+      const s0 = C.state(), x0 = Math.floor(s0.px), z0 = Math.floor(s0.pz), y0 = Math.floor(s0.py + 0.01);
+      C.set({});
+      G.clearEnemies();
+      for (let x = x0 - 12; x <= x0 + 12; x++) for (let z = z0 - 12; z <= z0 + 12; z++) { C.block(x, y0 - 1, z, false); for (let y = y0; y < y0 + 4; y++) C.block(x, y, z, true); }
+      G.setPos(x0 + 0.5, y0 + 0.001, z0 + 0.5); G.stepFrames(Array(5).fill(1 / 60));
+      for (let k = 0; k < 4; k++) C.monAt('goblin', x0 + 0.5 + k * 0.05, y0 + 0.01, z0 + 0.5);
+      const mine = () => C.mons().filter(m => m.kind === 'goblin');
+      const hero = () => { const s = C.state(); return [s.px, s.pz]; };
+      const gaps = () => { const ms = mine(), [hx, hz] = hero(); let toHero = 99, between = 99; ms.forEach((a, i) => { toHero = Math.min(toHero, Math.hypot(a.x - hx, a.z - hz)); ms.slice(i + 1).forEach(b => { between = Math.min(between, Math.hypot(a.x - b.x, a.z - b.z)); }); }); return { n: ms.length, toHero: Math.round(toHero * 100) / 100, between: Math.round(between * 100) / 100 }; };
+      G.stepFrames(Array(90).fill(1 / 30));   // 3 seconds
+      const spread = gaps();
+      let left = 0, far = 0;
+      for (let f = 0; f < 22 * 30; f++) { G.stepFrames([1 / 30]); const ms = mine(); left = Math.max(left, ms.filter(m => m.leaving || m.calm > 0).length); }
+      const [hx, hz] = hero(); far = Math.max(...mine().map(m => Math.hypot(m.x - hx, m.z - hz)));
+      return { spread, left, far: Math.round(far * 10) / 10 };
+    });
+    assert.equal(r.spread.n, 4, JSON.stringify(r));
+    assert.ok(r.spread.toHero >= 1.5, 'no monster on the hero: ' + JSON.stringify(r));
+    assert.ok(r.spread.between >= 0.9, 'no monster on another: ' + JSON.stringify(r));
+    assert.ok(r.left === 4 && r.far > 4, 'within 22 seconds they all lost interest and walked off: ' + JSON.stringify(r));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
 test('SPEC-101 with Tap to go (0.6.185): walking to a spot behind a 2-block wall, two taps of jump still climb it', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
