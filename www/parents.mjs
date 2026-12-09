@@ -2037,7 +2037,9 @@ function renderWorldsAdmin(note = '') {
     (w.dreneric ? (w.unlisted ? `<button data-wa="relist" data-wc="${esc(w.code)}">Put back on the list</button>` : `<button data-wa="unlist" data-wc="${esc(w.code)}">Take off the list</button>`) : `<button data-wa="unlist" data-wc="${esc(w.code)}">Take off the list</button>`) +
     `</div>` + ((w.players || []).length ? '<div style="margin-top:4px">' + w.players.map(v => `<div class="row" style="justify-content:space-between"><span class="muted">${esc(v)}</span><span><button data-wa="home_short" data-wc="${esc(w.code)}" data-wv="${esc(v)}">Send home (short)</button> <button data-wa="home_long" data-wc="${esc(w.code)}" data-wv="${esc(v)}">Send home (long)</button></span></div>`).join('') + '</div>' : '') + `</div>`).join('') ||
     '<div class="muted">No Dreneric or Open worlds yet.</div>';
-  h += `<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input id="wdCode" placeholder="World code (4 letters)" maxlength="4" style="width:9em"><input id="wdName" placeholder="Name, e.g. Dreneric shared world 1" maxlength="40"><button id="wdMake">Make it a Dreneric world</button></div><div class="muted">${esc(note)}</div>`;
+  h += `<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input id="wdCode" placeholder="World code (4 letters)" maxlength="4" style="width:9em"><input id="wdName" placeholder="Name, e.g. Dreneric shared world 1" maxlength="40"><button id="wdMake">Make it a Dreneric world</button></div>` +
+    `<div style="margin-top:10px"><b>Support: a lost world</b> <span class="muted">(CF-010, migration 0055) Only after the family's proof has been checked.</span></div>` +
+    `<div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><input id="wsCode" placeholder="World code (4 letters)" maxlength="4" style="width:9em"><input id="wsTag" placeholder="New game's user name, e.g. lady-talia-4821" maxlength="64"><button id="wsGive">Give the world to this game</button><button class="secondary" id="wsDel">Delete the world</button></div><div class="muted">${esc(note)}</div>`;
   $('worldsBody').innerHTML = h;
 }
 document.addEventListener('click', async e => {
@@ -2051,6 +2053,18 @@ document.addEventListener('click', async e => {
     const code = $('wdCode').value.trim().toUpperCase(), name = $('wdName').value.trim();
     if (!/^[A-Z]{4}$/.test(code) || name.length < 3) return renderWorldsAdmin('Type the 4-letter world code and a name.');
     r = await sb.rpc('world_dreneric_make', { p_code: code, p_name: name });
+  } else if (t.id === 'wsGive' || t.id === 'wsDel') {   // CF-010: support for a lost world (migration 0055)
+    const code = $('wsCode').value.trim().toUpperCase(), tag = $('wsTag').value.trim().toLowerCase();
+    if (!/^[A-Z0-9]{4}$/.test(code)) return renderWorldsAdmin('Type the 4-letter world code.');
+    if (t.id === 'wsGive') {
+      if (!/^[a-z]{2,20}(-[a-z]{2,20}){0,2}-[0-9]{4}$/.test(tag)) return renderWorldsAdmin("Type the new game's user name (like lady-talia-4821).");
+      if (!await askBox('Give world ' + code + ' to the game ' + tag + '? The old game can no longer save over it.')) return;
+      r = await sb.rpc('world_support_give', { p_code: code, p_tag: tag });
+    } else {
+      if (!await askBox('Delete world ' + code + ' for everyone? This cannot be undone.')) return;
+      r = await sb.rpc('world_support_delete', { p_code: code });
+    }
+    if (r && !r.error && r.data && r.data.ok === false) return renderWorldsAdmin('Not done: ' + String(r.data.why || '').replace(/_/g, ' ') + '.');
   } else return;
   if (r && r.error) return renderWorldsAdmin('Not done: ' + r.error.message);
   await loadWorldsAdmin(); renderWorldsAdmin('Done.');

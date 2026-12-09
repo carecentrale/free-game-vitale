@@ -440,6 +440,19 @@
         "What are Fire Boots? A reward for finishing the daily Catapult practice: a trail of little flames behind the boots until midnight. It is just for fun and burns nothing.",
         "Nothing at a catapult range can be bought, and no gems are given or taken. What is recorded? Only game words such as a throw, a hit or the practice finished, like other gameplay records. No names, nothing typed."
       ]
+    },
+    {
+      "id": "world-owner",
+      "section": "grownups",
+      "title": "Who can change my child's saved world?",
+      "path": "/help/world-owner/",
+      "changed": "9 December 2026",
+      "text": [
+        "Only the hero who made a world keeps it saved. The server checks the hero's own game id, not the 4-letter world code, so a world code only lets friends in to play: nobody can use it to save a different world over your child's.",
+        "Friends who visit can dig and build. Their changes stay while your child is playing in the same world; when your child is away, a visitor's changes last only while the visitor plays.",
+        "A device signed in to your grown-up account can also save your child's worlds.",
+        "Lost or new device? Restore the game from its cloud save and the world is your child's again. Without a cloud save, contact support: once we have checked that the world is your child's, we can give it to your child's new game (by its user name) or delete it."
+      ]
     }
   ]
 }

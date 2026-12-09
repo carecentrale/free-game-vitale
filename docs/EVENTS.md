@@ -179,7 +179,9 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 | Record | When | Fields | Privacy page row |
 |---|---|---|---|
 | `world_create` | A new shared world is made | World code, the world's blocks | "Shared world" |
-| `world_save` | A shared world's changes are saved | World code, the world's blocks, a save stamp; since 0.6.117 (SPEC-050 part H) also each castle's restoration steps and the gems and blocks given so far (counts only, no player) | "Shared world" |
+| `world_save` | A shared world's changes are saved (only until migration 0055 is applied: then closed, and `world_save_mine` saves) | World code, the world's blocks, a save stamp; since 0.6.117 (SPEC-050 part H) also each castle's restoration steps and the gems and blocks given so far (counts only, no player) | "Shared world" |
+| `world_save_mine` | A shared world's changes are saved (since migration 0055, CF-010): only the world's owner or maker, by its character id, or a device signed in to their grown-up's account | This game's id and secret, the world code, the world's blocks and a save stamp (the same world as `world_save`) | "Shared world" |
+| `world_get_mine` | A shared world is opened by its code (since migration 0055, CF-010), with the limit on wrong codes | This game's id and secret (none on the start screen), the world code (read only). The server counts wrong codes per game (counts only) | "Shared world" |
 | `world_get` | A shared world is opened by its code | World code (read only) | "Shared world" |
 | `world_new_mine` | Right after a new world is made (SPEC-113, migration 0053): gives it its name (WorldGame-NNN) and this game as its owner, starting as Just me | This game's id and secret, the world code | "Open worlds and the Worlds tab (since 0.6.218)" |
 | `world_info` | In a shared world, and when My World opens (SPEC-113) | This game's id and secret, the world code. The answer: the world's name, choice, limit, players inside and the grown-up's switches | "Open worlds and the Worlds tab (since 0.6.218)" |

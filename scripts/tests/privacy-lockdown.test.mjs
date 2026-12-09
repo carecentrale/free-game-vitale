@@ -29,7 +29,8 @@ test('the game never stores a device or player code', () => {
 test('the game reaches shared worlds only through the by-code functions', () => {
   assert.ok(!/\.from\('worlds'\)/.test(game), 'the game still reads or writes the worlds table directly');
   assert.ok(!/\.from\('players'\)/.test(game), 'the game still uses the players table');
-  for (const fn of ['world_get', 'world_create', 'world_save']) assert.ok(game.includes(`sb.rpc('${fn}'`), 'missing call to ' + fn);
+  for (const fn of ['world_get', 'world_create', 'world_save']) assert.ok(game.includes(`sb.rpc('${fn}'`), 'missing call to ' + fn);   // world_get, world_save: only for a server before 0055 (CF-010)
+  assert.ok(game.includes("wtRpc('world_save_mine'"), 'shared worlds are saved with the character id (CF-010)');
 });
 
 test('the parent link and the stats page carry no player code', () => {

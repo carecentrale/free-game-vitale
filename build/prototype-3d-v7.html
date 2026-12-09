@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.223 (3D)</title>
+<title>Adventurers of Drenerics v0.6.224 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7598,6 +7598,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.224', title: 'Your world is yours', items: [
+    'Only the hero who made a world can save it. Friends who visit can build with you, and your world keeps what they build while you play there too.',
+    'Your world code lets friends in to play. It can never be used to change your saved world.',
+  ] },
   { v: '0.6.223', title: 'Playing with others: a grown-up decides', items: [
     'Open worlds, Dreneric worlds and Friends now start off until a grown-up turns them on.',
     'The first time you try them, the game asks if you are under 13 or 13 or older. Your answer stays on your device.',
@@ -18046,7 +18050,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.223';
+const VERSION = '0.6.224';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24912,6 +24916,7 @@ function connectWorld() {
     if (!inBounds(p.x, p.y, p.z) || !Number.isInteger(p.t) || p.t < 0 || p.t > T_MAX) return;   // every block kind (before 0.6.81 only the first five came through)
     const was = get(p.x, p.y, p.z);
     setBlock(p.x, p.y, p.z, p.t);
+    if (worldSaveMine() === true) worldDirty = true;   // CF-010: the owner's device keeps what visitors build
     // this device shows the effect for what it sees happen: a block another child dug or placed nearby (0.6.99)
     if (was !== p.t && Math.hypot(p.x - px, p.z - pz) < 40) { if (p.t === T.AIR) fxBlock(p.x, p.y, p.z, was, false); else if (!solid(was)) fxBlock(p.x, p.y, p.z, p.t, true); }
   });
@@ -25010,16 +25015,51 @@ setInterval(() => {
   else if (what === 'pos') sendSync('pos', { pos: metaSplit(m).pos, n: m.n });
 }, POS_MS);
 // ---- end of lighter shared-world messages ----
+// ---- Only the owner saves a world (CF-010, Nick's design of 9 Dec 2026) ----
+// The 4-letter code only lets a child in to play: it is a reference to the world, never control of it. Saving over a world
+// needs the character id (the game id and its secret) of the world's owner or maker, or a device signed in to their
+// grown-up's account; the server checks it (world_save_mine, migration 0055). A visitor's building reaches the others live
+// and is kept by the owner's device while the owner plays. A lost device: the cloud save brings the character id back.
+// worldSaveMine(): true (this character saves), false (a visitor: never saves) or null (not known yet: wait).
+// A server from before 0055 has no can_save: every device saves as before.
+function worldSaveMine() {
+  if (!WT.info) return null;
+  return WT.info.can_save === undefined ? true : WT.info.can_save === true;
+}
+async function worldSaveCall(stamp) {
+  const args = { p_code: worldId, p_grid: JSON.stringify(encodeWorld()), p_stamp: stamp };
+  const r = await wtRpc('world_save_mine', args);
+  if (r && r.error && r.error.code === 'PGRST202') return sb.rpc('world_save', args);   // the server before migration 0055
+  return r || { error: { message: 'offline' } };
+}
+// Opening a world by its code goes through the server's limit on wrong codes (world_get_mine, migration 0055), with this
+// character's id when it has one (none yet on the start screen)
+async function worldGetCall(code) {
+  const a = tg();
+  const r = await sb.rpc('world_get_mine', { p_game: a ? a.p_game : null, p_secret: a ? a.p_secret : null, p_code: code }).maybeSingle();
+  if (r && r.error && r.error.code === 'PGRST202') return sb.rpc('world_get', { p_code: code }).maybeSingle();   // the server before 0055
+  return r;
+}
+let worldNotKeptSaid = '';
 setInterval(async () => {
-  if (!sb || !worldId || !worldDirty || resumeWait) return;
+  if (!sb || !worldId || !worldDirty || resumeWait || localWorld) return;
+  const mine = worldSaveMine();
+  if (mine === null) return;
+  if (mine === false) {   // a visitor: the owner keeps the world
+    worldDirty = false;
+    if (worldNotKeptSaid !== worldId) { worldNotKeptSaid = worldId; say(WT_TEXT.notKept, 6000); }
+    return;
+  }
   worldDirty = false;
   const stamp = new Date().toISOString();
-  const { error } = await sb.rpc('world_save', { p_code: worldId, p_grid: JSON.stringify(encodeWorld()), p_stamp: stamp });
-  if (error) worldDirty = true; else lastStamp = stamp;
+  const { error } = await worldSaveCall(stamp);
+  if (error) { worldDirty = true; if (/not_owner/.test(error.message || '')) { WT.info = null; wtInfo().catch(() => {}); } }
+  else lastStamp = stamp;
 }, 4000);
+// ---- end of only the owner saves a world ----
 setInterval(async () => {
   if (!sb || !worldId || worldDirty || resumeWait) return;
-  const { data } = await sb.rpc('world_get', { p_code: worldId }).maybeSingle();
+  const { data } = await worldGetCall(worldId);
   if (data && data.grid && data.updated_at !== lastStamp) { lastStamp = data.updated_at; loadShared(data.grid, worldId); dirty = true; placeSafely(false); }
 }, 30000);
 
@@ -25335,8 +25375,8 @@ function mirrorFriendAt(x, y) {
 async function joinExisting(code, fresh = false) {
   await sbReady;
   if (!sb) throw new Error('offline');
-  const { data, error } = await sb.rpc('world_get', { p_code: code }).maybeSingle();
-  if (error) throw error;
+  const { data, error } = await worldGetCall(code);
+  if (error) throw /too_many_tries/.test(error.message || '') ? new Error(WT_TEXT.tries) : error;
   if (!data) return false;
   if (data.grid) { loadShared(data.grid, code); dirty = true; }
   lastStamp = data.updated_at;
@@ -25465,7 +25505,7 @@ async function ageReview() {
 const WT_SEAT_MS = 30000;
 const WT_TEXT = {
   mine: 'My World', worlds: 'Worlds', whoJoin: 'Who can join:', justMe: 'Just me', privateW: 'Private: invite friends', openW: 'Open world',
-  justMeNew: 'Just me for now', openNew: 'Open world: everyone can see it',
+  justMeNew: 'Just me for now', tries: 'Too many wrong world codes. Wait a little, then try again.', notKept: 'You can build here with the others. Only the world\'s owner keeps it saved.', openNew: 'Open world: everyone can see it',
   openOff: 'A grown-up turned off open worlds.', shareOff: 'A grown-up turned off sharing.', joinOff: 'A grown-up turned off joining other worlds.',
   players: '{n}/{of} players', playersIn: 'Players here', you: '(you)', sendHome: 'Send home', code: 'World code: {code}', codeTip: 'Give it only to friends and family you know.',
   dreneric: 'Dreneric worlds', openWorlds: 'Open worlds', noneOpen: 'No open worlds right now. Make yours Open in My World!', worldOf: "{hero}'s world",
@@ -25638,7 +25678,7 @@ function wtDropChannel() {
 }
 // Go to another world: the server gave a seat already. This game's own world is kept to come back to.
 async function wtVisit(code, how) {
-  if (worldDirty && worldId && !localWorld) { try { await sb.rpc('world_save', { p_code: worldId, p_grid: JSON.stringify(encodeWorld()), p_stamp: new Date().toISOString() }); } catch (e) {} }
+  if (worldDirty && worldId && !localWorld && worldSaveMine() === true) { try { await worldSaveCall(new Date().toISOString()); } catch (e) {} }
   if (!wtHome) wtHome = { code: localWorld ? null : worldId, world: localWorld || !worldId ? encodeWorld() : null, pos: [px, py, pz], yaw: camYaw };
   saveGame();
   if (worldId && !localWorld) { wtRpc('world_leave', { p_code: worldId }); }
@@ -25695,7 +25735,7 @@ async function wtJoinCode(code) {
   } finally { WT.busy = false; wtDraw(); }
 }
 const wtWhy = d => d.why === 'home' ? (Date.parse(d.until) - Date.now() > 30 * 60000 ? WT_TEXT.closedToday : WT_TEXT.closedNow) : d.why === 'full' ? fillText(WT_TEXT.full, { name: d.name || '' })
-  : d.why === 'busy' ? WT_TEXT.busy : d.why === 'paused' ? WT_TEXT.paused : d.why === 'off' ? WT_TEXT.joinOff : d.why === 'gone' ? WT_TEXT.gone : WT_TEXT.closed;
+  : d.why === 'busy' ? WT_TEXT.busy : d.why === 'tries' ? WT_TEXT.tries : d.why === 'paused' ? WT_TEXT.paused : d.why === 'off' ? WT_TEXT.joinOff : d.why === 'gone' ? WT_TEXT.gone : WT_TEXT.closed;
 // The owner chooses who can join
 async function wtChoose(choice) {
   if (!WT.info || !WT.info.owner || WT.busy) return;

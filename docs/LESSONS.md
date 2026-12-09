@@ -105,3 +105,6 @@ Read this before building anything new. Each line is a rule learned from a bug t
 ## Sign-in and the website
 - The sign-in service fires "signed in" again when a tab comes back into view, when it refreshes the session and when a step-2 code passes. Never restart a screen the grown-up is in the middle of (a set-up, a code entry) on such an event: an authenticator set-up that re-enrolls on it hands out a new key, and the code from the app is refused (0.6.207).
 - A lockout counter needs a time window: wrong tries counted for ever add up across days and lock a grown-up out on their first tries (0.6.210). When the page holds a key (an authenticator set-up), check the code there first and give a clear reason, instead of spending a try on the server.
+
+## Shared worlds and the server
+- A code someone can learn (a 4-letter world code, a list number) is only a way in, never a right to change something: every server function that writes a world checks the character id and its secret and who owns the world (CF-010, migration 0055). Never give a write function a code alone, and never let a "first one to ask becomes owner" rule stand where a visitor could ask first.
