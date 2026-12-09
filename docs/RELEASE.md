@@ -42,7 +42,6 @@ One-time setup:
 
 To upload a file that is already built: in the build tools folder, `node upload-play.mjs releases\drenerics-<version>-code<N>.aab`.
 
-<<<<<<< HEAD
 ## Releases to Google Play (SPEC-115, 9 Dec 2026)
 
 The build laptop's `play-release.mjs` (in the build tools folder, with its tests in `tests\play-release.test.mjs`) talks to the
@@ -86,8 +85,6 @@ the fallback for internal testing until a real release works with the new one; t
 **Only the build laptop signs the app bundle** (the upload key in `Claude tools for access\drenerics-upload-key`, used only by
 `build-android.ps1`), so the key-file rule applies on that one machine.
 
-=======
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 ## Important notes
 
 - The first workflow run is a test. The signing step edits Android's build file with `sed`, so check the first run's log. Tell me what fails and I'll fix it.

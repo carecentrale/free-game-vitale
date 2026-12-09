@@ -2,7 +2,6 @@
 //   www/app-icon/icon-512.png        the same picture as the Google Play store icon (512 x 512, under 1 MB)
 //   www/app-icon/android-res/        the icon in every size Android asks for, copied over the Android project's res folder
 //   package.json "capacitor:sync:after"  does the copying whenever `npx cap sync android` runs (the build runs it)
-<<<<<<< HEAD
 // Since SPEC-112 (9 Dec 2026) every file is built by scripts/app-icon.py from the art layers in www/app-icon/source/
 // (the 3D hero with a wand): nothing is drawn by the script. Run from the repository root:  node --test scripts/tests/app-icon.test.mjs
 import { test } from 'node:test';
@@ -12,13 +11,6 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
-=======
-// The pictures are drawn by scripts/app-icon.py. Run from the repository root:  node --test scripts/tests/app-icon.test.mjs
-import { test } from 'node:test';
-import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -28,7 +20,6 @@ const pngSize = file => {
   assert.equal(b.subarray(1, 4).toString(), 'PNG', file + ' is not a PNG');
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 };
-<<<<<<< HEAD
 // A small PNG reader (8-bit RGB or RGBA, not interlaced): chunk names, colour type and the pixels.
 const pngRead = file => {
   const b = fs.readFileSync(file);
@@ -95,13 +86,6 @@ test('running scripts/app-icon.py again gives the same files (when Python with P
     for (const f of ['favicon.ico', 'icon-96.png', 'icon-192.png', 'apple-touch-icon.png'])
       assert.ok(fs.readFileSync(path.join(tmp, 'www', f)).equals(fs.readFileSync(path.join(root, 'www', f))), f + ' changed');
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-=======
-
-test('the store icon is 512 x 512 and under 1 MB', () => {
-  const f = path.join(dir, 'icon-512.png');
-  assert.deepEqual(pngSize(f), [512, 512]);
-  assert.ok(fs.statSync(f).size < 1024 * 1024);
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 });
 
 test('the Android icon exists in every size, square, round and in two layers', () => {
@@ -109,20 +93,13 @@ test('the Android icon exists in every size, square, round and in two layers', (
   for (const [name, s] of Object.entries(scale)) {
     const d = path.join(dir, 'android-res', 'mipmap-' + name);
     for (const f of ['ic_launcher.png', 'ic_launcher_round.png']) assert.deepEqual(pngSize(path.join(d, f)), [48 * s, 48 * s], name + '/' + f);
-<<<<<<< HEAD
     for (const f of ['ic_launcher_foreground.png', 'ic_launcher_background.png', 'ic_launcher_monochrome.png']) assert.deepEqual(pngSize(path.join(d, f)), [108 * s, 108 * s], name + '/' + f);
-=======
-    for (const f of ['ic_launcher_foreground.png', 'ic_launcher_background.png']) assert.deepEqual(pngSize(path.join(d, f)), [108 * s, 108 * s], name + '/' + f);
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
   }
   for (const f of ['ic_launcher.xml', 'ic_launcher_round.xml']) {
     const xml = fs.readFileSync(path.join(dir, 'android-res', 'mipmap-anydpi-v26', f), 'utf8');
     assert.match(xml, /@mipmap\/ic_launcher_background/);
     assert.match(xml, /@mipmap\/ic_launcher_foreground/);
-<<<<<<< HEAD
     assert.match(xml, /<monochrome android:drawable="@mipmap\/ic_launcher_monochrome"\/>/, 'themed icons (Android 13) need the monochrome layer');
-=======
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
   }
 });
 
@@ -140,11 +117,8 @@ test('syncing the Android project copies the icon into it', () => {
     const code = hook.match(/^node -e "(.*)"$/s)[1];
     new Function('require', 'process', code)(m => (m === 'fs' ? { ...fs, existsSync: p => fs.existsSync(path.join(tmp, p)), cpSync: (a, b, o) => fs.cpSync(path.join(tmp, a), path.join(tmp, b), o), rmSync: (p, o) => fs.rmSync(path.join(tmp, p), o) } : null), process);
     assert.deepEqual(pngSize(path.join(tmp, 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')), [192, 192]);
-<<<<<<< HEAD
     assert.deepEqual(pngSize(path.join(tmp, 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png')), [432, 432]);
     assert.match(fs.readFileSync(path.join(tmp, 'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml'), 'utf8'), /monochrome/);
-=======
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
     assert.ok(!fs.existsSync(path.join(tmp, 'android/app/src/main/assets/public/app-icon')), 'the icon files should not stay inside the app\'s web files');
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });

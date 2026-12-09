@@ -128,7 +128,6 @@ async function run() {
         opened = (ws || []).map(w => ({ hero: String((gs.find(g => g.id === w.owner_game) || {}).name || '').slice(0, 40), num: w.num, at: w.opened_at }));
       }
     } catch (_e) { /* not set up yet (migration 0053) */ }
-<<<<<<< HEAD
     // SPEC-116: new friends of this grown-up's games in the last month (game-made names only); reportParts keeps the report's days
     let friends: { hero: string; friend: string; at: string }[] = [];
     try {
@@ -143,9 +142,6 @@ async function run() {
       }
     } catch (_e) { /* not set up yet (migration 0054) */ }
     if (await send(s.user_id, 'report', key, reportParts(save, count || 0, s.email_reports, Date.now(), opened, friends), s, address, s.email_reports)) sent++;
-=======
-    if (await send(s.user_id, 'report', key, reportParts(save, count || 0, s.email_reports, Date.now(), opened), s, address, s.email_reports)) sent++;
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
   }
   return json({ ok: true, sent });
 }

@@ -218,7 +218,6 @@ test('the six pages have the tab icon and link preview tags with their own title
   assert.ok(read('www/index.html').includes('<meta property="og:description" content="A block-building adventure for children and families. Dig, build, collect gems and explore, in your browser.">'));
   assert.ok(read('www/how-to-play.html').includes('<title>How to play: Adventurers of Drenerics</title>'));
   for (const f of ['favicon.ico', 'icon-96.png', 'icon-192.png', 'apple-touch-icon.png', 'preview.png']) assert.ok(fs.existsSync(path.join(root, 'www', f)), f);
-<<<<<<< HEAD
   // SPEC-112: the tab icon, the top bar's mark and the home-screen icons are the app icon (the 3D hero), made by scripts/app-icon.py
   const ico = fs.readFileSync(path.join(root, 'www/favicon.ico'));
   assert.equal(ico.readUInt16LE(2), 1, 'favicon.ico is an icon file');
@@ -230,8 +229,6 @@ test('the six pages have the tab icon and link preview tags with their own title
     assert.equal(b[25], type, f + ' is a full square with no transparency');
   }
   assert.match(fs.readFileSync(path.join(root, 'scripts/app-icon.py'), 'utf8'), /favicon\.ico[\s\S]*icon-96\.png[\s\S]*icon-192\.png[\s\S]*apple-touch-icon\.png/);
-=======
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
   assert.ok(KB('www/preview.png') < 200);
   const png = fs.readFileSync(path.join(root, 'www/preview.png'));
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);

@@ -16,11 +16,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), events = read('docs/EVENTS.md');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ CAT, CAT_WHAT, CAT_REACH, CAT_TURN, CAT_BULL, CAT_LIFT, setCatSettings, catSpeed, catFlat, catPullFor, catPath, catScore, catStage,
-<<<<<<< HEAD
   catRingPick, catTipPick, catQuestN, catDigPlan, CAT_DIG_MOST, catAngSnap, catPullSnap, catStepAng, catStepPull, catDragValue, catPullText, catRange, catRangeCache, catCellOk, catSpotOnField, catHutSpot, catHutNext, catHutK0, CAT_HUT_MOVE, CAT_HUT_RISE, catResThrow, catClampTurn, catAngDiff,
-=======
-  catRingPick, catTipPick, catQuestN, catRange, catRangeCache, catCellOk, catSpotOnField, catHutSpot, catHutNext, catHutK0, CAT_HUT_MOVE, CAT_HUT_RISE, catResThrow, catClampTurn, catAngDiff,
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
   initWorld, frontTurn, castleNetwork, castleCovers, castleId, groundY, get, T, WATER_Y, roadAt, setDunSettings, inPlay, solid })`;
 const ctx = vm.createContext({ Math, Uint8Array, Int8Array, Int16Array, Int32Array, Float32Array, Float64Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
@@ -36,7 +32,6 @@ test('the two blocks are there; the rules draw nothing, send nothing, read no cl
   assert.ok(rules.length > 4000 && world.length > 20000);
   assert.doesNotMatch(rules, /THREE\.|document\.|logEvent|sendSync|Math\.random|Date\.now|performance\.now|trustedNow|sb\./);
   assert.ok(game.indexOf('// ---- Catapult ranges: the rules') < end, 'the rules are in the world code (the world tests run them)');
-<<<<<<< HEAD
   // 0.6.222 (SPEC-111): throws dig, but only in the holes block, with the game's own block change and message, never building
   const holes = world.slice(world.indexOf('// ---- Holes and fallen trees (0.6.222, SPEC-111) ----'), world.indexOf('// ---- end of holes and fallen trees ----'));
   assert.ok(holes.length > 3000, 'the holes block');
@@ -44,9 +39,6 @@ test('the two blocks are there; the rules draw nothing, send nothing, read no cl
   assert.doesNotMatch(holes, /placeCell\(|digCell\(/);
   assert.match(holes, /setBlock\(x, y, z, T\.AIR\);\n\s*shareBlock\(x, y, z, T\.AIR\);/, 'the same block change and shared-world message as digging');
   assert.match(world, /if \(f\.who === 'me' && !catHitsHut\(L, P\)\) catDigLanded\(L, f\);/, 'only this child\'s own throws dig: never a resident\'s, and a friend\'s device digs its own');
-=======
-  assert.doesNotMatch(world, /setBlock\(|placeCell\(|digCell\(/, 'a throw never digs, breaks or builds a block');
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 });
 
 test('physics: 45 degrees at full pull lands about 69 m (rock, 26 m/s, gravity 9.8); 30 and 60 degrees land within 3 m of each other', () => {
@@ -190,11 +182,7 @@ test('the turn stays within 30 degrees either way', () => {
 test('the owner\'s Catapult range card: every number, the same in the game and the admin page; a wrong one is not used', () => {
   const keys = [...game.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
   const akeys = [...admin.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
-<<<<<<< HEAD
   assert.equal(keys.length, 50); assert.deepEqual(akeys, keys);   // 38 since 0.6.205 (the hut's move by stage), 50 since 0.6.222 (SPEC-111)
-=======
-  assert.equal(keys.length, 38); assert.deepEqual(akeys, keys);   // 38 since 0.6.205 (the hut's move by stage)
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
   assert.match(admin, /\['catapult', 'Catapult range \(owner only\)', \[\]\]/);
   assert.match(admin, /const CHART_NO_MARK = new Set\(\['jump', 'catapult'\]\)/);
   for (const k of keys) assert.match(rules, new RegExp('v\\.' + k + '\\b'), k + ' is read by setCatSettings');
@@ -288,7 +276,6 @@ test('0.6.205: the hut moves farther as the child\'s stage grows, by the owner\'
   for (const k of ['cat_hut_move_1', 'cat_hut_move_2', 'cat_hut_move_3']) { assert.match(game, new RegExp(`\\['${k}', 'catapult'`), k + ' in the game'); assert.match(admin, new RegExp(`\\['${k}', 'catapult'`), k + ' on the Catapult range card'); }
   assert.match(world, /catHutNext\(L\.R, H0\.k, H0\.spot, CAT\.hutMove\[catStage\(catHero\.hits\)\]/, 'the rebuild uses the child\'s stage');
 });
-<<<<<<< HEAD
 
 const J = x => JSON.parse(JSON.stringify(x));
 // ---- SPEC-111 (0.6.222): throws dig holes, knock trees down, and finer aiming ----
@@ -386,5 +373,3 @@ test('SPEC-111 part 9: finer aiming: every whole degree 10 to 80, every tenth 1.
   assert.match(world, /pullOf: '\{p\} of 10'/);
   assert.match(world, /catPanelEl\.addEventListener\('wheel'/);
 });
-=======
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))

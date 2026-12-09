@@ -24,11 +24,7 @@ A 3D block-world game for kids and families (dig, build, gems, power levels, ene
 - `build/admin.html` and `www/admin.html`: parent stats page (email code sign-in).
 - `build/prototype-3d-v5.html`, `v6.html`: older versions, kept for rollback.
 - `build/models/`, `www/models/`: optimized GLB models (Quaternius Bestiary: imp.glb, puglin.glb).
-<<<<<<< HEAD
 - `www/app-icon/`: the app icon. `icon-512.png` is the Play Store icon; `android-res/` holds the Android sizes, copied into the Android project by the `capacitor:sync:after` step in `package.json` on every `npx cap sync android`. Since SPEC-112 (0.6.221) `scripts/app-icon.py` (needs Python with Pillow) draws nothing: it builds every icon (Play, Android with the monochrome layer, and the website's `favicon.ico`, `icon-96.png`, `icon-192.png`, `apple-touch-icon.png`) from the art layers in `www/app-icon/source/`; a new icon is new layers from the PM, then `python scripts/app-icon.py www/app-icon`. `scripts/tests/app-icon.test.mjs` checks the files.
-=======
-- `www/app-icon/`: the app icon. `icon-512.png` is the Play Store icon; `android-res/` holds the Android sizes, copied into the Android project by the `capacitor:sync:after` step in `package.json` on every `npx cap sync android`. Drawn by `scripts/app-icon.py` (needs Python with Pillow); after changing the drawing, run `python scripts/app-icon.py www/app-icon`. `scripts/tests/app-icon.test.mjs` checks the files.
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 - `docs/VERSIONS.md`: version, commit and deployment table, with rollback steps.
 - `CHANGELOG.md`: user-facing changes per version.
 - The Android build and Play Store upload tools are not in this repository (parent's decision, 17 Nov 2026). They live on the build PC in `Desktop\Claude tools for access\drenerics-build\` (see "This PC is the build machine").
@@ -64,10 +60,7 @@ A 3D block-world game for kids and families (dig, build, gems, power levels, ene
 - Do not use git or GitHub to build or push the app to the Play Store. Do not run or trigger `.github/workflows/release.yml`.
 - Build, sign and upload locally on the parent's PC (Android Studio's Java and SDK): `build-android-upload.bat`, or `build-android.bat` to build without uploading (both in the build tools folder, see below). Details in `docs/RELEASE.md`, "Uploading from this PC".
 - Improve this by adding to the project's own local tools, not by adding cloud steps.
-<<<<<<< HEAD
 - Releases to Google Play (SPEC-115, 9 Dec 2026): the laptop's `play-release.mjs` puts every build on internal AND closed testing (alpha) with `docs/play/release-note.txt`; production only on Nick's word for that version in the build chat (`remote-build.sh production <version> <version>`: 20%, then `complete` after 2 days and a look at Android vitals; `pause`, `resume`), store words and pictures (`listing`) and Data safety (`datasafety`) only after an approved spec. Key: service account `drenerics-release` (release permissions only), `%USERPROFILE%\.drenerics\play-release.json` on the laptop through `PLAY_RELEASE_KEY`; never the purchases account, never in the repository (`scripts/tests/play-release.test.mjs` scans for keys). Every run's line goes into `docs/PLAY_RELEASES.md` with the next release. Details in `docs/RELEASE.md`, "Releases to Google Play".
-=======
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 
 ## Where the builder works (parent's decision, 20 Nov 2026)
 The laptop is used for building only. Chats never ask for the laptop's folders and never use `device_bash`, computer use or the laptop's file tools.
@@ -120,14 +113,11 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 - Seats and limits are on the server (`world_seat` every 30 seconds: Send home, full, paused, the grown-up's switches). Limits are owner settings: Free 4, Guardian 8, Family 10 (Nick: at most 10 per world for now), Dreneric 32; `world_all_max` 0 means no game-wide limit (Nick). Four Dreneric worlds (Nick), made with `world_dreneric_make` from the owner's account.
 - Visiting keeps the home world (`wtHome` in the saved game); Go home returns there. Grown-up switches `join_worlds`, `join_open`, `share_world`, `open_worlds` (parent_settings, safety controls in `signin_less_safe`). Keep the marks `// ---- Worlds and My World tabs (SPEC-113, EPIC-12) ----` and `// ---- end of worlds and my world tabs ----`; test hook `gameTest.worlds` (hooks.rpc answers the block's database calls).
 
-<<<<<<< HEAD
 ## Friends (0.6.220, SPEC-116, EPIC-12)
 - A friend is added only while both hold a fresh seat in the same world (`friend_ask`, migration 0054), and accepted in the Worlds tab. Friends see only the game-made hero name, Online or Offline and one activity word from `FR_DOING` (a quest key from `FR_QUESTS`); the world code stays on the server (`friend_view` returns only the world's game-made name). No chat, no text box in the block. A friend is named by a handle (`friend_h`), never a game id.
 - Status is a polled database call (`friend_ping`, owner's `friend_poll_secs`, 30 at the lowest), never a realtime message. Grown-up switches `friends` and `friends_show` (parent_settings, safety controls in `signin_less_safe`); Playing together Off also turns Friends off. Delete my data calls `friend_forget`.
 - Keep the marks `// ---- Friends (SPEC-116, EPIC-12) ----` and `// ---- end of friends ----` (`scripts/tests/friends.test.mjs`); test hook `gameTest.friends` (hooks.rpc answers the block's database calls). It fills the Worlds block's `wtFriends` hooks (html, click, add).
 
-=======
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 ## Tracking records (Nick's rule, 23 Nov 2026)
 - Every feature records tracking events for safety (backtracking, accountability, traceability). Records hold visit codes, world codes, counts and game words only: never a name or anything typed.
 - Track almost everything (Nick, 2 Dec 2026): every feature and every thing a child does records a gameplay event, kept the same way across a feature (one record path, game words). Anything that could identify a child stays out unless Nick approves it first.
@@ -258,12 +248,8 @@ Requirements come from the Google Drive folder "Adventurers of Drenerics - PM re
 
 ## Catapult ranges (0.6.195, SPEC-103)
 - Two blocks: "Catapult ranges: the rules" (in the world code, so `scripts/tests/catapult.test.mjs` runs them: placement `catRange`, the arc `catPath`, scoring, stages, tips, hut spots, residents' throws; no THREE, no chance, no clock) and "Catapult ranges in the world" (before Restore the saved character: drawing, the aiming panel `#catPanel`, residents, hut, burnt trees, quest, Fire Boots). Keep the marks `// ---- Catapult ranges: the rules (0.6.195, SPEC-103) ----`, `// ---- end of catapult range rules ----`, `// ---- Catapult ranges in the world (0.6.195, SPEC-103) ----`, `// ---- end of catapult ranges in the world ----`.
-<<<<<<< HEAD
 - Ranges come from the castle's plan, the seed and the land only (back side first, never the gate's side); residents' throws from the shared clock (`catResThrow`). A hero's throw is `cat`; the hut is `cath` from the leader; presence `ct`, `fb`. Throws pass through every living thing.
 - Holes and fallen trees (0.6.222, SPEC-111): only this child's own throw digs (`catDigPlan` in the rules decides the cells; `catDigLanded` digs them with `setBlock` + `shareBlock`, block `// ---- Holes and fallen trees (0.6.222, SPEC-111) ----` / `// ---- end of holes and fallen trees ----`), at most 4 blocks a throw. The game does not know who placed a block: a throw digs only blocks the land-maker made (`catSeedBlock`) outside the protected places (`catDigGuard`). Pickups from throws are drops with `mine` (never sent, saved or granted by the leader). Rocks and cannonballs knock trees down through `eatTree` + `chop`. Residents never dig. Aiming steps: `catAngSnap`, `catPullSnap` (owner's `cat_angle_step`, `cat_pull_step`, `cat_drag_gain`, `cat_shift_steps`). The owner's numbers are `cat_*` rows (part `catapult`). State in the saved game (`cat`); test hook `gameTest.cat`.
-=======
-- Ranges come from the castle's plan, the seed and the land only (back side first, never the gate's side); residents' throws from the shared clock (`catResThrow`). A hero's throw is `cat`; the hut is `cath` from the leader; presence `ct`, `fb`. Throws never write a block and pass through every living thing. The owner's numbers are `cat_*` rows (part `catapult`). State in the saved game (`cat`); test hook `gameTest.cat`.
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 
 ## Looks on 3D heroes (0.6.192, Nick's request of 8 Dec 2026)
 - Capes, hats and earned looks are made once by `dressAcc` (box hero) and again by `hero3Dress` on the 3D hero's bones (`H3_ACC`: hat on `head`; cape, scarf, backpack on `chest`). A worn hat or cape hides the outfit's own parts (`H3_HIDE`). A new wearable look needs nothing more if it is a hat or cape `x` in `dressAcc`; check it on every outfit in a picture. Block `// ---- Looks on 3D heroes (0.6.192, ...) ----` / `// ---- end of looks on 3D heroes ----` (`scripts/tests/looks-3d.test.mjs`).

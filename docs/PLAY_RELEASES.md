@@ -13,3 +13,4 @@ after 2 days if Android vitals shows no rise in crashes or freezes (settings: `d
 
 | When (UTC) | Who | Version | Track | Share | Result |
 |---|---|---|---|---|---|
+| 2026-12-09 18:36Z | github | - | status | - | OK: first check with the release key. internal 0.6.222 (95), closed 0.6.153 (59), production nothing (read only) |

@@ -173,7 +173,6 @@ export function openedLines(opened, period, now = Date.now()) {
   return (opened || []).filter(o => o && o.at && days.has(tday(Date.parse(o.at)))).slice(0, 5)
     .map(o => `${o.hero || 'Your child'} made WorldGame-${o.num} an Open world on ${tz(Date.parse(o.at), { weekday: 'long' })}.`);
 }
-<<<<<<< HEAD
 // SPEC-116: the friends this grown-up's children made in the report's days (game-made names only), at most 10 lines.
 // friends: [{ hero, friend, at }] from the server (the friends table of this grown-up's games)
 export function friendLines(friends, period, now = Date.now()) {
@@ -185,9 +184,6 @@ export function friendLines(friends, period, now = Date.now()) {
   return out;
 }
 export function reportParts(save, waiting, period, now = Date.now(), opened = [], friends = []) {
-=======
-export function reportParts(save, waiting, period, now = Date.now(), opened = []) {
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
   const log = save && save.gems && Array.isArray(save.gems.log) ? save.gems.log.filter(e => Array.isArray(e) && typeof e[0] === 'number') : [];
   const list = log.filter(inPeriod(period, now)), part = e => String(e[2]).split(':')[0];
   const earned = list.filter(e => e[1] > 0 && !['start', 'earlier', 'admin_fix', 'trade'].includes(part(e))).reduce((a, e) => a + e[1], 0);
@@ -199,7 +195,6 @@ export function reportParts(save, waiting, period, now = Date.now(), opened = []
   const worldLines = worlds.length ? worlds.map(w => `Played in world ${w.code} on ${w.days} day${w.days === 1 ? '' : 's'}. ${w.joined ? 'Friends joined ' + w.joined + ' time' + (w.joined === 1 ? '' : 's') + ' while your child was there.' : 'No one else joined.'}`)
     : ['No shared worlds in this time.'];
   worldLines.push(...openedLines(opened, period, now));
-<<<<<<< HEAD
   const friendL = friendLines(friends, period, now);
   const didLines = [topWords.length ? 'Most bought: ' + topWords.join(', ') + '.' : 'Nothing bought.', `Trades: ${trades}.`];
   const note = waiting > 0 ? `${waiting} request${waiting === 1 ? ' is' : 's are'} waiting for your answer.` : '';
@@ -208,15 +203,6 @@ export function reportParts(save, waiting, period, now = Date.now(), opened = []
     ...(note ? ['', note] : []), '', `Open the parent portal: ${SITE}/admin.html`];
   return { range, lines, preheader: `${playWords(minutes)} of play, ${earned} gems found, ${worlds.length} shared world${worlds.length === 1 ? '' : 's'}.`,
     blocks: { tiles: [[playWords(minutes), 'Play time'], [String(earned), 'Gems found'], [String(spent), 'Gems spent']], sections: [['Shared worlds', worldLines], ...(friendL.length ? [['New friends', friendL]] : []), ['What they did', didLines]], note } };
-=======
-  const didLines = [topWords.length ? 'Most bought: ' + topWords.join(', ') + '.' : 'Nothing bought.', `Trades: ${trades}.`];
-  const note = waiting > 0 ? `${waiting} request${waiting === 1 ? ' is' : 's are'} waiting for your answer.` : '';
-  const range = rangeWords(period, now);
-  const lines = [`Play time: ${playWords(minutes)}. Gems found: ${earned}. Gems spent: ${spent}.`, '', 'Shared worlds:', ...worldLines, '', 'What they did:', ...didLines,
-    ...(note ? ['', note] : []), '', `Open the parent portal: ${SITE}/admin.html`];
-  return { range, lines, preheader: `${playWords(minutes)} of play, ${earned} gems found, ${worlds.length} shared world${worlds.length === 1 ? '' : 's'}.`,
-    blocks: { tiles: [[playWords(minutes), 'Play time'], [String(earned), 'Gems found'], [String(spent), 'Gems spent']], sections: [['Shared worlds', worldLines], ['What they did', didLines]], note } };
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 }
 // kept for the plain lines (and older callers)
 export const reportLines = (save, waiting, period, now = Date.now()) => reportParts(save, waiting, period, now).lines;

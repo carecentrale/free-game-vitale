@@ -352,7 +352,6 @@
       "landing": "Playing together"
     },
     {
-<<<<<<< HEAD
       "id": "friends",
       "part": "limits",
       "group": "others",
@@ -388,8 +387,6 @@
       "landing": "Playing together"
     },
     {
-=======
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
       "id": "trading",
       "part": "limits",
       "group": "others",

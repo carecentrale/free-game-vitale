@@ -98,11 +98,8 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A bar or strip shown at the top of the screen (the first adventure's step bar) must push down the other top strips under it, such as the dungeon's hearts (`--tutH`), checked on a phone picture (0.6.183).
 - Dungeon room pieces (0.6.188): below, the camera looks along +z, so world x runs right to left on screen. A kind's `view` gives x left to right as the child sees it; `dunPiecePlace` and the walk check's props turn it (12 - x). Never place a view piece at `dunWX(pc.x)` directly.
 - Team puzzle rooms (0.6.191): a team room's state comes only from where the heroes stand (`stand`), on each device; a device's own role comes from the sorted presence keys. Never send a room's state or a hint between devices.
-<<<<<<< HEAD
 - Anything that changes blocks without a hand on them (a catapult's throw) must keep every block a child placed: the game stores only a block's kind, so compare with what the land-maker makes there (`catSeedBlock`) rather than guessing, and keep a list of protected places (castles, roads, posts, humstones, the range itself) (0.6.222, SPEC-111).
 - A panel that grows (− and + beside sliders) is checked again on a phone on its side: it must still leave the top buttons free; put things side by side on short screens instead of under each other (0.6.222).
-=======
->>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 - Keys shared by aiming and walking (0.6.195, SPEC-103): while the hero is at something that uses the arrows, A, D, digits or Space (a catapult), the keydown handler hands those keys to it first, `update()` zeroes the walk and blocks the jump, and only keys or the stick not used for aiming walk the hero off. Otherwise the hero walks or jumps while aiming.
 
 ## Sign-in and the website
