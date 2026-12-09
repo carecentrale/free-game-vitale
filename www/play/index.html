@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.208 (3D)</title>
+<title>Adventurers of Drenerics v0.6.209 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7509,6 +7509,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.209', title: 'Behind the scenes for grown-ups', items: [
+    'Behind the scenes: the parents website gets a short tour for grown-ups.',
+  ], web: [
+    'Grown-ups: a short tour of your parent portal. Start it at the end of the sign-up steps, or any time in Account, Take the tour again. It shows each of the six parts and changes nothing.',
+  ] },
   { v: '0.6.208', title: 'Grown-ups can connect a game', items: [
     'Grown-ups: a parent can now ask to connect this game from the parents website. The question shows only in For grown-ups, after the grown-up PIN, with the grown-up\'s first name. Say Yes only if you made the request.',
   ], web: [
@@ -17729,7 +17734,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.208';
+const VERSION = '0.6.209';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18031,7 +18036,8 @@ const MARKET_SETTINGS = [
   ['prod_family_monthly_on', 'products', 0, 0, 1], ['prod_family_monthly_gems', 'products', 0, 0, 100000], ['prod_family_monthly_talks', 'products', 1, 0, 1000],   // 0.6.206 (SPEC-100 J)
   ['web_pay', 'engine', 0, 0, 1], ['stripe_tax', 'engine', 0, 0, 1], ['pay_budget_default', 'engine', 20, 5, 200],
   ['connect_tries', 'signup', 5, 1, 20], ['connect_rest_min', 'signup', 15, 1, 240], ['connect_days', 'signup', 7, 1, 30],   // 0.6.208 (SPEC-100 F): connecting children (the database reads them)
-  ['plan_kids_free', 'signup', 1, 1, 20], ['plan_kids_paid', 'signup', 6, 1, 20], ['plan_adults_family', 'signup', 3, 1, 10],   // 0.6.208 (SPEC-100 J): the plan rules (the portal reads them)   // 0.6.206 (SPEC-100 E): the website's card payments (the game never pays by card)
+  ['plan_kids_free', 'signup', 1, 1, 20], ['plan_kids_paid', 'signup', 6, 1, 20], ['plan_adults_family', 'signup', 3, 1, 10],   // 0.6.208 (SPEC-100 J): the plan rules (the portal reads them)
+  ['tour_home', 'signup', 1, 0, 1], ['tour_activity', 'signup', 1, 0, 1], ['tour_limits', 'signup', 1, 0, 1], ['tour_learning', 'signup', 1, 0, 1], ['tour_account', 'signup', 1, 0, 1], ['tour_support', 'signup', 1, 0, 1],   // 0.6.209 (SPEC-100 H): the portal tour's stops (the website reads them)   // 0.6.206 (SPEC-100 E): the website's card payments (the game never pays by card)
   // 0.6.160 (SPEC-083): Supporter packages. Gems in each daily chest, Monthly's unopened days add up (1) or not (0), extra
   // cloud saves, days of gem history in the parent portal, days extra saves are held after Supporter ends
   ['sup_chest', 'supporter', 50, 0, 1000], ['sup_buildup', 'supporter', 1, 0, 1], ['sup_slots', 'supporter', 10, 0, 50], ['sup_history', 'supporter', 180, 90, 730], ['sup_hold', 'supporter', 365, 30, 1095],

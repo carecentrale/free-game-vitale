@@ -1299,7 +1299,7 @@ async function funnelDoneStep(prof, plan) {
   funnelShow(`<div class="card fcard"><h2>You're all set${prof.first_name ? ', ' + esc(prof.first_name) : ''}</h2>` +
     `<p>Plan: <b>${esc(p.name)}</b>${plan !== 'free' ? ' (finish in the Android app: Settings, For grown-ups, Account, Support the game)' : ''}</p>` +
     '<p class="muted">Your parent portal has six parts: Home, Activity, Limits and safety, Learning, Account and Support. To connect another child later: Account, Your children.</p>' +
-    fBtns('', 'finish', 'Go to my parent portal'), 7, plan);
+    `<div class="fbtns"><button class="secondary" data-fn="finish">Skip and go to the portal</button><button data-fn="tour">Start the tour</button></div>`, 7, plan);
 }
 document.addEventListener('click', async e => {
   const t = e.target.closest && e.target.closest('[data-fn], #fGoogle');
@@ -1350,7 +1350,7 @@ document.addEventListener('click', async e => {
   if (a === 'kids-next' || a === 'kids-later') { funnelRec(a === 'kids-later' ? 'later' : 'done', 5); await funnelGo(6); return load(); }
   if (a === 'spend-back') { await funnelGo(5); return load(); }
   if (a === 'spend-next') { if (await spendSave()) { funnelRec('done', 6); await funnelGo(7); return load(); } return; }
-  if (a === 'finish') { funnelRec('done', 7); await funnelGo(8); show('dash'); return load(); }
+  if (a === 'finish' || a === 'tour') { funnelRec('done', 7); await funnelGo(8); show('dash'); await load(); if (a === 'tour') tourStart('signup'); return; }
 });
 // The parents page's own buttons ?signup=<plan> (the Plans block) open step 1 with that plan picked
 { const q = new URLSearchParams(location.search).get('signup'); if (q && ['free', 'guardian', 'family', 'lifetime'].includes(q)) setTimeout(() => sb.auth.getSession().then(({ data: { session } }) => { if (!session) funnelOpen(q === 'free' ? 'start_free' : 'choose_' + q, q); }), 0); }
@@ -1566,6 +1566,10 @@ const MARKET = [
   ['plan_kids_free', 'signup', 1, 1, 20, false, 'Free plan: children with full learning reports (safety controls are for every child)'],
   ['plan_kids_paid', 'signup', 6, 1, 20, false, 'Guardian, Family and Lifetime: children with full learning reports'],
   ['plan_adults_family', 'signup', 3, 1, 10, false, 'Family and Lifetime: grown-ups who share everything'],
+  // 0.6.209 (SPEC-100 H): the portal tour's stops, on (1) or off (0)
+  ['tour_home', 'signup', 1, 0, 1, false, 'Portal tour: the Home stop'], ['tour_activity', 'signup', 1, 0, 1, false, 'Portal tour: the Activity stop'],
+  ['tour_limits', 'signup', 1, 0, 1, false, 'Portal tour: the Limits and safety stop'], ['tour_learning', 'signup', 1, 0, 1, false, 'Portal tour: the Learning stop'],
+  ['tour_account', 'signup', 1, 0, 1, false, 'Portal tour: the Account stop'], ['tour_support', 'signup', 1, 0, 1, false, 'Portal tour: the Support stop'],
   // 0.6.160 (SPEC-083): Supporter packages (owner only); the database reads them
   ['sup_chest', 'supporter', 50, 0, 1000, false, 'Gems in each daily chest (each player in a Supporter family)'],
   ['sup_buildup', 'supporter', 1, 0, 1, false, "Monthly: unopened days add up (1) or not (0)"],
@@ -2253,6 +2257,58 @@ function showPart(id, rec = true) {
   if (rec) portalRec('open', id);
   scrollTo(0, 0);
 }
+// ---- The portal tour (0.6.209, SPEC-100 part H) ----
+// On the real portal: each stop shows one part, lights its tab and the part itself, and one card (1 of 6) with Back, Next
+// and Skip the tour. The words are in www/data/portal.json (tour). Started from step 7 (Start the tour) or Account (Take the
+// tour again). The owner's tour_<part> rows (part "signup") switch a stop off. The tour never changes a setting.
+// Records: parent_portal (tour, tour_done, tour_skip) with the stop's part.
+let tourAt = -1, tourStops = [], tourFrom = 'signup';
+async function tourStart(from) {
+  if (!PORTAL || !PORTAL.tour) return;
+  let off = {};
+  try { const { data } = await sb.from('market_settings').select('key,value').in('key', PORTAL.tour.stops.map(x => 'tour_' + x.part)); for (const r of data || []) off[r.key.slice(5)] = Number(r.value) === 0; } catch (e) {}
+  const here = portalParts().map(p => p.id);
+  tourStops = PORTAL.tour.stops.filter(x => here.includes(x.part) && !off[x.part]);
+  if (!tourStops.length) return;
+  tourFrom = from || 'account'; tourAt = 0; tourShow();
+}
+function tourEnd(what) {
+  if (tourAt < 0) return;
+  portalRec(what, (tourStops[tourAt] || {}).part || 'home');
+  tourAt = -1;
+  for (const el of document.querySelectorAll('.tourdim, .tourcard')) el.remove();
+  for (const el of document.querySelectorAll('.tourlit')) el.classList.remove('tourlit');
+  document.body.classList.remove('touring');
+}
+function tourShow() {
+  const st = tourStops[tourAt], n = tourStops.length, last = tourAt === n - 1;
+  showPart(st.part, false);
+  for (const el of document.querySelectorAll('.tourlit')) el.classList.remove('tourlit');
+  document.body.classList.add('touring');
+  const tab = document.querySelector(`#portalTabs [data-part="${st.part}"]`), sec = document.querySelector(`section.part[data-part="${st.part}"]`);
+  if (tab) tab.classList.add('tourlit'); if (sec) sec.classList.add('tourlit');
+  if (!document.querySelector('.tourdim')) document.body.insertAdjacentHTML('beforeend', '<div class="tourdim" aria-hidden="true"></div>');
+  let card = document.querySelector('.tourcard');
+  if (!card) { document.body.insertAdjacentHTML('beforeend', '<div class="tourcard" role="dialog" aria-modal="false" aria-labelledby="tourHead"></div>'); card = document.querySelector('.tourcard'); }
+  card.innerHTML = `<div class="muted" id="tourHead">${esc(PORTAL.tour.title)}: ${tourAt + 1} of ${n}</div><p>${esc(st.line)}</p>` +
+    (last ? `<p class="muted">${esc(PORTAL.tour.last)} <a href="/how-to-play.html" data-tour="out">How to play</a> · <a href="/help/" data-tour="out">Help centre</a></p>` : '') +
+    `<div class="row"><button class="secondary" data-tour="skip">Skip the tour</button><span class="row">${tourAt ? '<button class="secondary" data-tour="back">Back</button>' : ''}<button data-tour="next">${last ? 'Finish' : 'Next'}</button></span></div>`;
+  portalRec('tour', st.part);
+  const nb = card.querySelector('[data-tour="next"]'); if (nb) nb.focus();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-tour], #tourAgain');
+  if (!t) return;
+  if (t.id === 'tourAgain') { e.preventDefault(); tourStart('account'); return; }
+  const a = t.dataset.tour;
+  if (a === 'out') { tourEnd('tour_done'); return; }   // the link opens as usual
+  e.preventDefault();
+  if (a === 'skip') tourEnd('tour_skip');
+  else if (a === 'back' && tourAt > 0) { tourAt--; tourShow(); }
+  else if (a === 'next') { if (tourAt === tourStops.length - 1) tourEnd('tour_done'); else { tourAt++; tourShow(); } }
+});
+document.addEventListener('keydown', e => { if (tourAt >= 0 && e.key === 'Escape') tourEnd('tour_skip'); });
+// ---- end of the portal tour ----
 function renderPortal() {
   const P = parentState;
   if (!P || !PORTAL) return;

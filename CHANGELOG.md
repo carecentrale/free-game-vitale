@@ -2,6 +2,16 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.209: The parent portal tour (SPEC-100 version 4, part H)
+- **Why**: Nick's hand-off "Parent portal and Supporter, SPEC-098, SPEC-084, SPEC-100" (8 Dec 2026), part L step 4, the last part.
+- **What**: step 7 has Start the tour and Skip and go to the portal. The tour runs on the real portal: each stop shows one part, lights its tab and the part, and one card ("Your parent portal: 3 of 6") with Back, Next and Skip the tour; Escape skips. Stops: Home, Activity, Limits and safety ("Review these first"), Learning, Account, Support (only while offers are on, like the Support tab). The last card links to How to play and the help centre. Account has Take the tour again. The tour never changes a setting. Words in `www/data/portal.json` (`tour`); no library.
+- **Owner settings**: `tour_home` to `tour_support` (part "signup"), each 1 (on) or 0 (off).
+- **Records**: `parent_portal` with `tour`, `tour_done`, `tour_skip` and the stop's part (an existing kind, website only).
+- **Database**: none. **Privacy**: no change (the "Parents page visits" and Gameplay rows cover it).
+- **Built differently**: (1) Step 7 has no "Get the Android app" button yet: the home page's Google Play badge waits for `PLAY_PUBLIC`, so the button comes with it. (2) Step 7's summary shows the plan, not yet the renewal date, the grown-up's limit and the children's gems a day. (3) The Learning stop does not mention badges by number, and the Account stop names "your children" (other grown-ups wait for SPEC-071). (4) The joined funnel in Owner admin, Insights (part A) is still not built: the counts are recorded (`signup_step`, `parent_landing`, `parent_portal` tour) and Insights lists them by kind.
+- **Tests**: `portal-tour.test.mjs` (six stops in the order of the parts, nothing written, step 7 and Account buttons, the owner's switches, and a Chrome test on a phone and a computer: 1 of 6 to 6 of 6, Back, the tab and part lit, the card's buttons on top, Skip).
+- **Checked**: syntax, the fast tests, the Chrome test, pictures of a phone and a computer. **Not checked**: Nick has not taken the tour.
+
 ## 0.6.208: Connect your children and a child's spending (SPEC-100 version 4, parts F, G and J)
 - **Why**: Nick's hand-off "Parent portal and Supporter, SPEC-098, SPEC-084, SPEC-100" (8 Dec 2026), part L step 3, with part J's plan numbers from step 2.
 - **What (website)**: sign-up step 5, Connect your children: the grown-up types a game's user name (Settings, Me) and taps Connect; the list shows Connected, "Waiting for your Yes on that device" (with Cancel), Expired or No. "I'll do this later" goes on. A wrong name says "We couldn't find that name. Check Settings, Me in the game."; after 5 wrong names in a row, a 15-minute rest. The same card is in the portal, Account, Your children. Step 6, Your child's spending: gems a day (100, 250 ticked, 500, No limit) and "Ask me before they spend gems" (every purchase waits), saved to the grown-up's settings. Step 7 now names the six parts.

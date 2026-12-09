@@ -78,5 +78,7 @@
 /* The portal tour's card (SPEC-100 part H) */
 .tourdim{position:fixed;inset:0;background:rgba(10,16,28,.55);z-index:40}
 .tourlit{position:relative;z-index:41;box-shadow:0 0 0 4px var(--sun);border-radius:12px}
-.tourcard{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));z-index:42;background:var(--card);border:2px solid var(--sun);border-radius:var(--radius);padding:16px 18px}
+.tourcard{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(440px,calc(100vw - 24px));z-index:43;background:var(--card);border:2px solid var(--sun);border-radius:var(--radius);padding:16px 18px}
 .tourcard .row{justify-content:space-between;margin-top:10px}
+.touring .ptabs{z-index:42}.touring .ptabs button:not(.tourlit){opacity:.45}
+.tourlit.part{background:var(--bg);padding:6px}

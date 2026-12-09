@@ -1,14 +1,52 @@
 {
   "about": "The parent portal's parts (five since SPEC-067; Support, the sixth, on the website only since SPEC-098 and SPEC-100, shown while offers are on or for a family with Supporter) and their rows (SPEC-067, game 0.6.148). The website (admin.html, at /parents) and the game's For grown-ups panel both draw from this one list. A later feature adds its row here once, naming its part and group, and gives the row a control in each place. safe: the values from safest to least safe (Undo and, on the website, SPEC-068's asked-again check use it); 'limit' means a gem limit, where 0 is no limit.",
   "parts": [
-    { "id": "home", "name": "Home", "short": "Home", "line": "Requests waiting for you, today's gems and the controls used most." },
-    { "id": "activity", "name": "Activity", "short": "Activity", "line": "Gems earned and spent, trades and reports." },
-    { "id": "limits", "name": "Limits and safety", "short": "Limits", "line": "Who your child plays with, gem limits and what the game shows." },
-    { "id": "learning", "name": "Learning", "short": "Learning", "line": "Levels and the quiz report." },
-    { "id": "account", "name": "Account", "short": "Account", "line": "Sign-in, cloud save, the PIN and your data." },
-    { "id": "support", "name": "Support", "short": "Support", "line": "Your family's plan, how it renews, and cancel any time.", "where": ["web"], "when": "offers" }
+    {
+      "id": "home",
+      "name": "Home",
+      "short": "Home",
+      "line": "Requests waiting for you, today's gems and the controls used most."
+    },
+    {
+      "id": "activity",
+      "name": "Activity",
+      "short": "Activity",
+      "line": "Gems earned and spent, trades and reports."
+    },
+    {
+      "id": "limits",
+      "name": "Limits and safety",
+      "short": "Limits",
+      "line": "Who your child plays with, gem limits and what the game shows."
+    },
+    {
+      "id": "learning",
+      "name": "Learning",
+      "short": "Learning",
+      "line": "Levels and the quiz report."
+    },
+    {
+      "id": "account",
+      "name": "Account",
+      "short": "Account",
+      "line": "Sign-in, cloud save, the PIN and your data."
+    },
+    {
+      "id": "support",
+      "name": "Support",
+      "short": "Support",
+      "line": "Your family's plan, how it renews, and cancel any time.",
+      "where": [
+        "web"
+      ],
+      "when": "offers"
+    }
   ],
-  "landing": { "about": "SPEC-084: the parents page's block of the portal's parts. Each row may have one \"landing\" line; the page shows a part's rows that have one, in this order. Support is added only while offers are on.", "five": "Five short parts, all also in the game, under Settings, For grown-ups.", "six": "Six short parts. The first five are also in the game, under Settings, For grown-ups." },
+  "landing": {
+    "about": "SPEC-084: the parents page's block of the portal's parts. Each row may have one \"landing\" line; the page shows a part's rows that have one, in this order. Support is added only while offers are on.",
+    "five": "Five short parts, all also in the game, under Settings, For grown-ups.",
+    "six": "Six short parts. The first five are also in the game, under Settings, For grown-ups."
+  },
   "plans": {
     "about": "SPEC-100 part C and J: the four plans of the sign-up steps, the Support part and the parents page's Plans block. Prices are never here: the server reads Google Play's price for each country (product_prices). Shown only while Offers in For grown-ups (buy_live) is on. Guardian is the Play product Supporter Monthly.",
     "heading": "Would your family like to support the game?",
@@ -17,85 +55,566 @@
     "afford": "Can't afford it? Write to us and we'll give your family Supporter for free.",
     "noPrice": "See the price after you make your free parent account.",
     "list": [
-      { "id": "free", "name": "Free", "product": null, "per": null, "button": "Start free", "gives": ["Every safety control, for all your children", "Full learning reports for 1 child", "1 grown-up, plus a second for safety controls"] },
-      { "id": "guardian", "name": "Guardian", "product": "supporter_monthly", "per": "month", "button": "Choose Guardian", "gives": ["Every safety control, for all your children", "Full learning reports for up to 6 children", "1 grown-up, plus a second for safety controls", "A daily gem chest, more cloud saves and 180 days of history"] },
-      { "id": "family", "name": "Family", "product": "family_monthly", "per": "month", "recommended": true, "button": "Choose Family", "gives": ["Everything in Guardian", "Up to 3 grown-ups share everything", "Full learning reports for up to 6 children"] },
-      { "id": "lifetime", "name": "Lifetime", "product": "supporter_lifetime", "per": "once", "button": "Choose Lifetime", "gives": ["Everything in Family, for good", "1,000 gems once"] }
+      {
+        "id": "free",
+        "name": "Free",
+        "product": null,
+        "per": null,
+        "button": "Start free",
+        "gives": [
+          "Every safety control, for all your children",
+          "Full learning reports for 1 child",
+          "1 grown-up, plus a second for safety controls"
+        ]
+      },
+      {
+        "id": "guardian",
+        "name": "Guardian",
+        "product": "supporter_monthly",
+        "per": "month",
+        "button": "Choose Guardian",
+        "gives": [
+          "Every safety control, for all your children",
+          "Full learning reports for up to 6 children",
+          "1 grown-up, plus a second for safety controls",
+          "A daily gem chest, more cloud saves and 180 days of history"
+        ]
+      },
+      {
+        "id": "family",
+        "name": "Family",
+        "product": "family_monthly",
+        "per": "month",
+        "recommended": true,
+        "button": "Choose Family",
+        "gives": [
+          "Everything in Guardian",
+          "Up to 3 grown-ups share everything",
+          "Full learning reports for up to 6 children"
+        ]
+      },
+      {
+        "id": "lifetime",
+        "name": "Lifetime",
+        "product": "supporter_lifetime",
+        "per": "once",
+        "button": "Choose Lifetime",
+        "gives": [
+          "Everything in Family, for good",
+          "1,000 gems once"
+        ]
+      }
     ]
   },
   "groups": {
     "limits": [
-      { "id": "others", "name": "Playing with others" },
-      { "id": "gems", "name": "Gems and spending" },
-      { "id": "shows", "name": "What the game shows" },
-      { "id": "dungeons", "name": "Dungeons" }
+      {
+        "id": "others",
+        "name": "Playing with others"
+      },
+      {
+        "id": "gems",
+        "name": "Gems and spending"
+      },
+      {
+        "id": "shows",
+        "name": "What the game shows"
+      },
+      {
+        "id": "dungeons",
+        "name": "Dungeons"
+      }
     ]
   },
   "glance": {
     "about": "Your child at a glance (SPEC-098): one card on the portal's Home per connected game, the same card in the game's For grown-ups Home (no plan line) and SPEC-084's Example card on the parents page. One list of lines, drawn by www/glance.mjs. Counts the saved game already holds; nothing new about a child.",
-    "lines": ["math", "words", "quiz_right", "quiz_badges", "gems_week"],
+    "lines": [
+      "math",
+      "words",
+      "quiz_right",
+      "quiz_badges",
+      "gems_week"
+    ],
     "words": {
-      "title": "{tag} at a glance", "noTag": "Your game", "exampleTitle": "Your adventurer", "example": "Example",
-      "from": "From the game's last cloud save: ", "fromDevice": "From the game on this device: ",
-      "math": "Maths level", "words": "Words level", "level": "{use} of 100 (best {best})",
-      "quizRight": "{n} quiz questions right", "quizBadges": "{got} of {of} quiz badges", "gemsWeek": "{earned} / {spent} gems earned and spent this week",
-      "linkLearning": "See the full learning report", "linkGems": "See every gem",
-      "noSave": "This game's learning shows here once it saves to the cloud. Turn on cloud save in Account.", "openAccount": "Open Account",
+      "title": "{tag} at a glance",
+      "noTag": "Your game",
+      "exampleTitle": "Your adventurer",
+      "example": "Example",
+      "from": "From the game's last cloud save: ",
+      "fromDevice": "From the game on this device: ",
+      "math": "Maths level",
+      "words": "Words level",
+      "level": "{use} of 100 (best {best})",
+      "quizRight": "{n} quiz questions right",
+      "quizBadges": "{got} of {of} quiz badges",
+      "gemsWeek": "{earned} / {spent} gems earned and spent this week",
+      "linkLearning": "See the full learning report",
+      "linkGems": "See every gem",
+      "noSave": "This game's learning shows here once it saves to the cloud. Turn on cloud save in Account.",
+      "openAccount": "Open Account",
       "noQuiz": "No quiz questions yet. Quiz friends are found around the world.",
       "old": "Last saved {days} days ago. Open the game to bring this up to date.",
       "waiting": "Waiting for your Yes on that device",
-      "planLine": "Full learning reports are free for one child. Guardian or Family shows them for up to 6.", "seePlans": "See plans in Support"
+      "planLine": "Full learning reports are free for one child. Guardian or Family shows them for up to 6.",
+      "seePlans": "See plans in Support"
     },
-    "example": { "math": { "use": 34, "best": 36 }, "words": { "use": 28, "best": 28 }, "right": 212, "seen": 240, "badges": { "got": 3, "of": 5 }, "week": { "earned": 140, "spent": 60 } }
+    "example": {
+      "math": {
+        "use": 34,
+        "best": 36
+      },
+      "words": {
+        "use": 28,
+        "best": 28
+      },
+      "right": 212,
+      "seen": 240,
+      "badges": {
+        "got": 3,
+        "of": 5
+      },
+      "week": {
+        "earned": 140,
+        "spent": 60
+      }
+    }
   },
-  "home": ["together", "trading", "day_limit", "power_ups"],
+  "home": [
+    "together",
+    "trading",
+    "day_limit",
+    "power_ups"
+  ],
   "rows": [
-    { "id": "requests", "part": "home", "name": "Requests waiting", "line": "Ask a grown-up requests and big trades. Answer Yes or No.", "landing": "Answer your child's requests from your own phone" },
-    { "id": "today", "part": "home", "name": "Today", "line": "Gems earned and spent today.", "landing": "Today at a glance" },
-    { "id": "protected", "part": "home", "name": "Your account", "line": "Whether you are signed in, and how your account is protected." },
-
-    { "id": "gems", "part": "activity", "name": "Gems", "line": "Gems earned and spent for today, this week or this month.", "landing": "Gems earned and spent today, this week and this month" },
-    { "id": "gem_history", "part": "activity", "name": "Every gem", "line": "Every gem earned and spent in the last 90 days.", "landing": "Every gem for the last 90 days" },
-    { "id": "trades", "part": "activity", "name": "Trades", "line": "Trades and trading worlds.", "landing": "Every trade, and the worlds your child may trade with" },
-    { "id": "reports_sent", "part": "activity", "name": "Reports sent from this game", "line": "Reports your child sent from this game." },
-    { "id": "email_reports", "part": "activity", "name": "Email me a report", "line": "Off, daily, weekly or monthly. Only to your sign-in address.", "key": "email_reports", "landing": "Reports by email, when you ask for them" },
-    { "id": "purchases", "part": "activity", "name": "Purchases (real money)", "line": "Every real-money purchase, with a receipt and Ask for a refund.", "where": ["web"] },
-    { "id": "purchases_game", "part": "activity", "name": "Purchases and receipts", "line": "Opens on the website", "where": ["game"] },
-    { "id": "support_game", "part": "account", "name": "Support the game", "line": "Supporter packages for your family, bought by a grown-up in the Android app. Shown only when one is offered.", "where": ["game"] },
-    { "id": "email_requests", "part": "activity", "name": "Email me when a request is waiting", "line": "A short note when your child asks a grown-up.", "key": "email_requests" },
-
-    { "id": "together", "part": "limits", "group": "others", "name": "Playing together", "line": "Join a friend's world with a code. Off: your child plays on their own.", "key": "together", "safe": ["off", "on"], "landing": "Playing together" },
-    { "id": "trading", "part": "limits", "group": "others", "name": "Trading", "line": "Trade with friends at the trading posts.", "key": "trading_on", "safe": [false, true], "landing": "Trading" },
-    { "id": "big_trade", "part": "limits", "group": "others", "name": "Ask me for big trades", "line": "A big trade waits for your yes.", "key": "big_trade_on", "safe": [true, false], "landing": "Ask me for big trades" },
-    { "id": "big_trade_amount", "part": "limits", "group": "others", "name": "A big trade is", "line": "How many gems make a trade big.", "key": "big_trade_amount", "safe": [50, 100, 200, 500, 1000] },
-    { "id": "typed_names", "part": "limits", "group": "others", "name": "Typed hero names", "line": "Your child can ask for a typed name; you approve each one.", "key": "own_names", "safe": [false, true] },
-    { "id": "day_limit", "part": "limits", "group": "gems", "name": "Daily gem limit", "line": "Gems your child can spend in a day. Earning is never limited.", "key": "day_limit", "safe": "limit", "landing": "Daily and monthly gem limits" },
-    { "id": "month_limit", "part": "limits", "group": "gems", "name": "Monthly gem limit", "line": "Gems your child can spend in a month.", "key": "month_limit", "safe": "limit" },
-    { "id": "ask_all", "part": "limits", "group": "gems", "name": "Ask me for every purchase", "line": "Every purchase waits for your yes.", "key": "ask_all", "safe": [true, false], "landing": "Ask me for every purchase" },
-    { "id": "power_ups", "part": "limits", "group": "gems", "name": "Power-ups", "line": "The Alchemist's power-ups. Off: none can be bought or used.", "key": "power_ups", "safe": [false, true], "landing": "Power-ups" },
-    { "id": "sky_gems", "part": "limits", "group": "gems", "name": "Buy sky tickets with gems", "line": "Off: tickets are only earned.", "key": "sky_gems", "safe": [false, true] },
-    { "id": "money_budget", "part": "limits", "group": "gems", "name": "Monthly budget for real money", "line": "The most real money that can be spent in a calendar month. Real-money purchases stay off until you set one. Raising it asks you to sign in again.", "key": "money_budget" },
-    { "id": "money_fewer", "part": "limits", "group": "gems", "name": "Fewer requests within my budget", "line": "On: a purchase that keeps this month within the budget needs only the PIN. Off: every purchase needs the PIN and a new sign-in.", "key": "money_fewer" },
-    { "id": "dragons", "part": "limits", "group": "shows", "name": "Dragons", "line": "Friendly dragons. Stay high keeps them in the sky; Off removes them.", "key": "dragons", "safe": ["off", "high", "on"], "landing": "Dragons" },
-    { "id": "calm", "part": "limits", "group": "shows", "name": "Calm motion", "line": "No swaying, falling leaves or effects.", "key": "calm", "landing": "Calm motion" },
-    { "id": "neutral_avatars", "part": "limits", "group": "shows", "name": "Neutral avatars", "line": "Also show avatars with a neutral body.", "key": "neutral_avatars", "landing": "Neutral avatars" },
-    { "id": "sky_on", "part": "limits", "group": "shows", "name": "Sky travel", "line": "The airships and sky harbours.", "key": "sky_on", "safe": [false, true] },
-    { "id": "dungeon_max", "part": "limits", "group": "dungeons", "name": "How intense can dungeons be?", "line": "Gentle (about 6+), Bold (about 10+) or Daring (about 16+). Your child picks at or below it at every humstone.", "key": "dungeon_max", "safe": ["gentle", "bold", "daring"] },
-    { "id": "dungeons_on", "part": "limits", "group": "dungeons", "name": "Dungeons", "line": "The humstones and the Underhum. Off: no humstone opens. Team dungeons follow Playing together.", "key": "dungeons_on", "safe": [false, true], "landing": "Dungeons on or off, and how intense they can be" },
-    { "id": "leaderboard_on", "part": "limits", "group": "dungeons", "name": "Leaderboards", "line": "Off until you turn it on. On: your child's game-made user name and dungeon points show on the daily, weekly and monthly lists to all players. Nothing can be tapped. Off removes them at once.", "key": "leaderboard_on", "safe": [false, true] },
-
-    { "id": "levels", "part": "learning", "name": "Maths and Words levels", "line": "Keep the questions in one range, set a level, or start again.", "key": "learn", "landing": "Maths and Words levels, the level in use and the best" },
-    { "id": "quiz_report", "part": "learning", "name": "Quiz friends report", "line": "Questions seen and answered right, for maths and for words.", "landing": "The quiz friends report" },
-    { "id": "mirelo", "part": "learning", "name": "Teacher Mirelo", "line": "Mirelo's lessons (when they are switched on).", "where": ["game"] },
-
-    { "id": "signin", "part": "account", "name": "Sign-in and security", "line": "Who is signed in. Sign out." },
-    { "id": "cloud_save", "part": "account", "name": "Cloud save", "line": "Keep one game safe online.", "landing": "Your game's cloud save, and the devices you trust" },
-    { "id": "pin", "part": "account", "name": "Game PIN", "line": "The PIN that opens For grown-ups on each device." },
-    { "id": "pin_reset", "part": "account", "name": "Reset a game's grown-up PIN", "line": "Type the reset code shown on the game's Forgot the PIN? card to get an unlock code. Works for a game where you signed in before.", "where": ["web"] },
-    { "id": "history", "part": "account", "name": "Change history", "line": "Every change to a control, with Undo.", "landing": "Change history, with Undo" },
-    { "id": "share", "part": "account", "name": "Share the game", "line": "Tell another family about the game." },
-    { "id": "rate", "part": "account", "name": "Rate the game", "line": "On Google Play, in the Android app.", "where": ["game"] },
-    { "id": "game_details", "part": "account", "name": "Game details", "line": "The world and drawing status, for when you write to us.", "where": ["game"] },
-    { "id": "delete", "part": "account", "name": "Delete my data", "line": "Removes everything the game holds.", "landing": "Delete my data" }
-  ]
+    {
+      "id": "requests",
+      "part": "home",
+      "name": "Requests waiting",
+      "line": "Ask a grown-up requests and big trades. Answer Yes or No.",
+      "landing": "Answer your child's requests from your own phone"
+    },
+    {
+      "id": "today",
+      "part": "home",
+      "name": "Today",
+      "line": "Gems earned and spent today.",
+      "landing": "Today at a glance"
+    },
+    {
+      "id": "protected",
+      "part": "home",
+      "name": "Your account",
+      "line": "Whether you are signed in, and how your account is protected."
+    },
+    {
+      "id": "gems",
+      "part": "activity",
+      "name": "Gems",
+      "line": "Gems earned and spent for today, this week or this month.",
+      "landing": "Gems earned and spent today, this week and this month"
+    },
+    {
+      "id": "gem_history",
+      "part": "activity",
+      "name": "Every gem",
+      "line": "Every gem earned and spent in the last 90 days.",
+      "landing": "Every gem for the last 90 days"
+    },
+    {
+      "id": "trades",
+      "part": "activity",
+      "name": "Trades",
+      "line": "Trades and trading worlds.",
+      "landing": "Every trade, and the worlds your child may trade with"
+    },
+    {
+      "id": "reports_sent",
+      "part": "activity",
+      "name": "Reports sent from this game",
+      "line": "Reports your child sent from this game."
+    },
+    {
+      "id": "email_reports",
+      "part": "activity",
+      "name": "Email me a report",
+      "line": "Off, daily, weekly or monthly. Only to your sign-in address.",
+      "key": "email_reports",
+      "landing": "Reports by email, when you ask for them"
+    },
+    {
+      "id": "purchases",
+      "part": "activity",
+      "name": "Purchases (real money)",
+      "line": "Every real-money purchase, with a receipt and Ask for a refund.",
+      "where": [
+        "web"
+      ]
+    },
+    {
+      "id": "purchases_game",
+      "part": "activity",
+      "name": "Purchases and receipts",
+      "line": "Opens on the website",
+      "where": [
+        "game"
+      ]
+    },
+    {
+      "id": "support_game",
+      "part": "account",
+      "name": "Support the game",
+      "line": "Supporter packages for your family, bought by a grown-up in the Android app. Shown only when one is offered.",
+      "where": [
+        "game"
+      ]
+    },
+    {
+      "id": "email_requests",
+      "part": "activity",
+      "name": "Email me when a request is waiting",
+      "line": "A short note when your child asks a grown-up.",
+      "key": "email_requests"
+    },
+    {
+      "id": "together",
+      "part": "limits",
+      "group": "others",
+      "name": "Playing together",
+      "line": "Join a friend's world with a code. Off: your child plays on their own.",
+      "key": "together",
+      "safe": [
+        "off",
+        "on"
+      ],
+      "landing": "Playing together"
+    },
+    {
+      "id": "trading",
+      "part": "limits",
+      "group": "others",
+      "name": "Trading",
+      "line": "Trade with friends at the trading posts.",
+      "key": "trading_on",
+      "safe": [
+        false,
+        true
+      ],
+      "landing": "Trading"
+    },
+    {
+      "id": "big_trade",
+      "part": "limits",
+      "group": "others",
+      "name": "Ask me for big trades",
+      "line": "A big trade waits for your yes.",
+      "key": "big_trade_on",
+      "safe": [
+        true,
+        false
+      ],
+      "landing": "Ask me for big trades"
+    },
+    {
+      "id": "big_trade_amount",
+      "part": "limits",
+      "group": "others",
+      "name": "A big trade is",
+      "line": "How many gems make a trade big.",
+      "key": "big_trade_amount",
+      "safe": [
+        50,
+        100,
+        200,
+        500,
+        1000
+      ]
+    },
+    {
+      "id": "typed_names",
+      "part": "limits",
+      "group": "others",
+      "name": "Typed hero names",
+      "line": "Your child can ask for a typed name; you approve each one.",
+      "key": "own_names",
+      "safe": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "day_limit",
+      "part": "limits",
+      "group": "gems",
+      "name": "Daily gem limit",
+      "line": "Gems your child can spend in a day. Earning is never limited.",
+      "key": "day_limit",
+      "safe": "limit",
+      "landing": "Daily and monthly gem limits"
+    },
+    {
+      "id": "month_limit",
+      "part": "limits",
+      "group": "gems",
+      "name": "Monthly gem limit",
+      "line": "Gems your child can spend in a month.",
+      "key": "month_limit",
+      "safe": "limit"
+    },
+    {
+      "id": "ask_all",
+      "part": "limits",
+      "group": "gems",
+      "name": "Ask me for every purchase",
+      "line": "Every purchase waits for your yes.",
+      "key": "ask_all",
+      "safe": [
+        true,
+        false
+      ],
+      "landing": "Ask me for every purchase"
+    },
+    {
+      "id": "power_ups",
+      "part": "limits",
+      "group": "gems",
+      "name": "Power-ups",
+      "line": "The Alchemist's power-ups. Off: none can be bought or used.",
+      "key": "power_ups",
+      "safe": [
+        false,
+        true
+      ],
+      "landing": "Power-ups"
+    },
+    {
+      "id": "sky_gems",
+      "part": "limits",
+      "group": "gems",
+      "name": "Buy sky tickets with gems",
+      "line": "Off: tickets are only earned.",
+      "key": "sky_gems",
+      "safe": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "money_budget",
+      "part": "limits",
+      "group": "gems",
+      "name": "Monthly budget for real money",
+      "line": "The most real money that can be spent in a calendar month. Real-money purchases stay off until you set one. Raising it asks you to sign in again.",
+      "key": "money_budget"
+    },
+    {
+      "id": "money_fewer",
+      "part": "limits",
+      "group": "gems",
+      "name": "Fewer requests within my budget",
+      "line": "On: a purchase that keeps this month within the budget needs only the PIN. Off: every purchase needs the PIN and a new sign-in.",
+      "key": "money_fewer"
+    },
+    {
+      "id": "dragons",
+      "part": "limits",
+      "group": "shows",
+      "name": "Dragons",
+      "line": "Friendly dragons. Stay high keeps them in the sky; Off removes them.",
+      "key": "dragons",
+      "safe": [
+        "off",
+        "high",
+        "on"
+      ],
+      "landing": "Dragons"
+    },
+    {
+      "id": "calm",
+      "part": "limits",
+      "group": "shows",
+      "name": "Calm motion",
+      "line": "No swaying, falling leaves or effects.",
+      "key": "calm",
+      "landing": "Calm motion"
+    },
+    {
+      "id": "neutral_avatars",
+      "part": "limits",
+      "group": "shows",
+      "name": "Neutral avatars",
+      "line": "Also show avatars with a neutral body.",
+      "key": "neutral_avatars",
+      "landing": "Neutral avatars"
+    },
+    {
+      "id": "sky_on",
+      "part": "limits",
+      "group": "shows",
+      "name": "Sky travel",
+      "line": "The airships and sky harbours.",
+      "key": "sky_on",
+      "safe": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "dungeon_max",
+      "part": "limits",
+      "group": "dungeons",
+      "name": "How intense can dungeons be?",
+      "line": "Gentle (about 6+), Bold (about 10+) or Daring (about 16+). Your child picks at or below it at every humstone.",
+      "key": "dungeon_max",
+      "safe": [
+        "gentle",
+        "bold",
+        "daring"
+      ]
+    },
+    {
+      "id": "dungeons_on",
+      "part": "limits",
+      "group": "dungeons",
+      "name": "Dungeons",
+      "line": "The humstones and the Underhum. Off: no humstone opens. Team dungeons follow Playing together.",
+      "key": "dungeons_on",
+      "safe": [
+        false,
+        true
+      ],
+      "landing": "Dungeons on or off, and how intense they can be"
+    },
+    {
+      "id": "leaderboard_on",
+      "part": "limits",
+      "group": "dungeons",
+      "name": "Leaderboards",
+      "line": "Off until you turn it on. On: your child's game-made user name and dungeon points show on the daily, weekly and monthly lists to all players. Nothing can be tapped. Off removes them at once.",
+      "key": "leaderboard_on",
+      "safe": [
+        false,
+        true
+      ]
+    },
+    {
+      "id": "levels",
+      "part": "learning",
+      "name": "Maths and Words levels",
+      "line": "Keep the questions in one range, set a level, or start again.",
+      "key": "learn",
+      "landing": "Maths and Words levels, the level in use and the best"
+    },
+    {
+      "id": "quiz_report",
+      "part": "learning",
+      "name": "Quiz friends report",
+      "line": "Questions seen and answered right, for maths and for words.",
+      "landing": "The quiz friends report"
+    },
+    {
+      "id": "mirelo",
+      "part": "learning",
+      "name": "Teacher Mirelo",
+      "line": "Mirelo's lessons (when they are switched on).",
+      "where": [
+        "game"
+      ]
+    },
+    {
+      "id": "signin",
+      "part": "account",
+      "name": "Sign-in and security",
+      "line": "Who is signed in. Sign out."
+    },
+    {
+      "id": "cloud_save",
+      "part": "account",
+      "name": "Cloud save",
+      "line": "Keep one game safe online.",
+      "landing": "Your game's cloud save, and the devices you trust"
+    },
+    {
+      "id": "pin",
+      "part": "account",
+      "name": "Game PIN",
+      "line": "The PIN that opens For grown-ups on each device."
+    },
+    {
+      "id": "pin_reset",
+      "part": "account",
+      "name": "Reset a game's grown-up PIN",
+      "line": "Type the reset code shown on the game's Forgot the PIN? card to get an unlock code. Works for a game where you signed in before.",
+      "where": [
+        "web"
+      ]
+    },
+    {
+      "id": "history",
+      "part": "account",
+      "name": "Change history",
+      "line": "Every change to a control, with Undo.",
+      "landing": "Change history, with Undo"
+    },
+    {
+      "id": "share",
+      "part": "account",
+      "name": "Share the game",
+      "line": "Tell another family about the game."
+    },
+    {
+      "id": "rate",
+      "part": "account",
+      "name": "Rate the game",
+      "line": "On Google Play, in the Android app.",
+      "where": [
+        "game"
+      ]
+    },
+    {
+      "id": "game_details",
+      "part": "account",
+      "name": "Game details",
+      "line": "The world and drawing status, for when you write to us.",
+      "where": [
+        "game"
+      ]
+    },
+    {
+      "id": "delete",
+      "part": "account",
+      "name": "Delete my data",
+      "line": "Removes everything the game holds.",
+      "landing": "Delete my data"
+    }
+  ],
+  "tour": {
+    "title": "Your parent portal",
+    "stops": [
+      {
+        "part": "home",
+        "line": "Home: your children's requests and today at a glance. Say yes or no to a request here."
+      },
+      {
+        "part": "activity",
+        "line": "Activity: what happened in the game, gem history, purchases and receipts."
+      },
+      {
+        "part": "limits",
+        "line": "Limits and safety. Review these first: your grown-up PIN, play time, playing with others and spending. All of them are free."
+      },
+      {
+        "part": "learning",
+        "line": "Learning: Maths and Words levels, quizzes and badges."
+      },
+      {
+        "part": "account",
+        "line": "Account: sign-in, your devices, your children and Take the tour again."
+      },
+      {
+        "part": "support",
+        "line": "Support: your family's plan, how to cancel, and what to do if you can't afford it."
+      }
+    ],
+    "last": "That's the tour. For more, see How to play and the help centre."
+  }
 }
