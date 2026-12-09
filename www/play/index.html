@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.213 (3D)</title>
+<title>Adventurers of Drenerics v0.6.214 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -562,6 +562,9 @@
   @media (max-height:720px){.hpre svg{width:84px;height:84px}}
   /* 3D heroes (0.6.161, SPEC-078): the turning hero beside the choices (above them on a narrow phone), faces, hair colours, skins */
   #heroPanel .box.wide{width:min(780px,100%)}
+  /* 0.6.214: the start wizard's Make your hero step is as wide as Change my hero (it was 420 px, so the choices beside the
+     picture were squeezed into a narrow strip with their own scroll bars); the wizard never scrolls sideways */
+  #wiz.maker .box{max-width:780px}#wizBody{overflow-x:hidden}#wizErr:empty{min-height:0;margin:0}
   /* 0.6.162: Cancel and Save in Change my hero / Change my name: warm pill buttons, kept in view at the bottom while the choices scroll */
   #heroPanel .nav{display:flex;gap:10px;position:sticky;bottom:-16px;margin:14px -16px -16px;padding:10px 16px 14px;background:var(--wp);border-top:2px solid var(--wb)}
   #heroPanel .nav button{flex:1;min-height:52px;border:0;border-radius:999px;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd);font-size:17px;font-weight:800;cursor:pointer;font-family:inherit}
@@ -7509,6 +7512,8 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.214', title: 'Make your hero fits the screen', items: [
+    'Make your hero, at the start of a new game, uses the whole width of a computer or tablet screen again: the choices beside your hero are no longer squeezed into a narrow strip.'] },
   { v: '0.6.213', title: 'A simpler parents page', items: [
     'Grown-ups: dreneric.com/parents now offers one thing, Make a free parent account. To sign in, tap Sign in at the top.',
     'Grown-ups: when you make a parent account, setting up your second step is now the last step, just before You are all set.'] },
@@ -17743,7 +17748,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.213';
+const VERSION = '0.6.214';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25970,6 +25975,7 @@ function opts(key, list, cur) {
 function wizRender() {
   wizErr.textContent = '';
   wizBack.style.visibility = wiz.step > 0 ? 'visible' : 'hidden';
+  wizEl.classList.toggle('maker', wiz.step === 0);   // 0.6.214: the hero maker gets the wide box
   let html = '', ok = true;
   if (wiz.step === 0) {
     // Make your hero: the picture follows every tap; Next once an avatar is picked

@@ -7206,3 +7206,28 @@ test('SPEC-100 F: a grown-up\'s connect request shows only in For grown-ups, aft
     assert.deepEqual(r.calls, ['connect_waiting', 'connect_answer:true']);
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }));
+
+
+// 0.6.214 (Nick's report of 9 Dec 2026): the start wizard's Make your hero step was 420 px wide on a computer or tablet, so the
+// choices beside the picture were squeezed into a strip about 120 px wide with their own scroll bars. Now the box is wide on
+// that step, the choices get room, and nothing scrolls sideways (laptop at 150%, tablet, tall phone, phone on its side).
+for (const [nm, dev] of [['laptop', { viewport: { width: 1266, height: 584 }, deviceScaleFactor: 1.5 }], ['tablet', { viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }], ['phone', { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }], ['phone on its side', { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }]])
+  test('0.6.214: Make your hero has room for its choices and never scrolls sideways (' + nm + ')', { skip, timeout: 120000 }, () =>
+    withGame(async (page, errors) => {
+      await page.waitForFunction(() => window.gameTest && !document.getElementById('wiz').classList.contains('hide'), null, { timeout: 60000 });
+      const r = await page.evaluate(() => {
+        const b = document.getElementById('wizBody'), o = b.querySelector('.hopts'), box = document.querySelector('#wiz .box');
+        const pills = [...b.querySelectorAll('.hpill')].map(p => p.scrollWidth <= p.clientWidth + 1);
+        return { maker: document.getElementById('wiz').classList.contains('maker'), side: b.scrollWidth - b.clientWidth, opts: o.clientWidth, box: box.clientWidth, view: innerWidth, pillsFit: pills.every(Boolean), err: document.getElementById('wizErr').offsetHeight };
+      });
+      assert.ok(r.maker, 'the hero step has the wide box');
+      assert.ok(r.side <= 0, 'no sideways scrolling: ' + r.side);
+      assert.ok(r.pillsFit, 'every choice button shows its whole word');
+      assert.ok(r.opts >= Math.min(300, r.view - 90), 'the choices have room: ' + r.opts + ' px');
+      assert.ok(r.box <= r.view, 'the box fits the screen');
+      assert.equal(r.err, 0, 'no empty line above Next');
+      // the next step (Your name) goes back to the narrow box
+      await page.evaluate(() => document.getElementById('wizNext').click());
+      assert.equal(await page.evaluate(() => document.getElementById('wiz').classList.contains('maker')), false, 'Your name uses the narrow box');
+      assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+    }, { device: dev, saves: [], choice: 'new', init: () => { try { localStorage.setItem('kidsgame.together', 'off'); } catch (e) {} } }));

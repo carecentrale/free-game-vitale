@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.214: Make your hero fits the screen again
+- **Why**: Nick, 9 Dec 2026: a screenshot of Make your hero with "this has completely broken...": the choices (Your people, Kind of hero) squeezed into a narrow strip with their own scroll bars, buttons cut off, and an empty gap above Next.
+- **Cause**: the start wizard's box is 420 px wide (`#wiz .box`), but since the 3D hero maker (0.6.161) its first step puts a 232 px picture beside the choices on any screen 640 px or wider. That left the choices about 120 px. Change my hero was not affected: its box is already 780 px (`#heroPanel .box.wide`). Nothing in tonight's releases changed it; it shows on every computer and tablet when a new game is started.
+- **Fix** (`build/prototype-3d-v7.html`): the wizard gets the class `maker` on the hero step, and `#wiz.maker .box` is 780 px wide, like Change my hero; the wizard's body never scrolls sideways; the empty error line under the choices takes no room (the gap above Next). Your name and Your world keep the narrow box. Phones are unchanged (the picture sits above the choices there).
+- **Records**: none new. **Tests**: browser test "0.6.214" on a laptop at 150%, a tablet, a tall phone and a phone on its side (the wide box, no sideways scrolling, every choice shows its whole word, the choices at least 300 px, no empty line above Next, Your name back to the narrow box).
+- **Checked**: syntax, the fast tests, the new browser test and the hero maker tests (0.6.125, SPEC-078), screenshots in a test browser at those four sizes. **Not checked**: Nick has not opened it on his own screen yet.
+
 ## 0.6.213: The parents page is for sign-ups; the second step is the last sign-up step
 - **Why**: Nick, 9 Dec 2026: "this lander should be for sign ups of parents. Remove the option to signin have this only when clicking sign in. it's making it confusing" and "Having the authenticator should be the end of the signup flow. We need to make it similar to sign up"; then "Can you take care of all this. fix it" (taken as Build both now).
 - **Parents page** (`www/admin.html`, `www/parents.mjs`): the card shows only Make a free parent account. The top bar's Sign in (and an address ending in #signin) opens the sign-in part: Continue with Google, or the email and its 6-digit code, with "New here? Make a free parent account" to go back.
