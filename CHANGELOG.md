@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.215: Two-step sign-in is optional
+- **Why**: Nick, 9 Dec 2026: "the 2nd step authenticator should be at the end after the package choices it should not be 'forced' on sign up"; then "Fully optional" on the card.
+- **What** (`www/parents.mjs`): a grown-up who has not turned on a second step goes straight into the portal (`step2Gate`). The sign-up steps no longer include Keep your account safe: 1, (2 Plan), (4 Pay), 5, 6, 7; a profile left at step 3 goes to 7. Account, Sign-in and security has "Turn on two-step sign-in" (the same app or emailed-code set-up, with Cancel). Once it is on, each new device asks for it, and less safe changes ask again, as before.
+- **Database**: migration 0052 (written; applied only after Nick's yes): `step2_ok()` is true for a grown-up with no second step, so Reset a game's grown-up PIN works for them.
+- **Built differently**: SPEC-068 asked every grown-up account for a second step on the website; Nick made it optional.
+- **Website**: the parents page card and the help article "The parent portal" say it is optional.
+- **Records**: none new.
+- **Tests**: `signin-security`, `signup-steps`, `connect-children` (in Chrome). **Checked**: syntax, the fast tests, the sign-up browser tests. **Not checked**: Nick has not signed up or turned it on from Account.
+
 ## 0.6.214: Make your hero fits the screen again
 - **Why**: Nick, 9 Dec 2026: a screenshot of Make your hero with "this has completely broken...": the choices (Your people, Kind of hero) squeezed into a narrow strip with their own scroll bars, buttons cut off, and an empty gap above Next.
 - **Cause**: the start wizard's box is 420 px wide (`#wiz .box`), but since the 3D hero maker (0.6.161) its first step puts a 232 px picture beside the choices on any screen 640 px or wider. That left the choices about 120 px. Change my hero was not affected: its box is already 780 px (`#heroPanel .box.wide`). Nothing in tonight's releases changed it; it shows on every computer and tablet when a new game is started.

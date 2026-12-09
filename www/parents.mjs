@@ -1036,7 +1036,7 @@ function funnelRec(what, step, plan) {
   try { sb.from('game_events').insert({ kind: 'signup_step', version: 'web', detail: `${what} ${step} ${plan || funnelPlan} ${funnelWay} ${portalDevice()}` }).then(() => {}, () => {}); } catch (e) {}
 }
 const funnelOffers = () => PORTAL_CFG.buyLive === 1;
-const funnelSteps = plan => [1, ...(funnelOffers() ? [2] : []), ...(funnelOffers() && plan && plan !== 'free' ? [4] : []), 5, 6, 3, 7];   // 0.6.213: the second step last
+const funnelSteps = plan => [1, ...(funnelOffers() ? [2] : []), ...(funnelOffers() && plan && plan !== 'free' ? [4] : []), 5, 6, 7];   // 0.6.215: no second step in the sign-up (Account)
 function funnelBar(step, plan) {
   const list = funnelSteps(plan), i = list.indexOf(step) + 1;
   const bar = $('funnelBar');
@@ -1135,11 +1135,7 @@ async function funnelHold(session, prof) {
   }
   if (step === 5) { await kidsStep(plan); return true; }   // part F
   if (step === 6) { await spendStep(plan); return true; }   // part G
-  if (step === 3) {
-    funnelBar(3, plan);
-    if (!(await step2Gate(session))) { funnelRec('shown', 3, plan); return true; }
-    funnelRec('done', 3, plan); step = 7; await funnelGo(7);
-  }
+  if (step === 3) { step = 7; await funnelGo(7); }   // 0.6.215: the second step is no longer a sign-up step (optional, in Account)
   if (step === 7) { await funnelDoneStep(prof, plan); return true; }
   return false;
 }
@@ -1369,7 +1365,7 @@ document.addEventListener('click', async e => {
   if (a === 'pay-later') { funnelRec('done', 4); await funnelGo(5); return load(); }
   if (a === 'kids-next' || a === 'kids-later') { funnelRec(a === 'kids-later' ? 'later' : 'done', 5); await funnelGo(6); return load(); }
   if (a === 'spend-back') { await funnelGo(5); return load(); }
-  if (a === 'spend-next') { if (await spendSave()) { funnelRec('done', 6); await funnelGo(3); return load(); } return; }
+  if (a === 'spend-next') { if (await spendSave()) { funnelRec('done', 6); await funnelGo(7); return load(); } return; }
   if (a === 'finish' || a === 'tour') { funnelRec('done', 7); await funnelGo(8); show('dash'); await load(); if (a === 'tour') tourStart('signup'); return; }
 });
 // The parents page's own buttons ?signup=<plan> (the Plans block) open step 1 with that plan picked
@@ -2886,6 +2882,9 @@ async function step2Gate(session) {
   const sid = (() => { try { return JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).session_id; } catch (e) { return ''; } })();
   try { if (sessionStorage.getItem('drenerics.step1') !== sid) { sessionStorage.setItem('drenerics.step1', sid); const how = st.step1_email ? 'step 1 email' : 'step 1 google'; sb.rpc('signin_note', { p_outcome: how, p_device: signinDevice() }); signRec(how); } } catch (e) {}
   if (st.done) return true;
+  // 0.6.215 (Nick, 9 Dec 2026: "Fully optional"): a grown-up who has not turned on a second step goes straight in; it is
+  // turned on (or not) in Account, Sign-in and security. Once on, it is asked on each new device as before.
+  if (!st.method) { s2Status.done = true; return true; }
   if (st.method) { const { data: ok } = await sb.rpc('device_check', { p_mark: deviceMark(), p_device: signinDevice() }); if (ok) { signRec('signed in'); s2Status.done = true; return true; } }
   s2 = { status: st, mode: !st.method ? 'choose' : st.method === 'app' ? 'app' : 'email', trust: true, msg: '', who: session.user.email || '', uid: session.user.id };
   show('step2'); drawStep2();
@@ -2937,8 +2936,8 @@ function drawStep2() {
       `<pre id="s2codes" style="font-size:18px;line-height:1.6;background:#fff;padding:10px;border-radius:8px;user-select:all">${(s2.codes || []).map(esc).join('\n')}</pre>` +
       `<div class="row">${s2Btn('print', 'Print', true)}${s2Btn('copy', 'Copy', true)}${s2Btn('codes-done', 'I saved them')}</div>`;
   }
-  if (s2.mode !== 'again' && s2.mode !== 'codes') h += `<div style="margin-top:12px">${s2Btn('signout', 'Sign out', true)}</div>`;
-  else if (s2.mode === 'again') h += `<div style="margin-top:12px">${s2Btn('cancel', 'Cancel', true)}</div>`;
+  if (s2.mode !== 'codes' && (s2.mode === 'again' || s2.resolve)) h += `<div style="margin-top:12px">${s2Btn('cancel', 'Cancel', true)}</div>`;   // 0.6.215: from Account
+  else if (s2.mode !== 'codes') h += `<div style="margin-top:12px">${s2Btn('signout', 'Sign out', true)}</div>`;
   $('step2Body').innerHTML = h + `<div id="s2msg" class="muted" style="margin-top:8px">${esc(s2.msg || '')}</div>`;
 }
 const SUPPORT_EMAIL_WEB = 'support@send.dreneric.com';
@@ -3011,7 +3010,7 @@ document.addEventListener('click', async e => {
   s2 && (s2.msg = '');
   if (a === 'retry') return load();
   if (a === 'signout') { await s2DropSetup(); s2 = null; await sb.auth.signOut(); return show('signin'); }
-  if (a === 'cancel') { const r = s2.resolve; s2 = null; $('step2').classList.add('hide'); $('dash').classList.remove('hide'); return r && r(false); }
+  if (a === 'cancel') { await s2DropSetup(); const r = s2.resolve; s2 = null; $('step2').classList.add('hide'); $('dash').classList.remove('hide'); return r && r(false); }
   if (a === 'setup-app' || a === 'new-key') return s2SetupApp();
   if (a === 'setup-email') { await s2DropSetup(); s2.mode = 'setup-email'; s2.sent = false; return drawStep2(); }
   if (a === 'backup') { s2.prev = s2.mode; s2.mode = 'backup'; return drawStep2(); }
@@ -3079,7 +3078,7 @@ async function renderSecurity() {
   signinRows = ev || []; if (!signinShown) signinShown = PORTAL_CFG.lines;
   const now = Date.now();
   el.innerHTML = `<div class="muted">${esc(portalProtectionWords(st))}${st && st.method ? ` Backup codes left: ${st.backup_left}.` : ''}</div>` +
-    `<div class="row" style="margin:8px 0">${st && st.method ? '<button class="secondary" data-sec="codes">Make new backup codes</button><button class="secondary" data-sec="restep">Change the second step</button>' : ''}</div>` +
+    `<div class="row" style="margin:8px 0">${st && st.method ? '<button class="secondary" data-sec="codes">Make new backup codes</button><button class="secondary" data-sec="restep">Change the second step</button>' : '<button data-sec="turnon">Turn on two-step sign-in</button> <span class="muted">Optional: an authenticator app or a second emailed code, asked on each new device.</span>'}</div>` +
     '<b>Devices signed in</b>' + ((devs || []).length ? '<table><tr><th>Device</th><th>Last use</th><th>Trusted</th><th></th></tr>' + devs.map(d => `<tr><td>${esc(d.kind)}</td><td>${new Date(d.last_at).toLocaleString()}</td><td>${d.trusted_until && Date.parse(d.trusted_until) > now ? 'until ' + new Date(d.trusted_until).toLocaleDateString() : 'No'}</td>` +
       `<td>${d.session_id ? `<button class="secondary" data-sec="out:${d.id}">Sign out</button>` : ''}${d.trusted_until && Date.parse(d.trusted_until) > now ? ` <button class="secondary" data-sec="forget:${d.id}">Forget this device</button>` : ''}</td></tr>`).join('') + '</table>' : '<div class="muted">None yet.</div>') +
     '<div class="row" style="margin:8px 0"><button class="secondary" data-sec="everywhere">Sign out everywhere</button><button class="secondary" data-sec="forgetall">Forget all devices</button></div>' +
@@ -3090,6 +3089,11 @@ document.addEventListener('click', async e => {
   const t = e.target.closest && e.target.closest('[data-sec]'); if (!t) return;
   const [a, id] = t.dataset.sec.split(':');
   if (a === 'more') { signinShown += 20; return renderSecurity(); }
+  if (a === 'turnon') {   // 0.6.215: the optional second step, turned on from Account
+    const { data: { session } } = await sb.auth.getSession(); if (!session) return;
+    s2 = { status: { ...(s2Status || {}), method: null }, mode: 'choose', trust: true, msg: '', who: '', uid: session.user.id, resolve: () => renderSecurity() };
+    $('dash').classList.add('hide'); $('step2').classList.remove('hide'); return drawStep2();
+  }
   if (a === 'forget') { await sb.rpc('device_forget', { p_id: Number(id) }); signRec('device forgotten'); return renderSecurity(); }
   if (a === 'forgetall') { await sb.rpc('device_forget', { p_id: null }); signRec('device forgotten'); return renderSecurity(); }
   if (a === 'out') { await sb.rpc('device_sign_out', { p_id: Number(id) }); return renderSecurity(); }

@@ -247,3 +247,13 @@ test('0.6.212: the first-step code is emailed by parent-signin (one a minute, 5 
   assert.ok(fn.indexOf('step1Allowed(times, now)') < fn.indexOf('generateLink('), 'the limit is checked before a new code replaces the last one');
   for (const f of ['www/parents.mjs', 'www/delete-my-data.html']) assert.ok(!read(f).includes('signInWithOtp'), f);
 });
+
+test('0.6.215: two-step sign-in is optional (Nick, 9 Dec 2026: "Fully optional"): turned on in Account; migration 0052', () => {
+  const p = read('www/parents.mjs');
+  assert.match(p, /if \(st\.done\) return true;\n[^\n]*\n[^\n]*\n  if \(!st\.method\) \{ s2Status\.done = true; return true; \}/);
+  assert.match(p, /<button data-sec="turnon">Turn on two-step sign-in<\/button>/);
+  assert.match(p, /if \(a === 'turnon'\) \{/);
+  assert.match(p, /if \(a === 'cancel'\) \{ await s2DropSetup\(\);/);
+  const m = read('docs/migrations/0052_step2_optional.sql');
+  assert.match(m, /or \(auth\.uid\(\) is not null and not exists \(select 1 from public\.parent_step2 where user_id = auth\.uid\(\)\)\)/);
+});
