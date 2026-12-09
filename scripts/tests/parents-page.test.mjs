@@ -47,7 +47,7 @@ test('done when 2: the Example card says Example and has fixed numbers, the same
 });
 
 test('done when 3: Make a free parent account opens the sign-up steps; Google and the emailed code still sign in', () => {
-  assert.match(landing, /<button id="makeAccount" data-ltap="make_account">Make a free parent account<\/button>/);
+  assert.match(landing, /<button id="makeAccount" data-ltap="make_account">Sign up<\/button>/);
   // since 0.6.203 (SPEC-100) it opens step 1 of the sign-up steps
   assert.match(code, /getElementById\('makeAccount'\)\.addEventListener\('click', \(\) => \{\n[^\n]*\n  landingRec\('signin', 'make_account'\);\n  funnelOpen\('make_account'\);/);
   assert.match(landing, /<button id="googleIn" class="secondary gbtn">Continue with Google<\/button>/);

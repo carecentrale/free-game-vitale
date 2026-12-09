@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.216: One short Sign up button on the parents page
+- **Why**: Nick, 9 Dec 2026, with a picture of the sign-up card: "repetetive text just \"Start or Signup\" for the CTA".
+- **Fix**: the card's heading stays "Make a free parent account"; its button now says "Sign up" (`www/admin.html`, `build/admin.html`). The guide says Sign up.
+- **Database**: none. **Records**: none new (the tap is still `make_account`).
+- **Tests**: `parents-page.test.mjs` checks the new label.
+- **Checked**: the fast tests. **Not checked**: Nick has not looked at the page.
+
 ## 0.6.215: Two-step sign-in is optional
 - **Why**: Nick, 9 Dec 2026: "the 2nd step authenticator should be at the end after the package choices it should not be 'forced' on sign up"; then "Fully optional" on the card.
 - **What** (`www/parents.mjs`): a grown-up who has not turned on a second step goes straight into the portal (`step2Gate`). The sign-up steps no longer include Keep your account safe: 1, (2 Plan), (4 Pay), 5, 6, 7; a profile left at step 3 goes to 7. Account, Sign-in and security has "Turn on two-step sign-in" (the same app or emailed-code set-up, with Cancel). Once it is on, each new device asks for it, and less safe changes ask again, as before.
