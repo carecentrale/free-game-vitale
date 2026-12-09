@@ -13,7 +13,14 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 |---|---|---|---|
 | `session_start` | The game opens | Game version | "Gameplay records" (named since 0.6.87) |
 | `world_loaded` | A world is ready to play | How it was opened (new, saved, shared) and the world's seed number | "Gameplay records" (named since 0.6.87) |
-| `world_joined` | A shared world is opened again from a saved game | "resume" | "Gameplay records" (named since 0.6.87) |
+| `world_joined` | A shared world is opened again from a saved game, or (SPEC-113) visited by its code from the Worlds tab | "resume", or "code" | "Gameplay records" (named since 0.6.87) |
+| `world_shared` | The owner of a world chooses who can join (SPEC-113): in the start wizard's card or the My World tab | `just-me`, `private` or `open` | "Gameplay records" |
+| `world_unlisted` | A grown-up taps Take off the list or Close it now for their child's world in For grown-ups (SPEC-113) | `grownup` | "Gameplay records" |
+| `world_list_join` | The child joins an Open world from the Worlds tab or the start list (SPEC-113) | The world code | "Gameplay records" |
+| `world_dreneric_join` | The child joins the Dreneric world (SPEC-113) | The world code | "Gameplay records" |
+| `world_full` | A join is refused because the world is full (SPEC-113) | The world code, or `list` | "Gameplay records" |
+| `world_sent_home` | The world's owner sends a visitor home (SPEC-113) | `5m` or `24h` (never who) | "Gameplay records" |
+| `share_prompt_shown` | The once-only "Want friends to visit?" card shows after the owner's minutes of play in a Just me world (SPEC-113) | The world code | "Gameplay records" |
 | `game_started` | The start questions are finished | Start mode chosen | "Gameplay records" |
 | `hero_made` | The start questions are finished (0.6.125) | The hero picked: people, kind of hero, avatar number, face, hair colour and skin numbers, like `elf ranger avatar 5 face 2 hair 3 skin 4` (game words and numbers only, never the name; face, hair colour and skin since 0.6.161, SPEC-078). Since 0.6.126 (SPEC-060) the boy/girl/neither word is no longer recorded | "Gameplay records" |
 | `hero_changed` | The hero's picture or name is changed in Settings (0.6.125) | `picture` with the same game words and numbers, `converted` with the 3D look given once to a hero saved before 0.6.161 (people, kind of hero, face, hair colour, skin), or `name rolled` / `name pieces` (never the name itself) | "Gameplay records" |
@@ -167,6 +174,14 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 | `world_create` | A new shared world is made | World code, the world's blocks | "Shared world" |
 | `world_save` | A shared world's changes are saved | World code, the world's blocks, a save stamp; since 0.6.117 (SPEC-050 part H) also each castle's restoration steps and the gems and blocks given so far (counts only, no player) | "Shared world" |
 | `world_get` | A shared world is opened by its code | World code (read only) | "Shared world" |
+| `world_new_mine` | Right after a new world is made (SPEC-113, migration 0053): gives it its name (WorldGame-NNN) and this game as its owner, starting as Just me | This game's id and secret, the world code | "Open worlds and the Worlds tab (since 0.6.218)" |
+| `world_info` | In a shared world, and when My World opens (SPEC-113) | This game's id and secret, the world code. The answer: the world's name, choice, limit, players inside and the grown-up's switches | "Open worlds and the Worlds tab (since 0.6.218)" |
+| `world_share_set` | The owner chooses Just me, Private or Open world (SPEC-113) | This game's id and secret, the world code, the choice | "Open worlds and the Worlds tab (since 0.6.218)" |
+| `world_seat` | Every 30 seconds in a shared world, and before joining one (SPEC-113): takes or keeps this child's place; the server checks the limits, Send home and the grown-up's switches | This game's id and secret, the world code, this visit code | "Open worlds and the Worlds tab (since 0.6.218)" |
+| `world_leave` | Leaving a world to visit another or to go home (SPEC-113) | This game's id and secret, the world code | "Open worlds and the Worlds tab (since 0.6.218)" |
+| `world_list` | While the Worlds tab or the start list is open, every 30 seconds (SPEC-113) | This game's id and secret (none in the start wizard). The answer holds only world names, the owners' game-made hero names, counts and limits: never a world code | "Open worlds and the Worlds tab (since 0.6.218)" |
+| `world_list_join` | Join on a listed world (SPEC-113): the world code comes back only after a place is given | This game's id and secret, the listed world's number, this visit code | "Open worlds and the Worlds tab (since 0.6.218)" |
+| `world_send_home` | The world's owner sends a visitor home (SPEC-113) | This game's id and secret, the world code, the visitor's visit code, 5 minutes or 24 hours | "Open worlds and the Worlds tab (since 0.6.218)" |
 | `report_add` | A child sends a report (0.6.91, SPEC-038). Kept up to the owner's period (12 months to start), then deleted automatically; only the owner's account reads it | Kind, category; for an AI line its number; for a build the world code, place, direction looked and blocks changed nearby; for a player their visit code; this visit code; the time. Nothing typed, no name, no picture | "Reports (since 0.6.91)" |
 | `report_delete_mine` | Delete my data on a device (0.6.92, SPEC-010): deletes the reports that device sent | The keys the server gave that device for its reports. Nothing else | "Reports (since 0.6.91)" |
 | `reports_purge` | Called by `report_add` and the owner's page: deletes reports older than the keep period. Sends nothing about the player | None | "Reports (since 0.6.91)" |
@@ -279,6 +294,7 @@ Sent over the shared world's live connection to the other devices in that world 
 | `snapreq` | Asking for a `snap` | "Shared world: game things (since 0.6.81)" |
 | `eat` | A dragon comes down: to eat a tree, to rest, or to catch a fish (0.6.95: a place and a time in the game, what for, how long) | "Shared world: game things (since 0.6.81)" |
 | `pos` | Only while this hero moves (EPIC-12, SPEC-113 question 1): at most twice a second, the moving part of the presence below (`x`, `y`, `z`, `yaw`, `f`, `air`, `ct`, `mv`, `mk`) and the counter `n`, so the whole presence need not be sent so often. The same fields as the presence, nothing new | "Your character in a shared world" |
+| `gates` | The owner made the world Just me, or sent a visitor home (SPEC-113). No field, or `code`: that visitor's visit code. Not trusted by itself: the device asks the server (`world_seat`) | "Open worlds and the Worlds tab (since 0.6.218)" |
 
 Sent by the owner's admin page only, never by a game (0.6.91, SPEC-038). A game that receives one asks the server before doing anything:
 | Record | When | Fields | Privacy page row |

@@ -166,7 +166,14 @@ function inPeriod(period, now) {
   const days = new Set(reportDays(period, now));
   return e => days.has(tday(e[0]));
 }
-export function reportParts(save, waiting, period, now = Date.now()) {
+// SPEC-113 (the PM's question 6, Nick's yes): one line for each world the child made Open in the report's days.
+// opened: [{ hero (game-made), num, at }] from the server (world_share.opened_at of this grown-up's games)
+export function openedLines(opened, period, now = Date.now()) {
+  const days = new Set(reportDays(period, now));
+  return (opened || []).filter(o => o && o.at && days.has(tday(Date.parse(o.at)))).slice(0, 5)
+    .map(o => `${o.hero || 'Your child'} made WorldGame-${o.num} an Open world on ${tz(Date.parse(o.at), { weekday: 'long' })}.`);
+}
+export function reportParts(save, waiting, period, now = Date.now(), opened = []) {
   const log = save && save.gems && Array.isArray(save.gems.log) ? save.gems.log.filter(e => Array.isArray(e) && typeof e[0] === 'number') : [];
   const list = log.filter(inPeriod(period, now)), part = e => String(e[2]).split(':')[0];
   const earned = list.filter(e => e[1] > 0 && !['start', 'earlier', 'admin_fix', 'trade'].includes(part(e))).reduce((a, e) => a + e[1], 0);
@@ -177,6 +184,7 @@ export function reportParts(save, waiting, period, now = Date.now()) {
   const { minutes, worlds } = diarySummary(save, period, now);
   const worldLines = worlds.length ? worlds.map(w => `Played in world ${w.code} on ${w.days} day${w.days === 1 ? '' : 's'}. ${w.joined ? 'Friends joined ' + w.joined + ' time' + (w.joined === 1 ? '' : 's') + ' while your child was there.' : 'No one else joined.'}`)
     : ['No shared worlds in this time.'];
+  worldLines.push(...openedLines(opened, period, now));
   const didLines = [topWords.length ? 'Most bought: ' + topWords.join(', ') + '.' : 'Nothing bought.', `Trades: ${trades}.`];
   const note = waiting > 0 ? `${waiting} request${waiting === 1 ? ' is' : 's are'} waiting for your answer.` : '';
   const range = rangeWords(period, now);

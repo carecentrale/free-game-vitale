@@ -119,7 +119,16 @@ async function run() {
     const { data: cs } = await db.from('cloud_saves').select('save').eq('user_id', s.user_id).maybeSingle();
     let save = null; try { save = typeof cs?.save === 'string' ? JSON.parse(cs.save) : (cs?.save || null); } catch (_e) { /* no save */ }
     const { count } = await db.from('parent_requests').select('id', { count: 'exact', head: true }).eq('user_id', s.user_id).eq('status', 'waiting');
-    if (await send(s.user_id, 'report', key, reportParts(save, count || 0, s.email_reports), s, address, s.email_reports)) sent++;
+    // SPEC-113: worlds this grown-up's children made Open (game-made hero names and world numbers only)
+    let opened: { hero: string; num: number; at: string }[] = [];
+    try {
+      const { data: gs } = await db.from('trade_games').select('id,name').eq('parent', s.user_id);
+      if (gs && gs.length) {
+        const { data: ws } = await db.from('world_share').select('num,opened_at,owner_game').in('owner_game', gs.map(g => g.id)).not('opened_at', 'is', null);
+        opened = (ws || []).map(w => ({ hero: String((gs.find(g => g.id === w.owner_game) || {}).name || '').slice(0, 40), num: w.num, at: w.opened_at }));
+      }
+    } catch (_e) { /* not set up yet (migration 0053) */ }
+    if (await send(s.user_id, 'report', key, reportParts(save, count || 0, s.email_reports, Date.now(), opened), s, address, s.email_reports)) sent++;
   }
   return json({ ok: true, sent });
 }

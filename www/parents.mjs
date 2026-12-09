@@ -167,6 +167,8 @@ async function load() {
   if (session.user.email === OWNER_EMAIL) loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
+  $('worldsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-113: owner only, and checked by the database
+  if (session.user.email === OWNER_EMAIL) loadWorldsAdmin().catch(e => { $('worldsMsg').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
 
   const since = new Date(Date.now() - 14 * DAY).toISOString();
@@ -1029,7 +1031,7 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
-const AGREED = { terms: '8 December 2026', privacy: '8 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
+const AGREED = { terms: '8 December 2026', privacy: '9 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
 const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set" };
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {
@@ -1792,6 +1794,23 @@ const MARKET = [
   ['mon_detour', 'jump', 6, 0, 12, false, 'Easy way first (blocks): how far a monster looks for a lower way up before climbing'],
   ['mon_giveup', 'jump', 10, 3, 60, false, 'Give up after (seconds): a monster stops chasing a hero it cannot reach and wanders home'],
   ['dj_tip', 'jump', 1, 0, 1, false, 'First-time tip on (1) or off (0): "Tap JUMP twice to climb up!" once per hero'],
+  // SPEC-113 (EPIC-12): shared worlds, Open worlds and the Dreneric worlds (owner only)
+  ['world_msgs_sec', 'worlds', 90, 10, 2500, false, 'Live messages a second the whole game aims for: every device sends less often when many play (the free plan allows 100)'],
+  ['world_move_ms', 'worlds', 500, 250, 5000, false, 'Fastest a hero sends its moves (milliseconds), with few players'],
+  ['world_ws_ms', 'worlds', 330, 200, 3000, false, 'Fastest the leading device sends monsters (milliseconds), with few players'],
+  ['world_slow_ms', 'worlds', 60000, 1000, 120000, false, 'Slowest a hero sends its moves (milliseconds), when the game is busy'],
+  ['world_list_secs', 'worlds', 30, 30, 300, false, 'Worlds tab: seconds between list refreshes'],
+  ['world_prompt_min', 'worlds', 15, 1, 240, false, '"Want friends to visit?" card: minutes of play in a Just me world first'],
+  ['world_msgs_month', 'worlds', 1900000, 100000, 2000000000, false, 'Live messages a month the game aims for (the free plan stops at 2 million): play slows down when the month runs ahead'],
+  ['world_lim_free', 'worlds', 4, 2, 32, false, 'Players in a world at once, owner Free (or no grown-up)'],
+  ['world_lim_guardian', 'worlds', 8, 2, 32, false, 'Players in a world at once, owner Guardian'],
+  ['world_lim_family', 'worlds', 10, 2, 32, false, 'Players in a world at once, owner Family or Lifetime'],
+  ['world_lim_dreneric', 'worlds', 32, 2, 64, false, 'Players in each Dreneric world at once'],
+  ['world_all_max', 'worlds', 0, 0, 10000, false, 'Players in shared worlds at once across the game (0 = no limit)'],
+  ['world_home_short', 'worlds', 5, 1, 120, false, 'Send home: the short time (minutes)'],
+  ['world_home_long', 'worlds', 1440, 60, 10080, false, 'Send home: the long time (minutes)'],
+  ['world_list_max', 'worlds', 20, 1, 100, false, 'Open worlds shown in the list at most'],
+  ['world_pause', 'worlds', 0, 0, 1, false, 'Pause: no new joins to any shared world (1) or open (0)'],
   // 0.6.195 (SPEC-103): the Catapult range card (owner only)
   ['cat_on', 'catapult', 1, 0, 1, false, 'Catapult ranges on (1) or off (0): the ranges at every castle, the practice and Fire Boots'],
   ['cat_gravity', 'catapult', 9.8, 3, 20, true, 'Gravity (m/s²): how fast throws fall. Earth is 9.8'],
@@ -1833,8 +1852,8 @@ const MARKET = [
   ['cat_boots_fade', 'catapult', 1, 0.3, 3, true, 'Fire Boots flames fade time (seconds)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []]];
-const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts' };   // parts drawn in another card of this page (same saving, same log)
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
+const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
 function marketCurve(part) {
@@ -1924,6 +1943,7 @@ const marketClick = e => {
 $('marketParts').addEventListener('click', marketClick);
 $('rateParts').addEventListener('click', marketClick);
 $('treesParts').addEventListener('click', marketClick);
+$('worldsParts').addEventListener('click', marketClick);
 $('badgesParts').addEventListener('click', marketClick);
 $('marketLog').addEventListener('click', async e => {
   const b = e.target.closest('[data-undo]');
@@ -1969,6 +1989,64 @@ document.addEventListener('click', async e => {
   } else return;
   if (r && r.error) return renderTrading('Not done: ' + r.error.message);
   await loadTrading(); renderTrading('Done.');
+});
+// ---- Shared worlds for the owner (SPEC-113, EPIC-12) ----
+let worldsAdmin = null;
+async function loadWorldsAdmin() {
+  const { data, error } = await sb.rpc('world_admin_list');
+  if (error) { $('worldsMsg').textContent = /world_admin_list/.test(error.message) ? 'Not set up in the database yet (migration 0053).' : 'Not available: ' + error.message; return; }
+  worldsAdmin = data; renderWorldsAdmin();
+}
+function renderWorldsAdmin(note = '') {
+  const A = worldsAdmin; if (!A) return;
+  const mo = A.month || {}, pct = mo.cap ? Math.round(100 * (+mo.est || 0) / mo.cap) : 0;
+  let h = `<div class="row" style="gap:16px;flex-wrap:wrap;margin:6px 0"><span>Players in shared worlds now: <b>${+A.all_count || 0}</b></span>` +
+    `<span>Live messages this month (estimate): <b>${(+mo.est || 0).toLocaleString()}</b> of ${(+mo.cap || 0).toLocaleString()} (${pct}%)</span>` +
+    `<span>Messages a second allowed now: <b>${mo.budget != null ? +mo.budget : '-'}</b></span>` +
+    `<span>Worlds shared (30 days): <b>${+A.shared_30 || 0}</b></span><span>Sent home (30 days): <b>${+A.sent_30 || 0}</b></span></div>`;
+  h += (A.worlds || []).map(w => `<div class="card" style="margin:6px 0"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">` +
+    `<span><b>${esc(w.name)}</b> <span class="muted">${esc(w.code)}${w.dreneric ? ', Dreneric' : ''}${w.paused ? ', paused' : ''}${w.unlisted ? ', off the list (' + esc(w.unlisted) + ')' : ''}</span></span>` +
+    `<span>${+w.count || 0} of ${+w.limit || 0}</span></div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">` +
+    `<button data-wa="${w.paused ? 'resume' : 'pause'}" data-wc="${esc(w.code)}">${w.paused ? 'Let heroes join again' : 'Pause joining'}</button>` +
+    (w.dreneric ? (w.unlisted ? `<button data-wa="relist" data-wc="${esc(w.code)}">Put back on the list</button>` : `<button data-wa="unlist" data-wc="${esc(w.code)}">Take off the list</button>`) : `<button data-wa="unlist" data-wc="${esc(w.code)}">Take off the list</button>`) +
+    `</div>` + ((w.players || []).length ? '<div style="margin-top:4px">' + w.players.map(v => `<div class="row" style="justify-content:space-between"><span class="muted">${esc(v)}</span><span><button data-wa="home_short" data-wc="${esc(w.code)}" data-wv="${esc(v)}">Send home (short)</button> <button data-wa="home_long" data-wc="${esc(w.code)}" data-wv="${esc(v)}">Send home (long)</button></span></div>`).join('') + '</div>' : '') + `</div>`).join('') ||
+    '<div class="muted">No Dreneric or Open worlds yet.</div>';
+  h += `<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input id="wdCode" placeholder="World code (4 letters)" maxlength="4" style="width:9em"><input id="wdName" placeholder="Name, e.g. Dreneric shared world 1" maxlength="40"><button id="wdMake">Make it a Dreneric world</button></div><div class="muted">${esc(note)}</div>`;
+  $('worldsBody').innerHTML = h;
+}
+document.addEventListener('click', async e => {
+  const t = e.target;
+  if (!t.closest || !t.closest('#worldsBody')) return;
+  let r = null;
+  if (t.dataset.wa) {
+    if (/^home_/.test(t.dataset.wa) && !await askBox('Send this hero home? They can come back after the ' + (t.dataset.wa === 'home_short' ? 'short' : 'long') + ' time.')) return;
+    r = await sb.rpc('world_admin_set', { p_code: t.dataset.wc, p_action: t.dataset.wa, p_visit: t.dataset.wv || null });
+  } else if (t.id === 'wdMake') {
+    const code = $('wdCode').value.trim().toUpperCase(), name = $('wdName').value.trim();
+    if (!/^[A-Z]{4}$/.test(code) || name.length < 3) return renderWorldsAdmin('Type the 4-letter world code and a name.');
+    r = await sb.rpc('world_dreneric_make', { p_code: code, p_name: name });
+  } else return;
+  if (r && r.error) return renderWorldsAdmin('Not done: ' + r.error.message);
+  await loadWorldsAdmin(); renderWorldsAdmin('Done.');
+});
+// ---- end of shared worlds for the owner ----
+// ---- Your child's world now (SPEC-113): each game's world, players inside, sent home lately; Take off the list, Close it now ----
+const WORLD_CHOICE_WORDS = { just_me: 'Just me', private: 'Private (friends with the code)', open: 'Open (listed)' };
+async function loadWorldsNow(note = '') {
+  const box = $('worldsNow'); if (!box) return;
+  const { data, error } = await sb.rpc('world_parent_list');
+  if (error) { box.textContent = /world_parent_list/.test(error.message) ? 'Coming soon.' : 'Not available right now.'; return; }
+  const rows = (data || []).filter(r => r.world);
+  box.classList.remove('muted');
+  box.innerHTML = (rows.map(r => `<div style="margin:6px 0"><b>${esc(r.hero || 'Hero')}</b>: ${esc(r.world)}, ${esc(WORLD_CHOICE_WORDS[r.choice] || r.choice)}, ${+r.count || 0} of ${+r.limit || 0} inside` +
+    `<div class="muted">Sent home lately (30 days): by this hero ${+r.sent_by || 0}, this hero ${+r.sent_of || 0}${r.unlisted ? '. Taken off the list by ' + (r.unlisted === 'owner' ? 'the game' : 'a grown-up') : ''}</div>` +
+    `<div class="row" style="gap:6px;margin-top:4px">${r.choice === 'open' ? `<button class="secondary" data-wpset="private" data-wpg="${esc(r.game)}">Take off the list</button>` : ''}${r.choice !== 'just_me' ? `<button class="secondary" data-wpset="just_me" data-wpg="${esc(r.game)}">Close it now</button>` : ''}</div></div>`).join('') ||
+    '<span class="muted">No shared world yet.</span>') + (note ? `<div class="muted">${esc(note)}</div>` : '');
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-wpset]'); if (!b) return;
+  const { error } = await sb.rpc('world_parent_set', { p_game: b.dataset.wpg, p_choice: b.dataset.wpset });
+  await loadWorldsNow(error ? 'Not done: ' + error.message : 'Done. Heroes inside go home at their next check (within a minute).');
 });
 async function loadFamilyTrades() {
   const box = $('familyTrades');
@@ -2175,6 +2253,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /neutral_avatars/.test(error.message || '')) { late = true; delete row.neutral_avatars; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
   let skyLate = false;   // 0.6.140: until migration 0033 is applied the database has no sky_on or sky_gems; the rest is still saved
   if (error && /sky_on|sky_gems/.test(error.message || '')) { skyLate = true; delete row.sky_on; delete row.sky_gems; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
+  if (error && /join_worlds|join_open|share_world|open_worlds/.test(error.message || '')) { skyLate = true; for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) delete row[k]; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-113: until migration 0053 is applied
   if (error && /dungeons_on|dungeon_max|leaderboard_on/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; delete row.leaderboard_on; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
   if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
   const wasOn = P.settings.own_names;
@@ -2204,7 +2283,7 @@ $('activityBody').addEventListener('click', async e => {
 // A change here is written to parent_settings with where it came from; the database lists it in parent_changes (Undo).
 let PORTAL = null, portalPart = 'home', portalIsOwner = false, histShown = 0, histRows = [];
 const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, badges: [1, 5, 25, 100, 500], oldDays: 7 };   // the owner's portal_lines and portal_days (market_settings), read at start; SPEC-098: buy_live, the quiz badge steps, glance_old_days
-const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true };   // the game's own starting values, until a grown-up chooses here
+const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'on', share_world: 'on', open_worlds: 'on' };   // the game's own starting values, until a grown-up chooses here
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
 // web, and the kind of device. Nothing about the child or the account.
@@ -2224,6 +2303,12 @@ const onOff = [['true', 'On'], ['false', 'Off']], offOn = [['false', 'Off'], ['t
 // Each row's control on the website: one select (no typing); the same keys as the game's controls
 const WEB_CTL = {
   together: S => psSel('together', [['on', 'On'], ['off', 'Off']], S.together ?? PORTAL_DEFAULTS.together, 'Playing together', true),
+  // SPEC-113 (EPIC-12, migration 0053): the server keeps these rules for every game of this grown-up
+  join_worlds: S => psSel('join_worlds', [['on', 'On'], ['off', 'Off']], S.join_worlds ?? PORTAL_DEFAULTS.join_worlds, 'Join other worlds', true),
+  join_open: S => psSel('join_open', [['on', 'On'], ['off', 'Off']], S.join_open ?? PORTAL_DEFAULTS.join_open, 'Join Open worlds', true),
+  share_world: S => psSel('share_world', [['on', 'On'], ['off', 'Off']], S.share_world ?? PORTAL_DEFAULTS.share_world, "Share my child's world", true),
+  worlds_now: () => { setTimeout(() => loadWorldsNow().catch(() => { const b = $('worldsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="worldsNow" class="muted">Loading...</div>'; },
+  open_worlds: S => psSel('open_worlds', [['on', 'On'], ['off', 'Off']], S.open_worlds ?? PORTAL_DEFAULTS.open_worlds, 'Let my child make an Open world', true),
   trading: S => psSel('trading_on', onOff, S.trading_on, 'Trading', true),
   big_trade: S => psSel('big_trade_on', onOff, S.big_trade_on, 'Ask me for big trades', true),
   big_trade_amount: S => psSel('big_trade_amount', [50, 100, 200, 500, 1000].map(n => [n, n + ' gems or more']), S.big_trade_amount, 'A big trade is', true),
@@ -2514,7 +2599,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
 const histVal = (k, v) => v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);

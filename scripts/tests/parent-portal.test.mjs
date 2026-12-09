@@ -46,6 +46,7 @@ test('done when 1 and 2: the website shows five tabs (Owner admin only for the o
   const ctl = new Function('psSel', 'PORTAL_DEFAULTS', web.slice(web.indexOf('const onOff'), web.indexOf('function portalRows')) + '\nreturn WEB_CTL;')((k, l, c) => `<select data-ps="${k}">${c}</select>`, { together: 'on', dragons: 'on', calm: false, power_ups: true });
   for (const r of list.rows.filter(r => r.part === 'limits' && (!r.where || r.where.includes('web')))) {
     assert.ok(ctl[r.id], 'website control for ' + r.id);
+    if (!r.key) continue;   // SPEC-113: a list (Your child's world now), not a setting
     if (r.key && r.key.startsWith('money_')) continue;   // 0.6.156 (SPEC-079): the budget's own controls (scripts/tests/grownup-money.test.mjs)
     assert.match(ctl[r.id]({}), new RegExp(`data-ps="${r.key}"`), r.id + ' writes ' + r.key);
   }

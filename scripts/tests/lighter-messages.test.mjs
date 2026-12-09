@@ -17,7 +17,7 @@ const j = game.indexOf('// ---- end of lighter shared-world messages ----');
 function rules() {
   const B = game.slice(i, j).replace(/setInterval\([\s\S]*$/, '');
   const f = new Function('channel', 'others', 'heard', 'leaderKey', 'pid', 'SYNC_QUIET',
-    B + '; return { metaSplit, presStep, presReset, liveState, onPos, quietKey, posMeta, heardTrack, POS_KEYS, PRES_BEAT };');
+    B + '; return { metaSplit, presStep, presReset, liveState, onPos, quietKey, posMeta, heardTrack, POS_KEYS, PRES_BEAT, WORLD_RATE, moveEvery, wsEvery, presEvery, budgetNow };');
   return f;
 }
 
@@ -67,6 +67,39 @@ test('only the leading device is quiet after 4 seconds; a device standing still 
   assert.equal(R.quietKey('lead', 5000), true);
   assert.equal(R.quietKey('idle', 5000), false);
   assert.equal(R.quietKey('idle', 26000), true);
+});
+
+test('throttle: the whole game stays within the owner\'s live messages a second (Nick, 9 Dec 2026)', () => {
+  const R = rules()(null, new Map(), new Map(), null, 'me', 4000);
+  const B = R.WORLD_RATE.budget;
+  assert.equal(B, 90, 'starts under the free plan\'s 100');
+  assert.equal(R.moveEvery(1), R.WORLD_RATE.move, 'alone: the fastest rate');
+  assert.equal(R.moveEvery(4), 500, 'up to 4 players: twice a second, as before');
+  // a world of n among N players: moves n*n/move + monsters n/ws + presence n*n/pres messages a second, its share of B
+  for (const [n, N] of [[4, 4], [8, 8], [10, 10], [10, 30], [32, 32]]) {
+    R.WORLD_RATE.all = N;
+    const used = n * n / (R.moveEvery(n) / 1000) + n / (R.wsEvery(n) / 1000) + n * n / (R.presEvery(n) / 1000);
+    assert.ok(used <= B * n / N + 0.5, `${n} of ${N}: ${used.toFixed(1)} a second`);
+  }
+  R.WORLD_RATE.all = 10000;
+  assert.equal(R.moveEvery(32), R.WORLD_RATE.slow, 'never slower than the owner\'s slowest');
+  R.WORLD_RATE.all = 0;
+});
+
+test('the month\'s guard: the server\'s budget slows the game down, never speeds it past the owner\'s (Nick: "maximize free")', () => {
+  const R = rules()(null, new Map(), new Map(), null, 'me', 4000);
+  R.WORLD_RATE.all = 10;
+  const fast = R.moveEvery(10);
+  R.WORLD_RATE.pace = 30;
+  assert.equal(R.budgetNow(), 30);
+  assert.ok(R.moveEvery(10) > fast, 'a month running ahead: moves sent less often');
+  R.WORLD_RATE.pace = 500;
+  assert.equal(R.budgetNow(), R.WORLD_RATE.budget, 'never more than the owner\'s messages a second');
+  assert.match(game, /if \(\+data\.budget > 0\) WORLD_RATE\.pace = \+data\.budget;/);
+  const sql = read('docs/migrations/0053_shared_worlds.sql');
+  assert.match(sql, /function public\.world_msg_budget\(\)/);
+  assert.match(sql, /'world_msgs_month', 1900000/);
+  assert.equal((sql.match(/'budget', public\.world_msg_budget\(\)/g) || []).length, 3, 'every seat answer carries the budget');
 });
 
 test('pos is listed in docs/EVENTS.md', () => {

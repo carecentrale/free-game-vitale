@@ -87,7 +87,7 @@ test('typed names: the game checks them, the server checks them again with the s
   assert.match(game, /const ownNamesOn = \(\) => !!\(parentCfg && parentCfg\.own_names && cloudSignedIn\(\) && cloudUserId\(\)\);/);
   assert.match(game, /kind: 'name', what: 'name:' \+ tradeGame\.id, label: name, gems: 0/);
   // shown only to friends in shared worlds (presence key), never at trading posts (they keep the rolled name)
-  assert.match(game, /nk: profile && profile\.own \? profile\.own\.key : undefined/);
+  assert.match(game, /nk: profile && profile\.own && !wtPublic\(\) \? profile\.own\.key : undefined/);
   assert.match(game, /const shownName = \(name, key\) => \(key && ownNameCache\.get\(key\)\) \|\| safeName\(name\);/);
   assert.match(game, /tradeRpc\('trade_hello', \{ \.\.\.tg\(\), p_name: playerName,/, 'trading posts get the rolled name');
   // Delete my data removes user names and typed names of every saved game

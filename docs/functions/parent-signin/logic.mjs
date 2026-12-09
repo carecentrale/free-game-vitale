@@ -17,7 +17,9 @@ export const WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem l
   together: 'Playing together', dragons: 'Dragons', power_ups: 'Power-ups',
   // 0.6.183 (Nick's report of 6 Dec 2026: "A control was changed to On"): the dungeon controls of migrations 0045 and 0047.
   // Every key the database's signin_less_safe can send has a name here (scripts/tests/signin-security.test.mjs checks it).
-  dungeons_on: 'Dungeons', dungeon_max: 'How intense dungeons can be', leaderboard_on: 'Leaderboards' };
+  dungeons_on: 'Dungeons', dungeon_max: 'How intense dungeons can be', leaderboard_on: 'Leaderboards',
+  // SPEC-113 (migration 0053): the shared-world switches
+  join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world' };
 const value = (k, v) => v === 'true' ? 'On' : v === 'false' ? 'Off' : v === 'on' ? 'On' : v === 'high' ? 'Stay high' : (k.endsWith('limit') && v === '0') ? 'No limit' : k.endsWith('limit') || k === 'big_trade_amount' ? v + ' gems' : /^[a-z]+$/.test(v) ? v[0].toUpperCase() + v.slice(1) : v;
 
 // A 6-digit code: rand(n) gives n random bytes

@@ -7231,3 +7231,32 @@ for (const [nm, dev] of [['laptop', { viewport: { width: 1266, height: 584 }, de
       assert.equal(await page.evaluate(() => document.getElementById('wiz').classList.contains('maker')), false, 'Your name uses the narrow box');
       assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
     }, { device: dev, saves: [], choice: 'new', init: () => { try { localStorage.setItem('kidsgame.together', 'off'); } catch (e) {} } }));
+
+// ---- Worlds and My World tabs (SPEC-113, EPIC-12) ----
+test('SPEC-113: the Worlds tab lists the Dreneric worlds first, then Open worlds, never a code; a full world cannot be joined', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(async () => {
+      const W = window.gameTest.worlds, out = {};
+      W.hooks.rpc = async fn => fn === 'world_list' ? { data: { off: false, open_ok: true, worlds: [
+        { n: 101, name: 'Dreneric shared world 1', hero: '', count: 3, limit: 32, dreneric: true },
+        { n: 208, name: 'WorldGame-208', hero: 'Sir Bram 2', count: 2, limit: 4 },
+        { n: 209, name: 'WorldGame-209', hero: 'Pell 9', count: 4, limit: 4 }] } } : { data: { ok: true } };
+      await W.list(true);
+      W.tab('worlds'); W.draw();
+      const h = W.html();
+      out.order = h.indexOf('Dreneric shared world 1') >= 0 && h.indexOf('Dreneric shared world 1') < h.indexOf('WorldGame-208');
+      out.hero = h.includes('Sir Bram 2');
+      out.count = h.includes('2/4');
+      const btn = n => document.querySelector(`#worldsPane [data-wtj="${n}"]`);
+      out.join208 = !!btn(208) && !btn(208).disabled;
+      out.full209 = !!btn(209) && btn(209).disabled;
+      out.codeBox = !!document.getElementById('wtCode');
+      out.mineHidden = document.getElementById('logTabMine').classList.contains('hide') || getComputedStyle(document.getElementById('logTabMine')).display === 'none';
+      return out;
+    });
+    if (process.env.SHOT) await page.screenshot({ path: '/tmp/view/worlds-' + (process.env.SHOT_DEV || 'pc') + '.png' });
+    await page.evaluate(() => { window.gameTest.worlds.hooks.rpc = null; });
+    assert.deepEqual(r, { order: true, hero: true, count: true, join208: true, full209: true, codeBox: true, mineHidden: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: process.env.SHOT_DEV === 'phone' ? PHONE_TALL : process.env.SHOT_DEV === 'wide' ? PHONE_WIDE : PC, saves: [readyGame()] }));

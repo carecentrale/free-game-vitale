@@ -289,6 +289,69 @@
       "landing": "Playing together"
     },
     {
+      "id": "join_worlds",
+      "part": "limits",
+      "group": "others",
+      "name": "Join other worlds",
+      "line": "Join other worlds: by code, when a friend invites, and the Dreneric worlds. Off: your child stays in their own world.",
+      "key": "join_worlds",
+      "safe": [
+        "off",
+        "on"
+      ],
+      "landing": "Playing together"
+    },
+    {
+      "id": "join_open",
+      "part": "limits",
+      "group": "others",
+      "name": "Join Open worlds",
+      "line": "Join other children's Open worlds from the Worlds list. Off: only the Dreneric worlds and worlds joined with a code.",
+      "key": "join_open",
+      "safe": [
+        "off",
+        "on"
+      ],
+      "landing": "Playing together"
+    },
+    {
+      "id": "share_world",
+      "part": "limits",
+      "group": "others",
+      "name": "Share my child's world",
+      "line": "Friends can visit your child's world. Off: it is Just me, nobody else can come in.",
+      "key": "share_world",
+      "safe": [
+        "off",
+        "on"
+      ],
+      "landing": "Playing together"
+    },
+    {
+      "id": "open_worlds",
+      "part": "limits",
+      "group": "others",
+      "name": "Let my child make an Open world",
+      "line": "Your child can list their world so anyone can join (it shows only a game-made name). Off: Private (code) at most.",
+      "key": "open_worlds",
+      "safe": [
+        "off",
+        "on"
+      ],
+      "landing": "Playing together"
+    },
+    {
+      "id": "worlds_now",
+      "part": "limits",
+      "group": "others",
+      "name": "Your child's world now",
+      "line": "Who can join each game's world, players inside, and heroes sent home lately. Take it off the list or close it at once.",
+      "where": [
+        "web"
+      ],
+      "landing": "Playing together"
+    },
+    {
       "id": "trading",
       "part": "limits",
       "group": "others",
