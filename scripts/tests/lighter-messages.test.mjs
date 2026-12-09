@@ -98,7 +98,7 @@ test('the month\'s guard: the server\'s budget slows the game down, never speeds
   assert.match(game, /if \(\+data\.budget > 0\) WORLD_RATE\.pace = \+data\.budget;/);
   const sql = read('docs/migrations/0053_shared_worlds.sql');
   assert.match(sql, /function public\.world_msg_budget\(\)/);
-  assert.match(sql, /'world_msgs_month', 1900000/);
+  assert.match(sql, /'world_msgs_month_k', 1900/);
   assert.equal((sql.match(/'budget', public\.world_msg_budget\(\)/g) || []).length, 3, 'every seat answer carries the budget');
 });
 

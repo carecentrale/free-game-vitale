@@ -1801,7 +1801,7 @@ const MARKET = [
   ['world_slow_ms', 'worlds', 60000, 1000, 120000, false, 'Slowest a hero sends its moves (milliseconds), when the game is busy'],
   ['world_list_secs', 'worlds', 30, 30, 300, false, 'Worlds tab: seconds between list refreshes'],
   ['world_prompt_min', 'worlds', 15, 1, 240, false, '"Want friends to visit?" card: minutes of play in a Just me world first'],
-  ['world_msgs_month', 'worlds', 1900000, 100000, 2000000000, false, 'Live messages a month the game aims for (the free plan stops at 2 million): play slows down when the month runs ahead'],
+  ['world_msgs_month_k', 'worlds', 1900, 100, 1000000, false, 'Live messages a month the game aims for, in thousands (the free plan stops at 2,000): play slows down when the month runs ahead'],
   ['world_lim_free', 'worlds', 4, 2, 32, false, 'Players in a world at once, owner Free (or no grown-up)'],
   ['world_lim_guardian', 'worlds', 8, 2, 32, false, 'Players in a world at once, owner Guardian'],
   ['world_lim_family', 'worlds', 10, 2, 32, false, 'Players in a world at once, owner Family or Lifetime'],

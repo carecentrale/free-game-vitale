@@ -22,7 +22,7 @@
 -- 6. The owner's numbers (market_settings, part "worlds"): world_lim_free 4, world_lim_guardian 8, world_lim_family 10
 --    (32 in the spec; Nick: at most 10 per world for now), world_lim_dreneric 32 (Nick: 4 Dreneric worlds, 32 each), world_all_max 0 (game-wide; 0 = no limit, Nick 9 Dec 2026), world_msgs_sec 90 (the live messages a second
 --    the game aims for; devices throttle to it), world_move_ms 500 and world_ws_ms 330 (fastest), world_slow_ms 60000 (slowest: high enough that the game stays within the budget), world_home_short
---    5 and world_home_long 1440 (minutes), world_prompt_min 15, world_list_max 20, world_pause 0, world_list_secs 30, world_msgs_month 1900000 (the month's guard: Nick, "maximize free").
+--    5 and world_home_long 1440 (minutes), world_prompt_min 15, world_list_max 20, world_pause 0, world_list_secs 30, world_msgs_month_k 1900 (thousands, as market_settings values stop at 1,000,000: the month's guard: Nick, "maximize free").
 
 create sequence if not exists public.world_num_seq start 100 minvalue 100 no cycle;
 
@@ -77,7 +77,7 @@ insert into public.market_settings (key, value) values
   ('world_lim_free', 4), ('world_lim_guardian', 8), ('world_lim_family', 10), ('world_lim_dreneric', 32), ('world_all_max', 0),
   ('world_home_short', 5), ('world_home_long', 1440), ('world_prompt_min', 15), ('world_list_max', 20), ('world_pause', 0),
   ('world_list_secs', 30), ('world_move_ms', 500), ('world_ws_ms', 330), ('world_msgs_sec', 90), ('world_slow_ms', 60000),
-  ('world_msgs_month', 1900000)
+  ('world_msgs_month_k', 1900)
 on conflict (key) do nothing;
 
 -- ---- Helpers (not callable from outside) ----
@@ -184,7 +184,7 @@ revoke all on public.world_msg_month from anon, authenticated;
 
 create or replace function public.world_msg_budget() returns numeric language plpgsql security definer set search_path = public as $$
 declare m text := to_char(now() at time zone 'UTC', 'YYYY-MM'); b numeric := public.world_set('world_msgs_sec', 90);
-  cap numeric := greatest(1, public.world_set('world_msgs_month', 1900000)); r public.world_msg_month; rate numeric;
+  cap numeric := greatest(1, 1000 * public.world_set('world_msgs_month_k', 1900)); r public.world_msg_month; rate numeric;
   t0 timestamptz; t1 timestamptz; left_t numeric; left_m numeric; out numeric;
 begin
   insert into public.world_msg_month (month, bud) values (m, b) on conflict (month) do nothing;
@@ -343,7 +343,7 @@ begin
         order by s.dreneric desc, s.opened_at desc nulls last), '[]'::jsonb)
       from public.world_share s where s.dreneric or s.choice = 'open'),
     'all_count', public.world_all_count(),
-    'month', (select jsonb_build_object('est', est, 'budget', bud, 'cap', public.world_set('world_msgs_month', 1900000)) from public.world_msg_month
+    'month', (select jsonb_build_object('est', est, 'budget', bud, 'cap', 1000 * public.world_set('world_msgs_month_k', 1900)) from public.world_msg_month
       where month = to_char(now() at time zone 'UTC', 'YYYY-MM')),
     'shared_30', (select count(*) from public.world_share where changed_at > now() - interval '30 days' and choice <> 'just_me'),
     'sent_30', (select count(*) from public.world_sent_home where made_at > now() - interval '30 days'));
