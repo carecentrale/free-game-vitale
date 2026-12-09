@@ -7369,7 +7369,8 @@ test('CF-022: Friends, Open and Dreneric worlds start Off: a neutral age screen,
       document.querySelector('#wtCard [data-wt="0"]').click();
       out.noJoin = !calls.includes('world_list_join');
       W.draw();
-      out.listOff = W.html().includes('Open worlds and Dreneric worlds are off for now') && !document.querySelector('#worldsPane [data-wtj]');
+      out.listOff = W.html().includes('Open worlds and Dreneric worlds are off for now') && document.querySelector('#worldsPane [data-wtj="101"]').disabled;   // the list shows, Join greyed
+      out.fixBtn = !!document.querySelector('#worldsPane [data-agefix]');
       out.friendsOff = W.html().includes('Friends is off for now');
       out.after = [A.lets('join_open'), A.lets('friends')].join(',');
       A.grownup('join_open', 'on'); A.grownup('friends', 'on');
@@ -7383,7 +7384,7 @@ test('CF-022: Friends, Open and Dreneric worlds start Off: a neutral age screen,
     });
     await page.evaluate(() => { window.gameTest.friends.hooks.rpc = null; window.gameTest.worlds.hooks.rpc = null; });
     assert.deepEqual(r, { start: 'ask,ask,ask', noPing: true, askBtn: true, words: 'Before you play with others: how old are you? | Under 13 | 13 or older', same: true,
-      stored: true, grownupCard: true, noJoin: true, listOff: true, friendsOff: true, after: 'no,no', grownupOn: 'yes,yes', pingNow: true, grownupOff: 'no', noScreenAgain: true });
+      stored: true, grownupCard: true, noJoin: true, listOff: true, fixBtn: true, friendsOff: true, after: 'no,no', grownupOn: 'yes,yes', pingNow: true, grownupOff: 'no', noScreenAgain: true });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
 test('CF-022: 13 or older goes ahead unless a grown-up chose Off; the answer is never sent', { skip, timeout: 180000 }, () =>

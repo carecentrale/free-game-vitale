@@ -21,9 +21,13 @@ test('the block and its marks are there, before the Worlds tab', () => {
 });
 
 test('the answer stays on the device: never sent, never in a record, the saved game or the cloud save', () => {
-  for (const w of ['sb.', 'fetch(', 'tradeRpc', 'wtRpc', 'sendBeacon', 'XMLHttpRequest', 'saveGame', 'portalPush']) assert.ok(!block.includes(w), 'the age block uses ' + w);
+  // (the grown-up's fix saves the grown-up's own switches with portalPush, as For grown-ups does; never the answer)
+  const noFix = block.slice(0, block.indexOf('async function ageFix()')) + block.slice(block.indexOf('// A world this child is already in'));
+  for (const w of ['sb.', 'fetch(', 'tradeRpc', 'wtRpc', 'sendBeacon', 'XMLHttpRequest', 'saveGame', 'portalPush']) assert.ok(!noFix.includes(w), 'the age block uses ' + w);
+  for (const w of ['sb.', 'fetch(', 'tradeRpc', 'wtRpc', 'sendBeacon', 'saveGame']) assert.ok(!block.includes(w), 'the age block uses ' + w);
+  assert.match(block, /const ch = \{\}; for \(const k of \['join_open', 'open_worlds', 'friends'\]\) if \(ageGrownup\(k\) !== 'on'\) ch\[k\] = 'on';/);
   const recs = [...block.matchAll(/logEvent\('(\w+)', '([^']*)'\)/g)].map(m => m[1] + ':' + m[2]);
-  for (const r of recs) assert.match(r, /^(age_screen:(shown|answered|closed)|world_left:switch|world_unlisted:switch)$/, 'a record with the answer: ' + r);
+  for (const r of recs) assert.match(r, /^(age_screen:(shown|answered|closed|grownup_on|grownup_reset)|world_left:switch|world_unlisted:switch)$/, 'a record with the answer: ' + r);
   assert.doesNotMatch(block, /logEvent\([^)]*\b(v|a|ageAnswer)\b/, 'a record built from the answer');
   assert.match(block, /localStorage\.setItem\(AGE_KEY/);
   assert.equal((game.match(/AGE_KEY/g) || []).length, (block.match(/AGE_KEY/g) || []).length, 'the answer is read and written only in the age block');
@@ -69,4 +73,13 @@ test('the grown-up sees Off until they choose, in the game and on the website, w
   assert.match(text, /"name": ?"Join Open and Dreneric worlds"/);
   for (const k of ['join_open', 'open_worlds', 'friends']) assert.ok(row(k), k);
   assert.equal((text.match(/Off until you turn it On for a child under 13/g) || []).length, 3);
+});
+
+test('a mistaken answer: only a grown-up, after the PIN, turns the switches on or asks the age again (Nick, 9 Dec 2026)', () => {
+  const fix = block.slice(block.indexOf('async function ageFix()'), block.indexOf('// A world this child is already in'));
+  assert.match(fix, /^async function ageFix\(\) \{\n  if \(!\(await grownupCheck\('age'\)\)\) return false;/, 'the PIN comes first');
+  assert.match(fix, /await portalPush\(ch, 'limits'\)/, "Turn them on is the grown-up's own switch");
+  assert.match(fix, /delete all\[ageGameKey\(\)\]/, "Ask the age question again forgets this game's answer");
+  assert.match(game, /if \(b\.dataset\.agefix\) return ageFix\(\);/);
+  assert.equal((game.match(/ageFix\(\)/g) || []).length, 3, 'opened from the Worlds tab button and the Under 13 card only');
 });

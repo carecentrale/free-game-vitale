@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.225 (3D)</title>
+<title>Adventurers of Drenerics v0.6.226 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7598,6 +7598,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.226', title: 'A grown-up can fix the age answer', items: [
+    'Tapped the wrong age? Tap "A grown-up is here" in the Worlds tab: after the grown-up PIN, a grown-up can turn Open worlds, Dreneric worlds and Friends on, or ask the question again.',
+    'The Dreneric and Open worlds stay in the list while they are off, so you can see them.',
+  ] },
   { v: '0.6.225', title: 'Targets stay on flat ground', items: [
     'A rock or cannonball that lands on your own target ring no longer digs a hole there, so the ring stays flat and in its place.',
   ] },
@@ -18057,7 +18061,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.225';
+const VERSION = '0.6.226';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25445,6 +25449,8 @@ const AGE_TEXT = {
   friends: 'Friends is off for now. A grown-up can turn it on in Settings, For grown-ups.',
   listOff: 'Open worlds and Dreneric worlds are off for now. A grown-up can turn them on in Settings, For grown-ups.',
   friendsHead: 'Friends', friendsShow: 'Show my friends', ok: 'OK',
+  grownup: 'A grown-up is here', fixAsk: 'For a grown-up: Open worlds, Dreneric worlds and Friends are off for this child. What would you like to do?',
+  fixOn: 'Turn them on', fixAgain: 'Ask the age question again', fixDone: 'Done. You can change this any time in For grown-ups, Limits and safety.', cancel: 'Cancel',
 };
 const ageGameKey = () => (tradeGame && tradeGame.id) || 'device';
 function ageAnswer() {
@@ -25486,8 +25492,25 @@ async function ageCheck(k) {
   let s = ageLets(k);
   if (s === 'ask') { if (!(await ageScreen())) return false; s = ageLets(k); }
   if (s === 'yes') return true;
-  if (ageGrownup(k) !== 'off') await wtCard(AGE_TEXT[k], [AGE_TEXT.ok]);
+  if (ageGrownup(k) !== 'off' && (await wtCard(AGE_TEXT[k], [AGE_TEXT.ok, AGE_TEXT.grownup])) === 1) return (await ageFix()) && ageLets(k) === 'yes';
   return false;
+}
+// A mistaken answer (Nick's test of 0.6.223): only a grown-up, after the PIN, can turn the switches on or ask the age again.
+// The child has no button that changes the answer. Answers true when something changed.
+async function ageFix() {
+  if (!(await grownupCheck('age'))) return false;
+  const i = await wtCard(AGE_TEXT.fixAsk, [AGE_TEXT.fixOn, AGE_TEXT.fixAgain, AGE_TEXT.cancel]);
+  if (i === 0) {
+    const ch = {}; for (const k of ['join_open', 'open_worlds', 'friends']) if (ageGrownup(k) !== 'on') ch[k] = 'on';
+    await portalPush(ch, 'limits');
+    logEvent('age_screen', 'grownup_on');
+  } else if (i === 1) {
+    try { const all = JSON.parse(localStorage.getItem(AGE_KEY)) || {}; delete all[ageGameKey()]; delete all.device; localStorage.setItem(AGE_KEY, JSON.stringify(all)); } catch (e) {}
+    logEvent('age_screen', 'grownup_reset');
+  } else return false;
+  await wtCard(AGE_TEXT.fixDone, [AGE_TEXT.ok]);
+  if (typeof wtDraw === 'function') wtDraw();
+  return true;
 }
 // A world this child is already in, or already listed, from before the age screen (or before a grown-up's change):
 // a public world this child may not visit sends them home; their own Open world becomes Private
@@ -25613,14 +25636,15 @@ function wtWorldsHtml(inWizard) {
   if (!inWizard && wtFriends.html) h += wtFriends.html();
   const L = WT.list, net = !L && WT.listErr;
   const card = w => {
-    const st = wtCardState(w), can = st === WT_TEXT.openNow && !w.mine && !net;
+    const st = wtCardState(w), can = st === WT_TEXT.openNow && !w.mine && !net && ageLets('join_open') !== 'no';
     return `<div class="qrow"><div class="qn"><b>${esc(w.name)}</b><div class="qs">${w.hero ? esc(fillText(WT_TEXT.worldOf, { hero: w.hero })) + ' · ' : ''}${esc(st)} · ${esc(fillText(WT_TEXT.players, { n: w.count, of: w.limit }))}</div></div>` +
       `<button data-wtj="${+w.n}"${can ? '' : ' disabled'}>${WT_TEXT.join}</button></div>`;
   };
   const ws = (L && L.worlds) || [];
   const dren = ws.filter(w => w.dreneric), open = ws.filter(w => !w.dreneric);
   if (net) h += `<div class="qs">${esc(WT_TEXT.cantSee)}</div>`;
-  if (ageLets('join_open') === 'no') return h + `<div class="qs">${esc(AGE_TEXT.listOff)}</div>` + (inWizard ? '' : `<div class="qh">${WT_TEXT.joinCode}</div><div class="qrow"><input id="wtCode" maxlength="4" autocomplete="off" value="${esc(WT.code)}" style="width:6em;font-size:18px;text-transform:uppercase"><button data-wtcode="1"${WT.code.length === 4 && !net ? '' : ' disabled'}>${WT_TEXT.join}</button></div>` + (WT.msg ? `<div class="qs">${esc(WT.msg)}</div>` : ''));   // CF-022: no Dreneric or Open worlds
+  const ageNo = ageLets('join_open') === 'no';   // CF-022: the lists show, Join greyed, with the words and the grown-up's button
+  if (ageNo) h += `<div class="qs">${esc(AGE_TEXT.listOff)}</div>` + (ageGrownup('join_open') !== 'off' ? `<div class="qrow"><button data-agefix="1">${AGE_TEXT.grownup}</button></div>` : '');
   if (dren.length) h += `<div class="qh">${WT_TEXT.dreneric}</div>` + dren.map(card).join('');
   if (!L || L.open_ok !== false) h += `<div class="qh">${WT_TEXT.openWorlds}</div>` + (open.length ? open.map(card).join('') : `<div class="qs">${WT_TEXT.noneOpen}</div>`);
   if (!inWizard) h += `<div class="qh">${WT_TEXT.joinCode}</div><div class="qrow"><input id="wtCode" maxlength="4" autocomplete="off" value="${esc(WT.code)}" style="width:6em;font-size:18px;text-transform:uppercase"><button data-wtcode="1"${WT.code.length === 4 && !net ? '' : ' disabled'}>${WT_TEXT.join}</button></div>`;
@@ -25809,6 +25833,7 @@ function wtPaneClick(e) {
   if (b.dataset.wtgo) return wtSendHome(b.dataset.wtgo);
   if (b.dataset.wtno) { WT.sendTo = ''; return wtDraw(); }
   if (b.dataset.wtj) return wtJoinNum(+b.dataset.wtj);
+  if (b.dataset.agefix) return ageFix();   // CF-022: a grown-up fixes a mistaken answer
   if (b.dataset.wtcode) return wtJoinCode(WT.code);
   if (b.dataset.wthome) return wtGoHome('');
   if (wtFriends.click) return wtFriends.click(b);
@@ -25936,7 +25961,7 @@ function frAddHtml(p) {
 function frHtml() {
   if (!togetherOn()) return '';
   const can = ageLets('friends');   // CF-022
-  if (can === 'no') return `<div class="qh">${AGE_TEXT.friendsHead}</div><div class="qs">${esc(AGE_TEXT.friends)}</div>`;
+  if (can === 'no') return `<div class="qh">${AGE_TEXT.friendsHead}</div><div class="qs">${esc(AGE_TEXT.friends)}</div>` + (ageGrownup('friends') !== 'off' && ageLets('join_open') !== 'no' ? `<div class="qrow"><button data-agefix="1">${AGE_TEXT.grownup}</button></div>` : '');
   if (can === 'ask') return `<div class="qrow"><div class="qn"><b>${AGE_TEXT.friendsHead}</b></div><button data-frage="1">${AGE_TEXT.friendsShow}</button></div>`;
   const D = FR.data;
   if (D && D.on === false) return '';

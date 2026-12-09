@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.226: A grown-up can fix a mistaken age answer; the world lists stay in view (CF-022 follow-up)
+- **Why** (Nick, testing 0.6.223: "once I say I'm under 13 I am stuck and I can't join the open world no room for mistakes", and "there are no open worlds listed"): after Under 13, only Delete my data could undo the answer, and the Worlds tab hid the Dreneric and Open lists.
+- **What**: a button *A grown-up is here* under the "off for now" line in the Worlds tab (and the Friends line), and on the Under 13 card. It asks for the grown-up PIN (`grownupCheck('age')`), then offers *Turn them on* (Join Open and Dreneric worlds, Let my child make an Open world, Friends: the grown-up's own switches, saved like For grown-ups), *Ask the age question again* (forgets this game's answer on the device) or *Cancel*. The child still has no button that changes the answer (neutral screen rule). The Dreneric and Open worlds now stay in the list while Off, with Join greyed.
+- **Records**: `age_screen` gets `grownup_on` and `grownup_reset` (never the answer). Listed in `docs/EVENTS.md`; the "Gameplay records" row covers them. Privacy page unchanged (the answer still never leaves the device).
+- **Checked live** (read-only query): `world_list` returns the 4 Dreneric worlds to anyone; the empty list in Nick's picture was the game hiding it for Under 13.
+- **Tests**: `age-screen.test.mjs` (the grown-up's fix: PIN first, the switches, the reset, only two ways in), browser test "CF-022" (list shows with Join greyed, the grown-up button). **Not checked**: a real phone or tablet; Nick has not played it yet.
+
 ## 0.6.225: A throw never digs this child's own target ring (Nick's picture of 9 Dec 2026)
 - **Bug**: Nick's bullseye dug a crater on his blue ring (the child's own practice ring). The ring is painted at its spot's height, so the dug cells left blocks poking through it; and a ring spot whose ground is dug is no longer "as the seed made it", so the ring could jump to the next spot. The residents' red and white ring was already guarded; the child's own ring was not.
 - **Fix**: `catDigGuard` also keeps the child's current ring (`catRingWorld`) and CAT.hitR + 1.5 metres round it, like the residents' ring. Rings already dug in a world move to an undug spot by themselves.
