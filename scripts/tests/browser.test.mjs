@@ -7066,7 +7066,11 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
     // keys: Up raises the angle, Right pulls harder, A turns left, 4 picks the cannonball
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('KeyA'); await page.keyboard.press('Digit4');
     const k = await page.evaluate(() => ({ h: window.gameTest.cat.hero(), at: window.gameTest.cat.at() }));
+<<<<<<< HEAD
     assert.equal(k.h.ang, 46); assert.equal(k.h.pull, 6.1);   // 0.6.222 (SPEC-111): one step, 1 degree and 0.1 assert.equal(k.h.what, 3); assert.equal(k.at.turn, 5);
+=======
+    assert.equal(k.h.ang, 50); assert.equal(k.h.pull, 7); assert.equal(k.h.what, 3); assert.equal(k.at.turn, 5);
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
     assert.ok(await page.evaluate(() => !!document.querySelector('#catPanel .cw.on[data-cw="3"]')), 'the chosen thing shows in blue');
     // a throw at the ring with the right pull lands near it; the result line says where it landed
     const shot = await page.evaluate(async () => {
@@ -7111,6 +7115,7 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
     assert.deepEqual(saved[1], saved[0]);
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [catapultGame()] }));
+<<<<<<< HEAD
 // ---- SPEC-111 (0.6.222): throws dig holes and knock trees down; finer aiming ----
 test('SPEC-111: a rock digs 1 block and a cannonball a crater of 4, the blocks pop out and are collected; a second hit digs deeper; placed blocks, the castle and the range are never dug; trees fall; finer aiming', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
@@ -7180,6 +7185,8 @@ test('SPEC-111: a rock digs 1 block and a cannonball a crater of 4, the blocks p
     if (process.env.CAT_SHOT) await page.screenshot({ path: process.env.CAT_SHOT + '-111.png' });
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [catapultGame()] }));
+=======
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 // Nick's bug of 8 Dec 2026 (0.6.198): at this range the field points west, and the hero's spot behind the catapult had its back
 // edge on the next cell, one block higher: the hero started inside the ground and could not move. Now the hero stands on the
 // highest land under the whole body, and a hero found inside blocks is lifted out.
@@ -7301,6 +7308,7 @@ for (const [nm, dev] of [['laptop', { viewport: { width: 1266, height: 584 }, de
       assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
     }, { device: dev, saves: [], choice: 'new', init: () => { try { localStorage.setItem('kidsgame.together', 'off'); } catch (e) {} } }));
 
+<<<<<<< HEAD
 // ---- Friends (SPEC-116, EPIC-12) ----
 test('SPEC-116: Friends at the top of the Worlds tab: a request with Accept, online in green with what they do, Join only where allowed', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
@@ -7338,6 +7346,8 @@ test('SPEC-116: Friends at the top of the Worlds tab: a request with Accept, onl
     assert.deepEqual(r, { head: true, ask: true, online: true, offline: true, join: true, noInvite: true, dot: true, showAs: true, greyed: true, noTyping: true });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: process.env.SHOT_DEV === 'phone' ? PHONE_TALL : process.env.SHOT_DEV === 'wide' ? PHONE_WIDE : PC, saves: [readyGame()] }));
+=======
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 // ---- Worlds and My World tabs (SPEC-113, EPIC-12) ----
 test('SPEC-113: the Worlds tab lists the Dreneric worlds first, then Open worlds, never a code; a full world cannot be joined', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
@@ -7366,6 +7376,7 @@ test('SPEC-113: the Worlds tab lists the Dreneric worlds first, then Open worlds
     assert.deepEqual(r, { order: true, hero: true, count: true, join208: true, full209: true, codeBox: true, mineHidden: true });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: process.env.SHOT_DEV === 'phone' ? PHONE_TALL : process.env.SHOT_DEV === 'wide' ? PHONE_WIDE : PC, saves: [readyGame()] }));
+<<<<<<< HEAD
 // SPEC-111 (0.6.222): the aiming panel with its - and + buttons fits a phone on its side and a phone held upright
 for (const [name, vp] of [['side', { width: 780, height: 360 }], ['upright', { width: 360, height: 740 }]]) {
   test('SPEC-111: the aiming panel fits a phone held ' + name, { skip, timeout: 300000 }, () =>
@@ -7384,3 +7395,5 @@ for (const [name, vp] of [['side', { width: 780, height: 360 }], ['upright', { w
       assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
     }, { saves: [catapultGame()], device: { viewport: vp, hasTouch: true, isMobile: true } }));
 }
+=======
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))

@@ -26,6 +26,7 @@ assets/**/*.zip
 releases/
 build-requests/
 build-android-work/
+<<<<<<< HEAD
 
 # Google Play and Cloud service-account keys (SPEC-115): never in the repository, whatever the file is called.
 # scripts/tests/play-release.test.mjs also fails if a key's contents are found in any tracked file.
@@ -36,3 +37,5 @@ drenerics-play-*.json
 drenerics-release*.json
 *-credentials.json
 *.pem
+=======
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))

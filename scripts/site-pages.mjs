@@ -29,6 +29,7 @@ export function gameHistory(game) {
   return list;
 }
 
+<<<<<<< HEAD
 // SPEC-115: the release note Google Play shows for a version (internal, closed testing and production): the version's
 // "What has changed" lines for players (never the `web` lines), one a line. The build laptop's play-release.mjs reads
 // docs/play/release-note.txt and refuses a note over 500 characters or one that promotes; scripts/tests/play-release.test.mjs
@@ -36,6 +37,8 @@ export function gameHistory(game) {
 export const PLAY_NOTE_FILE = 'docs/play/release-note.txt';
 export function playNote(list) { return list[0].items.join('\n') + '\n'; }
 
+=======
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 export function gameVersion(game) {
   const m = game.match(/const VERSION = '([^']+)'/);
   if (!m) throw new Error('VERSION was not found in the game file');
@@ -403,7 +406,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const list = gameHistory(game);
   fs.writeFileSync(path.join(root, NOTES_FILE), releaseNotesPage(list));
   console.log(`${NOTES_FILE}: ${list.length} versions, newest ${list[0].v}`);
+<<<<<<< HEAD
   fs.writeFileSync(path.join(root, PLAY_NOTE_FILE), playNote(list));   // SPEC-115
+=======
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
   fs.writeFileSync(path.join(root, 'www/robots.txt'), robotsTxt());
   fs.writeFileSync(path.join(root, 'www/sitemap.xml'), sitemapXml());
   console.log('www/robots.txt and www/sitemap.xml written');

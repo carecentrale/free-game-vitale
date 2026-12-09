@@ -13,7 +13,11 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 |---|---|---|---|
 | `session_start` | The game opens | Game version | "Gameplay records" (named since 0.6.87) |
 | `world_loaded` | A world is ready to play | How it was opened (new, saved, shared) and the world's seed number | "Gameplay records" (named since 0.6.87) |
+<<<<<<< HEAD
 | `world_joined` | A shared world is opened again from a saved game, or (SPEC-113) visited by its code from the Worlds tab, or (SPEC-116) joined through a friend or an invite | "resume", "code", "friend" or "invite" | "Gameplay records" (named since 0.6.87) |
+=======
+| `world_joined` | A shared world is opened again from a saved game, or (SPEC-113) visited by its code from the Worlds tab | "resume", or "code" | "Gameplay records" (named since 0.6.87) |
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 | `world_shared` | The owner of a world chooses who can join (SPEC-113): in the start wizard's card or the My World tab | `just-me`, `private` or `open` | "Gameplay records" |
 | `world_unlisted` | A grown-up taps Take off the list or Close it now for their child's world in For grown-ups (SPEC-113) | `grownup` | "Gameplay records" |
 | `world_list_join` | The child joins an Open world from the Worlds tab or the start list (SPEC-113) | The world code | "Gameplay records" |
@@ -21,12 +25,15 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `world_full` | A join is refused because the world is full (SPEC-113) | The world code, or `list` | "Gameplay records" |
 | `world_sent_home` | The world's owner sends a visitor home (SPEC-113) | `5m` or `24h` (never who) | "Gameplay records" |
 | `share_prompt_shown` | The once-only "Want friends to visit?" card shows after the owner's minutes of play in a Just me world (SPEC-113) | The world code | "Gameplay records" |
+<<<<<<< HEAD
 | `friend_request` | The child taps Add friend on a player in the same world (SPEC-116) | `sent`, or why not: `full`, `off`, `self_off`, `many`, `already`, `gone` (never who) | "Gameplay records" |
 | `friend_accepted` | Two players become friends (SPEC-116): this child tapped Accept, both asked each other, or the other child said yes | `yes`, `both` or `theirs` | "Gameplay records" |
 | `friend_declined` | The child taps No thanks on a friend request (SPEC-116). The sender is not told | Nothing | "Gameplay records" |
 | `friend_removed` | A friend is removed (SPEC-116): the child held on a friend, or a grown-up tapped Remove in For grown-ups | `child` or `grownup` | "Gameplay records" |
 | `friend_blocked` | A grown-up taps Block or Unblock on a player in For grown-ups (SPEC-116) | `grownup` or `unblock` | "Gameplay records" |
 | `show_offline` | The child taps Online or Offline next to Show me as in the Friends section (SPEC-116) | `on` or `off` | "Gameplay records" |
+=======
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 | `game_started` | The start questions are finished | Start mode chosen | "Gameplay records" |
 | `hero_made` | The start questions are finished (0.6.125) | The hero picked: people, kind of hero, avatar number, face, hair colour and skin numbers, like `elf ranger avatar 5 face 2 hair 3 skin 4` (game words and numbers only, never the name; face, hair colour and skin since 0.6.161, SPEC-078). Since 0.6.126 (SPEC-060) the boy/girl/neither word is no longer recorded | "Gameplay records" |
 | `hero_changed` | The hero's picture or name is changed in Settings (0.6.125) | `picture` with the same game words and numbers, `converted` with the 3D look given once to a hero saved before 0.6.161 (people, kind of hero, face, hair colour, skin), or `name rolled` / `name pieces` (never the name itself) | "Gameplay records" |
@@ -65,7 +72,11 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `power_up` | A power goes up a level | Power name and level | "Gameplay records" |
 | `enemy_defeated` | A monster is defeated (alone or in a shared world) | Monster kind | "Gameplay records" |
 | `climb` | Double jump and climbing (0.6.190, SPEC-101), each kind at most once every 5 minutes: the hero's second jump, a pull-up onto a ledge, the first-time tip shown, a monster climbing a 2-block ledge, a monster giving up a chase | `double_jump`, `pull_up`, `tip`, `monster_climb`, `monster_gave_up`. Game words only | Nick's tracking rule of 23 Nov 2026 (every feature records). "Gameplay records" |
+<<<<<<< HEAD
 | `catapult` | Catapult ranges at castles (0.6.195, SPEC-103), each kind at most once every 5 minutes: the hero steps up to a catapult, throws (with what), hits the ring, a bullseye, knocks the practice hut down, a resident's tip shown, a stage reached, today's Catapult practice started or done, Fire Boots earned, a tree burnt by a fireball; since 0.6.222 (SPEC-111): a tree knocked down by a rock or cannonball, a hole or crater dug, a hole dug deeper, a throw that bounced off a protected place | `step_up`, `throw pumpkin` (or `rock`, `fireball`, `cannonball`), `hit`, `bullseye`, `hut_down`, `tip`, `stage steady`, `stage sure_shot`, `quest_go`, `quest_done`, `boots`, `tree_burnt`, `tree_down`, `crater`, `deeper`, `bounced`. Game words only | Nick's tracking rule of 23 Nov 2026 (every feature records). "Gameplay records" |
+=======
+| `catapult` | Catapult ranges at castles (0.6.195, SPEC-103), each kind at most once every 5 minutes: the hero steps up to a catapult, throws (with what), hits the ring, a bullseye, knocks the practice hut down, a resident's tip shown, a stage reached, today's Catapult practice started or done, Fire Boots earned, a tree burnt by a fireball | `step_up`, `throw pumpkin` (or `rock`, `fireball`, `cannonball`), `hit`, `bullseye`, `hut_down`, `tip`, `stage steady`, `stage sure_shot`, `quest_go`, `quest_done`, `boots`, `tree_burnt`. Game words only | Nick's tracking rule of 23 Nov 2026 (every feature records). "Gameplay records" |
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 | `world_entered` | This device is connected to its shared world's live channel (0.6.87) | None | "Gameplay records" |
 | `world_players` | First list of players after connecting (0.6.87) | `players N`, this child included | "Gameplay records" |
 | `player_joined` | Another device came into the world; recorded by the leading device only, so it is not counted twice (0.6.87) | Its visit code, `players N` | "Gameplay records" |
@@ -188,6 +199,7 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 | `world_list` | While the Worlds tab or the start list is open, every 30 seconds (SPEC-113) | This game's id and secret (none in the start wizard). The answer holds only world names, the owners' game-made hero names, counts and limits: never a world code | "Open worlds and the Worlds tab (since 0.6.218)" |
 | `world_list_join` | Join on a listed world (SPEC-113): the world code comes back only after a place is given | This game's id and secret, the listed world's number, this visit code | "Open worlds and the Worlds tab (since 0.6.218)" |
 | `world_send_home` | The world's owner sends a visitor home (SPEC-113) | This game's id and secret, the world code, the visitor's visit code, 5 minutes or 24 hours | "Open worlds and the Worlds tab (since 0.6.218)" |
+<<<<<<< HEAD
 | `friend_ping` | Every 60 seconds while playing (the owner's `friend_poll_secs`, 30 at the lowest), and when the Worlds tab opens (SPEC-116, migration 0054) | This game's id and secret, the world code it is in (kept on the server, never shown to a friend), this child's Show me as (online or offline) and one activity word from a fixed list (own world, shared world, dungeon, quest, with a quest word such as `firstdive`). The answer: each friend's game-made hero name, Online or Offline, one activity word and the shared world's name (never a code or a place), the requests and invites waiting, and which players in this world are friends already (visit codes) | "Friends (since 0.6.220)" |
 | `friend_ask` | Add friend on a player in the same world (SPEC-116) | This game's id and secret, the world code, the other player's visit code | "Friends (since 0.6.220)" |
 | `friend_answer` | Accept or No thanks on a friend request (SPEC-116) | This game's id and secret, the request's handle (letters from the server, never a game id), yes or no | "Friends (since 0.6.220)" |
@@ -198,6 +210,8 @@ Sent every 10 seconds. World code, game version, kind, position rounded to 0.1, 
 | `friend_parent_list` | For grown-ups and the parent portal, Your child's friends (SPEC-116) | Read only, with the grown-up's sign-in. The answer: each of their games' friends (game-made names, date added) and blocked players | "Friends (since 0.6.220)" |
 | `friend_parent_set` | Remove, Block or Unblock in For grown-ups or the parent portal (SPEC-116) | The game, the friend's handle and the action, with the grown-up's sign-in | "Friends (since 0.6.220)" |
 | `friend_admin_counts` | Owner admin, Shared worlds card (SPEC-116), owner only | Nothing: the answer is counts only (requests, accepts, removes, blocks, invites for 30 days; friend pairs; players showing online) | "Friends (since 0.6.220)" |
+=======
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 | `report_add` | A child sends a report (0.6.91, SPEC-038). Kept up to the owner's period (12 months to start), then deleted automatically; only the owner's account reads it | Kind, category; for an AI line its number; for a build the world code, place, direction looked and blocks changed nearby; for a player their visit code; this visit code; the time. Nothing typed, no name, no picture | "Reports (since 0.6.91)" |
 | `report_delete_mine` | Delete my data on a device (0.6.92, SPEC-010): deletes the reports that device sent | The keys the server gave that device for its reports. Nothing else | "Reports (since 0.6.91)" |
 | `reports_purge` | Called by `report_add` and the owner's page: deletes reports older than the keep period. Sends nothing about the player | None | "Reports (since 0.6.91)" |
@@ -294,7 +308,11 @@ Sent over the shared world's live connection to the other devices in that world 
 
 | Message | What it carries | Privacy page row |
 |---|---|---|
+<<<<<<< HEAD
 | `block` | A block placed or dug: position and block type (since 0.6.222 also the blocks a hero's catapult throw digs, SPEC-111: the same message) | "Shared world" |
+=======
+| `block` | A block placed or dug: position and block type | "Shared world" |
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 | `ws` | The leading device's world state: monsters, carts and guards, their places and life, a clock | "Shared world: game things (since 0.6.81)" |
 | `hit` | A hit on a monster: monster id and damage | "Shared world: game things (since 0.6.81)" |
 | `defeat` | A monster defeated: id, place, how the reward is shared | "Shared world: game things (since 0.6.81)" |
@@ -303,7 +321,11 @@ Sent over the shared world's live connection to the other devices in that world 
 | `pick` | Asking to pick a thing up | "Shared world: game things (since 0.6.81)" |
 | `taken` | Who picked a thing up (visit code) | "Shared world: game things (since 0.6.81)" |
 | `give` | A gift to a castle's restoration (0.6.117, SPEC-050 part H): the castle, the project, gems or blocks, how many and the step it was for (no player name) | "Shared world: game things (since 0.6.81)" |
+<<<<<<< HEAD
 | `chop` | A tree chopped (0.6.153): the tree's place (two numbers), so every device shows the stump (since 0.6.222 also a tree knocked down by a catapult throw, SPEC-111) | "Shared world: game things (since 0.6.81)" |
+=======
+| `chop` | A tree chopped (0.6.153): the tree's place (two numbers), so every device shows the stump | "Shared world: game things (since 0.6.81)" |
+>>>>>>> 28d4ea8 (0.6.218: Worlds and My World tabs, Open and Dreneric worlds, grown-up switches, free-plan throttle (EPIC-12, SPEC-113))
 | `cat` | A hero's catapult throw at a castle's range (0.6.195, SPEC-103): the range (the castle's place), the catapult's number, the angle, the pull, the turn and what was thrown (a number 0 to 3), so friends see the same throw. One per throw, at most one every 2 seconds | "Shared world: game things (since 0.6.81)" |
 | `cath` | The leading device's practice hut at a range (0.6.195, SPEC-103): the range, the hut's spot number, how damaged it is (0 to 100) and how long ago it fell. Sent when it changes and every 10 seconds while a player is near | "Shared world: game things (since 0.6.81)" |
 | `snap` | Things on the ground and the eaten trees, for a device that just joined | "Shared world: game things (since 0.6.81)" |
