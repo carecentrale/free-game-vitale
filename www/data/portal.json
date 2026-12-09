@@ -293,7 +293,7 @@
       "part": "limits",
       "group": "others",
       "name": "Join other worlds",
-      "line": "Join other worlds: by code, when a friend invites, and the Dreneric worlds. Off: your child stays in their own world.",
+      "line": "Join other worlds: by code and when a friend invites. Off: your child stays in their own world.",
       "key": "join_worlds",
       "safe": [
         "off",
@@ -305,8 +305,8 @@
       "id": "join_open",
       "part": "limits",
       "group": "others",
-      "name": "Join Open worlds",
-      "line": "Join other children's Open worlds from the Worlds list. Off: only the Dreneric worlds and worlds joined with a code.",
+      "name": "Join Open and Dreneric worlds",
+      "line": "Join the game's Dreneric worlds and other children's Open worlds from the Worlds list. Off until you turn it On for a child under 13; a child who tells the game they are 13 or older can join unless you choose Off. Off: only worlds joined with a code.",
       "key": "join_open",
       "safe": [
         "off",
@@ -332,7 +332,7 @@
       "part": "limits",
       "group": "others",
       "name": "Let my child make an Open world",
-      "line": "Your child can list their world so anyone can join (it shows only a game-made name). Off: Private (code) at most.",
+      "line": "Your child can list their world so anyone can join (it shows only a game-made name). Off until you turn it On for a child under 13, as above. Off: Private (code) at most.",
       "key": "open_worlds",
       "safe": [
         "off",
@@ -356,7 +356,7 @@
       "part": "limits",
       "group": "others",
       "name": "Friends",
-      "line": "Your child can add friends they meet in a shared world and see when they are online. No chat. Off: no Friends list, and your child shows as offline.",
+      "line": "Your child can add friends they meet in a shared world and see when they are online. No chat. Off until you turn it On for a child under 13, as above. Off: no Friends list, and your child shows as offline.",
       "key": "friends",
       "safe": [
         "off",

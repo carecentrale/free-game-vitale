@@ -427,8 +427,11 @@ test('the levels read from a saved game keep only whole numbers inside the band;
 
 test('the game never asks for an age, a birthday or a school year: ages appear only as labels in the parent area', () => {
   // (the word list itself is left out: "birthday" is a word to spell)
+  // The one exception is the neutral age screen before Open worlds, the Dreneric worlds and Friends (CF-022, Nick's decision
+  // of 9 Dec 2026): Under 13 or 13 or older, kept on the device only. It is checked in age-screen.test.mjs and left out here.
   const noWords = c => c.slice(0, c.indexOf('const QUIZ_WORD_ROWS = [')) + c.slice(c.indexOf('// Every word as [word'));
-  const code = noWords(game.slice(game.indexOf('<script type="module">')));
+  const noAge = c => c.slice(0, c.indexOf('// ---- Age screen and safe starts')) + c.slice(c.indexOf('// ---- end of age screen and safe starts ----'));
+  const code = noAge(noWords(game.slice(game.indexOf('<script type="module">'))));
   const hits = [...code.matchAll(/[^\n]*\b(?:ages? \d|years? old|birthday|date of birth|school year|grade \d|how old)[^\n]*/gi)].map(m => m[0]);
   assert.ok(hits.length >= 1, 'the age hints for the parent are missing');
   for (const line of hits) assert.ok(/LEARN_BANDS|The game never asks an age|never asks an age/.test(line), 'an age is mentioned outside the parent area labels: ' + line.trim().slice(0, 120));

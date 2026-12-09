@@ -2330,7 +2330,7 @@ $('activityBody').addEventListener('click', async e => {
 // A change here is written to parent_settings with where it came from; the database lists it in parent_changes (Undo).
 let PORTAL = null, portalPart = 'home', portalIsOwner = false, histShown = 0, histRows = [];
 const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, badges: [1, 5, 25, 100, 500], oldDays: 7 };   // the owner's portal_lines and portal_days (market_settings), read at start; SPEC-098: buy_live, the quiz badge steps, glance_old_days
-const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'on', share_world: 'on', open_worlds: 'on', friends: 'on', friends_show: 'choose' };   // the game's own starting values, until a grown-up chooses here
+const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Open worlds, the Dreneric worlds and Friends start Off until a grown-up chooses (13 or older: the game's age screen)   // the game's own starting values, until a grown-up chooses here
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
 // web, and the kind of device. Nothing about the child or the account.
@@ -2352,7 +2352,7 @@ const WEB_CTL = {
   together: S => psSel('together', [['on', 'On'], ['off', 'Off']], S.together ?? PORTAL_DEFAULTS.together, 'Playing together', true),
   // SPEC-113 (EPIC-12, migration 0053): the server keeps these rules for every game of this grown-up
   join_worlds: S => psSel('join_worlds', [['on', 'On'], ['off', 'Off']], S.join_worlds ?? PORTAL_DEFAULTS.join_worlds, 'Join other worlds', true),
-  join_open: S => psSel('join_open', [['on', 'On'], ['off', 'Off']], S.join_open ?? PORTAL_DEFAULTS.join_open, 'Join Open worlds', true),
+  join_open: S => psSel('join_open', [['on', 'On'], ['off', 'Off']], S.join_open ?? PORTAL_DEFAULTS.join_open, 'Join Open and Dreneric worlds', true),
   share_world: S => psSel('share_world', [['on', 'On'], ['off', 'Off']], S.share_world ?? PORTAL_DEFAULTS.share_world, "Share my child's world", true),
   worlds_now: () => { setTimeout(() => loadWorldsNow().catch(() => { const b = $('worldsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="worldsNow" class="muted">Loading...</div>'; },
   open_worlds: S => psSel('open_worlds', [['on', 'On'], ['off', 'Off']], S.open_worlds ?? PORTAL_DEFAULTS.open_worlds, 'Let my child make an Open world', true),
@@ -2650,7 +2650,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
 const histVal = (k, v) => v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);

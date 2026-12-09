@@ -7337,7 +7337,72 @@ test('SPEC-116: Friends at the top of the Worlds tab: a request with Accept, onl
     delete r.args;
     assert.deepEqual(r, { head: true, ask: true, online: true, offline: true, join: true, noInvite: true, dot: true, showAs: true, greyed: true, noTyping: true });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
-  }, { device: process.env.SHOT_DEV === 'phone' ? PHONE_TALL : process.env.SHOT_DEV === 'wide' ? PHONE_WIDE : PC, saves: [readyGame()] }));
+  }, { device: process.env.SHOT_DEV === 'phone' ? PHONE_TALL : process.env.SHOT_DEV === 'wide' ? PHONE_WIDE : PC, saves: [readyGame()],
+    init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ device: 'o13' })) }));   // CF-022: a child who said 13 or older
+// ---- Age screen and safe starts (CF-022) ----
+test('CF-022: Friends, Open and Dreneric worlds start Off: a neutral age screen, Under 13 stays Off until a grown-up turns it On', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(async () => {
+      const F = window.gameTest.friends, W = window.gameTest.worlds, A = window.gameTest.age, out = {}, calls = [];
+      F.hooks.rpc = async fn => { calls.push(fn); return { data: { on: true, rule: 'choose', max: 50, friends: [], asks: [], here: [], sent: [], invites: [] } }; };
+      W.hooks.rpc = async fn => { calls.push(fn); return fn === 'world_list' ? { data: { off: false, open_ok: true, worlds: [{ n: 101, name: 'Dreneric shared world 1', hero: '', count: 1, limit: 32, dreneric: true }] } } : { data: { ok: false, why: 'gone' } }; };
+      out.start = [A.lets('join_open'), A.lets('open_worlds'), A.lets('friends')].join(',');
+      await F.ping(true);
+      out.noPing = !calls.includes('friend_ping');
+      await W.list(true); W.tab('worlds'); W.draw();
+      out.askBtn = !!document.querySelector('#worldsPane [data-frage]');
+      document.querySelector('#worldsPane [data-wtj="101"]').click();
+      await new Promise(ok => setTimeout(ok, 50));
+      const card = document.getElementById('ageCard'), bs = [...card.querySelectorAll('.arow button')];
+      out.words = card.querySelector('.atext').textContent + ' | ' + bs.map(b => b.textContent).join(' | ');
+      out.same = bs.length === 2 && bs[0].className === bs[1].className && getComputedStyle(bs[0]).backgroundColor === getComputedStyle(bs[1]).backgroundColor;
+      bs[0].click();   // Under 13
+      await new Promise(ok => setTimeout(ok, 50));
+      out.stored = localStorage.getItem('kidsgame.age').includes('u13');
+      out.grownupCard = !!document.getElementById('wtCard') && document.querySelector('#wtCard .atext').textContent.includes('A grown-up can turn them on');
+      document.querySelector('#wtCard [data-wt="0"]').click();
+      out.noJoin = !calls.includes('world_list_join');
+      W.draw();
+      out.listOff = W.html().includes('Open worlds and Dreneric worlds are off for now') && !document.querySelector('#worldsPane [data-wtj]');
+      out.friendsOff = W.html().includes('Friends is off for now');
+      out.after = [A.lets('join_open'), A.lets('friends')].join(',');
+      A.grownup('join_open', 'on'); A.grownup('friends', 'on');
+      out.grownupOn = [A.lets('join_open'), A.lets('friends')].join(',');
+      await F.ping(true);
+      out.pingNow = calls.includes('friend_ping');
+      A.grownup('join_open', 'off');
+      out.grownupOff = A.lets('join_open');
+      out.noScreenAgain = !document.getElementById('ageCard');
+      return out;
+    });
+    await page.evaluate(() => { window.gameTest.friends.hooks.rpc = null; window.gameTest.worlds.hooks.rpc = null; });
+    assert.deepEqual(r, { start: 'ask,ask,ask', noPing: true, askBtn: true, words: 'Before you play with others: how old are you? | Under 13 | 13 or older', same: true,
+      stored: true, grownupCard: true, noJoin: true, listOff: true, friendsOff: true, after: 'no,no', grownupOn: 'yes,yes', pingNow: true, grownupOff: 'no', noScreenAgain: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+test('CF-022: 13 or older goes ahead unless a grown-up chose Off; the answer is never sent', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(async () => {
+      const W = window.gameTest.worlds, A = window.gameTest.age, out = {}, sent = [];
+      W.hooks.rpc = async (fn, a) => { sent.push(fn + JSON.stringify(a || {})); return fn === 'world_list' ? { data: { off: false, open_ok: true, worlds: [{ n: 208, name: 'WorldGame-208', hero: 'Pell 9', count: 1, limit: 4 }] } } : { data: { ok: false, why: 'gone' } }; };
+      await W.list(true); W.tab('worlds'); W.draw();
+      document.querySelector('#worldsPane [data-wtj="208"]').click();
+      await new Promise(ok => setTimeout(ok, 50));
+      document.querySelectorAll('#ageCard .arow button')[1].click();   // 13 or older
+      await new Promise(ok => setTimeout(ok, 100));
+      out.joined = sent.some(s => s.startsWith('world_list_join'));
+      out.lets = [A.lets('join_open'), A.lets('open_worlds'), A.lets('friends')].join(',');
+      A.grownup('open_worlds', 'off');
+      out.off = A.lets('open_worlds');
+      out.neverSent = !sent.some(s => /u13|o13|age/.test(s));
+      return out;
+    });
+    await page.evaluate(() => { window.gameTest.worlds.hooks.rpc = null; });
+    assert.deepEqual(r, { joined: true, lets: 'yes,yes,yes', off: 'no', neverSent: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
 // ---- Worlds and My World tabs (SPEC-113, EPIC-12) ----
 test('SPEC-113: the Worlds tab lists the Dreneric worlds first, then Open worlds, never a code; a full world cannot be joined', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {

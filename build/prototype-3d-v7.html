@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.222 (3D)</title>
+<title>Adventurers of Drenerics v0.6.223 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -455,7 +455,15 @@
   #wlCard .ayes{border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
   #wlCard .ano{border:2px solid var(--wb);background:transparent;color:var(--wt)}
   #wlCard .askX{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:2px solid var(--wb);background:transparent;color:var(--wt);font-size:18px;cursor:pointer}
-  #wlCard .atext{margin:8px 30px 10px}   /* the Winter Lights card (0.6.189, SPEC-094) */
+  #wlCard .atext{margin:8px 30px 10px}
+  /* The Worlds tab's cards (SPEC-113) and the age screen (CF-022): the same warm box. Both age buttons look the same (neutral) */
+  #wtCard .abox,#ageCard .abox{position:relative;background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.25);padding:22px 18px 18px;width:min(440px,94vw);box-sizing:border-box;font-family:system-ui,sans-serif;font-size:17px;text-align:center}
+  #wtCard .atext,#ageCard .atext{margin:16px 30px 18px;line-height:1.45;font-weight:600}
+  #wtCard .arow,#ageCard .arow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  #wtCard .arow button,#ageCard .arow button{min-height:56px;min-width:120px;padding:10px 20px;border-radius:999px;font-size:17px;font-weight:800;cursor:pointer}
+  #wtCard .ayes{border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
+  #wtCard .ano,#ageCard .aage{border:2px solid var(--wb);background:transparent;color:var(--wt)}
+  #wtCard .askX,#ageCard .askX{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:2px solid var(--wb);background:transparent;color:var(--wt);font-size:18px;cursor:pointer}   /* the Winter Lights card (0.6.189, SPEC-094) */
   /* The catapult's aiming panel (0.6.195, SPEC-103): a warm panel at the bottom right (phones: along the bottom), the field stays in view */
   #catPanel{position:fixed;right:12px;bottom:12px;z-index:30;width:min(400px,calc(100vw - 24px));box-sizing:border-box;background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.25);padding:10px 12px;font-family:system-ui,sans-serif;font-size:15px;zoom:.75}
   #catPanel .ctop{display:flex;align-items:center;gap:8px;padding-right:48px;position:relative;line-height:1.3}
@@ -7590,6 +7598,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.223', title: 'Playing with others: a grown-up decides', items: [
+    'Open worlds, Dreneric worlds and Friends now start off until a grown-up turns them on.',
+    'The first time you try them, the game asks if you are under 13 or 13 or older. Your answer stays on your device.',
+  ] },
   { v: '0.6.222', title: 'Catapults hit harder', items: [
     'Catapults hit harder: rocks, cannonballs and fireballs now knock trees down and dig holes. Collect what pops out!',
     'Hit the same spot again to dig deeper.',
@@ -16634,8 +16646,8 @@ async function syncParent() {
       if (parentCfg) parentCfg.neutral_avatars = av.error ? was : !!(av.data && av.data.neutral_avatars);
       if (parentCfg && !sk.error && sk.data) { parentCfg.sky_on = sk.data.sky_on !== false; parentCfg.sky_gems = sk.data.sky_gems !== false; }   // not there yet: On
       if (parentCfg && dg && !dg.error && dg.data) { const loc = portalLocal(), at = Date.parse((po && po.data && po.data.updated_at) || '') || 0; for (const k of ['dungeons_on', 'dungeon_max', 'leaderboard_on']) if (dg.data[k] !== null && dg.data[k] !== undefined && at > (loc[k] || 0)) parentCfg[k] = dg.data[k]; }   // SPEC-090: newer than this device's own change
-      if (parentCfg && wj && !wj.error && wj.data) for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) parentCfg[k] = wj.data[k] === 'off' ? 'off' : 'on';   // SPEC-113: not there yet: On
-      if (parentCfg && fr && !fr.error && fr.data) { parentCfg.friends = fr.data.friends === 'off' ? 'off' : 'on'; parentCfg.friends_show = ['off', 'on'].includes(fr.data.friends_show) ? fr.data.friends_show : 'choose'; }   // SPEC-116: not there yet: On, Let my child choose
+      if (parentCfg && wj && !wj.error && wj.data) for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) parentCfg[k] = wj.data[k] === 'off' ? 'off' : wj.data[k] === 'on' || !['join_open', 'open_worlds'].includes(k) ? 'on' : null;   // SPEC-113: not there yet: On; CF-022: join_open and open_worlds keep "not chosen yet" (null) for the age screen
+      if (parentCfg && fr && !fr.error && fr.data) { parentCfg.friends = fr.data.friends === 'off' ? 'off' : fr.data.friends === 'on' ? 'on' : null; parentCfg.friends_show = ['off', 'on'].includes(fr.data.friends_show) ? fr.data.friends_show : 'choose'; }   // SPEC-116: not there yet: On, Let my child choose
       if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
       try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
     }
@@ -18034,7 +18046,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.222';
+const VERSION = '0.6.223';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19475,7 +19487,7 @@ helpEl.addEventListener('click', async e => {
     // SPEC-116 (EPIC-12, migration 0054)
     friends: ['friends', [['on', 'On'], ['off', 'Off']]], friends_show: ['friends_show', [['choose', 'Let my child choose'], ['off', 'Always offline'], ['on', 'Always online']]],
   };
-  const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false, join_worlds: 'on', join_open: 'on', share_world: 'on', open_worlds: 'on', friends: 'on', friends_show: 'choose' };
+  const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Off until a grown-up chooses (13 or older: see the age screen)
   function renderPSet(el, ids) {
     const C = parentCfg || {}, box = document.getElementById(el);
     if (!box) return;
@@ -19736,7 +19748,7 @@ helpEl.addEventListener('click', async e => {
       (pHist.length > pHistShown ? `<button data-phmore="1" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Show more</button>` : '') : '<div style="font-size:13px">No changes yet.</div>') +
       `<div style="font-size:12px;opacity:.75;margin-top:4px">Kept ${PORTAL_NUM.days} days.</div>`;
   }
-  const P_WORDS = { friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is', trading_on: 'Trading',
+  const P_WORDS = { friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is', trading_on: 'Trading',
     email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names', neutral_avatars: 'Neutral avatars',
     sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
   function renderPDelete() {
@@ -25370,6 +25382,78 @@ async function resumeWorld(id) {
   }
 }
 
+// ---- Age screen and safe starts (CF-022, Nick's decision of 9 Dec 2026) ----
+// Open worlds, the Dreneric worlds, making an Open world and Friends start Off for a child under 13 until a grown-up turns
+// them On (parent_settings join_open, open_worlds, friends: empty means not chosen yet). The first time a child tries one of
+// them, a neutral age screen asks "Under 13" or "13 or older": both buttons look the same, nothing on it says what either
+// answer opens, and the child cannot change the answer afterwards (only Delete my data, a grown-up's step, clears it).
+// The answer stays on this device (AGE_KEY, one per game): it is never sent, saved in the saved game or the cloud save, or
+// put in a record. 13 or older: these work unless a grown-up chose Off. Records: age_screen (shown, answered, closed) only,
+// never the answer.
+const AGE_KEY = 'kidsgame.age';
+const AGE_TEXT = {
+  ask: 'Before you play with others: how old are you?', under: 'Under 13', over: '13 or older',
+  join_open: 'Open worlds and Dreneric worlds are off for now. A grown-up can turn them on in Settings, For grown-ups.',
+  open_worlds: 'Making your world Open is off for now. A grown-up can turn it on in Settings, For grown-ups.',
+  friends: 'Friends is off for now. A grown-up can turn it on in Settings, For grown-ups.',
+  listOff: 'Open worlds and Dreneric worlds are off for now. A grown-up can turn them on in Settings, For grown-ups.',
+  friendsHead: 'Friends', friendsShow: 'Show my friends', ok: 'OK',
+};
+const ageGameKey = () => (tradeGame && tradeGame.id) || 'device';
+function ageAnswer() {
+  try { const all = JSON.parse(localStorage.getItem(AGE_KEY)) || {}, v = all[ageGameKey()] || all.device; return v === 'u13' || v === 'o13' ? v : null; } catch (e) { return null; }
+}
+function ageKeep(v) {
+  try { const all = JSON.parse(localStorage.getItem(AGE_KEY)) || {}; all[ageGameKey()] = v; localStorage.setItem(AGE_KEY, JSON.stringify(all)); } catch (e) {}
+}
+// The grown-up's own choice for a switch: 'on', 'off', or null (not chosen yet)
+function ageGrownup(k) { const v = parentCfg && parentCfg[k]; return v === 'on' || v === 'off' ? v : null; }
+// May this child use it now? 'yes', 'no', or 'ask' (the age screen has not been answered)
+function ageLets(k) {
+  const g = ageGrownup(k);
+  if (g) return g === 'on' ? 'yes' : 'no';
+  const a = ageAnswer();
+  return a === 'o13' ? 'yes' : a === 'u13' ? 'no' : 'ask';
+}
+// The neutral age screen: two buttons of the same look, in the game's warm box. Answers 'u13', 'o13' or null (closed)
+let ageOpen = null;
+function ageScreen() {
+  if (ageOpen) return ageOpen;
+  logEvent('age_screen', 'shown');
+  ageOpen = new Promise(done => {
+    const bg = document.createElement('div');
+    bg.id = 'ageCard';
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:2147482000;padding:12px;box-sizing:border-box';
+    bg.innerHTML = '<div class="abox" role="dialog" aria-modal="true"><button type="button" data-age="x" aria-label="Close" class="askX">&#10005;</button><div class="atext"></div>' +
+      `<div class="arow"><button type="button" data-age="u13" class="aage">${AGE_TEXT.under}</button><button type="button" data-age="o13" class="aage">${AGE_TEXT.over}</button></div></div>`;
+    bg.querySelector('.atext').textContent = AGE_TEXT.ask;
+    const end = v => { bg.remove(); ageOpen = null; if (v) { ageKeep(v); logEvent('age_screen', 'answered'); } else logEvent('age_screen', 'closed'); done(v); };
+    bg.addEventListener('click', e => { const b = e.target.closest('[data-age]'); if (b) { sfx('tap'); end(b.dataset.age === 'x' ? null : b.dataset.age); } else if (e.target === bg) end(null); });
+    document.body.appendChild(bg);
+  });
+  return ageOpen;
+}
+// Before a child uses one of the switches: asks the age once, then answers true (go ahead) or false (with a card saying a
+// grown-up can turn it on; the grown-up's own Off keeps the Worlds tab's words)
+async function ageCheck(k) {
+  let s = ageLets(k);
+  if (s === 'ask') { if (!(await ageScreen())) return false; s = ageLets(k); }
+  if (s === 'yes') return true;
+  if (ageGrownup(k) !== 'off') await wtCard(AGE_TEXT[k], [AGE_TEXT.ok]);
+  return false;
+}
+// A world this child is already in, or already listed, from before the age screen (or before a grown-up's change):
+// a public world this child may not visit sends them home; their own Open world becomes Private
+let ageBusy = false;
+async function ageReview() {
+  if (ageBusy || !WT.info) return;
+  ageBusy = true;
+  try {
+    if (wtVisiting() && wtPublic() && !(await ageCheck('join_open'))) { logEvent('world_left', 'switch'); await wtGoHome(''); return; }
+    if (WT.info && WT.info.owner && WT.info.choice === 'open' && !(await ageCheck('open_worlds'))) { await wtChoose('private'); logEvent('world_unlisted', 'switch'); }
+  } finally { ageBusy = false; }
+}
+// ---- end of age screen and safe starts ----
 // ---- Worlds and My World tabs (SPEC-113, EPIC-12) ----
 // The Activity log panel gets two tabs: My World (only while this child's own world is shared: who can join, players inside
 // out of the limit, Send home on each visitor, the 4-letter code) and Worlds (always: the Dreneric world first, then Open
@@ -25429,7 +25513,7 @@ function wtCard(text, buttons) {
 async function wtInfo() {
   if (!worldId || localWorld || !togetherOn()) { WT.info = null; wtTabs(); return null; }
   const code = worldId, { data, error } = await wtRpc('world_info', { p_code: code });
-  if (!error && data && worldId === code) { WT.info = data; WT.infoAt = Date.now(); }
+  if (!error && data && worldId === code) { WT.info = data; WT.infoAt = Date.now(); setTimeout(() => { ageReview().catch(e => logError(e, 'age review')); }, 0); }   // CF-022
   wtTabs();
   return WT.info;
 }
@@ -25447,7 +25531,7 @@ function wtMineHtml() {
   const I = WT.info;
   if (!I) return `<div class="qs">${esc(WT_TEXT.cantSee)}</div>`;
   const ch = (id, label) => {
-    const off = !I.can_share && id !== 'just_me' || id === 'open' && !I.can_open;
+    const off = !I.can_share && id !== 'just_me' || id === 'open' && (!I.can_open || ageLets('open_worlds') === 'no');   // CF-022
     return `<button data-wtc="${id}" aria-pressed="${I.choice === id}"${off ? ' disabled' : ''}>${I.choice === id ? '&#10003; ' : ''}${esc(label)}</button>`;
   };
   const ps = wtPlayers();
@@ -25459,7 +25543,7 @@ function wtMineHtml() {
       `<button data-wtgo="${esc(p.key)}">${WT_TEXT.sendHome}</button><button data-wtno="1">${WT_TEXT.cancel}</button></div>` : '';
     return `<div class="qrow"><div class="qn"><b>${esc(p.name)}</b></div>${!p.me && wtFriends.add ? wtFriends.add(p) : ''}${btn}</div>` + ask;
   }).join('');
-  const note = !I.can_share ? WT_TEXT.shareOff : !I.can_open ? WT_TEXT.openOff : '';
+  const note = !I.can_share ? WT_TEXT.shareOff : !I.can_open ? WT_TEXT.openOff : ageLets('open_worlds') === 'no' ? AGE_TEXT.open_worlds : '';
   return `<div class="qh">${esc(I.name)}</div><div class="qs">${WT_TEXT.whoJoin}</div><div class="wtch">${ch('just_me', WT_TEXT.justMe)}${ch('private', WT_TEXT.privateW)}${ch('open', WT_TEXT.openW)}</div>` +
     (note ? `<div class="qs">${esc(note)}</div>` : '') +
     `<div class="qh">${esc(fillText(WT_TEXT.players, { n: ps.length, of: I.limit }))}</div>` + rows +
@@ -25489,6 +25573,7 @@ function wtWorldsHtml(inWizard) {
   const ws = (L && L.worlds) || [];
   const dren = ws.filter(w => w.dreneric), open = ws.filter(w => !w.dreneric);
   if (net) h += `<div class="qs">${esc(WT_TEXT.cantSee)}</div>`;
+  if (ageLets('join_open') === 'no') return h + `<div class="qs">${esc(AGE_TEXT.listOff)}</div>` + (inWizard ? '' : `<div class="qh">${WT_TEXT.joinCode}</div><div class="qrow"><input id="wtCode" maxlength="4" autocomplete="off" value="${esc(WT.code)}" style="width:6em;font-size:18px;text-transform:uppercase"><button data-wtcode="1"${WT.code.length === 4 && !net ? '' : ' disabled'}>${WT_TEXT.join}</button></div>` + (WT.msg ? `<div class="qs">${esc(WT.msg)}</div>` : ''));   // CF-022: no Dreneric or Open worlds
   if (dren.length) h += `<div class="qh">${WT_TEXT.dreneric}</div>` + dren.map(card).join('');
   if (!L || L.open_ok !== false) h += `<div class="qh">${WT_TEXT.openWorlds}</div>` + (open.length ? open.map(card).join('') : `<div class="qs">${WT_TEXT.noneOpen}</div>`);
   if (!inWizard) h += `<div class="qh">${WT_TEXT.joinCode}</div><div class="qrow"><input id="wtCode" maxlength="4" autocomplete="off" value="${esc(WT.code)}" style="width:6em;font-size:18px;text-transform:uppercase"><button data-wtcode="1"${WT.code.length === 4 && !net ? '' : ' disabled'}>${WT_TEXT.join}</button></div>`;
@@ -25587,7 +25672,8 @@ async function wtGoHome(card) {
   if (card) await wtCard(card, [WT_TEXT.ok]);
 }
 async function wtJoinNum(n) {
-  if (WT.busy) return; WT.busy = true; WT.msg = WT_TEXT.joining; wtDraw();
+  if (WT.busy) return;
+  if (!(await ageCheck('join_open'))) { wtDraw(); return; }   // CF-022: the Dreneric and Open worlds WT.busy = true; WT.msg = WT_TEXT.joining; wtDraw();
   try {
     const { data, error } = await wtRpc('world_list_join', { p_num: n, p_visit: pid });
     if (error || !data) { WT.msg = WT_TEXT.cantSee; return; }
@@ -25603,6 +25689,7 @@ async function wtJoinCode(code) {
     const { data, error } = await wtRpc('world_seat', { p_code: code, p_visit: pid });
     if (error || !data) { WT.msg = WT_TEXT.cantSee; return; }
     if (!data.ok) { WT.msg = wtWhy(data); return; }
+    if (data.choice === 'open' && !(await ageCheck('join_open'))) { wtRpc('world_leave', { p_code: code }); WT.msg = ''; return; }   // CF-022: an Open world, by its code
     WT.msg = ''; WT.code = '';
     await wtVisit(code, 'code');
   } finally { WT.busy = false; wtDraw(); }
@@ -25612,6 +25699,7 @@ const wtWhy = d => d.why === 'home' ? (Date.parse(d.until) - Date.now() > 30 * 6
 // The owner chooses who can join
 async function wtChoose(choice) {
   if (!WT.info || !WT.info.owner || WT.busy) return;
+  if (choice === 'open' && !(await ageCheck('open_worlds'))) { wtDraw(); return; }   // CF-022
   const was = WT.info.choice;
   WT.busy = true;
   try {
@@ -25646,7 +25734,7 @@ async function wtNewWorld() {
   if (error || !data) { await wtInfo(); return; }
   await wtInfo();
   if (!WT.info || !WT.info.can_share) return;
-  const i = await wtCard(fillText(WT_TEXT.newReady, { name: data.name }) + ' ' + WT_TEXT.changeLater, [WT_TEXT.justMeNew, WT_TEXT.privateW, ...(WT.info.can_open ? [WT_TEXT.openNew] : [])]);
+  const i = await wtCard(fillText(WT_TEXT.newReady, { name: data.name }) + ' ' + WT_TEXT.changeLater, [WT_TEXT.justMeNew, WT_TEXT.privateW, ...(WT.info.can_open && ageLets('open_worlds') !== 'no' ? [WT_TEXT.openNew] : [])]);
   if (i === 1) await wtChoose('private'); else if (i === 2) await wtChoose('open');
   else logEvent('world_shared', 'just-me');
 }
@@ -25749,7 +25837,7 @@ const frPollMs = () => Math.max(30, +(FR.data && FR.data.poll) || 60) * 1000;
 // One status call: this child's status, then friends, requests, invites
 async function frPing(force) {
   if (!wtCanRpc() && !frHooks.rpc) return null;
-  if (!togetherOn()) { FR.data = null; frDot(); return null; }
+  if (!togetherOn() || ageLets('friends') !== 'yes') { FR.data = null; frDot(); return null; }   // CF-022: nothing sent until Friends may be used
   if (!force && Date.now() - FR.at < frPollMs()) return FR.data;
   FR.at = Date.now();
   const [doing, quest] = frDoing();
@@ -25800,6 +25888,9 @@ function frAddHtml(p) {
 // The Friends section at the top of the Worlds tab
 function frHtml() {
   if (!togetherOn()) return '';
+  const can = ageLets('friends');   // CF-022
+  if (can === 'no') return `<div class="qh">${AGE_TEXT.friendsHead}</div><div class="qs">${esc(AGE_TEXT.friends)}</div>`;
+  if (can === 'ask') return `<div class="qrow"><div class="qn"><b>${AGE_TEXT.friendsHead}</b></div><button data-frage="1">${AGE_TEXT.friendsShow}</button></div>`;
   const D = FR.data;
   if (D && D.on === false) return '';
   if (!D) return FR.err ? `<div class="qh">${esc(fillText(FR_TEXT.friends, { n: 0, of: 50 }))}</div><div class="qs">${esc(FR_TEXT.cantSee)}</div>` : '';
@@ -25882,6 +25973,7 @@ function frShow(on) {
   wtDraw(); frPing(true);
 }
 function frClick(b) {
+  if (b.dataset.frage) return ageCheck('friends').then(ok => { if (ok) frPing(true); wtDraw(); });   // CF-022
   if (b.dataset.fra) return frAsk(b.dataset.fra);
   if (b.dataset.fry) return frAnswer(b.dataset.fry, true);
   if (b.dataset.frn) return frAnswer(b.dataset.frn, false);
@@ -27370,6 +27462,7 @@ Promise.all([
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
   friends: { hooks: frHooks, state: () => FR, ping: f => frPing(f), add: p => frAddHtml(p) },   // SPEC-116
+  age: { lets: k => ageLets(k), answer: () => ageAnswer(), check: k => ageCheck(k), review: () => ageReview(), grownup: (k, v) => { parentCfg = { ...(parentCfg || {}), [k]: v }; } },   // CF-022
   worlds: { hooks: wtHooks, state: () => WT, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },
   // Look speed and Tap to go (0.6.185)
   turnSpeed: { get speed() { return { ...lookSpeed }; }, set: (k, n) => setLookSpeed(k, n), turn: (kind, n) => dragTurn(kind, n), kinds: () => lookKinds(), NORMAL: LOOK_NORMAL, STEPS: LOOK_STEPS.length },
