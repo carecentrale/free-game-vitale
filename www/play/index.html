@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.218 (3D)</title>
+<title>Adventurers of Drenerics v0.6.219 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7523,6 +7523,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.219', title: 'Faster Android updates', items: [
+    'Updates now reach Android players faster, a few at a time to keep everything working.',
+  ] },
   { v: '0.6.218', title: 'New Worlds and My World tabs', items: [
     'New Worlds and My World tabs! Share your world with friends, join the four Dreneric worlds, and jump into listed worlds with one tap.',
     'When you make a new world, choose who can join: Just me, Private (friends with your code) or Open world (everyone can see it).',
@@ -17778,7 +17781,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.218';
+const VERSION = '0.6.219';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

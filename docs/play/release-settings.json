@@ -1,0 +1,7 @@
+{
+  "about": "Settings of the build laptop's play-release.mjs (SPEC-115). Not game tuning. firstFraction: the first production step (0.2 is 20%). waitDays: days before complete puts it on 100%. testingTracks: where every build goes (alpha is Closed testing). language: the store listing and release notes language.",
+  "firstFraction": 0.2,
+  "waitDays": 2,
+  "testingTracks": ["internal", "alpha"],
+  "language": "en-US"
+}

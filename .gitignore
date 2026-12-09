@@ -26,3 +26,13 @@ assets/**/*.zip
 releases/
 build-requests/
 build-android-work/
+
+# Google Play and Cloud service-account keys (SPEC-115): never in the repository, whatever the file is called.
+# scripts/tests/play-release.test.mjs also fails if a key's contents are found in any tracked file.
+*service-account*.json
+*service_account*.json
+play-release*.json
+drenerics-play-*.json
+drenerics-release*.json
+*-credentials.json
+*.pem

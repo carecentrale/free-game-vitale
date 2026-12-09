@@ -1,0 +1,1 @@
+Updates now reach Android players faster, a few at a time to keep everything working.

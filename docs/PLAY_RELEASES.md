@@ -1,0 +1,15 @@
+# Google Play releases (SPEC-115)
+
+One line for every run of the build laptop's release tool (`play-release.mjs` in `Desktop\Claude tools for access\drenerics-build\`,
+see `docs/RELEASE.md`, "Releases to Google Play"): every build going to internal and closed testing, every production step
+(20%, pause, resume, 100%), the store page and the Data safety answers. The weekly spec versus build check reads it.
+
+The laptop writes each line to `build-requests\play-releases.md` and posts the result on the branch `build-status`
+(`remote-build.sh result`). The builder copies the lines here in the next release of the game (the laptop never pushes to
+`dev` or `main`).
+
+Production moves only on Nicola's word for that version in the build chat. The first step is 20% of players; 100% comes
+after 2 days if Android vitals shows no rise in crashes or freezes (settings: `docs/play/release-settings.json`).
+
+| When (UTC) | Who | Version | Track | Share | Result |
+|---|---|---|---|---|---|

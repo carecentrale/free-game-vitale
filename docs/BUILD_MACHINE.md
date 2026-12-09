@@ -2,6 +2,11 @@
 
 Weekly check of the build laptop (LAPTOP-N8LD8GM1): build watcher, recent runs, Play key, git, disk, and ideas to make builds faster and steadier. Newest section first. Recommendations stay listed until marked done.
 
+
+## 9 Dec 2026: SPEC-115, Google Play releases (prepared by the builder, waiting for Nick's yes to install)
+- New `play-release.mjs` and `tests\play-release.test.mjs`; `remote-build.sh` gets the words production, pause, resume, complete, listing, datasafety and playstatus (with the 18 Nov guard and the 3 Dec `vercel.json` of the project doc's copy); `build-watcher.ps1` accepts those words from GitHub, passes the words after them (letters, digits and dots only), sets `PLAY_RELEASE_KEY` to `%USERPROFILE%\.drenerics\play-release.json` when it is not set, and posts `PLAY DONE` or `PLAY STOPPED`; `build-android.ps1 -Upload` uses `play-release.mjs testing` (internal and closed testing), falling back to `upload-play.mjs` with the old key.
+- Package and installer: project files `claude/spec-115/laptop-package/` (`install-spec-115.ps1` changes nothing unless every place it edits is found exactly once, keeps the old copies as `build-requests\*-before-spec115.txt`, checks that the PowerShell files parse and the tests pass, puts the old copies back otherwise, then runs `save-tools.ps1`).
+- Not installed yet on the laptop (laptop work, needs Nick's yes).
 ## 9 Dec 2026: disk tracking, Recycle Bin, and why the laptop stayed signed out (Nick, live in the tune-up chat)
 - **Why builds stopped 7 to 9 Dec:** the laptop shut down without warning at 22:32 on 8 Dec, came back, answered the tune-up's `check` (Play key OK, 22:35), then Windows Update restarted it at 22:36, 22:39, 04:08 and 04:11. The watcher runs only while Nick is signed in, so nothing ran until he signed in at 09:35. At 09:40 the watcher built 0.6.214 by itself (build 87, 2.2 min, OK).
 - **Why Windows did not sign back in:** "Use my sign-in info to automatically finish setting up after an update" is on, but this laptop is Windows 11 Home with device encryption turned off (`PreventDeviceEncryption` = 1), and Windows only does that sign-in on an encrypted disk. Open choice for Nick: turn on Device encryption, run the watcher with nobody signed in (password in Task Scheduler; Drive reports would pause while signed out), or keep signing in after update nights.

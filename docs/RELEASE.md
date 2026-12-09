@@ -42,6 +42,49 @@ One-time setup:
 
 To upload a file that is already built: in the build tools folder, `node upload-play.mjs releases\drenerics-<version>-code<N>.aab`.
 
+## Releases to Google Play (SPEC-115, 9 Dec 2026)
+
+The build laptop's `play-release.mjs` (in the build tools folder, with its tests in `tests\play-release.test.mjs`) talks to the
+Google Play Developer Publishing API. It needs nothing installed beyond Node.js.
+
+- **Every build** (`build-android.ps1 -Upload`, so every `full` and `quick`, the automatic build after a release included):
+  one edit puts the build on **internal testing and closed testing (alpha)**, named by its version, with the release note
+  `docs/play/release-note.txt` (the version's What has changed lines, written by `scripts/site-pages.mjs`; at most 500
+  characters, no promotion: the tool refuses otherwise). If the release key does not work, the old key uploads to internal
+  testing as before and the status says "Closed testing not reached".
+- **Production, only on Nicola's word for that version in the build chat**: `remote-build.sh production 0.6.219 0.6.219`
+  (the version typed twice). The version must already be on closed testing. It goes to 20% of players (`inProgress`).
+- **Pause** `remote-build.sh pause` (halted: no new players get it), **resume** `remote-build.sh resume`, **complete**
+  `remote-build.sh complete` (100%; refused before 2 days unless `complete early`, used only on Nicola's word). Before
+  completing, check Android vitals in Play Console for a rise in crashes or freezes.
+- **Store page**: `remote-build.sh listing` sends the words of `docs/STORE_LISTING.md` and the pictures of
+  `assets/store/listing/` (feature graphic, phone and tablet screenshots). Only after a spec that changes them is approved.
+- **Data safety**: `remote-build.sh datasafety` sends `docs/play/data-safety.csv`, Play Console's own CSV export (App content,
+  Data safety, Export to CSV). Only after a spec that changes the answers is approved; Google reviews the change.
+- `remote-build.sh playstatus` shows what is on each track. Every run adds a line to `build-requests\play-releases.md` on the
+  laptop and ends with `PLAY DONE: ...` or `PLAY STOPPED: ...` on `build-status`; the builder copies the lines into
+  `docs/PLAY_RELEASES.md`.
+- If someone edits the app in Play Console at the same time, Google throws the change away: the tool says so and stops; it
+  never retries in a loop.
+- Settings (not game tuning): `docs/play/release-settings.json` (first step 0.2, wait 2 days, testing tracks, language).
+- Still by hand in Play Console (Google has no API): content rating, target audience, ads, app access and the other App
+  content forms, legal consents, unpublishing.
+
+**The release key.** Service account `drenerics-release@drenerics-play.iam.gserviceaccount.com`, no Google Cloud roles, with
+only these Play Console permissions for this app: Release apps to testing tracks; Release to production, exclude devices, and
+use Play App Signing; Manage store presence. Never financial data, orders or Admin. The purchases account
+`drenerics-purchases` is never used for releases (the tool refuses it). Its JSON key is on the build laptop at
+`%USERPROFILE%\.drenerics\play-release.json`, outside the game folder; the tool reads the environment variable
+`PLAY_RELEASE_KEY` (the build watcher sets it to that path when it is not set). Never in the repository, the game, the
+website, a chat or Drive: `.gitignore` blocks key files by name and `scripts/tests/play-release.test.mjs` fails if a key's
+contents are found anywhere in the repository folder. It cannot spend money; it can publish, so it is a sensitive key.
+If it ever leaks: delete the key in Google Cloud (IAM, Service accounts, drenerics-release, Keys) and remove the account in
+Play Console, Users and permissions. The older key (`Desktop\Claude tools for access\play-service-account.json`) stays as
+the fallback for internal testing until a real release works with the new one; then Nicola deletes it in Google Cloud.
+
+**Only the build laptop signs the app bundle** (the upload key in `Claude tools for access\drenerics-upload-key`, used only by
+`build-android.ps1`), so the key-file rule applies on that one machine.
+
 ## Important notes
 
 - The first workflow run is a test. The signing step edits Android's build file with `sed`, so check the first run's log. Tell me what fails and I'll fix it.

@@ -149,7 +149,7 @@ test('done when 15 and 16; secrets; nothing about a child', () => {
   assert.ok(portal.rows.find(r => r.id === 'support_game' && r.part === 'account'));
   // secret names only: no key in the game, the website, the repository
   for (const s of ['GOOGLE_PLAY_SERVICE_ACCOUNT', 'PLAY_RTDN_KEY', 'ANTHROPIC_ADMIN_KEY', 'RESEND_API_KEY']) assert.match(fn, new RegExp(`Deno\\.env\\.get\\('${s}'\\)`));
-  for (const t of [game, admin, fn, sql]) { assert.ok(!/sk-ant-admin|sk-ant-api|-----BEGIN PRIVATE KEY-----|"private_key":/.test(t)); }
+  for (const t of [game, admin, fn, sql]) { assert.ok(!new RegExp('sk-ant-admin|sk-ant-api|-----BEGIN ' + 'PRIVATE KEY-----|"private' + '_key":').test(t)); }   // the pattern in pieces: play-release.test.mjs's key scan (SPEC-115)
   // purchase, cost and grant tables hold no child: grown-up account, product, amounts, dates, states, token counts
   for (const t of ['products', 'buyers', 'play_tokens', 'purchase_starts', 'subscriptions', 'family_grants', 'talk_balances', 'ai_costs', 'ai_cap', 'ai_flags']) {
     const body = between(sql, `create table if not exists public.${t} (`, '\n);');
