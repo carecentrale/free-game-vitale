@@ -2882,7 +2882,9 @@ const s2Btn = (act, label, sec) => `<button data-s2="${act}"${sec ? ' class="sec
 const s2Code = (id, ph = '6 numbers') => `<input id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="${ph}" style="max-width:200px;font-size:20px;letter-spacing:3px">`;
 const s2Trust = () => `<label class="muted" style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="s2trust" style="width:auto;min-height:0;margin:0;flex:none"${s2.trust ? ' checked' : ''}> Trust this device for ${(s2.status && s2.status.trust_days) || 30} days</label>`;
 function drawStep2() {
-  const st = s2.status, rest = st.rest_until && Date.parse(st.rest_until) > Date.now();
+  // 0.6.211 (Nick, 9 Dec 2026: "Can we not have it lock"): no lock while the app is being set up. The rest guards against
+  // guessing a code at sign-in; in the set-up the grown-up holds the new key, so there is nothing to guess.
+  const st = s2.status, rest = !!st.method && s2.mode !== 'setup-app' && st.rest_until && Date.parse(st.rest_until) > Date.now();
   let h = s2.mode === 'again' ? '<h2 style="margin:0 0 6px">Please confirm it is you</h2><div class="muted">This makes things less safe, so we ask for your second step again.</div>' : '<h2 style="margin:0 0 6px">Second step</h2>' +
     // 0.6.181 (Nick's report of 6 Dec 2026): coming from the game, the grown-up is already signed in; say so, so this step does not look like a second sign-in
     (s2.who && s2.mode !== 'codes' ? `<div class="muted" id="s2who">You are signed in as ${esc(s2.who)}. The parent portal asks for one more step on each new device, to keep your family's settings safe.</div>` : '');
@@ -2968,7 +2970,7 @@ async function s2DropSetup() {
   if (fid) { s2.factorId = null; try { await sb.auth.mfa.unenroll({ factorId: fid }); } catch (e) {} }
 }
 async function s2Wrong(kind) {
-  if (kind === 'app') { const { data } = await sb.rpc('signin_app_wrong', { p_device: signinDevice() }); if (data) { s2.status.rest_until = data; signRec('rested'); } }
+  if (kind === 'app' && s2.mode !== 'setup-app') { const { data } = await sb.rpc('signin_app_wrong', { p_device: signinDevice() }); if (data) { s2.status.rest_until = data; signRec('rested'); } }
   signRec('wrong code');
   s2.msg = 'That code did not work. Please check it and try again.' +
     (s2.mode === 'setup-app' ? ' If your app shows more than one Drenerics entry, delete them all, tap Start again with a new picture, and scan the new one.' : '');

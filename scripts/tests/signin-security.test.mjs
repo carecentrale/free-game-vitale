@@ -217,3 +217,9 @@ test('0.6.210: wrong codes count only within the rest window (migration 0051)', 
   assert.match(m, /parent_signin_rest\.last_wrong < now\(\) - win then 1 else parent_signin_rest\.wrong \+ 1 end/);
   assert.match(m, /revoke all on function public\.signin_wrong\(uuid, text\) from public, anon, authenticated;/);
 });
+
+test('0.6.211: no lock while the app is set up (Nick, 9 Dec 2026); sign-in with a second step keeps it', () => {
+  const p = read('www/parents.mjs');
+  assert.match(p, /rest = !!st\.method && s2\.mode !== 'setup-app' && st\.rest_until && Date\.parse\(st\.rest_until\) > Date\.now\(\);/);
+  assert.match(p, /if \(kind === 'app' && s2\.mode !== 'setup-app'\) \{ const \{ data \} = await sb\.rpc\('signin_app_wrong'/);
+});

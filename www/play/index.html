@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.210 (3D)</title>
+<title>Adventurers of Drenerics v0.6.211 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7509,6 +7509,8 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.211', title: 'No waiting while you set up 2-step sign-in', items: [
+    'Grown-ups: while you set up the authenticator app for the parent portal, a wrong code no longer makes you wait before trying again.'] },
   { v: '0.6.210', title: 'Easier 2-step sign-in set-up', items: [
     'Grown-ups: when you turn on the authenticator app for the parent portal, the page now checks your 6 numbers against the picture first. If they come from an older entry in your app, or your phone\'s clock is off, it says so, and that does not count as a wrong try.'] },
   { v: '0.6.209', title: 'Behind the scenes for grown-ups', items: [
@@ -17736,7 +17738,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.210';
+const VERSION = '0.6.211';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

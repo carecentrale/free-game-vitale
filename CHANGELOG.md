@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.211: No lock while the authenticator app is being set up
+- **Why**: Nick, 9 Dec 2026, locked out of the set-up screen by "Too many tries": "Can we not have it lock".
+- **What** (`www/parents.mjs`): while the app is being set up (no second step yet), a code refused by the sign-in service is not counted (`signin_app_wrong` is not called), and a rest from before does not hide the set-up or the choice of a second step. The lock stays for signing in with a second step that is set up (5 wrong codes in 15 minutes) and for the emailed code, where a code could be guessed.
+- **Database**: none. **Records**: none new (a wrong set-up code still records `wrong code`).
+- **Tests**: `signin-security.test.mjs`. **Checked**: syntax, the fast tests. **Not checked**: Nick has not set up the app with this page yet.
+
 ## 0.6.210: The 2-step sign-in set-up checks the code on the page, and old wrong codes stop counting
 - **Why**: Nick, 9 Dec 2026, after 0.6.207: "Error again when trying to authenticate", then "Too many tries" after his second try.
 - **Cause**: (1) the sign-in service's log shows a set-up at 22:27 and a new one at 22:39 Toronto time; both codes typed after it were refused (422) with no other set-up in between, so they did not come from the newest key (most likely an older Drenerics entry in the app, all of which had the same name), or the app's clock was off. (2) The database counted wrong codes for ever until a right one: 3 on 8 Dec plus 2 on 9 Dec made 5, so the second try rested him for 15 minutes.
