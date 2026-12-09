@@ -53,7 +53,9 @@ test('the game history lists the version', () => {
   assert.ok(game.includes(`{ v: '${VERSION}',`), 'GAME_HISTORY has no entry for ' + VERSION);
 });
 
-test('the admin sign-in email link comes back to the admin page, not the home page', () => {
+test('the admin sign-in email holds a code from our own function (0.6.212), and Google comes back to the admin page', () => {
   const admin = portalPage('build');
-  assert.match(admin, /signInWithOtp\(\{[^}]*emailRedirectTo: location\.origin \+ '\/admin\.html'/);
+  assert.ok(!admin.includes('signInWithOtp'), 'the sign-in service\'s own email held only a link');
+  assert.match(admin, /const \{ error \} = await emailCode\(email, true\);/);
+  assert.match(admin, /signInWithOAuth\(\{ provider: 'google', options: \{ redirectTo: location\.origin \+ '\/admin\.html'/);
 });

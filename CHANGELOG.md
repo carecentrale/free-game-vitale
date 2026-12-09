@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.212: Sign-in emails hold the 6-digit code
+- **Why**: Nick, 9 Dec 2026: "You never get a 6 digit code you get this" (a picture of the sign-in service's email, with only a Sign in link); then "Can you take care of all this. fix it".
+- **Cause**: the page asked for a 6-digit code, but the sign-in service's own email template (Supabase's default, sent by its built-in sender with a low hourly limit) held only a link. Templates can only be changed in the Supabase dashboard.
+- **Fix**: the server function `parent-signin` has a new action `step1`: it asks the sign-in service for the code (admin `generateLink`, which sends nothing) and emails it through Resend from reports@send.dreneric.com (`signinEmail` in its `logic.mjs`, no link in it). One email a minute and 5 an hour for each address (kept on the account, `app_metadata.code_mail`). An address with no account gets the same answer and no email unless the page is making an account (sign-up). Every place on the website that emailed a code uses it: sign-in, sign-up step 1, the money step, the pay step and Delete my data (`emailCode` in `www/parents.mjs`). Deployed as version 8 of the function.
+- **Privacy**: nothing new collected; the parent's address goes to the same email company (Resend) already listed for parent emails.
+- **Tests**: `signin-security.test.mjs` (limits, address check, the email passes `checkMail`, no link, the limit before a new code, no `signInWithOtp` left); updated `delete-my-data`, `release-checks` and `parents-page` tests.
+- **Checked**: syntax, the fast tests, the function deployed. **Not checked**: a live email (the cloud workspace cannot reach the function); Nick has not signed in with it yet.
+
 ## 0.6.211: No lock while the authenticator app is being set up
 - **Why**: Nick, 9 Dec 2026, locked out of the set-up screen by "Too many tries": "Can we not have it lock".
 - **What** (`www/parents.mjs`): while the app is being set up (no second step yet), a code refused by the sign-in service is not counted (`signin_app_wrong` is not called), and a rest from before does not hide the set-up or the choice of a second step. The lock stays for signing in with a second step that is set up (5 wrong codes in 15 minutes) and for the emailed code, where a code could be guessed.

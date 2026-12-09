@@ -99,7 +99,8 @@
 <script type="module">
 // The same three confirmations and emailed code as in the game's Settings (SPEC-010). The server function "delete-my-data" does the deleting.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-const sb = createClient('https://rsrmuruskjtnxqmzvmnl.supabase.co', 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU', { auth: { persistSession: false } });
+const SUPABASE_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co', SUPABASE_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
 const $ = id => document.getElementById(id);
 const HOLD_MS = 3000, CODE_MS = 15 * 60 * 1000;
 const STEPS = ['signin', 'list', 'sure', 'word', 'code', 'done'];
@@ -125,7 +126,9 @@ $('sendSignin').addEventListener('click', async () => {
   if (!email || busy) return;
   busy = true;
   // Never creates an account. The answer is the same whether or not the address has one
-  await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } }).catch(() => {});
+  // 0.6.212: the code is emailed by our server function parent-signin (the sign-in service's own email held only a link)
+  await fetch(SUPABASE_URL + '/functions/v1/parent-signin', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + SUPABASE_KEY },
+    body: JSON.stringify({ action: 'step1', email, create: false }) }).catch(() => {});
   busy = false;
   $('signinCode').hidden = false;
   say('If this address has a parent account, a sign-in code is on its way. Type it above.');

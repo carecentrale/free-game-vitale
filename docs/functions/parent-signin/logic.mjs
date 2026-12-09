@@ -43,6 +43,22 @@ export function codeEmail({ to, code, minutes = 10 }) {
     'If you did not try to sign in, someone may know your Google sign-in. You can sign out everywhere in Account.'], { text: 'Open Account', url: ACCOUNT_URL });
   return { from, to, reply_to: CONTACT_EMAIL, subject: 'Your sign-in code: ' + code, html, text };
 }
+// 0.6.212 (Nick's report of 9 Dec 2026: "You never get a 6 digit code"): the first-step sign-in code. Sent by us through Resend,
+// in place of the sign-in service's own email, which held only a link. The code comes from the sign-in service (generateLink).
+export function signinEmail({ to, code }) {
+  const { html, text } = shell('Your sign-in code', [`Your sign-in code for Adventurers of Drenerics is ${code}.`, 'Type it on the page where you asked for it. It works once.',
+    'If you did not ask for it, you can ignore this email: nobody can sign in without the code.']);
+  return { from, to, reply_to: CONTACT_EMAIL, subject: 'Your sign-in code: ' + code, html, text };
+}
+export const STEP1_GAP_MS = 60e3, STEP1_HOUR_MAX = 5;   // one email a minute, 5 an hour, for each address
+// times: the earlier sends (ms) kept on the account; 'ok' or the reason to wait
+export function step1Allowed(times, now) {
+  const hour = (times || []).filter(t => now - t < 3600e3);
+  if (hour.length && now - Math.max(...hour) < STEP1_GAP_MS) return 'wait';
+  if (hour.length >= STEP1_HOUR_MAX) return 'hour';
+  return 'ok';
+}
+export const step1Address = e => { const a = String(e || '').trim().toLowerCase(); return a.length <= 254 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/.test(a) ? a : null; };
 // one security email; q: a row of security_mail_queue
 export function securityEmail({ to, q }) {
   const dev = q.device ? 'a ' + q.device : 'a device';

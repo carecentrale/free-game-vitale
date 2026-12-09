@@ -52,7 +52,7 @@ test('done when 3: Make a free parent account opens the sign-up steps; Google an
   assert.match(code, /getElementById\('makeAccount'\)\.addEventListener\('click', \(\) => \{\n[^\n]*\n  landingRec\('signin', 'make_account'\);\n  funnelOpen\('make_account'\);/);
   assert.match(landing, /<button id="googleIn" class="secondary gbtn">Continue with Google<\/button>/);
   assert.match(landing, /<button id="sendCode" class="secondary">Email me a 6-digit code<\/button>/);
-  assert.match(code, /signInWithOAuth\(\{ provider: 'google'/); assert.match(code, /signInWithOtp\(\{ email, options: \{ shouldCreateUser: true/);
+  assert.match(code, /signInWithOAuth\(\{ provider: 'google'/); assert.match(code, /await emailCode\(email, true\)/);
 });
 
 test('done when 4: with offers off the page has no plan name, price or Support block', () => {

@@ -136,7 +136,8 @@ test('the website page has the same three confirmations and the emailed code, an
   for (const id of ['want', 'hold', 'word', 'wordGo', 'code2', 'codeGo']) assert.ok(page.includes(`id="${id}"`), 'missing on the page: ' + id);
   assert.match(page, /HOLD_MS = 3000, CODE_MS = 15 \* 60 \* 1000/);
   assert.ok(page.includes("value.trim() === 'DELETE'"));
-  assert.ok(page.includes('shouldCreateUser: false') && !page.includes('shouldCreateUser: true'));
+  // 0.6.212: the code is emailed by parent-signin, with create: false (never an account)
+  assert.ok(page.includes("JSON.stringify({ action: 'step1', email, create: false })") && !page.includes('create: true') && !page.includes('signInWithOtp'));
   assert.ok(page.includes("functions.invoke('delete-my-data'"));
   assert.ok(page.includes('persistSession: false'), 'the page must not keep a sign-in on the computer');
   // the canonical link names the page's own address (SPEC-055)

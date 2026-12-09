@@ -223,3 +223,23 @@ test('0.6.211: no lock while the app is set up (Nick, 9 Dec 2026); sign-in with 
   assert.match(p, /rest = !!st\.method && s2\.mode !== 'setup-app' && st\.rest_until && Date\.parse\(st\.rest_until\) > Date\.now\(\);/);
   assert.match(p, /if \(kind === 'app' && s2\.mode !== 'setup-app'\) \{ const \{ data \} = await sb\.rpc\('signin_app_wrong'/);
 });
+
+test('0.6.212: the first-step code is emailed by parent-signin (one a minute, 5 an hour), never by the sign-in service', async () => {
+  const L = await import('../../docs/functions/parent-signin/logic.mjs');
+  const now = 1765251600000;
+  assert.equal(L.step1Allowed([], now), 'ok');
+  assert.equal(L.step1Allowed([now - 30e3], now), 'wait');
+  assert.equal(L.step1Allowed([now - 61e3], now), 'ok');
+  assert.equal(L.step1Allowed([1, 2, 3, 4, 5].map(i => now - i * 300e3), now), 'hour');
+  assert.equal(L.step1Allowed([1, 2, 3, 4, 5].map(i => now - 3600e3 - i), now), 'ok');
+  assert.equal(L.step1Address('  Nick@Example.COM '), 'nick@example.com');
+  assert.equal(L.step1Address('not an email'), null);
+  const m = L.signinEmail({ to: 'a@b.co', code: '123456' });
+  assert.deepEqual(L.checkMail(m), []);
+  assert.match(m.subject, /123456/); assert.match(m.text, /123456/); assert.ok(!/href=/.test(m.html), 'no link: the code is the way in');
+  const fn = read('docs/functions/parent-signin/index.ts');
+  assert.match(fn, /if \(!user && !body\.create\) return json\(\{ ok: true \}\);/);
+  assert.match(fn, /generateLink\(\{ type: 'magiclink', email/);
+  assert.ok(fn.indexOf('step1Allowed(times, now)') < fn.indexOf('generateLink('), 'the limit is checked before a new code replaces the last one');
+  for (const f of ['www/parents.mjs', 'www/delete-my-data.html']) assert.ok(!read(f).includes('signInWithOtp'), f);
+});

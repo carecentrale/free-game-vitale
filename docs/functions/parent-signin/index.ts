@@ -4,9 +4,13 @@
 // are given by Supabase. Words and checks: logic.mjs.
 // POST {action:'send'} with the grown-up's sign-in: emails a second-step code. Refused when step 1 was an emailed code (two
 //   codes to one inbox are one step), while the sign-in rests after wrong codes, or more than once a minute.
+// POST {action:'step1', email, create, data} with no sign-in (0.6.212): emails the first-step sign-in code. The code is made by
+//   the sign-in service (admin generateLink, which sends nothing) and sent by us, because the service's own email held only a
+//   link. create: make the account if there is none (sign-up); otherwise an unknown address gets the same answer and no email.
+//   One email a minute and 5 an hour for each address (kept in the account's app_metadata.code_mail).
 // POST {action:'flush'} with header x-cron-secret (every 5 minutes): sends the queued security emails and removes them.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { codeEmail, securityEmail, checkMail, makeCode, codeHashText, SITE } from './logic.mjs';
+import { codeEmail, securityEmail, signinEmail, step1Allowed, step1Address, checkMail, makeCode, codeHashText, SITE } from './logic.mjs';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -44,6 +48,32 @@ async function sendCode(req: Request) {
   return ok ? json({ ok: true }) : json({ error: 'mail' }, 502);
 }
 
+const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+async function findUser(email: string) {
+  const r = await fetch(url + '/auth/v1/admin/users?per_page=50&filter=' + encodeURIComponent(email), { headers: { apikey: key, authorization: 'Bearer ' + key } });
+  if (!r.ok) return null;
+  const j = await r.json();
+  return (j.users || []).find((u: any) => String(u.email || '').toLowerCase() === email) || null;
+}
+async function step1(body: any) {
+  const email = step1Address(body.email);
+  if (!email) return json({ error: 'address' }, 400);
+  const user = await findUser(email);
+  if (!user && !body.create) return json({ ok: true });   // the same answer whether or not the address has an account
+  if (user?.is_anonymous) return json({ error: 'address' }, 400);
+  const now = Date.now(), times = (user?.app_metadata?.code_mail || []).filter((t: number) => now - t < 3600e3);
+  const allowed = step1Allowed(times, now);
+  if (allowed !== 'ok') return json({ error: allowed }, 429);
+  let signup: unknown = body.data && typeof body.data === 'object' ? body.data.signup : undefined;
+  if (signup !== undefined && JSON.stringify(signup).length > 2000) signup = undefined;
+  const { data: link, error } = await db.auth.admin.generateLink({ type: 'magiclink', email, options: signup !== undefined ? { data: { signup } } : {} });
+  const code = (link as any)?.properties?.email_otp, u = (link as any)?.user;
+  if (error || !code || !u) { console.log('generateLink', error?.message); return json({ error: 'mail' }, 502); }
+  await db.auth.admin.updateUserById(u.id, { app_metadata: { ...(u.app_metadata || {}), code_mail: [...times, now] } });
+  const ok = await resend(signinEmail({ to: email, code }));
+  return ok ? json({ ok: true }) : json({ error: 'mail' }, 502);
+}
+
 async function flush(req: Request) {
   const { data: ok } = await db.rpc('parent_signin_cron_ok', { p: req.headers.get('x-cron-secret') || '' });
   if (!ok) return json({ error: 'secret' }, 403);
@@ -65,6 +95,7 @@ Deno.serve(async req => {
   let body: any = {};
   try { body = await req.json(); } catch { /* empty */ }
   if (body.action === 'send') return sendCode(req);
+  if (body.action === 'step1') return step1(body);
   if (body.action === 'flush') return flush(req);
   return json({ error: 'action' }, 400);
 });

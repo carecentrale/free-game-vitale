@@ -67,6 +67,18 @@ function show(view) {
 
 // ---- Sign in with a one-time code emailed to the admin ----
 // Step 1 with Google (SPEC-068): back to this page, which then asks for the second step
+// 0.6.212 (Nick's report of 9 Dec 2026: "You never get a 6 digit code"): the sign-in code is emailed by our server function
+// parent-signin (Resend, from our own address), not by the sign-in service, whose email held only a link. Answers
+// { error } in words for the page, or {} when sent.
+const STEP1_WORDS = { wait: 'A code was sent less than a minute ago. Please check your email.', hour: 'Too many emails to this address. Please try again in an hour.',
+  address: 'That email does not look right. Please check it.', mail: 'We could not send the email. Please try again in a minute.' };
+async function emailCode(email, create, data) {
+  const r = await fetch(SUPABASE_URL + '/functions/v1/parent-signin', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + SUPABASE_KEY },
+    body: JSON.stringify({ action: 'step1', email, create: !!create, data: data || null }) }).catch(() => null);
+  if (r && r.ok) return {};
+  const j = r ? await r.json().catch(() => ({})) : {};
+  return { error: STEP1_WORDS[j.error] || STEP1_WORDS.mail };
+}
 $('googleIn').addEventListener('click', async () => {
   $('signinErr').textContent = '';
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/admin.html' } });
@@ -76,12 +88,10 @@ $('sendCode').addEventListener('click', async () => {
   const email = $('email').value.trim();
   if (!email) return;
   $('signinErr').textContent = '';
-  // The email may hold a link instead of a code (Supabase's default email on the free plan).
-  // Send that link back to this page, not the home page, so clicking it signs in here.
-  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/admin.html' } });
-  if (error) { $('signinErr').textContent = error.message; return; }
+  const { error } = await emailCode(email, true);
+  if (error) { $('signinErr').textContent = error; return; }
   $('codeRow').classList.remove('hide');
-  $('signinMsg').textContent = 'An email was sent to ' + email + '. Enter the code below, or click the sign-in link in the email on this device.';
+  $('signinMsg').textContent = 'A 6-digit code was emailed to ' + email + '. Type it below.';
 });
 $('verifyCode').addEventListener('click', async () => {
   const email = $('email').value.trim();
@@ -1258,8 +1268,8 @@ document.addEventListener('click', async e => {
   }
   if (a === 'email' && payPend) {
     const em = (parentState && parentState.email) || ((await sb.auth.getUser()).data.user || {}).email;
-    const { error } = await sb.auth.signInWithOtp({ email: em, options: { shouldCreateUser: false } });
-    if (error) { $('payMsg').textContent = 'Not sent. Please try again in a minute.'; return; }
+    const { error } = await emailCode(em, false);
+    if (error) { $('payMsg').textContent = error; return; }
     payPend.email = em;
     $('payMsg').textContent = 'We emailed a code to your sign-in address.'; $('payCodeRow').classList.remove('hide');
     return;
@@ -1329,11 +1339,11 @@ document.addEventListener('click', async e => {
     const m = ($('fMobile').value || '').trim();
     if (m && !/^\+?[0-9 ().-]{7,20}$/.test(m)) { $('fErr').textContent = 'That mobile number does not look right. You can leave it empty.'; return; }
     const sel = document.getElementById('fCountry'); if (sel) funnelCountry = sel.value;
-    const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + '/parents', data: { signup: funnelPending() } } });
-    if (error) { $('fErr').textContent = error.message; return; }
+    const { error } = await emailCode(email, true, { signup: funnelPending() });
+    if (error) { $('fErr').textContent = error; return; }
     landingRec('signin', 'email');
     $('fCodeRow').classList.remove('hide');
-    $('fMsg').textContent = 'An email was sent to ' + email + '. Enter the code below, or click the link in the email on this device.';
+    $('fMsg').textContent = 'A 6-digit code was emailed to ' + email + '. Type it below.';
     return;
   }
   if (a === 'verify') {
@@ -2589,8 +2599,8 @@ document.addEventListener('click', async e => {
     return;
   }
   if (a === 'email' && moneyPend) {
-    const { error } = await sb.auth.signInWithOtp({ email: parentState.email, options: { shouldCreateUser: false } });
-    $('moneyMsg').textContent = error ? 'Not sent. Please try again in a minute.' : 'We emailed a code to your sign-in address.';
+    const { error } = await emailCode(parentState.email, false);
+    $('moneyMsg').textContent = error || 'We emailed a code to your sign-in address.';
     if (!error) $('moneyCodeRow').classList.remove('hide');
     return;
   }
