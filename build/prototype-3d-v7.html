@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.231 (3D)</title>
+<title>Adventurers of Drenerics v0.6.232 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7629,6 +7629,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.232', title: 'Quicker world hopping', items: [
+    'Hopping between worlds now asks the game server fewer questions, so you can hop more often without the gates getting busy.',
+  ] },
   { v: '0.6.231', title: 'Smoother world hopping', items: [
     'Hopping between worlds quickly no longer empties the Worlds tab: the worlds and your friends stay in the list.',
     'If the gates are busy, the game says so. Try again in a moment.',
@@ -18174,7 +18177,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.231';
+const VERSION = '0.6.232';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23433,7 +23436,7 @@ function setLogTab(t) {
   document.getElementById('logTabWorlds').setAttribute('aria-pressed', String(t === 'worlds'));
   document.getElementById('worldsPane').style.display = t === 'mine' || t === 'worlds' ? '' : 'none';
   if (t !== 'mine') WT.forceMine = false;
-  if (t === 'worlds' || t === 'mine') { WT.msg = ''; WT.sendTo = ''; wtDraw(); if (t === 'worlds') wtList(Date.now() - WT.listAt > 10000).then(wtDraw); if (t === 'mine') wtInfo(); }
+  if (t === 'worlds' || t === 'mine') { WT.msg = ''; WT.sendTo = ''; wtDraw(); if (t === 'worlds') wtList(false).then(wtDraw); if (t === 'mine') wtInfo(); }
   if (t === 'quests') { dunDayCheck(); dunConfirm = ''; drawQuests(); dunHero.seen = dunToday(); dunDot(false); dunLogOnce('quests_opened'); tutEvent('quests'); }
 }
 function dunQuestClick(e) {
@@ -25177,7 +25180,7 @@ setInterval(async () => {
   worldDirty = false;
   const stamp = new Date().toISOString();
   const { error } = await worldSaveCall(stamp);
-  if (error) { worldDirty = true; if (/not_owner/.test(error.message || '')) { WT.info = null; wtInfo().catch(() => {}); } }
+  if (error) { worldDirty = true; if (/not_owner/.test(error.message || '')) { WT.info = null; wtInfo(true).catch(() => {}); } }
   else lastStamp = stamp;
 }, 4000);
 // ---- end of only the owner saves a world ----
@@ -25706,12 +25709,23 @@ function wtCard(text, buttons) {
   });
 }
 // The world's name, choice, limit and the grown-up's switches, from the server
-async function wtInfo() {
-  if (!worldId || localWorld || !togetherOn()) { WT.info = null; wtTabs(); return null; }
-  const code = worldId, { data, error } = await wtRpc('world_info', { p_code: code });
-  if (!error && data && worldId === code) { WT.info = data; WT.infoAt = Date.now(); setTimeout(() => { ageReview().catch(e => logError(e, 'age review')); }, 0); }   // CF-022
-  wtTabs();
-  return WT.info;
+// Fewer calls (Nick, 9 Dec 2026: "what about caching results?"): a world's info asked twice for the same world shares one
+// call (the hop's own and connectWorld's), and an answer younger than WT_INFO_KEEP is reused unless force (after a change)
+const WT_INFO_KEEP = 5000;
+let wtInfoP = null, wtInfoCode = '';
+function wtInfo(force) {
+  if (!worldId || localWorld || !togetherOn()) { WT.info = null; wtTabs(); return Promise.resolve(null); }
+  const code = worldId;
+  if (!force && wtInfoP && wtInfoCode === code) return wtInfoP;
+  if (!force && WT.info && WT.infoCode === code && Date.now() - WT.infoAt < WT_INFO_KEEP) return Promise.resolve(WT.info);
+  wtInfoCode = code;
+  const p = wtInfoP = (async () => {
+    const { data, error } = await wtRpc('world_info', { p_code: code });
+    if (!error && data && worldId === code) { WT.info = data; WT.infoAt = Date.now(); WT.infoCode = code; setTimeout(() => { ageReview().catch(e => logError(e, 'age review')); }, 0); }   // CF-022
+    wtTabs();
+    return WT.info;
+  })().finally(() => { if (wtInfoP === p) wtInfoP = null; });
+  return p;
 }
 // My World shows only while this child's own world is shared; Worlds always
 function wtTabs() {
@@ -25806,15 +25820,19 @@ setInterval(async () => {
   } catch (e) { logError(e, 'worlds list'); }
 }, 5000);
 // Take or keep this child's seat. Every WT_SEAT_MS in a shared world, and at once when the owner closes or sends home.
-async function wtSeat() {
+// A seat given less than WT_SEAT_FRESH ago for this world (by the join itself) is not asked for again at once
+const WT_SEAT_FRESH = 20000;
+const wtSeatGot = code => { WT.seatCode = code; WT.seatAt = Date.now(); };
+async function wtSeat(force) {
   if (!worldId || localWorld || !togetherOn() || resumeWait) return null;
+  if (!force && WT.seatCode === worldId && Date.now() - (WT.seatAt || 0) < WT_SEAT_FRESH) return { ok: true, cached: true };
   const code = worldId, { data, error } = await wtRpc('world_seat', { p_code: code, p_visit: pid });
   if (error || !data || worldId !== code) return null;
-  if (data.ok) { if (Number.isFinite(+data.all)) WORLD_RATE.all = +data.all; if (+data.budget > 0) WORLD_RATE.pace = +data.budget; if (WT.info) { WT.info.limit = data.limit; WT.info.choice = data.choice || WT.info.choice; } return data; }
+  if (data.ok) { wtSeatGot(code); if (Number.isFinite(+data.all)) WORLD_RATE.all = +data.all; if (+data.budget > 0) WORLD_RATE.pace = +data.budget; if (WT.info) { WT.info.limit = data.limit; WT.info.choice = data.choice || WT.info.choice; } return data; }
   await wtRefused(data, code);
   return data;
 }
-setInterval(() => { wtSeat().catch(e => logError(e, 'world seat')); }, WT_SEAT_MS);
+setInterval(() => { wtSeat(true).catch(e => logError(e, 'world seat')); }, WT_SEAT_MS);
 // The server said no: back home with the world's words (never an error, never naming a child)
 async function wtRefused(d, code) {
   const name = d.name || wtName();
@@ -25877,7 +25895,7 @@ async function wtJoinNum(n) {
     const { data, error } = await wtRpc('world_list_join', { p_num: n, p_visit: pid });
     if (error || !data) { WT.msg = wtSlow(error) ? WT_TEXT.busy : WT_TEXT.cantSee; return; }
     if (!data.ok) { WT.msg = wtWhy(data); if (data.why === 'full') logEvent('world_full', 'list'); return; }
-    WT.msg = '';
+    WT.msg = ''; wtSeatGot(data.code);
     await wtVisit(data.code, data.dreneric ? 'dreneric' : 'list');
   } finally { WT.busy = false; wtDraw(); }
 }
@@ -25889,7 +25907,7 @@ async function wtJoinCode(code) {
     if (error || !data) { WT.msg = WT_TEXT.cantSee; return; }
     if (!data.ok) { WT.msg = wtWhy(data); return; }
     if (data.choice === 'open' && !(await ageCheck('join_open'))) { wtRpc('world_leave', { p_code: code }); WT.msg = ''; return; }   // CF-022: an Open world, by its code
-    WT.msg = ''; WT.code = '';
+    WT.msg = ''; WT.code = ''; wtSeatGot(code);
     await wtVisit(code, 'code');
   } finally { WT.busy = false; wtDraw(); }
 }
@@ -25905,7 +25923,7 @@ async function wtChoose(choice) {
   try {
     const { data, error } = await wtRpc('world_share_set', { p_code: worldId, p_choice: choice });
     if (error || !data) { WT.msg = WT_TEXT.cantSee; return; }
-    if (!data.ok) { WT.msg = data.why === 'open_off' ? WT_TEXT.openOff : WT_TEXT.shareOff; await wtInfo(); return; }
+    if (!data.ok) { WT.msg = data.why === 'open_off' ? WT_TEXT.openOff : WT_TEXT.shareOff; await wtInfo(true); return; }
     WT.msg = ''; WT.info.choice = choice;
     logEvent('world_shared', choice === 'just_me' ? 'just-me' : choice);
     if (choice === 'just_me') sendSync('gates', {});   // visitors ask the server at once and go home
@@ -25931,8 +25949,8 @@ async function wtSendHome(key) {
 // A new world from the start wizard: who can join (Just me first)
 async function wtNewWorld() {
   const { data, error } = await wtRpc('world_new_mine', { p_code: worldId });
-  if (error || !data) { await wtInfo(); return; }
-  await wtInfo();
+  if (error || !data) { await wtInfo(true); return; }
+  await wtInfo(true);
   if (!WT.info || !WT.info.can_share) return;
   const i = await wtCard(fillText(WT_TEXT.newReady, { name: data.name }) + ' ' + WT_TEXT.changeLater, [WT_TEXT.justMeNew, WT_TEXT.privateW, ...(WT.info.can_open && ageLets('open_worlds') !== 'no' ? [WT_TEXT.openNew] : [])]);
   if (i === 1) await wtChoose('private'); else if (i === 2) await wtChoose('open');
@@ -25982,7 +26000,7 @@ const wtSave = () => ({ home: wtHome || null });
 // A grown-up changed a switch in For grown-ups: the server already follows it (world_switch_follow); record it in game words
 function wtGrownupChanged(k, v) {
   if (k === 'open_worlds' && v === 'off' && WT.info && WT.info.choice === 'open') logEvent('world_unlisted', 'grownup');
-  if (v === 'off' && (k === 'share_world' || k === 'open_worlds')) setTimeout(() => { wtInfo().then(() => wtSeat()).catch(() => {}); }, 1500);
+  if (v === 'off' && (k === 'share_world' || k === 'open_worlds')) setTimeout(() => { wtInfo(true).then(() => wtSeat(true)).catch(() => {}); }, 1500);
 }
 // ---- end of worlds and my world tabs ----
 // ---- Friends (SPEC-116, EPIC-12) ----
@@ -26164,7 +26182,6 @@ async function frJoin(h, how) {
     if (!data.ok) { WT.msg = wtWhy(data); if (data.why === 'full') logEvent('world_full', how); return; }
     WT.msg = '';
     await wtVisit(data.code, data.dreneric ? 'dreneric' : how);
-    frPing(true);
   } finally { WT.busy = false; wtDraw(); }
 }
 function frShow(on) {
@@ -26196,7 +26213,7 @@ wtFriends.html = frHtml; wtFriends.click = frClick; wtFriends.add = frAddHtml;
   pane.addEventListener('contextmenu', e => { if (e.target.closest('[data-frh]')) e.preventDefault(); });
 }
 // The Worlds tab asks at once when it opens
-document.getElementById('logTabWorlds').addEventListener('click', () => { frPing(true).catch(() => {}); });
+document.getElementById('logTabWorlds').addEventListener('click', () => { frPing(Date.now() - FR.at > 15000).catch(() => {}); });   // a friends list younger than 15 s is reused
 // ---- end of friends ----
 
 // ---- Heroes and names (0.6.125, Nick's request 30 Nov 2026) ----

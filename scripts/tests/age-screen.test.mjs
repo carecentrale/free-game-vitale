@@ -62,7 +62,7 @@ test('every way in asks first: Join from the list (Dreneric and Open), an Open w
   assert.match(game, /b\.dataset\.frage\) return ageCheck\('friends'\)/);
   assert.match(game, /WT\.info\.can_open && ageLets\('open_worlds'\) !== 'no' \? \[WT_TEXT\.openNew\]/);
   // a visit or an Open world from before: checked after every world info
-  assert.match(game, /WT\.info = data; WT\.infoAt = Date\.now\(\); setTimeout\(\(\) => \{ ageReview\(\)/);
+  assert.match(game, /WT\.info = data; WT\.infoAt = Date\.now\(\); WT\.infoCode = code; setTimeout\(\(\) => \{ ageReview\(\)/);
 });
 
 test('the grown-up sees Off until they choose, in the game and on the website, with the same words', () => {

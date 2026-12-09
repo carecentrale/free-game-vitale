@@ -206,6 +206,9 @@ The parent wants Claude to do the build and release work on this PC (Windows lap
 ## Project instructions are tracked (23 Nov 2026)
 - The claude.ai project instructions are kept in `docs/PROJECT_INSTRUCTIONS.md`, because claude.ai keeps no history of them. When they change, update that file in the same chat with a dated line under "Changes". If the project instructions and that file differ, tell the parent.
 
+## Standard practice (Nick's rule, 9 Dec 2026)
+- Build with established engineering best practices and standards by default, without asking: caching (reuse recent results instead of repeating server calls), no duplicate work, efficient use of server limits. Before raising a limit or adding calls, cut repeat calls first (`docs/LESSONS.md`, "Server calls"). Stop to discuss only a practice that is very new or unproven, or one that touches child safety, data collected, ads or purchases.
+
 ## Style
 - Explain changes in plain language. Keep answers short, with detail on request.
 

@@ -84,3 +84,16 @@ test('the guide and the help centre no longer say worlds are never listed', () =
   for (const f of ['www/how-to-play.html', 'www/data/help.json']) assert.doesNotMatch(read(f), /never listed publicly/, f);
   assert.match(read('www/how-to-play.html'), /<strong>My World<\/strong> tab/);
 });
+
+test('fewer calls on a world hop (Nick, 9 Dec 2026, "what about caching results?"): shared world info, a fresh seat reused, lists reused', () => {
+  assert.match(block, /if \(!force && wtInfoP && wtInfoCode === code\) return wtInfoP;/, 'two asks for the same world share one call');
+  assert.match(block, /if \(!force && WT\.info && WT\.infoCode === code && Date\.now\(\) - WT\.infoAt < WT_INFO_KEEP\)/);
+  assert.match(block, /if \(!force && WT\.seatCode === worldId && Date\.now\(\) - \(WT\.seatAt \|\| 0\) < WT_SEAT_FRESH\) return \{ ok: true, cached: true \};/);
+  assert.match(block, /setInterval\(\(\) => \{ wtSeat\(true\)/, 'the every-30-seconds seat is never skipped');
+  assert.match(block, /WT\.msg = ''; wtSeatGot\(data\.code\);/, 'a join from the list counts as the seat');
+  assert.match(game, /if \(t === 'worlds'\) wtList\(false\)\.then\(wtDraw\);/, 'the list is reused for list_secs');
+  assert.match(game, /frPing\(Date\.now\(\) - FR\.at > 15000\)/);
+  assert.doesNotMatch(game, /await wtVisit\(data\.code, data\.dreneric \? 'dreneric' : how\);\n    frPing\(true\);/, 'no extra friends call on a hop');
+  // a refused call keeps the last good list (0.6.231)
+  assert.match(block, /WT\.listErr = !WT\.list;/);
+});
