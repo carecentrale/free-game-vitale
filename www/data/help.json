@@ -36,6 +36,16 @@
       ]
     },
     {
+      "id": "new-icon",
+      "section": "grownups",
+      "title": "The game's icon on my tablet changed. Is it still the same game?",
+      "path": "/help/new-icon/",
+      "changed": "9 December 2026",
+      "text": [
+        "Yes. Adventurers of Drenerics has a new icon showing the 3D hero you play with. Nothing else changed, and your hero, gems and progress are all still there."
+      ]
+    },
+    {
       "id": "parent-portal",
       "section": "grownups",
       "title": "The parent portal",

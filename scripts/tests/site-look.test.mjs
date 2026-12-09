@@ -218,6 +218,17 @@ test('the six pages have the tab icon and link preview tags with their own title
   assert.ok(read('www/index.html').includes('<meta property="og:description" content="A block-building adventure for children and families. Dig, build, collect gems and explore, in your browser.">'));
   assert.ok(read('www/how-to-play.html').includes('<title>How to play: Adventurers of Drenerics</title>'));
   for (const f of ['favicon.ico', 'icon-96.png', 'icon-192.png', 'apple-touch-icon.png', 'preview.png']) assert.ok(fs.existsSync(path.join(root, 'www', f)), f);
+  // SPEC-112: the tab icon, the top bar's mark and the home-screen icons are the app icon (the 3D hero), made by scripts/app-icon.py
+  const ico = fs.readFileSync(path.join(root, 'www/favicon.ico'));
+  assert.equal(ico.readUInt16LE(2), 1, 'favicon.ico is an icon file');
+  const icoSizes = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico[6 + i * 16] || 256).sort((a, b) => a - b);
+  assert.deepEqual(icoSizes, [16, 32], 'favicon.ico holds 16 and 32 px');
+  for (const [f, s, type] of [['icon-96.png', 96, 2], ['icon-192.png', 192, 2], ['apple-touch-icon.png', 180, 2]]) {
+    const b = fs.readFileSync(path.join(root, 'www', f));
+    assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [s, s], f);
+    assert.equal(b[25], type, f + ' is a full square with no transparency');
+  }
+  assert.match(fs.readFileSync(path.join(root, 'scripts/app-icon.py'), 'utf8'), /favicon\.ico[\s\S]*icon-96\.png[\s\S]*icon-192\.png[\s\S]*apple-touch-icon\.png/);
   assert.ok(KB('www/preview.png') < 200);
   const png = fs.readFileSync(path.join(root, 'www/preview.png'));
   assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
