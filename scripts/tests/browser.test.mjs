@@ -7066,7 +7066,7 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
     // keys: Up raises the angle, Right pulls harder, A turns left, 4 picks the cannonball
     await page.keyboard.press('ArrowUp'); await page.keyboard.press('ArrowRight'); await page.keyboard.press('KeyA'); await page.keyboard.press('Digit4');
     const k = await page.evaluate(() => ({ h: window.gameTest.cat.hero(), at: window.gameTest.cat.at() }));
-    assert.equal(k.h.ang, 50); assert.equal(k.h.pull, 7); assert.equal(k.h.what, 3); assert.equal(k.at.turn, 5);
+    assert.equal(k.h.ang, 46); assert.equal(k.h.pull, 6.1);   // 0.6.222 (SPEC-111): one step, 1 degree and 0.1 assert.equal(k.h.what, 3); assert.equal(k.at.turn, 5);
     assert.ok(await page.evaluate(() => !!document.querySelector('#catPanel .cw.on[data-cw="3"]')), 'the chosen thing shows in blue');
     // a throw at the ring with the right pull lands near it; the result line says where it landed
     const shot = await page.evaluate(async () => {
@@ -7109,6 +7109,75 @@ test('SPEC-103: the range is drawn with its catapult, ring, hut and two resident
     // saved with the game and read back
     const saved = await page.evaluate(() => { const K = window.gameTest.cat, h = K.hero(); K.load(JSON.parse(JSON.stringify(h))); return [h, K.hero()]; });
     assert.deepEqual(saved[1], saved[0]);
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [catapultGame()] }));
+// ---- SPEC-111 (0.6.222): throws dig holes and knock trees down; finer aiming ----
+test('SPEC-111: a rock digs 1 block and a cannonball a crater of 4, the blocks pop out and are collected; a second hit digs deeper; placed blocks, the castle and the range are never dug; trees fall; finer aiming', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => { const n = window.gameTest.cat.near(); return n.length && n[0].cats.every(k => k.body); }, null, { timeout: 90000 });
+    // a rock on open ground 40 m out: exactly 1 block, which pops out beside the hole as this child's pickup
+    const r = await page.evaluate(() => { const K = window.gameTest.cat, s = K.spot(40, 12), x = Math.floor(s.x), z = Math.floor(s.z), top = K.colTop(x, z), b = K.block(x, top, z);
+      const msg = K.land(s.x, s.z, 1); return { x, z, top, b, after: K.block(x, top, z), under: K.block(x, top - 1, z), msg, mine: K.mine(), holes: K.holes() }; });
+    assert.notEqual(r.b, 0, 'ground there'); assert.equal(r.after, 0, 'the top block is dug: ' + JSON.stringify(r)); assert.notEqual(r.under, 0, 'only 1 block');
+    assert.equal(r.mine.length, 1, 'one pickup: ' + JSON.stringify(r.mine)); assert.match(r.msg[1], /Blocks popped out/);
+    assert.equal(r.holes.length, 1);
+    // the same spot again within 30 s: 1 block deeper, then no deeper than 4
+    const d = await page.evaluate(({ x, z, top }) => { const K = window.gameTest.cat, out = [];
+      for (let i = 0; i < 4; i++) { K.land(x + 0.5, z + 0.5, 1); out.push(K.block(x, top - 1 - i, z)); } return { out, deepest: K.holes()[0] }; }, r);
+    assert.deepEqual(d.out.slice(0, 3), [0, 0, 0], 'three more blocks dug, one a hit'); assert.notEqual(d.out[3], 0, 'never more than 4 below the ground');
+    // the pickup is collected by walking over it, once it has popped out
+    await page.waitForTimeout(900);
+    const pick = await page.evaluate(() => { const G = window.gameTest, K = G.cat; K.away(); const p = K.mine().find(m => !m.pop); if (!p) return JSON.stringify(K.mine()); const before = K.bag(p.id), room = K.room();
+      G.setPos(p.x + 0.5, p.y, p.z + 0.5); G.stepFrames(Array(4).fill(0.05)); return { id: p.id, before, after: K.bag(p.id), room, left: K.mine().length }; });
+    assert.ok(pick && pick.id, 'a pickup that has landed: ' + JSON.stringify(pick)); assert.equal(pick.after, pick.before + 1, 'into the bag: ' + JSON.stringify(pick));
+    // a cannonball on fresh ground: a crater of 4 blocks (3 across, 2 deep in the middle)
+    const c = await page.evaluate(() => { const K = window.gameTest.cat; K.clearHoles(); const s = K.spot(30, -14), x = Math.floor(s.x), z = Math.floor(s.z), top = K.colTop(x, z);
+      const cnt = () => { let n = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let y = top - 3; y <= top + 1; y++) if (K.block(x + i, y, z + j) === 0 && K.seedBlock(x + i, y, z + j) !== 0) n++; return n; };
+      const a = cnt(); K.land(s.x, s.z, 3); return { dug: cnt() - a, mid: K.block(x, top, z), mid2: K.block(x, top - 1, z) }; });
+    assert.equal(c.dug, 4, 'a crater of 4 blocks: ' + JSON.stringify(c)); assert.equal(c.mid, 0); assert.equal(c.mid2, 0);
+    // a pumpkin digs nothing
+    const pm = await page.evaluate(() => { const K = window.gameTest.cat, s = K.spot(35, 0), x = Math.floor(s.x), z = Math.floor(s.z), top = K.colTop(x, z); K.land(s.x, s.z, 0); return K.block(x, top, z); });
+    assert.notEqual(pm, 0, 'a pumpkin digs nothing');
+    // a block someone placed, the castle and the range's catapults are never dug: the throw only puffs dust
+    const g = await page.evaluate(() => { const K = window.gameTest.cat, s = K.spot(45, -8), x = Math.floor(s.x), z = Math.floor(s.z), top = K.colTop(x, z);
+      K.put(x, top + 1, z, 2); K.clearHoles(); K.land(s.x, s.z, 3); const placed = K.block(x, top + 1, z);
+      const cm = K.castle(), cx = Math.floor(cm[0]), cz = Math.floor(cm[1]), ct = K.colTop(cx, cz), cb = K.block(cx, ct, cz); K.land(cx + 0.5, cz + 0.5, 3);
+      const k = K.near()[0].cats[0], kx = Math.floor(k.x) + 2, kz = Math.floor(k.z), kt = K.colTop(kx, kz), kb = K.block(kx, kt, kz); K.land(kx + 0.5, kz + 0.5, 1);
+      return { placed, castle: [cb, K.block(cx, ct, cz)], cat: [kb, K.block(kx, kt, kz)], guardCastle: K.guard(cx, cz) }; });
+    assert.equal(g.placed, 2, 'a placed block is never broken'); assert.equal(g.castle[1], g.castle[0], 'the castle is never broken'); assert.equal(g.guardCastle, true);
+    assert.equal(g.cat[1], g.cat[0], 'the ground by the catapults is never dug');
+    // residents' throws never dig
+    const res = await page.evaluate(() => { const K = window.gameTest.cat, s = K.spot(50, 5), x = Math.floor(s.x), z = Math.floor(s.z), top = K.colTop(x, z), b = K.block(x, top, z); K.land(s.x, s.z, 3, 'res'); return [b, K.block(x, top, z)]; });
+    assert.equal(res[1], res[0], 'a resident\'s throw digs nothing');
+    // trees: a resident's rock leaves it, a pumpkin only shakes it, a rock knocks it down to a stump
+    const tr = await page.evaluate(() => { const K = window.gameTest.cat; const a = K.tree(1, 'res'), b = K.tree(0), c = K.tree(1); return { a, b, c, msg: K.msg() }; });
+    assert.ok(tr.c, 'a tree near the range');
+    {
+      assert.equal(tr.a.eaten, false, 'a resident never knocks a tree down'); assert.equal(tr.b.eaten, false, 'a pumpkin only shakes it');
+      assert.equal(tr.c.eaten, true, 'a rock knocks it down: ' + JSON.stringify(tr)); assert.equal(tr.c.live, false);
+    }
+    // finer aiming: the - and + buttons, the mouse wheel, the keys with Shift, the readout, and a half-speed drag
+    const panel = await page.evaluate(() => { const K = window.gameTest.cat; K.goTo(); K.step(0); K.set({ ang: 45, pull: 6 });
+      document.querySelector('#catPanel [data-cstep="ang"][data-cn="1"]').click(); document.querySelector('#catPanel [data-cstep="pull"][data-cn="-1"]').click();
+      return { h: K.hero(), text: K.panel() }; });
+    assert.equal(panel.h.ang, 46); assert.equal(panel.h.pull, 5.9);
+    assert.match(panel.text, /Angle 46°/); assert.match(panel.text, /Pull 5\.9 of 10/);
+    const box = await page.evaluate(() => { const r = document.querySelector('#catPanel [data-cpull]').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+    await page.mouse.move(box.x + box.w / 2, box.y + box.h / 2); await page.mouse.wheel(0, -100); await page.waitForTimeout(100);
+    assert.equal((await page.evaluate(() => window.gameTest.cat.hero())).pull, 6, 'one notch of the wheel: one step');
+    await page.keyboard.down('Shift'); await page.keyboard.press('ArrowUp'); await page.keyboard.up('Shift'); await page.keyboard.press('ArrowRight');
+    const kk = await page.evaluate(() => window.gameTest.cat.hero());
+    assert.equal(kk.ang, 51, 'Shift and an arrow: 5 steps'); assert.equal(kk.pull, 6.1);
+    const v0 = kk.pull, sx = box.x + box.w / 2, sy = box.y + box.h / 2;
+    const dx = Math.round(box.w * 0.4);   // a drag of 40% of the track moves the slider 20% of it (half as far as the pointer)
+    await page.mouse.move(sx, sy); await page.mouse.down(); await page.mouse.move(sx + dx / 2, sy, { steps: 5 }); await page.mouse.move(sx + dx, sy, { steps: 5 }); await page.mouse.up();
+    const v1 = (await page.evaluate(() => window.gameTest.cat.hero())).pull, want = v0 + dx * 0.5 / box.w * 9;
+    assert.ok(Math.abs(v1 - want) <= 0.15, `a ${dx}-pixel drag moves the slider half as far: ${v0} -> ${v1}, about ${want.toFixed(2)}`);
+    assert.ok(box.w >= 150, 'the slider is long enough to aim finely: ' + box.w);
+    const land1 = await page.evaluate(() => { const K = window.gameTest.cat; K.set({ ang: 45, pull: 6.3 }); return K.panel(); });
+    assert.match(land1, /Pull 6\.3 of 10/);
+    if (process.env.CAT_SHOT) await page.screenshot({ path: process.env.CAT_SHOT + '-111.png' });
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [catapultGame()] }));
 // Nick's bug of 8 Dec 2026 (0.6.198): at this range the field points west, and the hero's spot behind the catapult had its back
@@ -7297,3 +7366,21 @@ test('SPEC-113: the Worlds tab lists the Dreneric worlds first, then Open worlds
     assert.deepEqual(r, { order: true, hero: true, count: true, join208: true, full209: true, codeBox: true, mineHidden: true });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: process.env.SHOT_DEV === 'phone' ? PHONE_TALL : process.env.SHOT_DEV === 'wide' ? PHONE_WIDE : PC, saves: [readyGame()] }));
+// SPEC-111 (0.6.222): the aiming panel with its - and + buttons fits a phone on its side and a phone held upright
+for (const [name, vp] of [['side', { width: 780, height: 360 }], ['upright', { width: 360, height: 740 }]]) {
+  test('SPEC-111: the aiming panel fits a phone held ' + name, { skip, timeout: 300000 }, () =>
+    withGame(async (page, errors) => {
+      await playing(page);
+      await page.waitForFunction(() => { const n = window.gameTest.cat.near(); return n.length && n[0].cats.every(k => k.body); }, null, { timeout: 90000 });
+      const r = await page.evaluate(() => { const K = window.gameTest.cat; K.goTo(); K.step(0); const el = document.getElementById('catPanel'), b = el.getBoundingClientRect();
+        const btn = [...el.querySelectorAll('button')].map(x => { const q = x.getBoundingClientRect(); return { w: q.width, h: q.height }; });
+        const sl = el.querySelector('[data-cpull]').getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, vw: innerWidth, vh: innerHeight, minBtn: Math.min(...btn.map(q => Math.min(q.w, q.h))), slider: sl.width }; });
+      if (process.env.CAT_SHOT) await page.screenshot({ path: process.env.CAT_SHOT + '-phone-' + name + '.png' });
+      assert.ok(r.top >= 0 && r.bottom <= r.vh && r.left >= 0 && r.right <= r.vw, 'inside the screen: ' + JSON.stringify(r));
+      assert.ok(r.minBtn >= 36, 'buttons big enough to tap: ' + r.minBtn);
+      assert.ok(r.slider >= 100, 'a slider long enough: ' + r.slider);
+      assert.ok(name !== 'side' || r.top >= 40, 'on its side the panel leaves the top buttons (Map, Settings) free: ' + r.top);
+      assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+    }, { saves: [catapultGame()], device: { viewport: vp, hasTouch: true, isMobile: true } }));
+}

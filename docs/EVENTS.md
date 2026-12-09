@@ -65,7 +65,7 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `power_up` | A power goes up a level | Power name and level | "Gameplay records" |
 | `enemy_defeated` | A monster is defeated (alone or in a shared world) | Monster kind | "Gameplay records" |
 | `climb` | Double jump and climbing (0.6.190, SPEC-101), each kind at most once every 5 minutes: the hero's second jump, a pull-up onto a ledge, the first-time tip shown, a monster climbing a 2-block ledge, a monster giving up a chase | `double_jump`, `pull_up`, `tip`, `monster_climb`, `monster_gave_up`. Game words only | Nick's tracking rule of 23 Nov 2026 (every feature records). "Gameplay records" |
-| `catapult` | Catapult ranges at castles (0.6.195, SPEC-103), each kind at most once every 5 minutes: the hero steps up to a catapult, throws (with what), hits the ring, a bullseye, knocks the practice hut down, a resident's tip shown, a stage reached, today's Catapult practice started or done, Fire Boots earned, a tree burnt by a fireball | `step_up`, `throw pumpkin` (or `rock`, `fireball`, `cannonball`), `hit`, `bullseye`, `hut_down`, `tip`, `stage steady`, `stage sure_shot`, `quest_go`, `quest_done`, `boots`, `tree_burnt`. Game words only | Nick's tracking rule of 23 Nov 2026 (every feature records). "Gameplay records" |
+| `catapult` | Catapult ranges at castles (0.6.195, SPEC-103), each kind at most once every 5 minutes: the hero steps up to a catapult, throws (with what), hits the ring, a bullseye, knocks the practice hut down, a resident's tip shown, a stage reached, today's Catapult practice started or done, Fire Boots earned, a tree burnt by a fireball; since 0.6.222 (SPEC-111): a tree knocked down by a rock or cannonball, a hole or crater dug, a hole dug deeper, a throw that bounced off a protected place | `step_up`, `throw pumpkin` (or `rock`, `fireball`, `cannonball`), `hit`, `bullseye`, `hut_down`, `tip`, `stage steady`, `stage sure_shot`, `quest_go`, `quest_done`, `boots`, `tree_burnt`, `tree_down`, `crater`, `deeper`, `bounced`. Game words only | Nick's tracking rule of 23 Nov 2026 (every feature records). "Gameplay records" |
 | `world_entered` | This device is connected to its shared world's live channel (0.6.87) | None | "Gameplay records" |
 | `world_players` | First list of players after connecting (0.6.87) | `players N`, this child included | "Gameplay records" |
 | `player_joined` | Another device came into the world; recorded by the leading device only, so it is not counted twice (0.6.87) | Its visit code, `players N` | "Gameplay records" |
@@ -294,7 +294,7 @@ Sent over the shared world's live connection to the other devices in that world 
 
 | Message | What it carries | Privacy page row |
 |---|---|---|
-| `block` | A block placed or dug: position and block type | "Shared world" |
+| `block` | A block placed or dug: position and block type (since 0.6.222 also the blocks a hero's catapult throw digs, SPEC-111: the same message) | "Shared world" |
 | `ws` | The leading device's world state: monsters, carts and guards, their places and life, a clock | "Shared world: game things (since 0.6.81)" |
 | `hit` | A hit on a monster: monster id and damage | "Shared world: game things (since 0.6.81)" |
 | `defeat` | A monster defeated: id, place, how the reward is shared | "Shared world: game things (since 0.6.81)" |
@@ -303,7 +303,7 @@ Sent over the shared world's live connection to the other devices in that world 
 | `pick` | Asking to pick a thing up | "Shared world: game things (since 0.6.81)" |
 | `taken` | Who picked a thing up (visit code) | "Shared world: game things (since 0.6.81)" |
 | `give` | A gift to a castle's restoration (0.6.117, SPEC-050 part H): the castle, the project, gems or blocks, how many and the step it was for (no player name) | "Shared world: game things (since 0.6.81)" |
-| `chop` | A tree chopped (0.6.153): the tree's place (two numbers), so every device shows the stump | "Shared world: game things (since 0.6.81)" |
+| `chop` | A tree chopped (0.6.153): the tree's place (two numbers), so every device shows the stump (since 0.6.222 also a tree knocked down by a catapult throw, SPEC-111) | "Shared world: game things (since 0.6.81)" |
 | `cat` | A hero's catapult throw at a castle's range (0.6.195, SPEC-103): the range (the castle's place), the catapult's number, the angle, the pull, the turn and what was thrown (a number 0 to 3), so friends see the same throw. One per throw, at most one every 2 seconds | "Shared world: game things (since 0.6.81)" |
 | `cath` | The leading device's practice hut at a range (0.6.195, SPEC-103): the range, the hut's spot number, how damaged it is (0 to 100) and how long ago it fell. Sent when it changes and every 10 seconds while a player is near | "Shared world: game things (since 0.6.81)" |
 | `snap` | Things on the ground and the eaten trees, for a device that just joined | "Shared world: game things (since 0.6.81)" |

@@ -1855,6 +1855,19 @@ const MARKET = [
   ['cat_per_great', 'catapult', 2, 1, 3, false, "Catapults at a great castle's range"],
   ['cat_boots_on', 'catapult', 1, 0, 1, false, "Fire Boots on (1) or off (0) as the daily practice's reward"],
   ['cat_boots_fade', 'catapult', 1, 0.3, 3, true, 'Fire Boots flames fade time (seconds)'],
+  // 0.6.222 (SPEC-111): holes, trees and finer aiming
+  ['cat_dig_on', 'catapult', 1, 0, 1, false, 'Throws dig holes (1) or not (0): rocks, cannonballs and fireballs dig where they land; read at the next game load'],
+  ['cat_dig_rock', 'catapult', 1, 0, 4, false, 'Blocks a rock digs straight down where it lands'],
+  ['cat_dig_big', 'catapult', 3, 0, 3, false, 'Cannonball and fireball crater: blocks across the top (the middle is also dug 2 deep; 4 blocks a throw at most)'],
+  ['cat_deeper_on', 'catapult', 1, 0, 1, false, 'Hitting the same spot again digs 1 block deeper (1) or not (0)'],
+  ['cat_deeper_r', 'catapult', 1, 0.2, 5, true, 'Same spot: a landing this close to a hole (metres)'],
+  ['cat_deeper_s', 'catapult', 30, 1, 600, false, 'Same spot: within this many seconds of the hole'],
+  ['cat_dig_max', 'catapult', 4, 1, 8, false, 'A hole is never deeper than this (blocks below the ground there)'],
+  ['cat_tree_down', 'catapult', 1, 0, 1, false, 'Rocks and cannonballs knock trees down (1) or not (0): the tree grows back like a chopped one, no wood'],
+  ['cat_angle_step', 'catapult', 1, 1, 10, false, 'Aiming: the angle moves this many degrees a step'],
+  ['cat_pull_step', 'catapult', 0.1, 0.1, 1, true, 'Aiming: the pull moves this much a step (of 10)'],
+  ['cat_drag_gain', 'catapult', 0.5, 0.1, 1, true, 'Aiming: a dragged slider moves this share of the finger or mouse (0.5: half as fast)'],
+  ['cat_shift_steps', 'catapult', 5, 1, 20, false, 'Aiming: steps for Shift with an arrow key (computer)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
   ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];

@@ -16,7 +16,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), events = read('docs/EVENTS.md');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ CAT, CAT_WHAT, CAT_REACH, CAT_TURN, CAT_BULL, CAT_LIFT, setCatSettings, catSpeed, catFlat, catPullFor, catPath, catScore, catStage,
-  catRingPick, catTipPick, catQuestN, catRange, catRangeCache, catCellOk, catSpotOnField, catHutSpot, catHutNext, catHutK0, CAT_HUT_MOVE, CAT_HUT_RISE, catResThrow, catClampTurn, catAngDiff,
+  catRingPick, catTipPick, catQuestN, catDigPlan, CAT_DIG_MOST, catAngSnap, catPullSnap, catStepAng, catStepPull, catDragValue, catPullText, catRange, catRangeCache, catCellOk, catSpotOnField, catHutSpot, catHutNext, catHutK0, CAT_HUT_MOVE, CAT_HUT_RISE, catResThrow, catClampTurn, catAngDiff,
   initWorld, frontTurn, castleNetwork, castleCovers, castleId, groundY, get, T, WATER_Y, roadAt, setDunSettings, inPlay, solid })`;
 const ctx = vm.createContext({ Math, Uint8Array, Int8Array, Int16Array, Int32Array, Float32Array, Float64Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
@@ -32,7 +32,13 @@ test('the two blocks are there; the rules draw nothing, send nothing, read no cl
   assert.ok(rules.length > 4000 && world.length > 20000);
   assert.doesNotMatch(rules, /THREE\.|document\.|logEvent|sendSync|Math\.random|Date\.now|performance\.now|trustedNow|sb\./);
   assert.ok(game.indexOf('// ---- Catapult ranges: the rules') < end, 'the rules are in the world code (the world tests run them)');
-  assert.doesNotMatch(world, /setBlock\(|placeCell\(|digCell\(/, 'a throw never digs, breaks or builds a block');
+  // 0.6.222 (SPEC-111): throws dig, but only in the holes block, with the game's own block change and message, never building
+  const holes = world.slice(world.indexOf('// ---- Holes and fallen trees (0.6.222, SPEC-111) ----'), world.indexOf('// ---- end of holes and fallen trees ----'));
+  assert.ok(holes.length > 3000, 'the holes block');
+  assert.doesNotMatch(world.replace(holes, ''), /setBlock\(|placeCell\(|digCell\(|shareBlock\(/, 'outside the holes block a throw never changes a block');
+  assert.doesNotMatch(holes, /placeCell\(|digCell\(/);
+  assert.match(holes, /setBlock\(x, y, z, T\.AIR\);\n\s*shareBlock\(x, y, z, T\.AIR\);/, 'the same block change and shared-world message as digging');
+  assert.match(world, /if \(f\.who === 'me' && !catHitsHut\(L, P\)\) catDigLanded\(L, f\);/, 'only this child\'s own throws dig: never a resident\'s, and a friend\'s device digs its own');
 });
 
 test('physics: 45 degrees at full pull lands about 69 m (rock, 26 m/s, gravity 9.8); 30 and 60 degrees land within 3 m of each other', () => {
@@ -176,7 +182,7 @@ test('the turn stays within 30 degrees either way', () => {
 test('the owner\'s Catapult range card: every number, the same in the game and the admin page; a wrong one is not used', () => {
   const keys = [...game.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
   const akeys = [...admin.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
-  assert.equal(keys.length, 38); assert.deepEqual(akeys, keys);   // 38 since 0.6.205 (the hut's move by stage)
+  assert.equal(keys.length, 50); assert.deepEqual(akeys, keys);   // 38 since 0.6.205 (the hut's move by stage), 50 since 0.6.222 (SPEC-111)
   assert.match(admin, /\['catapult', 'Catapult range \(owner only\)', \[\]\]/);
   assert.match(admin, /const CHART_NO_MARK = new Set\(\['jump', 'catapult'\]\)/);
   for (const k of keys) assert.match(rules, new RegExp('v\\.' + k + '\\b'), k + ' is read by setCatSettings');
@@ -269,4 +275,101 @@ test('0.6.205: the hut moves farther as the child\'s stage grows, by the owner\'
   assert.ok(sum[1] > sum[0], 'a bigger number moves it farther: ' + sum.map(x => x.toFixed(0)));
   for (const k of ['cat_hut_move_1', 'cat_hut_move_2', 'cat_hut_move_3']) { assert.match(game, new RegExp(`\\['${k}', 'catapult'`), k + ' in the game'); assert.match(admin, new RegExp(`\\['${k}', 'catapult'`), k + ' on the Catapult range card'); }
   assert.match(world, /catHutNext\(L\.R, H0\.k, H0\.spot, CAT\.hutMove\[catStage\(catHero\.hits\)\]/, 'the rebuild uses the child\'s stage');
+});
+
+const J = x => JSON.parse(JSON.stringify(x));
+// ---- SPEC-111 (0.6.222): throws dig holes, knock trees down, and finer aiming ----
+// A made-up world for the dig: flat ground with its top at y 10 everywhere (grass on dirt on stone); `no` lists cells that may
+// not be dug ('x,y,z'), `guard` columns ('x,z') that are protected places.
+function digWorld({ no = [], guard = [], tops = {} } = {}) {
+  const dug = new Set(), noS = new Set(no), gS = new Set(guard);
+  return {
+    dug,
+    top: (x, z) => { let y = tops[x + ',' + z] ?? 10; while (dug.has(x + ',' + y + ',' + z)) y--; return y; },
+    ok: (x, y, z) => y >= 1 && !dug.has(x + ',' + y + ',' + z) && !noS.has(x + ',' + y + ',' + z) && !gS.has(x + ',' + z),
+    apply(plan) { for (const [x, y, z] of plan.cells) dug.add(x + ',' + y + ',' + z); },
+  };
+}
+test('SPEC-111: a rock digs 1 block, a cannonball or fireball a crater of 4 (3 across, the middle 2 deep), a pumpkin nothing', () => {
+  defaults();
+  const D = digWorld();
+  assert.equal(W.catDigPlan(D, 5.4, 7.6, 0, 0, [], 0).cells.length, 0, 'a pumpkin digs nothing');
+  const r = W.catDigPlan(D, 5.4, 7.6, 1, 0, [], 1000);
+  assert.equal(r.kind, 'hole'); assert.deepEqual(J(r.cells.map(c => c.join(','))), ['5,10,7']);
+  assert.deepEqual(J(r.hole), { x: 5, z: 7, top: 10, bottom: 10, t: 1000 });
+  for (const what of [2, 3]) {
+    const c = W.catDigPlan(digWorld(), 20.5, 20.5, what, 0, [], 0);   // flying along +z: the crater runs across, along x
+    assert.equal(c.kind, 'crater'); assert.equal(c.cells.length, 4);
+    assert.deepEqual(J(c.cells.map(k => k.join(',')).sort()), ['19,10,20', '20,10,20', '20,9,20', '21,10,20'].sort());
+    assert.equal(c.hole.bottom, 9, 'the middle is 2 deep');
+  }
+  const side = W.catDigPlan(digWorld(), 20.5, 20.5, 3, Math.PI / 2, [], 0);   // flying along +x: across is along z
+  assert.deepEqual(J(side.cells.map(k => k.join(',')).sort()), ['20,10,19', '20,10,20', '20,9,20', '20,10,21'].sort());
+  assert.equal(W.CAT_DIG_MOST, 4, 'never more than 4 blocks a throw (frame rate)');
+  W.setCatSettings({ cat_dig_rock: 9 }); assert.equal(W.CAT.digRock, 4, 'the owner\'s rock number is held within 4');
+  W.setCatSettings({ cat_dig_on: 0 }); assert.equal(W.catDigPlan(digWorld(), 1, 1, 3, 0, [], 0).cells.length, 0, 'cat_dig_on 0: nothing is dug');
+  defaults();
+});
+test('SPEC-111: a second hit within 1 m and 30 s digs 1 block deeper under the middle, never more than 4 below the ground', () => {
+  defaults();
+  const D = digWorld(); let holes = [], t = 0;
+  const hit = (x, z, what = 1, dt = 5000) => { t += dt; const p = W.catDigPlan(D, x, z, what, 0, holes, t); D.apply(p); if (p.hole) holes = [p.hole, ...holes.filter(h => !(h.x === p.hole.x && h.z === p.hole.z))]; return p; };
+  assert.equal(hit(5.5, 5.5).kind, 'hole');
+  const d2 = hit(5.9, 6.2); assert.equal(d2.kind, 'deeper'); assert.deepEqual(J(d2.cells.map(c => c.join(','))), ['5,9,5']);
+  assert.equal(hit(5.2, 5.2).kind, 'deeper'); assert.equal(hit(5.5, 5.5).kind, 'deeper');
+  const last = hit(5.5, 5.5); assert.equal(last.kind, 'deepest', 'after 4 blocks deep, no deeper'); assert.equal(last.cells.length, 0);
+  assert.ok([...D.dug].every(k => +k.split(',')[1] >= 7), 'never more than 4 blocks below the ground there (10, 9, 8, 7)');
+  const far = hit(7.5, 5.5); assert.equal(far.kind, 'hole', 'more than 1 m away: a new hole');
+  const late = hit(7.5, 5.5, 1, 31000); assert.equal(late.kind, 'hole', 'after 30 s: a new hole beside it, not deeper');
+  W.setCatSettings({ cat_deeper_on: 0 }); assert.notEqual(W.catDigPlan(D, 7.5, 5.5, 1, 0, holes, t + 1000).kind, 'deeper', 'cat_deeper_on 0');
+  defaults();
+});
+test('SPEC-111: protected places and placed blocks are never dug (the throw only puffs dust); a column stops above a block that may not be dug', () => {
+  defaults();
+  assert.equal(W.catDigPlan(digWorld({ guard: ['5,5'] }), 5.5, 5.5, 3, 0, [], 0).kind, 'bounced', 'a protected place in the middle');
+  assert.equal(W.catDigPlan(digWorld({ no: ['5,10,5'] }), 5.5, 5.5, 1, 0, [], 0).kind, 'bounced', 'a placed block');
+  const c = W.catDigPlan(digWorld({ guard: ['4,5'], no: ['5,9,5'] }), 5.5, 5.5, 3, 0, [], 0);
+  assert.deepEqual(J(c.cells.map(k => k.join(',')).sort()), ['5,10,5', '6,10,5'], 'the guarded side and the block under the middle are left');
+  // the world side: what is kept, and how a placed block is known (builder question 1)
+  const holes = world.slice(world.indexOf('// ---- Holes and fallen trees'), world.indexOf('// ---- end of holes and fallen trees ----'));
+  assert.match(holes, /if \(catSeedBlock\(x, y, z\) !== t\) return false;/, 'a block that is not the land-maker\'s own is kept (every placed block)');
+  assert.match(holes, /t === T\.WATER \|\| t === T\.GEM/, 'never water, never a gem');
+  for (const k of ['castleCovers(x, z, 2)', 'roadAt(', 'humObjs', 'postObjs', 'skyHarbourClear(', 'catHutSpot(R, 0)', 'R.ring', 'friendOn(', 'others.values()'])
+    assert.ok(holes.includes(k), 'protected: ' + k);
+  assert.match(holes, /if \(y < 1 \|\|/, 'never the world\'s lowest layer');
+});
+test('SPEC-111: trees: a rock or cannonball knocks one down to a stump (no wood), a fireball still burns it, a pumpkin shakes it; residents never', () => {
+  const land = world.slice(world.indexOf('function catLand('), world.indexOf('function catHutFall('));
+  assert.match(land, /\(f\.what === 1 \|\| f\.what === 3\) && CAT\.treeDown && t && f\.who !== 'res'/);
+  assert.match(land, /if \(f\.what === 0 && t\) catTreeShake\(t\)/);
+  const down = world.slice(world.indexOf('function catTreeDown('), world.indexOf('function catTreeShake('));
+  assert.match(down, /eatTree\(t\.x, t\.z\)/, 'the chopped-trees list (500 at most)'); assert.match(down, /sendSync\('chop', \{ x: t\.x, z: t\.z \}\)/, 'friends see it fall');
+  assert.doesNotMatch(down, /addItem|wood_/, 'no wood');
+  assert.match(down, /if \(f\.who !== 'me'\) return;/, 'only the thrower\'s device knocks it down and sends it');
+});
+test('SPEC-111: pickups pop out, are the thrower\'s only and are never saved or sent to friends', () => {
+  const holes = world.slice(world.indexOf('// ---- Holes and fallen trees'), world.indexOf('// ---- end of holes and fallen trees ----'));
+  assert.match(holes, /d\.mine = true; d\.pop =/);
+  assert.match(holes, /addDrop\(spot\[0\], spot\[1\], spot\[2\], id\)/); assert.doesNotMatch(holes, /putDrop\(/, 'not sent as a shared drop');
+  assert.match(game, /if \(sharedOn\(\) && !d\.mine\) \{/, 'picked up by the thrower without asking the leading device');
+  assert.equal((game.match(/filter\(d => !d\.guard && !d\.mine\)/g) || []).length, 3, 'not saved, not sent when joining, not in the leader\'s list');
+  assert.match(game, /!drops\.get\(k\)\.guard && !drops\.get\(k\)\.mine\) removeDrop\(k\)/, 'the leader\'s list does not take them away');
+  assert.match(holes, /digItemOf\(t\)/); assert.match(game, /const digItemOf = t => \(t === T\.GRASS/);
+});
+test('SPEC-111 part 9: finer aiming: every whole degree 10 to 80, every tenth 1.0 to 10.0, half-speed drag, steps and Shift', () => {
+  defaults();
+  for (let a = 10; a <= 80; a++) assert.equal(W.catAngSnap(a), a);
+  for (let p = 10; p <= 100; p++) assert.equal(W.catPullSnap(p / 10), p / 10);
+  assert.equal(W.catAngSnap(47.4), 47); assert.equal(W.catAngSnap(5), 10); assert.equal(W.catAngSnap(99), 80);
+  assert.equal(W.catPullSnap(6.34), 6.3); assert.equal(W.catPullSnap(0.2), 1); assert.equal(W.catPullText(7), '7.0');
+  assert.equal(W.catStepAng(45, 1), 46); assert.equal(W.catStepAng(45, -5), 40); assert.equal(W.catStepAng(80, 1), 80);
+  assert.equal(W.catStepPull(6.3, 1), 6.4); assert.equal(W.catStepPull(6.3, -5), 5.8); assert.equal(W.catStepPull(1, -1), 1);
+  // a 100-pixel drag on a 200-pixel slider moves it 50 pixels' worth (a quarter of the range)
+  assert.ok(Math.abs(W.catDragValue(10, 100, 200, 10, 80) - 27.5) < 1e-9);
+  assert.ok(Math.abs(W.catDragValue(5, 100, 200, 1, 10) - 7.25) < 1e-9);
+  assert.ok(land(45, 6.4, 1).dist - land(45, 6.3, 1).dist > 0.5, 'a 0.1 pull change moves the landing');
+  assert.match(world, /const n = e\.shiftKey \? CAT\.shiftSteps : 1;/);
+  assert.match(world, /data-cstep="ang" data-cn="-1"/); assert.match(world, /data-cstep="pull" data-cn="1"/);
+  assert.match(world, /pullOf: '\{p\} of 10'/);
+  assert.match(world, /catPanelEl\.addEventListener\('wheel'/);
 });

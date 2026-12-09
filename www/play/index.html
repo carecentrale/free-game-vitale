@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.221 (3D)</title>
+<title>Adventurers of Drenerics v0.6.222 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -465,12 +465,14 @@
   #catPanel .cw{min-height:56px;border-radius:999px;border:2px solid var(--wb);background:var(--wp2);color:var(--wt);font-weight:800;font-size:14px;cursor:pointer;padding:4px 6px}
   #catPanel .cw.on{background:#2f6fd0;border-color:#1f4f9a;color:#fff}
   #catPanel .cdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1px solid rgba(0,0,0,.35)}
-  #catPanel .cslide{display:flex;align-items:center;gap:8px;font-weight:700;margin:4px 0} #catPanel .cslide b{min-width:44px} #catPanel .cslide input{flex:1;height:40px;accent-color:#2f6fd0}
+  #catPanel .cslide{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-weight:700;margin:4px 0} #catPanel .cslide .cname{flex-basis:100%} #catPanel .cslide b{display:inline-block;min-width:44px} #catPanel .cslide input{flex:1;min-width:60px;height:40px;accent-color:#2f6fd0;touch-action:none}
+  #catPanel .cstep{flex:none;width:56px;height:56px;border-radius:50%;border:2px solid var(--wb);background:var(--wp2);color:var(--wt);font-size:26px;font-weight:900;line-height:1;cursor:pointer;padding:0}
   #catPanel .cmsg{min-height:2.6em;font-weight:700;line-height:1.3;margin:4px 0} #catPanel .ctip{background:var(--wp2);border-radius:12px;padding:6px 10px;margin:4px 0;font-weight:600}
   #catPanel .cact{display:flex;gap:8px;margin-top:6px} #catPanel .cact button{min-height:60px;border-radius:999px;font-weight:900;cursor:pointer}
   #catPanel .cthrow{flex:2;border:0;background:var(--wg);color:#fff;font-size:22px;box-shadow:inset 0 -4px 0 var(--wgd)} #catPanel .caway{flex:1;border:2px solid var(--wb);background:transparent;color:var(--wt);font-size:16px}
   #catPanel .cq{font-size:13px;margin-top:6px;opacity:.9}
   @media (max-width:600px),(max-height:500px){#catPanel{right:6px;left:auto;bottom:6px;width:min(400px,calc(100vw - 12px))}}
+  @media (max-height:500px){#catPanel .cslide{flex-wrap:nowrap} #catPanel .cslide .cname{flex-basis:auto;min-width:88px;font-size:14px} #catPanel .cslide b{min-width:0}}
   body.catOn #bJ,body.catOn #qb{display:none!important}   /* at a catapult: no jump or quick bar under the panel; the stick still walks away */
   :root{--wp:#f6e3c6;--wp2:#ecd2ac;--wb:#9a6a3c;--wt:#5a3416;--wh:#864e1a;--wa:#8e4916;--wg:#2e852e;--wgd:#1f5f1f;--wbr:#6b4a2e}
   #powers,#quit,#settings,#bag,#chatLog,#wiz .box,#slots .box,#tipPanel .tbox,#quizPanel .qbox,#tradePanel .qbox,#jarPanel .qbox,#teachPanel>div,#heroPanel .box,
@@ -5477,7 +5479,9 @@ const monClimbTime = (power, up) => up <= 1.05 ? 0.25 : power >= 3 ? CLIMB.monFa
 // nothing, send nothing, read no clock and use no chance: scripts/tests/catapult.test.mjs runs them on a real world.
 // The owner's numbers: the "Catapult range" card (owner only), part 'catapult' of the Market settings (applyMarket).
 const CAT = { on: 1, g: 9.8, vmax: 26, speed: [1.1, 1, 1, 0.85], stage: [10, 25], dist: [[12, 25], [20, 40], [30, 60]], hitR: 2.5, hutHits: [3, 2, 1, 1],
-  hutMove: [30, 38, 45], rebuild: 30, burn: 1, burnS: 4, tipAfter: 2, resEvery: 12, quest: [3, 6], badges: [10, 25, 50, 100], per: [1, 2], boots: 1, bootsFade: 1 };
+  hutMove: [30, 38, 45], rebuild: 30, burn: 1, burnS: 4, tipAfter: 2, resEvery: 12, quest: [3, 6], badges: [10, 25, 50, 100], per: [1, 2], boots: 1, bootsFade: 1,
+  // 0.6.222 (SPEC-111): throws dig holes and knock trees down; finer aiming
+  dig: 1, digRock: 1, digBig: 3, deeper: 1, deeperR: 1, deeperS: 30, digMax: 4, treeDown: 1, angStep: 1, pullStep: 0.1, dragGain: 0.5, shiftSteps: 5 };
 const CAT_WHAT = ['pumpkin', 'rock', 'fireball', 'cannonball'];
 const CAT_REACH = 3;        // a hero this close to a free catapult (blocks) can step up to it
 const CAT_TURN = 30;        // the most a catapult turns left or right of its field (degrees)
@@ -5502,6 +5506,12 @@ function setCatSettings(v) {
   const b = [v.cat_badge_1, v.cat_badge_2, v.cat_badge_3, v.cat_badge_4]; CAT.badges = up(b) ? b : [10, 25, 50, 100];
   CAT.per = [n(v.cat_per_castle, 1), n(v.cat_per_great, 2)];
   CAT.boots = n(v.cat_boots_on, 1); CAT.bootsFade = n(v.cat_boots_fade, 1);
+  // 0.6.222 (SPEC-111): holes, trees and finer aiming (the "Catapult range" card)
+  const lim = (x, lo, hi, d) => Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d;
+  CAT.dig = n(v.cat_dig_on, 1); CAT.digRock = Math.round(lim(v.cat_dig_rock, 0, CAT_DIG_MOST, 1)); CAT.digBig = Math.round(lim(v.cat_dig_big, 0, 3, 3));
+  CAT.deeper = n(v.cat_deeper_on, 1); CAT.deeperR = lim(v.cat_deeper_r, 0.2, 5, 1); CAT.deeperS = lim(v.cat_deeper_s, 1, 600, 30); CAT.digMax = Math.round(lim(v.cat_dig_max, 1, 8, 4));
+  CAT.treeDown = n(v.cat_tree_down, 1); CAT.angStep = lim(v.cat_angle_step, 1, 10, 1); CAT.pullStep = lim(v.cat_pull_step, 0.1, 1, 0.1);
+  CAT.dragGain = lim(v.cat_drag_gain, 0.1, 1, 0.5); CAT.shiftSteps = Math.round(lim(v.cat_shift_steps, 1, 20, 5));
   if (catRangeCache) catRangeCache.clear();
 }
 // ---- The arc ----
@@ -5681,6 +5691,63 @@ function catResThrow(R, k, hut) {
 const catAngDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 // A throw's turn, kept within 30 degrees of the field (never toward the castle, the road or the other catapult)
 const catClampTurn = deg => Math.max(-CAT_TURN, Math.min(CAT_TURN, Math.round(deg)));
+// ---- Throws dig holes (0.6.222, SPEC-111) ----
+// Nick, 8 Dec 2026: "it should destroy trees it hits and make holes in the ground unearthing tiles. If it's hit same place twice
+// it destroys the items there." Which blocks a hero's throw digs where it lands on the ground. A pumpkin digs nothing; a rock
+// digs CAT.digRock blocks down from the top (1); a cannonball or fireball a crater: a line of CAT.digBig blocks (3) across the
+// throw's path on the top, and the middle one block deeper (4 blocks). A landing within CAT.deeperR metres of a hole this child
+// made in the last CAT.deeperS seconds digs one block deeper under its middle instead, never more than CAT.digMax blocks below
+// the ground there. Never more than CAT_DIG_MOST blocks a throw. D (the world as the dig sees it):
+//   top(x, z): the y of the highest solid block of that column; ok(x, y, z): this block may be dug by a throw (solid, not
+//   water, made by the land-maker and not placed by anyone, outside every protected place, nobody standing on or under it).
+// A column stops at the first block that may not be dug (the block above is the hole's floor). Nothing here is changed:
+// the game digs the cells with its own digging (setBlock and the shared world's block message).
+// Returns { kind: '' (nothing), 'hole', 'crater', 'deeper', 'deepest' (as deep as it goes), 'bounced' (a protected place),
+//   cells: [[x, y, z]], hole: the hole record to keep ({ x, z, top, bottom, t }) or null }
+const CAT_DIG_MOST = 4;
+function catDigPlan(D, x, z, what, yaw, holes, now) {
+  const out = { kind: '', cells: [], hole: null };
+  if (!CAT.dig || !(what >= 1 && what <= 3)) return out;
+  const X = Math.floor(x), Z = Math.floor(z);
+  if (CAT.deeper) {   // the same spot again: one block deeper under the middle
+    const h = (holes || []).find(o => now - o.t <= CAT.deeperS * 1000 && Math.hypot(o.x + 0.5 - x, o.z + 0.5 - z) <= CAT.deeperR);
+    if (h) {
+      const y = h.bottom - 1;
+      if (h.top - y + 1 > CAT.digMax || !D.ok(h.x, y, h.z)) return { ...out, kind: 'deepest', hole: { ...h, t: now } };
+      return { kind: 'deeper', cells: [[h.x, y, h.z]], hole: { ...h, bottom: y, t: now } };
+    }
+  }
+  const top = D.top(X, Z);
+  if (!Number.isFinite(top) || !D.ok(X, top, Z)) return { ...out, kind: 'bounced' };
+  const cells = [], down = (cx, cz, y0, n) => { for (let y = y0; y > y0 - n && cells.length < CAT_DIG_MOST; y--) { if (y0 - y + 1 > CAT.digMax || !D.ok(cx, y, cz)) break; cells.push([cx, y, cz]); } };
+  if (what === 1) down(X, Z, top, CAT.digRock);
+  else {
+    down(X, Z, top, Math.min(2, CAT.digMax));
+    const sx = Math.cos(yaw), sz = -Math.sin(yaw), side = Math.floor(CAT.digBig / 2);   // across the throw's path
+    for (let k = 1; k <= side; k++) for (const s of [1, -1]) {
+      if (cells.length >= CAT_DIG_MOST) break;
+      const cx = Math.floor(x + sx * k * s), cz = Math.floor(z + sz * k * s);
+      if ((cx === X && cz === Z) || cells.some(c => c[0] === cx && c[2] === cz)) continue;
+      const t = D.top(cx, cz);
+      if (Number.isFinite(t) && Math.abs(t - top) <= 1) down(cx, cz, t, 1);
+    }
+  }
+  if (!cells.length) return { ...out, kind: 'bounced' };
+  const bottom = Math.min(...cells.filter(c => c[0] === X && c[2] === Z).map(c => c[1]));
+  return { kind: what === 1 ? 'hole' : 'crater', cells, hole: { x: X, z: Z, top, bottom, t: now } };
+}
+// ---- Finer aiming (0.6.222, SPEC-111 part 9, Nick: "make sure the pull and angle are a little more flexible with mouse
+// sensitivity and more precise") ----
+// The angle in steps of CAT.angStep degrees (1) from 10 to 80, the pull in steps of CAT.pullStep (0.1) from 1 to 10.
+const catAngSnap = a => Math.max(10, Math.min(80, Math.round(Math.round(a / CAT.angStep) * CAT.angStep)));
+const catPullSnap = p => Math.max(1, Math.min(10, Math.round(Math.round(p / CAT.pullStep) * CAT.pullStep * 10) / 10));
+// n steps up (+) or down (-) of the angle or the pull
+const catStepAng = (a, n) => catAngSnap(a + n * CAT.angStep);
+const catStepPull = (p, n) => catPullSnap(p + n * CAT.pullStep);
+// A slider dragged dxPix pixels on a track trackPix wide: the value moves CAT.dragGain as far as the pointer (half)
+function catDragValue(v0, dxPix, trackPix, lo, hi) { return v0 + dxPix * CAT.dragGain / Math.max(1, trackPix) * (hi - lo); }
+const catPullText = p => catPullSnap(p).toFixed(1);
+// ---- end of throws dig holes ----
 // ---- end of catapult range rules ----
 // ---- Saving: the character and the world are kept on this device (no accounts, no personal data) ----
 const SAVE_KEY = 'kidsgame.save.v1';   // the old single save; moved into a slot on first start
@@ -5805,7 +5872,7 @@ function saveGame() {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
       v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
-      drops: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at])
+      drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
   } catch (e) {}
 }
@@ -7523,6 +7590,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.222', title: 'Catapults hit harder', items: [
+    'Catapults hit harder: rocks, cannonballs and fireballs now knock trees down and dig holes. Collect what pops out!',
+    'Hit the same spot again to dig deeper.',
+    'Aiming is finer too, one degree at a time: drag slowly, or tap the minus and plus buttons.',
+  ] },
   { v: '0.6.221', title: 'A new icon', items: [
     "New look for the game's icon: your 3D hero, magic wand raised, under a sunny sky.",
   ] },
@@ -8840,12 +8912,13 @@ function updateDrops(time) {
   for (const [key, d] of drops) {
     if (Date.now() - d.at >= DROP_TIME) { removeDrop(key); dirty = true; continue; } // gone after 5 minutes
     if (d.guard) { if (Date.now() >= d.gone) removeDrop(key); d.mesh.rotation.y = time * 1.5; continue; }   // a guard collects it (SPEC-021): never the child's
+    if (d.pop) { catPopTick(d, time); d.mesh.rotation.y = time * 4; continue; }   // popping out of a catapult's hole (0.6.222, SPEC-111)
     d.mesh.position.y = d.base + Math.sin(time * 3 + d.x) * 0.08;
     d.mesh.rotation.y = time * 1.5;
     const near = Math.hypot(d.x + 0.5 - px, d.z + 0.5 - pz) < 1.0 && py > d.y - 1 && py < d.y + 2;
     if (!near) continue;
     if (d.id !== 'gem' && invTotal() >= invCap()) { say('Bag is full. Open the bag and tap Drop to make room for the ' + ITEMS[d.id].name + '.', 2500); continue; }
-    if (sharedOn()) {   // a shared world: the leading device says who gets it (SPEC-024)
+    if (sharedOn() && !d.mine) {   // a shared world: the leading device says who gets it (SPEC-024); a catapult's pickup is the thrower's own (0.6.219)
       if (isLeader()) grantPick(key, pid);
       else if (!d.asked || Date.now() - d.asked > 1500) { d.asked = Date.now(); askPick(key); }
       continue;
@@ -16984,6 +17057,8 @@ const CAT_TEXT = {
   qTitle: 'Catapult practice', qLine: 'Hit {n} targets at any castle\'s catapult range', qAbout: 'about 10 min', qOf: '{got} of {n}', qBoots: 'Fire Boots until midnight',
   qDone: 'Catapult practice done! You earned Fire Boots until midnight.', arrow: 'Catapult range', go: 'Go', stop: 'Stop', following: 'Following',
   badges: ['Steady Arm', 'Sure Shot', 'Far Flinger', 'Range Champion'],
+  // 0.6.222 (SPEC-111): holes, trees and finer aiming
+  pullOf: '{p} of 10', less: 'Less', more1: 'More', dug: 'Thump! Blocks popped out. Walk over them to collect.', deeper: 'Deeper!', treeDown: 'Crack! The tree fell over.',
 };
 const CAT_SFX_NEAR = 45;   // sounds of throws play when the hero is this close (metres)
 const catHeroNew = () => ({ hits: 0, ring: null, said: [], miss: 0, q: null, boots: '', what: 1, ang: 45, pull: 6 });
@@ -16998,8 +17073,8 @@ function catLoad(a) {
   if (a.q && typeof a.q.day === 'string' && Number.isInteger(a.q.n) && Number.isInteger(a.q.got)) catHero.q = { day: a.q.day.slice(0, 10), n: Math.max(1, Math.min(20, a.q.n)), got: Math.max(0, Math.min(99, a.q.got)), done: a.q.done === true };
   if (typeof a.boots === 'string') catHero.boots = a.boots.slice(0, 10);
   if (Number.isInteger(a.what) && a.what >= 0 && a.what < 4) catHero.what = a.what;
-  if (Number.isFinite(a.ang)) catHero.ang = Math.max(10, Math.min(80, Math.round(a.ang / 5) * 5));
-  if (Number.isFinite(a.pull)) catHero.pull = Math.max(1, Math.min(10, Math.round(a.pull)));
+  if (Number.isFinite(a.ang)) catHero.ang = catAngSnap(a.ang);   // 0.6.222: steps of 1 degree and 0.1 pull (SPEC-111)
+  if (Number.isFinite(a.pull)) catHero.pull = catPullSnap(a.pull);
 }
 const catSave = () => catHero;
 const catLogged = {};
@@ -17228,12 +17303,14 @@ function catLand(L, f) {
       L.burns.push({ tree: t, t: 0, who: f.who });
       if (near) sfx('fireball');
       if (f.who === 'me') { catMsg2 = CAT_TEXT.burn; catLog('tree_burnt'); }
-    } else if (near) sfx('hit');
+    } else if ((f.what === 1 || f.what === 3) && CAT.treeDown && t && f.who !== 'res' && !L.burns.some(b => b.tree === t)) catTreeDown(L, f, t, near);   // 0.6.222 (SPEC-111): a rock or cannonball knocks it down
+    else { if (near) sfx('hit'); if (f.what === 0 && t) catTreeShake(t); }   // a pumpkin only shakes the leaves
   } else {
     if (near) sfx(f.what === 0 ? 'hit' : f.what === 3 ? 'defeat' : 'place');
     const col = f.what === 0 ? 0xe67e22 : 0xa58a6a;
     for (let i = 0; i < (f.what === 3 ? 12 : 8); i++) { const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * (f.what === 3 ? 2 : 1.2); fxAdd({ kind: 'dust', x: P.x, y: P.y + 0.15, z: P.z, vx: Math.cos(a) * s, vy: 1 + Math.random() * 1.5, vz: Math.sin(a) * s, g: 6, drag: 2, life: 0.6, size: f.what === 0 ? 0.13 : 0.17, col, spin: 4 }); }
     if (f.what === 0) f.after = 2.4;   // a pumpkin bursts: gone quickly
+    if (f.who === 'me' && !catHitsHut(L, P)) catDigLanded(L, f);   // 0.6.222 (SPEC-111): this child's rock, cannonball or fireball digs where it lands
   }
   // the hut: a landing on it (or right by it) shakes it; enough of them knock it down
   const H0 = L.hut, s = H0.spot;
@@ -17465,7 +17542,7 @@ function catThrow() {
   const f = catLaunch(L, i, catHero.what, catHero.ang, catHero.pull, catAt.turn, 'me', { ring });
   if (!f) return;
   catLastThrow = now; catMsg2 = ''; catTipLine = '';
-  sendSync('cat', { r: L.R.id, i, a: catHero.ang, p: catHero.pull, t: catAt.turn, w: catHero.what });
+  sendSync('cat', { r: L.R.id, i, a: catHero.ang, p: catPullSnap(catHero.pull), t: catAt.turn, w: catHero.what });
   catLog('throw ' + CAT_WHAT[catHero.what]);
   catPanelDraw();
 }
@@ -17503,17 +17580,29 @@ function catPanelOpen(on) {
   if (on && !catPanelEl) {
     catPanelEl = document.createElement('div'); catPanelEl.id = 'catPanel';
     document.body.appendChild(catPanelEl);
-    catPanelEl.addEventListener('pointerdown', e => e.stopPropagation());
+    catPanelEl.addEventListener('pointerdown', e => { e.stopPropagation(); catSlideDown(e); });
+    // 0.6.222 (SPEC-111 part 9): a drag on a slider moves it at CAT.dragGain of the pointer (half), a tap without a drag sets it
+    // where it was tapped, the wheel over a slider moves one step a notch, and the arrow keys one step (Shift: CAT.shiftSteps)
+    catPanelEl.addEventListener('pointermove', catSlideMove);
+    catPanelEl.addEventListener('touchstart', e => { if (e.target && e.target.type === 'range') e.preventDefault(); }, { passive: false });   // the finger drags at half speed, not the browser's own slider
+    for (const ev of ['pointerup', 'pointercancel']) catPanelEl.addEventListener(ev, catSlideUp);
+    catPanelEl.addEventListener('wheel', e => {
+      e.stopPropagation();
+      const sl = e.target.closest && e.target.closest('.cslide'); if (!sl || !e.deltaY) return;
+      e.preventDefault(); catNudge(sl.dataset.cs, e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+    catPanelEl.addEventListener('keydown', e => { if (e.target && e.target.type === 'range' && catKey(e)) { e.preventDefault(); e.stopPropagation(); } });
     catPanelEl.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.cstep) { catNudge(b.dataset.cstep, +b.dataset.cn); return; }
       if (b.dataset.cw) { catHero.what = +b.dataset.cw; sfx('tap'); }
       else if (b.dataset.cthrow) catThrow();
       else if (b.dataset.caway) { sfx('tap'); catStepAway(); return; }
       catPanelDraw();
     });
-    catPanelEl.addEventListener('input', e => {
-      if (e.target.dataset.cang) catHero.ang = +e.target.value;
-      if (e.target.dataset.cpull) catHero.pull = +e.target.value;
+    catPanelEl.addEventListener('input', e => {   // a slider moved another way (assistive tools): snapped to the steps
+      if (e.target.dataset.cang) catHero.ang = catAngSnap(+e.target.value);
+      if (e.target.dataset.cpull) catHero.pull = catPullSnap(+e.target.value);
       catPanelDraw(true);
     });
   }
@@ -17526,7 +17615,9 @@ function catPanelDraw(numbersOnly) {
   const st = catStage(catHero.hits), next = st < 2 ? CAT.stage[st] - catHero.hits : 0;
   if (numbersOnly && catPanelEl.querySelector('[data-cangv]')) {
     catPanelEl.querySelector('[data-cangv]').textContent = catHero.ang + '°';
-    catPanelEl.querySelector('[data-cpullv]').textContent = catHero.pull;
+    catPanelEl.querySelector('[data-cpullv]').textContent = fillText(CAT_TEXT.pullOf, { p: catPullText(catHero.pull) });
+    const a = catPanelEl.querySelector('[data-cang]'), b = catPanelEl.querySelector('[data-cpull]');
+    if (a) a.value = catHero.ang; if (b) b.value = catHero.pull;
     catDrawAim(); return;
   }
   const head = `${esc(fillText(CAT_TEXT.stageOf, { name: CAT_TEXT.stage[st], n: st + 1 }))} · ${esc(fillText(CAT_TEXT.hits, { n: catHero.hits }))} · ${esc(st < 2 ? fillText(CAT_TEXT.more, { m: next, next: CAT_TEXT.stage[st + 1] }) : CAT_TEXT.top)}`;
@@ -17534,21 +17625,59 @@ function catPanelDraw(numbersOnly) {
   const q = catQuest();
   catPanelEl.innerHTML = `<div class="ctop"><b>${CAT_TEXT.title}</b><span>${head}</span><button class="cx" data-caway="1" aria-label="${CAT_TEXT.away}">&#10005;</button></div>` +
     `<div class="crow">${whatBtns}</div>` +
-    `<label class="cslide">${CAT_TEXT.angle} <b data-cangv>${catHero.ang}°</b><input type="range" min="10" max="80" step="5" value="${catHero.ang}" data-cang="1"></label>` +
-    `<label class="cslide">${CAT_TEXT.pull} <b data-cpullv>${catHero.pull}</b><input type="range" min="1" max="10" step="1" value="${catHero.pull}" data-cpull="1"></label>` +
+    `<div class="cslide" data-cs="ang"><span class="cname">${CAT_TEXT.angle} <b data-cangv>${catHero.ang}°</b></span><button class="cstep" data-cstep="ang" data-cn="-1" aria-label="${CAT_TEXT.angle}: ${CAT_TEXT.less}">&minus;</button><input type="range" min="10" max="80" step="${CAT.angStep}" value="${catHero.ang}" data-cang="1" aria-label="${CAT_TEXT.angle}"><button class="cstep" data-cstep="ang" data-cn="1" aria-label="${CAT_TEXT.angle}: ${CAT_TEXT.more1}">+</button></div>` +
+    `<div class="cslide" data-cs="pull"><span class="cname">${CAT_TEXT.pull} <b data-cpullv>${esc(fillText(CAT_TEXT.pullOf, { p: catPullText(catHero.pull) }))}</b></span><button class="cstep" data-cstep="pull" data-cn="-1" aria-label="${CAT_TEXT.pull}: ${CAT_TEXT.less}">&minus;</button><input type="range" min="1" max="10" step="${CAT.pullStep}" value="${catHero.pull}" data-cpull="1" aria-label="${CAT_TEXT.pull}"><button class="cstep" data-cstep="pull" data-cn="1" aria-label="${CAT_TEXT.pull}: ${CAT_TEXT.more1}">+</button></div>` +
     `<div class="cmsg">${esc(catMsg)}${catMsg2 ? '<br>' + esc(catMsg2) : ''}</div>` + (catTipLine ? `<div class="ctip">&#128172; ${esc(catTipLine)}</div>` : '') +
     `<div class="cact"><button class="cthrow" data-cthrow="1">${CAT_TEXT.throwBtn}</button><button class="caway" data-caway="1">${CAT_TEXT.away}</button></div>` +
     `<div class="cq">${esc(CAT_TEXT.qTitle)}: ${q.done ? '&#10003; ' + esc(CAT_TEXT.qBoots) : esc(fillText(CAT_TEXT.qOf, { got: q.got, n: q.n }))} · ${esc(CAT_TEXT.turn)}</div>`;
   catDrawAim();
 }
 function catSay(text, ms) { catMsg2 = text; say(text, ms); catPanelDraw(); }
+// ---- Finer aiming on the panel (0.6.222, SPEC-111 part 9) ----
+// n steps of the angle ('ang') or the pull ('pull')
+function catNudge(which, n) {
+  if (which === 'ang') catHero.ang = catStepAng(catHero.ang, n);
+  else if (which === 'pull') catHero.pull = catStepPull(catHero.pull, n);
+  else return;
+  catPanelDraw(true);
+}
+let catSlide = null;   // a slider being dragged: { id, el, which, x0, v0, w, moved }
+function catSlideDown(e) {
+  const el = e.target;
+  if (!el || el.type !== 'range' || !catPanelEl.contains(el)) return;
+  e.preventDefault();   // the slider does not jump under the finger: it moves at half the pointer's speed
+  const which = el.dataset.cang ? 'ang' : 'pull';
+  catSlide = { id: e.pointerId, el, which, x0: e.clientX, v0: which === 'ang' ? catHero.ang : catHero.pull, w: el.getBoundingClientRect().width / catPanelZoom(), moved: false };
+  try { el.setPointerCapture(e.pointerId); } catch (er) {}
+  el.focus({ preventScroll: true });
+}
+const catPanelZoom = () => (catPanelEl && parseFloat(getComputedStyle(catPanelEl).zoom)) || 1;
+function catSlideMove(e) {
+  if (!catSlide || e.pointerId !== catSlide.id) return;
+  const dx = (e.clientX - catSlide.x0) / catPanelZoom();
+  if (!catSlide.moved && Math.abs(dx) < 4) return;
+  catSlide.moved = true;
+  const [lo, hi] = catSlide.which === 'ang' ? [10, 80] : [1, 10], v = catDragValue(catSlide.v0, dx, catSlide.w, lo, hi);
+  if (catSlide.which === 'ang') catHero.ang = catAngSnap(v); else catHero.pull = catPullSnap(v);
+  catPanelDraw(true);
+}
+function catSlideUp(e) {
+  if (!catSlide || e.pointerId !== catSlide.id) return;
+  const S = catSlide; catSlide = null;
+  if (S.moved || e.type === 'pointercancel') return;
+  const r = S.el.getBoundingClientRect(), u = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));   // a tap: there
+  if (S.which === 'ang') catHero.ang = catAngSnap(10 + u * 70); else catHero.pull = catPullSnap(1 + u * 9);
+  catPanelDraw(true);
+}
+// ---- end of finer aiming on the panel ----
 // Keys while at a catapult: arrows for angle and pull, A and D to turn, 1 to 4 what to throw, Space throws. True when used.
 function catKey(e) {
   if (e.code === 'KeyE' && !catAt) return catKeyE();
   if (!catAt) return false;
   const c = e.code;
-  if (c === 'ArrowUp' || c === 'ArrowDown') catHero.ang = Math.max(10, Math.min(80, catHero.ang + (c === 'ArrowUp' ? 5 : -5)));
-  else if (c === 'ArrowLeft' || c === 'ArrowRight') catHero.pull = Math.max(1, Math.min(10, catHero.pull + (c === 'ArrowRight' ? 1 : -1)));
+  const n = e.shiftKey ? CAT.shiftSteps : 1;   // 0.6.222 (SPEC-111): one step (1 degree, 0.1 pull); Shift for CAT.shiftSteps
+  if (c === 'ArrowUp' || c === 'ArrowDown') catHero.ang = catStepAng(catHero.ang, c === 'ArrowUp' ? n : -n);
+  else if (c === 'ArrowLeft' || c === 'ArrowRight') catHero.pull = catStepPull(catHero.pull, c === 'ArrowRight' ? n : -n);
   else if (c === 'KeyA' || c === 'KeyD') catAt.turn = catClampTurn(catAt.turn + (c === 'KeyA' ? 5 : -5));
   else if (/^Digit[1-4]$/.test(c)) catHero.what = +c.slice(5) - 1;
   else if (c === 'Space') { if (!e.repeat) catThrow(); }
@@ -17687,6 +17816,120 @@ function updateCatapults(dt) {
   if (sharedLead()) { catHutSendT -= dt; if (catHutSendT <= 0) { catHutSendT = 10; for (const L of catNear.values()) if (nearestPlayer(L.R.x, L.R.z) < LIFE_NEAR) catSendHut(L); } }
   catBootsTick(dt);
 }
+// ---- Holes and fallen trees (0.6.222, SPEC-111) ----
+// Only this child's own throws dig (who 'me'), with the game's own digging: setBlock (saved with the world) and the shared
+// world's block message (shareBlock), so friends see the same holes. Residents' throws never dig and never knock a tree
+// down. A friend's throw is dug by the friend's device, which sends the blocks. The dug blocks pop out as pickups that are
+// this child's only (`mine`: never sent to friends, never given to another child, gone after DROP_TIME like any drop).
+// Never broken by a throw: blocks anyone placed (the game cannot tell who placed a block, so every block that is not the
+// land-maker's own is kept: builder question 1), castles with 2 blocks round their wall, roads, humstones and dungeon doors,
+// trading posts with the Keeper's chest and hidden huts, sky harbours and the Lanternmast, the range's own catapults, ring and
+// hut, water, gems, anything under or beside a hero, and the world's lowest layer. There a throw only puffs dust (`bounced`).
+const catHoles = [];   // this child's holes of the last minutes: { x, z, top, bottom, t }
+const catSeedChunks = new Map();   // chunk key -> the chunk as the land-maker made it (the last few only)
+// The block the land-maker put at (x, y, z): what was there before anyone dug or built
+function catSeedBlock(x, y, z) {
+  const cx = Math.floor(x / CS), cz = Math.floor(z / CS), k = ckey(cx, cz);
+  if (!edited.has(k)) return get(x, y, z);   // a chunk nobody changed is the land-maker's own
+  let d = catSeedChunks.get(k);
+  if (!d) { d = makeChunk(cx, cz); catSeedChunks.set(k, d); while (catSeedChunks.size > 6) catSeedChunks.delete(catSeedChunks.keys().next().value); }
+  return d[cellIndex(x - cx * CS, y, z - cz * CS)];
+}
+// A protected place at (x, z): castles (and 2 blocks round them), roads, humstones, dungeon doors, trading posts, the
+// Keeper's chest, hidden huts, sky harbours, and this range's catapults, residents' ring, first hut spot and hut
+function catDigGuard(x, z, L) {
+  if (!inPlay(x, z) || castleCovers(x, z, 2)) return true;
+  if (maker >= 3) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (roadAt(x + i, z + j)) return true;
+  const cx = x + 0.5, cz = z + 0.5;
+  for (const o of humObjs.values()) if (Math.hypot(o.x - cx, o.z - cz) < 4) return true;
+  for (const o of postObjs.values()) if (Math.hypot(o.x - cx, o.z - cz) < 6) return true;
+  try { if (skyHarbourClear(x, z)) return true; } catch (e) {}
+  for (const M of catNear.values()) {
+    const R = M.R;
+    for (const k of R.cats) if (Math.hypot(k.x - cx, k.z - cz) < 6) return true;
+    if (R.ring && Math.hypot(R.ring.x - cx, R.ring.z - cz) < CAT.hitR + 1.5) return true;
+    const s0 = catHutSpot(R, 0), s = M.hut && M.hut.spot;
+    for (const h of [s0, s]) if (h && Math.abs(h.x - cx) < 3 && Math.abs(h.z - cz) < 3) return true;
+  }
+  return false;
+}
+// May a throw dig the block at (x, y, z)?
+function catDigOk(x, y, z, L) {
+  if (y < 1 || !inBounds(x, y, z)) return false;
+  const t = get(x, y, z);
+  if (!solid(t) || t === T.WATER || t === T.GEM) return false;   // never water; a gem stays in the ground (no gems from throws)
+  if (get(x, y + 1, z) === T.WATER) return false;   // never opens a hole under water
+  if (catSeedBlock(x, y, z) !== t) return false;   // placed by someone (question 1: every placed block is kept)
+  if (catDigGuard(x, z, L)) return false;
+  const near = (hx, hy, hz) => Math.hypot(hx - x - 0.5, hz - z - 0.5) < 1.6 && hy > y - 8 && hy < y + 3;   // standing on it, or in a cave under it
+  if (near(px, py, pz)) return false;
+  for (const o of others.values()) if (Number.isFinite(o.x) && Number.isFinite(o.y) && near(o.x, o.y, o.z)) return false;
+  if (friendOn(x, y, z)) return false;
+  return true;
+}
+// What a dug block gives, as digging with the pickaxe does (grass, sand and snow give dirt)
+const digItemOf = t => (t === T.GRASS || t === T.DIRT || t === T.SAND || t === T.SNOW) ? 'dirt' : t === T.STONE ? 'stone' : BLOCK_ITEM[t] || 'gem';
+const catHitsHut = (L, P) => { const s = L.hut.spot; return !!(s && L.hut.down === null && Math.hypot(P.x - s.x, P.z - s.z) < CAT_HUT_R && P.y > s.y - 0.5); };
+function catDigLanded(L, f) {
+  const now = Date.now();
+  for (let j = catHoles.length - 1; j >= 0; j--) if (now - catHoles[j].t > CAT.deeperS * 1000 * 4) catHoles.splice(j, 1);
+  const D = { top: (x, z) => { let y = H - 1; while (y > 0 && !solid(get(x, y, z))) y--; return get(x, y, z) === T.WATER ? NaN : y; }, ok: (x, y, z) => catDigOk(x, y, z, L) };
+  const plan = catDigPlan(D, f.P.x, f.P.z, f.what, f.yaw, catHoles, now);
+  if (plan.kind === 'bounced') {   // a protected place: a puff of dust only
+    for (let i = 0; i < 10; i++) { const a = Math.random() * Math.PI * 2; fxAdd({ kind: 'dust', x: f.P.x, y: f.P.y + 0.3, z: f.P.z, vx: Math.cos(a) * 1.5, vy: 1.5 + Math.random(), vz: Math.sin(a) * 1.5, g: 3, drag: 2, life: 0.8, size: 0.22, col: 0xd8cbb0, spin: 2 }); }
+    catLog('bounced'); return;
+  }
+  let dug = 0;
+  for (const [x, y, z] of plan.cells) {
+    if (drops.size >= MAX_DROPS) break;   // too many things on the ground: the rest stays
+    const t = get(x, y, z);
+    setBlock(x, y, z, T.AIR);
+    shareBlock(x, y, z, T.AIR);   // the same block message as digging (builder question 2)
+    fxBlock(x, y, z, t, false);
+    catPopOut(plan.cells, x, y, z, digItemOf(t));
+    dug++;
+  }
+  if (plan.hole) { const h = plan.hole, i = catHoles.findIndex(o => o.x === h.x && o.z === h.z); if (i >= 0) catHoles[i] = h; else catHoles.push(h); while (catHoles.length > 20) catHoles.shift(); }
+  if (!dug) return;
+  if (Math.hypot(f.P.x - px, f.P.z - pz) < CAT_SFX_NEAR) sfx('dig');
+  dirty = true;
+  catMsg2 = plan.kind === 'deeper' ? CAT_TEXT.deeper + ' ' + CAT_TEXT.dug : CAT_TEXT.dug;
+  catLog(plan.kind === 'deeper' ? 'deeper' : 'crater');
+}
+// A dug block pops out of the hole onto the ground beside it, as a pickup only this child can collect
+function catPopOut(cells, x, y, z, id) {
+  const dug = new Set(cells.map(c => c[0] + ',' + c[2])), c0 = cells[0];
+  let spot = null;
+  for (const r of [2, 1, 3]) {
+    for (let k = 0; k < 12 && !spot; k++) {
+      const a = k / 12 * Math.PI * 2, X = Math.floor(c0[0] + 0.5 + Math.cos(a) * r), Z = Math.floor(c0[2] + 0.5 + Math.sin(a) * r);
+      if (dug.has(X + ',' + Z)) continue;
+      for (const dy of [1, 2, 0, 3]) { const Y = c0[1] + dy; if (inBounds(X, Y, Z) && !solid(get(X, Y, Z)) && get(X, Y, Z) !== T.WATER && solid(get(X, Y - 1, Z)) && !drops.has(X + ',' + Y + ',' + Z)) { spot = [X, Y, Z]; break; } }
+    }
+    if (spot) break;
+  }
+  if (!spot) spot = [x, y, z];   // no room round the hole: it waits in the hole
+  addDrop(spot[0], spot[1], spot[2], id);
+  const d = drops.get(spot.join(','));
+  if (d) { d.mine = true; d.pop = { x: x + 0.5, y: y + 0.5, z: z + 0.5, t0: performance.now() / 1000 }; d.mesh.position.set(x + 0.5, y + 0.5, z + 0.5); }
+}
+// A pickup popping out: a short hop from the hole to its spot (half a second); it can be picked up once it has landed
+function catPopTick(d, time) {
+  const p = d.pop, u = Math.min(1, Math.max(0, time - p.t0) / 0.5), tx = d.x + 0.5, tz = d.z + 0.5;
+  d.mesh.position.set(p.x + (tx - p.x) * u, p.y + (d.base - p.y) * u + Math.sin(u * Math.PI) * 1.6, p.z + (tz - p.z) * u);
+  if (u >= 1) d.pop = null;
+}
+// A rock or cannonball knocks a tree down: a crack, falling leaves, and a stump that grows back like a chopped tree (no wood)
+function catTreeDown(L, f, t, near) {
+  if (near) sfx('break');
+  for (let i = 0; i < 14; i++) fxAdd({ kind: 'leaf', x: t.x + (t.two ? 1 : 0.5) + rnd(-1.2, 1.2), y: t.gy + 1 + t.h * (0.5 + Math.random() * 0.5), z: t.z + (t.two ? 1 : 0.5) + rnd(-1.2, 1.2), vx: rnd(-0.8, 0.8), vy: -1.5, vz: rnd(-0.8, 0.8), g: 0, life: 1.6, size: 0.16, col: treeLeafHex(t), spin: 3, flat: true, sway: Math.random() * 6 });
+  if (f.who !== 'me') return;   // a friend's device knocks it down and sends it (chop)
+  if (!eatenTrees.has(t.x + ',' + t.z)) eatTree(t.x, t.z);   // the chopped-trees list (500 at most), no wood, not in the Ringbook
+  sendSync('chop', { x: t.x, z: t.z });
+  catMsg2 = CAT_TEXT.treeDown; catLog('tree_down');
+}
+function catTreeShake(t) { for (let i = 0; i < 6; i++) fxAdd({ kind: 'leaf', x: t.x + (t.two ? 1 : 0.5) + rnd(-1, 1), y: t.gy + 1 + t.h * 0.7, z: t.z + (t.two ? 1 : 0.5) + rnd(-1, 1), vx: rnd(-0.4, 0.4), vy: -1, vz: rnd(-0.4, 0.4), g: 0, life: 1.4, size: 0.14, col: treeLeafHex(t), spin: 3, flat: true, sway: Math.random() * 6 }); }
+// ---- end of holes and fallen trees ----
 // ---- end of catapult ranges in the world ----
 // ---- Restore the saved character, then keep saving ----
 if (saved) {
@@ -17791,7 +18034,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.221';
+const VERSION = '0.6.222';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18285,6 +18528,8 @@ const MARKET_SETTINGS = [
   ['world_msgs_sec', 'worlds', 90, 10, 2500], ['world_move_ms', 'worlds', 500, 250, 5000], ['world_ws_ms', 'worlds', 330, 200, 3000], ['world_slow_ms', 'worlds', 60000, 1000, 120000], ['world_list_secs', 'worlds', 30, 30, 300], ['world_prompt_min', 'worlds', 15, 1, 240], ['world_msgs_month_k', 'worlds', 1900, 100, 1000000], ['world_lim_free', 'worlds', 4, 2, 32], ['world_lim_guardian', 'worlds', 8, 2, 32], ['world_lim_family', 'worlds', 10, 2, 32], ['world_lim_dreneric', 'worlds', 32, 2, 64], ['world_all_max', 'worlds', 0, 0, 10000], ['world_home_short', 'worlds', 5, 1, 120], ['world_home_long', 'worlds', 1440, 60, 10080], ['world_list_max', 'worlds', 20, 1, 100], ['world_pause', 'worlds', 0, 0, 1],   // SPEC-113 (EPIC-12): shared worlds
   ['friend_max', 'worlds', 50, 5, 200], ['friend_expire_days', 'worlds', 7, 1, 30], ['friend_asks_day', 'worlds', 20, 1, 100], ['friend_poll_secs', 'worlds', 60, 30, 600],   // SPEC-116 (EPIC-12): friends
   ['cat_on', 'catapult', 1, 0, 1], ['cat_gravity', 'catapult', 9.8, 3, 20, true], ['cat_vmax', 'catapult', 26, 10, 40, true], ['cat_speed_pumpkin', 'catapult', 1.1, 0.5, 1.5, true], ['cat_speed_rock', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_fireball', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_cannonball', 'catapult', 0.85, 0.5, 1.5, true], ['cat_stage_2', 'catapult', 10, 1, 500], ['cat_stage_3', 'catapult', 25, 2, 1000], ['cat_dist_1_lo', 'catapult', 12, 3, 100], ['cat_dist_1_hi', 'catapult', 25, 4, 100], ['cat_dist_2_lo', 'catapult', 20, 3, 100], ['cat_dist_2_hi', 'catapult', 40, 4, 100], ['cat_dist_3_lo', 'catapult', 30, 3, 100], ['cat_dist_3_hi', 'catapult', 60, 4, 100], ['cat_hit_r', 'catapult', 2.5, 1, 6, true], ['cat_hut_pumpkin', 'catapult', 3, 1, 10], ['cat_hut_rock', 'catapult', 2, 1, 10], ['cat_hut_fireball', 'catapult', 1, 1, 10], ['cat_hut_cannonball', 'catapult', 1, 1, 10], ['cat_hut_move_1', 'catapult', 30, 5, 60], ['cat_hut_move_2', 'catapult', 38, 5, 60], ['cat_hut_move_3', 'catapult', 45, 5, 60], ['cat_hut_rebuild', 'catapult', 30, 5, 300], ['cat_tree_burn', 'catapult', 1, 0, 1], ['cat_burn_s', 'catapult', 4, 1, 20, true], ['cat_tip_after', 'catapult', 2, 1, 10], ['cat_res_every', 'catapult', 12, 3, 120], ['cat_quest_lo', 'catapult', 3, 1, 20], ['cat_quest_hi', 'catapult', 6, 1, 20], ['cat_badge_1', 'catapult', 10, 1, 1000], ['cat_badge_2', 'catapult', 25, 1, 1000], ['cat_badge_3', 'catapult', 50, 1, 5000], ['cat_badge_4', 'catapult', 100, 1, 10000], ['cat_per_castle', 'catapult', 1, 1, 2], ['cat_per_great', 'catapult', 2, 1, 3], ['cat_boots_on', 'catapult', 1, 0, 1], ['cat_boots_fade', 'catapult', 1, 0.3, 3, true],
+  // 0.6.222 (SPEC-111): holes, trees and finer aiming
+  ['cat_dig_on', 'catapult', 1, 0, 1], ['cat_dig_rock', 'catapult', 1, 0, 4], ['cat_dig_big', 'catapult', 3, 0, 3], ['cat_deeper_on', 'catapult', 1, 0, 1], ['cat_deeper_r', 'catapult', 1, 0.2, 5, true], ['cat_deeper_s', 'catapult', 30, 1, 600], ['cat_dig_max', 'catapult', 4, 1, 8], ['cat_tree_down', 'catapult', 1, 0, 1], ['cat_angle_step', 'catapult', 1, 1, 10], ['cat_pull_step', 'catapult', 0.1, 0.1, 1, true], ['cat_drag_gain', 'catapult', 0.5, 0.1, 1, true], ['cat_shift_steps', 'catapult', 5, 1, 20],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -24814,7 +25059,7 @@ function onLeaderChange(before) {
   } else if (before === pid || before === null) {
     // another device leads: its monsters replace this device's own, and this device's drops go to it
     for (const en of [...enemies]) if (!en.mirror) { scene.remove(en.group); enemies.splice(enemies.indexOf(en), 1); }
-    sendSync('drops', { d: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at]) });
+    sendSync('drops', { d: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at]) });
     sendSync('snapreq', {});
   }
 }
@@ -25022,13 +25267,13 @@ function onDropsList(p) {
 }
 function onSnapReq() {
   if (!sharedLead()) return;
-  sendSync('snap', { d: [...drops.values()].filter(d => !d.guard).map(d => [d.x, d.y, d.z, d.id, d.at]), e: eatenList() });
+  sendSync('snap', { d: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at]), e: eatenList() });
 }
 function onSnap(p, from) {
   if (sharedLead() || from !== leaderKey || !p || !Array.isArray(p.d)) return;
   const keep = new Set();
   for (const r of p.d.slice(0, MAX_DROPS)) if (Array.isArray(r) && dropOk({ x: r[0], y: r[1], z: r[2], id: r[3], at: r[4] })) { keep.add(r[0] + ',' + r[1] + ',' + r[2]); if (!drops.has(r[0] + ',' + r[1] + ',' + r[2])) addDrop(r[0], r[1], r[2], r[3], r[4]); }
-  for (const k of [...drops.keys()]) if (!keep.has(k) && !drops.get(k).guard) removeDrop(k);
+  for (const k of [...drops.keys()]) if (!keep.has(k) && !drops.get(k).guard && !drops.get(k).mine) removeDrop(k);
   if (Array.isArray(p.e)) mergeEaten(p.e);
 }
 // The quiz friends and Vital of the other children: seen by everyone, in the same place. Tapping another child's quiz
@@ -27415,6 +27660,19 @@ window.gameTest = {
     cam: () => [camera.position.x, camera.position.y, camera.position.z],   // 0.6.201: the range view
     zoom: f => { if (f) catZoomBy(f); return catZoom; },
     hutFall: () => { const L = [...catNear.values()][0]; if (!L || L.hut.down !== null) return false; catHutFall(L, 'res'); return true; },
+    // 0.6.222 (SPEC-111): a spot on the field, this child's throw landing on the ground or a tree there, the holes, the pickups
+    spot: (d, ang) => { const L = [...catNear.values()][0]; if (!L) return null; for (let k = 0; k < 60; k++) { const s = catSpotOnField(L.R, d + (k % 6) * 2, ang + Math.floor(k / 6) * 3 * (k % 2 ? 1 : -1), 6); if (s && !catDigGuard(Math.floor(s.x), Math.floor(s.z))) return s; } return null; },   // a spot that may be dug
+    land: (x, z, what = 1, who = 'me') => { const L = [...catNear.values()][0]; if (!L) return null; const y = landTopNow(x, z) || 0, mesh = catAmmoMesh(what); L.group.add(mesh);
+      const f = { L, i: 0, what, who, yaw: L.R.yaw, mesh, ring: null, landed: false, after: 0, P: { x, y, z, on: 'ground', tree: null, pts: [[x, y, z]], t: 1, peak: 0 } }; L.flights.push(f); catMsg2 = ''; catLand(L, f); return [catMsg, catMsg2]; },
+    tree: (what = 1, who = 'me') => { const L = [...catNear.values()][0]; if (!L) return null; let best = null;
+      for (let dx = -40; dx <= 40; dx++) for (let dz = -40; dz <= 40; dz++) { const t = treeAtCell(Math.floor(px) + dx, Math.floor(pz) + dz); if (t && (!best || Math.hypot(dx, dz) < best.d)) best = { t, d: Math.hypot(dx, dz) }; }
+      if (!best) return null; const t = best.t, y = t.gy + 1 + t.h * 0.6, mesh = catAmmoMesh(what); L.group.add(mesh);
+      const f = { L, i: 0, what, who, yaw: L.R.yaw, mesh, ring: null, landed: false, after: 0, P: { x: t.x + 0.5, y, z: t.z + 0.5, on: 'tree', tree: t, pts: [[t.x, y, t.z]], t: 1, peak: 0 } }; L.flights.push(f); catLand(L, f);
+      return { x: t.x, z: t.z, live: treeLive(t), eaten: eatenTrees.has(t.x + ',' + t.z), burning: L.burns.some(b => b.tree === t), wood: Object.keys(inv).filter(k => isWood(k) && inv[k] > 0).length }; },
+    holes: () => JSON.parse(JSON.stringify(catHoles)), clearHoles: () => { catHoles.length = 0; }, bag: id => inv[id] || 0, room: () => invCap() - invTotal(),
+    mine: () => [...drops.values()].filter(d => d.mine).map(d => ({ x: d.x, y: d.y, z: d.z, id: d.id, pop: !!d.pop })),
+    block: (x, y, z) => get(x, y, z), put: (x, y, z, t) => { setBlock(x, y, z, t); }, seedBlock: (x, y, z) => catSeedBlock(x, y, z), guard: (x, z) => catDigGuard(x, z), why: (x, z) => ({ castle: castleCovers(x, z, 2), road: roadAt(x, z), hum: [...humObjs.values()].length, post: [...postObjs.values()].map(o => Math.round(Math.hypot(o.x - x, o.z - z))), sky: skyHarbourClear(x, z), all: catDigGuard(x, z) }),
+    colTop: (x, z) => { let y = H - 1; while (y > 0 && !solid(get(x, y, z))) y--; return y; }, castle: () => { const L = [...catNear.values()][0]; return L ? castleMid(L.R.c) : null; },
   },
   winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),
     dayOf: d => wlDayOf(d), spot: (year, n, ax, az) => wlSpot(wlWorld(), year, n, ax, az), lamp: () => wlLamp && { ...wlLamp }, drawn: () => wlObj && { x: wlObj.x, y: wlObj.y, z: wlObj.z },
