@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
-# Ask the build laptop for a build from anywhere, through GitHub (see scripts/build-watcher.ps1).
-#   scripts/remote-build.sh quick     ask for: full, quick, build, test, check or status (test: all tests only, no build or upload)
-#   scripts/remote-build.sh result    show the last status the build laptop posted
+# Ask the build laptop for work from anywhere, through GitHub (see build-watcher.ps1 in the build tools folder).
+#   remote-build.sh quick     ask for: full, quick, build, test, check or status (test: all tests only, no build or upload)
+#   remote-build.sh result    show the last status the build laptop posted
+# Google Play releases (SPEC-115, 9 Dec 2026; play-release.mjs on the laptop):
+#   remote-build.sh production 0.6.219 0.6.219   production at 20%, only on Nicola's word for that version in the chat.
+#                                                 The version is typed twice (asked again here when only one is given).
+#   remote-build.sh pause | resume                halt or continue the production rollout
+#   remote-build.sh complete [early]              production to 100% (refused before the 2-day wait unless "early")
+#   remote-build.sh listing | datasafety          store words and pictures | Data safety answers (only after an approved spec)
+#   remote-build.sh playstatus                    what is on each Play track (changes nothing)
 # Run it in any clone of the repository that can push to GitHub. It does not touch main or the files in the folder.
+# Guard (18 Nov 2026): full, quick and build are refused unless main on GitHub is exactly the commit checked out here.
 set -euo pipefail
 word="${1:-result}"
 if [ "$word" = "result" ]; then
@@ -10,11 +18,39 @@ if [ "$word" = "result" ]; then
   git show FETCH_HEAD:status.txt
   exit 0
 fi
-case "$word" in full|quick|build|test|check|status) ;; *) echo "Use: full, quick, build, test, check, status or result" >&2; exit 2 ;; esac
-line="$word $(date -u +%Y%m%dT%H%M%SZ)"
+case "$word" in full|quick|build|test|check|status|production|pause|resume|complete|listing|datasafety|playstatus) ;;
+  *) echo "Use: full, quick, build, test, check, status, production, pause, resume, complete, listing, datasafety, playstatus or result" >&2; exit 2 ;; esac
+here=""
+case "$word" in full|quick|build)
+  here=$(git rev-parse HEAD)
+  there=$(git ls-remote origin refs/heads/main | cut -f1)
+  if [ -z "$there" ]; then echo "NOT ASKED: could not read main on GitHub." >&2; exit 3; fi
+  if [ "$here" != "$there" ]; then
+    echo "NOT ASKED: main on GitHub is ${there:0:7}, but this folder is at ${here:0:7}." >&2
+    echo "The laptop would build ${there:0:7}. Push first (or update this folder), then ask again." >&2
+    exit 3
+  fi
+  if [ -n "$(git status --porcelain --untracked-files=no)" ]; then echo "NOT ASKED: this folder has changes that are not committed." >&2; exit 3; fi
+  ;;
+esac
+args=""
+case "$word" in
+  production)
+    v="${2:-}"; again="${3:-}"
+    if [ -z "$again" ] && [ -t 0 ]; then read -r -p "Type the version again to put $v on production: " again; fi
+    if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "NOT ASKED: give the version, e.g. production 0.6.219 0.6.219" >&2; exit 3; fi
+    if [ "$v" != "$again" ]; then echo "NOT ASKED: the version was not typed back the same ($v and ${again:-nothing})." >&2; exit 3; fi
+    args="$v $again" ;;
+  complete)
+    if [ -n "${2:-}" ] && [ "${2:-}" != "early" ]; then echo "NOT ASKED: complete takes nothing, or the word early" >&2; exit 3; fi
+    args="${2:-}" ;;
+esac
+line="$word${args:+ $args} $(date -u +%Y%m%dT%H%M%SZ)"
 blob=$(printf '%s\n' "$line" | git hash-object -w --stdin)
-tree=$(printf '100644 blob %s\trequest.txt\n' "$blob" | git mktree)
+# 3 Dec 2026: a one-line vercel.json so this commit creates no Vercel deployment. The watcher reads request.txt only.
+vblob=$(printf '{ "git": { "deploymentEnabled": false } }\n' | git hash-object -w --stdin)
+tree=$(printf '100644 blob %s\trequest.txt\n100644 blob %s\tvercel.json\n' "$blob" "$vblob" | git mktree)
 commit=$(git -c user.name=remote-build -c user.email=remote-build@localhost commit-tree "$tree" -m "Build request: $line")
 git push --quiet --force origin "$commit:refs/heads/build-remote"
-echo "Asked the build laptop for: $line"
-echo "It looks about once a minute. Then: scripts/remote-build.sh result"
+echo "Asked the build laptop for: $line${here:+ (main is ${here:0:7})}"
+echo "It looks about once a minute. Then: remote-build.sh result"

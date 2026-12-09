@@ -231,8 +231,17 @@ Write-Host "The build number in android-version-code.txt went up to $code. Commi
 if ($Upload) {
   Say 'Uploading to Google Play (internal testing)'
   $uploader = Join-Path $tools 'upload-play.mjs'
-  & node $uploader $out
-  if ($LASTEXITCODE) { Fail "The app was built ($out) but the upload did not work. Fix what the message above says, then run: node `"$uploader`" `"$out`"" }
+  # SPEC-115 (9 Dec 2026): play-release.mjs puts every build on internal AND closed testing (alpha) with the version's
+  # release note, using the release key (PLAY_RELEASE_KEY, the drenerics-release account). If that does not work, the old
+  # key uploads to internal testing as before, and the watcher's status says "Closed testing not reached".
+  $release = Join-Path $tools 'play-release.mjs'
+  $by = if ($env:DRENERICS_BY) { $env:DRENERICS_BY } else { 'laptop' }
+  & node $release testing $out --by $by
+  if ($LASTEXITCODE) {
+    Say 'The release key did not work (see above): uploading to internal testing with the old key instead'
+    & node $uploader $out
+    if ($LASTEXITCODE) { Fail "The app was built ($out) but the upload did not work. Fix what the message above says, then run: node `"$uploader`" `"$out`"" }
+  }
 } else {
   Write-Host "Version $version, build number $code. Upload it in Play Console: Testing > Internal testing > Create new release."
 }

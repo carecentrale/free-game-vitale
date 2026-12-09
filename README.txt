@@ -9,6 +9,11 @@ The game folder holds only the game, its tests and its documents.
   build-android*.bat           build by hand (double-click): with or without tests, with or without upload
   build-android.ps1            the build itself          upload-play.mjs   the upload to Google Play
   check-play-key.bat           checks the Play key, uploads nothing
+  play-release.mjs             Google Play releases (SPEC-115, 9 Dec 2026): every build to internal AND closed testing;
+                               production 20% then 100% only on Nicola's word (version typed twice), pause, resume,
+                               store words and pictures, Data safety. Key: PLAY_RELEASE_KEY, else
+                               %USERPROFILE%\.drenerics\play-release.json (drenerics-release, never the purchases account).
+                               Log: build-requests\play-releases.md. Test: node --test tests\play-release.test.mjs
   update-game.bat              gets the latest game from GitHub into the game folder
   github-sign-in.bat           one-time GitHub sign-in for pushes
   machine-status.ps1           report on this PC ("status" request)

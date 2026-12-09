@@ -13,10 +13,9 @@ Line ("Computer: $env:COMPUTERNAME, user $env:USERNAME, " + $os.Caption + ' ' + 
 Line ("Up since: " + $os.LastBootUpTime + " (" + [math]::Round(((Get-Date) - $os.LastBootUpTime).TotalHours, 1) + " hours)")
 Section 'Disk'
 Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Used -ne $null } | ForEach-Object { Line ("{0}: {1:N1} GB free of {2:N1} GB" -f $_.Name, ($_.Free / 1GB), (($_.Used + $_.Free) / 1GB)) }
-foreach ($f in 'releases', 'build-android-work', 'build-requests', 'node_modules') {
-  $p = if ($f -eq 'node_modules') { Join-Path $root $f } else { Join-Path $tools $f }
-  if (Test-Path $p) { $mb = (Get-ChildItem $p -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1MB; Line ("{0}: {1:N0} MB" -f $f, $mb) }
-}
+# The folders that can grow (disk-sizes.ps1, 9 Dec 2026): GB each, also kept in build-requests\disk.txt
+$ds = Join-Path $tools 'disk-sizes.ps1'
+if (Test-Path $ds) { ((& $ds) -join "`n") -split "`r?`n" | Select-Object -Skip 2 | ForEach-Object { Line $_ } }
 Section 'Power and sleep (plugged in; 0 = never)'
 foreach ($q in @(@('SUB_SLEEP', 'STANDBYIDLE', 'Sleep after (s)'), @('SUB_SLEEP', 'HIBERNATEIDLE', 'Hibernate after (s)'), @('SUB_VIDEO', 'VIDEOIDLE', 'Screen off after (s)'), @('SUB_BUTTONS', 'LIDACTION', 'Lid closed (0 = do nothing, 1 = sleep)'))) {
   $txt = (& powercfg /query SCHEME_CURRENT $q[0] $q[1] 2>$null | Out-String)

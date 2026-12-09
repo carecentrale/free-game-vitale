@@ -12,6 +12,10 @@
 #   status write build-requests\machine.txt: Windows, uptime, free disk, power and sleep settings, tool versions,
 #          the build watcher task and its processes (read-only)
 #   restart  stop this watcher; the scheduled task starts it again within 5 minutes (picks up a new version)
+# Disk (9 Dec 2026, Nick): health.txt shows the free space on C: (a LOW DISK line under 20 GB). Once a day, while idle,
+#   disk-sizes.ps1 runs hidden and adds a row to disk-log.csv in the Drive reports folder (the folders that can grow).
+#   After every full, quick, build or test run the Recycle Bin is emptied (Nick's request), and the space it gave back
+#   goes into history.log.
 # Requests from anywhere (remote requests): about once a minute the watcher also looks at the GitHub branch "build-remote"
 #   for a file request.txt holding one line: a word and an id, e.g. "quick 20261117T233000Z". A new line is run once.
 #   Only full, quick, build, test, check and status are accepted this way (never run, push, restart or tidy).
@@ -38,6 +42,12 @@
 # Builds run hidden: no windows open. Before each request the watcher closes finished .bat windows from this folder.
 # When this file changes, the watcher stops itself and the scheduled task starts the new version within 5 minutes.
 # Install or reinstall: install-build-watcher.bat. Remove: remove-build-watcher.bat.
+# Signed out (9 Dec 2026, Nick's choice): a second task, "Drenerics build watcher (signed out)" (install-signed-out-watcher.bat,
+#   with Nick's Windows password typed into Windows' own box, never seen by Claude), starts this watcher when Windows starts and
+#   every 5 minutes, also with nobody signed in (after an update restart). It runs in session 0: no Google Drive reports, no
+#   notifications; builds, Play uploads and the build-status line on GitHub still work. Only one watcher ever runs (the mutex
+#   below); the signed-out copy steps aside within about a minute after Nick signs in, when it is not in a run, and the normal task takes over.
+#   build-requests\probe-signed-out.txt asks the next signed-out start for a one-time check (signed-out-probe.txt) while Nick is signed in.
 $ErrorActionPreference = 'Continue'
 # This file lives with the other build tools in Desktop\Claude tools for access\drenerics-build (not in the game folder).
 $tools = $PSScriptRoot
@@ -57,6 +67,26 @@ $watcherErrors = Join-Path $dir 'watcher-errors.log'
 $ps = (Get-Command powershell.exe).Source
 $myFile = $PSCommandPath
 $myStamp = (Get-Item $myFile).LastWriteTimeUtc
+# ---- One watcher only, and the signed-out copy (9 Dec 2026) ----
+$signedOut = ((Get-Process -Id $PID).SessionId -eq 0)   # started by the signed-out task: Windows runs it in session 0
+function SomeoneSignedIn { return [bool](@(Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" -ErrorAction SilentlyContinue) | Where-Object { $_.SessionId -gt 0 }) }
+if ($signedOut -and (SomeoneSignedIn)) {
+  $probeAsk = Join-Path $dir 'probe-signed-out.txt'
+  if (Test-Path $probeAsk) {
+    Remove-Item $probeAsk -Force -ErrorAction SilentlyContinue
+    $gitOk = 'no'
+    try { Push-Location $root; & git ls-remote --heads origin build-status 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { $gitOk = 'read ok' }; & git push --dry-run origin HEAD:refs/heads/build-status-probe 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { $gitOk += ', push sign-in ok' } else { $gitOk += ', push sign-in FAILED' }; Pop-Location } catch { $gitOk = "error: $_" }
+    $drive = if (Get-ChildItem 'G:\My Drive' -ErrorAction SilentlyContinue | Select-Object -First 1) { 'visible' } else { 'not visible' }
+    $key = if (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Claude tools for access')) { 'tools folder visible' } else { 'tools folder NOT visible' }
+    Set-Content (Join-Path $dir 'signed-out-probe.txt') ("Signed-out check " + (Stamp) + ": user " + [Environment]::UserName + ", session 0, git: $gitOk, Google Drive: $drive, $key, node: " + $(if (Get-Command node -ErrorAction SilentlyContinue) { 'found' } else { 'NOT found' }))
+  }
+  exit 0   # someone is signed in: the normal task runs the watcher
+}
+$mutex = New-Object System.Threading.Mutex($false, 'Global\DrenericsBuildWatcher')
+$haveMutex = $false
+try { $haveMutex = $mutex.WaitOne(90000) } catch [System.Threading.AbandonedMutexException] { $haveMutex = $true }
+if (-not $haveMutex) { exit 0 }   # another watcher runs (the other task's copy); try again at the next 5-minute start
+if ($signedOut) { Add-Content $history ((Stamp) + "  watcher started with nobody signed in (signed-out task)") }
 
 function Stamp { Get-Date -Format 'yyyy-MM-dd HH:mm:ss' }
 
@@ -66,7 +96,14 @@ $env:GIT_TERMINAL_PROMPT = '0'
 $env:GCM_INTERACTIVE = 'never'
 $remoteLast = Join-Path $dir 'remote-last.txt'      # the last request line seen on GitHub, so each one runs once
 $remoteStatus = Join-Path $dir 'remote-status.txt'  # what was last posted to the build-status branch
-$remoteAllowed = @('full', 'quick', 'build', 'test', 'check', 'status')
+# SPEC-115 (9 Dec 2026): Google Play releases with play-release.mjs. From GitHub: remote-build.sh production 0.6.219 0.6.219
+#   (the version typed twice), pause, resume, complete [early], listing, datasafety, playstatus. The words after the first
+#   (letters, digits and dots only) are passed on; the result is one line "PLAY DONE: ..." or "PLAY STOPPED: ...".
+$playWords = @('production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'playstatus')
+$remoteAllowed = @('full', 'quick', 'build', 'test', 'check', 'status') + $playWords
+$playArgsFile = Join-Path $dir 'play-args.txt'
+# The release key's place (the path only; the file is never read here). Its own variable wins when it is set.
+if (-not $env:PLAY_RELEASE_KEY) { $env:PLAY_RELEASE_KEY = Join-Path $env:USERPROFILE '.drenerics\play-release.json' }
 $tick = 0
 
 # Posts a short status to the GitHub branch "build-status" (file status.txt). It does not touch the game's files or the main branch.
@@ -79,6 +116,12 @@ function Report($line, $text) {
     $env:GIT_INDEX_FILE = $idx
     $blob = ((& git hash-object -w $remoteStatus 2>$null) -join '').Trim()
     & git update-index --add --cacheinfo "100644,$blob,status.txt" 2>$null | Out-Null
+    # No Vercel deployment for this branch (9 Dec 2026, CLAUDE.md "Hosting and backend": every commit here carries its own vercel.json)
+    $vj = Join-Path $dir 'remote-vercel.tmp'
+    Set-Content $vj '{ "git": { "deploymentEnabled": false } }'
+    $vblob = ((& git hash-object -w $vj 2>$null) -join '').Trim()
+    Remove-Item $vj -Force -ErrorAction SilentlyContinue
+    if ($vblob -match '^[0-9a-f]{40}$') { & git update-index --add --cacheinfo "100644,$vblob,vercel.json" 2>$null | Out-Null }
     $tree = ((& git write-tree 2>$null) -join '').Trim()
     Remove-Item Env:\GIT_INDEX_FILE -ErrorAction SilentlyContinue
     $commit = ((& git -c user.name=build-watcher -c user.email=build-watcher@localhost commit-tree $tree -m build-status 2>$null) -join '').Trim()
@@ -184,6 +227,7 @@ function Tidy {
 
 # ---- Time limits and health (see the top of this file) ----
 $limits = @{ full = 75; build = 75; test = 45; quick = 30; run = 60; check = 5; status = 5; push = 5 }   # minutes
+foreach ($w in $playWords) { $limits[$w] = 15 }   # SPEC-115
 $healthFolderName = 'Adventurers of Drenerics - Build machine reports'
 function HealthFolder {
   $named = Join-Path $dir 'reports-folder.txt'
@@ -198,13 +242,41 @@ function Health($state) {
     if (-not $f) { return }
     $last = ''
     if (Test-Path $history) { $last = [string](Get-Content $history -Tail 1) }
+    $freeGB = FreeGB
+    $disk = "Free disk C: $freeGB GB"
+    if ($freeGB -ne '' -and [double]$freeGB -lt 20) { $disk = "LOW DISK: only $freeGB GB free on C: (builds need room; see disk-log.csv)" }
     Set-Content (Join-Path $f 'health.txt') @(
       'Build machine health. Written by the build watcher about every 5 minutes.',
       'If "Written" is older than 15 minutes: the laptop is off, asleep, logged out, or the watcher stopped.',
       ("Written: " + (Stamp) + " (build laptop time)"),
       "State: $state",
+      $disk,
       "Last line of history.log: $last")
   } catch { Add-Content $watcherErrors ((Stamp) + "  health: " + $_) }
+}
+
+# Free space on C: in GB with one decimal ('' if it cannot be read)
+function FreeGB {
+  try { return [math]::Round((Get-PSDrive C -ErrorAction Stop).Free / 1GB, 1).ToString([Globalization.CultureInfo]::InvariantCulture) } catch { return '' }
+}
+# Once a day, while idle: disk-sizes.ps1 runs hidden (about a minute) and adds a row to disk-log.csv in Drive
+$diskDay = Join-Path $dir 'disk-day.txt'
+function DiskDaily {
+  try {
+    $today = Get-Date -Format 'yyyy-MM-dd'
+    if ((Test-Path $diskDay) -and ([string](Get-Content $diskDay -Raw)).Trim() -eq $today) { return }
+    Set-Content $diskDay $today
+    $script = Join-Path $tools 'disk-sizes.ps1'
+    if (Test-Path $script) { Start-Process -FilePath $ps -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Drive" -WindowStyle Hidden | Out-Null }
+  } catch { Add-Content $watcherErrors ((Stamp) + "  disk daily: " + $_) }
+}
+# Empties the Recycle Bin after a build (Nick, 9 Dec 2026) and returns the GB it gave back
+function EmptyBin {
+  try {
+    $before = (Get-PSDrive C).Free
+    Clear-RecycleBin -Force -ErrorAction Stop
+    return [math]::Round(((Get-PSDrive C).Free - $before) / 1GB, 2).ToString([Globalization.CultureInfo]::InvariantCulture)
+  } catch { if ("$_" -notmatch 'cannot find the path|is empty') { Add-Content $watcherErrors ((Stamp) + "  recycle bin: " + $_) }; return '0' }
 }
 
 # Keeps the full logs of the last 30 runs
@@ -224,14 +296,23 @@ while ($true) {
       Add-Content $history ((Stamp) + "  watcher restarting for an update")
       exit 0
     }
+    if ($signedOut -and ($tick % 4) -eq 3 -and (SomeoneSignedIn)) {
+      Add-Content $history ((Stamp) + "  signed-out watcher stepping aside: someone signed in")
+      exit 0
+    }
     StayAwake
     $awakeNote = if (-not $awakeOk) { ' (could not keep the PC awake)' } elseif (Test-Path (Join-Path $dir 'allow-sleep.txt')) { ' (sleep allowed)' } else { ' (keeping the PC awake)' }
+    if ($signedOut) { $awakeNote += ' (nobody signed in: Drive reports paused)' }
     Set-Content $alive ("Watcher running. Last check: " + (Stamp) + $awakeNote)
     # About once a minute, and only when nothing is waiting here: look for a request sent through GitHub
     $remoteLine = $null
     if (($tick % 4) -eq 0 -and -not (Test-Path $req)) {
       $remoteLine = RemoteRequest
       if ($remoteLine) { Set-Content $req (($remoteLine -split '\s+')[0].ToLower()) }
+      if ($remoteLine) {   # SPEC-115: the words after the first, without the request id, for play-release.mjs
+        $pa = @(($remoteLine -split '\s+') | Select-Object -Skip 1 | Where-Object { $_ -and $_ -notmatch '^\d{8}T\d{6}Z$' -and $_ -match '^[A-Za-z0-9.]+$' })
+        Set-Content $playArgsFile ($pa -join ' ')
+      }
     }
     # A new game version on main: a quick Play build by itself (2 Dec 2026, see AutoMainCheck)
     if (-not $remoteLine -and ($tick % 4) -eq 0 -and -not (Test-Path $req)) {
@@ -243,6 +324,7 @@ while ($true) {
       try { & node (Join-Path $tools 'build-report.mjs') weekly 2>&1 | Out-Null } catch { Add-Content $watcherErrors ((Stamp) + "  weekly report: " + $_) }
     }
     if (($tick % 20) -eq 1) { Health 'idle, waiting for requests' }
+    if (($tick % 240) -eq 5 -and -not (Test-Path $req)) { DiskDaily }
     $tick++
     if (Test-Path $req) {
       $mode = ''
@@ -254,6 +336,7 @@ while ($true) {
       $runScript = Join-Path $dir 'run.ps1'
       $statusScript = Join-Path $tools 'machine-status.ps1'
       $argList = $null
+      $env:DRENERICS_BY = if ($remoteLine -match '\sauto\s') { 'auto' } elseif ($remoteLine) { 'github' } else { 'laptop' }   # SPEC-115: who ran it
       $handled = $false   # set inside the switch when the request is already dealt with (a continue there would only leave the switch)
       switch ($mode) {
         'full'  { $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$build`" -Upload" }
@@ -265,6 +348,12 @@ while ($true) {
         'run'   {
           if (Test-Path $runScript) { $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$runScript`"" }
           else { Set-Content $status "FAILED: run, but there is no build-requests\run.ps1. At $start"; Add-Content $history "$start  run  FAILED  no run.ps1"; $handled = $true }
+        }
+        { $playWords -contains $_ } {   # SPEC-115
+          $pa = ''
+          if (Test-Path $playArgsFile) { $pa = ([string](Get-Content $playArgsFile -Raw)).Trim(); Remove-Item $playArgsFile -Force -ErrorAction SilentlyContinue }
+          $pcmd = if ($mode -eq 'playstatus') { 'status' } else { $mode }
+          $argList = "-NoProfile -ExecutionPolicy Bypass -Command `"node '$(Join-Path $tools 'play-release.mjs')' $pcmd $pa --by $($env:DRENERICS_BY); exit `$LASTEXITCODE`""
         }
         'status' { $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$statusScript`"" }
         'restart' {
@@ -321,10 +410,13 @@ while ($true) {
       $text = ''
       if (Test-Path $log) { $text = [string](Get-Content $log -Raw) }
       $stopped = $text -match 'BUILD STOPPED|UPLOAD STOPPED'
+      if ($playWords -contains $mode -and $text -match 'PLAY STOPPED') { $stopped = $true }   # SPEC-115
       $result = if ($code -eq 0 -and -not $stopped) { 'OK' } else { 'FAILED' }
       $detail = ''
       if ($text -match 'Done: build (\d+) is on the (\w+) track[^\r\n]*') { $detail = $matches[0] }
       elseif ($text -match '(BUILD|UPLOAD) STOPPED:[^\r\n]*') { $detail = $matches[0] }
+      elseif ($text -match 'PLAY (DONE|STOPPED):[^\r\n]*') { $detail = $matches[0] }   # SPEC-115
+      if ($mode -in @('full', 'quick') -and $text -match 'PLAY STOPPED:[^\r\n]*') { $detail = ("$detail Closed testing not reached (old key used): " + $matches[0]).Trim() }
       # The failed tests by name (test names only: no logs go to GitHub), so the cause shows outside the laptop (2 Dec 2026)
       if ($result -eq 'FAILED' -and $text -match 'Failed tests: ([^\r\n]*)') { $f = $matches[1]; if ($f.Length -gt 300) { $f = $f.Substring(0, 300) + '...' }; $detail = ("$detail Failed tests: $f").Trim() }
       $tests = ''
@@ -344,6 +436,8 @@ while ($true) {
       Add-Content $history ("$start  $mode  $result  exit $code  $tests  $detail").TrimEnd()
       if ($mode -in @('full', 'quick', 'build', 'test')) {
         try { & node (Join-Path $tools 'build-report.mjs') build $mode $result $code $start $end $log 2>&1 | Out-Null } catch { Add-Content $watcherErrors ((Stamp) + "  build report: " + $_) }
+        $binGB = EmptyBin
+        Add-Content $history ((Stamp) + "  recycle bin emptied after the $mode run: $binGB GB given back, C: free $(FreeGB) GB")
       }
       if ($result -eq 'FAILED') {
         Add-Content $errors ("==== $end  $mode FAILED (exit $code)  log: history\$saved")
