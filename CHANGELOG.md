@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.210: The 2-step sign-in set-up checks the code on the page, and old wrong codes stop counting
+- **Why**: Nick, 9 Dec 2026, after 0.6.207: "Error again when trying to authenticate", then "Too many tries" after his second try.
+- **Cause**: (1) the sign-in service's log shows a set-up at 22:27 and a new one at 22:39 Toronto time; both codes typed after it were refused (422) with no other set-up in between, so they did not come from the newest key (most likely an older Drenerics entry in the app, all of which had the same name), or the app's clock was off. (2) The database counted wrong codes for ever until a right one: 3 on 8 Dec plus 2 on 9 Dec made 5, so the second try rested him for 15 minutes.
+- **Fix**: (1) `www/parents.mjs`, block "Set-up code check on the page": during the set-up the page computes the codes of the new key (RFC 6238, Web Crypto) and checks the typed numbers first. Numbers from another key, or from a clock more than a minute off (up to 2 hours), are answered on the page and never sent, so they are not wrong tries. (2) Each set-up's entry in the app has its own name, "Drenerics 9 Dec 22.39" (the key's issuer), shown under the key. (3) Migration 0051: a wrong code older than the rest window (15 minutes) starts the count again (applied 9 Dec 2026, Nick's yes on the card).
+- **Records**: none new. The key and the typed code stay in the page's memory only.
+- **Tests**: `signin-security.test.mjs`: RFC 6238 test codes, clock ahead and behind, another key, the entry's name, the check before sending; migration 0051's count.
+- **Checked**: syntax, the fast tests, the live migration list. **Not checked**: Nick has not set up the app with this page yet.
+
 ## 0.6.209: The parent portal tour (SPEC-100 version 4, part H)
 - **Why**: Nick's hand-off "Parent portal and Supporter, SPEC-098, SPEC-084, SPEC-100" (8 Dec 2026), part L step 4, the last part.
 - **What**: step 7 has Start the tour and Skip and go to the portal. The tour runs on the real portal: each stop shows one part, lights its tab and the part, and one card ("Your parent portal: 3 of 6") with Back, Next and Skip the tour; Escape skips. Stops: Home, Activity, Limits and safety ("Review these first"), Learning, Account, Support (only while offers are on, like the Support tab). The last card links to How to play and the help centre. Account has Take the tour again. The tour never changes a setting. Words in `www/data/portal.json` (`tour`); no library.

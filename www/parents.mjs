@@ -2894,7 +2894,7 @@ function drawStep2() {
         : `<div class="card"><b>Code sent to my email</b><div class="muted">We email you a second 6-digit code each time.</div><div style="margin-top:8px">${s2Btn('setup-email', 'Use an emailed code', true)}</div></div>`);
   } else if (s2.mode === 'setup-app') {
     h += '<ol style="padding-left:20px"><li>Get an authenticator app (Google Authenticator, Microsoft Authenticator, or one you already use).</li><li>Scan this picture with the app, or type the key shown under it.</li><li>Type the 6 numbers the app shows, then Turn on 2-step sign-in.</li></ol>' +
-      (s2.qr ? `<div style="background:#fff;display:inline-block;padding:8px;border-radius:8px"><img alt="QR code for your authenticator app" src="${qrSrc(s2.qr)}" width="180" height="180"></div><div class="muted" style="margin:6px 0">Key: <code style="user-select:all">${esc(s2.secret)}</code></div>` : '<div class="muted">Getting the picture...</div>') +
+      (s2.qr ? `<div style="background:#fff;display:inline-block;padding:8px;border-radius:8px"><img alt="QR code for your authenticator app" src="${qrSrc(s2.qr)}" width="180" height="180"></div><div class="muted" style="margin:6px 0">Key: <code style="user-select:all">${esc(s2.secret)}</code></div>${s2.issuer ? `<div class="muted" style="margin:6px 0">In your app it is called <b>${esc(s2.issuer)}</b>.</div>` : ''}` : '<div class="muted">Getting the picture...</div>') +
       `<div class="row">${s2Code('s2code')}${s2Btn('verify-setup-app', 'Turn on 2-step sign-in')}</div>` + s2Trust() +
       (s2.qr ? `<div style="margin-top:8px">${s2Btn('new-key', 'Start again with a new picture', true)}</div>` : '') +
       (st.step1_email ? '' : `<div style="margin-top:8px"><a href="#" data-s2="setup-email">No authenticator app? Use an emailed code</a></div>`);
@@ -2924,13 +2924,43 @@ async function s2SetupApp() {
   if (s2.enrolling) return;   // one set-up at a time: a double tap must not make two keys (0.6.207)
   s2.enrolling = true; try { await s2SetupAppNow(); } finally { if (s2) s2.enrolling = false; }
 }
+// ---- Set-up code check on the page (0.6.210, Nick's report of 9 Dec 2026) ----
+// During the set-up the page holds the new key, so it can tell, before sending, whether the 6 numbers come from this key:
+// a code from an older Drenerics entry in the app, or from a phone whose clock is off, is answered here and is not counted
+// as a wrong try. Nothing is kept or sent: the key and the code stay in this page's memory only.
+function totpKey(b32) {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, val = 0; const out = [];
+  for (const ch of String(b32 || '').toUpperCase().replace(/[^A-Z2-7]/g, '')) { val = (val << 5) | A.indexOf(ch); bits += 5; if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; } }
+  return new Uint8Array(out);
+}
+async function totpAt(b32, step) {
+  const key = await crypto.subtle.importKey('raw', totpKey(b32), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const msg = new Uint8Array(8); let n = step; for (let i = 7; i >= 0; i--) { msg[i] = n % 256; n = Math.floor(n / 256); }
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg)); const o = h[19] & 15;
+  const v = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return String(v % 1e6).padStart(6, '0');
+}
+// 'ok' (this key, clock within a minute), { off: minutes } (this key, the app's clock is off), 'other' (not from this key)
+async function totpWhich(b32, code, nowMs) {
+  const t = Math.floor(nowMs / 30000);
+  for (let d = -2; d <= 2; d++) if (await totpAt(b32, t + d) === code) return 'ok';
+  for (let d = 3; d <= 240; d++) for (const s of [d, -d]) if (await totpAt(b32, t + s) === code) return { off: Math.round(s / 2) };
+  return 'other';
+}
+// The name of the entry in the app: one per set-up, so an older entry is easy to tell apart (never a child's name or anything typed)
+function totpIssuer(d = new Date()) {
+  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p = n => String(n).padStart(2, '0');
+  return `Drenerics ${d.getDate()} ${M[d.getMonth()]} ${p(d.getHours())}.${p(d.getMinutes())}`;
+}
+// ---- end of set-up code check on the page ----
 async function s2SetupAppNow() {
   s2.mode = 'setup-app'; s2.qr = null; s2.factorId = null; drawStep2(); signRec('set-up started'); sb.rpc('signin_note', { p_outcome: 'set-up started', p_device: signinDevice() });
   const { data: f } = await sb.auth.mfa.listFactors();
   for (const x of (f && f.all) || []) if (x.factor_type === 'totp' && x.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: x.id });
-  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Drenerics parent portal ' + Date.now() });
+  const issuer = totpIssuer();
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', issuer, friendlyName: 'Drenerics parent portal ' + Date.now() });
   if (error) { s2.msg = 'The app set-up is not available right now: ' + error.message; return drawStep2(); }
-  Object.assign(s2, { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret }); drawStep2();
+  Object.assign(s2, { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret, issuer }); drawStep2();
 }
 // Drop a set-up that was not finished (its key is no longer good for anything), so a key that was seen is never turned on later
 async function s2DropSetup() {
@@ -2974,6 +3004,11 @@ document.addEventListener('click', async e => {
     if (!fid) { s2.msg = 'No authenticator app is set up on this account.'; return drawStep2(); }
     const digits = code().replace(/\D/g, '');
     if (digits.length !== 6) { s2.msg = 'Please type the 6 numbers your app shows.'; return drawStep2(); }
+    if (a === 'verify-setup-app' && s2.secret) {   // 0.6.210: check against this picture's key first; a mismatch is not a wrong try
+      let w = 'ok'; try { w = await totpWhich(s2.secret, digits, Date.now()); } catch (e) {}
+      if (w === 'other') { s2.msg = `Those numbers are not from this picture. In your app, use the entry called "${s2.issuer || 'Drenerics'}". If it is not there, delete every Drenerics entry, scan this picture again, and type the new numbers. This did not count as a wrong try.`; return drawStep2(); }
+      if (w && w.off) { s2.msg = `Your app's clock is about ${Math.abs(w.off)} minute${Math.abs(w.off) === 1 ? '' : 's'} ${w.off > 0 ? 'ahead' : 'behind'}. On the phone, turn on automatic date and time, then type the new numbers. This did not count as a wrong try.`; return drawStep2(); }
+    }
     const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: fid, code: digits });
     if (error) return s2Wrong('app');
     await sb.auth.refreshSession();

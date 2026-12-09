@@ -189,3 +189,31 @@ test('0.6.207: s2Keep keeps the open second step for the same account only', () 
   assert.equal(run(null, { user: { id: 'a' } }), false);
   assert.equal(run({ mode: 'again' }, { user: { id: 'a' } }), false);
 });
+
+test('0.6.210: the set-up checks the code against its own key before sending (RFC 6238 vectors, clock off, other key)', async () => {
+  const p = read('www/parents.mjs');
+  const blk = p.slice(p.indexOf('// ---- Set-up code check on the page (0.6.210'), p.indexOf('// ---- end of set-up code check on the page ----'));
+  const { totpAt, totpWhich, totpIssuer } = new Function(blk + '\nreturn { totpAt, totpWhich, totpIssuer };')();
+  const b32 = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';   // RFC 6238's SHA-1 key "12345678901234567890"
+  assert.equal(await totpAt(b32, Math.floor(59 / 30)), '287082');
+  assert.equal(await totpAt(b32, Math.floor(1111111109 / 30)), '081804');
+  assert.equal(await totpAt(b32, Math.floor(1234567890 / 30)), '005924');
+  const now = 1765251600000, step = Math.floor(now / 30000);
+  assert.equal(await totpWhich(b32, await totpAt(b32, step), now), 'ok');
+  assert.equal(await totpWhich(b32, await totpAt(b32, step + 1), now), 'ok');
+  assert.deepEqual(await totpWhich(b32, await totpAt(b32, step + 20), now), { off: 10 });
+  assert.deepEqual(await totpWhich(b32, await totpAt(b32, step - 10), now), { off: -5 });
+  assert.equal(await totpWhich('JBSWY3DPEHPK3PXP', await totpAt(b32, step), now), 'other');
+  assert.match(totpIssuer(new Date(2026, 11, 9, 22, 5)), /^Drenerics 9 Dec 22\.05$/);
+  // a mismatch is answered on the page and never sent (it is not a wrong try); the entry's name is shown
+  assert.match(p, /if \(w === 'other'\) \{ s2\.msg = `Those numbers are not from this picture\.[^`]*This did not count as a wrong try\.`; return drawStep2\(\); \}/);
+  assert.match(p, /mfa\.enroll\(\{ factorType: 'totp', issuer,/);
+  assert.match(p, /In your app it is called <b>\$\{esc\(s2\.issuer\)\}<\/b>/);
+  assert.ok(p.indexOf("if (w === 'other')") < p.indexOf('challengeAndVerify({ factorId: fid, code: digits })'));
+});
+
+test('0.6.210: wrong codes count only within the rest window (migration 0051)', () => {
+  const m = read('docs/migrations/0051_signin_wrong_window.sql');
+  assert.match(m, /parent_signin_rest\.last_wrong < now\(\) - win then 1 else parent_signin_rest\.wrong \+ 1 end/);
+  assert.match(m, /revoke all on function public\.signin_wrong\(uuid, text\) from public, anon, authenticated;/);
+});
