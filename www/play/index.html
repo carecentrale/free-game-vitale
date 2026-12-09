@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.226 (3D)</title>
+<title>Adventurers of Drenerics v0.6.227 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7598,6 +7598,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.227', title: 'Catapults on wooden decks', items: [
+    'Where the ground is bumpy, a catapult now stands level on a wooden deck, instead of half sunk into the ground.',
+  ] },
   { v: '0.6.226', title: 'A grown-up can fix the age answer', items: [
     'Tapped the wrong age? Tap "A grown-up is here" in the Worlds tab: after the grown-up PIN, a grown-up can turn Open worlds, Dreneric worlds and Friends on, or ask the question again.',
     'The Dreneric and Open worlds stay in the list while they are off, so you can see them.',
@@ -17214,11 +17217,37 @@ function catBubble(L, p, text) {
   if (p.userData.bubble) { p.remove(p.userData.bubble); p.userData.bubble.material.map.dispose(); p.userData.bubble.material.dispose(); }
   p.add(s); p.userData.bubble = s; p.userData.bubbleT = 2.4;
 }
+// ---- Catapult decks (0.6.227, Nick's picture of 9 Dec 2026: "Catapult is in the ground maybe it should be on a platform") ----
+// A catapult stood at its own cell's height, so a block higher beside it hid its wheels in the ground. Now it stands at the
+// highest ground under its whole frame (CAT_DECK_R round it), on a wooden deck down to the lowest ground there. The deck is
+// drawn, never blocks; the range's place and the residents' throws do not change.
+const CAT_DECK_R = 1.6;
+function catPadAt(k) {
+  let top = -Infinity, low = Infinity;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const y = groundY(Math.floor(k.x + i * CAT_DECK_R * 0.75), Math.floor(k.z + j * CAT_DECK_R * 0.75)) + 1;
+    if (!Number.isFinite(y)) continue;
+    top = Math.max(top, y); low = Math.min(low, y);
+  }
+  if (!Number.isFinite(top)) top = low = k.y;
+  return { top, low };
+}
+function catDeckMesh(h) {
+  const g = new THREE.Group(), bin = shapeBin(), w = CAT_DECK_R * 2 + 0.4;
+  bin.at(0, 0, 0).box(w, 0.2, w, 0x8b5a2b, 0, h - 0.1, 0);
+  for (let i = 0; i < 5; i++) bin.box(w, 0.03, 0.06, 0x5e3b1c, 0, h + 0.005, -w / 2 + (i + 0.5) * w / 5);   // the planks' gaps
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bin.box(0.28, h, 0.28, 0x6b4423, x * (w / 2 - 0.2), h / 2, z * (w / 2 - 0.2));
+  if (h > 1.2) bin.box(w - 0.3, 0.12, 0.12, 0x6b4423, 0, h / 2, -(w / 2 - 0.2)).box(w - 0.3, 0.12, 0.12, 0x6b4423, 0, h / 2, w / 2 - 0.2);
+  for (const m of bin.meshes()) g.add(m);
+  return g;
+}
+// ---- end of catapult decks ----
 function catMakeRange(R) {
   const group = new THREE.Group(), L = { R, group, cats: [], people: [], flights: [], k: null, burns: [] };
   for (const [i, k] of R.cats.entries()) {
-    const root = new THREE.Group(); root.position.set(k.x, k.y, k.z); root.rotation.y = R.yaw - Math.PI / 2; group.add(root);
-    L.cats.push({ i, x: k.x, y: k.y, z: k.z, root, body: null, arm: null, swing: 0, turn: 0 });
+    const pad = catPadAt(k), root = new THREE.Group(); root.position.set(k.x, pad.top, k.z); root.rotation.y = R.yaw - Math.PI / 2; group.add(root);
+    if (pad.top > pad.low) { const d = catDeckMesh(pad.top - pad.low); d.position.set(k.x, pad.low, k.z); d.rotation.y = R.yaw; group.add(d); }
+    L.cats.push({ i, x: k.x, y: pad.top, z: k.z, root, body: null, arm: null, swing: 0, turn: 0 });
   }
   catDressCats(L);
   L.ring = catRingMesh(false); L.ring.position.set(R.ring.x, R.ring.y + 0.04, R.ring.z); group.add(L.ring);
@@ -17239,7 +17268,8 @@ function catPlaceHut(L) { const s = L.hut.spot; if (!s) { L.hut.g.visible = fals
 // Where a resident stands: beside catapult (who % catapults), or, when a hero is at that catapult, 4 m to the side to watch
 function catResHome(L, i) {
   const R = L.R, k = L.cats[i % L.cats.length] || R.cats[i % R.cats.length], busy = catBusy(L, k.i), side = (i ? -1 : 1) * (busy ? 4 : 1.6);
-  return [k.x + R.sx * side - R.dx * 1.2, k.y, k.z + R.sz * side - R.dz * 1.2];
+  const x = k.x + R.sx * side - R.dx * 1.2, z = k.z + R.sz * side - R.dz * 1.2;
+  return [x, groundY(Math.floor(x), Math.floor(z)) + 1, z];   // 0.6.227: on the ground there, not on the catapult's deck
 }
 // A catapult in use: by this child, or by a friend in the shared world (presence ct). The friend's key, 'me', or ''
 function catBusy(L, i) {
@@ -18061,7 +18091,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.226';
+const VERSION = '0.6.227';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27814,7 +27844,7 @@ window.gameTest = {
     range: () => { let best = null; for (const c of castlesIn(Math.floor(px - 300), Math.floor(pz - 300), Math.ceil(px + 300), Math.ceil(pz + 300))) { if (c.kind === 'tower') continue; const R = catRange(c), d = R ? Math.hypot(R.x - px, R.z - pz) : 1e9; if (R && (!best || d < best.d)) best = { d, R }; } return best ? { id: best.R.id, x: best.R.x, z: best.R.z, cats: best.R.cats, yaw: best.R.yaw, ring: best.R.ring } : null; },
     goTo: id => { const L = [...catNear.values()].find(x => !id || x.R.id === id); if (!L) return false; const k = L.cats[0]; px = k.x - L.R.dx * 2.4; pz = k.z - L.R.dz * 2.4; py = (landTopNow(px, pz) || k.y) + 0.01; vx = vy = vz = 0; return true; },
     step: (i = 0) => { const L = [...catNear.values()][0]; if (!L) return false; catStepUp(L, i); return true; },
-    where: () => [px, py, pz], hitsNow: () => hits(px, py, pz), top: (x, z) => landTopNow(x, z),
+    where: () => [px, py, pz], hitsNow: () => hits(px, py, pz), top: (x, z) => landTopNow(x, z), pad: () => [...catNear.values()].flatMap(L => L.cats.map(k => ({ y: k.y, ...catPadAt(k), decks: L.group.children.length }))),
     away: () => catStepAway(), at: () => catAt ? { id: catAt.L.R.id, i: catAt.i, turn: catAt.turn } : null,
     set: (o = {}) => { if (Number.isInteger(o.what)) catHero.what = o.what; if (Number.isFinite(o.ang)) catHero.ang = o.ang; if (Number.isFinite(o.pull)) catHero.pull = o.pull; if (catAt && Number.isFinite(o.turn)) catAt.turn = catClampTurn(o.turn); catPanelDraw(); },
     aimAtRing: () => { if (!catAt) return null; const L = catAt.L, k = L.cats[catAt.i], r = catRingWorld(L), d = Math.hypot(r.x - k.x, r.z - k.z), yaw = Math.atan2(r.x - k.x, r.z - k.z); catAt.turn = catClampTurn(catAngDiff(yaw, L.R.yaw) * 180 / Math.PI); catHero.ang = 45; catHero.pull = Math.round(catPullFor(d + (r.y - k.y) * 0.4, 45, catHero.what) * 100) / 100; catPanelDraw(); return { d, turn: catAt.turn, pull: catHero.pull }; },

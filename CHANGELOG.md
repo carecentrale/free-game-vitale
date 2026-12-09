@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.227: Catapults stand on wooden decks (Nick's picture of 9 Dec 2026: "Catapult is in the ground maybe it should be on a platform")
+- **Bug**: a catapult stood at the height of its own middle cell; a range's pad may be up to 2 blocks uneven, so a higher block beside it hid its wheels and frame in the ground.
+- **Fix**: each catapult stands at the highest ground under its frame (`catPadAt`, 1.6 m round it) on a drawn wooden deck down to the lowest ground (`catDeckMesh`, block `// ---- Catapult decks (0.6.227, ...) ----`). Nothing is written to the world; the range's place, the rings and the residents' throws are unchanged. Throws start from the deck's height. Residents stand on the ground beside it.
+- **Tests**: browser test "0.6.198" checks every catapult near stands on the highest ground under it. **Checked**: syntax, the fast tests, the catapult browser tests and a picture in the cloud. **Not checked**: Nick has not played it yet.
+
 ## 0.6.226: A grown-up can fix a mistaken age answer; the world lists stay in view (CF-022 follow-up)
 - **Why** (Nick, testing 0.6.223: "once I say I'm under 13 I am stuck and I can't join the open world no room for mistakes", and "there are no open worlds listed"): after Under 13, only Delete my data could undo the answer, and the Worlds tab hid the Dreneric and Open lists.
 - **What**: a button *A grown-up is here* under the "off for now" line in the Worlds tab (and the Friends line), and on the Under 13 card. It asks for the grown-up PIN (`grownupCheck('age')`), then offers *Turn them on* (Join Open and Dreneric worlds, Let my child make an Open world, Friends: the grown-up's own switches, saved like For grown-ups), *Ask the age question again* (forgets this game's answer on the device) or *Cancel*. The child still has no button that changes the answer (neutral screen rule). The Dreneric and Open worlds now stay in the list while Off, with Join greyed.

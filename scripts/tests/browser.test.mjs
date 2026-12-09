@@ -7192,6 +7192,10 @@ test('0.6.198: stepping up to a catapult never puts the hero inside the ground; 
   withGame(async (page) => {
     await playing(page);
     await page.waitForFunction(() => { const n = window.gameTest.cat.near(); return n.length && n[0].cats.every(k => k.body); }, null, { timeout: 90000 });
+    // 0.6.227 (Nick's picture of 9 Dec 2026): every catapult stands on the highest ground under its frame, never half in the ground
+    const pads = await page.evaluate(() => window.gameTest.cat.pad());
+    assert.ok(pads.length, 'catapults near');
+    for (const p of pads) { assert.equal(p.y, p.top, 'on the highest ground: ' + JSON.stringify(pads)); assert.ok(p.top - p.low <= 3); }
     const r = await page.evaluate(() => {
       const G = window.gameTest, K = G.cat;
       K.goTo(); K.step(0);
