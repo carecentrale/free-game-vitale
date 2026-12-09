@@ -7147,6 +7147,11 @@ test('SPEC-111: a rock digs 1 block and a cannonball a crater of 4, the blocks p
       return { placed, castle: [cb, K.block(cx, ct, cz)], cat: [kb, K.block(kx, kt, kz)], guardCastle: K.guard(cx, cz) }; });
     assert.equal(g.placed, 2, 'a placed block is never broken'); assert.equal(g.castle[1], g.castle[0], 'the castle is never broken'); assert.equal(g.guardCastle, true);
     assert.equal(g.cat[1], g.cat[0], 'the ground by the catapults is never dug');
+    // 0.6.223 (Nick's picture of 9 Dec 2026): a bullseye on this child's own blue ring digs nothing, so the ring stays on flat ground
+    const mr = await page.evaluate(() => { const K = window.gameTest.cat; K.clearHoles(); const m = K.myRing(), x = Math.floor(m.x), z = Math.floor(m.z), top = K.colTop(x, z), b = K.block(x, top, z);
+      K.land(m.x, m.z, 3); return { b, after: K.block(x, top, z), guard: K.guard(x, z), edge: K.guard(x + 2, z), holes: K.holes().length }; });
+    assert.equal(mr.guard, true, 'my ring is guarded: ' + JSON.stringify(mr)); assert.equal(mr.edge, true, 'and its edge');
+    assert.equal(mr.after, mr.b, 'a bullseye on my ring digs nothing'); assert.equal(mr.holes, 0);
     // residents' throws never dig
     const res = await page.evaluate(() => { const K = window.gameTest.cat, s = K.spot(50, 5), x = Math.floor(s.x), z = Math.floor(s.z), top = K.colTop(x, z), b = K.block(x, top, z); K.land(s.x, s.z, 3, 'res'); return [b, K.block(x, top, z)]; });
     assert.equal(res[1], res[0], 'a resident\'s throw digs nothing');

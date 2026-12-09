@@ -1,2 +1,1 @@
-Only the hero who made a world can save it. Friends who visit can build with you, and your world keeps what they build while you play there too.
-Your world code lets friends in to play. It can never be used to change your saved world.
+A rock or cannonball that lands on your own target ring no longer digs a hole there, so the ring stays flat and in its place.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.224 (3D)</title>
+<title>Adventurers of Drenerics v0.6.225 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7598,6 +7598,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.225', title: 'Targets stay on flat ground', items: [
+    'A rock or cannonball that lands on your own target ring no longer digs a hole there, so the ring stays flat and in its place.',
+  ] },
   { v: '0.6.224', title: 'Your world is yours', items: [
     'Only the hero who made a world can save it. Friends who visit can build with you, and your world keeps what they build while you play there too.',
     'Your world code lets friends in to play. It can never be used to change your saved world.',
@@ -17864,6 +17867,10 @@ function catDigGuard(x, z, L) {
     const R = M.R;
     for (const k of R.cats) if (Math.hypot(k.x - cx, k.z - cz) < 6) return true;
     if (R.ring && Math.hypot(R.ring.x - cx, R.ring.z - cz) < CAT.hitR + 1.5) return true;
+    // 0.6.223 (Nick's picture of 9 Dec 2026, a bullseye on his blue ring): this child's own ring is never dug either, or its
+    // ground sinks under the painted ring and the ring jumps to another spot
+    const my = catHero.ring ? catRingWorld(M) : null;
+    if (my && Math.hypot(my.x - cx, my.z - cz) < CAT.hitR + 1.5) return true;
     const s0 = catHutSpot(R, 0), s = M.hut && M.hut.spot;
     for (const h of [s0, s]) if (h && Math.abs(h.x - cx) < 3 && Math.abs(h.z - cz) < 3) return true;
   }
@@ -18050,7 +18057,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.224';
+const VERSION = '0.6.225';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27804,7 +27811,7 @@ window.gameTest = {
       return { x: t.x, z: t.z, live: treeLive(t), eaten: eatenTrees.has(t.x + ',' + t.z), burning: L.burns.some(b => b.tree === t), wood: Object.keys(inv).filter(k => isWood(k) && inv[k] > 0).length }; },
     holes: () => JSON.parse(JSON.stringify(catHoles)), clearHoles: () => { catHoles.length = 0; }, bag: id => inv[id] || 0, room: () => invCap() - invTotal(),
     mine: () => [...drops.values()].filter(d => d.mine).map(d => ({ x: d.x, y: d.y, z: d.z, id: d.id, pop: !!d.pop })),
-    block: (x, y, z) => get(x, y, z), put: (x, y, z, t) => { setBlock(x, y, z, t); }, seedBlock: (x, y, z) => catSeedBlock(x, y, z), guard: (x, z) => catDigGuard(x, z), why: (x, z) => ({ castle: castleCovers(x, z, 2), road: roadAt(x, z), hum: [...humObjs.values()].length, post: [...postObjs.values()].map(o => Math.round(Math.hypot(o.x - x, o.z - z))), sky: skyHarbourClear(x, z), all: catDigGuard(x, z) }),
+    block: (x, y, z) => get(x, y, z), put: (x, y, z, t) => { setBlock(x, y, z, t); }, seedBlock: (x, y, z) => catSeedBlock(x, y, z), guard: (x, z) => catDigGuard(x, z), myRing: () => { const M = [...catNear.values()][0]; if (!M) return null; catMyRing(); const r = catRingWorld(M); return { x: r.x, y: r.y, z: r.z }; }, why: (x, z) => ({ castle: castleCovers(x, z, 2), road: roadAt(x, z), hum: [...humObjs.values()].length, post: [...postObjs.values()].map(o => Math.round(Math.hypot(o.x - x, o.z - z))), sky: skyHarbourClear(x, z), all: catDigGuard(x, z) }),
     colTop: (x, z) => { let y = H - 1; while (y > 0 && !solid(get(x, y, z))) y--; return y; }, castle: () => { const L = [...catNear.values()][0]; return L ? castleMid(L.R.c) : null; },
   },
   winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),

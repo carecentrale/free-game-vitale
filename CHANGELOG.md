@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.225: A throw never digs this child's own target ring (Nick's picture of 9 Dec 2026)
+- **Bug**: Nick's bullseye dug a crater on his blue ring (the child's own practice ring). The ring is painted at its spot's height, so the dug cells left blocks poking through it; and a ring spot whose ground is dug is no longer "as the seed made it", so the ring could jump to the next spot. The residents' red and white ring was already guarded; the child's own ring was not.
+- **Fix**: `catDigGuard` also keeps the child's current ring (`catRingWorld`) and CAT.hitR + 1.5 metres round it, like the residents' ring. Rings already dug in a world move to an undug spot by themselves.
+- **Why some throws dig and some don't** (Nick: "breaks the ground sometimes but not others"): working as SPEC-111 says. A pumpkin never digs; nor does a throw onto a ring, the hut, near the catapults, a castle, a road, a trading post, a placed block, water, a tree (it knocks the tree down instead), or right beside a hero.
+- **Tests**: browser test "SPEC-111" now lands a cannonball on the child's ring and checks nothing is dug. **Checked**: syntax, fast tests, that browser test in the cloud. **Not checked**: Nick has not played it yet.
 ## 0.6.224: Only a world's owner saves it (compliance finding CF-010, Nick's design of 9 Dec 2026)
 - **Why**: `world_save` took the 4-letter code alone (no sign-in, no secret), and joining an Open or Dreneric world hands the code to the device, so any player could learn a world's code and save another world over it.
 - **What** (Nick: the 4 letters are only a reference to the world; "either the owner or the originally maker of the saved world", "associated to the characters id", "or the parents associated accounts"): saving goes through `world_save_mine` (migration 0055) with the character id (game id and secret). The server saves only for the world's owner or maker, a device signed in to their grown-up's account, or, for a Dreneric world, the game's owner account. The old `world_save` is closed. `world_info` and `world_share_set` no longer give an unowned world to whoever asks first; every world gets its owner and maker now (`maker_game`).
