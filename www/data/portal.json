@@ -352,6 +352,41 @@
       "landing": "Playing together"
     },
     {
+      "id": "friends",
+      "part": "limits",
+      "group": "others",
+      "name": "Friends",
+      "line": "Your child can add friends they meet in a shared world and see when they are online. No chat. Off: no Friends list, and your child shows as offline.",
+      "key": "friends",
+      "safe": [
+        "off",
+        "on"
+      ],
+      "landing": "Playing together"
+    },
+    {
+      "id": "friends_show",
+      "part": "limits",
+      "group": "others",
+      "name": "Show as online or offline",
+      "line": "Let my child choose, Always offline (friends never see your child online), or Always online.",
+      "key": "friends_show",
+      "safe": [
+        "off",
+        "choose",
+        "on"
+      ],
+      "landing": "Playing together"
+    },
+    {
+      "id": "friends_list",
+      "part": "limits",
+      "group": "others",
+      "name": "Your child's friends",
+      "line": "Every friend with the date added and new this week. Remove or Block any friend; blocked players can't send a friend request again.",
+      "landing": "Playing together"
+    },
+    {
       "id": "trading",
       "part": "limits",
       "group": "others",

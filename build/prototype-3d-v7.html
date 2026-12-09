@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.219 (3D)</title>
+<title>Adventurers of Drenerics v0.6.220 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -712,7 +712,7 @@ var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LIN
 <div id="hud"></div>
 <div id="chatBtn" role="button" aria-label="Activity log" title="Activity log"><i id="chatQDot" class="qdot" style="display:none"></i><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="8" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="12" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="16" cy="10.5" r="1.4" fill="#3b6fd8"/></svg><span id="chatCount"></span></div>
 <div id="chatPeek"></div>
-<div id="chatLog"><div class="head"><span class="ltabs"><button id="logTabLog" aria-pressed="true">Activity log</button><button id="logTabQuests" aria-pressed="false">Quests<i id="logQDot" class="qdot" style="display:none"></i></button><button id="logTabMine" aria-pressed="false" style="display:none">My World</button><button id="logTabWorlds" aria-pressed="false">Worlds</button></span><button id="chatClose" aria-label="Close">&#10005;</button></div><div id="chatLines"></div><div id="questList" style="display:none"></div><div id="worldsPane" style="display:none"></div></div>
+<div id="chatLog"><div class="head"><span class="ltabs"><button id="logTabLog" aria-pressed="true">Activity log</button><button id="logTabQuests" aria-pressed="false">Quests<i id="logQDot" class="qdot" style="display:none"></i></button><button id="logTabMine" aria-pressed="false" style="display:none">My World</button><button id="logTabWorlds" aria-pressed="false">Worlds<i id="logWDot" class="qdot" style="display:none"></i></button></span><button id="chatClose" aria-label="Close">&#10005;</button></div><div id="chatLines"></div><div id="questList" style="display:none"></div><div id="worldsPane" style="display:none"></div></div>
 <div id="mapBox" class="hide" title="Tap to close the map"><canvas id="mapLand" width="96" height="96"></canvas><canvas id="mapDots" width="384" height="384"></canvas><div class="mapKey">You: white &nbsp; Friends: yellow &nbsp; Tap or M to close</div></div>
 <div id="hudBtn"></div>
 <div id="quit"><div style="font-weight:700;font-size:19px">Quit the game?</div><div style="margin-top:6px;opacity:.85;font-size:14px">Your game is saved first.</div><button id="quitYes">Save and quit</button><button id="quitLogOff">Log off (pick another game)</button><button id="quitNo">Keep playing</button></div>
@@ -7523,6 +7523,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.220', title: 'Friends', items: [
+    "Add friends! See when they're online and what they're up to, and join or invite them with one tap. No chat, just play.",
+    'Tap Add friend next to a player in the same world. When they tap Accept in their Worlds tab, you are friends.',
+    'Your friends come first in the Worlds tab. Tap Offline next to Show me as to play without friends seeing you.',
+  ] },
   { v: '0.6.219', title: 'Faster Android updates', items: [
     'Updates now reach Android players faster, a few at a time to keep everything working.',
   ] },
@@ -8677,7 +8682,7 @@ function dmdWipeDevice() {
   const keys = reportList().map(r => r.key).filter(Boolean);
   if (keys.length && sb) { try { sb.rpc('report_delete_mine', { p_keys: keys }).then(() => {}, () => {}); } catch (e) {} }
   // 0.6.125: each saved game's user name and typed name (migration 0029)
-  if (sb) for (const n of listSlots()) { const sv = readSlot(n), g = sv && sv.tr && sv.tr.g; if (g && g.id && g.secret) { try { sb.rpc('hero_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); } catch (e) {} } }
+  if (sb) for (const n of listSlots()) { const sv = readSlot(n), g = sv && sv.tr && sv.tr.g; if (g && g.id && g.secret) { try { sb.rpc('hero_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('friend_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); } catch (e) {} } }   // SPEC-116 rule 7: friends too
   const off = !togetherOn();
   try { localStorage.clear(); if (off) localStorage.setItem(TOGETHER_KEY, 'off'); } catch (e) {}
   try { sessionStorage.clear(); } catch (e) {}
@@ -16537,7 +16542,7 @@ async function syncParent() {
   if (!sb || !cloudSignedIn() || !cloudUserId()) return;
   try {
     // neutral_avatars (0.6.126, SPEC-060, migration 0030) is read by itself, so the other settings still arrive if it cannot be read
-    const [st, rq, av, sk, dg, po, wj] = await Promise.all([
+    const [st, rq, av, sk, dg, po, wj, fr] = await Promise.all([
       sb.from('parent_settings').select('day_limit,month_limit,ask_all,big_trade_on,big_trade_amount,trading_on,own_names').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_requests').select('id,what,label,gems,status').in('status', ['waiting', 'yes', 'no']).order('id').limit(50),
       sb.from('parent_settings').select('neutral_avatars').eq('user_id', cloudUserId()).maybeSingle(),
@@ -16545,6 +16550,7 @@ async function syncParent() {
       sb.from('parent_settings').select(DUN_PTS.lbOn === 1 ? 'dungeons_on,dungeon_max,leaderboard_on' : 'dungeons_on,dungeon_max').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.163 (SPEC-090, migration 0045); leaderboard_on (SPEC-089, migration 0046)
       sb.from('parent_settings').select('together,dragons,calm,power_ups,learn,email_reports,email_requests,updated_at').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.148 (SPEC-067, migration 0037)
       sb.from('parent_settings').select('join_worlds,join_open,share_world,open_worlds').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-113 (migration 0053)
+      sb.from('parent_settings').select('friends,friends_show').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-116 (migration 0054)
     ]).then(r => r);
     if (!st.error) {
       const was = !!(parentCfg && parentCfg.neutral_avatars);   // not read this time: the last value known on this device
@@ -16553,6 +16559,7 @@ async function syncParent() {
       if (parentCfg && !sk.error && sk.data) { parentCfg.sky_on = sk.data.sky_on !== false; parentCfg.sky_gems = sk.data.sky_gems !== false; }   // not there yet: On
       if (parentCfg && dg && !dg.error && dg.data) { const loc = portalLocal(), at = Date.parse((po && po.data && po.data.updated_at) || '') || 0; for (const k of ['dungeons_on', 'dungeon_max', 'leaderboard_on']) if (dg.data[k] !== null && dg.data[k] !== undefined && at > (loc[k] || 0)) parentCfg[k] = dg.data[k]; }   // SPEC-090: newer than this device's own change
       if (parentCfg && wj && !wj.error && wj.data) for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) parentCfg[k] = wj.data[k] === 'off' ? 'off' : 'on';   // SPEC-113: not there yet: On
+      if (parentCfg && fr && !fr.error && fr.data) { parentCfg.friends = fr.data.friends === 'off' ? 'off' : 'on'; parentCfg.friends_show = ['off', 'on'].includes(fr.data.friends_show) ? fr.data.friends_show : 'choose'; }   // SPEC-116: not there yet: On, Let my child choose
       if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
       try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
     }
@@ -17781,7 +17788,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.219';
+const VERSION = '0.6.220';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18273,6 +18280,7 @@ const MARKET_SETTINGS = [
   ['mon_climb_on', 'jump', 1, 0, 1], ['mon_climb_fast', 'jump', 0.5, 0.2, 3, true], ['mon_climb_slow', 'jump', 1, 0.2, 5, true], ['mon_detour', 'jump', 6, 0, 12], ['mon_giveup', 'jump', 10, 3, 60], ['dj_tip', 'jump', 1, 0, 1],
   // 0.6.195 (SPEC-103): the Catapult range card (owner only). Not economy numbers: no marker on the economy chart
   ['world_msgs_sec', 'worlds', 90, 10, 2500], ['world_move_ms', 'worlds', 500, 250, 5000], ['world_ws_ms', 'worlds', 330, 200, 3000], ['world_slow_ms', 'worlds', 60000, 1000, 120000], ['world_list_secs', 'worlds', 30, 30, 300], ['world_prompt_min', 'worlds', 15, 1, 240], ['world_msgs_month_k', 'worlds', 1900, 100, 1000000], ['world_lim_free', 'worlds', 4, 2, 32], ['world_lim_guardian', 'worlds', 8, 2, 32], ['world_lim_family', 'worlds', 10, 2, 32], ['world_lim_dreneric', 'worlds', 32, 2, 64], ['world_all_max', 'worlds', 0, 0, 10000], ['world_home_short', 'worlds', 5, 1, 120], ['world_home_long', 'worlds', 1440, 60, 10080], ['world_list_max', 'worlds', 20, 1, 100], ['world_pause', 'worlds', 0, 0, 1],   // SPEC-113 (EPIC-12): shared worlds
+  ['friend_max', 'worlds', 50, 5, 200], ['friend_expire_days', 'worlds', 7, 1, 30], ['friend_asks_day', 'worlds', 20, 1, 100], ['friend_poll_secs', 'worlds', 60, 30, 600],   // SPEC-116 (EPIC-12): friends
   ['cat_on', 'catapult', 1, 0, 1], ['cat_gravity', 'catapult', 9.8, 3, 20, true], ['cat_vmax', 'catapult', 26, 10, 40, true], ['cat_speed_pumpkin', 'catapult', 1.1, 0.5, 1.5, true], ['cat_speed_rock', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_fireball', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_cannonball', 'catapult', 0.85, 0.5, 1.5, true], ['cat_stage_2', 'catapult', 10, 1, 500], ['cat_stage_3', 'catapult', 25, 2, 1000], ['cat_dist_1_lo', 'catapult', 12, 3, 100], ['cat_dist_1_hi', 'catapult', 25, 4, 100], ['cat_dist_2_lo', 'catapult', 20, 3, 100], ['cat_dist_2_hi', 'catapult', 40, 4, 100], ['cat_dist_3_lo', 'catapult', 30, 3, 100], ['cat_dist_3_hi', 'catapult', 60, 4, 100], ['cat_hit_r', 'catapult', 2.5, 1, 6, true], ['cat_hut_pumpkin', 'catapult', 3, 1, 10], ['cat_hut_rock', 'catapult', 2, 1, 10], ['cat_hut_fireball', 'catapult', 1, 1, 10], ['cat_hut_cannonball', 'catapult', 1, 1, 10], ['cat_hut_move_1', 'catapult', 30, 5, 60], ['cat_hut_move_2', 'catapult', 38, 5, 60], ['cat_hut_move_3', 'catapult', 45, 5, 60], ['cat_hut_rebuild', 'catapult', 30, 5, 300], ['cat_tree_burn', 'catapult', 1, 0, 1], ['cat_burn_s', 'catapult', 4, 1, 20, true], ['cat_tip_after', 'catapult', 2, 1, 10], ['cat_res_every', 'catapult', 12, 3, 120], ['cat_quest_lo', 'catapult', 3, 1, 20], ['cat_quest_hi', 'catapult', 6, 1, 20], ['cat_badge_1', 'catapult', 10, 1, 1000], ['cat_badge_2', 'catapult', 25, 1, 1000], ['cat_badge_3', 'catapult', 50, 1, 5000], ['cat_badge_4', 'catapult', 100, 1, 10000], ['cat_per_castle', 'catapult', 1, 1, 2], ['cat_per_great', 'catapult', 2, 1, 3], ['cat_boots_on', 'catapult', 1, 0, 1], ['cat_boots_fade', 'catapult', 1, 0.3, 3, true],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
@@ -19033,6 +19041,7 @@ helpEl.addEventListener('click', async e => {
     '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">Playing with others</div>' +
     '<div id="togetherCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pOthers" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pFriendsCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="heroCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">Gems and spending</div>' +
     '<div id="pGems" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
@@ -19190,7 +19199,7 @@ helpEl.addEventListener('click', async e => {
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds']); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); renderDunCtl(); },
+    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); renderDunCtl(); },
     learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     account: () => { renderSupport(''); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
   };
@@ -19215,8 +19224,10 @@ helpEl.addEventListener('click', async e => {
     // SPEC-113 (EPIC-12, migration 0053): the server keeps these rules; the game only shows and changes them
     join_worlds: ['join_worlds', [['on', 'On'], ['off', 'Off']]], join_open: ['join_open', [['on', 'On'], ['off', 'Off']]],
     share_world: ['share_world', [['on', 'On'], ['off', 'Off']]], open_worlds: ['open_worlds', [['on', 'On'], ['off', 'Off']]],
+    // SPEC-116 (EPIC-12, migration 0054)
+    friends: ['friends', [['on', 'On'], ['off', 'Off']]], friends_show: ['friends_show', [['choose', 'Let my child choose'], ['off', 'Always offline'], ['on', 'Always online']]],
   };
-  const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false, join_worlds: 'on', join_open: 'on', share_world: 'on', open_worlds: 'on' };
+  const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false, join_worlds: 'on', join_open: 'on', share_world: 'on', open_worlds: 'on', friends: 'on', friends_show: 'choose' };
   function renderPSet(el, ids) {
     const C = parentCfg || {}, box = document.getElementById(el);
     if (!box) return;
@@ -19470,14 +19481,14 @@ helpEl.addEventListener('click', async e => {
       if (error) { pRec('fail', 'account'); el.innerHTML = '<div style="font-size:15px;font-weight:700">Change history</div><div style="font-size:13px">Not available right now.</div>'; return; }
       pHist = data || []; pHistShown = PORTAL_NUM.lines;
     }
-    const v = (k, x) => x === null || x === undefined ? 'not set' : x === 'true' ? 'On' : x === 'false' ? 'Off' : k === 'learn' ? 'a new level' : x === 'high' ? 'Stay high' : x === 'on' ? 'On' : x === 'off' ? 'Off' : (k.endsWith('limit') && x === '0') ? 'No limit' : x;
+    const v = (k, x) => x === null || x === undefined ? 'not set' : x === 'true' ? 'On' : x === 'false' ? 'Off' : k === 'learn' ? 'a new level' : x === 'high' ? 'Stay high' : x === 'choose' ? 'Let my child choose' : k === 'friends_show' && x === 'on' ? 'Always online' : k === 'friends_show' && x === 'off' ? 'Always offline' : x === 'on' ? 'On' : x === 'off' ? 'Off' : (k.endsWith('limit') && x === '0') ? 'No limit' : x;
     el.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Change history</div>' + (pHist.length ? pHist.slice(0, pHistShown).map(r =>
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:13px"><span><b>${esc(P_WORDS[r.key] || r.key)}</b>: ${esc(v(r.key, r.old_value))} to ${esc(v(r.key, r.new_value))}<br>${new Date(r.changed_at).toLocaleString()}, ${r.from_where === 'game' ? 'the game' : 'the website'}${r.device ? ', ' + esc(r.device) : ''}</span>` +
       (r.key === 'learn' ? '' : `<button data-pundo="${r.id}" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Undo</button>`) + '</div>').join('') +
       (pHist.length > pHistShown ? `<button data-phmore="1" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Show more</button>` : '') : '<div style="font-size:13px">No changes yet.</div>') +
       `<div style="font-size:12px;opacity:.75;margin-top:4px">Kept ${PORTAL_NUM.days} days.</div>`;
   }
-  const P_WORDS = { join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is', trading_on: 'Trading',
+  const P_WORDS = { friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is', trading_on: 'Trading',
     email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names', neutral_avatars: 'Neutral avatars',
     sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
   function renderPDelete() {
@@ -19497,7 +19508,8 @@ helpEl.addEventListener('click', async e => {
     if (!t) return;
     if (t.id === 'pBack') { showTiles(); return; }
     if (t.dataset.ptile) return openScreen(t.dataset.ptile);
-    if (t.dataset.pset) { const pv = JSON.parse(t.dataset.pv); await portalPush({ [t.dataset.pset]: pv }, pScreen || 'home'); if (/^(join_worlds|join_open|share_world|open_worlds)$/.test(t.dataset.pset)) wtGrownupChanged(t.dataset.pset, pv); return P_RENDER[pScreen || 'home'](); }
+    if (t.dataset.pset) { const pv = JSON.parse(t.dataset.pv); await portalPush({ [t.dataset.pset]: pv }, pScreen || 'home'); if (/^(join_worlds|join_open|share_world|open_worlds)$/.test(t.dataset.pset)) wtGrownupChanged(t.dataset.pset, pv); if (/^friends/.test(t.dataset.pset)) setTimeout(() => frPing(true).catch(() => {}), 1500); return P_RENDER[pScreen || 'home'](); }
+    if (t.dataset.pfr) return pFriendAct(t.dataset.pfr, t.dataset.pfg, t.dataset.pfh);
     if (t.dataset.phpu) { puSet(t.dataset.phpu === '1'); portalPush({ power_ups: t.dataset.phpu === '1' }, 'home'); return renderPHome(); }
     if (t.dataset.preq) {
       const [id, ans] = t.dataset.preq.split(':');
@@ -19519,6 +19531,31 @@ helpEl.addEventListener('click', async e => {
   // ---- Names (0.6.125): this game's user name, the switch for typed names, and a typed name waiting for a yes ----
   // Typed names need the grown-up signed in here (the same account answers in the parent portal).
   const nameBtn = 'min-height:44px;padding:8px 16px;border-radius:999px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;';
+  // SPEC-116: every friend of this grown-up's games, with Remove and Block, and the blocked players with Unblock
+  let pFriends = null, pFriendsMsg = '';
+  async function renderFriendsCtl(load = true) {
+    const el = document.getElementById('pFriendsCtl');
+    if (!el) return;
+    const r = pRowOf('friends_list') || { name: 'Friends', line: '' };
+    const head = `<div style="font-size:15px;font-weight:700">${esc(r.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(r.line)}</div>`;
+    if (!pSigned()) { el.innerHTML = head + '<div style="font-size:13px">Sign in under Account to see your child\'s friends.</div>'; return; }
+    if (load) { el.innerHTML = head + '<div style="font-size:13px">Loading...</div>'; try { const { data, error } = await sb.rpc('friend_parent_list'); pFriends = error ? null : data; } catch (e) { pFriends = null; } }
+    if (!pFriends) { el.innerHTML = head + '<div style="font-size:13px">Not available right now.</div>'; return; }
+    const btn = (a, g, h, label) => `<button data-pfr="${a}" data-pfg="${esc(g)}" data-pfh="${esc(h)}" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${label}</button>`;
+    const day = d => { try { return new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
+    el.innerHTML = head + pFriends.map(G => `<div style="font-size:14px;font-weight:700;margin:6px 0 4px">${esc(G.hero)}</div>` +
+      (G.friends.length ? G.friends.map(f => `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;font-size:13px"><span><b>${esc(f.name)}</b>, added ${esc(day(f.added))}${f.new ? ' <b>(new this week)</b>' : ''}</span><span>${btn('remove', G.game, f.h, 'Remove')} ${btn('block', G.game, f.h, 'Block')}</span></div>`).join('')
+        : '<div style="font-size:13px;margin-bottom:6px">No friends yet.</div>') +
+      (G.blocked.length ? '<div style="font-size:13px;font-weight:700;margin:4px 0">Blocked players</div>' + G.blocked.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;font-size:13px"><span>${esc(b.name)}</span>${btn('unblock', G.game, b.h, 'Unblock')}</div>`).join('') : '')).join('') +
+      (pFriendsMsg ? `<div style="font-size:13px">${esc(pFriendsMsg)}</div>` : '');
+  }
+  async function pFriendAct(a, g, h) {
+    if (a === 'unblock' && !(await grownupCheck('friends'))) return;   // making things less safe asks again
+    const { data, error } = await sb.rpc('friend_parent_set', { p_game: g, p_h: h, p_action: a });
+    pFriendsMsg = error || !data || !data.ok ? 'Not available right now.' : '';
+    if (!pFriendsMsg) { if (a === 'remove') logEvent('friend_removed', 'grownup'); else logEvent('friend_blocked', a === 'unblock' ? 'unblock' : 'grownup'); frPing(true).catch(() => {}); }
+    renderFriendsCtl(true);
+  }
   function renderHeroCtl() {
     const el = document.getElementById('heroCtl');
     if (!el) return;
@@ -22939,7 +22976,7 @@ let logTab = 'log', dunConfirm = '', dunDotOn = false;
 function dunDot(on) {
   dunDotOn = on;
   const d1 = document.getElementById('chatQDot'), d2 = document.getElementById('logQDot');
-  if (d1) d1.style.display = on ? '' : 'none';
+  if (d1) d1.style.display = on || frDotOn ? '' : 'none';   // SPEC-116: a friend request or an invite also lights it
   if (d2) d2.style.display = on ? '' : 'none';
 }
 function dunDayCheck() {
@@ -25118,8 +25155,8 @@ function wtPublic() { return !!(WT.info && (WT.info.dreneric || WT.info.choice =
 const wtVisiting = () => !!wtHome;
 const wtName = () => (WT.info && WT.info.name) || WT_TEXT.yourWorld;
 const wtCanRpc = () => !!(sb && tradeGame && tradeGame.id);
-const wtHooks = { rpc: null };
-const wtFriends = { html: null, click: null };   // SPEC-116 (Friends) fills these in   // browser tests only: answers the database calls of this block
+const wtHooks = { rpc: null };   // browser tests only: answers the database calls of this block
+const wtFriends = { html: null, click: null, add: null };   // SPEC-116 (Friends) fills these in
 async function wtRpc(fn, args) {
   if (wtHooks.rpc) return wtHooks.rpc(fn, args);
   if (!(await tradeJoin())) return { error: { message: 'offline' } };
@@ -25172,7 +25209,7 @@ function wtMineHtml() {
     const ask = asking ? `<div class="qrow" style="flex-wrap:wrap"><div class="qn" style="flex-basis:100%">${esc(fillText(WT_TEXT.sendAsk, { name: p.name }))}</div>` +
       `<button data-wtl="0" aria-pressed="${!WT.long}">${!WT.long ? '&#10003; ' : ''}${WT_TEXT.min5}</button><button data-wtl="1" aria-pressed="${WT.long}">${WT.long ? '&#10003; ' : ''}${WT_TEXT.h24}</button>` +
       `<button data-wtgo="${esc(p.key)}">${WT_TEXT.sendHome}</button><button data-wtno="1">${WT_TEXT.cancel}</button></div>` : '';
-    return `<div class="qrow"><div class="qn"><b>${esc(p.name)}</b></div>${btn}</div>` + ask;
+    return `<div class="qrow"><div class="qn"><b>${esc(p.name)}</b></div>${!p.me && wtFriends.add ? wtFriends.add(p) : ''}${btn}</div>` + ask;
   }).join('');
   const note = !I.can_share ? WT_TEXT.shareOff : !I.can_open ? WT_TEXT.openOff : '';
   return `<div class="qh">${esc(I.name)}</div><div class="qs">${WT_TEXT.whoJoin}</div><div class="wtch">${ch('just_me', WT_TEXT.justMe)}${ch('private', WT_TEXT.privateW)}${ch('open', WT_TEXT.openW)}</div>` +
@@ -25190,6 +25227,10 @@ function wtWorldsHtml(inWizard) {
   if (!togetherOn() || (WT.info && WT.info.can_join === false) || (WT.list && WT.list.off)) return `<div class="qs">${esc(togetherOn() ? WT_TEXT.joinOff : TOGETHER_OFF)}</div>`;
   let h = '';
   if (!inWizard && wtVisiting()) h += `<div class="qrow"><div class="qn">${esc(fillText(WT_TEXT.visiting, { name: wtName() }))}</div><button data-wthome="1">${WT_TEXT.goHome}</button></div>`;
+  if (!inWizard && wtVisiting() && wtFriends.add) {   // SPEC-116: the players here, with Add friend
+    const ps = wtPlayers().filter(p => !p.me);
+    if (ps.length) h += `<div class="qh">${WT_TEXT.playersIn}</div>` + ps.map(p => `<div class="qrow"><div class="qn"><b>${esc(p.name)}</b></div>${wtFriends.add(p)}</div>`).join('');
+  }
   if (!inWizard && wtFriends.html) h += wtFriends.html();
   const L = WT.list, net = !L && WT.listErr;
   const card = w => {
@@ -25274,7 +25315,7 @@ async function wtVisit(code, how) {
   localWorld = false;
   connectWorld();
   WT.info = null; await wtInfo();
-  logEvent(how === 'dreneric' ? 'world_dreneric_join' : how === 'list' ? 'world_list_join' : 'world_joined', how === 'code' ? 'code' : code);
+  logEvent(how === 'dreneric' ? 'world_dreneric_join' : how === 'list' ? 'world_list_join' : 'world_joined', how === 'code' || how === 'friend' || how === 'invite' ? how : code);
   saveGame();
   if (logOpen) { WT.msg = ''; setLogTab('worlds'); }
   return true;
@@ -25407,6 +25448,215 @@ function wtGrownupChanged(k, v) {
   if (v === 'off' && (k === 'share_world' || k === 'open_worlds')) setTimeout(() => { wtInfo().then(() => wtSeat()).catch(() => {}); }, 1500);
 }
 // ---- end of worlds and my world tabs ----
+// ---- Friends (SPEC-116, EPIC-12) ----
+// A child adds a friend only while both are in the same shared world (Add friend on a player in My World, or in the Worlds
+// tab's Players here while visiting); the other child accepts in their Worlds tab. The Friends section sits at the top of the
+// Worlds tab: each friend's game-made name, Online in green with one activity word from FR_DOING, or Offline. Join and Invite
+// as the server allows (friend_view, migration 0054). No chat, no typed text: the only things sent are the request, the
+// answer, this child's Show me as and one activity word (never a place or a world code: the code stays on the server), and
+// invites. The status call (friend_ping) is a database call every friend_poll_secs (60, 30 at the lowest), not a realtime
+// message. A friend is named by a handle from the server, never a game id. Records: friend_request, friend_accepted,
+// friend_declined, friend_removed, friend_blocked, show_offline (game words only).
+var frDotOn = false;
+const FR_TEXT = {
+  friends: 'Friends {n}/{of}', showAs: 'Show me as:', online: 'Online', offline: 'Offline', grownupSet: 'A grown-up chose this.',
+  wants: '{name} wants to be friends', accept: 'Accept', noThanks: 'No thanks', join: 'Join', invite: 'Invite',
+  none: 'No friends yet. Met someone nice in a shared world? Tap Add friend next to their name.',
+  add: 'Add friend', isFriend: 'Friend &#10003;', sent: 'Request sent', cantAdd: "This player can't add friends right now.",
+  full: 'Your friends list is full. Remove a friend to add a new one.', many: 'You asked a lot of friends today. Try again tomorrow!',
+  sentCard: 'Friend request sent! {name} can say yes in their Worlds tab.', nowFriend: '{name} is now your friend.',
+  cantSee: "Can't see your friends right now", removeAsk: 'Remove {name} from your friends?', remove: 'Remove friend', cancel: 'Cancel',
+  invited: 'Invite sent to {name}!', inviteCard: '{name} invites you to {where}!', notNow: 'Not now', ok: 'OK',
+};
+// The activity words: a fixed list (rule 5). The quest word is a key; the words for it are only on the friend's own device.
+const FR_DOING = { own: 'In their own world', world: 'In {where}', dungeon: 'In a dungeon', quest: 'On a quest', questOf: 'On a quest: {q}' };
+const FR_QUESTS = { firstdive: 'First dive', catapult: 'Catapult practice', winter: 'Winter Lights', errand: 'An errand', dive: 'A dive' };
+const FR_SHOW_KEY = 'kidsgame.frShow', FR_KNOWN_KEY = 'kidsgame.frKnown';
+const FR = { data: null, at: 0, err: false, why: {}, sent: new Set(), seenInv: new Set(), busy: false, msg: '', hold: 0,
+  show: (() => { try { return localStorage.getItem(FR_SHOW_KEY) !== 'off'; } catch (e) { return true; } })(),
+  known: (() => { try { return new Set(JSON.parse(localStorage.getItem(FR_KNOWN_KEY)) || []); } catch (e) { return new Set(); } })() };
+const frHooks = { rpc: null };   // browser tests only: answers the database calls of this block
+const frRpc = (fn, args) => frHooks.rpc ? frHooks.rpc(fn, args) : wtRpc(fn, args);
+const frOn = () => togetherOn() && !(FR.data && FR.data.on === false);
+const frInShared = () => !!(worldId && !localWorld);
+// What this child is doing, as one word of FR_DOING (and a quest key): never a place
+function frDoing() {
+  try {
+    if ((typeof DG !== 'undefined' && DG && DG.fd) || (typeof dunGoal !== 'undefined' && dunGoal && dunPendingQ && dunPendingQ.fd)) return ['quest', 'firstdive'];
+    if (dunInside()) return ['dungeon', ''];
+    if (catArrow()) return ['quest', 'catapult'];
+    if (wlArrow()) return ['quest', 'winter'];
+    if (typeof dunGoal !== 'undefined' && dunGoal) return ['quest', 'dive'];
+    if (missions && missions.taken && missions.taken.length) return ['quest', 'errand'];
+  } catch (e) {}
+  if (frInShared() && (wtVisiting() || (WT.info && WT.info.choice !== 'just_me'))) return ['world', ''];
+  return ['own', ''];
+}
+function frDoingWords(f) {
+  if (f.doing === 'world' && f.where) return fillText(FR_DOING.world, { where: f.where });
+  if (f.doing === 'quest') return FR_QUESTS[f.quest] ? fillText(FR_DOING.questOf, { q: FR_QUESTS[f.quest] }) : FR_DOING.quest;
+  return FR_DOING[f.doing] || FR_DOING.own;
+}
+const frPollMs = () => Math.max(30, +(FR.data && FR.data.poll) || 60) * 1000;
+// One status call: this child's status, then friends, requests, invites
+async function frPing(force) {
+  if (!wtCanRpc() && !frHooks.rpc) return null;
+  if (!togetherOn()) { FR.data = null; frDot(); return null; }
+  if (!force && Date.now() - FR.at < frPollMs()) return FR.data;
+  FR.at = Date.now();
+  const [doing, quest] = frDoing();
+  const { data, error } = await frRpc('friend_ping', { p_code: frInShared() ? worldId : null, p_doing: doing, p_quest: quest, p_show: FR.show });
+  if (error || !data) { FR.err = true; return FR.data; }
+  FR.err = false; FR.data = data;
+  // a friend who said yes since the last call: a note in the Activity log
+  if (data.on && Array.isArray(data.friends)) {
+    const hs = data.friends.map(f => f.h);
+    if (FR.known.size || localStorage.getItem(FR_KNOWN_KEY)) for (const f of data.friends) if (!FR.known.has(f.h)) { addNote(fillText(FR_TEXT.nowFriend, { name: f.name })); logEvent('friend_accepted', 'theirs'); }
+    FR.known = new Set(hs); try { localStorage.setItem(FR_KNOWN_KEY, JSON.stringify(hs)); } catch (e) {}
+  }
+  frDot();
+  if (logOpen && logTab === 'worlds') wtDraw();
+  if (logOpen && logTab === 'mine') wtDraw();
+  frInvites();
+  return data;
+}
+function frDot() {
+  const D = FR.data, on = !!(D && D.on && ((D.asks && D.asks.length) || (D.invites && D.invites.length)));
+  frDotOn = on;
+  const w = document.getElementById('logWDot'); if (w) w.style.display = on ? '' : 'none';
+  const c = document.getElementById('chatQDot'); if (c) c.style.display = on || dunDotOn ? '' : 'none';
+}
+// An invite from a friend: one card, once (SPEC-113 part C1)
+async function frInvites() {
+  const D = FR.data; if (!D || !D.on || !D.invites) return;
+  for (const i of D.invites) {
+    const k = i.h + '|' + i.where;
+    if (FR.seenInv.has(k) || anyPanelOpen() || document.getElementById('wtCard')) continue;
+    FR.seenInv.add(k);
+    const a = await wtCard(fillText(FR_TEXT.inviteCard, { name: i.name, where: i.where }), [FR_TEXT.join, FR_TEXT.notNow]);
+    if (a === 0) await frJoin(i.h, 'invite');
+    return;
+  }
+}
+setInterval(() => { frPing(false).catch(e => logError(e, 'friends')); }, 5000);
+// Add friend on a player in the same world: what it shows for that player
+function frAddHtml(p) {
+  if (!frOn() || !frInShared() || !FR.data || !FR.data.on) return '';
+  const D = FR.data;
+  if ((D.here || []).includes(p.key)) return `<span class="qs">${FR_TEXT.isFriend}</span>`;
+  if (FR.sent.has(p.key) || (D.sent || []).includes(p.key)) return `<span class="qs">${FR_TEXT.sent}</span>`;
+  if (FR.why[p.key] === 'off') return `<span class="qs">${esc(FR_TEXT.cantAdd)}</span>`;
+  if ((D.friends || []).length >= (+D.max || 50)) return `<button data-fra="${esc(p.key)}" disabled title="${esc(FR_TEXT.full)}">${FR_TEXT.add}</button><span class="qs">${esc(FR_TEXT.full)}</span>`;
+  return `<button data-fra="${esc(p.key)}">${FR_TEXT.add}</button>`;
+}
+// The Friends section at the top of the Worlds tab
+function frHtml() {
+  if (!togetherOn()) return '';
+  const D = FR.data;
+  if (D && D.on === false) return '';
+  if (!D) return FR.err ? `<div class="qh">${esc(fillText(FR_TEXT.friends, { n: 0, of: 50 }))}</div><div class="qs">${esc(FR_TEXT.cantSee)}</div>` : '';
+  const fs = D.friends || [], rule = D.rule || 'choose', showOn = rule === 'choose' ? FR.show : rule === 'on';
+  const sb2 = (on, label) => `<button data-frs="${on ? 1 : 0}" aria-pressed="${showOn === on}"${rule !== 'choose' ? ' disabled' : ''}>${showOn === on ? '&#10003; ' : ''}${label}</button>`;
+  let h = `<div class="qh">${esc(fillText(FR_TEXT.friends, { n: fs.length, of: +D.max || 50 }))}</div>` +
+    `<div class="qrow"><div class="qn">${FR_TEXT.showAs}</div>${sb2(true, FR_TEXT.online)}${sb2(false, FR_TEXT.offline)}</div>` +
+    (rule !== 'choose' ? `<div class="qs">${FR_TEXT.grownupSet}</div>` : '');
+  if (FR.err) h += `<div class="qs">${esc(FR_TEXT.cantSee)}</div>`;
+  for (const a of D.asks || []) h += `<div class="qrow qgold"><div class="qn"><b>${esc(fillText(FR_TEXT.wants, { name: a.name }))}</b></div><button data-fry="${esc(a.h)}">${FR_TEXT.accept}</button><button data-frn="${esc(a.h)}">${FR_TEXT.noThanks}</button></div>`;
+  const mineShared = !!(WT.info && WT.info.owner && WT.info.choice !== 'just_me' && !wtVisiting() && frInShared());
+  for (const f of fs) {
+    const st = f.online ? `<span style="color:#2e7d32;font-weight:700">${FR_TEXT.online}</span> · ${esc(frDoingWords(f))}` : `<span style="color:#7a6a5a">${FR_TEXT.offline}</span>`;
+    const btns = (f.online && f.join ? `<button data-frj="${esc(f.h)}">${FR_TEXT.join}</button>` : '') + (f.online && mineShared ? `<button data-fri="${esc(f.h)}">${FR_TEXT.invite}</button>` : '');
+    h += `<div class="qrow" data-frh="${esc(f.h)}"><div class="qn"><b>${esc(f.name)}</b><div class="qs">${st}</div></div>${btns}</div>`;
+  }
+  if (!fs.length && !(D.asks || []).length) h += `<div class="qs">${esc(FR_TEXT.none)}</div>`;
+  if (FR.msg) h += `<div class="qs">${esc(FR.msg)}</div>`;
+  return h;
+}
+async function frAsk(key) {
+  const p = wtPlayers().find(x => x.key === key); if (!p || FR.busy) return;
+  FR.busy = true;
+  try {
+    const { data, error } = await frRpc('friend_ask', { p_code: worldId, p_visit: key });
+    if (error || !data) { WT.msg = FR_TEXT.cantSee; return; }
+    if (!data.ok) {
+      logEvent('friend_request', data.why || 'no');
+      if (data.why === 'off' || data.why === 'self_off') FR.why[key] = 'off';
+      else if (data.why === 'already') { FR.data.here = [...(FR.data.here || []), key]; }
+      else WT.msg = data.why === 'full' ? FR_TEXT.full : data.why === 'many' ? FR_TEXT.many : FR_TEXT.cantSee;
+      return;
+    }
+    if (data.friends) { logEvent('friend_accepted', 'both'); addNote(fillText(FR_TEXT.nowFriend, { name: p.name })); FR.data.here = [...(FR.data.here || []), key]; frPing(true); }
+    else { logEvent('friend_request', 'sent'); FR.sent.add(key); wtDraw(); await wtCard(fillText(FR_TEXT.sentCard, { name: p.name }), [FR_TEXT.ok]); }
+  } finally { FR.busy = false; wtDraw(); }
+}
+async function frAnswer(h, yes) {
+  if (FR.busy) return; FR.busy = true;
+  try {
+    const a = ((FR.data && FR.data.asks) || []).find(x => x.h === h);
+    const { data, error } = await frRpc('friend_answer', { p_h: h, p_yes: yes });
+    if (error || !data) { FR.msg = FR_TEXT.cantSee; return; }
+    FR.msg = data.ok ? '' : data.why === 'full' ? FR_TEXT.full : '';
+    if (data.ok && yes) { logEvent('friend_accepted', 'yes'); if (a) { addNote(fillText(FR_TEXT.nowFriend, { name: a.name })); FR.known.add(h); } }
+    else if (data.ok) logEvent('friend_declined', '');
+    FR.data.asks = (FR.data.asks || []).filter(x => x.h !== h);
+    await frPing(true);
+  } finally { FR.busy = false; frDot(); wtDraw(); }
+}
+async function frRemove(h) {
+  const f = ((FR.data && FR.data.friends) || []).find(x => x.h === h); if (!f) return;
+  const i = await wtCard(fillText(FR_TEXT.removeAsk, { name: f.name }), [FR_TEXT.remove, FR_TEXT.cancel]);
+  if (i !== 0) return;
+  const { data, error } = await frRpc('friend_remove', { p_h: h });
+  if (!error && data && data.ok) { logEvent('friend_removed', 'child'); FR.data.friends = FR.data.friends.filter(x => x.h !== h); FR.known.delete(h); }
+  wtDraw();
+}
+async function frInvite(h) {
+  const f = ((FR.data && FR.data.friends) || []).find(x => x.h === h); if (!f || !frInShared()) return;
+  const { data, error } = await frRpc('friend_invite', { p_code: worldId, p_h: h });
+  FR.msg = !error && data && data.ok ? fillText(FR_TEXT.invited, { name: f.name }) : FR_TEXT.cantSee;
+  wtDraw();
+}
+async function frJoin(h, how) {
+  if (WT.busy) return; WT.busy = true; WT.msg = WT_TEXT.joining; wtDraw();
+  try {
+    const { data, error } = await frRpc('friend_join', { p_h: h, p_visit: pid });
+    if (error || !data) { WT.msg = WT_TEXT.cantSee; return; }
+    if (!data.ok) { WT.msg = wtWhy(data); if (data.why === 'full') logEvent('world_full', how); return; }
+    WT.msg = '';
+    await wtVisit(data.code, data.dreneric ? 'dreneric' : how);
+    frPing(true);
+  } finally { WT.busy = false; wtDraw(); }
+}
+function frShow(on) {
+  if (!FR.data || (FR.data.rule && FR.data.rule !== 'choose')) return;
+  FR.show = on; try { localStorage.setItem(FR_SHOW_KEY, on ? 'on' : 'off'); } catch (e) {}
+  logEvent('show_offline', on ? 'on' : 'off');
+  wtDraw(); frPing(true);
+}
+function frClick(b) {
+  if (b.dataset.fra) return frAsk(b.dataset.fra);
+  if (b.dataset.fry) return frAnswer(b.dataset.fry, true);
+  if (b.dataset.frn) return frAnswer(b.dataset.frn, false);
+  if (b.dataset.frj) return frJoin(b.dataset.frj, 'friend');
+  if (b.dataset.fri) return frInvite(b.dataset.fri);
+  if (b.dataset.frs) return frShow(b.dataset.frs === '1');
+}
+wtFriends.html = frHtml; wtFriends.click = frClick; wtFriends.add = frAddHtml;
+// Hold on a friend: Remove friend (SPEC-116 part E)
+{
+  const pane = document.getElementById('worldsPane');
+  let t = null;
+  const stop = () => { clearTimeout(t); t = null; };
+  pane.addEventListener('pointerdown', e => {
+    const row = e.target.closest('[data-frh]'); if (!row || e.target.closest('button')) return;
+    stop(); t = setTimeout(() => { t = null; frRemove(row.dataset.frh).catch(er => logError(er, 'friends')); }, 650);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'scroll']) pane.addEventListener(ev, stop);
+  pane.addEventListener('contextmenu', e => { if (e.target.closest('[data-frh]')) e.preventDefault(); });
+}
+// The Worlds tab asks at once when it opens
+document.getElementById('logTabWorlds').addEventListener('click', () => { frPing(true).catch(() => {}); });
+// ---- end of friends ----
 
 // ---- Heroes and names (0.6.125, Nick's request 30 Nov 2026) ----
 // Make your hero: people (human, elf, dwarf), class (wizard, warrior, rogue: the picture and outfit only, no gameplay change
@@ -26871,6 +27121,7 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  friends: { hooks: frHooks, state: () => FR, ping: f => frPing(f), add: p => frAddHtml(p) },   // SPEC-116
   worlds: { hooks: wtHooks, state: () => WT, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },
   // Look speed and Tap to go (0.6.185)
   turnSpeed: { get speed() { return { ...lookSpeed }; }, set: (k, n) => setLookSpeed(k, n), turn: (kind, n) => dragTurn(kind, n), kinds: () => lookKinds(), NORMAL: LOOK_NORMAL, STEPS: LOOK_STEPS.length },

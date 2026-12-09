@@ -7232,6 +7232,43 @@ for (const [nm, dev] of [['laptop', { viewport: { width: 1266, height: 584 }, de
       assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
     }, { device: dev, saves: [], choice: 'new', init: () => { try { localStorage.setItem('kidsgame.together', 'off'); } catch (e) {} } }));
 
+// ---- Friends (SPEC-116, EPIC-12) ----
+test('SPEC-116: Friends at the top of the Worlds tab: a request with Accept, online in green with what they do, Join only where allowed', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(async () => {
+      const F = window.gameTest.friends, W = window.gameTest.worlds, out = {}, calls = [];
+      const ping = { on: true, rule: 'choose', poll: 60, max: 50, here: [], sent: [], invites: [],
+        asks: [{ h: 'aaaaaaaaaaaa', name: 'Brightmoss 2' }],
+        friends: [{ h: 'bbbbbbbbbbbb', name: 'Sir Bram 2', online: true, doing: 'world', quest: '', where: 'WorldGame-117', join: true },
+          { h: 'cccccccccccc', name: 'Pell 9', online: true, doing: 'quest', quest: 'firstdive', where: '', join: false },
+          { h: 'dddddddddddd', name: 'Oakley 5', online: false }] };
+      F.hooks.rpc = async (fn, a) => { calls.push([fn, Object.keys(a || {}).sort().join(',')]); return fn === 'friend_ping' ? { data: ping } : { data: { ok: true } }; };
+      W.hooks.rpc = async fn => fn === 'world_list' ? { data: { off: false, open_ok: true, worlds: [] } } : { data: { ok: true } };
+      await F.ping(true); await W.list(true);
+      W.tab('worlds'); W.draw();
+      const h = W.html();
+      out.head = h.includes('Friends 3/50');
+      out.ask = h.includes('Brightmoss 2 wants to be friends') && !!document.querySelector('#worldsPane [data-fry="aaaaaaaaaaaa"]');
+      out.online = h.includes('In WorldGame-117') && h.includes('On a quest: First dive');
+      out.offline = /Oakley 5<\/b><div class="qs"><span[^>]*>Offline/.test(h);
+      out.join = !!document.querySelector('#worldsPane [data-frj="bbbbbbbbbbbb"]') && !document.querySelector('#worldsPane [data-frj="cccccccccccc"]');
+      out.noInvite = !document.querySelector('#worldsPane [data-fri]');   // this child's own world is not shared
+      out.dot = getComputedStyle(document.getElementById('logWDot')).display !== 'none';
+      out.showAs = !!document.querySelector('#worldsPane [data-frs="0"]') && !document.querySelector('#worldsPane [data-frs="0"]').disabled;
+      ping.rule = 'off'; await F.ping(true); W.draw();
+      out.greyed = document.querySelector('#worldsPane [data-frs="0"]').disabled && W.html().includes('A grown-up chose this.');
+      out.noTyping = !document.querySelector('#worldsPane input:not(#wtCode), #worldsPane textarea');
+      out.args = [...new Set(calls.map(c => c.join(':')))].sort();
+      return out;
+    });
+    if (process.env.SHOT) await page.screenshot({ path: '/tmp/view/friends-' + (process.env.SHOT_DEV || 'pc') + '.png' });
+    await page.evaluate(() => { window.gameTest.friends.hooks.rpc = null; window.gameTest.worlds.hooks.rpc = null; });
+    assert.deepEqual(r.args, ['friend_ping:p_code,p_doing,p_quest,p_show']);
+    delete r.args;
+    assert.deepEqual(r, { head: true, ask: true, online: true, offline: true, join: true, noInvite: true, dot: true, showAs: true, greyed: true, noTyping: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: process.env.SHOT_DEV === 'phone' ? PHONE_TALL : process.env.SHOT_DEV === 'wide' ? PHONE_WIDE : PC, saves: [readyGame()] }));
 // ---- Worlds and My World tabs (SPEC-113, EPIC-12) ----
 test('SPEC-113: the Worlds tab lists the Dreneric worlds first, then Open worlds, never a code; a full world cannot be joined', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {

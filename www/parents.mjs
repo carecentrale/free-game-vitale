@@ -1811,6 +1811,11 @@ const MARKET = [
   ['world_home_long', 'worlds', 1440, 60, 10080, false, 'Send home: the long time (minutes)'],
   ['world_list_max', 'worlds', 20, 1, 100, false, 'Open worlds shown in the list at most'],
   ['world_pause', 'worlds', 0, 0, 1, false, 'Pause: no new joins to any shared world (1) or open (0)'],
+  // SPEC-116 (EPIC-12): friends
+  ['friend_max', 'worlds', 50, 5, 200, false, 'Friends: the most friends a child can have'],
+  ['friend_expire_days', 'worlds', 7, 1, 30, false, 'Friends: days a friend request waits before it ends'],
+  ['friend_asks_day', 'worlds', 20, 1, 100, false, 'Friends: the most friend requests a child can send a day'],
+  ['friend_poll_secs', 'worlds', 60, 30, 600, false, "Friends: seconds between online status checks (30 at the lowest; a friend counts as offline after twice this)"],
   // 0.6.195 (SPEC-103): the Catapult range card (owner only)
   ['cat_on', 'catapult', 1, 0, 1, false, 'Catapult ranges on (1) or off (0): the ranges at every castle, the practice and Fire Boots'],
   ['cat_gravity', 'catapult', 9.8, 3, 20, true, 'Gravity (m/s²): how fast throws fall. Earth is 9.8'],
@@ -1995,7 +2000,10 @@ let worldsAdmin = null;
 async function loadWorldsAdmin() {
   const { data, error } = await sb.rpc('world_admin_list');
   if (error) { $('worldsMsg').textContent = /world_admin_list/.test(error.message) ? 'Not set up in the database yet (migration 0053).' : 'Not available: ' + error.message; return; }
-  worldsAdmin = data; renderWorldsAdmin();
+  worldsAdmin = data;
+  const fc = await sb.rpc('friend_admin_counts');   // SPEC-116 (migration 0054)
+  worldsAdmin.friends = fc.error ? null : fc.data;
+  renderWorldsAdmin();
 }
 function renderWorldsAdmin(note = '') {
   const A = worldsAdmin; if (!A) return;
@@ -2004,6 +2012,11 @@ function renderWorldsAdmin(note = '') {
     `<span>Live messages this month (estimate): <b>${(+mo.est || 0).toLocaleString()}</b> of ${(+mo.cap || 0).toLocaleString()} (${pct}%)</span>` +
     `<span>Messages a second allowed now: <b>${mo.budget != null ? +mo.budget : '-'}</b></span>` +
     `<span>Worlds shared (30 days): <b>${+A.shared_30 || 0}</b></span><span>Sent home (30 days): <b>${+A.sent_30 || 0}</b></span></div>`;
+  const F = A.friends, fc = (F && F.counts) || {};   // SPEC-116: friends, counts for 30 days
+  h += F ? `<div class="row" style="gap:16px;flex-wrap:wrap;margin:6px 0"><span>Friends (30 days): requests <b>${+fc.request || 0}</b>, accepted <b>${+fc.accept || 0}</b>, ` +
+    `No thanks <b>${+fc.decline || 0}</b>, removed <b>${+fc.remove || 0}</b>, blocked <b>${+fc.block || 0}</b>, invites <b>${+fc.invite || 0}</b></span>` +
+    `<span>Friend pairs: <b>${+F.pairs || 0}</b></span><span>Showing online now: <b>${+F.online || 0}</b></span></div>`
+    : '<div class="muted">Friends: not set up in the database yet (migration 0054).</div>';
   h += (A.worlds || []).map(w => `<div class="card" style="margin:6px 0"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">` +
     `<span><b>${esc(w.name)}</b> <span class="muted">${esc(w.code)}${w.dreneric ? ', Dreneric' : ''}${w.paused ? ', paused' : ''}${w.unlisted ? ', off the list (' + esc(w.unlisted) + ')' : ''}</span></span>` +
     `<span>${+w.count || 0} of ${+w.limit || 0}</span></div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">` +
@@ -2047,6 +2060,26 @@ document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-wpset]'); if (!b) return;
   const { error } = await sb.rpc('world_parent_set', { p_game: b.dataset.wpg, p_choice: b.dataset.wpset });
   await loadWorldsNow(error ? 'Not done: ' + error.message : 'Done. Heroes inside go home at their next check (within a minute).');
+});
+// SPEC-116: each game's friends (game-made names, date added, new this week) with Remove and Block; blocked players with Unblock
+async function loadFriendsNow(note = '') {
+  const box = $('friendsNow'); if (!box) return;
+  const { data, error } = await sb.rpc('friend_parent_list');
+  if (error) { box.textContent = /friend_parent_list/.test(error.message) ? 'Coming soon.' : 'Not available right now.'; return; }
+  box.classList.remove('muted');
+  const day = d => new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const btn = (a, g, h, label) => `<button class="secondary" data-frpa="${a}" data-frpg="${esc(g)}" data-frph="${esc(h)}">${label}</button>`;
+  box.innerHTML = ((data || []).map(G => `<div style="margin:6px 0"><b>${esc(G.hero || 'Hero')}</b>` +
+    (G.friends.length ? G.friends.map(f => `<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin:4px 0"><span>${esc(f.name)}, added ${esc(day(f.added))}${f.new ? ' <b>(new this week)</b>' : ''}</span><span class="row" style="gap:6px">${btn('remove', G.game, f.h, 'Remove')}${btn('block', G.game, f.h, 'Block')}</span></div>`).join('')
+      : '<div class="muted">No friends yet.</div>') +
+    (G.blocked.length ? '<div style="margin-top:4px"><b>Blocked players</b></div>' + G.blocked.map(b => `<div class="row" style="justify-content:space-between;gap:6px;margin:4px 0"><span>${esc(b.name)}</span>${btn('unblock', G.game, b.h, 'Unblock')}</div>`).join('') : '') + '</div>').join('') ||
+    '<span class="muted">No games linked to your account yet.</span>') + (note ? `<div class="muted">${esc(note)}</div>` : '');
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-frpa]'); if (!b) return;
+  if (b.dataset.frpa === 'unblock' && !(await portalSafe({ safe: ['block', 'unblock'] }, 'block', 'unblock'))) return;   // less safe: asked again
+  const { data, error } = await sb.rpc('friend_parent_set', { p_game: b.dataset.frpg, p_h: b.dataset.frph, p_action: b.dataset.frpa });
+  await loadFriendsNow(error || !data || !data.ok ? 'Not done: ' + (error ? error.message : 'not found') : 'Done. Your child sees the change within a minute.');
 });
 async function loadFamilyTrades() {
   const box = $('familyTrades');
@@ -2253,6 +2286,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /neutral_avatars/.test(error.message || '')) { late = true; delete row.neutral_avatars; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
   let skyLate = false;   // 0.6.140: until migration 0033 is applied the database has no sky_on or sky_gems; the rest is still saved
   if (error && /sky_on|sky_gems/.test(error.message || '')) { skyLate = true; delete row.sky_on; delete row.sky_gems; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
+  if (error && /friends_show|friends/.test(error.message || '')) { skyLate = true; delete row.friends; delete row.friends_show; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-116: until migration 0054 is applied
   if (error && /join_worlds|join_open|share_world|open_worlds/.test(error.message || '')) { skyLate = true; for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) delete row[k]; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-113: until migration 0053 is applied
   if (error && /dungeons_on|dungeon_max|leaderboard_on/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; delete row.leaderboard_on; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
   if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
@@ -2283,7 +2317,7 @@ $('activityBody').addEventListener('click', async e => {
 // A change here is written to parent_settings with where it came from; the database lists it in parent_changes (Undo).
 let PORTAL = null, portalPart = 'home', portalIsOwner = false, histShown = 0, histRows = [];
 const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, badges: [1, 5, 25, 100, 500], oldDays: 7 };   // the owner's portal_lines and portal_days (market_settings), read at start; SPEC-098: buy_live, the quiz badge steps, glance_old_days
-const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'on', share_world: 'on', open_worlds: 'on' };   // the game's own starting values, until a grown-up chooses here
+const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'on', share_world: 'on', open_worlds: 'on', friends: 'on', friends_show: 'choose' };   // the game's own starting values, until a grown-up chooses here
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
 // web, and the kind of device. Nothing about the child or the account.
@@ -2309,6 +2343,10 @@ const WEB_CTL = {
   share_world: S => psSel('share_world', [['on', 'On'], ['off', 'Off']], S.share_world ?? PORTAL_DEFAULTS.share_world, "Share my child's world", true),
   worlds_now: () => { setTimeout(() => loadWorldsNow().catch(() => { const b = $('worldsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="worldsNow" class="muted">Loading...</div>'; },
   open_worlds: S => psSel('open_worlds', [['on', 'On'], ['off', 'Off']], S.open_worlds ?? PORTAL_DEFAULTS.open_worlds, 'Let my child make an Open world', true),
+  // SPEC-116 (EPIC-12, migration 0054): Friends, and every friend with Remove and Block
+  friends: S => psSel('friends', [['on', 'On'], ['off', 'Off']], S.friends ?? PORTAL_DEFAULTS.friends, 'Friends', true),
+  friends_show: S => psSel('friends_show', [['choose', 'Let my child choose'], ['off', 'Always offline'], ['on', 'Always online']], S.friends_show ?? PORTAL_DEFAULTS.friends_show, 'Show as online or offline', true),
+  friends_list: () => { setTimeout(() => loadFriendsNow().catch(() => { const b = $('friendsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="friendsNow" class="muted">Loading...</div>'; },
   trading: S => psSel('trading_on', onOff, S.trading_on, 'Trading', true),
   big_trade: S => psSel('big_trade_on', onOff, S.big_trade_on, 'Ask me for big trades', true),
   big_trade_amount: S => psSel('big_trade_amount', [50, 100, 200, 500, 1000].map(n => [n, n + ' gems or more']), S.big_trade_amount, 'A big trade is', true),
@@ -2599,8 +2637,8 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
-const histVal = (k, v) => v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+const histVal = (k, v) => v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);
   if (error) throw error;

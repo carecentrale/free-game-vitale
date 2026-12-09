@@ -19,8 +19,9 @@ export const WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem l
   // Every key the database's signin_less_safe can send has a name here (scripts/tests/signin-security.test.mjs checks it).
   dungeons_on: 'Dungeons', dungeon_max: 'How intense dungeons can be', leaderboard_on: 'Leaderboards',
   // SPEC-113 (migration 0053): the shared-world switches
-  join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world' };
-const value = (k, v) => v === 'true' ? 'On' : v === 'false' ? 'Off' : v === 'on' ? 'On' : v === 'high' ? 'Stay high' : (k.endsWith('limit') && v === '0') ? 'No limit' : k.endsWith('limit') || k === 'big_trade_amount' ? v + ' gems' : /^[a-z]+$/.test(v) ? v[0].toUpperCase() + v.slice(1) : v;
+  join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world',
+  friends: 'Friends', friends_show: 'Show as online or offline' };
+const value = (k, v) => k === 'friends_show' ? ({ choose: 'Let my child choose', on: 'Always online', off: 'Always offline' })[v] || v : v === 'true' ? 'On' : v === 'false' ? 'Off' : v === 'on' ? 'On' : v === 'high' ? 'Stay high' : (k.endsWith('limit') && v === '0') ? 'No limit' : k.endsWith('limit') || k === 'big_trade_amount' ? v + ' gems' : /^[a-z]+$/.test(v) ? v[0].toUpperCase() + v.slice(1) : v;
 
 // A 6-digit code: rand(n) gives n random bytes
 export function makeCode(rand) { const b = rand(4); return String(((b[0] << 24) >>> 0) + (b[1] << 16) + (b[2] << 8) + b[3]).slice(-6).padStart(6, '0'); }

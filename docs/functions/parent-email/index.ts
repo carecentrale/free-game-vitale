@@ -128,7 +128,20 @@ async function run() {
         opened = (ws || []).map(w => ({ hero: String((gs.find(g => g.id === w.owner_game) || {}).name || '').slice(0, 40), num: w.num, at: w.opened_at }));
       }
     } catch (_e) { /* not set up yet (migration 0053) */ }
-    if (await send(s.user_id, 'report', key, reportParts(save, count || 0, s.email_reports, Date.now(), opened), s, address, s.email_reports)) sent++;
+    // SPEC-116: new friends of this grown-up's games in the last month (game-made names only); reportParts keeps the report's days
+    let friends: { hero: string; friend: string; at: string }[] = [];
+    try {
+      const { data: gs } = await db.from('trade_games').select('id,name').eq('parent', s.user_id);
+      if (gs && gs.length) {
+        const ids = gs.map(g => g.id), since = new Date(Date.now() - 32 * 86400e3).toISOString();
+        const { data: fs } = await db.from('friends').select('a,b,made_at').or(`a.in.(${ids.join(',')}),b.in.(${ids.join(',')})`).gte('made_at', since).limit(200);
+        const others = [...new Set((fs || []).map(f => ids.includes(f.a) ? f.b : f.a))];
+        const { data: os } = others.length ? await db.from('trade_games').select('id,name').in('id', others) : { data: [] };
+        const nameOf = (id: string) => String(((os || []).find(o => o.id === id) || (gs.find(g => g.id === id)) || {}).name || '').slice(0, 40);
+        for (const f of fs || []) for (const mine of [f.a, f.b]) if (ids.includes(mine)) friends.push({ hero: nameOf(mine), friend: nameOf(mine === f.a ? f.b : f.a), at: f.made_at });
+      }
+    } catch (_e) { /* not set up yet (migration 0054) */ }
+    if (await send(s.user_id, 'report', key, reportParts(save, count || 0, s.email_reports, Date.now(), opened, friends), s, address, s.email_reports)) sent++;
   }
   return json({ ok: true, sent });
 }

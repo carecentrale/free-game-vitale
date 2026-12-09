@@ -1,1 +1,3 @@
-Updates now reach Android players faster, a few at a time to keep everything working.
+Add friends! See when they're online and what they're up to, and join or invite them with one tap. No chat, just play.
+Tap Add friend next to a player in the same world. When they tap Accept in their Worlds tab, you are friends.
+Your friends come first in the Worlds tab. Tap Offline next to Show me as to play without friends seeing you.
