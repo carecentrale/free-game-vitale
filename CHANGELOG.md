@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.213: The parents page is for sign-ups; the second step is the last sign-up step
+- **Why**: Nick, 9 Dec 2026: "this lander should be for sign ups of parents. Remove the option to signin have this only when clicking sign in. it's making it confusing" and "Having the authenticator should be the end of the signup flow. We need to make it similar to sign up"; then "Can you take care of all this. fix it" (taken as Build both now).
+- **Parents page** (`www/admin.html`, `www/parents.mjs`): the card shows only Make a free parent account. The top bar's Sign in (and an address ending in #signin) opens the sign-in part: Continue with Google, or the email and its 6-digit code, with "New here? Make a free parent account" to go back.
+- **Sign-up order**: Keep your account safe (step 3, the second step) now comes after Your child's spending (step 6), just before You're all set (7): 1, (2 Plan), (4 Pay), 5, 6, 3, 7. The step numbers kept on the server are unchanged; the database does not need the second step for steps 4 to 6.
+- **Built differently**: SPEC-084 had one card for sign-in and sign-up, and SPEC-100 had the second step as step 3. A grown-up who was at step 3 before this release goes to You're all set after it (steps 5 and 6 can be done later in the portal).
+- **Records**: none new (a new tap name `to_signup` in `parent_landing`).
+- **Tests**: `signin-security`, `signup-steps`, `connect-children` (in Chrome: the step bar's new numbers). **Checked**: syntax, the fast tests, the sign-up browser tests, the page in a test browser at 1366 wide (sign-up card, then Sign in). **Not checked**: Nick has not made an account with the new order.
+
 ## 0.6.212: Sign-in emails hold the 6-digit code
 - **Why**: Nick, 9 Dec 2026: "You never get a 6 digit code you get this" (a picture of the sign-in service's email, with only a Sign in link); then "Can you take care of all this. fix it".
 - **Cause**: the page asked for a 6-digit code, but the sign-in service's own email template (Supabase's default, sent by its built-in sender with a low hourly limit) held only a link. Templates can only be changed in the Supabase dashboard.

@@ -23,7 +23,11 @@ test('done when 1: no part opens after step 1 alone; an emailed code is never st
   assert.match(sql, /if public\.step1_by_email\(\) then return 'same_inbox'; end if;/);
   assert.match(fn, /if \(amr\.some\(\(m: string\) => \['otp', 'magiclink', 'email\/signup', 'email_change'\]\.includes\(m\)\)\) return json\(\{ error: 'same_inbox' \}, 403\);/);
   // the sign-in card: optional account, Google or an emailed code (Nick, 2 Dec 2026: "a login/signup for parents, voluntarily")
-  assert.match(admin, /<h2>Sign in, or make a free parent account<\/h2>/);
+  // 0.6.213 (Nick, 9 Dec 2026): the card offers the sign-up; Sign in (top bar) opens the sign-in part
+  assert.match(admin, /<div id="signupPart">\n      <h2>Make a free parent account<\/h2>/);
+  assert.match(admin, /<div id="signinPart" class="hide">\n      <h2>Sign in<\/h2>/);
+  assert.match(admin, /document\.querySelectorAll\('a\[href="#signin"\]'\)\.forEach\(a => a\.addEventListener\('click', e => \{ e\.preventDefault\(\); landingPart\(true\);/);
+  assert.ok(!admin.includes('Already have an account?'), 'no sign-in on the sign-up card');
   assert.match(admin, /An account is optional\. Your child can play without one/);
   assert.match(admin, /<button id="googleIn"[^>]*>Continue with Google<\/button>/);
 });

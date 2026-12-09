@@ -71,20 +71,27 @@
          make a free parent account. Until SPEC-100's sign-up steps, Make a free parent account opens today's sign-up
          (the emailed code makes the account). -->
     <div class="lback"><h2>You are signed in</h2><p><a class="btn lgo" href="/parents">Back to your parent portal</a></p></div>
-    <h2>Sign in, or make a free parent account</h2>
-    <p><button id="makeAccount" data-ltap="make_account">Make a free parent account</button></p>
-    <div id="newHere" class="muted hide">No password: we email you a 6-digit code, and the code makes your account. Only grown-ups make accounts. We never ask anything about your child.</div>
-    <div class="muted lalready">Already have an account?</div>
-    <div class="row"><button id="googleIn" class="secondary gbtn">Continue with Google</button></div>
-    <div class="row lemail">
-      <input id="email" type="email" placeholder="Your email" autocomplete="email" aria-label="Your email">
-      <button id="sendCode" class="secondary">Email me a 6-digit code</button>
+    <!-- 0.6.213 (Nick, 9 Dec 2026: "this lander should be for sign ups of parents. Remove the option to signin, have this only
+         when clicking sign in. it's making it confusing"): the card offers only the sign-up; the top bar's Sign in opens the sign-in part. -->
+    <div id="signupPart">
+      <h2>Make a free parent account</h2>
+      <p><button id="makeAccount" data-ltap="make_account">Make a free parent account</button></p>
+      <div id="newHere" class="muted hide">No password: we email you a 6-digit code, and the code makes your account. Only grown-ups make accounts. We never ask anything about your child.</div>
+      <div class="muted lsmall">No password: we email you a 6-digit code. Then you set up a second step, so only you can open your account. By making an account you agree to the <a href="/terms.html">terms</a> and the <a href="/privacy.html">privacy policy</a>.</div>
     </div>
-    <div id="codeRow" class="row hide">
-      <input id="code" inputmode="numeric" placeholder="6-digit code" aria-label="6-digit code">
-      <button id="verifyCode">Continue</button>
+    <div id="signinPart" class="hide">
+      <h2>Sign in</h2>
+      <div class="row"><button id="googleIn" class="secondary gbtn">Continue with Google</button></div>
+      <div class="row lemail">
+        <input id="email" type="email" placeholder="Your email" autocomplete="email" aria-label="Your email">
+        <button id="sendCode" class="secondary">Email me a 6-digit code</button>
+      </div>
+      <div id="codeRow" class="row hide">
+        <input id="code" inputmode="numeric" placeholder="6-digit code" aria-label="6-digit code">
+        <button id="verifyCode">Continue</button>
+      </div>
+      <div class="muted lsmall"><a href="#" id="toSignup" data-ltap="to_signup">New here? Make a free parent account</a></div>
     </div>
-    <div class="muted lsmall">After this first step you set up a second step (an authenticator app or a second emailed code), so only you can open your account. By making an account you agree to the <a href="/terms.html">terms</a> and the <a href="/privacy.html">privacy policy</a>.</div>
     <div id="signinMsg" class="muted"></div>
     <div id="signinErr" class="err"></div>
   </div>

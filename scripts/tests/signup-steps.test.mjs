@@ -15,7 +15,11 @@ const block = code.slice(code.indexOf('// ---- Parent sign-up steps (0.6.203, SP
 
 test('A: seven steps; 2 and 4 only while offers are on; 5 and 6 are parts F and G (0.6.208); the step is kept on the server', () => {
   assert.ok(block.length > 3000);
-  assert.match(block, /const funnelSteps = plan => \[1, \.\.\.\(funnelOffers\(\) \? \[2\] : \[\]\), 3, \.\.\.\(funnelOffers\(\) && plan && plan !== 'free' \? \[4\] : \[\]\), 5, 6, 7\];/);
+  // 0.6.213 (Nick, 9 Dec 2026): Keep your account safe (3) is the last step before You're all set
+  assert.match(block, /const funnelSteps = plan => \[1, \.\.\.\(funnelOffers\(\) \? \[2\] : \[\]\), \.\.\.\(funnelOffers\(\) && plan && plan !== 'free' \? \[4\] : \[\]\), 5, 6, 3, 7\];/);
+  assert.match(block, /funnelRec\('done', 6\); await funnelGo\(3\);/);
+  assert.match(block, /funnelRec\('done', 3, plan\); step = 7; await funnelGo\(7\);/);
+  assert.match(block, /funnelRec\('done', 2, v\); await funnelGo\(4, v\);/);
   assert.match(block, /const funnelOffers = \(\) => PORTAL_CFG\.buyLive === 1;/);
   assert.match(block, /if \(step === 5\) \{ await kidsStep\(plan\); return true; \}/);
   assert.match(block, /if \(step === 6\) \{ await spendStep\(plan\); return true; \}/);

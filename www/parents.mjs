@@ -1010,13 +1010,21 @@ document.getElementById('makeAccount').addEventListener('click', () => {
   landingRec('signin', 'make_account');
   funnelOpen('make_account');
 });
+// 0.6.213 (Nick, 9 Dec 2026): the card is for sign-ups; the top bar's Sign in (href #signin) opens the sign-in part
+function landingPart(signin) {
+  $('signupPart').classList.toggle('hide', !!signin); $('signinPart').classList.toggle('hide', !signin);
+  $('signinMsg').textContent = ''; $('signinErr').textContent = '';
+}
+document.querySelectorAll('a[href="#signin"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); landingPart(true); $('signin').scrollIntoView({ block: 'center' }); }));
+document.getElementById('toSignup').addEventListener('click', e => { e.preventDefault(); landingPart(false); });
+if (location.hash === '#signin') landingPart(true);
 document.getElementById('googleIn').addEventListener('click', () => landingRec('signin', 'google'));
 document.getElementById('sendCode').addEventListener('click', () => { if ($('email').value.trim()) landingRec('signin', 'email'); });
 // ---- end of the parents page ----
 
 // ---- Parent sign-up steps (0.6.203, SPEC-100 parts A to D and I) ----
-// Seven steps with a step bar, Back and the main button on the right: 1 Account, 2 Plan, 3 Keep your account safe,
-// 4 Pay, 5 Connect your children, 6 Your child's spending, 7 You're all set. Steps 2 and 4 show only while Offers in For
+// Seven steps with a step bar, Back and the main button on the right: 1 Account, 2 Plan, 4 Pay, 5 Connect your children,
+// 6 Your child's spending, 3 Keep your account safe (last since 0.6.213, Nick's wish), 7 You're all set. Steps 2 and 4 show only while Offers in For
 // grown-ups (buy_live) is on; 5 and 6 are parts F and G (0.6.208, block "Connect your children"). The step reached is kept on the
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
@@ -1028,7 +1036,7 @@ function funnelRec(what, step, plan) {
   try { sb.from('game_events').insert({ kind: 'signup_step', version: 'web', detail: `${what} ${step} ${plan || funnelPlan} ${funnelWay} ${portalDevice()}` }).then(() => {}, () => {}); } catch (e) {}
 }
 const funnelOffers = () => PORTAL_CFG.buyLive === 1;
-const funnelSteps = plan => [1, ...(funnelOffers() ? [2] : []), 3, ...(funnelOffers() && plan && plan !== 'free' ? [4] : []), 5, 6, 7];
+const funnelSteps = plan => [1, ...(funnelOffers() ? [2] : []), ...(funnelOffers() && plan && plan !== 'free' ? [4] : []), 5, 6, 3, 7];   // 0.6.213: the second step last
 function funnelBar(step, plan) {
   const list = funnelSteps(plan), i = list.indexOf(step) + 1;
   const bar = $('funnelBar');
@@ -1113,12 +1121,9 @@ async function funnelGo(step, plan) {
 async function funnelHold(session, prof) {
   await portalStart();
   let step = prof.step, plan = prof.plan;
-  if (step === 2) { if (funnelOffers()) { await funnelPlanStep(plan); return true; } step = 3; await funnelGo(3); }
-  if (step === 3) {
-    funnelBar(3, plan);
-    if (!(await step2Gate(session))) { funnelRec('shown', 3, plan); return true; }
-    funnelRec('done', 3, plan); step = 4; await funnelGo(4);
-  }
+  // 0.6.213 (Nick, 9 Dec 2026: "Having the authenticator should be the end of the signup flow"): Keep your account safe
+  // (step 3, the second step) now comes after Your child's spending, just before You're all set. Step numbers are kept.
+  if (step === 2) { if (funnelOffers()) { await funnelPlanStep(plan); return true; } step = 4; await funnelGo(4); }
   if (step === 4 && payResult && payResult.ok) { payResult = null; funnelRec('done', 4, plan); step = 5; await funnelGo(5); }
   if (step === 4) {
     if (funnelOffers() && plan !== 'free') {
@@ -1130,6 +1135,11 @@ async function funnelHold(session, prof) {
   }
   if (step === 5) { await kidsStep(plan); return true; }   // part F
   if (step === 6) { await spendStep(plan); return true; }   // part G
+  if (step === 3) {
+    funnelBar(3, plan);
+    if (!(await step2Gate(session))) { funnelRec('shown', 3, plan); return true; }
+    funnelRec('done', 3, plan); step = 7; await funnelGo(7);
+  }
   if (step === 7) { await funnelDoneStep(prof, plan); return true; }
   return false;
 }
@@ -1353,13 +1363,13 @@ document.addEventListener('click', async e => {
   }
   if (a === 'plan') {
     const v = (document.querySelector('input[name="fPlan"]:checked') || {}).value || 'free';
-    funnelRec('done', 2, v); await funnelGo(3, v); return load();
+    funnelRec('done', 2, v); await funnelGo(4, v); return load();
   }
   if (a === 'back-plan') { await funnelGo(2); return load(); }
   if (a === 'pay-later') { funnelRec('done', 4); await funnelGo(5); return load(); }
   if (a === 'kids-next' || a === 'kids-later') { funnelRec(a === 'kids-later' ? 'later' : 'done', 5); await funnelGo(6); return load(); }
   if (a === 'spend-back') { await funnelGo(5); return load(); }
-  if (a === 'spend-next') { if (await spendSave()) { funnelRec('done', 6); await funnelGo(7); return load(); } return; }
+  if (a === 'spend-next') { if (await spendSave()) { funnelRec('done', 6); await funnelGo(3); return load(); } return; }
   if (a === 'finish' || a === 'tour') { funnelRec('done', 7); await funnelGo(8); show('dash'); await load(); if (a === 'tour') tourStart('signup'); return; }
 });
 // The parents page's own buttons ?signup=<plan> (the Plans block) open step 1 with that plan picked
