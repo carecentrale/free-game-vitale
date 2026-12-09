@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.228 (3D)</title>
+<title>Adventurers of Drenerics v0.6.229 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7629,6 +7629,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.229', title: 'Answer the age question again', items: [
+    'Tapped the wrong age? In Settings, tap Change next to Age question to answer again (twice at most). After that, a grown-up can change it with the PIN.',
+  ] },
   { v: '0.6.228', title: 'Monsters give you room', items: [
     'Monsters no longer pile up on you or on each other. Each one keeps a little space.',
     'A monster that follows you gets bored after a while and walks off to wander somewhere else.',
@@ -8522,6 +8525,10 @@ function renderSettings() {
     // For grown-ups (0.6.146, SPEC-061): the way into the parent area, through the grown-up PIN
     `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128272; For grown-ups</b><div style="font-size:13px;opacity:.8;margin-top:2px">Parent area and parent portal. Needs the grown-up PIN.</div></div>` +
     `<button id="settingsGrown" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Open</button></div>` +
+    // The age answer (CF-022, Nick 9 Dec 2026: "maybe it was clicked by mistake, have them change it in the settings"): shown
+    // once answered; changing it needs the grown-up PIN (ageFix), so a child cannot simply go back (neutral screen rule)
+    (ageAnswer() ? `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#127760; Age question</b><div style="font-size:13px;opacity:.8;margin-top:2px">${ageTriesLeft() ? 'Tapped the wrong answer? You can answer again (' + ageTriesLeft() + ' left).' : 'A grown-up can change it with the PIN.'}</div></div>` +
+    `<button id="settingsAge" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Change</button></div>` : '') +
     // Delete my data, above Quit (0.6.92, SPEC-010): for grown-ups; it opens its own screens and deletes nothing by itself
     `<button id="settingsDelete" style="display:block;width:100%;margin-top:28px;min-height:48px;padding:12px;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">Delete my data</button>` +
     `<div style="font-size:13px;opacity:.8;margin-top:4px;text-align:center">For grown-ups: removes everything the game holds</div>` +
@@ -8543,6 +8550,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#meStoryBtn')) storyOpening(true);   // a replay: it ends back here and changes nothing (0.6.126, SPEC-059)
   else if (e.target.closest('#settingsReport')) { toggleSettings(false); openReport(true); }
   else if (e.target.closest('#settingsGrown')) { toggleSettings(false); openParentGated(); }   // SPEC-061
+  else if (e.target.closest('#settingsAge')) { toggleSettings(false); ageChange().catch(er => logError(er, 'age change')); }   // CF-022
   else if (e.target.closest('#settingsHelp')) { toggleSettings(false); helpOpen(); }   // SPEC-081
   // Quit the game: Settings closes and the same question as Esc and Back is asked (0.6.60)
   else if (e.target.closest('#settingsQuit')) { toggleSettings(false); toggleQuit(true); }
@@ -18159,7 +18167,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.228';
+const VERSION = '0.6.229';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25547,7 +25555,7 @@ const AGE_TEXT = {
   friends: 'Friends is off for now. A grown-up can turn it on in Settings, For grown-ups.',
   listOff: 'Open worlds and Dreneric worlds are off for now. A grown-up can turn them on in Settings, For grown-ups.',
   friendsHead: 'Friends', friendsShow: 'Show my friends', ok: 'OK',
-  grownup: 'A grown-up is here', fixAsk: 'For a grown-up: Open worlds, Dreneric worlds and Friends are off for this child. What would you like to do?',
+  grownup: 'A grown-up is here', fixAsk: 'For a grown-up: who can this child play with? Turn on Open worlds, Dreneric worlds and Friends, or ask the age question again.',
   fixOn: 'Turn them on', fixAgain: 'Ask the age question again', fixDone: 'Done. You can change this any time in For grown-ups, Limits and safety.', cancel: 'Cancel',
 };
 const ageGameKey = () => (tradeGame && tradeGame.id) || 'device';
@@ -25608,6 +25616,19 @@ async function ageFix() {
   } else return false;
   await wtCard(AGE_TEXT.fixDone, [AGE_TEXT.ok]);
   if (typeof wtDraw === 'function') wtDraw();
+  return true;
+}
+// Settings, Age question (Nick's choice of 9 Dec 2026: "B with a few tries ... in case of a mistake"): the child can answer
+// again AGE_TRIES times per game, on the same neutral screen; after that only a grown-up with the PIN (ageFix)
+const AGE_TRIES = 2;
+function ageTriesLeft() { try { const all = JSON.parse(localStorage.getItem(AGE_KEY)) || {}; return Math.max(0, AGE_TRIES - (+all['tries:' + ageGameKey()] || 0)); } catch (e) { return 0; } }
+async function ageChange() {
+  if (!ageTriesLeft()) return ageFix();
+  const v = await ageScreen(true);
+  if (!v) return false;
+  try { const all = JSON.parse(localStorage.getItem(AGE_KEY)) || {}, k = 'tries:' + ageGameKey(); all[k] = (+all[k] || 0) + 1; localStorage.setItem(AGE_KEY, JSON.stringify(all)); } catch (e) {}
+  logEvent('age_screen', 'changed');
+  if (WT.info) ageReview().catch(e => logError(e, 'age review'));
   return true;
 }
 // A world this child is already in, or already listed, from before the age screen (or before a grown-up's change):

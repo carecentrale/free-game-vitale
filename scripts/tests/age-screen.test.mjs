@@ -27,7 +27,7 @@ test('the answer stays on the device: never sent, never in a record, the saved g
   for (const w of ['sb.', 'fetch(', 'tradeRpc', 'wtRpc', 'sendBeacon', 'saveGame']) assert.ok(!block.includes(w), 'the age block uses ' + w);
   assert.match(block, /const ch = \{\}; for \(const k of \['join_open', 'open_worlds', 'friends'\]\) if \(ageGrownup\(k\) !== 'on'\) ch\[k\] = 'on';/);
   const recs = [...block.matchAll(/logEvent\('(\w+)', '([^']*)'\)/g)].map(m => m[1] + ':' + m[2]);
-  for (const r of recs) assert.match(r, /^(age_screen:(shown|answered|closed|grownup_on|grownup_reset)|world_left:switch|world_unlisted:switch)$/, 'a record with the answer: ' + r);
+  for (const r of recs) assert.match(r, /^(age_screen:(shown|answered|closed|changed|grownup_on|grownup_reset)|world_left:switch|world_unlisted:switch)$/, 'a record with the answer: ' + r);
   assert.doesNotMatch(block, /logEvent\([^)]*\b(v|a|ageAnswer)\b/, 'a record built from the answer');
   assert.match(block, /localStorage\.setItem\(AGE_KEY/);
   assert.equal((game.match(/AGE_KEY/g) || []).length, (block.match(/AGE_KEY/g) || []).length, 'the answer is read and written only in the age block');
@@ -43,7 +43,7 @@ test('a neutral age screen: two buttons of the same look, no words saying what a
   // once answered it is not asked again: ageScreen only from ageCheck when the answer is missing; no button to change it
   assert.match(block, /if \(s === 'ask'\) \{ if \(!\(await ageScreen\(\)\)\) return false;/);
   assert.equal((game.match(/await ageScreen\(\)/g) || []).length, 1, 'the age screen opens from one place only');
-  assert.equal((game.match(/ageScreen\(/g) || []).length, 2, 'the age screen opens from one place only');
+  assert.equal((game.match(/ageScreen\(/g) || []).length, 3, 'the age screen opens from ageCheck and Settings (a few tries) only');
   assert.doesNotMatch(game, /removeItem\(AGE_KEY\)/);
 });
 
@@ -81,5 +81,9 @@ test('a mistaken answer: only a grown-up, after the PIN, turns the switches on o
   assert.match(fix, /await portalPush\(ch, 'limits'\)/, "Turn them on is the grown-up's own switch");
   assert.match(fix, /delete all\[ageGameKey\(\)\]/, "Ask the age question again forgets this game's answer");
   assert.match(game, /if \(b\.dataset\.agefix\) return ageFix\(\);/);
-  assert.equal((game.match(/ageFix\(\)/g) || []).length, 3, 'opened from the Worlds tab button and the Under 13 card only');
+  assert.equal((game.match(/ageFix\(\)/g) || []).length, 4, 'opened from the Worlds tab button, the Under 13 card and Settings after the tries only');
+  assert.match(game, /closest\('#settingsAge'\)\) \{ toggleSettings\(false\); ageChange\(\)/);
+  // Nick, 9 Dec 2026: the child may answer again a few times (2), then only a grown-up with the PIN
+  assert.match(block, /const AGE_TRIES = 2;/);
+  assert.match(block, /async function ageChange\(\) \{\n  if \(!ageTriesLeft\(\)\) return ageFix\(\);/);
 });

@@ -7419,6 +7419,26 @@ test('CF-022: Friends, Open and Dreneric worlds start Off: a neutral age screen,
       stored: true, grownupCard: true, noJoin: true, listOff: true, fixBtn: true, friendsOff: true, after: 'no,no', grownupOn: 'yes,yes', pingNow: true, grownupOff: 'no', noScreenAgain: true });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
+test('CF-022: a mistaken Under 13 can be answered again twice in Settings, then only a grown-up with the PIN', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(async () => {
+      const A = window.gameTest.age, out = {}, wait = () => new Promise(ok => setTimeout(ok, 60));
+      out.before = A.lets('join_open');
+      const again = async pick => { document.getElementById('settingsBtn').click(); await wait(); document.getElementById('settingsAge').click(); await wait();
+        const bs = document.querySelectorAll('#ageCard .arow button'); if (!bs.length) return false; bs[pick].click(); await wait(); return true; };
+      out.first = await again(1); out.afterFirst = A.lets('join_open');
+      out.second = await again(0); out.afterSecond = A.lets('join_open');
+      document.getElementById('settingsBtn').click(); await wait();
+      out.pinWords = document.getElementById('settingsAge').closest('div').parentElement.textContent.includes('A grown-up can change it with the PIN');
+      document.getElementById('settingsAge').click(); await wait();
+      out.noScreen = !document.getElementById('ageCard');
+      out.pin = window.gameTest.gate.open();
+      return out;
+    });
+    assert.deepEqual(r, { before: 'no', first: true, afterFirst: 'yes', second: true, afterSecond: 'no', pinWords: true, noScreen: true, pin: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()], init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ device: 'u13' })) }));
 test('CF-022: 13 or older goes ahead unless a grown-up chose Off; the answer is never sent', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);

@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.229: The age answer can be changed in Settings, twice (CF-022 follow-up, Nick's choice)
+- **What** (Nick, 9 Dec 2026, "B with a few tries. it's in case of a mistake"): Settings has an *Age question* row once the question was answered. *Change* opens the same neutral screen again; a child can do this twice per game (`AGE_TRIES` 2, counted on the device). After that the row says a grown-up can change it, and *Change* asks for the grown-up PIN (the 0.6.226 fix: Turn them on, or Ask the age question again). A new answer is checked at once against the world the child is in (`ageReview`).
+- **Built differently from FTC guidance** (Nick's decision on the card): the guidance says a child should not be able to go back and change the age; Nick chose two tries, for mistakes.
+- **Records**: `age_screen` `changed` (never the answer). Privacy page: the "Age question" row and Last updated say the child can answer again twice, then only a grown-up with the PIN (it said the child could not change it). Guide and help centre say so too.
+- **Tests**: `age-screen.test.mjs` (two tries, then the PIN), browser test "CF-022: a mistaken Under 13 can be answered again twice". **Not checked**: a real phone or tablet; Nick has not played it yet.
+
 ## 0.6.228: Monsters keep their room and lose interest after a while (Nick's picture of 9 Dec 2026)
 - **Bug**: several Goblins came close and piled up on the hero, overlapping each other. Each chasing monster walked to the same spot (1.6 blocks from the hero's middle) and nothing kept monsters apart; a monster that could reach the hero followed for ever (it only gave up when the hero stood too high).
 - **Fix**: every monster up in the world keeps a gap from the others (its half-width plus theirs plus 0.45 blocks) and from every hero's middle (1.3 blocks plus its half-width), pushed apart gently (at most 3 blocks a second, never through a wall or off an edge). A monster that has followed a hero for 10 to 16 seconds loses interest: it walks off for 5 seconds, away from the hero and turned a little so a group spreads out, then wanders and follows no one for 30 seconds. Rules in the block "Monsters keep their room"; dungeon monsters are unchanged. In a shared world only the leading device moves monsters, as before.
