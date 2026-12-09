@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.230 (3D)</title>
+<title>Adventurers of Drenerics v0.6.231 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7629,6 +7629,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.231', title: 'Smoother world hopping', items: [
+    'Hopping between worlds quickly no longer empties the Worlds tab: the worlds and your friends stay in the list.',
+    'If the gates are busy, the game says so. Try again in a moment.',
+  ] },
   { v: '0.6.230', title: 'Who the game is for', items: [
     'Adventurers of Drenerics is for everyone aged 6 to 17 and their families. Same safe rules for every player.',
   ] },
@@ -18170,7 +18174,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.230';
+const VERSION = '0.6.231';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23429,7 +23433,7 @@ function setLogTab(t) {
   document.getElementById('logTabWorlds').setAttribute('aria-pressed', String(t === 'worlds'));
   document.getElementById('worldsPane').style.display = t === 'mine' || t === 'worlds' ? '' : 'none';
   if (t !== 'mine') WT.forceMine = false;
-  if (t === 'worlds' || t === 'mine') { WT.msg = ''; WT.sendTo = ''; wtDraw(); if (t === 'worlds') wtList(true).then(wtDraw); if (t === 'mine') wtInfo(); }
+  if (t === 'worlds' || t === 'mine') { WT.msg = ''; WT.sendTo = ''; wtDraw(); if (t === 'worlds') wtList(Date.now() - WT.listAt > 10000).then(wtDraw); if (t === 'mine') wtInfo(); }
   if (t === 'quests') { dunDayCheck(); dunConfirm = ''; drawQuests(); dunHero.seen = dunToday(); dunDot(false); dunLogOnce('quests_opened'); tutEvent('quests'); }
 }
 function dunQuestClick(e) {
@@ -25790,7 +25794,9 @@ async function wtList(force) {
   WT.listAt = Date.now();
   const args = tradeGame && tradeGame.id ? tg() : { p_game: null, p_secret: null };
   const { data, error } = wtHooks.rpc ? await wtHooks.rpc('world_list', args) : sb ? await tradeRpc('world_list', args) : { error: { message: 'offline' } };
-  if (error || !data) { WT.listErr = true; WT.list = null; } else { WT.listErr = false; WT.list = data; }
+  // a refused or failed call keeps the last good list (Nick, 9 Dec 2026: the lists vanished, then came back, while swapping
+  // worlds: the server's 30 calls a minute per game); "Can't see" only when there is no list yet, and the next call comes soon
+  if (error || !data) { WT.listErr = !WT.list; WT.listAt = Date.now() - secs * 1000 + 5000; } else { WT.listErr = false; WT.list = data; }
   return WT.list;
 }
 setInterval(async () => {
@@ -25869,7 +25875,7 @@ async function wtJoinNum(n) {
   if (!(await ageCheck('join_open'))) { wtDraw(); return; }   // CF-022: the Dreneric and Open worlds WT.busy = true; WT.msg = WT_TEXT.joining; wtDraw();
   try {
     const { data, error } = await wtRpc('world_list_join', { p_num: n, p_visit: pid });
-    if (error || !data) { WT.msg = WT_TEXT.cantSee; return; }
+    if (error || !data) { WT.msg = wtSlow(error) ? WT_TEXT.busy : WT_TEXT.cantSee; return; }
     if (!data.ok) { WT.msg = wtWhy(data); if (data.why === 'full') logEvent('world_full', 'list'); return; }
     WT.msg = '';
     await wtVisit(data.code, data.dreneric ? 'dreneric' : 'list');
@@ -25887,6 +25893,7 @@ async function wtJoinCode(code) {
     await wtVisit(code, 'code');
   } finally { WT.busy = false; wtDraw(); }
 }
+const wtSlow = er => !!(er && /slow_down/.test(er.message || ''));   // the server's calls-a-minute limit: try again in a moment
 const wtWhy = d => d.why === 'home' ? (Date.parse(d.until) - Date.now() > 30 * 60000 ? WT_TEXT.closedToday : WT_TEXT.closedNow) : d.why === 'full' ? fillText(WT_TEXT.full, { name: d.name || '' })
   : d.why === 'busy' ? WT_TEXT.busy : d.why === 'tries' ? WT_TEXT.tries : d.why === 'paused' ? WT_TEXT.paused : d.why === 'off' ? WT_TEXT.joinOff : d.why === 'gone' ? WT_TEXT.gone : WT_TEXT.closed;
 // The owner chooses who can join
@@ -26036,7 +26043,7 @@ async function frPing(force) {
   FR.at = Date.now();
   const [doing, quest] = frDoing();
   const { data, error } = await frRpc('friend_ping', { p_code: frInShared() ? worldId : null, p_doing: doing, p_quest: quest, p_show: FR.show });
-  if (error || !data) { FR.err = true; return FR.data; }
+  if (error || !data) { FR.err = !FR.data; FR.at = Date.now() - frPollMs() + 5000; return FR.data; }   // keeps the last good list; tries again in 5 s
   FR.err = false; FR.data = data;
   // a friend who said yes since the last call: a note in the Activity log
   if (data.on && Array.isArray(data.friends)) {

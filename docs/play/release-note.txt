@@ -1,1 +1,2 @@
-Adventurers of Drenerics is for everyone aged 6 to 17 and their families. Same safe rules for every player.
+Hopping between worlds quickly no longer empties the Worlds tab: the worlds and your friends stay in the list.
+If the gates are busy, the game says so. Try again in a moment.

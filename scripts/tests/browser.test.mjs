@@ -7462,6 +7462,31 @@ test('CF-022: 13 or older goes ahead unless a grown-up chose Off; the answer is 
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
 // ---- Worlds and My World tabs (SPEC-113, EPIC-12) ----
+test('Worlds tab keeps the last lists when the server refuses a call (too many calls a minute), and Join says the gates are busy', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(async () => {
+      const W = window.gameTest.worlds, F = window.gameTest.friends, out = {};
+      let slow = false;
+      const no = { error: { message: 'slow_down' } };
+      W.hooks.rpc = async fn => slow ? no : fn === 'world_list' ? { data: { off: false, open_ok: true, worlds: [{ n: 101, name: 'Dreneric shared world 1', hero: '', count: 1, limit: 32, dreneric: true }] } } : { data: { ok: true } };
+      F.hooks.rpc = async () => slow ? no : { data: { on: true, rule: 'choose', max: 50, friends: [{ h: 'bbbbbbbbbbbb', name: 'Sir Bram 2', online: false }], asks: [], here: [], sent: [], invites: [] } };
+      await W.list(true); await F.ping(true);
+      slow = true;
+      await W.list(true); await F.ping(true);
+      W.tab('worlds'); W.draw();
+      const h = W.html();
+      out.kept = h.includes('Dreneric shared world 1') && h.includes('Sir Bram 2');
+      out.noCantSee = !h.includes("Can't see");
+      document.querySelector('#worldsPane [data-wtj="101"]').click();
+      await new Promise(ok => setTimeout(ok, 80));
+      out.busy = W.html().includes('The gates are busy right now');
+      return out;
+    });
+    await page.evaluate(() => { window.gameTest.worlds.hooks.rpc = null; window.gameTest.friends.hooks.rpc = null; });
+    assert.deepEqual(r, { kept: true, noCantSee: true, busy: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()], init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ device: 'o13' })) }));
 test('SPEC-113: the Worlds tab lists the Dreneric worlds first, then Open worlds, never a code; a full world cannot be joined', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);

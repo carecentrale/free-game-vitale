@@ -103,6 +103,9 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A panel that grows (− and + beside sliders) is checked again on a phone on its side: it must still leave the top buttons free; put things side by side on short screens instead of under each other (0.6.222).
 - Keys shared by aiming and walking (0.6.195, SPEC-103): while the hero is at something that uses the arrows, A, D, digits or Space (a catapult), the keydown handler hands those keys to it first, `update()` zeroes the walk and blocks the jump, and only keys or the stick not used for aiming walk the hero off. Otherwise the hero walks or jumps while aiming.
 
+## Server calls
+- Every database call made with the game's id and secret counts toward the server's 30 calls a minute per game (`actions_per_min`): count a feature's calls per tap, and keep the last good answer on screen when a call is refused, rather than blanking a list (0.6.231).
+
 ## Sign-in and the website
 - The sign-in service fires "signed in" again when a tab comes back into view, when it refreshes the session and when a step-2 code passes. Never restart a screen the grown-up is in the middle of (a set-up, a code entry) on such an event: an authenticator set-up that re-enrolls on it hands out a new key, and the code from the app is refused (0.6.207).
 - A lockout counter needs a time window: wrong tries counted for ever add up across days and lock a grown-up out on their first tries (0.6.210). When the page holds a key (an authenticator set-up), check the code there first and give a clear reason, instead of spending a try on the server.

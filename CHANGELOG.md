@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.231: The Worlds tab keeps its lists while hopping between worlds (Nick's report of 9 Dec 2026)
+- **Bug** (Nick: "some bugs on the shared worlds ... then they suddenly appear ... also when I swap between worlds"): after a few quick world swaps the Worlds tab showed "Can't see your friends right now" and "Can't see the gates right now" with no Dreneric worlds, then the lists came back. Cause, from the server logs: the server allows each game 30 calls a minute (owner setting `actions_per_min`, Trading card; `trade_game` raises `slow_down`), and each swap makes about 8 (join, seat, leave, world info, the world, list, friends). At 3:43 and 3:44 PM the game reached 30 and every list and friends call was refused (400) until the next minute.
+- **Fix**: a refused or failed list or friends call keeps the last good list and tries again 5 seconds later; "Can't see" shows only when nothing was ever loaded. Opening the Worlds tab reuses a list younger than 10 seconds. A Join refused for too many calls says *The gates are busy right now. Try again soon!*
+- **Not changed**: the server limit itself (an owner setting; see the thread). **Tests**: browser test "Worlds tab keeps the last lists when the server refuses a call" (fails before the fix). **Checked**: fast tests, Worlds, Friends and age browser tests. **Not checked**: two real devices; Nick has not played it yet.
+
 ## 0.6.230: Ages 6 to 17, the words everywhere (SPEC-125 v2, EPIC-15)
 - **What** (hand-off of 9 Dec 2026, approved by Nick 19:50 UTC): the footer of every website page says "For ages 6 to 17 and their families." (was "For kids, families and players of every age."). The home page lead is unchanged and the home page shows no age range. Meta, og and share texts that said "for children and families" say "for kids, teens and their families" (home, privacy, terms; the game's and the parents page's Share text).
 - **Terms**: "The Game is made for players aged 6 to 17 and their families. Children should play with a parent's or guardian's agreement, and younger children with a grown-up nearby." New date, 9 December 2026.
