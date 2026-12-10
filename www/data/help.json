@@ -864,6 +864,36 @@
       "text": [
         "No. Your map is kept in your own saved game. Friends in the same world show on it as dots, as before."
       ]
+    },
+    {
+      "id": "travel-button",
+      "section": "grownups",
+      "title": "Where did the Teleport button go?",
+      "path": "/help/travel-button/",
+      "changed": "10 December 2026",
+      "text": [
+        "It is now Travel: the same purple button in the same place. It still takes you back to where you started, and also to any castle whose waystone you have woken."
+      ]
+    },
+    {
+      "id": "travel-why-not",
+      "section": "grownups",
+      "title": "Why can't I travel right now?",
+      "path": "/help/travel-why-not/",
+      "changed": "10 December 2026",
+      "text": [
+        "You can't travel from a dungeon, during a quest, aboard an airship or on a Lanternmast, or in a quiz. Travel from anywhere also rests for 10 minutes after use; travel from a waystone never rests."
+      ]
+    },
+    {
+      "id": "travel-gems",
+      "section": "grownups",
+      "title": "Does travel cost gems?",
+      "path": "/help/travel-gems/",
+      "changed": "10 December 2026",
+      "text": [
+        "No, travel is free."
+      ]
     }
   ]
 }

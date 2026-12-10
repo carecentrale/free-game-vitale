@@ -158,7 +158,7 @@ test('the owner\'s Castle staff card: every number in the game and the admin pag
   assert.equal(keys.length, 30); assert.deepEqual(akeys, keys);
   for (const k of keys) assert.match(rules, new RegExp(k.replace(/_(castle|great)_[a-z]+$/, '_\' \\+ size') + '|' + k.replace(/_\d$/, '_\' \\+ i')), k + ' is read by setStaffSettings');
   assert.match(admin, /\['staff', 'Castle staff \(owner only\)', \['castle_chore'\]\]/);
-  assert.match(admin, /const CHART_MARK_KEYS = new Set\(\['staff_chore_gems'\]\)/);
+  assert.match(admin, /const CHART_MARK_KEYS = new Set\(\['staff_chore_gems'(, '[a-z_]+')*\]\)/);   // SPEC-132 adds travel_gems
   W.setStaffSettings({ staff_castle_guard: 5, staff_chore_gems: 9 });
   assert.equal(W.STAFF.count.castle.guard, 5); assert.equal(W.STAFF.choreGems, 9);
   W.setStaffSettings({});

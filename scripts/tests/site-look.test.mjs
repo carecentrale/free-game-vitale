@@ -197,7 +197,7 @@ test('the guide: a list that stays in view on a computer, "Jump to a part" on a 
   assert.equal((guide.match(/<a class="top" href="#main">Back to top<\/a>/g) || []).length, parts.length);
   assert.match(guide, /<section class="part grown">\n  <h2 id="grownups">/);
   parts.forEach((p, i) => assert.ok(guide.includes(`<h2 id="${p.id}">${i + 1}. `), 'numbering: ' + p.id));
-  for (const f of ['controls-phone-3d', 'controls-computer-3d']) {   // SPEC-136: the 3D hero
+  for (const f of ['controls-phone-travel', 'controls-computer-travel']) {   // SPEC-136: the 3D hero; SPEC-132: the button named Travel
     assert.ok(guide.includes(`src="/guide/${f}.webp"`));
     assert.ok(KB(`www/guide/${f}.webp`) < 150);
   }

@@ -19,7 +19,7 @@ const M = vm.runInContext(code.slice(0, code.indexOf('const MIRELO_KEY')) + '\n;
 test('the twelve tips and the lesson lines are the spec\'s', () => {
   assert.equal(M.MIRELO_TIPS.length, 12);
   assert.equal(M.MIRELO_TIPS[0], 'Fire fizzles in water, so keep your fireballs dry!');
-  assert.equal(M.MIRELO_TIPS[11], 'Lost? You can always teleport back to the start.');
+  assert.equal(M.MIRELO_TIPS[11], 'Lost? The purple Travel button can always take you back to the start.');
   assert.equal(M.MIRELO_LINES.hello, 'Hello, young adventurer! I am Mirelo. I sense magic in you. Watch!');
   assert.equal(M.MIRELO_LINES.try, 'Now you try! Tap the Spell button, then tap the target.');
   assert.equal(M.MIRELO_LINES.done, 'Wonderful! Fireball is yours. Remember: fire fizzles in water!');

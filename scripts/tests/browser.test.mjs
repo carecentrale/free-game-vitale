@@ -8311,3 +8311,53 @@ test('SPEC-131: the world map fills in as the hero explores, is kept in the save
     assert.ok(after.castles.includes(c.id));
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [localGame()] }));
+
+test('SPEC-132: a castle\'s waystone wakes near the hero, its ring opens the card, Go shimmers there for free; Travel casts, stops when moving, then rests', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const c = await page.evaluate(() => window.gameTest.worldMap.castlesNear(1800).filter(c => c.kind !== 'tower').sort((a, b) => Math.hypot(a.x - 200000, a.z - 200000) - Math.hypot(b.x - 200000, b.z - 200000))[0]);
+    assert.ok(c, 'a castle near the start');
+    assert.equal(await page.evaluate(() => document.getElementById('teleBtn').title), 'Travel', 'the purple button is Travel');
+    // near the castle: its waystone is drawn, asleep; walking within 15 blocks wakes it once
+    let ws = await page.evaluate(c => { const G = window.gameTest; G.teleport(c.x, 90, c.z + 60); G.travel.update(); return G.travel.near().find(w => w.id === c.id); }, c);
+    assert.ok(ws, 'the waystone is drawn near the castle'); assert.equal(ws.awake, false);
+    ws = await page.evaluate(w => { const G = window.gameTest; G.teleport(w.x, w.y + 0.01, w.z - 8); G.travel.update(); return { w: G.travel.near().find(q => q.id === w.id), msg: G.msg }; }, ws);
+    assert.equal(ws.w.awake, true, 'awake within 15 blocks');
+    assert.match(ws.msg, /The waystone of .+ is awake!/);
+    if (process.env.SHOTS) { await page.evaluate(w => { const G = window.gameTest; G.teleport(w.x + 5, w.y + 0.01, w.z + 3); G.setYaw(Math.atan2(5, 3)); }, ws.w); await page.waitForTimeout(2500); await page.screenshot({ path: process.env.SHOTS + '/spec-132-stone.png' }); }
+    ws = ws.w;
+    let st = await page.evaluate(() => window.gameTest.travel.places().map(p => p.kind + ':' + p.id));
+    assert.deepEqual(st.sort(), ['castle:' + c.id, 'start:start'].sort(), 'Where you started and the awake waystone are the places');
+    // stepping into the ring opens the card; Go to Where you started shimmers for 3 seconds, costs nothing and never rests
+    const gems = await page.evaluate(() => window.gameTest.travel.gems());
+    st = await page.evaluate(w => { const G = window.gameTest; G.teleport(w.x, w.y + 0.01, w.z); G.travel.update(); return G.travel.card(); }, ws);
+    assert.match(st, /Waystone of/); assert.match(st, /Where you started/);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/spec-132-card.png' });
+    st = await page.evaluate(() => { const b = document.querySelector('#tradePanel [data-wsgo^="start|"]'); b.click(); const G = window.gameTest; return G.travel.cast; });
+    assert.equal(st.from, 'waystone'); assert.ok(st.left > 2 && st.left <= 3.01, 'a 3-second shimmer: ' + st.left);
+    st = await page.evaluate(() => { const G = window.gameTest; G.travel.end(); return { rest: G.travel.rest(), msg: G.msg }; });
+    assert.equal(st.rest, 0, 'travel from a waystone never rests');
+    assert.match(st.msg, /A shimmer, a hop, and here you are!/);
+    assert.equal(await page.evaluate(() => window.gameTest.travel.gems()), gems, 'free');
+    // from anywhere: a 10-second cast; walking away stops it
+    st = await page.evaluate(id => { const G = window.gameTest; G.travel.go('castle', id, 'anywhere'); return G.travel.cast; }, c.id);
+    assert.equal(st.from, 'anywhere'); assert.ok(st.left > 9 && st.left <= 10.01, 'a 10-second cast: ' + st.left);
+    st = await page.evaluate(() => { const G = window.gameTest, p = G.travel.where(); G.teleport(p[0] + 5, p[1], p[2]); G.travel.tick(); return { cast: G.travel.cast, msg: G.msg }; });
+    assert.equal(st.cast, null); assert.match(st.msg, /The shimmer faded. Try again./);
+    // again, standing still: the hero arrives in the waystone's ring, then Travel rests 10 minutes (the button shows it)
+    st = await page.evaluate(id => { const G = window.gameTest; G.travel.go('castle', id, 'anywhere'); G.travel.end(); return { p: G.travel.where(), rest: G.travel.rest(), title: document.getElementById('teleBtn').title }; }, c.id);
+    assert.ok(Math.hypot(st.p[0] - ws.x, st.p[2] - ws.z) < 2, 'in the ring: ' + st.p);
+    assert.ok(Math.abs(st.p[1] - ws.y) < 1.1, 'on the courtyard floor');
+    assert.ok(st.rest > 9 * 60000 && st.rest <= 10 * 60000, 'rests 10 minutes');
+    await page.waitForTimeout(1200);
+    assert.match(await page.evaluate(() => document.getElementById('teleBtn').title), /Travel is resting/);
+    // arriving in the ring does not open its card; the Travel button opens the map with the Travel list and Travel on the card
+    await page.evaluate(() => window.gameTest.travel.update());
+    assert.equal(await page.evaluate(() => window.gameTest.travel.card()), '');
+    st = await page.evaluate(() => { const G = window.gameTest; G.travel.button(); const M = G.worldMap, p = M.places('places').find(q => q.kind === 'start'); M.select(p); return { open: G.mapOpen, side: M.side() }; });
+    assert.equal(st.open, true); assert.match(st.side, /data-mtravel/);
+    // the waystone is kept with the world's map in the saved game
+    const saved = await page.evaluate(() => { window.gameTest.saveGame(); const k = Object.keys(localStorage).find(k => k.startsWith('kidsgame.slot.')); return JSON.parse(localStorage.getItem(k)).mx.w.own.ws; });
+    assert.ok(saved.includes(c.id));
+    assert.deepEqual(errors.filter(e => !/net::ERR_FAILED/.test(e)), [], 'errors: ' + errors.join(' | '));   // the cloud workspace blocks the model loader's outside address
+  }, { saves: [localGame()] }));

@@ -85,10 +85,10 @@ test('six first-time lessons, in the spec\'s words, each starting only when its 
   assert.deepEqual(clean(V.tutLessons.map(r => r.id)), ['swim', 'bagfull', 'quiz', 'home', 'save', 'market']);
   assert.deepEqual(clean(V.tutLessons.map(r => V.tutLine(r, true, {}))), [
     'In water, hold JUMP to swim up.', 'Your bag is full! Open it and tap Drop to make room.', 'Look, a friend with a ?! Walk to it and tap it.',
-    'Far from home? The teleport button takes you back to the start.', 'Your game saves by itself. Next time, tap Load my game.', 'This castle has a market! Walk to a seller and tap them.']);
+    'Far from home? The purple Travel button takes you back to the start.', 'Your game saves by itself. Next time, tap Load my game.', 'This castle has a market! Walk to a seller and tap them.']);
   assert.deepEqual(clean(V.tutLessons.map(r => V.tutLine(r, false, {}))), [
     'In water, hold Space to swim up.', 'Your bag is full! Open it and click Drop to make room.', 'Look, a friend with a ?! Walk to it and click it.',
-    'Far from home? The teleport button takes you back to the start.', 'Your game saves by itself. Next time, tap Load my game.', 'This castle has a market! Walk to a seller and click them.']);
+    'Far from home? The purple Travel button takes you back to the start.', 'Your game saves by itself. Next time, tap Load my game.', 'This castle has a market! Walk to a seller and click them.']);
   const none = { deep: false, bagFull: false, quizFriend: false, fromStart: 150, played: 299, courtyard: false };
   const when = { swim: { deep: true }, bagfull: { bagFull: true }, quiz: { quizFriend: true }, home: { fromStart: 150.5 }, save: { played: 300 }, market: { courtyard: true } };
   for (const row of V.tutLessons) {

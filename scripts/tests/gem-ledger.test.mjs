@@ -128,10 +128,11 @@ test('K4: time comes from the server; offline it is the last server time plus ti
   assert.equal(c.api.clockAhead(), false);
 });
 
-test('the teleport wait uses the trusted clock', () => {
-  const tele = game.slice(game.indexOf('// ---- Teleport to the start'), game.indexOf('function fmtCountdown'));
-  assert.ok(!/teleReadyAt - Date\.now\(\)/.test(tele + game.slice(game.indexOf('function updateTeleport'), game.indexOf('function updateTeleport') + 1500)));
-  assert.ok(game.includes('teleReadyAt = trustedNow() + TELE_RECHARGE;'));
+test('the travel rest (the old teleport wait) uses the trusted clock', () => {
+  const tele = game.slice(game.indexOf('// ---- Travel (SPEC-132'), game.indexOf('function fmtCountdown'));
+  assert.ok(tele.length > 100);
+  assert.ok(!/travelReadyAt - Date\.now\(\)/.test(game));
+  assert.ok(game.includes('travelReadyAt = trustedNow() + TRAVEL.rest * 60000;'));
 });
 
 test('K3: one count-only economy_session record per session, with no visit code and no world code', () => {

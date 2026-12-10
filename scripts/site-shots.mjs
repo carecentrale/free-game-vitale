@@ -26,7 +26,7 @@ const tmp = fs.mkdtempSync('/tmp/site-shots-');
 // The labels on the controls pictures: they name the game's own buttons, so a renamed button shows up here
 const CONTROL_LABELS = [
   ['#stick', 'Thumb stick: walk', 'right'], ['#bJ', 'Jump', 'left'], ['#bH1', 'Hand button', 'left'],
-  ['#qb', 'Quick bar', 'above'], ['#bagBtn', 'Bag', 'below'], ['#teleBtn', 'Teleport', 'below'], ['#powersBtn', 'Powers', 'below2'],
+  ['#qb', 'Quick bar', 'above'], ['#bagBtn', 'Bag', 'below'], ['#teleBtn', 'Travel', 'below'], ['#powersBtn', 'Powers', 'below2'],
   ['#mapBtn', 'Map', 'below'], ['#settingsBtn', 'Settings', 'below2'], ['#viewBtn', 'Change view', 'below'], ['#chatBtn', 'Activity log', 'right'],
 ];
 async function labelControls(page, labels) {

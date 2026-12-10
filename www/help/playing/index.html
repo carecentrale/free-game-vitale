@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.284">
+<meta name="guide-version" content="0.6.285">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -53,7 +53,7 @@
 <nav class="muted crumbs page" aria-label="Where you are"><a href="/help/">Help</a> &rsaquo; Playing</nav>
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.284</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.285</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -132,8 +132,8 @@ Settings and grown-ups: settings, parentstart, grownups
   <section class="part">
   <h2 id="controls">4. Controls</h2>
   <div class="ctl">
-    <figure><img class="shot" src="/guide/controls-phone-3d.webp" width="1200" height="554" loading="lazy" alt="The game on a phone with its buttons named: thumb stick to walk, Jump, hand buttons, Activity log, Teleport, Powers, Map, Settings, Change view and Bag"><figcaption>On a phone or tablet</figcaption></figure>
-    <figure><img class="shot" src="/guide/controls-computer-3d.webp" width="1200" height="750" loading="lazy" alt="The game on a computer with its buttons named: quick bar, Activity log, Teleport, Powers, Map, Settings, Change view and Bag"><figcaption>On a computer</figcaption></figure>
+    <figure><img class="shot" src="/guide/controls-phone-travel.webp" width="1200" height="554" loading="lazy" alt="The game on a phone with its buttons named: thumb stick to walk, Jump, hand buttons, Activity log, Travel, Powers, Map, Settings, Change view and Bag"><figcaption>On a phone or tablet</figcaption></figure>
+    <figure><img class="shot" src="/guide/controls-computer-travel.webp" width="1200" height="750" loading="lazy" alt="The game on a computer with its buttons named: quick bar, Activity log, Travel, Powers, Map, Settings, Change view and Bag"><figcaption>On a computer</figcaption></figure>
   </div>
   <div class="scroll">
   <table>
@@ -367,7 +367,7 @@ Settings and grown-ups: settings, parentstart, grownups
   <p>The tundra looks like real snowy places. It has three kinds of land: snowy spruce woods where elk graze, rocky land with tall rock spires, and ice fields with broken ice slabs, frozen pools and ice crystals. Rock spires are solid, so walk around them. Snowmen are rare now: if you find one, you are lucky!</p>
   <p>Tap a snowy spruce, a rock spire, a frozen pool, ice slabs, an ice crystal, an elk or a snowman (within 25 blocks) to see its picture and a fun fact. Each one has three facts. The facts were written with the help of an AI tool: if one looks wrong, tap the red flag.</p>
   <h3>Caves</h3>
-  <p>Look for dark openings in the hills. They are cave mouths. Walk in and follow the tunnels to big rooms with stone spikes, pools and gems in the walls. It is dim under ground but never black. Lost? Tap Teleport to go back to the start. Tip: the view through your character's eyes is best in a cave.</p>
+  <p>Look for dark openings in the hills. They are cave mouths. Walk in and follow the tunnels to big rooms with stone spikes, pools and gems in the walls. It is dim under ground but never black. Lost? Tap the purple Travel button to go back to the start. Tip: the view through your character's eyes is best in a cave.</p>
   <h3>Castles</h3>
   <p>Castles come in three styles: strong fortresses with a moat, tall fairy-tale castles on rocks, and palaces with gardens and pools. Most castles mix the styles, so no two are the same. Go in through the gatehouse, sit at the long tables in the great hall, and explore the bedrooms, the library, the kitchen and the store room on the way up to the tower tops and the treasure room at the very top. New blocks: pale stone, sandstone, dark stone, slate roof, window and iron bars. Dig them to take them home, or buy them from merchants. Your older worlds get the new castles too. Castles you have already dug or built in keep their old look, so nothing you made is lost.</p>
   <p>Some castles are small towers, some are huge. Climb the towers, walk along the top of the wall, and look for the treasure room high in the main building: its gems are yours to dig. Castle blocks can be dug and used for your own buildings.</p>
@@ -440,7 +440,12 @@ Settings and grown-ups: settings, parentstart, grownups
     <li>On a phone or tablet, pinch to zoom. On a computer, the mouse wheel zooms too. Tap outside the map, press <kbd>M</kbd> or <kbd>Esc</kbd> to close it. A quiz, a card or a fight closes it by itself.</li>
     <li>Your map is kept in your own saved game, one map for each world. Visiting a friend's world fills in a map of that world in your game only. Nobody else sees your map.</li>
   </ul>
-  <p>Lost, or far from home? The purple button at the top right takes you back to the place where you started, safely on top of the land. It takes 5 minutes to cast (the button counts down, and you can keep playing while you wait), and after you use it, it needs 1 hour before it works again.</p>
+  <p>Every castle has a waystone in its courtyard. Walk near it and it wakes up. From any waystone you can travel to any other waystone you have woken, for free, in a shimmer. Far from a waystone? Tap the purple Travel button, pick a place and wait 10 seconds while the shimmer gathers. After that, Travel rests for 10 minutes. Where you started is always in the list. You can't travel from a dungeon, during a quest, or from an airship, and the sky islands can only be reached by airship.</p>
+  <ul>
+    <li>A waystone is a carved stone pillar with a crystal on top and a ring on the ground. Asleep, its crystal is grey. Awake, it glows blue, and it shows on your map as a blue crystal. A small tower house has its waystone just outside its gate.</li>
+    <li>Step into the ring (or tap the waystone) to see every place you can go, then tap <strong>Go</strong>. On the map, tap a place, then <strong>Travel</strong>.</li>
+    <li>While Travel casts, the button counts down. Walking more than a few steps, or a quiz, stops it: "The shimmer faded. Try again." Vital and your pet travel with you.</li>
+  </ul>
   <a class="top" href="#main">Back to top</a>
   </section>
 

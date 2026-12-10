@@ -1,1 +1,2 @@
-If your hero ever ends up outside a dungeon during a run, the game now brings them straight back to their room below, so the dungeon never goes dark.
+Castles now have waystones! Wake one by walking near it, then travel between castles in a shimmer. The purple button is now Travel.
+Step into a waystone's ring and tap Go. From a waystone travel never rests; from anywhere it takes 10 seconds, then rests 10 minutes.

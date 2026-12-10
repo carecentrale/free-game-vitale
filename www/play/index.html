@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.284">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.285">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -593,7 +593,7 @@
   [style*="background:#1e2236"] input,[style*="background:#1d2440"] input{border:2px solid var(--wb)!important;background:#fff!important;color:var(--wt)!important}
   #mapBox .mapPanel{background:var(--wp)!important;border:4px solid var(--wb);box-shadow:0 4px 0 rgba(60,35,15,.45);color:var(--wt)}#mapBox .mapKey{color:var(--wt)!important}#mapBox .mapView{background:#ead6b0;border:2px solid var(--wb)}
   #mapBox button{background:#fff6e6;color:var(--wt);border:2px solid var(--wb)}#mapBox .mapX{background:var(--wbr);color:#fff;border:0}#mapBox .mapRow{background:var(--wp2)}#mapBox .mapRow.on,#mapBox .mapTabs button.on{background:#2f6fd6;color:#fff;border-color:#1d4f9e}
-  #mapBox .mapCard{background:var(--wp2);border:2px solid var(--wb)}#mapBox .mapBtns button{background:var(--wg);color:#fff;border:0;box-shadow:inset 0 -4px 0 var(--wgd)}#mapBox .mapBtns button.off{background:#8a8a8a;box-shadow:none}
+  #mapBox .mapCard{background:var(--wp2);border:2px solid var(--wb)}#mapBox .mapBtns button{background:var(--wg);color:#fff;border:0;box-shadow:inset 0 -4px 0 var(--wgd)}#mapBox .mapBtns button.off{background:#8a8a8a;box-shadow:none}#mapBox .mapBtns button.go{background:#8e44ad;box-shadow:inset 0 -4px 0 #6c2f87}#mapBox .mapWhy{display:block;width:100%;opacity:.85}
   #settings .row,#bag .row,#settings .slot,#bag .slot{background:var(--wp2)!important;color:var(--wt)!important;border-color:#d8b88a!important}
   #settings .title,#bag .title{color:var(--wh)!important;text-shadow:none!important}
   #bag .drop{background:#c0492f!important;color:#fff!important}
@@ -769,7 +769,7 @@ var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LIN
 <div id="hudBtn"></div>
 <div id="quit"><div style="font-weight:700;font-size:19px">Quit the game?</div><div style="margin-top:6px;opacity:.85;font-size:14px">Your game is saved first.</div><button id="quitYes">Save and quit</button><button id="quitLogOff">Log off (pick another game)</button><button id="quitNo">Keep playing</button></div>
 <!-- The buttons at the top right sit in one row, so they can never lie on top of each other whatever their text or the screen size (0.6.69) -->
-<div id="topbar"><div id="teleBtn" title="Teleport to the start">&#10022;</div><div id="powersBtn" role="button" aria-label="Powers" title="Powers"><span class="star">&#9733;</span><span class="pl">Powers</span></div><div id="jarBtn" role="button" aria-label="Gem Jar" title="Gem Jar"></div><div id="puIcons" aria-label="Power-ups"></div><div id="mapBtn" role="button" aria-label="Map" title="Map (M)">Map</div><div id="settingsBtn">Settings</div><div id="viewBtn" role="button" aria-label="Change view" title="Change view (V)"><svg viewBox="0 0 24 24"><path d="M1.5 12C4.5 6.5 8 4.5 12 4.5S19.5 6.5 22.5 12C19.5 17.5 16 19.5 12 19.5S4.5 17.5 1.5 12Z" fill="#fff"/><circle cx="12" cy="12" r="4.2" fill="#3b6fd8"/><circle cx="12" cy="12" r="1.9" fill="#111"/></svg><span class="pl">View</span></div><div id="toggle">Controls</div></div>
+<div id="topbar"><div id="teleBtn" role="button" aria-label="Travel" title="Travel">&#10022;</div><div id="powersBtn" role="button" aria-label="Powers" title="Powers"><span class="star">&#9733;</span><span class="pl">Powers</span></div><div id="jarBtn" role="button" aria-label="Gem Jar" title="Gem Jar"></div><div id="puIcons" aria-label="Power-ups"></div><div id="mapBtn" role="button" aria-label="Map" title="Map (M)">Map</div><div id="settingsBtn">Settings</div><div id="viewBtn" role="button" aria-label="Change view" title="Change view (V)"><svg viewBox="0 0 24 24"><path d="M1.5 12C4.5 6.5 8 4.5 12 4.5S19.5 6.5 22.5 12C19.5 17.5 16 19.5 12 19.5S4.5 17.5 1.5 12Z" fill="#fff"/><circle cx="12" cy="12" r="4.2" fill="#3b6fd8"/><circle cx="12" cy="12" r="1.9" fill="#111"/></svg><span class="pl">View</span></div><div id="toggle">Controls</div></div>
 <div id="bagBtn">Bag (B)</div>
 <div id="recent"></div>
 <div id="qb"></div>
@@ -4498,6 +4498,78 @@ function staffMemAdd(mem, key, what, day) {
   return mem;
 }
 // ---- end of castle staff rules ----
+// ---- Waystones: the rules (SPEC-132, EPIC-17) ----
+// Every castle has one waystone: a carved pillar with a crystal and a ring on the ground, in the courtyard beside the path,
+// 4 to 8 blocks inside the gatehouse. A castle with no open place there (a tower house has no courtyard; a pool or a
+// fountain can fill the place) has it just outside the gate, beside the road (the builder's question 2 of the hand-off).
+// It is drawn (never a block): nothing here changes the land, so worlds made before this version have their waystones too.
+// Where it stands comes from the castle's plan and the seed only, so every device sees the same waystone. The travel engine
+// stands a hero on the nearest dry, free spot (travelSpot): never in water, inside blocks or in the air.
+// No THREE, no chance, no clock.
+const TRAVEL = { wake: 15, shimmer: 3, cast: 10, rest: 10, move: 3, gems: 0 };   // the owner's numbers (part 'map'): blocks, seconds, minutes, blocks, gems
+function setTravelSettings(v) {
+  const n = (k, d) => Number.isFinite(v[k]) ? Math.round(v[k]) : d;
+  TRAVEL.wake = n('waystone_wake', 15); TRAVEL.shimmer = n('travel_shimmer', 3); TRAVEL.cast = n('travel_cast', 10);
+  TRAVEL.rest = n('travel_rest', 10); TRAVEL.move = n('travel_cancel_move', 3); TRAVEL.gems = n('travel_gems', 0);
+}
+const WS_RING = 1.3;          // blocks: the ring's radius (stepping into it opens the waystone's card)
+// A courtyard cell where a waystone can stand: the floor is solid, with 4 blocks of air above it
+function wsCellOpen(c, a, b) {
+  if (a < 0 || b < 0 || a >= c.A || b >= c.B) return false;
+  const near = c.towers.filter(tw => Math.abs(a + 0.5 - tw.a) <= tw.R + 1.5 && Math.abs(b + 0.5 - tw.b) <= tw.R + 1.5), sb = structFor(c);
+  if (!solid(sb(c, a, b, -1, near))) return false;
+  for (let ry = 0; ry < 4; ry++) { const t = sb(c, a, b, ry, near); if (t !== undefined && t !== T.AIR) return false; }
+  return true;
+}
+// The waystone of castle c: { a, b, inside, x, z, y } in the castle's frame and the world (y: the feet's level inside the
+// courtyard, null outside the gate, where the land decides)
+function waystoneOf(c) {
+  if (c.wsp) return c.wsp;
+  const mid = c.A / 2, side = hash3(c.num, 3, 17, seed + CASTLE_SALT) < 0.5 ? -1 : 1, life = courtyardSpots(c);
+  let at = null;
+  if (c.kind !== 'tower') {
+    find: for (let b = 9; b <= 13; b++) for (const s of [side, -side]) for (const off of [3, 4]) {
+      const a = Math.floor(mid - 0.5 + s * off);
+      if (life.some(l => Math.abs(l.a - a) <= 3 && Math.abs(l.b - b) <= 3)) continue;   // never in a stall's or the well's place
+      let ok = true;
+      for (let i = -1; i <= 1 && ok; i++) for (let j = -1; j <= 1 && ok; j++) ok = wsCellOpen(c, a + i, b + j) && Math.abs(a + i + 0.5 - mid) > 1.5;   // the ring never covers the path
+      if (ok) { at = { a, b, inside: true }; break find; }
+    }
+  }
+  if (!at) at = { a: Math.floor(mid - 0.5 + side * 4), b: -((c.margin || 0) + 3), inside: false };   // outside the gate, beside the road
+  const [x, z] = cellToWorld(c, at.a, at.b);
+  c.wsp = { ...at, x, z, y: at.inside ? c.floorY : null };
+  return c.wsp;
+}
+// The nearest spot to (x, z) where a hero can stand (within r blocks): solid ground below (never water), the feet and the
+// head in air. Searched from yTop down in each column, nearest columns first. [x, y, z] (the middle of the cell, the feet
+// just above the ground) or null.
+function travelSpot(x, z, yTop = H - 2, r = 6) {
+  const fx = Math.floor(x), fz = Math.floor(z), top = Math.max(2, Math.min(H - 2, Math.floor(yTop)));
+  const ring = [];
+  for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (dx * dx + dz * dz <= r * r) ring.push([dx, dz, dx * dx + dz * dz]);
+  ring.sort((p, q) => p[2] - q[2] || p[0] - q[0] || p[1] - q[1]);
+  for (const [dx, dz] of ring) {
+    const cx = fx + dx, cz = fz + dz;
+    if (!inPlay(cx, cz)) continue;
+    for (let y = top; y >= 1; y--) {
+      const feet = get(cx, y, cz);
+      if (feet === T.WATER) break;   // water here: never stand in it (try the next column)
+      if (feet !== T.AIR || get(cx, y + 1, cz) !== T.AIR) continue;
+      const under = get(cx, y - 1, cz);
+      if (under === T.AIR) continue;
+      if (under === T.WATER) break;
+      return [cx + 0.5, y + 0.01, cz + 0.5];
+    }
+  }
+  return null;
+}
+// Where a hero stands after travel to a castle's waystone: in its ring (the courtyard's floor, or the land outside the gate)
+function waystoneSpot(c) {
+  const w = waystoneOf(c);
+  return travelSpot(w.x, w.z, w.inside ? w.y + 3 : H - 2, 6);
+}
+// ---- end of waystone rules ----
 // ---- Castle detail: the rules (0.6.254, SPEC-107) ----
 // Where the castle staff work and live: workplaces drawn by the places they work at, animals, smoke, food at meals and the
 // castle's sounds. Everything comes from the castle's plan, the seed and the shared clock (the castle day of SPEC-106), so
@@ -8535,7 +8607,7 @@ const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mi
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', winter_lights: 'Winter Lights' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', travel: 'Travel', winter_lights: 'Winter Lights' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
@@ -8984,63 +9056,48 @@ bagEl.addEventListener('click', e => {
 });
 document.getElementById('bagBtn').addEventListener('click', () => toggleBag());
 
-// ---- Teleport to the start: free. Cast for 5 minutes, then wait 1 hour before the next one ----
-const TELE_CAST = 5 * 60;                 // seconds to cast
-const TELE_RECHARGE = 60 * 60 * 1000;     // ms until it can be used again
+// ---- Travel (SPEC-132, EPIC-17; the teleport to the start of 0.6.15 before) ----
+// The purple button (same place, same colour) is now Travel: it opens the world map with the Travel list. Travel from
+// anywhere casts for the owner's travel_cast seconds (the button counts down; moving more than travel_cancel_move blocks or a
+// quiz stops it), then rests travel_rest minutes by the server clock. From a waystone the shimmer is travel_shimmer seconds
+// and never rests. The engine (travelBegin, travelTick, travelArrive) and its words are in "Waystones and travel in the
+// world"; this part keeps the button and the clock.
 const teleBtn = document.getElementById('teleBtn');
-let teleCast = -1;                        // seconds left in the cast, -1 when not casting
-let teleEndAt = 0;                        // clock time (ms) when the cast finishes; keeps time while the tab is in the background
-let teleReadyAt = 0;                      // time (ms) when the next teleport is ready
-try { teleReadyAt = Number(localStorage.getItem('teleReadyAt')) || 0; } catch (e) {}
+let travelReadyAt = 0;                    // server time (ms) when travel from anywhere is ready again
+try { travelReadyAt = Number(localStorage.getItem('travelReadyAt')) || 0; } catch (e) {}
 function fmtWait(ms) {
   const m = Math.ceil(ms / 60000);
   return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + ' min';
 }
-teleBtn.addEventListener('click', () => {
-  if (teleCast >= 0) { say('Casting the teleport...', 1500); return; }
-  const left = teleReadyAt - trustedNow();
-  if (left > 0) { say('Teleport ready in ' + fmtWait(left), 2000); return; }
-  teleEndAt = Date.now() + TELE_CAST * 1000;
-  teleCast = TELE_CAST;
-  say('Casting the teleport... ' + Math.ceil(TELE_CAST / 60) + ' minutes', 2500);
-});
+teleBtn.addEventListener('click', () => travelButton());
 // Keeps the cast finishing even when the game tab is in the background (the game loop is paused then)
-setInterval(() => { if (teleCast >= 0) updateTeleport(0); }, 1000);
+setInterval(() => { if (travelCast) updateTeleport(0); }, 1000);
 function fmtCountdown(sec) {
   const t = Math.max(0, Math.ceil(sec));
   return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
 }
+const travelRestLeft = () => Math.max(0, travelReadyAt - trustedNow());
 function updateTeleport(dt) {
-  if (teleCast >= 0) {
-    // Use the clock, not the frame time: the game loop pauses when the tab is in the background
-    teleCast = Math.max(0, (teleEndAt - Date.now()) / 1000);
-    if (teleCast <= 0 && typeof DG !== 'undefined' && DG) teleCast = 0;   // 0.6.284 (Nick's black dungeon of 10 Dec 2026): a cast that ends below waits until the hero is back up
-    else if (teleCast <= 0) {
-      teleCast = -1;
-      sfx('teleport');
-      // Start point, three blocks up so the character drops in safely
-      [px, py, pz] = topSpawnPoint();
-      vx = 0; vy = 0; vz = 0;
-      teleReadyAt = trustedNow() + TELE_RECHARGE;
-      try { localStorage.setItem('teleReadyAt', String(teleReadyAt)); } catch (e) {}
-      say(txt('Teleported to the start'), 2000);
-      tutReplace();
-    }
-  }
-  const wait = teleCast < 0 && teleReadyAt - trustedNow() > 0;
-  teleBtn.classList.toggle('wait', teleCast >= 0 || wait);
-  teleBtn.title = teleCast >= 0 ? 'Casting...' : wait ? txt('Ready in {0}', [fmtWait(teleReadyAt - trustedNow())]) : txt('Teleport to the start');
-  // While casting, the button counts down (m:ss) so it is clear the teleport is in progress
-  const label = teleCast >= 0 ? fmtCountdown(teleCast) : '&#10022;';
+  travelTick(dt);
+  const left = travelRestLeft(), cast = travelCast ? Math.max(0, (travelCast.endAt - Date.now()) / 1000) : -1;
+  teleBtn.classList.toggle('wait', cast >= 0 || left > 0);
+  const title = cast >= 0 ? TRAVEL_TEXT.casting : left > 0 ? txt(TRAVEL_TEXT.rest, [fmtWait(left)]) : TRAVEL_TEXT.button;
+  if (teleBtn.title !== title) { teleBtn.title = title; teleBtn.setAttribute('aria-label', title); }
+  // While casting, the button counts down (m:ss); while resting, it shows the time left
+  const label = cast >= 0 ? fmtCountdown(cast) : left > 0 ? fmtCountdown(left / 1000) : '&#10022;';
   if (teleBtn.dataset.label !== label) {
     teleBtn.dataset.label = label;
     teleBtn.innerHTML = label;
-    teleBtn.style.fontSize = teleCast >= 0 ? '11px' : '18px';
+    teleBtn.style.fontSize = label.length > 2 && label[0] !== '&' ? '11px' : '18px';
   }
 }
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.285', title: 'Waystones and travel', items: [
+    'Castles now have waystones! Wake one by walking near it, then travel between castles in a shimmer. The purple button is now Travel.',
+    'Step into a waystone\'s ring and tap Go. From a waystone travel never rests; from anywhere it takes 10 seconds, then rests 10 minutes.',
+  ] },
   { v: '0.6.284', title: 'Never stuck in a dark dungeon', items: ['If your hero ever ends up outside a dungeon during a run, the game now brings them straight back to their room below, so the dungeon never goes dark.'] },
   { v: '0.6.283', title: 'Your colours on your hero', items: [
     'Your Dyer colours now show on your hero: shirt, trousers, shoes and belt, on every outfit. Try it shows a colour or look on your own hero first.',
@@ -12810,7 +12867,7 @@ const TUT_ROWS = [
     starts: f => f.bagFull, done: (S, ev) => ev.type === 'drop' },
   { id: 'quiz', kind: 'lesson', touch: 'Look, a friend with a ?! Walk to it and tap it.', keys: 'Look, a friend with a ?! Walk to it and click it.',
     starts: f => f.quizFriend, gone: f => !f.quizFriend, done: (S, ev) => ev.type === 'quiz' },
-  { id: 'home', kind: 'lesson', touch: 'Far from home? The teleport button takes you back to the start.', glow: 'tele', ok: true,
+  { id: 'home', kind: 'lesson', touch: 'Far from home? The purple Travel button takes you back to the start.', glow: 'tele', ok: true,
     starts: f => f.fromStart > 150, done: (S, ev) => ev.type === 'ok' },
   { id: 'save', kind: 'lesson', touch: 'Your game saves by itself. Next time, tap Load my game.', ok: true,
     starts: f => f.played >= 300, done: (S, ev) => ev.type === 'ok' },
@@ -13620,7 +13677,7 @@ const MIRELO_TIPS = [
   'On a computer, point with the mouse and press F to cast.',
   'The more you fight, the stronger your Fighting power grows.',
   'Wait until a monster is in clear sight, then cast. A sure shot saves your magic.',
-  'Lost? You can always teleport back to the start.',
+  'Lost? The purple Travel button can always take you back to the start.',
 ];
 const MIRELO_DEFAULTS = { visit: 15, stay: 3, away: 24, unlock: 5, retry: 2 };
 const mireloSet = { ...MIRELO_DEFAULTS };   // minutes between visits, minutes a visit lasts, hours away, minutes to the unlock, minutes to a retry
@@ -17550,6 +17607,8 @@ function mergeEaten(list) {
 function merchantAt(x, y) {
   const hm = humAt(x, y);   // a humstone (0.6.163, EPIC-8)
   if (hm) return hm;
+  const wst = wsTapAt(x, y);   // a castle's waystone (SPEC-132)
+  if (wst) return wst;
   const wlt = wlTapAt(x, y);   // today's Winter Lights lantern (0.6.189, SPEC-094)
   if (wlt) return wlt;
   const rf = raftTapAt(x, y);   // a raft, the shore from a raft, or water with a raft in the bag (0.6.255, SPEC-097)
@@ -19347,6 +19406,7 @@ function tapMerchant(m) {
   if (m.sky) { skyTap(m); return; }   // 0.6.140 (EPIC-5)
   if (m.hum) { openHumstone(m); return; }   // 0.6.163 (EPIC-8)
   if (m.wl) { wlLight(); return; }   // 0.6.189 (SPEC-094)
+  if (m.waystone) { wsTap(m); return; }   // SPEC-132 (EPIC-17)
   if (m.cat) { catTap(m); return; }   // 0.6.195 (SPEC-103)
   if (m.staff) { openStaff(m); return; }   // 0.6.243 (SPEC-106)
   if (m.raft) { raftTap(m); return; }   // 0.6.255 (SPEC-097)
@@ -19367,6 +19427,7 @@ function frame(now) {
   else if (sharedLead()) { try { updateEnemies(dt); updateSpawns(dt); } catch (e) { logError(e, 'shared world'); } }   // the leading device keeps the world going while its child reads a question (SPEC-024)
   updateOthers(dt);
   updateMap(dt);
+  updateWaystones(dt);
   try { updateMirrors(dt); updateFriendMirrors(dt); } catch (e) { logError(e, 'shared world'); }
   try { updateView(); } catch (e) { logError(e, 'rebuild'); }
   dirty = false;
@@ -22589,7 +22650,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.284';
+const VERSION = '0.6.285';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23114,6 +23175,9 @@ const MARKET_SETTINGS = [
   // SPEC-131 (EPIC-17): the world map. Size of an explored square (blocks), how near the hero must come for a square to count
   // as explored (blocks), and the zoom steps between the hero's surroundings and the whole land explored
   ['map_cell', 'map', 16, 8, 64], ['map_reveal', 'map', 48, 16, 128], ['map_zoom_steps', 'map', 4, 1, 8],
+  // SPEC-132 (EPIC-17): waystones and travel. Blocks to wake a waystone, seconds of the shimmer from a waystone and of the cast
+  // from anywhere, minutes travel from anywhere rests, blocks of moving that stop a cast, gems a travel costs (0: free)
+  ['waystone_wake', 'map', 15, 5, 40], ['travel_shimmer', 'map', 3, 1, 10], ['travel_cast', 'map', 10, 3, 60], ['travel_rest', 'map', 10, 0, 120], ['travel_cancel_move', 'map', 3, 1, 10], ['travel_gems', 'map', 0, 0, 100],
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -23200,6 +23264,7 @@ function applyMarket(v) {
     fr: { rate: v.fr_voice_rate, tries: v.fr_speak_tries, below: v.fr_band_below_share, names: v.fr_world_names, kinds: [v.fr_kind_1, v.fr_kind_2, v.fr_kind_3, v.fr_kind_4, v.fr_kind_5, v.fr_kind_6, v.fr_kind_7] } });
   if (typeof frLoad === 'function') frLoad();   // French just offered: read the lists
   setWaySettings(v);   // SPEC-131 (EPIC-17): the Map and travel card
+  setTravelSettings(v);   // SPEC-132 (EPIC-17): waystones and travel
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -29119,7 +29184,7 @@ function dunStatueCells(rm, a, b) {
 let dunStillT = 0;
 const dunHeroOut = () => !Number.isFinite(px + py + pz) || px < DUN_X0 - 2 || px > DUN_X0 + DUN_WS + 2 || pz < DUN_Z0 - 2 || pz > DUN_Z0 + dunP.DZ + 2 || py < DUN_Y0 - 6 || py > DUN_Y0 + DUN_HY + 6;
 function dunHeroBack(step) {
-  const clue = [step, teleCast >= 0 ? 'teleport' : '', raftOn ? 'raft' : '', heroLedge ? 'ledge' : '', skyRide ? 'sky' : '', paused ? 'paused' : '', DG.wn !== undefined && worldN !== DG.wn ? 'world' : '',
+  const clue = [step, travelCast ? 'travel' : '', raftOn ? 'raft' : '', heroLedge ? 'ledge' : '', skyRide ? 'sky' : '', paused ? 'paused' : '', DG.wn !== undefined && worldN !== DG.wn ? 'world' : '',
     Math.hypot(px - (DG.stone.x + 1.5), pz - (DG.stone.z + 1.5)) < 1 ? 'stone' : ''].filter(Boolean).join(' ');
   dunLogOnce('dungeon_hero_back', clue, 10000);   // a gameplay record: game words only
   logError(new Error('hero outside the dungeon during a run (' + clue + ')'), 'dungeons');
@@ -30286,6 +30351,274 @@ document.getElementById('mapBtn').addEventListener('click', () => toggleMap());
 addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !(e.target && e.target.tagName === 'INPUT')) toggleMap(); });
 // ---- end of the world map ----
 
+// ---- Waystones and travel in the world (SPEC-132, EPIC-17) ----
+// Every castle's waystone (rules above: "Waystones: the rules") is drawn near the hero: the KayKit carved pillar (the
+// Underhum's pillar_decorated, CC0, asked for only when a castle is near), a crystal and a ring on the ground, grey while
+// asleep, blue once awake for this hero. Coming within the owner's waystone_wake blocks wakes it once (per hero and world,
+// kept with the explored map in the saved game: mapCur.woken). Stepping into the ring or tapping the waystone opens its card:
+// every awake waystone and Where you started (SPEC-133 adds waymarks through wsPlaceHooks), each with Go (a shimmer, free, no
+// rest). The Travel button opens the map with the Travel list; Travel there casts, then rests (see "Travel" above).
+// One travel engine for everything: travelBegin(place, from) -> travelTick -> travelArrive(place). A place is
+// { kind, id, name, x, z, spot() }; spot() gives where the hero stands ([x, y, z] or null). Nothing here is sent: in a shared
+// world the others see the hero's move like any move, and a jump that far shows a shimmer there (travelSeenJump).
+const TRAVEL_TEXT = {
+  button: 'Travel', travel: 'Travel', go: 'Go', awake: 'The waystone of {0} is awake!', card: 'Waystone of {0}', cardNote: 'Pick a place to go. Travel from a waystone is free and never needs a rest.',
+  none: 'Wake more waystones by walking near castles.', arrive: 'A shimmer, a hop, and here you are!', faded: 'The shimmer faded. Try again.',
+  casting: 'The shimmer is gathering. Stand still...', shimmer: 'A shimmer...', rest: 'Travel is resting. Ready in {0}.', sleeping: 'Walk near its waystone to wake it. Then you can travel here.',
+  here: 'You are here.', below: "The waystones can't hear you down here.", quest: 'Finish your quest run first.', aboard: 'Not while the airship is flying. Travel from the ground.',
+  mast: 'Step off the Lanternmast first.', busy: 'Close the card first, then travel.', fight: 'Not in the middle of a fight!', gems: 'You need {0} gems to travel.',
+  noSpot: 'The land there is not safe to stand on. Try another place.', waystone: 'Waystone', close: 'Close',
+};
+// Why travel can't start (or must stop) now: [reason word, words for the child] or null. `own`: the travel's own card is open.
+function travelBlocked(own = false) {
+  if (dunP || document.body.classList.contains('dunIn') || (typeof DG !== 'undefined' && DG)) return ['below', TRAVEL_TEXT.below];   // 0.6.284: never out of a dungeon run
+  if (typeof dunTeamReady !== 'undefined' && dunTeamReady) return ['quest', TRAVEL_TEXT.quest];   // waiting at a humstone to go down with a team
+  if (skyRide && skyRide.j !== undefined) return ['aboard', TRAVEL_TEXT.aboard];
+  if (skyBodies.some(b => b.mast && b.pt(px, py - 0.15, pz))) return ['mast', TRAVEL_TEXT.mast];
+  if (fight || Date.now() - lastFightAt < 2000) return ['fight', TRAVEL_TEXT.fight];
+  if (quizPanel) return ['quiz', TRAVEL_TEXT.busy];
+  if (!own && (tipPanel || teachPanel || (tradePanel && !tradePanel.waystone) || (typeof storyOpen === 'function' && storyOpen()))) return ['card', TRAVEL_TEXT.busy];
+  return null;
+}
+// The places a hero can travel to in this world: Where you started and every awake waystone (and SPEC-133's)
+const wsPlaceHooks = [];
+function travelPlaces() {
+  const cur = mapEnsure(), out = [{ kind: 'start', id: 'start', name: MAP_TEXT.start, x: CENTER + 0.5, z: CENTER + 0.5, spot: travelStartSpot }];
+  const cs = [...cur.woken].map(id => mapCastle(cur, id)).filter(Boolean).sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
+  for (const c of cs) { const w = waystoneOf(c.c); out.push({ kind: 'castle', id: c.id, name: c.name, x: w.x, z: w.z, spot: () => waystoneSpot(c.c) }); }
+  for (const f of wsPlaceHooks) { try { f(out); } catch (e) {} }
+  return out;
+}
+// Where you started: on top of the land near the middle, as the teleport always did, never in water
+function travelStartSpot() {
+  const [x, , z] = topSpawnPoint();
+  return travelSpot(x, z, H - 2, 6) || travelSpot(CENTER, CENTER, H - 2, 12);
+}
+// The waystone the hero stands at (within 3 blocks of its ring): travel from here is the free shimmer
+function wsHere() {
+  for (const L of wsNear.values()) if (Math.hypot(L.w.x - px, L.w.z - pz) <= WS_RING + 2 && Math.abs(L.y - py) < 4 && mapEnsure().woken.has(L.id)) return L;
+  return null;
+}
+let travelCast = null;   // { place, from, endAt, x, z, sparkT } while the shimmer gathers
+function travelBegin(place, from) {
+  if (travelCast) { say(TRAVEL_TEXT.casting, 1500); return false; }
+  const no = travelBlocked(true);
+  if (no) { say(no[1], 2500); logEvent('travel_stopped', no[0]); return false; }
+  if (from === 'anywhere' && travelRestLeft() > 0) { say(txt(TRAVEL_TEXT.rest, [fmtWait(travelRestLeft())]), 2500); return false; }
+  if (TRAVEL.gems > 0 && from === 'anywhere' && (inv.gem || 0) < TRAVEL.gems) { say(txt(TRAVEL_TEXT.gems, [TRAVEL.gems]), 2500); return false; }
+  if (Math.hypot(place.x - px, place.z - pz) < 4) { say(TRAVEL_TEXT.here, 2000); return false; }
+  const secs = from === 'anywhere' ? TRAVEL.cast : TRAVEL.shimmer;
+  travelCast = { place, from, endAt: Date.now() + secs * 1000, x: px, z: pz, sparkT: 0 };
+  if (tradePanel && tradePanel.waystone) closeTrade();
+  if (mapOpen) toggleMap(false);
+  say(from === 'anywhere' ? TRAVEL_TEXT.casting : TRAVEL_TEXT.shimmer, Math.min(4000, secs * 1000));
+  sfx('open');
+  return true;
+}
+function travelStop(why) {
+  if (!travelCast) return;
+  travelCast = null;
+  say(TRAVEL_TEXT.faded, 2500); sfx('fizzle');
+  logEvent('travel_stopped', why);
+}
+function travelTick(dt) {
+  const T0 = travelCast;
+  if (!T0) return;
+  if (Math.hypot(px - T0.x, pz - T0.z) > TRAVEL.move) return travelStop('moved');
+  const no = travelBlocked(true);
+  if (no) return travelStop(no[0]);
+  T0.sparkT -= dt;
+  if (T0.sparkT <= 0 && !calmMotion) { T0.sparkT = 0.25; fxSparkle(px + rnd(-0.6, 0.6), py + rnd(0.2, 1.6), pz + rnd(-0.6, 0.6)); }
+  if (Date.now() >= T0.endAt) { travelCast = null; travelArrive(T0.place, T0.from); }
+}
+// The hero arrives: the land is made first (get() makes a chunk the first time it is read), then the safe spot, then the move
+function travelArrive(place, from) {
+  const spot = place.spot ? place.spot() : travelSpot(place.x, place.z);
+  if (!spot) { say(TRAVEL_TEXT.noSpot, 2500); logEvent('travel_stopped', 'nospot'); return false; }
+  if (TRAVEL.gems > 0 && from === 'anywhere' && !gemChange(-TRAVEL.gems, 'travel')) { say(txt(TRAVEL_TEXT.gems, [TRAVEL.gems]), 2500); return false; }
+  if (!calmMotion) fxSparkle(px, py + 1, pz);
+  [px, py, pz] = spot;
+  vx = vy = vz = 0;
+  const pet = pets.get('me');
+  if (pet) { pet.x = px - 1.2; pet.z = pz - 1.2; pet.y = py; }   // the pet comes along
+  tutReplace();   // Vital comes along (and the practice things move near)
+  fxSparkle(px, py + 1, pz); sfx('teleport');
+  say(TRAVEL_TEXT.arrive, 2500);
+  if (from === 'anywhere') { travelReadyAt = trustedNow() + TRAVEL.rest * 60000; try { localStorage.setItem('travelReadyAt', String(travelReadyAt)); } catch (e) {} }
+  wsRingIn = place.kind === 'castle' ? place.id : wsRingIn;   // arriving in a ring does not open its card: step out and in again
+  logEvent('travel', from + ' ' + place.kind);   // where from and what kind of place: never a name or a place
+  mapDirty = true;
+  return true;
+}
+// The Travel button: the map with the Travel list (or the reason travel can't start)
+function travelButton() {
+  if (travelCast) { say(TRAVEL_TEXT.casting, 1500); return; }
+  const no = travelBlocked();
+  if (no) { say(no[1], 2500); return; }
+  sfx('tap');
+  toggleMap(true); mapTab = 'places';
+  const side = document.getElementById('mapSide');
+  if (side) side.classList.add('open');   // a phone held upright: the drawer opens with the list
+  mapSideDraw();
+}
+// The map: Travel on a place's card; awake waystones as blue crystals; castles asleep say how to wake them
+mapCardHooks.push(p => {
+  const t = travelPlaces().find(q => q.kind === p.kind && q.id === p.id);
+  if (!t) return p.kind === 'castle' ? `<small class="mapWhy">${esc(TRAVEL_TEXT.sleeping)}</small>` : '';
+  return `<button type="button" class="go" data-mtravel="1">${esc(TRAVEL_TEXT.travel)}</button>`;
+});
+mapClickHooks.push(e => {
+  if (!e.target.closest('[data-mtravel]') || !mapSel) return false;
+  const t = travelPlaces().find(q => q.kind === mapSel.kind && q.id === mapSel.id);
+  if (t) travelBegin(t, wsHere() ? 'waystone' : 'anywhere');
+  return true;
+});
+mapDrawHooks.push((g, s, to, dpr) => {
+  for (const id of mapEnsure().woken) {
+    const c = mapCastle(mapEnsure(), id);
+    if (!c) continue;
+    const w = waystoneOf(c.c), [x, y] = to(w.x, w.z), r = 5 * dpr;
+    g.fillStyle = '#6fd3ff'; g.strokeStyle = '#1d2440'; g.lineWidth = 1.5 * dpr;
+    g.beginPath(); g.moveTo(x, y - r * 1.4); g.lineTo(x + r, y); g.lineTo(x, y + r * 1.4); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke();
+  }
+});
+// ---- The waystones near the hero ----
+const wsNear = new Map();   // castle id -> { id, c, w, y, g, crystal, ring, awake }
+let wsT = 0, wsRingIn = null, wsModel = null, wsModelAsked = false;
+const wsGeo = { crystal: new THREE.OctahedronGeometry(0.28), ring: new THREE.RingGeometry(WS_RING - 0.25, WS_RING, 36), base: new THREE.CylinderGeometry(0.32, 0.4, 1.9, 8) };
+const wsMat = {
+  sleep: new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.6 }), wake: new THREE.MeshStandardMaterial({ color: 0x8fe0ff, emissive: 0x3aa8ff, emissiveIntensity: 0.9, roughness: 0.3 }),
+  ringSleep: new THREE.MeshBasicMaterial({ color: 0x8a8f96, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }),
+  ringWake: new THREE.MeshBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }),
+  stone: new THREE.MeshStandardMaterial({ color: 0x8c8c94, roughness: 0.9, flatShading: true }),
+};
+for (const m of Object.values(wsMat)) m.userData.shared = true;
+function wsLoadModel() {
+  if (wsModelAsked) return;
+  wsModelAsked = true;
+  loadModel('/models/underhum/kaykit-dungeon/pillar_decorated.glb').then(s => {
+    if (!s) return;
+    const box = new THREE.Box3().setFromObject(s), h = Math.max(0.01, box.max.y - box.min.y), k = 1.9 / h;
+    s.scale.setScalar(k); s.position.y = -box.min.y * k;
+    s.traverse(o => { if (o.isMesh) { o.material.userData.shared = true; } });
+    wsModel = s;
+    for (const L of wsNear.values()) wsDress(L);
+  });
+}
+// The pillar: the model once it is there, a stone column drawn in code until then (or if it can't load)
+function wsDress(L) {
+  if (L.pillar) L.g.remove(L.pillar);
+  L.pillar = wsModel ? wsModel.clone() : new THREE.Mesh(wsGeo.base, wsMat.stone);
+  if (!wsModel) L.pillar.position.y = 0.95;
+  L.g.add(L.pillar);
+}
+// The feet's level at the waystone: the courtyard's floor, or the land outside the gate (never in water: on top of it)
+function wsGroundY(w) {
+  if (w.inside) return w.y;
+  if (w.gy === undefined) { const s = travelSpot(w.x, w.z, H - 2, 0); w.gy = s ? s[1] : WATER_Y + 1; }
+  return w.gy;
+}
+function wsMake(c) {
+  const w = waystoneOf(c), id = castleId(c), y = wsGroundY(w), g = new THREE.Group();
+  g.position.set(w.x, y, w.z);
+  const crystal = new THREE.Mesh(wsGeo.crystal, wsMat.sleep); crystal.position.y = 2.25; g.add(crystal);
+  const ring = new THREE.Mesh(wsGeo.ring, wsMat.ringSleep); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; g.add(ring);
+  scene.add(g);
+  const L = { id, c, w, y, g, crystal, ring, awake: false, pillar: null };
+  wsDress(L); wsLoadModel();
+  return L;
+}
+function wsLook(L, awake) {
+  if (L.awake === awake) return;
+  L.awake = awake;
+  L.crystal.material = awake ? wsMat.wake : wsMat.sleep;
+  L.ring.material = awake ? wsMat.ringWake : wsMat.ringSleep;
+}
+const WS_DRAW = 110;   // blocks: waystones drawn this near the hero
+// Every half second: the waystones near the hero (made or let go), waking, and stepping into a ring. The crystal turns
+// every frame.
+function updateWaystones(dt) {
+  if (dunP) { for (const L of wsNear.values()) L.g.visible = false; return; }
+  const t = performance.now() / 1000;
+  for (const L of wsNear.values()) { L.g.visible = true; if (!calmMotion) { L.crystal.rotation.y = t * (L.awake ? 1.2 : 0.3); L.crystal.position.y = 2.25 + (L.awake ? Math.sin(t * 2) * 0.08 : 0); } }
+  wsT -= dt;
+  if (wsT > 0) return;
+  wsT = 0.5;
+  const R = WS_DRAW + 40, keep = new Set();
+  for (const c of castlesIn(Math.floor(px - R), Math.floor(pz - R), Math.ceil(px + R), Math.ceil(pz + R))) {
+    const id = castleId(c), w = waystoneOf(c);
+    if (Math.hypot(w.x - px, w.z - pz) > WS_DRAW) continue;
+    keep.add(id);
+    if (!wsNear.has(id)) wsNear.set(id, wsMake(c));
+  }
+  for (const [id, L] of wsNear) if (!keep.has(id)) { scene.remove(L.g); wsNear.delete(id); }
+  const cur = mapEnsure();
+  let inRing = null;
+  for (const L of wsNear.values()) {
+    const d = Math.hypot(L.w.x - px, L.w.z - pz), dy = Math.abs(py - L.y);
+    if (!cur.woken.has(L.id) && d <= TRAVEL.wake && dy < 12) wsWake(L, cur);
+    wsLook(L, cur.woken.has(L.id));
+    if (d <= WS_RING && dy < 2) inRing = L;
+  }
+  if (inRing && wsRingIn !== inRing.id && !travelCast && !anyPanelOpen() && !mapOpen) wsOpen(inRing);
+  wsRingIn = inRing ? inRing.id : null;
+}
+function wsWake(L, cur) {
+  cur.woken.add(L.id); cur.castles.add(L.id); cur.dirty = true; mapDirty = true;
+  const name = castleNameOf(L.c);
+  say(txt(TRAVEL_TEXT.awake, [name]), 3500);
+  sfx('gem');
+  fxSparkle(L.w.x, L.y + 2.3, L.w.z); fxSparkle(L.w.x, L.y + 0.3, L.w.z);
+  logEvent('waystone_woken', 'castle ' + L.c.num);   // the castle's number from the seed: never a name or a place
+}
+// A tap on a waystone (from the tap chain: merchantAt)
+function wsTapAt(x, y) {
+  for (const L of wsNear.values()) {
+    const mid = new THREE.Vector3(L.w.x, L.y + 1.2, L.w.z), c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+    if (Math.hypot(x - sx, y - sy) <= Math.max(40, 1.2 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid))) return { waystone: true, L, group: L.g };
+  }
+  return null;
+}
+function wsTap(m) {
+  const L = m.L;
+  if (Math.hypot(L.w.x - px, L.w.z - pz) > 6) { say(txt('Walk closer to the waystone.'), 2000); return; }
+  if (!mapEnsure().woken.has(L.id)) wsWake(L, mapEnsure());
+  wsOpen(L);
+}
+// The waystone's card: every place with Go
+function wsOpen(L) {
+  if (tradePanel) return;
+  const no = travelBlocked();
+  if (no) { say(no[1], 2500); return; }
+  const el = document.createElement('div'); el.id = 'tradePanel'; tradePanel = { waystone: true, el, L };
+  wsCardDraw();
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target.closest('.qnot')) { closeTrade(); return; }
+    const b = e.target.closest('[data-wsgo]');
+    if (!b) return;
+    const [kind, ...rest] = b.dataset.wsgo.split('|'), p = travelPlaces().find(q => q.kind === kind && q.id === rest.join('|'));
+    if (p) travelBegin(p, 'waystone');
+  });
+  document.body.appendChild(el); paused = true;
+  sfx('open');
+}
+function wsCardDraw() {
+  if (!tradePanel || !tradePanel.waystone) return;
+  const L = tradePanel.L, list = travelPlaces().filter(p => !(p.kind === 'castle' && p.id === L.id));
+  const row = p => `<div class="trow"><span class="tside"><b>${esc(p.name)}</b>${p.from ? ` <small>${esc(p.from)}</small>` : ''}<small>${esc(unitsFar(Math.hypot(p.x - px, p.z - pz)))}</small></span><button class="tbuy" data-wsgo="${esc(p.kind + '|' + p.id)}">${esc(TRAVEL_TEXT.go)}</button></div>`;
+  tradePanel.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(txt(TRAVEL_TEXT.card, [castleNameOf(L.c)]))}</div></div><div class="qmsg">${esc(TRAVEL_TEXT.cardNote)}</div><div class="tlist">` +
+    list.map(row).join('') + (list.some(p => p.kind === 'castle') ? '' : `<div class="qmsg">${esc(TRAVEL_TEXT.none)}</div>`) + `</div><div class="qrow"><button class="qnot">${esc(TRAVEL_TEXT.close)}</button></div></div>`;
+}
+// Another hero who moved far at once (travel, a Send home, a world joined): a shimmer where they left and where they are
+function travelSeenJump(o, x0, z0) {
+  if (calmMotion || !Number.isFinite(x0) || Math.hypot(o.x - x0, o.z - z0) < 24) return;
+  if (Math.hypot(x0 - px, z0 - pz) < 60) fxSparkle(x0, (o.y || py) + 1, z0);
+  if (Math.hypot(o.x - px, o.z - pz) < 60) fxSparkle(o.x, (o.y || py) + 1, o.z);
+}
+// ---- end of waystones and travel in the world ----
+
 // ---- Shared world: block changes are sent live and saved every few seconds ----
 function shareBlock(x, y, z, t) {
   worldDirty = true;
@@ -30395,7 +30728,9 @@ function onPos(p, from) {
   heard.set(from, Date.now());
   const o = others.get(from);
   if (!o) return;
+  const x0 = o.x, z0 = o.z;
   for (const k of ['x', 'y', 'z', 'yaw']) if (Number.isFinite(pos[k])) o[k] = pos[k];
+  if (typeof travelSeenJump === 'function') travelSeenJump(o, x0, z0);   // SPEC-132: a hero who travelled shimmers where they left and arrive
   o.air = Array.isArray(pos.air) && pos.air.length === 4 && pos.air.every(Number.isFinite) ? pos.air : null;
   if (Array.isArray(pos.mv) && pos.mv.length === 2 && Number.isInteger(pos.mv[0]) && (pos.mv[1] === 'dj' || pos.mv[1] === 'up')) o.mv = pos.mv;
   o.m = { ...(o.m || {}), ...pos };
@@ -33159,6 +33494,11 @@ window.gameTest = {
   // 0.6.87: joining a world, notes, the player count and the map
   placeSafely, safeName, presenceNotes, addNote, say, toggleLog, get worldLog() { return worldLog.slice(); }, get logUnread() { return logUnread; }, toggleMap, get mapOpen() { return mapOpen; }, playersInWorld,
   worldMap: { cur: () => { const c = mapEnsure(); return { key: c.key, squares: c.cells.size, castles: [...c.castles], n: c.n, cell: c.cell }; }, places: t => mapPlaces(t), select: p => mapSelect(p, 'list'), show: p => mapShowWay(p), get goal() { return mapGoal; }, arrow: () => mapArrow(), save: () => JSON.parse(JSON.stringify(mapSave())), view: () => ({ ...mapView, radii: mapRadii() }), zoom: d => mapZoom(d), reveal: () => { mapRevealT = 1; mapReveal(0); }, side: () => (document.getElementById('mapSide') || {}).innerHTML || '', castlesNear: r => castlesIn(Math.floor(px - r), Math.floor(pz - r), Math.ceil(px + r), Math.ceil(pz + r)).map(c => ({ id: castleId(c), x: castleMid(c)[0], z: castleMid(c)[1], y: c.floorY, kind: c.kind, name: castleNameOf(c) })) },   // SPEC-131 (EPIC-17)
+  travel: { places: () => travelPlaces().map(p => ({ kind: p.kind, id: p.id, name: p.name, x: p.x, z: p.z })), go: (kind, id, from) => { const p = travelPlaces().find(q => q.kind === kind && q.id === id); return p ? travelBegin(p, from) : false; },
+    blocked: () => travelBlocked(), get cast() { return travelCast ? { from: travelCast.from, left: (travelCast.endAt - Date.now()) / 1000, kind: travelCast.place.kind } : null; }, end: () => { if (travelCast) travelCast.endAt = 0; travelTick(0); }, tick: () => travelTick(0),
+    rest: () => travelRestLeft(), noRest: () => { travelReadyAt = 0; }, button: () => travelButton(), settings: () => ({ ...TRAVEL }), here: () => { const L = wsHere(); return L ? L.id : null; },
+    near: () => [...wsNear.values()].map(L => ({ id: L.id, x: L.w.x, z: L.w.z, y: L.y, inside: L.w.inside, awake: L.awake, name: castleNameOf(L.c), model: !!wsModel })), update: () => { wsT = 0; updateWaystones(0); },
+    card: () => tradePanel && tradePanel.waystone ? tradePanel.el.innerText : '', pet: () => { const p = pets.get('me'); return p ? [p.x, p.z] : null; }, pal: () => pal ? [pal.x, pal.z] : null, where: () => [px, py, pz], gems: () => inv.gem || 0 },   // SPEC-132 (EPIC-17)
   // Getting the new version (0.6.80, SPEC-019): a pretend Google Play can be put in place
   upd, updCheck, updTick, updSafe, updForced, updSave, setUpdPlugin: p => { upd.plugin = p; },
   // Loading screen and load-by-itself (0.6.83)
@@ -33607,6 +33947,7 @@ langTable('tut', TUT_ROWS, ['touch', 'alt', 'hintT', 'hintK', 'keys', 'then']);
 langTable('vitalCard', VITAL_CARDS);
 langTable('weather', WX_LINES);
 langTable('map', MAP_TEXT);   // SPEC-131 (EPIC-17)
+langTable('travel', TRAVEL_TEXT);   // SPEC-132 (EPIC-17)
 // ---- end of languages: the tables ----
 </script>
 </body>

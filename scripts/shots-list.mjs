@@ -75,10 +75,10 @@ export const SITE_PICTURES = [
       fr: "La page d'accueil du portail parents avec les niveaux de maths et de mots d'un enfant, d'un compte de test",
       es: 'La página de inicio del portal para padres con los niveles de matemáticas y palabras de un niño, de una cuenta de prueba' } },
   // The controls pictures keep their English words (SPEC-136: same alt text as before); their translations come with SPEC-119
-  { id: 'controls-computer', file: 'guide/controls-computer-3d.webp', width: 1200, height: 750, kb: 150, scene: 'controls-computer', pages: ['www/how-to-play.html', 'www/help/playing/index.html'],
-    alt: { en: 'The game on a computer with its buttons named: quick bar, Activity log, Teleport, Powers, Map, Settings, Change view and Bag' } },
-  { id: 'controls-phone', file: 'guide/controls-phone-3d.webp', width: 1200, height: 554, kb: 150, scene: 'controls-phone', pages: ['www/how-to-play.html', 'www/help/playing/index.html'],
-    alt: { en: 'The game on a phone with its buttons named: thumb stick to walk, Jump, hand buttons, Activity log, Teleport, Powers, Map, Settings, Change view and Bag' } },
+  { id: 'controls-computer', file: 'guide/controls-computer-travel.webp', width: 1200, height: 750, kb: 150, scene: 'controls-computer', pages: ['www/how-to-play.html', 'www/help/playing/index.html'],
+    alt: { en: 'The game on a computer with its buttons named: quick bar, Activity log, Travel, Powers, Map, Settings, Change view and Bag' } },
+  { id: 'controls-phone', file: 'guide/controls-phone-travel.webp', width: 1200, height: 554, kb: 150, scene: 'controls-phone', pages: ['www/how-to-play.html', 'www/help/playing/index.html'],
+    alt: { en: 'The game on a phone with its buttons named: thumb stick to walk, Jump, hand buttons, Activity log, Travel, Powers, Map, Settings, Change view and Bag' } },
 ];
 
 // The link preview picture on every page (og:image): the wand hero of the Play feature graphic, 1200 by 630. Made by the PM
