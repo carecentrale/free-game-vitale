@@ -7687,3 +7687,25 @@ for (const [name, vp] of [['360 x 780', { width: 360, height: 780 }], ['412 x 80
       } else assert.ok(w.w <= r.vw * 0.46 + 1, 'on its side the card keeps to the side of the screen: ' + JSON.stringify(w));
       assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
     }, { saves: [phoneGame()], device: { viewport: vp, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } }));
+// 0.6.242 (Nick, 10 Dec 2026: "lets make sure the quests are not also impacted by this"): another world opens in place, so
+// castle life, trading posts, humstones and errands' things drawn for the last world are dropped and drawn again for this one,
+// the quests' goals are found again, and an errand taken in another world shows no thing and no arrow here
+test('0.6.242: after another world opens, nothing drawn or aimed at belongs to the last world', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => window.gameTest.worldTags().life.length > 0, null, { timeout: 90000 });
+    const n0 = await page.evaluate(() => { const G = window.gameTest, n = G.worldN; G.worldBump(); return n; });
+    // the game's own frames drop and draw again (poll the game's clock, not wall time)
+    await page.waitForFunction(() => { const G = window.gameTest, t = G.worldTags(); return t.life.length > 0 && t.life.every(w => w === G.worldN); }, null, { timeout: 90000 });
+    const r = await page.evaluate(async (n0) => {
+      const G = window.gameTest, after = G.worldTags(), n1 = G.worldN;
+      const m = { ws: 12345 }, other = G.missionHere(m), fresh = {}; G.missionHere(fresh);
+      return { n0, after, n1, other, freshWs: fresh.ws };
+    }, n0);
+    assert.equal(r.n1, r.n0 + 1);
+    for (const k of ['life', 'posts', 'hum', 'things']) assert.ok(r.after[k].every(w => w === r.n1), k + ' of this world only: ' + JSON.stringify(r));
+    assert.ok(r.after.life.length > 0, 'castle life drawn again: ' + JSON.stringify(r));
+    assert.equal(r.other, false, 'an errand of another world is not shown here');
+    assert.ok(Number.isFinite(r.freshWs), 'an errand from before is noted as of this world');
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [catapultGame()] }));

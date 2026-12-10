@@ -89,7 +89,7 @@ test('admin: the Trading card is the owner\'s only; parents see their trades and
 
 test('0.6.122: Show the way on a castle board sets the arrow to a road post, which goes on arrival; huts get no arrow', () => {
   assert.match(block, /data-tpost="\$\{i\}"[^`]*Show the way/);
-  assert.match(block, /postGoal = \{ id: p\.id, x: at\[0\], z: at\[1\], name: p\.name \}/);
+  assert.match(block, /postGoal = \{ id: p\.id, x: at\[0\], z: at\[1\], name: p\.name(, w: worldN)? \}/);
   assert.match(block, /postGoal && postGoal\.id === p\.id && Math\.hypot\(p\.x - px, p\.z - pz\) < 10\) \{ postGoal = null;/);
   assert.match(game, /if \(typeof postGoal !== 'undefined' && postGoal\) out\.push\(\[postGoal\.x, postGoal\.z\]\)/);
   assert.match(game, /closest\('\[data-tpost\]'\);\n\s+if \(tp\) \{ sfx\('tap'\); return renderBoard\(followPost/);

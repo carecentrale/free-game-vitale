@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.241 (3D)</title>
+<title>Adventurers of Drenerics v0.6.242 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3329,7 +3329,12 @@ function roadPoint(road, s) {
   return { x, z, dir: 0 };
 }
 // g: the land-maker (2 for new worlds); gap: the castle spacing recorded in the world
+// 0.6.242 (Nick, 10 Dec 2026: "lets make sure the quests are not also impacted by this"): another world opens in place (the
+// Worlds tab, Go home), so everything drawn near the hero and every goal is tagged with the world's number and dropped or
+// found again when it changes: castle life (sellers, villagers), trading posts, humstones, errands' things, and the arrows.
+var worldN = 0;
 function initWorld(s, g = GEN_NOW, gap = castleGapNext) {
+  worldN++;
   seed = s; gen = g; castleGap = gapOk(gap) ? gap : CASTLE_GAP_DEFAULT;
   maker = 3; oldCastles = new Set(); roaded = new Set(); roadNet = null; roadMasks.clear(); upgradedNow = false;   // a new world: land-maker 3 from the start
   eatenTrees.clear(); castleRest.clear(); restPending = null;
@@ -7639,6 +7644,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.242', title: 'Quests after changing worlds', items: [
+    'After you change worlds, errands, dungeon quests, trading posts, sellers and humstones all belong to the world you are in. An errand you took in another world waits until you go back there.',
+  ] },
   { v: '0.6.241', title: 'Smaller fact cards on phones', items: [
     'On a phone, the card that opens when you tap a tree, bush, bird or snow thing is now small: a short strip above your controls, with a smaller picture and smaller words, so you can still see the game.',
   ] },
@@ -11559,7 +11567,7 @@ function diveArrow(force) {
   const s = diveStone();
   if (!s) return;
   dunPendingQ = { id: s.id, label: DIVE_KEY, fd: true, mins: 10 };
-  dunGoal = { x: s.x + 0.5, z: s.z + 0.5 }; dunGoalId = s.id;
+  dunGoal = { x: s.x + 0.5, z: s.z + 0.5, w: worldN }; dunGoalId = s.id;
 }
 // The row's Go (the quest engine's First dive row)
 function diveGo() {
@@ -13931,10 +13939,10 @@ function updateCastleLife(dt) {
     lifeT = 0.5;
     for (const [c, L] of lifeGroups) {
       const d = Math.hypot(Math.max(c.sx - px, 0, px - (c.sx + c.W)), Math.max(c.sz - pz, 0, pz - (c.sz + c.D)));
-      if (d > LIFE_FAR) { dropGroup(L.group); lifeGroups.delete(c); }
+      if (d > LIFE_FAR || L.w !== worldN) { dropGroup(L.group); lifeGroups.delete(c); }   // 0.6.242: or of another world
     }
     const near = castlesIn(Math.floor(px - LIFE_NEAR), Math.floor(pz - LIFE_NEAR), Math.ceil(px + LIFE_NEAR), Math.ceil(pz + LIFE_NEAR));
-    for (const c of near) if (!lifeGroups.has(c)) { lifeGroups.set(c, makeLife(c)); break; }   // one castle at a time, so the game does not stop
+    for (const c of near) if (!lifeGroups.has(c)) { const L = makeLife(c); L.w = worldN; lifeGroups.set(c, L); break; }   // one castle at a time, so the game does not stop
     for (const v of vendorsNear()) if (v.bang) v.bang.visible = missionWaiting(v.job);   // "!" on the sign: a new mission is waiting (SPEC-050 C)
   }
   for (const v of vendorsNear()) v.bubble.visible = Math.hypot(v.group.position.x - px, v.group.position.z - pz) < MERCH_REACH;
@@ -16164,6 +16172,9 @@ function missionSpot(m) {
 }
 function dropMissionObjs(key) { for (const [k, o] of missionObjs) if (o.m.key === key) { scene.remove(o.group); missionObjs.delete(k); } }
 // What this child's mission shows in the world now: 'thing', 'asker', 'shoo' or nothing
+// The world an errand belongs to (0.6.242): its seed, noted the first time it is seen (an errand from before is of the world
+// it was loaded with). An errand of another world keeps its place in the list but shows no thing and no arrow here.
+function missionHere(m) { if (m.ws === undefined) m.ws = seed; return m.ws === seed; }
 function missionShows(m) {
   if (!m.at || m.got || m.kind === 'bring' || m.kind === 'deliver') return '';
   if (m.kind === 'find' || (m.kind === 'scare' && m.dropped)) return 'thing';
@@ -16181,7 +16192,7 @@ function missionObjFor(m, what) {
   if (what === 'shoo') { const b = bangSprite(); b.position.y = 2.2 / (ENEMY_KINDS[SHOO_KIND(m)].scale || 1); group.add(b); }
   group.position.set(m.at[0], m.y, m.at[1]);
   scene.add(group);
-  o = { m, what, group, x: m.at[0], y: m.y, z: m.at[1], mtap: true, ph: mhash(k) * 6 };
+  o = { m, what, group, x: m.at[0], y: m.y, z: m.at[1], mtap: true, ph: mhash(k) * 6, w: worldN };
   missionObjs.set(k, o);
   return o;
 }
@@ -16192,11 +16203,11 @@ function updateMissions(dt) {
     const want = new Set();
     for (const m of missions.taken) {
       const what = missionShows(m);
-      if (!what || Math.hypot(m.at[0] - px, m.at[1] - pz) > 110) continue;
+      if (!what || !missionHere(m) || Math.hypot(m.at[0] - px, m.at[1] - pz) > 110) continue;
       const o = missionObjFor(m, what);
       if (o) want.add(m.key + ':' + what);
     }
-    for (const [k, o] of missionObjs) if (!want.has(k)) { scene.remove(o.group); missionObjs.delete(k); }
+    for (const [k, o] of missionObjs) if (!want.has(k) || o.w !== worldN) { scene.remove(o.group); missionObjs.delete(k); }
     updateMissionMirrors();
   }
   for (const o of missionObjs.values()) {
@@ -16274,6 +16285,7 @@ function missionTargets() {
   const wa = wlArrow(); if (wa) return [wa];   // Winter Lights: Show me the way on the festival card (0.6.189, SPEC-094)
   const out = [];
   for (const m of missions.taken) {
+    if (!missionHere(m)) continue;   // 0.6.242: an errand taken in another world
     if (m.kind === 'deliver' && m.at) out.push(missionCousinAt(m) || m.at);
     else if (missionShows(m) && m.at) out.push(m.at);
   }
@@ -18264,7 +18276,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.241';
+const VERSION = '0.6.242';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21306,7 +21318,7 @@ var postGoal; if (postGoal === undefined) postGoal = null;   // read from the sa
 function followPost(c, i) {
   const p = postsForBoard(c).road[i], e = p && castleNetwork().edges.find(x => x.key === p.key), at = e && postSpot(e);
   if (!at) return 'That road is not ready yet.';
-  postGoal = { id: p.id, x: at[0], z: at[1], name: p.name }; dunGoal = null; dunGoalId = '';   // one goal at a time (0.6.178)
+  postGoal = { id: p.id, x: at[0], z: at[1], name: p.name, w: worldN }; dunGoal = null; dunGoalId = '';   // one goal at a time (0.6.178)
   logOnce('post_arrow', p.kind, 10000);
   return 'Follow the arrow to the ' + p.name + '!';
 }
@@ -21359,14 +21371,16 @@ function updatePosts(dt) {
   postT = 1;
   if (Date.now() - tradeHelloAt > 120e3 && sb && profile) { tradeHelloAt = Date.now(); tradeHello(); }
   const keep = new Set();
+  if (postGoal && postGoal.w !== undefined && postGoal.w !== worldN) postGoal = null;   // 0.6.242: a post of another world
   for (const p of postsNear()) {
     let o = postObjs.get(p.id);
+    if (o && o.w !== worldN) { dropGroup(o.group); postObjs.delete(p.id); o = null; }   // 0.6.242: drawn for another world
     if (!o) {
       const y = missionGround(Math.floor(p.x), Math.floor(p.z));
       if (y <= 0) continue;
       const mdl = postModel(p);
       mdl.g.position.set(p.x, y, p.z); mdl.g.rotation.y = hash3(p.x | 0, p.z | 0, 3, 3) * Math.PI * 2; scene.add(mdl.g);
-      o = { post: true, p, group: mdl.g, chest: mdl.chest, x: p.x, y, z: p.z }; postObjs.set(p.id, o);
+      o = { post: true, p, group: mdl.g, chest: mdl.chest, x: p.x, y, z: p.z, w: worldN }; postObjs.set(p.id, o);
     }
     keep.add(p.id);
     o.chest.material.emissiveIntensity = chestWaiting > 0 ? 0.6 : 0;   // the chest glows when something waits
@@ -23389,6 +23403,10 @@ function dunNearestStone(id) {
 const dunKnown = () => DUNGEONS.filter((d, i) => i < DUN.count && (i < 3 || dunHero.found.includes(d.id))).map(d => d.id);
 function updateHumstones(dt) {
   dunStonesStep(1);
+  if (dunGoal && dunGoal.w !== undefined && dunGoal.w !== worldN) {   // 0.6.242: the quest's humstone in this world, when there is one
+    const s = dunGoalId ? dunNearestStone(dunGoalId) : null;
+    dunGoal = s ? { x: s.x + 0.5, z: s.z + 0.5, w: worldN } : null;
+  }
   if (tradePanel && tradePanel.hum && DUNGEONS[tradePanel.hum.d].min > 1) { dunTeamT -= dt; if (dunTeamT <= 0) { dunTeamT = 0.5; dunTeamTick(); } }   // the humstones' plan, one cave cell a frame until it is finished (about 80 frames once per world)
   humT -= dt;
   if (humT > 0) return;
@@ -23399,9 +23417,10 @@ function updateHumstones(dt) {
     if (Math.hypot(s.x - px, s.z - pz) > 100) continue;
     near.add(s.i);
     let o = humObjs.get(s.i);
+    if (o && o.w !== worldN) { scene.remove(o.group); humObjs.delete(s.i); o = null; }   // 0.6.242: drawn for another world
     if (!o) {
       const y = s.door ? s.y : humTop(s.x, s.z);
-      o = { hum: true, i: s.i, d: s.d, x: s.x + 0.5, y, z: s.z + 0.5, door: !!s.door, group: humModel(s.door) };
+      o = { hum: true, i: s.i, d: s.d, x: s.x + 0.5, y, z: s.z + 0.5, door: !!s.door, group: humModel(s.door), w: worldN };
       o.group.position.set(o.x, o.y, o.z); o.group.rotation.y = hash3(s.x, 9, s.z, seed) * Math.PI * 2;
       scene.add(o.group); humObjs.set(s.i, o);
     }
@@ -23410,7 +23429,7 @@ function updateHumstones(dt) {
     for (const l of o.group.children) if (l.name === 'line') l.material.color.setHex(open ? (dunHero.glow ? 0xffd54a : 0x9fd8ff) : 0x55606a);
     if (open && Math.hypot(o.x - px, o.z - pz) < 4.5 && !dunHero.found.includes(D.id) && o.group.visible) dunFound(D.id, o.door ? 'dug' : 'walked');
   }
-  for (const [k, o] of humObjs) if (!near.has(k)) { scene.remove(o.group); humObjs.delete(k); }
+  for (const [k, o] of humObjs) if (!near.has(k) || o.w !== worldN) { scene.remove(o.group); humObjs.delete(k); }
   // 0.6.193: at the quest's humstone the goal stays (before, it was cleared here and the arrow jumped to an errand far away)
   const ga = dunGoal && !DG ? dunArrive(dunGoal, Math.hypot(dunGoal.x - px, dunGoal.z - pz), anyPanelOpen()) : '';
   if (ga) {
@@ -23571,7 +23590,7 @@ function dunQuestClick(e) {
   if (b.dataset.qgo) {
     const q = dunQuestFind(b.dataset.qgo); if (!q) return;
     const s = dunNearestStone(q.id);
-    if (s) { dunGoal = { x: s.x + 0.5, z: s.z + 0.5 }; dunGoalId = q.id; }
+    if (s) { dunGoal = { x: s.x + 0.5, z: s.z + 0.5, w: worldN }; dunGoalId = q.id; }
     dunPendingQ = q;
     dunLog('quest_started', (q.label === 'sp' ? 'special' : dunById(q.id).min > 1 ? 'team' : 'daily') + ' ' + q.label);
     toggleLog(false); say(DUN_TEXT.arrowSet, 2500);
@@ -23581,7 +23600,7 @@ function dunQuestClick(e) {
   if (b.dataset.qboard) { toggleLog(false); dunBoards(b.dataset.qboard); return; }
   if (b.dataset.qshow) {
     const [kind, key] = [b.dataset.qshow.slice(0, 1), b.dataset.qshow.slice(2)];
-    if (kind === 'k') { const r = keeperReqs.find(x => x.key === key), o = r && postObjs.get(r.post); if (o) postGoal = { x: o.x, z: o.z }; }
+    if (kind === 'k') { const r = keeperReqs.find(x => x.key === key), o = r && postObjs.get(r.post); if (o) postGoal = { x: o.x, z: o.z, w: worldN }; }
     dunGoal = null; toggleLog(false); say('Follow the arrow.', 2000);
   }
 }
@@ -24934,7 +24953,7 @@ function dunLoad(a) {
     dunResumeRun = dunRunOk(a && a.run) ? a.run : null;
     if (!dunResumeRun && a && a.goalQ && typeof a.goalQ === 'object' && typeof a.goalQ.id === 'string' && DUNGEONS.some(d => d.id === a.goalQ.id)) {
       dunPendingQ = a.goalQ;
-      if (Array.isArray(a.goalAt) && a.goalAt.length === 2 && a.goalAt.every(Number.isFinite)) { dunGoal = { x: a.goalAt[0], z: a.goalAt[1] }; dunGoalId = a.goalQ.id; }
+      if (Array.isArray(a.goalAt) && a.goalAt.length === 2 && a.goalAt.every(Number.isFinite)) { dunGoal = { x: a.goalAt[0], z: a.goalAt[1], w: worldN }; dunGoalId = a.goalQ.id; }
     }
   }, 0);
 }
@@ -28089,6 +28108,10 @@ window.gameTest = {
   get viewMode() { return viewMode; }, setView, get pitch() { return camPitch; }, setPitch: p => { camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, p)); }, PITCH_MAX,
   get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear, camFov: () => camera.fov,
   setPos: (x, y, z) => { px = x; py = y; pz = z; vx = vy = vz = 0; },
+  // 0.6.242: another world opening in place (what initWorld counts), and the world each thing near the hero was drawn for
+  worldBump: () => { worldN++; catWorldN++; }, get worldN() { return worldN; },
+  worldTags: () => ({ life: [...lifeGroups.values()].map(L => L.w), posts: [...postObjs.values()].map(o => o.w), hum: [...humObjs.values()].map(o => o.w), things: [...missionObjs.values()].map(o => o.w), dunGoal: dunGoal ? dunGoal.w : null, postGoal: postGoal ? postGoal.w : null }),
+  missionHere: m => missionHere(m),
   // 0.6.190 (SPEC-101): double jump and climbing. set: the owner's numbers (the rest at their starting values); block: a stone
   // or air block; state: the hero's climbing state; mons: the monsters' chase and climb
   climb: { set: v => setClimbSettings({ ...marketValues([]), ...v }), get settings() { return { ...CLIMB }; }, block: (x, y, z, air) => setBlock(x, y, z, air ? T.AIR : T.STONE),
