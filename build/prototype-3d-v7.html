@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.235 (3D)</title>
+<title>Adventurers of Drenerics v0.6.236 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7631,6 +7631,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.236', title: 'Your game remembers you', items: [
+    'Your game now remembers who you are each time it starts: the age question, your own world, your friends and the Keeper\'s chest stay with you.',
+  ] },
   { v: '0.6.235', title: 'Easier to see in the dungeons on phones', items: [
     'On a phone held upright, the camera in the dungeons now sits farther back and sees wider, so your hero no longer fills the screen.',
     'Pinch with two fingers to zoom in and out in the dungeons too.',
@@ -18220,7 +18223,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.235';
+const VERSION = '0.6.236';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21168,8 +21171,12 @@ function fairLine(usual, price) {
 }
 const toyBadge = n => TOY_BADGES.filter(([k]) => n >= k).map(([, name]) => name).pop() || '';
 // ---- Trading posts in the world ----
-var tradeGame = null;          // { id, secret } of this saved game on the server, kept with the save
-var postsSeen = new Set(), toysGot = new Set(), keeperReqs = [], lessonDone = false, magicHits = 0;
+// Read from the saved game further up (tradeLoad), so these lines never set them back (0.6.236: before, `var tradeGame = null`
+// here wiped the game's server identity on every start: a new trade game each time, so its own world, friends, chest and
+// the age answer were lost; the same lesson as dunHero in 0.6.172)
+var tradeGame; if (tradeGame === undefined) tradeGame = null;   // { id, secret } of this saved game on the server, kept with the save
+var postsSeen, toysGot, keeperReqs, lessonDone, magicHits = 0;
+if (!postsSeen) postsSeen = new Set(); if (!toysGot) toysGot = new Set(); if (!keeperReqs) keeperReqs = []; if (lessonDone === undefined) lessonDone = false;
 let chestWaiting = 0, tradeInfo = null, postObjs = new Map(), postT = 0, tradeHelloAt = 0;
 const deviceKey = () => { try { let d = localStorage.getItem('kidsgame.device'); if (!d) { d = randomKey(32); localStorage.setItem('kidsgame.device', d); } return d; } catch (e) { return 'nostore-' + randomKey(24); } };
 function randomKey(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(b => (b % 36).toString(36)).join(''); }
@@ -21181,12 +21188,18 @@ async function tradeRpc(fn, args) {
   if (!sb) return { error: { message: 'offline' } };
   try { return await sb.rpc(fn, args); } catch (e) { return { error: { message: 'offline' } }; }
 }
-async function tradeJoin() {
-  if (!sb || activeSlot === null || !profile) return null;
-  if (tradeGame && tradeGame.id) return tradeGame;
+var tradeJoinP;   // one registration at a time: calls made together share it (0.6.236: two or three per start)
+function tradeJoin() {
+  if (!sb || activeSlot === null || !profile) return Promise.resolve(null);
+  if (tradeGame && tradeGame.id) return Promise.resolve(tradeGame);
+  if (!tradeJoinP) tradeJoinP = tradeRegister().finally(() => { tradeJoinP = null; });
+  return tradeJoinP;
+}
+async function tradeRegister() {
   const secret = randomKey(40);
   const { data, error } = await tradeRpc('trade_register', { p_secret: secret, p_name: playerName, p_world: worldId || '', p_starter: 'g1,g2', p_device: deviceKey() });
   if (error || !data) return null;
+  if (tradeGame && tradeGame.id) return tradeGame;   // a saved game's own identity always wins
   tradeGame = { id: data, secret }; saveGame();
   return tradeGame;
 }
@@ -21248,7 +21261,7 @@ function postSpot(e) {
   return at;
 }
 // The arrow to a road post chosen on a castle notice board (the mission arrow shows it); it goes when the post is reached
-var postGoal = null;
+var postGoal; if (postGoal === undefined) postGoal = null;   // read from the saved game further up (tradeLoad): never set back here
 function followPost(c, i) {
   const p = postsForBoard(c).road[i], e = p && castleNetwork().edges.find(x => x.key === p.key), at = e && postSpot(e);
   if (!at) return 'That road is not ready yet.';
@@ -21525,7 +21538,7 @@ async function toChest(id, n, reason) {
   chestWaiting++; return true;
 }
 // ---- Keeper requests (part D): 1 or 2 per post from the same four daily windows as missions; they never run out once taken ----
-var keeperDone = [];
+var keeperDone; if (!keeperDone) keeperDone = [];   // read from the saved game further up (tradeLoad): never set back here
 function keeperOffers(p) {
   const w = missionNow(), h = k => mhash(w + '|' + p.id + '|' + k), out = [];
   for (let i = 0; i < 1 + (h('two') < 0.5 ? 1 : 0); i++) {
@@ -21587,7 +21600,7 @@ function boardTradeHtml(c) {
 // For the parent's emailed report (parent-email): minutes played on each day, and for each shared world played in that day
 // its world code and how many other devices came in while this game was there. Kept in the saved game (so in the cloud
 // save only when a grown-up is signed in), 40 days at most. Counts and world codes only: never a name or a visit code.
-var playDiary = {};
+var playDiary; if (!playDiary) playDiary = {};   // read from the saved game further up (diaryLoad): never set back here
 let diaryTick = 0, diarySeen = new Set();
 const diaryDay = (ms = Date.now()) => torontoDay(ms);
 function diaryAddMinutes(min) {

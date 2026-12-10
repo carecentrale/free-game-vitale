@@ -7524,6 +7524,14 @@ test('Worlds tab keeps the last lists when the server refuses a call (too many c
     assert.deepEqual(r, { kept: true, noCantSee: true, busy: true });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()], init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ device: 'o13' })) }));
+test('A saved game keeps its server identity when it starts again, so the age answer is not asked again (0.6.236)', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => ({ answer: window.gameTest.age.answer(), lets: window.gameTest.age.lets('join_open') }));
+    assert.deepEqual(r, { answer: 'o13', lets: 'yes' });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [(() => { const g = JSON.parse(readyGame()); g.tr = { g: { id: '00000000-0000-4000-8000-000000000236', secret: 'k'.repeat(40) }, kd: ['old'] }; return JSON.stringify(g); })()],
+    init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ '00000000-0000-4000-8000-000000000236': 'o13' })) }));
 test('Worlds tab: the world you are in says You are here (no Join), and a second tap on Join makes no second trip', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
