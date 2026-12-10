@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPEC-117 (EPIC-13): the languages of the game, so Android 13 and later list them in the phone's per-app language settings.
+     Copied into the Android project by package.json's capacitor:sync:after step, which also adds android:localeConfig to the
+     app's manifest. The game follows the phone's choice when its own Language setting is Automatic. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+  <locale android:name="en"/>
+  <locale android:name="fr"/>
+  <locale android:name="es"/>
+</locale-config>

@@ -1,0 +1,213 @@
+// Languages (SPEC-117 v2, EPIC-13): the language system, the Language setting, hero titles, the translation job's rules and
+// the files the game reads. Run: node --test scripts/tests/languages.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { enJson, gameLines } from '../lang-tables.mjs';
+import { nameLines, langFile } from '../lang-pull.mjs';
+import * as L from '../../docs/functions/translate/logic.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const game = read('build/prototype-3d-v7.html');
+const i0 = game.indexOf('// ---- Languages (0.6.263, SPEC-117) ----'), i1 = game.indexOf('// ---- end of languages ----');
+const block = game.slice(i0, i1);
+const names = JSON.parse(read('www/lang/names.json'));
+
+// The block on its own, with a stand-in device: its language list, storage, the address, records and the files
+function load({ langs = ['en-CA'], store = {}, search = '', files = {} } = {}) {
+  const logs = [], said = [];
+  const f = new Function('localStorage', 'navigator', 'location', 'logEvent', 'fetch', 'document', 'say', 'playerName', 'profile', 'heroOf', 'window', 'setTimeout', block +
+    '; return { LANGS, LANG_ON, LANG_TITLE, langMatch, langNow, langTable, tx, langNum, langUse, langLoad, setLang, langChoices, langSwitches, nameIn, titleIn, langRedraw, get pref() { return langPref; }, get loaded() { return langLoaded; } };');
+  const api = f({ getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } }, { languages: langs, language: langs[0] }, { search },
+    (k, d) => logs.push(k + ' ' + d), async u => { const l = /lang\/(\w+)\.json/.exec(u)[1]; if (!files[l]) return { ok: false }; return { ok: true, json: async () => files[l] }; },
+    { documentElement: {} }, t => said.push(t), 'Sir Bram 2', null, () => ({}), {}, () => 0);
+  return { api, logs, store, said };
+}
+const frFile = { v: 't', lines: { 'sky.intro': 'Le tour du ciel.', 'title.Sir': 'Chevalier', 'title.Scout': 'Éclaireur', 'title.Scout.f': 'Éclaireuse', 'gem.n.one': '{n} gemme', 'gem.n.other': '{n} gemmes' } };
+
+test('the block is there once, with its end mark, before the first table', () => {
+  assert.ok(i0 > 0 && i1 > i0);
+  assert.equal(game.split('// ---- Languages (0.6.263, SPEC-117) ----').length, 2);
+  assert.ok(i0 < game.indexOf("langTable('sky', SKY_TEXT)"), 'tables are registered after the block');
+});
+test('starting language: the device list only, by language, and only languages that are on', () => {
+  const { api } = load({ langs: ['fr-CA', 'en'] });
+  assert.equal(api.langNow(), 'en', 'French is off for players until the owner turns it on');
+  api.LANG_ON.fr = 1; api.LANG_ON.es = 1;
+  for (const [list, want] of [[['fr-CA'], 'fr'], [['fr-FR'], 'fr'], [['fr-BE'], 'fr'], [['es-MX'], 'es'], [['es-US'], 'es'], [['es-ES'], 'es'], [['de-DE'], 'en'], [['de-DE', 'es-419'], 'es'], [[], 'en'], [['en-US', 'fr'], 'en']])
+    assert.equal(api.langMatch(list), want, list.join(','));
+  assert.doesNotMatch(block, /x-vercel|geo|ipinfo|ip-api|timezone/i, 'no location of any kind');
+  assert.doesNotMatch(block, /logEvent\([^)]*navigator/, 'the device language is never sent');
+});
+test('the owner switches come from market_settings rows: 1 on, anything else off', () => {
+  const { api } = load({ langs: ['es-MX'] });
+  api.langSwitches([{ key: 'lang_es', value: 1 }, { key: 'lang_fr', value: 3 }]);
+  assert.equal(api.LANG_ON.es, 1); assert.equal(api.LANG_ON.fr, 0);
+  assert.deepEqual(api.langChoices(), ['en', 'es']);
+  assert.equal(api.langNow(), 'es');
+});
+test('Settings choice: kept on the device, records the choice only, and only languages that are on', () => {
+  const { api, logs, store } = load({ langs: ['en-CA'] });
+  assert.ok(!api.setLang('fr'), 'French is off: not offered');
+  api.LANG_ON.fr = 1;
+  assert.ok(api.setLang('fr'));
+  assert.equal(store['kidsgame.lang'], 'fr');
+  assert.equal(api.langNow(), 'fr');
+  assert.ok(!api.setLang('fr')); assert.ok(!api.setLang('de')); assert.ok(!api.setLang('fr-CA'));
+  assert.ok(api.setLang('auto'));
+  assert.deepEqual(logs, ['language_changed fr', 'language_changed auto']);
+  assert.equal(load({ store: { 'kidsgame.lang': 'nonsense' } }).api.pref, 'auto');
+  assert.match(api.LANG_TITLE, /^Language · Langue · Idioma$/);
+});
+test('the owner can look at a language that is off with ?lang= on this device only (never kept)', () => {
+  const { api, store } = load({ search: '?lang=es' });
+  assert.equal(api.langNow(), 'es');
+  assert.equal(store['kidsgame.lang'], undefined);
+});
+test('tables: lines swap in place, a missing line shows English (never the key), and back to English', () => {
+  const { api } = load();
+  const T = api.langTable('sky', { intro: 'The Skyround visits every island.', howTo: 'Walk off at any stop.', id: 'wood_floor', list: ['One', 'Two'] });
+  api.langUse('fr', frFile.lines);
+  assert.equal(T.intro, 'Le tour du ciel.');
+  assert.equal(T.howTo, 'Walk off at any stop.', 'missing in French: the English line');
+  assert.equal(T.id, 'wood_floor', 'ids are never lines');
+  assert.equal(api.tx('sky.intro'), 'Le tour du ciel.');
+  assert.equal(api.tx('sky.list.1'), 'Two');
+  assert.equal(api.tx('no.such.key'), '', 'never the key');
+  const later = api.langTable('later', { a: 'Later table' });
+  assert.equal(later.a, 'Later table');
+  api.langUse('en');
+  assert.equal(T.intro, 'The Skyround visits every island.');
+});
+test('plural forms and numbers follow the language', () => {
+  const { api } = load();
+  api.langTable('gem', { n: { one: '{n} gem', other: '{n} gems' } });
+  assert.equal(api.tx('gem.n', { n: 1 }), '1 gem'); assert.equal(api.tx('gem.n', { n: 1234 }), '1,234 gems');
+  api.langUse('fr', frFile.lines);
+  assert.equal(api.tx('gem.n', { n: 1 }), '1 gemme'); assert.equal(api.tx('gem.n', { n: 2 }), '2 gemmes');
+  assert.match(api.langNum(1234.5), /^1\s234,5$/, 'French: 1 234,5');
+});
+test('loading: the copy kept on the device first, then the file; offline keeps English', async () => {
+  const { api, store } = load({ langs: ['fr-CA'], files: { fr: frFile } });
+  api.LANG_ON.fr = 1;
+  await api.langLoad();
+  assert.equal(api.loaded, 'fr');
+  assert.ok(JSON.parse(store['kidsgame.langTable']).lines['sky.intro']);
+  const off = load({ langs: ['fr-CA'] }); off.api.LANG_ON.fr = 1; await off.api.langLoad();
+  assert.equal(off.api.loaded, 'en');
+  const kept = load({ langs: ['fr-CA'], store: { 'kidsgame.langTable': JSON.stringify({ lang: 'fr', lines: frFile.lines }) } }); kept.api.LANG_ON.fr = 1; await kept.api.langLoad();
+  assert.equal(kept.api.loaded, 'fr', 'offline: the kept copy');
+});
+test('hero titles: only the title is translated, with the hero\'s own form; never a title alone', () => {
+  const { api } = load();
+  api.langUse('fr', frFile.lines);
+  assert.equal(api.nameIn('Sir Bram 2'), 'Chevalier Bram 2');
+  assert.equal(api.nameIn('Scout Isla 7', 'girl'), 'Éclaireuse Isla 7');
+  assert.equal(api.nameIn('Scout Isla 7', 'boy'), 'Éclaireur Isla 7');
+  assert.equal(api.nameIn('Scout Isla 7', 'neither'), 'Éclaireur Isla 7');
+  assert.equal(api.nameIn('Warden Lark 9'), 'Warden Lark 9', 'missing in this table: English');
+  assert.equal(api.nameIn('Brightfern'), 'Brightfern', 'word-piece names stay');
+  assert.equal(api.nameIn('Sir'), 'Sir');
+});
+test('the name table has the 12 titles of SUP-014 with their forms, and every title the game rolls', () => {
+  const t = Object.fromEntries(names.titles.map(x => [x.en, x]));
+  assert.equal(names.titles.length, 12);
+  const want = { Lord: ['Seigneur', 'Señor'], Lady: ['Dame', 'Señora'], Sir: ['Chevalier', 'Caballero'], Dame: ['Chevalière', 'Dama'], Master: ['Maître', 'Maestro'], Mistress: ['Maître', 'Maestra'],
+    Captain: ['Capitaine', 'Capitán'], Ranger: ['Garde-forêt', 'Guardabosques'], Scout: ['Éclaireur', 'Explorador'], Keeper: ['Gardien', 'Guardián'], Seeker: ['Chercheur', 'Buscador'], Warden: ['Sentinelle', 'Centinela'] };
+  for (const [en, [fr, es]] of Object.entries(want)) { assert.equal(t[en].fr, fr, en); assert.equal(t[en].es, es, en); }
+  assert.equal(t.Captain.es_f, 'Capitana'); assert.equal(t.Scout.fr_f, 'Éclaireuse'); assert.equal(t.Keeper.es_f, 'Guardiana'); assert.equal(t.Seeker.fr_f, 'Chercheuse');
+  assert.ok(!names.titles.some(x => /Maîtresse|rôdeur|Revenant/i.test(JSON.stringify(x))), 'words the Lore Keeper left out');
+  const rolled = JSON.parse('[' + /const titles = \[([^\]]+)\]/.exec(game)[1].replace(/'/g, '"') + ']');
+  for (const r of rolled) assert.ok(t[r], r + ' is in the name table');
+  assert.match(game, /const TITLES_SAME = \{ fr: \['Captain', 'Ranger', 'Warden', 'Master'\], es: \['Ranger', 'Warden'\] \};/, 'Neither: the same-for-everyone titles first');
+  assert.equal(names.lines.find(l => l.key === 'vital.borrow').fr, 'Le chant n\'a pas de mots à lui. Alors il emprunte les tiens.');
+});
+test('www/lang/en.json is made from the game and up to date', () => {
+  assert.equal(read('www/lang/en.json'), enJson(game), 'run node scripts/lang-tables.mjs');
+  const { lines, prefixes } = gameLines(game);
+  assert.ok(Object.keys(lines).length > 500);
+  for (const p of ['sky', 'gate', 'buy', 'title', 'lang', 'vital', 'story']) assert.ok(prefixes.includes(p), p);
+  assert.equal(new Set(prefixes).size, prefixes.length, 'every prefix once');
+  assert.ok(!Object.values(lines).some(v => /^[a-z0-9_]*$/.test(v)), 'no ids');
+});
+test('fr.json and es.json: only keys the game has, the name table\'s titles, and nothing from an old English line', () => {
+  const en = JSON.parse(read('www/lang/en.json'));
+  for (const l of ['fr', 'es']) {
+    const f = JSON.parse(read(`www/lang/${l}.json`));
+    assert.equal(f.lang, l);
+    for (const k of Object.keys(f.lines)) assert.ok(en.lines[k] || /^title\.\w+(\.f)?$/.test(k), l + ' ' + k);
+    assert.equal(f.lines['title.Sir'], l === 'fr' ? 'Chevalier' : 'Caballero');
+  }
+  const rows = [{ key: 'sky.intro', en: en.lines['sky.intro'], text: 'Bonjour', state: 'checked' }, { key: 'sky.howTo', en: en.lines['sky.howTo'], text: 'x', state: 'ai' },
+    { key: 'sky.here', en: 'an old line', text: 'vieux', state: 'checked' }, { key: 'sky.greet', en: 'an old line', text: 'Bon vent !', state: 'approved' }, { key: 'sky.tabTour', en: en.lines['sky.tabTour'], text: 'Tour', state: 'held' }];
+  const out = JSON.parse(langFile('fr', en, rows, names)).lines;
+  assert.equal(out['sky.intro'], 'Bonjour');
+  assert.equal(out['sky.greet'], 'Bon vent !', 'approved by a person: kept');
+  for (const k of ['sky.howTo', 'sky.here', 'sky.tabTour']) assert.equal(out[k], undefined, k + ' is not shipped');
+  assert.equal(nameLines(names, 'es')['title.Captain.f'], 'Capitana');
+});
+test('the translation job: what needs work, the check in code, and what the answers become', () => {
+  const en = { 'a.b': 'Bring me {n} wood', 'a.c': 'Hello', 'a.d': 'Same' };
+  assert.deepEqual(L.needWork(en, [{ key: 'a.c', en: 'Hi', state: 'checked' }, { key: 'a.d', en: 'Same', state: 'ai' }]), ['a.b', 'a.c']);
+  assert.deepEqual(L.needWork(en, [{ key: 'a.c', en: 'Hi', state: 'approved' }]), ['a.b', 'a.c', 'a.d'], 'approved with changed English: asked again, the database only marks it');
+  assert.deepEqual(L.needWork(en, [{ key: 'a.c', en: 'Hi', en_now: 'Hello', state: 'approved' }]).includes('a.c'), false, 'already marked');
+  assert.equal(L.codeCheck('Bring me {n} wood', 'Apporte-moi {n} bois'), '');
+  assert.equal(L.codeCheck('Bring me {n} wood', 'Apporte-moi du bois'), 'placeholders differ');
+  assert.equal(L.codeCheck('<b>Hi</b>', 'Salut'), 'HTML tags differ');
+  assert.equal(L.codeCheck('Level 5', 'Niveau 6'), 'numbers differ');
+  assert.equal(L.codeCheck('Hi', 'Visite www.example.com'), 'a link or address was added');
+  assert.equal(L.codeCheck('Go now please', 'x'.repeat(80)), 'much longer than the English');
+  const w = L.takeWritten('fr', ['a.b', 'a.c', 'a.d'], en, { lines: [{ key: 'a.b', text: 'Apporte-moi du bois' }, { key: 'a.c', text: 'Bonjour' }] });
+  assert.deepEqual(w.rows.map(r => [r.key, r.state]), [['a.b', 'held'], ['a.c', 'ai']]);
+  assert.deepEqual(w.toCheck.map(r => r.key), ['a.c']);
+  const c = L.takeChecked([...w.toCheck, { key: 'a.d', lang: 'fr', en: 'Same', text: 'Pareil', state: 'ai' }], { lines: [{ key: 'a.c', ok: true, why: '' }, { key: 'a.d', ok: false, why: 'too formal' }] });
+  assert.deepEqual(c.map(r => [r.key, r.state, r.note]), [['a.c', 'checked', ''], ['a.d', 'held', 'too formal']]);
+  const r = L.writerRequest('fr', ['a.c'], en, names, 'claude-sonnet-5-5');
+  assert.match(r.system[0].text, /"tu"/); assert.match(r.system[0].text, /Chevalier/); assert.match(r.system[0].text, /le Livre des arbres/);
+  assert.ok(!/navigator|player|email/i.test(JSON.stringify(r.messages)), 'only game lines are sent');
+  assert.match(L.writerRequest('es', ['a.c'], en, names, 'm').system[0].text, /Latin American/);
+  assert.deepEqual(L.fromCustomId(L.customId('w', 'es', 12)), { kind: 'w', lang: 'es', i: 12 });
+  const S = L.settingsFrom([{ key: 'tr_cap_month', value: 5 }, { key: 'tr_chunk', value: 9999 }], [{ key: 'tr_model', value: 'Bad Model!' }]);
+  assert.equal(S.tr_cap_month, 5); assert.equal(S.tr_chunk, 150); assert.equal(S.model, 'claude-sonnet-5-5'); assert.equal(S.checkModel, 'claude-haiku-5-5');
+  assert.ok(Math.abs(L.usageUsd({ input_tokens: 1e6, output_tokens: 1e6 }, 2, 10, true) - 6) < 1e-9);
+  for (const k of ['gate.pin', 'buy.x', 'help.y', 'deleteData.z', 'age.ask']) assert.ok(L.SAFETY_KEYS.test(k), k);
+  assert.ok(!L.SAFETY_KEYS.test('sky.intro'));
+});
+test('the function: key in Supabase only, the owner or the schedule only, and the monthly limit', () => {
+  const f = read('docs/functions/translate/index.ts');
+  assert.match(f, /Deno\.env\.get\('ANTHROPIC_API_KEY'\)/);
+  assert.doesNotMatch(f + read('docs/functions/translate/logic.mjs'), /sk-ant-/);
+  assert.match(f, /tr_cron_ok/); assert.match(f, /data\.user\.email === OWNER/);
+  assert.match(f, /tr_month_usd/); assert.match(f, /ai_cap_now/);
+  assert.match(f, /tr_put/, 'writes go through tr_put, which never changes an approved line');
+});
+test('migration 0059: public read, owner and job writes, the language guard and the log', () => {
+  const m = read('docs/migrations/0059_translations.sql');
+  assert.match(m, /grant select on public\.translations to anon, authenticated;/);
+  assert.doesNotMatch(m, /grant (insert|update|delete)[^;]*on public\.translations/);
+  assert.match(m, /if found and cur\.state = 'approved' then/);
+  assert.match(m, /raise exception 'not ready: every safety line must be approved by a person first'/);
+  assert.match(m, /create trigger market_settings_lang_guard before insert or update on public\.market_settings/);
+  assert.match(m, /'lang_fr', 0\), \('lang_es', 0\)/, 'off to start');
+  assert.match(m, /\('tr_cap_month', 20\)/);
+  assert.match(m, /'lives_model', 'chat_model', 'tr_model', 'tr_check_model'/, 'every earlier text key repeated');
+  const safety = /select p_key ~ '([^']+)'/.exec(m)[1];
+  assert.equal(safety, L.SAFETY_KEYS.source, 'the database and the job agree on the safety lines');
+  assert.match(read('docs/migrations/README.md'), /0059_translations\.sql/);
+});
+test('the owner card, the record, the privacy line and Android\'s language list', () => {
+  const card = read('www/owner-admin.html'), page = read('www/parents.mjs');
+  assert.match(card, /id="langCard"/); assert.match(page, /sb\.rpc\('tr_owner'\)/); assert.match(page, /sb\.rpc\('tr_undo'/); assert.match(page, /sb\.rpc\('tr_set'/);
+  assert.match(page, /\$\('langCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
+  assert.match(read('docs/EVENTS.md'), /\| `language_changed` \|/);
+  assert.match(read('www/privacy.html'), /The game reads your device's language on your device to choose its language\. We do not use location for this\./);
+  const hook = JSON.parse(read('package.json')).scripts['capacitor:sync:after'];
+  assert.match(hook, /www\/lang\/android-res/); assert.match(hook, /android:localeConfig=/);
+  const xml = read('www/lang/android-res/xml/locales_config.xml');
+  for (const l of ['en', 'fr', 'es']) assert.match(xml, new RegExp(`<locale android:name="${l}"/>`));
+  assert.match(game, /data-lang="\$\{u\}"/, 'the Settings row');
+  assert.match(game, /const shownName = \(name, key\) => \(key && ownNameCache\.get\(key\)\) \|\| nameIn\(safeName\(name\)\);/);
+});

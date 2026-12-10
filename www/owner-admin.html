@@ -267,6 +267,24 @@
     <div class="scroll" style="max-height:420px;overflow:auto"><table style="width:100%;font-size:13px" id="livesTable"></table></div>
     <div id="livesPlan" class="muted" style="margin-top:8px"></div>
   </div>
+  <div class="card hide" id="langCard">
+    <b>Languages and translations (owner only)</b>
+    <div class="muted">The game in English, French and Spanish (SPEC-117). Every line a child reads comes from the game's English table (www/lang/en.json). The server function "translate" translates new or changed lines with Claude and the name table (the Lore Keeper's SUP-014), then a second, separate AI request checks meaning, tone, length and child safety. A line is shown to players only once it is "Checked by AI" or "Approved by a person", and only in a language you turn on here. The safety lines (grown-up check, PIN, purchases, Get help, Report, Delete my data, the age question) must be approved by a person first: the database refuses to turn a language on before that. A line a person approved is never changed by a later run. Translations reach players with the next release (the build pulls them). Each run's cost is in the AI costs card and counts toward the AI cap; the job also stops at its own monthly limit and keeps English for new lines. Nothing about any player is sent.</div>
+    <div id="langAlert" class="err" style="font-size:14px;margin:6px 0"></div>
+    <div id="langSum" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><label>Model <input id="trModel" style="max-width:190px"></label><label>Checking model <input id="trCheckModel" style="max-width:190px"></label><button class="secondary" id="trModelSave">Save models</button></div>
+    <div class="row" style="margin-top:6px"><label>Price in (US$ a million tokens) <input id="trPriceIn" type="number" step="0.01" min="0" style="max-width:80px"></label><label>Price out <input id="trPriceOut" type="number" step="0.01" min="0" style="max-width:80px"></label>
+      <label>Check price in <input id="trCheckIn" type="number" step="0.01" min="0" style="max-width:80px"></label><label>Check price out <input id="trCheckOut" type="number" step="0.01" min="0" style="max-width:80px"></label></div>
+    <div class="row" style="margin-top:6px"><label>Monthly limit (US$) <input id="trCap" type="number" step="1" min="0" style="max-width:80px"></label><label><input id="trBatch" type="checkbox"> Batch (half price, results within a day)</label>
+      <button class="secondary" id="trNumSave">Save numbers</button><button class="secondary" id="trRun">Translate now</button></div>
+    <div id="langMsg" class="muted" style="margin-top:6px"></div>
+    <div class="row" style="margin-top:10px"><label>Language <select id="trLang"><option value="fr">Français</option><option value="es">Español</option></select></label>
+      <label>Show <select id="trFilter"><option value="waiting">Waiting for a person</option><option value="safety">Safety lines waiting</option><option value="held">Held by a check</option><option value="stale">English changed since approved</option><option value="approved">Approved</option><option value="all">All</option></select></label>
+      <label>Find <input id="trFind" placeholder="key or words" style="max-width:180px"></label><button class="secondary" id="trMore">Next 50</button></div>
+    <div class="scroll" style="max-height:520px;overflow:auto"><table style="width:100%;font-size:13px" id="trTable"></table></div>
+    <b style="display:block;margin-top:10px">Your changes</b>
+    <div class="scroll" style="max-height:240px;overflow:auto"><table style="width:100%;font-size:13px" id="trLog"></table></div>
+  </div>
   <div class="card hide" id="aiCostsCard">
     <b>AI costs (owner only)</b>
     <div class="muted">Mirelo's live talks (SPEC-082 part E): what each talk really cost (Anthropic's token counts times the model's prices), money kept per talk for each product (Google's price after its fee, divided by the talks it gives in a month), and families whose AI cost in the last 30 days is above what their talks earned by more than the high-usage line. The list only shows: nothing is sent to a family and nothing changes for them. The game's monthly AI cap is worked out every hour (money kept this month from purchases with talks times the share, plus the base) and only goes up during a month; when it is reached every family gets Mirelo's built-in talks until the 1st. Anthropic's monthly limit follows it (the cap in US dollars plus the margin).</div>

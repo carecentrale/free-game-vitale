@@ -1,2 +1,2 @@
-For grown-ups: Play time. Choose how many minutes a day your child can play, the same every day, weekdays and weekends, or each day of the week, and a bedtime. It is off until you turn it on.
-When time is nearly up, a note says 5 minutes and 1 minute are left. Then Mirelo says good night, the game is saved, and a card shows what you did today.
+Settings has a new row: Language · Langue · Idioma. The game will speak English, French and Spanish. For now it is in English: French and Spanish come once every word has been checked.
+The game picks its language from your device. It never uses where you are.

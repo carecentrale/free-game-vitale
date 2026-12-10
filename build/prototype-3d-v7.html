@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.262 (3D)</title>
+<title>Adventurers of Drenerics v0.6.263 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -779,6 +779,179 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
     return this;
   };
 }
+
+// ---- Languages (0.6.263, SPEC-117) ----
+// One language system for the game: every word a child reads comes from a table of lines with a key (for example sky.intro),
+// English being the source. A table is registered with langTable(prefix, {...English...}): the English lines stay in the code
+// (so the game always has every line, offline too) and www/lang/en.json is made from them by scripts/lang-tables.mjs. The
+// French and Spanish lines are in www/lang/fr.json and es.json, pulled from the translations the server's job made and checked
+// (scripts/lang-pull.mjs, before a release). tx(key, values) gives a line in the chosen language, fills in {names} and picks the
+// plural form (key.one, key.other... by Intl.PluralRules); a line missing in a language shows the English line, never the key.
+// The starting language comes from the device's language list (navigator.languages) only: read on the device, never sent, no
+// location ever. First match by language only (fr-CA, fr-FR are French; es-MX, es-US are Spanish), else English. A language is
+// offered to players only when the owner turns it on (lang_fr, lang_es in Market prices, set from the owner's Languages card).
+// Kept on this device: kidsgame.lang (auto, en, fr, es). Record language_changed holds the choice only.
+const LANGS = ['en', 'fr', 'es'];
+const LANG_NAMES = { en: 'English', fr: 'Français', es: 'Español' };   // each in its own words, never translated
+const LANG_TITLE = 'Language · Langue · Idioma';                        // the Settings row, in all three, so it is always found
+const LANG_KEY = 'kidsgame.lang', LANG_CACHE = 'kidsgame.langTable';
+const LANG_ON = { en: 1, fr: 0, es: 0 };   // the owner's switches (applyMarket); English is always on
+let langPref = 'auto';
+try { const l = localStorage.getItem(LANG_KEY); if (l === 'auto' || LANGS.includes(l)) langPref = l; } catch (e) {}
+// The owner's look at a language before it is on: ?lang=fr on this device, for this visit only (never kept, never sent)
+let langPeek = null;
+try { const q = new URLSearchParams(location.search).get('lang'); if (LANGS.includes(q)) langPeek = q; } catch (e) {}
+const langOn = l => l === 'en' || (!!LANG_ON[l] && LANGS.includes(l)) || l === langPeek;
+// The first language of the device's list that is on, by language only
+function langMatch(list, on = langOn) {
+  for (const x of Array.isArray(list) ? list : [list]) {
+    const l = String(x || '').toLowerCase().split(/[-_]/)[0];
+    if (LANGS.includes(l) && on(l)) return l;
+  }
+  return 'en';
+}
+function langAuto() {
+  try { return langMatch(navigator.languages && navigator.languages.length ? [...navigator.languages] : [navigator.language]); } catch (e) { return 'en'; }
+}
+const langNow = () => langPeek || (langPref !== 'auto' && langOn(langPref) ? langPref : langAuto());
+// The tables: prefix -> the live object (its lines are swapped in place), and every English line by its key
+const LANG_TABLES = {}, LANG_EN = {};
+let langLines = null, langLoaded = 'en';   // the chosen language's lines ({ key: line }), or null for English
+// Strings that are not words (ids such as wood_floor, colours, numbers) are never lines: they stay as they are
+const langId = s => /^[a-z0-9_]*$/.test(s) || !/[A-Za-z]/.test(s) || /^(#|https?:|\.\.?\/)/.test(s);
+function langWalk(o, pre, f) {
+  if (typeof o === 'string') { if (!langId(o)) f(pre, o); return; }
+  if (!o || typeof o !== 'object') return;
+  for (const k of Object.keys(o)) langWalk(o[k], pre + '.' + k, f);
+}
+function langPut(prefix, key, line) {
+  const path = key.slice(prefix.length + 1).split('.');
+  let o = LANG_TABLES[prefix];
+  for (let i = 0; i < path.length - 1; i++) { o = o && o[path[i]]; if (!o || typeof o !== 'object') return; }
+  if (o && typeof o[path[path.length - 1]] === 'string') o[path[path.length - 1]] = line;
+}
+function langFill(prefix) {
+  for (const key of Object.keys(LANG_EN)) if (key.startsWith(prefix + '.')) langPut(prefix, key, (langLines && langLines[key]) || LANG_EN[key]);
+}
+// Register a table of lines: returns the same object, its lines in the chosen language once that is loaded
+function langTable(prefix, obj) {
+  LANG_TABLES[prefix] = obj;
+  langWalk(obj, prefix, (k, s) => { LANG_EN[k] = s; });
+  if (langLines) langFill(prefix);
+  return obj;
+}
+// A line by its key, with {names} filled in and the plural form for values.n
+function tx(key, values) {
+  const v = values || {}, L = langLines || {};
+  let line = null;
+  if (typeof v.n === 'number') {
+    let f = 'other';
+    try { f = new Intl.PluralRules(langLoaded).select(v.n); } catch (e) {}
+    line = L[key + '.' + f] || L[key + '.other'] || LANG_EN[key + '.' + (v.n === 1 ? 'one' : 'other')] || LANG_EN[key + '.other'];
+  }
+  if (!line) line = L[key] || LANG_EN[key] || '';
+  return String(line).replace(/\{(\w+)\}/g, (m, k) => v[k] !== undefined ? (typeof v[k] === 'number' ? langNum(v[k]) : v[k]) : m);
+}
+// Numbers follow the language (1 234,5 in French); distances still follow Units
+function langNum(n, opts) {
+  try { return new Intl.NumberFormat(langLoaded === 'en' ? 'en-CA' : langLoaded, opts).format(n); } catch (e) { return String(n); }
+}
+// Things to draw again when the language changes (open panels, the top bar): each part adds its own
+const langRedraw = [];
+function langUse(lang, lines) {
+  langLoaded = lang;
+  langLines = lang === 'en' ? null : (lines || {});
+  for (const p of Object.keys(LANG_TABLES)) langFill(p);
+  try { document.documentElement.lang = lang; } catch (e) {}
+  for (const f of langRedraw) { try { f(); } catch (e) {} }
+}
+// Load the chosen language: the copy kept on this device at once, then the file (the browser's cache) once a visit
+const langFetched = {};
+async function langLoad() {
+  const lang = langNow();
+  if (lang === 'en') { if (langLoaded !== 'en') langUse('en'); return; }
+  let kept = null;
+  try { kept = JSON.parse(localStorage.getItem(LANG_CACHE) || 'null'); } catch (e) {}
+  if (kept && kept.lang === lang && kept.lines && typeof kept.lines === 'object') langUse(lang, kept.lines);
+  if (langFetched[lang]) { if (langLoaded !== lang) langUse(lang, langFetched[lang]); return; }
+  try {
+    const r = await fetch('../lang/' + lang + '.json', { cache: 'no-cache' });
+    if (!r.ok) return;
+    const j = await r.json(), lines = j && j.lines && typeof j.lines === 'object' ? j.lines : null;
+    if (!lines) return;
+    langFetched[lang] = lines;
+    try { localStorage.setItem(LANG_CACHE, JSON.stringify({ lang, v: j.v || '', lines })); } catch (e) {}
+    if (langNow() === lang) langUse(lang, lines);
+  } catch (e) { /* offline: the kept copy or English */ }
+}
+function setLang(l) {
+  if (!(l === 'auto' || LANGS.includes(l)) || l === langPref) return false;
+  if (l !== 'auto' && !langOn(l)) return false;
+  langPref = l;
+  try { localStorage.setItem(LANG_KEY, l); } catch (e) {}
+  logEvent('language_changed', l);
+  langLoad();
+  return true;
+}
+// The languages a player can pick now, in their own words
+const langChoices = () => LANGS.filter(langOn);
+// The owner's switches, from the market_settings rows the game reads (lang_fr, lang_es: 1 on, anything else off); they are set
+// only by the owner's Languages card, which refuses to turn a language on before its safety lines are approved by a person
+let langSwitched = false;
+function langSwitches(rows) {
+  const got = new Map((Array.isArray(rows) ? rows : []).map(r => [r && r.key, r && r.value]));
+  let changed = !langSwitched;
+  for (const l of LANGS) if (l !== 'en') { const on = Number(got.get('lang_' + l)) === 1 ? 1 : 0; if (LANG_ON[l] !== on) { LANG_ON[l] = on; changed = true; } }
+  langSwitched = true;
+  if (changed) langLoad();
+}
+const LANG_TEXT = { auto: 'Automatic: {lang}' };
+// Part C: the first time a child plays in French or Spanish, Vital says once why the game speaks their language (SUP-014 part 3).
+// Read aloud uses a device voice in the chosen language; with none, read-aloud buttons are hidden and Vital says so, once.
+const LANG_VITAL = langTable('vital', { borrow: 'The song has no words of its own. So it borrows yours.', noVoice: 'My reading voice is asleep in this language. Your eyes will do!', says: 'Vital: {line}' });
+function langVoice() {
+  try {
+    if (!('speechSynthesis' in window)) return null;
+    const vs = window.speechSynthesis.getVoices() || [];
+    if (langLoaded === 'en') return vs.find(v => /^en/i.test(v.lang)) || vs[0] || null;
+    return vs.find(v => String(v.lang || '').toLowerCase().split(/[-_]/)[0] === langLoaded) || null;
+  } catch (e) { return null; }
+}
+const langVoiceOk = () => !!langVoice();
+// An utterance in the chosen language, with its voice
+function langUtter(text) {
+  const u = new window.SpeechSynthesisUtterance(text), v = langVoice();
+  if (v) { u.voice = v; u.lang = v.lang; }
+  return u;
+}
+function langToldOnce(what, line) {
+  const k = 'kidsgame.langTold.' + what;
+  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) { return; }
+  setTimeout(() => { try { say(tx('vital.says', { line }), 8000); } catch (e) {} }, 4000);
+}
+langRedraw.push(() => {
+  if (langLoaded === 'en') return;
+  langToldOnce('borrow', tx('vital.borrow'));
+  // voices load late on some devices: look again after a moment
+  setTimeout(() => { if (langLoaded !== 'en' && 'speechSynthesis' in window && !langVoiceOk()) langToldOnce('noVoice.' + langLoaded, tx('vital.noVoice')); }, 3000);
+});
+// Hero titles (SPEC-117 part E, the Lore Keeper's SUP-014): the name keeps its English spelling, only the title in front is
+// translated, with the boy or girl form from the hero's own choice (a hero who is Neither gets the form that is the same
+// for everyone, or the first one). A title is never shown without a name after it.
+const TITLE_FORMS = langTable('title', { Lord: 'Lord', Lady: 'Lady', Sir: 'Sir', Dame: 'Dame', Master: 'Master', Mistress: 'Mistress', Captain: 'Captain',
+  Ranger: 'Ranger', Scout: 'Scout', Keeper: 'Keeper', Seeker: 'Seeker', Warden: 'Warden' });
+function titleIn(title, who) {
+  if (!Object.prototype.hasOwnProperty.call(TITLE_FORMS, title)) return title;
+  const L = langLines || {}, k = 'title.' + title;
+  return (who === 'girl' && L[k + '.f']) || L[k] || title;
+}
+// A game-made hero name ("Sir Bram 2") in the chosen language ("Chevalier Bram 2"); myNameIn: this child's own
+function nameIn(name, who) {
+  const m = /^(\S+) (\S.*)$/.exec(String(name || ''));
+  return m && Object.prototype.hasOwnProperty.call(TITLE_FORMS, m[1]) ? titleIn(m[1], who) + ' ' + m[2] : String(name || '');
+}
+const myNameIn = () => nameIn(playerName, profile && heroOf(profile).who);
+// ---- end of languages ----
 
 // ---- World settings ----
 // ---- World: 400,000 x 400,000 blocks, generated on demand from a seed. Only the 4000 x 4000 area around the start can be played. ----
@@ -8625,6 +8798,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.263', title: 'Language', items: [
+    'Settings has a new row: Language · Langue · Idioma. The game will speak English, French and Spanish. For now it is in English: French and Spanish come once every word has been checked.',
+    'The game picks its language from your device. It never uses where you are.',
+  ] },
   { v: '0.6.262', title: 'Play time', items: [
     'For grown-ups: Play time. Choose how many minutes a day your child can play, the same every day, weekdays and weekends, or each day of the week, and a bedtime. It is off until you turn it on.',
     'When time is nearly up, a note says 5 minutes and 1 minute are left. Then Mirelo says good night, the game is saved, and a card shows what you did today.',
@@ -9579,6 +9756,10 @@ function renderSettings() {
     `<div style="margin-top:14px"><b>&#128207; ${UNITS_TEXT.title}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${UNITS_TEXT.line}</div>` +
     `<div id="unitsRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + UNITS.map(u =>
       `<button data-units="${u}" aria-pressed="${unitsPref === u}" style="flex:1 1 90px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${unitsPref === u ? '#3b6fd8' : '#666b80'}">${UNITS_TEXT[u]}</button>`).join('') + '</div></div>' +
+    // Language (0.6.263, SPEC-117): Automatic (with the language it picked) and each language that is on, in its own words
+    `<div style="margin-top:14px"><b>&#127760; ${LANG_TITLE}</b>` +
+    `<div id="langRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + ['auto', ...langChoices()].map(u =>
+      `<button data-lang="${u}" aria-pressed="${langPref === u}" style="flex:1 1 110px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${langPref === u ? '#3b6fd8' : '#666b80'}">${u === 'auto' ? esc(tx('lang.auto', { lang: LANG_NAMES[langAuto()] })) : LANG_NAMES[u]}</button>`).join('') + '</div></div>' +
     // Castle detail (0.6.254, SPEC-107): Automatic, Full or Light; kept on this device
     `<div style="margin-top:14px"><b>&#127984; ${CD_TEXT.title}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${CD_TEXT.line}</div>` +
     `<div id="cdRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + CD_PREFS.map(u =>
@@ -9638,6 +9819,7 @@ function toggleSettings(force) {
   if (settingsOpen) { renderSettings(); settingsEl.scrollTop = 0; }
 }
 document.getElementById('settingsBtn').addEventListener('click', () => toggleSettings());
+langRedraw.push(() => { if (settingsOpen) { const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; } });
 settingsEl.addEventListener('click', e => {
   if (e.target.closest('#settingsClose')) toggleSettings(false);
   else if (e.target.closest('#meNameBtn')) openHeroPanel('name');
@@ -9659,6 +9841,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#vitalSwitch')) { setVitalOn(!vital.on); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#autoLoadSwitch')) { setAutoLoad(!autoLoadOn()); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#petsSwitch')) { setOtherPets(!otherPetsOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (e.target.closest('[data-lang]')) { setLang(e.target.closest('[data-lang]').dataset.lang); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-units]')) { setUnits(e.target.closest('[data-units]').dataset.units); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-cdetail]')) { setCastleDetail(e.target.closest('[data-cdetail]').dataset.cdetail); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#tapGoSwitch')) { setTapGo(!tapGoOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
@@ -9760,7 +9943,7 @@ let powersShown = '';
 function powersHtml() {
   const row = (k, ratio) => `<div class="prow">${LABEL[k]} Lv ${pw[k].lvl}<div class="bar"><div style="width:${Math.min(1, ratio) * 100}%;background:${BAR[k]}"></div></div></div>`;
   if (powersView === 'badges') return badgesHtml();   // the Badges page (0.6.133, SPEC-070)
-  return `<div class="pname">${esc(playerName)}</div>` + `<button id="badgesBtn" style="display:block;width:100%;min-height:56px;margin:4px 0 12px;border:0;border-radius:999px;background:#2e852e;color:#fff;font-size:18px;font-weight:800;cursor:pointer">&#11088; ${esc(BADGE_TEXT.open)}</button>` +   // the quiz stars and Castle restorer moved to the Badges page
+  return `<div class="pname">${esc(myNameIn())}</div>` + `<button id="badgesBtn" style="display:block;width:100%;min-height:56px;margin:4px 0 12px;border:0;border-radius:999px;background:#2e852e;color:#fff;font-size:18px;font-weight:800;cursor:pointer">&#11088; ${esc(BADGE_TEXT.open)}</button>` +   // the quiz stars and Castle restorer moved to the Badges page
     row('dig', pw.dig.xp / need(pw.dig.lvl)) + row('build', pw.build.xp / need(pw.build.lvl)) + row('inv', invTotal() / invCap()) +
     row('fight', pw.fight.xp / need(pw.fight.lvl)) + (skills.length ? row('magic', pw.magic.xp / need(pw.magic.lvl)) : '') +
     (() => { const L = dunLevelOf(dunHero.xp); return `<div class="prow">Delving Lv ${L.lvl}<div class="bar"><div style="width:${L.need ? Math.min(1, L.into / L.need) * 100 : 100}%;background:#8e7bff"></div></div></div>`; })() +   // 0.6.163 (SPEC-086)
@@ -13064,9 +13247,9 @@ function setMireloVoice(on) { mireloVoice = !!on; try { localStorage.setItem('ki
 function mireloHush() { try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} }
 function mireloSpeak(text) {
   try {
-    if (!mireloVoice || !vol.sfx || !('speechSynthesis' in window)) return false;
+    if (!mireloVoice || !vol.sfx || !('speechSynthesis' in window) || !langVoiceOk()) return false;
     window.speechSynthesis.cancel();
-    const u = new window.SpeechSynthesisUtterance(text);
+    const u = langUtter(text);   // SPEC-117: a voice in the chosen language
     u.rate = 0.85; u.pitch = 0.9; u.volume = VOL[vol.sfx];
     window.speechSynthesis.speak(u);
     return true;
@@ -17872,7 +18055,7 @@ function portalApplyNow(cfg, rowAt = Infinity) {
   }
 }
 // ---- end of one store of settings ----
-// Play time (SPEC-092): the grown-up's four columns, read by themselves (so the rest still arrives before migration 0058),
+// Play time (SPEC-092): the grown-up's four columns, read by themselves (so the rest still arrives before migration 0059),
 // used where the server's row is newer than this device's own change
 async function playSyncCfg(at) {
   const r = await sb.from('parent_settings').select('play_mode,play_mins,play_bedtime,play_scope').eq('user_id', cloudUserId()).maybeSingle();
@@ -17902,7 +18085,7 @@ async function syncParent() {
       if (parentCfg && wj && !wj.error && wj.data) for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) parentCfg[k] = wj.data[k] === 'off' ? 'off' : wj.data[k] === 'on' || !['join_open', 'open_worlds'].includes(k) ? 'on' : null;   // SPEC-113: not there yet: On; CF-022: join_open and open_worlds keep "not chosen yet" (null) for the age screen
       if (parentCfg && fr && !fr.error && fr.data) { parentCfg.friends = fr.data.friends === 'off' ? 'off' : fr.data.friends === 'on' ? 'on' : null; parentCfg.friends_show = ['off', 'on'].includes(fr.data.friends_show) ? fr.data.friends_show : 'choose'; }   // SPEC-116: not there yet: On, Let my child choose
       if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
-      if (parentCfg) await playSyncCfg(Date.parse((po && po.data && po.data.updated_at) || '') || 0);   // SPEC-092 (migration 0058)
+      if (parentCfg) await playSyncCfg(Date.parse((po && po.data && po.data.updated_at) || '') || 0);   // SPEC-092 (migration 0059)
       try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
     }
     if (rq.error) return;
@@ -21192,7 +21375,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.262';
+const VERSION = '0.6.263';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21795,7 +21978,7 @@ function loadMarket() {
   return fetch(SB_URL + '/rest/v1/market_settings?select=key,value', { headers: { apikey: SB_KEY } })
     .then(r => r.ok ? r.json() : null).then(rows => {
       if (!Array.isArray(rows)) return;
-      applyMarket(marketValues(rows));
+      applyMarket(marketValues(rows)); langSwitches(rows);
       try { localStorage.setItem(MARKET_KEY, JSON.stringify(rows)); } catch (e) {}   // the values last read, for playing offline
     }).catch(() => {});
 }
@@ -21803,7 +21986,8 @@ function loadMarket() {
 // after the first read, or after 1.5 seconds with no answer (the starting values). A new game's welcome waits for it.
 const ownerFirst = new Promise(ok => setTimeout(() => {
   let had = false;
-  try { const rows = JSON.parse(localStorage.getItem(MARKET_KEY) || 'null'); if (Array.isArray(rows)) { applyMarket(marketValues(rows)); had = true; } } catch (e) {}
+  try { const rows = JSON.parse(localStorage.getItem(MARKET_KEY) || 'null'); if (Array.isArray(rows)) { applyMarket(marketValues(rows)); langSwitches(rows); had = true; } } catch (e) {}
+  if (!had) langLoad();
   const read = loadMarket();
   if (had) ok(); else { read.then(ok); setTimeout(ok, 1500); }
 }, 0));
@@ -29512,8 +29696,15 @@ const randomHero = () => ({ race: pick(HERO_PEOPLE)[0], cls: pick(HERO_CLASSES)[
 const NAME_PIECES_SHOWN = 5;   // pieces shown at a time; More shows the next ones
 // Titles go with the avatar's picture; names for everyone. makeName(body) rolls one, with a number from 1 to 999.
 const TITLES_BY_WHO = { boy: ['Sir', 'Lord', 'Captain', 'Ranger', 'Scout', 'Master'], girl: ['Dame', 'Lady', 'Mistress', 'Captain', 'Ranger', 'Scout'], neither: ['Captain', 'Ranger', 'Scout', 'Keeper', 'Seeker', 'Warden'] };
+// SPEC-117 part E: a hero who is Neither playing in French or Spanish rolls the titles that are the same for everyone there
+// first (Capitaine, Garde-forêt, Sentinelle, Maître; Guardabosques, Centinela): those with no girl form in the name table
+const TITLES_SAME = { fr: ['Captain', 'Ranger', 'Warden', 'Master'], es: ['Ranger', 'Warden'] };
+function titlesFor(who) {
+  if (who === 'neither' && typeof langLoaded === 'string' && TITLES_SAME[langLoaded]) return TITLES_SAME[langLoaded];
+  return TITLES_BY_WHO[who] || titles;
+}
 function makeName(who) {
-  const t = TITLES_BY_WHO[who] || titles;
+  const t = titlesFor(who);
   return pick(t) + ' ' + pick(names) + ' ' + (Math.floor(Math.random() * 999) + 1);
 }
 // ---- end of heroes and names ----
@@ -30094,7 +30285,7 @@ function heroPanelClick(e) {
 // The Me part at the top of Settings: picture, name, and the two buttons that open the hero panel
 function meSettingsHtml() {
   return `<div id="meBox"><div class="mehead">ME</div><div class="merow"><button id="meHeroBtn" class="mepic h3wrap" aria-label="Change my hero">${profile ? heroShotTag(hero3Of(profile, myLook), 'body') : ''}${heroSvg(heroOf(profile), 64)}</button>` +
-    `<div class="mewho"><span>Your name</span><b id="meName">${esc(playerName)}</b></div></div>` +
+    `<div class="mewho"><span>Your name</span><b id="meName">${esc(myNameIn())}</b></div></div>` +
     `<div class="mebtns"><button id="meNameBtn">Change my name</button><button id="meHeroBtn2">Change my hero</button></div>` +
     (storyShows.replay(storyFacts()) ? '<div class="mebtns" style="margin-top:8px"><button id="meStoryBtn">Hear the story again</button></div>' : '') +
     meTagHtml() + '</div>';
@@ -30184,7 +30375,7 @@ async function ownNamesFetch(keys) {
   const { data } = await tradeRpc('hero_names', { p_keys: want });
   for (const k of want) ownNameCache.set(k, data && typeof data[k] === 'string' && !ownNameProblem(data[k]) ? data[k] : null);
 }
-const shownName = (name, key) => (key && ownNameCache.get(key)) || safeName(name);
+const shownName = (name, key) => (key && ownNameCache.get(key)) || nameIn(safeName(name));   // SPEC-117: the title in the reader's language
 // ---- end of user names and typed names ----
 // ---- end of hero panel ----
 
@@ -30318,12 +30509,12 @@ const storyFacts = () => ({ on: STORY_ON, seen: storyFlag(STORY_SEEN_KEY), offer
 let storyNow = null, storyEl = null;
 // Read to me: the device's own voice (text to speech), only on a tap, slowly and once. No sound files and no service of
 // ours: only the card's words are spoken. A device with no voice gets no button.
-function storyVoice() { try { return 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function' && window.speechSynthesis.getVoices().length > 0; } catch (e) { return false; } }
+function storyVoice() { try { return 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function' && window.speechSynthesis.getVoices().length > 0 && langVoiceOk(); } catch (e) { return false; } }
 function storyHush() { try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} }
 function storyRead(text) {
   try {
     storyHush();
-    const u = new window.SpeechSynthesisUtterance(text);
+    const u = langUtter(text);   // SPEC-117: a voice in the chosen language
     u.rate = 0.8; u.volume = VOL[vol.sfx] || 1;
     window.speechSynthesis.speak(u);
     return true;
@@ -30517,7 +30708,7 @@ async function finishWizard() {
   await storyArrival(wiz.mode === 'join' && !!worldId);   // the 3 arrival cards (0.6.126, SPEC-059 part D)
   if (wiz.mode === 'new' && worldId) wtNewWorld().catch(e => logError(e, 'new world'));   // who can join (SPEC-113)
   else if (wiz.joinNum && worldId) { const n = wiz.joinNum; wiz.joinNum = 0; wtRpc('world_new_mine', { p_code: worldId }).then(() => wtJoinNum(n)).then(() => { if (WT.msg) wtCard(WT.msg, [WT_TEXT.ok]); }).catch(e => logError(e, 'join from list')); }
-  say('Welcome, ' + playerName + '!' + (worldId ? ' World code: ' + worldId : ''), 6000);
+  say('Welcome, ' + myNameIn() + '!' + (worldId ? ' World code: ' + worldId : ''), 6000);
 }
 
 // ---- Saved games menu: pick one of your saved games, delete one, or start a new game ----
@@ -30860,6 +31051,8 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  // SPEC-117: the language system (now, switches, set, tx, nameIn, loaded)
+  lang: { now: () => langNow(), switches: r => langSwitches(r), set: l => setLang(l), tx: (k, v) => tx(k, v), nameIn: (n, w) => nameIn(n, w), loaded: () => langLoaded, html: () => document.documentElement.lang },
   friends: { hooks: frHooks, state: () => FR, ping: f => frPing(f), add: p => frAddHtml(p) },   // SPEC-116
   age: { lets: k => ageLets(k), answer: () => ageAnswer(), check: k => ageCheck(k), review: () => ageReview(), grownup: (k, v) => { parentCfg = { ...(parentCfg || {}), [k]: v }; } },   // CF-022
   worlds: { hooks: wtHooks, state: () => WT, pos: { keep: () => wtPosKeep(), back: c => wtPosBack(c), all: () => wtPos, save: () => wtSave() }, inWorld: (code, info) => { worldId = code; localWorld = false; WT.info = info || null; WT.infoCode = code; WT.infoAt = Date.now(); }, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },
@@ -31335,6 +31528,37 @@ renderJar();
 window.gameProbe = () => ({ enemies: enemies.length, px, py, pz, vy, onGround, scaleY: avatar.scale.y, camYaw, drawn: lastDrawn, rebuildMs: lastRebuildMs, version: VERSION,
   skills: skills.slice(), fireballs: fireballs.length, blasts: blasts.length, skillPanel: !!skillPanel, magicLvl: pw.magic.lvl,
   list: enemies.map(e => ({ kind: e.kind, x: e.x, y: e.y, z: e.z, airT: e.airT || 0 })) });
+
+// ---- Languages: the tables (0.6.263, SPEC-117) ----
+// Every table of lines a child reads, registered once every table is made (the tests run blocks on their own, so a table is
+// a plain object where it is written). A new table is a new line here; scripts/lang-tables.mjs makes www/lang/en.json from them.
+langTable('age', AGE_TEXT);
+langTable('badge', BADGE_TEXT);
+langTable('badgeSet', BADGE_SET_TEXT);
+langTable('book', BOOK_TEXT);
+langTable('bushCard', BUSH_CARD_TEXT);
+langTable('buy', BUY_TEXT);
+langTable('cat', CAT_TEXT);
+langTable('cd', CD_TEXT);
+langTable('chat', CHAT_TEXT);
+langTable('dun', DUN_TEXT);
+langTable('dunParent', DUN_PARENT_TEXT);
+langTable('friends', FR_TEXT);
+langTable('gate', GATE_TEXT);
+langTable('help', HELP_TEXT);
+langTable('lang', LANG_TEXT);
+langTable('pet', PET_TEXT);
+langTable('raft', RAFT_TEXT);
+langTable('sky', SKY_TEXT);
+langTable('staff', STAFF_TEXT);
+langTable('story', STORY_TEXT);
+langTable('stump', STUMP_TEXT);
+langTable('sup', SUP_TEXT);
+langTable('treeCard', TREE_CARD_TEXT);
+langTable('units', UNITS_TEXT);
+langTable('wl', WL_TEXT);
+langTable('wt', WT_TEXT);
+// ---- end of languages: the tables ----
 </script>
 </body>
 </html>

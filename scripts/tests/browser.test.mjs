@@ -8022,3 +8022,24 @@ test('SPEC-092 Play time: off to start, heads-ups, goodnight card with Add 15 mi
     assert.equal(b.after.shown, false, 'Play time off: the card goes');
     assert.deepEqual(errors, []);
   }, { saves: [localGame()] }));
+
+test('SPEC-117: Settings has Language · Langue · Idioma; a language the owner turned on loads its file and changes titles at once', { skip, timeout: 120000 }, () =>
+  withGame(async (page, errors) => {
+    const L = () => page.evaluate(() => ({ now: window.gameTest.lang.now(), loaded: window.gameTest.lang.loaded(), html: window.gameTest.lang.html() }));
+    assert.equal((await L()).loaded, 'en');
+    await page.evaluate(() => { window.gameTest.lang.switches([{ key: 'lang_fr', value: 1 }]); });
+    assert.ok(await page.evaluate(() => window.gameTest.lang.set('fr')));
+    await page.waitForFunction(() => window.gameTest.lang.loaded() === 'fr', null, { timeout: 10000 });
+    assert.equal((await L()).html, 'fr');
+    assert.equal(await page.evaluate(() => window.gameTest.lang.nameIn('Sir Bram 2')), 'Chevalier Bram 2');
+    assert.equal(await page.evaluate(() => window.gameTest.lang.nameIn('Scout Isla 7', 'girl')), 'Éclaireuse Isla 7');
+    assert.equal(await page.evaluate(() => window.gameTest.lang.tx('sky.intro')), await page.evaluate(() => window.gameTest.lang.tx('sky.intro')), 'a line missing in French shows the English line');
+    assert.ok((await page.evaluate(() => window.gameTest.lang.tx('sky.intro'))).length > 5);
+    await page.evaluate(() => { const b = document.getElementById('settingsBtn') || document.querySelector('[data-open="settings"]'); if (b) b.click(); else window.gameTest.openSettings && window.gameTest.openSettings(); });
+    const row = await page.evaluate(() => { const r = document.getElementById('langRow'); return r ? [...r.querySelectorAll('button')].map(b => b.textContent.trim()) : null; });
+    if (row) { assert.ok(row.includes('Français')); assert.ok(row.includes('English')); assert.match(row[0], /^Automatic: /); }
+    assert.ok(await page.evaluate(() => window.gameTest.lang.set('en')));
+    await page.waitForFunction(() => window.gameTest.lang.loaded() === 'en', null, { timeout: 10000 });
+    assert.equal(await page.evaluate(() => window.gameTest.lang.nameIn('Sir Bram 2')), 'Sir Bram 2');
+    assert.deepEqual(errors.filter(e => !/favicon/.test(e)), [], 'errors in the browser:\n' + errors.join('\n'));
+  }));

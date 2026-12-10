@@ -635,6 +635,39 @@
         "In a dungeon, the game waits for the next rest stone (at most 2 minutes), then brings your child out with their bag sealed and kept.",
         "Want a little more? Tap A grown-up can add 15 minutes on the card and type your PIN. You can do this up to 4 times a day."
       ]
+    },
+    {
+      "id": "languages",
+      "section": "grownups",
+      "title": "Which languages can my child play in?",
+      "path": "/help/languages/",
+      "changed": "10 December 2026",
+      "text": [
+        "English today. French and Spanish are being made ready: they are turned on once every line has been checked. More languages may come later.",
+        "To change the language, open Settings, Language · Langue · Idioma. Your child's hero, gems and world stay the same.",
+        "Why is one line still in English? A new line can show in English for a short time until it is translated."
+      ]
+    },
+    {
+      "id": "language-choice",
+      "section": "grownups",
+      "title": "How does the game choose its language? Do you collect my child's language or location?",
+      "path": "/help/language-choice/",
+      "changed": "10 December 2026",
+      "text": [
+        "The game uses the language your device is set to, read on the device only. It never uses your location.",
+        "If the language is changed in Settings, the game keeps that choice (English, French, Spanish or Automatic) in its gameplay records, nothing else."
+      ]
+    },
+    {
+      "id": "who-translates",
+      "section": "grownups",
+      "title": "Who translates the game?",
+      "path": "/help/who-translates/",
+      "changed": "10 December 2026",
+      "text": [
+        "An AI translates new words and a second AI checks them. A person checks the important ones (safety, purchases and the grown-up check) before a language is turned on."
+      ]
     }
   ]
 }

@@ -1,0 +1,24 @@
+{
+ "v": "0.6.263",
+ "lang": "es",
+ "about": "Lines in this language (SPEC-117): checked by the AI check or approved by a person, made by scripts/lang-pull.mjs. Do not edit by hand: approve or edit lines in the owner's Languages card.",
+ "lines": {
+  "title.Captain": "Capitán",
+  "title.Captain.f": "Capitana",
+  "title.Dame": "Dama",
+  "title.Keeper": "Guardián",
+  "title.Keeper.f": "Guardiana",
+  "title.Lady": "Señora",
+  "title.Lord": "Señor",
+  "title.Master": "Maestro",
+  "title.Mistress": "Maestra",
+  "title.Ranger": "Guardabosques",
+  "title.Scout": "Explorador",
+  "title.Scout.f": "Exploradora",
+  "title.Seeker": "Buscador",
+  "title.Seeker.f": "Buscadora",
+  "title.Sir": "Caballero",
+  "title.Warden": "Centinela",
+  "vital.borrow": "La canción no tiene palabras propias. Por eso toma prestadas las tuyas."
+ }
+}

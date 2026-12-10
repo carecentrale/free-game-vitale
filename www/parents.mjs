@@ -169,6 +169,8 @@ async function load() {
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
   $('livesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-109: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) loadLives().catch(e => { $('livesMsg').textContent = 'Not available: ' + e.message; });
+  $('langCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-117: owner only, and checked by the database
+  if (session.user.email === OWNER_EMAIL) loadLangCard().catch(e => { $('langMsg').textContent = 'Not available: ' + e.message; });
   $('worldsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-113: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) loadWorldsAdmin().catch(e => { $('worldsMsg').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
@@ -3188,6 +3190,100 @@ $('livesModelSave').addEventListener('click', async () => {
   $('livesMsg').textContent = data && data.length ? 'Saved. The next run uses it; set its prices in Market prices.' : 'Not saved: only the owner\'s account can change this (or migration 0056 is not applied yet).';
 });
 // ---- end of staff lives ----
+// ---- Languages and translations (0.6.263, SPEC-117) ----
+// Owner only: tr_owner, tr_review, tr_set and tr_undo answer nothing to anyone else (migration 0059). Turning a language on or
+// off is its Market prices row (lang_fr, lang_es: who, when and Undo there, and a mark on the chart); the database refuses
+// "on" until every safety line is approved by a person.
+const TR = { sum: null, rows: [], offset: 0, set: {} };
+const TR_STATE = { ai: 'AI', checked: 'Checked by AI', held: 'Held by a check', approved: 'Approved by a person' };
+const TR_LANGS = { fr: 'Français', es: 'Español' };
+const TR_NUMS = { trPriceIn: 'tr_price_in', trPriceOut: 'tr_price_out', trCheckIn: 'tr_check_price_in', trCheckOut: 'tr_check_price_out', trCap: 'tr_cap_month' };
+async function loadLangCard() {
+  const { data, error } = await sb.rpc('tr_owner');
+  if (error || !data) { $('langSum').textContent = 'Not set up in the database yet (migration 0059).'; return; }
+  TR.sum = data;
+  const { data: rows } = await sb.from('market_settings').select('key,value').or('key.like.lang_%,key.like.tr_%');
+  TR.set = Object.fromEntries((rows || []).map(r => [r.key, Number(r.value)]));
+  for (const [id, k] of Object.entries(TR_NUMS)) if (TR.set[k] !== undefined) $(id).value = TR.set[k];
+  $('trBatch').checked = TR.set.tr_batch !== 0;
+  $('trModel').value = (data.models && data.models.tr_model) || 'claude-sonnet-5-5';
+  $('trCheckModel').value = (data.models && data.models.tr_check_model) || 'claude-haiku-5-5';
+  const cap = TR.set.tr_cap_month ?? 20, spent = Number(data.cost_month_usd || 0), last = (data.jobs || [])[0];
+  $('langAlert').textContent = (spent >= cap ? 'The monthly limit is reached (US$ ' + spent.toFixed(2) + ' of ' + cap + '): new lines stay in English until the 1st, or raise the limit. ' : '') +
+    (last && last.phase === 'failed' ? 'The last run did not work: ' + (last.why || 'no reason given') + '. ' : '') + (last && last.phase === 'skipped' ? 'The last run did not start: ' + (last.why || '') + '.' : '');
+  const L = data.langs || {};
+  $('langSum').innerHTML = '<table><tr><th>Language</th><th>For players</th><th>AI</th><th>Checked by AI</th><th>Held</th><th>Approved</th><th>Safety lines waiting</th><th>English changed</th><th></th></tr>' +
+    Object.entries(TR_LANGS).map(([l, name]) => { const x = L[l] || {}, on = TR.set['lang_' + l] === 1;
+      return `<tr><td>${name}</td><td>${on ? '<b>On</b>' : 'Off'}</td><td>${x.ai || 0}</td><td>${x.checked || 0}</td><td>${x.held || 0}</td><td>${x.approved || 0}</td><td>${x.safety_waiting || 0} of ${x.safety || 0}</td><td>${x.stale || 0}</td>` +
+        `<td><button class="secondary" data-langon="${l}">${on ? 'Turn off' : 'Turn on'}</button></td></tr>`; }).join('') + '</table>' +
+    `<div class="muted" style="margin-top:6px">Cost this month: US$ ${spent.toFixed(2)} of the US$ ${cap} limit. Last runs: ` +
+    ((data.jobs || []).length ? data.jobs.slice(0, 4).map(j => esc(j.phase) + ' ' + j.lines + ' lines (' + (j.source === 'schedule' ? 'schedule' : 'your button') + ', ' + esc(new Date(j.updated_at).toLocaleString()) + (j.why ? ', ' + esc(j.why) : '') + ')').join('; ') : 'none yet') + '</div>';
+  $('trLog').innerHTML = '<tr class="muted"><td>When</td><td>Line</td><td>Before</td><td>After</td><td></td></tr>' + ((data.changes || []).map(c =>
+    `<tr><td>${esc(new Date(c.at).toLocaleString())}</td><td>${esc(c.lang)} ${esc(c.key)}</td><td>${esc(c.old_text || '')} <span class="muted">(${esc(TR_STATE[c.old_state] || c.old_state || '')})</span></td>` +
+    `<td>${esc(c.new_text || '')} <span class="muted">(${esc(TR_STATE[c.new_state] || c.new_state || '')}${c.who === 'undo' ? ', Undo' : ''})</span></td><td>${c.old_text !== null ? `<button class="secondary" data-trundo="${c.id}">Undo</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No changes yet.</td></tr>');
+  await loadTrReview();
+}
+async function loadTrReview() {
+  const { data, error } = await sb.rpc('tr_review', { p_lang: $('trLang').value, p_filter: $('trFilter').value, p_q: $('trFind').value.trim(), p_offset: TR.offset });
+  if (error) { $('trTable').innerHTML = '<tr><td class="muted">' + esc(error.message) + '</td></tr>'; return; }
+  TR.rows = data || [];
+  $('trTable').innerHTML = '<tr class="muted"><td>Key</td><td>English</td><td>Translation</td><td>State</td><td></td></tr>' + (TR.rows.length ? TR.rows.map((r, i) =>
+    `<tr><td>${esc(r.key)}${r.safety ? ' <b>(safety)</b>' : ''}</td><td>${esc(r.en)}</td><td><textarea data-trtext="${i}" rows="2" style="width:100%;min-width:180px">${esc(r.text)}</textarea></td>` +
+    `<td>${esc(TR_STATE[r.state] || r.state)}${r.note ? '<div class="muted">' + esc(r.note) + '</div>' : ''}</td>` +
+    `<td><button class="secondary" data-trok="${i}">Approve</button> <button class="secondary" data-trsave="${i}">Save my words</button></td></tr>`).join('') : '<tr><td colspan="5" class="muted">Nothing here.</td></tr>');
+}
+for (const id of ['trLang', 'trFilter']) $(id).addEventListener('change', () => { TR.offset = 0; loadTrReview().catch(() => {}); });
+$('trFind').addEventListener('change', () => { TR.offset = 0; loadTrReview().catch(() => {}); });
+$('trMore').addEventListener('click', () => { TR.offset = TR.rows.length < 50 ? 0 : TR.offset + 50; loadTrReview().catch(() => {}); });
+$('trTable').addEventListener('click', async e => {
+  const ok = e.target.closest('[data-trok]'), sv = e.target.closest('[data-trsave]');
+  if (!ok && !sv) return;
+  const i = Number((ok || sv).dataset.trok ?? (ok || sv).dataset.trsave), r = TR.rows[i];
+  const text = sv ? document.querySelector(`[data-trtext="${i}"]`).value.trim() : null;
+  if (sv && !text) { $('langMsg').textContent = 'Not saved: the line is empty.'; return; }
+  const { data, error } = await sb.rpc('tr_set', { p_key: r.key, p_lang: $('trLang').value, p_text: text });
+  $('langMsg').textContent = error || !data ? 'Not saved: only the owner\'s account can do this.' : (sv ? 'Saved your words' : 'Approved') + ': ' + r.key + '. Players see it after the next release. Listed below with Undo.';
+  loadLangCard().catch(() => {});
+});
+$('trLog').addEventListener('click', async e => {
+  const u = e.target.closest('[data-trundo]'); if (!u) return;
+  const { data } = await sb.rpc('tr_undo', { p_id: Number(u.dataset.trundo) });
+  $('langMsg').textContent = data ? 'Undone.' : 'Not undone.';
+  loadLangCard().catch(() => {});
+});
+$('langSum').addEventListener('click', async e => {
+  const b = e.target.closest('[data-langon]'); if (!b) return;
+  const l = b.dataset.langon, on = TR.set['lang_' + l] === 1;
+  const { data, error } = await sb.from('market_settings').upsert([{ key: 'lang_' + l, value: on ? 0 : 1, changed_at: new Date().toISOString() }]).select('key');
+  $('langMsg').textContent = error ? (/not ready/.test(error.message) ? 'Not turned on: every safety line must be approved by a person first (Show: Safety lines waiting).' : 'Not saved: ' + error.message) :
+    !data || !data.length ? 'Not saved: only the owner\'s account can change this.' : on ? TR_LANGS[l] + ' is off for players from their next start.' : TR_LANGS[l] + ' is on: players whose device is set to it, or who pick it in Settings, get it from their next start (within 5 minutes). Listed with who, when and Undo in Market prices.';
+  loadLangCard().catch(() => {});
+});
+$('trModelSave').addEventListener('click', async () => {
+  const m = $('trModel').value.trim(), c = $('trCheckModel').value.trim();
+  if (!/^[a-z0-9.-]{3,60}$/.test(m) || !/^[a-z0-9.-]{3,60}$/.test(c)) { $('langMsg').textContent = 'Not saved: check the model names.'; return; }
+  const now = new Date().toISOString();
+  const a = await sb.from('owner_text_settings').update({ value: m, updated_at: now }).eq('key', 'tr_model').select('key');
+  const b = await sb.from('owner_text_settings').update({ value: c, updated_at: now }).eq('key', 'tr_check_model').select('key');
+  $('langMsg').textContent = a.data && a.data.length && b.data && b.data.length ? 'Saved. The next run uses them; set their prices here.' : 'Not saved: only the owner\'s account can change this.';
+});
+$('trNumSave').addEventListener('click', async () => {
+  const rows = [], now = new Date().toISOString();
+  for (const [id, k] of Object.entries(TR_NUMS)) { const v = Number($(id).value); if (!Number.isFinite(v) || v < 0 || v > 100000) { $('langMsg').textContent = 'Not saved: check the numbers.'; return; } if (v !== TR.set[k]) rows.push({ key: k, value: v, changed_at: now }); }
+  const b = $('trBatch').checked ? 1 : 0; if (b !== (TR.set.tr_batch ?? 1)) rows.push({ key: 'tr_batch', value: b, changed_at: now });
+  if (!rows.length) { $('langMsg').textContent = 'Nothing changed.'; return; }
+  const { data, error } = await sb.from('market_settings').upsert(rows).select('key');
+  $('langMsg').textContent = error || !data || !data.length ? 'Not saved: only the owner\'s account can change this.' : 'Saved. Listed with who, when and Undo in Market prices.';
+  loadLangCard().catch(() => {});
+});
+$('trRun').addEventListener('click', async () => {
+  $('langMsg').textContent = 'Starting...';
+  const { data, error } = await sb.functions.invoke('translate', { body: { action: 'run' } });
+  $('langMsg').textContent = !error && data && data.ok ? (data.started ? 'Started: ' + data.started + ' lines. With Batch on, results come within a day; this card shows the steps as they finish.' : data.waiting === 'batch' ? 'A run is still going.' : data.lines ? 'Done: ' + data.lines + ' lines.' : 'Nothing to translate: every line is done.') :
+    'Not started' + (data && data.error === 'busy' ? ': a run is still going.' : data && data.error === 'cap' ? ': the monthly limit is reached.' : data && data.error === 'no key' ? ': the Anthropic key is not set in Supabase.' : data && data.why ? ': ' + data.why : ': the function is not set up yet, or it failed.');
+  loadLangCard().catch(() => {});
+});
+// ---- end of languages and translations ----
 
 // ---- Supporters (0.6.160, SPEC-083): owner only (supporters_owner and the free grants answer nothing to anyone else) ----
 const SUP_REASONS = { cost: "Can't afford it", school: 'School', tester: 'Tester', other: 'Other' };

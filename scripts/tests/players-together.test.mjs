@@ -82,7 +82,7 @@ test('0.6.87: only names the game makes are shown for other players; anything el
   // 0.6.125: through shownName, which is safeName unless a grown-up approved a typed name for that player (by key)
   assert.match(game, /nameTag\(shownName\(meta\.name, nk\)\)/);  // SPEC-113: nk is left out in Open and Dreneric worlds
   assert.match(game, /name: shownName\(m\.name, wtPublic\(\) \? undefined : m\.nk\)/);
-  assert.match(game, /const shownName = \(name, key\) => \(key && ownNameCache\.get\(key\)\) \|\| safeName\(name\);/);
+  assert.match(game, /const shownName = \(name, key\) => \(key && ownNameCache\.get\(key\)\) \|\| nameIn\(safeName\(name\)\);/);
 });
 
 test('0.6.87: a note says who is here on arrival, who joins and who leaves', () => {

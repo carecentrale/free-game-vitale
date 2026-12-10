@@ -1,0 +1,23 @@
+{
+ "v": "0.6.263",
+ "lang": "fr",
+ "about": "Lines in this language (SPEC-117): checked by the AI check or approved by a person, made by scripts/lang-pull.mjs. Do not edit by hand: approve or edit lines in the owner's Languages card.",
+ "lines": {
+  "title.Captain": "Capitaine",
+  "title.Dame": "Chevalière",
+  "title.Keeper": "Gardien",
+  "title.Keeper.f": "Gardienne",
+  "title.Lady": "Dame",
+  "title.Lord": "Seigneur",
+  "title.Master": "Maître",
+  "title.Mistress": "Maître",
+  "title.Ranger": "Garde-forêt",
+  "title.Scout": "Éclaireur",
+  "title.Scout.f": "Éclaireuse",
+  "title.Seeker": "Chercheur",
+  "title.Seeker.f": "Chercheuse",
+  "title.Sir": "Chevalier",
+  "title.Warden": "Sentinelle",
+  "vital.borrow": "Le chant n'a pas de mots à lui. Alors il emprunte les tiens."
+ }
+}
