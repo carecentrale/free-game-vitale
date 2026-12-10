@@ -12,7 +12,7 @@ import { PLAY_PUBLIC } from '../site-pages.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const code = read('www/parents.mjs'), owner = read('www/owner-admin.html');
-const sql = read('docs/migrations/0062_signup_funnel.sql'), plainSql = sql.replace(/--.*$/gm, '');
+const sql = read('docs/migrations/0065_signup_funnel_step9.sql'), plainSql = sql.replace(/--.*$/gm, '');
 const cut = (a, b) => { const i = code.indexOf(a); assert.ok(i > 0, a); return code.slice(i, code.indexOf(b, i)); };
 const done = cut('// Step 7\'s summary (0.6.268', '// ---- end of parent sign-up steps ----');
 const chart = cut('// ---- The sign-up chart (0.6.268, SPEC-100 part A) ----', '// ---- end of the sign-up chart ----');
@@ -46,7 +46,8 @@ test('migration 0062: owner only, reads only, counts per week and fixed step nam
   assert.match(plainSql, /least\(greatest\(coalesce\(p_weeks, 8\), 1\), 26\)/);
   assert.match(plainSql, /'week', s\.week, 'stage', s\.stage, 'n', s\.n/, 'only week, step and count come back');
   assert.match(plainSql, /version = 'web'/, 'website records only (the game sends parent_portal too)');
-  assert.match(read('docs/migrations/README.md'), /0062_signup_funnel\.sql/);
+  assert.match(read('docs/migrations/README.md'), /0065_signup_funnel_step9\.sql/);
+  assert.match(plainSql, /'\^shown \[1-79\] '/); assert.match(plainSql, /'\^\(done\|later\) \[1-79\] '/);
 });
 
 test('the chart: owner card only, counts from the database, every step of the code is one the database names', () => {
@@ -57,7 +58,7 @@ test('the chart: owner card only, counts from the database, every step of the co
   assert.doesNotMatch(chart.replace(/\/\/.*$/gm, ''), /https?:|import\(|<script|<canvas/i);
   const def = chart.slice(chart.indexOf('const FUN_STAGES'), chart.indexOf('let funData'));
   const stages = [...def.matchAll(/\['([a-z_0-9]+)', '[^']+'\]/g)].map(m => m[1]);
-  assert.deepEqual(stages, ['seen', 'signin', 'shown_1', 'done_1', 'done_2', 'done_4', 'done_5', 'done_6', 'done_7', 'tour_done']);
+  assert.deepEqual(stages, ['seen', 'signin', 'shown_1', 'done_1', 'done_2', 'done_4', 'done_5', 'done_6', 'done_9', 'done_7', 'tour_done']);
   for (const s of stages) { const [w, n] = s.split('_'); assert.ok(s === 'tour_done' ? /'tour_done'/.test(plainSql) : n ? plainSql.includes(`'${w}_'`) : plainSql.includes(`'${s}'`), s); }
   assert.match(chart, /Download CSV/);
 });

@@ -1,1 +1,1 @@
-The Android app now gets the new music too: two pieces come with the app, and the others download while you play.
+Behind the scenes: a small change to the owner's charts on the website.

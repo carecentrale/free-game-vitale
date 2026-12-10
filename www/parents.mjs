@@ -1572,9 +1572,10 @@ document.addEventListener('click', async e => {
 // Owner admin, Insights, Sign-ups: one joined funnel from the parents page seen to the portal tour finished, with how many
 // carry on at each step, week by week (Toronto weeks). Counts made by the database (signup_funnel, migration 0062, owner
 // only): records are not linked to each other (no cookie), so a step's share is its count against the step before.
-// Step 3 is left out (no longer a sign-up step since 0.6.215); 2 and 4 show only while offers are on.
+// Step 3 is left out (no longer a sign-up step since 0.6.215); 2 and 4 show only while offers are on. Step 9 (What to teach,
+// SPEC-121) sits between 6 and 7 since 0.6.276 (migration 0065).
 const FUN_STAGES = [['seen', 'Parents page seen'], ['signin', 'Sign-up started'], ['shown_1', 'Step 1 shown'], ['done_1', 'Account made'],
-  ['done_2', 'Plan chosen'], ['done_4', 'Paid'], ['done_5', 'Children step done'], ['done_6', 'Spending step done'], ['done_7', 'All set'], ['tour_done', 'Tour finished']];
+  ['done_2', 'Plan chosen'], ['done_4', 'Paid'], ['done_5', 'Children step done'], ['done_6', 'Spending step done'], ['done_9', 'What to teach done'], ['done_7', 'All set'], ['tour_done', 'Tour finished']];
 let funData = null, funCsv = {};
 const funPct = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
 function funWeeks(n, since) { const out = [], t0 = Date.parse(since + 'T12:00:00Z'); for (let i = 0; i < n; i++) out.push(new Date(t0 + i * 7 * DAY).toISOString().slice(0, 10)); return out; }
