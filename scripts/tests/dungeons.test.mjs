@@ -468,6 +468,25 @@ test('SPEC-087 last kinds (0.6.191): Falling bridge: the glowing blocks show the
   assert.ok(A.dunFloorWalkable(P).ok);
   assert.match(game, /if \(pc\.a && !K\.stepAt\) \{ face\.userData\.dun/, 'not crossed by tapping');
 });
+test('0.6.260 (Nick, 10 Dec 2026): every Falling bridge can be walked on foot, one block at a time, side-stepping along rows already crossed', () => {
+  const K = A.pzKind('bridge');
+  let jumps = 0;
+  for (let i = 0; i < 300; i++) {
+    const p = A.pzRoom('bridge', 'w' + i, ctxFor(i), []);
+    for (let z = 1; z < p.L; z++) if (Math.abs(p.safe[z] - p.safe[z - 1]) > 0) jumps++;
+    // walk like a hero: every cell entered is a step (stepAt), moves are forward or sideways, never diagonal, no jumps
+    let st = p.st, x = p.safe[0], z = 0;
+    const step = (nx, nz) => { const a = K.stepAt(p, st, 5 + nx, 2 + nz); assert.ok(a, 'on the bridge'); st = K.act(p, st, a); assert.ok(!st.pop, `room ${i}: block ${nx},${nz} dropped the hero (pattern ${p.safe.join('')})`); x = nx; z = nz; };
+    step(x, 0);
+    while (z < p.L - 1) { const want = p.safe[z + 1]; while (x !== want) step(x + Math.sign(want - x), z); step(x, z + 1); }
+    assert.ok(K.done(p, st), 'the door opens');
+    // a new row still has to be entered on the right block
+    assert.ok(K.act(p, { row: 1 }, { x: [0, 1, 2].find(v => v !== p.safe[1]), z: 1 }).pop, 'a wrong block in a new row still drops');
+  }
+  assert.ok(jumps > 0, 'patterns change column');
+  const v = K.view(A.pzRoom('bridge', 'w0', ctxFor(0), []), { row: 0 });
+  assert.equal(v.sign.length, 2); assert.match(v.sign[1], /starts again/, 'the sign says the pattern goes on past the glowing blocks');
+});
 test('SPEC-087 last kinds (0.6.191): the three new team rooms need everyone, from where the heroes stand only', () => {
   const G = A.pzKind('gate'), g = A.pzRoom('gate', 'g', { depth: 5, math: 5, words: 5, setting: 'bold', mods: {}, heroes: 2 }, []);
   assert.equal(G.stand(g, g.st, [[3, 2]]).open, true); assert.equal(G.stand(g, g.st, [[3, 3]]).open, false);

@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.260: Falling bridge could not be crossed on foot (Nick's bug report of 10 Dec 2026)
+- **What was wrong**: in a Falling bridge room (SPEC-087, kind 24) the glowing blocks show one turn of the pattern (2 rows near the top of the dungeon) and the rest of the bridge looks plain. Whenever the pattern moved to another column, walking there touched a block beside the path (straight ahead or to the side), which counted as a wrong block and dropped the hero back to the start. Only a diagonal jump got across, so on a phone the room could not be finished and the gate stayed shut. The browser test missed it because it put the hero straight onto each block instead of walking.
+- **Fix**: a row already crossed holds firm: the hero can step sideways along it to reach the next block of the pattern. Entering a new row on a wrong block still drops the hero back. The room's sign has a second line, "It starts again, all the way to the gate", so it is clear that the pattern goes on after the glowing rows. Guide updated.
+- **Built differently** (from SPEC-087's Falling bridge): wrong blocks in rows already crossed no longer drop the hero; the sign has a second line.
+- **Tests**: `dungeons.test.mjs` walks 300 bridges one block at a time (forward or sideways, never diagonal, no jumps) and fails on 0.6.259; browser test "SPEC-087 last kinds (0.6.191)" adds a side-step on a crossed row.
+- **Checked**: syntax, the fast tests, the bridge browser test in the cloud. **Not checked**: Nick has not played it yet.
+
 ## Release tools, 10 Dec 2026 (no new game version): Early access before the launch on Google Play (EPIC-11: SPEC-135 version 1, SPEC-114 version 4 step 8)
 - **Why**: Play Console allows open testing only in countries that already have a production release, so the launch uses Google's **Early access** track instead (SPEC-114 version 4). Open testing (SPEC-134, 0.6.259) stays for updates after the launch.
 - **Play Console (done in Nick's Chrome on his request, 10 Dec 2026)**: Early access track named "Early access": all 177 countries plus the rest of the world, open invites with no limit, feedback to support@send.dreneric.com; a release 0.6.259 (build 121, from the library: the same build as closed testing) with the note "Behind the scenes: the game is getting ready for its full launch on Google Play." Saved in Publishing overview, waiting for Nick's word to send it for review; managed publishing means Nick presses Publish after Google approves.

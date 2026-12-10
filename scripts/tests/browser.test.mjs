@@ -6696,7 +6696,7 @@ test('0.6.186: below, a monster has the life bar of the world just over its head
 // Every kind drawn by its view: it comes up in a dungeon, its pieces are drawn and can be tapped (walked up to, as a child
 // would), the hint's arrow shows over the next piece, a wrong tap pops back with nothing lost, and the game's own answer
 // tapped piece by piece opens the door. Undo and Reset room work.
-test('SPEC-087 last kinds (0.6.191): a Falling bridge is crossed on foot (a wrong block sends the hero back); Block climb blocks are one high; Hold the gate shuts until a hero stands on a plate and opens for good once everyone is through', { skip, timeout: 300000 }, () =>
+test('SPEC-087 last kinds (0.6.191): a Falling bridge is crossed on foot (a wrong block sends the hero back, a side-step on a crossed row does not, 0.6.260); Block climb blocks are one high; Hold the gate shuts until a hero stands on a plate and opens for good once everyone is through', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
     const only = async (id, dun) => { await page.evaluate(([id, dun]) => { const D = window.gameTest.dun; if (D.inside()) D.exit('left'); const w = {}; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === id ? 1 : 0; D.set(w); if (dun) D.start(dun, 'bold', null, 3); }, [id, dun]); };
@@ -6705,6 +6705,7 @@ test('SPEC-087 last kinds (0.6.191): a Falling bridge is crossed on foot (a wron
       const g = window.gameTest, D = g.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'bridge'), rm = P.rooms[i], p = D.room(i).p, out = { i };
       const on = (vx, vz) => { D.goTo(12 - vx, rm.z0 + vz, 0.01, Math.PI); g.stepFrames([0.05]); D.tick(0.05); };
       on(5 + p.safe[0], 2); out.row1 = D.room(i).st.row;
+      on(5 + (p.safe[0] + 1) % 3, 2); out.sideStep = D.room(i).st.row === 1 && D.pos()[2] > rm.z0 + 1.5;   // 0.6.260: a crossed row holds firm
       on(5 + (p.safe[1] + 1) % 3, 3); out.after = D.room(i).st.row; out.back = D.pos()[2] < rm.z0 + 1.5;
       out.side = D.get(12 - 2, 8, rm.z0 + 3);
       for (let z = 0; z < p.L; z++) on(5 + p.safe[z], 2 + z);
@@ -6712,7 +6713,7 @@ test('SPEC-087 last kinds (0.6.191): a Falling bridge is crossed on foot (a wron
       return out;
     });
     assert.ok(b.i >= 0);
-    assert.equal(b.row1, 1, 'stepping on the right block counts'); assert.equal(b.after, 1); assert.ok(b.back, 'a wrong block: back to the start of the room');
+    assert.equal(b.row1, 1, 'stepping on the right block counts'); assert.ok(b.sideStep, 'a side-step along a row already crossed does not drop the hero'); assert.equal(b.after, 1); assert.ok(b.back, 'a wrong block: back to the start of the room');
     assert.notEqual(b.side, 0, 'the bridge has walls at its sides');
     assert.ok(b.solved, 'crossing on the pattern opens the door');
     await only('climb', 'clinkety'); await dunWaitIn(page);

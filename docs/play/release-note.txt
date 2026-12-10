@@ -1,1 +1,1 @@
-Behind the scenes: the game is getting ready for an open test on Google Play, before the full launch.
+Falling bridge: you can now step sideways along a row you have already crossed, so you can walk to the next block of the pattern. The sign also says the pattern starts again all the way to the gate.
