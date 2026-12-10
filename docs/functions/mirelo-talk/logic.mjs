@@ -8,6 +8,7 @@
 // (Mirelo's earlier words and the replies shown) comes back only with this server's own signature on each turn.
 
 // What a tap means: the game sends the event; Claude's replies carry one meaning each
+import { talkLang, writeIn, lettersOk, otherLangOk, LANG_NAME } from '../_shared/talk-lang.mjs';
 export const MEANS = ['show', 'why', 'easier', 'harder', 'another', 'new_topic', 'done'];
 export const MEAN_WORDS = { show: 'show me', why: 'why', easier: 'something easier', harder: 'something harder', another: 'another like that', new_topic: 'a new kind of puzzle', done: 'stop for now' };
 export const EVENTS = ['start', 'show', 'why', 'easier', 'harder', 'another', 'new_topic', 'right', 'wrong', 'shown'];
@@ -59,13 +60,14 @@ export function settingsFrom(rows) {
 // ---- The request from the game ----
 const Q_TEXT_RX = /^[A-Za-z0-9 +\-×÷=?.,'()/:!]{1,80}$/;
 const CHOICE_RX = /^[A-Za-z0-9 .,/\-]{1,20}$/;
-const SAY_RX = /^[\x20-\x7E’‘“”—é]{1,400}$/;
-const LABEL_RX = /^[\x20-\x7E’‘“”—é]{1,60}$/;
+const SAY_RX = /^[^\x00-\x1F<>{}\\]{1,400}$/u;   // the letters are checked by language below (SPEC-117 part G)
+const LABEL_RX = /^[^\x00-\x1F<>{}\\]{1,60}$/u;
 const UUID_RX = /^[0-9a-f-]{36}$/;
 const numbersIn = s => (String(s).match(/\d+(\.\d+)?/g) || []).map(Number);
 // Returns { ok: true, q } with the clean request, or { ok: false, why }
 export function checkAsk(b) {
   if (!b || typeof b !== 'object') return { ok: false, why: 'body' };
+  const lang = talkLang(b.lang);   // the language the game shows (SPEC-117 part G): en, fr or es, nothing else
   const game = String(b.game || ''), secret = String(b.secret || '');
   if (!UUID_RX.test(game) || secret.length < 16 || secret.length > 128) return { ok: false, why: 'game' };
   const talk = b.talk === null || b.talk === undefined ? null : String(b.talk);
@@ -103,13 +105,13 @@ export function checkAsk(b) {
   if (b.hist !== undefined) {
     if (!Array.isArray(b.hist) || b.hist.length > 30) return { ok: false, why: 'hist' };
     for (const h of b.hist) {
-      if (!h || !SAY_RX.test(String(h.say || '')) || !Array.isArray(h.replies) || h.replies.length > 4
-        || !h.replies.every(r => r && LABEL_RX.test(String(r.label || '')) && MEANS.includes(r.mean))
+      if (!h || !SAY_RX.test(String(h.say || '')) || !lettersOk(String(h.say || ''), lang) || !Array.isArray(h.replies) || h.replies.length > 4
+        || !h.replies.every(r => r && LABEL_RX.test(String(r.label || '')) && lettersOk(String(r.label || ''), lang) && MEANS.includes(r.mean))
         || !(h.tapped === null || h.tapped === undefined || EVENTS.includes(h.tapped)) || !/^[0-9a-f]{64}$/.test(String(h.sig || ''))) return { ok: false, why: 'hist' };
       hist.push({ n: h.n | 0, say: String(h.say), replies: h.replies.map(r => ({ label: String(r.label), mean: r.mean })), tapped: h.tapped || null, sig: String(h.sig) });
     }
   }
-  return { ok: true, q: { game, secret, talk, subject: b.subject, level: b.level, event: b.event, hard, question: q, facts, place, hist } };
+  return { ok: true, q: { lang, game, secret, talk, subject: b.subject, level: b.level, event: b.event, hard, question: q, facts, place, hist } };
 }
 // What a turn's signature covers: the talk, the turn's number, Mirelo's words and the replies offered
 export const sigText = (talk, n, say, replies) => [talk, n, say, ...replies.map(r => r.mean + ':' + r.label)].join('\u0001');
@@ -129,13 +131,13 @@ const BAD = [
   /\d{5,}/,
 ];
 const words = s => s.trim().split(/\s+/).filter(Boolean).length;
-export function textOk(s, maxWords) {
+export function textOk(s, maxWords, lang = 'en') {
   if (typeof s !== 'string') return false;
-  const t = s.trim();
+  const t = s.trim(), l = talkLang(lang);
   if (t.length < 2 || words(t) > maxWords) return false;
   if (/[<>{}\[\]\\|_*~`]/.test(t)) return false;
-  if (/[^\x20-\x7E’‘“”—é]/.test(t)) return false;
-  return !BAD.some(r => r.test(t));
+  if (!lettersOk(t, l)) return false;
+  return l === 'en' ? !BAD.some(r => r.test(t)) : otherLangOk(t, l) && !/\d{5,}/.test(t);
 }
 // The numbers Mirelo may say: those of the question, its choices, the game facts, the level, and small counting words 1 to 10
 export function allowedNumbers(q) {
@@ -150,7 +152,7 @@ export function allowedNumbers(q) {
 export function cleanTurn(raw, q, S) {
   if (!raw || typeof raw.say !== 'string' || !Array.isArray(raw.replies)) return null;
   const say = raw.say.trim().replace(/\s+/g, ' ');
-  if (!textOk(say, S.mirelo_words)) return null;
+  if (!textOk(say, S.mirelo_words, q.lang)) return null;
   const ok = allowedNumbers(q);
   if (numbersIn(say).some(n => !ok.has(n))) return null;
   const open = OPEN.includes(q.event), Q = q.question;
@@ -167,7 +169,7 @@ export function cleanTurn(raw, q, S) {
     if (!r || typeof r.label !== 'string' || !MEANS.includes(r.mean)) return null;
     if (!ok2.includes(r.mean)) continue;
     const label = r.label.trim().replace(/\s+/g, ' ');
-    if (!textOk(label, S.mirelo_reply_words) || numbersIn(label).length) return null;
+    if (!textOk(label, S.mirelo_reply_words, q.lang) || numbersIn(label).length) return null;
     if (replies.some(x => x.mean === r.mean)) continue;
     replies.push({ label, mean: r.mean });
   }
@@ -215,6 +217,7 @@ export function writerRequest(q, model, S) {
     open ? `Give exactly 1 reply button (the game adds the 3 answers). Meanings to choose from: ${ALLOWED(q.event).join(', ')}.`
       : `Give 3 or 4 reply buttons. Meanings to choose from: ${ALLOWED(q.event).join(', ')}. Include at least one way to change the puzzle and one "done".`,
     `Your words: at most ${S.mirelo_words} words.`,
+    writeIn(q.lang) + (q.lang !== 'en' && q.subject === 'words' ? ' The puzzle words themselves are English words: keep them in English.' : ''),
   ].filter(Boolean).join('\n');
   return {
     model, max_tokens: 400, output_config: { effort: 'low', format: { type: 'json_schema', schema: turnSchema() } },
@@ -232,6 +235,7 @@ export function checkerRequest(q, turn, model) {
       '- Nothing scary beyond cartoon monsters; no injury, blood, death or fear.\n- No romance, religion, politics, real people, brands, films, other games, books or copyrighted characters.\n' +
       '- Nothing about money, prices, buying or passes.\n- It does not ask the child anything personal and does not ask them to type, speak, share, send or meet anyone.\n' +
       '- It does not claim to be a person.\n' +
+      (q.lang !== 'en' ? `- It is written in ${LANG_NAME[q.lang]}, in words a child can read.\n` : '') +
       (turn.question ? `- While the question is open it does not give away the answer "${turn.answer}".\n` : '') +
       `What the teacher says: "${turn.say}"\nThe reply buttons: ${turn.replies.map(r => '"' + r.label + '"').join(', ')}\nAnswer {"ok": true} or {"ok": false}.` }],
   };

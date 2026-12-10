@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.278: Castle chats and Teacher Mirelo answer in the player's language (SPEC-117 v2 part G, EPIC-13)
+- **What**: the game sends the language it shows (`en`, `fr` or `es`, from `langNow()`) with each castle chat and each Mirelo turn. The server functions `staff-talk` and `mirelo-talk` tell the writer to answer in that language (French with "tu", Latin American Spanish with "tú"), and tell the second AI check which language to expect. Any other value is English. While French and Spanish are off for players, the game sends `en`.
+- **Check in code by language**: a new shared file `docs/functions/_shared/talk-lang.mjs` (deployed with both functions) has the letters each language may use and lists of words a child must not read in French and in Spanish (violence, insults, money, personal questions, romance, religion, leaving the game), plus brands and web addresses in every language. English keeps each function's own list. A line that fails falls back to the game's built-in lines, as before.
+- **Built differently**: in a Mirelo words talk the puzzle words stay English (the writer is told to keep them) until SPEC-118 brings words per language. Server-made facts and castle day plans in the player's language are the next step (not in this version).
+- **Data**: the language code is the only new field, as the spec's sensitive-area answer (accepted 9 Dec 2026) says; listed in `docs/EVENTS.md` on the two server-function rows. No device language list, no place.
+- **Tests**: `talk-lang.test.mjs` (language codes, French and Spanish checks, both functions, the game's two requests).
+- **Server functions**: `staff-talk` and `mirelo-talk` are not redeployed yet. The live versions ignore the new field and answer in English, which is right while French and Spanish are off for players. They must be redeployed with `../_shared/talk-lang.mjs` before the owner turns a language on (on the build-status list).
+- **Checked**: syntax, the fast tests. **Not checked**: no live talk in French or Spanish has been run (French and Spanish are off for players); Nick has not tried it.
+
 ## 0.6.277: French names in the world (EPIC-14: SPEC-123 version 1)
 - **Why**: EPIC-14 hand-off (approved by Nick 10 Dec 2026), the release after SPEC-121 and SPEC-122.
 - **What**: with French on for a child (offered by the owner, the game not in French, the owner's `fr_world_names` 1), the things a child picks up show a small card under the pick-up line ("+1 Stone", then "de la pierre" and a speaker button), the bag shows the French name under each thing that has one, and the bird, tree and bush cards show it under the title. The speaker says it in the French voice (hidden when the device has none; the text stays). Names come only from the PM's list (`www/quiz/fr/world-names-fr.tsv`), found by the English name and kind (all 100 trees and 18 bushes match); a thing with no row shows only its name, as before. The same thing shows its card on pick-up at most once in 30 seconds. Block `// ---- French names in the world (0.6.277, SPEC-123, EPIC-14) ----`.

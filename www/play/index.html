@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.277 (3D)</title>
+<title>Adventurers of Drenerics v0.6.278 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -9009,6 +9009,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.278', title: 'Castle chats and Mirelo speak your language', items: [
+    'When French or Spanish is on, castle staff and Teacher Mirelo answer in your language.',
+  ] },
   { v: '0.6.277', title: 'French names in the world', items: ['With French on, the things you pick up and the birds and trees you tap will also show their French name. Tap the speaker button to hear it. French comes once the game turns it on.'] },
   { v: '0.6.276', title: 'Behind the scenes', items: [
     'Behind the scenes: a small change to the owner\'s charts on the website.',
@@ -14080,7 +14083,7 @@ async function mlTalk(body) {
 async function mlTurn(t, event) {
   const q = mlQ(t.q);
   if (!q || !tradeGame) return null;
-  const r = await mlTalk({ game: tradeGame.id, secret: tradeGame.secret, talk: t.talk || null, subject: t.subject, level: Math.max(1, Math.min(150, t.level | 0)),
+  const r = await mlTalk({ lang: langNow(), game: tradeGame.id, secret: tradeGame.secret, talk: t.talk || null, subject: t.subject, level: Math.max(1, Math.min(150, t.level | 0)),
     event, hard: mlHard(t.subject), q, facts: mlFacts(), place: mlPlace(), hist: t.hist.slice(-30) });
   if (!r || !r.ok || typeof r.say !== 'string' || !Array.isArray(r.replies)) {
     const why = r && /^[a-z]{2,8}$/.test(r.why || '') ? r.why : 'busy';
@@ -21581,7 +21584,7 @@ async function chatAsk(v, q) {
   chatState.busy = true; v.chatThink = true; P.chatQ = q; P.note = ''; renderStaff();
   let r;
   try {
-    r = await chatTalk({ game: tradeGame.id, secret: tradeGame.secret,
+    r = await chatTalk({ lang: langNow(), game: tradeGame.id, secret: tradeGame.secret,
       castle: { num: c.num, size: c.kind === 'tower' ? 'tower' : c.kind === 'great' ? 'great' : 'castle', style: c.style === 'new' ? (c.main | 0) : 0, restored: c.kind === 'tower' ? 0 : staffRestoreOf(c).length },
       staff: { slot: s.slot, job: s.job, name: s.name, mood: staffMood(s), act: at.act, story: plan && plan.story || null },
       question: q, hero: { name: safeName(playerName), helped: mem ? mem[0] : 0, what: mem ? mem[1] : null } });
@@ -22530,7 +22533,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.277';
+const VERSION = '0.6.278';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

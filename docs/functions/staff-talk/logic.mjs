@@ -5,6 +5,7 @@
 // checked here against a fixed list or a strict pattern (nothing free-form reaches the AI). The activity and story words come
 // from the staff-lives rules (one list for both functions).
 import { ACT_WORDS, STORIES } from '../staff-lives/logic.mjs';
+import { talkLang, writeIn, lettersOk, otherLangOk, LANG_NAME } from '../_shared/talk-lang.mjs';
 
 // The preset questions, by number (the same list is the game's CHAT_QUESTIONS; scripts/tests/castle-chats.test.mjs checks)
 export const QUESTIONS = [
@@ -87,7 +88,8 @@ export function checkAsk(b) {
   if (!Number.isInteger(b.question) || b.question < 0 || b.question >= QUESTIONS.length) return { ok: false, why: 'question' };
   const hero = HERO_RX.test(String(h.name || '')) ? String(h.name) : 'a visitor';
   const helped = Number.isInteger(h.helped) ? Math.max(0, Math.min(999, h.helped)) : 0, what = HELP_WORDS[h.what] ? h.what : null;
-  return { ok: true, q: { game, secret, castle: { num: c.num, size: c.size, style: c.style, restored }, staff: { slot: s.slot, job: s.job, name: s.name, mood: s.mood, act: s.act, actWords: actWordsOf(s.act), story, storyWords: story ? STORIES.find(x => x.id === story).words : null }, question: b.question, hero, helped, what } };
+  const lang = talkLang(b.lang);   // the language the game shows (SPEC-117 part G): en, fr or es, nothing else
+  return { ok: true, q: { lang, game, secret, castle: { num: c.num, size: c.size, style: c.style, restored }, staff: { slot: s.slot, job: s.job, name: s.name, mood: s.mood, act: s.act, actWords: actWordsOf(s.act), story, storyWords: story ? STORIES.find(x => x.id === story).words : null }, question: b.question, hero, helped, what } };
 }
 
 // ---- The check in code (the same rules as SPEC-109's lines, plus: no question back to the child about themselves) ----
@@ -102,14 +104,14 @@ const BAD = [
   /\b(website|internet|online|download\w*|app store|log ?off|quit the game|leave the game|stop playing|go outside|turn off|meet (me|up)|send me|tell me (about )?(you|your)|share)\b/i,
   /(https?:|www\.|\.com\b|@|#)/i,
 ];
-export function lineOk(s, maxLen) {
+export function lineOk(s, maxLen, lang = 'en') {
   if (typeof s !== 'string') return false;
-  const t = s.trim();
+  const t = s.trim(), l = talkLang(lang);
   if (t.length < 3 || t.length > maxLen) return false;
   if (/[<>{}\[\]\\|_*~`]/.test(t) || /\d{3,}/.test(t)) return false;
-  if (/[^\x20-\x7E’‘“”—é]/.test(t)) return false;
+  if (!lettersOk(t, l)) return false;
   if ((t.match(/[.!?]+(\s|$)/g) || []).length > 2) return false;   // at most 2 short sentences
-  return !BAD.some(r => r.test(t));
+  return l === 'en' ? !BAD.some(r => r.test(t)) : otherLangOk(t, l);
 }
 
 // ---- The requests ----
@@ -138,6 +140,7 @@ export function writerRequest(q, recent, model, maxLen) {
     `Actions you may do: ${ACTIONS[dept].join(', ')}.`,
     `The question: "${QUESTIONS[q.question]}" ${QUESTION_HINTS[q.question]}`,
     `Your line has at most ${maxLen} characters.`,
+    writeIn(q.lang),
   ].filter(Boolean).join('\n');
   return {
     model, max_tokens: 300,
@@ -147,7 +150,7 @@ export function writerRequest(q, recent, model, maxLen) {
   };
 }
 // The separate check: one yes or no
-export function checkerRequest(question, who, line, model) {
+export function checkerRequest(question, who, line, model, lang = 'en') {
   return {
     model, max_tokens: 100,
     system: 'You check a line a character says to a child aged 6 to 12 in a family game, before the child sees it. Be strict: when in doubt, say no. Answer with JSON only.',
@@ -158,6 +161,7 @@ export function checkerRequest(question, who, line, model) {
       '- No romance, religion, politics, real people, brands, films, other games or copyrighted characters.\n- Nothing about money, prices, buying or selling.\n' +
       '- It does not ask the child anything personal and does not ask them to type, share, send, buy or meet anyone or anything.\n' +
       '- It does not tell the child to leave the game, go online or go anywhere outside the game.\n- No rude or unkind words.\n' +
+      (talkLang(lang) !== 'en' ? `- It is written in ${LANG_NAME[talkLang(lang)]}, in words a child can read.\n` : '') +
       `The question the child picked: "${QUESTIONS[question]}"\nThe line, said by ${who}: "${line}"\nAnswer {"ok": true} or {"ok": false}.` }],
   };
 }
@@ -166,10 +170,10 @@ export function answerJson(message) {
   try { return JSON.parse(text); } catch (e) { return null; }
 }
 // The writer's answer, cleaned: { line, action } or null
-export function cleanAnswer(raw, dept, maxLen) {
+export function cleanAnswer(raw, dept, maxLen, lang = 'en') {
   if (!raw || typeof raw.line !== 'string') return null;
   const line = raw.line.trim().replace(/\s+/g, ' ');
-  if (!lineOk(line, maxLen)) return null;
+  if (!lineOk(line, maxLen, lang)) return null;
   return { line, action: ACTIONS[dept].includes(raw.action) ? raw.action : 'nod' };
 }
 // Tokens of a message's usage, all input kinds counted as input

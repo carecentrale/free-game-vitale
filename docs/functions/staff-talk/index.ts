@@ -62,13 +62,13 @@ Deno.serve(async (req: Request) => {
     let tin = 0, tout = 0;
     const m1 = await ask(writerRequest(q, Array.isArray(recent) ? recent : [], S.model, S.chat_max_len));
     let u = tokensOf(m1.usage); tin += u.in; tout += u.out;
-    const a = m1.stop_reason === 'end_turn' ? cleanAnswer(answerJson(m1), dept, S.chat_max_len) : null;
+    const a = m1.stop_reason === 'end_turn' ? cleanAnswer(answerJson(m1), dept, S.chat_max_len, q.lang) : null;
     let ok = false;
     if (a) {
-      const m2 = await ask(checkerRequest(q.question, q.staff.name + ', ' + jobWords, a.line, S.model));
+      const m2 = await ask(checkerRequest(q.question, q.staff.name + ', ' + jobWords, a.line, S.model, q.lang));
       u = tokensOf(m2.usage); tin += u.in; tout += u.out;
       const v = answerJson(m2);
-      ok = !!(v && v.ok === true) && lineOk(a.line, S.chat_max_len);
+      ok = !!(v && v.ok === true) && lineOk(a.line, S.chat_max_len, q.lang);
     }
     await db.rpc('chat_cost', { p_game: q.game, p_kind: took, p_model: S.model, p_in: tin, p_out: tout });
     if (!ok || !a) { await db.rpc('chat_give_back', { p_game: q.game, p_kind: took }); took = ''; return json({ ok: false, why: 'check' }); }
