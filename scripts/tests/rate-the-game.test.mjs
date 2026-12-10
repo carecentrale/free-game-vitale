@@ -114,7 +114,7 @@ test('done when 1, 2 and edge cases: the store opens only in the Android app, on
   x = load({ plugin: { openAppStore: async () => { throw new Error('no store'); } } });
   assert.equal(await x.R.openOutside('play'), false, 'the store did not open: no error, the row says so');
   assert.equal(await load().R.openOutside('somewhere'), false, 'only pages in the list can be opened');
-  assert.deepEqual(clean(R.OUTSIDE_PAGES), { play: { store: true }, purchases: { url: 'https://dreneric.com/parents#purchases' } }, 'one helper, one row per outside page (0.6.158, SPEC-080: Purchases and receipts)');
+  assert.deepEqual(clean(R.OUTSIDE_PAGES), { play: { store: true }, purchases: { url: 'https://dreneric.com/parents#purchases' }, membership: { url: 'https://dreneric.com/parents#membership' } }, 'one helper, one row per outside page (0.6.158, SPEC-080: Purchases and receipts; SPEC-127: Membership)');
   // Google Play answering is noted by the new-version check
   assert.match(game, /const info = await updWait\(p\.getAppUpdateInfo\(\), 5000\);\s*if \(!info\) return;\s*try \{ ratePlaySeen\(\); \} catch \(e\) \{\}/);
 });

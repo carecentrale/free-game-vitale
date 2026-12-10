@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.269">
+<meta name="guide-version" content="0.6.270">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -52,7 +52,7 @@
 <nav class="muted crumbs page" aria-label="Where you are"><a href="/help/">Help</a> &rsaquo; Playing</nav>
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.269</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.270</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -797,7 +797,7 @@ Settings and grown-ups: settings, parentstart, grownups
     <li>A child who taps For grown-ups sees "This part is for grown-ups." and <em>Back to the game</em>. After 5 wrong PINs the pad rests for a few minutes.</li>
     <li>The numbers in words are a check a young child cannot pass. A child who reads well can pass it and reach the free safety switches, as before, but never anything with real money: that always needs a grown-up's account. A PIN chosen before version 0.6.156 keeps working; the first time after the update the words check is asked once, after the PIN.</li>
     <li><strong>Purchases and receipts.</strong> Every real-money purchase is listed in the parent portal on the website under Activity, Purchases, with a receipt you can print. In the game, For grown-ups, Purchases and receipts opens it. To ask for a refund, open the receipt and tap Ask for a refund: in the first 48 hours Google Play handles it; after that, we do. See <a href="/help/refunds/">Refunds</a>.</li>
-    <li><strong>Buying and subscriptions.</strong> Purchases are made by a grown-up in the Android app, under Settings, For grown-ups, with your PIN and a sign-in. You see the price and what it gives before you pay. Subscriptions renew every month until you cancel; cancel any time in Google Play (For grown-ups, Account, Manage or cancel). Nothing is offered until a package is available, and your child never sees an offer or a price. See <a href="/help/buying/">Buying and subscriptions</a>.</li>
+    <li><strong>Buying and subscriptions.</strong> Purchases are made by a grown-up in the Android app, under Settings, For grown-ups, with your PIN and a sign-in. You see the price and what it gives before you pay. Subscriptions renew every month until you cancel; change or cancel your plan in For grown-ups, Membership (see below). Nothing is offered until a package is available, and your child never sees an offer or a price. See <a href="/help/buying/">Buying and subscriptions</a>.</li>
     <li><strong>Monthly budget for real money</strong> (Limits and safety, Gems and spending): the most real money that can be spent in a calendar month, in your own time zone. Real-money purchases stay off until you set one. You see Spent this month and Left this month. A purchase that would go past the budget does not happen. Raising the budget asks you to sign in again; lowering it needs only the PIN.</li>
     <li>The PIN is kept on this device only, in a form that cannot be read back. Each device has its own PIN. <em>Change the PIN</em>, inside the parent area, asks for the old one first. Delete my data removes it.</li>
     <li><em>Close</em>, <kbd>Esc</kbd> or the phone's Back button takes you back to the game. After you sign in with Google in a browser, the parent area opens again without asking for the PIN a second time.</li>
@@ -805,12 +805,21 @@ Settings and grown-ups: settings, parentstart, grownups
   <p>Opening the panel changes nothing by itself. Some controls also need a grown-up's sign-in.</p>
   <h3 id="portal">The parent portal: five parts</h3>
   <p>The parent portal has five parts. Home: answer your child's requests and see today. Activity: gems, trades and reports. Limits and safety: who your child plays with, gem limits and what the game shows. Learning: levels and the quiz report. Account: sign-in, cloud save and your data. Open it in the game from Settings, For grown-ups, or on any device at dreneric.com/parents.</p>
-  <p>Home starts with a card for each game you have connected: maths and words levels, quiz questions right, quiz badges, and gems earned and spent this week. It comes from the game's last cloud save, so turn on cloud save in Account. The same card is on Home in the game's For grown-ups, for the game on that device. On the website the portal has the website's look, and on a phone its parts are six buttons at the bottom of the screen (Support shows when a plan is offered).</p>
+  <p>Home starts with a card for each game you have connected: maths and words levels, quiz questions right, quiz badges, and gems earned and spent this week. It comes from the game's last cloud save, so turn on cloud save in Account. The same card is on Home in the game's For grown-ups, for the game on that device. On the website the portal has the website's look, and on a phone its parts are buttons at the bottom of the screen (Membership and Support show when a plan is offered).</p>
   <ul>
     <li>In the game, For grown-ups shows the five parts as tiles. Each opens one short screen; <em>Back</em> goes back to the tiles. It closes by itself after 2 minutes without a touch.</li>
     <li>Signed in with Google, a change in the game reaches the website (and your other devices) the next time the game is online, and the other way round. Not signed in, the controls stay on this device.</li>
     <li>Account lists every change to a control: what changed, when, from the website or the game and the kind of device, with <em>Undo</em>. Undoing a change that made things safer asks for the PIN first. Changes are kept 90 days.</li>
     <li>On the website, Learning lets you choose the range of levels, set the Maths and Words levels, or start again; the game uses it the next time it is online.</li>
+  </ul>
+  <h3 id="membership">Your membership: changing or cancelling your plan (0.6.270)</h3>
+  <p>Open the parent portal, Membership. Your plan shows what you have and when you next pay. Change plan: moving up starts now and you pay only the difference for this month; moving down starts on your next payment date. Cancel plan: you keep your plan until the end of the time you paid for, then you are on Free. Every safety control stays free for every child. If you pay through Google Play, change your plan in the Android app (Settings, For grown-ups, Membership) or tap Manage in Google Play.</p>
+  <ul>
+    <li>Only the grown-up who pays sees Change plan, Card and invoices and Cancel plan, after the grown-up check (a new sign-in on the website, the PIN and a sign-in in the app). Your child never sees plans, prices or payment problems.</li>
+    <li>Moving down to Free: you choose which child keeps full learning reports. On the day, the daily gem chest stops (gems already earned stay), Activity history goes back 90 days, and extra cloud saves are locked, not deleted, for 12 months. We email you 7 days before.</li>
+    <li>Cancelling: an optional reason from four choices, then Cancel plan. Until the end date the card shows Undo, which keeps your plan with no new charge. A Google Play plan is cancelled in Google Play; the card shows the end date once Google Play tells us.</li>
+    <li>Lifetime: yours for good, so there is nothing to change or cancel. Buying Lifetime while on a monthly plan stops the monthly plan and refunds its unused days.</li>
+    <li>If a payment fails, you keep your plan for 7 days while it is tried again, and the card says Payment needs a look.</li>
   </ul>
   <h3 id="signin">Signing in to the parent portal</h3>
   <p>A parent account is free and optional: your child can play without one. Signing in at dreneric.com/parents takes two steps. First sign in with Google or a code we email you. Then type the 6 numbers from your authenticator app, or a second code we email you. Tick Trust this device so you are not asked again for 30 days. Keep your backup codes somewhere safe. In Account you can see every device that is signed in and sign any of them out.</p>
