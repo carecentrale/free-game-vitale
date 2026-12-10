@@ -52,8 +52,21 @@ Google Play Developer Publishing API. It needs nothing installed beyond Node.js.
   `docs/play/release-note.txt` (the version's What has changed lines, written by `scripts/site-pages.mjs`; at most 500
   characters, no promotion: the tool refuses otherwise). If the release key does not work, the old key uploads to internal
   testing as before and the status says "Closed testing not reached".
-- **Production, only on Nicola's word for that version in the build chat**: `remote-build.sh production 0.6.219 0.6.219`
-  (the version typed twice). The version must already be on closed testing. It goes to 20% of players (`inProgress`).
+- **Open testing (SPEC-134, 10 Dec 2026), only on Nicola's word for that version** ("open test X" in the build chat):
+  `remote-build.sh opentest 0.6.260 0.6.260` (typed twice). It takes the version's build from closed testing (nothing is
+  uploaded again) and puts it on **open testing (beta)**: anyone with a Google account can join from Google Play and sends
+  private feedback only. Before Google is asked, the tool opens the app file in `releases\` and refuses it if it holds the
+  advertising ID (AD_ID), a location or Bluetooth permission, or Facebook, ads or Firebase Analytics code (Families policy),
+  and it prints the file's permissions. The edit is saved only if open testing reaches every country (the same as
+  production, or at least 150): Google's API reads a track's countries but cannot set them, so they are set once in Play
+  Console (Testing, Open testing, Countries/regions, all). There is no tester cap unless one is set in Play Console (leave
+  it so). Managed publishing is on: the release waits for Nicola's Publish in Play Console after Google's review.
+- **Production, only on Nicola's word for that version in the build chat**: `remote-build.sh production 0.6.260 0.6.260`
+  (the version typed twice). The version must be on open testing now, and have been there for `openDays` (7) days, counted
+  from its first OK `open testing` line in the log; the tool prints the start date and stops before that. The **first**
+  production release goes to everyone (Google allows no staged first release); later ones go to 20% of players
+  (`inProgress`). SPEC-114 step 8: Nicola says "release X" only when Android vitals (crash and ANR rates) are below
+  Google's bad-behaviour thresholds and no tester reported a serious problem.
 - **Pause** `remote-build.sh pause` (halted: no new players get it), **resume** `remote-build.sh resume`, **complete**
   `remote-build.sh complete` (100%; refused before 2 days unless `complete early`, used only on Nicola's word). Before
   completing, check Android vitals in Play Console for a rise in crashes or freezes.

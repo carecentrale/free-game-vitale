@@ -1,2 +1,1 @@
-New worlds: castles now have towns outside their gates, with houses, a windmill and workshops. Great castles are more common too.
-Meet the townsfolk: the miller, the woodcutter, the potter, the candle-maker and the weaver. Help them carry logs or bring flour to the baker!
+Behind the scenes: the game is getting ready for an open test on Google Play, before the full launch.

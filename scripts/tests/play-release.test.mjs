@@ -49,10 +49,11 @@ test('key scan: .gitignore keeps key files out by name, whatever they are called
   }
 });
 
-test('release settings: 20% first, 2 days before 100%, every build to internal and closed testing (alpha), en-US', () => {
+test('release settings: 20% first, 2 days before 100%, 7 days on open testing first, every build to internal and closed testing (alpha), en-US', () => {
   const s = JSON.parse(read('docs/play/release-settings.json'));
   assert.equal(s.firstFraction, 0.2);
   assert.equal(s.waitDays, 2);
+  assert.equal(s.openDays, 7, 'SPEC-134: at least 7 days on open testing before production');
   assert.deepEqual(s.testingTracks, ['internal', 'alpha']);
   assert.equal(s.language, 'en-US');
 });
@@ -77,4 +78,22 @@ test('the release log has its table, and the guide answers "How do I get the new
   const rel = read('docs/RELEASE.md');
   assert.match(rel, /play-release\.mjs/);
   assert.match(rel, /PLAY_RELEASE_KEY/);
+});
+
+test('SPEC-134: the help answer "Can I try the game early on Google Play?" is ready, hidden until the open test is live', () => {
+  const help = JSON.parse(read('www/data/help.json'));
+  const a = help.articles.find(x => x.id === 'open-test');
+  assert.ok(a, 'the open test answer is in www/data/help.json');
+  assert.equal(a.title, 'Can I try the game early on Google Play?');
+  const text = a.text.join(' ');
+  assert.match(text, /anyone can join the open test from Google Play/);
+  assert.match(text, /private feedback through Google Play/);
+  assert.match(text, /Get help/);
+  assert.match(a.changed, /\d+ [A-Z][a-z]+ 2026|\d+ [A-Z][a-z]+ 20\d\d/);
+});
+
+test('SPEC-114 version 3: the website badge and "Get the Android app" stay off during open testing (PLAY_PUBLIC)', () => {
+  // Step 9: PLAY_PUBLIC turns on only after Google approves the production release and Nicola presses Publish.
+  // Change this test in that release (and hide the open test answer again).
+  assert.match(read('scripts/site-pages.mjs'), /export const PLAY_PUBLIC = false;/);
 });
