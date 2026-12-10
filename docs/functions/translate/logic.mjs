@@ -172,3 +172,103 @@ export function shipLines(en, rows) {
   }
   return out;
 }
+
+// ---- French list check (SPEC-122 version 3, EPIC-14) ----
+// Until a native French reader is found, the French lists and the quiz friends' French lines are checked by this job: each
+// French entry is translated back into English and Spanish without the list's meaning (blind), then a second, separate request
+// says whether the back translation means the same as the list's english and spanish columns. Entries that do not match are
+// flagged in fr_checks (migration 0067) for the owner. Only the lists' own words are sent.
+export const FR_CHECK_FILES = { words: 'words-fr.tsv', sentences: 'sentences-fr.tsv', readings: 'readings-fr.tsv', names: 'world-names-fr.tsv', lines: 'lines-fr.tsv' };
+export function tsvRows(text) {
+  const lines = String(text || '').normalize('NFC').replace(/\r/g, '').split('\n').filter(l => l.trim());
+  if (!lines.length) return [];
+  const head = lines[0].split('\t').map(h => h.trim());
+  return lines.slice(1).map(l => { const c = l.split('\t'), o = {}; head.forEach((h, i) => { o[h] = (c[i] || '').trim(); }); return o; });
+}
+// Every entry to check: { file, french (as in the list), english, spanish }. Readings give two: the passage and its question.
+export function frCheckItems(texts) {
+  const out = [], seen = new Set();
+  const add = (file, french, english, spanish) => {
+    if (!french || !english || seen.has(file + '\t' + french)) return;
+    seen.add(file + '\t' + french);
+    out.push({ file, french, english, spanish: spanish || '' });
+  };
+  for (const [file] of Object.entries(FR_CHECK_FILES)) {
+    for (const r of tsvRows(texts && texts[file])) {
+      if (file === 'readings') { add('readings', r.french, r.english, r.spanish); add('questions', r.question, r.question_english, ''); }
+      else add(file, r.french, r.english, r.spanish);
+    }
+  }
+  return out;
+}
+// The entries that need the check: never checked, or the list's meaning changed since
+export function frCheckNeed(items, rows) {
+  const have = new Map((rows || []).map(r => [r.file + '\t' + r.french, r]));
+  return items.filter(it => { const r = have.get(it.file + '\t' + it.french); return !r || r.english !== it.english || r.spanish !== it.spanish; });
+}
+const frPlain = s => String(s).replace(/[{}]/g, '');   // a sentence's blank is shown filled in
+const backSchema = { type: 'object', properties: { lines: { type: 'array', items: { type: 'object', properties: { i: { type: 'integer' }, en: { type: 'string' }, es: { type: 'string' } }, required: ['i', 'en', 'es'], additionalProperties: false } } }, required: ['lines'], additionalProperties: false };
+const matchSchema = { type: 'object', properties: { lines: { type: 'array', items: { type: 'object', properties: { i: { type: 'integer' }, ok: { type: 'boolean' }, why: { type: 'string' } }, required: ['i', 'ok', 'why'], additionalProperties: false } } }, required: ['lines'], additionalProperties: false };
+export function frBackRequest(items, model) {
+  return {
+    model, max_tokens: 16000,
+    system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: [
+      'You translate short French words, phrases and sentences from a game that teaches French to children into English and into neutral Latin American Spanish.',
+      'Translate each entry on its own, closely and plainly, keeping its article (un, une, le, la, des, du, de la) as the matching English and Spanish words. Do not guess a game meaning: translate only what the French says.',
+      'Answer with JSON only: { "lines": [ { "i": the same number, "en": English, "es": Spanish } ] } for every entry, in the same order.'].join('\n') }],
+    output_config: { format: { type: 'json_schema', schema: backSchema } },
+    messages: [{ role: 'user', content: 'Translate these French entries (JSON):\n' + JSON.stringify(items.map((it, i) => ({ i, fr: frPlain(it.french) }))) }],
+  };
+}
+export function frMatchRequest(items, model) {
+  return {
+    model, max_tokens: 8000,
+    system: [{ type: 'text', cache_control: { type: 'ephemeral' }, text: [
+      'You check a French list from a game that teaches French to children aged 6 to 17.',
+      'Each entry has the French, the list\'s English and Spanish meaning, and a separate translation of the French back into English and Spanish made without seeing the list.',
+      'Say ok true when the French means what the list says (small wording differences, synonyms, and "a/an" against "the" are fine) and the French is correct, kind and right for children.',
+      'Say ok false when the meaning differs, the French has a mistake, or the words are not right for children, with "why" in a few English words. An empty Spanish meaning is not checked.',
+      'Answer JSON only: { "lines": [ { "i", "ok", "why" } ] } for every entry, in the same order.'].join('\n') }],
+    output_config: { format: { type: 'json_schema', schema: matchSchema } },
+    messages: [{ role: 'user', content: 'Check these entries (JSON):\n' + JSON.stringify(items.map((it, i) => ({ i, fr: frPlain(it.french), list_en: it.english, list_es: it.spanish, back_en: it.back_en, back_es: it.back_es }))) }],
+  };
+}
+// The back translations put on the entries (an entry with no answer is left for the next run)
+export function takeBack(items, answer) {
+  const got = new Map(((answer && Array.isArray(answer.lines)) ? answer.lines : []).filter(x => x && Number.isInteger(x.i)).map(x => [x.i, x]));
+  return items.map((it, i) => { const a = got.get(i); return a ? { ...it, back_en: String(a.en || '').slice(0, 2000), back_es: String(a.es || '').slice(0, 2000) } : null; }).filter(Boolean);
+}
+// The rows to store: checked with a clear yes, flagged otherwise (an entry the check did not answer is left for the next run)
+export function takeMatch(items, answer) {
+  const got = new Map(((answer && Array.isArray(answer.lines)) ? answer.lines : []).filter(x => x && Number.isInteger(x.i)).map(x => [x.i, x]));
+  const out = [];
+  items.forEach((it, i) => {
+    const a = got.get(i);
+    if (!a) return;
+    out.push({ file: it.file, french: it.french, english: it.english, spanish: it.spanish, back_en: it.back_en || '', back_es: it.back_es || '',
+      state: a.ok === true ? 'checked' : 'flagged', why: a.ok === true ? '' : String(a.why || 'the check said no').slice(0, 300), fix: null, decided_at: null, checked_at: new Date().toISOString() });
+  });
+  return out;
+}
+// What scripts/fr-pull.mjs does to a list file with the owner's fixes and drops: a fix replaces the French cell (a sentence's
+// fix must keep exactly one {blank}), a drop removes the row. Lines written in the game's code (file 'lines') are not here.
+export function applyFrDecisions(file, text, rows) {
+  const col = file === 'questions' ? 'question' : 'french';
+  const target = file === 'questions' ? 'readings' : file;
+  const mine = (rows || []).filter(r => r && (r.file === file) && (r.state === 'fixed' || r.state === 'dropped'));
+  if (!mine.length) return { text, fixed: 0, dropped: 0, skipped: 0, target };
+  const lines = String(text).replace(/\r/g, '').split('\n'), head = lines[0].split('\t'), ci = head.indexOf(col);
+  if (ci < 0) return { text, fixed: 0, dropped: 0, skipped: mine.length, target };
+  let fixed = 0, dropped = 0, skipped = 0;
+  const out = [lines[0]];
+  for (const l of lines.slice(1)) {
+    const c = l.split('\t'), r = c[ci] !== undefined ? mine.find(m => m.french === c[ci].trim().normalize('NFC')) : null;
+    if (!r) { out.push(l); continue; }
+    if (r.state === 'dropped') { dropped++; continue; }
+    const fix = String(r.fix || '').trim();
+    const blanks = s => (s.match(/\{[^}]+\}/g) || []).length;
+    if (!fix || /[\t\n]/.test(fix) || (file === 'sentences' && blanks(fix) !== 1)) { skipped++; out.push(l); continue; }
+    c[ci] = fix; fixed++; out.push(c.join('\t'));
+  }
+  return { text: out.join('\n'), fixed, dropped, skipped, target };
+}

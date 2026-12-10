@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## French list check (website and server only, game still 0.6.280; EPIC-14: SPEC-122 version 3)
+- **Why**: Nick's hand-off "SPEC-122 version 3" (10 Dec 2026, "for now use the auto translate and declare it as required"): until a native French reader is found, the French lists and the quiz friends' lines are checked automatically.
+- **What**: the server function `translate` now also checks the French: each entry of `www/quiz/fr/*.tsv` (words, sentences, readings and their questions, world names) and of the new `www/quiz/fr/lines-fr.tsv` (the quiz friends' SUP-015 lines and the band names, the same words as the game's `FR_LINES`) is translated back into English and Spanish without the list's meaning, then a second request checks it against the list's english and spanish columns. Up to 120 entries a tick (every 30 minutes), directly, within the translate job's monthly limits; about 865 entries in all. Results in `fr_checks` (migration 0067, written, applied separately).
+- **Owner**: the Languages card has a new part, French list check: counts, and each flagged entry with the list's meaning, the back translation and why, with Fix (new French), Drop and Keep (the check was wrong), and Undo. `scripts/fr-pull.mjs` puts fixes and drops into the lists before a release (quiz friends' lines are changed by hand). The database refuses French for players (`subj_fr_on` 1) while any entry is flagged or before the check has run.
+- **Still required**: a native French reader (open item for Nick; it no longer blocks the release). The help answer "Who checked the French?" is written and shows with the other French answers once French is on.
+- **Built differently**: the check cannot run until the Anthropic credit is topped up (the `translate` function stops with "credit balance is too low"), so French stays off for now; it starts by itself at the next tick after that.
+- **Tests**: new `scripts/tests/french-check.test.mjs` (5 tests).
+- **Checked**: the fast tests. **Not checked**: a live run (needs the credit), the owner card in a browser.
+
 ## 0.6.280: The Quests tab shows the dungeon you are in (Nick's report of 10 Dec 2026)
 - **Why**: Nick, on a phone in 0.6.275, inside a dungeon: "Not showing me the active dungeon I am in". The Quests tab listed Today's quests, the special quest, the team dungeon and Catapult practice, all with Go, and nothing said which dungeon he was in.
 - **What**: while a hero is below (`DG`), the Quests tab starts with **You are here now**: the dungeon's name, the kind of run (Today's quest, Special quest, Team dungeon, First dive, Dive deeper), the floor and, for a quest, how far through the run ("Floor 3, 3 of 10 in this run"), the depth band, minutes so far, the room's goal when a puzzle is unsolved, and **Walk out** (the same "Walk back up?" question as the dungeon menu). The run's own row further down is framed blue and says **You are here** with no Go button. Block `// ---- The dungeon being played now (0.6.276 ...` in the game (the number in the mark is the work's first number; released as 0.6.280).

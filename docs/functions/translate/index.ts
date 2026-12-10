@@ -12,7 +12,8 @@
 // POST {action:'tick'} (the schedule): carry on a run, or start one when lines are waiting. POST {action:'run'} (the owner's
 // Translate now): the same, started by the owner.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { settingsFrom, usageUsd, enLines, needWork, chunks, customId, fromCustomId, writerRequest, checkerRequest, answerJson, takeWritten, takeChecked, LANG_WORDS } from './logic.mjs';
+import { settingsFrom, usageUsd, enLines, needWork, chunks, customId, fromCustomId, writerRequest, checkerRequest, answerJson, takeWritten, takeChecked, LANG_WORDS,
+  FR_CHECK_FILES, frCheckItems, frCheckNeed, frBackRequest, frMatchRequest, takeBack, takeMatch } from './logic.mjs';
 
 const OWNER = 'yammay@gmail.com';   // the owner's sign-in account (only it may start a run by hand), not the public contact
 const SITE = 'https://dreneric.com';
@@ -199,6 +200,42 @@ async function step(job: Job, S: any): Promise<void> {
   await note(job.source, true, { made: job.lines, approved: ok, rejected: held }, '');
 }
 
+// ---- French list check (SPEC-122 version 3, EPIC-14) ----
+// Each tick, while entries of the French lists are new or changed, a few chunks are translated back (blind) and checked against
+// the lists' meanings, directly (not in a batch: about 825 short entries in all, well under US$ 0.50). Results go to fr_checks
+// (migration 0067); flagged entries wait for the owner's Languages card. It stops at the same monthly limits as translating.
+const FR_CHECK_CHUNK = 60, FR_CHECK_PER_TICK = 2;
+async function frCheckTick(S: any): Promise<Record<string, unknown>> {
+  const texts: Record<string, string> = {};
+  for (const [k, f] of Object.entries(FR_CHECK_FILES)) { const r = await fetch(SITE + '/quiz/fr/' + f, { cache: 'no-store' }); if (r.ok) texts[k] = await r.text(); }
+  const items = frCheckItems(texts);
+  if (!items.length) return { fr_check: 'no lists' };
+  const rows: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from('fr_checks').select('file,french,english,spanish').range(from, from + 999);
+    if (error) return { fr_check: 'not set up (migration 0067)' };
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  const need = frCheckNeed(items, rows);
+  if (!need.length) return { fr_check: 'done' };
+  let done = 0, flagged = 0;
+  for (const part of chunks(need, FR_CHECK_CHUNK).slice(0, FR_CHECK_PER_TICK)) {
+    if (await room(S) < 0.05) { await note('schedule', false, {}, 'French list check: the monthly limit is reached'); break; }
+    const b = await ask(frBackRequest(part, S.checkModel));
+    await cost(S.checkModel, [b], S.tr_check_price_in, S.tr_check_price_out, false);
+    const back = takeBack(part, b.stop_reason === 'end_turn' ? answerJson(b) : null);
+    if (!back.length) continue;
+    const m = await ask(frMatchRequest(back, S.model));
+    await cost(S.model, [m], S.tr_price_in, S.tr_price_out, false);
+    const out = takeMatch(back, m.stop_reason === 'end_turn' ? answerJson(m) : null);
+    if (out.length) { const { error } = await db.from('fr_checks').upsert(out, { onConflict: 'file,french' }); if (error) throw new Error('fr_checks ' + error.message); }
+    done += out.length; flagged += out.filter(r => r.state === 'flagged').length;
+  }
+  if (done) await note('schedule', true, { made: done, rejected: flagged }, 'French list check');
+  return { fr_check: done + ' checked, ' + flagged + ' flagged, ' + Math.max(0, need.length - done) + ' waiting' };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   let source = '';
@@ -215,11 +252,12 @@ Deno.serve(async (req: Request) => {
     source = byCron ? 'schedule' : 'owner';
     if (!Deno.env.get('ANTHROPIC_API_KEY')) { await note(source, false, {}, 'the key ANTHROPIC_API_KEY is not set'); return json({ ok: false, error: 'no key' }); }
     const S = await settings();
+    const fc = await frCheckTick(S).catch(e => ({ fr_check: 'failed: ' + String((e as Error)?.message || e).replace(/[^a-zA-Z0-9 _.:-]/g, '').slice(0, 80) }));
     const { data: jobs } = await db.from('tr_jobs').select('*').in('phase', ['write', 'check']);
     for (const j of jobs || []) await step(j as Job, S);
     const { data: still } = await db.from('tr_jobs').select('id').in('phase', ['write', 'check']).limit(1);
-    if (still && still.length) return json({ ok: true, waiting: 'batch' });
-    return json(await start(source, S));
+    if (still && still.length) return json({ ok: true, waiting: 'batch', ...fc });
+    return json({ ...(await start(source, S)), ...fc });
   } catch (e) {
     const why = String((e as Error)?.message || e).replace(/[^a-zA-Z0-9 _.:-]/g, '').slice(0, 90);
     console.error('translate: ' + why);

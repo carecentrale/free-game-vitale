@@ -316,6 +316,11 @@
     <div class="scroll" style="max-height:520px;overflow:auto"><table style="width:100%;font-size:13px" id="trTable"></table></div>
     <b style="display:block;margin-top:10px">Your changes</b>
     <div class="scroll" style="max-height:240px;overflow:auto"><table style="width:100%;font-size:13px" id="trLog"></table></div>
+    <b style="display:block;margin-top:12px">French list check (SPEC-122)</b>
+    <div class="muted">Until a native French reader is found, the translate job translates every French entry of the quiz lists and the quiz friends' lines back into English and Spanish, without the list's meaning, and checks that it matches. Fix, drop or keep each flagged entry: French can be offered to players only when none is left flagged. Fixes and drops go into the lists with scripts/fr-pull.mjs before the next release. A native French reader is still needed (open item).</div>
+    <div id="frChkSum" style="margin-top:6px"></div>
+    <div class="row" style="margin-top:6px"><label>Show <select id="frChkFilter"><option value="flagged">Flagged</option><option value="fixed">Fixed</option><option value="dropped">Dropped</option><option value="kept">Kept</option><option value="checked">Checked</option></select></label><span id="frChkMsg" class="muted"></span></div>
+    <div class="scroll" style="max-height:420px;overflow:auto"><table style="width:100%;font-size:13px" id="frChkTable"></table></div>
   </div>
   <div class="card hide" id="aiCostsCard">
     <b>AI costs (owner only)</b>

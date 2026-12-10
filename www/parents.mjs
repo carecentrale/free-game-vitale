@@ -3726,7 +3726,35 @@ async function loadLangCard() {
     `<tr><td>${esc(new Date(c.at).toLocaleString())}</td><td>${esc(c.lang)} ${esc(c.key)}</td><td>${esc(c.old_text || '')} <span class="muted">(${esc(TR_STATE[c.old_state] || c.old_state || '')})</span></td>` +
     `<td>${esc(c.new_text || '')} <span class="muted">(${esc(TR_STATE[c.new_state] || c.new_state || '')}${c.who === 'undo' ? ', Undo' : ''})</span></td><td>${c.old_text !== null ? `<button class="secondary" data-trundo="${c.id}">Undo</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No changes yet.</td></tr>');
   await loadTrReview();
+  await loadFrCheck();
 }
+// French list check (SPEC-122 version 3): fr_checks (migration 0067) answers only the owner; fr_check_decide is owner only
+const FRC = { rows: [] };
+const FRC_STATE = { flagged: 'Flagged', fixed: 'Fixed (goes into the list at the next release)', dropped: 'Dropped (left out at the next release)', kept: 'Kept (the check was wrong)', checked: 'Checked' };
+async function loadFrCheck() {
+  const { data: all, error } = await sb.from('fr_checks').select('state').limit(5000);
+  if (error) { $('frChkSum').textContent = 'Not set up in the database yet (migration 0067).'; return; }
+  const n = {}; for (const r of all || []) n[r.state] = (n[r.state] || 0) + 1;
+  $('frChkSum').textContent = (all || []).length ? Object.keys(FRC_STATE).map(k => FRC_STATE[k].split(' (')[0] + ': ' + (n[k] || 0)).join('. ') + '.' + (n.flagged ? ' French cannot be offered to players until no entry is flagged.' : '') : 'The check has not run yet (it runs with the translate job every 30 minutes).';
+  const { data } = await sb.from('fr_checks').select('file,french,english,spanish,back_en,back_es,state,why,fix').eq('state', $('frChkFilter').value).order('file').order('french').limit(200);
+  FRC.rows = data || [];
+  $('frChkTable').innerHTML = '<tr class="muted"><td>List</td><td>French</td><td>List says</td><td>Translated back</td><td>Why</td><td></td></tr>' + (FRC.rows.length ? FRC.rows.map((r, i) =>
+    `<tr><td>${esc(r.file)}</td><td>${esc(r.french)}${r.fix ? '<div><b>Fix:</b> ' + esc(r.fix) + '</div>' : ''}</td><td>${esc(r.english)}${r.spanish ? '<div class="muted">' + esc(r.spanish) + '</div>' : ''}</td>` +
+    `<td>${esc(r.back_en)}<div class="muted">${esc(r.back_es)}</div></td><td>${esc(r.why)}</td><td>` +
+    (r.state === 'flagged' ? `<textarea data-frcfix="${i}" rows="2" style="width:100%;min-width:140px" placeholder="New French">${esc(r.french)}</textarea><button class="secondary" data-frc="${i}:fixed">Fix</button> <button class="secondary" data-frc="${i}:dropped">Drop</button> <button class="secondary" data-frc="${i}:kept">Keep</button>`
+      : r.state === 'checked' ? '' : `<button class="secondary" data-frc="${i}:flagged">Undo</button>`) + '</td></tr>').join('') : '<tr><td colspan="6" class="muted">Nothing here.</td></tr>');
+}
+$('frChkFilter').addEventListener('change', () => { loadFrCheck().catch(() => {}); });
+$('frChkTable').addEventListener('click', async e => {
+  const b = e.target.closest('[data-frc]'); if (!b) return;
+  const [i, state] = b.dataset.frc.split(':'), r = FRC.rows[Number(i)];
+  if (!r) return;
+  const fix = state === 'fixed' ? (document.querySelector(`[data-frcfix="${i}"]`).value || '').trim() : null;
+  if (state === 'fixed' && (!fix || fix === r.french)) { $('frChkMsg').textContent = 'Not saved: write the new French first.'; return; }
+  const { data, error } = await sb.rpc('fr_check_decide', { p_file: r.file, p_french: r.french, p_state: state, p_fix: fix });
+  $('frChkMsg').textContent = error || !data ? 'Not saved: only the owner\'s account can do this.' : 'Saved: ' + FRC_STATE[state].split(' (')[0] + '.';
+  loadFrCheck().catch(() => {});
+});
 async function loadTrReview() {
   const { data, error } = await sb.rpc('tr_review', { p_lang: $('trLang').value, p_filter: $('trFilter').value, p_q: $('trFind').value.trim(), p_offset: TR.offset });
   if (error) { $('trTable').innerHTML = '<tr><td class="muted">' + esc(error.message) + '</td></tr>'; return; }
