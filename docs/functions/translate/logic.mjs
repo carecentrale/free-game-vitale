@@ -39,6 +39,16 @@ export function enLines(j) {
   return out;
 }
 // The lines a language needs: no row yet, or the English changed and no person approved the row (approved rows are only marked)
+// Server-made text (SPEC-117 part G): the approved bird, tree and bush facts, as lines sf.f<id>.v<band>. They are translated
+// only for a language the owner turned on for players (no cost before that); the game reads them from the translations table.
+export function factLines(rows) {
+  const out = {};
+  for (const r of rows || []) {
+    if (!r || !Number.isInteger(Number(r.id))) continue;
+    for (let b = 1; b <= 5; b++) { const t = r['v' + b]; if (typeof t === 'string' && t.trim() && t.length <= 400) out['sf.f' + Number(r.id) + '.v' + b] = t; }
+  }
+  return out;
+}
 export function needWork(en, rows) {
   const have = new Map((rows || []).map(r => [r.key, r]));
   return Object.keys(en).filter(k => { const r = have.get(k); return !r || (r.en !== en[k] && (r.state !== 'approved' || (r.en_now || r.en) !== en[k])); }).sort();

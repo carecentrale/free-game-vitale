@@ -473,11 +473,12 @@ test('the levels are kept in the saved game only: changing a level stores nothin
   assert.match(game, /quizLevels = quizLevelsFrom\(saved\.levels\);/);
   // no new database table or access rule: the game names the same tables as before
   // (0.6.88: parent_shares, the parent's own "shared" mark for the share reward, SPEC-030; not used by the level code)
+  // (0.6.281: translations, the translated facts read in French or Spanish, SPEC-117 part G; not used by the level code)
   // bird_facts (0.6.98, SPEC-037) is only read: the same facts for every player, nothing about a level is sent
   // parent_settings and parent_requests (0.6.120, SPEC-052): the grown-up's limits and requests, not used by the level code
   // game_errors: since 0.6.144 error reports go through the safety net's own request, not the database library (safety-net.test.mjs)
   // parent_changes (0.6.148, SPEC-067): the grown-up's own change history, read in Account; not used by the level code
-  assert.deepEqual([...new Set([...game.matchAll(/sb\.from\('(\w+)'\)/g)].map(m => m[1]))].sort(), ['bird_facts', 'cloud_saves', 'debug_log', 'game_events', 'parent_changes', 'parent_requests', 'parent_settings', 'parent_shares']);
+  assert.deepEqual([...new Set([...game.matchAll(/sb\.from\('(\w+)'\)/g)].map(m => m[1]))].sort(), ['bird_facts', 'cloud_saves', 'debug_log', 'game_events', 'parent_changes', 'parent_requests', 'parent_settings', 'parent_shares', 'translations']);
 });
 
 // ---- Maths by level (0.6.72, SPEC-004) ----

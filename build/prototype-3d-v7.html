@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.280">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.281">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -9013,6 +9013,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.281', title: 'Facts in your language', items: [
+    'Bird, tree and bush facts follow your language once they are translated',
+    "What the castle's people say follows your language too",
+  ] },
   { v: '0.6.280', title: 'See the dungeon you are in', items: [
     'Inside a dungeon, the Quests tab now starts with the dungeon you are in: its floor, how far you are through the run, your time, the room\'s goal and Walk out. Its row in the list says You are here.',
   ] },
@@ -21522,14 +21526,15 @@ staffPlanFor = c => {
     return null;
   }
   const P = livesCache.plans[k];
-  if (c.livesAd && c.livesAd.k === k && c.livesAd.p === P && c.livesAd.staff === c.staffList) return c.livesAd.ad;
+  if (c.livesAd && c.livesAd.k === k && c.livesAd.p === P && c.livesAd.staff === c.staffList && c.livesAd.lang === langNow()) return c.livesAd.ad;
   let ad = null;
   if (P) {
     const staff = castleStaff(c);
     ad = { lines: {}, story: P.e };
-    P.s.forEach((x, i) => { if (x && staff[i] && staff[i].job === x.j) { ad[i] = x.a; if (x.l.length) ad.lines[i] = x.l; } });
+    // a plan's own lines are English: in French or Spanish the staff say their built-in lines, which are translated (SPEC-117 part G)
+    P.s.forEach((x, i) => { if (x && staff[i] && staff[i].job === x.j) { ad[i] = x.a; if (x.l.length && langNow() === 'en') ad.lines[i] = x.l; } });
   }
-  c.livesAd = { k, p: P, staff: c.staffList, ad };
+  c.livesAd = { k, p: P, staff: c.staffList, lang: langNow(), ad };
   if (!livesLogged[castleId(c) + T.day]) { livesLogged[castleId(c) + T.day] = 1; logEvent('staff_lives', (ad ? 'plan ' + ad.story : 'built-in') + ' ' + k.split(':')[0]); }
   return ad;
 };
@@ -22546,7 +22551,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.280';
+const VERSION = '0.6.281';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22597,7 +22602,8 @@ const loadSb = () => import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@
   .then(m => { if (!sb) sb = m.createClient(SB_URL, SB_KEY, { auth: { persistSession: true } }); })
   .catch(() => {});
 const sbReady = loadSb();
-sbReady.then(() => loadBirdFacts());   // the approved bird facts this device does not have yet (0.6.98, SPEC-037)
+sbReady.then(() => loadBirdFacts()).then(() => loadFactsLang());
+langRedraw.push(() => { loadFactsLang().catch(() => {}); });   // facts follow a change of language (SPEC-117 part G)   // the approved bird facts this device does not have yet (0.6.98, SPEC-037)
 
 let paused = true;
 let profile = (saved && saved.profile) || null;   // { sex, race }
@@ -26471,6 +26477,34 @@ async function loadBirdFacts() {
     return true;
   } catch (e) { return false; }
 }
+// ---- Facts in the player's language (SPEC-117 part G) ----
+// The server's translation job translates the approved facts once a language is on for players (keys sf.f<id>.v<band>, at
+// least checked by a second AI). In French or Spanish the game reads them from the translations table, at most once a day,
+// and keeps them on the device; a fact with no translation yet shows in English. Nothing is sent but the language asked for.
+const FACTS_LANG_KEY = 'kidsgame.factsLang';
+let factsLang = (() => { const o = readJSON(FACTS_LANG_KEY, null); return o && typeof o === 'object' && o.lines && typeof o.lines === 'object' ? o : { lang: 'en', at: 0, lines: {} }; })();
+const factsLangHooks = { rpc: null };   // test seam: answers the translations read
+async function loadFactsLang() {
+  const l = langNow();
+  if (l === 'en' || (factsLang.lang === l && Date.now() - (factsLang.at || 0) < 864e5)) return true;
+  try {
+    await sbReady;
+    if (!sb && !factsLangHooks.rpc) return false;
+    const lines = {};
+    for (let from = 0; from < 40000; from += 1000) {
+      const { data, error } = factsLangHooks.rpc ? await factsLangHooks.rpc(l, from)
+        : await sb.from('translations').select('key,text').eq('lang', l).like('key', 'sf.f%').in('state', ['checked', 'approved']).order('key').range(from, from + 999);
+      if (error || !Array.isArray(data)) return false;
+      for (const r of data) if (r && /^sf\.f\d{1,9}\.v[1-5]$/.test(r.key) && typeof r.text === 'string' && r.text.length > 2 && r.text.length <= 400) lines[r.key] = r.text;
+      if (data.length < 1000) break;
+    }
+    factsLang = { lang: l, at: Date.now(), lines };
+    writeJSON(FACTS_LANG_KEY, factsLang);
+    return true;
+  } catch (e) { return false; }
+}
+const factText = (id, band) => (langNow() !== 'en' && factsLang.lang === langNow() && factsLang.lines['sf.f' + id + '.v' + band]) || birdFacts[id][band];
+// ---- end of facts in the player's language ----
 // The reading version for this game: the band the parent chose, or (on Auto) the band of the child's own Words level
 const factBand = () => Math.min(5, quizLevels.band || Math.max(1, Math.ceil(quizLevels.words.best / 20)));   // facts have 5 bands: levels 101 to 150 (SPEC-126) read the fifth
 // A fact of this kind not seen yet on this device; when all were seen they start again, oldest seen first
@@ -26480,7 +26514,7 @@ function nextBirdFact(kind) {
   const built = pool.length ? null : (BIRD_FACTS_BUILT_IN[kind] || []);
   const ids = (built ? built.map((_, i) => 'b-' + kind + '-' + i) : pool).filter(id => !aiLineHidden(id));
   if (!ids.length) return null;
-  const textOf = id => built ? built[+id.split('-')[2]][factBand() - 1] : birdFacts[id][factBand()];
+  const textOf = id => built ? built[+id.split('-')[2]][factBand() - 1] : factText(id, factBand());
   const all = readJSON(FACTS_SEEN_KEY, {}), seen = all && typeof all === 'object' && !Array.isArray(all) ? all : {};
   const list = (Array.isArray(seen[kind]) ? seen[kind] : []).map(String).filter(id => ids.includes(id));
   const fresh = ids.filter(id => !list.includes(id));
@@ -32765,6 +32799,7 @@ window.gameTest = {
     lines: (no, age = 'full') => { const k = (treeTable || []).find(r => r.no === no); return k ? treeCardLines(treeSized(k, age, 1)) : null; },
     cardText: () => birdCard && birdCard.tree ? { tree: birdCard.tree, text: birdCardEl.innerText, fact: (birdCardEl.querySelector('.bcFact') || {}).textContent || '', flag: !!birdCardEl.querySelector('[data-aiflag]'), credit: !!birdCardEl.querySelector('.tcCredit'), pic: birdCard.picture } : null,
     tapAt: (x, y) => { const t = treeTapAt(x, y); return t && { no: t.kind.no, x: t.x, z: t.z }; }, screen: (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z]; },
+    factsLang: { hooks: factsLangHooks, load: () => loadFactsLang(), text: (id, b) => factText(id, b), forget: () => { factsLang = { lang: 'en', at: 0, lines: {} }; } },
     addFact: (id, kind, v) => { birdFacts[id] = [kind, ...v]; }, setFacts: on => setTreeSettings({ ...marketValues([]), tree_facts: on ? 1 : 0 }), setBand: b => { quizLevels.band = b; },
     meshes: () => [...chunkMeshes.values()].filter(c => c.trees).length, fade: () => treeFade.n.value, hits: (x, y, z) => hits(x, y, z) },
   // Real bushes and stumps (0.6.154)

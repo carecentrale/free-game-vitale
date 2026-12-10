@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.281: facts and castle days in the player's language (SPEC-117 v2 part G, EPIC-13)
+- Bird, tree and bush facts show in French or Spanish once they are translated. The translation job adds the approved facts (keys `sf.f<id>.v1` to `v5`) only for a language the owner has turned on for players, so nothing is spent before then. The game reads them from the `translations` table (checked or approved lines only) at most once a day while it shows French or Spanish, and keeps them on the device. A fact with no translation yet shows in English. The request holds only the language asked for (`docs/EVENTS.md`).
+- Castle day plans: in French or Spanish, the castle's people say their built-in lines, which are translated, instead of the plan's own AI lines.
+- Tests: `scripts/tests/facts-lang.test.mjs`.
+- Not yet: the `translate` function is not redeployed with this change. It waits for the Anthropic credit (the job is blocked since 10 Dec) and must be redeployed before French or Spanish is turned on.
+
+### Built differently
+- SPEC-117 part G asks for castle day plans in the player's language. The plans' own lines are not translated, because they are new every week (about 30,000 lines) and translating them would cost far more than the plan itself. In French and Spanish the castle's people keep the plan's activities, but say their built-in lines, which are translated with the rest of the game.
+
 ## French list check (website and server only, game still 0.6.280; EPIC-14: SPEC-122 version 3)
 - **Why**: Nick's hand-off "SPEC-122 version 3" (10 Dec 2026, "for now use the auto translate and declare it as required"): until a native French reader is found, the French lists and the quiz friends' lines are checked automatically.
 - **What**: the server function `translate` now also checks the French: each entry of `www/quiz/fr/*.tsv` (words, sentences, readings and their questions, world names) and of the new `www/quiz/fr/lines-fr.tsv` (the quiz friends' SUP-015 lines and the band names, the same words as the game's `FR_LINES`) is translated back into English and Spanish without the list's meaning, then a second request checks it against the list's english and spanish columns. Up to 120 entries a tick (every 30 minutes), directly, within the translate job's monthly limits; about 865 entries in all. Results in `fr_checks` (migration 0067, written, applied separately).

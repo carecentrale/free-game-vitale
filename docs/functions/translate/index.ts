@@ -12,7 +12,7 @@
 // POST {action:'tick'} (the schedule): carry on a run, or start one when lines are waiting. POST {action:'run'} (the owner's
 // Translate now): the same, started by the owner.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { settingsFrom, usageUsd, enLines, needWork, chunks, customId, fromCustomId, writerRequest, checkerRequest, answerJson, takeWritten, takeChecked, LANG_WORDS,
+import { settingsFrom, usageUsd, enLines, factLines, needWork, chunks, customId, fromCustomId, writerRequest, checkerRequest, answerJson, takeWritten, takeChecked, LANG_WORDS,
   FR_CHECK_FILES, frCheckItems, frCheckNeed, frBackRequest, frMatchRequest, takeBack, takeMatch } from './logic.mjs';
 
 const OWNER = 'yammay@gmail.com';   // the owner's sign-in account (only it may start a run by hand), not the public contact
@@ -93,14 +93,31 @@ const chunkUsd = (keys: string[], en: Record<string, string>, S: any) => {
   return ((tin * S.tr_price_in + tout * S.tr_price_out) + (tin + tout) * S.tr_check_price_in + keys.length * 15 * S.tr_check_price_out) / 1e6 * (S.tr_batch ? 0.5 : 1);
 };
 
+// The languages the owner turned on for players, and their server-made lines (SPEC-117 part G): the approved facts
+async function langsOn(): Promise<string[]> {
+  const { data } = await db.from('market_settings').select('key,value').in('key', LANGS.map(l => 'lang_' + l));
+  return LANGS.filter(l => (data || []).some((r: any) => r.key === 'lang_' + l && Number(r.value) === 1));
+}
+async function serverLines(): Promise<Record<string, string>> {
+  const rows: any[] = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const { data, error } = await db.from('bird_facts').select('id,v1,v2,v3,v4,v5').eq('status', 'approved').order('id').range(from, from + 999);
+    if (error) throw new Error('facts ' + error.message);
+    rows.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return factLines(rows);
+}
 // Plan a run: every language's waiting lines in chunks, as many as the month's limits allow
 async function plan(S: any) {
-  const { en, names } = await sources();
+  const src = await sources(), names = src.names;
+  const on = await langsOn(), server = on.length ? await serverLines() : {};
+  const en = { ...src.en, ...server };
   let left = await room(S);
   const out: { lang: string; keys: string[] }[] = [];
   let capped = false, waiting = 0;
   for (const lang of LANGS) {
-    const need = needWork(en, await rowsOf(lang));
+    const need = needWork(on.includes(lang) ? en : src.en, await rowsOf(lang));
     waiting += need.length;
     for (const keys of chunks(need, S.tr_chunk)) {
       const c = chunkUsd(keys, en, S);

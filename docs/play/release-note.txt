@@ -1,1 +1,2 @@
-Inside a dungeon, the Quests tab now starts with the dungeon you are in: its floor, how far you are through the run, your time, the room's goal and Walk out. Its row in the list says You are here.
+Bird, tree and bush facts follow your language once they are translated
+What the castle's people say follows your language too
