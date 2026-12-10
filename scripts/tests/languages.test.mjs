@@ -214,11 +214,11 @@ test('the owner card, the record, the privacy line and Android\'s language list'
 
 // Step 2 (0.6.264): words still written in code may only go down. Lower INLINE_MAX in the release that moves words into
 // tables; it is 0 when every line a player reads comes from a table (SPEC-117 done-when 4).
-const INLINE_MAX = 350;
+const INLINE_MAX = 184;
 test('words written in code never grow (tables of data are registered with their line fields)', () => {
   const left = inlineLines(game);
   assert.ok(left.length <= INLINE_MAX, left.length + ' lines written in code, more than ' + INLINE_MAX + ': put new words in a table. Newest: ' + left.slice(-3).map(x => x.line + ' ' + x.text.slice(0, 50)).join(' | '));
-  assert.deepEqual(ENGLISH_ONLY, ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS', 'QUIZ_TEEN_WORDS']);   // QUIZ_TEEN_WORDS: SPEC-126's word lists, written per language by the PM
+  assert.deepEqual(ENGLISH_ONLY, ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS', 'QUIZ_TEEN_WORDS', 'QUIZ_WORD_ROWS']);   // QUIZ_WORD_ROWS: the word quiz's English words (SPEC-118 writes them per language)   // QUIZ_TEEN_WORDS: SPEC-126's word lists, written per language by the PM
   const lines = gameLines(game).lines;
   // data tables: ids and names that stay are not lines, their line fields are
   assert.equal(lines['staffJob.cook.dept'], undefined);

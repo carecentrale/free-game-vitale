@@ -238,8 +238,8 @@ test('SPEC-077 done when 3, 4: a glider opens on any fall of 30 blocks or more (
 });
 
 test('SPEC-077 done when 5, 6: goggles and backpack are looks sold only at the workshop; a hero carries one umbrella at most', () => {
-  assert.match(game, /TAILOR_ITEMS\.hat_goggles = \{ kind: 'hat', step: -1, [^}]*sky: true \};/);
-  assert.match(game, /TAILOR_ITEMS\.cape_backpack = \{ kind: 'cape', step: -1, [^}]*sky: true \};/);
+  assert.match(game, /TAILOR_ITEMS\.hat_goggles = \{ kind: 'hat', step: -1, [^\n]*sky: true \};/);
+  assert.match(game, /TAILOR_ITEMS\.cape_backpack = \{ kind: 'cape', step: -1, [^\n]*sky: true \};/);
   assert.match(game, /!TAILOR_ITEMS\[id\]\.sky && \(!\(catalog/, 'never at the Tailor');
   assert.match(game, /if \(id === 'umbrella' && inv\.umbrella > 0\) return skyRenderWorkshop\(SKY_TEXT\.umbrellaHave\);/);
   assert.match(game, /if \(id === 'umbrella'\) \{ inv\.umbrella = 1;/, 'a bought umbrella sets one, never two');

@@ -24032,14 +24032,15 @@ const HAIR_STYLE_NAMES = { short: 'Short', curly: 'Curly', long: 'Long', tied: '
 let DYE_STEPS = [{ id: 'basic', name: 'Basic', price: 15 }, { id: 'bright', name: 'Bright', price: 60 }, { id: 'shiny', name: 'Shiny', price: 250 }, { id: 'glow', name: 'Glow', price: 800 }, { id: 'rainbow', name: 'Rainbow', price: 2500 }];
 let DYE_OPEN = 3;   // colours of the step before that open a step
 const DYES = {};
-for (const [step, list] of Object.entries({
+const DYE_LIST = {   // [id, name, colour] by step; names are translated in place (langTable 'dye')
   basic: [['red', 'Red', 0xd93b3b], ['orange', 'Orange', 0xe8842c], ['yellow', 'Yellow', 0xf2d03b], ['green', 'Green', 0x3f9a4a], ['blue', 'Blue', 0x2f6fd0], ['purple', 'Purple', 0x7b4bb5],
     ['pink', 'Pink', 0xe57ab0], ['brown', 'Brown', 0x7a4a26], ['black', 'Black', 0x26262b], ['white', 'White', 0xf2f2ee], ['grey', 'Grey', 0x8a8d92], ['teal', 'Teal', 0x2a9d97]],
   bright: [['lime', 'Lime', 0x9cf03a], ['sky', 'Sky blue', 0x5cc8ff], ['sunflower', 'Sunflower', 0xffc61a], ['magenta', 'Magenta', 0xff3fb4], ['aqua', 'Aqua', 0x35f0d0], ['coral', 'Coral', 0xff6f5c]],
   shiny: [['gold', 'Gold', 0xd9b23a], ['silver', 'Silver', 0xc6ccd4], ['bronze', 'Bronze', 0xb5713a]],
   glow: [['glow_green', 'Glow green', 0x7dff8a], ['glow_blue', 'Glow blue', 0x7ad8ff], ['glow_pink', 'Glow pink', 0xff9ae0]],
   rainbow: [['rainbow', 'Rainbow', 0xff5a5a]],
-})) for (const [id, name, c] of list) DYES['dye_' + id] = { name, c, step };
+};
+for (const [step, list] of Object.entries(DYE_LIST)) for (const row of list) DYES['dye_' + row[0]] = { get name() { return row[1]; }, c: row[2], step };
 const LOOK_PARTS = ['shirt', 'pants', 'shoes', 'belt'];
 const LOOK_PART_NAMES = { shirt: 'Shirt', pants: 'Trousers', shoes: 'Shoes', belt: 'Belt', cape: 'Cape', hat: 'Hat' };
 var myLook = null;            // { skin, hairC, hairS, wear: { part: dye id } } once the child has changed something
@@ -24264,14 +24265,16 @@ const TAILOR_CHOICES = {   // [name, colour, extra]
 };
 const TAILOR_ITEMS = {};
 for (const k of TAILOR_KINDS) TAILOR_STEPS.forEach((st, si) => TAILOR_CHOICES[k][st].forEach(([name, c, x], i) => {
-  TAILOR_ITEMS[k + '_' + st + '_' + i] = { kind: k, step: si, c, x: x || '', name: k === 'trail' || k === 'pet' || k === 'hat' ? TAILOR_STEP_NAMES[st] + ' ' + name.toLowerCase() : TAILOR_STEP_NAMES[st] + ' cape (' + name.toLowerCase() + ')' };
+  // the name is made when it is read, from the step's and the choice's words in the player's language (0.6.267, SPEC-117)
+  const row = TAILOR_CHOICES[k][st][i];
+  TAILOR_ITEMS[k + '_' + st + '_' + i] = { kind: k, step: si, c, x: x || '', get name() { return k === 'trail' || k === 'pet' || k === 'hat' ? TAILOR_STEP_NAMES[st] + ' ' + row[0].toLowerCase() : txt('{0} cape ({1})', [TAILOR_STEP_NAMES[st], row[0].toLowerCase()]); } };
 }));
-TAILOR_ITEMS.pet_dragon = { kind: 'pet', step: 5, c: 0x7ac8a0, x: 'dragon', name: 'Baby dragon' };
-TAILOR_ITEMS.pet_elephant = { kind: 'pet', step: 3, c: 0x9aa3ad, x: 'elephant', name: 'Baby elephant', toy: true };   // keeper toys (0.6.121, SPEC-051 D): never sold
-TAILOR_ITEMS.pet_bear = { kind: 'pet', step: 3, c: 0x8a5a3a, x: 'bear', name: 'Bear cub', toy: true };
+TAILOR_ITEMS.pet_dragon = { kind: 'pet', step: 5, c: 0x7ac8a0, x: 'dragon', get name() { return txt('Baby dragon'); } };
+TAILOR_ITEMS.pet_elephant = { kind: 'pet', step: 3, c: 0x9aa3ad, x: 'elephant', get name() { return txt('Baby elephant'); }, toy: true };   // keeper toys (0.6.121, SPEC-051 D): never sold
+TAILOR_ITEMS.pet_bear = { kind: 'pet', step: 3, c: 0x8a5a3a, x: 'bear', get name() { return txt('Bear cub'); }, toy: true };
 // Ottie's workshop (0.6.140, SPEC-077): looks sold only there, with no power; never at the Tailor and not a Tailor step
-TAILOR_ITEMS.hat_goggles = { kind: 'hat', step: -1, c: 0xb8860b, x: 'goggles', name: 'Sky goggles', sky: true };
-TAILOR_ITEMS.cape_backpack = { kind: 'cape', step: -1, c: 0xb8860b, x: 'backpack', name: 'Brass backpack', sky: true };
+TAILOR_ITEMS.hat_goggles = { kind: 'hat', step: -1, c: 0xb8860b, x: 'goggles', get name() { return txt('Sky goggles'); }, sky: true };
+TAILOR_ITEMS.cape_backpack = { kind: 'cape', step: -1, c: 0xb8860b, x: 'backpack', get name() { return txt('Brass backpack'); }, sky: true };
 // ---- Earned looks (0.6.133, SPEC-066) ----
 // Looks a child earns, never buys: one list any feature awards into (awardLook), with how each was earned. Earned looks use
 // the slots that exist (hat, cape, pet, trail), are kept with the saved game beside the bought looks, and are never sold,
@@ -31711,9 +31714,37 @@ langTable('book', BOOK_TEXT);
 langTable('bushCard', BUSH_CARD_TEXT);
 langTable('buy', BUY_TEXT);
 langTable('cat', CAT_TEXT);
+langTable('cloud', CLOUD_WORDS);
+langTable('dmdError', DMD_ERRORS);
+langTable('enemy', ENEMY_KINDS, ['name']);
+langTable('friendDoing', FR_DOING);
+langTable('friendQuest', FR_QUESTS);
+langTable('gateWord', GATE_WORDS);
+langTable('gear', GEAR, ['name']);
+langTable('glider', GLIDER_LEVELS, ['name', 'line']);
+langTable('guard', GUARD_LINES);
+langTable('helpProblem', HELP_PROBLEMS);
+langTable('helpTopic', HELP_TOPICS);
+langTable('missionBring', MISSION_BRING);
+langTable('powerUp', PU, ['line']);
+langTable('raftLook', RAFT_LOOKS, ['name']);
+langTable('reportKind', REPORT_KINDS);
+langTable('snowThing', SNOW_THINGS, ['name']);
+langTable('staffDept', STAFF_DEPTS, ['name']);
+langTable('storyBtn', STORIES, ['btn', 'skip']);
+langTable('vendorHello', VENDOR_HELLO);
+langTable('vitalSays', VITAL_SAYS);
 langTable('cd', CD_TEXT);
 langTable('chat', CHAT_TEXT);
 langTable('dun', DUN_TEXT);
+langTable('dye', DYE_LIST);
+langTable('dyeStep', DYE_STEPS, ['name']);
+langTable('hair', HAIR_NAMES);
+langTable('hairStyle', HAIR_STYLE_NAMES);
+langTable('lookPart', LOOK_PART_NAMES);
+langTable('tailorChoice', TAILOR_CHOICES);
+langTable('tailorKind', TAILOR_KIND_NAMES);
+langTable('tailorStep', TAILOR_STEP_NAMES);
 langTable('dunParent', DUN_PARENT_TEXT);
 langTable('friends', FR_TEXT);
 langTable('gate', GATE_TEXT);
