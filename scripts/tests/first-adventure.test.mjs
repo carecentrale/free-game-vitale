@@ -16,7 +16,7 @@ const A = '// ---- First adventure (0.6.129, SPEC-041) ----', B = '// ---- First
 const a = game.indexOf(A), b = game.indexOf(B), c = game.indexOf(C);
 if (a < 0 || b < a || c < b) throw new Error('first adventure marks not found in the game file');
 const rules = game.slice(a, b), screen = game.slice(b, c), plain = s => s.replace(/\/\/.*$/gm, '');
-const names = '({ TUT_ROWS, TUT_MAX_STEPS, TUT_HINT_BIG, TUT_NEXT, TUT_SAFE, LESSON_GAP, LESSON_MAX, PAL_VISIT, PAL_FAR, CASTLE_ARROW_S, CASTLE_ARROW_NEAR, VITAL_FRIEND_AFTER, VITAL_KEY, VITAL_CARDS, VITAL_SAYS, tutSteps, tutLessons, tutLine, tutHint, tutSpoken, vitalFrom, tutLessonDue, tutBarHtml, vitalCardHtml, vitalCardSpoken })';
+const names = '({ tutYieldsArrow, TUT_ROWS, TUT_MAX_STEPS, TUT_HINT_BIG, TUT_NEXT, TUT_SAFE, LESSON_GAP, LESSON_MAX, PAL_VISIT, PAL_FAR, CASTLE_ARROW_S, CASTLE_ARROW_NEAR, VITAL_FRIEND_AFTER, VITAL_KEY, VITAL_CARDS, VITAL_SAYS, tutSteps, tutLessons, tutLine, tutHint, tutSpoken, vitalFrom, tutLessonDue, tutBarHtml, vitalCardHtml, vitalCardSpoken })';
 const load = src => vm.runInContext(src + '\n;' + names, vm.createContext({ Math, Number, JSON, Array, String, isFinite }));
 const V = load(rules);
 const clean = v => JSON.parse(JSON.stringify(v));
@@ -227,7 +227,7 @@ test('wired into the game: one start, the safe start, the one arrow, Esc, Settin
   assert.match(game, /if \(tutSafe\(\) \|\| tutRun\.hold \|\| \(vital\.adv === 'run' && !sharedOn\(\)\)\) \{ friendWait = Math\.max\(friendWait, VITAL_FRIEND_AFTER\); return; \}/);
   assert.match(screen, /friendWait = VITAL_FRIEND_AFTER; friendOnMove = false;/);
   // one arrow: the game's own goal arrow, no second one
-  assert.match(game, /const tg = tutGoal\(\);[^\n]*\n  if \(tg\) return \[tg\];/);
+  assert.match(game, /const tg = tutGoal\(\);[^\n]*\n(?:  \/\/[^\n]*\n)*  if \(tg && !tutYieldsArrow\([^\n]*\) return \[tg\];/);
   assert.ok(!/missionArrowEl|createElement\('div'\)[^;]*arrow/i.test(screen), 'a second arrow');
   assert.deepEqual([V.CASTLE_ARROW_S, V.CASTLE_ARROW_NEAR], [300, 30]);
   // Vital: follows, appears beside the child after 30 blocks, a minute's walk after a lesson when he was sent away; never in the way
@@ -266,4 +266,15 @@ test('the guide (part 2) and What is new show the feature', () => {
     assert.ok(guide.includes(part), 'the guide does not say: ' + part);
   assert.ok(!/twelve tips|No more tips/.test(guide), 'the guide still explains the old tips');
   assert.match(news, /Vital takes new players on a first adventure and shows you how to play, one step at a time\. He stays with you until you send him away\./);
+});
+
+// 0.6.238 (Nick's report of 10 Dec 2026): following Catapult practice, the arrow led to a market seller (Vital's lesson)
+test('a first-time lesson never takes the arrow from a quest chosen with Go; the adventure\'s steps still do', () => {
+  const lesson = V.TUT_ROWS.find(r => r.id === 'market'), step = V.TUT_ROWS.find(r => r.kind === 'step');
+  assert.equal(lesson.kind, 'lesson');
+  assert.equal(V.tutYieldsArrow(lesson, true), true);
+  assert.equal(V.tutYieldsArrow(lesson, false), false);
+  assert.equal(V.tutYieldsArrow(step, true), false);
+  assert.equal(V.tutYieldsArrow(null, true), false);
+  assert.match(game, /if \(tg && !tutYieldsArrow\(/, 'missionTargets asks it');
 });

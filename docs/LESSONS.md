@@ -17,6 +17,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 
 ## The quest arrow and goal markers
 - There is one goal arrow. A goal the child chose (Go, Show me) is the arrow's only goal while it is on; never pick "the nearest of all goals" when the child chose one (0.6.178).
+- Vital's first-time lessons are goals the child did not choose: they give the arrow up while a quest chosen with Go is on (`tutYieldsArrow`, 0.6.238). Only the adventure's own steps lead before a chosen quest.
 - A goal with no height of its own stands on the floor where the child walks there (a castle's `floorY`), never on the tallest block at its spot, which is often a roof (0.6.178), and never at the child's own height (0.6.166).
 - "In front of the camera" is the goal's direction from the camera, not whether the camera draws that far; far goals are projected in the same direction (0.6.168).
 - An arrow on screen floats above its goal and points down at it; off screen it sits at the nearest edge and points toward the goal's real place (0.6.123, 0.6.166).

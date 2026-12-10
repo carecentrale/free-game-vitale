@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.237 (3D)</title>
+<title>Adventurers of Drenerics v0.6.238 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7632,6 +7632,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.238', title: 'The arrow stays on your quest', items: [
+    'When you follow a quest, like Catapult practice, the arrow now stays on it. Vital\'s tip to visit a market seller no longer pulls the arrow away.',
+  ] },
   { v: '0.6.237', title: 'The version on screen', items: [
     'The line in the upper left corner now shows the game version (like v0.6.237) after your gems and bag, so every picture of the game tells which version it is. How many players are in a world is in the Worlds tab.',
   ] },
@@ -11001,6 +11004,9 @@ function vitalCardHtml(kind, o = {}) {
     (o.voice ? '<button class="tsmall tread" data-vc="read">&#128264; Read to me</button>' : '') + '</div>';
 }
 const vitalCardSpoken = kind => { const c = VITAL_CARDS[kind]; return [c.text, ...(c.goals || []).map(g => g[1]), c.tick, c.note].filter(Boolean).join(' '); };
+// Who has the one goal arrow (0.6.238, Nick's report of 10 Dec 2026): the adventure's steps always; a first-time lesson only
+// while the child has no quest chosen with Go (Catapult practice, a dungeon, the lantern of the day)
+const tutYieldsArrow = (row, chosen) => !!(chosen && row && row.kind === 'lesson');
 // ---- First adventure on screen ----
 let vital = vitalFrom(null);
 try { vital = vitalFrom(JSON.parse(localStorage.getItem(VITAL_KEY))); } catch (e) {}
@@ -16241,7 +16247,10 @@ function tapMissionObj(o) {
 // The arrow at the edge of the screen: points to the nearest place a taken mission needs (and the map shows it too)
 function missionTargets() {
   const tg = tutGoal();   // the first adventure uses this one arrow (0.6.129, SPEC-041)
-  if (tg) return [tg];
+  // 0.6.238 (Nick's report of 10 Dec 2026: following Catapult practice, the arrow led to a market seller until he tapped one):
+  // a first-time lesson (Vital's "walk to a seller") no longer takes the arrow from a quest the child chose with Go; the
+  // adventure's own steps still lead first
+  if (tg && !tutYieldsArrow(tut && tut.row, !!((typeof dunGoal !== 'undefined' && dunGoal) || catGoal || wlArrow()))) return [tg];
   // 0.6.178 (Nick's report of 6 Dec 2026: Go on the special quest led to an errand's castle): a quest chosen with Go is the
   // only goal while it is on; before, the arrow went to whichever goal was nearest, an errand or a trading post too
   if (typeof dunGoal !== 'undefined' && dunGoal) { const t = [dunGoal.x, dunGoal.z]; t.what = DUN_TEXT.arrowWhat; return [t]; }
@@ -18228,7 +18237,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.237';
+const VERSION = '0.6.238';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

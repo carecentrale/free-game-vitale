@@ -1,1 +1,1 @@
-The line in the upper left corner now shows the game version (like v0.6.237) after your gems and bag, so every picture of the game tells which version it is. How many players are in a world is in the Worlds tab.
+When you follow a quest, like Catapult practice, the arrow now stays on it. Vital's tip to visit a market seller no longer pulls the arrow away.

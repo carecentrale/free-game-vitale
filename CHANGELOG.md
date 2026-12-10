@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.238: A first-time lesson no longer takes the arrow from a chosen quest (Nick's report of 10 Dec 2026: "something is up once i clicked the vendor then finally it sent me to the right place")
+- **Bug**: `missionTargets` asked Vital's adventure first, steps and first-time lessons alike. Following Catapult practice into a castle with a market started the "walk to a seller" lesson, and the arrow led to the Tailor until Nick tapped a seller.
+- **Fix**: `tutYieldsArrow` (in the adventure's rules block): a first-time lesson gives the arrow up while the child has a quest chosen with Go (Catapult practice, a dungeon, the lantern of the day). The lesson's words still show on the bar; the adventure's own steps still lead first.
+- **Also** (his first picture, "Catapult range 113 m away" in a shared world): the range there was probably one hidden by a castle with no range, fixed in 0.6.234.
+- **Tests**: `first-adventure.test.mjs` (the rule, and that the arrow asks it). **Checked**: syntax, the fast tests. **Not checked**: Nick has not played it yet.
+
 ## 0.6.237: The game version shows at the top left (Nick's request of 10 Dec 2026)
 - **What** (Nick: "where it says player 1 since we have it in worlds the number of players you can put version number so each screenshot u can tell which version Im on"): the top-left line is now *Gems N  Bag N/N  v0.6.237*. The version shows always (in one's own game too), a little smaller and softer than the gems and bag so it stays readable on phones. The player count left that line; it is in the Worlds tab. The Android app shows the same line (same files).
 - **Records**: none new; `playersInWorld` still feeds the existing `world_left` and `map_opened` records.
