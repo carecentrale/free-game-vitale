@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.240: Ranges of the last world are dropped when another world opens (Nick's reports of 10 Dec 2026: "no catapult")
+- **Bug**: `catNear` (the ranges drawn near the hero) was never cleared when another world opened (Worlds tab, a shared world, home) or the owner's catapult numbers changed. A range of the last world stayed in the list near the same place: drawn on the last world's land (hidden in this one's hills), counted as already drawn, and chosen first by the practice's arrow. So the arrow said "Catapult range 9 m away" over empty land, and the real range of that castle id never came if the ids matched. Behind both of Nick's pictures (the shared world on 10 Dec; his own world after switching back).
+- **Fix**: block `// ---- Ranges of another world (0.6.240) ----`: `catWorldN` (a var, counted up by `initWorld` and by a change of the owner's catapult numbers); every range drawn and the practice's goal carry it; `catWorldCheck` (every frame) drops ranges of another world, steps the hero off, and points the practice at the nearest range of this world.
+- **Tests**: browser test "0.6.198" (a new world drops the drawn range, draws it again, and the goal is of this world). **Checked**: syntax, the fast tests, the catapult browser tests in the cloud. **Not checked**: switching worlds on a phone; Nick has not played it yet.
+
 ## 0.6.239: A visited world keeps where the hero stood (Nick's report of 10 Dec 2026)
 - **Bug** (Nick: "when i changed between worlds it seems to not have saved my position in the shared world"): only the home world kept its spot (`wtHome`); every visit to another world started at its start point (`joinExisting(code, true)`).
 - **Fix**: leaving a visited world (for another world, or Go home) keeps the spot there (`wtPosKeep`); the next visit puts the hero back there (`wtPosBack`, then `placeSafely`). Kept in the saved game under `wt.pos`, for the newest 12 worlds: world codes and places only, never sent (the saved game already held the world codes `wtHome` and `worldId`; no privacy change).

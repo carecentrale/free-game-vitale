@@ -1,1 +1,1 @@
-When you hop between shared worlds, you now come back to the spot where you were in each world, not the start.
+After you changed worlds, the arrow for Catapult practice could lead to a range from the world you just left. Now it leads to a range in the world you are in, and that range is there.

@@ -16,6 +16,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A camera limit for a place (how far back, how high) must still follow the child's zoom, and must be checked on a phone held upright: a narrow picture sees only about 30 degrees across, so a close camera shows nothing but the hero's hat (0.6.235).
 
 ## The quest arrow and goal markers
+- Anything drawn near the hero and kept in a list (ranges, stalls, decorations) must be dropped when another world opens: tag it with the world (`catWorldN`) and drop what is not of this world, or the arrow leads to a thing of the last world (0.6.240).
 - There is one goal arrow. A goal the child chose (Go, Show me) is the arrow's only goal while it is on; never pick "the nearest of all goals" when the child chose one (0.6.178).
 - Vital's first-time lessons are goals the child did not choose: they give the arrow up while a quest chosen with Go is on (`tutYieldsArrow`, 0.6.238). Only the adventure's own steps lead before a chosen quest.
 - A goal with no height of its own stands on the floor where the child walks there (a castle's `floorY`), never on the tallest block at its spot, which is often a roof (0.6.178), and never at the child's own height (0.6.166).

@@ -155,7 +155,7 @@ test('0.6.201: arriving at the practice\'s catapult steps up once; the range sta
   const w = game.slice(game.indexOf('// ---- Catapult ranges in the world (0.6.195'), game.indexOf('// ---- end of catapult ranges in the world ----'));
   const up = w.slice(w.indexOf('function catStepUp('), w.indexOf('// Where the hero stands at a catapult'));
   assert.ok(!/catGoal\s*=\s*null\s*;/.test(up.replace("catQuest().done ? null", '')), 'stepping up no longer clears the goal');
-  assert.match(up, /catGoal = catQuest\(\)\.done \? null : \{ c: R\.c, here: true \}/, 'stepping up makes this range the practice\'s goal');
+  assert.match(up, /catGoal = catQuest\(\)\.done \? null : \{ c: R\.c, here: true(, w: catWorldN)? \}/, 'stepping up makes this range the practice\'s goal');
   assert.match(w, /q\.done = true; catHero\.boots = q\.day; catGoal = null;/, 'the goal ends with the practice');
   assert.match(w, /t\.near = catAt && catAt\.L === G\.L \? Infinity : CAT_REACH \+ 1\.5/, 'the arrow hides in reach and at the catapult');
   assert.match(w, /catArriveTick\(\);/, 'checked every frame');
