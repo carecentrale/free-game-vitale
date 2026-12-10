@@ -45,6 +45,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A card that opens during play (facts, tips) gets its own phone sizes: smaller title and words, a small picture beside the words, and held upright a strip above the stick, never the PC card scaled by the screen width (0.6.241).
 - A panel that shows a side-by-side layout (picture beside choices) must itself be wide enough on every screen that switches that layout on; check each panel that reuses the block (the start wizard was 420 px while Change my hero was 780 px) (0.6.214).
 - Anything that must follow the hero below (the lamp, the lights near the hero) is set when the floor is made and also while the game stands still, never only in the frame that runs while playing (0.6.244).
+- Below, the dungeon is drawn only around the dungeon box: anything that moves the hero (a power, a lift out of blocks, a save read back, a world switch) must check `DG` first, and `dunFrame` brings a hero found outside the box back to their room and records `dungeon_hero_back` with the step that did it (0.6.284). Never send the hero to the world's start during a run.
 
 ## Things drawn on top of each other
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).

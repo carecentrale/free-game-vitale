@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.283">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.284">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -8086,6 +8086,7 @@ function unstuckTick(dt) {
   if (stuckT < 0.25) return false;
   stuckT = 0;
   const s = unstuckSpot(px, py, pz);
+  if (!s && typeof DG !== 'undefined' && DG && dunP) { dunToRoomStart(dunP.rooms[Math.max(0, dunRoomNow)] || dunP.rooms[0]); logError(new Error('hero inside blocks below: back to the room start'), 'unstuck'); return true; }   // 0.6.284: never up to the world's start during a run
   [px, py, pz] = s || topSpawnPoint();
   vx = vy = vz = 0; onGround = false;
   logError(new Error('hero inside blocks: lifted ' + (s ? 'out' : 'to the start')), 'unstuck');
@@ -9013,7 +9014,8 @@ function updateTeleport(dt) {
   if (teleCast >= 0) {
     // Use the clock, not the frame time: the game loop pauses when the tab is in the background
     teleCast = Math.max(0, (teleEndAt - Date.now()) / 1000);
-    if (teleCast <= 0) {
+    if (teleCast <= 0 && typeof DG !== 'undefined' && DG) teleCast = 0;   // 0.6.284 (Nick's black dungeon of 10 Dec 2026): a cast that ends below waits until the hero is back up
+    else if (teleCast <= 0) {
       teleCast = -1;
       sfx('teleport');
       // Start point, three blocks up so the character drops in safely
@@ -9039,6 +9041,7 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.284', title: 'Never stuck in a dark dungeon', items: ['If your hero ever ends up outside a dungeon during a run, the game now brings them straight back to their room below, so the dungeon never goes dark.'] },
   { v: '0.6.283', title: 'Your colours on your hero', items: [
     'Your Dyer colours now show on your hero: shirt, trousers, shoes and belt, on every outfit. Try it shows a colour or look on your own hero first.',
   ] },
@@ -22586,7 +22589,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.283';
+const VERSION = '0.6.284';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28360,7 +28363,7 @@ function dunStart(id, q, from, setting, stone, team = 0, fd = false) {
   if (!fd) { dunHero.tries++; if (!dunHero.entered.includes(id)) dunHero.entered.push(id); }   // the First dive uses no try and no daily slot
   const replay = q && dunHero.done[dunDoneKey(q)] ? (dunHero.replay[id] = (dunHero.replay[id] || 0) + 1) : 0;
   DG = { fd, id, q, label: fd ? DIVE_KEY : q ? q.label : null, day: q && q.label === 'sp' ? q.from : dunToday(), from: first, last, floor: first, setting, max: dunHearts(setting), hearts: dunHearts(setting), bag: {}, secs: 0, est: 0,
-    subjects: {}, cleared: 0, xp: 0, puzzles: 0, deepest: first, stone: { x: stone.x, y: stone.y, z: stone.z }, back: [px, py, pz], replay, shuffle: q || team ? dunHero.shuf[id] || 0 : 0, team, hurtT: 0, prev: '' };
+    subjects: {}, cleared: 0, xp: 0, puzzles: 0, deepest: first, stone: { x: stone.x, y: stone.y, z: stone.z }, back: [px, py, pz], replay, shuffle: q || team ? dunHero.shuf[id] || 0 : 0, team, hurtT: 0, prev: '', wn: worldN };
   if (!fd) dunLog('tries_used', String(dunHero.tries));
   dunLog('dungeon_entered', id + ' ' + DUN_BAND_NAMES[dunBandOf(first)] + ' ' + setting + ' ' + (team ? 'team ' + team : fd ? 'first' : 'solo'));
   dunPendingQ = null; dunGoal = null;
@@ -29111,6 +29114,19 @@ function dunStatueCells(rm, a, b) {
   for (const x of a.boxes) for (let y = DUN_FL; y < DUN_FL + DUN_LOW_WALL; y++) dunSetCell(rm.ox + x[0], y, rm.oz + x[1], DC.AIR);
   for (const x of b.boxes) for (let y = DUN_FL; y < DUN_FL + (rm.p.low ? 1 : DUN_LOW_WALL); y++) dunSetCell(rm.ox + x[0], y, rm.oz + x[1], DC.STATUE);   // 3 high (0.6.190); Block climb's blocks one high (0.6.191)
 }
+// 0.6.284 (Nick's report of 10 Dec 2026, a black dungeon again): during a run the hero was found standing up in the world,
+// so the dungeon was drawn around nothing. Whatever moved them, they are brought back to the start of their room below.
+let dunStillT = 0;
+const dunHeroOut = () => !Number.isFinite(px + py + pz) || px < DUN_X0 - 2 || px > DUN_X0 + DUN_WS + 2 || pz < DUN_Z0 - 2 || pz > DUN_Z0 + dunP.DZ + 2 || py < DUN_Y0 - 6 || py > DUN_Y0 + DUN_HY + 6;
+function dunHeroBack(step) {
+  const clue = [step, teleCast >= 0 ? 'teleport' : '', raftOn ? 'raft' : '', heroLedge ? 'ledge' : '', skyRide ? 'sky' : '', paused ? 'paused' : '', DG.wn !== undefined && worldN !== DG.wn ? 'world' : '',
+    Math.hypot(px - (DG.stone.x + 1.5), pz - (DG.stone.z + 1.5)) < 1 ? 'stone' : ''].filter(Boolean).join(' ');
+  dunLogOnce('dungeon_hero_back', clue, 10000);   // a gameplay record: game words only
+  logError(new Error('hero outside the dungeon during a run (' + clue + ')'), 'dungeons');
+  heroLedge = null; raftOn = false; raftRide = null;
+  dunToRoomStart(dunP.rooms[Math.max(0, dunRoomNow)] || dunP.rooms[0]);
+  dunLight.position.set(px, py + 2.2, pz); placeCamera(0, true); dunKitT = 0; dunKitTick(0, true); dunHudKey = '';
+}
 function dunToRoomStart(rm) { px = DUN_X0 + 6.5; pz = DUN_Z0 + rm.z0 + 0.5; py = dunWY(0.01); vx = vz = vy = 0; }
 function dunUndo(rm) { if (!rm || rm.solved || !rm.hist.length) return; const b = rm.st; rm.st = rm.hist.pop(); if (dunPushy(rm.kind)) dunStatueCells(rm, b, rm.st); dunDrawRoom(rm); sfx('tap'); }
 function dunReset(rm) { if (!rm || rm.solved) return; const b = rm.st; rm.st = JSON.parse(JSON.stringify(rm.p.st)); rm.hist = []; if (dunPushy(rm.kind)) { dunStatueCells(rm, b, rm.st); dunToRoomStart(rm); } if (rm.kind === 'tiles' || rm.kind === 'lava' || pzKind(rm.kind).back) dunToRoomStart(rm); dunDrawRoom(rm); sfx('tap'); }
@@ -29154,10 +29170,21 @@ function dunRoomAt() { if (!dunP) return null; const lz = pz - DUN_Z0, lx = px -
 // ---- Every frame below ----
 let dunPushT = 0, dunPushD = '', dunHudT = 0, dunLavaT = 0;
 function dunFrame(dt) {
+  // 0.6.284: each step of the frame is checked, so the record says which part of the game moved the hero out ('between'
+  // frames: a timer or an answer from the server)
+  const out = () => DG && dunP && dunHeroOut();
+  if (out()) dunHeroBack('between');
   if (!paused) update(dt);
+  if (out()) dunHeroBack('update');
   updateOthers(dt);
+  if (out()) dunHeroBack('others');
   if (!paused && DG) dunTick(dt);
   else if (DG && dunP) { dunLight.position.set(px, py + 2.2, pz); dunKitTick(dt); }   // 0.6.244: a card open below never leaves the hero in the dark
+  if (out()) dunHeroBack('below');
+  // 0.6.284: below, the game never stays still with nothing open (no card, no loading moment) for more than 3 seconds
+  const still = DG && dunP && paused && !document.hidden && !document.getElementById('dunLoad') && !(!!teachPanel || bookOpen || reportOpen || !!dmd || bagOpen || settingsOpen || quitOpen || powersOpen || !!skillPanel || !!quizPanel || !!tipPanel || !!tradePanel);
+  dunStillT = still ? dunStillT + dt : 0;
+  if (dunStillT > 3) { dunStillT = 0; paused = false; dunLogOnce('dungeon_hero_back', 'still', 10000); logError(new Error('the game stood still below with nothing open'), 'dungeons'); }
   if (DG && dunScene) renderer.render(dunScene, camera); else renderer.render(scene, camera);
 }
 function dunTick(dt) {
@@ -32988,7 +33015,7 @@ window.gameTest = {
     hero: () => JSON.parse(JSON.stringify(dunSave())), load: a => dunLoad(a), stones: () => dunStones().map(s => ({ ...s })), daily: () => JSON.parse(JSON.stringify(dunDailyNow())),
     quests: () => { toggleLog(true); setLogTab('quests'); return document.getElementById('questList').innerHTML; }, click: sel => { const b = document.querySelector(sel); if (b) b.click(); return !!b; },
     start: (id, setting = 'bold', q = null, from = 0) => { const s = dunNearestStone(id) || { x: px, y: py, z: pz }; dunStart(id, q, from, setting, s); },
-    inside: () => dunInside(),
+    inside: () => dunInside(), pause: v => { paused = !!v; },
     frames: dts => { for (const dt of dts) { update(dt); if (DG) dunTick(dt); } },   /* a frame below without drawing (0.6.186) */ loading: () => !!document.getElementById('dunLoad'),
     run: () => DG && JSON.parse(JSON.stringify({ id: DG.id, floor: DG.floor, hearts: DG.hearts, max: DG.max, setting: DG.setting, from: DG.from, last: DG.last, bag: DG.bag, cleared: DG.cleared, xp: DG.xp, subjects: DG.subjects, label: DG.label })),
     plan: () => dunP && { floor: dunP.floor, rooms: dunP.rooms.map(r => ({ type: r.type, kind: r.kind, solved: r.solved, z0: r.z0, z1: r.z1, door: r.door, ox: r.ox, oz: r.oz })), props: dunP.props.map(p => p.t), look: dunP.look, secret: !!dunP.secret, mons: DG.mons.map(m => ({ rattler: m.rattler, hp: m.hp, gone: !!m.gone, lx: m.x - DUN_X0 - 0.5, lz: m.z - DUN_Z0 - 0.5 })) },

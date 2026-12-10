@@ -7905,6 +7905,32 @@ test('0.6.244: on arrival below, the hero\'s room is drawn and lit at once, with
     }
     assert.deepEqual(errors, []);
   }, { saves: [JSON.stringify({ ...JSON.parse(savedGame()), world: { v: 2, seed: 242368, edits: [] } })] }));
+// 0.6.284 (Nick's black dungeon of 10 Dec 2026): during a run the hero was found standing up in the world, so the dungeon
+// was drawn around nothing. The hero is brought back to their room below at once, also while a card is open.
+test('0.6.284: a hero found up in the world during a dungeon run is brought back to their room below, drawn and lit', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => { const D = window.gameTest.dun; const h = D.hero(); h.xp = 2100; D.load(h); D.parent({ dungeon_max: 'daring' }); D.start('runeround', 'bold', null, 1); });
+    await page.waitForFunction(() => window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 60000 });
+    const out = [];
+    for (const card of [false, true]) {
+      await page.evaluate(card => { if (card) window.gameTest.dun.pause(true); window.gameTest.setPos(200007.5, 41.99, 200066.5); }, card);
+      await page.waitForFunction(() => window.gameProbe().px > 200100, null, { timeout: 20000 }).catch(() => {});
+      const k = await page.evaluate(() => { const p = window.gameProbe(), k = window.gameTest.dun.kit(); window.gameTest.dun.pause(false); return { px: p.px, inside: window.gameTest.dun.inside(), here: k.here, shown: k.shown, litNear: k.litNear, lamp: k.lamp }; });
+      out.push({ card, ...k });
+    }
+    // nothing open below, yet the game stands still: it goes on again within a few seconds
+    await page.evaluate(() => window.gameTest.dun.pause(true));
+    await page.waitForFunction(() => { const a = window.gameProbe().px; window.gameTest.setPos(a, window.gameProbe().py, window.gameProbe().pz); return window.gameTest.dun.events().some(e => e === 'dungeon_hero_back still'); }, null, { timeout: 30000 });
+    const ev = await page.evaluate(() => window.gameTest.dun.events().filter(e => /^dungeon_hero_back/.test(e)));
+    assert.ok(ev.length >= 1 && ev.every(e => /^dungeon_hero_back ((between|update|others|below)( [a-z]+)*|still)$/.test(e)), 'the record says which part moved the hero, in game words: ' + JSON.stringify(ev));
+    for (const r of out) {
+      assert.ok(r.inside && r.px > 200100, 'the hero is back below: ' + JSON.stringify(r));
+      assert.ok(r.here >= 0 && r.shown[r.here], 'their room is drawn: ' + JSON.stringify(r));
+      assert.ok(r.litNear >= 1 && r.lamp < 0.01, 'and lit, with the lamp on the hero: ' + JSON.stringify(r));
+    }
+    assert.deepEqual(errors.filter(e => !/hero outside the dungeon|Failed to load resource/.test(e)), []);
+  }, { saves: [JSON.stringify({ ...JSON.parse(savedGame()), world: { v: 2, seed: 242368, edits: [] } })] }));
 // SPEC-096 Gentle weather: a shower from the seed and the clock; drops near the hero, a greyer sky, the rainbow after rain,
 // Mirelo's line once a day, the records; Calm motion means fewer drops; the desert stays dry; the land is unchanged
 test('SPEC-096 Gentle weather: rain falls in a shower, a rainbow follows, Calm motion thins it, the desert stays dry, nothing in the world changes', { skip, timeout: 300000 }, () =>

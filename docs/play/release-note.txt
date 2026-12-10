@@ -1,1 +1,1 @@
-Your Dyer colours now show on your hero: shirt, trousers, shoes and belt, on every outfit. Try it shows a colour or look on your own hero first.
+If your hero ever ends up outside a dungeon during a run, the game now brings them straight back to their room below, so the dungeon never goes dark.

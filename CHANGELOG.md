@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.284: never stuck in a dark dungeon (Nick's report of 10 Dec 2026)
+- **Bug**: on 0.6.272 the dungeon went black again (PC browser, a Dreneric world, The Runeround, Toe-deep, bold). Nick's console showed the run still on (floor 1 of 3) while the hero stood up in the world at the humstone (x 200007.5, z 200066.5), so the dungeon was drawn around nothing, and the hero did not move when walking.
+- **Fix**: every frame below checks, step by step, that the hero is inside the dungeon; a hero found outside is brought back to the start of their room, lit, with the camera on them. Below, the game also never stays still for more than 3 seconds with nothing open (no card, no loading moment). A teleport cast that ends below waits until the hero is back up, and the lift out of blocks never sends the hero to the world's start during a run (it uses the room start).
+- **Tracking** (Nick: "we better put tracking and tests for this"): new gameplay record `dungeon_hero_back` with game words only: the step of the frame that found it (`between`, `update`, `others`, `below`) and what was going on (`teleport`, `raft`, `ledge`, `sky`, `paused`, `world`, `stone`), or `still`. An error report goes with it.
+- Tests: browser test "0.6.284" (the hero put at Nick's spot comes back below, with and without the game standing still; the game stood still with nothing open goes on again; the record's words).
+
+### Built differently
+- The cause that moved the hero is not found yet: the hero was exactly at the spot a save keeps for a hero below (the humstone), which points at the save being read back during the run, but this was not reproduced. The new record will say which step it was the next time.
+
 ## 0.6.283: Bought looks show on the 3D hero (SPEC-139 version 1, approved 10 Dec 2026)
 - **Before it**: the text-only "Guide fix, Looks" hand-off of 10 Dec 2026 was not built yet, so it went in first as its own commit (six guide lines; no game change). This release replaces those lines with SPEC-139's guide text.
 - **Part A, colours on the 3D hero**: a colour put on Shirt, Trousers, Shoes or Belt in My looks now paints the outfit's own cloth on all five 3D outfits, keeping the texture's light and dark shading (the same way hair and skin are painted). Each outfit row in `HERO_OUTFITS` has a `cloth` map of palette cells; only the body, arm and leg meshes are painted, so hats, helmets, masks, capes, quivers and the face never change. Usual brings the outfit's own colour back. Friends see it from the colour names they already get in presence (`lk`): nothing new is sent.
