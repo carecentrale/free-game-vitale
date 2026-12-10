@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.261: Falling bridge stars by level (Nick's follow-up of 10 Dec 2026)
+- **What was wrong**: after 0.6.260, Nick reported that jumping across was fine, but the rows after row 2 had no star, so there was nothing to follow.
+- **Fix, by level (Nick's choice: "both depending on the level, as we have been doing")**: easier rooms (Gentle, or floors above 11, the same line the room already used for a shorter pattern) show a star on the safe block of every row to the gate; the sign reads "Step on the stars, all the way to the gate" / "Any other block drops you back". Harder rooms keep the memory puzzle: the stars show one turn of the pattern, and the sign now says plainly "The stars show the pattern" / "It repeats, row after row, all the way to the gate"; the tip spells the repeat out. The side-step from 0.6.260 stays. Guide updated.
+- **Built differently** (from SPEC-087's Falling bridge, kind 24): easier rooms show every row instead of one turn of the pattern; harder rooms' sign words are new.
+- **Tests**: `dungeons.test.mjs` checks bridges at four depths and three settings: one star per row on easier rooms, one turn on harder ones, and the signs.
+- **Checked**: syntax, the fast tests, the bridge browser test. **Not checked**: Nick has not played it yet.
+
 ## 0.6.260: Falling bridge could not be crossed on foot (Nick's bug report of 10 Dec 2026)
 - **What was wrong**: in a Falling bridge room (SPEC-087, kind 24) the glowing blocks show one turn of the pattern (2 rows near the top of the dungeon) and the rest of the bridge looks plain. Whenever the pattern moved to another column, walking there touched a block beside the path (straight ahead or to the side), which counted as a wrong block and dropped the hero back to the start. Only a diagonal jump got across, so on a phone the room could not be finished and the gate stayed shut. The browser test missed it because it put the hero straight onto each block instead of walking.
 - **Fix**: a row already crossed holds firm: the hero can step sideways along it to reach the next block of the pattern. Entering a new row on a wrong block still drops the hero back. The room's sign has a second line, "It starts again, all the way to the gate", so it is clear that the pattern goes on after the glowing rows. Guide updated.

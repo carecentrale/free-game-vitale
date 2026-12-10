@@ -1,1 +1,1 @@
-Falling bridge: you can now step sideways along a row you have already crossed, so you can walk to the next block of the pattern. The sign also says the pattern starts again all the way to the gate.
+Falling bridge: on easier floors every row now shows its star, all the way to the gate. On harder floors the stars show the pattern once, and the sign says it repeats to the gate.

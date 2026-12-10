@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.260 (3D)</title>
+<title>Adventurers of Drenerics v0.6.261 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5739,7 +5739,9 @@ const PUZZLE_KINDS = [
     make(r, c) {
       const per = c.setting === 'gentle' || c.depth < 11 ? 2 : 3, cols = ['L', 'M', 'R'];
       let unit; do { unit = Array.from({ length: per }, () => r.int(0, 2)); } while (new Set(unit).size < 2);
-      const show = per, L = show + (c.depth < 11 ? 3 : 4), safe = Array.from({ length: L }, (_, i) => unit[i % per]);
+      // by level (0.6.261, Nick, 10 Dec 2026): easier rooms (gentle, or above depth 11) show a star on every row to the gate;
+      // harder rooms show one turn of the pattern and the sign says plainly that it repeats
+      const easy = c.setting === 'gentle' || c.depth < 11, L = per + (c.depth < 11 ? 3 : 4), show = easy ? L : per, safe = Array.from({ length: L }, (_, i) => unit[i % per]);
       return { kind: 'bridge', per, show, L, safe, st: { row: 0 } };
     },
     len: p => p.L + 4,
@@ -5749,7 +5751,7 @@ const PUZZLE_KINDS = [
     act: (p, st, a) => a.z < st.row ? { row: st.row } : a.x !== p.safe[a.z] ? { row: st.row, pop: true } : { row: a.z <= st.row ? Math.max(st.row, a.z + 1) : st.row },
     done: (p, st) => st.row >= p.L, hint: (p, st) => ({ x: p.safe[st.row], z: st.row }), answer: p => p.per,
     back: true,   // a wrong block drops: back to the start of the room
-    tip: (p, h) => 'The glowing blocks show the pattern: ' + p.safe.slice(0, p.show).map(x => ['left', 'middle', 'right'][x]).join(', ') + '. Then it starts again.',
+    tip: (p, h) => p.show >= p.L ? 'Follow the stars: ' + p.safe.slice(0, p.per + 1).map(x => ['left', 'middle', 'right'][x]).join(', ') + ' and on to the gate.' : 'The stars show the pattern: ' + p.safe.slice(0, p.per).map(x => ['left', 'middle', 'right'][x]).join(', ') + '. Then it repeats: ' + p.safe.slice(0, p.per).map(x => ['left', 'middle', 'right'][x]).join(', ') + ', and so on to the gate.',
     walls: p => { const out = []; for (let z = 2; z < 2 + p.L; z++) for (const x of [1, 2, 3, 4, 8, 9, 10, 11]) out.push([x, z]); return out; },
     stepAt: (p, st, x, z) => x >= 5 && x <= 7 && z >= 2 && z < 2 + p.L ? { x: x - 5, z: z - 2 } : null,
     view(p, st) {
@@ -5758,7 +5760,7 @@ const PUZZLE_KINDS = [
         const shown = z < p.show && x === p.safe[z], crossed = z < st.row && x === p.safe[z];
         pieces.push({ k: 'b' + x + ',' + z, at: 'floor', x: 5 + x, z: 2 + z, w: 0.95, h: 0.95, text: shown ? '★' : '', bg: crossed ? '#d9b45a' : shown ? '#6dff6d' : '#8a7a66', fg: '#2b2238', a: { x, z } });
       }
-      return { pieces, sign: ['Follow the pattern of the glowing blocks', 'It starts again, all the way to the gate'] };
+      return { pieces, sign: p.show >= p.L ? ['Step on the stars, all the way to the gate', 'Any other block drops you back'] : ['The stars show the pattern', 'It repeats, row after row, all the way to the gate'] };
     } },
   // ---- Team rooms (SPEC-088, 0.6.165): every hero's own device works out the room from where the heroes stand ----
   { id: 'switches', no: 38, name: 'Two switches far apart', subject: 'Team', play: 'team', w: 10, est: 60, goal: 'Stand on both switches at once',
@@ -8623,6 +8625,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.261', title: 'Falling bridge stars', items: [
+    'Falling bridge: on easier floors every row now shows its star, all the way to the gate. On harder floors the stars show the pattern once, and the sign says it repeats to the gate.',
+  ] },
   { v: '0.6.260', title: 'Falling bridge fix', items: [
     'Falling bridge: you can now step sideways along a row you have already crossed, so you can walk to the next block of the pattern. The sign also says the pattern starts again all the way to the gate.',
   ] },
@@ -20961,7 +20966,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.260';
+const VERSION = '0.6.261';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

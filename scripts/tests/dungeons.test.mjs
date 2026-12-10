@@ -484,8 +484,19 @@ test('0.6.260 (Nick, 10 Dec 2026): every Falling bridge can be walked on foot, o
     assert.ok(K.act(p, { row: 1 }, { x: [0, 1, 2].find(v => v !== p.safe[1]), z: 1 }).pop, 'a wrong block in a new row still drops');
   }
   assert.ok(jumps > 0, 'patterns change column');
-  const v = K.view(A.pzRoom('bridge', 'w0', ctxFor(0), []), { row: 0 });
-  assert.equal(v.sign.length, 2); assert.match(v.sign[1], /starts again/, 'the sign says the pattern goes on past the glowing blocks');
+  // 0.6.261 (Nick, 10 Dec 2026), by level: easier rooms show a star on every row to the gate; harder rooms show one turn and say it repeats
+  const seen = { easy: 0, hard: 0 };
+  for (const depth of [3, 8, 15, 30]) for (const setting of ['gentle', 'bold', 'daring']) for (let i = 0; i < 20; i++) {
+    const p = A.pzRoom('bridge', 'v' + depth + setting + i, { ...ctxFor(i), depth, setting }, []), v = K.view(p, { row: 0 }), easy = setting === 'gentle' || depth < 11;
+    assert.equal(p.show, easy ? p.L : p.per, `depth ${depth} ${setting}`);
+    for (let z = 0; z < p.L; z++) {
+      const stars = v.pieces.filter(pc => pc.z === 2 + z && pc.text === '★');
+      assert.equal(stars.length, z < p.show ? 1 : 0, `row ${z}`); if (stars.length) assert.equal(stars[0].x, 5 + p.safe[z], 'on the safe block');
+    }
+    if (easy) assert.match(v.sign[0], /stars, all the way to the gate/); else { assert.match(v.sign[1], /repeats, row after row, all the way to the gate/); assert.match(K.tip(p), /Then it repeats/); }
+    seen[easy ? 'easy' : 'hard']++;
+  }
+  assert.ok(seen.easy && seen.hard);
 });
 test('SPEC-087 last kinds (0.6.191): the three new team rooms need everyone, from where the heroes stand only', () => {
   const G = A.pzKind('gate'), g = A.pzRoom('gate', 'g', { depth: 5, math: 5, words: 5, setting: 'bold', mods: {}, heroes: 2 }, []);
