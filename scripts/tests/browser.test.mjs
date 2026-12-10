@@ -7221,6 +7221,8 @@ test('0.6.198: stepping up to a catapult never puts the hero inside the ground; 
     await playing(page);
     await page.waitForFunction(() => { const n = window.gameTest.cat.near(); return n.length && n[0].cats.every(k => k.body); }, null, { timeout: 90000 });
     // 0.6.227 (Nick's picture of 9 Dec 2026): every catapult stands on the highest ground under its frame, never half in the ground
+    // 0.6.234 (Nick's report of 10 Dec 2026): a castle with no range before this one in the list no longer stops its range being drawn
+    assert.equal(await page.evaluate(() => window.gameTest.cat.nextAfterNoRange()), await page.evaluate(() => window.gameTest.cat.near()[0].id), 'the range after a castle with none is drawn');
     const pads = await page.evaluate(() => window.gameTest.cat.pad());
     assert.ok(pads.length, 'catapults near');
     for (const p of pads) { assert.equal(p.y, p.top, 'on the highest ground: ' + JSON.stringify(pads)); assert.ok(p.top - p.low <= 3); }

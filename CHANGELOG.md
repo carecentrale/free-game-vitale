@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.234: Every catapult range appears (Nick's report of 10 Dec 2026: "i went to the catapult of a share world and there was nothing their")
+- **Bug**: ranges are drawn one at a time; the loop stopped at the first castle not drawn yet, even a castle with no range (no free spot by its walls). It tried that castle again every half second, so every castle after it in the list never got its range, while the arrow (which reads the range's place directly) still led there: "Catapult range 9 m away" over an empty field. Shared worlds have more castles near the hero, so it showed there first.
+- **Fix**: `catNextRange` passes over castles with no range (block `// ---- The next range to draw (0.6.234, ...) ----`). Ranges' places are unchanged.
+- **Tests**: browser test "0.6.198" checks a castle with no range ahead in the list no longer stops the next one. **Checked**: syntax, fast tests, that browser test in the cloud. **Not checked**: Nick's shared world itself; Nick has not played it yet.
+
 ## 0.6.233: Join no longer re-joins the world you are in (Nick's report of 10 Dec 2026)
 - **Bug** (Nick: "Once i joined world 1 i kept pressing join and it just joined over and over again same world"): the card of the world you were visiting kept a live Join button, and each tap made the whole trip again (join, leave, rejoin). Since 0.6.223 the "busy" mark of Join from the list was also lost inside a comment, so quick taps each started a trip of their own, and the extra calls could make the gates busy for the next world.
 - **Fix**: the world you are in shows *You are here* (greyed, no Join), found by the number joined from the list or by the world's name from the server (joined by code or a friend). A tap on it, or a join that answers with the world you are already in, makes no trip. The busy mark is back, so one trip at a time.

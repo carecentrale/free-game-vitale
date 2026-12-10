@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.233 (3D)</title>
+<title>Adventurers of Drenerics v0.6.234 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7629,6 +7629,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.234', title: 'Every catapult range shows up', items: [
+    'Some castles have no catapult range. Before, one of those could stop the ranges of the castles after it from appearing, so the arrow led to an empty field. Now every range appears.',
+  ] },
   { v: '0.6.233', title: 'You are here', items: [
     'In the Worlds tab, the world you are in now says You are here instead of Join, so tapping it again no longer takes you on the same trip over and over.',
   ] },
@@ -17917,6 +17920,19 @@ function catBootsTick(dt) {
   }
 }
 const catBootsMeta = () => catBootsOn() ? 1 : undefined;
+// ---- The next range to draw (0.6.234, Nick's report of 10 Dec 2026: "i went to the catapult of a share world and there was nothing their") ----
+// Before, the loop stopped at the first castle not drawn yet, even one with no range (a tower house is skipped, but a castle
+// with no free spot is not): every half second it tried that castle again, and every castle after it in the list never got its
+// range, while the arrow still led there. Now a castle with no range is passed over (catRange keeps its answer, so it is cheap).
+function catNextRange(list) {
+  for (const c of list) {
+    if (c.kind === 'tower' || catNear.has(castleId(c))) continue;
+    const R = catRange(c);
+    if (R) return R;
+  }
+  return null;
+}
+// ---- end of the next range to draw ----
 // ---- Every frame ----
 function updateCatapults(dt) {
   if (!CAT.on) { if (catAt) catStepAway(); for (const L of catNear.values()) dropGroup(L.group); catNear.clear(); return; }
@@ -17927,13 +17943,8 @@ function updateCatapults(dt) {
       const d = Math.hypot(L.R.x - px, L.R.z - pz);
       if (d > LIFE_FAR + 60 && !(catAt && catAt.L === L)) { for (const k of L.cats) if (k.body && catModel) k.root.remove(k.body); dropGroup(L.group); catNear.delete(id); }
     }
-    const near = castlesIn(Math.floor(px - LIFE_NEAR), Math.floor(pz - LIFE_NEAR), Math.ceil(px + LIFE_NEAR), Math.ceil(pz + LIFE_NEAR));
-    for (const c of near) {
-      if (c.kind === 'tower' || catNear.has(castleId(c))) continue;
-      const R = catRange(c);
-      if (R) { catLoadModel(); catNear.set(R.id, catMakeRange(R)); }
-      break;   // one range at a time, so the game does not stop
-    }
+    const R = catNextRange(castlesIn(Math.floor(px - LIFE_NEAR), Math.floor(pz - LIFE_NEAR), Math.ceil(px + LIFE_NEAR), Math.ceil(pz + LIFE_NEAR)));
+    if (R) { catLoadModel(); catNear.set(R.id, catMakeRange(R)); }   // one range at a time, so the game does not stop
   }
   for (const L of catNear.values()) {
     catResTick(L, dt);
@@ -18180,7 +18191,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.233';
+const VERSION = '0.6.234';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27972,6 +27983,7 @@ window.gameTest = {
     near: () => [...catNear.values()].map(L => ({ id: L.R.id, cats: L.cats.map(k => ({ x: k.x, y: k.y, z: k.z, body: !!k.body })), ring: L.R.ring, hut: L.hut.spot ? { x: L.hut.spot.x, z: L.hut.spot.z, k: L.hut.k, dmg: L.hut.dmg, down: L.hut.down !== null } : null, flights: L.flights.length, people: L.people.length })),
     range: () => { let best = null; for (const c of castlesIn(Math.floor(px - 300), Math.floor(pz - 300), Math.ceil(px + 300), Math.ceil(pz + 300))) { if (c.kind === 'tower') continue; const R = catRange(c), d = R ? Math.hypot(R.x - px, R.z - pz) : 1e9; if (R && (!best || d < best.d)) best = { d, R }; } return best ? { id: best.R.id, x: best.R.x, z: best.R.z, cats: best.R.cats, yaw: best.R.yaw, ring: best.R.ring } : null; },
     goTo: id => { const L = [...catNear.values()].find(x => !id || x.R.id === id); if (!L) return false; const k = L.cats[0]; px = k.x - L.R.dx * 2.4; pz = k.z - L.R.dz * 2.4; py = (landTopNow(px, pz) || k.y) + 0.01; vx = vy = vz = 0; return true; },
+    nextAfterNoRange: () => { const L = [...catNear.values()][0]; if (!L) return null; const c = L.R.c, fake = { ...c, sx: c.sx + 7777, sz: c.sz + 7777 }; catRangeCache.set(castleId(fake), null); const was = catNear.get(L.R.id); catNear.delete(L.R.id); const R = catNextRange([fake, c]); catNear.set(L.R.id, was); catRangeCache.delete(castleId(fake)); return R ? R.id : null; },
     step: (i = 0) => { const L = [...catNear.values()][0]; if (!L) return false; catStepUp(L, i); return true; },
     where: () => [px, py, pz], hitsNow: () => hits(px, py, pz), top: (x, z) => landTopNow(x, z), pad: () => [...catNear.values()].flatMap(L => L.cats.map(k => ({ y: k.y, ...catPadAt(k), decks: L.group.children.length }))),
     away: () => catStepAway(), at: () => catAt ? { id: catAt.L.R.id, i: catAt.i, turn: catAt.turn } : null,

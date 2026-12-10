@@ -1,1 +1,1 @@
-In the Worlds tab, the world you are in now says You are here instead of Join, so tapping it again no longer takes you on the same trip over and over.
+Some castles have no catapult range. Before, one of those could stop the ranges of the castles after it from appearing, so the arrow led to an empty field. Now every range appears.
