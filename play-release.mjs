@@ -2,8 +2,13 @@
 // and the sign-in of upload-play.mjs. The game folder gives the version, the release note and the settings.
 //
 //   node play-release.mjs testing releases\drenerics-0.6.219-code58.aab   upload, then internal AND closed testing (alpha)
-//   node play-release.mjs production 0.6.219 0.6.219                      production at the first step (20%): the version
-//                                                                          is typed twice, the second time as the check
+//   node play-release.mjs opentest 0.6.260 0.6.260                        open testing (beta, SPEC-134): the version's build from
+//                                                                          closed testing, every country, no tester cap; the
+//                                                                          version is typed twice; the app file is checked first
+//   node play-release.mjs production 0.6.260 0.6.260                      production: only a version that has been on open
+//                                                                          testing for openDays (7); the very first production
+//                                                                          release goes to everyone (Google allows no staged
+//                                                                          first release), later ones start at 20%
 //   node play-release.mjs pause | resume                                  halt or continue the production rollout
 //   node play-release.mjs complete [early]                                production to everyone (refused before the wait,
 //                                                                          2 days, unless "early" is given)
@@ -20,6 +25,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { makeJwt, hint } from './upload-play.mjs';
 
@@ -77,6 +83,7 @@ export function checkSettings(s) {
   const bad = [];
   if (!(s.firstFraction > 0 && s.firstFraction < 1)) bad.push('firstFraction must be between 0 and 1 (0.2 is 20%)');
   if (!(s.waitDays >= 0)) bad.push('waitDays must be 0 or more');
+  if ('openDays' in s && !(s.openDays >= 0)) bad.push('openDays (days on open testing before production) must be 0 or more');
   if (!Array.isArray(s.testingTracks) || !s.testingTracks.length || s.testingTracks.some(t => !['internal', 'alpha', 'beta'].includes(t))) bad.push('testingTracks lists only internal, alpha or beta');
   if (!/^[a-z]{2}-[A-Z]{2}$/.test(s.language || '')) bad.push('language is like en-US');
   return bad;
@@ -143,6 +150,83 @@ export function startedAt(logText, version) {
   return when ? new Date(when) : null;
 }
 
+// When a version went on open testing (SPEC-134), from the log lines: its first OK line on the open testing track
+export function openedAt(logText, version) {
+  let when = null;
+  for (const line of String(logText || '').split(/\r?\n/)) {
+    const c = line.split('|').map(x => x.trim());
+    if (c.length >= 7 && c[3] === version && c[4] === OPEN_TRACK_NAME && /^OK/.test(c[6])) {
+      const d = new Date(c[1].replace(' ', 'T').replace(/Z?$/, 'Z'));
+      if (!isNaN(d) && (!when || d < when)) when = d;
+    }
+  }
+  return when;
+}
+export const OPEN_TRACK_NAME = 'open testing';
+export const OPEN_DAYS_DEFAULT = 7;   // SPEC-134: at least 7 days on open testing before production
+export const day = d => d.toISOString().slice(0, 10);
+
+// ---- The app file check (SPEC-134 and SPEC-114 rule: a children's app under the Families policy) ----
+// Reads the .aab (a zip) and refuses permissions and code a child-directed app must not have. Manifest permission names
+// and DEX class names are plain text inside the file, so a text search finds them.
+export const BANNED_PERMISSIONS = [
+  [/com\.google\.android\.gms\.permission\.AD_ID/, 'the advertising ID permission (AD_ID)'],
+  [/android\.permission\.ACCESS_(FINE|COARSE|BACKGROUND)_LOCATION/, 'a location permission'],
+  [/android\.permission\.BLUETOOTH/, 'a Bluetooth permission'],
+];
+export const BANNED_CODE = [
+  ['Lcom/facebook/', "Facebook's SDK"],
+  ['Lcom/google/android/gms/ads/', "Google's ads or advertising ID library"],
+  ['Lcom/google/firebase/analytics/', 'Firebase Analytics'],
+];
+export function zipEntries(buf) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('the app file is not a zip (.aab)');
+  const out = [];
+  let n = buf.readUInt16LE(eocd + 10), p = buf.readUInt32LE(eocd + 16);
+  for (; n > 0; n--) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("the app file's list of contents is damaged");
+    const method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20);
+    const nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), at = buf.readUInt32LE(p + 42);
+    const name = buf.toString('utf8', p + 46, p + 46 + nl);
+    out.push({ name, read: () => {
+      const start = at + 30 + buf.readUInt16LE(at + 26) + buf.readUInt16LE(at + 28);
+      const raw = buf.subarray(start, start + csize);
+      return method === 8 ? zlib.inflateRawSync(raw) : raw;
+    } });
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+export function bundleCheck(buf) {
+  const entries = zipEntries(buf);
+  const manifests = entries.filter(e => /(^|\/)manifest\/AndroidManifest\.xml$/.test(e.name));
+  if (!manifests.length) throw new Error('the app file has no AndroidManifest.xml');
+  const problems = [], permissions = new Set();
+  for (const m of manifests) {
+    const t = m.read().toString('latin1');
+    for (const x of t.match(/[a-z][a-z0-9_.]*\.permission\.[A-Z][A-Z0-9_]*/g) || []) permissions.add(x);
+    for (const [re, what] of BANNED_PERMISSIONS) if (re.test(t) && !problems.includes(what)) problems.push(what);
+  }
+  const dex = entries.filter(e => /(^|\/)dex\/[^/]+\.dex$/.test(e.name));
+  for (const d of dex) {
+    const t = d.read().toString('latin1');
+    for (const [sign, what] of BANNED_CODE) if (t.includes(sign) && !problems.includes(what)) problems.push(what);
+  }
+  return { problems, permissions: [...permissions].sort(), dexFiles: dex.length };
+}
+
+// Open testing must reach every country production reaches (SPEC-134). Google's API can read a track's countries but not
+// set them: they are set once in Play Console (Open testing, Countries/regions). Google Play serves about 175 countries.
+export const ALL_COUNTRIES_MIN = 150;
+export function countriesProblem(open, prod) {
+  if (open?.syncWithProduction) return '';
+  const o = (open?.countries || []).length, p = (prod?.countries || []).length;
+  if (o >= Math.max(p, ALL_COUNTRIES_MIN)) return '';
+  return `Open testing is available in ${o} countries${p ? ` (production: ${p})` : ''}, not every country. In Play Console, Testing, Open testing, Countries/regions, add all countries and regions, then run it again.`;
+}
+
 export function logLine({ when = new Date(), by, version, track, share, result }) {
   return `| ${when.toISOString().slice(0, 16).replace('T', ' ')}Z | ${by || 'unknown'} | ${version || '-'} | ${track || '-'} | ${share || '-'} | ${String(result).replace(/\|/g, '/').replace(/\s+/g, ' ')} |`;
 }
@@ -198,21 +282,53 @@ export async function testing({ key, packageName, aab, version, note, settings, 
   });
 }
 
-// Production, first step: the version must already be on closed testing, and typed twice
-export async function production({ key, packageName, version, typed, note, settings, fetchFn = fetch }) {
-  if (!isVersion(version)) throw new Error('Give the version to release, for example: production 0.6.219 0.6.219');
-  if (typed !== version) throw new Error(`The version was not typed back the same (${version} and ${typed || 'nothing'}). Production was not touched.`);
+// Open testing (SPEC-134): the version's build from closed testing goes to the beta track, typed twice, after the app file
+// check. Nothing is uploaded again: the same build testers have. Saved only if open testing reaches every country.
+export async function opentest({ key, packageName, version, typed, note, aab, settings, fetchFn = fetch }) {
+  if (!isVersion(version)) throw new Error('Give the version for open testing, for example: opentest 0.6.260 0.6.260');
+  if (typed !== version) throw new Error(`The version was not typed back the same (${version} and ${typed || 'nothing'}). Open testing was not touched.`);
   const bad = checkNote(note); if (bad) throw new Error(bad);
+  if (!aab) throw new Error(`The app file of ${version} was not found in releases\\ on the build laptop, so it cannot be checked. Open testing was not touched.`);
+  const check = bundleCheck(aab);
+  if (check.problems.length) throw new Error(`The app file of ${version} has ${check.problems.join(', ')}: not allowed in a children's app (Families policy). Open testing was not touched.`);
   return inEdit({ key, packageName, fetchFn }, async ed => {
     const closed = await ed.get('Reading closed testing', 'tracks/alpha');
     const rel = releaseOf(closed, version);
-    if (!rel) throw new Error(`${version} is not on closed testing. Only a version testers already have can go to production.`);
+    if (!rel) throw new Error(`${version} is not on closed testing. Only a version testers already have can go to open testing.`);
+    await ed.put(`Putting ${version} on open testing`, 'tracks/beta',
+      { track: 'beta', releases: [{ name: version, versionCodes: rel.versionCodes, status: 'completed', releaseNotes: rel.releaseNotes || notes(settings.language, note.trim()) }] });
+    const open = await ed.get('Reading the countries of open testing', 'countryAvailability/beta');
+    const prod = await ed.get('Reading the countries of production', 'countryAvailability/production').catch(() => null);
+    const where = countriesProblem(open, prod);
+    if (where) throw new Error(where + ' Open testing was not touched.');
+    return { versionCode: rel.versionCodes.join(','), countries: open.syncWithProduction ? 'same as production' : (open.countries || []).length, permissions: check.permissions };
+  });
+}
+
+// Production: the version must be on open testing (SPEC-134) for openDays, and typed twice. The very first production
+// release goes to everyone (Google allows no staged first release); later ones start at firstFraction (20%).
+export async function production({ key, packageName, version, typed, note, settings, openedFor = () => null, now = new Date(), fetchFn = fetch }) {
+  if (!isVersion(version)) throw new Error('Give the version to release, for example: production 0.6.260 0.6.260');
+  if (typed !== version) throw new Error(`The version was not typed back the same (${version} and ${typed || 'nothing'}). Production was not touched.`);
+  const bad = checkNote(note); if (bad) throw new Error(bad);
+  const since = openedFor(version);
+  const days = since ? (now - since) / 86400000 : null;
+  if (days === null) throw new Error(`${version} has no open testing start in the log. A version goes to production only after ${settings.openDays} days on open testing (opentest ${version} ${version} first). Production was not touched.`);
+  if (days < settings.openDays) throw new Error(`${version} has been on open testing since ${day(since)} (${days.toFixed(1)} days); production needs ${settings.openDays} days, so from ${day(new Date(since.getTime() + settings.openDays * 86400000))}. Production was not touched.`);
+  return inEdit({ key, packageName, fetchFn }, async ed => {
+    const open = await ed.get('Reading open testing', 'tracks/beta');
+    const rel = releaseOf(open, version);
+    if (!rel) throw new Error(`${version} is not on open testing now. Only the version open testers have can go to production.`);
     const prod = await ed.get('Reading production', 'tracks/production');
-    const now = rolling(prod);
-    if (now && now.name !== version) throw new Error(`${now.name || 'Another version'} is still rolling out on production (${now.status}). Complete it first.`);
-    await ed.put(`Putting ${version} on production for ${Math.round(settings.firstFraction * 100)}%`, 'tracks/production',
-      { track: 'production', releases: [{ name: version, versionCodes: rel.versionCodes, status: 'inProgress', userFraction: settings.firstFraction, releaseNotes: rel.releaseNotes || notes(settings.language, note.trim()) }] });
-    return { versionCode: rel.versionCodes.join(','), share: Math.round(settings.firstFraction * 100) + '%' };
+    const busy = rolling(prod);
+    if (busy && busy.name !== version) throw new Error(`${busy.name || 'Another version'} is still rolling out on production (${busy.status}). Complete it first.`);
+    const first = !(prod?.releases || []).some(r => (r.versionCodes || []).length);
+    const release = { name: version, versionCodes: rel.versionCodes, releaseNotes: rel.releaseNotes || notes(settings.language, note.trim()) };
+    if (first) Object.assign(release, { status: 'completed' });
+    else Object.assign(release, { status: 'inProgress', userFraction: settings.firstFraction });
+    const share = first ? '100%' : Math.round(settings.firstFraction * 100) + '%';
+    await ed.put(`Putting ${version} on production for ${share}`, 'tracks/production', { track: 'production', releases: [release] });
+    return { versionCode: rel.versionCodes.join(','), share, first, openSince: day(since) };
   });
 }
 
@@ -264,7 +380,7 @@ export async function dataSafety({ key, packageName, csv, fetchFn = fetch }) {
 export async function status({ key, packageName, fetchFn = fetch }) {
   return inEdit({ key, packageName, fetchFn }, async ed => {
     const out = {};
-    for (const t of ['internal', 'alpha', 'production']) {
+    for (const t of ['internal', 'alpha', 'beta', 'production']) {
       const tr = await ed.get(`Reading ${t}`, `tracks/${t}`).catch(e => { if (e.status === 404) return null; throw e; });
       out[t] = (tr?.releases || []).map(r => `${r.name || '?'} (${(r.versionCodes || []).join(',')}) ${r.status}${r.userFraction ? ' ' + Math.round(r.userFraction * 100) + '%' : ''}`).join('; ') || 'nothing';
     }
@@ -295,11 +411,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   (async () => {
     let version = null, track = cmd;
     try {
-      if (!['testing', 'production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'status'].includes(cmd)) throw new Error('Use: testing <file.aab>, production <version> <version again>, pause, resume, complete [early], listing, datasafety or status.');
+      if (!['testing', 'opentest', 'production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'status'].includes(cmd)) throw new Error('Use: testing <file.aab>, opentest <version> <version again>, production <version> <version again>, pause, resume, complete [early], listing, datasafety or status.');
       if (!fs.existsSync(keyPath)) throw new Error(`The release key was not found at ${keyPath}. Set PLAY_RELEASE_KEY to its path (the path only, never the file's contents).`);
       let key; try { key = JSON.parse(fs.readFileSync(keyPath, 'utf8')); } catch (e) { throw new Error('The release key file is not valid JSON: ' + keyPath); }
       const settings = JSON.parse(read(SETTINGS_FILE));
       const badS = checkSettings(settings); if (badS.length) throw new Error(SETTINGS_FILE + ': ' + badS.join('; '));
+      if (!('openDays' in settings)) settings.openDays = OPEN_DAYS_DEFAULT;   // a game folder not yet updated keeps the 7 days
       const packageName = JSON.parse(read('capacitor.config.json')).appId;
       const base = { key, packageName, settings };
       if (cmd === 'testing') {
@@ -308,10 +425,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         const r = await testing({ ...base, aab: a1, version, note: read(NOTE_FILE) });
         console.log(`Done: build ${r.versionCode} is on the alpha track (closed testing) and the internal track.`);
         done(`${version} (build ${r.versionCode}) on ${r.tracks.join(' and ')}`, version, track, '100%');
+      } else if (cmd === 'opentest') {
+        version = a1; track = OPEN_TRACK_NAME;
+        const rel = path.join(here, 'releases');
+        const file = isVersion(a1) && fs.existsSync(rel) ? fs.readdirSync(rel).filter(f => f.startsWith(`drenerics-${a1}-code`) && f.endsWith('.aab')).sort().pop() : null;
+        const r = await opentest({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), aab: file ? fs.readFileSync(path.join(rel, file)) : null });
+        console.log(`Permissions in the app file: ${r.permissions.join(', ') || 'none'}`);
+        done(`${a1} (build ${r.versionCode}) on open testing, countries: ${r.countries}, no tester cap; app file checked (no AD_ID, location, Bluetooth, ads or Facebook code). Production from ${day(new Date(Date.now() + settings.openDays * 86400000))} at the earliest`, a1, track, '100%');
       } else if (cmd === 'production') {
         version = a1;
-        const r = await production({ ...base, version: a1, typed: a2, note: read(NOTE_FILE) });
-        done(`${a1} (build ${r.versionCode}) on production for ${r.share}`, a1, 'production', r.share);
+        const game = (() => { try { return read('docs/PLAY_RELEASES.md'); } catch (e) { return ''; } })();
+        const logText = (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '') + '\n' + game;
+        const r = await production({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), openedFor: v => openedAt(logText, v) });
+        done(`${a1} (build ${r.versionCode}) on production for ${r.share}${r.first ? ' (first production release: Google allows no staged start)' : ''}; on open testing since ${r.openSince}`, a1, 'production', r.share);
       } else if (['pause', 'resume', 'complete'].includes(cmd)) {
         track = 'production';
         const logText = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
@@ -332,7 +458,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         done('Data safety answers sent (Google reviews them)', versionNow(), track, '-');
       } else {
         const r = await status(base);
-        console.log(`PLAY DONE: internal: ${r.internal}. closed: ${r.alpha}. production: ${r.production}.`);
+        console.log(`PLAY DONE: internal: ${r.internal}. closed: ${r.alpha}. open: ${r.beta}. production: ${r.production}.`);
       }
     } catch (e) {
       stop(e.message + (e.hint ? ' What to do: ' + e.hint : ''), version, track);

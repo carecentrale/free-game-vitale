@@ -3,7 +3,10 @@
 #   remote-build.sh quick     ask for: full, quick, build, test, check or status (test: all tests only, no build or upload)
 #   remote-build.sh result    show the last status the build laptop posted
 # Google Play releases (SPEC-115, 9 Dec 2026; play-release.mjs on the laptop):
-#   remote-build.sh production 0.6.219 0.6.219   production at 20%, only on Nicola's word for that version in the chat.
+#   remote-build.sh opentest 0.6.260 0.6.260     open testing (SPEC-134, 10 Dec 2026): the version's build to every country,
+#                                                 no tester cap, only on Nicola's word ("open test X"); typed twice
+#   remote-build.sh production 0.6.260 0.6.260   production, only on Nicola's word for that version in the chat, and only
+#                                                 after 7 days on open testing (first release to everyone, later ones 20%).
 #                                                 The version is typed twice (asked again here when only one is given).
 #   remote-build.sh pause | resume                halt or continue the production rollout
 #   remote-build.sh complete [early]              production to 100% (refused before the 2-day wait unless "early")
@@ -20,8 +23,8 @@ if [ "$word" = "result" ]; then
   git show FETCH_HEAD:status.txt
   exit 0
 fi
-case "$word" in full|quick|build|test|check|status|production|pause|resume|complete|listing|datasafety|playstatus|quality) ;;
-  *) echo "Use: full, quick, build, test, check, status, production, pause, resume, complete, listing, datasafety, playstatus, quality or result" >&2; exit 2 ;; esac
+case "$word" in full|quick|build|test|check|status|opentest|production|pause|resume|complete|listing|datasafety|playstatus|quality) ;;
+  *) echo "Use: full, quick, build, test, check, status, opentest, production, pause, resume, complete, listing, datasafety, playstatus, quality or result" >&2; exit 2 ;; esac
 here=""
 case "$word" in full|quick|build)
   here=$(git rev-parse HEAD)
@@ -37,10 +40,10 @@ case "$word" in full|quick|build)
 esac
 args=""
 case "$word" in
-  production)
+  opentest|production)
     v="${2:-}"; again="${3:-}"
-    if [ -z "$again" ] && [ -t 0 ]; then read -r -p "Type the version again to put $v on production: " again; fi
-    if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "NOT ASKED: give the version, e.g. production 0.6.219 0.6.219" >&2; exit 3; fi
+    if [ -z "$again" ] && [ -t 0 ]; then read -r -p "Type the version again to put $v on $word: " again; fi
+    if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "NOT ASKED: give the version, e.g. $word 0.6.260 0.6.260" >&2; exit 3; fi
     if [ "$v" != "$again" ]; then echo "NOT ASKED: the version was not typed back the same ($v and ${again:-nothing})." >&2; exit 3; fi
     args="$v $again" ;;
   complete)

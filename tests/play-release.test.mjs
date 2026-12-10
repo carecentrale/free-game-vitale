@@ -6,14 +6,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { retry, testing, production, rollout, listing, dataSafety, status, checkNote, checkSettings, checkSafety, parseListing,
+import zlib from 'node:zlib';
+import { retry, testing, opentest, production, rollout, bundleCheck, countriesProblem, openedAt, listing, dataSafety, status, checkNote, checkSettings, checkSafety, parseListing,
   pictureKinds, startedAt, logLine, DEFAULT_KEY, PlayError } from '../play-release.mjs';
 retry.sleep = async () => {};
 retry.log = () => {};
 
 const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const key = { client_email: 'drenerics-release@example.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
-const settings = { firstFraction: 0.2, waitDays: 2, testingTracks: ['internal', 'alpha'], language: 'en-US' };
+const settings = { firstFraction: 0.2, waitDays: 2, openDays: 7, testingTracks: ['internal', 'alpha'], language: 'en-US' };
 const reply = (status, body) => ({ ok: status < 400, status, statusText: '', text: async () => (body === undefined ? '' : JSON.stringify(body)) });
 const aab = path.join(os.tmpdir(), 'play-release-test.aab');
 fs.writeFileSync(aab, 'not a real app file');
@@ -61,23 +62,105 @@ test('production needs the version typed back the same, before Google is even as
   assert.equal(g.calls.length, 0);
 });
 
-test('production puts the closed-testing build on 20% (inProgress), with its release note', async () => {
-  const closed = { releases: [{ name: '0.6.219', versionCodes: ['58'], status: 'completed', releaseNotes: [{ language: 'en-US', text: note }] }] };
-  const g = fakeGoogle([TOK, EDIT, reply(200, closed), reply(200, { releases: [{ name: '0.6.210', versionCodes: ['50'], status: 'completed' }] }), OK, OK]);
-  const r = await production({ ...base, version: '0.6.219', typed: '0.6.219', note, fetchFn: g.fetchFn });
-  assert.equal(r.share, '20%');
-  assert.match(g.calls[4].url, /tracks\/production$/);
-  assert.deepEqual(g.body(4), { track: 'production', releases: [{ name: '0.6.219', versionCodes: ['58'], status: 'inProgress', userFraction: 0.2, releaseNotes: closed.releases[0].releaseNotes }] });
-  assert.match(g.calls[5].url, /:commit$/);
+// A tiny .aab (zip) with a manifest and a DEX file holding the given text, stored or deflated like real bundles
+function fakeAab(manifest, dex, deflate = true) {
+  const files = [['base/manifest/AndroidManifest.xml', Buffer.from(manifest, 'latin1')], ['base/dex/classes.dex', Buffer.from(dex, 'latin1')]];
+  const locals = [], centrals = []; let off = 0;
+  for (const [name, data] of files) {
+    const body = deflate ? zlib.deflateRawSync(data) : data, n = Buffer.from(name);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(deflate ? 8 : 0, 8); lh.writeUInt32LE(body.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(n.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(deflate ? 8 : 0, 10); ch.writeUInt32LE(body.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(n.length, 28); ch.writeUInt32LE(off, 42);
+    locals.push(lh, n, body); centrals.push(ch, n); off += 30 + n.length + body.length;
+  }
+  const cd = Buffer.concat(centrals), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+const CLEAN = fakeAab('\x0aandroid.permission.INTERNET\x12com.android.vending.BILLING\x0aandroid.permission.USE_CREDENTIALS', 'Lcom/getcapacitor/Bridge;Lcom/android/billingclient/api/BillingClient;');
+const ALL = { syncWithProduction: false, countries: Array.from({ length: 170 }, (_, i) => ({ countryCode: 'C' + i })) };
+const closedRel = { releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed', releaseNotes: [{ language: 'en-US', text: note }] }] };
+
+test('SPEC-134: the app file check finds AD_ID, location, Bluetooth, Facebook and ads code, and lists the permissions', () => {
+  const ok = bundleCheck(CLEAN);
+  assert.deepEqual(ok.problems, []);
+  assert.deepEqual(ok.permissions, ['android.permission.INTERNET', 'android.permission.USE_CREDENTIALS', 'com.android.vending.BILLING'].filter(p => /permission/.test(p)));
+  assert.deepEqual(bundleCheck(fakeAab('com.google.android.gms.permission.AD_ID', '', false)).problems, ['the advertising ID permission (AD_ID)']);
+  assert.deepEqual(bundleCheck(fakeAab('android.permission.ACCESS_COARSE_LOCATION android.permission.BLUETOOTH_CONNECT', '')).problems, ['a location permission', 'a Bluetooth permission']);
+  assert.deepEqual(bundleCheck(fakeAab('', 'Lcom/facebook/login/LoginManager;')).problems, ["Facebook's SDK"]);
+  assert.deepEqual(bundleCheck(fakeAab('', 'Lcom/google/android/gms/ads/identifier/AdvertisingIdClient;')).problems, ["Google's ads or advertising ID library"]);
+  assert.throws(() => bundleCheck(Buffer.from('not a zip')), /not a zip/);
 });
 
-test('production refuses a version testers do not have, or while another version is rolling out; the edit is closed, not saved', async () => {
-  const g = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), OK]);
-  await assert.rejects(production({ ...base, version: '0.6.219', typed: '0.6.219', note, fetchFn: g.fetchFn }), /not on closed testing/);
-  assert.equal(g.calls[3].method, 'DELETE');
+test('SPEC-134: open testing means every country (or the same as production), set once in Play Console', () => {
+  assert.equal(countriesProblem(ALL, { countries: ALL.countries }), '');
+  assert.equal(countriesProblem({ syncWithProduction: true }, null), '');
+  assert.match(countriesProblem({ countries: [{ countryCode: 'CA' }] }, ALL), /available in 1 countries \(production: 170\)/);
+  assert.match(countriesProblem({ countries: [] }, null), /Countries\/regions, add all/);
+});
+
+test('SPEC-134: opentest moves the closed-testing build to the beta track, after the version typed twice and the app file check', async () => {
+  const g0 = fakeGoogle([]);
+  await assert.rejects(opentest({ ...base, version: '0.6.260', typed: '0.6.259', note, aab: CLEAN, fetchFn: g0.fetchFn }), /not typed back the same/);
+  await assert.rejects(opentest({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: null, fetchFn: g0.fetchFn }), /app file of 0\.6\.260 was not found/);
+  await assert.rejects(opentest({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: fakeAab('com.google.android.gms.permission.AD_ID', ''), fetchFn: g0.fetchFn }), /AD_ID.*Families policy/);
+  assert.equal(g0.calls.length, 0);
+  const g = fakeGoogle([TOK, EDIT, reply(200, closedRel), OK, reply(200, ALL), reply(200, ALL), OK]);
+  const r = await opentest({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g.fetchFn });
+  assert.equal(r.versionCode, '130');
+  assert.equal(r.countries, 170);
+  assert.match(g.calls[3].url, /\/edits\/e1\/tracks\/beta$/);
+  assert.deepEqual(g.body(3), { track: 'beta', releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed', releaseNotes: closedRel.releases[0].releaseNotes }] });
+  assert.match(g.calls[4].url, /countryAvailability\/beta$/);
+  assert.ok(!g.calls.some(c => /\/bundles/.test(c.url)), 'nothing is uploaded again');
+  assert.match(g.calls[6].url, /:commit$/);
+});
+
+test('SPEC-134: opentest is not saved when open testing does not reach every country, or the version is not on closed testing', async () => {
+  const g = fakeGoogle([TOK, EDIT, reply(200, closedRel), OK, reply(200, { countries: [{ countryCode: 'CA' }] }), reply(200, ALL), OK]);
+  await assert.rejects(opentest({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g.fetchFn }), /available in 1 countries.*not touched/);
+  assert.equal(g.calls.at(-1).method, 'DELETE');
   assert.ok(!g.calls.some(c => /:commit$/.test(c.url)));
-  const g2 = fakeGoogle([TOK, EDIT, reply(200, { releases: [{ name: '0.6.219', versionCodes: ['58'] }] }), reply(200, { releases: [{ name: '0.6.215', status: 'inProgress', userFraction: 0.2 }] }), OK]);
-  await assert.rejects(production({ ...base, version: '0.6.219', typed: '0.6.219', note, fetchFn: g2.fetchFn }), /0\.6\.215 is still rolling out/);
+  const g2 = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), OK]);
+  await assert.rejects(opentest({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g2.fetchFn }), /not on closed testing/);
+});
+
+test('SPEC-134: production refuses a version on open testing for less than 7 days, and says from when; accepts it after', async () => {
+  const since = new Date('2026-12-11T15:00:00Z');
+  const g0 = fakeGoogle([]);
+  await assert.rejects(production({ ...base, version: '0.6.260', typed: '0.6.260', note, openedFor: () => since, now: new Date('2026-12-17T15:00:00Z'), fetchFn: g0.fetchFn }),
+    /since 2026-12-11 \(6\.0 days\); production needs 7 days, so from 2026-12-18/);
+  await assert.rejects(production({ ...base, version: '0.6.260', typed: '0.6.260', note, fetchFn: g0.fetchFn }), /no open testing start/);
+  assert.equal(g0.calls.length, 0);
+  const open = { releases: [{ ...closedRel.releases[0] }] };
+  const g = fakeGoogle([TOK, EDIT, reply(200, open), reply(200, { releases: [] }), OK, OK]);
+  const r = await production({ ...base, version: '0.6.260', typed: '0.6.260', note, openedFor: () => since, now: new Date('2026-12-18T15:01:00Z'), fetchFn: g.fetchFn });
+  assert.match(g.calls[2].url, /tracks\/beta$/);
+  assert.equal(r.openSince, '2026-12-11');
+  assert.equal(r.first, true);
+  assert.equal(r.share, '100%');
+  assert.deepEqual(g.body(4), { track: 'production', releases: [{ name: '0.6.260', versionCodes: ['130'], releaseNotes: open.releases[0].releaseNotes, status: 'completed' }] });
+});
+
+test('production: later releases start at 20% (inProgress); refused when not on open testing now or another is rolling out', async () => {
+  const since = new Date('2026-12-01T00:00:00Z'), now = new Date('2026-12-20T00:00:00Z');
+  const open = { releases: [{ name: '0.6.270', versionCodes: ['140'], status: 'completed', releaseNotes: [{ language: 'en-US', text: note }] }] };
+  const g = fakeGoogle([TOK, EDIT, reply(200, open), reply(200, { releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed' }] }), OK, OK]);
+  const r = await production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: () => since, now, fetchFn: g.fetchFn });
+  assert.equal(r.share, '20%');
+  assert.deepEqual(g.body(4).releases[0], { name: '0.6.270', versionCodes: ['140'], releaseNotes: open.releases[0].releaseNotes, status: 'inProgress', userFraction: 0.2 });
+  const g1 = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), OK]);
+  await assert.rejects(production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: () => since, now, fetchFn: g1.fetchFn }), /not on open testing now/);
+  assert.equal(g1.calls[3].method, 'DELETE');
+  const g2 = fakeGoogle([TOK, EDIT, reply(200, open), reply(200, { releases: [{ name: '0.6.265', versionCodes: ['135'], status: 'inProgress', userFraction: 0.2 }] }), OK]);
+  await assert.rejects(production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: () => since, now, fetchFn: g2.fetchFn }), /0\.6\.265 is still rolling out/);
+});
+
+test('SPEC-134: the open testing start is the first OK open testing line of that version in the log', () => {
+  const L = (when, v, track, result) => logLine({ when: new Date(when), by: 'github', version: v, track, share: '100%', result });
+  const log = [L('2026-12-11T10:00:00Z', '0.6.260', 'open testing', 'STOPPED: countries'), L('2026-12-11T15:00:00Z', '0.6.260', 'open testing', 'OK'),
+    L('2026-12-12T15:00:00Z', '0.6.260', 'open testing', 'OK'), L('2026-12-11T09:00:00Z', '0.6.260', 'internal+alpha', 'OK')].join('\n');
+  assert.equal(openedAt(log, '0.6.260').toISOString(), '2026-12-11T15:00:00.000Z');
+  assert.equal(openedAt(log, '0.6.261'), null);
 });
 
 test('pause halts, resume continues, complete puts it on 100% only after the wait (or early)', async () => {
@@ -161,6 +244,9 @@ test('Data safety is sent only from Play Console\'s CSV export with answers', as
 test('settings are checked; the log line has date, who, version, track, share and result; the start of a rollout is found', () => {
   assert.deepEqual(checkSettings(settings), []);
   assert.equal(checkSettings({ ...settings, firstFraction: 1, testingTracks: ['production'] }).length, 2);
+  assert.match(checkSettings({ ...settings, openDays: -1 }).join(), /openDays/);
+  const { openDays, ...older } = settings;
+  assert.deepEqual(checkSettings(older), [], 'a game folder without openDays still works (the tool uses 7)');
   const line = logLine({ when: new Date('2026-12-10T12:00:00Z'), by: 'github', version: '0.6.219', track: 'production', share: '20%', result: 'OK' });
   assert.equal(line, '| 2026-12-10 12:00Z | github | 0.6.219 | production | 20% | OK |');
   const log = line + '\n' + logLine({ when: new Date('2026-12-11T12:00:00Z'), by: 'github', version: '0.6.219', track: 'production', share: '-', result: 'STOPPED: x' });
@@ -169,9 +255,10 @@ test('settings are checked; the log line has date, who, version, track, share an
 });
 
 test('status reads the tracks and saves nothing', async () => {
-  const g = fakeGoogle([TOK, EDIT, reply(200, { releases: [{ name: '0.6.219', versionCodes: ['58'], status: 'completed' }] }), reply(404, {}), reply(200, { releases: [] }), OK]);
+  const g = fakeGoogle([TOK, EDIT, reply(200, { releases: [{ name: '0.6.219', versionCodes: ['58'], status: 'completed' }] }), reply(404, {}), reply(200, { releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed' }] }), reply(200, { releases: [] }), OK]);
   const r = await status({ ...base, fetchFn: g.fetchFn });
   assert.equal(r.internal, '0.6.219 (58) completed');
   assert.equal(r.alpha, 'nothing');
+  assert.equal(r.beta, '0.6.260 (130) completed');
   assert.equal(g.calls.at(-1).method, 'DELETE');
 });

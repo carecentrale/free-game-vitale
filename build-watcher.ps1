@@ -100,7 +100,8 @@ $remoteStatus = Join-Path $dir 'remote-status.txt'  # what was last posted to th
 #   (the version typed twice), pause, resume, complete [early], listing, datasafety, playstatus. The words after the first
 #   (letters, digits and dots only) are passed on; the result is one line "PLAY DONE: ..." or "PLAY STOPPED: ...".
 # Play quality (10 Dec 2026): remote-build.sh quality runs play-quality.mjs now (memory from Android vitals, DEX size).
-$playWords = @('production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'playstatus', 'quality')
+# SPEC-134 (10 Dec 2026): remote-build.sh opentest 0.6.260 0.6.260 puts the version's build on open testing (beta).
+$playWords = @('opentest', 'production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'playstatus', 'quality')
 $remoteAllowed = @('full', 'quick', 'build', 'test', 'check', 'status') + $playWords
 $playArgsFile = Join-Path $dir 'play-args.txt'
 # The release key's place (the path only; the file is never read here). Its own variable wins when it is set.
