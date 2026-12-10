@@ -8,7 +8,6 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { audioRows, siteOnlyMusic } from '../audio-credits.mjs';
-import { trimAppMusic } from '../app-music.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -77,14 +76,24 @@ test('done when 2 (simulated): 25 minutes of play with both kinds on hear at lea
   }
 });
 
-test('the app leaves out the 13 pieces that download from the site (capacitor:sync:after)', () => {
+test('the app leaves out the 13 pieces that download from the site (capacitor:sync:after, inside the one node -e step)', () => {
+  // 0.6.275: the laptop builds in its own folder, which has www/ and package.json but not scripts/, so the step is self-contained
+  const hook = JSON.parse(read('package.json')).scripts['capacitor:sync:after'];
+  const code = hook.match(/^node -e "(.*)"$/s)[1];
+  assert.ok(!/scripts\//.test(hook), 'the step needs nothing from scripts/');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-music-'));
-  fs.mkdirSync(path.join(dir, 'audio', 'music'), { recursive: true });
-  for (const p of pieces) fs.writeFileSync(path.join(dir, 'audio', ...p.file.split('/')), 'x');
-  assert.equal(trimAppMusic(dir, rows).length, 13);
-  assert.deepEqual(fs.readdirSync(path.join(dir, 'audio', 'music')).sort(), ['carefree.mp3', 'morning-mood.mp3']);
+  const pub = path.join(dir, 'android/app/src/main/assets/public/audio/music');
+  fs.mkdirSync(pub, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'www/audio'), { recursive: true });
+  fs.copyFileSync(path.join(root, 'www/audio/credits.json'), path.join(dir, 'www/audio/credits.json'));
+  for (const p of pieces) fs.writeFileSync(path.join(dir, 'android/app/src/main/assets/public/audio', ...p.file.split('/')), 'x');
+  const at = p => path.join(dir, p), log = [];
+  const fakeFs = { ...fs, existsSync: p => fs.existsSync(at(p)), readFileSync: (p, e) => fs.readFileSync(at(p), e), rmSync: (p, o) => fs.rmSync(at(p), o), cpSync: () => {}, writeFileSync: () => {} };
+  new Function('require', 'process', 'console', code)(m => (m === 'fs' ? fakeFs : null), process, { log: l => log.push(l) });
+  assert.deepEqual(fs.readdirSync(pub).sort(), ['carefree.mp3', 'morning-mood.mp3']);
+  assert.ok(log.includes('Music in the app: 13 pieces left out (they download while music plays, SPEC-069)'), log.join(' | '));
   fs.rmSync(dir, { recursive: true });
-  assert.match(JSON.parse(read('package.json')).scripts['capacitor:sync:after'], / && node scripts\/app-music\.mjs$/);
+  assert.equal(siteOnlyMusic(rows).length, 13);
 });
 
 test('downloads: from our own site only, one piece ahead, kept on the device, never when Download more music is off', () => {
