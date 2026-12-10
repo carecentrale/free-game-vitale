@@ -14,8 +14,8 @@ or other games, no quotes from players, no emoji, no capitals for emphasis, no l
 by what the game does, never by a promised result.
 
 SPEC-125 (EPIC-15, 9 Dec 2026, 0.6.230): the full description's first line is now "A block-building adventure for kids,
-teens and their families." (no age numbers: Google Play stays 9 and over). Not yet in Play Console: it goes out with the
-SPEC-115 `listing` step, or the PM pastes it, only after Nick says yes to that exact step. Target audience and content
+teens and their families." (no age numbers: Google Play stays 9 and over). Sent to Google Play with the
+SPEC-115 `listing` step on 10 Dec 2026 (Nick's "yes go"), line in docs/PLAY_RELEASES.md. Target audience and content
 rating are unchanged.
 
 ## Title
