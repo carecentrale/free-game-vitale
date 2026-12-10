@@ -54,15 +54,15 @@
     },
     {
       "id": "open-test",
-      "section": "grownups",
+      "section": "playing",
       "title": "Can I try the game early on Google Play?",
       "path": "/help/open-test/",
       "changed": "10 December 2026",
       "hidden": true,
       "text": [
-        "Yes. For a short time before the full launch, anyone can join the open test from Google Play on an Android phone or tablet: search Adventurers of Drenerics and install it.",
+        "Yes. For a short time before the full launch, anyone can join Early access from Google Play on an Android phone or tablet: search Adventurers of Drenerics and install it. At launch, you move to the full game automatically.",
         "Test versions may change. You can send private feedback through Google Play, or use Get help in the game (Settings, Get help).",
-        "The test version follows the same rules as the full game: no ads, no chat, and purchases only for grown-ups, behind the PIN, a sign-in and your monthly budget."
+        "The early version follows the same rules as the full game: no ads, no chat, and purchases only for grown-ups, behind the PIN, a sign-in and your monthly budget."
       ]
     },
     {

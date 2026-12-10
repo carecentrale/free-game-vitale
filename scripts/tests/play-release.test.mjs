@@ -54,6 +54,7 @@ test('release settings: 20% first, 2 days before 100%, 7 days on open testing fi
   assert.equal(s.firstFraction, 0.2);
   assert.equal(s.waitDays, 2);
   assert.equal(s.openDays, 7, 'SPEC-134: at least 7 days on open testing before production');
+  assert.equal(s.earlyTrack, 'Early access', 'SPEC-135: the Early access track made in Play Console on 10 Dec 2026');
   assert.deepEqual(s.testingTracks, ['internal', 'alpha']);
   assert.equal(s.language, 'en-US');
 });
@@ -80,20 +81,22 @@ test('the release log has its table, and the guide answers "How do I get the new
   assert.match(rel, /PLAY_RELEASE_KEY/);
 });
 
-test('SPEC-134: the help answer "Can I try the game early on Google Play?" is ready, hidden until the open test is live', () => {
+test('SPEC-135: the help answer "Can I try the game early on Google Play?" (Playing) is ready, hidden until Early access is live', () => {
   const help = JSON.parse(read('www/data/help.json'));
   const a = help.articles.find(x => x.id === 'open-test');
   assert.ok(a, 'the open test answer is in www/data/help.json');
   assert.equal(a.title, 'Can I try the game early on Google Play?');
   const text = a.text.join(' ');
-  assert.match(text, /anyone can join the open test from Google Play/);
+  assert.equal(a.section, 'playing');
+  assert.match(text, /anyone can join Early access from Google Play/);
+  assert.match(text, /move to the full game automatically/);
   assert.match(text, /private feedback through Google Play/);
   assert.match(text, /Get help/);
   assert.match(a.changed, /\d+ [A-Z][a-z]+ 2026|\d+ [A-Z][a-z]+ 20\d\d/);
 });
 
-test('SPEC-114 version 3: the website badge and "Get the Android app" stay off during open testing (PLAY_PUBLIC)', () => {
+test('SPEC-114 version 4: the website badge and "Get the Android app" stay off during Early access (PLAY_PUBLIC)', () => {
   // Step 9: PLAY_PUBLIC turns on only after Google approves the production release and Nicola presses Publish.
-  // Change this test in that release (and hide the open test answer again).
+  // Change this test in that release (and hide the Early access answer again).
   assert.match(read('scripts/site-pages.mjs'), /export const PLAY_PUBLIC = false;/);
 });

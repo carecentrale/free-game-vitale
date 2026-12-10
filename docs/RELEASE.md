@@ -52,7 +52,17 @@ Google Play Developer Publishing API. It needs nothing installed beyond Node.js.
   `docs/play/release-note.txt` (the version's What has changed lines, written by `scripts/site-pages.mjs`; at most 500
   characters, no promotion: the tool refuses otherwise). If the release key does not work, the old key uploads to internal
   testing as before and the status says "Closed testing not reached".
-- **Open testing (SPEC-134, 10 Dec 2026), only on Nicola's word for that version** ("open test X" in the build chat):
+- **Early access (SPEC-135, 10 Dec 2026), before the first production release only, on Nicola's word for that version**
+  ("early access X"): Play Console allows open testing only in countries that already have a production release, so the
+  launch uses Google's Early access track instead. The track "Early access" was made once in Play Console on 10 Dec 2026
+  (Test and release, Early access): all countries plus the rest of the world, open invites with no limit, feedback to
+  support@send.dreneric.com. `remote-build.sh earlyaccess 0.6.260 0.6.260` (typed twice) does what open testing does
+  below, on the track named `earlyTrack` in `docs/play/release-settings.json`, if Google's Publishing API lists it
+  (`remote-build.sh playstatus` prints every track name Google returns). If it does not, the release is made by hand in
+  Play Console (Early access, Create a release, Add from library, the same build) and the builder writes an
+  `early access` line with OK in `docs/PLAY_RELEASES.md` on the day it goes live; the 7 days count from that line.
+  Early access players move to production by themselves at launch; their private reviews may become public then.
+- **Open testing (SPEC-134, 10 Dec 2026), for updates after launch, only on Nicola's word for that version** ("open test X" in the build chat):
   `remote-build.sh opentest 0.6.260 0.6.260` (typed twice). It takes the version's build from closed testing (nothing is
   uploaded again) and puts it on **open testing (beta)**: anyone with a Google account can join from Google Play and sends
   private feedback only. Before Google is asked, the tool opens the app file in `releases\` and refuses it if it holds the
@@ -62,8 +72,11 @@ Google Play Developer Publishing API. It needs nothing installed beyond Node.js.
   Console (Testing, Open testing, Countries/regions, all). There is no tester cap unless one is set in Play Console (leave
   it so). Managed publishing is on: the release waits for Nicola's Publish in Play Console after Google's review.
 - **Production, only on Nicola's word for that version in the build chat**: `remote-build.sh production 0.6.260 0.6.260`
-  (the version typed twice). The version must be on open testing now, and have been there for `openDays` (7) days, counted
-  from its first OK `open testing` line in the log; the tool prints the start date and stops before that. The **first**
+  (the version typed twice). The **first** production release takes a version that has been on Early access for `openDays`
+  (7) days, counted from its first OK `early access` line (the laptop's log or `docs/PLAY_RELEASES.md`), from the Early
+  access track (or closed testing, which has the same build, when Early access was released by hand); it ends Early access.
+  Later releases take a version on open testing now, there for `openDays` days, counted from its first OK `open testing`
+  line. The tool prints the start date and stops before that. The **first**
   production release goes to everyone (Google allows no staged first release); later ones go to 20% of players
   (`inProgress`). SPEC-114 step 8: Nicola says "release X" only when Android vitals (crash and ANR rates) are below
   Google's bad-behaviour thresholds and no tester reported a serious problem.
