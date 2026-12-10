@@ -1868,9 +1868,40 @@ const MARKET = [
   ['cat_pull_step', 'catapult', 0.1, 0.1, 1, true, 'Aiming: the pull moves this much a step (of 10)'],
   ['cat_drag_gain', 'catapult', 0.5, 0.1, 1, true, 'Aiming: a dragged slider moves this share of the finger or mouse (0.5: half as fast)'],
   ['cat_shift_steps', 'catapult', 5, 1, 20, false, 'Aiming: steps for Shift with an arrow key (computer)'],
+  // 0.6.243 (SPEC-106): the Castle staff card (owner only); only the chore's gems are an economy number (a marker on the chart)
+  ['staff_on', 'staff', 1, 0, 1, false, 'Castle staff on (1) or off (0): off brings back the two wandering villagers'],
+  ['staff_castle_guard', 'staff', 3, 0, 12, false, 'People in guard, in a castle'],
+  ['staff_castle_kitchen', 'staff', 2, 0, 12, false, 'People in kitchen, in a castle'],
+  ['staff_castle_stables', 'staff', 2, 0, 12, false, 'People in stables and crafts, in a castle'],
+  ['staff_castle_running', 'staff', 1, 0, 12, false, 'People in running the castle, in a castle'],
+  ['staff_castle_lords', 'staff', 2, 0, 12, false, "People in the lord's rooms, in a castle"],
+  ['staff_castle_hunting', 'staff', 2, 0, 12, false, 'People in hunting and music, in a castle'],
+  ['staff_great_guard', 'staff', 8, 0, 12, false, 'People in guard, in a great castle'],
+  ['staff_great_kitchen', 'staff', 6, 0, 12, false, 'People in kitchen, in a great castle'],
+  ['staff_great_stables', 'staff', 5, 0, 12, false, 'People in stables and crafts, in a great castle'],
+  ['staff_great_running', 'staff', 3, 0, 12, false, 'People in running the castle, in a great castle'],
+  ['staff_great_lords', 'staff', 5, 0, 12, false, "People in the lord's rooms, in a great castle"],
+  ['staff_great_hunting', 'staff', 3, 0, 12, false, 'People in hunting and music, in a great castle'],
+  ['staff_day_len', 'staff', 24, 4, 240, true, 'Length of a castle day (minutes, real time)'],
+  ['staff_part_1', 'staff', 2, 0.5, 60, true, 'Dawn: its share of the day (minutes in a 24-minute day)'],
+  ['staff_part_2', 'staff', 6, 0.5, 60, true, 'Morning work: its share of the day (minutes in a 24-minute day)'],
+  ['staff_part_3', 'staff', 4, 0.5, 60, true, 'Midday meal: its share of the day (minutes in a 24-minute day)'],
+  ['staff_part_4', 'staff', 6, 0.5, 60, true, 'Afternoon: its share of the day (minutes in a 24-minute day)'],
+  ['staff_part_5', 'staff', 3, 0.5, 60, true, 'Evening feast: its share of the day (minutes in a 24-minute day)'],
+  ['staff_part_6', 'staff', 3, 0.5, 60, true, 'Night watch: its share of the day (minutes in a 24-minute day)'],
+  ['staff_rig_near', 'staff', 24, 0, 64, false, 'Full 3D bodies for staff this near (blocks)'],
+  ['staff_rig_max', 'staff', 12, 0, 30, false, 'Most staff with full 3D bodies at once (the nearest)'],
+  ['staff_alarm_r', 'staff', 24, 4, 64, false, 'A monster this near the walls rings the alarm bell (blocks)'],
+  ['staff_chase_r', 'staff', 16, 2, 48, false, 'Guards chase monsters this near the walls (blocks)'],
+  ['staff_chores', 'staff', 1, 0, 3, false, 'Chores a day at each castle, for each hero'],
+  ['staff_chore_gems', 'staff', 5, 0, 100, false, 'Gems for a finished chore (economy number: shows on the economy chart)'],
+  ['staff_step_aside', 'staff', 1.2, 0.5, 4, true, 'Staff walking toward a hero step aside at this distance (blocks)'],
+  ['staff_need_hungry', 'staff', 1, 0, 3, true, 'How fast staff get hungry (1: normal)'],
+  ['staff_need_tired', 'staff', 1, 0, 3, true, 'How fast staff get tired (1: normal)'],
+  ['staff_need_bored', 'staff', 1, 0, 3, true, 'How fast staff get bored (1: normal)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['worlds', 'Shared worlds (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -1939,9 +1970,10 @@ async function loadMarketPrices() {
     `<tr><td>${esc(label(r.key))}</td><td>${r.old_value ?? '(start)'}</td><td>${r.new_value ?? '(start)'}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.auto ? 'Automatic' : 'Owner'}</td><td><button class="secondary" data-undo="${r.id}">Undo</button></td></tr>`).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
   $('marketLog').dataset.log = JSON.stringify(log.data || []);
   const days = (snap.data || []).slice().reverse();
-  $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
+  $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => CHART_MARK_KEYS.has(r.key) || !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
 }
-const CHART_NO_MARK = new Set(['jump', 'catapult']);   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103): parts that are not economy numbers get no marker
+const CHART_NO_MARK = new Set(['jump', 'catapult', 'staff']);   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103), 0.6.243 (SPEC-106): parts that are not economy numbers get no marker
+const CHART_MARK_KEYS = new Set(['staff_chore_gems']);   // 0.6.243 (SPEC-106): an economy number inside an owner-only part: it gets its marker
 // Earned and spent per day, with a marker for every change in the log, so the owner sees what each change did
 function snapChart(days, marks) {
   const W = 640, H = 180, P = 30, max = Math.max(1, ...days.map(d => Math.max(d.earned, d.spent)));

@@ -509,6 +509,19 @@
         "A device signed in to your grown-up account can also save your child's worlds.",
         "Lost or new device? Restore the game from its cloud save and the world is your child's again. Without a cloud save, contact support: once we have checked that the world is your child's, we can give it to your child's new game (by its user name) or delete it."
       ]
+    },
+    {
+      "id": "castle-folk",
+      "section": "grownups",
+      "title": "Who are the castle folk?",
+      "path": "/help/castle-folk/",
+      "changed": "10 December 2026",
+      "text": [
+        "Every castle has its own people (castle folk): guards, cooks, grooms, messengers, the lord and lady and hunters. Their names come from the game's own list and they are the same for everyone in a shared world. They are not other players, and your child cannot write to them.",
+        "They follow a castle day of about 24 minutes: work, a midday meal in the great hall, an evening feast and night. Tapping one shows their name and what they are doing; the game does not stop while the card is open.",
+        "Once a day in each castle someone asks for a hand with a small chore, like carrying hay or lighting lanterns. Each chore gives 5 gems (\"Castle chore\" in My gems), once a day for each castle. Gems from chores cannot be bought.",
+        "What is recorded? Only that a chore was done (its kind and the castle's size) and, at most every few minutes, that your child met someone of a department, like other gameplay records. Who your child helped is kept with the saved game on the device, not sent."
+      ]
     }
   ]
 }

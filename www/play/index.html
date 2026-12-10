@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.245 (3D)</title>
+<title>Adventurers of Drenerics v0.6.246 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3404,6 +3404,433 @@ function loadShared(text, code) {
     return true;
   } catch (e) { return false; }
 }
+// ---- Castle staff: the rules (0.6.246, SPEC-106) ----
+// Every castle has a household from the real departments of a medieval castle (guard, kitchen, stables and crafts, running
+// the castle, the lord's rooms, hunting and music). One staff engine: each job is a row of STAFF_JOBS (department, prop,
+// workplace, what it does in each part of the castle day, chores, line); SPEC-103's catapult crew, SPEC-107's restoration
+// staff, SPEC-108's townsfolk and SPEC-109's AI-written day plans add rows or plans, never new code paths. Who works where,
+// names, routines and where everyone is come from the seed, the castle number and the shared clock only, so every device in
+// a shared world sees the same person doing the same thing. Nothing here draws, sends or saves; no THREE, no chance.
+const STAFF_DEPTS = {
+  guard: { name: 'Guard', cols: [0x8a9099, 0xc9d1da] }, kitchen: { name: 'Kitchen', cols: [0xf4ecd8, 0xe8d18a] },
+  stables: { name: 'Stables and crafts', cols: [0x7a5230, 0xb8864b] }, running: { name: 'Running the castle', cols: [0x24365e, 0x3f5a8f] },
+  lords: { name: "The lord's rooms", cols: [0x9b1f2e, 0xe0b43a] }, hunting: { name: 'Hunting and music', cols: [0x3f7d3a, 0x8fbf5a] },
+};
+const STAFF_DEPT_IDS = ['guard', 'kitchen', 'stables', 'running', 'lords', 'hunting'];
+// The castle day: six parts, in order, on the shared clock. Lengths in minutes are the owner's (staff_part_1 to 6).
+const STAFF_PARTS = [
+  { id: 'dawn', name: 'Dawn', now: 'Dawn: everyone is waking up.' },
+  { id: 'morning', name: 'Morning work', now: 'Morning work all over the castle.' },
+  { id: 'meal', name: 'Midday meal', now: 'Midday meal in the great hall.' },
+  { id: 'afternoon', name: 'Afternoon', now: 'Afternoon work, and a little play.' },
+  { id: 'feast', name: 'Evening feast', now: 'Evening feast in the great hall.' },
+  { id: 'night', name: 'Night watch', now: 'Night watch: most of the castle is asleep.' },
+];
+// What a person can be doing: where (a kind of place), how they look (pose) and the words on their card. A loop walks
+// between two places every `every` seconds. `hide`: they are out of sight (asleep upstairs, out riding far).
+const STAFF_ACTS = {
+  sleep: { at: 'bed', pose: 'idle', hide: true, words: 'Asleep. Shh!' },
+  wake: { at: 'rest', pose: 'yawn', words: 'Waking up with a big stretch' },
+  eat: { at: 'seat', pose: 'sit', words: 'Eating in the great hall' },
+  feast: { at: 'seat', pose: 'sit', words: 'At the evening feast' },
+  serve: { at: 'kitchen', loop: 'seat', every: 20, pose: 'work', words: 'Carrying dishes to the tables' },
+  play: { at: 'music', pose: 'work', words: 'Playing a merry tune' },
+  play_hall: { at: 'dais', pose: 'work', words: 'Playing a tune in the great hall' },
+  watch_gate: { at: 'gate', pose: 'watch', words: 'Keeping watch at the gate' },
+  watch_wall: { at: 'wall', loop: 'wall2', every: 40, pose: 'watch', words: 'Walking the wall walk' },
+  watch_tower: { at: 'tower', pose: 'watch', words: 'Looking out from the tower top' },
+  march: { at: 'yard', pose: 'watch', words: 'Marching to the change of the watch' },
+  train: { at: 'yard', pose: 'hammer', words: 'Shield practice at the straw dummies' },
+  drill: { at: 'yard', pose: 'work', words: 'Watching the squires train' },
+  cook: { at: 'kitchen', pose: 'work', words: 'Stirring the big stew pot' },
+  spit: { at: 'kitchen', pose: 'hammer', words: 'Turning the roast on the spit' },
+  bake: { at: 'oven', pose: 'work', words: 'Baking the morning bread' },
+  light_oven: { at: 'oven', pose: 'work', words: 'Lighting the bread oven' },
+  knead: { at: 'oven', pose: 'hammer', words: 'Kneading dough' },
+  carry_bread: { at: 'oven', loop: 'pantry', every: 25, pose: 'work', words: 'Carrying bread to the pantry' },
+  pour: { at: 'pantry', pose: 'work', words: 'Filling jugs in the buttery' },
+  groom: { at: 'stable', pose: 'work', words: 'Brushing the horses' },
+  shoe: { at: 'stable', pose: 'hammer', words: 'Shoeing a horse' },
+  smith: { at: 'smithy', pose: 'hammer', words: 'Hammering hot iron' },
+  carpentry: { at: 'bench', pose: 'hammer', words: 'Fixing a cart wheel' },
+  mend: { at: 'wallfoot', pose: 'hammer', words: 'Fixing a stone in the wall' },
+  keys: { at: 'steward', pose: 'idle', words: 'Checking the keys' },
+  count: { at: 'store', pose: 'work', words: 'Counting sacks in the store' },
+  ride: { at: 'gate', loop: 'out', every: 60, pose: 'idle', words: 'Riding out with a message' },
+  greet: { at: 'dais', pose: 'idle', words: 'Welcoming travellers in the great hall' },
+  usher: { at: 'halldoor', pose: 'idle', words: 'Minding the great hall door' },
+  wash: { at: 'laundry', pose: 'work', words: 'Hanging out the washing' },
+  fires: { at: 'kitchen', loop: 'dais', every: 30, pose: 'work', words: 'Lighting the fires' },
+  lanterns: { at: 'lantern', loop: 'lantern2', every: 20, pose: 'work', words: 'Lighting the lanterns' },
+  hawk: { at: 'perch', pose: 'work', words: 'Flying the hawk' },
+  dogs: { at: 'kennel', loop: 'garden', every: 30, pose: 'idle', words: 'Walking the dogs' },
+  rest: { at: 'rest', pose: 'sit', words: 'Resting on a bench' },
+  stroll: { at: 'garden', pose: 'idle', words: 'Taking a walk in the garden' },
+  keep: { at: 'steward', pose: 'idle', words: 'Looking after the tower' },
+};
+// One row per job. acts: the activity for each of the six parts (dawn, morning, meal, afternoon, feast, night). can: the
+// other activities an AI-written plan may give this job (SPEC-109); anything else uses `acts`. watch: stays on watch at
+// meals. bubble: the picture in a chat bubble (never words). prop: drawn in code (SPEC-107's packs may replace them).
+const STAFF_JOBS = {
+  gatekeeper: { dept: 'guard', word: 'the gatekeeper', prop: 'spear', watch: true, acts: ['watch_gate', 'watch_gate', 'watch_gate', 'watch_gate', 'watch_gate', 'watch_gate'], can: ['rest'], line: 'Welcome! Mind the drawbridge, it creaks.' },
+  watchman: { dept: 'guard', word: 'a watchman', prop: 'spear', watch: true, acts: ['watch_wall', 'watch_wall', 'watch_wall', 'watch_wall', 'watch_wall', 'watch_wall'], can: [], line: 'All quiet on the wall. I can see three roads from up here!' },
+  archer: { dept: 'guard', word: 'an archer', prop: 'bow', watch: true, acts: ['watch_tower', 'watch_tower', 'watch_tower', 'watch_tower', 'watch_tower', 'watch_tower'], can: [], line: 'From up here I can see the whole valley.' },
+  squire: { dept: 'guard', word: 'a squire', prop: 'shield', acts: ['march', 'train', 'eat', 'train', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'One day I will be a knight. Watch my shield practice!' },
+  marshal: { dept: 'guard', word: 'the marshal', prop: 'banner', acts: ['march', 'drill', 'eat', 'drill', 'feast', 'sleep'], can: ['rest', 'keys'], line: 'Shields up, squires! Well done.' },
+  cook: { dept: 'kitchen', word: 'the cook', prop: 'chef', acts: ['wake', 'cook', 'serve', 'cook', 'serve', 'sleep'], can: ['rest', 'eat'], line: 'Stew for sixty! Who stole a carrot?' },
+  undercook: { dept: 'kitchen', word: 'the undercook', prop: 'apron', acts: ['wake', 'cook', 'serve', 'cook', 'serve', 'sleep'], can: ['rest', 'eat', 'carry_bread'], line: 'Chop, chop, chop. So many onions!' },
+  spitturner: { dept: 'kitchen', word: 'the spit-turner', prop: 'apron', acts: ['wake', 'spit', 'serve', 'spit', 'serve', 'sleep'], can: ['rest', 'eat'], line: 'Round and round. My arms are getting strong!' },
+  baker: { dept: 'kitchen', word: 'the baker', prop: 'chef', acts: ['light_oven', 'bake', 'eat', 'knead', 'feast', 'sleep'], can: ['rest', 'carry_bread'], line: 'Smell that? Fresh bread, just out of the oven.' },
+  pantler: { dept: 'kitchen', word: 'the pantler', prop: 'apron', acts: ['wake', 'carry_bread', 'serve', 'carry_bread', 'serve', 'sleep'], can: ['rest', 'eat', 'count'], line: 'A loaf for every plate. I count them all!' },
+  butler: { dept: 'kitchen', word: 'the butler', prop: 'apron', acts: ['wake', 'pour', 'serve', 'pour', 'serve', 'sleep'], can: ['rest', 'eat', 'count'], line: 'Apple juice, milk or water? The jugs are full.' },
+  groom: { dept: 'stables', word: 'the groom', prop: 'brush', acts: ['wake', 'groom', 'eat', 'groom', 'feast', 'sleep'], can: ['rest', 'shoe'], line: 'This horse likes apples more than hay.' },
+  farrier: { dept: 'stables', word: 'the farrier', prop: 'hammer', acts: ['wake', 'shoe', 'eat', 'shoe', 'feast', 'sleep'], can: ['rest', 'smith'], line: 'Four new shoes, and she is ready to ride.' },
+  blacksmith: { dept: 'stables', word: 'the blacksmith', prop: 'hammer', acts: ['wake', 'smith', 'eat', 'smith', 'feast', 'sleep'], can: ['rest'], line: 'Clang! Clang! Hot iron bends, cold iron breaks.' },
+  carpenter: { dept: 'stables', word: 'the carpenter', prop: 'hammer', acts: ['wake', 'carpentry', 'eat', 'carpentry', 'feast', 'sleep'], can: ['rest', 'mend'], line: 'Measure twice, cut once. That is the rule!' },
+  mason: { dept: 'stables', word: 'the mason', prop: 'hammer', acts: ['wake', 'mend', 'eat', 'mend', 'feast', 'sleep'], can: ['rest', 'carpentry'], line: 'One stone at a time, and the wall stands for ever.' },
+  steward: { dept: 'running', word: 'the steward', prop: 'keys', acts: ['wake', 'keys', 'eat', 'count', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'I have a key for every door. Well, almost every door.' },
+  clerk: { dept: 'running', word: 'the clerk', prop: 'book', acts: ['wake', 'count', 'eat', 'count', 'feast', 'sleep'], can: ['rest', 'keys'], line: 'Twelve sacks of flour, three barrels of apples. Writing it all down!' },
+  messenger: { dept: 'running', word: 'the messenger', prop: 'bag', acts: ['wake', 'ride', 'eat', 'ride', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'I ride to the next castle and back before supper!' },
+  keeper: { dept: 'running', word: 'the keeper', prop: 'keys', acts: ['wake', 'keep', 'rest', 'keep', 'rest', 'sleep'], can: ['stroll'], line: 'A small tower, but a cosy one. Come in out of the wind!' },
+  lord: { dept: 'lords', word: 'the lord', prop: 'circlet', acts: ['wake', 'greet', 'eat', 'stroll', 'feast', 'sleep'], can: ['rest'], line: 'Welcome to our castle, traveller. Rest, eat, and be merry.' },
+  lady: { dept: 'lords', word: 'the lady', prop: 'circlet', acts: ['wake', 'stroll', 'eat', 'greet', 'feast', 'sleep'], can: ['rest'], line: 'Welcome to our castle, traveller. Rest, eat, and be merry.' },
+  usher: { dept: 'lords', word: 'the usher', prop: 'staff', acts: ['wake', 'usher', 'usher', 'usher', 'usher', 'sleep'], can: ['rest'], line: 'Wipe your boots, please! The great hall is just swept.' },
+  laundress: { dept: 'lords', word: 'the laundress', prop: 'bucket', acts: ['wake', 'wash', 'eat', 'wash', 'feast', 'sleep'], can: ['rest'], line: 'Sunny days are the best for washing.' },
+  chambermaid: { dept: 'lords', word: 'the chambermaid', prop: 'bucket', acts: ['wake', 'fires', 'eat', 'fires', 'lanterns', 'sleep'], can: ['rest', 'wash'], line: 'Every fire in the castle, lit before supper!' },
+  falconer: { dept: 'hunting', word: 'the falconer', prop: 'hawk', acts: ['wake', 'hawk', 'eat', 'hawk', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'My hawk comes back when I whistle. Most days.' },
+  doghandler: { dept: 'hunting', word: 'the dog handler', prop: 'leash', acts: ['wake', 'dogs', 'eat', 'dogs', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'Two good dogs, and both of them love a scratch.' },
+  minstrel: { dept: 'hunting', word: 'the minstrel', prop: 'lute', acts: ['wake', 'play', 'play_hall', 'play', 'play_hall', 'sleep'], can: ['rest', 'stroll'], line: 'Do you know the song of the seven bridges? I do!' },
+};
+// Who is in each department, in the order they are added (a department of 3 takes the first 3)
+const STAFF_FILL = {
+  guard: ['gatekeeper', 'watchman', 'squire', 'archer', 'marshal', 'watchman', 'archer', 'squire'],
+  kitchen: ['cook', 'baker', 'spitturner', 'undercook', 'pantler', 'butler'],
+  stables: ['groom', 'blacksmith', 'farrier', 'carpenter', 'mason'],
+  running: ['steward', 'clerk', 'messenger'],
+  lords: ['lord', 'lady', 'usher', 'laundress', 'chambermaid'],
+  hunting: ['falconer', 'minstrel', 'doghandler'],
+};
+const STAFF_BUBBLE = { guard: 'shield', kitchen: 'bread', stables: 'horse', running: 'key', lords: 'cup', hunting: 'note' };
+// 60 original names (working names until the Lore Keeper's R-009), picked by the seed: never two alike in one castle
+const STAFF_NAMES = ['Hilde', 'Bram', 'Oswin', 'Marta', 'Tobin', 'Elske', 'Rolf', 'Wenna', 'Garric', 'Ilsa', 'Peddo', 'Ottla', 'Fenwick', 'Rosamund', 'Aldo', 'Brisa',
+  'Cuthan', 'Della', 'Edric', 'Fia', 'Godwin', 'Hesper', 'Ivo', 'Jessa', 'Kester', 'Linnet', 'Merrick', 'Nessa', 'Orrin', 'Pella', 'Quill', 'Rowan', 'Sabel', 'Tamsin',
+  'Ulric', 'Vesna', 'Wystan', 'Yara', 'Zenno', 'Alba', 'Benedek', 'Clary', 'Dunstan', 'Elowen', 'Fritha', 'Gisla', 'Hamon', 'Idony', 'Jory', 'Kenna', 'Lorcan', 'Mabyn',
+  'Nyle', 'Odda', 'Pirran', 'Runa', 'Sigge', 'Tilda', 'Wolcot', 'Brenna'];
+// Lines a person says about this hero, from what they remember (SPEC-106 part 7). {thing}: what the hero helped with.
+const STAFF_TEXT = {
+  bye: 'Bye!', help: 'Lend a hand', now: 'Now: {now}', doing: '{where}. {what}', card: '{name}, {job}',
+  remember: ['Thanks for the {thing} yesterday!', 'My best helper is back!', 'You again! The bread is warm today.'], thanksToday: 'Thank you for the {thing}! You are a great help.',
+  never: 'Never mind, the {thing} can wait until tomorrow!', busy: 'Nothing to do right now. Come back another day!', asks: '{name} needs a hand!',
+  done: 'Thank you! Here are {n} gems.', walk: 'Walk closer to {name}.', step: '{what} ({n} of {t})', chore: 'Castle chore',
+  bell: 'The castle bell: {part}.', alarm: 'The bell rings three times! The guards are on their way.', drove: 'The castle guards drove off the {name}!', cheer: 'Hooray!',
+};
+const STAFF_PLACE_WORDS = { gate: 'At the gate', wall: 'On the wall walk', wall2: 'On the wall walk', tower: 'On the tower top', yard: 'Training yard', kitchen: 'Kitchen', oven: 'Bread oven',
+  pantry: 'Pantry', stable: 'Stable', smithy: 'Smithy', bench: "Carpenter's bench", wallfoot: 'By the wall', steward: "Steward's room", store: 'Store room', seat: 'Great hall',
+  dais: 'Great hall', halldoor: 'Great hall door', laundry: 'Laundry lines', lantern: 'Courtyard', lantern2: 'Courtyard', perch: 'Courtyard', kennel: 'Kennel', garden: 'Garden',
+  music: 'Courtyard', rest: 'Courtyard', bed: 'In bed', out: 'Out on the road' };
+// Chores (SPEC-106 part 6): each is a few walks or taps. from/to: kinds of place; n: how many times; tap: marks to tap;
+// far: a mark up high (the hawk). part: only in that part of the day. thing: the word in thanks and memory lines.
+const STAFF_CHORES = [
+  { id: 'hay', name: 'Carry hay', asker: ['groom'], from: 'hay', to: 'stable', n: 3, thing: 'hay', what: 'Carry hay to the stable' },
+  { id: 'water', name: 'Fetch water', asker: ['cook', 'baker'], from: 'well', to: 'kitchen', n: 2, thing: 'water', what: 'Fill a bucket at the well, bring it to the kitchen' },
+  { id: 'bread', name: 'Bread for the gate', asker: ['baker'], from: 'oven', to: 'gate', n: 1, thing: 'bread', what: 'Take a loaf to the gatekeeper' },
+  { id: 'lanterns', name: 'Light the lanterns', asker: ['chambermaid'], tap: 'lantern', n: 4, part: 'feast', thing: 'lanterns', what: 'Light the lanterns in the courtyard' },
+  { id: 'hawk', name: 'Find the lost hawk', asker: ['falconer'], far: 'high', n: 1, thing: 'hawk', what: 'Find the hawk up high and tap it' },
+  { id: 'shoes', name: 'Fetch the horseshoes', asker: ['farrier'], from: 'smithy', to: 'stable', n: 4, thing: 'horseshoes', what: 'Carry horseshoes from the smithy to the farrier' },
+];
+// The owner's numbers (the Castle staff card): staff_on, people per department in a castle and a great castle, the day's
+// length and its six parts (minutes), full bodies (how near, how many), the alarm and chase distances, chores a day and
+// their gems, how far people step aside, and how fast needs grow
+const STAFF = { on: 1, count: { castle: { guard: 3, kitchen: 2, stables: 2, running: 1, lords: 2, hunting: 2 }, great: { guard: 8, kitchen: 6, stables: 5, running: 3, lords: 5, hunting: 3 } },
+  dayLen: 24, parts: [2, 6, 4, 6, 3, 3], rigNear: 24, rigMax: 12, alarmR: 24, chaseR: 16, chores: 1, choreGems: 5, stepAside: 1.2, needs: [1, 1, 1] };
+function setStaffSettings(v) {
+  const n = (x, d) => Number.isFinite(x) ? x : d;
+  STAFF.on = n(v.staff_on, 1);
+  for (const size of ['castle', 'great']) for (const d of STAFF_DEPT_IDS) STAFF.count[size][d] = Math.max(0, Math.min(12, Math.round(n(v['staff_' + size + '_' + d], STAFF.count[size][d]))));
+  const parts = [1, 2, 3, 4, 5, 6].map(i => v['staff_part_' + i]);
+  STAFF.parts = parts.every(x => Number.isFinite(x) && x > 0) ? parts : [2, 6, 4, 6, 3, 3];
+  STAFF.dayLen = n(v.staff_day_len, 24) > 0 ? n(v.staff_day_len, 24) : 24;
+  STAFF.rigNear = n(v.staff_rig_near, 24); STAFF.rigMax = Math.max(0, Math.round(n(v.staff_rig_max, 12)));
+  STAFF.alarmR = n(v.staff_alarm_r, 24); STAFF.chaseR = n(v.staff_chase_r, 16);
+  STAFF.chores = Math.max(0, Math.round(n(v.staff_chores, 1))); STAFF.choreGems = Math.max(0, Math.round(n(v.staff_chore_gems, 5)));
+  STAFF.stepAside = n(v.staff_step_aside, 1.2);
+  STAFF.needs = [n(v.staff_need_hungry, 1), n(v.staff_need_tired, 1), n(v.staff_need_bored, 1)];
+}
+// The castle day at a moment of the shared clock: the part (0 to 5), seconds into it, its length in seconds, and the castle
+// day's number. The six part lengths are shares of the day's length (owner's day_len), so changing one keeps the order.
+function staffDayAt(ms) {
+  const sum = STAFF.parts.reduce((a, b) => a + b, 0), day = STAFF.dayLen * 60;
+  const t = ((ms / 1000) % day + day) % day, num = Math.floor(ms / 1000 / day);
+  let acc = 0;
+  for (let i = 0; i < 6; i++) {
+    const len = STAFF.parts[i] / sum * day;
+    if (t < acc + len || i === 5) return { part: i, into: t - acc, len, num, at: t };
+    acc += len;
+  }
+}
+// How hungry, tired and bored a person is (0 to 1) at a part of the day: hunger grows between meals, tiredness through the
+// day, boredom through work (a meal, a break or a song brings it down). Shown in small acts only.
+function staffNeeds(part, frac) {
+  const [rh, rt, rb] = STAFF.needs, c = x => Math.max(0, Math.min(1, x));
+  const sinceMeal = part === 2 || part === 4 ? 0 : part === 1 ? frac : part === 3 ? frac : part === 0 ? 0.6 + frac * 0.2 : 0.3 + frac * 0.3;
+  return { hungry: c(sinceMeal * rh), tired: c(((part + frac) / 6) * rt), bored: c((part === 1 || part === 3 ? frac : 0.1) * rb) };
+}
+// The people of one castle: [{ slot, job, dept, name, r }]. A tower house: a gatekeeper and a keeper.
+function castleStaff(c) {
+  if (c.staffList && c.staffKey === STAFF_KEY()) return c.staffList;
+  const out = [];
+  if (c.kind === 'tower') { out.push({ job: 'gatekeeper' }, { job: 'keeper' }); }
+  else {
+    const cnt = STAFF.count[c.kind === 'great' ? 'great' : 'castle'];
+    for (const d of STAFF_DEPT_IDS) for (let i = 0; i < cnt[d]; i++) out.push({ job: STAFF_FILL[d][i % STAFF_FILL[d].length] });
+  }
+  // names: the list in an order made from the castle, so no two people of one castle share a name
+  const order = STAFF_NAMES.map((n, i) => [hash3(c.num, i, 613, seed + CASTLE_SALT), n]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+  out.forEach((s, i) => { s.slot = i; s.dept = STAFF_JOBS[s.job].dept; s.name = order[i % order.length]; s.r = hash3(c.num, i, 617, seed + CASTLE_SALT); });
+  c.staffList = out; c.staffKey = STAFF_KEY();
+  return out;
+}
+const STAFF_KEY = () => JSON.stringify(STAFF.count);
+// Is a cell of the castle (its own frame) a place to stand at level l above the floor: a solid floor under it and two blocks of
+// air above, from the castle's own plan (no player's change: the world's blocks are checked again when drawn)
+function staffCellOpen(c, a, b, l) {
+  if (a < 0 || b < 0 || a >= c.A || b >= c.B) return false;
+  const near = c.towers.filter(tw => Math.abs(a + 0.5 - tw.a) <= tw.R + 1.5 && Math.abs(b + 0.5 - tw.b) <= tw.R + 1.5), sb = structFor(c);
+  const fl = sb(c, a, b, l - 1, near);
+  if (fl === undefined || !solid(fl)) return false;
+  for (let ry = l; ry < l + 3; ry++) { const t = sb(c, a, b, ry, near); if (t !== undefined && t !== T.AIR) return false; }
+  return true;
+}
+// The places of one castle, by kind: { kind: [{ a, b, l, out }] } in the castle's frame (a, b: the middle of a cell; l: blocks
+// above the castle floor; out: outside the walls, on the land). Worked out once per castle, from its plan.
+function staffPlaces(c) {
+  if (c.staffP) return c.staffP;
+  const P = {}, add = (k, a, b, l = 0, out = false) => (P[k] || (P[k] = [])).push({ a: a + 0.5, b: b + 0.5, l, out });
+  const K = c.keep, kmid = Math.floor((K.a0 + K.a1) / 2), mid = Math.floor(c.A / 2);
+  if (c.kind === 'tower') {
+    // a tower house: the gatekeeper by the door outside, the keeper inside on the ground floor
+    add('gate', mid + 2, -2, 0, true); add('rest', mid - 2, -2, 0, true); add('garden', mid + 3, -4, 0, true); add('out', mid, -10, 0, true);
+    for (let b = 3; b < c.B - 3; b++) for (let a = 3; a < c.A - 3; a++) if (staffCellOpen(c, a, b, 0) && Math.hypot(a + 0.5 - K.stair.a, b + 0.5 - K.stair.b) > K.stair.R + 1.5) { add('steward', a, b); break; }
+    add('bed', Math.floor(K.stair.a), Math.floor(K.stair.b) - K.stair.R - 1, 0);
+    P.bed[0].bed = true;
+    for (const k of ['seat', 'kitchen', 'dais', 'halldoor', 'store']) P[k] = P.steward ? P.steward.slice() : P.rest.slice();
+    c.staffP = P;
+    return P;
+  }
+  // The courtyard: open cells away from the path to the keep, the stalls and well (courtyardSpots), the board and the walls' stairs
+  const spots = courtyardSpots(c), cells = [], bsA = c.A / 2 + 5, bsB = 4.5;
+  for (let b = 5; b < c.B - 5; b += 2) for (let a = 5; a < c.A - 5; a += 2) {
+    if (a >= K.a0 - 1 && a <= K.a1 && b >= K.b0 - 1 && b <= K.b1) continue;                // the keep
+    if (b < K.b0 && Math.abs(a + 0.5 - mid) <= 4) continue;                                  // the way from the gate to the keep's door
+    if (spots.some(s => Math.abs(s.a - a) <= 3 && Math.abs(s.b - b) <= 3)) continue;          // stalls, the well, barrels, carts
+    if (Math.abs(a - bsA) <= 2.5 && Math.abs(b - bsB) <= 2.5) continue;                     // the Restoration board
+    if (!staffCellOpen(c, a, b, 0)) continue;
+    cells.push({ a, b, r: hash3(a, b, c.num, seed + 631) });
+  }
+  cells.sort((p, q) => p.r - q.r);
+  const used = [], take = (k, want = 1, gap = 4) => {
+    for (const s of cells) {
+      if ((P[k] || []).length >= want) break;
+      if (used.some(u => Math.hypot(u.a - s.a, u.b - s.b) < gap)) continue;
+      used.push(s); add(k, s.a, s.b);
+    }
+  };
+  for (const k of ['oven', 'stable', 'smithy', 'yard', 'bench', 'laundry', 'kennel', 'perch', 'music', 'pantry', 'store', 'steward', 'wallfoot', 'garden', 'hay']) take(k);
+  take('rest', 3); take('lantern', 4, 3); take('yard', 3, 2);
+  // the well and the hay or hand cart from the courtyard's plan
+  for (const s of spots) { if (s.kind === 'well') add('well', s.a + 2, s.b); if ((s.kind === 'hay' || s.kind === 'cart') && !(P.hay && P.hay.cart)) { (P.hay = []).push({ a: s.a + 2.5, b: s.b + 0.5, l: 0, out: false }); P.hay.cart = true; } }
+  // the gate: just inside it, either side
+  for (const s of [-2.5, 2.5]) for (let b = 4; b < 10; b++) if (staffCellOpen(c, Math.floor(mid + s), b, 0)) { add('gate', Math.floor(mid + s), b); break; }   // past the gatehouse
+  add('out', mid, -(c.margin + 6), 0, true); add('out2', mid, -(c.margin + 30), 0, true);
+  // the wall walk: two posts on each wall a watchman walks between, clear of the towers
+  const onWall = (a, b) => c.towers.every(tw => Math.hypot(a + 0.5 - tw.a, b + 0.5 - tw.b) > tw.R + 2) && staffCellOpen(c, a, b, c.wallH);
+  const walls = [];
+  for (const [ax, bx, horiz] of [[1, null, false], [c.A - 2, null, false], [null, c.B - 2, true], [null, 1, true]]) {
+    const pts = [];
+    const len = horiz ? c.A : c.B;
+    for (let i = 4; i < len - 4; i++) { const a = horiz ? i : ax, b = horiz ? bx : i; if (Math.abs(a + 0.5 - c.A / 2) <= 7 && b < 4) continue; if (onWall(a, b)) pts.push([a, b]); }
+    if (pts.length >= 6) walls.push([pts[Math.floor(pts.length * 0.2)], pts[Math.floor(pts.length * 0.8)]]);
+  }
+  walls.forEach(([p, q]) => { add('wall', p[0], p[1], c.wallH); add('wall2', q[0], q[1], c.wallH); });
+  // the tower tops, on the side away from the middle of the tower
+  for (const tw of c.towers) {
+    const dirA = Math.sign(tw.a - c.A / 2) || 1, dirB = Math.sign(tw.b - c.B / 2) || 1;
+    const a = Math.floor(tw.a + dirA * (tw.R - 2.5)), b = Math.floor(tw.b + dirB * (tw.R - 2.5));
+    if (staffCellOpen(c, a, b, tw.top)) add('tower', a, b, tw.top);
+  }
+  // The keep's ground floor, the great hall: the door, the dais at the back, the kitchen corner, the long tables' benches
+  const kb = (K.b0 + K.b1) / 2, hall = [];
+  for (let b = K.b0 + 2; b < K.b1 - 2; b++) for (let a = K.a0 + 2; a < K.a1 - 2; a++) {
+    if (Math.hypot(a + 0.5 - K.stair.a, b + 0.5 - K.stair.b) < K.stair.R + 2) continue;
+    if (staffCellOpen(c, a, b, 0)) hall.push([a, b]);
+  }
+  if (hall.length) {
+    add('halldoor', kmid + 2, K.b0 + 2); add('hallin', kmid, K.b0 + 2);
+    const back = hall.filter(([, b]) => b >= K.b1 - 5), front = hall.filter(([, b]) => b < kb);
+    const pick = (list, n, k) => list.forEach(([a, b], i) => { if (i % Math.max(1, Math.floor(list.length / n)) === 0 && (P[k] || []).length < n) add(k, a, b); });
+    pick(back.filter(([a]) => a > kmid + 3), 3, 'dais');
+    pick(back.filter(([a]) => a < kmid - 3), 4, 'kitchen');
+    // seats at the long tables: the benches either side of each table (castleDecor's tables, every 3 cells)
+    for (let b = K.b0 + 3; b < K.b1 - 3; b += 3) for (let a = K.a0 + 3; a < K.a1 - 3; a += 3) {
+      if (Math.hypot(a + 0.5 - (K.a0 + K.a1) / 2, b + 0.5 - kb) < 7.5) continue;
+      if (b < K.b0 + 6 && Math.abs(a + 0.5 - (K.a0 + K.a1) / 2) < 3) continue;
+      for (const [da, db] of [[-0.7, -0.9], [0.7, -0.9], [-0.7, 0.9], [0.7, 0.9]]) {
+        const A = Math.floor(a + da + 0.5), B = Math.floor(b + db + 0.5);
+        if (staffCellOpen(c, A, B, 0)) (P.seat || (P.seat = [])).push({ a: a + 0.5 + da, b: b + 0.5 + db, l: 0, out: false, face: db < 0 ? 1 : -1 });
+      }
+    }
+    // more places on the benches' ends and along the walls, so a great castle's thirty all sit down
+    const want = c.kind === 'great' ? 40 : 16;
+    for (const [a, b] of hall) { if ((P.seat || []).length >= want) break; if ((P.seat || []).every(q => Math.hypot(q.a - a - 0.5, q.b - b - 0.5) >= 1.2)) add('seat', a, b); }
+  }
+  add('bed', Math.floor(K.stair.a), Math.floor(K.stair.b - K.stair.R - 1), 0);
+  P.bed[0].bed = true;
+  // anything missing: the nearest kind that exists, so a person always has somewhere to be
+  const fallback = { oven: 'kitchen', pantry: 'kitchen', smithy: 'stable', bench: 'stable', wallfoot: 'stable', laundry: 'rest', kennel: 'garden', perch: 'garden', music: 'rest',
+    store: 'steward', steward: 'rest', garden: 'rest', yard: 'rest', hay: 'stable', stable: 'rest', lantern: 'rest', lantern2: 'lantern', well: 'rest', gate: 'rest',
+    wall: 'gate', wall2: 'wall', tower: 'wall', seat: 'rest', dais: 'seat', kitchen: 'seat', halldoor: 'seat', hallin: 'halldoor', rest: 'gate', out2: 'out' };
+  for (let k = 0; k < 4; k++) for (const [want, have] of Object.entries(fallback)) if (!P[want] && P[have]) P[want] = P[have].slice();
+  if (!P.rest) add('rest', mid, 6);
+  if (!P.lantern2) P.lantern2 = (P.lantern || P.rest).slice().reverse();
+  c.staffP = P;
+  return P;
+}
+// The zone a place is in (for the way between two places): the courtyard, the keep's hall, upstairs, the wall, a tower, outside
+function staffZone(c, p) {
+  if (p.out) return 'out';
+  if (c.kind === 'tower') return 'yard';
+  const K = c.keep;
+  if (p.l >= c.wallH && p.l > 0 && !(p.a >= K.a0 && p.a <= K.a1 && p.b >= K.b0 && p.b <= K.b1)) return c.towers.some(tw => Math.hypot(p.a - tw.a, p.b - tw.b) <= tw.R) ? 'tower' : 'wall';
+  if (p.bed) return 'up';
+  if (p.a >= K.a0 && p.a <= K.a1 && p.b >= K.b0 && p.b <= K.b1) return 'keep';
+  return 'yard';
+}
+// The way from one place to another: points to walk through (the keep's door; the gate for the road; the stair tower to go
+// up to bed). Points marked hide are out of sight. The wall and tower people stay where they are.
+function staffWay(c, p, q) {
+  const zp = staffZone(c, p), zq = staffZone(c, q), K = c.keep;
+  if (zp === zq || zp === 'wall' || zq === 'wall' || zp === 'tower' || zq === 'tower') return [p, q];
+  const gateIn = { a: c.A / 2, b: c.kind === 'tower' ? -1 : 4, l: 0 }, gateOut = { a: c.A / 2, b: c.kind === 'tower' ? -3 : -2, l: 0, out: true };
+  if (c.kind === 'tower') return zp === 'out' || zq === 'out' ? [p, gateOut, q] : [p, q];
+  const doorOut = { a: (K.a0 + K.a1) / 2, b: K.b0 - 1.5, l: 0 }, doorIn = { a: (K.a0 + K.a1) / 2, b: K.b0 + 2, l: 0 };
+  const toYard = z => z === 'keep' || z === 'up' ? [doorIn, doorOut] : z === 'out' ? [gateOut, gateIn] : [];
+  const mark = (x, z) => z === 'up' ? { ...x, hide: true } : x;   // upstairs (in bed) is out of sight, and so is the stair up to it
+  const pts = [mark(p, zp), ...toYard(zp), ...toYard(zq).slice().reverse(), mark(q, zq)];
+  return pts.filter((x, i) => i === 0 || Math.hypot(x.a - pts[i - 1].a, x.b - pts[i - 1].b) + Math.abs(x.l - pts[i - 1].l) > 0.01);
+}
+// The activity of a person in a part of the day: the job's own routine, or an AI-written plan's (SPEC-109) when it names
+// an activity this job may do
+function staffActOf(s, part, plan) {
+  const J = STAFF_JOBS[s.job], p = plan && plan[s.slot] && plan[s.slot][part];
+  if (p && (J.acts.includes(p) || J.can.includes(p)) && STAFF_ACTS[p]) return p;
+  return J.acts[part];
+}
+// The place of one kind for one person: people of the same kind of place spread over its spots
+function staffSpot(c, kind, slot) {
+  const P = staffPlaces(c), list = P[kind] || P.rest;
+  return list[slot % list.length];
+}
+const STAFF_SPEED = 1.4;   // blocks a second, walking
+const STAFF_HURRY = 3.2;   // blocks a second at most, hurrying across a great castle
+// Where a person is and what they do at a moment: { a, b, l, out, walking, hide, act, pose, dir: [da, db] }
+function staffAt(c, s, ms, plan) {
+  const D = staffDayAt(ms), prev = (D.part + 5) % 6;
+  const actNow = staffActOf(s, D.part, plan), actPrev = staffActOf(s, prev, plan), A = STAFF_ACTS[actNow];
+  const from = staffSpot(c, STAFF_ACTS[actPrev].at, s.slot), to = staffSpot(c, A.at, s.slot);
+  const delay = Math.min(25, D.len * 0.15) * s.r;   // everyone sets off at their own moment
+  const t = D.into - delay;
+  const go = (pts, t0, spd = STAFF_SPEED) => {   // the point after walking t0 seconds along pts
+    let left = Math.max(0, t0);
+    for (let i = 1; i < pts.length; i++) {
+      const u = pts[i - 1], v = pts[i], d = Math.hypot(v.a - u.a, v.b - u.b) + Math.abs(v.l - u.l) * 1.5, need = d / spd;
+      if (left < need) { const f = need ? left / need : 1; return { a: u.a + (v.a - u.a) * f, b: u.b + (v.b - u.b) * f, l: u.l + (v.l - u.l) * f, out: !!(u.out && v.out), walking: true, hide: !!(u.hide || v.hide), dir: [v.a - u.a, v.b - u.b] }; }
+      left -= need;
+    }
+    const q = pts[pts.length - 1];
+    return { a: q.a, b: q.b, l: q.l, out: !!q.out, walking: false, hide: false, dir: null, face: q.face, done: left };
+  };
+  const way = staffWay(c, from, to);
+  // a long way (across a great castle) is hurried, so everyone arrives in the first third of the part, never faster than a jog
+  let far = 0;
+  for (let i = 1; i < way.length; i++) far += Math.hypot(way[i].a - way[i - 1].a, way[i].b - way[i - 1].b) + Math.abs(way[i].l - way[i - 1].l) * 1.5;
+  let at = go(way, t, Math.min(STAFF_HURRY, Math.max(STAFF_SPEED, far / Math.max(1, D.len * 0.3 - delay))));
+  if (t < 0) at = go([from], 0);
+  if (!at.walking && A.loop) {   // a loop: back and forth between two places, every few seconds
+    // each leg is the walk there plus a stay of A.every seconds, so a long way (the wall walk) is walked, never jumped
+    const other = staffSpot(c, A.loop, s.slot + 1), way2 = staffWay(c, to, other);
+    let need = 0;
+    for (let i = 1; i < way2.length; i++) need += (Math.hypot(way2[i].a - way2[i - 1].a, way2[i].b - way2[i - 1].b) + Math.abs(way2[i].l - way2[i - 1].l) * 1.5) / STAFF_SPEED;
+    const leg = need + A.every, k = Math.floor(at.done / leg), f = at.done - k * leg;
+    at = go(k % 2 ? way2.slice().reverse() : way2, f);
+  }
+  return { ...at, hide: !!(at.hide || (A.hide && !at.walking)), act: actNow, pose: at.walking ? 'walk' : A.pose, part: D.part };
+}
+// A small act now and then (SPEC-106 part 4): in the work parts, a yawn when tired, a chat with a picture bubble when bored,
+// a taste of the soup for the cook. Two people next to each other in the list chat at the same moment. null: none.
+function staffSmallAct(s, ms) {
+  const D = staffDayAt(ms);
+  if (D.part !== 1 && D.part !== 3) return null;
+  const pair = s.slot - (s.slot % 2), w = Math.floor(ms / 1000 / 45), f = ms / 1000 - w * 45;
+  if (f > 7 || hash3(pair, w, 641, seed + CASTLE_SALT) > 0.3) return null;
+  const N = staffNeeds(D.part, D.into / D.len);
+  if (STAFF_JOBS[s.job].watch) return null;
+  if (s.job === 'cook') return 'taste';
+  if (N.tired > 0.55 && hash3(s.slot, w, 643, 5) < 0.5) return 'yawn';
+  return N.bored > 0.3 ? 'chat' : 'yawn';
+}
+// The chores of one castle today (each child has their own copy): [{ id, asker: slot, i }], the same on every device
+function staffChoresToday(c, day) {
+  const staff = castleStaff(c), out = [], dn = Math.round(Date.parse(day + 'T00:00:00Z') / 864e5);
+  const fits = STAFF_CHORES.filter(ch => staff.some(s => ch.asker.includes(s.job)));
+  for (let i = 0; i < STAFF.chores && fits.length; i++) {
+    const ch = fits[Math.floor(hash3(c.num, dn, 653 + i, seed + CASTLE_SALT) * fits.length)];
+    if (out.some(o => o.id === ch.id)) continue;
+    const askers = staff.filter(s => ch.asker.includes(s.job)), who = askers[Math.floor(hash3(c.num, dn, 659 + i, seed) * askers.length)];
+    out.push({ id: ch.id, asker: who.slot, i });
+  }
+  return out;
+}
+// The marks of a chore, in order: [{ kind: 'from' | 'to' | 'tap' | 'far', a, b, l, out }]. The hawk sits up high (a wall
+// walk or tower top) within 40 blocks, from the day.
+function staffChoreMarks(c, ch, day) {
+  const C = STAFF_CHORES.find(x => x.id === ch.id), P = staffPlaces(c), dn = Math.round(Date.parse(day + 'T00:00:00Z') / 864e5), staff = castleStaff(c);
+  if (!C) return [];
+  const askerAt = staffSpot(c, STAFF_ACTS[STAFF_JOBS[staff[ch.asker].job].acts[1]].at, ch.asker);   // the hawk falls back to near its falconer
+  if (C.tap) { const L = (P[C.tap] || []).concat(P.rest || []); return Array.from({ length: C.n }, (_, i) => ({ kind: 'tap', ...L[i % L.length] })); }
+  if (C.far) {
+    const high = [...(P.wall || []), ...(P.wall2 || []), ...(P.tower || [])];
+    const p = high.length ? high[Math.floor(hash3(c.num, dn, 661, seed) * high.length)] : askerAt;
+    return [{ kind: 'far', ...p, l: p.l + 1.6 }];
+  }
+  const from = C.from === 'oven' ? staffSpot(c, 'oven', 0) : staffSpot(c, C.from, 0), to = C.to === 'gate' ? staffSpot(c, 'gate', 0) : C.to === 'kitchen' ? staffSpot(c, 'kitchen', 0) : staffSpot(c, C.to, 0);
+  const out = [];
+  for (let i = 0; i < C.n; i++) out.push({ kind: 'from', ...from }, { kind: 'to', ...to });
+  return out;
+}
+// The line a person says to this hero: about what they remember first, else their job's own line
+function staffLine(s, mem, todayNum, plan) {
+  if (mem && mem.n > 0) {
+    const thing = (STAFF_CHORES.find(x => x.id === mem.what) || { thing: 'help' }).thing;
+    if (mem.day === todayNum) return fillWords(STAFF_TEXT.thanksToday, { thing });
+    if (mem.day === todayNum - 1) return fillWords(STAFF_TEXT.remember[0], { thing });
+    if (mem.n >= 3) return STAFF_TEXT.remember[1];
+    if (s.job === 'baker') return STAFF_TEXT.remember[2];
+  }
+  if (plan && plan.lines && Array.isArray(plan.lines[s.slot]) && plan.lines[s.slot].length) return plan.lines[s.slot][todayNum % plan.lines[s.slot].length];
+  return STAFF_JOBS[s.job].line;
+}
+const fillWords = (t, o) => String(t).replace(/\{(\w+)\}/g, (m, k) => o[k] !== undefined ? o[k] : m);
+// What a person remembers about this hero: kept with the saved game as { 'castle|slot': [times helped, chore, castle day] },
+// at most 200 people (the oldest help dropped first)
+const STAFF_MEM_MAX = 200;
+function staffMemAdd(mem, key, what, day) {
+  const m = mem[key] || [0, '', 0];
+  mem[key] = [m[0] + 1, what, day];
+  const keys = Object.keys(mem);
+  if (keys.length > STAFF_MEM_MAX) keys.sort((p, q) => mem[p][2] - mem[q][2]).slice(0, keys.length - STAFF_MEM_MAX).forEach(k => delete mem[k]);
+  return mem;
+}
+// ---- end of castle staff rules ----
 // ---- Quest dungeons: the rules (0.6.163, EPIC-8) ----
 // SPEC-085 (the Quests tab's daily list, shuffles and the Golden glow), SPEC-086 (humstones, the Underhum, bands, Delving,
 // hearts, the dungeon bag and rest stones), SPEC-087 (the puzzle engine: room kinds as data, built backwards from the
@@ -5924,7 +6351,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -7007,7 +7434,7 @@ function creditsHtml() {
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
-  if (!(e.target && e.target.tagName === 'INPUT') && catKey(e)) { e.preventDefault(); return; }   // at a catapult (0.6.195, SPEC-103): aim keys; E steps up
+  if (!(e.target && e.target.tagName === 'INPUT') && (catKey(e) || (e.code === 'KeyE' && staffKeyE()))) { e.preventDefault(); return; }   // at a catapult (0.6.195, SPEC-103): aim keys; E steps up
   if (/^Digit[1-6]$/.test(e.code)) selectSlot(+e.code.slice(5) - 1);
   if (e.code === 'KeyB') toggleBag();
   if (e.code === 'KeyV' && !e.repeat) setView(viewMode === 'eyes' ? 'back' : 'eyes');
@@ -7166,7 +7593,7 @@ const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mi
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', pet: 'Pet', winter_lights: 'Winter Lights' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', winter_lights: 'Winter Lights' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
@@ -7644,6 +8071,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.246', title: 'Castle folk', items: [
+    'Castles are full of people: guards, cooks, grooms, hunters, the lord and lady and more, each with a name and a job.',
+    'They follow a castle day: work, a meal in the great hall at midday, an evening feast and bed. A bell rings as the day moves on.',
+    'Tap someone to meet them. Help with a chore once a day for 5 gems, and they will remember you.',
+  ] },
   { v: '0.6.245', title: 'Gentle weather', items: [
     'Gentle weather: rain showers, falling snow and rainbows. Ask Mirelo what he thinks of it!',
     'Rain falls over the green lands and snow in the cold north. The desert stays dry, and you stay dry indoors and in caves. Rain never hurts or slows you.',
@@ -13808,7 +14240,7 @@ function makeLife(c) {
   if (c.style === 'new') castleDecor(c, bin);   // 0.6.81 (SPEC-020): furnished rooms, spires and flags, the garden, signposts
   for (const m of bin.meshes()) group.add(m);
   // Villagers who walk from place to place in the courtyard
-  const walkers = c.kind === 'great' ? 5 : c.kind === 'castle' ? 2 : 0;
+  const walkers = STAFF.on ? 0 : c.kind === 'great' ? 5 : c.kind === 'castle' ? 2 : 0;   // 0.6.243 (SPEC-106): the castle staff take their place
   for (let i = 0; i < walkers && places.length >= 2; i++) {
     const p = personModel(R(200 + i)), [x, z] = places[i % places.length];
     p.position.set(x + 1.6, y, z + 1.6);
@@ -13821,6 +14253,7 @@ function makeLife(c) {
   if (bs) { const bm = boardModel(); bm.position.set(bs[0], bs[1], bs[2]); bm.rotation.y = turn; group.add(bm); board = { board: true, c, group: bm }; }
   scene.add(group);
   const L = { group, people, y, vendors, board };
+  if (STAFF.on) makeStaff(c, L);   // 0.6.243 (SPEC-106)
   drawRestore(c, L);
   return L;
 }
@@ -13952,7 +14385,7 @@ function updateCastleLife(dt) {
     lifeT = 0.5;
     for (const [c, L] of lifeGroups) {
       const d = Math.hypot(Math.max(c.sx - px, 0, px - (c.sx + c.W)), Math.max(c.sz - pz, 0, pz - (c.sz + c.D)));
-      if (d > LIFE_FAR || L.w !== worldN) { dropGroup(L.group); lifeGroups.delete(c); }   // 0.6.242: or of another world
+      if (d > LIFE_FAR || L.w !== worldN) { staffDrop(L); dropGroup(L.group); lifeGroups.delete(c); }   // 0.6.242: or of another world
     }
     const near = castlesIn(Math.floor(px - LIFE_NEAR), Math.floor(pz - LIFE_NEAR), Math.ceil(px + LIFE_NEAR), Math.ceil(pz + LIFE_NEAR));
     for (const c of near) if (!lifeGroups.has(c)) { const L = makeLife(c); L.w = worldN; lifeGroups.set(c, L); break; }   // one castle at a time, so the game does not stop
@@ -13977,6 +14410,7 @@ function updateCastleLife(dt) {
     if (walking) v.p.rotation.y = Math.atan2(bx - ax, bz - az);
     posePerson(v.p, walking, v.ph);
   }
+  updateStaff(dt);   // 0.6.243 (SPEC-106): the castle staff
 }
 
 // ---- Travelling merchants (0.6.77) ----
@@ -15145,6 +15579,8 @@ function merchantAt(x, y) {
     const r = Math.max(34, 1.1 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
     if (Math.hypot(x - sx, y - sy) <= r) return v;
   }
+  const stf = staffTapAt(x, y);   // castle staff and a chore's things (0.6.246, SPEC-106)
+  if (stf) return stf;
   for (const m of merchants.values()) {
     if (!m.group.visible) continue;
     for (const obj of [m.group, ...(m.guards || []).map(g => g.root)]) {   // tapping a guard does the same as tapping the cart (SPEC-021)
@@ -16296,6 +16732,7 @@ function missionTargets() {
   if (typeof dunGoal !== 'undefined' && dunGoal) { const t = [dunGoal.x, dunGoal.z]; t.what = DUN_TEXT.arrowWhat; return [t]; }
   const ca = catArrow(); if (ca) return [ca];   // Catapult practice: Go on the Quests tab (0.6.195, SPEC-103)
   const wa = wlArrow(); if (wa) return [wa];   // Winter Lights: Show me the way on the festival card (0.6.189, SPEC-094)
+  const sa = staffArrow(); if (sa) return [sa];   // a castle chore the child took with Lend a hand or Show me (0.6.246, SPEC-106)
   const out = [];
   for (const m of missions.taken) {
     if (!missionHere(m)) continue;   // 0.6.242: an errand taken in another world
@@ -16577,6 +17014,7 @@ function restoreStepDone(c, P, step, mine) {
     const [mx, mz] = castleMid(c), y = (c.floorY || py) + 14;
     for (let i = 0; i < 4; i++) fxSparkle(mx + rnd(-6, 6), y + rnd(0, 4), mz + rnd(-6, 6));
     const L = lifeGroups.get(c); if (L) drawRestore(c, L);
+    staffCheer(c);   // everyone in the courtyard turns, claps and cheers (0.6.246, SPEC-106)
     if (Math.hypot(mx - px, mz - pz) < 120) { sfx('gem'); addNote(P.done + ' (step ' + step + ' of ' + RESTORE_STEPS + ')!'); }
   }
   logEvent('castle_step', P.id + ' ' + step);
@@ -16690,7 +17128,8 @@ function renderBoard(note = '') {
     }
   }
   if (!P.proj) body += boardTradeHtml(P.c);
-  P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">Restoration board</div>${gemChip()}</div>` +
+  const now = STAFF.on ? `<div class="qs" style="margin:4px 0">${esc(fillWords(STAFF_TEXT.now, { now: STAFF_PARTS[staffDayAt(sharedNow()).part].now }))}</div>` : '';   // 0.6.243 (SPEC-106): the castle day
+  P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">Restoration board</div>${gemChip()}</div>${now}` +
     `<div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>`;
 }
 // Merchants stopping at a castle get one extra trade for its market hall's step 3 and another for step 5
@@ -16892,6 +17331,7 @@ function tapMerchant(m) {
   if (m.hum) { openHumstone(m); return; }   // 0.6.163 (EPIC-8)
   if (m.wl) { wlLight(); return; }   // 0.6.189 (SPEC-094)
   if (m.cat) { catTap(m); return; }   // 0.6.195 (SPEC-103)
+  if (m.staff) { openStaff(m); return; }   // 0.6.243 (SPEC-106)
   if (m.mtap) { tapMissionObj(m); return; }
   if (m.post) { if (Math.hypot(m.x - px, m.z - pz) > MERCH_REACH + 2) { say('Walk closer to the trading post.', 2000); return; } openPost(m); return; }
   if (m.board) { const p = m.group.position; if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say('Walk closer to the board.', 2000); return; } openBoard(m); return; }
@@ -17809,6 +18249,7 @@ function catHutFall(L, who) {
   if (Math.hypot(H0.spot.x - px, H0.spot.z - pz) < CAT_SFX_NEAR) sfx('break');
   for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2; fxAdd({ kind: 'dust', x: H0.spot.x, y: H0.spot.y + 0.5, z: H0.spot.z, vx: Math.cos(a) * 2.2, vy: 0.8 + Math.random(), vz: Math.sin(a) * 2.2, g: 1, drag: 2, life: 1, size: 0.3, col: 0xc9b38f, spin: 1 }); }
   for (const r of L.people) { r.cheer = 2; catBubble(L, r.p, CAT_TEXT.hooray); }
+  staffCheerAt(H0.spot.x, H0.spot.z);   // the watching castle staff cheer too (0.6.246, SPEC-106)
   if (who === 'me') { catMsg2 = CAT_TEXT.hutDown; catLog('hut_down'); catScored(); }
   if (sharedLead()) catSendHut(L);
 }
@@ -18433,6 +18874,498 @@ function catTreeDown(L, f, t, near) {
 function catTreeShake(t) { for (let i = 0; i < 6; i++) fxAdd({ kind: 'leaf', x: t.x + (t.two ? 1 : 0.5) + rnd(-1, 1), y: t.gy + 1 + t.h * 0.7, z: t.z + (t.two ? 1 : 0.5) + rnd(-1, 1), vx: rnd(-0.4, 0.4), vy: -1, vz: rnd(-0.4, 0.4), g: 0, life: 1.4, size: 0.14, col: treeLeafHex(t), spin: 3, flat: true, sway: Math.random() * 6 }); }
 // ---- end of holes and fallen trees ----
 // ---- end of catapult ranges in the world ----
+// ---- Castle staff in the world (0.6.246, SPEC-106) ----
+// The castle folk are drawn with the courtyard life (makeLife): made when the castle comes near and dropped when it is far,
+// never blocks, never solid, nothing sent between devices (where they are comes from the shared clock and the seed, and
+// monster alarms follow the monsters the leading device already sends). The nearest people (the owner's rig_near and
+// rig_max) are the KayKit 3D bodies in their department's colours, everyone else the simple code shapes. What each hero did
+// for them (chores, memory) is this child's own, kept with the saved game (`cs`). Record: `castle_chore` (chore, castle size).
+const staffHero = { mem: {}, done: {}, act: null };   // mem: 'castle|slot' -> [times, chore, castle day]; done: 'castle|i' -> day
+let staffGoalOn = false;   // the chore's arrow (after Lend a hand or Show me)
+function staffLoad(a) {
+  staffHero.mem = {}; staffHero.done = {}; staffHero.act = null;
+  if (!a || typeof a !== 'object') return;
+  if (a.mem && typeof a.mem === 'object') for (const [k, v] of Object.entries(a.mem)) if (/^[-\d]+,[-\d]+\|\d+$/.test(k) && Array.isArray(v) && Number.isInteger(v[0]) && typeof v[1] === 'string' && Number.isInteger(v[2])) staffHero.mem[k] = [v[0], v[1].slice(0, 12), v[2]];
+  if (a.done && typeof a.done === 'object') for (const [k, v] of Object.entries(a.done)) if (/^[-\d]+,[-\d]+\|\d+$/.test(k) && typeof v === 'string') staffHero.done[k] = v.slice(0, 10);
+  const A = a.act;
+  if (A && typeof A.cid === 'string' && STAFF_CHORES.some(x => x.id === A.id) && Number.isInteger(A.step) && typeof A.day === 'string' && Number.isInteger(A.i) && Number.isInteger(A.asker))
+    staffHero.act = { cid: A.cid, id: A.id, i: A.i, asker: A.asker, step: A.step, day: A.day.slice(0, 10), seed: Number.isFinite(A.seed) ? A.seed : seed };
+}
+const staffSave = () => staffHero;
+function staffMemTrim() { const today = staffDayNum(); for (const [k, v] of Object.entries(staffHero.done)) if (staffDayNumOf(v) < today - 2) delete staffHero.done[k]; }   // done marks of old days are not needed
+const staffDayNumOf = day => Math.round(Date.parse(day + 'T00:00:00Z') / 864e5);
+const staffDayNum = () => staffDayNumOf(dunToday());
+let staffPlanFor = c => null;   // SPEC-109: the AI-written plan of a castle today (null: the built-in routine)
+// A place of a castle in the world: [x, y, z]
+function staffWorldAt(c, p) {
+  const [x, z] = cellToWorld(c, p.a - 0.5, p.b - 0.5);
+  return [x, p.out ? (landTopNow(x, z) || c.floorY) : c.floorY + p.l, z];
+}
+// ---- Looks ----
+const STAFF_3D = { guard: 1, kitchen: 3, stables: 3, running: 3, lords: 0, hunting: 4 };   // the outfit row of HERO_OUTFITS for each department
+const STAFF_CAPE = { lords: true, hunting: true, guard: true };
+function staffPropMesh(kind, deptCol) {
+  const g = new THREE.Group(), m = (geo, col, x, y, z, glow) => { const o = new THREE.Mesh(geo, lifeMat(col, glow)); o.position.set(x, y, z); g.add(o); return o; };
+  g.userData.where = 'handR';
+  if (kind === 'chef') { m(new THREE.CylinderGeometry(0.2, 0.17, 0.3, 10), 0xffffff, 0, 0, 0); m(new THREE.SphereGeometry(0.22, 10, 8), 0xffffff, 0, 0.2, 0); g.userData.where = 'head'; }
+  else if (kind === 'circlet') { const t = m(new THREE.TorusGeometry(0.2, 0.03, 6, 16), 0xe0b43a, 0, 0, 0); t.rotation.x = Math.PI / 2; m(new THREE.SphereGeometry(0.045, 6, 6), 0xc0392b, 0, 0.02, 0.2); g.userData.where = 'head'; }
+  else if (kind === 'apron') { m(new THREE.BoxGeometry(0.4, 0.5, 0.04), 0xffffff, 0, 0, 0); g.userData.where = 'front'; }
+  else if (kind === 'hammer') { m(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 6), 0x6b4423, 0, 0, 0); m(new THREE.BoxGeometry(0.18, 0.08, 0.08), 0x55575e, 0, -0.2, 0); }
+  else if (kind === 'keys') { const t = m(new THREE.TorusGeometry(0.07, 0.015, 6, 12), 0xe0b43a, 0, 0, 0); t.rotation.y = Math.PI / 2; m(new THREE.BoxGeometry(0.02, 0.12, 0.03), 0xe0b43a, 0, -0.1, 0); g.userData.where = 'belt'; }
+  else if (kind === 'book') { m(new THREE.BoxGeometry(0.22, 0.28, 0.06), 0x7a2f3a, 0, 0, 0); g.userData.where = 'handL'; }
+  else if (kind === 'bag') { m(new THREE.BoxGeometry(0.26, 0.22, 0.1), 0x8b5a2b, 0, 0, 0); g.userData.where = 'belt'; }
+  else if (kind === 'staff') { m(new THREE.CylinderGeometry(0.025, 0.025, 1.6, 6), 0x3b2a1e, 0, 0.3, 0); m(new THREE.SphereGeometry(0.06, 8, 6), 0xe0b43a, 0, 1.1, 0); }
+  else if (kind === 'bucket') { m(new THREE.CylinderGeometry(0.13, 0.1, 0.22, 10), 0x8b5a2b, 0, -0.12, 0); g.userData.where = 'handL'; }
+  else if (kind === 'hawk') { m(new THREE.SphereGeometry(0.1, 10, 8), 0x6b4a2a, 0, 0.12, 0); m(new THREE.SphereGeometry(0.06, 8, 6), 0xe8d8b0, 0, 0.22, 0.04); m(new THREE.ConeGeometry(0.02, 0.05, 5), 0xe0b43a, 0, 0.22, 0.1).rotation.x = Math.PI / 2; g.userData.where = 'handL'; }
+  else if (kind === 'brush') { m(new THREE.BoxGeometry(0.16, 0.06, 0.08), 0x8b5a2b, 0, 0, 0); m(new THREE.BoxGeometry(0.15, 0.05, 0.07), 0xd9c79b, 0, -0.05, 0); }
+  else if (kind === 'lute') { m(new THREE.SphereGeometry(0.16, 10, 8), 0xa0703f, 0, 0, 0).scale.set(1, 1.2, 0.5); m(new THREE.BoxGeometry(0.05, 0.36, 0.04), 0x6b4423, 0, 0.3, 0); g.userData.where = 'front'; }
+  else if (kind === 'bow') { const t = m(new THREE.TorusGeometry(0.4, 0.02, 5, 14, Math.PI), 0x6b4423, 0, 0, 0); t.rotation.z = Math.PI / 2; g.userData.where = 'handL'; }
+  else if (kind === 'leash') { m(new THREE.TorusGeometry(0.06, 0.015, 5, 10), 0x7a2f3a, 0, 0, 0); }
+  else if (kind === 'torch') { m(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), 0x5a3a20, 0, 0.1, 0); m(new THREE.ConeGeometry(0.07, 0.18, 6), 0xffb347, 0, 0.42, 0, true); g.userData.where = 'handL'; }
+  else if (kind === 'tabard') { m(new THREE.BoxGeometry(0.46, 0.5, 0.04), deptCol, 0, 0, 0); g.userData.where = 'front'; }
+  else if (kind === 'scarf') { const t = m(new THREE.TorusGeometry(0.17, 0.06, 6, 14), deptCol, 0, 0, 0); t.rotation.x = Math.PI / 2; g.userData.where = 'neck'; }
+  return g;
+}
+// The simple shape of one person: a villager (a guard with helmet, spear and shield) in the department's colours, with a prop
+function staffBox(c, s, scarf) {
+  const D = STAFF_DEPTS[s.dept], J = STAFF_JOBS[s.job];
+  const p = s.dept === 'guard' ? guardPerson(c.num * 41 + s.slot, D.cols[0], D.cols[1], false) : personModel(s.r);
+  const u = p.userData;
+  if (s.dept !== 'guard') p.traverse(o => { if (o.isMesh && o.geometry.type === 'CylinderGeometry' && o.position.y > 0.9 && o.position.y < 1.2 && o.parent === p) o.material = lifeMat(D.cols[0]); });
+  if (s.dept !== 'guard' && ['chef', 'circlet'].includes(J.prop)) for (const o of [...p.children]) if (o.isMesh && o.position.y > 1.7) p.remove(o);   // the hat makes way for a chef's hat or a circlet
+  const put = (g, where) => {
+    if (where === 'head') { g.position.set(0, 1.86, 0); p.add(g); }
+    else if (where === 'front') { g.position.set(0, 1.0, 0.27); p.add(g); }
+    else if (where === 'belt') { g.position.set(0.24, 0.8, 0.12); p.add(g); }
+    else if (where === 'neck') { g.position.set(0, 1.38, 0); p.add(g); }
+    else if (where === 'handL') { g.position.set(0, -0.62, 0.06); u.armL.add(g); }
+    else { g.position.set(0, -0.62, 0.06); u.armR.add(g); }
+  };
+  if (s.dept !== 'guard' || J.prop === 'bow') { const g = staffPropMesh(J.prop, D.cols[0]); put(g, g.userData.where); }
+  if (J.prop === 'chef' || J.prop === 'apron') { const g = staffPropMesh('apron'); put(g, 'front'); }
+  if (scarf) { const g = staffPropMesh('scarf', scarf); put(g, 'neck'); }
+  if (s.job === 'watchman') { const t = staffPropMesh('torch'); t.visible = false; put(t, 'handL'); u.torch = t; }
+  p.userData.box = true;
+  return p;
+}
+// The 3D body: the KayKit hero of the department's outfit, its colours from the person, a tabard and the job's prop on its bones
+const staff3Of = new WeakMap();
+let staff3Built = 0;
+function staff3Want(v) {
+  if (v.st3) return v.st3;
+  const s = v.s, D = STAFF_DEPTS[s.dept], J = STAFF_JOBS[s.job];
+  const l = { o: STAFF_3D[s.dept], f: Math.floor(hash3(s.slot, 7, v.cn, 3) * 4), h: Math.floor(hash3(s.slot, 8, v.cn, 3) * 6), s: Math.floor(hash3(s.slot, 9, v.cn, 3) * 6), race: 'human' };
+  const st = v.st3 = { ready: false, on: false };
+  staff3Built++;
+  Promise.all([hero3Build(l, { bare: s.dept !== 'guard' }), hero3Moves()]).then(([b, clips]) => {
+    if (v.gone) { staff3Free(b.root); return; }
+    b.root.traverse(o => { if (o.isMesh && /_(Cape|Quiver)$/.test(o.name) && !STAFF_CAPE[s.dept]) o.visible = false; if (o.isMesh) o.castShadow = false; });
+    const mixer = new THREE.AnimationMixer(b.root), acts = {};
+    for (const [k, name] of Object.entries({ walk: 'Walking_A', idle: 'Idle_A', use: 'Interact', dig: 'Pickaxing', sit: 'Sit_Floor_Down', raise: 'Ranged_Magic_Raise' })) {
+      const cl = clips.find(x => x.name === name);
+      if (!cl) continue;
+      const a = mixer.clipAction(cl);
+      if (k === 'sit' || k === 'raise') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      acts[k] = a;
+    }
+    const bone = { head: b.bones.head, front: b.bones.chest, belt: b.bones.hips || b.bones.chest, neck: b.bones.chest, handL: b.bones.handslotl, handR: b.bones.handslotr };
+    const put = (g, where, at) => { const bn = bone[where]; if (!bn) return; g.position.set(...at); g.scale.setScalar(1.25); bn.add(g); };
+    put(staffPropMesh('tabard', D.cols[0]), 'front', [0, 0.25, 0.42]);
+    if (s.dept !== 'guard' || J.prop === 'bow') { const g = staffPropMesh(J.prop, D.cols[0]); put(g, g.userData.where, g.userData.where === 'head' ? [0, 1.05, 0] : g.userData.where === 'front' ? [0, 0.1, 0.48] : g.userData.where === 'belt' ? [0.35, 0.1, 0.2] : [0, 0, 0]); }
+    else { const sp = staffPropMesh('staff'); put(sp, 'handR', [0, 0, 0]); }
+    if (v.scarf) put(staffPropMesh('scarf', v.scarf), 'neck', [0, 0.62, 0]);
+    if (s.job === 'watchman') { const t = staffPropMesh('torch'); t.visible = false; put(t, 'handL', [0, 0, 0]); st.torch = t; }
+    Object.assign(st, { root: b.root, mixer, acts, now: '', ready: true });
+    b.root.visible = false;
+    v.g.add(b.root);
+    staff3Set(st, 'idle');
+  }).catch(e => { st.failed = true; if (!staff3Told) { staff3Told = true; logError(e, 'castle staff 3D'); } });
+  return st;
+}
+let staff3Told = false;
+function staff3Set(st, k) {
+  if (!st.acts || st.now === k || !st.acts[k]) return;
+  const prev = st.acts[st.now], next = st.acts[k];
+  next.reset().setEffectiveWeight(1).fadeIn(0.25).play();
+  if (prev) prev.fadeOut(0.25);
+  st.now = k;
+}
+// The 3D bodies share their shapes and pictures with the heroes: take them off before the castle's shapes are thrown away
+function staff3Free(root) { if (!root) return; root.parent && root.parent.remove(root); root.traverse(o => { if (o.isMesh && o.material && !o.material.userData.shared) o.material.dispose(); }); }
+function staffDrop(L) { for (const v of L.staff || []) { v.gone = true; if (v.st3 && v.st3.root) { staff3Free(v.st3.root); staff3Built--; } } }
+// ---- Picture bubbles (never words) ----
+const STAFF_PICS = { bread: '\u{1F35E}', horse: '\u{1F434}', note: '\u{1F3B5}', key: '\u{1F511}', cup: '\u{1F95B}', shield: '\u{1F6E1}', zzz: '\u{1F4A4}', soup: '\u{1F963}', yawn: '\u{1F971}', cheer: '\u{1F389}' };
+const staffPicTex = {};
+function staffBubble(kind) {
+  if (!staffPicTex[kind]) {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#f6e3c6'; g.strokeStyle = '#9a6a3c'; g.lineWidth = 4; g.beginPath(); g.arc(32, 30, 26, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.font = '30px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(STAFF_PICS[kind] || '', 32, 32);
+    staffPicTex[kind] = new THREE.CanvasTexture(cv); staffPicTex[kind].colorSpace = THREE.SRGBColorSpace;
+  }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: staffPicTex[kind], depthWrite: false }));
+  sp.material.userData.keepMap = true;
+  sp.scale.set(0.6, 0.6, 1);
+  return sp;
+}
+// ---- The people of one castle (from makeLife) ----
+function makeStaff(c, L) {
+  const wlf = typeof wlToday === 'function' ? wlToday() : null;
+  L.staff = castleStaff(c).map(s => {
+    const g = new THREE.Group(), scarf = wlf ? WL_SCARVES[s.slot % WL_SCARVES.length][0] : 0, box = staffBox(c, s, scarf);
+    g.add(box);
+    const bang = bangSprite(); bang.position.y = 2.5; bang.visible = false; g.add(bang);
+    g.visible = false;
+    L.group.add(g);
+    return { s, g, box, bang, bubble: null, bubbleK: '', cn: c.num, c, x: null, y: 0, z: 0, yaw: 0, ph: s.slot, off: 0, scarf, st3: null, k: 0, alarm: null, talk: 0, cheer: 0, cool: 0 };
+  });
+  L.alarm = null; L.part = -1; L.tick = 0;
+}
+// Where the courtyard's monsters are: the nearest within r of the castle's walls (in a shared world, the leader's monsters)
+function staffFoe(c, r) {
+  let best = null, bd = r;
+  for (const en of enemies) {
+    const d = Math.hypot(Math.max(c.sx - en.x, 0, en.x - (c.sx + c.W)), Math.max(c.sz - en.z, 0, en.z - (c.sz + c.D)));
+    if (d < bd) { bd = d; best = en; }
+  }
+  return best ? { en: best, d: bd } : null;
+}
+const STAFF_CHASERS = new Set(['gatekeeper', 'squire', 'marshal']);
+function staffTick(c, L, dt) {
+  if (!L.staff) return;
+  const now = sharedNow(), D = staffDayAt(now), plan = staffPlanFor(c), heroD = Math.hypot(Math.max(c.sx - px, 0, px - (c.sx + c.W)), Math.max(c.sz - pz, 0, pz - (c.sz + c.D)));
+  // the bell: once at the start of each part (heard within 60 blocks), and the board's line
+  if (L.part !== D.part) {
+    if (L.part !== -1 && heroD < 60) { sfx('open'); if (!anyPanelOpen()) say(fillWords(STAFF_TEXT.bell, { part: STAFF_PARTS[D.part].name }), 2500); staffBellN++; }
+    L.part = D.part;
+  }
+  // a monster near the walls: the bell three times, the guards go out, everyone else goes indoors; 20 seconds after it is gone
+  // everyone goes back to work
+  L.tick -= dt;
+  if (L.tick <= 0) {
+    L.tick = 0.5;
+    const f = staffFoe(c, STAFF.alarmR);
+    if (f) {
+      if (!L.alarm && heroD < 60) { for (let i = 0; i < 3; i++) setTimeout(() => sfx('open'), i * 450); if (!anyPanelOpen()) say(STAFF_TEXT.alarm, 2500); }
+      L.alarm = { en: f.en, d: f.d, until: performance.now() + 20000 };
+    } else if (L.alarm && performance.now() > L.alarm.until) L.alarm = null;
+    else if (L.alarm) L.alarm.en = null;
+  }
+  const leads = !sharedOn() || sharedLead(), pick = staffChoreAsker(c);
+  for (const v of L.staff) {
+    const far = Math.hypot((v.x ?? px) - px, (v.z ?? pz) - pz) > STAFF.rigNear * 1.5;
+    v.k -= dt;
+    if (far && v.k > 0 && v.x !== null) continue;   // farther away: 4 times a second
+    const step = far ? Math.max(dt, 0.25) : dt;
+    v.k = 0.25;
+    const at = staffAt(c, v.s, now, plan);
+    let [tx, ty, tz] = staffWorldAt(c, at), hide = at.hide, pose = at.pose, yaw = null;
+    // the alarm: chasers go for the monster (through the gate), the watch faces it, everyone else waits in the great hall
+    const A = L.alarm, J = STAFF_JOBS[v.s.job];
+    if (A && !hide) {
+      if (A.en && STAFF_CHASERS.has(v.s.job) && A.d <= STAFF.chaseR && enemies.includes(A.en)) {
+        const [gx, gy, gz] = staffWorldAt(c, { a: c.A / 2, b: c.kind === 'tower' ? -3 : -2, l: 0, out: true });
+        const inside = (x, z) => x > c.sx && x < c.sx + c.W && z > c.sz && z < c.sz + c.D;
+        if (v.x !== null && inside(v.x, v.z) && !inside(A.en.x, A.en.z) && Math.hypot(v.x - gx, v.z - gz) > 2) { tx = gx; ty = gy; tz = gz; }
+        else { tx = A.en.x; tz = A.en.z; ty = landTopNow(tx, tz) || ty; }
+        pose = 'walk';
+        if (v.x !== null && Math.hypot(A.en.x - v.x, A.en.z - v.z) < 1.9) {
+          v.cool -= step; yaw = Math.atan2(A.en.x - v.x, A.en.z - v.z); pose = 'hammer';
+          if (v.cool <= 0 && leads) { v.cool = 0.9; fireBurst(A.en.x, A.en.y + 0.8, A.en.z, 0.4); A.en.hp -= 3; if (heroD < 20) sfx('hit'); if (A.en.hp <= 0) { defeatEnemy(A.en, { guard: true, g: v }); A.en = null; } }
+        }
+      } else if (J.watch) { if (A.en) yaw = Math.atan2(A.en.x - tx, A.en.z - tz); pose = 'watch'; }
+      else if (v.s.dept !== 'guard') { const [hx, hy, hz] = staffWorldAt(c, staffSpot(c, 'seat', v.s.slot)); tx = hx; ty = hy; tz = hz; pose = 'idle'; }
+    }
+    if (v.fetch) { if (performance.now() / 1000 < v.fetch.until) { [tx, tz] = v.fetch.at; ty = landTopNow(tx, tz) || ty; } else v.fetch = null; }
+    // talking with this hero: stop, turn and wave
+    if (v.talk > 0) { v.talk -= step; if (v.x !== null) { tx = v.x; ty = v.y; tz = v.z; } yaw = Math.atan2(px - tx, pz - tz); pose = v.talk > 1.2 ? 'wave' : 'idle'; hide = false; }
+    // the first place, or far behind (a jump in the clock): straight there; else walk toward it (back from an alarm)
+    if (v.x === null || Math.hypot(tx - v.x, tz - v.z) > 30 || hide !== v.hid) { v.x = tx; v.y = ty; v.z = tz; }
+    else {
+      const d = Math.hypot(tx - v.x, tz - v.z), sp = A || v.fetch ? 3 : 2.2;
+      if (d > 0.6 && (A || v.fetch || d > 1.5)) { const s2 = Math.min(d, sp * step); v.x += (tx - v.x) / d * s2; v.z += (tz - v.z) / d * s2; pose = pose === 'hammer' ? pose : 'walk'; if (yaw === null) yaw = Math.atan2(tx - v.x, tz - v.z); }
+      else { v.x = tx; v.z = tz; }
+      v.y += (ty - v.y) * Math.min(1, step * 8);
+    }
+    v.hid = hide;
+    // getting out of the way: walking toward the hero, step aside and walk round (never pushing, never solid)
+    const hd = Math.hypot(px - v.x, pz - v.z);
+    let offT = 0;
+    if (pose === 'walk' && hd < STAFF.stepAside + 0.6 && Math.abs(py - v.y) < 2) offT = (STAFF.stepAside + 0.6 - hd) * (hash3(v.s.slot, 1, 2, 3) < 0.5 ? 1 : -1) * 1.5;
+    v.off += (offT - v.off) * Math.min(1, step * 6);
+    const dirYaw = yaw !== null ? yaw : at.dir && (at.dir[0] || at.dir[1]) ? staffDirYaw(c, at.dir) : at.face ? staffDirYaw(c, [0, at.face]) : pose === 'watch' ? staffDirYaw(c, [0, -1]) : v.yaw;
+    v.yaw += angDiff(dirYaw, v.yaw) * Math.min(1, step * 6);
+    const ox = Math.cos(v.yaw) * v.off, oz = -Math.sin(v.yaw) * v.off;
+    v.g.position.set(v.x + ox, v.y, v.z + oz);
+    v.g.rotation.y = v.yaw;
+    v.g.visible = !hide && STAFF.on === 1;
+    // small acts: a yawn, a chat with a picture bubble, the cook tasting the soup; a cheer after a restoration step
+    const small = A || v.talk > 0 || pose === 'walk' ? null : v.cheer > 0 ? 'cheer' : staffSmallAct(v.s, now);
+    if (v.cheer > 0) v.cheer -= step;
+    const want = anyPanelOpen() && !(tradePanel && tradePanel.staff) ? '' : small === 'chat' ? STAFF_BUBBLE[v.s.dept] : small === 'taste' ? 'soup' : small === 'yawn' ? 'yawn' : small === 'cheer' ? 'cheer' : at.act === 'sleep' && !hide ? 'zzz' : '';
+    if (want !== v.bubbleK) {
+      if (v.bubble) { v.g.remove(v.bubble); v.bubble.material.dispose(); v.bubble = null; }
+      if (want) { v.bubble = staffBubble(want); v.bubble.position.y = 2.35; v.g.add(v.bubble); }
+      v.bubbleK = want;
+    }
+    v.bang.visible = !!(pick && pick.asker === v.s.slot) && !hide;
+    v.pose = small === 'cheer' ? 'cheer' : small === 'yawn' ? 'yawn' : small === 'taste' ? 'work' : pose;
+    const night = D.part === 5;
+    if (v.box.userData.torch) v.box.userData.torch.visible = night;
+    if (v.st3 && v.st3.torch) v.st3.torch.visible = night;
+  }
+}
+// The direction of a walk in the castle's frame, as a turn in the world
+function staffDirYaw(c, dir) {
+  const [x0, z0] = cellToWorld(c, 0, 0), [x1, z1] = cellToWorld(c, dir[0], dir[1]);
+  return Math.atan2(x1 - x0, z1 - z0);
+}
+let staffBellN = 0;
+// Every frame: who gets a 3D body (the nearest rig_max within rig_near), and the moves of everyone drawn
+let staffRigT = 0;
+function staffFrame(dt) {
+  staffRigT -= dt;
+  const all = [];
+  for (const L of lifeGroups.values()) for (const v of L.staff || []) if (v.g.visible) all.push(v);
+  if (staffRigT <= 0) {
+    staffRigT = 0.5;
+    const near = all.map(v => ({ v, d: Math.hypot(v.x - px, v.z - pz, (v.y - py) * 0.5) })).filter(o => o.d <= STAFF.rigNear).sort((p, q) => p.d - q.d).slice(0, STAFF.rigMax).map(o => o.v);
+    const want = new Set(near);
+    for (const v of all) {
+      v.rig = want.has(v) && !(v.st3 && v.st3.failed);
+      if (v.rig && !v.st3 && staff3Built < STAFF.rigMax * 2) staff3Want(v);
+    }
+  }
+  for (const v of all) {
+    const st = v.st3, on = !!(v.rig && st && st.ready);
+    v.box.visible = !on;
+    if (st && st.root) st.root.visible = on;
+    v.ph += dt * (v.pose === 'walk' ? 7 : 1);
+    if (on) {
+      const k = v.pose === 'walk' ? 'walk' : v.pose === 'sit' ? 'sit' : v.pose === 'hammer' ? 'dig' : v.pose === 'work' ? 'use' : v.pose === 'wave' || v.pose === 'cheer' || v.pose === 'yawn' ? 'raise' : 'idle';
+      staff3Set(st, k);
+      if (k === 'use' && st.acts.use && !st.acts.use.isRunning()) st.acts.use.reset().play();   // work goes on: the move again
+      st.mixer.update(dt);
+    } else {
+      const u = v.box.userData;
+      if (v.pose === 'sit') { u.legL.rotation.x = u.legR.rotation.x = -Math.PI / 2; v.box.position.y = -0.35; }
+      else { v.box.position.y = 0; posePerson(v.box, v.pose === 'walk', v.ph); }
+      if (v.pose === 'hammer' || v.pose === 'work') u.armR.rotation.x = -1.0 + Math.sin(v.ph * (v.pose === 'hammer' ? 6 : 3)) * 0.5;
+      if (v.pose === 'wave' || v.pose === 'cheer' || v.pose === 'yawn') { u.armR.rotation.x = -2.8; u.armR.rotation.z = -0.3 + Math.sin(v.ph * 8) * 0.25; if (v.pose !== 'wave') { u.armL.rotation.x = -2.8; u.armL.rotation.z = 0.3; } }
+      else { u.armR.rotation.z = 0; u.armL.rotation.z = 0; }
+    }
+  }
+}
+// Everyone in the courtyard cheers (a restoration step finished, the practice hut fell)
+function staffCheer(c) { const L = c && lifeGroups.get(c); if (L && L.staff) for (const v of L.staff) if (!v.hid) v.cheer = 3; }
+function staffCheerAt(x, z) { for (const [c, L] of lifeGroups) if (Math.hypot(castleMid(c)[0] - x, castleMid(c)[1] - z) < 120) staffCheer(c); }
+// ---- Tapping someone, and their card ----
+function staffTapAt(x, y) {
+  let best = null;
+  for (const L of lifeGroups.values()) for (const v of L.staff || []) {
+    if (!v.g.visible || Math.hypot(v.x - px, v.z - pz) > 14) continue;
+    const mid = new THREE.Vector3(v.g.position.x, v.g.position.y + 1.1, v.g.position.z), c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight, d = Math.hypot(x - sx, y - sy);
+    const r = Math.max(30, 0.9 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
+    if (d <= r && (!best || d < best.d)) best = { staff: true, v, L, d };
+  }
+  if (best) return best;
+  const M = staffMarkAt(x, y);
+  return M;
+}
+const STAFF_REACH = 3;
+function staffKeyE() {
+  if (anyPanelOpen()) return false;
+  let best = null;
+  for (const L of lifeGroups.values()) for (const v of L.staff || []) { const d = Math.hypot(v.x - px, v.z - pz); if (v.g.visible && d <= STAFF_REACH && Math.abs(v.y - py) < 2.5 && (!best || d < best.d)) best = { v, L, d }; }
+  if (best) { openStaff(best); return true; }
+  return false;
+}
+function openStaff(m) {
+  if (m.mark) { staffMarkTap(m); return; }
+  const v = m.v;
+  if (Math.hypot(v.x - px, v.z - pz) > STAFF_REACH + 0.5 || Math.abs(v.y - py) > 2.5) { say(fillWords(STAFF_TEXT.walk, { name: v.s.name }), 2000); return; }
+  if (tradePanel || anyPanelOpen()) return;
+  const el = document.createElement('div');
+  el.id = 'tradePanel';
+  tradePanel = { staff: true, v, c: v.c, el, note: '' };
+  el.addEventListener('click', e => {
+    if (e.target.closest('.qnot')) { closeTrade(); return; }
+    if (e.target.closest('[data-shelp]')) { staffLendHand(v); return; }
+  });
+  document.body.appendChild(el);
+  v.talk = 3;
+  renderStaff();
+  sfx('open');
+  logOnce('castle_staff_met', v.s.dept, 300000);
+}
+function renderStaff() {
+  const P = tradePanel;
+  if (!P || !P.staff) return;
+  const v = P.v, c = v.c, s = v.s, at = staffAt(c, s, sharedNow(), staffPlanFor(c)), A = STAFF_ACTS[at.act];
+  const mem = staffHero.mem[castleId(c) + '|' + s.slot], line = staffLine(s, mem && { n: mem[0], what: mem[1], day: mem[2] }, staffDayNum(), staffPlanFor(c));
+  const ask = staffChoreAsker(c), mine = ask && ask.asker === s.slot && !staffHero.act;
+  const where = at.walking ? 'On the way' : STAFF_PLACE_WORDS[A.at] || 'In the castle';
+  P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(fillWords(STAFF_TEXT.card, { name: s.name, job: STAFF_JOBS[s.job].word }))}</div></div>` +
+    `<div class="tlist"><div class="trow"><span>${esc(fillWords(STAFF_TEXT.doing, { where, what: A.words }))}</span></div><div class="trow"><span>&ldquo;${esc(P.note || line)}&rdquo;</span></div></div>` +
+    `<div class="qrow">${mine ? `<button class="tbuy" data-shelp="1">${esc(STAFF_TEXT.help)}</button> ` : ''}<button class="qnot">${esc(STAFF_TEXT.bye)}</button></div></div>`;
+}
+// ---- Lend a hand: one chore a day per castle for this hero ----
+// The chore this castle has for this hero now (not done today, the right part of the day): { id, asker, i } or null
+function staffChoreAsker(c) {
+  if (!STAFF.on || !STAFF.chores || !c) return null;
+  const day = dunToday(), part = staffDayAt(sharedNow()).part;
+  for (const ch of staffChoresToday(c, day)) {
+    const key = castleId(c) + '|' + ch.i;
+    if (staffHero.done[key] === day) continue;
+    if (staffHero.act && staffHero.act.cid === castleId(c) && staffHero.act.i === ch.i) continue;
+    const C = STAFF_CHORES.find(x => x.id === ch.id);
+    if (C.part && STAFF_PARTS[part].id !== C.part) continue;
+    return ch;
+  }
+  return null;
+}
+function staffLendHand(v) {
+  const c = v.c, ch = staffChoreAsker(c);
+  if (!ch || ch.asker !== v.s.slot || staffHero.act) return;
+  const C = STAFF_CHORES.find(x => x.id === ch.id), marks = staffChoreMarks(c, ch, dunToday());
+  // a chore's thing that is gone (the hay cart dug away): never mind, until tomorrow, no gems lost
+  const lost = marks.some(m => { if (m.kind === 'far') return false; const [x, y, z] = staffWorldAt(c, m); return !m.out && !spotFree(x, y, z); });
+  if (lost || !marks.length) {
+    staffHero.done[castleId(c) + '|' + ch.i] = dunToday();
+    tradePanel.note = fillWords(STAFF_TEXT.never, { thing: C.thing }); renderStaff(); saveGame(); return;
+  }
+  staffHero.act = { cid: castleId(c), id: ch.id, i: ch.i, asker: ch.asker, step: 0, day: dunToday(), seed };
+  staffGoalOn = true;
+  closeTrade();
+  say(C.what + '. Follow the arrow!', 3000);
+  sfx('tap');
+  drawQuests(); saveGame();
+}
+// The castle of the active chore, when it is drawn in this world, and its marks
+function staffActCastle() {
+  const A = staffHero.act;
+  if (!A || A.seed !== seed) return null;
+  for (const c of lifeGroups.keys()) if (castleId(c) === A.cid) return c;
+  return null;
+}
+function staffActMarks() {
+  const c = staffActCastle(), A = staffHero.act;
+  if (!c) return null;
+  return { c, marks: staffChoreMarks(c, A, A.day) };
+}
+// The chore's things: the next one glows (a carry: where to pick up, then where to bring it; lanterns: all still unlit)
+let staffMarkObjs = [], staffMarkKey = '';
+function staffMarkModel(kind, id) {
+  const g = new THREE.Group(), m = (geo, col, x, y, z) => { const o = new THREE.Mesh(geo, lifeMat(col, true)); o.position.set(x, y, z); g.add(o); return o; };
+  if (id === 'hay') m(new THREE.BoxGeometry(0.6, 0.4, 0.4), 0xf2d34a, 0, 0.3, 0);
+  else if (id === 'water') m(new THREE.CylinderGeometry(0.22, 0.17, 0.35, 10), 0x6fb7ff, 0, 0.25, 0);
+  else if (id === 'bread') m(new THREE.SphereGeometry(0.22, 10, 8), 0xe0a050, 0, 0.3, 0).scale.set(1.4, 0.7, 0.9);
+  else if (id === 'lanterns') { m(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), 0x5a3a20, 0, 0.8, 0); m(new THREE.BoxGeometry(0.3, 0.3, 0.3), 0xffd56b, 0, 1.75, 0); }
+  else if (id === 'hawk') { m(new THREE.SphereGeometry(0.2, 10, 8), 0xb07a4a, 0, 0.2, 0); m(new THREE.SphereGeometry(0.12, 8, 6), 0xf0e0c0, 0, 0.42, 0.06); }
+  else m(new THREE.TorusGeometry(0.16, 0.05, 6, 12, Math.PI * 1.5), 0xc9d1da, 0, 0.3, 0);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.65, 24), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
+  g.userData.kind = kind;
+  return g;
+}
+function staffMarksTick(dt) {
+  const M = staffActMarks(), A = staffHero.act;
+  const key = M ? A.cid + ':' + A.id + ':' + A.step + ':' + worldN : '';
+  if (key !== staffMarkKey) {
+    for (const o of staffMarkObjs) scene.remove(o.g);
+    staffMarkObjs = [];
+    staffMarkKey = key;
+    if (M) {
+      const C = STAFF_CHORES.find(x => x.id === A.id), show = C.tap ? M.marks.map((m, i) => i).filter(i => i >= A.step) : [A.step];
+      for (const i of show) {
+        const mk = M.marks[i];
+        if (!mk) continue;
+        const [x, y, z] = staffWorldAt(M.c, mk), g = staffMarkModel(mk.kind, A.id);
+        g.position.set(x, y, z); scene.add(g); staffMarkObjs.push({ g, i, x, y, z, far: mk.kind === 'far' });
+      }
+    }
+  }
+  if (!M) return;
+  for (const o of staffMarkObjs) {
+    o.g.rotation.y += dt;
+    o.g.position.y = o.y + Math.sin(performance.now() / 300) * 0.06;
+    if (!o.far && Math.hypot(o.x - px, o.z - pz) < 1.8 && Math.abs(o.y - py) < 3) staffMarkDone(o.i);
+  }
+}
+function staffMarkAt(x, y) {
+  for (const o of staffMarkObjs) {
+    const mid = new THREE.Vector3(o.x, o.y + 0.4, o.z), c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+    if (Math.hypot(x - sx, y - sy) <= Math.max(36, 1.2 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid))) return { staff: true, mark: true, o };
+  }
+  return null;
+}
+function staffMarkTap(m) {
+  const o = m.o;
+  if (Math.hypot(o.x - px, o.z - pz) > (o.far ? 45 : STAFF_REACH + 1)) { say('Walk closer.', 1500); return; }
+  staffMarkDone(o.i);
+}
+function staffMarkDone(i) {
+  const A = staffHero.act, M = staffActMarks();
+  if (!A || !M) return;
+  const C = STAFF_CHORES.find(x => x.id === A.id);
+  if (C.tap) { if (i < A.step) return; A.step++; }
+  else { if (i !== A.step) return; A.step++; }
+  sfx('tap');
+  staffMarkKey = '';
+  const total = M.marks.length;
+  if (A.step >= total) { staffChoreFinish(M.c); return; }
+  const n = C.tap || C.far ? A.step : Math.floor(A.step / 2) + (A.step % 2), t = C.n;
+  say(fillWords(STAFF_TEXT.step, { what: C.name, n: Math.min(n, t), t }), 1800);
+  saveGame();
+}
+async function staffChoreFinish(c) {
+  const A = staffHero.act, C = STAFF_CHORES.find(x => x.id === A.id), s = castleStaff(c)[A.asker];
+  staffHero.act = null; staffGoalOn = false; staffMarkKey = '';
+  staffHero.done[A.cid + '|' + A.i] = A.day;
+  staffMemTrim();
+  staffMemAdd(staffHero.mem, A.cid + '|' + A.asker, A.id, staffDayNumOf(A.day));
+  logEvent('castle_chore', A.id + ' ' + c.kind);
+  const ok = STAFF.choreGems > 0 && await grantOnce('chore:' + (badgeState.hero || 'hero') + ':' + A.cid + ':' + A.day + ':' + A.i, STAFF.choreGems, 'castle_chore');
+  const line = s ? s.name + ': "' + fillWords(STAFF_TEXT.thanksToday, { thing: C.thing }) + '"' : '';
+  if (ok) { addNote(line + ' ' + fillWords(STAFF_TEXT.done, { n: STAFF.choreGems })); renderUI(); } else if (line) say(line, 3000);
+  sfx('gem');
+  drawQuests(); saveGame();
+}
+// The arrow: to the chore's next thing, while the child follows it
+function staffArrow() {
+  if (!staffGoalOn || !staffHero.act) return null;
+  const M = staffActMarks(), A = staffHero.act;
+  if (!M) { const c = castlesIn(Math.floor(px - 3000), Math.floor(pz - 3000), Math.ceil(px + 3000), Math.ceil(pz + 3000)).find(k => castleId(k) === A.cid); if (!c || A.seed !== seed) return null; const t = gateStop(c); t.what = 'Castle chore'; return t; }
+  const C = STAFF_CHORES.find(x => x.id === A.id), mk = M.marks[C.tap ? A.step : A.step];
+  if (!mk) return null;
+  const [x, y, z] = staffWorldAt(M.c, mk), t = [x, z];
+  t.y = y + 0.4; t.near = 2; t.what = C.name;
+  return t;
+}
+// The Quests tab's Errands: the chore being done (Show me) or a castle's waiting chore
+function staffErrands() {
+  const out = [], A = staffHero.act;
+  if (A) { const C = STAFF_CHORES.find(x => x.id === A.id); out.push({ t: STAFF_TEXT.chore + ': ' + C.what, k: 's:' + A.cid }); }
+  return out;
+}
+// Every frame, from updateCastleLife
+function updateStaff(dt) {
+  if (!STAFF.on) { for (const L of lifeGroups.values()) for (const v of L.staff || []) v.g.visible = false; return; }
+  for (const [c, L] of lifeGroups) staffTick(c, L, dt);
+  staffFrame(dt);
+  staffMarksTick(dt);
+  if (tradePanel && tradePanel.staff) {
+    const v = tradePanel.v;
+    if (Math.hypot(v.x - px, v.z - pz) > STAFF_REACH + 3 || !v.g.visible) closeTrade();   // walking away closes the card
+    else v.talk = Math.max(v.talk, 1.3);
+  }
+}
+// ---- end of castle staff in the world ----
 // ---- Restore the saved character, then keep saving ----
 if (saved) {
   if (saved.inv) for (const k of Object.keys(saved.inv)) if (ITEMS[k] && typeof saved.inv[k] === 'number') inv[k] = saved.inv[k];
@@ -18451,6 +19384,7 @@ if (saved) {
   wlLoad(saved.wl);   // Winter Lights (0.6.189, SPEC-094)
   petWalkLoad(saved.pwk);   // Pet walks (0.6.243, SPEC-095)
   catLoad(saved.cat);   // Catapult ranges (0.6.195, SPEC-103)
+  staffLoad(saved.cs);   // Castle staff: chores and what they remember (0.6.246, SPEC-106)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
   tradeLoad(saved.tr);
@@ -18537,7 +19471,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.245';
+const VERSION = '0.6.246';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19033,6 +19967,9 @@ const MARKET_SETTINGS = [
   ['cat_on', 'catapult', 1, 0, 1], ['cat_gravity', 'catapult', 9.8, 3, 20, true], ['cat_vmax', 'catapult', 26, 10, 40, true], ['cat_speed_pumpkin', 'catapult', 1.1, 0.5, 1.5, true], ['cat_speed_rock', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_fireball', 'catapult', 1, 0.5, 1.5, true], ['cat_speed_cannonball', 'catapult', 0.85, 0.5, 1.5, true], ['cat_stage_2', 'catapult', 10, 1, 500], ['cat_stage_3', 'catapult', 25, 2, 1000], ['cat_dist_1_lo', 'catapult', 12, 3, 100], ['cat_dist_1_hi', 'catapult', 25, 4, 100], ['cat_dist_2_lo', 'catapult', 20, 3, 100], ['cat_dist_2_hi', 'catapult', 40, 4, 100], ['cat_dist_3_lo', 'catapult', 30, 3, 100], ['cat_dist_3_hi', 'catapult', 60, 4, 100], ['cat_hit_r', 'catapult', 2.5, 1, 6, true], ['cat_hut_pumpkin', 'catapult', 3, 1, 10], ['cat_hut_rock', 'catapult', 2, 1, 10], ['cat_hut_fireball', 'catapult', 1, 1, 10], ['cat_hut_cannonball', 'catapult', 1, 1, 10], ['cat_hut_move_1', 'catapult', 30, 5, 60], ['cat_hut_move_2', 'catapult', 38, 5, 60], ['cat_hut_move_3', 'catapult', 45, 5, 60], ['cat_hut_rebuild', 'catapult', 30, 5, 300], ['cat_tree_burn', 'catapult', 1, 0, 1], ['cat_burn_s', 'catapult', 4, 1, 20, true], ['cat_tip_after', 'catapult', 2, 1, 10], ['cat_res_every', 'catapult', 12, 3, 120], ['cat_quest_lo', 'catapult', 3, 1, 20], ['cat_quest_hi', 'catapult', 6, 1, 20], ['cat_badge_1', 'catapult', 10, 1, 1000], ['cat_badge_2', 'catapult', 25, 1, 1000], ['cat_badge_3', 'catapult', 50, 1, 5000], ['cat_badge_4', 'catapult', 100, 1, 10000], ['cat_per_castle', 'catapult', 1, 1, 2], ['cat_per_great', 'catapult', 2, 1, 3], ['cat_boots_on', 'catapult', 1, 0, 1], ['cat_boots_fade', 'catapult', 1, 0.3, 3, true],
   // 0.6.222 (SPEC-111): holes, trees and finer aiming
   ['cat_dig_on', 'catapult', 1, 0, 1], ['cat_dig_rock', 'catapult', 1, 0, 4], ['cat_dig_big', 'catapult', 3, 0, 3], ['cat_deeper_on', 'catapult', 1, 0, 1], ['cat_deeper_r', 'catapult', 1, 0.2, 5, true], ['cat_deeper_s', 'catapult', 30, 1, 600], ['cat_dig_max', 'catapult', 4, 1, 8], ['cat_tree_down', 'catapult', 1, 0, 1], ['cat_angle_step', 'catapult', 1, 1, 10], ['cat_pull_step', 'catapult', 0.1, 0.1, 1, true], ['cat_drag_gain', 'catapult', 0.5, 0.1, 1, true], ['cat_shift_steps', 'catapult', 5, 1, 20],
+  // 0.6.243 (SPEC-106): the Castle staff card. Staff on, people per department (castle, great castle), the castle day and its six
+  // parts, full 3D bodies (how near, how many), alarm and chase distances, chores a day and their gems, stepping aside, needs
+  ['staff_on', 'staff', 1, 0, 1], ['staff_castle_guard', 'staff', 3, 0, 12], ['staff_castle_kitchen', 'staff', 2, 0, 12], ['staff_castle_stables', 'staff', 2, 0, 12], ['staff_castle_running', 'staff', 1, 0, 12], ['staff_castle_lords', 'staff', 2, 0, 12], ['staff_castle_hunting', 'staff', 2, 0, 12], ['staff_great_guard', 'staff', 8, 0, 12], ['staff_great_kitchen', 'staff', 6, 0, 12], ['staff_great_stables', 'staff', 5, 0, 12], ['staff_great_running', 'staff', 3, 0, 12], ['staff_great_lords', 'staff', 5, 0, 12], ['staff_great_hunting', 'staff', 3, 0, 12], ['staff_day_len', 'staff', 24, 4, 240, true], ['staff_part_1', 'staff', 2, 0.5, 60, true], ['staff_part_2', 'staff', 6, 0.5, 60, true], ['staff_part_3', 'staff', 4, 0.5, 60, true], ['staff_part_4', 'staff', 6, 0.5, 60, true], ['staff_part_5', 'staff', 3, 0.5, 60, true], ['staff_part_6', 'staff', 3, 0.5, 60, true], ['staff_rig_near', 'staff', 24, 0, 64], ['staff_rig_max', 'staff', 12, 0, 30], ['staff_alarm_r', 'staff', 24, 4, 64], ['staff_chase_r', 'staff', 16, 2, 48], ['staff_chores', 'staff', 1, 0, 3], ['staff_chore_gems', 'staff', 5, 0, 100], ['staff_step_aside', 'staff', 1.2, 0.5, 4, true], ['staff_need_hungry', 'staff', 1, 0, 3, true], ['staff_need_tired', 'staff', 1, 0, 3, true], ['staff_need_bored', 'staff', 1, 0, 3, true],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -19090,6 +20027,7 @@ function applyMarket(v) {
   setDunSettings(v);   // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards
   setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
+  setStaffSettings(v);   // 0.6.243 (SPEC-106): the Castle staff card
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -23815,7 +24753,7 @@ function dunQuestsHtml() {
       : `${go}<button data-qshuf="${key}" ${entered ? 'disabled' : ''} aria-label="Shuffle">&#10227;</button>`;
     return `<div class="qrow${on ? ' qfollow' : ''}"><div class="qn"><b>${esc(dunTitle(D))}</b><div class="qs">${on ? `<span class="qon">${DUN_TEXT.following}</span> · ` : ''}${sub}</div></div>${btns}</div>`;
   };
-  const errands = [...missions.taken.map(m => ({ t: missionLine(m, m.keeper || ''), k: 'm:' + m.key })), ...keeperReqs.map(r => ({ t: keeperLine(r), k: 'k:' + r.key }))];
+  const errands = [...missions.taken.map(m => ({ t: missionLine(m, m.keeper || ''), k: 'm:' + m.key })), ...keeperReqs.map(r => ({ t: keeperLine(r), k: 'k:' + r.key })), ...staffErrands()];
   const errHtml = `<div class="qh">${DUN_TEXT.errands}</div>` + (errands.length ? errands.map(e => `<div class="qrow"><div class="qn">${esc(e.t)}</div><button data-qshow="${esc(e.k)}">${DUN_TEXT.showMe}</button></div>`).join('') : `<div class="qs">${DUN_TEXT.noErrands}</div>`);
   if (!dunParentOn()) return catQuestHtml() + errHtml + `<div class="qs" style="margin-top:8px">${DUN_TEXT.resting}</div>`;
   // Start here (0.6.183, SPEC-099): the First dive, a row of the quest engine with source "guide", gold-framed above Today's quests
@@ -23871,6 +24809,7 @@ function dunQuestClick(e) {
   if (b.dataset.qshow) {
     const [kind, key] = [b.dataset.qshow.slice(0, 1), b.dataset.qshow.slice(2)];
     if (kind === 'k') { const r = keeperReqs.find(x => x.key === key), o = r && postObjs.get(r.post); if (o) postGoal = { x: o.x, z: o.z, w: worldN }; }
+    if (kind === 's') staffGoalOn = true;   // a castle chore (0.6.246, SPEC-106)
     dunGoal = null; toggleLog(false); say('Follow the arrow.', 2000);
   }
 }
