@@ -167,6 +167,8 @@ async function load() {
   if (session.user.email === OWNER_EMAIL) loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
+  $('livesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-109: owner only, and checked by the database
+  if (session.user.email === OWNER_EMAIL) loadLives().catch(e => { $('livesMsg').textContent = 'Not available: ' + e.message; });
   $('worldsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-113: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) loadWorldsAdmin().catch(e => { $('worldsMsg').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
@@ -1031,7 +1033,7 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
-const AGREED = { terms: '9 December 2026', privacy: '9 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
+const AGREED = { terms: '9 December 2026', privacy: '10 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
 const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set" };
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {
@@ -1915,9 +1917,18 @@ const MARKET = [
   ['raft_price', 'boatmaker', 100, 1, 100000, false, 'A ready raft from the Boat maker (gems)'],
   ['raft_look_price', 'boatmaker', 40, 1, 100000, false, 'Each raft look: Painted red, Sky blue, Leafy green (gems)'],
   ['raft_crate_gems', 'boatmaker', 10, 0, 500, false, 'Gems in a floating crate (when the crate gives gems)'],
+  // 0.6.249 (SPEC-109): Staff lives (AI): the staff-lives function reads these; the game reads lives_variants
+  ['lives_on', 'lives', 1, 0, 1, false, 'Staff lives on (1) or paused (0): paused, every castle uses the built-in lines and no run starts'],
+  ['lives_price_in', 'lives', 0.10, 0, 100, true, 'Model price in (US dollars per million input tokens; batches pay half)'],
+  ['lives_price_out', 'lives', 0.50, 0, 500, true, 'Model price out (US dollars per million output tokens; batches pay half)'],
+  ['lives_variants', 'lives', 4, 1, 8, false, 'Plans for each castle size, style and day (4: 252 plans a week)'],
+  ['lives_max_len', 'lives', 90, 30, 140, false, 'Longest line (characters)'],
+  ['lives_pass', 'lives', 80, 0, 100, false, 'Pass share: a plan keeps at least this percent of its lines, or it is written again once'],
+  ['lives_run_day', 'lives', 0, 0, 6, false, 'Run day (0 Sunday to 6 Saturday, Toronto), for the week after'],
+  ['lives_run_hour', 'lives', 3, 0, 23, false, 'Run hour (Toronto)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['worlds', 'Shared worlds (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -3000,6 +3011,79 @@ document.addEventListener('click', async e => {
   }
 });
 // ---- end of purchase engine and AI costs ----
+// ---- Staff lives, AI (0.6.249, SPEC-109) ----
+// Owner only: staff_lives_owner and the staff_plans table answer nothing to anyone else. Pause is the Market prices row
+// lives_on (who, when, Undo); Reject marks one plan, which games then do not use (the built-in lines instead).
+const LIVES = { sum: null, rows: [] };
+const LIVES_PHASE = { write: 'writing the plans', check: 'checking the lines', rewrite: 'writing failed plans again', recheck: 'checking them again', done: 'done', failed: 'failed', skipped: 'not run (paused or the AI cap reached)' };
+async function loadLives() {
+  const { data, error } = await sb.rpc('staff_lives_owner');
+  if (error || !data) { $('livesSum').textContent = 'Not set up in the database yet (migration 0056).'; return; }
+  LIVES.sum = data;
+  const on = Number(marketNow.lives_on ?? 1) === 1;
+  $('livesPause').textContent = on ? 'Pause' : 'Turn back on';
+  $('livesModel').value = data.model || 'claude-haiku-5-5';
+  const { data: runs } = await sb.from('ai_runs').select('at,ok,why').eq('job', 'staff-lives').order('at', { ascending: false }).limit(1);
+  const last = runs && runs[0];
+  $('livesAlert').textContent = (on ? '' : 'Paused: every castle uses the built-in lines. ') + (last && !last.ok ? 'The last run did not work on ' + new Date(last.at).toLocaleString() + ': ' + (last.why || 'no reason given') + '.' : '');
+  $('livesSum').innerHTML = `<div><b>Cost</b>: CAD ${Number(data.cost_week).toFixed(2)} in the last 7 days, CAD ${Number(data.cost_month).toFixed(2)} this month (in the AI costs card too).</div>` +
+    '<table style="margin-top:6px"><tr><th>Week (Monday)</th><th>Plans used</th><th>Not used</th><th>Rejected by you</th><th>Lines checked</th><th>Lines dropped</th></tr>' +
+    ((data.weeks || []).length ? data.weeks.map(w => `<tr><td>${esc(w.week)}</td><td>${w.ok}</td><td>${w.unused}${w.draft ? ' (' + w.draft + ' still being checked)' : ''}</td><td>${w.rejected}</td><td>${w.checked}</td><td>${w.dropped}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">No plans yet.</td></tr>') + '</table>' +
+    '<div class="muted" style="margin-top:6px">Last runs: ' + ((data.jobs || []).length ? data.jobs.slice(0, 4).map(j => esc(j.week) + ' ' + esc(LIVES_PHASE[j.phase] || j.phase) + ' (' + (j.source === 'weekly' ? 'schedule' : 'your button') + ', ' + esc(new Date(j.updated_at).toLocaleString()) + ')').join('; ') : 'none') + '</div>';
+  const weeks = (data.weeks || []).map(w => w.week), sel = $('livesWeek'), was = sel.value;
+  sel.innerHTML = weeks.map(w => `<option>${esc(w)}</option>`).join('');
+  if (weeks.includes(was)) sel.value = was;
+  await loadLivesWeek();
+}
+async function loadLivesWeek() {
+  const week = $('livesWeek').value;
+  if (!week) { $('livesTable').innerHTML = ''; return; }
+  const { data, error } = await sb.from('staff_plans').select('size,style,day,variant,status,rejected,lines_total,lines_checked,lines_dropped,plan').eq('week', week).order('size').order('style').order('day').order('variant');
+  if (error) { $('livesTable').innerHTML = '<tr><td class="muted">' + esc(error.message) + '</td></tr>'; return; }
+  LIVES.rows = data || [];
+  const styles = ['Fortress', 'Fairy-tale', 'Palace'], days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], sizes = { tower: 'Tower house', castle: 'Castle', great: 'Great castle' };
+  $('livesTable').innerHTML = '<tr class="muted"><td>Castle</td><td>Style</td><td>Day</td><td>Plan</td><td>Story</td><td>State</td><td>Lines kept</td><td></td></tr>' + LIVES.rows.map((r, i) =>
+    `<tr><td>${sizes[r.size]}</td><td>${styles[r.style]}</td><td>${days[r.day]}</td><td>${r.variant + 1}</td><td>${esc((r.plan && r.plan.e) || '')}</td>` +
+    `<td>${r.rejected ? '<b>Rejected</b>' : r.status === 'ok' ? 'Used' : r.status === 'draft' ? 'Being checked' : 'Not used'}</td><td>${r.lines_total - r.lines_dropped} of ${r.lines_total}</td>` +
+    `<td><button class="secondary" data-livesread="${i}">Read</button> <button class="secondary" data-livesrej="${i}">${r.rejected ? 'Put back' : 'Reject'}</button></td></tr>`).join('');
+}
+$('livesWeek').addEventListener('change', () => loadLivesWeek().catch(() => {}));
+$('livesTable').addEventListener('click', async e => {
+  const rd = e.target.closest('[data-livesread]'), rj = e.target.closest('[data-livesrej]');
+  if (rd) {
+    const r = LIVES.rows[Number(rd.dataset.livesread)], p = r && r.plan;
+    $('livesPlan').innerHTML = p ? `<b>Story: ${esc(p.e)}</b><table>` + (p.s || []).map((x, i) => x ? `<tr><td>${i}. ${esc(x.j)}</td><td>${esc((x.a || []).join(', '))}</td><td>${(x.l || []).map(t => '&ldquo;' + esc(t) + '&rdquo;').join('<br>')}</td></tr>` : '').join('') + '</table>' : '';
+  }
+  if (rj) {
+    const r = LIVES.rows[Number(rj.dataset.livesrej)];
+    const { data, error } = await sb.from('staff_plans').update({ rejected: !r.rejected }).match({ week: $('livesWeek').value, size: r.size, style: r.style, day: r.day, variant: r.variant }).select('rejected');
+    $('livesMsg').textContent = error ? 'Not done: ' + error.message : data && data.length ? (r.rejected ? 'Put back.' : 'Rejected: that castle and day uses the built-in lines.') + ' Games take it up the next time they ask.' : 'Not done: only the owner\'s account can do this.';
+    loadLives().catch(() => {});
+  }
+});
+const livesRun = async week => {
+  $('livesMsg').textContent = 'Starting a run. The plans are written within a few hours (Anthropic\'s batches), then checked...';
+  const { data, error } = await sb.functions.invoke('staff-lives', { body: { action: 'run', week } });
+  $('livesMsg').textContent = !error && data && data.ok ? 'Started: ' + data.plans + ' plans for the week of ' + data.started + '. This card shows the steps as they finish.' :
+    'Not started' + (data && data.error === 'busy' ? ': a run is still going.' : data && data.error === 'paused' ? ': Staff lives is paused.' : data && data.error === 'cap' ? ': the AI cap is reached this month.' : data && data.error === 'no key' ? ': the Anthropic key is not set in Supabase yet.' : data && data.why ? ': ' + data.why : ': the function is not set up yet, or it failed.');
+  loadLives().catch(() => {});
+};
+$('livesRunThis').addEventListener('click', () => livesRun('this'));
+$('livesRunNext').addEventListener('click', () => livesRun('next'));
+$('livesPause').addEventListener('click', async () => {
+  const on = Number(marketNow.lives_on ?? 1) === 1;
+  const { data, error } = await sb.from('market_settings').upsert([{ key: 'lives_on', value: on ? 0 : 1, changed_at: new Date().toISOString() }]).select('key');
+  $('livesMsg').textContent = error || !data || !data.length ? 'Not saved: only the owner\'s account can change this.' : on ? 'Paused: games use the built-in lines from their next ask. Listed with who, when and Undo in Market prices.' : 'Turned back on.';
+  await loadMarketPrices(); loadLives().catch(() => {});
+});
+$('livesModelSave').addEventListener('click', async () => {
+  const model = $('livesModel').value.trim();
+  if (!/^[a-z0-9.-]{3,60}$/.test(model)) { $('livesMsg').textContent = 'Not saved: check the model name.'; return; }
+  const { data } = await sb.from('owner_text_settings').update({ value: model, updated_at: new Date().toISOString() }).eq('key', 'lives_model').select('key');
+  $('livesMsg').textContent = data && data.length ? 'Saved. The next run uses it; set its prices in Market prices.' : 'Not saved: only the owner\'s account can change this (or migration 0056 is not applied yet).';
+});
+// ---- end of staff lives ----
+
 // ---- Supporters (0.6.160, SPEC-083): owner only (supporters_owner and the free grants answer nothing to anyone else) ----
 const SUP_REASONS = { cost: "Can't afford it", school: 'School', tester: 'Tester', other: 'Other' };
 async function loadSupporters() {

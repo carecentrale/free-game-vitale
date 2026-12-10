@@ -70,6 +70,7 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `castle_chore` | Castle staff (0.6.246, SPEC-106): the hero finished a castle chore with Lend a hand (one a day per castle) | The chore (`hay`, `water`, `bread`, `lanterns`, `hawk`, `shoes`) and the castle size (`tower`, `castle`, `great`) | "Gameplay records" |
 | `castle_staff_met` | Castle staff (0.6.246, SPEC-106): the hero tapped someone of a castle's staff to say hello, at most once every 5 minutes | The department (`guard`, `kitchen`, `stables`, `running`, `lords`, `hunting`), never a name | "Gameplay records" |
 | `castle_detail` | Castle detail (0.6.247, SPEC-107): Castle detail is changed in Settings, or Automatic turned this device's castles to Light because it was slow near a castle (at most once every 10 minutes) | `set auto`, `set full`, `set light` or `light auto` | "Gameplay records" |
+| `staff_lives` | Staff lives (0.6.249, SPEC-109): the first time a castle's people are drawn on a day, whether they follow an AI-written plan or the built-in routine (once per castle and day) | `plan <story id>` or `built-in`, and the castle size (`tower`, `castle`, `great`) | "Gameplay records" |
 | `world_entered` | This device is connected to its shared world's live channel (0.6.87) | None | "Gameplay records" |
 | `world_players` | First list of players after connecting (0.6.87) | `players N`, this child included | "Gameplay records" |
 | `player_joined` | Another device came into the world; recorded by the leading device only, so it is not counted twice (0.6.87) | Its visit code, `players N` | "Gameplay records" |
@@ -301,6 +302,7 @@ Tables `trade_games`, `chest_lines`, `trade_keys`, `trade_listings`, `trade_offe
 | `market_catalog` | Read only (0.6.109, SPEC-050 part K), when the game opens and every 5 minutes: the owner's list of goods and prices. Nothing about the player is in the request | "World record" |
 | `market_settings` | Read only (0.6.118, SPEC-050 part J), when the game opens and every 5 minutes: the owner's Market prices, steps, amounts and times (key and number). Since 0.6.130 (SPEC-058) also the owner's Rate the game switches and numbers (`rate_on`, `rate_card`, `rate_opens`, `rate_days`, `rate_later`, `rate_year`). Nothing about the player is in the request | "World record" |
 | `bird_facts` | Read only (0.6.98, SPEC-037): the numbers of the approved bird facts, then the facts this device does not have yet, always all five reading versions. Nothing about the player is in the request | "Bird, tree and bush facts" |
+| `staff_plan_get` | Read only (0.6.249, SPEC-109, migration 0056): when a castle's people come near and this device has no plan for that castle today (at most once every 30 minutes for each plan; kept on the device for the week). The request holds only the week, the castle size, its style, the day of the week and the plan number (from the seed). Nothing about the player | "Bird, tree and bush facts" |
 
 ## 7. Shared world live messages (not stored on our servers)
 Sent over the shared world's live connection to the other devices in that world only. Each carries the sender's visit code.

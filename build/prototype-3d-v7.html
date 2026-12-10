@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.248 (3D)</title>
+<title>Adventurers of Drenerics v0.6.249 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3536,7 +3536,7 @@ const STAFF_TEXT = {
   remember: ['Thanks for the {thing} yesterday!', 'My best helper is back!', 'You again! The bread is warm today.'], thanksToday: 'Thank you for the {thing}! You are a great help.',
   never: 'Never mind, the {thing} can wait until tomorrow!', busy: 'Nothing to do right now. Come back another day!', asks: '{name} needs a hand!',
   done: 'Thank you! Here are {n} gems.', walk: 'Walk closer to {name}.', step: '{what} ({n} of {t})', chore: 'Castle chore',
-  bell: 'The castle bell: {part}.', alarm: 'The bell rings three times! The guards are on their way.', drove: 'The castle guards drove off the {name}!', cheer: 'Hooray!',
+  today: 'Today: {story}', bell: 'The castle bell: {part}.', alarm: 'The bell rings three times! The guards are on their way.', drove: 'The castle guards drove off the {name}!', cheer: 'Hooray!',
 };
 const STAFF_PLACE_WORDS = { gate: 'At the gate', wall: 'On the wall walk', wall2: 'On the wall walk', tower: 'On the tower top', yard: 'Training yard', kitchen: 'Kitchen', oven: 'Bread oven',
   pantry: 'Pantry', stable: 'Stable', smithy: 'Smithy', bench: "Carpenter's bench", wallfoot: 'By the wall', steward: "Steward's room", store: 'Store room', seat: 'Great hall',
@@ -3551,6 +3551,40 @@ const STAFF_CHORES = [
   { id: 'lanterns', name: 'Light the lanterns', asker: ['chambermaid'], tap: 'lantern', n: 4, part: 'feast', thing: 'lanterns', what: 'Light the lanterns in the courtyard' },
   { id: 'hawk', name: 'Find the lost hawk', asker: ['falconer'], far: 'high', n: 1, thing: 'hawk', what: 'Find the hawk up high and tap it' },
   { id: 'shoes', name: 'Fetch the horseshoes', asker: ['farrier'], from: 'smithy', to: 'stable', n: 4, thing: 'horseshoes', what: 'Carry horseshoes from the smithy to the farrier' },
+];
+// The stories of a day (SPEC-109): an AI-written plan names one. jobs: it needs one of them (none: any castle); chore: today's
+// chore follows it. The same list is in the staff-lives server function (docs/functions/staff-lives/logic.mjs).
+const STAFF_STORIES = [
+  { id: 'hawk_loose', words: 'The hawk slipped its jesses at dawn and flew off!', jobs: ['falconer'], chore: 'hawk' },
+  { id: 'honey_bread', words: 'The baker is trying a new honey bread today.', jobs: ['baker'], chore: 'water' },
+  { id: 'fair_news', words: 'A messenger brings news of a fair in the next valley.', jobs: ['messenger'] },
+  { id: 'lost_shoe', words: 'A horse lost a shoe on the road.', jobs: ['farrier', 'groom'], chore: 'shoes' },
+  { id: 'new_tune', words: 'The minstrel is learning a new tune.', jobs: ['minstrel'] },
+  { id: 'surprise_feast', words: 'A surprise feast tonight! The kitchen is very busy.', jobs: ['cook', 'baker'], chore: 'water' },
+  { id: 'washing_day', words: 'It is washing day. Sheets flap on every line.', jobs: ['laundress', 'chambermaid'] },
+  { id: 'first_lesson', words: 'A squire has a first shield lesson today.', jobs: ['squire', 'marshal'] },
+  { id: 'fresh_hay', words: 'A cart of fresh hay came for the horses.', jobs: ['groom'], chore: 'hay' },
+  { id: 'lantern_night', words: 'Tonight every lantern in the courtyard will glow.', jobs: ['chambermaid'], chore: 'lanterns' },
+  { id: 'gate_lunch', words: 'The gatekeeper forgot lunch. Bread is on its way!', jobs: ['baker'], chore: 'bread' },
+  { id: 'visitors', words: 'Travellers from far away are coming to visit.', jobs: ['lord', 'lady', 'usher'] },
+  { id: 'muddy_dogs', words: 'The castle dogs found a muddy puddle.', jobs: ['doghandler'] },
+  { id: 'wall_crack', words: 'A small crack in the wall needs fixing.', jobs: ['mason'] },
+  { id: 'new_cart', words: 'The carpenter is building a new hand cart.', jobs: ['carpenter'] },
+  { id: 'counting_day', words: 'Counting day: every sack and barrel gets counted.', jobs: ['clerk', 'steward'] },
+  { id: 'lost_key', words: 'The steward cannot find the cellar key.', jobs: ['steward'] },
+  { id: 'apple_baskets', words: 'Baskets of apples came in from the orchard.', jobs: ['pantler', 'cook'] },
+  { id: 'rainy_day', words: 'Grey clouds today. Everyone hurries indoors.', jobs: [] },
+  { id: 'sunny_day', words: 'A bright sunny day, just right for a walk.', jobs: [] },
+  { id: 'windy_day', words: 'A windy day! Banners flap and hats fly.', jobs: [] },
+  { id: 'quiet_day', words: 'A calm, quiet day at the castle.', jobs: [] },
+  { id: 'tower_nest', words: 'Birds are building a nest on the tower top.', jobs: ['archer', 'watchman'] },
+  { id: 'nail_order', words: 'The blacksmith has a big order of nails.', jobs: ['blacksmith'] },
+  { id: 'new_stew', words: 'The kitchen is trying a new stew.', jobs: ['cook', 'undercook'] },
+  { id: 'juice_day', words: 'Fresh apple juice for everyone at the meal.', jobs: ['butler'] },
+  { id: 'tired_traveller', words: 'A tired traveller is resting in the tower house.', jobs: ['keeper'] },
+  { id: 'door_flowers', words: 'The keeper planted new flowers by the door.', jobs: ['keeper'] },
+  { id: 'creaky_bridge', words: 'The drawbridge creaks louder than ever today.', jobs: ['gatekeeper'] },
+  { id: 'late_messenger', words: 'The messenger came back late with a muddy cloak.', jobs: ['messenger'] },
 ];
 // The owner's numbers (the Castle staff card): staff_on, people per department in a castle and a great castle, the day's
 // length and its six parts (minutes), full bodies (how near, how many), the alarm and chase distances, chores a day and
@@ -3804,12 +3838,14 @@ function staffSmallAct(s, ms) {
   if (N.tired > 0.55 && hash3(s.slot, w, 643, 5) < 0.5) return 'yawn';
   return N.bored > 0.3 ? 'chat' : 'yawn';
 }
-// The chores of one castle today (each child has their own copy): [{ id, asker: slot, i }], the same on every device
-function staffChoresToday(c, day) {
+// The chores of one castle today (each child has their own copy): [{ id, asker: slot, i }], the same on every device;
+// story: today's story of an AI-written plan (SPEC-109): its chore comes first when someone here can ask for it
+function staffChoresToday(c, day, story) {
   const staff = castleStaff(c), out = [], dn = Math.round(Date.parse(day + 'T00:00:00Z') / 864e5);
   const fits = STAFF_CHORES.filter(ch => staff.some(s => ch.asker.includes(s.job)));
+  const S = story && STAFF_STORIES.find(x => x.id === story), first = S && S.chore && fits.find(ch => ch.id === S.chore);
   for (let i = 0; i < STAFF.chores && fits.length; i++) {
-    const ch = fits[Math.floor(hash3(c.num, dn, 653 + i, seed + CASTLE_SALT) * fits.length)];
+    const ch = i === 0 && first ? first : fits[Math.floor(hash3(c.num, dn, 653 + i, seed + CASTLE_SALT) * fits.length)];
     if (out.some(o => o.id === ch.id)) continue;
     const askers = staff.filter(s => ch.asker.includes(s.job)), who = askers[Math.floor(hash3(c.num, dn, 659 + i, seed) * askers.length)];
     out.push({ id: ch.id, asker: who.slot, i });
@@ -8222,6 +8258,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.249', title: 'New castle stories every week', items: [
+    'The castle folk have new stories every week! A lost hawk, a surprise feast, a new tune: see today\'s story when you tap someone.',
+  ] },
   { v: '0.6.248', title: 'Rafts', items: [
     'Rafts! Build one from wood or get one from the Boat maker, then paddle out and find the floating crates.',
     'Build a raft from 8 Wood in your bag, or get one for gems from Wenna the Boat maker in any castle. Tap the water to launch it and paddle with the stick.',
@@ -17306,7 +17345,8 @@ function renderBoard(note = '') {
     }
   }
   if (!P.proj) body += boardTradeHtml(P.c);
-  const now = STAFF.on ? `<div class="qs" style="margin:4px 0">${esc(fillWords(STAFF_TEXT.now, { now: STAFF_PARTS[staffDayAt(sharedNow()).part].now }))}</div>` : '';   // 0.6.243 (SPEC-106): the castle day
+  const story = STAFF.on ? livesStoryWords(P.c) : '';   // 0.6.249 (SPEC-109): today's story
+  const now = STAFF.on ? `<div class="qs" style="margin:4px 0">${esc(fillWords(STAFF_TEXT.now, { now: STAFF_PARTS[staffDayAt(sharedNow()).part].now }))}${story ? ' ' + esc(fillWords(STAFF_TEXT.today, { story })) : ''}</div>` : '';   // 0.6.243 (SPEC-106): the castle day
   P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">Restoration board</div>${gemChip()}</div>${now}` +
     `<div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>`;
 }
@@ -19446,6 +19486,91 @@ function staffMemTrim() { const today = staffDayNum(); for (const [k, v] of Obje
 const staffDayNumOf = day => Math.round(Date.parse(day + 'T00:00:00Z') / 864e5);
 const staffDayNum = () => staffDayNumOf(dunToday());
 let staffPlanFor = c => null;   // SPEC-109: the AI-written plan of a castle today (null: the built-in routine)
+// ---- Staff lives (0.6.249, SPEC-109) ----
+// The castle folk's day plans, written weekly by Claude on the server (the staff-lives function) and checked there before any
+// game sees them. A castle follows one plan a day: chosen by its size, style, the day of the week and a variant from the
+// seed, the castle and the day, so every device agrees. Only that plan is asked for (staff_plan_get, when a castle with
+// staff comes near) and kept on this device for the week (kidsgame.staffPlans), so play goes on offline. With no plan
+// (offline, paused, rejected, not written), people keep their built-in routine and lines, with no message. Nothing is sent
+// but the week, size, style, day and variant. Record: staff_lives (plan or built-in, the story id, once a day).
+const LIVES_KEY = 'kidsgame.staffPlans', LIVES_MAX = 40, LIVES_RETRY = 30 * 60000, LIVES_OFFLINE = 5 * 60000;
+const livesCache = { week: '', plans: {}, asked: {}, busy: false, now: null };
+const livesHooks = { rpc: null };   // test seam: answers staff_plan_get in browser tests
+let livesVariants = 4;   // the owner's lives_variants (Market prices, part lives)
+function livesLoad() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LIVES_KEY) || 'null');
+    if (o && typeof o.week === 'string' && /^\d{4}-\d\d-\d\d$/.test(o.week) && o.plans && typeof o.plans === 'object') {
+      livesCache.week = o.week; livesCache.plans = {};
+      for (const [k, v] of Object.entries(o.plans)) if (/^(tower|castle|great):[0-2]:[0-6]:[0-7]$/.test(k)) livesCache.plans[k] = livesValid(v);
+    }
+  } catch (e) {}
+}
+function livesKeep() {
+  const keys = Object.keys(livesCache.plans);
+  if (keys.length > LIVES_MAX) for (const k of keys.slice(0, keys.length - LIVES_MAX)) delete livesCache.plans[k];
+  try { localStorage.setItem(LIVES_KEY, JSON.stringify({ week: livesCache.week, plans: livesCache.plans })); } catch (e) {}
+}
+// A plan as the server stores it, checked again here: { v: 1, e: story, s: [{ j: job, a: [6 activities], l: [lines] }] }
+function livesValid(p) {
+  if (!p || typeof p !== 'object' || p.v !== 1 || !Array.isArray(p.s) || p.s.length > 40 || !STAFF_STORIES.some(x => x.id === p.e)) return null;
+  const s = p.s.map(x => x && STAFF_JOBS[x.j] && Array.isArray(x.a) && x.a.length === 6 && x.a.every(a => typeof a === 'string' && STAFF_ACTS[a])
+    ? { j: x.j, a: x.a.slice(), l: (Array.isArray(x.l) ? x.l : []).filter(t => typeof t === 'string' && t.length > 2 && t.length <= 140).slice(0, 3) } : null);
+  return { v: 1, e: p.e, s };
+}
+// Today (the game's day, Toronto) and its week: { day: 'YYYY-MM-DD', week: its Monday, dow: 0 Monday to 6 Sunday }, worked
+// out at most every 10 seconds
+function livesToday() {
+  const t = Date.now();
+  if (livesCache.now && t - livesCache.now.at < 10000) return livesCache.now;
+  const day = dunToday(), d = Date.parse(day + 'T00:00:00Z'), dow = (new Date(d).getUTCDay() + 6) % 7;
+  return (livesCache.now = { at: t, day, dow, week: new Date(d - dow * 864e5).toISOString().slice(0, 10), num: Math.round(d / 864e5) });
+}
+// Which plan a castle follows today: size:style:day:variant
+function livesKeyOf(c, T) {
+  const size = c.kind === 'tower' ? 'tower' : c.kind === 'great' ? 'great' : 'castle', style = c.style === 'new' ? (c.main | 0) : 0;
+  const variant = Math.floor(hash3(c.num, T.num, 673, seed + CASTLE_SALT) * Math.max(1, Math.min(8, livesVariants)));
+  return size + ':' + style + ':' + T.dow + ':' + variant;
+}
+async function livesAsk(k, T) {
+  livesCache.busy = true; livesCache.asked[k] = Date.now();
+  const [size, style, day, variant] = k.split(':'), args = { p_week: T.week, p_size: size, p_style: +style, p_day: +day, p_variant: +variant };
+  try {
+    const { data, error } = livesHooks.rpc ? await livesHooks.rpc('staff_plan_get', args) : await tradeRpc('staff_plan_get', args);
+    if (error) { livesCache.asked[k] = Date.now() - LIVES_RETRY + LIVES_OFFLINE; return; }   // offline: ask again in 5 minutes
+    if (livesCache.week !== T.week) { livesCache.week = T.week; livesCache.plans = {}; }
+    livesCache.plans[k] = livesValid(data);
+    livesKeep();
+  } catch (e) { logError(e, 'staff lives'); }
+  finally { livesCache.busy = false; }
+}
+// The plan of a castle today, as the staff engine reads it: { [slot]: [6 activities], lines: { [slot]: [lines] }, story },
+// or null (the built-in routine). A plan's person whose job is not this castle's person at that slot is left out.
+staffPlanFor = c => {
+  if (!STAFF.on || !c) return null;
+  const T = livesToday(), k = livesKeyOf(c, T);
+  if (livesCache.week !== T.week) { livesCache.week = T.week; livesCache.plans = {}; livesCache.asked = {}; }
+  if (!(k in livesCache.plans)) {
+    if (!livesCache.busy && !(Date.now() - (livesCache.asked[k] || 0) < LIVES_RETRY)) livesAsk(k, T);
+    return null;
+  }
+  const P = livesCache.plans[k];
+  if (c.livesAd && c.livesAd.k === k && c.livesAd.p === P && c.livesAd.staff === c.staffList) return c.livesAd.ad;
+  let ad = null;
+  if (P) {
+    const staff = castleStaff(c);
+    ad = { lines: {}, story: P.e };
+    P.s.forEach((x, i) => { if (x && staff[i] && staff[i].job === x.j) { ad[i] = x.a; if (x.l.length) ad.lines[i] = x.l; } });
+  }
+  c.livesAd = { k, p: P, staff: c.staffList, ad };
+  if (!livesLogged[castleId(c) + T.day]) { livesLogged[castleId(c) + T.day] = 1; logEvent('staff_lives', (ad ? 'plan ' + ad.story : 'built-in') + ' ' + k.split(':')[0]); }
+  return ad;
+};
+const livesLogged = {};
+// Today's story at a castle, in words for the card (or '')
+const livesStoryWords = c => { const p = staffPlanFor(c), S = p && STAFF_STORIES.find(x => x.id === p.story); return S ? S.words : ''; };
+livesLoad();
+// ---- end of staff lives ----
 // A place of a castle in the world: [x, y, z]
 function staffWorldAt(c, p) {
   const [x, z] = cellToWorld(c, p.a - 0.5, p.b - 0.5);
@@ -19759,7 +19884,8 @@ function renderStaff() {
   const ask = staffChoreAsker(c), mine = ask && ask.asker === s.slot && !staffHero.act;
   const where = at.walking ? 'On the way' : STAFF_PLACE_WORDS[A.at] || 'In the castle';
   P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(fillWords(STAFF_TEXT.card, { name: s.name, job: STAFF_JOBS[s.job].word }))}</div></div>` +
-    `<div class="tlist"><div class="trow"><span>${esc(fillWords(STAFF_TEXT.doing, { where, what: A.words }))}</span></div><div class="trow"><span>&ldquo;${esc(P.note || line)}&rdquo;</span></div></div>` +
+    `<div class="tlist"><div class="trow"><span>${esc(fillWords(STAFF_TEXT.doing, { where, what: A.words }))}</span></div><div class="trow"><span>&ldquo;${esc(P.note || line)}&rdquo;</span></div>` +
+    (livesStoryWords(c) ? `<div class="trow"><span class="qs">${esc(fillWords(STAFF_TEXT.today, { story: livesStoryWords(c) }))}</span></div>` : '') + `</div>` +
     `<div class="qrow">${mine ? `<button class="tbuy" data-shelp="1">${esc(STAFF_TEXT.help)}</button> ` : ''}<button class="qnot">${esc(STAFF_TEXT.bye)}</button></div></div>`;
 }
 // ---- Lend a hand: one chore a day per castle for this hero ----
@@ -19767,7 +19893,8 @@ function renderStaff() {
 function staffChoreAsker(c) {
   if (!STAFF.on || !STAFF.chores || !c) return null;
   const day = dunToday(), part = staffDayAt(sharedNow()).part;
-  for (const ch of staffChoresToday(c, day)) {
+  const plan = staffPlanFor(c);
+  for (const ch of staffChoresToday(c, day, plan && plan.story)) {
     const key = castleId(c) + '|' + ch.i;
     if (staffHero.done[key] === day) continue;
     if (staffHero.act && staffHero.act.cid === castleId(c) && staffHero.act.i === ch.i) continue;
@@ -20256,7 +20383,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.248';
+const VERSION = '0.6.249';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20757,7 +20884,10 @@ const MARKET_SETTINGS = [
   ['staff_on', 'staff', 1, 0, 1], ['staff_castle_guard', 'staff', 3, 0, 12], ['staff_castle_kitchen', 'staff', 2, 0, 12], ['staff_castle_stables', 'staff', 2, 0, 12], ['staff_castle_running', 'staff', 1, 0, 12], ['staff_castle_lords', 'staff', 2, 0, 12], ['staff_castle_hunting', 'staff', 2, 0, 12], ['staff_great_guard', 'staff', 8, 0, 12], ['staff_great_kitchen', 'staff', 6, 0, 12], ['staff_great_stables', 'staff', 5, 0, 12], ['staff_great_running', 'staff', 3, 0, 12], ['staff_great_lords', 'staff', 5, 0, 12], ['staff_great_hunting', 'staff', 3, 0, 12], ['staff_day_len', 'staff', 24, 4, 240, true], ['staff_part_1', 'staff', 2, 0.5, 60, true], ['staff_part_2', 'staff', 6, 0.5, 60, true], ['staff_part_3', 'staff', 4, 0.5, 60, true], ['staff_part_4', 'staff', 6, 0.5, 60, true], ['staff_part_5', 'staff', 3, 0.5, 60, true], ['staff_part_6', 'staff', 3, 0.5, 60, true], ['staff_rig_near', 'staff', 24, 0, 64], ['staff_rig_max', 'staff', 12, 0, 30], ['staff_alarm_r', 'staff', 24, 4, 64], ['staff_chase_r', 'staff', 16, 2, 48], ['staff_chores', 'staff', 1, 0, 3], ['staff_chore_gems', 'staff', 5, 0, 100], ['staff_step_aside', 'staff', 1.2, 0.5, 4, true], ['staff_need_hungry', 'staff', 1, 0, 3, true], ['staff_need_tired', 'staff', 1, 0, 3, true], ['staff_need_bored', 'staff', 1, 0, 3, true],
   ['cd_props', 'staff', 1, 0, 1], ['cd_chickens_castle', 'staff', 4, 0, 12], ['cd_chickens_great', 'staff', 8, 0, 16], ['cd_dogs', 'staff', 2, 0, 4], ['cd_horses_castle', 'staff', 2, 0, 6], ['cd_horses_great', 'staff', 4, 0, 8], ['cd_smoke', 'staff', 1, 0, 1], ['cd_sound_r', 'staff', 20, 5, 60], ['cd_slow_fps', 'staff', 25, 10, 60], ['cd_slow_secs', 'staff', 10, 2, 60], ['cd_restore_staff', 'staff', 1, 0, 1],
   // 0.6.248 (SPEC-097): the Boat maker card. Wood for a raft, the raft's price, each raft look's price, gems in a floating crate
-  ['raft_wood', 'boatmaker', 8, 1, 200], ['raft_price', 'boatmaker', 100, 1, 100000], ['raft_look_price', 'boatmaker', 40, 1, 100000], ['raft_crate_gems', 'boatmaker', 10, 0, 500]
+  ['raft_wood', 'boatmaker', 8, 1, 200], ['raft_price', 'boatmaker', 100, 1, 100000], ['raft_look_price', 'boatmaker', 40, 1, 100000], ['raft_crate_gems', 'boatmaker', 10, 0, 500],
+  // SPEC-109: Staff lives (the staff-lives function reads them; the game uses lives_variants)
+  ['lives_on', 'lives', 1, 0, 1], ['lives_price_in', 'lives', 0.10, 0, 100, true], ['lives_price_out', 'lives', 0.50, 0, 500, true], ['lives_variants', 'lives', 4, 1, 8],
+  ['lives_max_len', 'lives', 90, 30, 140], ['lives_pass', 'lives', 80, 0, 100], ['lives_run_day', 'lives', 0, 0, 6], ['lives_run_hour', 'lives', 3, 0, 23],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -20815,7 +20945,7 @@ function applyMarket(v) {
   setDunSettings(v);   // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards
   setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
-  setStaffSettings(v); setCastleDetailSettings(v);   // 0.6.243 (SPEC-106): the Castle staff card
+  setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.248 (SPEC-097): the Boat maker card
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
@@ -30139,6 +30269,14 @@ window.gameTest = {
     detail: v => { if (v) setCastleDetail(v); return { pref: cdPref, light: cdLight() }; },
     fps: f => { cdFps(f); return { ...cdAuto }; },
     sounds: () => sfxLog.filter(k => k.startsWith('castle_')),
+  },
+  staffLives: {   // SPEC-109: rpc(fn, args) answers staff_plan_get; near() lists the castles near with their plan key and story
+    rpc: f => { livesHooks.rpc = f; },
+    clear: () => { livesCache.week = ''; livesCache.plans = {}; livesCache.asked = {}; livesCache.now = null; livesCache.busy = false; for (const c of lifeGroups.keys()) c.livesAd = null; },
+    near: () => [...lifeGroups.keys()].map(c => { const p = staffPlanFor(c), T = livesToday(); return { id: castleId(c), key: livesKeyOf(c, T), week: T.week, story: p ? p.story : null, staff: castleStaff(c).length,
+      acts: castleStaff(c).map(s => staffActOf(s, staffDayAt(sharedNow()).part, p)), line: castleStaff(c).map(s => staffLine(s, null, staffDayNum(), p)), chores: staffChoresToday(c, dunToday(), p && p.story).map(x => x.id), words: livesStoryWords(c) }; }),
+    stored: () => { try { return JSON.parse(localStorage.getItem(LIVES_KEY) || 'null'); } catch (e) { return null; } },
+    get busy() { return livesCache.busy; },
   },
   cat: {
     near: () => [...catNear.values()].map(L => ({ id: L.R.id, cats: L.cats.map(k => ({ x: k.x, y: k.y, z: k.z, body: !!k.body })), ring: L.R.ring, hut: L.hut.spot ? { x: L.hut.spot.x, z: L.hut.spot.z, k: L.hut.k, dmg: L.hut.dmg, down: L.hut.down !== null } : null, flights: L.flights.length, people: L.people.length })),

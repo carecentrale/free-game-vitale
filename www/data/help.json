@@ -547,6 +547,18 @@
         "Open Settings in the game and find Castle detail. Choose Light: no smoke, animals only near your child, and less food on the tables. Automatic (the first choice) does this by itself when the game stays slow near a castle for about 10 seconds, and goes back to Full when your child walks away.",
         "The choice is kept on this device only. What is recorded? Only that Castle detail was changed, or that Automatic turned Light on, like other gameplay records."
       ]
+    },
+    {
+      "id": "castle-folk-ai",
+      "section": "grownups",
+      "title": "Does the game use AI for the castle folk?",
+      "path": "/help/castle-folk-ai/",
+      "changed": "10 December 2026",
+      "text": [
+        "Yes. Once a week, Claude (an AI made by Anthropic) writes new day plans and short lines for the castle folk. Every line is checked by a second AI request against our rules for children, and only checked lines are stored and shown.",
+        "Nothing about your child is sent. Every child sees the same lines in the same castle. When the game is offline, or a plan is not ready, the castle folk use the lines that come with the game.",
+        "The castle folk do not chat with your child live: they only say these checked lines."
+      ]
     }
   ]
 }

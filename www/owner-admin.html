@@ -256,6 +256,17 @@
     <div id="supMsg" class="muted"></div>
     <div id="supporterParts"></div>
   </div>
+  <div class="card hide" id="livesCard">
+    <b>Staff lives, AI (owner only)</b>
+    <div class="muted">The castle folk's day plans (SPEC-109). Once a week the server function "staff-lives" has Claude write the next week's plans (one per castle size, style, day and variant: 252 with 4 variants) with Anthropic's Message Batches API, checks every line in code and with a second AI request, and stores only checked plans. Games ask for one plan at a time; with no plan (offline, paused, rejected, not used) the castle folk keep their built-in routine and lines. Nothing about any player is sent. Each run's cost is in the AI costs card and counts toward the AI cap; when the cap is reached no run starts and last week's plans repeat. The numbers (on or paused, prices, variants, line length, pass share, run day and hour) are in Market prices, part "Staff lives, AI".</div>
+    <div id="livesAlert" class="err" style="font-size:14px;margin:6px 0"></div>
+    <div id="livesSum" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px"><label>Model <input id="livesModel" style="max-width:200px"></label><button class="secondary" id="livesModelSave">Save</button>
+      <button class="secondary" id="livesRunThis">Run now (this week)</button><button class="secondary" id="livesRunNext">Run now (next week)</button><button class="secondary" id="livesPause">Pause</button></div>
+    <div class="row" style="margin-top:8px"><label class="muted">Week: <select id="livesWeek"></select></label><span id="livesMsg" class="muted"></span></div>
+    <div class="scroll" style="max-height:420px;overflow:auto"><table style="width:100%;font-size:13px" id="livesTable"></table></div>
+    <div id="livesPlan" class="muted" style="margin-top:8px"></div>
+  </div>
   <div class="card hide" id="aiCostsCard">
     <b>AI costs (owner only)</b>
     <div class="muted">Mirelo's live talks (SPEC-082 part E): what each talk really cost (Anthropic's token counts times the model's prices), money kept per talk for each product (Google's price after its fee, divided by the talks it gives in a month), and families whose AI cost in the last 30 days is above what their talks earned by more than the high-usage line. The list only shows: nothing is sent to a family and nothing changes for them. The game's monthly AI cap is worked out every hour (money kept this month from purchases with talks times the share, plus the base) and only goes up during a month; when it is reached every family gets Mirelo's built-in talks until the 1st. Anthropic's monthly limit follows it (the cap in US dollars plus the margin).</div>

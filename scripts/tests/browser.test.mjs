@@ -7905,3 +7905,38 @@ test('SPEC-097 Rafts: build, launch, paddle, step off, back to raft, a crate onc
     assert.ok(r.world, 'no world block was written');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [shoreGame()] }));
+// ---- SPEC-109 (0.6.249): AI-written staff lives ----
+test('SPEC-109: a castle follows the plan the server gives (story, lines, chore), keeps it for the week, and the built-in lines with none', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => window.gameTest.castleDetail.near().some(L => L.id === '200878,199579'), null, { timeout: 90000 });
+    const jobs = ['gatekeeper', 'watchman', 'squire', 'cook', 'baker', 'groom', 'blacksmith', 'steward', 'lord', 'lady', 'falconer', 'minstrel'];
+    const asked = await page.evaluate(jobs => {
+      const G = window.gameTest.staffLives, args = [];
+      G.clear();
+      G.rpc(async (fn, a) => { args.push({ fn, a }); return a.p_size === 'castle' ? { data: { v: 1, e: 'hawk_loose', s: jobs.map(j => ({ j, a: ['wake', 'stroll', 'eat', 'stroll', 'feast', 'sleep'], l: ['The hawk flew off! Have you seen her?'] })) } } : { data: null }; });
+      window.__livesArgs = args;
+      return true;
+    }, jobs);
+    assert.ok(asked);
+    await page.waitForFunction(() => { const x = window.gameTest.staffLives.near().find(L => L.id === '200878,199579'); return x && x.story === 'hawk_loose'; }, null, { timeout: 30000 });
+    const a = await page.evaluate(() => ({ near: window.gameTest.staffLives.near().find(L => L.id === '200878,199579'), args: window.__livesArgs, stored: window.gameTest.staffLives.stored() }));
+    assert.deepEqual(Object.keys(a.args[0].a).sort(), ['p_day', 'p_size', 'p_style', 'p_variant', 'p_week'], 'only the five values are sent');
+    assert.equal(a.args[0].fn, 'staff_plan_get');
+    assert.ok(a.near.line.every(t => t === 'The hawk flew off! Have you seen her?'), 'everyone says the plan\'s line');
+    assert.equal(a.near.chores[0], 'hawk', 'the chore follows the story');
+    assert.ok(/hawk slipped its jesses/.test(a.near.words));
+    assert.equal(a.stored.week, a.near.week);
+    assert.ok(a.stored.plans[a.near.key], 'kept on the device for the week');
+    // the guards keep their own routine (stroll is not theirs); the cook may not stroll either
+    const watch = await page.evaluate(() => window.gameTest.staffLives.near().find(L => L.id === '200878,199579').acts);
+    assert.ok(watch.length === 12);
+    // no plan (the server answers none): the built-in lines, no message
+    const b = await page.evaluate(() => { const G = window.gameTest.staffLives; G.clear(); G.rpc(async () => ({ data: null })); localStorage.removeItem('kidsgame.staffPlans'); return true; });
+    assert.ok(b);
+    await page.waitForFunction(() => { const s = window.gameTest.staffLives.stored(); return s && Object.keys(s.plans).length > 0; }, null, { timeout: 30000 });
+    const c = await page.evaluate(() => window.gameTest.staffLives.near().find(L => L.id === '200878,199579'));
+    assert.equal(c.story, null);
+    assert.ok(!c.line.includes('The hawk flew off! Have you seen her?'), 'built-in lines');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { saves: [castleLifeGame()] }));
