@@ -549,6 +549,28 @@
       ]
     },
     {
+      "id": "castle-towns-none",
+      "section": "grownups",
+      "title": "Why does my castle have no town?",
+      "path": "/help/castle-towns-none/",
+      "changed": "10 December 2026",
+      "text": [
+        "Towns come only in worlds made after this update, so the castles and land your child already knows never change. Start a new world to see them.",
+        "In a new world most castles and great castles have a town outside their gate. A few sit where there is no room for one (by water or on a steep slope); they keep the castle alone. Small tower houses never have a town."
+      ]
+    },
+    {
+      "id": "castle-towns-dig",
+      "section": "grownups",
+      "title": "Can my child dig the town?",
+      "path": "/help/castle-towns-dig/",
+      "changed": "10 December 2026",
+      "text": [
+        "Yes, like everything else in the world. The town wall, the houses, the roofs and the streets are blocks; what is dug stays dug in the saved world, and in a shared world everyone sees the change.",
+        "The furniture, the market stalls and the windmill's sails are drawn, not blocks, so they cannot be dug or taken. The townsfolk are part of the game, not other players: nothing about them is sent or recorded."
+      ]
+    },
+    {
       "id": "castle-folk-ai",
       "section": "grownups",
       "title": "Does the game use AI for the castle folk?",

@@ -32,7 +32,7 @@ const QUESTION_HINTS = [
 export const MOODS = ['cheerful', 'shy', 'proud', 'funny'];
 // What a staff member may do while answering (the game draws it): by department
 export const ACTIONS = { guard: ['wave', 'nod', 'salute', 'point'], kitchen: ['wave', 'laugh', 'nod', 'show'], stables: ['wave', 'laugh', 'nod', 'show'],
-  running: ['wave', 'nod', 'point', 'show'], lords: ['wave', 'bow', 'laugh', 'nod'], hunting: ['wave', 'laugh', 'show', 'point'] };
+  running: ['wave', 'nod', 'point', 'show'], lords: ['wave', 'bow', 'laugh', 'nod'], hunting: ['wave', 'laugh', 'show', 'point'], town: ['wave', 'laugh', 'nod', 'show'] };
 // The jobs: their words and department (the same as the game's STAFF_JOBS)
 export const JOBS = {
   gatekeeper: ['the gatekeeper', 'guard'], watchman: ['a watchman', 'guard'], archer: ['an archer', 'guard'], squire: ['a squire', 'guard'], marshal: ['the marshal', 'guard'],
@@ -43,15 +43,21 @@ export const JOBS = {
   falconer: ['the falconer', 'hunting'], doghandler: ['the dog handler', 'hunting'], minstrel: ['the minstrel', 'hunting'],
   // the people who move in with a restoration (the game's RESTORE_STAFF, 0.6.254)
   bridgekeeper: ['the bridge keeper', 'guard'], lamplighter: ['the lamplighter', 'running'], stallholder: ['a stallholder', 'running'], gardener: ['the gardener', 'lords'], bannerbearer: ['the banner bearer', 'guard'],
+  // the castle town's people (the game's town department, 0.6.258, SPEC-108)
+  miller: ['the miller', 'town'], woodcutter: ['the woodcutter', 'town'], potter: ['the potter', 'town'], candlemaker: ['the candle-maker', 'town'], weaver: ['the weaver', 'town'],
+  townsfolk: ['a townsperson', 'town'], child: ['a town child', 'town'],
 };
 // Activities of the restoration people (not in the weekly plans' list)
 export const MORE_ACT_WORDS = { bridge: 'greeting travellers at the bridge', tower_lamps: 'lighting the tower lanterns', stall: 'setting out things at the market stall',
-  garden_work: 'weeding the flower beds', banners: 'carrying the castle banner', parade: 'marching in the castle parade' };
+  garden_work: 'weeding the flower beds', banners: 'carrying the castle banner', parade: 'marching in the castle parade',
+  town_wake: 'opening the shutters', town_meal: 'eating at home', home: 'at home for the night', mill: 'grinding grain at the windmill', chop: 'splitting logs in the wood yard',
+  pots: 'shaping a pot on the wheel', candles: 'dipping candles', weave: 'weaving cloth at the loom', market: 'shopping at the market', play_town: 'playing tag in the square',
+  town_walk: 'walking to the town gate' };
 export const actWordsOf = a => ACT_WORDS[a] || MORE_ACT_WORDS[a] || 'busy with the day\'s work';
 export const SIZE_WORDS = { tower: 'a small tower house', castle: 'a castle', great: 'a great castle' };
 export const STYLE_WORDS = ['a strong stone fortress', 'a fairy-tale castle with tall pointed towers', 'a grand palace with gardens'];
 // The chores a hero may have helped with (the game's STAFF_CHORES ids) and their words
-export const HELP_WORDS = { hay: 'carrying hay', water: 'fetching water', bread: 'taking bread to the gate', lanterns: 'lighting the lanterns', hawk: 'finding the lost hawk', shoes: 'fetching horseshoes' };
+export const HELP_WORDS = { hay: 'carrying hay', water: 'fetching water', bread: 'taking bread to the gate', lanterns: 'lighting the lanterns', hawk: 'finding the lost hawk', shoes: 'fetching horseshoes', logs: 'carrying logs', flour: 'bringing flour to the baker' };
 
 // The owner's numbers (market_settings) and their starting values
 export const SETTINGS = { chat_max_len: 160, chat_price_in: 0.10, chat_price_out: 0.50 };

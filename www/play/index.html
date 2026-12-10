@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.257 (3D)</title>
+<title>Adventurers of Drenerics v0.6.258 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -1727,6 +1727,7 @@ function frontFacing(sx, sz, W, D) {
 function footprint(c) {
   const m = c.apron + (c.moat ? 4 : 0);
   c.margin = m; c.fx0 = c.sx - m; c.fz0 = c.sz - m; c.fx1 = c.sx + c.W + m; c.fz1 = c.sz + c.D + m;
+  if (c.tb) { c.fx0 = Math.min(c.fx0, c.tb.x0 - m); c.fz0 = Math.min(c.fz0, c.tb.z0 - m); c.fx1 = Math.max(c.fx1, c.tb.x1 + m); c.fz1 = Math.max(c.fz1, c.tb.z1 + m); }   // SPEC-108: and its town
   return c;
 }
 function castleInCell(gx, gz) {
@@ -1736,12 +1737,36 @@ function castleInCell(gx, gz) {
   const X = castleGap, num = Math.floor(hash3(gx, 3, gz, seed + CASTLE_SALT) * 1e9);
   if (castlesOn() && hash3(gx, 1, gz, seed + CASTLE_SALT) < 0.85) {
     const r = hash3(gx, 2, gz, seed + CASTLE_SALT);
-    let kind = r < 0.4 ? 'tower' : r < 0.75 ? 'castle' : 'great';
-    const fits = k => Math.max(CASTLE_SIZES[k].W, CASTLE_SIZES[k].D) + 2 * (APRON + 4 + Math.ceil(CASTLE_UNEVEN[k] / 2)) + 16 <= X;
+    let kind = townRec ? townKind(r) : r < 0.4 ? 'tower' : r < 0.75 ? 'castle' : 'great';   // SPEC-108: great castles more common in worlds with towns
+    const fits = k => Math.max(CASTLE_SIZES[k].W, CASTLE_SIZES[k].D) + townDepth(k) + 2 * (APRON + 4 + Math.ceil(CASTLE_UNEVEN[k] / 2)) + 16 <= X;
     while (kind !== 'tower' && !fits(kind)) kind = kind === 'great' ? 'castle' : 'tower';
     const turn = hash3(gx, 4, gz, seed + CASTLE_SALT) < 0.5;
     const W = turn ? CASTLE_SIZES[kind].D : CASTLE_SIZES[kind].W, D = turn ? CASTLE_SIZES[kind].W : CASTLE_SIZES[kind].D;
     const edge = APRON + 4 + Math.ceil(CASTLE_UNEVEN[kind] / 2) + 8;   // kept away from the cell's edges
+    // SPEC-108: in a world with towns, a castle and its town are placed together (five tries); the town stays inside the
+    // cell, on dry land, away from the start, and the whole site is levelled as one. If no place fits, the castle is placed
+    // as before, without a town.
+    if (townsOn() && kind !== 'tower') {
+      // the castle faces the start from the middle of its cell, so the town's side is known before the place is picked
+      const cx0 = CENTER + gx * X, cz0 = CENTER + gz * X, front = frontFacing(cx0 + (X - W) / 2, cz0 + (X - D) / 2, W, D);
+      const rel = townBox({ sx: 0, sz: 0, W, D, front }, kind);
+      const rx0 = Math.min(0, rel.x0), rz0 = Math.min(0, rel.z0), rx1 = Math.max(W, rel.x1), rz1 = Math.max(D, rel.z1);
+      for (let attempt = 0; attempt < 8 && !c; attempt++) {
+        const sx = cx0 + edge - rx0 + Math.floor(hash3(gx, 30 + attempt, gz, seed + CASTLE_SALT) * Math.max(1, X - 2 * edge - (rx1 - rx0)));
+        const sz = cz0 + edge - rz0 + Math.floor(hash3(gx, 40 + attempt, gz, seed + CASTLE_SALT) * Math.max(1, X - 2 * edge - (rz1 - rz0)));
+        const tb = townBox({ sx, sz, W, D, front }, kind);
+        const ux0 = sx + rx0, uz0 = sz + rz0, ux1 = sx + rx1, uz1 = sz + rz1;
+        if (ux1 > cx0 + X - edge || uz1 > cz0 + X - edge) continue;
+        if (!inPlay(ux0 - edge, uz0 - edge) || !inPlay(ux1 + edge, uz1 + edge)) continue;
+        const nx = Math.max(ux0 - APRON, Math.min(CENTER, ux1 + APRON)), nz = Math.max(uz0 - APRON, Math.min(CENTER, uz1 + APRON));
+        if (Math.hypot(nx - CENTER, nz - CENTER) < CASTLE_CLEAR) continue;
+        if (siteHeights(tb.x0, tb.z0, tb.x1 - tb.x0, tb.z1 - tb.z0, 0)[2] > 0.1) continue;   // a town is never in a lake: at most a little shore, filled
+        const hs = siteHeights(ux0, uz0, ux1 - ux0, uz1 - uz0, APRON);
+        if (hs[2] > 0.25 || hs[1] - hs[0] > 6 + CASTLE_UNEVEN[kind] + TOWN_UNEVEN) continue;   // a bigger site may be a little bumpier
+        c = makeCastle(kind, sx, sz, W, D, hs[0], hs[1], num + attempt, front);
+        if (c) c.tb = tb;
+      }
+    }
     for (let attempt = 0; attempt < 3 && !c; attempt++) {
       const sx = CENTER + gx * X + edge + Math.floor(hash3(gx, 10 + attempt, gz, seed + CASTLE_SALT) * Math.max(1, X - W - 2 * edge));
       const sz = CENTER + gz * X + edge + Math.floor(hash3(gx, 20 + attempt, gz, seed + CASTLE_SALT) * Math.max(1, X - D - 2 * edge));
@@ -1761,6 +1786,7 @@ function castleInCell(gx, gz) {
       if (st && c.fx0 < st.fx1 + 16 && c.fx1 > st.fx0 - 16 && c.fz0 < st.fz1 + 16 && c.fz1 > st.fz0 - 16) c = null;
     }
     if (c) c = castleLook(c);
+    if (c && c.tb) { if (c.style === 'new') c.town = townPlan(c); else { c.tb = null; footprint(c); } }   // SPEC-108
   }
   castleCache.set(key, c);
   return c;
@@ -1798,6 +1824,294 @@ function castlesIn(x0, z0, x1, z1, m = 0) {
   return out;
 }
 const castleCovers = (x, z, m = 0) => castlesIn(x, z, x + 1, z + 1, m).length > 0;
+
+// ---- Castle towns: the rules (0.6.258, SPEC-108) ----
+// In worlds made from 0.6.258 on, every castle and great castle has a walled town outside its gate, on the road side: a low
+// town wall with battlements, a gate where the road comes in, a market square with a well, houses with a door, windows and a
+// room, and the workshops of the trades that lived outside real castle walls (the windmill, the woodcutter's yard, the
+// potter, the candle-maker and the weaver). Walls, houses, roofs, floors and streets are real blocks in the castle's colours
+// (a child can dig anything); the furniture, stalls and windmill sails are drawn ("Castle towns in the world"). Great castles
+// are more common in these worlds. Everything comes from the seed, the castle's plan and the owner's numbers recorded in the
+// world when it was made, so every device sees the same town and nothing new is sent.
+// The world record keeps `gen` 2 and `maker` 3 (an older version reads the world as before) and adds `town` (the owner's
+// numbers), with the same numbers as a word in `oldCastles`: every older version keeps that list when it saves the world
+// again, so the towns are never lost. An older version shows the land of land-maker 3 until it is updated (playing together
+// needs the same version). Worlds made before 0.6.258 have no record: no towns, and the same castles block for block.
+// No THREE, no chance, no clock.
+const TOWN_DEF = { on: 1, great: 50, c: [60, 40, 6, 3, 8], g: [120, 60, 14, 5, 16] };   // [width, depth, houses, workshops, townsfolk]
+const TOWN_LIM = [[40, 64, 80, 160], [30, 60, 40, 80], [0, 12, 0, 24], [0, 5, 0, 5], [0, 12, 0, 24]];   // [castle min, max, great min, max]
+const TOWN_UNEVEN = 4;     // how much more uneven a site with a town may be (its slope is still inside the cell's edge)
+const TOWN_GAP = 8;        // blocks between the castle's front wall and the town wall (the moat and a little green)
+const TOWN_SHOPS = ['mill', 'wood', 'potter', 'candle', 'weaver'];   // workshops, in the order a town gets them
+const TOWN_WORKERS = { mill: 'miller', wood: 'woodcutter', potter: 'potter', candle: 'candlemaker', weaver: 'weaver' };
+let townRec = null;        // the towns of the world being played (null: none, as in every world made before 0.6.258)
+let townNext = null;       // the record a new world gets (set by the game from the owner's Castle towns card)
+function townClean(t) {
+  if (!t || typeof t !== 'object' || !Array.isArray(t.c) || !Array.isArray(t.g) || t.c.length !== 5 || t.g.length !== 5) return null;
+  const ok = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  if (!ok(t.great, 0, 100) || !(t.on === 0 || t.on === 1)) return null;
+  for (let i = 0; i < 5; i++) if (!ok(t.c[i], TOWN_LIM[i][0], TOWN_LIM[i][1]) || !ok(t.g[i], TOWN_LIM[i][2], TOWN_LIM[i][3])) return null;
+  return { on: t.on, great: t.great, c: t.c.slice(), g: t.g.slice() };
+}
+const townWord = t => 'town:1:' + [t.on, t.great, ...t.c, ...t.g].join(':');
+// The towns of a world from its record: `town`, else the word in `oldCastles` (kept by older versions), else none
+function townFrom(w) {
+  if (!w || typeof w !== 'object') return null;
+  const a = townClean(w.town);
+  if (a) return a;
+  for (const s of Array.isArray(w.oldCastles) ? w.oldCastles : []) {
+    const m = typeof s === 'string' && /^town:1:(\d+(?::\d+){11})$/.exec(s);
+    if (m) { const n = m[1].split(':').map(Number); return townClean({ on: n[0], great: n[1], c: n.slice(2, 7), g: n.slice(7, 12) }); }
+  }
+  return null;
+}
+const townsOn = () => !!(townRec && townRec.on);
+// The kind of castle in a cell of a world with towns: great castles are the owner's share (twice the old 25% by default);
+// towers and castles share the rest as before (at 25% this is exactly the old rule)
+function townKind(r) {
+  const rest = 1 - townRec.great / 100;
+  return r < 0.4 / 0.75 * rest ? 'tower' : r < rest ? 'castle' : 'great';
+}
+const townNums = kind => townRec[kind === 'great' ? 'g' : 'c'];
+const townDepth = kind => townsOn() && kind !== 'tower' ? TOWN_GAP + townNums(kind)[1] : 0;   // how far the town reaches out from the front wall
+// Where the town of a castle plan would stand: its size and its rectangle in the world (with the green before the castle).
+// c needs sx, sz, W, D, front (A comes from them).
+function townBox(c, kind) {
+  const A = c.front === 'x-' || c.front === 'x+' ? c.D : c.W, n = townNums(kind);
+  const TW = Math.min(n[0], A - 4), TD = n[1], ta0 = Math.floor((A - TW) / 2), TB1 = TOWN_GAP + TD;
+  const p = cellToWorld(c, ta0, -TB1), q = cellToWorld(c, ta0 + TW - 1, -1);
+  return { TW, TD, ta0, TB0: TOWN_GAP, TB1, x0: Math.floor(Math.min(p[0], q[0])), z0: Math.floor(Math.min(p[1], q[1])), x1: Math.floor(Math.max(p[0], q[0])) + 1, z1: Math.floor(Math.max(p[1], q[1])) + 1 };
+}
+// The town's plan, in its own frame: u across (0 to TW-1, left to right seen from the castle), w outward from the castle
+// (0 at the wall on the castle's side, TD-1 at the far wall with the gate). A town cell (u, w) is the castle cell
+// (ta0 + u, -TB0 - 1 - w); w < 0 is the green between the moat and the town wall.
+function townPlan(c) {
+  const tb = c.tb, R = n => hash3(c.num, n, 709, seed + CASTLE_SALT), great = c.kind === 'great', n = townNums(c.kind);
+  const t = { ...tb, great, MU0: Math.floor(tb.TW / 2) - 2, CW0: Math.floor(tb.TD / 2) - 1, wallM: c.wallM, trim: c.trim, roof: c.roof, bl: [] };
+  const SQW = great ? 16 : 10, SQD = great ? 12 : 8;
+  t.sq = { u0: t.MU0 + 2 - SQW / 2, u1: t.MU0 + 2 + SQW / 2, w0: t.CW0 + 1 - SQD / 2, w1: t.CW0 + 1 + SQD / 2 };
+  t.well = { u: t.MU0 + 5, w: t.sq.w0 + 1 };                                   // in the square beside the main street, toward the castle
+  t.stalls = [{ u: t.MU0 - 3, w: t.sq.w0 + 2 }, { u: t.MU0 - 3, w: t.sq.w1 - 3 }]; // two market stalls across the street (drawn)
+  // Lots of 9 by 8 blocks on both sides of the main street, from the streets outward; a building stands in the lot's outer
+  // corner, so there is always a lane on the street side and between buildings
+  const lots = [];
+  for (const side of [-1, 1]) for (const far of [0, 1]) for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+    const u0 = side < 0 ? t.MU0 - 1 - (i + 1) * 9 : t.MU0 + 5 + i * 9, w0 = far ? t.CW0 + 4 + j * 8 : t.CW0 - 1 - (j + 1) * 8;
+    if (u0 < 2 || u0 + 9 > tb.TW - 2 || w0 < 2 || w0 + 8 > tb.TD - 2) continue;
+    const mu = u0 + 4.5 - (t.sq.u0 + t.sq.u1) / 2, mw = w0 + 4 - (t.sq.w0 + t.sq.w1) / 2;
+    lots.push({ u0, w0, side, far, d: Math.hypot(mu, mw) + R(lots.length) * 3 });
+  }
+  lots.sort((p, q) => p.d - q.d);
+  const fit = (L, bw, bd) => {
+    const u0 = L.side < 0 ? L.u0 : L.u0 + 9 - bw, w0 = L.far ? L.w0 + 8 - bd : L.w0;
+    const hit = (a0, a1, b0, b1) => u0 - 1 < a1 && u0 + bw + 1 > a0 && w0 - 1 < b1 && w0 + bd + 1 > b0;
+    if (hit(t.sq.u0, t.sq.u1, t.sq.w0, t.sq.w1)) return null;
+    return { u0, w0, bw, bd, door: L.side < 0 ? 'u+' : 'u-' };
+  };
+  const take = (kind, bw, bd, from) => {
+    const order = from === 'far' ? lots.slice().reverse() : lots;
+    for (const L of order) { if (L.used) continue; const b = fit(L, bw, bd); if (b) { L.used = true; t.bl.push({ ...b, kind, n: t.bl.length }); return true; } }
+    return false;
+  };
+  const shops = TOWN_SHOPS.slice(0, n[3]);
+  if (shops.includes('mill')) take('mill', 7, 7, 'far');   // the windmill stands at the edge of the town
+  for (const s of shops) if (s !== 'mill') take(s, 7, 6);
+  for (let i = 0; i < n[2]; i++) take('house', 6, 5);
+  // each building's materials: walls of plaster, sandstone or timber with wooden posts and beams; the castle's roof mostly
+  for (const b of t.bl) {
+    const r = R(100 + b.n);
+    b.mat = b.kind === 'wood' ? T.WOOD : r < 0.45 ? T.PALE : r < 0.75 ? T.SANDST : T.WOOD;
+    b.beam = b.mat === T.WOOD ? T.DARK : T.WOOD;
+    const q = R(200 + b.n);
+    b.roof = q < 0.6 ? c.roof : [T.ROOF, T.ROOFB, T.SLATE][Math.floor(q * 10) % 3];
+  }
+  t.grid = new Int16Array(tb.TW * tb.TD);
+  t.bl.forEach((b, i) => { for (let w = b.w0; w < b.w0 + b.bd; w++) for (let u = b.u0; u < b.u0 + b.bw; u++) t.grid[w * tb.TW + u] = i + 1; });
+  return t;
+}
+// The door cells of a building: [u, w] just inside the door, and just outside it
+function townDoor(b) {
+  const dw = b.w0 + Math.floor(b.bd / 2);
+  return b.door === 'u+' ? { inU: b.u0 + b.bw - 2, outU: b.u0 + b.bw, w: dw } : { inU: b.u0 + 1, outU: b.u0 - 1, w: dw };
+}
+// One block of a building at (u, w), ry blocks above the town's floor level
+function townHouseBlock(t, b, u, w, ry) {
+  const lu = u - b.u0, lw = w - b.w0;
+  if (ry === -1) return b.kind === 'wood' ? T.EARTH : T.WOOD;
+  if (b.kind === 'mill') {   // a round stone tower, 9 high, with a pointed roof; its sails are drawn
+    const d = Math.hypot(lu + 0.5 - 3.5, lw + 0.5 - 3.5);
+    if (d > 3.4) return T.AIR;
+    if (ry <= 8) {
+      if (d <= 2.4) return T.AIR;
+      const front = b.door === 'u+' ? lu === 6 : lu === 0, back = b.door === 'u+' ? lu === 0 : lu === 6;
+      if (front && lw === 3 && ry <= 1) return T.AIR;                  // the door
+      if ((back && lw === 3 && (ry === 4 || ry === 7)) || (lw === 0 && lu === 3 && ry === 5) || (lw === 6 && lu === 3 && ry === 5)) return T.WINDOW;
+      return ry === 8 ? t.trim : T.PALE;
+    }
+    return d <= 3.4 - (ry - 9) * 0.85 ? b.roof : T.AIR;
+  }
+  const wallU = lu === 0 || lu === b.bw - 1, wallW = lw === 0 || lw === b.bd - 1;
+  const dw = Math.min(lw, b.bd - 1 - lw);
+  if (ry >= 4) {   // a gable roof: its ridge along u; the two ends are walls
+    const k = ry - 4;
+    if (dw === k) return b.roof;
+    if (dw > k && wallU) return b.mat;
+    return T.AIR;
+  }
+  if (!wallU && !wallW) return T.AIR;   // the room
+  const D = townDoor(b), doorWall = b.door === 'u+' ? lu === b.bw - 1 : lu === 0;
+  const half = b.kind === 'house' ? 0 : b.kind === 'wood' ? Math.floor(b.bd / 2) - 1 : 1;   // a house's door is 1 wide; workshops 3; the wood yard is open
+  if (doorWall && Math.abs(w - D.w) <= half && ry <= (b.kind === 'wood' ? 2 : 1)) return T.AIR;
+  if (wallU && wallW) return b.beam;                       // corner posts
+  if (ry === 3) return b.beam;                             // the beam under the roof
+  if (ry === 1 && !(doorWall && Math.abs(w - D.w) <= half + 1) && (wallU ? lw : lu) % 3 === 1) return T.WINDOW;
+  return b.mat;
+}
+// One block of the town at (u, w), ry blocks above the floor level (the castle's floor). Ground at ry -1.
+function townBlock(c, u, w, ry) {
+  const t = c.town;
+  // the well: a ring of stone around still water
+  if (Math.abs(u - t.well.u) <= 1 && Math.abs(w - t.well.w) <= 1) {
+    const mid = u === t.well.u && w === t.well.w;
+    if (ry === -2) return T.STONE;
+    if (ry === -1) return mid ? T.WATER : T.STONE;
+    if (ry === 0) return mid ? T.AIR : t.trim;
+    if (ry < -2) return T.DIRT;
+    return T.AIR;
+  }
+  if (ry < -1) return T.DIRT;
+  const street = u >= t.MU0 && u < t.MU0 + 4;
+  if (w < 0) {   // the green between the moat and the town wall, with the street across it
+    if (ry === -1) return street ? T.COBBLE : T.GRASS;
+    return T.AIR;
+  }
+  // the town wall: 2 high with battlements, the gate where the road comes in and a wide way through toward the castle
+  const far = w === t.TD - 1, near = w === 0;
+  if (u === 0 || u === t.TW - 1 || far || near) {
+    const gap = far ? street : near ? Math.abs(u + 0.5 - (t.MU0 + 2)) <= 4.5 : false;
+    if (ry === -1) return gap ? T.COBBLE : t.wallM;
+    if (gap) return far && ry === 3 ? t.wallM : T.AIR;    // the arch over the gate
+    if (far && (u === t.MU0 - 1 || u === t.MU0 + 4)) return ry <= 3 ? t.wallM : ry === 4 ? t.trim : T.AIR;   // the gate's posts
+    if (ry <= 1) return t.wallM;
+    if (ry === 2) return (u + w) % 2 === 0 ? t.wallM : T.AIR;
+    return T.AIR;
+  }
+  const k = t.grid[w * t.TW + u];
+  if (k) return townHouseBlock(t, t.bl[k - 1], u, w, ry);
+  if (ry !== -1) return T.AIR;
+  if (street || (u >= t.sq.u0 && u < t.sq.u1 && w >= t.sq.w0 && w < t.sq.w1)) return T.COBBLE;   // the main street and the square
+  if (w >= t.CW0 && w < t.CW0 + 3) return T.EARTH;                                                // the cross street
+  return T.GRASS;
+}
+// Builds one column of a town: the land under it is filled or cut to the castle's floor level
+function townColumn(c, a, b, lx, lz, top, data) {
+  const t = c.town, u = a - t.ta0, w = -t.TB0 - 1 - b, fy = c.floorY;
+  for (let y = Math.max(1, Math.min(top + 1, fy - 2)); y < H; y++) data[cellIndex(lx, y, lz)] = y - fy > 14 ? T.AIR : townBlock(c, u, w, y - fy);
+}
+// Is a castle cell (a, b) in the town's rectangle (the green in front of the town included)?
+const inTown = (c, a, b) => !!c.town && b < 0 && b >= -c.town.TB1 && a >= c.town.ta0 && a < c.town.ta0 + c.town.TW;
+// Blocks from (x, z) to the town's rectangle (0 inside)
+const townOut = (c, x, z) => Math.max(c.tb.x0 - x, x - (c.tb.x1 - 1), c.tb.z0 - z, z - (c.tb.z1 - 1), 0);
+// Where a person can stand in the town: a cell with ground under it and two blocks of air (the town's own plan; the market
+// stalls are drawn, so their cells count as taken). Worked out once per town.
+function townOpen(c) {
+  const t = c.town;
+  if (t.open) return t.open;
+  const o = new Uint8Array(t.TW * t.TD);
+  for (let w = 0; w < t.TD; w++) for (let u = 0; u < t.TW; u++) {
+    const g = townBlock(c, u, w, -1);
+    o[w * t.TW + u] = g !== T.AIR && g !== T.WATER && townBlock(c, u, w, 0) === T.AIR && townBlock(c, u, w, 1) === T.AIR ? 1 : 0;
+  }
+  for (const st of t.stalls) for (let w = st.w; w < st.w + 2; w++) for (let u = st.u; u < st.u + 2; u++) o[w * t.TW + u] = 0;
+  return (t.open = o);
+}
+// The ways through the town: a walk over open cells from the gap in the town wall on the castle's side (BFS), kept as the
+// cell each cell was reached from
+function townFrom0(c) {
+  const t = c.town;
+  if (t.from) return t.from;
+  const o = townOpen(c), from = new Int32Array(t.TW * t.TD).fill(-1), s0 = t.MU0 + 2, q = [s0];
+  from[s0] = s0;
+  for (let i = 0; i < q.length; i++) {
+    const k = q[i], u = k % t.TW, w = (k - u) / t.TW;
+    for (const [du, dw] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+      const U = u + du, Wn = w + dw, n = Wn * t.TW + U;
+      if (U < 0 || Wn < 0 || U >= t.TW || Wn >= t.TD || from[n] >= 0 || !o[n]) continue;
+      from[n] = k; q.push(n);
+    }
+  }
+  return (t.from = from);
+}
+// A town point (castle frame, middles of cells) and back: u across the town, w outward from the castle
+const townUW = (c, p) => [p.a - c.town.ta0, -c.town.TB0 - p.b];
+const townPt = (c, u, w) => ({ a: c.town.ta0 + u + 0.5, b: -c.town.TB0 - 1 - w + 0.5, l: 0, town: true });
+// Can a person walk straight from p to q (both in the town)? Every cell along the line, with room for a body, is open.
+function townSees(c, p, q) {
+  const t = c.town, o = townOpen(c), [u0, w0] = townUW(c, p), [u1, w1] = townUW(c, q), n = Math.ceil(Math.hypot(u1 - u0, w1 - w0) * 4) + 1;
+  for (let i = 0; i <= n; i++) {
+    const u = u0 + (u1 - u0) * i / n, w = w0 + (w1 - w0) * i / n;
+    for (const [du, dw] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) {
+      const U = Math.floor(u + du), Wn = Math.floor(w + dw);
+      if (U < 0 || Wn < 0 || U >= t.TW || Wn >= t.TD || !o[Wn * t.TW + U]) return false;
+    }
+  }
+  return true;
+}
+// A walk made short: from each point, straight on to the farthest point it can see (points outside the town are kept)
+function townWay(c, pts) {
+  const out = [pts[0]], inT = p => { const [u, w] = townUW(c, p); return u >= 0 && w >= 0 && u < c.town.TW && w < c.town.TD; };
+  for (let i = 0; i < pts.length - 1;) {
+    let j = i + 1;
+    if (inT(pts[i])) while (j + 1 < pts.length && inT(pts[j + 1]) && townSees(c, pts[i], pts[j + 1])) j++;
+    out.push(pts[j]); i = j;
+  }
+  return out.filter((x, i) => i === 0 || Math.hypot(x.a - out[i - 1].a, x.b - out[i - 1].b) > 0.01);
+}
+// The way from the town wall's gap to a town cell: points (castle frame), the gap first; [] when it cannot be reached
+function townVia(c, u, w) {
+  const t = c.town, from = townFrom0(c);
+  let k = w * t.TW + u;
+  if (from[k] < 0) return [];
+  const cells = [];
+  for (let n = 0; n < 10000; n++) { cells.push(k); if (from[k] === k) break; k = from[k]; }
+  return townWay(c, cells.reverse().map(k => townPt(c, k % t.TW, Math.floor(k / t.TW))));
+}
+// The nearest cell a person can reach to (u, w): a spot that a building or the well covers moves beside it
+function townNear(c, u, w) {
+  const t = c.town, from = townFrom0(c);
+  for (let r = 0; r < 12; r++) for (let dw = -r; dw <= r; dw++) for (let du = -r; du <= r; du++) {
+    if (Math.max(Math.abs(du), Math.abs(dw)) !== r) continue;
+    const U = u + du, Wn = w + dw;
+    if (U >= 0 && Wn >= 0 && U < t.TW && Wn < t.TD && from[Wn * t.TW + U] >= 0) return [U, Wn];
+  }
+  return [u, w];
+}
+// The town's places for its people and chores, in the castle's frame (SPEC-106's staff engine): [kind, a, b, via], via being
+// the way in from the town wall's gap (the staff engine walks it from the castle gate)
+function townPlaces(c) {
+  const t = c.town, out = [], at = (k, u0, w0) => { const [u, w] = townNear(c, u0, w0), v = townVia(c, u, w); out.push([k, t.ta0 + u, -t.TB0 - 1 - w, v.slice(0, -1)]); };
+  const shopKind = { mill: 'mill', wood: 'woodyard', potter: 'potter', candle: 'candle', weaver: 'loom' };
+  for (const b of t.bl) {
+    const D = townDoor(b);
+    if (b.kind === 'house') { at('home', D.inU, D.w); at('homedoor', D.outU, D.w); }
+    else if (b.kind === 'mill') at('mill', D.outU, D.w);
+    else at(shopKind[b.kind], D.inU, D.w);
+  }
+  for (let i = 0; i < 6; i++) at(i % 2 ? 'square2' : 'square', t.sq.u0 + 1 + ((i * 3) % (t.sq.u1 - t.sq.u0 - 2)), t.sq.w0 + 1 + (i % 3) * 2);
+  for (const s of t.stalls) at('square', s.u + 2, s.w + 1);
+  at('towngate', t.MU0 + 1, t.TD - 3); at('towngate', t.MU0 + 2, t.TD - 3);
+  at('logs', t.MU0 + 6, t.TD - 3);
+  return out;
+}
+// The townsfolk of a castle: the workers of its workshops, then townsfolk and children by turns, up to the world's number
+function townFolk(c) {
+  if (!c.town) return [];
+  const want = townNums(c.kind)[4], out = [];
+  for (const b of c.town.bl) if (TOWN_WORKERS[b.kind] && out.length < want) out.push(TOWN_WORKERS[b.kind]);
+  for (let i = 0; out.length < want; i++) out.push(i % 2 ? 'child' : 'townsfolk');
+  return out;
+}
+// ---- end of castle towns rules ----
 
 // ---- What a castle is made of, block by block (all in the castle's own frame: a along the front, b toward the back) ----
 const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d < -Math.PI) d += Math.PI * 2; if (d > Math.PI) d -= Math.PI * 2; return d; };
@@ -1925,7 +2239,13 @@ function buildCastles(cx, cz, data, tops, castles) {
           if (fresh && out === 1) overhang(c, lx, lz, x, z, data);
           continue;
         }
-        const apron = out - (c.moat ? 4 : 0);   // the slope back to the land: at most one block up or down per block
+        let lane = false;
+        if (c.town) {   // SPEC-108: the town, and a cobbled lane over the slope from the road to its gate
+          const [a, b] = toFrame(c, x, z);
+          if (inTown(c, a, b)) { townColumn(c, a, b, lx, lz, top, data); if (fresh && out === 1) overhang(c, lx, lz, x, z, data); continue; }
+          lane = b < -c.town.TB1 && a - c.town.ta0 >= c.town.MU0 && a - c.town.ta0 < c.town.MU0 + 4;
+        }
+        const apron = (c.town ? Math.min(out - (c.moat ? 4 : 0), townOut(c, x, z)) : out - (c.moat ? 4 : 0));   // the slope back to the land: at most one block up or down per block
         const wet = top < WATER_Y;   // over water the slope ends at water level, as a sandy shore
         const s = Math.round(fy + ((wet ? WATER_Y - 1 : top) + 1 - fy) * Math.min(1, apron / c.apron));
         const cap = wet ? T.SAND : data[cellIndex(lx, top, lz)];
@@ -1934,6 +2254,7 @@ function buildCastles(cx, cz, data, tops, castles) {
         } else {
           for (let y = top + 1; y < s; y++) data[cellIndex(lx, y, lz)] = T.DIRT;
           if (s - 1 !== top || !solid(cap)) data[cellIndex(lx, s - 1, lz)] = cap === T.SAND || cap === T.SNOW || cap === T.GRASS ? cap : T.GRASS;
+          if (lane && !wet) data[cellIndex(lx, s - 1, lz)] = T.COBBLE;
         }
         for (let y = s; y < H; y++) data[cellIndex(lx, y, lz)] = T.AIR;
         if (fresh && out === 1) overhang(c, lx, lz, x, z, data);
@@ -2252,7 +2573,7 @@ function castleNetwork() {
   };
   return roadNet;
 }
-const gateOut = c => cellToWorld(c, c.A / 2 - 0.5, -(c.margin + 8));
+const gateOut = c => cellToWorld(c, c.A / 2 - 0.5, -(c.margin + 8 + (c.town ? c.town.TB1 : 0)));   // SPEC-108: in front of the town's gate
 const roadCastle = (c, x, z, m) => x >= c.fx0 - m && x < c.fx1 + m && z >= c.fz0 - m && z < c.fz1 + m;
 // The way a road takes across the land, found on a grid of ROAD_G blocks, then smoothed and levelled
 function roadPlan(e) {
@@ -2520,7 +2841,7 @@ function upgradeWorld(w) {
     upgradedNow = true;
   } else {
     maker = 3;
-    oldCastles = new Set((w.oldCastles || []).filter(s => typeof s === 'string'));
+    oldCastles = new Set((w.oldCastles || []).filter(s => typeof s === 'string' && !s.startsWith('town:')));   // the towns' word is not a castle (SPEC-108)
     roaded = new Set((w.roaded || []).filter(k => Number.isFinite(k)));
   }
   castleCache.clear(); startTower = undefined; roadNet = null; roadCache.clear();
@@ -2925,11 +3246,11 @@ const gliderNext = (lv, S) => lv >= 5 ? null : { lv: lv + 1, name: GLIDER_LEVELS
 // The world as the rules see it
 function skyWorld() {
   return { seed, hash: hash3, ground: groundY, inPlay, center: CENTER, water: WATER_Y,
-    castles: (x0, z0, x1, z1) => castlesIn(Math.floor(x0), Math.floor(z0), Math.ceil(x1), Math.ceil(z1)).map(c => { const [x, z] = castleMid(c);
+    castles: (x0, z0, x1, z1) => castlesIn(Math.floor(x0), Math.floor(z0), Math.ceil(x1), Math.ceil(z1)).map(c => { const [x, z] = c.tb ? [(c.fx0 + c.fx1) / 2, (c.fz0 + c.fz1) / 2] : castleMid(c);   // SPEC-108: a castle with its town
       return { x, z, r: Math.max(c.fx1 - c.fx0, c.fz1 - c.fz0) / 2 + 4, name: CASTLE_NAMES[Math.floor(hash3(c.sx, 5, c.sz, seed + 61) * CASTLE_NAMES.length)] }; }) };
 }
 function skyPlan() {
-  const key = [seed, castleGap, gen, skyShapeKey, SKY.ships, SKY.speed, SKY.dock, SKY.lane].join('|');
+  const key = [seed, castleGap, gen, skyShapeKey, SKY.ships, SKY.speed, SKY.dock, SKY.lane, townRec ? townWord(townRec) : ''].join('|');
   if (!skyPlanCache || skyPlanCache.key !== key) { skyPlanCache = skyPlanMake(skyWorld(), SKY); skyPlanCache.key = key; skyChartCache = null; }
   return skyPlanCache;
 }
@@ -3333,9 +3654,11 @@ function roadPoint(road, s) {
 // Worlds tab, Go home), so everything drawn near the hero and every goal is tagged with the world's number and dropped or
 // found again when it changes: castle life (sellers, villagers), trading posts, humstones, errands' things, and the arrows.
 var worldN = 0;
-function initWorld(s, g = GEN_NOW, gap = castleGapNext) {
+// town (SPEC-108): the castle towns of a new world (the owner's numbers now); a world read from its record passes its own
+function initWorld(s, g = GEN_NOW, gap = castleGapNext, town = townNext) {
   worldN++;
   seed = s; gen = g; castleGap = gapOk(gap) ? gap : CASTLE_GAP_DEFAULT;
+  townRec = townClean(town);
   maker = 3; oldCastles = new Set(); roaded = new Set(); roadNet = null; roadMasks.clear(); upgradedNow = false;   // a new world: land-maker 3 from the start
   eatenTrees.clear(); castleRest.clear(); restPending = null;
   skyPlanCache = null; skyChartCache = null;   // sky travel (0.6.140): the plan of this world
@@ -3354,6 +3677,7 @@ function encodeWorld() {
   // older version of the game still reads the same land.
   const w = gen >= 2 ? { v: 2, seed, gen, castleGap, edits } : { v: 2, seed, edits };
   if (maker >= 3) Object.assign(w, { castleGap, maker: 3, oldCastles: [...oldCastles], roaded: [...edited] });
+  if (maker >= 3 && townRec) { w.town = townClean(townRec); w.oldCastles.push(townWord(townRec)); }   // SPEC-108: kept by older versions too (see townFrom)
   w.sky = [...edited];   // changed chunks that have their sky islands (0.6.140)
   if (eatenTrees.size) w.eaten = [...eatenTrees.values()].map(e => [e.x, e.z, e.day, e.back]);   // trees eaten by dragons (0.6.81)
   if (restoredIds.length) w.restored = restoredIds.slice(-200);   // 0.6.91 (SPEC-038)
@@ -3363,7 +3687,7 @@ function encodeWorld() {
 function applyWorld(w) {
   restoredIds = Array.isArray(w.restored) ? w.restored.filter(Number.isInteger) : [];   // 0.6.91 (SPEC-038)
   // A world with no land-maker record was made before 0.6.76: it keeps land-maker 1, with no new caves or castles
-  initWorld(w.seed, w.gen === 2 ? 2 : 1, w.castleGap);
+  initWorld(w.seed, w.gen === 2 ? 2 : 1, w.castleGap, w.maker >= 3 ? townFrom(w) : null);   // towns only in a world that recorded them (SPEC-108)
   maker = 0;   // until the record is read (upgradeWorld below)
   for (const [cx, cz, b64] of w.edits) {
     let data = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
@@ -3387,7 +3711,7 @@ const OLD_SIZE = 40;
 function applyOld(b64, s) {
   const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
   if (bytes.length !== OLD_SIZE * H * OLD_SIZE) return false;
-  initWorld(s, 1);
+  initWorld(s, 1, undefined, null);
   maker = 0;
   for (let x = 0; x < OLD_SIZE; x++) for (let z = 0; z < OLD_SIZE; z++) for (let y = 0; y < H; y++) {
     writeBlock(CENTER + x, y, CENTER + z, bytes[(y * OLD_SIZE + z) * OLD_SIZE + x]);
@@ -3415,6 +3739,7 @@ const STAFF_DEPTS = {
   guard: { name: 'Guard', cols: [0x8a9099, 0xc9d1da] }, kitchen: { name: 'Kitchen', cols: [0xf4ecd8, 0xe8d18a] },
   stables: { name: 'Stables and crafts', cols: [0x7a5230, 0xb8864b] }, running: { name: 'Running the castle', cols: [0x24365e, 0x3f5a8f] },
   lords: { name: "The lord's rooms", cols: [0x9b1f2e, 0xe0b43a] }, hunting: { name: 'Hunting and music', cols: [0x3f7d3a, 0x8fbf5a] },
+  town: { name: 'Town', cols: [0x8a6d3b, 0xd9b26a] },   // SPEC-108: the townsfolk outside the gate (their number is the world's, not a department count)
 };
 const STAFF_DEPT_IDS = ['guard', 'kitchen', 'stables', 'running', 'lords', 'hunting'];
 // The castle day: six parts, in order, on the shared clock. Lengths in minutes are the owner's (staff_part_1 to 6).
@@ -3474,6 +3799,18 @@ const STAFF_ACTS = {
   garden_work: { at: 'garden', pose: 'work', words: 'Weeding the flower beds' },
   banners: { at: 'yard', loop: 'gate', every: 30, pose: 'watch', words: 'Carrying the castle banner' },
   parade: { at: 'gate', loop: 'well', every: 8, pose: 'watch', words: 'Marching in the castle parade' },
+  // SPEC-108: the townsfolk (town places come from townPlaces; home is inside their house, out of sight)
+  town_wake: { at: 'homedoor', pose: 'yawn', words: 'Opening the shutters' },
+  town_meal: { at: 'home', pose: 'sit', hide: true, words: 'Eating at home' },
+  home: { at: 'home', pose: 'idle', hide: true, words: 'At home for the night' },
+  mill: { at: 'mill', pose: 'work', words: 'Grinding grain at the windmill' },
+  chop: { at: 'woodyard', loop: 'logs', every: 25, pose: 'hammer', words: 'Splitting logs in the wood yard' },
+  pots: { at: 'potter', pose: 'work', words: 'Shaping a pot on the wheel' },
+  candles: { at: 'candle', pose: 'work', words: 'Dipping candles' },
+  weave: { at: 'loom', pose: 'work', words: 'Weaving cloth at the loom' },
+  market: { at: 'square', loop: 'square2', every: 25, pose: 'idle', words: 'Shopping at the market' },
+  play_town: { at: 'square', loop: 'square2', every: 4, pose: 'idle', words: 'Playing tag in the square' },
+  town_walk: { at: 'towngate', loop: 'square', every: 30, pose: 'idle', words: 'Walking to the town gate' },
 };
 // One row per job. acts: the activity for each of the six parts (dawn, morning, meal, afternoon, feast, night). can: the
 // other activities an AI-written plan may give this job (SPEC-109); anything else uses `acts`. watch: stays on watch at
@@ -3512,6 +3849,14 @@ const STAFF_JOBS = {
   stallholder: { dept: 'running', word: 'a stallholder', prop: 'bag', acts: ['wake', 'stall', 'eat', 'stall', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'The market hall is open again! Look at all these apples.' },
   gardener: { dept: 'lords', word: 'the gardener', prop: 'bucket', acts: ['wake', 'garden_work', 'eat', 'garden_work', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'The flowers came back the day the garden was planted.' },
   bannerbearer: { dept: 'guard', word: 'the banner bearer', prop: 'banner', acts: ['march', 'banners', 'eat', 'banners', 'feast', 'sleep'], can: ['rest'], line: 'Our banners fly high again. Look at them flap!' },
+  // SPEC-108: the town (market in the morning, home for the night)
+  miller: { dept: 'town', word: 'the miller', prop: 'bag', acts: ['town_wake', 'mill', 'town_meal', 'mill', 'town_meal', 'home'], can: ['market'], line: 'The wind turns the sails, and the sails grind the flour.' },
+  woodcutter: { dept: 'town', word: 'the woodcutter', prop: 'hammer', acts: ['town_wake', 'chop', 'town_meal', 'chop', 'town_meal', 'home'], can: ['market'], line: 'Stack the logs high and keep them dry!' },
+  potter: { dept: 'town', word: 'the potter', prop: 'apron', acts: ['town_wake', 'pots', 'town_meal', 'pots', 'town_meal', 'home'], can: ['market'], line: 'Round and round goes the wheel, and up comes a pot.' },
+  candlemaker: { dept: 'town', word: 'the candle-maker', prop: 'apron', acts: ['town_wake', 'candles', 'town_meal', 'candles', 'town_meal', 'home'], can: ['market'], line: 'Dip, cool, dip again. That is how a candle grows.' },
+  weaver: { dept: 'town', word: 'the weaver', prop: 'bag', acts: ['town_wake', 'weave', 'town_meal', 'weave', 'town_meal', 'home'], can: ['market'], line: 'Over, under, over, under. Cloth for the whole town!' },
+  townsfolk: { dept: 'town', word: 'a townsperson', prop: 'bag', acts: ['town_wake', 'market', 'town_meal', 'town_walk', 'town_meal', 'home'], can: ['market', 'town_walk'], line: 'Good day! The market has the best apples today.' },
+  child: { dept: 'town', word: 'a town child', prop: 'none', acts: ['town_wake', 'play_town', 'town_meal', 'play_town', 'town_meal', 'home'], can: ['market'], line: 'Want to play tag? Catch me if you can!' },
 };
 // SPEC-107: who a finished restoration project brings (a second minstrel with the banners)
 const RESTORE_STAFF = { bridge: ['bridgekeeper'], towers: ['lamplighter'], hall: ['stallholder', 'stallholder'], garden: ['gardener'], banners: ['bannerbearer', 'minstrel'] };
@@ -3524,7 +3869,7 @@ const STAFF_FILL = {
   lords: ['lord', 'lady', 'usher', 'laundress', 'chambermaid'],
   hunting: ['falconer', 'minstrel', 'doghandler'],
 };
-const STAFF_BUBBLE = { guard: 'shield', kitchen: 'bread', stables: 'horse', running: 'key', lords: 'cup', hunting: 'note' };
+const STAFF_BUBBLE = { guard: 'shield', kitchen: 'bread', stables: 'horse', running: 'key', lords: 'cup', hunting: 'note', town: 'wheat' };
 // 60 original names (working names until the Lore Keeper's R-009), picked by the seed: never two alike in one castle
 const STAFF_NAMES = ['Hilde', 'Bram', 'Oswin', 'Marta', 'Tobin', 'Elske', 'Rolf', 'Wenna', 'Garric', 'Ilsa', 'Peddo', 'Ottla', 'Fenwick', 'Rosamund', 'Aldo', 'Brisa',
   'Cuthan', 'Della', 'Edric', 'Fia', 'Godwin', 'Hesper', 'Ivo', 'Jessa', 'Kester', 'Linnet', 'Merrick', 'Nessa', 'Orrin', 'Pella', 'Quill', 'Rowan', 'Sabel', 'Tamsin',
@@ -3541,7 +3886,9 @@ const STAFF_TEXT = {
 const STAFF_PLACE_WORDS = { gate: 'At the gate', wall: 'On the wall walk', wall2: 'On the wall walk', tower: 'On the tower top', yard: 'Training yard', kitchen: 'Kitchen', oven: 'Bread oven',
   pantry: 'Pantry', stable: 'Stable', smithy: 'Smithy', bench: "Carpenter's bench", wallfoot: 'By the wall', steward: "Steward's room", store: 'Store room', seat: 'Great hall',
   dais: 'Great hall', halldoor: 'Great hall door', laundry: 'Laundry lines', lantern: 'Courtyard', lantern2: 'Courtyard', perch: 'Courtyard', kennel: 'Kennel', garden: 'Garden',
-  music: 'Courtyard', rest: 'Courtyard', bed: 'In bed', out: 'Out on the road', stall: 'Market', bridge: 'At the bridge', well: 'By the well' };
+  music: 'Courtyard', rest: 'Courtyard', bed: 'In bed', out: 'Out on the road', stall: 'Market', bridge: 'At the bridge', well: 'By the well',
+  home: 'At home', homedoor: 'In the town', mill: 'The windmill', woodyard: 'Wood yard', logs: 'Log pile', potter: "Potter's workshop", candle: "Candle-maker's workshop",
+  loom: "Weaver's workshop", square: 'Market square', square2: 'Market square', towngate: 'Town gate' };
 // Chores (SPEC-106 part 6): each is a few walks or taps. from/to: kinds of place; n: how many times; tap: marks to tap;
 // far: a mark up high (the hawk). part: only in that part of the day. thing: the word in thanks and memory lines.
 const STAFF_CHORES = [
@@ -3551,6 +3898,9 @@ const STAFF_CHORES = [
   { id: 'lanterns', name: 'Light the lanterns', asker: ['chambermaid'], tap: 'lantern', n: 4, part: 'feast', thing: 'lanterns', what: 'Light the lanterns in the courtyard' },
   { id: 'hawk', name: 'Find the lost hawk', asker: ['falconer'], far: 'high', n: 1, thing: 'hawk', what: 'Find the hawk up high and tap it' },
   { id: 'shoes', name: 'Fetch the horseshoes', asker: ['farrier'], from: 'smithy', to: 'stable', n: 4, thing: 'horseshoes', what: 'Carry horseshoes from the smithy to the farrier' },
+  // SPEC-108: the town's chores
+  { id: 'logs', name: 'Carry logs', asker: ['woodcutter'], from: 'logs', to: 'woodyard', n: 3, thing: 'logs', what: 'Carry logs from the pile to the wood yard' },
+  { id: 'flour', name: 'Flour for the baker', asker: ['miller'], from: 'mill', to: 'oven', n: 2, thing: 'flour', what: 'Bring flour from the windmill to the baker' },
 ];
 // The stories of a day (SPEC-109): an AI-written plan names one. jobs: it needs one of them (none: any castle); chore: today's
 // chore follows it. The same list is in the staff-lives server function (docs/functions/staff-lives/logic.mjs).
@@ -3632,6 +3982,7 @@ function castleStaff(c) {
   else {
     const cnt = STAFF.count[c.kind === 'great' ? 'great' : 'castle'];
     for (const d of STAFF_DEPT_IDS) for (let i = 0; i < cnt[d]; i++) out.push({ job: STAFF_FILL[d][i % STAFF_FILL[d].length] });
+    for (const job of townFolk(c)) out.push({ job });   // SPEC-108: the town's people (their number is the world's)
     // SPEC-107: a finished restoration project brings new people, after everyone else (so nobody else's place changes);
     // with all five projects done they march in a little parade at the evening feast
     for (const id of Object.keys(RESTORE_STAFF)) if (done.includes(id)) for (const job of RESTORE_STAFF[id]) out.push({ job, from: id, parade: done.length >= 5 });
@@ -3742,12 +4093,14 @@ function staffPlaces(c) {
   }
   add('bed', Math.floor(K.stair.a), Math.floor(K.stair.b - K.stair.R - 1), 0);
   P.bed[0].bed = true;
+  if (c.town) for (const [k, a, b, via] of townPlaces(c)) (P[k] || (P[k] = [])).push({ a: a + 0.5, b: b + 0.5, l: 0, out: false, town: true, via });   // SPEC-108
   c.staffReal = Object.keys(P);   // the kinds of place this castle really has (SPEC-107 draws workplaces only there)
   cdFurnish(c, P);
   // anything missing: the nearest kind that exists, so a person always has somewhere to be
   const fallback = { stall: 'rest', bridge: 'gate', oven: 'kitchen', pantry: 'kitchen', smithy: 'stable', bench: 'stable', wallfoot: 'stable', laundry: 'rest', kennel: 'garden', perch: 'garden', music: 'rest',
     store: 'steward', steward: 'rest', garden: 'rest', yard: 'rest', hay: 'stable', stable: 'rest', lantern: 'rest', lantern2: 'lantern', well: 'rest', gate: 'rest',
-    wall: 'gate', wall2: 'wall', tower: 'wall', seat: 'rest', dais: 'seat', kitchen: 'seat', halldoor: 'seat', hallin: 'halldoor', rest: 'gate', out2: 'out' };
+    wall: 'gate', wall2: 'wall', tower: 'wall', seat: 'rest', dais: 'seat', kitchen: 'seat', halldoor: 'seat', hallin: 'halldoor', rest: 'gate', out2: 'out',
+    square: 'rest', square2: 'square', home: 'square', homedoor: 'home', mill: 'square', woodyard: 'square', logs: 'woodyard', potter: 'square', candle: 'square', loom: 'square', towngate: 'square' };
   for (let k = 0; k < 4; k++) for (const [want, have] of Object.entries(fallback)) if (!P[want] && P[have]) P[want] = P[have].slice();
   if (!P.rest) add('rest', mid, 6);
   if (!P.lantern2) P.lantern2 = (P.lantern || P.rest).slice().reverse();
@@ -3756,6 +4109,7 @@ function staffPlaces(c) {
 }
 // The zone a place is in (for the way between two places): the courtyard, the keep's hall, upstairs, the wall, a tower, outside
 function staffZone(c, p) {
+  if (p.town) return 'town';
   if (p.out) return 'out';
   if (c.kind === 'tower') return 'yard';
   const K = c.keep;
@@ -3768,20 +4122,26 @@ function staffZone(c, p) {
 // up to bed). Points marked hide are out of sight. The wall and tower people stay where they are.
 function staffWay(c, p, q) {
   const zp = staffZone(c, p), zq = staffZone(c, q), K = c.keep;
-  if (zp === zq || zp === 'wall' || zq === 'wall' || zp === 'tower' || zq === 'tower') return [p, q];
+  if ((zp === zq && zp !== 'town') || zp === 'wall' || zq === 'wall' || zp === 'tower' || zq === 'tower') return [p, q];
   const gateIn = { a: c.A / 2, b: c.kind === 'tower' ? -1 : 4, l: 0 }, gateOut = { a: c.A / 2, b: c.kind === 'tower' ? -3 : -2, l: 0, out: true };
   if (c.kind === 'tower') return zp === 'out' || zq === 'out' ? [p, gateOut, q] : [p, q];
   const doorOut = { a: (K.a0 + K.a1) / 2, b: K.b0 - 1.5, l: 0 }, doorIn = { a: (K.a0 + K.a1) / 2, b: K.b0 + 2, l: 0 };
-  const toYard = z => z === 'keep' || z === 'up' ? [doorIn, doorOut] : z === 'out' ? [gateOut, gateIn] : [];
+  // SPEC-108: a town place is reached from the castle gate along its way through the town's streets (via)
+  const toYard = (z, x) => z === 'keep' || z === 'up' ? [doorIn, doorOut] : z === 'out' ? [gateOut, gateIn] : z === 'town' ? [...x.via.slice().reverse(), gateOut, gateIn] : [];
   const mark = (x, z) => z === 'up' ? { ...x, hide: true } : x;   // upstairs (in bed) is out of sight, and so is the stair up to it
-  const pts = [mark(p, zp), ...toYard(zp), ...toYard(zq).slice().reverse(), mark(q, zq)];
+  if (zp === 'town' && zq === 'town') {   // kept, as the places never change
+    const m = c.townWays || (c.townWays = new Map()), k = p.a + ',' + p.b + '|' + q.a + ',' + q.b;
+    if (!m.has(k)) m.set(k, townWay(c, [p, ...p.via.slice().reverse(), ...q.via, q]));
+    return m.get(k);
+  }
+  const pts = [mark(p, zp), ...toYard(zp, p), ...toYard(zq, q).slice().reverse(), mark(q, zq)];
   return pts.filter((x, i) => i === 0 || Math.hypot(x.a - pts[i - 1].a, x.b - pts[i - 1].b) + Math.abs(x.l - pts[i - 1].l) > 0.01);
 }
 // The activity of a person in a part of the day: the job's own routine, or an AI-written plan's (SPEC-109) when it names
 // an activity this job may do
 function staffActOf(s, part, plan) {
   if (s.parade && part === 4) return 'parade';   // SPEC-107: every project done, a parade at the evening feast
-  const J = STAFF_JOBS[s.job], p = plan && plan[s.slot] && plan[s.slot][part];
+  const J = STAFF_JOBS[s.job], p = plan && J.dept !== 'town' && plan[s.slot] && plan[s.slot][part];   // the weekly plans are for the castle folk
   if (p && (J.acts.includes(p) || J.can.includes(p)) && STAFF_ACTS[p]) return p;
   return J.acts[part];
 }
@@ -3878,7 +4238,7 @@ function staffLine(s, mem, todayNum, plan) {
     if (mem.n >= 3) return STAFF_TEXT.remember[1];
     if (s.job === 'baker') return STAFF_TEXT.remember[2];
   }
-  if (plan && plan.lines && Array.isArray(plan.lines[s.slot]) && plan.lines[s.slot].length) return plan.lines[s.slot][todayNum % plan.lines[s.slot].length];
+  if (plan && s.dept !== 'town' && plan.lines && Array.isArray(plan.lines[s.slot]) && plan.lines[s.slot].length) return plan.lines[s.slot][todayNum % plan.lines[s.slot].length];
   return STAFF_JOBS[s.job].line;
 }
 const fillWords = (t, o) => String(t).replace(/\{(\w+)\}/g, (m, k) => o[k] !== undefined ? o[k] : m);
@@ -6771,6 +7131,9 @@ function badgesHtml() {
 // ---- end of badges ----
 // Castle spacing X for a new world: the last value read from the server (or 500). Read again below once the game is open.
 try { const g = Number(localStorage.getItem('kidsgame.castleGap')); if (gapOk(g)) castleGapNext = g; } catch (e) {}
+// SPEC-108: the towns a new world gets: the owner's Castle towns card as last read on this device, else the starting numbers
+townNext = townClean(TOWN_DEF);
+try { const t = localStorage.getItem('kidsgame.town'); if (t === 'off') townNext = null; else if (t) townNext = townClean(JSON.parse(t)) || townNext; } catch (e) {}
 if (!worldLoaded) initWorld(Math.floor(Math.random() * 999999) + 1);
 let worldSource = !worldLoaded ? 'new' : (saved.world.v === 2 ? 'save' : 'old save');
 
@@ -8258,6 +8621,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.258', title: 'Castle towns', items: [
+    'New worlds: castles now have towns outside their gates, with houses, a windmill and workshops. Great castles are more common too.',
+    'Meet the townsfolk: the miller, the woodcutter, the potter, the candle-maker and the weaver. Help them carry logs or bring flour to the baker!',
+  ] },
   { v: '0.6.257', title: 'Castle chats', items: [
     'If a grown-up turns on Castle chats, you can ask the castle folk questions! Tap someone, then pick a question, and they answer in their own way.',
     'You get a few chats every day. When they are used up, you can ask a grown-up for more.',
@@ -14453,6 +14820,7 @@ function makeLife(c) {
   }
   if (c.style === 'new') castleDecor(c, bin);   // 0.6.81 (SPEC-020): furnished rooms, spires and flags, the garden, signposts
   if (STAFF.on) cdFurniture(c, bin);   // 0.6.254 (SPEC-107): the workplaces
+  if (c.town) townDecor(c, bin);   // 0.6.258 (SPEC-108): the town's furniture, stalls and log pile
   for (const m of bin.meshes()) group.add(m);
   // Villagers who walk from place to place in the courtyard
   const walkers = STAFF.on ? 0 : c.kind === 'great' ? 5 : c.kind === 'castle' ? 2 : 0;   // 0.6.243 (SPEC-106): the castle staff take their place
@@ -14469,6 +14837,7 @@ function makeLife(c) {
   scene.add(group);
   const L = { group, people, y, vendors, board };
   if (STAFF.on) { makeStaff(c, L); cdMake(c, L); }   // 0.6.243 (SPEC-106), 0.6.254 (SPEC-107)
+  townMake(c, L);   // 0.6.258 (SPEC-108): the windmill's sails
   drawRestore(c, L);
   return L;
 }
@@ -19690,7 +20059,7 @@ function staffWorldAt(c, p) {
   return [x, p.out ? (landTopNow(x, z) || c.floorY) : c.floorY + p.l, z];
 }
 // ---- Looks ----
-const STAFF_3D = { guard: 1, kitchen: 3, stables: 3, running: 3, lords: 0, hunting: 4 };   // the outfit row of HERO_OUTFITS for each department
+const STAFF_3D = { guard: 1, kitchen: 3, stables: 3, running: 3, lords: 0, hunting: 4, town: 3 };   // the outfit row of HERO_OUTFITS for each department
 const STAFF_CAPE = { lords: true, hunting: true, guard: true };
 function staffPropMesh(kind, deptCol) {
   const g = new THREE.Group(), m = (geo, col, x, y, z, glow) => { const o = new THREE.Mesh(geo, lifeMat(col, glow)); o.position.set(x, y, z); g.add(o); return o; };
@@ -19782,7 +20151,7 @@ function staff3Set(st, k) {
 function staff3Free(root) { if (!root) return; root.parent && root.parent.remove(root); root.traverse(o => { if (o.isMesh && o.material && !o.material.userData.shared) o.material.dispose(); }); }
 function staffDrop(L) { for (const v of L.staff || []) { v.gone = true; if (v.st3 && v.st3.root) { staff3Free(v.st3.root); staff3Built--; } } }
 // ---- Picture bubbles (never words) ----
-const STAFF_PICS = { bread: '\u{1F35E}', horse: '\u{1F434}', note: '\u{1F3B5}', key: '\u{1F511}', cup: '\u{1F95B}', shield: '\u{1F6E1}', zzz: '\u{1F4A4}', soup: '\u{1F963}', yawn: '\u{1F971}', cheer: '\u{1F389}', think: '\u{1F4AD}' };
+const STAFF_PICS = { wheat: '\u{1F33E}', bread: '\u{1F35E}', horse: '\u{1F434}', note: '\u{1F3B5}', key: '\u{1F511}', cup: '\u{1F95B}', shield: '\u{1F6E1}', zzz: '\u{1F4A4}', soup: '\u{1F963}', yawn: '\u{1F971}', cheer: '\u{1F389}', think: '\u{1F4AD}' };
 const staffPicTex = {};
 function staffBubble(kind) {
   if (!staffPicTex[kind]) {
@@ -19804,6 +20173,7 @@ function makeStaff(c, L) {
     const g = new THREE.Group(), scarf = wlf ? WL_SCARVES[s.slot % WL_SCARVES.length][0] : 0, box = staffBox(c, s, scarf);
     g.add(box);
     const bang = bangSprite(); bang.position.y = 2.5; bang.visible = false; g.add(bang);
+    if (s.job === 'child') g.scale.setScalar(0.72);   // SPEC-108: the town's children are smaller
     g.visible = false;
     L.group.add(g);
     return { s, g, box, bang, bubble: null, bubbleK: '', cn: c.num, c, x: null, y: 0, z: 0, yaw: 0, ph: s.slot, off: 0, scarf, st3: null, k: 0, alarm: null, talk: 0, cheer: 0, cool: 0 };
@@ -19813,8 +20183,9 @@ function makeStaff(c, L) {
 // Where the courtyard's monsters are: the nearest within r of the castle's walls (in a shared world, the leader's monsters)
 function staffFoe(c, r) {
   let best = null, bd = r;
+  const x0 = c.tb ? Math.min(c.sx, c.tb.x0) : c.sx, z0 = c.tb ? Math.min(c.sz, c.tb.z0) : c.sz, x1 = c.tb ? Math.max(c.sx + c.W, c.tb.x1) : c.sx + c.W, z1 = c.tb ? Math.max(c.sz + c.D, c.tb.z1) : c.sz + c.D;   // SPEC-108: and its town
   for (const en of enemies) {
-    const d = Math.hypot(Math.max(c.sx - en.x, 0, en.x - (c.sx + c.W)), Math.max(c.sz - en.z, 0, en.z - (c.sz + c.D)));
+    const d = Math.hypot(Math.max(x0 - en.x, 0, en.x - x1), Math.max(z0 - en.z, 0, en.z - z1));
     if (d < bd) { bd = d; best = en; }
   }
   return best ? { en: best, d: bd } : null;
@@ -19863,7 +20234,11 @@ function staffTick(c, L, dt) {
           if (v.cool <= 0 && leads) { v.cool = 0.9; fireBurst(A.en.x, A.en.y + 0.8, A.en.z, 0.4); A.en.hp -= 3; if (heroD < 20) sfx('hit'); if (A.en.hp <= 0) { defeatEnemy(A.en, { guard: true, g: v }); A.en = null; } }
         }
       } else if (J.watch) { if (A.en) yaw = Math.atan2(A.en.x - tx, A.en.z - tz); pose = 'watch'; }
-      else if (v.s.dept !== 'guard') { const [hx, hy, hz] = staffWorldAt(c, staffSpot(c, 'seat', v.s.slot)); tx = hx; ty = hy; tz = hz; pose = 'idle'; }
+      else if (v.s.dept !== 'guard') {
+        // SPEC-108: the townsfolk come in through the castle gate first
+        const inCastle = v.x !== null && v.x > c.sx && v.x < c.sx + c.W && v.z > c.sz && v.z < c.sz + c.D;
+        const [hx, hy, hz] = staffWorldAt(c, v.s.dept === 'town' && !inCastle ? { a: c.A / 2, b: 4, l: 0 } : staffSpot(c, 'seat', v.s.slot)); tx = hx; ty = hy; tz = hz; pose = v.s.dept === 'town' && !inCastle ? 'walk' : 'idle';
+      }
     }
     if (v.fetch) { if (performance.now() / 1000 < v.fetch.until) { [tx, tz] = v.fetch.at; ty = landTopNow(tx, tz) || ty; } else v.fetch = null; }
     // talking with this hero: stop, turn and wave
@@ -20392,9 +20767,87 @@ function updateCastleDetail(dt) {
     // new people after a restoration project was finished (SPEC-107 part 5): the castle's life is made again
     if (L.staff && castleStaff(c).length !== L.staff.length) { staffDrop(L); dropGroup(L.group); lifeGroups.delete(c); continue; }
     try { cdTick(c, L, dt); } catch (e) { logError(e, 'castle detail'); L.cd = null; }
+    try { townTick(c, L, dt); } catch (e) { logError(e, 'castle towns'); L.town = null; }
   }
 }
 // ---- end of castle detail in the world ----
+// ---- Castle towns in the world (0.6.258, SPEC-108) ----
+// What a town has that is not blocks: the furniture of every house and workshop, the market stalls, the log pile, the flour
+// sacks and the windmill's sails, which turn (slowly with Calm motion). Drawn with the castle's courtyard life, from the town's
+// plan only; nothing is sent. A place a player built over is left empty (spotFree).
+const townW = (c, u, w) => cellToWorld(c, c.town.ta0 + u, -c.town.TB0 - 1 - w);
+const townYaw = (c, du, dw) => staffDirYaw(c, [du, -dw]);   // a direction in the town's frame (u across, w outward) as a turn
+function townDecor(c, bin) {
+  const t = c.town, y = c.floorY, H2 = Math.PI / 2;
+  const put = (u, w, du, dw) => { const [x, z] = townW(c, u, w); if (!spotFree(x, y, z)) return null; return bin.at(x, y, z, townYaw(c, du, dw)); };
+  for (const b of t.bl) {
+    const D = townDoor(b), inward = b.door === 'u+' ? -1 : 1, far = b.door === 'u+' ? b.u0 + 1 : b.u0 + b.bw - 2;   // far: the inside column across from the door
+    if (b.kind === 'house') {
+      let g = put(far, b.w0 + 1.5, -inward, 0);
+      if (g) g.box(1.7, 0.4, 0.9, 0x8b5a2b, 0, 0.2, 0).box(1.5, 0.15, 0.8, 0xe8e0d0, 0, 0.47, 0).box(0.4, 0.14, 0.6, 0xf4ecd8, -0.55, 0.6, 0).box(0.9, 0.06, 0.82, [0x3f5a8f, 0x9b1f2e, 0x3f7d3a][b.n % 3], 0.3, 0.56, 0);   // a bed with a blanket
+      g = put(far, b.w0 + b.bd - 2, -inward, 0);
+      if (g) { g.box(0.9, 0.07, 0.9, 0xa0703f, 0, 0.75, 0); for (const sx of [-0.36, 0.36]) for (const sz of [-0.36, 0.36]) g.box(0.07, 0.72, 0.07, 0x6b4423, sx, 0.36, sz); g.cyl(0.12, 0.14, 0xe8e0d0, 0, 0.86, 0, 0, 0, 10).cyl(0.18, 0.42, 0x8b5a2b, 0.25, 0.21, 0.6, 0, 0, 10); }   // a table, a bowl and a stool
+      g = put(far + inward * 2, b.w0 + 1, 0, 1);
+      if (g) g.box(0.9, 0.55, 0.5, 0x7a5230, 0, 0.28, 0).box(0.95, 0.06, 0.55, 0x5a3a20, 0, 0.58, 0);   // a chest
+    } else if (b.kind === 'mill') {
+      let g = put(b.u0 + 3, b.w0 + 3, 1, 0);
+      if (g) g.cyl(1.2, 0.35, 0x8d8d8d, 0, 0.18, 0, 0, 0, 16).cyl(1.15, 0.3, 0x9a9a9a, 0, 0.52, 0, 0, 0, 16).cyl(0.12, 1.6, 0x5a3a20, 0, 1.2, 0, 0, 0, 8);   // the millstones
+      g = put(D.outU + (b.door === 'u+' ? 1 : -1), D.w + 1.2, 0, 1);
+      if (g) for (let i = 0; i < 3; i++) g.ball(0.32, 0xefe6d2, (i - 1) * 0.6, 0.3, 0, 1.2);   // flour sacks
+    } else if (b.kind === 'wood') {
+      let g = put(far, b.w0 + 2, -inward, 0);
+      if (g) { for (let i = 0; i < 6; i++) g.cyl(0.22, 1.6, i % 2 ? 0x7a5230 : 0x8b5a2b, -0.45 + (i % 3) * 0.45, 0.22 + Math.floor(i / 3) * 0.4, 0, H2, 0, 8); }   // stacked logs
+      g = put(far - inward * 2, b.w0 + b.bd - 2, -inward, 0);
+      if (g) g.cyl(0.4, 0.6, 0x9b6b3a, 0, 0.3, 0, 0, 0, 12).box(0.06, 0.6, 0.06, 0x6b4423, 0.1, 0.85, 0, 0, 0, 0.5).box(0.25, 0.12, 0.06, 0x55575e, 0.25, 1.1, 0);   // the chopping block and an axe
+    } else if (b.kind === 'potter') {
+      const g = put(far, b.w0 + 2, -inward, 0);
+      if (g) { g.cyl(0.45, 0.6, 0x6b4423, 0, 0.3, 0, 0, 0, 14).cyl(0.35, 0.08, 0x8b5a2b, 0, 0.64, 0, 0, 0, 14).cyl(0.16, 0.3, 0xb5652a, 0, 0.83, 0, 0, 0, 10); for (let i = 0; i < 4; i++) g.cyl(0.14 + (i % 2) * 0.05, 0.35, 0xb5652a, -0.6 + i * 0.4, 0.18, 1.6, 0, 0, 10); }   // the wheel and pots
+    } else if (b.kind === 'candle') {
+      const g = put(far, b.w0 + 2, -inward, 0);
+      if (g) { g.box(1.6, 0.08, 0.08, 0x6b4423, 0, 1.5, 0); for (const sx of [-0.8, 0.8]) g.box(0.08, 1.5, 0.08, 0x6b4423, sx, 0.75, 0); for (let i = 0; i < 7; i++) g.cyl(0.035, 0.5, 0xf4ecd8, -0.6 + i * 0.2, 1.2, 0, 0, 0, 6); g.cyl(0.3, 0.45, 0x55575e, 0.3, 0.23, 1.2, 0, 0, 12); }   // the drying rack and the wax pot
+    } else if (b.kind === 'weaver') {
+      const g = put(far, b.w0 + 2, -inward, 0);
+      if (g) { for (const sx of [-0.7, 0.7]) g.box(0.1, 1.5, 0.1, 0x6b4423, sx, 0.75, 0); g.box(1.5, 0.08, 0.1, 0x6b4423, 0, 1.45, 0).box(1.5, 0.08, 0.1, 0x6b4423, 0, 0.55, 0).box(1.3, 0.85, 0.03, [0x9b1f2e, 0x3f5a8f, 0xe0b43a][b.n % 3], 0, 1.0, 0); }   // the loom with its cloth
+    }
+  }
+  // the market stalls of the square, facing the main street
+  for (const s of t.stalls) {
+    const g = put(s.u + 0.5, s.w + 0.5, 1, 0);
+    if (!g) continue;
+    const [c1, c2] = AWNING[Math.floor(hash3(c.num, s.w, 7, 11) * AWNING.length)];
+    g.box(2.8, 1.0, 0.9, 0x8b5a2b, 0, 0.5, 0.3).box(3.0, 0.1, 1.1, 0xa0703f, 0, 1.05, 0.3);
+    for (const [sx, sz] of [[-1.4, 0.75], [1.4, 0.75], [-1.4, -0.7], [1.4, -0.7]]) g.box(0.14, sz > 0 ? 2.3 : 2.7, 0.14, 0x6b4423, sx, sz > 0 ? 1.15 : 1.35, sz);
+    for (let i = 0; i < 6; i++) g.box(3.2 / 6, 0.08, 2.0, i % 2 ? c2 : c1, -1.6 + 3.2 / 12 + i * 3.2 / 6, 2.55, 0.05, 0, 0.17);
+    for (let i = 0; i < 5; i++) g.ball(0.13, GOODS[Math.floor(hash3(c.num, s.w, i, 13) * GOODS.length)], -1.1 + i * 0.55, 1.22, 0.3);
+  }
+  // the log pile near the town gate (the woodcutter's chore starts there)
+  const lp = staffPlaces(c).logs && staffPlaces(c).logs.find(p => p.town);
+  if (lp) { const [x, z] = cellToWorld(c, lp.a - 0.5 + 1, lp.b - 0.5); if (spotFree(x, y, z)) { bin.at(x, y, z, townYaw(c, 0, 1)); for (let i = 0; i < 5; i++) bin.cyl(0.2, 1.5, 0x7a5230, -0.4 + (i % 3) * 0.4, 0.2 + (i > 2 ? 0.36 : 0), 0, H2, 0, 8); } }
+}
+// The windmill's sails: a group of their own, turned every frame
+function townMake(c, L) {
+  L.town = null;
+  const m = c.town && c.town.bl.find(b => b.kind === 'mill');
+  if (!m) return;
+  const out = m.door === 'u+' ? 1 : -1, [x, z] = townW(c, m.u0 + 3 + out * 3.7, m.w0 + 3), bin = shapeBin().at(0, 0, 0, 0);
+  bin.cyl(0.3, 0.6, 0x5a3a20, 0, 0, 0, Math.PI / 2, 0, 10);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, cs = Math.cos(a), sn = Math.sin(a);
+    bin.box(0.16, 5.4, 0.12, 0x6b4423, -sn * 2.7, cs * 2.7, 0.2, 0, 0, a);                       // the arm
+    bin.box(1.1, 3.8, 0.05, 0xefe6d2, -sn * 3.3 + cs * 0.6, cs * 3.3 + sn * 0.6, 0.25, 0, 0, a);   // the cloth
+  }
+  const hub = new THREE.Group(), turn = new THREE.Group();
+  for (const mesh of bin.meshes()) turn.add(mesh);
+  hub.add(turn); hub.position.set(x, c.floorY + 7.5, z); hub.rotation.y = townYaw(c, out, 0);
+  L.group.add(hub);
+  L.town = { turn, a: hash3(c.num, 3, 5, 7) * 6 };
+}
+function townTick(c, L, dt) {
+  if (!L.town) return;
+  L.town.a += dt * (windOn.value ? 0.6 : 0.15);   // Calm motion: the sails turn slowly
+  L.town.turn.rotation.z = L.town.a;
+}
+// ---- end of castle towns in the world ----
 // ---- Restore the saved character, then keep saving ----
 if (saved) {
   if (saved.inv) for (const k of Object.keys(saved.inv)) if (ITEMS[k] && typeof saved.inv[k] === 'number') inv[k] = saved.inv[k];
@@ -20500,7 +20953,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.257';
+const VERSION = '0.6.258';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20998,6 +21451,7 @@ const MARKET_SETTINGS = [
   ['cat_dig_on', 'catapult', 1, 0, 1], ['cat_dig_rock', 'catapult', 1, 0, 4], ['cat_dig_big', 'catapult', 3, 0, 3], ['cat_deeper_on', 'catapult', 1, 0, 1], ['cat_deeper_r', 'catapult', 1, 0.2, 5, true], ['cat_deeper_s', 'catapult', 30, 1, 600], ['cat_dig_max', 'catapult', 4, 1, 8], ['cat_tree_down', 'catapult', 1, 0, 1], ['cat_angle_step', 'catapult', 1, 1, 10], ['cat_pull_step', 'catapult', 0.1, 0.1, 1, true], ['cat_drag_gain', 'catapult', 0.5, 0.1, 1, true], ['cat_shift_steps', 'catapult', 5, 1, 20],
   // 0.6.243 (SPEC-106): the Castle staff card. Staff on, people per department (castle, great castle), the castle day and its six
   // parts, full 3D bodies (how near, how many), alarm and chase distances, chores a day and their gems, stepping aside, needs
+  ['town_on', 'towns', 1, 0, 1], ['town_great', 'towns', 50, 0, 100], ['town_castle_w', 'towns', 60, 40, 64], ['town_castle_d', 'towns', 40, 30, 60], ['town_great_w', 'towns', 120, 80, 160], ['town_great_d', 'towns', 60, 40, 80], ['town_castle_houses', 'towns', 6, 0, 12], ['town_great_houses', 'towns', 14, 0, 24], ['town_castle_shops', 'towns', 3, 0, 5], ['town_great_shops', 'towns', 5, 0, 5], ['town_castle_folk', 'towns', 8, 0, 12], ['town_great_folk', 'towns', 16, 0, 24],
   ['staff_on', 'staff', 1, 0, 1], ['staff_castle_guard', 'staff', 3, 0, 12], ['staff_castle_kitchen', 'staff', 2, 0, 12], ['staff_castle_stables', 'staff', 2, 0, 12], ['staff_castle_running', 'staff', 1, 0, 12], ['staff_castle_lords', 'staff', 2, 0, 12], ['staff_castle_hunting', 'staff', 2, 0, 12], ['staff_great_guard', 'staff', 8, 0, 12], ['staff_great_kitchen', 'staff', 6, 0, 12], ['staff_great_stables', 'staff', 5, 0, 12], ['staff_great_running', 'staff', 3, 0, 12], ['staff_great_lords', 'staff', 5, 0, 12], ['staff_great_hunting', 'staff', 3, 0, 12], ['staff_day_len', 'staff', 24, 4, 240, true], ['staff_part_1', 'staff', 2, 0.5, 60, true], ['staff_part_2', 'staff', 6, 0.5, 60, true], ['staff_part_3', 'staff', 4, 0.5, 60, true], ['staff_part_4', 'staff', 6, 0.5, 60, true], ['staff_part_5', 'staff', 3, 0.5, 60, true], ['staff_part_6', 'staff', 3, 0.5, 60, true], ['staff_rig_near', 'staff', 24, 0, 64], ['staff_rig_max', 'staff', 12, 0, 30], ['staff_alarm_r', 'staff', 24, 4, 64], ['staff_chase_r', 'staff', 16, 2, 48], ['staff_chores', 'staff', 1, 0, 3], ['staff_chore_gems', 'staff', 5, 0, 100], ['staff_step_aside', 'staff', 1.2, 0.5, 4, true], ['staff_need_hungry', 'staff', 1, 0, 3, true], ['staff_need_tired', 'staff', 1, 0, 3, true], ['staff_need_bored', 'staff', 1, 0, 3, true],
   ['cd_props', 'staff', 1, 0, 1], ['cd_chickens_castle', 'staff', 4, 0, 12], ['cd_chickens_great', 'staff', 8, 0, 16], ['cd_dogs', 'staff', 2, 0, 4], ['cd_horses_castle', 'staff', 2, 0, 6], ['cd_horses_great', 'staff', 4, 0, 8], ['cd_smoke', 'staff', 1, 0, 1], ['cd_sound_r', 'staff', 20, 5, 60], ['cd_slow_fps', 'staff', 25, 10, 60], ['cd_slow_secs', 'staff', 10, 2, 60], ['cd_restore_staff', 'staff', 1, 0, 1],
   // 0.6.255 (SPEC-097): the Boat maker card. Wood for a raft, the raft's price, each raft look's price, gems in a floating crate
@@ -21036,6 +21490,19 @@ function marketValues(rows) {
   if (!(out.sell_f2 <= out.sell_f3 && out.sell_f3 <= out.sell_f4)) { out.sell_f2 = 2; out.sell_f3 = 4; out.sell_f4 = 8; }
   return out;
 }
+// SPEC-108: the owner's Castle towns card. It is kept on this device for the next new world; a world that is still new (in the
+// start questions, nothing changed, not shared) is made again with it, like the castle spacing. Worlds already made keep theirs.
+function setTownSettings(v) {
+  const n = (k, d) => Number.isFinite(v[k]) ? Math.round(v[k]) : d, D = TOWN_DEF;
+  const t = n('town_on', 1) ? townClean({ on: 1, great: n('town_great', D.great),
+    c: [n('town_castle_w', D.c[0]), n('town_castle_d', D.c[1]), n('town_castle_houses', D.c[2]), n('town_castle_shops', D.c[3]), n('town_castle_folk', D.c[4])],
+    g: [n('town_great_w', D.g[0]), n('town_great_d', D.g[1]), n('town_great_houses', D.g[2]), n('town_great_shops', D.g[3]), n('town_great_folk', D.g[4])] }) : null;
+  if (n('town_on', 1) && !t) return;   // numbers out of range: keep the last good ones
+  const was = townNext ? townWord(townNext) : 'off', now = t ? townWord(t) : 'off';
+  townNext = t;
+  try { localStorage.setItem('kidsgame.town', t ? JSON.stringify(t) : 'off'); } catch (e) {}
+  if (was !== now && typeof worldSource !== 'undefined' && worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2) initWorld(seed, gen, castleGap, t);
+}
 function applyMarket(v) {
   VENDOR_SPREAD = v.vendor_spread;
   MISSION_GEMS = { easy: v.mission_easy, medium: v.mission_medium, hard: v.mission_hard }; MISSION_OFFERS = v.mission_offers; MISSION_TICKETS = v.sky_mission_share;
@@ -21069,6 +21536,7 @@ function applyMarket(v) {
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
+  setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -23562,7 +24030,9 @@ const postHash = t => mhash(seed + ':' + t);
 const roadPostSpot = new Map();   // road key -> [x, z] beside the middle of the road
 function postSpot(e) {
   let at = roadPostSpot.get(e.key);
-  if (!at) { const S = roadPlan(e); if (S.n < 3) return null; const k = Math.floor(S.n / 2), dx = S.x[k + 1] - S.x[k], dz = S.z[k + 1] - S.z[k], L = Math.hypot(dx, dz) || 1; at = [S.x[k] - dz / L * 6, S.z[k] + dx / L * 6]; roadPostSpot.set(e.key, at); }
+  if (!at) { const S = roadPlan(e); if (S.n < 3) return null; let k = Math.floor(S.n / 2);
+    if (townsOn()) for (let i = 0; i < S.n && castleCovers(Math.floor(S.x[k]), Math.floor(S.z[k]), 10); i++) k = Math.max(0, Math.min(S.n - 2, Math.floor(S.n / 2) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 4));   // SPEC-108: never in a town
+    k = Math.max(0, Math.min(S.n - 2, k)); const dx = S.x[k + 1] - S.x[k], dz = S.z[k + 1] - S.z[k], L = Math.hypot(dx, dz) || 1; at = [S.x[k] - dz / L * 6, S.z[k] + dx / L * 6]; roadPostSpot.set(e.key, at); }
   return at;
 }
 // The arrow to a road post chosen on a castle notice board (the mission arrow shows it); it goes when the post is reached

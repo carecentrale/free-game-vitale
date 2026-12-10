@@ -46,7 +46,7 @@ test('a castle has 12 staff and a great castle 30, in the six real departments; 
 
 test('every job is a row: a department, a prop, an activity for each part of the day from the activity list, and a line', () => {
   for (const [id, J] of Object.entries(W.STAFF_JOBS)) {
-    assert.ok(W.STAFF_DEPT_IDS.includes(J.dept), id);
+    assert.ok(W.STAFF_DEPT_IDS.includes(J.dept) || J.dept === 'town', id);   // town: SPEC-108's townsfolk
     assert.equal(J.acts.length, 6, id);
     for (const a of [...J.acts, ...J.can]) assert.ok(W.STAFF_ACTS[a], id + ' ' + a);
     assert.ok(J.line && J.line.length <= 90, id);
@@ -135,7 +135,7 @@ test('chores: one a day per castle for each hero, from the seed and the day; car
   }
   assert.ok(seen.size >= 4, 'different chores on different days');
   assert.equal(W.STAFF_CHORES.find(x => x.id === 'lanterns').part, 'feast');
-  assert.deepEqual(plain(W.STAFF_CHORES.map(x => x.id).sort()), ['bread', 'hawk', 'hay', 'lanterns', 'shoes', 'water']);
+  assert.deepEqual(plain(W.STAFF_CHORES.map(x => x.id).sort()), ['bread', 'flour', 'hawk', 'hay', 'lanterns', 'logs', 'shoes', 'water']);
   W.setStaffSettings({ staff_chores: 0 });
   assert.equal(W.staffChoresToday(c, '2026-12-10').length, 0, 'the owner can turn chores off');
   W.setStaffSettings({});
