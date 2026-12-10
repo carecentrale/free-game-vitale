@@ -7931,6 +7931,28 @@ test('0.6.284: a hero found up in the world during a dungeon run is brought back
     }
     assert.deepEqual(errors.filter(e => !/hero outside the dungeon|Failed to load resource/.test(e)), []);
   }, { saves: [JSON.stringify({ ...JSON.parse(savedGame()), world: { v: 2, seed: 242368, edits: [] } })] }));
+// 0.6.286 (Nick's report of 10 Dec 2026): Go on the quest of the dungeon you are in set the arrow back to its humstone, so
+// walking out opened the humstone's card again at once. Now Go there only says you are in it, and coming up opens no card.
+test('0.6.286: walking out of a dungeon never opens its humstone card again at once, even with the arrow on it', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForTimeout(1500);
+    const opened = await page.evaluate(() => { const D = window.gameTest.dun; const h = D.hero(); h.xp = 2100; D.load(h); D.parent({ dungeon_max: 'daring' }); const ok = D.openStone('runeround'); const b = document.querySelector('#tradePanel [data-hum^="go:"]'); if (b) b.click(); return ok && !!b; });
+    assert.ok(opened, 'the Runeround humstone card opens and has its Enter button');
+    await page.waitForFunction(() => window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 60000 });
+    await page.evaluate(() => { document.getElementById('logTabQuests').click(); });
+    await page.waitForTimeout(500);
+    // the row of the dungeon you are in has no Go (0.6.280's card); any Go for it below sets no arrow
+    const r = await page.evaluate(() => { const run = window.gameTest.dun.run(), b = [...document.querySelectorAll('[data-qgo]')].find(x => x.dataset.qgo.startsWith(run.id + ':')); if (b) b.click(); return { goal: window.gameTest.dun.goal() }; });
+    assert.equal(r.goal, null, 'Go on the dungeon you are in sets no arrow back to its humstone');
+    // an arrow to this humstone still on (as on 0.6.272): coming up beside it opens no card
+    assert.ok(await page.evaluate(() => window.gameTest.dun.aim('runeround')), 'the arrow points at the Runeround humstone');
+    await page.evaluate(() => window.gameTest.dun.exit('left'));
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => window.gameTest.dun.humShown('runeround'));   // the humstones' check, at once
+    const after = await page.evaluate(() => { const el = document.getElementById('tradePanel'); return { card: el ? el.innerText.slice(0, 80) : '', inside: window.gameTest.dun.inside() }; });
+    assert.ok(!after.inside && !/humstone/i.test(after.card), 'coming up opens no humstone card: ' + JSON.stringify(after));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { saves: [JSON.stringify({ ...JSON.parse(savedGame()), world: { v: 2, seed: 242368, edits: [] } })] }));
 // SPEC-096 Gentle weather: a shower from the seed and the clock; drops near the hero, a greyer sky, the rainbow after rain,
 // Mirelo's line once a day, the records; Calm motion means fewer drops; the desert stays dry; the land is unchanged
 test('SPEC-096 Gentle weather: rain falls in a shower, a rainbow follows, Calm motion thins it, the desert stays dry, nothing in the world changes', { skip, timeout: 300000 }, () =>

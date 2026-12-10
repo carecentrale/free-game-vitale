@@ -1,5 +1,5 @@
 {
- "v": "0.6.285",
+ "v": "0.6.286",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -1556,6 +1556,7 @@
   "p.1d7nljb": "Walk closer to the humstone.",
   "p.1d9s30h": "Get exactly {0} in a tank",
   "p.1dayno5": "Stand on a tile with your rune. Your friend knows the colour: walk to the tile they stand on, if it has your rune.",
+  "p.1dhtklp": "You are in this dungeon now.",
   "p.1dhvd38": "You found the {0}!",
   "p.1djbk4r": "I'm done for now",
   "p.1djx5ih": "Waiting for a grown-up. Keep playing!",

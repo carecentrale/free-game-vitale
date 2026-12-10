@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.286: walking out of a dungeon (Nick's report of 10 Dec 2026)
+- **Bug** (0.6.272): after Walk out, the humstone's card ("Enter") opened again at once. Below, Nick had tapped Go on the quest of the dungeon he was in, which set the arrow back to that humstone; coming up beside it counted as arriving at the quest's humstone.
+- **Fix**: coming up from a run counts as already at the arrow's humstone (the card opens again only after walking 10 m away and back, as before); Go on the dungeon you are in sets no arrow and says "You are in this dungeon now." (0.6.280's card already hides that row's Go for the run's own quest).
+- Tests: browser test "0.6.286" (fails without the fix).
+
 ## 0.6.285: waystones and travel (SPEC-132, EPIC-17 step 2)
 - **Why**: EPIC-17 Waypoints and fast travel, approved by Nicola 10 Dec 2026; SPEC-132 after SPEC-131's map (0.6.282).
 - **What**: every castle has a waystone: a carved pillar with a crystal and a ring on the ground, in the courtyard beside the path 4 to 8 blocks past the gatehouse (a tower house, which has no courtyard, has it just outside its gate, beside the road). Drawn, never a block, so worlds made before this version have theirs too. Coming within 15 blocks wakes it for this hero (a chime, sparkles and "The waystone of Stonegate is awake!" in the Activity log); awake, the crystal glows blue and it shows on the map as a blue crystal. Stepping into the ring (or tapping the waystone) opens its card: Where you started and every awake waystone, each with Go: a 3-second shimmer, free, no rest. The purple Teleport button is now **Travel** (same place, same colour): it opens the map with the Travel list; Travel on a place casts for 10 seconds (the button counts down), walking more than 3 blocks or a quiz stops it ("The shimmer faded. Try again."), then Travel from anywhere rests 10 minutes by the server clock (the button shows the time left). Where you started is always in the list, so the old teleport is kept (5 minutes and 1 hour before; now 10 seconds and 10 minutes). Vital and the pet come along. No travel below in the Underhum, while waiting at a humstone with a team, aboard a flying airship, on a Lanternmast, in a fight, a quiz or a card; sky islands are never in the list.

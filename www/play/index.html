@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.285">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.286">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -9094,6 +9094,7 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.286', title: 'Walking out of a dungeon', items: ['Walking out of a dungeon no longer opens the humstone again straight away.'] },
   { v: '0.6.285', title: 'Waystones and travel', items: [
     'Castles now have waystones! Wake one by walking near it, then travel between castles in a shimmer. The purple button is now Travel.',
     'Step into a waystone\'s ring and tap Go. From a waystone travel never rests; from anywhere it takes 10 seconds, then rests 10 minutes.',
@@ -22650,7 +22651,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.285';
+const VERSION = '0.6.286';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28337,6 +28338,7 @@ function dunQuestClick(e) {
   if (b.dataset.qyes) { const q = dunQuestFind(b.dataset.qyes); dunConfirm = ''; if (q && !dunHero.entered.includes(q.id)) { dunHero.shuf[q.id] = (dunHero.shuf[q.id] || 0) + 1; dunLog('quest_refreshed', q.id + ' ' + dunHero.shuf[q.id]); saveGame(); } return drawQuests(); }
   if (b.dataset.qgo) {
     const q = dunQuestFind(b.dataset.qgo); if (!q) return;
+    if (DG && DG.id === q.id) { toggleLog(false); say(txt('You are in this dungeon now.'), 2500); return; }   // 0.6.286: Go on the dungeon you are in sets no arrow back to its humstone
     const s = dunNearestStone(q.id);
     if (s) { dunGoal = { x: s.x + 0.5, z: s.z + 0.5, w: worldN }; dunGoalId = q.id; }
     dunPendingQ = q;
@@ -29431,6 +29433,7 @@ function dunExit(how, sum = {}) {
   dunP = null; dunCells = null; DG = null; dunKitOn = null; for (const l of dunKitPool) l.intensity = 0;
   const s = R.stone; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; vx = vy = vz = 0;
   if (hitsBlocks(px, py, pz)) [px, py, pz] = R.back;
+  if (dunGoal) dunGoal.here = true;   // 0.6.286 (Nick's report of 10 Dec 2026): coming up beside the quest's humstone never opens its card again at once
   dunUpSpot = [px, py, pz];
   placeCamera(0, true);
   dunHudShow(false);
@@ -33350,7 +33353,7 @@ window.gameTest = {
     hero: () => JSON.parse(JSON.stringify(dunSave())), load: a => dunLoad(a), stones: () => dunStones().map(s => ({ ...s })), daily: () => JSON.parse(JSON.stringify(dunDailyNow())),
     quests: () => { toggleLog(true); setLogTab('quests'); return document.getElementById('questList').innerHTML; }, click: sel => { const b = document.querySelector(sel); if (b) b.click(); return !!b; },
     start: (id, setting = 'bold', q = null, from = 0) => { const s = dunNearestStone(id) || { x: px, y: py, z: pz }; dunStart(id, q, from, setting, s); },
-    inside: () => dunInside(), pause: v => { paused = !!v; },
+    inside: () => dunInside(), pause: v => { paused = !!v; }, aim: id => { const s = dunNearestStone(id); if (s) dunGoal = { x: s.x + 0.5, z: s.z + 0.5, w: worldN }; return !!s; },
     frames: dts => { for (const dt of dts) { update(dt); if (DG) dunTick(dt); } },   /* a frame below without drawing (0.6.186) */ loading: () => !!document.getElementById('dunLoad'),
     run: () => DG && JSON.parse(JSON.stringify({ id: DG.id, floor: DG.floor, hearts: DG.hearts, max: DG.max, setting: DG.setting, from: DG.from, last: DG.last, bag: DG.bag, cleared: DG.cleared, xp: DG.xp, subjects: DG.subjects, label: DG.label })),
     plan: () => dunP && { floor: dunP.floor, rooms: dunP.rooms.map(r => ({ type: r.type, kind: r.kind, solved: r.solved, z0: r.z0, z1: r.z1, door: r.door, ox: r.ox, oz: r.oz })), props: dunP.props.map(p => p.t), look: dunP.look, secret: !!dunP.secret, mons: DG.mons.map(m => ({ rattler: m.rattler, hp: m.hp, gone: !!m.gone, lx: m.x - DUN_X0 - 0.5, lz: m.z - DUN_Z0 - 0.5 })) },
