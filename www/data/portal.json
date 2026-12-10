@@ -634,6 +634,18 @@
       ]
     },
     {
+      "id": "mirelo_live",
+      "part": "limits",
+      "group": "shows",
+      "name": "Teacher Mirelo: live talks from an AI service",
+      "line": "Mirelo talks your child through short words and maths puzzles. Anthropic's Claude AI writes what he says from your child's learning levels, the kinds of questions they find hard and game events. It never gets your child's name, any ID, their voice or anything typed, and the right answers always come from the game. Off: Mirelo uses lessons built into the game.",
+      "key": "mirelo_live",
+      "safe": [
+        "off",
+        "on"
+      ]
+    },
+    {
       "id": "chat_history",
       "part": "limits",
       "group": "shows",

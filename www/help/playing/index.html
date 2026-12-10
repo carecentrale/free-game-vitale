@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.270">
+<meta name="guide-version" content="0.6.271">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -52,7 +52,7 @@
 <nav class="muted crumbs page" aria-label="Where you are"><a href="/help/">Help</a> &rsaquo; Playing</nav>
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.270</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.271</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -123,6 +123,7 @@ Settings and grown-ups: settings, parentstart, grownups
   <section class="part">
   <h2 id="mirelo">3. Mirelo, the wandering mage</h2>
   <p>Mirelo is a wandering mage who walks the roads and fields of every world. He teaches you magic when you are ready, and every now and then he stops by with a magic tip. When he has a tip he shows a ! over his head: tap him to hear it. While he visits, he walks along with you for a little while. Tap Come back later if you want him to leave you be for a day, or turn his tips off with Tips from Mirelo in Settings. In a shared world everyone sees the same Mirelo.</p>
+  <p><strong>Teacher Mirelo.</strong> If your family has talks with Mirelo, he can teach you! Tap him and choose <em>Let's talk words</em> or <em>Let's talk maths</em>. He talks to you out loud and asks you puzzles. Answer by tapping one of the buttons. You can tap <em>Show me</em> or <em>Why?</em> if you want him to explain, <em>Easier</em> or <em>Harder</em> to change the puzzles, or <em>I'm done</em> to stop. Every right answer counts for your levels and your Learning with Mirelo badges. Mirelo's teacher magic is an AI: a computer program writes what he says, and the puzzles and right answers always come from the game. You never type or speak to him. If something sounds odd, tap <em>Something wrong?</em></p>
   <a class="top" href="#main">Back to top</a>
   </section>
 
@@ -714,6 +715,7 @@ Settings and grown-ups: settings, parentstart, grownups
 <li><strong>Castle detail</strong>: Full, Light or Automatic. Light shows fewer things at castles (no smoke, animals only near you, less food on the tables), for slower devices. Automatic (at first) turns Light on by itself when the game is slow near a castle.</li>
         <li><strong>Units</strong>: how far things are shown, under the quest arrow, at the catapults and on tree and bush cards. <em>Automatic</em> (at first) shows yards and miles, with heights in feet, on a phone, tablet or computer set to US English, and metres and km everywhere else. Or pick <em>Metres and km</em> or <em>Yards and miles</em>. The choice is kept on this phone, tablet or computer.</li>
     <li>The <strong>Quiz friends</strong> switch: on at first. Off means no friend comes to ask a question. The choice is kept on this phone, tablet or computer.</li>
+    <li><strong>Mirelo's voice</strong>: turn his talking voice on or off (it shows when Mirelo can teach you).</li>
     <li><strong>Tips from Mirelo</strong>: switch the mage's magic tips on or off. He still teaches the Fireball once. The choice is kept on this phone, tablet or computer.</li>
     <li><strong>Tips from Vital</strong>: switch on or off the tips Vital gives the first time something new happens. The choice, and which steps and tips you have done, are kept on this phone, tablet or computer.</li>
     <li><strong>Play the help adventure again</strong>: Vital's <a href="#vital">first adventure</a> starts again from step 1. <strong>What to do next</strong> shows his three ideas again. <strong>Call Vital back</strong> shows when he is resting: he walks up and follows you again.</li>
@@ -781,6 +783,13 @@ Settings and grown-ups: settings, parentstart, grownups
     <li><strong>How many.</strong> Each child gets chats a day with your plan: Free 3, Guardian 20, Family and Lifetime 40, counted from midnight, Toronto time. After those, talk sparks are used, up to <em>Extra chats a day from sparks, at most</em> (10 to start; None to 40). Talk sparks are a top-up a grown-up will be able to buy when the store opens; a castle chat uses 1. When nothing is left, your child can tap Ask a grown-up, and the request waits on Home in the parent portal. Your child never sees a price.</li>
     <li><strong>What was said.</strong> On the website, Limits and safety, What the game shows: every question and answer of the last 30 days for each game, with the date and the staff member, chats used today and talk sparks left. They are deleted after 30 days, and Delete my data deletes them at once.</li>
     <li><strong>What is sent to the AI.</strong> Only game facts: the castle, the staff member, the question your child picked, the hero's game-made name and what the hero did for that staff member in the game. Never your child's real name, age, account or anything typed. Friends in a shared world see nothing of a chat.</li>
+  </ul>
+  <h3 id="teachermirelo">Teacher Mirelo: live talks from an AI service</h3>
+  <ul>
+    <li><strong>What it is.</strong> Mirelo talks your child through short words and maths puzzles at their own levels. He speaks with your device's own voice, and your child answers by tapping. A talk uses one of your family's Mirelo talks: the talks a day of a Supporter plan, then talk sparks.</li>
+    <li><strong>Off until you turn it on</strong>, in Limits and safety, What the game shows, <em>Teacher Mirelo: live talks from an AI service</em> (signed in, on the website or in For grown-ups in the game). With it off, Mirelo uses lessons built into the game and nothing is sent.</li>
+    <li><strong>What is sent to the AI.</strong> Anthropic's Claude AI writes what Mirelo says from your child's learning levels, the kinds of questions they find hard, the puzzle the game picked and game events (what was dug, built and found). It never gets your child's name, any ID, their voice or anything typed. The right answers always come from the game itself.</li>
+    <li><strong>Something wrong?</strong> Your child can flag a talk. Only the talk's words and the date go to our team to check; they are deleted once checked, or after 90 days.</li>
   </ul>
   <h3>Dungeons (0.6.163)</h3>
   <ul>

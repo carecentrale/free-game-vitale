@@ -12,6 +12,7 @@
     "capacitor:sync:after": "node -e \"const fs=require('fs'),s='www/app-icon/android-res',d='android/app/src/main/res';if(fs.existsSync(s)&&fs.existsSync(d)){fs.cpSync(s,d,{recursive:true});fs.rmSync('android/app/src/main/assets/public/app-icon',{recursive:true,force:true});fs.rmSync('android/app/src/main/assets/public/store',{recursive:true,force:true});fs.rmSync('android/app/src/main/assets/public/store.mjs',{force:true});fs.rmSync('android/app/src/main/assets/public/store-rules.mjs',{force:true});console.log('App icon installed from www/app-icon')};const L='www/lang/android-res',m='android/app/src/main/AndroidManifest.xml';if(fs.existsSync(L)&&fs.existsSync(d)){fs.cpSync(L,d,{recursive:true});console.log('Languages list installed from www/lang')}if(fs.existsSync(m)){let x=fs.readFileSync(m,'utf8');if(!/localeConfig/.test(x)){fs.writeFileSync(m,x.replace('<application','<application android:localeConfig='+String.fromCharCode(34)+'@xml/locales_config'+String.fromCharCode(34)));console.log('android:localeConfig added to the manifest')}}\""
   },
   "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
     "@capacitor/android": "^8.6.0",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.0",

@@ -184,6 +184,8 @@ async function load() {
   if (session.user.email === OWNER_EMAIL) loadPlanCounts().catch(e => { $('planCounts').textContent = 'Not available: ' + e.message; });
   $('livesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-109: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) loadLives().catch(e => { $('livesMsg').textContent = 'Not available: ' + e.message; });
+  $('teachLiveCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-027: owner only, and checked by the database
+  if (session.user.email === OWNER_EMAIL) loadTeachLive().catch(e => { $('teachLiveMsg').textContent = 'Not available: ' + e.message; });
   $('langCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-117: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) loadLangCard().catch(e => { $('langMsg').textContent = 'Not available: ' + e.message; });
   $('worldsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-113: owner only, and checked by the database
@@ -625,6 +627,24 @@ $('saveMirelo').addEventListener('click', async () => {
     if (error) err = error.message; else if (data && data.length) saved++;
   }
   $('mireloMsg').textContent = err ? 'Not saved: ' + err : saved === rows.length ? 'Saved. Games use the new values the next time they open.' : 'Not saved: only the owner\'s account can change this (or migration 0017 is not applied yet).';
+});
+
+// ---- Teacher Mirelo's live talks (SPEC-027, migration 0064): this month's counts and the flagged talks, owner only ----
+async function loadTeachLive() {
+  const [{ data: m, error }, { data: f }] = await Promise.all([sb.rpc('mirelo_owner'), sb.rpc('mirelo_flags_owner')]);
+  if (error) { $('teachLiveMsg').textContent = 'Not set up in the database yet (migration 0064).'; return; }
+  const o = m || {}, flags = Array.isArray(f) ? f : [];
+  $('teachLiveBody').innerHTML = `<div style="margin:6px 0">This month: <b>${o.talks | 0}</b> talks, <b>${o.turns | 0}</b> turns, <b>CAD ${Number(o.cost || 0).toFixed(2)}</b>. Families with live talks on: <b>${o.live_on | 0}</b>. Flagged talks waiting: <b>${o.flags | 0}</b>.</div>` +
+    (flags.length ? flags.map(x => `<div class="card" style="margin:8px 0;padding:10px"><div class="muted">${esc(new Date(x.at).toLocaleString())}</div>` +
+      (Array.isArray(x.talk) ? x.talk : []).map(t => `<div style="margin:6px 0"><b>Mirelo:</b> ${esc(t.say)}<div class="muted">Replies shown: ${(Array.isArray(t.replies) ? t.replies : []).map((r, i) => i === t.tapped ? '<b>' + esc(r) + ' (tapped)</b>' : esc(r)).join(' · ')}</div></div>`).join('') +
+      `<button class="secondary" data-tlflag="${Number(x.id)}">Done</button></div>`).join('') : '<div class="muted">No flagged talks.</div>');
+}
+$('teachLiveBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-tlflag]');
+  if (!b) return;
+  const { error } = await sb.rpc('mirelo_flag_done', { p_id: Number(b.dataset.tlflag) });
+  $('teachLiveMsg').textContent = error ? 'Not done: ' + error.message : 'Done.';
+  await loadTeachLive();
 });
 
 // ---- Castle spacing (0.6.76, SPEC-016 part G): a game setting everyone can read and only the owner can change ----
@@ -2078,18 +2098,24 @@ const MARKET = [
   ['chat_family', 'chats', 40, 0, 100, false, 'Castle chats a day, Family'],
   ['chat_lifetime', 'chats', 40, 0, 100, false, 'Castle chats a day, Lifetime'],
   ['spark_chat', 'chats', 1, 1, 100, false, 'Talk sparks a castle chat uses (economy marker)'],
-  ['spark_mirelo', 'chats', 10, 1, 100, false, 'Talk sparks a live talk with Mirelo will use (SPEC-027, later; economy marker)'],
+  ['spark_mirelo', 'chats', 10, 1, 100, false, 'Talk sparks a live talk with Mirelo uses (SPEC-027; economy marker)'],
   ['spark_cap_default', 'chats', 10, 0, 40, false, 'Extra chats a day from sparks, at most, until a grown-up sets it'],
   ['chat_max_len', 'chats', 160, 60, 200, false, 'Longest answer (characters)'],
   ['chat_price_in', 'chats', 0.10, 0, 100, true, 'Model price in (US dollars per million input tokens)'],
   ['chat_price_out', 'chats', 0.50, 0, 500, true, 'Model price out (US dollars per million output tokens)'],
+  // SPEC-027 (migration 0064): Teacher Mirelo's live talks
+  ['mirelo_on', 'mirelo', 1, 0, 1, false, 'Teacher Mirelo for everyone: on (1) or off (0). A safety and cost switch, never to hide him from a Google review'],
+  ['mirelo_replies', 'mirelo', 12, 4, 30, false, 'Replies in one talk, at most'],
+  ['mirelo_check2', 'mirelo', 1, 0, 1, false, 'A second AI check of each turn: on (1) or off (0)'],
+  ['mirelo_price_in', 'mirelo', 0.10, 0, 100, true, 'Model price in (US dollars per million input tokens)'],
+  ['mirelo_price_out', 'mirelo', 0.50, 0, 500, true, 'Model price out (US dollars per million output tokens)'],
   ['prod_talk_sparks_500_on', 'products', 0, 0, 1, false, 'Talk sparks, 500: offered (1) or not (0). Create talk_sparks_500 in Play Console first; offers wait for buy_live'],
   ['prod_talk_sparks_500_gems', 'products', 0, 0, 100000, false, 'Talk sparks: gems with it (0)'],
   ['prod_talk_sparks_500_talks', 'products', 500, 0, 1000, false, 'Talk sparks in a pack (the family\'s talk bank)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
-const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts' };   // parts drawn in another card of this page (same saving, same log)
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
+const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts', mirelo: 'teachLiveParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
 function marketCurve(part) {
@@ -2181,6 +2207,7 @@ $('marketParts').addEventListener('click', marketClick);
 $('rateParts').addEventListener('click', marketClick);
 $('treesParts').addEventListener('click', marketClick);
 $('worldsParts').addEventListener('click', marketClick);
+$('teachLiveParts').addEventListener('click', marketClick);
 $('badgesParts').addEventListener('click', marketClick);
 $('marketLog').addEventListener('click', async e => {
   const b = e.target.closest('[data-undo]');
@@ -2569,6 +2596,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /friends_show|friends/.test(error.message || '')) { skyLate = true; delete row.friends; delete row.friends_show; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-116: until migration 0054 is applied
   if (error && /join_worlds|join_open|share_world|open_worlds/.test(error.message || '')) { skyLate = true; for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) delete row[k]; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-113: until migration 0053 is applied
   if (error && /castle_chats|chat_spark_cap/.test(error.message || '')) { skyLate = true; delete row.castle_chats; delete row.chat_spark_cap; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-110: until migration 0057 is applied
+  if (error && /mirelo_live/.test(error.message || '')) { skyLate = true; delete row.mirelo_live; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-027: until migration 0064 is applied
   if (error && /dungeons_on|dungeon_max|leaderboard_on/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; delete row.leaderboard_on; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
   if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
   const wasOn = P.settings.own_names;
@@ -2673,6 +2701,8 @@ const WEB_CTL = {
   // 0.6.257 (SPEC-110, migration 0057): castle chats, off until a grown-up turns them on; the cap of extra chats from sparks; what was said
   castle_chats: S => psSel('castle_chats', [['off', 'Off'], ['on', 'On']], S.castle_chats || 'off', 'Castle chats', true),
   chat_spark_cap: S => psSel('chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day']), S.chat_spark_cap ?? 10, 'Extra chats a day from sparks, at most', true),
+  // SPEC-027 (migration 0064): Teacher Mirelo's live talks, off until a grown-up turns them on
+  mirelo_live: S => psSel('mirelo_live', [['off', 'Off'], ['on', 'On']], S.mirelo_live || 'off', 'Teacher Mirelo: live talks from an AI service', true),
   chat_history: () => { setTimeout(() => loadChatsNow().catch(() => { const b = $('chatsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="chatsNow" class="muted">Loading...</div>'; },
   // 0.6.262 (SPEC-092): play time, off to start. Minutes: one select a day group (5-minute steps up to 12 hours, or No limit),
   // for every day, weekdays and weekends, or each day; bedtime 6:00 to 10:00 pm or Off; all devices or each device
@@ -3121,7 +3151,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Teacher Mirelo live talks', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on' };
 const histVal = (k, v) => k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);

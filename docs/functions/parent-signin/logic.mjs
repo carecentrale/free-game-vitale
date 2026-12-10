@@ -22,7 +22,7 @@ export const WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem l
   join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world',
   friends: 'Friends', friends_show: 'Show as online or offline',
   // SPEC-110 (migration 0057): castle chats
-  castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks, at most',
+  castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks, at most', mirelo_live: 'Teacher Mirelo: live talks from an AI service',
   // SPEC-092 (migration 0058): Play time
   play_mins: 'Play time, minutes a day', play_bedtime: 'Play time, bedtime', play_scope: 'Play time counts' };
 // SPEC-092: Play time's values in words (play_mins comes as the database's array text, Sunday to Saturday)

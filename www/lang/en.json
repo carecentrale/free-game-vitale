@@ -1,5 +1,5 @@
 {
- "v": "0.6.270",
+ "v": "0.6.271",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -1167,6 +1167,8 @@
   "mireloWhy.times": "Multiplying is a shortcut for adding the same number again and again.",
   "mireloWhy.twoStep": "Many real problems need more than one step, like trading twice with a merchant.",
   "mireloWhy.word": "Knowing how words are built helps you read and spell new ones.",
+  "mirelolive.thanks": "Thank you! Mirelo will think about that.",
+  "mirelolive.think": "Hmm, let me think...",
   "mission.alchemist.bring": "Bubble, bubble! I need {count} {item}. Will you bring them?",
   "mission.alchemist.deliver": "Carry this {item} to my cousin, the Alchemist at another castle?",
   "mission.alchemist.find": "Somewhere out there, a {item} is waiting. Please find it for me!",
@@ -1721,6 +1723,7 @@
   "p.qh3pag": "Find the same mark on the floor as on the map.",
   "p.qnnnnb": "In the castle",
   "p.qs67jw": "Signed in as {0}. Your free cloud save holds one game, with its quiz friends report and learning levels. It saves to the cloud every 30 seconds.",
+  "p.qxg967": "Something wrong?",
   "p.r0azwm": "You got the {0}!",
   "p.r2ynls": "A grown-up said yes! Friends in your shared worlds now see {0}.",
   "p.r8cxec": "Master Collector",
@@ -2581,6 +2584,7 @@
   "teach.greet": "Hello, young adventurer! I can teach you now. I am a magic helper made by a computer program, called an AI. Shall we talk about words or numbers?",
   "teach.harder": "A trickier one, then!",
   "teach.menu": "Shall we talk about words or numbers?",
+  "teach.new_topic": "Something new, then!",
   "teach.right.0": "Yes! {a} is right. Well done!",
   "teach.right.1": "That is it: {a}! You worked it out.",
   "teach.right.2": "Exactly, {a}. Wonderful thinking!",

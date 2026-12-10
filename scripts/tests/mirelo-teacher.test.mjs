@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const game = fs.readFileSync(path.join(root, 'build', 'prototype-3d-v7.html'), 'utf8');
-const code = game.slice(game.indexOf('// ---- Teacher Mirelo: talks from lessons built into the game (0.6.103'), game.indexOf('// ---- Quiz questions (0.6.63'));
+const code = game.slice(game.indexOf('// ---- Teacher Mirelo: talks from lessons built into the game (0.6.103'), game.indexOf("// ---- Teacher Mirelo's live talks"));   // the live talks (SPEC-027) are checked in mirelo-live.test.mjs
 const plain = code.replace(/^\s*\/\/.*$/gm, '');
 const pick = name => { const a = code.indexOf('const ' + name + ' = '), b = code.indexOf('\n};\n', a); return new Function('return ' + code.slice(a + ('const ' + name + ' = ').length, b + 2))(); };
 const LESSONS = pick('MIRELO_LESSONS');
@@ -50,26 +50,28 @@ test('no typing, no listening, nothing sent, no gems; the right answer is the ga
   assert.match(plain, /if \(r\.a === t\.q\.right\)/, 'the game decides whether an answer is right');
   assert.match(plain, /QUIZ_WORD_ROWS\[quizRowOf\(level\)\]/, 'words come from the game\'s own list');
   assert.match(plain, /TEACH_MAX_REPLIES = 12/);
-  assert.match(plain, /quizFirstAnswer\(t\.subject, true\)/); assert.match(plain, /quizFirstAnswer\(t\.subject, false\)/);
+  assert.match(plain, /quizFirstAnswer\(t\.subject, true, t\.q\.kind\)/); assert.match(plain, /quizFirstAnswer\(t\.subject, false, t\.q\.kind\)/);
   assert.doesNotMatch(plain, /quizBadge|quizStats|quizCount\(/, 'his own badges, not the quiz badges or the quiz report');
   assert.match(plain, /paused = true;/, 'the game stands still: no monster comes closer');
   assert.match(plain, /speechSynthesis/); assert.match(plain, /!mireloVoice \|\| !vol\.sfx/, 'silent when his voice or the sounds are off');
   assert.match(plain, /aiFlagHtml\('lesson-' \+ teach\.lesson\.id\)/, 'every turn of a talk has the flag');
 });
 
-test('only the owner\'s preview switch shows him: no pass exists yet, and nothing a child can see mentions one', () => {
+test('the owner\'s preview switch, or a family with Mirelo talks (SPEC-027), shows him; nothing a child can see mentions a pass', () => {
   assert.doesNotMatch(game, /teacher=1|[?&]teacher\b/, 'nothing in the page address turns him on (0.6.104)');
   assert.match(plain, /teachOn = localStorage\.getItem\(TEACH_KEY\) === '1'/);
   assert.match(game, /const mine = !!\(cloudUser && cloudUser\.email === TEACH_OWNER\);/, 'only the owner\'s Google account sees the preview switch');
   assert.match(game, /document\.getElementById\('teachCtl'\)\.innerHTML = !mine \? '' :/);
-  assert.match(game, /if \(teachOn && !mireloNeedsLesson\(\)\) \{ openTeach\(\); return; \}/);
-  assert.match(game, /\(teachOn \? `<div[^`]*Mirelo's voice/, 'the voice switch shows only with him');
-  for (const f of ['www/how-to-play.html', 'www/index.html']) assert.doesNotMatch(fs.readFileSync(path.join(root, f), 'utf8'), /Teacher Mirelo|Teacher Pass/, f + ' must not show a feature that is not in the game');
+  assert.match(game, /const mlTeacher = \(\) => teachOn \|\| mlState\.teacher;/);
+  assert.match(game, /if \(mlTeacher\(\) && !mireloNeedsLesson\(\)\) \{ openTeach\(\); return; \}/);
+  assert.match(game, /\(mlTeacher\(\) \? `<div[^`]*Mirelo's voice/, 'the voice switch shows only with him');
+  for (const f of ['www/index.html']) assert.doesNotMatch(fs.readFileSync(path.join(root, f), 'utf8'), /Teacher Pass/, f + ' must not show a pass: none is sold (EPIC-18)');
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'www/how-to-play.html'), 'utf8'), /Teacher Pass/, 'no pass is sold (EPIC-18)');
 });
 
 test('the lessons running out is recorded, and so is each talk', () => {
   assert.match(plain, /logOnce\('teacher_lessons_cap', subject \+ ' row' \+ quizRowOf\(level\), 600000\)/);
-  assert.match(plain, /logEvent\('teacher_talk', subject \+ ' start built-in'\)/);
+  assert.match(plain, /logEvent\('teacher_talk', subject \+ \(live \? ' start live' : ' start built-in'\)\)/);
   assert.match(plain, /logEvent\('teacher_talk', t\.subject \+ ' end right' \+ t\.right \+ ' replies' \+ t\.replies\)/);
   const ev = fs.readFileSync(path.join(root, 'docs', 'EVENTS.md'), 'utf8');
   assert.match(ev, /`teacher_talk`/); assert.match(ev, /`teacher_lessons_cap`/);

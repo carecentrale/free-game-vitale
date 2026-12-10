@@ -560,7 +560,7 @@ test('SPEC-016 D: the limits for hints and swaps, the lower reward after a hint,
   assert.match(game, /Math\.max\(1, Math\.floor\(q\.letters\.length \/ 2\)\)/, 'a word: at most half of the letters, rounded down, and at least one');
   assert.match(game, /q\.hint\.drop \|\| q\.answers\.length < 3 \? 1 : QUIZ_MATH_HINTS/, 'a hint never leaves only the right answer');
   assert.match(game, /const gems = f\.wrong \|\| f\.hints \? QUIZ_GEMS_LATER : QUIZ_GEMS_FIRST;/, 'a right answer after a hint gives the smaller reward');
-  assert.match(game, /up = f\.wrong \|\| f\.hints \? 0 : quizFirstAnswer\(sub, true\)/, 'after a hint the level does not go up');
+  assert.match(game, /up = f\.wrong \|\| f\.hints \? 0 : quizFirstAnswer\(sub, true(, f\.q\.kind)?\)/, 'after a hint the level does not go up');
   const body = name => { const i = game.indexOf('function ' + name + '('); return game.slice(i, game.indexOf('\n}\n', i)); };
   for (const name of ['quizHint', 'quizSwap']) {
     const code = body(name);

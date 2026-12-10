@@ -659,6 +659,20 @@
       ]
     },
     {
+      "id": "teacher-mirelo",
+      "section": "grownups",
+      "title": "What are Teacher Mirelo's live talks?",
+      "path": "/help/teacher-mirelo/",
+      "changed": "10 December 2026",
+      "text": [
+        "Mirelo, the wandering mage, talks your child through short words and maths puzzles at their own levels. He speaks with your device's own voice, and your child answers by tapping. Claude, an AI made by Anthropic, writes what he says; the puzzles and the right answers always come from the game itself.",
+        "Is it on? No, not until you turn it on in the parent portal, Limits and safety, What the game shows, Teacher Mirelo: live talks from an AI service, or in For grown-ups in the game. With it off, Mirelo uses lessons built into the game and nothing is sent.",
+        "Who can use it? A family with Mirelo talks: the talks a day of a Supporter plan, then talk sparks. A talk is up to 12 replies.",
+        "What is sent to the AI? Your child's maths or words level, the kinds of questions they find hard, the puzzle the game picked with its three answers, a few game facts (such as blocks dug or gems found) and the talk so far. Never your child's name, any ID, their voice or anything typed. Anthropic deletes what it receives within 30 days and does not use it to train its AI.",
+        "What if something sounds wrong? Your child can tap Something wrong? during a talk. Only the talk's words and the date come to our team to check, and they are deleted once checked or after 90 days."
+      ]
+    },
+    {
       "id": "play-time",
       "section": "grownups",
       "title": "Can I limit how long my child plays?",
