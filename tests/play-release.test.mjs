@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { retry, testing, opentest, production, rollout, bundleCheck, countriesProblem, openedAt, listing, dataSafety, status, checkNote, checkSettings, checkSafety, parseListing,
+import { retry, testing, earlyaccess, opentest, production, rollout, bundleCheck, countriesProblem, openedAt, listing, dataSafety, status, checkNote, checkSettings, checkSafety, parseListing,
   pictureKinds, startedAt, logLine, DEFAULT_KEY, PlayError } from '../play-release.mjs';
 retry.sleep = async () => {};
 retry.log = () => {};
@@ -124,35 +124,91 @@ test('SPEC-134: opentest is not saved when open testing does not reach every cou
   await assert.rejects(opentest({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g2.fetchFn }), /not on closed testing/);
 });
 
-test('SPEC-134: production refuses a version on open testing for less than 7 days, and says from when; accepts it after', async () => {
+test('SPEC-135: the first production release refuses a version on Early access for less than 7 days, and says from when; accepts it after', async () => {
   const since = new Date('2026-12-11T15:00:00Z');
+  const onEarly = (v, t) => t === 'early access' ? since : null;
   const g0 = fakeGoogle([]);
-  await assert.rejects(production({ ...base, version: '0.6.260', typed: '0.6.260', note, openedFor: () => since, now: new Date('2026-12-17T15:00:00Z'), fetchFn: g0.fetchFn }),
-    /since 2026-12-11 \(6\.0 days\); production needs 7 days, so from 2026-12-18/);
-  await assert.rejects(production({ ...base, version: '0.6.260', typed: '0.6.260', note, fetchFn: g0.fetchFn }), /no open testing start/);
+  await assert.rejects(production({ ...base, version: '0.6.260', typed: '0.6.260', note, fetchFn: g0.fetchFn }), /no Early access or open testing start/);
   assert.equal(g0.calls.length, 0);
-  const open = { releases: [{ ...closedRel.releases[0] }] };
-  const g = fakeGoogle([TOK, EDIT, reply(200, open), reply(200, { releases: [] }), OK, OK]);
-  const r = await production({ ...base, version: '0.6.260', typed: '0.6.260', note, openedFor: () => since, now: new Date('2026-12-18T15:01:00Z'), fetchFn: g.fetchFn });
-  assert.match(g.calls[2].url, /tracks\/beta$/);
+  const gShort = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), OK]);
+  await assert.rejects(production({ ...base, version: '0.6.260', typed: '0.6.260', note, openedFor: onEarly, now: new Date('2026-12-17T15:00:00Z'), fetchFn: gShort.fetchFn }),
+    /on early access since 2026-12-11 \(6\.0 days\); production needs 7 days, so from 2026-12-18/);
+  assert.equal(gShort.calls.at(-1).method, 'DELETE');
+  // days on open testing do not count for the first production release
+  const gOpen = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), OK]);
+  await assert.rejects(production({ ...base, version: '0.6.260', typed: '0.6.260', note, openedFor: (v, t) => t === 'open testing' ? since : null, now: new Date('2026-12-30T00:00:00Z'), fetchFn: gOpen.fetchFn }), /no early access start/);
+  const early = { releases: [{ ...closedRel.releases[0] }] };
+  const s2 = { ...settings, earlyTrack: 'Early access' };
+  const g = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), reply(200, early), OK, OK]);
+  const r = await production({ ...base, settings: s2, version: '0.6.260', typed: '0.6.260', note, openedFor: onEarly, now: new Date('2026-12-18T15:01:00Z'), fetchFn: g.fetchFn });
+  assert.match(g.calls[3].url, /tracks\/Early%20access$/);
   assert.equal(r.openSince, '2026-12-11');
+  assert.equal(r.stage, 'early access');
   assert.equal(r.first, true);
   assert.equal(r.share, '100%');
-  assert.deepEqual(g.body(4), { track: 'production', releases: [{ name: '0.6.260', versionCodes: ['130'], releaseNotes: open.releases[0].releaseNotes, status: 'completed' }] });
+  assert.deepEqual(g.body(4), { track: 'production', releases: [{ name: '0.6.260', versionCodes: ['130'], releaseNotes: early.releases[0].releaseNotes, status: 'completed' }] });
+});
+
+test('SPEC-135: Early access released by hand: the first production release takes the same build from closed testing', async () => {
+  const since = new Date('2026-12-11T15:00:00Z');
+  const g = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), reply(200, closedRel), OK, OK]);
+  const r = await production({ ...base, version: '0.6.260', typed: '0.6.260', note, openedFor: (v, t) => t === 'early access' ? since : null, now: new Date('2026-12-19T00:00:00Z'), fetchFn: g.fetchFn });
+  assert.match(g.calls[3].url, /tracks\/alpha$/);
+  assert.equal(r.versionCode, '130');
+  assert.match(g.calls[5].url, /:commit$/);
+});
+
+test('SPEC-135: earlyaccess moves the closed-testing build to the Early access track, every country, after the version typed twice and the app file check', async () => {
+  const s2 = { ...settings, earlyTrack: 'Early access' };
+  const g0 = fakeGoogle([]);
+  await assert.rejects(earlyaccess({ ...base, settings: s2, version: '0.6.260', typed: '0.6.259', note, aab: CLEAN, fetchFn: g0.fetchFn }), /not typed back the same/);
+  await assert.rejects(earlyaccess({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g0.fetchFn }), /track's name is not in .*earlyTrack/);
+  await assert.rejects(earlyaccess({ ...base, settings: s2, version: '0.6.260', typed: '0.6.260', note, aab: fakeAab('android.permission.ACCESS_FINE_LOCATION', ''), fetchFn: g0.fetchFn }), /location permission.*Families policy/);
+  assert.equal(g0.calls.length, 0);
+  const LIST = reply(200, { tracks: [{ track: 'internal' }, { track: 'alpha' }, { track: 'Early access' }, { track: 'production' }] });
+  const g = fakeGoogle([TOK, EDIT, LIST, reply(200, closedRel), OK, reply(200, ALL), OK]);
+  const r = await earlyaccess({ ...base, settings: s2, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g.fetchFn });
+  assert.equal(r.versionCode, '130');
+  assert.match(g.calls[4].url, /\/edits\/e1\/tracks\/Early%20access$/);
+  assert.deepEqual(g.body(4), { track: 'Early access', releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed', releaseNotes: closedRel.releases[0].releaseNotes }] });
+  assert.match(g.calls[5].url, /countryAvailability\/Early%20access$/);
+  assert.ok(!g.calls.some(c => /\/bundles/.test(c.url)), 'nothing is uploaded again');
+  assert.match(g.calls[6].url, /:commit$/);
+});
+
+test('SPEC-135: earlyaccess says plainly when Google does not list the track (release by hand), and saves nothing short of every country', async () => {
+  const s2 = { ...settings, earlyTrack: 'Early access' };
+  const g = fakeGoogle([TOK, EDIT, reply(200, { tracks: [{ track: 'internal' }, { track: 'alpha' }] }), OK]);
+  await assert.rejects(earlyaccess({ ...base, settings: s2, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g.fetchFn }), /does not list the track "Early access".*Add from library/);
+  assert.equal(g.calls.at(-1).method, 'DELETE');
+  const LIST = reply(200, { tracks: [{ track: 'Early access' }] });
+  const g2 = fakeGoogle([TOK, EDIT, LIST, reply(200, closedRel), OK, reply(200, { countries: [{ countryCode: 'CA' }] }), OK]);
+  await assert.rejects(earlyaccess({ ...base, settings: s2, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g2.fetchFn }), /Early access is available in 1 countries.*not touched/);
+  assert.ok(!g2.calls.some(c => /:commit$/.test(c.url)));
+  assert.deepEqual(checkSettings({ ...settings, earlyTrack: 'Early access' }), []);
+  assert.deepEqual(checkSettings({ ...settings, earlyTrack: null }), []);
+  assert.match(checkSettings({ ...settings, earlyTrack: 'x/y?' }).join(), /earlyTrack/);
 });
 
 test('production: later releases start at 20% (inProgress); refused when not on open testing now or another is rolling out', async () => {
   const since = new Date('2026-12-01T00:00:00Z'), now = new Date('2026-12-20T00:00:00Z');
+  const onOpen = (v, t) => t === 'open testing' ? since : null;
+  const live = reply(200, { releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed' }] });
   const open = { releases: [{ name: '0.6.270', versionCodes: ['140'], status: 'completed', releaseNotes: [{ language: 'en-US', text: note }] }] };
-  const g = fakeGoogle([TOK, EDIT, reply(200, open), reply(200, { releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed' }] }), OK, OK]);
-  const r = await production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: () => since, now, fetchFn: g.fetchFn });
+  const g = fakeGoogle([TOK, EDIT, live, reply(200, open), OK, OK]);
+  const r = await production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: onOpen, now, fetchFn: g.fetchFn });
+  assert.match(g.calls[3].url, /tracks\/beta$/);
   assert.equal(r.share, '20%');
+  assert.equal(r.stage, 'open testing');
   assert.deepEqual(g.body(4).releases[0], { name: '0.6.270', versionCodes: ['140'], releaseNotes: open.releases[0].releaseNotes, status: 'inProgress', userFraction: 0.2 });
-  const g1 = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), OK]);
-  await assert.rejects(production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: () => since, now, fetchFn: g1.fetchFn }), /not on open testing now/);
-  assert.equal(g1.calls[3].method, 'DELETE');
-  const g2 = fakeGoogle([TOK, EDIT, reply(200, open), reply(200, { releases: [{ name: '0.6.265', versionCodes: ['135'], status: 'inProgress', userFraction: 0.2 }] }), OK]);
-  await assert.rejects(production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: () => since, now, fetchFn: g2.fetchFn }), /0\.6\.265 is still rolling out/);
+  const g1 = fakeGoogle([TOK, EDIT, live, reply(200, { releases: [] }), OK]);
+  await assert.rejects(production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: onOpen, now, fetchFn: g1.fetchFn }), /not on open testing now/);
+  assert.equal(g1.calls[4].method, 'DELETE');
+  const g2 = fakeGoogle([TOK, EDIT, reply(200, { releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed' }, { name: '0.6.265', versionCodes: ['135'], status: 'inProgress', userFraction: 0.2 }] }), reply(200, open), OK]);
+  await assert.rejects(production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: onOpen, now, fetchFn: g2.fetchFn }), /0\.6\.265 is still rolling out/);
+  // days on Early access do not count for an update
+  const g3 = fakeGoogle([TOK, EDIT, live, OK]);
+  await assert.rejects(production({ ...base, version: '0.6.270', typed: '0.6.270', note, openedFor: (v, t) => t === 'early access' ? since : null, now, fetchFn: g3.fetchFn }), /no open testing start/);
 });
 
 test('SPEC-134: the open testing start is the first OK open testing line of that version in the log', () => {
@@ -161,6 +217,9 @@ test('SPEC-134: the open testing start is the first OK open testing line of that
     L('2026-12-12T15:00:00Z', '0.6.260', 'open testing', 'OK'), L('2026-12-11T09:00:00Z', '0.6.260', 'internal+alpha', 'OK')].join('\n');
   assert.equal(openedAt(log, '0.6.260').toISOString(), '2026-12-11T15:00:00.000Z');
   assert.equal(openedAt(log, '0.6.261'), null);
+  const hand = L('2026-12-12T18:00:00Z', '0.6.259', 'early access', 'OK (by hand in Play Console)');
+  assert.equal(openedAt(hand, '0.6.259', 'early access').toISOString(), '2026-12-12T18:00:00.000Z');
+  assert.equal(openedAt(hand, '0.6.259'), null);
 });
 
 test('pause halts, resume continues, complete puts it on 100% only after the wait (or early)', async () => {
@@ -260,5 +319,8 @@ test('status reads the tracks and saves nothing', async () => {
   assert.equal(r.internal, '0.6.219 (58) completed');
   assert.equal(r.alpha, 'nothing');
   assert.equal(r.beta, '0.6.260 (130) completed');
+  assert.deepEqual(r.tracks, []);
   assert.equal(g.calls.at(-1).method, 'DELETE');
+  const g2 = fakeGoogle([TOK, EDIT, OK, OK, OK, OK, reply(200, { tracks: [{ track: 'production' }, { track: 'Early access' }] }), OK]);
+  assert.deepEqual((await status({ ...base, fetchFn: g2.fetchFn })).tracks, ['production', 'Early access']);
 });

@@ -5,8 +5,13 @@
 //   node play-release.mjs opentest 0.6.260 0.6.260                        open testing (beta, SPEC-134): the version's build from
 //                                                                          closed testing, every country, no tester cap; the
 //                                                                          version is typed twice; the app file is checked first
-//   node play-release.mjs production 0.6.260 0.6.260                      production: only a version that has been on open
-//                                                                          testing for openDays (7); the very first production
+//   node play-release.mjs earlyaccess 0.6.260 0.6.260                     Early access (SPEC-135, before the first production
+//                                                                          release): the version's build from closed testing to
+//                                                                          the Early access track (earlyTrack in the settings),
+//                                                                          every country; typed twice; the app file is checked
+//   node play-release.mjs production 0.6.260 0.6.260                      production: the first release only a version that has
+//                                                                          been on Early access for openDays (7), later ones on
+//                                                                          open testing for openDays; the very first production
 //                                                                          release goes to everyone (Google allows no staged
 //                                                                          first release), later ones start at 20%
 //   node play-release.mjs pause | resume                                  halt or continue the production rollout
@@ -15,7 +20,8 @@
 //   node play-release.mjs listing                                         store words (docs/STORE_LISTING.md) and pictures
 //                                                                          (assets/store/listing/) to the store page
 //   node play-release.mjs datasafety                                      Data safety answers (docs/play/data-safety.csv)
-//   node play-release.mjs status                                          what is on each track (changes nothing)
+//   node play-release.mjs status                                          what is on each track, and the name of every track
+//                                                                          Google lists (changes nothing)
 //   Options: --key <file> (else PLAY_RELEASE_KEY, else %USERPROFILE%\.drenerics\play-release.json), --by <who ran it>
 //
 // The key is the service account drenerics-release (release permissions only, never money). It is a secret: it is read
@@ -84,6 +90,7 @@ export function checkSettings(s) {
   if (!(s.firstFraction > 0 && s.firstFraction < 1)) bad.push('firstFraction must be between 0 and 1 (0.2 is 20%)');
   if (!(s.waitDays >= 0)) bad.push('waitDays must be 0 or more');
   if ('openDays' in s && !(s.openDays >= 0)) bad.push('openDays (days on open testing before production) must be 0 or more');
+  if ('earlyTrack' in s && s.earlyTrack !== null && !/^[A-Za-z0-9 :._-]{1,100}$/.test(String(s.earlyTrack))) bad.push('earlyTrack is the Early access track\'s name as status lists it (or null until it is known)');
   if (!Array.isArray(s.testingTracks) || !s.testingTracks.length || s.testingTracks.some(t => !['internal', 'alpha', 'beta'].includes(t))) bad.push('testingTracks lists only internal, alpha or beta');
   if (!/^[a-z]{2}-[A-Z]{2}$/.test(s.language || '')) bad.push('language is like en-US');
   return bad;
@@ -150,12 +157,13 @@ export function startedAt(logText, version) {
   return when ? new Date(when) : null;
 }
 
-// When a version went on open testing (SPEC-134), from the log lines: its first OK line on the open testing track
-export function openedAt(logText, version) {
+// When a version went on open testing (SPEC-134) or Early access (SPEC-135), from the log lines: its first OK line on
+// that track. A release made by hand in Play Console counts when the builder logged it in docs/PLAY_RELEASES.md.
+export function openedAt(logText, version, trackName = OPEN_TRACK_NAME) {
   let when = null;
   for (const line of String(logText || '').split(/\r?\n/)) {
     const c = line.split('|').map(x => x.trim());
-    if (c.length >= 7 && c[3] === version && c[4] === OPEN_TRACK_NAME && /^OK/.test(c[6])) {
+    if (c.length >= 7 && c[3] === version && c[4] === trackName && /^OK/.test(c[6])) {
       const d = new Date(c[1].replace(' ', 'T').replace(/Z?$/, 'Z'));
       if (!isNaN(d) && (!when || d < when)) when = d;
     }
@@ -163,6 +171,7 @@ export function openedAt(logText, version) {
   return when;
 }
 export const OPEN_TRACK_NAME = 'open testing';
+export const EARLY_TRACK_NAME = 'early access';
 export const OPEN_DAYS_DEFAULT = 7;   // SPEC-134: at least 7 days on open testing before production
 export const day = d => d.toISOString().slice(0, 10);
 
@@ -305,30 +314,71 @@ export async function opentest({ key, packageName, version, typed, note, aab, se
   });
 }
 
-// Production: the version must be on open testing (SPEC-134) for openDays, and typed twice. The very first production
-// release goes to everyone (Google allows no staged first release); later ones start at firstFraction (20%).
+// The names of every track Google lists for the app (the Early access track has no fixed name: SPEC-135 Q1)
+export const trackNames = list => (list?.tracks || []).map(t => t.track).filter(Boolean);
+const HAND = 'In Play Console: Test and release, Early access, Create a release, Add from library, pick the build, save and send it; then tell the builder, who logs it in docs/PLAY_RELEASES.md.';
+
+// Early access (SPEC-135): before the first production release, the version's build from closed testing goes to the
+// Early access track, typed twice, after the app file check. Saved only if the track reaches every country.
+export async function earlyaccess({ key, packageName, version, typed, note, aab, settings, fetchFn = fetch }) {
+  if (!isVersion(version)) throw new Error('Give the version for Early access, for example: earlyaccess 0.6.260 0.6.260');
+  if (typed !== version) throw new Error(`The version was not typed back the same (${version} and ${typed || 'nothing'}). Early access was not touched.`);
+  const bad = checkNote(note); if (bad) throw new Error(bad);
+  const name = settings.earlyTrack;
+  if (!name) throw new Error(`The Early access track's name is not in ${SETTINGS_FILE} (earlyTrack). Create the track once in Play Console, run playstatus to see its name, and set it there. Early access was not touched.`);
+  if (!aab) throw new Error(`The app file of ${version} was not found in releases\\ on the build laptop, so it cannot be checked. Early access was not touched.`);
+  const check = bundleCheck(aab);
+  if (check.problems.length) throw new Error(`The app file of ${version} has ${check.problems.join(', ')}: not allowed in a children's app (Families policy). Early access was not touched.`);
+  return inEdit({ key, packageName, fetchFn }, async ed => {
+    const names = trackNames(await ed.get('Listing the tracks', 'tracks'));
+    if (!names.includes(name)) throw new Error(`Google's Publishing API does not list the track "${name}" (it lists: ${names.join(', ') || 'none'}), so this tool cannot release to Early access. ${HAND} Early access was not touched.`);
+    const closed = await ed.get('Reading closed testing', 'tracks/alpha');
+    const rel = releaseOf(closed, version);
+    if (!rel) throw new Error(`${version} is not on closed testing. Only a version testers already have can go to Early access.`);
+    const t = encodeURIComponent(name);
+    await ed.put(`Putting ${version} on Early access`, `tracks/${t}`,
+      { track: name, releases: [{ name: version, versionCodes: rel.versionCodes, status: 'completed', releaseNotes: rel.releaseNotes || notes(settings.language, note.trim()) }] });
+    const where = countriesProblem(await ed.get('Reading the countries of Early access', `countryAvailability/${t}`), null);
+    if (where) throw new Error(where.replace('Open testing is', 'Early access is').replace('Testing, Open testing,', 'Early access, Manage track,') + ' Early access was not touched.');
+    return { versionCode: rel.versionCodes.join(','), permissions: check.permissions };
+  });
+}
+
+// Production, typed twice. The very first production release (SPEC-135) takes a version that has been on Early access for
+// openDays (from the Early access track, or closed testing when Early access was released by hand); later releases
+// (SPEC-134) a version on open testing for openDays. The very first production release goes to everyone (Google allows
+// no staged first release); later ones start at firstFraction (20%).
 export async function production({ key, packageName, version, typed, note, settings, openedFor = () => null, now = new Date(), fetchFn = fetch }) {
   if (!isVersion(version)) throw new Error('Give the version to release, for example: production 0.6.260 0.6.260');
   if (typed !== version) throw new Error(`The version was not typed back the same (${version} and ${typed || 'nothing'}). Production was not touched.`);
   const bad = checkNote(note); if (bad) throw new Error(bad);
-  const since = openedFor(version);
-  const days = since ? (now - since) / 86400000 : null;
-  if (days === null) throw new Error(`${version} has no open testing start in the log. A version goes to production only after ${settings.openDays} days on open testing (opentest ${version} ${version} first). Production was not touched.`);
-  if (days < settings.openDays) throw new Error(`${version} has been on open testing since ${day(since)} (${days.toFixed(1)} days); production needs ${settings.openDays} days, so from ${day(new Date(since.getTime() + settings.openDays * 86400000))}. Production was not touched.`);
+  if (!openedFor(version, EARLY_TRACK_NAME) && !openedFor(version, OPEN_TRACK_NAME))
+    throw new Error(`${version} has no Early access or open testing start in the log. A version goes to production only after ${settings.openDays} days on Early access (the first release) or open testing (later ones). Production was not touched.`);
   return inEdit({ key, packageName, fetchFn }, async ed => {
-    const open = await ed.get('Reading open testing', 'tracks/beta');
-    const rel = releaseOf(open, version);
-    if (!rel) throw new Error(`${version} is not on open testing now. Only the version open testers have can go to production.`);
     const prod = await ed.get('Reading production', 'tracks/production');
+    const first = !(prod?.releases || []).some(r => (r.versionCodes || []).length);
+    const stage = first ? EARLY_TRACK_NAME : OPEN_TRACK_NAME;
+    const since = openedFor(version, stage);
+    const days = since ? (now - since) / 86400000 : null;
+    if (days === null) throw new Error(`${version} has no ${stage} start in the log. ${first ? 'The first production release' : 'A production update'} needs ${settings.openDays} days on ${stage} first. Production was not touched.`);
+    if (days < settings.openDays) throw new Error(`${version} has been on ${stage} since ${day(since)} (${days.toFixed(1)} days); production needs ${settings.openDays} days, so from ${day(new Date(since.getTime() + settings.openDays * 86400000))}. Production was not touched.`);
+    let rel = null;
+    if (first) {
+      const early = settings.earlyTrack ? await ed.get('Reading Early access', `tracks/${encodeURIComponent(settings.earlyTrack)}`).catch(e => { if (e.status === 404) return null; throw e; }) : null;
+      rel = releaseOf(early, version) || releaseOf(await ed.get('Reading closed testing', 'tracks/alpha'), version);
+      if (!rel) throw new Error(`${version} is on neither Early access nor closed testing now. Only the version testers have can go to production.`);
+    } else {
+      rel = releaseOf(await ed.get('Reading open testing', 'tracks/beta'), version);
+      if (!rel) throw new Error(`${version} is not on open testing now. Only the version open testers have can go to production.`);
+    }
     const busy = rolling(prod);
     if (busy && busy.name !== version) throw new Error(`${busy.name || 'Another version'} is still rolling out on production (${busy.status}). Complete it first.`);
-    const first = !(prod?.releases || []).some(r => (r.versionCodes || []).length);
     const release = { name: version, versionCodes: rel.versionCodes, releaseNotes: rel.releaseNotes || notes(settings.language, note.trim()) };
     if (first) Object.assign(release, { status: 'completed' });
     else Object.assign(release, { status: 'inProgress', userFraction: settings.firstFraction });
     const share = first ? '100%' : Math.round(settings.firstFraction * 100) + '%';
     await ed.put(`Putting ${version} on production for ${share}`, 'tracks/production', { track: 'production', releases: [release] });
-    return { versionCode: rel.versionCodes.join(','), share, first, openSince: day(since) };
+    return { versionCode: rel.versionCodes.join(','), share, first, stage, openSince: day(since) };
   });
 }
 
@@ -384,6 +434,7 @@ export async function status({ key, packageName, fetchFn = fetch }) {
       const tr = await ed.get(`Reading ${t}`, `tracks/${t}`).catch(e => { if (e.status === 404) return null; throw e; });
       out[t] = (tr?.releases || []).map(r => `${r.name || '?'} (${(r.versionCodes || []).join(',')}) ${r.status}${r.userFraction ? ' ' + Math.round(r.userFraction * 100) + '%' : ''}`).join('; ') || 'nothing';
     }
+    out.tracks = trackNames(await ed.get('Listing the tracks', 'tracks').catch(() => null));   // SPEC-135: the Early access track's name
     return { ...out, noCommit: true };
   });
 }
@@ -411,7 +462,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   (async () => {
     let version = null, track = cmd;
     try {
-      if (!['testing', 'opentest', 'production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'status'].includes(cmd)) throw new Error('Use: testing <file.aab>, opentest <version> <version again>, production <version> <version again>, pause, resume, complete [early], listing, datasafety or status.');
+      if (!['testing', 'earlyaccess', 'opentest', 'production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'status'].includes(cmd)) throw new Error('Use: testing <file.aab>, earlyaccess <version> <version again>, opentest <version> <version again>, production <version> <version again>, pause, resume, complete [early], listing, datasafety or status.');
       if (!fs.existsSync(keyPath)) throw new Error(`The release key was not found at ${keyPath}. Set PLAY_RELEASE_KEY to its path (the path only, never the file's contents).`);
       let key; try { key = JSON.parse(fs.readFileSync(keyPath, 'utf8')); } catch (e) { throw new Error('The release key file is not valid JSON: ' + keyPath); }
       const settings = JSON.parse(read(SETTINGS_FILE));
@@ -419,25 +470,33 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (!('openDays' in settings)) settings.openDays = OPEN_DAYS_DEFAULT;   // a game folder not yet updated keeps the 7 days
       const packageName = JSON.parse(read('capacitor.config.json')).appId;
       const base = { key, packageName, settings };
+      const appFile = v => {   // the newest app file of a version in releases\
+        const rel = path.join(here, 'releases');
+        const file = isVersion(v) && fs.existsSync(rel) ? fs.readdirSync(rel).filter(f => f.startsWith(`drenerics-${v}-code`) && f.endsWith('.aab')).sort().pop() : null;
+        return file ? fs.readFileSync(path.join(rel, file)) : null;
+      };
       if (cmd === 'testing') {
         version = versionNow(); track = settings.testingTracks.join('+');
         if (!a1 || !fs.existsSync(a1)) throw new Error('Give the .aab file: testing <file.aab>');
         const r = await testing({ ...base, aab: a1, version, note: read(NOTE_FILE) });
         console.log(`Done: build ${r.versionCode} is on the alpha track (closed testing) and the internal track.`);
         done(`${version} (build ${r.versionCode}) on ${r.tracks.join(' and ')}`, version, track, '100%');
+      } else if (cmd === 'earlyaccess') {
+        version = a1; track = EARLY_TRACK_NAME;
+        const r = await earlyaccess({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), aab: appFile(a1) });
+        console.log(`Permissions in the app file: ${r.permissions.join(', ') || 'none'}`);
+        done(`${a1} (build ${r.versionCode}) on Early access (${settings.earlyTrack}), every country; app file checked (no AD_ID, location, Bluetooth, ads or Facebook code). Production from ${day(new Date(Date.now() + settings.openDays * 86400000))} at the earliest`, a1, track, '100%');
       } else if (cmd === 'opentest') {
         version = a1; track = OPEN_TRACK_NAME;
-        const rel = path.join(here, 'releases');
-        const file = isVersion(a1) && fs.existsSync(rel) ? fs.readdirSync(rel).filter(f => f.startsWith(`drenerics-${a1}-code`) && f.endsWith('.aab')).sort().pop() : null;
-        const r = await opentest({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), aab: file ? fs.readFileSync(path.join(rel, file)) : null });
+        const r = await opentest({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), aab: appFile(a1) });
         console.log(`Permissions in the app file: ${r.permissions.join(', ') || 'none'}`);
         done(`${a1} (build ${r.versionCode}) on open testing, countries: ${r.countries}, no tester cap; app file checked (no AD_ID, location, Bluetooth, ads or Facebook code). Production from ${day(new Date(Date.now() + settings.openDays * 86400000))} at the earliest`, a1, track, '100%');
       } else if (cmd === 'production') {
         version = a1;
         const game = (() => { try { return read('docs/PLAY_RELEASES.md'); } catch (e) { return ''; } })();
         const logText = (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '') + '\n' + game;
-        const r = await production({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), openedFor: v => openedAt(logText, v) });
-        done(`${a1} (build ${r.versionCode}) on production for ${r.share}${r.first ? ' (first production release: Google allows no staged start)' : ''}; on open testing since ${r.openSince}`, a1, 'production', r.share);
+        const r = await production({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), openedFor: (v, t) => openedAt(logText, v, t) });
+        done(`${a1} (build ${r.versionCode}) on production for ${r.share}${r.first ? ' (first production release: Google allows no staged start; Early access ends)' : ''}; on ${r.stage} since ${r.openSince}`, a1, 'production', r.share);
       } else if (['pause', 'resume', 'complete'].includes(cmd)) {
         track = 'production';
         const logText = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
@@ -458,7 +517,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         done('Data safety answers sent (Google reviews them)', versionNow(), track, '-');
       } else {
         const r = await status(base);
-        console.log(`PLAY DONE: internal: ${r.internal}. closed: ${r.alpha}. open: ${r.beta}. production: ${r.production}.`);
+        console.log(`PLAY DONE: internal: ${r.internal}. closed: ${r.alpha}. open: ${r.beta}. production: ${r.production}. tracks Google lists: ${r.tracks.join(', ') || 'none'}.`);
       }
     } catch (e) {
       stop(e.message + (e.hint ? ' What to do: ' + e.hint : ''), version, track);

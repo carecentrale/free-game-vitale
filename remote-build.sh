@@ -3,15 +3,19 @@
 #   remote-build.sh quick     ask for: full, quick, build, test, check or status (test: all tests only, no build or upload)
 #   remote-build.sh result    show the last status the build laptop posted
 # Google Play releases (SPEC-115, 9 Dec 2026; play-release.mjs on the laptop):
+#   remote-build.sh earlyaccess 0.6.260 0.6.260  Early access (SPEC-135, 10 Dec 2026, before the first production release):
+#                                                 the version's build to the Early access track, every country, only on
+#                                                 Nicola's word ("early access X"); typed twice
 #   remote-build.sh opentest 0.6.260 0.6.260     open testing (SPEC-134, 10 Dec 2026): the version's build to every country,
 #                                                 no tester cap, only on Nicola's word ("open test X"); typed twice
 #   remote-build.sh production 0.6.260 0.6.260   production, only on Nicola's word for that version in the chat, and only
-#                                                 after 7 days on open testing (first release to everyone, later ones 20%).
+#                                                 after 7 days on Early access (the first release, to everyone) or on open
+#                                                 testing (later ones, 20% first).
 #                                                 The version is typed twice (asked again here when only one is given).
 #   remote-build.sh pause | resume                halt or continue the production rollout
 #   remote-build.sh complete [early]              production to 100% (refused before the 2-day wait unless "early")
 #   remote-build.sh listing | datasafety          store words and pictures | Data safety answers (only after an approved spec)
-#   remote-build.sh playstatus                    what is on each Play track (changes nothing)
+#   remote-build.sh playstatus                    what is on each Play track, and every track name Google lists (changes nothing)
 #   remote-build.sh quality                       Google Play quality check now: memory (Android vitals) and DEX size
 #                                                 against the limits of 15 Feb 2027 (changes nothing; weekly by itself)
 # Run it in any clone of the repository that can push to GitHub. It does not touch main or the files in the folder.
@@ -23,8 +27,8 @@ if [ "$word" = "result" ]; then
   git show FETCH_HEAD:status.txt
   exit 0
 fi
-case "$word" in full|quick|build|test|check|status|opentest|production|pause|resume|complete|listing|datasafety|playstatus|quality) ;;
-  *) echo "Use: full, quick, build, test, check, status, opentest, production, pause, resume, complete, listing, datasafety, playstatus, quality or result" >&2; exit 2 ;; esac
+case "$word" in full|quick|build|test|check|status|earlyaccess|opentest|production|pause|resume|complete|listing|datasafety|playstatus|quality) ;;
+  *) echo "Use: full, quick, build, test, check, status, earlyaccess, opentest, production, pause, resume, complete, listing, datasafety, playstatus, quality or result" >&2; exit 2 ;; esac
 here=""
 case "$word" in full|quick|build)
   here=$(git rev-parse HEAD)
@@ -40,7 +44,7 @@ case "$word" in full|quick|build)
 esac
 args=""
 case "$word" in
-  opentest|production)
+  earlyaccess|opentest|production)
     v="${2:-}"; again="${3:-}"
     if [ -z "$again" ] && [ -t 0 ]; then read -r -p "Type the version again to put $v on $word: " again; fi
     if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "NOT ASKED: give the version, e.g. $word 0.6.260 0.6.260" >&2; exit 3; fi

@@ -18,6 +18,10 @@ The game folder holds only the game, its tests and its documents.
                                country, no tester cap) after checking the app file (no AD_ID, location, Bluetooth,
                                ads or Facebook code); production then takes only a version 7 days on open testing
                                (openDays in docs/play/release-settings.json); the first production release is 100%.
+                               SPEC-135 (10 Dec 2026): earlyaccess V V puts a version's build on the Early access track
+                               (earlyTrack in docs/play/release-settings.json) before launch; the first production
+                               release then needs 7 days on Early access (or a by-hand Early access line in
+                               docs/PLAY_RELEASES.md); status also lists every track name Google returns.
   play-quality.mjs             Google Play quality check (10 Dec 2026): once a week (the watcher), or remote-build.sh
                                quality. Memory P90 from Android vitals (Play Developer Reporting API, release key) and the
                                DEX size of the newest .aab, against Google's limits of 15 Feb 2027. Writes play-quality.txt
