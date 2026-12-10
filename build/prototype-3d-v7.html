@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.238 (3D)</title>
+<title>Adventurers of Drenerics v0.6.239 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7632,6 +7632,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.239', title: 'Back where you were', items: [
+    'When you hop between shared worlds, you now come back to the spot where you were in each world, not the start.',
+  ] },
   { v: '0.6.238', title: 'The arrow stays on your quest', items: [
     'When you follow a quest, like Catapult practice, the arrow now stays on it. Vital\'s tip to visit a market seller no longer pulls the arrow away.',
   ] },
@@ -18237,7 +18240,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.238';
+const VERSION = '0.6.239';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25927,9 +25930,28 @@ function wtDropChannel() {
   hiddenPlayers.clear();
 }
 // Go to another world: the server gave a seat already. This game's own world is kept to come back to.
+// Where the hero stood in each world visited (Nick, 10 Dec 2026: "when i changed between worlds it seems to not have saved my
+// position in the shared world"): kept in the saved game (wt.pos, the newest WT_POS_MAX worlds), never sent. A visit puts the
+// hero back there; the home world keeps its own place in wtHome.
+const WT_POS_MAX = 12;
+let wtPos = (saved && saved.wt && saved.wt.pos && typeof saved.wt.pos === 'object' && !Array.isArray(saved.wt.pos)) ? saved.wt.pos : {};
+function wtPosKeep() {
+  if (!worldId || localWorld || !Number.isFinite(px + py + pz)) return;
+  delete wtPos[worldId];
+  wtPos[worldId] = [Math.round(px * 100) / 100, Math.round(py * 100) / 100, Math.round(pz * 100) / 100, Math.round(camYaw * 1000) / 1000];
+  const ks = Object.keys(wtPos); for (const k of ks.slice(0, Math.max(0, ks.length - WT_POS_MAX))) delete wtPos[k];
+}
+function wtPosBack(code) {
+  const p = wtPos[code];
+  if (!Array.isArray(p) || p.length < 3 || !p.slice(0, 3).every(Number.isFinite)) return false;
+  [px, py, pz] = p; vx = vy = vz = 0; if (Number.isFinite(p[3])) camYaw = p[3];
+  placeSafely(false);
+  return true;
+}
 async function wtVisit(code, how) {
   if (code === worldId && !localWorld) return true;   // already in that world
   WT.here = null;
+  if (wtHome) wtPosKeep();   // leaving a visited world for another: remember the spot there
   if (worldDirty && worldId && !localWorld && worldSaveMine() === true) { try { await worldSaveCall(new Date().toISOString()); } catch (e) {} }
   if (!wtHome) wtHome = { code: localWorld ? null : worldId, world: localWorld || !worldId ? encodeWorld() : null, pos: [px, py, pz], yaw: camYaw };
   saveGame();
@@ -25938,6 +25960,7 @@ async function wtVisit(code, how) {
   const ok = await joinExisting(code, true);
   if (!ok) { await wtGoHome(WT_TEXT.gone); return false; }
   localWorld = false;
+  wtPosBack(code);
   connectWorld();
   WT.info = null; await wtInfo();
   logEvent(how === 'dreneric' ? 'world_dreneric_join' : how === 'list' ? 'world_list_join' : 'world_joined', how === 'code' || how === 'friend' || how === 'invite' ? how : code);
@@ -25948,6 +25971,7 @@ async function wtVisit(code, how) {
 async function wtGoHome(card) {
   const h = wtHome;
   WT.here = null;
+  wtPosKeep();
   if (worldId && !localWorld) wtRpc('world_leave', { p_code: worldId });
   wtDropChannel();
   wtHome = null;
@@ -26076,7 +26100,7 @@ document.getElementById('logTabWorlds').addEventListener('click', () => { sfx('t
 // The start wizard's Join a friend's world: the same lists above the code box
 function wizListHtml() { return `<div id="wizWorlds" class="wtlist">${wtWorldsHtml(true)}</div>`; }
 function wizListDraw() { const el = document.getElementById('wizWorlds'); if (el) el.innerHTML = wtWorldsHtml(true); }
-const wtSave = () => ({ home: wtHome || null });
+const wtSave = () => ({ home: wtHome || null, pos: wtPos });
 // A grown-up changed a switch in For grown-ups: the server already follows it (world_switch_follow); record it in game words
 function wtGrownupChanged(k, v) {
   if (k === 'open_worlds' && v === 'off' && WT.info && WT.info.choice === 'open') logEvent('world_unlisted', 'grownup');
@@ -27761,7 +27785,7 @@ Promise.all([
 window.gameTest = {
   friends: { hooks: frHooks, state: () => FR, ping: f => frPing(f), add: p => frAddHtml(p) },   // SPEC-116
   age: { lets: k => ageLets(k), answer: () => ageAnswer(), check: k => ageCheck(k), review: () => ageReview(), grownup: (k, v) => { parentCfg = { ...(parentCfg || {}), [k]: v }; } },   // CF-022
-  worlds: { hooks: wtHooks, state: () => WT, inWorld: (code, info) => { worldId = code; localWorld = false; WT.info = info || null; WT.infoCode = code; WT.infoAt = Date.now(); }, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },
+  worlds: { hooks: wtHooks, state: () => WT, pos: { keep: () => wtPosKeep(), back: c => wtPosBack(c), all: () => wtPos, save: () => wtSave() }, inWorld: (code, info) => { worldId = code; localWorld = false; WT.info = info || null; WT.infoCode = code; WT.infoAt = Date.now(); }, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },
   // Look speed and Tap to go (0.6.185)
   turnSpeed: { get speed() { return { ...lookSpeed }; }, set: (k, n) => setLookSpeed(k, n), turn: (kind, n) => dragTurn(kind, n), kinds: () => lookKinds(), NORMAL: LOOK_NORMAL, STEPS: LOOK_STEPS.length },
   tapGo: { get on() { return tapGoOn; }, set: on => setTapGo(on), go: cell => goStart(cell), get to() { return goTo && { ...goTo }; }, stop: () => goStop(), top: a => goTopFace(a), get pending() { return !!pendingGo; } },

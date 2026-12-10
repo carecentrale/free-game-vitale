@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.239: A visited world keeps where the hero stood (Nick's report of 10 Dec 2026)
+- **Bug** (Nick: "when i changed between worlds it seems to not have saved my position in the shared world"): only the home world kept its spot (`wtHome`); every visit to another world started at its start point (`joinExisting(code, true)`).
+- **Fix**: leaving a visited world (for another world, or Go home) keeps the spot there (`wtPosKeep`); the next visit puts the hero back there (`wtPosBack`, then `placeSafely`). Kept in the saved game under `wt.pos`, for the newest 12 worlds: world codes and places only, never sent (the saved game already held the world codes `wtHome` and `worldId`; no privacy change).
+- **Tests**: browser test "A visited world keeps where the hero stood", `worlds-tab.test.mjs`. **Checked**: fast tests and the Worlds browser tests. **Not checked**: a real hop on a phone; Nick has not played it yet.
+
 ## 0.6.238: A first-time lesson no longer takes the arrow from a chosen quest (Nick's report of 10 Dec 2026: "something is up once i clicked the vendor then finally it sent me to the right place")
 - **Bug**: `missionTargets` asked Vital's adventure first, steps and first-time lessons alike. Following Catapult practice into a castle with a market started the "walk to a seller" lesson, and the arrow led to the Tailor until Nick tapped a seller.
 - **Fix**: `tutYieldsArrow` (in the adventure's rules block): a first-time lesson gives the arrow up while the child has a quest chosen with Go (Catapult practice, a dungeon, the lantern of the day). The lesson's words still show on the bar; the adventure's own steps still lead first.

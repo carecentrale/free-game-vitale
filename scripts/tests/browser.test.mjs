@@ -7532,6 +7532,30 @@ test('A saved game keeps its server identity when it starts again, so the age an
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [(() => { const g = JSON.parse(readyGame()); g.tr = { g: { id: '00000000-0000-4000-8000-000000000236', secret: 'k'.repeat(40) }, kd: ['old'] }; return JSON.stringify(g); })()],
     init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ '00000000-0000-4000-8000-000000000236': 'o13' })) }));
+test('A visited world keeps where the hero stood: back there on the next visit, kept in the saved game, 12 worlds at most', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const W = window.gameTest.worlds, P = W.pos, out = {};
+      W.inWorld('DRNA', { name: 'Dreneric shared world 1', dreneric: true });
+      const g0 = window.gameProbe(), at = { x: g0.px, y: g0.py, z: g0.pz }, x = Math.floor(at.x) + 0.5, z = Math.floor(at.z) + 0.5;
+      P.keep();
+      const kept = P.all().DRNA;
+      out.kept = Array.isArray(kept) && Math.abs(kept[0] - at.x) < 0.02 && Math.abs(kept[2] - at.z) < 0.02;
+      for (let i = 0; i < 14; i++) { W.inWorld('W' + String(i).padStart(3, '0'), null); P.keep(); }
+      out.max = Object.keys(P.all()).length;
+      out.oldGone = !P.all().DRNA;
+      out.saved = !!P.save().pos && Object.keys(P.save().pos).length === 12;
+      P.all().DRNB = [x, at.y, z, 1.25];
+      out.back = P.back('DRNB');
+      const g1 = window.gameProbe(), now = { x: g1.px, z: g1.pz };
+      out.there = Math.abs(now.x - x) < 0.6 && Math.abs(now.z - z) < 0.6;
+      out.none = P.back('NONE') === false;
+      return out;
+    });
+    assert.deepEqual(r, { kept: true, max: 12, oldGone: true, saved: true, back: true, there: true, none: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
 test('Worlds tab: the world you are in says You are here (no Join), and a second tap on Join makes no second trip', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);

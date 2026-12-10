@@ -1,1 +1,1 @@
-When you follow a quest, like Catapult practice, the arrow now stays on it. Vital's tip to visit a market seller no longer pulls the arrow away.
+When you hop between shared worlds, you now come back to the spot where you were in each world, not the start.
