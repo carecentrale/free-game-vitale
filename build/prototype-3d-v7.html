@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.246 (3D)</title>
+<title>Adventurers of Drenerics v0.6.247 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3467,6 +3467,13 @@ const STAFF_ACTS = {
   rest: { at: 'rest', pose: 'sit', words: 'Resting on a bench' },
   stroll: { at: 'garden', pose: 'idle', words: 'Taking a walk in the garden' },
   keep: { at: 'steward', pose: 'idle', words: 'Looking after the tower' },
+  // SPEC-107: the people a finished restoration project brings
+  bridge: { at: 'bridge', pose: 'watch', words: 'Greeting travellers at the bridge' },
+  tower_lamps: { at: 'lantern', loop: 'lantern2', every: 15, pose: 'work', words: 'Lighting the tower lanterns' },
+  stall: { at: 'stall', pose: 'work', words: 'Setting out goods at the market' },
+  garden_work: { at: 'garden', pose: 'work', words: 'Weeding the flower beds' },
+  banners: { at: 'yard', loop: 'gate', every: 30, pose: 'watch', words: 'Carrying the castle banner' },
+  parade: { at: 'gate', loop: 'well', every: 8, pose: 'watch', words: 'Marching in the castle parade' },
 };
 // One row per job. acts: the activity for each of the six parts (dawn, morning, meal, afternoon, feast, night). can: the
 // other activities an AI-written plan may give this job (SPEC-109); anything else uses `acts`. watch: stays on watch at
@@ -3500,7 +3507,14 @@ const STAFF_JOBS = {
   falconer: { dept: 'hunting', word: 'the falconer', prop: 'hawk', acts: ['wake', 'hawk', 'eat', 'hawk', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'My hawk comes back when I whistle. Most days.' },
   doghandler: { dept: 'hunting', word: 'the dog handler', prop: 'leash', acts: ['wake', 'dogs', 'eat', 'dogs', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'Two good dogs, and both of them love a scratch.' },
   minstrel: { dept: 'hunting', word: 'the minstrel', prop: 'lute', acts: ['wake', 'play', 'play_hall', 'play', 'play_hall', 'sleep'], can: ['rest', 'stroll'], line: 'Do you know the song of the seven bridges? I do!' },
+  bridgekeeper: { dept: 'guard', word: 'the bridge keeper', prop: 'staff', acts: ['wake', 'bridge', 'eat', 'bridge', 'feast', 'sleep'], can: ['rest'], line: 'Thanks to you, the bridge is strong again. Cross as often as you like!' },
+  lamplighter: { dept: 'running', word: 'the lamplighter', prop: 'staff', acts: ['wake', 'stroll', 'eat', 'stroll', 'tower_lamps', 'sleep'], can: ['rest'], line: 'Every tower lantern, lit by me at the evening feast.' },
+  stallholder: { dept: 'running', word: 'a stallholder', prop: 'bag', acts: ['wake', 'stall', 'eat', 'stall', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'The market hall is open again! Look at all these apples.' },
+  gardener: { dept: 'lords', word: 'the gardener', prop: 'bucket', acts: ['wake', 'garden_work', 'eat', 'garden_work', 'feast', 'sleep'], can: ['rest', 'stroll'], line: 'The flowers came back the day the garden was planted.' },
+  bannerbearer: { dept: 'guard', word: 'the banner bearer', prop: 'banner', acts: ['march', 'banners', 'eat', 'banners', 'feast', 'sleep'], can: ['rest'], line: 'Our banners fly high again. Look at them flap!' },
 };
+// SPEC-107: who a finished restoration project brings (a second minstrel with the banners)
+const RESTORE_STAFF = { bridge: ['bridgekeeper'], towers: ['lamplighter'], hall: ['stallholder', 'stallholder'], garden: ['gardener'], banners: ['bannerbearer', 'minstrel'] };
 // Who is in each department, in the order they are added (a department of 3 takes the first 3)
 const STAFF_FILL = {
   guard: ['gatekeeper', 'watchman', 'squire', 'archer', 'marshal', 'watchman', 'archer', 'squire'],
@@ -3527,7 +3541,7 @@ const STAFF_TEXT = {
 const STAFF_PLACE_WORDS = { gate: 'At the gate', wall: 'On the wall walk', wall2: 'On the wall walk', tower: 'On the tower top', yard: 'Training yard', kitchen: 'Kitchen', oven: 'Bread oven',
   pantry: 'Pantry', stable: 'Stable', smithy: 'Smithy', bench: "Carpenter's bench", wallfoot: 'By the wall', steward: "Steward's room", store: 'Store room', seat: 'Great hall',
   dais: 'Great hall', halldoor: 'Great hall door', laundry: 'Laundry lines', lantern: 'Courtyard', lantern2: 'Courtyard', perch: 'Courtyard', kennel: 'Kennel', garden: 'Garden',
-  music: 'Courtyard', rest: 'Courtyard', bed: 'In bed', out: 'Out on the road' };
+  music: 'Courtyard', rest: 'Courtyard', bed: 'In bed', out: 'Out on the road', stall: 'Market', bridge: 'At the bridge', well: 'By the well' };
 // Chores (SPEC-106 part 6): each is a few walks or taps. from/to: kinds of place; n: how many times; tap: marks to tap;
 // far: a mark up high (the hawk). part: only in that part of the day. thing: the word in thanks and memory lines.
 const STAFF_CHORES = [
@@ -3577,20 +3591,27 @@ function staffNeeds(part, frac) {
 }
 // The people of one castle: [{ slot, job, dept, name, r }]. A tower house: a gatekeeper and a keeper.
 function castleStaff(c) {
-  if (c.staffList && c.staffKey === STAFF_KEY()) return c.staffList;
+  const done = c.kind === 'tower' || !CDETAIL.restore ? [] : staffRestoreOf(c), key = STAFF_KEY() + '|' + done.join(',');
+  if (c.staffList && c.staffKey === key) return c.staffList;
   const out = [];
   if (c.kind === 'tower') { out.push({ job: 'gatekeeper' }, { job: 'keeper' }); }
   else {
     const cnt = STAFF.count[c.kind === 'great' ? 'great' : 'castle'];
     for (const d of STAFF_DEPT_IDS) for (let i = 0; i < cnt[d]; i++) out.push({ job: STAFF_FILL[d][i % STAFF_FILL[d].length] });
+    // SPEC-107: a finished restoration project brings new people, after everyone else (so nobody else's place changes);
+    // with all five projects done they march in a little parade at the evening feast
+    for (const id of Object.keys(RESTORE_STAFF)) if (done.includes(id)) for (const job of RESTORE_STAFF[id]) out.push({ job, from: id, parade: done.length >= 5 });
   }
   // names: the list in an order made from the castle, so no two people of one castle share a name
   const order = STAFF_NAMES.map((n, i) => [hash3(c.num, i, 613, seed + CASTLE_SALT), n]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
   out.forEach((s, i) => { s.slot = i; s.dept = STAFF_JOBS[s.job].dept; s.name = order[i % order.length]; s.r = hash3(c.num, i, 617, seed + CASTLE_SALT); });
-  c.staffList = out; c.staffKey = STAFF_KEY();
+  c.staffList = out; c.staffKey = key;
   return out;
 }
 const STAFF_KEY = () => JSON.stringify(STAFF.count);
+// The finished restoration projects of a castle, in order ([] here; the world sets it from the restoration records, which
+// every device in a shared world reads alike)
+let staffRestoreOf = c => [];
 // Is a cell of the castle (its own frame) a place to stand at level l above the floor: a solid floor under it and two blocks of
 // air above, from the castle's own plan (no player's change: the world's blocks are checked again when drawn)
 function staffCellOpen(c, a, b, l) {
@@ -3637,11 +3658,12 @@ function staffPlaces(c) {
   };
   for (const k of ['oven', 'stable', 'smithy', 'yard', 'bench', 'laundry', 'kennel', 'perch', 'music', 'pantry', 'store', 'steward', 'wallfoot', 'garden', 'hay']) take(k);
   take('rest', 3); take('lantern', 4, 3); take('yard', 3, 2);
-  // the well and the hay or hand cart from the courtyard's plan
+  // the well and the hay or hand cart from the courtyard's plan; in front of the market stalls (SPEC-107's stallholders)
+  for (const s of spots) if (s.kind === 'stall' && (P.stall || []).length < 2) for (const [da, db] of [[0, 2.5], [2.5, 0], [-2.5, 0]]) if (staffCellOpen(c, Math.floor(s.a + da), Math.floor(s.b + db), 0)) { add('stall', Math.floor(s.a + da), Math.floor(s.b + db)); break; }
   for (const s of spots) { if (s.kind === 'well') add('well', s.a + 2, s.b); if ((s.kind === 'hay' || s.kind === 'cart') && !(P.hay && P.hay.cart)) { (P.hay = []).push({ a: s.a + 2.5, b: s.b + 0.5, l: 0, out: false }); P.hay.cart = true; } }
   // the gate: just inside it, either side
   for (const s of [-2.5, 2.5]) for (let b = 4; b < 10; b++) if (staffCellOpen(c, Math.floor(mid + s), b, 0)) { add('gate', Math.floor(mid + s), b); break; }   // past the gatehouse
-  add('out', mid, -(c.margin + 6), 0, true); add('out2', mid, -(c.margin + 30), 0, true);
+  add('out', mid, -(c.margin + 6), 0, true); add('out2', mid, -(c.margin + 30), 0, true); add('bridge', mid + 2, -2, 0, true);
   // the wall walk: two posts on each wall a watchman walks between, clear of the towers
   const onWall = (a, b) => c.towers.every(tw => Math.hypot(a + 0.5 - tw.a, b + 0.5 - tw.b) > tw.R + 2) && staffCellOpen(c, a, b, c.wallH);
   const walls = [];
@@ -3685,8 +3707,10 @@ function staffPlaces(c) {
   }
   add('bed', Math.floor(K.stair.a), Math.floor(K.stair.b - K.stair.R - 1), 0);
   P.bed[0].bed = true;
+  c.staffReal = Object.keys(P);   // the kinds of place this castle really has (SPEC-107 draws workplaces only there)
+  cdFurnish(c, P);
   // anything missing: the nearest kind that exists, so a person always has somewhere to be
-  const fallback = { oven: 'kitchen', pantry: 'kitchen', smithy: 'stable', bench: 'stable', wallfoot: 'stable', laundry: 'rest', kennel: 'garden', perch: 'garden', music: 'rest',
+  const fallback = { stall: 'rest', bridge: 'gate', oven: 'kitchen', pantry: 'kitchen', smithy: 'stable', bench: 'stable', wallfoot: 'stable', laundry: 'rest', kennel: 'garden', perch: 'garden', music: 'rest',
     store: 'steward', steward: 'rest', garden: 'rest', yard: 'rest', hay: 'stable', stable: 'rest', lantern: 'rest', lantern2: 'lantern', well: 'rest', gate: 'rest',
     wall: 'gate', wall2: 'wall', tower: 'wall', seat: 'rest', dais: 'seat', kitchen: 'seat', halldoor: 'seat', hallin: 'halldoor', rest: 'gate', out2: 'out' };
   for (let k = 0; k < 4; k++) for (const [want, have] of Object.entries(fallback)) if (!P[want] && P[have]) P[want] = P[have].slice();
@@ -3721,6 +3745,7 @@ function staffWay(c, p, q) {
 // The activity of a person in a part of the day: the job's own routine, or an AI-written plan's (SPEC-109) when it names
 // an activity this job may do
 function staffActOf(s, part, plan) {
+  if (s.parade && part === 4) return 'parade';   // SPEC-107: every project done, a parade at the evening feast
   const J = STAFF_JOBS[s.job], p = plan && plan[s.slot] && plan[s.slot][part];
   if (p && (J.acts.includes(p) || J.can.includes(p)) && STAFF_ACTS[p]) return p;
   return J.acts[part];
@@ -3747,7 +3772,7 @@ function staffAt(c, s, ms, plan) {
       left -= need;
     }
     const q = pts[pts.length - 1];
-    return { a: q.a, b: q.b, l: q.l, out: !!q.out, walking: false, hide: false, dir: null, face: q.face, done: left };
+    return { a: q.a, b: q.b, l: q.l, out: !!q.out, walking: false, hide: false, dir: null, face: q.face, fdir: q.fdir, done: left };
   };
   const way = staffWay(c, from, to);
   // a long way (across a great castle) is hurried, so everyone arrives in the first third of the part, never faster than a jog
@@ -3831,6 +3856,129 @@ function staffMemAdd(mem, key, what, day) {
   return mem;
 }
 // ---- end of castle staff rules ----
+// ---- Castle detail: the rules (0.6.247, SPEC-107) ----
+// Where the castle staff work and live: workplaces drawn by the places they work at, animals, smoke, food at meals and the
+// castle's sounds. Everything comes from the castle's plan, the seed and the shared clock (the castle day of SPEC-106), so
+// every device sees the same hen in the same place; nothing is sent, saved or placed as blocks. No THREE and no chance here.
+// The owner's numbers (Castle staff card, `cd_*` rows of part `staff`)
+const CDETAIL = { props: 1, chickens: { castle: 4, great: 8 }, dogs: 2, horses: { castle: 2, great: 4 }, smoke: 1, soundR: 20, slowFps: 25, slowSecs: 10, restore: 1 };
+function setCastleDetailSettings(v) {
+  const n = (k, d) => v && v[k] !== undefined && v[k] !== null && !isNaN(+v[k]) ? +v[k] : d;
+  CDETAIL.props = n('cd_props', 1) ? 1 : 0; CDETAIL.smoke = n('cd_smoke', 1) ? 1 : 0; CDETAIL.restore = n('cd_restore_staff', 1) ? 1 : 0;
+  CDETAIL.chickens = { castle: Math.round(n('cd_chickens_castle', 4)), great: Math.round(n('cd_chickens_great', 8)) };
+  CDETAIL.horses = { castle: Math.round(n('cd_horses_castle', 2)), great: Math.round(n('cd_horses_great', 4)) };
+  CDETAIL.dogs = Math.round(n('cd_dogs', 2)); CDETAIL.soundR = n('cd_sound_r', 20); CDETAIL.slowFps = n('cd_slow_fps', 25); CDETAIL.slowSecs = n('cd_slow_secs', 10);
+}
+// One row per workplace: the kind of place its people work at (staffPlaces), who works there and the activities that make it
+// busy (the forge glows, the oven glows, the pot bubbles only then). sound: what it sounds like while busy.
+const CD_WORKPLACES = [
+  { id: 'kitchen', at: 'kitchen', users: ['cook', 'undercook', 'spitturner'], acts: ['cook', 'spit'], sound: 'pot', smoke: true },
+  { id: 'oven', at: 'oven', users: ['baker', 'pantler'], acts: ['bake', 'light_oven', 'knead'], smoke: true },
+  { id: 'smithy', at: 'smithy', users: ['blacksmith', 'farrier'], acts: ['smith'], sound: 'anvil', smoke: true },
+  { id: 'stable', at: 'stable', users: ['groom', 'farrier'], acts: ['groom', 'shoe'], sound: 'horse' },
+  { id: 'training', at: 'yard', users: ['squire', 'marshal'], acts: ['train', 'drill'] },
+  { id: 'library', at: 'steward', users: ['steward', 'clerk'], acts: ['keys', 'count'] },
+  { id: 'laundry', at: 'laundry', users: ['laundress'], acts: ['wash'] },
+  { id: 'perch', at: 'perch', users: ['falconer'], acts: ['hawk'] },
+  { id: 'kennel', at: 'kennel', users: ['doghandler'], acts: ['dogs'] },
+];
+// The furniture of a workplace stands beside its place, towards the nearest wall, on open floor and clear of the way from
+// the gate to the keep; the person working there faces it (fdir). Places in the keep (the kitchen) face its back wall.
+function cdFurnish(c, P) {
+  if (c.kind === 'tower') return;
+  const K = c.keep, mid = c.A / 2;
+  const clear = (a, b) => staffCellOpen(c, Math.floor(a), Math.floor(b), 0) && !(b < K.b0 && Math.abs(a - mid) <= 4.5) && !(a >= K.a0 - 1 && a <= K.a1 + 1 && b >= K.b0 - 1 && b <= K.b1 + 1);
+  for (const W of CD_WORKPLACES) {
+    const p = (P[W.at] || [])[0];
+    if (!p || p.fdir) continue;
+    if (W.at === 'kitchen') { p.fdir = [0, 1]; p.wp = { a: p.a, b: p.b + 1.2 }; continue; }
+    const dirs = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(d => ({ d, far: d[0] > 0 ? c.A - p.a : d[0] < 0 ? p.a : d[1] > 0 ? c.B - p.b : p.b })).sort((x, y) => x.far - y.far);
+    for (const { d } of dirs) if (clear(p.a + d[0] * 1.3, p.b + d[1] * 1.3) && clear(p.a + d[0] * 2.3, p.b + d[1] * 2.3)) { p.fdir = d; p.wp = { a: p.a + d[0] * 1.6, b: p.b + d[1] * 1.6 }; break; }
+  }
+}
+// The workplaces this castle really has: [{ id, a, b, l, dir: [da, db] }] (a, b: the middle of the furniture)
+function castleWorkplaces(c) {
+  if (c.kind === 'tower' || !CDETAIL.props) return [];
+  const P = staffPlaces(c), out = [];
+  for (const W of CD_WORKPLACES) {
+    const p = (P[W.at] || [])[0];
+    if (p && p.wp && (c.staffReal || []).includes(W.at)) out.push({ id: W.id, a: p.a, b: p.b, l: p.l, wa: p.wp.a, wb: p.wp.b, dir: p.fdir });
+  }
+  return out;
+}
+// Busy: one of its people is there (not walking) doing the work that makes it glow or bubble
+function cdBusy(c, id, ms, plan) {
+  const W = CD_WORKPLACES.find(w => w.id === id);
+  return !!W && castleStaff(c).some(s => W.users.includes(s.job) && (at => !at.walking && !at.hide && W.acts.includes(at.act))(staffAt(c, s, ms, plan)));
+}
+// Chimney smoke from Dawn to the Evening feast; food on the tables at the Midday meal and the Evening feast
+const cdSmokeOn = ms => !!CDETAIL.smoke && staffDayAt(ms).part <= 4;
+const cdFoodOn = ms => { const p = staffDayAt(ms).part; return p === 2 || p === 4; };
+// The animals of a castle: [{ kind, i, home: { a, b, l } }]. Chickens about the courtyard, a cat on the wall top, the dog
+// handler's dogs, horses in the stable, the falconer's hawk.
+function castleAnimals(c) {
+  if (c.kind === 'tower' || !CDETAIL.props) return [];
+  const P = staffPlaces(c), real = c.staffReal || [], size = c.kind === 'great' ? 'great' : 'castle', jobs = castleStaff(c).map(s => s.job), out = [];
+  const homes = ['hay', 'well', 'rest', 'garden'].filter(k => real.includes(k)).flatMap(k => P[k]);
+  for (let i = 0; i < CDETAIL.chickens[size] && homes.length; i++) out.push({ kind: 'hen', i, home: homes[i % homes.length] });
+  if (real.includes('wall')) out.push({ kind: 'cat', i: 0, home: P.wall[0] });
+  if (jobs.includes('doghandler') || real.includes('kennel')) for (let i = 0; i < CDETAIL.dogs; i++) out.push({ kind: 'dog', i, home: P.kennel[0] });   // with the dog handler, or at the kennel
+  const st = castleWorkplaces(c).find(w => w.id === 'stable');
+  if (st) for (let i = 0; i < CDETAIL.horses[size]; i++) out.push({ kind: 'horse', i, home: { a: st.wa + (i % 2 ? 1 : -1) * (0.8 + 1.6 * Math.floor(i / 2)) * Math.abs(st.dir[1]), b: st.wb + (i % 2 ? 1 : -1) * (0.8 + 1.6 * Math.floor(i / 2)) * Math.abs(st.dir[0]), l: 0 }, dir: st.dir });
+  if (jobs.includes('falconer') && real.includes('perch')) out.push({ kind: 'hawk', i: 0, home: P.perch[0] });
+  return out;
+}
+const CD_HEN_LEG = 8, CD_HEN_SPEED = 1.1;
+// Where an animal is at a moment: { a, b, l, walking, pose, dir, fly }. The same on every device.
+function animalAt(c, an, ms) {
+  const t = ms / 1000, h = an.home, part = staffDayAt(ms).part;
+  if (an.kind === 'hen') {
+    if (part === 5) return { a: h.a + 0.6 * Math.cos(an.i), b: h.b + 0.6 * Math.sin(an.i), l: 0, walking: false, pose: 'sleep', dir: null };
+    const pt = k => { const a = h.a + (hash3(c.num, an.i, k, 701) - 0.5) * 6, b = h.b + (hash3(c.num, an.i, k, 702) - 0.5) * 6;
+      return staffCellOpen(c, Math.floor(a), Math.floor(b), 0) ? [a, b] : [h.a + 0.6 * Math.cos(an.i), h.b + 0.6 * Math.sin(an.i)]; };
+    const T0 = t + an.i * 1.7, k = Math.floor(T0 / CD_HEN_LEG), f = T0 - k * CD_HEN_LEG, p = pt(k), q = pt(k + 1), d = Math.hypot(q[0] - p[0], q[1] - p[1]), u = d ? Math.min(1, f * CD_HEN_SPEED / d) : 1;
+    return { a: p[0] + (q[0] - p[0]) * u, b: p[1] + (q[1] - p[1]) * u, l: 0, walking: u < 1, pose: u < 1 ? 'walk' : 'peck', dir: [q[0] - p[0], q[1] - p[1]] };
+  }
+  if (an.kind === 'cat') {   // naps in the sun on the wall in the work parts, walks the wall walk at meals and dawn, curls up at night
+    const P = staffPlaces(c), q = (P.wall2 || P.wall)[0];
+    if (part === 1 || part === 3 || part === 5) return { a: h.a, b: h.b, l: h.l, walking: false, pose: 'sleep', dir: null };
+    const d = Math.hypot(q.a - h.a, q.b - h.b), leg = d / 0.9 + 20, T0 = staffDayAt(ms).into, k = Math.floor(T0 / leg), f = T0 - k * leg, u = d ? Math.min(1, f * 0.9 / d) : 1;
+    const [p0, p1] = k % 2 ? [q, h] : [h, q];
+    return { a: p0.a + (p1.a - p0.a) * u, b: p0.b + (p1.b - p0.b) * u, l: h.l, walking: u < 1, pose: u < 1 ? 'walk' : 'sit', dir: [p1.a - p0.a, p1.b - p0.b] };
+  }
+  if (an.kind === 'dog') {   // beside the dog handler; asleep in the kennel while he is away or in bed
+    const s = castleStaff(c).find(x => x.job === 'doghandler'), at = s && staffAt(c, s, ms, null);
+    if (!at || at.hide || at.out || staffZone(c, at) !== 'yard') return { a: h.a + (an.i ? 0.7 : -0.7), b: h.b + 0.6, l: 0, walking: false, pose: 'sleep', dir: null };
+    const dir = at.dir && (at.dir[0] || at.dir[1]) ? at.dir : [0, 1], n = Math.hypot(dir[0], dir[1]), fx = dir[0] / n, fz = dir[1] / n, side = an.i ? 1 : -1;
+    return { a: at.a - fx * 0.7 + fz * side * 0.8, b: at.b - fz * 0.7 - fx * side * 0.8, l: at.l, walking: at.walking, pose: at.walking ? 'walk' : 'sit', dir };
+  }
+  if (an.kind === 'horse') return { a: h.a, b: h.b, l: 0, walking: false, pose: 'stand', dir: an.dir ? [-an.dir[0], -an.dir[1]] : null };
+  // the hawk: a circle over the perch in the Afternoon, on its perch the rest of the day
+  if (part === 3) { const w = t * 0.45; return { a: h.a + Math.cos(w) * 7, b: h.b + Math.sin(w) * 7, l: 10 + Math.sin(t * 0.3), walking: true, pose: 'fly', fly: true, dir: [-Math.sin(w), Math.cos(w)] }; }
+  return { a: h.a + 1, b: h.b, l: 1.7, walking: false, pose: 'perch', dir: null };
+}
+// Sounds: how loud (0 to 1) a sound is at d blocks; nothing beyond the owner's radius
+const cdGain = d => d >= CDETAIL.soundR ? 0 : Math.max(0, 1 - d / CDETAIL.soundR);
+// The sounds of a castle now, with where they come from: [{ kind, a, b }]
+function castleSounds(c, ms, plan) {
+  if (c.kind === 'tower' || !CDETAIL.props) return [];
+  const out = [], part = staffDayAt(ms).part, P = staffPlaces(c);
+  for (const w of castleWorkplaces(c)) { const W = CD_WORKPLACES.find(x => x.id === w.id); if (W.sound && cdBusy(c, w.id, ms, plan)) out.push({ kind: W.sound, a: w.wa, b: w.wb }); }
+  const hall = (P.dais || P.seat || [])[0];
+  if (hall && (part === 2 || part === 4)) out.push({ kind: 'murmur', a: hall.a, b: hall.b });
+  if (hall && part === 4) out.push({ kind: 'lute', a: hall.a, b: hall.b });
+  const hen = castleAnimals(c).find(x => x.kind === 'hen');
+  if (hen && part !== 5) out.push({ kind: 'hen', a: hen.home.a, b: hen.home.b });
+  return out;
+}
+// Light detail (part 6): a device that stays under slowFps for slowSecs near a castle drops to Light until the hero leaves.
+// One step per 2-second sample of the frame-rate check (perfTick, the same measurement the frame_rate record uses).
+function cdAutoStep(st, fps, near) {
+  if (!near) return { slow: 0, light: false };
+  const slow = fps > 0 && fps < CDETAIL.slowFps ? st.slow + 2 : 0;
+  return { slow, light: st.light || slow >= CDETAIL.slowSecs };
+}
+// ---- end of castle detail rules ----
 // ---- Quest dungeons: the rules (0.6.163, EPIC-8) ----
 // SPEC-085 (the Quests tab's daily list, shuffles and the Golden glow), SPEC-086 (humstones, the Underhum, bands, Delving,
 // hearts, the dungeon bag and rest stones), SPEC-087 (the puzzle engine: room kinds as data, built backwards from the
@@ -8071,6 +8219,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.247', title: 'Castles come alive', items: [
+    'Castles have come alive: a kitchen, a bread oven, a smithy with sparks, a stable with horses, a training yard, chickens, a cat, dogs and a hawk.',
+    'Restore a castle and new castle folk move in. Slow device? Settings, Castle detail, Light.',
+  ] },
   { v: '0.6.246', title: 'Castle folk', items: [
     'Castles are full of people: guards, cooks, grooms, hunters, the lord and lady and more, each with a name and a job.',
     'They follow a castle day: work, a meal in the great hall at midday, an evening feast and bed. A bell rings as the day moves on.',
@@ -8988,6 +9140,10 @@ function renderSettings() {
     `<div style="margin-top:14px"><b>&#128207; ${UNITS_TEXT.title}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${UNITS_TEXT.line}</div>` +
     `<div id="unitsRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + UNITS.map(u =>
       `<button data-units="${u}" aria-pressed="${unitsPref === u}" style="flex:1 1 90px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${unitsPref === u ? '#3b6fd8' : '#666b80'}">${UNITS_TEXT[u]}</button>`).join('') + '</div></div>' +
+    // Castle detail (0.6.247, SPEC-107): Automatic, Full or Light; kept on this device
+    `<div style="margin-top:14px"><b>&#127984; ${CD_TEXT.title}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${CD_TEXT.line}</div>` +
+    `<div id="cdRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + CD_PREFS.map(u =>
+      `<button data-cdetail="${u}" aria-pressed="${cdPref === u}" style="flex:1 1 90px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${cdPref === u ? '#3b6fd8' : '#666b80'}">${CD_TEXT[u]}</button>`).join('') + '</div></div>' +
     // Quiz friends switch (0.6.63): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#10067; Quiz friends</b><div style="font-size:13px;opacity:.8;margin-top:2px">A friendly character asks a maths question or a word to spell, for gems</div></div>` +
     `<button id="quizSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${quizOn ? '#2e852e' : '#666b80'}">${quizOn ? 'On' : 'Off'}</button></div>` +
@@ -9065,6 +9221,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#autoLoadSwitch')) { setAutoLoad(!autoLoadOn()); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#petsSwitch')) { setOtherPets(!otherPetsOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-units]')) { setUnits(e.target.closest('[data-units]').dataset.units); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (e.target.closest('[data-cdetail]')) { setCastleDetail(e.target.closest('[data-cdetail]').dataset.cdetail); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#tapGoSwitch')) { setTapGo(!tapGoOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-look-normal]')) { const k = e.target.closest('[data-look-normal]').dataset.lookNormal; if (setLookSpeed(k, LOOK_NORMAL)) logEvent('look_speed_changed', k + ' ' + (LOOK_NORMAL + 1)); sfx('tap'); }
   else if (e.target.closest('#quizSwitch')) { setQuizOn(!quizOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
@@ -13897,6 +14054,7 @@ function perfTick(now) {
     }
     frameSample(perfStats.fps);
     hero3Fps(perfStats.fps);   // far heroes drawn simpler first on a slow device (SPEC-078)
+    cdFps(perfStats.fps);   // Castle detail: Light on a slow device near a castle (SPEC-107)
     if (dunInside()) dunKitFps(perfStats.fps);   // no shadows below on a slow device (SPEC-093)
     perfSum = 0; perfFrames = 0;
   }
@@ -14238,6 +14396,7 @@ function makeLife(c) {
     bin.add(new THREE.BoxGeometry(0.26, 0.26, 0.26), 0xffd56b, 0, 2.35, 0, 0, 1, 1, 1, 0, 0, true);
   }
   if (c.style === 'new') castleDecor(c, bin);   // 0.6.81 (SPEC-020): furnished rooms, spires and flags, the garden, signposts
+  if (STAFF.on) cdFurniture(c, bin);   // 0.6.247 (SPEC-107): the workplaces
   for (const m of bin.meshes()) group.add(m);
   // Villagers who walk from place to place in the courtyard
   const walkers = STAFF.on ? 0 : c.kind === 'great' ? 5 : c.kind === 'castle' ? 2 : 0;   // 0.6.243 (SPEC-106): the castle staff take their place
@@ -14253,7 +14412,7 @@ function makeLife(c) {
   if (bs) { const bm = boardModel(); bm.position.set(bs[0], bs[1], bs[2]); bm.rotation.y = turn; group.add(bm); board = { board: true, c, group: bm }; }
   scene.add(group);
   const L = { group, people, y, vendors, board };
-  if (STAFF.on) makeStaff(c, L);   // 0.6.243 (SPEC-106)
+  if (STAFF.on) { makeStaff(c, L); cdMake(c, L); }   // 0.6.243 (SPEC-106), 0.6.247 (SPEC-107)
   drawRestore(c, L);
   return L;
 }
@@ -14411,6 +14570,7 @@ function updateCastleLife(dt) {
     posePerson(v.p, walking, v.ph);
   }
   updateStaff(dt);   // 0.6.243 (SPEC-106): the castle staff
+  updateCastleDetail(dt);   // 0.6.247 (SPEC-107): workplaces, animals, smoke and sounds
 }
 
 // ---- Travelling merchants (0.6.77) ----
@@ -19094,7 +19254,7 @@ function staffTick(c, L, dt) {
     let offT = 0;
     if (pose === 'walk' && hd < STAFF.stepAside + 0.6 && Math.abs(py - v.y) < 2) offT = (STAFF.stepAside + 0.6 - hd) * (hash3(v.s.slot, 1, 2, 3) < 0.5 ? 1 : -1) * 1.5;
     v.off += (offT - v.off) * Math.min(1, step * 6);
-    const dirYaw = yaw !== null ? yaw : at.dir && (at.dir[0] || at.dir[1]) ? staffDirYaw(c, at.dir) : at.face ? staffDirYaw(c, [0, at.face]) : pose === 'watch' ? staffDirYaw(c, [0, -1]) : v.yaw;
+    const dirYaw = yaw !== null ? yaw : at.dir && (at.dir[0] || at.dir[1]) ? staffDirYaw(c, at.dir) : at.fdir ? staffDirYaw(c, at.fdir) : at.face ? staffDirYaw(c, [0, at.face]) : pose === 'watch' ? staffDirYaw(c, [0, -1]) : v.yaw;
     v.yaw += angDiff(dirYaw, v.yaw) * Math.min(1, step * 6);
     const ox = Math.cos(v.yaw) * v.off, oz = -Math.sin(v.yaw) * v.off;
     v.g.position.set(v.x + ox, v.y, v.z + oz);
@@ -19366,6 +19526,241 @@ function updateStaff(dt) {
   }
 }
 // ---- end of castle staff in the world ----
+// ---- Castle detail in the world (0.6.247, SPEC-107) ----
+// Draws what the rules give: the workplaces' furniture (merged with the courtyard's shapes), the forge's and oven's glow and
+// the pot's bubbles while someone works there, food on the great hall's tables at meals, chimney smoke, sparks at the anvil,
+// the animals, the tower lanterns the lamplighter lights, and the castle's sounds (made by the device, no sound files, no
+// words). All made in code from simple shapes: SPEC-107's model packs could not be fetched (their sites are blocked here).
+staffRestoreOf = c => { const cid = castleId(c); return RESTORE_PROJECTS.filter(p => (castleRest.get(cid) || {})[p.id] && castleRest.get(cid)[p.id].step >= RESTORE_STEPS).map(p => p.id); };
+// Castle detail on this device (Settings): Automatic (Light when the device is slow near a castle), Full or Light
+const CD_PREF_KEY = 'kidsgame.castleDetail', CD_PREFS = ['auto', 'full', 'light'];
+const CD_TEXT = { title: 'Castle detail', line: 'Light shows fewer things at castles, for slower devices', auto: 'Automatic', full: 'Full', light: 'Light' };
+let cdPref = (() => { try { const v = localStorage.getItem(CD_PREF_KEY); return CD_PREFS.includes(v) ? v : 'auto'; } catch (e) { return 'auto'; } })();
+let cdAuto = { slow: 0, light: false };
+const cdLight = () => cdPref === 'light' || (cdPref === 'auto' && cdAuto.light);
+function setCastleDetail(v) {
+  if (!CD_PREFS.includes(v)) return;
+  cdPref = v;
+  try { localStorage.setItem(CD_PREF_KEY, v); } catch (e) {}
+  logEvent('castle_detail', 'set ' + v);
+}
+const cdHeroD = c => Math.hypot(Math.max(c.sx - px, 0, px - (c.sx + c.W)), Math.max(c.sz - pz, 0, pz - (c.sz + c.D)));
+// from perfTick's 2-second sample (the frame_rate record's measurement)
+function cdFps(fps) {
+  let near = false;
+  for (const c of lifeGroups.keys()) if (c.kind !== 'tower' && cdHeroD(c) < 30) near = true;
+  const was = cdAuto.light;
+  cdAuto = cdAutoStep(cdAuto, fps, near);
+  if (cdAuto.light && !was && cdPref === 'auto') logOnce('castle_detail', 'light auto', 600000);
+}
+const cdW = (c, a, b) => cellToWorld(c, a - 0.5, b - 0.5);
+// ---- The workplaces' furniture: shapes in the castle's merged mesh ----
+function cdFurniture(c, bin) {
+  const y0 = c.floorY, H2 = Math.PI / 2;
+  for (const w of castleWorkplaces(c)) {
+    const [x, z] = cdW(c, w.wa, w.wb), y = y0 + w.l;
+    if (!spotFree(x, y, z)) continue;   // a player built there
+    bin.at(x, y, z, staffDirYaw(c, [-w.dir[0], -w.dir[1]]));   // its front (+z) faces the person working there
+    const table = (tx, tz, len = 1.6) => { bin.box(len, 0.08, 0.8, 0x8b5a2b, tx, 0.8, tz); for (const sx of [-len / 2 + 0.12, len / 2 - 0.12]) for (const sz of [-0.3, 0.3]) bin.box(0.08, 0.78, 0.08, 0x6b4423, tx + sx, 0.39, tz + sz); };
+    const leanTo = (wid, dep) => { bin.box(wid, 2.4, 0.12, 0x7a5230, 0, 1.2, -dep / 2); for (const sx of [-wid / 2, wid / 2]) bin.box(0.14, 2.0, 0.14, 0x5a3a20, sx, 1.0, dep / 2); bin.box(wid + 0.4, 0.1, dep + 0.5, 0x8a4b2a, 0, 2.35, 0.05, 0, 0.22); };
+    if (w.id === 'kitchen') {
+      bin.box(2.2, 1.6, 0.7, 0x55575e, 0, 0.8, -0.25).box(1.3, 0.9, 0.72, 0x1a1a1e, 0, 0.5, -0.22).box(2.5, 0.18, 0.9, 0x6d6f76, 0, 1.65, -0.2);   // the hearth
+      bin.cyl(0.32, 0.45, 0x2b2b2b, -0.25, 0.3, 0.05, 0, 0, 12).cyl(0.03, 1.4, 0x3b3f46, 0.35, 0.65, 0.05, 0, H2, 6).ball(0.2, 0x8b4a2b, 0.35, 0.65, 0.05, 0.8);   // the big pot, the spit with a roast
+      table(1.3, 0.9, 1.4);
+      bin.ball(0.14, 0xd9a35a, 1.0, 0.92, 0.85, 0.7).ball(0.14, 0xd9a35a, 1.3, 0.92, 0.95, 0.7).cyl(0.14, 0.1, 0xf2d15a, 1.6, 0.89, 0.8, 0, 0, 8).ball(0.08, 0xe67e22, 1.75, 0.9, 1.0).ball(0.08, 0x3f8f4a, 1.55, 0.9, 1.05);
+    } else if (w.id === 'oven') {
+      bin.ball(0.95, 0xb5653a, 0, 0.55, -0.2, 0.75).box(1.9, 0.5, 1.6, 0x8d8d8d, 0, 0.25, -0.2).box(0.5, 0.42, 0.3, 0x1a1a1e, 0, 0.75, 0.55).box(0.3, 1.0, 0.3, 0x8d8d8d, 0, 1.6, -0.4);
+      table(1.6, 0.2, 1.2);
+      for (let i = 0; i < 4; i++) bin.ball(0.12, 0xd9a35a, 1.2 + (i % 2) * 0.35, 0.92, 0.05 + Math.floor(i / 2) * 0.3, 0.7);
+    } else if (w.id === 'smithy') {
+      leanTo(3.2, 2.0);
+      bin.box(1.2, 0.8, 0.9, 0x55575e, -0.8, 0.4, -0.4).box(1.0, 0.1, 0.7, 0x2b2b2b, -0.8, 0.82, -0.4).box(0.35, 1.8, 0.35, 0x55575e, -0.8, 1.7, -0.6);   // the forge and its chimney
+      bin.box(0.25, 0.5, 0.25, 0x3b2a1e, 0.6, 0.25, 0.4).box(0.55, 0.16, 0.25, 0x3b3f46, 0.6, 0.58, 0.4).box(0.2, 0.08, 0.2, 0x3b3f46, 0.92, 0.6, 0.4);   // the anvil
+      for (let i = 0; i < 4; i++) bin.box(0.06, 0.5, 0.06, 0x3b3f46, 0.3 + i * 0.25, 1.6, -0.88, 0, 0, i % 2 ? 0.2 : -0.2);   // tools on the wall
+      bin.cyl(0.32, 0.45, 0x8b5a2b, 1.3, 0.23, 0.6, 0, 0, 10).cyl(0.28, 0.02, 0x2f6fb0, 1.3, 0.44, 0.6, 0, 0, 10);
+    } else if (w.id === 'stable') {
+      const n = c.kind === 'great' ? CDETAIL.horses.great : CDETAIL.horses.castle, wid = Math.max(3.4, 1.6 * Math.ceil(n / 2) * 2 + 0.4);
+      leanTo(wid, 2.6);
+      for (let i = 0; i <= Math.ceil(n / 2) * 2; i++) bin.box(0.1, 1.1, 1.6, 0x6b4423, -wid / 2 + 0.2 + i * ((wid - 0.4) / (Math.ceil(n / 2) * 2)), 0.55, -0.3);   // the stall walls
+      bin.box(wid - 0.4, 0.35, 0.4, 0x8b5a2b, 0, 0.5, -1.0).box(wid - 0.5, 0.05, 0.3, 0x2f6fb0, 0, 0.66, -1.0);   // the trough
+      bin.box(1.0, 0.6, 0.8, 0xe2c25a, wid / 2 + 0.7, 0.3, 0.4).box(0.9, 0.55, 0.7, 0xd6b54c, wid / 2 + 0.7, 0.85, 0.4, 0.3);   // hay
+    } else if (w.id === 'training') {
+      for (const sx of [-1.2, 1.2]) bin.cyl(0.07, 1.8, 0x6b4423, sx, 0.9, -0.4).cyl(0.28, 0.8, 0xe2c25a, sx, 1.3, -0.4, 0, 0, 8).ball(0.22, 0xe2c25a, sx, 1.95, -0.4).box(1.0, 0.1, 0.1, 0x6b4423, sx, 1.45, -0.4);   // straw dummies
+      bin.box(1.4, 0.08, 0.08, 0x5a3a20, 0, 1.2, -1.1).box(1.4, 0.08, 0.08, 0x5a3a20, 0, 0.3, -1.1);
+      for (let i = 0; i < 4; i++) bin.box(0.08, 1.1, 0.05, 0xb8864b, -0.5 + i * 0.33, 0.85, -1.05);   // the rack of wooden swords
+      bin.box(0.08, 1.2, 0.08, 0x5a3a20, 2.6, 0.6, -0.6).cyl(0.55, 0.1, 0xf4ecd8, 2.6, 1.4, -0.55, H2, 0, 16).cyl(0.38, 0.11, 0xc0392b, 2.6, 1.4, -0.55, H2, 0, 16).cyl(0.18, 0.12, 0xf2c94c, 2.6, 1.4, -0.55, H2, 0, 12);   // the target
+    } else if (w.id === 'library') {
+      bin.box(1.8, 2.0, 0.4, 0x6b4423, 0, 1.0, -0.6);
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) bin.box(0.22, 0.38, 0.28, [0xc0392b, 0x2e6fb5, 0x3f8f4a, 0xd35400, 0x8e44ad, 0xe8d18a][(i + r * 2) % 6], -0.65 + i * 0.26, 0.4 + r * 0.6, -0.55);
+      table(0, 0.35, 1.2);
+      bin.box(0.5, 0.08, 0.36, 0xf4ecd8, 0, 0.88, 0.35).box(0.04, 0.02, 0.36, 0x8b4a2b, 0, 0.93, 0.35).cyl(0.04, 0.18, 0xf4ecd8, 0.45, 0.93, 0.25).box(0.6, 0.5, 0.05, 0x5a3a20, 0.9, 1.6, -0.38);   // the record book, a candle, the key board
+      bin.add(new THREE.SphereGeometry(0.05, 6, 4), 0xffd56b, 0.45, 1.06, 0.25, 0, 1, 1.6, 1, 0, 0, true);
+    } else if (w.id === 'laundry') {
+      for (const sx of [-1.6, 1.6]) bin.box(0.12, 2.0, 0.12, 0x6b4423, sx, 1.0, 0);
+      bin.cyl(0.02, 3.2, 0xe8e0d0, 0, 1.9, 0, 0, H2, 4);
+      [0xf4ecd8, 0x2e6fb5, 0xc0392b, 0xf4ecd8, 0x3f8f4a].forEach((col, i) => bin.box(0.45, 0.6, 0.04, col, -1.2 + i * 0.6, 1.58, 0));
+      bin.cyl(0.4, 0.35, 0x8b5a2b, 0.4, 0.18, 0.7, 0, 0, 10).cyl(0.35, 0.02, 0xcfe9ff, 0.4, 0.34, 0.7, 0, 0, 10);
+    } else if (w.id === 'perch') {
+      bin.cyl(0.07, 1.6, 0x5a3a20, 1, 0.8, 0).box(0.7, 0.07, 0.07, 0x5a3a20, 1, 1.6, 0).box(0.4, 0.04, 0.4, 0xd9c79b, 1, 0.02, 0.3);
+    } else if (w.id === 'kennel') {
+      bin.box(1.2, 0.8, 1.0, 0x8b5a2b, 0, 0.4, -0.3).box(0.45, 0.5, 0.05, 0x1a1a1e, 0, 0.3, 0.21);
+      bin.box(1.4, 0.08, 0.75, 0xb5452f, 0, 0.98, -0.55, 0, -0.6).box(1.4, 0.08, 0.75, 0xb5452f, 0, 0.98, -0.05, 0, 0.6);
+      bin.cyl(0.16, 0.08, 0x3b3f46, 0.8, 0.04, 0.5, 0, 0, 10);
+    }
+  }
+}
+// ---- Animals: small shapes, one group each ----
+function cdAnimalModel(kind, r) {
+  const g = new THREE.Group(), bin = shapeBin().at(0, 0, 0, 0), body = new THREE.Group(), wings = [];
+  if (kind === 'hen') {
+    const col = [0xf4f0e6, 0xb5652a, 0x3b2a1e][Math.floor(r * 3)];
+    bin.ball(0.2, col, 0, 0.3, 0, 0.85).ball(0.12, col, 0, 0.5, 0.14).box(0.05, 0.09, 0.08, 0xd62d20, 0, 0.64, 0.14).box(0.04, 0.04, 0.08, 0xf2b134, 0, 0.5, 0.27).box(0.03, 0.06, 0.03, 0xd62d20, 0, 0.42, 0.22);
+    bin.ball(0.12, col, 0, 0.36, -0.18, 1.3);
+    for (const s of [-0.07, 0.07]) bin.box(0.03, 0.16, 0.03, 0xf2b134, s, 0.08, 0);
+  } else if (kind === 'cat') {
+    const col = [0x8d8d8d, 0xe08a3a, 0x2b2b2b][Math.floor(r * 3)];
+    bin.ball(0.2, col, 0, 0.26, 0, 0.8).ball(0.14, col, 0, 0.36, 0.26);
+    for (const s of [-1, 1]) bin.add(new THREE.ConeGeometry(0.05, 0.1, 4), col, s * 0.07, 0.49, 0.26);
+    bin.cyl(0.03, 0.5, col, 0, 0.35, -0.32, 0.9, 0, 5);
+    for (const [s, f] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) bin.box(0.06, 0.18, 0.06, col, s * 0.09, 0.09, f * 0.13);
+  } else if (kind === 'dog') {
+    const col = [0x8b5a2b, 0xd9c79b, 0x3b2a1e][Math.floor(r * 3)];
+    bin.box(0.32, 0.3, 0.7, col, 0, 0.45, 0).box(0.26, 0.26, 0.3, col, 0, 0.66, 0.42).box(0.14, 0.12, 0.16, 0x2b1f17, 0, 0.6, 0.6);
+    for (const s of [-1, 1]) bin.box(0.06, 0.16, 0.1, 0x2b1f17, s * 0.13, 0.78, 0.36);
+    for (const [s, f] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) bin.box(0.08, 0.32, 0.08, col, s * 0.11, 0.16, f * 0.26);
+    bin.cyl(0.03, 0.3, col, 0, 0.6, -0.4, -0.7, 0, 5);
+  } else if (kind === 'hawk') {
+    bin.ball(0.13, 0x7a5230, 0, 0, 0, 1.4).ball(0.08, 0xf4ecd8, 0, 0.12, 0.08).box(0.04, 0.04, 0.06, 0xf2b134, 0, 0.1, 0.16).box(0.12, 0.03, 0.2, 0x5a3a20, 0, -0.04, -0.2);
+    for (const s of [-1, 1]) { const wg = new THREE.Group(), wb = shapeBin().at(0, 0, 0, 0); wb.box(0.45, 0.03, 0.18, 0x5a3a20, s * 0.24, 0, 0); for (const m of wb.meshes()) wg.add(m); wg.position.set(s * 0.06, 0.02, 0); body.add(wg); wings.push(wg); }
+  }
+  if (kind === 'horse') { const hm = horseModel([0x6b4423, 0x3b2a1e, 0xd9c79b, 0x8d8d8d][Math.floor(r * 4)]); g.add(hm); g.userData = { body: hm, wings, horse: hm.userData }; return g; }
+  for (const m of bin.meshes()) body.add(m);
+  g.add(body);
+  g.userData = { body, wings };
+  return g;
+}
+// ---- Making a castle's detail (with its courtyard life) ----
+function cdMake(c, L) {
+  L.cd = null;
+  if (c.kind === 'tower' || !CDETAIL.props) return;
+  const D = { glows: [], food: [], smoke: [], anvil: null, animals: [], lamps: null, sndT: 0, fxT: 0, lute: 0 }, y0 = c.floorY;
+  const glowMat = col => new THREE.MeshBasicMaterial({ color: col });
+  for (const w of castleWorkplaces(c)) {
+    const [x, z] = cdW(c, w.wa, w.wb), y = y0 + w.l, yaw = staffDirYaw(c, [-w.dir[0], -w.dir[1]]), cs = Math.cos(yaw), sn = Math.sin(yaw);
+    const loc = (lx, ly, lz) => [x + lx * cs + lz * sn, y + ly, z - lx * sn + lz * cs];
+    if (!spotFree(x, y, z)) continue;
+    const glow = (geo, col, lx, ly, lz) => { const m = new THREE.Mesh(geo, glowMat(col)); m.position.set(...loc(lx, ly, lz)); m.rotation.y = yaw; m.visible = false; L.group.add(m); D.glows.push({ id: w.id, m }); };
+    if (w.id === 'smithy') { glow(new THREE.BoxGeometry(0.9, 0.06, 0.6), 0xff7a1a, -0.8, 0.88, -0.4); D.anvil = loc(0.6, 0.75, 0.4); D.smoke.push({ id: w.id, p: loc(-0.8, 2.7, -0.6) }); }
+    if (w.id === 'oven') { glow(new THREE.BoxGeometry(0.4, 0.3, 0.05), 0xff9a2a, 0, 0.75, 0.71); D.smoke.push({ id: w.id, p: loc(0, 2.2, -0.4) }); }
+    if (w.id === 'kitchen') {
+      glow(new THREE.ConeGeometry(0.3, 0.5, 8), 0xff9a2a, 0, 0.35, -0.1);
+      const bub = new THREE.Group(); for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), glowMat(0xc8a46a)); b.position.set(Math.cos(i * 2.1) * 0.15, 0, Math.sin(i * 2.1) * 0.15); bub.add(b); }
+      bub.position.set(...loc(-0.25, 0.55, 0.05)); bub.visible = false; L.group.add(bub); D.glows.push({ id: w.id, m: bub, bubbles: true });
+      D.smoke.push({ id: w.id, p: [x, y0 + c.keep.h + 1, z] });   // up the chimney, through the keep's roof
+    }
+  }
+  // food and candles on the great hall's tables (the same tables as castleDecor's), shown at meals; half of them in Light
+  const K = c.keep, kmid = (K.a0 + K.a1) / 2, kb = (K.b0 + K.b1) / 2, turn = frontTurn(c), bins = [shapeBin(), shapeBin()];
+  let n = 0;
+  if (c.style === 'new') for (let b = K.b0 + 3; b < K.b1 - 3; b += 3) for (let a = K.a0 + 3; a < K.a1 - 3; a += 3) {
+    if (Math.hypot(a + 0.5 - kmid, b + 0.5 - kb) < 7.5 || (b < K.b0 + 6 && Math.abs(a + 0.5 - kmid) < 3)) continue;
+    const wallA = a <= K.a0 + 3 || a >= K.a1 - 4, r = hash3(a, b, 0, c.num), [x, z] = cellToWorld(c, a, b);
+    if (wallA && r < 0.2 || !spotFree(x, y0, z)) continue;
+    const bin = bins[n++ % 2].at(x, y0, z, turn);
+    for (const sx of [-0.8, 0, 0.8]) bin.cyl(0.2, 0.03, 0xe8e0d0, sx, 0.87, 0, 0, 0, 10);
+    bin.ball(0.16, 0xb5652a, -0.8, 0.98, 0, 0.7).ball(0.12, 0xd9a35a, 0.8, 0.95, 0.05, 0.7).ball(0.09, 0xc0392b, 0, 0.95, 0.05).ball(0.09, 0x3f8f4a, 0.12, 0.95, -0.06).cyl(0.07, 0.2, 0xb8864b, 0.4, 0.95, -0.25, 0, 0, 8);
+    bin.cyl(0.035, 0.2, 0xf4ecd8, -0.4, 0.95, 0.25, 0, 0, 6).add(new THREE.SphereGeometry(0.045, 6, 4), 0xffd56b, -0.4, 1.09, 0.25, 0, 1, 1.6, 1, 0, 0, true);
+  }
+  for (const b of bins) { const g = new THREE.Group(); for (const m of b.meshes()) g.add(m); g.visible = false; L.group.add(g); D.food.push(g); }
+  // the tower lanterns the lamplighter lights at the evening feast
+  if (castleStaff(c).some(s => s.job === 'lamplighter')) {
+    const lb = shapeBin();
+    for (const tw of c.towers) { const [x, z] = cdW(c, tw.a, tw.b); lb.at(x, y0 + tw.top + 2.2, z, 0).add(new THREE.BoxGeometry(0.4, 0.5, 0.4), 0xffd56b, 0, 0, 0, 0, 1, 1, 1, 0, 0, true); }
+    D.lamps = new THREE.Group(); for (const m of lb.meshes()) D.lamps.add(m); D.lamps.visible = false; L.group.add(D.lamps);
+  }
+  // the animals
+  for (const an of castleAnimals(c)) { const g = cdAnimalModel(an.kind, hash3(c.num, an.i, an.kind.length, 709)); g.visible = false; L.group.add(g); D.animals.push({ an, g, fx: 0, fz: 0, ph: an.i }); }
+  L.cd = D;
+}
+// ---- Every frame, for each castle with its life drawn ----
+let cdAudio = null;
+// A short castle sound made by the device (no file, no words), at a loudness from 0 to 1, under the Sounds slider
+function cdSound(kind, gain) {
+  sfxLog.push('castle_' + kind); if (sfxLog.length > 200) sfxLog.shift();
+  if (!(gain > 0) || !audioStarted || audioQuit || document.hidden || !vol.sfx) return;
+  try {
+    const C = cdAudio || (cdAudio = new (window.AudioContext || window.webkitAudioContext)()), t = C.currentTime, out = C.createGain();
+    out.gain.value = 0.22 * VOL[vol.sfx] * gain; out.connect(C.destination);
+    const tone = (type, f0, f1, at, len, peak = 1) => { const o = C.createOscillator(), g = C.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + len);
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(peak, t + at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len); o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + len + 0.02); };
+    if (kind === 'anvil') { tone('square', 1250, 900, 0, 0.18, 0.6); tone('sine', 2500, 2300, 0, 0.35, 0.4); }
+    else if (kind === 'pot') for (let i = 0; i < 4; i++) tone('sine', 180 + Math.random() * 120, 420, i * 0.18 + Math.random() * 0.08, 0.08, 0.5);
+    else if (kind === 'hen') for (let i = 0; i < 3; i++) tone('triangle', 900, 1400, i * 0.13, 0.09, 0.5);
+    else if (kind === 'horse') { tone('sawtooth', 700, 300, 0, 0.7, 0.25); tone('sawtooth', 520, 260, 0.05, 0.6, 0.2); }
+    else if (kind === 'murmur') for (let i = 0; i < 6; i++) tone('sine', 140 + Math.random() * 90, 120 + Math.random() * 80, i * 0.2, 0.35, 0.25);
+    else if (kind === 'lute') { const tune = [392, 440, 494, 523, 494, 440, 392, 330], k = cdLuteN++ % tune.length; tone('triangle', tune[k], tune[k] * 0.995, 0, 0.6, 0.7); tone('sine', tune[k] * 2, tune[k] * 2, 0, 0.3, 0.2); }
+  } catch (e) { /* no sound on this device */ }
+}
+let cdLuteN = 0;
+function cdTick(c, L, dt) {
+  const D = L.cd;
+  if (!D) return;
+  const now = sharedNow(), plan = staffPlanFor(c), light = cdLight(), heroD = cdHeroD(c), part = staffDayAt(now).part;
+  D.fxT -= dt; D.sndT -= dt;
+  const slow = D.fxT <= 0;   // glows, smoke and sounds are worked out twice a second; the animals move every frame
+  if (slow) {
+    D.fxT = 0.5;
+    const busy = {};
+    for (const g of D.glows) { if (busy[g.id] === undefined) busy[g.id] = cdBusy(c, g.id, now, plan); g.m.visible = busy[g.id]; }
+    D.busy = busy;
+    const food = cdFoodOn(now);
+    D.food.forEach((g, i) => { g.visible = food && !(light && i === 1); });
+    if (D.lamps) D.lamps.visible = part >= 4;
+    if (!light && heroD < 60 && cdSmokeOn(now)) for (const s of D.smoke) fxAdd({ kind: 'smoke', x: s.p[0] + rnd(-0.2, 0.2), y: s.p[1], z: s.p[2] + rnd(-0.2, 0.2), vx: rnd(-0.2, 0.2), vy: 1.1, vz: rnd(-0.2, 0.2), g: -0.4, drag: 0.5, life: 1.5, size: 0.3 + Math.random() * 0.2, col: [0xb8b8b8, 0x9a9a9a, 0xd0d0d0][Math.floor(Math.random() * 3)], spin: 1 });
+  }
+  if (D.anvil && D.busy && D.busy.smithy && !light && heroD < 40) {   // sparks with each strike of the hammer
+    D.spark = (D.spark || 0) - dt;
+    if (D.spark <= 0) { D.spark = 0.9; for (let i = 0; i < 4; i++) { const a = Math.random() * Math.PI * 2; fxAdd({ kind: 'spark', x: D.anvil[0], y: D.anvil[1], z: D.anvil[2], vx: Math.cos(a) * 1.5, vy: 1.5 + Math.random() * 1.5, vz: Math.sin(a) * 1.5, g: 9, life: 0.4, size: 0.05, col: [0xffd56b, 0xff9a2a][i % 2], spin: 0 }); } }
+  }
+  // sounds within the owner's radius, louder nearer
+  if (D.sndT <= 0) {
+    D.sndT = 0.9;
+    if (heroD < CDETAIL.soundR) for (const s of castleSounds(c, now, plan)) {
+      const [x, z] = cdW(c, s.a, s.b), g = cdGain(Math.hypot(x - px, z - pz));
+      if (!g) continue;
+      if (s.kind === 'hen' && Math.random() > 0.15) continue;
+      if (s.kind === 'horse' && Math.random() > 0.1) continue;
+      if (s.kind === 'murmur' && Math.random() > 0.5) continue;
+      cdSound(s.kind, g);
+    }
+  }
+  // the animals: where the shared clock puts them, hens flapping off a little from a running hero (this device only)
+  const run = Math.hypot(vx || 0, vz || 0) > 4;
+  for (const A of D.animals) {
+    const p = animalAt(c, A.an, now), [x, z] = cdW(c, p.a, p.b), far = Math.hypot(x - px, z - pz);
+    A.g.visible = !(light && far > 20) && far < 90;
+    if (!A.g.visible) continue;
+    A.ph += dt * (p.walking ? 9 : 2);
+    if (A.an.kind === 'hen' && run && far < 2.2) { A.fx += (x - px) / (far || 1) * 6 * dt; A.fz += (z - pz) / (far || 1) * 6 * dt; A.flap = 0.6; }
+    A.fx *= Math.max(0, 1 - dt * 0.6); A.fz *= Math.max(0, 1 - dt * 0.6);
+    const y = p.fly ? c.floorY + p.l : p.l ? c.floorY + p.l : c.floorY;
+    A.g.position.set(x + A.fx, y + (A.flap > 0 ? 0.25 : 0), z + A.fz);
+    if (p.dir && (p.dir[0] || p.dir[1])) A.g.rotation.y = staffDirYaw(c, p.dir);
+    const u = A.g.userData;
+    A.flap = (A.flap || 0) - dt;
+    if (u.body && !u.horse) { u.body.rotation.x = p.pose === 'peck' ? Math.max(0, Math.sin(A.ph * 2)) * 0.6 : 0; u.body.position.y = p.walking ? Math.abs(Math.sin(A.ph)) * 0.04 : p.pose === 'sleep' ? -0.06 : 0; u.body.scale.y = p.pose === 'sleep' ? 0.7 : 1; }
+    for (const w of u.wings || []) w.rotation.z = (w.position.x > 0 ? 1 : -1) * (p.fly ? Math.sin(A.ph * 1.5) * 0.5 : A.flap > 0 ? Math.sin(A.ph * 6) * 0.8 : 0.9);
+    if (u.horse && u.horse.legs) { const hd = u.body; hd.rotation.x = Math.sin(A.ph * 0.5 + A.an.i) * 0.02; }
+  }
+}
+function updateCastleDetail(dt) {
+  for (const [c, L] of lifeGroups) {
+    // new people after a restoration project was finished (SPEC-107 part 5): the castle's life is made again
+    if (L.staff && castleStaff(c).length !== L.staff.length) { staffDrop(L); dropGroup(L.group); lifeGroups.delete(c); continue; }
+    try { cdTick(c, L, dt); } catch (e) { logError(e, 'castle detail'); L.cd = null; }
+  }
+}
+// ---- end of castle detail in the world ----
 // ---- Restore the saved character, then keep saving ----
 if (saved) {
   if (saved.inv) for (const k of Object.keys(saved.inv)) if (ITEMS[k] && typeof saved.inv[k] === 'number') inv[k] = saved.inv[k];
@@ -19471,7 +19866,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.246';
+const VERSION = '0.6.247';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19970,6 +20365,7 @@ const MARKET_SETTINGS = [
   // 0.6.243 (SPEC-106): the Castle staff card. Staff on, people per department (castle, great castle), the castle day and its six
   // parts, full 3D bodies (how near, how many), alarm and chase distances, chores a day and their gems, stepping aside, needs
   ['staff_on', 'staff', 1, 0, 1], ['staff_castle_guard', 'staff', 3, 0, 12], ['staff_castle_kitchen', 'staff', 2, 0, 12], ['staff_castle_stables', 'staff', 2, 0, 12], ['staff_castle_running', 'staff', 1, 0, 12], ['staff_castle_lords', 'staff', 2, 0, 12], ['staff_castle_hunting', 'staff', 2, 0, 12], ['staff_great_guard', 'staff', 8, 0, 12], ['staff_great_kitchen', 'staff', 6, 0, 12], ['staff_great_stables', 'staff', 5, 0, 12], ['staff_great_running', 'staff', 3, 0, 12], ['staff_great_lords', 'staff', 5, 0, 12], ['staff_great_hunting', 'staff', 3, 0, 12], ['staff_day_len', 'staff', 24, 4, 240, true], ['staff_part_1', 'staff', 2, 0.5, 60, true], ['staff_part_2', 'staff', 6, 0.5, 60, true], ['staff_part_3', 'staff', 4, 0.5, 60, true], ['staff_part_4', 'staff', 6, 0.5, 60, true], ['staff_part_5', 'staff', 3, 0.5, 60, true], ['staff_part_6', 'staff', 3, 0.5, 60, true], ['staff_rig_near', 'staff', 24, 0, 64], ['staff_rig_max', 'staff', 12, 0, 30], ['staff_alarm_r', 'staff', 24, 4, 64], ['staff_chase_r', 'staff', 16, 2, 48], ['staff_chores', 'staff', 1, 0, 3], ['staff_chore_gems', 'staff', 5, 0, 100], ['staff_step_aside', 'staff', 1.2, 0.5, 4, true], ['staff_need_hungry', 'staff', 1, 0, 3, true], ['staff_need_tired', 'staff', 1, 0, 3, true], ['staff_need_bored', 'staff', 1, 0, 3, true],
+  ['cd_props', 'staff', 1, 0, 1], ['cd_chickens_castle', 'staff', 4, 0, 12], ['cd_chickens_great', 'staff', 8, 0, 16], ['cd_dogs', 'staff', 2, 0, 4], ['cd_horses_castle', 'staff', 2, 0, 6], ['cd_horses_great', 'staff', 4, 0, 8], ['cd_smoke', 'staff', 1, 0, 1], ['cd_sound_r', 'staff', 20, 5, 60], ['cd_slow_fps', 'staff', 25, 10, 60], ['cd_slow_secs', 'staff', 10, 2, 60], ['cd_restore_staff', 'staff', 1, 0, 1],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -20027,7 +20423,7 @@ function applyMarket(v) {
   setDunSettings(v);   // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards
   setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
-  setStaffSettings(v);   // 0.6.243 (SPEC-106): the Castle staff card
+  setStaffSettings(v); setCastleDetailSettings(v);   // 0.6.243 (SPEC-106): the Castle staff card
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -29342,6 +29738,15 @@ window.gameTest = {
     ready: () => !!hero3Ready(avatar), cls: c => { profile.cls = c; }, face: (back) => { avatar.rotation.y = camYaw + (back ? Math.PI : 0); }, items: () => Object.keys(TAILOR_ITEMS).filter(id => ['cape', 'hat'].includes(TAILOR_ITEMS[id].kind)) },
   // Winter Lights (0.6.189, SPEC-094): at(ms) sets the festival's clock for a test (null: the trusted clock again)
   // Catapult ranges (0.6.195, SPEC-103): the ranges near the hero, stepping up, throwing, the hut, the practice and Fire Boots
+  // Castle staff and castle detail (SPEC-106, SPEC-107)
+  castleDetail: {
+    near: () => [...lifeGroups].map(([c, L]) => ({ id: castleId(c), kind: c.kind, staff: (L.staff || []).length, cd: !!L.cd, glows: L.cd ? L.cd.glows.map(g => g.id + ':' + g.m.visible) : [],
+      animals: L.cd ? L.cd.animals.map(A => A.an.kind + ':' + A.g.visible) : [], food: L.cd ? L.cd.food.map(g => g.visible) : [], lamps: !!(L.cd && L.cd.lamps) })),
+    tick: (dt = 0.05, n = 1) => { for (let i = 0; i < n; i++) updateCastleLife(dt); },
+    detail: v => { if (v) setCastleDetail(v); return { pref: cdPref, light: cdLight() }; },
+    fps: f => { cdFps(f); return { ...cdAuto }; },
+    sounds: () => sfxLog.filter(k => k.startsWith('castle_')),
+  },
   cat: {
     near: () => [...catNear.values()].map(L => ({ id: L.R.id, cats: L.cats.map(k => ({ x: k.x, y: k.y, z: k.z, body: !!k.body })), ring: L.R.ring, hut: L.hut.spot ? { x: L.hut.spot.x, z: L.hut.spot.z, k: L.hut.k, dmg: L.hut.dmg, down: L.hut.down !== null } : null, flights: L.flights.length, people: L.people.length })),
     range: () => { let best = null; for (const c of castlesIn(Math.floor(px - 300), Math.floor(pz - 300), Math.ceil(px + 300), Math.ceil(pz + 300))) { if (c.kind === 'tower') continue; const R = catRange(c), d = R ? Math.hypot(R.x - px, R.z - pz) : 1e9; if (R && (!best || d < best.d)) best = { d, R }; } return best ? { id: best.R.id, x: best.R.x, z: best.R.z, cats: best.R.cats, yaw: best.R.yaw, ring: best.R.ring } : null; },

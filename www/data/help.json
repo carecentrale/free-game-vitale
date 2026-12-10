@@ -522,6 +522,18 @@
         "Once a day in each castle someone asks for a hand with a small chore, like carrying hay or lighting lanterns. Each chore gives 5 gems (\"Castle chore\" in My gems), once a day for each castle. Gems from chores cannot be bought.",
         "What is recorded? Only that a chore was done (its kind and the castle's size) and, at most every few minutes, that your child met someone of a department, like other gameplay records. Who your child helped is kept with the saved game on the device, not sent."
       ]
+    },
+    {
+      "id": "castle-detail",
+      "section": "grownups",
+      "title": "The game is slow near castles. What can I do?",
+      "path": "/help/castle-detail/",
+      "changed": "10 December 2026",
+      "text": [
+        "Castles have workplaces, animals, chimney smoke and food on the tables. On a slower device this can make the game slow near a castle.",
+        "Open Settings in the game and find Castle detail. Choose Light: no smoke, animals only near your child, and less food on the tables. Automatic (the first choice) does this by itself when the game stays slow near a castle for about 10 seconds, and goes back to Full when your child walks away.",
+        "The choice is kept on this device only. What is recorded? Only that Castle detail was changed, or that Automatic turned Light on, like other gameplay records."
+      ]
     }
   ]
 }

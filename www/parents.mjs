@@ -1899,6 +1899,17 @@ const MARKET = [
   ['staff_need_hungry', 'staff', 1, 0, 3, true, 'How fast staff get hungry (1: normal)'],
   ['staff_need_tired', 'staff', 1, 0, 3, true, 'How fast staff get tired (1: normal)'],
   ['staff_need_bored', 'staff', 1, 0, 3, true, 'How fast staff get bored (1: normal)'],
+  ['cd_props', 'staff', 1, 0, 1, false, 'Castle detail: workplaces and animals on (1) or off (0)'],
+  ['cd_chickens_castle', 'staff', 4, 0, 12, false, 'Chickens in a castle'],
+  ['cd_chickens_great', 'staff', 8, 0, 16, false, 'Chickens in a great castle'],
+  ['cd_dogs', 'staff', 2, 0, 4, false, "Dogs at a castle's kennel"],
+  ['cd_horses_castle', 'staff', 2, 0, 6, false, 'Horses in a castle stable'],
+  ['cd_horses_great', 'staff', 4, 0, 8, false, 'Horses in a great castle stable'],
+  ['cd_smoke', 'staff', 1, 0, 1, false, 'Chimney smoke on (1) or off (0)'],
+  ['cd_sound_r', 'staff', 20, 5, 60, false, 'Castle sounds heard within (blocks)'],
+  ['cd_slow_fps', 'staff', 25, 10, 60, false, 'Light detail below this frame rate (frames a second)'],
+  ['cd_slow_secs', 'staff', 10, 2, 60, false, '... for this many seconds near a castle'],
+  ['cd_restore_staff', 'staff', 1, 0, 1, false, 'Restoration brings new staff on (1) or off (0)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
   ['tailor', 'Tailor', ['tailor']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['worlds', 'Shared worlds (owner only)', []]];

@@ -109,7 +109,7 @@ test('places to stand are open floor with room above, clear of the gate path, th
     for (const [k, list] of Object.entries(P)) for (const p of list) {
       if (p.out || k === 'bed') continue;
       assert.ok(W.staffCellOpen(c, Math.floor(p.a), Math.floor(p.b), p.l), kind + ' ' + k + ' at ' + p.a + ',' + p.b + ',' + p.l + ' is open');
-      if (W.staffZone(c, p) !== 'yard' || kind === 'tower' || ['well', 'hay', 'gate'].includes(k)) continue;
+      if (W.staffZone(c, p) !== 'yard' || kind === 'tower' || ['well', 'hay', 'gate', 'stall'].includes(k)) continue;
       assert.ok(!(p.b < c.keep.b0 && Math.abs(p.a - mid) <= 4), kind + ' ' + k + ' stands in the way from the gate to the keep');
       for (const s of spots) assert.ok(Math.abs(s.a + 0.5 - p.a) > 2.4 || Math.abs(s.b + 0.5 - p.b) > 2.4, kind + ' ' + k + ' stands in front of a stall or the well');
     }
@@ -167,7 +167,7 @@ test('the owner\'s Castle staff card: every number in the game and the admin pag
 test('wired into the game: saved, drawn with the courtyard life, tapped, the arrow, Errands, the gems once a day, the record, no words in bubbles', () => {
   assert.match(game, /pwk: petWalkSave\(\), cs: staffSave\(\),/);
   assert.match(game, /staffLoad\(saved\.cs\);/);
-  assert.match(game, /if \(STAFF\.on\) makeStaff\(c, L\);/);
+  assert.match(game, /if \(STAFF\.on\) \{ makeStaff\(c, L\); cdMake\(c, L\); \}/);
   assert.match(game, /staffDrop\(L\); dropGroup\(L\.group\);/, 'the 3D bodies are taken off before the castle is thrown away');
   assert.match(game, /updateStaff\(dt\);/);
   assert.match(game, /if \(m\.staff\) \{ openStaff\(m\); return; \}/);

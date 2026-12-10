@@ -7800,3 +7800,36 @@ test('SPEC-096 Gentle weather: rain falls in a shower, a rainbow follows, Calm m
     assert.equal(new Set(r.day.said).size, 4); assert.equal(r.ev.filter(e => e.startsWith('mirelo_weather')).length, 4);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// ---- SPEC-106 and SPEC-107 (0.6.246, 0.6.247): castle staff and castle detail ----
+// The castle of seed 4242 at 200878,199579 (a castle: 12 staff), with the hero in its courtyard by the smithy
+function castleLifeGame() {
+  const g = JSON.parse(savedGame());
+  g.world = { v: 2, seed: 4242, gen: 2, castleGap: 500, edits: [] };
+  g.worldId = 'TESTWORLD';
+  g.pos = [200934.5, 14, 199600.5];
+  g.profile = { sex: 'boy', race: 'human', name: 'Test Hero' };
+  return JSON.stringify(g);
+}
+test('SPEC-106 and SPEC-107: a castle\'s staff, workplaces, animals and food are drawn; Light detail by hand and by itself; no errors', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => window.gameTest.castleDetail.near().some(L => L.id === '200878,199579' && L.cd), null, { timeout: 90000 });
+    const L = () => page.evaluate(() => window.gameTest.castleDetail.near().find(x => x.id === '200878,199579'));
+    await page.evaluate(() => window.gameTest.castleDetail.tick(0.05, 40));
+    const a = await L();
+    assert.equal(a.kind, 'castle'); assert.equal(a.staff, 12);
+    assert.deepEqual([...new Set(a.glows.map(g => g.split(':')[0]))].sort(), ['kitchen', 'oven', 'smithy']);
+    for (const k of ['hen', 'cat', 'dog', 'horse', 'hawk']) assert.ok(a.animals.some(x => x.startsWith(k + ':')), k);
+    assert.ok(a.animals.some(x => x.endsWith(':true')), 'animals near the hero are shown');
+    assert.equal(a.food.length, 2);
+    let d = await page.evaluate(() => window.gameTest.castleDetail.detail('light'));
+    assert.deepEqual(d, { pref: 'light', light: true });
+    await page.evaluate(() => window.gameTest.castleDetail.tick(0.05, 4));
+    d = await page.evaluate(() => { const G = window.gameTest.castleDetail; G.detail('auto'); for (let i = 0; i < 5; i++) G.fps(12); return G.detail(); });
+    assert.deepEqual(d, { pref: 'auto', light: true }, 'Automatic: slow for 10 seconds near a castle turns Light on');
+    d = await page.evaluate(() => { const G = window.gameTest.castleDetail; G.fps(50); G.detail('full'); return G.detail(); });
+    assert.deepEqual(d, { pref: 'full', light: false });
+    await page.evaluate(() => window.gameTest.castleDetail.tick(0.05, 40));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { saves: [castleLifeGame()] }));
