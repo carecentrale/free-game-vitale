@@ -63,6 +63,6 @@ test('the starting look stays as before until the child changes it', () => {
 
 test('the guide and the release notes tell about looks', () => {
   const guide = fs.readFileSync(path.join(root, 'www/how-to-play.html'), 'utf8'), notes = fs.readFileSync(path.join(root, 'www/release-notes.html'), 'utf8');
-  assert.ok(guide.includes('Choose your skin, hair colour and hair style for free in My looks.'));
+  assert.ok(guide.includes('Choose your face, hair colour and skin for free: open the bag, tap My looks, then Change my hero.'));
   assert.ok(notes.includes('Make it yours: pick your skin and hair for free'));
 });
