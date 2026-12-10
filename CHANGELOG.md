@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.280: The Quests tab shows the dungeon you are in (Nick's report of 10 Dec 2026)
+- **Why**: Nick, on a phone in 0.6.275, inside a dungeon: "Not showing me the active dungeon I am in". The Quests tab listed Today's quests, the special quest, the team dungeon and Catapult practice, all with Go, and nothing said which dungeon he was in.
+- **What**: while a hero is below (`DG`), the Quests tab starts with **You are here now**: the dungeon's name, the kind of run (Today's quest, Special quest, Team dungeon, First dive, Dive deeper), the floor and, for a quest, how far through the run ("Floor 3, 3 of 10 in this run"), the depth band, minutes so far, the room's goal when a puzzle is unsolved, and **Walk out** (the same "Walk back up?" question as the dungeon menu). The run's own row further down is framed blue and says **You are here** with no Go button. Block `// ---- The dungeon being played now (0.6.276 ...` in the game (the number in the mark is the work's first number; released as 0.6.280).
+- **Records**: none new. Walk out ends the run through `dunExit`, which already records it.
+- **Also fixed**: `scripts/tests/browser.test.mjs` did not load at all on dev (an unescaped apostrophe in the SPEC-123 test's name, "bird's"), so no browser test could run from it.
+- **Tests**: new `scripts/tests/dungeon-now.test.mjs` (4 tests); browser test "0.6.276: below in a dungeon, the Quests tab opens with that dungeon" (passes in the cloud).
+- **Checked**: syntax, the fast tests, the new browser test. **Not checked**: how the new row looks on a phone held upright (it uses the same row and one button as Catapult practice); Nick has not played it.
+
 ## 0.6.279: Search Console, visit counts and a search-friendly website (SPEC-102 version 2, approved 10 Dec 2026)
 - **What**: the website (dreneric.com, never the game, the app or the signed-in parent portal) counts visits with Vercel Web Analytics: no cookies, no IP address kept, a visitor code that changes every day, the page address without "?" or "#". Do Not Track and Global Privacy Control are not counted. Google Analytics is built but off; when the owner turns it on, pages show a consent bar and load Google's tag only after "Yes, that's fine" (consent mode, ad features off). Nothing changes in the game except its title and a `game-version` meta tag.
 - **Builder question 5 (where the counter runs)**: `www/site-counts.js` does nothing unless the address is exactly dreneric.com and the page is not inside the app (`window.Capacitor`). `scripts/site-pages.mjs` adds it only to counted pages (not the game, the store, delete-my-data or the old how-to-play address); on the parents page it stops as soon as a grown-up is signed in.

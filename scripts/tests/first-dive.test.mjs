@@ -144,7 +144,7 @@ test('wired into the game: no try, no daily slot, no Golden glow; the hint after
   assert.match(game, /id="diveAgainBtn"[^>]*>\$\{txt\('Play the first dive again'\)\}</);
   assert.match(game, /try \{ diveBelowTick\(dt\); \}/, 'the steps go on below');
   // the row: Start here above Today's quests, gold, Go, the skip link, the tick
-  assert.match(world, /return fdHtml \+ `<div class="qh">\$\{DUN_TEXT\.today3\}<\/div>`/);
+  assert.match(world, /return dunNowHtml\(\) \+ fdHtml \+ `<div class="qh">\$\{DUN_TEXT\.today3\}<\/div>`/);
   eq([D.DUN_TEXT.startHere, D.DUN_TEXT.fdTitle, D.DUN_TEXT.fdSkip], ['Start here', '⭐ First dive', 'I know how. Skip the first dive']);
   assert.equal(D.DUN_TEXT.fdLine.replace('{band}', D.DUN_BAND_NAMES[0]).replace('{n}', 2), 'Vital and Dunna show you how. Toe-deep, 2 floors, about 10 min');
   assert.ok(!/\b(error|fail)/i.test(Object.values(D.DUN_TEXT).filter(t => typeof t === 'string').join(' ')), 'no "error" or "fail" in the words');

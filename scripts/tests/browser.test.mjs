@@ -6209,6 +6209,24 @@ test('0.6.172 and 0.6.184: below, a sword (or without one the pickaxe) hits a mo
     assert.ok(!up.inside && !up.head && up.below === 0, 'up in the world, not inside stone, no monster from below left: ' + JSON.stringify(up));
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [phoneGame()] }));
+test('0.6.276: below in a dungeon, the Quests tab opens with that dungeon (floor, run, Walk out) and its row says You are here', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await settle(page);
+    const before = await page.evaluate(() => /You are here now/.test(window.gameTest.dun.quests()));
+    assert.equal(before, false, 'nothing shown up in the world');
+    await page.evaluate(() => { const D = window.gameTest.dun, q = D.daily().three[0]; window.__q = q; D.start(q.id, 'bold', q); });
+    await dunWaitIn(page);
+    const r = await page.evaluate(() => { const D = window.gameTest.dun, html = D.quests(), run = D.run(); return { html, run, first: html.indexOf('You are here now'), today: html.indexOf("Today's quests") }; });
+    assert.ok(r.first >= 0 && r.first < r.today, 'the dungeon now is above Today\'s quests: ' + r.html.slice(0, 400));
+    assert.match(r.html, new RegExp('Floor ' + r.run.floor + ', 1 of ' + (r.run.last - r.run.from + 1) + ' in this run'));
+    assert.match(r.html, /data-qleave="1"/);
+    assert.equal((r.html.match(/>You are here</g) || []).length, 1, 'its row in Today\'s quests says You are here');
+    await page.evaluate(() => window.gameTest.dun.click('[data-qleave]'));
+    const ask = await page.evaluate(() => document.getElementById('tradePanel') && document.getElementById('tradePanel').textContent);
+    assert.match(ask || '', /Walk back up to the humstone/);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { saves: [localGame()] }));
 test('0.6.172: a dungeon run is kept when the game is closed: back on the same floor, with the room solved and the same place; a chosen quest keeps its arrow', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
@@ -8146,7 +8164,7 @@ test('EPIC-14: a French question opens with its friend line, picture answers and
     assert.deepEqual(errors, []);
   }));
 
-test('SPEC-123: with French on, a pick-up shows its French name card, the bag shows French names, and a bird's French name is found', { skip, timeout: 240000 }, () =>
+test('SPEC-123: with French on, a pick-up shows its French name card, the bag shows French names, and a bird\'s French name is found', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
     const files = Object.fromEntries([['words', 'words-fr.tsv'], ['sentences', 'sentences-fr.tsv'], ['readings', 'readings-fr.tsv'], ['names', 'world-names-fr.tsv']].map(([k, f]) => [k, fs.readFileSync(path.join(root, 'www/quiz/fr', f), 'utf8')]));

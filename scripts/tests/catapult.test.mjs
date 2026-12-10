@@ -203,7 +203,7 @@ test('wired into the game: saved, loaded, drawn every frame, the Quests tab, the
   assert.match(game, /ct: catMeta\(\), fb: catBootsMeta\(\)/);
   assert.match(game, /on\('cat', onCatThrow\); on\('cath', onCatHut\);/);
   assert.match(game, /const ca = catArrow\(\); if \(ca\) return \[ca\];/, 'the one goal arrow');
-  assert.match(game, /team \+ catQuestHtml\(\) \+ errHtml/); assert.match(game, /return catQuestHtml\(\) \+ errHtml/);
+  assert.match(game, /team \+ catQuestHtml\(\) \+ errHtml/); assert.match(game, /return dunNowHtml\(\) \+ catQuestHtml\(\) \+ errHtml/);   // 0.6.280: the dungeon being played now comes first
   assert.match(game, /\{ id: 'catapult', nogems: true, levels: \(\) => CAT\.badges, count: \(\) => catHero\.hits/);
   assert.match(game, /names: \['Steady Arm', 'Sure Shot', 'Far Flinger', 'Range Champion'\]/);
   assert.match(game, /catKey\(e\) \|\| \(e\.code === 'KeyE' && staffKeyE\(\)\)\)\) \{ e\.preventDefault\(\); return; \}/);   // 0.6.243: then E for the castle staff

@@ -1,1 +1,1 @@
-Small changes behind the scenes: the game plays the same.
+Inside a dungeon, the Quests tab now starts with the dungeon you are in: its floor, how far you are through the run, your time, the room's goal and Walk out. Its row in the list says You are here.

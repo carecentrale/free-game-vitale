@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.279">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.280">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -4639,6 +4639,8 @@ const DUN_TEXT = {
   pop: 'Not that one. Try again!', statueStuck: 'Something is behind that statue. Try pushing it another way.', statueHint: 'Stand on the green glow, then walk toward the arrow to push the statue.', doorOpen: 'The door hums open!', stairs: 'The way down', chest: 'The chest of today\'s tune', notReady: 'Solve this room first.',
   stuck: 'Stuck? Look again. The clue is usually hiding in plain sight.', mirrorNote: 'Read it in the mirror!', lantern: 'It is dark in here. Your lantern helps.',
   // the First dive (0.6.183, SPEC-099): the Start here row and the humstone card's Enter
+  // the dungeon being played now, at the top of the Quests tab (0.6.276, Nick's report of 10 Dec 2026: "Not showing me the active dungeon I am in")
+  nowHead: 'You are here now', nowHere: 'You are here', nowRun: 'Floor {n}, {i} of {of} in this run', nowDaily: "Today's quest",
   startHere: 'Start here', fdTitle: '⭐ First dive', fdLine: 'Vital and Dunna show you how. {band}, {n} floors, about 10 min', fdSkip: 'I know how. Skip the first dive', fdEnter: 'Enter: First dive, {n} floors',
 };
 // The ten dungeons of every world (SUP-009): four need friends (SPEC-088)
@@ -9011,6 +9013,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.280', title: 'See the dungeon you are in', items: [
+    'Inside a dungeon, the Quests tab now starts with the dungeon you are in: its floor, how far you are through the run, your time, the room\'s goal and Walk out. Its row in the list says You are here.',
+  ] },
   { v: '0.6.279', title: 'A website that is easier to find', items: [
     'Small changes behind the scenes: the game plays the same.',
   ], web: [
@@ -22541,7 +22546,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.279';
+const VERSION = '0.6.280';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28067,29 +28072,47 @@ const dunDoneKey = q => q.id + ':' + q.label;
 // ---- The quest being followed (0.6.178, Nick's report of 6 Dec 2026: "I can't even see if it's selected") ----
 const dunFollowing = key => !!(dunGoal && dunPendingQ && dunDoneKey(dunPendingQ) === key);
 // ---- end of the quest being followed ----
+// ---- The dungeon being played now (0.6.276, Nick's report of 10 Dec 2026: "Not showing me the active dungeon I am in") ----
+// While a hero is below (DG), the Quests tab opens with the dungeon they are in: its name, what kind of run it is, the floor
+// (and how far through the run), the minutes so far, the room's goal, and Walk out. Its row further down says "You are here".
+const dunHereKey = () => DG && DG.q ? dunDoneKey(DG.q) : '';
+function dunNowHtml() {
+  if (!DG) return '';
+  const D = dunById(DG.id); if (!D) return '';
+  const kind = DG.fd ? DUN_TEXT.fdTitle : DG.team ? DUN_TEXT.team : DG.label === 'sp' ? DUN_TEXT.special : DG.q ? DUN_TEXT.nowDaily : DUN_TEXT.dive;
+  const run = DG.fd || DG.team || DG.q, of = DG.last - DG.from + 1, i = Math.min(of, Math.max(1, DG.floor - DG.from + 1));
+  const floor = run ? fillText(DUN_TEXT.nowRun, { n: DG.floor, i, of }) : fillText(DUN_TEXT.loadFloor, { n: DG.floor });
+  const rm = dunP && dunP.rooms && dunP.rooms[dunRoomNow], puzzle = rm && rm.p && !rm.solved;
+  const K = puzzle ? pzKind(rm.kind) : null, goal = K ? (DG.team && DG.alone && K.play === 'team' ? DUN_TEXT.roomWaits : K.goal) : '';
+  return `<div class="qh">${DUN_TEXT.nowHead}</div><div class="qrow qfollow qnow"><div class="qn"><b>${esc(dunTitle(D))}</b><div class="qs"><span class="qon">${esc(kind)}</span> · ${esc(floor)} · ${esc(DUN_BAND_NAMES[dunBandOf(DG.floor)])} · ${esc(fillText(DUN_TEXT.clockS, { m: Math.floor(DG.secs / 60) }))}` +
+    (goal ? `<br>${esc(fillText(DUN_TEXT.goal, { goal }))}` : '') + `</div></div><button data-qleave="1">${DUN_TEXT.leave}</button></div>`;
+}
+// ---- end of the dungeon being played now ----
 function dunQuestsHtml() {
   const L = dunDailyNow(), mk = q => {
     const D = dunById(q.id), I = dunRowInfo(q), done = dunHero.done[dunDoneKey(q)], entered = dunHero.entered.includes(q.id), key = dunDoneKey(q);
     const sub = `${esc(DUN_BAND_NAMES[I.band])} · ${fillText(DUN_TEXT.floors, { n: I.floors })} · ${fillText(DUN_TEXT.about, { m: I.est })} · ${fillText(DUN_TEXT.points, { n: I.reward })}` +
       (I.sh ? ' · ' + (I.sh === 1 ? DUN_TEXT.shuffled1 : fillText(DUN_TEXT.shuffled, { n: I.sh })) : '') + (q.label === 'sp' && !done ? ' · ' + (DUN.specialDays - 1 - (dunDayNum(dunToday()) - dunDayNum(q.from)) === 1 ? DUN_TEXT.staysDay : DUN.specialDays - 1 - (dunDayNum(dunToday()) - dunDayNum(q.from)) > 1 ? fillText(DUN_TEXT.staysDays, { n: DUN.specialDays - 1 - (dunDayNum(dunToday()) - dunDayNum(q.from)) }) : '') : '');
     if (dunConfirm === key) return `<div class="qrow"><div class="qn">${esc(fillText(DUN_TEXT.shuffleAsk, { p: dunNextDrop(I.sh) }))}</div><button data-qyes="${key}">${DUN_TEXT.yes}</button><button data-qno="1">${DUN_TEXT.no}</button></div>`;
-    const on = dunFollowing(key);   // 0.6.178: the quest the arrow leads to shows "Following"; 0.6.180: its Go is Stop
-    const go = on ? `<button data-qstop="1">${DUN_TEXT.stop}</button>` : `<button data-qgo="${key}">${done ? DUN_TEXT.replay : DUN_TEXT.go}</button>`;
+    const here = key === dunHereKey();   // 0.6.276: the run the hero is in now
+    const on = here || dunFollowing(key);   // 0.6.178: the quest the arrow leads to shows "Following"; 0.6.180: its Go is Stop
+    const go = here ? '' : on ? `<button data-qstop="1">${DUN_TEXT.stop}</button>` : `<button data-qgo="${key}">${done ? DUN_TEXT.replay : DUN_TEXT.go}</button>`;
     const btns = done ? `<span class="qok">&#10003; ${esc(fillText(DUN_TEXT.took, { m: done.min }))}</span>${go}`
       : `${go}<button data-qshuf="${key}" ${entered ? 'disabled' : ''} aria-label="Shuffle">&#10227;</button>`;
-    return `<div class="qrow${on ? ' qfollow' : ''}"><div class="qn"><b>${esc(dunTitle(D))}</b><div class="qs">${on ? `<span class="qon">${DUN_TEXT.following}</span> · ` : ''}${sub}</div></div>${btns}</div>`;
+    return `<div class="qrow${on ? ' qfollow' : ''}"><div class="qn"><b>${esc(dunTitle(D))}</b><div class="qs">${on ? `<span class="qon">${here ? DUN_TEXT.nowHere : DUN_TEXT.following}</span> · ` : ''}${sub}</div></div>${btns}</div>`;
   };
   const errands = [...missions.taken.map(m => ({ t: missionLine(m, m.keeper || ''), k: 'm:' + m.key })), ...keeperReqs.map(r => ({ t: keeperLine(r), k: 'k:' + r.key })), ...staffErrands()];
   const errHtml = `<div class="qh">${DUN_TEXT.errands}</div>` + (errands.length ? errands.map(e => `<div class="qrow"><div class="qn">${esc(e.t)}</div><button data-qshow="${esc(e.k)}">${DUN_TEXT.showMe}</button></div>`).join('') : `<div class="qs">${DUN_TEXT.noErrands}</div>`);
-  if (!dunParentOn()) return catQuestHtml() + errHtml + `<div class="qs" style="margin-top:8px">${DUN_TEXT.resting}</div>`;
+  if (!dunParentOn()) return dunNowHtml() + catQuestHtml() + errHtml + `<div class="qs" style="margin-top:8px">${DUN_TEXT.resting}</div>`;
   // Start here (0.6.183, SPEC-099): the First dive, a row of the quest engine with source "guide", gold-framed above Today's quests
   const fdState = diveOfferNow(), fdOn = !!(dunPendingQ && dunPendingQ.fd && dunGoal);
   const fdHtml = !fdState ? '' : `<div class="qh">${DUN_TEXT.startHere}</div><div class="qrow qgold${fdOn ? ' qfollow' : ''}"><div class="qn"><b>${DUN_TEXT.fdTitle}</b><div class="qs">${fdOn ? `<span class="qon">${DUN_TEXT.following}</span> · ` : ''}${esc(fillText(DUN_TEXT.fdLine, { band: DUN_BAND_NAMES[FD.band], n: FD.floors }))}</div></div>` +
     (fdState === 'done' ? '<span class="qok">&#10003;</span>' : fdOn ? `<button data-qstop="1">${DUN_TEXT.stop}</button>` : `<button data-qfd="go">${DUN_TEXT.go}</button>`) + '</div>' +
     (fdState === 'offer' ? `<button class="qlink" data-qfd="skip">${DUN_TEXT.fdSkip}</button>` : '');
   const nDone = L.three.filter(q => dunHero.done[dunDoneKey(q)]).length + (dunHero.special && dunHero.special.done ? 1 : 0);
-  const team = L.team && dunTeamsOn() ? `<div class="qh">${DUN_TEXT.team}</div><div class="qrow${dunFollowing(dunDoneKey(L.team)) ? ' qfollow' : ''}"><div class="qn"><b>${esc(dunTitle(dunById(L.team.id)))}</b><div class="qs">${dunFollowing(dunDoneKey(L.team)) ? `<span class="qon">${DUN_TEXT.following}</span> · ` : ''}${dunById(L.team.id).min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2}</div></div>${dunFollowing(dunDoneKey(L.team)) ? `<button data-qstop="1">${DUN_TEXT.stop}</button>` : `<button data-qgo="${dunDoneKey(L.team)}">${DUN_TEXT.go}</button>`}</div>` : '';
-  return fdHtml + `<div class="qh">${DUN_TEXT.today3}</div>` + L.three.map(mk).join('') + `<div class="qh">${DUN_TEXT.special}</div>` + mk(L.special) + team + catQuestHtml() + errHtml +
+  const tHere = !!(L.team && DG && DG.team && DG.id === L.team.id), tOn = tHere || !!(L.team && dunFollowing(dunDoneKey(L.team)));   // 0.6.276: the team run the hero is in
+  const team = L.team && dunTeamsOn() ? `<div class="qh">${DUN_TEXT.team}</div><div class="qrow${tOn ? ' qfollow' : ''}"><div class="qn"><b>${esc(dunTitle(dunById(L.team.id)))}</b><div class="qs">${tOn ? `<span class="qon">${tHere ? DUN_TEXT.nowHere : DUN_TEXT.following}</span> · ` : ''}${dunById(L.team.id).min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2}</div></div>${tHere ? '' : tOn ? `<button data-qstop="1">${DUN_TEXT.stop}</button>` : `<button data-qgo="${dunDoneKey(L.team)}">${DUN_TEXT.go}</button>`}</div>` : '';
+  return dunNowHtml() + fdHtml + `<div class="qh">${DUN_TEXT.today3}</div>` + L.three.map(mk).join('') + `<div class="qh">${DUN_TEXT.special}</div>` + mk(L.special) + team + catQuestHtml() + errHtml +
     `<div class="qs" style="margin-top:8px">${fillText(DUN_TEXT.pointsTotal, { n: dunHero.points })} · ${fillText(DUN_TEXT.found, { n: dunKnown().length, of: Math.min(DUN.count, DUNGEONS.length) })}${dunHero.lastHint ? '<br>' + esc(fillText(DUN_TEXT.lastHint, { line: dunHero.lastHint })) : ''}</div>` +
     (DUN.glow ? `<div class="qs">${dunHero.glow ? esc(DUN_TEXT.glowDone) : fillText(DUN_TEXT.glowLine, { n: nDone })}</div>` : '') +
     (DUN_PTS.lbOn === 1 ? `<button data-qboard="day" style="display:block;width:100%;margin-top:8px">${DUN_TEXT.boards}</button>` : '');
@@ -28130,6 +28153,7 @@ function dunQuestClick(e) {
     toggleLog(false); say(DUN_TEXT.arrowSet, 2500);
     return;
   }
+  if (b.dataset.qleave) { toggleLog(false); if (DG) dunLeaveAsk(); return; }   // 0.6.276: Walk out from the dungeon shown at the top
   if (b.dataset.qstop) { dunGoal = null; dunGoalId = ''; dunPendingQ = null; return drawQuests(); }   // 0.6.180 (no new record): Stop on the row being followed
   if (b.dataset.qboard) { toggleLog(false); dunBoards(b.dataset.qboard); return; }
   if (b.dataset.qshow) {

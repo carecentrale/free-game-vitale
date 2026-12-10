@@ -1,5 +1,5 @@
 {
- "v": "0.6.279",
+ "v": "0.6.280",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -600,6 +600,10 @@
   "dun.noRows": "Nobody yet. Finish a run!",
   "dun.notOn": "A grown-up can put you on the leaderboards.",
   "dun.notReady": "Solve this room first.",
+  "dun.nowDaily": "Today's quest",
+  "dun.nowHead": "You are here now",
+  "dun.nowHere": "You are here",
+  "dun.nowRun": "Floor {n}, {i} of {of} in this run",
   "dun.ok": "Back to the world",
   "dun.partly": "partly done",
   "dun.pick": "How bold do you feel?",
