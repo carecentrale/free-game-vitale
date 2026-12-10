@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.266 (3D)</title>
+<title>Adventurers of Drenerics v0.6.267 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -861,6 +861,14 @@ function txt(s, vals) {
     if (!k) { k = 'p.' + langHash(s); langHashes.set(s, k); }
     line = langLines[k] || s;
   }
+  return vals ? line.replace(/\{(\d+)\}/g, (m, i) => i < vals.length ? String(vals[i]) : m) : line;
+}
+// The same for lines a grown-up reads in the safety parts (the grown-up check, the parent area, purchases, Delete my data,
+// supporters, parent controls): key 'g.' + hash, so the translation job uses "vous" / "usted" and a person must approve each
+// line before a language is turned on (tr_safety, migration 0060).
+function txtG(s, vals) {
+  let line = s;
+  if (langLines) line = langLines['g.' + langHash(s)] || s;
   return vals ? line.replace(/\{(\d+)\}/g, (m, i) => i < vals.length ? String(vals[i]) : m) : line;
 }
 // A line by its key, with {names} filled in and the plural form for values.n
@@ -8482,14 +8490,14 @@ const SUP_NUM = { chest: 50, buildup: 1, slots: 10, history: 180, hold: 365 };
 function supGives(id, v) {
   const n = k => Number(v[k]) || 0, out = [];
   if (id === 'supporter_monthly') {
-    out.push(txt('A chest of {0} gems a day for each player in your family{1}', [SUP_NUM.chest, SUP_NUM.buildup ? ' (unopened days add up)' : '']));
+    out.push(txtG('A chest of {0} gems a day for each player in your family{1}', [SUP_NUM.chest, SUP_NUM.buildup ? ' (unopened days add up)' : '']));
   } else if (id === 'supporter_lifetime') {
     out.push(`${n('prod_supporter_lifetime_gems').toLocaleString('en-US')} gems once, then a chest of ${SUP_NUM.chest} gems a day for each player in your family`);
   } else return [];
   if (SUP_NUM.slots) out.push(`${SUP_NUM.slots} more cloud saves`);
   out.push(`${SUP_NUM.history} days of history in the parent portal`);
   const t = n('prod_' + id + '_talks');
-  if (MIRELO_LIVE && t) out.push(id === 'supporter_monthly' ? txt('{0} with Teacher Mirelo', [t === 1 ? '1 talk a day' : t + ' talks a day']) : txt('{0} talks with Teacher Mirelo', [t]));
+  if (MIRELO_LIVE && t) out.push(id === 'supporter_monthly' ? txtG('{0} with Teacher Mirelo', [t === 1 ? '1 talk a day' : t + ' talks a day']) : txtG('{0} talks with Teacher Mirelo', [t]));
   return out;
 }
 let SUP = null;            // this grown-up's Supporter state (supporter_mine), or null
@@ -8820,6 +8828,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.267', title: 'Language, part 4', items: [
+    'For grown-ups: the words in the parent area, purchases and Delete my data are checked by a person before French or Spanish is turned on.',
+  ] },
   { v: '0.6.266', title: 'Language, part 3', items: [
     'Almost every line in the game can now be translated: shops, trading, quests, quizzes, puzzles, the bag and more. The game stays in English until French and Spanish are turned on.',
   ] },
@@ -10062,7 +10073,7 @@ const DMD_ERRORS = {
   signed_out: 'You are no longer signed in. Nothing was deleted. Close this and start again.',
   network: 'The server could not be reached. Nothing was deleted. Check the internet connection and try again.',
 };
-const dmdError = r => DMD_ERRORS[r.error] || txt('That did not work. Nothing was deleted. Please try again later.');
+const dmdError = r => DMD_ERRORS[r.error] || txtG('That did not work. Nothing was deleted. Please try again later.');
 function dmdRender() {
   const btn = (act, label, bg, extra = '') => `<button data-dmd="${act}" ${extra} style="display:block;width:100%;margin-top:10px;min-height:48px;padding:12px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer;color:#fff;background:${bg}">${label}</button>`;
   const cancel = btn('cancel', 'Cancel', '#3b6fd8');
@@ -10074,13 +10085,13 @@ function dmdRender() {
     body = `<div style="font-size:14px;opacity:.85">This screen is for grown-ups.</div>` +
       `<div style="margin-top:12px;font-weight:700">This will be deleted:</div>` +
       `<ul id="dmdList" style="margin:6px 0 0 20px;padding:0">` +
-      txt('<li>The saved games on this device ({0})</li><li>The quiz friends reports</li><li>The settings</li><li>The reports sent from this device</li>', [n]) +
-      (dmd.signedIn ? txt('<li>The cloud save</li><li>The parent account and its sign-in</li>') : '') + `</ul>` +
+      txtG('<li>The saved games on this device ({0})</li><li>The quiz friends reports</li><li>The settings</li><li>The reports sent from this device</li>', [n]) +
+      (dmd.signedIn ? txtG('<li>The cloud save</li><li>The parent account and its sign-in</li>') : '') + `</ul>` +
       `<div style="margin-top:12px;font-weight:700">This is not deleted:</div>` +
       `<ul style="margin:6px 0 0 20px;padding:0;font-size:14px;opacity:.9"><li>Gameplay records and error reports. They are kept under one-visit codes and cannot be tied to a person.</li>` +
-      txt('<li>Shared worlds. They are kept, so friends do not lose them.</li></ul>') +
+      txtG('<li>Shared worlds. They are kept, so friends do not lose them.</li></ul>') +
       (dmd.signedIn ? `<div style="margin-top:12px;font-size:14px;opacity:.9">A code will be sent by email to the address you signed in with.</div>` : '') +
-      btn('want', txt('I want to delete my data'), '#cf4438') + cancel;
+      btn('want', txtG('I want to delete my data'), '#cf4438') + cancel;
   } else if (dmd.step === 'sure') {
     body = `<div style="margin-top:4px;font-weight:700;font-size:18px">This cannot be undone.</div>` +
       `<div style="margin-top:8px">Once deleted, the saved games${dmd.signedIn ? ', the cloud save and the parent account' : ''} cannot be brought back.</div>` +
@@ -10089,14 +10100,14 @@ function dmdRender() {
       `<span id="dmdFill" style="position:absolute;left:0;top:0;bottom:0;width:0;background:#cf4438"></span><span style="position:relative">Delete everything (hold)</span></button>` + cancel;
   } else if (dmd.step === 'word') {
     body = `<div style="margin-top:4px">Last check: type the word <b>DELETE</b> in capital letters.</div>` +
-      input('dmdWord', txt('type="text" maxlength="6" autocapitalize="characters" aria-label="Type the word DELETE"')) + msg +
-      btn('word', dmd.busy ? txt('Please wait...') : 'Continue', '#cf4438', txt('id="dmdWordGo" disabled')) + cancel;
+      input('dmdWord', txtG('type="text" maxlength="6" autocapitalize="characters" aria-label="Type the word DELETE"')) + msg +
+      btn('word', dmd.busy ? txtG('Please wait...') : 'Continue', '#cf4438', txtG('id="dmdWordGo" disabled')) + cancel;
   } else if (dmd.step === 'code') {
     body = `<div style="margin-top:4px">We sent a 6-digit code by email to the address you signed in with. Type it here within 15 minutes.</div>` +
       `<div style="margin-top:8px;font-size:14px;opacity:.9">Nothing has been deleted yet.</div>` +
-      input('dmdCode', txt('type="text" inputmode="numeric" maxlength="6" aria-label="The 6-digit code"')) + msg +
-      btn('code', dmd.busy ? txt('Please wait...') : txt('Delete my data now'), '#cf4438') +
-      btn('again', txt('Send the code again'), '#666b80') + cancel;
+      input('dmdCode', txtG('type="text" inputmode="numeric" maxlength="6" aria-label="The 6-digit code"')) + msg +
+      btn('code', dmd.busy ? txtG('Please wait...') : txtG('Delete my data now'), '#cf4438') +
+      btn('again', txtG('Send the code again'), '#666b80') + cancel;
   } else if (dmd.step === 'stopped') {
     body = `<div id="dmdMsg" style="margin-top:4px">${esc(dmd.msg)}</div>` + btn('cancel', 'Close', '#3b6fd8');
   } else if (dmd.step === 'done') {
@@ -10116,7 +10127,7 @@ async function dmdOpen() {
   dmdEl.innerHTML = '';
   const user = await dmdSession();
   if (!dmd) return;                                   // closed while the sign-in was being checked
-  if (user === 'unknown') return dmdGo('stopped', txt('A parent is signed in on this device, but the server could not be reached. Nothing was deleted. Check the internet connection and try again.'));
+  if (user === 'unknown') return dmdGo('stopped', txtG('A parent is signed in on this device, but the server could not be reached. Nothing was deleted. Check the internet connection and try again.'));
   dmd.signedIn = !!user;
   dmdRender();
 }
@@ -10149,7 +10160,7 @@ async function dmdAskCode() {
   if (!r.ok) return dmdGo(dmd.step, dmdError(r));
   dmd.codeAt = Date.now();
   clearTimeout(dmdCodeTimer);
-  dmdCodeTimer = setTimeout(() => { if (dmd && dmd.step === 'code') dmdGo('stopped', txt('The 15 minutes have passed. Nothing was deleted.')); }, DMD_CODE_MS);
+  dmdCodeTimer = setTimeout(() => { if (dmd && dmd.step === 'code') dmdGo('stopped', txtG('The 15 minutes have passed. Nothing was deleted.')); }, DMD_CODE_MS);
   dmdGo('code');
 }
 async function dmdAfterWord() {
@@ -10163,8 +10174,8 @@ async function dmdSendCode() {
   const el = document.getElementById('dmdCode');
   if (!el || dmd.busy) return;
   const code = el.value.trim();
-  if (Date.now() - dmd.codeAt > DMD_CODE_MS) return dmdGo('stopped', txt('The 15 minutes have passed. Nothing was deleted.'));
-  if (!/^\d{6}$/.test(code)) return dmdGo('code', txt('The code has 6 digits.'));
+  if (Date.now() - dmd.codeAt > DMD_CODE_MS) return dmdGo('stopped', txtG('The 15 minutes have passed. Nothing was deleted.'));
+  if (!/^\d{6}$/.test(code)) return dmdGo('code', txtG('The code has 6 digits.'));
   dmd.busy = true;
   const r = await dmdServer('confirm', code);
   if (!dmd) return;
@@ -10175,9 +10186,9 @@ async function dmdSendCode() {
     dmdWipeDevice();
     return dmdGo('done');
   }
-  if (r.error === 'wrong') return dmdGo('code', txt('That code is not right. Tries left: {0}. Nothing was deleted.', [r.left]));
-  if (r.error === 'cancelled') return dmdGo('stopped', txt('Five wrong codes: the request is cancelled. Nothing was deleted.'));
-  if (r.error === 'expired' || r.error === 'no_request') return dmdGo('stopped', txt('The code is no longer valid. Nothing was deleted.'));
+  if (r.error === 'wrong') return dmdGo('code', txtG('That code is not right. Tries left: {0}. Nothing was deleted.', [r.left]));
+  if (r.error === 'cancelled') return dmdGo('stopped', txtG('Five wrong codes: the request is cancelled. Nothing was deleted.'));
+  if (r.error === 'expired' || r.error === 'no_request') return dmdGo('stopped', txtG('The code is no longer valid. Nothing was deleted.'));
   dmdGo('code', dmdError(r));
 }
 dmdEl.addEventListener('click', e => {
@@ -10228,14 +10239,14 @@ function digCell(x, y, z) {
   if (!solid(t)) return false;
   if (friendOn(x, y, z)) return false;   // a quiz friend cannot be dug under
   const full = invTotal() >= invCap();
-  if (full && drops.size >= MAX_DROPS) { say(txt('Too many things on the ground. Pick some up first.'), 2500); return false; }
+  if (full && drops.size >= MAX_DROPS) { say(txtG('Too many things on the ground. Pick some up first.'), 2500); return false; }
   setBlock(x, y, z, T.AIR);
   shareBlock(x, y, z, T.AIR);
   fxBlock(x, y, z, t, false);   // a puff of bits in the block's colours (0.6.99)
   const id = (t === T.GRASS || t === T.DIRT || t === T.SAND || t === T.SNOW) ? 'dirt' : t === T.STONE ? 'stone' : BLOCK_ITEM[t] || 'gem';
   if (full) {
     putDrop(x, y, z, id);
-    say(txt('{0} dropped on the ground. Bag is full: open the bag and tap Drop to make room.', [ITEMS[id].name]), 3500);
+    say(txtG('{0} dropped on the ground. Bag is full: open the bag and tap Drop to make room.', [ITEMS[id].name]), 3500);
   } else {
     if (id === 'gem') say('+1 gem!', 1200);
     addItem(id, 1, 'mining');
@@ -18197,15 +18208,15 @@ const gateLine = why => cloudSignedIn() ? GATE_WORDS[why] : 'Ask a grown-up to c
 const waitingFor = what => parentReqs.some(r => r.what === what && r.status === 'waiting');
 async function askGrownUp(what, label, gems) {
   if (!sb || !cloudSignedIn() || !cloudUserId()) return 'Ask a grown-up to connect in the parent area first.';
-  if (waitingFor(what)) return txt('Waiting for a grown-up.');
+  if (waitingFor(what)) return txtG('Waiting for a grown-up.');
   if (parentReqs.filter(r => r.status === 'waiting').length >= 5) return 'A grown-up has lots to look at. Try later.';
   try {
     const { error } = await sb.from('parent_requests').insert({ user_id: cloudUserId(), kind: 'purchase', what, label: String(label).slice(0, 80), gems });
-    if (error) return /too_many/.test(error.message) ? 'A grown-up has lots to look at. Try later.' : txt('Could not ask right now. Try again later.');
-  } catch (e) { return txt('Could not ask right now. Try again later.'); }
+    if (error) return /too_many/.test(error.message) ? 'A grown-up has lots to look at. Try later.' : txtG('Could not ask right now. Try again later.');
+  } catch (e) { return txtG('Could not ask right now. Try again later.'); }
   logEvent('parent_request', what.split(':')[0]);
   await syncParent();
-  return txt('Waiting for a grown-up. Keep playing!');
+  return txtG('Waiting for a grown-up. Keep playing!');
 }
 // What a yes buys, at that moment's usual price (the child may be anywhere by then)
 function approvedBuy(what) {
@@ -18215,7 +18226,7 @@ function approvedBuy(what) {
   if (job === 'alchemist' && PU[id]) return vendorBuy({ job }, { id, price: puUsual(id) });
   if (job === 'blacksmith') return smithDo(id, gearOf(uid));
   if (job === 'boatmaker') return boatBuy(boatGoods().find(g => g.id === id));   // 0.6.255 (SPEC-097)
-  if (job === 'sky' || job === 'workshop') { const r = skyBuy(id, true); return typeof r === 'string' ? r : txt('Not enough gems yet.'); }   // 0.6.140
+  if (job === 'sky' || job === 'workshop') { const r = skyBuy(id, true); return typeof r === 'string' ? r : txtG('Not enough gems yet.'); }   // 0.6.140
   return '';
 }
 // ---- One store of settings (0.6.148, SPEC-067) ----
@@ -21585,7 +21596,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.266';
+const VERSION = '0.6.267';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22560,7 +22571,7 @@ const gateBtn = 'min-height:56px;border-radius:999px;font-size:18px;font-weight:
 const gatePill = (id, text, main) => `<button id="${id}" style="${gateBtn}margin:6px 4px 0;${main ? 'border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)' : 'border:2px solid var(--wb);background:#fff6e6;color:var(--wt)'}">${text}</button>`;
 function gatePadHtml(n) {
   const dots = Array.from({ length: n }, (_, i) => `<span style="display:inline-block;width:18px;height:18px;margin:0 7px;border-radius:50%;border:3px solid var(--wb);background:${i < gate.entry.length ? 'var(--wt)' : 'transparent'}"></span>`).join('');
-  const key = k => `<button data-gk="${k}" aria-label="${k === 'del' ? txt('Take back a number') : k}" style="${gateBtn}min-height:64px;font-size:26px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${k === 'del' ? '&#9003;' : k}</button>`;
+  const key = k => `<button data-gk="${k}" aria-label="${k === 'del' ? txtG('Take back a number') : k}" style="${gateBtn}min-height:64px;font-size:26px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${k === 'del' ? '&#9003;' : k}</button>`;
   return `<div aria-label="PIN" style="margin:14px 0 12px">${dots}</div>` +
     `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<span></span>${key(0)}${key('del')}</div>`;
 }
@@ -22956,7 +22967,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   // Account. A tile opens one short screen with Back. The PIN (SPEC-061) is enough to change controls on this device.
   // A signed-in grown-up's change is also written to parent_settings (changed_from 'game'), so it reaches the website and
   // their other devices, and the change history lists it. Closes by itself after the owner's portal_idle minutes.
-  const P_FALLBACK = { parts: [{ id: 'home', name: 'Home' }, { id: 'activity', name: 'Activity' }, { id: 'limits', name: txt('Limits and safety') }, { id: 'learning', name: 'Learning' }, { id: 'account', name: 'Account' }], rows: [] };
+  const P_FALLBACK = { parts: [{ id: 'home', name: 'Home' }, { id: 'activity', name: 'Activity' }, { id: 'limits', name: txtG('Limits and safety') }, { id: 'learning', name: 'Learning' }, { id: 'account', name: 'Account' }], rows: [] };
   const P_ICON = { home: '&#127968;', activity: '&#128142;', limits: '&#128737;', learning: '&#128218;', account: '&#128100;' };
   let pList = null, pScreen = null, pTouch = 0, pHist = [], pHistShown = 0;
   fetch('/data/portal.json').then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.parts)) pList = j; }).catch(() => {});
@@ -22978,7 +22989,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     for (const el of panel.querySelectorAll('[data-pscr]')) el.style.display = 'none';
     document.getElementById('pTiles').style.display = '';
     document.getElementById('pBack').style.visibility = 'hidden';
-    document.getElementById('pTitle').textContent = txt('For grown-ups');
+    document.getElementById('pTitle').textContent = txtG('For grown-ups');
     renderTiles();
   }
   // ---- Connect children (0.6.208, SPEC-100 F) ----
@@ -23000,7 +23011,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     const el = document.getElementById('pConnect'); if (!el) return;
     const r = connectList[0];
     if (!r) { el.innerHTML = connectNote ? `<div style="padding:10px 12px;border:2px solid var(--wb);border-radius:14px;margin-bottom:12px;font-size:16px;text-align:left">${connectNote}</div>` : ''; return; }
-    el.innerHTML = txt('<div data-connect="{0}', [Number(r.id)]) + '" style="padding:14px;border:3px solid var(--wb);border-radius:16px;margin-bottom:12px;background:#fff6e6;color:var(--wt);text-align:left">' +
+    el.innerHTML = txtG('<div data-connect="{0}', [Number(r.id)]) + '" style="padding:14px;border:3px solid var(--wb);border-radius:16px;margin-bottom:12px;background:#fff6e6;color:var(--wt);text-align:left">' +
       `<div style="font-size:20px;font-weight:900;margin-bottom:6px">${CONNECT_TEXT.title}</div>` +
       `<div style="font-size:16px;margin-bottom:6px">${CONNECT_TEXT.who(profile && profile.tag, r.who)}</div>` +
       `<div style="font-size:15px;margin-bottom:6px">${CONNECT_TEXT.what}</div>` +
@@ -23023,7 +23034,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   async function connectAnswer(r, yes) {
     pTouch = Date.now();
     const { data, error } = await (connectHooks.rpc || tradeRpc)('connect_answer', { ...tg(), p_id: r.id, p_yes: yes });
-    if (error) { connectNote = txt('Could not reach the game’s server. Try again in a moment.'); renderConnect(); return; }
+    if (error) { connectNote = txtG('Could not reach the game’s server. Try again in a moment.'); renderConnect(); return; }
     connectList = connectList.filter(x => x.id !== r.id);
     connectNote = data === 'yes' ? CONNECT_TEXT.done(r.who) : data === 'no' ? CONNECT_TEXT.said_no : CONNECT_TEXT.gone;
     logEvent('connect_child', data === 'yes' || data === 'no' ? data : 'gone');
@@ -23053,14 +23064,14 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   const P_SET = {
     trading: ['trading_on', [[true, 'On'], [false, 'Off']]], big_trade: ['big_trade_on', [[true, 'On'], [false, 'Off']]],
     big_trade_amount: ['big_trade_amount', [50, 100, 200, 500, 1000].map(n => [n, String(n)])],
-    day_limit: ['day_limit', [[0, txt('No limit')], ...[50, 100, 250, 500, 1000].map(n => [n, String(n)])]], month_limit: ['month_limit', [[0, txt('No limit')], ...[500, 1000, 2500, 5000].map(n => [n, String(n)])]],
+    day_limit: ['day_limit', [[0, txtG('No limit')], ...[50, 100, 250, 500, 1000].map(n => [n, String(n)])]], month_limit: ['month_limit', [[0, txtG('No limit')], ...[500, 1000, 2500, 5000].map(n => [n, String(n)])]],
     ask_all: ['ask_all', [[false, 'Off'], [true, 'On']]], sky_gems: ['sky_gems', [[true, 'On'], [false, 'Off']]], sky_on: ['sky_on', [[true, 'On'], [false, 'Off']]],
     email_reports: ['email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']]], email_requests: ['email_requests', [[false, 'Off'], [true, 'On']]],
     // SPEC-113 (EPIC-12, migration 0053): the server keeps these rules; the game only shows and changes them
     join_worlds: ['join_worlds', [['on', 'On'], ['off', 'Off']]], join_open: ['join_open', [['on', 'On'], ['off', 'Off']]],
     share_world: ['share_world', [['on', 'On'], ['off', 'Off']]], open_worlds: ['open_worlds', [['on', 'On'], ['off', 'Off']]],
     // SPEC-116 (EPIC-12, migration 0054)
-    friends: ['friends', [['on', 'On'], ['off', 'Off']]], friends_show: ['friends_show', [['choose', txt('Let my child choose')], ['off', txt('Always offline')], ['on', txt('Always online')]]],
+    friends: ['friends', [['on', 'On'], ['off', 'Off']]], friends_show: ['friends_show', [['choose', txtG('Let my child choose')], ['off', txtG('Always offline')], ['on', txtG('Always online')]]],
     // SPEC-110 (migration 0057): castle chats, off until a grown-up turns them on; what was said is on the website
     castle_chats: ['castle_chats', [['off', 'Off'], ['on', 'On']]], chat_spark_cap: ['chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day'])],
   };
@@ -23079,7 +23090,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   // ---- Purchases and receipts (0.6.158, SPEC-080): one row that opens the parent portal on the website. The game shows no
   // purchase list of its own (the owner's choice: "add this into the webpage not in app").
   function renderPPurchases() {
-    const r = pRowOf('purchases_game') || { name: txt('Purchases and receipts'), line: txt('Opens on the website') };
+    const r = pRowOf('purchases_game') || { name: txtG('Purchases and receipts'), line: txtG('Opens on the website') };
     document.getElementById('pPurchases').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><span style="font-size:15px;font-weight:700">${esc(r.name)}</span><br><span style="font-size:13px;opacity:.8">${esc(r.line)}</span></span>` +
       `<button id="pPurchOpen" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Open</button></div><div id="pPurchMsg" style="font-size:13px"></div>`;
   }
@@ -23121,7 +23132,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   async function renderSupport(msg) {
     const el = document.getElementById('pSupport');
     if (!el) return;
-    const r = pRowOf('support_game') || { name: txt('Support the game'), line: '' };
+    const r = pRowOf('support_game') || { name: txtG('Support the game'), line: '' };
     el.innerHTML = '';
     if (navigator.onLine === false) return;
     await supLoad();
@@ -23200,7 +23211,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   async function renderMoney(msg) {
     const el = document.getElementById('pMoney');
     if (!el) return;
-    const rB = pRowOf('money_budget') || { name: txt('Monthly budget for real money'), line: '' }, rF = pRowOf('money_fewer') || { name: txt('Fewer requests within my budget'), line: '' };
+    const rB = pRowOf('money_budget') || { name: txtG('Monthly budget for real money'), line: '' }, rF = pRowOf('money_fewer') || { name: txtG('Fewer requests within my budget'), line: '' };
     const head = `<div style="font-size:15px;font-weight:700">${esc(rB.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(rB.line)}</div>`;
     if (!pSigned()) { el.innerHTML = head + '<div style="font-size:13px">Sign in under Account to set a budget. Real-money purchases stay off until a budget is set.</div>'; return; }
     if (navigator.onLine === false) { el.innerHTML = head + '<div style="font-size:13px">Connect to the internet to see this.</div>'; return; }
@@ -23209,7 +23220,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     if (!M) { el.innerHTML = head + '<div style="font-size:13px">Not available right now.</div>'; return; }
     const pill = (attr, v, on, label) => `<button ${attr}='${JSON.stringify(v)}' aria-pressed="${on}" style="${pBtn}border:2px solid var(--wb);background:${on ? '#3b6fd8' : '#fff6e6'};color:${on ? '#fff' : 'var(--wt)'}">${on ? '&#10003; ' : ''}${esc(label)}</button>`;
     const amounts = MONEY_AMOUNTS.filter(a => a * 100 <= M.max);
-    el.innerHTML = head + `<div style="display:flex;flex-wrap:wrap;gap:6px">${pill('data-pmoney', null, M.budget === null, txt('No budget'))}${amounts.map(a => pill('data-pmoney', a * 100, M.budget === a * 100, moneyFmt(a * 100, M.currency))).join('')}</div>` +
+    el.innerHTML = head + `<div style="display:flex;flex-wrap:wrap;gap:6px">${pill('data-pmoney', null, M.budget === null, txtG('No budget'))}${amounts.map(a => pill('data-pmoney', a * 100, M.budget === a * 100, moneyFmt(a * 100, M.currency))).join('')}</div>` +
       (M.budget !== null ? `<div style="font-size:15px;margin:8px 0">Spent this month: <b>${moneyFmt(M.spent, M.currency)}</b>. Left this month: <b>${moneyFmt(M.left, M.currency)}</b>.</div>` : '<div style="font-size:13px;margin:8px 0">Real-money purchases stay off until a budget is set.</div>') +
       `<div style="font-size:15px;font-weight:700;margin-top:8px">${esc(rF.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(rF.line)}</div>` +
       (M.budget === null ? '<div style="font-size:13px">Set a budget first.</div>' : `<div style="display:flex;gap:6px">${pill('data-pfewer', false, !M.fewer, 'Off')}${pill('data-pfewer', true, !!M.fewer, 'On')}</div>`) +
@@ -23228,7 +23239,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     }
     const extra = 'money_budget' in ch && ch.money_budget !== null ? { money_currency: (moneyNow && moneyNow.currency) || 'CAD', money_tz: moneyTz() } : {};
     const { error } = await sb.from('parent_settings').upsert({ user_id: cloudUserId(), ...ch, ...extra, changed_from: 'game', changed_device: pDevice(), updated_at: new Date().toISOString() });
-    if (error) { pRec('nosave', 'limits'); return renderMoney(/money_signin/.test(error.message || '') ? txt('Please sign in again to raise the budget.') : /money_budget_max/.test(error.message || '') ? txt('That is more than the highest budget allowed.') : txt('Not saved. Please try again.')); }
+    if (error) { pRec('nosave', 'limits'); return renderMoney(/money_signin/.test(error.message || '') ? txtG('Please sign in again to raise the budget.') : /money_budget_max/.test(error.message || '') ? txtG('That is more than the highest budget allowed.') : txtG('Not saved. Please try again.')); }
     if ('money_budget' in ch) gateRec('money_budget_set');
     renderMoney('Saved.');
   }
@@ -23254,14 +23265,14 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     const earned = today.filter(e => e[1] > 0).reduce((a, e) => a + e[1], 0), spent = spentNow().day;
     const wait = (parentReqs || []).filter(r => r.status === 'waiting');
     document.getElementById('pHome').innerHTML = '<div id="pGlance"></div>' +   // SPEC-098: Your child at a glance first
-      `<div style="font-size:16px;font-weight:800;margin-bottom:6px">${esc((pRowOf('requests') || { name: txt('Requests waiting') }).name)}</div>` +
+      `<div style="font-size:16px;font-weight:800;margin-bottom:6px">${esc((pRowOf('requests') || { name: txtG('Requests waiting') }).name)}</div>` +
       (!pSigned() ? '<div style="font-size:14px;margin-bottom:10px">Sign in under Account to see your child\'s requests here.</div>' : navigator.onLine === false ? '<div style="font-size:14px;margin-bottom:10px">Connect to the internet to see this.</div>'
-        : wait.length ? wait.map(r => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:14px">${String(r.what).startsWith('name:') ? txt('A typed name: <b>{0}</b>', [esc(r.label)]) : txt('Buy {0} ({1} gems)', [esc(r.label), r.gems])}</span>` +
+        : wait.length ? wait.map(r => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:14px">${String(r.what).startsWith('name:') ? txtG('A typed name: <b>{0}</b>', [esc(r.label)]) : txtG('Buy {0} ({1} gems)', [esc(r.label), r.gems])}</span>` +
           `<span style="display:flex;gap:6px"><button data-preq="${r.id}:yes" style="${pBtn}border:0;background:#2e852e;color:#fff">Yes</button><button data-preq="${r.id}:no" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">No</button></span></div>`).join('')
         : '<div style="font-size:14px;margin-bottom:10px">No requests waiting.</div>') +
       `<div style="font-size:16px;font-weight:800;margin:10px 0 4px">Today</div><div style="font-size:15px;margin-bottom:10px"><b>${earned}</b> gems earned, <b>${spent}</b> gems spent.</div>` +
       '<div style="font-size:16px;font-weight:800;margin:10px 0 6px">Used most</div><div id="pHomeCtl"></div>' +
-      `<div style="font-size:16px;font-weight:800;margin:10px 0 4px">${esc((pRowOf('protected') || { name: txt('Your account') }).name)}</div><div style="font-size:14px">${pSigned() ? txt('Signed in with Google. The PIN keeps this area for grown-ups on this device.') : txt('Not signed in. The PIN keeps this area for grown-ups on this device.')}</div>`;
+      `<div style="font-size:16px;font-weight:800;margin:10px 0 4px">${esc((pRowOf('protected') || { name: txtG('Your account') }).name)}</div><div style="font-size:14px">${pSigned() ? txtG('Signed in with Google. The PIN keeps this area for grown-ups on this device.') : txtG('Not signed in. The PIN keeps this area for grown-ups on this device.')}</div>`;
     renderPGlance();
     const home = (pList && pList.home) || ['together', 'trading', 'day_limit', 'power_ups'];
     const ctl = document.getElementById('pHomeCtl'), quick = [];
@@ -23303,7 +23314,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     const lines = gemLog.filter(e => now - e[0] < 90 * 864e5).slice().reverse();
     document.getElementById('pActivity').innerHTML = `<div style="display:flex;gap:6px;margin-bottom:8px">${[['day', 'Today'], ['week', 'Week'], ['month', 'Month']].map(([k, l]) => `<button data-pper="${k}" aria-pressed="${k === pPeriod}" style="${pBtn}flex:1;border:2px solid var(--wb);background:${k === pPeriod ? '#3b6fd8' : '#fff6e6'};color:${k === pPeriod ? '#fff' : 'var(--wt)'}">${l}</button>`).join('')}</div>` +
       `<div style="font-size:15px;margin-bottom:10px"><b>${earned}</b> gems earned, <b>${spent}</b> gems spent.</div>` +
-      `<div style="font-size:16px;font-weight:800;margin-bottom:4px">${esc((pRowOf('gem_history') || { name: txt('Every gem') }).name)}</div>` +
+      `<div style="font-size:16px;font-weight:800;margin-bottom:4px">${esc((pRowOf('gem_history') || { name: txtG('Every gem') }).name)}</div>` +
       (lines.length ? lines.slice(0, pLines).map(e => `<div style="font-size:14px;margin:2px 0">${esc(gemWords(e))}</div>`).join('') : '<div style="font-size:14px">No gems yet.</div>') +
       (lines.length > pLines ? `<button data-pmore="1" style="${pBtn}margin-top:6px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Show more</button>` : '') +
       '<div style="font-size:13px;opacity:.8;margin-top:6px">This saved game, on this device. Trades are in the parent portal on the website.</div>' + dunActivityHtml();   // 0.6.163 (SPEC-090)
@@ -23319,16 +23330,16 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       if (error) { pRec('fail', 'account'); el.innerHTML = '<div style="font-size:15px;font-weight:700">Change history</div><div style="font-size:13px">Not available right now.</div>'; return; }
       pHist = data || []; pHistShown = PORTAL_NUM.lines;
     }
-    const v = (k, x) => x === null || x === undefined ? 'not set' : x === 'true' ? 'On' : x === 'false' ? 'Off' : k === 'learn' ? 'a new level' : x === 'high' ? txt('Stay high') : x === 'choose' ? txt('Let my child choose') : k === 'friends_show' && x === 'on' ? txt('Always online') : k === 'friends_show' && x === 'off' ? txt('Always offline') : x === 'on' ? 'On' : x === 'off' ? 'Off' : (k.endsWith('limit') && x === '0') ? txt('No limit') : x;
+    const v = (k, x) => x === null || x === undefined ? 'not set' : x === 'true' ? 'On' : x === 'false' ? 'Off' : k === 'learn' ? 'a new level' : x === 'high' ? txtG('Stay high') : x === 'choose' ? txtG('Let my child choose') : k === 'friends_show' && x === 'on' ? txtG('Always online') : k === 'friends_show' && x === 'off' ? txtG('Always offline') : x === 'on' ? 'On' : x === 'off' ? 'Off' : (k.endsWith('limit') && x === '0') ? txtG('No limit') : x;
     el.innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Change history</div>' + (pHist.length ? pHist.slice(0, pHistShown).map(r =>
       `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:13px"><span><b>${esc(P_WORDS[r.key] || r.key)}</b>: ${esc(v(r.key, r.old_value))} to ${esc(v(r.key, r.new_value))}<br>${new Date(r.changed_at).toLocaleString()}, ${r.from_where === 'game' ? 'the game' : 'the website'}${r.device ? ', ' + esc(r.device) : ''}</span>` +
       (r.key === 'learn' ? '' : `<button data-pundo="${r.id}" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Undo</button>`) + '</div>').join('') +
       (pHist.length > pHistShown ? `<button data-phmore="1" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Show more</button>` : '') : '<div style="font-size:13px">No changes yet.</div>') +
       `<div style="font-size:12px;opacity:.75;margin-top:4px">Kept ${PORTAL_NUM.days} days.</div>`;
   }
-  const P_WORDS = { friends: 'Friends', friends_show: txt('Show as online or offline'), join_worlds: txt('Join other worlds'), join_open: txt('Join Open and Dreneric worlds'), share_world: txt("Share my child's world"), open_worlds: txt('Let my child make an Open world'), day_limit: txt('Daily gem limit'), month_limit: txt('Monthly gem limit'), ask_all: txt('Ask me for every purchase'), big_trade_on: txt('Ask me for big trades'), big_trade_amount: txt('A big trade is'), trading_on: 'Trading',
-    email_reports: txt('Email me a report'), email_requests: txt('Email me when a request is waiting'), email_limits: txt('Email me when a limit is reached'), own_names: txt('Typed hero names'), neutral_avatars: txt('Neutral avatars'),
-    sky_on: txt('Sky travel'), sky_gems: txt('Buy sky tickets with gems'), dungeon_max: txt('How intense dungeons can be'), dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: txt('Playing together'), dragons: 'Dragons', calm: txt('Calm motion'), power_ups: 'Power-ups', learn: txt('Learning level') };
+  const P_WORDS = { friends: 'Friends', friends_show: txtG('Show as online or offline'), join_worlds: txtG('Join other worlds'), join_open: txtG('Join Open and Dreneric worlds'), share_world: txtG("Share my child's world"), open_worlds: txtG('Let my child make an Open world'), day_limit: txtG('Daily gem limit'), month_limit: txtG('Monthly gem limit'), ask_all: txtG('Ask me for every purchase'), big_trade_on: txtG('Ask me for big trades'), big_trade_amount: txtG('A big trade is'), trading_on: 'Trading',
+    email_reports: txtG('Email me a report'), email_requests: txtG('Email me when a request is waiting'), email_limits: txtG('Email me when a limit is reached'), own_names: txtG('Typed hero names'), neutral_avatars: txtG('Neutral avatars'),
+    sky_on: txtG('Sky travel'), sky_gems: txtG('Buy sky tickets with gems'), dungeon_max: txtG('How intense dungeons can be'), dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: txtG('Playing together'), dragons: 'Dragons', calm: txtG('Calm motion'), power_ups: 'Power-ups', learn: txtG('Learning level') };
   function renderPDelete() {
     document.getElementById('pDelete').innerHTML = `<div style="font-size:15px;font-weight:700">Delete my data</div><div style="font-size:13px;margin-bottom:6px">Removes everything the game holds.</div><button id="pDeleteBtn" style="${pBtn}border:2px solid #855;background:#fff6e6;color:#8a2c1c">Delete my data</button>`;
   }

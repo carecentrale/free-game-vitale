@@ -194,8 +194,14 @@ test('migration 0059: public read, owner and job writes, the language guard and 
   assert.match(m, /'lang_fr', 0\), \('lang_es', 0\)/, 'off to start');
   assert.match(m, /\('tr_cap_month', 20\)/);
   assert.match(m, /'lives_model', 'chat_model', 'tr_model', 'tr_check_model'/, 'every earlier text key repeated');
-  const safety = /select p_key ~ '([^']+)'/.exec(m)[1];
+  // 0060 (0.6.266) adds g. (txtG lines in the game's safety parts); the newest tr_safety and the job agree
+  const m60 = read('docs/migrations/0060_translations_safety_g.sql');
+  const safety = /select p_key ~ '([^']+)'/.exec(m60)[1];
   assert.equal(safety, L.SAFETY_KEYS.source, 'the database and the job agree on the safety lines');
+  assert.ok(L.SAFETY_KEYS.test('g.abc') && L.GROWN_KEYS.test('g.abc') && !L.SAFETY_KEYS.test('p.abc'));
+  assert.match(read('docs/migrations/0060_translations_safety_g_rollback.sql'), /\|parent\)\\\.'/);
+  const en = JSON.parse(read('www/lang/en.json')).lines;
+  assert.ok(Object.keys(en).filter(k => k.startsWith('g.')).length > 40, 'the safety parts\' lines are g. lines');
   assert.match(read('docs/migrations/README.md'), /0059_translations\.sql/);
 });
 test('the owner card, the record, the privacy line and Android\'s language list', () => {

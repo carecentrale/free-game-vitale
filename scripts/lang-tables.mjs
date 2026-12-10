@@ -63,9 +63,10 @@ export function gameLines(html) {
   // lines written in code as txt('English {0}', [values]) (0.6.265): key 'p.' + langHash(English), the same hash as the game's
   (function visit(n) {
     if (!n || typeof n.type !== 'string') return;
-    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'txt' && n.arguments[0] && n.arguments[0].type === 'Literal' && typeof n.arguments[0].value === 'string') {
-      lines['p.' + langHash(n.arguments[0].value)] = n.arguments[0].value;
-      if (!prefixes.includes('p')) prefixes.push('p');
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && (n.callee.name === 'txt' || n.callee.name === 'txtG') && n.arguments[0] && n.arguments[0].type === 'Literal' && typeof n.arguments[0].value === 'string') {
+      const pre = n.callee.name === 'txt' ? 'p' : 'g';   // g: a grown-up's safety line (txtG)
+      lines[pre + '.' + langHash(n.arguments[0].value)] = n.arguments[0].value;
+      if (!prefixes.includes(pre)) prefixes.push(pre);
     }
     for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach(visit); else if (v && typeof v.type === 'string') visit(v); }
   })(ast);
@@ -93,7 +94,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 // Names of places you meet keep their names in every language (SUP-014): trading posts.
 export const NAMES_STAY = ['POST_NAMES'];
 export const ENGLISH_ONLY = ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS', 'QUIZ_TEEN_WORDS', 'QUIZ_WORD_ROWS'];   // QUIZ_TEEN_WORDS (SPEC-126): the PM writes the words and clues per language (www/quiz/words-teen-xx.tsv), never translated
-const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|langTable|tx|txt|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
+const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|langTable|tx|txt|txtG|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
 const NOT_SHOWN_SET = /^(vertexShader|fragmentShader|cssText|font|className|id|src|href|type|name|key)$/;
 const prose = s => { const t = s.replace(/<[^>]*>/g, ' '); return /[A-Za-z]{2,}[^{}]*\s[A-Za-z]{2,}/.test(t) && !/(uniform |varying |#include|gl_|vec[234]\(|:\s*[\w#.-]+;)/.test(s); };
 export function inlineLines(html) {

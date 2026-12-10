@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.267: Language system, the grown-ups' lines (SPEC-117 v2, EPIC-13)
+- **What**: lines written in the game's safety parts (the grown-up check, the parent area, purchases, supporters, parent controls, Delete my data: 81 lines) go through `txtG`, keyed `g.` + the hash of the English. The translation job writes them with "vous" / "usted", and they are safety lines: a person approves each before a language can be turned on (SPEC-117 rule).
+- **Database** (migration 0060, rollback file `0060_translations_safety_g_rollback.sql`): `tr_safety` also counts `g.` lines. The job's `SAFETY_KEYS` and `GROWN_KEYS` agree (server function `translate` redeployed).
+- **Tests**: `languages.test.mjs`: the database and the job agree on the safety lines; the safety parts' lines are `g.` lines.
+- **Checked**: syntax, the fast tests. **Not checked**: Nick has not played it; nothing changes for players while French and Spanish are off.
+
 ## 0.6.266: Language system, step 2b (SPEC-117 v2, EPIC-13)
 - **What**: about 680 lines that were written inside the game's code (shops, trading, quests, quizzes, puzzle rooms, the bag, cards and notes) now go through `txt('English with {0}', [values])`. `www/lang/en.json` has 2,723 lines (was 1,833 in 0.6.264). Lines a player may read that are still written in code: 184 (was 1,023).
 - **More tables** (step 2c): looks (the Tailor's and Dyer's names, hair, look parts: the Tailor's look names are made when read, from the step and choice words), gear, monsters, gliders, power-ups, raft looks, snow things, castle departments, story buttons, vendors' and guards' lines, Vital's lines, help and report choices, friends' activity words, cloud-save and Delete my data messages, the grown-up gate's lines. Trading post names stay (places you meet, SUP-014); the word quiz's English words (`QUIZ_WORD_ROWS`) wait for SPEC-118.
