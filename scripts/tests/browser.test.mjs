@@ -42,6 +42,9 @@ function serveWww() {
 }
 
 // A saved game standing in the middle of the world, so the game starts without the wizard
+// The same saved game with its world kept on this device (local): a saved game with no world code and no "local" mark is
+// taken as a device with no world yet, and opens the start wizard (Make your hero) instead of the game
+const localGame = () => JSON.stringify({ ...JSON.parse(savedGame()), local: true });
 function savedGame() {
   return JSON.stringify({
     v: 1, at: Date.now(), name: 'Test Hero', profile: { sex: 'boy', race: 'human' }, worldId: null,
@@ -4958,7 +4961,8 @@ test('SPEC-050 C missions: take, Bring and Hand over once, riddle at the child\'
       const g = window.gameTest, M = g.missions, out = {};
       const smith = M.vendor('blacksmith'), alch = M.vendor('alchemist');
       out.castle = !!smith.c;
-      // Bring: 20 stone for 10 gems, given once
+      // Bring: 20 stone for 10 gems, given once (no sky ticket instead of gems: 0.6.140 made some easy missions give one)
+      M.tickets(0);
       M.forceOffer('blacksmith', 'bring', 'easy');
       out.bodyOffer = M.body(smith);
       out.take = M.take(smith);
@@ -5027,7 +5031,7 @@ test('SPEC-050 C missions: take, Bring and Hand over once, riddle at the child\'
     assert.equal(r.two, 2);
     assert.ok(r.marks);
     assert.deepEqual(errors, []);
-  }));
+  }, { saves: [localGame()] }));
 
 // ---- 0.6.132 (SPEC-063): real trees at their real size ----
 test('SPEC-063: the forests grow real trees from the table, drawn as one mesh a chunk; a big trunk stops the hero, a young tree does not; a hero saved inside a trunk is moved beside it', { skip, timeout: 240000 }, () =>
@@ -6104,8 +6108,8 @@ test('EPIC-8: a humstone card shows Gentle, Bold and Daring with the grown-up\'s
     assert.match(c.card, /Floors cleared/); assert.match(c.card, /Puzzles solved/); assert.match(c.card, /Dungeon bag/); assert.match(c.card, /Delving XP/);
     assert.ok(c.hero.xp > 0, 'Delving XP');
     for (const k of ['tries_used', 'dungeon_entered', 'floor_cleared', 'puzzle_solved', 'run_ended completed']) assert.ok(c.events.some(e => e.startsWith(k)), k);
-    assert.deepEqual(errors, []);
-  }));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));   // the test browser has no internet
+  }, { saves: [localGame()] }));
 test('0.6.172 and 0.6.184: below, a sword (or without one the pickaxe) hits a monster as up in the world (with its life bar); the last heart lost to a monster brings the hero up in the world', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });

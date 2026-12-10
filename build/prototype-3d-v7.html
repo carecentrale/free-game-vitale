@@ -8284,6 +8284,9 @@ const GAME_HISTORY = [
     'Gentle weather: rain showers, falling snow and rainbows. Ask Mirelo what he thinks of it!',
     'Rain falls over the green lands and snow in the cold north. The desert stays dry, and you stay dry indoors and in caves. Rain never hurts or slows you.',
   ] },
+  { v: '0.6.251', title: 'Behind the scenes', items: [
+    'Two of the game\'s automatic checks (errands and dungeons) work again, so changes to them are tested before they reach you.',
+  ] },
   { v: '0.6.244', title: 'A light below from the first moment', items: [
     'Going down into a dungeon, your lamp now shines from the very first moment, and stays on while a card is open.',
   ] },
@@ -30206,7 +30209,7 @@ window.gameTest = {
     update: dt => updateMissions(dt), objs: () => [...missionObjs.values()].map(o => ({ what: o.what, x: o.x, y: o.y, z: o.z })), tap: i => tapMissionObj([...missionObjs.values()][i]),
     riddle: i => openRiddle(missions.taken[i]), answer: () => { const R = tradePanel && tradePanel.m.r; if (!R) return false; if (R.q.kind === 'word') { const q = R.q; [...q.word].forEach((ch, j) => { if (j >= R.spell.length) { const k = q.letters.findIndex((c2, t) => c2 === ch && !R.spell.includes(t)); riddleTile(k); } }); } else riddleAnswer(R.q.right); return true; },
     wrong: () => { const R = tradePanel.m.r; if (R.q.kind === 'word') return false; riddleAnswer((R.q.right + 1) % R.q.answers.length); return R.wrong; },
-    unpause: () => { paused = false; }, set: (i, k, v) => { missions.taken[i][k] = v; }, load: missionLoad, offer: job => vendorOffer(job), forceOffer: (job, kind, diff) => { MISSION_KINDS.splice(0, MISSION_KINDS.length, [kind, diff]); return vendorOffer(job); },
+    unpause: () => { paused = false; }, set: (i, k, v) => { missions.taken[i][k] = v; }, load: missionLoad, offer: job => vendorOffer(job), forceOffer: (job, kind, diff) => { MISSION_KINDS.splice(0, MISSION_KINDS.length, [kind, diff]); return vendorOffer(job); }, tickets: pct => { MISSION_TICKETS = pct; },   // tests: the share of easy missions that give a sky ticket (0 for gems)
   },
   // Teacher Mirelo (0.6.103): the built-in talks, for the tests
   teach: { get on() { return teachOn; }, set on(v) { teachOn = !!v; }, setOn: setTeachOn, open: openTeach, close: closeTeach, reply: teachReply, stop: teachStop, lessons: MIRELO_LESSONS, why: MIRELO_WHY, lines: TEACH_LINES, lessonsAt: teachLessonsAt, wordQuestion: teachWordQuestion,

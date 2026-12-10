@@ -144,7 +144,7 @@ test('the parent portal, the pages and the records', () => {
   assert.match(web, /castle_chats: S => psSel\('castle_chats', \[\['off', 'Off'\], \['on', 'On'\]\], S\.castle_chats \|\| 'off'/);
   assert.match(web, /sb\.rpc\('castle_chats_parent', \{ p_game: g \}\)/);
   const privacy = read('www/privacy.html');
-  assert.match(privacy, /<tr><td>Castle chats \(since 0\.6\.250\)<\/td>/);
+  assert.match(privacy, /<tr><td>Castle chats \(since 0\.6\.257\)<\/td>/);
   assert.match(privacy, /For Castle chats, only when a grown-up has turned them on/);
   const events = read('docs/EVENTS.md');
   for (const k of ['castle_chat', 'chat_status', 'chat_ask_grownup', 'castle_chat_forget', 'staff-talk']) assert.match(events, new RegExp('\\| `' + k + '`'), k);
