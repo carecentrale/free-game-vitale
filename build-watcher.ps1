@@ -99,7 +99,8 @@ $remoteStatus = Join-Path $dir 'remote-status.txt'  # what was last posted to th
 # SPEC-115 (9 Dec 2026): Google Play releases with play-release.mjs. From GitHub: remote-build.sh production 0.6.219 0.6.219
 #   (the version typed twice), pause, resume, complete [early], listing, datasafety, playstatus. The words after the first
 #   (letters, digits and dots only) are passed on; the result is one line "PLAY DONE: ..." or "PLAY STOPPED: ...".
-$playWords = @('production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'playstatus')
+# Play quality (10 Dec 2026): remote-build.sh quality runs play-quality.mjs now (memory from Android vitals, DEX size).
+$playWords = @('production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'playstatus', 'quality')
 $remoteAllowed = @('full', 'quick', 'build', 'test', 'check', 'status') + $playWords
 $playArgsFile = Join-Path $dir 'play-args.txt'
 # The release key's place (the path only; the file is never read here). Its own variable wins when it is set.
@@ -322,6 +323,16 @@ while ($true) {
     # About once an hour: the weekly machine report for the Drive reports folder (build-report.mjs decides if it is due)
     if (($tick % 240) -eq 2 -and -not (Test-Path $req)) {
       try { & node (Join-Path $tools 'build-report.mjs') weekly 2>&1 | Out-Null } catch { Add-Content $watcherErrors ((Stamp) + "  weekly report: " + $_) }
+      # Play quality (10 Dec 2026, Nicola): once a week, memory (Android vitals) and DEX size against Google's limits of
+      # 15 Feb 2027, into play-quality.txt in the Drive reports folder. play-quality.mjs decides if it is due.
+      try {
+        $pq = (& node (Join-Path $tools 'play-quality.mjs') weekly 2>&1 | Out-String)
+        $pqLine = ($pq -split "`r?`n" | Where-Object { $_ -match '^PLAY (DONE|STOPPED): quality' } | Select-Object -Last 1)
+        if ($pqLine) {
+          Add-Content $history ((Stamp) + "  weekly Play quality check: " + $pqLine)
+          if ($pqLine -match 'QUALITY WARNING|PLAY STOPPED') { Notify 'Google Play quality check' $pqLine }
+        }
+      } catch { Add-Content $watcherErrors ((Stamp) + "  Play quality: " + $_) }
     }
     if (($tick % 20) -eq 1) { Health 'idle, waiting for requests' }
     if (($tick % 240) -eq 5 -and -not (Test-Path $req)) { DiskDaily }
@@ -354,6 +365,7 @@ while ($true) {
           if (Test-Path $playArgsFile) { $pa = ([string](Get-Content $playArgsFile -Raw)).Trim(); Remove-Item $playArgsFile -Force -ErrorAction SilentlyContinue }
           $pcmd = if ($mode -eq 'playstatus') { 'status' } else { $mode }
           $argList = "-NoProfile -ExecutionPolicy Bypass -Command `"node '$(Join-Path $tools 'play-release.mjs')' $pcmd $pa --by $($env:DRENERICS_BY); exit `$LASTEXITCODE`""
+          if ($mode -eq 'quality') { $argList = "-NoProfile -ExecutionPolicy Bypass -Command `"node '$(Join-Path $tools 'play-quality.mjs')' now; exit `$LASTEXITCODE`"" }   # Play quality (10 Dec 2026)
         }
         'status' { $argList = "-NoProfile -ExecutionPolicy Bypass -File `"$statusScript`"" }
         'restart' {

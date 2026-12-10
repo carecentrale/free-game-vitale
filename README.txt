@@ -14,6 +14,11 @@ The game folder holds only the game, its tests and its documents.
                                store words and pictures, Data safety. Key: PLAY_RELEASE_KEY, else
                                %USERPROFILE%\.drenerics\play-release.json (drenerics-release, never the purchases account).
                                Log: build-requests\play-releases.md. Test: node --test tests\play-release.test.mjs
+  play-quality.mjs             Google Play quality check (10 Dec 2026): once a week (the watcher), or remote-build.sh
+                               quality. Memory P90 from Android vitals (Play Developer Reporting API, release key) and the
+                               DEX size of the newest .aab, against Google's limits of 15 Feb 2027. Writes play-quality.txt
+                               and play-quality-log.csv in the Drive reports folder. Changes nothing on Google Play.
+                               Test: node --test tests\play-quality.test.mjs
   update-game.bat              gets the latest game from GitHub into the game folder
   github-sign-in.bat           one-time GitHub sign-in for pushes
   machine-status.ps1           report on this PC ("status" request)

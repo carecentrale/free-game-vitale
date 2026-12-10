@@ -9,6 +9,8 @@
 #   remote-build.sh complete [early]              production to 100% (refused before the 2-day wait unless "early")
 #   remote-build.sh listing | datasafety          store words and pictures | Data safety answers (only after an approved spec)
 #   remote-build.sh playstatus                    what is on each Play track (changes nothing)
+#   remote-build.sh quality                       Google Play quality check now: memory (Android vitals) and DEX size
+#                                                 against the limits of 15 Feb 2027 (changes nothing; weekly by itself)
 # Run it in any clone of the repository that can push to GitHub. It does not touch main or the files in the folder.
 # Guard (18 Nov 2026): full, quick and build are refused unless main on GitHub is exactly the commit checked out here.
 set -euo pipefail
@@ -18,8 +20,8 @@ if [ "$word" = "result" ]; then
   git show FETCH_HEAD:status.txt
   exit 0
 fi
-case "$word" in full|quick|build|test|check|status|production|pause|resume|complete|listing|datasafety|playstatus) ;;
-  *) echo "Use: full, quick, build, test, check, status, production, pause, resume, complete, listing, datasafety, playstatus or result" >&2; exit 2 ;; esac
+case "$word" in full|quick|build|test|check|status|production|pause|resume|complete|listing|datasafety|playstatus|quality) ;;
+  *) echo "Use: full, quick, build, test, check, status, production, pause, resume, complete, listing, datasafety, playstatus, quality or result" >&2; exit 2 ;; esac
 here=""
 case "$word" in full|quick|build)
   here=$(git rev-parse HEAD)
