@@ -1,1 +1,2 @@
-After you change worlds, errands, dungeon quests, trading posts, sellers and humstones all belong to the world you are in. An errand you took in another world waits until you go back there.
+Pets love long walks: every 5 km you travel together, your pet finds you a gem.
+See how far you have walked together on your pet's card in My looks. Walking, running, swimming and paddling count; airships, gliding and dungeons don't.

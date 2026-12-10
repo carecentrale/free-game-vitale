@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.242 (3D)</title>
+<title>Adventurers of Drenerics v0.6.243 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -5924,7 +5924,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -7162,11 +7162,11 @@ function gain(p, n) {
 // Every change of gems goes through gemChange with a reason, so "My gems" can show where gems came from and went, and the
 // balance always equals the sum of the ledger. The save keeps the last 500 entries; older ones are folded into one total.
 // A grant from the server carries a one-time key (grantOnce): the same key is never added twice.
-const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'family_gift', 'dungeon'];
+const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'family_gift', 'dungeon', 'pet'];
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', winter_lights: 'Winter Lights' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', pet: 'Pet', winter_lights: 'Winter Lights' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
@@ -7644,6 +7644,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.243', title: 'Pets love long walks', items: [
+    'Pets love long walks: every 5 km you travel together, your pet finds you a gem.',
+    "See how far you have walked together on your pet's card in My looks. Walking, running, swimming and paddling count; airships, gliding and dungeons don't.",
+  ] },
   { v: '0.6.242', title: 'Quests after changing worlds', items: [
     'After you change worlds, errands, dungeon quests, trading posts, sellers and humstones all belong to the world you are in. An errand you took in another world waits until you go back there.',
   ] },
@@ -13327,6 +13331,7 @@ function update(dt) {
   }
   heroLedgeCheck(wx, wz, inWater, blocked);   // catching the edge of a ledge in a jump, and the first-time tip (0.6.190, SPEC-101)
   }
+  try { petWalkTick(Math.hypot(px - skyPrev[0], pz - skyPrev[2]), dt); } catch (e) { logError(e, 'pet walks'); }   // SPEC-095
 
   if (!dunP) {   // below in the Underhum (0.6.163) the world's things wait
   skyGearStand();   // the gear steps of a sky challenge (SPEC-076)
@@ -17226,6 +17231,74 @@ function wlCardDraw() {
   wlCard.innerHTML = h;
 }
 // ---- end of Winter Lights ----
+// ---- Pet walks (0.6.243, SPEC-095) ----
+// The Tailor's pets are travel buddies: every 5 km (5,000 blocks of the hero's own moving across the land) with a pet out and
+// beside the hero, the pet stops, sniffs, digs and finds one gem (ledger part 'pet'). Walking, running, swimming and
+// paddling a raft count. Airships, gliding or an umbrella, the Underhum (pets wait at the humstone) and any move with the
+// pet not beside the hero add nothing. A frame's step is capped at the running speed, so falls, teleports and pushes add
+// nothing either. Each pet keeps its own count in the saved game; nothing is sent but the count-only record. No tricks
+// (Nick, 6 Dec 2026). Nothing shows while walking: the count is on the pet's card in My looks.
+const PET_WALK_M = 5000, PET_NEAR = 10, PET_DIG_S = 1.6;
+const PET_TEXT = {
+  found: '{pet} found a gem! You walked {far} together.', walked: 'Walked together: {now} of {goal}', all: 'All time: {far}',
+  gems: 'Gems found: {n}', how: 'Every {goal} you walk, swim or paddle together, your pet finds a gem.',
+};
+let petWalk = {};      // pet look id -> { m: metres toward the next gem, all: metres in all, g: gems found }
+let petDig = null;     // { id, t }: the pet is digging up a gem (the gem comes when t runs out)
+function petWalkLoad(a) {
+  petWalk = {}; petDig = null;
+  if (!a || typeof a !== 'object') return;
+  for (const [id, v] of Object.entries(a)) {
+    if (!/^pet_[a-z0-9_]{1,40}$/.test(id) || !v || typeof v !== 'object') continue;
+    const n = x => Number.isFinite(x) && x >= 0 ? x : 0;
+    petWalk[id] = { m: Math.min(n(v.m), PET_WALK_M), all: Math.min(n(v.all), 1e9), g: Math.min(Math.floor(n(v.g)), 1e6) };
+  }
+}
+const petWalkSave = () => petWalk;
+// The metres one frame's own move may add (d: the hero's move across the land this frame), or 0 when it does not count.
+// ctx: { pet: a pet is out, near: it is beside the hero, below, floating, aboard, run: the running speed now }
+function petStep(d, dt, ctx) {
+  if (!(d > 0) || !(dt > 0) || !ctx.pet || !ctx.near || ctx.below || ctx.floating || ctx.aboard) return 0;
+  return Math.min(d, ctx.run * dt * 1.05);
+}
+// Add metres to a pet's count: true when a gem is due (the count then starts again from 0, keeping what went past 5 km)
+function petWalkAdd(id, m) {
+  if (!id || !(m > 0)) return false;
+  const w = petWalk[id] || (petWalk[id] = { m: 0, all: 0, g: 0 });
+  w.m += m; w.all += m;
+  if (w.m < PET_WALK_M) return false;
+  w.m = Math.min(w.m - PET_WALK_M, PET_WALK_M - 1); w.g++;
+  return true;
+}
+const petOut = () => myLook && myLook.wear && looksOwned.has(myLook.wear.pet) ? myLook.wear.pet : '';
+const petName = id => 'Your ' + String((TAILOR_ITEMS[id] || { name: 'pet' }).name).toLowerCase();
+// Each frame, from update(): d is how far the hero moved across the land this frame by their own walking
+function petWalkTick(d, dt) {
+  if (petDig) {
+    petDig.t -= dt;
+    if (petDig.t > 0) return;
+    const id = petDig.id, p = pets.get('me'); petDig = null;
+    if (p) fxSparkle(p.x, p.y + 0.3, p.z);
+    gemChange(1, 'pet');
+    sfx('gem');
+    say(fillText(PET_TEXT.found, { pet: petName(id), far: unitsFar(PET_WALK_M) }), 4000);
+    logEvent('pet_gem_found', (TAILOR_ITEMS[id] && TAILOR_ITEMS[id].x) || id);
+    saveGame();
+    return;
+  }
+  const id = petOut(), p = pets.get('me');
+  const m = petStep(d, dt, { pet: !!id, near: !!p && Math.hypot(p.x - px, p.z - pz) < PET_NEAR, below: !!dunP, floating: !!skyFloat,
+    aboard: !!(skyRide && skyRide.j !== undefined), run: SPEED * (puOn('run') ? PU_RUN : 1) });
+  if (m && petWalkAdd(id, m)) petDig = { id, t: PET_DIG_S };
+}
+// The pet's card lines in My looks: "Walked together: 3.2 km of 5 km", the total and the gems found
+function petCardHtml(id) {
+  const w = petWalk[id] || { m: 0, all: 0, g: 0 }, share = Math.max(0, Math.min(1, w.m / PET_WALK_M));
+  const ring = `<span class="petRing" style="display:inline-block;width:34px;height:34px;border-radius:50%;flex:none;background:conic-gradient(#3aa83a ${Math.round(share * 360)}deg,#e6d2b0 0);position:relative"><span style="position:absolute;inset:5px;border-radius:50%;background:#f6e3c6;display:flex;align-items:center;justify-content:center;font-size:14px">&#128062;</span></span>`;
+  return `<div class="petCard" data-pet="${id}" style="display:flex;align-items:center;gap:8px;margin:2px 0 6px;font-size:14px">${ring}<span>${esc(fillText(PET_TEXT.walked, { now: w.m < 1 ? '0' : unitsFar(w.m), goal: unitsFar(PET_WALK_M) }))}<br>` +
+    `${esc(fillText(PET_TEXT.all, { far: w.all < 1 ? '0' : unitsFar(w.all) }))} · ${esc(fillText(PET_TEXT.gems, { n: w.g }))}</span></div>`;
+}
+// ---- end of pet walks ----
 // ---- Catapult ranges in the world (0.6.195, SPEC-103) ----
 // Drawing, the residents, the throws, the practice hut, burnt trees, splashes, the aiming panel, the daily Catapult practice,
 // Fire Boots and the badges. A range is made when its castle comes near (like the courtyard life) and dropped when it is far.
@@ -18189,6 +18262,7 @@ if (saved) {
   lateLoad = saved;          // looks and the tree book are read at Startup, once their lists exist (0.6.135: a game with a bought look stopped here)
   badgeLoad(saved.badges);   // 0.6.133 (SPEC-070)
   wlLoad(saved.wl);   // Winter Lights (0.6.189, SPEC-094)
+  petWalkLoad(saved.pwk);   // Pet walks (0.6.243, SPEC-095)
   catLoad(saved.cat);   // Catapult ranges (0.6.195, SPEC-103)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
@@ -18276,7 +18350,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.242';
+const VERSION = '0.6.243';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20765,6 +20839,7 @@ function myLooksHtml() {
   for (const k of TAILOR_KINDS) {
     const mine = Object.keys(TAILOR_ITEMS).filter(id => looksOwned.has(id) && TAILOR_ITEMS[id].kind === k), on = (L.wear && L.wear[k]) || '';
     h += `<div style="font-size:14px;opacity:.85">${TAILOR_KIND_NAMES[k]}</div>` + btn('None', !on, k + ':') + mine.map(id => btn(esc(TAILOR_ITEMS[id].name), on === id, k + ':' + id)).join('');
+    if (k === 'pet' && mine.length) h += mine.map(id => `<div style="font-size:13px;font-weight:700;margin-top:4px">${esc(TAILOR_ITEMS[id].name)}</div>` + petCardHtml(id)).join('') + `<div style="font-size:13px;opacity:.85">${esc(fillText(PET_TEXT.how, { goal: unitsFar(PET_WALK_M) }))}</div>`;   // SPEC-095
   }
   if (!looksOwned.size) h += '<div style="font-size:14px;opacity:.85">Buy capes, hats, pets and sparkle trails from the Tailor at any castle.</div>';
   // Earned (SPEC-066): one tap puts a look on, a tap on it again (or on None) takes it off; not earned yet: grey, with how
@@ -21045,6 +21120,14 @@ function updatePets(dt) {
   for (const [k, w] of want) {
     let p = pets.get(k);
     if (!p) { const group = petModel(w.id); scene.add(group); p = { id: w.id, group, x: w.x - 1.5, y: w.y, z: w.z, ph: 0, flying: w.id === 'pet_dragon' }; pets.set(k, p); }
+    if (k === 'me' && petDig) {   // sniffing and digging up a gem (SPEC-095): it stops, wags and digs
+      p.ph += dt * 14; p.y += (w.y - p.y) * Math.min(1, dt * 6);
+      p.group.position.set(p.x, p.y + (p.flying ? 0.3 : 0) + Math.abs(Math.sin(p.ph)) * 0.06, p.z);
+      p.group.rotation.x = 0.35 + Math.sin(p.ph) * 0.08; p.group.rotation.z = Math.sin(p.ph * 1.5) * 0.12;
+      if (Math.random() < dt * 8) fxAdd({ kind: 'dust', x: p.x + rnd(-0.15, 0.15), y: p.y + 0.05, z: p.z + rnd(-0.15, 0.15), vx: rnd(-0.6, 0.6), vy: 0.8, vz: rnd(-0.6, 0.6), g: 3, life: 0.4, size: 0.08, col: 0x8a6a3a, spin: 0 });
+      continue;
+    }
+    p.group.rotation.x = 0; p.group.rotation.z = 0;
     const tx = w.x - Math.sin(w.yaw) * 2.2, tz = w.z - Math.cos(w.yaw) * 2.2, d = Math.hypot(tx - p.x, tz - p.z);
     if (d > 30) { p.x = tx; p.z = tz; }   // left far behind: it catches up at once
     const moving = d > 0.4, step = Math.min(d, (2 + d * 1.5) * dt);
@@ -28160,6 +28243,7 @@ window.gameTest = {
     block: (x, y, z) => get(x, y, z), put: (x, y, z, t) => { setBlock(x, y, z, t); }, seedBlock: (x, y, z) => catSeedBlock(x, y, z), guard: (x, z) => catDigGuard(x, z), myRing: () => { const M = [...catNear.values()][0]; if (!M) return null; catMyRing(); const r = catRingWorld(M); return { x: r.x, y: r.y, z: r.z }; }, why: (x, z) => ({ castle: castleCovers(x, z, 2), road: roadAt(x, z), hum: [...humObjs.values()].length, post: [...postObjs.values()].map(o => Math.round(Math.hypot(o.x - x, o.z - z))), sky: skyHarbourClear(x, z), all: catDigGuard(x, z) }),
     colTop: (x, z) => { let y = H - 1; while (y > 0 && !solid(get(x, y, z))) y--; return y; }, castle: () => { const L = [...catNear.values()][0]; return L ? castleMid(L.R.c) : null; },
   },
+  petWalk: { state: () => JSON.parse(JSON.stringify(petWalk)), load: a => petWalkLoad(a), add: (id, m) => petWalkAdd(id, m), tick: (d, dt) => petWalkTick(d, dt), digging: () => !!petDig, out: () => petOut(), card: id => petCardHtml(id), step: petStep, goal: PET_WALK_M, ev: () => evSeen.filter(e => /^pet_/.test(e)), msg: () => msgText, ledger: () => gemLog.slice(-5).map(gemWords), bag: () => myLooksHtml() },   // SPEC-095
   winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),
     dayOf: d => wlDayOf(d), spot: (year, n, ax, az) => wlSpot(wlWorld(), year, n, ax, az), lamp: () => wlLamp && { ...wlLamp }, drawn: () => wlObj && { x: wlObj.x, y: wlObj.y, z: wlObj.z },
     tick: dt => wlTick(dt === undefined ? 1.01 : dt), light: () => wlLight(), toLamp: () => { if (wlObj) { px = wlObj.x + 1.5; pz = wlObj.z; py = wlObj.y + 0.01; } return !!wlObj; },

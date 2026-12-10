@@ -7709,3 +7709,33 @@ test('0.6.242: after another world opens, nothing drawn or aimed at belongs to t
     assert.ok(Number.isFinite(r.freshWs), 'an errand from before is noted as of this world');
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [catapultGame()] }));
+// SPEC-095 Pet walks: with a pet out and beside the hero, 5,000 blocks of the hero's own walking give one gem ("Pet" in My gems),
+// the pet digs it up, the note names the pet, the count starts again and the pet's card in My looks shows the distance
+test('SPEC-095 Pet walks: 5 km walked together give one gem, "Pet" in the ledger, and the pet card shows the count', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, P = G.petWalk;
+      G.looks.load({ owned: ['pet_plain_0'], me: { skin: 0, hairC: 0, hairS: 'curly', wear: { pet: 'pet_plain_0' } } });
+      for (let i = 0; i < 20; i++) G.looks.updatePets(1 / 60);   // the pet comes out beside the hero
+      const out = { out: P.out() };
+      for (let i = 0; i < 62490; i++) P.tick(0.08, 1 / 60);   // 4,999.2 m of the hero's own walking
+      out.before = P.state().pet_plain_0.m; out.digBefore = P.digging();
+      for (let i = 0; i < 20; i++) P.tick(0.08, 1 / 60);
+      out.dig = P.digging();
+      for (let i = 0; i < 4; i++) G.looks.updatePets(1 / 60);   // the pet digs where it stands
+      P.tick(0, 2);   // the dig is over
+      out.after = P.state().pet_plain_0; out.ledger = P.ledger(); out.ev = P.ev(); out.msg = P.msg(); out.card = P.card('pet_plain_0'); out.bag = P.bag();
+      return out;
+    });
+    assert.equal(r.out, 'pet_plain_0', 'the pet is out');
+    assert.ok(r.before > 4990 && r.before < 5000, 'almost 5 km: ' + r.before);
+    assert.equal(r.digBefore, false); assert.equal(r.dig, true, 'at 5 km the pet stops and digs');
+    assert.equal(r.after.g, 1, 'one gem'); assert.ok(r.after.m < 5, 'the ring starts again: ' + r.after.m);
+    assert.ok(r.ledger.includes('+1 Pet'), 'the ledger says Pet: ' + r.ledger.join(' | '));
+    assert.deepEqual(r.ev, ['pet_gem_found fox']);
+    assert.match(r.msg, /^Your plain fox cub found a gem! You walked (5 km|3\.1 miles) together\.$/);
+    assert.match(r.card, /Walked together: .* of (5 km|3\.1 miles)/); assert.match(r.card, /Gems found: 1/);
+    assert.match(r.bag, /class="petCard"/, 'the pet card is in My looks');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));

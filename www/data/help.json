@@ -456,6 +456,18 @@
       ]
     },
     {
+      "id": "pet-walks",
+      "section": "grownups",
+      "title": "How do pets find gems?",
+      "path": "/help/pet-walks/",
+      "changed": "10 December 2026",
+      "text": [
+        "Pets from the Tailor love long walks. Every 5 km your child travels with their pet out (walking, running, swimming or paddling a raft), the pet stops, sniffs and digs up one gem.",
+        "Airship trips, gliding and dungeons don't count, and the pet has to be beside your child. Each pet keeps its own count, shown on its card in My looks in the bag, and the count is kept with the saved game.",
+        "The gem is an ordinary gem in My gems (\"Pet\"). It can't be bought. What is recorded? Only that a pet found a gem and the pet's kind, like other gameplay records."
+      ]
+    },
+    {
       "id": "catapults",
       "section": "grownups",
       "title": "Catapult ranges: what are they?",
