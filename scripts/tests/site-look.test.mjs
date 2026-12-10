@@ -257,7 +257,7 @@ test('Share the game is only inside the parent area, with fixed text and the pla
   const outside = game.replace(area, '');
   assert.ok(!/Share the game|shareBtn/.test(outside.replace(/\{ v: '0\.6\.88'[\s\S]*?\] \},/, '').replace(/\/\/[^\n]*/g, '')), 'share button outside the parent area');
   assert.ok(game.includes("const SHARE_URL = 'https://dreneric.com/';"));
-  assert.ok(game.includes("const SHARE_TEXT = 'Adventurers of Drenerics: a block-building adventure for kids, teens and their families. Play free in your browser:';"));
+  assert.ok(game.includes("const SHARE_TEXT = txt('Adventurers of Drenerics: a block-building adventure for kids, teens and their families. Play free in your browser:');"));
   assert.ok(!/referr|utm_|\?ref=/i.test(area), 'referral tracking');
   assert.ok(!/<script src=/.test(game.replace(/<script src="https:\/\/cdn\.jsdelivr[^>]+>/g, '')), 'a new script library');
 });

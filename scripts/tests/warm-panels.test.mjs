@@ -21,7 +21,7 @@ test('gems take no room in the bag; everything else still does', () => {
   const terms = between('function tradeTerms(o) {', '// \'\' if the trade can be made now');
   assert.match(terms, /room: bagN\(o\.get\[0\], o\.get\[1\]\) - bagN\(id, n \* sellFactor\(id\)\)/, 'selling: the gems you get take no room');
   assert.match(terms, /bagN\(id, n\)/, 'buying: the gems you pay are not room set free either');
-  assert.match(game, /if \(d\.id !== 'gem' && invTotal\(\) >= invCap\(\)\) \{ say\('Bag is full/, 'a gem on the ground is picked up even with a full bag');
+  assert.match(game, /if \(d\.id !== 'gem' && invTotal\(\) >= invCap\(\)\) \{ say\(txt\('Bag is full/, 'a gem on the ground is picked up even with a full bag');
   assert.match(game, /const bagFits = l => invTotal\(\) \+ \(l\.item\.startsWith\('gear_'\) \? 1 : bagN\(l\.item, l\.n\)\) <= invCap\(\);/);
 });
 
@@ -71,7 +71,7 @@ test('the trader lesson shows the answer tapped and says why before going on', (
   assert.match(click, /if \(d\.lnext\) \{ P\.lpick = null; P\.li\+\+;/, 'Next question moves on');
   const render = between('function renderPost(note = \'\') {', 'async function postClick(e) {');
   assert.match(render, /k\.ok \? ' lok' : ' lno'/);
-  assert.match(render, /'Start trading' : 'Next question'/);
+  assert.match(render, /txt\('Start trading'\) : txt\('Next question'\)/);
 });
 
 test('every panel is warm: one style block covers each panel the game has', () => {

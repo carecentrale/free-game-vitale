@@ -173,6 +173,6 @@ test('SPEC-101: records and presence: climb (game words) and mv are listed; the 
 });
 
 test('SPEC-101: the first-time tip says Tap JUMP twice (Space on a computer), once per hero, kept with the hero\'s saved game', () => {
-  assert.match(game, /isTouch \? 'Two blocks high\? Tap JUMP twice to climb up!' : 'Two blocks high\? Press Space twice to climb up!'/);
+  assert.match(game, /isTouch \? txt\('Two blocks high\? Tap JUMP twice to climb up!'\) : txt\('Two blocks high\? Press Space twice to climb up!'\)/);
   assert.match(game, /profile\.djTip = 1;/);
 });

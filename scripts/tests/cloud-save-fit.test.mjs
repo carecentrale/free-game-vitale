@@ -72,7 +72,7 @@ test('no browser pop-ups: alert(), confirm() and prompt() are not used in the ga
   // the game's box is a warm panel with an X and a tap outside to close (LESSONS: every menu closes the same way)
   assert.match(game, /#askBox \.abox\{[^}]*background:var\(--wp\)[^}]*border:5px solid var\(--wb\)/);
   assert.match(game, /class="askX"/); assert.match(game, /if \(e\.target === bg\) return end\(false\)/);
-  assert.match(game, /askBox\('Replace the game on this device with the cloud save\?', 'Replace'\)/);
+  assert.match(game, /askBox\(txt\('Replace the game on this device with the cloud save\?'\), txt\('Replace'\)\)/);
   assert.equal(portalPage('build'), admin, 'build/admin.html is the same page');
 });
 

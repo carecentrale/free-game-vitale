@@ -1,2 +1,2 @@
-More music! Eight classical pieces and six playful tunes now take turns while you play. Grown-ups can choose which kinds play.
-New pieces download while you play and stay on your device, so they play again without a connection. Their names are in the credits in Settings.
+The last words in the game that were still written in a way that could not be translated are ready for French and Spanish (they stay in English until those languages are turned on).
+Fixed: a Gem Jar goal saved without its place now says where the thing is sold again.

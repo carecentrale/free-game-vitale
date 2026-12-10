@@ -57,7 +57,7 @@ test('the guide explains the parental controls: how to open the parent area and 
 test('every button the guide names in the parent area is in the game', () => {
   for (const label of ['Open parent portal', 'Sign in with Google', 'Save now',   // Facebook hidden since 0.6.90 (SPEC-039)
  'Load saved game from the cloud', 'Delete cloud save', 'Sign out']) {
-    assert.ok(game.includes('>' + label + '<'), 'the game has no button: ' + label);
+    assert.ok(['>' + label + '<', ">${txtG('" + label + "')}<", ">${txt('" + label + "')}<"].some(s => game.includes(s)), 'the game has no button: ' + label);
   }
 });
 

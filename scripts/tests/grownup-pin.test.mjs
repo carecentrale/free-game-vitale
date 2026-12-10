@@ -32,7 +32,7 @@ test('the block is in the game, between its marks, and the five-tap corner is go
 });
 
 test('done when 1: Settings shows the For grown-ups row, with the spec\'s words, and it opens the parent area through the check', () => {
-  assert.match(game, /<b>&#128272; For grown-ups<\/b><div[^>]*>Parent area and parent portal\. Needs the grown-up PIN\.<\/div>/);
+  assert.match(game, /<b>&#128272; For grown-ups<\/b>'\)\}<div[^>]*>\$\{txt\('Parent area and parent portal\. Needs the grown-up PIN\.'\)\}<\/div>/);
   assert.match(game, /else if \(e\.target\.closest\('#settingsGrown'\)\) \{ toggleSettings\(false\); openParentGated\(\); \}/);
   assert.match(block, /async function openParentGated\(\) \{ if \(await grownupCheck\('parent'\)\) parentHooks\.open\(\); \}/);
   // every way into the parent area goes through the check, except the return after a Google sign-in (0.6.127)

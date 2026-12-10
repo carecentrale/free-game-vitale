@@ -35,6 +35,6 @@ test('the leaf hat keeps its own colours and carries its leaf to friends', () =>
 
 test('the bag opens on Things; both tabs are big enough to tap', () => {
   assert.match(game, /if \(bagOpen && !was\) bagTab = 'things';/);
-  assert.match(game, /\[\['things', 'Things'\], \['looks', 'My looks'\]\]/);
+  assert.match(game, /\[\['things', txt\('Things'\)\], \['looks', txt\('My looks'\)\]\]/);
   assert.match(game, /data-bagtab="\$\{id\}" style="[^"]*min-height:56px/);
 });

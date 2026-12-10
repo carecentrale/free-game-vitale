@@ -56,7 +56,7 @@ test('the hero maker: no "You are" row, a Face row with 4 faces, and no boy, gir
   assert.doesNotMatch(html, /data-who|data-look|data-avatar|aria-label="[^"]*(boy|girl|neither)/i);
   assert.match(html, /aria-label="Face 1"/); assert.match(html, /aria-label="Face 4"/);
   // the same hero maker in the start wizard and in Settings > Me
-  assert.match(game, /html = '<h2>Make your hero<\/h2>' \+ heroMakerHtml\(wiz, wiz\.own\);\n    ok = h3in\(HERO_FACES, wiz\.h3\.f\);/);
+  assert.match(game, /html = txt\('<h2>Make your hero<\/h2>'\) \+ heroMakerHtml\(wiz, wiz\.own\);\n    ok = h3in\(HERO_FACES, wiz\.h3\.f\);/);
   assert.match(game, /const body = P\.mode === 'hero' \? heroMakerHtml\(P\.h, P\.own\)/);
   assert.ok(!/HERO_WHO|'You are'|Pick a look|Pick your avatar/.test(game.replace(/const GAME_HISTORY = \[[\s\S]*?\n\];/, '')), 'the old rows are gone from the game');
   // the words do not appear in what the game tells players either (What has changed, the story, the hero lines)
@@ -115,7 +115,7 @@ test('heroes that exist already stay exactly as they are, including ones made wi
 
 test('the Neutral avatars row: parent area and signed-in parent portal, with the spec\'s words', () => {
   const area = between('// ---- Names (0.6.125): this game', "document.getElementById('heroCtl').addEventListener");
-  assert.match(area, /Your child\\'s hero/); assert.match(area, /<b>Neutral avatars<\/b><br>Also show avatars with a neutral body when your child makes or changes their hero\./);
+  assert.match(area, /Your child(\\'|')s hero/); assert.match(area, /<b>Neutral avatars<\/b><br>Also show avatars with a neutral body when your child makes or changes their hero\./);
   assert.match(area, /Turning it off later never changes a hero your child already has\./);
   assert.match(area, /\(signed \? `<div[^`]*<b>Neutral avatars<\/b>[\s\S]*?<button id="neutralSw"/, 'the switch is only drawn for a signed-in grown-up');
   assert.match(game, /else if \(b\.id === 'neutralSw'\) \{[^\n]*\n      if \(!cloudSignedIn\(\) \|\| !cloudUserId\(\)\) return;/);

@@ -220,7 +220,7 @@ test('the owner card, the record, the privacy line and Android\'s language list'
 
 // Step 2 (0.6.264): words still written in code may only go down. Lower INLINE_MAX in the release that moves words into
 // tables; it is 0 when every line a player reads comes from a table (SPEC-117 done-when 4).
-const INLINE_MAX = 184;
+const INLINE_MAX = 0;
 test('words written in code never grow (tables of data are registered with their line fields)', () => {
   const left = inlineLines(game);
   assert.ok(left.length <= INLINE_MAX, left.length + ' lines written in code, more than ' + INLINE_MAX + ': put new words in a table. Newest: ' + left.slice(-3).map(x => x.line + ' ' + x.text.slice(0, 50)).join(' | '));
@@ -265,4 +265,12 @@ test('txt(): a line written in code reads the same in English, takes its transla
   // HTML in a line keeps its attributes: the job's check refuses a changed class or data- field
   assert.equal(L.codeCheck('<button class="tbuy" data-vyes="1">Yes</button>', '<button class="tbuy" data-vyes="1">Oui</button>'), '');
   assert.equal(L.codeCheck('<button class="tbuy" data-vyes="1">Yes</button>', '<button class="tachat" data-vyes="1">Oui</button>'), 'HTML tags differ');
+});
+
+test('step 2d (0.6.268): the last lines written in code are in tables or txt; castle chat questions are translated on screen but still sent by number', () => {
+  const g = fs.readFileSync(new URL('../../build/prototype-3d-v7.html', import.meta.url), 'utf8');
+  for (const t of ['CHAT_QUESTIONS', 'SKILLS', 'PZ_SUBJECT', 'VENDOR_NAMES', 'REPORT_CATS', 'TOY_BADGE_TEXT', 'JAR_TEXT', 'MISSION_WORDS', 'TOGETHER_TEXT', 'REPORT_WORDS', 'CODE_LINES'])
+    assert.match(g, new RegExp("langTable\\('\\w+', " + t + '\\);'), t);
+  assert.match(g, /question: q, hero:/, 'the server gets the question number, never its words');
+  assert.ok(!/JAR_WHERE|MP_STOP_MSG|REPORT_THANKS|TOGETHER_OFF\b/.test(g), 'an old constant is still used');
 });

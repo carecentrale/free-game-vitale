@@ -105,7 +105,7 @@ test('0.6.87: a note says who is here on arrival, who joins and who leaves', () 
 });
 
 test('0.6.237: the top left line shows the game version (always), not the player count', () => {
-  assert.match(game, /Bag \$\{invTotal\(\)\}\/\$\{invCap\(\)\} &nbsp; <span class="hudVer">v\$\{VERSION\}<\/span>`;/);
+  assert.match(game, /Bag \{1\}\/\{2\} &nbsp; <span class="hudVer">v\{3\}<\/span>', \[inv\.gem, invTotal\(\), invCap\(\), VERSION\]\);/);
   assert.doesNotMatch(game, / &nbsp; Players \$\{playersInWorld\(\)\}/, 'the player count is in the Worlds tab now');
   assert.match(game, /#hud \.hudVer\{/);
   assert.match(game, /const playersInWorld = \(\) => worldId \? 1 \+ others\.size : 1;/);
@@ -146,7 +146,7 @@ test('SPEC-039: terms speak to parents, guide and privacy say parent portal, the
   assert.match(guide, /<td>Parent portal<\/td>/); assert.match(guide, /Tap <em>Open parent portal<\/em>/);
   assert.match(guide, /<td>Playing together<\/td>/); assert.match(guide, /read the Playing together card/);
   assert.doesNotMatch(guide + privacy, /parent stats page|Open parent stats|Sign in with Facebook/);
-  assert.match(game, />Open parent portal<\/a>/);
+  assert.match(game, />\$\{txtG\('Open parent portal'\)\}<\/a>/);
   assert.match(game, /\$c\('cloudFacebook'\)\.style\.display = 'none'/);
   for (const k of ['together_switch', 'safety_reminder']) { assert.match(events, new RegExp('`' + k + '`')); assert.match(game, new RegExp("logEvent\\('" + k + "'")); }
   // the loading screen lines and the card's lines are the spec's five lines

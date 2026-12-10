@@ -66,7 +66,7 @@ test('A3: reaching the price cheers once and writes one log line; spending below
 });
 
 test('A4: buying the thing empties the jar, Empty the jar works, and the goal is kept in the save', () => {
-  assert.ok(game.includes("if (jarGoal && !o.parts && jarGoal.key === priceKey(o)) { jarGoal = null; addNote('Goal reached!'); saveGame(); renderJar(); }"));
+  assert.ok(game.includes("if (jarGoal && !o.parts && jarGoal.key === priceKey(o)) { jarGoal = null; addNote(txt('Goal reached!')); saveGame(); renderJar(); }"));
   assert.ok(game.includes('gems: gemSave(), jar: jarGoal,'));
   assert.ok(game.includes('jarLoad(saved.jar);'));
   const j = jar(3);

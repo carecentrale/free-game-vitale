@@ -571,7 +571,7 @@ test('SPEC-016 D: the limits for hints and swaps, the lower reward after a hint,
   assert.match(body('quizSwap'), /quizCount\(sub, 'swaps'\)/);
   assert.match(body('quizHint'), /quizCount\(quizSubject\(f\.q\.kind\), 'hints'\)/);
   // the three small buttons, and the privacy page names the two new counts
-  assert.match(game, /class="qhintb">Hint<\/button><button class="qswap">Another question<\/button><button class="qnot"[^>]*>Not now<\/button>/);
+  assert.match(game, /class="qhintb">\$\{txt\('Hint'\)\}<\/button><button class="qswap">\$\{txt\('Another question'\)\}<\/button><button class="qnot"[^>]*>\$\{txt\('Not now'\)\}<\/button>/);
   assert.match(game, /#quizPanel \.qrow button\{[^}]*min-height:48px/, 'every button is at least 48 px tall');
   const privacy = fs.readFileSync(path.join(root, 'www', 'privacy.html'), 'utf8');
   assert.match(privacy, /how many times the Hint button was used and how many questions were swapped/);

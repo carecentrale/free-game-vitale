@@ -26,9 +26,9 @@ test('F: a request connects a game only after Yes behind the grown-up PIN on tha
   // no timer in the block: nothing moves or asks by itself
   assert.ok(!/setTimeout|setInterval/.test(gblock));
   // the words of the spec, and nothing typed on the child's device
-  assert.match(gblock, /title: 'Connect this game to a grown-up\?'/);
-  assert.match(gblock, /only: 'Only say Yes if you made this request\.'/);
-  assert.match(gblock, /yes: 'Yes, connect', no: 'No'/);
+  assert.match(gblock, /title\(\) \{ return txtG\('Connect this game to a grown-up\?'\)/);
+  assert.match(gblock, /only\(\) \{ return txtG\('Only say Yes if you made this request\.'\)/);
+  assert.match(gblock, /yes\(\) \{ return txtG\('Yes, connect'\); \}, get no\(\) \{ return txtG\('No'\); \}/);
   assert.ok(!/<input|<textarea/.test(gblock));
   assert.match(gblock, /\$\{esc\(r\.who\)\}|esc\(who\)/, 'the grown-up\'s name is escaped');
   // the server: the game's own code and secret; Yes sets the grown-up only for a game with none (SPEC-071 later)

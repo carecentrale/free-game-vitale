@@ -64,7 +64,7 @@ test('B4: buying takes exactly the price after Yes, adds the thing, writes one l
   const buy = game.slice(game.indexOf('function vendorBuy(v, g) {'), game.indexOf('function renderVendor('));
   assert.match(buy, /if \(!gemChange\(-g\.price, v\.job \+ ':' \+ g\.id\)\) return/);
   assert.match(buy, /addItem\(g\.id, 1\);/);
-  assert.equal((buy.match(/addNote\('You bought/g) || []).length, 1);
+  assert.equal((buy.match(/addNote\(txt\('You bought/g) || []).length, 1);
   assert.match(game, /data-vbuy="\$\{g\.id\}"/);
   assert.match(game, /else if \(y\) \{ const g = goods\.find\(x => x\.id === tradePanel\.ask\); tradePanel\.ask = null; renderVendor\(g \? vendorBuy\(v, g\) : ''\); \}/, 'only Yes buys');
   assert.match(game, /class="tsave" data-vsave="\$\{g\.id\}"/);
@@ -150,7 +150,7 @@ test('F6: with Power-ups Off nothing can be used or bought, one in use ends, and
   assert.equal(api.puSave().on, false, 'kept with the save');
   api.puSet(true);
   assert.equal(api.usePowerup('spring_berries'), true);
-  assert.match(game, /if \(v\.job === 'alchemist' && !powerupsOn\) return 'A grown-up turned power-ups off\.';/, 'the Alchemist sells nothing');
+  assert.match(game, /if \(v\.job === 'alchemist' && !powerupsOn\) return txt\('A grown-up turned power-ups off\.'\);/, 'the Alchemist sells nothing');
   assert.ok(game.includes('<div id="puCtl"'), 'the switch is in the parent area');
 });
 

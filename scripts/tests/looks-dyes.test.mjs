@@ -44,7 +44,7 @@ test('D3: a bought colour goes on shirt, trousers, shoes and belt, for free, and
 });
 
 test('D4: Try it shows the colour first; Rainbow changes slowly (no flashing), Glow glows more in the dark', () => {
-  assert.match(block, /Try it: \$\{esc\(g\.name\)\} on your shirt\. Buy for \$\{g\.price\} gems\?/);
+  assert.match(block, /Try it: \{0\} on your shirt\. Buy for \{1\} gems\?', \[esc\(g\.name\), g\.price\]/);
   assert.match(block, /hue = \(t \/ 40\) % 1/, 'a full turn of colours takes 40 seconds');
   assert.match(block, /emissiveIntensity = 0\.35 \+ 0\.55 \* caveDim/);
 });

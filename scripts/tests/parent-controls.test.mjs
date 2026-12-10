@@ -34,7 +34,7 @@ test('3: a purchase over the day or month limit, or with Ask me for every purcha
 test('3 and 6: at most 5 requests; a yes buys at that moment\'s price; a no is a friendly line; no answer in 3 days cancels', () => {
   assert.match(block, /'A grown-up has lots to look at\. Try later\.'/);
   assert.match(block, /if \(job === 'dyer' && DYES\[id\]\) return dyerBuy\(null, \{ id, price: dyeUsual\(id\)/);
-  assert.match(block, /addNote\('A grown-up said not this time\.'\)/);
+  assert.match(block, /addNote\(txt\('A grown-up said not this time\.'\)\)/);
   const sql = fs.readFileSync(path.join(root, 'docs/migrations/0026_parent_controls.sql'), 'utf8');
   assert.match(sql, />= 5 then\s+raise exception 'too_many_requests'/);
   assert.match(sql, /status = 'waiting' and created_at < now\(\) - interval '3 days'/);

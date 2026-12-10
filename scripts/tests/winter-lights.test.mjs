@@ -74,7 +74,7 @@ test('done when 4: ten lanterns earn the Winter Lights badge (paid like every ba
   assert.match(game, /\{ id: 'winter', levels: \(\) => \[WL_GOAL\], count: \(\) => wlBadgeCount\(\), open: \(\) => true,/);
   assert.match(game, /winter: \{ name: 'Winter Lights', what: 'lanterns lit in one festival', names: \['Winter Lights'\] \}/);
   assert.match(block, /awardLook\(wlScarfId\(f\.year\), 'winter'\);/);
-  assert.match(game, /TAILOR_ITEMS\[wlScarfId\(y\)\] = \{ kind: 'cape', step: 0, c: wlScarfCols\(y\)\[0\], band: wlScarfCols\(y\)\[1\], x: 'scarf', name: 'Winter scarf ' \+ y, earned: true \};/);
+  assert.match(game, /TAILOR_ITEMS\[wlScarfId\(y\)\] = \{ kind: 'cape', step: 0, c: wlScarfCols\(y\)\[0\], band: wlScarfCols\(y\)\[1\], x: 'scarf', get name\(\) \{ return txt\('Winter scarf \{0\}', \[y\]\); \}, earned: true \};/);
   assert.match(game, /for \(const \[id, , how\] of earnedLookRows\(\)\) \{/, 'My looks lists the scarves');
   assert.match(game, /if \(cape && cape\.x === 'scarf'\) \{/, 'the scarf is drawn in code');
   const { wlScarfCols, WL_SCARVES } = rules;

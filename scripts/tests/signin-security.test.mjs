@@ -142,7 +142,7 @@ test('0.6.181: the second step says the grown-up is already signed in; the game 
   assert.match(block, /if \(st\.done\) return true;/);
   const game = read('build/prototype-3d-v7.html');
   assert.match(game, /document\.getElementById\('parentLink'\)\.href = '\/admin\.html';/, 'same site as the game, so the sign-in is shared');
-  assert.match(game, /<div id="parentLinkNote"[^>]*>Opens the parent portal on the website, signed in with the same account\. The first time on each device, it asks for a second step/);
+  assert.match(game, /<div id="parentLinkNote"[^>]*>\$\{txtG\('Opens the parent portal on the website, signed in with the same account\. The first time on each device, it asks for a second step/);
 });
 
 // 0.6.183 (Nick's report of 6 Dec 2026: the safety email said "A control was changed to On" and "Questions: drenerics@gmail.com", the old address)

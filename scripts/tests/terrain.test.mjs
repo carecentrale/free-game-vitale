@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { txt, txtG } from './lang-stub.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const game = fs.readFileSync(path.join(root, 'build', 'prototype-3d-v7.html'), 'utf8');
@@ -20,7 +21,7 @@ const prefix = '';
 const api = `
 ;({ WORLD, CENTER, H, T, chunks, edited, initWorld, get, setBlock, groundY, encodeWorld, applyWorld, applyOld, loadShared, getSeed: () => seed, isDirty: () => dirty, clearDirty: () => { dirty = false; } })`;
 const ctx = vm.createContext({
-  Math, Uint8Array, Map, Set, JSON, Number, String,
+  txt, Math, Uint8Array, Map, Set, JSON, Number, String,
   atob: s => Buffer.from(s, 'base64').toString('binary'),
   bytesToB64: u8 => Buffer.from(u8).toString('base64'),
 });
@@ -148,7 +149,7 @@ test('water fills the low ground, and sand lines the water\'s edge', () => {
 // ---- Scenery (trees, bushes, flowers...) on grass. The rule is pure, so it is tested here.
 const DECOR_CLEAR_TEST = 6;
 const ctx2 = vm.createContext({
-  Math, Uint8Array, Map, Set, JSON, Number, String,
+  txt, Math, Uint8Array, Map, Set, JSON, Number, String,
   atob: s => Buffer.from(s, 'base64').toString('binary'),
   bytesToB64: u8 => Buffer.from(u8).toString('base64'),
 });

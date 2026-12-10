@@ -68,7 +68,7 @@ test('I: Support shows the plan and how it is paid; the app puts the picked plan
   assert.match(sp, /Manage it in Membership/);
   assert.match(sp, /playHow: 'This plan is paid through Google Play, so it is changed in the Android app or in Google Play\./);
   assert.match(sp, /Finish in the Android app: Settings, For grown-ups, Membership, Finish now\./);
-  assert.match(game, /\$\{o\.product_id === picked \? 'Finish now' : 'Buy'\}/);
+  assert.match(game, /\$\{o\.product_id === picked \? txtG\('Finish now'\) : txtG\('Buy'\)\}/);
   // the game never names a plan to a child: the words come only inside For grown-ups' Support the game
   for (const w of ['Guardian', 'Family plan', 'Lifetime plan', 'Recommended']) assert.ok(!game.includes(w), w);
   assert.match(page, /<div class="card hide" id="detailsCard"><\/div>/);
