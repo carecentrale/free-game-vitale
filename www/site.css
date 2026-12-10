@@ -180,3 +180,14 @@ section.note ul{margin:0;padding-left:22px}
 .codebox{display:flex;gap:8px}
 .codebox input{width:3em;text-align:center;font-size:1.3em;padding:10px 0}
 [hidden]{display:none!important}
+/* SPEC-029: the Drenerics Official Store (/store/) */
+.storecard{display:flex;flex-direction:column;gap:6px}
+.storecard img{width:72px;height:72px}
+.storecard.rec{border:2px solid var(--grass)}
+.storecard ul{margin:4px 0 4px 18px;padding:0}
+.storecard .price{font-size:1.25em}
+.storecard .btn{align-self:flex-start;margin-top:auto}
+.storemine{padding-left:18px}
+.storemine li{margin:8px 0}
+.store .hide{display:none}
+@media (max-width:640px){.store .cards{grid-template-columns:1fr}}

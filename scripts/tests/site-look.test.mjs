@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE_PAGES, withSiteBlocks, withWhatsNew, withGuideLists, guideGroupProblems, guideGroups, guideParts, gameHistory, GAME_FILE, SITE } from '../site-pages.mjs';
+import { SITE_PAGES, withSiteBlocks, withWhatsNew, withGuideLists, guideGroupProblems, guideGroups, guideParts, gameHistory, GAME_FILE, SITE, footerHasStore } from '../site-pages.mjs';
 import { portalPage } from './portal-page.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -50,7 +50,8 @@ test('the footer on every page: How to play, What is new, Privacy, Terms, Contac
       assert.ok(foot.includes(`<a href="${h}">${t}</a>`), file + ' footer misses ' + t);
     assert.ok(foot.includes('For ages 6 to 17 and their families.'), file);
     assert.ok(!html.includes('players of every age'), file + ' still says players of every age');
-    assert.ok(!foot.includes('Store'), 'the Store link waits for SPEC-029');
+    const page = Object.entries(SITE_PAGES).find(([f]) => f === file);
+    assert.equal(foot.includes('<a href="/store/">Store</a>'), footerHasStore(page && page[1].path), file + ': the Store link (SPEC-029: not on the home page, the help centre or /parents)');
   }
 });
 

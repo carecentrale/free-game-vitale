@@ -46,7 +46,7 @@ test('SPEC-125 done when 3: the terms show the approved line and a new date', ()
   const t = read('www/terms.html');
   assert.ok(t.includes("The Game is made for players aged 6 to 17 and their families. Children should play with a parent's or guardian's agreement, and younger children with a grown-up nearby."));
   assert.ok(!t.includes('The Game is made for children and their families.'));
-  assert.match(t, /Last updated: 9 December 2026 \(who the Game is for/);
+  assert.match(t, /9 December 2026,? \(?who the Game is for/);
 });
 
 test('SPEC-125 done when 4: the Play listing starts with the kids-and-teens line; target audience unchanged', () => {

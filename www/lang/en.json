@@ -1,5 +1,5 @@
 {
- "v": "0.6.268",
+ "v": "0.6.269",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -384,6 +384,7 @@
   "bushCard.tall": "This one is about {h} tall",
   "buy.budget": "This is more than is left of your monthly budget. Raise it in Limits and safety, or wait for next month.",
   "buy.cancelled": "Stopped. Nothing was charged.",
+  "buy.card": "Paid by card. Manage or cancel it where it was bought.",
   "buy.currency": "Your budget is in another currency than Google Play's price. Change the budget's currency first.",
   "buy.failed": "The purchase did not go through. Nothing was charged.",
   "buy.manage": "Manage or cancel",

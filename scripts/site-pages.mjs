@@ -68,6 +68,7 @@ export const SITE_PAGES = {
   'www/delete-my-data.html': { path: '/delete-my-data.html', current: null },   // SPEC-010 (0.6.92)
   'www/404.html': { path: '/404.html', current: null, noPreview: true },
   'www/admin.html': { path: '/parents', current: 'parents' },   // SPEC-084: the parents page (and the parent portal once signed in), served at /parents
+  'www/store/index.html': { path: '/store/', current: null },   // SPEC-029: the Drenerics Official Store (never linked from the game)
 };
 // 0.6.157 (SPEC-081): the How to play guide lives in the help centre (/help/playing/; /how-to-play.html sends visitors there),
 // and Help is in the top bar and the footer of every page
@@ -75,7 +76,7 @@ export const TOP_LINKS = [['how', '/help/playing/', 'How to play'], ['new', '/re
 // The footer line: "Made for children and families." until SPEC-013, then this (SPEC-013, owner 23 Nov 2026)
 // SPEC-125 (EPIC-15, 0.6.230): the game is for ages 6 to 17 and their families
 export const FOOTER_LINE = 'For ages 6 to 17 and their families.';
-export const FOOTER_LINKS = [['/help/playing/', 'How to play'], ['/release-notes.html', 'What is new'], ['/help/', 'Help'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/help/refunds/', 'Refunds'], ['/contact.html', 'Contact']];   // 0.6.158 (SPEC-080): Refunds
+export const FOOTER_LINKS = [['/help/playing/', 'How to play'], ['/release-notes.html', 'What is new'], ['/help/', 'Help'], ['/privacy.html', 'Privacy'], ['/terms.html', 'Terms'], ['/help/refunds/', 'Refunds'], ['/store/', 'Store'], ['/contact.html', 'Contact']];   // 0.6.158 (SPEC-080): Refunds; SPEC-029: Store
 
 // ---- The help centre (0.6.157, SPEC-081) ----
 // One list of articles, www/data/help.json: the help home (/help/), Playing (/help/playing/: the How to play guide, copied
@@ -223,9 +224,15 @@ export function siteHeader(current) {
 </div></header>`;
 }
 
-export function siteFooter() {
+// SPEC-029: the footer's Store link is on every website page except the home page (SPEC-029: "the home page and the game
+// show no ads and no store") and the pages the game opens (the help centre and the parents page, from the Android app
+// too): nothing the app opens links to the website store (Google Play's payments rule)
+export const STORE_LINK = '/store/';
+export const footerHasStore = p => !!p && p !== '/' && !p.startsWith('/help/') && p !== '/parents';
+export function siteFooter(pagePath) {
+  const links = FOOTER_LINKS.filter(([href]) => href !== STORE_LINK || footerHasStore(pagePath));
   return `<footer class="foot"><div class="in">
-  <ul>${FOOTER_LINKS.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul>
+  <ul>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul>
   <p>${FOOTER_LINE}</p>
 </div></footer>`;
 }
@@ -266,7 +273,7 @@ export function withSiteBlocks(file, html) {
   if (!page) throw new Error('not a website page: ' + file);
   html = block(html, 'site-head', siteHead(page, html));
   html = block(html, 'site-header', siteHeader(page.current));
-  return block(html, 'site-footer', siteFooter());
+  return block(html, 'site-footer', siteFooter(page.path));
 }
 
 // ---- The parents page (SPEC-084): www/admin.html at /parents ----

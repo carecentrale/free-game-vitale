@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drenerics Official Store: Adventurers of Drenerics</title>
+<meta name="description" content="The only official store for Adventurers of Drenerics. Plans for grown-ups, paid on Stripe's secure page. No ads, nothing sold to children.">
+<!-- site-head -->
+<link rel="stylesheet" href="/site.css">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/png" href="/icon-96.png" sizes="96x96">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="canonical" href="https://dreneric.com/store/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Adventurers of Drenerics">
+<meta property="og:title" content="Drenerics Official Store: Adventurers of Drenerics">
+<meta property="og:description" content="The only official store for Adventurers of Drenerics. Plans for grown-ups, paid on Stripe's secure page. No ads, nothing sold to children.">
+<meta property="og:url" content="https://dreneric.com/store/">
+<meta property="og:image" content="https://dreneric.com/preview-3d.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A hero raising a glowing wand beside the words Adventurers of Drenerics">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /site-head -->
+<!-- SPEC-029: the store's code is in /store.mjs. Prices are Google Play's for the visitor's country (product_prices). -->
+<script type="module" src="/store.mjs"></script>
+</head>
+<body>
+<!-- site-header -->
+<a class="skip" href="#main">Skip to the page</a>
+<header class="topbar"><div class="in">
+  <a class="brand" href="/"><img src="/icon-96.png" alt="" width="44" height="44"><span>Adventurers of Drenerics</span></a>
+  <nav class="desk" aria-label="Site"><ul class="links"><li><a href="/help/playing/">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/parents">For parents</a></li><li><a href="/help/">Help</a></li><li><a href="/contact.html">Contact</a></li></ul></nav>
+  <details class="menu"><summary>Menu</summary><nav aria-label="Site"><ul class="links"><li><a href="/help/playing/">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/parents">For parents</a></li><li><a href="/help/">Help</a></li><li><a href="/contact.html">Contact</a></li></ul></nav></details>
+  <a class="btn btn-play" href="/play/">Play</a>
+</div></header>
+<!-- /site-header -->
+<main id="main" class="page store">
+
+  <h1>Drenerics Official Store</h1>
+  <p class="tip" data-store="official">This is the only official store for Adventurers of Drenerics. We never sell through other sites or people.</p>
+  <p>For parents and guardians. The game is free and stays free, and every child gets all safety controls on every plan. All proceeds go to running and growing the game.</p>
+
+  <div id="storeMsg" class="card hide" role="status"></div>
+  <div id="storeWho" class="card hide"></div>
+
+  <h2>Plans</h2>
+  <div id="storeCards" class="cards"><p class="muted">Loading the plans...</p></div>
+  <p class="muted" data-store="currency">Prices are shown in your currency and may include your bank's conversion. Tax is added where it applies, on the payment page.</p>
+  <p class="muted" id="storeOpen"></p>
+
+  <div id="storeMine" class="hide">
+    <h2>My packages</h2>
+    <div id="storeMineBody" class="card"></div>
+  </div>
+
+  <h2>How buying works</h2>
+  <ul>
+    <li>Anyone can look. To buy, a grown-up signs in with their parent account, the same one as the parent portal and the game's For grown-ups.</li>
+    <li>You pay on Stripe's own secure page, by card, Google Pay or Apple Pay. Card numbers never reach us.</li>
+    <li>Nothing about your child is sent to Stripe or kept with a purchase.</li>
+    <li>A monthly plan renews every month until you cancel. Manage or cancel any time from My packages. Plans bought in the Android app are managed in the Google Play app.</li>
+    <li>What you buy works in the game on every device where a grown-up signs in with the same account, within a minute.</li>
+    <li>Nothing in the game leads to this store, and children are never asked to buy anything.</li>
+  </ul>
+  <p><a href="/contact.html">Help with a purchase</a> · <a href="/help/buying/">Buying and subscriptions</a> · <a href="/help/refunds/">Refunds</a> · <a href="/terms.html">Terms</a></p>
+</main>
+<!-- site-footer -->
+<footer class="foot"><div class="in">
+  <ul><li><a href="/help/playing/">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/help/">Help</a></li><li><a href="/privacy.html">Privacy</a></li><li><a href="/terms.html">Terms</a></li><li><a href="/help/refunds/">Refunds</a></li><li><a href="/store/">Store</a></li><li><a href="/contact.html">Contact</a></li></ul>
+  <p>For ages 6 to 17 and their families.</p>
+</div></footer>
+<!-- /site-footer -->
+</body>
+</html>

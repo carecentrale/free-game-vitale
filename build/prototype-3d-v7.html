@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.268 (3D)</title>
+<title>Adventurers of Drenerics v0.6.269 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -8426,6 +8426,7 @@ const BUY_TEXT = {
   off: 'This is not offered any more.',
   state: { active: 'Active', grace: 'Payment problem: Google Play is retrying, everything keeps working', hold: 'Payment problem: on hold in Google Play', paused: 'Paused in Google Play', cancelled: 'Cancelled: works until {until}', ended: 'Ended', pending: 'Waiting for payment' },
   manage: 'Manage or cancel',
+  card: 'Paid by card. Manage or cancel it where it was bought.',   // SPEC-029: never names the website or its store (Google Play's rule)
 };
 // Is this a talk Mirelo may give live? The server's answer to ai_talk_take: daily:..., bank:..., none or cap
 const mireloLive = answer => /^(daily|bank):/.test(String(answer || ''));
@@ -8828,6 +8829,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.269', title: 'Packages on every device', items: [
+    'Packages a grown-up has now show in the parent area on every device signed in with the same account.',
+  ] },
   { v: '0.6.268', title: 'Behind the scenes for grown-ups', items: [
     'Behind the scenes: the last sign-up step on the parents website shows more.',
   ], web: [
@@ -21601,7 +21605,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.268';
+const VERSION = '0.6.269';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22282,9 +22286,15 @@ function rateStore() {
 // The one helper that opens an outside page from the parent area (SPEC-058). A new link is a new row here, not new code:
 // { store: true } opens this app's own page in the Play Store app; { url } would open a web address in the browser.
 // It is only ever called from a grown-up's tap inside the parent area. true when the page was asked for.
+// SPEC-029: a website page opened from the Android app carries ?app=1, so that visit never shows the Drenerics Official
+// Store or paying by card (Google Play's payments rule). The web game opens pages as they are.
+const appNative = () => { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); };
+const appSiteUrl = url => { const i = url.indexOf('#'), a = i < 0 ? url : url.slice(0, i), h = i < 0 ? '' : url.slice(i); return a + (a.includes('?') ? '&' : '?') + 'app=1' + h; };
+function appOpenSite(url) { if (navigator.onLine === false) return false; try { location.assign(appSiteUrl(url)); return true; } catch (e) { return false; } }
 const OUTSIDE_PAGES = { play: { store: true }, purchases: { url: 'https://dreneric.com/parents#purchases' } };   // 0.6.158 (SPEC-080): Purchases and receipts opens on the website
 async function openOutside(id) {
   const row = OUTSIDE_PAGES[id];
+  if (row && row.url && appNative()) return appOpenSite(row.url);   // SPEC-029: from the app, the website shows no store
   if (!row || navigator.onLine === false) return false;
   try {
     if (row.store) { const p = rateStore(); if (!p) return false; await p.openAppStore(); return true; }
@@ -22766,7 +22776,7 @@ function helpOpenPage(id) {
   const url = HELP.site + HELP_PAGES[id];
   helpRec('open ' + id + ' game');
   const C = window.Capacitor;
-  try { if (C && C.isNativePlatform && C.isNativePlatform()) location.assign(url); else window.open(url, '_blank', 'noopener'); } catch (e) {}
+  try { if (C && C.isNativePlatform && C.isNativePlatform()) location.assign(appSiteUrl(url)); else window.open(url, '_blank', 'noopener'); } catch (e) {}   // SPEC-029: ?app=1 in the app
 }
 // The server's answer: 'ok', 'limit', 'account', 'offline' or 'failed'
 async function helpSend(body) {
@@ -23134,6 +23144,8 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       } catch (e) {}
     }
   }
+  // SPEC-029: a package paid by card (Stripe) is the family's Supporter state with source 'stripe' (supporter_mine)
+  const supByCard = product => !!(SUP && SUP.source === 'stripe' && SUP.product === product);
   async function renderSupport(msg) {
     const el = document.getElementById('pSupport');
     if (!el) return;
@@ -23150,8 +23162,10 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     const head = `<div style="font-size:15px;font-weight:700">${esc(r.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(r.line)}</div>`;
     const NP = buyPlugin();
     const mine = subs.map(x => { const o = supOffers.find(p => p.product_id === x.product) || { name: x.product };
+      const card = supByCard(x.product);   // SPEC-029: bought by card: Google Play cannot manage it, and the app never says where
       return `<div style="margin:6px 0"><b>${esc(o.name)}</b>: ${esc(fillText(BUY_TEXT.state[x.state] || x.state, { until: x.until ? new Date(x.until).toLocaleDateString() : '' }))}` +
-        (NP && x.state !== 'ended' ? ` <button data-supmanage style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${esc(BUY_TEXT.manage)}</button>` : '') + '</div>'; }).join('');
+        (card ? ` <span style="font-size:13px">${esc(BUY_TEXT.card)}</span>` : '') +
+        (NP && !card && x.state !== 'ended' ? ` <button data-supmanage style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${esc(BUY_TEXT.manage)}</button>` : '') + '</div>'; }).join('');
     // SPEC-083: a Supporter family is thanked (with its state); Lifetime and Monthly together: Monthly can be cancelled
     const thanks = supIsOn() ? `<div style="margin:6px 0;font-size:15px"><b>${esc(SUP_TEXT.thanks)}</b> ${esc(SUP_TEXT.kind[SUP.kind] || '')}${SUP.until ? ' (until ' + esc(new Date(SUP.until).toLocaleDateString()) + ')' : ''}</div>` +
       (SUP.both ? `<div style="font-size:13px;margin-bottom:6px">${esc(SUP_TEXT.both)}</div>` : '') : '';

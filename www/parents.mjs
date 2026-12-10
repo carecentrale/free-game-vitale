@@ -7,6 +7,18 @@ const SUPABASE_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 let payPend = null, payResult = null;   // SPEC-100 E: the pay step's sign-in, and the answer of Stripe's page (block "Pay by card")
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true } });
+// ---- The Official Store's links (SPEC-029) ----
+// A visit that started in the Android app (the game opens /parents?app=1) never shows the store or paying by card: Google
+// Play forbids leading from the app to another way to pay. Kept for the tab's visit (sessionStorage), like the footer's rule.
+const FROM_APP = (() => { try { if (/[?&]app=1\b/.test(location.search)) sessionStorage.setItem('drenerics.fromApp', '1'); return sessionStorage.getItem('drenerics.fromApp') === '1'; } catch (e) { return false; } })();
+// Buy in the store opens /parents?buy=<plan>: kept for 30 minutes through a sign-in, then the Support part opens that plan's pay step
+const STORE_PLANS = ['guardian', 'family', 'lifetime'];
+{ const b = new URLSearchParams(location.search).get('buy'); if (b && STORE_PLANS.includes(b) && !FROM_APP) { try { sessionStorage.setItem('drenerics.storeBuy', JSON.stringify({ plan: b, at: Date.now() })); } catch (e) {} } }
+function storeBuyTake() {
+  let m = null; try { m = JSON.parse(sessionStorage.getItem('drenerics.storeBuy') || 'null'); sessionStorage.removeItem('drenerics.storeBuy'); } catch (e) {}
+  return m && STORE_PLANS.includes(m.plan) && Date.now() - m.at < 30 * 60e3 ? m.plan : null;
+}
+// ---- end of the Official Store's links ----
 
 // SPEC-084: the owner's address is not in the page either. The database's own owner rule (trade_is_owner, migration 0027)
 // answers whether the signed-in account is the owner's; only then is OWNER_EMAIL set, to that account's address.
@@ -140,6 +152,7 @@ async function load() {
   await portalStart();
   showPart(fromOld && portalIsOwner ? 'owner' : (location.hash || '#home').slice(1));
   setTimeout(() => moneyBackWeb().catch(() => {}), 500);   // SPEC-079: back from Google for the money level
+  { const sp = storeBuyTake(); if (sp && !payResult) storeBuyOpen(sp).catch(() => {}); }   // SPEC-029: Buy in the Official Store
   if (payResult) { const pr2 = payResult; payResult = null; showPart('support'); const m = $('supportMsg'); if (m) m.textContent = pr2.ok ? 'Thank you! Your plan turns on as soon as Stripe confirms the payment (usually within a minute).' : "The payment didn't go through. Nothing was charged."; }
   $('insightsBar').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Insights: the owner's account only (SPEC-040)
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
@@ -1035,7 +1048,7 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
-const AGREED = { terms: '9 December 2026', privacy: '10 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
+const AGREED = { terms: '10 December 2026', privacy: '10 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
 const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set" };
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {
@@ -1178,7 +1191,7 @@ const PAY_BACK = 'drenerics.payBack';
 async function payWebOn() {
   try { const { data } = await sb.from('market_settings').select('key,value').in('key', ['buy_live', 'web_pay', 'pay_budget_default']);
     const m = Object.fromEntries((data || []).map(r => [r.key, Number(r.value)]));
-    PORTAL_CFG.buyLive = m.buy_live || 0; PORTAL_CFG.webPay = m.web_pay || 0; PORTAL_CFG.payDefault = m.pay_budget_default || 20; } catch (e) {}
+    PORTAL_CFG.buyLive = m.buy_live || 0; PORTAL_CFG.webPay = FROM_APP ? 0 : m.web_pay || 0; PORTAL_CFG.payDefault = m.pay_budget_default || 20; } catch (e) {}
   return PORTAL_CFG.buyLive === 1 && PORTAL_CFG.webPay === 1;
 }
 const payMoney = (c, cur) => { try { return new Intl.NumberFormat(navigator.language || 'en-CA', { style: 'currency', currency: cur }).format(c / 100); } catch (e) { return cur + ' ' + (c / 100).toFixed(2); } };
@@ -1199,7 +1212,8 @@ async function payRender(box, p, where) {
   const need = left === null ? Math.max(0, price - pick) : Math.max(0, price - left);
   const topup = need > 0 ? Math.ceil(need / 100) * 100 : 0;
   box.dataset.plan = p.id; box.dataset.product = p.product; box.dataset.cents = price; box.dataset.currency = cur; box.dataset.where = where;
-  box.innerHTML = `<h2>Pay</h2><div class="paygrid"><div>
+  const buyer = ((await sb.auth.getSession()).data.session || { user: {} }).user.email || '';
+  box.innerHTML = `<h2>Pay</h2>${buyer ? `<p data-buying-for>Buying for: <b>${esc(buyer)}</b></p>` : ''}<div class="paygrid"><div>
     <p><b>${esc(p.name)}</b>: ${esc(payMoney(price, cur))}${p.per === 'month' ? ' a month' : ' once'}, plus tax where it applies (shown on the next page).</p>
     ${p.per === 'month' ? '<p class="muted">Renews every month until you cancel. Cancel any time in the parent portal, Support.</p>' : ''}
     <p class="muted">${esc(P.proceeds)}</p></div><div>
@@ -1265,7 +1279,7 @@ document.addEventListener('click', async e => {
   const a = t.dataset.pay, box = t.closest('[data-plan]') || document.querySelector('[data-plan]');
   if (a === 'go' && box) return payGo(box);
   if (a === 'close') { renderPortal(); return; }
-  if (a === 'choose') { const L = PORTAL && PORTAL.plans, p = L && L.list.find(x => x.id === t.dataset.plan); const el = $('supportBody'); if (p && el) { el.innerHTML = '<div class="card" id="payBox"></div>'; await payRender($('payBox'), p, 'support'); } return; }
+  if (a === 'choose') { try { sessionStorage.removeItem('drenerics.payFrom'); } catch (er) {} const L = PORTAL && PORTAL.plans, p = L && L.list.find(x => x.id === t.dataset.plan); const el = $('supportBody'); if (p && el) { el.innerHTML = '<div class="card" id="payBox"></div>'; await payRender($('payBox'), p, 'support'); } return; }
   if (a === 'billing') {
     const { data: { session } } = await sb.auth.getSession();
     const r = await fetch(SUPABASE_URL + '/functions/v1/purchase-engine', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token }, body: '{"action":"billing"}' }).then(x => x.json()).catch(() => null);
@@ -1308,12 +1322,23 @@ async function payBack(kind) {
   }
   if (kind === 'paid' && (q.get('paid') === '1' || q.get('paid') === '0')) {
     const ok = q.get('paid') === '1';
+    let from = ''; try { from = sessionStorage.getItem('drenerics.payFrom') || ''; sessionStorage.removeItem('drenerics.payFrom'); } catch (e) {}
+    if (from === 'store') { location.replace('/store/?paid=' + (ok ? '1' : '0')); return null; }   // SPEC-029: back in the store
     history.replaceState(null, '', '/parents');
     let plan = 'free'; try { plan = sessionStorage.getItem(PAY_BACK + '.plan') || 'free'; sessionStorage.removeItem(PAY_BACK + '.plan'); } catch (e) {}
     funnelRec(ok ? 'paid' : 'pay_back', 4, plan);
     return { ok, plan };
   }
   return null;
+}
+// SPEC-029: Buy in the Official Store opens the same pay step in Support (the money level and the limit are the same)
+async function storeBuyOpen(plan) {
+  const L = await funnelPlans(), p = L && L.list.find(x => x.id === plan);
+  if (!p || !(await payWebOn())) { showPart('support'); return; }
+  try { sessionStorage.setItem('drenerics.payFrom', 'store'); } catch (e) {}
+  showPart('support');
+  const el = $('supportBody'); if (!el) return;
+  el.innerHTML = '<div class="card" id="payBox"></div>'; await payRender($('payBox'), p, 'support');
 }
 // ---- end of pay by card ----
 // Step 7's summary (0.6.268, SPEC-100 part H, the rest): the plan and when it renews, the grown-up's own limit for real money,
@@ -2788,6 +2813,7 @@ function renderSupportPart(P) {
     (web && !k && p.product ? `<button data-pay="choose" data-plan="${esc(p.id)}">${esc(p.button || 'Choose')}</button>` : '') + '</div>').join('') +
     `</div><div class="muted">${web ? (k ? 'Your family has a plan. To change it, cancel it first (Manage or cancel), then choose another.' : 'Pay by card, Google Pay or Apple Pay, or in the Android app (Settings, For grown-ups, Account, Support the game).') : 'To change your plan, use Support the game in the Android app (Settings, For grown-ups, Account).'} ${esc(L.proceeds)}</div></div>`;
   h += `<div class="card"><b>Spending limit</b><div class="muted">Your own limit for real money is in Limits and safety.</div><p><button class="secondary" data-goto="limits">Open Limits and safety</button></p></div>` +
+    (FROM_APP ? '' : `<div class="card"><b>Drenerics Official Store</b><div class="muted">Every plan, with its price for your country, in one place: <a href="/store/">Store</a>.</div></div>`) +
     `<div class="card"><b>Can't afford it?</b><div class="muted">Write to us and we'll give your family Supporter for free: <a href="/contact.html">Contact</a>.</div></div>`;
   el.innerHTML = h;
 }
@@ -3423,7 +3449,7 @@ async function portalStart() {
   try {
     const { data } = await sb.from('market_settings').select('key,value').in('key', ['portal_lines', 'portal_days', 'refund_window_hours', 'purchase_lines', 'buy_live', 'web_pay', 'glance_old_days', 'badge_quiz_1', 'badge_quiz_2', 'badge_quiz_3', 'badge_quiz_4', 'badge_quiz_5']);
     const bq = {};
-    for (const r of data || []) { if (r.key === 'buy_live') PORTAL_CFG.buyLive = Number(r.value); if (r.key === 'web_pay') PORTAL_CFG.webPay = Number(r.value); if (r.key === 'glance_old_days' && r.value >= 1 && r.value <= 90) PORTAL_CFG.oldDays = Number(r.value); if (/^badge_quiz_\d$/.test(r.key)) bq[r.key] = Number(r.value); }
+    for (const r of data || []) { if (r.key === 'buy_live') PORTAL_CFG.buyLive = Number(r.value); if (r.key === 'web_pay') PORTAL_CFG.webPay = FROM_APP ? 0 : Number(r.value); if (r.key === 'glance_old_days' && r.value >= 1 && r.value <= 90) PORTAL_CFG.oldDays = Number(r.value); if (/^badge_quiz_\d$/.test(r.key)) bq[r.key] = Number(r.value); }
     if (Object.keys(bq).length) PORTAL_CFG.badges = [1, 2, 3, 4, 5].map((i, j) => bq['badge_quiz_' + i] || PORTAL_CFG.badges[j]);   // SPEC-098: the same steps as the game's Badges
     for (const r of data || []) { if (r.key === 'portal_lines' && r.value >= 2 && r.value <= 20) PORTAL_CFG.lines = r.value; if (r.key === 'portal_days' && r.value >= 30 && r.value <= 365) PORTAL_CFG.days = r.value;
       if (r.key === 'refund_window_hours' && r.value >= 1 && r.value <= 168) PURCH.window = Number(r.value); if (r.key === 'purchase_lines' && r.value >= 2 && r.value <= 20) PURCH.shown = Number(r.value); }   // SPEC-080
