@@ -259,11 +259,6 @@
     <div id="supMsg" class="muted"></div>
     <div id="supporterParts"></div>
   </div>
-  <div class="card hide" id="planCountsCard">
-    <b>Plan changes (owner only)</b>
-    <div class="muted">SPEC-127: changes and cancel reasons per week, counts only (no family named). Grace days, reminder days and the reasons shown are in Market prices, Supporter packages.</div>
-    <div id="planCounts" class="scroll" style="margin-top:8px"></div>
-  </div>
   <div class="card hide" id="livesCard">
     <b>Staff lives, AI (owner only)</b>
     <div class="muted">The castle folk's day plans (SPEC-109). Once a week the server function "staff-lives" has Claude write the next week's plans (one per castle size, style, day and variant: 252 with 4 variants) with Anthropic's Message Batches API, checks every line in code and with a second AI request, and stores only checked plans. Games ask for one plan at a time; with no plan (offline, paused, rejected, not used) the castle folk keep their built-in routine and lines. Nothing about any player is sent. Each run's cost is in the AI costs card and counts toward the AI cap; when the cap is reached no run starts and last week's plans repeat. The numbers (on or paused, prices, variants, line length, pass share, run day and hour) are in Market prices, part "Staff lives, AI".</div>

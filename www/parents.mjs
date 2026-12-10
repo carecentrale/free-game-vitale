@@ -153,7 +153,7 @@ async function load() {
   showPart(fromOld && portalIsOwner ? 'owner' : (location.hash || '#home').slice(1));
   setTimeout(() => moneyBackWeb().catch(() => {}), 500);   // SPEC-079: back from Google for the money level
   { const sp = storeBuyTake(); if (sp && !payResult) storeBuyOpen(sp).catch(() => {}); }   // SPEC-029: Buy in the Official Store
-  if (payResult) { const pr2 = payResult; payResult = null; showPart('membership'); const m = $('memberMsg'); if (m) m.textContent = pr2.ok ? 'Thank you! Your plan turns on as soon as Stripe confirms the payment (usually within a minute).' : "The payment didn't go through. Nothing was charged."; }
+  if (payResult) { const pr2 = payResult; payResult = null; showPart('support'); const m = $('supportMsg'); if (m) m.textContent = pr2.ok ? 'Thank you! Your plan turns on as soon as Stripe confirms the payment (usually within a minute).' : "The payment didn't go through. Nothing was charged."; }
   $('insightsBar').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Insights: the owner's account only (SPEC-040)
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
@@ -180,8 +180,6 @@ async function load() {
   if (session.user.email === OWNER_EMAIL) loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
   if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
-  $('planCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-127: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadPlanCounts().catch(e => { $('planCounts').textContent = 'Not available: ' + e.message; });
   $('livesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-109: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) loadLives().catch(e => { $('livesMsg').textContent = 'Not available: ' + e.message; });
   $('langCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-117: owner only, and checked by the database
@@ -1257,7 +1255,6 @@ async function payFinish() {
   const { data } = await sb.rpc('money_step_finish', { p_token: p.token });
   if (data !== 'ok') { $('payMsg').textContent = data === 'old' ? 'That sign-in was made before. Please try again.' : 'That did not work. Please try again.'; return; }
   moneyRec('money_passed');
-  if (p.change) return memberSend(p.change, p.token);   // SPEC-127
   $('payMsg').textContent = 'Opening Stripe\'s secure page...';
   const { data: { session } } = await sb.auth.getSession();
   const M = moneyWeb || {};
@@ -1268,7 +1265,7 @@ async function payFinish() {
   $('payMsg').textContent = PAY_ERRORS[r && r.error] || PAY_ERRORS.server;
 }
 const PAY_ERRORS = {
-  have: 'Your family already has a plan. Change it in the parent portal, Membership.',
+  have: 'Your family already has a plan. Manage it in the parent portal, Support.',
   budget: 'That is more than your limit for real money. Raise your limit or add a one-time top-up.',
   no_budget: 'Please choose a monthly budget first.', currency: 'Your limit is in another currency. Change it in Limits and safety.',
   step: 'The new sign-in did not go through. Please try again.', off: 'Paying on the website is not open right now. You can pay in the Android app.',
@@ -1282,11 +1279,11 @@ document.addEventListener('click', async e => {
   const a = t.dataset.pay, box = t.closest('[data-plan]') || document.querySelector('[data-plan]');
   if (a === 'go' && box) return payGo(box);
   if (a === 'close') { renderPortal(); return; }
-  if (a === 'choose') { try { sessionStorage.removeItem('drenerics.payFrom'); } catch (er) {} const L = PORTAL && PORTAL.plans, p = L && L.list.find(x => x.id === t.dataset.plan); const el = $('memberBody'); if (p && el) { el.innerHTML = '<div class="card" id="payBox"></div>'; await payRender($('payBox'), p, 'support'); } return; }
+  if (a === 'choose') { try { sessionStorage.removeItem('drenerics.payFrom'); } catch (er) {} const L = PORTAL && PORTAL.plans, p = L && L.list.find(x => x.id === t.dataset.plan); const el = $('supportBody'); if (p && el) { el.innerHTML = '<div class="card" id="payBox"></div>'; await payRender($('payBox'), p, 'support'); } return; }
   if (a === 'billing') {
     const { data: { session } } = await sb.auth.getSession();
     const r = await fetch(SUPABASE_URL + '/functions/v1/purchase-engine', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token }, body: '{"action":"billing"}' }).then(x => x.json()).catch(() => null);
-    if (r && r.url) location.href = r.url; else { const m = $('memberMsg') || $('supportMsg'); if (m) m.textContent = 'Stripe\'s page did not open. Please try again.'; }
+    if (r && r.url) location.href = r.url; else { const m = $('supportMsg'); if (m) m.textContent = 'Stripe\'s page did not open. Please try again.'; }
     return;
   }
   if (a === 'google' && payPend) {
@@ -1319,8 +1316,7 @@ async function payBack(kind) {
     if (!m || !m.token || !(Date.now() - m.at < 30 * 60e3)) return;
     const P = await funnelPlans(), p = P && P.list.find(x => x.id === m.plan);
     let box = $('payBox');
-    if (m.change) { showPart('membership'); memberView = 'step'; renderMembership(parentState); payPend = m; return payFinish(); }   // SPEC-127: a plan change after the new sign-in
-    if (!box && p) { if (m.where === 'funnel') { funnelShow('<div class="card fcard" id="payBox"></div>', 4, m.plan); } else { showPart('membership'); $('memberBody').innerHTML = '<div class="card" id="payBox"></div>'; } box = $('payBox'); await payRender(box, p, m.where); }
+    if (!box && p) { if (m.where === 'funnel') { funnelShow('<div class="card fcard" id="payBox"></div>', 4, m.plan); } else { showPart('support'); $('supportBody').innerHTML = '<div class="card" id="payBox"></div>'; } box = $('payBox'); await payRender(box, p, m.where); }
     payPend = m; funnelCountry = m.country || funnelCountry;
     return payFinish();
   }
@@ -1338,10 +1334,10 @@ async function payBack(kind) {
 // SPEC-029: Buy in the Official Store opens the same pay step in Support (the money level and the limit are the same)
 async function storeBuyOpen(plan) {
   const L = await funnelPlans(), p = L && L.list.find(x => x.id === plan);
-  if (!p || !(await payWebOn())) { showPart('membership'); return; }
+  if (!p || !(await payWebOn())) { showPart('support'); return; }
   try { sessionStorage.setItem('drenerics.payFrom', 'store'); } catch (e) {}
-  showPart('membership');
-  const el = $('memberBody'); if (!el) return;
+  showPart('support');
+  const el = $('supportBody'); if (!el) return;
   el.innerHTML = '<div class="card" id="payBox"></div>'; await payRender($('payBox'), p, 'support');
 }
 // ---- end of pay by card ----
@@ -1716,20 +1712,13 @@ const MARKET = [
   // 0.6.209 (SPEC-100 H): the portal tour's stops, on (1) or off (0)
   ['tour_home', 'signup', 1, 0, 1, false, 'Portal tour: the Home stop'], ['tour_activity', 'signup', 1, 0, 1, false, 'Portal tour: the Activity stop'],
   ['tour_limits', 'signup', 1, 0, 1, false, 'Portal tour: the Limits and safety stop'], ['tour_learning', 'signup', 1, 0, 1, false, 'Portal tour: the Learning stop'],
-  ['tour_account', 'signup', 1, 0, 1, false, 'Portal tour: the Account stop'], ['tour_membership', 'signup', 1, 0, 1, false, 'Portal tour: the Membership stop (SPEC-127)'], ['tour_support', 'signup', 1, 0, 1, false, 'Portal tour: the Support stop'],
+  ['tour_account', 'signup', 1, 0, 1, false, 'Portal tour: the Account stop'], ['tour_support', 'signup', 1, 0, 1, false, 'Portal tour: the Support stop'],
   // 0.6.160 (SPEC-083): Supporter packages (owner only); the database reads them
   ['sup_chest', 'supporter', 50, 0, 1000, false, 'Gems in each daily chest (each player in a Supporter family)'],
   ['sup_buildup', 'supporter', 1, 0, 1, false, "Monthly: unopened days add up (1) or not (0)"],
   ['sup_slots', 'supporter', 10, 0, 50, false, 'Extra cloud saves for a Supporter family'],
   ['sup_history', 'supporter', 180, 90, 730, false, 'Days of gem history in the parent portal for a Supporter family'],
   ['sup_hold', 'supporter', 365, 30, 1095, false, 'Days extra cloud saves are kept, locked, after Supporter ends'],
-  // SPEC-127 (migration 0063): changing or cancelling a plan (owner only)
-  ['plan_grace_days', 'supporter', 7, 1, 30, false, 'Days a plan keeps working while a failed payment is tried again (match Google Play\'s grace period)'],
-  ['plan_remind_days', 'supporter', 7, 1, 30, false, 'Days before a move down or an end that the payer gets a reminder email'],
-  ['plan_reason_cost', 'supporter', 1, 0, 1, false, 'Cancel reason shown: Costs too much (1 shown, 0 hidden)'],
-  ['plan_reason_use', 'supporter', 1, 0, 1, false, "Cancel reason shown: We don't use it enough"],
-  ['plan_reason_stopped', 'supporter', 1, 0, 1, false, 'Cancel reason shown: My child stopped playing'],
-  ['plan_reason_other', 'supporter', 1, 0, 1, false, 'Cancel reason shown: Something else'],
   // 0.6.148 (SPEC-067): the parent portal (owner only)
   ['portal_idle', 'portal', 2, 1, 10, false, 'Minutes before For grown-ups in the game closes by itself'],
   ['portal_lines', 'portal', 4, 2, 20, false, 'Lines shown before Show more'],
@@ -2465,17 +2454,16 @@ async function loadActivity() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return;
   const uid = session.user.id;
-  const [cs, ps, rq, tags, sup, prof, plan] = await Promise.all([
+  const [cs, ps, rq, tags, sup, prof] = await Promise.all([
     sb.from('cloud_saves').select('save,updated_at').eq('user_id', uid).maybeSingle(),
     sb.from('parent_settings').select('*').eq('user_id', uid).maybeSingle(),
     sb.from('parent_requests').select('id,kind,what,label,gems,status,created_at').order('id', { ascending: false }).limit(50),
     sb.rpc('hero_tags_for_parent'),   // each of this grown-up's games: name, user name, approved typed name (0.6.125)
     sb.rpc('supporter_mine'),   // 0.6.160 (SPEC-083): a Supporter family keeps 180 days of history; extra saves held after the end
     sb.rpc('signup_mine').then(r => r, () => ({ data: null })),   // SPEC-100: first name, mobile, news, the plan picked
-    sb.rpc('plan_mine').then(r => r, () => ({ data: null })),   // SPEC-127: the Your plan card (migration 0063)
   ]).then(r => r);
   let save = null; try { save = cs.data ? JSON.parse(cs.data.save) : null; } catch (e) {}
-  parentState = { uid, email: session.user.email || '', save, saveAt: cs.data && cs.data.updated_at ? Date.parse(cs.data.updated_at) : 0, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [], games: Array.isArray(tags && tags.data) ? tags.data : [], sup: sup && !sup.error ? sup.data : null , profile: prof && prof.data && prof.data.user_id ? prof.data : null , plan: plan && !plan.error ? plan.data : null };
+  parentState = { uid, email: session.user.email || '', save, saveAt: cs.data && cs.data.updated_at ? Date.parse(cs.data.updated_at) : 0, settings: { ...PARENT_DEFAULTS, ...(ps.data || {}) }, ready: !ps.error, requests: rq.data || [], games: Array.isArray(tags && tags.data) ? tags.data : [], sup: sup && !sup.error ? sup.data : null , profile: prof && prof.data && prof.data.user_id ? prof.data : null };
   renderActivity();
 }
 // Dungeons (0.6.163, SPEC-090): runs, the deepest floor, time and puzzles by school subject for the last 90 days, from the
@@ -2689,7 +2677,7 @@ function portalRows(ids, S) {
 }
 // SPEC-098: six parts on the website (Support only while offers are on, or for a family with Supporter); a picture and a
 // short label on the phone's bottom bar, the full name on a computer and in each part's heading
-const PART_PIC = { home: '&#127968;', activity: '&#128142;', limits: '&#128737;', learning: '&#128218;', account: '&#128100;', membership: '&#127915;', support: '&#128155;', owner: '&#128295;' };
+const PART_PIC = { home: '&#127968;', activity: '&#128142;', limits: '&#128737;', learning: '&#128218;', account: '&#128100;', support: '&#128155;', owner: '&#128295;' };
 const offersShown = () => PORTAL_CFG.buyLive === 1 || !!(parentState && parentState.sup && parentState.sup.kind);
 const portalParts = () => (PORTAL ? PORTAL.parts : []).filter(p => (!p.where || p.where.includes('web')) && (p.when !== 'offers' || offersShown()));
 function portalTabs() {
@@ -2708,7 +2696,6 @@ function showPart(id, rec = true) {
   $('partHead').textContent = id === 'owner' ? 'Owner admin' : (portalParts().find(p => p.id === id) || { name: '' }).name;   // SPEC-098: the full name
   portalTabs();
   try { history.replaceState(null, '', '/parents#' + id); } catch (e) {}
-  if (id === 'membership') { memberView = 'card'; if (parentState) renderMembership(parentState); }   // SPEC-127
   if (id === 'activity') loadPlayDays().catch(() => { const b = $('playBody'); if (b) b.textContent = 'Not available right now.'; });   // SPEC-092
   if (id === 'account') { loadHistory().catch(() => { $('historyBody').textContent = 'Not available right now.'; portalRec('fail', 'account'); }); renderSecurity().catch(() => portalRec('fail', 'account')); }
   if (rec) portalRec('open', id);
@@ -2782,7 +2769,6 @@ function renderPortal() {
     ((P.games || []).length ? '<div class="muted" style="margin-top:6px">Your games: ' + P.games.map(g => `${esc(g.name)}${g.tag ? ' <b>' + esc(g.tag) + '</b>' : ''}${g.own ? ' (friends see ' + esc(g.own) + ')' : ''}`).join(' · ') + '</div>' : '');
   renderLearnPart();
   renderSupportPart(P);   // SPEC-098 / SPEC-100 part I
-  renderMembership(P);   // SPEC-127
   renderDetails(P);   // SPEC-100: Your details (first name, mobile, news)
   kidsRender($('kidsBody'));   // SPEC-100 F: Your children (connect another)
   $('accountBody').innerHTML = `<div class="card"><b>${esc(portalRow('signin').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</span><button class="secondary" data-portalout="1">Sign out</button></div><div id="securityBody" style="margin-top:8px"></div></div>` +
@@ -2811,180 +2797,26 @@ function glanceCards(P) {
 // is in the Android app (Google Play) until card payments (part E). Receipts stay in Activity (SPEC-080).
 function renderSupportPart(P) {
   const el = $('supportBody'); if (!el) return;
-  // SPEC-127: the plan card and the plans are in Membership; Support keeps one line with a link
-  const h = `<div class="card"><b>Your family</b><div>${esc(memberWords(P).supportLine)} <a href="/parents#membership" data-goto="membership">Manage it in Membership</a></div>` +
-    '<div id="supportMsg" class="muted" role="status"></div></div>' +
-    `<div class="card"><b>Spending limit</b><div class="muted">Your own limit for real money is in Limits and safety.</div><p><button class="secondary" data-goto="limits">Open Limits and safety</button></p></div>` +
+  const L = (PORTAL && PORTAL.plans) || null, name = id => ((L && L.list.find(p => p.id === id)) || { name: id }).name;
+  const k = P.sup && P.sup.kind, prod = P.sup && P.sup.product, card = P.sup && P.sup.source === 'stripe';
+  const pick = P.profile && P.profile.plan !== 'free' ? P.profile.plan : '';
+  const web = PORTAL_CFG.buyLive === 1 && PORTAL_CFG.webPay === 1;
+  const plan = k === 'lifetime' ? name('lifetime') : k === 'monthly' ? name(prod === 'family_monthly' ? 'family' : 'guardian') : k ? name('guardian') + ' (a gift from us)' : name('free');
+  const how = k === 'monthly' ? (card ? 'Paid by card. Renews every month until you cancel.' : 'Paid through Google Play. Renews every month until you cancel. Manage or cancel in Google Play, Subscriptions.')
+    : k === 'lifetime' ? (card ? 'Paid once by card.' : 'Paid once through Google Play.') + ' Thank you for supporting the game.' : k ? 'Given by us. Thank you.' : 'Every safety control is free, for every child.';
+  let h = `<div class="card"><b>Your family</b><div>Plan: <b>${esc(plan)}</b></div><div class="muted">${esc(how)} Receipts are in Activity, Purchases (real money).</div>` +
+    (k === 'monthly' && card ? '<p><button class="secondary" data-pay="billing">Manage or cancel</button></p>' : '') +
+    (pick && !k ? `<p>You picked <b>${esc(name(pick))}</b>. Finish in the Android app: Settings, For grown-ups, Account, Support the game, Finish now.${web ? ' Or pay for it below by card.' : ''}</p>` : '') +
+    '<div id="supportMsg" class="muted" role="status"></div></div>';
+  if (L) h += `<div class="card"><b>Plans</b><div class="muted">${esc(L.line)}</div><div class="fplans">` + L.list.map(p =>
+    `<div class="fplan${p.recommended ? ' rec' : ''}"><b>${esc(p.name)}</b>${p.recommended ? ' <span class="tag">Recommended</span>' : ''}<ul>${p.gives.map(g => `<li>${esc(g)}</li>`).join('')}</ul>` +
+    (web && !k && p.product ? `<button data-pay="choose" data-plan="${esc(p.id)}">${esc(p.button || 'Choose')}</button>` : '') + '</div>').join('') +
+    `</div><div class="muted">${web ? (k ? 'Your family has a plan. To change it, cancel it first (Manage or cancel), then choose another.' : 'Pay by card, Google Pay or Apple Pay, or in the Android app (Settings, For grown-ups, Account, Support the game).') : 'To change your plan, use Support the game in the Android app (Settings, For grown-ups, Account).'} ${esc(L.proceeds)}</div></div>`;
+  h += `<div class="card"><b>Spending limit</b><div class="muted">Your own limit for real money is in Limits and safety.</div><p><button class="secondary" data-goto="limits">Open Limits and safety</button></p></div>` +
     (FROM_APP ? '' : `<div class="card"><b>Drenerics Official Store</b><div class="muted">Every plan, with its price for your country, in one place: <a href="/store/">Store</a>.</div></div>`) +
     `<div class="card"><b>Can't afford it?</b><div class="muted">Write to us and we'll give your family Supporter for free: <a href="/contact.html">Contact</a>.</div></div>`;
   el.innerHTML = h;
 }
-// ---- Membership (SPEC-127 v2, EPIC-7) ----
-// The Your plan card: the plan, how it is paid, the price, the next payment date, a change waiting for its date (with Undo),
-// and for the grown-up who pays: Change plan, Card and invoices (Stripe's page: only the card and invoices) and Cancel
-// plan. A card plan changes here (the server, after the money step: a new sign-in); a Google Play plan is changed in the
-// app or in Google Play (Manage in Google Play). Lifetime: "Yours for good". Every word is in MEMBER_TEXT. Records:
-// parent_portal (open membership, and plan_view with what was opened); the server records plan_change.
-const MEMBER_TEXT = {
-  safe: 'Every safety control is free, for every child, on every plan.',
-  plan: 'Plan', paidWith: 'Paid with', next: 'Next payment', card: 'Card on dreneric.com (Stripe)', play: 'Google Play', gift: 'A gift from us', free: 'Free, always',
-  change: 'Change plan', billing: 'Card and invoices', cancel: 'Cancel plan', undo: 'Undo', keep: 'Keep my plan', yours: 'Yours for good.',
-  ends: 'Ends on {d}. You keep your plan until then, then your family is on Free.', moves: 'Moves to {p} on {d}.',
-  problem: 'Payment needs a look. You keep your plan for {n} days while it is tried again. Update your card in Card and invoices.',
-  problemPlay: 'Payment needs a look. You keep your plan for {n} days while it is tried again. Update your card in Google Play.',
-  playHow: 'This plan is paid through Google Play, so it is changed in the Android app or in Google Play. In the app: Settings, For grown-ups, Membership. To cancel, change your card or restart it: Manage in Google Play.',
-  playBtn: 'Manage in Google Play', readOnly: 'Only the grown-up who pays can change the plan.',
-  pickHead: 'Change plan', current: 'Your plan', recommended: 'Recommended',
-  upToday: 'Today: about {a} for the days left this month. From {d}: {p} a month. Your payment date stays the same.',
-  upGo: 'Move to {p} now', downGo: 'Move to {p} on {d}', downHead: 'Move to {p} on {d}',
-  downKeep: 'You keep {p} until then. Every safety control stays on for every child. Gems your children already have stay theirs.',
-  whoReports: 'Which child keeps full learning reports? The others keep everything else, with short reports.',
-  onDay: 'On that day:', dayChest: 'The daily gem chest stops.', dayHistory: 'Activity history goes back 90 days instead of 180; older lines are deleted.',
-  daySaves: 'Extra cloud saves are locked, not deleted, for 12 months. Come back to a paid plan to open them.', remind: 'We email you 7 days before.',
-  daySeats: 'The third grown-up loses access on that day.',
-  lifeGo: 'Buy Lifetime', lifeLine: 'Lifetime is paid once. Your monthly plan then stops at once and its unused days are refunded the way you paid.',
-  cancelHead: 'Cancel plan', cancelLine: 'You keep {p} until {d}, then your family is on Free. No part refund for the rest of the month. You can Undo until then.',
-  cancelPlay: 'You cancel a Google Play plan in Google Play. Tap Cancel plan to open your subscription there.',
-  why: 'Why are you cancelling? (optional)', reasons: { cost: 'Costs too much', use: "We don't use it enough", stopped: 'My child stopped playing', other: 'Something else' },
-  step: 'Changing your plan needs a new sign-in each time.',
-  done: { up: 'Done: your plan is now {p}. A receipt is on its way to your email.', down: 'Done: your plan moves to {p} on {d}. We email you 7 days before.',
-    cancel: 'Done: your plan ends on {d}. Tap Undo before then if you change your mind.', undo: 'Done: your plan renews as before, with no new charge.' },
-  errors: { step: 'The new sign-in did not go through. Please try again.', over: 'That is more than your limit for real money this month. Raise it in Limits and safety.',
-    card: 'Your card was not accepted. Nothing changed. Update it in Card and invoices.', play: 'This plan is paid through Google Play: change it in the Android app.',
-    off: 'Changing a card plan is not open right now. Nothing changed.', price: 'There is no price for that plan in your currency yet. Nothing changed.',
-    lifetime: 'Lifetime is yours for good: there is nothing to change.', none: 'Your family has no plan to change.', server: 'That did not go through. Nothing changed. Please try again.' },
-  freeHow: 'Choose a plan in the Android app: Settings, For grown-ups, Membership.', freeWeb: 'Or pay by card below.',
-  receipts: 'All proceeds go to running and growing the game. Receipts are in Activity, Purchases (real money).',
-};
-const MEMBER_PRODUCT = { guardian: 'supporter_monthly', family: 'family_monthly', lifetime: 'supporter_lifetime' };
-const MEMBER_ID = { supporter_monthly: 'guardian', family_monthly: 'family', supporter_lifetime: 'lifetime' };
-let memberView = 'card', memberPick = '';
-const fillW = (t, v) => String(t).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
-const cadWords = (c, cur) => (cur || 'CAD') + ' ' + (Number(c) / 100).toFixed(2);   // the spec's style: "CAD 8.99"
-const longDay = iso => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-function memberPrice(id) {
-  const prod = MEMBER_PRODUCT[id]; if (!prod || !funnelPrices) return null;
-  const r = funnelPrices.find(x => x.product_id === prod && x.country === (funnelCountry || 'CA')) || funnelPrices.find(x => x.product_id === prod && x.country === 'CA');
-  return r ? { cents: r.cents, currency: r.currency } : null;
-}
-// What the card says, from plan_mine (or, before migration 0063, from supporter_mine)
-function memberWords(P) {
-  const M = (P && P.plan) || {}, now = M.now || (P && P.sup) || {}, sub = M.sub || null;
-  const L = (PORTAL && PORTAL.plans) || { list: [] }, nm = id => ((L.list.find(p => p.id === id)) || { name: id }).name;
-  const life = M.lifetime || now.kind === 'lifetime';
-  const id = life ? 'lifetime' : sub && benefitsWeb(sub) ? MEMBER_ID[sub.product] || 'guardian' : now.kind === 'monthly' ? MEMBER_ID[now.product] || 'guardian' : now.kind === 'free' ? 'gift' : 'free';
-  const source = life ? (now.source || 'play') : sub ? sub.source : now.source || null;
-  const name = id === 'gift' ? nm('guardian') + ' (' + MEMBER_TEXT.gift.toLowerCase() + ')' : nm(id);
-  return { id, name, source, sub, life, M, supportLine: 'Your plan: ' + name + '.' };
-}
-const benefitsWeb = s => s && (s.state === 'active' || s.state === 'grace' || (s.state === 'cancelled' && s.until && Date.parse(s.until) > Date.now()));
-async function renderMembership(P) {
-  const el = $('memberBody'); if (!el || !P) return;
-  if (!funnelPrices) { await funnelPrice('supporter_monthly', funnelCountry || 'CA'); }
-  const W = memberWords(P), L = (PORTAL && PORTAL.plans) || null, sub = W.sub, M = W.M, card = W.source === 'stripe';
-  const web = PORTAL_CFG.buyLive === 1 && PORTAL_CFG.webPay === 1;
-  const pr = memberPrice(W.id), per = id => (L && (L.list.find(p => p.id === id) || {}).per) || '';
-  const priceLine = id => { const q = memberPrice(id); return q ? cadWords(q.cents, q.currency) + (per(id) === 'month' ? ' a month' : per(id) === 'once' ? ' once' : '') : ''; };
-  const change = M.change && M.change.at ? M.change : null, pending = change || (sub && sub.pending ? { kind: 'down', to: sub.pending, at: sub.until } : null);
-  let status = '';
-  if (W.life) status = MEMBER_TEXT.yours;
-  else if (sub && sub.state === 'cancelled') status = fillW(MEMBER_TEXT.ends, { d: longDay(sub.until) });
-  else if (pending && pending.kind === 'down') status = fillW(MEMBER_TEXT.moves, { p: (memberWords({ plan: { sub: { product: pending.to, state: 'active', source: W.source } } }).name), d: longDay(pending.at) });
-  const problem = sub && sub.state === 'grace' ? fillW(card ? MEMBER_TEXT.problem : MEMBER_TEXT.problemPlay, { n: M.grace_days || 7 }) : '';
-  const nextPay = sub && sub.state === 'active' && sub.until ? longDay(sub.until) + (pr ? ', ' + cadWords(pr.cents, pr.currency) + (card ? ' plus tax' : '') : '') : '';
-  const paid = sub || W.life ? (card ? MEMBER_TEXT.card : MEMBER_TEXT.play) : W.id === 'gift' ? MEMBER_TEXT.gift : '';
-  const canUndo = card && sub && (sub.state === 'cancelled' || sub.pending);
-  let h = '';
-  if (memberView === 'card' || memberView === 'step') {
-    h += `<div class="card" id="memberCard"><b>Your plan</b><div class="mgrid" style="display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:8px 0">` +
-      `<span class="muted">${MEMBER_TEXT.plan}</span><b>${esc(W.name)}${W.id !== 'free' && W.id !== 'gift' && priceLine(W.id) ? '. ' + esc(priceLine(W.id)) : ''}</b>` +
-      (paid ? `<span class="muted">${MEMBER_TEXT.paidWith}</span><span>${esc(paid)}</span>` : '') +
-      (nextPay ? `<span class="muted">${MEMBER_TEXT.next}</span><span>${esc(nextPay)}</span>` : '') + '</div>' +
-      (W.id === 'free' && P.profile && P.profile.plan && P.profile.plan !== 'free' ? `<p>You picked <b>${esc(((L && L.list.find(x => x.id === P.profile.plan)) || { name: P.profile.plan }).name)}</b>. Finish in the Android app: Settings, For grown-ups, Membership, Finish now.${web ? ' Or pay for it below by card.' : ''}</p>` : '') +
-      (status ? `<p><b>${esc(status)}</b>${canUndo ? ` <button class="secondary" data-member="undo">${MEMBER_TEXT.undo}</button>` : ''}</p>` : '') +
-      (problem ? `<p class="err">${esc(problem)}</p>` : '') +
-      `<p class="muted">${MEMBER_TEXT.safe}</p>` +
-      (sub && !card ? `<p>${esc(MEMBER_TEXT.playHow)}</p><p><a class="button" href="${esc(memberPlayUrl(sub.product))}" target="_blank" rel="noopener" data-member-out="play">${MEMBER_TEXT.playBtn}</a> ${sub.state !== 'cancelled' ? `<button class="secondary" data-member="cancel">${MEMBER_TEXT.cancel}</button>` : ''}</p>` : '') +
-      (sub && card && !W.life ? `<div class="row" style="gap:8px;flex-wrap:wrap">${sub.state !== 'cancelled' ? `<button data-member="pick">${MEMBER_TEXT.change}</button>` : ''}<button class="secondary" data-pay="billing">${MEMBER_TEXT.billing}</button>${sub.state !== 'cancelled' ? `<button class="secondary" data-member="cancel">${MEMBER_TEXT.cancel}</button>` : ''}</div>` : '') +
-      `<div id="memberMsg" role="status" style="margin-top:8px"></div>` +
-      (memberView === 'step' ? `<div id="payMsg" class="muted" role="status"></div><div class="row hide" id="payCodeRow"><input id="payCode" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="max-width:160px"><button data-pay="verify">Confirm</button></div>` : '') + '</div>';
-    if (L) h += `<div class="card"><b>Plans</b><div class="muted">${esc(L.line)}</div><div class="fplans">` + L.list.map(p =>
-      `<div class="fplan${p.recommended ? ' rec' : ''}${p.id === W.id ? ' chosen' : ''}"><b>${esc(p.name)}</b>${p.recommended ? ` <span class="tag">${MEMBER_TEXT.recommended}</span>` : ''}${p.id === W.id ? ` <span class="tag">${MEMBER_TEXT.current}</span>` : ''}` +
-      `<div class="muted">${esc(p.id === 'free' ? MEMBER_TEXT.free : priceLine(p.id))}</div><ul>${p.gives.map(g => `<li>${esc(g)}</li>`).join('')}</ul>` +
-      (web && W.id === 'free' && p.product ? `<button data-pay="choose" data-plan="${esc(p.id)}">${esc(p.button || 'Choose')}</button>` : '') + '</div>').join('') +
-      `</div><div class="muted">${W.id === 'free' ? esc(MEMBER_TEXT.freeHow) + (web ? ' ' + esc(MEMBER_TEXT.freeWeb) : '') + ' ' : ''}${esc(MEMBER_TEXT.receipts)}</div></div>`;
-  } else if (memberView === 'pick') {
-    const order = ['free', 'guardian', 'family', 'lifetime'], cur = order.indexOf(W.id);
-    h += `<div class="card"><b>${MEMBER_TEXT.pickHead}</b><div class="fplans" style="margin-top:8px">` + order.map(id => { const p = L.list.find(x => x.id === id) || { name: id, gives: [] };
-      return `<div class="fplan${id === W.id ? ' chosen' : ''}${id === memberPick ? ' rec' : ''}"><b>${esc(p.name)}</b>${id === W.id ? ` <span class="tag">${MEMBER_TEXT.current}</span>` : ''}<div class="muted">${esc(id === 'free' ? MEMBER_TEXT.free : priceLine(id))}</div>` +
-        (id !== W.id ? `<button class="${id === memberPick ? '' : 'secondary'}" data-member="choose" data-to="${id}">${esc(p.name)}</button>` : '') + '</div>'; }).join('') + '</div>';
-    if (memberPick) {
-      const to = memberPick, toName = (L.list.find(x => x.id === to) || { name: to }).name, at = sub && sub.until ? longDay(sub.until) : '';
-      if (to === 'lifetime') h += `<p>${esc(MEMBER_TEXT.lifeLine)}</p><p><button data-pay="choose" data-plan="lifetime">${MEMBER_TEXT.lifeGo}</button></p>`;
-      else if (order.indexOf(to) > cur) {
-        const a = memberPrice(to), b = pr, start = sub && sub.until ? Date.parse(sub.until) - 30 * 864e5 : Date.now();
-        const left = a && b ? Math.max(0, Math.round((a.cents - b.cents) * Math.max(0, Date.parse(sub.until) - Date.now()) / Math.max(1, Date.parse(sub.until) - start))) : null;
-        h += `<p>${esc(fillW(MEMBER_TEXT.upToday, { a: left !== null ? cadWords(left, a.currency) : '', d: at, p: a ? cadWords(a.cents, a.currency) : '' }))}</p><p><button data-member="go" data-to="${to}">${esc(fillW(MEMBER_TEXT.upGo, { p: toName }))}</button> <button class="secondary" data-member="back">${MEMBER_TEXT.keep}</button></p>`;
-      } else {
-        const games = (P.games || []), chosen = (M.choices && M.choices.game) || '';
-        h += `<h3>${esc(fillW(MEMBER_TEXT.downHead, { p: toName, d: at }))}</h3><p>${esc(fillW(MEMBER_TEXT.downKeep, { p: W.name }))}</p>` +
-          (to === 'free' && games.length > 1 ? `<p><b>${MEMBER_TEXT.whoReports}</b></p><div class="row" style="flex-wrap:wrap;gap:8px">` + games.map(g => `<label class="fcheck"><input type="radio" name="memberGame" value="${esc(g.tag || g.name)}"${(g.tag || g.name) === chosen ? ' checked' : ''}> ${esc(g.name)}${g.tag ? ' <b>' + esc(g.tag) + '</b>' : ''}</label>`).join('') + '</div>' : '') +
-          (to === 'free' ? `<p><b>${MEMBER_TEXT.onDay}</b></p><ul><li>${MEMBER_TEXT.dayChest}</li><li>${MEMBER_TEXT.dayHistory}</li><li>${MEMBER_TEXT.daySaves}</li></ul>` : W.id === 'family' ? `<ul><li>${MEMBER_TEXT.daySeats}</li></ul>` : '') +
-          `<p class="muted">${MEMBER_TEXT.remind}</p><p><button data-member="${to === 'free' ? 'docancel' : 'go'}" data-to="${to}">${esc(fillW(MEMBER_TEXT.downGo, { p: toName, d: at }))}</button> <button class="secondary" data-member="back">${esc(fillW('Keep {p}', { p: W.name }))}</button></p>`;
-      }
-    } else h += `<p><button class="secondary" data-member="back">${MEMBER_TEXT.keep}</button></p>`;
-    h += `<div id="memberMsg" role="status"></div><div id="payMsg" class="muted" role="status"></div><div class="row hide" id="payCodeRow"><input id="payCode" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="max-width:160px"><button data-pay="verify">Confirm</button></div></div>`;
-  } else if (memberView === 'cancel') {
-    const at = sub && sub.until ? longDay(sub.until) : '', reasons = (M.reasons && M.reasons.length ? M.reasons : Object.keys(MEMBER_TEXT.reasons)).filter(k => MEMBER_TEXT.reasons[k]);
-    h += `<div class="card"><b>${MEMBER_TEXT.cancelHead}</b><p>${esc(card ? fillW(MEMBER_TEXT.cancelLine, { p: W.name, d: at }) : MEMBER_TEXT.cancelPlay)}</p><p class="muted">${MEMBER_TEXT.safe}</p>` +
-      `<fieldset style="border:0;padding:0"><legend>${MEMBER_TEXT.why}</legend>` + reasons.map(k => `<label class="fcheck"><input type="radio" name="memberWhy" value="${k}"> ${esc(MEMBER_TEXT.reasons[k])}</label>`).join('') + '</fieldset>' +
-      `<p><button data-member="docancel">${MEMBER_TEXT.cancel}</button> <button class="secondary" data-member="back">${MEMBER_TEXT.keep}</button></p>` +
-      `<div id="memberMsg" role="status"></div><div id="payMsg" class="muted" role="status"></div><div class="row hide" id="payCodeRow"><input id="payCode" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="max-width:160px"><button data-pay="verify">Confirm</button></div></div>`;
-  }
-  el.innerHTML = h;
-}
-const memberPlayUrl = product => 'https://play.google.com/store/account/subscriptions?sku=' + encodeURIComponent(product || '') + '&package=com.drenerics.adventurers';
-// A card plan's change, cancel or undo: the money step first (a new sign-in, as paying), then the server
-async function memberStep(change) {
-  const { data: token, error } = await sb.rpc('money_step_begin');
-  const m = $('payMsg') || $('memberMsg');
-  if (error || !token) { if (m) m.textContent = 'Connect to the internet to go on.'; return; }
-  payPend = { token, change, where: 'membership', at: Date.now() };
-  moneyRec('money_signin_asked');
-  if (m) m.innerHTML = `<b>${MEMBER_TEXT.step}</b> <button class="secondary" data-pay="google">Continue with Google</button> <button class="secondary" data-pay="email">Email me a code</button>`;
-}
-async function memberSend(change, step) {
-  const { data: { session } } = await sb.auth.getSession();
-  const r = await fetch(SUPABASE_URL + '/functions/v1/purchase-engine', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token },
-    body: JSON.stringify({ ...change, step }) }).then(x => x.json()).catch(() => ({ error: 'server' }));
-  portalRec('plan_' + change.action, 'membership');
-  if (r && r.ok && r.play) { location.href = memberPlayUrl(((parentState.plan || {}).sub || {}).product); return; }
-  const L = (PORTAL && PORTAL.plans) || { list: [] }, toName = change.to ? ((L.list.find(x => x.id === MEMBER_ID[change.to]) || { name: change.to }).name) : '';
-  const msg = r && r.ok ? fillW(MEMBER_TEXT.done[r.kind || change.action] || MEMBER_TEXT.done.undo, { p: toName, d: r.at ? longDay(r.at) : '' }) : (MEMBER_TEXT.errors[r && r.error] || MEMBER_TEXT.errors.server);
-  if (r && r.ok) { const { data } = await sb.rpc('plan_mine').then(x => x, () => ({ data: null })); if (data) parentState.plan = data; }
-  memberView = 'card'; memberPick = ''; renderMembership(parentState);
-  setTimeout(() => { const m = $('memberMsg'); if (m) m.textContent = msg; }, 50);
-}
-document.addEventListener('click', async e => {
-  const t = e.target.closest && e.target.closest('[data-member]');
-  if (!t || !parentState) return;
-  e.preventDefault();
-  const a = t.dataset.member, W = memberWords(parentState);
-  if (a === 'pick') { memberView = 'pick'; memberPick = ''; portalRec('plan_view', 'membership'); return renderMembership(parentState); }
-  if (a === 'cancel') { memberView = 'cancel'; portalRec('plan_view', 'membership'); return renderMembership(parentState); }
-  if (a === 'back') { memberView = 'card'; memberPick = ''; return renderMembership(parentState); }
-  if (a === 'choose') { memberPick = t.dataset.to; return renderMembership(parentState); }
-  if (a === 'go') { const g = document.querySelector('input[name="memberGame"]:checked'); if (g) await sb.rpc('plan_choice_set', { p_game: g.value, p_seat: null }).then(() => {}, () => {}); return memberStep({ action: 'change', to: MEMBER_PRODUCT[t.dataset.to] }); }
-  if (a === 'docancel') {
-    const why = document.querySelector('input[name="memberWhy"]:checked'), g = document.querySelector('input[name="memberGame"]:checked');
-    if (g) await sb.rpc('plan_choice_set', { p_game: g.value, p_seat: null }).then(() => {}, () => {});
-    const change = { action: 'cancel', reason: why ? why.value : null };
-    if (W.source !== 'stripe') return memberSend(change, null);   // a Google Play plan: the reason is kept, then Google Play opens
-    return memberStep(change);
-  }
-  if (a === 'undo') return memberStep({ action: 'undo' });
-});
-// ---- end of membership ----
 // Account, Your details (SPEC-100): what the sign-up steps kept, to change or remove. Only for a grown-up who has them.
 function renderDetails(P) {
   const el = $('detailsCard'); if (!el) return;
@@ -3409,15 +3241,6 @@ document.addEventListener('click', async e => {
   }
 });
 // ---- end of purchase engine and AI costs ----
-// ---- Plan changes per week (SPEC-127, owner only) ----
-// Counts only: moves up, moves down, cancels, undos, Lifetime over a monthly plan, two plans merged, and cancel reasons.
-async function loadPlanCounts() {
-  const { data, error } = await sb.rpc('plan_counts_owner');
-  if (error) { $('planCounts').textContent = 'Not set up in the database yet (migration 0063).'; return; }
-  const rows = data || [];
-  $('planCounts').innerHTML = rows.length ? '<table><tr><th>Week of</th><th>Up</th><th>Down</th><th>Cancel</th><th>Undo</th><th>Lifetime</th><th>Merged</th><th>Costs too much</th><th>Not used enough</th><th>Child stopped</th><th>Other</th></tr>' +
-    rows.map(r => `<tr><td>${esc(r.week)}</td>${['up', 'down', 'cancel', 'undo', 'lifetime', 'merge', 'cost', 'use', 'stopped', 'other'].map(k => `<td>${Number(r[k]) || 0}</td>`).join('')}</tr>`).join('') + '</table>' : 'No plan changes in the last 12 weeks.';
-}
 // ---- Staff lives, AI (0.6.256, SPEC-109) ----
 // Owner only: staff_lives_owner and the staff_plans table answer nothing to anyone else. Pause is the Market prices row
 // lives_on (who, when, Undo); Reject marks one plan, which games then do not use (the built-in lines instead).

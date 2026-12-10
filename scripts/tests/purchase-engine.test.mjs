@@ -68,7 +68,7 @@ test('done when 2 and 3: Google\'s notices (paid offline, renewals, payment prob
 
 test('done when 4 and 5: no offer or price on a child\'s screen; Buy asks for the money check and the budget', () => {
   // the offers are drawn only inside For grown-ups, Account, and only for products the owner switched on with buy_live
-  assert.match(game, /membership: \(\) => \{ renderMember\(''\); renderSupport\(''\); \}/);   // SPEC-127: offers moved to For grown-ups, Membership (Account opens it)
+  assert.match(game, /account: \(\) => \{ renderSupport\(''\);/);
   assert.match(screen, /supOffers = \(Array\.isArray\(data\) \? data : \[\]\)\.filter\(o => BUY_ON\.has\(o\.product_id\)\)/);
   assert.match(game, /BUY_ON = v\.buy_live === 1 \?/);
   assert.match(sql, /m\.key = 'buy_live' and m\.value = 1/);

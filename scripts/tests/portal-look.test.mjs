@@ -41,18 +41,15 @@ test('done when 2: no row, button or word of SPEC-067 is missing, moved or renam
   assert.deepEqual(list.home, before.home);
 });
 
-test('done when 3: six parts with fixed names (seven with SPEC-127\'s Membership); Support only on the website and only while offers are on (or a Supporter family)', () => {
-  assert.deepEqual(list.parts.map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account', 'Membership', 'Support']);
-  assert.deepEqual(list.parts.map(p => p.short), ['Home', 'Activity', 'Limits', 'Learning', 'Account', 'Plan', 'Support']);
-  const mem = list.parts.find(p => p.id === 'membership');
-  assert.equal(mem.where, undefined, 'SPEC-127: Membership is in the portal and the app'); assert.equal(mem.when, 'offers');
-  assert.match(admin, /<section id="partMembership" data-part="membership" class="part hide">/);
+test('done when 3: six parts with fixed names; Support only on the website and only while offers are on (or a Supporter family)', () => {
+  assert.deepEqual(list.parts.map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account', 'Support']);
+  assert.deepEqual(list.parts.map(p => p.short), ['Home', 'Activity', 'Limits', 'Learning', 'Account', 'Support']);
   const sup = list.parts.find(p => p.id === 'support');
   assert.deepEqual(sup.where, ['web']); assert.equal(sup.when, 'offers');
   assert.match(admin, /const offersShown = \(\) => PORTAL_CFG\.buyLive === 1 \|\| !!\(parentState && parentState\.sup && parentState\.sup\.kind\);/);
   assert.match(admin, /<section id="partSupport" data-part="support" class="part hide">/);
   assert.match(admin, /\$\('partHead'\)\.textContent = /, 'each part keeps its full name as its heading');
-  assert.match(game, /const pParts = \(\) => \(pList \|\| P_FALLBACK\)\.parts\.filter\(p => \(!p\.where \|\| p\.where\.includes\('game'\)\) && \(p\.when !== 'offers' \|\| BUY_ON\.size > 0 \|\| supIsOn\(\)\)\);/, 'the game keeps five tiles, plus Membership while plans are offered or held');
+  assert.match(game, /const pParts = \(\) => \(pList \|\| P_FALLBACK\)\.parts\.filter\(p => !p\.where \|\| p\.where\.includes\('game'\)\);/, 'the game keeps five tiles');
 });
 
 test('done when 4: the card\'s numbers match Learning and Activity (stand-in save)', () => {
@@ -124,7 +121,7 @@ test('done when 9: the guide, the help centre and the release notes show it', ()
 const require = createRequire(import.meta.url);
 let chromium = null; try { ({ chromium } = require('playwright')); } catch (e) {}
 const CHROME = process.env.CHROME_PATH || '';
-test('done when 3 (browser): six bottom buttons (seven since SPEC-127) fit a 360 and a 412 phone without wrapping or scrolling', { skip: !chromium || !CHROME ? 'needs Chromium (CHROME_PATH)' : false }, async () => {
+test('done when 3 (browser): six bottom buttons fit a 360 and a 412 phone without wrapping or scrolling', { skip: !chromium || !CHROME ? 'needs Chromium (CHROME_PATH)' : false }, async () => {
   const dir = path.join(root, 'www');
   const server = http.createServer((req, res) => { const p = path.join(dir, req.url.split('?')[0]); if (!p.startsWith(dir) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': p.endsWith('.css') ? 'text/css' : 'text/html' }); fs.createReadStream(p).pipe(res); });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -140,8 +137,7 @@ test('done when 3 (browser): six bottom buttons (seven since SPEC-127) fit a 360
       assert.equal(new Set(m.tops).size, 1, width + ': one row');
       assert.ok(!m.scroll, width + ': no sideways scroll');
       assert.ok(m.lines.every(n => n === 1), width + ': labels on one line ' + m.lines);
-      // SPEC-127's seventh part (Membership): 51 px each on a 360 phone, above Google's 48 dp minimum touch target
-      if (width >= 360) assert.ok(m.w.every(w => w >= (list.parts.length > 6 ? 48 : 56)), width + ': each wide enough ' + m.w);
+      if (width >= 360) assert.ok(m.w.every(w => w >= 56), width + ': each at least 56 wide ' + m.w);
       if (width < 360) assert.equal(m.font, '11px', 'labels shrink to 11 points before they wrap');
       await page.close();
     }

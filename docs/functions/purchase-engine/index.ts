@@ -21,16 +21,10 @@
 //        Google Play's price in that country. { ok, url } or { error }.
 //   POST { action: 'billing' }                                   grown-up signed in: Stripe's billing page (manage or cancel).
 //   POST from Stripe, signed (Stripe-Signature, STRIPE_WEBHOOK_SECRET): paid, renewed, changed, ended, refunded, disputed.
-//   POST { action: 'change', to, step }                        (SPEC-127) the payer on the website: a card plan moves up now
-//        (the difference charged) or down at the next payment date. { ok, kind, at? } or { error }.
-//   POST { action: 'cancel', reason?, step? }                   a card plan ends at the end of the paid time (step needed); a
-//        Google Play plan: only the optional reason is kept, the grown-up cancels in Google Play. { ok, at? } or { error }.
-//   POST { action: 'undo', step }                               a card plan's waiting move down or cancel is undone.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { ORIGINS, PACKAGE, readStart, readVerify, startAnswer, readNotice, oneTimeState, subState, subPaid, subExpiry, buyerOf, gives,
   cents, capCad, anthropicAmount, warnings, warnEmail, pushClaimsOk, SITE, STRIPE_VERSION, stripeForm, stripeSigOk, readCheckout, webStartAnswer,
-  checkoutParams, readStripe, PLAN_RANK, planMove, prorate, readPlanCall, planKeep, stripePriceParams, stripeUpParams, stripeDownPhases,
-  STRIPE_PORTAL_CONFIG, remindDue, planMail, planMailFull } from './logic.mjs';
+  checkoutParams, readStripe } from './logic.mjs';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const cors = (req: Request) => { const o = req.headers.get('origin') || ''; return { 'access-control-allow-origin': ORIGINS.includes(o) ? o : ORIGINS[0], 'vary': 'origin', 'access-control-allow-headers': 'content-type, apikey, authorization', 'access-control-allow-methods': 'POST, OPTIONS' }; };
@@ -90,7 +84,6 @@ async function googleSigned(req: Request): Promise<boolean> {
 // ---- One purchase token: ask Google, acknowledge, record, give once ----
 async function handle(token: string, productId: string, hintUser: string | null): Promise<{ ok: boolean, state: string }> {
   const { data: product } = await db.from('products').select('*').eq('product_id', productId).maybeSingle();
-  let pendingProduct: string | null = null, linked: string | null = null;
   if (!product) return { ok: false, state: 'unknown' };
   const th = await sha(token), S = await settings();
   let state = 'none', order: string | null = null, buyer: string | null = null, first = true, expiry: string | null = null;
@@ -98,11 +91,6 @@ async function handle(token: string, productId: string, hintUser: string | null)
     const g = await play('/purchases/subscriptionsv2/tokens/' + encodeURIComponent(token));
     if (!g.ok) return { ok: false, state: 'google' };
     state = subState(g.j); order = g.j.latestOrderId || null; buyer = buyerOf(g.j); expiry = subExpiry(g.j);
-    // SPEC-127: Google's line item says which plan is held now; a move down waiting for renewal is its deferred replacement
-    const item = (g.j.lineItems || [])[0] || {};
-    if (item.productId && item.productId !== productId) { const { data: cur } = await db.from('products').select('*').eq('product_id', item.productId).maybeSingle(); if (cur) { productId = item.productId; Object.assign(product, cur); } }
-    pendingProduct = (item.deferredItemReplacement && item.deferredItemReplacement.productId) || null;
-    linked = g.j.linkedPurchaseToken || null;
     if (subPaid(state) && g.j.acknowledgementState === 'ACKNOWLEDGEMENT_STATE_PENDING')
       await play('/purchases/subscriptions/' + encodeURIComponent(productId) + '/tokens/' + encodeURIComponent(token) + ':acknowledge', 'POST', {});
   } else {
@@ -117,13 +105,11 @@ async function handle(token: string, productId: string, hintUser: string | null)
   if (buyer) { const { data } = await db.from('buyers').select('user_id').eq('obf', buyer).maybeSingle(); if (data) user = data.user_id; }
   await db.from('play_tokens').upsert({ token_hash: th, token, product_id: productId, user_id: user }, { onConflict: 'token_hash' });
   if (product.kind === 'subs') {
-    const { data: was } = await db.from('subscriptions').select('state,first_order,grace_since,product_id').eq('token_hash', th).maybeSingle();
+    const { data: was } = await db.from('subscriptions').select('state,first_order').eq('token_hash', th).maybeSingle();
     first = !was || !was.first_order || was.first_order === order;
     await db.from('subscriptions').upsert({ token_hash: th, user_id: user, product_id: productId, state, expires_at: expiry,
-      first_order: was && was.first_order || order, latest_order: order, updated_at: new Date().toISOString(), pending_product: pendingProduct,
-      grace_since: state === 'grace' ? (was && was.grace_since) || new Date().toISOString() : null }, { onConflict: 'token_hash' });
+      first_order: was && was.first_order || order, latest_order: order, updated_at: new Date().toISOString() }, { onConflict: 'token_hash' });
     if (!was || was.state !== state) await rec('subscription_state', productId + ' ' + state);
-    if (user) await playPlanSeen(user, th, was, { state, product: productId, expiry, pending: pendingProduct, linked: linked ? await sha(linked) : null });
   }
   if (!order) return { ok: true, state };
   const paid = product.kind === 'subs' ? subPaid(state) : state === 'paid';
@@ -157,7 +143,6 @@ async function handle(token: string, productId: string, hintUser: string | null)
     const { data: isNew } = await db.rpc('engine_grant', { u: user, p_key: 'play:' + order, p_purchase: pid, p_product: productId, p_gems: g.gems, p_talks: g.talks, p_features: g.features });
     if (isNew) {
       await rec('purchase_completed', productId + (product.kind === 'subs' && !first ? ' renewal' : ''));
-      if (user) await onePlan(user).catch(e => console.log('one plan', String(e)));
       if (product.kind === 'consumable') await play('/purchases/products/' + encodeURIComponent(productId) + '/tokens/' + encodeURIComponent(token) + ':consume', 'POST', {});
     }
   }
@@ -255,19 +240,18 @@ async function hourly() {
     const { error } = await db.from('ai_flags').insert({ user_id: h.user_id, month: capRow.month });
     if (!error) await rec('high_usage_flagged', h.over_pct === null ? 'over' : 'over ' + h.over_pct + '%');
   }
-  await planHourly(S).catch(e => console.log('plan hourly', String(e)));   // SPEC-127
   out.cap = row.cap_cad; out.sync = row.sync_state; out.warnings = w;
   return out;
 }
 
 // ---- Stripe, the second payment source (SPEC-100 version 4, part E) ----
-async function stripe(path: string, body?: Record<string, unknown>, idem?: string, method?: string) {
+async function stripe(path: string, body?: Record<string, unknown>, idem?: string) {
   const key = Deno.env.get('STRIPE_SECRET_KEY');
   if (!key) return { ok: false, j: null as any };
   const h: Record<string, string> = { authorization: 'Bearer ' + key, 'stripe-version': STRIPE_VERSION };
   if (body) h['content-type'] = 'application/x-www-form-urlencoded';
   if (idem) h['idempotency-key'] = idem;
-  const r = await fetch('https://api.stripe.com/v1' + path, { method: method || (body ? 'POST' : 'GET'), headers: h, body: body ? stripeForm(body) : undefined });
+  const r = await fetch('https://api.stripe.com/v1' + path, { method: body ? 'POST' : 'GET', headers: h, body: body ? stripeForm(body) : undefined });
   const j = await r.json().catch(() => null);
   if (!r.ok) console.log('stripe', path, r.status, j && j.error && j.error.type);
   return { ok: r.ok, j };
@@ -313,7 +297,7 @@ async function checkout(user: any, b: any) {
 async function billing(user: any) {
   const customer = await stripeCustomer(user.id, false);
   if (!customer) return { error: 'none' };
-  const s = await stripe('/billing_portal/sessions', { customer, return_url: SITE + '/parents#membership', ...(await portalConfig()) });
+  const s = await stripe('/billing_portal/sessions', { customer, return_url: SITE + '/parents?part=support' });
   return s.ok && s.j?.url ? { ok: true, url: s.j.url } : { error: 'server' };
 }
 // paid: a one-time payment (Checkout) or a subscription's invoice (first month or a renewal). Written and given once.
@@ -347,25 +331,17 @@ async function stripePaid(n: any) {
   if (!pid) return;
   const g = gives(product, S, n.first);
   const { data: isNew } = await db.rpc('engine_grant', { u: user, p_key: 'stripe:' + n.order, p_purchase: pid, p_product: product.product_id, p_gems: g.gems, p_talks: g.talks, p_features: g.features });
-  if (isNew) { await rec('purchase_completed', product.product_id + ' web' + (n.sub && !n.first ? ' renewal' : '')); await onePlan(user).catch(e => console.log('one plan', String(e))); }
+  if (isNew) await rec('purchase_completed', product.product_id + ' web' + (n.sub && !n.first ? ' renewal' : ''));
 }
 async function stripeSub(n: any) {
   const th = await sha('stripe:' + n.sub);
-  const { data: was } = await db.from('subscriptions').select('state,user_id,product_id,grace_since,pending_product').eq('token_hash', th).maybeSingle();
+  const { data: was } = await db.from('subscriptions').select('state,user_id').eq('token_hash', th).maybeSingle();
   const until = n.until ? new Date(n.until * 1000).toISOString() : undefined;
-  // SPEC-127: the plan Stripe holds now (a move up, or a move down whose date came); a payment problem's start
-  const grace = n.state === 'grace' ? (was && was.grace_since) || new Date().toISOString() : null;
   if (was) {
-    const moved = n.product && n.product !== was.product_id;
-    await db.from('subscriptions').update({ state: n.state, ...(until ? { expires_at: until } : {}), ...(moved ? { product_id: n.product } : {}),
-      ...(moved && was.pending_product === n.product ? { pending_product: null } : {}), grace_since: grace, updated_at: new Date().toISOString() }).eq('token_hash', th);
-    if (moved && was.user_id) await db.from('plan_changes').update({ state: 'done', done_at: new Date().toISOString() })
-      .eq('user_id', was.user_id).eq('sub_hash', th).eq('state', 'pending').eq('kind', 'down').eq('to_product', n.product);
-    if (n.state === 'ended' && was.user_id) await db.from('plan_changes').update({ state: 'done', done_at: new Date().toISOString() })
-      .eq('user_id', was.user_id).eq('sub_hash', th).eq('state', 'pending');
+    await db.from('subscriptions').update({ state: n.state, ...(until ? { expires_at: until } : {}), updated_at: new Date().toISOString() }).eq('token_hash', th);
   } else if (n.user && n.product && n.state !== 'ended') {
     await db.from('subscriptions').upsert({ token_hash: th, source: 'stripe', stripe_sub: n.sub, user_id: n.user, product_id: n.product, state: n.state,
-      expires_at: until || null, grace_since: grace, updated_at: new Date().toISOString() }, { onConflict: 'token_hash' });
+      expires_at: until || null, updated_at: new Date().toISOString() }, { onConflict: 'token_hash' });
   }
   if (!was || was.state !== n.state) await rec('subscription_state', (n.product || 'stripe') + ' ' + n.state);
 }
@@ -377,224 +353,6 @@ async function stripeRefund(n: any) {
   const { data: pid } = await db.rpc('purchase_refunded', { p_order: p.order_id, p_route: n.dispute ? 'chargeback' : 'us' });
   if (pid) { await db.rpc('engine_take_back', { p_purchase: pid }); await rec('subscription_state', n.dispute ? 'dispute' : 'refund'); }
 }
-// ---- Change or cancel your plan (SPEC-127 v2, EPIC-7; migration 0063) ----
-// Only the paying grown-up (the account the plan belongs to) reaches these. Perks are given and taken only after Stripe's or
-// Google's confirmation. Records: plan_change (kind and a reason word), plan_email (kind): no family named.
-const nowIso = () => new Date().toISOString();
-const planRec = (kind: string, detail = '') => rec('plan_change', (kind + ' ' + detail).trim());
-const benefits = (s: any) => !s.replaced_by && (s.state === 'active' || s.state === 'grace' || (s.state === 'cancelled' && s.expires_at && Date.parse(s.expires_at) > Date.now()));
-async function liveSubs(user: string) {
-  const { data } = await db.from('subscriptions').select('*').eq('user_id', user).is('replaced_by', null).in('product_id', ['supporter_monthly', 'family_monthly']);
-  return (data || []).filter(benefits).sort((a: any, b: any) => String(b.expires_at || '').localeCompare(String(a.expires_at || '')));
-}
-async function hasLifetime(user: string) {
-  const { data } = await db.from('purchases').select('id').eq('user_id', user).eq('product_id', 'supporter_lifetime').in('state', ['paid', 'refund_asked']).limit(1);
-  return !!(data && data.length);
-}
-async function planRow(user: string, r: Record<string, unknown>) {
-  const { data } = await db.from('plan_changes').insert({ user_id: user, state: 'done', done_at: r.state === 'pending' ? null : nowIso(), ...r }).select('id').maybeSingle();
-  return data && data.id;
-}
-// One email to the payer's own confirmed sign-in address. Not sent while the owner's Parent emails switch is paused, or
-// without the mailing address.
-async function mailPlan(user: string, kind: string, d: Record<string, unknown>) {
-  const key = Deno.env.get('RESEND_API_KEY');
-  if (!key) return false;
-  const { data: t } = await db.from('owner_text_settings').select('key,value').in('key', ['mail_address', 'parent_emails']);
-  const T = Object.fromEntries((t || []).map((r: any) => [r.key, r.value]));
-  if (T.parent_emails === 'paused') return false;
-  const { data: u } = await db.auth.admin.getUserById(user);
-  const to = u?.user && u.user.email_confirmed_at && !u.user.is_anonymous ? u.user.email : null;
-  const m = planMailFull(planMail(kind, d), to, T.mail_address);
-  if (!m) return false;
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify(m) }).catch(() => null);
-  if (r && r.ok) await rec('plan_email', kind); else console.log('plan email not sent', kind);
-  return !!(r && r.ok);
-}
-// Stripe's billing page set up once with only the card and invoices (builder question 2); its id kept as a text setting
-async function portalConfig(): Promise<Record<string, string>> {
-  const { data } = await db.from('owner_text_settings').select('value').eq('key', 'stripe_portal_config').maybeSingle();
-  if (data && /^bpc_/.test(data.value)) return { configuration: data.value };
-  const c = await stripe('/billing_portal/configurations', STRIPE_PORTAL_CONFIG as any, 'portal-config-v1');
-  if (!c.ok || !c.j?.id) return {};
-  await db.from('owner_text_settings').upsert({ key: 'stripe_portal_config', value: c.j.id }, { onConflict: 'key' });
-  return { configuration: c.j.id };
-}
-// Stop a monthly plan at once with a refund of its unused days (Lifetime bought over it, or two plans at once)
-async function stopWithRefund(row: any): Promise<{ cents: number | null, currency: string }> {
-  let refund: number | null = null, cur = 'CAD';
-  if (row.source === 'stripe' && row.stripe_sub) {
-    const g = await stripe('/subscriptions/' + row.stripe_sub + '?expand[]=latest_invoice');
-    if (g.ok) {
-      const inv = g.j.latest_invoice || {};
-      cur = String(inv.currency || 'cad').toUpperCase();
-      const amt = prorate(inv.amount_paid || 0, g.j.current_period_start, g.j.current_period_end);
-      if (amt > 0 && inv.payment_intent) { const r = await stripe('/refunds', { payment_intent: inv.payment_intent, amount: amt, metadata: { reason: 'plan_stopped' } }, 'plan-refund-' + row.stripe_sub); if (r.ok) refund = amt; }
-      if (g.j.schedule) await stripe('/subscription_schedules/' + (g.j.schedule.id || g.j.schedule) + '/release', {});
-      await stripe('/subscriptions/' + row.stripe_sub, undefined, undefined, 'DELETE');
-    }
-  } else {
-    const { data: t } = await db.from('play_tokens').select('token').eq('token_hash', row.token_hash).maybeSingle();
-    // Google refunds the unused days itself (revoke with a prorated refund; builder question 1)
-    if (t) { const r = await play('/purchases/subscriptionsv2/tokens/' + encodeURIComponent(t.token) + ':revoke', 'POST', { revocationContext: { proratedRefund: {} } }); if (!r.ok) console.log('play revoke', r.status); }
-  }
-  await db.from('subscriptions').update({ state: 'ended', updated_at: nowIso() }).eq('token_hash', row.token_hash);
-  await db.from('plan_changes').update({ state: 'undone' }).eq('user_id', row.user_id).eq('sub_hash', row.token_hash).eq('state', 'pending');
-  return { cents: refund, currency: cur };
-}
-// One plan per family (part F): Lifetime stops every monthly plan; two monthly plans keep the larger one
-async function onePlan(user: string) {
-  const subs = await liveSubs(user);
-  if (!subs.length) return;
-  if (await hasLifetime(user)) {
-    for (const s of subs) {
-      const r = await stopWithRefund(s);
-      await planRow(user, { source: s.source || 'play', kind: 'lifetime', from_product: s.product_id, to_product: 'supporter_lifetime', cents: r.cents, currency: r.currency, sub_hash: s.token_hash });
-      await planRec('lifetime'); await mailPlan(user, 'change', { kind: 'lifetime', from: s.product_id, cents: r.cents, currency: r.currency });
-    }
-    return;
-  }
-  if (subs.length < 2) return;
-  const all = subs.map((s: any) => ({ ...s, product: s.product_id, since: s.updated_at }));
-  const keep = all.reduce((a: any, b: any) => planKeep(a, b));
-  for (const s of all.filter((x: any) => x.token_hash !== keep.token_hash)) {
-    const r = await stopWithRefund(s);
-    await planRow(user, { source: s.source || 'play', kind: 'merge', from_product: s.product_id, to_product: keep.product_id, cents: r.cents, currency: r.currency, sub_hash: s.token_hash });
-    await planRec('merge'); await mailPlan(user, 'change', { kind: 'merge', from: s.product_id, to: keep.product_id, cents: r.cents, currency: r.currency });
-  }
-}
-// Google Play told us about a plan (verify, a notice or the hourly check): a replaced plan, a cancel or a restart
-async function playPlanSeen(user: string, th: string, was: any, n: { state: string, product: string, expiry: string | null, pending: string | null, linked: string | null }) {
-  if (n.linked && n.linked !== th) {
-    const { data: old } = await db.from('subscriptions').select('product_id,replaced_by').eq('token_hash', n.linked).maybeSingle();
-    if (old && !old.replaced_by) {
-      await db.from('subscriptions').update({ replaced_by: th, updated_at: nowIso() }).eq('token_hash', n.linked);
-      const k = n.pending ? 'down' : planMove(old.product_id, n.product);
-      if (k === 'up' || k === 'down') {
-        const to = n.pending || n.product;
-        await planRow(user, { source: 'play', kind: k, from_product: old.product_id, to_product: to, takes_effect: k === 'down' ? n.expiry : nowIso(), state: k === 'down' ? 'pending' : 'done', sub_hash: th });
-        await planRec(k); await mailPlan(user, 'change', { kind: k, from: old.product_id, to, at: n.expiry });
-      }
-    }
-  }
-  if (!was || was.state === n.state) return;
-  if (n.state === 'cancelled') {
-    // the grown-up cancelled in Google Play: the reason picked in Membership just before (if any) goes with it
-    const { data: ask } = await db.from('plan_changes').select('id').eq('user_id', user).eq('source', 'play').eq('kind', 'cancel').eq('state', 'pending')
-      .is('takes_effect', null).gt('created_at', new Date(Date.now() - 864e5).toISOString()).order('created_at', { ascending: false }).limit(1).maybeSingle();
-    if (ask) await db.from('plan_changes').update({ takes_effect: n.expiry, sub_hash: th, from_product: n.product, to_product: 'free' }).eq('id', ask.id);
-    else await planRow(user, { source: 'play', kind: 'cancel', from_product: n.product, to_product: 'free', takes_effect: n.expiry, state: 'pending', sub_hash: th });
-    await planRec('cancel'); await mailPlan(user, 'change', { kind: 'cancel', from: n.product, at: n.expiry });
-  } else if (n.state === 'active' && was.state === 'cancelled') {
-    await db.from('plan_changes').update({ state: 'undone' }).eq('user_id', user).eq('sub_hash', th).eq('kind', 'cancel').eq('state', 'pending');
-    await planRow(user, { source: 'play', kind: 'undo', from_product: n.product, sub_hash: th });
-    await planRec('undo'); await mailPlan(user, 'change', { kind: 'undo', from: n.product });
-  }
-}
-// The price of a plan in the currency the card plan is paid in (Google Play's price for that country, as Checkout)
-async function priceIn(productId: string, currency: string): Promise<number | null> {
-  const { data } = await db.from('product_prices').select('cents,country').eq('product_id', productId).eq('currency', currency);
-  const row = (data || []).sort((a: any, b: any) => (b.country === 'CA' ? 1 : 0) - (a.country === 'CA' ? 1 : 0))[0];
-  if (row) return row.cents;
-  const { data: p } = await db.from('products').select('play_price_cents,play_currency').eq('product_id', productId).maybeSingle();
-  return p && p.play_price_cents && (p.play_currency || 'CAD') === currency ? p.play_price_cents : null;
-}
-// The website's change, cancel and undo (the paying grown-up, after the money step: a new sign-in)
-async function planCall(user: any, b: any) {
-  const r = readPlanCall(b);
-  if (!r) return { error: 'bad' };
-  if (await hasLifetime(user.id)) return { error: 'lifetime' };
-  const sub = (await liveSubs(user.id))[0];
-  if (r.action === 'cancel' && sub && sub.source !== 'stripe') {
-    // a Google Play plan: the grown-up cancels in Google Play; only the optional reason is kept here
-    await planRow(user.id, { source: 'play', kind: 'cancel', from_product: sub.product_id, reason: r.reason, state: 'pending', sub_hash: sub.token_hash });
-    return { ok: true, play: true };
-  }
-  if (!sub) return { error: 'none' };
-  if (sub.source !== 'stripe') return { error: 'play' };
-  if (!Deno.env.get('STRIPE_SECRET_KEY')) return { error: 'off' };
-  const { data: stepOk } = await db.rpc('plan_step_use', { u: user.id, p_token: r.step || '' });
-  if (!stepOk) return { error: 'step' };
-  const g = await stripe('/subscriptions/' + sub.stripe_sub);
-  if (!g.ok) return { error: 'server' };
-  const endIso = new Date(g.j.current_period_end * 1000).toISOString(), sched = g.j.schedule ? (g.j.schedule.id || g.j.schedule) : null;
-  const release = async () => { if (sched) await stripe('/subscription_schedules/' + sched + '/release', {}); };
-  if (r.action === 'cancel') {
-    await release();
-    const u = await stripe('/subscriptions/' + sub.stripe_sub, { cancel_at_period_end: true });
-    if (!u.ok) return { error: 'server' };
-    await db.from('plan_changes').update({ state: 'undone' }).eq('user_id', user.id).eq('state', 'pending');
-    await db.from('subscriptions').update({ state: 'cancelled', pending_product: null, updated_at: nowIso() }).eq('token_hash', sub.token_hash);
-    await planRow(user.id, { source: 'stripe', kind: 'cancel', from_product: sub.product_id, to_product: 'free', takes_effect: endIso, state: 'pending', reason: r.reason, sub_hash: sub.token_hash });
-    await planRec('cancel', r.reason || ''); await mailPlan(user.id, 'change', { kind: 'cancel', from: sub.product_id, at: endIso });
-    return { ok: true, at: endIso };
-  }
-  if (r.action === 'undo') {
-    await release();
-    if (g.j.cancel_at_period_end) { const u = await stripe('/subscriptions/' + sub.stripe_sub, { cancel_at_period_end: false }); if (!u.ok) return { error: 'server' }; }
-    await db.from('subscriptions').update({ state: 'active', pending_product: null, updated_at: nowIso() }).eq('token_hash', sub.token_hash);
-    await db.from('plan_changes').update({ state: 'undone' }).eq('user_id', user.id).eq('state', 'pending');
-    await planRow(user.id, { source: 'stripe', kind: 'undo', from_product: sub.product_id, sub_hash: sub.token_hash });
-    await planRec('undo'); await mailPlan(user.id, 'change', { kind: 'undo', from: sub.product_id });
-    return { ok: true };
-  }
-  const kind = planMove(sub.product_id, r.to);
-  if (kind === 'lifetime') return { error: 'checkout' };   // Lifetime is bought on Stripe's page; the monthly plan then stops (onePlan)
-  if (kind !== 'up' && kind !== 'down') return { error: 'bad' };
-  const item = g.j.items && g.j.items.data && g.j.items.data[0];
-  const cur = String((item && item.price && item.price.currency) || 'cad').toUpperCase();
-  const { data: product } = await db.from('products').select('*').eq('product_id', r.to).maybeSingle();
-  const cents = product && await priceIn(r.to, cur);
-  if (!item || !product || !cents) return { error: 'price' };
-  const price = await stripe('/prices', stripePriceParams(product, cents, cur));
-  if (!price.ok || !price.j?.id) return { error: 'server' };
-  if (kind === 'up') {
-    // the difference for the days left, charged now; the grown-up's own limit for real money still counts
-    const extra = prorate(cents - ((item.price && item.price.unit_amount) || 0), g.j.current_period_start, g.j.current_period_end);
-    const { data: allow } = await db.rpc('money_allowance', { u: user.id });
-    const { data: spent } = await db.rpc('money_spent_month', { u: user.id });
-    if (allow !== null && allow !== undefined && Number(spent || 0) + extra > Number(allow)) return { error: 'over' };
-    await release();
-    const u = await stripe('/subscriptions/' + sub.stripe_sub, stripeUpParams(item.id, price.j.id, user.id, r.to), 'up-' + r.step);
-    if (!u.ok) return { error: u.j && u.j.error && u.j.error.type === 'card_error' ? 'card' : 'server' };
-    await db.from('plan_changes').update({ state: 'undone' }).eq('user_id', user.id).eq('state', 'pending');
-    await db.from('subscriptions').update({ product_id: r.to, pending_product: null, state: 'active', updated_at: nowIso() }).eq('token_hash', sub.token_hash);
-    await planRow(user.id, { source: 'stripe', kind: 'up', from_product: sub.product_id, to_product: r.to, cents: extra, currency: cur, sub_hash: sub.token_hash });
-    await planRec('up'); await mailPlan(user.id, 'change', { kind: 'up', from: sub.product_id, to: r.to, cents: extra, currency: cur });
-    return { ok: true, kind: 'up' };
-  }
-  await release();
-  const sch = await stripe('/subscription_schedules', { from_subscription: sub.stripe_sub }, 'sch-' + r.step);
-  const ph = sch.ok && sch.j && sch.j.phases && sch.j.phases[0];
-  if (!ph) return { error: 'server' };
-  const upd = await stripe('/subscription_schedules/' + sch.j.id, stripeDownPhases({ curPrice: item.price.id, start: ph.start_date, end: g.j.current_period_end, newPrice: price.j.id, user: user.id, product: r.to }));
-  if (!upd.ok) { await stripe('/subscription_schedules/' + sch.j.id + '/release', {}); return { error: 'server' }; }
-  await db.from('plan_changes').update({ state: 'undone' }).eq('user_id', user.id).eq('state', 'pending');
-  await db.from('subscriptions').update({ pending_product: r.to, updated_at: nowIso() }).eq('token_hash', sub.token_hash);
-  await planRow(user.id, { source: 'stripe', kind: 'down', from_product: sub.product_id, to_product: r.to, takes_effect: endIso, state: 'pending', sub_hash: sub.token_hash });
-  await planRec('down'); await mailPlan(user.id, 'change', { kind: 'down', from: sub.product_id, to: r.to, at: endIso });
-  return { ok: true, kind: 'down', at: endIso };
-}
-// Every hour: changes whose date came, a Google Play cancel asked but never made, reminders, payment problems
-async function planHourly(S: any) {
-  const now = nowIso(), days = num(S, 'plan_remind_days', 7), grace = num(S, 'plan_grace_days', 7);
-  await db.from('plan_changes').update({ state: 'done', done_at: now }).eq('state', 'pending').lt('takes_effect', now);
-  await db.from('plan_changes').update({ state: 'failed' }).eq('state', 'pending').is('takes_effect', null).lt('created_at', new Date(Date.now() - 864e5).toISOString());
-  const { data: due } = await db.from('plan_changes').select('*').eq('state', 'pending').in('kind', ['down', 'cancel']).is('reminded_at', null)
-    .gt('takes_effect', now).lte('takes_effect', new Date(Date.now() + days * 864e5).toISOString()).limit(50);
-  for (const c of (due || []).filter((c: any) => remindDue(c, days))) {
-    await db.from('plan_changes').update({ reminded_at: nowIso() }).eq('id', c.id);
-    await mailPlan(c.user_id, 'remind', { kind: c.kind, from: c.from_product, to: c.to_product, at: c.takes_effect, days });
-  }
-  const { data: probs } = await db.from('subscriptions').select('token_hash,user_id,product_id,source').eq('state', 'grace').is('problem_mailed_at', null).is('replaced_by', null).limit(50);
-  for (const s of probs || []) {
-    await db.from('subscriptions').update({ problem_mailed_at: nowIso() }).eq('token_hash', s.token_hash);
-    if (s.user_id) await mailPlan(s.user_id, 'problem', { from: s.product_id, days: grace, source: s.source || 'play' });
-  }
-  await db.from('subscriptions').update({ problem_mailed_at: null }).eq('state', 'active').not('problem_mailed_at', 'is', null);
-}
-// ---- end of change or cancel your plan ----
-
 async function stripeNotice(raw: string, sig: string) {
   const secret = (Deno.env.get('STRIPE_WEBHOOK_SECRET') || '').trim();
   if (!await stripeSigOk(sig, raw, secret)) {
@@ -664,7 +422,6 @@ Deno.serve(async req => {
     }
     if (b.action === 'checkout') return json(await checkout(user, b));
     if (b.action === 'billing') return json(await billing(user));
-    if (b.action === 'change' || b.action === 'cancel' || b.action === 'undo') return json(await planCall(user, b));   // SPEC-127
     if (b.action === 'verify') {
       const r = readVerify(b);
       if (!r) return json({ error: 'bad' }, 400);

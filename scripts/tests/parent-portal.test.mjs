@@ -15,8 +15,8 @@ const inGame = game.slice(game.indexOf('// ---- The parent portal in the game (0
 const store = game.slice(game.indexOf('// ---- One store of settings (0.6.148, SPEC-067) ----'), game.indexOf('// ---- end of one store of settings ----'));
 
 test('one list: five parts with the spec\'s names, four groups in Limits and safety (Dungeons since 0.6.163, SPEC-090), every row in a part', () => {
-  assert.deepEqual(list.parts.map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account', 'Membership', 'Support']);   // Support: SPEC-098 / SPEC-100, website only; Membership: SPEC-127
-  assert.deepEqual(list.parts.filter(p => !p.where || p.where.includes('game')).map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account', 'Membership'], 'the game keeps five, plus Membership while plans are offered (SPEC-127)');
+  assert.deepEqual(list.parts.map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account', 'Support']);   // Support: SPEC-098 / SPEC-100, website only
+  assert.deepEqual(list.parts.filter(p => !p.where || p.where.includes('game')).map(p => p.name), ['Home', 'Activity', 'Limits and safety', 'Learning', 'Account'], 'the game keeps five');
   assert.deepEqual(list.groups.limits.map(g => g.name), ['Play time', 'Playing with others', 'Gems and spending', 'What the game shows', 'Dungeons']);
   assert.deepEqual(list.home, ['together', 'trading', 'day_limit', 'power_ups'], 'the four most used controls on Home');
   const ids = new Set();

@@ -32,17 +32,10 @@
       "line": "Sign-in, cloud save, the PIN and your data."
     },
     {
-      "id": "membership",
-      "name": "Membership",
-      "short": "Plan",
-      "line": "Your plan: change it, cancel it, your card and invoices.",
-      "when": "offers"
-    },
-    {
       "id": "support",
       "name": "Support",
       "short": "Support",
-      "line": "Your plan in one line, your spending limit, and what to do if you can't afford it.",
+      "line": "Your family's plan, how it renews, and cancel any time.",
       "where": [
         "web"
       ],
@@ -796,12 +789,8 @@
         "line": "Account: sign-in, your devices, your children and Take the tour again."
       },
       {
-        "part": "membership",
-        "line": "Membership: your plan, when you next pay, and Change plan or Cancel plan. Every safety control is free on every plan."
-      },
-      {
         "part": "support",
-        "line": "Support: your spending limit, and what to do if you can't afford it."
+        "line": "Support: your family's plan, how to cancel, and what to do if you can't afford it."
       }
     ],
     "last": "That's the tour. For more, see How to play and the help centre."
