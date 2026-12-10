@@ -93,6 +93,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 // (GAME_HISTORY: old release notes stay English, SPEC-117) and English-word puzzles and lessons that SPEC-118 rewrites per language.
 // Names of places you meet keep their names in every language (SUP-014): trading posts.
 export const NAMES_STAY = ['POST_NAMES'];
+// Lists of selectors, not words: where the page's words go (SPEC-117 part H)
+export const NOT_WORDS = ['PAGE_PLACES'];
 // Single words that are never a line: record words (logs and reasons), the Settings language row written in all three
 // languages on purpose, and names that stay (SUP-014: characters, the game's own name).
 export const NOT_LINES = new Set(['below the island', 'outside the world', 'stuck in the air', 'old save', 'Language · Langue · Idioma', 'Dunna Deepwick']);
@@ -101,11 +103,13 @@ const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|debugLog|dunL
 const NOT_SHOWN_PROP = /^(reason)$/;   // record fields
 const NOT_SHOWN_SET = /^(vertexShader|fragmentShader|cssText|font|className|id|src|href|type|name|key)$/;
 const STYLE_ONLY = /^\s*(@media|bold \d+px|[a-z-]+:[^;]+;([a-z-]+:[^;]*;?)*$|([\w-]+\s+)*[\w-]+="[^"]*"(\s+[\w-]+(="[^"]*")?)*\s*$)/;   // style, a font or HTML attributes: not a line
-const prose = s => { if (STYLE_ONLY.test(s)) return false; const t = s.replace(/<[^>]*>/g, ' '); return /[A-Za-z]{2,}[^{}]*\s[A-Za-z]{2,}/.test(t) && !/(uniform |varying |#include|gl_|vec[234]\()/.test(s) && !/:\s*[\w#.-]+;/.test(t); };
+// words between tags count even as one word (a button's label in HTML: >Close<), placeholders apart
+const tagWords = s => /<[a-z][^>]*>/i.test(s) && !/(uniform |varying |#include|gl_|vec[234]\()/.test(s) && s.split(/<[^>]*>|\{\}|\{\d+\}|&#?\w+;/).some(seg => /[A-Za-z]{2,}/.test(seg));
+const prose = s => { if (STYLE_ONLY.test(s)) return false; if (tagWords(s)) return true; const t = s.replace(/<[^>]*>/g, ' '); return /[A-Za-z]{2,}[^{}]*\s[A-Za-z]{2,}/.test(t) && !/(uniform |varying |#include|gl_|vec[234]\()/.test(s) && !/:\s*[\w#.-]+;/.test(t); };
 export function inlineLines(html) {
   const a = html.indexOf('<script type="module">') + '<script type="module">'.length, b = html.indexOf('</script>', a);
   const ast = acorn.parse(html.slice(a, b), { ecmaVersion: 'latest', sourceType: 'module', locations: true });
-  const tables = new Set([...ENGLISH_ONLY, ...NAMES_STAY]);
+  const tables = new Set([...ENGLISH_ONLY, ...NAMES_STAY, ...NOT_WORDS]);
   (function v(n) {
     if (!n || typeof n.type !== 'string') return;
     if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'langTable' && n.arguments[1] && n.arguments[1].type === 'Identifier') tables.add(n.arguments[1].name);
@@ -116,6 +120,7 @@ export function inlineLines(html) {
   (function v(n) {
     if (!n || typeof n.type !== 'string') return;
     if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && tables.has(n.id.name)) return;
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && /^txtG?$/.test(n.callee.name)) { n.arguments.slice(1).forEach(v); return; }   // the line is the first value; the values put in can hold lines too
     if ((n.type === 'CallExpression' || n.type === 'NewExpression') && NOT_SHOWN_CALL.test(calleeName(n.callee))) return;
     if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && NOT_SHOWN_SET.test(n.left.property.name || '')) return;
     if (n.type === 'Property') { if (!(n.key && NOT_SHOWN_PROP.test(n.key.name || ''))) v(n.value); return; }   // a key is not a line

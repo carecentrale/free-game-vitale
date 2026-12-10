@@ -1,1 +1,2 @@
-Walking out of a dungeon no longer opens the humstone again straight away.
+Longer words in French and Spanish wrap instead of being cut off
+The game's buttons, the quick bar and the Powers panel change language at once

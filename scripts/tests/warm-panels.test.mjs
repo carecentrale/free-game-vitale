@@ -58,8 +58,8 @@ test('the trading post: no fee on the panel; the (i) card says it in words, with
   const render = between('function renderPost(note = \'\') {', 'async function postClick(e) {');
   assert.ok(!/Trading fee this week/.test(render), 'the fee line is gone');
   assert.match(render, /data-pinfo="1" aria-label="How this post works"/);
-  assert.match(render, /the keeper keeps 1 gem out of every ' \+ Math\.max\(1, Math\.round\(100 \/ fee\)\)/);
-  assert.match(render, /Grown-ups: the fee is \$\{fee\}% this week/);
+  assert.match(render, /the keeper keeps 1 gem out of every \{0\} this week\.', \[Math\.max\(1, Math\.round\(100 \/ fee\)\)\]/);
+  assert.match(render, /Grown-ups: the fee is \{0\}% this week\. It can change from week to week\.', \[fee\]/);
   assert.equal(Math.round(100 / 5), 20, 'a 5% fee reads as 1 gem out of every 20');
 });
 

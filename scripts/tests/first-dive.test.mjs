@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { txt } from './lang-stub.mjs';
 import { portalPage } from './portal-page.mjs';
 
 const eq = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a === undefined ? null : a)), JSON.parse(JSON.stringify(b === undefined ? null : b)), m);
@@ -27,7 +28,7 @@ D.initWorld(777);
 // the first adventure's rows (the five steps are rows of TUT_ROWS)
 const A0 = game.indexOf('// ---- First adventure (0.6.129, SPEC-041) ----'), B0 = game.indexOf('// ---- First adventure on screen ----'), C0 = game.indexOf('// ---- end of first adventure ----');
 const rules = game.slice(A0, B0), screen = game.slice(B0, C0);
-const V = vm.runInContext(rules + ';({ TUT_ROWS, tutSteps, tutDive, tutLine, tutHint, vitalFrom, VITAL_CARDS, tutBarHtml, tutDunnaFace })', vm.createContext({ Math, Number, JSON, Array, String, isFinite }));
+const V = vm.runInContext(rules + ';({ TUT_ROWS, tutSteps, tutDive, tutLine, tutHint, vitalFrom, VITAL_CARDS, tutBarHtml, tutDunnaFace })', vm.createContext({ Math, Number, JSON, Array, String, isFinite, txt }));
 const clean = v => JSON.parse(JSON.stringify(v));
 
 test('who gets it: after Vital\'s adventure, a hero with no finished dungeon run, Dungeons on; a tick for the rest of the day once done', () => {

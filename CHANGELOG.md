@@ -2,6 +2,17 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.287: words fit in every language (SPEC-117 v2 part H, EPIC-13)
+- French and Spanish run 20 to 30% longer. Labels no longer cut words with "...": the Controls button and the item-in-hand button on a phone, the dungeon goal strip and the loading tips wrap instead. Buttons break a word too long for them with a hyphen in the page's language.
+- A change of language now also changes the words written in the page itself (top bar, the log's tabs, the Quit box, the start wizard's Back and Next, button labels for screen readers: `PAGE_WORDS`), the quick bar and the Powers panel at once, without a restart.
+- About 110 more screen words were still written in code and are now in the tables: single words between tags (Buy, Close, Drop, Use, Repair, Skip, OK...), words inside values put into a line, the powers' names, "Controls: On", the quiz level line. The checker (`inlineLines`) now counts a single word between tags and the values put into a `txt` line, so these cannot come back.
+- Tests: new browser test "SPEC-117 H" at tablet, phone sideways and phone upright sizes. It loads French and Spanish made longer from the English (every word of 4 letters or more grows by a third), opens ten panels (game, Settings, Bag, Powers, Badges, Map, Activity log, Quests, Worlds, a quiz question) and fails on a word cut, a panel off the screen, or a word left in English. New checks in `scripts/tests/languages.test.mjs`. Lessons in `docs/LESSONS.md`.
+- Checked: the fast tests and the new browser test (3 sizes). Not checked: real French and Spanish lines (the translation job is still waiting for the Anthropic credit), and panels the test does not open (trading posts, the parent area, castle cards).
+
+### Built differently
+- SPEC-117 part H asks for the panel tests to run in all three languages. Until the French and Spanish tables are translated, the test uses longer made-up lines built from the English; once the real tables exist, the same test can load them instead.
+- Release notes in Settings ("What has changed") and the credits stay English, as before (SPEC-117 says old release notes stay English).
+
 ## 0.6.286: walking out of a dungeon (Nick's report of 10 Dec 2026)
 - **Bug** (0.6.272): after Walk out, the humstone's card ("Enter") opened again at once. Below, Nick had tapped Go on the quest of the dungeon he was in, which set the arrow back to that humstone; coming up beside it counted as arriving at the quest's humstone.
 - **Fix**: coming up from a run counts as already at the arrow's humstone (the card opens again only after walking 10 m away and back, as before); Go on the dungeon you are in sets no arrow and says "You are in this dungeon now." (0.6.280's card already hides that row's Go for the run's own quest).

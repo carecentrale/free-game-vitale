@@ -274,3 +274,37 @@ test('step 2d (0.6.268): the last lines written in code are in tables or txt; ca
   assert.match(g, /question: q, hero:/, 'the server gets the question number, never its words');
   assert.ok(!/JAR_WHERE|MP_STOP_MSG|REPORT_THANKS|TOGETHER_OFF\b/.test(g), 'an old constant is still used');
 });
+
+// ---- SPEC-117 part H (0.6.287): longer words, and the words the checker had missed ----
+test('part H: words between tags and the values put into a line count as lines; the checker finds them', () => {
+  const page = s => '<html><script type="module">' + s + '</script></html>';
+  assert.equal(inlineLines(page("const a = '<span>empty</span>';")).length, 1, 'one word between tags is a line');
+  assert.equal(inlineLines(page("const a = `<button class=\"x\">${y}</button>`;")).length, 0, 'tags and a value only: no line');
+  assert.equal(inlineLines(page("const a = txt('Hi {0}', [ok ? 'all is well here' : '']);")).length, 1, 'a value put into a line is checked too');
+  assert.equal(inlineLines(page("const a = txt('Hi <b>{0}</b>', [n]);")).length, 0, 'the line itself is in the table');
+  assert.equal(inlineLines(game).length, 0);
+});
+
+test('part H: the words written in the page\'s HTML come from the page table and follow a change of language', () => {
+  const b = game.indexOf('<body'), e = game.indexOf('<script type="module">');
+  const body = game.slice(b, e).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<svg[\s\S]*?<\/svg>/g, '');
+  const block = game.slice(game.indexOf('// ---- Words written in the page itself (SPEC-117 part H'), game.indexOf('// ---- end of words written in the page itself ----'));
+  assert.ok(block.length > 500, 'the block is there');
+  const lines = [...block.matchAll(/^\s*\w+: '([^']+)'/gm), ...block.matchAll(/, \w+: '([^']+)'/g)].map(m => m[1]);
+  const norm = t => t.replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+  // the splash is drawn before any language is known; the game's name stays; the Bag and Controls buttons are written by code
+  const set = new Set(['Adventurers of Drenerics', 'Loading...', 'Bag (B)', 'Controls']);
+  for (const m of body.matchAll(/>([^<>]*[A-Za-z]{2,}[^<>]*)</g)) {
+    const t = norm(m[1]);
+    if (!set.has(t)) assert.ok(lines.map(norm).includes(t), 'in the page table: ' + t);
+  }
+  for (const m of body.matchAll(/(?:aria-label|title|placeholder)="([^"]*[A-Za-z]{2,}[^"]*)"/g)) assert.ok(lines.includes(m[1]), 'attribute in the page table: ' + m[1]);
+  assert.match(block, /langRedraw\.push\(\(\) => \{ pageWords\(\); applyPad\(\); renderUI\(\); if \(powersOpen\) renderPowers\(\); \}\);/);
+});
+
+test('part H: nothing a player reads is cut with "..." and buttons break a long word with a hyphen', () => {
+  const css = game.slice(0, game.indexOf('<script type="module">'));
+  assert.doesNotMatch(css, /text-overflow:\s*ellipsis/, 'no ... in the game\'s styles');
+  assert.match(css, /button,\.btn,\[role="button"\],\.tbuy,\.drop,\.prow,\.title\{overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto\}/);
+  assert.match(game, /document\.documentElement\.lang = lang/, 'hyphens follow the page\'s language');
+});

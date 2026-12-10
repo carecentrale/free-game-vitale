@@ -139,10 +139,10 @@ test('wired into the game: start, hero maker lines, arrival with Vital beside th
   assert.match(screen, /tutRun\.arrived = true;/, 'the first adventure starts where the arrival cards end (0.6.129, SPEC-041)');
   assert.match(game, /d = beside && tries < 20 \? 2\.5 \+ Math\.random\(\)/);
   assert.match(screen, /paused = true;/); assert.match(screen, /paused = was;/, 'the world is paused while a card is open');
-  assert.match(game, /id="slotStory" data-story="1"[^>]*>The story of Drenerics<\/button>/);
-  assert.match(game, /data-offer="no">Not now<\/button><button class="play" data-offer="yes">Yes<\/button>/);
+  assert.match(game, /id="slotStory" data-story="1"[^>]*>\$\{txt\('The story of Drenerics'\)\}<\/button>/);
+  assert.match(game, /data-offer="no">\$\{txt\('Not now'\)\}<\/button><button class="play" data-offer="yes">\$\{txt\('Yes'\)\}<\/button>/);
   assert.match(game, /storyMark\(STORY_OFFER_KEY\);\n    logEvent\('opening_story', o\.dataset\.offer === 'yes' \? 'offer yes' : 'offer not now'\);/);
-  assert.match(game, /<button id="meStoryBtn">Hear the story again<\/button>/); assert.match(game, /closest\('#meStoryBtn'\)\) storyOpening\(true\);/);
+  assert.match(game, /<button id="meStoryBtn">\$\{txt\('Hear the story again'\)\}<\/button>/); assert.match(game, /closest\('#meStoryBtn'\)\) storyOpening\(true\);/);
   // warm look at full size: the card uses the warm panel colours and is not shrunk
   const css = between('/* Story cards (0.6.126, SPEC-059)', '.hlooks{');
   assert.match(css, /#story \.sbox\{[^}]*background:var\(--wp\);color:var\(--wt\);border:5px solid var\(--wb\);border-radius:22px/);

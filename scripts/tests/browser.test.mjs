@@ -8383,3 +8383,95 @@ test('SPEC-132: a castle\'s waystone wakes near the hero, its ring opens the car
     assert.ok(saved.includes(c.id));
     assert.deepEqual(errors.filter(e => !/net::ERR_FAILED/.test(e)), [], 'errors: ' + errors.join(' | '));   // the cloud workspace blocks the model loader's outside address
   }, { saves: [localGame()] }));
+
+// ---- SPEC-117 part H (0.6.287): every panel fits in English, French and Spanish at tablet and phone sizes ----
+// French and Spanish run about 20 to 30% longer. Until the real tables are full, the test builds longer lines from the English
+// table (every word of 4 letters or more grows by a third, in one piece), loads them as French and as Spanish, opens the panels
+// and checks that no word is cut: no text hidden by a box too small for it, no "..." and no button whose words spill out.
+function longLines(lang) {
+  const en = JSON.parse(fs.readFileSync(path.join(root, 'www/lang/en.json'), 'utf8')).lines, add = lang === 'fr' ? 'éèa' : 'ñóa';
+  const grow = s => String(s).split(/(<[^>]*>|\{[^}]*\}|&\w+;)/).map((part, i) => i % 2 ? part
+    : part.replace(/\p{L}{4,}/gu, w => w + add.repeat(Math.ceil(w.length / 3 / 3) + 1).slice(0, Math.ceil(w.length / 3)))).join('');
+  return { v: 'test', lang, lines: Object.fromEntries(Object.entries(en).map(([k, s]) => [k, grow(s)])) };
+}
+const PANEL_SIZES = [['a tablet', TABLET], ['a phone held sideways', PHONE_WIDE], ['a phone held upright', PHONE_TALL]];
+const cutWords = () => {
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || !el.getClientRects().length) continue;
+    if (el.closest('#errBanner, #splash, canvas, svg, [aria-hidden="true"]')) continue;
+    const own = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+    if (!own) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+    const clips = /hidden|clip/.test(cs.overflowX) || cs.textOverflow === 'ellipsis';
+    const spill = el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0;
+    if ((clips || el.tagName === 'BUTTON') && spill) out.push((el.id ? '#' + el.id : el.tagName.toLowerCase() + '.' + [...el.classList].join('.')) + ': ' + own.slice(0, 40));
+  }
+  return out;
+};
+// Words that stayed English after the change of language: every longer word of the test's French and Spanish carries one of
+// the test's letters. Not counted: names (the hero's, the language buttons written in their own words), messages written
+// before the change (the log's lines), names in Title Case, and the credits and the list of changes, which stay English (SPEC-117)
+const stillEnglish = () => {
+  const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode());) {
+    const el = n.parentElement, t = n.nodeValue.trim();
+    if (!el || !t || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
+    if (el.closest('#errBanner, #splash, #langRow, #meName, .pname, #chatPeek, #chatLines, details > :not(summary), #updLine, [data-name]') || /Langue · Idioma/.test(t)) continue;
+    if (/^(The )?(\p{Lu}\p{L}+ ?){1,3}$/u.test(t)) continue;   // a name in Title Case (dungeons, castles, islands keep their names, SUP-014)
+    if (/\p{L}{4,}/u.test(t) && !/[éèñó]/.test(t)) out.push((el.id ? '#' + el.id : el.tagName.toLowerCase() + (el.className ? '.' + String(el.className).split(' ')[0] : '')) + ': ' + t.slice(0, 50));
+  }
+  return out;
+};
+// The panels opened in each language: [name, open, close] (page functions)
+const PANEL_STEPS = [
+  ['game', () => {}, () => {}],
+  ['settings', () => document.getElementById('settingsBtn').click(), () => document.getElementById('settingsBtn').click()],
+  ['bag', () => document.getElementById('bagBtn').click(), () => document.getElementById('bagBtn').click()],
+  ['powers', () => document.getElementById('powersBtn').click(), () => document.getElementById('powersBtn').click()],
+  ['badges', () => { document.getElementById('powersBtn').click(); const b = document.getElementById('badgesBtn'); if (b) b.click(); }, () => document.getElementById('powersBtn').click()],
+  ['map', () => document.getElementById('mapBtn').click(), () => document.getElementById('mapBtn').click()],
+  ['log', () => document.getElementById('chatBtn').click(), () => { const c = document.getElementById('chatClose'); if (c) c.click(); }],
+  ['quests', () => { document.getElementById('chatBtn').click(); document.getElementById('logTabQuests').click(); }, () => { document.getElementById('logTabLog').click(); const c = document.getElementById('chatClose'); if (c) c.click(); }],
+  ['worlds', () => { document.getElementById('chatBtn').click(); document.getElementById('logTabWorlds').click(); }, () => { document.getElementById('logTabLog').click(); const c = document.getElementById('chatClose'); if (c) c.click(); }],
+  ['quiz', () => { const g = window.gameTest; if (!g.friend) g.callFriend('owl'); g.openQuiz(); }, () => { const d = document.querySelector('#quizPanel .qnot, #quizPanel .qdone'); if (d) d.click(); window.gameTest.removeFriend(); }],
+];
+// A panel that is open must sit inside the screen, or scroll inside it
+const offScreen = () => {
+  const out = [];
+  for (const el of document.querySelectorAll('body > *, #settings, #bag, #powers, #chatLog, #quizPanel')) {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || !(cs.position === 'fixed' || cs.position === 'absolute')) continue;
+    if (!/246, 227, 198/.test(cs.backgroundColor)) continue;   // the warm panels' parchment
+    const r = el.getBoundingClientRect();
+    if (r.width < 40 || r.height < 40) continue;
+    if (r.left < -2 || r.top < -2 || r.right > innerWidth + 2 || r.bottom > innerHeight + 2) out.push('#' + el.id + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(','));
+  }
+  return out;
+};
+for (const [size, device] of PANEL_SIZES)
+  test(`SPEC-117 H: on ${size}, the panels fit in English, French and Spanish and no word is cut`, { skip, timeout: 420000 }, () =>
+    withGame(async (page, errors) => {
+      await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+      for (const l of ['fr', 'es']) { const body = JSON.stringify(longLines(l)); await page.route(new RegExp('/lang/' + l + '\\.json'), route => route.fulfill({ status: 200, contentType: 'application/json', body })); }
+      await page.evaluate(() => { window.gameTest.lang.switches([{ key: 'lang_fr', value: 1 }, { key: 'lang_es', value: 1 }]); window.gameTest.stepFrames(Array(20).fill(0.05)); window.gameTest.clearEnemies(); });
+      const found = [], english = [];
+      for (const lang of ['en', 'fr', 'es']) {
+        await page.evaluate(l => window.gameTest.lang.set(l), lang);
+        await page.waitForFunction(l => window.gameTest.lang.loaded() === l, lang, { timeout: 10000 });
+        for (const [name, open, close] of PANEL_STEPS) {
+          await page.evaluate(open);
+          await page.waitForTimeout(300);
+          for (const c of await page.evaluate(`(${cutWords})()`)) found.push(lang + ' ' + name + ' ' + c);
+          for (const c of await page.evaluate(`(${offScreen})()`)) found.push(lang + ' ' + name + ' off the screen: ' + c);
+          if (lang !== 'en') for (const w of await page.evaluate(`(${stillEnglish})()`)) english.push(lang + ' ' + name + ' ' + w);
+          await page.evaluate(close);
+          await page.waitForTimeout(150);
+        }
+      }
+      assert.deepEqual([...new Set(found)], [], 'words cut:\n' + [...new Set(found)].join('\n'));
+      assert.deepEqual([...new Set(english)], [], 'words that stayed English after the change of language:\n' + [...new Set(english)].join('\n'));
+      assert.deepEqual(errors.filter(e => !/favicon/.test(e)), []);
+    }, { saves: [localGame()], device }));

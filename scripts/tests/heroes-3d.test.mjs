@@ -121,7 +121,7 @@ test('credits on the website and in Settings; the guide, the help centre and Wha
 });
 
 test('0.6.162 (Nick, 4 Dec 2026): the hero panel has one Save button at the bottom, kept in view, and an X at the top right', () => {
-  assert.match(game, /<button class="hx" data-hcancel="1" aria-label="\$\{P\.mode === 'pieces' \? 'Back' : 'Close'\}">&#10005;<\/button><h2>\$\{title\}<\/h2>\$\{body\}<div class="nav"><button data-hsave="1">Save<\/button><\/div>/);
+  assert.match(game, /<button class="hx" data-hcancel="1" aria-label="\$\{P\.mode === 'pieces' \? 'Back' : 'Close'\}">&#10005;<\/button><h2>\$\{title\}<\/h2>\$\{body\}<div class="nav"><button data-hsave="1">\$\{txt\('Save'\)\}<\/button><\/div>/);
   assert.match(game, /#heroPanel \.hx\{position:absolute;top:10px;right:10px;[^}]*width:48px;height:48px/);
   assert.match(game, /#heroPanel \.nav\{display:flex;gap:10px;position:sticky;bottom:-16px;[^}]*background:var\(--wp\)/);
   assert.match(game, /#heroPanel \.nav button\{flex:1;min-height:52px;[^}]*background:var\(--wg\);color:#fff/);

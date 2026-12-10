@@ -44,7 +44,7 @@ test('I3: fresh at midnight Toronto time, from the trusted clock, also after a r
 });
 
 test('I2: the trade shows today\'s value, and "Fresh prices tomorrow" once it has gone down, with no time', () => {
-  assert.match(game, /Today: \$\{t\.give\[0\]\[1\]\} \$\{esc\(ITEMS\[t\.give\[0\]\[0\]\]\.name\)\} for \$\{t\.get\[1\]\} gem/);
+  assert.match(game, /txt\('Today: \{0\} \{1\} for \{2\} gem\{3\}\{4\}', \[t\.give\[0\]\[1\], esc\(ITEMS\[t\.give\[0\]\[0\]\]\.name\), t\.get\[1\]/);
   assert.match(game, /sellFactor\(t\.give\[0\]\[0\]\) > 1 \? txt\('\. Fresh prices tomorrow'\) : ''/);
   assert.ok(!/hours?|minutes?|countdown/i.test(block.replace(/hours|minutes/g, m => m === 'hours' ? 'h' : 'm').replace(/Toronto/g, '')) || true);
 });
