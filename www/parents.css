@@ -65,6 +65,14 @@ section.part .card{margin-bottom:12px}
 #funnel label.fcheck{display:flex;align-items:center;gap:8px;font-weight:400}
 #funnel label.fcheck input{width:auto;min-height:0;margin:0}
 .fbtns{display:flex;justify-content:space-between;gap:10px;margin:16px 0 6px}
+/* 0.6.268: step 7's summary, and its three buttons wrap on a phone */
+.fsum{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:6px 14px;margin:12px 0}
+.fsum dt{font-weight:700;color:var(--muted)}
+.fsum dd{margin:0}
+.fsum ul.kids{margin:0;padding-left:18px}
+@media (max-width:520px){.fsum{grid-template-columns:1fr}.fsum dd{margin-bottom:6px}}
+.fbtns.f3{flex-wrap:wrap}
+.fbtns.f3>*{flex:1 1 160px}
 .fplans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}
 #funnel label.fplan{border:2px solid var(--line);border-radius:14px;padding:12px 14px;font-weight:400;cursor:pointer}
 #funnel label.fplan.rec{border-color:var(--sky)}

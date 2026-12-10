@@ -75,6 +75,8 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 62 | 0059_translations.sql | 10 Dec 2026, by the SQL Editor in Nick's browser (Nick: "do it on build machine", "no need to ask me just make sure we can always roll back"), so not in list_migrations; checked with a read-only query (3 tables, 12 functions, 9 settings, 2 triggers, the schedule, 2 text settings) | Written 10 Dec 2026 (SPEC-117 v2, EPIC-13; Nick's build request for the epic covers its database changes; Nick, 10 Dec: "make sure we can always roll back"). Undo: 0059_translations_rollback.sql (not a step; run only to undo) |
 | 63 | 0060_translations_safety_g.sql | (to apply) | Written 10 Dec 2026 (game 0.6.266, SPEC-117 step 2): g. lines (txtG, the game's safety parts) are safety lines. Rollback file 0060_translations_safety_g_rollback.sql |
 
+**Written, waiting for Nick's yes to apply:** `0061_signup_funnel.sql` (10 Dec 2026, game 0.6.268, SPEC-100 part A: the owner-only sign-up chart, `signup_funnel`; reads only, adds no table; undo: `drop function public.signup_funnel(integer);`). Until it is applied, Insights, Sign-ups says "Not available".
+
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database. Superseded by 0043 and 0044 (SPEC-082, SPEC-083): never apply it.
 
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.

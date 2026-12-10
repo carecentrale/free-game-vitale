@@ -1316,12 +1316,60 @@ async function payBack(kind) {
   return null;
 }
 // ---- end of pay by card ----
+// Step 7's summary (0.6.268, SPEC-100 part H, the rest): the plan and when it renews, the grown-up's own limit for real money,
+// each child and their gems a day, and where the receipt is. Read once when the step opens (four reads in one go, nothing written).
+// "Get the Android app" opens Google Play's page only once the game is public there (APP_PUBLIC follows PLAY_PUBLIC in
+// scripts/site-pages.mjs); until then it says how to play in a browser.
+const APP_PUBLIC = false;
+const APP_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.drenerics.adventurers';
+const DONE_TEXT = {
+  appSoon: 'The Android app is coming to Google Play. Until then your children can play in any browser at dreneric.com/play, on a tablet, phone or computer.',
+  noLimit: 'No limit set yet. Real-money purchases stay off until you set one in Limits and safety.',
+  noKids: "No children connected yet. You can connect them any time: Account, Your children.",
+};
+const doneDate = t => { try { return new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }); } catch (e) { return ''; } };
+async function doneLoad() {
+  const one = q => Promise.resolve(q).then(r => r, () => ({}));
+  let uid = null; try { const { data: { session } } = await sb.auth.getSession(); uid = session && session.user.id; } catch (e) {}
+  const [sup, , ps, kids] = await Promise.all([one(sb.rpc('supporter_mine')), moneyLoad(),
+    uid ? one(sb.from('parent_settings').select('day_limit,ask_all').eq('user_id', uid).maybeSingle()) : {}, kidsLoad().catch(() => ({ games: [], reqs: [] }))]);
+  return { sup: sup && !sup.error ? sup.data || {} : {}, money: moneyWeb, set: (ps && ps.data) || {}, kids };
+}
+function donePlanLine(D, plan, name) {
+  const s = D.sup || {}, prod = s.product === 'family_monthly' ? 'family' : 'guardian';
+  if (s.kind === 'lifetime') return `<b>${esc(name('lifetime'))}</b>, paid once, for good.`;
+  if (s.kind === 'monthly') {
+    const end = s.state === 'cancelled' || s.state === 'ended';
+    return `<b>${esc(name(prod))}</b>${s.until ? `, ${end ? 'ends' : 'renews'} on ${esc(doneDate(s.until))}` : ''}${end ? '' : '. Cancel any time in Support'}.`;
+  }
+  if (s.kind) return `<b>${esc(name('guardian'))}</b>, a gift from us${s.until ? ' until ' + esc(doneDate(s.until)) : ''}.`;
+  if (plan !== 'free') return `<b>${esc(name(plan))}</b>, not paid yet: finish in the Android app (Settings, For grown-ups, Account, Support the game)${PORTAL_CFG.buyLive === 1 && PORTAL_CFG.webPay === 1 ? ' or by card in Support' : ''}.`;
+  return `<b>${esc(name('free'))}</b>. Every safety control is free, for every child.`;
+}
+function doneSummaryHtml(D, plan, P) {
+  const name = id => ((P && P.list.find(x => x.id === id)) || { name: id === 'free' ? 'Free' : id }).name;
+  const M = D.money, day = Number(D.set.day_limit) || 0;
+  const gems = day ? `${day} gems a day` : 'no daily gem limit';
+  const kids = (D.kids.games || []).map(g => `<li><b>${esc(g.tag || g.name || 'A game')}</b>: ${esc(gems)}${D.set.ask_all ? ', asks you before spending' : ''}</li>`)
+    .concat((D.kids.reqs || []).filter(q => q.state === 'waiting').map(q => `<li><b>${esc(q.tag)}</b>: ${esc(KIDS_TEXT.states.waiting)}</li>`));
+  const paid = D.sup && (D.sup.kind === 'monthly' || D.sup.kind === 'lifetime');
+  return '<dl class="fsum">' +
+    `<dt>Plan</dt><dd>${donePlanLine(D, plan, name)}</dd>` +
+    `<dt>Your limit for real money</dt><dd>${M && M.budget !== null && M.budget !== undefined ? `${esc(moneyFmtWeb(M.budget, M.currency))} a month${M.spent ? ` (${esc(moneyFmtWeb(M.spent, M.currency))} spent this month)` : ''}` : esc(M ? DONE_TEXT.noLimit : 'Not available right now. See Limits and safety.')}</dd>` +
+    `<dt>Your children</dt><dd>${kids.length ? `<ul class="kids">${kids.join('')}</ul>` : esc(DONE_TEXT.noKids)}</dd>` +
+    (paid ? '<dt>Receipt</dt><dd>In Activity, Purchases (real money).</dd>' : '') + '</dl>';
+}
 async function funnelDoneStep(prof, plan) {
-  const P = await funnelPlans(), p = (P && P.list.find(x => x.id === plan)) || { name: 'Free' };
+  const P = await funnelPlans();
+  let D = null; try { D = await doneLoad(); } catch (e) {}
   funnelShow(`<div class="card fcard"><h2>You're all set${prof.first_name ? ', ' + esc(prof.first_name) : ''}</h2>` +
-    `<p>Plan: <b>${esc(p.name)}</b>${plan !== 'free' ? ' (finish in the Android app: Settings, For grown-ups, Account, Support the game)' : ''}</p>` +
-    '<p class="muted">Your parent portal has six parts: Home, Activity, Limits and safety, Learning, Account and Support. To connect another child later: Account, Your children.</p>' +
-    `<div class="fbtns"><button class="secondary" data-fn="finish">Skip and go to the portal</button><button data-fn="tour">Start the tour</button></div>`, 7, plan);
+    (D ? doneSummaryHtml(D, plan, P) : '<p class="muted">Your summary is not available right now. Everything is in your portal.</p>') +
+    `<p class="muted">${esc((P && P.proceeds) || 'All proceeds go to running and growing the game.')}</p>` +
+    '<p class="muted">Your parent portal has six parts: Home, Activity, Limits and safety, Learning, Account and Support.</p>' +
+    `<div id="fAppMsg" class="muted hide" role="status">${esc(DONE_TEXT.appSoon)}</div>` +
+    `<div class="fbtns f3"><button class="secondary" data-fn="finish">Skip and go to the portal</button>` +
+    (APP_PUBLIC ? `<a class="btn btn-line" href="${APP_PLAY_URL}" target="_blank" rel="noopener" data-fn="app">Get the Android app</a>` : '<button class="secondary" data-fn="app">Get the Android app</button>') +
+    `<button data-fn="tour">Start the tour</button></div></div>`, 7, plan);
 }
 document.addEventListener('click', async e => {
   const t = e.target.closest && e.target.closest('[data-fn], #fGoogle');
@@ -1372,6 +1420,7 @@ document.addEventListener('click', async e => {
   if (a === 'kids-next' || a === 'kids-later') { funnelRec(a === 'kids-later' ? 'later' : 'done', 5); await funnelGo(6); return load(); }
   if (a === 'spend-back') { await funnelGo(5); return load(); }
   if (a === 'spend-next') { if (await spendSave()) { funnelRec('done', 6); await funnelGo(7); return load(); } return; }
+  if (a === 'app') { funnelRec('app', 7); if (APP_PUBLIC) { open(APP_PLAY_URL, '_blank', 'noopener'); return; } $('fAppMsg').classList.remove('hide'); return; }
   if (a === 'finish' || a === 'tour') { funnelRec('done', 7); await funnelGo(8); show('dash'); await load(); if (a === 'tour') tourStart('signup'); return; }
 });
 // The parents page's own buttons ?signup=<plan> (the Plans block) open step 1 with that plan picked
@@ -1467,6 +1516,53 @@ document.addEventListener('click', async e => {
 });
 // ---- end of connect your children ----
 // ---- end of parent sign-up steps ----
+// ---- The sign-up chart (0.6.268, SPEC-100 part A) ----
+// Owner admin, Insights, Sign-ups: one joined funnel from the parents page seen to the portal tour finished, with how many
+// carry on at each step, week by week (Toronto weeks). Counts made by the database (signup_funnel, migration 0061, owner
+// only): records are not linked to each other (no cookie), so a step's share is its count against the step before.
+// Step 3 is left out (no longer a sign-up step since 0.6.215); 2 and 4 show only while offers are on.
+const FUN_STAGES = [['seen', 'Parents page seen'], ['signin', 'Sign-up started'], ['shown_1', 'Step 1 shown'], ['done_1', 'Account made'],
+  ['done_2', 'Plan chosen'], ['done_4', 'Paid'], ['done_5', 'Children step done'], ['done_6', 'Spending step done'], ['done_7', 'All set'], ['tour_done', 'Tour finished']];
+let funData = null, funCsv = {};
+const funPct = (a, b) => b ? Math.round(a / b * 1000) / 10 : null;
+function funWeeks(n, since) { const out = [], t0 = Date.parse(since + 'T12:00:00Z'); for (let i = 0; i < n; i++) out.push(new Date(t0 + i * 7 * DAY).toISOString().slice(0, 10)); return out; }
+function renderFunnel(data) {
+  funData = data; funCsv = {};
+  const weeks = funWeeks(data.weeks, data.since), at = Object.fromEntries(weeks.map((w, i) => [w, i]));
+  const by = Object.fromEntries(FUN_STAGES.map(([k]) => [k, weeks.map(() => 0)]));
+  for (const r of data.rows || []) { const i = at[r.week]; if (i !== undefined && by[r.stage]) by[r.stage][i] += r.n; }
+  const stages = FUN_STAGES.filter(([k]) => !['done_2', 'done_4'].includes(k) || by[k].some(v => v));   // plan and pay steps only when they happened
+  const total = k => by[k].reduce((a, b) => a + b, 0), top = Math.max(1, ...stages.map(([k]) => total(k)));
+  const rows = stages.map(([k, name], j) => { const n = total(k), prev = j ? total(stages[j - 1][0]) : null; return { k, name, n, prev: j ? funPct(n, prev) : null, first: funPct(n, total(stages[0][0])) }; });
+  funCsv.totals = toCsv([['Step', 'Count', 'Carried on from the step before (%)', 'Of parents page seen (%)'], ...rows.map(r => [r.name, r.n, r.prev === null ? '' : r.prev, r.first === null ? '' : r.first])]);
+  const drops = stages.slice(1).map(([k, name], j) => ({ name, values: weeks.map((_, i) => funPct(by[k][i], by[stages[j][0]][i])) }));
+  funCsv.weeks = toCsv([['Week of', ...stages.map(s => s[1])], ...weeks.map((w, i) => [w, ...stages.map(([k]) => by[k][i])])]);
+  funCsv.drops = toCsv([['Week of', ...drops.map(d => d.name + ' (% of the step before)')], ...weeks.map((w, i) => [w, ...drops.map(d => d.values[i] === null ? '' : d.values[i])])]);
+  const main = ['seen', 'signin', 'done_1', 'done_7', 'tour_done'].filter(k => stages.some(s => s[0] === k));
+  const cell = v => v === null ? '<span class="muted">-</span>' : v + '%';
+  $('insFunnel').innerHTML = `<div class="card" style="margin-bottom:10px"><b>The sign-up funnel</b><div class="muted">From the parents page to the end of the portal tour, ${data.weeks} weeks. Each step against the one before it. Counts only: the records of one grown-up are not linked.</div>` +
+    `<div style="overflow-x:auto;margin-top:8px"><table><tr><th>Step</th><th>Count</th><th>Carried on</th><th>Of page seen</th><th style="width:40%"></th></tr>${rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td>${cell(r.prev)}</td><td>${cell(r.first)}</td><td><i style="display:block;height:10px;border-radius:3px;background:var(--accent);width:${(r.n / top * 100).toFixed(1)}%"></i></td></tr>`).join('')}</table></div>` +
+    `<div class="row" style="margin-top:6px"><button class="secondary" data-fcsv="totals">Download CSV</button></div></div>` +
+    `<div class="card" style="margin-bottom:10px"><b>Week by week</b>` + insSvg(weeks, main.map((k, i) => ({ name: FUN_STAGES.find(s => s[0] === k)[1], values: by[k], color: INS_COLORS[i % INS_COLORS.length] })), { line: true, xTitle: 'Week of', yTitle: 'Count', label: 'Sign-up funnel week by week' }) +
+    `<div class="row muted" style="margin:4px 0">${main.map((k, i) => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${INS_COLORS[i % INS_COLORS.length]}"></i> ${esc(FUN_STAGES.find(s => s[0] === k)[1])}</span>`).join('')}</div>` +
+    `<b class="muted" style="display:block;margin-top:8px">Carried on at each step, by week</b><div style="overflow-x:auto;max-height:260px;margin-top:6px"><table><tr><th>Week of</th>${drops.map(d => `<th>${esc(d.name)}</th>`).join('')}</tr>${weeks.map((w, i) => `<tr><td>${esc(w)}</td>${drops.map(d => `<td>${cell(d.values[i])}</td>`).join('')}</tr>`).join('')}</table></div>` +
+    `<div class="row" style="margin-top:6px"><button class="secondary" data-fcsv="weeks">Download CSV: counts by week</button><button class="secondary" data-fcsv="drops">Download CSV: carried on by week</button></div></div>`;
+}
+async function loadFunnel() {
+  $('funMsg').textContent = 'Loading...';
+  const { data, error } = await sb.rpc('signup_funnel', { p_weeks: Number($('funWeeks').value) || 8 });
+  if (error || !data) { $('funMsg').textContent = 'Not available: ' + (error ? error.message : 'no answer') + ' (migration 0061 may not be applied yet).'; $('insFunnel').innerHTML = ''; return; }
+  $('funMsg').textContent = '';
+  renderFunnel(data);
+}
+$('openInsights').addEventListener('click', () => { loadFunnel(); });
+$('funWeeks').addEventListener('change', loadFunnel);
+$('insFunnel').addEventListener('click', e => {
+  const c = e.target.closest('[data-fcsv]'); if (!c || funCsv[c.dataset.fcsv] === undefined) return;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([funCsv[c.dataset.fcsv] + '\n'], { type: 'text/csv' })); a.download = 'signups-' + c.dataset.fcsv + '-' + $('funWeeks').value + 'weeks.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+window.funnelTest = { render: d => { $('dash').classList.remove('hide'); $('insightsBar').classList.remove('hide'); $('insightsCard').classList.remove('hide'); renderFunnel(d); }, csv: () => funCsv };
+// ---- end of the sign-up chart ----
 
 load();
 // ---- Market prices (0.6.118, SPEC-050 part J): every Market price in one place, owner only (migration 0025) ----

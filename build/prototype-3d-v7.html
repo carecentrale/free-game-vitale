@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.267 (3D)</title>
+<title>Adventurers of Drenerics v0.6.268 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -8828,6 +8828,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.268', title: 'Behind the scenes for grown-ups', items: [
+    'Behind the scenes: the last sign-up step on the parents website shows more.',
+  ], web: [
+    "Grown-ups: the last sign-up step, You're all set, now sums up your plan and when it renews, your limit for real money, each child with their gems a day, and where your receipt is. It also has Get the Android app.",
+  ] },
   { v: '0.6.267', title: 'Language, part 4', items: [
     'For grown-ups: the words in the parent area, purchases and Delete my data are checked by a person before French or Spanish is turned on.',
   ] },
@@ -21596,7 +21601,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.267';
+const VERSION = '0.6.268';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
