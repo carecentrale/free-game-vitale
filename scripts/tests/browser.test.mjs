@@ -7159,6 +7159,60 @@ test('0.6.192: capes, hats, the leaf hat and the Winter scarf are worn by the 3D
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { saves: [readyGame()] }));
 
+// ---- SPEC-139 (0.6.283): the Dyer's colours on the 3D hero, every outfit; Shiny and Glow per part; Try it on the own hero ----
+test('SPEC-139: shirt, trousers, shoes and belt colours show on all five 3D outfits; Usual brings the outfit\'s colour back; hats and capes keep theirs; My looks shows the turning 3D hero', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => window.gameTest.look3.ready(), null, { timeout: 60000 });
+    await page.evaluate(() => { const G = window.gameTest; G.looks.load({ me: G.looks.state().me, dyes: ['dye_red', 'dye_blue', 'dye_gold', 'dye_glow_green', 'dye_rainbow'] }); });
+    const OUT = { wizard: { shirt: [0, 1], belt: [5, 0], keep: ['Hat', 5, 0] }, warrior: { shirt: [3, 0], shoes: [3, 0, 'LegLeft'], keep: ['Helmet', 3, 0] },
+      rogue: { shirt: [0, 1], keep: ['Mask', 0, 1] }, explorer: { shirt: [0, 1], keep: ['Cape', 1, 1] }, ranger: { shirt: [5, 0], keep: ['Quiver', 6, 1] } };
+    for (const [cls, o] of Object.entries(OUT)) {
+      await page.evaluate(c => { const G = window.gameTest; G.look3.cls(c); G.looks.set('shirt', ''); G.looks.set('pants', ''); G.looks.set('shoes', ''); G.looks.set('belt', ''); }, cls);
+      await page.waitForFunction(() => window.gameTest.look3.done(), null, { timeout: 60000 });
+      const before = await page.evaluate(([s, k]) => ({ shirt: window.gameTest.look3.cell('Body', s[0], s[1]), keep: window.gameTest.look3.cell(k[0], k[1], k[2]) }), [o.shirt, o.keep]);
+      await page.evaluate(() => { const G = window.gameTest; G.looks.set('shirt', 'dye_red'); G.looks.set('pants', 'dye_blue'); G.looks.set('shoes', 'dye_gold'); G.looks.set('belt', 'dye_glow_green'); });
+      await page.waitForFunction(() => window.gameTest.look3.done(), null, { timeout: 60000 });
+      const on = await page.evaluate(([s, k]) => ({ shirt: window.gameTest.look3.cell('Body', s[0], s[1]), arm: window.gameTest.look3.cell('ArmLeft', s[0], s[1]), keep: window.gameTest.look3.cell(k[0], k[1], k[2]), kinds: window.gameTest.look3.kinds() }), [o.shirt, o.keep]);
+      assert.ok(on.shirt[0] > on.shirt[1] + 60 && on.shirt[0] > on.shirt[2] + 60, cls + ': the shirt is red: ' + on.shirt);
+      if (cls !== 'warrior' || true) assert.ok(on.arm === null || on.arm[0] > on.arm[2], cls + ': the sleeves follow the shirt: ' + on.arm);
+      assert.deepEqual(on.keep, before.keep, cls + ': ' + o.keep[0] + ' keeps its own colour');
+      assert.match(on.kinds.LegLeft || '', /shiny/, cls + ': Gold shoes shine like metal');
+      assert.match(on.kinds.Body || '', /glow/, cls + ': the Glow belt glows');
+      assert.ok(!/shiny|glow/.test(on.kinds[o.keep[0]] || ''), cls + ': the ' + o.keep[0] + ' neither shines nor glows');
+      if (o.shoes) { const leg = await page.evaluate(sh => window.gameTest.look3.cell(sh[2], sh[0], sh[1]), o.shoes); assert.ok(leg[0] > 150 && leg[2] < 120, 'the Warrior\'s leg armour takes the shoes\' Gold: ' + leg); }
+      if (process.env.SPEC139_SHOT) {   // pictures for the builder: each outfit from the front and the back
+        for (const back of [false, true]) { await page.evaluate(b => { window.gameTest.look3.face(b); window.gameTest.stepFrames(Array(3).fill(0.02)); }, back); await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SPEC139_SHOT}-${cls}-${back ? 'back' : 'front'}.png` }); }
+      }
+      await page.evaluate(() => { window.gameTest.looks.set('shirt', ''); });
+      await page.waitForFunction(() => window.gameTest.look3.done(), null, { timeout: 60000 });
+      assert.deepEqual(await page.evaluate(s => window.gameTest.look3.cell('Body', s[0], s[1]), o.shirt), before.shirt, cls + ': Usual brings the outfit\'s own colour back');
+    }
+    // Rainbow turns slowly on the 3D hero
+    await page.evaluate(() => window.gameTest.looks.set('shirt', 'dye_rainbow'));
+    await page.waitForFunction(() => window.gameTest.look3.done(), null, { timeout: 60000 });
+    // My looks: the turning 3D hero beside the choices
+    await page.evaluate(() => { document.getElementById('bagBtn').click(); });
+    await page.evaluate(() => { const t = document.querySelector('[data-bagtab="looks"]'); if (t) t.click(); });
+    await page.waitForFunction(() => window.gameTest.look3.prev(), null, { timeout: 60000 });
+    assert.match(await page.evaluate(() => document.getElementById('looksWrap').textContent), /How friends see you too/);
+    if (process.env.SPEC139_SHOT) await page.screenshot({ path: `${process.env.SPEC139_SHOT}-mylooks.png` });
+    // The Dyer: Try it on the own hero, Shirt first, Trousers moves it, Yes puts it on the trousers
+    await page.evaluate(() => { document.getElementById('bagClose').click(); const g = window.gameTest; g.sky.items({ gem: 500 }); g.missions.open(g.missions.vendor('dyer')); document.querySelector('[data-vbuy="dye_teal"]').click(); });
+    await page.waitForFunction(() => window.gameTest.look3.prev(), null, { timeout: 60000 });
+    const card = await page.evaluate(() => ({ parts: [...document.querySelectorAll('[data-vpart]')].map(b => b.textContent), line: document.getElementById('tradePanel').textContent }));
+    assert.deepEqual(card.parts, ['Shirt', 'Trousers', 'Shoes', 'Belt']);
+    assert.match(card.line, /Try it: Teal on your shirt\. Buy for \d+ gems\?/);
+    await page.evaluate(() => document.querySelector('[data-vpart="pants"]').click());
+    await page.waitForFunction(() => window.gameTest.look3.prev(), null, { timeout: 60000 });
+    assert.match(await page.evaluate(() => document.getElementById('tradePanel').textContent), /Try it: Teal on your trousers\./);
+    if (process.env.SPEC139_SHOT) await page.screenshot({ path: `${process.env.SPEC139_SHOT}-dyer.png` });
+    await page.evaluate(() => document.querySelector('[data-vyes]').click());
+    const after = await page.evaluate(() => window.gameTest.looks.state());
+    assert.ok(after.dyes.includes('dye_teal')); assert.equal(after.me.wear.pants, 'dye_teal', 'Yes puts the colour on the part tried');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { saves: [readyGame()] }));
+
 // ---- SPEC-103 (0.6.195): catapult ranges at castles ----
 // A land-maker 2 world (seed 4242) with the hero beside the range of the castle at 200878,199579 (its catapult at 200866.5, 199611.5)
 function catapultGame() {

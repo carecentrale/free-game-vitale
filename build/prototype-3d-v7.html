@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.282">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.283">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -8882,8 +8882,9 @@ const bagTabsHtml = () => '<div id="bagTabs" style="display:flex;gap:8px;margin-
 function renderBag() {
   if (bagTab === 'looks') {
     bagEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center">${txt('<b>My looks</b>')}<span id="bagClose" style="cursor:pointer;padding:6px">${txt('Close &#10005;')}</span></div>` + bagTabsHtml() +
-      `<div id="looksHero" style="width:160px;height:200px;margin:6px auto 0"></div><div id="myLooks">${myLooksHtml()}</div>`;
-    lookPreview(document.getElementById('looksHero'), lookFrom(profile, myLook));
+      `<div id="looksWrap" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;margin-top:6px"><div style="flex:0 0 160px;margin:0 auto;text-align:center;position:sticky;top:0"><div id="looksHero" style="width:160px;height:200px"></div><div style="font-size:13px;font-weight:700">${txt('How friends see you too')}</div></div>` +
+      `<div id="myLooks" style="flex:1 1 260px;min-width:0">${myLooksHtml()}</div></div>`;   // the hero beside the choices, above them on a narrow phone (SPEC-139 part C)
+    lookPreview(document.getElementById('looksHero'), myLook || lookStart());
     return;
   }
   const ids = [...Object.keys(ITEMS).filter(id => inv[id] > 0), ...gear.map(g => g.uid)];
@@ -9038,6 +9039,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.283', title: 'Your colours on your hero', items: [
+    'Your Dyer colours now show on your hero: shirt, trousers, shoes and belt, on every outfit. Try it shows a colour or look on your own hero first.',
+  ] },
   { v: '0.6.282', title: 'A big map of your world', items: [
     'A big map of your world! It fills in as you explore, and shows the castles you have found.',
     'Zoom with + and −, drag to look around, and tap a castle to see how far it is. Show the way points the arrow there.',
@@ -18014,12 +18018,13 @@ function openVendor(v) {
     const goods = vendorGoods(v);
     if (t) { tradePanel.tab = t.dataset.vtab; tradePanel.ask = null; sfx('tap'); renderVendor(); }
     else if (e.target.closest('[data-tk]')) { tradePanel.tk = e.target.closest('[data-tk]').dataset.tk; sfx('tap'); renderVendor(); }
-    else if (b && v.job === 'tailor') { tradePanel.ask = b.dataset.vbuy; sfx('tap'); renderVendor(); const it = TAILOR_ITEMS[tradePanel.ask], base = myLook || lookStart(); if (it) lookPreview(document.getElementById('lookPrev'), lookFrom(profile, { ...base, wear: { ...base.wear, [it.kind]: tradePanel.ask } })); }
-    else if (b && v.job === 'dyer') { tradePanel.ask = b.dataset.vbuy; sfx('tap'); renderVendor(); const g = goods.find(x => x.id === tradePanel.ask); if (g) lookPreview(document.getElementById('lookPrev'), lookFrom(profile, { ...(myLook || lookStart()), wear: { ...((myLook || lookStart()).wear), shirt: g.id } })); }
+    else if (b && v.job === 'tailor') { tradePanel.ask = b.dataset.vbuy; sfx('tap'); renderVendor(); const it = TAILOR_ITEMS[tradePanel.ask], base = myLook || lookStart(); if (it) lookPreview(document.getElementById('lookPrev'), { ...base, wear: { ...base.wear, [it.kind]: tradePanel.ask } }); }
+    else if (b && v.job === 'dyer') { tradePanel.ask = b.dataset.vbuy; tradePanel.part = 'shirt'; sfx('tap'); dyerTry(); }
+    else if (e.target.closest('[data-vpart]') && v.job === 'dyer') { tradePanel.part = e.target.closest('[data-vpart]').dataset.vpart; sfx('tap'); dyerTry(); }   // Try it on another part (SPEC-139)
     else if (b) { tradePanel.ask = b.dataset.vbuy; sfx('tap'); renderVendor(); }
     else if (sv) { const g = goods.find(x => x.id === sv.dataset.vsave); if (g) jarSetVendor(g, v.job); sfx('tap'); renderVendor('It is in your Gem Jar now.'); }
     else if (y && v.job === 'tailor') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? tailorBuy(v, g) : ''); }
-    else if (y && v.job === 'dyer') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? dyerBuy(v, g) : ''); }
+    else if (y && v.job === 'dyer') { const g = goods.find(x => x.id === tradePanel.ask), part = tradePanel.part; tradePanel.ask = null; renderVendor(g ? dyerBuy(v, g, part) : ''); }
     else if (y && v.job === 'boatmaker') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(boatBuy(g)); }   // 0.6.255 (SPEC-097)
     else if (y && v.job === 'blacksmith') { const [what, uid] = tradePanel.ask.split(':'); tradePanel.ask = null; renderVendor(smithDo(what, gearOf(uid))); }
     else if (y) { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? vendorBuy(v, g) : ''); }
@@ -22581,7 +22586,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.282';
+const VERSION = '0.6.283';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25292,10 +25297,14 @@ function heroLookToBody() { const s = lookStart(); myLook = myLook ? { ...myLook
 const lookHue = new THREE.Color();
 function updateLooks() {
   const t = performance.now() / 1000, hue = (t / 40) % 1;
-  for (const root of [avatar, ...[...others.values()].map(o => o.g)]) for (const a of root.userData.lookAnim || []) {
-    if (a.kind === 'rainbow') { lookHue.setHSL(hue, 0.75, 0.6); a.m.color.copy(lookHue); }
-    else a.m.emissiveIntensity = 0.35 + 0.55 * caveDim;
+  for (const root of [avatar, ...[...others.values()].map(o => o.g)]) {
+    for (const a of root.userData.lookAnim || []) {
+      if (a.kind === 'rainbow') { lookHue.setHSL(hue, 0.75, 0.6); a.m.color.copy(lookHue); }
+      else a.m.emissiveIntensity = 0.35 + 0.55 * caveDim;
+    }
+    for (const m of root.userData.look3Anim || []) m.emissiveIntensity = 0.35 + 0.55 * caveDim;   // the 3D hero's Glow clothes (SPEC-139)
   }
+  hero3RainbowTick();
 }
 // For presence: [skin, hair colour, hair style, then a colour for each part ('' for the usual one)]
 const LOOK_EXTRA = ['cape', 'hat', 'pet', 'trail', 'capeC', 'hatC'];   // after the four colours (part G)
@@ -25361,8 +25370,13 @@ function myLooksHtml() {
 function dyerGoods(c) { return Object.keys(DYES).filter(id => !(catalog && catalog.has(id)) || catalogSells(id)).map(id => { const usual = dyeUsual(id); return { id, usual, price: castlePrice(usual, c, id), name: DYES[id].name, dye: true }; }); }
 function dyerBody(goods) {
   const ask = tradePanel.ask, g = ask && goods.find(x => x.id === ask);
-  if (g) return `<div class="trow" style="flex-direction:column;align-items:center"><div id="lookPrev" style="width:160px;height:200px"></div><span>${txt('Try it: {0} on your shirt. Buy for {1} gems?', [esc(g.name), g.price])}</span></div>` +
-    txt('<div class="qrow"><button class="tbuy" data-vyes="1">Yes</button> <button class="tbuy" style="background:#555" data-vno="1">No</button></div>');
+  if (g) {   // Try it on the child's own hero; Shirt, Trousers, Shoes and Belt (and a worn cape or hat) move the colour (SPEC-139)
+    const parts = dyerParts(), part = parts.includes(tradePanel.part) ? tradePanel.part : 'shirt';
+    return `<div class="trow" style="flex-direction:column;align-items:center"><div id="lookPrev" style="width:160px;height:200px"></div>` +
+      `<div class="dyeParts" style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:6px 0">${parts.map(p => `<span role="button" data-vpart="${p}" style="display:inline-flex;align-items:center;min-height:56px;padding:0 16px;border-radius:999px;cursor:pointer;font-weight:800;${p === part ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;color:#5a3416;border:2px solid #9a6a3c'}">${esc(LOOK_PART_NAMES[p])}</span>`).join('')}</div>` +
+      `<span>${txtG('Try it: {0} on your {1}. Buy for {2} gems?', [esc(g.name), esc(LOOK_PART_NAMES[part].toLowerCase()), g.price])}</span></div>` +
+      txt('<div class="qrow"><button class="tbuy" data-vyes="1">Yes</button> <button class="tbuy" style="background:#555" data-vno="1">No</button></div>');
+  }
   return DYE_STEPS.map(st => {
     const list = goods.filter(x => DYES[x.id].step === st.id);
     if (!list.length) return '';
@@ -25375,7 +25389,15 @@ function dyerBody(goods) {
     }).join('');
   }).join('');
 }
-function dyerBuy(v, g) {
+// The parts a colour can be tried on: the four clothes, and a worn cape or hat from the Tailor (they take colours too)
+function dyerParts() { const L = myLook || lookStart(); return [...LOOK_PARTS, ...['cape', 'hat'].filter(k => L.wear && looksOwned.has(L.wear[k]))]; }
+// Try it at the Dyer: the card, then the child's own hero wearing the colour on the part chosen
+function dyerTry() {
+  renderVendor();
+  const P = tradePanel, base = myLook || lookStart(), part = dyerParts().includes(P.part) ? P.part : 'shirt';
+  lookPreview(document.getElementById('lookPrev'), { ...base, wear: { ...base.wear, [LOOK_PARTS.includes(part) ? part : part + 'C']: P.ask } });
+}
+function dyerBuy(v, g, part = '') {
   if (dyesOwned.has(g.id)) return txt('That colour is yours already.');
   if (dyeLocked(g.id)) return dyeLocked(g.id) + '.';
   if ((inv.gem || 0) < g.price || !gemChange(-g.price, 'dyer:' + g.id)) return txt('Not enough gems yet.');
@@ -25384,28 +25406,42 @@ function dyerBuy(v, g) {
   sfx('gem'); fxSparkle(px, py + 1.2, pz);
   addNote(txt('You bought {0} from the Dyer. Use it in My looks in your bag.', [g.name]));
   logEvent('look_bought', 'dyer ' + g.id);
+  if (dyerParts().includes(part)) setLook(LOOK_PARTS.includes(part) ? part : part + 'C', g.id);   // on the part that was tried (SPEC-139, Q1); Usual in My looks takes it off
   saveGame();
   return txt('Lovely! It is yours for good.');
 }
-// "Try it": the character in a small picture, turning slowly, wearing the colour
+// "Try it": the character in a small picture, turning slowly, wearing the colour. Since SPEC-139 it is the child's own 3D hero
+// (outfit, face, hair, skin and everything worn, at rest with nothing in the hand); the box hero shows only where the 3D hero
+// cannot load. L is a look like myLook (with the colour or look being tried); the picture stops when its card closes.
 let prevR = null, prevScene = null, prevCam = null, prevModel = null;
-function lookPreview(el, look) {
+function lookPreview(el, L) {
   if (!el) return;
   try {
     if (!prevR) {
       prevR = new THREE.WebGLRenderer({ antialias: true, alpha: true }); prevR.setSize(160, 200); prevR.setPixelRatio(Math.min(2, devicePixelRatio || 1));
       prevScene = new THREE.Scene(); prevScene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.4));
       const d = new THREE.DirectionalLight(0xffffff, 0.9); d.position.set(2, 3, 4); prevScene.add(d);
-      prevCam = new THREE.PerspectiveCamera(35, 160 / 200, 0.1, 20); prevCam.position.set(0, 1.1, 3.8); prevCam.lookAt(0, 0.95, 0);
+      prevCam = new THREE.PerspectiveCamera(35, 160 / 200, 0.1, 20);
     }
+    const turned = prevModel ? prevModel.rotation.y : 0;
     if (prevModel) prevScene.remove(prevModel);
-    prevModel = TEMPLATE.clone(true);
-    prevModel.traverse(o => { if (o.isMesh) o.material = o.material.clone(); });
-    for (const n of ['pick', 'axe', 'sword', 'held']) { const x = prevModel.getObjectByName(n); if (x) x.visible = false; }
-    paintLook(prevModel, look);
-    prevScene.add(prevModel);
+    const look = lookFrom(profile, L), model = prevModel = TEMPLATE.clone(true);
+    model.rotation.y = turned;   // a change keeps the hero turned as it was
+    model.traverse(o => { if (o.isMesh) o.material = o.material.clone(); });
+    for (const n of ['pick', 'axe', 'sword', 'held']) { const x = model.getObjectByName(n); if (x) x.visible = false; }
+    paintLook(model, look);
+    if (profile) { hero3Want(model, hero3Of(profile, L)); hero3Show(model, true); }   // the 3D hero (SPEC-139); the box hero again only if it cannot load
+    prevScene.add(model);
     el.appendChild(prevR.domElement);
-    const turn = () => { if (!el.isConnected) return; prevModel.rotation.y += 0.015; prevR.render(prevScene, prevCam); requestAnimationFrame(turn); };
+    let last = performance.now();
+    const turn = () => {
+      if (!el.isConnected || prevModel !== model) return;
+      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const st = hero3Ready(model);
+      if (st) { st.mixer.update(dt); prevCam.position.set(0, 0.95, 4.3); prevCam.lookAt(0, 0.8, 0); } else { prevCam.position.set(0, 1.1, 3.8); prevCam.lookAt(0, 0.95, 0); }
+      hero3RainbowTick();
+      model.rotation.y += 0.015; prevR.render(prevScene, prevCam); requestAnimationFrame(turn);
+    };
     turn();
   } catch (e) { el.textContent = ''; }
 }
@@ -25521,7 +25557,7 @@ function setOtherPets(on) { otherPetsOn = !!on; try { localStorage.setItem('kids
 function tailorGoods(c) { return Object.keys(TAILOR_ITEMS).filter(id => !TAILOR_ITEMS[id].toy && !TAILOR_ITEMS[id].earned && !TAILOR_ITEMS[id].sky && (!(catalog && catalog.has(id)) || catalogSells(id))).map(id => { const usual = tailorUsual(id); return { id, usual, price: castlePrice(usual, c, id), name: TAILOR_ITEMS[id].name, look: true }; }); }
 function tailorBody(goods) {
   const ask = tradePanel.ask, g = ask && goods.find(x => x.id === ask);
-  if (g) return `<div class="trow" style="flex-direction:column;align-items:center"><div id="lookPrev" style="width:160px;height:200px"></div><span>${txt('{0}. Buy for {1} gems?', [esc(g.name), g.price.toLocaleString('en-US')])}</span></div>` +
+  if (g) return `<div class="trow" style="flex-direction:column;align-items:center"><div id="lookPrev" style="width:160px;height:200px"></div><span>${txtG('{0}. Buy for {1} gems?', [esc(g.name), g.price.toLocaleString('en-US')])}</span></div>` +
     txt('<div class="qrow"><button class="tbuy" data-vyes="1">Yes</button> <button class="tbuy" style="background:#555" data-vno="1">No</button></div>');
   const tk = tradePanel.tk || 'cape';
   const kinds = TAILOR_KINDS.map(k => `<button class="tbuy" data-tk="${k}" style="flex:1;min-width:0;padding:0 4px;font-size:14px;${k === tk ? '' : 'background:#555'}">${TAILOR_KIND_NAMES[k]}</button>`).join('');
@@ -27884,6 +27920,9 @@ function skyOpenWorkshop(I, force = false) {
     const id = b.dataset.wk;
     if (id === 'ask' && P.ask) { const msg = await askGrownUp(P.ask.what, P.ask.label, P.ask.gems); P.ask = null; return skyRenderWorkshop(msg); }
     if (id === 'umbrella' && inv.umbrella > 0) return skyRenderWorkshop(SKY_TEXT.umbrellaHave);
+    if (id === 'no') { P.tryOn = null; return skyRenderWorkshop(); }
+    if (TAILOR_ITEMS[id] && P.tryOn !== id) { P.tryOn = id; P.ask = null; return skyRenderWorkshop(); }   // Try it first: the look on the child's own hero (SPEC-139)
+    P.tryOn = null;
     if (/^glider_/.test(id) && +id.slice(7) !== skyHero.glider + 1) return skyRenderWorkshop();
     const r = skyBuy(id);
     if (r && r.ask && !r.poor) { P.ask = r; return skyRenderWorkshop(r.ask); }
@@ -27902,6 +27941,14 @@ function skyRenderWorkshop(note = '') {
   rows.push(`<div class="trow"><div class="tside"><span><b>${esc(lv ? fillText(SKY_TEXT.gliderNow, { name: GLIDER_LEVELS[lv - 1].name, lv }) : SKY_TEXT.gliderNone)}</b><br><small>` +
     esc(nx ? fillText(SKY_TEXT.gliderNext, { name: nx.name, line: nx.line }) : SKY_TEXT.gliderTop) + `</small><br><small>${GLIDER_LEVELS.map((G, i) => (i < lv ? '&#9733; ' : '&#9734; ') + esc(G.name) + ' ' + skyPrice('glider_' + (i + 1)).toLocaleString('en-US')).join(' &middot; ')}</small></span></div>` +
     (nx && skySells('glider_' + nx.lv) ? `<button class="tbuy" data-wk="glider_${nx.lv}">${esc(fillText(lv ? SKY_TEXT.gliderUp : SKY_TEXT.gliderBuy, { name: nx.name, gems: skyPrice('glider_' + nx.lv).toLocaleString('en-US') }))}</button>` : '') + '</div>');
+  if (P.tryOn) {   // Try it (SPEC-139): the child's own hero wearing the look, then Yes or No as at the Tailor
+    const id = P.tryOn, it = TAILOR_ITEMS[id], base = myLook || lookStart();
+    rows.push(`<div class="trow" style="flex-direction:column;align-items:center"><div id="lookPrev" style="width:160px;height:200px"></div><span>${txtG('{0}. Buy for {1} gems?', [esc(it.name), skyPrice(id).toLocaleString('en-US')])}</span></div>` +
+      `<div class="qrow"><button class="tbuy" data-wk="${id}">${txt('Yes')}</button> <button class="tbuy" style="background:#555" data-wk="no">${txt('No')}</button></div>`);
+    P.el.innerHTML = txt("<div class=\"qbox\"><div class=\"thead\"><div class=\"qtext\">Ottie's workshop</div>{0}</div><div class=\"qlvl\">{1}</div><div class=\"tlist\">{2}</div></div>", [gemChip(), esc(SKY_TEXT.ottie), rows.join('')]);
+    lookPreview(document.getElementById('lookPrev'), { ...base, wear: { ...base.wear, [it.kind]: id } });
+    return;
+  }
   for (const [id, nm] of [['hat_goggles', txt('Sky goggles')], ['cape_backpack', txt('Brass backpack')]]) if (skySells(id)) rows.push(txt('<div class="trow"><div class="tside"><span><b>{0}</b><br><small>A look, no power.</small></span></div>{1}</div>', [esc(nm), ownsLook(id) ? `<div class="tside" style="flex:none">${esc(SKY_TEXT.lookHave)}</div>` : `<button class="tbuy" data-wk="${id}">${esc(fillText(SKY_TEXT.lookBuy, { name: nm, gems: skyPrice(id) }))}</button>`]));
   if (skySells('umbrella')) rows.push(`<div class="trow"><div class="tside">${esc(inv.umbrella > 0 ? SKY_TEXT.umbrellaHave : SKY_TEXT.umbrellaLine)}</div>` + (inv.umbrella > 0 ? '' : `<button class="tbuy" data-wk="umbrella">${esc(fillText(SKY_TEXT.umbrellaBuy, { gems: skyPrice('umbrella') }))}</button>`) + '</div>');
   if (P.ask) rows.push(`<div class="trow"><div class="tside">${esc(P.ask.ask)}</div><button class="tbuy" data-wk="ask">${esc(SKY_TEXT.ask)}</button></div>`);
@@ -31575,12 +31622,15 @@ function makeName(who) {
 // grown-up's Neutral avatars switch is On, or when it is the hero's own (SPEC-060). body: a drawing word for the name's
 // title and the box look, never shown to a child. Hats, helmets, masks, capes and quivers are separate parts, so every
 // face fits every outfit. Kind of hero is a look only: it never changes powers.
+// cloth (SPEC-139): the palette cells [column, row, counted from 0] that the Dyer's colours paint on each outfit, on its body,
+// arms and legs only (never its hat, helmet, mask, cape or quiver, which are their own parts). A third word keeps a cell to
+// the 'top' (body and arms) or the 'legs': the Warrior's armour is one cell, so the shirt paints it above and the shoes below.
 const HERO_OUTFITS = [
-  { n: 0, cls: 'wizard', name: 'Wizard', file: 'hero-mage', parts: ['Hat', 'Cape'], spell: 'staff' },
-  { n: 1, cls: 'warrior', name: 'Warrior', file: 'hero-knight', parts: ['Helmet', 'Cape'], spell: 'wand' },
-  { n: 2, cls: 'rogue', name: 'Rogue', file: 'hero-rogue-hooded', parts: ['Mask', 'Cape'], spell: 'wand' },
-  { n: 3, cls: 'explorer', name: 'Explorer', file: 'hero-rogue', parts: ['Cape'], spell: 'wand' },
-  { n: 4, cls: 'ranger', name: 'Ranger', file: 'hero-ranger', parts: ['Quiver', 'Cape'], spell: 'wand' },
+  { n: 0, cls: 'wizard', name: 'Wizard', file: 'hero-mage', parts: ['Hat', 'Cape'], spell: 'staff', cloth: { shirt: [[0, 1]], pants: [[7, 1]], shoes: [[3, 2]], belt: [[5, 0]] } },
+  { n: 1, cls: 'warrior', name: 'Warrior', file: 'hero-knight', parts: ['Helmet', 'Cape'], spell: 'wand', cloth: { shirt: [[3, 0, 'top']], pants: [[7, 1]], shoes: [[3, 0, 'legs']], belt: [[6, 0]] } },
+  { n: 2, cls: 'rogue', name: 'Rogue', file: 'hero-rogue-hooded', parts: ['Mask', 'Cape'], spell: 'wand', cloth: { shirt: [[0, 1]], pants: [[7, 1]], shoes: [[3, 2]], belt: [[5, 0], [6, 0]] } },
+  { n: 3, cls: 'explorer', name: 'Explorer', file: 'hero-rogue', parts: ['Cape'], spell: 'wand', cloth: { shirt: [[0, 1]], pants: [[7, 1]], shoes: [[3, 2]], belt: [[5, 0], [6, 0]] } },
+  { n: 4, cls: 'ranger', name: 'Ranger', file: 'hero-ranger', parts: ['Quiver', 'Cape'], spell: 'wand', cloth: { shirt: [[5, 0], [6, 0]], pants: [[7, 1]], shoes: [[3, 2]], belt: [[7, 0]] } },
 ];
 const HERO_FACES = [
   { n: 0, file: 'hero-mage', hair: 2, body: 'girl', style: 'long', gate: '' },             // long black hair
@@ -31611,9 +31661,11 @@ const outfitOf = cls => HERO_OUTFITS.find(r => r.cls === cls) || HERO_OUTFITS[1]
 // once from the old picture (kind of hero becomes the outfit, hair colour and skin carry over, hair style picks the face).
 function hero3Of(p, L) {
   const race = ['human', 'elf', 'dwarf'].includes(p && p.race) ? p.race : 'human', o = outfitOf(p && p.cls).n, h = p && p.h3;
-  if (h && h3in(HERO_FACES, h.f) && h3in(HERO_HAIR3, h.h) && h3in(HERO_SKIN3, h.s)) return { o, f: h.f, h: h.h, s: h.s, race };
-  return { o, ...hero3Nearest(p, L), race };
+  if (h && h3in(HERO_FACES, h.f) && h3in(HERO_HAIR3, h.h) && h3in(HERO_SKIN3, h.s)) return { o, f: h.f, h: h.h, s: h.s, race, w: hero3Wear(L) };
+  return { o, ...hero3Nearest(p, L), race, w: hero3Wear(L) };
 }
+// The Dyer's colours on shirt, trousers, shoes and belt (SPEC-139): colour ids, '' for the outfit's own
+function hero3Wear(L) { return LOOK_PARTS.map(p => { const d = L && L.wear && L.wear[p]; return DYES[d] ? d : ''; }); }
 function hero3Nearest(p, L) {
   const look = lookFrom(p || {}, L || null), hh = p && p.cls ? heroOf(p) : null, P = hh && hh.avatar !== null ? heroParts(hh) : null;
   const style = L && L.hairS ? L.hairS : P ? P.style : look.style;
@@ -31626,10 +31678,10 @@ function hero3Meta() { const h = hero3Of(profile, myLook); return [h.o, h.f, h.h
 function hero3FromMeta(m) {
   const a = Array.isArray(m && m.h3) ? m.h3 : null, cls = Array.isArray(m && m.cl) ? m.cl[0] : null;
   if (a && a.length === 4 && h3in(HERO_OUTFITS, a[0]) && h3in(HERO_FACES, a[1]) && h3in(HERO_HAIR3, a[2]) && h3in(HERO_SKIN3, a[3]))
-    return { o: a[0], f: a[1], h: a[2], s: a[3], race: ['human', 'elf', 'dwarf'].includes(m.race) ? m.race : 'human' };
+    return { o: a[0], f: a[1], h: a[2], s: a[3], race: ['human', 'elf', 'dwarf'].includes(m.race) ? m.race : 'human', w: hero3Wear(lookFromMeta(m.lk)) };   // colours from lk (SPEC-139)
   return hero3Of({ race: m && m.race, cls, sex: m && m.sex }, lookFromMeta(m && m.lk));
 }
-const hero3Key = l => [l.o, l.f, l.h, l.s, l.race].join(':');
+const hero3Key = l => [l.o, l.f, l.h, l.s, l.race, ...(l.w || [])].join(':');
 // The box look that goes with a 3D look (older devices, and the box hero shown while the 3D one loads)
 function hero3ToBox(l) {
   const near = (list, c) => list.reduce((b, x, i) => { const e = [16, 8, 0].reduce((t, s) => t + (((x >> s) & 255) - ((hexNum(c) >> s) & 255)) ** 2, 0); return !b || e < b.e ? { i, e } : b; }, null).i;
@@ -31646,29 +31698,78 @@ function hero3File(name) {
 // Each hero file's colours are one palette picture of 8 by 4 cells. The skin is the first cell (and any cell of the same
 // colour, such as the Wizard's hands), the hair the second; eyes have their own cell and never change. A copy of the
 // palette is made for each hair and skin colour, keeping light and dark shading.
-const hero3Tex = new Map();
-function hero3Paint(img, key, hair, skin) {
+// SPEC-139: the clothes cells of a body, arm or leg (cloth: [[x, y, colour, kind]]) are painted the same way. Each mesh has
+// its own copy of the material, so a cell shared with a hat or cape is painted only on the body. Shiny parts get a metal and
+// roughness picture made from the same cells, Glow parts a glow picture (softly, more in dark places: updateLooks), and
+// Rainbow cells are painted again a few times a second, a full turn in 40 seconds, never flashing.
+const hero3Tex = new Map(), hero3Rainbow = new Set();
+let hero3RbT = 0;
+function hero3Cell(g, cw, ch, x, y) {
+  const x0 = Math.floor(x * cw), y0 = Math.floor(y * ch), w = Math.floor(cw), h = Math.floor(ch), d = g.getImageData(x0, y0, w, h), p = d.data;
+  const luma = (r, gg, b) => 0.299 * r + 0.587 * gg + 0.114 * b, m = Math.floor(h * 0.65) * w * 4 + Math.floor(w / 2) * 4;
+  return { x0, y0, d, src: new Uint8ClampedArray(p), ref: Math.max(8, luma(p[m], p[m + 1], p[m + 2])), luma };
+}
+function hero3Fill(g, c, to) {
+  const p = c.d.data, n = hexNum(to), tr = (n >> 16) & 255, tg = (n >> 8) & 255, tb = n & 255;   // the picture's own (sRGB) numbers, not three.js's linear colour
+  for (let i = 0; i < p.length; i += 4) { const f = c.luma(c.src[i], c.src[i + 1], c.src[i + 2]) / c.ref; p[i] = Math.min(255, tr * f); p[i + 1] = Math.min(255, tg * f); p[i + 2] = Math.min(255, tb * f); p[i + 3] = c.src[i + 3]; }
+  g.putImageData(c.d, c.x0, c.y0);
+}
+function hero3Paint(img, key, hair, skin, cloth = [], mat = {}) {
   if (hero3Tex.has(key)) return hero3Tex.get(key);
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
   const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const cw = img.width / 8, ch = img.height / 4, at = (x, y) => g.getImageData(Math.floor((x + 0.5) * cw), Math.floor((y + 0.5) * ch), 1, 1).data, s0 = at(0, 0);
-  const cells = [[0, 0, skin], [1, 0, hair]], luma = (r, gg, b) => 0.299 * r + 0.587 * gg + 0.114 * b;
+  const cells = [[0, 0, skin], [1, 0, hair]];
   for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) { const p = at(x, y); if ((x || y) && !(x === 1 && y === 0) && Math.abs(p[0] - s0[0]) + Math.abs(p[1] - s0[1]) + Math.abs(p[2] - s0[2]) < 40) cells.push([x, y, skin]); }
-  for (const [x, y, to] of cells) {
-    const x0 = Math.floor(x * cw), y0 = Math.floor(y * ch), w = Math.floor(cw), h = Math.floor(ch), d = g.getImageData(x0, y0, w, h), p = d.data;
-    const m = Math.floor(h * 0.65) * w * 4 + Math.floor(w / 2) * 4, ref = Math.max(8, luma(p[m], p[m + 1], p[m + 2]));
-    const n = hexNum(to), tr = (n >> 16) & 255, tg = (n >> 8) & 255, tb = n & 255;   // the picture's own (sRGB) numbers, not three.js's linear colour
-    for (let i = 0; i < p.length; i += 4) { const f = luma(p[i], p[i + 1], p[i + 2]) / ref; p[i] = Math.min(255, tr * f); p[i + 1] = Math.min(255, tg * f); p[i + 2] = Math.min(255, tb * f); }
-    g.putImageData(d, x0, y0);
+  for (const [x, y, to] of cells) hero3Fill(g, hero3Cell(g, cw, ch, x, y), to);
+  const set = { map: null, mr: null, em: null, rb: null }, tex = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const extra = (fill) => { const e = document.createElement('canvas'); e.width = c.width; e.height = c.height; const eg = e.getContext('2d'); eg.fillStyle = fill; eg.fillRect(0, 0, e.width, e.height); return [e, eg]; };
+  let mr = null, em = null;
+  const rb = [];
+  for (const [x, y, to, kind] of cloth) {
+    const cell = hero3Cell(g, cw, ch, x, y);
+    if (kind === 'rainbow') { lookHue.setHSL((performance.now() / 1000 / 40) % 1, 0.75, 0.6); hero3Fill(g, cell, lookHue.getHex()); rb.push(cell); }
+    else hero3Fill(g, cell, to);
+    if (kind === 'shiny') {   // metal (blue) and roughness (green), as the box hero's Shiny: metalness 0.6, roughness 0.35
+      if (!mr) mr = extra(`rgb(0,${Math.round((mat.roughness ?? 1) * 255)},${Math.round((mat.metalness ?? 0) * 255)})`);
+      mr[1].fillStyle = 'rgb(0,89,153)'; mr[1].fillRect(cell.x0, cell.y0, cell.d.width, cell.d.height);
+    }
+    if (kind === 'glow') { if (!em) em = extra('#000'); em[1].putImageData(cell.d, cell.x0, cell.y0); }
   }
-  const tex = new THREE.CanvasTexture(c); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace;
-  if (hero3Tex.size >= 40) { const [k, old] = hero3Tex.entries().next().value; old.dispose(); hero3Tex.delete(k); }
-  hero3Tex.set(key, tex);
-  return tex;
+  set.map = tex(c, true);
+  if (mr) set.mr = tex(mr[0], false);
+  if (em) set.em = tex(em[0], true);
+  if (rb.length) { set.rb = { g, cells: rb, tex: set.map }; hero3Rainbow.add(set.rb); }
+  if (hero3Tex.size >= 40) { const [k, old] = hero3Tex.entries().next().value; for (const t of [old.map, old.mr, old.em]) if (t) t.dispose(); if (old.rb) hero3Rainbow.delete(old.rb); hero3Tex.delete(k); }
+  hero3Tex.set(key, set);
+  return set;
 }
-function hero3Mat(m, file, l) {
+// Rainbow clothes: the same slow turn as the box hero's (updateLooks), painted again about 4 times a second
+function hero3RainbowTick() {
+  const now = performance.now();
+  if (!hero3Rainbow.size || now - hero3RbT < 250) return;
+  hero3RbT = now;
+  lookHue.setHSL((now / 1000 / 40) % 1, 0.75, 0.6);
+  const to = lookHue.getHex();
+  for (const r of hero3Rainbow) { for (const cell of r.cells) hero3Fill(r.g, cell, to); r.tex.needsUpdate = true; }
+}
+// The clothes cells a mesh of outfit O wears for the colours w (shirt, trousers, shoes, belt); only bodies, arms and legs
+function hero3Cloth(O, part, w) {
+  const where = /^(Body|Arm)/.test(part) ? 'top' : /^Leg/.test(part) ? 'legs' : '';
+  if (!where || !O.cloth || !Array.isArray(w)) return [];
+  const out = [];
+  LOOK_PARTS.forEach((lp, i) => { const d = DYES[w[i]]; if (d) for (const [x, y, only] of O.cloth[lp] || []) if (!only || only === where) out.push([x, y, d.c, d.step]); });
+  return out;
+}
+function hero3Mat(m, file, l, cloth = []) {
   const mm = m.clone(), hair = HERO_HAIR3[l.h].c, skin = HERO_SKIN3[l.s].c;
-  if (m.map && m.map.image) { mm.map = hero3Paint(m.map.image, file + hair + skin, hair, skin); mm.map.magFilter = m.map.magFilter; mm.map.minFilter = m.map.minFilter; }
+  if (m.map && m.map.image) {
+    const key = file + hair + skin + cloth.map(c => c.join(',')).join(';');
+    const t = hero3Paint(m.map.image, key, hair, skin, cloth, m);
+    mm.map = t.map; mm.map.magFilter = m.map.magFilter; mm.map.minFilter = m.map.minFilter;
+    if (t.mr) { mm.roughnessMap = t.mr; mm.metalnessMap = t.mr; mm.roughness = 1; mm.metalness = 1; }
+    if (t.em) { mm.emissiveMap = t.em; mm.emissive = new THREE.Color(0xffffff); mm.emissiveIntensity = 0.35; mm.userData.glow3 = true; }
+  }
   return mm;
 }
 // Things in the hand, on the hand bone: the KayKit sword, staff and wand; the pickaxe, axe and block are drawn here
@@ -31694,7 +31795,7 @@ async function hero3Build(l, opts = {}) {
     const part = o.name.split('_').slice(1).join('_');
     if (part === 'Head') oldHead = o;
     else if (['Hat', 'Helmet', 'HelmetVisor', 'Mask', 'Cape', 'Quiver'].includes(part)) o.visible = O.parts.includes(part) && !(opts.bare && part !== 'Cape' && part !== 'Quiver');
-    o.material = hero3Mat(o.material, O.file, l);
+    o.material = hero3Mat(o.material, O.file, l, hero3Cloth(O, part, l.w));   // clothes colours on the body, arms and legs (SPEC-139)
     o.castShadow = true; o.frustumCulled = false;
   });
   let src = null;
@@ -31744,6 +31845,7 @@ function hero3Want(group, l, arms = false) {
     }
     Object.assign(st, { key, root: b.root, bones: b.bones, items: b.items, mixer, acts, now: '', onceT: 0, ready: true });
     group.add(b.root);
+    group.userData.look3Anim = []; b.root.traverse(o => { if (o.isMesh && o.material.userData.glow3) group.userData.look3Anim.push(o.material); });   // Glow clothes (SPEC-139)
     hero3Dress(group);   // capes, hats and scarves on the 3D hero (0.6.192)
     hero3Set(st, 'idle');
     hero3Show(group, st.on);
@@ -33156,7 +33258,12 @@ window.gameTest = {
   // Earned looks and the bag's tabs (0.6.133, SPEC-066)
   // Looks on 3D heroes (0.6.192): what the 3D hero wears, which outfit parts show; cls() changes the outfit for a test
   look3: { acc: () => (avatar.userData.acc3 || []).map(g => g.name + '@' + (g.parent ? g.parent.name : '')), shown: () => { const st = hero3Of_.get(avatar), out = []; if (st && st.root) st.root.traverse(o => { if (o.isMesh && o.visible) out.push(o.name.split('_').slice(1).join('_')); }); return out; },
-    ready: () => !!hero3Ready(avatar), cls: c => { profile.cls = c; }, face: (back) => { avatar.rotation.y = camYaw + (back ? Math.PI : 0); }, items: () => Object.keys(TAILOR_ITEMS).filter(id => ['cape', 'hat'].includes(TAILOR_ITEMS[id].kind)) },
+    ready: () => !!hero3Ready(avatar), cls: c => { profile.cls = c; }, face: (back) => { avatar.rotation.y = camYaw + (back ? Math.PI : 0); }, items: () => Object.keys(TAILOR_ITEMS).filter(id => ['cape', 'hat'].includes(TAILOR_ITEMS[id].kind)),
+    // SPEC-139: the hero shows the look asked for; the colour of a palette cell on one of its meshes; which meshes shine or glow; the Try it hero
+    done: () => { const st = hero3Ready(avatar); return !!st && st.key === hero3Key(hero3MyLook()); },
+    cell: (part, x, y) => { const st = hero3Of_.get(avatar); let px = null; if (st && st.root) st.root.traverse(o => { if (px || !o.isMesh || o.name.split('_').slice(1).join('_') !== part || !o.material.map) return; const im = o.material.map.image, g = im.getContext ? im.getContext('2d') : null; if (g) { const d = g.getImageData(Math.floor((x + 0.5) * im.width / 8), Math.floor((y + 0.65) * im.height / 4), 1, 1).data; px = [d[0], d[1], d[2]]; } }); return px; },
+    kinds: () => { const st = hero3Of_.get(avatar), out = {}; if (st && st.root) st.root.traverse(o => { if (o.isMesh && o.material) out[o.name.split('_').slice(1).join('_')] = (o.material.metalnessMap ? 'shiny' : '') + (o.material.emissiveMap ? 'glow' : ''); }); return out; },
+    prev: () => !!(prevModel && hero3Ready(prevModel) && prevModel.parent) },
   // Winter Lights (0.6.189, SPEC-094): at(ms) sets the festival's clock for a test (null: the trusted clock again)
   // Catapult ranges (0.6.195, SPEC-103): the ranges near the hero, stepping up, throwing, the hut, the practice and Fire Boots
   // Castle staff and castle detail (SPEC-106, SPEC-107)

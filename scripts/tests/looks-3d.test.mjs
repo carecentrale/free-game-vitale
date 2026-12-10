@@ -11,7 +11,7 @@ const block = game.slice(a, b);
 test('one set of pieces: dressAcc makes them for the box hero and again for the 3D hero, on its bones', () => {
   assert.ok(a > 0 && b > a);
   assert.match(game, /root\.userData\.accLook = look; hero3Dress\(root\);/, 'every change of look dresses the 3D hero too');
-  assert.match(game, /group\.add\(b\.root\);\n    hero3Dress\(group\);/, 'and a 3D hero dresses as soon as it has loaded');
+  assert.match(game, /group\.add\(b\.root\);\n[^\n]*look3Anim[^\n]*\n    hero3Dress\(group\);/, 'and a 3D hero dresses as soon as it has loaded');
   assert.match(block, /dressAcc\(tmp, look\);/);
   assert.match(block, /const H3_ACC = \{ hat: \['head',.*cape: \['chest',.*scarf: \['chest',.*backpack: \['chest',/);
   assert.doesNotMatch(game, /Market looks on 3D heroes: a later spec/, 'the old note that hid them is gone');

@@ -1,2 +1,1 @@
-A big map of your world! It fills in as you explore, and shows the castles you have found.
-Zoom with + and −, drag to look around, and tap a castle to see how far it is. Show the way points the arrow there.
+Your Dyer colours now show on your hero: shirt, trousers, shoes and belt, on every outfit. Try it shows a colour or look on your own hero first.
