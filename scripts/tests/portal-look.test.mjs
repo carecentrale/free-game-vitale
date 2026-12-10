@@ -33,11 +33,11 @@ test('done when 1: the portal uses the website\'s look (site.css and the small p
 
 test('done when 2: no row, button or word of SPEC-067 is missing, moved or renamed', () => {
   const before = JSON.parse(read('scripts/tests/data/portal-rows-0.6.194.json'));
-  // SPEC-084 adds only each row's parents page line; later specs may add rows (SPEC-113: the shared-world switches; SPEC-116: Friends; SPEC-110: Castle chats)
+  // SPEC-084 adds only each row's parents page line; later specs may add rows (SPEC-113: the shared-world switches; SPEC-116: Friends; SPEC-110: Castle chats; SPEC-092: Play time)
   const ids = new Set(before.rows.map(r => r.id));
   assert.deepEqual(list.rows.filter(r => ids.has(r.id)).map(({ landing, ...r }) => r), before.rows);
-  for (const r of list.rows.filter(r => !ids.has(r.id))) assert.ok(['join_worlds', 'join_open', 'share_world', 'open_worlds', 'worlds_now', 'friends', 'friends_show', 'friends_list', 'castle_chats', 'chat_spark_cap', 'chat_history'].includes(r.id), 'a new row: ' + r.id);
-  assert.deepEqual(list.groups, before.groups);
+  for (const r of list.rows.filter(r => !ids.has(r.id))) assert.ok(['join_worlds', 'join_open', 'share_world', 'open_worlds', 'worlds_now', 'friends', 'friends_show', 'friends_list', 'castle_chats', 'chat_spark_cap', 'chat_history', 'play_mins', 'play_bedtime', 'play_scope', 'play_minutes'].includes(r.id), 'a new row: ' + r.id);
+  assert.deepEqual({ ...list.groups, limits: list.groups.limits.filter(g => g.id !== 'time') }, before.groups, 'SPEC-092 adds only the Play time group');
   assert.deepEqual(list.home, before.home);
 });
 

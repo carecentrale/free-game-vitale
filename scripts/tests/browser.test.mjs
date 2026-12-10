@@ -7989,3 +7989,36 @@ test('SPEC-109: a castle follows the plan the server gives (story, lines, chore)
     assert.ok(!c.line.includes('The hawk flew off! Have you seen her?'), 'built-in lines');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { saves: [castleLifeGame()] }));
+
+// SPEC-092 Play time: off to start (nothing counted to an end), a grown-up's 30 minutes a day, the heads-ups at 5 and 1
+// minute, the goodnight card with today's numbers and the grown-up's 15 more minutes, and the card goes when Play time is off
+test('SPEC-092 Play time: off to start, heads-ups, goodnight card with Add 15 minutes, off again unblocks', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const a = await page.evaluate(() => {
+      const P = window.gameTest.play, out = {};
+      P.reset(); P.at(new Date(2026, 11, 7, 15, 0).getTime());   // a Monday, 3 pm
+      P.cfg({ play_mins: null, play_bedtime: 0 }); P.step(60); out.offUp = P.state().up;
+      P.cfg({ play_mode: 'same', play_mins: [30, 30, 30, 30, 30, 30, 30], play_bedtime: 0, play_scope: 'each' });
+      P.step(25 * 60); out.warn5 = P.msg();   // 26 minutes with the minute counted while it was off
+      P.step(3 * 60 + 30); out.warn1 = P.msg();
+      P.step(60); out.up = P.state().up; out.ev = P.ev();
+      return out;
+    });
+    assert.equal(a.offUp, null, 'off: no end');
+    assert.match(a.warn5, /5 minutes left/);
+    assert.match(a.warn1, /1 minute left/);
+    assert.equal(a.up, 'limit');
+    assert.ok(a.ev.some(e => /play_time_up/.test(e)), 'recorded');
+    await page.waitForFunction(() => window.gameTest.play.state().shown, null, { timeout: 30000 });
+    const b = await page.evaluate(() => {
+      const P = window.gameTest.play, out = { html: P.state().html };
+      P.cfg({ play_mins: [0, 0, 0, 0, 0, 0, 0] }); P.step(2); out.after = P.state();
+      return out;
+    });
+    assert.match(b.html, /See you tomorrow!/);
+    assert.match(b.html, /minutes played/);
+    assert.match(b.html, /A grown-up can add 15 minutes/);
+    assert.equal(b.after.shown, false, 'Play time off: the card goes');
+    assert.deepEqual(errors, []);
+  }, { saves: [localGame()] }));

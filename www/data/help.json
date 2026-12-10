@@ -609,6 +609,32 @@
         "Can I see what was said? Yes, everything from the last 30 days, in Limits and safety, What the game shows, What was said in castle chats. After 30 days it is deleted; Delete my data deletes it at once.",
         "What is sent to the AI? Only game facts: the castle, the staff member, the question your child picked, your child's game-made hero name and what the hero did for that staff member in the game. Never your child's real name, age, account or anything typed."
       ]
+    },
+    {
+      "id": "play-time",
+      "section": "grownups",
+      "title": "Can I limit how long my child plays?",
+      "path": "/help/play-time/",
+      "changed": "10 December 2026",
+      "text": [
+        "Yes, with Play time, in the parent portal, Limits and safety, Play time, or in For grown-ups in the game. It is off until you turn it on, and there is no preset limit: you choose the minutes.",
+        "Choose Every day, Weekdays and weekends, or Each day of the week, then the minutes for each (5 minutes a step), or No limit. The minutes start again at midnight.",
+        "Bedtime: Off, or a time from 6 pm to 10 pm. From bedtime until 6 in the morning the game shows its goodnight card.",
+        "All devices adds up the minutes on every device linked to your account. Each device counts each device by itself. Without a sign-in, the limit works on that device only.",
+        "What is kept? Only while Play time is on: minutes played each day, times you added 15 minutes and times time ran out. You see them in Activity, Play time. They are deleted after 90 days."
+      ]
+    },
+    {
+      "id": "play-time-up",
+      "section": "grownups",
+      "title": "What happens when play time is up?",
+      "path": "/help/play-time-up/",
+      "changed": "10 December 2026",
+      "text": [
+        "Your child sees a note when 5 minutes and 1 minute are left. When time is up, Mirelo says good night, the game is saved, and a See you tomorrow! card shows what your child did today. Nothing is lost.",
+        "In a dungeon, the game waits for the next rest stone (at most 2 minutes), then brings your child out with their bag sealed and kept.",
+        "Want a little more? Tap A grown-up can add 15 minutes on the card and type your PIN. You can do this up to 4 times a day."
+      ]
     }
   ]
 }

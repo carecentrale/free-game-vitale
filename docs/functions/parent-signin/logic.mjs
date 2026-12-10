@@ -22,8 +22,20 @@ export const WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem l
   join_worlds: 'Join other worlds', join_open: 'Join Open worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world',
   friends: 'Friends', friends_show: 'Show as online or offline',
   // SPEC-110 (migration 0057): castle chats
-  castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks, at most' };
-const value = (k, v) => k === 'chat_spark_cap' ? v + ' a day' : k === 'friends_show' ? ({ choose: 'Let my child choose', on: 'Always online', off: 'Always offline' })[v] || v : v === 'true' ? 'On' : v === 'false' ? 'Off' : v === 'on' ? 'On' : v === 'high' ? 'Stay high' : (k.endsWith('limit') && v === '0') ? 'No limit' : k.endsWith('limit') || k === 'big_trade_amount' ? v + ' gems' : /^[a-z]+$/.test(v) ? v[0].toUpperCase() + v.slice(1) : v;
+  castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks, at most',
+  // SPEC-092 (migration 0058): Play time
+  play_mins: 'Play time, minutes a day', play_bedtime: 'Play time, bedtime', play_scope: 'Play time counts' };
+// SPEC-092: Play time's values in words (play_mins comes as the database's array text, Sunday to Saturday)
+const PLAY_DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const playClockMail = m => { const h = Math.floor(m / 60); return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
+function playValue(k, v) {
+  if (k === 'play_scope') return v === 'each' ? 'Each device' : 'All devices';
+  if (k === 'play_bedtime') return !Number(v) ? 'Off' : playClockMail(Number(v));
+  const m = String(v || '').replace(/[{}\[\]]/g, '').split(',').map(Number);
+  if (m.length !== 7 || m.some(x => !Number.isFinite(x))) return 'No limit';
+  return m.map((x, i) => PLAY_DAY[i] + ' ' + (x ? x + ' min' : 'no limit')).join(', ');
+}
+const value = (k, v) => k.startsWith('play_') ? playValue(k, v) : k === 'chat_spark_cap' ? v + ' a day' : k === 'friends_show' ? ({ choose: 'Let my child choose', on: 'Always online', off: 'Always offline' })[v] || v : v === 'true' ? 'On' : v === 'false' ? 'Off' : v === 'on' ? 'On' : v === 'high' ? 'Stay high' : (k.endsWith('limit') && v === '0') ? 'No limit' : k.endsWith('limit') || k === 'big_trade_amount' ? v + ' gems' : /^[a-z]+$/.test(v) ? v[0].toUpperCase() + v.slice(1) : v;
 
 // A 6-digit code: rand(n) gives n random bytes
 export function makeCode(rand) { const b = rand(4); return String(((b[0] << 24) >>> 0) + (b[1] << 16) + (b[2] << 8) + b[3]).slice(-6).padStart(6, '0'); }

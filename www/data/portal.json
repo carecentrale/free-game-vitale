@@ -109,6 +109,10 @@
   "groups": {
     "limits": [
       {
+        "id": "time",
+        "name": "Play time"
+      },
+      {
         "id": "others",
         "name": "Playing with others"
       },
@@ -228,6 +232,15 @@
       "landing": "Every trade, and the worlds your child may trade with"
     },
     {
+      "id": "play_minutes",
+      "part": "activity",
+      "name": "Play time",
+      "line": "Minutes played each day for the last 90 days, and how often you added time. Kept only while Play time is on.",
+      "where": [
+        "web"
+      ]
+    },
+    {
       "id": "reports_sent",
       "part": "activity",
       "name": "Reports sent from this game",
@@ -274,6 +287,36 @@
       "name": "Email me when a request is waiting",
       "line": "A short note when your child asks a grown-up.",
       "key": "email_requests"
+    },
+    {
+      "id": "play_mins",
+      "part": "limits",
+      "group": "time",
+      "name": "Daily play time",
+      "line": "Off to start. Choose the minutes for every day, for weekdays and weekends, or for each day of the week. Your child gets a heads-up 5 minutes before the end, and you can add 15 minutes with your grown-up PIN.",
+      "key": "play_mins",
+      "safe": "limits"
+    },
+    {
+      "id": "play_bedtime",
+      "part": "limits",
+      "group": "time",
+      "name": "Bedtime",
+      "line": "Off to start. From bedtime until 6:00 in the morning the game cannot be played.",
+      "key": "play_bedtime",
+      "safe": "limit"
+    },
+    {
+      "id": "play_scope",
+      "part": "limits",
+      "group": "time",
+      "name": "Count play time on",
+      "line": "All devices: one daily total for every device your child plays this game on. Each device: each device counts by itself.",
+      "key": "play_scope",
+      "safe": [
+        "all",
+        "each"
+      ]
     },
     {
       "id": "together",

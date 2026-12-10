@@ -1,1 +1,2 @@
-Falling bridge: on easier floors every row now shows its star, all the way to the gate. On harder floors the stars show the pattern once, and the sign says it repeats to the gate.
+For grown-ups: Play time. Choose how many minutes a day your child can play, the same every day, weekdays and weekends, or each day of the week, and a bedtime. It is off until you turn it on.
+When time is nearly up, a note says 5 minutes and 1 minute are left. Then Mirelo says good night, the game is saved, and a card shows what you did today.

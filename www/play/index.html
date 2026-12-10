@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.261 (3D)</title>
+<title>Adventurers of Drenerics v0.6.262 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -8625,6 +8625,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.262', title: 'Play time', items: [
+    'For grown-ups: Play time. Choose how many minutes a day your child can play, the same every day, weekdays and weekends, or each day of the week, and a bedtime. It is off until you turn it on.',
+    'When time is nearly up, a note says 5 minutes and 1 minute are left. Then Mirelo says good night, the game is saved, and a card shows what you did today.',
+  ] },
   { v: '0.6.261', title: 'Falling bridge stars', items: [
     'Falling bridge: on easier floors every row now shows its star, all the way to the gate. On harder floors the stars show the pattern once, and the sign says it repeats to the gate.',
   ], web: ['The website now shows the game as it looks today, with the new 3D heroes, castles and the Blacksmith.'] },
@@ -9918,7 +9922,7 @@ function dmdWipeDevice() {
   const keys = reportList().map(r => r.key).filter(Boolean);
   if (keys.length && sb) { try { sb.rpc('report_delete_mine', { p_keys: keys }).then(() => {}, () => {}); } catch (e) {} }
   // 0.6.125: each saved game's user name and typed name (migration 0029)
-  if (sb) for (const n of listSlots()) { const sv = readSlot(n), g = sv && sv.tr && sv.tr.g; if (g && g.id && g.secret) { try { sb.rpc('hero_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('friend_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('castle_chat_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); } catch (e) {} } }   // SPEC-116 rule 7: friends too; SPEC-110: castle chats
+  if (sb) for (const n of listSlots()) { const sv = readSlot(n), g = sv && sv.tr && sv.tr.g; if (g && g.id && g.secret) { try { sb.rpc('hero_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('friend_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('castle_chat_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('play_time_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); } catch (e) {} } }   // SPEC-116 rule 7: friends too; SPEC-110: castle chats; SPEC-092: play time
   const off = !togetherOn();
   try { localStorage.clear(); if (off) localStorage.setItem(TOGETHER_KEY, 'off'); } catch (e) {}
   try { sessionStorage.clear(); } catch (e) {}
@@ -10146,6 +10150,7 @@ function placeCell(x, y, z, forceId) {
   armSwing = 0.3;
   renderUI();
   tutEvent('place');
+  playStat('built');   // SPEC-092: today's numbers
 }
 
 // ---- Fights: hold on an enemy with the sword to hit it. Enemies never hurt the player. ----
@@ -17833,6 +17838,7 @@ const portalDeviceKind = () => isPhone() ? 'phone' : isTouch ? 'tablet' : 'compu
 function portalLessSafe(row, a, b) {
   if (!row || !row.safe) return false;
   if (row.safe === 'limit') { const n = x => Number(x) === 0 ? Infinity : Number(x); return n(b) > n(a); }
+  if (row.safe === 'limits') { const arr = x => { if (typeof x === 'string') { try { x = JSON.parse(x); } catch (e) { x = null; } } return x; }; return playMinsLessSafe(arr(a), arr(b)); }   // play time (SPEC-092): a day's minutes
   const i = v => row.safe.findIndex(x => String(x) === String(v));
   return i(b) > i(a) && i(a) >= 0;
 }
@@ -17866,6 +17872,13 @@ function portalApplyNow(cfg, rowAt = Infinity) {
   }
 }
 // ---- end of one store of settings ----
+// Play time (SPEC-092): the grown-up's four columns, read by themselves (so the rest still arrives before migration 0058),
+// used where the server's row is newer than this device's own change
+async function playSyncCfg(at) {
+  const r = await sb.from('parent_settings').select('play_mode,play_mins,play_bedtime,play_scope').eq('user_id', cloudUserId()).maybeSingle();
+  const loc = portalLocal(), got = !r.error && r.data; let was = {}; try { was = JSON.parse(localStorage.getItem(PARENT_CFG_KEY)) || {}; } catch (e) {}
+  for (const k of ['play_mode', 'play_mins', 'play_bedtime', 'play_scope']) parentCfg[k] = got && at > (loc[k] || 0) ? r.data[k] : was[k];   // this device's own newer change stays
+}
 async function syncParent() {
   if (!sb || !cloudSignedIn() || !cloudUserId()) return;
   try {
@@ -17889,6 +17902,7 @@ async function syncParent() {
       if (parentCfg && wj && !wj.error && wj.data) for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) parentCfg[k] = wj.data[k] === 'off' ? 'off' : wj.data[k] === 'on' || !['join_open', 'open_worlds'].includes(k) ? 'on' : null;   // SPEC-113: not there yet: On; CF-022: join_open and open_worlds keep "not chosen yet" (null) for the age screen
       if (parentCfg && fr && !fr.error && fr.data) { parentCfg.friends = fr.data.friends === 'off' ? 'off' : fr.data.friends === 'on' ? 'on' : null; parentCfg.friends_show = ['off', 'on'].includes(fr.data.friends_show) ? fr.data.friends_show : 'choose'; }   // SPEC-116: not there yet: On, Let my child choose
       if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
+      if (parentCfg) await playSyncCfg(Date.parse((po && po.data && po.data.updated_at) || '') || 0);   // SPEC-092 (migration 0058)
       try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
     }
     if (rq.error) return;
@@ -17952,6 +17966,7 @@ function frame(now) {
   perfTick(now);
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
+  try { playTick(now); } catch (e) { logError(e, 'play time'); }   // 0.6.262 (SPEC-092): also below and while a card is open
   if (dunInside()) { try { wxQuiet(); } catch (e) {} try { dunFrame(dt); } catch (e) { logError(e, 'dungeons'); } requestAnimationFrame(frame); return; }   // below in the Underhum (0.6.163, EPIC-8)
   if (!paused) update(dt);
   else if (sharedLead()) { try { updateEnemies(dt); updateSpawns(dt); } catch (e) { logError(e, 'shared world'); } }   // the leading device keeps the world going while its child reads a question (SPEC-024)
@@ -18204,6 +18219,7 @@ async function wlLight() {
   sfx('gem');
   fxSparkle(wlObj.x, wlObj.y + 1.5, wlObj.z);
   logEvent('winter_lantern_lit', String(f.n));
+  playStat('lanterns');
   const ok = await grantOnce('winter:' + badgeState.hero + ':' + f.day, WL_GEMS, 'winter_lights');
   if (ok) say(fillText(WL_TEXT.gems, { gems: WL_GEMS }), 3000);
   if (wl.lit.length >= WL_GOAL && !wl.done.includes(f.year)) {
@@ -18905,6 +18921,216 @@ function setRaftSettings(v) {
   RAFT_WOOD = n(v.raft_wood, 8); RAFT_PRICE = n(v.raft_price, 100); RAFT_LOOK_PRICE = n(v.raft_look_price, 40); RAFT_CRATE_GEMS = n(v.raft_crate_gems, 10);
 }
 // ---- end of rafts and the boat maker ----
+// ---- Play time: the rules (0.6.262, SPEC-092) ----
+// A grown-up's daily play time and bedtime (Nick, 10 Dec 2026: off to start, any number of minutes or none, the same every
+// day, weekdays and weekends, or each day of the week; all devices or each device). Kept in parent_settings for a signed-in
+// grown-up (play_mode, play_mins: 7 numbers Sunday to Saturday, 0 = no limit; play_bedtime: minutes after midnight, 0 = off;
+// play_scope), else on this device. No THREE, no chance: the tests run these rules by themselves.
+const PLAY_STEP = 5, PLAY_MAX = 720, PLAY_ADD = 15, PLAY_ADDS = 4, PLAY_WAKE = 360, PLAY_BED = [1080, 1320], PLAY_WARN = [5, 1];
+const PLAY_SKEW = 2 * 3600e3;   // a device clock this far from the trusted clock is not believed
+const PLAY_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const PLAY_MODES = ['same', 'weekend', 'days'];
+const playMinOk = m => Number.isInteger(m) && m >= 0 && m <= PLAY_MAX && m % PLAY_STEP === 0;
+const playBedOk = b => b === 0 || (Number.isInteger(b) && b >= PLAY_BED[0] && b <= PLAY_BED[1] && b % 15 === 0);
+// The grown-up's settings, cleaned: anything missing or wrong is "no limit", "no bedtime", all devices
+function playCfg(c) {
+  c = c || {};
+  const mins = Array.isArray(c.play_mins) && c.play_mins.length === 7 && c.play_mins.every(playMinOk) ? c.play_mins.slice() : [0, 0, 0, 0, 0, 0, 0];
+  return { mode: PLAY_MODES.includes(c.play_mode) ? c.play_mode : 'same', mins, bed: playBedOk(c.play_bedtime) ? c.play_bedtime : 0, scope: c.play_scope === 'each' ? 'each' : 'all' };
+}
+const playOn = P => P.mins.some(m => m > 0) || P.bed > 0;
+// The days a control sets: every day, weekdays (Monday to Friday) or the weekend, or one day
+const playDaysOf = (mode, which) => mode === 'same' ? [0, 1, 2, 3, 4, 5, 6] : mode === 'weekend' ? (which === 'we' ? [0, 6] : [1, 2, 3, 4, 5]) : [Number(which)];
+function playMinsSet(mins, mode, which, m) {
+  const out = mins.slice(), v = Math.max(0, Math.min(PLAY_MAX, Math.round(m / PLAY_STEP) * PLAY_STEP));
+  for (const d of playDaysOf(mode, which)) out[d] = v;
+  return out;
+}
+// Choosing a new mode keeps what fits: Every day takes Monday's minutes, weekends take Saturday's
+function playModeSet(mins, mode) {
+  if (mode === 'same') return Array(7).fill(mins[1]);
+  if (mode === 'weekend') return [mins[6], mins[1], mins[1], mins[1], mins[1], mins[1], mins[6]];
+  return mins.slice();
+}
+// The time used for the day and for bedtime: the device's own clock (the family's time zone), unless it is more than two
+// hours from the trusted clock, then the trusted clock in the same time zone
+const playNow = (device, trusted) => trusted === null || trusted === undefined || Math.abs(device - trusted) <= PLAY_SKEW ? device : trusted;
+function playWhen(ms) {
+  const d = new Date(ms), p = n => String(n).padStart(2, '0');
+  return { day: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), dow: d.getDay(), mod: d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 };
+}
+// Minutes left today, and why the time would end: 'limit', 'bedtime' or null (no end today)
+function playLeft(P, when, usedMin, added) {
+  const extra = added * PLAY_ADD;
+  const lim = P.mins[when.dow];
+  const byLimit = lim > 0 ? lim + extra - usedMin : Infinity;
+  const byBed = P.bed > 0 ? (when.mod < PLAY_WAKE ? P.bed + extra - 1440 - when.mod : P.bed + extra - when.mod) : Infinity;
+  if (byLimit === Infinity && byBed === Infinity) return { left: Infinity, why: null };
+  return byBed < byLimit ? { left: byBed, why: 'bedtime' } : { left: byLimit, why: 'limit' };
+}
+// The day's minutes: each device counts by itself, or the server's total for the day (all devices) plus what this device
+// has not sent yet
+const playUsed = (rec, server, scope) => scope === 'all' && server && server.day === rec.day ? Math.max(rec.secs, server.secs + rec.secs - rec.sent) / 60 : rec.secs / 60;
+const playAddedNow = (rec, server, scope) => scope === 'all' && server && server.day === rec.day ? Math.max(rec.added, server.added) : rec.added;
+// The heads-up due now: 5 minutes, then 1 minute (each once a day); null when none
+const playWarnDue = (left, warned) => PLAY_WARN.find(w => left <= w && left > 0 && !warned.includes(w) && !(w === 5 && left <= 1)) || null;
+// Less safe for a grown-up (Undo and the website's asked-again): more minutes on any day (0 = no limit, the most)
+function playMinsLessSafe(a, b) {
+  const n = x => Number(x) === 0 ? Infinity : Number(x);
+  const A = Array.isArray(a) ? a : [0, 0, 0, 0, 0, 0, 0], B = Array.isArray(b) ? b : [0, 0, 0, 0, 0, 0, 0];
+  return B.some((m, i) => n(m) > n(A[i]));
+}
+const playClock = m => { const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return (h % 12 || 12) + ':' + mm + (h < 12 ? ' am' : ' pm'); };
+const playMinWords = m => m === 0 ? 'No limit' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+// ---- end of play time rules ----
+// ---- Play time in the game (0.6.262, SPEC-092) ----
+// Minutes count only while a game is open and the page is in front, on this device for this saved game (kidsgame.playTime).
+// While Play time is on and this game is linked to a grown-up, the seconds go to the server every 5 minutes (every minute in
+// the last 10), counts only (play_time_add), for the Activity page and for one total over all devices. Two heads-ups (5 and
+// 1 minute), no countdown on screen. Time up: a dungeon run seals its bag at the next rest stone or after 2 minutes (nothing
+// lost), Mirelo says goodnight, the game saves (and the cloud save), a shared world is left calmly, and the See you tomorrow
+// card stays until the next day or a grown-up adds 15 minutes (the PIN, at most 4 times a day). No streaks, nothing lost.
+const PLAY_KEY = 'kidsgame.playTime';
+const PLAY_TEXT = {
+  warn5: '5 minutes left today. Find a good place to stop!', warn1: '1 minute left today. Time to find a good place to stop!',
+  night: ['Mirelo yawns. "The stars are coming out over Drenerics. Rest well, and see you tomorrow!"',
+    'Mirelo yawns. "Even mages need sleep. Your adventure will be right here tomorrow."',
+    'Mirelo yawns. "What a day! The lanterns are glowing and the castles are going quiet. Good night!"',
+    'Mirelo yawns. "The dragons are curling up in their trees. Time for us to rest too."',
+    'Mirelo yawns. "Your gems are safe and your world is saved. Sweet dreams, adventurer!"',
+    'Mirelo yawns. "The moon is up over the hills. See you tomorrow for more adventures!"'],
+  title: 'See you tomorrow!', today: 'Today you', saved: 'Your game is saved. Nothing is lost.',
+  bed: 'It is bedtime in Drenerics.', add: 'A grown-up can add 15 minutes', added: '15 more minutes!',
+  gems: 'gems found', built: 'blocks built', trees: 'trees found', lanterns: 'lanterns lit', floors: 'dungeon floors', mins: 'minutes played',
+  dunWait: 'Time is almost up. Head for a rest stone: your bag will be sealed and kept.',
+};
+var playKeepT = 10, playRec = null, playSrv = null, playUp = null, playLast = 0, playSync = 0, playBusy = false, playDunT = 0, playSaid = 0;
+function playKeyNow() { return tradeGame && tradeGame.id ? 'g:' + tradeGame.id : 'slot:' + activeSlot; }
+function playLoad(day) {
+  let all = {}; try { all = JSON.parse(localStorage.getItem(PLAY_KEY)) || {}; } catch (e) {}
+  const r = all[playKeyNow()];
+  const blank = { day, secs: 0, sent: 0, added: 0, addSent: 0, warned: [], up: null, s: { built: 0, trees: 0, lanterns: 0, floors: 0 } };
+  return r && r.day === day && Number.isFinite(r.secs) ? { ...blank, ...r, s: { ...blank.s, ...(r.s || {}) }, warned: Array.isArray(r.warned) ? r.warned : [] } : blank;
+}
+function playKeep() {
+  if (!playRec) return;
+  let all = {}; try { all = JSON.parse(localStorage.getItem(PLAY_KEY)) || {}; } catch (e) {}
+  for (const k of Object.keys(all)) if (!all[k] || all[k].day !== playRec.day) delete all[k];   // only today is kept
+  all[playKeyNow()] = playRec;
+  try { localStorage.setItem(PLAY_KEY, JSON.stringify(all)); } catch (e) {}
+}
+// Today's numbers for the See you tomorrow card (this device; gems from the saved game's own ledger)
+function playStat(k) { if (playRec && playRec.s[k] !== undefined) { playRec.s[k]++; playKeep(); } }
+function playGemsToday(ms) {
+  const d = new Date(ms); d.setHours(0, 0, 0, 0);
+  return gemLog.filter(e => e[0] >= d.getTime() && e[1] > 0 && e[2] !== 'start' && e[2] !== 'admin_fix').reduce((a, e) => a + e[1], 0);
+}
+const playP = () => playCfg(parentCfg);
+const playMs = () => playNow(playTestNow !== null ? playTestNow : Date.now(), timeBase ? trustedNow() : null);
+var playTestNow = null;
+// Every frame (also below in the Underhum and while a card is open)
+function playTick(now) {
+  const dt = playLast ? Math.min(2, Math.max(0, (now - playLast) / 1000)) : 0;
+  playLast = now;
+  if (activeSlot === null || !profile) return;
+  const P = playP(), ms = playMs(), when = playWhen(ms);
+  if (!playRec || playRec.day !== when.day) {
+    playRec = playLoad(when.day); playSrv = null;
+    if (playUp && playUp.why === 'bedtime') { playUp.day = when.day; playRec.up = 'bedtime'; playKeep(); }   // still the night: the card stays until 6:00
+    else if (playUp) playUnblock();
+  }
+  const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
+  if (!playUp && visible) { playRec.secs += dt; playKeepT -= dt; if (playKeepT <= 0) { playKeepT = 10; playKeep(); } }
+  const L = playLeft(P, when, playUsed(playRec, playSrv, P.scope), playAddedNow(playRec, playSrv, P.scope));
+  // the See you tomorrow card: nothing counts; it closes when a grown-up turns Play time off or gives more time elsewhere
+  if (playUp) { if (!playOn(P) || L.left > 0) playUnblock(); return; }
+  if (!playOn(P)) return;
+  // send the seconds: every 5 minutes, every minute in the last 10
+  playSync -= dt;
+  if (playSync <= 0) { playSync = L.left < 10 ? 60 : 300; playSend(false); }
+  if (playRec.up && L.left > 0) { playRec.up = null; playKeep(); }   // a grown-up added time on another device, or changed the setting
+  const w = playWarnDue(L.left, playRec.warned);
+  if (w) { playRec.warned.push(w); playKeep(); const t = w === 5 ? PLAY_TEXT.warn5 : PLAY_TEXT.warn1; say(t, 6000); }
+  if (L.left <= 0) playTimeUp(L.why);
+}
+async function playSend(up) {
+  const P = playP();
+  if (!sb || !tradeGame || playBusy || !playOn(P)) return;
+  const secs = Math.floor(playRec.secs - playRec.sent), add = playRec.added - playRec.addSent;
+  if (secs < 1 && !add && !up) return;
+  playBusy = true;
+  const r = await tradeRpc('play_time_add', { ...tg(), p_day: playRec.day, p_secs: Math.min(900, Math.max(0, secs)), p_added: add > 0 ? 1 : 0, p_up: !!up });
+  playBusy = false;
+  if (r.error || !r.data) return;
+  playRec.sent += Math.min(900, Math.max(0, secs)); if (add > 0) playRec.addSent++;
+  if (r.data.on) playSrv = { day: playRec.day, secs: r.data.secs || 0, added: r.data.added || 0 };
+  playKeep();
+}
+function playTimeUp(why) {
+  // in a dungeon run: the run ends at the next rest stone, or after 2 minutes, and the bag is sealed and kept (SPEC-086)
+  if (typeof DG !== 'undefined' && DG && dunP) {
+    if (!playDunT) { playDunT = 120; say(PLAY_TEXT.dunWait, 6000); }
+    playDunT -= Math.min(2, (performance.now() - (playTimeUp.at || performance.now())) / 1000); playTimeUp.at = performance.now();
+    if (playDunT > 0 && !(tradePanel && tradePanel.dunRest)) return;
+    if (tradePanel) closeTrade();
+    try { dunLog('bag_sealed', DG.id + ' ' + dunP.floor); dunExit('sealed'); } catch (e) { logError(e, 'play time'); }
+    if (tradePanel) closeTrade();
+  }
+  playDunT = 0; playTimeUp.at = 0;
+  const fresh = !playRec.up;
+  playRec.up = why || 'limit'; playKeep();
+  if (fresh) { logEvent('play_time_up', why || 'limit'); playSend(true); }
+  // Mirelo comes beside the child and says goodnight (one of six lines)
+  const line = PLAY_TEXT.night[(playSaid++ + new Date(playMs()).getDate()) % PLAY_TEXT.night.length];
+  try { if (fresh) { if (friend && !friend.mage) removeFriend(); if (!friend) spawnFriend('mirelo', true); say(line, 6000); } } catch (e) {}
+  // calmly out of a shared world (the code stays: Play again joins it again)
+  if (channel) { try { saveGame(); sb.removeChannel(channel); } catch (e) {} channel = null; channelJoined = false; for (const o of others.values()) scene.remove(o.g); others.clear(); const before = leaderKey; leaderKey = pid; syncClock = 0; if (before !== pid && before !== null) onLeaderChange(before); }
+  playUp = { day: playRec.day, why: playRec.up, line };
+  try { updSave(); } catch (e) {}   // this device and the cloud save
+  setTimeout(() => { if (playUp) playShow(); }, fresh ? 3500 : 0);
+}
+const playEl = document.createElement('div');
+playEl.id = 'playNight';
+playEl.style.cssText = 'position:fixed;inset:0;background:rgba(20,14,40,.82);display:none;align-items:center;justify-content:center;z-index:55;font-family:system-ui,sans-serif';
+document.body.appendChild(playEl);
+function playShow() {
+  if (!playUp) return;
+  const ms = playMs(), P = playP(), added = playAddedNow(playRec, playSrv, P.scope), n = v => `<b style="font-size:26px">${v}</b>`;
+  const tiles = [[playGemsToday(ms), PLAY_TEXT.gems], [playRec.s.built, PLAY_TEXT.built], [playRec.s.trees, PLAY_TEXT.trees], [playRec.s.lanterns, PLAY_TEXT.lanterns],
+    [playRec.s.floors, PLAY_TEXT.floors], [Math.round(playUsed(playRec, playSrv, P.scope)), PLAY_TEXT.mins]];
+  playEl.innerHTML = `<div class="wbox" style="max-width:460px;width:92%;max-height:92vh;overflow:auto;padding:18px;border-radius:18px;background:var(--wp,#f6e3c6);border:4px solid var(--wb,#9a6a3c);color:var(--wt,#5a3416);text-align:center">` +
+    `<div style="font-size:44px" aria-hidden="true">&#127769;</div><div style="font-size:26px;font-weight:800;margin:4px 0">${esc(PLAY_TEXT.title)}</div>` +
+    (playUp.why === 'bedtime' ? `<div style="font-size:17px;margin-bottom:6px">${esc(PLAY_TEXT.bed)}</div>` : '') +
+    `<div style="font-size:16px;margin:6px 0 10px;font-style:italic">${esc(playUp.line || PLAY_TEXT.night[0])}</div>` +
+    `<div style="font-size:16px;font-weight:700;margin-bottom:6px">${esc(PLAY_TEXT.today)}</div>` +
+    `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${tiles.map(([v, l]) => `<div style="background:#fff6e6;border:2px solid var(--wb,#9a6a3c);border-radius:12px;padding:8px 4px">${n(v)}<div style="font-size:13px">${esc(l)}</div></div>`).join('')}</div>` +
+    `<div style="font-size:14px;margin:10px 0">${esc(PLAY_TEXT.saved)}</div>` +
+    (added < PLAY_ADDS ? `<button id="playAdd" style="min-height:56px;padding:8px 18px;border:2px solid var(--wb,#9a6a3c);border-radius:999px;background:#fff6e6;color:var(--wt,#5a3416);font-size:16px;font-weight:800;cursor:pointer;font-family:inherit">${esc(PLAY_TEXT.add)}</button>` : '') + '</div>';
+  playEl.style.display = 'flex';
+  paused = true;
+}
+playEl.addEventListener('click', async e => {
+  if (!e.target.closest('#playAdd')) return;
+  sfx('tap');
+  if (!(await grownupCheck('playtime'))) return;
+  const P = playP();
+  if (playAddedNow(playRec, playSrv, P.scope) >= PLAY_ADDS) return playShow();
+  playRec.added = playAddedNow(playRec, playSrv, P.scope) + 1;
+  if (playSrv) playSrv.added = Math.max(playSrv.added, playRec.added);
+  playRec.up = null; playRec.warned = []; playKeep();
+  logEvent('play_time_added', String(PLAY_ADD));
+  playSend(false);
+  playUnblock();
+  say(PLAY_TEXT.added, 3000);
+});
+function playUnblock() {
+  playUp = null; playEl.style.display = 'none'; playSync = 0;
+  if (playRec) { playRec.up = null; playKeep(); }
+  if (!anyCardOpenForPlay()) paused = false;
+  if (worldId && !channel && togetherOn()) { try { connectWorld(); } catch (e) {} }
+}
+const anyCardOpenForPlay = () => !!tradePanel || bagOpen || settingsOpen || (typeof gateEl !== 'undefined' && gateEl.style.display === 'flex');
+// ---- end of play time in the game ----
 // ---- Catapult ranges in the world (0.6.195, SPEC-103) ----
 // Drawing, the residents, the throws, the practice hut, burnt trees, splashes, the aiming panel, the daily Catapult practice,
 // Fire Boots and the badges. A range is made when its castle comes near (like the courtyard life) and dropped when it is far.
@@ -20966,7 +21192,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.261';
+const VERSION = '0.6.262';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22249,6 +22475,8 @@ helpEl.addEventListener('click', async e => {
     '<div id="pPurchases" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '</div>' +
     '<div data-pscr="limits" style="display:none">' +
+    '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">Play time</div>' +
+    '<div id="pTime" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">Playing with others</div>' +
     '<div id="togetherCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pOthers" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
@@ -22410,7 +22638,7 @@ helpEl.addEventListener('click', async e => {
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderDunCtl(); },
+    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderDunCtl(); },
     learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     account: () => { renderSupport(''); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
   };
@@ -22864,6 +23092,49 @@ helpEl.addEventListener('click', async e => {
     if (o) { portalPush({ dungeons_on: o.dataset.dunon === 'on' }); dunLog('dungeon_setting_changed', 'dungeons ' + o.dataset.dunon); sfx('tap'); renderDunCtl(); humT = 0; }
     const lb = e.target.closest('[data-dunlb]');
     if (lb && pSigned()) { const on = lb.dataset.dunlb === 'on'; portalPush({ leaderboard_on: on }); dunLog(on ? 'leaderboard_on' : 'leaderboard_off'); sfx('tap'); renderDunCtl(); }
+  });
+  // Play time (0.6.262, SPEC-092): off to start; any minutes (5-minute steps) or no limit, the same every day, weekdays and
+  // weekends, or each day; a bedtime; all devices or each device. Kept in parent_settings for a signed-in grown-up, else on
+  // this device. Taps change the screen at once; the server gets one write a second later (not one per tap).
+  let playPend = {}, playPendT = 0;
+  function playSet(ch, what) {
+    parentCfg = { ...(parentCfg || {}), ...ch };
+    Object.assign(playPend, ch);
+    clearTimeout(playPendT);
+    playPendT = setTimeout(() => { const c = playPend; playPend = {}; portalPush(c); }, 1000);
+    logEvent('play_time_set', what);
+    sfx('tap'); renderPlayCtl();
+  }
+  function renderPlayCtl() {
+    const el = document.getElementById('pTime'); if (!el) return;
+    const P = playCfg(parentCfg), row = id => pRowOf(id) || { name: id, line: '' };
+    const b = (attr, label, on, extra = '') => `<button ${attr} aria-pressed="${on}" style="${learnBtn}padding:10px 12px;margin:2px;background:${on ? '#3b6fd8' : 'transparent'};font-weight:${on ? 700 : 400}${extra}">${on ? '&#10003; ' : ''}${esc(label)}</button>`;
+    const groups = P.mode === 'same' ? [['all', 'Every day', 1]] : P.mode === 'weekend' ? [['wd', 'Monday to Friday', 1], ['we', 'Saturday and Sunday', 6]] : PLAY_DAYS.map((d, i) => [String(i), d, i]);
+    const used = playRec ? Math.round(playUsed(playRec, playSrv, P.scope)) : 0;
+    el.innerHTML = `<div style="font-size:15px;font-weight:700">${esc(row('play_mins').name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(row('play_mins').line)}</div>` +
+      `<div style="display:flex;flex-wrap:wrap;margin-bottom:6px">${[['same', 'Every day'], ['weekend', 'Weekdays and weekends'], ['days', 'Each day']].map(([k, l]) => b(`data-pmode="${k}"`, l, P.mode === k)).join('')}</div>` +
+      groups.map(([w, label, d]) => `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:4px 0"><span style="min-width:150px;font-size:14px">${esc(label)}</span>` +
+        `<button data-pmin="${w}:-" aria-label="${esc(label)} less" style="${learnBtn}padding:8px 14px">&minus;</button><b style="min-width:90px;text-align:center">${esc(playMinWords(P.mins[d]))}</b><button data-pmin="${w}:+" aria-label="${esc(label)} more" style="${learnBtn}padding:8px 14px">+</button>` +
+        b(`data-pmin="${w}:0"`, 'No limit', P.mins[d] === 0) + '</div>').join('') +
+      `<div style="font-size:15px;font-weight:700;margin-top:10px">${esc(row('play_bedtime').name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(row('play_bedtime').line)}</div>` +
+      `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px"><button data-pbed="-" aria-label="Earlier bedtime" style="${learnBtn}padding:8px 14px">&minus;</button><b style="min-width:90px;text-align:center">${P.bed ? playClock(P.bed) : 'Off'}</b><button data-pbed="+" aria-label="Later bedtime" style="${learnBtn}padding:8px 14px">+</button>${b('data-pbed="0"', 'Off', P.bed === 0)}</div>` +
+      `<div style="font-size:15px;font-weight:700;margin-top:10px">${esc(row('play_scope').name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(row('play_scope').line)}</div>` +
+      `<div style="display:flex;flex-wrap:wrap">${[['all', 'All devices'], ['each', 'Each device']].map(([k, l]) => b(`data-pscope="${k}"`, l, P.scope === k)).join('')}</div>` +
+      `<div style="font-size:13px;margin-top:8px">${playOn(P) ? `Played today in this game: ${used} min.` : 'Play time is off: no limit and no bedtime.'} ${pSigned() ? '' : 'Kept on this device until you sign in under Account.'}</div>`;
+  }
+  document.getElementById('pTime').addEventListener('click', e => {
+    const P = playCfg(parentCfg), t = e.target.closest('[data-pmode],[data-pmin],[data-pbed],[data-pscope]'); if (!t) return;
+    if (t.dataset.pmode) return playSet({ play_mode: t.dataset.pmode, play_mins: playModeSet(P.mins, t.dataset.pmode) }, 'mode ' + t.dataset.pmode);
+    if (t.dataset.pmin) {
+      const [w, how] = t.dataset.pmin.split(':'), d = playDaysOf(P.mode, w === 'all' ? 0 : w)[0], cur = P.mins[d];
+      const m = how === '0' ? 0 : how === '+' ? (cur === 0 ? 60 : cur + PLAY_STEP) : (cur === 0 ? 0 : Math.max(PLAY_STEP, cur - PLAY_STEP));
+      return playSet({ play_mode: P.mode, play_mins: playMinsSet(P.mins, P.mode, w === 'all' ? 0 : w, m) }, 'mins');
+    }
+    if (t.dataset.pbed) {
+      const v = t.dataset.pbed, m = v === '0' ? 0 : v === '+' ? (P.bed ? Math.min(PLAY_BED[1], P.bed + 15) : 1200) : (P.bed ? Math.max(PLAY_BED[0], P.bed - 15) : 0);
+      return playSet({ play_bedtime: m }, 'bedtime');
+    }
+    if (t.dataset.pscope) return playSet({ play_scope: t.dataset.pscope }, 'scope ' + t.dataset.pscope);
   });
   // Power-ups (0.6.111, SPEC-050 part F): On or Off. Off: the Alchemist sells nothing, power-ups cannot be used, one in use ends.
   function renderPuCtl() {
@@ -25104,7 +25375,7 @@ const bookCount = b => { const ids = new Set(BOOKS[b].items().map(BOOKS[b].id));
 // A thing's card opened: it goes into the book. Returns the line for its card.
 function bookFind(b, item) {
   const B = BOOKS[b], T = BOOK_TEXT[b], id = B.id(item), isNew = !bookFound[b].has(id);
-  if (isNew) { bookFound[b].add(id); saveGame(); badgeT = 0; }   // a badge, if one is reached, comes at once
+  if (isNew) { bookFound[b].add(id); saveGame(); badgeT = 0; if (b === 'trees') playStat('trees'); }   // a badge, if one is reached, comes at once
   const n = bookCount(b), t = B.items().length, fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k]);
   return { line: isNew ? fill(B.secret(item) ? T.secret : T.newOne, { n, t }) : '', book: T.open, isNew };
 }
@@ -27325,7 +27596,7 @@ function dunHurt(n, line) {
 function dunNextFloor(vault) {
   DG.cleared++; dunXp(DUN.xpFloor * (1 + dunBandOf(dunP.floor)));
   dunBagAdd('gem', 1 + dunBandOf(dunP.floor)); if (dunP.floor >= 11) dunBagAdd('lava_stone', 1); else dunBagAdd('stone', 2);
-  dunLog('floor_cleared', DG.id + ' ' + dunP.floor);
+  dunLog('floor_cleared', DG.id + ' ' + dunP.floor); playStat('floors');
   DG.prev = dunP.kinds[dunP.kinds.length - 1] || '';
   if (vault) say(DUN_TEXT.vault, 2000);
   DG.next = false;
@@ -27339,7 +27610,7 @@ function dunTapChest() {
   if (DG.opened) return;
   DG.opened = true; DG.chest.getObjectByName('lid').rotation.x = -1.1; fxSparkle(DG.chest.position.x, DG.chest.position.y + 0.6, DG.chest.position.z);
   DG.cleared++; dunXp(DUN.xpEnd);
-  dunLog('floor_cleared', DG.id + ' ' + dunP.floor);
+  dunLog('floor_cleared', DG.id + ' ' + dunP.floor); playStat('floors');
   tutEvent('chest', { fd: !!DG.fd });   // the First dive's step 5 (SPEC-099)
   setTimeout(dunEnding, 700);
 }
@@ -30924,6 +31195,11 @@ window.gameTest = {
     say: () => wxMireloSay(), day: () => wxDay(), land: () => BIOMES[biomeIndexAt(Math.floor(px), Math.floor(pz))].name, find: (land, kind) => { for (let r = 0; r < 4000; r += 40) for (let a = 0; a < 16; a++) { const x = Math.floor(px + Math.cos(a * 0.39) * r), z = Math.floor(pz + Math.sin(a * 0.39) * r); if (BIOMES[biomeIndexAt(x, z)].name === land) return [x, z]; } return null; },
     wetTop: () => wxWetMats[0].color.r, seed: () => seed, skyTop: () => sky.material.uniforms.top.value.getHex() },   // SPEC-096
   petWalk: { state: () => JSON.parse(JSON.stringify(petWalk)), load: a => petWalkLoad(a), add: (id, m) => petWalkAdd(id, m), tick: (d, dt) => petWalkTick(d, dt), digging: () => !!petDig, out: () => petOut(), card: id => petCardHtml(id), step: petStep, goal: PET_WALK_M, ev: () => evSeen.filter(e => /^pet_/.test(e)), msg: () => msgText, ledger: () => gemLog.slice(-5).map(gemWords), bag: () => myLooksHtml() },   // SPEC-095
+  // SPEC-092: play time. cfg sets the grown-up's settings (this device); at(ms) sets the clock for tests only (null: real);
+  // step(sec) counts sec seconds of play; ctl() draws the For grown-ups card
+  play: { cfg: c => { parentCfg = { ...(parentCfg || {}), ...c }; }, at: ms => { playTestNow = ms; }, step: sec => { let n = 0; while (n < sec) { const d = Math.min(2, sec - n); playLast = performance.now() - d * 1000; playTick(performance.now()); n += d; } return playRec && Math.round(playRec.secs); },
+    state: () => ({ rec: playRec && JSON.parse(JSON.stringify(playRec)), up: playUp && playUp.why, shown: playEl.style.display === 'flex', html: playEl.innerText, paused, srv: playSrv }), reset: () => { playRec = null; playSrv = null; playUp = null; playEl.style.display = 'none'; try { localStorage.removeItem(PLAY_KEY); } catch (e) {} },
+    srv: v => { playSrv = v; }, stat: k => playStat(k), ev: () => evSeen.filter(e => /^play_time/.test(e)), msg: () => msgText, rules: { playCfg, playLeft, playWhen, playMinsSet, playModeSet, playWarnDue, playUsed } },
   raft: { state: () => JSON.parse(JSON.stringify(raftSave())), load: a => raftLoad(a), on: () => raftOn, ride: () => raftRide && raftRide.key, bag: () => raftBagHtml(), bagTap: k => raftBagTap(k),
     launch: (x, z) => raftLaunch(x, z), tap: m => raftTap(m), tapAt: (x, y) => raftTapAt(x, y), water: (x, z) => raftWater(x, z), open: (X, Z) => raftOpenCell(X, Z), hero: () => [px, py, pz], wet: () => wetT,
     crateAt: (day, cx, cz) => raftCrateAt(seed, day, cx, cz, isWaterAt), crates: () => raftCrateList.map(c => ({ ...c })), crateOpen: c => raftCrateOpen(c), near: () => { raftCrateT = 0; updateRafts(0); return raftCrateList.length; },

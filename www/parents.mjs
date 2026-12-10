@@ -2463,7 +2463,7 @@ $('activityBody').addEventListener('click', async e => {
 // A change here is written to parent_settings with where it came from; the database lists it in parent_changes (Undo).
 let PORTAL = null, portalPart = 'home', portalIsOwner = false, histShown = 0, histRows = [];
 const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, badges: [1, 5, 25, 100, 500], oldDays: 7 };   // the owner's portal_lines and portal_days (market_settings), read at start; SPEC-098: buy_live, the quiz badge steps, glance_old_days
-const PORTAL_DEFAULTS = { together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Open worlds, the Dreneric worlds and Friends start Off until a grown-up chooses (13 or older: the game's age screen)   // the game's own starting values, until a grown-up chooses here
+const PORTAL_DEFAULTS = { play_mode: 'same', play_bedtime: 0, play_scope: 'all', together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Open worlds, the Dreneric worlds and Friends start Off until a grown-up chooses (13 or older: the game's age screen)   // the game's own starting values, until a grown-up chooses here
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
 // web, and the kind of device. Nothing about the child or the account.
@@ -2476,10 +2476,36 @@ const portalHere = r => !r.where || r.where.includes('web');
 function portalLessSafe(row, a, b) {
   if (!row || !row.safe) return false;
   if (row.safe === 'limit') { const n = x => Number(x) === 0 ? Infinity : Number(x); return n(b) > n(a); }
+  if (row.safe === 'limits') { const arr = x => { if (typeof x === 'string') { try { x = JSON.parse(x); } catch (e) { x = null; } } return x; }; return playMinsLessSafeWeb(arr(a), arr(b)); }   // play time (SPEC-092)
   const i = v => row.safe.findIndex(x => String(x) === String(v));
   return i(b) > i(a) && i(a) >= 0;
 }
 const onOff = [['true', 'On'], ['false', 'Off']], offOn = [['false', 'Off'], ['true', 'On']];
+// ---- Play time on the website (0.6.262, SPEC-092) ----
+const PLAY_DAYS_WEB = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const playClockWeb = m => { const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0'); return (h % 12 || 12) + ':' + mm + (h < 12 ? ' am' : ' pm'); };
+const playMinsWeb = S => Array.isArray(S.play_mins) && S.play_mins.length === 7 ? S.play_mins.map(Number) : [0, 0, 0, 0, 0, 0, 0];
+const playMinWordsWeb = m => m === 0 ? 'No limit' : m < 60 ? m + ' minutes' : Math.floor(m / 60) + (m >= 120 ? ' hours' : ' hour') + (m % 60 ? ' ' + (m % 60) + ' minutes' : '');
+const PLAY_CHOICES_WEB = [0, ...Array.from({ length: 144 }, (_, i) => (i + 1) * 5)];
+function playCtlWeb(S) {
+  const mode = ['same', 'weekend', 'days'].includes(S.play_mode) ? S.play_mode : 'same', mins = playMinsWeb(S);
+  const groups = mode === 'same' ? [['0,1,2,3,4,5,6', 'Every day', 1]] : mode === 'weekend' ? [['1,2,3,4,5', 'Monday to Friday', 1], ['0,6', 'Saturday and Sunday', 6]] : PLAY_DAYS_WEB.map((d, i) => [String(i), d, i]);
+  return `<div><select data-ps="play_mode" aria-label="Play time days" style="padding:8px;min-width:140px">${[['same', 'Every day the same'], ['weekend', 'Weekdays and weekends'], ['days', 'Each day of the week']].map(([v, l]) => `<option value="${v}"${v === mode ? ' selected' : ''}>${l}</option>`).join('')}</select>` +
+    groups.map(([days, label, d]) => `<div class="row" style="margin-top:4px"><span style="min-width:150px">${label}</span><select data-ps="play_mins" data-pdays="${days}" aria-label="${label}: minutes a day" style="padding:8px">${PLAY_CHOICES_WEB.map(m => `<option value="${m}"${m === mins[d] ? ' selected' : ''}>${playMinWordsWeb(m)}</option>`).join('')}</select></div>`).join('') + '</div>';
+}
+function playMinsLessSafeWeb(a, b) { const n = x => Number(x) === 0 ? Infinity : Number(x), A = Array.isArray(a) ? a : [0, 0, 0, 0, 0, 0, 0], B = Array.isArray(b) ? b : [0, 0, 0, 0, 0, 0, 0]; return B.some((m, i) => n(m) > n(A[i])); }
+const playRecWeb = what => { try { sb.from('game_events').insert({ kind: 'play_time_set', version: 'web', detail: what }).then(() => {}, () => {}); } catch (e) {} };
+// Activity: minutes played each day for each linked game (play_days_parent: 90 days, counts only)
+async function loadPlayDays() {
+  const box = $('playBody'); if (!box) return;
+  const { data, error } = await sb.rpc('play_days_parent');
+  if (error || !data) { box.textContent = error && /play_days_parent/.test(error.message) ? 'Coming soon.' : 'Not available right now.'; return; }
+  const games = data.filter(G => (G.days || []).length);
+  box.innerHTML = games.length ? games.map(G => `<div style="margin:8px 0"><b>${esc(G.name || 'Hero')}</b>${G.tag ? ' <span class="muted">(' + esc(G.tag) + ')</span>' : ''}` +
+    `<table><tr><th>Day</th><th>Minutes played</th><th>Time added</th><th>Time ran out</th></tr>${G.days.slice(0, 31).map(d => `<tr><td>${esc(d.day)}</td><td>${d.mins}</td><td>${d.added ? d.added * 15 + ' minutes' : ''}</td><td>${d.ups ? 'Yes' : ''}</td></tr>`).join('')}</table></div>`).join('')
+    : '<div class="muted">Nothing yet. Minutes played show here once Play time is on (Limits and safety) and your child has played.</div>';
+}
+// ---- end of play time on the website ----
 // Each row's control on the website: one select (no typing); the same keys as the game's controls
 const WEB_CTL = {
   together: S => psSel('together', [['on', 'On'], ['off', 'Off']], S.together ?? PORTAL_DEFAULTS.together, 'Playing together', true),
@@ -2513,6 +2539,11 @@ const WEB_CTL = {
   castle_chats: S => psSel('castle_chats', [['off', 'Off'], ['on', 'On']], S.castle_chats || 'off', 'Castle chats', true),
   chat_spark_cap: S => psSel('chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day']), S.chat_spark_cap ?? 10, 'Extra chats a day from sparks, at most', true),
   chat_history: () => { setTimeout(() => loadChatsNow().catch(() => { const b = $('chatsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="chatsNow" class="muted">Loading...</div>'; },
+  // 0.6.262 (SPEC-092): play time, off to start. Minutes: one select a day group (5-minute steps up to 12 hours, or No limit),
+  // for every day, weekdays and weekends, or each day; bedtime 6:00 to 10:00 pm or Off; all devices or each device
+  play_mins: S => playCtlWeb(S),
+  play_bedtime: S => psSel('play_bedtime', [[0, 'Off'], ...Array.from({ length: 17 }, (_, i) => 1080 + i * 15).map(m => [m, playClockWeb(m)])], S.play_bedtime || 0, 'Bedtime', true),
+  play_scope: S => psSel('play_scope', [['all', 'All devices'], ['each', 'Each device']], S.play_scope || 'all', 'Count play time on', true),
   email_reports: S => psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email me a report', true),
   email_requests: S => psSel('email_requests', offOn, S.email_requests, 'Email me when a request is waiting', true),
   money_budget: () => moneyCtl(), money_fewer: () => moneyFewerCtl(),   // 0.6.156 (SPEC-079)
@@ -2542,6 +2573,7 @@ function showPart(id, rec = true) {
   $('partHead').textContent = id === 'owner' ? 'Owner admin' : (portalParts().find(p => p.id === id) || { name: '' }).name;   // SPEC-098: the full name
   portalTabs();
   try { history.replaceState(null, '', '/parents#' + id); } catch (e) {}
+  if (id === 'activity') loadPlayDays().catch(() => { const b = $('playBody'); if (b) b.textContent = 'Not available right now.'; });   // SPEC-092
   if (id === 'account') { loadHistory().catch(() => { $('historyBody').textContent = 'Not available right now.'; portalRec('fail', 'account'); }); renderSecurity().catch(() => portalRec('fail', 'account')); }
   if (rec) portalRec('open', id);
   scrollTo(0, 0);
@@ -2749,7 +2781,16 @@ document.addEventListener('change', e => {
   const el = e.target;
   if (!el.dataset || !el.dataset.ps || !el.closest('.prow,#learnBody')) return;
   if (el.dataset.ps === 'learn_band') { learnDraft.band = Number(el.value); const [lo, hi] = learnRange(learnDraft.band); learnDraft.math = Math.max(lo, Math.min(hi, learnDraft.math)); learnDraft.words = Math.max(lo, Math.min(hi, learnDraft.words)); return renderLearnPart(); }
+  if (el.dataset.ps === 'play_mode' || el.dataset.ps === 'play_mins') {   // SPEC-092: the minutes of a day group, or how the days are grouped
+    const S = parentState.settings, mins = playMinsWeb(S), row = PORTAL.rows.find(r => r.key === 'play_mins');
+    let next = mins.slice(), mode = ['same', 'weekend', 'days'].includes(S.play_mode) ? S.play_mode : 'same';
+    if (el.dataset.ps === 'play_mode') { mode = el.value; next = mode === 'same' ? Array(7).fill(mins[1]) : mode === 'weekend' ? [mins[6], mins[1], mins[1], mins[1], mins[1], mins[1], mins[6]] : mins.slice(); }
+    else for (const d of el.dataset.pdays.split(',')) next[Number(d)] = Number(el.value);
+    portalSafe(row, mins, next).then(ok => { if (!ok) return renderActivity(); playRecWeb(el.dataset.ps === 'play_mode' ? 'mode ' + mode : 'mins'); portalSet({ play_mode: mode, play_mins: next }, 'limits'); });
+    return;
+  }
   const k = el.dataset.ps, row = PORTAL.rows.find(r => r.key === k);
+  if (k === 'play_bedtime' || k === 'play_scope') playRecWeb(k === 'play_scope' ? 'scope ' + el.value : 'bedtime');
   portalSafe(row, parentState.settings[k] ?? PORTAL_DEFAULTS[k], psValue(el.value)).then(ok => ok ? portalSet({ [k]: psValue(el.value) }, el.closest('#homeBody') ? 'home' : el.closest('#emailBody') ? 'activity' : 'limits') : renderActivity());
 });
 // Making things less safe (a safety control turned off, a limit raised): SPEC-068 asks for the second step here
@@ -2787,8 +2828,8 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
-const histVal = (k, v) => v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on' };
+const histVal = (k, v) => k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);
   if (error) throw error;
@@ -2800,7 +2841,7 @@ function drawHistory() {
     `<tr><td>${esc(HIST_WORDS[r.key] || r.key)}: ${esc(histVal(r.key, r.old_value))} to ${esc(histVal(r.key, r.new_value))}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.from_where === 'game' ? 'The game' : 'This website'}${r.device ? ', ' + esc(r.device) : ''}</td><td>${r.key === 'learn' ? '' : `<button class="secondary" data-undo2="${r.id}">Undo</button>`}</td></tr>`).join('') + '</table>' +
     (histRows.length > histShown ? '<button class="secondary" data-hmore="1">Show more</button>' : '') + `<div class="muted">Kept ${PORTAL_CFG.days} days.</div>` : `<span class="muted">No changes yet. Changes are kept ${PORTAL_CFG.days} days.</span>`;
 }
-const histParse = (k, v) => v === null ? null : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v;
+const histParse = (k, v) => k === 'play_mins' && v ? (() => { try { return JSON.parse(v); } catch (e) { return null; } })() : v === null ? null : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v;
 async function portalUndo(r) {
   if (!r) return;
   const row = PORTAL.rows.find(x => x.key === r.key), back = histParse(r.key, r.old_value);
