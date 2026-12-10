@@ -468,6 +468,19 @@
       ]
     },
     {
+      "id": "weather",
+      "section": "grownups",
+      "title": "Does the weather change anything?",
+      "path": "/help/weather/",
+      "changed": "10 December 2026",
+      "text": [
+        "No. Now and then a gentle shower passes: rain over the green lands, falling snow in the cold north, and a rainbow after rain. It only looks and sounds nice. It never hurts or slows your child, there is no thunder or lightning, and no monsters come with it.",
+        "Everyone in a shared world sees the same weather at the same time. Indoors, in caves and in dungeons it stays dry.",
+        "Calm motion (in For grown-ups) makes it gentler: fewer, slower drops and no drifting snow.",
+        "Mirelo sometimes says a line about the weather. These are written lines, not AI. What is recorded? Only that a shower, snowfall or rainbow was seen that day, and which of Mirelo's lines was said, like other gameplay records."
+      ]
+    },
+    {
       "id": "catapults",
       "section": "grownups",
       "title": "Catapult ranges: what are they?",

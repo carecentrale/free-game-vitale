@@ -7766,3 +7766,37 @@ test('0.6.244: on arrival below, the hero\'s room is drawn and lit at once, with
     }
     assert.deepEqual(errors, []);
   }, { saves: [JSON.stringify({ ...JSON.parse(savedGame()), world: { v: 2, seed: 242368, edits: [] } })] }));
+// SPEC-096 Gentle weather: a shower from the seed and the clock; drops near the hero, a greyer sky, the rainbow after rain,
+// Mirelo's line once a day, the records; Calm motion means fewer drops; the desert stays dry; the land is unchanged
+test('SPEC-096 Gentle weather: rain falls in a shower, a rainbow follows, Calm motion thins it, the desert stays dry, nothing in the world changes', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, W = G.weather, sd = W.seed(), land = W.land(), out = { land };
+      const kind = land === 'desert' ? null : (land === 'taiga' || land === 'tundra') ? 'snow' : 'rain';
+      let s = 1.8e9; while (W.rule(sd, s, land).f < 1 && s < 1.8e9 + 86400 * 2) s += 10;
+      const world0 = JSON.stringify(G.winter.worldNow());
+      W.at(s * 1000); for (let i = 0; i < 30; i++) W.tick(1 / 30);
+      out.want = kind; out.kind = W.kind(); out.drops = W.drops(); out.now = W.now(); out.sky = W.skyTop();
+      G.fx.setCalm(true); for (let i = 0; i < 5; i++) W.tick(1 / 30); out.calmDrops = W.drops(); G.fx.setCalm(false);
+      localStorage.removeItem('kidsgame.weather'); out.said = [W.say(), W.say(), W.say(), W.say(), W.say()]; out.day = W.day();   // Mirelo: each line at most once a day
+      const st = W.now(); W.at((st.b + 30) * 1000); for (let i = 0; i < 5; i++) W.tick(1 / 30); out.bow = W.bow(); out.after = W.now();
+      W.at((st.b + 400) * 1000); for (let i = 0; i < 5; i++) W.tick(1 / 30); out.later = { drops: W.drops(), bow: W.bow() };
+      out.ev = W.ev(); out.world = JSON.stringify(G.winter.worldNow()) === world0;
+      const dz = W.find('desert');
+      if (dz) { G.setPos(dz[0] + 0.5, 60, dz[1] + 0.5); let t = 1.8e9; W.at(t * 1000); out.desert = []; for (let k = 0; k < 40; k++) { W.at((t + k * 900) * 1000); W.tick(1 / 30); out.desert.push(W.drops()); } }
+      return out;
+    });
+    assert.ok(r.want, 'the start is in a green or cold land: ' + r.land);
+    assert.equal(r.kind, r.want, 'the shower is ' + r.want + ' in the ' + r.land);
+    assert.ok(r.drops > 100, 'drops near the hero: ' + r.drops);
+    assert.notEqual(r.sky, 0x3d86d6, 'the sky greys a little');
+    assert.ok(r.calmDrops > 0 && r.calmDrops < r.drops * 0.5, 'Calm motion: fewer drops ' + r.calmDrops + ' of ' + r.drops);
+    if (r.want === 'rain') { assert.equal(r.bow, true, 'a rainbow after the rain'); assert.ok(r.ev.includes('weather_seen rain') && r.ev.includes('weather_seen rainbow'), r.ev.join(',')); }
+    assert.deepEqual(r.later, { drops: 0, bow: false }, 'all gone later');
+    assert.ok(r.world, 'the world\'s blocks are unchanged');
+    if (r.desert) assert.ok(r.desert.every(n => n === 0), 'the desert stays dry: ' + r.desert.join(','));
+    assert.deepEqual(r.said, [true, true, true, true, false], 'Mirelo: four lines of a kind, then none left today: ' + JSON.stringify(r.day));
+    assert.equal(new Set(r.day.said).size, 4); assert.equal(r.ev.filter(e => e.startsWith('mirelo_weather')).length, 4);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [phoneGame()] }));

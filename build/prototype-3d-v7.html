@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.244 (3D)</title>
+<title>Adventurers of Drenerics v0.6.245 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7644,6 +7644,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.245', title: 'Gentle weather', items: [
+    'Gentle weather: rain showers, falling snow and rainbows. Ask Mirelo what he thinks of it!',
+    'Rain falls over the green lands and snow in the cold north. The desert stays dry, and you stay dry indoors and in caves. Rain never hurts or slows you.',
+  ] },
   { v: '0.6.244', title: 'A light below from the first moment', items: [
     'Going down into a dungeon, your lamp now shines from the very first moment, and stays on while a card is open.',
   ] },
@@ -11812,6 +11816,7 @@ function openMirelo() {
   dunHint('mirelo');   // 0.6.163 (SPEC-086)
   if (f.state === 'come') f.state = 'wait';
   if (teachOn && !mireloNeedsLesson()) { openTeach(); return; }   // Teacher Mirelo (0.6.103, test switch only)
+  if (!mireloNeedsLesson() && wxMireloSay()) return;   // during the weather he talks about it first (SPEC-096)
   f.talk = mireloNeedsLesson() ? 'lesson' : 'tip';
   if (f.talk === 'tip') { if (f.tipDone) { say(MIRELO_LINES.bye, 2500); return; } f.tip = nextMireloTip(); }
   paused = true;
@@ -16898,7 +16903,7 @@ function frame(now) {
   perfTick(now);
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  if (dunInside()) { try { dunFrame(dt); } catch (e) { logError(e, 'dungeons'); } requestAnimationFrame(frame); return; }   // below in the Underhum (0.6.163, EPIC-8)
+  if (dunInside()) { try { wxQuiet(); } catch (e) {} try { dunFrame(dt); } catch (e) { logError(e, 'dungeons'); } requestAnimationFrame(frame); return; }   // below in the Underhum (0.6.163, EPIC-8)
   if (!paused) update(dt);
   else if (sharedLead()) { try { updateEnemies(dt); updateSpawns(dt); } catch (e) { logError(e, 'shared world'); } }   // the leading device keeps the world going while its child reads a question (SPEC-024)
   updateOthers(dt);
@@ -16908,6 +16913,7 @@ function frame(now) {
   dirty = false;
   updateSky(dt);
   updateCaveLight(dt);
+  try { updateWeather(dt); } catch (e) { logError(e, 'weather'); }   // 0.6.245 (SPEC-096)
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); } catch (e) { logError(e, 'castle life'); }
   try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
@@ -17302,6 +17308,184 @@ function petCardHtml(id) {
     `${esc(fillText(PET_TEXT.all, { far: w.all < 1 ? '0' : unitsFar(w.all) }))} · ${esc(fillText(PET_TEXT.gems, { n: w.g }))}</span></div>`;
 }
 // ---- end of pet walks ----
+// ---- Gentle weather (0.6.245, SPEC-096) ----
+// About once every 20 minutes a shower passes for 2 to 4 minutes: light rain over the green lands (a little more often in
+// the rainforest), gently falling snow in the taiga and tundra, never in the desert. After rain a rainbow shows for about a
+// minute, stone and road tops look wet for a while and ducks splash. No thunder, no lightning, no wind that pushes: rain
+// never hurts, slows or blocks anything. The weather comes from the world seed and the trusted clock only (wxShower,
+// wxAt), so every device in a shared world sees the same shower at the same time with no message sent, and nothing is
+// saved. The land is never changed: drops, snowflakes, the rainbow and the wet look are drawn over it. Drops stop on the
+// first block above them, so nothing falls under a roof, in a cave or castle room, in the Underhum, or up at the airships.
+// Calm motion: fewer, slower drops and no drifting snow. A low frame rate halves the drops. The rain's patter is made in
+// code (filtered noise, no sound file). Mirelo says one of 12 lines (Lore Keeper may replace them), each at most once a day.
+// Records: weather_seen (once a day: rain, snow or rainbow), mirelo_weather (the line's number).
+const WX_SLOT = 1200, WX_SLOT_WET = 900, WX_CHANCE = 0.8, WX_MIN = 120, WX_MAX = 240, WX_RAMP = 20, WX_BOW = 60, WX_WETS = 180, WX_TOP = 100;
+const WX_SNOW_LANDS = ['taiga', 'tundra'], WX_DRY_LANDS = ['desert'], WX_WET_LANDS = ['rainforest'];
+const WX_LINES = {   // [line number, words]: 4 rain, 4 snow, 4 rainbow
+  rain: [[1, 'Hear that? The trees are having a drink.'], [2, 'Rain makes the whole forest smell fresh. Take a big sniff!'], [3, 'Puddles are the best mirrors. Can you see the sky in one?'],
+    [4, 'Ducks love this weather. They never need an umbrella!']],
+  snow: [[5, 'Snowflakes! No two are quite the same, you know.'], [6, 'Catch one on your glove and look closely. Six little points!'], [7, 'The snow makes everything so quiet. Listen.'],
+    [8, 'Fresh snow is like a blank page. What will you write on it?']],
+  bow: [[9, 'A rainbow! Quick, count its colours with me.'], [10, 'Sunlight and raindrops made that rainbow together.'], [11, 'Look, the rainbow is opposite the sun. It always is!'],
+    [12, 'Red on the outside, violet on the inside. Every time!']],
+};
+// The kind of weather a land gets: 'rain', 'snow' or null (the desert never)
+const wxLandKind = land => WX_DRY_LANDS.includes(land) ? null : WX_SNOW_LANDS.includes(land) ? 'snow' : 'rain';
+// The shower of slot n (slot: its length in seconds) in a world: { a, b } in the shared clock's seconds, or null
+function wxShower(sd, n, slot) {
+  if (hash3(n, slot, 77, sd + 9601) >= WX_CHANCE) return null;
+  const len = WX_MIN + hash3(n, slot, 78, sd + 9602) * (WX_MAX - WX_MIN), a = n * slot + hash3(n, slot, 79, sd + 9603) * (slot - len - WX_WETS);
+  return { a, b: a + len };
+}
+// The weather at second s of the shared clock for a land: { kind, f (0 to 1, how strong), bow (rainbow 0 to 1), wet (0 to 1), a, b }
+function wxAt(sd, s, land) {
+  const kind = wxLandKind(land), none = { kind: null, f: 0, bow: 0, wet: 0, a: null, b: null };
+  if (!kind) return none;
+  const slot = WX_WET_LANDS.includes(land) ? WX_SLOT_WET : WX_SLOT, n = Math.floor(s / slot);
+  for (const m of [n, n - 1]) {
+    const sh = wxShower(sd, m, slot);
+    if (!sh || s < sh.a || s > sh.b + WX_WETS) continue;
+    const ramp = t => Math.max(0, Math.min(1, t / WX_RAMP));
+    const f = s <= sh.b ? Math.min(ramp(s - sh.a), ramp(sh.b - s)) : 0;
+    const bow = kind === 'rain' && s > sh.b && s < sh.b + WX_BOW ? Math.min(ramp((s - sh.b) * 2), ramp((sh.b + WX_BOW - s) * 2)) : 0;
+    const wet = kind === 'rain' ? (s <= sh.b ? ramp(s - sh.a) : Math.max(0, 1 - (s - sh.b) / WX_WETS)) : 0;
+    return { kind, f, bow, wet, a: sh.a, b: sh.b };
+  }
+  return { ...none, kind };
+}
+// ---- Gentle weather on screen ----
+var wxNowTest = null;   // the browser tests' clock (gameTest.weather.at); the game uses the trusted clock
+let wxState = { kind: null, f: 0, bow: 0, wet: 0, a: null, b: null }, wxOut = 0, wxShowerSeen = null, wxBowSeen = null;
+const wxGroup = new THREE.Group(); wxGroup.visible = false; scene.add(wxGroup);
+const WX_N = 360, WX_R = 18;
+const wxRainGeo = new THREE.BufferGeometry(), wxRainPos = new Float32Array(WX_N * 6);
+wxRainGeo.setAttribute('position', new THREE.BufferAttribute(wxRainPos, 3));
+const wxRain = new THREE.LineSegments(wxRainGeo, new THREE.LineBasicMaterial({ color: 0xc8d8f0, transparent: true, opacity: 0.5, depthWrite: false }));
+const wxSnowGeo = new THREE.BufferGeometry(), wxSnowPos = new Float32Array(WX_N * 3);
+wxSnowGeo.setAttribute('position', new THREE.BufferAttribute(wxSnowPos, 3));
+const wxSnow = new THREE.Points(wxSnowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.9, depthWrite: false,
+  map: softTexture([[0, 'rgba(255,255,255,1)'], [0.5, 'rgba(255,255,255,0.8)'], [1, 'rgba(255,255,255,0)']]) }));
+for (const o of [wxRain, wxSnow]) { o.frustumCulled = false; wxGroup.add(o); }
+const wxDrops = Array.from({ length: WX_N }, () => ({ x: 0, y: -999, z: 0, end: 0, ph: Math.random() * 6 }));
+const wxTops = new Map(); let wxTopsT = 0;
+// The first block from the top in a column (where a drop stops): cached a short while
+function wxTop(x, z) {
+  const k = x + ',' + z; let t = wxTops.get(k);
+  if (t === undefined) { t = -1; for (let y = H - 1; y >= 0; y--) if (get(x, y, z) !== T.AIR) { t = y; break; } wxTops.set(k, t); }
+  return t;
+}
+// The rainbow: seven soft bands, opposite the sun
+const wxBow = new THREE.Group();
+['#ff6b6b', '#ffa94d', '#ffe066', '#8ce99a', '#74c0fc', '#748ffc', '#b197fc'].forEach((c, i) => {
+  const m = new THREE.Mesh(new THREE.RingGeometry(66 - i * 1.8, 67.9 - i * 1.8, 64, 1, 0, Math.PI), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  m.renderOrder = -0.5; wxBow.add(m);
+});
+wxBow.visible = false; skyGroup.add(wxBow);
+// Wet stone and road tops after rain: the top faces darken a little (a look on the materials; no block changes)
+const wxWetMats = [T.STONE, T.COBBLE, T.EARTH, T.CSTONE].map(t => blockMats[t] && blockMats[t][2]).filter(Boolean);
+const wxSkyTop = sky.material.uniforms.top.value.clone(), wxSkyHor = sky.material.uniforms.horizon.value.clone(), wxGrey = new THREE.Color(0x9aa6b4), wxCloudGrey = new THREE.Color(0xb4b9c2);
+let wxLook = -1;
+function wxPaint(grey, wet) {
+  const key = Math.round(grey * 50) * 100 + Math.round(wet * 50);
+  if (key === wxLook) return; wxLook = key;
+  sky.material.uniforms.top.value.copy(wxSkyTop).lerp(wxGrey, grey * 0.45);
+  sky.material.uniforms.horizon.value.copy(wxSkyHor).lerp(wxGrey, grey * 0.3);
+  for (const c of clouds) c.sprite.material.color.setRGB(1, 1, 1).lerp(wxCloudGrey, grey);
+  for (const m of wxWetMats) m.color.setRGB(1 - 0.2 * wet, 1 - 0.18 * wet, 1 - 0.12 * wet);
+}
+// The rain's soft patter, made in code: filtered noise that loops, quiet, only outdoors and with Sounds on
+let wxAudio = null;
+function wxSound(level) {
+  if (!audioStarted || audioQuit || !vol.sfx) level = 0;
+  if (!wxAudio && level <= 0) return;
+  try {
+    if (!wxAudio) {
+      const C = new (window.AudioContext || window.webkitAudioContext)(), len = C.sampleRate * 2, buf = C.createBuffer(1, len, C.sampleRate), d = buf.getChannelData(0);
+      let b = 0; for (let i = 0; i < len; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 3 + (Math.random() < 0.0008 ? (Math.random() - 0.5) * 0.6 : 0); }
+      const src = C.createBufferSource(); src.buffer = buf; src.loop = true;
+      const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
+      const hp = C.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 250;
+      const g = C.createGain(); g.gain.value = 0;
+      src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(C.destination); src.start();
+      wxAudio = { C, g };
+    }
+    const want = document.hidden ? 0 : level * 0.35 * VOL[vol.sfx];
+    wxAudio.g.gain.setTargetAtTime(want, wxAudio.C.currentTime, 0.6);
+  } catch (e) { wxAudio = { C: { currentTime: 0 }, g: { gain: { setTargetAtTime() {} } } }; }   // no sound on this device
+}
+function wxQuiet() { wxSound(0); wxGroup.visible = false; wxBow.visible = false; }
+// Mirelo's weather lines: each at most once a day (on this device), and the day's weather_seen records
+function wxDay() { const day = torontoDay(wxNowTest !== null ? wxNowTest : trustedNow()); let m = null; try { m = JSON.parse(localStorage.getItem('kidsgame.weather')); } catch (e) {} if (!m || m.day !== day) m = { day, said: [], seen: [] }; return m; }
+function wxDayKeep(m) { try { localStorage.setItem('kidsgame.weather', JSON.stringify(m)); } catch (e) {} }
+function wxSeen(kind) { const m = wxDay(); if (m.seen.includes(kind)) return; m.seen.push(kind); wxDayKeep(m); logEvent('weather_seen', kind); }
+const wxMireloNear = () => friend && friend.kind === 'mirelo' && friend.state !== 'leave' && Math.hypot(friend.x - px, friend.z - pz) < 30;
+// Mirelo says a line about the weather now, if one of today's is left: true when he did
+function wxMireloSay() {
+  const what = wxState.bow > 0.05 ? 'bow' : wxState.f > 0.05 ? wxState.kind : null;
+  if (!what || !WX_LINES[what]) return false;
+  const m = wxDay(), left = WX_LINES[what].filter(([n]) => !m.said.includes(n));
+  if (!left.length) return false;
+  const [n, words] = left[Math.floor(hash3(m.said.length, n0(m.day), 5, seed) * left.length)];
+  m.said.push(n); wxDayKeep(m);
+  const line = 'Mirelo: ' + words; say(line, 5000); addNote(line);
+  logEvent('mirelo_weather', String(n));
+  return true;
+}
+const n0 = s => [...String(s)].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 0);
+function updateWeather(dt) {
+  const s = (wxNowTest !== null ? wxNowTest : trustedNow()) / 1000;
+  const land = BIOMES[biomeIndexAt(Math.floor(px), Math.floor(pz))].name;
+  wxState = dunP || py > WX_TOP || (skyRide && skyRide.j !== undefined) ? { kind: null, f: 0, bow: 0, wet: 0, a: null, b: null } : wxAt(seed, s, land);
+  const W = wxState;
+  // outdoors: the sky is open above the head (eased, so a doorway does not click the sound on and off)
+  const open = skyOpen(Math.floor(px), Math.floor(py + HH) + 1, Math.floor(pz)) ? 1 : 0;
+  wxOut += (open - wxOut) * Math.min(1, dt * 1.5);
+  wxPaint(W.f * (1 - caveDim * 0.8), W.wet);
+  hemi.intensity *= 1 - 0.15 * W.f; sun.intensity *= 1 - 0.3 * W.f;   // softer light (after the cave light has set it)
+  // records and Mirelo: when a shower starts and when a rainbow appears
+  if (W.f > 0.05 && W.a !== wxShowerSeen) { wxShowerSeen = W.a; wxSeen(W.kind); if (wxMireloNear()) wxMireloSay(); }
+  if (W.bow > 0.05 && W.b !== wxBowSeen) { wxBowSeen = W.b; wxSeen('rainbow'); if (wxMireloNear()) wxMireloSay(); }
+  // the rainbow, opposite the sun, standing on the horizon
+  wxBow.visible = W.bow > 0.01;
+  if (wxBow.visible) {
+    const ax = -sunDir.x, az = -sunDir.z, l = Math.hypot(ax, az) || 1;
+    wxBow.position.set(camera.position.x + ax / l * 150, camera.position.y - 6, camera.position.z + az / l * 150);
+    wxBow.lookAt(camera.position.x, camera.position.y - 6, camera.position.z);
+    for (const m of wxBow.children) m.material.opacity = 0.4 * W.bow;
+  }
+  // ducks splash after rain
+  if (W.wet > 0.3 && !calmMotion && Math.random() < dt * 0.6) { const d = (birdDraw.shown || []).filter(b => b.kind === 'duck' && b.swim); if (d.length) { const b = d[Math.floor(Math.random() * d.length)]; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; fxAdd({ kind: 'splash', x: b.x, y: b.y - 0.6, z: b.z, vx: Math.cos(a) * 0.8, vy: 1.5 + Math.random(), vz: Math.sin(a) * 0.8, g: 9, life: 0.5, size: 0.07, col: 0x9fd3ff, spin: 3 }); } } }
+  wxSound(W.kind === 'rain' ? W.f * wxOut * (1 - caveDim) : 0);
+  // the drops: around the hero, each stopping on the first block above its column
+  const want = W.f > 0.01 ? Math.round(WX_N * W.f * (calmMotion ? 0.35 : 1) * (perfStats.fps && perfStats.fps < 24 ? 0.5 : 1)) : 0;
+  wxGroup.visible = want > 0;
+  if (!want) return;
+  if ((wxTopsT -= dt) <= 0) { wxTopsT = 2; wxTops.clear(); }
+  const ox = Math.floor(px), oz = Math.floor(pz), rain = W.kind === 'rain';
+  wxGroup.position.set(ox, 0, oz);
+  wxRain.visible = rain; wxSnow.visible = !rain;
+  const fall = rain ? (calmMotion ? 9 : 16) : (calmMotion ? 0.9 : 1.5);
+  const P = rain ? wxRainPos : wxSnowPos;
+  let n = 0;
+  for (let i = 0; i < want; i++) {
+    const d = wxDrops[i];
+    if (d.y < d.end || Math.abs(d.x - px) > WX_R + 2 || Math.abs(d.z - pz) > WX_R + 2) {   // a new drop high above a spot near the hero
+      d.x = px + (Math.random() * 2 - 1) * WX_R; d.z = pz + (Math.random() * 2 - 1) * WX_R;
+      const top = wxTop(Math.floor(d.x), Math.floor(d.z)), start = py + 10 + Math.random() * 6;
+      d.end = Math.max(top + 1, py - 8);
+      d.y = d.end >= start ? -999 : (d.y < -900 ? d.end + Math.random() * (start - d.end) : start);
+      if (d.y < -900) continue;
+    }
+    d.y -= fall * dt;
+    const sway = rain || calmMotion ? 0 : Math.sin(performance.now() / 900 + d.ph) * 0.4;
+    if (rain) { P.set([d.x - ox, d.y, d.z - oz, d.x - ox + 0.03, d.y + 0.55, d.z - oz], n * 6); }
+    else P.set([d.x - ox + sway, d.y, d.z - oz], n * 3);
+    n++;
+  }
+  const G = rain ? wxRainGeo : wxSnowGeo;
+  G.setDrawRange(0, rain ? n * 2 : n); G.attributes.position.needsUpdate = true;
+}
+// ---- end of gentle weather ----
 // ---- Catapult ranges in the world (0.6.195, SPEC-103) ----
 // Drawing, the residents, the throws, the practice hut, burnt trees, splashes, the aiming panel, the daily Catapult practice,
 // Fire Boots and the badges. A range is made when its castle comes near (like the courtyard life) and dropped when it is far.
@@ -18353,7 +18537,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.244';
+const VERSION = '0.6.245';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28251,6 +28435,10 @@ window.gameTest = {
     block: (x, y, z) => get(x, y, z), put: (x, y, z, t) => { setBlock(x, y, z, t); }, seedBlock: (x, y, z) => catSeedBlock(x, y, z), guard: (x, z) => catDigGuard(x, z), myRing: () => { const M = [...catNear.values()][0]; if (!M) return null; catMyRing(); const r = catRingWorld(M); return { x: r.x, y: r.y, z: r.z }; }, why: (x, z) => ({ castle: castleCovers(x, z, 2), road: roadAt(x, z), hum: [...humObjs.values()].length, post: [...postObjs.values()].map(o => Math.round(Math.hypot(o.x - x, o.z - z))), sky: skyHarbourClear(x, z), all: catDigGuard(x, z) }),
     colTop: (x, z) => { let y = H - 1; while (y > 0 && !solid(get(x, y, z))) y--; return y; }, castle: () => { const L = [...catNear.values()][0]; return L ? castleMid(L.R.c) : null; },
   },
+  weather: { at: ms => { wxNowTest = ms; wxShowerSeen = wxBowSeen = null; }, now: () => ({ ...wxState }), rule: (sd, sec, land) => wxAt(sd, sec, land), shower: (sd, n, slot) => wxShower(sd, n, slot), tick: dt => updateWeather(dt || 1 / 30),
+    drops: () => wxGroup.visible ? (wxRain.visible ? wxRainGeo.drawRange.count / 2 : wxSnowGeo.drawRange.count) : 0, kind: () => wxGroup.visible ? (wxRain.visible ? 'rain' : 'snow') : null, bow: () => wxBow.visible, ev: () => evSeen.filter(e => /^(weather_|mirelo_weather)/.test(e)),
+    say: () => wxMireloSay(), day: () => wxDay(), land: () => BIOMES[biomeIndexAt(Math.floor(px), Math.floor(pz))].name, find: (land, kind) => { for (let r = 0; r < 4000; r += 40) for (let a = 0; a < 16; a++) { const x = Math.floor(px + Math.cos(a * 0.39) * r), z = Math.floor(pz + Math.sin(a * 0.39) * r); if (BIOMES[biomeIndexAt(x, z)].name === land) return [x, z]; } return null; },
+    wetTop: () => wxWetMats[0].color.r, seed: () => seed, skyTop: () => sky.material.uniforms.top.value.getHex() },   // SPEC-096
   petWalk: { state: () => JSON.parse(JSON.stringify(petWalk)), load: a => petWalkLoad(a), add: (id, m) => petWalkAdd(id, m), tick: (d, dt) => petWalkTick(d, dt), digging: () => !!petDig, out: () => petOut(), card: id => petCardHtml(id), step: petStep, goal: PET_WALK_M, ev: () => evSeen.filter(e => /^pet_/.test(e)), msg: () => msgText, ledger: () => gemLog.slice(-5).map(gemWords), bag: () => myLooksHtml() },   // SPEC-095
   winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),
     dayOf: d => wlDayOf(d), spot: (year, n, ax, az) => wlSpot(wlWorld(), year, n, ax, az), lamp: () => wlLamp && { ...wlLamp }, drawn: () => wlObj && { x: wlObj.x, y: wlObj.y, z: wlObj.z },
