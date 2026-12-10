@@ -15,7 +15,7 @@ Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one versio
 ## 0.6.276: The sign-up chart counts What to teach
 - **Why**: SPEC-121 (0.6.274) added sign-up step 9, What to teach, between steps 6 and 7; the sign-up chart of 0.6.268 counted steps 1 to 7 only.
 - **What**: Owner admin, Insights, Sign-ups has a row "What to teach done" between "Spending step done" and "All set". Migration 0065 widens the two step patterns of `signup_funnel` to steps 1 to 7 and 9; nothing else changes (owner only, reads only).
-- **Database**: migration 0065 written, rollback `0065_signup_funnel_step9_rollback.sql`; **not applied yet** (waiting for Nick's yes). Until then the row shows 0.
+- **Database**: migration 0065, applied 10 Dec 2026 after Nick's yes (rollback `0065_signup_funnel_step9_rollback.sql`).
 - **Tests**: `signup-leftovers.test.mjs`. **Checked**: syntax, the fast tests. **Not checked**: the chart with live data.
 ## 0.6.275: Play build fix for More music (SPEC-069)
 - **Why**: Play builds stopped at `npx cap add android` with MODULE_NOT_FOUND since 0.6.272 (auto quick build 133 and later ones). The laptop builds in its own work folder, which has `www/` and `package.json` but no `scripts/`, so the new `&& node scripts/app-music.mjs` step in `capacitor:sync:after` could not find its file.
