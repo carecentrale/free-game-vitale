@@ -114,7 +114,7 @@ test('syncing the Android project copies the icon into it', () => {
     fs.cpSync(path.join(root, 'www', 'app-icon'), path.join(tmp, 'www', 'app-icon'), { recursive: true });
     fs.mkdirSync(path.join(tmp, 'android/app/src/main/res'), { recursive: true });
     fs.mkdirSync(path.join(tmp, 'android/app/src/main/assets/public/app-icon'), { recursive: true });
-    const code = hook.match(/^node -e "(.*)"$/s)[1];
+    const code = hook.match(/^node -e "(.*)"(?: && node scripts\/app-music\.mjs)?$/s)[1];   // SPEC-069 adds the music step after it
     new Function('require', 'process', code)(m => (m === 'fs' ? { ...fs, existsSync: p => fs.existsSync(path.join(tmp, p)), cpSync: (a, b, o) => fs.cpSync(path.join(tmp, a), path.join(tmp, b), o), rmSync: (p, o) => fs.rmSync(path.join(tmp, p), o) } : null), process);
     assert.deepEqual(pngSize(path.join(tmp, 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')), [192, 192]);
     assert.deepEqual(pngSize(path.join(tmp, 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png')), [432, 432]);

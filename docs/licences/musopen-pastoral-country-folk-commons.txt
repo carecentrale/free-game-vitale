@@ -1,0 +1,11 @@
+Licence record for www/audio/music/pastoral-country-folk.mp3
+Checked: 1 Dec 2026 by the product manager, on the file's own Commons page and through the Commons API
+
+File: "Ludwig van Beethoven - symphony no. 6 in f major 'pastoral', op. 68 - iii. allegro.ogg" on Wikimedia Commons
+Page: https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._6_in_f_major_%27pastoral%27,_op._68_-_iii._allegro.ogg
+Original: 3,414,012 bytes. SHA-1 of the downloaded original matches the SHA-1 Commons lists for this file.
+Piece: Symphony No. 6 "Pastoral", Op. 68, 3rd movement (Allegro). Composer: Ludwig van Beethoven. Performer: Musopen recording (performers not named on the page).
+Licence templates on the page (verbatim): {{musopen|1=http://www.musopen.com}} {{PD-old-100}} {{PD-author|[http://musopen.com Musopen]}}
+Meaning: Public domain (released by Musopen). The composition is also in the public domain (composer died more than 100 years ago).
+
+What we did to it: cut to the first 2 min 55 s, faded in over 2 s and out over 5 s, loudness matched to morning-mood.mp3 (about -18.5 LUFS), saved as MP3 64 kbps 44.1 kHz stereo, file details removed.

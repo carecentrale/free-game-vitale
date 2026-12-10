@@ -1,0 +1,11 @@
+Licence record for www/audio/music/gymnopedie-1.mp3
+Checked: 1 Dec 2026 by the product manager, on the file's own Commons page and through the Commons API
+
+File: "Erik Satie - gymnopedies - la 1 ere. lent et douloureux.ogg" on Wikimedia Commons
+Page: https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg
+Original: 3,696,351 bytes. SHA-1 of the downloaded original matches the SHA-1 Commons lists for this file.
+Piece: Gymnopédie No. 1. Composer: Erik Satie. Performer: Robin Alciatore (piano).
+Licence templates on the page (verbatim): {{PD-author|Robin Alciatore}}
+Meaning: Public domain (released by the performer, Robin Alciatore). The composition is also in the public domain (composer died more than 100 years ago).
+
+What we did to it: cut to the first 2 min 58 s, faded in over 2 s and out over 5 s, loudness matched to morning-mood.mp3 (about -18.5 LUFS), saved as MP3 64 kbps 44.1 kHz stereo, file details removed.

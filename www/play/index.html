@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.271 (3D)</title>
+<title>Adventurers of Drenerics v0.6.272 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -8063,7 +8063,7 @@ const vol = { sfx: 4, music: 2 };           // first start: Sounds at 4, Music a
 try { const v = JSON.parse(localStorage.getItem('kidsgame.audio')); for (const k of ['sfx', 'music']) if (v && Number.isInteger(v[k]) && v[k] >= 0 && v[k] <= 5) vol[k] = v[k]; } catch (e) {}
 let audioStarted = false;                   // true after the first tap or key press
 let audioQuit = false;                      // true once the game quits: nothing plays after that
-let audioList = null;                       // once loaded: { sounds: { name: file }, music: [file], credits: [text] }
+let audioList = null;                       // once loaded: { sounds: { name: file }, music: [{ file, kind, app }], credits: [text] }
 let audioListAsked = false;
 const sfxLive = [];                         // effects playing now: { key, a }
 const sfxLast = {};                         // name -> when it last started
@@ -8077,12 +8077,14 @@ function loadAudioList() {
   fetch(AUDIO_BASE + 'credits.json').then(r => r.ok ? r.json() : null).then(j => {
     const list = { sounds: {}, music: [], credits: [] };
     for (const f of (j && Array.isArray(j.files) ? j.files : [])) {
-      if (f.use === 'music') list.music.push(f.file);
+      if (f.use === 'music') list.music.push({ file: f.file, kind: String(f.kind || 'music'), app: f.app !== false });   // SPEC-069: kind and app from docs/ASSETS.md
       else if (SOUND_KEYS.includes(f.use)) list.sounds[f.use] = f.file;
       list.credits.push(String(f.credit || ''));
     }
     audioList = list;
     startMusic();
+    musicHaveLoad();
+    renderMusicCtl();
     const el = document.getElementById('creditList');
     if (el) el.innerHTML = creditsHtml();
   }).catch(() => { audioList = empty; });
@@ -8116,31 +8118,172 @@ function sfx(key) {
   } catch (e) { /* no sound on this device: the game plays on */ }
 }
 
+// ---- More music: the rules (SPEC-069) ----
+// Kind is data: every music file in credits.json names its kind (classical, playful) and whether the Android app carries it
+// (app), both from docs/ASSETS.md. A new kind is new rows there plus its On/Off, drawn from the same list: no new player code.
+// pieces: [{ file, kind, app }]; have: the files downloaded to this device; o.fetchOk: downloading is allowed and possible.
+function musicKinds(pieces) { return [...new Set(pieces.map(p => p.kind))]; }
+// The kinds that play: every kind not turned Off by a grown-up, and never none (the first kind stays on)
+function musicKindsOn(pieces, off) { const all = musicKinds(pieces), on = all.filter(k => !off.includes(k)); return on.length ? on : all.slice(0, 1); }
+function musicReady(p, have) { return !!p.app || have.has(p.file); }
+// The first piece after the first tap is always one the app carries: the first kind that is on ("Morning Mood" if Classical is on, else "Carefree")
+function musicFirst(pieces, on) { for (const k of on) { const p = pieces.find(q => q.kind === k && q.app); if (p) return p; } return null; }
+// The next piece: only kinds that are on, never the piece just played; any of them while downloading is allowed, else only
+// pieces already on the device. If only one piece is there, it plays again.
+function musicNext(pieces, o) {
+  const mine = pieces.filter(p => o.on.includes(p.kind)), ready = mine.filter(p => musicReady(p, o.have));
+  const fresh = (o.fetchOk ? mine : ready).filter(p => p.file !== o.last), from = fresh.length ? fresh : ready;
+  return from.length ? from[Math.min(from.length - 1, Math.floor(o.rnd * from.length))] : null;
+}
+// ---- end of more music rules ----
+
+// ---- More music on the device (SPEC-069) ----
+// The app carries one piece of each kind; the rest come from our own site while music plays (one piece ahead, never more)
+// and stay in the browser's own storage (Cache Storage; in the Android app the app's web storage), so they play again
+// offline and are never downloaded twice. The grown-up's choices are kept on this device only (kidsgame.music), like the
+// sliders. Delete my data removes the stored pieces. Records: parent_music and music_downloaded (counts and game words).
+const MUSIC_SITE = 'https://dreneric.com/audio/';   // the game's one site address (SPEC-055): the app downloads only from here
+const MUSIC_CACHE = 'drenerics-music-1';
+const MUSIC_FADE = 2000;                            // a piece of a kind just turned Off fades out over 2 seconds
+const MUSIC_TEXT = {
+  title: 'Music',
+  line: 'Choose which kinds of music play, and whether new music may be downloaded (each piece is about 1 MB). To start, both kinds and downloading are on.',
+  classical: 'Classical', playful: 'Playful', download: 'Download more music', on: 'On', off: 'Off',
+  lastOn: 'At least one kind of music stays on. To turn music off, use the Music slider in Settings.',
+  kept: 'Kept on this device.', loading: 'Loading...' };
+let musicOff = [], musicDl = true;
+try { const m = JSON.parse(localStorage.getItem('kidsgame.music')); if (m && Array.isArray(m.off)) musicOff = m.off.filter(k => typeof k === 'string'); if (m && m.dl === false) musicDl = false; } catch (e) {}
+const musicHave = new Set();                        // pieces downloaded to this device
+let musicEnd = null, musicCur = null, musicPlan = null, musicFirstDone = false, musicGetting = null, musicGetFails = 0, musicAbort = null, musicUrl = null, musicFadeT = 0;
+const musicInApp = () => { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); };
+const musicCanFetch = () => musicDl && navigator.onLine !== false && musicGetFails < 3 && typeof caches !== 'undefined';
+async function musicHaveLoad() {
+  try { const c = await caches.open(MUSIC_CACHE); for (const r of await c.keys()) if (r.url.startsWith(MUSIC_SITE)) musicHave.add(r.url.slice(MUSIC_SITE.length)); } catch (e) {}
+}
+// Downloads one piece into the device's storage. The website takes it from its own address, the app from MUSIC_SITE.
+async function musicFetch(p) {
+  if (!p || p.app || musicGetting || musicHave.has(p.file) || !musicCanFetch()) return;
+  musicGetting = p.file;
+  let ok = false;
+  try {
+    musicAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const r = await fetch((musicInApp() ? MUSIC_SITE : AUDIO_BASE) + p.file, musicAbort ? { signal: musicAbort.signal } : {});
+    if (r.ok && musicDl) { const c = await caches.open(MUSIC_CACHE); await c.put(MUSIC_SITE + p.file, r); musicHave.add(p.file); ok = true; }
+  } catch (e) {}
+  musicGetting = null; musicAbort = null;
+  if (!musicDl && !ok) return;                      // the grown-up turned downloading off: not a failure
+  if (!ok) musicGetFails++;
+  logEvent('music_downloaded', ok ? 'ok ' + musicHave.size : 'failed');
+}
+async function musicBlobUrl(file) {
+  try { const c = await caches.open(MUSIC_CACHE), r = await c.match(MUSIC_SITE + file); return r ? URL.createObjectURL(await r.blob()) : null; } catch (e) { return null; }
+}
+function musicDropUrl() { if (musicUrl) { try { URL.revokeObjectURL(musicUrl); } catch (e) {} musicUrl = null; } }
+// While a piece plays, the next one is chosen and, if it is not on the device yet, downloaded
+function musicPlanNext() {
+  if (!audioList || !musicCur) return;
+  const pieces = audioList.music, on = musicKindsOn(pieces, musicOff);
+  musicPlan = musicNext(pieces, { on, have: musicHave, last: musicCur.file, fetchOk: musicCanFetch(), rnd: Math.random() });
+  if (musicPlan && !musicReady(musicPlan, musicHave)) musicFetch(musicPlan);
+}
+// ---- end of more music on the device ----
+
 // Music: one piece at a time, shuffled, never the same piece twice in a row, with a short pause in between.
 // A piece is only asked for when the Music slider is on.
 function startMusic() {
   clearTimeout(musicTimer);
   if (musicEl || !audioStarted || audioQuit || !audioList || !vol.music || document.hidden || !audioList.music.length || musicFails >= 3) return;
-  const all = audioList.music, choices = all.length > 1 ? all.filter(f => f !== musicLast) : all;
-  const file = choices[Math.floor(Math.random() * choices.length)];
-  musicLast = file;
+  const pieces = audioList.music, on = musicKindsOn(pieces, musicOff);
+  let p = musicFirstDone ? null : musicFirst(pieces, on);
+  if (!p && musicPlan && on.includes(musicPlan.kind) && musicPlan.file !== musicLast && musicReady(musicPlan, musicHave)) p = musicPlan;
+  if (!p) p = musicNext(pieces, { on, have: musicHave, last: musicLast, fetchOk: false, rnd: Math.random() });   // no waiting: only pieces already here
+  if (!p) return;
+  musicFirstDone = true; musicPlan = null; musicLast = p.file; musicCur = p;
   try {
-    const a = new Audio(AUDIO_BASE + file);
+    const a = new Audio();
     a.volume = VOL[vol.music] * MUSIC_QUIETER;
-    const next = failed => { if (musicEl !== a) return; musicEl = null; musicFails = failed ? musicFails + 1 : 0; musicTimer = setTimeout(startMusic, MUSIC_GAP); };
+    const next = failed => { if (musicEl !== a) return; musicEl = null; musicCur = null; musicDropUrl(); musicFails = failed ? musicFails + 1 : 0; musicTimer = setTimeout(startMusic, MUSIC_GAP); };
     a.addEventListener('ended', () => next(false));
     a.addEventListener('error', () => next(true));
-    musicEl = a;
-    const p = a.play();
-    if (p && p.catch) p.catch(() => {});
+    musicEl = a; musicEnd = () => next(false);
+    const musicGo = src => { if (musicEl !== a) return; a.src = src; if (document.hidden) return; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); };
+    if (p.app) musicGo(AUDIO_BASE + p.file);
+    else musicBlobUrl(p.file).then(u => { if (musicEl !== a) { if (u) URL.revokeObjectURL(u); return; } if (!u) { musicHave.delete(p.file); return next(false); } musicUrl = u; musicGo(u); });
+    musicPlanNext();
   } catch (e) { /* no sound on this device */ }
 }
 function stopMusic() {
   clearTimeout(musicTimer);
+  clearInterval(musicFadeT);
   if (!musicEl) return;
   const a = musicEl;
-  musicEl = null;
+  musicEl = null; musicCur = null;
   try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) {}
+  musicDropUrl();
+}
+// A grown-up turned Off the kind playing now: it fades out over 2 seconds, then the usual pause and a piece of a kind that is on
+function musicFadeOut() {
+  const a = musicEl; if (!a) return;
+  clearInterval(musicFadeT);
+  const v0 = a.volume, t0 = performance.now();
+  musicFadeT = setInterval(() => {
+    if (musicEl !== a) { clearInterval(musicFadeT); return; }
+    const k = (performance.now() - t0) / MUSIC_FADE;
+    if (k < 1) { a.volume = Math.max(0, v0 * (1 - k)); return; }
+    stopMusic();
+    musicTimer = setTimeout(startMusic, MUSIC_GAP);
+  }, 50);
+}
+function musicSave() { try { localStorage.setItem('kidsgame.music', JSON.stringify({ off: musicOff, dl: musicDl })); } catch (e) {} }
+function musicLogChoice() {
+  const kinds = audioList ? musicKinds(audioList.music) : [], on = audioList ? musicKindsOn(audioList.music, musicOff) : [];
+  logEvent('parent_music', `kinds ${on.length} of ${kinds.length} ` + kinds.map(k => k + (on.includes(k) ? ' on' : ' off')).join(' ') + ' download ' + (musicDl ? 'on' : 'off'));
+}
+// A grown-up's Classical or Playful On/Off. The last kind that is on cannot be turned off (answers false).
+function musicSetKind(kind, on) {
+  if (!audioList) return false;
+  const kinds = musicKinds(audioList.music);
+  if (!kinds.includes(kind)) return false;
+  if (on) musicOff = musicOff.filter(k => k !== kind);
+  else {
+    if (!musicKindsOn(audioList.music, musicOff).some(k => k !== kind)) return false;
+    if (!musicOff.includes(kind)) musicOff.push(kind);
+  }
+  musicSave(); musicLogChoice();
+  if (!on && musicCur && musicCur.kind === kind) musicFadeOut();
+  else if (musicCur) musicPlanNext();
+  return true;
+}
+// Download more music On/Off. Off: no music file is downloaded (a download under way stops); pieces on the device still play.
+function musicSetDl(on) {
+  musicDl = !!on;
+  musicSave(); musicLogChoice();
+  if (!musicDl && musicAbort) { try { musicAbort.abort(); } catch (e) {} }
+  if (musicCur) musicPlanNext();
+}
+// The Music part of For grown-ups, What the game shows (SPEC-069 part B): one On/Off per kind, from the list, and Download more music
+const MUSIC_BTN = 'border:1px solid #556;border-radius:10px;color:#fff;cursor:pointer;font-family:inherit;';
+function renderMusicCtl(note) {
+  const el = document.getElementById('musicCtl'); if (!el) return;
+  const T = MUSIC_TEXT, head = `<div style="font-size:15px;font-weight:700;margin-bottom:4px">${esc(T.title)}</div>`;
+  if (!audioList) { el.innerHTML = head + `<div style="font-size:13px">${esc(T.loading)}</div>`; return; }
+  const on = musicKindsOn(audioList.music, musicOff);
+  const pill = (attr, label, c) => `<button ${attr} aria-pressed="${c}" style="${MUSIC_BTN}flex:1;padding:10px;background:${c ? '#3b6fd8' : 'transparent'};font-weight:${c ? 700 : 400}">${c ? '&#10003; ' : ''}${esc(label)}</button>`;
+  const row = (name, key, c) => `<div style="font-size:14px;font-weight:700;margin:8px 0 4px">${esc(name)}</div><div style="display:flex;gap:6px">${pill(`data-music="${key}" data-on="1"`, T.on, c)}${pill(`data-music="${key}" data-on="0"`, T.off, !c)}</div>`;
+  el.innerHTML = head + `<div style="font-size:12px;opacity:.75;margin-bottom:4px">${esc(T.line)}</div>` +
+    musicKinds(audioList.music).map(k => row(T[k] || k.charAt(0).toUpperCase() + k.slice(1), 'kind:' + k, on.includes(k))).join('') +
+    row(T.download, 'dl', musicDl) +
+    (note ? `<div id="musicNote" role="status" style="font-size:13px;font-weight:700;margin-top:8px">${esc(note)}</div>` : '') +
+    `<div style="font-size:12px;opacity:.75;margin-top:6px">${esc(T.kept)}</div>`;
+}
+function musicCtlClick(e) {
+  const b = e.target.closest('[data-music]'); if (!b) return;
+  const key = b.dataset.music, on = b.dataset.on === '1';
+  let note = '';
+  if (key === 'dl') musicSetDl(on);
+  else if (!musicSetKind(key.slice(5), on)) note = MUSIC_TEXT.lastOn;
+  sfx('tap');
+  renderMusicCtl(note);
 }
 // The tab is hidden or the app is in the background: everything goes quiet. Music carries on afterwards if its slider is on.
 function audioPause() {
@@ -8851,6 +8994,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.272', title: 'More music', items: [
+    'More music! Eight classical pieces and six playful tunes now take turns while you play. Grown-ups can choose which kinds play.',
+    'New pieces download while you play and stay on your device, so they play again without a connection. Their names are in the credits in Settings.',
+  ] },
   { v: '0.6.271', title: 'Teacher Mirelo', items: [
     'Teacher Mirelo: if your family has talks with Mirelo, he talks you through words and maths puzzles made from your own adventures. Tap to answer, ask why, or make it harder!',
   ] },
@@ -10190,6 +10337,7 @@ function dmdWipeDevice() {
   const off = !togetherOn();
   try { localStorage.clear(); if (off) localStorage.setItem(TOGETHER_KEY, 'off'); } catch (e) {}
   try { sessionStorage.clear(); } catch (e) {}
+  try { if (typeof caches !== 'undefined') caches.delete(MUSIC_CACHE).catch(() => {}); } catch (e) {}   // SPEC-069: downloaded music
 }
 async function dmdAskCode() {
   if (dmd.busy) return;
@@ -21762,7 +21910,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.271';
+const VERSION = '0.6.272';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23071,6 +23219,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     '<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">What the game shows</div>' +
     '<div id="dragonCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="calmCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="musicCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pShows" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="dunCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '</div>' +
@@ -23224,7 +23373,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap', 'mirelo_live']); renderDunCtl(); },
+    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderDunCtl(); },
     learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     membership: () => { renderMember(''); renderSupport(''); },   // SPEC-127
     account: () => { renderMemberLink(); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
@@ -23864,6 +24013,8 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   }
   document.getElementById('teachCtl').addEventListener('click', e => { const b = e.target.closest('[data-teach]'); if (b) { setTeachOn(b.dataset.teach === '1'); renderTeach(); } });
   renderCalm();
+  renderMusicCtl();
+  document.getElementById('musicCtl').addEventListener('click', musicCtlClick);   // SPEC-069: the Music part
   document.getElementById('calmCtl').addEventListener('click', e => {
     const b = e.target.closest('[data-calm]');
     if (!b) return;
@@ -31774,6 +31925,9 @@ window.gameTest = {
   get vol() { return { ...vol }; }, setVol, sfx, get sfxLog() { return sfxLog; }, SOUND_KEYS, VOL, MUSIC_QUIETER,
   audioState: () => ({ started: audioStarted, listed: !!audioList, live: sfxLive.length,
     music: musicEl ? { src: musicEl.src, volume: musicEl.volume, paused: !!musicEl.paused } : null }),
+  // More music (SPEC-069): the piece playing, the next one planned, what is on the device and the grown-up's choices
+  moreMusic: { state: () => ({ cur: musicCur && musicCur.file, kind: musicCur && musicCur.kind, plan: musicPlan && musicPlan.file, have: [...musicHave], off: musicOff.slice(), dl: musicDl, getting: musicGetting, last: musicLast }),
+    setKind: musicSetKind, setDl: musicSetDl, events: () => evSeen.filter(e => /^(parent_music|music_downloaded)/.test(e)), next: () => { if (musicEl && musicEnd) musicEnd(); } },
   castFireball, fireAt, enemyAt, viewDir, aimAt: (x, y) => aim({ clientX: x, clientY: y }), setYaw: y => { camYaw = y; }, get sparks() { return sparks; }, get fireballs() { return fireballs; }, get enemies() { return enemies; },
   // Life bars (0.6.64): one entry per monster, in the same order as `enemies` (null if a monster has no bar)
   lifeBars: () => enemies.map(en => { const b = lifeBars.get(en); return b ? { kind: en.kind, hp: b.hp, part: b.part, color: b.color, above: b.sprite.position.y - en.y, dx: b.sprite.position.x - en.x, dz: b.sprite.position.z - en.z, inScene: b.sprite.parent === playRoot(), shown: b.sprite.visible, w: b.sprite.scale.x } : null; }),
@@ -32049,6 +32203,7 @@ langTable('friends', FR_TEXT);
 langTable('gate', GATE_TEXT);
 langTable('help', HELP_TEXT);
 langTable('lang', LANG_TEXT);
+langTable('music', MUSIC_TEXT);
 langTable('pet', PET_TEXT);
 langTable('quizTeen', QUIZ_TEEN_TEXT);
 langTable('learnTeen', LEARN_BANDS_TEEN);

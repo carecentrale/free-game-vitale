@@ -29,6 +29,17 @@
       "destination": "/admin.html"
     }
   ],
+  "headers": [
+    {
+      "source": "/audio/music/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    }
+  ],
   "git": {
     "deploymentEnabled": {
       "**": false,

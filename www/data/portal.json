@@ -586,6 +586,16 @@
       "landing": "Calm motion"
     },
     {
+      "id": "music",
+      "part": "limits",
+      "group": "shows",
+      "name": "Music",
+      "line": "Choose Classical, Playful or both, and whether new music may be downloaded (each piece is about 1 MB). To start, both are on. Kept on this device.",
+      "where": [
+        "game"
+      ]
+    },
+    {
       "id": "neutral_avatars",
       "part": "limits",
       "group": "shows",

@@ -1,0 +1,11 @@
+Licence record for www/audio/music/the-moldau.mp3
+Checked: 1 Dec 2026 by the product manager, on the file's own Commons page and through the Commons API
+
+File: "Smetana, Má vlast - Vltava - The Moldau.ogg" on Wikimedia Commons
+Page: https://commons.wikimedia.org/wiki/File:Smetana,_M%C3%A1_vlast_-_Vltava_-_The_Moldau.ogg
+Original: 20,531,794 bytes. SHA-1 of the downloaded original matches the SHA-1 Commons lists for this file.
+Piece: "The Moldau" (Vltava) from Má vlast. Composer: Bedřich Smetana. Performer: Musopen Symphony Orchestra.
+Licence templates on the page (verbatim): {{Musopen|http://www.musopen.org/music/piece/1603}} {{Cc-zero}}
+Meaning: CC0 1.0 (released by Musopen). The composition is also in the public domain (composer died more than 100 years ago).
+
+What we did to it: cut to the 2 min 50 s from 0:55, faded in over 2 s and out over 5 s, loudness matched to morning-mood.mp3 (about -18.5 LUFS), saved as MP3 64 kbps 44.1 kHz stereo, file details removed.

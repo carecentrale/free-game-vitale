@@ -49,7 +49,9 @@ test('audio files stay inside the size limits', () => {
   const music = rows.filter(r => r.use === 'music').map(r => r.file), effects = rows.filter(r => r.use !== 'music').map(r => r.file);
   for (const f of music) assert.ok(size(f) <= 1.5 * 1024 * 1024, `${f} is over 1.5 MB`);
   for (const f of effects) assert.ok(size(f) <= 40 * 1024, `${f} is over 40 KB`);
-  assert.ok(music.reduce((n, f) => n + size(f), 0) <= 6 * 1024 * 1024, 'the music is over 6 MB in total');
+  assert.ok(music.reduce((n, f) => n + size(f), 0) <= 24 * 1024 * 1024, 'the music on the site is over 24 MB in total');   // SPEC-069 (was 6 MB)
+  const carried = rows.filter(r => r.use === 'music' && /^yes/i.test(r.app)).map(r => r.file);
+  assert.ok(carried.reduce((n, f) => n + size(f), 0) <= 3 * 1024 * 1024, 'the music carried in the Android app is over 3 MB in total');   // SPEC-069
   assert.ok(effects.reduce((n, f) => n + size(f), 0) <= 600 * 1024, 'the effects are over 600 KB in total');
 });
 
@@ -62,7 +64,11 @@ test('each sound has a place in the game that asks for it, and the game asks onl
 test('all audio comes from our own site, and none of it is in the first load', () => {
   assert.match(game, /const AUDIO_BASE = new URL\('\.\.\/audio\/', location\.href\)\.href;/);
   const made = [...game.matchAll(/new Audio\(([^)]*)\)/g)].map(m => m[1]);
-  assert.ok(made.length >= 2 && made.every(a => a.startsWith('AUDIO_BASE + ')), 'an audio player is made with an address that is not under www/audio/: ' + made.join(' | '));
+  assert.ok(made.length >= 2 && made.every(a => a === '' || a.startsWith('AUDIO_BASE + ')), 'an audio player is made with an address that is not under www/audio/: ' + made.join(' | '));
+  // SPEC-069: a music player made empty gets its address from our site or from a piece downloaded from it (MUSIC_SITE)
+  const srcs = [...game.matchAll(/\bmusicGo\(([^)]*)\)/g)].map(m => m[1]);
+  assert.deepEqual(srcs.sort(), ['AUDIO_BASE + p.file', 'u'], 'music plays only from our site or from the device\'s copy');
+  assert.match(game, /const MUSIC_SITE = 'https:\/\/dreneric\.com\/audio\/';/);
   assert.ok(!/<audio|rel="preload"[^>]*audio/i.test(game), 'the page loads audio at the start');
   assert.match(game, /if \(!audioStarted \|\| audioQuit \|\| document\.hidden \|\| !vol\.sfx \|\| !audioList\) return;/, 'effects must wait for the first input');
   assert.match(game, /localStorage\.setItem\('kidsgame\.audio'/, 'the volume levels are kept on the device');
@@ -70,7 +76,8 @@ test('all audio comes from our own site, and none of it is in the first load', (
 
 test('the terms page has the music and sounds wording and its new date', () => {
   assert.ok(terms.includes('Some models, artwork, music and sounds were made by others and are used under their own licences.'));
-  assert.ok(terms.includes('Music and sounds. The music in the Game is classical music whose compositions are in the public domain.'));
+  assert.ok(terms.includes('Music and sounds. Some of the music in the Game is classical music whose compositions are in the public domain.'));
+  assert.ok(terms.includes('Some music is by Kevin MacLeod (incompetech.com) and is used under the Creative Commons Attribution 4.0 licence.'));   // SPEC-069
   assert.ok(terms.includes('The sound effects are by Kenney (kenney.nl) and are released under Creative Commons CC0.'));
-  assert.ok(terms.includes('Last updated: 10 December 2026'));   // 0.6.269: the Drenerics Official Store (SPEC-029); 0.6.230: who the Game is for (SPEC-125); 0.6.206: card payments on the website (SPEC-100 E); 0.6.159: subscriptions (SPEC-082); 0.6.72: the Twemoji credit was added; 0.6.90: terms for parents (SPEC-039)
+  assert.ok(terms.includes('Last updated: 10 December 2026'));   // 0.6.272: Kevin MacLeod's music (SPEC-069); 0.6.269: the Drenerics Official Store (SPEC-029); 0.6.230: who the Game is for (SPEC-125); 0.6.206: card payments on the website (SPEC-100 E); 0.6.159: subscriptions (SPEC-082); 0.6.72: the Twemoji credit was added; 0.6.90: terms for parents (SPEC-039)
 });

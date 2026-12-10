@@ -1,0 +1,11 @@
+Licence record for www/audio/music/chopin-aeolian-harp.mp3
+Checked: 1 Dec 2026 by the product manager, on the file's own Commons page and through the Commons API
+
+File: "Frederic Chopin - etude no. 1 in a flat major, op. 25.ogg" on Wikimedia Commons
+Page: https://commons.wikimedia.org/wiki/File:Frederic_Chopin_-_etude_no._1_in_a_flat_major,_op._25.ogg
+Original: 3,271,181 bytes. SHA-1 of the downloaded original matches the SHA-1 Commons lists for this file.
+Piece: Étude in A flat major, Op. 25 No. 1 ("Aeolian Harp"). Composer: Frédéric Chopin. Performer: Musopen recording (performers not named on the page).
+Licence templates on the page (verbatim): {{PD-old-100}} {{PD-author|[http://musopen.com Musopen]}}
+Meaning: Public domain (released by Musopen). The composition is also in the public domain (composer died more than 100 years ago).
+
+What we did to it: cut to the first 2 min 58 s, faded in over 2 s and out over 5 s, loudness matched to morning-mood.mp3 (about -18.5 LUFS), saved as MP3 64 kbps 44.1 kHz stereo, file details removed.

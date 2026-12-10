@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const COLUMNS = ['file', 'use', 'piece', 'composer', 'performer', 'source', 'licence', 'licenceLink', 'shortened', 'checked', 'licenceCopy'];
+export const COLUMNS = ['file', 'use', 'piece', 'composer', 'performer', 'source', 'licence', 'licenceLink', 'shortened', 'checked', 'licenceCopy', 'kind', 'app'];   // kind and app: SPEC-069
 export const START = '<!-- audio-credits:start';
 export const END = '<!-- audio-credits:end -->';
 
@@ -45,9 +45,14 @@ export function creditHtml(r) {
   return `<li>${esc(r.piece)}${has(r.composer) ? ', by ' + esc(r.composer) : ''}. ${esc(who(r))}. Source: <a href="${esc(r.source)}">${esc(r.source)}</a>. ` +
     `Licence: <a href="${esc(r.licenceLink)}">${esc(r.licence)}</a>.${shortened(r) ? ' Shortened for the Game.' : ''}</li>`;
 }
+// SPEC-069: a music file also names its kind (classical, playful) and whether the Android app carries it (app)
 export function creditsJson(rows) {
-  return JSON.stringify({ files: rows.map(r => ({ file: r.file, use: r.use, credit: creditText(r) })) }, null, 2) + '\n';
+  return JSON.stringify({ files: rows.map(r => r.use === 'music'
+    ? { file: r.file, use: r.use, kind: r.kind, app: /^yes/i.test(r.app), credit: creditText(r) }
+    : { file: r.file, use: r.use, credit: creditText(r) }) }, null, 2) + '\n';
 }
+// The music files the Android app does not carry (they download from the site while music plays)
+export function siteOnlyMusic(rows) { return rows.filter(r => r.use === 'music' && !/^yes/i.test(r.app)).map(r => r.file); }
 export function termsBlock(rows) {
   const body = rows.length
     ? '  <p>Credits:</p>\n  <ul>\n' + rows.map(r => '    ' + creditHtml(r)).join('\n') + '\n  </ul>'

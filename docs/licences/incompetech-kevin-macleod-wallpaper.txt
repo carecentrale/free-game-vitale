@@ -1,0 +1,14 @@
+Licence record for www/audio/music/wallpaper.mp3
+Checked: 1 Dec 2026 by the product manager, on the track's own page
+
+Track: "Wallpaper" by Kevin MacLeod
+Page: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100843
+Downloaded from: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Wallpaper.mp3 (8,804,339 bytes)
+What the page says (verbatim attribution code):
+  "Wallpaper" Kevin MacLeod (incompetech.com)
+  Licensed under Creative Commons: By Attribution 4.0 License
+  http://creativecommons.org/licenses/by/4.0/
+Licence: CC BY 4.0. Full text: CC-BY-4.0-legalcode.txt in this folder.
+Credit the game must show (Settings credits and terms page): the three lines above, plus "shortened" if cut.
+
+What we did to it (changes, as CC BY 4.0 asks us to say): first 2 min 55 s, faded in over 2 s and out over 5 s, loudness matched to morning-mood.mp3, saved as MP3 64 kbps 44.1 kHz stereo, file details removed.

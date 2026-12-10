@@ -1,0 +1,11 @@
+Licence record for www/audio/music/mountain-king.mp3
+Checked: 1 Dec 2026 by the product manager, on the file's own Commons page and through the Commons API
+
+File: "Musopen - In the Hall Of The Mountain King.ogg" on Wikimedia Commons
+Page: https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg
+Original: 2,155,317 bytes. SHA-1 of the downloaded original matches the SHA-1 Commons lists for this file.
+Piece: "In the Hall of the Mountain King" from Peer Gynt Suite No. 1, Op. 46. Composer: Edvard Grieg. Performer: Musopen Symphony Orchestra.
+Licence templates on the page (verbatim): {{Musopen|https://musopen.org/music/777-peer-gynt-suite-no-1-op-46/#recordings}} {{PD-author|[http://www.musopen.org/music/piece/1568 Musopen]}}
+Meaning: Public domain (released by Musopen). The composition is also in the public domain (composer died more than 100 years ago).
+
+What we did to it: cut to the first 2 min 0 s, faded in over 2 s and out over 5 s, loudness matched to morning-mood.mp3 (about -18.5 LUFS), saved as MP3 64 kbps 44.1 kHz stereo, file details removed.

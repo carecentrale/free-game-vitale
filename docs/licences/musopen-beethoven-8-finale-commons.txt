@@ -1,0 +1,11 @@
+Licence record for www/audio/music/beethoven-8-finale.mp3
+Checked: 1 Dec 2026 by the product manager, on the file's own Commons page and through the Commons API
+
+File: "Ludwig van Beethoven - symphony no. 8 in f major, op. 93 - iv. allegro vivace.ogg" on Wikimedia Commons
+Page: https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._8_in_f_major,_op._93_-_iv._allegro_vivace.ogg
+Original: 9,243,270 bytes. SHA-1 of the downloaded original matches the SHA-1 Commons lists for this file.
+Piece: Symphony No. 8, Op. 93, 4th movement (Allegro vivace). Composer: Ludwig van Beethoven. Performer: Musopen recording (performers not named on the page).
+Licence templates on the page (verbatim): {{musopen|1=http://www.musopen.com}} {{PD-old-100}} {{PD-author|[http://musopen.com Musopen]}}
+Meaning: Public domain (released by Musopen). The composition is also in the public domain (composer died more than 100 years ago).
+
+What we did to it: cut to the first 2 min 50 s, faded in over 2 s and out over 5 s, loudness matched to morning-mood.mp3 (about -18.5 LUFS), saved as MP3 64 kbps 44.1 kHz stereo, file details removed.

@@ -83,7 +83,107 @@
     {
       "file": "music/morning-mood.mp3",
       "use": "music",
+      "kind": "classical",
+      "app": true,
       "credit": "\"Morning Mood\" from Peer Gynt Suite No. 1, Op. 46, by Edvard Grieg. Performed by Musopen Symphony Orchestra (Czech National Symphony Orchestra), Musopen Kickstarter project. Source: https://commons.wikimedia.org/wiki/File:Musopen_-_Morning.ogg. Licence: Public domain (released by Musopen), https://commons.wikimedia.org/wiki/File:Musopen_-_Morning.ogg. Shortened for the Game."
+    },
+    {
+      "file": "music/mountain-king.mp3",
+      "use": "music",
+      "kind": "classical",
+      "app": false,
+      "credit": "\"In the Hall of the Mountain King\" from Peer Gynt Suite No. 1, Op. 46, by Edvard Grieg. Performed by Musopen Symphony Orchestra. Source: https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg. Licence: Public domain (released by Musopen), https://commons.wikimedia.org/wiki/File:Musopen_-_In_the_Hall_Of_The_Mountain_King.ogg. Shortened for the Game."
+    },
+    {
+      "file": "music/anitras-dance.mp3",
+      "use": "music",
+      "kind": "classical",
+      "app": false,
+      "credit": "\"Anitra's Dance\" from Peer Gynt Suite No. 1, Op. 46, by Edvard Grieg. Performed by Musopen Symphony Orchestra. Source: https://commons.wikimedia.org/wiki/File:Grieg_-_Peer_Gynt_Suite_No._1,_Op._46_-_III._Anitra%27s_Dance_(Musopen_Symphony).flac. Licence: Public domain (released by Musopen), https://commons.wikimedia.org/wiki/File:Grieg_-_Peer_Gynt_Suite_No._1,_Op._46_-_III._Anitra%27s_Dance_(Musopen_Symphony).flac. Shortened for the Game."
+    },
+    {
+      "file": "music/pastoral-country-folk.mp3",
+      "use": "music",
+      "kind": "classical",
+      "app": false,
+      "credit": "Symphony No. 6 \"Pastoral\", Op. 68, 3rd movement (Allegro), by Ludwig van Beethoven. Performed by Musopen recording (performers not named on the page). Source: https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._6_in_f_major_%27pastoral%27,_op._68_-_iii._allegro.ogg. Licence: Public domain (released by Musopen), https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._6_in_f_major_%27pastoral%27,_op._68_-_iii._allegro.ogg. Shortened for the Game."
+    },
+    {
+      "file": "music/beethoven-8-finale.mp3",
+      "use": "music",
+      "kind": "classical",
+      "app": false,
+      "credit": "Symphony No. 8, Op. 93, 4th movement (Allegro vivace), by Ludwig van Beethoven. Performed by Musopen recording (performers not named on the page). Source: https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._8_in_f_major,_op._93_-_iv._allegro_vivace.ogg. Licence: Public domain (released by Musopen), https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._8_in_f_major,_op._93_-_iv._allegro_vivace.ogg. Shortened for the Game."
+    },
+    {
+      "file": "music/the-moldau.mp3",
+      "use": "music",
+      "kind": "classical",
+      "app": false,
+      "credit": "\"The Moldau\" (Vltava) from Má vlast, by Bedřich Smetana. Performed by Musopen Symphony Orchestra. Source: https://commons.wikimedia.org/wiki/File:Smetana,_M%C3%A1_vlast_-_Vltava_-_The_Moldau.ogg. Licence: CC0 1.0 (released by Musopen), https://commons.wikimedia.org/wiki/File:Smetana,_M%C3%A1_vlast_-_Vltava_-_The_Moldau.ogg. Shortened for the Game."
+    },
+    {
+      "file": "music/new-world-largo.mp3",
+      "use": "music",
+      "kind": "classical",
+      "app": false,
+      "credit": "Symphony No. 9 \"From the New World\", Op. 95, 2nd movement (Largo), by Antonín Dvořák. Performed by Musopen recording (performers not named on the page). Source: https://commons.wikimedia.org/wiki/File:Antonin_Dvorak_-_symphony_no._9_in_e_minor_%27from_the_new_world%27,_op._95_-_ii._largo.ogg. Licence: Public domain (released by Musopen), https://commons.wikimedia.org/wiki/File:Antonin_Dvorak_-_symphony_no._9_in_e_minor_%27from_the_new_world%27,_op._95_-_ii._largo.ogg. Shortened for the Game."
+    },
+    {
+      "file": "music/gymnopedie-1.mp3",
+      "use": "music",
+      "kind": "classical",
+      "app": false,
+      "credit": "Gymnopédie No. 1, by Erik Satie. Performed by Robin Alciatore (piano). Source: https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg. Licence: Public domain (released by the performer, Robin Alciatore), https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg. Shortened for the Game."
+    },
+    {
+      "file": "music/chopin-aeolian-harp.mp3",
+      "use": "music",
+      "kind": "classical",
+      "app": false,
+      "credit": "Étude in A flat major, Op. 25 No. 1 (\"Aeolian Harp\"), by Frédéric Chopin. Performed by Musopen recording (performers not named on the page). Source: https://commons.wikimedia.org/wiki/File:Frederic_Chopin_-_etude_no._1_in_a_flat_major,_op._25.ogg. Licence: Public domain (released by Musopen), https://commons.wikimedia.org/wiki/File:Frederic_Chopin_-_etude_no._1_in_a_flat_major,_op._25.ogg. Shortened for the Game."
+    },
+    {
+      "file": "music/carefree.mp3",
+      "use": "music",
+      "kind": "playful",
+      "app": true,
+      "credit": "\"Carefree\", by Kevin MacLeod. Performed by Kevin MacLeod (incompetech.com). Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037. Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Shortened for the Game."
+    },
+    {
+      "file": "music/wallpaper.mp3",
+      "use": "music",
+      "kind": "playful",
+      "app": false,
+      "credit": "\"Wallpaper\", by Kevin MacLeod. Performed by Kevin MacLeod (incompetech.com). Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100843. Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Shortened for the Game."
+    },
+    {
+      "file": "music/sneaky-snitch.mp3",
+      "use": "music",
+      "kind": "playful",
+      "app": false,
+      "credit": "\"Sneaky Snitch\", by Kevin MacLeod. Performed by Kevin MacLeod (incompetech.com). Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100772. Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Shortened for the Game."
+    },
+    {
+      "file": "music/monkeys-spinning-monkeys.mp3",
+      "use": "music",
+      "kind": "playful",
+      "app": false,
+      "credit": "\"Monkeys Spinning Monkeys\", by Kevin MacLeod. Performed by Kevin MacLeod (incompetech.com). Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400011. Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Shortened for the Game."
+    },
+    {
+      "file": "music/merry-go.mp3",
+      "use": "music",
+      "kind": "playful",
+      "app": false,
+      "credit": "\"Merry Go\", by Kevin MacLeod. Performed by Kevin MacLeod (incompetech.com). Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100731. Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Shortened for the Game."
+    },
+    {
+      "file": "music/local-forecast.mp3",
+      "use": "music",
+      "kind": "playful",
+      "app": false,
+      "credit": "\"Local Forecast\", by Kevin MacLeod. Performed by Kevin MacLeod (incompetech.com). Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300010. Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Shortened for the Game."
     }
   ]
 }

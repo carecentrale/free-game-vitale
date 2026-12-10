@@ -1,0 +1,11 @@
+Licence record for www/audio/music/new-world-largo.mp3
+Checked: 1 Dec 2026 by the product manager, on the file's own Commons page and through the Commons API
+
+File: "Antonin Dvorak - symphony no. 9 in e minor 'from the new world', op. 95 - ii. largo.ogg" on Wikimedia Commons
+Page: https://commons.wikimedia.org/wiki/File:Antonin_Dvorak_-_symphony_no._9_in_e_minor_%27from_the_new_world%27,_op._95_-_ii._largo.ogg
+Original: 14,538,509 bytes. SHA-1 of the downloaded original matches the SHA-1 Commons lists for this file.
+Piece: Symphony No. 9 "From the New World", Op. 95, 2nd movement (Largo). Composer: Antonín Dvořák. Performer: Musopen recording (performers not named on the page).
+Licence templates on the page (verbatim): {{Musopen|http://www.musopen.com}} {{PD-old-100}} {{PD-author|[http://www.musopen.com/faq.html Musopen]}}
+Meaning: Public domain (released by Musopen). The composition is also in the public domain (composer died more than 100 years ago).
+
+What we did to it: cut to the first 2 min 55 s, faded in over 2 s and out over 5 s, loudness matched to morning-mood.mp3 (about -18.5 LUFS), saved as MP3 64 kbps 44.1 kHz stereo, file details removed.

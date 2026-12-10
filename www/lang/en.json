@@ -1,5 +1,5 @@
 {
- "v": "0.6.271",
+ "v": "0.6.272",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -1218,6 +1218,16 @@
   "missionThing.parcel.name": "parcel",
   "missionThing.sky_iron.many": "pieces of sky iron",
   "missionThing.sky_iron.name": "piece of sky iron",
+  "music.classical": "Classical",
+  "music.download": "Download more music",
+  "music.kept": "Kept on this device.",
+  "music.lastOn": "At least one kind of music stays on. To turn music off, use the Music slider in Settings.",
+  "music.line": "Choose which kinds of music play, and whether new music may be downloaded (each piece is about 1 MB). To start, both kinds and downloading are on.",
+  "music.loading": "Loading...",
+  "music.off": "Off",
+  "music.on": "On",
+  "music.playful": "Playful",
+  "music.title": "Music",
   "p.101v7cb": "Each gear turns the other way from the one before. Tap the box of {0} gears.",
   "p.102s9pt": "Not right now. Try again later.",
   "p.108ret9": "Hidden huts give the rarest toys.",

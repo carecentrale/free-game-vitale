@@ -529,6 +529,19 @@
       ]
     },
     {
+      "id": "music",
+      "section": "grownups",
+      "title": "Can I choose the music?",
+      "path": "/help/music/",
+      "changed": "10 December 2026",
+      "text": [
+        "Yes. The music takes turns between two kinds: classical pieces (Grieg, Beethoven, Smetana, Dvořák, Satie and Chopin, in public domain recordings) and playful game music by Kevin MacLeod. Every piece is wordless.",
+        "In For grown-ups, Limits and safety, What the game shows, Music: Classical On or Off, Playful On or Off, and Download more music On or Off. To start, everything is on. One kind always stays on: to turn music off, use the Music slider in Settings.",
+        "The app carries one piece of each kind. The others download from our own website while music plays (about 1 MB each) and stay on the device, so they play again without a connection. With Download more music Off, nothing more is downloaded and the pieces already there keep playing.",
+        "These choices are kept on this device only. Delete my data also removes the downloaded music. What is recorded? Only how many kinds are on and whether downloading is on, and whether a download worked, like other gameplay records."
+      ]
+    },
+    {
       "id": "weather",
       "section": "grownups",
       "title": "Does the weather change anything?",

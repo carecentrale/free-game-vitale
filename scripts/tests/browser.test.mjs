@@ -1447,11 +1447,13 @@ const FAKE_AUDIO = { files: [
 const fakeAudio = () => {
   window.__audio = [];
   window.Audio = class {
-    constructor(src) { this.src = src; this.first = src; this.volume = 1; this.paused = true; this.plays = 0; this.l = {}; window.__audio.push(this); }
+    constructor(src) { this.s = src || ''; this.first = src || ''; this.volume = 1; this.paused = true; this.plays = 0; this.l = {}; window.__audio.push(this); }
+    get src() { return this.s; }
+    set src(v) { this.s = v; if (!this.first) this.first = v; }   // SPEC-069: music players are made empty, then given their address
     addEventListener(n, f) { (this.l[n] = this.l[n] || []).push(f); }
     play() { this.paused = false; this.plays++; return Promise.resolve(); }
     pause() { this.paused = true; }
-    removeAttribute() { this.src = ''; }
+    removeAttribute() { this.s = ''; }
     load() {}
     finish() { (this.l.ended || []).forEach(f => f()); }
   };
@@ -1460,11 +1462,13 @@ const fakeAudio = () => {
 const brokenAudio = () => {
   window.__audio = [];
   window.Audio = class {
-    constructor(src) { this.src = src; this.first = src; this.volume = 1; this.paused = true; this.l = {}; window.__audio.push(this); }
+    constructor(src) { this.s = src || ''; this.first = src || ''; this.volume = 1; this.paused = true; this.l = {}; window.__audio.push(this); }
+    get src() { return this.s; }
+    set src(v) { this.s = v; if (!this.first) this.first = v; }
     addEventListener(n, f) { (this.l[n] = this.l[n] || []).push(f); }
     play() { setTimeout(() => (this.l.error || []).forEach(f => f()), 0); return Promise.reject(new Error('cannot play')); }
     pause() { this.paused = true; }
-    removeAttribute() { this.src = ''; }
+    removeAttribute() { this.s = ''; }
     load() {}
   };
 };
@@ -1611,6 +1615,52 @@ test('a missing or broken audio file causes no error, and the game plays on', { 
     assert.ok(r.version, 'the game is still running');
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [readyGame()], init: brokenAudio, audioList: FAKE_AUDIO }));
+
+// ---- More music (0.6.272, SPEC-069) ----
+const KINDS_AUDIO = { files: [
+  { file: 'music/c1.mp3', use: 'music', kind: 'classical', app: true, credit: 'Classical one' },
+  { file: 'music/c2.mp3', use: 'music', kind: 'classical', app: false, credit: 'Classical two' },
+  { file: 'music/p1.mp3', use: 'music', kind: 'playful', app: true, credit: 'Playful one' },
+  { file: 'music/p2.mp3', use: 'music', kind: 'playful', app: false, credit: 'Playful two' },
+] };
+test('SPEC-069: the first piece is carried, the next downloads one ahead and stays, grown-ups choose kinds and downloading', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors, requests) => {
+    const fetched = () => requests.filter(u => /\/audio\/music\/(c2|p2)\.mp3$/.test(new URL(u).pathname));
+    await playing(page);
+    await page.evaluate(() => caches.delete('drenerics-music-1'));
+    await page.keyboard.press('KeyB');
+    await page.waitForFunction(() => window.gameTest.moreMusic.state().cur, null, { timeout: 30000 });
+    assert.equal(await page.evaluate(() => window.gameTest.moreMusic.state().cur), 'music/c1.mp3', 'the first piece is the carried classical one');
+    // while it plays, the next one is chosen and, if not carried, downloaded once into the device's storage
+    await page.waitForFunction(() => { const s = window.gameTest.moreMusic.state(); return s.plan && !s.getting && (s.plan === 'music/p1.mp3' || s.have.includes(s.plan)); }, null, { timeout: 30000 });
+    assert.ok(fetched().length <= 1, 'one piece ahead, never more: ' + fetched().join(' | '));
+    // the Music part in For grown-ups: one On/Off per kind from the list, and Download more music
+    const ctl = await page.evaluate(() => document.getElementById('musicCtl').textContent);
+    for (const w of ['Music', 'Classical', 'Playful', 'Download more music', 'Kept on this device.']) assert.ok(ctl.includes(w), w);
+    // Classical Off while a classical piece plays: it fades out, then only playful pieces; the last kind cannot be turned off
+    const r = await page.evaluate(() => { const m = window.gameTest.moreMusic; return { off: m.setKind('classical', false), last: m.setKind('playful', false), state: m.state() }; });
+    assert.deepEqual([r.off, r.last, r.state.off], [true, false, ['classical']]);
+    await page.evaluate(() => document.querySelector('#musicCtl [data-music="kind:playful"][data-on="0"]').click());
+    assert.equal(await page.evaluate(() => document.getElementById('musicNote').textContent), 'At least one kind of music stays on. To turn music off, use the Music slider in Settings.');
+    await page.waitForFunction(() => { const s = window.gameTest.moreMusic.state(); return s.kind === 'playful'; }, null, { timeout: 20000 });
+    // Download more music Off: no music file is downloaded any more; the pieces already here keep playing
+    await page.evaluate(() => window.gameTest.moreMusic.setDl(false));
+    const before = fetched().length;
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate(() => window.gameTest.moreMusic.next());
+      await page.waitForFunction(() => window.gameTest.moreMusic.state().cur, null, { timeout: 20000 });
+      const s = await page.evaluate(() => window.gameTest.moreMusic.state());
+      assert.equal(s.kind, 'playful');
+      assert.ok(s.cur === 'music/p1.mp3' || s.have.includes(s.cur), 'only pieces already on the device: ' + s.cur);
+    }
+    assert.equal(fetched().length, before, 'nothing downloaded with Download more music Off');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('kidsgame.music'))), { off: ['classical'], dl: false }, 'kept on this device');
+    const ev = await page.evaluate(() => window.gameTest.moreMusic.events());
+    assert.ok(ev.includes('parent_music kinds 1 of 2 classical off playful on download off'), ev.join(' | '));
+    assert.ok(ev.filter(e => e.startsWith('music_downloaded')).every(e => /^music_downloaded (ok \d+|failed)$/.test(e)), ev.join(' | '));
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [readyGame()], init: fakeAudio, audioList: KINDS_AUDIO,
+    routes: page => page.route(/\/audio\/music\/(c2|p2)\.mp3$/, route => route.fulfill({ status: 200, contentType: 'audio/mpeg', body: 'ID3 test piece' })) }));
 
 // ---- A tap outside a window closes it (0.6.71) ----
 test('a tap on the world outside the bag, Settings or the quit question closes it and does nothing else; a tap inside keeps it open', { skip, timeout: 240000 }, () =>
