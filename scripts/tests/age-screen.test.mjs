@@ -55,7 +55,7 @@ test('Under 13: Off until the grown-up turns it On; 13 or older: On unless the g
 });
 
 test('every way in asks first: Join from the list (Dreneric and Open), an Open world by code, making a world Open, Friends', () => {
-  assert.match(game, /async function wtJoinNum\(n\) \{\n  if \(WT\.busy\) return;\n  if \(!\(await ageCheck\('join_open'\)\)\)/);
+  assert.match(game, /async function wtJoinNum\(n\) \{\n  if \(WT\.busy\) return;\n(  if \(WT\.list && [^\n]*wtHereCard\(w\)\)\)\) \{ WT\.msg = ''; wtDraw\(\); return; \}[^\n]*\n)?  if \(!\(await ageCheck\('join_open'\)\)\)/);
   assert.match(game, /data\.choice === 'open' && !\(await ageCheck\('join_open'\)\)/);
   assert.match(game, /if \(choice === 'open' && !\(await ageCheck\('open_worlds'\)\)\)/);
   assert.match(game, /ageLets\('friends'\) !== 'yes'\) \{ FR\.data = null; frDot\(\); return null; \}/, 'no friends status is sent before Friends may be used');

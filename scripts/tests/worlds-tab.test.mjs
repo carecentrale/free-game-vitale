@@ -97,3 +97,13 @@ test('fewer calls on a world hop (Nick, 9 Dec 2026, "what about caching results?
   // a refused call keeps the last good list (0.6.231)
   assert.match(block, /WT\.listErr = !WT\.list;/);
 });
+
+test('Join (Nick, 10 Dec 2026: it joined the same world over and over): the world you are in shows You are here, one trip at a time', () => {
+  assert.match(block, /here: 'You are here'/);
+  assert.match(block, /const wtHereCard = w =>/);
+  assert.match(block, /!w\.mine && !here && !net/, 'no Join on the world you are in');
+  const join = block.slice(block.indexOf('async function wtJoinNum('), block.indexOf('async function wtJoinCode('));
+  assert.match(join, /\n  WT\.busy = true; WT\.msg = WT_TEXT\.joining;/, 'the busy mark is set (it was lost inside a comment in 0.6.223)');
+  assert.match(join, /wtHereCard\(w\)\)\)\) \{ WT\.msg = ''; wtDraw\(\); return; \}/);
+  assert.match(block, /async function wtVisit\(code, how\) \{\n  if \(code === worldId && !localWorld\) return true;/);
+});

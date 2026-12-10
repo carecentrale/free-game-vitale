@@ -7487,6 +7487,38 @@ test('Worlds tab keeps the last lists when the server refuses a call (too many c
     assert.deepEqual(r, { kept: true, noCantSee: true, busy: true });
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()], init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ device: 'o13' })) }));
+test('Worlds tab: the world you are in says You are here (no Join), and a second tap on Join makes no second trip', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(async () => {
+      const W = window.gameTest.worlds, out = {}, sent = [];
+      let open = null;
+      W.hooks.rpc = async fn => { sent.push(fn); if (fn === 'world_list') return { data: { off: false, open_ok: true, worlds: [
+        { n: 101, name: 'Dreneric shared world 1', hero: '', count: 1, limit: 32, dreneric: true },
+        { n: 102, name: 'Dreneric shared world 2', hero: '', count: 0, limit: 32, dreneric: true }] } };
+        if (fn === 'world_list_join') return new Promise(ok => { open = ok; });
+        return { data: { ok: true } }; };
+      await W.list(true); W.tab('worlds'); W.draw();
+      const btn = n => document.querySelector(`#worldsPane [data-wtj="${n}"]`);
+      btn(102).click(); btn(102).click(); btn(102).click();   // quick taps while the gates open
+      await new Promise(ok => setTimeout(ok, 80));
+      out.oneTrip = sent.filter(f => f === 'world_list_join').length;
+      if (open) open({ data: { ok: false, why: 'busy' } });
+      await new Promise(ok => setTimeout(ok, 80));
+      W.inWorld('DRNA', { name: 'Dreneric shared world 1', dreneric: true, choice: 'open', limit: 32 });
+      W.draw();
+      out.here = btn(101).disabled && btn(101).textContent === 'You are here';
+      out.other = !btn(102).disabled && btn(102).textContent === 'Join';
+      const before = sent.length;
+      btn(101).click();
+      await new Promise(ok => setTimeout(ok, 80));
+      out.noCall = !sent.slice(before).includes('world_list_join');
+      return out;
+    });
+    await page.evaluate(() => { window.gameTest.worlds.hooks.rpc = null; });
+    assert.deepEqual(r, { oneTrip: 1, here: true, other: true, noCall: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()], init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ device: 'o13' })) }));
 test('SPEC-113: the Worlds tab lists the Dreneric worlds first, then Open worlds, never a code; a full world cannot be joined', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);

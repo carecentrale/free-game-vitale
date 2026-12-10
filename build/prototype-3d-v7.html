@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.232 (3D)</title>
+<title>Adventurers of Drenerics v0.6.233 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7629,6 +7629,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.233', title: 'You are here', items: [
+    'In the Worlds tab, the world you are in now says You are here instead of Join, so tapping it again no longer takes you on the same trip over and over.',
+  ] },
   { v: '0.6.232', title: 'Quicker world hopping', items: [
     'Hopping between worlds now asks the game server fewer questions, so you can hop more often without the gates getting busy.',
   ] },
@@ -18177,7 +18180,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.232';
+const VERSION = '0.6.233';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25678,13 +25681,16 @@ const WT_TEXT = {
   closing: 'The gates of {name} are closing. Back to your own world you go!',
   full: '{name} is full right now. Try again soon!', busy: 'The gates are busy right now. Try again soon!', paused: 'The gates are resting for now. Try again later!',
   closed: 'That world is not open to visitors right now.', gone: 'No world has that code. Check it with your friend.', joining: 'Opening the gates...',
-  yourWorld: 'your world',
+  yourWorld: 'your world', here: 'You are here',
 };
 const WT = { info: null, infoAt: 0, list: null, listAt: 0, listErr: false, sendTo: '', long: true, msg: '', code: '', busy: false };
 // The world is public (Open or the Dreneric world): typed hero names are never shown or sent there (SPEC-113 rule 2)
 function wtPublic() { return !!(WT.info && (WT.info.dreneric || WT.info.choice === 'open')); }
 const wtVisiting = () => !!wtHome;
 const wtName = () => (WT.info && WT.info.name) || WT_TEXT.yourWorld;
+// The listed world this child is in now (Nick, 10 Dec 2026: pressing Join again joined the same world over and over):
+// by the number joined from the list, or by the world's name from the server (a code or a friend), while still in that world
+const wtHereCard = w => !!(worldId && !localWorld && ((WT.here && WT.here.code === worldId && WT.here.n === +w.n) || (WT.info && WT.infoCode === worldId && WT.info.name && WT.info.name === w.name)));
 const wtCanRpc = () => !!(sb && tradeGame && tradeGame.id);
 const wtHooks = { rpc: null };   // browser tests only: answers the database calls of this block
 const wtFriends = { html: null, click: null, add: null };   // SPEC-116 (Friends) fills these in
@@ -25776,9 +25782,9 @@ function wtWorldsHtml(inWizard) {
   if (!inWizard && wtFriends.html) h += wtFriends.html();
   const L = WT.list, net = !L && WT.listErr;
   const card = w => {
-    const st = wtCardState(w), can = st === WT_TEXT.openNow && !w.mine && !net && ageLets('join_open') !== 'no';
+    const here = wtHereCard(w), st = wtCardState(w), can = st === WT_TEXT.openNow && !w.mine && !here && !net && ageLets('join_open') !== 'no';
     return `<div class="qrow"><div class="qn"><b>${esc(w.name)}</b><div class="qs">${w.hero ? esc(fillText(WT_TEXT.worldOf, { hero: w.hero })) + ' · ' : ''}${esc(st)} · ${esc(fillText(WT_TEXT.players, { n: w.count, of: w.limit }))}</div></div>` +
-      `<button data-wtj="${+w.n}"${can ? '' : ' disabled'}>${WT_TEXT.join}</button></div>`;
+      (here ? `<button data-wtj="${+w.n}" data-here="1" disabled>${WT_TEXT.here}</button></div>` : `<button data-wtj="${+w.n}"${can ? '' : ' disabled'}>${WT_TEXT.join}</button></div>`);
   };
   const ws = (L && L.worlds) || [];
   const dren = ws.filter(w => w.dreneric), open = ws.filter(w => !w.dreneric);
@@ -25855,6 +25861,8 @@ function wtDropChannel() {
 }
 // Go to another world: the server gave a seat already. This game's own world is kept to come back to.
 async function wtVisit(code, how) {
+  if (code === worldId && !localWorld) return true;   // already in that world
+  WT.here = null;
   if (worldDirty && worldId && !localWorld && worldSaveMine() === true) { try { await worldSaveCall(new Date().toISOString()); } catch (e) {} }
   if (!wtHome) wtHome = { code: localWorld ? null : worldId, world: localWorld || !worldId ? encodeWorld() : null, pos: [px, py, pz], yaw: camYaw };
   saveGame();
@@ -25872,6 +25880,7 @@ async function wtVisit(code, how) {
 }
 async function wtGoHome(card) {
   const h = wtHome;
+  WT.here = null;
   if (worldId && !localWorld) wtRpc('world_leave', { p_code: worldId });
   wtDropChannel();
   wtHome = null;
@@ -25890,13 +25899,17 @@ async function wtGoHome(card) {
 }
 async function wtJoinNum(n) {
   if (WT.busy) return;
-  if (!(await ageCheck('join_open'))) { wtDraw(); return; }   // CF-022: the Dreneric and Open worlds WT.busy = true; WT.msg = WT_TEXT.joining; wtDraw();
+  if (WT.list && ((WT.list.worlds || []).find(w => +w.n === +n && wtHereCard(w)))) { WT.msg = ''; wtDraw(); return; }   // already here: nothing to join
+  if (!(await ageCheck('join_open'))) { wtDraw(); return; }   // CF-022: the Dreneric and Open worlds
+  if (WT.busy) return;
+  WT.busy = true; WT.msg = WT_TEXT.joining; wtDraw();
   try {
     const { data, error } = await wtRpc('world_list_join', { p_num: n, p_visit: pid });
     if (error || !data) { WT.msg = wtSlow(error) ? WT_TEXT.busy : WT_TEXT.cantSee; return; }
     if (!data.ok) { WT.msg = wtWhy(data); if (data.why === 'full') logEvent('world_full', 'list'); return; }
     WT.msg = ''; wtSeatGot(data.code);
-    await wtVisit(data.code, data.dreneric ? 'dreneric' : 'list');
+    if (data.code === worldId && !localWorld) { WT.here = { n: +n, code: data.code }; return; }   // the same world: stay, no second trip
+    if (await wtVisit(data.code, data.dreneric ? 'dreneric' : 'list')) WT.here = { n: +n, code: data.code };
   } finally { WT.busy = false; wtDraw(); }
 }
 async function wtJoinCode(code) {
@@ -27681,7 +27694,7 @@ Promise.all([
 window.gameTest = {
   friends: { hooks: frHooks, state: () => FR, ping: f => frPing(f), add: p => frAddHtml(p) },   // SPEC-116
   age: { lets: k => ageLets(k), answer: () => ageAnswer(), check: k => ageCheck(k), review: () => ageReview(), grownup: (k, v) => { parentCfg = { ...(parentCfg || {}), [k]: v }; } },   // CF-022
-  worlds: { hooks: wtHooks, state: () => WT, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },
+  worlds: { hooks: wtHooks, state: () => WT, inWorld: (code, info) => { worldId = code; localWorld = false; WT.info = info || null; WT.infoCode = code; WT.infoAt = Date.now(); }, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },
   // Look speed and Tap to go (0.6.185)
   turnSpeed: { get speed() { return { ...lookSpeed }; }, set: (k, n) => setLookSpeed(k, n), turn: (kind, n) => dragTurn(kind, n), kinds: () => lookKinds(), NORMAL: LOOK_NORMAL, STEPS: LOOK_STEPS.length },
   tapGo: { get on() { return tapGoOn; }, set: on => setTapGo(on), go: cell => goStart(cell), get to() { return goTo && { ...goTo }; }, stop: () => goStop(), top: a => goTopFace(a), get pending() { return !!pendingGo; } },

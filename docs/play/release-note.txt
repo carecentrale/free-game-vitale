@@ -1,1 +1,1 @@
-Hopping between worlds now asks the game server fewer questions, so you can hop more often without the gates getting busy.
+In the Worlds tab, the world you are in now says You are here instead of Join, so tapping it again no longer takes you on the same trip over and over.

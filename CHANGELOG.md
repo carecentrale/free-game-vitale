@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.233: Join no longer re-joins the world you are in (Nick's report of 10 Dec 2026)
+- **Bug** (Nick: "Once i joined world 1 i kept pressing join and it just joined over and over again same world"): the card of the world you were visiting kept a live Join button, and each tap made the whole trip again (join, leave, rejoin). Since 0.6.223 the "busy" mark of Join from the list was also lost inside a comment, so quick taps each started a trip of their own, and the extra calls could make the gates busy for the next world.
+- **Fix**: the world you are in shows *You are here* (greyed, no Join), found by the number joined from the list or by the world's name from the server (joined by code or a friend). A tap on it, or a join that answers with the world you are already in, makes no trip. The busy mark is back, so one trip at a time.
+- **Tests**: browser test "Worlds tab: the world you are in says You are here ..." (three quick taps make one call; no call from the You are here card); `worlds-tab.test.mjs`. Test seam `gameTest.worlds.inWorld` (tests only). **Checked**: fast tests, Worlds and age browser tests. **Not checked**: on a real phone; Nick has not played it yet.
+
 ## 0.6.232: Fewer server calls on a world hop (caching, Nick's "what about caching results?")
 - **What**: a world hop made about 9 calls counted by the server's 30-a-minute limit per game; now about 5. The world's info asked twice for the same world (the hop's own and `connectWorld`'s) shares one call, and an answer younger than 5 seconds is reused (`wtInfo(force)`; changes such as sharing choices and the grown-up's switches still ask afresh). The seat given by the join itself (`world_list_join`, `world_seat` by code) is not asked for again at once (`WT_SEAT_FRESH` 20 s); the every-30-seconds seat call is never skipped, so limits, Send home and closing still hold. The Worlds list is reused for the server's `list_secs` (30 s) instead of asked again after every hop. Friends: no extra call on a hop; opening the Worlds tab reuses a friends list younger than 15 seconds.
 - **Not changed**: the server limit (`actions_per_min` 30) and the server functions (no migration). `world_list_join` still counts twice on the server (it calls `world_seat` inside); a later migration could make that once.
