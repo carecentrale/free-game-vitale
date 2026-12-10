@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.244 (3D)</title>
+<title>Adventurers of Drenerics v0.6.245 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7644,6 +7644,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.245', title: 'Behind the scenes', items: [
+    'Two of the game\'s automatic checks (errands and dungeons) work again, so changes to them are tested before they reach you.',
+  ] },
   { v: '0.6.244', title: 'A light below from the first moment', items: [
     'Going down into a dungeon, your lamp now shines from the very first moment, and stays on while a card is open.',
   ] },
@@ -18353,7 +18356,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.244';
+const VERSION = '0.6.245';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28042,7 +28045,7 @@ window.gameTest = {
     update: dt => updateMissions(dt), objs: () => [...missionObjs.values()].map(o => ({ what: o.what, x: o.x, y: o.y, z: o.z })), tap: i => tapMissionObj([...missionObjs.values()][i]),
     riddle: i => openRiddle(missions.taken[i]), answer: () => { const R = tradePanel && tradePanel.m.r; if (!R) return false; if (R.q.kind === 'word') { const q = R.q; [...q.word].forEach((ch, j) => { if (j >= R.spell.length) { const k = q.letters.findIndex((c2, t) => c2 === ch && !R.spell.includes(t)); riddleTile(k); } }); } else riddleAnswer(R.q.right); return true; },
     wrong: () => { const R = tradePanel.m.r; if (R.q.kind === 'word') return false; riddleAnswer((R.q.right + 1) % R.q.answers.length); return R.wrong; },
-    unpause: () => { paused = false; }, set: (i, k, v) => { missions.taken[i][k] = v; }, load: missionLoad, offer: job => vendorOffer(job), forceOffer: (job, kind, diff) => { MISSION_KINDS.splice(0, MISSION_KINDS.length, [kind, diff]); return vendorOffer(job); },
+    unpause: () => { paused = false; }, set: (i, k, v) => { missions.taken[i][k] = v; }, load: missionLoad, offer: job => vendorOffer(job), forceOffer: (job, kind, diff) => { MISSION_KINDS.splice(0, MISSION_KINDS.length, [kind, diff]); return vendorOffer(job); }, tickets: pct => { MISSION_TICKETS = pct; },   // tests: the share of easy missions that give a sky ticket (0 for gems)
   },
   // Teacher Mirelo (0.6.103): the built-in talks, for the tests
   teach: { get on() { return teachOn; }, set on(v) { teachOn = !!v; }, setOn: setTeachOn, open: openTeach, close: closeTeach, reply: teachReply, stop: teachStop, lessons: MIRELO_LESSONS, why: MIRELO_WHY, lines: TEACH_LINES, lessonsAt: teachLessonsAt, wordQuestion: teachWordQuestion,

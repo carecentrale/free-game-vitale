@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.245: Two browser tests work again (errands SPEC-050 C, humstones EPIC-8)
+- **Why they failed**: both used the default test save, which has no world code and no `local` mark; since 0.6.90 the game takes that as a device with no world yet and opens the start wizard (Make your hero), so the game never started. Then the errands test expected "Reward: 10 gems", but since 0.6.140 a quarter of easy missions give a sky ticket instead (`MISSION_TICKETS`); and the humstone test counted the test browser's offline "Failed to load resource" lines as errors.
+- **Fix (tests only)**: `localGame()` (the default save kept on the device) for both tests; a test hook `gameTest.missions.tickets(pct)` sets the ticket share to 0 for the gems check; the humstone test leaves out offline load lines like the other tests. No change to how the game plays.
+- **Note**: other browser tests that use the default save with no `saves` option may meet the same start wizard; this release fixes only these two.
+- **Checked**: syntax, fast tests, both browser tests pass in the cloud.
+
 ## 0.6.244: The hero's lamp below shines from the first moment (Nick's report of 8 Dec 2026: "this dungeon quest the dungeon is black")
 - **Bug**: on arrival below, the hero's lamp (`dunLight`) stayed where the hero last was below, or at the start of the world on the first floor of a visit, until the first frame below ran; while the game stood still (a card open, the loading moment) it was never moved, and the lights near the hero (`dunKitTick`) were not chosen again either. The hero then stood in the dark.
 - **Fix**: `dunUseFloor` sets the lamp on the hero and chooses the room's lights at the arrival spot; `dunFrame` keeps both following the hero while the game stands still.

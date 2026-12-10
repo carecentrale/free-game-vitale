@@ -1,1 +1,1 @@
-Going down into a dungeon, your lamp now shines from the very first moment, and stays on while a card is open.
+Two of the game's automatic checks (errands and dungeons) work again, so changes to them are tested before they reach you.
