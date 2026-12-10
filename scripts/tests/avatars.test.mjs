@@ -9,6 +9,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { portalPage } from './portal-page.mjs';
+import { txt } from './lang-stub.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -18,12 +19,12 @@ const listOf = name => new Function(game.match(new RegExp('const ' + name + ' = 
 const plain = o => JSON.parse(JSON.stringify(o));
 const H = vm.runInContext(between('// ---- Heroes and names (0.6.125', '// ---- end of heroes and names') +
   '; ({ heroSvg, heroOf, HERO_AVATARS, HERO_BODIES, HERO_LOOKS, HERO_PEOPLE, HERO_CLASSES, avatarOk, avatarOf, avatarsShown, randomHero })',
-  vm.createContext({ Math, titles: listOf('titles'), names: listOf('names'), pick: a => a[0] }));
+  vm.createContext({ txt, Math, titles: listOf('titles'), names: listOf('names'), pick: a => a[0] }));
 // The hero maker, with the grown-up's switch as the test sets it
 function maker(cfg, signed) {
   const code = between("// The grown-up's switches that open more avatars", 'function heroNameHtml(');
   const rows = between('// ---- 3D heroes (0.6.161', '// ---- Loading, colouring and building');
-  const ctx = vm.createContext({ parentCfg: cfg, cloudSignedIn: () => signed, cloudUserId: () => signed ? 'u1' : null, heroSvg: () => '<svg/>', esc: t => t, Math,
+  const ctx = vm.createContext({ txt, parentCfg: cfg, cloudSignedIn: () => signed, cloudUserId: () => signed ? 'u1' : null, heroSvg: () => '<svg/>', esc: t => t, Math,
     storyText: id => '[' + id + ']', HERO_PEOPLE: H.HERO_PEOPLE, HERO_CLASSES: H.HERO_CLASSES, HERO_AVATARS: H.HERO_AVATARS, HERO_BODIES: H.HERO_BODIES, HERO_LOOKS: H.HERO_LOOKS,
     avatarOk: H.avatarOk, avatarsShown: H.avatarsShown, pick: a => a[0], heroShotTag: (l, what) => `<img data-shot="${what}:${[l.o, l.f, l.h, l.s, l.race].join(':')}">` });
   return vm.runInContext(rows + code + '; ({ heroMakerHtml, neutralAvatarsOn, avatarGates, setAvatar, setFace, makerTap, newMakerLook, makerLook, heroRecord, HERO_FACES })', ctx);
@@ -162,7 +163,7 @@ test('the body in the game follows the hero picture', () => {
   const T = { Color: class { constructor(c) { this.c = c; } multiplyScalar() { return this; } getHex() { return this.c; } } };   // skinDark is not checked here
   const looks = game.slice(game.indexOf('// ---- Looks: race sets skin and hair'), game.indexOf('// ---- Free looks and dyes'));
   const parts = between('// The colours and hair of a hero', 'function heroSvg(');
-  const ctx = vm.createContext({ THREE: T, heroOf: H.heroOf, HERO_SKIN: null, HERO_HAIR: null, HERO_CLS: null, HERO_LOOKS: H.HERO_LOOKS });
+  const ctx = vm.createContext({ txt, THREE: T, heroOf: H.heroOf, HERO_SKIN: null, HERO_HAIR: null, HERO_CLS: null, HERO_LOOKS: H.HERO_LOOKS });
   const lists = between('const HERO_SKIN = [', 'const hexMul') + between('const hexMul', '\nlet heroUid');
   const L = vm.runInContext(lists + parts + looks + '; ({ lookOf, heroParts })', ctx);
   const hex = c => parseInt(c.slice(1), 16);
@@ -184,7 +185,7 @@ test('friends in a shared world see the same clothes colour: cl is the class and
   assert.match(game, /function classMeta\(\) \{ if \(!profile \|\| !profile\.cls\) return null; const h = heroOf\(profile\); return h\.avatar === null \? null : \[heroParts\(h\)\.cls, heroParts\(h\)\.v % 3\]; \}/);
   assert.match(read('docs/EVENTS.md'), /\| `cl` \| The hero's class/);
   const looks = game.slice(game.indexOf('// ---- Looks: race sets skin and hair'), game.indexOf('// ---- Free looks and dyes'));
-  const ctx = vm.createContext({ THREE: { Color: class { constructor(c) { this.c = c; } multiplyScalar() { return this; } getHex() { return this.c; } } }, heroOf: H.heroOf, HERO_LOOKS: H.HERO_LOOKS });
+  const ctx = vm.createContext({ txt, THREE: { Color: class { constructor(c) { this.c = c; } multiplyScalar() { return this; } getHex() { return this.c; } } }, heroOf: H.heroOf, HERO_LOOKS: H.HERO_LOOKS });
   const L = vm.runInContext(between('const HERO_SKIN = [', 'const hexMul') + between('const hexMul', '\nlet heroUid') + between('// The colours and hair of a hero', 'function heroSvg(') + looks + '; ({ lookOf, heroParts })', ctx);
   const me = { race: 'elf', cls: 'rogue', avatar: 7 }, P = L.heroParts(H.heroOf(me));
   assert.equal(L.lookOf({ race: 'elf', sex: 'girl', cl: ['rogue', P.v % 3] }).shirt, L.lookOf(me).shirt, 'a friend sees my clothes colour');

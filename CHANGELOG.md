@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.266: Language system, step 2b (SPEC-117 v2, EPIC-13)
+- **What**: about 680 lines that were written inside the game's code (shops, trading, quests, quizzes, puzzle rooms, the bag, cards and notes) now go through `txt('English with {0}', [values])`. `www/lang/en.json` has about 2,500 lines (was 1,833 in 0.6.264). Lines a player may read that are still written in code: 350 (was 1,023).
+- **How**: `txt` looks a line up by `'p.' + langHash(English)` (FNV-1a, the same in `scripts/lang-tables.mjs`), so the English is both the key and the fallback; values are put in as they are, so English reads exactly as before. The change was made by a script over every function in the game; lines that a test reads word for word were left as they were (they move by hand in step 2c).
+- **Translation job**: HTML in a line must keep every tag with all its attributes (only the words between tags are translated); the code check refuses a line whose tags or attributes differ (server function `translate` redeployed).
+- **Built differently**: the spec's `t(key, values)` is two helpers: `tx(key)` for tables and `txt(English)` for lines written in code. A line whose English changes gets a new key, so an old translation is never shown for new words.
+- **Tests**: `languages.test.mjs`: `txt` in English, a translation by hash, fallback, attributes kept. Tests that run a block of the game on its own get `txt` from `scripts/tests/lang-stub.mjs`.
+- **Checked**: syntax, the fast tests, the browser tests (see VERSIONS). **Not checked**: Nick has not played it; nothing changes for players while French and Spanish are off.
+
 ## 0.6.265: Learning levels 101 to 150 (SPEC-126 v1, EPIC-15; hand-off of 9 Dec 2026)
 - **What**: Maths and Words levels go from 1 to 150. Maths rows 11 to 15: negative numbers and the order of operations (101 to 110); decimals and percent of a number (111 to 120); ratios, simplest fractions and adding fractions (121 to 130); one- and two-step equations, squares and roots (131 to 140); equations with negatives, powers, percent up or down, the mean (141 to 150). Three answers as before; the wrong ones are likely slips (sign, order of operations, decimal point). Word rows 11 to 15: 9 to 14 letters, no picture, a meaning clue in italics ("Clue: ...") above the tiles. Block `// ---- Levels 101 to 150 (0.6.265, SPEC-126, EPIC-15) ----`; `QUIZ_TOP` = 150.
 - **Bands**: "Levels 101 to 120 (about ages 12 to 14)" and "Levels 121 to 150 (about ages 14 to 17)" in For grown-ups and on the parents page (Learning); Auto covers 1 to 150. Nobody's level or band changes on update. `glance.mjs` and the parents page allow 150.

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { portalPage } from './portal-page.mjs';
+import { txt } from './lang-stub.mjs';
 
 const root = new URL('../../', import.meta.url);
 const read = f => readFileSync(new URL(f, root), 'utf8');

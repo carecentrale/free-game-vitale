@@ -9,6 +9,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { portalPage } from './portal-page.mjs';
+import { txt } from './lang-stub.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -16,7 +17,7 @@ const game = read('build/prototype-3d-v7.html'), admin = portalPage('build');
 const between = (a, b) => { const i = game.indexOf(a); assert.ok(i >= 0, 'missing: ' + a); const j = game.indexOf(b, i); assert.ok(j > i, 'missing: ' + b); return game.slice(i, j); };
 const block = between('// ---- Story cards (0.6.126, SPEC-059) ----', '// ---- Story cards on screen ----');
 const screen = between('// ---- Story cards on screen ----', '// ---- end of story cards ----');
-const S = vm.runInContext(block + '; ({ STORY_TEXT, STORIES, storyText, storyPic, storyCardHtml, storyStep, storyShows, storyCardNo, storySpoken, STORY_NEXT_MS })', vm.createContext({ Math }));
+const S = vm.runInContext(block + '; ({ STORY_TEXT, STORIES, storyText, storyPic, storyCardHtml, storyStep, storyShows, storyCardNo, storySpoken, STORY_NEXT_MS })', vm.createContext({ txt, Math }));
 const plain = o => JSON.parse(JSON.stringify(o));
 const words = t => t.trim().split(/\s+/).length;
 

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { txt } from './lang-stub.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const game = fs.readFileSync(path.join(root, 'build', 'prototype-3d-v7.html'), 'utf8');
@@ -20,7 +21,7 @@ const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, GEM: 4, WATER: 5, SAND: 6, SNOW
 
 function helpers() {
   const code = between('// ---- Players together (0.6.87)', '// ---- end of players-together helpers');
-  const ctx = vm.createContext({ T, SURF: 12, titles: ['Lord', 'Mistress', 'Sir', 'Dame'], names: ['Kestrel', 'Elowen', 'Brannoc', 'Aldric'], Map, Math, RegExp });
+  const ctx = vm.createContext({ txt, T, SURF: 12, titles: ['Lord', 'Mistress', 'Sir', 'Dame'], names: ['Kestrel', 'Elowen', 'Brannoc', 'Aldric'], Map, Math, RegExp });
   return vm.runInContext(code + '; ({ safeName, presenceNotes, mapColor, mapSpot, MAP_COLORS })', ctx);
 }
 
@@ -34,7 +35,7 @@ function placeCtx(ground, extra = new Set()) {
     for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [FOOT, HH - FOOT]) if (solid(get(Math.floor(x + dx), Math.floor(y + dy), Math.floor(z + dz)))) return true;
     return false;
   };
-  const ctx = vm.createContext({ H, get, solid, hits, Math, topSpawnPoint: () => [1000.5, ground + 3.01, 1000.5], logged: [], px: 0, py: 0, pz: 0, vx: 1, vy: 1, vz: 1 });
+  const ctx = vm.createContext({ txt, H, get, solid, hits, Math, topSpawnPoint: () => [1000.5, ground + 3.01, 1000.5], logged: [], px: 0, py: 0, pz: 0, vx: 1, vy: 1, vz: 1 });
   const s = game.indexOf('function placeSafely(fresh)');
   const e = game.indexOf('const spawnPoint = topSpawnPoint;', s);
   vm.runInContext('function logEvent(k, d) { logged.push(k + \' \' + d); }\n' + game.slice(s, e), ctx);

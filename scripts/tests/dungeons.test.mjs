@@ -11,6 +11,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { portalPage } from './portal-page.mjs';
+import { txt } from './lang-stub.mjs';
 
 // values from the game code's own context: compared as plain data
 const eq = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a === undefined ? null : a)), JSON.parse(JSON.stringify(b === undefined ? null : b)), m);
@@ -22,7 +23,7 @@ const api = `;({ initWorld, DUN, DUNGEONS, DUN_TEXT, PUZZLE_KINDS, pzRoom, pzKin
   dunLevelOf, dunBandOpen, dunBandOf, dunHearts, dunCeiling, dunAllowed, dunSettingBand, dunPoints, dunSpeedBonus, dunRunPoints, DUN_PTS, dunHeroFrom, dunHeroNew, dunNewDay, dunLogAdd, dunLogTotals, dunDayOf, dunWay,
   setDunSettings, dunCellAt, DC, DUN_FL, DUN_W, groundY })`;
 function device() {
-  const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
+  const ctx = vm.createContext({ txt, Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
     atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
   const D = vm.runInContext(game.slice(start, end) + api, ctx);
   D.setDunSettings({});

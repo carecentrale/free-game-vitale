@@ -7,6 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { portalPage } from './portal-page.mjs';
+import { txt } from './lang-stub.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
@@ -19,7 +20,7 @@ const listOf = name => new Function(game.match(new RegExp('const ' + name + ' = 
 
 function heroes() {
   const code = between('// ---- Heroes and names (0.6.125', '// ---- end of heroes and names');
-  const ctx = vm.createContext({ Math, titles: listOf('titles'), names: listOf('names'), pick: a => a[0] });
+  const ctx = vm.createContext({ txt, Math, titles: listOf('titles'), names: listOf('names'), pick: a => a[0] });
   return vm.runInContext(code + '; ({ heroSvg, heroOf, makeName, TITLES_BY_WHO, HERO_LOOKS, HERO_PEOPLE, HERO_CLASSES, HERO_BODIES })', ctx);
 }
 function nameRules() {

@@ -11,6 +11,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { portalPage } from './portal-page.mjs';
+import { txt } from './lang-stub.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -18,7 +19,7 @@ const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), ev
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ CLIMB, setClimbSettings, djSpeed, ledgeTop, monEasyWay, monClimbTime, JUMP, GRAV, HH, JUMP_PEAK, CLIMB_CATCH, MON_REACH,
   initWorld, get, groundY, T, CENTER, dunFloorPlan, setDunSettings, dunCellAt, DC, DUN_FL, DUN_W, DUN_WS, DUN_LOW_WALL, DUN_LAVA_GAP, DUN_LAVA_ROOF, SPEED })`;
-const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
+const ctx = vm.createContext({ txt, Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
 const W = vm.runInContext(game.slice(start, end) + api, ctx);
 W.setDunSettings({});

@@ -131,3 +131,4 @@ Read this before building anything new. Each line is a rule learned from a bug t
 ## Languages (0.6.263, SPEC-117)
 - Tables of words (`*_TEXT`) stay plain `const` objects where they are written, and are registered with `langTable` in the block at the end of the module script: many tests cut a block out by its marks and run it alone, where a call to `langTable` does not exist.
 - Start-up code (the first "Welcome back" say) must not call a helper that reads values declared later (`myNameIn` reads `profile`): it throws before the game starts. Use the plain value there (start-order test).
+- A line a player reads goes in a table (`langTable`) or through `txt('English {0}', [values])` (0.6.265): never a new bare string in a panel, note or card (`languages.test.mjs` counts them and fails if they grow). A test that runs a block on its own imports `scripts/tests/lang-stub.mjs` (and lists `txt` in a vm context).

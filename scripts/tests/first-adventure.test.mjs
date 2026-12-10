@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { txt } from './lang-stub.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -17,7 +18,7 @@ const a = game.indexOf(A), b = game.indexOf(B), c = game.indexOf(C);
 if (a < 0 || b < a || c < b) throw new Error('first adventure marks not found in the game file');
 const rules = game.slice(a, b), screen = game.slice(b, c), plain = s => s.replace(/\/\/.*$/gm, '');
 const names = '({ tutYieldsArrow, TUT_ROWS, TUT_MAX_STEPS, TUT_HINT_BIG, TUT_NEXT, TUT_SAFE, LESSON_GAP, LESSON_MAX, PAL_VISIT, PAL_FAR, CASTLE_ARROW_S, CASTLE_ARROW_NEAR, VITAL_FRIEND_AFTER, VITAL_KEY, VITAL_CARDS, VITAL_SAYS, tutSteps, tutLessons, tutLine, tutHint, tutSpoken, vitalFrom, tutLessonDue, tutBarHtml, vitalCardHtml, vitalCardSpoken })';
-const load = src => vm.runInContext(src + '\n;' + names, vm.createContext({ Math, Number, JSON, Array, String, isFinite }));
+const load = src => vm.runInContext(src + '\n;' + names, vm.createContext({ txt, Math, Number, JSON, Array, String, isFinite }));
 const V = load(rules);
 const clean = v => JSON.parse(JSON.stringify(v));
 

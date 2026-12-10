@@ -8,6 +8,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { portalPage } from './portal-page.mjs';
+import { txt } from './lang-stub.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
@@ -58,6 +59,7 @@ function load({ days = null, saveWorks = true, cloud = async () => true, native 
     cloudSaveForUpdate: cloud,
     appPlugin: () => ({ exitApp() { ctx.exited++; } }),
   };
+  ctx.txt = txt;
   vm.createContext(ctx);
   // the game's let/const live in its own scope: hand the pieces the test needs back out
   vm.runInContext(code.replace(/\blet paused\b/, 'var paused') +

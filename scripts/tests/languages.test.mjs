@@ -214,7 +214,7 @@ test('the owner card, the record, the privacy line and Android\'s language list'
 
 // Step 2 (0.6.264): words still written in code may only go down. Lower INLINE_MAX in the release that moves words into
 // tables; it is 0 when every line a player reads comes from a table (SPEC-117 done-when 4).
-const INLINE_MAX = 1023;
+const INLINE_MAX = 350;
 test('words written in code never grow (tables of data are registered with their line fields)', () => {
   const left = inlineLines(game);
   assert.ok(left.length <= INLINE_MAX, left.length + ' lines written in code, more than ' + INLINE_MAX + ': put new words in a table. Newest: ' + left.slice(-3).map(x => x.line + ' ' + x.text.slice(0, 50)).join(' | '));
@@ -241,4 +241,22 @@ test('a data table with line fields is translated in place, and only those field
   assert.equal(T.a.id, 'x');
   g.langUse('en');
   assert.equal(T.a.line, 'Hello there');
+});
+
+test('txt(): a line written in code reads the same in English, takes its translation by the hash of the English, and falls back', () => {
+  const i = game.indexOf('function langHash(s) {'), j = game.indexOf('// A line by its key, with {names}');
+  const f = new Function('let langLines = null;\n' + game.slice(i, j) + '\nreturn { txt, langHash, set: l => { langLines = l; } };')();
+  assert.equal(f.txt('Repair {0} for {1} gems?', ['Iron sword', 4]), 'Repair Iron sword for 4 gems?');
+  assert.equal(f.txt('<div class="qmsg">Looking at the shelf...</div>'), '<div class="qmsg">Looking at the shelf...</div>');
+  f.set({ ['p.' + f.langHash('Repair {0} for {1} gems?')]: 'Réparer {0} pour {1} gemmes ?' });
+  assert.equal(f.txt('Repair {0} for {1} gems?', ['Épée', 4]), 'Réparer Épée pour 4 gemmes ?');
+  assert.equal(f.txt('Not here yet.'), 'Not here yet.', 'no translation: the English');
+  // the same hash as scripts/lang-tables.mjs, so en.json has every txt line under its key
+  const en = JSON.parse(read('www/lang/en.json')).lines;
+  assert.equal(en['p.' + f.langHash('Not enough gems yet.')], 'Not enough gems yet.');
+  const calls = [...game.matchAll(/\btxt\((['"])((?:(?!\1)[^\\]|\\.)*)\1/g)].length;
+  assert.ok(calls > 600, calls + ' lines written with txt()');
+  // HTML in a line keeps its attributes: the job's check refuses a changed class or data- field
+  assert.equal(L.codeCheck('<button class="tbuy" data-vyes="1">Yes</button>', '<button class="tbuy" data-vyes="1">Oui</button>'), '');
+  assert.equal(L.codeCheck('<button class="tbuy" data-vyes="1">Yes</button>', '<button class="tachat" data-vyes="1">Oui</button>'), 'HTML tags differ');
 });

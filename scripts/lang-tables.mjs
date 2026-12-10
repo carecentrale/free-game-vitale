@@ -9,6 +9,11 @@ import * as acorn from 'acorn';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The same rule as the game's langId: ids, colours, numbers and addresses are not lines
+export function langHash(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
 export const langId = s => /^[a-z0-9_]*$/.test(s) || !/[A-Za-z]/.test(s) || /^(#|https?:|\.\.?\/)/.test(s);
 
 // keys: the game's langTable third argument (fields that hold lines); null: under such a field, every string is a line
@@ -55,6 +60,15 @@ export function gameLines(html) {
       else if (v && typeof v.type === 'string') visit(v);
     }
   })(ast);
+  // lines written in code as txt('English {0}', [values]) (0.6.265): key 'p.' + langHash(English), the same hash as the game's
+  (function visit(n) {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'txt' && n.arguments[0] && n.arguments[0].type === 'Literal' && typeof n.arguments[0].value === 'string') {
+      lines['p.' + langHash(n.arguments[0].value)] = n.arguments[0].value;
+      if (!prefixes.includes('p')) prefixes.push('p');
+    }
+    for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach(visit); else if (v && typeof v.type === 'string') visit(v); }
+  })(ast);
   const version = (/const VERSION = '([^']+)'/.exec(code) || [])[1] || '';
   return { lines, prefixes, version };
 }
@@ -77,7 +91,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 // Not counted: the tables themselves, words sent in records or reports, shader and style text, the release notes
 // (GAME_HISTORY: old release notes stay English, SPEC-117) and English-word puzzles and lessons that SPEC-118 rewrites per language.
 export const ENGLISH_ONLY = ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS', 'QUIZ_TEEN_WORDS'];   // QUIZ_TEEN_WORDS (SPEC-126): the PM writes the words and clues per language (www/quiz/words-teen-xx.tsv), never translated
-const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|langTable|tx|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
+const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|langTable|tx|txt|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
 const NOT_SHOWN_SET = /^(vertexShader|fragmentShader|cssText|font|className|id|src|href|type|name|key)$/;
 const prose = s => { const t = s.replace(/<[^>]*>/g, ' '); return /[A-Za-z]{2,}[^{}]*\s[A-Za-z]{2,}/.test(t) && !/(uniform |varying |#include|gl_|vec[234]\(|:\s*[\w#.-]+;)/.test(s); };
 export function inlineLines(html) {

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { txt } from './lang-stub.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const game = fs.readFileSync(path.join(root, 'build', 'prototype-3d-v7.html'), 'utf8');
@@ -18,7 +19,7 @@ if (start < 0 || mid < 0 || end < 0) throw new Error('quiz code markers not foun
 const questionCode = game.slice(start, mid), friendCode = game.slice(mid, end);
 
 const Q = vm.runInContext(questionCode + '\n;({ makeQuestion, nextQuestion, QUIZ_KINDS, QUIZ_REMEMBER, QUIZ_GEMS_FIRST, QUIZ_GEMS_LATER, QUIZ_HINT_AFTER, QUIZ_COUNT_SHAPES, QUIZ_PATTERN_SHAPES, quizRecent, QUIZ_MATH_KINDS, QUIZ_WORDS, QUIZ_WORD_ROWS, QUIZ_MATH_ROWS, QUIZ_BANDS, quizLevelsBlank, quizLevelsFrom, quizFirstAnswer, quizSetBand, quizSetLevel, quizLevelsRestart, quizRowOf, levels: () => quizLevels, setLevels: v => { quizLevels = v; }, quizSubject, quizBlank, quizStatsFrom, quizCount, stats: () => quizStats, setStats: v => { quizStats = v; }, QUIZ_TOP, QUIZ_TEEN_WORDS, QUIZ_TEEN_TEXT, quizTeenParse, quizSayText })',
-  vm.createContext({ Math, Array, Object, String, Number, Set }));
+  vm.createContext({ txt, Math, Array, Object, String, Number, Set }));
 
 // A steady stream of numbers, so a failing run can be repeated
 function stream(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }

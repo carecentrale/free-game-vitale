@@ -75,7 +75,7 @@ export function writerSystem(lang, names) {
     `Rules:`,
     `- Children read most lines: use short, simple, warm words a 7-year-old understands, and "${L.child}" when talking to the child. Lines whose key starts with gate., buy., sup., dunParent., parent., connect. or age. are read by grown-ups: use "${L.grown}" there.`,
     '- Keep the meaning, the tone and the fun. Never add anything: no new facts, no links, no names, no brands.',
-    '- Keep every {placeholder} exactly as written (same name in curly brackets), every HTML tag, every emoji and every number as they are.',
+    '- Keep every {placeholder} exactly as written (same name or number in curly brackets), every HTML tag with all its attributes exactly as written (only the words between tags are translated), every emoji and every number as they are.',
     '- Keep the length close to the English: at most about one third longer. Buttons stay short.',
     '- Nothing scary, rude, religious or grown-up. Never ask for a name, an age, a place or any personal detail.',
     '- Measurement words for distances are not translated here (the game adds them).',
@@ -122,7 +122,8 @@ export function answerJson(message) {
 
 // ---- The check in code: a translation must pass this before the AI check ----
 const holes = s => (String(s).match(/\{\w+\}/g) || []).sort().join(' ');
-const tags = s => (String(s).match(/<\/?[a-z][a-z0-9]*/gi) || []).map(x => x.toLowerCase()).sort().join(' ');
+// whole tags with their attributes (0.6.265): lines written in code carry HTML whose classes and data- fields the game reads
+const tags = s => (String(s).match(/<\/?[a-z][^>]*>/gi) || []).sort().join(' ');
 const nums = s => (String(s).match(/\d+/g) || []).sort().join(' ');
 const outside = /(https?:|www\.|\.com\b|@)/i;
 export function codeCheck(en, text) {
