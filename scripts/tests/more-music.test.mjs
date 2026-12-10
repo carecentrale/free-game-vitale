@@ -106,7 +106,8 @@ test('downloads: from our own site only, one piece ahead, kept on the device, ne
   assert.match(game, /caches\.delete\(MUSIC_CACHE\)/, 'Delete my data removes the downloaded music');
   // the app downloads from dreneric.com: the site lets it read the music files
   const h = JSON.parse(read('vercel.json')).headers;
-  assert.deepEqual(h, [{ source: '/audio/music/(.*)', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }] }]);
+  assert.deepEqual(h.find(x => x.source === '/audio/music/(.*)'), { source: '/audio/music/(.*)', headers: [{ key: 'Access-Control-Allow-Origin', value: '*' }] });
+  assert.ok(!h.some(x => x.source.startsWith('/audio') && x.source !== '/audio/music/(.*)'), 'no other audio headers');
 });
 
 test('part B: the Music part in For grown-ups, kept on this device, the last kind stays on', () => {

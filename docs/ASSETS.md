@@ -199,3 +199,11 @@ Every picture is a screenshot of the game itself, made in a local browser with a
 | www/guide/controls-computer-3d.webp | How to play: the buttons on a computer, labelled | Screenshot of the game (0.6.259, scripts/site-shots.mjs controls), 1200 x 750 | Adventurers of Drenerics | none | as above | none | WebP | 10 Dec 2026 | none |
 | www/guide/controls-phone-3d.webp | How to play: the buttons on a phone, labelled | Screenshot of the game (0.6.259, scripts/site-shots.mjs controls), 1200 x 554 | Adventurers of Drenerics | none | as above | none | WebP | 10 Dec 2026 | none |
 | www/preview-3d.jpg | Link preview picture (og:image) for every page | The Play feature graphic of 9 Dec 2026 (hero with wand, KayKit CC0) scaled and cropped to 1200 x 630 | Kay Lousberg (model); picture by the product manager | https://kaylousberg.itch.io/kaykit-adventurers | CC0 1.0 | https://creativecommons.org/publicdomain/zero/1.0/ | scaled, cropped | 10 Dec 2026 | kaykit-adventurers-LICENSE.txt |
+
+## Google Play badge for SPEC-102 (added with the feature)
+
+Google's own "Get it on Google Play" badge, downloaded unchanged from Google's badge page through the owner's browser (10 Dec 2026). It is not a CC licence: Google lets apps on Google Play use it to link to their store page, under the Google Play badge guidelines (unchanged art, at least 28 px tall, clear space of a quarter of its height around it, link only to the app's Play page). The website shows it only while the owner's switch `play_listing_live` is on.
+
+| File | Used for | Source | Author | Source page | Licence | Licence page | Changed? | Date | Licence copy |
+|---|---|---|---|---|---|---|---|---|---|
+| www/badges/google-play-en.png (4904 bytes, 646 x 250, SHA-256 f72611e2df8e88204009fd896d05d5e8e83c77009c63943bbffa169559934849) | Website: "Get it on Google Play" beside Play now, on the parents page and in the footer, once the app is public | https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png | Google LLC | https://partnermarketing.google.com/guidelines/google-play/ | Google Play badge guidelines (brand use, not a CC licence) | https://partnermarketing.google.com/guidelines/google-play/ | no | 10 Dec 2026 | google-play-badge-guidelines.txt |

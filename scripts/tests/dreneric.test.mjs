@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SITE, CONTACT_EMAIL, SITE_PAGES, robotsTxt, sitemapXml } from '../site-pages.mjs';
+import { SITE, CONTACT_EMAIL, SITE_PAGES, robotsTxt, sitemapXml, INDEXED } from '../site-pages.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -54,7 +54,9 @@ test('robots.txt and sitemap.xml are written from the site pages, and leave out 
   assert.equal(read('www/sitemap.xml'), sitemapXml());
   const map = read('www/sitemap.xml');
   assert.ok(!map.includes('admin') && !map.includes('404'));
-  for (const p of Object.values(SITE_PAGES).filter(p => !p.noPreview)) assert.ok(map.includes(`<loc>${SITE}${p.path}</loc>`), p.path);
+  // SPEC-102: indexed pages only (no redirect, no noindex), each with its last change date
+  for (const p of Object.values(SITE_PAGES)) assert.equal(map.includes(`<loc>${SITE}${p.path}</loc>`), INDEXED(p), p.path);
+  assert.ok(!map.includes('how-to-play.html') && !map.includes('delete-my-data.html'));
   assert.match(read('www/robots.txt'), /Disallow: \/admin\.html/);
 });
 

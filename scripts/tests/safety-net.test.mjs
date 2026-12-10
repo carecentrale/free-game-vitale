@@ -18,7 +18,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 const settle = async () => { for (let i = 0; i < 20; i++) await flush(); };
 
 // A page with the safety net. db / backup: 'ok', 'down' (answers 503) or 'offline' (no answer at all)
-function page({ db = 'ok', backup = 'ok', store = {}, title = 'Adventurers of Drenerics v0.6.144 (3D)' } = {}) {
+function page({ db = 'ok', backup = 'ok', store = {}, title = 'Play Adventurers of Drenerics in your browser', version = '0.6.144' } = {}) {
   const sent = { db: [], backup: [] }, listeners = {}, timers = [], body = { children: [], appendChild(c) { this.children.push(c); } };
   const els = {};
   const mk = tag => {
@@ -34,7 +34,7 @@ function page({ db = 'ok', backup = 'ok', store = {}, title = 'Adventurers of Dr
     return Promise.resolve({ ok: how === 'ok', status: how === 'ok' ? 201 : 503 });
   };
   const ctx = {
-    document: { title, body, createElement: mk, getElementById: id => els[id] || null, addEventListener() {} },
+    document: { title, body, createElement: mk, getElementById: id => els[id] || null, addEventListener() {}, querySelector: q => q === 'meta[name="game-version"]' ? { content: version } : null },   // SPEC-102: the version is in a meta tag
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
     fetch: (url, o) => url.startsWith('https://rsrmuruskjtnxqmzvmnl.supabase.co/rest/v1/game_errors')
       ? answer(db, sent.db, { url, ...o, rows: [JSON.parse(o.body)] })
@@ -61,7 +61,8 @@ test('the safety net is the first script on the game page, before the game itsel
 
 test('the game sends every error report through the safety net, and the safety net knows the game version', () => {
   const v = game.match(/const VERSION = '([\d.]+)';/)[1];
-  assert.ok(game.includes(`<title>Adventurers of Drenerics v${v} (3D)</title>`), 'the title carries the game version (the safety net reads it there)');
+  assert.ok(game.includes(`<meta name="game-version" content="${v}">`), 'the page carries the game version (the safety net reads it there, SPEC-102)');
+  assert.ok(game.includes(`<title>Play Adventurers of Drenerics in your browser</title>`), 'SPEC-102: no version in the title');
   assert.match(game, /function logError\(err, where\) \{\n  try \{ window\.__startup\.report\(err, where\); \} catch \(e\) \{\}\n\}/);
   assert.doesNotMatch(game, /sb\.from\('game_errors'\)/, 'no second way to the error table');
   assert.doesNotMatch(game.slice(game.indexOf('<script type="module">')), /addEventListener\('error', e => logError/, 'one listener for page errors, in the safety net');

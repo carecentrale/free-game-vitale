@@ -401,5 +401,16 @@ Each device in a shared world sends this about its own player to the other devic
 | `bushes.csv` | The bush table (0.6.154), from our own site | Not needed: our own website, nothing about the player |
 | `audio/music/` | More music (SPEC-069): while music plays, the next piece is downloaded from our own site (the website from its own address, the Android app from dreneric.com), one piece ahead, unless a grown-up turned Download more music off. Kept in the browser's own storage on the device | Not needed: our own website, nothing about the player |
 
+## 10. The website's visit counts (SPEC-102, approved by Nick 10 Dec 2026; website pages only, never the game or the app)
+Sent by `www/site-counts.js` on dreneric.com only (never inside the Android app, never in /play/, never on unsubscribe, delete-my-data, 404, the store or the signed-in parent portal). Nothing here is sent by the game.
+
+| Record | What | Privacy page row |
+|---|---|---|
+| `site_settings_read` | `/api/site-settings`: the page reads the owner's Website and search switches from our own site (kept 5 minutes by Vercel) | Not needed: our own website, nothing about the visitor is sent |
+| `vercel_page_view` | Vercel Web Analytics, only while the owner's `site_counts_on` is on and the browser sends neither Global Privacy Control nor Do Not Track: one page view per page opened. The address is sent without anything after "?" or "#" (`beforeSend`). No cookie, nothing stored on the device, no custom events | "How the website counts visits" |
+| `google_analytics_page_view` | Google Analytics 4, only while the owner's `ga_on` is on with an ID, and only after a grown-up taps "Yes, that's fine" in the bar (never with Global Privacy Control or Do Not Track): one page view per page opened, the address without "?" or "#". Consent mode starts denied; only analytics storage is granted after the yes | "How the website counts visits" |
+| `dre.siteStats` | Kept on the device only: the grown-up's answer in the Google Analytics bar (yes or no, and its date), for 12 months. Never sent | Not needed: kept on the device only |
+| `site_settings_log` | The owner's changes in the admin card "Website and search" (migration 0066): which setting, old and new value, when, owner or automatic. Owner only | Not needed: owner settings, nothing about any player |
+
 ## Kept on the device only (never sent)
 Not tracking records, listed so nothing is missed: the saved games, the view (behind or through the eyes, on the page as "The view"), "Load my game by itself" (0.6.83, not on the page), tips seen, sound and music levels, the grown-up's music choices (`kidsgame.music`, SPEC-069) and downloaded music (Cache Storage `drenerics-music-1`). The rating card's state (0.6.130, SPEC-058, `kidsgame.rate`): how many times the parent area was opened in the Android app, the day the game was first seen on the device, the days the card showed, the day of Remind me later, and whether Never again or Rate on Google Play was tapped; and a yes/no mark that Google Play has answered on this device (`kidsgame.playStore`). Rate on Google Play opens this app's own page in the Play Store app: the game sends nothing with it.

@@ -29,7 +29,7 @@ test('done when 1: the parts come in the spec\'s order, readable without the pag
   assert.ok(landing.indexOf('<h1') < landing.indexOf('id="signin"') && landing.indexOf('id="signin"') < landing.indexOf('data-lpart="A2"'));
   assert.ok(!/<div id="landing"[^>]*class="[^"]*hide/.test(page));
   assert.match(read('www/parents.css'), /\.signedin #landing\{display:none\}/);
-  assert.match(page, /<title>For parents: Adventurers of Drenerics<\/title>/);
+  assert.match(page, /<title>For parents: a safe learning game, you stay in charge<\/title>/);   // SPEC-102 part D
   assert.match(page, /<meta name="description" content="Learning through play, in a world built safe\. No open chat, no ads, private worlds\. See, limit and approve from any phone or computer\. Free\.">/);
   // the written parts are up to date (node scripts/site-pages.mjs)
   assert.equal(page, S.withParentsBlocks(page));

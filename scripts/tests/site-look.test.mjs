@@ -17,6 +17,9 @@ const SIX = ['www/index.html', 'www/how-to-play.html', 'www/release-notes.html',
 const KB = f => fs.statSync(path.join(root, f)).size / 1024;
 
 // ---- SPEC-012: one look ----
+// SPEC-102: the Google Play badge, hidden in the page until www/site-counts.js shows it (play_listing_live)
+const noBadge = html => html.replace(/<(span|p) class="play-badge" data-play-badge hidden>[\s\S]*?<\/\1>/g, '');
+
 test('every website page uses the one shared style file, and its top bar, footer and preview tags are up to date (run node scripts/site-pages.mjs)', () => {
   const list = gameHistory(game);
   for (const file of Object.keys(SITE_PAGES)) {
@@ -69,7 +72,8 @@ test('no web fonts, no outside files, no cookies or storage on the pages, and th
   assert.ok(KB('www/site.css') < 20, 'site.css is ' + KB('www/site.css').toFixed(1) + ' KB');
   assert.ok(!/@import|@font-face|url\(/i.test(css), 'site.css loads a file');
   for (const file of Object.keys(SITE_PAGES)) {
-    const html = read(file).replace(/<link rel="canonical" href="https:\/\/dreneric\.com\/[^"]*">/, '');   // the canonical link names the page's own address (SPEC-055)
+    // SPEC-102: the hidden Google Play badge (shown only while play_listing_live is on) is the one outside link a page may hold
+    const html = noBadge(read(file)).replace(/<link rel="canonical" href="https:\/\/dreneric\.com\/[^"]*">/, '');   // the canonical link names the page's own address (SPEC-055)
     const outside = u => !u.startsWith('/') && !u.startsWith('#') && !u.startsWith('mailto:');
     // nothing is loaded from outside the site (pictures, scripts, styles, icons)
     const loads = [...html.matchAll(/<(?:img|script|link)\b[^>]*(?:src|href)="([^"]+)"/g)].map(m => m[1]).filter(outside);
@@ -127,7 +131,7 @@ test('home page: first screen with the heading, a picture and Play now; the four
 
 test('home page: only what is true today. No Mirelo before SPEC-028, no teachers\' own questions before the portal, no prices, purchases, store, ads or promises', () => {
   const home = read('www/index.html');
-  const words = home.replace(/<!--[\s\S]*?-->/g, '');
+  const words = noBadge(home).replace(/<!--[\s\S]*?-->/g, '');
   assert.ok(!/Mirelo/.test(words) || /Mirelo/.test(game), 'Mirelo is named before he is in the game');
   assert.ok(!words.includes("Teachers' own quiz questions"), 'teacher portal label before it opens');
   assert.ok(!/\$|price|buy|purchase|store|subscri|educational|proven|improves grades|recommended by teachers/i.test(words), 'sales or promise words');
@@ -218,7 +222,7 @@ test('the six pages have the tab icon and link preview tags with their own title
     assert.match(html, /<meta property="og:description" content="[^"]{20,}">/);
     for (const m of html.matchAll(/content="(https?:[^"]+)"/g)) assert.ok(m[1].startsWith(SITE), file + ' names ' + m[1]);
   }
-  assert.ok(read('www/index.html').includes('<meta property="og:description" content="A block-building adventure for kids, teens and their families. Dig, build, collect gems and explore, in your browser.">'));
+  assert.ok(read('www/index.html').includes('<meta property="og:description" content="A learning adventure for kids, teens and their families: build, explore, maths and word quizzes, with grown-ups in full control.">'));   // SPEC-102 part D
   assert.ok(read('www/how-to-play.html').includes('<title>How to play: Adventurers of Drenerics</title>'));
   for (const f of ['favicon.ico', 'icon-96.png', 'icon-192.png', 'apple-touch-icon.png', 'preview-3d.jpg']) assert.ok(fs.existsSync(path.join(root, 'www', f)), f);
   // SPEC-112: the tab icon, the top bar's mark and the home-screen icons are the app icon (the 3D hero), made by scripts/app-icon.py
@@ -284,7 +288,7 @@ test('the teachers page: coming soon, the four boxes, who can join, what we neve
     'Learning that follows each child', 'Who can join', 'No student names and no class lists.', 'Want to know when it opens?', 'Send me a code',
     'I am a teacher or school staff member, 18 or older.', 'Email me when the teacher area opens, and send me news for teachers about Drenerics. I can unsubscribe at any time.'])
     assert.ok(t.includes(s), s);
-  assert.deepEqual([...t.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]), ['/teachers.js']);
+  assert.deepEqual([...t.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]), ['/site-counts.js', '/teachers.js']);   // SPEC-102: the visit counter's loader
   for (const id of ['tName', 'tSchool', 'tCountry', 'tEmail']) assert.ok(t.includes(`id="${id}"`));
   const form = t.slice(t.indexOf('<form id="tForm"'), t.indexOf('</form>'));
   assert.deepEqual([...form.matchAll(/<label for="\w+"><b>([^<]+)<\/b>/g)].map(m => m[1]), ['Your name', 'School name', 'Country', 'School email'], 'the form asks for more');

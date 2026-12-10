@@ -19,8 +19,9 @@ test('the game version is found in the file', () => {
   assert.match(VERSION ?? '', /^\d+\.\d+\.\d+$/);
 });
 
-test('the page title shows the same version as the code', () => {
-  assert.match(game, new RegExp(`<title>Adventurers of Drenerics v${VERSION.replaceAll('.', '\\.')} \\(3D\\)</title>`));
+test('the page carries the same version as the code (SPEC-102: in a meta tag, not the title)', () => {
+  assert.match(game, new RegExp(`<meta name="game-version" content="${VERSION.replaceAll('.', '\\.')}">`));
+  assert.match(game, /<title>Play Adventurers of Drenerics in your browser<\/title>/);
 });
 
 test('the live game copy matches the build file', () => {

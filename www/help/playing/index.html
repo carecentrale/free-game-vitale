@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.278">
+<meta name="guide-version" content="0.6.279">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -25,6 +25,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A hero raising a glowing wand beside the words Adventurers of Drenerics">
 <meta name="twitter:card" content="summary_large_image">
+<script defer src="/site-counts.js" data-count="1"></script>
 <!-- /site-head -->
 </head>
 <body>
@@ -52,7 +53,7 @@
 <nav class="muted crumbs page" aria-label="Where you are"><a href="/help/">Help</a> &rsaquo; Playing</nav>
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.278</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.279</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -901,8 +902,9 @@ Settings and grown-ups: settings, parentstart, grownups
 </div>
 <!-- site-footer -->
 <footer class="foot"><div class="in">
-  <ul><li><a href="/help/playing/">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/help/">Help</a></li><li><a href="/privacy.html">Privacy</a></li><li><a href="/terms.html">Terms</a></li><li><a href="/help/refunds/">Refunds</a></li><li><a href="/contact.html">Contact</a></li></ul>
+  <ul><li><a href="/help/playing/">How to play</a></li><li><a href="/release-notes.html">What is new</a></li><li><a href="/help/">Help</a></li><li><a href="/privacy.html">Privacy</a></li><li><a href="/terms.html">Terms</a></li><li><a href="/help/refunds/">Refunds</a></li><li><a href="/contact.html">Contact</a></li><li data-site-stats hidden><a href="#website-statistics">Website statistics</a></li></ul>
   <p>For ages 6 to 17 and their families.</p>
+  <span class="play-badge" data-play-badge hidden><a href="https://play.google.com/store/apps/details?id=com.drenerics.adventurers&amp;referrer=utm_source%3Ddreneric_site" data-where="footer"><img src="/badges/google-play-en.png" alt="Get it on Google Play" width="646" height="250"></a></span>
 </div></footer>
 <!-- /site-footer -->
 <script>

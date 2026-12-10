@@ -1,0 +1,16 @@
+Google Play badge (www/badges/google-play-en.png)
+Saved 10 Dec 2026 for SPEC-102.
+
+Source file: https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png
+SHA-256: f72611e2df8e88204009fd896d05d5e8e83c77009c63943bbffa169559934849 (646 x 250 PNG, 4904 bytes)
+Guidelines: https://partnermarketing.google.com/guidelines/google-play/ (Google Play badge guidelines)
+
+This is not an open licence. Google allows developers of apps on Google Play to show
+the official badge to link to their app's store page, under its brand guidelines.
+Points we follow (summary in our own words, not Google's text):
+- Use the latest official badge art, unchanged (no new colours, no cropping, no effects).
+- At least 28 px tall on screen; the website draws it 58 px tall (site.css .play-badge).
+- Keep clear space around it of at least a quarter of its height.
+- Link it only to the app's own Google Play page.
+- Do not make it look as if Google sponsors or endorses the game.
+Check the guidelines page again before the first public release and when the badge art changes.

@@ -93,7 +93,7 @@ test('done when 5, 6 and 7: Get help for everyone; typing only after the PIN; me
 test('done when 8: search finds an article by a word in its text, and nothing typed leaves the page', () => {
   const home = read('www/help/index.html');
   const script = home.slice(home.indexOf('const INDEX ='), home.indexOf('// Popular:'));
-  assert.doesNotMatch(script, /fetch|XMLHttpRequest|sendBeacon|localStorage|cookie/);
+  assert.doesNotMatch(script.replace(/^const INDEX = .*$/m, ''), /fetch|XMLHttpRequest|sendBeacon|localStorage|cookie/);   // the code, not the articles' words (SPEC-102's privacy answers say cookies)
   const ctx = {}; vm.runInNewContext(script.replace(/document\.getElementById[\s\S]*$/, '') + '\nthis.helpFind = helpFind;', ctx);
   const found = ctx.helpFind('budget currency');
   assert.ok(found.some(a => a.u === '/help/budget/'), 'a word in the budget article');

@@ -191,3 +191,16 @@ section.note ul{margin:0;padding-left:22px}
 .storemine li{margin:8px 0}
 .store .hide{display:none}
 @media (max-width:640px){.store .cards{grid-template-columns:1fr}}
+
+/* ---- SPEC-102: the Google Play badge (hidden until the app is public: play_listing_live) and the Google Analytics bar
+   (only while the owner turned Google Analytics on). Google's badge guidelines: the artwork as given, at least 40 px tall. */
+.play-badge{display:inline-flex;align-items:center}
+.play-badge[hidden]{display:none}
+.play-badge img{height:58px;width:auto;display:block}
+.foot .play-badge{margin:8px 0 0}
+.foot .play-badge a{padding:0;min-height:0}
+.stats-bar{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);color:var(--ink);border-top:2px solid var(--line);
+  box-shadow:0 -4px 16px rgba(0,0,0,.12);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.stats-bar p{margin:0 auto 8px;max-width:1120px}
+.stats-bar .row{display:flex;gap:10px;max-width:1120px;margin:0 auto}
+.stats-bar .btn{flex:1 1 0;min-height:48px;max-width:260px}

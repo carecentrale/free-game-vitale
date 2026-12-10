@@ -9,6 +9,7 @@
       <label class="muted">Game version <select id="insVersion"><option value="">All versions</option></select></label>
       <span id="insMsg" class="muted"></span>
     </div>
+    <div class="row" style="margin-bottom:8px" id="insSiteLinks"><span class="muted">Website numbers (SPEC-102):</span> <a href="https://vercel.com/fuzzy-hr/adventurers-of-drenerics/analytics" target="_blank" rel="noopener">Website visits</a> <a href="https://search.google.com/search-console/performance/search-analytics?resource_id=sc-domain%3Adreneric.com" target="_blank" rel="noopener">Google search</a></div>
     <div class="muted" style="margin-bottom:8px">Counts only: no visit code or world code is shown here. A detail is shown only when at least 3 different visits have it. Days are in world time (UTC).</div>
     <h3 style="margin:14px 0 6px">Sign-ups</h3>
     <div class="row" style="margin-bottom:8px"><label class="muted">Weeks <select id="funWeeks"><option value="4">Last 4 weeks</option><option value="8" selected>Last 8 weeks</option><option value="12">Last 12 weeks</option><option value="26">Last 26 weeks</option></select></label><span id="funMsg" class="muted"></span></div>
@@ -235,6 +236,22 @@
     <div id="shareSetMsg" class="muted" style="margin-top:6px"></div>
     <div id="rateParts"></div>
     <div class="muted">Rate the game (SPEC-058) is for grown-ups, in the parent area of the Android app only. Nothing is ever given for rating: Google does not allow it. Changes here are listed with who, when and Undo in "Market prices", under the log of changes.</div>
+  </div>
+
+  <div class="card hide" id="siteCard">
+    <b>Website and search (owner only)</b>
+    <div class="muted">SPEC-102. The website only: nothing here ever runs in the game, the Android app or the signed-in parent portal. Changes reach the website within 5 minutes. Every change is listed below with who, when and Undo.</div>
+    <table style="margin-top:8px">
+      <tr><td>Website visit counts (Vercel Web Analytics, no cookies)</td><td><select id="siteCounts"><option value="1">On</option><option value="0">Off</option></select></td></tr>
+      <tr><td>Google Play badge on the website (only once the app is public on Google Play)</td><td><select id="sitePlay"><option value="0">Off</option><option value="1">On</option></select></td></tr>
+      <tr><td>Google Analytics 4 (with the grown-up's yes in a bar)</td><td><select id="siteGa"><option value="0">Off</option><option value="1">On</option></select></td></tr>
+      <tr><td>Google Analytics 4 measurement ID</td><td><input id="siteGaId" autocomplete="off" spellcheck="false" placeholder="G-XXXXXXXXXX" style="max-width:220px"></td></tr>
+      <tr><td>Search Console code (the content="..." of Google's tag; one per line, up to 5)</td><td><textarea id="siteGsc" rows="2" autocomplete="off" spellcheck="false" style="max-width:420px;width:100%"></textarea></td></tr>
+    </table>
+    <div class="muted">Turning this on adds a cookie bar to the website and changes the privacy page. The game and the app are never affected.</div>
+    <div class="muted">The ID takes only G- followed by capital letters and digits, and a code only letters, digits, - and _: the website builds Google's tag itself, so nothing typed here can run as code.</div>
+    <p><button class="secondary" id="siteSave">Save</button> <span id="siteMsg" class="muted"></span></p>
+    <div id="siteLog"></div>
   </div>
 
   <div class="card hide" id="treesCard">

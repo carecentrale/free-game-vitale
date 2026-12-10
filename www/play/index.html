@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.278 (3D)</title>
+<title>Play Adventurers of Drenerics in your browser</title>
+<meta name="game-version" content="0.6.279">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -23,7 +25,7 @@
   var id = function () { return Math.random().toString(36).slice(2) + Date.now().toString(36); };
   var S = window.__startup = {
     done: false,
-    version: (document.title.match(/v(\d+\.\d+\.\d+)/) || [])[1] || '',
+    version: ((document.querySelector && document.querySelector('meta[name="game-version"]') || {}).content || '').replace(/[^0-9.]/g, ''),
     visit: id(),
     sent: 0, seen: {}, card: null, lines: [], busy: false,
   };
@@ -9009,6 +9011,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.279', title: 'A website that is easier to find', items: [
+    'Small changes behind the scenes: the game plays the same.',
+  ], web: [
+    'Every website page has its own clear title and description for search engines, and the site map says when each page last changed.',
+    'The website counts visits without cookies and never in the game, the app or the signed-in parent pages. Browsers that ask not to be tracked are not counted.',
+  ] },
   { v: '0.6.278', title: 'Castle chats and Mirelo speak your language', items: [
     'When French or Spanish is on, castle staff and Teacher Mirelo answer in your language.',
   ] },
@@ -22533,7 +22541,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.278';
+const VERSION = '0.6.279';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

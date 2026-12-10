@@ -63,14 +63,14 @@ test('every button the guide names in the parent area is in the game', () => {
 
 test('the home page, the guide and the release notes link to each other', () => {
   const home = read('www/index.html');
-  assert.ok(home.includes('href="/how-to-play.html"') && home.includes('href="/release-notes.html"'));
+  assert.ok(home.includes('href="/help/playing/"') && home.includes('href="/release-notes.html"'));   // SPEC-102: straight to the guide's address, no redirect
   assert.ok(guide.includes('href="/release-notes.html"') && guide.includes('href="/play/"'));
   assert.ok(read(NOTES_FILE).includes('href="/how-to-play.html"'));
 });
 
 test('the new pages lead nowhere outside the site', () => {
-  for (const p of ['www/how-to-play.html', NOTES_FILE]) {
-    const out = [...read(p).replace(/<link rel="canonical" href="https:\/\/dreneric\.com\/[^"]*">/, '').matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1]).filter(u => !u.startsWith('/') && !u.startsWith('#'));
+  for (const p of ['www/how-to-play.html', NOTES_FILE]) {   // SPEC-102: the hidden Play badge is the one outside link allowed
+    const out = [...read(p).replace(/<span class="play-badge" data-play-badge hidden>[\s\S]*?<\/span>/g, '').replace(/<link rel="canonical" href="https:\/\/dreneric\.com\/[^"]*">/, '').matchAll(/(?:href|src)="([^"]+)"/g)].map(m => m[1]).filter(u => !u.startsWith('/') && !u.startsWith('#'));
     assert.deepEqual(out, [], p + ' has outside links');
   }
 });
@@ -79,6 +79,11 @@ test('the home page shows the Google Play badge only once the game is public on 
   const home = read('www/index.html');
   assert.ok(home.includes('href="/play/"'), 'the Play now button is gone');
   // PLAY_PUBLIC in scripts/site-pages.mjs is set to true on the day the game is public on Google Play
-  if (PLAY_PUBLIC) assert.ok(home.includes('href="https://play.google.com/store/apps/details?id=com.drenerics.adventurers"'), 'no Play Store link with the app id');
-  else assert.ok(!home.includes('play.google.com') && !/coming soon[^<]*google play|google play[^<]*coming soon/i.test(home), 'the badge shows, or says coming soon, before the game is public');
+  // SPEC-102 part E: the badge is in the page but hidden; www/site-counts.js shows it only while the owner's play_listing_live
+  // is on (the day the game is public on Google Play), never in the app. Every badge is hidden and carries the referrer.
+  const badges = [...home.matchAll(/<span class="play-badge" data-play-badge( hidden)?><a href="([^"]+)"/g)];
+  assert.ok(badges.length >= 2, 'the badge beside Play now and in the footer');
+  for (const b of badges) { assert.equal(b[1], ' hidden', 'a badge shows before the switch'); assert.equal(b[2], 'https://play.google.com/store/apps/details?id=com.drenerics.adventurers&amp;referrer=utm_source%3Ddreneric_site'); }
+  const rest = home.replace(/<span class="play-badge" data-play-badge hidden>[\s\S]*?<\/span>/g, '');
+  assert.ok(!rest.includes('play.google.com') && !/coming soon[^<]*google play|google play[^<]*coming soon/i.test(home), 'a Play link outside the badge, or coming soon');
 });

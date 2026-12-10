@@ -23,12 +23,6 @@
       "schedule": "17 9 * * *"
     }
   ],
-  "rewrites": [
-    {
-      "source": "/parents",
-      "destination": "/admin.html"
-    }
-  ],
   "headers": [
     {
       "source": "/audio/music/(.*)",
@@ -38,6 +32,39 @@
           "value": "*"
         }
       ]
+    },
+    {
+      "source": "/admin.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/owner-admin.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/assetlinks.json",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/parents",
+      "destination": "/admin.html"
     }
   ],
   "git": {

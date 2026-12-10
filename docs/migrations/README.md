@@ -80,6 +80,8 @@ Checked on 22 Nov 2026: each file below has the same text as the step recorded i
 | 67 | 0064_teacher_mirelo.sql | 10 Dec 2026 at about 4:05 PM Toronto time, through the Supabase SQL Editor in Nick's Chrome (apply_migration timed out on its approval prompt), so it is not in list_migrations; checked with a read-only query (16 mirelo functions, parent_settings.mirelo_live, cron mirelo_purge_daily, 5 settings, anon cannot call mirelo_talk_begin) | Written 10 Dec 2026 (SPEC-027 v5 without its passes, EPIC-18; Nick approved the privacy wording, 10 Dec). Checked first on a local Postgres 16 with every earlier migration: applies, runs twice, and the undo works. Undo: 0064_teacher_mirelo_rollback.sql (not a step; run only to undo). Independent of 0063 |
 | 68 | 0065_signup_funnel_step9.sql | 0065_signup_funnel_step9 (10 Dec 2026, 21:35 UTC, by the Supabase connector's apply_migration, Nick's yes on the card) | Written 10 Dec 2026 (game 0.6.276). The sign-up chart also counts step 9, What to teach (`signup_funnel`'s two step patterns). Undo: 0065_signup_funnel_step9_rollback.sql (not a step) |
 
+**Written, not applied yet:** `0066_site_settings.sql` (10 Dec 2026, SPEC-102 part H: the owner's "Website and search" settings `site_settings`, its log `site_settings_log`, and `site_public()` for the website). Undo: `0066_site_settings_rollback.sql` (not a step).
+
 **Not applied:** `0008_guardian_packages.sql` (purchases, waits for the parent's approval). Its tables are not in the live database. Superseded by 0043 and 0044 (SPEC-082, SPEC-083): never apply it.
 
 Two files start with 0009: delete_my_data was written on the 0.6.70 branch at the same time as game_settings.

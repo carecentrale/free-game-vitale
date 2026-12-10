@@ -74,6 +74,9 @@ function show(view) {
   $('signOut').classList.toggle('hide', view === 'signin');   // SPEC-098: Sign out sits in the top bar
   // SPEC-084: the sign-in card is part of the parents page; a visitor sees the page, a signed-in grown-up the portal
   document.documentElement.classList.toggle('signedin', view !== 'signin');
+  // SPEC-102: the signed-in portal is never counted: the website's counter stops for the rest of this page as soon as a
+  // grown-up is in (www/site-counts.js; a page opened while signed in never loads it)
+  if (view !== 'signin') { try { if (window.dreSite) window.dreSite.stop(); } catch (e) {} }
   if (view === 'signin') landingStart();
 }
 
@@ -191,6 +194,8 @@ async function load() {
   $('worldsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-113: owner only, and checked by the database
   if (session.user.email === OWNER_EMAIL) loadWorldsAdmin().catch(e => { $('worldsMsg').textContent = 'Not available: ' + e.message; });
   if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
+  $('siteCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-102: owner only, and checked by the database
+  if (session.user.email === OWNER_EMAIL) loadSiteCard().catch(e => { $('siteMsg').textContent = 'Not available: ' + e.message; });
 
   const since = new Date(Date.now() - 14 * DAY).toISOString();
   const [ev, er] = await Promise.all([
@@ -2244,6 +2249,52 @@ $('marketLog').addEventListener('click', async e => {
   $('marketMsg').textContent = error ? 'Not undone: ' + error.message : data && data.length ? 'Undone: the old value is back.' : 'Not undone: only the owner\'s account can change this.';
   loadMarketPrices();
 });
+// ---- Website and search (SPEC-102 part H): the owner's card ----
+// Five settings in site_settings (migration 0066), each change logged by the database with who and when, and Undo here.
+// The website reads them through /api/site-settings (kept 5 minutes). The checks below match the database's own.
+const SITE_KEYS = { site_counts_on: 'Website visit counts', play_listing_live: 'Google Play badge', ga_on: 'Google Analytics 4', ga_id: 'Google Analytics 4 ID', gsc_codes: 'Search Console codes' };
+const siteGaOk = v => v === '' || /^G-[A-Z0-9]{4,16}$/.test(v);
+const siteGscClean = v => String(v || '').split(/[\r\n]+/).map(x => x.trim()).filter(Boolean);
+const siteGscOk = list => list.length <= 5 && list.every(c => /^[A-Za-z0-9_-]{10,100}$/.test(c));
+let siteNow = {}, siteLogRows = [];
+async function loadSiteCard() {
+  const [st, log] = await Promise.all([
+    sb.from('site_settings').select('key,value'),
+    sb.from('site_settings_log').select('id,key,old_value,new_value,changed_at,who').order('changed_at', { ascending: false }).limit(40),
+  ]);
+  if (st.error) { $('siteMsg').textContent = /relation|does not exist/.test(st.error.message) ? 'The database is not ready yet (migration 0066).' : 'Not available: ' + st.error.message; return; }
+  siteNow = {}; for (const r of st.data || []) siteNow[r.key] = r.value;
+  $('siteCounts').value = siteNow.site_counts_on ?? '1'; $('sitePlay').value = siteNow.play_listing_live ?? '0'; $('siteGa').value = siteNow.ga_on ?? '0';
+  $('siteGaId').value = siteNow.ga_id ?? ''; $('siteGsc').value = siteNow.gsc_codes ?? '';
+  siteLogRows = log.data || [];
+  const shown = v => v === null || v === undefined ? '(start)' : v === '' ? '(empty)' : v === '1' ? 'On' : v === '0' ? 'Off' : v.replace(/\n/g, ', ');
+  $('siteLog').innerHTML = siteLogRows.length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + siteLogRows.map(r =>
+    `<tr><td>${esc(SITE_KEYS[r.key] || r.key)}</td><td>${esc(shown(r.old_value))}</td><td>${esc(shown(r.new_value))}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.who === 'owner' ? 'Owner' : 'Automatic'}</td><td>${r.old_value === null ? '' : `<button class="secondary" data-siteundo="${r.id}">Undo</button>`}</td></tr>`).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
+}
+async function saveSiteCard() {
+  const gaId = $('siteGaId').value.trim().toUpperCase(), gsc = siteGscClean($('siteGsc').value);
+  if (!siteGaOk(gaId)) { $('siteMsg').textContent = 'Not saved: the Google Analytics 4 ID is G- followed by capital letters and digits (for example G-AB12CD34EF), or empty.'; return; }
+  if (!siteGscOk(gsc)) { $('siteMsg').textContent = 'Not saved: a Search Console code has only letters, digits, - and _ (10 to 100 of them), up to 5 codes, one per line. Paste only what is between the quotes after content=.'; return; }
+  if ($('siteGa').value === '1' && !gaId) { $('siteMsg').textContent = 'Not saved: fill the Google Analytics 4 ID before turning it on.'; return; }
+  const want = { site_counts_on: $('siteCounts').value, play_listing_live: $('sitePlay').value, ga_on: $('siteGa').value, ga_id: gaId, gsc_codes: gsc.join('\n') };
+  const changed = Object.entries(want).filter(([k, v]) => (siteNow[k] ?? null) !== v);
+  if (!changed.length) { $('siteMsg').textContent = 'Nothing changed.'; return; }
+  for (const [key, value] of changed) {
+    const { data, error } = await sb.from('site_settings').update({ value, changed_at: new Date().toISOString() }).eq('key', key).select('key');
+    if (error || !data || !data.length) { $('siteMsg').textContent = 'Not saved: ' + (error ? error.message : 'only the owner\'s account can change this.'); await loadSiteCard(); return; }
+  }
+  await loadSiteCard();
+  $('siteMsg').textContent = 'Saved. The website uses it within 5 minutes.';
+}
+$('siteSave').addEventListener('click', () => saveSiteCard().catch(e => { $('siteMsg').textContent = 'Not saved: ' + e.message; }));
+$('siteLog').addEventListener('click', async e => {
+  const b = e.target.closest('[data-siteundo]'); if (!b) return;
+  const r = siteLogRows.find(x => String(x.id) === b.dataset.siteundo); if (!r || r.old_value === null) return;
+  const { data, error } = await sb.from('site_settings').update({ value: r.old_value, changed_at: new Date().toISOString() }).eq('key', r.key).select('key');
+  await loadSiteCard();
+  $('siteMsg').textContent = error ? 'Not undone: ' + error.message : data && data.length ? 'Undone: the old value is back.' : 'Not undone: only the owner\'s account can change this.';
+});
+
 // ---- Trading (0.6.121, SPEC-051): the owner's card, and a parent's trades and world codes ----
 const TRADE_SETTING_NAMES = { fee_pct: 'Weekly trading fee (%)', giveaway_cap: 'Most gems a game can give away a day', rare_line: 'Rare line (usual value in gems)', shelf_size: 'Things on one shelf', per_player: 'Things one game can put up', shelf_days: 'Days on a shelf', moves_per_day: 'Moves between games a day', chest_storage: 'Chest storage spaces', actions_per_min: 'Trading actions a minute', big_trade_default: 'Big trade line to start' };
 let tradingState = null;

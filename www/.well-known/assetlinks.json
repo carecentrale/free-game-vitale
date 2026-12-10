@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.drenerics.adventurers",
+      "sha256_cert_fingerprints": ["89:9A:2C:3C:10:BD:C2:34:40:43:3C:B9:9C:7C:7F:9F:DF:B0:0C:2C:AD:79:DC:B9:08:8A:D0:7E:5B:24:E1:CA"]
+    }
+  }
+]

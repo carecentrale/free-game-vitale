@@ -6,6 +6,7 @@
 // does not carry the current version.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { glanceHtml } from '../www/glance.mjs';
 import { SITE_PREVIEW } from './shots-list.mjs';   // SPEC-136: the link preview picture   // SPEC-084: the parents page's Example card, the same card as the portal's
@@ -57,7 +58,7 @@ export const PLAY_PUBLIC = false;
 // address of each page, and which top-bar link it marks (null: none)
 export const SITE_PAGES = {
   'www/index.html': { path: '/', current: null },
-  'www/how-to-play.html': { path: '/how-to-play.html', current: 'how' },
+  'www/how-to-play.html': { path: '/how-to-play.html', current: 'how', redirect: true },   // vercel.json sends it to /help/playing/: never in the sitemap
   'www/release-notes.html': { path: '/release-notes.html', current: 'new' },
   'www/contact.html': { path: '/contact.html', current: 'contact' },
   'www/privacy.html': { path: '/privacy.html', current: null },
@@ -65,10 +66,10 @@ export const SITE_PAGES = {
   'www/unsubscribe.html': { path: '/unsubscribe.html', current: null, noPreview: true },   // parent emails' unsubscribe page (30 Nov 2026)
   'www/terms.html': { path: '/terms.html', current: null },
   'www/teachers.html': { path: '/teachers.html', current: null },
-  'www/delete-my-data.html': { path: '/delete-my-data.html', current: null },   // SPEC-010 (0.6.92)
+  'www/delete-my-data.html': { path: '/delete-my-data.html', current: null, noindex: true },   // SPEC-010 (0.6.92); SPEC-102: noindex
   'www/404.html': { path: '/404.html', current: null, noPreview: true },
   'www/admin.html': { path: '/parents', current: 'parents' },   // SPEC-084: the parents page (and the parent portal once signed in), served at /parents
-  'www/store/index.html': { path: '/store/', current: null },   // SPEC-029: the Drenerics Official Store (never linked from the game)
+  'www/store/index.html': { path: '/store/', current: null, noCount: true },   // SPEC-029: the Drenerics Official Store (never linked from the game); SPEC-102: not counted
 };
 // 0.6.157 (SPEC-081): the How to play guide lives in the help centre (/help/playing/; /how-to-play.html sends visitors there),
 // and Help is in the top bar and the footer of every page
@@ -103,13 +104,27 @@ export function helpText(lines) {
   flush();
   return out;
 }
-const helpShell = (title, desc, body, script = '') => `<!doctype html>
+// SPEC-102 part C: every indexed page's title is at most 60 characters and its description at most 155, counted as the
+// reader sees them (after &amp; and the like). Long help titles drop the site name, then are cut at a word.
+export const TITLE_MAX = 60, DESC_MAX = 155;
+export function fitText(t, max) {
+  t = String(t).replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1), sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:.!?-]+$/, '') + '…';
+}
+export function helpTitle(t) {
+  for (const x of [t + ': Adventurers of Drenerics help', t + ' | Drenerics help', t]) if (x.length <= TITLE_MAX) return x;
+  return fitText(t, TITLE_MAX);
+}
+export const helpDesc = t => fitText(String(t).replace(/^- /, ''), DESC_MAX);
+const helpShell = (title, desc, body, script = '', fullTitle = '') => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}: Adventurers of Drenerics help</title>
-<meta name="description" content="${esc(desc)}">
+<title>${esc(fullTitle || helpTitle(title))}</title>
+<meta name="description" content="${esc(helpDesc(desc))}">
 <!-- site-head -->
 <!-- /site-head -->
 </head>
@@ -180,7 +195,7 @@ fetch('https://rsrmuruskjtnxqmzvmnl.supabase.co/rest/v1/rpc/help_popular', { met
     if (list.length) document.getElementById('popular').replaceChildren(...list.map(r => helpLi(SHOWN[r.id][1], SHOWN[r.id][0], '')));
   }).catch(() => {});
 </script>
-` + openScript('home', 'home'));
+` + openScript('home', 'home'), 'Help centre: Adventurers of Drenerics');   // SPEC-102 part D
   // Playing: the How to play guide as it is
   pages[HELP_PLAYING] = guide.replace(/<title>[^<]*<\/title>/, '<title>How to play: Adventurers of Drenerics help</title>')
     // The crumbs go inside <main>: .guide is a two-column grid (side list, article), so a third child pushed the article under the side list (fixed 4 Dec 2026)
@@ -191,7 +206,8 @@ fetch('https://rsrmuruskjtnxqmzvmnl.supabase.co/rest/v1/rpc/help_popular', { met
     crumbs([null, gu.name]) + `\n  <h1>${esc(gu.name)}</h1>\n  <p>Short answers for parents, guardians and teachers. Can't find it? See <a href="/help/contact/">Contact</a>.</p>\n  <ul class="help-list">` +
     shown.filter(a => a.section === 'grownups').map(a => `<li><a href="${a.path}">${esc(a.title)}</a> <span class="muted">Last changed ${esc(a.changed)}</span></li>`).join('') + '</ul>', openScript('grownups', 'list'));
   for (const a of shown.filter(x => x.section === 'grownups'))
-    pages[helpFile(a.path)] = helpShell(a.title, a.text[0].slice(0, 155), crumbs([gu.path, gu.name], [null, a.title]) +
+    // SPEC-102: an article may give its own search title (seoTitle) and description (desc), e.g. where its first line names ages
+    pages[helpFile(a.path)] = helpShell(a.seoTitle || a.title, a.desc || a.text[0], crumbs([gu.path, gu.name], [null, a.title]) +
       `\n  <h1>${esc(a.title)}</h1>\n  <div class="muted">Last changed ${esc(a.changed)}</div>\n${helpText(a.text)}  <p class="muted">More help: <a href="${gu.path}">${esc(gu.name)}</a> · <a href="/help/contact/">Contact</a></p>`, openScript('grownups', a.id));
   // Contact
   pages[helpFile(con.path)] = helpShell(con.name, 'How to reach the Adventurers of Drenerics team, and what to include.',
@@ -229,15 +245,37 @@ export function siteHeader(current) {
 // too): nothing the app opens links to the website store (Google Play's payments rule)
 export const STORE_LINK = '/store/';
 export const footerHasStore = p => !!p && p !== '/' && !p.startsWith('/help/') && p !== '/parents';
-export function siteFooter(pagePath) {
+// SPEC-102: on counted pages the footer also holds the Google Play badge and "Website statistics" (both hidden until
+// www/site-counts.js shows them: the badge while play_listing_live is on, the link while Google Analytics is on).
+export function siteFooter(pagePath, page) {
   const links = FOOTER_LINKS.filter(([href]) => href !== STORE_LINK || footerHasStore(pagePath));
+  const counted = COUNTED(page);
   return `<footer class="foot"><div class="in">
-  <ul>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}</ul>
-  <p>${FOOTER_LINE}</p>
+  <ul>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}${counted ? '<li data-site-stats hidden><a href="#website-statistics">Website statistics</a></li>' : ''}</ul>
+  <p>${FOOTER_LINE}</p>${counted ? '\n  ' + playBadge('footer') : ''}
 </div></footer>`;
 }
 
+// ---- SPEC-102: search-friendly pages, visit counts and the Google Play badge ----
+// A page is counted (Vercel Web Analytics, and Google Analytics only while the owner turned it on and after a grown-up's
+// yes) only if it is an indexed website page and not the store: never unsubscribe, delete-my-data, 404, the redirected
+// /how-to-play.html, /play/ or the app. www/site-counts.js decides at run time (dreneric.com only, never in the app).
+export const COUNTED = page => !!page && !page.noPreview && !page.noindex && !page.redirect && !page.noCount;
+export const INDEXED = page => !!page && !page.noPreview && !page.noindex && !page.redirect;
+export const COUNTER_TAG = '<script defer src="/site-counts.js" data-count="1"></script>';
+export const PLAY_BADGE_IMG = '/badges/google-play-en.png';   // Google's official badge artwork (docs/ASSETS.md)
+export const playBadge = where => `<span class="play-badge" data-play-badge hidden><a href="https://play.google.com/store/apps/details?id=com.drenerics.adventurers&amp;referrer=utm_source%3Ddreneric_site" data-where="${where}"><img src="${PLAY_BADGE_IMG}" alt="Get it on Google Play" width="646" height="250"></a></span>`;
+// Organization and WebSite (part C). The app's VideoGame and MobileApplication are added by the server (middleware.js)
+// only while play_listing_live is on. No ratings or reviews made up by us.
+export const HOME_LD = [
+  { '@context': 'https://schema.org', '@type': 'Organization', name: 'Adventurers of Drenerics', url: 'https://dreneric.com/',
+    logo: 'https://dreneric.com/logo.png', email: 'support@send.dreneric.com',
+    contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'support@send.dreneric.com' } },
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Adventurers of Drenerics', url: 'https://dreneric.com/' },
+];
+
 // Tab icon and link preview tags. They only describe the page: they load nothing and name only the site's own address.
+// SPEC-102: noindex where the page must not be found by search, the home page's structured data, and the counter's loader.
 export function siteHead(page, html) {
   const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || 'Adventurers of Drenerics';
   const desc = (html.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '';
@@ -246,6 +284,9 @@ export function siteHead(page, html) {
 <link rel="icon" type="image/png" href="/icon-96.png" sizes="96x96">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">`;
   if (page.noPreview) return icons + '\n<meta name="robots" content="noindex">';
+  const extra = (page.noindex ? '\n<meta name="robots" content="noindex">' : '') +
+    (page.path === '/' ? '\n' + HOME_LD.map(o => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n') : '') +
+    (COUNTED(page) ? '\n' + COUNTER_TAG : '');
   return icons + `
 <link rel="canonical" href="${SITE}${page.path}">
 <meta property="og:type" content="website">
@@ -258,7 +299,7 @@ export function siteHead(page, html) {
 <meta property="og:image:width" content="${SITE_PREVIEW.width}">
 <meta property="og:image:height" content="${SITE_PREVIEW.height}">
 <meta property="og:image:alt" content="${SITE_PREVIEW.alt.en}">
-<meta name="twitter:card" content="summary_large_image">`;
+<meta name="twitter:card" content="summary_large_image">` + extra;
 }
 
 const block = (html, name, body) => {
@@ -273,7 +314,7 @@ export function withSiteBlocks(file, html) {
   if (!page) throw new Error('not a website page: ' + file);
   html = block(html, 'site-head', siteHead(page, html));
   html = block(html, 'site-header', siteHeader(page.current));
-  return block(html, 'site-footer', siteFooter(page.path));
+  return block(html, 'site-footer', siteFooter(page.path, page));
 }
 
 // ---- The parents page (SPEC-084): www/admin.html at /parents ----
@@ -399,11 +440,35 @@ ${entries}</main>
 }
 
 // ---- robots.txt and sitemap.xml (SPEC-055): every website page with a preview, never /admin.html ----
+// SPEC-102 part C: only pages that answer 200 with no redirect and are not noindex, each with <lastmod>: the day of the
+// page file's last change in git (today for a file changed but not yet committed). Where git cannot tell (a shallow
+// copy, as in CI), the date already in www/sitemap.xml is kept, so the file never changes by itself.
 export function robotsTxt() {
   return `User-agent: *\nDisallow: /admin.html\n\nSitemap: ${SITE}/sitemap.xml\n`;
 }
-export function sitemapXml() {
-  const urls = Object.values(SITE_PAGES).filter(p => !p.noPreview).map(p => `  <url><loc>${SITE}${p.path}</loc></url>`);
+export const sitemapPages = () => Object.entries(SITE_PAGES).filter(([, p]) => INDEXED(p));
+export function sitemapDatesNow() {
+  const out = {};
+  try { const m = fs.readFileSync(path.join(root, 'www/sitemap.xml'), 'utf8'); for (const x of m.matchAll(/<loc>([^<]+)<\/loc><lastmod>([0-9-]{10})<\/lastmod>/g)) out[x[1].slice(SITE.length)] = x[2]; } catch (e) {}
+  return out;
+}
+export function sitemapDatesGit(files) {
+  const out = {};
+  let shallow = true;
+  try { shallow = execFileSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: root, encoding: 'utf8' }).trim() !== 'false'; } catch (e) {}
+  if (shallow) return out;
+  const today = new Date().toISOString().slice(0, 10);
+  for (const [file, p] of files) {
+    try {
+      const dirty = execFileSync('git', ['status', '--porcelain', '--', file], { cwd: root, encoding: 'utf8' }).trim();
+      const d = dirty ? today : execFileSync('git', ['log', '-1', '--format=%cs', '--', file], { cwd: root, encoding: 'utf8' }).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) out[p.path] = d;
+    } catch (e) {}
+  }
+  return out;
+}
+export function sitemapXml(dates = sitemapDatesNow()) {
+  const urls = sitemapPages().map(([, p]) => `  <url><loc>${SITE}${p.path}</loc>${dates[p.path] ? `<lastmod>${dates[p.path]}</lastmod>` : ''}</url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 }
 
@@ -415,8 +480,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   console.log(`${NOTES_FILE}: ${list.length} versions, newest ${list[0].v}`);
   fs.writeFileSync(path.join(root, PLAY_NOTE_FILE), playNote(list));   // SPEC-115
   fs.writeFileSync(path.join(root, 'www/robots.txt'), robotsTxt());
-  fs.writeFileSync(path.join(root, 'www/sitemap.xml'), sitemapXml());
-  console.log('www/robots.txt and www/sitemap.xml written');
+  console.log('www/robots.txt written');
   for (const file of Object.keys(SITE_PAGES)) {
     if (file === NOTES_FILE) continue;
     const p = path.join(root, file);
@@ -432,4 +496,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const pages = helpPages(helpList(), fs.readFileSync(path.join(root, GUIDE_FILE), 'utf8'));
   for (const [file, html] of Object.entries(pages)) { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), html); }
   console.log('help centre: ' + Object.keys(pages).length + ' pages written');
+  // last, so the dates see every page written above (SPEC-102)
+  fs.writeFileSync(path.join(root, 'www/sitemap.xml'), sitemapXml({ ...sitemapDatesNow(), ...sitemapDatesGit(sitemapPages()) }));
+  console.log('www/sitemap.xml written');
 }
