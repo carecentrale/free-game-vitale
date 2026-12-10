@@ -51,7 +51,7 @@ export const JOBS = {
 export const MORE_ACT_WORDS = { bridge: 'greeting travellers at the bridge', tower_lamps: 'lighting the tower lanterns', stall: 'setting out things at the market stall',
   garden_work: 'weeding the flower beds', banners: 'carrying the castle banner', parade: 'marching in the castle parade',
   town_wake: 'opening the shutters', town_meal: 'eating at home', home: 'at home for the night', mill: 'grinding grain at the windmill', chop: 'splitting logs in the wood yard',
-  pots: 'shaping a pot on the wheel', candles: 'dipping candles', weave: 'weaving cloth at the loom', market: 'shopping at the market', play_town: 'playing tag in the square',
+  pots: 'shaping a pot on the wheel', candles: 'dipping candles', weave: 'weaving cloth at the loom', market: 'looking at the market stalls', play_town: 'playing tag in the square',
   town_walk: 'walking to the town gate' };
 export const actWordsOf = a => ACT_WORDS[a] || MORE_ACT_WORDS[a] || 'busy with the day\'s work';
 export const SIZE_WORDS = { tower: 'a small tower house', castle: 'a castle', great: 'a great castle' };
