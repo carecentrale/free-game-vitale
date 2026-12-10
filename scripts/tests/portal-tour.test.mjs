@@ -14,7 +14,7 @@ const block = code.slice(code.indexOf('// ---- The portal tour (0.6.209, SPEC-10
 
 test('H: six stops in the order of the parts, words in the list, no library, never a setting changed', () => {
   assert.ok(block.length > 2000);
-  assert.deepEqual(list.tour.stops.map(s => s.part), ['home', 'activity', 'limits', 'learning', 'account', 'support']);
+  assert.deepEqual(list.tour.stops.map(s => s.part), ['home', 'activity', 'limits', 'learning', 'account', 'membership', 'support']);
   assert.deepEqual(list.tour.stops.map(s => s.part), list.parts.map(p => p.id));
   assert.match(list.tour.stops[2].line, /^Limits and safety\. Review these first/);
   assert.ok(!/upsert|\.insert\(|\.update\(|\.rpc\(/.test(block), 'the tour writes nothing but its record');
@@ -30,7 +30,7 @@ test('H: six stops in the order of the parts, words in the list, no library, nev
   assert.match(read('docs/EVENTS.md'), /`tour_skip`/);
 });
 
-test('in Chrome: Take the tour again walks the six parts with Back, Next and Skip', { skip: !process.env.CHROME_PATH && 'needs CHROME_PATH' }, async () => {
+test('in Chrome: Take the tour again walks the seven parts (Membership since SPEC-127) with Back, Next and Skip', { skip: !process.env.CHROME_PATH && 'needs CHROME_PATH' }, async () => {
   const { openPortal } = await import(pathToFileURL(path.join(root, 'scripts/portal-shots.mjs')).href);
   const { chromium } = createRequire(import.meta.url)('playwright');
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
@@ -42,13 +42,13 @@ test('in Chrome: Take the tour again walks the six parts with Back, Next and Ski
       await p.evaluate(() => document.getElementById('tourAgain').click());
       await p.waitForSelector('.tourcard');
       const seen = [];
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 7; i++) {
         seen.push(await p.evaluate(() => ({ head: document.getElementById('tourHead').textContent, lit: [...document.querySelectorAll('.tourlit')].map(e => e.dataset.part), part: location.hash })));
-        if (i === 1) { await p.click('[data-tour="back"]'); assert.match(await p.textContent('#tourHead'), /1 of 6/); await p.click('[data-tour="next"]'); }
-        if (i < 5) await p.click('[data-tour="next"]');
+        if (i === 1) { await p.click('[data-tour="back"]'); assert.match(await p.textContent('#tourHead'), /1 of 7/); await p.click('[data-tour="next"]'); }
+        if (i < 6) await p.click('[data-tour="next"]');
       }
-      assert.deepEqual(seen.map(s => s.head.replace(/.*: /, '')), ['1 of 6', '2 of 6', '3 of 6', '4 of 6', '5 of 6', '6 of 6']);
-      assert.deepEqual(seen.map(s => s.part), ['#home', '#activity', '#limits', '#learning', '#account', '#support']);
+      assert.deepEqual(seen.map(s => s.head.replace(/.*: /, '')), ['1 of 7', '2 of 7', '3 of 7', '4 of 7', '5 of 7', '6 of 7', '7 of 7']);
+      assert.deepEqual(seen.map(s => s.part), ['#home', '#activity', '#limits', '#learning', '#account', '#membership', '#support']);
       for (const s of seen) assert.equal(s.lit.length, 2, 'the tab and the part are lit');
       assert.match(await p.textContent('.tourcard'), /How to play/);
       // the card's buttons can be tapped (above the dimmed page)

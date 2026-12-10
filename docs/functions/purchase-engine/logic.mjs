@@ -235,3 +235,100 @@ export function readStripe(ev) {
 // The notices the webhook endpoint asks Stripe for (made with STRIPE_VERSION)
 export const STRIPE_EVENTS = ['checkout.session.completed', 'checkout.session.async_payment_succeeded', 'invoice.paid',
   'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'charge.refunded', 'charge.dispute.created'];
+
+// ---- Change or cancel your plan (SPEC-127 v2, EPIC-7; migration 0063) ----
+// The plans from smallest to largest. A move to a larger plan starts now (the difference for the days left is charged);
+// a move to a smaller one starts at the next payment date; Lifetime replaces a monthly plan (its unused days refunded).
+export const PLAN_RANK = { free: 0, supporter_monthly: 1, family_monthly: 2, supporter_lifetime: 3 };
+export const PLAN_NAMES = { free: 'Free', supporter_monthly: 'Guardian', family_monthly: 'Family', supporter_lifetime: 'Lifetime' };
+export const CANCEL_REASONS = ['cost', 'use', 'stopped', 'other'];
+export function planMove(from, to) {
+  if (!(from in PLAN_RANK) || !(to in PLAN_RANK) || from === to) return null;
+  if (from === 'supporter_lifetime') return null;   // Lifetime has no move down and no cancel: "Yours for good"
+  if (to === 'supporter_lifetime') return 'lifetime';
+  if (to === 'free') return 'cancel';
+  return PLAN_RANK[to] > PLAN_RANK[from] ? 'up' : 'down';
+}
+// The unused part of a payment, in cents, for the time left in its period (Lifetime over a monthly plan, two plans merged)
+export function prorate(paidCents, startSec, endSec, nowSec = Math.floor(Date.now() / 1000)) {
+  const len = Number(endSec) - Number(startSec);
+  if (!(paidCents > 0) || !(len > 0)) return 0;
+  const left = Math.min(len, Math.max(0, Number(endSec) - nowSec));
+  return Math.floor(paidCents * left / len);
+}
+// The website's plan calls: { action: 'change', to, step } | { action: 'cancel', reason?, step? } | { action: 'undo', step }
+export function readPlanCall(b) {
+  if (!b || typeof b !== 'object') return null;
+  const step = typeof b.step === 'string' && /^[A-Za-z0-9_-]{16,100}$/.test(b.step) ? b.step : null;
+  if (b.action === 'change') return b.to in PLAN_RANK && b.to !== 'free' ? { action: 'change', to: b.to, step } : null;
+  if (b.action === 'cancel') return { action: 'cancel', step, reason: CANCEL_REASONS.includes(b.reason) ? b.reason : null };
+  if (b.action === 'undo') return { action: 'undo', step };
+  return null;
+}
+// The plan kept when two are ever paid at once (part F): the larger one; the same size: the older one
+export function planKeep(a, b) {
+  const ra = PLAN_RANK[a.product] || 0, rb = PLAN_RANK[b.product] || 0;
+  if (ra !== rb) return ra > rb ? a : b;
+  return String(a.since || '') <= String(b.since || '') ? a : b;
+}
+// Google Play's page for one subscription (part E): cancel, card and restart are done there
+export const playManageUrl = product => 'https://play.google.com/store/account/subscriptions?sku=' + encodeURIComponent(product) + '&package=' + PACKAGE;
+// Stripe: the price for a plan (made fresh, as Checkout does, at Google Play's price for the country)
+export function stripePriceParams(product, cents, currency) {
+  return { currency: String(currency).toLowerCase(), unit_amount: cents, tax_behavior: 'exclusive', recurring: { interval: 'month' },
+    product_data: { name: product.name, tax_code: STRIPE_TAX_CODE, metadata: { product: product.product_id } } };
+}
+// Stripe: move up now, the difference for the days left charged at once; nothing changes if the payment fails
+export const stripeUpParams = (itemId, priceId, user, product) => ({ items: [{ id: itemId, price: priceId }], proration_behavior: 'always_invoice',
+  payment_behavior: 'error_if_incomplete', cancel_at_period_end: false, metadata: { user, product } });
+// Stripe: move down at the next payment date (a schedule of two phases, released after the second starts)
+export const stripeDownPhases = ({ curPrice, start, end, newPrice, user, product }) => ({ end_behavior: 'release',
+  phases: [{ items: [{ price: curPrice, quantity: 1 }], start_date: start, end_date: end, proration_behavior: 'none' },
+    { items: [{ price: newPrice, quantity: 1 }], start_date: end, proration_behavior: 'none', metadata: { user, product } }] });
+// Stripe's billing page shows only the card and invoices: plan changes and cancel happen on our page (builder question 2)
+export const STRIPE_PORTAL_CONFIG = { business_profile: { headline: 'Adventurers of Drenerics: card and invoices' },
+  features: { payment_method_update: { enabled: true }, invoice_history: { enabled: true }, subscription_cancel: { enabled: false },
+    subscription_update: { enabled: false }, customer_update: { enabled: false } }, default_return_url: SITE + '/parents#membership' };
+// A reminder is due a set number of days before a move down or an end, once
+export const remindDue = (c, days, now = Date.now()) => !!c && c.state === 'pending' && ['down', 'cancel'].includes(c.kind) && !c.reminded_at
+  && !!c.takes_effect && Date.parse(c.takes_effect) > now && Date.parse(c.takes_effect) - now <= days * 864e5;
+// The three plan emails to the payer (receipt of a change, the reminder, a payment problem). About their own purchase only:
+// plan names, dates and amounts; nothing about a child. English (the payer's language is not known to the server).
+const longDate = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Toronto', day: 'numeric', month: 'long', year: 'numeric' });
+const money = (c, cur) => (cur || 'CAD') + ' ' + (Number(c || 0) / 100).toFixed(2);
+export function planMail(kind, d) {
+  const name = id => PLAN_NAMES[id] || id || 'Free';
+  const where = 'You can see it in the parent portal, Membership: ' + SITE + '/parents#membership';
+  const safe = 'Every safety control stays free, for every child, on every plan.';
+  if (kind === 'change') {
+    const k = d.kind, at = d.at ? longDate(d.at) : '';
+    const what = k === 'up' ? `Your plan is now ${name(d.to)}. You paid ${money(d.cents, d.currency)} for the rest of this month; your payment date stays the same.`
+      : k === 'down' ? `Your plan moves from ${name(d.from)} to ${name(d.to)} on ${at}. You keep ${name(d.from)} until then.`
+      : k === 'cancel' ? `Your ${name(d.from)} plan ends on ${at}. You keep it until then, and then your family is on Free. Changed your mind? Tap Undo in Membership before then.`
+      : k === 'undo' ? `The change to your plan is undone. ${name(d.from)} renews as before, with no new charge.`
+      : k === 'lifetime' ? `Thank you for Lifetime. Your monthly ${name(d.from)} plan has stopped${d.cents ? `, and ${money(d.cents, d.currency)} for its unused days is refunded the way you paid` : ''}.`
+      : `Your family had two plans at once. We kept ${name(d.to)} and stopped ${name(d.from)}${d.cents ? `, refunding ${money(d.cents, d.currency)} for its unused days the way you paid` : ''}.`;
+    return { subject: 'Your plan has changed', lines: [what, safe, where] };
+  }
+  if (kind === 'remind') {
+    const at = longDate(d.at);
+    return { subject: d.kind === 'cancel' ? 'Your plan ends in ' + d.days + ' days' : 'Your plan changes in ' + d.days + ' days',
+      lines: [d.kind === 'cancel' ? `Your ${name(d.from)} plan ends on ${at}, and then your family is on Free.` : `Your plan moves from ${name(d.from)} to ${name(d.to)} on ${at}.`,
+        'On that day the daily gem chest stops (gems already earned stay), Activity history goes back 90 days, and extra cloud saves are locked, not deleted, for 12 months.',
+        'Changed your mind? Tap Undo in Membership before then.', safe, where] };
+  }
+  return { subject: 'Your payment needs a look', lines: [`The last payment for your ${name(d.from)} plan did not go through. You keep your plan for ${d.days} days while it is tried again.`,
+    d.source === 'play' ? 'Update your card in Google Play, Subscriptions.' : 'Update your card in Membership, Card and invoices.', where] };
+}
+// The whole email: who sent it, how to reach us and our mailing address (as every email to grown-ups). Sent only to the
+// payer's own sign-in address; never without a mailing address. No offers.
+const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export function planMailFull(m, to, address) {
+  if (!to || !/@/.test(to) || !String(address || '').trim()) return null;
+  const footer = ['This email is about your own plan with Adventurers of Drenerics. It goes only to the grown-up who pays.',
+    'Contact us: support@send.dreneric.com or ' + SITE + '/contact.html.', 'Our mailing address: ' + String(address).trim()];
+  return { from: FROM, reply_to: 'support@send.dreneric.com', to: [to], subject: m.subject, text: [...m.lines, '', '--', ...footer].join('\n'),
+    html: '<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;background:#f6e3c6;border:2px solid #9a6a3c;border-radius:14px;padding:18px;color:#3b2a1a">' +
+      `<h2 style="margin:0 0 12px">${escH(m.subject)}</h2>` + m.lines.map(l => `<p style="margin:0 0 10px;font-size:15px;line-height:1.5">${escH(l)}</p>`).join('') +
+      `<hr style="border:0;border-top:1px solid #9a6a3c"><p style="font-size:12px;line-height:1.5">${footer.map(escH).join('<br>')}</p></div>` };
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.269 (3D)</title>
+<title>Adventurers of Drenerics v0.6.270 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -8484,6 +8484,28 @@ const SUP_TEXT = {
   held: 'Your {n} extra cloud saves are kept, locked, until {date}. Become a Supporter again to use them.',
   heldSoon: 'Your extra cloud saves will be deleted on {date} ({days} days). Become a Supporter again to keep them.',
 };
+// SPEC-127 (EPIC-7): For grown-ups, Membership. Every word a grown-up reads there (the plan names stay Google Play's).
+const MEMBER_G = {
+  title: 'Your plan', plan: 'Plan', paidWith: 'Paid with', next: 'Next payment', card: 'Card on dreneric.com', play: 'Google Play', gift: 'A gift from us',
+  free: 'Free', safe: 'Every safety control is free, for every child, on every plan.', yours: 'Lifetime: yours for good.',
+  ends: 'Ends on {date}. You keep your plan until then, then your family is on Free.', moves: 'Moves to {name} on {date}.',
+  problem: 'Payment needs a look. You keep your plan for {days} days while Google Play tries again. Update your card in Google Play.',
+  problemCard: 'Payment needs a look. You keep your plan for {days} days while it is tried again. Update your card in the parent portal, Membership.',
+  change: 'Change plan', manage: 'Manage in Google Play', cancel: 'Cancel plan', keep: 'Keep my plan', back: 'Back',
+  cardHow: 'Paid by card. Manage or cancel it where it was bought.', cardWeb: 'This plan is paid by card on dreneric.com. Change it or cancel it in the parent portal, Membership.', cardBtn: 'Open Membership on the website',
+  pickHead: 'Change plan', current: 'Your plan',
+  up: 'Starts now. Google Play charges only the difference for the days left this month; your payment date stays the same.',
+  down: 'Starts on your next payment date. You keep {name} until then. Every safety control stays on, and gems your children have stay theirs.',
+  downFree: 'To move to Free, cancel your plan. You keep it until the end of the time you paid for.',
+  life: 'Lifetime is paid once. Your monthly plan then stops at once and Google Play refunds its unused days.',
+  upGo: 'Move to {name} now', downGo: 'Move to {name} at my next payment', lifeGo: 'Buy Lifetime',
+  cancelHead: 'Cancel plan', cancelLine: 'You keep {name} until the end of the time you paid for, then your family is on Free. There is no part refund. Changed your mind? Restart it in Google Play before then.',
+  cancelPlay: 'Tap Cancel plan to open your subscription in Google Play and cancel it there.',
+  why: 'Why are you cancelling? (optional)', reasons: { cost: 'Costs too much', use: "We don't use it enough", stopped: 'My child stopped playing', other: 'Something else' },
+  oldApp: 'Update the app to change your plan here, or tap Manage in Google Play.',
+  moved: 'Done. Google Play confirms the change; your plan card shows it in a moment.', signIn: 'Sign in under Account first to see your plan.',
+  open: 'Membership', openLine: 'Your family\'s plan: change it or cancel it.',
+};
 // What each package gives, in the words grown-ups read (from the owner's numbers). Mirelo's live talks are listed only
 // once they exist (SPEC-027): until then nothing is promised that the game cannot give.
 const MIRELO_LIVE = false;
@@ -8829,6 +8851,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.270', title: 'Behind the scenes for grown-ups', items: [
+    'Behind the scenes: a new part for grown-ups in For grown-ups.',
+  ], web: [
+    'Grown-ups: Membership on the parents page shows your plan, when it renews, your card and invoices. Move up or down, or cancel, with a short reason to pick and no text to type. A move down or a cancel starts at the end of the time you paid for, and you can undo it until then.',
+  ] },
   { v: '0.6.269', title: 'Packages on every device', items: [
     'Packages a grown-up has now show in the parent area on every device signed in with the same account.',
   ] },
@@ -21605,7 +21632,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.269';
+const VERSION = '0.6.270';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21909,10 +21936,11 @@ const MARKET_SETTINGS = [
   ['web_pay', 'engine', 0, 0, 1], ['stripe_tax', 'engine', 0, 0, 1], ['pay_budget_default', 'engine', 20, 5, 200],
   ['connect_tries', 'signup', 5, 1, 20], ['connect_rest_min', 'signup', 15, 1, 240], ['connect_days', 'signup', 7, 1, 30],   // 0.6.208 (SPEC-100 F): connecting children (the database reads them)
   ['plan_kids_free', 'signup', 1, 1, 20], ['plan_kids_paid', 'signup', 6, 1, 20], ['plan_adults_family', 'signup', 3, 1, 10],   // 0.6.208 (SPEC-100 J): the plan rules (the portal reads them)
-  ['tour_home', 'signup', 1, 0, 1], ['tour_activity', 'signup', 1, 0, 1], ['tour_limits', 'signup', 1, 0, 1], ['tour_learning', 'signup', 1, 0, 1], ['tour_account', 'signup', 1, 0, 1], ['tour_support', 'signup', 1, 0, 1],   // 0.6.209 (SPEC-100 H): the portal tour's stops (the website reads them)   // 0.6.206 (SPEC-100 E): the website's card payments (the game never pays by card)
+  ['tour_home', 'signup', 1, 0, 1], ['tour_activity', 'signup', 1, 0, 1], ['tour_limits', 'signup', 1, 0, 1], ['tour_learning', 'signup', 1, 0, 1], ['tour_account', 'signup', 1, 0, 1], ['tour_membership', 'signup', 1, 0, 1], ['tour_support', 'signup', 1, 0, 1],   // 0.6.209 (SPEC-100 H): the portal tour's stops (the website reads them)   // 0.6.206 (SPEC-100 E): the website's card payments (the game never pays by card)
   // 0.6.160 (SPEC-083): Supporter packages. Gems in each daily chest, Monthly's unopened days add up (1) or not (0), extra
   // cloud saves, days of gem history in the parent portal, days extra saves are held after Supporter ends
   ['sup_chest', 'supporter', 50, 0, 1000], ['sup_buildup', 'supporter', 1, 0, 1], ['sup_slots', 'supporter', 10, 0, 50], ['sup_history', 'supporter', 180, 90, 730], ['sup_hold', 'supporter', 365, 30, 1095],
+  ['plan_grace_days', 'supporter', 7, 1, 30], ['plan_remind_days', 'supporter', 7, 1, 30], ['plan_reason_cost', 'supporter', 1, 0, 1], ['plan_reason_use', 'supporter', 1, 0, 1], ['plan_reason_stopped', 'supporter', 1, 0, 1], ['plan_reason_other', 'supporter', 1, 0, 1],   // SPEC-127 (read by the server; here so both lists match)
   // 0.6.148 (SPEC-067): the parent portal. Minutes before For grown-ups closes by itself, lines shown before Show more, days the change history is kept
   ['portal_idle', 'portal', 2, 1, 10], ['portal_lines', 'portal', 4, 2, 20], ['portal_days', 'portal', 90, 30, 365],
   // 0.6.150 (SPEC-068): sign-in on the website (the game keeps them only so both lists stay the same): days a device is trusted,
@@ -22291,7 +22319,7 @@ function rateStore() {
 const appNative = () => { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); };
 const appSiteUrl = url => { const i = url.indexOf('#'), a = i < 0 ? url : url.slice(0, i), h = i < 0 ? '' : url.slice(i); return a + (a.includes('?') ? '&' : '?') + 'app=1' + h; };
 function appOpenSite(url) { if (navigator.onLine === false) return false; try { location.assign(appSiteUrl(url)); return true; } catch (e) { return false; } }
-const OUTSIDE_PAGES = { play: { store: true }, purchases: { url: 'https://dreneric.com/parents#purchases' } };   // 0.6.158 (SPEC-080): Purchases and receipts opens on the website
+const OUTSIDE_PAGES = { play: { store: true }, purchases: { url: 'https://dreneric.com/parents#purchases' }, membership: { url: 'https://dreneric.com/parents#membership' } };   // SPEC-127: the web game only (a card plan); the app never names the website for it   // 0.6.158 (SPEC-080): Purchases and receipts opens on the website
 async function openOutside(id) {
   const row = OUTSIDE_PAGES[id];
   if (row && row.url && appNative()) return appOpenSite(row.url);   // SPEC-029: from the app, the website shows no store
@@ -22919,6 +22947,10 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     '<div id="quizReport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="teachCtl" style="margin:0;text-align:left"></div>' +
     '</div>' +
+    '<div data-pscr="membership" style="display:none">' +
+    '<div id="pMember" style="margin:0 0 12px;text-align:left"></div>' +
+    '<div id="pSupport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '</div>' +
     '<div data-pscr="account" style="display:none">' +
     '<a id="parentLink" target="_blank" rel="noopener" style="display:block;background:#3b6fd8;color:#fff;border-radius:10px;padding:12px;text-decoration:none;font-weight:600;margin-bottom:6px">Open parent portal</a>' +
     '<div id="parentLinkNote" style="font-size:13px;opacity:.85;margin-bottom:10px;text-align:left">Opens the parent portal on the website, signed in with the same account. The first time on each device, it asks for a second step (an app or an emailed code).</div>' +
@@ -22933,7 +22965,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     '<button id="cloudOut" style="display:none;width:100%;background:transparent;color:#fff;border:1px solid #556;border-radius:10px;padding:8px;cursor:pointer">Sign out</button>' +
     '<div id="cloudSlots" style="margin-top:10px"></div>' +
     '</div>' +
-    '<div id="pSupport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pMemberLink" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="gateCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pHistory" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="shareCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
@@ -22983,10 +23015,10 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   // A signed-in grown-up's change is also written to parent_settings (changed_from 'game'), so it reaches the website and
   // their other devices, and the change history lists it. Closes by itself after the owner's portal_idle minutes.
   const P_FALLBACK = { parts: [{ id: 'home', name: 'Home' }, { id: 'activity', name: 'Activity' }, { id: 'limits', name: txtG('Limits and safety') }, { id: 'learning', name: 'Learning' }, { id: 'account', name: 'Account' }], rows: [] };
-  const P_ICON = { home: '&#127968;', activity: '&#128142;', limits: '&#128737;', learning: '&#128218;', account: '&#128100;' };
+  const P_ICON = { home: '&#127968;', activity: '&#128142;', limits: '&#128737;', learning: '&#128218;', account: '&#128100;', membership: '&#127915;' };
   let pList = null, pScreen = null, pTouch = 0, pHist = [], pHistShown = 0;
   fetch('/data/portal.json').then(r => r.ok ? r.json() : null).then(j => { if (j && Array.isArray(j.parts)) pList = j; }).catch(() => {});
-  const pParts = () => (pList || P_FALLBACK).parts.filter(p => !p.where || p.where.includes('game'));   // SPEC-098: Support is a website part
+  const pParts = () => (pList || P_FALLBACK).parts.filter(p => (!p.where || p.where.includes('game')) && (p.when !== 'offers' || BUY_ON.size > 0 || supIsOn()));   // SPEC-098: Support is a website part; SPEC-127: Membership while plans are offered or held
   const pRowOf = id => ((pList || P_FALLBACK).rows || []).find(r => r.id === id);
   const pDevice = () => isPhone() ? 'phone' : isTouch ? 'tablet' : 'computer';
   const pRec = (what, part) => { const d = `${what} ${part} game ${pDevice()}`; portalRecs.push(d); logEvent('parent_portal', d); };
@@ -23062,7 +23094,8 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
     limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderDunCtl(); },
     learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
-    account: () => { renderSupport(''); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
+    membership: () => { renderMember(''); renderSupport(''); },   // SPEC-127
+    account: () => { renderMemberLink(); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
   };
   function openScreen(id) {
     if (!P_RENDER[id]) return;
@@ -23161,7 +23194,8 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     if (!supOffers.length && !subs.length && !supIsOn()) return;   // nothing offered and nothing bought: the row stays hidden
     const head = `<div style="font-size:15px;font-weight:700">${esc(r.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(r.line)}</div>`;
     const NP = buyPlugin();
-    const mine = subs.map(x => { const o = supOffers.find(p => p.product_id === x.product) || { name: x.product };
+    const held = memberHeld();   // SPEC-127: a family with a plan changes it with Change plan on the card above
+    const mine = held ? '' : subs.map(x => { const o = supOffers.find(p => p.product_id === x.product) || { name: x.product };
       const card = supByCard(x.product);   // SPEC-029: bought by card: Google Play cannot manage it, and the app never says where
       return `<div style="margin:6px 0"><b>${esc(o.name)}</b>: ${esc(fillText(BUY_TEXT.state[x.state] || x.state, { until: x.until ? new Date(x.until).toLocaleDateString() : '' }))}` +
         (card ? ` <span style="font-size:13px">${esc(BUY_TEXT.card)}</span>` : '') +
@@ -23175,17 +23209,18 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     let offers = '';
     if (supOffers.length && !NP) offers = `<div style="font-size:13px">${esc(BUY_TEXT.webOnly)}</div>`;
     else if (supOffers.length && !pSigned()) offers = `<div style="font-size:13px">${esc(BUY_TEXT.signIn)}</div>`;
+    else if (held) offers = '';
     else offers = supOffers.filter(o => o.g && !(supIsOn() && isSupProduct(o.product_id) && (SUP.kind === 'lifetime' || o.product_id === 'supporter_monthly'))).sort((x, y) => (y.product_id === picked) - (x.product_id === picked)).map(o => `<div style="border:2px solid var(--wb);border-radius:14px;padding:10px;margin:8px 0;background:#fff6e6">` +
       `<div style="font-size:16px;font-weight:800">${esc(o.name)} <span style="float:right">${esc(o.g.priceString)}</span></div>${isSupProduct(o.product_id) ? giveList(o.product_id) : `<div style="font-size:14px;margin:4px 0">${esc(o.gives)}</div>`}` +
       (o.kind === 'subs' ? `<div style="font-size:13px;opacity:.85">${esc(fillText(BUY_TEXT.renew, { price: o.g.priceString }))}</div>` : '') +
       `<button data-supbuy="${esc(o.product_id)}" ${supBusy ? 'disabled' : ''} style="${pBtn}margin-top:6px;border:0;background:var(--wg);color:#fff">${o.product_id === picked ? 'Finish now' : 'Buy'}</button></div>`).join('');
     el.innerHTML = head + thanks + mine + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${offers}</div>` + freeLine + `<div id="pSupportMsg" style="font-size:14px;margin-top:6px">${msg || ''}</div>`;
   }
-  async function supBuy(id) {
-    const o = (supOffers || []).find(x => x.product_id === id), NP = buyPlugin(), say = t => renderSupport(esc(t));
+  async function supBuy(id, swap) {
+    const o = (supOffers || []).find(x => x.product_id === id), NP = buyPlugin(), say = t => swap ? renderMember(esc(t)) : renderSupport(esc(t));
     if (!o || !o.g || !NP || supBusy) return;
     if (navigator.onLine === false) { supFail('offline', id); return say(BUY_TEXT.offline); }
-    const cents = Math.round(Number(o.g.price) * 100), currency = String(o.g.currencyCode || '').toUpperCase();
+    const cents = swap && swap.mode === 'DEFERRED' ? 0 : Math.round(Number(o.g.price) * 100), currency = String(o.g.currencyCode || '').toUpperCase();
     supBusy = true;
     try {
       const passed = await grownupCheck('buy', 'money', { pinDone: true, cents });
@@ -23196,12 +23231,14 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       let tx = null;
       try {
         tx = await NP.purchaseProduct({ productIdentifier: id, productType: o.kind === 'subs' ? 'subs' : 'inapp', ...(o.kind === 'subs' ? { planIdentifier: o.plan_id } : {}),
-          appAccountToken: start.buyer, quantity: 1, isConsumable: false, autoAcknowledgePurchases: false });
+          appAccountToken: start.buyer, quantity: 1, isConsumable: false, autoAcknowledgePurchases: false,
+          ...(swap ? { oldPurchaseToken: swap.token, oldProductIdentifier: swap.product, replacementMode: swap.mode } : {}) });
       } catch (e) { supFail('cancelled', id); return say(BUY_TEXT.cancelled); }
       if (!tx || !tx.purchaseToken) { supFail('google', id); return say(BUY_TEXT.failed); }
       const v = await buyCall({ action: 'verify', product: id, token: tx.purchaseToken });
       if (v.ok && v.state === 'paid') {
         await buyGrants();
+        if (swap) { memberView = 'card'; return renderMember(esc(MEMBER_G.moved)); }
         return renderSupport(esc(fillText(BUY_TEXT.thanks, { name: o.name })) + ` <button data-supreceipt style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">Receipt</button>`);
       }
       if (v.ok) { supFail('pending', id); return say(BUY_TEXT.pending); }
@@ -23210,6 +23247,104 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     } catch (e) { supFail('server', id); return say(BUY_TEXT.failed); }
     finally { supBusy = false; }
   }
+  // ---- Membership in the game (SPEC-127 v2, EPIC-7) ----
+  // For grown-ups, Membership (also opened from Account): the Your plan card. A Google Play plan changes here with Google's
+  // replacement modes (move up: CHARGE_PRORATED_PRICE, now; move down: DEFERRED, at renewal) and is cancelled in Google
+  // Play (the optional reason, a fixed choice, is kept first). A card plan is changed on the website. Lifetime: yours for
+  // good. Nothing here is ever on a child's screen. Records: parent_portal (open membership); the server records plan_change.
+  let memberPlan = null, memberView = 'card', memberSwapOk = null;
+  const MEMBER_PRODUCTS = ['supporter_monthly', 'family_monthly', 'supporter_lifetime'], MEMBER_RANK = { supporter_monthly: 1, family_monthly: 2, supporter_lifetime: 3 };
+  const memberHeld = () => { const M = memberPlan || {}; if (M.lifetime) return 'supporter_lifetime'; const s = M.sub; return s && (s.state === 'active' || s.state === 'grace' || (s.state === 'cancelled' && s.until && Date.parse(s.until) > Date.now())) ? s.product : null; };
+  let memberNames = null;   // the plans' names from the products table (Google Play's product names), read once
+  const memberName = id => ((supOffers || []).find(o => o.product_id === id) || {}).name || (memberNames && memberNames[id]) || id;
+  const memberDay = iso => new Date(iso).toLocaleDateString(langNow ? langNow() : undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  function renderMemberLink() {
+    const el = document.getElementById('pMemberLink'); if (!el) return;
+    const on = pParts().some(p => p.id === 'membership');
+    el.innerHTML = on ? `<div style="font-size:15px;font-weight:700">${esc((pRowOf('support_game') || { name: MEMBER_G.open }).name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(MEMBER_G.openLine)}</div>` +
+      `<button data-memberopen style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${esc(MEMBER_G.open)}</button>` : '';
+    const b = el.querySelector('[data-memberopen]'); if (b) b.onclick = () => openScreen('membership');
+  }
+  async function renderMember(msg) {
+    const el = document.getElementById('pMember'); if (!el) return;
+    if (!pSigned()) { el.innerHTML = `<div style="font-size:14px">${esc(MEMBER_G.signIn)}</div>`; return; }
+    try { memberPlan = await gateHooks.rpc('plan_mine', {}); } catch (e) { memberPlan = memberPlan || null; }
+    if (!memberNames) { try { const r = await fetch(SB_URL + '/rest/v1/products?select=product_id,name', { headers: { apikey: SB_KEY } }); const d = r.ok ? await r.json() : []; memberNames = Object.fromEntries((Array.isArray(d) ? d : []).map(p => [p.product_id, p.name])); } catch (e) { memberNames = {}; } }
+    if (memberSwapOk === null) { const NP = buyPlugin(); try { memberSwapOk = !!(NP && NP.isSubscriptionReplacementSupported && (await NP.isSubscriptionReplacementSupported()).supported); } catch (e) { memberSwapOk = false; } }
+    const M = memberPlan || {}, sub = M.sub, held = memberHeld(), card = sub && sub.source === 'stripe', NP = buyPlugin();
+    const btn = (attr, word, main) => `<button ${attr} style="${pBtn}margin:4px 6px 4px 0;${main ? 'border:0;background:var(--wg);color:#fff' : 'border:2px solid var(--wb);background:#fff6e6;color:var(--wt)'}">${esc(word)}</button>`;
+    const box = inner => `<div style="border:3px solid var(--wb);border-radius:16px;padding:12px;background:#fff6e6;color:var(--wt)">${inner}</div>`;
+    const offer = id => (supOffers || []).find(o => o.product_id === id && o.g);
+    let h = '';
+    if (memberView === 'card') {
+      const name = held ? memberName(held) : M.now && M.now.kind === 'free' ? memberName('supporter_monthly') + ' (' + MEMBER_G.gift + ')' : MEMBER_G.free;
+      const price = held && offer(held) ? offer(held).g.priceString : '';
+      let status = '';
+      if (M.lifetime) status = MEMBER_G.yours;
+      else if (sub && sub.state === 'cancelled') status = fillText(MEMBER_G.ends, { date: memberDay(sub.until) });
+      else if (sub && sub.pending) status = fillText(MEMBER_G.moves, { name: memberName(sub.pending), date: memberDay(sub.until) });
+      const problem = sub && sub.state === 'grace' ? fillText(card ? MEMBER_G.problemCard : MEMBER_G.problem, { days: M.grace_days || 7 }) : '';
+      h = box(`<div style="font-size:18px;font-weight:900;margin-bottom:6px">${esc(MEMBER_G.title)}</div>` +
+        `<div style="font-size:15px"><b>${esc(MEMBER_G.plan)}:</b> ${esc(name)}${price ? ' · ' + esc(price) : ''}</div>` +
+        (sub || M.lifetime ? `<div style="font-size:15px"><b>${esc(MEMBER_G.paidWith)}:</b> ${esc(card ? MEMBER_G.card : MEMBER_G.play)}</div>` : '') +
+        (sub && sub.state === 'active' && sub.until && !sub.pending ? `<div style="font-size:15px"><b>${esc(MEMBER_G.next)}:</b> ${esc(memberDay(sub.until))}</div>` : '') +
+        (status ? `<div style="font-size:15px;font-weight:800;margin-top:6px">${esc(status)}</div>` : '') +
+        (problem ? `<div style="font-size:15px;font-weight:800;color:#a8321f;margin-top:6px">${esc(problem)}</div>` : '') +
+        `<div style="font-size:14px;margin:8px 0">${esc(MEMBER_G.safe)}</div>` +
+        (card ? (appNative() ? `<div style="font-size:14px;margin-bottom:6px">${esc(MEMBER_G.cardHow)}</div>`   // SPEC-029: the app never says where (Google Play's rule)
+          : `<div style="font-size:14px;margin-bottom:6px">${esc(MEMBER_G.cardWeb)}</div>${btn('data-mem="web"', MEMBER_G.cardBtn)}`) : '') +
+        (sub && !card && !M.lifetime && NP ? (sub.state !== 'cancelled' ? btn('data-mem="pick"', MEMBER_G.change, true) : '') + btn('data-mem="manage"', MEMBER_G.manage) + (sub.state !== 'cancelled' ? btn('data-mem="cancel"', MEMBER_G.cancel) : '') : '') +
+        (sub && !card && !NP ? `<div style="font-size:14px">${esc(BUY_TEXT.webOnly)}</div>` : '') +
+        (msg ? `<div style="font-size:14px;margin-top:6px">${msg}</div>` : ''));
+    } else if (memberView === 'pick') {
+      h = box(`<div style="font-size:18px;font-weight:900;margin-bottom:6px">${esc(MEMBER_G.pickHead)}</div>` + (memberSwapOk ? '' : `<div style="font-size:14px;margin-bottom:6px">${esc(MEMBER_G.oldApp)}</div>`) +
+        MEMBER_PRODUCTS.map(id => { const o = offer(id); if (id === held) return `<div style="margin:6px 0"><b>${esc(memberName(id))}</b> · ${esc(MEMBER_G.current)}</div>`;
+          if (!o) return '';
+          const up = MEMBER_RANK[id] > MEMBER_RANK[held], life = id === 'supporter_lifetime';
+          return `<div style="border:2px solid var(--wb);border-radius:14px;padding:10px;margin:8px 0"><div style="font-size:16px;font-weight:800">${esc(memberName(id))} <span style="float:right">${esc(o.g.priceString)}</span></div>` +
+            `<div style="font-size:14px;margin:4px 0">${esc(life ? MEMBER_G.life : up ? MEMBER_G.up : fillText(MEMBER_G.down, { name: memberName(held) }))}</div>` +
+            (life || memberSwapOk ? btn(`data-mem="${life ? 'life' : up ? 'up' : 'down'}" data-to="${id}"`, fillText(life ? MEMBER_G.lifeGo : up ? MEMBER_G.upGo : MEMBER_G.downGo, { name: memberName(id) }), true) : '') + '</div>'; }).join('') +
+        `<div style="font-size:14px;margin:6px 0">${esc(MEMBER_G.downFree)}</div>` + btn('data-mem="back"', MEMBER_G.back) + (msg ? `<div style="font-size:14px;margin-top:6px">${msg}</div>` : ''));
+    } else {
+      const reasons = (M.reasons && M.reasons.length ? M.reasons : Object.keys(MEMBER_G.reasons)).filter(k => MEMBER_G.reasons[k]);
+      h = box(`<div style="font-size:18px;font-weight:900;margin-bottom:6px">${esc(MEMBER_G.cancelHead)}</div><div style="font-size:15px;margin-bottom:6px">${esc(fillText(MEMBER_G.cancelLine, { name: memberName(held) }))}</div>` +
+        `<div style="font-size:14px;margin-bottom:6px">${esc(MEMBER_G.safe)} ${esc(MEMBER_G.cancelPlay)}</div><div style="font-size:15px;font-weight:700">${esc(MEMBER_G.why)}</div>` +
+        reasons.map(k => `<button data-memwhy="${k}" style="${pBtn}margin:4px 6px 4px 0;border:2px solid var(--wb);background:${memberWhy === k ? '#3b6fd8;color:#fff' : '#fff6e6;color:var(--wt)'}">${esc(MEMBER_G.reasons[k])}</button>`).join('') +
+        '<div style="margin-top:8px">' + btn('data-mem="docancel"', MEMBER_G.cancel, true) + btn('data-mem="back"', MEMBER_G.keep) + '</div>');
+    }
+    el.innerHTML = h;
+  }
+  let memberWhy = null;
+  async function memberSwap(to, mode) {
+    const NP = buyPlugin(), held = memberHeld();
+    if (!NP || !held) return;
+    let cur = null;
+    try { const { purchases } = await NP.getPurchases({ productType: 'subs' }); cur = (purchases || []).find(p => p.productIdentifier === held && p.purchaseToken); } catch (e) {}
+    if (!cur) return renderMember(esc(MEMBER_G.oldApp));
+    return supBuy(to, { token: cur.purchaseToken, product: held, mode });
+  }
+  document.getElementById('pMember').addEventListener('click', async e => {
+    const w = e.target.closest('[data-memwhy]');
+    if (w) { memberWhy = memberWhy === w.dataset.memwhy ? null : w.dataset.memwhy; return renderMember(''); }
+    const b = e.target.closest('[data-mem]'); if (!b) return;
+    pTouch = Date.now();
+    const a = b.dataset.mem, NP = buyPlugin();
+    if (a === 'pick' || a === 'cancel') { memberView = a; memberWhy = null; pRec('plan_view', 'membership'); return renderMember(''); }
+    if (a === 'back') { memberView = 'card'; return renderMember(''); }
+    if (a === 'manage') { try { if (NP) await NP.manageSubscriptions(); } catch (x) {} return; }
+    if (a === 'web') { if (!appNative()) openOutside('membership'); return; }
+    if (a === 'up') return memberSwap(b.dataset.to, 'CHARGE_PRORATED_PRICE');
+    if (a === 'down') return memberSwap(b.dataset.to, 'DEFERRED');
+    if (a === 'life') { memberView = 'card'; return supBuy(b.dataset.to); }
+    if (a === 'docancel') {
+      // the reason (optional, a fixed choice) is kept first; the grown-up then cancels in Google Play itself
+      buyCall({ action: 'cancel', reason: memberWhy }).catch(() => null);
+      memberView = 'card';
+      try { if (NP) await NP.manageSubscriptions(); } catch (x) {}
+      return renderMember('');
+    }
+  });
+  // ---- end of membership in the game ----
   document.getElementById('pSupport').addEventListener('click', async e => {
     const b = e.target.closest('[data-supbuy]');
     if (b) return supBuy(b.dataset.supbuy);
@@ -31789,6 +31924,7 @@ langTable('staff', STAFF_TEXT);
 langTable('story', STORY_TEXT);
 langTable('stump', STUMP_TEXT);
 langTable('sup', SUP_TEXT);
+langTable('member', MEMBER_G);
 langTable('treeCard', TREE_CARD_TEXT);
 langTable('units', UNITS_TEXT);
 langTable('wl', WL_TEXT);
