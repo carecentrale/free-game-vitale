@@ -149,13 +149,14 @@ test('home page pictures: WebP from the game, width, height and a description; s
   let total = KB('www/index.html') + KB('www/site.css') + KB('www/logo.png') + KB('www/icon-96.png');
   for (const a of imgs) {
     const src = a.match(/src="([^"]+)"/)[1];
-    assert.match(src, /^\/home\/[a-z]+\.webp$/);
+    assert.match(src, /^\/home\/[a-z-]+\.webp$/);
     assert.match(a, /width="\d+" height="\d+"/);
     assert.match(a, /alt="[^"]{10,}"/);
     const kb = KB('www' + src);
     total += kb;
-    assert.ok(kb < (src.includes('hero') ? 250 : 150), src + ' is ' + kb.toFixed(0) + ' KB');
-    if (!src.includes('hero')) assert.match(a, /loading="lazy"/);
+    const top = src === '/home/castle.webp';   // SPEC-136: the hero in front of a castle
+    assert.ok(kb < (top ? 250 : 150), src + ' is ' + kb.toFixed(0) + ' KB');
+    if (!top) assert.match(a, /loading="lazy"/);
   }
   assert.ok(total < 1300, 'home page is ' + total.toFixed(0) + ' KB');
 });
@@ -191,7 +192,7 @@ test('the guide: a list that stays in view on a computer, "Jump to a part" on a 
   assert.equal((guide.match(/<a class="top" href="#main">Back to top<\/a>/g) || []).length, parts.length);
   assert.match(guide, /<section class="part grown">\n  <h2 id="grownups">/);
   parts.forEach((p, i) => assert.ok(guide.includes(`<h2 id="${p.id}">${i + 1}. `), 'numbering: ' + p.id));
-  for (const f of ['controls-phone', 'controls-computer']) {
+  for (const f of ['controls-phone-3d', 'controls-computer-3d']) {   // SPEC-136: the 3D hero
     assert.ok(guide.includes(`src="/guide/${f}.webp"`));
     assert.ok(KB(`www/guide/${f}.webp`) < 150);
   }
@@ -212,13 +213,13 @@ test('the six pages have the tab icon and link preview tags with their own title
     const title = html.match(/<title>([^<]+)<\/title>/)[1];
     assert.ok(html.includes('<link rel="icon" href="/favicon.ico"') && html.includes('<link rel="apple-touch-icon" href="/apple-touch-icon.png">'), file);
     assert.ok(html.includes(`<meta property="og:title" content="${title}">`), file);
-    assert.ok(html.includes(`<meta property="og:image" content="${SITE}/preview.png">`), file);
+    assert.ok(html.includes(`<meta property="og:image" content="${SITE}/preview-3d.jpg">`), file);   // SPEC-136: the wand hero
     assert.match(html, /<meta property="og:description" content="[^"]{20,}">/);
     for (const m of html.matchAll(/content="(https?:[^"]+)"/g)) assert.ok(m[1].startsWith(SITE), file + ' names ' + m[1]);
   }
   assert.ok(read('www/index.html').includes('<meta property="og:description" content="A block-building adventure for kids, teens and their families. Dig, build, collect gems and explore, in your browser.">'));
   assert.ok(read('www/how-to-play.html').includes('<title>How to play: Adventurers of Drenerics</title>'));
-  for (const f of ['favicon.ico', 'icon-96.png', 'icon-192.png', 'apple-touch-icon.png', 'preview.png']) assert.ok(fs.existsSync(path.join(root, 'www', f)), f);
+  for (const f of ['favicon.ico', 'icon-96.png', 'icon-192.png', 'apple-touch-icon.png', 'preview-3d.jpg']) assert.ok(fs.existsSync(path.join(root, 'www', f)), f);
   // SPEC-112: the tab icon, the top bar's mark and the home-screen icons are the app icon (the 3D hero), made by scripts/app-icon.py
   const ico = fs.readFileSync(path.join(root, 'www/favicon.ico'));
   assert.equal(ico.readUInt16LE(2), 1, 'favicon.ico is an icon file');
@@ -230,9 +231,7 @@ test('the six pages have the tab icon and link preview tags with their own title
     assert.equal(b[25], type, f + ' is a full square with no transparency');
   }
   assert.match(fs.readFileSync(path.join(root, 'scripts/app-icon.py'), 'utf8'), /favicon\.ico[\s\S]*icon-96\.png[\s\S]*icon-192\.png[\s\S]*apple-touch-icon\.png/);
-  assert.ok(KB('www/preview.png') < 200);
-  const png = fs.readFileSync(path.join(root, 'www/preview.png'));
-  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  assert.ok(KB('www/preview-3d.jpg') < 200);   // its size in pixels is checked in site-pictures.test.mjs (SPEC-136)
 });
 
 test('the page-not-found page: in the site\'s look, "This page is not here", Play now and Home, no script, kept out of search', () => {

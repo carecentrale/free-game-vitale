@@ -138,7 +138,7 @@ test('SPEC-057 done when 5: the game\'s name on the feature graphic is fully ins
 });
 
 test('SPEC-057: never in a picture: a world code, a typed name, an email address or a price (the script hides and never sets them)', () => {
-  const src = read('scripts/store-shots.mjs');
+  const src = read('scripts/store-shots.mjs') + read('scripts/shots-game.mjs');   // the shared helpers since SPEC-136
   assert.match(src, /name: 'Kestrel'/, 'the test hero has a name from the game\'s list');
   assert.doesNotMatch(src, /@[a-z0-9-]+\.[a-z]/i, 'no email address anywhere in the script');
   assert.match(src, /async function tidy\(page\)/);

@@ -109,6 +109,9 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A panel that grows (− and + beside sliders) is checked again on a phone on its side: it must still leave the top buttons free; put things side by side on short screens instead of under each other (0.6.222).
 - Keys shared by aiming and walking (0.6.195, SPEC-103): while the hero is at something that uses the arrows, A, D, digits or Space (a catapult), the keydown handler hands those keys to it first, `update()` zeroes the walk and blocks the jump, and only keys or the stick not used for aiming walk the hero off. Otherwise the hero walks or jumps while aiming.
 
+## Pictures of the game
+- Picture scripts (website, store) open the game through one shared helper (`scripts/shots-game.mjs`): a new card or first-time step at start (a safety card, Vital's offer, a step bar) is marked seen there, or every picture script quietly takes pictures with the card over them (SPEC-136, 10 Dec 2026).
+
 ## Server calls
 - Every database call made with the game's id and secret counts toward the server's 30 calls a minute per game (`actions_per_min`): count a feature's calls per tap, and keep the last good answer on screen when a call is refused, rather than blanking a list (0.6.231).
 

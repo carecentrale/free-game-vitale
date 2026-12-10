@@ -7,7 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { glanceHtml } from '../www/glance.mjs';   // SPEC-084: the parents page's Example card, the same card as the portal's
+import { glanceHtml } from '../www/glance.mjs';
+import { SITE_PREVIEW } from './shots-list.mjs';   // SPEC-136: the link preview picture   // SPEC-084: the parents page's Example card, the same card as the portal's
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GAME_FILE = 'build/prototype-3d-v7.html';
@@ -245,10 +246,11 @@ export function siteHead(page, html) {
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${desc}">
 <meta property="og:url" content="${SITE}${page.path}">
-<meta property="og:image" content="${SITE}/preview.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Adventurers of Drenerics logo: a floating block island with a castle">
+<meta property="og:image" content="${SITE}/${SITE_PREVIEW.file}">
+<meta property="og:image:type" content="${SITE_PREVIEW.type}">
+<meta property="og:image:width" content="${SITE_PREVIEW.width}">
+<meta property="og:image:height" content="${SITE_PREVIEW.height}">
+<meta property="og:image:alt" content="${SITE_PREVIEW.alt.en}">
 <meta name="twitter:card" content="summary_large_image">`;
 }
 

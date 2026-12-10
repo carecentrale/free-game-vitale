@@ -1,101 +1,34 @@
-// Takes the website's pictures of the game (SPEC-013 home page, SPEC-014 controls pictures) from the current game,
-// in a local browser with no internet, so they never fall behind the game. A tool for releases, not part of the site.
-//   CHROME_PATH=/usr/bin/google-chrome node scripts/site-shots.mjs            all pictures
-//   CHROME_PATH=/usr/bin/google-chrome node scripts/site-shots.mjs controls   only the two controls pictures
-// Writes WebP files to www/home/ and www/guide/ (needs Python with Pillow for the WebP step).
-// The pictures use a test game with made-up numbers and a name from the game's own list: never a real child's game,
-// and no world code. The owner looks at every picture before the home page goes live.
+// Takes the website's pictures of the game (SPEC-013 home page, SPEC-014 controls pictures, SPEC-136 the 3D hero) from the
+// current game, in a local browser with no internet, so they never fall behind the game. A tool for releases, not part of the site.
+//   CHROME_PATH=/usr/bin/google-chrome node scripts/site-shots.mjs                    every picture, into www/
+//   CHROME_PATH=/usr/bin/google-chrome node scripts/site-shots.mjs controls           only the two controls pictures
+//   CHROME_PATH=/usr/bin/google-chrome node scripts/site-shots.mjs --out /tmp/x       every picture, into another folder (to look first)
+//   CHROME_PATH=/usr/bin/google-chrome node scripts/site-shots.mjs castle blacksmith  only those pictures (ids or scenes)
+// Which pictures, their files, sizes and words: SITE_PICTURES in scripts/shots-list.mjs. The game opens the same way as for the
+// store pictures (scripts/shots-game.mjs): cards a returning player has seen are marked seen, Vital's adventure and the First
+// dive are stopped. The parent portal picture comes from scripts/portal-shots.mjs (stand-in data, no real account), so no
+// grown-up PIN is needed. Writes WebP files (needs Python with Pillow).
+// The pictures use the made-up test game (Kestrel, made-up numbers, no world code), never a real child's game.
+// The owner looks at every picture before the home page goes live.
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { SITE_PICTURES } from './shots-list.mjs';
+import { root, place, serve, launch, openGame, settle, tidy, findCastles, openCastle, standNear, zoomOut, webp } from './shots-game.mjs';
+import { openPortal } from './portal-shots.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const only = process.argv[2] || '';
-const tmp = fs.mkdtempSync('/tmp/shots-');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.glb': 'model/gltf-binary', '.png': 'image/png', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
-const SUPABASE_STUB = `const h = { get: (t, p) => p === 'then' ? (r) => r({ data: { session: null, user: null }, error: null }) : P, apply: () => P };
-const P = new Proxy(function () {}, h); export const createClient = () => P;`;
-const CENTER = 200000;
+const args = process.argv.slice(2);
+const outAt = args.indexOf('--out');
+const OUT = outAt >= 0 ? path.resolve(args[outAt + 1]) : path.join(root, 'www');
+const asked = args.filter((a, i) => a !== '--out' && i !== outAt + 1).flatMap(a => a === 'controls' ? ['controls-computer', 'controls-phone'] : [a]);
+const rows = SITE_PICTURES.filter(r => !asked.length || asked.includes(r.id) || asked.includes(r.scene));
+const tmp = fs.mkdtempSync('/tmp/site-shots-');
 
-function serve() {
-  const dir = path.join(root, 'www');
-  return new Promise(resolve => {
-    const server = http.createServer((req, res) => {
-      const p = path.join(dir, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
-      if (!p.startsWith(dir) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
-      res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream' });
-      fs.createReadStream(p).pipe(res);
-    });
-    server.listen(0, '127.0.0.1', () => resolve(server));
-  });
-}
-
-// A made-up test game: a name from the game's own list, made-up quiz numbers. Its world is not shared, so no code shows
-let SPOT = [CENTER + 0.5, 40, CENTER + 0.5];
-function testGame() {
-  return JSON.stringify({
-    v: 1, at: Date.now(), name: 'Kestrel', profile: { sex: 'boy', race: 'human', name: 'Kestrel' }, worldId: 'SHOTWORLD',
-    inv: { dirt: 6, stone: 4, gem: 3, pick: 1, sword: 1 }, qb: ['pick', 'sword', 'dirt', 'stone', null, null],
-    recent: ['pick', 'sword', 'dirt', 'stone'], sel: 0,
-    pw: { dig: { lvl: 4, xp: 0 }, build: { lvl: 3, xp: 0 }, inv: { lvl: 6, xp: 0 }, fight: { lvl: 3, xp: 0 } },
-    pos: SPOT, yaw: 0.6,
-    world: { v: 2, seed: 4242, edits: [] }, drops: [], skills: ['fireball'],
-    quiz: { math: { opened: 46, first: 31, later: 9, hints: 3, swaps: 1 }, words: { opened: 28, first: 17, later: 7, hints: 2, swaps: 1 }, since: '2026-11-02', last: '2026-11-22' },
-    levels: { band: 0, math: { use: 17, best: 17 }, words: { use: 9, best: 9 } },
-  });
-}
-
-async function openGame(browser, base, device) {
-  const page = await browser.newPage(device);
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
-  await page.route(/cdn\.jsdelivr\.net\/npm\/three@0\.160\.0\//, r => {
-    const local = path.join(root, 'node_modules', 'three', new URL(r.request().url()).pathname.replace('/npm/three@0.160.0/', ''));
-    return fs.existsSync(local) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(local) }) : r.fulfill({ status: 404, body: '' });
-  });
-  await page.route(/cdn\.jsdelivr\.net\/npm\/@supabase/, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: SUPABASE_STUB }));
-  await page.route(/\/rest\/v1\/game_settings/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-  await page.addInitScript(save => {
-    if (sessionStorage.getItem('seeded')) return;
-    localStorage.setItem('kidsgame.quiz', '0');
-    localStorage.setItem('kidsgame.vital', JSON.stringify({ on: false }));
-    localStorage.setItem('kidsgame.slot.0', save);
-    sessionStorage.setItem('kidsgame.choice', '0');
-    sessionStorage.setItem('seeded', '1');
-  }, testGame());
-  await page.goto(base + '/play/', { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.gameTest && typeof window.gameTest.stepFrames === 'function', null, { timeout: 120000 });
-  await page.waitForTimeout(4000);
-  return page;
-}
-const settle = async (page, n = 220) => { await page.evaluate(n => window.gameTest.stepFrames(Array(n).fill(1 / 30)), n); await page.waitForTimeout(2500); };
-async function shot(page, name, clip) {
-  const png = path.join(tmp, name + '.png');
-  await page.screenshot({ path: png, ...(clip ? { clip } : {}) });
-  return png;
-}
-// PNG to WebP at a width, under a size limit
-function webp(png, out, width, maxKB) {
-  const py = `
-import sys
-from PIL import Image
-src, out, w, kb = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
-im = Image.open(src).convert('RGB')
-im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
-for q in (82, 75, 68, 60, 52, 45):
-    im.save(out, 'WEBP', quality=q, method=6)
-    import os
-    if os.path.getsize(out) <= kb * 1024: break
-print(out, im.size, os.path.getsize(out) // 1024, 'KB')
-`;
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  process.stdout.write(execFileSync('python3', ['-c', py, png, out, String(width), String(maxKB)]).toString());
-}
-// Names the buttons on a controls picture: a label beside each on-screen control that is showing
+// The labels on the controls pictures: they name the game's own buttons, so a renamed button shows up here
+const CONTROL_LABELS = [
+  ['#stick', 'Thumb stick: walk', 'right'], ['#bJ', 'Jump', 'left'], ['#bH1', 'Hand button', 'left'],
+  ['#qb', 'Quick bar', 'above'], ['#bagBtn', 'Bag', 'below'], ['#teleBtn', 'Teleport', 'below'], ['#powersBtn', 'Powers', 'below2'],
+  ['#mapBtn', 'Map', 'below'], ['#settingsBtn', 'Settings', 'below2'], ['#viewBtn', 'Change view', 'below'], ['#chatBtn', 'Activity log', 'right'],
+];
 async function labelControls(page, labels) {
   await page.evaluate(labels => {
     const layer = document.createElement('div');
@@ -119,19 +52,9 @@ async function labelControls(page, labels) {
     document.body.append(layer);
   }, labels);
 }
-// The labels on the controls pictures: they name the game's own buttons, so a renamed button shows up here
-const CONTROL_LABELS = [
-  ['#stick', 'Thumb stick: walk', 'right'], ['#bJ', 'Jump', 'left'], ['#bH1', 'Hand button', 'left'],
-  ['#qb', 'Quick bar', 'above'], ['#bagBtn', 'Bag', 'below'], ['#teleBtn', 'Teleport', 'below'], ['#powersBtn', 'Powers', 'below2'],
-  ['#mapBtn', 'Map', 'below'], ['#settingsBtn', 'Settings', 'below2'], ['#viewBtn', 'Change view', 'below'], ['#chatBtn', 'Activity log', 'right'],
-];
 
-const server = await serve();
-const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch({ ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-// A green place to stand: the nearest spot in the test world where forest reaches 30 blocks all round
-async function findSpot() {
-  // 1: the nearest place where forest reaches 30 blocks all round (biomes are known everywhere at once)
+// A green place to stand for the forest pictures: the nearest dry grass in a forest 30 blocks all round
+async function findForest(browser, base, C0) {
   let page = await openGame(browser, base, { viewport: { width: 400, height: 300 } });
   const f = await page.evaluate(C => {
     const g = window.gameTest, ok = (x, z) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].every(([a, b]) => g.biomeAt(x + a, z + b) === 'forest');
@@ -140,14 +63,14 @@ async function findSpot() {
       if (ok(x, z)) return [x, z];
     }
     return null;
-  }, CENTER);
+  }, C0);
   await page.close();
-  if (f) SPOT = [f[0] + 0.5, 62, f[1] + 0.5];
-  // 2: standing there (so its land is made), the nearest dry grass with no water close by
+  if (!f) return null;
+  place.spot = [f[0] + 0.5, 62, f[1] + 0.5];
   page = await openGame(browser, base, { viewport: { width: 400, height: 300 } });
   await page.waitForTimeout(3000);
   const xz = await page.evaluate(([cx, cz]) => {
-    const g = window.gameTest, T = g.T, C = cx;
+    const g = window.gameTest, T = g.T;
     const top = (x, z) => { for (let y = 120; y > 0; y--) { const t = g.cellAt(x, y, z); if (t !== T.AIR && t !== undefined) return t; } return null; };
     const dry = (x, z) => [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12], [24, 24], [-24, -24], [24, -24], [-24, 24]].every(([a, b]) => top(x + a, z + b) === T.GRASS);
     const ok = (x, z) => [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]].every(([a, b]) => g.biomeAt(x + a, z + b) === 'forest');
@@ -156,71 +79,83 @@ async function findSpot() {
       if (ok(x, z) && dry(x, z)) return [x, z];
     }
     return null;
-  }, [SPOT[0] - 0.5, SPOT[2] - 0.5]);
+  }, [f[0], f[1]]);
   await page.close();
-  if (xz) SPOT = [xz[0] + 0.5, 62, xz[1] + 0.5];
-  console.log('standing at', SPOT.join(', '));
+  return xz ? [xz[0] + 0.5, 62, xz[1] + 0.5] : place.spot;
 }
-try {
-  await findSpot();
-  if (!only || only === 'controls') {
-    const pc = await openGame(browser, base, { viewport: { width: 1200, height: 750 } });
-    await settle(pc);
-    await labelControls(pc, CONTROL_LABELS);
-    webp(await shot(pc, 'controls-computer'), path.join(root, 'www/guide/controls-computer.webp'), 1200, 150);
-    await pc.close();
-    const phone = await openGame(browser, base, { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
-    await settle(phone);
-    await labelControls(phone, CONTROL_LABELS);
-    webp(await shot(phone, 'controls-phone'), path.join(root, 'www/guide/controls-phone.webp'), 1200, 150);
-    await phone.close();
-  }
-  if (!only || only === 'home') {
-    const page = await openGame(browser, base, { viewport: { width: 1200, height: 750 } });
-    await page.evaluate(() => { const s = document.getElementById('pad'); if (s) s.style.display = 'none'; });
-    await settle(page, 60);
-    webp(await shot(page, 'hero'), path.join(root, 'www/home/hero.webp'), 1200, 250);
-    // Dig and build: a hole dug to the right of the player and a small wall built to the left, the way a player would
-    await page.evaluate(() => {
-      const g = window.gameTest, W = innerWidth, H = innerHeight;
-      const hole = g.sightAt(W * 0.62, H * 0.66), wall = g.sightAt(W * 0.36, H * 0.6);
-      if (hole) { const [x, y, z] = hole.map(Math.floor); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) for (let d = 0; d < 1; d++) g.digCell(x + a - 1, y - d, z + b - 1); }
-      if (wall) { const [x, y, z] = wall.map(Math.floor); for (let a = 0; a < 4; a++) for (let h = 1; h <= 3; h++) g.placeCell(x + a - 2, y + h, z, h === 3 ? 'stone' : 'dirt'); }
-    });
-    await settle(page, 30);
-    await page.evaluate(() => { document.getElementById('chatPeek').style.opacity = '0'; });
-    webp(await shot(page, 'dig'), path.join(root, 'www/home/dig.webp'), 640, 150);
-    await page.evaluate(() => document.getElementById('powersBtn').click());
+
+// A wall of dirt topped with stone, built in front of the hero the way a player would
+const buildWall = page => page.evaluate(() => {
+  const g = window.gameTest, wall = g.sightAt(innerWidth * 0.36, innerHeight * 0.6);
+  if (wall) { const [x, y, z] = wall.map(Math.floor); for (let a = 0; a < 4; a++) for (let h = 1; h <= 3; h++) g.placeCell(x + a - 2, y + h, z, h === 3 ? 'stone' : 'dirt'); }
+});
+
+// Each scene: where the hero stands (forest or castle), the browser's size, and what is done before the picture
+const DESK = { viewport: { width: 1200, height: 750 } };
+const SCENES = {
+  // the home page's top picture: the hero in front of a castle on green hills (the store's first picture, the open land)
+  castle: { at: 'castle', device: DESK, async run(page, S) { await standNear(page, openCastle(S.castles, S.C), 75, 0.3, 0); await zoomOut(page, 3); await page.evaluate(() => window.gameTest.setPitch(-0.12)); await settle(page, 30); } },
+  // a wall the hero built on the grass, among trees
+  build: { at: 'forest', device: DESK, async run(page) { await settle(page, 60); await buildWall(page); await settle(page, 30); } },
+  // the Blacksmith's panel in a castle (repair and upgrade with gems); the panel is big enough to read at 640 wide
+  blacksmith: { at: 'castle', device: { viewport: { width: 960, height: 600 } }, async run(page, S) {
+    await standNear(page, S.C, 14);
+    await page.evaluate(() => { const g = window.gameTest; g.missions.open(g.missions.vendor('blacksmith')); });
     await page.waitForTimeout(1500);
-    // No world code on the website: hide the panel's "World ..." line
-    await page.evaluate(() => { for (const el of document.querySelectorAll('#powers *')) if (!el.children.length && /^World /.test(el.textContent.trim())) el.style.visibility = 'hidden'; });
-    webp(await shot(page, 'gems'), path.join(root, 'www/home/gems.webp'), 640, 150);
-    await page.evaluate(() => document.getElementById('powersBtn').click());
-    await page.evaluate(() => { window.gameTest.callFriend('add'); });
+  } },
+  // a quiz friend walks up to the hero
+  friend: { at: 'forest', device: DESK, async run(page) { await settle(page, 60); await buildWall(page); await page.evaluate(() => window.gameTest.callFriend('add')); await settle(page, 90); } },
+  // the map, seen from above
+  map: { at: 'forest', device: DESK, async run(page) { await settle(page, 60); await page.evaluate(() => window.gameTest.toggleMap(true)); await settle(page, 10); } },
+  // a maths question at the test game's level (48)
+  quiz: { at: 'castle', device: DESK, async run(page, S) {
+    await standNear(page, S.C, 70);
+    await page.evaluate(() => window.gameTest.callFriend('add'));
     await settle(page, 90);
-    webp(await shot(page, 'friends'), path.join(root, 'www/home/friends.webp'), 640, 150);
-    await page.evaluate(() => { window.gameTest.askKind('add'); window.gameTest.openQuiz(); });
+    await page.evaluate(() => { const g = window.gameTest; g.askKind('mul'); g.openQuiz(); });
     await page.waitForTimeout(1500);
-    webp(await shot(page, 'quiz'), path.join(root, 'www/home/quiz.webp'), 900, 150);
-    await page.evaluate(() => { window.gameTest.quizNotNow(); window.gameTest.removeFriend(); window.gameTest.toggleMap(true); });
-    await settle(page, 10);
-    webp(await shot(page, 'together'), path.join(root, 'www/home/together.webp'), 640, 150);
-    await page.evaluate(() => window.gameTest.toggleMap(false));
-    // The parent area, opened the way a grown-up does: five quick taps in the top-left corner
-    await page.evaluate(() => { const t = [...document.body.children].find(e => e.style.width === '70px' && e.style.height === '70px'); for (let i = 0; i < 5; i++) t.click(); });
-    await page.waitForTimeout(1500);
-    // Only the learning level and the learning report (made-up numbers from the test game), side by side
-    await page.evaluate(() => {
-      const box = document.querySelector('#parentArea > div');
-      for (const el of box.children) if (!['learnLevel', 'quizReport'].includes(el.id)) el.style.display = 'none';
-      box.style.maxWidth = '760px'; box.style.display = 'grid'; box.style.gridTemplateColumns = '1fr 1fr'; box.style.gap = '18px';
-      box.scrollTop = 0;
-    });
-    await page.waitForTimeout(800);
-    webp(await shot(page, 'report'), path.join(root, 'www/home/report.webp'), 900, 150);
-    await page.close();
+  } },
+  // the controls pictures, with every button named
+  'controls-computer': { at: 'forest', device: DESK, async run(page) { await settle(page); await labelControls(page, CONTROL_LABELS); } },
+  'controls-phone': { at: 'forest', device: { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+    async run(page) { await settle(page); await labelControls(page, CONTROL_LABELS); } },
+};
+
+const server = await serve();
+const base = `http://127.0.0.1:${server.address().port}`;
+const browser = await launch();
+try {
+  const S = {};
+  if (rows.some(r => SCENES[r.scene] && SCENES[r.scene].at === 'castle')) {
+    S.castles = await findCastles(browser, base);
+    S.C = S.castles[0];
+    if (!S.C) throw new Error('no castle with a sky harbour near the start of the test world');
+  }
+  if (rows.some(r => SCENES[r.scene] && SCENES[r.scene].at === 'forest')) S.forest = await findForest(browser, base, 200000);
+  for (const row of rows) {
+    const png = path.join(tmp, row.id + '.png'), out = path.join(OUT, row.file);
+    if (row.scene === 'portal') {
+      // the parent portal's Home with stand-in data (a made-up family and a made-up example.com address)
+      const page = await openPortal(browser, { width: 1000, height: 625 });
+      await page.waitForSelector('#portalTabs button, #portalTabs a', { timeout: 15000 });
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: png });
+      await page.close();
+    } else {
+      const sc = SCENES[row.scene];
+      if (!sc) throw new Error('no scene for ' + row.id);
+      if (sc.at === 'forest' && S.forest) place.spot = S.forest;
+      if (sc.at === 'castle') place.spot = [S.C.x + 0.5 - 90, 62, S.C.z + 0.5 - 40];
+      const page = await openGame(browser, base, sc.device);
+      await sc.run(page, S);
+      await tidy(page);
+      await page.screenshot({ path: png });
+      await page.close();
+    }
+    webp(png, out, row.width, row.height, row.kb);
   }
 } finally {
   await browser.close();
   server.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
 }
