@@ -1926,9 +1926,23 @@ const MARKET = [
   ['lives_pass', 'lives', 80, 0, 100, false, 'Pass share: a plan keeps at least this percent of its lines, or it is written again once'],
   ['lives_run_day', 'lives', 0, 0, 6, false, 'Run day (0 Sunday to 6 Saturday, Toronto), for the week after'],
   ['lives_run_hour', 'lives', 3, 0, 23, false, 'Run hour (Toronto)'],
+  // 0.6.250 (SPEC-110): castle chats; the switch and the daily spark cap are the grown-up's (parent_settings)
+  ['chat_free', 'chats', 3, 0, 100, false, 'Castle chats a day, Free plan (per child)'],
+  ['chat_guardian', 'chats', 20, 0, 100, false, 'Castle chats a day, Guardian (Supporter Monthly, or a free grant)'],
+  ['chat_family', 'chats', 40, 0, 100, false, 'Castle chats a day, Family'],
+  ['chat_lifetime', 'chats', 40, 0, 100, false, 'Castle chats a day, Lifetime'],
+  ['spark_chat', 'chats', 1, 1, 100, false, 'Talk sparks a castle chat uses (economy marker)'],
+  ['spark_mirelo', 'chats', 10, 1, 100, false, 'Talk sparks a live talk with Mirelo will use (SPEC-027, later; economy marker)'],
+  ['spark_cap_default', 'chats', 10, 0, 40, false, 'Extra chats a day from sparks, at most, until a grown-up sets it'],
+  ['chat_max_len', 'chats', 160, 60, 200, false, 'Longest answer (characters)'],
+  ['chat_price_in', 'chats', 0.10, 0, 100, true, 'Model price in (US dollars per million input tokens)'],
+  ['chat_price_out', 'chats', 0.50, 0, 500, true, 'Model price out (US dollars per million output tokens)'],
+  ['prod_talk_sparks_500_on', 'products', 0, 0, 1, false, 'Talk sparks, 500: offered (1) or not (0). Create talk_sparks_500 in Play Console first; offers wait for buy_live'],
+  ['prod_talk_sparks_500_gems', 'products', 0, 0, 100000, false, 'Talk sparks: gems with it (0)'],
+  ['prod_talk_sparks_500_talks', 'products', 500, 0, 1000, false, 'Talk sparks in a pack (the family\'s talk bank)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -2167,6 +2181,36 @@ document.addEventListener('click', async e => {
   const { data, error } = await sb.rpc('friend_parent_set', { p_game: b.dataset.frpg, p_h: b.dataset.frph, p_action: b.dataset.frpa });
   await loadFriendsNow(error || !data || !data.ok ? 'Not done: ' + (error ? error.message : 'not found') : 'Done. Your child sees the change within a minute.');
 });
+// ---- Castle chats for grown-ups (0.6.250, SPEC-110) ----
+// Each linked game: chats used today (from the plan and from sparks), the family's talk sparks left, and what was said in
+// the last 30 days (castle_chats_parent: the question the child tapped, the answer, the castle and staff member). Read only.
+const CHAT_QUESTIONS_WEB = ['What are you doing?', 'Can I help?', 'Tell me about this castle.', 'How do you do your job?', 'What happened today?', 'What is your favourite thing?', 'Tell me a short story.', 'Do you remember me?'];
+let chatsOpen = '';
+async function loadChatsNow() {
+  const box = $('chatsNow'); if (!box) return;
+  const { data, error } = await sb.rpc('castle_chat_kids_parent');
+  if (error || !data) { box.textContent = error && /castle_chat_kids_parent/.test(error.message) ? 'Coming soon.' : 'Not available right now.'; return; }
+  box.classList.remove('muted');
+  const per = Math.max(1, data.per || 1), sparks = data.sparks || 0;
+  let h = `<div>Talk sparks left: <b>${sparks}</b> (about ${Math.floor(sparks / per)} castle chats). <span class="muted">Add sparks comes with the store.</span></div>`;
+  h += (data.games || []).map(G => `<div style="margin:6px 0"><b>${esc(G.name || 'Hero')}</b>${G.tag ? ' <span class="muted">(' + esc(G.tag) + ')</span>' : ''}: today ${G.plan_used} of ${G.allow} chats from your plan, ${G.spark_used} from sparks. ` +
+    `<button class="secondary" data-chatsg="${esc(G.id)}">${chatsOpen === G.id ? 'Hide' : 'What was said'}</button><div id="chatsOf${esc(G.id)}"></div></div>`).join('') || '<span class="muted">No games linked to your account yet.</span>';
+  box.innerHTML = h;
+  if (chatsOpen) showChatsOf(chatsOpen);
+}
+async function showChatsOf(g) {
+  const el = $('chatsOf' + g); if (!el) return;
+  const { data, error } = await sb.rpc('castle_chats_parent', { p_game: g });
+  if (error) { el.textContent = 'Not available right now.'; return; }
+  el.innerHTML = (data || []).length ? '<table><tr><th>When</th><th>Who</th><th>Question</th><th>Answer</th></tr>' + data.map(r => `<tr><td>${esc(new Date(r.at).toLocaleString())}</td><td>${esc(r.staff)}</td><td>${esc(CHAT_QUESTIONS_WEB[r.question] || '')}</td><td>${esc(r.answer)}</td></tr>`).join('') + '</table>'
+    : '<div class="muted">No castle chats in the last 30 days.</div>';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-chatsg]'); if (!b) return;
+  chatsOpen = chatsOpen === b.dataset.chatsg ? '' : b.dataset.chatsg;
+  loadChatsNow().catch(() => {});
+});
+// ---- end of castle chats for grown-ups ----
 async function loadFamilyTrades() {
   const box = $('familyTrades');
   const { data, error } = await sb.rpc('parent_trades');
@@ -2304,9 +2348,12 @@ function renderActivity() {
   renderPortal();   // 0.6.148 (SPEC-067): Home, Limits and safety, Learning and Account are drawn from the same state
   if (!P.ready) h += '<div class="muted">Limits and requests are not set up in the database yet (migration 0026). The Activity below works already.</div>';
   // 0.6.125: a typed hero name waits like a purchase; the grown-up checks it is not the child's real name
-  const reqWords = r => r.kind === 'name'
+  const reqWords = r => r.kind === 'chats'
+    ? `${esc(gameOfChat(r))} would like more castle chats today. Say yes to add talk sparks (when the store is open), or not this time.`
+    : r.kind === 'name'
     ? `${esc(gameOf(r))} would like to be called <b>${esc(r.label)}</b>. Check it is not your child's full real name; only friends in their shared worlds see it.`
     : `${esc(P.save && P.save.name ? P.save.name : 'Your child')} asks: buy ${esc(r.label)} (${r.gems} gems)`;
+  const gameOfChat = r => { const g = (P.games || []).find(x => 'chats:' + x.id === r.what); return g ? g.name + (g.tag ? ' (' + g.tag + ')' : '') : 'Your child'; };
   const gameOf = r => { const g = (P.games || []).find(x => 'name:' + x.id === r.what); return g ? g.name + (g.tag ? ' (' + g.tag + ')' : '') : 'Your child'; };
   // Requests waiting are answered on Home (0.6.148); the set-up card is there too
   P.homeTop = (!P.ready ? '' : !P.settings.setup_seen ? setupCardHtml() : '') +
@@ -2374,6 +2421,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /sky_on|sky_gems/.test(error.message || '')) { skyLate = true; delete row.sky_on; delete row.sky_gems; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }
   if (error && /friends_show|friends/.test(error.message || '')) { skyLate = true; delete row.friends; delete row.friends_show; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-116: until migration 0054 is applied
   if (error && /join_worlds|join_open|share_world|open_worlds/.test(error.message || '')) { skyLate = true; for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) delete row[k]; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-113: until migration 0053 is applied
+  if (error && /castle_chats|chat_spark_cap/.test(error.message || '')) { skyLate = true; delete row.castle_chats; delete row.chat_spark_cap; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-110: until migration 0057 is applied
   if (error && /dungeons_on|dungeon_max|leaderboard_on/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; delete row.leaderboard_on; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
   if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
   const wasOn = P.settings.own_names;
@@ -2449,6 +2497,10 @@ const WEB_CTL = {
   dungeon_max: S => psSel('dungeon_max', [['gentle', 'Gentle (about 6+)'], ['bold', 'Bold (about 10+)'], ['daring', 'Daring (about 16+)']], S.dungeon_max || 'bold', 'How intense can dungeons be?', true),   // 0.6.163 (SPEC-090)
   dungeons_on: S => psSel('dungeons_on', onOff, S.dungeons_on !== false, 'Dungeons', true),
   leaderboard_on: S => psSel('leaderboard_on', offOn, S.leaderboard_on === true, 'Leaderboards', true),   // 0.6.166 (SPEC-089, migration 0046)
+  // 0.6.250 (SPEC-110, migration 0057): castle chats, off until a grown-up turns them on; the cap of extra chats from sparks; what was said
+  castle_chats: S => psSel('castle_chats', [['off', 'Off'], ['on', 'On']], S.castle_chats || 'off', 'Castle chats', true),
+  chat_spark_cap: S => psSel('chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day']), S.chat_spark_cap ?? 10, 'Extra chats a day from sparks, at most', true),
+  chat_history: () => { setTimeout(() => loadChatsNow().catch(() => { const b = $('chatsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="chatsNow" class="muted">Loading...</div>'; },
   email_reports: S => psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email me a report', true),
   email_requests: S => psSel('email_requests', offOn, S.email_requests, 'Email me when a request is waiting', true),
   money_budget: () => moneyCtl(), money_fewer: () => moneyFewerCtl(),   // 0.6.156 (SPEC-079)
@@ -2723,7 +2775,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level' };
 const histVal = (k, v) => v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);

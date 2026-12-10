@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.249 (3D)</title>
+<title>Adventurers of Drenerics v0.6.250 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -8258,6 +8258,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.250', title: 'Castle chats', items: [
+    'If a grown-up turns on Castle chats, you can ask the castle folk questions! Tap someone, then pick a question, and they answer in their own way.',
+    'You get a few chats every day. When they are used up, you can ask a grown-up for more.',
+  ], web: ['Grown-ups can now let castle folk answer questions: pick a question, get an answer. Off until a grown-up turns it on.'] },
   { v: '0.6.249', title: 'New castle stories every week', items: [
     'The castle folk have new stories every week! A lost hawk, a surprise feast, a new tune: see today\'s story when you tap someone.',
   ] },
@@ -9531,7 +9535,7 @@ function dmdWipeDevice() {
   const keys = reportList().map(r => r.key).filter(Boolean);
   if (keys.length && sb) { try { sb.rpc('report_delete_mine', { p_keys: keys }).then(() => {}, () => {}); } catch (e) {} }
   // 0.6.125: each saved game's user name and typed name (migration 0029)
-  if (sb) for (const n of listSlots()) { const sv = readSlot(n), g = sv && sv.tr && sv.tr.g; if (g && g.id && g.secret) { try { sb.rpc('hero_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('friend_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); } catch (e) {} } }   // SPEC-116 rule 7: friends too
+  if (sb) for (const n of listSlots()) { const sv = readSlot(n), g = sv && sv.tr && sv.tr.g; if (g && g.id && g.secret) { try { sb.rpc('hero_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('friend_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('castle_chat_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); } catch (e) {} } }   // SPEC-116 rule 7: friends too; SPEC-110: castle chats
   const off = !togetherOn();
   try { localStorage.clear(); if (off) localStorage.setItem(TOGETHER_KEY, 'off'); } catch (e) {}
   try { sessionStorage.clear(); } catch (e) {}
@@ -19571,6 +19575,112 @@ const livesLogged = {};
 const livesStoryWords = c => { const p = staffPlanFor(c), S = p && STAFF_STORIES.find(x => x.id === p.story); return S ? S.words : ''; };
 livesLoad();
 // ---- end of staff lives ----
+// ---- Castle chats (0.6.250, SPEC-110) ----
+// With Castle chats turned on by a grown-up (parent_settings.castle_chats, off until then), a staff member's card offers 3
+// preset questions. The child only taps: never types or speaks. The server function staff-talk decides whether a chat is
+// left (the plan's chats a day, then talk sparks within the grown-up's daily cap), has Claude answer in character, checks the
+// answer in code and with a second AI request, and keeps it 30 days for the grown-ups (castle_chats). This device sends only
+// game facts: the castle (number, size, style, parts restored), the staff member (slot, job, name, character, activity, the
+// story id), the question's number, the hero's game-made name and how often the hero helped this person and with what. With
+// chats off nothing shows and nothing says why; with none left, or the month's AI cap, or a failed check, a written line.
+// Records: castle_chat (plan or spark, ok or stop; counts and game words only). Friends in a shared world see nothing of it.
+const CHAT_QUESTIONS = [
+  'What are you doing?',
+  'Can I help?',
+  'Tell me about this castle.',
+  'How do you do your job?',
+  'What happened today?',
+  'What is your favourite thing?',
+  'Tell me a short story.',
+  'Do you remember me?',
+];
+const CHAT_MOODS = ['cheerful', 'shy', 'proud', 'funny'];
+const CHAT_TEXT = {
+  left: 'Castle chats today: {n} left', think: '{name} is thinking...', ask: 'Ask a grown-up', asked: 'A grown-up has been asked.',
+  out: ['Lots of chatter today! My work needs me now. Come and chat tomorrow!', 'What a chatty day! Back to work for me now. See you tomorrow!'],
+  busy: 'The {job} is too busy to chat. Come back later!', oops: 'Hmm, I lost my words! Ask me something else.',
+  no: 'A grown-up said not this time.',
+};
+const CHAT_STATUS_MS = 60000;   // the switch and chats left are asked again at most once a minute (a change shows within a minute)
+const chatHooks = { rpc: null, talk: null };   // test seams: answer chat_status / chat_ask_grownup and the staff-talk call
+const chatState = { on: false, left: 0, asked: false, no: false, at: 0, busy: false };
+const staffMood = s => CHAT_MOODS[Math.floor(s.r * 977) % CHAT_MOODS.length];
+async function chatRpc(fn, args) { return chatHooks.rpc ? chatHooks.rpc(fn, args) : tradeRpc(fn, args); }
+async function chatStatus(force) {
+  if (!tradeGame || !STAFF.on) { chatState.on = false; return chatState; }
+  if (!force && Date.now() - chatState.at < CHAT_STATUS_MS) return chatState;
+  chatState.at = Date.now();
+  const { data, error } = await chatRpc('chat_status', { p_game: tradeGame.id, p_secret: tradeGame.secret });
+  if (error || !data) { chatState.on = false; return chatState; }   // offline or not set up: no question buttons, no message
+  chatState.on = data.on === true; chatState.left = Math.max(0, data.left | 0); chatState.asked = !!data.asked; chatState.no = !!data.no;
+  return chatState;
+}
+// The 3 questions on the card: from the job and the moment (the part of the day), changing after each chat
+function chatPick(s, n) {
+  const part = staffDayAt(sharedNow()).part, out = [];
+  const order = CHAT_QUESTIONS.map((q, i) => [hash3(s.slot * 31 + n, part, 701, (s.r * 1e6) | 0), i]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  for (const i of order) { if (i === 4 && !(staffPlanFor(tradePanel && tradePanel.c) || {}).story) continue; out.push(i); if (out.length === 3) break; }
+  return out;
+}
+async function chatTalk(body) {
+  if (chatHooks.talk) return chatHooks.talk(body);
+  const r = await fetch(SB_URL + '/functions/v1/staff-talk', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return await r.json().catch(() => ({ ok: false, why: 'busy' }));
+}
+async function chatAsk(v, q) {
+  const P = tradePanel;
+  if (!P || !P.staff || P.v !== v || chatState.busy || !tradeGame) return;
+  const c = v.c, s = v.s, at = staffAt(c, s, sharedNow(), staffPlanFor(c)), plan = staffPlanFor(c), mem = staffHero.mem[castleId(c) + '|' + s.slot];
+  chatState.busy = true; v.chatThink = true; P.chatQ = q; P.note = ''; renderStaff();
+  let r;
+  try {
+    r = await chatTalk({ game: tradeGame.id, secret: tradeGame.secret,
+      castle: { num: c.num, size: c.kind === 'tower' ? 'tower' : c.kind === 'great' ? 'great' : 'castle', style: c.style === 'new' ? (c.main | 0) : 0, restored: c.kind === 'tower' ? 0 : staffRestoreOf(c).length },
+      staff: { slot: s.slot, job: s.job, name: s.name, mood: staffMood(s), act: at.act, story: plan && plan.story || null },
+      question: q, hero: { name: safeName(playerName), helped: mem ? mem[0] : 0, what: mem ? mem[1] : null } });
+  } catch (e) { r = { ok: false, why: 'busy' }; }
+  chatState.busy = false; v.chatThink = false;
+  if (tradePanel !== P) return;   // the card was closed meanwhile
+  P.chatN = (P.chatN || 0) + 1;
+  if (r && r.ok) {
+    P.note = r.line; v.chatAct = { k: r.action, t: 2.5 };
+    if (typeof r.left === 'number') chatState.left = r.left; else chatState.left = Math.max(0, chatState.left - 1);
+    logEvent('castle_chat', (r.kind === 'spark' ? 'spark' : 'plan') + ' ok');
+  } else {
+    const why = r && r.why;
+    if (why === 'none') { chatState.left = 0; P.note = CHAT_TEXT.out[s.slot % CHAT_TEXT.out.length]; }
+    else if (why === 'off') { chatState.on = false; P.note = ''; }
+    else if (why === 'check') P.note = CHAT_TEXT.oops;
+    else P.note = fillWords(CHAT_TEXT.busy, { job: STAFF_JOBS[s.job].word.replace(/^(the|an?) /, '') });
+    logEvent('castle_chat', (why === 'none' ? 'none' : why === 'cap' ? 'cap' : why === 'check' ? 'plan' : 'busy') + ' stop');
+  }
+  renderStaff();
+}
+async function chatAskGrownup() {
+  if (!tradeGame || chatState.asked) return;
+  const { data } = await chatRpc('chat_ask_grownup', { p_game: tradeGame.id, p_secret: tradeGame.secret });
+  if (data === 'sent' || data === 'waiting') chatState.asked = true;
+  logEvent('castle_chat', 'ask ' + (data || 'offline'));
+  renderStaff();
+}
+// The card's chat part: html for renderStaff
+function chatCardHtml(P) {
+  if (!chatState.on || !P || !P.staff) return '';
+  if (chatState.busy) return `<div class="trow"><span class="qs">${esc(fillWords(CHAT_TEXT.think, { name: P.v.s.name }))}</span></div>`;
+  if (chatState.left <= 0) return `<div class="trow"><span class="qs">${esc(fillWords(CHAT_TEXT.left, { n: 0 }))}</span></div>` +
+    `<div class="trow">${chatState.no ? `<span class="qs">${esc(CHAT_TEXT.no)}</span>` : chatState.asked ? `<span class="qs">${esc(CHAT_TEXT.asked)}</span>` : `<button class="tbuy" data-chatask="1">${esc(CHAT_TEXT.ask)}</button>`}</div>`;
+  return `<div class="trow"><span class="qs">${esc(fillWords(CHAT_TEXT.left, { n: chatState.left }))}</span></div>` +
+    chatPick(P.v.s, P.chatN || 0).map(i => `<div class="trow"><button class="tbuy" data-chatq="${i}">${esc(CHAT_QUESTIONS[i])}</button></div>`).join('');
+}
+// What a staff member does while answering: a pose, or a picture over the head ('show': the department's thing)
+const CHAT_POSE = { wave: 'wave', laugh: 'cheer', bow: 'idle', salute: 'wave', nod: 'idle', point: 'work', show: 'idle' };
+// test only: stand beside the first staff member drawn and open the card; give this game a server identity
+function chatTestOpen() {
+  for (const L of lifeGroups.values()) for (const v of L.staff || []) if (v.g.visible && v.x !== null) { px = v.x + 1.2; pz = v.z; py = v.y; openStaff({ v, L }); return tradePanel && tradePanel.staff ? v.s.job : null; }
+  return null;
+}
+const gameTestChats = { hooks: chatHooks, state: chatState, status: chatStatus, open: chatTestOpen, game: g => { tradeGame = g; }, card: () => tradePanel && tradePanel.staff ? tradePanel.el.innerText : '', ask: (q) => tradePanel && tradePanel.staff && chatAsk(tradePanel.v, q), grownup: () => chatAskGrownup(), pick: chatPick, mood: staffMood, questions: CHAT_QUESTIONS };
+// ---- end of castle chats ----
 // A place of a castle in the world: [x, y, z]
 function staffWorldAt(c, p) {
   const [x, z] = cellToWorld(c, p.a - 0.5, p.b - 0.5);
@@ -19669,7 +19779,7 @@ function staff3Set(st, k) {
 function staff3Free(root) { if (!root) return; root.parent && root.parent.remove(root); root.traverse(o => { if (o.isMesh && o.material && !o.material.userData.shared) o.material.dispose(); }); }
 function staffDrop(L) { for (const v of L.staff || []) { v.gone = true; if (v.st3 && v.st3.root) { staff3Free(v.st3.root); staff3Built--; } } }
 // ---- Picture bubbles (never words) ----
-const STAFF_PICS = { bread: '\u{1F35E}', horse: '\u{1F434}', note: '\u{1F3B5}', key: '\u{1F511}', cup: '\u{1F95B}', shield: '\u{1F6E1}', zzz: '\u{1F4A4}', soup: '\u{1F963}', yawn: '\u{1F971}', cheer: '\u{1F389}' };
+const STAFF_PICS = { bread: '\u{1F35E}', horse: '\u{1F434}', note: '\u{1F3B5}', key: '\u{1F511}', cup: '\u{1F95B}', shield: '\u{1F6E1}', zzz: '\u{1F4A4}', soup: '\u{1F963}', yawn: '\u{1F971}', cheer: '\u{1F389}', think: '\u{1F4AD}' };
 const staffPicTex = {};
 function staffBubble(kind) {
   if (!staffPicTex[kind]) {
@@ -19755,6 +19865,7 @@ function staffTick(c, L, dt) {
     if (v.fetch) { if (performance.now() / 1000 < v.fetch.until) { [tx, tz] = v.fetch.at; ty = landTopNow(tx, tz) || ty; } else v.fetch = null; }
     // talking with this hero: stop, turn and wave
     if (v.talk > 0) { v.talk -= step; if (v.x !== null) { tx = v.x; ty = v.y; tz = v.z; } yaw = Math.atan2(px - tx, pz - tz); pose = v.talk > 1.2 ? 'wave' : 'idle'; hide = false; }
+    if (v.chatAct) { v.chatAct.t -= step; if (v.chatAct.t <= 0) v.chatAct = null; else if (v.talk > 0) pose = CHAT_POSE[v.chatAct.k] || 'idle'; }   // SPEC-110
     // the first place, or far behind (a jump in the clock): straight there; else walk toward it (back from an alarm)
     if (v.x === null || Math.hypot(tx - v.x, tz - v.z) > 30 || hide !== v.hid) { v.x = tx; v.y = ty; v.z = tz; }
     else {
@@ -19778,7 +19889,7 @@ function staffTick(c, L, dt) {
     // small acts: a yawn, a chat with a picture bubble, the cook tasting the soup; a cheer after a restoration step
     const small = A || v.talk > 0 || pose === 'walk' ? null : v.cheer > 0 ? 'cheer' : staffSmallAct(v.s, now);
     if (v.cheer > 0) v.cheer -= step;
-    const want = anyPanelOpen() && !(tradePanel && tradePanel.staff) ? '' : small === 'chat' ? STAFF_BUBBLE[v.s.dept] : small === 'taste' ? 'soup' : small === 'yawn' ? 'yawn' : small === 'cheer' ? 'cheer' : at.act === 'sleep' && !hide ? 'zzz' : '';
+    const want = anyPanelOpen() && !(tradePanel && tradePanel.staff) ? '' : v.chatThink ? 'think' : v.chatAct && v.chatAct.k === 'show' ? STAFF_BUBBLE[v.s.dept] : small === 'chat' ? STAFF_BUBBLE[v.s.dept] : small === 'taste' ? 'soup' : small === 'yawn' ? 'yawn' : small === 'cheer' ? 'cheer' : at.act === 'sleep' && !hide ? 'zzz' : '';
     if (want !== v.bubbleK) {
       if (v.bubble) { v.g.remove(v.bubble); v.bubble.material.dispose(); v.bubble = null; }
       if (want) { v.bubble = staffBubble(want); v.bubble.position.y = 2.35; v.g.add(v.bubble); }
@@ -19869,10 +19980,13 @@ function openStaff(m) {
   el.addEventListener('click', e => {
     if (e.target.closest('.qnot')) { closeTrade(); return; }
     if (e.target.closest('[data-shelp]')) { staffLendHand(v); return; }
+    const cq = e.target.closest('[data-chatq]'); if (cq) { chatAsk(v, Number(cq.dataset.chatq)); return; }   // SPEC-110
+    if (e.target.closest('[data-chatask]')) { chatAskGrownup(); return; }
   });
   document.body.appendChild(el);
   v.talk = 3;
   renderStaff();
+  chatStatus().then(() => { if (tradePanel && tradePanel.v === v) renderStaff(); });   // SPEC-110: question buttons only when a grown-up turned chats on
   sfx('open');
   logOnce('castle_staff_met', v.s.dept, 300000);
 }
@@ -19885,7 +19999,7 @@ function renderStaff() {
   const where = at.walking ? 'On the way' : STAFF_PLACE_WORDS[A.at] || 'In the castle';
   P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(fillWords(STAFF_TEXT.card, { name: s.name, job: STAFF_JOBS[s.job].word }))}</div></div>` +
     `<div class="tlist"><div class="trow"><span>${esc(fillWords(STAFF_TEXT.doing, { where, what: A.words }))}</span></div><div class="trow"><span>&ldquo;${esc(P.note || line)}&rdquo;</span></div>` +
-    (livesStoryWords(c) ? `<div class="trow"><span class="qs">${esc(fillWords(STAFF_TEXT.today, { story: livesStoryWords(c) }))}</span></div>` : '') + `</div>` +
+    (livesStoryWords(c) ? `<div class="trow"><span class="qs">${esc(fillWords(STAFF_TEXT.today, { story: livesStoryWords(c) }))}</span></div>` : '') + chatCardHtml(P) + `</div>` +
     `<div class="qrow">${mine ? `<button class="tbuy" data-shelp="1">${esc(STAFF_TEXT.help)}</button> ` : ''}<button class="qnot">${esc(STAFF_TEXT.bye)}</button></div></div>`;
 }
 // ---- Lend a hand: one chore a day per castle for this hero ----
@@ -20383,7 +20497,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.249';
+const VERSION = '0.6.250';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20888,6 +21002,11 @@ const MARKET_SETTINGS = [
   // SPEC-109: Staff lives (the staff-lives function reads them; the game uses lives_variants)
   ['lives_on', 'lives', 1, 0, 1], ['lives_price_in', 'lives', 0.10, 0, 100, true], ['lives_price_out', 'lives', 0.50, 0, 500, true], ['lives_variants', 'lives', 4, 1, 8],
   ['lives_max_len', 'lives', 90, 30, 140], ['lives_pass', 'lives', 80, 0, 100], ['lives_run_day', 'lives', 0, 0, 6], ['lives_run_hour', 'lives', 3, 0, 23],
+  // 0.6.250 (SPEC-110): castle chats, kept on the server (the game shows no plan, price or spark number to a child)
+  ['chat_free', 'chats', 3, 0, 100], ['chat_guardian', 'chats', 20, 0, 100], ['chat_family', 'chats', 40, 0, 100], ['chat_lifetime', 'chats', 40, 0, 100],
+  ['spark_chat', 'chats', 1, 1, 100], ['spark_mirelo', 'chats', 10, 1, 100], ['spark_cap_default', 'chats', 10, 0, 40], ['chat_max_len', 'chats', 160, 60, 200],
+  ['chat_price_in', 'chats', 0.10, 0, 100, true], ['chat_price_out', 'chats', 0.50, 0, 500, true],
+  ['prod_talk_sparks_500_on', 'products', 0, 0, 1], ['prod_talk_sparks_500_gems', 'products', 0, 0, 100000], ['prod_talk_sparks_500_talks', 'products', 500, 0, 1000],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -21807,7 +21926,7 @@ helpEl.addEventListener('click', async e => {
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on']); renderDunCtl(); },
+    limits: () => { togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderDunCtl(); },
     learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     account: () => { renderSupport(''); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
   };
@@ -21834,8 +21953,11 @@ helpEl.addEventListener('click', async e => {
     share_world: ['share_world', [['on', 'On'], ['off', 'Off']]], open_worlds: ['open_worlds', [['on', 'On'], ['off', 'Off']]],
     // SPEC-116 (EPIC-12, migration 0054)
     friends: ['friends', [['on', 'On'], ['off', 'Off']]], friends_show: ['friends_show', [['choose', 'Let my child choose'], ['off', 'Always offline'], ['on', 'Always online']]],
+    // SPEC-110 (migration 0057): castle chats, off until a grown-up turns them on; what was said is on the website
+    castle_chats: ['castle_chats', [['off', 'Off'], ['on', 'On']]], chat_spark_cap: ['chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day'])],
   };
   const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Off until a grown-up chooses (13 or older: see the age screen)
+  Object.assign(P_START, { castle_chats: 'off', chat_spark_cap: 10 });   // SPEC-110: off until a grown-up turns it on
   function renderPSet(el, ids) {
     const C = parentCfg || {}, box = document.getElementById(el);
     if (!box) return;
@@ -22116,7 +22238,7 @@ helpEl.addEventListener('click', async e => {
     if (!t) return;
     if (t.id === 'pBack') { showTiles(); return; }
     if (t.dataset.ptile) return openScreen(t.dataset.ptile);
-    if (t.dataset.pset) { const pv = JSON.parse(t.dataset.pv); await portalPush({ [t.dataset.pset]: pv }, pScreen || 'home'); if (/^(join_worlds|join_open|share_world|open_worlds)$/.test(t.dataset.pset)) wtGrownupChanged(t.dataset.pset, pv); if (/^friends/.test(t.dataset.pset)) setTimeout(() => frPing(true).catch(() => {}), 1500); return P_RENDER[pScreen || 'home'](); }
+    if (t.dataset.pset) { const pv = JSON.parse(t.dataset.pv); await portalPush({ [t.dataset.pset]: pv }, pScreen || 'home'); if (/^(join_worlds|join_open|share_world|open_worlds)$/.test(t.dataset.pset)) wtGrownupChanged(t.dataset.pset, pv); if (/^friends/.test(t.dataset.pset)) setTimeout(() => frPing(true).catch(() => {}), 1500); if (/^(castle_chats|chat_spark_cap)$/.test(t.dataset.pset)) chatState.at = 0; return P_RENDER[pScreen || 'home'](); }
     if (t.dataset.pfr) return pFriendAct(t.dataset.pfr, t.dataset.pfg, t.dataset.pfh);
     if (t.dataset.phpu) { puSet(t.dataset.phpu === '1'); portalPush({ power_ups: t.dataset.phpu === '1' }, 'home'); return renderPHome(); }
     if (t.dataset.preq) {
@@ -30270,6 +30392,7 @@ window.gameTest = {
     fps: f => { cdFps(f); return { ...cdAuto }; },
     sounds: () => sfxLog.filter(k => k.startsWith('castle_')),
   },
+  chats: gameTestChats,   // SPEC-110: hooks.rpc answers chat_status and chat_ask_grownup, hooks.talk the staff-talk call
   staffLives: {   // SPEC-109: rpc(fn, args) answers staff_plan_get; near() lists the castles near with their plan key and story
     rpc: f => { livesHooks.rpc = f; },
     clear: () => { livesCache.week = ''; livesCache.plans = {}; livesCache.asked = {}; livesCache.now = null; livesCache.busy = false; for (const c of lifeGroups.keys()) c.livesAd = null; },

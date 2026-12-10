@@ -557,7 +557,22 @@
       "text": [
         "Yes. Once a week, Claude (an AI made by Anthropic) writes new day plans and short lines for the castle folk. Every line is checked by a second AI request against our rules for children, and only checked lines are stored and shown.",
         "Nothing about your child is sent. Every child sees the same lines in the same castle. When the game is offline, or a plan is not ready, the castle folk use the lines that come with the game.",
-        "The castle folk do not chat with your child live: they only say these checked lines."
+        "The castle folk say these checked lines to everyone. Live answers to your child's chosen questions are a separate choice, Castle chats, which is off until you turn it on."
+      ]
+    },
+    {
+      "id": "castle-chats",
+      "section": "grownups",
+      "title": "What are Castle chats?",
+      "path": "/help/castle-chats/",
+      "changed": "10 December 2026",
+      "text": [
+        "Your child taps a question from a short list and a castle staff member answers in a sentence or two, written by Claude, an AI made by Anthropic. Your child never types or speaks to it. Every answer is checked in code and by a second AI request before it is shown.",
+        "Is it on? No, not until you turn it on in the parent portal, Limits and safety, What the game shows, Castle chats (AI), or in For grown-ups in the game.",
+        "How many chats are there? Each child gets chats a day with your plan: Free 3, Guardian 20, Family and Lifetime 40. After those, talk sparks are used, up to the most you set for a day (Extra chats a day from sparks, at most). When nothing is left, your child can ask you for more, and the request waits on Home.",
+        "What are talk sparks? A top-up a grown-up will be able to buy when the store opens: a castle chat uses 1 spark, a chat with Teacher Mirelo 10 when live talks with Mirelo arrive. They never expire, and they are kept for your family.",
+        "Can I see what was said? Yes, everything from the last 30 days, in Limits and safety, What the game shows, What was said in castle chats. After 30 days it is deleted; Delete my data deletes it at once.",
+        "What is sent to the AI? Only game facts: the castle, the staff member, the question your child picked, your child's game-made hero name and what the hero did for that staff member in the game. Never your child's real name, age, account or anything typed."
       ]
     }
   ]

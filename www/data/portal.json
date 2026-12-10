@@ -557,6 +557,43 @@
       ]
     },
     {
+      "id": "castle_chats",
+      "part": "limits",
+      "group": "shows",
+      "name": "Castle chats (AI)",
+      "line": "Castle folk answer your child's chosen questions with an AI (Claude, by Anthropic). Your child only taps a question from a short list, never types. Every answer is checked before it is shown. Off until you turn it on.",
+      "key": "castle_chats",
+      "safe": [
+        "off",
+        "on"
+      ]
+    },
+    {
+      "id": "chat_spark_cap",
+      "part": "limits",
+      "group": "shows",
+      "name": "Extra chats a day from sparks, at most",
+      "line": "After the chats of your plan, talk sparks are used, up to this many chats a day for each child.",
+      "key": "chat_spark_cap",
+      "safe": [
+        0,
+        5,
+        10,
+        20,
+        40
+      ]
+    },
+    {
+      "id": "chat_history",
+      "part": "limits",
+      "group": "shows",
+      "name": "What was said in castle chats",
+      "line": "Every question your child tapped and every answer, with the date, castle and staff member, for the last 30 days. Chats left today and talk sparks left.",
+      "where": [
+        "web"
+      ]
+    },
+    {
       "id": "dungeon_max",
       "part": "limits",
       "group": "dungeons",

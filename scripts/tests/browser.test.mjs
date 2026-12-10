@@ -7905,6 +7905,50 @@ test('SPEC-097 Rafts: build, launch, paddle, step off, back to raft, a crate onc
     assert.ok(r.world, 'no world block was written');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [shoreGame()] }));
+// ---- SPEC-110 (0.6.250): castle chats ----
+test('SPEC-110: castle chats: no question buttons while off; on, 3 questions, an answer from the server with only game facts sent; out of chats, Ask a grown-up', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => window.gameTest.castleDetail.near().some(L => L.id === '200878,199579'), null, { timeout: 90000 });
+    await page.waitForFunction(() => window.gameTest.staffLives.near().length > 0, null, { timeout: 30000 });
+    const set = await page.evaluate(() => {
+      const C = window.gameTest.chats;
+      window.__chat = { rpc: [], talk: [], on: false, left: 2 };
+      C.game({ id: '0a1b2c3d-0000-4000-8000-123456789abc', secret: 'testsecret-0123456789abcdef' });
+      C.hooks.rpc = async (fn, a) => { window.__chat.rpc.push({ fn, a }); return fn === 'chat_status' ? { data: { on: window.__chat.on, left: window.__chat.left, asked: false } } : { data: 'sent' }; };
+      C.hooks.talk = async b => { window.__chat.talk.push(b); if (window.__chat.left <= 0) return { ok: false, why: 'none' }; window.__chat.left--; return { ok: true, line: 'I am baking bread today!', action: 'wave', kind: 'plan', left: window.__chat.left }; };
+      return true;
+    });
+    assert.ok(set);
+    // off (the default): the card has no question buttons and says nothing about chats
+    const job = await page.evaluate(() => window.gameTest.chats.open());
+    assert.ok(job, 'a staff card opened');
+    await page.waitForFunction(() => window.__chat.rpc.some(r => r.fn === 'chat_status'), null, { timeout: 20000 });
+    const off = await page.evaluate(() => ({ q: document.querySelectorAll('#tradePanel [data-chatq]').length, text: window.gameTest.chats.card() }));
+    assert.equal(off.q, 0, 'no question buttons while off');
+    assert.ok(!/chat/i.test(off.text), 'nothing tells the child why');
+    // on: 3 questions and chats left
+    await page.evaluate(() => { window.__chat.on = true; window.gameTest.chats.state.at = 0; document.querySelector('#tradePanel .qnot').click(); return window.gameTest.chats.open(); });
+    await page.waitForFunction(() => document.querySelectorAll('#tradePanel [data-chatq]').length === 3, null, { timeout: 20000 });
+    assert.match(await page.evaluate(() => window.gameTest.chats.card()), /Castle chats today: 2 left/);
+    assert.equal(await page.evaluate(() => document.querySelectorAll('#tradePanel input, #tradePanel textarea').length), 0, 'the child cannot type');
+    await page.evaluate(() => { document.querySelector('#tradePanel [data-chatq]').click(); });
+    await page.waitForFunction(() => /I am baking bread today!/.test(window.gameTest.chats.card()), null, { timeout: 20000 });
+    const sent = await page.evaluate(() => window.__chat.talk[0]);
+    assert.deepEqual(Object.keys(sent).sort(), ['castle', 'game', 'hero', 'question', 'secret', 'staff']);
+    assert.deepEqual(Object.keys(sent.staff).sort(), ['act', 'job', 'mood', 'name', 'slot', 'story']);
+    assert.deepEqual(Object.keys(sent.hero).sort(), ['helped', 'name', 'what']);
+    assert.ok(Number.isInteger(sent.question) && sent.question >= 0 && sent.question < 8);
+    assert.match(await page.evaluate(() => window.gameTest.chats.card()), /Castle chats today: 1 left/);
+    // the last chat, then none left: a written line and Ask a grown-up
+    await page.evaluate(() => { document.querySelector('#tradePanel [data-chatq]').click(); });
+    await page.waitForFunction(() => /0 left/.test(window.gameTest.chats.card()), null, { timeout: 20000 });
+    await page.evaluate(() => { document.querySelector('#tradePanel [data-chatask]').click(); });
+    await page.waitForFunction(() => /A grown-up has been asked/.test(window.gameTest.chats.card()), null, { timeout: 20000 });
+    assert.ok(await page.evaluate(() => window.__chat.rpc.some(r => r.fn === 'chat_ask_grownup')));
+    assert.ok(!/\$|price|spark/i.test(await page.evaluate(() => window.gameTest.chats.card())), 'no price or sparks shown to the child');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { saves: [castleLifeGame()] }));
 // ---- SPEC-109 (0.6.249): AI-written staff lives ----
 test('SPEC-109: a castle follows the plan the server gives (story, lines, chore), keeps it for the week, and the built-in lines with none', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
