@@ -7739,3 +7739,30 @@ test('SPEC-095 Pet walks: 5 km walked together give one gem, "Pet" in the ledger
     assert.match(r.bag, /class="petCard"/, 'the pet card is in My looks');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
+
+// 0.6.244 (Nick's report of 8 Dec 2026: "this dungeon quest the dungeon is black"): the hero's lamp below stayed where the
+// hero last was below until the first frame below ran, and was never moved while the game stood still. The game loop is
+// stopped here, so only the arrival itself can light the hero's room.
+test('0.6.244: on arrival below, the hero\'s room is drawn and lit at once, with the lamp on the hero, wherever the hero stood up in the world', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForTimeout(1500);
+    const out = [];
+    for (const dz of [60, 30, -400]) {
+      await page.evaluate(dz => {
+        const D = window.gameTest.dun; if (D.inside()) D.exit('left');
+        const h = D.hero(); h.xp = 2100; D.load(h); D.parent({ dungeon_max: 'daring' });
+        window.gameTest.setPos(200300.5, 40, 200000.5 + dz);
+        window.__raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0;   // no frame runs until the check
+        D.start('hearthollow', 'daring', null, 26);
+      }, dz);
+      await page.waitForFunction(() => window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 60000 });
+      const k = await page.evaluate(() => { const k = window.gameTest.dun.kit(); window.requestAnimationFrame = window.__raf; return k; });
+      out.push({ dz, here: k.here, shown: k.shown, litNear: k.litNear, lamp: k.lamp });
+    }
+    for (const r of out) {
+      assert.ok(r.here >= 0 && r.shown[r.here], 'the hero\'s room is drawn on arrival: ' + JSON.stringify(r));
+      assert.ok(r.litNear >= 1, 'a light near the hero on arrival: ' + JSON.stringify(r));
+      assert.ok(r.lamp < 0.01, 'the hero\'s lamp is on the hero: ' + JSON.stringify(r));
+    }
+    assert.deepEqual(errors, []);
+  }, { saves: [JSON.stringify({ ...JSON.parse(savedGame()), world: { v: 2, seed: 242368, edits: [] } })] }));

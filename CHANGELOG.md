@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.244: The hero's lamp below shines from the first moment (Nick's report of 8 Dec 2026: "this dungeon quest the dungeon is black")
+- **Bug**: on arrival below, the hero's lamp (`dunLight`) stayed where the hero last was below, or at the start of the world on the first floor of a visit, until the first frame below ran; while the game stood still (a card open, the loading moment) it was never moved, and the lights near the hero (`dunKitTick`) were not chosen again either. The hero then stood in the dark.
+- **Fix**: `dunUseFloor` sets the lamp on the hero and chooses the room's lights at the arrival spot; `dunFrame` keeps both following the hero while the game stands still.
+- **Built differently / not confirmed**: Nick's run (Hearthollow, Daring, floor 26 of his world) was rebuilt in the test browser and in a real Windows browser and drew fine both times, so this fixes the one gap found, not a confirmed cause. If the dungeon goes black again, a picture and what happened just before will help.
+- **Tests**: browser test "0.6.244" (with no frame running, the hero's room is drawn, a light is near and the lamp is on the hero, wherever the hero stood up in the world; it fails without the fix). **Checked**: syntax, fast tests, that browser test and "SPEC-093". **Not checked**: Nick has not played it yet.
+
 ## 0.6.243: Pets find a gem on long walks (SPEC-095 v1, hand-off of 6 Dec 2026)
 - **What**: every 5 km (5,000 blocks) a child travels with a Tailor pet out and beside them, the pet stops, sniffs, digs and finds one gem (gem ledger part `pet`, "Pet" in My gems). Walking, running, swimming and (once SPEC-097 is built) paddling count; airships, gliding or an umbrella, the Underhum and any move with the pet more than 10 blocks away do not. Each frame's step is capped at the running speed, so falls, teleports and pushes add nothing. Nothing shows while walking; My looks shows each pet's paw-print ring, "Walked together: 3.2 km of 5 km", the all-time distance and the gems found. Each pet keeps its own count in the saved game (`pwk`, so the cloud save carries it). No tricks (Nick, 6 Dec 2026).
 - **Block**: `// ---- Pet walks (0.6.243, SPEC-095) ----` / `// ---- end of pet walks ----`; measured in `update()` from the hero's own step (`petWalkTick`); the dig in `updatePets`. Test hook `gameTest.petWalk`.

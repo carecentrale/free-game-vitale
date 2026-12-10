@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.243 (3D)</title>
+<title>Adventurers of Drenerics v0.6.244 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7644,6 +7644,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.244', title: 'A light below from the first moment', items: [
+    'Going down into a dungeon, your lamp now shines from the very first moment, and stays on while a card is open.',
+  ] },
   { v: '0.6.243', title: 'Pets love long walks', items: [
     'Pets love long walks: every 5 km you travel together, your pet finds you a gem.',
     "See how far you have walked together on your pet's card in My looks. Walking, running, swimming and paddling count; airships, gliding and dungeons don't.",
@@ -18350,7 +18353,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.243';
+const VERSION = '0.6.244';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23838,6 +23841,9 @@ function dunUseFloor(P) {
   for (let k = 0; k < 3 && !hitsBlocks(px, py, pz + 1); k++) pz += 1;   // a few steps in from the back wall, so the camera has room behind and the hero shows (0.6.172)
   camYaw = Math.PI; placeCamera(0, true);
   dunRoomNow = -1; dunHudKey = '';
+  // 0.6.244 (Nick's report of 8 Dec 2026, a black dungeon): the hero's lamp stayed where the hero last was below (or nowhere,
+  // on the first floor of a visit) until the first frame below ran; it and the lights near the arrival spot are set here
+  dunLight.position.set(px, py + 2.2, pz); dunKitTick(0, true);
   dunHudShow(true);
   if (P.floor % DUN.rest === 0) { dunHero.rest[DG.id] = Math.max(dunHero.rest[DG.id] || 0, P.floor); saveGame(); }
 }
@@ -24134,7 +24140,8 @@ function dunKitInfo() {
   const K = dunKitOn; if (!K) return null;
   const placed = {}; K.rooms.forEach(g => g.children.forEach(m => { if (m.isInstancedMesh && m.userData.kit) placed[DUN_KIT[m.userData.kit][0]] = (placed[DUN_KIT[m.userData.kit][0]] || 0) + m.count; }));
   let lit = 0; dunScene.traverse(o => { if (o.isLight && o.isPointLight && o.visible && o.intensity > 0) lit++; });
-  return { look: K.look, placed, lit, pool: dunKitPool.length + 1, shown: K.rooms.map(g => g.visible), code: K.L.code.map(c => c.t), lights: K.L.lights.length,
+  const here = dunRoomAt();
+  return { look: K.look, placed, lit, pool: dunKitPool.length + 1, shown: K.rooms.map(g => g.visible), here: here && !here.secret ? dunP.rooms.indexOf(here) : -1, litNear: dunKitPool.filter(l => l.intensity > 0 && Math.hypot(l.position.x - px, l.position.z - pz) < 16).length, lamp: Math.hypot(dunLight.position.x - px, dunLight.position.z - pz), code: K.L.code.map(c => c.t), lights: K.L.lights.length,
     shadows: dunKitPool.some(l => l.castShadow && l.intensity > 0), amb: dunAmb.intensity, boxes: dunGroup.children.filter(o => o.isInstancedMesh && o.userData.dunCells && !String(o.userData.dunCells).startsWith('side')).length };
 }
 // ---- end of the Underhum look on screen ----
@@ -24554,6 +24561,7 @@ function dunFrame(dt) {
   if (!paused) update(dt);
   updateOthers(dt);
   if (!paused && DG) dunTick(dt);
+  else if (DG && dunP) { dunLight.position.set(px, py + 2.2, pz); dunKitTick(dt); }   // 0.6.244: a card open below never leaves the hero in the dark
   if (DG && dunScene) renderer.render(dunScene, camera); else renderer.render(scene, camera);
 }
 function dunTick(dt) {

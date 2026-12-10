@@ -43,6 +43,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A panel's height counts where its bottom sits (above the stick, the bubble): cap it at the screen's height minus that, so its tabs and X never go above the top (0.6.200, tablet). On a PC with a mouse, side panels are drawn smaller (zoom .8) so they cover a corner, not a third of the game (0.6.200).
 - A card that opens during play (facts, tips) gets its own phone sizes: smaller title and words, a small picture beside the words, and held upright a strip above the stick, never the PC card scaled by the screen width (0.6.241).
 - A panel that shows a side-by-side layout (picture beside choices) must itself be wide enough on every screen that switches that layout on; check each panel that reuses the block (the start wizard was 420 px while Change my hero was 780 px) (0.6.214).
+- Anything that must follow the hero below (the lamp, the lights near the hero) is set when the floor is made and also while the game stands still, never only in the frame that runs while playing (0.6.244).
 
 ## Things drawn on top of each other
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).
