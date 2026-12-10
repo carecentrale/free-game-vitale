@@ -62,8 +62,8 @@ test('done when 3 and 4: each pet keeps its own count, and a saved game keeps bo
 
 test('the gem goes through the gem ledger as "Pet", and nothing is sold or bought for it', () => {
   assert.match(block, /gemChange\(1, 'pet'\);/);
-  assert.match(game, /pet: 'Pet', winter_lights/, 'My gems shows "Pet"');
-  assert.match(game, /'family_gift', 'dungeon', 'pet'\];/);
+  assert.match(game, /pet: 'Pet', /, 'My gems shows "Pet"');
+  assert.match(game, /'family_gift', 'dungeon', 'pet'[,\]]/);
   assert.doesNotMatch(block, /tricks?\(|sit_trick|roll_over/i, 'no tricks (Nick, 6 Dec 2026)');
 });
 

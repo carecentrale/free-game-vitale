@@ -40,10 +40,10 @@ test('a hero standing still sends nothing; moving sends only pos; a change of lo
 
 test('pos carries only the moving fields, never a name or anything else', () => {
   const R = rules()(null, new Map(), new Map(), null, 'me', 4000);
-  const { pos, slow } = R.metaSplit({ name: 'Pell 9', nk: 'k', x: 1, y: 2, z: 3, yaw: 0, f: null, air: null, ct: null, mv: undefined, mk: [], n: 9, v: '0.6.1' });
-  assert.deepEqual(Object.keys(pos).sort(), ['air', 'ct', 'f', 'mk', 'mv', 'x', 'y', 'z', 'yaw'].sort());
+  const { pos, slow } = R.metaSplit({ name: 'Pell 9', nk: 'k', x: 1, y: 2, z: 3, yaw: 0, f: null, air: null, ct: null, mv: undefined, mk: [], rf: [1, 2, 0, 0], n: 9, v: '0.6.1' });
+  assert.deepEqual(Object.keys(pos).sort(), ['air', 'ct', 'f', 'mk', 'mv', 'rf', 'x', 'y', 'z', 'yaw'].sort());
   assert.ok(!('name' in pos) && !('nk' in pos) && !('n' in slow));
-  assert.deepEqual([...R.POS_KEYS].sort(), ['air', 'ct', 'f', 'mk', 'mv', 'x', 'y', 'z', 'yaw'].sort());
+  assert.deepEqual([...R.POS_KEYS].sort(), ['air', 'ct', 'f', 'mk', 'mv', 'rf', 'x', 'y', 'z', 'yaw'].sort());
 });
 
 test('a pos newer than the whole presence is laid over it; a newer whole presence wins again', () => {

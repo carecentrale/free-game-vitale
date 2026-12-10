@@ -7833,3 +7833,75 @@ test('SPEC-106 and SPEC-107: a castle\'s staff, workplaces, animals and food are
     await page.evaluate(() => window.gameTest.castleDetail.tick(0.05, 40));
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { saves: [castleLifeGame()] }));
+// SPEC-097 Rafts and the Boat maker: build from 8 Wood (one at a time), launch on the water, paddle with the stick (land stops
+// it), step off at the shore (tied), pack it back, fall in and Back to raft, a floating crate once a day, the Boat maker's
+// shop through the ledger and the gem limits, a friend's raft to ride, and no block written
+test('SPEC-097 Rafts: build, launch, paddle, step off, back to raft, a crate once, the Boat maker, ride a friend\'s raft', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, R = G.raft, out = {};
+      const world0 = JSON.stringify(G.winter.worldNow());
+      R.load({}); R.wood(7); out.noWood = R.bag().includes('aria-disabled') || R.bag() === '';
+      R.wood(8); out.built = R.bagTap('build'); out.woodLeft = R.woodCount(); out.has = R.state().has;
+      R.wood(8); out.again = R.bagTap('build'); out.woodAfter = R.woodCount(); out.grey = /data-raft="build" aria-disabled="true"/.test(R.bag());
+      // open water near the start, and the nearest shore
+      const [hx, , hz] = R.hero(); let spot = null;
+      for (let d = 1; d < 7 && !spot; d++) for (let a = 0; a < 16 && !spot; a++) { const x = hx + Math.cos(a / 8 * Math.PI) * d, z = hz + Math.sin(a / 8 * Math.PI) * d; if (R.water(x, z)) spot = [x, z]; }
+      out.spot = spot;
+      if (!spot) return out;
+      out.launch = R.launch(spot[0], spot[1]); out.on = R.on(); out.deck = R.hero()[1]; out.meta = R.meta();
+      // paddle every way for a while: the raft only ever stands on open water
+      const ways = [[1, 0], [0, 1], [-1, 0], [0, -1]]; out.alwaysWater = true; out.moved = 0;
+      for (const [sx, sz] of ways) { const a = R.hero(); const b = R.paddle(sx, sz, 30); out.moved += Math.hypot(b[0] - a[0], b[2] - a[2]); const st = R.state().at; if (!R.water(st.x, st.z)) out.alwaysWater = false; }
+      out.trail = R.trail();
+      // jump off: swimming, Back to raft shows, the raft stays put
+      const before = R.state().at; R.jump(); R.frames(60);
+      out.offOn = R.on(); out.wet = R.wet() > 0; out.btn = R.btn(); out.stayed = JSON.stringify(R.state().at) === JSON.stringify(before);
+      R.btnTap(); out.backOn = R.on();
+      // step off at a shore cell next to the raft, then pack it from the land
+      R.paddle(1, 0, 90); const at = R.state().at; let shore = null;   // paddle to the land (east of the shore save)
+      for (let d = 1; d < 5 && !shore; d++) for (let a = 0; a < 32 && !shore; a++) { const X = Math.floor(at.x + Math.cos(a / 16 * Math.PI) * d), Z = Math.floor(at.z + Math.sin(a / 16 * Math.PI) * d); for (let Y = 9; Y < 14; Y++) if (G.blockAt(X, Y - 1, Z) && G.blockAt(X, Y - 1, Z) !== 7 && !G.blockAt(X, Y, Z) && !G.blockAt(X, Y + 1, Z)) { shore = [X, Y, Z]; break; } }
+      out.shore = !!shore;
+      if (shore) { R.tap({ raft: 'shore', c: shore }); out.offShore = !R.on(); out.tied = !!R.state().at; R.tap({ raft: 'mine' }); out.packed = R.state().at === null || 'far'; }
+      // a crate: open it once, and it is gone for today
+      R.gems(0); const day = '2026-12-10'; let c = null;
+      for (let cx = 2080; cx < 2090 && !c; cx++) for (let cz = 2075; cz < 2090 && !c; cz++) c = R.crateAt(day, cx, cz);
+      out.crate = !!c;
+      if (c) { R.crateOpen(c); R.crateOpen(c); out.crateEv = R.ev().filter(e => e.startsWith('raft_crate')).length; out.got = R.state().crates.got.filter(k => k === c.key).length; }
+      // the Boat maker: a raft for 100 gems (already owned: not sold), looks for 40, the ledger and the limits
+      out.goods = R.goods().map(g => g.id + ':' + g.price);
+      R.gems(500); out.buyOwned = R.buy('raft'); out.buyLook = R.buy('look_blue'); out.look = R.state().look; out.gemsLeft = null;
+      out.ledger = R.ledger();
+      R.cfg({ day_limit: 10 }); out.gate = R.gate(100); R.cfg(null);
+      R.load({}); out.approved = R.approved('boatmaker:raft'); out.boughtHas = R.state().has;
+      // a friend's raft: drawn, and riding moves with it
+      G.addOtherForTest('pal1', { name: 'Pal', x: spot[0], y: 9.22, z: spot[1], yaw: 0, rf: [spot[0], spot[1], 0, 1] });
+      R.frames(2); out.others = R.others();
+      out.ev = R.ev(); out.world = JSON.stringify(G.winter.worldNow()) === world0;
+      return out;
+    });
+    assert.ok(r.noWood, 'with 7 Wood no Build a raft');
+    assert.ok(/8 Wood into a raft/.test(r.built) && r.has && r.woodLeft === 0, 'built from 8 Wood');
+    assert.equal(r.woodAfter, 8, 'a second raft is not built'); assert.ok(r.grey, 'greyed out with a raft owned');
+    assert.ok(r.spot, 'open water near the shore save');
+    assert.ok(r.on && Math.abs(r.deck - 9.22) < 0.01, 'aboard, standing on the deck');
+    assert.equal(r.meta.length, 4, 'the raft is in the presence');
+    assert.ok(r.moved > 2 && r.alwaysWater, 'paddles, never onto land: ' + r.moved);
+    assert.ok(r.trail > 2, 'a trail for the ducks');
+    assert.ok(!r.offOn && r.wet && r.btn && r.stayed, 'jumped in: swimming, Back to raft, the raft stays: ' + JSON.stringify([r.offOn, r.wet, r.btn, r.stayed]));
+    assert.ok(r.backOn, 'Back to raft puts the hero aboard');
+    assert.ok(r.shore && r.offShore && r.tied, 'stepped off at the shore, the raft tied');
+    assert.equal(r.packed, true, 'tapped from the land: back in the bag');
+    if (r.crate) { assert.equal(r.crateEv, 1, 'the crate opens once'); assert.equal(r.got, 1); }
+    assert.deepEqual(r.goods, ['raft:100', 'look_red:40', 'look_blue:40', 'look_green:40']);
+    assert.match(r.buyOwned, /One at a time/);
+    assert.match(r.buyLook, /sky blue/); assert.equal(r.look, 'blue');
+    assert.ok(r.ledger.some(l => /Boat maker/.test(l)), 'the ledger says Boat maker: ' + r.ledger.join(' | '));
+    assert.equal(r.gate, 'day', 'over the day limit: Ask a grown-up');
+    assert.ok(r.boughtHas, 'a grown-up\'s yes buys the raft');
+    assert.deepEqual(r.others, ['pal1'], 'the friend\'s raft is drawn');
+    for (const k of ['raft_built wood', 'raft_look_bought blue', 'raft_bought gems']) assert.ok(r.ev.includes(k), k + ': ' + r.ev.join(','));
+    assert.ok(r.world, 'no world block was written');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [shoreGame()] }));

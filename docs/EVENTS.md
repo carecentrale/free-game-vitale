@@ -112,6 +112,10 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `pet_gem_found` | A pet out and beside the child has travelled 5 km with them and found a gem (0.6.243, SPEC-095) | The pet's kind, for example `fox` or `dragon`. Game words only | Approved in SPEC-095 (Nick, 6 Dec 2026). "Gameplay records" |
 | `weather_seen` | The first rain shower, snowfall or rainbow a child sees on a day, on this device (0.6.245, SPEC-096) | `rain`, `snow` or `rainbow`. Game words only | Approved in SPEC-096 (Nick, 6 Dec 2026). "Gameplay records" |
 | `mirelo_weather` | Mirelo says one of his 12 weather lines, each at most once a day (0.6.245, SPEC-096) | The line's number, `1` to `12` | Approved in SPEC-096 (Nick, 6 Dec 2026). "Gameplay records" |
+| `raft_built` | A child tied 8 Wood into a raft in the bag (0.6.248, SPEC-097) | `wood`. Game words only | Approved in SPEC-097 (Nick, 6 Dec 2026). "Gameplay records" |
+| `raft_bought` | A child bought a raft from the Boat maker for gems (0.6.248, SPEC-097) | `gems`. Game words only | Approved in SPEC-097 (Nick, 6 Dec 2026). "Gameplay records" |
+| `raft_look_bought` | A child bought a raft look from the Boat maker for gems (0.6.248, SPEC-097) | The look: `red`, `blue` or `green`. Game words only | Approved in SPEC-097 (Nick, 6 Dec 2026). "Gameplay records" |
+| `raft_crate` | A child paddled into a floating crate (0.6.248, SPEC-097) | The reward kind: `gems`, `wood` or `block`. Game words only | Approved in SPEC-097 (Nick, 6 Dec 2026). "Gameplay records" |
 | `fact_failover` | A bird's card had to use a fact that comes with the game, because this device has no downloaded fact for that bird; at most once in 10 minutes (0.6.102; asked for by Nick 25 Nov 2026) | The bird kind, `empty` (nothing downloaded) or `flagged` (all flagged here), and `all-seen` when every built-in fact of that bird has been shown | "Gameplay records" |
 | `teacher_talk` | A talk with Teacher Mirelo starts, ends or is closed (0.6.103, first part of SPEC-027; for now only with the owner's preview switch in the parent area) | The subject (`words` or `math`), `start built-in`, or `end`/`closed` with how many puzzles were right first time and how many replies were tapped, for example `math end right3 replies9` | "Gameplay records" |
 | `teacher_lessons_cap` | A child has heard every built-in lesson for a subject at their ten levels, so the lessons start again; at most once in 10 minutes (0.6.103; asked for by Nick 25 Nov 2026) | The subject and the row of ten levels, for example `math row3` | "Gameplay records" |
@@ -318,7 +322,7 @@ Sent over the shared world's live connection to the other devices in that world 
 | `snap` | Things on the ground and the eaten trees, for a device that just joined | "Shared world: game things (since 0.6.81)" |
 | `snapreq` | Asking for a `snap` | "Shared world: game things (since 0.6.81)" |
 | `eat` | A dragon comes down: to eat a tree, to rest, or to catch a fish (0.6.95: a place and a time in the game, what for, how long) | "Shared world: game things (since 0.6.81)" |
-| `pos` | Only while this hero moves (EPIC-12, SPEC-113 question 1): at most twice a second, the moving part of the presence below (`x`, `y`, `z`, `yaw`, `f`, `air`, `ct`, `mv`, `mk`) and the counter `n`, so the whole presence need not be sent so often. The same fields as the presence, nothing new | "Your character in a shared world" |
+| `pos` | Only while this hero moves (EPIC-12, SPEC-113 question 1): at most twice a second, the moving part of the presence below (`x`, `y`, `z`, `yaw`, `f`, `air`, `ct`, `mv`, `mk`, `rf`) and the counter `n`, so the whole presence need not be sent so often. The same fields as the presence, nothing new | "Your character in a shared world" |
 | `gates` | The owner made the world Just me, or sent a visitor home (SPEC-113). No field, or `code`: that visitor's visit code. Not trusted by itself: the device asks the server (`world_seat`) | "Open worlds and the Worlds tab (since 0.6.218)" |
 
 Sent by the owner's admin page only, never by a game (0.6.91, SPEC-038). A game that receives one asks the server before doing anything:
@@ -356,6 +360,7 @@ Each device in a shared world sends this about its own player to the other devic
 | `mv` | Only for about a second after this hero's second jump or pull-up onto a ledge (0.6.190, SPEC-101): a counter from 0 to 99 and `dj` (second jump) or `up` (pull-up), so friends see the move, the puff and the pull-up on this hero. Nothing else | "Your character in a shared world" |
 | `ct` | Only while this hero is at a catapult (0.6.195, SPEC-103): the range (the castle's place), the catapult's number and its turn in degrees, so friends see the catapult in use and turned the same way. Nothing else | "Your character in a shared world" |
 | `fb` | Only on a day this hero earned Fire Boots (0.6.195, SPEC-103): `1`, so friends see the little flames behind the boots. Nothing else | "Your character in a shared world" |
+| `rf` | Only while this hero's raft is out on the water (0.6.248, SPEC-097): its place (across, along), its turn and its look's number, so friends see the raft and can tap it to ride along. Nothing else | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device
 | Record | What | Privacy page row |

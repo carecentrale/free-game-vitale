@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.247 (3D)</title>
+<title>Adventurers of Drenerics v0.6.248 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3660,7 +3660,8 @@ function staffPlaces(c) {
   take('rest', 3); take('lantern', 4, 3); take('yard', 3, 2);
   // the well and the hay or hand cart from the courtyard's plan; in front of the market stalls (SPEC-107's stallholders)
   for (const s of spots) if (s.kind === 'stall' && (P.stall || []).length < 2) for (const [da, db] of [[0, 2.5], [2.5, 0], [-2.5, 0]]) if (staffCellOpen(c, Math.floor(s.a + da), Math.floor(s.b + db), 0)) { add('stall', Math.floor(s.a + da), Math.floor(s.b + db)); break; }
-  for (const s of spots) { if (s.kind === 'well') add('well', s.a + 2, s.b); if ((s.kind === 'hay' || s.kind === 'cart') && !(P.hay && P.hay.cart)) { (P.hay = []).push({ a: s.a + 2.5, b: s.b + 0.5, l: 0, out: false }); P.hay.cart = true; } }
+  const boatSpot = spots.filter(o => o.kind !== 'well')[4];   // the Boat maker's stall (0.6.248, SPEC-097): no hay or cart there
+  for (const s of spots) { if (s.kind === 'well') add('well', s.a + 2, s.b); if ((s.kind === 'hay' || s.kind === 'cart') && s !== boatSpot && !(P.hay && P.hay.cart)) { (P.hay = []).push({ a: s.a + 2.5, b: s.b + 0.5, l: 0, out: false }); P.hay.cart = true; } }
   // the gate: just inside it, either side
   for (const s of [-2.5, 2.5]) for (let b = 4; b < 10; b++) if (staffCellOpen(c, Math.floor(mid + s), b, 0)) { add('gate', Math.floor(mid + s), b); break; }   // past the gatehouse
   add('out', mid, -(c.margin + 6), 0, true); add('out2', mid, -(c.margin + 30), 0, true); add('bridge', mid + 2, -2, 0, true);
@@ -6499,7 +6500,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -7737,11 +7738,11 @@ function gain(p, n) {
 // Every change of gems goes through gemChange with a reason, so "My gems" can show where gems came from and went, and the
 // balance always equals the sum of the ledger. The save keeps the last 500 entries; older ones are folded into one total.
 // A grant from the server carries a one-time key (grantOnce): the same key is never added twice.
-const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'family_gift', 'dungeon', 'pet'];
+const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'family_gift', 'dungeon', 'pet', 'raft_crate'];
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', winter_lights: 'Winter Lights' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', winter_lights: 'Winter Lights' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
@@ -8076,7 +8077,7 @@ function renderBag() {
     `<div id="bagSlotNote" style="margin-top:8px;opacity:.85;font-size:14px">Tap an item to put it in quick bar slot ${sel + 1}.</div>` +
     `<div style="margin-top:4px;opacity:.85;font-size:14px">Bag full? Tap Drop to put one on the ground. It stays there for 5 minutes.</div>` +
     `<div id="myGemsBtn" role="button" style="margin-top:8px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px"><span class="sw" style="background-image:url(${itemIcon('gem')})"></span><b>Gems: ${inv.gem || 0}</b><span style="opacity:.8;font-size:14px;text-decoration:underline">${myGemsOpen ? 'Hide' : 'See'} my gems</span></div>` +
-    (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') + myMissionsHtml() +
+    (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') + myMissionsHtml() + raftBagHtml() +
     `<div class="title" style="margin-top:10px">Recent</div><div class="grid" id="bagRecent" style="margin-top:4px">` +
     (recent.filter(id => inv[id] > 0 || gearOf(id)).map(id => `<div class="row" data-item="${id}"><span class="sw" style="background-image:url(${itemIcon(id)})"></span>${labelOf(id)}</div>`).join('') ||
      '<div style="opacity:.8;font-size:14px">Nothing yet</div>') +
@@ -8138,6 +8139,8 @@ bagEl.addEventListener('click', e => {
   if (e.target.closest('#binBtn')) { bagMsg = binChosen(); return renderBag(); }
   if (e.target.closest('#binBack')) { bagMsg = takeBinBack(); return renderBag(); }
   if (chooseOn) { const r = e.target.closest('[data-item]'); if (r && !e.target.closest('[data-drop],[data-use]')) { const id = r.dataset.item; if (choosable(id)) { if (chosen.has(id)) chosen.delete(id); else chosen.add(id); binAsk = false; bagMsg = ''; sfx('tap'); } return renderBag(); } }
+  const rb = e.target.closest('[data-raft]');
+  if (rb) { const msg = raftBagTap(rb.dataset.raft); if (msg) bagMsg = msg; return renderBag(); }   // the Raft part (0.6.248, SPEC-097)
   const bt = e.target.closest('[data-bagtab]');
   if (bt) { bagTab = bt.dataset.bagtab; sfx('tap'); bagEl.scrollTop = 0; return renderBag(); }   // the two tabs (SPEC-066)
   const lk = e.target.closest('[data-lk]');
@@ -8219,6 +8222,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.248', title: 'Rafts', items: [
+    'Rafts! Build one from wood or get one from the Boat maker, then paddle out and find the floating crates.',
+    'Build a raft from 8 Wood in your bag, or get one for gems from Wenna the Boat maker in any castle. Tap the water to launch it and paddle with the stick.',
+    'Ducks follow you in a line, and every big lake has a floating crate each day. Fell in? Tap Back to raft.',
+    'In a shared world, tap a friend\'s raft to ride along.',
+  ] },
   { v: '0.6.247', title: 'Castles come alive', items: [
     'Castles have come alive: a kitchen, a bread oven, a smithy with sparks, a stable with horses, a training yard, chickens, a cat, dogs and a hawk.',
     'Restore a castle and new castle folk move in. Slow device? Settings, Castle detail, Light.',
@@ -13885,6 +13894,7 @@ function update(dt) {
   // A wall or a shore stops the character walking. Recorded so that jump can climb it from the water.
   let blocked = false;
   if (heroLedge) heroLedgeTick(dt);   // pulling up onto a ledge (0.6.190, SPEC-101): the move carries the hero, nothing else moves it
+  else if (!dunP && (raftOn || raftRide)) { raftStep(dt, wx, wz, !catAt && (k('Space') || touch.J)); sx = sz = 0; }   // on a raft (0.6.248, SPEC-097): the stick paddles
   else {
   const nx = px + vx * dt;
   if (!hits(nx, py, pz)) px = nx; else if (skyStepUp(nx, pz)) px = nx; else blocked = true;   // half-block steps of airship stairs and mast ramps (0.6.145)
@@ -15638,7 +15648,8 @@ function updateBirds(dt) {
     const home = birdHome(g, t), body = birdDraw.bodies[g.kind], size = g.K.size;
     for (const b of g.birds) {
       if (total >= BIRD_MOST) break;
-      const p = birdPose(g, b, t, home);
+      let p = birdPose(g, b, t, home);
+      if (p.swim && (raftOn || raftDuckF.size)) p = raftDuck(g, b, p, dt) || p;   // ducks follow a raft (0.6.248, SPEC-097)
       if (p.hide || Math.hypot(p.x - px, p.z - pz) > BIRD_SEE || p.water && g.kind !== 'penguin') continue;
       // never inside a block: a bird where a player has built is lifted on top of it
       let y = p.y; if (!p.fly) { const bx = Math.floor(p.x), bz = Math.floor(p.z); while (y < H - 1 && solid(get(bx, Math.floor(y), bz))) y = Math.floor(y) + 1; }
@@ -15706,6 +15717,8 @@ function merchantAt(x, y) {
   if (hm) return hm;
   const wlt = wlTapAt(x, y);   // today's Winter Lights lantern (0.6.189, SPEC-094)
   if (wlt) return wlt;
+  const rf = raftTapAt(x, y);   // a raft, the shore from a raft, or water with a raft in the bag (0.6.248, SPEC-097)
+  if (rf) return rf;
   const ct = catTapAt(x, y);   // a catapult at a castle's range (0.6.195, SPEC-103)
   if (ct) return ct;
   const sk = skyTapAt(x, y);   // Captain Gusterby, Ottie, a sky challenge's chest (0.6.140)
@@ -16091,17 +16104,19 @@ document.getElementById('jarBtn').addEventListener('click', () => { sfx('open');
 // A vendor whose part is not built yet keeps a plain stall: no sign, nothing to open. Vendors are drawn like courtyard life:
 // not solid, never hurt, never moved, and monsters ignore them. Lore is the same in every world.
 const VENDOR_JOBS = ['tailor', 'dyer', 'blacksmith', 'alchemist'];
-const VENDOR_BUILT = { alchemist: true, blacksmith: true, dyer: true, tailor: true };
-const VENDOR_NAMES = { tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist' };
+const VENDOR_BUILT = { alchemist: true, blacksmith: true, dyer: true, tailor: true, boatmaker: true };
+const VENDOR_NAMES = { tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', boatmaker: 'Boat maker' };
 const VENDOR_HELLO = {
   tailor: "Hello! I'm a Threadwick, the Tailor of this castle.", dyer: "Hello! I'm a Hueward. Every colour here began as a flower.",
   blacksmith: "Hello! I'm one of the Anvilkin. Listen to my anvil sing!", alchemist: "Hello! I'm an Alemby. Mind the bubbles!",
+  boatmaker: "Hello! I'm Wenna, the Boat maker. Every raft I tie floats true!",   // 0.6.248 (SPEC-097): the PM's default name, for the Lore Keeper to check
 };
 // The vendor at a courtyard place, or null: the first four places that are not the well, in plan order
 function vendorJobAt(c, s) {
   if (!c || c.kind === 'tower' || !s || s.kind === 'well') return null;
   const spots = courtyardSpots(c).filter(o => o.kind !== 'well');
   const i = spots.indexOf(s);
+  if (i === 4) return 'boatmaker';   // the fifth place: Wenna the Boat maker (0.6.248, SPEC-097). Every castle courtyard has 6 places
   return i >= 0 && i < 4 ? VENDOR_JOBS[(i + c.num) % 4] : null;
 }
 // Castle prices (owner, 28 Nov 2026): every castle prices each thing a little differently, up to VENDOR_SPREAD percent up or
@@ -16140,6 +16155,7 @@ const vendorsNear = () => [...lifeGroups.values()].flatMap(L => L.vendors || [])
 function vendorGoods(v) {
   if (v.job === 'dyer') return dyerGoods(v.c);   // colours for clothes (SPEC-050 D)
   if (v.job === 'tailor') return tailorGoods(v.c);   // capes, hats, pets and trails (SPEC-050 G)
+  if (v.job === 'boatmaker') return boatGoods();   // rafts and raft looks (0.6.248, SPEC-097)
   if (v.job === 'alchemist') return PU_KINDS.filter(id => !(catalog && catalog.has(id)) || catalogSells(id)).map(id => { const usual = puUsual(id); return { id, usual, price: castlePrice(usual, v.c, id) }; });   // a row switched off is not sold
   return [];
 }
@@ -16179,6 +16195,7 @@ function openVendor(v) {
     else if (sv) { const g = goods.find(x => x.id === sv.dataset.vsave); if (g) jarSetVendor(g, v.job); sfx('tap'); renderVendor('It is in your Gem Jar now.'); }
     else if (y && v.job === 'tailor') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? tailorBuy(v, g) : ''); }
     else if (y && v.job === 'dyer') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? dyerBuy(v, g) : ''); }
+    else if (y && v.job === 'boatmaker') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(boatBuy(g)); }   // 0.6.248 (SPEC-097)
     else if (y && v.job === 'blacksmith') { const [what, uid] = tradePanel.ask.split(':'); tradePanel.ask = null; renderVendor(smithDo(what, gearOf(uid))); }
     else if (y) { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? vendorBuy(v, g) : ''); }
     else if (n) { tradePanel.ask = null; sfx('tap'); renderVendor(); }
@@ -16212,7 +16229,7 @@ function renderVendor(note = '') {
   if (!tradePanel || !tradePanel.vendor) return;
   if (!tradePanel.gate) setTimeout(() => { if (!tradePanel || !tradePanel.el) return; for (const b of tradePanel.el.querySelectorAll('[data-vbuy]')) if (waitingFor(tradePanel.m.job + ':' + b.dataset.vbuy)) { b.textContent = 'Waiting for a grown-up'; b.disabled = true; b.classList.add('off'); } }, 0);
   const v = tradePanel.m, tab = tradePanel.tab, goods = vendorGoods(v), pic = id => `<span class="ti" style="background-image:url(${itemIcon(id)})"></span>`;
-  const tabs = ['shop', 'mission'].map(k => `<button data-vtab="${k}" class="tbuy" style="flex:1;${k === tab ? '' : 'background:#555'}">${k === 'shop' ? 'Shop' : 'Mission' + (missionWaiting(v.job) ? ' !' : '')}</button>`).join('');
+  const tabs = (MISSION_JOBS.includes(v.job) ? ['shop', 'mission'] : ['shop']).map(k => `<button data-vtab="${k}" class="tbuy" style="flex:1;${k === tab ? '' : 'background:#555'}">${k === 'shop' ? 'Shop' : 'Mission' + (missionWaiting(v.job) ? ' !' : '')}</button>`).join('');
   let body = '';
   if (tradePanel.gate) {   // over a grown-up's limit (SPEC-052)
     const G = tradePanel.gate;
@@ -16222,6 +16239,7 @@ function renderVendor(note = '') {
   else if (v.job === 'blacksmith') body = smithBody(pic);
   else if (v.job === 'dyer') body = dyerBody(goods);
   else if (v.job === 'tailor') body = tailorBody(goods);
+  else if (v.job === 'boatmaker') body = boatBody(goods);   // 0.6.248 (SPEC-097)
   else if (v.job === 'alchemist' && !powerupsOn) body = '<div class="qmsg" style="margin-top:12px">A grown-up turned power-ups off.</div>';
   else if (tradePanel.ask) {
     const g = goods.find(x => x.id === tradePanel.ask);
@@ -16570,7 +16588,7 @@ function missionNow() {
   missions.win = w;
   return w;
 }
-const missionOn = job => !!VENDOR_BUILT[job];
+const missionOn = job => !!VENDOR_BUILT[job] && MISSION_JOBS.includes(job);   // the Boat maker has no missions (0.6.248)
 // The open offer of a vendor family for this child, or null (taken, done, or none left in this window)
 function vendorOffer(job) {
   if (!missionOn(job)) return null;
@@ -17325,7 +17343,7 @@ function restoreLoad(g) {
 var parentCfg = null, parentReqs = [], parentSeen = new Set();
 const PARENT_CFG_KEY = 'kidsgame.parentCfg';
 try { parentCfg = JSON.parse(localStorage.getItem(PARENT_CFG_KEY) || 'null'); } catch (e) { parentCfg = null; }
-const SPEND_PARTS = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade', 'sky', 'workshop']);   // sky tickets and the workshop count too (0.6.140)
+const SPEND_PARTS = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade', 'boatmaker', 'sky', 'workshop']);   // sky tickets and the workshop count too (0.6.140)
 // Gems spent today and this month (Toronto), from the ledger
 function spentNow(ledger = gemLog, now = trustedNow()) {
   const day = torontoDay(now), month = day.slice(0, 7);
@@ -17368,6 +17386,7 @@ function approvedBuy(what) {
   if (job === 'tailor' && TAILOR_ITEMS[id]) return tailorBuy(null, { id, price: tailorUsual(id), name: TAILOR_ITEMS[id].name });
   if (job === 'alchemist' && PU[id]) return vendorBuy({ job }, { id, price: puUsual(id) });
   if (job === 'blacksmith') return smithDo(id, gearOf(uid));
+  if (job === 'boatmaker') return boatBuy(boatGoods().find(g => g.id === id));   // 0.6.248 (SPEC-097)
   if (job === 'sky' || job === 'workshop') { const r = skyBuy(id, true); return typeof r === 'string' ? r : 'Not enough gems yet.'; }   // 0.6.140
   return '';
 }
@@ -17492,6 +17511,7 @@ function tapMerchant(m) {
   if (m.wl) { wlLight(); return; }   // 0.6.189 (SPEC-094)
   if (m.cat) { catTap(m); return; }   // 0.6.195 (SPEC-103)
   if (m.staff) { openStaff(m); return; }   // 0.6.243 (SPEC-106)
+  if (m.raft) { raftTap(m); return; }   // 0.6.248 (SPEC-097)
   if (m.mtap) { tapMissionObj(m); return; }
   if (m.post) { if (Math.hypot(m.x - px, m.z - pz) > MERCH_REACH + 2) { say('Walk closer to the trading post.', 2000); return; } openPost(m); return; }
   if (m.board) { const p = m.group.position; if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say('Walk closer to the board.', 2000); return; } openBoard(m); return; }
@@ -17514,6 +17534,7 @@ function frame(now) {
   updateSky(dt);
   updateCaveLight(dt);
   try { updateWeather(dt); } catch (e) { logError(e, 'weather'); }   // 0.6.245 (SPEC-096)
+  try { updateRafts(dt); } catch (e) { logError(e, 'rafts'); }   // 0.6.248 (SPEC-097)
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); } catch (e) { logError(e, 'castle life'); }
   try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
@@ -18086,6 +18107,375 @@ function updateWeather(dt) {
   G.setDrawRange(0, rain ? n * 2 : n); G.attributes.position.needsUpdate = true;
 }
 // ---- end of gentle weather ----
+// ---- Rafts and the Boat maker (0.6.248, SPEC-097) ----
+// A raft is built from 8 Wood in the bag or bought from Wenna the Boat maker (the fifth stall of every castle courtyard),
+// one at a time, and kept with the saved game (`rft`). With the raft in the bag, a tap on open water near the hero launches
+// it and the hero steps aboard; the stick paddles at walking speed; a tap on the shore steps off and the raft stays tied
+// there; a tap on it from land puts it back in the bag. Jumping off on open water means swimming, and Back to raft appears:
+// the raft never sinks or drifts. Ducks nearby follow behind in a line (on this device only). Every big stretch of open
+// water has one floating crate a day, from the seed, the day and the land (never the clock of the device, never chance):
+// each child can open each crate once that day. Rafts and crates are drawn objects, never blocks. In a shared world the
+// raft's place goes in the presence (`rf`), and a friend taps it to ride along (positions only). Records: raft_built,
+// raft_bought, raft_look_bought (the look), raft_crate (the reward kind).
+let RAFT_WOOD = 8, RAFT_PRICE = 100, RAFT_LOOK_PRICE = 40, RAFT_CRATE_GEMS = 10;   // the owner's Boat maker card (part 'boatmaker')
+const RAFT_REACH = 7, RAFT_SHORE = 4.5, RAFT_DECK = WATER_Y + 0.22, RAFT_CELL = 96, RAFT_OPEN = 20, RAFT_SEE = 90, RAFT_DUCKS = 5;
+const RAFT_LOOKS = { red: { name: 'Painted red', col: 0xc0392b }, blue: { name: 'Sky blue', col: 0x5cb8e6 }, green: { name: 'Leafy green', col: 0x5a9e3a } };
+const RAFT_LOOK_IDS = ['', 'red', 'blue', 'green'];   // the look's number in the presence: 0 plain wood
+const RAFT_CRATE_KINDS = ['gems', 'wood', 'block'];
+const RAFT_CRATE_BLOCKS = ['sandstone', 'pale_stone', 'cobblestone'];
+const RAFT_TEXT = {
+  hello: "Hello! I'm Wenna, the Boat maker. Every raft I tie floats true!",
+  raft: 'Raft', build: 'Build a raft', needWood: 'Needs {n} Wood (you have {h}).', haveOne: 'You have a raft. One at a time!',
+  inBag: 'In your bag. Tap the water by a shore to launch it.', onWater: 'On the water.', pack: 'Back to bag',
+  built: 'You tied 8 Wood into a raft! Tap the water by a shore to launch it.', launched: 'Paddle with the stick. Tap the shore to step off.',
+  tooFar: 'Walk closer to the water.', notHere: 'Rafts float on open water only.', stepped: 'You stepped off. Your raft is tied here.',
+  packed: 'The raft is back in your bag.', back: 'Back to raft', aboard: 'Climbed aboard!', ride: 'You climbed on your friend\'s raft. Jump to hop off.',
+  bought: 'Thank you! Your raft is in your bag.', lookBought: 'Your raft is {look} now!', yours: 'Yours', plain: 'Plain wood',
+  crate: 'A floating crate! {what}', walkCloser: 'Walk closer to the raft.', notBelow: 'Rafts stay up in the world.',
+  sell: 'Raft (ready to paddle)', looks: 'Raft looks',
+};
+var raft = { has: false, look: '', looks: [], at: null, on: false, crates: { day: '', got: [] } };
+let raftOn = false, raftRide = null, raftBob = 0, raftPaddle = 0, raftSplashT = 0, raftCrateT = 0;
+const raftTrail = [], raftDuckF = new Map(), raftOther = new Map(), raftCrates = new Map(), raftCrateMesh = new Map();
+let raftMine = null, raftBtnEl = null;
+const raftWorld = () => String(worldId || '');
+function raftLoad(a) {
+  const s = a && typeof a === 'object' ? a : {};
+  const at = s.at && Number.isFinite(s.at.x) && Number.isFinite(s.at.z) ? { x: s.at.x, z: s.at.z, yaw: Number.isFinite(s.at.yaw) ? s.at.yaw : 0, w: typeof s.at.w === 'string' ? s.at.w : '' } : null;
+  raft = { has: s.has === true, look: RAFT_LOOKS[s.look] ? s.look : '', looks: Array.isArray(s.looks) ? s.looks.filter(k => RAFT_LOOKS[k]) : [], at: s.has === true ? at : null, on: false,
+    crates: s.crates && typeof s.crates.day === 'string' && Array.isArray(s.crates.got) ? { day: s.crates.day, got: s.crates.got.filter(k => typeof k === 'string').slice(-50) } : { day: '', got: [] } };
+  raftOn = s.on === true && !!raft.at; raftRide = null; raftTrail.length = 0;
+}
+const raftSave = () => ({ has: raft.has, look: raft.look, looks: raft.looks, at: raft.at, on: raftOn, crates: raft.crates });
+// ---- Rafts: the rules (no THREE: the tests run them) ----
+// Open water for a raft at cell (X, Z): water at the surface and room for the hero above it
+const raftOpenCell = (X, Z, getB = get) => getB(X, WATER_Y - 1, Z) === T.WATER && !solid(getB(X, WATER_Y, Z)) && !solid(getB(X, WATER_Y + 1, Z));
+function raftWater(x, z, getB = get) {
+  for (const [dx, dz] of [[0, 0], [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) if (!raftOpenCell(Math.floor(x + dx), Math.floor(z + dz), getB)) return false;
+  return true;
+}
+// Why a raft can't be built now, or '' when it can
+const raftCanBuild = (R = raft, wood = woodCount()) => R.has ? 'have' : wood < RAFT_WOOD ? 'wood' : '';
+// The crate of a stretch of water (a RAFT_CELL square) on a day, or null: three places to try, from the seed, the day and the
+// cell; the first whose whole 40 x 40 square around it is water (the land-maker's water: the same on every device) is it
+function raftCrateAt(sd, day, cx, cz, water) {
+  const dn = Number(String(day).replace(/-/g, '')) % 100000;
+  for (let i = 0; i < 3; i++) {
+    const x = cx * RAFT_CELL + RAFT_OPEN + Math.floor(hash3(cx, cz, dn * 4 + i, sd + 9701) * (RAFT_CELL - 2 * RAFT_OPEN));
+    const z = cz * RAFT_CELL + RAFT_OPEN + Math.floor(hash3(cz, cx, dn * 4 + i, sd + 9703) * (RAFT_CELL - 2 * RAFT_OPEN));
+    let ok = true;
+    for (let a = -RAFT_OPEN; a <= RAFT_OPEN && ok; a += 10) for (let b = -RAFT_OPEN; b <= RAFT_OPEN && ok; b += 10) ok = water(x + a, z + b);
+    if (!ok) continue;
+    const r = hash3(cx, cz, dn, sd + 9707), kind = RAFT_CRATE_KINDS[Math.floor(r * RAFT_CRATE_KINDS.length)];
+    return { key: cx + ':' + cz, x: x + 0.5, z: z + 0.5, kind, block: RAFT_CRATE_BLOCKS[Math.floor(hash3(cz, cx, dn, sd + 9709) * RAFT_CRATE_BLOCKS.length)] };
+  }
+  return null;
+}
+// What a crate gives: [item, how many]
+const raftCrateGift = c => c.kind === 'gems' ? ['gem', RAFT_CRATE_GEMS] : c.kind === 'wood' ? ['wood_floor', 4] : [c.block, 6];
+// One step of paddling: the raft moves only onto open water, a wall of land stops it on that side
+function raftMove(at, vx, vz, dt, getB = get) {
+  const nx = at.x + vx * dt, nz = at.z + vz * dt;
+  if (raftWater(nx, at.z, getB)) at.x = nx;
+  if (raftWater(at.x, nz, getB)) at.z = nz;
+  return at;
+}
+// The presence field while the raft is out: [x, z, turn, look number]
+const raftMeta = () => raft.at && raft.has ? [Math.round(raft.at.x * 10) / 10, Math.round(raft.at.z * 10) / 10, Math.round(raft.at.yaw * 100) / 100, RAFT_LOOK_IDS.indexOf(raft.look)] : undefined;
+const raftMetaOk = rf => Array.isArray(rf) && rf.length === 4 && rf.every(Number.isFinite) && rf[3] >= 0 && rf[3] < RAFT_LOOK_IDS.length;
+// ---- Rafts in the world ----
+function raftMesh(look) {
+  const g = new THREE.Group(), col = RAFT_LOOKS[look] ? RAFT_LOOKS[look].col : 0x9b6b3a;
+  const logGeo = new THREE.CylinderGeometry(0.19, 0.19, 2.7, 8), logMat = new THREE.MeshLambertMaterial({ color: col }), dark = new THREE.MeshLambertMaterial({ color: 0x5a3a20 });
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(logGeo, logMat); m.rotation.x = Math.PI / 2; m.position.set(-0.76 + i * 0.38, 0, 0); g.add(m); }
+  for (const z of [-0.95, 0.95]) { const m = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 0.22), dark); m.position.set(0, 0.2, z); g.add(m); }
+  const flag = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6), dark); pole.position.y = 0.85; flag.add(pole);
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.32, 0.5), new THREE.MeshLambertMaterial({ color: RAFT_LOOKS[look] ? 0xf4ecd8 : 0xd63a2f })); cloth.position.set(0, 1.32, 0.26); flag.add(cloth);
+  flag.position.set(0.75, 0, -1.1); g.add(flag);
+  const paddle = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.6, 6), dark); shaft.position.y = -0.3; paddle.add(shaft);
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.26), new THREE.MeshLambertMaterial({ color: 0xc8955a })); blade.position.y = -1.1; paddle.add(blade);
+  paddle.name = 'paddle'; paddle.position.set(-0.55, 1.2, 0.1); paddle.visible = false; g.add(paddle);
+  g.userData.look = look || '';
+  scene.add(g);
+  return g;
+}
+function raftCrateObj() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.7, 0.85), new THREE.MeshLambertMaterial({ color: 0xb8864b })));
+  for (const y of [-0.3, 0.3]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.9), new THREE.MeshLambertMaterial({ color: 0x6b4423 })); m.position.y = y; g.add(m); }
+  const bow = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.72, 0.14), new THREE.MeshLambertMaterial({ color: 0xffc61a })); g.add(bow);
+  scene.add(g);
+  return g;
+}
+const raftInBag = () => raft.has && !raft.at;
+const raftSwimming = () => get(Math.floor(px), Math.floor(py + HH / 2), Math.floor(pz)) === T.WATER;   // in the water now (not just wet)
+// The bag's Raft part (Things tab)
+function raftBagHtml() {
+  const wood = woodCount();
+  if (!raft.has && wood < RAFT_WOOD) return '';
+  const btn = (k, t, off) => `<span class="drop" role="button" data-raft="${k}"${off ? ' aria-disabled="true" style="opacity:.45"' : ''}>${esc(t)}</span>`;
+  let h = '<div class="title" style="margin-top:10px">' + RAFT_TEXT.raft + '</div>';
+  if (raft.has) {
+    h += `<div class="row" style="flex-wrap:wrap;gap:6px"><b>${RAFT_TEXT.raft}</b><span style="font-size:14px;flex:1 1 60%">${esc(raft.at ? RAFT_TEXT.onWater : RAFT_TEXT.inBag)}</span>` + (raft.at && !raftOn ? btn('pack', RAFT_TEXT.pack) : '') + '</div>';
+    if (raft.looks.length) h += '<div class="row" style="flex-wrap:wrap;gap:6px">' + ['', ...raft.looks].map(k => btn('look:' + k, k ? RAFT_LOOKS[k].name : RAFT_TEXT.plain) .replace('class="drop"', 'class="drop"' + (raft.look === k ? ' style="background:#2e6fb5;color:#fff"' : ''))).join('') + '</div>';
+  }
+  if (wood >= RAFT_WOOD || raft.has) h += `<div class="row" style="flex-wrap:wrap;gap:6px">${btn('build', RAFT_TEXT.build, !!raftCanBuild())}<span style="font-size:14px">${esc(raft.has ? RAFT_TEXT.haveOne : fillText(RAFT_TEXT.needWood, { n: RAFT_WOOD, h: wood }))}</span></div>`;
+  return h;
+}
+function raftBagTap(k) {
+  if (k === 'build') {
+    if (raftCanBuild()) { sfx('tap'); return raft.has ? RAFT_TEXT.haveOne : fillText(RAFT_TEXT.needWood, { n: RAFT_WOOD, h: woodCount() }); }
+    woodTake(RAFT_WOOD); raft.has = true; raft.at = null;
+    sfx('place'); logEvent('raft_built', 'wood'); saveGame(); renderUI();
+    return RAFT_TEXT.built;
+  }
+  if (k === 'pack') { if (raftOn) return ''; raftPack(); return RAFT_TEXT.packed; }
+  if (k.startsWith('look:')) { const l = k.slice(5); if (l === '' || raft.looks.includes(l)) { raft.look = l; raftRemake(); sfx('tap'); saveGame(); } return ''; }
+  return '';
+}
+function raftRemake() { if (raftMine) { scene.remove(raftMine); raftMine = null; } }
+function raftPack() {
+  raft.at = null; raftOn = false; raftRemake(); raftTrail.length = 0;
+  sfx('tap'); saveGame();
+}
+// Launch: the raft drops onto the water at (x, z) and the hero steps aboard
+function raftLaunch(x, z) {
+  if (!raftInBag()) return '';
+  if (dunP) return RAFT_TEXT.notBelow;
+  if (Math.hypot(x - px, z - pz) > RAFT_REACH || Math.abs(py - WATER_Y) > 4) return RAFT_TEXT.tooFar;
+  if (!raftWater(x, z)) return RAFT_TEXT.notHere;
+  raft.at = { x, z, yaw: Math.atan2(x - px, z - pz), w: raftWorld() };
+  raftBoard();
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; fxAdd({ kind: 'splash', x, y: WATER_Y, z, vx: Math.cos(a) * 1.2, vy: 2 + Math.random(), vz: Math.sin(a) * 1.2, g: 9, life: 0.6, size: 0.09, col: 0x9fd3ff, spin: 3 }); }
+  return RAFT_TEXT.launched;
+}
+function raftBoard() {
+  if (!raft.at) return;
+  raftOn = true; raftRide = null; px = raft.at.x; pz = raft.at.z; py = RAFT_DECK; vx = vy = vz = 0; onGround = true;
+  sfx('splash'); saveGame();
+}
+function raftStepOff(c) {
+  raftOn = false; raftRide = null;
+  px = c[0] + 0.5; py = c[1]; pz = c[2] + 0.5; vx = vy = vz = 0; onGround = true;
+  sfx('land'); saveGame();
+  say(RAFT_TEXT.stepped, 2500);
+}
+// Leaving by jumping: into the water, or onto the shore if the stick points there
+function raftHop() {
+  raftOn = false; raftRide = null;
+  vy = JUMP; onGround = false; sfx('jump'); saveGame();
+}
+// Every frame aboard (from update): the stick paddles; the hero stands on the deck
+function raftStep(dt, wx, wz, jd) {
+  if (jd && !jumpHeld) { jumpHeld = jd; raftHop(); return; }
+  jumpHeld = jd;
+  if (raftRide) {
+    const o = raftOther.get(raftRide.key);
+    if (!o || !others.has(raftRide.key)) { raftRide = null; vy = 0; onGround = false; return; }
+    const p = o.g.position, yaw = o.g.rotation.y;
+    px = p.x - Math.sin(yaw) * 0.6; pz = p.z - Math.cos(yaw) * 0.6; py = RAFT_DECK; vx = vy = vz = 0; onGround = true;
+    return;
+  }
+  const at = raft.at;
+  if (!at) { raftOn = false; return; }
+  const sp = SPEED * 0.9, mv = Math.hypot(wx, wz) > 0.05;
+  const bx = at.x, bz = at.z;
+  if (mv) raftMove(at, wx * sp, wz * sp, dt);
+  const moved = Math.hypot(at.x - bx, at.z - bz);
+  if (mv) { const want = Math.atan2(wx, wz); at.yaw += angDiff(want, at.yaw) * Math.min(1, dt * 6); avatar.rotation.y = at.yaw; }
+  raftPaddle += dt * (moved > 0.001 ? 7 : 0);
+  if (moved > 0.001 && (raftSplashT -= dt) <= 0) {
+    raftSplashT = 0.45; const s = Math.sin(raftPaddle) > 0 ? 1 : -1;
+    const sx = at.x + Math.cos(at.yaw) * s * 1.1, sz = at.z - Math.sin(at.yaw) * s * 1.1;
+    if (!calmMotion) for (let i = 0; i < 4; i++) fxAdd({ kind: 'splash', x: sx, y: WATER_Y, z: sz, vx: (Math.random() - 0.5) * 1.2, vy: 1.4 + Math.random(), vz: (Math.random() - 0.5) * 1.2, g: 9, life: 0.45, size: 0.07, col: 0x9fd3ff, spin: 3 });
+  }
+  const last = raftTrail[raftTrail.length - 1];
+  if (!last || Math.hypot(at.x - last[0], at.z - last[1]) > 0.4) { raftTrail.push([at.x, at.z]); if (raftTrail.length > 60) raftTrail.shift(); }
+  px = at.x; pz = at.z; py = RAFT_DECK; vx = vy = vz = 0; onGround = true;
+  raftCrateCheck();
+}
+// The crates near the hero today (cached per day and stretch of water)
+function raftCratesNear() {
+  const day = torontoDay(trustedNow()), out = [], c0x = Math.floor(px / RAFT_CELL), c0z = Math.floor(pz / RAFT_CELL);
+  if (raft.crates.day !== day) raft.crates = { day, got: [] };
+  for (let cx = c0x - 1; cx <= c0x + 1; cx++) for (let cz = c0z - 1; cz <= c0z + 1; cz++) {
+    const k = day + '|' + cx + ':' + cz;
+    if (!raftCrates.has(k)) { if (raftCrates.size > 200) raftCrates.clear(); raftCrates.set(k, raftCrateAt(seed, day, cx, cz, isWaterAt)); }
+    const c = raftCrates.get(k);
+    if (c && !raft.crates.got.includes(c.key) && Math.hypot(c.x - px, c.z - pz) < RAFT_SEE && raftOpenCell(Math.floor(c.x), Math.floor(c.z))) out.push(c);
+  }
+  return out;
+}
+let raftCrateList = [];
+function raftCrateCheck() {
+  for (const c of raftCrateList) if (Math.hypot(c.x - px, c.z - pz) < 1.9 && !raft.crates.got.includes(c.key)) raftCrateOpen(c);
+}
+function raftCrateOpen(c) {
+  if (raft.crates.got.includes(c.key)) return;   // once a day for each child
+  raft.crates.got.push(c.key);
+  const [id, n] = raftCrateGift(c), what = id === 'gem' ? n + ' gems!' : n + ' ' + ITEMS[id].name + '!';
+  if (id === 'gem') grantOnce('raft_crate:' + badgeState.hero + ':' + raft.crates.day + ':' + c.key, n, 'raft_crate').then(ok => { if (ok) { sfx('gem'); renderUI(); saveGame(); } });
+  else addItem(id, n);
+  fxSparkle(c.x, WATER_Y + 0.8, c.z); sfx('open');
+  say(fillText(RAFT_TEXT.crate, { what }), 3000);
+  logEvent('raft_crate', c.kind);
+  raftCrateList = raftCrateList.filter(x => x !== c);
+  saveGame();
+}
+// Ducks follow the raft in a line: each one's place on the raft's trail (this device only)
+function raftDuck(g, b, p, dt) {
+  const id = g.id + ':' + b.i, f = raftDuckF.get(id), at = raftOn && raft.at;
+  if (at && raftTrail.length > 2 && (f ? !f.rel : raftDuckF.size < RAFT_DUCKS && Math.hypot(p.x - at.x, p.z - at.z) < 14)) {
+    const n = f ? f.n : [...raftDuckF.values()].filter(q => !q.rel).length;
+    let need = 2.2 + 1.3 * n, i = raftTrail.length - 1, tx = raftTrail[i][0], tz = raftTrail[i][1];
+    for (; i > 0 && need > 0; i--) { const d = Math.hypot(raftTrail[i][0] - raftTrail[i - 1][0], raftTrail[i][1] - raftTrail[i - 1][1]); need -= d; tx = raftTrail[i - 1][0]; tz = raftTrail[i - 1][1]; }
+    const q = f || { x: p.x, z: p.z, n, yaw: p.yaw, rel: 0 };
+    const k = Math.min(1, dt * 2.5), ox = q.x, oz = q.z;
+    q.x += (tx - q.x) * k; q.z += (tz - q.z) * k;
+    if (Math.hypot(q.x - ox, q.z - oz) > 0.002) q.yaw = Math.atan2(q.x - ox, q.z - oz);
+    raftDuckF.set(id, q);
+    return { ...p, x: q.x, z: q.z, yaw: q.yaw, pitch: 0, dip: false };
+  }
+  if (!f) return null;
+  f.rel = Math.min(1, (f.rel || 0) + dt / 2);
+  if (f.rel >= 1) { raftDuckF.delete(id); return null; }
+  return { ...p, x: lerp(f.x, p.x, f.rel), z: lerp(f.z, p.z, f.rel), yaw: f.yaw };
+}
+// Taps: the raft (this child's or a friend's), the shore while aboard, or open water with the raft in the bag
+function raftScreen(x, y, z) {
+  const v = new THREE.Vector3(x, y, z), c = v.clone().project(camera);
+  if (c.z >= 1) return null;
+  return { sx: (c.x + 1) / 2 * innerWidth, sy: (1 - c.y) / 2 * innerHeight, r: Math.max(40, 1.5 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(v)) };
+}
+function raftTapAt(x, y) {
+  if (dunP) return null;
+  if (raftMine && raft.at && !raftOn) { const s = raftScreen(raft.at.x, WATER_Y + 0.3, raft.at.z); if (s && Math.hypot(x - s.sx, y - s.sy) <= s.r) return { raft: 'mine' }; }
+  if (!raftOn && !raftRide) for (const [key, o] of raftOther) { const p = o.g.position, s = raftScreen(p.x, WATER_Y + 0.3, p.z); if (s && Math.hypot(x - s.sx, y - s.sy) <= s.r) return { raft: 'friend', key }; }
+  if (raftOn) {
+    const a = aim({ clientX: x, clientY: y });
+    if (!a || a.enemy) return null;
+    const X = a.dig[0], Z = a.dig[2];
+    for (let Y = a.dig[1] + 1; Y <= a.dig[1] + 3; Y++) {
+      if (solid(get(X, Y - 1, Z)) && !solid(get(X, Y, Z)) && get(X, Y, Z) !== T.WATER && !solid(get(X, Y + 1, Z))) {
+        if (Y > WATER_Y + 3 || Math.hypot(X + 0.5 - raft.at.x, Z + 0.5 - raft.at.z) > RAFT_SHORE) return null;
+        return { raft: 'shore', c: [X, Y, Z] };
+      }
+    }
+    return null;
+  }
+  if (raftInBag() && !skyFloat && !(skyRide && skyRide.j !== undefined)) {
+    ndc.x = (x / innerWidth) * 2 - 1; ndc.y = -(y / innerHeight) * 2 + 1;
+    ray.setFromCamera(ndc, camera);
+    const o = ray.ray.origin, d = ray.ray.direction;
+    if (d.y >= -0.01) return null;
+    const t = (WATER_Y - o.y) / d.y, wx = o.x + d.x * t, wz = o.z + d.z * t;
+    if (t <= 0 || !raftOpenCell(Math.floor(wx), Math.floor(wz))) return null;
+    const a = aim({ clientX: x, clientY: y });
+    if (a && a.point && a.point.y >= WATER_Y && camera.position.distanceTo(a.point) < t) return null;   // land in front of the water
+    return { raft: 'launch', x: wx, z: wz };
+  }
+  return null;
+}
+function raftTap(m) {
+  if (m.raft === 'launch') { const msg = raftLaunch(m.x, m.z); if (msg) say(msg, 2500); return; }
+  if (m.raft === 'shore') { raftStepOff(m.c); return; }
+  if (m.raft === 'friend') {
+    const o = raftOther.get(m.key);
+    if (!o || Math.hypot(o.g.position.x - px, o.g.position.z - pz) > RAFT_REACH) { say(RAFT_TEXT.walkCloser, 2000); return; }
+    raftRide = { key: m.key }; raftOn = false; sfx('splash'); say(RAFT_TEXT.ride, 3000);
+    return;
+  }
+  if (m.raft === 'mine') {
+    if (Math.hypot(raft.at.x - px, raft.at.z - pz) > RAFT_REACH) { say(RAFT_TEXT.walkCloser, 2000); return; }
+    if (raftSwimming()) { raftBoard(); say(RAFT_TEXT.aboard, 1800); return; }   // swimming beside it: climb aboard
+    raftPack(); say(RAFT_TEXT.packed, 2500); renderUI();
+  }
+}
+// Back to raft: shown while swimming with the raft out on the water
+function raftButton(show) {
+  if (!raftBtnEl) {
+    raftBtnEl = document.createElement('button');
+    raftBtnEl.id = 'raftBtn'; raftBtnEl.type = 'button'; raftBtnEl.textContent = RAFT_TEXT.back;
+    raftBtnEl.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:30;min-height:52px;padding:0 22px;border-radius:26px;border:3px solid #9a6a3c;background:#237a23;color:#fff;font:bold 18px sans-serif;display:none';
+    raftBtnEl.addEventListener('pointerdown', e => e.stopPropagation());
+    raftBtnEl.addEventListener('click', e => { e.stopPropagation(); if (raft.at) { raftBoard(); say(RAFT_TEXT.aboard, 1800); } raftButton(false); });
+    document.body.appendChild(raftBtnEl);
+  }
+  raftBtnEl.style.display = show ? 'block' : 'none';
+}
+// Every frame: the rafts, the crates and the button
+function updateRafts(dt) {
+  if (raft.at && raft.at.w !== raftWorld()) { raft.at = null; raftOn = false; }   // another world: the raft is back in the bag (LESSONS: per world)
+  if (dunP && (raftOn || raftRide)) { raftOn = false; raftRide = null; }
+  raftBob += dt;
+  const bob = calmMotion ? 0 : Math.sin(raftBob * 1.7) * 0.04;
+  if (raft.at && raft.has) {
+    if (raftMine && raftMine.userData.look !== raft.look) raftRemake();
+    if (!raftMine) raftMine = raftMesh(raft.look);
+    raftMine.position.set(raft.at.x, WATER_Y - 0.05 + bob, raft.at.z); raftMine.rotation.y = raft.at.yaw;
+    const pad = raftMine.getObjectByName('paddle');
+    pad.visible = raftOn; pad.rotation.x = Math.sin(raftPaddle) * 0.7; pad.position.x = Math.sin(raftPaddle) > 0 ? -0.55 : 0.55;
+    raftMine.visible = !dunP;
+  } else if (raftMine) raftRemake();
+  // friends' rafts
+  for (const [key, o] of others) {
+    const rf = o.m && o.m.rf;
+    let r = raftOther.get(key);
+    if (!raftMetaOk(rf) || o.hidden) { if (r) { scene.remove(r.g); raftOther.delete(key); } continue; }
+    const look = RAFT_LOOK_IDS[rf[3]];
+    if (r && r.look !== look) { scene.remove(r.g); r = null; }
+    if (!r) { r = { g: raftMesh(look), look }; r.g.position.set(rf[0], WATER_Y - 0.05, rf[1]); raftOther.set(key, r); }
+    const p = r.g.position, k = Math.min(1, dt * 8);
+    if (Math.hypot(rf[0] - p.x, rf[1] - p.z) > 10) p.set(rf[0], p.y, rf[1]); else { p.x += (rf[0] - p.x) * k; p.z += (rf[1] - p.z) * k; }
+    p.y = WATER_Y - 0.05 + bob; r.g.rotation.y = rf[2];
+  }
+  for (const [key, r] of raftOther) if (!others.has(key)) { scene.remove(r.g); raftOther.delete(key); }
+  // crates
+  if ((raftCrateT -= dt) <= 0) { raftCrateT = 1.5; raftCrateList = dunP ? [] : raftCratesNear(); }
+  const keep = new Set(raftCrateList.map(c => c.key));
+  for (const [k, m] of raftCrateMesh) if (!keep.has(k)) { scene.remove(m); raftCrateMesh.delete(k); }
+  for (const c of raftCrateList) {
+    let m = raftCrateMesh.get(c.key);
+    if (!m) { m = raftCrateObj(); raftCrateMesh.set(c.key, m); }
+    m.position.set(c.x, WATER_Y + 0.05 + (calmMotion ? 0 : Math.sin(raftBob * 1.3 + c.x) * 0.08), c.z); m.rotation.y = raftBob * 0.2;
+  }
+  raftButton(!!(raft.at && !raftOn && !raftRide && raftSwimming() && !dunP && Math.hypot(raft.at.x - px, raft.at.z - pz) < 80 && !anyPanelOpen()));
+}
+// ---- The Boat maker's stall ----
+function boatGoods() {
+  return [{ id: 'raft', name: RAFT_TEXT.raft, price: RAFT_PRICE }, ...Object.keys(RAFT_LOOKS).map(k => ({ id: 'look_' + k, name: RAFT_LOOKS[k].name, price: RAFT_LOOK_PRICE }))];
+}
+const boatOwned = g => g.id === 'raft' ? raft.has : raft.looks.includes(g.id.slice(5));
+function boatBody(goods) {
+  if (tradePanel.ask) {
+    const g = goods.find(x => x.id === tradePanel.ask);
+    return g ? `<div class="trow" style="justify-content:center"><span>${esc(g.name)} for ${g.price} gems?</span></div>` +
+      '<div class="qrow"><button class="tbuy" data-vyes="1">Yes</button> <button class="tbuy" style="background:#555" data-vno="1">No</button></div>' : '';
+  }
+  return `<div class="tside" style="margin:6px 0;font-weight:bold">${esc(RAFT_TEXT.sell)}</div>` + goods.map((g, i) => {
+    const own = boatOwned(g), short = (inv.gem || 0) < g.price, off = own || short;
+    return (i === 1 ? `<div class="tside" style="margin:10px 0 6px;font-weight:bold">${esc(RAFT_TEXT.looks)}</div>` : '') +
+      `<div class="trow"><div class="tside"><span class="ti" style="background:${g.id === 'raft' ? '#9b6b3a' : '#' + RAFT_LOOKS[g.id.slice(5)].col.toString(16).padStart(6, '0')};border-radius:6px"></span><span>${esc(g.name)}</span></div>` +
+      `<div class="tside"><span class="ti" style="background-image:url(${itemIcon('gem')})"></span><span>${g.price}</span></div>` +
+      (own ? `<button class="tbuy off" disabled>${RAFT_TEXT.yours}</button>` : `<button class="tbuy${off ? ' off' : ''}" data-vbuy="${g.id}"${off ? ' disabled' : ''}>Buy</button>`) + '</div>';
+  }).join('');
+}
+function boatBuy(g) {
+  if (!g) return '';
+  if (boatOwned(g)) return g.id === 'raft' ? RAFT_TEXT.haveOne : RAFT_TEXT.yours;
+  if (!gemChange(-g.price, 'boatmaker:' + g.id)) return 'Not enough gems yet.';
+  if (g.id === 'raft') { raft.has = true; raft.at = null; logEvent('raft_bought', 'gems'); }
+  else { const k = g.id.slice(5); raft.looks.push(k); raft.look = k; raftRemake(); logEvent('raft_look_bought', k); }
+  sfx('gem'); fxSparkle(px, py + 1.2, pz); renderUI(); saveGame();
+  return g.id === 'raft' ? RAFT_TEXT.bought : fillText(RAFT_TEXT.lookBought, { look: g.name.toLowerCase() });
+}
+function setRaftSettings(v) {
+  const n = (x, d) => Number.isFinite(x) ? x : d;
+  RAFT_WOOD = n(v.raft_wood, 8); RAFT_PRICE = n(v.raft_price, 100); RAFT_LOOK_PRICE = n(v.raft_look_price, 40); RAFT_CRATE_GEMS = n(v.raft_crate_gems, 10);
+}
+// ---- end of rafts and the boat maker ----
 // ---- Catapult ranges in the world (0.6.195, SPEC-103) ----
 // Drawing, the residents, the throws, the practice hut, burnt trees, splashes, the aiming panel, the daily Catapult practice,
 // Fire Boots and the badges. A range is made when its castle comes near (like the courtyard life) and dropped when it is far.
@@ -19777,7 +20167,7 @@ if (saved) {
   lateLoad = saved;          // looks and the tree book are read at Startup, once their lists exist (0.6.135: a game with a bought look stopped here)
   badgeLoad(saved.badges);   // 0.6.133 (SPEC-070)
   wlLoad(saved.wl);   // Winter Lights (0.6.189, SPEC-094)
-  petWalkLoad(saved.pwk);   // Pet walks (0.6.243, SPEC-095)
+  petWalkLoad(saved.pwk); raftLoad(saved.rft);   // Pet walks (0.6.243, SPEC-095)
   catLoad(saved.cat);   // Catapult ranges (0.6.195, SPEC-103)
   staffLoad(saved.cs);   // Castle staff: chores and what they remember (0.6.246, SPEC-106)
   restoreLoad(saved.rest);
@@ -19866,7 +20256,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.247';
+const VERSION = '0.6.248';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20366,6 +20756,8 @@ const MARKET_SETTINGS = [
   // parts, full 3D bodies (how near, how many), alarm and chase distances, chores a day and their gems, stepping aside, needs
   ['staff_on', 'staff', 1, 0, 1], ['staff_castle_guard', 'staff', 3, 0, 12], ['staff_castle_kitchen', 'staff', 2, 0, 12], ['staff_castle_stables', 'staff', 2, 0, 12], ['staff_castle_running', 'staff', 1, 0, 12], ['staff_castle_lords', 'staff', 2, 0, 12], ['staff_castle_hunting', 'staff', 2, 0, 12], ['staff_great_guard', 'staff', 8, 0, 12], ['staff_great_kitchen', 'staff', 6, 0, 12], ['staff_great_stables', 'staff', 5, 0, 12], ['staff_great_running', 'staff', 3, 0, 12], ['staff_great_lords', 'staff', 5, 0, 12], ['staff_great_hunting', 'staff', 3, 0, 12], ['staff_day_len', 'staff', 24, 4, 240, true], ['staff_part_1', 'staff', 2, 0.5, 60, true], ['staff_part_2', 'staff', 6, 0.5, 60, true], ['staff_part_3', 'staff', 4, 0.5, 60, true], ['staff_part_4', 'staff', 6, 0.5, 60, true], ['staff_part_5', 'staff', 3, 0.5, 60, true], ['staff_part_6', 'staff', 3, 0.5, 60, true], ['staff_rig_near', 'staff', 24, 0, 64], ['staff_rig_max', 'staff', 12, 0, 30], ['staff_alarm_r', 'staff', 24, 4, 64], ['staff_chase_r', 'staff', 16, 2, 48], ['staff_chores', 'staff', 1, 0, 3], ['staff_chore_gems', 'staff', 5, 0, 100], ['staff_step_aside', 'staff', 1.2, 0.5, 4, true], ['staff_need_hungry', 'staff', 1, 0, 3, true], ['staff_need_tired', 'staff', 1, 0, 3, true], ['staff_need_bored', 'staff', 1, 0, 3, true],
   ['cd_props', 'staff', 1, 0, 1], ['cd_chickens_castle', 'staff', 4, 0, 12], ['cd_chickens_great', 'staff', 8, 0, 16], ['cd_dogs', 'staff', 2, 0, 4], ['cd_horses_castle', 'staff', 2, 0, 6], ['cd_horses_great', 'staff', 4, 0, 8], ['cd_smoke', 'staff', 1, 0, 1], ['cd_sound_r', 'staff', 20, 5, 60], ['cd_slow_fps', 'staff', 25, 10, 60], ['cd_slow_secs', 'staff', 10, 2, 60], ['cd_restore_staff', 'staff', 1, 0, 1],
+  // 0.6.248 (SPEC-097): the Boat maker card. Wood for a raft, the raft's price, each raft look's price, gems in a floating crate
+  ['raft_wood', 'boatmaker', 8, 1, 200], ['raft_price', 'boatmaker', 100, 1, 100000], ['raft_look_price', 'boatmaker', 40, 1, 100000], ['raft_crate_gems', 'boatmaker', 10, 0, 500]
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -20424,6 +20816,7 @@ function applyMarket(v) {
   setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setStaffSettings(v); setCastleDetailSettings(v);   // 0.6.243 (SPEC-106): the Castle staff card
+  setRaftSettings(v);    // 0.6.248 (SPEC-097): the Boat maker card
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -22735,7 +23128,7 @@ function myMeta() {
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
   const at = DG && DG.team ? [px, py, pz] : dunSavePos() || [px, py, pz];   // below in the Underhum (0.6.163): friends see the hero at the humstone; in a team run, where they are below (SPEC-088)
-  return { name: playerName, nk: profile && profile.own && !wtPublic() ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined, dt: dunTeamMeta(), mv: climbMv || undefined, ct: catMeta(), fb: catBootsMeta() };   // at a catapult, Fire Boots (0.6.195, SPEC-103)
+  return { name: playerName, nk: profile && profile.own && !wtPublic() ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined, dt: dunTeamMeta(), mv: climbMv || undefined, ct: catMeta(), fb: catBootsMeta(), rf: raftMeta() };   // at a catapult, Fire Boots (0.6.195, SPEC-103)
 }
 function onPresence() {
   if (!channel) return;
@@ -26838,7 +27231,7 @@ const moveEvery = (n0) => { const [n, N] = crowdN(n0); return n < 2 ? WORLD_RATE
 const wsEvery = (n0) => { const [n, N] = crowdN(n0); return n < 2 ? WORLD_RATE.ws : clampMs(1000 * N / (0.25 * budgetNow()), WORLD_RATE.ws, WORLD_RATE.slow); };
 const presEvery = (n0) => { const [n, N] = crowdN(n0); return n < 2 ? PRES_BEAT : clampMs(1000 * n * N / (0.15 * budgetNow()), PRES_BEAT, Math.max(PRES_BEAT, 4 * WORLD_RATE.slow)); };
 let posAt = 0, wsAt = 0;
-const POS_KEYS = ['x', 'y', 'z', 'yaw', 'f', 'air', 'ct', 'mv', 'mk'];
+const POS_KEYS = ['x', 'y', 'z', 'yaw', 'f', 'air', 'ct', 'mv', 'mk', 'rf'];   // rf: the raft (0.6.248, SPEC-097)
 const posMeta = new Map();   // presence key -> the last `pos` broadcast from that device
 const heardTrack = new Map();   // presence key -> when its last whole presence came
 let posLast = '', presSlowLast = '', presAt = 0;
@@ -29784,6 +30177,13 @@ window.gameTest = {
     say: () => wxMireloSay(), day: () => wxDay(), land: () => BIOMES[biomeIndexAt(Math.floor(px), Math.floor(pz))].name, find: (land, kind) => { for (let r = 0; r < 4000; r += 40) for (let a = 0; a < 16; a++) { const x = Math.floor(px + Math.cos(a * 0.39) * r), z = Math.floor(pz + Math.sin(a * 0.39) * r); if (BIOMES[biomeIndexAt(x, z)].name === land) return [x, z]; } return null; },
     wetTop: () => wxWetMats[0].color.r, seed: () => seed, skyTop: () => sky.material.uniforms.top.value.getHex() },   // SPEC-096
   petWalk: { state: () => JSON.parse(JSON.stringify(petWalk)), load: a => petWalkLoad(a), add: (id, m) => petWalkAdd(id, m), tick: (d, dt) => petWalkTick(d, dt), digging: () => !!petDig, out: () => petOut(), card: id => petCardHtml(id), step: petStep, goal: PET_WALK_M, ev: () => evSeen.filter(e => /^pet_/.test(e)), msg: () => msgText, ledger: () => gemLog.slice(-5).map(gemWords), bag: () => myLooksHtml() },   // SPEC-095
+  raft: { state: () => JSON.parse(JSON.stringify(raftSave())), load: a => raftLoad(a), on: () => raftOn, ride: () => raftRide && raftRide.key, bag: () => raftBagHtml(), bagTap: k => raftBagTap(k),
+    launch: (x, z) => raftLaunch(x, z), tap: m => raftTap(m), tapAt: (x, y) => raftTapAt(x, y), water: (x, z) => raftWater(x, z), open: (X, Z) => raftOpenCell(X, Z), hero: () => [px, py, pz], wet: () => wetT,
+    crateAt: (day, cx, cz) => raftCrateAt(seed, day, cx, cz, isWaterAt), crates: () => raftCrateList.map(c => ({ ...c })), crateOpen: c => raftCrateOpen(c), near: () => { raftCrateT = 0; updateRafts(0); return raftCrateList.length; },
+    btn: () => !!(raftBtnEl && raftBtnEl.style.display !== 'none'), btnTap: () => raftBtnEl && raftBtnEl.click(), ducks: () => raftDuckF.size, trail: () => raftTrail.length, meta: () => raftMeta(), others: () => [...raftOther.keys()],
+    screen: (x, y, z) => { const s = raftScreen(x, y, z); return s && [s.sx, s.sy]; }, goods: () => boatGoods(), buy: id => boatBuy(boatGoods().find(g => g.id === id)), body: () => boatBody(boatGoods()),
+    approved: what => approvedBuy(what), gate: n => gemGate(n), cfg: c => { parentCfg = c; }, wood: n => { inv.wood_floor = n; }, gems: n => { gemChange(n - (inv.gem || 0), 'admin_fix'); }, woodCount: () => woodCount(),
+    paddle: (sx, sz, n, dt = 1 / 30) => { stick.x = sx; stick.z = sz; for (let i = 0; i < n; i++) { update(dt); updateRafts(dt); } stick.x = stick.z = 0; return [px, py, pz]; }, frames: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { update(dt); updateRafts(dt); } return [px, py, pz]; }, jump: () => { touch.J = true; update(1 / 30); touch.J = false; }, ev: () => evSeen.filter(e => /^raft_/.test(e)), ledger: () => gemLog.slice(-5).map(gemWords), msg: () => msgText },   // SPEC-097
   winter: { at: ms => { wlNowTest = ms; wlLamp = null; wlT = 0; wlBtnKey = null; }, today: () => wlToday(), state: () => JSON.parse(JSON.stringify(wl)), load: a => wlLoad(a),
     dayOf: d => wlDayOf(d), spot: (year, n, ax, az) => wlSpot(wlWorld(), year, n, ax, az), lamp: () => wlLamp && { ...wlLamp }, drawn: () => wlObj && { x: wlObj.x, y: wlObj.y, z: wlObj.z },
     tick: dt => wlTick(dt === undefined ? 1.01 : dt), light: () => wlLight(), toLamp: () => { if (wlObj) { px = wlObj.x + 1.5; pz = wlObj.z; py = wlObj.y + 0.01; } return !!wlObj; },

@@ -120,7 +120,7 @@ test('SPEC-073 done when 7: the grown-up\'s switches: Sky travel Off rests the a
 
 test('SPEC-073 done when 8, SPEC-074 7, SPEC-077 7, SPEC-076 7: How to play has a Sky travel part and What is new has the release', () => {
   assert.match(guide, /<h2 id="sky">\d+\. Sky travel<\/h2>/);
-  assert.match(guide, /^Places to go: sky$/m, 'its own group, "Places to go"');
+  assert.match(guide, /^Places to go: sky(, [a-z]+)*$/m, 'its own group, "Places to go" (rafts joined it in 0.6.248)');
   for (const words of ['Look for the tall towers with a lantern on top', 'The airships are big enough to explore', 'Visit a workshop on the sky islands', 'Sky islands float high above the land']) assert.ok(guide.includes(words), words);
   const hist = game.slice(game.indexOf('const GAME_HISTORY = ['), game.indexOf('const GAME_HISTORY = [') + 200000);   // the whole history (it outgrew 30,000 characters in 0.6.231)
   for (const words of ['sky harbours and the Skyround airship', 'Ride the Skyround', 'gliders you can upgrade', 'Sky islands to explore']) assert.ok(hist.includes(words), words);

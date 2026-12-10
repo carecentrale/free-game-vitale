@@ -481,6 +481,19 @@
       ]
     },
     {
+      "id": "rafts",
+      "section": "grownups",
+      "title": "How do I get a raft?",
+      "path": "/help/rafts/",
+      "changed": "10 December 2026",
+      "text": [
+        "Your child can build a raft from 8 Wood (from chopping trees) in the bag, or buy one from the Boat maker in any castle for 100 gems. Only one raft at a time, and it is kept with the saved game.",
+        "The raft can't sink and never drifts away. If your child jumps off over open water, they swim and a Back to raft button appears.",
+        "Rafts and raft looks cost gems only, never real money, and your gem limits and Ask me first apply as at every stall.",
+        "In a shared world a friend can tap your child's raft to ride along: only the raft's place is shared, like a hero's place. What is recorded? Only that a raft was built or bought, which raft look was bought, and what kind of reward a floating crate gave, like other gameplay records."
+      ]
+    },
+    {
       "id": "catapults",
       "section": "grownups",
       "title": "Catapult ranges: what are they?",

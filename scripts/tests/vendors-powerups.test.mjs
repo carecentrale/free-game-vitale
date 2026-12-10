@@ -24,7 +24,7 @@ test('B1 and B3: every courtyard gets the four vendors, from the castle number, 
   const jobs = c.spots.map(s => v.vendorJobAt(c, s));
   assert.equal(jobs[0], null, 'the well stays a well');
   assert.deepEqual(jobs.slice(1, 5).sort(), [...v.VENDOR_JOBS].sort(), 'the first four places are the four vendors (barrels and crates become stalls)');
-  assert.deepEqual(jobs.slice(5), [null, null]);
+  assert.deepEqual(jobs.slice(5), ['boatmaker', null], 'the fifth place is the Boat maker (0.6.248, SPEC-097); the rest stay courtyard life');
   const again = vendors();
   assert.deepEqual(c.spots.map(s => again.vendorJobAt(c, s)), jobs, 'worked out again: the same');
   const other = castle(8, c.spots.map(s => s.kind));
@@ -39,7 +39,7 @@ test('B2: only vendors whose part is built get a sign and open a shop; the shop 
   assert.ok(!v.VENDOR_BUILT.tailor || game.includes('// ---- The Tailor'), 'a vendor is built only with its part');
   assert.ok(game.includes('if (job && VENDOR_BUILT[job]) {'));
   assert.ok(game.includes("if (tradePanel || anyPanelOpen() || !VENDOR_BUILT[v.job]) return;"));
-  assert.match(game, /\['shop', 'mission'\]\.map\(k => `<button data-vtab="\$\{k\}"/);
+  assert.match(game, /\(MISSION_JOBS\.includes\(v\.job\) \? \['shop', 'mission'\] : \['shop'\]\)\.map\(k => `<button data-vtab="\$\{k\}"/, 'the Boat maker has a Shop only');
   assert.equal(v.VENDOR_HELLO.alchemist, "Hello! I'm an Alemby. Mind the bubbles!");
   assert.equal(v.VENDOR_HELLO.tailor, "Hello! I'm a Threadwick, the Tailor of this castle.");
 });
