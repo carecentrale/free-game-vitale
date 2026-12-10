@@ -779,6 +779,18 @@
       ]
     },
     {
+      "id": "french-names",
+      "section": "playing",
+      "title": "Why do my items have French names?",
+      "path": "/help/french-names/",
+      "changed": "10 December 2026",
+      "hidden": true,
+      "text": [
+        "A grown-up turned French on. Each thing you pick up or tap shows its French name under its usual name, to help you learn. Tap the speaker button to hear it.",
+        "A grown-up can turn French off in Learning."
+      ]
+    },
+    {
       "id": "voice-recorded",
       "section": "grownups",
       "title": "Does the game record my child's voice?",

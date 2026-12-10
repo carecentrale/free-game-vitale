@@ -2,6 +2,16 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.277: French names in the world (EPIC-14: SPEC-123 version 1)
+- **Why**: EPIC-14 hand-off (approved by Nick 10 Dec 2026), the release after SPEC-121 and SPEC-122.
+- **What**: with French on for a child (offered by the owner, the game not in French, the owner's `fr_world_names` 1), the things a child picks up show a small card under the pick-up line ("+1 Stone", then "de la pierre" and a speaker button), the bag shows the French name under each thing that has one, and the bird, tree and bush cards show it under the title. The speaker says it in the French voice (hidden when the device has none; the text stays). Names come only from the PM's list (`www/quiz/fr/world-names-fr.tsv`), found by the English name and kind (all 100 trees and 18 bushes match); a thing with no row shows only its name, as before. The same thing shows its card on pick-up at most once in 30 seconds. Block `// ---- French names in the world (0.6.277, SPEC-123, EPIC-14) ----`.
+- **Tests**: new `scripts/tests/french-names.test.mjs` (5 tests).
+- **Built differently** (for the PM):
+  1. **French is still off for everyone** (`subj_fr_on` 0, see 0.6.274), so nobody sees this until Nick turns French on. The help article "Why do my items have French names?" is written but hidden with the other French articles; the release note says it comes once the game turns French on, instead of "your apples are now des pommes" (and the list has no apple: no apple item exists in the game).
+  2. **No creature card exists**, so a creature's French name shows on the same small card when it is defeated.
+  3. **No new record**: the spec says nothing new is logged, so tapping the speaker records nothing (the rule "every feature records" would need a new kind and Nick's yes).
+- **Checked**: syntax, the fast tests, the new tests. **Not checked**: on a device (needs French turned on and a French voice); Nick has not played it.
+
 ## 0.6.276: The sign-up chart counts What to teach
 - **Why**: SPEC-121 (0.6.274) added sign-up step 9, What to teach, between steps 6 and 7; the sign-up chart of 0.6.268 counted steps 1 to 7 only.
 - **What**: Owner admin, Insights, Sign-ups has a row "What to teach done" between "Spending step done" and "All set". Migration 0065 widens the two step patterns of `signup_funnel` to steps 1 to 7 and 9; nothing else changes (owner only, reads only).

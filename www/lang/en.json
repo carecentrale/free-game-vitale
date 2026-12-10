@@ -1,5 +1,5 @@
 {
- "v": "0.6.276",
+ "v": "0.6.277",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -778,6 +778,7 @@
   "frText.noVoice": "This device has no French voice. On Android: Settings, Text-to-speech, add French.",
   "frText.tapInstead": "Let's tap it instead!",
   "frText.world": "A new word is an old thing, sung a new way. Want to hear one?",
+  "frWorld.hear": "Hear it in French",
   "friendDoing.dungeon": "In a dungeon",
   "friendDoing.own": "In their own world",
   "friendDoing.quest": "On a quest",

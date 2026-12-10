@@ -8145,3 +8145,30 @@ test('EPIC-14: a French question opens with its friend line, picture answers and
     assert.match(r.fr6.after.msg, /Let's tap it instead!/); assert.equal(r.fr6.after.answers, 3);
     assert.deepEqual(errors, []);
   }));
+
+test('SPEC-123: with French on, a pick-up shows its French name card, the bag shows French names, and a bird's French name is found', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    const files = Object.fromEntries([['words', 'words-fr.tsv'], ['sentences', 'sentences-fr.tsv'], ['readings', 'readings-fr.tsv'], ['names', 'world-names-fr.tsv']].map(([k, f]) => [k, fs.readFileSync(path.join(root, 'www/quiz/fr', f), 'utf8')]));
+    const r = await page.evaluate(files => {
+      const g = window.gameTest, F = g.french, out = {};
+      g.stepFrames(Array(20).fill(0.05));
+      F.offer(false); F.lists(files); F.subjects({ maths: true, words_en: true, fr: true, speak: false });
+      out.offOff = F.itemName('stone');
+      F.offer(true); F.pickReset();
+      out.on = F.namesOn(); out.stone = F.itemName('stone'); out.bird = F.birdName('owl');
+      g.setInv('stone', 0); g.addItem('stone', 1);
+      const pick = document.getElementById('frPick');
+      out.pick = pick ? pick.textContent : ''; out.shown = pick ? pick.style.display : '';
+      document.getElementById('bagBtn').click();
+      out.bag = document.getElementById('bagAll').innerHTML.includes('de la pierre');
+      document.getElementById('bagClose').click();
+      F.offer(false);
+      return out;
+    }, files);
+    assert.equal(r.offOff, '', 'nothing while French is not offered');
+    assert.equal(r.on, true); assert.equal(r.stone, 'de la pierre'); assert.equal(r.bird, 'un hibou');
+    assert.match(r.pick, /\+1 Stone/); assert.match(r.pick, /de la pierre/); assert.equal(r.shown, 'block');
+    assert.ok(r.bag, 'the bag shows the French name');
+    assert.deepEqual(errors, []);
+  }));

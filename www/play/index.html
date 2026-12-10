@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.276 (3D)</title>
+<title>Adventurers of Drenerics v0.6.277 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -8762,6 +8762,7 @@ function addItem(id, n = 1, reason = '') {
   if (id === 'gem' && n > 0) { sfx('gem'); fxSparkle(px, py + 0.9, pz); }   // a short sparkle (0.6.99)
   recent = [id, ...recent.filter(r => r !== id)].slice(0, 6);
   renderUI();
+  if (id !== 'gem' || !reason || reason === 'mining' || reason === 'pickup') frPickItem(id, n);   // its French name (SPEC-123)
 }
 
 // Put an item from the bag into the selected quick bar slot (it stays in the bag too)
@@ -8865,7 +8866,7 @@ function renderBag() {
     `<div id="myGemsBtn" role="button" style="margin-top:8px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px"><span class="sw" style="background-image:url(${itemIcon('gem')})"></span>${txt('<b>Gems: {0}</b>', [inv.gem || 0])}<span style="opacity:.8;font-size:14px;text-decoration:underline">${txt('{0} my gems', [myGemsOpen ? 'Hide' : 'See'])}</span></div>` +
     (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') + myMissionsHtml() + raftBagHtml() +
     `<div class="title" style="margin-top:10px">Recent</div><div class="grid" id="bagRecent" style="margin-top:4px">` +
-    (recent.filter(id => inv[id] > 0 || gearOf(id)).map(id => `<div class="row" data-item="${id}"><span class="sw" style="background-image:url(${itemIcon(id)})"></span>${labelOf(id)}</div>`).join('') ||
+    (recent.filter(id => inv[id] > 0 || gearOf(id)).map(id => `<div class="row" data-item="${id}"><span class="sw" style="background-image:url(${itemIcon(id)})"></span>${frLabel(id)}</div>`).join('') ||
      `<div style="opacity:.8;font-size:14px">${txt('Nothing yet')}</div>`) +
     txt('</div><div class="title" style="margin-top:12px">Everything in your bag</div>') +
     `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px"><span id="chooseBtn" role="button" class="drop" style="cursor:pointer">${chooseOn ? txt('Done choosing') : 'Choose'}</span>` +
@@ -8873,7 +8874,7 @@ function renderBag() {
     (lastBin ? txt('<span id="binBack" role="button" class="drop" style="cursor:pointer">Take it back</span>') : '') + `</div>` +
     (bagMsg ? `<div style="font-size:14px;color:#ffd54a;margin-top:4px">${esc(bagMsg)}</div>` : '') +
     `<div class="grid" id="bagAll" style="margin-top:4px">` +
-    (ids.map(id => `<div class="row" data-item="${id}"${chooseOn && chosen.has(id) ? ' style="outline:3px solid #ffd43b"' : ''}>${chooseOn ? (chosen.has(id) ? '&#9745; ' : '&#9744; ') : ''}<span class="sw" style="background-image:url(${itemIcon(id)})"></span>${labelOf(id)}` +
+    (ids.map(id => `<div class="row" data-item="${id}"${chooseOn && chosen.has(id) ? ' style="outline:3px solid #ffd43b"' : ''}>${chooseOn ? (chosen.has(id) ? '&#9745; ' : '&#9744; ') : ''}<span class="sw" style="background-image:url(${itemIcon(id)})"></span>${frLabel(id)}` +
       (canDrop(id) ? `<span class="drop" data-drop="${id}">Drop</span>` : '') + (ITEMS[id] && ITEMS[id].kind === 'powerup' ? `<span class="drop" data-use="${id}">Use</span>` : '') + `</div>`).join('') ||
      txt('<div>Empty. Dig some blocks!</div>')) +
     `</div>` +
@@ -9008,6 +9009,7 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.277', title: 'French names in the world', items: ['With French on, the things you pick up and the birds and trees you tap will also show their French name. Tap the speaker button to hear it. French comes once the game turns it on.'] },
   { v: '0.6.276', title: 'Behind the scenes', items: [
     'Behind the scenes: a small change to the owner\'s charts on the website.',
   ] },
@@ -11741,6 +11743,7 @@ function defeatEnemy(en, how = null) {
   sfx('defeat');
   logEvent('enemy_defeated', en.kind);
   say(k.name + ' defeated! +' + k.gems + ' gem' + (k.gems > 1 ? 's' : ''), 1500);
+  frPickEnemy(en.kind);   // its French name (SPEC-123)
 }
 
 // ---- Skills and magic: at Fighting level 2 the player chooses a skill. Fireball is the first one. ----
@@ -12642,6 +12645,74 @@ async function subjSync(force) {
   }
 }
 // ---- end of French with Quiz Friends on screen ----
+// ---- French names in the world (0.6.277, SPEC-123, EPIC-14) ----
+// When French is on for this child (SPEC-121), offered by the owner, the game is not already in French, and the owner's
+// fr_world_names is 1, the things a child picks up, carries and taps also show their French name with its article and a
+// speaker button: the pick-up line (a small card under it), the bag, and the bird, tree and bush cards; a creature's name
+// shows when it is defeated (there is no creature card). Names come only from the PM's list (www/quiz/fr/world-names-fr.tsv,
+// read with the other French lists), found by the thing's English name and kind: never translated by AI or in code. A thing
+// with no row in the list shows only its name, as before. Characters and places are not in the list (EPIC-13 names stay).
+// The French stays French in every game language; the speaker says it in the French voice (frSay), hidden with no voice.
+// Nothing new is kept or sent.
+const FRW_TEXT = { hear: 'Hear it in French' };
+const FRW_GAP_MS = 30000;   // the same thing shows its French name on pick-up at most once in 30 seconds
+function frNamesOn() {
+  return SUBJ_CFG.fr.names === 1 && !!subjects.fr && subjOffered('fr') && !!frLists && !!frLists.names && frLists.names.length > 0;
+}
+// theme ('items', 'birds', 'trees', 'bushes', 'creatures') and English name -> the French with its article, or ''
+function frNameOf(theme, english) {
+  if (!frNamesOn() || !english) return '';
+  if (frNameOf.list !== frLists.names) {
+    frNameOf.list = frLists.names;
+    frNameOf.map = new Map(frLists.names.map(r => [r.theme + ':' + r.english.trim().toLowerCase(), r.french]));
+  }
+  return frNameOf.map.get(theme + ':' + String(english).trim().toLowerCase()) || '';
+}
+// The English of a name from a table the game's language may have changed (SPEC-117 keeps the English in LANG_EN)
+const frEnglish = (key, now) => (typeof LANG_EN === 'object' && LANG_EN[key]) || now || '';
+const frItemName = id => ITEMS[id] ? frNameOf('items', frEnglish('item.' + id + '.name', ITEMS[id].name)) : '';
+const frBirdName = kind => frNameOf('birds', BIRD_NAMES[kind]);
+const frTreeName = t => t && !t.stump && t.kind ? frNameOf(t.bush ? 'bushes' : 'trees', t.kind.name) : '';
+// The bag's label with the French name under it, only for a thing in the list
+function frLabel(id) { const fr = frItemName(id); return fr ? `<span>${labelOf(id)}${frNameHtml(fr)}</span>` : labelOf(id); }
+const frEnemyName = kind => ENEMY_KINDS[kind] ? frNameOf('creatures', frEnglish('enemy.' + kind + '.name', ENEMY_KINDS[kind].name)) : '';
+// The French name and its speaker button (no button without a French voice)
+function frNameHtml(fr, cls = 'frn') {
+  if (!fr) return '';
+  return `<span class="${cls}" lang="fr">${esc(fr)}${frVoice() ? `<button class="frSay" data-frsay="${esc(fr)}" aria-label="${esc(FRW_TEXT.hear)}">&#128264;</button>` : ''}</span>`;
+}
+// The small card under the pick-up line: "+1 Stone" and under it "de la pierre" with the speaker button
+function frPickShow(line, fr) {
+  if (!fr) return false;
+  const s = frPickShow.s || (frPickShow.s = { at: {}, t: 0 });
+  const now = Date.now();
+  if (now - (s.at[fr] || 0) < FRW_GAP_MS) return false;
+  s.at[fr] = now;
+  let el = document.getElementById('frPick');
+  if (!el) { el = Object.assign(document.createElement('div'), { id: 'frPick' }); document.body.append(el); }
+  el.innerHTML = `<div class="frPl">${esc(line)}</div>` + frNameHtml(fr);
+  el.style.display = 'block';
+  clearTimeout(s.t); s.t = setTimeout(() => { el.style.display = 'none'; }, 4500);
+  return true;
+}
+// Called when something comes into the bag (addItem) and when a creature is defeated
+function frPickItem(id, n) { if (n > 0 && ITEMS[id]) frPickShow('+' + n + ' ' + ITEMS[id].name, frItemName(id)); }
+function frPickEnemy(kind) { if (ENEMY_KINDS[kind]) frPickShow(ENEMY_KINDS[kind].name, frEnemyName(kind)); }
+// One tap on any speaker button says the name; the tap goes no further (no quick bar slot, no closing a card)
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-frsay]');
+  if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  frSay(b.dataset.frsay);
+}, true);
+document.head.append(Object.assign(document.createElement('style'), { textContent:
+  '.frn{display:block;font-size:.9em;font-style:italic;opacity:.9}' +
+  '.frSay{min-width:44px;min-height:44px;margin-left:6px;border:0;border-radius:22px;background:#2e7d32;color:#fff;font-size:18px;cursor:pointer;vertical-align:middle}' +
+  '#birdCard .frn{font-size:20px;margin:0 0 4px}' +
+  '#frPick{position:fixed;left:78px;bottom:96px;display:none;z-index:12;background:var(--wp,#f6e3c6);color:var(--wt,#4a3220);border:2px solid var(--wb,#9a6a3c);border-radius:14px;padding:6px 10px;font-size:16px;max-width:min(60vw,340px)}' +
+  '#frPick .frPl{font-weight:800}' +
+  'body.padon #frPick{bottom:calc(clamp(96px,30vmin,150px) + 108px)}body.phone #frPick{left:66px;font-size:14px}' }));
+// ---- end of French names in the world ----
 
 
 // ---- First adventure (0.6.129, SPEC-041) ----
@@ -22459,7 +22530,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.276';
+const VERSION = '0.6.277';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26475,7 +26546,7 @@ function openBirdCard(kind) {
   if (!birdCard && performance.now() - birdCardClosed < FACT_GAP_MS) return false;   // just closed: no new card for 2 seconds
   const f = nextBirdFact(kind);
   birdCard = { kind, id: f ? f.id : null, band: factBand(), text: f ? f.text : '', at: performance.now() };
-  birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button><canvas width="192" height="192"></canvas><div class="bcName">' + BIRD_NAMES[kind] + '</div>' +
+  birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button><canvas width="192" height="192"></canvas><div class="bcName">' + BIRD_NAMES[kind] + '</div>' + frNameHtml(frBirdName(kind)) +
     (f ? txt('<div class="bcFact">{0}</div><div class="bcFlag">{1}<span>Something wrong?</span></div>', [esc(f.text), aiFlagHtml(f.id)]) : '');
   birdCard.picture = birdPicture(kind, birdCardEl.querySelector('canvas'));
   birdCardEl.style.display = 'block';
@@ -26633,7 +26704,7 @@ function openTreeCard(t) {
   const lines = t.stump ? [t.was ? fillText(STUMP_TEXT.regrow, { name: t.was.kind.name }) : STUMP_TEXT.rings] : t.bush ? bushCardLines(t) : treeCardLines(t);
   birdCard = { kind, tree: t.stump ? null : t.kind.no, id: f ? f.id : null, band: factBand(), text: f ? f.text : '', at: performance.now() };
   birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button>' + (found && found.line ? `<div class="tcFound">${esc(found.line)}</div>` : '') +
-    '<canvas width="192" height="192"></canvas><div class="bcName">' + esc(name) + '</div>' +
+    '<canvas width="192" height="192"></canvas><div class="bcName">' + esc(name) + '</div>' + frNameHtml(frTreeName(t)) +
     lines.map(l => `<div class="tcLine">${esc(l)}</div>`).join('') +
     (f ? txt('<div class="bcFact">{0}</div><div class="bcFlag">{1}<span>Something wrong?</span></div>', [esc(f.text), aiFlagHtml(f.id)]) : '') +
     (found && found.book ? `<button class="tcBook" data-treebook="${t.bush ? 'bushes' : 'trees'}">${esc(found.book)}</button>` : '') +
@@ -32708,7 +32779,8 @@ window.gameTest = {
   // EPIC-14 (0.6.274): French questions for tests: the lists (the files' text), a question of a kind at a level, the subjects,
   // the speech seams (frRecHooks) and what the friend heard
   french: { lists: files => !!frSetLists(files), ask: (kind, level, can = { voice: true, speak: true }) => { if (!friend) return null; friend.q = frQuestion(Math.random, level, can, kind); friend.wrong = 0; friend.spell = []; friend.fixed = 0; friend.help = 0; friend.hints = 0; return friend.q ? { ...friend.q } : null; },
-    subjects: v => { if (v) subjects = subjClean(v); return { ...subjects }; }, offer: on => setSubjSettings({ on: { fr: on ? 1 : 0 } }), rec: frRecHooks, recState: frRec, heard: frSpoke, active: () => subjActive() },
+    subjects: v => { if (v) subjects = subjClean(v); return { ...subjects }; }, offer: on => setSubjSettings({ on: { fr: on ? 1 : 0 } }), rec: frRecHooks, recState: frRec, heard: frSpoke, active: () => subjActive(),
+    namesOn: frNamesOn, nameOf: frNameOf, itemName: frItemName, birdName: frBirdName, treeName: frTreeName, enemyName: frEnemyName, pickEnemy: frPickEnemy, pickReset: () => { frPickShow.s = null; } },
   askQuiz: (kind, level) => { if (!friend) return null; friend.q = makeQuestion(kind, Math.random, level, 1); friend.wrong = 0; friend.spell = []; friend.fixed = 0; friend.help = 0; friend.hints = 0; return { ...friend.q }; },
   quizTile, quizSlot, QUIZ_WORDS, QUIZ_MATH_KINDS, get quizStats() { return JSON.parse(JSON.stringify(quizStats)); }, quizReportHtml, saveGame,
   get quizSpell() { return friend && friend.q && friend.q.kind === 'word' ? { letters: friend.spell.map(i => friend.q.letters[i]).join(''), picked: friend.spell.slice(), fixed: friend.fixed, wrong: friend.wrong } : null; },
@@ -32827,6 +32899,7 @@ langTable('frQ', FR_Q_TEXT);   // 0.6.274 (SPEC-122): French question titles
 langTable('frLine', FR_LINES, ['en']);   // the French stays French; its meaning is a line
 langTable('frText', FRQ_TEXT);
 langTable('frBand', FR_BANDS_SHOWN, ['name']);
+langTable('frWorld', FRW_TEXT);
 langTable('learnTeen', LEARN_BANDS_TEEN);
 langTable('raft', RAFT_TEXT);
 langTable('sky', SKY_TEXT);
