@@ -41,7 +41,7 @@ export const JOBS = {
   steward: ['the steward', 'running'], clerk: ['the clerk', 'running'], messenger: ['the messenger', 'running'], keeper: ['the keeper', 'running'],
   lord: ['the lord', 'lords'], lady: ['the lady', 'lords'], usher: ['the usher', 'lords'], laundress: ['the laundress', 'lords'], chambermaid: ['the chambermaid', 'lords'],
   falconer: ['the falconer', 'hunting'], doghandler: ['the dog handler', 'hunting'], minstrel: ['the minstrel', 'hunting'],
-  // the people who move in with a restoration (the game's RESTORE_STAFF, 0.6.247)
+  // the people who move in with a restoration (the game's RESTORE_STAFF, 0.6.254)
   bridgekeeper: ['the bridge keeper', 'guard'], lamplighter: ['the lamplighter', 'running'], stallholder: ['a stallholder', 'running'], gardener: ['the gardener', 'lords'], bannerbearer: ['the banner bearer', 'guard'],
 };
 // Activities of the restoration people (not in the weekly plans' list)

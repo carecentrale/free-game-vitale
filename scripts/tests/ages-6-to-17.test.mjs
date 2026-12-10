@@ -79,7 +79,7 @@ test('SPEC-125 done when 3 (privacy, wording corrected by Nick on 9 Dec 2026 for
   const kids = p.slice(p.indexOf("<h2>Children's privacy</h2>"), p.indexOf('<h2>Changes to this policy</h2>'));
   assert.ok(kids.includes('The game is made for players aged 6 to 17 and their families. Every player under 18 gets the same protections: no chat and no typed messages between players, purchases only through a grown-up, and no personal information asked of the player. The only age question is "Under 13 or 13 or older", asked before playing with others, and the answer stays on the device. When a grown-up makes a parent account and connects a child, they give consent for that child, whatever their age.'));
   assert.ok(!/not even their age|never ask a player's age/.test(p));
-  assert.match(p, /9 December 2026[ (,]+who the game is for, version 0\.6\.230/);   // 0.6.249 put a newer date in front
+  assert.match(p, /9 December 2026[ (,]+who the game is for, version 0\.6\.230/);   // 0.6.256 put a newer date in front
   const teen = JSON.parse(read('www/data/help.json')).articles.find(a => a.id === 'teen-rules');
   assert.equal(teen.section, 'grownups');
   assert.match(teen.text.join(' '), /Under 13 or 13 or older before playing with others, and the answer stays on the device/);

@@ -1,4 +1,4 @@
-// Castle detail and life (0.6.247, SPEC-107): workplaces, animals, smoke, food at meals, sounds, the staff a finished
+// Castle detail and life (0.6.254, SPEC-107): workplaces, animals, smoke, food at meals, sounds, the staff a finished
 // restoration brings, and Light detail. The rules are copied out of the game file and run here, as in castle-staff.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,8 +12,8 @@ const game = fs.readFileSync(path.join(root, 'build', 'prototype-3d-v7.html'), '
 const admin = fs.readFileSync(path.join(root, 'www', 'parents.mjs'), 'utf8');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const cut = (a, b) => { const i = game.indexOf(a), j = game.indexOf(b, i); assert.ok(i > 0 && j > i, a); return game.slice(i, j); };
-const rules = cut('// ---- Castle detail: the rules (0.6.247, SPEC-107) ----', '// ---- end of castle detail rules ----');
-const world = cut('// ---- Castle detail in the world (0.6.247, SPEC-107) ----', '// ---- end of castle detail in the world ----');
+const rules = cut('// ---- Castle detail: the rules (0.6.254, SPEC-107) ----', '// ---- end of castle detail rules ----');
+const world = cut('// ---- Castle detail in the world (0.6.254, SPEC-107) ----', '// ---- end of castle detail in the world ----');
 const api = `;({ CENTER, initWorld, castlesIn, castleStaff, staffAt, staffDayAt, staffPlaces, staffCellOpen, staffChoresToday, castleWorkplaces, castleAnimals, animalAt,
   cdBusy, cdSmokeOn, cdFoodOn, castleSounds, cdGain, cdAutoStep, CDETAIL, setCastleDetailSettings, CD_WORKPLACES, RESTORE_STAFF, STAFF_JOBS, STAFF_ACTS,
   setDone: f => { staffRestoreOf = f; } })`;

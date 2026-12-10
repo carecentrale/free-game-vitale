@@ -1,4 +1,4 @@
-// Gentle weather (0.6.245, SPEC-096): showers from the seed and the trusted clock, snow in the cold lands, none in the
+// Gentle weather (0.6.252, SPEC-096): showers from the seed and the trusted clock, snow in the cold lands, none in the
 // desert, a rainbow after rain, Mirelo's 12 lines. The browser test "SPEC-096 Gentle weather" plays it.
 // Run:  node --test scripts/tests/weather.test.mjs
 import { test } from 'node:test';
@@ -7,7 +7,7 @@ import fs from 'node:fs';
 
 const read = p => fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const game = read('build/prototype-3d-v7.html'), events = read('docs/EVENTS.md'), guide = read('www/how-to-play.html'), help = JSON.parse(read('www/data/help.json'));
-const a = game.indexOf('// ---- Gentle weather (0.6.245, SPEC-096) ----'), b = game.indexOf('// ---- end of gentle weather ----');
+const a = game.indexOf('// ---- Gentle weather (0.6.252, SPEC-096) ----'), b = game.indexOf('// ---- end of gentle weather ----');
 const block = game.slice(a, b);
 const hashSrc = game.slice(game.indexOf('function hash3('), game.indexOf('function noise3('));
 const rules = new Function(hashSrc + block.slice(block.indexOf('const WX_SLOT'), block.indexOf('// ---- Gentle weather on screen')) +

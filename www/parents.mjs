@@ -1912,12 +1912,12 @@ const MARKET = [
   ['cd_slow_fps', 'staff', 25, 10, 60, false, 'Light detail below this frame rate (frames a second)'],
   ['cd_slow_secs', 'staff', 10, 2, 60, false, '... for this many seconds near a castle'],
   ['cd_restore_staff', 'staff', 1, 0, 1, false, 'Restoration brings new staff on (1) or off (0)'],
-  // 0.6.248 (SPEC-097): the Boat maker (rafts)
+  // 0.6.255 (SPEC-097): the Boat maker (rafts)
   ['raft_wood', 'boatmaker', 8, 1, 200, false, 'Wood needed to build a raft in the bag'],
   ['raft_price', 'boatmaker', 100, 1, 100000, false, 'A ready raft from the Boat maker (gems)'],
   ['raft_look_price', 'boatmaker', 40, 1, 100000, false, 'Each raft look: Painted red, Sky blue, Leafy green (gems)'],
   ['raft_crate_gems', 'boatmaker', 10, 0, 500, false, 'Gems in a floating crate (when the crate gives gems)'],
-  // 0.6.249 (SPEC-109): Staff lives (AI): the staff-lives function reads these; the game reads lives_variants
+  // 0.6.256 (SPEC-109): Staff lives (AI): the staff-lives function reads these; the game reads lives_variants
   ['lives_on', 'lives', 1, 0, 1, false, 'Staff lives on (1) or paused (0): paused, every castle uses the built-in lines and no run starts'],
   ['lives_price_in', 'lives', 0.10, 0, 100, true, 'Model price in (US dollars per million input tokens; batches pay half)'],
   ['lives_price_out', 'lives', 0.50, 0, 500, true, 'Model price out (US dollars per million output tokens; batches pay half)'],
@@ -1926,7 +1926,7 @@ const MARKET = [
   ['lives_pass', 'lives', 80, 0, 100, false, 'Pass share: a plan keeps at least this percent of its lines, or it is written again once'],
   ['lives_run_day', 'lives', 0, 0, 6, false, 'Run day (0 Sunday to 6 Saturday, Toronto), for the week after'],
   ['lives_run_hour', 'lives', 3, 0, 23, false, 'Run hour (Toronto)'],
-  // 0.6.250 (SPEC-110): castle chats; the switch and the daily spark cap are the grown-up's (parent_settings)
+  // 0.6.257 (SPEC-110): castle chats; the switch and the daily spark cap are the grown-up's (parent_settings)
   ['chat_free', 'chats', 3, 0, 100, false, 'Castle chats a day, Free plan (per child)'],
   ['chat_guardian', 'chats', 20, 0, 100, false, 'Castle chats a day, Guardian (Supporter Monthly, or a free grant)'],
   ['chat_family', 'chats', 40, 0, 100, false, 'Castle chats a day, Family'],
@@ -2181,7 +2181,7 @@ document.addEventListener('click', async e => {
   const { data, error } = await sb.rpc('friend_parent_set', { p_game: b.dataset.frpg, p_h: b.dataset.frph, p_action: b.dataset.frpa });
   await loadFriendsNow(error || !data || !data.ok ? 'Not done: ' + (error ? error.message : 'not found') : 'Done. Your child sees the change within a minute.');
 });
-// ---- Castle chats for grown-ups (0.6.250, SPEC-110) ----
+// ---- Castle chats for grown-ups (0.6.257, SPEC-110) ----
 // Each linked game: chats used today (from the plan and from sparks), the family's talk sparks left, and what was said in
 // the last 30 days (castle_chats_parent: the question the child tapped, the answer, the castle and staff member). Read only.
 const CHAT_QUESTIONS_WEB = ['What are you doing?', 'Can I help?', 'Tell me about this castle.', 'How do you do your job?', 'What happened today?', 'What is your favourite thing?', 'Tell me a short story.', 'Do you remember me?'];
@@ -2497,7 +2497,7 @@ const WEB_CTL = {
   dungeon_max: S => psSel('dungeon_max', [['gentle', 'Gentle (about 6+)'], ['bold', 'Bold (about 10+)'], ['daring', 'Daring (about 16+)']], S.dungeon_max || 'bold', 'How intense can dungeons be?', true),   // 0.6.163 (SPEC-090)
   dungeons_on: S => psSel('dungeons_on', onOff, S.dungeons_on !== false, 'Dungeons', true),
   leaderboard_on: S => psSel('leaderboard_on', offOn, S.leaderboard_on === true, 'Leaderboards', true),   // 0.6.166 (SPEC-089, migration 0046)
-  // 0.6.250 (SPEC-110, migration 0057): castle chats, off until a grown-up turns them on; the cap of extra chats from sparks; what was said
+  // 0.6.257 (SPEC-110, migration 0057): castle chats, off until a grown-up turns them on; the cap of extra chats from sparks; what was said
   castle_chats: S => psSel('castle_chats', [['off', 'Off'], ['on', 'On']], S.castle_chats || 'off', 'Castle chats', true),
   chat_spark_cap: S => psSel('chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day']), S.chat_spark_cap ?? 10, 'Extra chats a day from sparks, at most', true),
   chat_history: () => { setTimeout(() => loadChatsNow().catch(() => { const b = $('chatsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="chatsNow" class="muted">Loading...</div>'; },
@@ -3063,7 +3063,7 @@ document.addEventListener('click', async e => {
   }
 });
 // ---- end of purchase engine and AI costs ----
-// ---- Staff lives, AI (0.6.249, SPEC-109) ----
+// ---- Staff lives, AI (0.6.256, SPEC-109) ----
 // Owner only: staff_lives_owner and the staff_plans table answer nothing to anyone else. Pause is the Market prices row
 // lives_on (who, when, Undo); Reject marks one plan, which games then do not use (the built-in lines instead).
 const LIVES = { sum: null, rows: [] };

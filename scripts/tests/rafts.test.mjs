@@ -1,4 +1,4 @@
-// Rafts and the Boat maker (0.6.248, SPEC-097): the raft's rules are cut out of the game file by their marks and run here
+// Rafts and the Boat maker (0.6.255, SPEC-097): the raft's rules are cut out of the game file by their marks and run here
 // with small stand-ins; the rest is checked in the game's text. The browser test "SPEC-097" plays it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const game = fs.readFileSync(path.join(root, 'build/prototype-3d-v7.html'), 'utf8');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const START = '// ---- Rafts and the Boat maker (0.6.248, SPEC-097) ----', END = '// ---- end of rafts and the boat maker ----';
+const START = '// ---- Rafts and the Boat maker (0.6.255, SPEC-097) ----', END = '// ---- end of rafts and the boat maker ----';
 const block = game.slice(game.indexOf(START), game.indexOf(END) + END.length);
 const rulesPart = block.slice(0, block.indexOf('// ---- Rafts in the world ----'));
 const hash3 = (x, y, z, s) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647 + s * 144665) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };

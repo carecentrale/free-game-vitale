@@ -1,4 +1,4 @@
-// Castle chats (0.6.250, SPEC-110): a child whose grown-up turned Castle chats on taps a preset question on a castle staff
+// Castle chats (0.6.257, SPEC-110): a child whose grown-up turned Castle chats on taps a preset question on a castle staff
 // card; the server function staff-talk has Claude answer in character, checks the answer in code and with a second AI request,
 // and keeps it 30 days for the grown-ups. Here: the server's rules (the same lists as the game, only game facts reach the AI,
 // bad answers stopped), the database change (off by default, plan then sparks, the AI cap, 30 days, Delete my data, the
@@ -19,7 +19,7 @@ const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---
 const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Date, Intl,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
 const W = vm.runInContext(game.slice(start, end) + ';({ STAFF_JOBS, STAFF_CHORES, STAFF_STORIES, RESTORE_STAFF })', ctx);
-const block = game.slice(game.indexOf('// ---- Castle chats (0.6.250, SPEC-110) ----'), game.indexOf('// ---- end of castle chats ----'));
+const block = game.slice(game.indexOf('// ---- Castle chats (0.6.257, SPEC-110) ----'), game.indexOf('// ---- end of castle chats ----'));
 const listOf = (src, name) => new Function(src.slice(src.indexOf('const ' + name + ' = '), src.indexOf('];', src.indexOf('const ' + name + ' = ')) + 2) + '\nreturn ' + name + ';')();
 
 const ask = (o = {}) => ({ game: '0a1b2c3d-0000-4000-8000-123456789abc', secret: 'x'.repeat(40), castle: { num: 12, size: 'castle', style: 1, restored: 2 },

@@ -1,4 +1,4 @@
-// Staff lives (0.6.249, SPEC-109): the castle folk's day plans, written weekly by Claude on the server (docs/functions/staff-lives)
+// Staff lives (0.6.256, SPEC-109): the castle folk's day plans, written weekly by Claude on the server (docs/functions/staff-lives)
 // and checked by code and by a second AI request before any game sees them. Here: the server's rules (lists the same as the
 // game's, the requests carry nothing about a player, bad lines are dropped, weeks and the run day), the database change, and
 // the game's side (one plan per castle and day from the seed, only checked plans used, the built-in routine otherwise).
@@ -18,7 +18,7 @@ const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, 
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
 const W = vm.runInContext(game.slice(start, end) + ';({ initWorld, castlesIn, CENTER, castleStaff, staffActOf, staffLine, staffChoresToday, STAFF, STAFF_JOBS, STAFF_ACTS, STAFF_CHORES, STAFF_STORIES })', ctx);
 const plain = v => JSON.parse(JSON.stringify(v));
-const block = game.slice(game.indexOf('// ---- Staff lives (0.6.249, SPEC-109) ----'), game.indexOf('// ---- end of staff lives ----'));
+const block = game.slice(game.indexOf('// ---- Staff lives (0.6.256, SPEC-109) ----'), game.indexOf('// ---- end of staff lives ----'));
 
 test('the server knows the same jobs, activities, slots and stories as the game', () => {
   for (const [id, j] of Object.entries(L.JOBS)) {

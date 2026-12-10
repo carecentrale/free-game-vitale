@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.250 (3D)</title>
+<title>Adventurers of Drenerics v0.6.257 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -3404,7 +3404,7 @@ function loadShared(text, code) {
     return true;
   } catch (e) { return false; }
 }
-// ---- Castle staff: the rules (0.6.246, SPEC-106) ----
+// ---- Castle staff: the rules (0.6.253, SPEC-106) ----
 // Every castle has a household from the real departments of a medieval castle (guard, kitchen, stables and crafts, running
 // the castle, the lord's rooms, hunting and music). One staff engine: each job is a row of STAFF_JOBS (department, prop,
 // workplace, what it does in each part of the castle day, chores, line); SPEC-103's catapult crew, SPEC-107's restoration
@@ -3694,7 +3694,7 @@ function staffPlaces(c) {
   take('rest', 3); take('lantern', 4, 3); take('yard', 3, 2);
   // the well and the hay or hand cart from the courtyard's plan; in front of the market stalls (SPEC-107's stallholders)
   for (const s of spots) if (s.kind === 'stall' && (P.stall || []).length < 2) for (const [da, db] of [[0, 2.5], [2.5, 0], [-2.5, 0]]) if (staffCellOpen(c, Math.floor(s.a + da), Math.floor(s.b + db), 0)) { add('stall', Math.floor(s.a + da), Math.floor(s.b + db)); break; }
-  const boatSpot = spots.filter(o => o.kind !== 'well')[4];   // the Boat maker's stall (0.6.248, SPEC-097): no hay or cart there
+  const boatSpot = spots.filter(o => o.kind !== 'well')[4];   // the Boat maker's stall (0.6.255, SPEC-097): no hay or cart there
   for (const s of spots) { if (s.kind === 'well') add('well', s.a + 2, s.b); if ((s.kind === 'hay' || s.kind === 'cart') && s !== boatSpot && !(P.hay && P.hay.cart)) { (P.hay = []).push({ a: s.a + 2.5, b: s.b + 0.5, l: 0, out: false }); P.hay.cart = true; } }
   // the gate: just inside it, either side
   for (const s of [-2.5, 2.5]) for (let b = 4; b < 10; b++) if (staffCellOpen(c, Math.floor(mid + s), b, 0)) { add('gate', Math.floor(mid + s), b); break; }   // past the gatehouse
@@ -3893,7 +3893,7 @@ function staffMemAdd(mem, key, what, day) {
   return mem;
 }
 // ---- end of castle staff rules ----
-// ---- Castle detail: the rules (0.6.247, SPEC-107) ----
+// ---- Castle detail: the rules (0.6.254, SPEC-107) ----
 // Where the castle staff work and live: workplaces drawn by the places they work at, animals, smoke, food at meals and the
 // castle's sounds. Everything comes from the castle's plan, the seed and the shared clock (the castle day of SPEC-106), so
 // every device sees the same hen in the same place; nothing is sent, saved or placed as blocks. No THREE and no chance here.
@@ -8176,7 +8176,7 @@ bagEl.addEventListener('click', e => {
   if (e.target.closest('#binBack')) { bagMsg = takeBinBack(); return renderBag(); }
   if (chooseOn) { const r = e.target.closest('[data-item]'); if (r && !e.target.closest('[data-drop],[data-use]')) { const id = r.dataset.item; if (choosable(id)) { if (chosen.has(id)) chosen.delete(id); else chosen.add(id); binAsk = false; bagMsg = ''; sfx('tap'); } return renderBag(); } }
   const rb = e.target.closest('[data-raft]');
-  if (rb) { const msg = raftBagTap(rb.dataset.raft); if (msg) bagMsg = msg; return renderBag(); }   // the Raft part (0.6.248, SPEC-097)
+  if (rb) { const msg = raftBagTap(rb.dataset.raft); if (msg) bagMsg = msg; return renderBag(); }   // the Raft part (0.6.255, SPEC-097)
   const bt = e.target.closest('[data-bagtab]');
   if (bt) { bagTab = bt.dataset.bagtab; sfx('tap'); bagEl.scrollTop = 0; return renderBag(); }   // the two tabs (SPEC-066)
   const lk = e.target.closest('[data-lk]');
@@ -8258,29 +8258,29 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
-  { v: '0.6.250', title: 'Castle chats', items: [
+  { v: '0.6.257', title: 'Castle chats', items: [
     'If a grown-up turns on Castle chats, you can ask the castle folk questions! Tap someone, then pick a question, and they answer in their own way.',
     'You get a few chats every day. When they are used up, you can ask a grown-up for more.',
   ], web: ['Grown-ups can now let castle folk answer questions: pick a question, get an answer. Off until a grown-up turns it on.'] },
-  { v: '0.6.249', title: 'New castle stories every week', items: [
+  { v: '0.6.256', title: 'New castle stories every week', items: [
     'The castle folk have new stories every week! A lost hawk, a surprise feast, a new tune: see today\'s story when you tap someone.',
   ] },
-  { v: '0.6.248', title: 'Rafts', items: [
+  { v: '0.6.255', title: 'Rafts', items: [
     'Rafts! Build one from wood or get one from the Boat maker, then paddle out and find the floating crates.',
     'Build a raft from 8 Wood in your bag, or get one for gems from Wenna the Boat maker in any castle. Tap the water to launch it and paddle with the stick.',
     'Ducks follow you in a line, and every big lake has a floating crate each day. Fell in? Tap Back to raft.',
     'In a shared world, tap a friend\'s raft to ride along.',
   ] },
-  { v: '0.6.247', title: 'Castles come alive', items: [
+  { v: '0.6.254', title: 'Castles come alive', items: [
     'Castles have come alive: a kitchen, a bread oven, a smithy with sparks, a stable with horses, a training yard, chickens, a cat, dogs and a hawk.',
     'Restore a castle and new castle folk move in. Slow device? Settings, Castle detail, Light.',
   ] },
-  { v: '0.6.246', title: 'Castle folk', items: [
+  { v: '0.6.253', title: 'Castle folk', items: [
     'Castles are full of people: guards, cooks, grooms, hunters, the lord and lady and more, each with a name and a job.',
     'They follow a castle day: work, a meal in the great hall at midday, an evening feast and bed. A bell rings as the day moves on.',
     'Tap someone to meet them. Help with a chore once a day for 5 gems, and they will remember you.',
   ] },
-  { v: '0.6.245', title: 'Gentle weather', items: [
+  { v: '0.6.252', title: 'Gentle weather', items: [
     'Gentle weather: rain showers, falling snow and rainbows. Ask Mirelo what he thinks of it!',
     'Rain falls over the green lands and snow in the cold north. The desert stays dry, and you stay dry indoors and in caves. Rain never hurts or slows you.',
   ] },
@@ -9192,7 +9192,7 @@ function renderSettings() {
     `<div style="margin-top:14px"><b>&#128207; ${UNITS_TEXT.title}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${UNITS_TEXT.line}</div>` +
     `<div id="unitsRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + UNITS.map(u =>
       `<button data-units="${u}" aria-pressed="${unitsPref === u}" style="flex:1 1 90px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${unitsPref === u ? '#3b6fd8' : '#666b80'}">${UNITS_TEXT[u]}</button>`).join('') + '</div></div>' +
-    // Castle detail (0.6.247, SPEC-107): Automatic, Full or Light; kept on this device
+    // Castle detail (0.6.254, SPEC-107): Automatic, Full or Light; kept on this device
     `<div style="margin-top:14px"><b>&#127984; ${CD_TEXT.title}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${CD_TEXT.line}</div>` +
     `<div id="cdRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + CD_PREFS.map(u =>
       `<button data-cdetail="${u}" aria-pressed="${cdPref === u}" style="flex:1 1 90px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${cdPref === u ? '#3b6fd8' : '#666b80'}">${CD_TEXT[u]}</button>`).join('') + '</div></div>' +
@@ -13937,7 +13937,7 @@ function update(dt) {
   // A wall or a shore stops the character walking. Recorded so that jump can climb it from the water.
   let blocked = false;
   if (heroLedge) heroLedgeTick(dt);   // pulling up onto a ledge (0.6.190, SPEC-101): the move carries the hero, nothing else moves it
-  else if (!dunP && (raftOn || raftRide)) { raftStep(dt, wx, wz, !catAt && (k('Space') || touch.J)); sx = sz = 0; }   // on a raft (0.6.248, SPEC-097): the stick paddles
+  else if (!dunP && (raftOn || raftRide)) { raftStep(dt, wx, wz, !catAt && (k('Space') || touch.J)); sx = sz = 0; }   // on a raft (0.6.255, SPEC-097): the stick paddles
   else {
   const nx = px + vx * dt;
   if (!hits(nx, py, pz)) px = nx; else if (skyStepUp(nx, pz)) px = nx; else blocked = true;   // half-block steps of airship stairs and mast ramps (0.6.145)
@@ -14449,7 +14449,7 @@ function makeLife(c) {
     bin.add(new THREE.BoxGeometry(0.26, 0.26, 0.26), 0xffd56b, 0, 2.35, 0, 0, 1, 1, 1, 0, 0, true);
   }
   if (c.style === 'new') castleDecor(c, bin);   // 0.6.81 (SPEC-020): furnished rooms, spires and flags, the garden, signposts
-  if (STAFF.on) cdFurniture(c, bin);   // 0.6.247 (SPEC-107): the workplaces
+  if (STAFF.on) cdFurniture(c, bin);   // 0.6.254 (SPEC-107): the workplaces
   for (const m of bin.meshes()) group.add(m);
   // Villagers who walk from place to place in the courtyard
   const walkers = STAFF.on ? 0 : c.kind === 'great' ? 5 : c.kind === 'castle' ? 2 : 0;   // 0.6.243 (SPEC-106): the castle staff take their place
@@ -14465,7 +14465,7 @@ function makeLife(c) {
   if (bs) { const bm = boardModel(); bm.position.set(bs[0], bs[1], bs[2]); bm.rotation.y = turn; group.add(bm); board = { board: true, c, group: bm }; }
   scene.add(group);
   const L = { group, people, y, vendors, board };
-  if (STAFF.on) { makeStaff(c, L); cdMake(c, L); }   // 0.6.243 (SPEC-106), 0.6.247 (SPEC-107)
+  if (STAFF.on) { makeStaff(c, L); cdMake(c, L); }   // 0.6.243 (SPEC-106), 0.6.254 (SPEC-107)
   drawRestore(c, L);
   return L;
 }
@@ -14623,7 +14623,7 @@ function updateCastleLife(dt) {
     posePerson(v.p, walking, v.ph);
   }
   updateStaff(dt);   // 0.6.243 (SPEC-106): the castle staff
-  updateCastleDetail(dt);   // 0.6.247 (SPEC-107): workplaces, animals, smoke and sounds
+  updateCastleDetail(dt);   // 0.6.254 (SPEC-107): workplaces, animals, smoke and sounds
 }
 
 // ---- Travelling merchants (0.6.77) ----
@@ -15692,7 +15692,7 @@ function updateBirds(dt) {
     for (const b of g.birds) {
       if (total >= BIRD_MOST) break;
       let p = birdPose(g, b, t, home);
-      if (p.swim && (raftOn || raftDuckF.size)) p = raftDuck(g, b, p, dt) || p;   // ducks follow a raft (0.6.248, SPEC-097)
+      if (p.swim && (raftOn || raftDuckF.size)) p = raftDuck(g, b, p, dt) || p;   // ducks follow a raft (0.6.255, SPEC-097)
       if (p.hide || Math.hypot(p.x - px, p.z - pz) > BIRD_SEE || p.water && g.kind !== 'penguin') continue;
       // never inside a block: a bird where a player has built is lifted on top of it
       let y = p.y; if (!p.fly) { const bx = Math.floor(p.x), bz = Math.floor(p.z); while (y < H - 1 && solid(get(bx, Math.floor(y), bz))) y = Math.floor(y) + 1; }
@@ -15760,7 +15760,7 @@ function merchantAt(x, y) {
   if (hm) return hm;
   const wlt = wlTapAt(x, y);   // today's Winter Lights lantern (0.6.189, SPEC-094)
   if (wlt) return wlt;
-  const rf = raftTapAt(x, y);   // a raft, the shore from a raft, or water with a raft in the bag (0.6.248, SPEC-097)
+  const rf = raftTapAt(x, y);   // a raft, the shore from a raft, or water with a raft in the bag (0.6.255, SPEC-097)
   if (rf) return rf;
   const ct = catTapAt(x, y);   // a catapult at a castle's range (0.6.195, SPEC-103)
   if (ct) return ct;
@@ -15795,7 +15795,7 @@ function merchantAt(x, y) {
     const r = Math.max(34, 1.1 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
     if (Math.hypot(x - sx, y - sy) <= r) return v;
   }
-  const stf = staffTapAt(x, y);   // castle staff and a chore's things (0.6.246, SPEC-106)
+  const stf = staffTapAt(x, y);   // castle staff and a chore's things (0.6.253, SPEC-106)
   if (stf) return stf;
   for (const m of merchants.values()) {
     if (!m.group.visible) continue;
@@ -16152,14 +16152,14 @@ const VENDOR_NAMES = { tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith',
 const VENDOR_HELLO = {
   tailor: "Hello! I'm a Threadwick, the Tailor of this castle.", dyer: "Hello! I'm a Hueward. Every colour here began as a flower.",
   blacksmith: "Hello! I'm one of the Anvilkin. Listen to my anvil sing!", alchemist: "Hello! I'm an Alemby. Mind the bubbles!",
-  boatmaker: "Hello! I'm Wenna, the Boat maker. Every raft I tie floats true!",   // 0.6.248 (SPEC-097): the PM's default name, for the Lore Keeper to check
+  boatmaker: "Hello! I'm Wenna, the Boat maker. Every raft I tie floats true!",   // 0.6.255 (SPEC-097): the PM's default name, for the Lore Keeper to check
 };
 // The vendor at a courtyard place, or null: the first four places that are not the well, in plan order
 function vendorJobAt(c, s) {
   if (!c || c.kind === 'tower' || !s || s.kind === 'well') return null;
   const spots = courtyardSpots(c).filter(o => o.kind !== 'well');
   const i = spots.indexOf(s);
-  if (i === 4) return 'boatmaker';   // the fifth place: Wenna the Boat maker (0.6.248, SPEC-097). Every castle courtyard has 6 places
+  if (i === 4) return 'boatmaker';   // the fifth place: Wenna the Boat maker (0.6.255, SPEC-097). Every castle courtyard has 6 places
   return i >= 0 && i < 4 ? VENDOR_JOBS[(i + c.num) % 4] : null;
 }
 // Castle prices (owner, 28 Nov 2026): every castle prices each thing a little differently, up to VENDOR_SPREAD percent up or
@@ -16198,7 +16198,7 @@ const vendorsNear = () => [...lifeGroups.values()].flatMap(L => L.vendors || [])
 function vendorGoods(v) {
   if (v.job === 'dyer') return dyerGoods(v.c);   // colours for clothes (SPEC-050 D)
   if (v.job === 'tailor') return tailorGoods(v.c);   // capes, hats, pets and trails (SPEC-050 G)
-  if (v.job === 'boatmaker') return boatGoods();   // rafts and raft looks (0.6.248, SPEC-097)
+  if (v.job === 'boatmaker') return boatGoods();   // rafts and raft looks (0.6.255, SPEC-097)
   if (v.job === 'alchemist') return PU_KINDS.filter(id => !(catalog && catalog.has(id)) || catalogSells(id)).map(id => { const usual = puUsual(id); return { id, usual, price: castlePrice(usual, v.c, id) }; });   // a row switched off is not sold
   return [];
 }
@@ -16238,7 +16238,7 @@ function openVendor(v) {
     else if (sv) { const g = goods.find(x => x.id === sv.dataset.vsave); if (g) jarSetVendor(g, v.job); sfx('tap'); renderVendor('It is in your Gem Jar now.'); }
     else if (y && v.job === 'tailor') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? tailorBuy(v, g) : ''); }
     else if (y && v.job === 'dyer') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? dyerBuy(v, g) : ''); }
-    else if (y && v.job === 'boatmaker') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(boatBuy(g)); }   // 0.6.248 (SPEC-097)
+    else if (y && v.job === 'boatmaker') { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(boatBuy(g)); }   // 0.6.255 (SPEC-097)
     else if (y && v.job === 'blacksmith') { const [what, uid] = tradePanel.ask.split(':'); tradePanel.ask = null; renderVendor(smithDo(what, gearOf(uid))); }
     else if (y) { const g = goods.find(x => x.id === tradePanel.ask); tradePanel.ask = null; renderVendor(g ? vendorBuy(v, g) : ''); }
     else if (n) { tradePanel.ask = null; sfx('tap'); renderVendor(); }
@@ -16282,7 +16282,7 @@ function renderVendor(note = '') {
   else if (v.job === 'blacksmith') body = smithBody(pic);
   else if (v.job === 'dyer') body = dyerBody(goods);
   else if (v.job === 'tailor') body = tailorBody(goods);
-  else if (v.job === 'boatmaker') body = boatBody(goods);   // 0.6.248 (SPEC-097)
+  else if (v.job === 'boatmaker') body = boatBody(goods);   // 0.6.255 (SPEC-097)
   else if (v.job === 'alchemist' && !powerupsOn) body = '<div class="qmsg" style="margin-top:12px">A grown-up turned power-ups off.</div>';
   else if (tradePanel.ask) {
     const g = goods.find(x => x.id === tradePanel.ask);
@@ -16631,7 +16631,7 @@ function missionNow() {
   missions.win = w;
   return w;
 }
-const missionOn = job => !!VENDOR_BUILT[job] && MISSION_JOBS.includes(job);   // the Boat maker has no missions (0.6.248)
+const missionOn = job => !!VENDOR_BUILT[job] && MISSION_JOBS.includes(job);   // the Boat maker has no missions (0.6.255)
 // The open offer of a vendor family for this child, or null (taken, done, or none left in this window)
 function vendorOffer(job) {
   if (!missionOn(job)) return null;
@@ -16953,7 +16953,7 @@ function missionTargets() {
   if (typeof dunGoal !== 'undefined' && dunGoal) { const t = [dunGoal.x, dunGoal.z]; t.what = DUN_TEXT.arrowWhat; return [t]; }
   const ca = catArrow(); if (ca) return [ca];   // Catapult practice: Go on the Quests tab (0.6.195, SPEC-103)
   const wa = wlArrow(); if (wa) return [wa];   // Winter Lights: Show me the way on the festival card (0.6.189, SPEC-094)
-  const sa = staffArrow(); if (sa) return [sa];   // a castle chore the child took with Lend a hand or Show me (0.6.246, SPEC-106)
+  const sa = staffArrow(); if (sa) return [sa];   // a castle chore the child took with Lend a hand or Show me (0.6.253, SPEC-106)
   const out = [];
   for (const m of missions.taken) {
     if (!missionHere(m)) continue;   // 0.6.242: an errand taken in another world
@@ -17235,7 +17235,7 @@ function restoreStepDone(c, P, step, mine) {
     const [mx, mz] = castleMid(c), y = (c.floorY || py) + 14;
     for (let i = 0; i < 4; i++) fxSparkle(mx + rnd(-6, 6), y + rnd(0, 4), mz + rnd(-6, 6));
     const L = lifeGroups.get(c); if (L) drawRestore(c, L);
-    staffCheer(c);   // everyone in the courtyard turns, claps and cheers (0.6.246, SPEC-106)
+    staffCheer(c);   // everyone in the courtyard turns, claps and cheers (0.6.253, SPEC-106)
     if (Math.hypot(mx - px, mz - pz) < 120) { sfx('gem'); addNote(P.done + ' (step ' + step + ' of ' + RESTORE_STEPS + ')!'); }
   }
   logEvent('castle_step', P.id + ' ' + step);
@@ -17349,7 +17349,7 @@ function renderBoard(note = '') {
     }
   }
   if (!P.proj) body += boardTradeHtml(P.c);
-  const story = STAFF.on ? livesStoryWords(P.c) : '';   // 0.6.249 (SPEC-109): today's story
+  const story = STAFF.on ? livesStoryWords(P.c) : '';   // 0.6.256 (SPEC-109): today's story
   const now = STAFF.on ? `<div class="qs" style="margin:4px 0">${esc(fillWords(STAFF_TEXT.now, { now: STAFF_PARTS[staffDayAt(sharedNow()).part].now }))}${story ? ' ' + esc(fillWords(STAFF_TEXT.today, { story })) : ''}</div>` : '';   // 0.6.243 (SPEC-106): the castle day
   P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">Restoration board</div>${gemChip()}</div>${now}` +
     `<div class="tlist">${body}</div><div class="qmsg">${esc(note)}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>`;
@@ -17430,7 +17430,7 @@ function approvedBuy(what) {
   if (job === 'tailor' && TAILOR_ITEMS[id]) return tailorBuy(null, { id, price: tailorUsual(id), name: TAILOR_ITEMS[id].name });
   if (job === 'alchemist' && PU[id]) return vendorBuy({ job }, { id, price: puUsual(id) });
   if (job === 'blacksmith') return smithDo(id, gearOf(uid));
-  if (job === 'boatmaker') return boatBuy(boatGoods().find(g => g.id === id));   // 0.6.248 (SPEC-097)
+  if (job === 'boatmaker') return boatBuy(boatGoods().find(g => g.id === id));   // 0.6.255 (SPEC-097)
   if (job === 'sky' || job === 'workshop') { const r = skyBuy(id, true); return typeof r === 'string' ? r : 'Not enough gems yet.'; }   // 0.6.140
   return '';
 }
@@ -17555,7 +17555,7 @@ function tapMerchant(m) {
   if (m.wl) { wlLight(); return; }   // 0.6.189 (SPEC-094)
   if (m.cat) { catTap(m); return; }   // 0.6.195 (SPEC-103)
   if (m.staff) { openStaff(m); return; }   // 0.6.243 (SPEC-106)
-  if (m.raft) { raftTap(m); return; }   // 0.6.248 (SPEC-097)
+  if (m.raft) { raftTap(m); return; }   // 0.6.255 (SPEC-097)
   if (m.mtap) { tapMissionObj(m); return; }
   if (m.post) { if (Math.hypot(m.x - px, m.z - pz) > MERCH_REACH + 2) { say('Walk closer to the trading post.', 2000); return; } openPost(m); return; }
   if (m.board) { const p = m.group.position; if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say('Walk closer to the board.', 2000); return; } openBoard(m); return; }
@@ -17577,8 +17577,8 @@ function frame(now) {
   dirty = false;
   updateSky(dt);
   updateCaveLight(dt);
-  try { updateWeather(dt); } catch (e) { logError(e, 'weather'); }   // 0.6.245 (SPEC-096)
-  try { updateRafts(dt); } catch (e) { logError(e, 'rafts'); }   // 0.6.248 (SPEC-097)
+  try { updateWeather(dt); } catch (e) { logError(e, 'weather'); }   // 0.6.252 (SPEC-096)
+  try { updateRafts(dt); } catch (e) { logError(e, 'rafts'); }   // 0.6.255 (SPEC-097)
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); } catch (e) { logError(e, 'castle life'); }
   try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
@@ -17973,7 +17973,7 @@ function petCardHtml(id) {
     `${esc(fillText(PET_TEXT.all, { far: w.all < 1 ? '0' : unitsFar(w.all) }))} · ${esc(fillText(PET_TEXT.gems, { n: w.g }))}</span></div>`;
 }
 // ---- end of pet walks ----
-// ---- Gentle weather (0.6.245, SPEC-096) ----
+// ---- Gentle weather (0.6.252, SPEC-096) ----
 // About once every 20 minutes a shower passes for 2 to 4 minutes: light rain over the green lands (a little more often in
 // the rainforest), gently falling snow in the taiga and tundra, never in the desert. After rain a rainbow shows for about a
 // minute, stone and road tops look wet for a while and ducks splash. No thunder, no lightning, no wind that pushes: rain
@@ -18151,7 +18151,7 @@ function updateWeather(dt) {
   G.setDrawRange(0, rain ? n * 2 : n); G.attributes.position.needsUpdate = true;
 }
 // ---- end of gentle weather ----
-// ---- Rafts and the Boat maker (0.6.248, SPEC-097) ----
+// ---- Rafts and the Boat maker (0.6.255, SPEC-097) ----
 // A raft is built from 8 Wood in the bag or bought from Wenna the Boat maker (the fifth stall of every castle courtyard),
 // one at a time, and kept with the saved game (`rft`). With the raft in the bag, a tap on open water near the hero launches
 // it and the hero steps aboard; the stick paddles at walking speed; a tap on the shore steps off and the raft stays tied
@@ -18843,7 +18843,7 @@ function catHutFall(L, who) {
   if (Math.hypot(H0.spot.x - px, H0.spot.z - pz) < CAT_SFX_NEAR) sfx('break');
   for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2; fxAdd({ kind: 'dust', x: H0.spot.x, y: H0.spot.y + 0.5, z: H0.spot.z, vx: Math.cos(a) * 2.2, vy: 0.8 + Math.random(), vz: Math.sin(a) * 2.2, g: 1, drag: 2, life: 1, size: 0.3, col: 0xc9b38f, spin: 1 }); }
   for (const r of L.people) { r.cheer = 2; catBubble(L, r.p, CAT_TEXT.hooray); }
-  staffCheerAt(H0.spot.x, H0.spot.z);   // the watching castle staff cheer too (0.6.246, SPEC-106)
+  staffCheerAt(H0.spot.x, H0.spot.z);   // the watching castle staff cheer too (0.6.253, SPEC-106)
   if (who === 'me') { catMsg2 = CAT_TEXT.hutDown; catLog('hut_down'); catScored(); }
   if (sharedLead()) catSendHut(L);
 }
@@ -19468,7 +19468,7 @@ function catTreeDown(L, f, t, near) {
 function catTreeShake(t) { for (let i = 0; i < 6; i++) fxAdd({ kind: 'leaf', x: t.x + (t.two ? 1 : 0.5) + rnd(-1, 1), y: t.gy + 1 + t.h * 0.7, z: t.z + (t.two ? 1 : 0.5) + rnd(-1, 1), vx: rnd(-0.4, 0.4), vy: -1, vz: rnd(-0.4, 0.4), g: 0, life: 1.4, size: 0.14, col: treeLeafHex(t), spin: 3, flat: true, sway: Math.random() * 6 }); }
 // ---- end of holes and fallen trees ----
 // ---- end of catapult ranges in the world ----
-// ---- Castle staff in the world (0.6.246, SPEC-106) ----
+// ---- Castle staff in the world (0.6.253, SPEC-106) ----
 // The castle folk are drawn with the courtyard life (makeLife): made when the castle comes near and dropped when it is far,
 // never blocks, never solid, nothing sent between devices (where they are comes from the shared clock and the seed, and
 // monster alarms follow the monsters the leading device already sends). The nearest people (the owner's rig_near and
@@ -19490,7 +19490,7 @@ function staffMemTrim() { const today = staffDayNum(); for (const [k, v] of Obje
 const staffDayNumOf = day => Math.round(Date.parse(day + 'T00:00:00Z') / 864e5);
 const staffDayNum = () => staffDayNumOf(dunToday());
 let staffPlanFor = c => null;   // SPEC-109: the AI-written plan of a castle today (null: the built-in routine)
-// ---- Staff lives (0.6.249, SPEC-109) ----
+// ---- Staff lives (0.6.256, SPEC-109) ----
 // The castle folk's day plans, written weekly by Claude on the server (the staff-lives function) and checked there before any
 // game sees them. A castle follows one plan a day: chosen by its size, style, the day of the week and a variant from the
 // seed, the castle and the day, so every device agrees. Only that plan is asked for (staff_plan_get, when a castle with
@@ -19575,7 +19575,7 @@ const livesLogged = {};
 const livesStoryWords = c => { const p = staffPlanFor(c), S = p && STAFF_STORIES.find(x => x.id === p.story); return S ? S.words : ''; };
 livesLoad();
 // ---- end of staff lives ----
-// ---- Castle chats (0.6.250, SPEC-110) ----
+// ---- Castle chats (0.6.257, SPEC-110) ----
 // With Castle chats turned on by a grown-up (parent_settings.castle_chats, off until then), a staff member's card offers 3
 // preset questions. The child only taps: never types or speaks. The server function staff-talk decides whether a chat is
 // left (the plan's chats a day, then talk sparks within the grown-up's daily cap), has Claude answer in character, checks the
@@ -20157,7 +20157,7 @@ function updateStaff(dt) {
   }
 }
 // ---- end of castle staff in the world ----
-// ---- Castle detail in the world (0.6.247, SPEC-107) ----
+// ---- Castle detail in the world (0.6.254, SPEC-107) ----
 // Draws what the rules give: the workplaces' furniture (merged with the courtyard's shapes), the forge's and oven's glow and
 // the pot's bubbles while someone works there, food on the great hall's tables at meals, chimney smoke, sparks at the anvil,
 // the animals, the tower lanterns the lamplighter lights, and the castle's sounds (made by the device, no sound files, no
@@ -20410,7 +20410,7 @@ if (saved) {
   wlLoad(saved.wl);   // Winter Lights (0.6.189, SPEC-094)
   petWalkLoad(saved.pwk); raftLoad(saved.rft);   // Pet walks (0.6.243, SPEC-095)
   catLoad(saved.cat);   // Catapult ranges (0.6.195, SPEC-103)
-  staffLoad(saved.cs);   // Castle staff: chores and what they remember (0.6.246, SPEC-106)
+  staffLoad(saved.cs);   // Castle staff: chores and what they remember (0.6.253, SPEC-106)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
   tradeLoad(saved.tr);
@@ -20497,7 +20497,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.250';
+const VERSION = '0.6.257';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20997,12 +20997,12 @@ const MARKET_SETTINGS = [
   // parts, full 3D bodies (how near, how many), alarm and chase distances, chores a day and their gems, stepping aside, needs
   ['staff_on', 'staff', 1, 0, 1], ['staff_castle_guard', 'staff', 3, 0, 12], ['staff_castle_kitchen', 'staff', 2, 0, 12], ['staff_castle_stables', 'staff', 2, 0, 12], ['staff_castle_running', 'staff', 1, 0, 12], ['staff_castle_lords', 'staff', 2, 0, 12], ['staff_castle_hunting', 'staff', 2, 0, 12], ['staff_great_guard', 'staff', 8, 0, 12], ['staff_great_kitchen', 'staff', 6, 0, 12], ['staff_great_stables', 'staff', 5, 0, 12], ['staff_great_running', 'staff', 3, 0, 12], ['staff_great_lords', 'staff', 5, 0, 12], ['staff_great_hunting', 'staff', 3, 0, 12], ['staff_day_len', 'staff', 24, 4, 240, true], ['staff_part_1', 'staff', 2, 0.5, 60, true], ['staff_part_2', 'staff', 6, 0.5, 60, true], ['staff_part_3', 'staff', 4, 0.5, 60, true], ['staff_part_4', 'staff', 6, 0.5, 60, true], ['staff_part_5', 'staff', 3, 0.5, 60, true], ['staff_part_6', 'staff', 3, 0.5, 60, true], ['staff_rig_near', 'staff', 24, 0, 64], ['staff_rig_max', 'staff', 12, 0, 30], ['staff_alarm_r', 'staff', 24, 4, 64], ['staff_chase_r', 'staff', 16, 2, 48], ['staff_chores', 'staff', 1, 0, 3], ['staff_chore_gems', 'staff', 5, 0, 100], ['staff_step_aside', 'staff', 1.2, 0.5, 4, true], ['staff_need_hungry', 'staff', 1, 0, 3, true], ['staff_need_tired', 'staff', 1, 0, 3, true], ['staff_need_bored', 'staff', 1, 0, 3, true],
   ['cd_props', 'staff', 1, 0, 1], ['cd_chickens_castle', 'staff', 4, 0, 12], ['cd_chickens_great', 'staff', 8, 0, 16], ['cd_dogs', 'staff', 2, 0, 4], ['cd_horses_castle', 'staff', 2, 0, 6], ['cd_horses_great', 'staff', 4, 0, 8], ['cd_smoke', 'staff', 1, 0, 1], ['cd_sound_r', 'staff', 20, 5, 60], ['cd_slow_fps', 'staff', 25, 10, 60], ['cd_slow_secs', 'staff', 10, 2, 60], ['cd_restore_staff', 'staff', 1, 0, 1],
-  // 0.6.248 (SPEC-097): the Boat maker card. Wood for a raft, the raft's price, each raft look's price, gems in a floating crate
+  // 0.6.255 (SPEC-097): the Boat maker card. Wood for a raft, the raft's price, each raft look's price, gems in a floating crate
   ['raft_wood', 'boatmaker', 8, 1, 200], ['raft_price', 'boatmaker', 100, 1, 100000], ['raft_look_price', 'boatmaker', 40, 1, 100000], ['raft_crate_gems', 'boatmaker', 10, 0, 500],
   // SPEC-109: Staff lives (the staff-lives function reads them; the game uses lives_variants)
   ['lives_on', 'lives', 1, 0, 1], ['lives_price_in', 'lives', 0.10, 0, 100, true], ['lives_price_out', 'lives', 0.50, 0, 500, true], ['lives_variants', 'lives', 4, 1, 8],
   ['lives_max_len', 'lives', 90, 30, 140], ['lives_pass', 'lives', 80, 0, 100], ['lives_run_day', 'lives', 0, 0, 6], ['lives_run_hour', 'lives', 3, 0, 23],
-  // 0.6.250 (SPEC-110): castle chats, kept on the server (the game shows no plan, price or spark number to a child)
+  // 0.6.257 (SPEC-110): castle chats, kept on the server (the game shows no plan, price or spark number to a child)
   ['chat_free', 'chats', 3, 0, 100], ['chat_guardian', 'chats', 20, 0, 100], ['chat_family', 'chats', 40, 0, 100], ['chat_lifetime', 'chats', 40, 0, 100],
   ['spark_chat', 'chats', 1, 1, 100], ['spark_mirelo', 'chats', 10, 1, 100], ['spark_cap_default', 'chats', 10, 0, 40], ['chat_max_len', 'chats', 160, 60, 200],
   ['chat_price_in', 'chats', 0.10, 0, 100, true], ['chat_price_out', 'chats', 0.50, 0, 500, true],
@@ -21065,7 +21065,7 @@ function applyMarket(v) {
   setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
-  setRaftSettings(v);    // 0.6.248 (SPEC-097): the Boat maker card
+  setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -25850,7 +25850,7 @@ function dunQuestClick(e) {
   if (b.dataset.qshow) {
     const [kind, key] = [b.dataset.qshow.slice(0, 1), b.dataset.qshow.slice(2)];
     if (kind === 'k') { const r = keeperReqs.find(x => x.key === key), o = r && postObjs.get(r.post); if (o) postGoal = { x: o.x, z: o.z, w: worldN }; }
-    if (kind === 's') staffGoalOn = true;   // a castle chore (0.6.246, SPEC-106)
+    if (kind === 's') staffGoalOn = true;   // a castle chore (0.6.253, SPEC-106)
     dunGoal = null; toggleLog(false); say('Follow the arrow.', 2000);
   }
 }
@@ -27483,7 +27483,7 @@ const moveEvery = (n0) => { const [n, N] = crowdN(n0); return n < 2 ? WORLD_RATE
 const wsEvery = (n0) => { const [n, N] = crowdN(n0); return n < 2 ? WORLD_RATE.ws : clampMs(1000 * N / (0.25 * budgetNow()), WORLD_RATE.ws, WORLD_RATE.slow); };
 const presEvery = (n0) => { const [n, N] = crowdN(n0); return n < 2 ? PRES_BEAT : clampMs(1000 * n * N / (0.15 * budgetNow()), PRES_BEAT, Math.max(PRES_BEAT, 4 * WORLD_RATE.slow)); };
 let posAt = 0, wsAt = 0;
-const POS_KEYS = ['x', 'y', 'z', 'yaw', 'f', 'air', 'ct', 'mv', 'mk', 'rf'];   // rf: the raft (0.6.248, SPEC-097)
+const POS_KEYS = ['x', 'y', 'z', 'yaw', 'f', 'air', 'ct', 'mv', 'mk', 'rf'];   // rf: the raft (0.6.255, SPEC-097)
 const posMeta = new Map();   // presence key -> the last `pos` broadcast from that device
 const heardTrack = new Map();   // presence key -> when its last whole presence came
 let posLast = '', presSlowLast = '', presAt = 0;

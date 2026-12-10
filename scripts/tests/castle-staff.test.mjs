@@ -1,4 +1,4 @@
-// Castle staff and their day (0.6.246, SPEC-106): the staff engine's rules are copied out of the game file and run here, as in
+// Castle staff and their day (0.6.253, SPEC-106): the staff engine's rules are copied out of the game file and run here, as in
 // castle-life.test.mjs. Who works where, their names, the castle day and where everyone is come from the seed, the castle and
 // the shared clock only, so two devices agree; the chores and the memory of each hero are the child's own.
 import { test } from 'node:test';

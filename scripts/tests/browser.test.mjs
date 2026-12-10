@@ -7801,7 +7801,7 @@ test('SPEC-096 Gentle weather: rain falls in a shower, a rainbow follows, Calm m
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [phoneGame()] }));
 
-// ---- SPEC-106 and SPEC-107 (0.6.246, 0.6.247): castle staff and castle detail ----
+// ---- SPEC-106 and SPEC-107 (0.6.253, 0.6.254): castle staff and castle detail ----
 // The castle of seed 4242 at 200878,199579 (a castle: 12 staff), with the hero in its courtyard by the smithy
 function castleLifeGame() {
   const g = JSON.parse(savedGame());
@@ -7905,7 +7905,7 @@ test('SPEC-097 Rafts: build, launch, paddle, step off, back to raft, a crate onc
     assert.ok(r.world, 'no world block was written');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { saves: [shoreGame()] }));
-// ---- SPEC-110 (0.6.250): castle chats ----
+// ---- SPEC-110 (0.6.257): castle chats ----
 test('SPEC-110: castle chats: no question buttons while off; on, 3 questions, an answer from the server with only game facts sent; out of chats, Ask a grown-up', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
@@ -7949,7 +7949,7 @@ test('SPEC-110: castle chats: no question buttons while off; on, 3 questions, an
     assert.ok(!/\$|price|spark/i.test(await page.evaluate(() => window.gameTest.chats.card())), 'no price or sparks shown to the child');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { saves: [castleLifeGame()] }));
-// ---- SPEC-109 (0.6.249): AI-written staff lives ----
+// ---- SPEC-109 (0.6.256): AI-written staff lives ----
 test('SPEC-109: a castle follows the plan the server gives (story, lines, chore), keeps it for the week, and the built-in lines with none', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
