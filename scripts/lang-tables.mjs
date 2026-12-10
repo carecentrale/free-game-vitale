@@ -11,19 +11,21 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The same rule as the game's langId: ids, colours, numbers and addresses are not lines
 export const langId = s => /^[a-z0-9_]*$/.test(s) || !/[A-Za-z]/.test(s) || /^(#|https?:|\.\.?\/)/.test(s);
 
-function walk(node, key, out) {
+// keys: the game's langTable third argument (fields that hold lines); null: under such a field, every string is a line
+const isLine = (v, keys) => keys === null ? /[A-Za-z]/.test(v) : !keys && !langId(v);
+function walk(node, key, out, keys) {
   if (!node) return;
-  if (node.type === 'Literal' && typeof node.value === 'string') { if (!langId(node.value)) out[key] = node.value; return; }
-  if (node.type === 'TemplateLiteral' && node.expressions.length === 0) { const v = node.quasis[0].value.cooked; if (!langId(v)) out[key] = v; return; }
+  if (node.type === 'Literal' && typeof node.value === 'string') { if (isLine(node.value, keys)) out[key] = node.value; return; }
+  if (node.type === 'TemplateLiteral' && node.expressions.length === 0) { const v = node.quasis[0].value.cooked; if (isLine(v, keys)) out[key] = v; return; }
   if (node.type === 'ObjectExpression') {
     for (const p of node.properties) {
       if (p.type !== 'Property' || p.computed) continue;
       const k = p.key.type === 'Identifier' ? p.key.name : p.key.type === 'Literal' ? String(p.key.value) : null;
-      if (k !== null) walk(p.value, key + '.' + k, out);
+      if (k !== null) walk(p.value, key + '.' + k, out, keys && keys.includes(k) ? null : keys);
     }
     return;
   }
-  if (node.type === 'ArrayExpression') node.elements.forEach((e, i) => walk(e, key + '.' + i, out));
+  if (node.type === 'ArrayExpression') node.elements.forEach((e, i) => walk(e, key + '.' + i, out, keys));
 }
 // Every English line of the game: { key: line }, and the prefixes in the order they are registered
 export function gameLines(html) {
@@ -34,16 +36,18 @@ export function gameLines(html) {
   // tables written as const X_TEXT = { ... } and registered later with langTable('prefix', X_TEXT)
   (function decl(n) {
     if (!n || typeof n.type !== 'string') return;
-    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && n.init && n.init.type === 'ObjectExpression') objs[n.id.name] = n.init;
+    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && n.init && (n.init.type === 'ObjectExpression' || n.init.type === 'ArrayExpression')) objs[n.id.name] = n.init;
     for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach(decl); else if (v && typeof v.type === 'string') decl(v); }
   })(ast);
   (function visit(n) {
     if (!n || typeof n.type !== 'string') return;
-    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'langTable' && n.arguments.length === 2 &&
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'langTable' && (n.arguments.length === 2 || n.arguments.length === 3) &&
       n.arguments[0].type === 'Literal' && (n.arguments[1].type === 'ObjectExpression' || (n.arguments[1].type === 'Identifier' && objs[n.arguments[1].name]))) {
       const pre = n.arguments[0].value;
       prefixes.push(pre);
-      walk(n.arguments[1].type === 'Identifier' ? objs[n.arguments[1].name] : n.arguments[1], pre, lines);
+      const k3 = n.arguments[2];
+      const keys = k3 && k3.type === 'ArrayExpression' ? k3.elements.map(e => e.value) : undefined;
+      walk(n.arguments[1].type === 'Identifier' ? objs[n.arguments[1].name] : n.arguments[1], pre, lines, keys);
     }
     for (const k of Object.keys(n)) {
       const v = n[k];
@@ -65,4 +69,39 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const out = enJson(html);
   fs.writeFileSync(path.join(root, 'www/lang/en.json'), out);
   console.log('www/lang/en.json: ' + Object.keys(JSON.parse(out).lines).length + ' lines');
+}
+
+// ---- Words still written in code (SPEC-117 step 2, done-when 4) ----
+// Lines a player may read that are still written inside the game's code instead of a table. The test keeps this number from
+// growing (a ratchet): every release that moves words into tables lowers it, and it reaches 0 when step 2 is finished.
+// Not counted: the tables themselves, words sent in records or reports, shader and style text, the release notes
+// (GAME_HISTORY: old release notes stay English, SPEC-117) and English-word puzzles and lessons that SPEC-118 rewrites per language.
+export const ENGLISH_ONLY = ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS'];
+const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|langTable|tx|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
+const NOT_SHOWN_SET = /^(vertexShader|fragmentShader|cssText|font|className|id|src|href|type|name|key)$/;
+const prose = s => { const t = s.replace(/<[^>]*>/g, ' '); return /[A-Za-z]{2,}[^{}]*\s[A-Za-z]{2,}/.test(t) && !/(uniform |varying |#include|gl_|vec[234]\(|:\s*[\w#.-]+;)/.test(s); };
+export function inlineLines(html) {
+  const a = html.indexOf('<script type="module">') + '<script type="module">'.length, b = html.indexOf('</script>', a);
+  const ast = acorn.parse(html.slice(a, b), { ecmaVersion: 'latest', sourceType: 'module', locations: true });
+  const tables = new Set(ENGLISH_ONLY);
+  (function v(n) {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'langTable' && n.arguments[1] && n.arguments[1].type === 'Identifier') tables.add(n.arguments[1].name);
+    for (const k of Object.keys(n)) { const x = n[k]; if (Array.isArray(x)) x.forEach(v); else if (x && typeof x.type === 'string') v(x); }
+  })(ast);
+  const out = [];
+  const calleeName = c => c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' ? (c.object.type === 'Identifier' && c.object.name === 'console' ? 'logError' : c.property.name || '') : '';
+  (function v(n) {
+    if (!n || typeof n.type !== 'string') return;
+    if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && tables.has(n.id.name)) return;
+    if (n.type === 'CallExpression' && NOT_SHOWN_CALL.test(calleeName(n.callee))) return;
+    if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && NOT_SHOWN_SET.test(n.left.property.name || '')) return;
+    if (n.type === 'Property') { v(n.value); return; }   // a key is not a line
+    if (n.type === 'BinaryExpression' && /^[!=]==?$/.test(n.operator)) return;   // compared, so not shown
+    if (n.type === 'SwitchCase') { (n.consequent || []).forEach(v); return; }
+    if (n.type === 'Literal' && typeof n.value === 'string' && prose(n.value)) out.push({ line: n.loc.start.line, text: n.value });
+    if (n.type === 'TemplateLiteral') { const t = n.quasis.map(q => q.value.cooked).join('{}'); if (prose(t)) out.push({ line: n.loc.start.line, text: t }); }
+    for (const k of Object.keys(n)) { const x = n[k]; if (Array.isArray(x)) x.forEach(v); else if (x && typeof x.type === 'string') v(x); }
+  })(ast);
+  return out;
 }

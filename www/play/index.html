@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.263 (3D)</title>
+<title>Adventurers of Drenerics v0.6.264 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -819,10 +819,13 @@ const LANG_TABLES = {}, LANG_EN = {};
 let langLines = null, langLoaded = 'en';   // the chosen language's lines ({ key: line }), or null for English
 // Strings that are not words (ids such as wood_floor, colours, numbers) are never lines: they stay as they are
 const langId = s => /^[a-z0-9_]*$/.test(s) || !/[A-Za-z]/.test(s) || /^(#|https?:|\.\.?\/)/.test(s);
-function langWalk(o, pre, f) {
-  if (typeof o === 'string') { if (!langId(o)) f(pre, o); return; }
+// keys (0.6.264): a table of data (ids, colours and lines together) names the fields that hold lines; everything under such a
+// field is a line, and nothing else in the table is. Without keys every string that is not an id is a line.
+function langWalk(o, pre, f, keys) {
+  if (typeof o === 'string') { if (keys === null ? /[A-Za-z]/.test(o) : !keys && !langId(o)) f(pre, o); return; }
   if (!o || typeof o !== 'object') return;
-  for (const k of Object.keys(o)) langWalk(o[k], pre + '.' + k, f);
+  const arr = Array.isArray(o);
+  for (const k of Object.keys(o)) langWalk(o[k], pre + '.' + k, f, keys && !arr && keys.includes(k) ? null : keys);
 }
 function langPut(prefix, key, line) {
   const path = key.slice(prefix.length + 1).split('.');
@@ -834,9 +837,9 @@ function langFill(prefix) {
   for (const key of Object.keys(LANG_EN)) if (key.startsWith(prefix + '.')) langPut(prefix, key, (langLines && langLines[key]) || LANG_EN[key]);
 }
 // Register a table of lines: returns the same object, its lines in the chosen language once that is loaded
-function langTable(prefix, obj) {
+function langTable(prefix, obj, keys) {
   LANG_TABLES[prefix] = obj;
-  langWalk(obj, prefix, (k, s) => { LANG_EN[k] = s; });
+  langWalk(obj, prefix, (k, s) => { LANG_EN[k] = s; }, keys || undefined);
   if (langLines) langFill(prefix);
   return obj;
 }
@@ -8798,6 +8801,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.264', title: 'Language, part 2', items: [
+    'More of the game is ready for French and Spanish: castle folk, puzzles, missions, Vital\'s first adventure, bird and snow facts and many more. The game stays in English until French and Spanish are turned on.',
+  ] },
   { v: '0.6.263', title: 'Language', items: [
     'Settings has a new row: Language · Langue · Idioma. The game will speak English, French and Spanish. For now it is in English: French and Spanish come once every word has been checked.',
     'The game picks its language from your device. It never uses where you are.',
@@ -21375,7 +21381,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.263';
+const VERSION = '0.6.264';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31558,6 +31564,39 @@ langTable('treeCard', TREE_CARD_TEXT);
 langTable('units', UNITS_TEXT);
 langTable('wl', WL_TEXT);
 langTable('wt', WT_TEXT);
+// Tables of data (0.6.264, SPEC-117 step 2): only the named fields are lines; ids, names that stay (SUP-014) and numbers are not
+langTable('asker', ASKERS, ['full', 'wait', 'done', 'lead']);
+langTable('birdFact', BIRD_FACTS_BUILT_IN);
+langTable('dungeon', DUNGEONS, ['line']);
+langTable('err', ERR_WORDS);
+langTable('gemWord', GEM_WORDS);
+langTable('hutHint', HUT_HINTS);
+langTable('item', ITEMS, ['name']);
+langTable('keeperToy', KEEPER_TOYS);
+langTable('leaf', LEAF_TOPPERS);
+langTable('lesson', LESSON, ['q', 'a', 'hint', 'why']);
+langTable('mireloLine', MIRELO_LINES);
+langTable('mireloTip', MIRELO_TIPS);
+langTable('mireloWhy', MIRELO_WHY);
+langTable('mission', MISSION_LINES);
+langTable('missionThing', MISSION_THINGS, ['name', 'many']);
+langTable('play', PLAY_TEXT);
+langTable('puzzle', PUZZLE_KINDS, ['name', 'goal']);
+langTable('rate', RATE_WORDS);
+langTable('restore', RESTORE_PROJECTS, ['name', 'short', 'done']);
+langTable('skyIsland', SKY_ISLANDS, ['line']);
+langTable('skyShip', SKY_SHIPS, ['about']);
+langTable('snowFact', SNOW_FACTS);
+langTable('staffAct', STAFF_ACTS, ['words']);
+langTable('staffChore', STAFF_CHORES, ['name', 'what']);
+langTable('staffJob', STAFF_JOBS, ['word', 'line']);
+langTable('staffPart', STAFF_PARTS, ['name', 'now']);
+langTable('staffPlace', STAFF_PLACE_WORDS);
+langTable('staffStory', STAFF_STORIES, ['words']);
+langTable('teach', TEACH_LINES);
+langTable('tut', TUT_ROWS, ['touch', 'alt', 'hintT', 'hintK', 'keys', 'then']);
+langTable('vitalCard', VITAL_CARDS);
+langTable('weather', WX_LINES);
 // ---- end of languages: the tables ----
 </script>
 </body>

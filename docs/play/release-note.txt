@@ -1,2 +1,1 @@
-Settings has a new row: Language · Langue · Idioma. The game will speak English, French and Spanish. For now it is in English: French and Spanish come once every word has been checked.
-The game picks its language from your device. It never uses where you are.
+More of the game is ready for French and Spanish: castle folk, puzzles, missions, Vital's first adventure, bird and snow facts and many more. The game stays in English until French and Spanish are turned on.

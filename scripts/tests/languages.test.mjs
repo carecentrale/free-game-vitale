@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { enJson, gameLines } from '../lang-tables.mjs';
+import { enJson, gameLines, inlineLines, ENGLISH_ONLY } from '../lang-tables.mjs';
 import { nameLines, langFile } from '../lang-pull.mjs';
 import * as L from '../../docs/functions/translate/logic.mjs';
 
@@ -131,7 +131,7 @@ test('www/lang/en.json is made from the game and up to date', () => {
   assert.ok(Object.keys(lines).length > 500);
   for (const p of ['sky', 'gate', 'buy', 'title', 'lang', 'vital', 'story']) assert.ok(prefixes.includes(p), p);
   assert.equal(new Set(prefixes).size, prefixes.length, 'every prefix once');
-  assert.ok(!Object.values(lines).some(v => /^[a-z0-9_]*$/.test(v)), 'no ids');
+  assert.ok(!Object.values(lines).some(v => /^[a-z0-9]*_[a-z0-9_]*$/.test(v)), 'no ids (one plain word in a named line field, like moonflower, is a line)');
 });
 test('fr.json and es.json: only keys the game has, the name table\'s titles, and nothing from an old English line', () => {
   const en = JSON.parse(read('www/lang/en.json'));
@@ -210,4 +210,35 @@ test('the owner card, the record, the privacy line and Android\'s language list'
   for (const l of ['en', 'fr', 'es']) assert.match(xml, new RegExp(`<locale android:name="${l}"/>`));
   assert.match(game, /data-lang="\$\{u\}"/, 'the Settings row');
   assert.match(game, /const shownName = \(name, key\) => \(key && ownNameCache\.get\(key\)\) \|\| nameIn\(safeName\(name\)\);/);
+});
+
+// Step 2 (0.6.264): words still written in code may only go down. Lower INLINE_MAX in the release that moves words into
+// tables; it is 0 when every line a player reads comes from a table (SPEC-117 done-when 4).
+const INLINE_MAX = 1023;
+test('words written in code never grow (tables of data are registered with their line fields)', () => {
+  const left = inlineLines(game);
+  assert.ok(left.length <= INLINE_MAX, left.length + ' lines written in code, more than ' + INLINE_MAX + ': put new words in a table. Newest: ' + left.slice(-3).map(x => x.line + ' ' + x.text.slice(0, 50)).join(' | '));
+  assert.deepEqual(ENGLISH_ONLY, ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS']);
+  const lines = gameLines(game).lines;
+  // data tables: ids and names that stay are not lines, their line fields are
+  assert.equal(lines['staffJob.cook.dept'], undefined);
+  assert.equal(lines['staffJob.cook.line'], 'Stew for sixty! Who stole a carrot?');
+  assert.equal(lines['skyIsland.0.name'], undefined, 'island names stay (SUP-014)');
+  assert.equal(lines['dungeon.0.name'], undefined, 'dungeon names stay (SUP-014)');
+  assert.equal(lines['asker.tilla.name'], undefined, 'characters keep their names');
+  assert.equal(lines['tut.0.id'], undefined);
+  assert.ok(lines['tut.0.touch'] && lines['puzzle.0.goal'] && lines['item.dirt.name']);
+});
+
+test('a data table with line fields is translated in place, and only those fields', () => {
+  const g = load({ langs: ['fr-FR'], store: { 'kidsgame.lang': 'fr' } }).api;
+  const T = { a: { id: 'x', name: 'Big Rock', line: 'Hello there' }, list: [{ id: 'y', line: 'Good day' }] };
+  g.langTable('zz', T, ['line']);
+  g.langUse('fr', { 'zz.a.line': 'Bonjour', 'zz.list.0.line': 'Bonne journée', 'zz.a.name': 'Gros rocher' });
+  assert.equal(T.a.line, 'Bonjour');
+  assert.equal(T.list[0].line, 'Bonne journée');
+  assert.equal(T.a.name, 'Big Rock', 'a field that is not named stays as it is');
+  assert.equal(T.a.id, 'x');
+  g.langUse('en');
+  assert.equal(T.a.line, 'Hello there');
 });
