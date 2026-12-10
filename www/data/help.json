@@ -743,6 +743,75 @@
       "text": [
         "An AI translates new words and a second AI checks them. A person checks the important ones (safety, purchases and the grown-up check) before a language is turned on."
       ]
+    },
+    {
+      "id": "what-to-teach",
+      "section": "grownups",
+      "title": "Can I choose what quiz friends teach my child?",
+      "path": "/help/what-to-teach/",
+      "changed": "10 December 2026",
+      "text": [
+        "Yes. Each child has a switch for each subject: Maths and English words, and French when it is offered. At least one subject stays on.",
+        "In the game: Settings, For grown-ups, Learning. On the parents page: Learning, What quiz friends teach (for a child connected to your account). New accounts choose in the sign-up step What would you like to teach?",
+        "Quiz friends take the subjects that are on in turn. Nothing about your child is asked."
+      ]
+    },
+    {
+      "id": "learn-french",
+      "section": "playing",
+      "title": "How do I learn French in the game?",
+      "path": "/help/learn-french/",
+      "changed": "10 December 2026",
+      "hidden": true,
+      "text": [
+        "Ask a grown-up to turn French on. Quiz friends will ask French questions at your level: listen and tap the picture, pick the French word, spell it with letter tiles, and later finish sentences and read short stories."
+      ]
+    },
+    {
+      "id": "french-voice",
+      "section": "playing",
+      "title": "Why can't I hear the French word?",
+      "path": "/help/french-voice/",
+      "changed": "10 December 2026",
+      "hidden": true,
+      "text": [
+        "The device needs a French voice. A grown-up can add one in the device settings. On Android: Settings, Text-to-speech, add French. Without a French voice, the listening questions are not asked."
+      ]
+    },
+    {
+      "id": "voice-recorded",
+      "section": "grownups",
+      "title": "Does the game record my child's voice?",
+      "path": "/help/voice-recorded/",
+      "changed": "10 December 2026",
+      "hidden": true,
+      "text": [
+        "No. With Speaking practice on, the device listens only while your child holds the button, checks the word on the device and keeps nothing. Nothing is sent to us or anyone.",
+        "Speaking practice is off until a grown-up turns it on, and the microphone is asked for only then. It works only on devices that can recognise French on the device itself (Android 12 and later, and some browsers)."
+      ]
+    },
+    {
+      "id": "french-course",
+      "section": "grownups",
+      "title": "Is this a French course?",
+      "path": "/help/french-course/",
+      "changed": "10 December 2026",
+      "hidden": true,
+      "text": [
+        "It is extra practice from first words to short readings, guided by the Quebec French as a second language programme. It is not a school course and gives no grade.",
+        "Does it cost anything? No. French is free on every plan, with the same gems as maths and words."
+      ]
+    },
+    {
+      "id": "french-checked",
+      "section": "grownups",
+      "title": "Who checked the French?",
+      "path": "/help/french-checked/",
+      "changed": "10 December 2026",
+      "hidden": true,
+      "text": [
+        "The words and sentences were written for the game and checked automatically by translating them back. A native French speaker will also read them; until then, tell us through Get help if a word looks wrong."
+      ]
     }
   ]
 }

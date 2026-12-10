@@ -1071,13 +1071,13 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
 const AGREED = { terms: '10 December 2026', privacy: '10 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
-const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set" };
+const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set", 9: 'What to teach' };   // 9: SPEC-121 (between 6 and 7)
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {
   try { sb.from('game_events').insert({ kind: 'signup_step', version: 'web', detail: `${what} ${step} ${plan || funnelPlan} ${funnelWay} ${portalDevice()}` }).then(() => {}, () => {}); } catch (e) {}
 }
 const funnelOffers = () => PORTAL_CFG.buyLive === 1;
-const funnelSteps = plan => [1, ...(funnelOffers() ? [2] : []), ...(funnelOffers() && plan && plan !== 'free' ? [4] : []), 5, 6, 7];   // 0.6.215: no second step in the sign-up (Account)
+const funnelSteps = plan => [1, ...(funnelOffers() ? [2] : []), ...(funnelOffers() && plan && plan !== 'free' ? [4] : []), 5, 6, 9, 7];   // 0.6.215: no second step in the sign-up (Account); 9: What to teach (SPEC-121)
 function funnelBar(step, plan) {
   const list = funnelSteps(plan), i = list.indexOf(step) + 1;
   const bar = $('funnelBar');
@@ -1176,6 +1176,7 @@ async function funnelHold(session, prof) {
   }
   if (step === 5) { await kidsStep(plan); return true; }   // part F
   if (step === 6) { await spendStep(plan); return true; }   // part G
+  if (step === 9) { await teachStep(plan); return true; }   // SPEC-121: What would you like to teach?
   if (step === 3) { step = 7; await funnelGo(7); }   // 0.6.215: the second step is no longer a sign-up step (optional, in Account)
   if (step === 7) { await funnelDoneStep(prof, plan); return true; }
   return false;
@@ -1468,7 +1469,9 @@ document.addEventListener('click', async e => {
   if (a === 'pay-later') { funnelRec('done', 4); await funnelGo(5); return load(); }
   if (a === 'kids-next' || a === 'kids-later') { funnelRec(a === 'kids-later' ? 'later' : 'done', 5); await funnelGo(6); return load(); }
   if (a === 'spend-back') { await funnelGo(5); return load(); }
-  if (a === 'spend-next') { if (await spendSave()) { funnelRec('done', 6); await funnelGo(7); return load(); } return; }
+  if (a === 'spend-next') { if (await spendSave()) { funnelRec('done', 6); await funnelGo(9); return load(); } return; }   // then What to teach (SPEC-121)
+  if (a === 'teach-back') { await funnelGo(6); return load(); }
+  if (a === 'teach-next') { if (await teachSave()) { funnelRec('done', 9); await funnelGo(7); return load(); } return; }
   if (a === 'app') { funnelRec('app', 7); if (APP_PUBLIC) { open(APP_PLAY_URL, '_blank', 'noopener'); return; } $('fAppMsg').classList.remove('hide'); return; }
   if (a === 'finish' || a === 'tour') { funnelRec('done', 7); await funnelGo(8); show('dash'); await load(); if (a === 'tour') tourStart('signup'); return; }
 });
@@ -2112,9 +2115,30 @@ const MARKET = [
   ['prod_talk_sparks_500_on', 'products', 0, 0, 1, false, 'Talk sparks, 500: offered (1) or not (0). Create talk_sparks_500 in Play Console first; offers wait for buy_live'],
   ['prod_talk_sparks_500_gems', 'products', 0, 0, 100000, false, 'Talk sparks: gems with it (0)'],
   ['prod_talk_sparks_500_talks', 'products', 500, 0, 1000, false, 'Talk sparks in a pack (the family\'s talk bank)'],
+  // SPEC-121 and SPEC-122 (EPIC-14): subjects, the mix and the French numbers
+  ['subj_maths_on', 'learning', 1, 0, 1, false, 'Maths offered to grown-ups (1) or not (0)'],
+  ['subj_words_en_on', 'learning', 1, 0, 1, false, 'English words offered (1) or not (0)'],
+  ['subj_fr_on', 'learning', 0, 0, 1, false, 'French offered (1) or not (0). Off until you turn it on: then grown-ups see French in sign-up, the portal and For grown-ups'],
+  ['subj_maths_default', 'learning', 1, 0, 1, false, 'Maths on for a new child (1) or off (0)'],
+  ['subj_words_en_default', 'learning', 1, 0, 1, false, 'English words on for a new child (1) or off (0)'],
+  ['subj_fr_default', 'learning', 0, 0, 1, false, 'French on for a new child (1) or off (0)'],
+  ['subject_weight_maths', 'learning', 1, 0, 10, false, 'Mix: how often quiz friends ask maths (weight)'],
+  ['subject_weight_words_en', 'learning', 1, 0, 10, false, 'Mix: how often quiz friends ask English words (weight)'],
+  ['subject_weight_fr', 'learning', 1, 0, 10, false, 'Mix: how often quiz friends ask French (weight)'],
+  ['fr_voice_rate', 'learning', 0.9, 0.5, 1.5, true, 'French voice speed (1 is normal)'],
+  ['fr_speak_tries', 'learning', 2, 1, 5, false, 'Speaking: misses before the tap version'],
+  ['fr_band_below_share', 'learning', 0.25, 0, 1, true, 'French: share of questions from the band below (0 to 1)'],
+  ['fr_world_names', 'learning', 1, 0, 1, false, 'French names in the world (SPEC-123) on (1) or off (0)'],
+  ['fr_kind_1', 'learning', 1, 0, 1, false, 'French question kind 1 on (1) or off (0): listen, tap the picture'],
+  ['fr_kind_2', 'learning', 1, 0, 1, false, 'French question kind 2 on (1) or off (0): tap the French word'],
+  ['fr_kind_3', 'learning', 1, 0, 1, false, 'French question kind 3 on (1) or off (0): what does it mean'],
+  ['fr_kind_4', 'learning', 1, 0, 1, false, 'French question kind 4 on (1) or off (0): spell it (from 21)'],
+  ['fr_kind_5', 'learning', 1, 0, 1, false, 'French question kind 5 on (1) or off (0): finish the sentence (from 41)'],
+  ['fr_kind_6', 'learning', 1, 0, 1, false, 'French question kind 6 on (1) or off (0): say it (speaking practice)'],
+  ['fr_kind_7', 'learning', 1, 0, 1, false, 'French question kind 7 on (1) or off (0): read, then answer (from 81)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['learning', 'Learning subjects and French (owner only)', []], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts', mirelo: 'teachLiveParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -3072,6 +3096,100 @@ document.addEventListener('click', e => {
 // ---- end of your child at a glance ----
 // How the account is protected (SPEC-068 adds the second step)
 const portalProtection = () => portalProtectionWords(s2Status);
+// ---- What to teach (0.6.274, SPEC-121, EPIC-14) ----
+// One switch per subject for each connected child (parent_settings.subjects, keyed by the game's id; "new" for children not
+// connected yet, from the sign-up step). The game reads its own entry with its id and secret (subjects_get) and keeps the later
+// change. French shows only while the owner offers it (subj_fr_on); Speaking practice only with French on; one subject stays on.
+const SUBJ_WEB = [['maths', 'Maths'], ['words_en', 'English words'], ['fr', 'French']];
+let subjWebCfg = null;
+async function subjCfgWeb() {
+  if (subjWebCfg) return subjWebCfg;
+  const c = { on: { maths: 1, words_en: 1, fr: 0 }, def: { maths: 1, words_en: 1, fr: 0 } };
+  try {
+    const { data } = await sb.from('market_settings').select('key,value').like('key', 'subj_%');
+    for (const r of data || []) { const m = /^subj_(maths|words_en|fr)_(on|default)$/.exec(r.key); if (m) c[m[2] === 'on' ? 'on' : 'def'][m[1]] = Number(r.value); }
+  } catch (e) {}
+  return (subjWebCfg = c);
+}
+function subjCleanWeb(v, C) {
+  const d = { maths: C.def.maths === 1, words_en: C.def.words_en === 1, fr: C.def.fr === 1, speak: false, at: 0 }, out = {};
+  for (const [id] of SUBJ_WEB) out[id] = v && typeof v[id] === 'boolean' ? v[id] : d[id];
+  out.speak = !!(v && v.speak === true && out.fr);
+  if (!SUBJ_WEB.some(([id]) => out[id])) out.maths = true;
+  out.at = v && Number.isFinite(v.at) ? v.at : 0;
+  return out;
+}
+// The switches of one child (key: a game id, or "new"). The words of each switch are plain checkboxes: nothing is typed.
+function subjSwitchesHtml(key, e, C, title) {
+  const box = (id, name, dis, note) => `<label class="fcheck"${id === 'speak' ? ' style="margin-left:22px"' : ''}><input type="checkbox" data-subjk="${esc(key)}" data-subj="${id}"${e[id] ? ' checked' : ''}${dis ? ' disabled' : ''}> ${esc(name)}${note ? ` <span class="muted">${esc(note)}</span>` : ''}</label>`;
+  return `<fieldset class="fspend"><legend>${esc(title)}</legend>` + SUBJ_WEB.filter(([id]) => C.on[id] === 1).map(([id, n]) => box(id, n, false, id === 'fr' ? '(as a second language)' : '')).join('') +
+    (C.on.fr === 1 ? box('speak', 'Speaking practice', !e.fr, '(the microphone listens only while your child holds the button; nothing is kept or sent)') : '') + '</fieldset>';
+}
+// Reads the boxes of one key; '' or why not ('last': no subject on)
+function subjFromBoxes(key, e) {
+  const n = { ...e };
+  for (const el of document.querySelectorAll(`input[data-subjk="${CSS.escape(key)}"]`)) n[el.dataset.subj] = el.checked;
+  n.speak = !!(n.speak && n.fr);
+  if (!SUBJ_WEB.some(([id]) => n[id] && (subjWebCfg || { on: {} }).on[id] === 1)) return { why: 'last' };
+  n.at = Date.now();
+  return { n };
+}
+async function subjSaveWeb(all) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await sb.from('parent_settings').select('subjects').eq('user_id', session.user.id).maybeSingle();
+  const cur = (r && r.data && r.data.subjects) || {};
+  const { error } = await sb.from('parent_settings').upsert({ user_id: session.user.id, subjects: { ...cur, ...all }, changed_from: 'website', changed_device: portalDevice(), updated_at: new Date().toISOString() });
+  if (error) throw error;
+  for (const [k, v] of Object.entries(all)) for (const [id] of [...SUBJ_WEB, ['speak']]) if (!cur[k] || cur[k][id] !== v[id]) portalRec('subject_' + id + '_' + (v[id] ? 'on' : 'off'), 'learning');
+  return true;
+}
+let teachKeys = [];
+async function teachStep(plan) {
+  const C = await subjCfgWeb();
+  let kids = { games: [] }, S = {};
+  try { kids = await kidsLoad(); } catch (e) {}
+  try { const { data: { session } } = await sb.auth.getSession(); const r = await sb.from('parent_settings').select('subjects').eq('user_id', session.user.id).maybeSingle(); S = (r && r.data && r.data.subjects) || {}; } catch (e) {}
+  teachKeys = kids.games.length ? kids.games.map(g => g.id) : ['new'];
+  funnelShow('<div class="card fcard"><h2>What would you like to teach?</h2>' +
+    '<p>Quiz friends in the game ask questions at your child\'s own level. Choose the subjects for each child. You can change this any time in Learning.</p>' +
+    teachKeys.map(k => { const g = kids.games.find(x => x.id === k); return subjSwitchesHtml(k, subjCleanWeb(S[k] || S.new, C), C, g ? (g.tag || g.name || 'Your child') : 'Every child you connect'); }).join('') +
+    '<p class="muted">All of these are free. Nothing about your child is asked.</p><div id="teachMsg" class="err"></div>' + fBtns('teach-back', 'teach-next', 'Continue') + '</div>', 9, plan);
+}
+async function teachSave() {
+  const C = await subjCfgWeb(), all = {};
+  for (const k of teachKeys) { const r = subjFromBoxes(k, subjCleanWeb(null, C)); if (r.why) { $('teachMsg').textContent = 'Keep at least one subject on for each child.'; return false; } all[k] = r.n; }
+  try { return await subjSaveWeb(all); } catch (e) { $('teachMsg').textContent = 'Not saved. Please try again.'; return false; }
+}
+// Speaking practice needs French: the box follows French at once
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.subjk || el.dataset.subj !== 'fr') return;
+  const sp = document.querySelector(`input[data-subjk="${CSS.escape(el.dataset.subjk)}"][data-subj="speak"]`);
+  if (sp) { sp.disabled = !el.checked; if (!el.checked) sp.checked = false; }
+});
+// The Learning part: the switches of each connected child, and this week's numbers from the cloud save
+function subjPortalHtml() {
+  const P = parentState, C = subjWebCfg;
+  if (!C) { subjCfgWeb().then(() => renderLearnPart()).catch(() => {}); return ''; }
+  const S = (P.settings && P.settings.subjects) || {}, keys = (P.games || []).length ? P.games.map(g => g.id) : ['new'];
+  const q = P.save && P.save.quiz, lv = P.save && P.save.levels, wk = q && q.week;
+  const sub = { maths: 'math', words_en: 'words', fr: 'fr' };
+  const table = q ? '<table style="margin-top:8px"><tr><th></th><th>Level</th><th>Best</th><th>This week: seen</th><th>Right first time</th><th>Right after a retry</th><th>Hints</th><th>Swaps</th>' + (C.on.fr === 1 ? '<th>Said in French</th>' : '') + '</tr>' +
+    SUBJ_WEB.filter(([id]) => C.on[id] === 1).map(([id, n]) => { const L = lv && lv[sub[id]], w = (wk && wk[sub[id]]) || {};
+      return `<tr><td>${esc(n)}</td><td>${L ? L.use : '-'}</td><td>${L ? L.best : '-'}</td><td>${w.opened || 0}</td><td>${w.first || 0}</td><td>${w.later || 0}</td><td>${w.hints || 0}</td><td>${w.swaps || 0}</td>` + (C.on.fr === 1 ? `<td>${id === 'fr' ? w.spoke || 0 : ''}</td>` : '') + '</tr>'; }).join('') + '</table>' +
+    (C.on.fr === 1 ? '<div class="muted">French words are said with the device\'s own French voice. If a device has no French voice, listening questions are not asked there. On Android: Settings, Text-to-speech, add French.</div>' : '') : '';
+  return '<h3 style="margin:4px 0">What quiz friends teach</h3>' + keys.map(k => { const g = (P.games || []).find(x => x.id === k); return subjSwitchesHtml(k, subjCleanWeb(S[k] || S.new, C), C, g ? (g.tag || g.name || 'Your child') : 'Every child you connect'); }).join('') +
+    '<div class="row"><button data-subjsave="1">Save subjects</button><span id="subjMsg" class="muted"></span></div>' + table + '<hr>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-subjsave]');
+  if (!b) return;
+  const P = parentState, C = await subjCfgWeb(), S = (P.settings && P.settings.subjects) || {}, keys = (P.games || []).length ? P.games.map(g => g.id) : ['new'], all = {};
+  for (const k of keys) { const r = subjFromBoxes(k, subjCleanWeb(S[k] || S.new, C)); if (r.why) { $('subjMsg').textContent = 'Keep at least one subject on for each child.'; return; } all[k] = r.n; }
+  try { await subjSaveWeb(all); P.settings.subjects = { ...S, ...all }; $('subjMsg').textContent = 'Saved. The game uses it within a few minutes, the next time it is online.'; }
+  catch (err) { $('subjMsg').textContent = 'Not saved. Please try again.'; }
+});
+// ---- end of what to teach ----
 // ---- Learning: the levels from the cloud save; a choice here is applied by the game the next time it is online ----
 const LEARN_BANDS_WEB = ['Auto', 'Levels 1 to 20 (about ages 6 to 7)', 'Levels 21 to 40 (about ages 7 to 8)', 'Levels 41 to 60 (about ages 9 to 10)', 'Levels 61 to 80 (about ages 10 to 11)', 'Levels 81 to 100 (about ages 11 to 12)', 'Levels 101 to 120 (about ages 12 to 14)', 'Levels 121 to 150 (about ages 14 to 17)'];   // the last two: SPEC-126
 const LEARN_RANGES_WEB = [[1, 150], [1, 20], [21, 40], [41, 60], [61, 80], [81, 100], [101, 120], [121, 150]];   // the game's QUIZ_BANDS
@@ -3082,8 +3200,8 @@ function renderLearnPart() {
   if (!learnDraft) learnDraft = { band: lv && Number.isInteger(lv.band) ? lv.band : 0, math: lv && lv.math ? lv.math.use || 1 : 1, words: lv && lv.words ? lv.words.use || 1 : 1 };
   const [lo, hi] = learnRange(learnDraft.band), D = learnDraft;
   const pend = S.learn && S.learn.at && (!P.save || !P.save.at || P.save.at < S.learn.at);
-  $('learnBody').innerHTML = `<div class="muted">${esc(portalRow('levels').line)} The quiz never asks an age: the ages are a rough guide.</div>` +
-    (lv ? `<div class="muted" style="margin:6px 0">In the game now: Maths level ${lv.math ? lv.math.best : 1}, Words level ${lv.words ? lv.words.best : 1}.</div>` : '<div class="muted" style="margin:6px 0">The levels show here when cloud save is on.</div>') +
+  $('learnBody').innerHTML = subjPortalHtml() + `<div class="muted">${esc(portalRow('levels').line)} The quiz never asks an age: the ages are a rough guide.</div>` +
+    (lv ? `<div class="muted" style="margin:6px 0">In the game now: Maths level ${lv.math ? lv.math.best : 1}, Words level ${lv.words ? lv.words.best : 1}${lv.fr && lv.fr.best > 1 ? ', French level ' + lv.fr.best : ''}.</div>` : '<div class="muted" style="margin:6px 0">The levels show here when cloud save is on.</div>') +
     psSel('learn_band', LEARN_BANDS_WEB.map((n, i) => [i, n]), D.band, 'Range', false) +
     ['math', 'words'].map(k => `<div class="row" style="margin-top:6px"><span style="min-width:60px">${k === 'math' ? 'Maths' : 'Words'}</span><button class="secondary" data-lstep="${k}:-1" aria-label="${k} level down">&minus;</button><b>${Math.max(lo, Math.min(hi, D[k]))}</b><button class="secondary" data-lstep="${k}:1" aria-label="${k} level up">+</button></div>`).join('') +
     `<div class="row" style="margin-top:8px"><button data-learn="set">Set the level</button><button class="secondary" data-learn="restart">Start again</button><span id="learnMsg" class="muted">${pend ? 'Waiting for the game to be online.' : ''}</span></div>`;
@@ -3151,8 +3269,8 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Teacher Mirelo live talks', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on' };
-const histVal = (k, v) => k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Teacher Mirelo live talks', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
+const histVal = (k, v) => k === 'subjects' ? subjHistWords(v) : k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);
   if (error) throw error;
@@ -3164,7 +3282,11 @@ function drawHistory() {
     `<tr><td>${esc(HIST_WORDS[r.key] || r.key)}: ${esc(histVal(r.key, r.old_value))} to ${esc(histVal(r.key, r.new_value))}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.from_where === 'game' ? 'The game' : 'This website'}${r.device ? ', ' + esc(r.device) : ''}</td><td>${r.key === 'learn' ? '' : `<button class="secondary" data-undo2="${r.id}">Undo</button>`}</td></tr>`).join('') + '</table>' +
     (histRows.length > histShown ? '<button class="secondary" data-hmore="1">Show more</button>' : '') + `<div class="muted">Kept ${PORTAL_CFG.days} days.</div>` : `<span class="muted">No changes yet. Changes are kept ${PORTAL_CFG.days} days.</span>`;
 }
-const histParse = (k, v) => k === 'play_mins' && v ? (() => { try { return JSON.parse(v); } catch (e) { return null; } })() : v === null ? null : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v;
+// SPEC-121: the subjects in words (each child's switches that are on)
+function subjHistWords(v) {
+  try { const o = JSON.parse(v); if (!o) return 'not set'; return Object.values(o).map(e => SUBJ_WEB.filter(([id]) => e[id]).map(([, n]) => n).concat(e.speak ? ['Speaking practice'] : []).join(', ')).join('; '); } catch (e) { return 'not set'; }
+}
+const histParse = (k, v) => (k === 'play_mins' || k === 'subjects') && v ? (() => { try { return JSON.parse(v); } catch (e) { return null; } })() : v === null ? null : v === 'true' ? true : v === 'false' ? false : /^\d+$/.test(v) ? Number(v) : v;
 async function portalUndo(r) {
   if (!r) return;
   const row = PORTAL.rows.find(x => x.key === r.key), back = histParse(r.key, r.old_value);

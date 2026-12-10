@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.273 (3D)</title>
+<title>Adventurers of Drenerics v0.6.274 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -379,6 +379,16 @@
   #quizPanel .qtiles{flex-wrap:wrap}
   #quizPanel .qslots.two{flex-wrap:wrap;max-width:calc(var(--n)*var(--t) + (var(--n) - 1)*8px);margin-left:auto;margin-right:auto}
   #quizPanel .qmean{font-style:italic;margin-top:6px;font-size:clamp(15px,4vmin,19px)}
+  /* French with Quiz Friends (0.6.274, SPEC-122): the friend's line, picture answers, the article, the microphone */
+  #quizPanel .qfrl{display:flex;flex-direction:column;align-items:center;margin:4px 0 2px;font-size:clamp(17px,4.5vmin,22px);font-weight:700}
+  #quizPanel .qfrl small{font-size:.7em;font-weight:400;opacity:.8}
+  #quizPanel .qfrdone{margin:4px 0;font-size:clamp(16px,4.2vmin,20px)}
+  #quizPanel .qart{font-size:clamp(18px,5vmin,24px);font-weight:700;margin-top:4px}
+  #quizPanel.fr .qa img{width:clamp(56px,16vmin,88px);height:clamp(56px,16vmin,88px);pointer-events:none;display:block}
+  #quizPanel .qmic{display:flex;flex-direction:column;align-items:center;gap:4px;margin:10px auto 0;min-width:120px;min-height:120px;border-radius:50%;font-size:44px;border:4px solid #9a6a3c;background:#2e7d32;color:#fff;touch-action:none;user-select:none}
+  #quizPanel .qmic span{font-size:13px}
+  #quizPanel .qmic.on{box-shadow:0 0 0 10px rgba(58,168,58,.35),0 0 0 20px rgba(58,168,58,.15);animation:qmicRing 1s ease-in-out infinite alternate}
+  @keyframes qmicRing{from{box-shadow:0 0 0 6px rgba(58,168,58,.35)}to{box-shadow:0 0 0 18px rgba(58,168,58,.12)}}
   #quizPanel .qa.out{opacity:.25}
   #quizPanel .qslots,#quizPanel .qtiles{display:flex;gap:8px;justify-content:center;margin-top:8px}
   #quizPanel .qs,#quizPanel .qt{width:clamp(48px,13vmin,64px);height:clamp(48px,13vmin,64px);border-radius:12px;font-family:inherit;font-size:clamp(26px,7vmin,38px);font-weight:700;color:#fff;cursor:pointer;padding:0;box-sizing:border-box}
@@ -7109,7 +7119,7 @@ function saveGame() {
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
       v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
-      pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
+      pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, subj: subjects, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
   } catch (e) {}
@@ -7153,7 +7163,7 @@ const QUIZ_BADGES_DEFAULT = [1, 5, 25, 100, 500];
 const badgesOk = v => Array.isArray(v) && v.length === 5 && v.every((n, i) => Number.isInteger(n) && n >= 1 && n <= 100000 && (i === 0 || n > v[i - 1]));
 let quizBadges = QUIZ_BADGES_DEFAULT.slice();
 try { const v = JSON.parse(localStorage.getItem('kidsgame.quizBadges')); if (badgesOk(v)) quizBadges = v; } catch (e) {}
-const quizRightTotal = () => quizStats.math.first + quizStats.math.later + quizStats.words.first + quizStats.words.later;
+const quizRightTotal = () => quizStats.math.first + quizStats.math.later + quizStats.words.first + quizStats.words.later + ((quizStats.fr && quizStats.fr.first) || 0) + ((quizStats.fr && quizStats.fr.later) || 0);   // French counts too (0.6.274, SPEC-122 part F: "blend them all together")
 const quizBadgesEarned = (n = quizRightTotal()) => quizBadges.filter(m => n >= m).length;
 // The milestone just reached by the n-th right answer, or 0
 const quizBadgeNew = n => quizBadges.includes(n) ? n : 0;
@@ -8998,6 +9008,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.274', title: 'Choose what quiz friends teach', items: [
+    'Grown-ups can now choose what quiz friends teach each child: maths, English words, or both. Ask a grown-up to look in Settings, For grown-ups, Learning.',
+    'French lessons with quiz friends are ready behind the scenes, with pictures, letter tiles and a French voice. They come once the game turns them on.',
+  ], web: [
+    'Grown-ups: a new sign-up step, What would you like to teach?, and switches for each child in Learning on the parents page, with this week\'s numbers.',
+  ] },
   { v: '0.6.273', title: 'Ready for more languages', items: [
     'The last words in the game that were still written in a way that could not be translated are ready for French and Spanish (they stay in English until those languages are turned on).',
     'Fixed: a Gem Jar goal saved without its place now says where the thing is sold again.',
@@ -12343,6 +12359,286 @@ function woodNames() {
   for (const k of treeTable || []) { const it = ITEMS['wood_' + k.no]; if (it) { it.name = k.name.charAt(0).toUpperCase() + k.name.slice(1) + ' wood'; it.color = treeColour(k.bark, false, 0x8a5a3a); } }
 }
 // ---- end of chopping trees ----
+// ---- French with Quiz Friends on screen (0.6.274, SPEC-122, EPIC-14) ----
+// The French voice, the lists, the speaking question and the quiz friends' French lines (SUP-015). The French words are
+// said with the device's own voice (speechSynthesis): a fr-CA voice first, then fr-FR, then any French voice, at the owner's
+// fr_voice_rate. Speaking practice (kind 6) uses only recognition on the device itself: Android's on-device recogniser through
+// the speech plugin, or a browser's SpeechRecognition with processLocally where it says 'available' (never the prefixed
+// webkitSpeechRecognition, which sends the sound to a server). The microphone is on only while the button is held; the
+// sound is never saved or sent, and the words heard are compared with the answer on the device and dropped at once.
+// The quiz friends' lines in French (SUP-015): the French stays French; its meaning follows the game's language.
+// U+00A0 before ! and ? (French typography).
+const FR_LINES = {
+  hello: { fr: 'Bonjour ! On joue ?', en: 'Hello! Shall we play?' }, listen: { fr: 'Écoute bien !', en: 'Listen carefully!' },
+  look: { fr: 'Regarde bien !', en: 'Look carefully!' }, how: { fr: 'Comment dit-on… ?', en: 'How do you say…?' },
+  turn: { fr: 'À toi !', en: 'Your turn!' }, time: { fr: 'Prends ton temps.', en: 'Take your time.' },
+  bravo: { fr: 'Bravo !', en: 'Well done!' }, tres: { fr: 'Très bien !', en: 'Very good!' }, cest: { fr: 'C\'est ça !', en: 'That\'s it!' },
+  super: { fr: 'Super, tu progresses !', en: 'Great, you\'re getting better!' }, almost: { fr: 'Presque ! Encore une fois.', en: 'Almost! Once more.' },
+  notyet: { fr: 'Pas encore… mais presque !', en: 'Not yet… but nearly!' }, bye: { fr: 'À bientôt !', en: 'See you soon!' },
+  ecoute: { fr: 'Écoute', en: 'Listen' },
+};
+const FRQ_TEXT = {
+  tapInstead: 'Let\'s tap it instead!', askGrownup: 'Ask a grown-up to let me hear you', hold: 'Hold and say it', listening: 'Listening…',
+  heardNot: 'I didn\'t hear it. Hold the button while you speak.', world: 'A new word is an old thing, sung a new way. Want to hear one?',
+  noVoice: 'This device has no French voice. On Android: Settings, Text-to-speech, add French.',
+};
+// The band names (SUP-015), with the French name shown under each
+const FR_BANDS_SHOWN = [{ name: 'First Notes', fr: 'Premières notes' }, { name: 'Everyday Notes', fr: 'Notes de tous les jours' }, { name: 'Little Tunes', fr: 'Petits airs' },
+  { name: 'Whole Songs', fr: 'Chansons entières' }, { name: 'Songbook', fr: 'Le carnet de chansons' }];
+const frRecHooks = {};   // test seams: check() (can this device recognise French on the device), start(lang), stop(), perm(), ask()
+const frRec = { ready: null, how: '', lang: 'fr-CA', on: false, heard: [], web: null, perm: '' };
+let frWant = 0;   // the lists are read once, when French is on (frLoad)
+function frVoice() {
+  try {
+    if (!('speechSynthesis' in window)) return null;
+    const vs = window.speechSynthesis.getVoices() || [], l = v => String(v.lang || '').toLowerCase().replace('_', '-');
+    return vs.find(v => l(v) === 'fr-ca') || vs.find(v => l(v) === 'fr-fr') || vs.find(v => /^fr\b/.test(l(v))) || null;
+  } catch (e) { return null; }
+}
+// Says French lines one after another in the French voice. false when the device has no French voice.
+function frSay(...lines) {
+  try {
+    const v = frVoice();
+    if (!v) return false;
+    storyHush();
+    for (const t of lines.filter(Boolean)) {
+      const u = new window.SpeechSynthesisUtterance(String(t).replace(/[{}]/g, ''));
+      u.voice = v; u.lang = v.lang; u.rate = SUBJ_CFG.fr.rate || 0.9; u.volume = VOL[vol.sfx] || 1;
+      window.speechSynthesis.speak(u);
+    }
+    return true;
+  } catch (e) { return false; }
+}
+// What the device can do for French now: a French voice; speaking practice (switch on and on-device recognition)
+const frCan = () => ({ voice: !!frVoice(), speak: !!(subjects.speak && subjects.fr && frRec.ready) });
+// Reads the four lists once French is on for this child and offered (nothing is read before)
+function frLoad() {
+  if (frLists || frWant || !subjects.fr || !subjOffered('fr') || typeof fetch !== 'function') return;
+  frWant = 1;
+  const base = new URL('../quiz/fr/', location.href).href, get = f => fetch(base + f).then(r => r.ok ? r.text() : '');
+  Promise.all(['words-fr.tsv', 'sentences-fr.tsv', 'readings-fr.tsv', 'world-names-fr.tsv'].map(get))
+    .then(([words, sentences, readings, names]) => { frSetLists({ words, sentences, readings, names }); if (!frLists) frWant = 0; })
+    .catch(() => { frWant = 0; });
+  if (subjects.speak) frRecCheck();
+  frWorldLine();
+}
+// The line in the world, said once on this device the first time French is on (part H)
+function frWorldLine() {
+  try { if (localStorage.getItem('kidsgame.frTold')) return; localStorage.setItem('kidsgame.frTold', '1'); } catch (e) { return; }
+  setTimeout(() => { try { say(FRQ_TEXT.world, 6000); } catch (e) {} }, 5000);
+}
+function frRecPlugin() {
+  const C = window.Capacitor;
+  return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.SpeechRecognition && (!C.isPluginAvailable || C.isPluginAvailable('SpeechRecognition')) ? C.Plugins.SpeechRecognition : null;
+}
+// Can this device recognise French on the device itself? (Android 12 and later; a browser with on-device recognition.)
+async function frRecCheck() {
+  let ok = false;
+  try {
+    if (frRecHooks.check) ok = !!(await frRecHooks.check());
+    else {
+      const P = frRecPlugin(), SR = window.SpeechRecognition;   // the standard name only: the webkit one sends the sound away
+      for (const lang of ['fr-CA', 'fr-FR']) {
+        if (P) { const a = await P.isOnDeviceRecognitionAvailable({ language: lang }); ok = !!(a && a.available); if (ok) frRec.how = 'android'; }
+        else if (SR && typeof SR.available === 'function') { ok = (await SR.available({ langs: [lang], processLocally: true })) === 'available'; if (ok) frRec.how = 'web'; }
+        if (ok) { frRec.lang = lang; break; }
+      }
+    }
+  } catch (e) { ok = false; }
+  frRec.ready = ok;
+  return ok;
+}
+// The microphone permission: 'granted', 'denied' or 'prompt'
+async function frMicPerm() {
+  try {
+    if (frRecHooks.perm) return await frRecHooks.perm();
+    const P = frRecPlugin();
+    if (P) return (await P.checkPermissions()).speechRecognition || 'prompt';
+    if (navigator.permissions) return (await navigator.permissions.query({ name: 'microphone' })).state;
+  } catch (e) {}
+  return 'prompt';
+}
+// Asks for the microphone (only from For grown-ups, or behind the grown-up check). In a browser the stream is closed at once.
+async function frMicAsk() {
+  let s = 'denied';
+  try {
+    if (frRecHooks.ask) s = await frRecHooks.ask();
+    else {
+      const P = frRecPlugin();
+      if (P) s = (await P.requestPermissions()).speechRecognition || 'denied';
+      else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(t => t.stop()); s = 'granted'; }
+    }
+  } catch (e) { s = 'denied'; }
+  logEvent('french_mic', s === 'granted' ? 'granted' : 'denied');
+  return s;
+}
+// Hold to talk: listening starts on press and stops on release. Only the words heard are kept, until they are checked.
+async function frListenStart() {
+  if (frRec.on) return;
+  frRec.on = true; frRec.heard = [];
+  try {
+    if (frRecHooks.start) { frRec.heard = (await frRecHooks.start(frRec.lang)) || []; return; }
+    if (frRec.how === 'android') {
+      const r = await frRecPlugin().start({ language: frRec.lang, maxResults: 5, popup: false, partialResults: false, useOnDeviceRecognition: true });
+      frRec.heard = (r && r.matches) || [];
+    } else if (frRec.how === 'web') {
+      const r = new window.SpeechRecognition();
+      r.lang = frRec.lang; r.processLocally = true; r.maxAlternatives = 5; r.interimResults = false; r.continuous = false;
+      frRec.web = r;
+      await new Promise(done => {
+        r.onresult = e => { for (const res of e.results) for (const alt of res) frRec.heard.push(alt.transcript); };
+        r.onend = done; r.onerror = done;
+        r.start();
+      });
+    }
+  } catch (e) {}
+}
+async function frListenStop() {
+  try {
+    if (frRecHooks.stop) await frRecHooks.stop();
+    else if (frRec.how === 'android') await frRecPlugin().stop();
+    else if (frRec.web) frRec.web.stop();
+  } catch (e) {}
+}
+// One line of a quiz friend: the French, and its meaning under it
+const frLineHtml = k => `<div class="qfrl"><span lang="fr">${esc(FR_LINES[k].fr)}</span><small>${esc(FR_LINES[k].en)}</small></div>`;
+// The line a French question starts with (part H)
+const frLineFor = q => q.kind === 'fr1' ? 'listen' : q.kind === 'fr6' ? 'turn' : q.kind === 'fr2' && !q.clue ? 'how' : q.clue || q.kind === 'fr5' || q.kind === 'fr7' ? 'look' : 'turn';
+let frStreak = 0;   // right first answers in a row, for "Super, tu progresses !"
+// The extra parts of a French question in the panel (above the answers)
+function frPanelHtml(q, f) {
+  let h = frLineHtml(f.frHello ? 'hello' : frLineFor(q));
+  if (q.kind === 'fr4') h += `${quizClueHtml(q)}<div class="qart" lang="fr">${esc(q.art)}</div>`;
+  else if (q.kind === 'fr2' || q.kind === 'fr6') h += q.clue ? quizClueHtml({ clue: q.clue }) : q.mean ? `<div class="qmean">${esc(q.mean)}</div>` : '';
+  if (q.kind === 'fr6') h += `${q.clue && q.mean ? `<div class="qmean">${esc(q.mean)}</div>` : ''}<button class="qmic" aria-label="${esc(FRQ_TEXT.hold)}">&#127908;<span>${esc(FRQ_TEXT.hold)}</span></button>`;
+  return h;
+}
+// The answer buttons of a French question: words, or pictures (kind 1)
+const frAnsHtml = (a, i) => `<button class="qa" data-a="${i}"${a.pic ? ' aria-label="' + (i + 1) + '"' : ''}>${a.pic ? `<img src="${QUIZ_PIC_BASE}${a.pic}.svg" alt="" draggable="false">` : `<span lang="fr">${esc(a.label)}</span>`}</button>`;
+// Says what a French question needs said when it opens (kind 1: the word; the others: the friend's line)
+function frOpenSay(q, f) {
+  const first = f.frHello ? FR_LINES.hello.fr : '';
+  f.frHello = false;
+  if (q.kind === 'fr1') frSay(first, FR_LINES.listen.fr, q.say);
+  else if (first) frSay(first);
+}
+// A right French answer: the friend says the answer again and praises what the child did (never the child)
+function frWinLine(f) {
+  frStreak = f.wrong || f.hints ? 0 : frStreak + 1;
+  const k = frStreak >= 3 && frStreak % 3 === 0 ? 'super' : ['bravo', 'tres', 'cest'][Math.floor(Math.random() * 3)];
+  frSay(FR_LINES[k].fr, f.q.done);
+  return `${frLineHtml(k)}<div class="qfrdone"><b lang="fr">${esc(f.q.done)}</b> · ${esc(f.q.doneMean || '')}</div>`;
+}
+// A wrong French answer
+function frMissLine(near) {
+  frStreak = 0;
+  const k = near ? 'almost' : 'notyet';
+  frSay(FR_LINES[k].fr);
+  return FR_LINES[k].fr + ' ' + FR_LINES[k].en;
+}
+// The same word as a tap question (after fr_speak_tries misses): kind 2 with the right answer the spoken word
+function frTapOf(q, rnd = Math.random) {
+  if (!frLists) return null;
+  const r = frLists.words.find(x => x.french === q.target);
+  if (!r) return null;
+  const pool = frLists.words.filter(x => x.band === r.band), others = frOthers(rnd, pool, r), opts = quizShuffle(rnd, [r, ...others]);
+  return { kind: 'fr2', key: 'fr2:' + r.french, text: r.picture ? FR_Q_TEXT.k2 : FR_Q_TEXT.k2b, sub: 'fr', clue: r.picture || null, mean: r.picture ? null : frMean(r), show: [], say: r.french,
+    answers: opts.map(o => ({ label: o.french })), right: opts.indexOf(r), hint: { drop: true }, done: r.french, doneMean: frMean(r), fromSpeak: true };
+}
+// The microphone button of kind 6: hold to listen, let go to check
+function frMicWire(el) {
+  const b = el.querySelector('.qmic');
+  if (!b) return;
+  const down = async e => {
+    e.preventDefault();
+    const f = friend;
+    if (!f || !f.q || f.done || frRec.on) return;
+    const perm = await frMicPerm();
+    if (perm !== 'granted') { frMicGate(); return; }
+    b.classList.add('on'); b.querySelector('span').textContent = FRQ_TEXT.listening;
+    storyHush();
+    frListenStart();
+  };
+  const up = async () => {
+    if (!frRec.on) return;
+    await frListenStop();
+    await new Promise(r => setTimeout(r, frRecHooks.start ? 0 : 400));   // the last words come in just after the button is let go
+    frRec.on = false;
+    b.classList.remove('on'); b.querySelector('span').textContent = FRQ_TEXT.hold;
+    const heard = frRec.heard; frRec.heard = [];   // the words heard are dropped as soon as they are checked
+    frSpoke(heard);
+  };
+  b.addEventListener('pointerdown', down);
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, up);
+}
+// Checks the words heard against the answer (on the device), then forgets them
+function frSpoke(heard) {
+  const f = friend;
+  if (!quizPanel || !f || !f.q || f.q.kind !== 'fr6' || f.done) return;
+  const msg = quizPanel.querySelector('.qmsg');
+  if (frHeard(f.q.target, heard)) { quizCount('fr', 'spoke'); logEvent('french_question', 'fr6 spoke'); quizWin(); return; }
+  if (!heard.length) { msg.textContent = FRQ_TEXT.heardNot; return; }
+  f.wrong++;
+  if (f.wrong === 1) { quizFirstAnswer('fr', false); saveGame(); }
+  if (f.wrong >= (SUBJ_CFG.fr.tries || 2)) {   // two misses: the same word as a tap question, nothing lost
+    const t = frTapOf(f.q);
+    if (t) {
+      logEvent('french_question', 'fr6 tap_instead');
+      f.q = t; f.help = 0; f.hints = 0;
+      quizPanel.remove(); quizPanel = null;
+      openQuiz();
+      quizPanel.querySelector('.qmsg').textContent = FRQ_TEXT.tapInstead;
+      return;
+    }
+  }
+  msg.textContent = frMissLine(true);
+}
+// Speaking practice was turned on in the portal and this device has not been allowed the microphone: a grown-up allows it
+function frMicGate() {
+  const f = friend;
+  if (!quizPanel || !f) return;
+  const msg = quizPanel.querySelector('.qmsg');
+  msg.innerHTML = `${esc(FRQ_TEXT.askGrownup)} <button class="qmicask">&#128274; ${esc(FRQ_TEXT.askGrownup)}</button>`;
+  logEvent('french_mic', 'asked');
+}
+async function frMicGrownup() {
+  if (!(await grownupCheck('mic'))) return;
+  const s = await frMicAsk();
+  if (quizPanel) quizPanel.querySelector('.qmsg').textContent = s === 'granted' ? FRQ_TEXT.hold : '';
+}
+// "Prends ton temps." after some quiet seconds with the question open (once per question)
+function frQuiet(el) {
+  setTimeout(() => {
+    if (quizPanel !== el || !friend || friend.done || frRec.on) return;
+    const l = el.querySelector(".qfrl"); if (l) l.outerHTML = frLineHtml("time");
+    frSay(FR_LINES.time.fr);
+  }, 20000);
+}
+// SPEC-121: the subjects of a game connected to a grown-up are also kept in the grown-up's account (parent_settings.subjects,
+// read and written with the game's own id and secret). Read at most every 5 minutes (and when For grown-ups, Learning opens);
+// the later change wins. A game not connected to a grown-up keeps them in the saved game only.
+const subjHooks = {};
+let subjSyncAt = 0;
+function subjChanged(id, on) {
+  logEvent('subject_changed', id + ' ' + (on ? 'on' : 'off'));
+  frLoad();
+  if (tradeGame && tradeGame.id) tradeRpc('subjects_put', { ...tg(), p_val: subjects, p_device: 'game' }).then(() => {}, () => {});
+}
+async function subjSync(force) {
+  if (!force && Date.now() - subjSyncAt < 300e3) return;
+  subjSyncAt = Date.now();
+  if (!(await tradeJoin())) return;
+  const { data, error } = await tradeRpc('subjects_get', tg());
+  if (error || !data || typeof data !== 'object') return;
+  const theirs = Number(data.at) || 0;
+  if (theirs > (subjects.at || 0)) {
+    subjects = subjClean(data, subjects);
+    saveGame(); frLoad();
+    if (subjHooks.render) subjHooks.render();
+  }
+}
+// ---- end of French with Quiz Friends on screen ----
+
 
 // ---- First adventure (0.6.129, SPEC-041) ----
 // Vital the elephant takes a new player through nine steps, each done by doing it, and walks beside the child. Later he
@@ -13775,7 +14071,7 @@ const QUIZ_MATH_ROWS = [
   ['twoStep', 'longTimes'],                         // 81 to 90: two-step sums; a two-digit number times a one-digit number
   ['brackets', 'fraction', 'doubling'],             // 91 to 100: brackets; a fifth or a tenth; sequences that double or halve
 ];
-const quizSubject = kind => kind === 'word' ? 'words' : 'math';
+const quizSubject = kind => kind === 'word' ? 'words' : /^fr\d$/.test(kind) ? 'fr' : 'math';   // fr1 to fr7: French (0.6.274, SPEC-122)
 const quizRowOf = level => Math.max(0, Math.min(14, Math.floor((level - 1) / 10)));   // 15 rows since SPEC-126
 // Words to spell (0.6.72, SPEC-004): one row for every ten levels, 3 letters at the start and 8 at the end. A word of
 // 3 to 5 letters has a picture clue: the name of its Twemoji file in www/quiz/pics/. A word of 6 letters or more has none.
@@ -14138,7 +14434,12 @@ const QUIZ_FAST = 5;        // a new player climbs five levels for each right fi
 const QUIZ_DOWN_AFTER = 2;  // wrong first answers in a row before the questions get easier
 const QUIZ_DOWN = 3;        // and by how many levels
 const quizLevelBlank = lo => ({ use: lo, best: lo, fast: true, right: 0, wrong: 0 });
-const quizLevelsBlank = () => ({ band: 0, math: quizLevelBlank(1), words: quizLevelBlank(1) });
+const quizLevelsBlank = () => ({ band: 0, math: quizLevelBlank(1), words: quizLevelBlank(1), frBand: 0, fr: quizLevelBlank(1) });   // fr, frBand: French (0.6.274, SPEC-122)
+// French (0.6.274, SPEC-122 part A): a third level on the same engine, from 1 to 100, with its own band choice (a teen who is new
+// to French starts at 1 whatever the maths band): Auto or First Notes, Everyday Notes, Little Tunes, Whole Songs, Songbook
+const FR_TOP = 100, FR_BANDS = [[1, FR_TOP], [1, 20], [21, 40], [41, 60], [61, 80], [81, 100]];
+const frBandRange = () => FR_BANDS[quizLevels.frBand] || FR_BANDS[0];
+const quizRange = subject => subject === 'fr' ? frBandRange() : quizBand();
 let quizLevels = quizLevelsBlank();
 const quizBand = () => QUIZ_BANDS[quizLevels.band];
 // Reads the levels from a saved game, keeping only whole numbers inside the band
@@ -14152,11 +14453,16 @@ function quizLevelsFrom(v) {
     out[sub] = { use: lvl(s.use), best: Math.max(lvl(s.best), lvl(s.use)), fast: s.fast !== false, right: n(s.right), wrong: n(s.wrong) % QUIZ_DOWN_AFTER };
     if (!Number.isInteger(s.use)) out[sub].best = out[sub].use;
   }
+  // French (0.6.274): its own band, 1 to 100
+  if (Number.isInteger(v.frBand) && v.frBand >= 0 && v.frBand < FR_BANDS.length) out.frBand = v.frBand;
+  const [flo, fhi] = FR_BANDS[out.frBand], flvl = x => Number.isInteger(x) ? Math.max(flo, Math.min(fhi, x)) : flo, f = v.fr && typeof v.fr === 'object' ? v.fr : {};
+  out.fr = { use: flvl(f.use), best: Math.max(flvl(f.best), flvl(f.use)), fast: f.fast !== false, right: n(f.right), wrong: n(f.wrong) % QUIZ_DOWN_AFTER };
+  if (!Number.isInteger(f.use)) out.fr.best = out.fr.use;
   return out;
 }
 // The first answer to a question, right or wrong. Returns the new level when the number the child sees went up, else 0.
 function quizFirstAnswer(subject, right, kind = null) {
-  const L = quizLevels[subject], [lo, hi] = quizBand();
+  const L = quizLevels[subject], [lo, hi] = quizRange(subject);
   if (kind && typeof mir !== 'undefined' && mir && mir.teach) mir.teach.recent = [...(mir.teach.recent || []), [kind, right ? 1 : 0]].slice(-50);   // SPEC-027: which kinds are hard
   if (right) {
     L.wrong = 0; L.right++;
@@ -14178,7 +14484,7 @@ function quizSetBand(b) {
 }
 // The parent sets a level: it becomes the level in use and the level the child sees, and the fast start ends
 function quizSetLevel(subject, n) {
-  const [lo, hi] = quizBand(), L = quizLevels[subject];
+  const [lo, hi] = quizRange(subject), L = quizLevels[subject];
   if (!L || !Number.isFinite(n)) return;
   L.use = L.best = Math.max(lo, Math.min(hi, Math.round(n)));
   L.fast = false; L.right = 0; L.wrong = 0;
@@ -14189,12 +14495,28 @@ function quizLevelsRestart() {
   quizLevels.math = quizLevelBlank(lo); quizLevels.words = quizLevelBlank(lo);
   if (typeof mir !== 'undefined' && mir && mir.teach) mir.teach.recent = [];   // SPEC-027: the hard kinds start again too
 }
-// The next question to ask: half maths and half words, at the level in use of its subject, and never one of the last 10
-function nextQuestion(rnd = Math.random) {
+// French (0.6.274, SPEC-122): the grown-up's band for French (0 Auto, 1 to 5), and Start French again
+function quizSetFrBand(b) {
+  if (!Number.isInteger(b) || b < 0 || b >= FR_BANDS.length) return;
+  quizLevels.frBand = b;
+  const [lo, hi] = frBandRange(), L = quizLevels.fr;
+  L.use = Math.max(lo, Math.min(hi, L.use)); L.best = Math.max(L.use, Math.min(hi, L.best));
+}
+function quizFrRestart() { quizLevels.fr = quizLevelBlank(frBandRange()[0]); }
+// One question of a subject (SPEC-121: maths, words_en or fr) at the level in use of its subject. French needs its lists;
+// without them (not read yet) the question is a words question.
+function quizQuestionOf(sub, rnd = Math.random, can = {}) {
+  if (sub === 'fr') { const q = frQuestion(rnd, quizLevels.fr.use, can); if (q) return q; sub = 'words_en'; }
+  if (sub === 'words_en') return makeQuestion('word', rnd, quizLevels.words.use, quizBand()[0]);
+  return makeQuestion(quizPick(rnd, QUIZ_MATH_ROWS[quizRowOf(quizLevels.math.use)]), rnd, quizLevels.math.use);
+}
+// The next question to ask: the subjects that are on take turns (SPEC-121), each at the level in use of its subject, and
+// never one of the last 10. `can`: what the device can do for French ({ voice, speak }).
+function nextQuestion(rnd = Math.random, can = {}) {
   let q = null;
+  const sub = subjPick();   // the subjects that are on, in turn (SPEC-121 part F; before: half maths, half words)
   for (let tries = 0; tries < 300; tries++) {
-    if (rnd() < 0.5) q = makeQuestion('word', rnd, quizLevels.words.use, quizBand()[0]);
-    else q = makeQuestion(quizPick(rnd, QUIZ_MATH_ROWS[quizRowOf(quizLevels.math.use)]), rnd, quizLevels.math.use);
+    q = quizQuestionOf(sub, rnd, can);
     if (!quizRecent.includes(q.key)) break;
   }
   quizRecent.push(q.key);
@@ -14206,15 +14528,21 @@ function nextQuestion(rnd = Math.random) {
 // last day. The questions and the answers themselves are never kept. The counts go wherever the saved game goes:
 // they stay on the device, and are in the parent's cloud save only if a parent has signed in and turned cloud save on.
 // 0.6.75 (the parent's decision of 20 Nov 2026): the report also counts hints used and questions swapped.
-const QUIZ_COUNTS = ['opened', 'first', 'later', 'hints', 'swaps'];
-const quizBlank = () => ({ math: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0 }, words: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0 }, since: null, last: null });
+const QUIZ_COUNTS = ['opened', 'first', 'later', 'hints', 'swaps', 'spoke'];   // spoke: speaking questions matched (French only, 0.6.274)
+const QUIZ_SUBS = ['math', 'words', 'fr'];   // fr: French (0.6.274, SPEC-122 part F)
+const quizCountsBlank = () => ({ opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 });
+// week (0.6.274, SPEC-121 part D): the same counts for this week only (from Monday), for the grown-up's Learning table
+const quizBlank = () => ({ math: quizCountsBlank(), words: quizCountsBlank(), fr: quizCountsBlank(), since: null, last: null, week: { from: null, math: quizCountsBlank(), words: quizCountsBlank(), fr: quizCountsBlank() } });
 let quizStats = quizBlank();
 // Reads the counts from a saved game, keeping only whole numbers and dates
 function quizStatsFrom(v) {
   const out = quizBlank(), n = x => Number.isInteger(x) && x >= 0 ? x : 0, day = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
   if (!v || typeof v !== 'object') return out;
-  for (const sub of ['math', 'words']) for (const k of QUIZ_COUNTS) out[sub][k] = n(v[sub] && v[sub][k]);
+  for (const sub of QUIZ_SUBS) for (const k of QUIZ_COUNTS) out[sub][k] = n(v[sub] && v[sub][k]);
   out.since = day(v.since); out.last = day(v.last);
+  const w = v.week && typeof v.week === 'object' ? v.week : {};
+  out.week.from = day(w.from);
+  if (out.week.from) for (const sub of QUIZ_SUBS) for (const k of QUIZ_COUNTS) out.week[sub][k] = n(w[sub] && w[sub][k]);
   return out;
 }
 // Adds one to a count: what is 'opened' (a question was shown), 'first' (right first time), 'later' (right after a wrong try),
@@ -14222,10 +14550,207 @@ function quizStatsFrom(v) {
 function quizCount(subject, what, now = new Date()) {
   quizStats[subject][what]++;
   const day = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const mon = quizWeekOf(now);
+  if (!quizStats.week || quizStats.week.from !== mon) quizStats.week = { ...quizBlank().week, from: mon };
+  quizStats.week[subject][what]++;
   if (!quizStats.since) quizStats.since = day;
   quizStats.last = day;
 }
 
+// The Monday of this week (the device's own date), for the counts of this week
+function quizWeekOf(now = new Date()) {
+  const d = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+  return d.toISOString().slice(0, 10);
+}
+// ---- What to teach (0.6.274, SPEC-121, EPIC-14) ----
+// One reusable list of subjects quiz friends ask. A grown-up switches each on or off for each child: in the sign-up step
+// "What would you like to teach?", in the parent portal's Learning part, or here in For grown-ups, Learning (after the
+// grown-up check). A later subject (another language, science) is a new row here plus its questions: no new screens.
+// Kept in the saved game (subj, with the time of the last change) and, for a game connected to a grown-up, in the grown-up's
+// parent_settings.subjects (migration 0061), read with the game's own id and secret; the later change wins. Nothing about the
+// child is asked or kept beyond which subjects are on. French and Speaking practice start off; Speaking practice is only on
+// while French is; at least one subject stays on. The owner offers each subject or not (subj_*_on: French off until the
+// owner turns it on) and sets the default for a new child and the mix (subject_weight_*) in Market prices.
+const SUBJECTS = [
+  { id: 'maths', quiz: 'math', icon: '&#10135;', def: true },
+  { id: 'words_en', quiz: 'words', icon: '&#128292;', def: true },
+  { id: 'fr', quiz: 'fr', icon: '&#128172;', def: false, mic: true, lang: 'fr' },   // French as a second language (SPEC-122)
+];
+const SUBJ_CFG = { on: { maths: 1, words_en: 1, fr: 0 }, def: { maths: 1, words_en: 1, fr: 0 }, weight: { maths: 1, words_en: 1, fr: 1 },
+  fr: { rate: 0.9, tries: 2, below: 0.25, names: 1, kinds: [1, 1, 1, 1, 1, 1, 1] } };
+function setSubjSettings(c) {
+  for (const part of ['on', 'def', 'weight']) for (const s of SUBJECTS) if (Number.isFinite(c[part] && c[part][s.id])) SUBJ_CFG[part][s.id] = c[part][s.id];
+  if (c.fr) Object.assign(SUBJ_CFG.fr, c.fr);
+}
+const subjBlank = () => ({ maths: SUBJ_CFG.def.maths !== 0, words_en: SUBJ_CFG.def.words_en !== 0, fr: SUBJ_CFG.def.fr === 1, speak: false, at: 0 });
+let subjects = subjBlank();
+// The game's language (EPIC-13): a subject in the game's own language is not offered as a second language
+const subjGameLang = () => typeof langLoaded === 'string' ? langLoaded : 'en';
+const subjOffered = id => { const s = SUBJECTS.find(x => x.id === id); return !!s && SUBJ_CFG.on[id] === 1 && !(s.lang && s.lang === subjGameLang()); };
+// The rules every set of switches keeps: Speaking practice only with French on; at least one subject on (Maths if none)
+function subjClean(v, fallback = subjBlank()) {
+  if (!v || typeof v !== 'object') return { ...fallback };
+  const out = {};
+  for (const s of SUBJECTS) out[s.id] = typeof v[s.id] === 'boolean' ? v[s.id] : fallback[s.id];
+  out.speak = typeof v.speak === 'boolean' ? v.speak && out.fr : false;
+  if (!SUBJECTS.some(s => out[s.id])) out.maths = true;
+  out.at = Number.isFinite(v.at) && v.at > 0 ? Math.round(v.at) : 0;
+  return out;
+}
+// A grown-up's change of one switch: '' when done, else the reason it cannot be ('last': the last subject on; 'fr': Speaking
+// practice needs French on). Returns the new set in .next.
+function subjToggle(cur, id, on, now = Date.now()) {
+  const next = { ...cur };
+  if (id === 'speak') { if (on && !next.fr) return { why: 'fr' }; next.speak = !!on; }
+  else {
+    next[id] = !!on;
+    if (!on && !SUBJECTS.some(s => s.id !== id && next[s.id] && subjOffered(s.id))) return { why: 'last' };
+    if (id === 'fr' && !on) next.speak = false;
+  }
+  next.at = now;
+  return { why: '', next };
+}
+// The subjects quiz friends ask now: on for this child and offered; French also needs its lists (loaded when French is on)
+function subjActive(frReady = typeof frLists !== 'undefined' && !!frLists) {
+  const list = SUBJECTS.filter(s => subjects[s.id] && subjOffered(s.id) && (s.id !== 'fr' || frReady)).map(s => s.id);
+  return list.length ? list : ['maths', 'words_en'];   // nothing on and offered (the owner took a subject away): as before
+}
+// Part F: quiz friends take the subjects in turn, weighted by the owner's subject_weight_* (smooth weighted round robin: with
+// equal weights each subject comes once in every round, so a subject just turned on comes within the next few questions)
+const subjCredit = {};
+function subjPick(ids = subjActive()) {
+  const w = ids.map(id => { const x = Number(SUBJ_CFG.weight[id]); return x > 0 ? x : 0; });
+  const ws = w.some(x => x > 0) ? w : w.map(() => 1), total = ws.reduce((a, b) => a + b, 0);
+  for (const k of Object.keys(subjCredit)) if (!ids.includes(k)) delete subjCredit[k];
+  let best = 0;
+  ids.forEach((id, i) => { subjCredit[id] = (subjCredit[id] || 0) + ws[i]; if (subjCredit[id] > subjCredit[ids[best]]) best = i; });
+  subjCredit[ids[best]] -= total;
+  return ids[best];
+}
+// ---- end of what to teach ----
+
+// ---- French with Quiz Friends: the questions (0.6.274, SPEC-122, EPIC-14) ----
+// French level 1 to 100 in five bands named by the Lore Keeper (SUP-015), with the Quebec "Français, langue seconde" programme
+// as a guideline only. Words, sentences and readings come only from the PM's lists in www/quiz/fr/ (no AI), read when French
+// is on (frLists). Seven kinds, all taps: 1 listen, then tap the picture; 2 look, then tap the French word; 3 what does it
+// mean; 4 spell it in French with letter tiles (from 21); 5 finish the sentence (from 41); 6 say it in French (speaking
+// practice, only when a grown-up turned it on and the device recognises French on the device itself); 7 read or listen, then
+// answer (from 81). The French stays French in every game language; its meaning follows the game's language (English, or
+// Spanish from the lists). Each kind can be turned off by the owner (fr_kind_1 to fr_kind_7). One question in four comes from
+// the band below (fr_band_below_share). Nothing about the questions or answers is kept or sent.
+// The words of the questions (a plain table, registered with the other tables at the end of the script, SPEC-117)
+const FR_Q_TEXT = { k1: 'Listen, then tap the picture', k2: 'Tap the French word', k2b: 'How do you say this in French?', k3: 'What does it mean?',
+  k4: 'Spell it in French', k5: 'Finish the sentence', k6: 'Say it in French!', k7: 'Read or listen, then answer', level: 'French level {0}' };
+const FR_KIND_FROM = { 1: 1, 2: 1, 3: 1, 4: 21, 5: 41, 6: 1, 7: 81 };
+let frLists = null;   // { words, sentences, readings, names } once read (frSetLists)
+// A list file: UTF-8, tabs, first line the column names
+function frParseTsv(text) {
+  const lines = String(text || '').normalize('NFC').replace(/\r/g, '').split('\n').filter(l => l.trim());
+  if (!lines.length) return [];
+  const head = lines[0].split('\t').map(h => h.trim());
+  return lines.slice(1).map(l => { const c = l.split('\t'), o = {}; head.forEach((h, i) => { o[h] = (c[i] || '').trim(); }); return o; });
+}
+// Splits a French entry into its article and word: "une pomme" -> ['une', 'pomme'], "l'école" -> ["l'", 'école']
+function frSplit(fr) {
+  const m = /^(de la |de l'|du |des |un |une |le |la |les |l')(.+)$/i.exec(String(fr || ''));
+  return m ? [m[1].trim(), m[2]] : ['', String(fr || '')];
+}
+function frSetLists(files) {
+  const words = frParseTsv(files.words).filter(r => r.french && r.english && r.spanish && /^(1-20|21-40)$/.test(r.band));
+  const sentences = frParseTsv(files.sentences).filter(r => /^(41-60|61-80)$/.test(r.band) && (r.french.match(/\{[^}]+\}/g) || []).length === 1 && r.wrong_1 && r.wrong_2);
+  const readings = frParseTsv(files.readings).filter(r => r.french && r.question && r.right && r.wrong_1 && r.wrong_2);
+  const names = files.names ? frParseTsv(files.names).filter(r => r.french && r.english) : [];
+  frLists = words.length ? { words, sentences, readings, names } : null;
+  return frLists;
+}
+// The meaning in the game's language (English, or Spanish from the list; French players are not offered French)
+const frMean = r => subjGameLang() === 'es' ? r.spanish : r.english;
+const frBandOf = level => Math.max(0, Math.min(4, Math.floor((level - 1) / 20)));   // 0 First Notes ... 4 Songbook
+// The kinds that can be asked at a level, given what the device can do (a French voice; on-device recognition)
+function frKindsAt(level, can = {}) {
+  return [1, 2, 3, 4, 5, 6, 7].filter(k => level >= FR_KIND_FROM[k] && SUBJ_CFG.fr.kinds[k - 1] !== 0
+    && (k !== 1 || can.voice) && (k !== 6 || (can.voice && can.speak)) && (k !== 5 || (frLists && frLists.sentences.length)) && (k !== 7 || (frLists && frLists.readings.length)));
+}
+// The newest kind of a band comes more often, so each band feels like its own step
+const frKindWeight = (k, level) => k === 7 ? 4 : k === 5 ? (level >= 81 ? 2 : 4) : k === 4 ? 2 : 1;
+// The words of the level's band; one time in four (the owner's share) from the band below, when there is one
+function frWordsFor(rnd, level, test = () => true) {
+  const W = frLists.words, own = level <= 20 ? '1-20' : '21-40';
+  const below = level > 20 && rnd() < SUBJ_CFG.fr.below;
+  let pool = W.filter(r => (level > 40 ? true : r.band === (below ? '1-20' : own)) && test(r));
+  if (pool.length < 3) pool = W.filter(test);
+  return pool;
+}
+const frPick = (rnd, list) => list[Math.floor(rnd() * list.length)];
+// Two other entries of the pool that look and mean something different from the right one
+function frOthers(rnd, pool, right, same = r => r.french) {
+  const out = [];
+  for (const r of quizShuffle(rnd, pool.slice())) {
+    if (out.length >= 2) break;
+    if (same(r) === same(right) || r.english === right.english || out.some(o => same(o) === same(r))) continue;
+    out.push(r);
+  }
+  return out;
+}
+// Spelling (kind 4): nouns with a picture whose word is one piece of 3 to 10 letters
+const frSpellable = r => (r.gender === 'm' || r.gender === 'f') && /^[a-zàâçéèêëîïôûùüÿœæ]{3,10}$/i.test(frSplit(r.french)[1]);
+// One French question at the level. `can`: { voice, speak } from the device. Returns null when the lists are not read yet.
+function frQuestion(rnd = Math.random, level = 1, can = {}, kind = 0) {
+  if (!frLists) return null;
+  const kinds = frKindsAt(level, can);
+  if (!kinds.length) return null;
+  if (!kind || !kinds.includes(kind)) {
+    const ws = kinds.map(k => frKindWeight(k, level)), sum = ws.reduce((a, b) => a + b, 0);
+    let x = rnd() * sum; kind = kinds[kinds.length - 1];
+    for (let i = 0; i < kinds.length; i++) { x -= ws[i]; if (x < 0) { kind = kinds[i]; break; } }
+  }
+  const T = FR_Q_TEXT;
+  if (kind === 5) {
+    const own = level <= 60 ? '41-60' : '61-80', list = frLists.sentences.filter(r => r.band === (level > 60 && rnd() < SUBJ_CFG.fr.below ? '41-60' : own));
+    const r = frPick(rnd, list.length ? list : frLists.sentences), word = r.french.match(/\{([^}]+)\}/)[1];
+    const opts = quizShuffle(rnd, [word, r.wrong_1, r.wrong_2]);
+    return { kind: 'fr5', key: 'fr5:' + r.french, text: T.k5, sub: 'fr', show: [{ text: r.french.replace(/\{[^}]+\}/, '____') }], say: r.french.replace(/[{}]/g, ''),
+      answers: opts.map(o => ({ label: o })), right: opts.indexOf(word), hint: { drop: true, mean: frMean(r) }, done: r.french.replace(/[{}]/g, ''), doneMean: frMean(r) };
+  }
+  if (kind === 7) {
+    const r = frPick(rnd, frLists.readings), opts = quizShuffle(rnd, [r.right, r.wrong_1, r.wrong_2]);
+    return { kind: 'fr7', key: 'fr7:' + r.number, text: T.k7, sub: 'fr', show: [{ text: r.french }, { text: r.question }], say: r.french + ' ' + r.question,
+      answers: opts.map(o => ({ label: o })), right: opts.indexOf(r.right), hint: { drop: true, mean: frMean(r) }, done: r.right, doneMean: subjGameLang() === 'es' ? r.spanish : r.question_english };
+  }
+  if (kind === 4) {
+    const pool = frWordsFor(rnd, Math.max(level, 21), r => frSpellable(r) && !!r.picture);
+    if (!pool.length) return frQuestion(rnd, level, can, 2);
+    const r = frPick(rnd, pool), [art, w] = frSplit(r.french), word = w.toLowerCase();
+    let letters = Array.from(word);
+    for (let tries = 0; tries < 50 && letters.join('') === word; tries++) letters = quizShuffle(rnd, Array.from(word));
+    if (letters.join('') === word) letters.push(letters.shift());
+    return { kind: 'fr4', key: 'fr4:' + r.french, text: T.k4, sub: 'fr', word, letters, clue: r.picture, art, say: r.french, mean: frMean(r), hint: { first: Array.from(word)[0] }, done: r.french, doneMean: frMean(r) };
+  }
+  const needPic = kind === 1;
+  const pool = frWordsFor(rnd, level, r => (!needPic || !!r.picture) && (kind !== 6 || (r.gender !== 'adj' && !r.french.includes(','))));
+  const r = frPick(rnd, pool);
+  if (kind === 6) return { kind: 'fr6', key: 'fr6:' + r.french, text: T.k6, sub: 'fr', show: [], clue: r.picture || null, mean: frMean(r), say: r.french, target: r.french,
+    answers: [], right: -1, hint: { drop: true }, done: r.french, doneMean: frMean(r) };
+  const others = frOthers(rnd, pool.filter(x => !needPic || x.picture), r, needPic ? x => x.picture : x => x.french);
+  const opts = quizShuffle(rnd, [r, ...others]);
+  const right = opts.indexOf(r);
+  if (kind === 1) return { kind: 'fr1', key: 'fr1:' + r.french, text: T.k1, sub: 'fr', show: [], say: r.french, listen: true,
+    answers: opts.map(o => ({ pic: o.picture })), right, hint: { drop: true }, done: r.french, doneMean: frMean(r) };
+  if (kind === 3) return { kind: 'fr3', key: 'fr3:' + r.french, text: T.k3, sub: 'fr', show: [{ text: r.french }], say: r.french,
+    answers: opts.map(o => ({ label: frMean(o) })), right, hint: { drop: true }, done: r.french, doneMean: frMean(r) };
+  return { kind: 'fr2', key: 'fr2:' + r.french, text: r.picture ? T.k2 : T.k2b, sub: 'fr', clue: r.picture || null, mean: r.picture ? null : frMean(r), show: [], say: r.french,
+    answers: opts.map(o => ({ label: o.french })), right, hint: { drop: true }, done: r.french, doneMean: frMean(r) };
+}
+// Speaking (kind 6): the words heard match the answer when they hold it, in lower case, with accents and the article optional
+function frNorm(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, "'").replace(/[^a-z' -]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function frHeard(target, heard) {
+  const w = frNorm(frSplit(target)[1]), full = frNorm(target);
+  return (Array.isArray(heard) ? heard : [heard]).some(h => { const x = ' ' + frNorm(h) + ' '; return w.length > 0 && (x.includes(' ' + w + ' ') || x.includes(' ' + full + ' ') || x.includes("'" + w + ' ')); });
+}
+// ---- end of French with Quiz Friends: the questions ----
 // ---- Quiz Friends: the characters (0.6.63, SPEC-003) ----
 // Now and then a friendly character (an owl, a turtle or a small robot, all made here in code) walks up to the child
 // with a "?" over its head and waves. It never opens anything by itself: the child taps it to get one question.
@@ -14543,7 +15068,9 @@ function quizHintHtml(q) {
 }
 // The pictures for word questions are Twemoji files shipped with the game (www/quiz/pics/), never the device's own emoji
 const QUIZ_PIC_BASE = new URL('../quiz/pics/', location.href).href;
-const quizLevelLabel = (sub, n) => (sub === 'words' ? 'Words' : 'Maths') + ' level ' + n;
+const quizLevelLabel = (sub, n) => sub === 'fr' ? FR_Q_TEXT.level.replace('{0}', n) : (sub === 'words' ? 'Words' : 'Maths') + ' level ' + n;
+// Spelling with letter tiles: words (word) and French (fr4, 0.6.274)
+const quizSpells = q => !!q && (q.kind === 'word' || q.kind === 'fr4');
 // The clue above a word: its picture (levels 1 to 50), or its meaning in words (levels 101 to 150, SPEC-126)
 const quizClueHtml = q => q.clue ? `<div class="qclue"><img src="${QUIZ_PIC_BASE}${q.clue}.svg" alt="" draggable="false"></div>`
   : q.mean ? `<div class="qmean">${esc(quizFill(QUIZ_TEEN_TEXT.clue, { c: q.mean }))}</div>` : '';
@@ -14553,26 +15080,28 @@ function openQuiz() {
   if (!friend || friend.mage || quizPanel) return;
   const f = friend;
   tutEvent('quiz');
-  if (!f.q) { f.q = nextQuestion(); f.wrong = 0; f.spell = []; f.fixed = 0; f.help = 0; f.hints = 0; quizCount(quizSubject(f.q.kind), 'opened'); }
+  if (!f.q) { f.q = nextQuestion(Math.random, frCan()); f.wrong = 0; f.spell = []; f.fixed = 0; f.help = 0; f.hints = 0; quizCount(quizSubject(f.q.kind), 'opened'); if (f.q.sub === 'fr') { f.frHello = !f.frSeen; f.frSeen = true; logEvent('french_question', f.q.kind + ' asked'); } }
   if (f.state === 'come') f.state = 'wait';
   paused = true;   // the game stands still while the question is open, so there is no hurry
-  const q = f.q, el = document.createElement('div'), sub = quizSubject(q.kind);
+  const q = f.q, el = document.createElement('div'), sub = quizSubject(q.kind), fr = sub === 'fr';
   el.id = 'quizPanel';
+  if (fr) el.classList.add('fr');
   el.innerHTML = '<div class="qbox">' +
     `<div class="qlvl">${quizLevelLabel(sub, quizLevels[sub].best)}</div>` +
-    `<div class="qtext">${esc(q.text)}</div>` +
-    (q.kind === 'word' ? `${quizClueHtml(q)}${quizSlotsOpen(q)}</div><div class="qmsg"></div><div class="qtiles"></div>` :
+    `<div class="qtext">${esc(q.text)}</div>` + (fr ? frPanelHtml(q, f) : '') +
+    (quizSpells(q) ? `${fr ? '' : quizClueHtml(q)}${quizSlotsOpen(q)}</div><div class="qmsg"></div><div class="qtiles"></div>` :
     (q.show.length ? `<div class="qshow">${quizShowHtml(q)}</div>` : '') +
     `<div class="qhint" style="display:none"></div>` +
     `<div class="qmsg"></div>` +
-    `<div class="qans">${q.answers.map((a, i) => `<button class="qa" data-a="${i}">${a.label ? `<span>${esc(a.label)}</span>` : ''}${a.shape && a.n ? `<span style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center">${Array.from({ length: a.n }, () => quizPic(a.shape, 13)).join('')}</span>` : a.shape ? quizPic(a.shape, 48) : ''}</button>`).join('')}</div>`) +
-    `<div class="qrow">` + (q.say && storyVoice() ? `<button class="qread">&#128264; ` + esc(QUIZ_TEEN_TEXT.read) + `</button>` : '') + `<button class="qhintb">${txt('Hint')}</button><button class="qswap">${txt('Another question')}</button><button class="qnot" style="margin-top:0;min-width:0">${txt('Not now')}</button></div><div class="qstars"></div></div>`;
+    `<div class="qans">${q.answers.map((a, i) => fr ? frAnsHtml(a, i) : `<button class="qa" data-a="${i}">${a.label ? `<span>${esc(a.label)}</span>` : ''}${a.shape && a.n ? `<span style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center">${Array.from({ length: a.n }, () => quizPic(a.shape, 13)).join('')}</span>` : a.shape ? quizPic(a.shape, 48) : ''}</button>`).join('')}</div>`) +
+    `<div class="qrow">` + (fr ? (frVoice() ? `<button class="qread" lang="fr">&#128264; ${esc(FR_LINES.ecoute.fr)}</button>` : '') : q.say && storyVoice() ? `<button class="qread">&#128264; ` + esc(QUIZ_TEEN_TEXT.read) + `</button>` : '') + `<button class="qhintb">${txt('Hint')}</button><button class="qswap">${txt('Another question')}</button><button class="qnot" style="margin-top:0;min-width:0">${txt('Not now')}</button></div><div class="qstars"></div></div>`;
   el.addEventListener('click', e => {
     const b = e.target.closest('.qa'), t = e.target.closest('.qt'), sl = e.target.closest('.qs');
     if (b) answerQuiz(+b.dataset.a);
     else if (t) quizTile(+t.dataset.t);
     else if (sl) quizSlot(+sl.dataset.s);
-    else if (e.target.closest('.qread')) storyRead(q.say);   // levels 101 to 150 (SPEC-126): the question in words, only on a tap
+    else if (e.target.closest('.qread')) { if (fr) frSay(q.say); else storyRead(q.say); }   // French: the French voice (SPEC-122)
+    else if (e.target.closest('.qmicask')) frMicGrownup();   // levels 101 to 150 (SPEC-126): the question in words, only on a tap
     else if (e.target.closest('.qhintb')) quizHint();
     else if (e.target.closest('.qswap')) quizSwap();
     else if (e.target.closest('.qnot')) quizNotNow();
@@ -14581,6 +15110,7 @@ function openQuiz() {
   });
   document.body.appendChild(el);
   quizPanel = el;
+  if (fr) { frMicWire(el); frOpenSay(q, f); frQuiet(el); }
   if (f.wrong >= QUIZ_HINT_AFTER) showQuizHint();
   else quizShowHelp();
   sfx('open');
@@ -14589,8 +15119,8 @@ function openQuiz() {
 // Maths, level of help 1: a picture with dots for the easy questions, or one wrong answer taken away for sums in figures.
 // Level 2 (picture questions only): one wrong answer is taken away as well. A hint never leaves only the right answer.
 // Words: `fixed` letters are put in their places, from the first letter on: at most half of the letters (rounded down), at least one.
-const quizHintMax = q => q.kind === 'word' ? Math.max(1, Math.floor(q.letters.length / 2)) : (q.hint.drop || q.answers.length < 3 ? 1 : QUIZ_MATH_HINTS);
-const quizHelpNow = f => f.q.kind === 'word' ? (f.fixed || 0) : (f.help || 0);
+const quizHintMax = q => quizSpells(q) ? Math.max(1, Math.floor(q.letters.length / 2)) : (q.hint.drop || q.answers.length < 3 ? 1 : QUIZ_MATH_HINTS);
+const quizHelpNow = f => quizSpells(f.q) ? (f.fixed || 0) : (f.help || 0);
 // The letter tiles that stand in the first `fixed` places of the word
 function quizFixedSpell(f) {
   const out = [];
@@ -14601,7 +15131,7 @@ function quizFixedSpell(f) {
 function showQuizHint() {
   if (!quizPanel || !friend || !friend.q) return;
   const f = friend;
-  if (f.q.kind === 'word') { if (!(f.fixed >= 1)) f.fixed = 1; f.spell = quizFixedSpell(f); }
+  if (quizSpells(f.q)) { if (!(f.fixed >= 1)) f.fixed = 1; f.spell = quizFixedSpell(f); }
   else if (!(f.help >= 1)) f.help = 1;
   quizShowHelp();
 }
@@ -14609,7 +15139,10 @@ function showQuizHint() {
 function quizShowHelp() {
   if (!quizPanel || !friend || !friend.q) return;
   const f = friend, q = f.q;
-  if (q.kind === 'word') renderSpell();
+  if (quizSpells(q)) renderSpell();
+  else if (q.kind === 'fr6') {   // speaking: the hint shows the word and says it
+    if ((f.help || 0) >= 1) { const h = quizPanel.querySelector('.qhint'); h.innerHTML = `<b lang="fr">${esc(q.target)}</b>`; h.style.display = 'flex'; }
+  }
   else {
     const help = f.help || 0, wrongOnes = q.answers.map((_, i) => i).filter(i => i !== q.right);
     if (help >= 1 && !q.hint.drop) { const h = quizPanel.querySelector('.qhint'); h.innerHTML = quizHintHtml(q); h.style.display = 'flex'; }
@@ -14624,8 +15157,9 @@ function quizHint() {
   const f = friend;
   if (!quizPanel || !f || !f.q || f.done || quizHelpNow(f) >= quizHintMax(f.q)) return;
   f.hints = (f.hints || 0) + 1;
-  if (f.q.kind === 'word') { f.fixed = (f.fixed || 0) + 1; f.spell = quizFixedSpell(f); }
+  if (quizSpells(f.q)) { f.fixed = (f.fixed || 0) + 1; f.spell = quizFixedSpell(f); }
   else f.help = (f.help || 0) + 1;
+  if (f.q.kind === 'fr6') frSay(f.q.target);
   quizCount(quizSubject(f.q.kind), 'hints');
   sfx('tap');
   quizShowHelp();
@@ -14639,8 +15173,7 @@ function quizSwap() {
   const sub = quizSubject(f.q.kind), old = f.q.key;
   let q = null;
   for (let tries = 0; tries < 300; tries++) {
-    q = sub === 'words' ? makeQuestion('word', Math.random, quizLevels.words.use, quizBand()[0])
-      : makeQuestion(quizPick(Math.random, QUIZ_MATH_ROWS[quizRowOf(quizLevels.math.use)]), Math.random, quizLevels.math.use);
+    q = quizQuestionOf(sub === 'words' ? 'words_en' : sub === 'fr' ? 'fr' : 'maths', Math.random, frCan());   // French stays French (0.6.274)
     if (q.key !== old && !quizRecent.includes(q.key)) break;
   }
   if (q.key === old) return;
@@ -14664,7 +15197,7 @@ function renderSpell() {
 }
 function quizTile(i) {
   const f = friend;
-  if (!quizPanel || !f || !f.q || f.q.kind !== 'word' || f.done) return;
+  if (!quizPanel || !f || !f.q || !quizSpells(f.q) || f.done) return;
   const q = f.q;
   if (!(i >= 0 && i < q.letters.length) || f.spell.includes(i) || f.spell.length >= q.letters.length) return;
   f.spell.push(i);
@@ -14673,16 +15206,16 @@ function quizTile(i) {
   if (f.spell.map(k => q.letters[k]).join('') === q.word) { renderSpell(); quizWin(); return; }
   // Not the word: the letters go back, the places wobble, and nothing is lost
   f.wrong++;
-  if (f.wrong === 1) { quizFirstAnswer('words', false, 'word'); saveGame(); }
+  if (f.wrong === 1) { quizFirstAnswer(quizSubject(q.kind), false, q.kind === 'word' ? 'word' : null); saveGame(); }
   f.spell = quizFixedSpell(f);   // letters that a hint put in place stay there
-  quizPanel.querySelector('.qmsg').textContent = txt('Try again');
+  quizPanel.querySelector('.qmsg').textContent = q.kind === 'fr4' ? frMissLine(false) : txt('Try again');
   if (f.wrong >= QUIZ_HINT_AFTER) showQuizHint(); else renderSpell();
   const slots = quizPanel.querySelector('.qslots');
   slots.classList.remove('wob'); void slots.offsetWidth; slots.classList.add('wob');
 }
 function quizSlot(j) {
   const f = friend;
-  if (!quizPanel || !f || !f.q || f.q.kind !== 'word' || f.done || j < f.fixed || j >= f.spell.length) return;
+  if (!quizPanel || !f || !f.q || !quizSpells(f.q) || f.done || j < f.fixed || j >= f.spell.length) return;
   f.spell.splice(j, 1);
   sfx('tap');
   renderSpell();
@@ -14709,9 +15242,9 @@ function answerQuiz(i) {
   if (!btn) return;
   if (i !== f.q.right) {   // wrong: the button wobbles and nothing is lost
     f.wrong++;
-    if (f.wrong === 1) { quizFirstAnswer('math', false, f.q.kind); saveGame(); }
+    if (f.wrong === 1) { quizFirstAnswer(quizSubject(f.q.kind), false, f.q.sub === 'fr' ? null : f.q.kind); saveGame(); }
     btn.classList.remove('wob'); void btn.offsetWidth; btn.classList.add('wob');
-    msg.textContent = txt('Try again');
+    msg.textContent = f.q.sub === 'fr' ? frMissLine(false) : txt('Try again');
     sfx('tap');
     if (f.wrong >= QUIZ_HINT_AFTER) showQuizHint();
     return;
@@ -14725,9 +15258,10 @@ function quizWin() {
   const gems = f.wrong || f.hints ? QUIZ_GEMS_LATER : QUIZ_GEMS_FIRST;   // 2 gems after a wrong try or a hint, else 5
   f.done = true; f.solved = true;
   // a right first answer moves the level up; after a hint the level stays where it is (a hint is not a wrong answer either)
-  const sub = quizSubject(f.q.kind), up = f.wrong || f.hints ? 0 : quizFirstAnswer(sub, true, f.q.kind);
+  const sub = quizSubject(f.q.kind), up = f.wrong || f.hints ? 0 : quizFirstAnswer(sub, true, sub === 'fr' ? null : f.q.kind);
   quizCount(sub, f.wrong ? 'later' : 'first');
   msg.textContent = txt('Well done! +{0} gems{1}', [gems, up ? txt('. Level up! {0}', [quizLevelLabel(sub, up)]) : '']);
+  if (sub === 'fr') { msg.insertAdjacentHTML('beforebegin', `<div class="qfrwin">${frWinLine(f)}</div>`); logEvent('french_question', f.q.kind + (f.wrong ? ' later' : ' first')); }
   quizPanel.querySelector('.qstars').innerHTML = Array.from({ length: 14 }, (_, k) => {
     const a = k / 14 * Math.PI * 2;
     return `<svg viewBox="0 0 24 24" width="34" height="34" style="--dx:${Math.round(Math.cos(a) * 190)}px;--dy:${Math.round(Math.sin(a) * 150)}px;animation-delay:${(k % 3) * 0.08}s">${QUIZ_ART.star}</svg>`;
@@ -14763,7 +15297,9 @@ function quizPlayAgain() {
 // "Done" (and Esc or Back after a right answer): the panel closes and the friend waves and leaves
 function quizDone() {
   if (!quizPanel || !friend || !friend.done) return;
+  const bye = friend.q && friend.q.sub === 'fr';
   closeQuiz();
+  if (bye) { frSay(FR_LINES.bye.fr); say(FR_LINES.bye.fr + ' ' + FR_LINES.bye.en, 2500); }
   friendLeave();
 }
 // The "Quiz friends" switch in Settings. Off: the friend on screen leaves at once and no new one appears.
@@ -21850,6 +22386,8 @@ if (saved) {
   restoreDrops(saved.drops);
   quizStats = quizStatsFrom(saved.quiz);
   quizLevels = quizLevelsFrom(saved.levels);
+  subjects = subjClean(saved.subj);   // SPEC-121: which subjects quiz friends ask (a saved game from before: the defaults)
+  frLoad();
   if (DRAGON_MODES.includes(saved.dragons)) dragonMode = saved.dragons;   // the parent's Dragons choice (0.6.81)
   setCalm(saved.calm === true);   // the parent's Calm motion choice (0.6.99)
   shareGiven = saved.shared === true;   // the share reward was already given to this game (0.6.88)
@@ -21917,7 +22455,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.273';
+const VERSION = '0.6.274';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22431,6 +22969,13 @@ const MARKET_SETTINGS = [
   // SPEC-027 (migration 0064): Teacher Mirelo's live talks, kept on the server
   ['mirelo_on', 'mirelo', 1, 0, 1], ['mirelo_replies', 'mirelo', 12, 4, 30], ['mirelo_check2', 'mirelo', 1, 0, 1], ['mirelo_price_in', 'mirelo', 0.10, 0, 100, true], ['mirelo_price_out', 'mirelo', 0.50, 0, 500, true],
   ['prod_talk_sparks_500_on', 'products', 0, 0, 1], ['prod_talk_sparks_500_gems', 'products', 0, 0, 100000], ['prod_talk_sparks_500_talks', 'products', 500, 0, 1000],
+  // SPEC-121 and SPEC-122 (EPIC-14): subjects offered (French off until the owner turns it on), a new child's defaults, the mix,
+  // and the French numbers (voice speed, speaking tries, share from the band below, French names in the world, each kind)
+  ['subj_maths_on', 'learning', 1, 0, 1], ['subj_words_en_on', 'learning', 1, 0, 1], ['subj_fr_on', 'learning', 0, 0, 1],
+  ['subj_maths_default', 'learning', 1, 0, 1], ['subj_words_en_default', 'learning', 1, 0, 1], ['subj_fr_default', 'learning', 0, 0, 1],
+  ['subject_weight_maths', 'learning', 1, 0, 10], ['subject_weight_words_en', 'learning', 1, 0, 10], ['subject_weight_fr', 'learning', 1, 0, 10],
+  ['fr_voice_rate', 'learning', 0.9, 0.5, 1.5, true], ['fr_speak_tries', 'learning', 2, 1, 5], ['fr_band_below_share', 'learning', 0.25, 0, 1, true], ['fr_world_names', 'learning', 1, 0, 1],
+  ['fr_kind_1', 'learning', 1, 0, 1], ['fr_kind_2', 'learning', 1, 0, 1], ['fr_kind_3', 'learning', 1, 0, 1], ['fr_kind_4', 'learning', 1, 0, 1], ['fr_kind_5', 'learning', 1, 0, 1], ['fr_kind_6', 'learning', 1, 0, 1], ['fr_kind_7', 'learning', 1, 0, 1],
 ];
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
@@ -22504,6 +23049,10 @@ function applyMarket(v) {
   setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
+  setSubjSettings({ on: { maths: v.subj_maths_on, words_en: v.subj_words_en_on, fr: v.subj_fr_on }, def: { maths: v.subj_maths_default, words_en: v.subj_words_en_default, fr: v.subj_fr_default },   // SPEC-121
+    weight: { maths: v.subject_weight_maths, words_en: v.subject_weight_words_en, fr: v.subject_weight_fr },
+    fr: { rate: v.fr_voice_rate, tries: v.fr_speak_tries, below: v.fr_band_below_share, names: v.fr_world_names, kinds: [v.fr_kind_1, v.fr_kind_2, v.fr_kind_3, v.fr_kind_4, v.fr_kind_5, v.fr_kind_6, v.fr_kind_7] } });
+  if (typeof frLoad === 'function') frLoad();   // French just offered: read the lists
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -23231,6 +23780,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     '<div id="dunCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '</div>' +
     '<div data-pscr="learning" style="display:none">' +
+    '<div id="subjCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +   // SPEC-121
     '<div id="learnLevel" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="quizReport" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="teachCtl" style="margin:0;text-align:left"></div>' +
@@ -23381,7 +23931,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
     limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderDunCtl(); },
-    learning: () => { renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
+    learning: () => { renderSubj(''); subjSync(true); renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     membership: () => { renderMember(''); renderSupport(''); },   // SPEC-127
     account: () => { renderMemberLink(); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
   };
@@ -23896,13 +24446,47 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     renderHeroCtl();
   });
 
+  // ---- What to teach in For grown-ups (0.6.274, SPEC-121) ----
+  // One switch per subject for this child (this saved game), and Speaking practice under French. Turning Speaking practice on
+  // here asks this device for the microphone (Android asks once). A game connected to a grown-up also keeps them in the
+  // grown-up's account (subjects_put), so the portal shows the same.
+  const SUBJ_NAMES = () => ({ maths: txtG('Maths'), words_en: txtG('English words'), fr: txtG('French'), speak: txtG('Speaking practice') });
+  function renderSubj(why) {
+    const el = document.getElementById('subjCtl'); if (!el) return;
+    const N = SUBJ_NAMES(), sw = (id, on, dis, note) => `<div style="display:flex;align-items:center;gap:8px;margin:5px 0${id === 'speak' ? ';padding-left:22px' : ''}"><span style="flex:1;font-size:14px${dis ? ';opacity:.5' : ''}">${esc(N[id])}${note ? `<br><span style="font-size:12px;opacity:.8">${esc(note)}</span>` : ''}</span>` +
+      ['on', 'off'].map(m => { const c = (m === 'on') === !!on; return `<button data-subj="${id}:${m}" aria-pressed="${c}"${dis ? ' disabled' : ''} style="${learnBtn}padding:8px 14px;background:${c ? '#3b6fd8' : 'transparent'};font-weight:${c ? 700 : 400}${dis ? ';opacity:.45' : ''}">${c ? '&#10003; ' : ''}${m === 'on' ? 'On' : 'Off'}</button>`; }).join('') + '</div>';
+    const frShown = SUBJ_CFG.on.fr === 1, frSame = frShown && subjGameLang() === 'fr';
+    el.innerHTML = `<div style="font-size:15px;font-weight:700;margin-bottom:4px">${esc(txtG('What quiz friends teach'))}</div>` +
+      `<div style="font-size:12px;opacity:.75;margin-bottom:6px">${esc(txtG('Choose the subjects for this child. At least one stays on.'))}</div>` +
+      sw('maths', subjects.maths && subjOffered('maths'), !subjOffered('maths')) + sw('words_en', subjects.words_en && subjOffered('words_en'), !subjOffered('words_en')) +
+      (frShown ? sw('fr', subjects.fr && !frSame, frSame, frSame ? txtG('Already in French in this game') : '') +
+        sw('speak', subjects.speak && subjects.fr, !subjects.fr || frSame, txtG('The microphone listens only while your child holds the button. Nothing is kept or sent.')) : '') +
+      (why ? `<div id="subjWhy" style="font-size:13px;font-weight:700;margin-top:6px">${esc(why === 'last' ? txtG('At least one subject stays on.') : why === 'fr' ? txtG('Speaking practice needs French on.') : why)}</div>` : '') +
+      `<div style="font-size:12px;opacity:.75;margin-top:6px">${esc(txtG('Kept in this saved game, and in your account when this game is connected to it.'))}</div>`;
+  }
+  document.getElementById('subjCtl').addEventListener('click', async e => {
+    const b = e.target.closest('[data-subj]');
+    if (!b || b.disabled) return;
+    const [id, m] = b.dataset.subj.split(':'), r = subjToggle(subjects, id, m === 'on');
+    if (r.why) { renderSubj(r.why); return; }
+    subjects = r.next;
+    sfx('tap'); saveGame(); subjChanged(id, m === 'on');
+    renderSubj(''); renderLearn(false);
+    if (id === 'speak' && m === 'on') {   // the microphone is asked here, by the grown-up, on this device
+      const ok = await frRecCheck();
+      if (!ok) renderSubj(txtG('This device cannot recognise French on the device itself, so speaking questions will not be asked here.'));
+      else if ((await frMicPerm()) !== 'granted') await frMicAsk();
+    }
+  });
+  subjHooks.render = () => renderSubj('');
+
   // ---- Learning level (0.6.72, SPEC-004): the parent chooses Auto or a band, sets a level, or starts the levels again ----
   // Plus and minus buttons and a slider only: nothing is typed. The ages are a rough guide for the parent; the game never asks one.
   const LEARN_BANDS = ['Auto', txt('Levels 1 to 20 (about ages 6 to 7)'), txt('Levels 21 to 40 (about ages 7 to 8)'), txt('Levels 41 to 60 (about ages 9 to 10)'), txt('Levels 61 to 80 (about ages 10 to 11)'), txt('Levels 81 to 100 (about ages 11 to 12)'), ...Object.values(LEARN_BANDS_TEEN)];   // the last two: SPEC-126
   const learnBtn = 'border:1px solid #556;border-radius:10px;color:#fff;cursor:pointer;font-family:inherit;';
   function renderLearn(asking) {
     const L = quizLevels, [lo, hi] = QUIZ_BANDS[L.band];
-    const setter = (sub, name) => { const v = L[sub];
+    const setter = (sub, name) => { const v = L[sub], [lo, hi] = quizRange(sub);
       return txtG('<div style="margin-top:10px"><div id="learnNow-{0}" style="font-size:13px"><b>{1}</b>: level in use <b>{2}</b>. Your child sees level <b>{3}</b>.</div>', [sub, name, v.use, v.best]) +
         `<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><button data-step="-1" data-sub="${sub}" aria-label="${name} level down" style="${learnBtn}background:#2a3050;width:44px;height:44px;font-size:22px;flex:none">&minus;</button>` +
         `<input type="range" data-sub="${sub}" min="${lo}" max="${hi}" step="1" value="${v.use}" aria-label="${name} level" style="flex:1;min-width:0;height:44px">` +
@@ -23911,6 +24495,10 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       `<div style="font-size:12px;opacity:.75;margin-bottom:8px">${txtG('Quiz friends ask harder maths and longer words as the level rises, from 1 to 150. On Auto the levels follow how your child answers. The quiz never asks an age: the ages are a rough guide.')}</div>` +
       LEARN_BANDS.map((name, i) => `<button data-band="${i}" aria-pressed="${i === L.band}" style="${learnBtn}display:block;width:100%;text-align:left;padding:9px 10px;margin-bottom:5px;font-size:13px;background:${i === L.band ? '#3b6fd8' : 'transparent'};font-weight:${i === L.band ? 700 : 400}">${i === L.band ? '&#10003; ' : ''}${name}</button>`).join('') +
       setter('math', 'Maths') + setter('words', 'Words') +
+      (subjects.fr && subjOffered('fr') ? '<div style="font-size:15px;font-weight:700;margin:14px 0 4px">' + esc(txtG('French level')) + '</div>' +   // SPEC-122: French has its own band
+        FR_BANDS.map((r, i) => { const on = i === (L.frBand || 0), B = FR_BANDS_SHOWN[i - 1]; return `<button data-frband="${i}" aria-pressed="${on}" style="${learnBtn}display:block;width:100%;text-align:left;padding:9px 10px;margin-bottom:5px;font-size:13px;background:${on ? '#3b6fd8' : 'transparent'};font-weight:${on ? 700 : 400}">${on ? '&#10003; ' : ''}${i ? esc(txtG('Levels {0} to {1}: {2}', [r[0], r[1], B.name])) + ` <span lang="fr" style="opacity:.75">(${esc(B.fr)})</span>` : 'Auto'}</button>`; }).join('') +
+        setter('fr', esc(txtG('French'))) + `<button id="learnFrRestart" style="${learnBtn}width:100%;background:transparent;padding:10px;margin-top:8px;font-weight:600">${esc(txtG('Start French again'))}</button>` +
+        (frVoice() ? '' : `<div style="font-size:12px;margin-top:6px">${esc(FRQ_TEXT.noVoice)}</div>`) : '') +
       (asking ? txtG('<div style="margin-top:12px;font-size:14px;font-weight:700">Are you sure? Both levels start again at level {0}.</div>', [L.band ? lo : 1]) +
         `<div style="display:flex;gap:8px;margin-top:6px"><button id="learnYes" style="${learnBtn}flex:1;background:#b3402e;padding:10px;font-weight:600">${txtG('Yes, start again')}</button><button id="learnNo" style="${learnBtn}flex:1;background:transparent;padding:10px">${txtG('No')}</button></div>`
         : `<button id="learnRestart" style="${learnBtn}width:100%;background:transparent;padding:10px;margin-top:12px;font-weight:600">${txtG('Start levels again')}</button>`) +
@@ -24140,7 +24728,10 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   const learnEl = document.getElementById('learnLevel');
   learnEl.addEventListener('click', e => {
     const band = e.target.closest('[data-band]'), step = e.target.closest('[data-step]');
+    const frb = e.target.closest('[data-frband]');
     if (band) quizSetBand(+band.dataset.band);
+    else if (frb) quizSetFrBand(+frb.dataset.frband);
+    else if (e.target.closest('#learnFrRestart')) quizFrRestart();
     else if (step) quizSetLevel(step.dataset.sub, quizLevels[step.dataset.sub].use + +step.dataset.step);
     else if (e.target.closest('#learnRestart')) { renderLearn(true); return; }
     else if (e.target.closest('#learnYes')) quizLevelsRestart();
@@ -24149,7 +24740,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     renderLearn(false);
   });
   // The slider: the numbers follow while it is dragged, and the level is set when it is let go
-  learnEl.addEventListener('input', e => { const sub = e.target.dataset && e.target.dataset.sub; if (sub) { quizSetLevel(sub, +e.target.value); saveGame(); const v = quizLevels[sub]; document.getElementById('learnNow-' + sub).innerHTML = `<b>${sub === 'words' ? 'Words' : 'Maths'}</b>: level in use <b>${v.use}</b>. Your child sees level <b>${v.best}</b>.`; } });
+  learnEl.addEventListener('input', e => { const sub = e.target.dataset && e.target.dataset.sub; if (sub) { quizSetLevel(sub, +e.target.value); saveGame(); const v = quizLevels[sub]; document.getElementById('learnNow-' + sub).innerHTML = `<b>${sub === 'words' ? 'Words' : sub === 'fr' ? esc(txtG('French')) : 'Maths'}</b>: level in use <b>${v.use}</b>. Your child sees level <b>${v.best}</b>.`; } });
   learnEl.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.sub) renderLearn(false); });
   panel.addEventListener('click', e => { if (e.target === panel) { panel.style.display = 'none'; panel.style.zIndex = '40'; } });   // a tap on the dark area around the box closes it too (0.6.71)
 
@@ -25232,6 +25823,7 @@ function updatePosts(dt) {
   if (postT > 0) return;
   postT = 1;
   if (Date.now() - tradeHelloAt > 120e3 && sb && profile) { tradeHelloAt = Date.now(); tradeHello(); }
+  if (sb && profile && Date.now() - subjSyncAt > 300e3) subjSync();   // SPEC-121: a grown-up's change in the portal (every 5 minutes)
   const keep = new Set();
   if (postGoal && postGoal.w !== undefined && postGoal.w !== worldN) postGoal = null;   // 0.6.242: a post of another world
   for (const p of postsNear()) {
@@ -32109,6 +32701,10 @@ window.gameTest = {
   get tipOpen() { return !!tipPanel; }, get tipText() { return tipPanel && tipPanel.querySelector('.ttext') ? tipPanel.querySelector('.ttext').textContent : null; },
   // Learning level (0.6.72)
   get quizLevels() { return JSON.parse(JSON.stringify(quizLevels)); }, setQuizLevels: v => { quizLevels = quizLevelsFrom(v); }, quizFirstAnswer, quizSetBand, quizSetLevel, quizLevelsRestart, QUIZ_BANDS, QUIZ_MATH_ROWS, QUIZ_WORD_ROWS,
+  // EPIC-14 (0.6.274): French questions for tests: the lists (the files' text), a question of a kind at a level, the subjects,
+  // the speech seams (frRecHooks) and what the friend heard
+  french: { lists: files => !!frSetLists(files), ask: (kind, level, can = { voice: true, speak: true }) => { if (!friend) return null; friend.q = frQuestion(Math.random, level, can, kind); friend.wrong = 0; friend.spell = []; friend.fixed = 0; friend.help = 0; friend.hints = 0; return friend.q ? { ...friend.q } : null; },
+    subjects: v => { if (v) subjects = subjClean(v); return { ...subjects }; }, offer: on => setSubjSettings({ on: { fr: on ? 1 : 0 } }), rec: frRecHooks, recState: frRec, heard: frSpoke, active: () => subjActive() },
   askQuiz: (kind, level) => { if (!friend) return null; friend.q = makeQuestion(kind, Math.random, level, 1); friend.wrong = 0; friend.spell = []; friend.fixed = 0; friend.help = 0; friend.hints = 0; return { ...friend.q }; },
   quizTile, quizSlot, QUIZ_WORDS, QUIZ_MATH_KINDS, get quizStats() { return JSON.parse(JSON.stringify(quizStats)); }, quizReportHtml, saveGame,
   get quizSpell() { return friend && friend.q && friend.q.kind === 'word' ? { letters: friend.spell.map(i => friend.q.letters[i]).join(''), picked: friend.spell.slice(), fixed: friend.fixed, wrong: friend.wrong } : null; },
@@ -32223,6 +32819,10 @@ langTable('lang', LANG_TEXT);
 langTable('music', MUSIC_TEXT);
 langTable('pet', PET_TEXT);
 langTable('quizTeen', QUIZ_TEEN_TEXT);
+langTable('frQ', FR_Q_TEXT);   // 0.6.274 (SPEC-122): French question titles
+langTable('frLine', FR_LINES, ['en']);   // the French stays French; its meaning is a line
+langTable('frText', FRQ_TEXT);
+langTable('frBand', FR_BANDS_SHOWN, ['name']);
 langTable('learnTeen', LEARN_BANDS_TEEN);
 langTable('raft', RAFT_TEXT);
 langTable('sky', SKY_TEXT);

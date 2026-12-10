@@ -82,7 +82,7 @@ test('in Chrome: step 5 lists the requests and answers a wrong name; step 6 save
     let p = await openPortal(browser, { width: 412, signedIn: true, data });
     await p.waitForFunction(() => /calm-river-1234/.test((document.getElementById('kidList') || {}).textContent || ''));
     const s5 = await p.evaluate(() => ({ bar: document.getElementById('funnelBar').textContent, list: document.getElementById('kidList').textContent, cancel: !!document.querySelector('[data-kid="cancel:3"]'), sw: document.documentElement.scrollWidth }));
-    assert.match(s5.bar, /Step 2 of 4: Connect your children/);
+    assert.match(s5.bar, /Step 2 of 5: Connect your children/);
     assert.match(s5.list, /Waiting for your Yes on that device/); assert.ok(s5.cancel); assert.ok(s5.sw <= 412);
     await p.fill('#kidTag', 'nobody-here-0000'); await p.click('[data-kid="ask"]');
     await p.waitForFunction(() => /couldn't find that name/.test(document.getElementById('kidMsg').textContent));
@@ -91,7 +91,7 @@ test('in Chrome: step 5 lists the requests and answers a wrong name; step 6 save
     p = await openPortal(browser, { width: 412, signedIn: true, data });
     await p.waitForSelector('input[name="fDay"]');
     const s6 = await p.evaluate(() => ({ bar: document.getElementById('funnelBar').textContent, picked: document.querySelector('input[name="fDay"]:checked').value, text: document.getElementById('funnelBody').textContent }));
-    assert.match(s6.bar, /Step 3 of 4: Your child's spending/); assert.equal(s6.picked, '250');
+    assert.match(s6.bar, /Step 3 of 5: Your child's spending/); assert.equal(s6.picked, '250');
     assert.match(s6.text, /calm-river-1234: you can set this once it is connected/);
   } finally { await browser.close(); }
 });

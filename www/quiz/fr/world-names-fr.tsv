@@ -1,0 +1,172 @@
+band	theme	french	gender	english	spanish	picture
+world	items	de la terre	f	Dirt	tierra	
+world	items	de la pierre	f	Stone	piedra	1faa8
+world	items	de la pierre de château	f	Castle Stone	piedra de castillo	1f3f0
+world	items	des pavés	m	Cobblestone	adoquines	
+world	items	de la pierre sombre	f	Dark Stone	piedra oscura	
+world	items	de la pierre pâle	f	Pale Stone	piedra pálida	
+world	items	du grès	m	Sandstone	arenisca	
+world	items	de la pierre de lave	f	Lava Stone	piedra de lava	1f30b
+world	items	de la terre tassée	f	Packed Earth	tierra apisonada	
+world	items	une tuile	f	Roof Tile	teja	
+world	items	une tuile bleue	f	Blue Roof Tile	teja azul	
+world	items	un toit d'ardoise	m	Slate Roof	techo de pizarra	
+world	items	un plancher de bois	m	Wood Floor	piso de madera	
+world	items	une fenêtre	f	Window	ventana	1fa9f
+world	items	des barreaux de fer	m	Iron Bars	barrotes de hierro	
+world	items	du fer du ciel	m	Sky Iron	hierro del cielo	
+world	items	un billet pour le ciel	m	Sky ticket	boleto al cielo	1f3ab
+world	items	une gemme	f	Gem	gema	1f48e
+world	items	un cristal lumineux	m	Glowing Crystal	cristal brillante	1f52e
+world	items	une boule de feu	f	Fireball	bola de fuego	1f525
+world	items	une boisson lumineuse	f	Glow Drink	bebida brillante	1f9ea
+world	items	des baies du printemps	f	Spring Berries	bayas de primavera	1fad0
+world	items	un parapluie	m	Umbrella	paraguas	2602
+world	items	un charme d'os	m	Bone Charm	amuleto de hueso	
+world	items	une creuse-vite	f	Quick Dig	excava-rápido	26cf
+world	items	des pieds légers	m	Quick Feet	pies ligeros	1f45f
+world	items	un tissu de capuche	m	Hood Cloth	tela de capucha	
+world	items	une peau de bête	f	Beast Hide	piel de bestia	
+world	items	une peau de brute	f	Brute Hide	piel de bruto	
+world	items	une dent de brute	f	Brute Tooth	diente de bruto	1f9b7
+world	items	une oreille de gobelin	f	Goblin Ear	oreja de duende	
+world	items	une peau de gobelin	f	Goblin Skin	piel de duende	
+world	items	une corne de diablotin	f	Imp Horn	cuerno de diablillo	
+world	items	une queue de diablotin	f	Imp Tail	cola de diablillo	
+world	items	une corne de diablotin à lance	f	Spear Imp Horn	cuerno de diablillo de lanza	
+world	items	un manche de lance	m	Spear Shaft	asta de lanza	
+world	items	un piquant	m	Spike Quill	púa	1f994
+world	creatures	un gobelin	m	Goblin	un duende	
+world	creatures	un diablotin	m	Imp	un diablillo	
+world	creatures	une brute	f	Brute	un bruto	
+world	creatures	un diablotin à lance	m	Spear Imp	un diablillo de lanza	
+world	creatures	un gobelin à capuche	m	Hood Goblin	un duende encapuchado	
+world	creatures	une fausse note	f	Wrong note	una nota falsa	
+world	creatures	un cliqueteur	m	Rattler	una matraca	
+world	creatures	une bête à piquants	f	Spike Beast	una bestia de púas	
+world	birds	un oiseau chanteur	m	songbird	un pájaro cantor	1f426
+world	birds	un perroquet	m	parrot	un loro	1f99c
+world	birds	un hibou	m	owl	un búho	1f989
+world	birds	un canard	m	duck	un pato	1f986
+world	birds	un pingouin	m	penguin	un pingüino	1f427
+world	birds	une mouette	f	gull	una gaviota	
+world	birds	une oie	f	goose	un ganso	1fabf
+world	birds	un faucon	m	hawk	un halcón	
+world	trees	un mélèze de l'Ouest	m	western larch	un alerce occidental	
+world	trees	un douglas	m	Douglas-fir	un abeto de Douglas	
+world	trees	un thuya géant	m	western redcedar	un cedro rojo occidental	
+world	trees	une épinette de Sitka	f	Sitka spruce	una pícea de Sitka	
+world	trees	une pruche de l'Ouest	f	western hemlock	un tsuga occidental	
+world	trees	un pin argenté	m	western white pine	un pino blanco occidental	
+world	trees	un chêne de Shumard	m	Shumard oak	un roble de Shumard	
+world	trees	un sapin gracieux	m	amabilis fir	un abeto amabilis	
+world	trees	une épinette d'Engelmann	f	Engelmann spruce	una pícea de Engelmann	
+world	trees	un tilleul d'Amérique	m	basswood	un tilo americano	
+world	trees	un peuplier de l'Ouest	m	black cottonwood	un álamo negro	
+world	trees	un pin ponderosa	m	ponderosa pine	un pino ponderosa	
+world	trees	un érable argenté	m	silver maple	un arce plateado	
+world	trees	un érable à sucre	m	sugar maple	un arce azucarero	1f341
+world	trees	un platane occidental	m	sycamore	un sicómoro	
+world	trees	un tulipier	m	tulip-tree	un tulipero	
+world	trees	un orme d'Amérique	m	white elm	un olmo americano	
+world	trees	un chêne blanc	m	white oak	un roble blanco	
+world	trees	un érable à grandes feuilles	m	bigleaf maple	un arce de hoja grande	
+world	trees	une épinette noire	f	black spruce	una pícea negra	
+world	trees	un noyer noir	m	black walnut	un nogal negro	
+world	trees	un peuplier deltoïde	m	eastern cottonwood	un álamo de Virginia	
+world	trees	une pruche du Canada	f	eastern hemlock	un tsuga del Canadá	
+world	trees	un pin blanc	m	eastern white pine	un pino blanco	
+world	trees	un févier épineux	m	honey-locust	una acacia de tres espinas	
+world	trees	un pin tordu	m	lodgepole pine	un pino contorta	
+world	trees	un sapin subalpin	m	subalpine fir	un abeto subalpino	
+world	trees	un frêne blanc	m	white ash	un fresno blanco	
+world	trees	un hêtre à grandes feuilles	m	American beech	un haya americana	
+world	trees	un chicot févier	m	Kentucky coffeetree	un árbol del café de Kentucky	
+world	trees	un sapin baumier	m	balsam fir	un abeto balsámico	1f384
+world	trees	un peuplier baumier	m	balsam poplar	un álamo balsámico	
+world	trees	un noyer cendré	m	butternut	un nogal ceniciento	
+world	trees	un magnolia acuminé	m	cucumber-tree	una magnolia acuminada	
+world	trees	un aulne rouge	m	red alder	un aliso rojo	
+world	trees	un érable rouge	m	red maple	un arce rojo	
+world	trees	un chêne rouge	m	red oak	un roble rojo	
+world	trees	un pin rouge	m	red pine	un pino rojo	
+world	trees	un orme liège	m	rock elm	un olmo de roca	
+world	trees	un caryer ovale	m	shagbark hickory	un nogal americano	
+world	trees	un mélèze laricin	m	tamarack	un alerce americano	
+world	trees	un peuplier faux-tremble	m	trembling aspen	un álamo temblón	
+world	trees	un bouleau à papier	m	white birch	un abedul blanco	
+world	trees	une épinette blanche	f	white spruce	una pícea blanca	
+world	trees	un bouleau jaune	m	yellow birch	un abedul amarillo	
+world	trees	un cyprès jaune	m	yellow-cedar	un ciprés amarillo	
+world	trees	un cerisier tardif	m	black cherry	un cerezo negro	
+world	trees	un frêne de l'Oregon	m	Oregon ash	un fresno de Oregón	
+world	trees	un chêne de Garry	m	Garry oak	un roble de Garry	
+world	trees	un érable négondo	m	Manitoba maple	un arce negundo	
+world	trees	un arbousier d'Amérique	m	arbutus	un madroño	
+world	trees	un frêne noir	m	black ash	un fresno negro	
+world	trees	un nyssa sylvestre	m	black-gum	un tupelo negro	
+world	trees	un pin gris	m	jack pine	un pino de Banks	
+world	trees	un chêne des marais	m	pin oak	un roble de los pantanos	
+world	trees	un pin rigide	m	pitch pine	un pino resinoso	
+world	trees	un mûrier rouge	m	red mulberry	una morera roja	
+world	trees	un sassafras officinal	m	sassafras	un sasafrás	
+world	trees	un if de l'Ouest	m	western yew	un tejo occidental	
+world	trees	un pin à écorce blanche	m	whitebark pine	un pino de corteza blanca	
+world	trees	un cornouiller du Pacifique	m	western flowering dogwood	un cornejo del Pacífico	
+world	trees	un marronnier glabre	m	Ohio buckeye	un castaño de Ohio	
+world	trees	un aulne de Sitka	m	Sitka alder	un aliso de Sitka	
+world	trees	un chêne à gros fruits	m	bur oak	un roble de fruto grande	
+world	trees	un thuya occidental	m	eastern white-cedar	un cedro blanco	
+world	trees	un micocoulier occidental	m	hackberry	un almez americano	
+world	trees	un sorbier plaisant	m	showy mountain-ash	un serbal vistoso	
+world	trees	un saule noir	m	black willow	un sauce negro	
+world	trees	un amélanchier arborescent	m	downy serviceberry	un guillomo	
+world	trees	un bouleau gris	m	grey birch	un abedul gris	
+world	trees	un ostryer de Virginie	m	ironwood	un carpe lúpulo americano	
+world	trees	un cerisier de Pennsylvanie	m	pin cherry	un cerezo silvestre	
+world	trees	un mélèze subalpin	m	subalpine larch	un alerce subalpino	
+world	trees	une aubépine noire	f	black hawthorn	un espino negro	
+world	trees	un châtaignier d'Amérique	m	American chestnut	un castaño americano	1f330
+world	trees	un genévrier des Rocheuses	m	Rocky Mountain juniper	un enebro de las Rocosas	
+world	trees	un cornouiller à feuilles alternes	m	alternate-leaf dogwood	un cornejo de hojas alternas	
+world	trees	un sureau bleu	m	blue-berry elder	un saúco azul	
+world	trees	un céphalanthe occidental	m	button-bush	un cefalanto	
+world	trees	un cornouiller fleuri	m	eastern flowering dogwood	un cornejo florido	
+world	trees	un genévrier de Virginie	m	eastern redcedar	un enebro de Virginia	
+world	trees	un asiminier trilobé	m	pawpaw	una asimina	
+world	trees	un érable de Pennsylvanie	m	striped maple	un arce rayado	
+world	trees	une viorne flexible	f	sweet viburnum	un viburno dulce	
+world	trees	un érable circiné	m	vine maple	un arce enredadera	
+world	trees	un prunier d'Amérique	m	American plum	un ciruelo americano	
+world	trees	un cerisier de Virginie	m	choke cherry	un cerezo de Virginia	
+world	trees	un pommier odorant	m	wild crab apple	un manzano silvestre	1f34f
+world	trees	un saule de Bebb	m	Bebb willow	un sauce de Bebb	
+world	trees	un charme de Caroline	m	blue-beech	un carpe americano	
+world	trees	un gainier rouge	m	redbud	un ciclamor americano	
+world	trees	un aulne rugueux	m	speckled alder	un aliso moteado	
+world	trees	un hamamélis de Virginie	m	witch-hazel	un hamamelis	
+world	trees	un fusain pourpre	m	burning-bush euonymus	un bonetero púrpura	
+world	trees	un nerprun cascara	m	cascara buckthorn	una cáscara sagrada	
+world	trees	un saule discolore	m	pussy willow	un sauce gatito	
+world	trees	un sumac vinaigrier	m	staghorn sumac	un zumaque	
+world	trees	un érable à épis	m	mountain maple	un arce de montaña	
+world	trees	un amélanchier à feuilles d'aulne	m	Saskatoon	un amelanquier	
+world	trees	un if du Canada	m	Canada yew	un tejo del Canadá	
+world	bushes	un noisetier à long bec	m	beaked hazel	un avellano picudo	
+world	bushes	un cornouiller stolonifère	m	red-osier dogwood	un cornejo rojo	
+world	bushes	un framboisier sauvage	m	wild red raspberry	un frambueso silvestre	
+world	bushes	un rosier aciculaire	m	prickly wild rose	un rosal silvestre	1f339
+world	bushes	un thé du Labrador	m	Labrador tea	un té de Labrador	
+world	bushes	un bleuet fausse-myrtille	m	velvetleaf blueberry	un arándano de hoja aterciopelada	1fad0
+world	bushes	un chèvrefeuille involucré	m	bracted honeysuckle	una madreselva	
+world	bushes	une symphorine de l'Ouest	f	western snowberry	una baya de nieve	
+world	bushes	une viorne comestible	f	lowbush cranberry	un arándano rojo bajo	
+world	bushes	un chalef argenté	m	wolf-willow	un árbol de plata	
+world	bushes	une shépherdie du Canada	f	Canada buffaloberry	una baya de búfalo	
+world	bushes	une potentille frutescente	f	shrubby cinquefoil	un cincoenrama arbustivo	
+world	bushes	un bouleau nain	m	swamp birch	un abedul enano	
+world	bushes	un groseillier sauvage	m	wild gooseberry	un grosellero silvestre	
+world	bushes	un genévrier commun	m	common juniper	un enebro común	
+world	bushes	une viorne trilobée	f	highbush cranberry	un viburno trilobado	
+world	bushes	un raisin d'ours	m	bearberry	una gayuba	
+world	bushes	un bleuet à feuilles étroites	m	lowbush blueberry	un arándano bajo	1fad0

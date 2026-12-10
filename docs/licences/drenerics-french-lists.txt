@@ -1,0 +1,5 @@
+French lists www/quiz/fr/words-fr.tsv, world-names-fr.tsv, sentences-fr.tsv and readings-fr.tsv
+Written for Adventurers of Drenerics by its product manager (Claude, for Nicola), 10 Dec 2026, for SPEC-122 part E and SPEC-123.
+Our own words and sentences, written with the Quebec "Francais, langue seconde" programme as a guideline only; not copied from any course, word list or dictionary. Item, creature, title and badge names follow the Lore Keeper's SUP-014. Tree and bush names give the usual Canadian French common name of each species.
+Owned by the game's owner; no outside licence applies.
+Pictures named in the "picture" column are Twemoji 17.0.3 files in www/quiz/pics/ (CC BY 4.0, credited as before; see docs/ASSETS.md and twemoji-LICENSE-GRAPHICS.txt).

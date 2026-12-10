@@ -149,7 +149,10 @@ test('rewards are fixed: 5 gems for a right first answer, 2 after a wrong try, a
 
 test('no question or answer is stored, logged or sent; the device keeps only the on/off switch and the counts of the quiz report', () => {
   // the one fetch is the file of words for levels 101 to 150 in the game's language (SPEC-126): it asks for a file, sends nothing
-  const all = (questionCode + friendCode).replace("fetch('../quiz/words-teen-' + lang + '.tsv')", '');
+  // SPEC-122 (0.6.274): French records hold the question kind and a game word only (fr2 asked, fr2 first), never the question
+  const frRecs = (questionCode + friendCode).match(/logEvent\('french_question'[^;]*;/g) || [];
+  assert.deepEqual(frRecs, ["logEvent('french_question', f.q.kind + ' asked');", "logEvent('french_question', f.q.kind + (f.wrong ? ' later' : ' first'));"]);
+  const all = (questionCode + friendCode).replace("fetch('../quiz/words-teen-' + lang + '.tsv')", '').replace(/logEvent\('french_question'[^;]*;/g, '');
   assert.ok(questionCode.includes("fetch('../quiz/words-teen-' + lang + '.tsv')"));
   for (const word of ['logEvent', 'debugLog', 'logError', 'fetch(', 'XMLHttpRequest', 'sendBeacon', 'sb.', 'channel', 'shareBlock', 'sessionStorage', 'document.cookie', 'indexedDB'])
     assert.ok(!all.includes(word), 'the quiz code uses ' + word);
@@ -258,9 +261,13 @@ test('words of 3 to 5 letters have a picture file shipped with the game, words o
   assert.equal(pics.length, 124);
   assert.equal(new Set(pics).size, pics.length, 'two words share a picture');
   // nothing else is in the folder, and the folder stays small
-  const files = fs.readdirSync(picDir);
-  assert.deepEqual(files.slice().sort(), pics.map(p => p + '.svg').sort(), 'www/quiz/pics/ holds a file no word uses');
-  assert.ok(files.reduce((n, f) => n + fs.statSync(path.join(picDir, f)).size, 0) < 300000, 'the pictures are larger than 300 KB in total');
+  // French (SPEC-122, 0.6.274): the French list's pictures are the only other files, with their own budget (about 375 KB)
+  const files = fs.readdirSync(picDir), frPics = new Set(['words-fr.tsv', 'world-names-fr.tsv'].flatMap(f => fs.readFileSync(path.join(root, 'www', 'quiz', 'fr', f), 'utf8').split('\n').slice(1).map(l => (l.split('\t')[6] || '').trim())).filter(Boolean));
+  assert.deepEqual(files.filter(f => !frPics.has(f.slice(0, -4))).sort(), pics.filter(p => !frPics.has(p)).map(p => p + '.svg').sort(), 'www/quiz/pics/ holds a file no word uses');
+  for (const p of frPics) { assert.ok(files.includes(p + '.svg'), 'the French picture is missing: ' + p); const svg = fs.readFileSync(path.join(picDir, p + '.svg'), 'utf8'); assert.ok(svg.startsWith('<svg') && !/<script|href=|https?:\/\/(?!www\.w3\.org)/i.test(svg), p + ' is not a plain drawing'); }
+  const size = list => list.reduce((n, f) => n + fs.statSync(path.join(picDir, f)).size, 0);
+  assert.ok(size(files.filter(f => pics.includes(f.slice(0, -4)))) < 300000, 'the word pictures are larger than 300 KB in total');
+  assert.ok(size(files.filter(f => !pics.includes(f.slice(0, -4)))) < 420000, 'the French pictures are larger than 420 KB in total');
   // the pictures come from the shipped files, never from the device's own emoji font
   const panel = friendCode.slice(friendCode.indexOf('const QUIZ_PIC_BASE'), friendCode.indexOf('function showQuizHint'));
   assert.match(panel, /<img src="\$\{QUIZ_PIC_BASE\}\$\{q\.clue\}\.svg"/);
@@ -296,12 +303,19 @@ test('the ENABLE list and the rude-word list are used by the tests only: neither
 // ---- Quiz report (0.6.65) ----
 test('the quiz report starts empty and counts questions seen, right first time and right after a retry, for maths and for words', () => {
   Q.setStats(Q.quizBlank());
-  assert.deepEqual(JSON.parse(JSON.stringify(Q.stats())), { math: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0 }, words: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0 }, since: null, last: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(Q.stats())), { math: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 }, words: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 }, fr: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 }, since: null, last: null, week: { from: null, math: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 }, words: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 }, fr: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 } } });
   const day1 = new Date(2026, 10, 17, 9, 0), day2 = new Date(2026, 10, 19, 23, 30);
   Q.quizCount('math', 'opened', day1); Q.quizCount('math', 'first', day1);
   Q.quizCount('words', 'opened', day1);
   Q.quizCount('words', 'opened', day2); Q.quizCount('words', 'later', day2);
-  assert.deepEqual(JSON.parse(JSON.stringify(Q.stats())), { math: { opened: 1, first: 1, later: 0, hints: 0, swaps: 0 }, words: { opened: 2, first: 0, later: 1, hints: 0, swaps: 0 }, since: '2026-11-17', last: '2026-11-19' });
+  const st = JSON.parse(JSON.stringify(Q.stats()));
+  assert.deepEqual({ math: st.math, words: st.words, since: st.since, last: st.last }, { math: { opened: 1, first: 1, later: 0, hints: 0, swaps: 0, spoke: 0 }, words: { opened: 2, first: 0, later: 1, hints: 0, swaps: 0, spoke: 0 }, since: '2026-11-17', last: '2026-11-19' });
+  // SPEC-121 part D: this week's counts start again on Monday (17 Nov 2026 was a Tuesday, 19 Nov a Thursday: the same week)
+  assert.equal(st.week.from, '2026-11-16');
+  assert.deepEqual([st.week.math.opened, st.week.words.opened, st.week.words.later], [1, 2, 1]);
+  Q.quizCount('fr', 'opened', new Date(2026, 10, 23, 10, 0));   // the next Monday: a new week
+  assert.equal(Q.stats().week.from, '2026-11-23');
+  assert.deepEqual([Q.stats().week.math.opened, Q.stats().week.fr.opened, Q.stats().fr.opened], [0, 1, 1]);
   // 0.6.75 (SPEC-016 part D): hints used and questions swapped are counted too
   Q.quizCount('math', 'hints', day2); Q.quizCount('words', 'swaps', day2); Q.quizCount('words', 'swaps', day2);
   assert.deepEqual([Q.stats().math.hints, Q.stats().math.swaps, Q.stats().words.hints, Q.stats().words.swaps], [1, 0, 0, 2]);
@@ -312,23 +326,25 @@ test('the quiz report read from a saved game keeps only whole numbers and dates'
   const blank = JSON.parse(JSON.stringify(Q.quizBlank()));
   for (const bad of [undefined, null, 'x', 7, []]) assert.deepEqual(clean(bad), blank);
   assert.deepEqual(clean({ math: { opened: 3, first: 2, later: 1, extra: 'How many stars?' }, words: { opened: -1, first: 1.5, later: '2' }, since: '2026-11-17', last: '<b>', answers: ['7'] }),
-    { math: { opened: 3, first: 2, later: 1, hints: 0, swaps: 0 }, words: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0 }, since: '2026-11-17', last: null });
+    { math: { opened: 3, first: 2, later: 1, hints: 0, swaps: 0, spoke: 0 }, words: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 }, fr: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 }, since: '2026-11-17', last: null, week: { from: null, math: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 }, words: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 }, fr: { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 } } });
   // a save from before 0.6.75 has no hints or swaps: they read as 0; the new counts are kept as whole numbers only
-  assert.deepEqual(clean({ math: { opened: 2, first: 1, later: 0, hints: 3, swaps: 'x' }, words: { hints: 1.5, swaps: 2 } }).math, { opened: 2, first: 1, later: 0, hints: 3, swaps: 0 });
-  assert.deepEqual(clean({ words: { hints: 1.5, swaps: 2 } }).words, { opened: 0, first: 0, later: 0, hints: 0, swaps: 2 });
+  assert.deepEqual(clean({ math: { opened: 2, first: 1, later: 0, hints: 3, swaps: 'x' }, words: { hints: 1.5, swaps: 2 } }).math, { opened: 2, first: 1, later: 0, hints: 3, swaps: 0, spoke: 0 });
+  assert.deepEqual(clean({ words: { hints: 1.5, swaps: 2 } }).words, { opened: 0, first: 0, later: 0, hints: 0, swaps: 2, spoke: 0 });
 });
 
 test('the quiz report holds counts and two dates only: no question, no answer, no name', () => {
-  const report = questionCode.slice(questionCode.indexOf('// ---- Quiz report')).replace(/\/\/.*$/gm, '');
-  assert.deepEqual(Object.keys(Q.quizBlank()).sort(), ['last', 'math', 'since', 'words']);
+  const report = questionCode.slice(questionCode.indexOf('// ---- Quiz report'), questionCode.indexOf('// ---- What to teach')).replace(/\/\/.*$/gm, '');
+  assert.deepEqual(Object.keys(Q.quizBlank()).sort(), ['fr', 'last', 'math', 'since', 'week', 'words']);   // fr and week: 0.6.274 (SPEC-121, SPEC-122)
   assert.ok(!/q\.text|q\.key|answers|playerName|worldId|pid\b/.test(report), 'the report code touches a question, an answer or a name');
   // counted in five places only (and the function itself): a question shown, a right answer, and since 0.6.75 a hint,
   // a swap and the question shown by the swap
-  assert.equal((game.match(/quizCount\(/g) || []).length, 6);
+  // and since 0.6.274 a French speaking question matched (spoke)
+  assert.equal((game.match(/quizCount\(/g) || []).length, 7);
 });
 
 // ---- Learning level (0.6.72, SPEC-004) ----
-const lv = () => JSON.parse(JSON.stringify(Q.levels()));
+// French (0.6.274) has its own level and band, tested in scripts/tests/learn-french.test.mjs: these tests look at maths and words
+const lv = () => { const v = JSON.parse(JSON.stringify(Q.levels())); delete v.fr; delete v.frBand; return v; };
 const fresh = () => Q.setLevels(Q.quizLevelsBlank());
 
 test('both levels start at 1 on Auto; three right first answers in maths give Maths level 16 and leave Words at level 1', () => {
@@ -417,7 +433,8 @@ test('"Start levels again" sets both subjects to the first level of the band, or
   fresh();
   Q.quizSetLevel('math', 55); Q.quizSetLevel('words', 30);
   Q.quizLevelsRestart();
-  assert.deepEqual(lv(), JSON.parse(JSON.stringify(Q.quizLevelsBlank())));
+  const b0 = JSON.parse(JSON.stringify(Q.quizLevelsBlank())); delete b0.fr; delete b0.frBand;
+  assert.deepEqual(lv(), b0);
   Q.quizSetBand(5); Q.quizSetLevel('math', 99);
   Q.quizLevelsRestart();
   assert.deepEqual(lv(), { band: 5, math: { use: 81, best: 81, fast: true, right: 0, wrong: 0 }, words: { use: 81, best: 81, fast: true, right: 0, wrong: 0 } });
@@ -425,8 +442,9 @@ test('"Start levels again" sets both subjects to the first level of the band, or
 });
 
 test('the levels read from a saved game keep only whole numbers inside the band; an old save starts at level 1', () => {
-  const clean = v => JSON.parse(JSON.stringify(Q.quizLevelsFrom(v)));
-  const blank = JSON.parse(JSON.stringify(Q.quizLevelsBlank()));
+  const strip = v => { delete v.fr; delete v.frBand; return v; };   // French: learn-french.test.mjs
+  const clean = v => strip(JSON.parse(JSON.stringify(Q.quizLevelsFrom(v))));
+  const blank = strip(JSON.parse(JSON.stringify(Q.quizLevelsBlank())));
   for (const bad of [undefined, null, 'x', 7, [], {}]) assert.deepEqual(clean(bad), blank);
   assert.deepEqual(clean({ band: 2, math: { use: 33, best: 38, fast: false, right: 4, wrong: 1, age: 8 }, words: { use: 900, best: '<b>', fast: 'x', right: -2, wrong: 1.5 }, name: 'x' }),
     { band: 2, math: { use: 33, best: 38, fast: false, right: 4, wrong: 1 }, words: { use: 40, best: 40, fast: true, right: 0, wrong: 0 } });
@@ -560,7 +578,7 @@ test('SPEC-016 D: the limits for hints and swaps, the lower reward after a hint,
   assert.match(game, /Math\.max\(1, Math\.floor\(q\.letters\.length \/ 2\)\)/, 'a word: at most half of the letters, rounded down, and at least one');
   assert.match(game, /q\.hint\.drop \|\| q\.answers\.length < 3 \? 1 : QUIZ_MATH_HINTS/, 'a hint never leaves only the right answer');
   assert.match(game, /const gems = f\.wrong \|\| f\.hints \? QUIZ_GEMS_LATER : QUIZ_GEMS_FIRST;/, 'a right answer after a hint gives the smaller reward');
-  assert.match(game, /up = f\.wrong \|\| f\.hints \? 0 : quizFirstAnswer\(sub, true(, f\.q\.kind)?\)/, 'after a hint the level does not go up');
+  assert.match(game, /up = f\.wrong \|\| f\.hints \? 0 : quizFirstAnswer\(sub, true(, f\.q\.kind|, sub === 'fr' \? null : f\.q\.kind)?\)/, 'after a hint the level does not go up');
   const body = name => { const i = game.indexOf('function ' + name + '('); return game.slice(i, game.indexOf('\n}\n', i)); };
   for (const name of ['quizHint', 'quizSwap']) {
     const code = body(name);
@@ -711,7 +729,7 @@ test('SPEC-126: a long word shows its meaning in italics and no picture, and mor
   assert.match(game, /#quizPanel \.qmean\{font-style:italic/);
   assert.match(game, /#quizPanel \.qslots\.two\{flex-wrap:wrap/);
   // the quiz friends and the trading post riddles both draw the clue and the boxes the same way
-  assert.equal((game.match(/quizClueHtml\(q\)/g) || []).length, 2);
+  assert.equal((game.match(/quizClueHtml\(q\)/g) || []).length, 3);   // and French spelling (fr4, 0.6.274)
   assert.equal((game.match(/quizSlotsOpen\(q\)/g) || []).length, 2);
   // the clue's words go through the tables of lines (SPEC-117)
   assert.match(game, /langTable\('quizTeen', QUIZ_TEEN_TEXT\)/);

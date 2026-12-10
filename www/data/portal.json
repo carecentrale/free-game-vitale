@@ -155,6 +155,7 @@
       "fromDevice": "From the game on this device: ",
       "math": "Maths level",
       "words": "Words level",
+      "french": "French level",
       "level": "{use} of 100 (best {best})",
       "quizRight": "{n} quiz questions right",
       "quizBadges": "{got} of {of} quiz badges",

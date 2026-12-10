@@ -1,0 +1,424 @@
+band	theme	french	gender	english	spanish	picture
+1-20	greetings	bonjour	x	hello	hola	1f44b
+1-20	greetings	salut	x	hi	hola	
+1-20	greetings	au revoir	x	goodbye	adiós	
+1-20	greetings	bonne nuit	x	good night	buenas noches	1f319
+1-20	greetings	merci	x	thank you	gracias	
+1-20	greetings	s'il te plaît	x	please	por favor	
+1-20	greetings	oui	x	yes	sí	
+1-20	greetings	non	x	no	no	
+1-20	greetings	bravo	x	well done	bravo	1f44f
+1-20	colours	rouge	adj	red	rojo	1f534
+1-20	colours	bleu, bleue	adj	blue	azul	1f535
+1-20	colours	vert, verte	adj	green	verde	1f7e2
+1-20	colours	jaune	adj	yellow	amarillo	1f7e1
+1-20	colours	orange	adj	orange	anaranjado	1f7e0
+1-20	colours	violet, violette	adj	purple	morado	1f7e3
+1-20	colours	noir, noire	adj	black	negro	26ab
+1-20	colours	blanc, blanche	adj	white	blanco	26aa
+1-20	colours	brun, brune	adj	brown	marrón	1f7e4
+1-20	colours	rose	adj	pink	rosado	1fa77
+1-20	colours	gris, grise	adj	grey	gris	1fa76
+1-20	numbers	un	x	one	uno	31-20e3
+1-20	numbers	deux	x	two	dos	32-20e3
+1-20	numbers	trois	x	three	tres	33-20e3
+1-20	numbers	quatre	x	four	cuatro	34-20e3
+1-20	numbers	cinq	x	five	cinco	35-20e3
+1-20	numbers	six	x	six	seis	36-20e3
+1-20	numbers	sept	x	seven	siete	37-20e3
+1-20	numbers	huit	x	eight	ocho	38-20e3
+1-20	numbers	neuf	x	nine	nueve	39-20e3
+1-20	numbers	dix	x	ten	diez	1f51f
+1-20	numbers	zéro	x	zero	cero	30-20e3
+1-20	numbers	onze	x	eleven	once	
+1-20	numbers	douze	x	twelve	doce	
+1-20	numbers	treize	x	thirteen	trece	
+1-20	numbers	quatorze	x	fourteen	catorce	
+1-20	numbers	quinze	x	fifteen	quince	
+1-20	numbers	seize	x	sixteen	dieciséis	
+1-20	numbers	dix-sept	x	seventeen	diecisiete	
+1-20	numbers	dix-huit	x	eighteen	dieciocho	
+1-20	numbers	dix-neuf	x	nineteen	diecinueve	
+1-20	numbers	vingt	x	twenty	veinte	
+1-20	animals	un chat	m	a cat	un gato	1f408
+1-20	animals	un chien	m	a dog	un perro	1f415
+1-20	animals	un oiseau	m	a bird	un pájaro	1f426
+1-20	animals	un poisson	m	a fish	un pez	1f41f
+1-20	animals	un cheval	m	a horse	un caballo	1f40e
+1-20	animals	une vache	f	a cow	una vaca	1f404
+1-20	animals	un cochon	m	a pig	un cerdo	1f416
+1-20	animals	un mouton	m	a sheep	una oveja	1f411
+1-20	animals	une chèvre	f	a goat	una cabra	1f410
+1-20	animals	une poule	f	a hen	una gallina	1f414
+1-20	animals	un canard	m	a duck	un pato	1f986
+1-20	animals	un lapin	m	a rabbit	un conejo	1f407
+1-20	animals	une souris	f	a mouse	un ratón	1f401
+1-20	animals	un ours	m	a bear	un oso	1f43b
+1-20	animals	un loup	m	a wolf	un lobo	1f43a
+1-20	animals	un renard	m	a fox	un zorro	1f98a
+1-20	animals	un lion	m	a lion	un león	1f981
+1-20	animals	un tigre	m	a tiger	un tigre	1f405
+1-20	animals	un éléphant	m	an elephant	un elefante	1f418
+1-20	animals	une girafe	f	a giraffe	una jirafa	1f992
+1-20	animals	un singe	m	a monkey	un mono	1f412
+1-20	animals	un zèbre	m	a zebra	una cebra	1f993
+1-20	animals	une grenouille	f	a frog	una rana	1f438
+1-20	animals	une tortue	f	a turtle	una tortuga	1f422
+1-20	animals	un serpent	m	a snake	una serpiente	1f40d
+1-20	animals	une abeille	f	a bee	una abeja	1f41d
+1-20	animals	un papillon	m	a butterfly	una mariposa	1f98b
+1-20	animals	une araignée	f	a spider	una araña	1f577
+1-20	animals	une baleine	f	a whale	una ballena	1f40b
+1-20	animals	un dauphin	m	a dolphin	un delfín	1f42c
+1-20	animals	un pingouin	m	a penguin	un pingüino	1f427
+1-20	animals	un hibou	m	an owl	un búho	1f989
+1-20	animals	un castor	m	a beaver	un castor	1f9ab
+1-20	animals	un orignal	m	a moose	un alce	1face
+1-20	animals	un écureuil	m	a squirrel	una ardilla	1f43f
+1-20	animals	un escargot	m	a snail	un caracol	1f40c
+1-20	animals	une fourmi	f	an ant	una hormiga	1f41c
+1-20	animals	un dragon	m	a dragon	un dragón	1f409
+1-20	animals	une licorne	f	a unicorn	un unicornio	1f984
+1-20	animals	un crabe	m	a crab	un cangrejo	1f980
+1-20	food	une pomme	f	an apple	una manzana	1f34e
+1-20	food	une banane	f	a banana	un plátano	1f34c
+1-20	food	une orange	f	an orange	una naranja	1f34a
+1-20	food	une poire	f	a pear	una pera	1f350
+1-20	food	une fraise	f	a strawberry	una fresa	1f353
+1-20	food	un raisin	m	a grape	una uva	1f347
+1-20	food	un citron	m	a lemon	un limón	1f34b
+1-20	food	une cerise	f	a cherry	una cereza	1f352
+1-20	food	une pêche	f	a peach	un durazno	1f351
+1-20	food	un ananas	m	a pineapple	una piña	1f34d
+1-20	food	une pastèque	f	a watermelon	una sandía	1f349
+1-20	food	une carotte	f	a carrot	una zanahoria	1f955
+1-20	food	une tomate	f	a tomato	un tomate	1f345
+1-20	food	une pomme de terre	f	a potato	una papa	1f954
+1-20	food	un brocoli	m	a broccoli	un brócoli	1f966
+1-20	food	du maïs	m	corn	maíz	1f33d
+1-20	food	du pain	m	bread	pan	1f35e
+1-20	food	du fromage	m	cheese	queso	1f9c0
+1-20	food	un œuf	m	an egg	un huevo	1f95a
+1-20	food	du lait	m	milk	leche	1f95b
+1-20	food	de l'eau	f	water	agua	1f4a7
+1-20	food	du jus	m	juice	jugo	1f9c3
+1-20	food	du riz	m	rice	arroz	1f35a
+1-20	food	une pizza	f	a pizza	una pizza	1f355
+1-20	food	un gâteau	m	a cake	un pastel	1f370
+1-20	food	un biscuit	m	a cookie	una galleta	1f36a
+1-20	food	une crêpe	f	a pancake	un panqueque	1f95e
+1-20	food	de la soupe	f	soup	sopa	1f372
+1-20	food	du miel	m	honey	miel	1f36f
+1-20	food	une glace	f	an ice cream	un helado	1f366
+1-20	food	du beurre	m	butter	mantequilla	1f9c8
+1-20	food	du poulet	m	chicken (food)	pollo	1f357
+1-20	food	un sandwich	m	a sandwich	un sándwich	1f96a
+1-20	food	des pâtes	f	pasta	pasta	1f35d
+1-20	food	du sirop d'érable	m	maple syrup	jarabe de arce	1f341
+1-20	body	la tête	f	the head	la cabeza	1f642
+1-20	body	un œil	m	an eye	un ojo	1f441
+1-20	body	les yeux	m	the eyes	los ojos	1f440
+1-20	body	le nez	m	the nose	la nariz	1f443
+1-20	body	la bouche	f	the mouth	la boca	1f444
+1-20	body	une oreille	f	an ear	una oreja	1f442
+1-20	body	une dent	f	a tooth	un diente	1f9b7
+1-20	body	la main	f	the hand	la mano	270b
+1-20	body	un pied	m	a foot	un pie	1f9b6
+1-20	body	une jambe	f	a leg	una pierna	1f9b5
+1-20	body	un bras	m	an arm	un brazo	1f4aa
+1-20	body	les cheveux	m	the hair	el pelo	1f487
+1-20	body	le cœur	m	the heart	el corazón	2764
+1-20	body	un doigt	m	a finger	un dedo	261d
+1-20	body	la langue	f	the tongue	la lengua	1f445
+1-20	family	la famille	f	the family	la familia	1f46a
+1-20	family	la maman	f	mom	la mamá	1f469
+1-20	family	le papa	m	dad	el papá	1f468
+1-20	family	la sœur	f	the sister	la hermana	1f467
+1-20	family	le frère	m	the brother	el hermano	1f466
+1-20	family	le bébé	m	the baby	el bebé	1f476
+1-20	family	la grand-mère	f	the grandmother	la abuela	1f475
+1-20	family	le grand-père	m	the grandfather	el abuelo	1f474
+1-20	family	un ami, une amie	x	a friend	un amigo, una amiga	1f9d1-200d-1f91d-200d-1f9d1
+1-20	family	une fille	f	a girl	una niña	1f467
+1-20	family	un garçon	m	a boy	un niño	1f466
+1-20	clothes	un chapeau	m	a hat	un sombrero	1f452
+1-20	clothes	une tuque	f	a winter hat (Quebec)	un gorro	1f9e2
+1-20	clothes	un manteau	m	a coat	un abrigo	1f9e5
+1-20	clothes	une chemise	f	a shirt	una camisa	1f454
+1-20	clothes	un t-shirt	m	a T-shirt	una camiseta	1f455
+1-20	clothes	un pantalon	m	pants	un pantalón	1f456
+1-20	clothes	une robe	f	a dress	un vestido	1f457
+1-20	clothes	une jupe	f	a skirt	una falda	
+1-20	clothes	des bas	m	socks (Quebec)	calcetines	1f9e6
+1-20	clothes	une chaussure	f	a shoe	un zapato	1f45f
+1-20	clothes	une botte	f	a boot	una bota	1f97e
+1-20	clothes	un gant	m	a glove	un guante	1f9e4
+1-20	clothes	une mitaine	f	a mitten (Quebec)	un mitón	1f9e4
+1-20	clothes	un foulard	m	a scarf	una bufanda	1f9e3
+1-20	clothes	des lunettes	f	glasses	lentes	1f453
+1-20	school	l'école	f	the school	la escuela	1f3eb
+1-20	school	un livre	m	a book	un libro	1f4d6
+1-20	school	un crayon	m	a pencil	un lápiz	270f
+1-20	school	un stylo	m	a pen	un bolígrafo	1f58a
+1-20	school	une gomme	f	an eraser	una goma	
+1-20	school	des ciseaux	m	scissors	tijeras	2702
+1-20	school	une règle	f	a ruler	una regla	1f4cf
+1-20	school	un sac à dos	m	a backpack	una mochila	1f392
+1-20	school	un cahier	m	a notebook	un cuaderno	1f4d3
+1-20	school	une table	f	a table	una mesa	
+1-20	school	une chaise	f	a chair	una silla	1fa91
+1-20	school	le professeur, la professeure	x	the teacher	el maestro, la maestra	1f9d1-200d-1f3eb
+1-20	school	un ordinateur	m	a computer	una computadora	1f4bb
+1-20	school	la colle	f	glue	el pegamento	
+1-20	school	une craie	f	a chalk	una tiza	
+1-20	school	un pinceau	m	a paintbrush	un pincel	1f58c
+1-20	home	une maison	f	a house	una casa	1f3e0
+1-20	home	une porte	f	a door	una puerta	1f6aa
+1-20	home	une fenêtre	f	a window	una ventana	1fa9f
+1-20	home	un lit	m	a bed	una cama	1f6cf
+1-20	home	une lampe	f	a lamp	una lámpara	1f4a1
+1-20	home	une clé	f	a key	una llave	1f511
+1-20	home	un téléphone	m	a phone	un teléfono	1f4f1
+1-20	home	une horloge	f	a clock	un reloj	1f570
+1-20	home	un miroir	m	a mirror	un espejo	1fa9e
+1-20	home	une douche	f	a shower	una ducha	1f6bf
+1-20	home	une baignoire	f	a bathtub	una bañera	1f6c1
+1-20	home	une tasse	f	a cup	una taza	2615
+1-20	home	une assiette	f	a plate	un plato	1f37d
+1-20	home	une cuillère	f	a spoon	una cuchara	1f944
+1-20	home	une fourchette	f	a fork	un tenedor	1f374
+1-20	home	un couteau	m	a knife	un cuchillo	1f52a
+1-20	home	un verre	m	a glass	un vaso	1f95b
+1-20	home	un savon	m	a soap	un jabón	1f9fc
+1-20	home	une boîte	f	a box	una caja	1f4e6
+1-20	toys	un ballon	m	a ball	una pelota	26bd
+1-20	toys	une poupée	f	a doll	una muñeca	1fa86
+1-20	toys	un jouet	m	a toy	un juguete	1f9f8
+1-20	toys	un vélo	m	a bike	una bicicleta	1f6b2
+1-20	toys	un cerf-volant	m	a kite	una cometa	1fa81
+1-20	toys	un jeu	m	a game	un juego	1f3b2
+1-20	toys	un puzzle	m	a puzzle	un rompecabezas	1f9e9
+1-20	toys	un tambour	m	a drum	un tambor	1f941
+1-20	toys	une guitare	f	a guitar	una guitarra	1f3b8
+1-20	toys	un ours en peluche	m	a teddy bear	un oso de peluche	1f9f8
+1-20	toys	des blocs	m	blocks	bloques	1f9f1
+1-20	nature	le soleil	m	the sun	el sol	2600
+1-20	nature	la lune	f	the moon	la luna	1f319
+1-20	nature	une étoile	f	a star	una estrella	2b50
+1-20	nature	un nuage	m	a cloud	una nube	2601
+1-20	nature	la pluie	f	the rain	la lluvia	1f327
+1-20	nature	la neige	f	the snow	la nieve	2744
+1-20	nature	un arbre	m	a tree	un árbol	1f333
+1-20	nature	une fleur	f	a flower	una flor	1f338
+1-20	nature	une feuille	f	a leaf	una hoja	1f343
+1-20	nature	l'herbe	f	the grass	el pasto	1f331
+1-20	nature	une montagne	f	a mountain	una montaña	26f0
+1-20	nature	la mer	f	the sea	el mar	1f30a
+1-20	nature	un lac	m	a lake	un lago	1f3de
+1-20	nature	une rivière	f	a river	un río	
+1-20	nature	une pierre	f	a stone	una piedra	1faa8
+1-20	nature	le feu	m	the fire	el fuego	1f525
+1-20	nature	un arc-en-ciel	m	a rainbow	un arcoíris	1f308
+1-20	nature	une île	f	an island	una isla	1f3dd
+1-20	nature	le ciel	m	the sky	el cielo	
+1-20	nature	une forêt	f	a forest	un bosque	1f332
+1-20	nature	un champignon	m	a mushroom	un hongo	1f344
+21-40	weather	il fait beau	x	the weather is nice	hace buen tiempo	1f324
+21-40	weather	il fait chaud	x	it is hot	hace calor	1f975
+21-40	weather	il fait froid	x	it is cold	hace frío	1f976
+21-40	weather	il pleut	x	it is raining	llueve	1f327
+21-40	weather	il neige	x	it is snowing	nieva	1f328
+21-40	weather	il vente	x	it is windy	hace viento	1f32c
+21-40	weather	un orage	m	a storm	una tormenta	26c8
+21-40	weather	le vent	m	the wind	el viento	1f32c
+21-40	weather	la tempête	f	the storm (snow)	la tormenta	
+21-40	weather	le brouillard	m	the fog	la niebla	1f32b
+21-40	days	lundi	m	Monday	lunes	
+21-40	days	mardi	m	Tuesday	martes	
+21-40	days	mercredi	m	Wednesday	miércoles	
+21-40	days	jeudi	m	Thursday	jueves	
+21-40	days	vendredi	m	Friday	viernes	
+21-40	days	samedi	m	Saturday	sábado	
+21-40	days	dimanche	m	Sunday	domingo	
+21-40	days	aujourd'hui	x	today	hoy	
+21-40	days	demain	x	tomorrow	mañana	
+21-40	days	hier	x	yesterday	ayer	
+21-40	days	la semaine	f	the week	la semana	1f4c5
+21-40	days	le jour	m	the day	el día	
+21-40	days	la nuit	f	the night	la noche	1f303
+21-40	days	le matin	m	the morning	la mañana	1f305
+21-40	days	le soir	m	the evening	la tarde	1f306
+21-40	days	maintenant	x	now	ahora	
+21-40	months	janvier	m	January	enero	
+21-40	months	février	m	February	febrero	
+21-40	months	mars	m	March	marzo	
+21-40	months	avril	m	April	abril	
+21-40	months	mai	m	May	mayo	
+21-40	months	juin	m	June	junio	
+21-40	months	juillet	m	July	julio	
+21-40	months	août	m	August	agosto	
+21-40	months	septembre	m	September	septiembre	
+21-40	months	octobre	m	October	octubre	
+21-40	months	novembre	m	November	noviembre	
+21-40	months	décembre	m	December	diciembre	
+21-40	months	l'hiver	m	winter	el invierno	2603
+21-40	months	le printemps	m	spring	la primavera	1f337
+21-40	months	l'été	m	summer	el verano	1f3d6
+21-40	months	l'automne	m	autumn, fall	el otoño	1f342
+21-40	months	mon anniversaire	m	my birthday	mi cumpleaños	1f382
+21-40	town	la ville	f	the town, the city	la ciudad	1f3d9
+21-40	town	la rue	f	the street	la calle	
+21-40	town	un magasin	m	a store	una tienda	1f3ea
+21-40	town	l'épicerie	f	the grocery store	el supermercado	1f6d2
+21-40	town	la boulangerie	f	the bakery	la panadería	1f956
+21-40	town	le parc	m	the park	el parque	
+21-40	town	la bibliothèque	f	the library	la biblioteca	1f4da
+21-40	town	l'hôpital	m	the hospital	el hospital	1f3e5
+21-40	town	la piscine	f	the swimming pool	la piscina	1f3ca
+21-40	town	la plage	f	the beach	la playa	1f3d6
+21-40	town	la ferme	f	the farm	la granja	1f69c
+21-40	town	le château	m	the castle	el castillo	1f3f0
+21-40	town	le pont	m	the bridge	el puente	1f309
+21-40	town	la gare	f	the train station	la estación	1f689
+21-40	town	l'aréna	m	the arena (Quebec)	la pista de hielo	
+21-40	town	le restaurant	m	the restaurant	el restaurante	
+21-40	town	la patinoire	f	the skating rink	la pista de patinaje	26f8
+21-40	transport	une auto	f	a car	un auto	1f697
+21-40	transport	un autobus	m	a bus	un autobús	1f68c
+21-40	transport	un train	m	a train	un tren	1f686
+21-40	transport	un avion	m	a plane	un avión	2708
+21-40	transport	un bateau	m	a boat	un barco	26f5
+21-40	transport	un camion	m	a truck	un camión	1f69a
+21-40	transport	un taxi	m	a taxi	un taxi	1f695
+21-40	transport	un tracteur	m	a tractor	un tractor	1f69c
+21-40	transport	une fusée	f	a rocket	un cohete	1f680
+21-40	transport	un canot	m	a canoe	una canoa	1f6f6
+21-40	transport	un hélicoptère	m	a helicopter	un helicóptero	1f681
+21-40	transport	une motoneige	f	a snowmobile	una motonieve	
+21-40	transport	un traîneau	m	a sled	un trineo	1f6f7
+21-40	transport	à pied	x	on foot	a pie	1f6b6
+21-40	jobs	un pompier, une pompière	x	a firefighter	un bombero, una bombera	1f9d1-200d-1f692
+21-40	jobs	un médecin, une médecin	x	a doctor	un médico, una médica	1f9d1-200d-2695-fe0f
+21-40	jobs	un policier, une policière	x	a police officer	un policía, una policía	1f46e
+21-40	jobs	un cuisinier, une cuisinière	x	a cook	un cocinero, una cocinera	1f9d1-200d-1f373
+21-40	jobs	un fermier, une fermière	x	a farmer	un granjero, una granjera	1f9d1-200d-1f33e
+21-40	jobs	un artiste, une artiste	x	an artist	un artista, una artista	1f9d1-200d-1f3a8
+21-40	jobs	un chanteur, une chanteuse	x	a singer	un cantante, una cantante	1f9d1-200d-1f3a4
+21-40	jobs	un pilote, une pilote	x	a pilot	un piloto, una piloto	1f9d1-200d-2708-fe0f
+21-40	jobs	un astronaute, une astronaute	x	an astronaut	un astronauta, una astronauta	1f9d1-200d-1f680
+21-40	describing	grand, grande	adj	big, tall	grande	
+21-40	describing	petit, petite	adj	small	pequeño	
+21-40	describing	content, contente	adj	happy	contento	1f600
+21-40	describing	triste	adj	sad	triste	1f622
+21-40	describing	fâché, fâchée	adj	angry	enojado	1f620
+21-40	describing	fatigué, fatiguée	adj	tired	cansado	1f971
+21-40	describing	malade	adj	sick	enfermo	1f912
+21-40	describing	chaud, chaude	adj	hot	caliente	
+21-40	describing	froid, froide	adj	cold	frío	
+21-40	describing	nouveau, nouvelle	adj	new	nuevo	
+21-40	describing	vieux, vieille	adj	old	viejo	
+21-40	describing	beau, belle	adj	beautiful	bonito	
+21-40	describing	rapide	adj	fast	rápido	
+21-40	describing	lent, lente	adj	slow	lento	1f422
+21-40	describing	facile	adj	easy	fácil	
+21-40	describing	difficile	adj	hard, difficult	difícil	
+21-40	describing	bon, bonne	adj	good	bueno	1f44d
+21-40	describing	mauvais, mauvaise	adj	bad	malo	1f44e
+21-40	describing	long, longue	adj	long	largo	
+21-40	describing	court, courte	adj	short	corto	
+21-40	describing	plein, pleine	adj	full	lleno	
+21-40	describing	vide	adj	empty	vacío	
+21-40	describing	propre	adj	clean	limpio	
+21-40	describing	sale	adj	dirty	sucio	
+21-40	describing	drôle	adj	funny	chistoso	1f602
+21-40	describing	gentil, gentille	adj	kind	amable	
+21-40	describing	fort, forte	adj	strong	fuerte	1f4aa
+21-40	describing	calme	adj	calm, quiet	tranquilo	
+21-40	verbs	être	v	to be	ser, estar	
+21-40	verbs	avoir	v	to have	tener	
+21-40	verbs	aller	v	to go	ir	
+21-40	verbs	faire	v	to do, to make	hacer	
+21-40	verbs	manger	v	to eat	comer	1f37d
+21-40	verbs	boire	v	to drink	beber	1f964
+21-40	verbs	dormir	v	to sleep	dormir	1f634
+21-40	verbs	jouer	v	to play	jugar	
+21-40	verbs	parler	v	to speak	hablar	1f5e3
+21-40	verbs	écouter	v	to listen	escuchar	1f442
+21-40	verbs	regarder	v	to look, to watch	mirar	1f440
+21-40	verbs	chanter	v	to sing	cantar	1f3a4
+21-40	verbs	danser	v	to dance	bailar	1f483
+21-40	verbs	marcher	v	to walk	caminar	1f6b6
+21-40	verbs	courir	v	to run	correr	1f3c3
+21-40	verbs	sauter	v	to jump	saltar	
+21-40	verbs	nager	v	to swim	nadar	1f3ca
+21-40	verbs	lire	v	to read	leer	1f4d6
+21-40	verbs	écrire	v	to write	escribir	270d
+21-40	verbs	dessiner	v	to draw	dibujar	1f3a8
+21-40	verbs	aimer	v	to like, to love	gustar, amar	2764
+21-40	verbs	aider	v	to help	ayudar	1f91d
+21-40	verbs	chercher	v	to look for	buscar	1f50d
+21-40	verbs	trouver	v	to find	encontrar	
+21-40	verbs	ouvrir	v	to open	abrir	
+21-40	verbs	fermer	v	to close	cerrar	
+21-40	verbs	donner	v	to give	dar	1f381
+21-40	verbs	prendre	v	to take	tomar	
+21-40	verbs	venir	v	to come	venir	
+21-40	verbs	voir	v	to see	ver	
+21-40	verbs	savoir	v	to know	saber	
+21-40	verbs	pouvoir	v	to be able to, can	poder	
+21-40	verbs	vouloir	v	to want	querer	
+21-40	verbs	construire	v	to build	construir	1f3d7
+21-40	verbs	creuser	v	to dig	cavar	26cf
+21-40	verbs	grimper	v	to climb	trepar	1f9d7
+21-40	verbs	patiner	v	to skate	patinar	26f8
+21-40	verbs	laver	v	to wash	lavar	
+21-40	verbs	cuisiner	v	to cook	cocinar	1f373
+21-40	verbs	compter	v	to count	contar	1f522
+21-40	sports	le hockey	m	hockey	el hockey	1f3d2
+21-40	sports	le soccer	m	soccer	el fútbol	26bd
+21-40	sports	le basketball	m	basketball	el básquetbol	1f3c0
+21-40	sports	le ski	m	skiing	el esquí	26f7
+21-40	sports	la natation	f	swimming	la natación	
+21-40	sports	le patin	m	skating	el patinaje	26f8
+21-40	sports	le vélo	m	cycling	el ciclismo	1f6b4
+21-40	sports	un but	m	a goal	un gol	1f945
+21-40	sports	une équipe	f	a team	un equipo	
+21-40	music	la musique	f	music	la música	1f3b5
+21-40	music	une chanson	f	a song	una canción	1f3b6
+21-40	music	une note	f	a note	una nota	
+21-40	music	le piano	m	the piano	el piano	1f3b9
+21-40	music	le violon	m	the violin	el violín	1f3bb
+21-40	music	la flûte	f	the flute	la flauta	1fa88
+21-40	music	la trompette	f	the trumpet	la trompeta	1f3ba
+21-40	where	dans	x	in	en, dentro de	
+21-40	where	sur	x	on	sobre	
+21-40	where	sous	x	under	debajo de	
+21-40	where	devant	x	in front of	delante de	
+21-40	where	derrière	x	behind	detrás de	
+21-40	where	à côté de	x	next to	al lado de	
+21-40	where	ici	x	here	aquí	
+21-40	where	là-bas	x	over there	allá	
+21-40	where	à gauche	x	to the left	a la izquierda	2b05
+21-40	where	à droite	x	to the right	a la derecha	27a1
+21-40	where	en haut	x	up, upstairs	arriba	2b06
+21-40	where	en bas	x	down, downstairs	abajo	2b07
+21-40	questions	qui	x	who	quién	
+21-40	questions	quoi	x	what	qué	
+21-40	questions	où	x	where	dónde	
+21-40	questions	quand	x	when	cuándo	
+21-40	questions	pourquoi	x	why	por qué	
+21-40	questions	comment	x	how	cómo	
+21-40	questions	combien	x	how many, how much	cuánto	
+21-40	questions	quel, quelle	x	which	cuál	
+21-40	little words	et	x	and	y	
+21-40	little words	ou	x	or	o	
+21-40	little words	mais	x	but	pero	
+21-40	little words	avec	x	with	con	
+21-40	little words	pour	x	for	para	
+21-40	little words	très	x	very	muy	
+21-40	little words	beaucoup	x	a lot	mucho	
+21-40	little words	un peu	x	a little	un poco	
+21-40	little words	encore	x	again	otra vez	
+21-40	little words	aussi	x	also, too	también	
+21-40	little words	toujours	x	always	siempre	
+21-40	little words	jamais	x	never	nunca	

@@ -2248,8 +2248,8 @@ test('the quiz report counts questions seen and right answers for maths and word
     await playing(page);
     const closed = () => quizClosed(page);
     const stats = () => page.evaluate(() => window.gameTest.quizStats);
-    const blank = { opened: 0, first: 0, later: 0, hints: 0, swaps: 0 };   // hints and swaps are counted too since 0.6.78
-    assert.deepEqual(await stats(), { math: blank, words: blank, since: null, last: null });
+    const blank = { opened: 0, first: 0, later: 0, hints: 0, swaps: 0, spoke: 0 };   // hints and swaps are counted too since 0.6.78; spoke (French) since 0.6.274
+    assert.deepEqual(await stats(), { math: blank, words: blank, fr: blank, since: null, last: null, week: { from: null, math: blank, words: blank, fr: blank } });   // fr and this week's counts: 0.6.271
     // Friends ask until one maths question and one word have come up (the game chooses); each is counted as seen once
     const seen = { math: 0, words: 0 };
     let mathRight = null, guard = 0;
@@ -8101,4 +8101,44 @@ test('SPEC-117: Settings has Language · Langue · Idioma; a language the owner 
     await page.waitForFunction(() => window.gameTest.lang.loaded() === 'en', null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => window.gameTest.lang.nameIn('Sir Bram 2')), 'Sir Bram 2');
     assert.deepEqual(errors.filter(e => !/favicon/.test(e)), [], 'errors in the browser:\n' + errors.join('\n'));
+  }));
+
+test('EPIC-14: a French question opens with its friend line, picture answers and Écoute; spelling uses letter tiles; speaking matches on the device or goes to the tap version', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    const files = Object.fromEntries(['words', 'sentences', 'readings'].map(k => [k, fs.readFileSync(path.join(root, 'www/quiz/fr', k + '-fr.tsv'), 'utf8')]));
+    const r = await page.evaluate(files => {
+      const g = window.gameTest, F = g.french, out = {};
+      g.stepFrames(Array(40).fill(0.05)); g.clearEnemies();
+      F.offer(true); F.lists(files); F.subjects({ maths: true, words_en: true, fr: true, speak: true });
+      out.active = F.active();
+      if (!g.friend) g.callFriend('owl');
+      const panel = () => document.getElementById('quizPanel');
+      F.ask(2, 5, { voice: false }); g.openQuiz();
+      out.fr2 = { line: !!panel().querySelector('.qfrl'), answers: panel().querySelectorAll('.qa').length, level: panel().querySelector('.qlvl').textContent, fr: panel().classList.contains('fr') };
+      const gems0 = g.inv.gem; g.answerQuiz(g.quizQuestion.right);
+      out.fr2.gems = g.inv.gem - gems0; out.fr2.done = !!panel().querySelector('.qfrdone');
+      panel().querySelector('.qdone').click(); g.removeFriend(); g.callFriend('robot');
+      F.ask(4, 30); g.openQuiz();
+      out.fr4 = { tiles: panel().querySelectorAll('.qt').length, art: !!panel().querySelector('.qart'), word: g.quizQuestion.word };
+      const q = g.quizQuestion, used = [];
+      for (const ch of q.word) { const i = q.letters.findIndex((c, k) => c === ch && !used.includes(k)); used.push(i); panel().querySelector(`.qt[data-t="${i}"]`).click(); }
+      out.fr4.won = !!panel().querySelector('.qagain');
+      panel().querySelector('.qdone').click(); g.removeFriend(); g.callFriend('turtle');
+      F.rec.perm = async () => 'granted'; F.recState.ready = true;
+      F.ask(6, 10); g.openQuiz();
+      out.fr6 = { mic: !!panel().querySelector('.qmic'), target: g.quizQuestion.target };
+      F.heard(['xyz']); F.heard(['abc']);
+      out.fr6.after = { kind: g.quizQuestion.kind, msg: panel().querySelector('.qmsg').textContent, answers: panel().querySelectorAll('.qa').length };
+      return out;
+    }, files);
+    assert.deepEqual(r.active, ['maths', 'words_en', 'fr']);
+    assert.deepEqual({ line: r.fr2.line, answers: r.fr2.answers, fr: r.fr2.fr }, { line: true, answers: 3, fr: true });
+    assert.match(r.fr2.level, /^French level \d+$/);
+    assert.equal(r.fr2.gems, 5); assert.ok(r.fr2.done, 'the answer card shows the French and its meaning');
+    assert.equal(r.fr4.tiles, r.fr4.word.length); assert.ok(r.fr4.art); assert.ok(r.fr4.won, 'the word spelled with tiles is right');
+    assert.ok(r.fr6.mic);
+    assert.equal(r.fr6.after.kind, 'fr2', 'two misses give the tap version of the same word');
+    assert.match(r.fr6.after.msg, /Let's tap it instead!/); assert.equal(r.fr6.after.answers, 3);
+    assert.deepEqual(errors, []);
   }));
