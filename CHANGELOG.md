@@ -2,6 +2,11 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.237: The game version shows at the top left (Nick's request of 10 Dec 2026)
+- **What** (Nick: "where it says player 1 since we have it in worlds the number of players you can put version number so each screenshot u can tell which version Im on"): the top-left line is now *Gems N  Bag N/N  v0.6.237*. The version shows always (in one's own game too), a little smaller and softer than the gems and bag so it stays readable on phones. The player count left that line; it is in the Worlds tab. The Android app shows the same line (same files).
+- **Records**: none new; `playersInWorld` still feeds the existing `world_left` and `map_opened` records.
+- **Tests**: `players-together.test.mjs` (the line has the version and no player count). **Checked**: syntax, the fast tests. **Not checked**: on a phone or tablet; Nick has not looked at it yet.
+
 ## 0.6.236: A saved game keeps its server identity when it starts again (Nick's report of 10 Dec 2026)
 - **Bug** (Nick: after the update the game started in a shared world and asked the age question again at once): the age answer is kept per game, by the game's server identity (`tradeGame`). That identity was read from the saved game early in the script (`tradeLoad`), then a line lower down, `var tradeGame = null` (since 0.6.121), set it back to nothing. So every start registered a new game on the server, often two or three at once (no check for calls made together). The server shows it: Nick's phone made a new game at almost every start since 2 Dec.
 - **What else it lost on every start**: anything tied to the game on the server: its own world's save and share rights (CF-010, the world's maker), friends (SPEC-116), the Keeper's chest and gems owed from sales, the user name (hero tag) and an approved typed name; and on the device, the posts seen, Keeper toys, Keeper requests, the road-post goal and the play diary (`playDiary`), all set back by lines like it.

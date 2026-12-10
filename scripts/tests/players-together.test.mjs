@@ -103,8 +103,10 @@ test('0.6.87: a note says who is here on arrival, who joins and who leaves', () 
   assert.match(game, /else if \(logOpen\) toggleLog\(false\);/, 'Esc closes the log');
 });
 
-test('0.6.87: the player count shows at the top left in a shared world', () => {
-  assert.match(game, /worldId \? ` &nbsp; Players \$\{playersInWorld\(\)\}` : ''/);
+test('0.6.237: the top left line shows the game version (always), not the player count', () => {
+  assert.match(game, /Bag \$\{invTotal\(\)\}\/\$\{invCap\(\)\} &nbsp; <span class="hudVer">v\$\{VERSION\}<\/span>`;/);
+  assert.doesNotMatch(game, / &nbsp; Players \$\{playersInWorld\(\)\}/, 'the player count is in the Worlds tab now');
+  assert.match(game, /#hud \.hudVer\{/);
   assert.match(game, /const playersInWorld = \(\) => worldId \? 1 \+ others\.size : 1;/);
 });
 

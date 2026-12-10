@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.236 (3D)</title>
+<title>Adventurers of Drenerics v0.6.237 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -116,6 +116,7 @@
   html,body{margin:0;height:100%;overflow:hidden;background:#87ceeb;font-family:sans-serif;touch-action:none;user-select:none}
   canvas{display:block}
   #hud{position:fixed;top:10px;left:10px;color:#fff;text-shadow:0 2px 4px #000;font-size:16px;line-height:1.4;pointer-events:none}
+  #hud .hudVer{opacity:.8;font-size:.85em}
   .bar{width:180px;height:14px;background:rgba(0,0,0,.5);margin:4px 0}
   .bar>div{height:100%;width:0}
   .btn{position:fixed;width:56px;height:50px;background:rgba(255,255,255,.3);color:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;touch-action:none}
@@ -7631,6 +7632,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.237', title: 'The version on screen', items: [
+    'The line in the upper left corner now shows the game version (like v0.6.237) after your gems and bag, so every picture of the game tells which version it is. How many players are in a world is in the Worlds tab.',
+  ] },
   { v: '0.6.236', title: 'Your game remembers you', items: [
     'Your game now remembers who you are each time it starts: the age question, your own world, your friends and the Keeper\'s chest stay with you.',
   ] },
@@ -13382,8 +13386,9 @@ function drawHud() {
   // The lit Spell button turns itself off after 5 seconds with no tap on the world, or when it is no longer on screen
   if (spellArmed && !press && (performance.now() - spellArmedAt > SPELL_ARM_MS || spellBtn.style.display === 'none')) armSpell(false);
   // One short line at the top left (0.6.74): gems and the bag. The powers are in the Powers panel.
-  // 0.6.87: in a shared world, how many players are in it (this child included)
-  const line = `Gems ${inv.gem} &nbsp; Bag ${invTotal()}/${invCap()}` + (worldId ? ` &nbsp; Players ${playersInWorld()}` : '');
+  // 0.6.237 (Nick, 10 Dec 2026): the game's version takes the place of the player count (which is in the Worlds tab),
+  // shown always, so every screenshot tells which version it is
+  const line = `Gems ${inv.gem} &nbsp; Bag ${invTotal()}/${invCap()} &nbsp; <span class="hudVer">v${VERSION}</span>`;
   if (line !== hudLine) { hud.innerHTML = line; hudLine = line; }
   if (powersOpen) renderPowers();
   const sig = innerWidth + 'x' + innerHeight + spellBtn.style.display + padOn + panelOpen + document.body.className;
@@ -18223,7 +18228,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.236';
+const VERSION = '0.6.237';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
