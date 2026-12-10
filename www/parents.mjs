@@ -2753,15 +2753,16 @@ document.addEventListener('click', e => {
 // How the account is protected (SPEC-068 adds the second step)
 const portalProtection = () => portalProtectionWords(s2Status);
 // ---- Learning: the levels from the cloud save; a choice here is applied by the game the next time it is online ----
-const LEARN_BANDS_WEB = ['Auto', 'Levels 1 to 20 (about ages 6 to 7)', 'Levels 21 to 40 (about ages 7 to 8)', 'Levels 41 to 60 (about ages 9 to 10)', 'Levels 61 to 80 (about ages 10 to 11)', 'Levels 81 to 100 (about ages 11 to 12)'];
-const learnRange = b => b ? [(b - 1) * 20 + 1, b * 20] : [1, 100];
+const LEARN_BANDS_WEB = ['Auto', 'Levels 1 to 20 (about ages 6 to 7)', 'Levels 21 to 40 (about ages 7 to 8)', 'Levels 41 to 60 (about ages 9 to 10)', 'Levels 61 to 80 (about ages 10 to 11)', 'Levels 81 to 100 (about ages 11 to 12)', 'Levels 101 to 120 (about ages 12 to 14)', 'Levels 121 to 150 (about ages 14 to 17)'];   // the last two: SPEC-126
+const LEARN_RANGES_WEB = [[1, 150], [1, 20], [21, 40], [41, 60], [61, 80], [81, 100], [101, 120], [121, 150]];   // the game's QUIZ_BANDS
+const learnRange = b => LEARN_RANGES_WEB[b] || LEARN_RANGES_WEB[0];
 let learnDraft = null;
 function renderLearnPart() {
   const P = parentState, lv = P.save && P.save.levels, S = P.settings;
   if (!learnDraft) learnDraft = { band: lv && Number.isInteger(lv.band) ? lv.band : 0, math: lv && lv.math ? lv.math.use || 1 : 1, words: lv && lv.words ? lv.words.use || 1 : 1 };
   const [lo, hi] = learnRange(learnDraft.band), D = learnDraft;
   const pend = S.learn && S.learn.at && (!P.save || !P.save.at || P.save.at < S.learn.at);
-  $('learnBody').innerHTML = `<div class="muted">${esc(portalRow('levels').line)} The game never asks an age: the ages are a rough guide.</div>` +
+  $('learnBody').innerHTML = `<div class="muted">${esc(portalRow('levels').line)} The quiz never asks an age: the ages are a rough guide.</div>` +
     (lv ? `<div class="muted" style="margin:6px 0">In the game now: Maths level ${lv.math ? lv.math.best : 1}, Words level ${lv.words ? lv.words.best : 1}.</div>` : '<div class="muted" style="margin:6px 0">The levels show here when cloud save is on.</div>') +
     psSel('learn_band', LEARN_BANDS_WEB.map((n, i) => [i, n]), D.band, 'Range', false) +
     ['math', 'words'].map(k => `<div class="row" style="margin-top:6px"><span style="min-width:60px">${k === 'math' ? 'Maths' : 'Words'}</span><button class="secondary" data-lstep="${k}:-1" aria-label="${k} level down">&minus;</button><b>${Math.max(lo, Math.min(hi, D[k]))}</b><button class="secondary" data-lstep="${k}:1" aria-label="${k} level up">+</button></div>`).join('') +

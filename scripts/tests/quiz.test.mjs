@@ -17,7 +17,7 @@ const end = game.indexOf('// ---- Game loop ----', mid);
 if (start < 0 || mid < 0 || end < 0) throw new Error('quiz code markers not found in the game file');
 const questionCode = game.slice(start, mid), friendCode = game.slice(mid, end);
 
-const Q = vm.runInContext(questionCode + '\n;({ makeQuestion, nextQuestion, QUIZ_KINDS, QUIZ_REMEMBER, QUIZ_GEMS_FIRST, QUIZ_GEMS_LATER, QUIZ_HINT_AFTER, QUIZ_COUNT_SHAPES, QUIZ_PATTERN_SHAPES, quizRecent, QUIZ_MATH_KINDS, QUIZ_WORDS, QUIZ_WORD_ROWS, QUIZ_MATH_ROWS, QUIZ_BANDS, quizLevelsBlank, quizLevelsFrom, quizFirstAnswer, quizSetBand, quizSetLevel, quizLevelsRestart, quizRowOf, levels: () => quizLevels, setLevels: v => { quizLevels = v; }, quizSubject, quizBlank, quizStatsFrom, quizCount, stats: () => quizStats, setStats: v => { quizStats = v; } })',
+const Q = vm.runInContext(questionCode + '\n;({ makeQuestion, nextQuestion, QUIZ_KINDS, QUIZ_REMEMBER, QUIZ_GEMS_FIRST, QUIZ_GEMS_LATER, QUIZ_HINT_AFTER, QUIZ_COUNT_SHAPES, QUIZ_PATTERN_SHAPES, quizRecent, QUIZ_MATH_KINDS, QUIZ_WORDS, QUIZ_WORD_ROWS, QUIZ_MATH_ROWS, QUIZ_BANDS, quizLevelsBlank, quizLevelsFrom, quizFirstAnswer, quizSetBand, quizSetLevel, quizLevelsRestart, quizRowOf, levels: () => quizLevels, setLevels: v => { quizLevels = v; }, quizSubject, quizBlank, quizStatsFrom, quizCount, stats: () => quizStats, setStats: v => { quizStats = v; }, QUIZ_TOP, QUIZ_TEEN_WORDS, QUIZ_TEEN_TEXT, quizTeenParse, quizSayText })',
   vm.createContext({ Math, Array, Object, String, Number, Set }));
 
 // A steady stream of numbers, so a failing run can be repeated
@@ -147,7 +147,9 @@ test('rewards are fixed: 5 gems for a right first answer, 2 after a wrong try, a
 });
 
 test('no question or answer is stored, logged or sent; the device keeps only the on/off switch and the counts of the quiz report', () => {
-  const all = questionCode + friendCode;
+  // the one fetch is the file of words for levels 101 to 150 in the game's language (SPEC-126): it asks for a file, sends nothing
+  const all = (questionCode + friendCode).replace("fetch('../quiz/words-teen-' + lang + '.tsv')", '');
+  assert.ok(questionCode.includes("fetch('../quiz/words-teen-' + lang + '.tsv')"));
   for (const word of ['logEvent', 'debugLog', 'logError', 'fetch(', 'XMLHttpRequest', 'sendBeacon', 'sb.', 'channel', 'shareBlock', 'sessionStorage', 'document.cookie', 'indexedDB'])
     assert.ok(!all.includes(word), 'the quiz code uses ' + word);
   const stored = [...all.matchAll(/localStorage\.(\w+)\(([^)]*)\)/g)].map(m => m[1] + ' ' + m[2]);
@@ -193,11 +195,12 @@ const picDir = path.join(root, 'www', 'quiz', 'pics');
 
 test('a word scramble shows the letters of one word of its level, mixed up, with its first letter as the hint; every word is used', () => {
   const rnd = stream(77), seen = new Set();
-  for (let level = 1; level <= 100; level++) for (let i = 0; i < 400; i++) {
+  for (let level = 1; level <= 150; level++) for (let i = 0; i < 400; i++) {
     const q = Q.makeQuestion('word', rnd, level, 1);
     const entry = Q.QUIZ_WORDS.find(([w]) => w.toUpperCase() === q.word);
     assert.ok(entry, 'the word is not in the list: ' + q.word);
     assert.equal(q.clue, entry[1]);
+    assert.equal(q.mean, entry[4], 'the meaning clue is not the word\'s own: ' + q.word);   // levels 101 to 150 (SPEC-126)
     assert.equal(q.key, 'word:' + entry[0]);
     assert.equal(q.text, 'Spell the word');
     assert.deepEqual([...q.letters].sort(), q.word.split('').sort(), 'the tiles are not the letters of the word');
@@ -212,7 +215,7 @@ test('a word comes from the row of the words level, and about one time in four f
   const rnd = stream(404);
   const rowOf = q => Math.floor((Q.QUIZ_WORDS.find(([w]) => w.toUpperCase() === q.word)[2] - 1) / 10);
   for (const level of [1, 10]) for (let i = 0; i < 300; i++) assert.equal(rowOf(Q.makeQuestion('word', rnd, level, 1)), 0);
-  for (const level of [11, 45, 100]) {
+  for (const level of [11, 45, 100, 101, 150]) {
     const row = Math.floor((level - 1) / 10);
     let below = 0;
     for (let i = 0; i < 2000; i++) { const r = rowOf(Q.makeQuestion('word', rnd, level, 1)); assert.ok(r === row || r === row - 1, 'level ' + level + ' gave a word of row ' + r); if (r < row) below++; }
@@ -225,17 +228,17 @@ test('a word comes from the row of the words level, and about one time in four f
   assert.ok(below > 70, 'a row inside the band is not used');
 });
 
-test('there are 291 words in ten rows: 3 letters at levels 1 to 10, rising to 8 letters at 91 to 100', () => {
+test('there are 291 words in ten rows: 3 letters at levels 1 to 10, rising to 8 letters at 91 to 100 (and 125 more for 101 to 150)', () => {
   const sizes = [28, 21, 20, 28, 27, 34, 33, 28, 27, 45], letters = [3, 4, 4, 5, 5, 6, 6, 7, 7, 8];
-  assert.equal(Q.QUIZ_WORD_ROWS.length, 10);
-  Q.QUIZ_WORD_ROWS.forEach((row, r) => {
+  assert.equal(Q.QUIZ_WORD_ROWS.length, 15);
+  Q.QUIZ_WORD_ROWS.slice(0, 10).forEach((row, r) => {
     assert.equal(row.length, sizes[r], 'row ' + r);
     for (const [w] of row) assert.equal(w.length, letters[r], w + ' is in the wrong row');
   });
   const words = Q.QUIZ_WORDS.map(([w]) => w);
-  assert.equal(words.length, 291);
+  assert.equal(words.length, 291 + 125);
   assert.equal(new Set(words).size, words.length, 'a word is listed twice');
-  for (const [w, , from, to] of Q.QUIZ_WORDS) { assert.match(w, /^[a-z]{3,8}$/, 'not a plain word: ' + w); assert.equal(to - from, 9); assert.equal((from - 1) % 10, 0); }
+  for (const [w, , from, to] of Q.QUIZ_WORDS.filter(e => e[2] <= 100)) { assert.match(w, /^[a-z]{3,8}$/, 'not a plain word: ' + w); assert.equal(to - from, 9); assert.equal((from - 1) % 10, 0); }
   // "Levels 1 to 20" never gives more than 4 letters; "Levels 81 to 100" gives 7 or 8
   for (const [w, , from] of Q.QUIZ_WORDS) { if (from <= 20) assert.ok(w.length <= 4, w); if (from >= 81) assert.ok(w.length >= 7, w); }
 });
@@ -274,7 +277,7 @@ test('every word is in ENABLE, no other ENABLE word has the same letters (the el
   // Spelled differently in the United States and in Canada: never used
   const twoSpellings = ['color', 'colour', 'gray', 'grey', 'pajamas', 'pyjamas', 'favor', 'honor', 'center', 'centre', 'theater', 'theatre', 'meter', 'metre', 'liter', 'litre', 'fiber', 'fibre', 'flavor', 'harbor', 'humor', 'labor', 'neighbor', 'rumor', 'jewelry', 'traveler', 'cheque', 'check', 'tire', 'tyre', 'plow', 'mold', 'mom', 'mum', 'yogurt', 'donut', 'doughnut', 'catalog', 'program', 'practice', 'license', 'defense', 'offense', 'aluminum', 'mustache', 'omelet', 'omelette', 'sulfur'];
   const failing = [];
-  for (const [w] of Q.QUIZ_WORDS) {
+  for (const [w] of Q.QUIZ_WORDS.filter(e => e[2] <= 100)) {   // levels 101 to 150 have their own checks (SPEC-126, below)
     assert.ok(set.has(w), w + ' is not in ENABLE');
     assert.ok(!rude.includes(w), w + ' is on the rude-word list');
     assert.ok(!twoSpellings.includes(w), w + ' is spelled differently in the United States and Canada');
@@ -368,26 +371,32 @@ test('two wrong first answers in a row move the level in use down 3, never below
   assert.equal(lv().words.use, 41);
 });
 
-test('the levels stop at 100, and at the top of the band', () => {
+test('the levels stop at 150 (SPEC-126; 100 before), and at the top of the band', () => {
   fresh();
-  for (let i = 0; i < 40; i++) Q.quizFirstAnswer('math', true);
-  assert.deepEqual([lv().math.use, lv().math.best], [100, 100]);
+  for (let i = 0; i < 60; i++) Q.quizFirstAnswer('math', true);
+  assert.deepEqual([lv().math.use, lv().math.best], [150, 150]);
+  assert.equal(Q.QUIZ_TOP, 150);
   fresh(); Q.quizSetBand(1);
   for (let i = 0; i < 40; i++) Q.quizFirstAnswer('math', true);
   assert.deepEqual([lv().math.use, lv().math.best], [20, 20]);
 });
 
-test('Auto and five bands of 20 levels; a band brings both levels inside it, and Auto opens all 100 again', () => {
-  assert.deepEqual(JSON.parse(JSON.stringify(Q.QUIZ_BANDS)), [[1, 100], [1, 20], [21, 40], [41, 60], [61, 80], [81, 100]]);
+test('Auto and seven bands (101 to 120 and 121 to 150 since SPEC-126); a band brings both levels inside it, and Auto opens all 150 again', () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(Q.QUIZ_BANDS)), [[1, 150], [1, 20], [21, 40], [41, 60], [61, 80], [81, 100], [101, 120], [121, 150]]);
   fresh();
   Q.quizSetLevel('math', 70);
   Q.quizSetBand(2);   // 21 to 40: maths comes down to 40, words start at 21
   assert.deepEqual([lv().band, lv().math.use, lv().math.best, lv().words.use, lv().words.best], [2, 40, 40, 21, 21]);
   Q.quizSetBand(0);
   assert.deepEqual([lv().band, lv().math.use, lv().words.use], [0, 40, 21], 'Auto changed the levels');
-  for (let i = 0; i < 70; i++) Q.quizFirstAnswer('math', true);
-  assert.equal(lv().math.use, 100, 'on Auto the level does not move across all 100');
-  for (const bad of [-1, 6, 1.5, '2', null]) { Q.quizSetBand(bad); assert.equal(lv().band, 0); }
+  for (let i = 0; i < 120; i++) Q.quizFirstAnswer('math', true);
+  assert.equal(lv().math.use, 150, 'on Auto the level does not move across all 150');
+  Q.quizSetBand(7);
+  assert.deepEqual([lv().band, lv().math.use, lv().words.use], [7, 150, 121]);
+  Q.quizSetBand(6);
+  assert.deepEqual([lv().math.use, lv().words.use], [120, 120]);
+  Q.quizSetBand(0);
+  for (const bad of [-1, 8, 1.5, '2', null]) { Q.quizSetBand(bad); assert.equal(lv().band, 0); }
 });
 
 test('the parent sets a level to any whole number inside the band: it is the level in use and the level the child sees, and the fast start ends', () => {
@@ -397,7 +406,7 @@ test('the parent sets a level to any whole number inside the band: it is the lev
   assert.equal(Q.quizFirstAnswer('math', true), 41);
   Q.quizSetLevel('math', 12);
   assert.deepEqual([lv().math.use, lv().math.best], [12, 12], 'the parent could not set a lower level');
-  Q.quizSetLevel('words', 250); assert.equal(lv().words.use, 100);
+  Q.quizSetLevel('words', 250); assert.equal(lv().words.use, 150);
   Q.quizSetLevel('words', -4); assert.equal(lv().words.use, 1);
   Q.quizSetBand(4); Q.quizSetLevel('words', 5);
   assert.deepEqual([lv().words.use, lv().words.best], [61, 61], 'a level outside the band was accepted');
@@ -479,8 +488,10 @@ function workOut(q) {
 test('each ten levels have their own kinds of maths question, as the spec lists them', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(Q.QUIZ_MATH_ROWS)), [
     ['count', 'add', 'take', 'more', 'next'], ['add', 'take', 'skip'], ['add', 'take', 'bigger', 'missing'], ['add', 'take', 'double', 'half', 'times'], ['times'],
-    ['divide', 'missingTimes'], ['times', 'divide', 'sequence'], ['fraction', 'round'], ['twoStep', 'longTimes'], ['brackets', 'fraction', 'doubling']]);
-  assert.deepEqual([1, 10, 11, 20, 21, 50, 51, 91, 100].map(Q.quizRowOf), [0, 0, 1, 1, 2, 4, 5, 9, 9]);
+    ['divide', 'missingTimes'], ['times', 'divide', 'sequence'], ['fraction', 'round'], ['twoStep', 'longTimes'], ['brackets', 'fraction', 'doubling'],
+    // SPEC-126: levels 101 to 150
+    ['negative', 'order'], ['decimal', 'percent'], ['ratio', 'simplify', 'fracAdd'], ['equation', 'square'], ['equationNeg', 'power', 'percentChange', 'mean']]);
+  assert.deepEqual([1, 10, 11, 20, 21, 50, 51, 91, 100, 101, 110, 111, 141, 150, 151, 400].map(Q.quizRowOf), [0, 0, 1, 1, 2, 4, 5, 9, 9, 10, 10, 11, 14, 14, 14, 14]);
 });
 
 test('at every level from 11 to 100 every maths question has different answers, exactly one is right, and it is the right sum', () => {
@@ -563,4 +574,144 @@ test('SPEC-016 D: the limits for hints and swaps, the lower reward after a hint,
   assert.match(game, /#quizPanel \.qrow button\{[^}]*min-height:48px/, 'every button is at least 48 px tall');
   const privacy = fs.readFileSync(path.join(root, 'www', 'privacy.html'), 'utf8');
   assert.match(privacy, /how many times the Hint button was used and how many questions were swapped/);
+});
+
+// ---- Levels 101 to 150 (0.6.265, SPEC-126, EPIC-15) ----
+// Works out the right value of a question of levels 101 to 150 again, from its words only (not from the game's own sum)
+const frac = s => { const m = String(s).match(/^(-?\d+)\/(\d+)$/); return m ? Number(m[1]) / Number(m[2]) : Number(s); };
+const SUPS = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function teenWorkOut(q) {
+  const t = q.text, k = q.kind, n = (t.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+  let m;
+  if ((m = t.match(/^What is (.+)\?$/)) && !/mean|%/.test(t)) {
+    const expr = m[1].replace(/−/g, '-').replace(/×/g, '*').replace(/÷/g, '/').replace(/√(\d+)/g, 'Math.sqrt($1)').replace(/²/g, '**2')
+      .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, s => '**' + [...s].map(c => SUPS.indexOf(c)).join(''));
+    assert.match(expr, /^[\d\s.+\-*/()Mathsqrt]+$/, 'an unexpected sign in: ' + t);
+    return Function('return ' + expr)();
+  }
+  if ((m = t.match(/^Share (\d+) in the ratio (\d+) : (\d+)\. The bigger share\?$/))) { const [a, b] = [+m[2], +m[3]]; return +m[1] * Math.max(a, b) / (a + b); }
+  if ((m = t.match(/^Simplify (\d+)\/(\d+)\.$/))) return +m[1] / +m[2];
+  if ((m = t.match(/^(-?\d*)x(?: ([+−]) (\d+))? = (-?\d+)\. x = \?$/))) {
+    const a = m[1] === '' ? 1 : +m[1], c = m[2] ? (m[2] === '+' ? 1 : -1) * +m[3] : 0;
+    return (+m[4] - c) / a;
+  }
+  if ((m = t.match(/^What is (\d+)% of (\d+)\?$/))) return +m[1] * +m[2] / 100;
+  if ((m = t.match(/^(\d+) goes (up|down) by (\d+)%\. Now\?$/))) return +m[1] * (1 + (m[2] === 'up' ? 1 : -1) * +m[3] / 100);
+  if ((m = t.match(/^What is the mean of ([\d, ]+)\?$/))) { const l = m[1].split(', ').map(Number); return l.reduce((s, v) => s + v, 0) / l.length; }
+  throw new Error('a question the test cannot read: ' + k + ' ' + t);
+}
+
+test('SPEC-126: 1,000 random questions for each maths row of levels 101 to 150 have three different answers and exactly one right one, worked out again from the words', () => {
+  for (let row = 10; row < 15; row++) {
+    const rnd = stream(126 + row), kinds = new Set();
+    for (let i = 0; i < 1000; i++) {
+      const level = row * 10 + 1 + (i % 10), kind = Q.QUIZ_MATH_ROWS[row][i % Q.QUIZ_MATH_ROWS[row].length];
+      const q = Q.makeQuestion(kind, rnd, level), at = kind + ' at level ' + level + ': ' + q.text + ' ' + q.answers.map(a => a.label);
+      kinds.add(q.kind);
+      assert.equal(q.kind, kind, at);
+      assert.ok(q.key.startsWith(kind + ':'), at);
+      assert.equal(q.answers.length, 3, at);
+      const labels = q.answers.map(a => a.label), values = labels.map(frac);
+      assert.equal(new Set(labels).size, 3, 'answers are not all different, ' + at);
+      for (const v of values) assert.ok(Number.isFinite(v), 'an answer is not a number, ' + at);
+      const want = teenWorkOut(q);
+      assert.ok(Math.abs(values[q.right] - want) < 1e-9, 'the marked answer is not the right one, ' + at + ' (want ' + want + ')');
+      assert.equal(values.filter(v => Math.abs(v - want) < 1e-9).length, 1, 'more than one right answer (the same value in another form), ' + at);
+      if (kind === 'simplify') { const [p, r] = labels[q.right].split('/').map(Number); let a = p, b = r; while (b) [a, b] = [b, a % b]; assert.equal(a, 1, 'not in its simplest form, ' + at); }
+      if (Number.isInteger(want)) for (const l of labels) assert.match(l, /^-?\d+(\/\d+)?$/, 'a whole answer with a decimal wrong answer, ' + at);
+      for (const l of labels) assert.ok(!/\.\d{4,}/.test(l), 'an answer with more than three decimals, ' + at);
+      assert.ok(q.hint && q.hint.drop === true, 'no hint, ' + at);
+      assert.ok(typeof q.say === 'string' && q.say.length > 0 && !/[−×÷√²%⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(q.say), 'Read to me words still hold a sign: ' + q.say);
+      const words = q.text.split(/\s+/).filter(w => /[A-Za-z]{2}/.test(w));
+      assert.ok(words.length <= 10, 'too many words: ' + q.text);
+    }
+    assert.equal(kinds.size, Q.QUIZ_MATH_ROWS[row].length, 'row ' + (row + 1) + ' does not use all its kinds');
+  }
+});
+
+test('SPEC-126: the maths of levels 101 to 150 is what the spec lists for each row', () => {
+  const rnd = stream(1260), many = (kind, level, n = 400) => Array.from({ length: n }, () => Q.makeQuestion(kind, rnd, level));
+  // 101 to 110: negative numbers from -20 to 20; the order of operations
+  for (const q of many('negative', 110)) { for (const v of q.text.match(/-?\d+/g).map(Number)) assert.ok(v >= -20 && v <= 20, q.text); assert.match(q.text, /-\d/); }
+  for (const q of many('order', 105)) assert.match(q.text, /[+−].*[×÷]|[×÷].*[+−]/);
+  // 111 to 120: decimals to two places; percent of a number (10, 25, 50, 75 first, then 5, 15 and 20)
+  assert.ok(many('decimal', 120).some(q => /\d\.\d\d/.test(q.text)) && many('decimal', 111).every(q => !/\d\.\d\d\d/.test(q.text)));
+  for (const q of many('percent', 111)) assert.match(q.text, /^What is (10|25|50|75)% of/);
+  assert.ok(many('percent', 120).some(q => /^What is (5|15|20)% of/.test(q.text)));
+  // 121 to 130: ratio, simplify, adding fractions with the same bottom number
+  for (const q of many('fracAdd', 125)) { const [, b1, , b2] = q.text.match(/(\d+)\/(\d+) \+ (\d+)\/(\d+)/).slice(1); assert.equal(b1, b2); }
+  // 131 to 140: equations of one and two steps; squares to 15 × 15 and roots to √225
+  assert.ok(many('equation', 140).some(q => /^\d+x [+−]/.test(q.text)) && many('equation', 131).some(q => /^x [+−]/.test(q.text)));
+  for (const q of many('square', 140)) assert.ok(Math.max(...q.text.match(/\d+/g).map(Number)) <= 225, q.text);
+  // 141 to 150: equations with negatives, powers, percent up and down, the mean
+  assert.ok(many('equationNeg', 145).some(q => /= -\d|x = \?$/.test(q.text) && /-/.test(q.text)));
+  assert.ok(many('power', 150).some(q => /[⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(q.text)));
+  assert.ok(many('percentChange', 145).some(q => / up /.test(q.text)) && many('percentChange', 145).some(q => / down /.test(q.text)));
+  for (const q of many('mean', 150)) assert.ok(Number.isInteger(frac(q.answers[q.right].label)), 'the mean is not a whole number: ' + q.text);
+  // the levels below 101 are not changed: the same kinds, and no question of a new kind there
+  for (let level = 1; level <= 100; level++) for (const k of Q.QUIZ_MATH_ROWS[Q.quizRowOf(level)]) assert.ok(!['negative', 'order', 'decimal', 'percent', 'ratio', 'simplify', 'fracAdd', 'equation', 'square', 'equationNeg', 'power', 'percentChange', 'mean'].includes(k));
+});
+
+test('SPEC-126: Read to me says the signs as words', () => {
+  assert.equal(Q.quizSayText('2x − 5 = -11. x = ?'), '2 x minus 5 equals minus 11. x equals ?');
+  assert.equal(Q.quizSayText('What is √144?'), 'What is the square root of 144?');
+  assert.equal(Q.quizSayText('What is 2⁵?'), 'What is 2 to the power of 5?');
+  assert.equal(Q.quizSayText('What is 12²?'), 'What is 12 squared?');
+  assert.equal(Q.quizSayText('What is 15% of 60?'), 'What is 15 percent of 60?');
+  assert.equal(Q.quizSayText('What is 1/5 + 2/5?'), 'What is 1 over 5 plus 2 over 5?');
+  assert.equal(Q.quizSayText('What is -3 + (-4)?'), 'What is minus 3 plus minus 4?');
+});
+
+test('SPEC-126: the words of levels 101 to 150 come from the PM\'s files: 9 letters at 101 to 110 up to 13 or 14 at 141 to 150, each with a clue of ten words at most', () => {
+  const dir = path.join(root, 'www', 'quiz'), letters = [[9], [10], [11], [12], [13, 14]];
+  const rude = ['sex', 'sexy', 'porn', 'nude', 'naked', 'kill', 'killer', 'murder', 'drug', 'drugs', 'gun', 'weapon', 'beer', 'wine', 'alcohol', 'cigarette', 'tobacco', 'suicide', 'blood', 'dead', 'death', 'hate', 'stupid', 'idiot',
+    'sexe', 'drogue', 'tuer', 'mort', 'arme', 'alcool', 'sexo', 'droga', 'matar', 'muerte', 'arma', 'tonto', 'idiota'];
+  const files = {};
+  for (const lang of ['en', 'fr', 'es']) {
+    const text = fs.readFileSync(path.join(dir, 'words-teen-' + lang + '.tsv'), 'utf8');
+    const rows = Q.quizTeenParse(text);
+    files[lang] = rows;
+    assert.equal(rows.length, 5);
+    rows.forEach((row, r) => {
+      assert.ok(row.length >= 15, lang + ' row ' + (r + 11) + ' has only ' + row.length + ' words');
+      for (const [w, pic, clue] of row) {
+        assert.ok(letters[r].includes([...w].length), lang + ': ' + w + ' is in the wrong row');
+        assert.match(w, /^\p{Ll}+$/u, lang + ': not a plain word: ' + w);
+        assert.equal(pic, null);
+        assert.ok(clue.split(/\s+/).length <= 10, lang + ': the clue of ' + w + ' is longer than ten words');
+        // one clue in the PM's French file names its own word (reported to the PM in CHANGELOG.md, Built differently)
+        if (!(lang === 'fr' && w === 'multiplication')) assert.ok(!clue.toLowerCase().includes(w), lang + ': the clue of ' + w + ' gives the word away');
+        for (const bad of rude) assert.ok(w !== bad && !new RegExp('\\b' + bad + '\\b', 'iu').test(clue), lang + ': ' + w + ' or its clue uses "' + bad + '"');
+      }
+      assert.equal(new Set(row.map(e => e[0])).size, row.length, lang + ' row ' + (r + 11) + ' lists a word twice');
+    });
+  }
+  // the English rows are in the game itself, the same as the file (French and Spanish are read from their files)
+  assert.deepEqual(JSON.parse(JSON.stringify(Q.QUIZ_TEEN_WORDS.en)), JSON.parse(JSON.stringify(files.en)), 'the English words in the game are not the same as www/quiz/words-teen-en.tsv');
+  assert.deepEqual(JSON.parse(JSON.stringify(Q.QUIZ_WORD_ROWS.slice(10))), JSON.parse(JSON.stringify(files.en)));
+  assert.equal(files.en.flat().length, 125);
+  // licence and assets rows
+  assert.ok(fs.existsSync(path.join(root, 'docs', 'licences', 'drenerics-quiz-words-teen.txt')));
+  const assets = fs.readFileSync(path.join(root, 'docs', 'ASSETS.md'), 'utf8');
+  for (const lang of ['en', 'fr', 'es']) assert.ok(assets.includes('words-teen-' + lang + '.tsv'), 'docs/ASSETS.md has no row for words-teen-' + lang + '.tsv');
+});
+
+test('SPEC-126: a long word shows its meaning in italics and no picture, and more than 10 letters take two lines of boxes', () => {
+  const rnd = stream(9126);
+  for (let i = 0; i < 300; i++) {
+    const q = Q.makeQuestion('word', rnd, 101 + (i % 50), 101);
+    assert.equal(q.clue, null);
+    assert.ok(q.mean && q.say.includes(q.mean), q.word);
+    assert.ok(q.word.length >= 9, q.word);
+  }
+  const ui = friendCode.slice(friendCode.indexOf('const quizClueHtml'), friendCode.indexOf('function openQuiz'));
+  assert.match(ui, /class="qmean"/);
+  assert.match(ui, /two = n > 10/);
+  assert.match(game, /#quizPanel \.qmean\{font-style:italic/);
+  assert.match(game, /#quizPanel \.qslots\.two\{flex-wrap:wrap/);
+  // the quiz friends and the trading post riddles both draw the clue and the boxes the same way
+  assert.equal((game.match(/quizClueHtml\(q\)/g) || []).length, 2);
+  assert.equal((game.match(/quizSlotsOpen\(q\)/g) || []).length, 2);
+  // the clue's words go through the tables of lines (SPEC-117)
+  assert.match(game, /langTable\('quizTeen', QUIZ_TEEN_TEXT\)/);
 });

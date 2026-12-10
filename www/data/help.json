@@ -43,6 +43,28 @@
       ]
     },
     {
+      "id": "quiz-for-teens",
+      "section": "grownups",
+      "title": "My child is a teenager. Is the quiz too easy?",
+      "path": "/help/quiz-for-teens/",
+      "changed": "10 December 2026",
+      "text": [
+        "Levels now go to 150. Choose \"Levels 121 to 150\" in Learning level, or leave Auto on and the levels rise as your child answers.",
+        "Learning level is in the game under Settings, For grown-ups, and on the parents page under Learning."
+      ]
+    },
+    {
+      "id": "levels-101-150",
+      "section": "grownups",
+      "title": "What do levels 101 to 150 cover?",
+      "path": "/help/levels-101-150/",
+      "changed": "10 December 2026",
+      "text": [
+        "Negative numbers, decimals, percentages, ratios, equations, powers and roots, and words of 9 to 14 letters.",
+        "Each long word comes with a short clue to its meaning instead of a picture. There are still three answers to tap, and nothing is typed."
+      ]
+    },
+    {
       "id": "play-nine-and-over",
       "section": "grownups",
       "title": "Why does Google Play say 9 and over?",

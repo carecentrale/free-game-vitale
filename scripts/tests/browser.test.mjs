@@ -2341,7 +2341,8 @@ const askAtLevel = async (page, kind) => {
     return { level: p.querySelector('.qlvl').textContent, text: p.querySelector('.qtext').textContent, answers: [...p.querySelectorAll('.qa')].map(b => b.textContent),
       img: img ? { src: img.getAttribute('src'), drawn: img.complete && img.naturalWidth > 0, w: img.getBoundingClientRect().width } : null,
       slots: [...p.querySelectorAll('.qs')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width)]; }),
-      tiles: [...p.querySelectorAll('.qt')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width)]; }), width: innerWidth }; });
+      tiles: [...p.querySelectorAll('.qt')].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.width)]; }), width: innerWidth,
+      mean: p.querySelector('.qmean') ? p.querySelector('.qmean').textContent : null }; });
   return { q, panel };
 };
 
@@ -2403,15 +2404,15 @@ test('learning level: three right first maths answers give "Maths level 16" with
     assert.deepEqual(errors, [], errors.join('\n'));
   }, { saves: [readyGame()], quiz: true }));
 
-test('learning level in the parent area: Auto and five bands, a level setter for each subject with no typing, and "Start levels again" that asks first', { skip, timeout: 300000 }, () =>
+test('learning level in the parent area: Auto and seven bands, a level setter for each subject with no typing, and "Start levels again" that asks first', { skip, timeout: 300000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
     assert.equal(await openParentArea(page), true, 'the parent area has no Learning level part');
     let s = await learnState(page);
     assert.match(s.text, /^Learning level/);
-    assert.deepEqual(s.bands, ['Auto', 'Levels 1 to 20 (about ages 6 to 7)', 'Levels 21 to 40 (about ages 7 to 8)', 'Levels 41 to 60 (about ages 9 to 10)', 'Levels 61 to 80 (about ages 10 to 11)', 'Levels 81 to 100 (about ages 11 to 12)']);
+    assert.deepEqual(s.bands, ['Auto', 'Levels 1 to 20 (about ages 6 to 7)', 'Levels 21 to 40 (about ages 7 to 8)', 'Levels 41 to 60 (about ages 9 to 10)', 'Levels 61 to 80 (about ages 10 to 11)', 'Levels 81 to 100 (about ages 11 to 12)', 'Levels 101 to 120 (about ages 12 to 14)', 'Levels 121 to 150 (about ages 14 to 17)']);   // the last two: SPEC-126
     assert.equal(s.chosen, 0);
-    assert.deepEqual(s.sliders, [['math', 1, 100, 1], ['words', 1, 100, 1]]);
+    assert.deepEqual(s.sliders, [['math', 1, 150, 1], ['words', 1, 150, 1]]);
     assert.equal(s.steps, 4, 'plus and minus buttons for both subjects');
     assert.equal(s.typing, 0, 'the parent area has a place to type a level');
     assert.equal(s.restart, true);
@@ -2452,6 +2453,13 @@ test('learning level in the parent area: Auto and five bands, a level setter for
     assert.deepEqual(await page.evaluate(() => { const l = window.gameTest.quizLevels; return [l.band, l.math.use, l.words.use]; }), [1, 20, 20]);
     const longest = await page.evaluate(() => { const g = window.gameTest; let n = 0; for (let i = 0; i < 400; i++) { const q = g.nextQuestion(); if (q.kind === 'word') n = Math.max(n, q.word.length); } return n; });
     assert.equal(longest, 4);
+    // SPEC-126: "Levels 121 to 150" keeps every question at levels 121 to 150 (rows 13 to 15)
+    await page.evaluate(() => document.querySelector('#learnLevel [data-band="7"]').click());
+    assert.deepEqual(await page.evaluate(() => { const l = window.gameTest.quizLevels; return [l.band, l.math.use, l.words.use]; }), [7, 121, 121]);
+    assert.deepEqual((await learnState(page)).sliders, [['math', 121, 150, 121], ['words', 121, 150, 121]]);
+    const teen = await page.evaluate(() => { const g = window.gameTest, out = { kinds: [], short: 0, clueless: 0 }; for (let i = 0; i < 400; i++) { const q = g.nextQuestion(); if (q.kind === 'word') { if (q.word.length < 11) out.short++; if (!q.mean || q.clue) out.clueless++; } else out.kinds.push(q.kind); } out.kinds = [...new Set(out.kinds)].sort(); return out; });
+    assert.deepEqual(teen, { kinds: ['fracAdd', 'ratio', 'simplify'], short: 0, clueless: 0 });
+    await page.evaluate(() => document.querySelector('#learnLevel [data-band="1"]').click());
     // "Start levels again" asks first; No keeps the levels, Yes sets both to the first level of the band
     await page.evaluate(() => document.getElementById('learnRestart').click());
     assert.match((await learnState(page)).text, /Are you sure\?/);
@@ -2468,13 +2476,13 @@ test('learning level in the parent area: Auto and five bands, a level setter for
   }, { saves: [readyGame()], quiz: true }));
 
 for (const [name, device] of [['a phone held upright', { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true }], ['a phone held sideways', { viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true }]])
-  test('learning level on ' + name + ': a 5-letter word shows its picture, a 6-letter word shows none, and an 8-letter word fits the screen', { skip, timeout: 300000 }, () =>
+  test('learning level on ' + name + ': a 5-letter word shows its picture, a 6-letter word shows none, and an 8-letter and a 13-letter word (two lines, SPEC-126) fit the screen', { skip, timeout: 300000 }, () =>
     withGame(async (page, errors) => {
       await playing(page);
-      for (const [level, letters] of [[45, 5], [55, 6], [100, 8]]) {
+      for (const [level, letters] of [[45, 5], [55, 6], [100, 8], [150, 13]]) {   // 150: SPEC-126, the longest words on two lines with a clue
         await page.evaluate(level => window.gameTest.setQuizLevels({ band: 0, math: { use: 1, best: 1 }, words: { use: level, best: level, fast: false } }), level);
         let a = null;
-        for (let tries = 0; tries < 12; tries++) {   // (one word in four comes from the row below)
+        for (let tries = 0; tries < 20; tries++) {   // (one word in four comes from the row below)
           a = await askAtLevel(page, 'word');
           if (a.q.word.length === letters) break;
           await page.evaluate(() => window.gameTest.quizNotNow());
@@ -2483,6 +2491,7 @@ for (const [name, device] of [['a phone held upright', { viewport: { width: 360,
         assert.equal(a.panel.level, 'Words level ' + level);
         if (letters <= 5) { assert.equal(a.panel.img.drawn, true, 'the picture of ' + a.q.word + ' was not drawn'); assert.ok(a.panel.img.w >= 56, 'the picture is too small'); }
         else assert.equal(a.panel.img, null, a.q.word + ' shows a picture');
+        if (level > 100) assert.equal(a.panel.mean, 'Clue: ' + a.q.mean, 'no meaning clue for ' + a.q.word);
         assert.equal(a.panel.slots.length, letters);
         for (const [l, r] of [...a.panel.slots, ...a.panel.tiles]) assert.ok(l >= 0 && r <= a.panel.width, 'a letter is off the screen: ' + l + ' to ' + r + ' of ' + a.panel.width);
         for (const [, , w] of a.panel.tiles) assert.ok(w >= 48, 'a letter tile is smaller than 48 px: ' + w);

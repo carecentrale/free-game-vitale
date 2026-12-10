@@ -76,7 +76,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 // growing (a ratchet): every release that moves words into tables lowers it, and it reaches 0 when step 2 is finished.
 // Not counted: the tables themselves, words sent in records or reports, shader and style text, the release notes
 // (GAME_HISTORY: old release notes stay English, SPEC-117) and English-word puzzles and lessons that SPEC-118 rewrites per language.
-export const ENGLISH_ONLY = ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS'];
+export const ENGLISH_ONLY = ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS', 'QUIZ_TEEN_WORDS'];   // QUIZ_TEEN_WORDS (SPEC-126): the PM writes the words and clues per language (www/quiz/words-teen-xx.tsv), never translated
 const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|langTable|tx|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
 const NOT_SHOWN_SET = /^(vertexShader|fragmentShader|cssText|font|className|id|src|href|type|name|key)$/;
 const prose = s => { const t = s.replace(/<[^>]*>/g, ' '); return /[A-Za-z]{2,}[^{}]*\s[A-Za-z]{2,}/.test(t) && !/(uniform |varying |#include|gl_|vec[234]\(|:\s*[\w#.-]+;)/.test(s); };

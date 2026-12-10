@@ -17,7 +17,7 @@ export function glanceNumbers(save, opts = {}) {
   const week = opts.week || { earned: 0, spent: 0 };
   if (!save || typeof save !== 'object') return { empty: 'nosave', week: { earned: n(week.earned), spent: n(week.spent) } };
   const lv = save.levels && typeof save.levels === 'object' ? save.levels : {};
-  const level = k => { const s = lv[k] && typeof lv[k] === 'object' ? lv[k] : {}; const use = Math.max(1, Math.min(100, n(s.use) || 1)); return { use, best: Math.max(use, Math.min(100, n(s.best))) }; };
+  const level = k => { const s = lv[k] && typeof lv[k] === 'object' ? lv[k] : {}; const use = Math.max(1, Math.min(150, n(s.use) || 1)); return { use, best: Math.max(use, Math.min(150, n(s.best))) }; };
   const q = save.quiz && typeof save.quiz === 'object' ? save.quiz : {};
   const part = k => (q[k] && typeof q[k] === 'object' ? q[k] : {});
   const right = n(part('math').first) + n(part('math').later) + n(part('words').first) + n(part('words').later);

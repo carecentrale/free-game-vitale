@@ -1,0 +1,2 @@
+Quiz word rows 11 to 15 with meaning clues (www/quiz/words-teen-en.tsv, words-teen-fr.tsv, words-teen-es.tsv)
+Written for Adventurers of Drenerics by the product manager on 9 Dec 2026 (SPEC-126). Original work owned by the project; no outside source and no outside licence. English words were checked against the ENABLE word list (public domain), already in scripts/tests/data/enable1.txt, which is not part of the game.

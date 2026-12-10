@@ -80,6 +80,16 @@ Chosen and licence-checked by the product manager (SPEC-004 version 4, 18 Nov 20
 | www/quiz/pics/*.svg (124 files, 217,299 bytes) | Picture clues for word questions of 3 to 5 letters | Twemoji 17.0.3, folder assets/svg, files unchanged. The file for each word is named in `QUIZ_WORD_ROWS` in the game file | Twitter, Inc and other contributors (jdecked/twemoji) | https://github.com/jdecked/twemoji | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ | yes, with the credit in Settings and on www/terms.html | 18 Nov 2026 | twemoji-LICENSE-GRAPHICS.txt |
 | scripts/tests/data/enable1.txt (1,743,363 bytes, 172,823 words) | The word check in the tests: every quiz word must be in it, and share its letters with no other word in it | ENABLE word list (enable1.txt) | Alan Beale and others | https://github.com/dolph/dictionary (copy used); licence statement: https://sources.debian.org/src/scowl/6-2/r/enable/README | Public domain | https://sources.debian.org/src/scowl/6-2/r/enable/README | no: tests only, never copied into www/ or the app | 18 Nov 2026 | enable-word-list.txt |
 
+### Quiz words for levels 101 to 150 (SPEC-126, EPIC-15, added with the feature)
+
+Written by the product manager and delivered in the zip "SPEC-126 assets (for the builder)" (SHA-256 e32548f3...cf22, checked 10 Dec 2026). Checked against the child-safety rules by the builder on 10 Dec 2026. `scripts/tests/quiz.test.mjs` checks every English word against ENABLE (with no ENABLE anagram), its length and its clue.
+
+| Files | Use | Maker | Licence |
+|---|---|---|---|
+| www/quiz/words-teen-en.tsv | Quiz words, levels 101-150, English, with clues (SPEC-126) | Written by the product manager, 9 Dec 2026 | Project's own work (docs/licences/drenerics-quiz-words-teen.txt) |
+| www/quiz/words-teen-fr.tsv | Quiz words, levels 101-150, French, with clues (SPEC-126) | Written by the product manager, 9 Dec 2026 | Project's own work (docs/licences/drenerics-quiz-words-teen.txt) |
+| www/quiz/words-teen-es.tsv | Quiz words, levels 101-150, Spanish, with clues (SPEC-126) | Written by the product manager, 9 Dec 2026 | Project's own work (docs/licences/drenerics-quiz-words-teen.txt) |
+
 ## 3D models for SPEC-033 (added with the feature)
 
 

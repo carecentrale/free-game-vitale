@@ -115,7 +115,7 @@ test('home page: first screen with the heading, a picture and Play now; the four
   for (const s of ['<h1>Dig, build and explore a world of blocks</h1>', 'A block-building adventure for kids, families and anyone who loves to build.',
     'Play free in your browser on tablets, phones and computers, or get the Android app. No sign-in needed.',
     '<h3>Dig and build</h3>', '<h3>Find gems and grow stronger</h3>', '<h3>Meet Vital and the quiz friends</h3>', '<h3>Play with friends</h3>',
-    'Learn while playing', '<h2>Transform screen time into learning</h2>', '100 maths levels and 100 word levels', 'Levels follow your child and never go down',
+    'Learn while playing', '<h2>Transform screen time into learning</h2>', '150 maths levels and 150 word levels', 'Levels follow your child and never go down',
     'No timers on questions, no pressure', "See your child's levels in the parent area", 'Fun at any age, with parents and teachers in control',
     'Private worlds, never public', 'Coming soon', 'For teachers and schools', 'href="/teachers.html"', 'href="/how-to-play.html#grownups">All parental controls',
     '<h2 style="margin:0">What is new</h2>', 'href="/release-notes.html">See all changes', 'Ready for an adventure?',

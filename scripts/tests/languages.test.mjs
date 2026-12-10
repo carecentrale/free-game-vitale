@@ -218,7 +218,7 @@ const INLINE_MAX = 1023;
 test('words written in code never grow (tables of data are registered with their line fields)', () => {
   const left = inlineLines(game);
   assert.ok(left.length <= INLINE_MAX, left.length + ' lines written in code, more than ' + INLINE_MAX + ': put new words in a table. Newest: ' + left.slice(-3).map(x => x.line + ' ' + x.text.slice(0, 50)).join(' | '));
-  assert.deepEqual(ENGLISH_ONLY, ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS']);
+  assert.deepEqual(ENGLISH_ONLY, ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS', 'QUIZ_TEEN_WORDS']);   // QUIZ_TEEN_WORDS: SPEC-126's word lists, written per language by the PM
   const lines = gameLines(game).lines;
   // data tables: ids and names that stay are not lines, their line fields are
   assert.equal(lines['staffJob.cook.dept'], undefined);

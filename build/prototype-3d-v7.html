@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.264 (3D)</title>
+<title>Adventurers of Drenerics v0.6.265 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -377,6 +377,8 @@
   #quizPanel .qslots{--n:5;--t:min(clamp(48px,13vmin,64px),calc((min(560px,100vw) - 64px - (var(--n) - 1)*8px)/var(--n)))}
   #quizPanel .qslots .qs{width:var(--t);height:var(--t);font-size:calc(var(--t)*.58);padding:0}
   #quizPanel .qtiles{flex-wrap:wrap}
+  #quizPanel .qslots.two{flex-wrap:wrap;max-width:calc(var(--n)*var(--t) + (var(--n) - 1)*8px);margin-left:auto;margin-right:auto}
+  #quizPanel .qmean{font-style:italic;margin-top:6px;font-size:clamp(15px,4vmin,19px)}
   #quizPanel .qa.out{opacity:.25}
   #quizPanel .qslots,#quizPanel .qtiles{display:flex;gap:8px;justify-content:center;margin-top:8px}
   #quizPanel .qs,#quizPanel .qt{width:clamp(48px,13vmin,64px);height:clamp(48px,13vmin,64px);border-radius:12px;font-family:inherit;font-size:clamp(26px,7vmin,38px);font-weight:700;color:#fff;cursor:pointer;padding:0;box-sizing:border-box}
@@ -8801,6 +8803,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.265', title: 'Quiz levels up to 150', items: [
+    'Quiz friends now go up to level 150, with equations, percentages and really long words for older players.',
+    'From level 101 there are negative numbers, decimals, percentages, ratios, equations, powers and roots. Long words of 9 to 14 letters come with a clue to their meaning, and a Read to me button can say the question aloud.',
+    'Grown-ups can choose two new ranges in Learning level: Levels 101 to 120 and Levels 121 to 150.',
+  ] },
   { v: '0.6.264', title: 'Language, part 2', items: [
     'More of the game is ready for French and Spanish: castle folk, puzzles, missions, Vital\'s first adventure, bird and snow facts and many more. The game stays in English until French and Spanish are turned on.',
   ] },
@@ -13346,7 +13353,7 @@ function teachEnd() {
 }
 function teachStart(subject) {
   mir.teach.talks++;
-  teach = { subject, level: quizLevels[subject].use, lesson: null, q: null, tries: 0, whys: 0, replies: 0, right: 0, asked: 0, ended: false };
+  teach = { subject, level: Math.min(100, quizLevels[subject].use), lesson: null, q: null, tries: 0, whys: 0, replies: 0, right: 0, asked: 0, ended: false };
   logEvent('teacher_talk', subject + ' start built-in');
   teachAsk('first');
 }
@@ -13411,7 +13418,7 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
 // ---- Quiz questions (0.6.63, SPEC-003): made at random by this code, which also works out the right answer ----
 // No internet and no AI at play time. Nothing about questions or answers is stored, logged or sent: the last 10
 // questions are remembered only while the game is open, so that none repeats. From 0.6.72 (SPEC-004) the questions
-// follow a learning level from 1 to 100 for maths and for words.
+// follow a learning level from 1 to 100 for maths and for words; from 0.6.265 (SPEC-126) from 1 to 150.
 const QUIZ_COUNT_SHAPES = { star: 'stars', heart: 'hearts', gem: 'gems', ball: 'balls', block: 'blocks' };   // pictures to count, and their names
 const QUIZ_PATTERN_SHAPES = ['ball', 'block', 'triangle', 'star'];
 const QUIZ_MATH_KINDS = ['count', 'add', 'take', 'more', 'next'];   // levels 1 to 10: count pictures; add; take away; which is more; what comes next
@@ -13430,7 +13437,7 @@ const QUIZ_MATH_ROWS = [
   ['brackets', 'fraction', 'doubling'],             // 91 to 100: brackets; a fifth or a tenth; sequences that double or halve
 ];
 const quizSubject = kind => kind === 'word' ? 'words' : 'math';
-const quizRowOf = level => Math.max(0, Math.min(9, Math.floor((level - 1) / 10)));
+const quizRowOf = level => Math.max(0, Math.min(14, Math.floor((level - 1) / 10)));   // 15 rows since SPEC-126
 // Words to spell (0.6.72, SPEC-004): one row for every ten levels, 3 letters at the start and 8 at the end. A word of
 // 3 to 5 letters has a picture clue: the name of its Twemoji file in www/quiz/pics/. A word of 6 letters or more has none.
 // Every word is checked by scripts/tests/quiz.test.mjs against the ENABLE word list (which is not part of the game).
@@ -13446,8 +13453,193 @@ const QUIZ_WORD_ROWS = [
   'necktie fishing camping running dancing mermaid stadium toolbox luggage bouquet diamond chicken bicycle blossom blanket cushion morning evening library whisper thunder brother sweater biscuit spinach cabbage firefly',
   'kangaroo elephant squirrel flamingo hedgehog scorpion mosquito dinosaur mushroom sandwich broccoli cucumber backpack calendar envelope scissors notebook keyboard airplane lollipop dumpling fountain mountain necklace baseball football softball carousel birthday hospital question thinking computer daughter children sunshine snowball starfish goldfish bathroom homework cupboard campfire sailboat firework'
 ].map(row => row.split(' ').map(w => w.split(':')));
-// Every word as [word, picture file or null, first level, last level]
-const QUIZ_WORDS = QUIZ_WORD_ROWS.flatMap((row, r) => row.map(([w, pic]) => [w, pic || null, r * 10 + 1, r * 10 + 10]));
+// ---- Levels 101 to 150 (0.6.265, SPEC-126, EPIC-15): five more rows of maths and words for older players ----
+// Maths rows 11 to 15: negative numbers and the order of operations; decimals and percent of a number;
+// ratios, simplest fractions and adding fractions; equations, squares and roots; equations with negative numbers, powers,
+// percent up or down and the mean. Three answer buttons as before: the wrong ones are likely slips (a sign, the order of
+// operations, the decimal point), and nothing is typed. Numbers follow the game's language (0,4 in French) through langNum.
+// Words rows 11 to 15: 9 letters (101 to 110) up to 13 or 14 (141 to 150), no picture: a meaning clue of at most ten words
+// above the tiles. The English rows are www/quiz/words-teen-en.tsv, copied here (quiz.test.mjs checks they are the same);
+// French and Spanish rows are read from words-teen-fr.tsv and words-teen-es.tsv when the game speaks that language.
+const QUIZ_TOP = 150;   // the highest level (SPEC-126; 100 before)
+const QUIZ_TEEN_TEXT = {
+  whatIs: 'What is {q}?', share: 'Share {n} in the ratio {a} : {b}. The bigger share?', simplify: 'Simplify {f}.', solve: '{eq}. x = ?',
+  percentOf: 'What is {p}% of {n}?', up: '{n} goes up by {p}%. Now?', down: '{n} goes down by {p}%. Now?', mean: 'What is the mean of {list}?',
+  clue: 'Clue: {c}', spell: 'Spell the word.', read: 'Read to me',
+  // Read to me: the question in words ("2x − 5 = −11" is read "2 x minus 5 equals minus 11")
+  say: { plus: 'plus', minus: 'minus', times: 'times', divide: 'divided by', equals: 'equals', root: 'the square root of', squared: 'squared',
+    power: 'to the power of', percent: 'percent', over: 'over', ratio: 'to' },
+};
+QUIZ_MATH_ROWS.push(
+  ['negative', 'order'],                            // 101 to 110: negative numbers (-20 to 20); the order of operations
+  ['decimal', 'percent'],                           // 111 to 120: decimals; percent of a number
+  ['ratio', 'simplify', 'fracAdd'],                 // 121 to 130: share in a ratio; simplify a fraction; add fractions with the same bottom
+  ['equation', 'square'],                           // 131 to 140: one-step and two-step equations; squares and square roots
+  ['equationNeg', 'power', 'percentChange', 'mean'],   // 141 to 150: equations with negatives; powers; percent up or down; the mean
+);
+const QUIZ_TEEN_KINDS = QUIZ_MATH_ROWS.slice(10).flat();
+const QUIZ_TEEN_WORDS = { en: [
+  [['adventure', 'an exciting trip full of surprises'], ['waterfall', 'a river falling over a cliff'], ['chocolate', 'a sweet treat made from cocoa'], ['submarine', 'a ship that travels under the sea'], ['astronaut', 'a person who travels into space'], ['butterfly', 'an insect with large colourful wings'], ['telescope', 'it helps you see faraway stars'], ['crocodile', 'a big reptile with strong jaws'], ['pineapple', 'a spiky tropical fruit'], ['snowflake', 'a tiny piece of falling snow'], ['breakfast', 'the first meal of the day'], ['detective', 'a person who solves mysteries'], ['invention', 'something new that someone made'], ['furniture', 'tables, chairs and beds'], ['jellyfish', 'a soft sea animal that can sting'], ['satellite', 'it goes around the Earth in space'], ['vegetable', 'a plant part you eat, like a carrot'], ['orchestra', 'a big group playing music together'], ['geography', 'the study of places on Earth'], ['lightning', 'a bright flash in a storm'], ['scientist', 'a person who does experiments'], ['carpenter', 'a person who builds with wood'], ['adjective', 'a word that describes a noun'], ['porcupine', 'an animal covered in sharp quills']],
+  [['lighthouse', 'a tower with a light for ships'], ['friendship', 'what two good friends share'], ['microscope', 'it makes tiny things look big'], ['volleyball', 'a game where you hit a ball over a net'], ['strawberry', 'a red fruit with seeds outside'], ['everything', 'all things'], ['playground', 'a place with swings and slides'], ['waterproof', 'it keeps water out'], ['motorcycle', 'a two-wheeled vehicle with an engine'], ['basketball', 'a game where you throw a ball into a hoop'], ['blackboard', 'a dark board you write on with chalk'], ['vocabulary', 'all the words you know'], ['tablespoon', 'a big spoon for cooking'], ['adventurer', 'a person who goes on adventures'], ['underwater', 'below the surface of the water'], ['population', 'how many people live in a place'], ['photograph', 'a picture taken with a camera'], ['earthquake', 'when the ground shakes'], ['chimpanzee', 'a clever ape from Africa'], ['helicopter', 'a flying machine with spinning blades'], ['toothbrush', 'you use it to clean your teeth'], ['wheelchair', 'a chair with wheels for getting around'], ['sunglasses', 'dark glasses for bright days'], ['paintbrush', 'a tool for putting on paint'], ['houseplant', 'a plant that grows indoors']],
+  [['thermometer', 'it tells you how hot or cold it is'], ['grasshopper', 'a green insect that jumps far'], ['electricity', 'power that lights up your lamps'], ['imagination', 'making pictures in your mind'], ['caterpillar', 'it turns into a butterfly'], ['temperature', 'how hot or cold something is'], ['environment', 'the world around us, nature'], ['exploration', 'travelling to discover new places'], ['information', 'facts about something'], ['celebration', 'a party for a special day'], ['mathematics', 'the study of numbers and shapes'], ['countryside', 'land with farms and fields'], ['marshmallow', 'a soft sweet you can toast'], ['certificate', 'a paper that shows you did something'], ['application', 'a program on a phone or tablet'], ['hummingbird', 'a tiny bird whose wings hum'], ['electrician', 'a person who fixes wiring'], ['destination', 'the place you are going to'], ['independent', 'able to do things by yourself'], ['measurement', 'finding how long or heavy something is'], ["grandfather", "your parent's father"], ["grandmother", "your parent's mother"], ['firefighter', 'a person who puts out fires'], ['gingerbread', 'a spicy cake or biscuit'], ['sleepwalker', 'a person who walks while asleep']],
+  [['refrigerator', 'it keeps your food cold'], ['encyclopedia', 'a big book of facts on everything'], ['thunderstorm', 'rain with thunder and lightning'], ['construction', 'building something'], ['championship', 'a contest to find the best'], ['kindergarten', 'a class for very young children'], ['neighborhood', 'the streets around your home'], ['instructions', 'steps that tell you what to do'], ['weatherproof', 'it stays fine in any weather'], ['illustration', 'a picture in a book'], ['skateboarder', 'a person who rides a skateboard'], ['headquarters', 'the main office of a group'], ['appreciation', 'being thankful for something'], ['breathtaking', 'so amazing it makes you gasp'], ['agricultural', 'about farms and farming'], ['installation', 'putting something in place'], ['disappointed', 'sad because things went wrong'], ['storytelling', 'telling tales out loud'], ['snowboarding', 'sliding down snow on a board'], ['shuffleboard', 'a game of sliding discs'], ['mathematical', 'about numbers and maths'], ['thanksgiving', 'a holiday for giving thanks'], ['accidentally', 'by mistake'], ['unbelievable', 'too amazing to believe'], ['refreshments', 'snacks and drinks'], ['surroundings', 'the things all around you'], ['disagreement', 'when people think differently']],
+  [['multiplication', 'the maths of times tables'], ['archaeologist', 'a scientist who digs up the past'], ['encouragement', 'kind words that help you keep going'], ['grandchildren', 'the children of your children'], ['communication', 'sharing ideas and messages'], ['refrigeration', 'keeping things cold'], ['extraordinary', 'very, very special'], ['international', 'between many countries'], ['transportation', 'ways of moving people and things'], ['understanding', 'knowing what something means'], ['environmental', 'about nature and the world around us'], ['entertainment', 'shows, games and fun to enjoy'], ['constellation', 'a pattern of stars in the sky'], ['investigation', 'searching carefully for the truth'], ['accomplishment', 'something hard that you finished'], ['determination', 'not giving up'], ['photosynthesis', 'how plants make food from sunlight'], ['responsibility', 'a job that you must take care of'], ['consideration', 'thinking about others'], ['precipitation', 'rain, snow or hail falling'], ['pronunciation', 'how you say a word'], ['electromagnet', 'a magnet made with electricity'], ['circumference', 'the distance around a circle'], ['approximately', 'about, not exactly']],
+].map(row => row.map(([w, c]) => [w, null, c])) };
+QUIZ_WORD_ROWS.push(...QUIZ_TEEN_WORDS.en);
+// The game's language (English in the tests, which run this block alone)
+const quizLang = () => { try { return typeof langLoaded === 'string' ? langLoaded : 'en'; } catch (e) { return 'en'; } };
+// A teen word row (0 to 4) in the game's language; English until that language's file has come
+const quizTeenRow = i => { const L = QUIZ_TEEN_WORDS[quizLang()]; return L && L[i] && L[i].length ? L[i] : QUIZ_TEEN_WORDS.en[i]; };
+// One words-teen-xx.tsv: row<TAB>word<TAB>clue, rows 11 to 15; lines starting with # are notes
+function quizTeenParse(text) {
+  const rows = [[], [], [], [], []];
+  for (const line of String(text).split(/\r?\n/)) {
+    if (!line.trim() || line.startsWith('#')) continue;
+    const [r, w, c] = line.split('\t'), i = Number(r) - 11;
+    if (i >= 0 && i < 5 && w && c) rows[i].push([w.trim().normalize('NFC').toLowerCase(), null, c.trim()]);
+  }
+  return rows;
+}
+const quizTeenAsked = {};
+function quizTeenLoad(lang) {
+  if (lang === 'en' || QUIZ_TEEN_WORDS[lang] || quizTeenAsked[lang] || typeof fetch !== 'function') return;
+  quizTeenAsked[lang] = true;
+  fetch('../quiz/words-teen-' + lang + '.tsv').then(r => r.ok ? r.text() : null).then(t => { if (t) QUIZ_TEEN_WORDS[lang] = quizTeenParse(t); }, () => {}).catch(() => {});
+}
+try { if (typeof langRedraw !== 'undefined') langRedraw.push(() => quizTeenLoad(quizLang())); quizTeenLoad(quizLang()); } catch (e) {}
+const quizR6 = x => Math.round(x * 1e6) / 1e6;
+const quizNum = n => { try { return typeof langNum === 'function' ? langNum(n, { maximumFractionDigits: 6 }) : String(n); } catch (e) { return String(n); } };
+const quizFill = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => v[k] !== undefined ? v[k] : m);
+const quizGcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+const QUIZ_SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+// The question in words, for Read to me
+function quizSayText(s) {
+  const W = QUIZ_TEEN_TEXT.say;
+  return String(s)
+    .replace(/√\s?/g, W.root + ' ')
+    .replace(/²/g, ' ' + W.squared)
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, m => ' ' + W.power + ' ' + [...m].map(c => QUIZ_SUP.indexOf(c)).join(''))
+    .replace(/ \+ /g, ' ' + W.plus + ' ').replace(/ [−-] /g, ' ' + W.minus + ' ').replace(/ × /g, ' ' + W.times + ' ')
+    .replace(/ ÷ /g, ' ' + W.divide + ' ').replace(/ = /g, ' ' + W.equals + ' ')
+    .replace(/(^|[\s(])[−-](?=\d)/g, '$1' + W.minus + ' ')
+    .replace(/\s?%/g, ' ' + W.percent)
+    .replace(/(\d)\/(\d)/g, '$1 ' + W.over + ' $2')
+    .replace(/ : /g, ' ' + W.ratio + ' ')
+    .replace(/(\d)x\b/g, '$1 x')
+    .replace(/[()]/g, '').replace(/\s+/g, ' ').trim();
+}
+// Three answers: the right one and two slips (or else numbers close by). `calc` keeps what the question was made from, so a
+// test can work out the right answer again by itself.
+function quizTeenAns(kind, rnd, key, text, right, slips, calc) {
+  const fmt = v => typeof v === 'number' ? quizNum(v) : String(v);
+  const same = (a, b) => typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-9 : a === b;
+  const near = typeof right === 'number' ? quizShuffle(rnd, [right + 1, right - 1, right + 2, right - 2, right + 10]) : [];
+  const pool = [];
+  for (let v of [...quizShuffle(rnd, slips.slice()), ...near]) {
+    if (v === null || v === undefined || (typeof v === 'number' && !Number.isFinite(v))) continue;
+    if (typeof v === 'number') v = quizR6(v);
+    if (typeof v === 'number' && typeof right === 'number' && Number.isInteger(right) && !Number.isInteger(v)) continue;   // a whole answer gets whole wrong ones
+    if (typeof v === 'number' && /\.\d{4,}/.test(String(v))) continue;   // never more than three decimals
+    if (same(v, right) || fmt(v) === fmt(right) || pool.some(p => same(p, v) || fmt(p) === fmt(v))) continue;
+    pool.push(v);
+  }
+  const list = quizShuffle(rnd, [right, pool[0], pool[1]]);
+  return { kind, key: kind + ':' + key, text, say: quizSayText(text), show: [], answers: list.map(v => ({ label: fmt(v) })), right: list.findIndex(v => same(v, right)), hint: { drop: true }, calc };
+}
+// A fraction a/b that is not worth the same as p/q (a wrong answer must never be the right value in another form)
+const quizFracOther = (a, b, p, q) => b > 0 && a > 0 && a * q !== p * b ? a + '/' + b : null;
+function quizTeenQuestion(kind, rnd, t, grow) {
+  const T = QUIZ_TEEN_TEXT, N = quizNum, P = v => v < 0 ? '(' + N(v) + ')' : N(v), what = q => quizFill(T.whatIs, { q }), int = (a, b) => quizInt(rnd, a, b);
+  if (kind === 'negative') {   // add and take away with negative numbers, -20 to 20
+    const lim = grow(10, 20), nz = () => { let v = 0; while (!v) v = int(-lim, lim); return v; };
+    let a = nz(); const b = nz(), plus = rnd() < 0.5;
+    if (a > 0 && b > 0) a = -a;
+    const right = plus ? a + b : a - b;
+    return quizTeenAns(kind, rnd, a + ':' + b + (plus ? '+' : '-'), what(N(a) + (plus ? ' + ' : ' − ') + P(b)), right,
+      plus ? [a - b, -(a + b), Math.abs(a) + Math.abs(b)] : [a + b, Math.abs(a) + Math.abs(b), -(a - b)], { op: plus ? '+' : '-', a, b });
+  }
+  if (kind === 'order') {   // the order of operations: times and divide come before plus and minus
+    const x = int(2, grow(9, 20)), y = int(2, grow(6, 12)), z = int(2, grow(5, 9)), form = int(0, 2);
+    if (form === 0) return quizTeenAns(kind, rnd, '0:' + x + ':' + y + ':' + z, what(N(x) + ' + ' + N(y) + ' × ' + N(z)), x + y * z, [(x + y) * z, x + y + z, x * y + z], { form, x, y, z });
+    if (form === 1) return quizTeenAns(kind, rnd, '1:' + x + ':' + y + ':' + z, what(N(x) + ' × ' + N(y) + ' − ' + N(z)), x * y - z, [x * (y - z), x * y + z, x - y * z], { form, x, y, z });
+    return quizTeenAns(kind, rnd, '2:' + x + ':' + y + ':' + z, what(N(x + y * z) + ' − ' + N(y * z) + ' ÷ ' + N(z)), x + y * z - y, [x, (x + y * z - y * z) / z, x + y * z + y], { form, x, y, z });
+  }
+  if (kind === 'decimal') {   // add and take away to two places; multiply and divide by 10, 100 and 1,000
+    const form = int(0, 3);
+    if (form < 2) {
+      const dp = t < 0.5 ? 1 : 2, sc = 10 ** dp, one = 1 / sc * 10;
+      let a = int(11, dp === 1 ? 99 : 999) / sc, b = int(11, dp === 1 ? 99 : 999) / sc;
+      if (form === 1 && a < b) [a, b] = [b, a];
+      if (a === b) a = quizR6(a + one / 10);
+      const right = quizR6(form === 0 ? a + b : a - b);
+      return quizTeenAns(kind, rnd, form + ':' + a + ':' + b, what(N(a) + (form === 0 ? ' + ' : ' − ') + N(b)), right, [right * 10, right / 10, right + one, right - one], { form, a, b });
+    }
+    const p = quizPick(rnd, form === 2 ? [10, 100, 1000] : [10, 100]), n = int(11, 999) / (t < 0.5 || form === 3 ? 10 : 100);   // never more than three decimals
+    if (form === 2) { const right = quizR6(n * p); return quizTeenAns(kind, rnd, '2:' + n + ':' + p, what(N(n) + ' × ' + N(p)), right, [right * 10, right / 10], { form, n, p }); }
+    const right = quizR6(n / p);
+    return quizTeenAns(kind, rnd, '3:' + n + ':' + p, what(N(n) + ' ÷ ' + N(p)), right, [right * 10, right / 10], { form, n, p });
+  }
+  if (kind === 'percent') {   // percent of a number: 10, 25, 50 and 75 first, then 5, 15 and 20 too
+    const p = quizPick(rnd, t < 0.5 ? [10, 25, 50, 75] : [5, 15, 20, 10, 25, 50, 75]), unit = 100 / quizGcd(p, 100);
+    const n = unit * int(1, Math.max(1, Math.floor(grow(100, 400) / unit))), right = n * p / 100;
+    return quizTeenAns(kind, rnd, p + ':' + n, quizFill(T.percentOf, { p: N(p), n: N(n) }), right, [n * p / 10, right * 2, n - right, right + p], { p, n });
+  }
+  if (kind === 'ratio') {   // share a number in a ratio: the bigger share
+    const [a, b] = quizPick(rnd, [[1, 2], [1, 3], [2, 3], [1, 4], [3, 4], [2, 5], [3, 5], [1, 5], [4, 5]]), k = int(2, grow(6, 15)), n = (a + b) * k;
+    return quizTeenAns(kind, rnd, n + ':' + a + ':' + b, quizFill(T.share, { n: N(n), a: N(a), b: N(b) }), b * k, [a * k, k, b * k + k, n - b], { n, a, b });
+  }
+  if (kind === 'simplify') {   // a fraction in its simplest form; the wrong answers are never worth the same
+    let p0 = 1, q0 = 2;
+    for (let i = 0; i < 50; i++) { q0 = int(3, grow(6, 12)); p0 = int(1, q0 - 1); if (quizGcd(p0, q0) === 1) break; }
+    if (quizGcd(p0, q0) !== 1) { p0 = 1; q0 = 2; }
+    const g = int(2, grow(5, 12)), right = p0 + '/' + q0, O = (a, b) => quizFracOther(a, b, p0, q0);
+    return quizTeenAns(kind, rnd, p0 * g + '/' + q0 * g, quizFill(T.simplify, { f: p0 * g + '/' + q0 * g }), right,
+      [O(q0, p0), O(p0, q0 + 1), O(p0 + 1, q0), O(p0 * g, q0), O(p0, q0 * g)], { p: p0 * g, q: q0 * g });
+  }
+  if (kind === 'fracAdd') {   // add fractions with the same bottom number (the sum is already in its simplest form)
+    let d = 5, a = 1, b = 2;
+    for (let i = 0; i < 80; i++) { d = int(3, grow(8, 12)); a = int(1, d - 2); b = int(1, d - 1 - a); if (b >= 1 && a + b < d && quizGcd(a + b, d) === 1) break; }
+    if (!(a + b < d && quizGcd(a + b, d) === 1)) { d = 5; a = 1; b = 2; }
+    const s = a + b, O = (x, y) => quizFracOther(x, y, s, d);
+    return quizTeenAns(kind, rnd, a + ':' + b + ':' + d, what(a + '/' + d + ' + ' + b + '/' + d), s + '/' + d, [O(s, 2 * d), O(a * b, d), O(s + 1, d), O(s - 1, d)], { a, b, d });
+  }
+  if (kind === 'equation' || kind === 'equationNeg') {   // a·x + c = b: one step and two steps; then with negative numbers
+    let a, c, x;
+    if (kind === 'equation') {
+      x = int(2, grow(10, 20));
+      const two = rnd() < 0.2 + 0.6 * t, form = two ? 3 : int(0, 2);
+      a = form === 0 || form === 1 ? 1 : int(2, 9);
+      c = form === 0 ? int(2, 20) : form === 1 ? -int(1, x - 1) : form === 2 ? 0 : int(1, 20);
+    } else {
+      a = int(2, 6); x = rnd() < 0.6 ? -int(1, grow(6, 10)) : int(1, grow(6, 10));
+      do c = int(-12, 12); while (!c);
+    }
+    const b = a * x + c, lhs = (a === 1 ? '' : N(a)) + 'x' + (c > 0 ? ' + ' + N(c) : c < 0 ? ' − ' + N(-c) : '');
+    const slips = [-x, b - c, (b + c) / a, b / a - c, x + (c ? Math.sign(c) : 1)].filter(v => Number.isInteger(v));
+    return quizTeenAns(kind, rnd, a + ':' + c + ':' + b, quizFill(T.solve, { eq: lhs + ' = ' + N(b) }), x, slips, { a, c, b });
+  }
+  if (kind === 'square') {   // squares to 15 × 15 and square roots to √225
+    const n = int(2, grow(10, 15));
+    if (rnd() < 0.5) return quizTeenAns(kind, rnd, 'sq:' + n, what(N(n) + '²'), n * n, [n * 2, n * n + n, (n + 1) * (n + 1), n * n - n], { sq: true, n });
+    return quizTeenAns(kind, rnd, 'root:' + n, what('√' + N(n * n)), n, [n * 2, n + 1, n - 1, n * n / 2], { sq: false, n });
+  }
+  if (kind === 'power') {   // powers such as 2⁵ and 10³
+    const [base, lo, hi] = quizPick(rnd, t < 0.5 ? [[2, 2, 5], [3, 2, 3], [10, 2, 3], [5, 2, 2]] : [[2, 5, 8], [3, 3, 4], [10, 3, 6], [4, 3, 3], [5, 3, 3]]), e = int(lo, hi);
+    return quizTeenAns(kind, rnd, base + '^' + e, what(N(base) + String(e).split('').map(d => QUIZ_SUP[d]).join('')), base ** e, [base * e, base ** (e - 1), base ** (e + 1), e ** base], { base, e });
+  }
+  if (kind === 'percentChange') {   // a number goes up or down by a percent
+    const p = quizPick(rnd, t < 0.5 ? [10, 20, 25, 50] : [5, 10, 15, 20, 25, 30]), n = 20 * int(1, grow(5, 20)), up = rnd() < 0.5, ch = n * p / 100;
+    return quizTeenAns(kind, rnd, (up ? 'u' : 'd') + p + ':' + n, quizFill(up ? T.up : T.down, { n: N(n), p: N(p) }), up ? n + ch : n - ch, [up ? n - ch : n + ch, ch, up ? n + p : n - p], { n, p, up });
+  }
+  // 'mean': the mean of 3 to 5 whole numbers (always a whole number)
+  const cnt = int(3, t < 0.5 ? 4 : 5), nums = Array.from({ length: cnt }, () => int(1, grow(20, 60)));
+  const extra = (cnt - nums.reduce((s, v) => s + v, 0) % cnt) % cnt; nums[cnt - 1] += extra;
+  const sum = nums.reduce((s, v) => s + v, 0), mid = nums.slice().sort((p, q) => p - q)[Math.floor(cnt / 2)];
+  return quizTeenAns('mean', rnd, nums.join(','), quizFill(T.mean, { list: nums.map(N).join(', ') }), sum / cnt, [sum, mid, sum / cnt + 1, sum / (cnt - 1)], { nums });
+}
+// ---- end of levels 101 to 150 ----
+// Every word as [word, picture file or null, first level, last level] (a teen word's clue is its third part)
+const QUIZ_WORDS = QUIZ_WORD_ROWS.flatMap((row, r) => row.map(([w, pic, mean]) => [w, pic || null, r * 10 + 1, r * 10 + 10, ...(mean ? [mean] : [])]));
 const QUIZ_REMEMBER = 10;                    // no question repeats within this many
 const QUIZ_GEMS_FIRST = 5, QUIZ_GEMS_LATER = 2;   // fixed rewards at every level: right first time, and right after a wrong try
 const QUIZ_HINT_AFTER = 2;                   // wrong tries before the hint shows
@@ -13479,17 +13671,22 @@ const QUIZ_PARTS = { 2: 'half', 3: 'a third', 4: 'a quarter', 5: 'a fifth', 10: 
 // of the right one, `hint` the hint shown after two wrong tries, and `key` tells two questions apart.
 // For a word, `lo` is the first level the parent allows (the start of the chosen band, or 1).
 function makeQuestion(kind, rnd = Math.random, level = 1, lo = 1) {
-  const row = quizRowOf(level), t = ((Math.max(1, Math.min(100, level)) - 1) % 10) / 9;   // t: 0 at the first level of a row, 1 at its last
+  const row = quizRowOf(level), t = ((Math.max(1, Math.min(QUIZ_TOP, level)) - 1) % 10) / 9;   // t: 0 at the first level of a row, 1 at its last
   const grow = (a, b) => Math.round(a + (b - a) * t);
   if (kind === 'word') {   // word scramble: the letters of a word, mixed up; a picture is the clue for words of 3 to 5 letters
     // a word from the row of the level; one time in four from the row below, when there is one and the parent allows it
     const r = row > 0 && (row - 1) * 10 + 1 >= lo && rnd() < 0.25 ? row - 1 : row;
-    const [w, pic] = quizPick(rnd, QUIZ_WORD_ROWS[r]), word = w.toUpperCase();
-    let letters = word.split('');
-    for (let tries = 0; tries < 50 && letters.join('') === word; tries++) letters = quizShuffle(rnd, word.split(''));
+    // rows 11 to 15 (SPEC-126): the game's language, with a meaning clue instead of a picture
+    const [w, pic, mean] = quizPick(rnd, r >= 10 ? quizTeenRow(r - 10) : QUIZ_WORD_ROWS[r]), word = w.toUpperCase();
+    const split = () => Array.from(word);
+    let letters = split();
+    for (let tries = 0; tries < 50 && letters.join('') === word; tries++) letters = quizShuffle(rnd, split());
     if (letters.join('') === word) letters.push(letters.shift());   // (cannot happen in practice; makes sure the letters are never in order)
-    return { kind, key: 'word:' + w, text: 'Spell the word', word, clue: pic || null, letters, hint: { first: word[0] } };
+    const q = { kind, key: 'word:' + w, text: 'Spell the word', word, clue: pic || null, letters, hint: { first: split()[0] } };
+    if (mean) { q.mean = mean; q.say = QUIZ_TEEN_TEXT.spell + ' ' + quizFill(QUIZ_TEEN_TEXT.clue, { c: mean }); }
+    return q;
   }
+  if (QUIZ_TEEN_KINDS.includes(kind)) return quizTeenQuestion(kind, rnd, t, grow);   // levels 101 to 150 (SPEC-126)
   if (kind === 'count') {
     const n = quizInt(rnd, 1, 10), shape = quizPick(rnd, Object.keys(QUIZ_COUNT_SHAPES));
     const a = quizNumbers(rnd, n, 1, 10);
@@ -13593,11 +13790,11 @@ function makeQuestion(kind, rnd = Math.random, level = 1, lo = 1) {
   return quizSum('brackets', rnd, '2:' + x + ':' + y + ':' + z, 'What is (' + (x + y) + ' − ' + y + ') × ' + z + '?', x * z, [Math.abs(x + y - y * z), x * z + z, (x + y) * z]);
 }
 
-// ---- Learning level (0.6.72, SPEC-004): a maths level and a words level, each from 1 to 100 ----
+// ---- Learning level (0.6.72, SPEC-004): a maths level and a words level, each from 1 to 100 (1 to 150 since 0.6.265, SPEC-126) ----
 // The game never asks an age. Each subject has a level in use (it chooses the questions) and a best level (the number the
 // child sees, which a wrong answer never lowers). The parent can keep both inside a band of 20 levels, set a level, or
 // start again. The levels and the band are kept in the saved game, like the quiz report, and go nowhere else.
-const QUIZ_BANDS = [[1, 100], [1, 20], [21, 40], [41, 60], [61, 80], [81, 100]];   // 0 is Auto: all 100 levels
+const QUIZ_BANDS = [[1, QUIZ_TOP], [1, 20], [21, 40], [41, 60], [61, 80], [81, 100], [101, 120], [121, 150]];   // 0 is Auto: all 150 levels (bands 6 and 7: SPEC-126)
 const QUIZ_FAST = 5;        // a new player climbs five levels for each right first answer, until the first wrong one
 const QUIZ_DOWN_AFTER = 2;  // wrong first answers in a row before the questions get easier
 const QUIZ_DOWN = 3;        // and by how many levels
@@ -13632,7 +13829,7 @@ function quizFirstAnswer(subject, right) {
   if (L.wrong >= QUIZ_DOWN_AFTER) { L.wrong = 0; L.use = Math.max(lo, L.use - QUIZ_DOWN); }   // easier questions; the number the child sees stays
   return 0;
 }
-// The parent chooses Auto (0) or a band (1 to 5): both levels come inside the band
+// The parent chooses Auto (0) or a band (1 to 7): both levels come inside the band
 function quizSetBand(b) {
   if (!Number.isInteger(b) || b < 0 || b >= QUIZ_BANDS.length) return;
   quizLevels.band = b;
@@ -14005,6 +14202,11 @@ function quizHintHtml(q) {
 // The pictures for word questions are Twemoji files shipped with the game (www/quiz/pics/), never the device's own emoji
 const QUIZ_PIC_BASE = new URL('../quiz/pics/', location.href).href;
 const quizLevelLabel = (sub, n) => (sub === 'words' ? 'Words' : 'Maths') + ' level ' + n;
+// The clue above a word: its picture (levels 1 to 50), or its meaning in words (levels 101 to 150, SPEC-126)
+const quizClueHtml = q => q.clue ? `<div class="qclue"><img src="${QUIZ_PIC_BASE}${q.clue}.svg" alt="" draggable="false"></div>`
+  : q.mean ? `<div class="qmean">${esc(quizFill(QUIZ_TEEN_TEXT.clue, { c: q.mean }))}</div>` : '';
+// The empty boxes of a word: a word of more than 10 letters takes two lines, so the boxes stay big enough to tap on a phone
+const quizSlotsOpen = q => { const n = q.letters.length, two = n > 10; return `<div class="qslots${two ? ' two' : ''}" style="--n:${two ? Math.ceil(n / 2) : n}">`; };
 function openQuiz() {
   if (!friend || friend.mage || quizPanel) return;
   const f = friend;
@@ -14017,17 +14219,18 @@ function openQuiz() {
   el.innerHTML = '<div class="qbox">' +
     `<div class="qlvl">${quizLevelLabel(sub, quizLevels[sub].best)}</div>` +
     `<div class="qtext">${esc(q.text)}</div>` +
-    (q.kind === 'word' ? `${q.clue ? `<div class="qclue"><img src="${QUIZ_PIC_BASE}${q.clue}.svg" alt="" draggable="false"></div>` : ''}<div class="qslots" style="--n:${q.letters.length}"></div><div class="qmsg"></div><div class="qtiles"></div>` :
+    (q.kind === 'word' ? `${quizClueHtml(q)}${quizSlotsOpen(q)}</div><div class="qmsg"></div><div class="qtiles"></div>` :
     (q.show.length ? `<div class="qshow">${quizShowHtml(q)}</div>` : '') +
     `<div class="qhint" style="display:none"></div>` +
     `<div class="qmsg"></div>` +
     `<div class="qans">${q.answers.map((a, i) => `<button class="qa" data-a="${i}">${a.label ? `<span>${esc(a.label)}</span>` : ''}${a.shape && a.n ? `<span style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center">${Array.from({ length: a.n }, () => quizPic(a.shape, 13)).join('')}</span>` : a.shape ? quizPic(a.shape, 48) : ''}</button>`).join('')}</div>`) +
-    '<div class="qrow"><button class="qhintb">Hint</button><button class="qswap">Another question</button><button class="qnot" style="margin-top:0;min-width:0">Not now</button></div><div class="qstars"></div></div>';
+    '<div class="qrow">' + (q.say && storyVoice() ? '<button class="qread">&#128264; ' + esc(QUIZ_TEEN_TEXT.read) + '</button>' : '') + '<button class="qhintb">Hint</button><button class="qswap">Another question</button><button class="qnot" style="margin-top:0;min-width:0">Not now</button></div><div class="qstars"></div></div>';
   el.addEventListener('click', e => {
     const b = e.target.closest('.qa'), t = e.target.closest('.qt'), sl = e.target.closest('.qs');
     if (b) answerQuiz(+b.dataset.a);
     else if (t) quizTile(+t.dataset.t);
     else if (sl) quizSlot(+sl.dataset.s);
+    else if (e.target.closest('.qread')) storyRead(q.say);   // levels 101 to 150 (SPEC-126): the question in words, only on a tap
     else if (e.target.closest('.qhintb')) quizHint();
     else if (e.target.closest('.qswap')) quizSwap();
     else if (e.target.closest('.qnot')) quizNotNow();
@@ -14144,6 +14347,7 @@ function quizSlot(j) {
 }
 function closeQuiz() {
   if (!quizPanel) return;
+  if (quizPanel.querySelector('.qread')) storyHush();
   quizPanel.remove();
   quizPanel = null;
   paused = false;
@@ -17658,8 +17862,8 @@ function renderRiddle(msg = '') {
     `<div class="qlvl">${esc(who)} &middot; ${R.i + 1} of ${m.qs}</div>` +
     `<div style="font-style:italic;margin:4px 0 8px">${esc(riddleLead(m.keeper, R.i, m.qs))}</div>` +
     `<div class="qtext">${esc(q.text)}</div>` +
-    (q.kind === 'word' ? `${q.clue ? `<div class="qclue"><img src="${QUIZ_PIC_BASE}${q.clue}.svg" alt="" draggable="false"></div>` : ''}` +
-      `<div class="qslots" style="--n:${q.letters.length}">${q.letters.map((_, j) => `<button class="qs${j < R.fixed ? ' fix' : ''}" data-s="${j}">${R.spell[j] !== undefined ? esc(q.letters[R.spell[j]]) : ''}</button>`).join('')}</div>` +
+    (q.kind === 'word' ? quizClueHtml(q) +
+      `${quizSlotsOpen(q)}${q.letters.map((_, j) => `<button class="qs${j < R.fixed ? ' fix' : ''}" data-s="${j}">${R.spell[j] !== undefined ? esc(q.letters[R.spell[j]]) : ''}</button>`).join('')}</div>` +
       `<div class="qmsg">${esc(msg)}</div><div class="qtiles">${q.letters.map((ch, i) => `<button class="qt${R.spell.includes(i) ? ' used' : ''}" data-t="${i}"${R.spell.includes(i) ? ' disabled' : ''}>${esc(ch)}</button>`).join('')}</div>` :
       (q.show.length ? `<div class="qshow">${quizShowHtml(q)}</div>` : '') +
       `<div class="qhint" style="display:${R.help >= 1 && !q.hint.drop ? 'flex' : 'none'}">${R.help >= 1 && !q.hint.drop ? quizHintHtml(q) : ''}</div>` +
@@ -21381,7 +21585,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.264';
+const VERSION = '0.6.265';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22643,6 +22847,8 @@ helpEl.addEventListener('click', async e => {
 // Parent area: opened from Settings, For grown-ups, through the grown-up PIN (0.6.146, SPEC-061). The hidden way in (five
 // taps in the top-left corner) is gone. It shows a link to the parent portal, which shares the game's sign-in (same site) and adds
 // the website's second step (SPEC-068) on each new device.
+// The two bands of SPEC-126 (levels 101 to 150), in a table of lines (SPEC-117); the older band names are still written in the list below
+const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121: 'Levels 121 to 150 (about ages 14 to 17)' };
 (() => {
   const panel = document.createElement('div');
   panel.id = 'parentArea';
@@ -23238,7 +23444,7 @@ helpEl.addEventListener('click', async e => {
 
   // ---- Learning level (0.6.72, SPEC-004): the parent chooses Auto or a band, sets a level, or starts the levels again ----
   // Plus and minus buttons and a slider only: nothing is typed. The ages are a rough guide for the parent; the game never asks one.
-  const LEARN_BANDS = ['Auto', 'Levels 1 to 20 (about ages 6 to 7)', 'Levels 21 to 40 (about ages 7 to 8)', 'Levels 41 to 60 (about ages 9 to 10)', 'Levels 61 to 80 (about ages 10 to 11)', 'Levels 81 to 100 (about ages 11 to 12)'];
+  const LEARN_BANDS = ['Auto', 'Levels 1 to 20 (about ages 6 to 7)', 'Levels 21 to 40 (about ages 7 to 8)', 'Levels 41 to 60 (about ages 9 to 10)', 'Levels 61 to 80 (about ages 10 to 11)', 'Levels 81 to 100 (about ages 11 to 12)', ...Object.values(LEARN_BANDS_TEEN)];   // the last two: SPEC-126
   const learnBtn = 'border:1px solid #556;border-radius:10px;color:#fff;cursor:pointer;font-family:inherit;';
   function renderLearn(asking) {
     const L = quizLevels, [lo, hi] = QUIZ_BANDS[L.band];
@@ -23248,7 +23454,7 @@ helpEl.addEventListener('click', async e => {
         `<input type="range" data-sub="${sub}" min="${lo}" max="${hi}" step="1" value="${v.use}" aria-label="${name} level" style="flex:1;min-width:0;height:44px">` +
         `<button data-step="1" data-sub="${sub}" aria-label="${name} level up" style="${learnBtn}background:#2a3050;width:44px;height:44px;font-size:22px;flex:none">+</button></div></div>`; };
     document.getElementById('learnLevel').innerHTML = '<div style="font-size:15px;font-weight:700;margin-bottom:4px">Learning level</div>' +
-      '<div style="font-size:12px;opacity:.75;margin-bottom:8px">Quiz friends ask harder maths and longer words as the level rises, from 1 to 100. On Auto the levels follow how your child answers. The game never asks an age: the ages are a rough guide.</div>' +
+      '<div style="font-size:12px;opacity:.75;margin-bottom:8px">Quiz friends ask harder maths and longer words as the level rises, from 1 to 150. On Auto the levels follow how your child answers. The quiz never asks an age: the ages are a rough guide.</div>' +
       LEARN_BANDS.map((name, i) => `<button data-band="${i}" aria-pressed="${i === L.band}" style="${learnBtn}display:block;width:100%;text-align:left;padding:9px 10px;margin-bottom:5px;font-size:13px;background:${i === L.band ? '#3b6fd8' : 'transparent'};font-weight:${i === L.band ? 700 : 400}">${i === L.band ? '&#10003; ' : ''}${name}</button>`).join('') +
       setter('math', 'Maths') + setter('words', 'Words') +
       (asking ? '<div style="margin-top:12px;font-size:14px;font-weight:700">Are you sure? Both levels start again' + (L.band ? ' at level ' + lo : ' at level 1') + '.</div>' +
@@ -25128,7 +25334,7 @@ async function loadBirdFacts() {
   } catch (e) { return false; }
 }
 // The reading version for this game: the band the parent chose, or (on Auto) the band of the child's own Words level
-const factBand = () => quizLevels.band || Math.max(1, Math.min(5, Math.ceil(quizLevels.words.best / 20)));
+const factBand = () => Math.min(5, quizLevels.band || Math.max(1, Math.ceil(quizLevels.words.best / 20)));   // facts have 5 bands: levels 101 to 150 (SPEC-126) read the fifth
 // A fact of this kind not seen yet on this device; when all were seen they start again, oldest seen first
 function nextBirdFact(kind) {
   const pool = Object.keys(birdFacts).filter(id => birdFacts[id][0] === kind && !aiLineHidden(id));
@@ -31554,6 +31760,8 @@ langTable('gate', GATE_TEXT);
 langTable('help', HELP_TEXT);
 langTable('lang', LANG_TEXT);
 langTable('pet', PET_TEXT);
+langTable('quizTeen', QUIZ_TEEN_TEXT);
+langTable('learnTeen', LEARN_BANDS_TEEN);
 langTable('raft', RAFT_TEXT);
 langTable('sky', SKY_TEXT);
 langTable('staff', STAFF_TEXT);
