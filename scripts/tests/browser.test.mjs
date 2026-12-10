@@ -2284,7 +2284,10 @@ test('the quiz report counts questions seen and right answers for maths and word
     const kept = await page.evaluate(() => { window.gameTest.saveGame(); return JSON.parse(localStorage.getItem('kidsgame.slot.0')).quiz; });
     assert.deepEqual(kept, st);
     const all = await page.evaluate(() => Object.keys(localStorage).map(k => k + '=' + localStorage.getItem(k)).join('\n'));
-    assert.ok(!/How many|What is|comes next|the most|Spell the word|"answers"|"letters"|"word"/.test(all), 'a question or an answer is stored on the device');
+    assert.ok(!/How many|What is|comes next|the most|Spell the word|"answers"|"letters"|"word"\s*:/.test(all), 'a question or an answer is stored on the device');
+    // Mirelo keeps only the kinds of the last first answers (SPEC-027, 0.6.271): "word" is a kind there, never a question's field
+    const recent = await page.evaluate(() => JSON.parse(localStorage.getItem('kidsgame.slot.0')).mirelo?.teach?.recent);
+    assert.ok(Array.isArray(recent) && recent.length >= 2 && recent.every(r => Array.isArray(r) && r.length === 2 && /^[a-zA-Z]{1,20}$/.test(r[0]) && (r[1] === 0 || r[1] === 1)), 'Mirelo keeps more than kinds: ' + JSON.stringify(recent));
     // Nothing was sent anywhere: every request went to the game's own address or was a library file
     // (reading the owner's settings and Market catalog when the game opens sends nothing about the player: docs/EVENTS.md, part 6)
     const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog)\?/.test(u));
