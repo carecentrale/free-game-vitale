@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.234 (3D)</title>
+<title>Adventurers of Drenerics v0.6.235 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -645,6 +645,8 @@
   #tutBar .tgo{border-color:#1f5f1f;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
   @media (max-height:500px){#tutBar{width:min(720px,calc(100vw - 16px));padding:5px 8px}#tutBar.show{display:flex;align-items:center;gap:8px}#tutBar .trow:first-child{flex:1;min-width:0}#tutBar .tface{width:40px;height:40px}#tutBar .tbtns{flex:none;margin-top:0}#tutBar .tdots{flex:none}#tutBar .tdots i{display:none}#tutBar .tdots span{margin-left:0}}
   @media (max-width:480px){#tutBar .tdots span{display:none}#tutBar button{padding:4px 10px;font-size:14px}}
+  /* 0.6.235 (Nick's phone picture below, 10 Dec 2026): on a phone held upright the bar took a sixth of the screen; smaller face, words and gaps */
+  @media (max-width:480px) and (min-height:501px){#tutBar{top:4px;padding:5px 8px;border-width:3px;border-radius:14px}#tutBar .trow{gap:8px}#tutBar .tface{width:40px;height:40px}#tutBar .tline{font-size:16px;line-height:1.15}#tutBar .thint{font-size:14px;margin-top:1px}#tutBar .thint.big{font-size:17px}#tutBar .tbtns{margin-top:2px}#tutBar button{min-height:44px}}
   body.tuton #topbar,body.tuton #bagBtn,body.tuton #hudBtn,body.tuton #hud,body.tuton #dunHud:not(.side){margin-top:var(--tutH,0px)}
   #tipPanel .tbox.tnext{width:min(560px,100%)}
   #tipPanel .tgoals{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;text-align:left}
@@ -7629,6 +7631,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.235', title: 'Easier to see in the dungeons on phones', items: [
+    'On a phone held upright, the camera in the dungeons now sits farther back and sees wider, so your hero no longer fills the screen.',
+    'Pinch with two fingers to zoom in and out in the dungeons too.',
+    'The help bubble takes less room on phones.',
+  ] },
   { v: '0.6.234', title: 'Every catapult range shows up', items: [
     'Some castles have no catapult range. Before, one of those could stop the ranges of the castles after it from appearing, so the arrow led to an empty field. Now every range appears.',
   ] },
@@ -13109,9 +13116,30 @@ function landCutPlace() {
 // Puts the camera for this frame. 'eyes': at the character's eyes, looking along the yaw and look angle. 'back': behind
 // and above as before, following smoothly, and moved in closer when a wall or roof is between it and the character.
 // No bobbing and no shake in either view. snap: no smoothing (a change of view, the start, the tests).
+// ---- Dungeon camera reach (0.6.235, Nick's report of 10 Dec 2026) ----
+// How far behind (flat) and how high above the feet (up) the camera may sit below. Before, it was 4 and 2.4 on every
+// screen and the zoom was ignored, so on a phone held upright (a narrow picture) the hero's hat filled the screen and
+// pinching did nothing. Now a narrow screen gets more room, the child's zoom (pinch or wheel) counts, and walls still
+// pull the camera in (camRoom) only when they are really in the way. Up stays under the ceiling (DUN_CEIL).
+function dunCamReach(aspect, z) {
+  const narrow = aspect > 0 && aspect < 1 ? Math.min(1.8, 0.85 / aspect) : 1;
+  const flat = Math.min(9, Math.max(1.5, 4 * Math.max(1, narrow) * (z > 0 ? z : 1)));
+  const up = Math.min(3.6, Math.max(1.6, 2.4 + (flat - 4) * 0.35));
+  // Rooms are small (8 to 12 cells), so walls often stop the camera before that reach: a narrow screen also sees wider
+  // (the picture's height angle grows from 60 up to 80 degrees), so the room shows around the hero, not only the hat.
+  const fov = narrow > 1 || (aspect > 0 && aspect < 1) ? Math.min(80, 60 + (1 - aspect) * 40) : 60;
+  return { flat, up, fov };
+}
+// The picture's angle: wider below on a narrow screen, 60 everywhere else (0.6.235)
+function camFovSet() {
+  const f = dunP && viewMode !== 'eyes' ? dunCamReach(camera.aspect, zoom).fov : 60;
+  if (Math.abs(camera.fov - f) > 0.01) { camera.fov = f; camera.updateProjectionMatrix(); }
+}
+// ---- end of dungeon camera reach ----
 var catCamFn = null;   // the range view at a catapult (0.6.201), set by the catapult block
 function placeCamera(dt, snap = false) {
   const cp = camera.position;
+  camFovSet();   // 0.6.235
   if (catCamFn && catCamFn(cp, dt, snap)) return;
   if (viewMode === 'eyes') {
     const c = Math.cos(camPitch);
@@ -13122,9 +13150,10 @@ function placeCamera(dt, snap = false) {
     return;
   }
   backGoal(camGoal);
-  if (dunP) {   // below (0.6.172): the camera stays low and close, under the top of the walls, so it never looks down on the rooms
-    const ox = camGoal.x - px, oz = camGoal.z - pz, flat = Math.hypot(ox, oz), k = flat > 4 ? 4 / flat : 1;
-    camGoal.set(px + ox * k, Math.min(camGoal.y, py + 2.4), pz + oz * k);
+  if (dunP) {   // below (0.6.172): the camera stays low, under the ceiling, so it never looks down on the rooms
+    const R = dunCamReach(camera.aspect, zoom);   // 0.6.235: farther on a phone held upright, and pinch or the wheel zooms
+    const ox = camGoal.x - px, oz = camGoal.z - pz, flat = Math.hypot(ox, oz), k = flat > R.flat ? R.flat / flat : 1;
+    camGoal.set(px + ox * k, Math.min(camGoal.y, py + R.up), pz + oz * k);
   }
   // 0.6.177 (Nick's report of 6 Dec 2026, the screen shaking below on PC): the smooth follow runs on its own spot (camFollow),
   // never on the camera after a wall pulled it in. Before, the next frame followed on from the pulled-in camera, slid back
@@ -18191,7 +18220,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.234';
+const VERSION = '0.6.235';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27961,7 +27990,7 @@ window.gameTest = {
   outlineCount: () => [...outlines.values()].filter(g => g.visible).length, updateOutlines: () => { outlineT = 0; updateOutlines(0); }, BLOCK_ITEM,
   // The view and the camera (0.6.76)
   get viewMode() { return viewMode; }, setView, get pitch() { return camPitch; }, setPitch: p => { camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, p)); }, PITCH_MAX,
-  get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear,
+  get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear, camFov: () => camera.fov,
   setPos: (x, y, z) => { px = x; py = y; pz = z; vx = vy = vz = 0; },
   // 0.6.190 (SPEC-101): double jump and climbing. set: the owner's numbers (the rest at their starting values); block: a stone
   // or air block; state: the hero's climbing state; mons: the monsters' chase and climb

@@ -6289,6 +6289,41 @@ test('0.6.177: turning beside a wall below, the camera does not jump back and fo
     assert.deepEqual(errors, []);
   }));
 
+// 0.6.235 (Nick's report of 10 Dec 2026, a phone held upright in a puzzle room): the camera sat so close behind the hero that
+// the hat filled the screen, and pinching to zoom out did nothing below. On a tall phone, in the middle of a room, the camera
+// now sits well back; a pinch out (two fingers) moves it farther, a pinch in brings it closer.
+test('0.6.235: below on a phone held upright, the camera sits well back and a pinch zooms it', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.evaluate(() => { const D = window.gameTest.dun; D.parent({ dungeon_max: 'daring' }); D.start('clinkety', 'gentle'); });
+    await dunWaitIn(page);
+    const at = () => page.evaluate(() => {
+      const D = window.gameTest.dun, g = window.gameTest, P = D.plan(), rm = P.rooms[1] || P.rooms[0];
+      D.goTo(6, rm.z1 - 2, 0.01, Math.PI);   // near the far end, the room behind the hero
+      g.stepFrames(Array(60).fill(1 / 30));
+      const c = g.camPos(), p = window.gameProbe();
+      return { flat: Math.hypot(c[0] - p.px, c[2] - p.pz), up: c[1] - p.py, seen: g.avatarShown, fov: g.camFov(), room: [rm.z0, rm.z1] };
+    });
+    const pinch = (from, to) => page.evaluate(([a, b]) => {
+      const cv = [...document.querySelectorAll('body > canvas')].find(c => c.clientWidth >= innerWidth - 1), ev = (type, id, x) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: 400, bubbles: true, pointerType: 'touch' }));
+      ev('pointerdown', 11, 180 - a); ev('pointerdown', 12, 180 + a);
+      for (let k = 1; k <= 10; k++) { const d = a + (b - a) * k / 10; ev('pointermove', 11, 180 - d); ev('pointermove', 12, 180 + d); }
+      ev('pointerup', 11, 180 - b); ev('pointerup', 12, 180 + b);
+    }, [from, to]);
+    const start = await at();
+    if (process.env.SHOT_DIR) await page.screenshot({ path: process.env.SHOT_DIR + '/dungeon-phone-0.6.235.png' });
+    await pinch(120, 40);   // fingers together: zoom out
+    const out = await at();
+    await pinch(30, 150);   // fingers apart: zoom in
+    const inn = await at();
+    // before: at most 4 back, 2.4 up and 60 degrees; rooms are small, so the wall behind decides how far back it can go
+    assert.ok(start.flat > 4.3 && start.seen, 'farther back from the hero: ' + JSON.stringify(start));
+    assert.ok(start.up > 2.4 && start.up < 4, 'a little higher, under the ceiling: ' + JSON.stringify(start));
+    assert.equal(start.fov, 80, 'a wider view on a tall screen');
+    assert.ok(out.flat >= start.flat - 0.05, 'a pinch out never brings it closer: ' + JSON.stringify([start, out]));
+    assert.ok(inn.flat < out.flat - 1, 'a pinch in brings it closer: ' + JSON.stringify([out, inn]));
+    assert.deepEqual(errors, []);
+  }, { saves: [shoreGame()], device: PHONE_TALL }));
+
 // 0.6.178 (Nick's report of 6 Dec 2026: Go on the special quest led him to an errand's castle, and "I can't even see if it's
 // selected"): a quest chosen with Go is the arrow's only goal, its row says Following, and the arrow says Humstone.
 test('0.6.178: Go makes the arrow lead only to the quest\'s humstone; the row shows Following with Stop (0.6.180); Show me on an errand takes the arrow back', { skip, timeout: 180000 }, () =>

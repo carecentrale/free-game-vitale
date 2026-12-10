@@ -1,1 +1,3 @@
-Some castles have no catapult range. Before, one of those could stop the ranges of the castles after it from appearing, so the arrow led to an empty field. Now every range appears.
+On a phone held upright, the camera in the dungeons now sits farther back and sees wider, so your hero no longer fills the screen.
+Pinch with two fingers to zoom in and out in the dungeons too.
+The help bubble takes less room on phones.

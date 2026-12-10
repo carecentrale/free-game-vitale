@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.235: Dungeon camera on phones (Nick's report of 10 Dec 2026)
+- **Bug** (Nick, a phone held upright in a puzzle room: "I was trying to zoom out but couldn't, it was very hard to navigate"): the hero's hat filled most of the screen. Causes: below, the camera was held at most 4 blocks back and 2.4 up on every screen and ignored the zoom, so a pinch did nothing; and a phone held upright sees only about 30 degrees across at the game's 60-degree picture angle.
+- **Fix**: `dunCamReach(aspect, zoom)` (block `// ---- Dungeon camera reach (0.6.235 ...`): on a narrow screen the camera may go up to 7.2 back and 3.5 up (still under the ceiling), the child's zoom (pinch or wheel) counts below (1.5 to 9 back), and the picture angle grows to at most 80 degrees on a narrow screen, below only (`camFovSet`; 60 everywhere else and through the eyes). Walls still pull the camera in only when they are in the way (`camRoom`, unchanged). PCs and tablets on their side are unchanged at zoom 1.
+- **Tutorial bubble**: on a phone held upright (max 480 px wide) the first adventure's bar is smaller (face 40 px, words 16 and 14 px, less padding); buttons stay 44 px.
+- **Built differently** from the suggestion in the report: no new zoom buttons (the phone screen is already full; pinch now works below). Easy to add if Nick wants them.
+- **Renumbered**: built as 0.6.233; 0.6.233 and 0.6.234 went out from other threads first.
+- **Tests**: `dungeon-camera-scale.test.mjs` (reach, zoom, angle, the bar), browser test "0.6.235: below on a phone held upright" (camera farther back, wider, a pinch in brings it closer). **Checked**: syntax, fast tests, dungeon browser tests, a phone-sized picture of a puzzle room. **Not checked**: on a real phone; Nick has not played it yet.
+
 ## 0.6.234: Every catapult range appears (Nick's report of 10 Dec 2026: "i went to the catapult of a share world and there was nothing their")
 - **Bug**: ranges are drawn one at a time; the loop stopped at the first castle not drawn yet, even a castle with no range (no free spot by its walls). It tried that castle again every half second, so every castle after it in the list never got its range, while the arrow (which reads the range's place directly) still led there: "Catapult range 9 m away" over an empty field. Shared worlds have more castles near the hero, so it showed there first.
 - **Fix**: `catNextRange` passes over castles with no range (block `// ---- The next range to draw (0.6.234, ...) ----`). Ranges' places are unchanged.

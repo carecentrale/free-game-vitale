@@ -65,3 +65,39 @@ test('0.6.180: the tiles room\'s rule hangs above the far door; tiles, plates, s
     assert.doesNotMatch(line, /pr\.z( \+ z)?, 0\.0[0-9]\)/, t + ' not at the old height');
   }
 });
+
+// 0.6.235 (Nick's report of 10 Dec 2026, a phone picture in a puzzle room): on a phone held upright the camera sat so close
+// behind the hero that the hat filled the screen, and pinching to zoom out did nothing below (the reach was fixed at 4).
+test('0.6.235: below, the camera has more room on a phone held upright, and the child\'s zoom counts', () => {
+  const ctx = vm.createContext({});
+  vm.runInContext(cut('// ---- Dungeon camera reach (0.6.235', '// ---- end of dungeon camera reach ----') + ';this.f = dunCamReach;', ctx);
+  const f = ctx.f, ceil = +game.match(/const DUN_CEIL = (\d+);/)[1];
+  // a PC or a tablet on its side: as before
+  assert.deepEqual({ ...f(16 / 9, 1) }, { flat: 4, up: 2.4, fov: 60 });
+  // a phone held upright (Nick's phone: 1080 x 2340): well back, a little higher, still under the ceiling
+  const phone = f(1080 / 2340, 1);
+  assert.ok(phone.flat >= 7, 'flat ' + phone.flat);
+  assert.ok(phone.up > 2.4 && phone.up <= ceil - 2, 'up ' + phone.up);
+  // small rooms stop the camera at a wall anyway: a narrow screen also sees wider, never wider than 80 degrees
+  assert.equal(phone.fov, 80);
+  assert.ok(f(0.75, 1).fov > 60 && f(0.75, 1).fov < 80 && f(1.4, 1).fov === 60);
+  assert.match(game, /function camFovSet\(\) \{\n  const f = dunP && viewMode !== 'eyes' \? dunCamReach\(camera\.aspect, zoom\)\.fov : 60;/, 'only below; 60 everywhere else');
+  assert.match(cut('function placeCamera(dt, snap = false) {', '\n}\n'), /camFovSet\(\);/);
+  // zoom: pinching out moves the camera back, pinching in brings it closer, within limits
+  assert.ok(f(16 / 9, 1.5).flat > f(16 / 9, 1).flat && f(16 / 9, 0.5).flat < f(16 / 9, 1).flat);
+  assert.ok(f(1080 / 2340, 0.5).flat < phone.flat);
+  for (const a of [0.3, 0.46, 0.75, 1, 2]) for (const z of [0.25, 1, 5]) {
+    const r = f(a, z);
+    assert.ok(r.flat >= 1.5 && r.flat <= 9 && r.up >= 1.6 && r.up <= ceil - 2 && r.fov >= 60 && r.fov <= 80, JSON.stringify([a, z, r]));
+  }
+  // placeCamera uses it (no fixed 4 any more), and walls still pull the camera in afterwards
+  const place = cut('function placeCamera(dt, snap = false) {', '\n}\n');
+  assert.match(place, /const R = dunCamReach\(camera\.aspect, zoom\);/);
+  assert.doesNotMatch(place, /flat > 4 \? 4 \/ flat/);
+  assert.match(place, /cp\.copy\(camHead\)\.addScaledVector\(camDir, room\)/);
+});
+
+test('0.6.235: the first adventure\'s bar is smaller on a phone held upright', () => {
+  assert.match(game, /@media \(max-width:480px\) and \(min-height:501px\)\{#tutBar\{[^}]*padding:5px 8px[^}]*\}[^\n]*#tutBar \.tface\{width:40px;height:40px\}[^\n]*#tutBar \.tline\{font-size:16px/);
+  assert.match(game, /@media \(max-width:480px\) and \(min-height:501px\)\{[^\n]*#tutBar button\{min-height:44px\}/, 'buttons stay easy to tap');
+});

@@ -13,6 +13,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A mouse turns the view by a fixed angle a pixel (0.15 degrees, the genre's usual default), never a share of the screen height, which made small laptops faster; every turn speed has a slider in Settings (0.6.185).
 - When the camera is squeezed close to the head, hide the hero (with a gap between hide and show distances so it does not flicker) rather than showing the inside of the face (0.6.168).
 - Every new place (a dungeon, an airship, a castle hall) needs its own camera check: walls, roof height, and a start spot that leaves room behind the hero (0.6.172).
+- A camera limit for a place (how far back, how high) must still follow the child's zoom, and must be checked on a phone held upright: a narrow picture sees only about 30 degrees across, so a close camera shows nothing but the hero's hat (0.6.235).
 
 ## The quest arrow and goal markers
 - There is one goal arrow. A goal the child chose (Go, Show me) is the arrow's only goal while it is on; never pick "the nearest of all goals" when the child chose one (0.6.178).

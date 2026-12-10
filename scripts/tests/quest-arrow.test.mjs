@@ -95,7 +95,9 @@ test('0.6.171: no shaking: the land check walks the same steps with the same sma
 });
 
 test('0.6.172: below, the camera stays low and close (Nick: zoomed out above the dungeon)', () => {
-  assert.match(game, /if \(dunP\) \{   \/\/ below \(0\.6\.172\): the camera stays low and close[^\n]*\n[^\n]*flat > 4 \? 4 \/ flat : 1;\n    camGoal\.set\(px \+ ox \* k, Math\.min\(camGoal\.y, py \+ 2\.4\), pz \+ oz \* k\);/);
+  // 0.6.235: how far back and how high comes from dunCamReach (more room on a phone held upright, the zoom counts), still
+  // under the ceiling (checked in dungeon-camera-scale.test.mjs)
+  assert.match(game, /if \(dunP\) \{   \/\/ below \(0\.6\.172\): the camera stays low, under the ceiling[^\n]*\n    const R = dunCamReach\(camera\.aspect, zoom\);[^\n]*\n[^\n]*flat > R\.flat \? R\.flat \/ flat : 1;\n    camGoal\.set\(px \+ ox \* k, Math\.min\(camGoal\.y, py \+ R\.up\), pz \+ oz \* k\);/);
 });
 
 // 0.6.178 (Nick's report of 6 Dec 2026: "why is it pointing to the castle flag roof?"): inside a castle the arrow stands on the
