@@ -1,5 +1,5 @@
 // The rest of SPEC-100 (0.6.268): step 7's fuller summary, "Get the Android app", and the sign-up chart in Owner admin,
-// Insights (migration 0061). Run:  node --test scripts/tests/signup-leftovers.test.mjs
+// Insights (migration 0062). Run:  node --test scripts/tests/signup-leftovers.test.mjs
 // The browser part needs Chrome:  CHROME_PATH=/usr/bin/google-chrome node --test scripts/tests/signup-leftovers.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { PLAY_PUBLIC } from '../site-pages.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const code = read('www/parents.mjs'), owner = read('www/owner-admin.html');
-const sql = read('docs/migrations/0061_signup_funnel.sql'), plainSql = sql.replace(/--.*$/gm, '');
+const sql = read('docs/migrations/0062_signup_funnel.sql'), plainSql = sql.replace(/--.*$/gm, '');
 const cut = (a, b) => { const i = code.indexOf(a); assert.ok(i > 0, a); return code.slice(i, code.indexOf(b, i)); };
 const done = cut('// Step 7\'s summary (0.6.268', '// ---- end of parent sign-up steps ----');
 const chart = cut('// ---- The sign-up chart (0.6.268, SPEC-100 part A) ----', '// ---- end of the sign-up chart ----');
@@ -37,7 +37,7 @@ test('Get the Android app: Google Play\'s page only once the game is public ther
   assert.ok(!read('build/prototype-3d-v7.html').includes('APP_PLAY_URL'));
 });
 
-test('migration 0061: owner only, reads only, counts per week and fixed step names, nothing that follows a grown-up', () => {
+test('migration 0062: owner only, reads only, counts per week and fixed step names, nothing that follows a grown-up', () => {
   assert.match(plainSql, /if coalesce\(auth\.jwt\(\) ->> 'email', ''\) <> 'yammay@gmail\.com' then\s+raise exception 'owner only'/);
   assert.match(plainSql, /revoke all on function public\.signup_funnel\(integer\) from public, anon;/);
   assert.match(plainSql, /\bstable\b/);
@@ -46,7 +46,7 @@ test('migration 0061: owner only, reads only, counts per week and fixed step nam
   assert.match(plainSql, /least\(greatest\(coalesce\(p_weeks, 8\), 1\), 26\)/);
   assert.match(plainSql, /'week', s\.week, 'stage', s\.stage, 'n', s\.n/, 'only week, step and count come back');
   assert.match(plainSql, /version = 'web'/, 'website records only (the game sends parent_portal too)');
-  assert.match(read('docs/migrations/README.md'), /0061_signup_funnel\.sql/);
+  assert.match(read('docs/migrations/README.md'), /0062_signup_funnel\.sql/);
 });
 
 test('the chart: owner card only, counts from the database, every step of the code is one the database names', () => {

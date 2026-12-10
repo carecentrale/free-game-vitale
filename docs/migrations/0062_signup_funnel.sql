@@ -1,4 +1,4 @@
--- 0061: The sign-up chart in Owner admin, Insights (game 0.6.268, SPEC-100 part A; Nick's yes to applying this hand-off's
+-- 0062: The sign-up chart in Owner admin, Insights (game 0.6.268, SPEC-100 part A; Nick's yes to applying this hand-off's
 -- database changes as each part ships, 8 Dec 2026, and to building the leftovers, 10 Dec 2026).
 -- What it does, in plain words: one database function that only the owner's account may run. It counts records that
 -- already exist (game_events of the kinds parent_landing, signup_step and parent_portal, sent by the website) per Toronto

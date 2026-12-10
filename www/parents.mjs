@@ -1518,7 +1518,7 @@ document.addEventListener('click', async e => {
 // ---- end of parent sign-up steps ----
 // ---- The sign-up chart (0.6.268, SPEC-100 part A) ----
 // Owner admin, Insights, Sign-ups: one joined funnel from the parents page seen to the portal tour finished, with how many
-// carry on at each step, week by week (Toronto weeks). Counts made by the database (signup_funnel, migration 0061, owner
+// carry on at each step, week by week (Toronto weeks). Counts made by the database (signup_funnel, migration 0062, owner
 // only): records are not linked to each other (no cookie), so a step's share is its count against the step before.
 // Step 3 is left out (no longer a sign-up step since 0.6.215); 2 and 4 show only while offers are on.
 const FUN_STAGES = [['seen', 'Parents page seen'], ['signin', 'Sign-up started'], ['shown_1', 'Step 1 shown'], ['done_1', 'Account made'],
@@ -1551,7 +1551,7 @@ function renderFunnel(data) {
 async function loadFunnel() {
   $('funMsg').textContent = 'Loading...';
   const { data, error } = await sb.rpc('signup_funnel', { p_weeks: Number($('funWeeks').value) || 8 });
-  if (error || !data) { $('funMsg').textContent = 'Not available: ' + (error ? error.message : 'no answer') + ' (migration 0061 may not be applied yet).'; $('insFunnel').innerHTML = ''; return; }
+  if (error || !data) { $('funMsg').textContent = 'Not available: ' + (error ? error.message : 'no answer') + ' (migration 0062 may not be applied yet).'; $('insFunnel').innerHTML = ''; return; }
   $('funMsg').textContent = '';
   renderFunnel(data);
 }
