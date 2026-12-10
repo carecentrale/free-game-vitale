@@ -41,6 +41,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A panel that must stay on screen during play (the dungeon hearts) is a small strip that opens on a tap, on every screen size, placed next to the other status lists, never in the middle of the view (0.6.180).
 - Every menu closes the same way: an X in the corner and a tap outside the box (0.6.180).
 - A panel's height counts where its bottom sits (above the stick, the bubble): cap it at the screen's height minus that, so its tabs and X never go above the top (0.6.200, tablet). On a PC with a mouse, side panels are drawn smaller (zoom .8) so they cover a corner, not a third of the game (0.6.200).
+- A card that opens during play (facts, tips) gets its own phone sizes: smaller title and words, a small picture beside the words, and held upright a strip above the stick, never the PC card scaled by the screen width (0.6.241).
 - A panel that shows a side-by-side layout (picture beside choices) must itself be wide enough on every screen that switches that layout on; check each panel that reuses the block (the start wizard was 420 px while Change my hero was 780 px) (0.6.214).
 
 ## Things drawn on top of each other

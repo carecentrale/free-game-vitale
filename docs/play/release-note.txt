@@ -1,1 +1,1 @@
-After you changed worlds, the arrow for Catapult practice could lead to a range from the world you just left. Now it leads to a range in the world you are in, and that range is there.
+On a phone, the card that opens when you tap a tree, bush, bird or snow thing is now small: a short strip above your controls, with a smaller picture and smaller words, so you can still see the game.

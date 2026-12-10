@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Adventurers of Drenerics v0.6.240 (3D)</title>
+<title>Adventurers of Drenerics v0.6.241 (3D)</title>
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
      that will not download, or a crash while the game starts (as with 0.6.141, when nothing was recorded at all).
@@ -7639,6 +7639,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.241', title: 'Smaller fact cards on phones', items: [
+    'On a phone, the card that opens when you tap a tree, bush, bird or snow thing is now small: a short strip above your controls, with a smaller picture and smaller words, so you can still see the game.',
+  ] },
   { v: '0.6.240', title: 'Catapult ranges after changing worlds', items: [
     'After you changed worlds, the arrow for Catapult practice could lead to a range from the world you just left. Now it leads to a range in the world you are in, and that range is there.',
   ] },
@@ -18261,7 +18264,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.240';
+const VERSION = '0.6.241';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21973,6 +21976,28 @@ birdCardEl.id = 'birdCard';
 birdCardEl.style.cssText = 'position:fixed;right:10px;top:50%;transform:translateY(-50%);z-index:12;width:min(300px,46vw);max-height:92vh;overflow:auto;box-sizing:border-box;padding:12px 14px 14px;border-radius:18px;background:#fff8e6;color:#2a2233;box-shadow:0 6px 24px rgba(0,0,0,.45);display:none;font-family:system-ui,sans-serif;text-align:center';
 document.body.append(birdCardEl);
 document.head.append(Object.assign(document.createElement('style'), { textContent: '#birdCard canvas{width:min(150px,30vh);height:min(150px,30vh);border-radius:14px;display:block;margin:0 auto}#birdCard .bcName{font-size:30px;font-weight:800;margin:6px 0 4px}#birdCard .bcFact{font-size:22px;line-height:1.3;margin:4px 0 10px}#birdCard .bcX{position:absolute;right:6px;top:6px;min-width:48px;min-height:48px;border:0;border-radius:12px;background:#e9dcc0;color:#2a2233;font-size:22px;font-weight:700;cursor:pointer}#birdCard .bcFlag{display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;color:#6a5f55}#birdCard .aiThanks{font-size:18px;font-weight:600;color:#2a2233}#birdCard .aiThanks~span{display:none}' }));
+// 0.6.241 (Nick's report of 10 Dec 2026: the tree card on a phone held upright had a 3-line title and covered half the
+// screen): on phones the fact card is compact, with the picture small at its left, smaller words, and the Ringbook button
+// and the flag side by side. Held upright it is a strip across the screen just above the stick and the log's bubble; on its
+// side it stays at the right but is shorter. Birds, snow, trees, bushes and stumps all use this one card.
+const BIRD_CARD_COMPACT = '#birdCard{padding:8px 10px 10px!important;text-align:left!important;border-radius:14px!important}' +
+  '#birdCard::after{content:"";display:block;clear:both}' +
+  '#birdCard canvas{float:left;width:76px!important;height:76px!important;margin:0 10px 4px 0!important;border-radius:10px}' +
+  '#birdCard .bcName{font-size:20px!important;line-height:1.15;margin:2px 46px 4px 0!important}' +
+  '#birdCard .tcFound{font-size:15px!important;margin:2px 50px 2px 0!important}' +
+  '#birdCard .tcLine{font-size:14px!important;line-height:1.25!important;margin:1px 0!important}' +
+  '#birdCard .bcFact{clear:both;font-size:15px!important;line-height:1.3;margin:6px 0 0!important}' +
+  '#birdCard .bcFlag{float:right;gap:6px!important;margin:8px 0 0 8px;font-size:11px!important;max-width:118px;text-align:left;line-height:1.2}' +
+  '#birdCard .bcFlag .aiFlag{min-width:44px!important;min-height:44px!important;font-size:20px!important}' +
+  '#birdCard .tcBook{display:inline-block;min-height:48px!important;margin:6px 10px 0 0!important;font-size:15px!important;vertical-align:middle}' +
+  '#birdCard .tcCredit{display:inline-block;font-size:11px!important;margin-top:6px!important;vertical-align:middle;max-width:100%}' +
+  '#birdCard .bcX{min-width:44px!important;min-height:44px!important;font-size:20px!important;right:4px!important;top:4px!important}';
+document.head.append(Object.assign(document.createElement('style'), { textContent:
+  '@media (max-width:600px) and (orientation:portrait){' + BIRD_CARD_COMPACT +
+  '#birdCard{left:8px!important;right:8px!important;width:auto!important;max-width:440px;margin:0 auto;top:auto!important;transform:none!important;' +
+  'bottom:calc(clamp(96px,30vmin,150px) + 84px)!important;max-height:calc(100vh - clamp(96px,30vmin,150px) - 84px - 120px)!important}}' +
+  '@media (max-width:340px) and (orientation:portrait){#birdCard canvas{width:60px!important;height:60px!important;margin-right:8px!important}#birdCard .bcName{font-size:17px!important;margin-right:42px!important}#birdCard .tcLine{font-size:13px!important}}' +
+  '@media (max-height:500px) and (orientation:landscape){' + BIRD_CARD_COMPACT + '#birdCard{width:min(360px,46vw)!important}}' }));
 let birdCard = null, birdCardClosed = -1e9, birdCardTimer = 0, pendingBird = null, pendingTree = null, pendingSnow = null;
 function closeBirdCard() {
   if (!birdCard) return;

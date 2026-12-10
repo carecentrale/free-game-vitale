@@ -7642,3 +7642,48 @@ for (const [name, vp] of [['side', { width: 780, height: 360 }], ['upright', { w
       assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
     }, { saves: [catapultGame()], device: { viewport: vp, hasTouch: true, isMobile: true } }));
 }
+
+// ---- 0.6.241 (Nick's report of 10 Dec 2026): the tree fact card fits a phone held upright ----
+// On a phone held upright the card had a 3-line title and covered half the screen's width and almost its height. Now it is a
+// short strip across the screen above the stick and the log's bubble; on its side it still fits the screen. Every tree
+// kind is opened, with a long fun fact, and the tallest card is measured. The same card shows birds, snow, bushes and stumps.
+for (const [name, vp] of [['360 x 780', { width: 360, height: 780 }], ['412 x 800', { width: 412, height: 800 }], ['320 x 640', { width: 320, height: 640 }], ['on its side 780 x 360', { width: 780, height: 360 }]])
+  test(`fact card on a phone (${name}): compact, the title on 2 lines at most, clear of the stick, the bubble and the top bar`, { skip, timeout: 240000 }, () =>
+    withGame(async (page, errors) => {
+      await page.waitForFunction(() => window.gameTest.trees.ready(), null, { timeout: 60000 });
+      const r = await page.evaluate(() => {
+        const T = window.gameTest.trees, el = document.getElementById('birdCard'), out = { worst: null };
+        T.setFacts(true);
+        const n = T.kinds();
+        for (let no = 1; no <= n; no++) {
+          T.addFact(990000 + no, 'tree_' + no, Array(5).fill('In autumn, the leaves of this tree turn a bright, fiery colour before they fall to the ground.'));
+          if (!T.card(no)) continue;
+          const c = el.getBoundingClientRect(), nm = el.querySelector('.bcName'), lh = parseFloat(getComputedStyle(nm).lineHeight) || parseFloat(getComputedStyle(nm).fontSize) * 1.2;
+          const m = { no, name: nm.textContent, top: c.top, bottom: c.bottom, left: c.left, right: c.right, h: c.height, w: c.width, nameLines: Math.round(nm.getBoundingClientRect().height / lh),
+            nameFont: parseFloat(getComputedStyle(nm).fontSize), scroll: el.scrollHeight - el.clientHeight };
+          if (!out.worst || m.h > out.worst.h || m.nameLines > out.worst.nameLines) out.worst = m;
+        }
+        const box = id => { const e = document.getElementById(id); if (!e || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return b.width ? { top: b.top, bottom: b.bottom, left: b.left, right: b.right } : null; };
+        out.stick = box('stick'); out.chat = box('chatBtn'); out.vw = innerWidth; out.vh = innerHeight;
+        document.querySelectorAll('#bookBadge').forEach(e => e.remove());   // the Ringbook's badge cheer from opening every kind
+        T.card(out.worst.no);
+        const x = el.querySelector('.bcX').getBoundingClientRect(), nm = el.querySelector('.bcName').getBoundingClientRect();
+        out.xOverName = !(x.right <= nm.left || x.left >= nm.right || x.bottom <= nm.top || x.top >= nm.bottom);
+        out.xSize = Math.min(x.width, x.height);
+        return out;
+      });
+      const w = r.worst, upright = r.vh > r.vw;
+      await page.evaluate(() => document.querySelectorAll('#bookBadge').forEach(e => e.remove()));
+      await page.screenshot({ path: `/tmp/fact-card-${r.vw}x${r.vh}.png` }).catch(() => {});
+      assert.ok(w.top >= 0 && w.bottom <= r.vh && w.left >= 0 && w.right <= r.vw, 'the card is inside the screen: ' + JSON.stringify(w));
+      assert.ok(w.nameLines <= 2, 'the title takes 2 lines at most: ' + JSON.stringify(w));
+      assert.equal(r.xOverName, false, 'the X does not sit on the title');
+      assert.ok(r.xSize >= 44, 'the X is still finger-sized: ' + r.xSize);
+      if (upright) {
+        assert.ok(w.nameFont <= 22, 'a smaller title on a phone held upright: ' + w.nameFont);
+        assert.ok(w.h <= r.vh * (r.vh < 700 ? 0.55 : 0.45), 'the card takes less than half of the screen height (a little more on the smallest phones, where it scrolls): ' + JSON.stringify(w));
+        assert.ok(w.top >= 110, 'the card stays below the top bar: ' + w.top);
+        for (const b of [r.stick, r.chat].filter(Boolean)) assert.ok(w.bottom <= b.top, 'the card is above the stick and the bubble: ' + JSON.stringify({ w, b }));
+      } else assert.ok(w.w <= r.vw * 0.46 + 1, 'on its side the card keeps to the side of the screen: ' + JSON.stringify(w));
+      assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+    }, { saves: [phoneGame()], device: { viewport: vp, hasTouch: true, isMobile: true, deviceScaleFactor: 1 } }));
