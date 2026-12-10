@@ -1,2 +1,2 @@
-Bird, tree and bush facts follow your language once they are translated
-What the castle's people say follows your language too
+A big map of your world! It fills in as you explore, and shows the castles you have found.
+Zoom with + and −, drag to look around, and tap a castle to see how far it is. Show the way points the arrow there.

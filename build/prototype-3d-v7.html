@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.281">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.282">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -230,12 +230,35 @@
   body.padon #chatBtn{bottom:calc(clamp(96px,30vmin,150px) + 28px)}
   body.padon #chatPeek{bottom:calc(clamp(96px,30vmin,150px) + 38px)}
   body.padon #chatLog{--clb:calc(clamp(96px,30vmin,150px) + 92px)}
-  #mapBox{position:fixed;top:44px;left:50%;transform:translateX(-50%);width:clamp(180px,46vmin,384px);z-index:20;background:rgba(0,0,0,.55);border-radius:12px;padding:6px;cursor:pointer}
+  /* The world map (SPEC-131): full size, the land on the left, the Travel list on the right (a drawer under it on a phone held upright) */
+  #mapBox{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box}
+  #mapBox .mapPanel{width:min(98vw,1100px);height:min(94vh,760px);display:flex;flex-direction:column;gap:6px;border-radius:14px;padding:8px;box-sizing:border-box;position:relative}
+  #mapBox .mapHead{display:flex;align-items:center;justify-content:space-between;font-size:18px;padding:0 4px}
+  #mapBox .mapX{width:44px;height:44px;border-radius:50%;border:0;font-size:20px;cursor:pointer}
+  #mapBox .mapBody{flex:1;display:flex;gap:8px;min-height:0}
+  #mapBox .mapView{flex:1;position:relative;min-width:0;border-radius:10px;overflow:hidden;touch-action:none;cursor:grab}
+  #mapBox .mapView canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #mapBox .mapZoom{position:absolute;left:8px;top:8px;display:flex;gap:6px;z-index:1}
+  #mapBox .mapZoom button{min-width:44px;height:44px;border-radius:999px;font-size:20px;font-weight:bold;cursor:pointer;padding:0 10px}
+  #mapBox .mapZoom #mapMe{font-size:14px}
+  #mapBox .mapSide{width:260px;display:flex;flex-direction:column;min-height:0}
+  #mapBox .mapSideIn{display:flex;flex-direction:column;gap:6px;min-height:0;flex:1}
+  #mapBox .mapDrawer{display:none}
+  #mapBox .mapTabs{display:flex;gap:4px;flex-wrap:wrap}#mapBox .mapTabs:empty{display:none}
+  #mapBox .mapTabs button{flex:1;min-height:40px;border-radius:999px;cursor:pointer;font-size:14px}
+  #mapBox .mapList{overflow:auto;display:flex;flex-direction:column;gap:4px;flex:1;min-height:0}
+  #mapBox .mapRow{display:flex;align-items:center;gap:8px;text-align:left;min-height:44px;padding:6px 10px;border-radius:10px;cursor:pointer;font-size:15px}
+  #mapBox .mapRow span{flex:1;display:flex;flex-direction:column}#mapBox .mapRow small{font-size:12px;opacity:.85}
+  #mapBox .mapRow.rest{opacity:.55}
+  #mapBox .mapCard{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:10px;font-size:15px}
+  #mapBox .mapBtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}#mapBox .mapBtns button{min-height:44px;border-radius:999px;padding:0 14px;cursor:pointer;font-size:14px}
+  #mapBox .mapNone{font-size:14px;padding:6px}
+  #mapBox .mapKey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;justify-content:center}
+  #mapBox .mk{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-2px;background:var(--c)}
+  #mapBox .mk.dot{border-radius:50%;border:2px solid #3b2a1e;width:9px;height:9px}#mapBox .mk.star{clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+  #mapBox .mk.flag{width:10px;height:8px;border-left:2px solid #3b2a1e}#mapBox .mk.box{border:1px solid #9a6a3c}
+  @media (orientation:portrait) and (max-width:720px){#mapBox .mapBody{flex-direction:column}#mapBox .mapSide{width:auto}#mapBox .mapDrawer{display:block;min-height:40px;border-radius:999px;cursor:pointer;font-size:14px}#mapBox .mapSide:not(.open) .mapSideIn{display:none}#mapBox .mapSide.open{max-height:45%}#mapBox .mapPanel{height:94vh}}
   #mapBox.hide{display:none}
-  #mapBox canvas{display:block;width:100%;aspect-ratio:1;border-radius:8px}
-  #mapLand{image-rendering:pixelated}
-  #mapDots{position:absolute;left:6px;top:6px;width:calc(100% - 12px)!important}
-  #mapBox .mapKey{color:#fff;font-size:12px;text-align:center;margin-top:4px}
   #toggle,#bagBtn,#settingsBtn,#mapBtn{padding:6px 10px;background:rgba(0,0,0,.4);color:#fff;border-radius:8px;font-size:14px;cursor:pointer;white-space:nowrap}
   #bagBtn{position:fixed;right:10px;top:50px;z-index:10}
   /* Hand buttons and Spell button (touch screens): round picture buttons in a column above JUMP (0.6.60) */
@@ -568,7 +591,9 @@
   [style*="background:#1e2236"] button[style*="background:transparent"],[style*="background:#1d2440"] button[style*="background:transparent"],#updNeeded button[style*="background:transparent"]{color:var(--wt)!important;border:2px solid var(--wb)!important;border-radius:999px!important}
   [style*="background:#2a3050"]{background:var(--wbr)!important;color:#fff!important}
   [style*="background:#1e2236"] input,[style*="background:#1d2440"] input{border:2px solid var(--wb)!important;background:#fff!important;color:var(--wt)!important}
-  #mapBox{background:var(--wp)!important;border:4px solid var(--wb);box-shadow:0 4px 0 rgba(60,35,15,.45)}#mapBox .mapKey{color:var(--wt)!important}
+  #mapBox .mapPanel{background:var(--wp)!important;border:4px solid var(--wb);box-shadow:0 4px 0 rgba(60,35,15,.45);color:var(--wt)}#mapBox .mapKey{color:var(--wt)!important}#mapBox .mapView{background:#ead6b0;border:2px solid var(--wb)}
+  #mapBox button{background:#fff6e6;color:var(--wt);border:2px solid var(--wb)}#mapBox .mapX{background:var(--wbr);color:#fff;border:0}#mapBox .mapRow{background:var(--wp2)}#mapBox .mapRow.on,#mapBox .mapTabs button.on{background:#2f6fd6;color:#fff;border-color:#1d4f9e}
+  #mapBox .mapCard{background:var(--wp2);border:2px solid var(--wb)}#mapBox .mapBtns button{background:var(--wg);color:#fff;border:0;box-shadow:inset 0 -4px 0 var(--wgd)}#mapBox .mapBtns button.off{background:#8a8a8a;box-shadow:none}
   #settings .row,#bag .row,#settings .slot,#bag .slot{background:var(--wp2)!important;color:var(--wt)!important;border-color:#d8b88a!important}
   #settings .title,#bag .title{color:var(--wh)!important;text-shadow:none!important}
   #bag .drop{background:#c0492f!important;color:#fff!important}
@@ -740,7 +765,7 @@ var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LIN
 <div id="chatBtn" role="button" aria-label="Activity log" title="Activity log"><i id="chatQDot" class="qdot" style="display:none"></i><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="8" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="12" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="16" cy="10.5" r="1.4" fill="#3b6fd8"/></svg><span id="chatCount"></span></div>
 <div id="chatPeek"></div>
 <div id="chatLog"><div class="head"><span class="ltabs"><button id="logTabLog" aria-pressed="true">Activity log</button><button id="logTabQuests" aria-pressed="false">Quests<i id="logQDot" class="qdot" style="display:none"></i></button><button id="logTabMine" aria-pressed="false" style="display:none">My World</button><button id="logTabWorlds" aria-pressed="false">Worlds<i id="logWDot" class="qdot" style="display:none"></i></button></span><button id="chatClose" aria-label="Close">&#10005;</button></div><div id="chatLines"></div><div id="questList" style="display:none"></div><div id="worldsPane" style="display:none"></div></div>
-<div id="mapBox" class="hide" title="Tap to close the map"><canvas id="mapLand" width="96" height="96"></canvas><canvas id="mapDots" width="384" height="384"></canvas><div class="mapKey">You: white &nbsp; Friends: yellow &nbsp; Tap or M to close</div></div>
+<div id="mapBox" class="hide"></div>
 <div id="hudBtn"></div>
 <div id="quit"><div style="font-weight:700;font-size:19px">Quit the game?</div><div style="margin-top:6px;opacity:.85;font-size:14px">Your game is saved first.</div><button id="quitYes">Save and quit</button><button id="quitLogOff">Log off (pick another game)</button><button id="quitNo">Keep playing</button></div>
 <!-- The buttons at the top right sit in one row, so they can never lie on top of each other whatever their text or the screen size (0.6.69) -->
@@ -7122,7 +7147,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, subj: subjects, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -9013,6 +9038,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.282', title: 'A big map of your world', items: [
+    'A big map of your world! It fills in as you explore, and shows the castles you have found.',
+    'Zoom with + and −, drag to look around, and tap a castle to see how far it is. Show the way points the arrow there.',
+  ] },
   { v: '0.6.281', title: 'Facts in your language', items: [
     'Bird, tree and bush facts follow your language once they are translated',
     "What the castle's people say follows your language too",
@@ -18700,6 +18729,7 @@ function missionTargets() {
   if (tg && !tutYieldsArrow(tut && tut.row, !!((typeof dunGoal !== 'undefined' && dunGoal) || catGoal || wlArrow()))) return [tg];
   // 0.6.178 (Nick's report of 6 Dec 2026: Go on the special quest led to an errand's castle): a quest chosen with Go is the
   // only goal while it is on; before, the arrow went to whichever goal was nearest, an errand or a trading post too
+  const ma = mapArrow(); if (ma) return [ma];   // a place chosen with Show the way on the world map (SPEC-131): the newest chosen goal
   if (typeof dunGoal !== 'undefined' && dunGoal) { const t = [dunGoal.x, dunGoal.z]; t.what = DUN_TEXT.arrowWhat; return [t]; }
   const ca = catArrow(); if (ca) return [ca];   // Catapult practice: Go on the Quests tab (0.6.195, SPEC-103)
   const wa = wlArrow(); if (wa) return [wa];   // Winter Lights: Show me the way on the festival card (0.6.189, SPEC-094)
@@ -22551,7 +22581,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.281';
+const VERSION = '0.6.282';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23073,7 +23103,18 @@ const MARKET_SETTINGS = [
   ['subject_weight_maths', 'learning', 1, 0, 10], ['subject_weight_words_en', 'learning', 1, 0, 10], ['subject_weight_fr', 'learning', 1, 0, 10],
   ['fr_voice_rate', 'learning', 0.9, 0.5, 1.5, true], ['fr_speak_tries', 'learning', 2, 1, 5], ['fr_band_below_share', 'learning', 0.25, 0, 1, true], ['fr_world_names', 'learning', 1, 0, 1],
   ['fr_kind_1', 'learning', 1, 0, 1], ['fr_kind_2', 'learning', 1, 0, 1], ['fr_kind_3', 'learning', 1, 0, 1], ['fr_kind_4', 'learning', 1, 0, 1], ['fr_kind_5', 'learning', 1, 0, 1], ['fr_kind_6', 'learning', 1, 0, 1], ['fr_kind_7', 'learning', 1, 0, 1],
+  // SPEC-131 (EPIC-17): the world map. Size of an explored square (blocks), how near the hero must come for a square to count
+  // as explored (blocks), and the zoom steps between the hero's surroundings and the whole land explored
+  ['map_cell', 'map', 16, 8, 64], ['map_reveal', 'map', 48, 16, 128], ['map_zoom_steps', 'map', 4, 1, 8],
 ];
+// SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
+const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
+function setWaySettings(v) {
+  const n = (k, d) => Number.isFinite(v[k]) ? Math.round(v[k]) : d;
+  WAY.reveal = n('map_reveal', 48); WAY.zoomSteps = n('map_zoom_steps', 4);
+  const cell = n('map_cell', 16);
+  if (cell !== WAY.cell) { WAY.cell = cell; if (typeof mapCellChanged === 'function') mapCellChanged(); }
+}
 const HERO3 = { far: 40, most: 8, turn: 12 };   // 3D heroes (SPEC-078), the owner's admin settings (part 'heroes'): blocks, heroes drawn in 3D at once, seconds a turn
 let hero3Budget = 8;   // heroes other than this child's drawn in 3D now (fewer on a slow device)
 const RATE = { on: true, card: true, opens: 3, days: 3, later: 30, year: 3 };   // Rate the game (SPEC-058): the owner's switches and numbers
@@ -23150,6 +23191,7 @@ function applyMarket(v) {
     weight: { maths: v.subject_weight_maths, words_en: v.subject_weight_words_en, fr: v.subject_weight_fr },
     fr: { rate: v.fr_voice_rate, tries: v.fr_speak_tries, below: v.fr_band_below_share, names: v.fr_world_names, kinds: [v.fr_kind_1, v.fr_kind_2, v.fr_kind_3, v.fr_kind_4, v.fr_kind_5, v.fr_kind_6, v.fr_kind_7] } });
   if (typeof frLoad === 'function') frLoad();   // French just offered: read the lists
+  setWaySettings(v);   // SPEC-131 (EPIC-17): the Map and travel card
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -29695,67 +29737,480 @@ addEventListener('pointerdown', e => {
 }, true);
 const playersInWorld = () => worldId ? 1 + others.size : 1;
 
-// ---- The map (0.6.87): M on a keyboard, or the Map button. Shows the land around this child and where the players are. ----
-const MAP_R = 48;                      // blocks each way from the child
+// ---- World map: the rules (SPEC-131, EPIC-17) ----
+// The land the hero has explored, kept per world in the hero's saved game (`mx`) and never sent anywhere else. The playable
+// land is cut into squares of WAY.cell blocks (the owner's map_cell); a square counts as explored once the hero has been
+// within WAY.reveal blocks of it (map_reveal, the reach of the old map). Each explored square keeps one colour (the kind of
+// land: the builder's answer to the spec's question 1), worked out from the blocks the hero has seen where they are loaded,
+// else from the land-maker (the seed). Unexplored land stays plain parchment: no peeking. Never under ground.
+// Saved small: squares are grouped in regions of 16 by 16 squares, each a run-length line of kind letters ('.' unexplored).
+// No THREE, no clock, no chance: these rules are tested on their own (scripts/tests/world-map.test.mjs).
+const MAP_REGION = 16;                 // squares a region is wide (a region is one saved line)
+const MAP_WORLDS_MAX = 8;              // worlds whose map a saved game keeps (the newest visited)
+const MAP_SAVE_MAX = 40000;            // letters the maps may take in a saved game (the cloud save holds 200,000)
+const MAP_KINDS = 'gfswnrcdb';         // grass, forest, sand, water, snow, stone, castle, road or bare earth, built
+const MAP_KIND_RGB = { g: [122, 172, 84], f: [58, 118, 60], s: [228, 208, 142], w: [78, 132, 212], n: [240, 244, 250], r: [148, 148, 146],
+  c: [170, 150, 126], d: [160, 120, 78], b: [196, 128, 82] };
+const MAP_PARCHMENT = [234, 214, 176];
+// Squares across the playable land for a square size
+const mapSquares = (play, cell) => Math.ceil(2 * play / cell);
+// The kind of land from the top block (a number from T) and the land's biome name; deep: the top block is far below the hero
+function mapKind(t, biome, T) {
+  if (t === T.WATER) return 'w';
+  if (t === T.SAND || t === T.SANDST) return 's';
+  if (t === T.SNOW) return 'n';
+  if (t === T.STONE || t === T.GEM || t === T.SLATE) return 'r';
+  if (t === T.COBBLE || t === T.EARTH || t === T.DIRT) return 'd';
+  if (t === T.CSTONE || t === T.PALE || t === T.DARK || t === T.IRON || t === T.WINDOW || t === T.ROOF || t === T.ROOFB) return 'c';
+  if (t === T.WOOD) return 'b';
+  if (t === T.GRASS) return biome === 'forest' || biome === 'rainforest' || biome === 'taiga' ? 'f' : biome === 'desert' ? 's' : biome === 'tundra' ? 'n' : 'g';
+  return 'g';
+}
+// The kind of land from the land-maker alone: ground height, water level and biome name
+function mapKindSeed(ground, water, biome, high) {
+  if (ground < water) return 'w';
+  if (ground >= high) return 'r';
+  return biome === 'desert' ? 's' : biome === 'tundra' ? 'n' : biome === 'forest' || biome === 'rainforest' || biome === 'taiga' ? 'f' : 'g';
+}
+// The squares (indexes cz * n + cx) whose box is within r blocks of (x, z), on a land from lo with n squares of cell blocks
+function mapSquaresNear(x, z, r, lo, cell, n) {
+  const out = [];
+  const c0 = Math.max(0, Math.floor((x - r - lo) / cell)), c1 = Math.min(n - 1, Math.floor((x + r - lo) / cell));
+  const d0 = Math.max(0, Math.floor((z - r - lo) / cell)), d1 = Math.min(n - 1, Math.floor((z + r - lo) / cell));
+  for (let cz = d0; cz <= d1; cz++) for (let cx = c0; cx <= c1; cx++) {
+    const bx0 = lo + cx * cell, bz0 = lo + cz * cell;
+    const dx = Math.max(bx0 - x, 0, x - (bx0 + cell)), dz = Math.max(bz0 - z, 0, z - (bz0 + cell));
+    if (dx * dx + dz * dz <= r * r) out.push(cz * n + cx);
+  }
+  return out;
+}
+// One region line, run-length: a letter, then how many times when more than once ('.40g3f')
+function mapRle(s) {
+  let out = '';
+  for (let i = 0; i < s.length;) { let j = i; while (j < s.length && s[j] === s[i]) j++; out += s[i] + (j - i > 1 ? j - i : ''); i = j; }
+  return out;
+}
+function mapUnRle(s, len) {
+  let out = '';
+  const re = /([.a-z])(\d*)/g; let m;
+  while ((m = re.exec(String(s || ''))) && out.length < len) out += m[1].repeat(Math.min(len - out.length, m[2] ? Math.max(1, +m[2]) : 1));
+  return out.padEnd(len, '.');
+}
+// Squares (Map of index to kind letter) to saved regions { 'rx,rz': line } and back. n: squares across the land.
+function mapPack(cells, n) {
+  const regs = new Map(), R = MAP_REGION;
+  for (const [i, k] of cells) {
+    const cx = i % n, cz = Math.floor(i / n), key = Math.floor(cx / R) + ',' + Math.floor(cz / R);
+    if (!regs.has(key)) regs.set(key, new Array(R * R).fill('.'));
+    regs.get(key)[(cz % R) * R + (cx % R)] = k;
+  }
+  const out = {};
+  for (const [key, a] of regs) out[key] = mapRle(a.join(''));
+  return out;
+}
+function mapUnpack(regions, n) {
+  const cells = new Map(), R = MAP_REGION;
+  if (!regions || typeof regions !== 'object') return cells;
+  for (const [key, line] of Object.entries(regions)) {
+    const m = /^(\d+),(\d+)$/.exec(key);
+    if (!m || typeof line !== 'string') continue;
+    const s = mapUnRle(line, R * R);
+    for (let j = 0; j < R * R; j++) {
+      if (s[j] === '.' || MAP_KINDS.indexOf(s[j]) < 0) continue;
+      const cx = +m[1] * R + (j % R), cz = +m[2] * R + Math.floor(j / R);
+      if (cx < n && cz < n) cells.set(cz * n + cx, s[j]);
+    }
+  }
+  return cells;
+}
+// The maps a saved game keeps: the newest MAP_WORLDS_MAX worlds, and fewer when they would pass MAP_SAVE_MAX letters
+// (the oldest go first; the world being played is always kept). w: { key: { at, x, k, ws } }
+function mapTrim(w, keep) {
+  const out = {};
+  const keys = Object.keys(w || {}).filter(k => w[k] && typeof w[k] === 'object').sort((a, b) => (a === keep ? 1 : 0) - (b === keep ? 1 : 0) || (w[a].at || 0) - (w[b].at || 0));
+  const kept = keys.slice(-MAP_WORLDS_MAX);
+  let size = JSON.stringify(Object.fromEntries(kept.map(k => [k, w[k]]))).length;
+  while (kept.length > 1 && size > MAP_SAVE_MAX) { const k = kept.shift(); size -= JSON.stringify(w[k]).length + k.length + 4; }
+  for (const k of kept) out[k] = w[k];
+  return out;
+}
+// The map's zoom: blocks shown each way from the middle at each step, from the hero's surroundings (the old map's 48) to
+// the whole land explored (far: blocks each way that hold everything explored), with steps steps between
+function mapZoomRadii(steps, far, near = 48) {
+  const top = Math.max(near * 1.5, far);
+  const out = [];
+  for (let i = 0; i <= steps; i++) out.push(Math.round(near * Math.pow(top / near, i / Math.max(1, steps))));
+  return out;
+}
+// The blocks each way that hold every explored square around (x, z)
+function mapFar(cells, n, lo, cell, x, z) {
+  let f = 0;
+  for (const i of cells.keys()) {
+    const cx = i % n, cz = Math.floor(i / n);
+    f = Math.max(f, Math.abs(lo + (cx + 0.5) * cell - x) + cell, Math.abs(lo + (cz + 0.5) * cell - z) + cell);
+  }
+  return f;
+}
+// ---- end of world map rules ----
+// ---- The map (0.6.87; the world map since SPEC-131, EPIC-17): M on a keyboard, or the Map button ----
+// The map of everything this hero has explored in this world (rules above: "World map: the rules"), full size, with zoom
+// (+ and −, the mouse wheel, pinch), drag to look around, Centre on me, and the Travel list on the right (below on a phone
+// held upright) with the Places tab: Where you started and the castles found. A tap on a place shows its card with Show the
+// way (the one goal arrow points there until the hero is within 10 blocks). SPEC-132 adds Travel to the list, SPEC-133 the
+// waymarks tabs. Near the hero (the old map's 48 blocks) the blocks themselves are drawn over the explored colours.
+// Opening it never stops the world; a quiz, a card or a fight closes it.
+const MAP_R = 48;                      // blocks each way from the child: the blocks themselves are drawn there
+const MAP_TEXT = {
+  title: 'Map of your world', close: 'Close', zoomIn: 'Zoom in', zoomOut: 'Zoom out', me: 'Centre on me', travel: 'Travel', places: 'Places',
+  start: 'Where you started', castles: 'Castles you have found', noCastles: 'No castles found yet. Explore to find one!',
+  show: 'Show the way', stop: 'Stop showing the way', showing: 'Showing the way to {0}.', arrived: 'You are at {0}!', away: '{0} away',
+  keyYou: 'You', keyFriends: 'Friends', keyCastle: 'Castle', keyStart: 'Where you started', keyQuest: 'Quest', keyBlank: 'Not explored yet',
+  drawer: 'Places and travel',
+};
 const mapEl = document.getElementById('mapBox');
-const mapLand = document.getElementById('mapLand'), mapDots = document.getElementById('mapDots');
+// The panel's parts are made here with the words of the language in use, and made again when the language changes
+function mapShell() {
+  mapEl.innerHTML = `<div class="mapPanel" role="dialog" aria-label="${esc(MAP_TEXT.title)}"><div class="mapHead"><b>${esc(MAP_TEXT.title)}</b><button type="button" class="mapX" id="mapX" aria-label="${esc(MAP_TEXT.close)}">&#10005;</button></div>` +
+    `<div class="mapBody"><div class="mapView" id="mapView"><canvas id="mapLand"></canvas><canvas id="mapDots"></canvas>` +
+    `<div class="mapZoom"><button type="button" id="mapIn" aria-label="${esc(MAP_TEXT.zoomIn)}">+</button><button type="button" id="mapOut" aria-label="${esc(MAP_TEXT.zoomOut)}">&minus;</button><button type="button" id="mapMe">${esc(MAP_TEXT.me)}</button></div></div>` +
+    `<div class="mapSide" id="mapSide"><button type="button" class="mapDrawer" id="mapDrawer">${esc(MAP_TEXT.drawer)}</button><div class="mapSideIn"><b class="mapSideT">${esc(MAP_TEXT.travel)}</b><div class="mapTabs" id="mapTabs"></div><div class="mapList" id="mapList"></div></div></div></div>` +
+    `<div class="mapKey">${mapKeyHtml()}</div></div>`;
+}
+const mapKeyHtml = () => [['#fff', 'dot', MAP_TEXT.keyYou], ['#ffd43b', 'dot', MAP_TEXT.keyFriends], ['#c0392b', 'flag', MAP_TEXT.keyCastle], ['#8e44ad', 'star', MAP_TEXT.keyStart], ['#ffd43b', 'star', MAP_TEXT.keyQuest], ['rgb(' + MAP_PARCHMENT + ')', 'box', MAP_TEXT.keyBlank]]
+  .map(([c, s, w]) => `<span><i class="mk ${s}" style="--c:${c}"></i>${esc(w)}</span>`).join('');
+mapShell();
+let mapLand = document.getElementById('mapLand'), mapDots = document.getElementById('mapDots');
 let mapOpen = false, mapLandAt = null, mapT = 0;
+const mapNear = document.createElement('canvas'); mapNear.width = mapNear.height = MAP_R * 2;   // the blocks round the hero
+// The explored land: mapAll is the part kept in the saved game (var: a save can come before this line runs), mapCur the
+// world being played { key, seed, cell, n, cells: Map(square -> kind), castles: Set(castle id), woken: Set, pic, dirty }
+var mapAll = null, mapCur = null;
+// The view: its middle (blocks), the zoom step, and whether it follows the hero
+const mapView = { x: CENTER, z: CENTER, zi: 0, follow: true };
+let mapDirty = true, mapDrawT = 0, mapSel = null, mapTab = 'places', mapGoal = null, mapTapLog = {};
+{
+  const m = saved && saved.mx;
+  mapAll = { cell: WAY.cell, w: {} };
+  if (m && typeof m === 'object' && m.w && typeof m.w === 'object') {
+    for (const [k, e] of Object.entries(m.w)) if (e && typeof e === 'object' && typeof k === 'string' && k.length <= 40) mapAll.w[k] = { at: +e.at || 0, seed: +e.seed || 0, x: m.cell === WAY.cell && e.x && typeof e.x === 'object' ? e.x : {}, k: Array.isArray(e.k) ? e.k.filter(s => typeof s === 'string').slice(0, 400) : [], ws: Array.isArray(e.ws) ? e.ws.filter(s => typeof s === 'string').slice(0, 400) : [] };
+  }
+}
+// This world's key in the saved game: the hero's own world is 'own' (shared or not), a visited world its code (SPEC-113)
+const mapWorldKey = () => (typeof wtHome !== 'undefined' && wtHome && worldId) ? String(worldId) : 'own';
+function mapStore(cur) {
+  if (!cur || !mapAll) return;
+  mapAll.w[cur.key] = { at: Date.now(), seed: cur.seed, x: mapPack(cur.cells, cur.n), k: [...cur.castles], ws: [...cur.woken] };
+  mapAll.w = mapTrim(mapAll.w, cur.key);
+  cur.dirty = false;
+}
+// What saveGame keeps (`mx`)
+function mapSave() {
+  if (!mapAll) return (saved && saved.mx) || null;
+  if (mapCur && mapCur.dirty) mapStore(mapCur);
+  return mapAll;
+}
+// The world being played, loaded from the saved game the first time it is asked for (and again after a world switch:
+// everything of one world is tagged with its key and seed, LESSONS "anything per-world")
+function mapEnsure() {
+  const key = mapWorldKey();
+  if (mapCur && mapCur.key === key && mapCur.seed === seed && mapCur.cell === WAY.cell) return mapCur;
+  if (mapCur && mapCur.dirty) mapStore(mapCur);
+  const n = mapSquares(PLAY, WAY.cell), e = mapAll.w[key];
+  const same = e && e.seed === seed;
+  mapCur = { key, seed, cell: WAY.cell, n, cells: same ? mapUnpack(e.x, n) : new Map(), castles: new Set(same ? e.k : []), woken: new Set(same ? e.ws : []), info: new Map(), pic: null, dirty: !same };
+  mapPic(mapCur);
+  if (mapGoal && mapGoal.world !== key) mapGoal = null;
+  return mapCur;
+}
+// The owner changed the square size: the squares are worked out again as the hero walks (castles and waystones stay)
+function mapCellChanged() {
+  if (!mapAll) return;
+  if (mapCur && mapCur.dirty) mapStore(mapCur);
+  for (const e of Object.values(mapAll.w)) e.x = {};
+  mapAll.cell = WAY.cell; mapCur = null;
+}
+// The picture of the explored land: one pixel a square, made once and then added to square by square
+function mapPic(cur) {
+  const c = document.createElement('canvas'); c.width = c.height = cur.n;
+  const g = c.getContext('2d'), img = g.createImageData(cur.n, cur.n);
+  for (const [i, k] of cur.cells) { const rgb = MAP_KIND_RGB[k] || MAP_KIND_RGB.g, o = i * 4; img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  cur.pic = c; cur.px1 = g.createImageData(1, 1);
+}
+function mapPaint(cur, i, k) {
+  const rgb = MAP_KIND_RGB[k] || MAP_KIND_RGB.g, d = cur.px1.data;
+  d[0] = rgb[0]; d[1] = rgb[1]; d[2] = rgb[2]; d[3] = 255;
+  cur.pic.getContext('2d').putImageData(cur.px1, i % cur.n, Math.floor(i / cur.n));
+}
+// The kind of land of a square: its middle's top block where the land is loaded (blocks changed by players count), else
+// the land-maker's (the seed)
+function mapKindHere(cur, i) {
+  const x = PMIN + (i % cur.n + 0.5) * cur.cell, z = PMIN + (Math.floor(i / cur.n) + 0.5) * cur.cell, fx = Math.floor(x), fz = Math.floor(z);
+  const biome = BIOMES[biomeIndexAt(fx, fz)].name;
+  if (chunks.has(ckey(Math.floor(fx / CS), Math.floor(fz / CS)))) {
+    let y = H - 1;
+    while (y > 0 && get(fx, y, fz) === T.AIR) y--;
+    return mapKind(get(fx, y, fz), biome, T);
+  }
+  return mapKindSeed(groundY(fx, fz), WATER_Y, biome, SURF + 34);
+}
+// Every half second while playing up in the world: squares within reach become explored, castles within reach found
+let mapRevealT = 0;
+function mapReveal(dt) {
+  mapRevealT += dt;
+  if (mapRevealT < 0.5) return;
+  mapRevealT = 0;
+  if (document.body.classList.contains('dunIn') || !inPlay(Math.floor(px), Math.floor(pz))) return;   // never under ground
+  const cur = mapEnsure();
+  let added = 0;
+  for (const i of mapSquaresNear(px, pz, WAY.reveal, PMIN, cur.cell, cur.n)) {
+    if (cur.cells.has(i)) continue;
+    const k = mapKindHere(cur, i);
+    cur.cells.set(i, k); mapPaint(cur, i, k); added++;
+  }
+  for (const c of castlesIn(Math.floor(px - WAY.reveal), Math.floor(pz - WAY.reveal), Math.ceil(px + WAY.reveal), Math.ceil(pz + WAY.reveal))) {
+    const id = castleId(c);
+    if (!cur.castles.has(id)) { cur.castles.add(id); added++; }
+  }
+  if (added) { cur.dirty = true; mapDirty = true; }
+}
+// A castle's name (the game's list of 12, the same as the Lanternmasts', SUP-014: names stay) and its middle
+const castleNameOf = c => CASTLE_NAMES[Math.floor(hash3(c.sx, 5, c.sz, seed + 61) * CASTLE_NAMES.length)];
+function mapCastle(cur, id) {
+  if (cur.info.has(id)) return cur.info.get(id);
+  const m = /^(-?\d+),(-?\d+)$/.exec(id);
+  const c = m ? castlesIn(+m[1], +m[2], +m[1] + 1, +m[2] + 1).find(k => castleId(k) === id) : null;
+  const o = c ? { id, c, name: castleNameOf(c), x: castleMid(c)[0], z: castleMid(c)[1] } : null;
+  cur.info.set(id, o);
+  return o;
+}
+// The places of the Travel list and the map: [{ kind, id, name, x, z }]. SPEC-132 and SPEC-133 add theirs through mapPlaceHooks.
+const mapPlaceHooks = [];
+function mapPlaces(tab = 'places') {
+  const cur = mapEnsure(), out = [];
+  if (tab === 'places') {
+    out.push({ kind: 'start', id: 'start', name: MAP_TEXT.start, x: CENTER + 0.5, z: CENTER + 0.5 });
+    const cs = [...cur.castles].map(id => mapCastle(cur, id)).filter(Boolean).sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
+    for (const c of cs) out.push({ kind: 'castle', id: c.id, name: c.name, x: c.x, z: c.z });
+  }
+  for (const f of mapPlaceHooks) { try { f(tab, out); } catch (e) {} }
+  return out;
+}
+const mapTabs = [['places', () => MAP_TEXT.places]];   // SPEC-133 adds My waymarks and Shared
+const mapRadii = () => { const cur = mapEnsure(); return mapZoomRadii(WAY.zoomSteps, Math.min(PLAY + 100, mapFar(cur.cells, cur.n, PMIN, cur.cell, mapView.x, mapView.z))); };
 function drawMapLand() {
-  const n = MAP_R * 2, img = mapLand.getContext('2d').createImageData(n, n);
-  const cx = Math.floor(px), cz = Math.floor(pz);
+  const n = MAP_R * 2, g = mapNear.getContext('2d'), img = g.createImageData(n, n);
+  const cx = Math.floor(px), cz = Math.floor(pz), R2 = WAY.reveal * WAY.reveal;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = cx - MAP_R + i, z = cz - MAP_R + j, o = (j * n + i) * 4;
-    let c = [27, 32, 48];   // land not loaded yet: dark
+    if ((x - cx) * (x - cx) + (z - cz) * (z - cz) > R2) continue;   // only what the hero is near: no peeking
     if (inPlay(x, z) && chunks.has(ckey(Math.floor(x / CS), Math.floor(z / CS)))) {
       let y = H - 1;
       while (y > 0 && get(x, y, z) === T.AIR) y--;
-      c = mapColor(get(x, y, z), y);
+      const c = mapColor(get(x, y, z), y);
+      img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
     }
-    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
   }
-  mapLand.getContext('2d').putImageData(img, 0, 0);
+  g.putImageData(img, 0, 0);
   mapLandAt = [cx, cz];
+  mapDirty = true;
 }
-function drawMapDots() {
-  const g = mapDots.getContext('2d'), S = mapDots.width;
-  g.clearRect(0, 0, S, S);
-  const [cx, cz] = mapLandAt;
-  g.font = 'bold 13px sans-serif'; g.textAlign = 'center';
+// The canvases follow the size of their box (at most 900 pixels across, for the 2 ms rule on a tablet)
+function mapFit() {
+  const v = document.getElementById('mapView');
+  if (!v) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1), w = Math.max(60, Math.round(v.clientWidth * dpr)), h = Math.max(60, Math.round(v.clientHeight * dpr)), k = Math.min(1, 900 / Math.max(w, h));
+  for (const c of [mapLand, mapDots]) if (c.width !== Math.round(w * k) || c.height !== Math.round(h * k)) { c.width = Math.round(w * k); c.height = Math.round(h * k); }
+  mapDirty = true;
+}
+// Blocks to pixels: the scale and where a place is drawn
+function mapScale() { const r = mapRadii()[Math.min(mapView.zi, WAY.zoomSteps)]; return Math.min(mapLand.width, mapLand.height) / (2 * r); }
+const mapToScreen = (x, z, s) => [mapLand.width / 2 + (x - mapView.x) * s, mapLand.height / 2 + (z - mapView.z) * s];
+function mapDrawAll() {
+  const cur = mapEnsure(), s = mapScale(), W = mapLand.width, Hh = mapLand.height, g = mapLand.getContext('2d');
+  if (mapView.follow) { mapView.x = px; mapView.z = pz; }
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = 'rgb(' + MAP_PARCHMENT + ')'; g.fillRect(0, 0, W, Hh);
+  const k = s * cur.cell, sx = (mapView.x - W / 2 / s - PMIN) / cur.cell, sz = (mapView.z - Hh / 2 / s - PMIN) / cur.cell;
+  g.drawImage(cur.pic, sx, sz, W / k, Hh / k, 0, 0, W, Hh);
+  if (mapLandAt && s >= 0.8) { const [x0, y0] = mapToScreen(mapLandAt[0] - MAP_R, mapLandAt[1] - MAP_R, s); g.drawImage(mapNear, x0, y0, MAP_R * 2 * s, MAP_R * 2 * s); }
+  drawMapDots(s);
+}
+function mapStar(g, x, y, r, fill) {
+  g.fillStyle = fill; g.strokeStyle = '#1d2440'; g.lineWidth = 2;
+  g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, q = k % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); g.stroke();
+}
+function mapLabel(g, text, x, y) { g.lineWidth = 3; g.strokeStyle = 'rgba(255,248,232,.95)'; g.fillStyle = '#3b2a1e'; g.strokeText(text, x, y); g.fillText(text, x, y); }
+// The places, friends, quest stars and the hero over the land
+const mapDrawHooks = [];   // SPEC-132 (waystones) and SPEC-133 (waymarks) draw theirs here: f(g, s, toScreen, dpr)
+function drawMapDots(s = mapScale()) {
+  const g = mapLand.getContext('2d'), S = mapLand.width, cur = mapEnsure(), dpr = mapLand.width / Math.max(1, (document.getElementById('mapView') || {}).clientWidth || 1);
+  const to = (x, z) => mapToScreen(x, z, s), on = ([x, y]) => x >= -20 && y >= -20 && x <= S + 20 && y <= mapLand.height + 20;
+  g.font = 'bold ' + Math.round(12 * dpr) + 'px sans-serif'; g.textAlign = 'center';
+  const [sx, sy] = to(CENTER + 0.5, CENTER + 0.5);   // Where you started: the purple star
+  mapStar(g, sx, sy, 9 * dpr, '#8e44ad');
+  for (const id of cur.castles) {   // castles found: a flag (gold once fully restored, SPEC-050 H) and the name
+    const c = mapCastle(cur, id);
+    if (!c) continue;
+    const p = to(c.x, c.z);
+    if (!on(p)) continue;
+    g.fillStyle = '#3b2a1e'; g.fillRect(p[0] - 1 * dpr, p[1] - 12 * dpr, 2 * dpr, 14 * dpr);
+    g.fillStyle = restoreAllDone(id) ? '#ffd43b' : '#c0392b'; g.fillRect(p[0] + 1 * dpr, p[1] - 12 * dpr, 10 * dpr, 7 * dpr);
+    if (s * 64 > 30 * dpr || (mapSel && mapSel.id === id)) mapLabel(g, c.name, p[0], p[1] + 14 * dpr);
+  }
+  for (const f of mapDrawHooks) { try { f(g, s, to, dpr); } catch (e) {} }
+  for (const t of missionTargets()) { if (mapGoal && t[0] === mapGoal.x && t[1] === mapGoal.z) continue; const p = to(t[0], t[1]); if (on(p)) mapStar(g, p[0], p[1], 8 * dpr, '#ffd43b'); }   // the place chosen with Show the way has its blue ring   // where a taken mission needs the child (SPEC-050 C)
   for (const o of others.values()) {
     if (o.hidden) continue;   // hidden on this device (0.6.91)
-    const p = mapSpot(o.x, o.z, cx + 0.5, cz + 0.5, MAP_R, S);
+    const p = to(o.x, o.z);
+    if (!on(p)) continue;
     g.fillStyle = '#ffd43b'; g.strokeStyle = '#000'; g.lineWidth = 2;
-    g.beginPath(); g.arc(p.sx, p.sy, p.edge ? 5 : 7, 0, Math.PI * 2); g.fill(); g.stroke();
-    if (!p.edge) { g.fillStyle = '#fff'; g.strokeText(o.name, p.sx, p.sy - 11); g.fillText(o.name, p.sx, p.sy - 11); }
+    g.beginPath(); g.arc(p[0], p[1], 6 * dpr, 0, Math.PI * 2); g.fill(); g.stroke();
+    mapLabel(g, o.name, p[0], p[1] - 10 * dpr);
   }
-  for (const c of castlesIn(cx - MAP_R, cz - MAP_R, cx + MAP_R, cz + MAP_R)) if (restoreAllDone(castleId(c))) {   // a fully restored castle: a golden flag (SPEC-050 H)
-    const [mx, mz] = castleMid(c), p = mapSpot(mx, mz, cx + 0.5, cz + 0.5, MAP_R, S);
-    g.fillStyle = '#3b2a1e'; g.fillRect(p.sx - 1, p.sy - 12, 2, 14); g.fillStyle = '#ffd43b'; g.fillRect(p.sx + 1, p.sy - 12, 10, 7);
-  }
-  for (const t of missionTargets()) {   // where a taken mission needs the child (SPEC-050 C)
-    const p = mapSpot(t[0], t[1], cx + 0.5, cz + 0.5, MAP_R, S);
-    g.fillStyle = '#ffd43b'; g.strokeStyle = '#1d2440'; g.lineWidth = 2;
-    g.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, r = k % 2 ? 4 : 9; g.lineTo(p.sx + Math.cos(a) * r, p.sy + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke();
-  }
-  const me = mapSpot(px, pz, cx + 0.5, cz + 0.5, MAP_R, S);
-  g.fillStyle = '#fff'; g.strokeStyle = '#cf4438'; g.lineWidth = 3;
-  g.beginPath(); g.arc(me.sx, me.sy, 8, 0, Math.PI * 2); g.fill(); g.stroke();
+  if (mapGoal) { const p = to(mapGoal.x, mapGoal.z); g.strokeStyle = '#ffd43b'; g.lineWidth = 3 * dpr; g.setLineDash([5 * dpr, 4 * dpr]); g.beginPath(); g.arc(p[0], p[1], 18 * dpr, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }   // where the arrow points
+  if (mapSel) { const p = to(mapSel.x, mapSel.z); g.strokeStyle = '#2f6fd6'; g.lineWidth = 3 * dpr; g.beginPath(); g.arc(p[0], p[1], 14 * dpr, 0, Math.PI * 2); g.stroke(); }   // chosen: blue
+  const me = to(px, pz);
+  g.fillStyle = '#fff'; g.strokeStyle = '#cf4438'; g.lineWidth = 3 * dpr;
+  g.beginPath(); g.arc(me[0], me[1], 7 * dpr, 0, Math.PI * 2); g.fill(); g.stroke();
+  const a = camYaw; g.beginPath(); g.moveTo(me[0] - Math.sin(a) * 13 * dpr, me[1] - Math.cos(a) * 13 * dpr); g.lineTo(me[0] - Math.sin(a + 0.5) * 7 * dpr, me[1] - Math.cos(a + 0.5) * 7 * dpr); g.lineTo(me[0] - Math.sin(a - 0.5) * 7 * dpr, me[1] - Math.cos(a - 0.5) * 7 * dpr); g.closePath(); g.fillStyle = '#cf4438'; g.fill();
 }
+// The Travel list: tabs, the chosen place's card, then the places
+function mapSideDraw() {
+  const tabs = document.getElementById('mapTabs'), list = document.getElementById('mapList');
+  if (!tabs || !list) return;
+  const shown = mapTabs.filter(t => !t[2] || t[2]());
+  if (!shown.some(t => t[0] === mapTab)) mapTab = 'places';
+  tabs.innerHTML = shown.length > 1 ? shown.map(([id, w]) => `<button type="button" data-mtab="${id}" class="${id === mapTab ? 'on' : ''}">${esc(w())}</button>`).join('') : '';
+  const ps = mapPlaces(mapTab), far = p => unitsFar(Math.hypot(p.x - px, p.z - pz));
+  let h = '';
+  if (mapSel) {
+    const goal = mapGoal && mapGoal.id === mapSel.id && mapGoal.kind === mapSel.kind;
+    h += `<div class="mapCard"><b>${esc(mapSel.name)}</b><small>${esc(txt(MAP_TEXT.away, [far(mapSel)]))}</small>${mapSel.note ? `<small>${esc(mapSel.note)}</small>` : ''}<div class="mapBtns">` +
+      (goal ? `<button type="button" class="off" data-mstop="1">${esc(MAP_TEXT.stop)}</button>` : `<button type="button" data-mshow="1">${esc(MAP_TEXT.show)}</button>`) + mapCardBtns(mapSel) + '</div></div>';
+  }
+  if (mapTab === 'places' && !ps.some(p => p.kind === 'castle')) h += `<div class="mapNone">${esc(MAP_TEXT.noCastles)}</div>`;
+  h += ps.map(p => `<button type="button" class="mapRow${mapSel && mapSel.id === p.id && mapSel.kind === p.kind ? ' on' : ''}${p.rest ? ' rest' : ''}" data-mplace="${esc(p.kind + '|' + p.id)}"><i class="mk ${p.kind === 'start' ? 'star' : p.kind === 'castle' ? 'flag' : 'dot'}" style="--c:${p.colour || (p.kind === 'start' ? '#8e44ad' : '#c0392b')}"></i><span>${esc(p.name)}${p.from ? `<small>${esc(p.from)}</small>` : ''}</span><small>${esc(far(p))}</small></button>`).join('');
+  list.innerHTML = h;
+}
+const mapCardHooks = [];   // SPEC-132 adds Travel to a place's card, SPEC-133 Move and Share
+const mapCardBtns = p => mapCardHooks.map(f => { try { return f(p) || ''; } catch (e) { return ''; } }).join('');
+function mapSelect(p, from) {
+  mapSel = p ? { ...p } : null;
+  if (p) {
+    const kind = p.kind === 'shared' ? 'shared_waymark' : p.kind, now = Date.now();
+    if (!mapTapLog[kind] || now - mapTapLog[kind] > 10000) { mapTapLog[kind] = now; logEvent('map_place_tapped', kind); }   // the kind of place only: never a name or a place
+    if (from === 'list') { mapView.x = p.x; mapView.z = p.z; mapView.follow = false; }
+  }
+  mapDirty = true; mapSideDraw();
+}
+// The goal arrow (missionTargets): the place the child chose with Show the way, until within 10 blocks or Stop. A goal
+// chosen later elsewhere (Go on a quest, Show me) takes over (LESSONS: the chosen goal is the arrow's only goal).
+const MAP_GOAL_NEAR = 10;
+const mapGoalOthers = () => [typeof dunGoal !== 'undefined' ? dunGoal : null, typeof catGoal !== 'undefined' ? catGoal : null, typeof wlGoal !== 'undefined' && wlGoal ? wlLamp : null, typeof staffGoalOn !== 'undefined' && staffGoalOn ? staffHero.act : null];
+function mapShowWay(p) {
+  mapGoal = { kind: p.kind, id: p.id, name: p.name, x: p.x, z: p.z, world: mapWorldKey(), others: mapGoalOthers() };
+  say(txt(MAP_TEXT.showing, [p.name]), 2500);
+}
+function mapArrow() {
+  if (!mapGoal) return null;
+  if (mapGoal.world !== mapWorldKey() || mapGoalOthers().some((v, i) => v && v !== mapGoal.others[i])) { mapGoal = null; return null; }
+  if (Math.hypot(mapGoal.x - px, mapGoal.z - pz) <= MAP_GOAL_NEAR) { say(txt(MAP_TEXT.arrived, [mapGoal.name]), 2500); mapGoal = null; if (mapOpen) mapSideDraw(); return null; }
+  const t = [mapGoal.x, mapGoal.z]; t.what = mapGoal.name; t.near = MAP_GOAL_NEAR;
+  return t;
+}
+// Taps, drags, pinches and the wheel on the map; the list's buttons
+const mapPtrs = new Map();
+let mapPinch = 0, mapDrag = null;
+function mapZoom(d) { const z = Math.max(0, Math.min(WAY.zoomSteps, mapView.zi + d)); if (z !== mapView.zi) { mapView.zi = z; mapDirty = true; sfx('tap'); } }
+function mapHit(cx, cy) {
+  const r = mapDots.getBoundingClientRect(), k = mapLand.width / Math.max(1, r.width), x = (cx - r.left) * k, y = (cy - r.top) * k, s = mapScale();
+  let best = null;
+  for (const tab of mapTabs.map(t => t[0])) for (const p of mapPlaces(tab)) {
+    const [qx, qy] = mapToScreen(p.x, p.z, s), d = Math.hypot(qx - x, qy - y);
+    if (d < 22 * k && (!best || d < best.d)) best = { d, p };
+  }
+  return best && best.p;
+}
+function mapWire() {
+  mapLand = document.getElementById('mapLand'); mapDots = document.getElementById('mapDots');
+  const v = document.getElementById('mapView');
+  v.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    mapPtrs.set(e.pointerId, [e.clientX, e.clientY]);
+    try { v.setPointerCapture(e.pointerId); } catch (er) {}
+    if (mapPtrs.size === 1) mapDrag = { x: e.clientX, y: e.clientY, moved: false };
+    if (mapPtrs.size === 2) { const [a, b] = [...mapPtrs.values()]; mapPinch = Math.hypot(a[0] - b[0], a[1] - b[1]); mapDrag = null; }
+  });
+  v.addEventListener('pointermove', e => {
+    if (!mapPtrs.has(e.pointerId)) return;
+    mapPtrs.set(e.pointerId, [e.clientX, e.clientY]);
+    if (mapPtrs.size === 2 && mapPinch) {
+      const [a, b] = [...mapPtrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (d > mapPinch * 1.3) { mapZoom(-1); mapPinch = d; } else if (d < mapPinch / 1.3) { mapZoom(1); mapPinch = d; }
+      return;
+    }
+    if (!mapDrag) return;
+    const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
+    if (!mapDrag.moved && Math.hypot(dx, dy) < 6) return;
+    const r = mapDots.getBoundingClientRect(), k = mapLand.width / Math.max(1, r.width) / mapScale();
+    mapDrag.moved = true; mapView.follow = false;
+    mapView.x -= dx * k; mapView.z -= dy * k; mapDrag.x = e.clientX; mapDrag.y = e.clientY;
+    mapDirty = true;
+  });
+  const up = e => {
+    if (!mapPtrs.has(e.pointerId)) return;
+    mapPtrs.delete(e.pointerId);
+    if (mapPtrs.size < 2) mapPinch = 0;
+    if (mapDrag && !mapDrag.moved && !mapPtrs.size) { const p = mapHit(e.clientX, e.clientY); if (p) { sfx('tap'); mapSelect(p, 'map'); } }
+    if (!mapPtrs.size) mapDrag = null;
+  };
+  v.addEventListener('pointerup', up); v.addEventListener('pointercancel', up);
+  v.addEventListener('wheel', e => { e.preventDefault(); mapZoom(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+  document.getElementById('mapIn').addEventListener('click', () => mapZoom(-1));
+  document.getElementById('mapOut').addEventListener('click', () => mapZoom(1));
+  document.getElementById('mapMe').addEventListener('click', () => { mapView.follow = true; mapDirty = true; sfx('tap'); });
+  document.getElementById('mapX').addEventListener('click', () => toggleMap(false));
+  document.getElementById('mapDrawer').addEventListener('click', () => { document.getElementById('mapSide').classList.toggle('open'); sfx('tap'); requestAnimationFrame(mapFit); });
+  document.getElementById('mapSide').addEventListener('click', e => {
+    const t = e.target.closest('[data-mtab]');
+    if (t) { mapTab = t.dataset.mtab; mapSel = null; sfx('tap'); return mapSideDraw(); }
+    const pl = e.target.closest('[data-mplace]');
+    if (pl) { const [kind, ...rest] = pl.dataset.mplace.split('|'), id = rest.join('|'), p = mapPlaces(mapTab).find(q => q.kind === kind && q.id === id); if (p) { sfx('tap'); mapSelect(p, 'list'); } return; }
+    if (e.target.closest('[data-mshow]') && mapSel) { sfx('tap'); mapShowWay(mapSel); return mapSideDraw(); }
+    if (e.target.closest('[data-mstop]')) { sfx('tap'); mapGoal = null; return mapSideDraw(); }
+    for (const f of mapClickHooks) { try { if (f(e)) return; } catch (er) { logError(er, 'map'); } }
+  });
+}
+const mapClickHooks = [];   // SPEC-132 and SPEC-133: the buttons they add to a place's card
+mapWire();
+langRedraw.push(() => { const was = mapOpen; mapShell(); mapWire(); if (was) { mapFit(); mapSideDraw(); } });
 function toggleMap(on = !mapOpen) {
   mapOpen = on;
   mapEl.classList.toggle('hide', !on);
-  if (on) { drawMapLand(); drawMapDots(); mapT = 0; logOnce('map_opened', 'players ' + playersInWorld()); }
+  if (on) {
+    mapEnsure(); mapView.follow = true; mapView.zi = 0; mapSel = null;
+    requestAnimationFrame(() => { mapFit(); drawMapLand(); mapDrawAll(); });
+    mapFit(); drawMapLand(); mapSideDraw(); mapDrawAll(); mapT = 0;
+    logOnce('map_opened', 'players ' + playersInWorld());
+  } else { mapPtrs.clear(); mapDrag = null; }
 }
-// While open: players every frame, the land again every 2 seconds or when the child has walked 8 blocks
+// While open: the blocks round the hero again every 2 seconds or when the child has walked 8 blocks; the picture again when
+// something changed and at most 10 times a second (friends move). A quiz, a card or a fight needs the screen: it closes.
 function updateMap(dt) {
+  mapReveal(dt);
   if (!mapOpen) return;
-  mapT += dt;
-  if (mapT > 2 || Math.hypot(Math.floor(px) - mapLandAt[0], Math.floor(pz) - mapLandAt[1]) > 8) { drawMapLand(); mapT = 0; }
-  drawMapDots();
+  if (quizPanel || tipPanel || tradePanel || teachPanel || fight || Date.now() - lastFightAt < 2000 || (typeof storyOpen === 'function' && storyOpen())) { toggleMap(false); return; }
+  mapT += dt; mapDrawT += dt;
+  if (mapT > 2 || Math.hypot(Math.floor(px) - mapLandAt[0], Math.floor(pz) - mapLandAt[1]) > 8) { drawMapLand(); mapT = 0; if (mapSel) mapSideDraw(); }
+  if (mapDirty || mapDrawT > 0.1) { mapDrawAll(); mapDirty = false; mapDrawT = 0; }
 }
-mapEl.addEventListener('click', () => toggleMap(false));
+mapEl.addEventListener('click', e => { if (e.target === mapEl) toggleMap(false); });   // a tap outside the map closes it
+for (const t of ['pointerdown', 'mousedown', 'touchstart']) mapEl.addEventListener(t, e => e.stopPropagation());   // taps on the map never dig or build
+addEventListener('resize', () => { if (mapOpen) mapFit(); });
 document.getElementById('mapBtn').addEventListener('click', () => toggleMap());
 addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && !(e.target && e.target.tagName === 'INPUT')) toggleMap(); });
+// ---- end of the world map ----
 
 // ---- Shared world: block changes are sent live and saved every few seconds ----
 function shareBlock(x, y, z, t) {
@@ -32574,6 +33029,7 @@ window.gameTest = {
   get share() { return { on: shareOn, gems: shareGems, given: shareGiven }; }, setShareReward(on, gems) { shareOn = !!on; shareGems = gems; }, openShare: () => shareHooks.open(),
   // 0.6.87: joining a world, notes, the player count and the map
   placeSafely, safeName, presenceNotes, addNote, say, toggleLog, get worldLog() { return worldLog.slice(); }, get logUnread() { return logUnread; }, toggleMap, get mapOpen() { return mapOpen; }, playersInWorld,
+  worldMap: { cur: () => { const c = mapEnsure(); return { key: c.key, squares: c.cells.size, castles: [...c.castles], n: c.n, cell: c.cell }; }, places: t => mapPlaces(t), select: p => mapSelect(p, 'list'), show: p => mapShowWay(p), get goal() { return mapGoal; }, arrow: () => mapArrow(), save: () => JSON.parse(JSON.stringify(mapSave())), view: () => ({ ...mapView, radii: mapRadii() }), zoom: d => mapZoom(d), reveal: () => { mapRevealT = 1; mapReveal(0); }, side: () => (document.getElementById('mapSide') || {}).innerHTML || '', castlesNear: r => castlesIn(Math.floor(px - r), Math.floor(pz - r), Math.ceil(px + r), Math.ceil(pz + r)).map(c => ({ id: castleId(c), x: castleMid(c)[0], z: castleMid(c)[1], y: c.floorY, kind: c.kind, name: castleNameOf(c) })) },   // SPEC-131 (EPIC-17)
   // Getting the new version (0.6.80, SPEC-019): a pretend Google Play can be put in place
   upd, updCheck, updTick, updSafe, updForced, updSave, setUpdPlugin: p => { upd.plugin = p; },
   // Loading screen and load-by-itself (0.6.83)
@@ -33016,6 +33472,7 @@ langTable('mirelolive', MIRELO_LIVE_TEXT);
 langTable('tut', TUT_ROWS, ['touch', 'alt', 'hintT', 'hintK', 'keys', 'then']);
 langTable('vitalCard', VITAL_CARDS);
 langTable('weather', WX_LINES);
+langTable('map', MAP_TEXT);   // SPEC-131 (EPIC-17)
 // ---- end of languages: the tables ----
 </script>
 </body>

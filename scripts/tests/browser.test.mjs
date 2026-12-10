@@ -3970,7 +3970,7 @@ test('SPEC-024: a monster defeated together: equal shares, the odd gem to the la
 
 test('0.6.87: the player count at the top left, the world\'s log bubble, and the map with M', { skip, timeout: 120000 }, () =>
   withGame(async (page, errors) => {
-    await page.waitForFunction(() => window.gameTest && /Players 1/.test(document.getElementById('hud').textContent), null, { timeout: 60000 });
+    await playing(page);   // the HUD's player count moved (the test waited for its old words)
     // the log (0.6.87): the bubble lights up with a count, a tap opens the list, the notes stay to read again
     await page.evaluate(() => { window.gameTest.addNote('Sir Kestrel 4 joined your world'); window.gameTest.addNote('Dame Elowen 2 joined your world'); });
     let st = await page.evaluate(() => ({ on: document.getElementById('chatBtn').classList.contains('on'), lit: document.getElementById('chatBtn').classList.contains('new'), n: document.getElementById('chatCount').textContent }));
@@ -4000,7 +4000,7 @@ test('0.6.87: the player count at the top left, the world\'s log bubble, and the
     await page.evaluate(() => document.getElementById('mapBox').click());
     assert.equal(await page.evaluate(() => window.gameTest.mapOpen), false, 'a tap on the map closes it');
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
-  }, { saves: [fightLevel2Game()] }));
+  }, { saves: [localGame()] }));
 
 // ---- Share the game (0.6.88, SPEC-030) ----
 test('share the game: the button is in the parent area; a tap opens the share window with the fixed text and address and adds 1,000 gems once (0.6.130, SPEC-058; it was 500); a second tap adds nothing; with the reward off no gems', { skip, timeout: 240000 }, () =>
@@ -8190,3 +8190,44 @@ test('SPEC-123: with French on, a pick-up shows its French name card, the bag sh
     assert.ok(r.bag, 'the bag shows the French name');
     assert.deepEqual(errors, []);
   }));
+
+// ---- World map (SPEC-131, EPIC-17) ----
+test('SPEC-131: the world map fills in as the hero explores, is kept in the saved game, shows castles found with Show the way, and zooms', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    let st = await page.evaluate(() => { const M = window.gameTest.worldMap; M.reveal(); return M.cur(); });
+    assert.ok(st.squares >= 20 && st.squares <= 80, 'the squares round the hero are explored: ' + st.squares);
+    assert.equal(st.key, 'own'); assert.equal(st.cell, 16);
+    const c = await page.evaluate(() => window.gameTest.worldMap.castlesNear(600).sort((a, b) => Math.hypot(a.x - 200000, a.z - 200000) - Math.hypot(b.x - 200000, b.z - 200000))[0]);
+    assert.ok(c, 'a castle near the start');
+    st = await page.evaluate(c => { const G = window.gameTest; G.teleport(c.x + 40, 80, c.z); G.worldMap.reveal(); return G.worldMap.cur(); }, c);
+    assert.ok(st.castles.includes(c.id), 'the castle within reach is found');
+    assert.ok(st.squares > 40, 'more land explored: ' + st.squares);
+    await page.evaluate(() => window.gameTest.toggleMap(true));
+    await page.waitForTimeout(300);
+    const side = await page.evaluate(() => window.gameTest.worldMap.side());
+    assert.match(side, /Where you started/); assert.ok(side.includes(c.name), 'the castle is in the Places list');
+    // a tap on the castle in the list: its card with Show the way; the arrow points there until within 10 blocks
+    st = await page.evaluate(id => { const M = window.gameTest.worldMap, p = M.places('places').find(q => q.id === id); M.select(p); document.querySelector('#mapSide [data-mshow]').click(); return { goal: M.goal && M.goal.id, arrow: M.arrow(), side: M.side() }; }, c.id);
+    assert.equal(st.goal, c.id); assert.ok(st.arrow && Math.abs(st.arrow[0] - c.x) < 1, 'the arrow points at the castle');
+    assert.match(st.side, /Stop showing the way/, 'the card offers Stop');
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/spec-131-map.png' });
+    st = await page.evaluate(c => { const G = window.gameTest; G.teleport(c.x + 4, 80, c.z); return { arrow: G.worldMap.arrow(), goal: G.worldMap.goal }; }, c);
+    assert.equal(st.arrow, null); assert.equal(st.goal, null, 'within 10 blocks the goal is reached');
+    // zoom: the hero's 48 blocks, then steps out to everything explored
+    st = await page.evaluate(() => { const M = window.gameTest.worldMap; const a = M.view(); M.zoom(1); M.zoom(1); return { a, b: M.view() }; });
+    assert.equal(st.a.radii.length, 5); assert.equal(st.a.radii[0], 48); assert.equal(st.b.zi, 2);
+    // M and the backdrop close it; nothing about the map is sent
+    await page.keyboard.press('KeyM');
+    assert.equal(await page.evaluate(() => window.gameTest.mapOpen), false);
+    // kept in the saved game, and there again after the game is opened again
+    const before = await page.evaluate(() => { window.gameTest.saveGame(); const k = Object.keys(localStorage).find(k => k.startsWith('kidsgame.slot.')); const s = JSON.parse(localStorage.getItem(k)); return { mx: s.mx, n: window.gameTest.worldMap.cur().squares }; });
+    assert.ok(before.mx && before.mx.w && before.mx.w.own && Object.keys(before.mx.w.own.x).length > 0, 'explored squares in the saved game');
+    assert.ok(before.mx.w.own.k.includes(c.id));
+    await page.reload();
+    await playing(page);
+    const after = await page.evaluate(() => window.gameTest.worldMap.cur());
+    assert.ok(after.squares >= before.n, 'the explored land is still there: ' + after.squares + ' of ' + before.n);
+    assert.ok(after.castles.includes(c.id));
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [localGame()] }));

@@ -2,6 +2,23 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.282: a big map of your world (SPEC-131, EPIC-17 step 1)
+- **Why**: Nick's approval of EPIC-17 Waypoints and fast travel (10 Dec 2026), hand-off "SPEC-131, SPEC-132, SPEC-133 v2", built in that order. This is SPEC-131 version 1, the world map that the waystones (SPEC-132) and waymarks (SPEC-133) build on.
+- **What**: M or the Map button opens the world map full size: the land this hero has explored in this world, coloured by kind (grass, forest, sand, water, snow, stone, castle, road, built), plain parchment where the hero has never been. Near the hero (48 blocks) the blocks themselves are drawn, as on the old map. + and −, the mouse wheel and pinch zoom in 4 steps from the hero's 48 blocks to everything explored; drag looks around; Centre on me comes back. On the map: the hero, friends in the world with their game-made names, castles found with their names (a golden flag when fully restored), Where you started (purple star) and quest stars, and a legend. The Travel list on the right (a drawer under the map on a phone held upright) has the Places tab: Where you started and the castles found, nearest first. A tap on a castle (on the map or in the list) shows its card with Show the way: the one goal arrow points there until the hero is within 10 blocks, or Stop showing the way. Tap outside, M, Esc or the X closes it; a quiz, a card or a fight closes it by itself.
+- **Saved**: explored squares (16 by 16 blocks, owner's `map_cell`) count once the hero has been within 48 blocks (`map_reveal`); each keeps one colour. Kept per world in the saved game (`mx`, run-length packed, the newest 8 worlds and at most 40,000 letters, so a fifth of the cloud save at most), with the castles found. A visited world's map is kept in the visitor's own game only. Never sent.
+- **Owner settings**: Map and travel card (Market prices): `map_cell` 16, `map_reveal` 48, `map_zoom_steps` 4, logged with who, when and Undo like every Market number (no economy chart mark).
+- **Records**: new kind `map_place_tapped` (castle, start, waymark or shared waymark; at most once every 10 seconds for each kind). `map_opened` stays.
+- **Website**: guide part "Teleport to the start" is now "Map and travel" (with the controls row and The world part updated); help answers "Why is most of my map blank?" and "Can other players see my map?"; What is new.
+- **Also fixed**: the browser test "0.6.87: ... the map with M" waited for the HUD's old "Players 1" words and a saved game that opens the start wizard; it now waits for play and starts from a game on this device.
+- **Tests**: new `scripts/tests/world-map.test.mjs` (6 tests); browser test "SPEC-131: the world map fills in as the hero explores ..." (passes in the cloud).
+- **Checked**: syntax, the fast tests, the two map browser tests, a picture of the map on a computer-sized screen. **Not checked**: the map on a real phone or tablet (pinch, the drawer held upright), French and Spanish (the new lines wait for the translation job); Nick has not played it.
+
+### Built differently
+- The answers to the hand-off's builder questions: one colour per explored square, kept as the hero walks (question 1). Waystones outside the gate where there is no clear path (question 2) and `waymarks_5` in the purchase engine (question 3) are SPEC-132's and SPEC-133's.
+- The spec asks for the privacy page's Gameplay records row to add `map_place_tapped`. The page describes records by kind (Nick's rule of 23 Nov 2026): the new kind fits the existing Gameplay records row, so the page is unchanged; the kind is listed in docs/EVENTS.md.
+- Castle names come from the game's list of 12, the same as the Lanternmasts' (two far-apart castles can share a name, as before); the Travel list shows how far each one is.
+- The Travel button (SPEC-132) is not here yet: the purple Teleport button still teleports to the start, as before.
+
 ## 0.6.281: facts and castle days in the player's language (SPEC-117 v2 part G, EPIC-13)
 - Bird, tree and bush facts show in French or Spanish once they are translated. The translation job adds the approved facts (keys `sf.f<id>.v1` to `v5`) only for a language the owner has turned on for players, so nothing is spent before then. The game reads them from the `translations` table (checked or approved lines only) at most once a day while it shows French or Spanish, and keeps them on the device. A fact with no translation yet shows in English. The request holds only the language asked for (`docs/EVENTS.md`).
 - Castle day plans: in French or Spanish, the castle's people say their built-in lines, which are translated, instead of the plan's own AI lines.
