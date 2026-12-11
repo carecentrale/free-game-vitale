@@ -1087,6 +1087,46 @@
       "text": [
         "Yes. In For grown-ups in the game, or in the parent portal under Limits and safety, turn off Wanderers (and Companions). Both are free on every plan."
       ]
+    },
+    {
+      "id": "companions-friends",
+      "section": "grownups",
+      "title": "How do I make friends with a wanderer?",
+      "path": "/help/companions-friends/",
+      "changed": "11 December 2026",
+      "text": [
+        "Wave, help and give gifts: up to 2 hearts a day from each wanderer; at 3 hearts they can come along."
+      ]
+    },
+    {
+      "id": "companions-team",
+      "section": "grownups",
+      "title": "Can my child play team dungeons alone?",
+      "path": "/help/companions-team/",
+      "changed": "11 December 2026",
+      "text": [
+        "Yes, with up to 3 companions. Friends come first; companions fill empty places. Points are counted like a solo run and do not go on leaderboards."
+      ]
+    },
+    {
+      "id": "companions-bought",
+      "section": "grownups",
+      "title": "Can companions be bought?",
+      "path": "/help/companions-bought/",
+      "changed": "11 December 2026",
+      "text": [
+        "No. Every player can befriend every wanderer for free."
+      ]
+    },
+    {
+      "id": "companions-real",
+      "section": "grownups",
+      "title": "Are companions real children?",
+      "path": "/help/companions-real/",
+      "changed": "11 December 2026",
+      "text": [
+        "No. Companions are wanderers run by the game; they never chat. You can turn Companions off in For grown-ups or in the parent portal, Limits and safety."
+      ]
     }
   ]
 }

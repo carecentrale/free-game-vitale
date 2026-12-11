@@ -8945,3 +8945,33 @@ test('0.6.303: a merchant\'s escort guards and rider near the hero get 3D bodies
     assert.ok(far.filter(p => p.d > 36).every(p => p.boxShown || !p.parts), 'the old shapes show again far away');
     assert.deepEqual(errors.filter(e => !/GL Driver/.test(e)), [], errors.join('\n'));
   }, { saves: [phoneGame()], choice: '0' }));
+test('SPEC-140 and SPEC-141: wanderers in the world with their lantern; the card, hearts, Ask to come along and the Companion book', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.evaluate(() => { window.gameTest.wanderers.set({ hours: 24, start: 0 }); });
+    let n = null;
+    for (let i = 0; i < 40 && !n; i++) { await page.waitForTimeout(500); n = await page.evaluate(() => window.gameTest.wanderers.near()); }
+    assert.ok(n, 'a wanderer in this world');
+    await page.waitForTimeout(3000);
+    const r = await page.evaluate(n => {
+      const G = window.gameTest, W = G.wanderers, C = G.companions, out = {};
+      G.stepFrames(Array(20).fill(1 / 30));
+      const d = W.drawn().find(o => o.n === n);
+      out.drawn = !!d; out.mark = d && d.mark; out.name = d && d.name;
+      out.open = C.open(n); out.card = C.card();
+      C.wf(n, 3); out.ask = C.ask(n);
+      out.book = C.book();
+      out.saved = C.hero();
+      C.release();
+      out.after = C.hero().cmp;
+      return out;
+    }, n);
+    assert.ok(r.drawn && r.mark, 'drawn with the lantern: ' + JSON.stringify(r));
+    assert.match(r.name, /^Wanderer [A-Z][a-z]+$/);
+    assert.ok(r.open && /Friendship/.test(r.card) && /run by the game/.test(r.card), r.card);
+    assert.equal(r.ask, n, 'at 3 hearts the wanderer comes along');
+    assert.match(r.book, /Following you/);
+    assert.equal(r.saved.wf[n].h, 3); assert.equal(r.saved.cmp.n, n);
+    assert.equal(r.after, undefined, 'Go on your way');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));

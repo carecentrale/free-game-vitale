@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.303">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.304">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -784,6 +784,11 @@
   #tradePanel .skyname{font-size:12px;font-weight:800;line-height:1.1;margin-top:2px;hyphens:auto;overflow-wrap:anywhere}#tradePanel .skyname b{display:block;color:#2e7d2e}
   #tradePanel .skyship{position:absolute;left:50%;top:50%;width:56px;height:56px;transform:translate(-50%,-50%);background-size:contain;background-repeat:no-repeat;opacity:.35}
   @media (max-width:560px){#tradePanel .skytiles{flex-direction:column}#tradePanel .skytile{flex-direction:row;text-align:left}#tradePanel .skytile .tbuy{width:auto;min-width:96px}#tradePanel .skypics{min-width:60px}#tradePanel .skystop .skypic{width:38px;height:38px}#tradePanel .skyname{font-size:11px}}
+  /* SPEC-141: friendship hearts and the companion bar (warm look) */
+  .cmpHearts{color:#d6336c;font-size:18px;letter-spacing:1px;white-space:nowrap}
+  #cmpBar{position:fixed;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw;z-index:40;zoom:.75}
+  #cmpBar button{min-height:56px;padding:0 16px;border-radius:28px;border:3px solid var(--wb);background:var(--wp);color:var(--wt);font-weight:800;font-size:17px}
+  #cmpBar button[aria-pressed="true"]{background:#2a5fa8;color:#fff}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -829,7 +834,7 @@ var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LIN
 <div id="hud"></div>
 <div id="chatBtn" role="button" aria-label="Activity log" title="Activity log"><i id="chatQDot" class="qdot" style="display:none"></i><svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H10l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="8" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="12" cy="10.5" r="1.4" fill="#3b6fd8"/><circle cx="16" cy="10.5" r="1.4" fill="#3b6fd8"/></svg><span id="chatCount"></span></div>
 <div id="chatPeek"></div>
-<div id="chatLog"><div class="head"><span class="ltabs"><button id="logTabLog" aria-pressed="true">Activity log</button><button id="logTabQuests" aria-pressed="false">Quests<i id="logQDot" class="qdot" style="display:none"></i></button><button id="logTabMine" aria-pressed="false" style="display:none">My World</button><button id="logTabWorlds" aria-pressed="false">Worlds<i id="logWDot" class="qdot" style="display:none"></i></button></span><button id="chatClose" aria-label="Close">&#10005;</button></div><div id="chatLines"></div><div id="questList" style="display:none"></div><div id="worldsPane" style="display:none"></div></div>
+<div id="chatLog"><div class="head"><span class="ltabs"><button id="logTabLog" aria-pressed="true">Activity log</button><button id="logTabQuests" aria-pressed="false">Quests<i id="logQDot" class="qdot" style="display:none"></i></button><button id="logTabMine" aria-pressed="false" style="display:none">My World</button><button id="logTabWorlds" aria-pressed="false">Worlds<i id="logWDot" class="qdot" style="display:none"></i></button><button id="logTabComp" aria-pressed="false">Companions</button></span><button id="chatClose" aria-label="Close">&#10005;</button></div><div id="chatLines"></div><div id="questList" style="display:none"></div><div id="worldsPane" style="display:none"></div><div id="compPane" style="display:none"></div></div>
 <div id="mapBox" class="hide"></div>
 <div id="hudBtn"></div>
 <div id="quit"><div style="font-weight:700;font-size:19px">Quit the game?</div><div style="margin-top:6px;opacity:.85;font-size:14px">Your game is saved first.</div><button id="quitYes">Save and quit</button><button id="quitLogOff">Log off (pick another game)</button><button id="quitNo">Keep playing</button></div>
@@ -4642,8 +4647,9 @@ const WAN_LINES = {
   t1: 'Thank you, friend!', t2: 'That was kind of you.', t3: 'You are a good hero.',
   c1: 'Hooray!', c2: 'Well done, you!',
   r1: 'Zzz... back on the road at {h} o\'clock!', r2: 'Resting by the fire. See you later!',
+  k1: 'You are a good friend.', k2: 'I like having you around!', f1: 'Hello again, friend!', f2: 'Oh, it is you! Good to see you.', j1: 'Lead the way, friend!', j2: 'Off on an adventure together!',   // SPEC-141
 };
-const WAN_LINE_SETS = { hello: ['h1', 'h2', 'h3'], busy: ['b1', 'b2', 'b3'], thanks: ['t1', 't2', 't3'], cheer: ['c1', 'c2'], rest: ['r1', 'r2'] };
+const WAN_LINE_SETS = { hello: ['h1', 'h2', 'h3'], busy: ['b1', 'b2', 'b3'], thanks: ['t1', 't2', 't3'], cheer: ['c1', 'c2'], rest: ['r1', 'r2'], heart: ['k1', 'k2'], friend: ['f1', 'f2'], join: ['j1', 'j2'] };
 const WAN_TEXT = {
   byGame: 'run by the game', here: 'Wanderers here: {n} (run by the game)',
   metTitle: 'You met a Wanderer!', met1: 'Wanderers are heroes run by the game, not real players. They explore, chop, fish, camp and dive into humstones, just like you.',
@@ -4796,6 +4802,49 @@ function wanAt(P, w, win, S, blocked) {
   return R;
 }
 // ---- end of wanderers rules ----
+// ---- Hearts and companions: the rules (SPEC-141, EPIC-19) ----
+// Friendship hearts (0 to 5) with each wanderer, kept in the saved game per hero (field wf: { [wanderer no]: { h, d, g, w } }:
+// hearts, the day of the last heart, hearts got that day, the day of the last wave). Hearts never go down. A heart comes from
+// a wave (the first each day), 60 seconds of help or a gift the kind likes: at most S.heartsDay a day for each wanderer.
+// Gifts are gathered things only (never gems, never anything bought): 'wood' is any chopped wood.
+const WAN_GIFTS = {
+  explorer: ['wood', 'glow_crystal'], woodcutter: ['wood'], angler: ['wood', 'stone'], camper: ['wood', 'dirt'], diver: ['glow_crystal', 'lava_stone'],
+  courier: ['stone', 'wood'], treasure: ['glow_crystal', 'lava_stone'], birder: ['wood', 'dirt'], stones: ['stone', 'sandstone', 'dark_stone', 'glow_crystal'],
+  mapmaker: ['sandstone', 'stone'], gardener: ['dirt', 'wood'], minstrel: ['wood', 'glow_crystal'],
+};
+const WAN_HEART_MAX = 5;
+const wanGiftOk = (kind, id) => (WAN_GIFTS[kind] || []).some(g => g === id || (g === 'wood' && /^wood_[0-9]+$/.test(id)));
+function wanFriendOf(wf, n) {
+  const e = wf && wf[n];
+  return e && typeof e === 'object' ? { h: Math.max(0, Math.min(WAN_HEART_MAX, e.h | 0)), d: e.d | 0, g: e.g | 0, w: e.w | 0 } : { h: 0, d: 0, g: 0, w: 0 };
+}
+// One try for a heart: how is 'wave', 'help' or 'gift'; day is the game's day number. Answers { ok, why, h } and writes wf.
+function wanHeartTry(wf, n, how, day, S) {
+  const e = wanFriendOf(wf, n);
+  if (how === 'wave' && e.w === day) return { ok: false, why: 'waved', h: e.h };
+  if (how === 'wave') e.w = day;
+  if (e.h >= WAN_HEART_MAX) { wf[n] = e; return { ok: false, why: 'full', h: e.h }; }
+  if (e.d === day && e.g >= S.heartsDay) { wf[n] = e; return { ok: false, why: 'day', h: e.h }; }
+  if (e.d !== day) { e.d = day; e.g = 0; }
+  e.h += 1; e.g += 1; wf[n] = e;
+  return { ok: true, why: '', h: e.h };
+}
+// The Companion book: every wanderer this hero has a heart with, most hearts first, at most S.bookMax
+function wanBook(wf, S) {
+  return Object.keys(wf || {}).map(Number).filter(n => WAN_LIST[n - 1] && wanFriendOf(wf, n).h >= 1)
+    .sort((a, b) => wanFriendOf(wf, b).h - wanFriendOf(wf, a).h || a - b).slice(0, S.bookMax).map(n => ({ w: WAN_LIST[n - 1], h: wanFriendOf(wf, n).h }));
+}
+const wanCanAsk = (wf, n, S) => wanFriendOf(wf, n).h >= S.recruit;
+// Help with chopping: every second chop of the hero's gives the companion's share, at most S.helpCap things an hour
+function wanHelpShare(st, n, hour, S) {
+  if (st.hour !== hour) { st.hour = hour; st.got = 0; }
+  st.k = (st.k | 0) + 1;
+  if (st.k % 2 || st.got + n > S.helpCap) return 0;
+  st.got += n; return n;
+}
+// Team dungeons with companions: friends first, then companions up to a team of 4 and at most 3 companions
+const wanTeamRoom = (heroes, want) => Math.max(0, Math.min(3, 4 - heroes, want));
+// ---- end of hearts and companions rules ----
 // ---- Waystones: the rules (SPEC-132, EPIC-17) ----
 // Every castle has one waystone: a carved pillar with a crystal and a ring on the ground, in the courtyard beside the path,
 // 4 to 8 blocks inside the gatehouse. A castle with no open place there (a tower house has no courtyard; a pool or a
@@ -9316,7 +9365,7 @@ function selectSlot(i) {
 // element's first words are changed, so a dot or icon inside it stays.
 const PAGE_WORDS = langTable('page', {
   powers: 'Powers', map: 'Map', settings: 'Settings', view: 'View', jump: 'JUMP', run: 'RUN',
-  tabLog: 'Activity log', tabQuests: 'Quests', tabMine: 'My World', tabWorlds: 'Worlds',
+  tabLog: 'Activity log', tabQuests: 'Quests', tabMine: 'My World', tabWorlds: 'Worlds', tabComp: 'Companions',
   quitAsk: 'Quit the game?', quitSaved: 'Your game is saved first.', quitYes: 'Save and quit', quitLogOff: 'Log off (pick another game)', quitNo: 'Keep playing',
   wizBack: 'Back', wizNext: 'Next',
   logName: 'Activity log', close: 'Close', tele: 'Travel', jar: 'Gem Jar', powerUps: 'Power-ups',
@@ -9324,7 +9373,7 @@ const PAGE_WORDS = langTable('page', {
 // where each line goes: a selector, then the attribute (none: the element's first words)
 const PAGE_PLACES = [
   ['#powersBtn .pl', 'powers'], ['#mapBtn', 'map'], ['#settingsBtn', 'settings'], ['#viewBtn .pl', 'view'], ['#bJ', 'jump'], ['#bRun', 'run'],
-  ['#logTabLog', 'tabLog'], ['#logTabQuests', 'tabQuests'], ['#logTabMine', 'tabMine'], ['#logTabWorlds', 'tabWorlds'],
+  ['#logTabLog', 'tabLog'], ['#logTabQuests', 'tabQuests'], ['#logTabMine', 'tabMine'], ['#logTabWorlds', 'tabWorlds'], ['#logTabComp', 'tabComp'],
   ['#quit > div:nth-of-type(1)', 'quitAsk'], ['#quit > div:nth-of-type(2)', 'quitSaved'], ['#quitYes', 'quitYes'], ['#quitLogOff', 'quitLogOff'], ['#quitNo', 'quitNo'],
   ['#wizBack', 'wizBack'], ['#wizNext', 'wizNext'],
   ['#chatBtn', 'logName', 'aria-label'], ['#chatBtn', 'logName', 'title'], ['#chatClose', 'close', 'aria-label'],
@@ -9552,6 +9601,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.304', title: 'Make friends with wanderers', items: [
+    'Make friends with wanderers! At 3 hearts they come along, and up to 3 can join you in a team dungeon when no friend is online.',
+    'Wave, help or give a gift for a heart. Your Companion book is the new Companions tab in the Activity log.',
+  ] },
   { v: '0.6.303', title: 'Guards and merchants in 3D', items: [
     'The guards who ride with the merchants, the merchants on their carts, the catapult helpers and the shopkeepers now look like real 3D heroes when you are close.',
   ] },
@@ -12825,6 +12878,7 @@ let pendingDun = null;   // a tap on something below in the Underhum (0.6.163)
 canvas.addEventListener('pointerdown', e => {
   if (dunInside()) {   // below, a tap on a room thing plays the room; anything else is handled as up in the world (0.6.172)
     if (touches.size > 1) return;
+    if (e.button !== 2 && cmpStandTap(e.clientX, e.clientY)) return;   // SPEC-141: Stand on that
     const t = e.button === 2 ? null : dunTapAt(e.clientX, e.clientY);
     if (t) { press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false }; pendingDun = t; return; }
   }
@@ -13006,6 +13060,7 @@ function chopDone(t) {
   sfx('dig');
   say(`+${n} ${ITEMS[id].name}`, 1800);
   logEvent('tree_chopped', treeKindName(t) + ' ' + how);
+  cmpChopped(id, n);   // SPEC-141: a companion chops too
 }
 // A friend chopped a tree in this shared world
 function onChop(p) { if (p && Number.isInteger(p.x) && Number.isInteger(p.z) && !eatenTrees.has(p.x + ',' + p.z)) eatTree(p.x, p.z); }
@@ -20782,6 +20837,7 @@ function frame(now) {
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); updatePeople3(dt); } catch (e) { logError(e, 'castle life'); }
   try { updateWanderers(dt); } catch (e) { logError(e, 'wanderers'); }   // SPEC-140 (EPIC-19)
+  try { if (cmpPending && DG) cmpBelowStart(); cmpBelowTick(dt); } catch (e) { logError(e, 'companions below'); }   // SPEC-141
   try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
   try { updateMissions(dt); updateLooks(); updatePets(dt); updateTrails(dt); } catch (e) { logError(e, 'missions'); }
   try { updatePosts(dt); } catch (e) { logError(e, 'posts'); }
@@ -23720,13 +23776,15 @@ function updateStaff(dt) {
 // about a wanderer is sent; the only record is wanderer_met (once per hero, no detail). With the grown-up's Wanderers switch
 // Off (parent_settings.wanderers), this child sees no wanderer, no first-meeting card and no Wanderers here line.
 const WAN = { on: 1, share: 100, min: 2, max: 32, kinds: { dreneric: 1, shared: 1, justme: 1 }, hours: 8, follow: 1, start: 15, restDay: 0,
-  pause: [0, 0, 0, 0], rigMax: 8, near: 40, far: 80, gap: 6, off: {}, kindOff: {}, mix: {}, lineOff: {}, busy: null, habit: null, learnMix: 0.7 };
+  pause: [0, 0, 0, 0], rigMax: 8, near: 40, far: 80, gap: 6, heartsDay: 2, bookMax: 12, recruit: 3, helpCap: 10, helpSecs: 60, dmg: 50, teamPts: 1, awayMin: 30, off: {}, kindOff: {}, mix: {}, lineOff: {}, busy: null, habit: null, learnMix: 0.7 };
 function setWanSettings(v) {
   const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
   Object.assign(WAN, { on: n('wan_on', 1), share: n('wan_share', 100), min: n('wan_min', 2), max: n('wan_max', 32),
     kinds: { dreneric: n('wan_dreneric', 1), shared: n('wan_shared', 1), justme: n('wan_justme', 1) }, hours: n('wan_hours', 8), follow: n('wan_hours_follow', 1),
     start: n('wan_hours_start', 15), restDay: n('wan_rest_day', 0), pause: ['a', 'b', 'c', 'd'].map(x => n('wan_pause_' + x, 0)), rigMax: Math.round(n('wan_rig_max', 8)),
-    near: n('wan_near', 40), far: n('wan_far', 80), gap: n('wan_build_gap', 6), freeSeats: n('world_lim_free', 4) });
+    near: n('wan_near', 40), far: n('wan_far', 80), gap: n('wan_build_gap', 6), freeSeats: n('world_lim_free', 4),
+    heartsDay: n('wan_hearts_day', 2), bookMax: n('wan_book_max', 12), recruit: n('wan_recruit_hearts', 3), helpCap: n('wan_help_cap', 10), helpSecs: n('wan_help_secs', 60),
+    dmg: n('wan_dmg', 50), teamPts: n('wan_team_pts', 1), awayMin: n('wan_away_min', 30) });   // SPEC-141
   WAN.off = {}; WAN.kindOff = {}; WAN.mix = {}; WAN.lineOff = {};
   for (const w of WAN_LIST) if (n('wan_w_' + w.n, 1) === 0) WAN.off[w.n] = true;
   for (const k of Object.keys(WAN_KINDS)) if (n('wan_k_' + k, 1) === 0) WAN.kindOff[k] = true;
@@ -23967,8 +24025,8 @@ function wanAllNow(ms = sharedNow()) {
 }
 // The first meeting (part E): once per hero, the card; also in Help. Kept with the saved game (wn.met).
 const wanHero = { met: 0 };
-function wanLoad(a) { wanHero.met = a && a.met ? 1 : 0; }
-const wanSave = () => ({ met: wanHero.met });
+function wanLoad(a) { wanHero.met = a && a.met ? 1 : 0; cmpLoad(a); }   // SPEC-141: hearts (wf) and the companion
+const wanSave = () => ({ met: wanHero.met, ...cmpSave() });
 let wanCardUp = false;
 async function wanFirstMeet() {
   if (wanHero.met || wanCardUp || anyPanelOpen() || paused) return;
@@ -23981,14 +24039,17 @@ async function wanFirstMeet() {
 let wanTickT = 0;
 function updateWanderers(dt) {
   wanHomeBudget = 2;
+  cmpTick(dt);   // SPEC-141: help, the card, the companion's switches
   const list = (DG || !inPlay(px, pz)) ? [] : wanNow();
-  if (!list.length) { if (wanDrawn.size) wanClear(); return; }
+  const cmpList = DG ? [] : [...(wfHero.cmp && wanParentOn() ? [{ n: wfHero.cmp.n, at: cmpAtNow() }] : []), ...cmpOthersAt()].filter(c => c.at);
+  if (!list.length && !cmpList.length) { if (wanDrawn.size) wanClear(); return; }
   wanTickT -= dt;
   const ms = sharedNow(), W = wanWorld();
-  if (!W) return;
+  if (!W && !cmpList.length) return;
   const win = wanWin(ms), S = wanS(), into = win.into + (ms % 1000) / 1000, keep = new Set();
-  const cand = [];
-  for (const w of list) {
+  const cand = [], away = new Set(cmpList.map(c => c.n));
+  for (const w of W ? list : []) {
+    if (away.has(w.n)) continue;   // a companion leaves the shared day on every device (SPEC-141 part G)
     const P = wanHomeOf(W, w), h = wanHome(W, w.j);
     if (!P) continue;
     if (Math.hypot(h.x - px, h.z - pz) > WAN_HOME_R + WAN.far + 40 && !wanDrawn.has(w.n)) continue;   // home far away: cannot be near
@@ -24004,6 +24065,12 @@ function updateWanderers(dt) {
     keep.add(c.w.n);
     v.rig = !c.hidden && c.d <= WAN.near && rigs < WAN.rigMax && !(v.st3 && v.st3.failed);
     if (v.rig) { rigs++; if (!v.st3 && wan3Built < WAN.rigMax * 2) wan3Want(v); }
+    wanPlace(v, c.at, dt, ms);
+  }
+  for (const c of cmpList) {   // companions (SPEC-141): beside their hero, always drawn as 3D heroes when they can be
+    let v = wanDrawn.get(c.n);
+    if (!v) { v = wanMake(WAN_LIST[c.n - 1]); wanDrawn.set(c.n, v); }
+    keep.add(c.n); v.rig = !(v.st3 && v.st3.failed); if (v.rig && !v.st3) wan3Want(v);
     wanPlace(v, c.at, dt, ms);
   }
   for (const [n, v] of wanDrawn) if (!keep.has(n)) { wanDrop(v); wanDrawn.delete(n); }
@@ -24032,12 +24099,15 @@ function wanPlace(v, at, dt, ms) {
   if (!at.hide) for (const en of enemies) {
     if (Math.hypot(en.x - v.x, en.z - v.z) > 2.2 || Math.abs((en.y || v.y) - v.y) > 2.5) continue;
     pose = 'hit'; foeYaw = Math.atan2(en.x - v.x, en.z - v.z);
-    if (v.cool <= 0 && (!sharedOn() || sharedLead())) { v.cool = 1; fireBurst(en.x, en.y + 0.8, en.z, 0.3); en.hp -= 2; if (en.hp <= 0) defeatEnemy(en, { guard: true, g: v }); }
+    if (at.cmp === 'other') break;   // another hero's companion: that hero's device strikes (SPEC-141)
+    const amt = at.cmp ? Math.max(1, Math.round(hitDamage(held()) * WAN.dmg / 100)) : 2;   // SPEC-141: a companion hits at half a hero's hit
+    if (v.cool <= 0 && at.cmp && sharedOn() && !sharedLead()) { v.cool = 1; fireBurst(en.x, en.y + 0.8, en.z, 0.3); sendHit(en, amt); }
+    else if (v.cool <= 0 && (!sharedOn() || sharedLead())) { v.cool = 1; fireBurst(en.x, en.y + 0.8, en.z, 0.3); en.hp -= amt; if (en.hp <= 0) defeatEnemy(en, { guard: true, g: v }); }
     break;
   }
   // hello: a wave and a line when this hero walks up (at most every 2 minutes for each wanderer)
   const hd = Math.hypot(px - v.x, pz - v.z);
-  if (!at.hide && hd < 5 && Math.abs(py - v.y) < 3 && performance.now() - v.hi > 120000 && v.rig) { v.hi = performance.now(); wanSay(v, at.act === 'rest' ? 'rest' : at.walking || at.act === 'explore' ? 'hello' : 'busy'); v.wave = 1.5; }
+  if (!at.hide && !at.cmp && hd < 5 && Math.abs(py - v.y) < 3 && performance.now() - v.hi > 120000 && v.rig) { v.hi = performance.now(); wanSay(v, at.act === 'rest' ? 'rest' : at.walking || at.act === 'explore' ? 'hello' : 'busy'); v.wave = 1.5; }
   if (v.wave > 0) { v.wave -= dt; pose = 'cheer'; }
   const yaw = foeYaw !== null ? foeYaw : v.wave > 0 ? Math.atan2(px - v.x, pz - v.z) : pose === 'walk' || pose === 'swim' ? (v.walkYaw ?? v.yaw) : at.dir ? Math.atan2(at.dir[0], at.dir[1]) : at.face ? Math.atan2(at.face[0], at.face[1]) : v.yaw;
   v.yaw += angDiff(yaw, v.yaw) * Math.min(1, dt * 6);
@@ -24101,7 +24171,7 @@ function wanTapAt(x, y) {
   }
   return best;
 }
-let wanTapHook = null;   // SPEC-141: the wanderer's card
+let wanTapHook = v => cmpOpenCard(v);   // SPEC-141: the wanderer's card
 function wanTap(m) {
   const v = m.v;
   if (Math.hypot(v.x - px, v.z - pz) > WAN_REACH + 2) { say(txt('Walk closer to {0}.', [wanName(v.w)]), 2000); return; }
@@ -24132,6 +24202,336 @@ function wanTestNear() {
 const gameTestWanderers = { all: wanAllNow, now: wanNow, seats: wanSeats, drawn: () => [...wanDrawn.values()].map(v => ({ n: v.w.n, name: wanName(v.w), x: v.x, z: v.z, act: v.act, rig: !!v.rig, mark: !!v.mark, visible: v.g.visible, label: !!v.label })),
   near: wanTestNear, hero: () => ({ ...wanHero }), set: o => Object.assign(WAN, o, { _: wanSig = '' }), win: wanWin, html: wanHereHtml, tap: n => { const v = wanDrawn.get(n); if (v) wanTap({ wan: true, v }); return !!(v && v.bubble); } };
 // ---- end of wanderers in the world ----
+// ---- Companions (SPEC-141, EPIC-19) ----
+// The wanderer's card (part A), hearts (B), the Companion book tab (C), one companion in the open world (D), companions in a
+// team dungeon (E, F) and in a shared world (G). Hearts and the book are in the saved game (wn.wf); a companion is this
+// device's own: other devices only learn the wanderer's number from presence (cp) and draw them beside this hero. Preset
+// lines only, nothing typed, nothing bought: a companion never answers a quiz or a puzzle, never buys, trades or opens
+// anything, and never places or breaks a block.
+const CMP_TEXT = {
+  card: '{name}, {kind}', doing: 'Now: {what}', hearts: 'Friendship', wave: 'Wave', help: 'Help', gift: 'Give a gift', ask: 'Ask to come along',
+  follow: 'Follow', wait: 'Wait here', stand: 'Stand on that', bye: 'Go on your way', close: 'Not now', noGift: 'Nothing in your bag that {name} likes yet. Try {likes}.',
+  gave: 'You gave {item} to {name}.', waved: 'You already waved today. Come back tomorrow!', dayFull: '{name} has had two hearts today. Come back tomorrow!',
+  full: 'Best friends! Five hearts.', newHeart: '{name} likes you a little more!', helping: 'Helping {name}: {n} s', helpDone: 'Thanks for the help!', helpLost: 'You walked away. Help again later.',
+  joined: '{name} comes along!', taken: '{name} is travelling with someone right now.', wantMore: 'Three hearts and {name} may come along.',
+  book: 'Companions', bookEmpty: 'Wave to a wanderer, help them or give them a gift, and they will show up here.', here: 'Here, near you', following: 'Following you',
+  waiting: 'Waiting where you left them', near: 'Near {place}', other: 'In another world', resting: 'Resting at camp',
+  door: 'This door waits for a friend, or a companion.', bring: 'Bring companions', pickN: 'Pick up to {n}', go: 'Go in', gone: '{name} goes back to their day.',
+  standTap: 'Tap a plate, a switch or a tile for {name}.', share: '+{n} {item} from {name}', off: 'Companions are off. A grown-up can turn them on.',
+};
+const cmpS = () => ({ heartsDay: WAN.heartsDay, bookMax: WAN.bookMax, recruit: WAN.recruit, helpCap: WAN.helpCap });
+const cmpOn = () => WAN.on && wanParentOn() && !(parentCfg && parentCfg.companions === 'off');
+const wfHero = { wf: {}, cmp: null, help: null, share: {}, heartLogAt: 0 };   // cmp: { n, mode: 'follow' | 'wait', x, z, at, w (world) }
+const cmpWord = id => /^wood_/.test(id) ? txt('wood') : ITEMS[id] ? ITEMS[id].name : id;
+function cmpLoad(a) {
+  wfHero.wf = {};
+  if (a && a.wf && typeof a.wf === 'object') for (const [k, e] of Object.entries(a.wf)) if (WAN_LIST[+k - 1] && e && typeof e === 'object') wfHero.wf[+k] = wanFriendOf(a.wf, +k);
+  const c = a && a.cmp;   // a companion is kept 30 minutes with the hero gone, in the same world
+  wfHero.cmp = c && WAN_LIST[c.n - 1] && Date.now() - (c.at || 0) < WAN.awayMin * 60000 ? { n: c.n, mode: c.mode === 'wait' ? 'wait' : 'follow', x: +c.x || 0, z: +c.z || 0, at: Date.now(), w: c.w } : null;
+}
+const cmpSave = () => ({ wf: wfHero.wf, cmp: wfHero.cmp ? { ...wfHero.cmp, at: Date.now() } : undefined });
+// Presence (part G): the companion's number in the open world; in a team run below, [number, cell x, cell z] of each
+function cmpMeta() {
+  if (DG && DG.team && DG.cmp && DG.cmp.length) return DG.cmp.map(c => [c.n, Math.round(c.x * 10) / 10, Math.round(c.z * 10) / 10]);
+  return wfHero.cmp && !DG ? [wfHero.cmp.n] : undefined;
+}
+// Wanderers other heroes in this world have with them: n -> the hero (presence key)
+function cmpTakenByOthers() {
+  const out = new Map();
+  for (const [k, f] of others) { const c = f.m && f.m.cp; if (Array.isArray(c)) for (const x of c.slice(0, 3)) { const n = Array.isArray(x) ? x[0] : x; if (Number.isInteger(n) && WAN_LIST[n - 1]) out.set(n, k); } }
+  return out;
+}
+function cmpRelease(say2 = true) {
+  const c = wfHero.cmp; if (!c) return;
+  wfHero.cmp = null;
+  if (say2) say(fillWords(CMP_TEXT.gone, { name: wanName(WAN_LIST[c.n - 1]) }), 2500);
+  wanSig = '';
+  try { saveGame(); } catch (e) {}
+}
+// Where a companion should be in the open world (beside the hero, or where they were asked to wait): an `at` for wanPlace
+function cmpAtNow() {
+  const c = wfHero.cmp;
+  if (!c) return null;
+  if (c.w !== undefined && c.w !== worldId) { cmpRelease(false); return null; }   // a new world: the companion goes back to their day
+  if (c.mode === 'follow') {
+    const back = avatar.rotation.y + Math.PI * 0.8, tx = px + Math.sin(back) * 1.8, tz = pz + Math.cos(back) * 1.8;
+    if (Math.hypot(c.x - tx, c.z - tz) > 1.2 || !c.x) { c.x = tx; c.z = tz; }
+  }
+  const walking = Math.hypot(px - (c.lx || px), pz - (c.lz || pz)) > 0.02; c.lx = px; c.lz = pz;
+  return { x: c.x, z: c.z, act: 'explore', pose: c.mode === 'follow' && walking ? 'walk' : 'idle', walking: false, hide: false, face: [Math.sin(avatar.rotation.y), Math.cos(avatar.rotation.y)], prop: null, camp: null, glow: false, leg: -2, cmp: true };
+}
+// Other heroes' companions: beside that hero on this device
+function cmpOthersAt() {
+  const out = [];
+  for (const [k, f] of others) { const c = f.m && f.m.cp; if (!Array.isArray(c) || f.hidden || f.verOff) continue; const x = c[0]; const n = Array.isArray(x) ? null : x; if (!Number.isInteger(n) || !WAN_LIST[n - 1]) continue;
+    out.push({ n, at: { x: f.x - 1.4, z: f.z - 1.4, act: 'explore', pose: 'idle', walking: false, hide: false, face: [0, 1], prop: null, camp: null, glow: false, leg: -2, cmp: true } }); }
+  return out;
+}
+// ---- The wanderer's card (part A) ----
+function cmpOpenCard(v) {
+  if (tradePanel || anyPanelOpen()) return;
+  const el = document.createElement('div'); el.id = 'tradePanel';
+  tradePanel = { wan: true, v, el, note: '', gifts: false };
+  el.addEventListener('click', e => {
+    const P = tradePanel; if (!P || !P.wan) return;
+    if (e.target.closest('.qnot')) { closeTrade(); return; }
+    const b = e.target.closest('[data-cmp]'); if (!b) return;
+    sfx('tap');
+    const [k, a] = b.dataset.cmp.split(':');
+    if (k === 'wave') cmpWave(v);
+    else if (k === 'help') cmpHelpStart(v);
+    else if (k === 'gifts') { P.gifts = !P.gifts; }
+    else if (k === 'give') cmpGive(v, a);
+    else if (k === 'ask') cmpAsk(v);
+    else if (k === 'follow' || k === 'wait') { if (wfHero.cmp && wfHero.cmp.n === v.w.n) { wfHero.cmp.mode = k; if (k === 'wait') { wfHero.cmp.x = v.x; wfHero.cmp.z = v.z; } } }
+    else if (k === 'bye') { cmpRelease(); closeTrade(); return; }
+    cmpRender();
+  });
+  document.body.appendChild(el);
+  v.wave = 1.5;
+  cmpRender();
+  sfx('open');
+}
+function cmpHeartsHtml(h) { return `<span class="cmpHearts" aria-label="${h} / 5">${'&#9829;'.repeat(h)}<span style="opacity:.3">${'&#9829;'.repeat(WAN_HEART_MAX - h)}</span></span>`; }
+function cmpRender() {
+  const P = tradePanel; if (!P || !P.wan) return;
+  const v = P.v, w = v.w, e = wanFriendOf(wfHero.wf, w.n), S = cmpS(), mine = wfHero.cmp && wfHero.cmp.n === w.n;
+  const taken = cmpTakenByOthers().has(w.n), on = cmpOn();
+  const line = P.note || wanLine(w, v.act === 'rest' ? 'rest' : e.h ? 'friend' : 'hello', sharedNow()) || '';
+  let gifts = '';
+  if (P.gifts) {
+    const have = Object.keys(inv).filter(id => inv[id] > 0 && wanGiftOk(w.kind, id));
+    gifts = have.length ? `<div class="qrow">${have.slice(0, 6).map(id => `<button class="tbuy" data-cmp="give:${esc(id)}">${esc(cmpWord(id))} (${inv[id]})</button>`).join(' ')}</div>`
+      : `<div class="qs">${esc(fillWords(CMP_TEXT.noGift, { name: w.name, likes: WAN_GIFTS[w.kind].map(cmpWord).join(', ') }))}</div>`;
+  }
+  const help = wfHero.help && wfHero.help.n === w.n ? `<div class="qs">${esc(fillWords(CMP_TEXT.helping, { name: w.name, n: Math.ceil(wfHero.help.t) }))}</div>` : '';
+  const btn = (k, t, off) => `<button class="tbuy${off ? ' off' : ''}" data-cmp="${k}">${esc(t)}</button>`;
+  const rows = on ? [btn('wave', CMP_TEXT.wave), btn('help', CMP_TEXT.help, !!wfHero.help), btn('gifts', CMP_TEXT.gift)] : [btn('wave', CMP_TEXT.wave)];
+  let more = '';
+  if (on && mine) more = `<div class="qrow">${btn('follow', CMP_TEXT.follow, wfHero.cmp.mode === 'follow')} ${btn('wait', CMP_TEXT.wait, wfHero.cmp.mode === 'wait')} ${btn('bye', CMP_TEXT.bye)}</div>`;
+  else if (on && taken) more = `<div class="qs">${esc(fillWords(CMP_TEXT.taken, { name: w.name }))}</div>`;
+  else if (on && wanCanAsk(wfHero.wf, w.n, S)) more = `<div class="qrow">${btn('ask', CMP_TEXT.ask)}</div>`;
+  else if (on && e.h) more = `<div class="qs">${esc(fillWords(CMP_TEXT.wantMore, { name: w.name }))}</div>`;
+  P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">&#127982; ${esc(fillWords(CMP_TEXT.card, { name: wanName(w), kind: WAN_KINDS[w.kind].word }))}</div></div>` +
+    `<div class="tlist"><div class="trow"><span class="qs">${esc(WAN_TEXT.byGame)} · ${esc(fillWords(CMP_TEXT.doing, { what: WAN_ACTS[v.act] ? WAN_ACTS[v.act].words : WAN_ACTS.explore.words }))}</span></div>` +
+    `<div class="trow"><span>&ldquo;${esc(line)}&rdquo;</span></div>` + (on ? `<div class="trow"><span>${esc(CMP_TEXT.hearts)}</span>${cmpHeartsHtml(e.h)}</div>` : '') + help + `</div>` +
+    `<div class="qrow">${rows.join(' ')}</div>` + gifts + more + `<div class="qrow"><button class="qnot">${esc(CMP_TEXT.close)}</button></div></div>`;
+}
+// ---- Hearts (part B) ----
+function cmpHeart(v, how) {
+  const r = wanHeartTry(wfHero.wf, v.w.n, how, dunToday(), cmpS());
+  if (r.ok) {
+    if (tradePanel && tradePanel.wan) tradePanel.note = r.h >= WAN_HEART_MAX ? CMP_TEXT.full : wanLine(v.w, 'heart', sharedNow()) || '';
+    say(fillWords(CMP_TEXT.newHeart, { name: v.w.name }), 2200);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; fxAdd({ kind: 'spark', x: v.x, y: v.y + 2, z: v.z, vx: Math.cos(a) * 1.2, vy: 1.4, vz: Math.sin(a) * 1.2, g: 1, life: 0.9, size: 0.09, col: 0xff6b8a, spin: 0 }); }
+    sfx('gem');
+    if (Date.now() - wfHero.heartLogAt > 60000) { wfHero.heartLogAt = Date.now(); logEvent('wanderer_heart', v.w.kind + ' ' + r.h); }
+    try { saveGame(); } catch (e) {}
+  } else if (r.why === 'day' && how !== 'wave') say(fillWords(CMP_TEXT.dayFull, { name: v.w.name }), 2500);
+  else if (r.why === 'full' && how !== 'wave') say(CMP_TEXT.full, 2000);
+  return r.ok;
+}
+function cmpWave(v) {
+  v.wave = 1.5; wanSay(v, 'hello');
+  if (!cmpOn()) return;
+  const r = cmpHeart(v, 'wave');
+  if (!r && wanFriendOf(wfHero.wf, v.w.n).w === dunToday() && tradePanel && tradePanel.wan) tradePanel.note = CMP_TEXT.waved;
+}
+function cmpHelpStart(v) { if (!wfHero.help) wfHero.help = { n: v.w.n, t: WAN.helpSecs, v }; }
+function cmpGive(v, id) {
+  if (!wanGiftOk(v.w.kind, id) || !(inv[id] > 0) || id === 'gem') return;
+  inv[id] -= 1; if (inv[id] <= 0) delete inv[id];
+  renderUI();
+  say(fillWords(CMP_TEXT.gave, { item: cmpWord(id), name: v.w.name }), 2000);
+  if (tradePanel) tradePanel.gifts = false;
+  cmpHeart(v, 'gift');
+}
+// ---- Ask to come along (part D) ----
+function cmpAsk(v) {
+  if (!cmpOn() || !wanCanAsk(wfHero.wf, v.w.n, cmpS())) return;
+  if (cmpTakenByOthers().has(v.w.n)) { say(fillWords(CMP_TEXT.taken, { name: v.w.name }), 2500); return; }
+  if (wfHero.cmp && wfHero.cmp.n !== v.w.n) cmpRelease();
+  wfHero.cmp = { n: v.w.n, mode: 'follow', x: v.x, z: v.z, at: Date.now(), w: worldId };
+  wanSig = '';
+  wanSay(v, 'join'); v.wave = 1.5;
+  say(fillWords(CMP_TEXT.joined, { name: v.w.name }), 2500);
+  logEvent('companion_joined', 'open');
+  try { saveGame(); } catch (e) {}
+}
+// The companion helps with chopping (called after the hero chopped a tree): the companion's share, within the hourly cap
+function cmpChopped(id, n) {
+  const c = wfHero.cmp, v = c && wanDrawn.get(c.n);
+  if (!c || !v || !cmpOn() || c.mode !== 'follow' || Math.hypot(v.x - px, v.z - pz) > 8) return;
+  const got = wanHelpShare(wfHero.share, n, Math.floor(Date.now() / 3600000), cmpS());
+  if (!got || invTotal() + got > invCap()) return;
+  addItem(id, got);
+  v.chopT = 1.2;
+  say(fillWords(CMP_TEXT.share, { n: got, item: ITEMS[id] ? ITEMS[id].name : id, name: v.w.name }), 1800);
+}
+// Every frame (from updateWanderers): the help timer, the card closing when the hero walks away
+function cmpTick(dt) {
+  const H = wfHero.help;
+  if (H) {
+    const v = wanDrawn.get(H.n);
+    if (!v || !v.g.visible || Math.hypot(v.x - px, v.z - pz) > 7) { wfHero.help = null; say(CMP_TEXT.helpLost, 2000); }
+    else {
+      H.t -= dt; v.helped = 0.5;
+      if (H.t <= 0) { wfHero.help = null; wanSay(v, 'thanks'); say(CMP_TEXT.helpDone, 2000); cmpHeart(v, 'help'); }
+      if (tradePanel && tradePanel.wan && tradePanel.v === v && Math.ceil(H.t) !== tradePanel.shownT) { tradePanel.shownT = Math.ceil(H.t); cmpRender(); }
+    }
+  }
+  if (tradePanel && tradePanel.wan) { const v = tradePanel.v; if (!v.g.visible || Math.hypot(v.x - px, v.z - pz) > WAN_REACH + 4) closeTrade(); }
+  if (wfHero.cmp && !cmpOn()) cmpRelease();
+  if (wfHero.cmp) wfHero.cmp.at = Date.now();
+}
+// ---- The Companion book tab (part C) ----
+function cmpBookHtml() {
+  const list = wanBook(wfHero.wf, cmpS());
+  if (!list.length) return `<div class="qmsg">${esc(CMP_TEXT.bookEmpty)}</div>`;
+  const here = new Map(wanAllNow().map(o => [o.w.n, o.at]));
+  return list.map(({ w, h }) => {
+    const c = wfHero.cmp && wfHero.cmp.n === w.n, at = here.get(w.n), v = wanDrawn.get(w.n);
+    const where = c ? (wfHero.cmp.mode === 'follow' ? CMP_TEXT.following : CMP_TEXT.waiting) : v && v.g.visible && Math.hypot(v.x - px, v.z - pz) < 40 ? CMP_TEXT.here
+      : at ? (at.act === 'rest' ? CMP_TEXT.resting : cmpNearWords(at)) : CMP_TEXT.other;
+    return `<div class="trow"><span style="flex:1">&#127982; ${esc(wanName(w))}<br><span class="qs">${esc(WAN_KINDS[w.kind].word)} · ${esc(where)}</span></span>${cmpHeartsHtml(h)}</div>`;
+  }).join('');
+}
+function cmpNearWords(at) {
+  let best = null;
+  try { for (const c of castlesIn(at.x - 300, at.z - 300, at.x + 300, at.z + 300)) { const [gx, gz] = gateOut(c), d = Math.hypot(gx - at.x, gz - at.z); if (c.name && (!best || d < best.d)) best = { d, name: c.name }; } } catch (e) {}
+  return best ? fillWords(CMP_TEXT.near, { place: best.name }) : CMP_TEXT.other;
+}
+// ---- Team dungeons with companions (parts E and F) ----
+// The team humstone's card with too few heroes: Bring companions (3 hearts or more), friends first, a team of 4 at most
+function cmpDoorHtml(P, D, heroes) {
+  if (!cmpOn()) return '';
+  const room = wanTeamRoom(heroes, 3), can = wanBook(wfHero.wf, cmpS()).filter(o => o.h >= WAN.recruit && !cmpTakenByOthers().has(o.w.n));
+  if (!can.length || !room) return '';
+  P.cmpPick = (P.cmpPick || []).filter(n => can.some(o => o.w.n === n)).slice(0, room);
+  if (!P.cmpOpen) return `<button class="tbuy" data-hum="tcomp:1" style="display:block;width:100%;margin-top:6px">&#127982; ${esc(CMP_TEXT.bring)}</button>`;
+  const ok = heroes + P.cmpPick.length >= D.min;
+  return `<div class="qs">${esc(fillWords(CMP_TEXT.pickN, { n: room }))}</div>` + can.map(o => `<div class="trow"><span style="flex:1">${esc(wanName(o.w))}</span>${cmpHeartsHtml(o.h)}<button class="tbuy${P.cmpPick.includes(o.w.n) ? '' : ' off'}" data-hum="tcp:${o.w.n}">${P.cmpPick.includes(o.w.n) ? '&#10003;' : '+'}</button></div>`).join('') +
+    `<button class="tbuy${ok ? '' : ' off'}" data-hum="tcgo:1" style="display:block;width:100%;margin-top:8px">${esc(CMP_TEXT.go)}</button>`;
+}
+function cmpDoorClick(P, D, k, a) {
+  if (k === 'tcomp') { P.cmpOpen = true; return true; }
+  if (k === 'tcp') { const n = +a, L = P.cmpPick || (P.cmpPick = []); if (L.includes(n)) L.splice(L.indexOf(n), 1); else if (L.length < wanTeamRoom(1 + dunTeamAtStone(P.hum.d, P.hum).length, 3)) L.push(n); return true; }
+  if (k === 'tcgo') {
+    const heroes = 1 + dunTeamAtStone(P.hum.d, P.hum).length, pick = (P.cmpPick || []).slice(0, wanTeamRoom(heroes, 3));
+    if (heroes + pick.length < D.min || dunHero.tries >= DUN.tries) return true;
+    const setting = dunCeiling(parentCfg), hum = P.hum;
+    dunLog('team_door', 'opened ' + (heroes + pick.length));
+    logEvent('companion_joined', 'team ' + pick.length);
+    closeTrade(); dunTeamReady = false;
+    cmpPending = pick;
+    dunStart(D.id, null, 1, setting, hum, heroes + pick.length);
+    return 'started';
+  }
+  return false;
+}
+let cmpPending = null, cmpPick = 0, cmpStandWait = false, cmpBarEl = null;
+// Below: each companion is { n, x, z, tx, tz, mode, v (drawn) } in box cells; they follow the hero unless asked to stay
+function cmpBelowStart() {
+  if (!DG || !cmpPending) return;
+  DG.cmp = cmpPending.map((n, i) => ({ n, x: px - DUN_X0 - 1 - i, z: pz - DUN_Z0 - 1, mode: 'follow', tx: 0, tz: 0, v: null }));
+  cmpPending = null; cmpPick = 0;
+}
+function cmpBelowTick(dt) {
+  if (!DG || !DG.cmp || !DG.cmp.length || !dunScene) { cmpBar(); return; }
+  const hx = px - DUN_X0, hz = pz - DUN_Z0;
+  DG.cmp.forEach((c, i) => {
+    if (c.fl !== DG.floor) { c.fl = DG.floor; c.x = hx - 1 - i; c.z = hz - 1; if (c.mode === 'stand' || c.mode === 'wait') c.mode = 'follow'; if (c.v) c.v.pic = ''; }
+    if (!c.v) { c.v = wanMake(WAN_LIST[c.n - 1]); c.v.g.visible = true; dunScene.add(c.v.g); }
+    if (c.v.g.parent !== dunScene) dunScene.add(c.v.g);
+    let tx = c.tx, tz = c.tz;
+    if (c.mode === 'follow') { tx = hx - 1.2 * (i + 1) * Math.sin(avatar.rotation.y) ; tz = hz - 1.2 * (i + 1) * Math.cos(avatar.rotation.y); }
+    const d = Math.hypot(tx - c.x, tz - c.z), sp = Math.min(d, 4 * dt);
+    if (d > 0.05) { c.x += (tx - c.x) / d * sp; c.z += (tz - c.z) / d * sp; c.v.yaw = Math.atan2(tx - c.x, tz - c.z); }
+    c.v.g.position.set(DUN_X0 + c.x, DUN_Y0 + DUN_FL, DUN_Z0 + c.z); c.v.g.rotation.y = c.v.yaw || 0;
+    c.v.ph += dt * (d > 0.1 ? 7 : 1); posePerson(c.v.box, d > 0.1, c.v.ph);
+    c.v.cool = (c.v.cool || 0) - dt;   // a monster near: a swing at half a hero's hit
+    for (const en of enemies) if (en.below && Math.hypot(en.x - (DUN_X0 + c.x), en.z - (DUN_Z0 + c.z)) < 2.2 && c.v.cool <= 0) {
+      c.v.cool = 1.1; const amt = Math.max(1, Math.round(hitDamage(held()) * WAN.dmg / 100)); en.hp -= amt; fireBurst(en.x, en.y + 0.8, en.z, 0.3);
+      if (en.hp <= 0) defeatEnemy(en, { guard: true, g: c.v });
+      break;
+    }
+    if (c.v.bubble) { c.v.bubbleT -= dt; if (c.v.bubbleT <= 0) { c.v.g.remove(c.v.bubble); c.v.bubble.material.map.dispose(); c.v.bubble.material.dispose(); c.v.bubble = null; } }
+  });
+  cmpBar();
+}
+function cmpBelowEnd() {
+  if (!DG || !DG.cmp) return;
+  for (const c of DG.cmp) if (c.v) { c.v.g.parent && c.v.g.parent.remove(c.v.g); wanDrop(c.v); c.v = null; }
+}
+// The companions' cells for the team rooms (key 'c' + number, so the hero's own place in the team stays the same)
+function cmpCells() {
+  const out = [];
+  if (DG && DG.cmp) for (const c of DG.cmp) { const h = [Math.floor(c.x), Math.floor(c.z)]; h.key = 'c' + c.n; out.push(h); }
+  for (const [k, f] of others) { const cp = f.m && f.m.cp, t = f.m && f.m.dt; if (!Array.isArray(cp) || !t || !DG || t[2] !== DG.floor) continue; for (const x of cp.slice(0, 3)) if (Array.isArray(x) && x.every(Number.isFinite)) { const h = [Math.floor(x[1]), Math.floor(x[2])]; h.key = k + 'c' + x[0]; out.push(h); } }
+  return out;
+}
+// Split clue (part F): the companion shows the other half as a picture (a colour or a rune), never words
+function cmpSplitShow(rm) {
+  if (!DG || !DG.cmp || !DG.cmp.length || rm.kind !== 'split' || !rm.st) return;
+  const c = DG.cmp[0], v = c.v; if (!v) return;
+  const t = rm.p.tiles[rm.p.ans], half = (rm.st.me + 1) % 2, key = rm.z0 + ':' + half;
+  if (v.pic === key) return;
+  v.pic = key;
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const x = cv.getContext('2d');
+  x.fillStyle = '#f6e3c6'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#9a6a3c'; x.lineWidth = 8; x.strokeRect(4, 4, 120, 120);
+  if (half) { x.fillStyle = PZ_RCOL[t.s] || '#2b2238'; x.font = 'bold 84px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(pzRuneChar(t.s), 64, 70); }
+  else { x.fillStyle = t.c; x.beginPath(); x.arc(64, 64, 44, 0, Math.PI * 2); x.fill(); }
+  if (v.bubble) { v.g.remove(v.bubble); v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
+  const tex = new THREE.CanvasTexture(cv); v.bubble = wanSprite(tex, 0.9, 0.9); v.bubble.position.y = 2.9; v.g.add(v.bubble); v.bubbleT = 1e9;
+}
+// The companion bar (part F): pick a companion, then Follow, Wait here, Stand on that (then tap a cell) or Go on your way
+function cmpBar() {
+  const list = DG && DG.cmp && DG.cmp.length ? DG.cmp : null;
+  if (!list || anyPanelOpen()) { if (cmpBarEl) cmpBarEl.style.display = 'none'; cmpStandWait = false; return; }
+  if (!cmpBarEl) {
+    cmpBarEl = document.createElement('div'); cmpBarEl.id = 'cmpBar';
+    cmpBarEl.addEventListener('click', e => {
+      const b = e.target.closest('[data-cb]'); if (!b || !DG || !DG.cmp) return;
+      sfx('tap');
+      const [k, a] = b.dataset.cb.split(':'), c = DG.cmp[cmpPick] || DG.cmp[0];
+      if (k === 'pick') cmpPick = +a;
+      else if (k === 'follow') { c.mode = 'follow'; cmpStandWait = false; }
+      else if (k === 'wait') { c.mode = 'wait'; c.tx = c.x; c.tz = c.z; cmpStandWait = false; }
+      else if (k === 'stand') { cmpStandWait = true; say(fillWords(CMP_TEXT.standTap, { name: WAN_LIST[c.n - 1].name }), 2500); }
+      else if (k === 'bye') { if (c.v) { c.v.g.parent && c.v.g.parent.remove(c.v.g); wanDrop(c.v); } DG.cmp.splice(DG.cmp.indexOf(c), 1); cmpPick = 0; }
+      cmpBarKey = '';
+    });
+    document.body.appendChild(cmpBarEl);
+  }
+  cmpBarEl.style.display = '';
+  const key = list.map(c => c.n + c.mode).join() + cmpPick + cmpStandWait + langNow();
+  if (key === cmpBarKey) return;
+  cmpBarKey = key;
+  const c = list[cmpPick] || list[0];
+  cmpBarEl.innerHTML = list.map((x, i) => `<button data-cb="pick:${i}" aria-pressed="${i === cmpPick}">&#127982; ${esc(WAN_LIST[x.n - 1].name)}</button>`).join('') +
+    `<button data-cb="follow" aria-pressed="${c.mode === 'follow'}">${esc(CMP_TEXT.follow)}</button><button data-cb="wait" aria-pressed="${c.mode === 'wait'}">${esc(CMP_TEXT.wait)}</button>` +
+    `<button data-cb="stand" aria-pressed="${cmpStandWait}">${esc(CMP_TEXT.stand)}</button><button data-cb="bye">${esc(CMP_TEXT.bye)}</button>`;
+}
+let cmpBarKey = '';
+// Stand on that: the next tap below picks the cell under the finger (a plate, a switch, a tile or a rune); the child chooses
+const cmpPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), cmpHit = new THREE.Vector3();
+function cmpStandTap(x, y) {
+  if (!cmpStandWait || !DG || !DG.cmp || !DG.cmp.length) return false;
+  ndc.x = (x / innerWidth) * 2 - 1; ndc.y = -(y / innerHeight) * 2 + 1;
+  ray.setFromCamera(ndc, camera);
+  cmpPlane.constant = -(DUN_Y0 + DUN_FL);
+  if (!ray.ray.intersectPlane(cmpPlane, cmpHit)) return false;
+  const c = DG.cmp[cmpPick] || DG.cmp[0];
+  c.mode = 'stand'; c.tx = Math.floor(cmpHit.x - DUN_X0) + 0.5; c.tz = Math.floor(cmpHit.z - DUN_Z0) + 0.5;
+  cmpStandWait = false; cmpBarKey = '';
+  return true;
+}
+const gameTestCmp = { hero: () => JSON.parse(JSON.stringify(cmpSave())), set: o => Object.assign(WAN, o), heart: (n, how) => { const v = wanDrawn.get(n); return v ? cmpHeart(v, how) : null; },
+  give: (n, id) => { const v = wanDrawn.get(n); if (v) cmpGive(v, id); return wanFriendOf(wfHero.wf, n).h; }, wf: (n, h) => { wfHero.wf[n] = { h, d: 0, g: 0, w: 0 }; },
+  ask: n => { const v = wanDrawn.get(n); if (v) cmpAsk(v); return wfHero.cmp ? wfHero.cmp.n : 0; }, book: cmpBookHtml, open: n => { const v = wanDrawn.get(n); if (v) cmpOpenCard(v); return !!(tradePanel && tradePanel.wan); },
+  card: () => tradePanel && tradePanel.wan ? tradePanel.el.innerText : '', release: () => cmpRelease(false), below: () => DG && DG.cmp ? DG.cmp.map(c => ({ n: c.n, x: c.x, z: c.z, mode: c.mode })) : null,
+  stand: (i, x, z) => { if (DG && DG.cmp && DG.cmp[i]) { DG.cmp[i].mode = 'stand'; DG.cmp[i].tx = x + 0.5; DG.cmp[i].tz = z + 0.5; DG.cmp[i].x = x + 0.5; DG.cmp[i].z = z + 0.5; } }, pending: n => { cmpPending = n; } };
+// ---- end of companions ----
 // ---- Castle detail in the world (0.6.254, SPEC-107) ----
 // Draws what the rules give: the workplaces' furniture (merged with the courtyard's shapes), the forge's and oven's glow and
 // the pot's bubbles while someone works there, food on the great hall's tables at meals, chimney smoke, sparks at the anvil,
@@ -24553,7 +24953,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.303';
+const VERSION = '0.6.304';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25190,6 +25590,15 @@ const MARKET_SETTINGS = [
   ['wan_l_c2', 'wanderers', 1, 0, 1],
   ['wan_l_r1', 'wanderers', 1, 0, 1],
   ['wan_l_r2', 'wanderers', 1, 0, 1],
+  ['wan_l_k1', 'wanderers', 1, 0, 1],
+  ['wan_l_k2', 'wanderers', 1, 0, 1],
+  ['wan_l_f1', 'wanderers', 1, 0, 1],
+  ['wan_l_f2', 'wanderers', 1, 0, 1],
+  ['wan_l_j1', 'wanderers', 1, 0, 1],
+  ['wan_l_j2', 'wanderers', 1, 0, 1],
+  // SPEC-141: hearts and companions
+  ['wan_hearts_day', 'wanderers', 2, 1, 5], ['wan_book_max', 'wanderers', 12, 1, 40], ['wan_recruit_hearts', 'wanderers', 3, 1, 5], ['wan_help_cap', 'wanderers', 10, 0, 100],
+  ['wan_help_secs', 'wanderers', 60, 10, 600], ['wan_dmg', 'wanderers', 50, 0, 100], ['wan_team_pts', 'wanderers', 1, 0.5, 2, true], ['wan_away_min', 'wanderers', 30, 1, 240],
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -27905,7 +28314,7 @@ function myMeta() {
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
   const at = DG && DG.team ? [px, py, pz] : dunSavePos() || [px, py, pz];   // below in the Underhum (0.6.163): friends see the hero at the humstone; in a team run, where they are below (SPEC-088)
-  return { name: playerName, nk: profile && profile.own && !wtPublic() ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined, dt: dunTeamMeta(), mv: climbMv || undefined, ct: catMeta(), fb: catBootsMeta(), rf: raftMeta() };   // at a catapult, Fire Boots (0.6.195, SPEC-103)
+  return { name: playerName, nk: profile && profile.own && !wtPublic() ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined, dt: dunTeamMeta(), mv: climbMv || undefined, ct: catMeta(), cp: cmpMeta(), fb: catBootsMeta(), rf: raftMeta() };   // at a catapult, Fire Boots (0.6.195, SPEC-103)
 }
 function onPresence() {
   if (!channel) return;
@@ -30493,6 +30902,10 @@ function setLogTab(t) {
   document.getElementById('logTabMine').setAttribute('aria-pressed', String(t === 'mine'));
   document.getElementById('logTabWorlds').setAttribute('aria-pressed', String(t === 'worlds'));
   document.getElementById('worldsPane').style.display = t === 'mine' || t === 'worlds' ? '' : 'none';
+  document.getElementById('logTabComp').setAttribute('aria-pressed', String(t === 'comp'));   // SPEC-141: the Companion book
+  document.getElementById('logTabComp').style.display = cmpOn() ? '' : 'none';
+  document.getElementById('compPane').style.display = t === 'comp' ? '' : 'none';
+  if (t === 'comp') document.getElementById('compPane').innerHTML = cmpBookHtml();
   if (t !== 'mine') WT.forceMine = false;
   if (t === 'worlds' || t === 'mine') { WT.msg = ''; WT.sendTo = ''; wtDraw(); if (t === 'worlds') wtList(false).then(wtDraw); if (t === 'mine') wtInfo(); }
   if (t === 'quests') { dunDayCheck(); dunConfirm = ''; drawQuests(); dunHero.seen = dunToday(); dunDot(false); dunLogOnce('quests_opened'); tutEvent('quests'); }
@@ -30546,6 +30959,7 @@ function openHumstone(o, force = false) {
     if (k === 'from') { P.from = +v; sfx('tap'); return renderHumstone(); }
     if (k === 'more') { P.more = !P.more; sfx('tap'); return renderHumstone(); }
     if (k === 'tready') { dunTeamReady = !dunTeamReady; sfx('tap'); if (dunTeamReady) dunLog('team_door', 'waited ' + (dunTeamAtStone(P.hum.d, P.hum).length + 1)); return renderHumstone(); }
+    if (k === 'tcomp' || k === 'tcp' || k === 'tcgo') { if (cmpDoorClick(P, D, k, v) === 'started') return; sfx('tap'); return renderHumstone(); }   // SPEC-141
     if (k === 'tshuf') { dunTeamYes = (dunHero.shuf[D.id] || 0) + 1; sfx('tap'); return renderHumstone(); }
     if (k === 'tyes') { dunTeamYes = v === '1' ? Math.max(dunTeamYes, (dunHero.shuf[D.id] || 0) + 1) : 0; sfx('tap'); return renderHumstone(); }
     if (k === 'go') { const q = v === 'run' ? P.q : null; closeTrade(); dunHero.pick = P.pick; dunStart(D.id, q, q ? null : P.from, P.pick, o, 0, v === 'first'); }
@@ -31673,7 +32087,7 @@ function dunEnding() {
   // SPEC-089: dungeon points, base once a day for each run, a replay only adds up to its best speed bonus
   // the First dive (SPEC-099): a 10-minute run's points, marked done for today under its own key (the row's tick)
   const key = DG.fd ? DIVE_KEY + ':' + DG.id : DG.q ? dunDoneKey(DG.q) : (DG.team ? 'team:' : 'dive:') + DG.id, prev = dunHero.done[key];
-  const base = Math.round(dunPoints(DG.fd ? 10 : DG.q ? DG.q.label : 'dive', dunBandOf(DG.from), DG.shuffle, DG.cleared) * (DG.team ? DUN_PTS.team : 1)), bonus = dunSpeedBonus(DG.secs / 60, est);
+  const base = Math.round(dunPoints(DG.fd ? 10 : DG.q ? DG.q.label : 'dive', dunBandOf(DG.from), DG.shuffle, DG.cleared) * (DG.team ? (DG.cmp && DG.cmp.length ? WAN.teamPts : DUN_PTS.team) : 1)), bonus = dunSpeedBonus(DG.secs / 60, est);
   const P = dunRunPoints(prev, base, bonus);
   if (dunHero.pday !== dunToday()) { dunHero.pday = dunToday(); dunHero.ptoday = 0; }
   dunHero.points += P.add; dunHero.ptoday += P.add;
@@ -31681,7 +32095,7 @@ function dunEnding() {
   dunHero.done[key] = { min: prev ? Math.min(prev.min, mins) : mins, label: DG.fd ? DIVE_KEY : DG.q ? DG.q.label : 'dive', base: P.base, bonus: P.bonus, pts: (prev ? prev.pts || 0 : 0) + P.add };
   if (DG.q) { if (DG.q.label === 'sp' && dunHero.special) dunHero.special.done = true; dunGlowCheck(); }
   if (DG.fd) dunHero.fd = (dunHero.fd || 0) + 1;   // the First dive badge (SPEC-099); no leaderboard row for it
-  else if (DUN_PTS.lbOn === 1 && dunBoardOn()) dunBoardSend({ d: DG.id, l: DG.q ? String(DG.q.label) : 'dive', b: dunBandOf(DG.from), s: DG.shuffle, f: DG.cleared, m: DG.secs / 60, e: est });
+  else if (DUN_PTS.lbOn === 1 && dunBoardOn() && !(DG.cmp && DG.cmp.length)) dunBoardSend({ d: DG.id, l: DG.q ? String(DG.q.label) : 'dive', b: dunBandOf(DG.from), s: DG.shuffle, f: DG.cleared, m: DG.secs / 60, e: est });
   dunExit('completed', { mins, est, reward: P.add, bonus, replay: !!prev });
 }
 function dunGlowCheck() {
@@ -31703,7 +32117,8 @@ function dunExit(how, sum = {}) {
     else if (ITEMS[id]) { if (invTotal() + n <= invCap()) inv[id] = (inv[id] || 0) + n; else for (let k = 0; k < n; k++) putDrop(Math.floor(R.stone.x) + 1, Math.floor(R.stone.y), Math.floor(R.stone.z) + 1, id); }
   }
   dunLog('run_ended', how + ' ' + R.cleared + ' ' + mins + ' ' + (R.label || (R.team ? 'team' : 'dive')));
-  if (R.team) { dunLog('team_run_ended', how + ' ' + R.team); if (how === 'completed') dunHero.teamRuns = (dunHero.teamRuns || 0) + 1; for (const f of others.values()) if (f.g.parent !== scene) scene.add(f.g); }
+  cmpBelowEnd();   // SPEC-141
+  if (R.team) { dunLog('team_run_ended', how + ' ' + R.team + ' ' + (R.cmp ? R.cmp.length : 0)); if (how === 'completed') dunHero.teamRuns = (dunHero.teamRuns || 0) + 1; for (const f of others.values()) if (f.g.parent !== scene) scene.add(f.g); }
   dunLogAdd(dunHero, dunToday(), { runs: 1, deepest: R.deepest, minutes: mins, subjects: R.subjects });
   playBelow = null;
   if (dunScene) { scene.add(avatar); scene.add(camera); if (dunGroup) { dunScene.remove(dunGroup); dunGroup = null; } }
@@ -31928,7 +32343,7 @@ function dunTeamAtStone(d, o) {
 }
 function dunTeamCard(P, D) {
   const d = P.hum.d, list = dunTeamAtStone(d, P.hum), n = list.length + 1;
-  if (n < D.min) return `<div class="qmsg">${DUN_TEXT.waitFriend}</div><div class="qlvl">${esc(D.min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2)}</div>`;
+  if (n < D.min) { const cd = cmpDoorHtml(P, D, n); return cd ? `<div class="qmsg">${esc(CMP_TEXT.door)}</div>` + cd : `<div class="qmsg">${DUN_TEXT.waitFriend}</div><div class="qlvl">${esc(D.min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2)}</div>`; }   // SPEC-141: or companions
   const sh = dunHero.shuf[D.id] || 0, asked = dunTeamYes > sh || list.some(f => f.yes > sh);
   const rows = [{ name: playerName, ready: dunTeamReady, me: true }, ...list].map(f => `<div class="trow"><span style="flex:1">${esc(f.name)}${f.me ? ' (you)' : ''}</span><b>${f.ready ? '&#10003; ' + DUN_TEXT.ready : '...'}</b></div>`).join('');
   return rows + (asked ? `<div class="qmsg">${esc(fillText(DUN_TEXT.shuffleAsk, { p: dunNextDrop(sh) }))}</div><div class="qrow"><button class="tbuy" data-hum="tyes:1">${DUN_TEXT.yes}</button><button class="tbuy off" data-hum="tyes:0">${DUN_TEXT.no}</button></div>`
@@ -31956,6 +32371,7 @@ function dunTeamHeroes() {
   const out = [[Math.floor(px - DUN_X0), Math.floor(pz - DUN_Z0)]], d = DUNGEONS.findIndex(x => x.id === DG.id);
   out[0].key = String(pid);   // presence keys only tell this device its place in the team (0.6.191): nothing is sent
   for (const [key, f] of others) { const t = f.m && Array.isArray(f.m.dt) ? f.m.dt : null; if (t && t[0] === d && t[2] === DG.floor) { const h = [Math.floor(f.x - DUN_X0), Math.floor(f.z - DUN_Z0)]; h.key = String(key); out.push(h); } }
+  for (const h of cmpCells()) out.push(h);   // companions stand on plates and switches like heroes (SPEC-141)
   return out;
 }
 // Friends below on this floor are drawn in the Underhum; everyone else stays in the world
@@ -31981,6 +32397,7 @@ function dunTeamRooms() {
       const me = H2.map(h => h.key).sort().indexOf(String(pid)), ns = K.stand(rm.p, rm.st, H2.map(([x, z]) => [12 - x, z - rm.z0]), Math.max(0, me));
       if (JSON.stringify(ns) !== JSON.stringify(rm.st)) { rm.st = ns; dunDrawRoom(rm); }
       if (K.gate) dunGateCells(rm, K.gate(rm.p, rm.st), H2);
+      cmpSplitShow(rm);   // SPEC-141: a companion shows its half as a picture
     }
     if (pzKind(rm.kind).done(rm.p, rm.st)) { dunSolved(rm); if (K.gate) { dunGateCells(rm, [], []); rm.st = { ...rm.st, open: true }; dunDrawRoom(rm); } }
   }
@@ -34345,6 +34762,7 @@ document.getElementById('worldsPane').addEventListener('input', e => {
 });
 document.getElementById('logTabMine').addEventListener('click', () => { sfx('tap'); setLogTab('mine'); });
 document.getElementById('logTabWorlds').addEventListener('click', () => { sfx('tap'); setLogTab('worlds'); });
+document.getElementById('logTabComp').addEventListener('click', () => { sfx('tap'); setLogTab('comp'); });   // SPEC-141
 // The start wizard's Join a friend's world: the same lists above the code box
 function wizListHtml() { return `<div id="wizWorlds" class="wtlist">${wtWorldsHtml(true)}</div>`; }
 function wizListDraw() { const el = document.getElementById('wizWorlds'); if (el) el.innerHTML = wtWorldsHtml(true); }
@@ -36066,6 +36484,7 @@ Promise.all([
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
   wanderers: gameTestWanderers,   // SPEC-140 (EPIC-19)
+  companions: gameTestCmp,   // SPEC-141
   // SPEC-117: the language system (now, switches, set, tx, nameIn, loaded)
   lang: { now: () => langNow(), switches: r => langSwitches(r), set: l => setLang(l), portal: e => langFromPortal(e), tx: (k, v) => tx(k, v), nameIn: (n, w) => nameIn(n, w), loaded: () => langLoaded, html: () => document.documentElement.lang },
   friends: { hooks: frHooks, state: () => FR, ping: f => frPing(f), add: p => frAddHtml(p) },   // SPEC-116
@@ -36660,6 +37079,7 @@ langTable('wan', WAN_TEXT);   // SPEC-140 (EPIC-19): names stay the same in ever
 langTable('wanAct', WAN_ACTS, ['words']);
 langTable('wanKind', WAN_KINDS, ['word']);
 langTable('wanLine', WAN_LINES);
+langTable('cmp', CMP_TEXT);
 langTable('story', STORY_TEXT);
 langTable('stump', STUMP_TEXT);
 langTable('sup', SUP_TEXT);
