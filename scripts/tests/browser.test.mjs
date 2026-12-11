@@ -9044,3 +9044,25 @@ test('SPEC-140 and SPEC-141: wanderers in the world with their lantern; the card
     assert.equal(r.after, undefined, 'Go on your way');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
+
+// ---- 0.6.307 (Nick, 11 Dec 2026): Mirelo, the sky captains, Ottie and riding guards in 3D too, each keeping its look ----
+test('0.6.307: Mirelo, a sky captain, Ottie and a guard on a horse get 3D bodies near the hero; labels stay', { skip, timeout: 400000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.stepFrames([0.05])[0].g, null, { timeout: 60000, polling: 200 });   // on the ground first
+    for (const what of ['mirelo', 'captain', 'ottie', 'guard']) {
+      const n = await page.evaluate(w => window.gameTest.people3Show(w), what);
+      assert.ok(n && n.n > 0, what + ' has an old shape to swap');
+      await page.waitForFunction(() => window.gameTest.people3().some(p => p.on && p.d <= 6), null, { timeout: 120000, polling: 500 });
+      const r = await page.evaluate(() => window.gameTest.people3().filter(p => p.d <= 6));
+      assert.ok(r.every(p => !p.failed), what + ' loads');
+      assert.ok(r.filter(p => p.on).every(p => !p.boxShown), what + ': the old shape hides');
+      if (process.env.SHOTS) {   // stand to one side and look at it
+        await page.evaluate(n => { const G = window.gameTest, p = window.gameProbe(); G.teleport(p.px + (p.px - n.x) * 0.2 + 2.5, p.py, p.pz + (p.pz - n.z) * 0.2 + 2.5); G.people3Look(n.x, n.z); }, n);
+        await page.waitForTimeout(3000);
+        await page.screenshot({ path: process.env.SHOTS + '/people3-' + what + '.png' });
+      }
+      await page.evaluate(() => { const p = window.gameProbe(); window.gameTest.teleport(p.px + 12, p.py, p.pz); });
+      await page.waitForFunction(() => !window.gameTest.people3().some(p => p.on && p.d <= 6), null, { timeout: 60000, polling: 500 });
+    }
+    assert.deepEqual(errors.filter(e => !/GL Driver/.test(e)), [], errors.join('\n'));
+  }, { saves: [phoneGame()], choice: '0' }));

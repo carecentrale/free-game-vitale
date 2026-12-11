@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.307: Mirelo, the airship captains and Ottie in 3D (Nick, 11 Dec 2026: "yes they should all be switched")
+- Follows 0.6.303. The named characters that still had hand-made shapes get 3D hero bodies when near, through the same `people3` block, each keeping its look:
+  - **Mirelo**: the Wizard (pointed hat, cape), white hair and beard, his staff in hand, a blue robe with a gold belt; his name label stays over his head.
+  - **Captain Gusterby and the airship captains**: grey beard, navy coat and trousers, a black peaked captain's cap with a gold band, brass flying goggles. They never walk while riding an airship (`still`).
+  - **Ottie Spannerly**: a Dwarf (shorter), orange shirt, goggles pushed up, the tool belt with its tools.
+- `people3` options added: `look`, `bare`, `item`, `kit` (the character's own pieces on the bones), `still`; name labels and bubbles (sprites) are never hidden. `removeFriend` hands Mirelo's 3D body back before throwing his shapes away.
+- **Not changed**: Vital the elephant, the owl and the turtle quiz friends: they are animals and no hero model fits them, so they keep their shapes. Nothing new is sent or recorded.
+- **Tests**: browser test "0.6.307" (Mirelo, a captain, Ottie and a guard on a horse each get a 3D body near the hero and the old shape hides). **Checked**: syntax, the fast tests, that test, and test-browser pictures of each. **Not checked**: Nick has not played it; Mirelo walking in, the captains on a moving airship. Browser test "0.6.303" can time out waiting for a cart when run right after another test on a busy machine; it passes alone.
+
 ## 0.6.306: wanderers learn from how everyone plays (SPEC-142 version 2, EPIC-19; Nick's yes to the epic and its privacy line, 11 Dec 2026)
 - **Weekly habits (part A)**: migration 0074 adds the table `wanderer_habits` (week, habit word, number, games counted, used) and `wanderer_habits_count()`, run by the schedule `wanderer-habits-weekly` every Monday (07:05 and 08:05 UTC, so 03:00 Toronto in summer and winter; the second run writes the same numbers). It counts last week's gameplay records already kept: the share of dungeons, quests and errands, chopping, building and sky travel and catapults; quest time labels; the middle run length and minutes a floor per time label; Gentle, Bold and Daring; games counted; play by hour of the day (Toronto); and the start of the busiest `wan_hours` hours in a row (`busy_start`).
 - **Safe by design (part B)**: a habit is written only when at least `wan_learn_min` (50) different games gave it; otherwise the week before stays in use. No column names a game, child or world; nothing leaves the database; no AI. Rows are deleted after 12 months, like gameplay records.
