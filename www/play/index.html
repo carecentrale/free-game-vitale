@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.288">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.289">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -597,6 +597,10 @@
   #mapBox .mapPanel{background:var(--wp)!important;border:4px solid var(--wb);box-shadow:0 4px 0 rgba(60,35,15,.45);color:var(--wt)}#mapBox .mapKey{color:var(--wt)!important}#mapBox .mapView{background:#ead6b0;border:2px solid var(--wb)}
   #mapBox button{background:#fff6e6;color:var(--wt);border:2px solid var(--wb)}#mapBox .mapX{background:var(--wbr);color:#fff;border:0}#mapBox .mapRow{background:var(--wp2)}#mapBox .mapRow.on,#mapBox .mapTabs button.on{background:#2f6fd6;color:#fff;border-color:#1d4f9e}
   #mapBox .mapCard{background:var(--wp2);border:2px solid var(--wb)}#mapBox .mapBtns button{background:var(--wg);color:#fff;border:0;box-shadow:inset 0 -4px 0 var(--wgd)}#mapBox .mapBtns button.off{background:#8a8a8a;box-shadow:none}#mapBox .mapBtns button.go{background:#8e44ad;box-shadow:inset 0 -4px 0 #6c2f87}#mapBox .mapWhy{display:block;width:100%;opacity:.85}
+  #tradePanel .wmNames{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0}#tradePanel .wmNames button{min-width:0;padding:6px 4px;font-size:14px;line-height:1.15}
+  #tradePanel .wmCols{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}#tradePanel .wmSw{width:44px;height:44px;border-radius:50%;border:3px solid var(--wb);cursor:pointer;padding:0}#tradePanel .wmSw.on{outline:4px solid #2f6fd6;outline-offset:2px}
+  #tradePanel .tbuy[aria-pressed="false"]{background:#79746e!important;box-shadow:inset 0 -4px 0 #57534f!important}
+  #tradePanel .wmDot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;border:1px solid #3b2a1e;vertical-align:middle}
   #settings .row,#bag .row,#settings .slot,#bag .slot{background:var(--wp2)!important;color:var(--wt)!important;border-color:#d8b88a!important}
   #settings .title,#bag .title{color:var(--wh)!important;text-shadow:none!important}
   #bag .drop{background:#c0492f!important;color:#fff!important}
@@ -4580,6 +4584,67 @@ function waystoneSpot(c) {
   return travelSpot(w.x, w.z, w.inside ? w.y + 3 : H - 2, 6);
 }
 // ---- end of waystone rules ----
+// ---- Waymarks: the rules (SPEC-133, EPIC-17) ----
+// A hero's own waymarks: spots the child marks (a name from a list of 12, one of 8 colours) and travels back to with the
+// travel engine. The number is per hero, in every world together: the family's plan (Free, the monthly Supporter plan, Family, Lifetime: the
+// owner's wm_* numbers) plus waymarks a grown-up bought for this hero. Placing is free; picking one up costs gems (wm_move_gems).
+// When the plan goes down, the waymarks above the new number rest (the child picks which keep working, the newest placed
+// ticked first); resting ones wake when there is room again and go away after wm_rest_days. A waymark is
+// { i, w (the world's key in the saved game), s (its seed), x, y, z, n (name number), c (colour number), at (placed), sh (shared:
+// 1), r (resting since, 0 when working) }. No THREE, no chance; times are passed in.
+const WM = { free: 3, guardian: 5, family: 10, lifetime: 10, pack: 5, packLive: 0, move: 10, restDays: 30, names: 12, colours: 8, gap: 5, inviteSecs: 120 };
+const WM_MAX = 60;   // most waymarks a saved game keeps (working and resting): far above any plan
+function setWmSettings(v) {
+  const n = (k, d) => Number.isFinite(v[k]) ? Math.round(v[k]) : d;
+  WM.free = n('wm_free', 3); WM.guardian = n('wm_guardian', 5); WM.family = n('wm_family', 10); WM.lifetime = n('wm_lifetime', 10);
+  WM.pack = n('wm_pack', 5); WM.packLive = n('wm_pack_live', 0); WM.move = n('wm_move_gems', 10); WM.restDays = n('wm_rest_days', 30);
+  WM.names = Math.max(1, Math.min(12, n('wm_names', 12))); WM.colours = Math.max(1, Math.min(8, n('wm_colours', 8))); WM.gap = n('wm_gap', 5);
+  WM.inviteSecs = n('invite_secs', 120);
+}
+// The family's plan word from the Supporter state (supporter_mine): null when it is not known (no grown-up signed in, offline)
+function wmPlanOf(sup) {
+  if (!sup || typeof sup !== 'object') return null;
+  if (sup.product === 'supporter_lifetime' || sup.kind === 'lifetime') return 'lifetime';
+  if (sup.product === 'family_monthly') return 'family';
+  if (sup.kind === 'monthly' || sup.kind === 'free') return 'guardian';   // Supporter Monthly, or Supporter as a gift from us
+  return 'free';
+}
+const wmPlanNum = plan => Math.max(0, WM[plan] !== undefined && plan !== 'pack' && plan !== 'move' ? WM[plan] : WM.free);
+const wmLimit = (plan, bought) => wmPlanNum(plan || 'free') + Math.max(0, Math.round(bought || 0));
+const wmWorking = list => list.filter(m => !m.r);
+// After the plan or the bought number changed (and once a day): which resting waymarks wake (newest placed first, while
+// there is room), which go away (rested wm_rest_days), and how many working ones are over the number (the child picks)
+function wmSettle(list, limit, now) {
+  const dayMs = 86400000, gone = list.filter(m => m.r && now - m.r >= WM.restDays * dayMs).map(m => m.i);
+  const left = list.filter(m => !gone.includes(m.i)), working = wmWorking(left).length;
+  const woke = left.filter(m => m.r).sort((a, b) => b.at - a.at || b.i - a.i).slice(0, Math.max(0, limit - working)).map(m => m.i);
+  return { gone, woke, over: Math.max(0, working - limit) };
+}
+// The waymarks ticked first on the picker: the newest placed
+const wmKeepFirst = (list, limit) => wmWorking(list).sort((a, b) => b.at - a.at || b.i - a.i).slice(0, Math.max(0, limit)).map(m => m.i);
+// The days a resting waymark has left (at least 1 while it is still there)
+const wmDaysLeft = (m, now) => Math.max(1, Math.ceil((m.r + WM.restDays * 86400000 - now) / 86400000));
+// Why a waymark can't be placed here: the first reason that holds, or '' (facts come from the world: see wmFacts)
+const WM_PLACE_ORDER = ['below', 'quest', 'aboard', 'mast', 'island', 'ring', 'deep', 'ground', 'near', 'full'];
+const wmPlaceWhy = f => WM_PLACE_ORDER.find(k => f[k]) || '';
+// The nearest of the hero's own waymarks in this world (working or resting), in blocks
+function wmNearest(list, key, sd, x, z) {
+  let d = Infinity;
+  for (const m of list) if (m.w === key && m.s === sd) d = Math.min(d, Math.hypot(m.x - x, m.z - z));
+  return d;
+}
+// This world's shared waymarks as the server keeps them: { k, x, y, z, n, c } (whole blocks; never a name or anything typed)
+const wmShareList = (list, key, sd) => list.filter(m => m.w === key && m.s === sd && m.sh && !m.r).sort((a, b) => a.i - b.i)
+  .map(m => ({ k: m.i, x: Math.floor(m.x), y: Math.floor(m.y), z: Math.floor(m.z), n: m.n, c: m.c }));
+// A saved game's waymarks, cleaned (anything odd is left out)
+function wmClean(o) {
+  const ok = m => m && Number.isInteger(m.i) && m.i > 0 && typeof m.w === 'string' && m.w.length <= 40 && Number.isFinite(m.s) && [m.x, m.y, m.z, m.at].every(Number.isFinite) &&
+    Number.isInteger(m.n) && m.n >= 0 && m.n < 12 && Number.isInteger(m.c) && m.c >= 0 && m.c < 8;
+  const list = o && Array.isArray(o.list) ? o.list.filter(ok).slice(0, WM_MAX).map(m => ({ i: m.i, w: m.w, s: m.s, x: m.x, y: m.y, z: m.z, n: m.n, c: m.c, at: m.at, sh: m.sh ? 1 : 0, r: Number.isFinite(m.r) && m.r > 0 ? m.r : 0 })) : [];
+  return { list, bought: o && Number.isInteger(o.bought) && o.bought >= 0 ? o.bought : 0, plan: o && ['free', 'guardian', 'family', 'lifetime'].includes(o.plan) ? o.plan : 'free',
+    next: Math.max(o && Number.isInteger(o.next) ? o.next : 1, ...list.map(m => m.i + 1)), pick: !!(o && o.pick) };
+}
+// ---- end of waymark rules ----
 // ---- Castle detail: the rules (0.6.254, SPEC-107) ----
 // Where the castle staff work and live: workplaces drawn by the places they work at, animals, smoke, food at meals and the
 // castle's sounds. Everything comes from the castle's plan, the seed and the shared clock (the castle day of SPEC-106), so
@@ -7229,7 +7294,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, subj: subjects, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -8617,7 +8682,7 @@ const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mi
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', travel: 'Travel', winter_lights: 'Winter Lights' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', travel: 'Travel', waymark: 'Waymark moved', winter_lights: 'Winter Lights' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
@@ -9009,7 +9074,7 @@ function renderBag() {
     `<div id="bagSlotNote" style="margin-top:8px;opacity:.85;font-size:14px">${txt('Tap an item to put it in quick bar slot {0}.', [sel + 1])}</div>` +
     `<div style="margin-top:4px;opacity:.85;font-size:14px">${txt('Bag full? Tap Drop to put one on the ground. It stays there for 5 minutes.')}</div>` +
     `<div id="myGemsBtn" role="button" style="margin-top:8px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px"><span class="sw" style="background-image:url(${itemIcon('gem')})"></span>${txt('<b>Gems: {0}</b>', [inv.gem || 0])}<span style="opacity:.8;font-size:14px;text-decoration:underline">${txt('{0} my gems', [myGemsOpen ? 'Hide' : 'See'])}</span></div>` +
-    (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') + myMissionsHtml() + raftBagHtml() +
+    (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') + myMissionsHtml() + raftBagHtml() + (typeof wmBagHtml === 'function' ? wmBagHtml() : '') +
     `<div class="title" style="margin-top:10px">${txt('Recent')}</div><div class="grid" id="bagRecent" style="margin-top:4px">` +
     (recent.filter(id => inv[id] > 0 || gearOf(id)).map(id => `<div class="row" data-item="${id}"><span class="sw" style="background-image:url(${itemIcon(id)})"></span>${frLabel(id)}</div>`).join('') ||
      `<div style="opacity:.8;font-size:14px">${txt('Nothing yet')}</div>`) +
@@ -9067,6 +9132,7 @@ qbEl.addEventListener('click', e => {
 bagEl.addEventListener('click', e => {
   if (e.target.closest('#bagClose')) return toggleBag(false);
   if (e.target.closest('#myGemsBtn')) { myGemsOpen = !myGemsOpen; sfx('tap'); return renderBag(); }
+  if (e.target.closest('[data-wmbag]')) { sfx('tap'); return wmMarkOpen(); }   // SPEC-133
   if (e.target.closest('#chooseBtn')) { chooseOn = !chooseOn; binAsk = false; bagMsg = ''; sfx('tap'); return renderBag(); }   // choose several (SPEC-050 I)
   if (e.target.closest('#binBtn')) { bagMsg = binChosen(); return renderBag(); }
   if (e.target.closest('#binBack')) { bagMsg = takeBinBack(); return renderBag(); }
@@ -9136,6 +9202,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.289', title: 'Waymarks', items: [
+    'Mark your own spots with waymarks and travel back to them! Share them with friends, or invite a friend to come to you.',
+    'Mark this spot is in your bag and on the map: pick a name and a colour. Moving a waymark costs 10 gems; putting one down costs nothing.',
+  ] },
   { v: '0.6.288', title: 'The word quiz in French and Spanish', items: [
     'In French and Spanish, the word quiz mixes up the letters of French or Spanish words.',
     'Before French or Spanish opens, a person checks the story, the start, Settings and the quiz.',
@@ -17675,6 +17745,8 @@ function merchantAt(x, y) {
   if (hm) return hm;
   const wst = wsTapAt(x, y);   // a castle's waystone (SPEC-132)
   if (wst) return wst;
+  const wmt = wmTapAt(x, y);   // a waymark's banner (SPEC-133)
+  if (wmt) return wmt;
   const wlt = wlTapAt(x, y);   // today's Winter Lights lantern (0.6.189, SPEC-094)
   if (wlt) return wlt;
   const rf = raftTapAt(x, y);   // a raft, the shore from a raft, or water with a raft in the bag (0.6.255, SPEC-097)
@@ -19297,7 +19369,7 @@ function restoreLoad(g) {
 var parentCfg = null, parentReqs = [], parentSeen = new Set();
 const PARENT_CFG_KEY = 'kidsgame.parentCfg';
 try { parentCfg = JSON.parse(localStorage.getItem(PARENT_CFG_KEY) || 'null'); } catch (e) { parentCfg = null; }
-const SPEND_PARTS = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade', 'boatmaker', 'sky', 'workshop']);   // sky tickets and the workshop count too (0.6.140)
+const SPEND_PARTS = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'waymark', 'trade', 'boatmaker', 'sky', 'workshop']);   // sky tickets and the workshop count too (0.6.140)
 // Gems spent today and this month (Toronto), from the ledger
 function spentNow(ledger = gemLog, now = trustedNow()) {
   const day = torontoDay(now), month = day.slice(0, 7);
@@ -19341,6 +19413,7 @@ function approvedBuy(what) {
   if (job === 'alchemist' && PU[id]) return vendorBuy({ job }, { id, price: puUsual(id) });
   if (job === 'blacksmith') return smithDo(id, gearOf(uid));
   if (job === 'boatmaker') return boatBuy(boatGoods().find(g => g.id === id));   // 0.6.255 (SPEC-097)
+  if (job === 'waymark') return wmPickUpNow(+id);   // SPEC-133: Move after a grown-up's yes
   if (job === 'sky' || job === 'workshop') { const r = skyBuy(id, true); return typeof r === 'string' ? r : txtG('Not enough gems yet.'); }   // 0.6.140
   return '';
 }
@@ -19403,7 +19476,7 @@ async function syncParent() {
   if (!sb || !cloudSignedIn() || !cloudUserId()) return;
   try {
     // neutral_avatars (0.6.126, SPEC-060, migration 0030) is read by itself, so the other settings still arrive if it cannot be read
-    const [st, rq, av, sk, dg, po, wj, fr] = await Promise.all([
+    const [st, rq, av, sk, dg, po, wj, fr, ss] = await Promise.all([
       sb.from('parent_settings').select('day_limit,month_limit,ask_all,big_trade_on,big_trade_amount,trading_on,own_names').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_requests').select('id,what,label,gems,status').in('status', ['waiting', 'yes', 'no']).order('id').limit(50),
       sb.from('parent_settings').select('neutral_avatars').eq('user_id', cloudUserId()).maybeSingle(),
@@ -19412,6 +19485,7 @@ async function syncParent() {
       sb.from('parent_settings').select('together,dragons,calm,power_ups,learn,email_reports,email_requests,updated_at').eq('user_id', cloudUserId()).maybeSingle(),   // 0.6.148 (SPEC-067, migration 0037)
       sb.from('parent_settings').select('join_worlds,join_open,share_world,open_worlds').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-113 (migration 0053)
       sb.from('parent_settings').select('friends,friends_show').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-116 (migration 0054)
+      sb.from('parent_settings').select('share_spots').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-133 (migration 0069)
     ]).then(r => r);
     if (!st.error) {
       const was = !!(parentCfg && parentCfg.neutral_avatars);   // not read this time: the last value known on this device
@@ -19421,6 +19495,7 @@ async function syncParent() {
       if (parentCfg && dg && !dg.error && dg.data) { const loc = portalLocal(), at = Date.parse((po && po.data && po.data.updated_at) || '') || 0; for (const k of ['dungeons_on', 'dungeon_max', 'leaderboard_on']) if (dg.data[k] !== null && dg.data[k] !== undefined && at > (loc[k] || 0)) parentCfg[k] = dg.data[k]; }   // SPEC-090: newer than this device's own change
       if (parentCfg && wj && !wj.error && wj.data) for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) parentCfg[k] = wj.data[k] === 'off' ? 'off' : wj.data[k] === 'on' || !['join_open', 'open_worlds'].includes(k) ? 'on' : null;   // SPEC-113: not there yet: On; CF-022: join_open and open_worlds keep "not chosen yet" (null) for the age screen
       if (parentCfg && fr && !fr.error && fr.data) { parentCfg.friends = fr.data.friends === 'off' ? 'off' : fr.data.friends === 'on' ? 'on' : null; parentCfg.friends_show = ['off', 'on'].includes(fr.data.friends_show) ? fr.data.friends_show : 'choose'; }   // SPEC-116: not there yet: On, Let my child choose
+      if (parentCfg && ss && !ss.error) parentCfg.share_spots = ss.data && ss.data.share_spots === 'off' ? 'off' : 'on';   // SPEC-133: not there yet: On
       if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
       if (parentCfg) await playSyncCfg(Date.parse((po && po.data && po.data.updated_at) || '') || 0);   // SPEC-092 (migration 0059)
       try { localStorage.setItem(PARENT_CFG_KEY, JSON.stringify(parentCfg)); } catch (e) {}
@@ -19472,7 +19547,8 @@ function tapMerchant(m) {
   if (m.sky) { skyTap(m); return; }   // 0.6.140 (EPIC-5)
   if (m.hum) { openHumstone(m); return; }   // 0.6.163 (EPIC-8)
   if (m.wl) { wlLight(); return; }   // 0.6.189 (SPEC-094)
-  if (m.waystone) { wsTap(m); return; }   // SPEC-132 (EPIC-17)
+  if (m.waystone) { wsTap(m); return; }
+  if (m.wmark) { wmTap(m); return; }   // SPEC-133   // SPEC-132 (EPIC-17)
   if (m.cat) { catTap(m); return; }   // 0.6.195 (SPEC-103)
   if (m.staff) { openStaff(m); return; }   // 0.6.243 (SPEC-106)
   if (m.raft) { raftTap(m); return; }   // 0.6.255 (SPEC-097)
@@ -19494,6 +19570,7 @@ function frame(now) {
   updateOthers(dt);
   updateMap(dt);
   updateWaystones(dt);
+  updateWaymarks(dt);   // SPEC-133
   try { updateMirrors(dt); updateFriendMirrors(dt); } catch (e) { logError(e, 'shared world'); }
   try { updateView(); } catch (e) { logError(e, 'rebuild'); }
   dirty = false;
@@ -22716,7 +22793,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.288';
+const VERSION = '0.6.289';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23244,6 +23321,11 @@ const MARKET_SETTINGS = [
   // SPEC-132 (EPIC-17): waystones and travel. Blocks to wake a waystone, seconds of the shimmer from a waystone and of the cast
   // from anywhere, minutes travel from anywhere rests, blocks of moving that stop a cast, gems a travel costs (0: free)
   ['waystone_wake', 'map', 15, 5, 40], ['travel_shimmer', 'map', 3, 1, 10], ['travel_cast', 'map', 10, 3, 60], ['travel_rest', 'map', 10, 0, 120], ['travel_cancel_move', 'map', 3, 1, 10], ['travel_gems', 'map', 0, 0, 100],
+  // SPEC-133 (EPIC-17): waymarks. wm_names and wm_colours are how many of the 12 names and 8 colours are offered
+  ['wm_free', 'map', 3, 0, 20], ['wm_guardian', 'map', 5, 0, 30], ['wm_family', 'map', 10, 0, 50], ['wm_lifetime', 'map', 10, 0, 50], ['wm_pack', 'map', 5, 1, 20], ['wm_pack_live', 'map', 0, 0, 1],
+  ['wm_move_gems', 'map', 10, 0, 500], ['wm_rest_days', 'map', 30, 1, 365], ['wm_names', 'map', 12, 1, 12], ['wm_colours', 'map', 8, 1, 8], ['wm_gap', 'map', 5, 0, 50],
+  ['invite_secs', 'map', 120, 30, 600], ['invite_per_friend_secs', 'map', 120, 30, 3600], ['invite_per_day', 'map', 20, 1, 100],
+  ['prod_waymarks_5_on', 'products', 0, 0, 1], ['prod_waymarks_5_gems', 'products', 0, 0, 100000], ['prod_waymarks_5_talks', 'products', 0, 0, 1000],
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -23305,6 +23387,7 @@ function applyMarket(v) {
   WORLD_RATE.move = v.world_move_ms; WORLD_RATE.ws = v.world_ws_ms; WORLD_RATE.slow = v.world_slow_ms; WORLD_RATE.budget = v.world_msgs_sec;   // EPIC-12
   Object.assign(SUP_NUM, { chest: v.sup_chest, buildup: v.sup_buildup, slots: v.sup_slots, history: v.sup_history, hold: v.sup_hold }); supMarket = v;   // 0.6.160 (SPEC-083)
   BUY_ON = v.buy_live === 1 ? new Set(MARKET_SETTINGS.filter(r => /^prod_.+_on$/.test(r[0]) && v[r[0]] === 1).map(r => r[0].slice(5, -3))) : new Set();   // 0.6.159 (SPEC-082)
+  if (v.wm_pack_live !== 1) BUY_ON.delete('waymarks_5');   // SPEC-133: extra waymarks only once the owner's switch is On (and Google Play has a price)
   setTreeSettings(v);   // 0.6.132 (SPEC-063)
   setBadgeSettings(v);  // 0.6.133 (SPEC-070)
   setSkySettings({   // 0.6.140 (EPIC-5): the Sky travel card
@@ -23331,6 +23414,7 @@ function applyMarket(v) {
   if (typeof frLoad === 'function') frLoad();   // French just offered: read the lists
   setWaySettings(v);   // SPEC-131 (EPIC-17): the Map and travel card
   setTravelSettings(v);   // SPEC-132 (EPIC-17): waystones and travel
+  setWmSettings(v);   // SPEC-133 (EPIC-17): waymarks
   HERO3.far = v.hero_far; HERO3.most = v.hero_most; HERO3.turn = v.hero_turn; hero3Budget = Math.min(hero3Budget, HERO3.most) || HERO3.most;   // 0.6.161 (SPEC-078)
   RATE.on = v.rate_on !== 0; RATE.card = v.rate_card !== 0; RATE.opens = v.rate_opens; RATE.days = v.rate_days; RATE.later = v.rate_later; RATE.year = v.rate_year;
 }
@@ -24208,7 +24292,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderDunCtl(); },
+    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show', 'share_spots']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderDunCtl(); },
     learning: () => { renderSubj(''); subjSync(true); renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     membership: () => { renderMember(''); renderSupport(''); },   // SPEC-127
     account: () => { renderMemberLink(); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
@@ -24236,12 +24320,13 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     share_world: ['share_world', [['on', 'On'], ['off', 'Off']]], open_worlds: ['open_worlds', [['on', 'On'], ['off', 'Off']]],
     // SPEC-116 (EPIC-12, migration 0054)
     friends: ['friends', [['on', 'On'], ['off', 'Off']]], friends_show: ['friends_show', [['choose', txtG('Let my child choose')], ['off', txtG('Always offline')], ['on', txtG('Always online')]]],
+    share_spots: ['share_spots', [['on', 'On'], ['off', 'Off']]],   // SPEC-133 (migration 0069): share waymarks and travel invites with friends
     // SPEC-110 (migration 0057): castle chats, off until a grown-up turns them on; what was said is on the website
     mirelo_live: ['mirelo_live', [['off', 'Off'], ['on', 'On']]],   // SPEC-027 (migration 0064): live talks with Teacher Mirelo, off until a grown-up turns them on
     castle_chats: ['castle_chats', [['off', 'Off'], ['on', 'On']]], chat_spark_cap: ['chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day'])],
   };
   const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Off until a grown-up chooses (13 or older: see the age screen)
-  Object.assign(P_START, { castle_chats: 'off', chat_spark_cap: 10, mirelo_live: 'off' });   // SPEC-110: off until a grown-up turns it on
+  Object.assign(P_START, { castle_chats: 'off', chat_spark_cap: 10, mirelo_live: 'off', share_spots: 'on' });   // SPEC-110: off until a grown-up turns it on
   function renderPSet(el, ids) {
     const C = parentCfg || {}, box = document.getElementById(el);
     if (!box) return;
@@ -24329,6 +24414,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     else if (held) offers = '';
     else offers = supOffers.filter(o => o.g && !(supIsOn() && isSupProduct(o.product_id) && (SUP.kind === 'lifetime' || o.product_id === 'supporter_monthly'))).sort((x, y) => (y.product_id === picked) - (x.product_id === picked)).map(o => `<div style="border:2px solid var(--wb);border-radius:14px;padding:10px;margin:8px 0;background:#fff6e6">` +
       `<div style="font-size:16px;font-weight:800">${esc(o.name)} <span style="float:right">${esc(o.g.priceString)}</span></div>${isSupProduct(o.product_id) ? giveList(o.product_id) : `<div style="font-size:14px;margin:4px 0">${esc(o.gives)}</div>`}` +
+      (o.product_id === 'waymarks_5' ? `<div style="font-size:13px">${esc(txtG('For the hero being played: {0}', [playerName]))}</div>` : '') +
       (o.kind === 'subs' ? `<div style="font-size:13px;opacity:.85">${esc(fillText(BUY_TEXT.renew, { price: o.g.priceString }))}</div>` : '') +
       `<button data-supbuy="${esc(o.product_id)}" ${supBusy ? 'disabled' : ''} style="${pBtn}margin-top:6px;border:0;background:var(--wg);color:#fff">${o.product_id === picked ? txtG('Finish now') : txtG('Buy')}</button></div>`).join('');
     el.innerHTML = head + thanks + mine + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${offers}</div>` + freeLine + `<div id="pSupportMsg" style="font-size:14px;margin-top:6px">${msg || ''}</div>`;
@@ -24342,6 +24428,10 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     try {
       const passed = await grownupCheck('buy', 'money', { pinDone: true, cents });
       if (!passed || !gateMoneyLast) { supFail('step', id); return say(BUY_TEXT.cancelled); }
+      if (id === 'waymarks_5') {   // SPEC-133: extra waymarks are for the hero being played: the server notes which one first
+        const pick = tradeGame ? await gateHooks.rpc('wm_pack_pick', { p_game: tradeGame.id, p_secret: tradeGame.secret }).catch(() => null) : null;
+        if (pick !== 'ok') { supFail('server', id); return say(BUY_TEXT.failed); }
+      }
       const start = await buyCall({ action: 'start', product: id, cents, currency, step: gateMoneyLast.token });
       gateMoneyLast = null;
       if (!start.ok) return say(BUY_TEXT[start.error] || BUY_TEXT.failed);
@@ -24355,6 +24445,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       const v = await buyCall({ action: 'verify', product: id, token: tx.purchaseToken });
       if (v.ok && v.state === 'paid') {
         await buyGrants();
+        if (id === 'waymarks_5' && typeof wmPacksLoad === 'function') wmPacksLoad().catch(() => {});
         if (swap) { memberView = 'card'; return renderMember(esc(MEMBER_G.moved)); }
         return renderSupport(esc(fillText(BUY_TEXT.thanks, { name: o.name })) + ` <button data-supreceipt style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${txtG('Receipt')}</button>`);
       }
@@ -24608,7 +24699,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       (pHist.length > pHistShown ? `<button data-phmore="1" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${txtG('Show more')}</button>` : '') : txtG(`<div style="font-size:13px">${txtG('No changes yet.')}</div>`)) +
       `<div style="font-size:12px;opacity:.75;margin-top:4px">${txtG('Kept {0} days.', [PORTAL_NUM.days])}</div>`;
   }
-  const P_WORDS = { friends: 'Friends', friends_show: txtG('Show as online or offline'), join_worlds: txtG('Join other worlds'), join_open: txtG('Join Open and Dreneric worlds'), share_world: txtG("Share my child's world"), open_worlds: txtG('Let my child make an Open world'), day_limit: txtG('Daily gem limit'), month_limit: txtG('Monthly gem limit'), ask_all: txtG('Ask me for every purchase'), big_trade_on: txtG('Ask me for big trades'), big_trade_amount: txtG('A big trade is'), trading_on: 'Trading',
+  const P_WORDS = { share_spots: txtG('Share waymarks and travel invites with friends'), friends: 'Friends', friends_show: txtG('Show as online or offline'), join_worlds: txtG('Join other worlds'), join_open: txtG('Join Open and Dreneric worlds'), share_world: txtG("Share my child's world"), open_worlds: txtG('Let my child make an Open world'), day_limit: txtG('Daily gem limit'), month_limit: txtG('Monthly gem limit'), ask_all: txtG('Ask me for every purchase'), big_trade_on: txtG('Ask me for big trades'), big_trade_amount: txtG('A big trade is'), trading_on: 'Trading',
     email_reports: txtG('Email me a report'), email_requests: txtG('Email me when a request is waiting'), email_limits: txtG('Email me when a limit is reached'), own_names: txtG('Typed hero names'), neutral_avatars: txtG('Neutral avatars'),
     sky_on: txtG('Sky travel'), sky_gems: txtG('Buy sky tickets with gems'), dungeon_max: txtG('How intense dungeons can be'), dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: txtG('Playing together'), dragons: 'Dragons', calm: txtG('Calm motion'), power_ups: 'Power-ups', learn: txtG('Learning level') };
   function renderPDelete() {
@@ -30297,9 +30388,11 @@ function mapSideDraw() {
       (goal ? `<button type="button" class="off" data-mstop="1">${esc(MAP_TEXT.stop)}</button>` : `<button type="button" data-mshow="1">${esc(MAP_TEXT.show)}</button>`) + mapCardBtns(mapSel) + '</div></div>';
   }
   if (mapTab === 'places' && !ps.some(p => p.kind === 'castle')) h += `<div class="mapNone">${esc(MAP_TEXT.noCastles)}</div>`;
+  for (const f of mapTopHooks) { try { h += f(mapTab) || ''; } catch (e) {} }   // SPEC-133: My waymarks' count and Mark this spot
   h += ps.map(p => `<button type="button" class="mapRow${mapSel && mapSel.id === p.id && mapSel.kind === p.kind ? ' on' : ''}${p.rest ? ' rest' : ''}" data-mplace="${esc(p.kind + '|' + p.id)}"><i class="mk ${p.kind === 'start' ? 'star' : p.kind === 'castle' ? 'flag' : 'dot'}" style="--c:${p.colour || (p.kind === 'start' ? '#8e44ad' : '#c0392b')}"></i><span>${esc(p.name)}${p.from ? `<small>${esc(p.from)}</small>` : ''}</span><small>${esc(far(p))}</small></button>`).join('');
   list.innerHTML = h;
 }
+const mapTopHooks = [];   // SPEC-133: lines above a tab's places
 const mapCardHooks = [];   // SPEC-132 adds Travel to a place's card, SPEC-133 Move and Share
 const mapCardBtns = p => mapCardHooks.map(f => { try { return f(p) || ''; } catch (e) { return ''; } }).join('');
 function mapSelect(p, from) {
@@ -30686,6 +30779,387 @@ function travelSeenJump(o, x0, z0) {
   if (Math.hypot(o.x - px, o.z - pz) < 60) fxSparkle(o.x, (o.y || py) + 1, o.z);
 }
 // ---- end of waystones and travel in the world ----
+// ---- Waymarks in the world (SPEC-133, EPIC-17) ----
+// The hero's own waymarks (rules above: "Waymarks: the rules"): Mark this spot (in the bag, the map's My waymarks tab or the
+// waystone card) opens a card with 12 names, 8 colours, Share with my friends in this world (only while sharing may be used)
+// and Place it here. A banner on a pole stands on the spot, drawn (never a block) and seen only on this device and by the
+// friends it is shared with. Go on the map, the Travel list or a waystone card uses the one travel engine (travelBegin).
+// Tapping a waymark (the banner or the map) gives Move (pick it up for wm_move_gems gems, through the gem ledger, the
+// grown-up's gem limits and Ask me first) and Share. Kept in the saved game (`wm`), with the cloud save; only shared ones
+// go to the server, in the friends status call (friend_ping, migration 0069), and only what a friend needs. Invite to my
+// spot: a card for an online friend in this world, who can come with Go (a shimmer, no rest). Bought waymarks (waymarks_5,
+// a grown-up's purchase for this hero) are read with wm_packs; nothing about buying shows to a child unless it is on sale.
+// Records: waymark_placed, waymark_moved, waymark_shared, waymark_resting, waymark_gone, spot_invite (game words and counts:
+// never a name, a place or another child's id).
+const WM_TEXT = {
+  bag: 'Waymarks {0} of {1}', mark: 'Mark this spot', title: 'Mark this spot', pickName: 'Pick a name', pickColour: 'Pick a colour',
+  share: 'Share with my friends in this world', place: 'Place it here', placed: 'Your waymark {0} stands here!', close: 'Close',
+  allUp: 'All your waymarks are standing.', askMore: 'All your waymarks are standing. Ask a grown-up for more?', ask: 'Ask a grown-up',
+  mine: 'My waymarks', shared: 'Shared', none: 'No waymarks here yet. Tap Mark this spot to put one where you stand.', from: 'from {0}',
+  move: 'Move', moveAsk: 'Pick up this waymark so you can place it somewhere new. It costs {0} gems.', pickUp: 'Pick up', notNow: 'Not now',
+  noGems: 'You need {0} gems to pick this up.', pickedUp: 'Waymark picked up. Place it somewhere new!', shareOn: 'Share', shareOff: 'Stop sharing',
+  sharedNow: 'Shared with your friends in this world.', unsharedNow: 'Only you can see it now.', resting: 'This waymark is resting. {0} days left.',
+  pickHead: "Your family's plan changed. Pick {0} waymarks to keep working.", pickNote: 'The others rest. They wake again if the plan comes back, or go away after {0} days.',
+  keep: 'Keep these', picked: '{0} of {1} picked', woke: 'Your resting waymarks are working again!', gone: 'A resting waymark went away.',
+  invite: 'Invite to my spot', inviteCard: '{0} invites you to their spot', go: 'Go', invited: 'Invite sent to {0}!',
+  inviteMany: 'You sent lots of invites today. Try again tomorrow!', inviteWait: 'Wait a little before inviting {0} again.', inviteGone: "{0} can't come right now.",
+  inviteFar: 'Your friend moved away. Try again later.', walkCloser: 'Walk closer to the waymark.', packFor: 'For the hero being played: {0}',
+  below: "Waymarks can't stand down here.", quest: 'Finish your quest first.', aboard: 'Not on a flying airship.', mast: 'Not on a Lanternmast.',
+  island: 'Sky islands drift too much to hold a waymark.', ring: 'Castles have their waystone already. Step a little further out.',
+  deep: 'The water is too deep here.', ground: "The ground here won't hold a waymark.", near: 'Another of your waymarks is too close. Walk a little further.',
+};
+const WM_NAMES = ['Home', 'My farm', 'My mine', 'My castle', 'Lakeside', 'Mountain top', 'Forest camp', 'Cave door', 'Beach', 'Garden', 'Lookout', 'Secret spot'];   // working names (Lore Keeper, R-012)
+const WM_COLOUR_WORDS = ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Pink', 'White'];
+const WM_HEX = ['#d6453d', '#ef8a2b', '#f2c92e', '#3aa84a', '#2f6fd6', '#8e44ad', '#e86fb0', '#f4f1ea'];
+var wmS = wmClean(saved && saved.wm);   // var: a save can come before this line runs
+const wmSave = () => wmS;
+const wmHere = m => m.w === mapWorldKey() && m.s === seed;
+const wmLimitNow = () => wmLimit(wmS.plan, wmS.bought);
+const wmFree = () => Math.max(0, wmLimitNow() - wmWorking(wmS.list).length);
+const wmRec = (kind, detail) => logEvent(kind, detail);   // game words and counts only
+// "Home", or "Home (Blue)" when two of this world's waymarks have the same name
+function wmLabel(m) {
+  const same = wmS.list.some(o => o !== m && o.n === m.n && wmHere(o));
+  return same ? WM_NAMES[m.n] + ' (' + WM_COLOUR_WORDS[m.c] + ')' : WM_NAMES[m.n];
+}
+// The family's plan: read when a grown-up is signed in (SUP); otherwise the last one seen stays
+let wmPlanT = 0, wmPacksAt = 0, wmPackPrice = null, wmPackPriceAt = 0;
+function wmPlanTick(dt) {
+  wmPlanT -= dt;
+  if (wmPlanT > 0) return;
+  wmPlanT = 10;
+  const p = cloudSignedIn() ? wmPlanOf(SUP) : null;
+  if (p && p !== wmS.plan) { wmS.plan = p; wmSettleNow(); }
+  else wmSettleNow();
+  if ((WM.packLive === 1 || wmS.bought > 0) && Date.now() - wmPacksAt > 30 * 60000) wmPacksLoad().catch(() => {});
+}
+// Waymarks bought for this hero (waymark_packs on the server, by this game): read now and then, kept in the saved game
+const wmHooks = { rpc: null };   // browser tests only: answers this block's database calls
+const wmRpc = (fn, args) => wmHooks.rpc ? wmHooks.rpc(fn, args) : wtRpc(fn, args);
+async function wmPacksLoad() {
+  wmPacksAt = Date.now();
+  if (!wtCanRpc() && !wmHooks.rpc) return null;
+  const { data, error } = await wmRpc('wm_packs', {});
+  if (error || !data || !Number.isInteger(data.n)) return null;
+  if (data.n !== wmS.bought) { wmS.bought = data.n; wmSettleNow(); saveGame(); }
+  return data.n;
+}
+// Wake, rest or let go: after the number changed, and every 10 seconds for the days (quiet when nothing changes)
+let wmPickOpen = false;
+function wmSettleNow() {
+  const r = wmSettle(wmS.list, wmLimitNow(), trustedNow());
+  let changed = false;
+  if (r.gone.length) { wmS.list = wmS.list.filter(m => !r.gone.includes(m.i)); wmRec('waymark_gone', 'count ' + r.gone.length); addNote(WM_TEXT.gone); changed = true; wmShareDirty = true; }
+  if (r.woke.length) { for (const m of wmS.list) if (r.woke.includes(m.i)) m.r = 0; say(WM_TEXT.woke, 3000); changed = true; wmShareDirty = true; }
+  if (r.over > 0) { wmS.pick = true; changed = true; }
+  if (wmS.pick && !wmPickOpen && !anyPanelOpen() && !mapOpen && !paused) wmPickCard();
+  if (changed) { wmBannersDirty = true; mapDirty = true; saveGame(); }
+}
+// The card that asks which waymarks keep working (the newest placed ticked first); closed without Keep: those ticked
+function wmPickCard() {
+  const work = wmWorking(wmS.list), lim = wmLimitNow();
+  if (work.length <= lim) { wmS.pick = false; return; }
+  if (tradePanel) return;
+  wmPickOpen = true;
+  const keep = new Set(wmKeepFirst(wmS.list, lim)), el = document.createElement('div');
+  el.id = 'tradePanel'; tradePanel = { wmPick: true, el };
+  const draw = () => {
+    el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(txt(WM_TEXT.pickHead, [lim]))}</div></div><div class="qmsg">${esc(txt(WM_TEXT.pickNote, [WM.restDays]))}</div><div class="tlist">` +
+      work.sort((a, b) => b.at - a.at).map(m => `<div class="trow"><span class="tside"><b><i class="wmDot" style="background:${WM_HEX[m.c]}"></i>${esc(WM_NAMES[m.n])}</b><small>${esc(WM_COLOUR_WORDS[m.c])}</small></span><button class="tbuy" data-wmk="${m.i}" aria-pressed="${keep.has(m.i)}">${keep.has(m.i) ? '&#10003;' : '&#9744;'}</button></div>`).join('') +
+      `</div><div class="qmsg">${esc(txt(WM_TEXT.picked, [keep.size, lim]))}</div><div class="qrow"><button class="tbuy" data-wmkeep="1"${keep.size === lim ? '' : ' disabled'}>${esc(WM_TEXT.keep)}</button></div></div>`;
+  };
+  const done = () => {
+    const now = trustedNow(), list = keep.size === lim ? keep : new Set(wmKeepFirst(wmS.list, lim));
+    let n = 0;
+    for (const m of wmS.list) if (!m.r && !list.has(m.i)) { m.r = now; n++; }
+    wmS.pick = false; wmPickOpen = false;
+    if (n) wmRec('waymark_resting', 'count ' + n);
+    wmBannersDirty = true; wmShareDirty = true; mapDirty = true; saveGame();
+  };
+  el.addEventListener('click', e => {
+    const k = e.target.closest('[data-wmk]');
+    if (k) { const i = +k.dataset.wmk; if (keep.has(i)) keep.delete(i); else if (keep.size < lim) keep.add(i); sfx('tap'); return draw(); }
+    if (e.target.closest('[data-wmkeep]') && keep.size === lim) { closeTrade(); done(); }
+  });
+  draw();
+  document.body.appendChild(el); paused = true; sfx('open');
+  // closed another way (the close button, a fight): those ticked keep working
+  const watch = setInterval(() => { if (tradePanel && tradePanel.el === el) return; clearInterval(watch); if (wmPickOpen) done(); }, 500);
+}
+// The bag's line: "Waymarks 2 of 3" and Mark this spot
+function wmBagHtml() {
+  return `<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:800">&#9873; ${esc(txt(WM_TEXT.bag, [wmFree(), wmLimitNow()]))}</span>` +
+    `<span role="button" class="drop" data-wmbag="1" style="cursor:pointer">${esc(WM_TEXT.mark)}</span></div>`;
+}
+// Is a top-up on sale (the owner's switch, the purchase engine's offer, and a price from Google Play)?
+function wmPackOnSale() {
+  if (WM.packLive !== 1 || !BUY_ON.has('waymarks_5')) return false;
+  if (Date.now() - wmPackPriceAt > 3600000) {
+    wmPackPriceAt = Date.now();
+    fetch(SB_URL + '/rest/v1/products?select=product_id,play_price&product_id=eq.waymarks_5', { headers: { apikey: SB_KEY } }).then(r => r.ok ? r.json() : []).then(d => { wmPackPrice = d && d[0] && d[0].play_price ? d[0].play_price : null; }).catch(() => {});
+  }
+  return !!wmPackPrice;
+}
+// Sharing may be used: Friends On and allowed, the grown-up's switch (the server says, wm), in a shared world
+const wmShareOk = () => !!(frOn() && ageLets('friends') === 'yes' && FR.data && FR.data.on && FR.data.wm === true && frInShared());
+// What stands in the way of a waymark here
+function wmFacts() {
+  const x = Math.floor(px), z = Math.floor(pz), y = Math.floor(py + 0.05), I = skyIslandCol(x, z);
+  const feet = get(x, y, z), under = get(x, y - 1, z);
+  const nearC = castlesIn(x - 3, z - 3, x + 3, z + 3).some(c => x >= c.fx0 - 2 && x <= c.fx1 + 2 && z >= c.fz0 - 2 && z <= c.fz1 + 2);
+  return {
+    below: !!(dunP || document.body.classList.contains('dunIn') || (typeof DG !== 'undefined' && DG)),
+    quest: !!((typeof dunTeamReady !== 'undefined' && dunTeamReady) || (typeof dunGoal !== 'undefined' && dunGoal) || (typeof catArrow === 'function' && catArrow())),
+    aboard: !!(skyRide && skyRide.j !== undefined), mast: skyBodies.some(b => b.mast && b.pt(px, py - 0.15, pz)),
+    island: !!(I && py > I.top - I.depth - 3), ring: nearC, deep: feet === T.WATER && under === T.WATER,
+    ground: under === T.AIR || (feet !== T.AIR && feet !== T.WATER), near: wmNearest(wmS.list, mapWorldKey(), seed, px, pz) < WM.gap, full: wmFree() <= 0,
+  };
+}
+// Mark this spot: the card (or why not, or All your waymarks are standing)
+let wmPick = { n: 0, c: 0, sh: 0 };
+function wmMarkOpen() {
+  if (tradePanel) closeTrade();
+  if (mapOpen) toggleMap(false);
+  if (bagOpen) toggleBag(false);
+  const why = wmPlaceWhy(wmFacts());
+  if (why === 'full') return wmFullCard();
+  if (why) { say(WM_TEXT[why], 3000); wmRec('waymark_placed', 'refused ' + why); return; }
+  const el = document.createElement('div'); el.id = 'tradePanel'; tradePanel = { wmCard: true, el };
+  const used = new Set(wmS.list.filter(wmHere).map(m => m.n));
+  if (used.has(wmPick.n)) { const f = [...Array(WM.names).keys()].find(i => !used.has(i)); if (f !== undefined) wmPick.n = f; }
+  wmPick.sh = wmShareOk() ? wmPick.sh : 0;
+  const draw = () => {
+    const nb = [...Array(WM.names).keys()].map(i => `<button class="tbuy" data-wmn="${i}" aria-pressed="${wmPick.n === i}">${esc(WM_NAMES[i])}</button>`).join('');
+    const cb = [...Array(WM.colours).keys()].map(i => `<button class="wmSw${wmPick.c === i ? ' on' : ''}" data-wmc="${i}" aria-pressed="${wmPick.c === i}" aria-label="${esc(WM_COLOUR_WORDS[i])}" title="${esc(WM_COLOUR_WORDS[i])}" style="background:${WM_HEX[i]}"></button>`).join('');
+    el.innerHTML = `<div class="qbox wmBox"><div class="thead"><div class="qtext">${esc(WM_TEXT.title)}</div></div><div class="qmsg">${esc(WM_TEXT.pickName)}</div><div class="wmNames">${nb}</div>` +
+      `<div class="qmsg">${esc(WM_TEXT.pickColour)}</div><div class="wmCols">${cb}</div>` +
+      (wmShareOk() ? `<div class="qrow"><button class="tbuy" data-wmsh="1" aria-pressed="${!!wmPick.sh}">${wmPick.sh ? '&#10003; ' : '&#9744; '}${esc(WM_TEXT.share)}</button></div>` : '') +
+      `<div class="qrow"><button class="tbuy" data-wmplace="1">${esc(WM_TEXT.place)}</button><button class="qnot">${esc(WM_TEXT.close)}</button></div></div>`;
+  };
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target.closest('.qnot')) { closeTrade(); return; }
+    const n = e.target.closest('[data-wmn]'), c = e.target.closest('[data-wmc]');
+    if (n) { wmPick.n = +n.dataset.wmn; sfx('tap'); return draw(); }
+    if (c) { wmPick.c = +c.dataset.wmc; sfx('tap'); return draw(); }
+    if (e.target.closest('[data-wmsh]')) { wmPick.sh = wmPick.sh ? 0 : 1; sfx('tap'); return draw(); }
+    if (e.target.closest('[data-wmplace]')) { closeTrade(); wmPlace(); }
+  });
+  draw();
+  document.body.appendChild(el); paused = true; sfx('open');
+}
+// None left: "All your waymarks are standing." (and Ask a grown-up only while extra waymarks are on sale)
+async function wmFullCard() {
+  if (!wmPackOnSale()) { say(WM_TEXT.allUp, 3000); return; }
+  const a = await wtCard(WM_TEXT.askMore, [WM_TEXT.ask, WM_TEXT.notNow]);
+  if (a !== 0) return;
+  say(await askGrownUp('wmpack:' + (badgeState.hero || 'hero'), txt('5 extra waymarks'), 0), 3500);
+}
+function wmPlace() {
+  const why = wmPlaceWhy(wmFacts());
+  if (why) { if (why === 'full') return wmFullCard(); say(WM_TEXT[why], 3000); return; }
+  const m = { i: wmS.next++, w: mapWorldKey(), s: seed, x: Math.round(px * 10) / 10, y: Math.round(py * 10) / 10, z: Math.round(pz * 10) / 10, n: wmPick.n, c: wmPick.c, at: trustedNow(), sh: wmPick.sh && wmShareOk() ? 1 : 0, r: 0 };
+  wmS.list.push(m);
+  wmRec('waymark_placed', m.sh ? 'shared' : 'own');
+  if (m.sh) { wmRec('waymark_shared', 'on'); wmShareDirty = true; }
+  sfx('place'); fxSparkle(px, py + 1.6, pz);
+  say(txt(WM_TEXT.placed, [WM_NAMES[m.n]]), 3000);
+  wmBannersDirty = true; mapDirty = true; saveGame();
+  return m;
+}
+// Move: pick it up for gems (the gem ledger "Waymark moved"; the grown-up's limits and Ask me first)
+async function wmMoveAsk(i) {
+  const m = wmS.list.find(o => o.i === i);
+  if (!m) return;
+  if (tradePanel) closeTrade();
+  const a = await wtCard(txt(WM_TEXT.moveAsk, [WM.move]), [WM_TEXT.pickUp, WM_TEXT.notNow]);
+  if (a !== 0) return;
+  if ((inv.gem || 0) < WM.move) { say(txt(WM_TEXT.noGems, [WM.move]), 3000); return; }
+  const gate = gemGate(WM.move);
+  if (gate) {
+    const b = await wtCard(gateLine(gate), [WM_TEXT.ask, WM_TEXT.notNow]);
+    if (b === 0) { wmRec('waymark_moved', 'asked'); say(await askGrownUp('waymark:' + i, txt('Waymark moved'), WM.move), 3500); }
+    return;
+  }
+  say(wmPickUpNow(i), 3000);
+}
+// The pick-up itself (also after a grown-up's yes: approvedBuy): answers the words for the child
+function wmPickUpNow(i) {
+  const m = wmS.list.find(o => o.i === i);
+  if (!m) return '';
+  if (!gemChange(-WM.move, 'waymark')) return txt(WM_TEXT.noGems, [WM.move]);
+  wmS.list = wmS.list.filter(o => o !== m);
+  if (m.sh) wmShareDirty = true;
+  wmRec('waymark_moved', 'picked_up');
+  sfx('gem'); wmBannersDirty = true; mapDirty = true; saveGame(); renderUI();
+  return WM_TEXT.pickedUp;
+}
+function wmShareSet(i, on) {
+  const m = wmS.list.find(o => o.i === i);
+  if (!m || (on && !wmShareOk())) return;
+  m.sh = on ? 1 : 0; wmShareDirty = true;
+  wmRec('waymark_shared', on ? 'on' : 'off');
+  say(on ? WM_TEXT.sharedNow : WM_TEXT.unsharedNow, 2500);
+  saveGame(); mapDirty = true;
+}
+// A waymark's own card (tapped on the spot): Move and Share
+async function wmCard(m) {
+  const btns = [WM_TEXT.move], acts = ['move'];
+  if (!m.r && (m.sh || wmShareOk())) { btns.push(m.sh ? WM_TEXT.shareOff : WM_TEXT.shareOn); acts.push('share'); }
+  btns.push(WM_TEXT.close); acts.push('close');
+  const text = wmLabel(m) + (m.r ? '. ' + txt(WM_TEXT.resting, [wmDaysLeft(m, trustedNow())]) : '');
+  const a = acts[await wtCard(text, btns)];
+  if (a === 'move') wmMoveAsk(m.i);
+  if (a === 'share') wmShareSet(m.i, !m.sh);
+}
+// ---- Shared waymarks: sent in the friends status call when they change (or every 10 minutes), friends' ones read from it ----
+let wmShareDirty = true, wmShareSent = '', wmShareSentAt = 0, wmShareWorld = '';
+// What friend_ping sends (p_marks): this world's shared waymarks, or null when nothing changed (the server keeps the last)
+function wmShareSend() {
+  if (!FR.data || FR.data.wm === undefined || !frInShared()) return null;   // the server before migration 0069 does not know p_marks
+  const list = wmShareOk() ? wmShareList(wmS.list, mapWorldKey(), seed) : [], j = JSON.stringify(list);
+  if (!wmShareDirty && j === wmShareSent && wmShareWorld === worldId && Date.now() - wmShareSentAt < 600000) return null;
+  wmShareDirty = false; wmShareSent = j; wmShareWorld = worldId; wmShareSentAt = Date.now();
+  return list;
+}
+// Friends' shared waymarks in this world (the server sends only those of accepted friends who are here too)
+function wmFriendsMarks() {
+  if (!wmShareOk() || !Array.isArray(FR.data.marks)) return [];
+  return FR.data.marks.filter(k => k && typeof k.h === 'string' && Number.isInteger(k.n) && k.n >= 0 && k.n < 12 && Number.isInteger(k.c) && k.c >= 0 && k.c < 8 && [k.x, k.y, k.z].every(Number.isFinite));
+}
+// ---- Invite to my spot ----
+const wmInviteSeen = new Set();
+function wmInviteBtn(f) {
+  if (!f.online || !f.same || !wmShareOk()) return '';
+  return `<button data-wmi="${esc(f.h)}">${esc(WM_TEXT.invite)}</button>`;
+}
+async function wmInvite(h) {
+  const f = ((FR.data && FR.data.friends) || []).find(x => x.h === h);
+  if (!f || !frInShared()) return;
+  const { data, error } = await frRpc('spot_invite', { p_code: worldId, p_h: h });
+  if (error || !data) { FR.msg = FR_TEXT.cantSee; wtDraw(); return; }
+  if (data.ok) { wmRec('spot_invite', 'sent'); FR.msg = txt(WM_TEXT.invited, [f.name]); }
+  else { wmRec('spot_invite', 'refused ' + (data.why || 'no')); FR.msg = data.why === 'many' ? WM_TEXT.inviteMany : data.why === 'wait' ? txt(WM_TEXT.inviteWait, [f.name]) : txt(WM_TEXT.inviteGone, [f.name]); }
+  wtDraw();
+}
+// A friend's invite: one card, once; it closes by itself when the invite runs out (invite_secs)
+async function wmInvites() {
+  const D = FR.data; if (!D || !D.on || !Array.isArray(D.spots) || !wmShareOk()) return;
+  for (const s of D.spots) {
+    const k = s.h + '|' + s.at;
+    if (wmInviteSeen.has(k) || anyPanelOpen() || document.getElementById('wtCard') || travelCast) continue;
+    wmInviteSeen.add(k);
+    const left = Math.max(5, WM.inviteSecs - (+s.age || 0)) * 1000;
+    let expired = false;
+    const t = setTimeout(() => { const x = document.querySelector('#wtCard [data-wt="-1"]'); if (x) { expired = true; x.click(); } }, left);
+    const a = await wtCard(txt(WM_TEXT.inviteCard, [s.name]), [WM_TEXT.go, WM_TEXT.notNow]);
+    clearTimeout(t);
+    if (expired) { wmRec('spot_invite', 'expired'); return; }
+    const go = a === 0;
+    frRpc('spot_invite_answer', { p_h: s.h, p_go: go }).catch(() => {});
+    if (!go) { wmRec('spot_invite', 'not_now'); return; }
+    const o = others.get(s.visit);
+    if (!o) { say(WM_TEXT.inviteFar, 3000); wmRec('spot_invite', 'gone'); return; }
+    const place = { kind: 'friend', id: s.h, name: s.name, x: o.x, z: o.z, spot: () => { const q = others.get(s.visit) || o; return travelSpot(q.x, q.z, (q.y || py) + 3, 4); } };
+    if (travelBegin(place, 'invite')) wmRec('spot_invite', 'go');
+    return;
+  }
+}
+// ---- On the map, in the Travel list and on waystone cards ----
+mapTabs.push(['mine', () => WM_TEXT.mine], ['shared', () => WM_TEXT.shared, () => wmFriendsMarks().length > 0]);
+const wmPlace4 = m => ({ kind: 'waymark', id: String(m.i), name: wmLabel(m), x: m.x, z: m.z, colour: WM_HEX[m.c], rest: !!m.r, note: m.r ? txt(WM_TEXT.resting, [wmDaysLeft(m, trustedNow())]) : '' });
+const wmShared4 = k => ({ kind: 'shared', id: k.h + ':' + k.k, name: WM_NAMES[k.n], from: txt(WM_TEXT.from, [k.name || '']), x: k.x + 0.5, z: k.z + 0.5, colour: WM_HEX[k.c], y: k.y });
+mapPlaceHooks.push((tab, out) => {
+  if (tab === 'mine') for (const m of wmS.list.filter(wmHere).sort((a, b) => !!a.r - !!b.r || b.at - a.at)) out.push(wmPlace4(m));
+  if (tab === 'shared') for (const k of wmFriendsMarks()) out.push(wmShared4(k));
+});
+wsPlaceHooks.push(out => {
+  for (const m of wmS.list.filter(o => wmHere(o) && !o.r)) out.push({ ...wmPlace4(m), spot: () => travelSpot(m.x, m.z, m.y + 3, 4) });
+  for (const k of wmFriendsMarks()) out.push({ ...wmShared4(k), spot: () => travelSpot(k.x + 0.5, k.z + 0.5, k.y + 3, 4) });
+});
+mapTopHooks.push(tab => tab !== 'mine' ? '' : `<div class="mapNone"><b>${esc(txt(WM_TEXT.bag, [wmFree(), wmLimitNow()]))}</b> <button type="button" class="go" data-wmmark="1">${esc(WM_TEXT.mark)}</button></div>` +
+  (wmS.list.some(wmHere) ? '' : `<div class="mapNone">${esc(WM_TEXT.none)}</div>`));
+mapCardHooks.push(p => {
+  if (p.kind !== 'waymark') return '';
+  const m = wmS.list.find(o => String(o.i) === p.id);
+  if (!m) return '';
+  return `<button type="button" data-wmmove="${m.i}">${esc(WM_TEXT.move)}</button>` + (!m.r && (m.sh || wmShareOk()) ? `<button type="button" data-wmshare="${m.i}">${esc(m.sh ? WM_TEXT.shareOff : WM_TEXT.shareOn)}</button>` : '');
+});
+mapClickHooks.push(e => {
+  if (e.target.closest('[data-wmmark]')) { sfx('tap'); wmMarkOpen(); return true; }
+  const mv = e.target.closest('[data-wmmove]');
+  if (mv) { toggleMap(false); wmMoveAsk(+mv.dataset.wmmove); return true; }
+  const sh = e.target.closest('[data-wmshare]');
+  if (sh) { const m = wmS.list.find(o => o.i === +sh.dataset.wmshare); if (m) wmShareSet(m.i, !m.sh); mapSelect(mapSel, 'map'); return true; }
+  return false;
+});
+mapDrawHooks.push((g, s, to, dpr) => {
+  const flag = (x, y, col, grey, dashed) => {
+    g.globalAlpha = grey ? 0.45 : 1;
+    g.fillStyle = '#3b2a1e'; g.fillRect(x - 1 * dpr, y - 11 * dpr, 2 * dpr, 13 * dpr);
+    g.fillStyle = col; g.strokeStyle = '#1d2440'; g.lineWidth = 1.2 * dpr;
+    if (dashed) g.setLineDash([3 * dpr, 2 * dpr]);
+    g.beginPath(); g.moveTo(x + 1 * dpr, y - 11 * dpr); g.lineTo(x + 10 * dpr, y - 8 * dpr); g.lineTo(x + 1 * dpr, y - 4 * dpr); g.closePath(); g.fill(); g.stroke();
+    g.setLineDash([]); g.globalAlpha = 1;
+  };
+  for (const m of wmS.list) if (wmHere(m)) { const [x, y] = to(m.x, m.z); flag(x, y, WM_HEX[m.c], !!m.r, false); }
+  for (const k of wmFriendsMarks()) { const [x, y] = to(k.x + 0.5, k.z + 0.5); flag(x, y, WM_HEX[k.c], false, true); }
+});
+// ---- The banners near the hero ----
+const wmNear = new Map();   // 'm:<id>' or 's:<h>:<k>' -> { g, key, look }
+let wmT = 0, wmBannersDirty = true;
+const wmGeo = { pole: new THREE.CylinderGeometry(0.05, 0.06, 2.3, 6), cloth: new THREE.PlaneGeometry(0.75, 0.55), knob: new THREE.SphereGeometry(0.09, 8, 6) };
+const wmMats = {};
+function wmMat(c, grey) {
+  const k = c + (grey ? 'g' : '');
+  if (!wmMats[k]) { wmMats[k] = new THREE.MeshStandardMaterial({ color: grey ? 0x9a948c : WM_HEX[c], roughness: 0.8, side: THREE.DoubleSide, transparent: !!grey, opacity: grey ? 0.6 : 1 }); wmMats[k].userData.shared = true; }
+  return wmMats[k];
+}
+const wmPoleMat = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.9 }), wmKnobMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.5 });
+wmPoleMat.userData.shared = true; wmKnobMat.userData.shared = true;
+function wmBanner(x, y, z, c, grey, friend) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const pole = new THREE.Mesh(wmGeo.pole, wmPoleMat); pole.position.y = 1.15; g.add(pole);
+  const cloth = new THREE.Mesh(wmGeo.cloth, wmMat(c, grey)); cloth.position.set(0.4, 1.95, 0); g.add(cloth);
+  if (friend) { const kb = new THREE.Mesh(wmGeo.knob, wmKnobMat); kb.position.y = 2.35; g.add(kb); }
+  g.userData.cloth = cloth;
+  scene.add(g);
+  return g;
+}
+const WM_DRAW = 110;
+function updateWaymarks(dt) {
+  wmPlanTick(dt);
+  if (dunP) { for (const L of wmNear.values()) L.g.visible = false; return; }
+  const t = performance.now() / 1000;
+  for (const L of wmNear.values()) { L.g.visible = true; if (!calmMotion) L.g.userData.cloth.rotation.y = Math.sin(t * 1.7 + L.g.position.x) * 0.18; }
+  wmT -= dt;
+  if (wmT > 0 && !wmBannersDirty) return;
+  wmT = 0.5; wmBannersDirty = false;
+  const want = new Map();
+  for (const m of wmS.list) if (wmHere(m) && Math.hypot(m.x - px, m.z - pz) <= WM_DRAW) want.set('m:' + m.i, [m.x, m.y, m.z, m.c, !!m.r, false, m]);
+  for (const k of wmFriendsMarks()) if (Math.hypot(k.x - px, k.z - pz) <= WM_DRAW) want.set('s:' + k.h + ':' + k.k, [k.x + 0.5, k.y, k.z + 0.5, k.c, false, true, k]);
+  for (const [id, L] of wmNear) { const w = want.get(id); if (!w || L.look !== w.slice(0, 6).join('|')) { scene.remove(L.g); wmNear.delete(id); } }
+  for (const [id, w] of want) if (!wmNear.has(id)) wmNear.set(id, { g: wmBanner(w[0], w[1], w[2], w[3], w[4], w[5]), look: w.slice(0, 6).join('|'), it: w[6], mine: !w[5] });
+  if (FR.data && FR.data.spots && FR.data.spots.length) wmInvites().catch(e => logError(e, 'waymarks'));
+}
+// A tap on a banner (from the tap chain: merchantAt)
+function wmTapAt(x, y) {
+  for (const L of wmNear.values()) {
+    const mid = L.g.position.clone(); mid.y += 1.5;
+    const c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight;
+    if (Math.hypot(x - sx, y - sy) <= Math.max(34, 0.9 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid))) return { wmark: true, L, group: L.g };
+  }
+  return null;
+}
+function wmTap(m) {
+  const L = m.L;
+  if (L.g.position.distanceTo(new THREE.Vector3(px, py, pz)) > 6) { say(WM_TEXT.walkCloser, 2000); return; }
+  if (L.mine) wmCard(L.it);
+  else say(WM_NAMES[L.it.n] + ' ' + txt(WM_TEXT.from, [L.it.name || '']), 2500);
+}
+// ---- end of waymarks in the world ----
 
 // ---- Shared world: block changes are sent live and saved every few seconds ----
 function shareBlock(x, y, z, t) {
@@ -31759,7 +32233,9 @@ async function frPing(force) {
   if (!force && Date.now() - FR.at < frPollMs()) return FR.data;
   FR.at = Date.now();
   const [doing, quest] = frDoing();
-  const { data, error } = await frRpc('friend_ping', { p_code: frInShared() ? worldId : null, p_doing: doing, p_quest: quest, p_show: FR.show });
+  const marks = typeof wmShareSend === 'function' ? wmShareSend() : null;   // SPEC-133: this world's shared waymarks, only when they changed
+  const { data, error } = await frRpc('friend_ping', { p_code: frInShared() ? worldId : null, p_doing: doing, p_quest: quest, p_show: FR.show, ...(marks ? { p_marks: marks } : {}) });
+  if (error && marks) wmShareDirty = true;
   if (error || !data) { FR.err = !FR.data; FR.at = Date.now() - frPollMs() + 5000; return FR.data; }   // keeps the last good list; tries again in 5 s
   FR.err = false; FR.data = data;
   // a friend who said yes since the last call: a note in the Activity log
@@ -31822,7 +32298,7 @@ function frHtml() {
   const mineShared = !!(WT.info && WT.info.owner && WT.info.choice !== 'just_me' && !wtVisiting() && frInShared());
   for (const f of fs) {
     const st = f.online ? `<span style="color:#2e7d32;font-weight:700">${FR_TEXT.online}</span> · ${esc(frDoingWords(f))}` : `<span style="color:#7a6a5a">${FR_TEXT.offline}</span>`;
-    const btns = (f.online && f.join ? `<button data-frj="${esc(f.h)}">${FR_TEXT.join}</button>` : '') + (f.online && mineShared ? `<button data-fri="${esc(f.h)}">${FR_TEXT.invite}</button>` : '');
+    const btns = (f.online && f.join ? `<button data-frj="${esc(f.h)}">${FR_TEXT.join}</button>` : '') + (f.online && mineShared ? `<button data-fri="${esc(f.h)}">${FR_TEXT.invite}</button>` : '') + (typeof wmInviteBtn === 'function' ? wmInviteBtn(f) : '');
     h += `<div class="qrow" data-frh="${esc(f.h)}"><div class="qn"><b>${esc(f.name)}</b><div class="qs">${st}</div></div>${btns}</div>`;
   }
   if (!fs.length && !(D.asks || []).length) h += `<div class="qs">${esc(FR_TEXT.none)}</div>`;
@@ -31896,6 +32372,7 @@ function frClick(b) {
   if (b.dataset.frn) return frAnswer(b.dataset.frn, false);
   if (b.dataset.frj) return frJoin(b.dataset.frj, 'friend');
   if (b.dataset.fri) return frInvite(b.dataset.fri);
+  if (b.dataset.wmi) return wmInvite(b.dataset.wmi);   // SPEC-133: Invite to my spot
   if (b.dataset.frs) return frShow(b.dataset.frs === '1');
 }
 wtFriends.html = frHtml; wtFriends.click = frClick; wtFriends.add = frAddHtml;
@@ -33562,6 +34039,11 @@ window.gameTest = {
   // 0.6.87: joining a world, notes, the player count and the map
   placeSafely, safeName, presenceNotes, addNote, say, toggleLog, get worldLog() { return worldLog.slice(); }, get logUnread() { return logUnread; }, toggleMap, get mapOpen() { return mapOpen; }, playersInWorld,
   worldMap: { cur: () => { const c = mapEnsure(); return { key: c.key, squares: c.cells.size, castles: [...c.castles], n: c.n, cell: c.cell }; }, places: t => mapPlaces(t), select: p => mapSelect(p, 'list'), show: p => mapShowWay(p), get goal() { return mapGoal; }, arrow: () => mapArrow(), save: () => JSON.parse(JSON.stringify(mapSave())), view: () => ({ ...mapView, radii: mapRadii() }), zoom: d => mapZoom(d), reveal: () => { mapRevealT = 1; mapReveal(0); }, side: () => (document.getElementById('mapSide') || {}).innerHTML || '', castlesNear: r => castlesIn(Math.floor(px - r), Math.floor(pz - r), Math.ceil(px + r), Math.ceil(pz + r)).map(c => ({ id: castleId(c), x: castleMid(c)[0], z: castleMid(c)[1], y: c.floorY, kind: c.kind, name: castleNameOf(c) })) },   // SPEC-131 (EPIC-17)
+  waymarks: { state: () => JSON.parse(JSON.stringify(wmS)), set: o => { wmS = wmClean(o); wmBannersDirty = true; mapDirty = true; }, limit: () => wmLimitNow(), free: () => wmFree(), facts: () => wmFacts(), why: () => wmPlaceWhy(wmFacts()),
+    open: () => wmMarkOpen(), pick: (n, c, sh) => { wmPick = { n, c, sh: sh ? 1 : 0 }; }, place: () => wmPlace(), pickUp: i => wmPickUpNow(i), move: i => wmMoveAsk(i), share: (i, on) => wmShareSet(i, on), settle: () => wmSettleNow(),
+    plan: p => { wmS.plan = p; wmSettleNow(); }, bought: n => { wmS.bought = n; wmSettleNow(); }, banners: () => [...wmNear.values()].filter(L => L.mine).map(L => L.it.i), bag: () => wmBagHtml(), shareSend: () => wmShareSend(), friendsMarks: () => wmFriendsMarks(),
+    invites: () => wmInvites(), inviteBtn: f => wmInviteBtn(f), invite: h => wmInvite(h), onSale: () => wmPackOnSale(), hooks: wmHooks, packs: () => wmPacksLoad(), update: dt => updateWaymarks(dt), names: () => WM_NAMES.slice(), settings: () => ({ ...WM }),
+    get events() { return evSeen.filter(e => /^(waymark_|spot_invite)/.test(e)); }, card: () => tradePanel ? tradePanel.el.innerText : '', where: () => [px, py, pz] },   // SPEC-133 (EPIC-17)
   travel: { places: () => travelPlaces().map(p => ({ kind: p.kind, id: p.id, name: p.name, x: p.x, z: p.z })), go: (kind, id, from) => { const p = travelPlaces().find(q => q.kind === kind && q.id === id); return p ? travelBegin(p, from) : false; },
     blocked: () => travelBlocked(), get cast() { return travelCast ? { from: travelCast.from, left: (travelCast.endAt - Date.now()) / 1000, kind: travelCast.place.kind } : null; }, end: () => { if (travelCast) travelCast.endAt = 0; travelTick(0); }, tick: () => travelTick(0),
     rest: () => travelRestLeft(), noRest: () => { travelReadyAt = 0; }, button: () => travelButton(), settings: () => ({ ...TRAVEL }), here: () => { const L = wsHere(); return L ? L.id : null; },
@@ -34017,6 +34499,9 @@ langTable('weather', WX_LINES);
 langTable('map', MAP_TEXT);   // SPEC-131 (EPIC-17)
 langTable('travel', TRAVEL_TEXT);   // SPEC-132 (EPIC-17)
 langTable('power', LABEL);   // the powers' names (SPEC-117 part H)
+langTable('waymarks', WM_TEXT);   // SPEC-133 (EPIC-17)
+langTable('wmNames', WM_NAMES);
+langTable('wmColours', WM_COLOUR_WORDS);
 // ---- end of languages: the tables ----
 </script>
 </body>

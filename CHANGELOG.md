@@ -2,6 +2,27 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.289: my waymarks (SPEC-133 v2, EPIC-17 step 3)
+- **Why**: EPIC-17 Waypoints and fast travel, approved by Nicola 10 Dec 2026; SPEC-133 after the map (0.6.282) and waystones (0.6.285).
+- **What**: Mark this spot (in the bag, on the map's My waymarks tab and on a waystone's card) places a waymark where the hero stands: a name picked from a list of 12 and one of 8 colours, no text box. A small banner stands there; waymarks are places on the map, the Travel list and every waystone card, and Go uses the one travel engine (shimmer, rest and refusals as SPEC-132). Placing costs nothing; picking one up to move it costs `wm_move_gems` (10) through the gem ledger ("Waymark moved"), with the grown-up's limits and Ask me first.
+- **How many**: per hero, over every world: Free 3, Guardian 5, Family 10, Lifetime 10, plus extra waymarks bought by a grown-up. When the plan goes down the child picks which keep working (the newest are ticked first); the rest rest for `wm_rest_days` (30), wake if the plan comes back, then go. Placing is refused in the Underhum, on a quest, aboard an airship, on a Lanternmast, on a sky island, inside a castle's footprint and 2 blocks round it, in water 2 deep, where the ground won't hold one, and within `wm_gap` (5) blocks of another.
+- **Sharing and invites** (Friends only, accepted friends in the same shared world, both grown-ups' switches on): a shared waymark sends only its spot, name number and colour number with the friends status call (`friend_ping` p_marks, only when changed or every 10 minutes). Invite to my spot on a friend's row: the friend gets a card with Go or Not now, kept `invite_secs` (120); limits per friend and per day on the server. New grown-up switch "Share waymarks and travel invites with friends" (Limits and safety, Friends; On at first; turning it On again is a safety change).
+- **Extra waymarks** (`waymarks_5`, 5 for one hero, a consumable on the purchase engine): hidden everywhere until the owner's `wm_pack_live` is On, buying is live and Google Play has a price. Refunds take them back.
+- **Database**: migration 0069 (`shared_waymarks`, `spot_invites`, `waymark_pack_for`, `waymark_packs`, `parent_settings.share_spots`, the product, owner settings, new `friend_ping` with `p_marks`, `spot_invite`, `spot_invite_answer`, `wm_packs`, `wm_pack_pick`, `wm_packs_for_parent`; `friend_forget` also clears them), with `0069_waymarks_rollback.sql`.
+- **Records**: `waymark_placed`, `waymark_moved`, `waymark_shared`, `waymark_resting`, `waymark_gone`, `spot_invite` (game words and counts only, never a name, a place or a friend). Privacy page: new row "Shared waymarks"; terms: Extra waymarks.
+- **Website**: guide (Map and travel, parental controls row), four help answers (two more hidden until the top-up is on sale), What is new, parent portal row and the Extra waymarks card (hidden until on sale), owner's Map and travel settings.
+- **Tests**: new `scripts/tests/waymarks.test.mjs` (14 tests: plan numbers, resting, waking and going, refusals, numbers-only sharing, no text box, records, the database rules and undo file, hidden top-up), browser test "SPEC-133". The migration was also run on a local Postgres copy of every migration: applies twice, undo works, sharing, invites, Share off, the pack and its refund.
+- **Checked**: syntax, the fast tests, browser tests SPEC-131, SPEC-132 and SPEC-133. Not checked: real devices, two devices sharing and inviting, buying extra waymarks (not on sale), French and Spanish (wait for the translate job).
+
+### Built differently
+- Waymark names are the PM's working list (R-012) until the Lore Keeper's names come.
+- The banner is drawn in code (pole and cloth in the 8 colours), not the KayKit banner model.
+- The plan is read only while a grown-up is signed in on the device; otherwise the last plan seen stays. Supporter given free by us counts as Guardian.
+- An invite's Go uses the 3-second shimmer of a waystone (no rest afterwards).
+- Extra waymarks are bought for a hero picked from one list (each game is one hero), not child first and then hero.
+- The Extra waymarks card is in Limits and safety, Gems and spending (there is no Spending part); the in-app offer is the existing Support the game list in For grown-ups.
+- A friend's shared waymark shows only while its owner is also in the world (the server keeps it with their fresh seat).
+
 ## 0.6.288: French and Spanish ready for a person's check, and the word quiz in French and Spanish (SPEC-118 v2 parts B and C, EPIC-13)
 - Before French or Spanish can be turned on, a person now approves more than the safety lines: the opening story, the start wizard (Make your hero), Settings, the First dive's steps, the quiz question panels and the teen and French quiz words. Migration 0068 adds these to the database's check (`tr_safety`); the game marks such lines with the new `txtK` (key `k.`), still written in the child's "tu" / "tú".
 - The word quiz (levels 1 to 10, letters mixed up) uses French or Spanish words from our own lists (`www/quiz/words-fr.txt`, `www/quiz/words-es.txt`, from the PM's SPEC-118 files) when the game is in that language. Letters with accents count as letters. English stays the same.

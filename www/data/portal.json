@@ -438,6 +438,19 @@
       "landing": "Playing together"
     },
     {
+      "id": "share_spots",
+      "part": "limits",
+      "group": "others",
+      "name": "Share waymarks and travel invites with friends",
+      "line": "Your child can share a waymark (a spot they marked, a name from a list and a colour) with friends in the same world, and invite a friend to come to their spot. No chat. Off: waymarks stay your child's own, and no invites either way.",
+      "key": "share_spots",
+      "safe": [
+        "off",
+        "on"
+      ],
+      "landing": "Playing together"
+    },
+    {
       "id": "trading",
       "part": "limits",
       "group": "others",
@@ -562,6 +575,16 @@
       "name": "Fewer requests within my budget",
       "line": "On: a purchase that keeps this month within the budget needs only the PIN. Off: every purchase needs the PIN and a new sign-in.",
       "key": "money_fewer"
+    },
+    {
+      "id": "extra_waymarks",
+      "part": "limits",
+      "group": "gems",
+      "name": "Extra waymarks",
+      "line": "Buy 5 more waymarks for one hero you pick. Paid once, inside your limit for real money. They never run out.",
+      "where": [
+        "web"
+      ]
     },
     {
       "id": "dragons",

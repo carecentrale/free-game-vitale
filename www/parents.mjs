@@ -1343,7 +1343,7 @@ async function payBack(kind) {
     try { m = JSON.parse(sessionStorage.getItem(PAY_BACK) || 'null'); sessionStorage.removeItem(PAY_BACK); } catch (e) {}
     history.replaceState(null, '', '/parents');
     if (!m || !m.token || !(Date.now() - m.at < 30 * 60e3)) return;
-    const P = await funnelPlans(), p = P && P.list.find(x => x.id === m.plan);
+    const P = await funnelPlans(), p = (P && P.list.find(x => x.id === m.plan)) || (m.plan === WM_PACK_WEB.id ? WM_PACK_WEB : null);   // SPEC-133: extra waymarks
     let box = $('payBox');
     if (m.change) { showPart('membership'); memberView = 'step'; renderMembership(parentState); payPend = m; return payFinish(); }   // SPEC-127: a plan change after the new sign-in
     if (!box && p) { if (m.where === 'funnel') { funnelShow('<div class="card fcard" id="payBox"></div>', 4, m.plan); } else { showPart('membership'); $('memberBody').innerHTML = '<div class="card" id="payBox"></div>'; } box = $('payBox'); await payRender(box, p, m.where); }
@@ -2152,9 +2152,27 @@ const MARKET = [
   ['travel_rest', 'map', 10, 0, 120, false, 'Minutes travel from anywhere rests after use (a waystone never rests)'],
   ['travel_cancel_move', 'map', 3, 1, 10, false, 'Blocks of moving that stop a cast'],
   ['travel_gems', 'map', 0, 0, 100, false, 'Gems a travel from anywhere costs (0: free, as approved)'],
+  // SPEC-133 (EPIC-17): waymarks (migration 0069)
+  ['wm_free', 'map', 3, 0, 20, false, 'Waymarks for a hero on the Free plan'],
+  ['wm_guardian', 'map', 5, 0, 30, false, 'Waymarks with Guardian (Supporter Monthly, or Supporter as a gift)'],
+  ['wm_family', 'map', 10, 0, 50, false, 'Waymarks with Family'],
+  ['wm_lifetime', 'map', 10, 0, 50, false, 'Waymarks with Lifetime'],
+  ['wm_pack', 'map', 5, 1, 20, false, 'Waymarks in one top-up (5 extra waymarks, for one hero)'],
+  ['wm_pack_live', 'map', 0, 0, 1, false, 'Top-up on sale (1) or hidden (0). Create waymarks_5 in Play Console first; also turns prod_waymarks_5_on. Offers wait for buy_live'],
+  ['wm_move_gems', 'map', 10, 0, 500, false, 'Gems to pick up a waymark and move it'],
+  ['wm_rest_days', 'map', 30, 1, 365, false, 'Days a resting waymark is kept before it goes away'],
+  ['wm_names', 'map', 12, 1, 12, false, 'Waymark names offered (the first N of the 12)'],
+  ['wm_colours', 'map', 8, 1, 8, false, 'Waymark colours offered (the first N of the 8)'],
+  ['wm_gap', 'map', 5, 0, 50, false, 'Blocks between two of a hero\'s own waymarks, at least'],
+  ['invite_secs', 'map', 120, 30, 600, false, 'Seconds an Invite to my spot waits for the friend'],
+  ['invite_per_friend_secs', 'map', 120, 30, 3600, false, 'Seconds before the same friend can be invited again'],
+  ['invite_per_day', 'map', 20, 1, 100, false, 'Spot invites a child can send a day'],
+  ['prod_waymarks_5_on', 'products', 0, 0, 1, false, '5 extra waymarks: offered (1) or not (0). Follows wm_pack_live'],
+  ['prod_waymarks_5_gems', 'products', 0, 0, 100000, false, '5 extra waymarks: gems with it (0)'],
+  ['prod_waymarks_5_talks', 'products', 0, 0, 1000, false, '5 extra waymarks: talks with it (0)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['learning', 'Learning subjects and French (owner only)', []], ['map', 'Map and travel (owner only)', ['travel']], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['learning', 'Learning subjects and French (owner only)', []], ['map', 'Map and travel (owner only)', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts', mirelo: 'teachLiveParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -2226,7 +2244,7 @@ async function loadMarketPrices() {
   $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => CHART_MARK_KEYS.has(r.key) || !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
 }
 const CHART_NO_MARK = new Set(['jump', 'catapult', 'staff', 'map']);   // SPEC-131: the world map's numbers are not economy numbers   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103), 0.6.243 (SPEC-106): parts that are not economy numbers get no marker
-const CHART_MARK_KEYS = new Set(['staff_chore_gems', 'travel_gems']);   // SPEC-132: the travel price marks the economy chart   // 0.6.243 (SPEC-106): an economy number inside an owner-only part: it gets its marker
+const CHART_MARK_KEYS = new Set(['staff_chore_gems', 'travel_gems', 'wm_move_gems', 'wm_pack']);   // SPEC-133: the move price and the pack mark it too   // SPEC-132: the travel price marks the economy chart   // 0.6.243 (SPEC-106): an economy number inside an owner-only part: it gets its marker
 // Earned and spent per day, with a marker for every change in the log, so the owner sees what each change did
 function snapChart(days, marks) {
   const W = 640, H = 180, P = 30, max = Math.max(1, ...days.map(d => Math.max(d.earned, d.spent)));
@@ -2682,6 +2700,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /friends_show|friends/.test(error.message || '')) { skyLate = true; delete row.friends; delete row.friends_show; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-116: until migration 0054 is applied
   if (error && /join_worlds|join_open|share_world|open_worlds/.test(error.message || '')) { skyLate = true; for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) delete row[k]; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-113: until migration 0053 is applied
   if (error && /castle_chats|chat_spark_cap/.test(error.message || '')) { skyLate = true; delete row.castle_chats; delete row.chat_spark_cap; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-110: until migration 0057 is applied
+  if (error && /share_spots/.test(error.message || '')) { skyLate = true; delete row.share_spots; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-133: until migration 0069 is applied
   if (error && /mirelo_live/.test(error.message || '')) { skyLate = true; delete row.mirelo_live; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-027: until migration 0064 is applied
   if (error && /dungeons_on|dungeon_max|leaderboard_on/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; delete row.leaderboard_on; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
   if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
@@ -2712,7 +2731,9 @@ $('activityBody').addEventListener('click', async e => {
 // A change here is written to parent_settings with where it came from; the database lists it in parent_changes (Undo).
 let PORTAL = null, portalPart = 'home', portalIsOwner = false, histShown = 0, histRows = [];
 const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, badges: [1, 5, 25, 100, 500], oldDays: 7 };   // the owner's portal_lines and portal_days (market_settings), read at start; SPEC-098: buy_live, the quiz badge steps, glance_old_days
+// SPEC-133 (migration 0069): Share waymarks and travel invites with friends starts On (Friends itself starts Off for a child under 13)
 const PORTAL_DEFAULTS = { play_mode: 'same', play_bedtime: 0, play_scope: 'all', together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Open worlds, the Dreneric worlds and Friends start Off until a grown-up chooses (13 or older: the game's age screen)   // the game's own starting values, until a grown-up chooses here
+PORTAL_DEFAULTS.share_spots = 'on';
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
 // web, and the kind of device. Nothing about the child or the account.
@@ -2767,6 +2788,8 @@ const WEB_CTL = {
   // SPEC-116 (EPIC-12, migration 0054): Friends, and every friend with Remove and Block
   friends: S => psSel('friends', [['on', 'On'], ['off', 'Off']], S.friends ?? PORTAL_DEFAULTS.friends, 'Friends', true),
   friends_show: S => psSel('friends_show', [['choose', 'Let my child choose'], ['off', 'Always offline'], ['on', 'Always online']], S.friends_show ?? PORTAL_DEFAULTS.friends_show, 'Show as online or offline', true),
+  share_spots: S => psSel('share_spots', [['on', 'On'], ['off', 'Off']], S.share_spots ?? PORTAL_DEFAULTS.share_spots, 'Share waymarks and travel invites with friends', true),   // SPEC-133 (migration 0069)
+  extra_waymarks: () => { setTimeout(() => wmPackRender().catch(() => { const b = $('wmPackBox'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="wmPackBox" class="muted">Loading...</div>'; },   // SPEC-133: only while on sale (wmPackShown)
   friends_list: () => { setTimeout(() => loadFriendsNow().catch(() => { const b = $('friendsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="friendsNow" class="muted">Loading...</div>'; },
   trading: S => psSel('trading_on', onOff, S.trading_on, 'Trading', true),
   big_trade: S => psSel('big_trade_on', onOff, S.big_trade_on, 'Ask me for big trades', true),
@@ -2800,9 +2823,44 @@ const WEB_CTL = {
   money_budget: () => moneyCtl(), money_fewer: () => moneyFewerCtl(),   // 0.6.156 (SPEC-079)
 };
 function portalRows(ids, S) {
-  return '<div class="prows">' + ids.map(portalRow).filter(r => r && portalHere(r) && WEB_CTL[r.id]).map(r =>
+  return '<div class="prows">' + ids.map(portalRow).filter(r => r && portalHere(r) && WEB_CTL[r.id] && (r.id !== 'extra_waymarks' || wmPackShown)).map(r =>
     `<div class="prow" data-row="${r.id}"><div><b>${esc(r.name)}</b><div class="muted">${esc(r.line)}</div></div>${WEB_CTL[r.id](S)}</div>`).join('') + '</div>';
 }
+// ---- Extra waymarks (SPEC-133, EPIC-17) ----
+// 5 more waymarks for one hero the grown-up picks (product waymarks_5), bought with the website's card payment (the same pay
+// step: a new sign-in and the limit for real money). Shown only while it is on sale: the owner's wm_pack_live, buy_live and
+// web_pay, and a price for this country (product_prices). Nothing about buying waymarks shows otherwise.
+let wmPackShown = false, wmPackChecked = 0;
+const WM_PACK_WEB = { id: 'waymarks', product: 'waymarks_5', name: '5 extra waymarks', per: 'once' };
+async function wmPackCheck() {
+  if (Date.now() - wmPackChecked < 60000) return wmPackShown;
+  wmPackChecked = Date.now();
+  let live = false;
+  try { const { data } = await sb.from('market_settings').select('key,value').eq('key', 'wm_pack_live'); live = !!(data && data[0] && Number(data[0].value) === 1); } catch (e) {}
+  const was = wmPackShown;
+  wmPackShown = live && !FROM_APP && await payWebOn() && !!(await funnelPrice('waymarks_5', funnelCountry || (parentState && parentState.profile && parentState.profile.country) || funnelGuessCountry()));
+  if (was !== wmPackShown && parentState) renderPortal();
+  return wmPackShown;
+}
+async function wmPackRender(note = '') {
+  const box = $('wmPackBox'); if (!box) return;
+  if (!(await wmPackCheck())) { const r = box.closest('.prow'); if (r) r.remove(); return; }
+  const { data, error } = await sb.rpc('wm_packs_for_parent');
+  if (error) { box.textContent = 'Not available right now.'; return; }
+  const games = data || [];
+  box.classList.remove('muted');
+  box.innerHTML = games.length ? `<label>For the hero <select id="wmPackHero">${games.map(g => `<option value="${esc(g.id)}">${esc(g.name)}${g.extra ? ' (' + Number(g.extra) + ' extra already)' : ''}</option>`).join('')}</select></label> <button data-wmpack="buy">Buy 5 extra waymarks</button>` +
+    (note ? `<div class="muted">${esc(note)}</div>` : '') : '<span class="muted">No games linked to your account yet.</span>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-wmpack]'); if (!b) return;
+  const sel = $('wmPackHero'); if (!sel) return;
+  const { data, error } = await sb.rpc('wm_pack_pick', { p_game: sel.value });
+  if (error || data !== 'ok') return wmPackRender('That did not work. Please try again.');
+  const box = $('wmPackBox'); box.innerHTML = '<div class="card" id="payBox"></div>';
+  await payRender($('payBox'), WM_PACK_WEB, 'support');
+});
+// ---- end of extra waymarks ----
 // SPEC-098: six parts on the website (Support only while offers are on, or for a family with Supporter); a picture and a
 // short label on the phone's bottom bar, the full name on a computer and in each part's heading
 const PART_PIC = { home: '&#127968;', activity: '&#128142;', limits: '&#128737;', learning: '&#128218;', account: '&#128100;', membership: '&#127915;', support: '&#128155;', owner: '&#128295;' };
@@ -2896,6 +2954,7 @@ function renderPortal() {
     PORTAL.groups.limits.map(g => `<div class="card"><b>${esc(g.name)}</b>${portalRows(PORTAL.rows.filter(r => r.part === 'limits' && r.group === g.id).map(r => r.id), S)}</div>`).join('') +
     '<div class="muted">Earning gems is never limited. A yes to a request is for that request only. Changes reach the game the next time it is online. All of these are free.</div><div id="limitsMsg" class="muted"></div>' +
     ((P.games || []).length ? '<div class="muted" style="margin-top:6px">Your games: ' + P.games.map(g => `${esc(g.name)}${g.tag ? ' <b>' + esc(g.tag) + '</b>' : ''}${g.own ? ' (friends see ' + esc(g.own) + ')' : ''}`).join(' · ') + '</div>' : '');
+  wmPackCheck().catch(() => {});   // SPEC-133: Extra waymarks shows only while on sale
   renderLearnPart();
   renderSupportPart(P);   // SPEC-098 / SPEC-100 part I
   renderMembership(P);   // SPEC-127
@@ -3331,7 +3390,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Teacher Mirelo live talks', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Teacher Mirelo live talks', share_spots: 'Share waymarks and travel invites with friends', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
 const histVal = (k, v) => k === 'subjects' ? subjHistWords(v) : k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);

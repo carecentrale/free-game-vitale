@@ -22,11 +22,12 @@ test('the block and its marks are there, after the Worlds tabs, and it fills the
   assert.match(game, /id="logWDot"/, 'a gold dot on the Worlds tab');
 });
 
+// p_marks (SPEC-133): shared waymarks as numbers only (waymarks.test.mjs checks what goes in them)
 test('rule 1: no chat and no typed text: the Friends block has no text box and sends only fixed words', () => {
   assert.doesNotMatch(block, /<input|<textarea|contenteditable/);
   const calls = [...block.matchAll(/frRpc\('([a-z_]+)', \{([^}]*)\}/g)].map(m => [m[1], m[2]]);
   assert.deepEqual([...new Set(calls.map(c => c[0]))].sort(), ['friend_answer', 'friend_ask', 'friend_invite', 'friend_join', 'friend_ping', 'friend_remove'].sort());
-  for (const [, args] of calls) for (const k of [...args.matchAll(/(p_[a-z]+):/g)].map(m => m[1])) assert.ok(['p_code', 'p_doing', 'p_quest', 'p_show', 'p_visit', 'p_h', 'p_yes'].includes(k), k);
+  for (const [, args] of calls) for (const k of [...args.matchAll(/(p_[a-z]+):/g)].map(m => m[1])) assert.ok(['p_code', 'p_doing', 'p_quest', 'p_show', 'p_visit', 'p_h', 'p_yes', 'p_marks'].includes(k), k);
 });
 
 test('rule 5: the activity words come from a fixed list; the server keeps the world code and never returns it to a friend', () => {

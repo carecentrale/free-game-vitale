@@ -8384,6 +8384,46 @@ test('SPEC-132: a castle\'s waystone wakes near the hero, its ring opens the car
     assert.deepEqual(errors.filter(e => !/net::ERR_FAILED/.test(e)), [], 'errors: ' + errors.join(' | '));   // the cloud workspace blocks the model loader's outside address
   }, { saves: [localGame()] }));
 
+test('SPEC-133: Mark this spot places a waymark with a picked name and colour; refused too near; a banner stands there; Go travels; picking up costs 10 gems', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    let st = await page.evaluate(() => { const W = window.gameTest.waymarks; return { limit: W.limit(), free: W.free(), why: W.why(), names: W.names().length }; });
+    assert.equal(st.limit, 3, 'Free: 3 waymarks'); assert.equal(st.free, 3); assert.equal(st.names, 12);
+    assert.equal(st.why, '', 'the start is a fine spot: ' + st.why);
+    // the card: a name from the list, a colour, Place it here (no text box)
+    st = await page.evaluate(() => { const W = window.gameTest.waymarks; W.open(); return { card: W.card(), inputs: document.querySelectorAll('#tradePanel input, #tradePanel textarea').length, names: document.querySelectorAll('#tradePanel [data-wmn]').length, cols: document.querySelectorAll('#tradePanel [data-wmc]').length }; });
+    assert.match(st.card, /Place it here/); assert.equal(st.inputs, 0, 'no text box'); assert.equal(st.names, 12); assert.equal(st.cols, 8);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/spec-133-card.png' });
+    st = await page.evaluate(() => { document.querySelector('#tradePanel [data-wmn="3"]').click(); document.querySelector('#tradePanel [data-wmc="5"]').click(); document.querySelector('#tradePanel [data-wmplace]').click(); const W = window.gameTest.waymarks; return { list: W.state().list, free: W.free(), ev: W.events }; });
+    assert.equal(st.list.length, 1); assert.equal(st.list[0].n, 3); assert.equal(st.list[0].c, 5); assert.equal(st.free, 2);
+    assert.ok(st.ev.some(e => /waymark_placed/.test(e)), 'recorded: ' + st.ev);
+    const home = st.list[0];
+    // too near another waymark (5 blocks): refused, with the reason recorded
+    st = await page.evaluate(() => { const W = window.gameTest.waymarks; return { why: W.why(), open: (W.open(), W.card()) }; });
+    assert.equal(st.why, 'near'); assert.equal(st.open, '', 'no card opens');
+    // its banner stands there, and it is a travel place on the map
+    await page.evaluate(() => window.gameTest.waymarks.update(1));
+    assert.ok((await page.evaluate(() => window.gameTest.waymarks.banners())).includes(home.i), 'the banner is drawn');
+    st = await page.evaluate(() => window.gameTest.travel.places().filter(p => p.kind === 'waymark').map(p => p.id));
+    assert.equal(st.length, 1, 'a travel place: ' + st);
+    // walk away, then Go to it from anywhere: the hero arrives there
+    st = await page.evaluate(h => { const G = window.gameTest; G.teleport(h.x + 60, 90, h.z + 60); G.travel.noRest(); const p = G.travel.places().find(q => q.kind === 'waymark'); G.travel.go('waymark', p.id, 'anywhere'); G.travel.end(); return G.travel.where(); }, home);
+    assert.ok(Math.hypot(st[0] - home.x, st[2] - home.z) < 3, 'arrived at the waymark: ' + st);
+    // picking it up costs 10 gems through the ledger; with fewer gems it is refused
+    await page.evaluate(() => window.gameTest.sky.gemsSet(25));
+    st = await page.evaluate(i => { const W = window.gameTest.waymarks; const words = W.pickUp(i); return { words, gems: window.gameTest.travel.gems(), list: W.state().list.length, ev: W.events }; }, home.i);
+    assert.equal(st.gems, 15, 'Waymark moved: 10 gems'); assert.equal(st.list, 0, 'picked up');
+    assert.ok(st.ev.some(e => /waymark_moved/.test(e)));
+    // three placed fill the Free plan; the fourth asks for a grown-up (no price: the top-up is not on sale)
+    st = await page.evaluate(() => { const G = window.gameTest, W = G.waymarks, p = G.travel.where(); const whys = []; for (let k = 0; k < 3; k++) { G.teleport(p[0] + k * 20, p[1], p[2]); G.stepFrames(Array(40).fill(0.05)); whys.push(W.why()); W.pick(k, k, false); W.place(); } G.teleport(p[0] + 80, p[1], p[2]); G.stepFrames(Array(40).fill(0.05)); return { why: W.why(), sale: W.onSale(), n: W.state().list.length, whys }; });
+    assert.equal(st.n, 3, 'placed: ' + st.whys);
+    assert.equal(st.why, 'full'); assert.equal(st.sale, false, 'hidden until wm_pack_live is On and a price is known');
+    // the plan goes down: the newest stay working, and the saved game keeps them
+    st = await page.evaluate(() => { const W = window.gameTest.waymarks; W.set({ ...W.state(), plan: 'free' }); window.gameTest.saveGame(); const k = Object.keys(localStorage).find(k => k.startsWith('kidsgame.slot.')); return JSON.parse(localStorage.getItem(k)).wm; });
+    assert.equal(st.list.length, 3, 'kept in the saved game');
+    assert.deepEqual(errors.filter(e => !/net::ERR_FAILED/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [localGame()] }));
+
 // ---- SPEC-117 part H (0.6.287): every panel fits in English, French and Spanish at tablet and phone sizes ----
 // French and Spanish run about 20 to 30% longer. Until the real tables are full, the test builds longer lines from the English
 // table (every word of 4 letters or more grows by a third, in one piece), loads them as French and as Spanish, opens the panels

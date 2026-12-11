@@ -294,6 +294,7 @@
         "What happens to a refunded purchase: what was bought is taken back. A pass ends. Gems it gave are taken back; if they were already spent, the gem balance shows what is owed and the gems are earned back by playing. This month's Spent goes down, and the receipt shows Refunded with the date. A refund asked from Google Play directly, or a chargeback from your bank, shows the same way.",
         "How long it takes: we answer a request within the reply time shown on the Contact page (dreneric.com/help/contact/). A refund we approve goes back the way you paid: through Google Play for a purchase in the app, through Stripe to your card for a purchase on the website.",
         "Supporter packages: a refund takes back the gems from the chests opened in the refunded period, down to zero, never below. Gems from other play stay.",
+        "Extra waymarks: a refund takes the 5 waymarks back from the hero they were bought for. If they are placed, the newest placed rest first.",
         "Changing or cancelling your plan:",
         "- Cancel: your plan keeps working to the end of the time you paid for, then your family is on Free. No refund for the rest of the month. Changed your mind? Tap Undo in Membership before that day.",
         "- Move up: you pay only the difference for the days left this month. Your payment date stays the same.",
@@ -897,6 +898,68 @@
       "text": [
         "No, travel is free."
       ]
+    },
+    {
+      "id": "waymarks-how-many",
+      "section": "grownups",
+      "title": "How many waymarks can I have?",
+      "path": "/help/waymarks-how-many/",
+      "changed": "10 December 2026",
+      "text": [
+        "3 for everyone, 5 with Guardian, 10 with Family or Lifetime. The number is for each hero, in every world together. A grown-up can add more."
+      ]
+    },
+    {
+      "id": "waymarks-resting",
+      "section": "grownups",
+      "title": "Why is my waymark resting?",
+      "path": "/help/waymarks-resting/",
+      "changed": "10 December 2026",
+      "text": [
+        "Your family's plan changed. Pick which waymarks keep working; the others come back if the plan does, or go away after 30 days."
+      ]
+    },
+    {
+      "id": "waymarks-who-sees",
+      "section": "grownups",
+      "title": "Can anyone see my waymarks?",
+      "path": "/help/waymarks-who-sees/",
+      "changed": "10 December 2026",
+      "text": [
+        "Only you, and friends you share them with in that world."
+      ]
+    },
+    {
+      "id": "waymarks-sharing-off",
+      "section": "grownups",
+      "title": "Can I stop my child sharing spots or being invited?",
+      "path": "/help/waymarks-sharing-off/",
+      "changed": "10 December 2026",
+      "text": [
+        "Yes: in the game, Settings, For grown-ups, or in the parent portal (dreneric.com/parents), Limits and safety, Playing with others: \"Share waymarks and travel invites with friends\". Off: your child's waymarks stay their own, and nobody can invite them or be invited by them. Turning it On asks for your PIN or your second sign-in step."
+      ]
+    },
+    {
+      "id": "extra-waymarks",
+      "section": "grownups",
+      "title": "What are extra waymarks?",
+      "path": "/help/extra-waymarks/",
+      "changed": "10 December 2026",
+      "text": [
+        "A one-time purchase of 5 more waymarks for one child's hero, made only by a grown-up, inside your limit for real money. They never run out. In the parent portal: Limits and safety, Gems and spending, Extra waymarks (pick the hero), or in the Android app: Settings, For grown-ups, Account, Support the game, for the hero being played. It shows only once it is on sale."
+      ],
+      "hidden": true
+    },
+    {
+      "id": "waymarks-child-buy",
+      "section": "grownups",
+      "title": "Can my child buy waymarks?",
+      "path": "/help/waymarks-child-buy/",
+      "changed": "10 December 2026",
+      "text": [
+        "No. They can only ask you, and they never see a price."
+      ],
+      "hidden": true
     }
   ]
 }
