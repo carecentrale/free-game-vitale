@@ -112,6 +112,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Browser tests wait for the game's own clock, never for wall time (0.6.100).
 - Every bug report gets a test that fails before the fix and passes after; say in the changelog what was checked and what Nick has not played yet.
 - When a new model replaces an old one (the 3D heroes), carry over everything the old one wore or showed in the same release; a "later spec" note left in code is a feature quietly lost (0.6.192).
+- A model change covers every character drawn with the old shape, not only the one the spec names: search for every caller of the old maker (`personModel`, `guardPerson`) and give each the new model, or write down why not. The castle staff got 3D bodies in 0.6.253, but the merchants' guards, cart riders, catapult helpers and shopkeepers kept the box shapes until Nick saw them (0.6.303).
 - Anything shown only for a time (a festival, a season) is tested the day after it ends too: the button, decorations and goals must all go, not only the day before it starts (0.6.189).
 - A bar or strip shown at the top of the screen (the first adventure's step bar) must push down the other top strips under it, such as the dungeon's hearts (`--tutH`), checked on a phone picture (0.6.183).
 - Dungeon room pieces (0.6.188): below, the camera looks along +z, so world x runs right to left on screen. A kind's `view` gives x left to right as the child sees it; `dunPiecePlace` and the walk check's props turn it (12 - x). Never place a view piece at `dunWX(pc.x)` directly.

@@ -8918,3 +8918,30 @@ for (const [label, device, tab] of [['computer', PC, 'keys'], ['tablet', TABLET,
       assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
     }, { device, saves: [device === PC ? readyGame() : phoneGame()] }));
 }
+
+// ---- Villagers in 3D (0.6.303, Nick's report of 11 Dec 2026): merchants' guards and riders use the 3D hero models when near ----
+test('0.6.303: a merchant\'s escort guards and rider near the hero get 3D bodies, the old shapes hide; far away the old shapes stay', { skip, timeout: 600000 }, () =>
+  withGame(async (page, errors) => {
+    // go to a cart's place on its road, so its land is drawn and it shows
+    await page.waitForFunction(() => window.gameTest.people3Cart(), null, { timeout: 150000 });
+    const key = await page.evaluate(() => { const G = window.gameTest, c = G.people3Cart(); G.teleport(c.x + 4, 40, c.z + 4); G.people3Look(c.x, c.z); return c.key; });
+    await page.waitForFunction(k => { window.gameTest.stepFrames(Array(4).fill(0.05)); return window.gameTest.merchants().some(m => m.key === k && m.shown); }, key, { timeout: 200000, polling: 1000 });
+    // played in the game's own time: the merchant waits for the child, the bodies load, the nearest get them
+    await page.waitForFunction(() => { window.gameTest.stepFrames(Array(4).fill(0.05)); return window.gameTest.people3().filter(p => p.on && p.guard).length > 0; }, null, { timeout: 120000, polling: 500 });
+    const r = await page.evaluate(() => window.gameTest.people3());
+    const on = r.filter(p => p.on);
+    assert.ok(on.some(p => p.guard), 'a guard has its 3D body: ' + JSON.stringify(r));
+    assert.ok(on.every(p => !p.boxShown), 'the old shape hides once the 3D body shows');
+    assert.ok(on.length <= 10, 'at most 10 3D bodies at once');
+    assert.ok(r.every(p => !p.failed), 'no body failed to load');
+    if (process.env.SHOTS) for (const [i, [ox, oy, oz]] of [[6, 2, 6], [-6, 3, 4], [3, 5, -7]].entries()) {
+      await page.evaluate(([ox, oy, oz, key]) => { const G = window.gameTest, m = G.merchants().find(m => m.key === key); G.teleport(m.x + ox, m.y + oy, m.z + oz); G.people3Look(m.x, m.z); G.stepFrames(Array(20).fill(0.05)); }, [ox, oy, oz, key]);
+      await page.screenshot({ path: process.env.SHOTS + '/villagers-3d-' + i + '.png' });
+    }
+    // far away: the bodies go back and the old shapes show again
+    await page.evaluate(() => { const p = window.gameProbe(); window.gameTest.teleport(p.px + 80, p.py + 30, p.pz + 80); });
+    await page.waitForFunction(() => window.gameTest.people3().every(p => !p.on || p.d <= 36), null, { timeout: 60000, polling: 500 });   // real frames: castle life runs in the drawing loop
+    const far = await page.evaluate(() => window.gameTest.people3());
+    assert.ok(far.filter(p => p.d > 36).every(p => p.boxShown || !p.parts), 'the old shapes show again far away');
+    assert.deepEqual(errors.filter(e => !/GL Driver/.test(e)), [], errors.join('\n'));
+  }, { saves: [phoneGame()], choice: '0' }));

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.302">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.303">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -9552,6 +9552,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.303', title: 'Guards and merchants in 3D', items: [
+    'The guards who ride with the merchants, the merchants on their carts, the catapult helpers and the shopkeepers now look like real 3D heroes when you are close.',
+  ] },
   { v: '0.6.302', title: 'Meet the wanderers', items: [
     'Meet the wanderers! Heroes run by the game now roam every world, chopping, fishing, camping and diving. Look for the lantern.',
     'Tap a wanderer to say hello. The Worlds tab shows how many are in your world.',
@@ -17505,7 +17508,7 @@ function shapeBin() {
   };
 }
 // Takes a group off the screen and frees its own shapes (shared materials are kept)
-function dropGroup(g) { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && !o.material.userData.shared) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+function dropGroup(g) { p3Off(g); scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && !o.material.userData.shared) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
 
 // ---- People of the castles (0.6.77): original, simple shapes ----
 const PEOPLE_SKIN = [0xf1c39a, 0xd9a77e, 0xa8714a, 0x7a4e2d];
@@ -17581,7 +17584,7 @@ function makeLife(c) {
         const gx = -1.1 + i * 0.55, col = GOODS[Math.floor(hash3(c.num, s.n, i, 7) * GOODS.length)];
         if (i % 2) bin.box(0.36, 0.22, 0.3, col, gx, 1.21, 0.55); else { bin.ball(0.12, col, gx - 0.08, 1.22, 0.5); bin.ball(0.12, col, gx + 0.1, 1.22, 0.62); bin.ball(0.12, col, gx, 1.36, 0.56); }
       }
-      const keeper = personModel(r);
+      const keeper = people3(personModel(r), { r });   // 0.6.303: 3D when near
       keeper.position.set(x - Math.sin(t) * 0.3, y, z - Math.cos(t) * 0.3);
       keeper.rotation.y = t;
       group.add(keeper);
@@ -17630,7 +17633,7 @@ function makeLife(c) {
   // Villagers who walk from place to place in the courtyard
   const walkers = STAFF.on ? 0 : c.kind === 'great' ? 5 : c.kind === 'castle' ? 2 : 0;   // 0.6.243 (SPEC-106): the castle staff take their place
   for (let i = 0; i < walkers && places.length >= 2; i++) {
-    const p = personModel(R(200 + i)), [x, z] = places[i % places.length];
+    const p = people3(personModel(R(200 + i)), { r: R(200 + i) }), [x, z] = places[i % places.length];   // 0.6.303: 3D when near
     p.position.set(x + 1.6, y, z + 1.6);
     group.add(p);
     people.push({ p, ph: i, x: x + 1.6, z: z + 1.6, goal: null, rest: 1 + i * 2, places, i, cn: c.num });
@@ -17833,7 +17836,7 @@ function merchantCart(seedN) {
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.7, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
   shadow.rotation.x = -H2;
   g.add(shadow);
-  const rider = personModel(hash3(seedN, 9, 9, 9), true);
+  const rider = people3(personModel(hash3(seedN, 9, 9, 9), true), { r: hash3(seedN, 9, 9, 9), sit: 'seat' });   // 0.6.303: 3D when near
   rider.position.set(0, 0.3, 0.55);
   rider.scale.setScalar(0.9);
   g.add(rider);
@@ -18039,7 +18042,7 @@ function makeEscort(m) {
   m.escortV = guardV;
   m.guards = escortPlan(m.n, guardCount(offersWorth(m.offers))).map((p, i) => {
     const root = new THREE.Group(), sit = p.kind === 'horse' || p.kind === 'lookout';
-    const person = guardPerson(m.n * 7 + i, c1, c2, sit);
+    const person = people3(guardPerson(m.n * 7 + i, c1, c2, sit), { r: hash3(m.n * 7 + i, 3, 5, 7), guard: c1, sit: p.kind === 'horse' ? 'ride' : sit ? 'seat' : '' });   // 0.6.303: 3D when near
     let mount = null;
     if (p.kind === 'horse') { mount = horseModel(HORSE_COATS[Math.floor(hash3(m.n, i, 9, 1) * HORSE_COATS.length)]); root.add(mount); person.position.y = 0.9; }
     else if (p.kind === 'sled' || p.kind === 'captain') { mount = sledModel(c1, c2, p.kind === 'captain'); root.add(mount); person.position.y = 0.25; if (p.kind === 'captain') person.scale.setScalar(1.08); }
@@ -20777,7 +20780,7 @@ function frame(now) {
   try { updateWeather(dt); } catch (e) { logError(e, 'weather'); }   // 0.6.252 (SPEC-096)
   try { updateRafts(dt); } catch (e) { logError(e, 'rafts'); }   // 0.6.255 (SPEC-097)
   updateOutlines(dt);
-  try { updateCastleLife(dt); updateMerchants(dt); } catch (e) { logError(e, 'castle life'); }
+  try { updateCastleLife(dt); updateMerchants(dt); updatePeople3(dt); } catch (e) { logError(e, 'castle life'); }
   try { updateWanderers(dt); } catch (e) { logError(e, 'wanderers'); }   // SPEC-140 (EPIC-19)
   try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
   try { updateMissions(dt); updateLooks(); updatePets(dt); updateTrails(dt); } catch (e) { logError(e, 'missions'); }
@@ -22126,7 +22129,7 @@ function catMakeRange(R) {
   L.hut = { k: s0 ? s0.k : 0, dmg: 0, down: null, spot: s0 || catHutSpot(R, 0), ...hm, built: 1 };
   catPlaceHut(L);
   for (let i = 0; i < 2; i++) {
-    const p = personModel(hash3(R.num, i, 4, seed + 10311)), home = catResHome(L, i);
+    const p = people3(personModel(hash3(R.num, i, 4, seed + 10311)), { r: hash3(R.num, i, 4, seed + 10311) }), home = catResHome(L, i);   // 0.6.303: 3D when near
     p.position.set(home[0], home[1], home[2]); group.add(p);
     L.people.push({ p, i, ph: i * 2, cheer: 0, clap: 0, x: home[0], z: home[2] });
   }
@@ -23188,6 +23191,142 @@ function staff3Set(st, k) {
 // The 3D bodies share their shapes and pictures with the heroes: take them off before the castle's shapes are thrown away
 function staff3Free(root) { if (!root) return; root.parent && root.parent.remove(root); root.traverse(o => { if (o.isMesh && o.material && !o.material.userData.shared) o.material.dispose(); }); }
 function staffDrop(L) { for (const v of L.staff || []) { v.gone = true; if (v.st3 && v.st3.root) { staff3Free(v.st3.root); staff3Built--; } } }
+// ---- Villagers in 3D (0.6.303, Nick's report of 11 Dec 2026) ----
+// The merchants on the roads, their escort guards, the catapult range helpers, the trading-post keepers and the market
+// stall keepers were still the old simple shapes after the heroes and castle staff became KayKit 3D models. Like the castle
+// staff, the nearest of them (within STAFF.rigNear, at most P3_MAX) get a 3D hero body inside their own group, and the old
+// shape stays for the ones farther away, while the model loads, and if it cannot load. The look comes from the person's
+// own number only (no chance), so every device sees the same face. The bodies share the heroes' shapes and pictures:
+// dropGroup takes them off first (p3Off). Guards wear the Warrior's helmet, a tabard in the cart's colours, a spear and a
+// round shield; everyone else has no hat and a shirt in one of the Dyer's basic colours.
+const P3_MAX = 10, P3_HIP = 0.66;   // P3_HIP: the old shape's hip height, where a sitting 3D body's hips go
+const p3List = new Set();
+let p3Built = 0, p3T = 0, p3Told = false;
+const p3V = new THREE.Vector3();
+// Gives an old shape (personModel or guardPerson) a 3D body when near. o.r: the person's number from 0 to 1; o.guard: the
+// tabard colour of a guard; o.sit: 'seat' (sitting, legs forward) or 'ride' (on a horse, legs inside the horse)
+function people3(p, o = {}) {
+  p.userData.p3 = { r: o.r || 0, guard: o.guard === undefined ? null : o.guard, sit: o.sit || '', parts: [...p.children], root: null, ready: false, on: false, now: '' };
+  p3List.add(p);
+  return p;
+}
+function p3Look(P) {
+  const n = Math.floor(P.r * 1e6), h = k => hash3(n, k, 17, 29), dyes = DYE_LIST.basic;
+  return { o: P.guard !== null ? 1 : h(1) < 0.5 ? 3 : 4, f: Math.floor(h(2) * 4), h: Math.floor(h(3) * HERO_HAIR3.length), s: Math.floor(h(4) * HERO_SKIN3.length), race: 'human',
+    w: P.guard !== null ? null : ['dye_' + dyes[Math.floor(h(5) * dyes.length)][0], null, null, null] };
+}
+// A spear and a round shield for a 3D guard, on its hand bones
+function p3GuardKit(c1) {
+  const spear = new THREE.Group(), shield = new THREE.Group();
+  const add = (g, geo, col, x, y, z) => { const m = new THREE.Mesh(geo, lifeMat(col)); m.position.set(x, y, z); g.add(m); return m; };
+  add(spear, new THREE.CylinderGeometry(0.025, 0.025, 1.9, 6), 0x6b4423, 0, 0.3, 0);
+  add(spear, new THREE.ConeGeometry(0.06, 0.22, 6), 0xdfe6ee, 0, 1.35, 0);
+  add(shield, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 14), c1, 0, 0, 0).rotation.z = Math.PI / 2;
+  add(shield, new THREE.CylinderGeometry(0.1, 0.1, 0.07, 10), 0xc9a23a, -0.03, 0, 0).rotation.z = Math.PI / 2;
+  return { spear, shield };
+}
+function p3Make(p) {
+  const P = p.userData.p3;
+  P.loading = true; p3Built++;
+  Promise.all([hero3Build(p3Look(P), { bare: P.guard === null }), hero3Moves()]).then(([b, clips]) => {
+    P.loading = false;
+    if (P.gone) { staff3Free(b.root); p3Built--; return; }
+    b.root.traverse(o => { if (o.isMesh) { o.castShadow = false; if (/_(Cape|Quiver)$/.test(o.name)) o.visible = false; } });
+    const mixer = new THREE.AnimationMixer(b.root), acts = {};
+    for (const [k, name] of Object.entries({ walk: 'Walking_A', idle: 'Idle_A', sit: 'Sit_Floor_Down', raise: 'Ranged_Magic_Raise', hit: 'Melee_1H_Attack_Slice_Diagonal' })) {
+      const cl = clips.find(x => x.name === name);
+      if (!cl) continue;
+      const a = mixer.clipAction(cl);
+      if (k === 'sit') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      acts[k] = a;
+    }
+    const put = (g, bone, at, k = 1.25) => { const bn = b.bones[bone]; if (!bn) return; g.position.set(...at); g.scale.setScalar(k); bn.add(g); };
+    if (P.guard !== null) {
+      const kit = p3GuardKit(P.guard);
+      put(staffPropMesh('tabard', P.guard), 'chest', [0, 0.25, 0.42]);
+      put(kit.spear, 'handslotr', [0, 0, 0]);
+      put(kit.shield, 'handslotl', [0, 0, 0]);
+    }
+    b.root.visible = false;
+    b.root.userData.p3root = true;
+    p.add(b.root);
+    Object.assign(P, { root: b.root, bones: b.bones, mixer, acts, now: '', ready: true });
+  }).catch(e => { P.loading = false; P.failed = true; p3Built--; if (!p3Told) { p3Told = true; logError(e, 'villagers 3D'); } });
+}
+function p3Free(p) {
+  const P = p.userData.p3;
+  if (P.root) { staff3Free(P.root); P.root = null; p3Built--; }
+  P.ready = false; P.now = '';
+  if (P.on) p3Show(p, false);
+}
+function p3Show(p, on) {
+  const P = p.userData.p3;
+  P.on = on;
+  for (const c of P.parts) c.visible = !on;
+  if (P.root) P.root.visible = on;
+}
+// dropGroup calls this first: the 3D bodies inside g go back to the shared store, not thrown away with the group
+function p3Off(g) {
+  if (!p3List.size) return;
+  const found = [];
+  g.traverse(o => { if (o.userData && o.userData.p3) found.push(o); });
+  for (const p of found) { const P = p.userData.p3; P.gone = true; if (P.root) { staff3Free(P.root); P.root = null; p3Built--; } p3List.delete(p); }
+}
+// Shown in the world: in the scene and every group above it visible
+function p3Shown(p) {
+  for (let o = p; o; o = o.parent) { if (o === scene) return true; if (!o.visible && o !== p) return false; }
+  return false;
+}
+function p3Play(P, k) {
+  if (!P.acts || P.now === k || !P.acts[k]) return;
+  const prev = P.acts[P.now], next = P.acts[k];
+  next.reset().setEffectiveWeight(1).fadeIn(0.25).play();
+  if (prev) prev.fadeOut(0.25);
+  P.now = k;
+}
+// Every frame: the nearest people get their 3D body, and its moves follow what the old shape is doing
+function updatePeople3(dt) {
+  if (!p3List.size) return;
+  p3T -= dt;
+  if (p3T <= 0) {
+    p3T = 0.5;
+    const all = [];
+    for (const p of p3List) {
+      if (!p3Shown(p)) { if (!p.parent || !p3Attached(p)) { p.userData.p3.gone = true; p3Free(p); p3List.delete(p); } else if (p.userData.p3.want) p.userData.p3.want = false; continue; }
+      p.getWorldPosition(p3V);
+      all.push({ p, d: Math.hypot(p3V.x - px, p3V.z - pz, (p3V.y - py) * 0.5) });
+    }
+    const near = new Set(all.filter(o => o.d <= STAFF.rigNear).sort((a, b) => a.d - b.d).slice(0, P3_MAX).map(o => o.p));
+    for (const { p, d } of all) {
+      const P = p.userData.p3;
+      P.want = near.has(p) && !P.failed;
+      if (!P.want && P.root && d > STAFF.rigNear * 1.5) p3Free(p);   // far away: the body goes back, the old shape stays
+      if (P.want && !P.root && !P.loading && p3Built < P3_MAX * 2) p3Make(p);
+    }
+  }
+  for (const p of p3List) {
+    const P = p.userData.p3, on = !!(P.want && P.ready);
+    if (on !== P.on) p3Show(p, on);
+    if (!on) continue;
+    const u = p.userData;
+    p.getWorldPosition(p3V);
+    const moved = P.last ? Math.hypot(p3V.x - P.last.x, p3V.z - P.last.z) / Math.max(dt, 1e-3) : 0;
+    P.last = P.last || new THREE.Vector3(); P.last.copy(p3V);
+    P.moveT = moved > 0.5 ? 0.2 : Math.max(0, (P.moveT || 0) - dt);   // a short memory, so a slow frame does not flicker the walk
+    const armR = u.armR ? u.armR.rotation.x : 0;
+    const k = P.sit === 'seat' ? 'sit' : armR < -2 ? 'raise' : armR < -0.9 ? (P.guard !== null ? 'hit' : 'raise') : P.moveT > 0 && P.sit !== 'ride' ? 'walk' : 'idle';
+    p3Play(P, k);
+    if (k === 'hit' && P.acts.hit && !P.acts.hit.isRunning()) P.acts.hit.reset().play();
+    P.mixer.update(dt);
+    if (P.sit && P.bones.hips) {   // sitting or riding: the hips where the old shape's hips are
+      P.root.updateMatrixWorld(true);
+      P.bones.hips.getWorldPosition(p3V);
+      P.root.position.y += P3_HIP - p.worldToLocal(p3V).y;
+    }
+  }
+}
+function p3Attached(p) { for (let o = p; o; o = o.parent) if (o === scene) return true; return false; }
+// ---- end of villagers in 3D ----
 // ---- Picture bubbles (never words) ----
 const STAFF_PICS = { wheat: '\u{1F33E}', bread: '\u{1F35E}', horse: '\u{1F434}', note: '\u{1F3B5}', key: '\u{1F511}', cup: '\u{1F95B}', shield: '\u{1F6E1}', zzz: '\u{1F4A4}', soup: '\u{1F963}', yawn: '\u{1F971}', cheer: '\u{1F389}', think: '\u{1F4AD}' };
 const staffPicTex = {};
@@ -24414,7 +24553,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.302';
+const VERSION = '0.6.303';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27997,8 +28136,8 @@ function postModel(p) {
     box(3, 2, 2.6, 0x7a5232, 0, 1, 0); const roof = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.4, 4), m(0x4f8a3a)); roof.position.y = 2.7; roof.rotation.y = Math.PI / 4; g.add(roof);
     box(0.8, 1.3, 0.05, 0x3b2a1e, 0, 0.65, 1.31); box(0.5, 0.4, 0.05, 0xffd56b, 1, 1.3, 1.31);
   }
-  const keeper = personModel(hash3(p.x | 0, p.z | 0, 7, 5)); keeper.position.set(0, 0, p.kind === 'road' ? -0.4 : 1.9); g.add(keeper);
-  if (p.kind === 'hut') { const hood = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.5, 8), m(0x3f6b3a)); hood.position.set(0, 1.95, 1.9); g.add(hood); }   // the wanderer of the wild
+  const keeper = people3(personModel(hash3(p.x | 0, p.z | 0, 7, 5)), { r: hash3(p.x | 0, p.z | 0, 7, 5) }); keeper.position.set(0, 0, p.kind === 'road' ? -0.4 : 1.9); g.add(keeper);
+  if (p.kind === 'hut') { const hood = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.5, 8), m(0x3f6b3a)); hood.position.set(0, 1.95, 1.9); g.add(hood); keeper.userData.p3.parts.push(hood); }   // the wanderer of the wild
   const chest = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.55, 0.55), new THREE.MeshStandardMaterial({ color: 0x8b5a2b, emissive: 0xffd43b, emissiveIntensity: 0 }));
   chest.position.set(1.2, 0.28, p.kind === 'road' ? -0.6 : 1.9); g.add(chest);
   return { g, chest, keeper };
@@ -36413,9 +36552,13 @@ window.gameTest = {
   T, blockAt: (x, y, z) => get(x, y, z), roadNet: () => castleNetwork().edges.map(e => ({ key: e.key, main: e.main })),
   roadSample: i => { const e = castleNetwork().edges[i]; const S = roadPlan(e); const j = Math.floor(S.n / 2); return { x: S.x[j], z: S.z[j], h: S.h[j], main: e.main, bridge: S.bridge[j] }; },
   teleport: (x, y, z) => { px = x; py = y; pz = z; vy = 0; },
+  people3: () => [...p3List].map(p => { const P = p.userData.p3; p.getWorldPosition(p3V); return { d: Math.round(Math.hypot(p3V.x - px, p3V.z - pz)), on: P.on, ready: P.ready, want: !!P.want, failed: !!P.failed, guard: P.guard !== null, sit: P.sit, boxShown: P.parts.some(c => c.visible), parts: P.parts.length }; }),   // 0.6.303
+  people3Built: () => p3Built,
+  people3Look: (x, z) => { camYaw = Math.atan2(px - x, pz - z); },
+  people3Cart: () => { const m = [...merchants.values()].find(m => (m.guards || []).length); if (!m) return null; const h = roadPoint(m.road, m.s); return { key: m.road.key, x: h.x, z: h.z }; },
   get cartsMax() { return cartsMax; }, applyOwnerSettings, priceKey, PRICE_START, offersWorth, guardCount, escortPlan, setGuardSteps,
   get guardMax() { return guardMax; }, get guardSteps() { return guardSteps.slice(); },
-  merchants: () => [...merchants.values()].map(m => ({ key: m.road.key, shown: m.group.visible, guards: (m.guards || []).map(g => g.kind), speed: m.speed || MERCH_SPEED, worth: offersWorth(m.offers), offers: m.offers.length, x: m.group.position.x, z: m.group.position.z, stopped: m.stopped, fighting: !!m.fighting, guardShown: (m.guards || []).filter(g => g.root.visible).length })),
+  merchants: () => [...merchants.values()].map(m => ({ key: m.road.key, shown: m.group.visible, guards: (m.guards || []).map(g => g.kind), speed: m.speed || MERCH_SPEED, worth: offersWorth(m.offers), offers: m.offers.length, x: m.group.position.x, y: m.group.position.y, z: m.group.position.z, stopped: m.stopped, fighting: !!m.fighting, guardShown: (m.guards || []).filter(g => g.root.visible).length })),
   merchantOffers, CASTLE_BLOCK_BUYS: () => CASTLE_BLOCK_BUYS.map(o => o.get[0]),
   get dragonMode() { return dragonMode; }, setDragonMode: m => { dragonMode = m; }, set dragonsTestOff(v) { dragonsTestOff = !!v; },
   dragons: () => [...dragonShapes.keys()], dragonsNear: () => dragonsNear().map(o => ({ id: o.d.id, x: o.p.x, y: o.p.y, z: o.p.z, state: o.p.state, dist: o.dist, kind: o.d.kind, babies: o.d.babies.length, rare: o.d.rare, size: o.d.size, col: o.d.col[0] })),
