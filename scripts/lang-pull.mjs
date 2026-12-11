@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { shipLines, LANG_WORDS } from '../docs/functions/translate/logic.mjs';
+import { storeIn, noteIn, STORE_LOCALES } from './store-lang.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co', SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';   // the public (publishable) key, as in the game
@@ -31,7 +32,7 @@ export function langFile(lang, en, rows, names) {
 // SPEC-119: the website's lines for a language. Policy lines (wp.) only with a person's approval: a policy page is shown
 // in another language only when every one of its lines is approved (scripts/site-lang.mjs translatePage).
 export function siteLangFile(lang, siteEn, rows) {
-  const ok = new Set((rows || []).filter(r => r && (!String(r.key).startsWith('wp.') || r.state === 'approved')).map(r => r.key));
+  const ok = new Set((rows || []).filter(r => r && (!/^(wp|ps)\./.test(String(r.key)) || r.state === 'approved')).map(r => r.key));   // ps.: the Google Play page (SPEC-120)
   const lines = shipLines(siteEn.lines || {}, (rows || []).filter(r => r && ok.has(r.key)));
   const sorted = {};
   for (const k of Object.keys(lines).sort()) sorted[k] = lines[k];
@@ -58,6 +59,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const site = siteLangFile(lang, siteEn, rows);
     fs.writeFileSync(path.join(root, 'www/lang/site-' + lang + '.json'), site);
     console.log(`www/lang/site-${lang}.json: ${Object.keys(JSON.parse(site).lines).length} website lines`);
+    // SPEC-120: the Google Play page and this release's note, only when every line is approved by a person
+    const sl = JSON.parse(site).lines, page = storeIn(sl), note = noteIn(sl);
+    const pf = path.join(root, 'docs/play/listing-' + lang + '.json'), nf = path.join(root, 'docs/play/release-note-' + lang + '.txt');
+    if (page.page) fs.writeFileSync(pf, JSON.stringify({ about: 'The Google Play page in this language (SPEC-120), made by scripts/lang-pull.mjs from lines approved by a person. Send only on Nick\'s word.', locales: STORE_LOCALES[lang], ...page.page }, null, 1) + '\n');
+    else if (fs.existsSync(pf)) fs.unlinkSync(pf);
+    if (note.note) fs.writeFileSync(nf, note.note + '\n'); else if (fs.existsSync(nf)) fs.unlinkSync(nf);
+    console.log(`Google Play page in ${lang}: ${page.page ? 'ready' : page.why}; release note: ${note.note ? 'ready' : note.why}`);
     const out = langFile(lang, en, rows, names);
     fs.writeFileSync(path.join(root, 'www/lang/' + lang + '.json'), out);
     console.log(`www/lang/${lang}.json: ${Object.keys(JSON.parse(out).lines).length} lines (${rows.length} rows in the database)`);

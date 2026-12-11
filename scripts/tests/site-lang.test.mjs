@@ -43,7 +43,7 @@ test('SPEC-119: www/lang/site-en.json holds every line of the translated pages (
   const j = JSON.parse(read(SL.SITE_LINES_FILE));
   assert.deepEqual(j.lines, SL.siteLines(pages));
   const keys = Object.keys(j.lines);
-  assert.ok(keys.length > 1000 && keys.every(k => /^(w|wg|wp)\.[a-z0-9]+$/.test(k)));
+  assert.ok(keys.length > 1000 && keys.every(k => /^(w|wg|wp|ps)\.[a-z0-9]+$/.test(k)));
   assert.ok(Object.values(j.lines).every(v => v.length <= 4000), 'the job takes lines of 4,000 characters at most');
   // kinds: children read the home page and the guide (tu / tú); policy and money pages are approved by a person
   assert.equal(SL.siteKind('www/help/playing/index.html'), 'w');

@@ -2,6 +2,17 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## Tools, 11 Dec 2026 (no new game version, game still 0.6.291): the Google Play page and release notes ready for French and Spanish (SPEC-120 version 1, EPIC-13)
+- `scripts/store-lang.mjs` (new): the store page's short and full description (`docs/STORE_LISTING.md`) and this release's note (`docs/play/release-note.txt`) become `ps.` lines in `www/lang/site-en.json`, so the translation job translates them with the website (grown-ups' words, vous / usted, Google's rules for families: nothing promotional, no prices or offers). The game's name is never translated.
+- `scripts/lang-pull.mjs` keeps a `ps.` line only when a person approved it, and writes `docs/play/listing-fr.json` / `listing-es.json` (with Google's language codes: fr-FR, fr-CA; es-419, es-ES, es-US) and `docs/play/release-note-fr.txt` / `release-note-es.txt` only when every line is approved and fits Google's limits (title 30, short 80, full 4,000, note 500). A file that is no longer complete is removed.
+- Tests: `scripts/tests/store-lang.test.mjs` (new).
+- Checked: the fast tests. Not checked: any French or Spanish store text (the translation job waits for the Anthropic credit), anything sent to Google Play.
+
+### Built differently
+- Nothing is sent to Google Play from here: the laptop's release tool sends a language's page and notes only on Nick's word for that step (`listing`), as for the English page.
+- The French and Spanish store pictures wait until the game's French and Spanish lines are approved (`store-shots.mjs` takes the pictures in the game's own language).
+- The help article's line about the store in other languages waits until the pages are live on Google Play.
+
 ## 0.6.291: a grown-up chooses each child's game language, and emails in the grown-up's language (SPEC-119 version 1 parts B and C, EPIC-13)
 - Parent portal, Account, new **Language** card (`www/parents.mjs`, row `language` in `www/data/portal.json`, website only): the language of the portal and of our emails (`parent_settings.portal_lang`: English, Français or Español), and for each connected child a game language (Automatic, English, Français, Español), kept in `parent_settings.game_langs` with when it was chosen (migration 0070). Free on every plan; nothing typed, nothing about the child.
 - The game reads the grown-up's choice with its subjects in one call (`kid_prefs_get`, every 5 minutes for a game connected to a grown-up; `subjects_get` as before while the database does not have it yet) and uses it when it is newer than the last choice on the device (`kidsgame.langAt`), and only for a language turned on for players. The child can still change it in Settings: the later change counts. Record: `language_changed` with `portal` after the choice.
