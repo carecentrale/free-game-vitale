@@ -465,6 +465,17 @@
       ]
     },
     {
+      "id": "sky-travel",
+      "section": "grownups",
+      "title": "Sky travel: tickets and the airships",
+      "path": "/help/sky-travel/",
+      "changed": "11 December 2026",
+      "text": [
+        "How do I get a sky ticket? Your first one is free from Captain Gusterby. After that, bring him 10 wood, stone or dirt, do a castle mission that gives a ticket, or buy one with gems if a grown-up allows it.",
+        "Why can't I see the gem button? It shows only when you have enough gems and a grown-up allows ticket buys with gems."
+      ]
+    },
+    {
       "id": "running",
       "section": "grownups",
       "title": "Running and stamina",

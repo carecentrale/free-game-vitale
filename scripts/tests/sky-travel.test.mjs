@@ -50,9 +50,11 @@ test('SPEC-073 done when 2: boarding needs a ticket; with none, the ways to earn
   assert.equal(A.skyBoardWhy(true, 0), 'ticket');
   assert.equal(A.skyBoardWhy(false, 5), 'resting');
   const panel = game.slice(game.indexOf('function skyRenderHarbour'), game.indexOf('// ---- Riding the Skyround'));
-  assert.match(panel, /if \(skyTickets\(\) > 0\) body \+= .*SKY_TEXT\.walkOn/, 'with a ticket: how to walk aboard (no Board button since 0.6.145)');
+  // 0.6.301 (SPEC-145): with a ticket, part A (the count, See where we fly); with none, part B (the tiles); no Board button (0.6.145)
+  assert.match(panel, /\} else if \(n > 0 && P\.view === 'card'\) \{   \/\/ part A/);
+  assert.match(panel, /\} else \{   \/\/ part B\n    line = line \|\| \(n > 0 \? SKY_TEXT\.moreLine : SKY_TEXT\.noTicket\);\n    body = skyTilesHtml\(\);/);
   assert.doesNotMatch(panel, /data-sky="board"/);
-  assert.match(panel, /if \(!skyParentOn\(\)\) body = `<div class="qmsg">\$\{esc\(SKY_TEXT\.resting\)\}/);
+  assert.match(panel, /if \(!skyParentOn\(\)\) line = SKY_TEXT\.resting;/);
   assert.equal(A.SKY_TEXT.resting, 'The airships are resting today. The sky is having a quiet day.');
   // exactly one ticket is used, when the hero steps aboard; with none, the hero stays on the gangplank
   const step = game.slice(game.indexOf('function skyAboardCheck'), game.indexOf('// The small tour strip while aboard'));
@@ -100,7 +102,7 @@ test('SPEC-073 done when 6: a sky chart adds its secret island to this hero\'s t
 test('SPEC-073 done when 7: the grown-up\'s switches: Sky travel Off rests the airships; Buy tickets with gems Off hides the price', () => {
   assert.match(game, /const skyParentOn = \(\) => !\(parentCfg && parentCfg\.sky_on === false\);/);
   assert.match(game, /const skyGemsOn = \(\) => !\(parentCfg && parentCfg\.sky_gems === false\);/);
-  assert.match(game, /if \(skyGemsOn\(\) && skySells\('sky_ticket'\)\) \{/);
+  assert.match(game, /function skyGemTileOn\(\) \{ return skyGemsOn\(\) && skySells\('sky_ticket'\) && \(inv\.gem \|\| 0\) >= skyPrice\('sky_ticket'\); \}/, 'SPEC-145: the gem tile only when the hero can pay and the grown-up allows it');
   assert.match(game, /if \(id === 'sky_ticket' && !skyGemsOn\(\)\) return '';/);
   assert.match(admin, /psSel\('sky_on', \[\['true', 'On'\], \['false', 'Off'\]\]/);
   assert.match(admin, /psSel\('sky_gems', \[\['true', 'On'\], \['false', 'Off'\]\]/);
@@ -111,8 +113,7 @@ test('SPEC-073 done when 7: the grown-up\'s switches: Sky travel Off rests the a
   assert.doesNotMatch(noBudget, /\bCAD\b|\$1\.99|\$4\.99/, 'no real-money prices anywhere in the game');
   // a ticket with gems counts toward the parent's gem limits, and a child without enough gems is never shown a price
   assert.match(game, /const SPEND_PARTS = new Set\(\[[^\]]*'sky', 'workshop'\]\)/);
-  assert.match(game, /: `<div class="trow"><div class="tside">\$\{esc\(SKY_TEXT\.getTicket\)\}<br><small>\$\{esc\(SKY_TEXT\.gemsShort\)\}<\/small><\/div><button class="tbuy off" disabled>\$\{esc\(SKY_TEXT\.gemsShortBtn\)\}<\/button><\/div>`\);   \/\/ not enough gems: no price shown/);
-  assert.doesNotMatch(game.match(/gemsShort: '[^']*'/)[0], /\d|\{gems\}/, 'no price in the short-of-gems words');
+  assert.match(game, /if \(skyGemTileOn\(\)\) tiles\.push\(/, 'not enough gems: no gem tile and no price (SPEC-073, SPEC-145)');
   // 0.6.151 (Nick: "I couldn't buy from Captain Gusterby"): short of gems is never an empty "Ask a grown-up"
   assert.match(game, /if \(r && r\.ask && !r\.poor\) \{ P\.ask = r; return skyRenderHarbour\(r\.ask\); \}/);
   assert.match(game, /if \(r && r\.ask && !r\.poor\) \{ P\.ask = r; return skyRenderWorkshop\(r\.ask\); \}/);
