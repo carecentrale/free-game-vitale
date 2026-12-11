@@ -1,34 +1,46 @@
-// The one list of pictures of the game (SPEC-057). Each row says which scene of the game to take, its caption, its words
-// for screen readers and which sets it is made for. The store pictures (scripts/store-shots.mjs) are made from this list,
-// and the website's pictures can use the same rows later (owner, 1 Dec 2026): a new feature adds a row, not a new script.
-//   id:      file name (phone-01-dig.png ...)
+// The one list of pictures of the game (SPEC-057, SPEC-153). Each row says which scene of the game to take, its caption, its
+// words for screen readers and which sets it is made for. The store pictures (scripts/store-shots.mjs) are made from this list,
+// in this order (the store's upload order): a new feature adds a row, not a new script.
+//   id:      file name (phone-01-castle.png ...)
 //   scene:   the scene in scripts/store-shots.mjs that sets up the game for this picture
-//   caption: the store caption, word for word from SPEC-057 (no call to action, no price or ranking words)
+//   caption: the store caption, word for word from SPEC-153 (no call to action, no price or ranking words). The French and
+//            Spanish captions are ps. lines (scripts/store-lang.mjs), approved by a person before their pictures are made
 //   alt:     a short description for screen readers (140 characters at most)
 //   sets:    'phone' (1920 by 1080) and/or 'tablet' (2560 by 1440)
-//   needs:   a feature that must be in the game for the picture to be taken (else the row is left out)
+//   kind:    SPEC-153's picture check: 'world' (the 3D hero in the game world, at least 20% of the picture's height and turned
+//            toward the camera), 'maker' (the 3D hero in Make your hero) or 'panel' (a card or screen; no hero needed)
+//   min3d:   3D heroes that must be on screen (picture 7: two)
 export const PICTURES = [
-  { id: '01-dig', scene: 'land', caption: 'Dig, build and explore', sets: ['phone', 'tablet'],
-    alt: 'A hero stands in green open land with hills around and a castle in the distance.' },
-  { id: '02-castle', scene: 'castle', caption: 'Find castles, markets and missions', sets: ['phone', 'tablet'],
-    alt: "A hero in a castle courtyard with a vendor's market panel open." },
-  { id: '03-dragons', scene: 'dragon', caption: 'Meet dragons, birds and friendly guides', sets: ['phone'],
-    alt: 'A dragon flies overhead while Vital the elephant stands beside the hero.' },
-  { id: '04-learn', scene: 'quiz', caption: 'Learn maths and words as you play', sets: ['phone', 'tablet'],
+  { id: '01-castle', scene: 'castle', kind: 'world', caption: 'Find castles, markets and missions', sets: ['phone', 'tablet'],
+    alt: 'A 3D hero stands in front of a castle, facing you, with the castle walls and towers behind.' },
+  { id: '02-catapult', scene: 'catapult', kind: 'world', caption: 'Aim the catapult and see how things fly', sets: ['phone', 'tablet'],
+    alt: "A 3D hero at a castle's catapult range, with the Catapult card open to set the angle and the pull." },
+  { id: '03-fireball', scene: 'fireball', kind: 'world', caption: 'Cast spells and guard the castle', sets: ['phone'],
+    alt: 'A 3D hero casts a fireball from a raised hand near a castle.' },
+  { id: '04-blacksmith', scene: 'blacksmith', kind: 'panel', caption: 'Trade and upgrade at the Blacksmith', sets: ['phone'],
+    alt: "The Blacksmith's card: repair and upgrade the pickaxe and sword with gems and stone." },
+  { id: '05-learn', scene: 'quiz', kind: 'panel', caption: 'Learn maths and words as you play', sets: ['phone', 'tablet'],
     alt: 'A quiz friend asks the hero a maths question, with answers to tap.' },
-  { id: '05-hero', scene: 'hero', caption: 'Make your own hero', sets: ['phone'],
-    alt: 'The hero maker: pick your avatar from twelve heroes and choose a people and a class.' },
-  { id: '06-together', scene: 'together', caption: 'Play together in private worlds', sets: ['phone'],
-    alt: 'Two heroes stand together beside a wall they built.' },
-  { id: '07-parents', scene: 'parents', caption: 'Parents are in control', sets: ['phone', 'tablet'],
-    alt: "The parent area's Limits and safety screen: playing together, trading, gem limits and what the game shows." },
-  { id: '08-adventure', scene: 'adventure', caption: 'Your first adventure, step by step', sets: ['phone'], needs: 'tut',
-    alt: "Vital the elephant beside the hero, with the first adventure's step bar at the top of the screen." },
+  { id: '06-hero', scene: 'hero', kind: 'maker', caption: 'Make your own hero', sets: ['phone'],
+    alt: 'Make your hero: a 3D hero turns slowly beside the choices of people, class and look.' },
+  { id: '07-together', scene: 'together', kind: 'world', min3d: 2, caption: 'Play together in private worlds', sets: ['phone'],
+    alt: 'Two 3D heroes stand together beside a wall they built.' },
+  { id: '08-parents', scene: 'parents', kind: 'panel', caption: 'Parents are in control', sets: ['phone', 'tablet'],
+    alt: "The parent area's Limits and safety screen: daily play time, bedtime and the other limits a grown-up sets." },
 ];
 
-// The feature graphic: the game's name over a wide view of the land, no caption
-export const FEATURE = { id: 'feature-graphic', scene: 'feature', width: 1024, height: 500,
-  alt: 'The Adventurers of Drenerics name over a wide view of the block land, with the hero, Vital and a castle.' };
+// The feature graphic (SPEC-153): the wand hero of the app icon (SPEC-112, www/app-icon/source/icon-foreground.png) on the
+// left over a softly blurred game scene, the game's name and one line on the right. No caption band, no price or ranking words
+export const FEATURE = { id: 'feature-graphic', scene: 'feature', width: 1024, height: 500, art: 'www/app-icon/source/icon-foreground.png',
+  name: 'Adventurers of Drenerics', line: 'Explore, build and learn in a world of blocks',
+  alt: 'A hero raising a glowing wand beside the words Adventurers of Drenerics, over a soft view of the block world.' };
+
+// The pictures SPEC-153 replaced (made by SPEC-057 with the old box hero): store-shots.mjs removes them, nothing sends them
+export const PICTURES_OLD = ['phone-01-dig.png', 'phone-02-castle.png', 'phone-03-dragons.png', 'phone-04-learn.png', 'phone-05-hero.png',
+  'phone-06-together.png', 'phone-07-parents.png', 'phone-08-adventure.png', 'tablet-01-dig.png', 'tablet-02-castle.png', 'tablet-04-learn.png', 'tablet-07-parents.png'];
+
+// The share of a game-world picture's height the 3D hero must fill at least (SPEC-153)
+export const HERO_SHARE_MIN = 0.2;
 
 // Sizes in pixels (Google Play: phone 16:9 sideways, tablet 2560 by 1440, feature graphic 1024 by 500)
 export const SETS = {

@@ -1,20 +1,21 @@
-# Store pictures (SPEC-057)
+# Store pictures (SPEC-057, SPEC-153)
 
 Made by `scripts/store-shots.mjs` from the list in `scripts/shots-list.mjs`. Do not edit by hand: run the script again.
-Upload in this order. The owner looks at every picture before uploading it.
+Game version: 0.6.311. The release tool refuses pictures made from a game version older than the one it releases (unless --old-pictures-ok).
+Upload in this order. The owner looks at `contact-sheet.png` before typing SEND PICTURES (`play-release.mjs listing --pictures`).
 
 | File | Caption | For screen readers |
 | :- | :- | :- |
-| phone-01-dig.png | Dig, build and explore | A hero stands in green open land with hills around and a castle in the distance. |
-| phone-02-castle.png | Find castles, markets and missions | A hero in a castle courtyard with a vendor's market panel open. |
-| phone-03-dragons.png | Meet dragons, birds and friendly guides | A dragon flies overhead while Vital the elephant stands beside the hero. |
-| phone-04-learn.png | Learn maths and words as you play | A quiz friend asks the hero a maths question, with answers to tap. |
-| phone-05-hero.png | Make your own hero | The hero maker: pick your avatar from twelve heroes and choose a people and a class. |
-| phone-06-together.png | Play together in private worlds | Two heroes stand together beside a wall they built. |
-| phone-07-parents.png | Parents are in control | The parent area's Limits and safety screen: playing together, trading, gem limits and what the game shows. |
-| phone-08-adventure.png | Your first adventure, step by step | Vital the elephant beside the hero, with the first adventure's step bar at the top of the screen. |
-| tablet-01-dig.png | Dig, build and explore | A hero stands in green open land with hills around and a castle in the distance. |
-| tablet-02-castle.png | Find castles, markets and missions | A hero in a castle courtyard with a vendor's market panel open. |
-| tablet-04-learn.png | Learn maths and words as you play | A quiz friend asks the hero a maths question, with answers to tap. |
-| tablet-07-parents.png | Parents are in control | The parent area's Limits and safety screen: playing together, trading, gem limits and what the game shows. |
-| feature-graphic.png | (none) | The Adventurers of Drenerics name over a wide view of the block land, with the hero, Vital and a castle. |
+| feature-graphic.png | (none) | A hero raising a glowing wand beside the words Adventurers of Drenerics, over a soft view of the block world. |
+| phone-01-castle.png | Find castles, markets and missions | A 3D hero stands in front of a castle, facing you, with the castle walls and towers behind. |
+| phone-02-catapult.png | Aim the catapult and see how things fly | A 3D hero at a castle's catapult range, with the Catapult card open to set the angle and the pull. |
+| phone-03-fireball.png | Cast spells and guard the castle | A 3D hero casts a fireball from a raised hand near a castle. |
+| phone-04-blacksmith.png | Trade and upgrade at the Blacksmith | The Blacksmith's card: repair and upgrade the pickaxe and sword with gems and stone. |
+| phone-05-learn.png | Learn maths and words as you play | A quiz friend asks the hero a maths question, with answers to tap. |
+| phone-06-hero.png | Make your own hero | Make your hero: a 3D hero turns slowly beside the choices of people, class and look. |
+| phone-07-together.png | Play together in private worlds | Two 3D heroes stand together beside a wall they built. |
+| phone-08-parents.png | Parents are in control | The parent area's Limits and safety screen: daily play time, bedtime and the other limits a grown-up sets. |
+| tablet-01-castle.png | Find castles, markets and missions | A 3D hero stands in front of a castle, facing you, with the castle walls and towers behind. |
+| tablet-02-catapult.png | Aim the catapult and see how things fly | A 3D hero at a castle's catapult range, with the Catapult card open to set the angle and the pull. |
+| tablet-05-learn.png | Learn maths and words as you play | A quiz friend asks the hero a maths question, with answers to tap. |
+| tablet-08-parents.png | Parents are in control | The parent area's Limits and safety screen: daily play time, bedtime and the other limits a grown-up sets. |

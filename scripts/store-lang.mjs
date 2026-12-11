@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { langHash } from './lang-tables.mjs';
+import { PICTURES, FEATURE } from './shots-list.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const STORE_FILE = 'docs/STORE_LISTING.md', NOTE_FILE = 'docs/play/release-note.txt';
@@ -30,8 +31,19 @@ const isLine = l => /[A-Za-z]{2}/.test(bare(l)) && !/^Privacy: https?:/.test(l);
 // Every English line for the translation job ({ key: English }). The title is a proper name and is never translated.
 export function storeLines(words = storeWords(), note = noteLines()) {
   const out = {};
-  for (const l of [words.short, ...words.full, ...note]) if (isLine(l)) out[storeKey(bare(l))] = bare(l);
+  for (const l of [words.short, ...words.full, ...note, ...captionLines()]) if (isLine(l)) out[storeKey(bare(l))] = bare(l);
   return out;
+}
+// SPEC-153: the store pictures' captions and the feature graphic's line are store lines too (ps.), approved by a person before
+// the French and Spanish pictures are made (scripts/store-shots.mjs --lang fr)
+export const captionLines = () => [...PICTURES.map(r => r.caption), FEATURE.line];
+export function captionsIn(lines) {
+  const out = {};
+  for (const r of PICTURES) { const t = lines[storeKey(r.caption)]; if (typeof t !== 'string') return { why: 'caption not approved yet: ' + r.caption }; out[r.id] = t; }
+  const l = lines[storeKey(FEATURE.line)];
+  if (typeof l !== 'string') return { why: 'feature graphic line not approved yet' };
+  out._line = l;
+  return { captions: out };
 }
 // The store page in one language ({ page: { title, short, full } }), or { why } when a line is missing or a limit is passed
 export function storeIn(lines, words = storeWords()) {

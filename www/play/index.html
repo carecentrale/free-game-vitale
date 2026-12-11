@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.310">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.311">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10167,6 +10167,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.311', title: 'New Google Play pictures', items: [
+    'The Google Play page now shows the game as it is today, with the new 3D heroes.',
+  ] },
   { v: '0.6.310', title: 'Wanderers in the sky', items: [
     'Wanderers now ride the airships too, with their lantern: tap one aboard to see where they are going.',
   ] },
@@ -17285,9 +17288,11 @@ function camFovSet() {
 }
 // ---- end of dungeon camera reach ----
 var catCamFn = null;   // the range view at a catapult (0.6.201), set by the catapult block
+let camHold = null;   // SPEC-153: a camera held still for a store picture (test hook only; never set in play)
 function placeCamera(dt, snap = false) {
   const cp = camera.position;
   camFovSet();   // 0.6.235
+  if (camHold) { cp.set(...camHold.at); camera.lookAt(...camHold.look); return; }   // store pictures only (SPEC-153: gameTest.holdCamera)
   if (catCamFn && catCamFn(cp, dt, snap)) return;
   if (viewMode === 'eyes') {
     const c = Math.cos(camPitch);
@@ -21411,7 +21416,9 @@ function tapMerchant(m) {
   if (Math.hypot(p.x - px, p.z - pz) > MERCH_REACH) { say(m.vendor ? txt('Walk closer to the {0}.', [VENDOR_NAMES[m.job]]) : txt('Walk closer to the merchant.'), 2000); return; }
   if (m.vendor) openVendor(m); else openTrade(m);
 }
+let frameHold = false;   // SPEC-153: a store picture holds the moment (gameTest.holdFrames); never set in play
 function frame(now) {
+  if (frameHold) { last = now; renderer.render(scene, camera); requestAnimationFrame(frame); return; }
   perfTick(now);
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
@@ -25597,7 +25604,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.310';
+const VERSION = '0.6.311';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38241,6 +38248,43 @@ window.gameTest = {
     ladder: () => BADGE_LADDER.slice(), star: (id, i) => badgeStarLine(badgeSetOf(id), i), view: () => powersView, setParent: c => { parentCfg = c; } },
   // Earned looks and the bag's tabs (0.6.133, SPEC-066)
   // Looks on 3D heroes (0.6.192): what the 3D hero wears, which outfit parts show; cls() changes the outfit for a test
+  // SPEC-153 (store pictures): which heroes are on screen, drawn how. Each 3D hero: its outfit's model, its height on screen as
+  // a share of the picture (cut at bottomPx, the caption band), how far it is turned from the camera (0 faces it, 90 is side
+  // on); box: box heroes in view (the old look, never in a store picture); maker: the 3D hero turning in Make your hero
+  faceTo: (x, z) => { avatar.rotation.y = Math.atan2(x - px, z - pz); }, heroYaw: () => avatar.rotation.y, castToward: (x, y, z) => { spellCool = 0; castFireball(new THREE.Vector3(x, y, z)); },   // SPEC-153: the hero turns toward a spot (the held camera)
+  holdFrames: on => { frameHold = !!on; },
+  holdCamera: (at, look) => { camHold = at ? { at: [...at], look: [...look] } : null; placeCamera(0, true); camera.updateMatrixWorld(); },
+  shot3d: (bottomPx = innerHeight) => {
+    const out = { heroes: [], box: 0, maker: null }, v = new THREE.Vector3(), bb = new THREE.Box3(), cp = new THREE.Vector3(), fw = new THREE.Vector3();
+    camera.updateMatrixWorld(); camera.getWorldPosition(cp);
+    const look = (g, who) => {
+      if (!g || !g.visible) return;
+      g.updateMatrixWorld(true);
+      const st = hero3Of_.get(g);
+      if (st && st.ready && st.on && st.root && st.root.visible) {
+        bb.makeEmpty(); st.root.traverse(o => { if (o.isMesh && o.visible) bb.expandByObject(o); });
+        if (bb.isEmpty()) return;
+        // feet and head straight above the middle of the body, so the body's depth does not make it look taller
+        const mx = (bb.min.x + bb.max.x) / 2, mz = (bb.min.z + bb.max.z) / 2, at = y => { v.set(mx, y, mz).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, v.z < 1]; };
+        const [sx0, y1, f0] = at(bb.min.y), [sx1, y0, f1] = at(bb.max.y), front = f0 && f1, x0 = Math.min(sx0, sx1), x1 = Math.max(sx0, sx1);
+        const top = Math.max(0, y0), bot = Math.min(bottomPx, y1);
+        if (!front || bot <= top || x1 < 0 || x0 > innerWidth) return;
+        st.root.getWorldDirection(fw); fw.y = 0; fw.normalize();
+        bb.getCenter(v); const to = cp.clone().sub(v); to.y = 0; to.normalize();
+        const turn = Math.round(Math.acos(Math.max(-1, Math.min(1, fw.dot(to)))) * 180 / Math.PI);
+        out.heroes.push({ who, model: (HERO_OUTFITS[+st.key.split(':')[0]] || {}).file || '?', share: +((bot - top) / innerHeight).toFixed(3), turn });
+      } else {
+        let seen = false;
+        for (const c of g.children) if (c.userData.box && c.visible) { c.getWorldPosition(v); v.project(camera); if (v.z < 1 && Math.abs(v.x) <= 1 && Math.abs(v.y) <= 1) seen = true; }
+        if (seen) out.box++;
+      }
+    };
+    look(avatar, 'me');
+    for (const [, o] of others) look(o.g, 'other');
+    const pic = heroPic.r && heroPic.r.domElement;
+    if (heroPic.st && pic && pic.isConnected && pic.offsetParent) out.maker = { model: (HERO_OUTFITS[+heroPic.key.split(':')[0]] || {}).file || '?' };
+    return out;
+  },
   look3: { acc: () => (avatar.userData.acc3 || []).map(g => g.name + '@' + (g.parent ? g.parent.name : '')), shown: () => { const st = hero3Of_.get(avatar), out = []; if (st && st.root) st.root.traverse(o => { if (o.isMesh && o.visible) out.push(o.name.split('_').slice(1).join('_')); }); return out; },
     ready: () => !!hero3Ready(avatar), cls: c => { profile.cls = c; }, face: (back) => { avatar.rotation.y = camYaw + (back ? Math.PI : 0); }, items: () => Object.keys(TAILOR_ITEMS).filter(id => ['cape', 'hat'].includes(TAILOR_ITEMS[id].kind)),
     // SPEC-139: the hero shows the look asked for; the colour of a palette cell on one of its meshes; which meshes shine or glow; the Try it hero

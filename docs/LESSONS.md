@@ -123,6 +123,9 @@ Read this before building anything new. Each line is a rule learned from a bug t
 
 ## Pictures of the game
 - Picture scripts (website, store) open the game through one shared helper (`scripts/shots-game.mjs`): a new card or first-time step at start (a safety card, Vital's offer, a step bar) is marked seen there, or every picture script quietly takes pictures with the card over them (SPEC-136, 10 Dec 2026).
+- The test browser draws only a few frames a second, so `hero3Budget` drops and other heroes are drawn as box heroes: picture scripts call `gameTest.hero3HoldFps()` before a picture with other heroes, and check `gameTest.shot3d()` (3D heroes on screen, their height share and turn, box parts in view) rather than trusting the picture (SPEC-153, 0.6.311).
+- A caption band is drawn below the game's own view, never over it: a card at the bottom of a phone screen (Catapult) was cut by the band (SPEC-153).
+- A picture that needs a hero facing the camera holds the camera with `gameTest.holdCamera` after searching for a clear line to the hero (a camera inside a castle wall showed only blocks); the catapult turns the hero to its field every frame, so its picture moves the camera instead of the hero (SPEC-153).
 
 ## Server calls
 - Every database call made with the game's id and secret counts toward the server's 30 calls a minute per game (`actions_per_min`): count a feature's calls per tap, and keep the last good answer on screen when a call is refused, rather than blanking a list (0.6.231).

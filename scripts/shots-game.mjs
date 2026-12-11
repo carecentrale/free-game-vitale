@@ -45,7 +45,7 @@ export function testGame(o = {}) {
     recent: ['pick', 'sword', 'dirt', 'stone'], sel: 0,
     pw: { dig: { lvl: 6, xp: 0 }, build: { lvl: 5, xp: 0 }, inv: { lvl: 6, xp: 0 }, fight: { lvl: 4, xp: 0 } },
     pos: o.pos || place.spot, yaw: o.yaw ?? 0.6,
-    world: { v: 2, seed: 4242, edits: [] }, drops: [], skills: ['fireball'],
+    world: o.world || { v: 2, seed: 4242, edits: [] }, drops: [], skills: ['fireball'], wn: { met: 1 },   // wn: the Wanderers' first-meeting card was seen (EPIC-19)
     quiz: { math: { opened: 46, first: 31, later: 9, hints: 3, swaps: 1 }, words: { opened: 28, first: 17, later: 7, hints: 2, swaps: 1 }, since: '2026-11-02', last: '2026-11-22' },
     levels: { band: 0, math: { use: 48, best: 48 }, words: { use: 31, best: 31 } },
   });
@@ -76,10 +76,18 @@ export async function openGame(browser, base, device, o = {}) {
     if (save) { localStorage.setItem('kidsgame.slot.0', save); sessionStorage.setItem('kidsgame.choice', '0'); }
     sessionStorage.setItem('seeded', '1');
   }, [o.save === false ? null : (o.save || testGame()), o.vital || VITAL_STOPPED, SEEN_KEYS]);
-  await page.goto(base + '/play/', { waitUntil: 'domcontentloaded' });
+  await page.goto(base + '/play/' + (o.lang ? '?lang=' + o.lang : ''), { waitUntil: 'domcontentloaded' });   // ?lang: the owner's look at a language (SPEC-153 French and Spanish pictures)
   await page.waitForFunction(() => window.gameTest && typeof window.gameTest.stepFrames === 'function', null, { timeout: 120000 });
   await page.waitForTimeout(o.save === false ? 2500 : 4000);
   return page;
+}
+// Clear sky for a picture (SPEC-153): the game's weather comes from the seed and the shared clock (SPEC-096), so the clock of
+// the weather is moved, for this page only, to the first quarter hour with no shower or wet ground
+export async function clearSky(page) {
+  await page.evaluate(() => {
+    const W = window.gameTest.weather, t0 = Date.UTC(2026, 5, 1, 15);
+    for (let k = 0; k < 400; k++) { W.at(t0 + k * 900000); W.tick(1 / 30); const s = W.now(); if (!s.kind || (!s.f && !s.wet && !s.bow)) return; }
+  });
 }
 export const settle = async (page, n = 220) => { await page.evaluate(n => window.gameTest.stepFrames(Array(n).fill(1 / 30)), n); await page.waitForTimeout(2500); };
 // Things that never go in a picture: the activity peek, any world code line

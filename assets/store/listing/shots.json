@@ -1,0 +1,189 @@
+{
+ "about": "What scripts/store-shots.mjs saw in each store picture (SPEC-153). The release tool checks it before sending any picture. Do not edit by hand.",
+ "game": "0.6.311",
+ "made": "2026-12-11T20:29:21.146Z",
+ "lang": "en",
+ "pictures": [
+  {
+   "file": "feature-graphic.png",
+   "kind": "feature",
+   "caption": null,
+   "heroes": [],
+   "box": 0,
+   "art": "ef17c01bb696f8d7569e6876686a48a96397c0a5b1c5405fdbc0d640743c27c4",
+   "sha256": "12b787047c4bc4d568b3aacf82c6fbd507c2b82a53a9100cc433bb8d288fe2ce"
+  },
+  {
+   "file": "phone-01-castle.png",
+   "kind": "world",
+   "caption": "Find castles, markets and missions",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.306,
+     "turn": 19
+    }
+   ],
+   "box": 0,
+   "sha256": "2a7f03b40ec0da10bca5791bf5cae3208bf239fb5f6937448a0359ed04fc1bdf"
+  },
+  {
+   "file": "phone-02-catapult.png",
+   "kind": "world",
+   "caption": "Aim the catapult and see how things fly",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.213,
+     "turn": 21
+    }
+   ],
+   "box": 0,
+   "sha256": "cfbaaebfbf9f500d7989336ff227f9ff0a127520109f87ee07d01b6fd42f2ee9"
+  },
+  {
+   "file": "phone-03-fireball.png",
+   "kind": "world",
+   "caption": "Cast spells and guard the castle",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.269,
+     "turn": 45
+    }
+   ],
+   "box": 0,
+   "sha256": "ce055d2827bce120d4e9c2b662dae4e42c3f8abc6c1dbe7600c3c8b1ede5264d"
+  },
+  {
+   "file": "phone-04-blacksmith.png",
+   "kind": "panel",
+   "caption": "Trade and upgrade at the Blacksmith",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.117,
+     "turn": 106
+    }
+   ],
+   "box": 0,
+   "sha256": "5225cd7c7e91deab6bdab87b43fed5f3426bf93b64848e23ac3ca854b5273b38"
+  },
+  {
+   "file": "phone-05-learn.png",
+   "kind": "panel",
+   "caption": "Learn maths and words as you play",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.117,
+     "turn": 108
+    }
+   ],
+   "box": 0,
+   "sha256": "d12f94d783655e990b95478d3d4a8af7e4a02faedbd061e560a6bef0455426b0"
+  },
+  {
+   "file": "phone-06-hero.png",
+   "kind": "maker",
+   "caption": "Make your own hero",
+   "heroes": [
+    {
+     "model": "hero-ranger"
+    }
+   ],
+   "box": 0,
+   "sha256": "205433f5c94eecf8b8e2a42d2457be78c2d029963484704e56311b9615b28777"
+  },
+  {
+   "file": "phone-07-together.png",
+   "kind": "world",
+   "caption": "Play together in private worlds",
+   "min3d": 2,
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.257,
+     "turn": 8
+    },
+    {
+     "model": "hero-knight",
+     "share": 0.274,
+     "turn": 20
+    }
+   ],
+   "box": 0,
+   "sha256": "160a527901c66fcef2652589c53e5c2d8f641cccc5f8cab102e107d60c874256"
+  },
+  {
+   "file": "phone-08-parents.png",
+   "kind": "panel",
+   "caption": "Parents are in control",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.117,
+     "turn": 108
+    }
+   ],
+   "box": 0,
+   "sha256": "357ce5e1603ea71a1fbb05a7d1ea21496d24dd707820213655e388f7f4b82cfb"
+  },
+  {
+   "file": "tablet-01-castle.png",
+   "kind": "world",
+   "caption": "Find castles, markets and missions",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.306,
+     "turn": 19
+    }
+   ],
+   "box": 0,
+   "sha256": "23d373d5b61aa7770909f573325ead8944b033ef3f4eca65e33dec4473105caf"
+  },
+  {
+   "file": "tablet-02-catapult.png",
+   "kind": "world",
+   "caption": "Aim the catapult and see how things fly",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.206,
+     "turn": 19
+    }
+   ],
+   "box": 0,
+   "sha256": "2137552bbcf0d8405827b04de51719e4b2ede6d631d7ca7e93361ad8bdd07f5d"
+  },
+  {
+   "file": "tablet-05-learn.png",
+   "kind": "panel",
+   "caption": "Learn maths and words as you play",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.117,
+     "turn": 108
+    }
+   ],
+   "box": 0,
+   "sha256": "ecf9857fd0a09688361ca05fbc3a20b85a76ad23ef75a405d881a30fe6838c88"
+  },
+  {
+   "file": "tablet-08-parents.png",
+   "kind": "panel",
+   "caption": "Parents are in control",
+   "heroes": [
+    {
+     "model": "hero-ranger",
+     "share": 0.117,
+     "turn": 108
+    }
+   ],
+   "box": 0,
+   "sha256": "75d71756f9be95093206709df117e3365d90f8b7aee5fba7333c28691e7eabf8"
+  }
+ ]
+}
