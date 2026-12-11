@@ -4169,6 +4169,7 @@ async function step2Gate(session) {
   if (st.method) { const { data: ok } = await sb.rpc('device_check', { p_mark: deviceMark(), p_device: signinDevice() }); if (ok) { signRec('signed in'); s2Status.done = true; return true; } }
   s2 = { status: st, mode: !st.method ? 'choose' : st.method === 'app' ? 'app' : 'email', trust: true, msg: '', who: session.user.email || '', uid: session.user.id };
   show('step2'); drawStep2();
+  if (st.method === 'app') s2AppEntry();   // 11 Dec 2026: name the entry to open in the app
   return false;
 }
 // 0.6.181 (Nick's report of 6 Dec 2026): the sign-in service gives the QR as an SVG picture (raw, or a data: address with the
@@ -4178,6 +4179,36 @@ const qrSrc = q => {
   const svg = q.startsWith('<') ? q : /^data:image\/svg\+xml[^,]*,\s*</.test(q) ? q.slice(q.indexOf(',') + 1) : null;
   return esc(svg !== null ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : q);
 };
+// ---- Which app entry to open (website, after 0.6.300, Nick's report of 11 Dec 2026) ----
+// "Second step / Type the 6 numbers from your authenticator app" did not say that this was set up earlier, nor which entry
+// in the app to open. The set-up's key keeps the time it was made in its friendly name ("Drenerics parent portal <ms>"),
+// the same moment as the entry's name (totpIssuer, since 0.6.210), so the page can name the entry and the day. Nothing is sent.
+const S2_NAMED_SINCE = Date.UTC(2026, 11, 9);   // set-ups before 0.6.210 have an entry called just "Drenerics"
+function s2EntryOf(f) {
+  const m = /^Drenerics parent portal (\d{12,14})$/.exec((f && f.friendly_name) || '');
+  const ms = m ? Number(m[1]) : Date.parse((f && f.created_at) || '');
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(ms), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return { since: `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}`, name: m && ms >= S2_NAMED_SINCE ? totpIssuer(d) : null };
+}
+async function s2AppEntry() {
+  const keep = s2;
+  try {
+    const { data: f } = await sb.auth.mfa.listFactors();
+    const v = ((f && f.totp) || []).filter(x => x.status === 'verified').pop();
+    const e = v && s2EntryOf(v);
+    if (e && s2 === keep && keep.mode === 'app') { keep.entry = e; drawStep2(); }
+  } catch (e) {}
+}
+const s2AppHelp = () => {
+  const e = s2.entry;
+  return `<div style="margin:8px 0">You turned on two-step sign-in with an authenticator app${e ? ` on ${esc(e.since)}` : ' earlier'}, so on a new device the parent portal asks for the 6 numbers it shows.</div>` +
+    `<ol style="padding-left:20px;margin:6px 0"><li>On your phone, open your authenticator app (for example Google Authenticator or Microsoft Authenticator).</li>` +
+    `<li>Find the entry called ${e && e.name ? `<b>${esc(e.name)}</b>` : '<b>Drenerics</b>'}. If there are several Drenerics entries, use ${e && e.name ? 'that one' : 'the newest'}.</li>` +
+    `<li>Type the 6 numbers it shows now, then Continue. They change every 30 seconds.</li></ol>`;
+};
+const S2_NO_PHONE = '<div class="muted" style="margin-top:10px">Phone not with you? Use one of the backup codes you saved when you turned this on. Lost the phone and the codes? Tap I lost my phone.</div>';
+// ---- end of which app entry to open ----
 const s2Btn = (act, label, sec) => `<button data-s2="${act}"${sec ? ' class="secondary"' : ''}>${label}</button>`;
 const s2Code = (id, ph = '6 numbers') => `<input id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="${ph}" style="max-width:200px;font-size:20px;letter-spacing:3px">`;
 const s2Trust = () => `<label class="muted" style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="s2trust" style="width:auto;min-height:0;margin:0;flex:none"${s2.trust ? ' checked' : ''}> Trust this device for ${(s2.status && s2.status.trust_days) || 30} days</label>`;
@@ -4187,7 +4218,7 @@ function drawStep2() {
   const st = s2.status, rest = !!st.method && s2.mode !== 'setup-app' && st.rest_until && Date.parse(st.rest_until) > Date.now();
   let h = s2.mode === 'again' ? '<h2 style="margin:0 0 6px">Please confirm it is you</h2><div class="muted">This makes things less safe, so we ask for your second step again.</div>' : '<h2 style="margin:0 0 6px">Second step</h2>' +
     // 0.6.181 (Nick's report of 6 Dec 2026): coming from the game, the grown-up is already signed in; say so, so this step does not look like a second sign-in
-    (s2.who && s2.mode !== 'codes' ? `<div class="muted" id="s2who">You are signed in as ${esc(s2.who)}. The parent portal asks for one more step on each new device, to keep your family's settings safe.</div>` : '');
+    (s2.who && s2.mode !== 'codes' ? `<div class="muted" id="s2who">You are signed in as ${esc(s2.who)}. The parent portal asks for one more step on each new device, to keep your family's settings safe.${s2.mode === 'email' ? ' You chose an emailed code when you set this step up.' : ''}</div>` : '');
   if (rest) h += '<div style="margin:10px 0">Too many tries. Please try again a little later.</div>';
   else if (s2.mode === 'choose') {
     h += '<div style="margin:8px 0">Choose your second step. You use it each time you sign in on a new device.</div>' +
@@ -4201,8 +4232,9 @@ function drawStep2() {
       (s2.qr ? `<div style="margin-top:8px">${s2Btn('new-key', 'Start again with a new picture', true)}</div>` : '') +
       (st.step1_email ? '' : `<div style="margin-top:8px"><a href="#" data-s2="setup-email">No authenticator app? Use an emailed code</a></div>`);
   } else if (s2.mode === 'app' || (s2.mode === 'again' && st.method === 'app')) {
-    h += `<div style="margin:8px 0">Type the 6 numbers from your authenticator app.</div><div class="row">${s2Code('s2code')}${s2Btn('verify-app', 'Continue')}</div>` + (s2.mode === 'again' ? '' : s2Trust()) +
-      `<div class="row" style="margin-top:10px">${s2Btn('backup', 'Use a backup code', true)}${s2Btn('lost', 'I lost my phone', true)}</div>`;
+    h += (s2.mode === 'again' ? '<div style="margin:8px 0">Type the 6 numbers from your authenticator app.</div>' : s2AppHelp()) +
+      `<div class="row">${s2Code('s2code')}${s2Btn('verify-app', 'Continue')}</div>` + (s2.mode === 'again' ? '' : s2Trust()) +
+      S2_NO_PHONE + `<div class="row" style="margin-top:6px">${s2Btn('backup', 'Use a backup code', true)}${s2Btn('lost', 'I lost my phone', true)}</div>`;
   } else if (s2.mode === 'email' || s2.mode === 'setup-email' || (s2.mode === 'again' && st.method === 'email')) {
     h += `<div style="margin:8px 0">We email a 6-digit code to your sign-in address. It works once, for 10 minutes.</div><div class="row">${s2Btn('send-email', s2.sent ? 'Send a new code' : 'Email me a code', !!s2.sent)}</div>` +
       (s2.sent ? `<div class="row" style="margin-top:8px">${s2Code('s2code')}${s2Btn('verify-email', 'Continue')}</div>` : '') + (s2.mode === 'again' ? '' : s2Trust()) +

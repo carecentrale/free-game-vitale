@@ -121,11 +121,11 @@
       "section": "grownups",
       "title": "The parent portal",
       "path": "/help/parent-portal/",
-      "changed": "9 December 2026",
+      "changed": "11 December 2026",
       "text": [
         "The parent portal is where you set your child's limits, answer their requests and see what they did. It has five parts: Home, Activity, Limits and safety, Learning and Account. On the website a sixth part, Support, shows your family's plan when a plan is offered.",
         "- In the game: Settings, For grown-ups, then type your grown-up PIN. The five parts show as tiles.",
-        "- On any phone or computer: dreneric.com/parents. A parent account is free and optional; you sign in with Google or an emailed code. You can turn on two-step sign-in in Account (an authenticator app or a second emailed code), and then each new device asks for it too.",
+        "- On any phone or computer: dreneric.com/parents. A parent account is free and optional; you sign in with Google or an emailed code. You can turn on two-step sign-in in Account (an authenticator app or a second emailed code), and then each new device asks for it too: open the app's entry named Drenerics (the page tells you its full name), or use a backup code if your phone is not with you.",
         "- Signed in, a change in the game reaches the website the next time the game is online, and the other way round. Account lists every change with Undo, kept 90 days.",
         "With two-step sign-in on, making things less safe on the website (a safety control off, a limit raised) asks for your second step again. Making things safer never asks.",
         "Take the tour: a short walk through the six parts, from the end of the sign-up steps or any time in Account, Take the tour again. It changes nothing."
