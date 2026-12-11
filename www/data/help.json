@@ -1026,6 +1026,56 @@
         "No. They can only ask you, and they never see a price."
       ],
       "hidden": true
+    },
+    {
+      "id": "wanderers-who",
+      "section": "grownups",
+      "title": "Who are the wanderers?",
+      "path": "/help/wanderers-who/",
+      "changed": "11 December 2026",
+      "text": [
+        "Heroes run by the game, not real people. They have a lantern over their heads and their own kind of name (like Wanderer Brisk, never with a number), and they are never in the players list."
+      ]
+    },
+    {
+      "id": "wanderers-talk",
+      "section": "grownups",
+      "title": "Can a wanderer talk to my child?",
+      "path": "/help/wanderers-talk/",
+      "changed": "11 December 2026",
+      "text": [
+        "No. Wanderers only say a few fixed friendly lines written by us. There is no chat and nothing your child types."
+      ]
+    },
+    {
+      "id": "wanderers-ai",
+      "section": "grownups",
+      "title": "Are wanderers AI?",
+      "path": "/help/wanderers-ai/",
+      "changed": "11 December 2026",
+      "text": [
+        "Wanderers follow simple game rules on the device; no AI model writes what they do or say."
+      ]
+    },
+    {
+      "id": "wanderers-data",
+      "section": "grownups",
+      "title": "Do wanderers collect anything about my child?",
+      "path": "/help/wanderers-data/",
+      "changed": "11 December 2026",
+      "text": [
+        "No. The game only notes that your child met a wanderer for the first time."
+      ]
+    },
+    {
+      "id": "wanderers-off",
+      "section": "grownups",
+      "title": "Can I turn wanderers off?",
+      "path": "/help/wanderers-off/",
+      "changed": "11 December 2026",
+      "text": [
+        "Yes. In For grown-ups in the game, or in the parent portal under Limits and safety, turn off Wanderers (and Companions). Both are free on every plan."
+      ]
     }
   ]
 }

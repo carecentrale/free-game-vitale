@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.300">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.301">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -4550,6 +4550,220 @@ function staffMemAdd(mem, key, what, day) {
   return mem;
 }
 // ---- end of castle staff rules ----
+// ---- Wanderers: the rules (SPEC-140, EPIC-19) ----
+// Heroes run by the game (working name: wanderers, until the Lore Keeper's R-015) roam every world doing what players do:
+// explore, chop, gather, fish, camp, carry parcels between castles, watch birds and the view, play a tune, and dive into
+// humstones. One wanderer engine that later features reuse (companions, SPEC-141; habits, SPEC-142). Who is in a world, their
+// names, kinds, looks and their day come from the world seed, the wanderer list, the owner's numbers and the shared clock
+// only, so every device in a shared world sees the same wanderer in the same place doing the same thing, and nothing about a
+// wanderer is ever sent. Nothing here draws, sends or saves; no THREE, no chance. A wanderer never changes a block.
+// The list: about 40 people, the same in every world (a friend met in one world is the same person in another). Names are
+// the wanderer style (the word Wanderer and one name, never a number, never from the player-name lists). o: outfit row of
+// HERO_OUTFITS, f: face, h: hair, s: skin, w: dye ids of shirt, pants, shoes and belt.
+const WAN_LIST = [
+  ['Brisk', 'explorer'], ['Bramble', 'woodcutter'], ['Puddle', 'angler'], ['Nutmeg', 'camper'], ['Thimble', 'diver'], ['Pippin', 'courier'],
+  ['Marrow', 'treasure'], ['Tansy', 'birder'], ['Burdock', 'stones'], ['Dapple', 'mapmaker'], ['Thistle', 'gardener'], ['Jolly', 'minstrel'],
+  ['Tumble', 'explorer'], ['Gorse', 'woodcutter'], ['Kettle', 'angler'], ['Mallow', 'camper'], ['Inkcap', 'diver'], ['Parsnip', 'courier'],
+  ['Quince', 'treasure'], ['Larkspur', 'birder'], ['Cobble', 'stones'], ['Furrow', 'mapmaker'], ['Clover', 'gardener'], ['Fiddle', 'minstrel'],
+  ['Wicket', 'explorer'], ['Teasel', 'woodcutter'], ['Dewdrop', 'angler'], ['Barley', 'camper'], ['Rushlight', 'diver'], ['Saffron', 'courier'],
+  ['Umber', 'treasure'], ['Yarrow', 'birder'], ['Flint', 'stones'], ['Zephyr', 'mapmaker'], ['Vetch', 'gardener'], ['Tinkle', 'minstrel'],
+  ['Acorn', 'explorer'], ['Nettle', 'woodcutter'], ['Sorrel', 'angler'], ['Elder', 'diver'],
+].map(([name, kind], i) => ({ n: i + 1, name, kind, o: i % 5, f: (i * 3 + 1) % 5, h: (i * 7 + 2) % 6, s: (i * 5 + 3) % 6,
+  w: [['teal', 'brown', 'black', 'brown'], ['green', 'brown', 'brown', 'black'], ['blue', 'grey', 'brown', 'brown'], ['orange', 'brown', 'black', 'brown'],
+    ['purple', 'black', 'grey', 'brown'], ['red', 'grey', 'brown', 'black'], ['yellow', 'brown', 'brown', 'brown'], ['grey', 'green', 'black', 'brown']][(i * 3) % 8] }));
+const WAN_NAME_WORD = 'Wanderer';   // working name (R-015): "Wanderer Brisk". Names stay the same in every language.
+const wanName = w => WAN_NAME_WORD + ' ' + w.name;
+// What a wanderer can be doing. at: the kind of place; pose: how they look; words: the activity under their name (translated)
+const WAN_ACTS = {
+  explore: { at: 'camp', pose: 'idle', words: 'Exploring' },
+  chop: { at: 'tree', pose: 'chop', words: 'Chopping wood' },
+  gather: { at: 'tree', pose: 'use', words: 'Gathering' },
+  fish: { at: 'water', pose: 'sit', prop: 'rod', words: 'Fishing' },
+  camp: { at: 'camp', pose: 'sit', camp: true, words: 'Camping' },
+  carry: { at: 'castle', pose: 'walk', prop: 'parcel', words: 'Carrying a parcel' },
+  birds: { at: 'hill', pose: 'look', words: 'Watching birds' },
+  view: { at: 'hill', pose: 'idle', words: 'Looking at the view' },
+  tune: { at: 'camp', pose: 'use', prop: 'lute', camp: true, words: 'Playing a tune' },
+  dive: { at: 'stone', pose: 'idle', words: 'Diving into a humstone' },
+  rest: { at: 'home', pose: 'sit', camp: true, words: 'Resting at camp' },
+};
+const WAN_ACT_IDS = ['explore', 'chop', 'gather', 'fish', 'camp', 'carry', 'birds', 'view', 'tune', 'dive'];
+// The twelve kinds (working list, R-015): what each likes to do (weights of the built-in mix)
+const WAN_KINDS = {
+  explorer: { word: 'explorer', likes: { explore: 5, view: 2, camp: 1, dive: 1, fish: 1 } },
+  woodcutter: { word: 'woodcutter', likes: { chop: 6, gather: 1, camp: 1, carry: 1 } },
+  angler: { word: 'angler', likes: { fish: 6, camp: 2, view: 1 } },
+  camper: { word: 'camp builder', likes: { camp: 5, chop: 1, tune: 1, explore: 1 } },
+  diver: { word: 'dungeon diver', likes: { dive: 5, explore: 2, camp: 1 } },
+  courier: { word: 'courier', likes: { carry: 6, explore: 1, camp: 1 } },
+  treasure: { word: 'treasure hunter', likes: { dive: 3, explore: 3, gather: 1 } },
+  birder: { word: 'bird watcher', likes: { birds: 6, view: 1, explore: 1 } },
+  stones: { word: 'stone collector', likes: { gather: 3, explore: 2, view: 1, dive: 1 } },
+  mapmaker: { word: 'map maker', likes: { explore: 4, view: 3, carry: 1 } },
+  gardener: { word: 'gardener', likes: { gather: 5, camp: 1, birds: 1 } },
+  minstrel: { word: 'minstrel', likes: { tune: 5, camp: 1, carry: 1, explore: 1 } },
+};
+// Preset lines only (working words, R-015). id: the owner's wan_l_<id> switch. No typed text, no AI-written words.
+const WAN_LINES = {
+  h1: 'Hello, hero! Lovely day for a walk.', h2: 'Oh, hello! Mind the lantern, it is warm.', h3: 'Well met! Have you been far today?',
+  b1: 'Busy, busy! Come and see me later.', b2: 'Shh, I am nearly done here.', b3: 'Almost finished. Then off I go!',
+  t1: 'Thank you, friend!', t2: 'That was kind of you.', t3: 'You are a good hero.',
+  c1: 'Hooray!', c2: 'Well done, you!',
+  r1: 'Zzz... back on the road at {h} o\'clock!', r2: 'Resting by the fire. See you later!',
+};
+const WAN_LINE_SETS = { hello: ['h1', 'h2', 'h3'], busy: ['b1', 'b2', 'b3'], thanks: ['t1', 't2', 't3'], cheer: ['c1', 'c2'], rest: ['r1', 'r2'] };
+const WAN_TEXT = {
+  byGame: 'run by the game', here: 'Wanderers here: {n} (run by the game)',
+  metTitle: 'You met a Wanderer!', met1: 'Wanderers are heroes run by the game, not real players. They explore, chop, fish, camp and dive into humstones, just like you.',
+  met2: 'Look for the lantern over their heads. Tap one to say hello. Make friends and they may come with you on quests and dives.', gotIt: 'Got it',
+  helpTitle: 'Wanderers',
+};
+// How many wanderers a world has: as many as its seats times the owner's share, at least min, at most max (Nick's decision
+// card of 11 Dec 2026: "Same as the seats", added on top so children keep every seat). seats: the world's player limit.
+function wanCount(seats, S) {
+  if (!(seats > 0)) return 0;
+  return Math.max(0, Math.round(Math.min(S.max, Math.max(S.min, Math.round(seats * S.share / 100)))));
+}
+// The wanderers of a world: n of the list (the ones the owner has On, of kinds that are On), the same pick on every device
+function wanPick(seedN, n, S) {
+  const on = WAN_LIST.filter(w => (S.off || {})[w.n] !== true && (S.kindOff || {})[w.kind] !== true);
+  const order = on.map(w => [hash3(w.n, 13, 977, seedN), w]).sort((a, b) => a[0] - b[0] || a[1].n - b[1].n).map(x => x[1]);
+  return order.slice(0, Math.max(0, Math.min(n, order.length))).map((w, j) => ({ ...w, j }));
+}
+// The playing window (part H): wan_hours hours a day from the start hour (Toronto time, on the shared clock), unless the owner
+// sent everyone to rest today (wan_rest_day is today as YYYYMMDD). tor: { hour, min, sec, ymd } of the moment in Toronto.
+function wanWindow(tor, S) {
+  const into = ((tor.hour * 60 + tor.min) - S.start * 60 + 1440) % 1440;
+  const on = into < S.hours * 60 && S.hours > 0 && S.restDay !== tor.ymd % 1000000;
+  return { on, into: into * 60 + tor.sec };   // into: seconds since today's window opened (also while closed)
+}
+// ---- Places in a wanderer's home ----
+// A wanderer's home is a castle (or a humstone, in a world without castles) near the start; places of each kind around it
+// within WAN_HOME_R blocks: castle gates, humstones, harbours, shores to fish from, trees to chop, hill tops, open spots to
+// camp. W: { seed, ground, water, inPlay, tree, anchors: [{ x, z }], gates: [{ x, z }], stones: [{ x, z }], masts: [{ x, z }] }
+const WAN_HOME_R = 150, WAN_STEP = 36, WAN_LEG = 600, WAN_WALK = 1.6;
+function wanHome(W, j) {
+  const A = W.anchors;
+  return A.length ? A[j % A.length] : { x: W.center, z: W.center };
+}
+function wanPlaces(W, home) {
+  const P = { castle: [], stone: [], water: [], tree: [], hill: [], camp: [] }, near = p => Math.hypot(p.x - home.x, p.z - home.z) <= WAN_HOME_R;
+  const dry = (x, z) => W.inPlay(x, z) && W.ground(x, z) >= W.water && !W.covers(x, z);
+  for (const g of W.gates) if (near(g)) P.castle.push({ x: g.x, z: g.z, fx: g.fx || 0, fz: g.fz || 1 });
+  for (const s of W.stones) if (near(s)) P.stone.push({ x: s.x + 2, z: s.z, fx: -1, fz: 0 });
+  for (let gx = -WAN_HOME_R; gx <= WAN_HOME_R; gx += WAN_STEP) for (let gz = -WAN_HOME_R; gz <= WAN_HOME_R; gz += WAN_STEP) {
+    if (Math.hypot(gx, gz) > WAN_HOME_R) continue;
+    const x = Math.round(home.x + gx + (hash3(gx, 31, gz, W.seed + 9401) - 0.5) * 16), z = Math.round(home.z + gz + (hash3(gx, 37, gz, W.seed + 9403) - 0.5) * 16);
+    if (!W.inPlay(x, z)) continue;
+    const h = W.ground(x, z);
+    if (h < W.water) {   // water: the nearest dry shore cell on the way back toward home
+      const d = Math.hypot(home.x - x, home.z - z) || 1, ux = (home.x - x) / d, uz = (home.z - z) / d;
+      for (let k = 1; k <= 24; k++) { const sx = Math.round(x + ux * k), sz = Math.round(z + uz * k); if (dry(sx, sz)) { P.water.push({ x: sx + 0.5, z: sz + 0.5, fx: -ux, fz: -uz }); break; } }
+      continue;
+    }
+    if (!dry(x, z)) continue;
+    let tree = null;
+    for (let i = -4; i <= 4 && !tree; i += 2) for (let k = -4; k <= 4 && !tree; k += 2) { const t = W.tree(x + i, z + k); if (t && t.age !== 'young') tree = t; }
+    if (tree) { const a = hash3(tree.x, 41, tree.z, W.seed) * Math.PI * 2, r = 1.6; P.tree.push({ x: tree.x + 0.5 + Math.cos(a) * r, z: tree.z + 0.5 + Math.sin(a) * r, fx: -Math.cos(a), fz: -Math.sin(a), tx: tree.x, tz: tree.z }); }
+    const rise = Math.min(...[[6, 0], [-6, 0], [0, 6], [0, -6]].map(([dx, dz]) => h - W.ground(x + dx, z + dz)));
+    if (rise >= 2) P.hill.push({ x: x + 0.5, z: z + 0.5, fx: home.x - x, fz: home.z - z, up: true });
+    else if (!tree && Math.max(...[[3, 0], [-3, 0], [0, 3], [0, -3]].map(([dx, dz]) => Math.abs(W.ground(x + dx, z + dz) - h))) <= 1) P.camp.push({ x: x + 0.5, z: z + 0.5, fx: 1, fz: 0 });
+  }
+  // the home camp (where they rest): the open spot nearest home, else home itself
+  const byHome = (a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z);
+  P.camp.sort(byHome);
+  P.restAt = P.camp[0] || { x: home.x + 0.5, z: home.z + 0.5, fx: 1, fz: 0 };
+  return P;
+}
+// The built-in mix of a kind, times the owner's mix and (SPEC-142) the habits: [[act, weight]]
+function wanMix(kind, S) {
+  const likes = WAN_KINDS[kind] ? WAN_KINDS[kind].likes : { explore: 1 }, out = [];
+  for (const a of WAN_ACT_IDS) {
+    const base = (likes[a] || 0.3) * ((S.mix && Number.isFinite(S.mix[a]) ? S.mix[a] : 100) / 100);
+    const learnt = S.habit && Number.isFinite(S.habit[a]) ? S.habit[a] : null;   // SPEC-142: share of play this week (0 to 1)
+    const w = learnt === null ? base : base * (1 - S.learnMix) + learnt * 10 * S.learnMix;
+    if (w > 0) out.push([a, w]);
+  }
+  return out.length ? out : [['explore', 1]];
+}
+// The activity of leg k of a wanderer's day (no places needed): the Worlds tab and the plan use the same one
+function wanActOf(w, k, S) {
+  if (k % 2 === 1 && wanActOf(w, k - 1, S) === 'dive' && hash3(w.n, k - 1, 991, S.seed) < 0.5) return 'dive+';   // a long dive goes on through the next leg
+  const mix = wanMix(w.kind, S), tot = mix.reduce((a, m) => a + m[1], 0);
+  let r = hash3(w.n, k, 983, S.seed) * tot;
+  for (const [a, x] of mix) { if (r < x) return k % 2 === 1 && a === 'dive' ? 'explore' : a; r -= x; }   // dives start on even legs
+  return mix[mix.length - 1][0];
+}
+// The place of leg k: one of the home's places of the activity's kind, not near something a player built (blocked)
+function wanSpot(P, w, k, kind, blocked, salt = 0) {
+  const L = P[kind] || [];
+  for (let i = 0; i < Math.min(L.length, 6); i++) {
+    const p = L[Math.floor(hash3(w.n, k, 1009 + salt + i, L.length) * L.length)];
+    if (!blocked || !blocked(p.x, p.z)) return p;
+  }
+  return null;
+}
+// What leg k looks like: { act, from (the walk's start: the last leg's end), at (the activity's place), to (carry: the far
+// gate), end }. An activity with no free place becomes Exploring at an open spot (or home).
+function wanLeg(P, w, k, S, blocked) {
+  let act = wanActOf(w, k, S);
+  const cont = act === 'dive+';
+  if (cont) act = 'dive';
+  const kind = WAN_ACTS[act].at;
+  let at = cont ? wanSpot(P, w, k - 1, 'stone', blocked) : wanSpot(P, w, k, kind, blocked), to = null;
+  if (act === 'carry') { to = at && wanSpot(P, w, k, 'castle', blocked, 50); if (!to || (to.x === at.x && to.z === at.z)) at = null; }
+  if (!at) { act = 'explore'; at = wanSpot(P, w, k, 'camp', blocked) || P.restAt; to = null; }
+  return { act, at, to, cont, end: to || at };
+}
+// The point after walking t seconds from a to b (straight; a wanderer is not solid and never falls or drowns)
+function wanWalk(a, b, t, spd = WAN_WALK) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z), need = d / spd;
+  if (t >= need) return { x: b.x, z: b.z, walking: false, left: t - need };
+  const f = need ? Math.max(0, t) / need : 1;
+  return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, walking: true, dir: [b.x - a.x, b.z - a.z], left: 0 };
+}
+// Where a wanderer is and what they do at a moment. win: wanWindow of the moment; P: their home's places. Answers
+// { x, z, act, pose, hide, walking, dir, face, prop, camp, glow, tree, leg }
+function wanAt(P, w, win, S, blocked) {
+  const off = hash3(w.n, 7, 1013, S.seed) * WAN_LEG;
+  if (!win.on) {   // resting: at the home camp, by the fire (the tent beside them)
+    const R = P.restAt;
+    return { x: R.x + 1.2 * Math.cos(w.n), z: R.z + 1.2 * Math.sin(w.n), act: 'rest', pose: 'sit', hide: false, walking: false, face: [-Math.cos(w.n), -Math.sin(w.n)], prop: null, camp: R, glow: false, leg: -1 };
+  }
+  const s = win.into + off, k = Math.floor(s / WAN_LEG), t = s - k * WAN_LEG;
+  const L = wanLeg(P, w, k, S, blocked), prev = k === 0 ? P.restAt : wanLeg(P, w, k - 1, S, blocked).end;
+  const A = WAN_ACTS[L.act], out = { act: L.act, hide: false, prop: null, camp: null, glow: false, leg: k, face: [L.at.fx || 0, L.at.fz || 1] };
+  if (k === 0 && t < 40) { const R = P.restAt; return { ...out, x: R.x + 1.2 * Math.cos(w.n), z: R.z + 1.2 * Math.sin(w.n), act: 'camp', pose: 'idle', walking: false, camp: R, face: [-Math.cos(w.n), -Math.sin(w.n)] }; }   // packing up the night's camp
+  if (L.cont) {   // the second leg of a long dive: below until its last 20 seconds
+    const up = t > WAN_LEG - 20;
+    return { ...out, x: L.at.x, z: L.at.z, pose: up ? 'cheer' : 'idle', hide: !up, walking: false, glow: up, prop: up ? 'chest' : null };
+  }
+  const go = wanWalk(prev, L.at, t - (k === 0 ? 40 : 0));
+  if (go.walking) return { ...out, x: go.x, z: go.z, pose: 'walk', walking: true, dir: go.dir };
+  const u = go.left;   // seconds at the place
+  if (L.act === 'carry') {
+    const g2 = wanWalk(L.at, L.to, u - 8);
+    if (u < 8) return { ...out, x: L.at.x, z: L.at.z, pose: 'use', walking: false, prop: 'parcel' };   // picking up the parcel
+    if (g2.walking) return { ...out, x: g2.x, z: g2.z, pose: 'walk', walking: true, dir: g2.dir, prop: 'parcel' };
+    return { ...out, x: L.to.x, z: L.to.z, pose: g2.left < 8 ? 'use' : 'idle', walking: false, prop: g2.left < 8 ? 'parcel' : null, face: [L.to.fx || 0, L.to.fz || 1] };
+  }
+  if (L.act === 'dive') {
+    const long = !L.cont && k % 2 === 0 && wanActOf(w, k + 1, S) === 'dive+', down = u > 6, up = !long && t > WAN_LEG - 20;
+    if (up) return { ...out, x: L.at.x, z: L.at.z, pose: 'cheer', walking: false, glow: true, prop: 'chest' };
+    return { ...out, x: L.at.x, z: L.at.z, pose: 'idle', walking: false, hide: down };
+  }
+  if (L.act === 'explore') {   // a stroll round the spot
+    const a = u / 25 + w.n, r = 3 + (w.n % 3);
+    const q = { x: L.at.x + Math.cos(a) * r, z: L.at.z + Math.sin(a) * r };
+    return { ...out, x: q.x, z: q.z, pose: 'walk', walking: true, dir: [-Math.sin(a), Math.cos(a)] };
+  }
+  const R = { ...out, x: L.at.x, z: L.at.z, pose: A.pose, walking: false, prop: A.prop || null };
+  if (A.camp) R.camp = { x: L.at.x + 1.6, z: L.at.z + 0.4 };
+  if (L.act === 'chop' || L.act === 'gather') R.tree = { x: L.at.tx, z: L.at.tz };
+  if (L.act === 'birds' && Math.floor(u / 12) % 3 === 2) R.pose = 'idle';
+  return R;
+}
+// ---- end of wanderers rules ----
 // ---- Waystones: the rules (SPEC-132, EPIC-17) ----
 // Every castle has one waystone: a carved pillar with a crystal and a ring on the ground, in the courtyard beside the path,
 // 4 to 8 blocks inside the gatehouse. A castle with no open place there (a tower house has no courtyard; a pool or a
@@ -7384,7 +7598,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), wn: wanSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, subj: subjects, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -9306,6 +9520,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.301', title: 'Meet the wanderers', items: [
+    'Meet the wanderers! Heroes run by the game now roam every world, chopping, fishing, camping and diving. Look for the lantern.',
+    'Tap a wanderer to say hello. The Worlds tab shows how many are in your world.',
+  ] },
   { v: '0.6.300', title: 'Play with a game controller', items: [
     'Play with a game controller! PlayStation, Xbox and Switch Pro controllers work on computers, tablets and phones. Press L3 to run.',
     'A dot in the middle of the screen shows what you will dig, build or talk to.',
@@ -18723,6 +18941,8 @@ function merchantAt(x, y) {
     const r = Math.max(34, 1.1 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
     if (Math.hypot(x - sx, y - sy) <= r) return v;
   }
+  const wnt = wanTapAt(x, y);   // SPEC-140 (EPIC-19): a wanderer
+  if (wnt) return wnt;
   const stf = staffTapAt(x, y);   // castle staff and a chore's things (0.6.253, SPEC-106)
   if (stf) return stf;
   for (const m of merchants.values()) {
@@ -20415,7 +20635,7 @@ async function syncParent() {
   if (!sb || !cloudSignedIn() || !cloudUserId()) return;
   try {
     // neutral_avatars (0.6.126, SPEC-060, migration 0030) is read by itself, so the other settings still arrive if it cannot be read
-    const [st, rq, av, sk, dg, po, wj, fr, ss] = await Promise.all([
+    const [st, rq, av, sk, dg, po, wj, fr, ss, wd] = await Promise.all([
       sb.from('parent_settings').select('day_limit,month_limit,ask_all,big_trade_on,big_trade_amount,trading_on,own_names').eq('user_id', cloudUserId()).maybeSingle(),
       sb.from('parent_requests').select('id,what,label,gems,status').in('status', ['waiting', 'yes', 'no']).order('id').limit(50),
       sb.from('parent_settings').select('neutral_avatars').eq('user_id', cloudUserId()).maybeSingle(),
@@ -20425,6 +20645,7 @@ async function syncParent() {
       sb.from('parent_settings').select('join_worlds,join_open,share_world,open_worlds').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-113 (migration 0053)
       sb.from('parent_settings').select('friends,friends_show').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-116 (migration 0054)
       sb.from('parent_settings').select('share_spots').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-133 (migration 0069)
+      sb.from('parent_settings').select('wanderers,companions').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-140 (EPIC-19, migration 0073)
     ]).then(r => r);
     if (!st.error) {
       const was = !!(parentCfg && parentCfg.neutral_avatars);   // not read this time: the last value known on this device
@@ -20434,6 +20655,7 @@ async function syncParent() {
       if (parentCfg && dg && !dg.error && dg.data) { const loc = portalLocal(), at = Date.parse((po && po.data && po.data.updated_at) || '') || 0; for (const k of ['dungeons_on', 'dungeon_max', 'leaderboard_on']) if (dg.data[k] !== null && dg.data[k] !== undefined && at > (loc[k] || 0)) parentCfg[k] = dg.data[k]; }   // SPEC-090: newer than this device's own change
       if (parentCfg && wj && !wj.error && wj.data) for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) parentCfg[k] = wj.data[k] === 'off' ? 'off' : wj.data[k] === 'on' || !['join_open', 'open_worlds'].includes(k) ? 'on' : null;   // SPEC-113: not there yet: On; CF-022: join_open and open_worlds keep "not chosen yet" (null) for the age screen
       if (parentCfg && fr && !fr.error && fr.data) { parentCfg.friends = fr.data.friends === 'off' ? 'off' : fr.data.friends === 'on' ? 'on' : null; parentCfg.friends_show = ['off', 'on'].includes(fr.data.friends_show) ? fr.data.friends_show : 'choose'; }   // SPEC-116: not there yet: On, Let my child choose
+      if (parentCfg && wd && !wd.error) for (const k of ['wanderers', 'companions']) parentCfg[k] = wd.data && wd.data[k] === 'off' ? 'off' : 'on';   // SPEC-140: not there yet: On
       if (parentCfg && ss && !ss.error) parentCfg.share_spots = ss.data && ss.data.share_spots === 'off' ? 'off' : 'on';   // SPEC-133: not there yet: On
       if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
       if (parentCfg) await playSyncCfg(Date.parse((po && po.data && po.data.updated_at) || '') || 0);   // SPEC-092 (migration 0059)
@@ -20489,6 +20711,7 @@ function tapMerchant(m) {
   if (m.waystone) { wsTap(m); return; }
   if (m.wmark) { wmTap(m); return; }   // SPEC-133   // SPEC-132 (EPIC-17)
   if (m.cat) { catTap(m); return; }   // 0.6.195 (SPEC-103)
+  if (m.wan) { wanTap(m); return; }   // SPEC-140 (EPIC-19)
   if (m.staff) { openStaff(m); return; }   // 0.6.243 (SPEC-106)
   if (m.raft) { raftTap(m); return; }   // 0.6.255 (SPEC-097)
   if (m.mtap) { tapMissionObj(m); return; }
@@ -20520,6 +20743,7 @@ function frame(now) {
   try { updateRafts(dt); } catch (e) { logError(e, 'rafts'); }   // 0.6.255 (SPEC-097)
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); } catch (e) { logError(e, 'castle life'); }
+  try { updateWanderers(dt); } catch (e) { logError(e, 'wanderers'); }   // SPEC-140 (EPIC-19)
   try { updatePowerups(dt); updateSkyIron(dt); } catch (e) { logError(e, 'power-ups'); }
   try { updateMissions(dt); updateLooks(); updatePets(dt); updateTrails(dt); } catch (e) { logError(e, 'missions'); }
   try { updatePosts(dt); } catch (e) { logError(e, 'posts'); }
@@ -23124,7 +23348,7 @@ function staffKeyE() {
   let best = null;
   for (const L of lifeGroups.values()) for (const v of L.staff || []) { const d = Math.hypot(v.x - px, v.z - pz); if (v.g.visible && d <= STAFF_REACH && Math.abs(v.y - py) < 2.5 && (!best || d < best.d)) best = { v, L, d }; }
   if (best) { openStaff(best); return true; }
-  return false;
+  return wanKeyE();   // no castle folk near: a wanderer (SPEC-140)
 }
 function openStaff(m) {
   if (m.mark) { staffMarkTap(m); return; }
@@ -23314,6 +23538,426 @@ function updateStaff(dt) {
   }
 }
 // ---- end of castle staff in the world ----
+// ---- Wanderers in the world (SPEC-140, EPIC-19) ----
+// Draws the wanderers of the rules block. The nearest WAN.rigMax within WAN.near blocks are the KayKit 3D heroes with the
+// lantern mark and their name, activity and "run by the game" over their heads; the next ones up to WAN.far blocks are simple
+// figures with the mark; farther ones are not drawn (their day still runs, so they are in the right place when a hero comes
+// near). Never solid, never in Players here, the seat count, Friends, invites, leaderboards or the parent portal. Nothing
+// about a wanderer is sent; the only record is wanderer_met (once per hero, no detail). With the grown-up's Wanderers switch
+// Off (parent_settings.wanderers), this child sees no wanderer, no first-meeting card and no Wanderers here line.
+const WAN = { on: 1, share: 100, min: 2, max: 32, kinds: { dreneric: 1, shared: 1, justme: 1 }, hours: 8, follow: 1, start: 15, restDay: 0,
+  pause: [0, 0, 0, 0], rigMax: 8, near: 40, far: 80, gap: 6, off: {}, kindOff: {}, mix: {}, lineOff: {}, busy: null, habit: null, learnMix: 0.7 };
+function setWanSettings(v) {
+  const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
+  Object.assign(WAN, { on: n('wan_on', 1), share: n('wan_share', 100), min: n('wan_min', 2), max: n('wan_max', 32),
+    kinds: { dreneric: n('wan_dreneric', 1), shared: n('wan_shared', 1), justme: n('wan_justme', 1) }, hours: n('wan_hours', 8), follow: n('wan_hours_follow', 1),
+    start: n('wan_hours_start', 15), restDay: n('wan_rest_day', 0), pause: ['a', 'b', 'c', 'd'].map(x => n('wan_pause_' + x, 0)), rigMax: Math.round(n('wan_rig_max', 8)),
+    near: n('wan_near', 40), far: n('wan_far', 80), gap: n('wan_build_gap', 6), freeSeats: n('world_lim_free', 4) });
+  WAN.off = {}; WAN.kindOff = {}; WAN.mix = {}; WAN.lineOff = {};
+  for (const w of WAN_LIST) if (n('wan_w_' + w.n, 1) === 0) WAN.off[w.n] = true;
+  for (const k of Object.keys(WAN_KINDS)) if (n('wan_k_' + k, 1) === 0) WAN.kindOff[k] = true;
+  for (const a of WAN_ACT_IDS) WAN.mix[a] = n('wan_mix_' + a, 100);
+  for (const id of Object.keys(WAN_LINES)) if (n('wan_l_' + id, 1) === 0) WAN.lineOff[id] = true;
+  wanSig = '';   // who is in the world is worked out again
+}
+// The grown-up's switch (parent portal and For grown-ups): Off, no wanderers for this child
+const wanParentOn = () => !(parentCfg && parentCfg.wanderers === 'off');
+// Toronto's hour, minute and day of a moment on the shared clock (every device agrees), worked out once a second
+let wanTorAt = -1, wanTorV = null;
+const WAN_TOR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+function wanTor(ms) {
+  const s = Math.floor(ms / 1000);
+  if (s === wanTorAt) return wanTorV;
+  const p = {}; for (const x of WAN_TOR.formatToParts(new Date(s * 1000))) p[x.type] = x.value;
+  wanTorAt = s;
+  return (wanTorV = { hour: +p.hour % 24, min: +p.minute, sec: +p.second, ymd: +(p.year + p.month + p.day) });
+}
+// The start of the playing hours: the busiest hours of SPEC-142's weekly count while the owner follows them, else the fixed start
+const wanStartHour = () => WAN.follow && Number.isFinite(WAN.busy) ? WAN.busy : WAN.start;
+const wanWin = ms => wanWindow(wanTor(ms), { start: wanStartHour(), hours: WAN.hours, restDay: WAN.restDay });
+// The settings the rules read
+const wanS = () => ({ seed, mix: WAN.mix, habit: WAN.habit, learnMix: WAN.learnMix, min: WAN.min, max: WAN.max, share: WAN.share, off: WAN.off, kindOff: WAN.kindOff });
+// The world's seats and whether this kind of world has wanderers: { seats, kind } (seats 0: none, or not known yet)
+function wanSeats() {
+  if (!worldId || localWorld) return { seats: WAN.freeSeats || 4, kind: 'justme' };
+  const I = WT.info && WT.infoCode === worldId ? WT.info : null;
+  if (!I) return { seats: 0, kind: 'shared' };   // a shared world's seats are not known yet: none until they are, so every device agrees
+  const kind = I.dreneric ? 'dreneric' : I.choice === 'just_me' ? 'justme' : 'shared';
+  return { seats: +I.limit || 0, kind };
+}
+// The world's number (its WorldGame number), for the owner's Pause in this world
+function wanWorldNum() {
+  if (!worldId || localWorld) return 0;
+  if (WT.here && WT.here.code === worldId) return +WT.here.n || 0;
+  const w = WT.list && WT.list.worlds && WT.info && WT.list.worlds.find(x => x.name === WT.info.name);
+  return w ? +w.n || 0 : 0;
+}
+// The wanderers of this world now (the list is kept until something it depends on changes)
+let wanSig = '', wanNowList = [], wanWhere = '';
+function wanNow() {
+  const S = wanSeats(), num = wanWorldNum();
+  const on = WAN.on && wanParentOn() && WAN.kinds[S.kind] && !(num && WAN.pause.includes(num)) && !DG && gen >= 1;
+  const sig = [seed, worldId, on, S.seats, S.kind, WAN.share, WAN.min, WAN.max, Object.keys(WAN.off).join('.'), Object.keys(WAN.kindOff).join('.')].join('|');
+  if (sig !== wanSig) {
+    const where = seed + '|' + worldId;
+    if (where !== wanWhere) { wanWhere = where; wanClear(); }   // another world: nothing of the last world stays drawn
+    wanSig = sig; wanNowList = on ? wanPick(seed, wanCount(S.seats, WAN), wanS()) : [];
+  }
+  return wanNowList;
+}
+// ---- The places of a world (from the seed: castles, humstones, harbours, the land and trees) ----
+let wanW = null;
+function wanWorld() {
+  const sig = seed + '|' + gen + '|' + castleGap + '|' + (treeTable ? 1 : 0);
+  if (wanW && wanW.sig === sig) return wanW.ready ? wanW : null;
+  if (!treeTable) return null;   // trees not read yet: wait, so every device finds the same trees
+  const stones = typeof dunStonesStep === 'function' ? dunStonesStep(3) : [];
+  if (!stones) return null;   // humstones still being planned (a few cave cells a frame)
+  let masts = [];
+  try { masts = (skyPlan().harbours || []).map(h => ({ x: Math.round(h.x) + 6, z: Math.round(h.z) + 6 })); } catch (e) {}
+  const cs = castlesIn(CENTER - 1400, CENTER - 1400, CENTER + 1400, CENTER + 1400).map(c => {
+    const [x, z] = cellToWorld(c, c.A / 2 - 0.5, (c.kind === 'tower' ? -3 : -2) - 0.5), [mx, mz] = castleMid(c);
+    return { x: x + 0.5, z: z + 0.5, mx, mz, fx: mx - x, fz: mz - z };
+  });
+  const byC = (a, b) => Math.hypot(a.x - CENTER, a.z - CENTER) - Math.hypot(b.x - CENTER, b.z - CENTER) || a.x - b.x || a.z - b.z;
+  const anchors = (cs.length ? cs.map(c => ({ x: c.x, z: c.z })) : stones.map(s => ({ x: s.x, z: s.z }))).sort(byC);
+  wanW = { sig, ready: true, seed, center: CENTER, water: WATER_Y, ground: groundY, inPlay, tree: treeSpot, covers: (x, z) => castleCovers(x, z, 2) || (maker >= 3 && roadAt(x, z)),
+    anchors, gates: cs, stones: stones.map(s => ({ x: s.x, z: s.z })), masts, homes: new Map() };
+  return wanW;
+}
+// A home's places, worked out the first time they are needed (at most two homes a frame, so the screen never stops)
+let wanHomeBudget = 2;
+function wanHomeOf(W, w) {
+  const h = wanHome(W, w.j), k = h.x + ',' + h.z;
+  let P = W.homes.get(k);
+  if (!P) { if (wanHomeBudget <= 0) return null; wanHomeBudget--; P = wanPlaces(W, h); for (const m of W.masts) if (Math.hypot(m.x - h.x, m.z - h.z) <= WAN_HOME_R) P.hill.push({ x: m.x, z: m.z, fx: 1, fz: 0 }); W.homes.set(k, P); }
+  return P;
+}
+// Keep away from what players built (part D): a place within WAN.gap blocks of a block that is not the land-maker's own. The
+// game does not know who placed a block, so it compares with the land-maker (like the catapult's holes). Kept 20 seconds.
+const wanBlockMemo = new Map();
+function wanBlocked(x, z) {
+  if (!(WAN.gap > 0) || !edited.size) return false;
+  const k = Math.round(x) + ',' + Math.round(z), m = wanBlockMemo.get(k), now = performance.now();
+  if (m && now - m.at < 20000) return m.v;
+  let v = false;
+  const g = Math.ceil(WAN.gap), X = Math.floor(x), Z = Math.floor(z);
+  const chunksNear = new Set();
+  for (let i = -g; i <= g; i += CS) for (let j = -g; j <= g; j += CS) chunksNear.add(ckey(Math.floor((X + i) / CS), Math.floor((Z + j) / CS)));
+  for (const [i, j] of [[-g, -g], [g, -g], [-g, g], [g, g]]) chunksNear.add(ckey(Math.floor((X + i) / CS), Math.floor((Z + j) / CS)));
+  if ([...chunksNear].some(c => edited.has(c))) {
+    for (let i = -g; i <= g && !v; i += 2) for (let j = -g; j <= g && !v; j += 2) {
+      const cx = X + i, cz = Z + j;
+      if (!edited.has(ckey(Math.floor(cx / CS), Math.floor(cz / CS)))) continue;
+      const gy = groundY(cx, cz);
+      for (let y = Math.max(1, gy - 1); y <= gy + 4 && !v; y++) if (get(cx, y, cz) !== catSeedBlock(cx, y, cz)) v = true;
+    }
+  }
+  if (wanBlockMemo.size > 4000) wanBlockMemo.clear();
+  wanBlockMemo.set(k, { at: now, v });
+  return v;
+}
+// ---- Drawing ----
+let wanRoot = null;
+const wanDrawn = new Map();   // wanderer number -> { w, g, box, st3, mark, label, bubble, camp, props, x, y, z, ... }
+let wan3Built = 0;
+function wanRootGroup() { if (!wanRoot) { wanRoot = new THREE.Group(); wanRoot.name = 'wanderers'; scene.add(wanRoot); } return wanRoot; }
+// The lantern mark (working, R-015): a small glowing lantern over the head that no setting can turn off
+function wanMark() {
+  const g = new THREE.Group(), m = (geo, col, x, y, z, glow) => { const o = new THREE.Mesh(geo, lifeMat(col, glow)); o.position.set(x, y, z); g.add(o); return o; };
+  m(new THREE.BoxGeometry(0.26, 0.04, 0.26), 0x3b2a1e, 0, 0.17, 0); m(new THREE.BoxGeometry(0.26, 0.04, 0.26), 0x3b2a1e, 0, -0.17, 0);
+  for (const [x, z] of [[-0.11, -0.11], [0.11, -0.11], [-0.11, 0.11], [0.11, 0.11]]) m(new THREE.BoxGeometry(0.03, 0.32, 0.03), 0x3b2a1e, x, 0, z);
+  m(new THREE.BoxGeometry(0.17, 0.26, 0.17), 0xffd36b, 0, 0, 0, true);
+  const ring = m(new THREE.TorusGeometry(0.06, 0.015, 5, 10), 0x3b2a1e, 0, 0.25, 0); ring.rotation.x = Math.PI / 2;
+  g.name = 'wanMark';
+  return g;
+}
+// Props drawn in code (hand-off: no model files): a fishing rod, a parcel, a chest, a lute
+function wanProp(kind) {
+  if (kind === 'lute') return staffPropMesh('lute');
+  const g = new THREE.Group(), m = (geo, col, x, y, z) => { const o = new THREE.Mesh(geo, lifeMat(col)); o.position.set(x, y, z); g.add(o); return o; };
+  if (kind === 'rod') { const r = m(new THREE.CylinderGeometry(0.02, 0.02, 1.8, 5), 0x6b4423, 0, 0.6, 0.5); r.rotation.x = 0.9; }
+  else if (kind === 'parcel') { m(new THREE.BoxGeometry(0.5, 0.36, 0.4), 0xb8864b, 0, 0, 0.35); m(new THREE.BoxGeometry(0.52, 0.04, 0.06), 0x7a2f3a, 0, 0.17, 0.35); }
+  else if (kind === 'chest') { m(new THREE.BoxGeometry(0.5, 0.32, 0.34), 0x8b5a2b, 0, 0, 0.35); m(new THREE.BoxGeometry(0.52, 0.05, 0.36), 0xe0b43a, 0, 0.1, 0.35); }
+  g.userData.kind = kind;
+  return g;
+}
+// The camp (hand-off: drawn as shapes, like castle detail): a tent and a campfire with a small flame
+function wanCamp() {
+  const g = new THREE.Group(), m = (geo, col, x, y, z, glow) => { const o = new THREE.Mesh(geo, lifeMat(col, glow)); o.position.set(x, y, z); g.add(o); return o; };
+  const tent = m(new THREE.ConeGeometry(1.1, 1.5, 4), 0x9a7a4a, 1.8, 0.75, 0.6); tent.rotation.y = Math.PI / 4;
+  m(new THREE.BoxGeometry(0.06, 1.6, 0.06), 0x5a3a20, 1.8, 0.8, 0.6);
+  for (let i = 0; i < 4; i++) { const l = m(new THREE.CylinderGeometry(0.06, 0.06, 0.7, 6), 0x6b4423, 0, 0.08, 0); l.rotation.z = Math.PI / 2; l.rotation.y = i * Math.PI / 4; }
+  const fl = m(new THREE.ConeGeometry(0.18, 0.45, 7), 0xffa63a, 0, 0.35, 0, true); fl.name = 'wanFlame';
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; m(new THREE.DodecahedronGeometry(0.1), 0x8a8d92, Math.cos(a) * 0.42, 0.05, Math.sin(a) * 0.42); }
+  return g;
+}
+// The name, the activity and "run by the game" over the head (a picture with words, drawn again when the activity changes)
+function wanLabelTex(w, act) {
+  const cv = document.createElement('canvas'); cv.width = 320; cv.height = 96;
+  const g = cv.getContext('2d');
+  g.fillStyle = 'rgba(246,227,198,.92)'; g.strokeStyle = '#9a6a3c'; g.lineWidth = 4;
+  if (g.roundRect) { g.beginPath(); g.roundRect(4, 4, 312, 88, 16); g.fill(); g.stroke(); } else { g.fillRect(4, 4, 312, 88); g.strokeRect(4, 4, 312, 88); }
+  g.fillStyle = '#4a2f1a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fit = (t, px, y, bold) => { let s = px; do { g.font = (bold ? 'bold ' : '') + s + 'px sans-serif'; s--; } while (g.measureText(t).width > 296 && s > 10); g.fillText(t, 160, y); };
+  fit(wanName(w), 28, 28, true);
+  fit(WAN_ACTS[act] ? WAN_ACTS[act].words : '', 20, 58);
+  g.fillStyle = '#7a5a3a'; fit(WAN_TEXT.byGame, 16, 80);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function wanSprite(tex, w, h) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false })); sp.scale.set(w, h, 1); return sp; }
+// A line in a speech bubble (preset lines only)
+function wanLineTex(line) {
+  const cv = document.createElement('canvas'); cv.width = 360; cv.height = 110;
+  const g = cv.getContext('2d');
+  g.fillStyle = '#ffffff'; g.strokeStyle = '#9a6a3c'; g.lineWidth = 4;
+  if (g.roundRect) { g.beginPath(); g.roundRect(4, 4, 352, 86, 18); g.fill(); g.stroke(); } else { g.fillRect(4, 4, 352, 86); g.strokeRect(4, 4, 352, 86); }
+  g.beginPath(); g.moveTo(160, 88); g.lineTo(180, 106); g.lineTo(196, 88); g.fill();
+  g.fillStyle = '#3b2a1e'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const words = String(line).split(' '), rows = [''];
+  g.font = '22px sans-serif';
+  for (const x of words) { const t = (rows[rows.length - 1] + ' ' + x).trim(); if (g.measureText(t).width > 330 && rows[rows.length - 1]) rows.push(x); else rows[rows.length - 1] = t; }
+  rows.slice(0, 3).forEach((r, i, a) => g.fillText(r, 180, 47 + (i - (a.length - 1) / 2) * 24));
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+// A preset line of a set, the same on every device for this wanderer now, skipping lines the owner turned off
+function wanLine(w, set, ms) {
+  const ids = WAN_LINE_SETS[set].filter(id => !WAN.lineOff[id]);
+  if (!ids.length) return '';
+  const id = ids[Math.floor(hash3(w.n, Math.floor(ms / 60000), 1019, 3) * ids.length)];
+  return fillWords(WAN_LINES[id], { h: wanStartHour() > 12 ? wanStartHour() - 12 : wanStartHour() || 12 });
+}
+function wanSay(v, set, secs = 3.5) {
+  const line = wanLine(v.w, set, sharedNow());
+  if (!line) return;
+  if (v.bubble) { v.g.remove(v.bubble); v.bubble.material.map.dispose(); v.bubble.material.dispose(); }
+  v.bubble = wanSprite(wanLineTex(line), 2.6, 0.8); v.bubble.position.y = 3.35; v.g.add(v.bubble); v.bubbleT = secs;
+}
+// This wanderer's 3D look: the list's colours, never the same shirt as this child's own hero
+function wanLook(w) {
+  const mine = (() => { try { return hero3Wear(myLook); } catch (e) { return []; } })(), wear = w.w.slice();
+  if (mine[0] && mine[0] === wear[0]) { const L = DYE_LIST.basic.map(d => d[0]); wear[0] = L[(L.indexOf(wear[0]) + 3) % L.length]; }
+  return { o: w.o, f: w.f, h: w.h, s: w.s, race: 'human', w: wear.map(d => DYES[d] ? d : '') };
+}
+function wan3Want(v) {
+  if (v.st3) return v.st3;
+  const st = v.st3 = { ready: false };
+  wan3Built++;
+  Promise.all([hero3Build(wanLook(v.w)), hero3Moves()]).then(([b, clips]) => {
+    if (v.gone) { staff3Free(b.root); return; }
+    b.root.traverse(o => { if (o.isMesh) o.castShadow = false; });
+    const mixer = new THREE.AnimationMixer(b.root), acts = {};
+    for (const [k, name] of Object.entries({ walk: 'Walking_A', idle: 'Idle_A', use: 'Interact', chop: 'Pickaxing', sit: 'Sit_Floor_Down', cheer: 'Ranged_Magic_Raise', swim: 'Swim', hit: 'Melee_1H_Attack_Slice_Diagonal' })) {
+      const cl = clips.find(x => x.name === name);
+      if (!cl) continue;
+      const a = mixer.clipAction(cl);
+      if (k === 'sit' || k === 'cheer') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      acts[k] = a;
+    }
+    const hand = b.bones.handslotr, props = {};
+    for (const k of ['rod', 'parcel', 'chest', 'lute']) { const p = wanProp(k); p.visible = false; p.scale.setScalar(k === 'lute' ? 1.25 : 1 / HERO3_SIZE); (k === 'rod' && hand ? hand : b.root).add(p); if (k !== 'rod') p.position.y = 0.9 / HERO3_SIZE; props[k] = p; }
+    Object.assign(st, { root: b.root, mixer, acts, props, now: '', ready: true });
+    b.root.visible = false;
+    v.g.add(b.root);
+    staff3Set(st, 'idle');
+  }).catch(e => { st.failed = true; if (!wan3Told) { wan3Told = true; logError(e, 'wanderers 3D'); } });
+  return st;
+}
+let wan3Told = false;
+function wanMake(w) {
+  const g = new THREE.Group(), box = personModel(hash3(w.n, 1, 2, 3));
+  g.add(box);
+  const mark = wanMark(); mark.position.y = 2.55; g.add(mark);
+  const props = {};
+  for (const k of ['rod', 'parcel', 'chest']) { const p = wanProp(k); p.visible = false; p.position.y = 0.9; box.add(p); props[k] = p; }
+  g.visible = false; g.name = 'wanderer';
+  wanRootGroup().add(g);
+  return { w, g, box, mark, props, st3: null, label: null, labelK: '', bubble: null, bubbleT: 0, camp: null, x: null, y: 0, z: 0, yaw: 0, ph: w.n, hid: false, act: '', pose: 'idle', near: false, cool: 0, hi: 0 };
+}
+function wanDrop(v) {
+  v.gone = true;
+  if (v.st3 && v.st3.root) { staff3Free(v.st3.root); wan3Built--; }
+  for (const s of [v.label, v.bubble]) if (s) { s.material.map.dispose(); s.material.dispose(); }
+  if (v.camp) v.camp.parent && v.camp.parent.remove(v.camp);
+  v.g.parent && v.g.parent.remove(v.g);
+}
+function wanClear() { for (const v of wanDrawn.values()) wanDrop(v); wanDrawn.clear(); }
+// Where every wanderer of this world is now (also for the Worlds tab and tests): [{ w, at, wx, wz }] (at null: home not ready)
+function wanAllNow(ms = sharedNow()) {
+  const W = wanWorld(), list = wanNow();
+  if (!W || !list.length) return [];
+  const win = wanWin(ms), S = wanS();
+  return list.map(w => { const P = wanHomeOf(W, w); return { w, at: P ? wanAt(P, w, { on: win.on, into: win.into + (ms % 1000) / 1000 }, S, wanBlocked) : null }; });
+}
+// The first meeting (part E): once per hero, the card; also in Help. Kept with the saved game (wn.met).
+const wanHero = { met: 0 };
+function wanLoad(a) { wanHero.met = a && a.met ? 1 : 0; }
+const wanSave = () => ({ met: wanHero.met });
+let wanCardUp = false;
+async function wanFirstMeet() {
+  if (wanHero.met || wanCardUp || anyPanelOpen() || paused) return;
+  wanHero.met = 1; wanCardUp = true;
+  logEvent('wanderer_met', '');
+  try { await wtCard(WAN_TEXT.metTitle + '\n\n' + WAN_TEXT.met1 + '\n\n' + WAN_TEXT.met2, [WAN_TEXT.gotIt]); } finally { wanCardUp = false; }
+  try { saveGame(); } catch (e) {}
+}
+// Every frame
+let wanTickT = 0;
+function updateWanderers(dt) {
+  wanHomeBudget = 2;
+  const list = (DG || !inPlay(px, pz)) ? [] : wanNow();
+  if (!list.length) { if (wanDrawn.size) wanClear(); return; }
+  wanTickT -= dt;
+  const ms = sharedNow(), W = wanWorld();
+  if (!W) return;
+  const win = wanWin(ms), S = wanS(), into = win.into + (ms % 1000) / 1000, keep = new Set();
+  const cand = [];
+  for (const w of list) {
+    const P = wanHomeOf(W, w), h = wanHome(W, w.j);
+    if (!P) continue;
+    if (Math.hypot(h.x - px, h.z - pz) > WAN_HOME_R + WAN.far + 40 && !wanDrawn.has(w.n)) continue;   // home far away: cannot be near
+    const at = wanAt(P, w, { on: win.on, into }, S, wanBlocked), d = Math.hypot(at.x - px, at.z - pz);
+    if (d <= WAN.far && !at.hide) cand.push({ w, at, d });
+    else if (wanDrawn.has(w.n) && at.hide) cand.push({ w, at, d, hidden: true });
+  }
+  cand.sort((a, b) => a.d - b.d);
+  let rigs = 0;
+  for (const c of cand) {
+    let v = wanDrawn.get(c.w.n);
+    if (!v) { v = wanMake(c.w); wanDrawn.set(c.w.n, v); }
+    keep.add(c.w.n);
+    v.rig = !c.hidden && c.d <= WAN.near && rigs < WAN.rigMax && !(v.st3 && v.st3.failed);
+    if (v.rig) { rigs++; if (!v.st3 && wan3Built < WAN.rigMax * 2) wan3Want(v); }
+    wanPlace(v, c.at, dt, ms);
+  }
+  for (const [n, v] of wanDrawn) if (!keep.has(n)) { wanDrop(v); wanDrawn.delete(n); }
+  // the first time this hero comes within 12 blocks of a wanderer: the first-meeting card
+  if (!wanHero.met) for (const c of cand) if (c.d <= 12 && !c.hidden && Math.abs((wanDrawn.get(c.w.n) || {}).y - py) < 4) { wanFirstMeet(); break; }
+}
+// Moves one drawn wanderer to where the rules say. A jump in the clock (a device waking from sleep): out of view, straight
+// there; in view, walk there (builder's answer to SPEC-140 question 3).
+const wanV3 = new THREE.Vector3();
+function wanInView(x, y, z) { wanV3.set(x, y + 1, z).project(camera); return wanV3.z < 1 && Math.abs(wanV3.x) < 1.1 && Math.abs(wanV3.y) < 1.1; }
+function wanPlace(v, at, dt, ms) {
+  const wet = groundY(Math.floor(at.x), Math.floor(at.z)) < WATER_Y;
+  const top = landTopNow(at.x, at.z) || groundY(Math.floor(at.x), Math.floor(at.z)) + 1, ty = wet ? WATER_Y - 0.4 : top;
+  let pose = at.hide ? 'idle' : wet && at.walking ? 'swim' : at.pose;
+  if (v.x === null || at.hide !== v.hid) { v.x = at.x; v.y = ty; v.z = at.z; }
+  else {
+    const d = Math.hypot(at.x - v.x, at.z - v.z);
+    if (d > 30 && !wanInView(v.x, v.y, v.z) && !wanInView(at.x, ty, at.z)) { v.x = at.x; v.z = at.z; v.y = ty; }
+    else if (d > 0.05) { const sp = d > 3 ? 3.2 : Math.max(WAN_WALK, d * 4), s2 = Math.min(d, sp * dt); v.x += (at.x - v.x) / d * s2; v.z += (at.z - v.z) / d * s2; if (d > 0.4) { pose = wet ? 'swim' : 'walk'; v.walkYaw = Math.atan2(at.x - v.x, at.z - v.z); } }
+    v.y += (ty - v.y) * Math.min(1, dt * 8);
+  }
+  v.hid = at.hide;
+  // a monster near: the wanderer swings at it like a hero (the leading device decides the fight, as for the castle guards)
+  v.cool -= dt;
+  let foeYaw = null;
+  if (!at.hide) for (const en of enemies) {
+    if (Math.hypot(en.x - v.x, en.z - v.z) > 2.2 || Math.abs((en.y || v.y) - v.y) > 2.5) continue;
+    pose = 'hit'; foeYaw = Math.atan2(en.x - v.x, en.z - v.z);
+    if (v.cool <= 0 && (!sharedOn() || sharedLead())) { v.cool = 1; fireBurst(en.x, en.y + 0.8, en.z, 0.3); en.hp -= 2; if (en.hp <= 0) defeatEnemy(en, { guard: true, g: v }); }
+    break;
+  }
+  // hello: a wave and a line when this hero walks up (at most every 2 minutes for each wanderer)
+  const hd = Math.hypot(px - v.x, pz - v.z);
+  if (!at.hide && hd < 5 && Math.abs(py - v.y) < 3 && performance.now() - v.hi > 120000 && v.rig) { v.hi = performance.now(); wanSay(v, at.act === 'rest' ? 'rest' : at.walking || at.act === 'explore' ? 'hello' : 'busy'); v.wave = 1.5; }
+  if (v.wave > 0) { v.wave -= dt; pose = 'cheer'; }
+  const yaw = foeYaw !== null ? foeYaw : v.wave > 0 ? Math.atan2(px - v.x, pz - v.z) : pose === 'walk' || pose === 'swim' ? (v.walkYaw ?? v.yaw) : at.dir ? Math.atan2(at.dir[0], at.dir[1]) : at.face ? Math.atan2(at.face[0], at.face[1]) : v.yaw;
+  v.yaw += angDiff(yaw, v.yaw) * Math.min(1, dt * 6);
+  v.g.position.set(v.x, v.y, v.z); v.g.rotation.y = v.yaw;
+  v.g.visible = !at.hide;
+  v.pose = pose; v.act = at.act;
+  v.mark.position.y = 2.55 + Math.sin(ms / 400 + v.w.n) * 0.05;
+  // the camp: a tent and a fire while camping or resting (it goes when they leave)
+  if (at.camp && !at.hide) {
+    if (!v.camp) { v.camp = wanCamp(); wanRootGroup().add(v.camp); }
+    const cy = landTopNow(at.camp.x, at.camp.z) || groundY(Math.floor(at.camp.x), Math.floor(at.camp.z)) + 1;
+    v.camp.position.set(at.camp.x, cy, at.camp.z);
+    const fl = v.camp.getObjectByName('wanFlame'); if (fl) fl.scale.y = 0.85 + Math.sin(ms / 120 + v.w.n) * 0.2;
+  } else if (v.camp) { v.camp.parent && v.camp.parent.remove(v.camp); v.camp = null; }
+  // effects: chips at a tree, a fish now and then, a glow coming back from a dive
+  v.fx = (v.fx || 0) - dt;
+  if (v.fx <= 0 && v.rig && !at.hide) {
+    v.fx = 0.9;
+    if (at.act === 'chop' && at.tree) for (let i = 0; i < 3; i++) fxAdd({ kind: 'dig', x: at.tree.x + 0.5 + rnd(-0.3, 0.3), y: v.y + 1, z: at.tree.z + 0.5 + rnd(-0.3, 0.3), vx: rnd(-1, 1), vy: 1.6, vz: rnd(-1, 1), g: 9, life: 0.5, size: 0.07, col: 0xb8864b, spin: 4 });
+    if (at.act === 'fish' && Math.random() < 0.12 && at.face) { const fx2 = v.x + at.face[0] * 3, fz2 = v.z + at.face[1] * 3; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; fxAdd({ kind: 'splash', x: fx2, y: WATER_Y, z: fz2, vx: Math.cos(a), vy: 2, vz: Math.sin(a), g: 9, life: 0.5, size: 0.08, col: 0x9fd3ff, spin: 3 }); } }
+    if (at.glow) for (let i = 0; i < 4; i++) { const a = Math.random() * Math.PI * 2; fxAdd({ kind: 'spark', x: v.x, y: v.y + 1.2, z: v.z, vx: Math.cos(a), vy: 1.5, vz: Math.sin(a), g: 2, life: 0.8, size: 0.06, col: 0xffe27a, spin: 0 }); }
+  }
+  // 3D body or simple figure, the props, the label (3D ones only) and the bubble
+  const st = v.st3, on = !!(v.rig && st && st.ready);
+  v.box.visible = !on;
+  if (st && st.root) st.root.visible = on;
+  for (const k of ['rod', 'parcel', 'chest', 'lute']) { const want = at.prop === k && !at.hide; if (v.props[k]) v.props[k].visible = want && !on; if (st && st.props && st.props[k]) st.props[k].visible = want && on; }
+  v.ph += dt * (pose === 'walk' ? 7 : 1);
+  if (on) {
+    const k = pose === 'walk' ? 'walk' : pose === 'swim' ? 'swim' : pose === 'sit' ? 'sit' : pose === 'chop' ? 'chop' : pose === 'hit' ? 'hit' : pose === 'use' ? 'use' : pose === 'cheer' ? 'cheer' : 'idle';
+    staff3Set(st, st.acts[k] ? k : 'idle');
+    if ((k === 'use' || k === 'hit') && st.acts[k] && !st.acts[k].isRunning()) st.acts[k].reset().play();
+    st.mixer.update(dt);
+  } else {
+    const u = v.box.userData;
+    if (pose === 'sit') { u.legL.rotation.x = u.legR.rotation.x = -Math.PI / 2; v.box.position.y = -0.35; }
+    else { v.box.position.y = 0; posePerson(v.box, pose === 'walk' || pose === 'swim', v.ph); }
+    if (pose === 'chop' || pose === 'use' || pose === 'hit') u.armR.rotation.x = -1.0 + Math.sin(v.ph * 6) * 0.5;
+    if (pose === 'cheer') { u.armR.rotation.x = -2.8; u.armL.rotation.x = -2.8; } else { u.armR.rotation.z = 0; u.armL.rotation.z = 0; }
+  }
+  const lk = v.rig && !at.hide ? at.act + '|' + langNow() : '';
+  if (lk !== v.labelK) {
+    if (v.label) { v.g.remove(v.label); v.label.material.map.dispose(); v.label.material.dispose(); v.label = null; }
+    if (lk) { v.label = wanSprite(wanLabelTex(v.w, at.act), 2.2, 0.66); v.label.position.y = 2.95; v.g.add(v.label); }
+    v.labelK = lk;
+  }
+  if (v.bubble) { v.bubbleT -= dt; v.bubble.visible = !anyPanelOpen(); if (v.bubbleT <= 0) { v.g.remove(v.bubble); v.bubble.material.map.dispose(); v.bubble.material.dispose(); v.bubble = null; } }
+  if (v.label) v.label.visible = !v.bubble;
+}
+// Tapping a wanderer (or E when near): they turn, wave and say a preset line (SPEC-141 adds their card)
+const WAN_REACH = 4;
+function wanTapAt(x, y) {
+  let best = null;
+  for (const v of wanDrawn.values()) {
+    if (!v.g.visible || Math.hypot(v.x - px, v.z - pz) > 16) continue;
+    const mid = new THREE.Vector3(v.x, v.y + 1.1, v.z), c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight, d = Math.hypot(x - sx, y - sy);
+    const r = Math.max(32, 0.9 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
+    if (d <= r && (!best || d < best.d)) best = { wan: true, v, d };
+  }
+  return best;
+}
+let wanTapHook = null;   // SPEC-141: the wanderer's card
+function wanTap(m) {
+  const v = m.v;
+  if (Math.hypot(v.x - px, v.z - pz) > WAN_REACH + 2) { say(txt('Walk closer to {0}.', [wanName(v.w)]), 2000); return; }
+  if (wanTapHook) { wanTapHook(v); return; }
+  v.wave = 1.5; wanSay(v, v.act === 'rest' ? 'rest' : v.act === 'explore' || v.pose === 'walk' ? 'hello' : 'busy');
+}
+function wanKeyE() {
+  if (anyPanelOpen()) return false;
+  let best = null;
+  for (const v of wanDrawn.values()) { const d = Math.hypot(v.x - px, v.z - pz); if (v.g.visible && d <= WAN_REACH && Math.abs(v.y - py) < 2.5 && (!best || d < best.d)) best = { v, d }; }
+  if (best) { wanTap({ wan: true, v: best.v }); return true; }
+  return false;
+}
+// The Worlds tab's own line (part E): "Wanderers here: N (run by the game)", folded, with what each is doing
+function wanHereHtml() {
+  const all = wanAllNow();
+  if (!all.length) return '';
+  const rows = all.map(o => `<div class="qs">${esc(wanName(o.w))}: ${esc(o.at ? WAN_ACTS[o.at.hide ? 'dive' : o.at.act].words : WAN_ACTS.explore.words)}</div>`).join('');
+  return `<details class="wanHere"><summary class="qh">${esc(fillWords(WAN_TEXT.here, { n: all.length }))}</summary>${rows}</details>`;
+}
+// test only
+function wanTestNear() {
+  const all = wanAllNow().filter(o => o.at && !o.at.hide);
+  if (!all.length) return null;
+  const o = all[0]; px = o.at.x + 2; pz = o.at.z; py = (landTopNow(px, pz) || groundY(Math.floor(px), Math.floor(pz)) + 1);
+  return o.w.n;
+}
+const gameTestWanderers = { all: wanAllNow, now: wanNow, seats: wanSeats, drawn: () => [...wanDrawn.values()].map(v => ({ n: v.w.n, name: wanName(v.w), x: v.x, z: v.z, act: v.act, rig: !!v.rig, mark: !!v.mark, visible: v.g.visible, label: !!v.label })),
+  near: wanTestNear, hero: () => ({ ...wanHero }), set: o => Object.assign(WAN, o, { _: wanSig = '' }), win: wanWin, html: wanHereHtml, tap: n => { const v = wanDrawn.get(n); if (v) wanTap({ wan: true, v }); return !!(v && v.bubble); } };
+// ---- end of wanderers in the world ----
 // ---- Castle detail in the world (0.6.254, SPEC-107) ----
 // Draws what the rules give: the workplaces' furniture (merged with the courtyard's shapes), the forge's and oven's glow and
 // the pot's bubbles while someone works there, food on the great hall's tables at meals, chimney smoke, sparks at the anvil,
@@ -23645,6 +24289,7 @@ if (saved) {
   wlLoad(saved.wl);   // Winter Lights (0.6.189, SPEC-094)
   petWalkLoad(saved.pwk); raftLoad(saved.rft);   // Pet walks (0.6.243, SPEC-095)
   catLoad(saved.cat);   // Catapult ranges (0.6.195, SPEC-103)
+  wanLoad(saved.wn);   // SPEC-140: the first meeting (once per hero)
   staffLoad(saved.cs);   // Castle staff: chores and what they remember (0.6.253, SPEC-106)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
@@ -23734,7 +24379,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.300';
+const VERSION = '0.6.301';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24276,6 +24921,101 @@ const MARKET_SETTINGS = [
   // use-by date when a grown-up sees a note, and the planning cost of a tutoring talk (Canadian dollars) for the AI costs card
   ['prod_tutoring_pack_100_on', 'products', 0, 0, 1], ['prod_tutoring_pack_100_gems', 'products', 0, 0, 100000], ['prod_tutoring_pack_100_talks', 'products', 100, 0, 1000],
   ['prod_tutoring_pack_100_days', 'products', 365, 30, 1095], ['tutor_note_days', 'mirelo', 30, 1, 90], ['tutor_plan_cost', 'mirelo', 0.13, 0, 5, true],
+  // SPEC-140 (EPIC-19): the Wanderers card (owner only). Not economy numbers: no marker on the economy chart
+  ['wan_on', 'wanderers', 1, 0, 1],
+  ['wan_dreneric', 'wanderers', 1, 0, 1],
+  ['wan_shared', 'wanderers', 1, 0, 1],
+  ['wan_justme', 'wanderers', 1, 0, 1],
+  ['wan_share', 'wanderers', 100, 0, 400],
+  ['wan_min', 'wanderers', 2, 0, 64],
+  ['wan_max', 'wanderers', 32, 0, 64],
+  ['wan_hours', 'wanderers', 8, 0, 24],
+  ['wan_hours_follow', 'wanderers', 1, 0, 1],
+  ['wan_hours_start', 'wanderers', 15, 0, 23],
+  ['wan_rest_day', 'wanderers', 0, 0, 999999],
+  ['wan_pause_a', 'wanderers', 0, 0, 999999],
+  ['wan_pause_b', 'wanderers', 0, 0, 999999],
+  ['wan_pause_c', 'wanderers', 0, 0, 999999],
+  ['wan_pause_d', 'wanderers', 0, 0, 999999],
+  ['wan_rig_max', 'wanderers', 8, 0, 16],
+  ['wan_near', 'wanderers', 40, 10, 80],
+  ['wan_far', 'wanderers', 80, 20, 160],
+  ['wan_build_gap', 'wanderers', 6, 0, 20],
+  ['wan_w_1', 'wanderers', 1, 0, 1],
+  ['wan_w_2', 'wanderers', 1, 0, 1],
+  ['wan_w_3', 'wanderers', 1, 0, 1],
+  ['wan_w_4', 'wanderers', 1, 0, 1],
+  ['wan_w_5', 'wanderers', 1, 0, 1],
+  ['wan_w_6', 'wanderers', 1, 0, 1],
+  ['wan_w_7', 'wanderers', 1, 0, 1],
+  ['wan_w_8', 'wanderers', 1, 0, 1],
+  ['wan_w_9', 'wanderers', 1, 0, 1],
+  ['wan_w_10', 'wanderers', 1, 0, 1],
+  ['wan_w_11', 'wanderers', 1, 0, 1],
+  ['wan_w_12', 'wanderers', 1, 0, 1],
+  ['wan_w_13', 'wanderers', 1, 0, 1],
+  ['wan_w_14', 'wanderers', 1, 0, 1],
+  ['wan_w_15', 'wanderers', 1, 0, 1],
+  ['wan_w_16', 'wanderers', 1, 0, 1],
+  ['wan_w_17', 'wanderers', 1, 0, 1],
+  ['wan_w_18', 'wanderers', 1, 0, 1],
+  ['wan_w_19', 'wanderers', 1, 0, 1],
+  ['wan_w_20', 'wanderers', 1, 0, 1],
+  ['wan_w_21', 'wanderers', 1, 0, 1],
+  ['wan_w_22', 'wanderers', 1, 0, 1],
+  ['wan_w_23', 'wanderers', 1, 0, 1],
+  ['wan_w_24', 'wanderers', 1, 0, 1],
+  ['wan_w_25', 'wanderers', 1, 0, 1],
+  ['wan_w_26', 'wanderers', 1, 0, 1],
+  ['wan_w_27', 'wanderers', 1, 0, 1],
+  ['wan_w_28', 'wanderers', 1, 0, 1],
+  ['wan_w_29', 'wanderers', 1, 0, 1],
+  ['wan_w_30', 'wanderers', 1, 0, 1],
+  ['wan_w_31', 'wanderers', 1, 0, 1],
+  ['wan_w_32', 'wanderers', 1, 0, 1],
+  ['wan_w_33', 'wanderers', 1, 0, 1],
+  ['wan_w_34', 'wanderers', 1, 0, 1],
+  ['wan_w_35', 'wanderers', 1, 0, 1],
+  ['wan_w_36', 'wanderers', 1, 0, 1],
+  ['wan_w_37', 'wanderers', 1, 0, 1],
+  ['wan_w_38', 'wanderers', 1, 0, 1],
+  ['wan_w_39', 'wanderers', 1, 0, 1],
+  ['wan_w_40', 'wanderers', 1, 0, 1],
+  ['wan_k_explorer', 'wanderers', 1, 0, 1],
+  ['wan_k_woodcutter', 'wanderers', 1, 0, 1],
+  ['wan_k_angler', 'wanderers', 1, 0, 1],
+  ['wan_k_camper', 'wanderers', 1, 0, 1],
+  ['wan_k_diver', 'wanderers', 1, 0, 1],
+  ['wan_k_courier', 'wanderers', 1, 0, 1],
+  ['wan_k_treasure', 'wanderers', 1, 0, 1],
+  ['wan_k_birder', 'wanderers', 1, 0, 1],
+  ['wan_k_stones', 'wanderers', 1, 0, 1],
+  ['wan_k_mapmaker', 'wanderers', 1, 0, 1],
+  ['wan_k_gardener', 'wanderers', 1, 0, 1],
+  ['wan_k_minstrel', 'wanderers', 1, 0, 1],
+  ['wan_mix_explore', 'wanderers', 100, 0, 400],
+  ['wan_mix_chop', 'wanderers', 100, 0, 400],
+  ['wan_mix_gather', 'wanderers', 100, 0, 400],
+  ['wan_mix_fish', 'wanderers', 100, 0, 400],
+  ['wan_mix_camp', 'wanderers', 100, 0, 400],
+  ['wan_mix_carry', 'wanderers', 100, 0, 400],
+  ['wan_mix_birds', 'wanderers', 100, 0, 400],
+  ['wan_mix_view', 'wanderers', 100, 0, 400],
+  ['wan_mix_tune', 'wanderers', 100, 0, 400],
+  ['wan_mix_dive', 'wanderers', 100, 0, 400],
+  ['wan_l_h1', 'wanderers', 1, 0, 1],
+  ['wan_l_h2', 'wanderers', 1, 0, 1],
+  ['wan_l_h3', 'wanderers', 1, 0, 1],
+  ['wan_l_b1', 'wanderers', 1, 0, 1],
+  ['wan_l_b2', 'wanderers', 1, 0, 1],
+  ['wan_l_b3', 'wanderers', 1, 0, 1],
+  ['wan_l_t1', 'wanderers', 1, 0, 1],
+  ['wan_l_t2', 'wanderers', 1, 0, 1],
+  ['wan_l_t3', 'wanderers', 1, 0, 1],
+  ['wan_l_c1', 'wanderers', 1, 0, 1],
+  ['wan_l_c2', 'wanderers', 1, 0, 1],
+  ['wan_l_r1', 'wanderers', 1, 0, 1],
+  ['wan_l_r2', 'wanderers', 1, 0, 1],
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -24357,6 +25097,7 @@ function applyMarket(v) {
   setRunSettings(v);
   setCtlSettings(v);     // SPEC-144: the Game controllers card     // SPEC-143: the Running and stamina card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
+  setWanSettings(v);   // SPEC-140 (EPIC-19): the Wanderers card
   setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
@@ -25248,7 +25989,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show', 'share_spots']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderTutorCtl(); renderDunCtl(); },
+    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show', 'share_spots']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap', 'wanderers', 'companions']); renderTutorCtl(); renderDunCtl(); },
     learning: () => { renderSubj(''); subjSync(true); renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     membership: () => { renderMember(''); renderSupport(''); },   // SPEC-127
     account: () => { renderMemberLink(); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
@@ -25276,6 +26017,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     share_world: ['share_world', [['on', 'On'], ['off', 'Off']]], open_worlds: ['open_worlds', [['on', 'On'], ['off', 'Off']]],
     // SPEC-116 (EPIC-12, migration 0054)
     friends: ['friends', [['on', 'On'], ['off', 'Off']]], friends_show: ['friends_show', [['choose', txtG('Let my child choose')], ['off', txtG('Always offline')], ['on', txtG('Always online')]]],
+    wanderers: ['wanderers', [['on', 'On'], ['off', 'Off']]], companions: ['companions', [['on', 'On'], ['off', 'Off']]],   // SPEC-140 (EPIC-19, migration 0073): on to start
     share_spots: ['share_spots', [['on', 'On'], ['off', 'Off']]],   // SPEC-133 (migration 0069): share waymarks and travel invites with friends
     // SPEC-110 (migration 0057): castle chats, off until a grown-up turns them on; what was said is on the website
     mirelo_live: ['mirelo_live', [['off', 'Off'], ['on', 'On']]],   // SPEC-027 (migration 0064): live talks with Teacher Mirelo, off until a grown-up turns them on
@@ -25283,7 +26025,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     castle_chats: ['castle_chats', [['off', 'Off'], ['on', 'On']]], chat_spark_cap: ['chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day'])],
   };
   const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Off until a grown-up chooses (13 or older: see the age screen)
-  Object.assign(P_START, { castle_chats: 'off', chat_spark_cap: 10, mirelo_live: 'off', share_spots: 'on', tutor_mins: 20 });   // SPEC-110: off until a grown-up turns it on
+  Object.assign(P_START, { castle_chats: 'off', chat_spark_cap: 10, mirelo_live: 'off', share_spots: 'on', tutor_mins: 20, wanderers: 'on', companions: 'on' });   // SPEC-110: off until a grown-up turns it on
   function renderPSet(el, ids) {
     const C = parentCfg || {}, box = document.getElementById(el);
     if (!box) return;
@@ -25705,7 +26447,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       (pHist.length > pHistShown ? `<button data-phmore="1" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${txtG('Show more')}</button>` : '') : txtG(`<div style="font-size:13px">${txtG('No changes yet.')}</div>`)) +
       `<div style="font-size:12px;opacity:.75;margin-top:4px">${txtG('Kept {0} days.', [PORTAL_NUM.days])}</div>`;
   }
-  const P_WORDS = { share_spots: txtG('Share waymarks and travel invites with friends'), friends: 'Friends', friends_show: txtG('Show as online or offline'), join_worlds: txtG('Join other worlds'), join_open: txtG('Join Open and Dreneric worlds'), share_world: txtG("Share my child's world"), open_worlds: txtG('Let my child make an Open world'), day_limit: txtG('Daily gem limit'), month_limit: txtG('Monthly gem limit'), ask_all: txtG('Ask me for every purchase'), big_trade_on: txtG('Ask me for big trades'), big_trade_amount: txtG('A big trade is'), trading_on: 'Trading',
+  const P_WORDS = { wanderers: txtG('Wanderers'), companions: txtG('Companions'), share_spots: txtG('Share waymarks and travel invites with friends'), friends: 'Friends', friends_show: txtG('Show as online or offline'), join_worlds: txtG('Join other worlds'), join_open: txtG('Join Open and Dreneric worlds'), share_world: txtG("Share my child's world"), open_worlds: txtG('Let my child make an Open world'), day_limit: txtG('Daily gem limit'), month_limit: txtG('Monthly gem limit'), ask_all: txtG('Ask me for every purchase'), big_trade_on: txtG('Ask me for big trades'), big_trade_amount: txtG('A big trade is'), trading_on: 'Trading',
     email_reports: txtG('Email me a report'), email_requests: txtG('Email me when a request is waiting'), email_limits: txtG('Email me when a limit is reached'), own_names: txtG('Typed hero names'), neutral_avatars: txtG('Neutral avatars'),
     sky_on: txtG('Sky travel'), sky_gems: txtG('Buy sky tickets with gems'), dungeon_max: txtG('How intense dungeons can be'), dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: txtG('Playing together'), dragons: 'Dragons', calm: txtG('Calm motion'), power_ups: 'Power-ups', learn: txtG('Learning level') };
   function renderPDelete() {
@@ -25725,7 +26467,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     if (!t) return;
     if (t.id === 'pBack') { showTiles(); return; }
     if (t.dataset.ptile) return openScreen(t.dataset.ptile);
-    if (t.dataset.pset) { const pv = JSON.parse(t.dataset.pv); await portalPush({ [t.dataset.pset]: pv }, pScreen || 'home'); if (/^(join_worlds|join_open|share_world|open_worlds)$/.test(t.dataset.pset)) wtGrownupChanged(t.dataset.pset, pv); if (/^friends/.test(t.dataset.pset)) setTimeout(() => frPing(true).catch(() => {}), 1500); if (/^(castle_chats|chat_spark_cap)$/.test(t.dataset.pset)) chatState.at = 0; if (t.dataset.pset === 'mirelo_live' || t.dataset.pset === 'tutor_mins') { mlState.at = 0; deskSt.at = 0; } return P_RENDER[pScreen || 'home'](); }
+    if (t.dataset.pset) { const pv = JSON.parse(t.dataset.pv); await portalPush({ [t.dataset.pset]: pv }, pScreen || 'home'); if (/^(join_worlds|join_open|share_world|open_worlds)$/.test(t.dataset.pset)) wtGrownupChanged(t.dataset.pset, pv); if (/^friends/.test(t.dataset.pset)) setTimeout(() => frPing(true).catch(() => {}), 1500); if (/^(castle_chats|chat_spark_cap)$/.test(t.dataset.pset)) chatState.at = 0; if (t.dataset.pset === 'mirelo_live' || t.dataset.pset === 'tutor_mins') { mlState.at = 0; deskSt.at = 0; } if (/^(wanderers|companions)$/.test(t.dataset.pset)) { logEvent('parent_wanderers', t.dataset.pset + ' ' + pv); wanSig = ''; } return P_RENDER[pScreen || 'home'](); }
     if (t.dataset.tsubj) return openScreen('learning');   // SPEC-137: Mirelo tutors the subjects on in What to teach
     if (t.dataset.tvoice) return pTutorVoiceSet(t.dataset.tvoice === '1');
     if (t.dataset.pfr) return pFriendAct(t.dataset.pfr, t.dataset.pfg, t.dataset.pfh);
@@ -33042,6 +33784,7 @@ function wtWorldsHtml(inWizard) {
     const ps = wtPlayers().filter(p => !p.me);
     if (ps.length) h += `<div class="qh">${WT_TEXT.playersIn}</div>` + ps.map(p => `<div class="qrow"><div class="qn"><b>${esc(p.name)}</b></div>${wtFriends.add(p)}</div>`).join('');
   }
+  if (!inWizard) h += wanHereHtml();   // SPEC-140 (EPIC-19): Wanderers here, on their own line
   if (!inWizard && wtFriends.html) h += wtFriends.html();
   const L = WT.list, net = !L && WT.listErr;
   const card = w => {
@@ -35057,6 +35800,7 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  wanderers: gameTestWanderers,   // SPEC-140 (EPIC-19)
   // SPEC-117: the language system (now, switches, set, tx, nameIn, loaded)
   lang: { now: () => langNow(), switches: r => langSwitches(r), set: l => setLang(l), portal: e => langFromPortal(e), tx: (k, v) => tx(k, v), nameIn: (n, w) => nameIn(n, w), loaded: () => langLoaded, html: () => document.documentElement.lang },
   friends: { hooks: frHooks, state: () => FR, ping: f => frPing(f), add: p => frAddHtml(p) },   // SPEC-116
@@ -35643,6 +36387,10 @@ langTable('learnTeen', LEARN_BANDS_TEEN);
 langTable('raft', RAFT_TEXT);
 langTable('sky', SKY_TEXT);
 langTable('staff', STAFF_TEXT);
+langTable('wan', WAN_TEXT);   // SPEC-140 (EPIC-19): names stay the same in every language
+langTable('wanAct', WAN_ACTS, ['words']);
+langTable('wanKind', WAN_KINDS, ['word']);
+langTable('wanLine', WAN_LINES);
 langTable('story', STORY_TEXT);
 langTable('stump', STUMP_TEXT);
 langTable('sup', SUP_TEXT);

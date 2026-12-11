@@ -26,7 +26,7 @@ export const WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem l
   // SPEC-092 (migration 0058): Play time
   play_mins: 'Play time, minutes a day', play_bedtime: 'Play time, bedtime', play_scope: 'Play time counts',
   // SPEC-133 (migration 0069): waymarks; SPEC-137 (migration 0072): Mirelo's study desk
-  share_spots: 'Share waymarks and travel invites with friends', tutor_mins: 'Study time a day with Mirelo', tutor_voice: 'Answer Mirelo by voice' };
+  share_spots: 'Share waymarks and travel invites with friends', wanderers: 'Wanderers', companions: 'Companions', tutor_mins: 'Study time a day with Mirelo', tutor_voice: 'Answer Mirelo by voice' };
 // SPEC-092: Play time's values in words (play_mins comes as the database's array text, Sunday to Saturday)
 const PLAY_DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const playClockMail = m => { const h = Math.floor(m / 60); return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };

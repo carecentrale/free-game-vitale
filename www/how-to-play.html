@@ -7,7 +7,7 @@
 <meta name="description" content="How to play Adventurers of Drenerics: moving, digging, building, the bag, gems, powers, monsters, magic, saving and playing with friends.">
 <!-- This guide must describe the game as it is. Every new feature or changed rule gets its part here in the same release,
      and guide-version below is set to the game's version (scripts/tests/site-pages.test.mjs checks it). -->
-<meta name="guide-version" content="0.6.300">
+<meta name="guide-version" content="0.6.301">
 <!-- site-head -->
 <link rel="stylesheet" href="/site.css">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
@@ -44,14 +44,14 @@
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#catapults">Catapult ranges</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#castlefolk">Castle folk</a></li><li><a href="#teleport">Map and travel</a></li><li><a href="#saving">Saving your game</a></li></ol>
 <h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#winterlights">Winter Lights</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li><li><a href="#dungeons">Quests and dungeons</a></li></ol>
 <h2>Places to go</h2><ol><li><a href="#sky">Sky travel</a></li><li><a href="#rafts">Rafts</a></li></ol>
-<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
+<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li><li><a href="#wanderers">Wanderers</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#parentstart">Getting started as a parent</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </nav>
 <!-- /guide-list -->
 <main id="main">
 
   <h1>How to play</h1>
-  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.300</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
+  <div class="muted">Adventurers of Drenerics. This guide is up to date with version <span id="guideVersion">0.6.301</span>. New things are added here with every version; see <a href="/release-notes.html">What is new</a> for what changed.</div>
 
   <p>Adventurers of Drenerics is a world made of blocks. You dig into it, build with what you dig, collect gems, grow stronger and meet monsters. You can play alone or in the same world as your friends.</p>
   <a class="btn btn-play" href="/play/">Play now</a>
@@ -64,7 +64,7 @@ Start here: start, vital, mirelo, controls
 Things you do: quickbar, dig, build, bagfull, powers, monsters, catapults, gear, magic, powerups, water, world, castlefolk, teleport, saving
 Collect and learn: gems, missions, winterlights, quiz, badges, trees, dungeons
 Places to go: sky, rafts
-With others: friends, report, trading
+With others: friends, report, trading, wanderers
 Settings and grown-ups: settings, parentstart, grownups
 -->
   <!-- guide-jump -->
@@ -73,7 +73,7 @@ Settings and grown-ups: settings, parentstart, grownups
 <h2>Things you do</h2><ol><li><a href="#quickbar">The quick bar and the bag</a></li><li><a href="#dig">Digging</a></li><li><a href="#build">Building</a></li><li><a href="#bagfull">When the bag is full</a></li><li><a href="#powers">Powers and levels</a></li><li><a href="#monsters">Monsters and fighting</a></li><li><a href="#catapults">Catapult ranges</a></li><li><a href="#gear">Gear and durability</a></li><li><a href="#magic">Magic</a></li><li><a href="#powerups">Power-ups</a></li><li><a href="#water">Water and swimming</a></li><li><a href="#world">The world</a></li><li><a href="#castlefolk">Castle folk</a></li><li><a href="#teleport">Map and travel</a></li><li><a href="#saving">Saving your game</a></li></ol>
 <h2>Collect and learn</h2><ol><li><a href="#gems">Gems</a></li><li><a href="#missions">Missions</a></li><li><a href="#winterlights">Winter Lights</a></li><li><a href="#quiz">Quiz friends</a></li><li><a href="#badges">Badges</a></li><li><a href="#trees">Trees, bushes and the Ringbook</a></li><li><a href="#dungeons">Quests and dungeons</a></li></ol>
 <h2>Places to go</h2><ol><li><a href="#sky">Sky travel</a></li><li><a href="#rafts">Rafts</a></li></ol>
-<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li></ol>
+<h2>With others</h2><ol><li><a href="#friends">Playing with friends</a></li><li><a href="#report">Reporting and hiding</a></li><li><a href="#trading">Trading posts and the Keeper&#39;s chest</a></li><li><a href="#wanderers">Wanderers</a></li></ol>
 <h2>Settings and grown-ups</h2><ol><li><a href="#settings">Settings, sound and quitting</a></li><li><a href="#parentstart">Getting started as a parent</a></li><li><a href="#grownups">For grown-ups: parental controls</a></li></ol>
 </div></details>
 <!-- /guide-jump -->
@@ -742,7 +742,23 @@ Settings and grown-ups: settings, parentstart, grownups
 
 
   <section class="part">
-  <h2 id="settings">32. Settings, sound and quitting</h2>
+  <h2 id="wanderers">32. Wanderers</h2>
+  <p><strong>Wanderers</strong> are heroes run by the game, not real players. You will meet them in every world: chopping trees, fishing, camping, carrying parcels between castles and going down humstones. Look for the <strong>lantern</strong> over their heads. They never change your world or take your things. Tap one to say hello. Their names look like <em>Wanderer Brisk</em> (never with a number), and under the name it says what they are doing and <em>run by the game</em>.</p>
+  <ul>
+    <li>They live their own adventures, just like you: they explore, chop wood, gather, fish by the water, build a camp and play a tune by the fire, carry parcels from one castle to another, watch birds from a hill, and dive into humstones (they come back up with a glowing chest!).</li>
+    <li>Every world has some: as many as the world has places for players, and never fewer than 2. They come <strong>on top</strong>, so they never take a friend's place. Everyone in a shared world sees the same wanderers doing the same things.</li>
+    <li><strong>Tap a wanderer</strong> (or walk up and press E) and they say hello. When they are busy, they tell you to come back later. They only say a few set lines: you can't chat with them, and they can't chat with you.</li>
+    <li>Wanderers never break or place blocks, and they stay away from things you have built. They help chase off a monster that comes close.</li>
+    <li>They play in the afternoon and evening. The rest of the day they rest at their camp by the fire: tap one and they tell you when they will be back on the road.</li>
+    <li>The <strong>Worlds</strong> tab shows how many wanderers are in your world (<em>Wanderers here</em>). They are never in Players here, the seat count, your friends list or any leaderboard.</li>
+    <li>A grown-up can turn wanderers off in For grown-ups.</li>
+  </ul>
+  <a class="top" href="#main">Back to top</a>
+  </section>
+
+
+  <section class="part">
+  <h2 id="settings">33. Settings, sound and quitting</h2>
   <p>The <em>Settings</em> button is at the top right. In Settings you will find:</p>
   <ul>
     <li><strong>Me</strong>, at the top: your hero's picture, your name and your user name. <em>Change my hero</em> picks a new picture. <em>Change my name</em> rolls a new name, or builds one from two word pieces (tap a first piece and a last piece). If a grown-up has turned typed names on, <em>Type my own name</em> is there too: the name waits until your grown-up says yes.</li>
@@ -776,7 +792,7 @@ Settings and grown-ups: settings, parentstart, grownups
   </section>
 
   <section class="part">
-  <h2 id="parentstart">33. Getting started as a parent</h2>
+  <h2 id="parentstart">34. Getting started as a parent</h2>
   <p>Make your free parent account at <a href="/parents">dreneric.com/parents</a>: tap <em>Sign up</em>, then Continue with Google or type your first name and email to get a 6-digit code. A mobile number is optional: we send no texts now, and you can remove it any time in the parent portal, Account, Your details. Then set up the second sign-in step (an authenticator app or a second emailed code), so only you can open your account.</p>
   <p>Every safety control is free, for all your children. When family plans are offered, the sign-up steps also let you choose one (Free, Guardian, Family or Lifetime); a plan is paid in the Android app (Settings, For grown-ups, Account, Support the game, Finish now), or, when the website offers it, by card, Google Pay or Apple Pay on Stripe's secure page. Paying on the website asks you to sign in again each time and to set your own limit for real money (a monthly budget, and a one-time top-up for this month if a plan costs more). Your family has one plan at a time; a plan paid by card is managed or cancelled in the parent portal, Support, Manage or cancel. All proceeds go to running and growing the game.</p>
   <p>Then connect your children: type your child's user name (in the game: Settings, Me; it looks like brave-mossa-4821) and tap Connect. On your child's device, open Settings, For grown-ups, enter your grown-up PIN and say <em>Yes, connect</em>; the question shows your first name and last initial and appears nowhere else, so nobody can connect a child just by knowing a name. A request waits 7 days. You can also connect a child later in the parent portal, Account, Your children, or sign in once in the game: Settings, For grown-ups, after your grown-up PIN.</p>
@@ -787,7 +803,7 @@ Settings and grown-ups: settings, parentstart, grownups
   </section>
 
   <section class="part grown">
-  <h2 id="grownups">34. For grown-ups: parental controls</h2>
+  <h2 id="grownups">35. For grown-ups: parental controls</h2>
   <p>This part is for parents and guardians.</p>
   <p>New to the parent portal? <a href="/parents">dreneric.com/parents</a> shows how the game keeps children safe, what your child's learning card looks like and everything a grown-up can see, limit and approve, before you make your free account.</p>
   <p class="card"><strong>Grown-ups: everything about the parent portal, the PIN, purchases and refunds is in <a href="/help/grown-ups/">Help, For grown-ups</a>.</strong> To tell us about a problem from the game, open Settings and tap <em>Get help</em>.</p>
@@ -914,6 +930,8 @@ Settings and grown-ups: settings, parentstart, grownups
     <tr><td>Friends</td><td>Off to start for a child under 13, as above: your child can add friends they meet in a shared world (both say yes), see when friends are online and what they are doing, and join or invite them. No chat. Off: the Friends list and Add friend are hidden, the list is kept, and your child shows as offline. Playing together Off also turns Friends off.</td><td>Same place: <em>On</em> or <em>Off</em>. Below it, <em>Your child's friends</em> lists every friend with the date added, with <em>Remove</em> and <em>Block</em>; a blocked player cannot send a friend request again. The weekly report email lists new friends</td></tr>
     <tr><td>Show as online or offline</td><td><em>Let my child choose</em> to start (your child taps Online or Offline next to Show me as). <em>Always offline</em>: friends never see your child online. <em>Always online</em>: your child cannot hide from friends</td><td>Same place</td></tr>
     <tr><td>Share waymarks and travel invites with friends</td><td>On to start (Friends itself starts Off for a child under 13): your child can share a waymark (a spot they marked, a name from a list and a colour) with friends in the same world, and invite a friend to come to their spot. No chat. Off: your child's waymarks stay their own, and nobody can invite them or be invited by them. Turning it On asks for your PIN or your second sign-in step.</td><td>Same place: <em>On</em> or <em>Off</em></td></tr>
+    <tr><td>Wanderers</td><td>On to start: heroes run by the game (with a lantern over their heads and the words "run by the game") explore, fish, camp and dive in your child's worlds. They only say a few set lines, never chat, never change blocks, and nothing about your child is sent to them. Off: no wanderers in your child's worlds. Turning it On asks for your PIN or your second sign-in step.</td><td>Same place: <em>On</em> or <em>Off</em></td></tr>
+    <tr><td>Companions</td><td>On to start: your child can make friends with a wanderer and ask them along on quests and dives (coming in a later version). Off: no hearts and no companions; wanderers still say hello. Turning it On asks for your PIN or your second sign-in step.</td><td>Same place: <em>On</em> or <em>Off</em></td></tr>
     <tr><td>Playing together</td><td>Children can join a friend's world with a code. You can turn this off: if your child is in a shared world, they leave it and keep playing on their own.</td><td>In the parent area, tap <em>Sign in with Google</em>, then tap <em>On</em> or <em>Off</em> under Playing together. Only a parent or teacher signed in with Google, or a teacher signed in with their school email code (once the teacher sign-in opens), can change this. Using a school Google account? If Google says your administrator blocked access, sign in with your school email code instead (once the teacher sign-in opens), or ask your school's IT team to allow Adventurers of Drenerics.</td></tr>
     <tr><td>Save to the cloud</td><td>Keeps one game safe online, so it can be carried on from another device</td><td>Tap <em>Sign in with Google</em>. In a browser, Google's page opens and the game starts again when you come back, with the parent area open again. While you are signed in, the game saves to the cloud every 30 seconds</td></tr>
     <tr><td>Save now</td><td>Saves this game to the cloud straight away</td><td>Tap <em>Save now</em>. If the cloud already holds a different game, it asks before replacing it</td></tr>

@@ -645,6 +645,30 @@
       ]
     },
     {
+      "id": "wanderers",
+      "part": "limits",
+      "group": "shows",
+      "name": "Wanderers",
+      "line": "Heroes run by the game that roam every world, with a lantern over their heads. They never chat and never change your child's world. Off: your child sees no wanderers.",
+      "key": "wanderers",
+      "safe": [
+        "off",
+        "on"
+      ]
+    },
+    {
+      "id": "companions",
+      "part": "limits",
+      "group": "shows",
+      "name": "Companions",
+      "line": "Wanderers your child has made friends with can come along on quests and team dungeons. Off: no Ask to come along and no Bring companions.",
+      "key": "companions",
+      "safe": [
+        "off",
+        "on"
+      ]
+    },
+    {
       "id": "castle_chats",
       "part": "limits",
       "group": "shows",

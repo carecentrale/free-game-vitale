@@ -2209,9 +2209,104 @@ const MARKET = [
   ['prod_tutoring_pack_100_days', 'products', 365, 30, 1095, false, 'Tutoring pack: days to use the talks (use-by date after the purchase)'],
   ['tutor_note_days', 'mirelo', 30, 1, 90, false, 'Days before a pack\'s use-by date when grown-ups see a note in Activity'],
   ['tutor_plan_cost', 'mirelo', 0.13, 0, 5, true, 'Planning cost of one full tutoring talk (CAD), used by the AI costs card until there are real talks'],
+  // SPEC-140 (EPIC-19): the Wanderers card (owner only). Not economy numbers: no marker on the economy chart
+  ['wan_on', 'wanderers', 1, 0, 1, false, 'Wanderers on (1) or off (0) in the whole game. The lantern mark, the wanderer name style and the first-meeting card can never be turned off'],
+  ['wan_dreneric', 'wanderers', 1, 0, 1, false, 'Wanderers in Dreneric worlds: on (1) or off (0)'],
+  ['wan_shared', 'wanderers', 1, 0, 1, false, 'Wanderers in Open and Private shared worlds: on (1) or off (0)'],
+  ['wan_justme', 'wanderers', 1, 0, 1, false, 'Wanderers in Just me worlds: on (1) or off (0)'],
+  ['wan_share', 'wanderers', 100, 0, 400, false, 'How many: percent of the world\'s seats (100 = as many as the seats), added on top so children keep every seat'],
+  ['wan_min', 'wanderers', 2, 0, 64, false, 'At least this many wanderers in a world'],
+  ['wan_max', 'wanderers', 32, 0, 64, false, 'At most this many wanderers in a world'],
+  ['wan_hours', 'wanderers', 8, 0, 24, false, 'Playing hours a day (outside them wanderers rest at camp)'],
+  ['wan_hours_follow', 'wanderers', 1, 0, 1, false, 'Playing hours follow the players\' 8 busiest hours of the weekly count (1), or start at the fixed hour below (0)'],
+  ['wan_hours_start', 'wanderers', 15, 0, 23, false, 'Fixed start of the playing hours, Toronto time (15 = 3 pm), used until the weekly count has the busiest hours'],
+  ['wan_rest_day', 'wanderers', 0, 0, 999999, false, 'All rest now: type today as YYMMDD (for example 261211) and every wanderer goes to camp until the next day; 0 or Undo brings them back'],
+  ['wan_pause_a', 'wanderers', 0, 0, 999999, false, 'Pause wanderers in the world with this number (its WorldGame number in Shared worlds; 0 = none)'],
+  ['wan_pause_b', 'wanderers', 0, 0, 999999, false, 'Pause wanderers in the world with this number (its WorldGame number in Shared worlds; 0 = none)'],
+  ['wan_pause_c', 'wanderers', 0, 0, 999999, false, 'Pause wanderers in the world with this number (its WorldGame number in Shared worlds; 0 = none)'],
+  ['wan_pause_d', 'wanderers', 0, 0, 999999, false, 'Pause wanderers in the world with this number (its WorldGame number in Shared worlds; 0 = none)'],
+  ['wan_rig_max', 'wanderers', 8, 0, 16, false, 'Wanderers drawn as full 3D heroes at once (the nearest)'],
+  ['wan_near', 'wanderers', 40, 10, 80, false, 'Blocks within which wanderers are full 3D heroes'],
+  ['wan_far', 'wanderers', 80, 20, 160, false, 'Blocks within which wanderers are drawn at all (simple figures past the 3D ones)'],
+  ['wan_build_gap', 'wanderers', 6, 0, 20, false, 'Blocks wanderers keep away from blocks a player built'],
+  ['wan_w_1', 'wanderers', 1, 0, 1, false, 'Wanderer Brisk (explorer): on (1) or off (0) in every world'],
+  ['wan_w_2', 'wanderers', 1, 0, 1, false, 'Wanderer Bramble (woodcutter): on (1) or off (0) in every world'],
+  ['wan_w_3', 'wanderers', 1, 0, 1, false, 'Wanderer Puddle (angler): on (1) or off (0) in every world'],
+  ['wan_w_4', 'wanderers', 1, 0, 1, false, 'Wanderer Nutmeg (camper): on (1) or off (0) in every world'],
+  ['wan_w_5', 'wanderers', 1, 0, 1, false, 'Wanderer Thimble (diver): on (1) or off (0) in every world'],
+  ['wan_w_6', 'wanderers', 1, 0, 1, false, 'Wanderer Pippin (courier): on (1) or off (0) in every world'],
+  ['wan_w_7', 'wanderers', 1, 0, 1, false, 'Wanderer Marrow (treasure): on (1) or off (0) in every world'],
+  ['wan_w_8', 'wanderers', 1, 0, 1, false, 'Wanderer Tansy (birder): on (1) or off (0) in every world'],
+  ['wan_w_9', 'wanderers', 1, 0, 1, false, 'Wanderer Burdock (stones): on (1) or off (0) in every world'],
+  ['wan_w_10', 'wanderers', 1, 0, 1, false, 'Wanderer Dapple (mapmaker): on (1) or off (0) in every world'],
+  ['wan_w_11', 'wanderers', 1, 0, 1, false, 'Wanderer Hazel (gardener): on (1) or off (0) in every world'],
+  ['wan_w_12', 'wanderers', 1, 0, 1, false, 'Wanderer Jolly (minstrel): on (1) or off (0) in every world'],
+  ['wan_w_13', 'wanderers', 1, 0, 1, false, 'Wanderer Tumble (explorer): on (1) or off (0) in every world'],
+  ['wan_w_14', 'wanderers', 1, 0, 1, false, 'Wanderer Gorse (woodcutter): on (1) or off (0) in every world'],
+  ['wan_w_15', 'wanderers', 1, 0, 1, false, 'Wanderer Kettle (angler): on (1) or off (0) in every world'],
+  ['wan_w_16', 'wanderers', 1, 0, 1, false, 'Wanderer Mallow (camper): on (1) or off (0) in every world'],
+  ['wan_w_17', 'wanderers', 1, 0, 1, false, 'Wanderer Inkcap (diver): on (1) or off (0) in every world'],
+  ['wan_w_18', 'wanderers', 1, 0, 1, false, 'Wanderer Parsnip (courier): on (1) or off (0) in every world'],
+  ['wan_w_19', 'wanderers', 1, 0, 1, false, 'Wanderer Quince (treasure): on (1) or off (0) in every world'],
+  ['wan_w_20', 'wanderers', 1, 0, 1, false, 'Wanderer Larkspur (birder): on (1) or off (0) in every world'],
+  ['wan_w_21', 'wanderers', 1, 0, 1, false, 'Wanderer Cobble (stones): on (1) or off (0) in every world'],
+  ['wan_w_22', 'wanderers', 1, 0, 1, false, 'Wanderer Furrow (mapmaker): on (1) or off (0) in every world'],
+  ['wan_w_23', 'wanderers', 1, 0, 1, false, 'Wanderer Clover (gardener): on (1) or off (0) in every world'],
+  ['wan_w_24', 'wanderers', 1, 0, 1, false, 'Wanderer Fiddle (minstrel): on (1) or off (0) in every world'],
+  ['wan_w_25', 'wanderers', 1, 0, 1, false, 'Wanderer Wicket (explorer): on (1) or off (0) in every world'],
+  ['wan_w_26', 'wanderers', 1, 0, 1, false, 'Wanderer Teasel (woodcutter): on (1) or off (0) in every world'],
+  ['wan_w_27', 'wanderers', 1, 0, 1, false, 'Wanderer Dewdrop (angler): on (1) or off (0) in every world'],
+  ['wan_w_28', 'wanderers', 1, 0, 1, false, 'Wanderer Barley (camper): on (1) or off (0) in every world'],
+  ['wan_w_29', 'wanderers', 1, 0, 1, false, 'Wanderer Rushlight (diver): on (1) or off (0) in every world'],
+  ['wan_w_30', 'wanderers', 1, 0, 1, false, 'Wanderer Saffron (courier): on (1) or off (0) in every world'],
+  ['wan_w_31', 'wanderers', 1, 0, 1, false, 'Wanderer Umber (treasure): on (1) or off (0) in every world'],
+  ['wan_w_32', 'wanderers', 1, 0, 1, false, 'Wanderer Yarrow (birder): on (1) or off (0) in every world'],
+  ['wan_w_33', 'wanderers', 1, 0, 1, false, 'Wanderer Flint (stones): on (1) or off (0) in every world'],
+  ['wan_w_34', 'wanderers', 1, 0, 1, false, 'Wanderer Zephyr (mapmaker): on (1) or off (0) in every world'],
+  ['wan_w_35', 'wanderers', 1, 0, 1, false, 'Wanderer Vetch (gardener): on (1) or off (0) in every world'],
+  ['wan_w_36', 'wanderers', 1, 0, 1, false, 'Wanderer Tinkle (minstrel): on (1) or off (0) in every world'],
+  ['wan_w_37', 'wanderers', 1, 0, 1, false, 'Wanderer Acorn (explorer): on (1) or off (0) in every world'],
+  ['wan_w_38', 'wanderers', 1, 0, 1, false, 'Wanderer Nettle (woodcutter): on (1) or off (0) in every world'],
+  ['wan_w_39', 'wanderers', 1, 0, 1, false, 'Wanderer Sorrel (angler): on (1) or off (0) in every world'],
+  ['wan_w_40', 'wanderers', 1, 0, 1, false, 'Wanderer Elder (diver): on (1) or off (0) in every world'],
+  ['wan_k_explorer', 'wanderers', 1, 0, 1, false, 'Kind explorer: on (1) or off (0)'],
+  ['wan_k_woodcutter', 'wanderers', 1, 0, 1, false, 'Kind woodcutter: on (1) or off (0)'],
+  ['wan_k_angler', 'wanderers', 1, 0, 1, false, 'Kind angler: on (1) or off (0)'],
+  ['wan_k_camper', 'wanderers', 1, 0, 1, false, 'Kind camp builder: on (1) or off (0)'],
+  ['wan_k_diver', 'wanderers', 1, 0, 1, false, 'Kind dungeon diver: on (1) or off (0)'],
+  ['wan_k_courier', 'wanderers', 1, 0, 1, false, 'Kind courier: on (1) or off (0)'],
+  ['wan_k_treasure', 'wanderers', 1, 0, 1, false, 'Kind treasure hunter: on (1) or off (0)'],
+  ['wan_k_birder', 'wanderers', 1, 0, 1, false, 'Kind bird watcher: on (1) or off (0)'],
+  ['wan_k_stones', 'wanderers', 1, 0, 1, false, 'Kind stone collector: on (1) or off (0)'],
+  ['wan_k_mapmaker', 'wanderers', 1, 0, 1, false, 'Kind map maker: on (1) or off (0)'],
+  ['wan_k_gardener', 'wanderers', 1, 0, 1, false, 'Kind gardener: on (1) or off (0)'],
+  ['wan_k_minstrel', 'wanderers', 1, 0, 1, false, 'Kind minstrel: on (1) or off (0)'],
+  ['wan_mix_explore', 'wanderers', 100, 0, 400, false, 'Activity mix, exploring: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_chop', 'wanderers', 100, 0, 400, false, 'Activity mix, chopping wood: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_gather', 'wanderers', 100, 0, 400, false, 'Activity mix, gathering: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_fish', 'wanderers', 100, 0, 400, false, 'Activity mix, fishing: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_camp', 'wanderers', 100, 0, 400, false, 'Activity mix, camping: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_carry', 'wanderers', 100, 0, 400, false, 'Activity mix, carrying a parcel: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_birds', 'wanderers', 100, 0, 400, false, 'Activity mix, watching birds: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_view', 'wanderers', 100, 0, 400, false, 'Activity mix, looking at the view: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_tune', 'wanderers', 100, 0, 400, false, 'Activity mix, playing a tune: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_dive', 'wanderers', 100, 0, 400, false, 'Activity mix, diving into a humstone: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_l_h1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Hello, hero! Lovely day for a walk."'],
+  ['wan_l_h2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Oh, hello! Mind the lantern, it is warm."'],
+  ['wan_l_h3', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Well met! Have you been far today?"'],
+  ['wan_l_b1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Busy, busy! Come and see me later."'],
+  ['wan_l_b2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Shh, I am nearly done here."'],
+  ['wan_l_b3', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Almost finished. Then off I go!"'],
+  ['wan_l_t1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Thank you, friend!"'],
+  ['wan_l_t2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "That was kind of you."'],
+  ['wan_l_t3', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "You are a good hero."'],
+  ['wan_l_c1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Hooray!"'],
+  ['wan_l_c2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Well done, you!"'],
+  ['wan_l_r1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Zzz... back on the road at 3 o\'clock!"'],
+  ['wan_l_r2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Resting by the fire. See you later!"'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['run', 'Running and stamina (owner only)', []], ['ctl', 'Game controllers (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['learning', 'Learning subjects and French (owner only)', []], ['map', 'Map and travel (owner only)', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['run', 'Running and stamina (owner only)', []], ['ctl', 'Game controllers (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['learning', 'Learning subjects and French (owner only)', []], ['map', 'Map and travel (owner only)', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []], ['wanderers', 'Wanderers (owner only)', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts', mirelo: 'teachLiveParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -2282,7 +2377,7 @@ async function loadMarketPrices() {
   const days = (snap.data || []).slice().reverse();
   $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => CHART_MARK_KEYS.has(r.key) || !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
 }
-const CHART_NO_MARK = new Set(['jump', 'catapult', 'staff', 'map']);   // SPEC-131: the world map's numbers are not economy numbers   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103), 0.6.243 (SPEC-106): parts that are not economy numbers get no marker
+const CHART_NO_MARK = new Set(['jump', 'catapult', 'staff', 'map', 'wanderers']);   // SPEC-140: no wanderer number touches gems   // SPEC-131: the world map's numbers are not economy numbers   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103), 0.6.243 (SPEC-106): parts that are not economy numbers get no marker
 const CHART_MARK_KEYS = new Set(['staff_chore_gems', 'travel_gems', 'wm_move_gems', 'wm_pack']);   // SPEC-133: the move price and the pack mark it too   // SPEC-132: the travel price marks the economy chart   // 0.6.243 (SPEC-106): an economy number inside an owner-only part: it gets its marker
 // Earned and spent per day, with a marker for every change in the log, so the owner sees what each change did
 function snapChart(days, marks) {
@@ -2742,6 +2837,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /join_worlds|join_open|share_world|open_worlds/.test(error.message || '')) { skyLate = true; for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) delete row[k]; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-113: until migration 0053 is applied
   if (error && /castle_chats|chat_spark_cap/.test(error.message || '')) { skyLate = true; delete row.castle_chats; delete row.chat_spark_cap; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-110: until migration 0057 is applied
   if (error && /share_spots/.test(error.message || '')) { skyLate = true; delete row.share_spots; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-133: until migration 0069 is applied
+  if (error && /wanderers|companions/.test(error.message || '')) { skyLate = true; delete row.wanderers; delete row.companions; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-140: until migration 0073 is applied
   if (error && /tutor_mins|tutor_voice/.test(error.message || '')) { skyLate = true; delete row.tutor_mins; delete row.tutor_voice; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-137: until migration 0072 is applied
   if (error && /mirelo_live/.test(error.message || '')) { skyLate = true; delete row.mirelo_live; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-027: until migration 0064 is applied
   if (error && /dungeons_on|dungeon_max|leaderboard_on/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; delete row.leaderboard_on; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
@@ -2776,6 +2872,7 @@ const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, 
 // SPEC-133 (migration 0069): Share waymarks and travel invites with friends starts On (Friends itself starts Off for a child under 13)
 const PORTAL_DEFAULTS = { play_mode: 'same', play_bedtime: 0, play_scope: 'all', together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Open worlds, the Dreneric worlds and Friends start Off until a grown-up chooses (13 or older: the game's age screen)   // the game's own starting values, until a grown-up chooses here
 PORTAL_DEFAULTS.share_spots = 'on';
+PORTAL_DEFAULTS.wanderers = 'on'; PORTAL_DEFAULTS.companions = 'on';   // SPEC-140 (migration 0073): On to start, free on every plan
 PORTAL_DEFAULTS.tutor_mins = 20;   // SPEC-137: 20 minutes at Mirelo's study desk to start
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
@@ -2832,6 +2929,8 @@ const WEB_CTL = {
   friends: S => psSel('friends', [['on', 'On'], ['off', 'Off']], S.friends ?? PORTAL_DEFAULTS.friends, 'Friends', true),
   friends_show: S => psSel('friends_show', [['choose', 'Let my child choose'], ['off', 'Always offline'], ['on', 'Always online']], S.friends_show ?? PORTAL_DEFAULTS.friends_show, 'Show as online or offline', true),
   share_spots: S => psSel('share_spots', [['on', 'On'], ['off', 'Off']], S.share_spots ?? PORTAL_DEFAULTS.share_spots, 'Share waymarks and travel invites with friends', true),   // SPEC-133 (migration 0069)
+  wanderers: S => psSel('wanderers', [['on', 'On'], ['off', 'Off']], S.wanderers ?? PORTAL_DEFAULTS.wanderers, 'Wanderers', true),   // SPEC-140 (migration 0073)
+  companions: S => psSel('companions', [['on', 'On'], ['off', 'Off']], S.companions ?? PORTAL_DEFAULTS.companions, 'Companions', true),
   extra_waymarks: () => { setTimeout(() => wmPackRender().catch(() => { const b = $('wmPackBox'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="wmPackBox" class="muted">Loading...</div>'; },   // SPEC-133: only while on sale (wmPackShown)
   friends_list: () => { setTimeout(() => loadFriendsNow().catch(() => { const b = $('friendsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="friendsNow" class="muted">Loading...</div>'; },
   trading: S => psSel('trading_on', onOff, S.trading_on, 'Trading', true),
@@ -3589,7 +3688,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Tutoring with Mirelo', tutor_mins: 'Study time a day', tutor_voice: 'Answer by voice', share_spots: 'Share waymarks and travel invites with friends', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Tutoring with Mirelo', tutor_mins: 'Study time a day', tutor_voice: 'Answer by voice', share_spots: 'Share waymarks and travel invites with friends', wanderers: 'Wanderers', companions: 'Companions', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
 const histVal = (k, v) => k === 'subjects' ? subjHistWords(v) : k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);
