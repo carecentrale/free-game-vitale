@@ -2,6 +2,23 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.292: tutoring talks in the plans, and the Tutoring pack (SPEC-138 version 2, EPIC-18)
+- Tutoring talks with Mirelo are their own balance, apart from Castle chats' talk sparks: Guardian 1 a day, Family 2 a day shared by the family, Lifetime 365 once (owner numbers `prod_<plan>_talks`). Free keeps the built-in lessons and can buy a pack.
+- New product `tutoring_pack_100` on the purchase engine: 100 talks for all the children on the account, CAD 19.99, one-time, used within `prod_tutoring_pack_100_days` (365). Several packs add up; plan talks are used first each day, then the pack with the nearest use-by date. A refund takes back the unused pack talks; expired talks are noted once (`talk_expired`) and never refunded.
+- Migration 0071 (`products.talk_kind`, table `tutor_lots`, `tutor_mine`, `tutor_expire` daily at 06:20 UTC; Mirelo's talk functions take plan talks, then pack talks). Rollback file 0071_tutoring_talks_rollback.sql.
+- Grown-ups: a new group in Limits and safety, Tutoring with Mirelo (AI), with the Tutoring with Mirelo switch (moved from What the game shows) and a Tutoring talks line (today's plan talks used and left, pack talks left, use-by dates). The plans table, the Official Store and the sign-up show the row "Tutoring with Mirelo (AI)". The pack is offered in Support the game (app) and in Tutoring talks (website), with the spec's words. Activity shows a note 30 days before a pack's use-by date. The owner's AI costs card shows each product's kind, cost per talk and "Below break-even" in red.
+- Records: `talks_bought`, `talk_expired` (counts only), database call `tutor_mine` (docs/EVENTS.md, row "AI costs").
+- Website: help article "Talks with Mirelo: plans and packs" (/help/mirelo-talks/), Terms "Tutoring packs", Refunds, the guide's For grown-ups part.
+- Tests: `scripts/tests/tutoring-talks.test.mjs` (new); parent-portal, portal-look and supporters tests follow the new group and words. The migration was run on a local Postgres copy of the engine's tables: grants, plan-then-pack order, refunds, expiry, rollback.
+- Checked: the fast tests and the local database run. Not checked: a real purchase (the Play Console product and the Stripe price are Nick's steps), a live talk (Anthropic credit), anything on a phone.
+
+### Built differently
+- The pack starts switched off (`prod_tutoring_pack_100_on` 0) until the product exists in Play Console and Stripe; turn it on in Market prices.
+- Mirelo's talks in the world (SPEC-027) now use tutoring talks, not talk sparks, so a family has one balance for Mirelo, as the spec's "separate from Castle chats" asks.
+- The website offers the pack in the Tutoring talks row of Limits and safety (with the pay step every purchase uses) rather than in a separate Membership card.
+- Spark-funded Mirelo talks of 0.6.271 end: talk sparks stay for Castle chats only.
+- The help article's title, address and description avoid the word "tutor" (SPEC-102's rule for page titles and descriptions: "no tutor"); its questions are the spec's. The game's list of changes says only "Grown-ups can see how many talks with Mirelo are left today" (children read it, and plan names stay out of the game); the website's What is new carries the spec's note, with "every paid plan" for the plan names.
+
 ## Tools, 11 Dec 2026 (no new game version, game still 0.6.291): the Google Play page and release notes ready for French and Spanish (SPEC-120 version 1, EPIC-13)
 - `scripts/store-lang.mjs` (new): the store page's short and full description (`docs/STORE_LISTING.md`) and this release's note (`docs/play/release-note.txt`) become `ps.` lines in `www/lang/site-en.json`, so the translation job translates them with the website (grown-ups' words, vous / usted, Google's rules for families: nothing promotional, no prices or offers). The game's name is never translated.
 - `scripts/lang-pull.mjs` keeps a `ps.` line only when a person approved it, and writes `docs/play/listing-fr.json` / `listing-es.json` (with Google's language codes: fr-FR, fr-CA; es-419, es-ES, es-US) and `docs/play/release-note-fr.txt` / `release-note-es.txt` only when every line is approved and fits Google's limits (title 30, short 80, full 4,000, note 500). A file that is no longer complete is removed.

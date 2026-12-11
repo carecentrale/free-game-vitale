@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.291">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.292">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -8842,9 +8842,10 @@ const MEMBER_G = {
   moved: 'Done. Google Play confirms the change; your plan card shows it in a moment.', signIn: 'Sign in under Account first to see your plan.',
   open: 'Membership', openLine: 'Your family\'s plan: change it or cancel it.',
 };
-// What each package gives, in the words grown-ups read (from the owner's numbers). Mirelo's live talks are listed only
-// once they exist (SPEC-027): until then nothing is promised that the game cannot give.
-const MIRELO_LIVE = false;
+// What each package gives, in the words grown-ups read (from the owner's numbers). Mirelo's tutoring talks are listed only
+// once they exist: SPEC-027's live talks are in the game since 0.6.271, so since SPEC-138 (EPIC-18) the plans list their
+// tutoring talks (monthly 1 a day, the family plan 2 a day, Lifetime 365 once; the owner's prod_<id>_talks).
+const MIRELO_LIVE = true;
 const SUP_NUM = { chest: 50, buildup: 1, slots: 10, history: 180, hold: 365 };
 function supGives(id, v) {
   const n = k => Number(v[k]) || 0, out = [];
@@ -8856,9 +8857,14 @@ function supGives(id, v) {
   if (SUP_NUM.slots) out.push(txtG('{0} more cloud saves', [SUP_NUM.slots]));
   out.push(txtG('{0} days of history in the parent portal', [SUP_NUM.history]));
   const t = n('prod_' + id + '_talks');
-  if (MIRELO_LIVE && t) out.push(id === 'supporter_monthly' ? txtG('{0} with Teacher Mirelo', [t === 1 ? txtG('1 talk a day') : txtG('{0} talks a day', [t])]) : txtG('{0} talks with Teacher Mirelo', [t]));
+  if (MIRELO_LIVE && t) out.push(id === 'supporter_monthly' ? txtG('{0} with Mirelo', [t === 1 ? txtG('1 tutoring talk a day') : txtG('{0} tutoring talks a day', [t])]) : txtG('{0} tutoring talks with Mirelo', [t.toLocaleString('en-US')]));
   return out;
 }
+// SPEC-138 (EPIC-18): the Tutoring pack's words for grown-ups (For grown-ups, Account, Support the game; the same words on the
+// website's Spending). Its talks are tutoring talks, apart from Castle chats' talk sparks. A child never reads any of this.
+const TUTOR_PACK_TEXT = {
+  offer: () => txtG('{0} tutoring talks with Mirelo, for all the children on your account. One-time purchase. Does not renew. Use the talks within 12 months. Talks from your plan are used first each day, then the pack. Tutoring must be turned on in Limits and safety for talks to be used.', [Number(supMarket.prod_tutoring_pack_100_talks) || 100]),
+};
 let SUP = null;            // this grown-up's Supporter state (supporter_mine), or null
 var supSlotsHook = () => {};   // draws the extra cloud saves in the parent area (set by the cloud save)
 let supChest = null;       // { hero, day } while a chest is waiting for this hero
@@ -9204,6 +9210,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.292', title: 'Tutoring talks with Mirelo', items: [
+    'Grown-ups can see how many talks with Mirelo are left today, in For grown-ups.',
+  ], web: [
+    'Grown-ups: tutoring talks with Mirelo now come with every paid plan, and you can add a Tutoring pack of 100 talks.',
+  ] },
   { v: '0.6.291', title: "Choose your child's game language", items: [
     "Grown-ups can choose each child's game language in the parent portal. Your child can still change it in Settings.",
   ] },
@@ -14280,7 +14291,7 @@ function openTeach() {
 document.head.append(Object.assign(document.createElement('style'), { textContent: '#teachPanel{position:fixed;inset:0;background:rgba(10,12,25,.8);display:flex;align-items:center;justify-content:center;z-index:55;padding:8px;box-sizing:border-box}#teachPanel .tbox{background:#1d2440;color:#fff;border-radius:18px;padding:clamp(12px,3vmin,22px);width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;text-align:center;font-family:system-ui,sans-serif}#teachPanel .tname{font-size:clamp(15px,3.8vmin,19px);font-weight:700;color:#ffd54a}#teachPanel .tai{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:#ffd54a;color:#1d2440;font-size:.8em}#teachPanel .tsay{font-size:clamp(20px,5vmin,26px);font-weight:600;margin:8px 0 10px;line-height:1.3}#teachPanel .tq{font-size:clamp(22px,6vmin,30px);font-weight:700;margin:6px 0}#teachPanel .tshow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:clamp(24px,7vmin,36px);font-weight:700;margin:6px 0 10px;letter-spacing:2px}#teachPanel .tshow .qg{display:inline-grid;gap:3px}#teachPanel .treplies{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#teachPanel button[data-reply]{min-height:clamp(56px,14vmin,76px);min-width:min(120px,28%);flex:1 1 auto;padding:6px 12px;border:3px solid rgba(255,255,255,.35);border-radius:16px;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}#teachPanel .tans{background:#3b6fd8;font-size:clamp(22px,6vmin,32px)}#teachPanel .tsay2{background:#2e852e;font-size:clamp(17px,4.4vmin,22px)}#teachPanel .tstop{display:block;margin:10px auto 0;min-height:48px;min-width:180px;padding:8px 20px;border:2px solid rgba(255,255,255,.35);border-radius:12px;background:transparent;color:#fff;font-family:inherit;font-size:clamp(15px,4vmin,18px);cursor:pointer}#teachPanel .tflag{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:15px;opacity:.85}#teachPanel .aiThanks~span{display:none}#teachPanel .tstars{margin-top:8px;font-size:16px;color:#ffd54a;min-height:1em}' }));
 
 // ---- Teacher Mirelo's live talks (0.6.271, SPEC-027) ----
-// When the family has Mirelo talks (a Supporter plan's talks a day, or talk sparks) Mirelo teaches every child of the family;
+// When the family has Mirelo talks (tutoring talks: a plan's talks a day, Lifetime's talks or a pack of talks, SPEC-138) Mirelo teaches every child of the family;
 // when a grown-up has also turned live talks on (parent_settings.mirelo_live, off until then), each turn of a talk is written
 // by Claude through our server function mirelo-talk. The game still picks every question, its three choices and the right
 // answer, and decides whether a tap was right: Claude only writes Mirelo's words around it and 1 to 4 reply buttons with
@@ -22817,7 +22828,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.291';
+const VERSION = '0.6.292';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23118,7 +23129,7 @@ const MARKET_SETTINGS = [
   ['ai_base', 'engine', 20, 0, 10000], ['ai_share', 'engine', 100, 0, 200], ['ai_margin', 'engine', 10, 0, 100], ['ai_high', 'engine', 15, 0, 500], ['ai_warn', 'engine', 80, 10, 100],
   ['prod_supporter_monthly_on', 'products', 0, 0, 1], ['prod_supporter_monthly_gems', 'products', 0, 0, 100000], ['prod_supporter_monthly_talks', 'products', 1, 0, 1000],
   ['prod_supporter_lifetime_on', 'products', 0, 0, 1], ['prod_supporter_lifetime_gems', 'products', 1000, 0, 100000], ['prod_supporter_lifetime_talks', 'products', 365, 0, 10000],
-  ['prod_family_monthly_on', 'products', 0, 0, 1], ['prod_family_monthly_gems', 'products', 0, 0, 100000], ['prod_family_monthly_talks', 'products', 1, 0, 1000],   // 0.6.206 (SPEC-100 J)
+  ['prod_family_monthly_on', 'products', 0, 0, 1], ['prod_family_monthly_gems', 'products', 0, 0, 100000], ['prod_family_monthly_talks', 'products', 2, 0, 1000],   // 0.6.206 (SPEC-100 J); 2 tutoring talks a day since SPEC-138
   ['web_pay', 'engine', 0, 0, 1], ['stripe_tax', 'engine', 0, 0, 1], ['pay_budget_default', 'engine', 20, 5, 200],
   ['connect_tries', 'signup', 5, 1, 20], ['connect_rest_min', 'signup', 15, 1, 240], ['connect_days', 'signup', 7, 1, 30],   // 0.6.208 (SPEC-100 F): connecting children (the database reads them)
   ['plan_kids_free', 'signup', 1, 1, 20], ['plan_kids_paid', 'signup', 6, 1, 20], ['plan_adults_family', 'signup', 3, 1, 10],   // 0.6.208 (SPEC-100 J): the plan rules (the portal reads them)
@@ -23350,6 +23361,10 @@ const MARKET_SETTINGS = [
   ['wm_move_gems', 'map', 10, 0, 500], ['wm_rest_days', 'map', 30, 1, 365], ['wm_names', 'map', 12, 1, 12], ['wm_colours', 'map', 8, 1, 8], ['wm_gap', 'map', 5, 0, 50],
   ['invite_secs', 'map', 120, 30, 600], ['invite_per_friend_secs', 'map', 120, 30, 3600], ['invite_per_day', 'map', 20, 1, 100],
   ['prod_waymarks_5_on', 'products', 0, 0, 1], ['prod_waymarks_5_gems', 'products', 0, 0, 100000], ['prod_waymarks_5_talks', 'products', 0, 0, 1000],
+  // SPEC-138 (EPIC-18): the Tutoring pack (100 tutoring talks, used within prod_tutoring_pack_100_days), the days before its
+  // use-by date when a grown-up sees a note, and the planning cost of a tutoring talk (Canadian dollars) for the AI costs card
+  ['prod_tutoring_pack_100_on', 'products', 0, 0, 1], ['prod_tutoring_pack_100_gems', 'products', 0, 0, 100000], ['prod_tutoring_pack_100_talks', 'products', 100, 0, 1000],
+  ['prod_tutoring_pack_100_days', 'products', 365, 30, 1095], ['tutor_note_days', 'mirelo', 30, 1, 90], ['tutor_plan_cost', 'mirelo', 0.13, 0, 5, true],
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -24163,6 +24178,9 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     '<div id="calmCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="musicCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pShows" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    `<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">${txtG('Tutoring with Mirelo (AI)')}</div>` +   // SPEC-137 and SPEC-138 (EPIC-18)
+    '<div id="pTutor" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pTutorTalks" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="dunCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '</div>' +
     '<div data-pscr="learning" style="display:none">' +
@@ -24316,7 +24334,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show', 'share_spots']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderDunCtl(); },
+    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show', 'share_spots']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap']); renderTutorCtl(); renderDunCtl(); },
     learning: () => { renderSubj(''); subjSync(true); renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     membership: () => { renderMember(''); renderSupport(''); },   // SPEC-127
     account: () => { renderMemberLink(); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
@@ -24361,6 +24379,26 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
           : txtG('<div style="font-size:13px">{0}. Sign in under Account to change this.</div>', [esc((opts.find(o => o[0] === cur) || [0, String(cur)])[1])])) + '</div>';
     }).join('') + `<div id="${el}Msg" style="font-size:13px"></div>`;
   }
+  // ---- Tutoring with Mirelo in For grown-ups (SPEC-137 and SPEC-138, EPIC-18) ----
+  // The switch (parent_settings.mirelo_live, off until a grown-up turns it on) and the Tutoring talks line: today's talks from
+  // the plan, the pack talks left and their use-by date (tutor_mine). Read only while this screen is open, at most once a minute.
+  let pTutorMine = null, pTutorAt = 0;
+  async function renderTutorTalks() {
+    const el = document.getElementById('pTutorTalks'); if (!el) return;
+    const r = pRowOf('tutor_talks') || { name: txtG('Tutoring talks'), line: '' };
+    const head = `<div style="font-size:15px;font-weight:700">${esc(r.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(r.line)}</div>`;
+    if (!pSigned()) { el.innerHTML = head + `<div style="font-size:13px">${txtG('Sign in under Account to see the talks.')}</div>`; return; }
+    if (!pTutorMine || Date.now() - pTutorAt > 60000) { try { pTutorMine = await gateHooks.rpc('tutor_mine', {}); pTutorAt = Date.now(); } catch (e) { pTutorMine = null; } }
+    const T = pTutorMine;
+    if (!T) { el.innerHTML = head + `<div style="font-size:13px">${txtG('Connect to the internet to see the talks.')}</div>`; return; }
+    const day = d => new Date(d).toLocaleDateString();
+    el.innerHTML = head + `<div style="font-size:14px">` +
+      (T.plan_day > 0 ? txtG('Today from your plan: {0} used, {1} left.', [Number(T.plan_used), Number(T.plan_left)]) : txtG('Your plan has no tutoring talks a day.')) + '<br>' +
+      txtG('Pack talks left: {0}.', [Number(T.pack_left) || 0]) +
+      (T.lots || []).filter(l => l.use_by).map(l => '<br>' + txtG('{0} talks to use by {1}.', [Number(l.left), esc(day(l.use_by))]) + (l.soon ? ' <b>' + txtG('Soon') + '</b>' : '')).join('') +
+      (BUY_ON.has('tutoring_pack_100') ? '<br>' + txtG('Buy a tutoring pack in Membership.') : '') + '</div>';
+  }
+  function renderTutorCtl() { renderPSet('pTutor', ['mirelo_live']); renderTutorTalks().catch(() => {}); }
   // ---- Purchases and receipts (0.6.158, SPEC-080): one row that opens the parent portal on the website. The game shows no
   // purchase list of its own (the owner's choice: "add this into the webpage not in app").
   function renderPPurchases() {
@@ -24439,6 +24477,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     else offers = supOffers.filter(o => o.g && !(supIsOn() && isSupProduct(o.product_id) && (SUP.kind === 'lifetime' || o.product_id === 'supporter_monthly'))).sort((x, y) => (y.product_id === picked) - (x.product_id === picked)).map(o => `<div style="border:2px solid var(--wb);border-radius:14px;padding:10px;margin:8px 0;background:#fff6e6">` +
       `<div style="font-size:16px;font-weight:800">${esc(o.name)} <span style="float:right">${esc(o.g.priceString)}</span></div>${isSupProduct(o.product_id) ? giveList(o.product_id) : `<div style="font-size:14px;margin:4px 0">${esc(o.gives)}</div>`}` +
       (o.product_id === 'waymarks_5' ? `<div style="font-size:13px">${esc(txtG('For the hero being played: {0}', [playerName]))}</div>` : '') +
+      (o.product_id === 'tutoring_pack_100' ? `<div style="font-size:13px">${esc(TUTOR_PACK_TEXT.offer())}</div>` : '') +
       (o.kind === 'subs' ? `<div style="font-size:13px;opacity:.85">${esc(fillText(BUY_TEXT.renew, { price: o.g.priceString }))}</div>` : '') +
       `<button data-supbuy="${esc(o.product_id)}" ${supBusy ? 'disabled' : ''} style="${pBtn}margin-top:6px;border:0;background:var(--wg);color:#fff">${o.product_id === picked ? txtG('Finish now') : txtG('Buy')}</button></div>`).join('');
     el.innerHTML = head + thanks + mine + `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">${offers}</div>` + freeLine + `<div id="pSupportMsg" style="font-size:14px;margin-top:6px">${msg || ''}</div>`;
@@ -24471,7 +24510,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
         await buyGrants();
         if (id === 'waymarks_5' && typeof wmPacksLoad === 'function') wmPacksLoad().catch(() => {});
         if (swap) { memberView = 'card'; return renderMember(esc(MEMBER_G.moved)); }
-        return renderSupport(esc(fillText(BUY_TEXT.thanks, { name: o.name })) + ` <button data-supreceipt style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${txtG('Receipt')}</button>`);
+        return renderSupport(esc(fillText(BUY_TEXT.thanks, { name: o.product_id === 'tutoring_pack_100' ? txtG('Tutoring pack') : o.name })) + ` <button data-supreceipt style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${txtG('Receipt')}</button>`);
       }
       if (v.ok) { supFail('pending', id); return say(BUY_TEXT.pending); }
       supFail(v.error === 'google' ? 'google' : 'server', id);

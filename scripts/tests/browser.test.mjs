@@ -5668,7 +5668,7 @@ test('SPEC-083: a child sees only a Chest button (no price, offer or Supporter w
     assert.equal(child.before, false, 'no chest for a family that is not a Supporter'); assert.equal(child.after, true);
     assert.match(child.btn, /Chest/);
     assert.ok(!/Supporter|CA\$|Renews/.test(child.text), 'no price, offer or Supporter word on a child\'s screen');
-    assert.deepEqual(child.gives, ['1,000 gems once, then a chest of 50 gems a day for each player in your family', '10 more cloud saves', '180 days of history in the parent portal']);
+    assert.deepEqual(child.gives, ['1,000 gems once, then a chest of 50 gems a day for each player in your family', '10 more cloud saves', '180 days of history in the parent portal', '365 tutoring talks with Mirelo']);   // SPEC-138: the plans list their tutoring talks
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }));
 

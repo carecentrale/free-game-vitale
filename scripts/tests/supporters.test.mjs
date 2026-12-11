@@ -21,9 +21,9 @@ test('builder question 3 and part B: one supporters table on the engine; what ea
   assert.deepEqual(g('supporter_monthly', { prod_supporter_monthly_talks: 1 }), ['A chest of 50 gems a day for each player in your family (unopened days add up)', '10 more cloud saves', '180 days of history in the parent portal']);
   assert.deepEqual(g('supporter_lifetime', { prod_supporter_lifetime_gems: 1000, prod_supporter_lifetime_talks: 365 }), ['1,000 gems once, then a chest of 50 gems a day for each player in your family', '10 more cloud saves', '180 days of history in the parent portal']);
   const live = supGives({ chest: 50, buildup: 1, slots: 10, history: 180 }, true);
-  assert.ok(live('supporter_monthly', { prod_supporter_monthly_talks: 1 }).includes('1 talk a day with Teacher Mirelo'), 'talks are listed once live talks exist');
-  assert.ok(live('supporter_lifetime', { prod_supporter_lifetime_talks: 365 }).includes('365 talks with Teacher Mirelo'));
-  assert.match(block, /const MIRELO_LIVE = false;/, 'nothing promised before Mirelo\'s live talks exist');
+  assert.ok(live('supporter_monthly', { prod_supporter_monthly_talks: 1 }).includes('1 tutoring talk a day with Mirelo'), 'talks are listed once live talks exist');
+  assert.ok(live('supporter_lifetime', { prod_supporter_lifetime_talks: 365 }).includes('365 tutoring talks with Mirelo'));
+  assert.match(block, /const MIRELO_LIVE = true;/, 'live talks exist since 0.6.271; SPEC-138 lists them as tutoring talks');
 });
 
 test('done when 2 and 4: one chest a day for each player, by the server\'s days; Monthly builds up, Lifetime and free do not; new players from the next day', () => {

@@ -15,6 +15,21 @@ export const STORE_TEXT = {
   manage: 'Manage or cancel', manageFail: "Stripe's page did not open. Please try again.",
   states: { active: 'Active', canceled: 'Cancelled: stays active until the end of the paid month', cancelled: 'Cancelled: stays active until the end of the paid month', grace: 'Payment problem: Stripe is trying again', on_hold: 'On hold: payment problem', paused: 'Paused', ended: 'Ended', expired: 'Ended', refunded: 'Refunded' },
 };
+// SPEC-138 (EPIC-18): the plans table's row "Tutoring with Mirelo (AI)". The numbers are the owner's prod_<product>_talks
+// (a monthly plan's talks a day, Lifetime's talks once), never typed in a page. Free: Mirelo's built-in lessons.
+export const TUTOR_KEYS = ['prod_supporter_monthly_talks', 'prod_family_monthly_talks', 'prod_supporter_lifetime_talks'];
+export function planTutorLine(plan, nums) {
+  const head = 'Tutoring with Mirelo (AI): ';
+  if (!plan.product) return head + 'built-in lessons';
+  const n = Math.max(0, Math.round(Number((nums || {})['prod_' + plan.product + '_talks']) || 0));
+  if (!n) return head + 'built-in lessons';
+  if (plan.per === 'month') return head + (n === 1 ? '1 talk a day' : n + ' talks a day');
+  return head + n.toLocaleString('en-US') + ' talks';
+}
+// The plans with their tutoring line added once (the list is portal.json's plans)
+export function plansWithTutor(list, nums) {
+  return (list || []).map(p => ({ ...p, gives: [...(p.gives || []).filter(g => !/^Tutoring with Mirelo/.test(g)), planTutorLine(p, nums)] }));
+}
 // Pictures of the packages (from assets/store/, SPEC-083): the chest with the moon for monthly plans, with the star for Lifetime
 export const STORE_PICS = { month: '/store/monthly.svg', once: '/store/lifetime.svg' };
 

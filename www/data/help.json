@@ -243,6 +243,24 @@
       ]
     },
     {
+      "id": "mirelo-talks",
+      "section": "grownups",
+      "title": "Talks with Mirelo: plans and packs",
+      "path": "/help/mirelo-talks/",
+      "changed": "11 December 2026",
+      "text": [
+        "A tutoring talk is up to 12 turns with Mirelo, about 5 minutes, at his study desk or when he visits your child in the world. Tutoring must be turned on in Limits and safety, Tutoring with Mirelo (AI), for any talk to be used.",
+        "- How many talks come with my plan? Guardian includes 1 talk a day, Family 2 a day shared by your children, Lifetime 365 talks. Free: Mirelo teaches with his built-in lessons, and you can still buy a pack.",
+        "- What is a Tutoring pack? 100 extra talks for all your children, a one-time purchase that does not renew, to use within 12 months. Talks from your plan are used first each day, then the pack. Several packs add up; the one with the nearest use-by date is used first.",
+        "- Can my child buy talks? No. Only a grown-up, after signing in again, within your monthly money limit. Your child never sees prices: at the desk they only see Talks left today.",
+        "- What happens to unused talks? Plan talks do not carry over to the next day. Pack talks last 12 months from purchase; you will see a note in Activity 30 days before. Talks not used by then end and are not refunded.",
+        "- Where do I see my talks? In Limits and safety, Tutoring with Mirelo (AI), Tutoring talks: today's talks used and left from your plan, the pack talks left and their use-by date.",
+        "- Are tutoring talks the same as talk sparks? No. Talk sparks are for Castle chats. Tutoring talks are their own balance.",
+        "- Refunds? A refunded pack's unused talks are removed (see Refunds, dreneric.com/help/refunds/)."
+      ],
+      "desc": "Mirelo's talks: 1 a day with Guardian, 2 a day with Family, 365 with Lifetime, and packs of 100 talks used within 12 months."
+    },
+    {
       "id": "membership",
       "section": "grownups",
       "title": "Changing or cancelling your plan",
@@ -267,10 +285,10 @@
       "section": "grownups",
       "title": "Supporter packages",
       "path": "/help/supporter/",
-      "changed": "4 December 2026",
+      "changed": "11 December 2026",
       "text": [
-        "Grown-ups can support the game with Supporter Monthly or Supporter Lifetime in the Android app (Settings, For grown-ups). Supporters get a daily chest of gems for each player in the family, extra cloud saves, 180 days of history in the parent portal and daily talks with Teacher Mirelo. The gems are the same gems everyone earns. If you can't afford it, write to us and we'll give your family Supporter for free.",
-        "- What do we get? Monthly: a chest of 50 gems a day for each player in your family (days you don't open it add up while you are subscribed), 10 more cloud saves and 180 days of history. Lifetime: 1,000 gems once, then a chest of 50 gems a day for each player (days don't add up), 10 more cloud saves and 180 days of history. Talks with Teacher Mirelo come with both once his live talks open.",
+        "Grown-ups can support the game with Supporter Monthly or Supporter Lifetime in the Android app (Settings, For grown-ups). Supporters get a daily chest of gems for each player in the family, extra cloud saves, 180 days of history in the parent portal and tutoring talks with Mirelo. The gems are the same gems everyone earns. If you can't afford it, write to us and we'll give your family Supporter for free.",
+        "- What do we get? Monthly: a chest of 50 gems a day for each player in your family (days you don't open it add up while you are subscribed), 10 more cloud saves and 180 days of history. Lifetime: 1,000 gems once, then a chest of 50 gems a day for each player (days don't add up), 10 more cloud saves and 180 days of history. Tutoring talks with Mirelo: Monthly (Guardian) 1 a day, Lifetime 365 talks once. See Talks with Mirelo: plans and packs (dreneric.com/help/mirelo-talks/).",
         "- Are Supporter gems different? No. They are the same gems every player earns, with the same rules. Everything gems buy can also be earned by playing.",
         "- Does my child see that we pay? No. Your child never sees a price, an offer or that your family is a Supporter, and other players see nothing. Your child only finds a chest that says it is a gift from your family's support.",
         "- What happens when we cancel? Everything keeps working to the end of the month you paid for. Gems already given stay. Your extra cloud saves are kept, locked, for 1 year; the parent portal tells you 30 days and 7 days before they are deleted. Becoming a Supporter again unlocks them.",
@@ -283,7 +301,7 @@
       "section": "grownups",
       "title": "Refunds",
       "path": "/help/refunds/",
-      "changed": "10 December 2026",
+      "changed": "11 December 2026",
       "text": [
         "Purchases in Adventurers of Drenerics are made by a grown-up: in the Android app through Google Play, or on the website (dreneric.com/parents) by card, Google Pay or Apple Pay through Stripe.",
         "- A purchase made in the Android app, in the first 48 hours: Google Play handles refunds. Open the receipt in the parent portal and tap Ask for a refund: it opens Google Play's refund request page (support.google.com/googleplay/answer/15574897).",
@@ -295,6 +313,7 @@
         "How long it takes: we answer a request within the reply time shown on the Contact page (dreneric.com/help/contact/). A refund we approve goes back the way you paid: through Google Play for a purchase in the app, through Stripe to your card for a purchase on the website.",
         "Supporter packages: a refund takes back the gems from the chests opened in the refunded period, down to zero, never below. Gems from other play stay.",
         "Extra waymarks: a refund takes the 5 waymarks back from the hero they were bought for. If they are placed, the newest placed rest first.",
+        "Tutoring packs: a refund removes the pack's unused talks. Talks already used are not taken from your plan. Talks not used by the pack's use-by date (12 months after the purchase) end and are not refunded.",
         "Changing or cancelling your plan:",
         "- Cancel: your plan keeps working to the end of the time you paid for, then your family is on Free. No refund for the rest of the month. Changed your mind? Tap Undo in Membership before that day.",
         "- Move up: you pay only the difference for the days left this month. Your payment date stays the same.",
@@ -682,12 +701,12 @@
       "section": "grownups",
       "title": "What are Castle chats?",
       "path": "/help/castle-chats/",
-      "changed": "10 December 2026",
+      "changed": "11 December 2026",
       "text": [
         "Your child taps a question from a short list and a castle staff member answers in a sentence or two, written by Claude, an AI made by Anthropic. Your child never types or speaks to it. Every answer is checked in code and by a second AI request before it is shown.",
         "Is it on? No, not until you turn it on in the parent portal, Limits and safety, What the game shows, Castle chats (AI), or in For grown-ups in the game.",
         "How many chats are there? Each child gets chats a day with your plan: Free 3, Guardian 20, Family and Lifetime 40. After those, talk sparks are used, up to the most you set for a day (Extra chats a day from sparks, at most). When nothing is left, your child can ask you for more, and the request waits on Home.",
-        "What are talk sparks? A top-up a grown-up will be able to buy when the store opens: a castle chat uses 1 spark, a chat with Teacher Mirelo 10 when live talks with Mirelo arrive. They never expire, and they are kept for your family.",
+        "What are talk sparks? A top-up a grown-up will be able to buy when the store opens: a castle chat uses 1 spark. They never expire, and they are kept for your family. Talks with Mirelo are not paid with sparks: they are tutoring talks, a separate balance (see Talks with Mirelo: plans and packs, dreneric.com/help/mirelo-talks/).",
         "Can I see what was said? Yes, everything from the last 30 days, in Limits and safety, What the game shows, What was said in castle chats. After 30 days it is deleted; Delete my data deletes it at once.",
         "What is sent to the AI? Only game facts: the castle, the staff member, the question your child picked, your child's game-made hero name and what the hero did for that staff member in the game. Never your child's real name, age, account or anything typed."
       ]
@@ -697,11 +716,11 @@
       "section": "grownups",
       "title": "What are Teacher Mirelo's live talks?",
       "path": "/help/teacher-mirelo/",
-      "changed": "10 December 2026",
+      "changed": "11 December 2026",
       "text": [
         "Mirelo, the wandering mage, talks your child through short words and maths puzzles at their own levels. He speaks with your device's own voice, and your child answers by tapping. Claude, an AI made by Anthropic, writes what he says; the puzzles and the right answers always come from the game itself.",
-        "Is it on? No, not until you turn it on in the parent portal, Limits and safety, What the game shows, Teacher Mirelo: live talks from an AI service, or in For grown-ups in the game. With it off, Mirelo uses lessons built into the game and nothing is sent.",
-        "Who can use it? A family with Mirelo talks: the talks a day of a Supporter plan, then talk sparks. A talk is up to 12 replies.",
+        "Is it on? No, not until you turn it on in the parent portal, Limits and safety, Tutoring with Mirelo (AI), Tutoring with Mirelo, or in For grown-ups in the game. With it off, Mirelo uses lessons built into the game and nothing is sent.",
+        "Who can use it? A family with tutoring talks: the talks a day of a Guardian or Family plan, Lifetime's talks, or a Tutoring pack (see Talks with Mirelo: plans and packs, dreneric.com/help/mirelo-talks/). A talk is up to 12 turns.",
         "What is sent to the AI? Your child's maths or words level, the kinds of questions they find hard, the puzzle the game picked with its three answers, a few game facts (such as blocks dug or gems found) and the talk so far. Never your child's name, any ID, their voice or anything typed. Anthropic deletes what it receives within 30 days and does not use it to train its AI.",
         "What if something sounds wrong? Your child can tap Something wrong? during a talk. Only the talk's words and the date come to our team to check, and they are deleted once checked or after 90 days."
       ]

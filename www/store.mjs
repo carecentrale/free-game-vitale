@@ -7,7 +7,7 @@
 // game words and the kind of device. Nothing in the game or in a page opened from the Android app leads here
 // (Google Play's payments rule): a visit that started in the app hides every Store link (drenerics.fromApp).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { STORE_TEXT, storeFromApp, storeCountry, storeHave, storeCard, storeMine } from '/store-rules.mjs';
+import { STORE_TEXT, storeFromApp, storeCountry, storeHave, storeCard, storeMine, TUTOR_KEYS, plansWithTutor } from '/store-rules.mjs';
 
 const SUPABASE_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
@@ -30,12 +30,12 @@ async function storeStart() {
   const [plansR, pricesR, setR, sessR] = await Promise.all([
     fetch('/data/portal.json', { cache: 'no-cache' }).then(r => r.json()).catch(() => null),
     sb.from('product_prices').select('product_id,country,currency,cents').eq('country', country),
-    sb.from('market_settings').select('key,value').in('key', ['buy_live', 'web_pay']),
+    sb.from('market_settings').select('key,value').in('key', ['buy_live', 'web_pay', ...TUTOR_KEYS]),
     sb.auth.getSession(),
   ].map(p => Promise.resolve(p).catch(() => ({}))));
-  const plans = ((plansR && plansR.plans && plansR.plans.list) || []).filter(p => p.product);
   const prices = (pricesR && pricesR.data) || [];
   const set = Object.fromEntries(((setR && setR.data) || []).map(r => [r.key, Number(r.value)]));
+  const plans = plansWithTutor(((plansR && plansR.plans && plansR.plans.list) || []).filter(p => p.product), set);   // SPEC-138: the tutoring row
   const open = set.buy_live === 1 && set.web_pay === 1;
   const session = sessR && sessR.data && sessR.data.session;
   let sup = null, subs = [], buys = [];

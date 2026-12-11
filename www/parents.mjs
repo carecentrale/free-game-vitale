@@ -1,7 +1,8 @@
 // The parent portal and the parents page (www/admin.html at /parents). Moved out of the page in SPEC-084, so the page a
 // visitor receives holds only what a visitor may see. The owner's cards are in www/owner-admin.html.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
-import { glanceNumbers, glanceHtml } from '/glance.mjs';   // SPEC-098: Your child at a glance, the same card as the game and the parents page
+import { glanceNumbers, glanceHtml } from '/glance.mjs';
+import { TUTOR_KEYS, plansWithTutor } from '/store-rules.mjs';   // SPEC-138: the plans' tutoring row   // SPEC-098: Your child at a glance, the same card as the game and the parents page
 
 const SUPABASE_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
@@ -156,7 +157,7 @@ async function load() {
   showPart(fromOld && portalIsOwner ? 'owner' : (location.hash || '#home').slice(1));
   setTimeout(() => moneyBackWeb().catch(() => {}), 500);   // SPEC-079: back from Google for the money level
   { const sp = storeBuyTake(); if (sp && !payResult) storeBuyOpen(sp).catch(() => {}); }   // SPEC-029: Buy in the Official Store
-  if (payResult) { const pr2 = payResult; payResult = null; showPart('membership'); const m = $('memberMsg'); if (m) m.textContent = pr2.ok ? 'Thank you! Your plan turns on as soon as Stripe confirms the payment (usually within a minute).' : "The payment didn't go through. Nothing was charged."; }
+  if (payResult) { const pr2 = payResult; payResult = null; showPart('membership'); const m = $('memberMsg'); if (m) m.textContent = pr2.ok && pr2.plan === TUTOR_PACK_WEB.id ? 'Thank you. Tutoring pack is ready.' : pr2.ok ? 'Thank you! Your plan turns on as soon as Stripe confirms the payment (usually within a minute).' : "The payment didn't go through. Nothing was charged."; }
   $('insightsBar').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Insights: the owner's account only (SPEC-040)
   if (session.user.email !== OWNER_EMAIL) $('insightsCard').classList.add('hide');
   $('marketCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Market prices: the owner's account only (SPEC-050 J)
@@ -1009,7 +1010,8 @@ async function landingSupport() {
     if (!p || !box || box.querySelector('[data-lportal="support"]')) return;
     box.insertAdjacentHTML('beforeend', `<div class="lpart" data-lportal="support"><h3>${esc(p.name)}</h3><p>${esc(p.line)}</p></div>`);
     const n = document.getElementById('lpartsLine'); if (n && n.dataset.six) n.textContent = n.dataset.six;
-    landingPlans(list.plans);
+    let nums = {}; try { nums = await sb.from('market_settings').select('key,value').in('key', TUTOR_KEYS); } catch (e) {}   // SPEC-138: the tutoring row
+    landingPlans({ ...list.plans, list: plansWithTutor(list.plans.list, Object.fromEntries(((nums && nums.data) || []).map(r => [r.key, Number(r.value)]))) });
   } catch (e) {}
 }
 // A7, Plans for families (SPEC-084 with SPEC-100): only while offers are on. Prices are Google Play's for the visitor's
@@ -1075,7 +1077,7 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
-const AGREED = { terms: '10 December 2026', privacy: '11 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
+const AGREED = { terms: '11 December 2026', privacy: '11 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
 const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set", 9: 'What to teach' };   // 9: SPEC-121 (between 6 and 7)
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {
@@ -1097,6 +1099,10 @@ function funnelGuessCountry() {
 }
 async function funnelPlans() {
   if (!PORTAL) { try { PORTAL = await (await fetch('/data/portal.json', { cache: 'no-cache' })).json(); } catch (e) { return null; } }
+  if (PORTAL.plans && !PORTAL.plans.tutorDone) {   // SPEC-138: each plan's tutoring talks, from the owner's numbers (read once)
+    PORTAL.plans.tutorDone = true;
+    try { const { data } = await sb.from('market_settings').select('key,value').in('key', TUTOR_KEYS); PORTAL.plans.list = plansWithTutor(PORTAL.plans.list, Object.fromEntries((data || []).map(r => [r.key, Number(r.value)]))); } catch (e) {}
+  }
   return PORTAL.plans;
 }
 // Google Play's price for the country, from the server; null when it cannot be read (nothing is guessed)
@@ -1343,7 +1349,7 @@ async function payBack(kind) {
     try { m = JSON.parse(sessionStorage.getItem(PAY_BACK) || 'null'); sessionStorage.removeItem(PAY_BACK); } catch (e) {}
     history.replaceState(null, '', '/parents');
     if (!m || !m.token || !(Date.now() - m.at < 30 * 60e3)) return;
-    const P = await funnelPlans(), p = (P && P.list.find(x => x.id === m.plan)) || (m.plan === WM_PACK_WEB.id ? WM_PACK_WEB : null);   // SPEC-133: extra waymarks
+    const P = await funnelPlans(), p = (P && P.list.find(x => x.id === m.plan)) || (m.plan === WM_PACK_WEB.id ? WM_PACK_WEB : m.plan === TUTOR_PACK_WEB.id ? TUTOR_PACK_WEB : null);   // SPEC-133: extra waymarks; SPEC-138: the tutoring pack
     let box = $('payBox');
     if (m.change) { showPart('membership'); memberView = 'step'; renderMembership(parentState); payPend = m; return payFinish(); }   // SPEC-127: a plan change after the new sign-in
     if (!box && p) { if (m.where === 'funnel') { funnelShow('<div class="card fcard" id="payBox"></div>', 4, m.plan); } else { showPart('membership'); $('memberBody').innerHTML = '<div class="card" id="payBox"></div>'; } box = $('payBox'); await payRender(box, p, m.where); }
@@ -1724,13 +1730,13 @@ const MARKET = [
   ['ai_warn', 'engine', 80, 10, 100, false, 'Warn at this share of the AI cap (%)'],
   ['prod_supporter_monthly_on', 'products', 0, 0, 1, false, 'Supporter Monthly: offered (1) or not (0)'],
   ['prod_supporter_monthly_gems', 'products', 0, 0, 100000, false, 'Supporter Monthly: gems with the first month'],
-  ['prod_supporter_monthly_talks', 'products', 1, 0, 1000, false, 'Supporter Monthly: Mirelo talks a day'],
+  ['prod_supporter_monthly_talks', 'products', 1, 0, 1000, false, 'Guardian (Supporter Monthly): tutoring talks with Mirelo a day (SPEC-138)'],
   ['prod_supporter_lifetime_on', 'products', 0, 0, 1, false, 'Supporter Lifetime: offered (1) or not (0)'],
   ['prod_supporter_lifetime_gems', 'products', 1000, 0, 100000, false, 'Supporter Lifetime: gems once (the first gift)'],
-  ['prod_supporter_lifetime_talks', 'products', 365, 0, 10000, false, 'Supporter Lifetime: Mirelo talks (in all)'],
+  ['prod_supporter_lifetime_talks', 'products', 365, 0, 10000, false, 'Lifetime: tutoring talks with Mirelo (in all, once)'],
   ['prod_family_monthly_on', 'products', 0, 0, 1, false, 'Family (monthly): offered (1) or not (0). Create family_monthly in Play Console first'],
   ['prod_family_monthly_gems', 'products', 0, 0, 100000, false, 'Family: gems with the first month'],
-  ['prod_family_monthly_talks', 'products', 1, 0, 1000, false, 'Family: Mirelo talks a day'],
+  ['prod_family_monthly_talks', 'products', 2, 0, 1000, false, 'Family: tutoring talks with Mirelo a day, shared by the family\'s children (SPEC-138)'],
   // 0.6.206 (SPEC-100 E): paying by card on the website through Stripe (owner only); the server and the database read them
   ['web_pay', 'engine', 0, 0, 1, false, 'Pay by card on the website (Stripe): 1 on. Only once the Stripe keys are set in Supabase'],
   ['stripe_tax', 'engine', 0, 0, 1, false, 'Stripe Tax adds sales tax at checkout: 1 on (needs Stripe Tax set up in Stripe)'],
@@ -2170,6 +2176,13 @@ const MARKET = [
   ['prod_waymarks_5_on', 'products', 0, 0, 1, false, '5 extra waymarks: offered (1) or not (0). Follows wm_pack_live'],
   ['prod_waymarks_5_gems', 'products', 0, 0, 100000, false, '5 extra waymarks: gems with it (0)'],
   ['prod_waymarks_5_talks', 'products', 0, 0, 1000, false, '5 extra waymarks: talks with it (0)'],
+  // SPEC-138 (EPIC-18): the Tutoring pack and tutoring talks (the database reads them)
+  ['prod_tutoring_pack_100_on', 'products', 0, 0, 1, false, 'Tutoring pack, 100 talks: offered (1) or not (0). Create tutoring_pack_100 in Play Console (and Stripe) first; offers wait for buy_live'],
+  ['prod_tutoring_pack_100_gems', 'products', 0, 0, 100000, false, 'Tutoring pack: gems with it (0)'],
+  ['prod_tutoring_pack_100_talks', 'products', 100, 0, 1000, false, 'Tutoring pack: tutoring talks in a pack'],
+  ['prod_tutoring_pack_100_days', 'products', 365, 30, 1095, false, 'Tutoring pack: days to use the talks (use-by date after the purchase)'],
+  ['tutor_note_days', 'mirelo', 30, 1, 90, false, 'Days before a pack\'s use-by date when grown-ups see a note in Activity'],
+  ['tutor_plan_cost', 'mirelo', 0.13, 0, 5, true, 'Planning cost of one full tutoring talk (CAD), used by the AI costs card until there are real talks'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
   ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['learning', 'Learning subjects and French (owner only)', []], ['map', 'Map and travel (owner only)', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
@@ -2654,7 +2667,8 @@ function renderActivity() {
       `<div class="muted">This is the game last saved to the cloud (${new Date((P.save.at || Date.now())).toLocaleString()}).</div>`;
   }
   h += dunWebHtml(P);   // 0.6.163 (SPEC-090): dungeon counts from the cloud save, last 90 days
-  $('activityBody').innerHTML = supHoldNote(P) + h;   // SPEC-083: the note 30 days (and 7) before extra saves are deleted
+  $('activityBody').innerHTML = supHoldNote(P) + '<div id="tutorSoon"></div>' + h;   // SPEC-083: the note 30 days (and 7) before extra saves are deleted
+  tutorSoonNote().then(x => { const el = $('tutorSoon'); if (el) el.innerHTML = x; });   // SPEC-138: the note before pack talks reach their use-by date
   if ($('emailBody')) $('emailBody').innerHTML = P.ready ? portalRows(['email_reports', 'email_requests'], P.settings) + '<div class="muted" style="margin-top:6px">Emails go only to your verified sign-in address' + (P.email ? ' (' + esc(P.email) + ')' : '') + ', from reports@send.dreneric.com. Every email has an unsubscribe link.</div>' : '';
 }
 const psSel = (k, list, cur, label, bare) => bare ? `<select data-ps="${k}" aria-label="${label}" style="padding:8px;min-width:140px">${list.map(([v, l]) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`).join('')}</select>`
@@ -2811,7 +2825,8 @@ const WEB_CTL = {
   castle_chats: S => psSel('castle_chats', [['off', 'Off'], ['on', 'On']], S.castle_chats || 'off', 'Castle chats', true),
   chat_spark_cap: S => psSel('chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day']), S.chat_spark_cap ?? 10, 'Extra chats a day from sparks, at most', true),
   // SPEC-027 (migration 0064): Teacher Mirelo's live talks, off until a grown-up turns them on
-  mirelo_live: S => psSel('mirelo_live', [['off', 'Off'], ['on', 'On']], S.mirelo_live || 'off', 'Teacher Mirelo: live talks from an AI service', true),
+  mirelo_live: S => psSel('mirelo_live', [['off', 'Off'], ['on', 'On']], S.mirelo_live || 'off', 'Tutoring with Mirelo', true),
+  tutor_talks: () => { setTimeout(() => tutorTalksRender().catch(() => { const b = $('tutorTalksBox'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="tutorTalksBox" class="muted">Loading...</div>'; },   // SPEC-138
   chat_history: () => { setTimeout(() => loadChatsNow().catch(() => { const b = $('chatsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="chatsNow" class="muted">Loading...</div>'; },
   // 0.6.262 (SPEC-092): play time, off to start. Minutes: one select a day group (5-minute steps up to 12 hours, or No limit),
   // for every day, weekdays and weekends, or each day; bedtime 6:00 to 10:00 pm or Off; all devices or each device
@@ -2826,6 +2841,61 @@ function portalRows(ids, S) {
   return '<div class="prows">' + ids.map(portalRow).filter(r => r && portalHere(r) && WEB_CTL[r.id] && (r.id !== 'extra_waymarks' || wmPackShown)).map(r =>
     `<div class="prow" data-row="${r.id}"><div><b>${esc(r.name)}</b><div class="muted">${esc(r.line)}</div></div>${WEB_CTL[r.id](S)}</div>`).join('') + '</div>';
 }
+// ---- Tutoring talks and the Tutoring pack (SPEC-138, EPIC-18) ----
+// The grown-up's Tutoring talks line: today's plan talks used and left, the pack talks left and each pack's use-by date
+// (tutor_mine), and Buy a tutoring pack (product tutoring_pack_100) with the website's card payment: the same pay step as
+// the plans (a new sign-in and the limit for real money). The pack shows only while it is on sale: the owner's buy_live,
+// web_pay and prod_tutoring_pack_100_on, and a price for this country. In the Android app the pack is in For grown-ups,
+// Account, Support the game (Google Play). Tutoring talks are their own balance, apart from Castle chats' talk sparks.
+const TUTOR_PACK_WEB = { id: 'tutoring', product: 'tutoring_pack_100', name: 'Tutoring pack, 100 talks', per: 'once' };
+const TUTOR_PACK_LINE = '100 tutoring talks with Mirelo, for all the children on your account. One-time purchase. Does not renew. Use the talks within 12 months. Talks from your plan are used first each day, then the pack. Tutoring must be turned on in Limits and safety for talks to be used.';
+let tutorPackShown = false, tutorPackChecked = 0;
+async function tutorPackCheck() {
+  if (Date.now() - tutorPackChecked < 60000) return tutorPackShown;
+  tutorPackChecked = Date.now();
+  let on = false;
+  try { const { data } = await sb.from('market_settings').select('key,value').eq('key', 'prod_tutoring_pack_100_on'); on = !!(data && data[0] && Number(data[0].value) === 1); } catch (e) {}
+  tutorPackShown = on && !FROM_APP && await payWebOn() && !!(await funnelPrice('tutoring_pack_100', funnelCountry || (parentState && parentState.profile && parentState.profile.country) || funnelGuessCountry()));
+  return tutorPackShown;
+}
+let tutorMineAt = 0, tutorMineVal = null;   // tutor_mine, read at most once a minute (Activity and Limits both show it)
+async function tutorMine(force) {
+  if (!force && tutorMineVal && Date.now() - tutorMineAt < 60000) return tutorMineVal;
+  const r = await sb.rpc('tutor_mine');
+  if (!r.error) { tutorMineVal = r; tutorMineAt = Date.now(); }
+  return r;
+}
+const tutorDate = d => new Date(d).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+function tutorTalksHtml(T, packOn) {
+  if (!T) return '<span class="muted">Not available right now.</span>';
+  const lines = [];
+  lines.push(T.plan_day > 0 ? `Today from your plan: <b>${T.plan_used}</b> used, <b>${T.plan_left}</b> left (of ${T.plan_day} a day).` : 'Your plan has no tutoring talks a day (Free: Mirelo teaches with his built-in lessons).');
+  lines.push(`Pack talks left: <b>${Number(T.pack_left) || 0}</b>.`);
+  for (const l of T.lots || []) lines.push(`${Number(l.left)} of ${Number(l.talks)} talks${l.use_by ? `, use by ${esc(tutorDate(l.use_by))}` : ''}${l.soon ? ' <b style="color:#c0392b">(soon)</b>' : ''}.`);
+  if (!T.live) lines.push('<span class="muted">Tutoring with Mirelo is off, so no talks are used.</span>');
+  return lines.map(x => `<div>${x}</div>`).join('') + (packOn ? `<div style="margin-top:6px"><b>${esc(TUTOR_PACK_WEB.name)}</b><div class="muted">${esc(TUTOR_PACK_LINE)}</div><button data-tutorpack="buy">Buy a tutoring pack</button></div>` : '');
+}
+async function tutorTalksRender() {
+  const box = $('tutorTalksBox'); if (!box) return;
+  const [{ data, error }, packOn] = await Promise.all([tutorMine(), tutorPackCheck()]);
+  box.classList.remove('muted');
+  box.innerHTML = error ? 'Not available right now.' : tutorTalksHtml(data, packOn);
+}
+// Activity: a note 30 days (the owner's tutor_note_days) before a pack's talks reach their use-by date (as Supporter saves)
+async function tutorSoonNote() {
+  try {
+    const { data } = await tutorMine();
+    const soon = ((data && data.lots) || []).filter(l => l.soon && l.use_by);
+    return soon.map(l => `<div class="card" style="border-color:#c0392b"><b>Tutoring pack</b>: ${Number(l.left)} talks left, to use by ${esc(tutorDate(l.use_by))}. Talks not used by then end, and are not refunded.</div>`).join('');
+  } catch (e) { return ''; }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-tutorpack]'); if (!b) return;
+  const box = $('tutorTalksBox'); if (!box) return;
+  box.innerHTML = '<div class="card" id="payBox"></div>';
+  await payRender($('payBox'), TUTOR_PACK_WEB, 'support');
+});
+// ---- end of tutoring talks ----
 // ---- Extra waymarks (SPEC-133, EPIC-17) ----
 // 5 more waymarks for one hero the grown-up picks (product waymarks_5), bought with the website's card payment (the same pay
 // step: a new sign-in and the limit for real money). Shown only while it is on sale: the owner's wm_pack_live, buy_live and
@@ -3418,7 +3488,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Teacher Mirelo live talks', share_spots: 'Share waymarks and travel invites with friends', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Tutoring with Mirelo', share_spots: 'Share waymarks and travel invites with friends', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
 const histVal = (k, v) => k === 'subjects' ? subjHistWords(v) : k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);
@@ -3677,10 +3747,16 @@ function renderAi() {
     `Anthropic's limit: ${esc(SYNC_WORDS[cap.sync_state || 'not_yet'])}${cap.sync_state === 'ok' ? ' (US$ ' + (cap.limit_usd_cents / 100).toFixed(2) + ')' : ''}` +
     (cap.sync_state && cap.sync_state !== 'ok' ? ' <a href="https://platform.claude.com/settings/limits" target="_blank" rel="noopener"><button class="secondary">Open Anthropic billing</button></a>' : '') + '</div>' +
     '<div style="margin-top:6px"><b>Cost per talk, last 30 days</b>: ' + ((A.models || []).length ? A.models.map(m => esc(m.model) + ' CAD ' + Number(m.per_talk).toFixed(4) + ' (' + m.talks + ' talks)').join('; ') : 'no live talks yet') + '</div>' +
-    '<table style="margin-top:6px"><tr><th>Product</th><th>Talks it gives</th><th>Money kept per talk</th><th>Break-even</th></tr>' + (A.products || []).map(p => {
-      const below = p.per_talk !== null && per > 0 && p.per_talk < per;
-      return `<tr><td>${esc(p.name)}</td><td>${p.talks ? p.talks + (p.kind === 'subs' ? ' a month' : '') : '<span class="muted">none</span>'}</td><td>${p.per_talk !== null ? 'CAD ' + Number(p.per_talk).toFixed(4) : '<span class="muted">-</span>'}</td>` +
-        `<td>${below ? '<b style="color:#c0392b">Below break-even</b>: ' + sug(p) + (p.kind === 'subs' ? ' talks a day' : ' talks') + ' would break even' : p.per_talk !== null && per > 0 ? 'Above' : '<span class="muted">-</span>'}</td></tr>`; }).join('') + '</table>' +
+    // SPEC-138: a tutoring product (a plan's talks, the Tutoring pack) is compared with this month's cost of a tutoring talk
+    // (Mirelo's talks, up to 12 turns), or the owner's planning cost (tutor_plan_cost) before there are any; Castle chats'
+    // talk sparks with the cost of all AI talks
+    '<table style="margin-top:6px"><tr><th>Product</th><th>Kind</th><th>Talks it gives</th><th>Cost per talk</th><th>Money kept per talk</th><th>Break-even</th></tr>' + (A.products || []).map(p => {
+      const tut = A.kinds && A.kinds[p.product_id] === 'tutoring', pp = tut ? (A.tutor_per !== null && A.tutor_per !== undefined ? Number(A.tutor_per) : Number(marketNow.tutor_plan_cost ?? 0.13)) : per;
+      const below = p.per_talk !== null && pp > 0 && p.per_talk < pp;
+      const sugT = q => q.per_talk !== null && pp > 0 ? Math.floor(q.price_cents * (1 - fee / 100) / 100 / pp / (q.kind === 'subs' ? 30 : 1)) : null;
+      return `<tr><td>${esc(p.name)}</td><td>${tut ? 'Tutoring talks' : 'Talk sparks'}</td><td>${p.talks ? p.talks + (p.kind === 'subs' ? ' a month' : '') : '<span class="muted">none</span>'}</td>` +
+        `<td>${pp > 0 ? 'CAD ' + pp.toFixed(4) + (tut && (A.tutor_per === null || A.tutor_per === undefined) ? ' <span class="muted">(planning)</span>' : '') : '<span class="muted">-</span>'}</td><td>${p.per_talk !== null ? 'CAD ' + Number(p.per_talk).toFixed(4) : '<span class="muted">-</span>'}</td>` +
+        `<td>${below ? '<b style="color:#c0392b">Below break-even</b>: ' + (tut ? sugT(p) : sug(p)) + (p.kind === 'subs' ? ' talks a day' : ' talks') + ' would break even' : p.per_talk !== null && pp > 0 ? 'Above' : '<span class="muted">-</span>'}</td></tr>`; }).join('') + '</table>' +
     (due && prods.length ? '<div class="card" style="margin:8px 0"><b>Pricing check due</b> (' + esc(A.month) + '). Last month\'s cost per talk: CAD ' + lastPer.toFixed(4) + '.<table>' + prods.map(p =>
       `<tr><td>${esc(p.name)}</td><td>Kept per talk CAD ${p.per_talk !== null ? Number(p.per_talk).toFixed(4) : '-'}</td><td>Suggested: ${sug(p) ?? '-'} ${p.kind === 'subs' ? 'talks a day' : 'talks'}${sugPrice(p) ? ', or a Google price of CAD ' + sugPrice(p).toFixed(2) + ' (set in Play Console)' : ''}</td>` +
       `<td>${sug(p) !== null ? `<button class="secondary" data-aiaccept="${esc(p.product_id)}:${sug(p)}">Accept</button>` : ''}</td></tr>`).join('') + '</table><button class="secondary" data-aiaccept="none">Leave as it is</button></div>' : '') +
@@ -3952,6 +4028,7 @@ document.addEventListener('click', async e => {
 });
 async function portalStart() {
   try { PORTAL = await (await fetch('/data/portal.json', { cache: 'no-cache' })).json(); } catch (e) { portalRec('fail', 'all'); }
+  await funnelPlans().catch(() => null);   // SPEC-138: the plans' tutoring row, before any plan is drawn
   try {
     const { data } = await sb.from('market_settings').select('key,value').in('key', ['portal_lines', 'portal_days', 'refund_window_hours', 'purchase_lines', 'buy_live', 'web_pay', 'glance_old_days', 'badge_quiz_1', 'badge_quiz_2', 'badge_quiz_3', 'badge_quiz_4', 'badge_quiz_5']);
     const bq = {};

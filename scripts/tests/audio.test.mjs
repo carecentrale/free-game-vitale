@@ -79,5 +79,5 @@ test('the terms page has the music and sounds wording and its new date', () => {
   assert.ok(terms.includes('Music and sounds. Some of the music in the Game is classical music whose compositions are in the public domain.'));
   assert.ok(terms.includes('Some music is by Kevin MacLeod (incompetech.com) and is used under the Creative Commons Attribution 4.0 licence.'));   // SPEC-069
   assert.ok(terms.includes('The sound effects are by Kenney (kenney.nl) and are released under Creative Commons CC0.'));
-  assert.ok(terms.includes('Last updated: 10 December 2026'));   // 0.6.272: Kevin MacLeod's music (SPEC-069); 0.6.269: the Drenerics Official Store (SPEC-029); 0.6.230: who the Game is for (SPEC-125); 0.6.206: card payments on the website (SPEC-100 E); 0.6.159: subscriptions (SPEC-082); 0.6.72: the Twemoji credit was added; 0.6.90: terms for parents (SPEC-039)
+  assert.ok(terms.includes('Last updated: 11 December 2026'));   // 0.6.292: tutoring packs (SPEC-138); 0.6.272: Kevin MacLeod's music (SPEC-069); 0.6.269: the Drenerics Official Store (SPEC-029); 0.6.230: who the Game is for (SPEC-125); 0.6.206: card payments on the website (SPEC-100 E); 0.6.159: subscriptions (SPEC-082); 0.6.72: the Twemoji credit was added; 0.6.90: terms for parents (SPEC-039)
 });
