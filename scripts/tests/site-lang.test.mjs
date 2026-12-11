@@ -117,9 +117,9 @@ test('SPEC-119 part D: a policy page shows another language only when a person a
 
 test('SPEC-119: release notes from before the website spoke French and Spanish stay English, with a line saying so', () => {
   assert.ok(verBefore('0.6.87', SL.SITE_LANG_FROM) && verBefore('0.6.288', '0.6.289') && !verBefore('0.6.289', '0.6.289') && verBefore('0.6.289', SL.SITE_LANG_FROM) && !verBefore('0.7.1', '0.6.300'));
-  const list = [{ v: '0.6.290', title: 'New', items: ['A new thing'] }, { v: '0.6.200', title: 'Old', items: ['An old thing'] }];
+  const list = [{ v: '0.9.1', title: 'New', items: ['A new thing'] }, { v: '0.6.200', title: 'Old', items: ['An old thing'] }];
   const h = releaseNotesPage(list);
-  assert.match(h, /<section class="note" id="v0\.6\.290">/);
+  assert.match(h, /<section class="note" id="v0\.9\.1">/);
   assert.match(h, /<section class="note" id="v0\.6\.200" translate="no">/);
   const t = SL.segments(h).map(s => s.text);
   assert.ok(t.includes('A new thing') && !t.includes('An old thing'));
