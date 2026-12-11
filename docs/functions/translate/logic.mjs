@@ -287,3 +287,60 @@ export function applyFrDecisions(file, text, rows) {
   }
   return { text: out.join('\n'), fixed, dropped, skipped, target };
 }
+
+// ---- Google Cloud Translation (Nick's choice of 11 Dec 2026, decision card) ----
+// When the owner's tr_model starts with "google" (the Languages card, model box), the job translates with Google's Cloud
+// Translation API (basic, v2) instead of Claude. Only the English lines are sent, as HTML: {placeholders} and the names that
+// stay (the name table) are wrapped so Google leaves them as they are, and the tags of lines written as HTML are kept by
+// Google's HTML mode. Google cannot follow the style guide (tu / vous, words for a 7-year-old) or the name table's word list,
+// and there is no second AI check: a line that passes the check in code is stored as checked with the note GOOGLE_NOTE, so
+// the owner can find them; safety lines (tr_safety), policy lines (wp.) and store lines (ps.) still wait for a person.
+export const GOOGLE_NOTE = 'google: code check only';
+export const isGoogle = S => /^google/.test(String(S && S.model || ''));
+export const GOOGLE_PRICE_PER_M = 20;   // US dollars per million characters sent (the first 500,000 a month are free: counted anyway)
+export const GOOGLE_MAX_LINES = 100, GOOGLE_MAX_CHARS = 25000;   // per request (Google: 128 segments, about 30,000 characters)
+const KEEP = '<span class="notranslate">', KEEP_END = '</span>';
+const hasTags = s => /<\/?[a-z][^>]*>/i.test(s);
+const escHtml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The English line as Google gets it
+export function googleProtect(en, stay = []) {
+  let s = hasTags(en) ? en : escHtml(en);
+  const names = (stay || []).filter(n => typeof n === 'string' && n.trim()).sort((a, b) => b.length - a.length);
+  const parts = [/\{\w+\}/.source, ...names.map(n => '\\b' + reEsc(n) + '\\b')];
+  // only outside tags, so attributes are never touched
+  return s.split(/(<[^>]*>)/).map(p => p.startsWith('<') ? p : p.replace(new RegExp(parts.join('|'), 'g'), m => KEEP + m + KEEP_END)).join('');
+}
+// Google's answer back to a line like the English one
+export function googleRestore(out, en) {
+  let s = String(out || '').replace(/<span class="notranslate">([\s\S]*?)<\/span>/g, '$1');
+  const ent = { '&#39;': "'", '&quot;': '"', '&#x27;': "'" };
+  for (const [e, c] of Object.entries(ent)) if (!en.includes(e)) s = s.split(e).join(c);
+  if (!hasTags(en)) s = s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  return s.replace(/ /g, ' ').trim();
+}
+// The lines in requests of at most GOOGLE_MAX_LINES lines and GOOGLE_MAX_CHARS characters
+export function googleChunks(keys, en, maxLines = GOOGLE_MAX_LINES, maxChars = GOOGLE_MAX_CHARS) {
+  const out = []; let cur = [], n = 0;
+  for (const k of keys) {
+    const c = en[k].length * 1.3 + 40;
+    if (cur.length && (cur.length >= maxLines || n + c > maxChars)) { out.push(cur); cur = []; n = 0; }
+    cur.push(k); n += c;
+  }
+  if (cur.length) out.push(cur);
+  return out;
+}
+export function googleRequest(lang, keys, en, names) {
+  const stay = (names && Array.isArray(names.stay)) ? names.stay : [];
+  return { q: keys.map(k => googleProtect(en[k], stay)), source: 'en', target: lang, format: 'html' };
+}
+export const googleUsd = req => (req.q || []).reduce((s, t) => s + t.length, 0) / 1e6 * GOOGLE_PRICE_PER_M;
+// Google's answer ({ data: { translations: [{ translatedText }] } }) as rows: checked with GOOGLE_NOTE, or held with the code check's reason
+export function takeGoogle(lang, keys, en, answer) {
+  const list = answer && answer.data && Array.isArray(answer.data.translations) ? answer.data.translations : [];
+  if (list.length !== keys.length) return [];
+  return keys.map((k, i) => {
+    const text = googleRestore(list[i] && list[i].translatedText, en[k]), why = codeCheck(en[k], text);
+    return { key: k, lang, en: en[k], text: text || en[k], state: why ? 'held' : 'checked', note: why || GOOGLE_NOTE };
+  });
+}

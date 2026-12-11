@@ -6,6 +6,8 @@
 // With tr_batch 1 it uses Anthropic's Message Batches API (half price, results within 24 hours): a run is two steps (write, then
 // check), each carried on by the schedule's tick (every 30 minutes). With tr_batch 0 it asks directly, a few requests a tick.
 // It stops at the month's AI cap and at its own limit tr_cap_month (US dollars): new lines then stay in English.
+// With the owner's tr_model starting with "google" (Nick's choice of 11 Dec 2026) it translates with Google's Cloud Translation API
+// instead (secret GOOGLE_TRANSLATE_KEY, an API key limited to that API), a few requests a tick, with the check in code only.
 // Secret, set only in Supabase (never in this repository): ANTHROPIC_API_KEY. The schedule's call carries a secret made inside the
 // database and kept in its vault (tr_cron_ok checks it). SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are given by Supabase.
 //
@@ -13,7 +15,8 @@
 // Translate now): the same, started by the owner.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { settingsFrom, usageUsd, enLines, factLines, needWork, chunks, customId, fromCustomId, writerRequest, checkerRequest, answerJson, takeWritten, takeChecked, LANG_WORDS,
-  FR_CHECK_FILES, frCheckItems, frCheckNeed, frBackRequest, frMatchRequest, takeBack, takeMatch } from './logic.mjs';
+  FR_CHECK_FILES, frCheckItems, frCheckNeed, frBackRequest, frMatchRequest, takeBack, takeMatch,
+  isGoogle, googleChunks, googleRequest, googleUsd, takeGoogle, GOOGLE_PRICE_PER_M } from './logic.mjs';
 
 const OWNER = 'yammay@gmail.com';   // the owner's sign-in account (only it may start a run by hand), not the public contact
 const SITE = 'https://dreneric.com';
@@ -25,7 +28,14 @@ const CORS = { 'access-control-allow-origin': SITE, 'access-control-allow-header
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 const headers = () => ({ 'content-type': 'application/json', 'x-api-key': Deno.env.get('ANTHROPIC_API_KEY')!, 'anthropic-version': '2023-06-01' });
 const aiErr = async (r: Response) => { const t = await r.text().catch(() => ''); return new Error('ai ' + r.status + ' ' + ((/"message":\s*"([^"]{0,70})/.exec(t) || [])[1] || '')); };
-const DIRECT_PER_TICK = 4;   // without batches: requests a tick (each writes and checks one chunk)
+const DIRECT_PER_TICK = 4;
+const GOOGLE_CHARS_PER_TICK = 150000;   // Google: characters sent a tick (the whole game and website, about 430,000 a language, in a few hours)
+const GOOGLE_API = 'https://translation.googleapis.com/language/translate/v2';
+async function google(body: unknown): Promise<any> {
+  const r = await fetch(GOOGLE_API, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': Deno.env.get('GOOGLE_TRANSLATE_KEY')! }, body: JSON.stringify(body) });
+  if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error('google ' + r.status + ' ' + ((/"message":\s*"([^"]{0,70})/.exec(t) || [])[1] || '')); }
+  return await r.json();
+}   // without batches: requests a tick (each writes and checks one chunk)
 
 type Job = { id: number; phase: string; batch_id: string; source: string; model: string; lines: number; plan: any; started_at: string };
 
@@ -119,8 +129,9 @@ async function plan(S: any) {
   for (const lang of LANGS) {
     const need = needWork(on.includes(lang) ? en : src.en, await rowsOf(lang));
     waiting += need.length;
-    for (const keys of chunks(need, S.tr_chunk)) {
-      const c = chunkUsd(keys, en, S);
+    const src_ = on.includes(lang) ? en : src.en;
+    for (const keys of (isGoogle(S) ? googleChunks(need, src_) : chunks(need, S.tr_chunk))) {
+      const c = isGoogle(S) ? keys.reduce((n, k) => n + src_[k].length, 0) / 1e6 * GOOGLE_PRICE_PER_M : chunkUsd(keys, en, S);
       if (c > left) { capped = true; break; }
       left -= c; out.push({ lang, keys });
     }
@@ -144,6 +155,23 @@ async function start(source: string, S: any): Promise<Record<string, unknown>> {
   const en: Record<string, string> = {};
   for (const c of p.out) for (const k of c.keys) en[k] = p.en[k];
   const lines = p.out.reduce((s, c) => s + c.keys.length, 0);
+  if (isGoogle(S)) {
+    // Google: requests until GOOGLE_CHARS_PER_TICK characters, the rest on the next ticks
+    let made = 0, held = 0, sent = 0;
+    for (const c of p.out) {
+      const req = googleRequest(c.lang, c.keys, en, p.names), chars = req.q.reduce((n: number, t: string) => n + t.length, 0);
+      if (sent && sent + chars > GOOGLE_CHARS_PER_TICK) break;
+      const a = await google(req);
+      sent += chars;
+      await db.rpc('tr_cost', { p_model: S.model, p_in: chars, p_out: 0, p_usd: googleUsd(req) });
+      const rows = takeGoogle(c.lang, c.keys, en, a);
+      if (rows.length) await db.rpc('tr_put', { p_rows: rows, p_who: 'ai' });
+      made += rows.length; held += rows.filter(r => r.state === 'held').length;
+    }
+    await db.from('tr_jobs').insert({ phase: 'done', source, model: S.model, lines: made, why: (held ? held + ' lines held for a person; ' : '') + 'Google, ' + sent + ' characters' });
+    await note(source, true, { made, approved: made - held, rejected: held }, p.capped ? 'Google, stopped at the monthly limit' : 'Google');
+    return { ok: true, lines: made, chars: sent, waiting: p.waiting };
+  }
   if (!S.tr_batch) {
     // without batches: a few chunks now, the rest on the next ticks
     let made = 0, held = 0;
@@ -267,11 +295,13 @@ Deno.serve(async (req: Request) => {
     }
     if (!allowed) return json({ ok: false, error: 'owner only' }, 403);
     source = byCron ? 'schedule' : 'owner';
-    if (!Deno.env.get('ANTHROPIC_API_KEY')) { await note(source, false, {}, 'the key ANTHROPIC_API_KEY is not set'); return json({ ok: false, error: 'no key' }); }
     const S = await settings();
-    const fc = await frCheckTick(S).catch(e => ({ fr_check: 'failed: ' + String((e as Error)?.message || e).replace(/[^a-zA-Z0-9 _.:-]/g, '').slice(0, 80) }));
+    const keyName = isGoogle(S) ? 'GOOGLE_TRANSLATE_KEY' : 'ANTHROPIC_API_KEY';
+    if (!Deno.env.get(keyName)) { await note(source, false, {}, 'the key ' + keyName + ' is not set'); return json({ ok: false, error: 'no key' }); }
+    // the French list check needs Claude (it compares meanings): it waits while Google translates
+    const fc = isGoogle(S) ? { fr_check: 'waits: needs Claude' } : await frCheckTick(S).catch(e => ({ fr_check: 'failed: ' + String((e as Error)?.message || e).replace(/[^a-zA-Z0-9 _.:-]/g, '').slice(0, 80) }));
     const { data: jobs } = await db.from('tr_jobs').select('*').in('phase', ['write', 'check']);
-    for (const j of jobs || []) await step(j as Job, S);
+    if (!isGoogle(S)) for (const j of jobs || []) await step(j as Job, S);   // Claude batches only
     const { data: still } = await db.from('tr_jobs').select('id').in('phase', ['write', 'check']).limit(1);
     if (still && still.length) return json({ ok: true, waiting: 'batch', ...fc });
     return json({ ...(await start(source, S)), ...fc });

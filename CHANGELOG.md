@@ -153,6 +153,16 @@ Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one versio
 - Spark-funded Mirelo talks of 0.6.271 end: talk sparks stay for Castle chats only.
 - The help article's title, address and description avoid the word "tutor" (SPEC-102's rule for page titles and descriptions: "no tutor"); its questions are the spec's. The game's list of changes says only "Grown-ups can see how many talks with Mirelo are left today" (children read it, and plan names stay out of the game); the website's What is new carries the spec's note, with "every paid plan" for the plan names.
 
+## Server and website, 11 Dec 2026 (no new game version): translations by Google Cloud Translation (Nick's choice, EPIC-13)
+- The translation job (`docs/functions/translate/`) can translate with Google's Cloud Translation API instead of Claude: it does so when the owner's translation model (Languages card, model box) starts with `google` (set to `google-nmt`). Only the English lines are sent, as HTML; `{placeholders}` and the names that stay (the name table) are marked so Google leaves them alone, and HTML tags are kept. Up to 150,000 characters a tick (every 30 minutes); the cost is counted at US$ 20 a million characters against the job's monthly limit. Secret `GOOGLE_TRANSLATE_KEY` (an API key limited to Cloud Translation), set in Supabase only.
+- Service providers page: Google Cloud Translation (AI writing tools), new "Last updated".
+- Tests: `scripts/tests/translate-google.test.mjs` (new).
+- Checked: the fast tests. Not checked: a real run (the key is set up after this commit), the quality of Google's French and Spanish.
+
+### Built differently
+- Google can't follow the style guide (tu for children and vous for grown-ups, words a 7-year-old understands) or the name table's word list, and there is no second AI check: a line that passes the check in code (same placeholders, tags, numbers, no added link, not much longer) is stored as Checked with the note "google: code check only", so the owner can find them in the Languages card. Safety lines, policy pages (wp.) and store lines (ps.) still need a person's approval, as before.
+- The French list check (SPEC-122) needs Claude to compare meanings: it waits while Google translates.
+
 ## Tools, 11 Dec 2026 (no new game version, game still 0.6.291): the Google Play page and release notes ready for French and Spanish (SPEC-120 version 1, EPIC-13)
 - `scripts/store-lang.mjs` (new): the store page's short and full description (`docs/STORE_LISTING.md`) and this release's note (`docs/play/release-note.txt`) become `ps.` lines in `www/lang/site-en.json`, so the translation job translates them with the website (grown-ups' words, vous / usted, Google's rules for families: nothing promotional, no prices or offers). The game's name is never translated.
 - `scripts/lang-pull.mjs` keeps a `ps.` line only when a person approved it, and writes `docs/play/listing-fr.json` / `listing-es.json` (with Google's language codes: fr-FR, fr-CA; es-419, es-ES, es-US) and `docs/play/release-note-fr.txt` / `release-note-es.txt` only when every line is approved and fits Google's limits (title 30, short 80, full 4,000, note 500). A file that is no longer complete is removed.
