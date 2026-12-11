@@ -15,3 +15,4 @@ after 2 days if Android vitals shows no rise in crashes or freezes (settings: `d
 |---|---|---|---|---|---|
 | 2026-12-09 18:36Z | github | - | status | - | OK: first check with the release key. internal 0.6.222 (95), closed 0.6.153 (59), production nothing (read only) |
 | 2026-12-10 19:02Z | github | - | listing | - | OK: store words (SPEC-125 first line "A block-building adventure for kids, teens and their families.") and 13 pictures sent, on Nick's yes of 10 Dec 2026; target audience and rating unchanged |
+| 2026-12-11 12:25Z | Nicola (Publish in Play Console, by hand: Google's API does not list the Early access track) | 0.6.259 | early access | 100% | OK: build 121 on the Early access track "Early access", 177 countries and the rest of the world, open invites unlimited (SPEC-135). Production from 2026-12-18 12:25Z at the earliest |

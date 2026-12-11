@@ -81,13 +81,14 @@ test('the release log has its table, and the guide answers "How do I get the new
   assert.match(rel, /PLAY_RELEASE_KEY/);
 });
 
-test('SPEC-135: the help answer "Can I try the game early on Google Play?" (Playing) is ready, hidden until Early access is live', () => {
+test('SPEC-135: the help answer "Can I try the game early on Google Play?" is shown since Early access went live (11 Dec 2026)', () => {
   const help = JSON.parse(read('www/data/help.json'));
   const a = help.articles.find(x => x.id === 'open-test');
   assert.ok(a, 'the open test answer is in www/data/help.json');
   assert.equal(a.title, 'Can I try the game early on Google Play?');
   const text = a.text.join(' ');
-  assert.equal(a.section, 'playing');
+  assert.equal(a.section, 'grownups', 'Playing is the guide page: articles live under For grown-ups');
+  assert.ok(!a.hidden, 'shown while Early access is live');
   assert.match(text, /anyone can join Early access from Google Play/);
   assert.match(text, /move to the full game automatically/);
   assert.match(text, /private feedback through Google Play/);
