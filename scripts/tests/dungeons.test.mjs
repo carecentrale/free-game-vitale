@@ -525,3 +525,23 @@ test('SPEC-087 last kinds (0.6.191): the three new team rooms need everyone, fro
   for (const k of ['gate', 'split', 'twin']) { assert.equal(A.pzKind(k).play, 'team'); assert.equal(typeof A.pzKind(k).stand, 'function'); }
   assert.match(game, /const me = H2\.map\(h => h\.key\)\.sort\(\)\.indexOf\(String\(pid\)\)/, 'the place in the team comes from the presence keys already there');
 });
+test('0.6.295 (Nick, 11 Dec 2026: "the jar...is words"): the toll room is real things: a chest at the gate that fills with coin stacks, coins with their value, no signs on posts', () => {
+  const K = A.pzKind('change');
+  for (let i = 0; i < 100; i++) {
+    const p = A.pzRoom('change', 'toll' + i, ctxFor(i), []);
+    let st = p.st, v = K.view(p, st).pieces;
+    assert.ok(v.every(pc => pc.text === undefined), 'no word signs');
+    const box = v.find(pc => pc.k === 'box'), coins = v.filter(pc => pc.coin !== undefined);
+    assert.equal(box.kit, 'chest'); assert.equal(box.coins, 0); assert.equal(box.num, '0');
+    assert.ok(box.z > 5, 'the chest stands at the gate, not in the way in');
+    assert.equal(coins.length, p.purse.length); coins.forEach((c, j) => assert.equal(c.coin, String(p.purse[j])));
+    for (const pc of coins) for (const q of coins) if (+pc.coin > +q.coin) assert.ok(pc.r > q.r, 'a bigger value is a bigger coin');
+    for (const a of p.sol) st = K.act(p, st, a);
+    v = K.view(p, st).pieces;
+    assert.equal(v.find(pc => pc.k === 'box').coins, p.sol.length, 'one coin stack in the chest for each coin paid');
+    assert.equal(v.find(pc => pc.k === 'box').num, String(p.toll));
+    assert.ok(v.filter(pc => pc.sel).every(pc => pc.z > 4 && pc.z < 6.4), 'paid coins wait in front of the chest');
+  }
+  assert.match(game, /if \(pc\.coin !== undefined\) return dunCoin\(/); assert.match(game, /if \(pc\.kit\) return dunKitPiece\(pc\)/);
+  assert.match(game, /set = new Set\(\['blkLava', 'blkStone', 'blkDark', 'chest', 'chestGold', 'coins',/, 'the coin stacks load with every look');
+});

@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.295: a real toll chest (Nick's report of 11 Dec 2026: "the jar...is words")
+- The Exact change room: the "In the box" word sign is now the KayKit chest (CC0, already in the game) at the gate, under the toll sign. A coin stack (KayKit coin_stack_medium, now loaded with every dungeon look) appears on the chest for each coin paid, and a brass plate on its front shows the total. The coins are gold discs standing on stone pedestals with their value on both faces (bigger values are bigger coins); a chosen coin turns blue-rimmed and waits in front of the chest. Without the look's models a wooden box stands in.
+- New pieces any room kind can use: `coin` (dunCoin) and `kit` (dunKitPiece: a kit model with coin stacks and a number plate).
+- LESSONS.md: use a 3D object wherever one can show something, from the models in the game first, then the PM (Nick's rule of 11 Dec 2026). BUGS.md row added.
+- Tests: dungeons.test.mjs "0.6.295", browser test "Toll room of real things". Checked: the fast tests, the browser tests for the toll room, shut rooms and every view kind, and pictures of the room in the cloud browser. Not checked: on Nick's phone.
+
 ## 0.6.294: no more signs peeking through a closed gate, and a bug log (Nick's report of 11 Dec 2026)
 - Below, the next room's signs and pieces showed through the gate's bars, cut into pieces: over the toll room's gate a small sign read "C py he atte n" (the next room's "Copy the pattern"). A room behind a shut gate now draws its pieces only once every puzzle room before it is solved (`dunRoomShut`, `dunShowRooms`), and they take no taps or hint arrow until then. A resumed run shows them again for rooms already solved.
 - New `docs/BUGS.md`: every reported bug (open and fixed, with the version seen, the cause, the fix version and the lesson), backfilled from 5 Dec 2026. CLAUDE.md step 0 now has builders read it with `docs/LESSONS.md`; a new LESSONS.md line under "Things drawn on top of each other".

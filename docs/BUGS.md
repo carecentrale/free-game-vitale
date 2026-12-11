@@ -26,6 +26,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 11 Dec 2026, Nick (phone) | Dungeons | The toll room's coin box was a word sign ("In the box: 7") and the coins were number signs on posts | 0.6.275 | Built with word signs although 3D models (chest, coin stacks) were in the game | 0.6.295 | Things drawn on top of each other |
 | 11 Dec 2026, Nick (phone) | Dungeons | Over the toll room's gate, a small sign read "C py he atte n": letters missing | 0.6.275 | It was the next room's sign ("Copy the pattern") seen through the gate's bars; rooms behind a shut gate were drawn and could be tapped | 0.6.294 | Things drawn on top of each other |
 | 10 Dec 2026, Nick | Dungeons | Frames stopped for a moment on each new dungeon floor | before 0.6.290 | Shader programs and the shadow light were made inside a frame | 0.6.290 | Smooth frames |
 | 10 Dec 2026, Nick | Dungeons | Walking out of a dungeon did not work as expected | before 0.6.286 | See CHANGELOG 0.6.286 | 0.6.286 | Movement, places and collision |

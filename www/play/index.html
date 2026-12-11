@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.294">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.295">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -5670,8 +5670,11 @@ const PUZZLE_KINDS = [
     tip: (p, h) => txt('Try the {0} coin. Add up what is in the box.', [p.purse[h.c]]),
     view(p, st) {
       const paid = p.purse.reduce((s, v, i) => s + (st.on[i] ? v : 0), 0);
-      const pieces = [{ k: 'box', at: 'stand', x: 6, z: 2, up: 1.6, w: 1.6, h: 0.5, text: txt('In the box: {0}', [paid]), bg: '#2b2238', fg: '#ffe9a8' }];
-      p.purse.forEach((v, i) => pieces.push({ k: 'c' + i, at: 'stand', x: pzRow(p.purse.length, i), z: st.on[i] ? 3 : 5, up: 1.0, w: 0.55, h: 0.55, text: String(v), bg: '#d9b45a', fg: '#2b2238', sel: st.on[i], a: { c: i } }));
+      // 0.6.295 (Nick, 11 Dec 2026: "the jar...is words"): a real toll chest at the gate that fills with coin stacks, its total on a
+      // brass plate; chosen coins wait in front of it; real coins with their value on both faces, bigger for bigger values, instead of signs on posts
+      const vals = [...new Set(p.purse)].sort((a, b) => a - b), n = st.on.filter(Boolean).length;
+      const pieces = [{ k: 'box', at: 'floor', x: 6, z: 6.4, kit: 'chest', coins: n, num: String(paid) }];   // at the gate, under the toll sign
+      p.purse.forEach((v, i) => pieces.push({ k: 'c' + i, at: 'stand', x: pzRow(p.purse.length, i), z: st.on[i] ? 5.3 : 3.2, up: st.on[i] ? 0.25 : 0.8, coin: String(v), r: 0.2 + 0.06 * vals.indexOf(v), sel: st.on[i], a: { c: i } }));
       return { pieces, sign: [txt('Toll: {0} gem coins. Exact change only!', [p.toll])] };
     } },
   { id: 'letters', no: 37, name: 'Letter runes', subject: 'Words', play: 'solo', w: 8, est: 80, goal: 'Spell the word with the letter runes', words: true,
@@ -6780,7 +6783,7 @@ function dunLookPieces(P, setting, key) {
 }
 // The kit pieces a look can use (what is loaded on entering a floor of that look)
 function dunLookKit(look) {
-  const S = DUN_LOOK_SET[look] || DUN_LOOK_SET.halls, set = new Set(['blkLava', 'blkStone', 'blkDark', 'chest', 'chestGold', 'vaultGate', 'gate', 'caveGate', 'cog', 'wall', ...S.floor, ...S.blk, ...(S.things || [])]);
+  const S = DUN_LOOK_SET[look] || DUN_LOOK_SET.halls, set = new Set(['blkLava', 'blkStone', 'blkDark', 'chest', 'chestGold', 'coins', 'vaultGate', 'gate', 'caveGate', 'cog', 'wall', ...S.floor, ...S.blk, ...(S.things || [])]);
   for (const k of [...(S.wall || []), ...(S.bold || [])]) set.add(k);
   if (S.cave) { set.add('rock'); set.add('timber'); set.add('blkGold'); set.add('blkSilver'); set.add('blkCopper'); }
   if (S.ceil) set.add(S.ceil);
@@ -9212,6 +9215,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.295', title: 'A real toll chest', items: [
+    'The toll gate in the dungeons has a real chest: pay with gold coins that show their value, and watch the coins pile up in the chest.',
+  ] },
   { v: '0.6.294', title: 'Clear signs in the dungeons', items: [
     'Signs of the next dungeon room no longer peek through a closed gate in pieces: each room shows its signs once its gate opens.',
   ] },
@@ -23240,7 +23246,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.294';
+const VERSION = '0.6.295';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29582,8 +29588,42 @@ function dunGridLabel(grid, w, h) {
   const tex = new THREE.CanvasTexture(cv);
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: false }));
 }
+// ---- Real things instead of signs (0.6.295, Nick, 11 Dec 2026: "look for 3d assets before making random signs") ----
+// A coin: a gold disc standing on its edge, its value on both faces (pc.coin, radius pc.r, origin at its foot); chosen: a blue rim
+function dunCoin(text, r = 0.25, sel = false) {
+  const g = new THREE.Group(), col = sel ? 0x3b6fd8 : 0xb8902e;
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.07, 28), new THREE.MeshLambertMaterial({ color: col, emissive: sel ? 0x203a80 : 0x3a2a08 }));
+  disc.rotation.x = Math.PI / 2; disc.position.y = r; g.add(disc);
+  for (const side of [1, -1]) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d');
+    c.fillStyle = '#e8c45a'; c.beginPath(); c.arc(64, 64, 60, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = sel ? '#3b6fd8' : '#a8801e'; c.lineWidth = sel ? 12 : 7; c.beginPath(); c.arc(64, 64, 52, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#5a3a08'; c.font = 'bold ' + (text.length > 1 ? 58 : 72) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, 64, 68);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(r * 1.9, r * 1.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, alphaTest: 0.5, fog: false }));
+    face.position.set(0, r, side * 0.04); if (side < 0) face.rotation.y = Math.PI; g.add(face);
+  }
+  g.userData.top = r * 2 + 0.35;
+  return g;
+}
+// A kit model as a piece (pc.kit), with coin stacks on it (pc.coins) and a brass plate with a number in front (pc.num). Without
+// the look's models (they failed to load) a wooden box stands in.
+function dunKitPiece(pc) {
+  const g = new THREE.Group(), m = dunKitOn && dunKitModel(pc.kit);
+  if (m) { m.rotation.y = Math.PI; g.add(m); } else { const b = dunBox(0.9, 0.6, 0.6, 0x8a5a2b); b.position.y = 0.3; g.add(b); }
+  const bb = new THREE.Box3().setFromObject(g), top = bb.max.y;
+  for (let k = 0; k < Math.min(pc.coins || 0, 6); k++) {
+    const c = dunKitOn && dunKitModel('coins', 0.5) || dunBox(0.18, 0.12, 0.18, 0xe8c45a);
+    c.position.set(((k % 3) - 1) * 0.22, top + Math.floor(k / 3) * 0.12, (k % 2 ? 0.08 : -0.06)); g.add(c);
+  }
+  if (pc.num !== undefined) { const plate = dunLabel(pc.num, 0.5, 0.34, '#d9b45a', '#3a2408', true); plate.position.set(0, top * 0.55, bb.min.z - 0.04); plate.rotation.y = Math.PI; g.add(plate); }   // on the chest's front, toward a hero walking in
+  g.userData.top = top + 0.6;
+  return g;
+}
+// ---- end of real things instead of signs ----
 function dunPieceMesh(pc) {
   if (pc.thing) return dunThing(pc.thing);
+  if (pc.coin !== undefined) return dunCoin(pc.coin, pc.r, pc.sel);
+  if (pc.kit) return dunKitPiece(pc);
   if (pc.vox) { const g = new THREE.Group(), s = pc.s || 0.28; for (const [x, y, z] of pc.vox) { const b = dunBox(s * 0.96, s * 0.96, s * 0.96, DUN_PZCOL[pc.bg] || 0xd9b45a); b.position.set(x * s, y * s, z * s); g.add(b); } return g; }
   if (pc.grid) return dunGridLabel(pc.grid, pc.w || 1, pc.h || 1);
   return dunLabel(pc.text === undefined ? '' : pc.text, pc.w || 0.8, pc.h || 0.8, pc.sel ? '#3b6fd8' : dunCss(pc.bg) || '#f6e3c6', pc.sel ? '#ffffff' : dunCss(pc.fg) || '#4a2e14', true);
@@ -29591,7 +29631,7 @@ function dunPieceMesh(pc) {
 // A view's x runs left to right as the hero walks in (0.6.188: the camera looks along +z, so world x runs right to left)
 function dunPiecePlace(o, pc, rm) {
   const x = dunWX(12 - pc.x), z = dunWZ(rm.z0 + (pc.z || 0));
-  if (pc.at === 'floor') { o.position.set(x, dunWY(DUN_ON_FLOOR), z); if (!pc.vox && !pc.thing) dunFlat(o.userData.face || o); }
+  if (pc.at === 'floor') { o.position.set(x, dunWY(DUN_ON_FLOOR), z); if (!pc.vox && !pc.thing && !pc.kit) dunFlat(o.userData.face || o); }
   else if (pc.at === 'wall') { o.position.set(x, dunWY(pc.up || 4), DUN_Z0 + rm.z1 + 0.48); o.rotation.y = Math.PI; }
   else if (pc.at === 'wallW' || pc.at === 'wallE') { const w = pc.at === 'wallW'; o.position.set(w ? DUN_X0 + 1.02 : DUN_X0 + DUN_W - 1.02, dunWY(pc.up || 2), z); o.rotation.y = w ? Math.PI / 2 : -Math.PI / 2; }
   else { o.position.set(x, dunWY(0), z); o.rotation.y = Math.PI; }
@@ -29600,10 +29640,10 @@ function dunPieceMake(pc) {
   if (pc.gear) return dunGearMake(pc);
   const m = dunPieceMesh(pc);
   if (pc.at !== 'stand') { m.userData.face = m; return m; }
-  const g = new THREE.Group(), up = pc.up === undefined ? 1.2 : pc.up, h = pc.thing || pc.vox ? 0 : (pc.h || 0.8) / 2;
+  const obj = pc.thing || pc.vox || pc.coin !== undefined, g = new THREE.Group(), up = pc.up === undefined ? 1.2 : pc.up, h = obj ? 0 : (pc.h || 0.8) / 2;
   m.position.y = up; g.add(m); g.userData.face = m;
-  const post = pc.thing || pc.vox ? dunBox(0.5, up, 0.5, 0x7a6a58) : dunBox(0.08, Math.max(0.1, up - h), 0.08, 0x6b5a48);
-  post.position.y = (pc.thing || pc.vox ? up : up - h) / 2; g.add(post);
+  const post = obj ? dunBox(0.5, up, 0.5, 0x7a6a58) : dunBox(0.08, Math.max(0.1, up - h), 0.08, 0x6b5a48);
+  post.position.y = (obj ? up : up - h) / 2; g.add(post);
   return g;
 }
 // ---- Rooms behind a shut gate (0.6.294, Nick's report of 11 Dec 2026) ----
@@ -29616,7 +29656,7 @@ function dunViewDraw(rm) {
   const K = pzKind(rm.kind), v = K.view(rm.p, rm.st), have = rm.pv || (rm.pv = {}), seen = new Set(), shut = dunRoomShut(rm);
   for (const pc of v.pieces) {
     seen.add(pc.k);
-    const sig = JSON.stringify([pc.at, pc.up, pc.w, pc.h, pc.text, pc.bg, pc.fg, pc.grid, pc.sel, pc.thing, pc.vox, pc.s, pc.gear]);
+    const sig = JSON.stringify([pc.at, pc.up, pc.w, pc.h, pc.text, pc.bg, pc.fg, pc.grid, pc.sel, pc.thing, pc.vox, pc.s, pc.gear, pc.coin, pc.r, pc.kit, pc.coins, pc.num]);
     let e = have[pc.k];
     if (e && e.sig !== sig) { dunPieceDrop(e); e = null; }
     if (!e) {

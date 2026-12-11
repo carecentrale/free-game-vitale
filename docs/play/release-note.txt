@@ -1,1 +1,1 @@
-Signs of the next dungeon room no longer peek through a closed gate in pieces: each room shows its signs once its gate opens.
+The toll gate in the dungeons has a real chest: pay with gold coins that show their value, and watch the coins pile up in the chest.

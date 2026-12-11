@@ -7018,6 +7018,29 @@ test('Rooms behind a shut gate: a later room\'s pieces are hidden and take no ta
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [phoneGame()] }));
 
+// 0.6.295 (Nick, 11 Dec 2026: "the jar...is words"): the toll room's chest and coins are 3D things
+test('Toll room of real things: the chest model is drawn with a coin stack for each coin paid; coins are tapped through to an open door', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await page.evaluate(() => { const D = window.gameTest.dun; const w = { dun_tries: 99 }; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'change' ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); });
+    await dunWaitIn(page);
+    const r = await page.evaluate(() => {
+      const D = window.gameTest.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'change'), out = { i };
+      if (i < 0) return out;
+      D.goTo(6, P.rooms[i].z0 + 1, 0.01, Math.PI); D.tick(0.01);
+      const g0 = D.gears(i); out.box0 = g0.box.meshes; out.coinText = Object.entries(g0).filter(([k]) => k !== 'box').every(([, v]) => v.text && v.meshes >= 4);
+      const sol = D.room(i).p.sol; out.tapped = sol.every(a => D.tapPiece(i, a));
+      out.box1 = D.gears(i).box.meshes; out.paid = sol.length; out.solved = D.plan().rooms[i].solved;
+      return out;
+    });
+    assert.ok(r.i >= 0, 'a toll room ' + JSON.stringify(r));
+    assert.ok(r.box0 >= 3, 'the chest is a model with its brass plate ' + JSON.stringify(r));
+    assert.ok(r.coinText, 'every coin is a disc with its value on both faces');
+    assert.ok(r.tapped && r.solved, 'paid with the coins, the door opens');
+    assert.ok(r.box1 > r.box0, 'coin stacks are added to the chest ' + JSON.stringify(r));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
+
 // ---- SPEC-101 (0.6.190): double jump to climb up 2 blocks ----
 // A small stone arena is built next to the hero (a wall 2 or 3 blocks high, 2 blocks ahead in +x), and the game's own frames
 // are played (stepFrames), so the checks do not depend on how fast the test machine draws.

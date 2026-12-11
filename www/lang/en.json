@@ -1,5 +1,5 @@
 {
- "v": "0.6.294",
+ "v": "0.6.295",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -1762,7 +1762,6 @@
   "p.1hmni3i": "A grown-up wants to say yes first. Give at a vendor another time.",
   "p.1hpqu3m": "Skip",
   "p.1hwdsxb": "How many gems in the {0}?",
-  "p.1hxbmvs": "In the box: {0}",
   "p.1hzmxtu": "Back",
   "p.1i0607q": "Mission done! The {0} gave you {1} gems.",
   "p.1i6l3v7": "<tr style=\"opacity:.75\"><th></th><th>Seen</th><th>Right first time</th><th>Right after a retry</th><th>Not finished</th><th>Hints used</th><th>Swapped</th></tr>",
