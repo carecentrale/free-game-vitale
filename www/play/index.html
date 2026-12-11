@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.311">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.312">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -5219,7 +5219,7 @@ function wanWindow(tor, S) {
 // A wanderer's home is a castle (or a humstone, in a world without castles) near the start; places of each kind around it
 // within WAN_HOME_R blocks: castle gates, humstones, harbours, shores to fish from, trees to chop, hill tops, open spots to
 // camp. W: { seed, ground, water, inPlay, tree, anchors: [{ x, z }], gates: [{ x, z }], stones: [{ x, z }], masts: [{ x, z }] }
-const WAN_HOME_R = 150, WAN_STEP = 36, WAN_LEG = 600, WAN_WALK = 1.6;
+const WAN_HOME_R = 150, WAN_STEP = 36, WAN_LEG = 600, WAN_WALK = 1.6, WAN_STROLL = 9;   // WAN_STROLL: seconds a stroll step takes (walking, then looking about)
 function wanHome(W, j) {
   const A = W.anchors;
   return A.length ? A[j % A.length] : { x: W.center, z: W.center };
@@ -5251,6 +5251,7 @@ function wanPlaces(W, home) {
   const byHome = (a, b) => Math.hypot(a.x - home.x, a.z - home.z) - Math.hypot(b.x - home.x, b.z - home.z);
   P.camp.sort(byHome);
   P.restAt = P.camp[0] || { x: home.x + 0.5, z: home.z + 0.5, fx: 1, fz: 0 };
+  P.W = W; P.routes = new Map();   // 0.6.312: for walking round castles and cliffs
   return P;
 }
 // The built-in mix of a kind, times the owner's mix and (SPEC-142) the habits: [[act, weight]]
@@ -5300,6 +5301,91 @@ function wanWalk(a, b, t, spd = WAN_WALK) {
   const f = need ? Math.max(0, t) / need : 1;
   return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, walking: true, dir: [b.x - a.x, b.z - a.z], left: 0 };
 }
+// ---- Walking round castles and cliffs (0.6.312, Nick's report of 11 Dec 2026: a wanderer walked up over a castle wall) ----
+// A walk goes round castle walls (and their 2-block edge) and steps of more than one block, by a search on a grid of
+// WAN_GRID blocks over the land-maker's ground only (the seed: never blocks a player placed), so every device finds the
+// same way. Found once for each walk and kept with the home's places (P.routes). No way found: straight, as before.
+const WAN_GRID = 2, WAN_PATH_PAD = 24, WAN_PATH_MAX = 8000;
+function wanH(W, x, z) { return Math.max(W.ground(Math.floor(x), Math.floor(z)), W.water); }
+function wanFree(W, x, z) { return W.inPlay(Math.floor(x), Math.floor(z)) && !W.covers(Math.floor(x), Math.floor(z)); }
+// The straight line a-b is walkable: no castle, no step of more than one block between samples half a block apart
+function wanWay(W, a, b) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d * 4));
+  let h = wanH(W, a.x, a.z);
+  for (let i = 1; i <= n; i++) {
+    const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n;
+    if (!wanFree(W, x, z) && Math.hypot(x - b.x, z - b.z) > 3 && Math.hypot(x - a.x, z - a.z) > 3) return false;
+    const h2 = wanH(W, x, z);
+    if (Math.abs(h2 - h) > 1) return false;
+    h = h2;
+  }
+  return true;
+}
+function wanRoute(P, a, b) {
+  const W = P.W;
+  if (!W) return [a, b];
+  const key = Math.round(a.x * 2) + ',' + Math.round(a.z * 2) + '>' + Math.round(b.x * 2) + ',' + Math.round(b.z * 2);
+  const got = P.routes.get(key);
+  if (got) return got;
+  let out = null;
+  if (wanWay(W, a, b)) out = [a, b];
+  else {
+    const G = WAN_GRID, x0 = Math.min(a.x, b.x) - WAN_PATH_PAD, z0 = Math.min(a.z, b.z) - WAN_PATH_PAD;
+    const nx = Math.ceil((Math.max(a.x, b.x) + WAN_PATH_PAD - x0) / G) + 1, nz = Math.ceil((Math.max(a.z, b.z) + WAN_PATH_PAD - z0) / G) + 1;
+    const cx = i => x0 + (i % nx) * G + 0.5, cz = i => z0 + Math.floor(i / nx) * G + 0.5, idx = (x, z) => Math.round((z - 0.5 - z0) / G) * nx + Math.round((x - 0.5 - x0) / G);
+    const s0 = idx(a.x, a.z), s1 = idx(b.x, b.z), near = i => Math.hypot(cx(i) - a.x, cz(i) - a.z) <= 3 || Math.hypot(cx(i) - b.x, cz(i) - b.z) <= 3;
+    const g = new Map([[s0, 0]]), from = new Map(), open = [[0, s0]], shut = new Set();
+    const hu = i => Math.hypot(cx(i) - cx(s1), cz(i) - cz(s1));
+    let steps = 0, done = false;
+    while (open.length && steps++ < WAN_PATH_MAX) {
+      const i = wanHeapPop(open)[1];
+      if (shut.has(i)) continue;
+      if (i === s1) { done = true; break; }
+      shut.add(i);
+      const ix = i % nx, iz = Math.floor(i / nx), hi = wanH(W, cx(i), cz(i));
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const jx = ix + dx, jz = iz + dz;
+        if (jx < 0 || jz < 0 || jx >= nx || jz >= nz) continue;
+        const j = jz * nx + jx;
+        if (shut.has(j)) continue;
+        if (!near(j) && (!wanFree(W, cx(j), cz(j)) || Math.abs(wanH(W, cx(j), cz(j)) - hi) > G)) continue;
+        if (dx && dz && !near(j) && (!wanFree(W, cx(i) + dx * G, cz(i)) || !wanFree(W, cx(i), cz(i) + dz * G))) continue;   // no cutting a castle's corner
+        const c = g.get(i) + (dx && dz ? 1.414 : 1);
+        if (c < (g.has(j) ? g.get(j) : Infinity)) { g.set(j, c); from.set(j, i); wanHeapPush(open, [c + hu(j), j]); }
+      }
+    }
+    if (done) {
+      const cells = []; for (let i = s1; i !== undefined; i = from.get(i)) cells.push({ x: cx(i), z: cz(i) });
+      cells.reverse(); cells[0] = a; cells[cells.length - 1] = b;
+      out = [a];   // pulled tight: skip every corner the straight line can do without
+      let i = 0;
+      while (i < cells.length - 1) { let j = cells.length - 1; while (j > i + 1 && !wanWay(W, cells[i], cells[j])) j--; out.push(cells[j]); i = j; }
+    } else out = [a, b];
+  }
+  if (P.routes.size > 300) P.routes.delete(P.routes.keys().next().value);
+  P.routes.set(key, out);
+  return out;
+}
+// A small heap for the search: the lowest [cost, cell] first (ties: the lower cell, so every device takes the same way)
+const wanLess = (p, q) => p[0] < q[0] || (p[0] === q[0] && p[1] < q[1]);
+function wanHeapPush(h, v) { h.push(v); let i = h.length - 1; while (i) { const up = (i - 1) >> 1; if (!wanLess(h[i], h[up])) break; [h[i], h[up]] = [h[up], h[i]]; i = up; } }
+function wanHeapPop(h) {
+  const top = h[0], last = h.pop();
+  if (h.length) { h[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < h.length && wanLess(h[l], h[m])) m = l; if (r < h.length && wanLess(h[r], h[m])) m = r; if (m === i) break; [h[i], h[m]] = [h[m], h[i]]; i = m; } }
+  return top;
+}
+// Like wanWalk, along a route of points
+function wanWalkRoute(pts, t, spd = WAN_WALK) {
+  let left = Math.max(0, t);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const g = wanWalk(pts[i], pts[i + 1], left, spd);
+    if (g.walking) return g;
+    left = g.left;
+  }
+  const e = pts[pts.length - 1];
+  return { x: e.x, z: e.z, walking: false, left };
+}
+const wanGo = (P, a, b, t) => wanWalkRoute(wanRoute(P, a, b), t);
 // Where a wanderer is and what they do at a moment. win: wanWindow of the moment; P: their home's places. Answers
 // { x, z, act, pose, hide, walking, dir, face, prop, camp, glow, tree, leg }
 function wanAt(P, w, win, S, blocked) {
@@ -5316,11 +5402,11 @@ function wanAt(P, w, win, S, blocked) {
     const up = t > WAN_LEG - 20;
     return { ...out, x: L.at.x, z: L.at.z, pose: up ? 'cheer' : 'idle', hide: !up, walking: false, glow: up, prop: up ? 'chest' : null };
   }
-  const go = wanWalk(prev, L.at, t - (k === 0 ? 40 : 0));
+  const go = wanGo(P, prev, L.at, t - (k === 0 ? 40 : 0));
   if (go.walking) return { ...out, x: go.x, z: go.z, pose: 'walk', walking: true, dir: go.dir };
   const u = go.left;   // seconds at the place
   if (L.act === 'carry') {
-    const g2 = wanWalk(L.at, L.to, u - 8);
+    const g2 = wanGo(P, L.at, L.to, u - 8);
     if (u < 8) return { ...out, x: L.at.x, z: L.at.z, pose: 'use', walking: false, prop: 'parcel' };   // picking up the parcel
     if (g2.walking) return { ...out, x: g2.x, z: g2.z, pose: 'walk', walking: true, dir: g2.dir, prop: 'parcel' };
     return { ...out, x: L.to.x, z: L.to.z, pose: g2.left < 8 ? 'use' : 'idle', walking: false, prop: g2.left < 8 ? 'parcel' : null, face: [L.to.fx || 0, L.to.fz || 1] };
@@ -5330,10 +5416,12 @@ function wanAt(P, w, win, S, blocked) {
     if (up) return { ...out, x: L.at.x, z: L.at.z, pose: 'cheer', walking: false, glow: true, prop: 'chest' };
     return { ...out, x: L.at.x, z: L.at.z, pose: 'idle', walking: false, hide: down };
   }
-  if (L.act === 'explore') {   // a stroll round the spot
-    const a = u / 25 + w.n, r = 3 + (w.n % 3);
-    const q = { x: L.at.x + Math.cos(a) * r, z: L.at.z + Math.sin(a) * r };
-    return { ...out, x: q.x, z: q.z, pose: 'walk', walking: true, dir: [-Math.sin(a), Math.cos(a)] };
+  if (L.act === 'explore') {   // a stroll round the spot: walk a few steps at walking speed, stop and look about, walk on
+    // (before 0.6.312 they circled at a fifth of walking speed with the walking legs, which looked like sliding: Nick's report)
+    const pt = i => { const a = w.n + i * Math.PI / 4, r = 2.5 + hash3(w.n, k, i % 8, 1021) * 2.5, q = { x: L.at.x + Math.cos(a) * r, z: L.at.z + Math.sin(a) * r }; return !P.W || wanWay(P.W, L.at, q) ? q : { x: L.at.x, z: L.at.z }; };
+    const i = Math.floor(u / WAN_STROLL), a0 = i === 0 ? L.at : pt(i), a1 = pt(i + 1), g = wanWalk(a0, a1, u - i * WAN_STROLL);   // the first step starts where they arrived
+    if (g.walking) return { ...out, x: g.x, z: g.z, pose: 'walk', walking: true, dir: g.dir };
+    return { ...out, x: a1.x, z: a1.z, pose: Math.floor(u / WAN_STROLL) % 2 ? 'look' : 'idle', walking: false, face: [a1.x - L.at.x, a1.z - L.at.z] };
   }
   const R = { ...out, x: L.at.x, z: L.at.z, pose: A.pose, walking: false, prop: A.prop || null };
   if (A.camp) R.camp = { x: L.at.x + 1.6, z: L.at.z + 0.4 };
@@ -10167,6 +10255,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.312', title: 'Wanderers walk better', items: [
+    'Wanderers walk like heroes now: they go round castle walls and cliffs instead of over them, stay on the ground, and stop to look about when they explore.',
+  ] },
   { v: '0.6.311', title: 'New Google Play pictures', items: [
     'The Google Play page now shows the game as it is today, with the new 3D heroes.',
   ] },
@@ -24729,15 +24820,19 @@ function updateWanderers(dt) {
 const wanV3 = new THREE.Vector3();
 function wanInView(x, y, z) { wanV3.set(x, y + 1, z).project(camera); return wanV3.z < 1 && Math.abs(wanV3.x) < 1.1 && Math.abs(wanV3.y) < 1.1; }
 function wanPlace(v, at, dt, ms) {
-  const wet = groundY(Math.floor(at.x), Math.floor(at.z)) < WATER_Y;
-  const top = landTopNow(at.x, at.z) || groundY(Math.floor(at.x), Math.floor(at.z)) + 1, ty = wet ? WATER_Y - 0.4 : top;
+  // the ground under the wanderer where they are drawn (0.6.312: before, the ground at the place they were heading to, so a
+  // wanderer a step behind sank into a block or floated; Nick's report of 11 Dec 2026)
+  const gyAt = (x, z) => { const w2 = groundY(Math.floor(x), Math.floor(z)) < WATER_Y; return { wet: w2, y: w2 ? WATER_Y - 0.4 : landTopNow(x, z) || groundY(Math.floor(x), Math.floor(z)) + 1 }; };
+  let G = gyAt(at.x, at.z), wet = G.wet, ty = G.y;
   let pose = at.hide ? 'idle' : wet && at.walking ? 'swim' : at.pose;
   if (v.x === null || at.hide !== v.hid) { v.x = at.x; v.y = ty; v.z = at.z; }
   else {
     const d = Math.hypot(at.x - v.x, at.z - v.z);
     if (d > 30 && !wanInView(v.x, v.y, v.z) && !wanInView(at.x, ty, at.z)) { v.x = at.x; v.z = at.z; v.y = ty; }
     else if (d > 0.05) { const sp = d > 3 ? 3.2 : Math.max(WAN_WALK, d * 4), s2 = Math.min(d, sp * dt); v.x += (at.x - v.x) / d * s2; v.z += (at.z - v.z) / d * s2; if (d > 0.4) { pose = wet ? 'swim' : 'walk'; v.walkYaw = Math.atan2(at.x - v.x, at.z - v.z); } }
-    v.y += (ty - v.y) * Math.min(1, dt * 8);
+    G = gyAt(v.x, v.z); wet = G.wet; ty = G.y;
+    v.y = ty > v.y ? Math.min(ty, v.y + dt * 6) : v.y + (ty - v.y) * Math.min(1, dt * 8);   // up a step quickly, never inside a block for long
+    if (v.y < ty - 0.5) v.y = ty - 0.5;
   }
   v.hid = at.hide;
   // a monster near: the wanderer swings at it like a hero (the leading device decides the fight, as for the castle guards)
@@ -24841,7 +24936,8 @@ function wanHereHtml() {
 }
 // test only
 function wanTestNear() {
-  const all = wanAllNow().filter(o => o.at && !o.at.hide);
+  const air = new Set(airWanRiding(sharedNow()));   // not one riding the Skyround (SPEC-146 part G): they are drawn aboard
+  const all = wanAllNow().filter(o => o.at && !o.at.hide && !air.has(o.w.n));
   if (!all.length) return null;
   const o = all[0]; px = o.at.x + 2; pz = o.at.z; py = (landTopNow(px, pz) || groundY(Math.floor(px), Math.floor(pz)) + 1);
   return o.w.n;
@@ -25604,7 +25700,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.311';
+const VERSION = '0.6.312';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

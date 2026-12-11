@@ -15,8 +15,9 @@ const cut = (a, b) => { const i = game.indexOf(a), j = game.indexOf(b, i); asser
 const rules = cut('// ---- Wanderers: the rules (SPEC-140, EPIC-19) ----', '// ---- end of wanderers rules ----');
 const world = cut('// ---- Wanderers in the world (SPEC-140, EPIC-19) ----', '// ---- end of wanderers in the world ----');
 const hash3 = cut('function hash3(x, y, z, s) {', 'function noise3');
-const W = vm.runInContext(hash3 + rules + ';({ WAN_LIST, WAN_LINES, WAN_LINE_SETS, WAN_ACTS, WAN_KINDS, wanName, wanCount, wanPick, wanWindow, wanPlaces, wanAt, wanActOf })',
+const W = vm.runInContext(hash3 + rules + ';({ WAN_LIST, WAN_LINES, WAN_LINE_SETS, WAN_ACTS, WAN_KINDS, wanName, wanCount, wanPick, wanWindow, wanPlaces, wanAt, wanActOf, wanRoute, wanWalkRoute })',
   vm.createContext({ Math, Number, Object, Array, JSON }));
+const W2 = W;
 const S = { share: 100, min: 2, max: 32, start: 15, hours: 8, restDay: 0, mix: {}, off: {}, kindOff: {}, seed: 4242, learnMix: 0.7, habit: null };
 
 test('as many wanderers as the world has seats, at least 2 and at most 32 (owner numbers)', () => {
@@ -72,6 +73,37 @@ test('where a wanderer is comes from the clock only, and they never stand near a
   }
   const rest = W.wanAt(P, W.WAN_LIST[0], { on: false, into: 0 }, S, blocked);
   assert.equal(rest.act, 'rest');
+});
+
+test('a walking wanderer moves at walking speed, never slides slowly with walking legs (0.6.312, Nick\'s report)', () => {
+  const land = { seed: 4242, water: 20, center: 0, inPlay: () => true, covers: () => false, ground: () => 24, tree: () => null, anchors: [{ x: 0, z: 0 }], gates: [], stones: [], masts: [] };
+  const P = W.wanPlaces(land, { x: 0, z: 0 });
+  let walks = 0, stops = 0;
+  for (const w of W.WAN_LIST.slice(0, 20)) for (let s = 0; s < 4 * 3600; s += 0.7) {
+    const a = W.wanAt(P, w, { on: true, into: s }, S, null), b = W.wanAt(P, w, { on: true, into: s + 0.1 }, S, null);
+    if (a.act !== 'explore' || b.act !== 'explore' || a.leg !== b.leg) continue;
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    const turn = a.dir && b.dir && (a.dir[0] * b.dir[0] + a.dir[1] * b.dir[1]) < 0.99 * Math.hypot(...a.dir) * Math.hypot(...b.dir);   // a corner in the 0.1 second
+    if (a.pose === 'walk' && b.pose === 'walk' && !turn) { walks++; assert.ok(d > 0.08 && d < 0.17, 'walking speed: ' + d.toFixed(3)); }   // 1.6 blocks a second (a corner can shorten one step)
+    if (a.pose !== 'walk' && b.pose !== 'walk') { stops++; assert.ok(d < 1e-9, 'standing still while not walking'); }
+  }
+  assert.ok(walks > 50 && stops > 50, walks + ' ' + stops);
+  const g = read('build/prototype-3d-v7.html');
+  assert.match(g, /G = gyAt\(v\.x, v\.z\)/, 'the ground under where the wanderer is drawn');
+});
+
+test('walks go round castle walls and steps of more than one block, the same way on every device (0.6.312)', () => {
+  const castle = (x, z) => x >= 40 && x < 60 && z >= -10 && z < 10;   // a castle and its edge
+  const cliff = (x, z) => x >= 100 && x < 104 && z > -15 && z < 15;
+  const W = { water: 20, inPlay: () => true, covers: castle, ground: (x, z) => 24 + (cliff(x, z) ? 6 : 0) };
+  const P = { W, routes: new Map() }, a = { x: 20, z: 0 }, b = { x: 80, z: 0 };
+  const r = W2.wanRoute(P, a, b);
+  assert.ok(r.length > 2, 'goes round');
+  for (let t = 0; t < 120; t += 0.25) { const g = W2.wanWalkRoute(r, t); assert.ok(!(g.x > 41 && g.x < 59 && g.z > -9 && g.z < 9), 'never inside the castle (its 2-block edge may be brushed) at ' + g.x.toFixed(1) + ',' + g.z.toFixed(1)); }
+  assert.deepEqual(W2.wanRoute({ W, routes: new Map() }, a, b), r, 'the same way on every device');
+  const r2 = W2.wanRoute(P, { x: 90, z: 0 }, { x: 115, z: 0 });
+  for (let t = 0; t < 120; t += 0.25) { const g = W2.wanWalkRoute(r2, t); assert.ok(!cliff(Math.floor(g.x), Math.floor(g.z)), 'round the high ground'); }
+  assert.equal(JSON.stringify(W2.wanRoute(P, { x: 0, z: 0 }, { x: 30, z: 5 })), '[{"x":0,"z":0},{"x":30,"z":5}]', 'open land: straight');
 });
 
 test('preset lines only: no text box, no typed words, nothing about a wanderer is sent', () => {
