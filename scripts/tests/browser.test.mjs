@@ -865,7 +865,7 @@ test('the character keeps its full height while standing still, and a jump still
 // A Samsung S22 is about 780 x 360 points held sideways, and 360 x 780 held upright
 const PHONE_WIDE = { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 };
 const PHONE_TALL = { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 };
-const PHONE_CONTROLS = ['stick', 'bJ', 'bH1', 'bH2', 'hudBtn', 'toggle', 'bagBtn', 'settingsBtn', 'teleBtn'];
+const PHONE_CONTROLS = ['stick', 'bJ', 'bRun', 'bH1', 'bH2', 'hudBtn', 'toggle', 'bagBtn', 'settingsBtn', 'teleBtn'];
 
 // Every listed control that is shown must sit fully inside the screen
 async function offScreenControls(page) {
@@ -8611,3 +8611,105 @@ for (const [size, device] of PANEL_SIZES)
       assert.deepEqual([...new Set(english)], [], 'words that stayed English after the change of language:\n' + [...new Set(english)].join('\n'));
       assert.deepEqual(errors.filter(e => !/favicon/.test(e)), []);
     }, { saves: [localGame()], device }));
+
+// ---- SPEC-143 (0.6.298): run and stamina ----
+// A flat stone floor is laid next to the hero and the game's own frames are played (stepFrames), as in SPEC-101.
+const RUN_ARENA = `(() => {
+  const G = window.gameTest, C = G.climb, s0 = C.state(), x0 = Math.floor(s0.px), z0 = Math.floor(s0.pz), y0 = Math.floor(s0.py + 0.01);
+  for (let x = x0 - 2; x <= x0 + 80; x++) for (let z = z0 - 2; z <= z0 + 2; z++) { C.block(x, y0 - 1, z, false); for (let y = y0; y < y0 + 4; y++) C.block(x, y, z, true); }
+  return { x0, y0, z0 };
+})()`;
+test('SPEC-143: Shift runs at 7 blocks a second and letting go walks at 5; W twice within 300 ms runs, 400 ms apart does not; Quick feet runs at 10.5 with a gold ring; the ring empties after 8 s and the hero walks on', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const A = await page.evaluate(RUN_ARENA);
+    const r = await page.evaluate(A => {
+      const G = window.gameTest, R = G.run, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      const at = () => { G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.setYaw(0); G.stepFrames(Array(6).fill(1 / 60)); };
+      const speed = (frames = 30) => { const a = R.state().px; G.stepFrames(Array(frames).fill(1 / 60)); return Math.round((R.state().px - a) / (frames / 60) * 100) / 100; };
+      const out = {};
+      R.reset(); R.quick(false); at();
+      key('keydown', 'KeyD'); G.stepFrames(Array(6).fill(1 / 60)); out.walk = speed();
+      key('keydown', 'ShiftLeft'); G.stepFrames(Array(3).fill(1 / 60)); out.run = speed(); out.s1 = R.state();
+      key('keyup', 'ShiftLeft'); G.stepFrames(Array(3).fill(1 / 60)); out.back = speed(); key('keyup', 'KeyD');
+      R.reset(); at(); R.quick(true);
+      key('keydown', 'KeyD'); key('keydown', 'ShiftLeft'); G.stepFrames(Array(3).fill(1 / 60)); out.quick = speed(); out.sq = R.state();
+      key('keyup', 'ShiftLeft'); key('keyup', 'KeyD'); R.quick(false);
+      // eight seconds of running: the ring empties, the hero walks on and loses nothing
+      R.reset(); at();
+      key('keydown', 'KeyD'); key('keydown', 'ShiftLeft');
+      for (let i = 0; i < 9; i++) { G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.stepFrames(Array(55).fill(1 / 60)); if (i === 6) out.low = R.state(); }
+      out.empty = R.state(); out.emptyWalk = speed(12);
+      key('keyup', 'ShiftLeft'); key('keyup', 'KeyD');
+      // the ring refills and hides when full
+      G.stepFrames(Array(60 * 5 + 20).fill(1 / 60)); out.full = R.state();
+      // W tapped twice quickly, then held
+      at(); key('keydown', 'KeyW'); key('keyup', 'KeyW'); key('keydown', 'KeyW'); G.setYaw(Math.PI / 2); G.stepFrames(Array(4).fill(1 / 60)); out.dbl = R.state().running;
+      key('keyup', 'KeyW'); G.stepFrames(Array(4).fill(1 / 60)); out.dblUp = R.state().running;
+      key('keydown', 'KeyW'); key('keyup', 'KeyW');
+      return out;
+    }, A);
+    await page.waitForTimeout(420);
+    const slow = await page.evaluate(() => { const G = window.gameTest, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code })); key('keydown', 'KeyW'); G.stepFrames(Array(4).fill(1 / 60)); const on = G.run.state().running; key('keyup', 'KeyW'); return on; });
+    assert.ok(Math.abs(r.walk - 5) < 0.2, 'walking at 5: ' + r.walk);
+    assert.ok(Math.abs(r.run - 7) < 0.2, 'running at 7: ' + r.run);
+    assert.ok(r.s1.running && r.s1.ring && r.s1.look === 'green' && r.s1.first, 'running, green ring, first run recorded: ' + JSON.stringify(r.s1));
+    assert.ok(Math.abs(r.back - 5) < 0.2, 'back to 5 when Shift is let go: ' + r.back);
+    assert.ok(Math.abs(r.quick - 10.5) < 0.3 && r.sq.look === 'gold' && r.sq.v === 1, 'Quick feet: 10.5 and a gold ring that does not drain: ' + r.quick + ' ' + JSON.stringify(r.sq));
+    assert.equal(r.low.look, 'orange', 'orange in the last 2 seconds');
+    assert.ok(!r.empty.running && r.empty.out && r.empty.look === 'grey' && r.empty.ringSay === 'Phew! Catch your breath.', 'empty: ' + JSON.stringify(r.empty));
+    assert.ok(Math.abs(r.emptyWalk - 5) < 0.3, 'out of breath: walking on at 5: ' + r.emptyWalk);
+    assert.ok(r.full.v === 1 && !r.full.ring, 'full again and hidden: ' + JSON.stringify(r.full));
+    assert.equal(r.dbl, true, 'W twice quickly runs');
+    assert.equal(r.dblUp, false, 'letting W go stops');
+    assert.equal(slow, false, 'two taps 400 ms apart do not run');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
+for (const [label, device] of [['tablet', TABLET], ['phone held sideways', PHONE_WIDE], ['phone held upright', PHONE_TALL]]) {
+  test(`SPEC-143 on a ${label}: RUN sits beside JUMP without covering it, lights while running, and stops when the hero stops; it hides in a panel`, { skip, timeout: 240000 }, () =>
+    withGame(async (page, errors) => {
+      await playing(page);
+      const A = await page.evaluate(RUN_ARENA);
+      const r = await page.evaluate(A => {
+        const G = window.gameTest, R = G.run, box = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+        R.reset(); G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.setYaw(0); G.stepFrames(Array(4).fill(1 / 60));
+        const out = { run: box('bRun'), jump: box('bJ'), stick: box('stick'), h1: box('bH1'), shown: R.state().btn, word: document.getElementById('bRun').textContent };
+        R.tap(); G.sky.walk(1, 0, 20, 1 / 60); out.on = R.state();
+        G.stepFrames(Array(4).fill(1 / 60)); out.stopped = R.state();
+        const key = code => dispatchEvent(new KeyboardEvent('keydown', { code }));
+        key('KeyB'); G.stepFrames(Array(2).fill(1 / 60)); out.panel = R.state().btn; key('KeyB'); G.stepFrames(Array(2).fill(1 / 60)); out.after = R.state().btn;
+        return out;
+      }, A);
+      const over = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+      assert.ok(r.shown && r.word === 'RUN', 'shown: ' + JSON.stringify(r));
+      for (const k of ['jump', 'stick', 'h1']) assert.ok(!over(r.run, r[k]), `RUN covers ${k}: ` + JSON.stringify([r.run, r[k]]));
+      assert.ok(Math.abs((r.run.t + r.run.b) / 2 - (r.jump.t + r.jump.b) / 2) < 12 && r.run.r <= r.jump.l, 'beside JUMP, to its left');
+      assert.ok(r.on.running && r.on.lit, 'lit while running: ' + JSON.stringify(r.on));
+      assert.ok(!r.stopped.running && !r.stopped.touch && !r.stopped.lit, 'stopping ends it: ' + JSON.stringify(r.stopped));
+      assert.ok(!r.panel && r.after, 'hidden while the bag is open, back after: ' + JSON.stringify([r.panel, r.after]));
+      assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+    }, { device, saves: [phoneGame()] }));
+}
+
+test('SPEC-143: the first-time tip shows once after a long walk, with the words for keys, and the owner\'s switch off stops running and hides RUN', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const A = await page.evaluate(RUN_ARENA);
+    const r = await page.evaluate(A => {
+      const G = window.gameTest, R = G.run, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      const out = { before: R.state().tip };
+      G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.setYaw(0);
+      key('keydown', 'KeyD'); for (let i = 0; i < 8; i++) G.stepFrames(Array(60).fill(1 / 60)); key('keyup', 'KeyD');
+      out.msg = G.msg; out.after = R.state().tip;
+      R.set({ run_on: 0 }); R.reset(); G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5);
+      key('keydown', 'KeyD'); key('keydown', 'ShiftLeft'); G.stepFrames(Array(20).fill(1 / 60)); out.off = R.state(); key('keyup', 'ShiftLeft'); key('keyup', 'KeyD');
+      R.set({});
+      return out;
+    }, A);
+    assert.equal(r.before, false);
+    assert.equal(r.msg, 'Hold Shift to run!');
+    assert.equal(r.after, true, 'kept with the hero: once');
+    assert.ok(!r.off.running && r.off.why === 'off' && !r.off.btn, 'switched off: ' + JSON.stringify(r.off));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));

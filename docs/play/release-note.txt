@@ -1,1 +1,1 @@
-The website's home page now opens with nothing running in front of it, so a problem like the one on 11 December cannot block it again.
+You can run! Hold Shift, tap W twice, or tap RUN. Watch the little ring: when it is empty, catch your breath for a moment.

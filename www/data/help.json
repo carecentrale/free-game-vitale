@@ -452,6 +452,19 @@
       ]
     },
     {
+      "id": "running",
+      "section": "grownups",
+      "title": "Running and stamina",
+      "path": "/help/running/",
+      "changed": "11 December 2026",
+      "text": [
+        "How do I run? Hold Shift on a computer, or tap W twice and keep holding. On a tablet or phone, tap RUN beside JUMP. On a game controller, press the left stick (L3).",
+        "What is the ring beside my hero? It shows how much run you have left. When it is empty you walk for a few seconds while it fills up again.",
+        "Why can't I run in the dungeons? The Underhum's halls are too narrow, and its jumps are made for walking.",
+        "Can running hurt my child's hero or cost anything? No. Running out only means walking for a few seconds. Nothing is bought, and nothing is lost."
+      ]
+    },
+    {
       "id": "first-dive",
       "section": "grownups",
       "title": "How do I start my first dungeon?",

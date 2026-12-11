@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.297">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.298">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -271,6 +271,23 @@
   #bH1{bottom:76px}
   #bH2{bottom:138px}
   #bSpell{bottom:200px;background:rgba(255,120,30,.55)}
+  /* Run and stamina (SPEC-143): RUN beside JUMP; the ring beside the hero's head, bottom middle through the eyes */
+  #bRun{right:104px;bottom:14px;width:62px;height:62px;border-radius:50%;font-size:14px;padding:0 4px;box-sizing:border-box;text-align:center;line-height:1.05;hyphens:auto;overflow-wrap:anywhere}
+  #bRun.on{background:rgba(63,191,74,.75);box-shadow:0 0 10px 2px #b8ff7a}
+  #bRun.wait{opacity:.4}
+  body.phone #bRun{right:calc(12px + clamp(64px,20vmin,88px) + 10px);bottom:14px;width:clamp(48px,15vmin,62px);height:clamp(48px,15vmin,62px);font-size:12px}
+  body.catOn #bRun{display:none!important}
+  #runRing{position:fixed;left:-200px;top:-200px;width:44px;height:44px;pointer-events:none;z-index:4;opacity:0;transition:opacity .35s}
+  #runRing.show{opacity:1}
+  #runRing.eyes{left:50%!important;top:auto!important;bottom:92px;transform:translateX(-50%)}
+  #runRing svg{width:44px;height:44px;display:block}
+  #runRing .puff{display:none}
+  #runRing[data-look=grey] .puff{display:inline}
+  #runRing[data-look=grey] .shoe{display:none}
+  #runRing[data-look=orange] svg{animation:runPulse 1s ease-in-out infinite}
+  #runRing[data-look=gold] svg{filter:drop-shadow(0 0 4px #ffe680)}
+  @keyframes runPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+  #runRing .say{position:absolute;left:50%;bottom:50px;transform:translateX(-50%);white-space:nowrap;background:rgba(0,0,0,.6);color:#fff;font:bold 14px sans-serif;padding:4px 8px;border-radius:10px}
   /* Volume sliders in Settings: six steps, off at the left; tap or drag (0.6.60) */
   .vol{display:flex;gap:4px;height:48px;margin-top:6px;touch-action:none;cursor:pointer}
   .vol .vs{flex:1;border-radius:8px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:20px;pointer-events:none}
@@ -786,9 +803,11 @@ var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LIN
 <div id="perfBox"></div>
 <div id="slots" class="hide"><div class="box"><div id="slotsBody"></div></div></div>
 <div id="wiz" class="hide"><div class="box"><div id="wizBody"></div><div id="wizErr"></div><div class="nav"><button id="wizBack" class="secondary">Back</button><button id="wizNext">Next</button></div></div></div>
+<div id="runRing" aria-hidden="true"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.25)" stroke-width="5"/><circle class="arc" cx="22" cy="22" r="18" fill="none" stroke-width="5" stroke-linecap="round" pathLength="100" transform="rotate(-90 22 22)"/><g class="shoe"><path d="M12 27 L13 19 Q14 17 16 18 L18 21 Q21 23 25 22 L30 23 Q33 24 33 27 Z" fill="#fff"/><rect x="11.5" y="27" width="22" height="3" rx="1.5" fill="#ddd"/></g><g class="puff"><circle cx="18" cy="24" r="4" fill="#fff"/><circle cx="24" cy="21" r="5" fill="#fff"/><circle cx="28" cy="25" r="3.5" fill="#fff"/></g></svg><div class="say"></div></div>
 <div id="pad">
   <div id="stick"><div id="knob"></div></div>
   <div class="btn" id="bJ" style="right:14px;bottom:14px;width:80px">JUMP</div>
+  <div class="btn" id="bRun">RUN</div>
   <div class="hb" id="bSpell" style="display:none"><span class="sw"></span></div>
   <div class="hb empty" id="bH2"></div>
   <div class="hb empty" id="bH1"></div>
@@ -6861,6 +6880,50 @@ function monEasyWay(isSolid, x, y, z, tx, tz, wantY, r, room) {
 // scramble. A one-block step is a hop.
 const monClimbTime = (power, up) => up <= 1.05 ? 0.25 : power >= 3 ? CLIMB.monFast : CLIMB.monSlow;
 // ---- end of double jump and climbing rules ----
+// ---- Run and stamina: the rules (0.6.298, SPEC-143) ----
+// The owner's numbers: the "Running and stamina" card (owner only), part 'run' of the Market settings, read with the rest
+// (applyMarket). Running is free for every hero, never hurts and needs no food. The stamina ring is one hero meter (part G):
+// a later feature (breath under water, climbing) makes its own runMeter() and its own colours. These rules draw nothing,
+// send nothing, read no clock and use no chance: scripts/tests/run-stamina.test.mjs runs them on their own.
+const RUN = { on: 1, speed: 1.4, max: 10.5, stam: 8, delay: 1, refill: 4, low: 2, restart: 25, dbl: 300, dun: 0, tip: 1 };
+function setRunSettings(v) {
+  Object.assign(RUN, { on: v.run_on, speed: v.run_speed, max: v.run_max_speed, stam: v.run_stamina_s, delay: v.run_refill_delay_s, refill: v.run_refill_s,
+    low: v.run_low_s, restart: v.run_restart_pct, dbl: v.run_dbl_tap_ms, dun: v.run_in_dungeons, tip: v.run_tip });
+}
+// A hero meter: v from 0 (empty) to 1 (full); idle: seconds since it was last used; out: emptied, and not yet back to
+// the restart share; on: in use this frame.
+const runMeter = () => ({ v: 1, idle: 0, out: false, on: false });
+// One step of the meter. want: a run key, the RUN button or L3 is on; can: the hero moves and nothing stops running here;
+// quick: Quick feet (the ring stays full: endless running while it lasts). Returns 'out' on the step the ring empties.
+function runStep(m, dt, want, can, quick) {
+  if (quick) { m.v = 1; m.idle = 0; m.out = false; m.on = !!(want && can); return ''; }
+  if (m.out && m.v >= RUN.restart / 100) m.out = false;   // a quarter full again: running can start (by itself while a key is held)
+  const go = !!(want && can) && !m.out && m.v > 0;
+  let ev = '';
+  if (go) { m.v = Math.max(0, m.v - dt / Math.max(0.5, RUN.stam)); m.idle = 0; if (m.v <= 0) { m.out = true; ev = 'out'; } }
+  else { m.idle += dt; if (m.idle >= RUN.delay) m.v = Math.min(1, m.v + dt / Math.max(0.5, RUN.refill)); }
+  m.on = go && !m.out;
+  return ev;
+}
+// The fastest a running hero goes: walking top speed (with Quick feet when on) times run_speed, never above run_max_speed
+const runTop = walkTop => Math.min(walkTop * RUN.speed, RUN.max);
+// Why running cannot happen here ('' when it can). s: { swim, raft, sky, glide, cat, ledge, go, panel, below }
+function runBlocked(s) {
+  if (!RUN.on) return 'off';
+  for (const k of ['swim', 'raft', 'sky', 'glide', 'cat', 'ledge', 'go', 'panel']) if (s[k]) return k;
+  return s.below && !RUN.dun ? 'below' : '';
+}
+// Two presses of W this close together (milliseconds) start running while W stays held
+const runDblTap = (lastDown, now) => lastDown > 0 && now - lastDown <= RUN.dbl;
+// How the ring looks: hidden, or its colour. Green while running, orange in the last run_low_s seconds, grey when empty,
+// blue while it refills, gold with Quick feet (shown only while running then).
+function runLook(m, quick) {
+  if (quick) return m.on ? 'gold' : '';
+  if (m.out) return 'grey';
+  if (m.on) return m.v * RUN.stam <= RUN.low + 1e-9 ? 'orange' : 'green';
+  return m.v < 1 ? 'blue' : '';
+}
+// ---- end of run and stamina rules ----
 // ---- Monsters keep their room (0.6.228, Nick's report of 9 Dec 2026) ----
 // Monsters piled up on a standing hero, all in the same spot. Now every monster keeps a gap from the others and from every
 // hero's middle (pushed apart a little each frame, never through a wall), and a monster that has followed a hero for
@@ -7853,8 +7916,13 @@ const chunkInPlay = (cx, cz) => inPlay(cx * CS, cz * CS);
 function worldStatus() {
   const g = Number.isFinite(px) ? Math.round(groundY(Math.floor(px), Math.floor(pz))) : '?';
   const at = Number.isFinite(px) ? Math.round(px) + ',' + Math.round(py) + ',' + Math.round(pz) : '?';
-  return txt('World: seed {0} · {1} chunks in memory · {2} changed · {3} blocks drawn · player at {4} · ground here {5}', [seed, chunks.size, edited.size, lastDrawn, at, g]);
+  return txt('World: seed {0} · {1} chunks in memory · {2} changed · {3} blocks drawn · player at {4} · ground here {5}', [seed, chunks.size, edited.size, lastDrawn, at, g])
+    + ' · ' + (ctlSeen ? txt('game controller seen ({0})', [ctlSeen]) : txt('no game controller seen'));
 }
+// SPEC-144 question 1: does this browser or the Android app hand a game controller to the game? The browser tells only after a
+// button is pressed. Kept on this device for the status line above; never its name or id, never sent.
+var ctlSeen = '';
+addEventListener('gamepadconnected', e => { ctlSeen = e.gamepad && e.gamepad.mapping === 'standard' ? 'standard' : 'other'; });
 // The solid meshes (water is left out, so a click reaches the ground under it)
 function solidMeshes() {
   const out = [];
@@ -8530,6 +8598,7 @@ function creditsHtml() {
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
+  runKeyDown(e);   // Shift, or W tapped twice: run (SPEC-143)
   if (!(e.target && e.target.tagName === 'INPUT') && (catKey(e) || (e.code === 'KeyE' && staffKeyE()))) { e.preventDefault(); return; }   // at a catapult (0.6.195, SPEC-103): aim keys; E steps up
   if (/^Digit[1-6]$/.test(e.code)) selectSlot(+e.code.slice(5) - 1);
   if (e.code === 'KeyB') toggleBag();
@@ -8538,7 +8607,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF' && !anyPanelOpen()) { const m = mouseAt || { x: innerWidth / 2, y: innerHeight / 2 }; fireAt(m.x, m.y); }
   if (e.code === 'Escape') backAction();
 });
-addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('keyup', e => { keys[e.code] = false; runKeyUp(e); });
 let mouseAt = null;   // where the mouse pointer is on the screen, for the F key. Not kept and not sent.
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') mouseAt = { x: e.clientX, y: e.clientY }; });
 const touch = { J: false };
@@ -8978,7 +9047,7 @@ function selectSlot(i) {
 // wizard) are filled from this table again whenever the language changes. PAGE_PLACES says where each line goes; only an
 // element's first words are changed, so a dot or icon inside it stays.
 const PAGE_WORDS = langTable('page', {
-  powers: 'Powers', map: 'Map', settings: 'Settings', view: 'View', jump: 'JUMP',
+  powers: 'Powers', map: 'Map', settings: 'Settings', view: 'View', jump: 'JUMP', run: 'RUN',
   tabLog: 'Activity log', tabQuests: 'Quests', tabMine: 'My World', tabWorlds: 'Worlds',
   quitAsk: 'Quit the game?', quitSaved: 'Your game is saved first.', quitYes: 'Save and quit', quitLogOff: 'Log off (pick another game)', quitNo: 'Keep playing',
   wizBack: 'Back', wizNext: 'Next',
@@ -8986,7 +9055,7 @@ const PAGE_WORDS = langTable('page', {
   mapM: 'Map (M)', viewName: 'Change view', viewV: 'Change view (V)' });
 // where each line goes: a selector, then the attribute (none: the element's first words)
 const PAGE_PLACES = [
-  ['#powersBtn .pl', 'powers'], ['#mapBtn', 'map'], ['#settingsBtn', 'settings'], ['#viewBtn .pl', 'view'], ['#bJ', 'jump'],
+  ['#powersBtn .pl', 'powers'], ['#mapBtn', 'map'], ['#settingsBtn', 'settings'], ['#viewBtn .pl', 'view'], ['#bJ', 'jump'], ['#bRun', 'run'],
   ['#logTabLog', 'tabLog'], ['#logTabQuests', 'tabQuests'], ['#logTabMine', 'tabMine'], ['#logTabWorlds', 'tabWorlds'],
   ['#quit > div:nth-of-type(1)', 'quitAsk'], ['#quit > div:nth-of-type(2)', 'quitSaved'], ['#quitYes', 'quitYes'], ['#quitLogOff', 'quitLogOff'], ['#quitNo', 'quitNo'],
   ['#wizBack', 'wizBack'], ['#wizNext', 'wizNext'],
@@ -9215,6 +9284,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.298', title: 'You can run!', items: [
+    'You can run! Hold Shift, tap W twice, or tap RUN. Watch the little ring: when it is empty, catch your breath for a moment.',
+  ] },
   { v: '0.6.297', title: 'A steadier website', items: [
     'The website\'s home page now opens with nothing running in front of it, so a problem like the one on 11 December cannot block it again.',
   ] },
@@ -16350,6 +16422,115 @@ function setView(mode, remember = true) {
 }
 document.getElementById('viewBtn').addEventListener('click', () => { if (!anyPanelOpen()) { sfx('tap'); setView(viewMode === 'eyes' ? 'back' : 'eyes'); } });
 
+// ---- Run and stamina in the world (0.6.298, SPEC-143) ----
+// Shift (left or right) while moving, two taps of W within run_dbl_tap_ms (kept held), the RUN button beside JUMP (a tap
+// starts, a tap or stopping ends it), or L3 on a controller (SPEC-144, runPad). The ring (#runRing) floats beside the hero's
+// head, or bottom middle through the eyes. Nothing is saved but the first-time marks (profile.runTip, runFirst, runOutDay);
+// the ring starts full. Friends see the speed itself (presence already carries the position): no new field is sent.
+const runM = runMeter();
+var running = false;          // running this frame (read by the 3D hero, the dust and the tests)
+var runPad = false;           // L3 on a game controller (SPEC-144 sets it)
+let runW = false, runWDown = 0, runTouch = false, runTouchMoved = false, runTouchT = 0, runBy = 'keys', runWhy = '';
+let runDunSaid = null, runPhewAt = -1e9, runWalk = 0, runDustT = 0, runSayT = 0, runLook_ = '', runLean = 0;
+const RUN_TEXT = {
+  phew: 'Phew! Catch your breath.',
+  below: "The Underhum's halls are too narrow to run.",
+  tipKeys: 'Hold Shift to run!', tipTouch: 'Tap RUN to run fast!', tipPad: 'Press L3 to run!' };
+// The way the child plays now: a controller once used (SPEC-144), the on-screen controls, or keys
+var ctlUsed = false;          // a game controller was used last (SPEC-144 sets it)
+const runDevice = () => ctlUsed ? 'controller' : padOn ? 'touch' : 'keys';
+// A press of a run key or button: below in the Underhum it only says why, once per dungeon run
+function runPress(by) {
+  runBy = by;
+  if (dunP && !RUN.dun && RUN.on && DG && runDunSaid !== DG) { runDunSaid = DG; say(RUN_TEXT.below, 3500); }
+}
+function runKeyDown(e) {
+  if (e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') runPress('keys');
+  if (e.code === 'KeyW') { const now = performance.now(); if (runDblTap(runWDown, now)) { runW = true; runPress('keys'); } runWDown = now; }
+}
+function runKeyUp(e) { if (e.code === 'KeyW') runW = false; }
+// The RUN button: a tap starts running (it lights up), a second tap stops it; stopping the hero stops it too
+function runBtnTap() {
+  if (anyPanelOpen()) return;
+  sfx('tap');
+  if (runTouch) { runTouch = false; return; }
+  runTouch = true; runTouchMoved = false; runTouchT = 0; runPress('touch');
+}
+// Every frame, from update(): mv is how far the stick or keys push (0 to 1); returns the speed factor for this frame
+function runTick(dt, mv, s) {
+  runWhy = runBlocked(s);
+  const moving = mv > 0.05, shift = !!(keys.ShiftLeft || keys.ShiftRight);
+  if (runTouch) {   // the RUN button's run ends when the hero stops (or nobody walks within 4 seconds of the tap)
+    if (moving) { runTouchMoved = true; runTouchT = 0; } else if (runTouchMoved || (runTouchT += dt) > 4) runTouch = false;
+    if (runWhy && runWhy !== 'below') runTouch = false;
+  }
+  const want = shift || runW || runTouch || runPad, quick = puOn('run');
+  const ev = runStep(runM, dt, want, moving && !runWhy, quick);
+  const was = running;
+  running = runM.on;
+  if (running && !was && profile && !profile.runFirst) { profile.runFirst = 1; logEvent('run_first', runTouch ? 'touch' : runPad ? 'controller' : runBy); }
+  if (ev === 'out') {
+    const now = performance.now();
+    if (now - runPhewAt > 60000) { runPhewAt = now; runSayT = 2; }
+    const day = torontoDay(trustedNow());
+    if (profile && profile.runOutDay !== day) { profile.runOutDay = day; logEvent('run_out', ''); }
+  }
+  // Part C: once per hero, after walking about 30 blocks in one go above ground, the tip for the device in use
+  if (moving && !running && onGround && !dunP && !runWhy) runWalk += Math.hypot(vx, vz) * dt; else if (!moving) runWalk = 0;
+  if (runWalk >= 30 && RUN.on && RUN.tip && profile && !profile.runTip && !anyPanelOpen()) {
+    profile.runTip = 1; runWalk = 0;
+    const d = runDevice();
+    say(d === 'controller' ? RUN_TEXT.tipPad : d === 'touch' ? RUN_TEXT.tipTouch : RUN_TEXT.tipKeys, 6000);
+    saveGame();
+  }
+  return running ? RUN.speed : 1;
+}
+// The ring, the RUN button, the lean and the dust: every frame after the hero moved
+const RUN_COLS = { green: '#3fbf4a', orange: '#ff9a1f', grey: '#9aa0a6', blue: '#3a8fe8', gold: '#ffc928' };
+let runRingEl = null, runBtnEl = null;
+function runShow(dt) {
+  if (!runRingEl) { runRingEl = document.getElementById('runRing'); runBtnEl = document.getElementById('bRun'); }
+  const quick = puOn('run'), look = runLook(runM, quick);
+  if (runSayT > 0) runSayT -= dt;
+  // the RUN button: hidden where running cannot happen, lit while running, faded while the ring is empty
+  if (runBtnEl) {
+    const hide = !RUN.on || !!runWhy;
+    runBtnEl.style.display = hide ? 'none' : '';
+    runBtnEl.classList.toggle('on', runTouch);
+    runBtnEl.classList.toggle('wait', runM.out && !quick);
+  }
+  if (runRingEl) {
+    const show = !!look || runSayT > 0;
+    runRingEl.classList.toggle('show', show);
+    if (show) {
+      const c = RUN_COLS[look] || RUN_COLS.grey, arc = runRingEl.querySelector('.arc'), v = quick ? 1 : runM.v;
+      if (arc) { arc.style.stroke = c; arc.style.strokeDasharray = (v * 100).toFixed(1) + ' 100'; }
+      runRingEl.dataset.look = look || 'grey';
+      const sayEl = runRingEl.querySelector('.say');
+      if (sayEl) { sayEl.textContent = runSayT > 0 ? RUN_TEXT.phew : ''; sayEl.style.display = runSayT > 0 ? '' : 'none'; }
+      if (viewMode === 'eyes') { runRingEl.classList.add('eyes'); runRingEl.style.left = runRingEl.style.top = ''; }
+      else {
+        runRingEl.classList.remove('eyes');
+        const p = new THREE.Vector3(px, py + HH + 0.15, pz).project(camera);
+        if (p.z < 1) { runRingEl.style.left = ((p.x + 1) / 2 * innerWidth + 34) + 'px'; runRingEl.style.top = ((1 - p.y) / 2 * innerHeight - 22) + 'px'; }
+      }
+    }
+  }
+  // the hero leans a little forward while running; small dust puffs at the feet every few steps
+  runLean += ((running && onGround ? 0.16 : 0) - runLean) * Math.min(1, dt * 8);
+  avatar.rotation.order = 'YXZ'; avatar.rotation.x = runLean;
+  if (running && onGround && (runDustT -= dt) <= 0) { runDustT = 0.32; runPuff(px, py, pz); }
+}
+// A small puff of dust at the feet (fxAdd: shared with every effect, 60 at most)
+function runPuff(x, y, z) {
+  for (let i = 0; i < 3; i++) {
+    const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 0.4;
+    fxAdd({ kind: 'dust', x: x + Math.cos(a) * 0.15, y: y + 0.05, z: z + Math.sin(a) * 0.15, vx: Math.cos(a) * sp, vy: 0.4 + Math.random() * 0.3, vz: Math.sin(a) * sp, g: 1, drag: 3, life: 0.35 + Math.random() * 0.2, size: 0.12, col: 0xd9c7a3, spin: 0 });
+  }
+}
+document.getElementById('bRun').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); runBtnTap(); });
+// ---- end of run and stamina in the world ----
 function update(dt) {
   if (dunResumeRun && !DG && !paused) dunResume();   // back into a dungeon run kept with the game (0.6.172)
   const k = c => !!keys[c];
@@ -16369,7 +16550,10 @@ function update(dt) {
   if (inWater && wasInWater === false) sfx('splash');
   wasInWater = inWater;
   wetT = inWater ? 4 : Math.max(0, wetT - dt);
-  const speed = SPEED * (inWater ? 0.6 : 1) * (puOn('run') ? PU_RUN : 1) / norm;   // Quick feet (SPEC-050 F)
+  const runF = runTick(dt, Math.min(1, Math.hypot(sx, sz)), { swim: inWater, raft: !dunP && (raftOn || !!raftRide), sky: !!(skyRide && skyRide.j !== undefined), glide: !!skyFloat,
+    cat: !!catAt, ledge: !!heroLedge, go: !!goWay, panel: anyPanelOpen(), below: !!dunP });   // running (SPEC-143): 1.4 times, never above run_max_speed
+  const walkTop = SPEED * (inWater ? 0.6 : 1) * (puOn('run') ? PU_RUN : 1);   // Quick feet (SPEC-050 F)
+  const speed = (runF > 1 ? runTop(walkTop) : walkTop) / norm;
   vx = wx * speed;
   vz = wz * speed;
   const skyPrev = [px, py, pz];   // 0.6.145: where the hero stood before this step (a gangplank without a ticket sends them back)
@@ -16463,7 +16647,7 @@ function update(dt) {
   headYaw += (headTarget - headYaw) * ease(HEAD_RATE, dt);
   headGroup.rotation.y = headYaw;
 
-  walkT += dt * (moving && onGround ? 9 : 0);
+  walkT += dt * (moving && onGround ? (running ? 12 : 9) : 0);   // the box hero's steps quicken while running (SPEC-143)
   const swing = Math.sin(walkT) * 0.8;
   legL.rotation.x = swing;
   legR.rotation.x = -swing;
@@ -16484,6 +16668,7 @@ function update(dt) {
   }
 
   squash = Math.max(0, squash - dt * 4);
+  try { runShow(dt); } catch (e) { logError(e, 'running'); }   // the stamina ring, the RUN button, the lean and dust (SPEC-143)
   const sq = squash * 0.2;
   avatar.position.set(px, py, pz);
   avatar.scale.set(1 + sq, 1 - sq, 1 + sq);
@@ -23252,7 +23437,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.297';
+const VERSION = '0.6.298';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23741,6 +23926,9 @@ const MARKET_SETTINGS = [
   ['fd_arrow', 'firstdive', 1, 0, 1],
   ['fd_hint', 'firstdive', 60, 10, 1800],
   ['fd_badge', 'firstdive', 1, 0, 1],
+  // 0.6.298 (SPEC-143): the Running and stamina card (owner only). Each change is a marker on the economy chart (the spec's part D)
+  ['run_on', 'run', 1, 0, 1], ['run_speed', 'run', 1.4, 1, 2, true], ['run_max_speed', 'run', 10.5, 5, 15, true], ['run_stamina_s', 'run', 8, 1, 60, true], ['run_refill_delay_s', 'run', 1, 0, 10, true],
+  ['run_refill_s', 'run', 4, 1, 60, true], ['run_low_s', 'run', 2, 0, 10, true], ['run_restart_pct', 'run', 25, 0, 100], ['run_dbl_tap_ms', 'run', 300, 100, 1000], ['run_in_dungeons', 'run', 0, 0, 1], ['run_tip', 'run', 1, 0, 1],
   // 0.6.190 (SPEC-101): the Jumping and climbing card (owner only). Not economy numbers: no marker on the economy chart
   ['dj_on', 'jump', 1, 0, 1], ['dj_height', 'jump', 2.5, 1.3, 4, true], ['dj_air_jumps', 'jump', 1, 0, 3], ['ledge_reach', 'jump', 2, 1, 3, true], ['ledge_time', 'jump', 0.5, 0.2, 2, true],
   ['mon_climb_on', 'jump', 1, 0, 1], ['mon_climb_fast', 'jump', 0.5, 0.2, 3, true], ['mon_climb_slow', 'jump', 1, 0.2, 5, true], ['mon_detour', 'jump', 6, 0, 12], ['mon_giveup', 'jump', 10, 3, 60], ['dj_tip', 'jump', 1, 0, 1],
@@ -23867,6 +24055,7 @@ function applyMarket(v) {
   HELP.msgsDay = v.help_msgs_day; HELP.replyDays = v.help_reply_days;   // 0.6.157 (SPEC-081)
   setDunSettings(v);   // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards
   setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
+  setRunSettings(v);     // SPEC-143: the Running and stamina card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
@@ -33506,6 +33695,9 @@ function hero3Tick(dt, inWater) {
     const swim = waterDepthAt(p.x, p.y, p.z) >= 2;
     if (o.mv && o.mv[0] !== o.mvSeen) { const first = o.mvSeen === undefined; o.mvSeen = o.mv[0]; if (!first) { hero3Climb(st, o.mv[1] === 'up' ? 'use' : 'jump'); if (o.mv[1] === 'dj') djPuff(p.x, p.y, p.z); } }   // a friend's second jump or pull-up (SPEC-101)
     hero3Step(st, hero3Base(o.spd, false, swim), o.spd, dt);
+    const lean = o.spd > 6 && !swim ? 0.16 : 0;   // a running friend (SPEC-143 part F): seen from the speed alone, leaning, with dust at the feet
+    o.lean = (o.lean || 0) + (lean - (o.lean || 0)) * Math.min(1, dt * 8); o.g.rotation.order = 'YXZ'; o.g.rotation.x = o.lean;
+    if (lean && (o.dustT = (o.dustT || 0) - dt) <= 0) { o.dustT = 0.32; runPuff(p.x, p.y, p.z); }
   }
 }
 // The frame rate: below the floor, far heroes are drawn simpler first (fewer in 3D); this child's own hero stays 3D
@@ -34770,6 +34962,9 @@ window.gameTest = {
   missionHere: m => missionHere(m),
   // 0.6.190 (SPEC-101): double jump and climbing. set: the owner's numbers (the rest at their starting values); block: a stone
   // or air block; state: the hero's climbing state; mons: the monsters' chase and climb
+  run: { set: v => setRunSettings({ ...marketValues([]), ...v }), get settings() { return { ...RUN }; }, quick: on => { puLeft.run = on ? 300 : 0; }, reset: () => { Object.assign(runM, runMeter()); runTouch = runW = false; runPhewAt = -1e9; runSayT = 0; },   // SPEC-143
+    state: () => { const r = document.getElementById('runRing'), b = document.getElementById('bRun'); return { px, py, pz, running, v: runM.v, out: runM.out, why: runWhy, look: runLook(runM, puOn('run')), ring: r.classList.contains('show'), ringSay: r.querySelector('.say').textContent, btn: b.style.display !== 'none', lit: b.classList.contains('on'), faded: b.classList.contains('wait'), touch: runTouch, lean: runLean, tip: !!(profile && profile.runTip), first: !!(profile && profile.runFirst) }; },
+    tap: () => runBtnTap(), walked: v => { runWalk = v; }, drawnAhead: d => chunkDrawn(px + d, pz) },
   climb: { set: v => setClimbSettings({ ...marketValues([]), ...v }), get settings() { return { ...CLIMB }; }, block: (x, y, z, air) => setBlock(x, y, z, air ? T.AIR : T.STONE),
     state: () => ({ px, py, pz, vy, onGround, ledge: heroLedge && { ...heroLedge }, airJumpLeft, jumped, jumpFrom, tip: !!(profile && profile.djTip), mv: climbMv && [...climbMv] }),
     mons: () => enemies.map(e => ({ kind: e.kind, x: e.x, y: e.y, z: e.z, climb: e.climb ? { dur: e.climb.dur, ty: e.climb.ty } : null, giveUp: e.giveUp || 0, stuck: e.stuckT || 0, path: !!e.path, leaving: (e.leaveT || 0) > 0, calm: e.calmT || 0 })),
@@ -35109,6 +35304,7 @@ langTable('power', LABEL);   // the powers' names (SPEC-117 part H)
 langTable('waymarks', WM_TEXT);   // SPEC-133 (EPIC-17)
 langTable('wmNames', WM_NAMES);
 langTable('wmColours', WM_COLOUR_WORDS);
+langTable('run', RUN_TEXT);   // SPEC-143
 // ---- end of languages: the tables ----
 </script>
 </body>
