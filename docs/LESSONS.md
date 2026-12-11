@@ -145,6 +145,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - `window.gameTest` is one object literal: a new hook with the name of an older one is silently replaced by the later key (0.6.254: `castleLife` was already the courtyard count). grep the name before adding a hook.
 - A puzzle crossed on foot is tested by walking it cell by cell (forward or sideways, never a teleport onto each block): every cell the hero's middle passes through counts as a step. Moving to another column always touches a cell beside the path (0.6.260, Falling bridge). A path a child must follow is visible on every row to the goal, or the room says plainly how to find it: a pattern shown once and then left plain reads as a broken room (0.6.261).
 - Things worked out in blocks from the seed and the clock (seats, watches): something cut at a block's end belongs to the next block's first moment too, so look in the block before as well (0.6.305: travellers whose trip was cut at a block's end vanished instead of walking off).
+- Shared worlds (0.6.309): a presence key is a window, not a hero. Anything that must happen once per hero in a world (drawing, saving, leading) must check the hero's tag (`tw`), because one hero can be open in two windows or on two devices.
 
 ## Languages (0.6.263, SPEC-117)
 - Tables of words (`*_TEXT`) stay plain `const` objects where they are written, and are registered with `langTable` in the block at the end of the module script: many tests cut a block out by its marks and run it alone, where a call to `langTable` does not exist.

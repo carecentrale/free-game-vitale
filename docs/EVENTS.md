@@ -435,6 +435,8 @@ Each device in a shared world sends this about its own player to the other devic
 | `fb` | Only on a day this hero earned Fire Boots (0.6.195, SPEC-103): `1`, so friends see the little flames behind the boots. Nothing else | "Your character in a shared world" |
 | `rf` | Only while this hero's raft is out on the water (0.6.255, SPEC-097): its place (across, along), its turn and its look's number, so friends see the raft and can tap it to ride along. Nothing else | "Your character in a shared world" |
 | `cp` | Only while this hero has a companion (0.6.304, SPEC-141, EPIC-19; approved by Nick 11 Dec 2026): the wanderer's number (a game-made person from the game's list of 40), so other devices draw that wanderer beside this hero and no one else can ask them along; in a team run below, up to 3 of [the wanderer's number, their place in the dungeon box], so friends' team rooms see a companion on a plate. Nothing about the child | "Your character in a shared world" |
+| `tw` | In a shared world, with a character id (0.6.309, Nick's choice of 11 Dec 2026): a short tag made on the device from this hero's character id and the world code (a one-way hash: the same only for the same hero in the same world, different in every world, never the id itself), so a second window or device with the same hero is noticed and only one plays | "Your character in a shared world" |
+| `tq` | `1` while this window has not started playing yet (it is asking whether to play here instead of another window with the same hero); not sent once it plays (0.6.309) | "Your character in a shared world" |
 
 ## 9. Other requests that leave the device
 | Record | What | Privacy page row |

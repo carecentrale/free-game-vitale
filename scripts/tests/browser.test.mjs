@@ -119,6 +119,7 @@ async function setupPage(page, base, opts = {}) {
   // The owner's Market settings and catalog (0.6.118): none saved, so the starting values are used. Before 0.6.132 these were
   // aborted like the rest of the internet, and the "Failed to load resource" lines failed every test that checks for errors.
   await page.route(/\/rest\/v1\/market_(settings|catalog)/, route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route(/\/rest\/v1\/wanderer_habits/, route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));   // SPEC-142: the weekly habits (read only)
   await page.route(/\/rest\/v1\/game_settings/, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ value: opts.castleGap || 500 }]) }));
   // opts.audioList: stands in for www/audio/credits.json, so the sound tests have files to ask for
   if (opts.audioList) await page.route(/\/audio\/credits\.json$/, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(opts.audioList) }));
@@ -2290,7 +2291,7 @@ test('the quiz report counts questions seen and right answers for maths and word
     assert.ok(Array.isArray(recent) && recent.length >= 2 && recent.every(r => Array.isArray(r) && r.length === 2 && /^[a-zA-Z]{1,20}$/.test(r[0]) && (r[1] === 0 || r[1] === 1)), 'Mirelo keeps more than kinds: ' + JSON.stringify(recent));
     // Nothing was sent anywhere: every request went to the game's own address or was a library file
     // (reading the owner's settings and Market catalog when the game opens sends nothing about the player: docs/EVENTS.md, part 6)
-    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog)\?/.test(u));
+    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog|wanderer_habits)\?/.test(u));
     assert.deepEqual(out, [], 'requests to other places');
     // The parent area (Settings, For grown-ups and the PIN since 0.6.146) shows the report
     await page.evaluate(PARENT_OPEN_JS);
@@ -2452,7 +2453,7 @@ test('learning level: three right first maths answers give "Maths level 16" with
     await page.reload({ waitUntil: 'domcontentloaded' });
     await playing(page);
     assert.deepEqual(await page.evaluate(() => window.gameTest.quizLevels), kept, 'the levels were not there after reopening the game');
-    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog)\?/.test(u));   // (the owner's settings are only read: nothing about the player is sent)
+    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog|wanderer_habits)\?/.test(u));   // (the owner's settings are only read: nothing about the player is sent)
     assert.deepEqual(out, [], 'requests to other places');
     assert.deepEqual(errors, [], errors.join('\n'));
   }, { saves: [readyGame()], quiz: true }));

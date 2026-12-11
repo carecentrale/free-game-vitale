@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.308">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.309">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -8212,7 +8212,7 @@ function askBox(text, yes = 'Yes', no = 'Cancel') {
 // ---- end of the game's own yes/no box ----
 function bytesToB64(u8) { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
 function saveGame() {
-  if (wiping || activeSlot === null || saveTooNew) return;   // a save made by a newer game is never overwritten (SPEC-050 K)
+  if (wiping || activeSlot === null || saveTooNew || twinGate.out) return;   // twinGate: this hero plays in a newer window   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
       v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), wn: wanSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
@@ -10142,6 +10142,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.309', title: 'One hero, one place', items: [
+    'Open your hero in a second window or on another device and the game asks first: Play here moves your hero there, and the other one stops with "You\'re playing somewhere else".',
+  ] },
   { v: '0.6.308', title: 'Things to do aboard', items: [
     'Help the crew, spot secrets with the telescope, collect sky stamps, carry parcels and sing along with Captain Gusterby.',
     'Look for a ! over the crew: feed the boiler, coil the rope or ring the bell for a few gems. A full round of sky stamps gives you a sky ticket.',
@@ -25565,7 +25568,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.308';
+const VERSION = '0.6.309';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28957,11 +28960,12 @@ function myMeta() {
   // this child's quiz friend or Vital as a character (kind, place, turn only: nothing it says to the child), and the cart it trades with
   const f = friend && friend.state !== 'leave' && !friend.borrowed ? [friend.kind, Math.round(friend.x * 10) / 10, Math.round(friend.y * 10) / 10, Math.round(friend.z * 10) / 10, Math.round(friend.group.rotation.y * 100) / 100] : null;
   const at = DG && DG.team ? [px, py, pz] : dunSavePos() || [px, py, pz];   // below in the Underhum (0.6.163): friends see the hero at the humstone; in a team run, where they are below (SPEC-088)
-  return { name: playerName, nk: profile && profile.own && !wtPublic() ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, air: skyAirMeta(), dg: dunInside() ? 1 : undefined, dt: dunTeamMeta(), mv: climbMv || undefined, ct: catMeta(), cp: cmpMeta(), fb: catBootsMeta(), rf: raftMeta() };   // at a catapult, Fire Boots (0.6.195, SPEC-103)
+  return { name: playerName, nk: profile && profile.own && !wtPublic() ? profile.own.key : undefined, race: profile && profile.race, sex: profile && profile.sex, x: at[0], y: at[1], z: at[2], yaw: avatar.rotation.y, since: joinedAt, n: ++metaN % 1000, f, tk: tradeMerchant() && tradeMerchant().road ? tradeMerchant().road.key : null, dr: dragonMode, mk: missionMarks(), lk: lookMeta(), cl: classMeta(), h3: profile ? hero3Meta() : null, v: VERSION, tw: twinTag(), tq: twinAsking(), air: skyAirMeta(), dg: dunInside() ? 1 : undefined, dt: dunTeamMeta(), mv: climbMv || undefined, ct: catMeta(), cp: cmpMeta(), fb: catBootsMeta(), rf: raftMeta() };   // at a catapult, Fire Boots (0.6.195, SPEC-103)
 }
 function onPresence() {
   if (!channel) return;
   const st = liveState();
+  if (twinCheck(st)) return;   // the same hero is playing here from a newer window or device: this one steps out
   const seen = new Set();
   const before = new Map([...others].filter(([k]) => !hiddenPlayers.has(k)).map(([k, o]) => [k, o.name]));
   for (const key of Object.keys(st)) {
@@ -28969,6 +28973,7 @@ function onPresence() {
     const metas = st[key];
     const m = metas && metas[metas.length - 1];
     if (!m) continue;
+    if (twinSame(m)) { verOff.add(key); continue; }   // this hero in an older window that is stepping out: never drawn twice
     if (!sameVer(m.v)) { verOff.add(key); continue; }   // another version: not part of this device's world (0.6.141)
     verOff.delete(key);
     seen.add(key);
@@ -35187,7 +35192,7 @@ async function worldGetCall(code) {
 }
 let worldNotKeptSaid = '';
 setInterval(async () => {
-  if (!sb || !worldId || !worldDirty || resumeWait || localWorld) return;
+  if (!sb || !worldId || !worldDirty || resumeWait || localWorld || twinGate.out) return;
   const mine = worldSaveMine();
   if (mine === null) return;
   if (mine === false) {   // a visitor: the owner keeps the world
@@ -35939,7 +35944,7 @@ async function wtVisit(code, how) {
 async function wtVisitGo(code, how) {
   WT.here = null;
   if (wtHome) wtPosKeep();   // leaving a visited world for another: remember the spot there
-  if (worldDirty && worldId && !localWorld && worldSaveMine() === true) { try { await worldSaveCall(new Date().toISOString()); } catch (e) {} }
+  if (worldDirty && worldId && !localWorld && !twinGate.out && worldSaveMine() === true) { try { await worldSaveCall(new Date().toISOString()); } catch (e) {} }
   if (!wtHome) wtHome = { code: localWorld ? null : worldId, world: localWorld || !worldId ? encodeWorld() : null, pos: [px, py, pz], yaw: camYaw };
   saveGame();
   if (worldId && !localWorld) { wtRpc('world_leave', { p_code: worldId }); }
@@ -37771,6 +37776,73 @@ document.getElementById('newerGo').addEventListener('click', async () => {
   else newerCard.querySelector('#newerWhy').textContent = 'The new version is not on Google Play yet. Try again soon, or play on your own.';
 });
 // ---- end of same version ----
+// ---- The same hero twice (Nick's choice of 11 Dec 2026) ----
+// The same hero opened in two windows or on two devices was in a shared world twice (two copies, one without a name
+// label). Now one copy plays. Each device sends a short tag made from its hero's character id and the world code
+// (presence tw: a hash, the same only for the same hero in the same world, never the id itself, different in every
+// world), and tq while it has not started playing yet. A window that joins and finds its own hero already playing asks
+// first (Play here, or Not now); on Play here the other window stops saving, leaves the live world and shows "You're
+// playing somewhere else" with its own Play here, which opens the game again so that window takes the hero back.
+const TWIN_KEY = 'kidsgame.twinHere';
+var twinGate = { out: false, state: 'wait' };   // var: saveGame reads it before this line runs. state: wait, ask or ok
+try { if (sessionStorage.getItem(TWIN_KEY)) { twinGate.state = 'ok'; sessionStorage.removeItem(TWIN_KEY); } } catch (e) {}
+let twinKey = '', twinVal;
+function twinTag() {
+  if (!tradeGame || typeof tradeGame.id !== 'string' || !worldId || localWorld) return undefined;
+  const k = worldId + '|' + tradeGame.id;
+  if (k === twinKey) return twinVal;
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
+  for (const ch of 'twin|' + k) { const c = ch.charCodeAt(0); a = Math.imul(a ^ c, 0x01000193) >>> 0; b = Math.imul(b ^ c, 0x5bd1e995) >>> 0; b ^= b >>> 13; }
+  twinKey = k; twinVal = a.toString(36) + b.toString(36);
+  return twinVal;
+}
+const twinSame = m => !!m && typeof m.tw === 'string' && m.tw === twinTag();
+const twinAsking = () => twinGate.state !== 'ok' ? 1 : undefined;   // presence tq: not playing yet, so nobody steps out for it
+// true when this device has stepped out of the world. Called with every presence change.
+function twinCheck(st) {
+  if (twinGate.out) return true;
+  if (!twinTag()) { twinGate.state = 'ok'; return false; }
+  const twins = Object.keys(st).filter(k => k !== pid).map(k => { const ms = st[k]; return [k, ms && ms[ms.length - 1]]; }).filter(([, m]) => twinSame(m) && !m.tq);
+  if (twinGate.state === 'wait') {
+    if (twins.length) { twinGate.state = 'ask'; paused = true; twinAsk.style.display = 'block'; }
+    else twinGate.state = 'ok';   // the next presence step sends tq no more
+    return false;
+  }
+  if (twinGate.state === 'ask') return false;
+  for (const [key, m] of twins) if (Number.isFinite(m.since) && (m.since > joinedAt || (m.since === joinedAt && key > pid))) { twinStepOut(); return true; }
+  return false;
+}
+const twinBtn = (id, label, main) => `<button id="${id}" style="min-height:44px;padding:8px 18px;margin:0 8px 0 0;border-radius:999px;font-size:16px;font-weight:800;cursor:pointer;` +
+  (main ? 'border:0;background:#2e852e;box-shadow:inset 0 -4px 0 #1f5f1f;color:#fff' : 'border:2px solid #9a6a3c;background:#fff6e6;color:#5a3416') + `">${label}</button>`;
+const twinMake = (id, title, why, buttons) => {
+  const c = document.createElement('div');
+  c.id = id; c.style.cssText = updCard.style.cssText;
+  c.innerHTML = `<div style="font-size:17px;font-weight:900;color:#864e1a">${title}</div><div style="font-size:14px;margin:2px 0 10px">${why}</div>` + buttons;
+  document.body.appendChild(c);
+  return c;
+};
+const twinAsk = twinMake('twinAsk', txt('This hero is already playing'), txt('Your hero is playing in this world in another window or on another device. Play here instead? The other one will stop.'),
+  twinBtn('twinYes', txt('Play here'), true) + twinBtn('twinNo', txt('Not now'), false));
+const twinCard = twinMake('twinCard', txt("You're playing somewhere else"), txt('This hero is playing in this world in another window or on another device, so this one has stopped.'),
+  twinBtn('twinHere', txt('Play here'), true));
+function twinStepOut() {
+  twinGate.out = true; worldDirty = false;
+  twinAsk.style.display = 'none';
+  if (channel) { try { sb.removeChannel(channel); } catch (e) {} }
+  channel = null; channelJoined = false;
+  for (const o of others.values()) scene.remove(o.g);
+  others.clear();
+  const before = leaderKey; leaderKey = pid; syncClock = 0;
+  if (before !== pid && before !== null) onLeaderChange(before);
+  paused = true;
+  twinCard.style.display = 'block';
+}
+document.getElementById('twinYes').addEventListener('click', () => { sfx('tap'); twinGate.state = 'ok'; twinAsk.style.display = 'none'; paused = false; });   // tq goes: the other one stops
+document.getElementById('twinNo').addEventListener('click', () => { sfx('tap'); twinStepOut(); });
+document.getElementById('twinHere').addEventListener('click', () => { sfx('tap'); try { sessionStorage.setItem(TWIN_KEY, '1'); } catch (e) {} location.reload(); });   // opened again: plays at once
+const gameTestTwin = { tag: twinTag, check: twinCheck, gate: () => ({ ...twinGate }), ask: () => twinAsk.style.display === 'block' ? twinAsk.innerText : '',
+  card: () => twinCard.style.display === 'block' ? twinCard.innerText : '', yes: () => document.getElementById('twinYes').click(), joinedAt: () => joinedAt, pid: () => pid };
+// ---- end of the same hero twice ----
 // ---- Startup ----
 // Read now, not with the rest of the saved game: the lists they check (the Tailor's looks, the Dyer's colours, the books)
 // are made further down the file than the saved game is read. Before 0.6.135 a saved game with a bought look or colour
@@ -37813,6 +37885,7 @@ Promise.all([
 // Read-only status for the automated browser test (scripts/tests/browser.test.mjs). Changes nothing.
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
+  twin: gameTestTwin,   // the same hero twice (11 Dec 2026)
   wanderers: gameTestWanderers,   // SPEC-140 (EPIC-19)
   companions: gameTestCmp,   // SPEC-141
   // SPEC-117: the language system (now, switches, set, tx, nameIn, loaded)
