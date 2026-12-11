@@ -2,6 +2,18 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.288: French and Spanish ready for a person's check, and the word quiz in French and Spanish (SPEC-118 v2 parts B and C, EPIC-13)
+- Before French or Spanish can be turned on, a person now approves more than the safety lines: the opening story, the start wizard (Make your hero), Settings, the First dive's steps, the quiz question panels and the teen and French quiz words. Migration 0068 adds these to the database's check (`tr_safety`); the game marks such lines with the new `txtK` (key `k.`), still written in the child's "tu" / "tú".
+- The word quiz (levels 1 to 10, letters mixed up) uses French or Spanish words from our own lists (`www/quiz/words-fr.txt`, `www/quiz/words-es.txt`, from the PM's SPEC-118 files) when the game is in that language. Letters with accents count as letters. English stays the same.
+- Guide: one line in the word quiz part. Help centre: the Languages article says what a person checks before a language opens.
+- Tests: new checks in `scripts/tests/languages.test.mjs` (what a person approves) and `scripts/tests/quiz.test.mjs` (the French and Spanish word lists load, every row has 10 levels' words, no word outside the alphabet of its language). Lesson in `docs/LESSONS.md`.
+- Checked: the fast tests (1,505 passed). The migration was applied and checked with a read-only query. Not checked: the word quiz in French or Spanish in a real game (both languages are still off for players), and the real translations (the translation job is still waiting for the Anthropic credit).
+
+### Built differently
+- Part A (translating every line in the tables) is built in the translate job but has not run: Anthropic refuses it until credit is added. Nothing a child reads changes until then.
+- The spec asks to mark the "50 lines seen most" for a person's check first. The game keeps no record of which lines are seen, so the person's check covers whole parts of the game instead (story, start, Settings, First dive, quiz).
+- The help lines went into the existing Languages article, not a new Playing section.
+
 ## 0.6.287: words fit in every language (SPEC-117 v2 part H, EPIC-13)
 - French and Spanish run 20 to 30% longer. Labels no longer cut words with "...": the Controls button and the item-in-hand button on a phone, the dungeon goal strip and the loading tips wrap instead. Buttons break a word too long for them with a hyphen in the page's language.
 - A change of language now also changes the words written in the page itself (top bar, the log's tabs, the Quit box, the start wizard's Back and Next, button labels for screen readers: `PAGE_WORDS`), the quick bar and the Powers panel at once, without a restart.

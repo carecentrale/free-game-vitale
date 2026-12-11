@@ -238,7 +238,7 @@ test('wired into the game: one start, the safe start, the one arrow, Esc, Settin
   assert.match(game, /else if \(tipPanel\) vitalCardBack\(\);/);
   assert.match(game, /else if \(tutRunning\(\)\) vitalCard\('stop'\);[^\n]*\n  else toggleQuit\(true\);/);
   // Settings
-  for (const [id, word] of [['tutAgainBtn', 'Play the help adventure again'], ['tutNextBtn', 'What to do next'], ['vitalBackBtn', 'Call Vital back']]) assert.match(game, new RegExp('id="' + id + '"[^>]*>\\$\\{txt\\(\'' + word + '\'\\)\\}<'));
+  for (const [id, word] of [['tutAgainBtn', 'Play the help adventure again'], ['tutNextBtn', 'What to do next'], ['vitalBackBtn', 'Call Vital back']]) assert.match(game, new RegExp('id="' + id + '"[^>]*>\\$\\{txtK?\\(\'' + word + '\'\\)\\}<'));
   assert.match(game, /vital\.pal === 'rest' && vital\.adv !== 'run' && vital\.adv !== 'new' \? `<button id="vitalBackBtn"/, 'Call Vital back shows when he has been sent away');
   // the Activity log: lines go through say(), which never raises the red unread count
   for (const line of ["say('Vital: ' + tutLine(row, isTouch, tut.S), 3000)", "say(`Step ${i + 1} of ${tutSteps.length} done! \u2605`, 2500)", "say(txt('Adventure finished!'), 3000)", "say(txt('Help adventure stopped. You can play it again in Settings.'), 4000)", "say(txt('Lesson done!'), 2500)", "say(txt('Vital is walking with you.'), 3000)", "say(txt('Vital waves goodbye.'), 3000)"])

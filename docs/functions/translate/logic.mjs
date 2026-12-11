@@ -13,7 +13,8 @@ export const LANG_WORDS = {
 // Keys of lines a grown-up reads (the parent area, purchases, the grown-up check): vous / usted there
 export const GROWN_KEYS = /^(gate|buy|sup|dunParent|parent|connect|age|g)\./;   // g.: lines written in the game's safety parts (txtG)
 // The safety lines (the same list as the database's tr_safety): a person approves them before a language is turned on
-export const SAFETY_KEYS = /^(gate|buy|sup|help|report|deleteData|age|dunParent|connect|parent|g)\./;
+// 0068 (SPEC-118 part B): also the child's lines a person checks first: k. (start wizard, Settings, first dive, quiz panel), story., quizTeen., frQ.
+export const SAFETY_KEYS = /^(gate|buy|sup|help|report|deleteData|age|dunParent|connect|parent|g|k|story|quizTeen|frQ)\./;
 
 export const DEFAULTS = { tr_price_in: 2, tr_price_out: 10, tr_check_price_in: 0.10, tr_check_price_out: 0.50, tr_batch: 1, tr_cap_month: 20, tr_chunk: 60 };
 export function settingsFrom(rows, texts) {

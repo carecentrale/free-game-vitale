@@ -63,8 +63,8 @@ export function gameLines(html) {
   // lines written in code as txt('English {0}', [values]) (0.6.265): key 'p.' + langHash(English), the same hash as the game's
   (function visit(n) {
     if (!n || typeof n.type !== 'string') return;
-    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && (n.callee.name === 'txt' || n.callee.name === 'txtG') && n.arguments[0] && n.arguments[0].type === 'Literal' && typeof n.arguments[0].value === 'string') {
-      const pre = n.callee.name === 'txt' ? 'p' : 'g';   // g: a grown-up's safety line (txtG)
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && /^txt[GK]?$/.test(n.callee.name) && n.arguments[0] && n.arguments[0].type === 'Literal' && typeof n.arguments[0].value === 'string') {
+      const pre = n.callee.name === 'txt' ? 'p' : n.callee.name === 'txtG' ? 'g' : 'k';   // g: a grown-up's safety line (txtG); k: a child's line a person checks (txtK, SPEC-118 B)
       lines[pre + '.' + langHash(n.arguments[0].value)] = n.arguments[0].value;
       if (!prefixes.includes(pre)) prefixes.push(pre);
     }
@@ -99,7 +99,7 @@ export const NOT_WORDS = ['PAGE_PLACES'];
 // languages on purpose, and names that stay (SUP-014: characters, the game's own name).
 export const NOT_LINES = new Set(['below the island', 'outside the world', 'stuck in the air', 'old save', 'Language · Langue · Idioma', 'Dunna Deepwick']);
 export const ENGLISH_ONLY = ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS', 'QUIZ_TEEN_WORDS', 'QUIZ_WORD_ROWS'];   // QUIZ_TEEN_WORDS (SPEC-126): the PM writes the words and clues per language (www/quiz/words-teen-xx.tsv), never translated
-const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|debugLog|dunLog|col|Error|langTable|tx|txt|txtG|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
+const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|debugLog|dunLog|col|Error|langTable|tx|txt|txtG|txtK|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
 const NOT_SHOWN_PROP = /^(reason)$/;   // record fields
 const NOT_SHOWN_SET = /^(vertexShader|fragmentShader|cssText|font|className|id|src|href|type|name|key)$/;
 const STYLE_ONLY = /^\s*(@media|bold \d+px|[a-z-]+:[^;]+;([a-z-]+:[^;]*;?)*$|([\w-]+\s+)*[\w-]+="[^"]*"(\s+[\w-]+(="[^"]*")?)*\s*$)/;   // style, a font or HTML attributes: not a line
@@ -120,7 +120,7 @@ export function inlineLines(html) {
   (function v(n) {
     if (!n || typeof n.type !== 'string') return;
     if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && tables.has(n.id.name)) return;
-    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && /^txtG?$/.test(n.callee.name)) { n.arguments.slice(1).forEach(v); return; }   // the line is the first value; the values put in can hold lines too
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && /^txt[GK]?$/.test(n.callee.name)) { n.arguments.slice(1).forEach(v); return; }   // the line is the first value; the values put in can hold lines too
     if ((n.type === 'CallExpression' || n.type === 'NewExpression') && NOT_SHOWN_CALL.test(calleeName(n.callee))) return;
     if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && NOT_SHOWN_SET.test(n.left.property.name || '')) return;
     if (n.type === 'Property') { if (!(n.key && NOT_SHOWN_PROP.test(n.key.name || ''))) v(n.value); return; }   // a key is not a line

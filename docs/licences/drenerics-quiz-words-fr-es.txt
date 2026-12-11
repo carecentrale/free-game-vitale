@@ -1,0 +1,4 @@
+Quiz word lists www/quiz/words-fr.txt and www/quiz/words-es.txt
+Written for Adventurers of Drenerics by its product manager (Claude, for Nicola), 9 Dec 2026, for SPEC-118 part C.
+Made from the game's own English quiz words (QUIZ_WORD_ROWS, 0.6.216) by giving each its everyday French and Spanish word. Not copied from any word list or dictionary. Owned by the game's owner; no outside licence applies.
+The picture names after ":" are Twemoji files already in www/quiz/pics/ (CC BY 4.0, credited as before; see docs/ASSETS.md).

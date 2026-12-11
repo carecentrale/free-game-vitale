@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.287">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.288">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -914,6 +914,13 @@ function txt(s, vals) {
 function txtG(s, vals) {
   let line = s;
   if (langLines) line = langLines['g.' + langHash(s)] || s;
+  return vals ? line.replace(/\{(\d+)\}/g, (m, i) => i < vals.length ? String(vals[i]) : m) : line;
+}
+// The same for lines a child reads in the parts a person checks before a language is turned on (SPEC-118 part B: the start
+// wizard, Settings, the first dive and the quiz panel): key 'k.' + hash, "tu" / "tú" like other children's lines.
+function txtK(s, vals) {
+  let line = s;
+  if (langLines) line = langLines['k.' + langHash(s)] || s;
   return vals ? line.replace(/\{(\d+)\}/g, (m, i) => i < vals.length ? String(vals[i]) : m) : line;
 }
 // A line by its key, with {names} filled in and the plural form for values.n
@@ -9129,6 +9136,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.288', title: 'The word quiz in French and Spanish', items: [
+    'In French and Spanish, the word quiz mixes up the letters of French or Spanish words.',
+    'Before French or Spanish opens, a person checks the story, the start, Settings and the quiz.',
+  ] },
   { v: '0.6.287', title: 'Words that fit in every language', items: [
     'Longer words in French and Spanish wrap instead of being cut off',
     "The game's buttons, the quick bar and the Powers panel change language at once",
@@ -10155,15 +10166,15 @@ let settingsOpen = false;
 function renderSettings() {
   settingsEl.innerHTML =
     `<div style="display:flex;justify-content:space-between;align-items:center">` +
-    `<b style="font-size:20px">${txt('Settings')}</b><button id="settingsClose" style="cursor:pointer;min-height:48px;min-width:110px;padding:10px 18px;background:#3b6fd8;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:600">${txt('Close &#10005;')}</button></div>` +
+    `<b style="font-size:20px">${txtK('Settings')}</b><button id="settingsClose" style="cursor:pointer;min-height:48px;min-width:110px;padding:10px 18px;background:#3b6fd8;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:600">${txtK('Close &#10005;')}</button></div>` +
     meSettingsHtml() +   // Me (0.6.125): picture, name, change them
     // Report (0.6.91, SPEC-038): in a shared world only, near the top
-    (worldId ? `<button id="settingsReport" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px;min-height:56px;padding:10px;background:#b3402e;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:700;cursor:pointer"><span style="font-size:24px">&#9873;</span>${reportLimited() ? REPORT_WORDS.limit : txt('Report something wrong')}</button>` : '') +
-    `<div style="margin-top:14px">${txt('<b>&#128266; Sounds</b>{0}', [volHtml('sfx')])}</div>` +
-    `<div style="margin-top:14px">${txt('<b>&#127925; Music</b>{0}', [volHtml('music')])}</div>` +
+    (worldId ? `<button id="settingsReport" style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px;min-height:56px;padding:10px;background:#b3402e;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:700;cursor:pointer"><span style="font-size:24px">&#9873;</span>${reportLimited() ? REPORT_WORDS.limit : txtK('Report something wrong')}</button>` : '') +
+    `<div style="margin-top:14px">${txtK('<b>&#128266; Sounds</b>{0}', [volHtml('sfx')])}</div>` +
+    `<div style="margin-top:14px">${txtK('<b>&#127925; Music</b>{0}', [volHtml('music')])}</div>` +
     lookKinds().map(lookHtml).join('') +   // Look speed (0.6.185)
     // Tap to go (0.6.185): off at first, kept on this device
-    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt('<b>&#128073; Tap to go</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txt('For younger players: tap the ground and your hero walks there. Hold on a block to dig')}</div></div>` +
+    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#128073; Tap to go</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('For younger players: tap the ground and your hero walks there. Hold on a block to dig')}</div></div>` +
     `<button id="tapGoSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${tapGoOn ? '#2e852e' : '#666b80'}">${tapGoOn ? 'On' : 'Off'}</button></div>` +
     // Units (0.6.197): Automatic, metres and km, or yards and miles; kept on this device
     `<div style="margin-top:14px"><b>&#128207; ${UNITS_TEXT.title}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${UNITS_TEXT.line}</div>` +
@@ -10178,50 +10189,50 @@ function renderSettings() {
     `<div id="cdRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + CD_PREFS.map(u =>
       `<button data-cdetail="${u}" aria-pressed="${cdPref === u}" style="flex:1 1 90px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${cdPref === u ? '#3b6fd8' : '#666b80'}">${CD_TEXT[u]}</button>`).join('') + '</div></div>' +
     // Quiz friends switch (0.6.63): on at first, kept on this device
-    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt('<b>&#10067; Quiz friends</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txt('A friendly character asks a maths question or a word to spell, for gems')}</div></div>` +
+    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#10067; Quiz friends</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('A friendly character asks a maths question or a word to spell, for gems')}</div></div>` +
     `<button id="quizSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${quizOn ? '#2e852e' : '#666b80'}">${quizOn ? 'On' : 'Off'}</button></div>` +
     // Show other players' pets and trails (0.6.116, SPEC-050 G): on at first, kept on this device
-    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt("<b>&#128062; Show other players' pets and trails</b>")}<div style="font-size:13px;opacity:.8;margin-top:2px">${txt('Turn off on a small screen if it gets busy')}</div></div>` +
+    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK("<b>&#128062; Show other players' pets and trails</b>")}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('Turn off on a small screen if it gets busy')}</div></div>` +
     `<button id="petsSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${otherPetsOn ? '#2e852e' : '#666b80'}">${otherPetsOn ? 'On' : 'Off'}</button></div>` +
     // Tips from Vital switch (0.6.73): on at first, kept on this device
-    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt('<b>&#128024; Tips from Vital</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txt('Vital the elephant shows you what to do the first time something new happens')}</div></div>` +
+    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#128024; Tips from Vital</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('Vital the elephant shows you what to do the first time something new happens')}</div></div>` +
     `<button id="vitalSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${vital.on ? '#2e852e' : '#666b80'}">${vital.on ? 'On' : 'Off'}</button></div>` +
     // The first adventure (0.6.129, SPEC-041): play it again, see What to do next, call Vital back when he is resting
-    `<div id="vitalBtns" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button id="tutAgainBtn" style="flex:1 1 200px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">${txt('Play the help adventure again')}</button>` +
-    `<button id="diveAgainBtn" style="flex:1 1 200px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">${txt('Play the first dive again')}</button>` +   // 0.6.183 (SPEC-099)
-    `<button id="tutNextBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">${txt('What to do next')}</button>` +
-    (vital.pal === 'rest' && vital.adv !== 'run' && vital.adv !== 'new' ? `<button id="vitalBackBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">${txt('Call Vital back')}</button>` : '') + `</div>` +
+    `<div id="vitalBtns" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"><button id="tutAgainBtn" style="flex:1 1 200px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">${txtK('Play the help adventure again')}</button>` +
+    `<button id="diveAgainBtn" style="flex:1 1 200px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">${txtK('Play the first dive again')}</button>` +   // 0.6.183 (SPEC-099)
+    `<button id="tutNextBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">${txtK('What to do next')}</button>` +
+    (vital.pal === 'rest' && vital.adv !== 'run' && vital.adv !== 'new' ? `<button id="vitalBackBtn" style="flex:1 1 140px;min-height:48px;padding:8px 14px;font-size:16px;cursor:pointer">${txtK('Call Vital back')}</button>` : '') + `</div>` +
     // Tips from Mirelo switch (0.6.93, SPEC-028): on at first, kept on this device
-    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt('<b>&#10024; Tips from Mirelo</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txt('Mirelo the mage drops by with magic tips')}</div></div>` +
+    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#10024; Tips from Mirelo</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('Mirelo the mage drops by with magic tips')}</div></div>` +
     `<button id="mireloSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${mireloOn ? '#2e852e' : '#666b80'}">${mireloOn ? 'On' : 'Off'}</button></div>` +
     // Mirelo's voice (0.6.103): only shown while Teacher Mirelo is on (the test switch); on at first, kept on this device
-    (mlTeacher() ? `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt("<b>&#128266; Mirelo's voice</b>")}<div style="font-size:13px;opacity:.8;margin-top:2px">${txt('Turn his talking voice on or off')}</div></div>` +
+    (mlTeacher() ? `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK("<b>&#128266; Mirelo's voice</b>")}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('Turn his talking voice on or off')}</div></div>` +
     `<button id="mireloVoiceSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${mireloVoice ? '#2e852e' : '#666b80'}">${mireloVoice ? 'On' : 'Off'}</button></div>` : '') +
     // Load my game by itself (0.6.83): the same choice as the tick box on the start menu, kept on this device
-    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt('<b>&#127984; Load my game by itself</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txt('Opens the game you played last, with no start menu. Off: the menu shows each time')}</div></div>` +
+    `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#127984; Load my game by itself</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('Opens the game you played last, with no start menu. Off: the menu shows each time')}</div></div>` +
     `<button id="autoLoadSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${autoLoadOn() ? '#2e852e' : '#666b80'}">${autoLoadOn() ? 'On' : 'Off'}</button></div>` +
-    `<details style="margin-top:14px"><summary style="cursor:pointer;padding:12px 0">${txt('Music, sound and picture credits')}</summary><div id="creditList" style="font-size:13px;opacity:.9">${creditsHtml()}</div><div id="picCredit" style="font-size:13px;opacity:.9;margin-top:8px">${txt('Pictures in word questions: Twemoji, copyright Twitter, Inc and other contributors, licensed under CC BY 4.0.')}</div><div id="modelCredit" style="font-size:13px;opacity:.9;margin-top:8px">${txt("One of the Brute's looks: &quot;Big arm&quot; by Quaternius (poly.pizza/m/KaVJET0WHx), CC BY 3.0 (creativecommons.org/licenses/by/3.0). Changed: texture re-saved as WebP. The other creature and dragon models are by Quaternius, public domain (CC0).")}</div><div id="heroCredit" style="font-size:13px;opacity:.9;margin-top:8px">${txt('3D heroes and moves: KayKit by Kay Lousberg, www.kaylousberg.com (CC0). Swimming moves: Quaternius (CC0).')}</div></details>` +
-    txt('<div style="margin-top:10px"><b>Game version {0}</b>', [esc(VERSION)]) + `${updLine() ? `<div id="updLine" style="font-size:14px;opacity:.85;margin-top:2px">${esc(updLine())}</div>` : ''}</div>` +
+    `<details style="margin-top:14px"><summary style="cursor:pointer;padding:12px 0">${txtK('Music, sound and picture credits')}</summary><div id="creditList" style="font-size:13px;opacity:.9">${creditsHtml()}</div><div id="picCredit" style="font-size:13px;opacity:.9;margin-top:8px">${txtK('Pictures in word questions: Twemoji, copyright Twitter, Inc and other contributors, licensed under CC BY 4.0.')}</div><div id="modelCredit" style="font-size:13px;opacity:.9;margin-top:8px">${txtK("One of the Brute's looks: &quot;Big arm&quot; by Quaternius (poly.pizza/m/KaVJET0WHx), CC BY 3.0 (creativecommons.org/licenses/by/3.0). Changed: texture re-saved as WebP. The other creature and dragon models are by Quaternius, public domain (CC0).")}</div><div id="heroCredit" style="font-size:13px;opacity:.9;margin-top:8px">${txtK('3D heroes and moves: KayKit by Kay Lousberg, www.kaylousberg.com (CC0). Swimming moves: Quaternius (CC0).')}</div></details>` +
+    txtK('<div style="margin-top:10px"><b>Game version {0}</b>', [esc(VERSION)]) + `${updLine() ? `<div id="updLine" style="font-size:14px;opacity:.85;margin-top:2px">${esc(updLine())}</div>` : ''}</div>` +
     // The list of changes is folded away, so the Quit button below is easy to reach
-    `<details><summary style="cursor:pointer;padding:12px 0;opacity:.85">${txt('What has changed, newest first')}</summary>` +
+    `<details><summary style="cursor:pointer;padding:12px 0;opacity:.85">${txtK('What has changed, newest first')}</summary>` +
     GAME_HISTORY.map(h =>
       `<div style="margin-top:14px"><b>${esc(h.v)}: ${esc(h.title)}</b>` +
       `<ul style="margin:6px 0 0 18px;padding:0">${h.items.map(i => `<li style="margin:3px 0">${esc(i)}</li>`).join('')}</ul></div>`
     ).join('') + `</details>` +
     // Get help (0.6.157, SPEC-081): for everyone, with no grown-up card
-    `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt('<b>&#10067; Get help</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txt('How to play, tell us about a problem, help for grown-ups.')}</div></div>` +
-    `<button id="settingsHelp" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txt('Open')}</button></div>` +
+    `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#10067; Get help</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('How to play, tell us about a problem, help for grown-ups.')}</div></div>` +
+    `<button id="settingsHelp" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txtK('Open')}</button></div>` +
     // For grown-ups (0.6.146, SPEC-061): the way into the parent area, through the grown-up PIN
-    `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt('<b>&#128272; For grown-ups</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txt('Parent area and parent portal. Needs the grown-up PIN.')}</div></div>` +
-    `<button id="settingsGrown" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txt('Open')}</button></div>` +
+    `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#128272; For grown-ups</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('Parent area and parent portal. Needs the grown-up PIN.')}</div></div>` +
+    `<button id="settingsGrown" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txtK('Open')}</button></div>` +
     // The age answer (CF-022, Nick 9 Dec 2026: "maybe it was clicked by mistake, have them change it in the settings"): shown
     // once answered; changing it needs the grown-up PIN (ageFix), so a child cannot simply go back (neutral screen rule)
-    (ageAnswer() ? `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txt('<b>&#127760; Age question</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${ageTriesLeft() ? txt('Tapped the wrong answer? You can answer again ({0} left).', [ageTriesLeft()]) : txt('A grown-up can change it with the PIN.')}</div></div>` +
-    `<button id="settingsAge" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txt('Change')}</button></div>` : '') +
+    (ageAnswer() ? `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#127760; Age question</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${ageTriesLeft() ? txtK('Tapped the wrong answer? You can answer again ({0} left).', [ageTriesLeft()]) : txtK('A grown-up can change it with the PIN.')}</div></div>` +
+    `<button id="settingsAge" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txtK('Change')}</button></div>` : '') +
     // Delete my data, above Quit (0.6.92, SPEC-010): for grown-ups; it opens its own screens and deletes nothing by itself
-    `<button id="settingsDelete" style="display:block;width:100%;margin-top:28px;min-height:48px;padding:12px;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txt('Delete my data')}</button>` +
-    `<div style="font-size:13px;opacity:.8;margin-top:4px;text-align:center">${txt('For grown-ups: removes everything the game holds')}</div>` +
-    `<button id="settingsQuit" style="display:block;width:100%;margin-top:14px;min-height:48px;padding:12px;background:#cf4438;color:#fff;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txt('Quit the game')}</button>`;
+    `<button id="settingsDelete" style="display:block;width:100%;margin-top:28px;min-height:48px;padding:12px;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txtK('Delete my data')}</button>` +
+    `<div style="font-size:13px;opacity:.8;margin-top:4px;text-align:center">${txtK('For grown-ups: removes everything the game holds')}</div>` +
+    `<button id="settingsQuit" style="display:block;width:100%;margin-top:14px;min-height:48px;padding:12px;background:#cf4438;color:#fff;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txtK('Quit the game')}</button>`;
   heroShotsFill(settingsEl);   // the 3D hero's picture in Me (0.6.161)
 }
 function toggleSettings(force) {
@@ -13571,7 +13582,7 @@ function diveStop() {
   tutRun.stopDive = false;
   if (tut && tut.dive) { tut = null; tutBarDraw(); }
   if (dunPendingQ && dunPendingQ.fd) { dunPendingQ = null; dunGoal = null; dunGoalId = ''; }
-  say(txt('First dive skipped. You can play it again in Settings.'), 4000);
+  say(txtK('First dive skipped. You can play it again in Settings.'), 4000);
   drawQuests();
 }
 // The row's "I know how" link: the same Stop card as the bar's Skip
@@ -14057,7 +14068,7 @@ function teachPickLesson(subject, level, kind = null) {
 // A words puzzle: the letters of a word from the child's level, mixed up, and three words to choose from (the word and
 // two others of the same length from the same list). All from the game's own word list.
 function teachWordQuestion(level, rnd = Math.random) {
-  const list = QUIZ_WORD_ROWS[quizRowOf(level)].map(w => w[0]), word = quizPick(rnd, list);
+  const r = quizRowOf(level), list = (r >= 10 ? quizTeenRow(r - 10) : quizKidRow(r)).map(w => w[0]), word = quizPick(rnd, list);   // the game's language (SPEC-118 part C)
   const others = quizShuffle(rnd, list.filter(w => w !== word && w.split('').sort().join('') !== word.split('').sort().join(''))).slice(0, 2);
   let letters = word.toUpperCase().split('');
   for (let i = 0; i < 50 && letters.join('') === word.toUpperCase(); i++) letters = quizShuffle(rnd, word.toUpperCase().split(''));
@@ -14369,7 +14380,22 @@ function quizTeenLoad(lang) {
   quizTeenAsked[lang] = true;
   fetch('../quiz/words-teen-' + lang + '.tsv').then(r => r.ok ? r.text() : null).then(t => { if (t) QUIZ_TEEN_WORDS[lang] = quizTeenParse(t); }, () => {}).catch(() => {});
 }
-try { if (typeof langRedraw !== 'undefined') langRedraw.push(() => quizTeenLoad(quizLang())); quizTeenLoad(quizLang()); } catch (e) {}
+// Words rows 1 to 10 in French and Spanish (SPEC-118 part C): our own lists, www/quiz/words-fr.txt and words-es.txt, in the
+// QUIZ_WORD_ROWS format (a # note, then ten lines, word or word:picture). English until that language's file has come.
+const QUIZ_KID_WORDS = { en: QUIZ_WORD_ROWS.slice(0, 10) };
+const quizKidRow = i => { const L = QUIZ_KID_WORDS[quizLang()]; return L && L[i] && L[i].length ? L[i] : QUIZ_KID_WORDS.en[i]; };
+function quizKidParse(text) {
+  const rows = String(text).split(/\r?\n/).filter(l => l.trim() && !l.startsWith('#')).slice(0, 10)
+    .map(l => l.trim().split(/\s+/).map(w => { const [a, b] = w.split(':'); return [a.normalize('NFC').toLowerCase(), b || undefined]; }).filter(w => w[0]));
+  return rows.length === 10 ? rows : null;
+}
+const quizKidAsked = {};
+function quizKidLoad(lang) {
+  if (lang === 'en' || QUIZ_KID_WORDS[lang] || quizKidAsked[lang] || typeof fetch !== 'function') return;
+  quizKidAsked[lang] = true;
+  fetch('../quiz/words-' + lang + '.txt').then(r => r.ok ? r.text() : null).then(t => { const rows = t && quizKidParse(t); if (rows) QUIZ_KID_WORDS[lang] = rows; }, () => {}).catch(() => {});
+}
+try { if (typeof langRedraw !== 'undefined') langRedraw.push(() => { quizTeenLoad(quizLang()); quizKidLoad(quizLang()); }); quizTeenLoad(quizLang()); quizKidLoad(quizLang()); } catch (e) {}
 const quizR6 = x => Math.round(x * 1e6) / 1e6;
 const quizNum = n => { try { return typeof langNum === 'function' ? langNum(n, { maximumFractionDigits: 6 }) : String(n); } catch (e) { return String(n); } };
 const quizFill = (s, v) => String(s).replace(/\{(\w+)\}/g, (m, k) => v[k] !== undefined ? v[k] : m);
@@ -14540,7 +14566,7 @@ function makeQuestion(kind, rnd = Math.random, level = 1, lo = 1) {
     // a word from the row of the level; one time in four from the row below, when there is one and the parent allows it
     const r = row > 0 && (row - 1) * 10 + 1 >= lo && rnd() < 0.25 ? row - 1 : row;
     // rows 11 to 15 (SPEC-126): the game's language, with a meaning clue instead of a picture
-    const [w, pic, mean] = quizPick(rnd, r >= 10 ? quizTeenRow(r - 10) : QUIZ_WORD_ROWS[r]), word = w.toUpperCase();
+    const [w, pic, mean] = quizPick(rnd, r >= 10 ? quizTeenRow(r - 10) : quizKidRow(r)), word = w.toUpperCase();
     const split = () => Array.from(word);
     let letters = split();
     for (let tries = 0; tries < 50 && letters.join('') === word; tries++) letters = quizShuffle(rnd, split());
@@ -15296,7 +15322,7 @@ function quizHintHtml(q) {
 }
 // The pictures for word questions are Twemoji files shipped with the game (www/quiz/pics/), never the device's own emoji
 const QUIZ_PIC_BASE = new URL('../quiz/pics/', location.href).href;
-const quizLevelLabel = (sub, n) => sub === 'fr' ? FR_Q_TEXT.level.replace('{0}', n) : sub === 'words' ? txt('Words level {0}', [n]) : txt('Maths level {0}', [n]);
+const quizLevelLabel = (sub, n) => sub === 'fr' ? FR_Q_TEXT.level.replace('{0}', n) : sub === 'words' ? txtK('Words level {0}', [n]) : txtK('Maths level {0}', [n]);
 // Spelling with letter tiles: words (word) and French (fr4, 0.6.274)
 const quizSpells = q => !!q && (q.kind === 'word' || q.kind === 'fr4');
 // The clue above a word: its picture (levels 1 to 50), or its meaning in words (levels 101 to 150, SPEC-126)
@@ -15322,7 +15348,7 @@ function openQuiz() {
     `<div class="qhint" style="display:none"></div>` +
     `<div class="qmsg"></div>` +
     `<div class="qans">${q.answers.map((a, i) => fr ? frAnsHtml(a, i) : `<button class="qa" data-a="${i}">${a.label ? `<span>${esc(a.label)}</span>` : ''}${a.shape && a.n ? `<span style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center">${Array.from({ length: a.n }, () => quizPic(a.shape, 13)).join('')}</span>` : a.shape ? quizPic(a.shape, 48) : ''}</button>`).join('')}</div>`) +
-    `<div class="qrow">` + (fr ? (frVoice() ? `<button class="qread" lang="fr">&#128264; ${esc(FR_LINES.ecoute.fr)}</button>` : '') : q.say && storyVoice() ? `<button class="qread">&#128264; ` + esc(QUIZ_TEEN_TEXT.read) + `</button>` : '') + `<button class="qhintb">${txt('Hint')}</button><button class="qswap">${txt('Another question')}</button><button class="qnot" style="margin-top:0;min-width:0">${txt('Not now')}</button></div><div class="qstars"></div></div>`;
+    `<div class="qrow">` + (fr ? (frVoice() ? `<button class="qread" lang="fr">&#128264; ${esc(FR_LINES.ecoute.fr)}</button>` : '') : q.say && storyVoice() ? `<button class="qread">&#128264; ` + esc(QUIZ_TEEN_TEXT.read) + `</button>` : '') + `<button class="qhintb">${txtK('Hint')}</button><button class="qswap">${txtK('Another question')}</button><button class="qnot" style="margin-top:0;min-width:0">${txtK('Not now')}</button></div><div class="qstars"></div></div>`;
   el.addEventListener('click', e => {
     const b = e.target.closest('.qa'), t = e.target.closest('.qt'), sl = e.target.closest('.qs');
     if (b) answerQuiz(+b.dataset.a);
@@ -15436,7 +15462,7 @@ function quizTile(i) {
   f.wrong++;
   if (f.wrong === 1) { quizFirstAnswer(quizSubject(q.kind), false, q.kind === 'word' ? 'word' : null); saveGame(); }
   f.spell = quizFixedSpell(f);   // letters that a hint put in place stay there
-  quizPanel.querySelector('.qmsg').textContent = q.kind === 'fr4' ? frMissLine(false) : txt('Try again');
+  quizPanel.querySelector('.qmsg').textContent = q.kind === 'fr4' ? frMissLine(false) : txtK('Try again');
   if (f.wrong >= QUIZ_HINT_AFTER) showQuizHint(); else renderSpell();
   const slots = quizPanel.querySelector('.qslots');
   slots.classList.remove('wob'); void slots.offsetWidth; slots.classList.add('wob');
@@ -15472,7 +15498,7 @@ function answerQuiz(i) {
     f.wrong++;
     if (f.wrong === 1) { quizFirstAnswer(quizSubject(f.q.kind), false, f.q.sub === 'fr' ? null : f.q.kind); saveGame(); }
     btn.classList.remove('wob'); void btn.offsetWidth; btn.classList.add('wob');
-    msg.textContent = f.q.sub === 'fr' ? frMissLine(false) : txt('Try again');
+    msg.textContent = f.q.sub === 'fr' ? frMissLine(false) : txtK('Try again');
     sfx('tap');
     if (f.wrong >= QUIZ_HINT_AFTER) showQuizHint();
     return;
@@ -15488,7 +15514,7 @@ function quizWin() {
   // a right first answer moves the level up; after a hint the level stays where it is (a hint is not a wrong answer either)
   const sub = quizSubject(f.q.kind), up = f.wrong || f.hints ? 0 : quizFirstAnswer(sub, true, sub === 'fr' ? null : f.q.kind);
   quizCount(sub, f.wrong ? 'later' : 'first');
-  msg.textContent = txt('Well done! +{0} gems{1}', [gems, up ? txt('. Level up! {0}', [quizLevelLabel(sub, up)]) : '']);
+  msg.textContent = txtK('Well done! +{0} gems{1}', [gems, up ? txtK('. Level up! {0}', [quizLevelLabel(sub, up)]) : '']);
   if (sub === 'fr') { msg.insertAdjacentHTML('beforebegin', `<div class="qfrwin">${frWinLine(f)}</div>`); logEvent('french_question', f.q.kind + (f.wrong ? ' later' : ' first')); }
   quizPanel.querySelector('.qstars').innerHTML = Array.from({ length: 14 }, (_, k) => {
     const a = k / 14 * Math.PI * 2;
@@ -15500,7 +15526,7 @@ function quizWin() {
   if (badge) {
     const b = document.createElement('div');
     b.className = 'qbadge';
-    b.textContent = txt('⭐ New badge: {0} right answer{1}!', [badge, badge === 1 ? '' : 's']);
+    b.textContent = txtK('⭐ New badge: {0} right answer{1}!', [badge, badge === 1 ? '' : 's']);
     msg.after(b);
   }
   saveGame();
@@ -15510,7 +15536,7 @@ function quizWin() {
   const row = quizPanel.querySelector('.qrow');
   const end = document.createElement('div');
   end.className = 'qend';
-  end.innerHTML = txt('<button class="qagain">Play again</button><button class="qdone">Done</button>');
+  end.innerHTML = txtK('<button class="qagain">Play again</button><button class="qdone">Done</button>');
   row.replaceWith(end);
 }
 // "Play again" (0.6.78): the same friend asks a new question at the child's level. Gems as usual, as many times as the child likes
@@ -22690,7 +22716,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.287';
+const VERSION = '0.6.288';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32946,23 +32972,23 @@ function wizRender() {
   let html = '', ok = true;
   if (wiz.step === 0) {
     // Make your hero: the picture follows every tap; Next once an avatar is picked
-    html = txt('<h2>Make your hero</h2>') + heroMakerHtml(wiz, wiz.own);
+    html = txtK('<h2>Make your hero</h2>') + heroMakerHtml(wiz, wiz.own);
     ok = h3in(HERO_FACES, wiz.h3.f);
   } else if (wiz.step === 1) {
-    html = txt('<h2>Your name</h2><button class="hpic h3wrap big" data-back="1" aria-label="Change my hero">{0}{1}</button>{2}', [heroShotTag(makerLook(wiz), 'body'), heroSvg(wiz, 96), heroNameHtml(wiz.name, wiz.recent, txt('<p class="hnote">You can change your name any time in Settings.</p>'))]);
+    html = txtK('<h2>Your name</h2><button class="hpic h3wrap big" data-back="1" aria-label="Change my hero">{0}{1}</button>{2}', [heroShotTag(makerLook(wiz), 'body'), heroSvg(wiz, 96), heroNameHtml(wiz.name, wiz.recent, txtK('<p class="hnote">You can change your name any time in Settings.</p>'))]);
   } else {
     if (!togetherOn()) {   // 0.6.90 (SPEC-039): a new world stays on this device; joining is not offered
       wiz.mode = 'new';
-      html = txt('<h2>Your world</h2>{0}', [opts('mode', [['new', txt('Start a new world')]], 'new')]) +
-        `<div class="opts"><button class="opt" id="wizJoinOff" disabled style="opacity:.45;cursor:default">${txt("Join a friend's world")}</button></div><p id="wizTogetherOff">` + TOGETHER_TEXT.off + `</p>`;
-    } else html = txt('<h2>Your world</h2>{0}{1}', [opts('mode', [['new', txt('Start a new world')], ['join', txt("Join a friend's world")]], wiz.mode), wiz.mode === 'join' ? txt('{0}<p>Or type the 4-letter world code:</p><input id="wizCode" maxlength="4" autocomplete="off" value="{1}">', [wizListHtml(), esc(wiz.code)]) : '']);
+      html = txtK('<h2>Your world</h2>{0}', [opts('mode', [['new', txtK('Start a new world')]], 'new')]) +
+        `<div class="opts"><button class="opt" id="wizJoinOff" disabled style="opacity:.45;cursor:default">${txtK("Join a friend's world")}</button></div><p id="wizTogetherOff">` + TOGETHER_TEXT.off + `</p>`;
+    } else html = txtK('<h2>Your world</h2>{0}{1}', [opts('mode', [['new', txtK('Start a new world')], ['join', txtK("Join a friend's world")]], wiz.mode), wiz.mode === 'join' ? txtK('{0}<p>Or type the 4-letter world code:</p><input id="wizCode" maxlength="4" autocomplete="off" value="{1}">', [wizListHtml(), esc(wiz.code)]) : '']);
     if (wiz.mode === 'join') wtList(true).then(wizListDraw);
     html += '<p class="hline soft" id="wizReady">' + esc(storyText('hero.ready')) + '</p>';   // SPEC-059 part C
     ok = wiz.mode === 'new' || wiz.code.length === 4;
   }
   wizBody.innerHTML = html;
   if (wiz.step === 0) heroMakerMounted(wizBody, wiz); else heroShotsFill(wizBody);   // the 3D hero (0.6.161, SPEC-078)
-  wizNext.textContent = wiz.step === 2 ? txt('Start playing') : wiz.step === 1 ? txt("That's me!") : 'Next';
+  wizNext.textContent = wiz.step === 2 ? txtK('Start playing') : wiz.step === 1 ? txtK("That's me!") : 'Next';
   wizNext.disabled = !ok;
 }
 wizBody.addEventListener('click', e => {
@@ -33011,10 +33037,10 @@ function openWizard() {
 }
 async function finishWizard() {
   const slot = activeSlot !== null ? activeSlot : freeSlot();
-  if (slot === null) { wizErr.textContent = txt('You already have 100 saved games. Delete one the next time you open the game, then start a new one.'); return; }
+  if (slot === null) { wizErr.textContent = txtK('You already have 100 saved games. Delete one the next time you open the game, then start a new one.'); return; }
   wizNext.disabled = true;
   if (togetherOn()) { wizErr.textContent = ''; await togetherCard(); }   // the joining card, the first time only (0.6.90)
-  wizErr.textContent = txt('Setting up your world...');
+  wizErr.textContent = txtK('Setting up your world...');
   try {
     await sbReady;
     const stopped = togetherOn() && await checkMpStop();   // the owner stopped multiplayer for this visit (0.6.91)
@@ -33022,10 +33048,10 @@ async function finishWizard() {
     else if (wiz.mode === 'new' || wiz.joinNum) { await createWorld(); localWorld = false; }   // from the list: a world of their own first (SPEC-113)
     else {
       const found = await joinExisting(wiz.code, true);
-      if (!found) throw new Error(txt('No world has that code. Check it with your friend.'));
+      if (!found) throw new Error(txtK('No world has that code. Check it with your friend.'));
     }
   } catch (err) {
-    wizErr.textContent = err.message === 'offline' ? txt("Can't reach the server right now. Try again in a moment.") : err.message;
+    wizErr.textContent = err.message === 'offline' ? txtK("Can't reach the server right now. Try again in a moment.") : err.message;
     wizNext.disabled = false;
     logError(err, 'wizard');
     return;
@@ -33045,7 +33071,7 @@ async function finishWizard() {
   await storyArrival(wiz.mode === 'join' && !!worldId);   // the 3 arrival cards (0.6.126, SPEC-059 part D)
   if (wiz.mode === 'new' && worldId) wtNewWorld().catch(e => logError(e, 'new world'));   // who can join (SPEC-113)
   else if (wiz.joinNum && worldId) { const n = wiz.joinNum; wiz.joinNum = 0; wtRpc('world_new_mine', { p_code: worldId }).then(() => wtJoinNum(n)).then(() => { if (WT.msg) wtCard(WT.msg, [WT_TEXT.ok]); }).catch(e => logError(e, 'join from list')); }
-  say('Welcome, ' + myNameIn() + '!' + (worldId ? txt(' World code: {0}', [worldId]) : ''), 6000);
+  say('Welcome, ' + myNameIn() + '!' + (worldId ? txtK(' World code: {0}', [worldId]) : ''), 6000);
 }
 
 // ---- Saved games menu: pick one of your saved games, delete one, or start a new game ----

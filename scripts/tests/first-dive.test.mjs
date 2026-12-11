@@ -142,7 +142,7 @@ test('wired into the game: no try, no daily slot, no Golden glow; the hint after
   assert.match(world, /if \(DG\.fd\) dunHero\.fd = \(dunHero\.fd \|\| 0\) \+ 1;/);
   assert.match(game, /\{ id: 'firstdive', nogems: true, levels: \(\) => \[1\]/);
   assert.match(game, /const badgeGems = \(s, i\) => s\.counter \? 0 : s\.nogems \? 0 :/);
-  assert.match(game, /id="diveAgainBtn"[^>]*>\$\{txt\('Play the first dive again'\)\}</);
+  assert.match(game, /id="diveAgainBtn"[^>]*>\$\{txtK?\('Play the first dive again'\)\}</);
   assert.match(game, /try \{ diveBelowTick\(dt\); \}/, 'the steps go on below');
   // the row: Start here above Today's quests, gold, Go, the skip link, the tick
   assert.match(world, /return dunNowHtml\(\) \+ fdHtml \+ `<div class="qh">\$\{DUN_TEXT\.today3\}<\/div>`/);

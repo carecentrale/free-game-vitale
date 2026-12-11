@@ -48,7 +48,7 @@ test('no typing, no listening, nothing sent, no gems; the right answer is the ga
   assert.doesNotMatch(plain, /addItem|inv\.gem|inv\[/, 'talks give no gems');
   assert.match(plain, /makeQuestion\(t\.lesson\.kind, Math\.random, t\.level\)/, 'maths questions are made by the game');
   assert.match(plain, /if \(r\.a === t\.q\.right\)/, 'the game decides whether an answer is right');
-  assert.match(plain, /QUIZ_WORD_ROWS\[quizRowOf\(level\)\]/, 'words come from the game\'s own list');
+  assert.match(plain, /const r = quizRowOf\(level\), list = \(r >= 10 \? quizTeenRow\(r - 10\) : quizKidRow\(r\)\)/, 'words come from the game\'s own lists, in its language (SPEC-118 part C)');
   assert.match(plain, /TEACH_MAX_REPLIES = 12/);
   assert.match(plain, /quizFirstAnswer\(t\.subject, true, t\.q\.kind\)/); assert.match(plain, /quizFirstAnswer\(t\.subject, false, t\.q\.kind\)/);
   assert.doesNotMatch(plain, /quizBadge|quizStats|quizCount\(/, 'his own badges, not the quiz badges or the quiz report');

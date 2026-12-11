@@ -137,6 +137,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - The checker missed a single word between tags (`<span>empty</span>`), words inside a value put into a `txt` line, and the page's own HTML (0.6.287): those count now; the page's HTML words live in `PAGE_WORDS`. A new panel gets a row in the browser test "SPEC-117 H" (`PANEL_STEPS`), which loads longer French and Spanish and finds words left in English or cut.
 - Never cut words with `text-overflow:ellipsis` or a fixed width with `overflow:hidden` on a label: French and Spanish run 20 to 30% longer. Let it wrap; buttons break a long word with a hyphen in the page's language (0.6.287).
 - Something drawn once at start (top bar, quick bar) must redraw on a change of language: add it to `langRedraw` (0.6.287).
+- Pick the line's maker by who reads it: `txt` (a child's line, checked by AI), `txtK` (a child's line a person must approve: start wizard, Settings, First dive, quiz panels, key `k.`), `txtG` (a grown-up's safety line, key `g.`, translated with vous/usted). Never use `txtG` for a child's line just to get a person's check (0.6.288).
 
 ## Android build steps (0.6.275)
 - `package.json`'s `capacitor:sync:after` runs on the laptop in its own work folder, which has `www/` and `package.json` but no `scripts/`: a hook step must not call a repository script by path (0.6.272's `node scripts/app-music.mjs` stopped every Play build). Keep every step inside the hook's one `node -e` code; `app-icon.test.mjs` and `more-music.test.mjs` check it.

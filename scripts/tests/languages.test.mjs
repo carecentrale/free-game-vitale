@@ -195,7 +195,7 @@ test('migration 0059: public read, owner and job writes, the language guard and 
   assert.match(m, /\('tr_cap_month', 20\)/);
   assert.match(m, /'lives_model', 'chat_model', 'tr_model', 'tr_check_model'/, 'every earlier text key repeated');
   // 0060 (0.6.266) adds g. (txtG lines in the game's safety parts); the newest tr_safety and the job agree
-  const m60 = read('docs/migrations/0060_translations_safety_g.sql');
+  const m60 = read('docs/migrations/0068_translations_person_check.sql');   // the newest tr_safety (0068, SPEC-118 part B)
   const safety = /select p_key ~ '([^']+)'/.exec(m60)[1];
   assert.equal(safety, L.SAFETY_KEYS.source, 'the database and the job agree on the safety lines');
   assert.ok(L.SAFETY_KEYS.test('g.abc') && L.GROWN_KEYS.test('g.abc') && !L.SAFETY_KEYS.test('p.abc'));
@@ -307,4 +307,21 @@ test('part H: nothing a player reads is cut with "..." and buttons break a long 
   assert.doesNotMatch(css, /text-overflow:\s*ellipsis/, 'no ... in the game\'s styles');
   assert.match(css, /button,\.btn,\[role="button"\],\.tbuy,\.drop,\.prow,\.title\{overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto\}/);
   assert.match(game, /document\.documentElement\.lang = lang/, 'hyphens follow the page\'s language');
+});
+
+// ---- SPEC-118 part B (0.6.288): the lines a person checks before a language is turned on ----
+test('SPEC-118 B: the start wizard, Settings, the first dive and the quiz panel are k. lines a person approves; children\'s register', () => {
+  const en = JSON.parse(read('www/lang/en.json')).lines;
+  assert.ok(Object.keys(en).filter(k => k.startsWith('k.')).length >= 40, 'k. lines are in the English table');
+  for (const k of ['k.x', 'story.hero.welcome', 'quizTeen.clue', 'frQ.level', 'g.x']) assert.ok(L.SAFETY_KEYS.test(k), k);
+  assert.ok(!L.GROWN_KEYS.test('k.x'), 'k. lines are read by children: tu / tú');
+  assert.ok(!L.SAFETY_KEYS.test('p.x'));
+  const cut = (a, b) => { const i = game.indexOf(a); return game.slice(i, game.indexOf(b, i + a.length)); };
+  for (const [name, part] of [['Settings', cut('function renderSettings', '\n}\n')], ['start wizard', cut('// ---- Start wizard (0.6.125)', '\n// ---- ')],
+    ['quiz panel', cut('// ---- Quiz Friends: the question panel', '\n// ---- ')]]) {
+    assert.ok(/txtK\(/.test(part), name + ' uses txtK');
+    assert.ok(!/(?<![\w.$])txt\(/.test(part), name + ' has no plain txt line left');
+  }
+  assert.match(read('docs/migrations/0068_translations_person_check_rollback.sql'), /\|parent\|g\)\\\.'/);
+  assert.match(read('docs/migrations/README.md'), /0068_translations_person_check\.sql/);
 });

@@ -18,7 +18,7 @@ const end = game.indexOf('// ---- Game loop ----', mid);
 if (start < 0 || mid < 0 || end < 0) throw new Error('quiz code markers not found in the game file');
 const questionCode = game.slice(start, mid), friendCode = game.slice(mid, end);
 
-const Q = vm.runInContext(questionCode + '\n;({ makeQuestion, nextQuestion, QUIZ_KINDS, QUIZ_REMEMBER, QUIZ_GEMS_FIRST, QUIZ_GEMS_LATER, QUIZ_HINT_AFTER, QUIZ_COUNT_SHAPES, QUIZ_PATTERN_SHAPES, quizRecent, QUIZ_MATH_KINDS, QUIZ_WORDS, QUIZ_WORD_ROWS, QUIZ_MATH_ROWS, QUIZ_BANDS, quizLevelsBlank, quizLevelsFrom, quizFirstAnswer, quizSetBand, quizSetLevel, quizLevelsRestart, quizRowOf, levels: () => quizLevels, setLevels: v => { quizLevels = v; }, quizSubject, quizBlank, quizStatsFrom, quizCount, stats: () => quizStats, setStats: v => { quizStats = v; }, QUIZ_TOP, QUIZ_TEEN_WORDS, QUIZ_TEEN_TEXT, quizTeenParse, quizSayText })',
+const Q = vm.runInContext(questionCode + '\n;({ makeQuestion, nextQuestion, QUIZ_KINDS, QUIZ_REMEMBER, QUIZ_GEMS_FIRST, QUIZ_GEMS_LATER, QUIZ_HINT_AFTER, QUIZ_COUNT_SHAPES, QUIZ_PATTERN_SHAPES, quizRecent, QUIZ_MATH_KINDS, QUIZ_WORDS, QUIZ_WORD_ROWS, QUIZ_KID_WORDS, quizKidParse, quizKidRow, QUIZ_MATH_ROWS, QUIZ_BANDS, quizLevelsBlank, quizLevelsFrom, quizFirstAnswer, quizSetBand, quizSetLevel, quizLevelsRestart, quizRowOf, levels: () => quizLevels, setLevels: v => { quizLevels = v; }, quizSubject, quizBlank, quizStatsFrom, quizCount, stats: () => quizStats, setStats: v => { quizStats = v; }, QUIZ_TOP, QUIZ_TEEN_WORDS, QUIZ_TEEN_TEXT, quizTeenParse, quizSayText })',
   vm.createContext({ txt, Math, Array, Object, String, Number, Set }));
 
 // A steady stream of numbers, so a failing run can be repeated
@@ -152,8 +152,9 @@ test('no question or answer is stored, logged or sent; the device keeps only the
   // SPEC-122 (0.6.274): French records hold the question kind and a game word only (fr2 asked, fr2 first), never the question
   const frRecs = (questionCode + friendCode).match(/logEvent\('french_question'[^;]*;/g) || [];
   assert.deepEqual(frRecs, ["logEvent('french_question', f.q.kind + ' asked');", "logEvent('french_question', f.q.kind + (f.wrong ? ' later' : ' first'));"]);
-  const all = (questionCode + friendCode).replace("fetch('../quiz/words-teen-' + lang + '.tsv')", '').replace(/logEvent\('french_question'[^;]*;/g, '');
+  const all = (questionCode + friendCode).replace("fetch('../quiz/words-teen-' + lang + '.tsv')", '').replace("fetch('../quiz/words-' + lang + '.txt')", '').replace(/logEvent\('french_question'[^;]*;/g, '');
   assert.ok(questionCode.includes("fetch('../quiz/words-teen-' + lang + '.tsv')"));
+  assert.ok(questionCode.includes("fetch('../quiz/words-' + lang + '.txt')"), 'words for levels 1 to 100 in French and Spanish (SPEC-118 part C): a file, nothing sent');
   for (const word of ['logEvent', 'debugLog', 'logError', 'fetch(', 'XMLHttpRequest', 'sendBeacon', 'sb.', 'channel', 'shareBlock', 'sessionStorage', 'document.cookie', 'indexedDB'])
     assert.ok(!all.includes(word), 'the quiz code uses ' + word);
   const stored = [...all.matchAll(/localStorage\.(\w+)\(([^)]*)\)/g)].map(m => m[1] + ' ' + m[2]);
@@ -590,7 +591,7 @@ test('SPEC-016 D: the limits for hints and swaps, the lower reward after a hint,
   assert.match(body('quizSwap'), /quizCount\(sub, 'swaps'\)/);
   assert.match(body('quizHint'), /quizCount\(quizSubject\(f\.q\.kind\), 'hints'\)/);
   // the three small buttons, and the privacy page names the two new counts
-  assert.match(game, /class="qhintb">\$\{txt\('Hint'\)\}<\/button><button class="qswap">\$\{txt\('Another question'\)\}<\/button><button class="qnot"[^>]*>\$\{txt\('Not now'\)\}<\/button>/);
+  assert.match(game, /class="qhintb">\$\{txtK?\('Hint'\)\}<\/button><button class="qswap">\$\{txtK?\('Another question'\)\}<\/button><button class="qnot"[^>]*>\$\{txtK?\('Not now'\)\}<\/button>/);
   assert.match(game, /#quizPanel \.qrow button\{[^}]*min-height:48px/, 'every button is at least 48 px tall');
   const privacy = fs.readFileSync(path.join(root, 'www', 'privacy.html'), 'utf8');
   assert.match(privacy, /how many times the Hint button was used and how many questions were swapped/);
@@ -734,4 +735,59 @@ test('SPEC-126: a long word shows its meaning in italics and no picture, and mor
   assert.equal((game.match(/quizSlotsOpen\(q\)/g) || []).length, 2);
   // the clue's words go through the tables of lines (SPEC-117)
   assert.match(game, /langTable\('quizTeen', QUIZ_TEEN_TEXT\)/);
+});
+
+// ---- SPEC-118 part C (0.6.288): the word quiz in French and Spanish, from our own lists ----
+test('SPEC-118: the French and Spanish word lists: ten rows, words by length, pictures that exist, no two words with the same letters', () => {
+  const pics = new Set(fs.readdirSync(path.join(root, 'www', 'quiz', 'pics')).map(f => f.replace(/\.svg$/, '')));
+  const len = [[3, 4], [3, 4], [3, 4], [5], [5], [6], [6], [7], [7], [8, 9, 10, 11, 12]];
+  const rude = ['sexe', 'drogue', 'tuer', 'mort', 'arme', 'alcool', 'bière', 'vin', 'sexo', 'droga', 'matar', 'muerte', 'arma', 'tonto', 'idiota', 'cerveza'];
+  const counts = { fr: 238, es: 234 };
+  for (const lang of ['fr', 'es']) {
+    const text = fs.readFileSync(path.join(root, 'www', 'quiz', 'words-' + lang + '.txt'), 'utf8');
+    assert.ok(text.startsWith('#'), 'the file starts with its note');
+    const rows = Q.quizKidParse(text);
+    assert.ok(rows && rows.length === 10, lang + ': ten rows');
+    assert.equal(rows.flat().length, counts[lang], lang + ': the PM\'s ' + counts[lang] + ' words');
+    const seen = new Map();
+    rows.forEach((row, r) => {
+      assert.ok(row.length >= 10, lang + ' row ' + (r + 1) + ' has ' + row.length + ' words: at least 10, so a question does not repeat within 10');
+      for (const [w, pic] of row) {
+        const n = [...w].length;
+        assert.match(w, /^\p{Ll}+$/u, lang + ': not a plain word: ' + w);
+        assert.ok(len[r].includes(n), lang + ': ' + w + ' (' + n + ' letters) is in the wrong row');
+        if (n <= 5) assert.ok(pic && pics.has(pic), lang + ': ' + w + ' needs a picture that exists: ' + pic);
+        else assert.equal(pic, undefined, lang + ': ' + w + ' has a picture but is longer than 5 letters');
+        assert.ok(!rude.includes(w), lang + ': ' + w);
+        const key = [...w].sort().join('');
+        assert.ok(!seen.has(key), lang + ': ' + w + ' has the same letters as ' + seen.get(key));
+        seen.set(key, w);
+      }
+    });
+  }
+  assert.ok(fs.existsSync(path.join(root, 'docs', 'licences', 'drenerics-quiz-words-fr-es.txt')));
+  const assets = fs.readFileSync(path.join(root, 'docs', 'ASSETS.md'), 'utf8');
+  for (const lang of ['fr', 'es']) assert.ok(assets.includes('| www/quiz/words-' + lang + '.txt'), 'docs/ASSETS.md row for words-' + lang + '.txt');
+});
+
+test('SPEC-118: in French the word question and Teacher Mirelo\'s word puzzle use the French row; English until the file has come', () => {
+  const fr = Q.quizKidParse(fs.readFileSync(path.join(root, 'www', 'quiz', 'words-fr.txt'), 'utf8'));
+  const ctx = vm.createContext({ txt, Math, Array, Object, String, Number, Set, langLoaded: 'fr' });
+  const F = vm.runInContext(questionCode + '\n;({ makeQuestion, QUIZ_KID_WORDS, quizKidRow })', ctx);
+  const rnd = stream(118);
+  const en = F.makeQuestion('word', rnd, 1);
+  assert.ok(Q.QUIZ_WORD_ROWS[0].some(w => w[0].toUpperCase() === en.word), 'no French file yet: English');
+  F.QUIZ_KID_WORDS.fr = fr;
+  for (const level of [1, 50, 100]) {
+    const r = Q.quizRowOf(level);
+    for (let i = 0; i < 10; i++) {
+      const q = F.makeQuestion('word', rnd, level, level);
+      const e = fr[r].find(w => w[0].toUpperCase() === q.word);
+      assert.ok(e, 'level ' + level + ': ' + q.word + ' is a French word of row ' + (r + 1));
+      assert.equal(q.clue, e[1] || null, 'the picture clue for 3 to 5 letters');
+      assert.deepEqual([...q.letters].sort(), [...q.word].sort(), 'the tiles are the word\'s letters, accents included');
+    }
+  }
+  assert.match(game, /const r = quizRowOf\(level\), list = \(r >= 10 \? quizTeenRow\(r - 10\) : quizKidRow\(r\)\)\.map\(w => w\[0\]\)/, 'Teacher Mirelo\'s word puzzle uses the same rows');
+  assert.match(game, /langRedraw\.push\(\(\) => \{ quizTeenLoad\(quizLang\(\)\); quizKidLoad\(quizLang\(\)\); \}\)/);
 });
