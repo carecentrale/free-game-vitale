@@ -737,14 +737,16 @@
       "section": "grownups",
       "title": "Which languages can my child play in?",
       "path": "/help/languages/",
-      "changed": "10 December 2026",
+      "changed": "11 December 2026",
       "text": [
         "English today. French and Spanish are being made ready: they are turned on once every line has been checked. More languages may come later.",
         "To change the language, open Settings, Language · Langue · Idioma. Your child's hero, gems and world stay the same.",
         "Why is one line still in English? A new line can show in English for a short time until it is translated.",
         "Is everything translated? Yes, the whole game. A brand-new line may show in English for a short time.",
         "Does a friend see the same places if they play in another language? Yes. Names of places and characters are the same in every language.",
-        "Are the word quiz words French or Spanish too? Yes, they have their own words, with the same pictures."
+        "Are the word quiz words French or Spanish too? Yes, they have their own words, with the same pictures.",
+        "Can I choose my child's game language? Yes: in the parent portal, Account, Language, for each connected child. The game uses it the next time it connects, once that language is turned on. Your child can still change it in the game's Settings: the later change counts.",
+        "How do I get emails in French or Spanish? In the parent portal, Account, Language, choose the language of the portal and our emails. Each line of an email shows in that language once its translation is checked; until then it shows in English."
       ]
     },
     {
@@ -752,10 +754,11 @@
       "section": "grownups",
       "title": "How does the game choose its language? Do you collect my child's language or location?",
       "path": "/help/language-choice/",
-      "changed": "10 December 2026",
+      "changed": "11 December 2026",
       "text": [
         "The game uses the language your device is set to, read on the device only. It never uses your location.",
-        "If the language is changed in Settings, the game keeps that choice (English, French, Spanish or Automatic) in its gameplay records, nothing else."
+        "If the language is changed in Settings, the game keeps that choice (English, French, Spanish or Automatic) in its gameplay records, nothing else.",
+        "The website never uses your location either. Once the website has French and Spanish pages, your browser's own language list chooses on the first visit to the home page; after that, the language button at the top keeps your choice in this browser only."
       ]
     },
     {

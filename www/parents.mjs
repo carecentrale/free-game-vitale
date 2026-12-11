@@ -1075,7 +1075,7 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
-const AGREED = { terms: '10 December 2026', privacy: '10 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
+const AGREED = { terms: '10 December 2026', privacy: '11 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
 const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set", 9: 'What to teach' };   // 9: SPEC-121 (between 6 and 7)
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {
@@ -2961,6 +2961,7 @@ function renderPortal() {
   renderDetails(P);   // SPEC-100: Your details (first name, mobile, news)
   kidsRender($('kidsBody'));   // SPEC-100 F: Your children (connect another)
   $('accountBody').innerHTML = `<div class="card"><b>${esc(portalRow('signin').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">Signed in as ${esc(P.email || 'your account')}. ${esc(portalProtection())}</span><button class="secondary" data-portalout="1">Sign out</button></div><div id="securityBody" style="margin-top:8px"></div></div>` +
+    langCardHtml(P) +
     `<div class="card"><b>${esc(portalRow('pin').name)}</b><div class="muted">Each device has its own PIN, chosen in the game: Settings, For grown-ups. It stays on that device. Forgot it? Tap Forgot the PIN? there.</div></div>` +
     `<div class="card" id="pinPortalCard"><b>${esc((portalRow('pin_reset') || { name: 'Reset a game\'s grown-up PIN' }).name)}</b><div class="muted">${esc((portalRow('pin_reset') || { line: '' }).line)}</div>` +
     `<div class="row" style="margin-top:8px"><input id="pinPortalCode" placeholder="Reset code" maxlength="12" autocomplete="off" style="max-width:180px;text-transform:uppercase;font-family:ui-monospace,monospace"><button id="pinPortalMake">Get an unlock code</button></div>` +
@@ -2969,6 +2970,33 @@ function renderPortal() {
     `<div class="card"><b>${esc(portalRow('delete').name)}</b><div class="row" style="justify-content:space-between"><span class="muted">${esc(portalRow('delete').line)}</span><a href="/delete-my-data.html">Delete my data</a></div></div>`;
   portalTabs();
 }
+// ---- Language (SPEC-119 part B, EPIC-13, migration 0070) ----
+// The language of this portal and of our emails (parent_settings.portal_lang), and each connected child's game language
+// (parent_settings.game_langs, keyed by the game's id, { lang, at }): the game uses it the next time it connects, unless the
+// child changed it in the game after (the later change wins). Free on every plan. Nothing is typed; nothing about the child.
+const LANG_WEB = [['en', 'English'], ['fr', 'Français'], ['es', 'Español']];
+function langCardHtml(P) {
+  const r = portalRow('language');
+  if (!r || !P.ready) return '';
+  const S = P.settings || {}, G = (S.game_langs && typeof S.game_langs === 'object') ? S.game_langs : {};
+  const sel = (attr, list, cur, label) => `<select ${attr} aria-label="${esc(label)}" style="padding:8px;min-width:140px">${list.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const kids = (P.games || []).map(g => `<div class="prow"><div><b>${esc(g.tag || g.name || 'Your child')}</b><div class="muted">Game language</div></div>` +
+    sel(`data-glang="${esc(g.id)}"`, [['auto', 'Automatic'], ...LANG_WEB], (G[g.id] && G[g.id].lang) || 'auto', 'Game language') + '</div>').join('');
+  return `<div class="card" id="langCard"><b>${esc(r.name)}</b><div class="muted">${esc(r.line)}</div><div class="prows">` +
+    `<div class="prow"><div><b>Language of this portal and our emails</b></div>${sel('data-plang="1"', LANG_WEB, S.portal_lang || 'en', 'Language of this portal and our emails')}</div>` +
+    (kids || '<div class="muted">Connect your child\'s game (Your children) to choose its language here.</div>') +
+    '</div><div class="muted">Your child can still change the game language in the game\'s Settings.</div><div id="langMsg" class="muted"></div></div>';
+}
+document.addEventListener('change', async e => {
+  const el = e.target;
+  if (!el.dataset || !(el.dataset.plang || el.dataset.glang) || !el.closest('#langCard')) return;
+  const P = parentState, v = el.value;
+  if (el.dataset.plang) { if (await portalSet({ portal_lang: v }, 'account')) portalRec('portal_lang_' + v, 'account'); return; }
+  const G = { ...((P.settings && P.settings.game_langs) || {}) };
+  G[el.dataset.glang] = { lang: v, at: Date.now() };
+  if (await portalSet({ game_langs: G }, 'account')) portalRec('game_lang_' + v, 'account');
+});
+// ---- end of language ----
 // ---- Your child at a glance (SPEC-098) ----
 // The first cards on Home: one per game connected to this grown-up, newest save first. Today that is the grown-up's one
 // cloud save (SPEC-100 part F adds the others); every card is full until SPEC-100 part J. Numbers are read from the save
@@ -3330,7 +3358,7 @@ function renderLearnPart() {
 async function portalSet(changes, where) {
   const P = parentState, row = { user_id: P.uid, ...changes, changed_from: 'website', changed_device: portalDevice(), updated_at: new Date().toISOString() };
   const { data, error } = await sb.from('parent_settings').upsert(row).select('*');
-  const msg = $(where === 'home' ? 'homeMsg' : where === 'learning' ? 'learnMsg' : where === 'activity' ? 'emailBody' : 'limitsMsg');
+  const msg = $(where === 'home' ? 'homeMsg' : where === 'learning' ? 'learnMsg' : where === 'activity' ? 'emailBody' : where === 'account' ? 'langMsg' : 'limitsMsg');
   if (error || !data || !data.length) { portalRec('nosave', where); if (msg) msg.insertAdjacentHTML('beforeend', '<div class="err">Not saved. Please try again.</div>'); return false; }
   const wasOn = P.settings.own_names;
   P.settings = { ...PARENT_DEFAULTS, ...data[0] };

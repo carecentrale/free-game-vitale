@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.290">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.291">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -840,7 +840,7 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
 const LANGS = ['en', 'fr', 'es'];
 const LANG_NAMES = { en: 'English', fr: 'Français', es: 'Español' };   // each in its own words, never translated
 const LANG_TITLE = 'Language · Langue · Idioma';                        // the Settings row, in all three, so it is always found
-const LANG_KEY = 'kidsgame.lang', LANG_CACHE = 'kidsgame.langTable';
+const LANG_KEY = 'kidsgame.lang', LANG_CACHE = 'kidsgame.langTable', LANG_AT = 'kidsgame.langAt';
 const LANG_ON = { en: 1, fr: 0, es: 0 };   // the owner's switches (applyMarket); English is always on
 let langPref = 'auto';
 try { const l = localStorage.getItem(LANG_KEY); if (l === 'auto' || LANGS.includes(l)) langPref = l; } catch (e) {}
@@ -971,12 +971,14 @@ async function langLoad() {
     if (langNow() === lang) langUse(lang, lines);
   } catch (e) { /* offline: the kept copy or English */ }
 }
-function setLang(l) {
+// at: when the choice was made (ms). A child's own choice is now; a grown-up's choice from the parent portal (SPEC-119
+// part B) carries the time the grown-up made it, so the later of the two wins (kidsgame.langAt, on the device only).
+function setLang(l, at) {
   if (!(l === 'auto' || LANGS.includes(l)) || l === langPref) return false;
   if (l !== 'auto' && !langOn(l)) return false;
   langPref = l;
-  try { localStorage.setItem(LANG_KEY, l); } catch (e) {}
-  logEvent('language_changed', l);
+  try { localStorage.setItem(LANG_KEY, l); localStorage.setItem(LANG_AT, String(at || Date.now())); } catch (e) {}
+  logEvent('language_changed', l + (at ? ' portal' : ''));
   langLoad();
   return true;
 }
@@ -9202,6 +9204,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.291', title: "Choose your child's game language", items: [
+    "Grown-ups can choose each child's game language in the parent portal. Your child can still change it in Settings.",
+  ] },
   { v: '0.6.290', title: 'Smoother dungeons', items: [
     'No more short freezes when a dungeon floor opens, when you walk into a new room or come back, or when the shadows change',
     'The game now gets each floor ready for your screen while the loading picture shows',
@@ -12873,7 +12878,11 @@ async function subjSync(force) {
   if (!force && Date.now() - subjSyncAt < 300e3) return;
   subjSyncAt = Date.now();
   if (!(await tradeJoin())) return;
-  const { data, error } = await tradeRpc('subjects_get', tg());
+  // SPEC-119 part B: one call brings this child's subjects and the game language a grown-up chose in the portal
+  // (kid_prefs_get, migration 0070); before that function exists, subjects_get as before
+  let { data, error } = await tradeRpc('kid_prefs_get', tg());
+  if (error) ({ data, error } = await tradeRpc('subjects_get', tg()));
+  else { langFromPortal(data && data.lang); data = data && data.subjects; }
   if (error || !data || typeof data !== 'object') return;
   const theirs = Number(data.at) || 0;
   if (theirs > (subjects.at || 0)) {
@@ -12881,6 +12890,17 @@ async function subjSync(force) {
     saveGame(); frLoad();
     if (subjHooks.render) subjHooks.render();
   }
+}
+// SPEC-119 part B: the game language a grown-up chose for this child in the parent portal ({ lang, at }); used only when it is
+// newer than the last choice on this device (the child can still change it in Settings), and only for a language that is on
+function langFromPortal(e) {
+  if (!e || typeof e !== 'object' || !(e.lang === 'auto' || LANGS.includes(e.lang))) return false;
+  const at = Number(e.at) || 0;
+  let mine = 0;
+  try { mine = Number(localStorage.getItem(LANG_AT)) || 0; } catch (x) {}
+  if (at <= mine) return false;
+  if (e.lang === langPref) { try { localStorage.setItem(LANG_AT, String(at)); } catch (x) {} return false; }
+  return setLang(e.lang, at);
 }
 // ---- end of French with Quiz Friends on screen ----
 // ---- French names in the world (0.6.277, SPEC-123, EPIC-14) ----
@@ -22797,7 +22817,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.290';
+const VERSION = '0.6.291';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33930,7 +33950,7 @@ Promise.all([
 // Test hook: the game's rules, so the automated tests can check them directly (see scripts/tests/browser.test.mjs)
 window.gameTest = {
   // SPEC-117: the language system (now, switches, set, tx, nameIn, loaded)
-  lang: { now: () => langNow(), switches: r => langSwitches(r), set: l => setLang(l), tx: (k, v) => tx(k, v), nameIn: (n, w) => nameIn(n, w), loaded: () => langLoaded, html: () => document.documentElement.lang },
+  lang: { now: () => langNow(), switches: r => langSwitches(r), set: l => setLang(l), portal: e => langFromPortal(e), tx: (k, v) => tx(k, v), nameIn: (n, w) => nameIn(n, w), loaded: () => langLoaded, html: () => document.documentElement.lang },
   friends: { hooks: frHooks, state: () => FR, ping: f => frPing(f), add: p => frAddHtml(p) },   // SPEC-116
   age: { lets: k => ageLets(k), answer: () => ageAnswer(), check: k => ageCheck(k), review: () => ageReview(), grownup: (k, v) => { parentCfg = { ...(parentCfg || {}), [k]: v }; } },   // CF-022
   worlds: { hooks: wtHooks, state: () => WT, pos: { keep: () => wtPosKeep(), back: c => wtPosBack(c), all: () => wtPos, save: () => wtSave() }, inWorld: (code, info) => { worldId = code; localWorld = false; WT.info = info || null; WT.infoCode = code; WT.infoAt = Date.now(); }, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },

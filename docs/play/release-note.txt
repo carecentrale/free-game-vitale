@@ -1,2 +1,1 @@
-No more short freezes when a dungeon floor opens, when you walk into a new room or come back, or when the shadows change
-The game now gets each floor ready for your screen while the loading picture shows
+Grown-ups can choose each child's game language in the parent portal. Your child can still change it in Settings.

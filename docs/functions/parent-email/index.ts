@@ -12,7 +12,7 @@
 // POST ?u=<user>&k=<report|request|all>&t=<token>   one-click unsubscribe (List-Unsubscribe-Post), or the website's
 //   unsubscribe page (www/unsubscribe.html). Turns that email off in parent_settings at once. Needs no sign-in.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { buildEmail, checkEmail, unsubPage, tokenText, unsubChange, reportDue, reportParts, requestLines, verifiedAddress, emailsOn, tday, SITE } from './logic.mjs';
+import { buildEmail, checkEmail, unsubPage, tokenText, unsubChange, reportDue, reportParts, requestLines, verifiedAddress, emailsOn, tday, SITE, mailWords, MAIL_LANGS } from './logic.mjs';
 
 const OWNER = 'yammay@gmail.com';   // the owner's sign-in account: may send itself a test email; never shown in an email
 
@@ -70,14 +70,26 @@ async function testEmail(req: Request) {
 }
 
 type Parts = { lines: string[]; blocks?: unknown; range?: string; preheader?: string };
-async function send(u: string, kind: 'report' | 'request', key: string, parts: Parts, consent: Record<string, unknown>, address: string, period = 'weekly') {
+// SPEC-119 part C: the words of the grown-up's language (parent_settings.portal_lang), from the website's checked lines
+// (www/lang/site-<code>.json); read once a run per language, English when the file or a line is missing
+const wordsCache = new Map<string, any>();
+async function wordsFor(lang: unknown) {
+  const l = typeof lang === 'string' && lang !== 'en' && (MAIL_LANGS as any)[lang] ? lang : 'en';
+  if (!wordsCache.has(l)) {
+    let lines = null;
+    if (l !== 'en') try { const r = await fetch(`${SITE}/lang/site-${l}.json`, { cache: 'no-store' }); if (r.ok) lines = (await r.json()).lines || null; } catch (_e) { /* English */ }
+    wordsCache.set(l, mailWords(lines, l));
+  }
+  return wordsCache.get(l);
+}
+async function send(u: string, kind: 'report' | 'request', key: string, parts: Parts, consent: Record<string, unknown>, address: string, period = 'weekly', T: any = mailWords(null)) {
   const { data: seen } = await db.from('parent_email_log').select('id').eq('user_id', u).eq('kind', kind).eq('key', key).maybeSingle();
   if (seen) return false;
   const to = await parentAddress(u);
   const t = await sign(u, kind);
   const mail = buildEmail({ kind, to, ...parts, period, address, pageUrl: unsubPage(u, kind, t),
-    oneClickUrl: `${FN_URL}?u=${u}&k=${kind}&t=${t}` });
-  const problems = checkEmail(mail, { kind, consent, toIsParent: !!to });
+    oneClickUrl: `${FN_URL}?u=${u}&k=${kind}&t=${t}`, T });
+  const problems = checkEmail(mail, { kind, consent, toIsParent: !!to, T });
   if (problems.length) { console.log('not sent', kind, problems.join('; ')); return false; }
   // the log row first: if two runs overlap, only one gets it
   const { error } = await db.from('parent_email_log').insert({ user_id: u, kind, key });
@@ -108,7 +120,7 @@ async function run() {
       .in('user_id', reqUsers).gte('created_at', new Date(Date.now() - 86400e3).toISOString()).order('id').limit(200);
     for (const r of reqs || []) {
       if (sent >= MAX_PER_RUN) break;
-      if (await send(r.user_id, 'request', 'req-' + r.id, { lines: requestLines(r) }, settings.get(r.user_id), address)) sent++;
+      { const T = await wordsFor((settings.get(r.user_id) || {}).portal_lang); if (await send(r.user_id, 'request', 'req-' + r.id, { lines: requestLines(r, T) }, settings.get(r.user_id), address, 'weekly', T)) sent++; }
     }
   }
   // reports that are due now
@@ -141,7 +153,8 @@ async function run() {
         for (const f of fs || []) for (const mine of [f.a, f.b]) if (ids.includes(mine)) friends.push({ hero: nameOf(mine), friend: nameOf(mine === f.a ? f.b : f.a), at: f.made_at });
       }
     } catch (_e) { /* not set up yet (migration 0054) */ }
-    if (await send(s.user_id, 'report', key, reportParts(save, count || 0, s.email_reports, Date.now(), opened, friends), s, address, s.email_reports)) sent++;
+    const T = await wordsFor(s.portal_lang);
+    if (await send(s.user_id, 'report', key, reportParts(save, count || 0, s.email_reports, Date.now(), opened, friends, T), s, address, s.email_reports, T)) sent++;
   }
   return json({ ok: true, sent });
 }

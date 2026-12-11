@@ -811,6 +811,15 @@
       ]
     },
     {
+      "id": "language",
+      "part": "account",
+      "name": "Language",
+      "line": "Choose the language of this portal and of our emails, and each child's game language. Your child can still change it in the game. Free on every plan.",
+      "where": [
+        "web"
+      ]
+    },
+    {
       "id": "delete",
       "part": "account",
       "name": "Delete my data",

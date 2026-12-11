@@ -201,7 +201,7 @@ test('the undo file puts back 0054 and 0064 and removes everything 0069 added', 
 
 test('policy pages and the guide: the privacy page row, the terms, the guide paragraphs and the parental controls row', () => {
   assert.match(read('www/privacy.html'), /<tr><td>Shared waymarks \(since 0\.6\.289\)<\/td>/);
-  assert.match(read('www/privacy.html'), /Last updated: 10 December 2026 \(shared waymarks, version 0\.6\.289/);
+  assert.match(read('www/privacy.html'), /(Last updated: 10 December 2026|Before, on 10 December 2026:) \(?shared waymarks, version 0\.6\.289/);   // SPEC-119 (0.6.291) added a later date
   assert.match(read('www/terms.html'), /<b>Extra waymarks\.<\/b> A grown-up can buy 5 extra waymarks for one hero/);
   const guide = read('www/how-to-play.html');
   assert.ok(guide.includes('Waymarks are your own spots. Tap <strong>Mark this spot</strong>, pick a name and a colour, and a little banner stands there.'));

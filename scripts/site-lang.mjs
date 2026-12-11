@@ -8,6 +8,7 @@
 // Rules (SPEC-119): no IP address, no location and no location headers, ever; the browser's language only on the first visit
 // to the home page; a choice in the picker is kept in this browser (localStorage, not a cookie, nothing sent).
 import { langHash } from './lang-tables.mjs';
+import { MAIL_TEXT } from '../docs/functions/parent-email/logic.mjs';   // SPEC-119 part C: the emails' words are website lines (wg.)
 
 export const SITE_LANGS = ['en', 'fr', 'es'];
 // The languages turned on for the website. Add 'fr' and 'es' only on the owner's word, once the review table shows the lines
@@ -137,6 +138,7 @@ export function siteLines(pages) {
     for (const s of segments(html)) lines[keyOf(s, kind)] = norm(s.text);
   }
   for (const [kind, text] of Object.values(SITE_EXTRA)) lines[siteKey(kind, text)] = text;
+  for (const text of Object.values(MAIL_TEXT)) lines[siteKey('wg', text)] = text;
   const sorted = {};
   for (const k of Object.keys(lines).sort()) sorted[k] = lines[k];
   return sorted;
