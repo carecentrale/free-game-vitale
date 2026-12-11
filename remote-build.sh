@@ -14,7 +14,12 @@
 #                                                 The version is typed twice (asked again here when only one is given).
 #   remote-build.sh pause | resume                halt or continue the production rollout
 #   remote-build.sh complete [early]              production to 100% (refused before the 2-day wait unless "early")
-#   remote-build.sh listing | datasafety          store words and pictures | Data safety answers (only after an approved spec)
+#   remote-build.sh listing                       store words only (SPEC-153: the pictures on Google Play are left alone)
+#   remote-build.sh listing pictures [SEND PICTURES] [oldpicturesok]
+#                                                 store words AND pictures, only after the owner has looked at
+#                                                 assets/store/listing/contact-sheet.png on main and typed SEND PICTURES
+#                                                 (asked here when not given); the laptop checks the pictures first
+#   remote-build.sh datasafety                    Data safety answers (only after an approved spec)
 #   remote-build.sh playstatus                    what is on each Play track, and every track name Google lists (changes nothing)
 #   remote-build.sh quality                       Google Play quality check now: memory (Android vitals) and DEX size
 #                                                 against the limits of 15 Feb 2027 (changes nothing; weekly by itself)
@@ -50,6 +55,16 @@ case "$word" in
     if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "NOT ASKED: give the version, e.g. $word 0.6.260 0.6.260" >&2; exit 3; fi
     if [ "$v" != "$again" ]; then echo "NOT ASKED: the version was not typed back the same ($v and ${again:-nothing})." >&2; exit 3; fi
     args="$v $again" ;;
+  listing)   # SPEC-153 (11 Dec 2026)
+    if [ -z "${2:-}" ]; then args=""
+    elif [ "${2:-}" = "pictures" ]; then
+      old=""; typed=""
+      for w in "${@:3}"; do if [ "$w" = "oldpicturesok" ]; then old=" oldpicturesok"; else typed="${typed:+$typed }$w"; fi; done
+      sheet="https://github.com/carecentrale/free-game-vitale/blob/main/assets/store/listing/contact-sheet.png"
+      if [ -z "$typed" ] && [ -t 0 ]; then echo "Look at the contact sheet first: $sheet"; read -r -p "Type SEND PICTURES to send the store words and pictures: " typed; fi
+      if [ "$typed" != "SEND PICTURES" ]; then echo "NOT ASKED: SEND PICTURES was not typed (contact sheet: $sheet)." >&2; exit 3; fi
+      args="pictures SEND PICTURES$old"
+    else echo "NOT ASKED: listing takes nothing (words only) or: pictures SEND PICTURES" >&2; exit 3; fi ;;
   complete)
     if [ -n "${2:-}" ] && [ "${2:-}" != "early" ]; then echo "NOT ASKED: complete takes nothing, or the word early" >&2; exit 3; fi
     args="${2:-}" ;;

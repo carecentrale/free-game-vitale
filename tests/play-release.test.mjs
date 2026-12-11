@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { retry, testing, earlyaccess, opentest, production, rollout, bundleCheck, countriesProblem, openedAt, listing, dataSafety, status, checkNote, checkSettings, checkSafety, parseListing,
-  pictureKinds, startedAt, logLine, DEFAULT_KEY, PlayError } from '../play-release.mjs';
+  pictureKinds, startedAt, logLine, DEFAULT_KEY, PlayError, listingArgs, checkPictures, versionAtLeast, SEND_WORDS } from '../play-release.mjs';
 retry.sleep = async () => {};
 retry.log = () => {};
 
@@ -279,7 +279,7 @@ test('pictures: feature graphic, phone and tablet screenshots, in name order', (
     { featureGraphic: ['feature-graphic.png'], phoneScreenshots: ['phone-01.png', 'phone-02.png'], tenInchScreenshots: ['tablet-01.png'] });
 });
 
-test('listing checks the language exists, replaces each kind of picture and saves', async () => {
+test('listing checks the language exists, replaces each kind of picture and saves (only when pictures are given)', async () => {
   const pics = { featureGraphic: [{ name: 'feature-graphic.png', bytes: Buffer.from('p') }], phoneScreenshots: [], tenInchScreenshots: [] };
   const g = fakeGoogle([TOK, EDIT, reply(200, { listings: [{ language: 'en-US' }] }), OK, OK, OK, OK]);
   await listing({ ...base, words: { title: 'T', shortDescription: 'S', fullDescription: 'F' }, pictures: pics, fetchFn: g.fetchFn, log: () => {} });
@@ -287,6 +287,73 @@ test('listing checks the language exists, replaces each kind of picture and save
   assert.match(g.calls[5].url, /\/upload\/.*listings\/en-US\/featureGraphic\?uploadType=media$/);
   const g2 = fakeGoogle([TOK, EDIT, reply(200, { listings: [{ language: 'en-GB' }] }), OK]);
   await assert.rejects(listing({ ...base, words: {}, pictures: pics, fetchFn: g2.fetchFn }), /no en-US listing/);
+});
+
+// ---- SPEC-153 (11 Dec 2026): listing sends words only; pictures need --pictures, the check and SEND PICTURES ----
+test('SPEC-153 done when 5: listing without pictures sends the words and makes no image call at all', async () => {
+  const g = fakeGoogle([TOK, EDIT, reply(200, { listings: [{ language: 'en-US' }] }), OK, OK]);
+  const r = await listing({ ...base, words: { title: 'T', shortDescription: 'S', fullDescription: 'F' }, fetchFn: g.fetchFn, log: () => {} });
+  assert.equal(r.pictures, 0);
+  assert.deepEqual(g.calls.slice(2).map(c => c.method), ['GET', 'PUT', 'POST']);
+  assert.match(g.calls[3].url, /\/listings\/en-US$/);
+  assert.match(g.calls[4].url, /:commit$/);
+  for (const c of g.calls) assert.doesNotMatch(c.url, /featureGraphic|Screenshots|\/upload\//, 'no picture call: ' + c.url);
+});
+
+test('SPEC-153: the words after listing: pictures only when asked, SEND PICTURES typed exactly, old pictures only when allowed', () => {
+  assert.deepEqual(listingArgs([]), { pictures: false, oldOk: false, typed: '' });
+  assert.deepEqual(listingArgs(['--pictures']), { pictures: true, oldOk: false, typed: '' });
+  assert.deepEqual(listingArgs(['pictures', 'SEND', 'PICTURES']), { pictures: true, oldOk: false, typed: 'SEND PICTURES' });   // from GitHub (no dashes pass the watcher)
+  assert.deepEqual(listingArgs(['--pictures', 'SEND', 'PICTURES', '--old-pictures-ok']), { pictures: true, oldOk: true, typed: 'SEND PICTURES' });
+  assert.equal(listingArgs(['pictures', 'oldpicturesok']).oldOk, true);
+  assert.equal(SEND_WORDS, 'SEND PICTURES');
+  assert.notEqual(listingArgs(['pictures', 'send', 'pictures']).typed, SEND_WORDS, 'lower case is not the typed yes');
+  assert.ok(versionAtLeast('0.6.304', '0.6.304') && versionAtLeast('0.6.310', '0.6.304') && versionAtLeast('0.7.1', '0.6.399'));
+  assert.ok(!versionAtLeast('0.6.300', '0.6.304') && !versionAtLeast('0.6.99', '0.6.100'));
+});
+
+// A pictures folder as store-shots.mjs leaves it: 8 phone, 4 tablet, the feature graphic, the contact sheet and shots.json
+function picturesFolder(change = () => {}) {
+  const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+  const art = Buffer.from('wand hero art');
+  const names = ['phone-01-castle', 'phone-02-catapult', 'phone-03-fireball', 'phone-04-blacksmith', 'phone-05-learn', 'phone-06-hero', 'phone-07-together', 'phone-08-parents',
+    'tablet-01-castle', 'tablet-02-catapult', 'tablet-05-learn', 'tablet-08-parents'].map(n => n + '.png');
+  const bytes = new Map([...names, 'feature-graphic.png', 'contact-sheet.png'].map(n => [n, Buffer.from('png ' + n)]));
+  const kind = n => /castle|catapult|fireball|together/.test(n) ? 'world' : /hero/.test(n) ? 'maker' : 'panel';
+  const S = { game: '0.6.304', pictures: [
+    ...names.map(n => ({ file: n, sha256: sha(bytes.get(n)), kind: kind(n), box: 0, min3d: /together/.test(n) ? 2 : 1,
+      heroes: kind(n) === 'panel' ? [] : /together/.test(n) ? [{ model: 'hero-knight', share: 0.3 }, { model: 'hero-mage', share: 0.28 }] : [{ model: 'hero-ranger', share: 0.31 }] })),
+    { file: 'feature-graphic.png', sha256: sha(bytes.get('feature-graphic.png')), kind: 'feature', art: sha(art), heroes: [], box: 0 }] };
+  const o = { S, bytes, art, version: '0.6.304', oldOk: false };
+  change(o);
+  return { files: [...o.bytes.keys(), 'README.md', 'shots.json'], readFile: n => o.bytes.get(n), shots: o.S === null ? null : JSON.stringify(o.S), art: o.art, version: o.version, oldOk: o.oldOk };
+}
+test('SPEC-153 part B: the picture check passes a good folder', () => {
+  assert.deepEqual(checkPictures(picturesFolder()), []);
+});
+test('SPEC-153 done when 4: the check fails on the box hero, a small or missing 3D hero, changed or unlisted pictures, old art, an old game version', () => {
+  const fails = (change, re) => { const p = checkPictures(picturesFolder(change)); assert.ok(p.some(x => re.test(x)), re + ' in ' + JSON.stringify(p)); };
+  fails(o => { o.S.pictures[0].box = 1; }, /phone-01-castle\.png: shows the old box hero/);
+  fails(o => { o.S.pictures[2].heroes = []; }, /phone-03-fireball\.png: 0 3D heroes on screen, needs 1/);
+  fails(o => { o.S.pictures[2].heroes[0].share = 0.12; }, /phone-03-fireball\.png: the 3D hero is 12% of the height, needs 20%/);
+  fails(o => { o.S.pictures[6].heroes.pop(); }, /phone-07-together\.png: 1 3D hero on screen, needs 2/);
+  fails(o => { o.S.pictures[5].heroes = []; }, /phone-06-hero\.png: the 3D hero is not in Make your hero/);
+  fails(o => { o.bytes.set('phone-04-blacksmith.png', Buffer.from('an older picture')); }, /phone-04-blacksmith\.png: changed after the check/);
+  fails(o => { o.bytes.set('phone-09-extra.png', Buffer.from('x')); }, /Google needs 2 to 8 phone pictures; there are 9/);
+  fails(o => { o.S.pictures = o.S.pictures.filter(r => r.file !== 'tablet-01-castle.png'); }, /tablet-01-castle\.png: not in shots\.json/);
+  fails(o => { o.art = Buffer.from('new wand hero art'); }, /feature-graphic\.png: made from older wand hero art/);
+  fails(o => { o.bytes.delete('contact-sheet.png'); }, /contact-sheet\.png is missing/);
+  fails(o => { o.S = null; }, /shots\.json is missing/);
+  fails(o => { o.version = '0.6.310'; }, /made from game 0\.6\.304, older than 0\.6\.310/);
+  assert.deepEqual(checkPictures(picturesFolder(o => { o.version = '0.6.310'; o.oldOk = true; })), [], '--old-pictures-ok lets older pictures go');
+});
+test('SPEC-153: the command line never sends a picture without --pictures, the check and the typed SEND PICTURES', () => {
+  const src = fs.readFileSync(new URL('../play-release.mjs', import.meta.url), 'utf8');
+  const cli = src.slice(src.indexOf("} else if (cmd === 'listing') {"), src.indexOf("} else if (cmd === 'datasafety') {"));
+  assert.match(cli, /if \(!ask\.pictures\) \{[\s\S]*?await listing\(\{ \.\.\.base, words \}\)/, 'words only without --pictures');
+  assert.ok(cli.indexOf('checkPictures(') < cli.indexOf('typed !== SEND_WORDS') && cli.indexOf('typed !== SEND_WORDS') < cli.indexOf('await listing({ ...base, words, pictures })'), 'check, then the typed words, then the send');
+  assert.match(cli, /if \(problems\.length\) throw/);
+  assert.match(cli, /pictures made from game \$\{S\.game\}/, 'the log line says the pictures\' game version');
 });
 
 test('Data safety is sent only from Play Console\'s CSV export with answers', async () => {

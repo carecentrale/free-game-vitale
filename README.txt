@@ -22,6 +22,10 @@ The game folder holds only the game, its tests and its documents.
                                (earlyTrack in docs/play/release-settings.json) before launch; the first production
                                release then needs 7 days on Early access (or a by-hand Early access line in
                                docs/PLAY_RELEASES.md); status also lists every track name Google returns.
+                               SPEC-153 (11 Dec 2026): listing sends the store words ONLY; the pictures on Google Play
+                               stay. listing --pictures (from GitHub: listing pictures SEND PICTURES) checks the pictures
+                               (assets/store/listing/shots.json: 3D hero, no box hero, game version), opens the contact
+                               sheet and sends only after SEND PICTURES is typed. --old-pictures-ok (oldpicturesok).
   play-quality.mjs             Google Play quality check (10 Dec 2026): once a week (the watcher), or remote-build.sh
                                quality. Memory P90 from Android vitals (Play Developer Reporting API, release key) and the
                                DEX size of the newest .aab, against Google's limits of 15 Feb 2027. Writes play-quality.txt

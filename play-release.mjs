@@ -17,8 +17,15 @@
 //   node play-release.mjs pause | resume                                  halt or continue the production rollout
 //   node play-release.mjs complete [early]                                production to everyone (refused before the wait,
 //                                                                          2 days, unless "early" is given)
-//   node play-release.mjs listing                                         store words (docs/STORE_LISTING.md) and pictures
-//                                                                          (assets/store/listing/) to the store page
+//   node play-release.mjs listing                                         store words only (docs/STORE_LISTING.md); the
+//                                                                          pictures on Google Play are left as they are (SPEC-153)
+//   node play-release.mjs listing --pictures                              store words AND pictures (assets/store/listing/):
+//                                                                          the picture check runs first, the contact sheet
+//                                                                          opens, and nothing is sent until SEND PICTURES is
+//                                                                          typed (or given after --pictures). From GitHub:
+//                                                                          remote-build.sh listing pictures SEND PICTURES
+//                                                                          Pictures made from an older game version are
+//                                                                          refused unless --old-pictures-ok (oldpicturesok)
 //   node play-release.mjs datasafety                                      Data safety answers (docs/play/data-safety.csv)
 //   node play-release.mjs status                                          what is on each track, and the name of every track
 //                                                                          Google lists (changes nothing)
@@ -32,6 +39,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+import readline from 'node:readline';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeJwt, hint } from './upload-play.mjs';
 
@@ -44,6 +54,11 @@ export const NOTE_FILE = 'docs/play/release-note.txt';
 export const LISTING_FILE = 'docs/STORE_LISTING.md';
 export const SAFETY_FILE = 'docs/play/data-safety.csv';
 export const PICTURES_DIR = 'assets/store/listing';
+export const SHOTS_FILE = 'assets/store/listing/shots.json';       // what store-shots.mjs saw in each picture (SPEC-153)
+export const CONTACT_SHEET = 'assets/store/listing/contact-sheet.png';
+export const ICON_ART = 'www/app-icon/source/icon-foreground.png';  // the wand hero of the feature graphic (SPEC-112)
+export const SEND_WORDS = 'SEND PICTURES';
+export const HERO_SHARE_MIN = 0.2;   // the 3D hero is at least a fifth of a game-world picture's height (SPEC-153)
 export const NOTE_MAX = 500;   // Google's limit for release notes, per language
 // Words a release note may not use (Google's rule: no promotion and no calls to action)
 export const NOTE_BANNED = /\b(free|sale|discount|offer|price|download now|install now|update now|rate us|rate the game|review us|best|top|#1|number one|limited time|hurry|buy|subscribe)\b/i;
@@ -133,6 +148,59 @@ export function pictureKinds(files) {
     phoneScreenshots: png.filter(f => /^phone-/i.test(f)),
     tenInchScreenshots: png.filter(f => /^tablet-/i.test(f)),
   };
+}
+
+// SPEC-153 (11 Dec 2026): what the listing step was asked for. The build watcher passes on only letters, digits and dots,
+// so from GitHub the words are: listing pictures SEND PICTURES [oldpicturesok]. Typed at the laptop: --pictures, --old-pictures-ok
+export function listingArgs(args) {
+  const a = (args || []).filter(Boolean).map(String);
+  // the first word asks for pictures; SEND PICTURES after it is the typed yes (its PICTURES is not the flag, and case counts)
+  const pictures = ['--pictures', 'pictures'].includes(a[0]);
+  const oldOk = a.some(x => ['--old-pictures-ok', 'oldpicturesok'].includes(x));
+  const rest = a.slice(pictures ? 1 : 0).filter(x => !['--old-pictures-ok', 'oldpicturesok'].includes(x));
+  return { pictures, oldOk, typed: rest.join(' ').trim() };
+}
+export const versionAtLeast = (a, b) => {   // is game version a the same as or newer than b?
+  const p = v => String(v || '').split('.').map(n => parseInt(n, 10) || 0), x = p(a), y = p(b);
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return true;
+};
+const sha256 = b => crypto.createHash('sha256').update(b).digest('hex');
+// The picture check (SPEC-153 part B), before any picture leaves. files: the names in the pictures folder; readFile(name)
+// gives a file's bytes from that folder; shots: shots.json as text (or null); art: icon-foreground.png's bytes (or null);
+// version: the game version being released. Returns one line per problem ("phone-03-fireball.png: ..."); empty means ok.
+export function checkPictures({ files, readFile, shots, art, version, oldOk = false }) {
+  const bad = [];
+  let S = null;
+  try { S = JSON.parse(shots); } catch (e) { /* below */ }
+  if (!S || !Array.isArray(S.pictures)) return [`${SHOTS_FILE} is missing or not readable: run scripts/store-shots.mjs again`];
+  const kinds = pictureKinds(files), send = [...kinds.featureGraphic, ...kinds.phoneScreenshots, ...kinds.tenInchScreenshots];
+  if (kinds.featureGraphic.length !== 1) bad.push('feature-graphic.png is missing');
+  if (kinds.phoneScreenshots.length < 2 || kinds.phoneScreenshots.length > 8) bad.push(`Google needs 2 to 8 phone pictures; there are ${kinds.phoneScreenshots.length}`);
+  if (!files.includes(path.basename(CONTACT_SHEET))) bad.push('contact-sheet.png is missing: the owner looks at it before saying SEND PICTURES');
+  const row = new Map(S.pictures.map(r => [r.file, r]));
+  for (const f of send) {
+    const r = row.get(f);
+    if (!r) { bad.push(`${f}: not in ${path.basename(SHOTS_FILE)}, so nobody checked what it shows`); continue; }
+    if (r.sha256 !== sha256(readFile(f))) { bad.push(`${f}: changed after the check (it is not the picture store-shots.mjs made)`); continue; }
+    const heroes = Array.isArray(r.heroes) ? r.heroes : [];
+    if (r.box) bad.push(`${f}: shows the old box hero`);
+    if (r.kind === 'world') {
+      const need = Math.max(1, r.min3d || 1);
+      if (heroes.length < need) bad.push(`${f}: ${heroes.length} 3D hero${heroes.length === 1 ? '' : 'es'} on screen, needs ${need}`);
+      const big = Math.max(0, ...heroes.map(h => +h.share || 0));
+      if (heroes.length && big < HERO_SHARE_MIN) bad.push(`${f}: the 3D hero is ${Math.round(big * 100)}% of the height, needs ${HERO_SHARE_MIN * 100}%`);
+    } else if (r.kind === 'maker') {
+      if (!heroes.length) bad.push(`${f}: the 3D hero is not in Make your hero`);
+    } else if (r.kind === 'feature') {
+      if (!art) bad.push(`${f}: ${ICON_ART} was not found`);
+      else if (r.art !== sha256(art)) bad.push(`${f}: made from older wand hero art than ${ICON_ART}`);
+    } else if (r.kind !== 'panel') bad.push(`${f}: unknown kind ${r.kind}`);
+  }
+  for (const r of S.pictures) if (!send.includes(r.file)) bad.push(`${r.file}: listed in ${path.basename(SHOTS_FILE)} but not in the folder`);
+  if (!/^\d+\.\d+\.\d+$/.test(String(S.game || ''))) bad.push(`${path.basename(SHOTS_FILE)} does not say which game version the pictures were made from`);
+  else if (version && !versionAtLeast(S.game, version) && !oldOk) bad.push(`the pictures were made from game ${S.game}, older than ${version}: make them again, or add --old-pictures-ok on Nicola's word`);
+  return bad;
 }
 
 // The Data safety answers: Play Console's own CSV export, with at least one answer row
@@ -402,19 +470,19 @@ export async function rollout({ key, packageName, action, early = false, started
   });
 }
 
-// Store words and pictures
-export async function listing({ key, packageName, words, pictures, settings, fetchFn = fetch, log = console.log }) {
+// Store words, and pictures only when asked (SPEC-153: words alone never touch the pictures on Google Play)
+export async function listing({ key, packageName, words, pictures = null, settings, fetchFn = fetch, log = console.log }) {
   return inEdit({ key, packageName, fetchFn }, async ed => {
     const all = await ed.get('Reading the store page', 'listings');
     const langs = (all?.listings || []).map(l => l.language);
     if (!langs.includes(settings.language)) throw new Error(`The store page has no ${settings.language} listing (it has ${langs.join(', ') || 'none'}). Check language in ${SETTINGS_FILE}.`);
     await ed.put('Sending the store words', `listings/${settings.language}`, { language: settings.language, ...words });
-    for (const [kind, files] of Object.entries(pictures)) {
+    for (const [kind, files] of Object.entries(pictures || {})) {
       if (!files.length) continue;
       await ed.del(`Removing the old ${kind}`, `listings/${settings.language}/${kind}`);
       for (const f of files) { log(`Picture ${kind}: ${path.basename(f.name)}`); await ed.upload(`Sending ${f.name}`, `listings/${settings.language}/${kind}`, 'image/png', f.bytes); }
     }
-    return { pictures: Object.values(pictures).reduce((n, l) => n + l.length, 0) };
+    return { pictures: Object.values(pictures || {}).reduce((n, l) => n + l.length, 0) };
   });
 }
 
@@ -506,11 +574,31 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       } else if (cmd === 'listing') {
         track = 'store page';
         const { words, bad } = parseListing(read(LISTING_FILE)); if (bad.length) throw new Error(LISTING_FILE + ': ' + bad.join('; '));
-        const dir = path.join(game, PICTURES_DIR);
-        const kinds = pictureKinds(fs.readdirSync(dir));
-        const pictures = Object.fromEntries(Object.entries(kinds).map(([k, l]) => [k, l.map(n => ({ name: n, bytes: fs.readFileSync(path.join(dir, n)) }))]));
-        const r = await listing({ ...base, words, pictures });
-        done(`store words and ${r.pictures} pictures sent`, versionNow(), track, '-');
+        const ask = listingArgs(args.slice(1));
+        if (!ask.pictures) {   // SPEC-153: words only; Google Play keeps the pictures it has
+          if (ask.typed || ask.oldOk) throw new Error('Pictures were not asked for (listing --pictures), so nothing else may be given. Nothing was sent.');
+          await listing({ ...base, words });
+          done('store words sent; pictures not sent (Google Play keeps the pictures it has)', versionNow(), track, '-');
+        } else {
+          const dir = path.join(game, PICTURES_DIR), files = fs.readdirSync(dir), gameV = versionNow();
+          const shots = fs.existsSync(path.join(game, SHOTS_FILE)) ? read(SHOTS_FILE) : null;
+          const art = fs.existsSync(path.join(game, ICON_ART)) ? fs.readFileSync(path.join(game, ICON_ART)) : null;
+          const problems = checkPictures({ files, readFile: n => fs.readFileSync(path.join(dir, n)), shots, art, version: gameV, oldOk: ask.oldOk });
+          if (problems.length) throw new Error('The picture check failed, so nothing was sent: ' + problems.join('; '));
+          let typed = ask.typed;
+          if (!typed && process.stdin.isTTY) {   // at the laptop: show the contact sheet, then ask
+            const sheet = path.join(game, CONTACT_SHEET);
+            try { spawn('cmd', ['/c', 'start', '', sheet], { detached: true, stdio: 'ignore' }).unref(); } catch (e) { /* the path is printed below */ }
+            console.log(`Look at the contact sheet: ${sheet}`);
+            const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+            typed = await new Promise(r => rl.question(`Type ${SEND_WORDS} to send the store words and these pictures to Google Play: `, a => { rl.close(); r(a.trim()); }));
+          }
+          if (typed !== SEND_WORDS) throw new Error(`${SEND_WORDS} was not typed${typed ? ` (got "${typed}")` : ''}. Nothing was sent.`);
+          const S = JSON.parse(shots), kinds = pictureKinds(files);
+          const pictures = Object.fromEntries(Object.entries(kinds).map(([k, l]) => [k, l.map(n => ({ name: n, bytes: fs.readFileSync(path.join(dir, n)) }))]));
+          const r = await listing({ ...base, words, pictures });
+          done(`store words and ${r.pictures} pictures sent (pictures made from game ${S.game}${ask.oldOk && !versionAtLeast(S.game, gameV) ? ', older pictures allowed' : ''}), after ${SEND_WORDS} was typed`, gameV, track, '-');
+        }
       } else if (cmd === 'datasafety') {
         track = 'data safety';
         await dataSafety({ ...base, csv: read(SAFETY_FILE) });
