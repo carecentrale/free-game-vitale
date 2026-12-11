@@ -112,7 +112,7 @@ test('a visited world keeps where the hero stood (Nick, 10 Dec 2026): kept on le
   const visit = block.slice(block.indexOf('async function wtVisit('), block.indexOf('async function wtGoHome('));
   assert.match(visit, /if \(wtHome\) wtPosKeep\(\);/, 'leaving a visited world for another');
   assert.match(visit, /localWorld = false;\n  wtPosBack\(code\);/, 'back to the spot after the join');
-  assert.match(block, /async function wtGoHome\(card\) \{\n  const h = wtHome;\n  WT\.here = null;\n  wtPosKeep\(\);/);
+  assert.match(block, /async function wtGoHomeGo\(\) \{\n  const h = wtHome;\n  WT\.here = null;\n  wtPosKeep\(\);/);
   assert.match(block, /const wtSave = \(\) => \(\{ home: wtHome \|\| null, pos: wtPos \}\);/);
   assert.doesNotMatch(block, /sendSync\([^)]*wtPos|wtRpc\([^)]*wtPos/, 'the spots are never sent');
 });

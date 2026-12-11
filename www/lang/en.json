@@ -1,5 +1,5 @@
 {
- "v": "0.6.298",
+ "v": "0.6.299",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -3444,6 +3444,9 @@
   "wt.code": "World code: {code}",
   "wt.codeTip": "Give it only to friends and family you know.",
   "wt.dreneric": "Dreneric worlds",
+  "wt.dunAsk": "Are you sure? This walks you out of the dungeon. You keep what is in your bag.",
+  "wt.dunGo": "Walk out and go",
+  "wt.dunStay": "Stay in the dungeon",
   "wt.full": "{name} is full right now. Try again soon!",
   "wt.fullNow": "Full right now",
   "wt.goHome": "Go home",
@@ -3481,6 +3484,8 @@
   "wt.share": "Share my world",
   "wt.shareOff": "A grown-up turned off sharing.",
   "wt.tries": "Too many wrong world codes. Wait a little, then try again.",
+  "wt.trip": "Walking through the gates...",
+  "wt.tripHome": "Walking home...",
   "wt.visiting": "You are visiting {name}.",
   "wt.whoJoin": "Who can join:",
   "wt.worldOf": "{hero}'s world",

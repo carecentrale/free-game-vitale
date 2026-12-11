@@ -7041,6 +7041,67 @@ test('Toll room of real things: the chest model is drawn with a coin stack for e
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [phoneGame()] }));
 
+// 0.6.299 (Nick, 11 Dec 2026): Letter runes are carved stone blocks, the word fills a stone ledge, and the sign never spells the word
+test('Letter runes of real things: carved stone blocks, a stone ledge that fills as the word is spelled, no word on the sign', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await page.evaluate(() => { const D = window.gameTest.dun; const w = { dun_tries: 99 }; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'letters' ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); });
+    await dunWaitIn(page);
+    const r = await page.evaluate(() => {
+      const D = window.gameTest.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'letters'), out = { i };
+      if (i < 0) return out;
+      D.goTo(6, P.rooms[i].z0 + 1, 0.01, Math.PI); D.tick(0.01);
+      const p = D.room(i).p, g0 = D.gears(i);
+      out.word = p.word.join(''); out.clue = p.clue;
+      out.runes = Object.entries(g0).filter(([k]) => /^s\d+$/.test(k)).every(([, v]) => v.meshes >= 4);   // block, two carved faces, plinth
+      out.got0 = g0.got.meshes;
+      out.tapped = p.sol.every(a => D.tapPiece(i, a));
+      out.got1 = D.gears(i).got.meshes; out.left = p.sol.length; out.solved = D.plan().rooms[i].solved;
+      return out;
+    });
+    assert.ok(r.i >= 0, 'a Letter runes room ' + JSON.stringify(r));
+    assert.ok(!new RegExp('\\b' + r.word + '\\b').test(String(r.clue).toUpperCase()), 'the sign does not spell the word ' + JSON.stringify(r));
+    assert.ok(r.runes, 'every letter is a stone block with its letter carved on both faces, on a plinth');
+    assert.ok(r.tapped && r.solved, 'spelled with the stones, the door opens');
+    assert.equal(r.got1 - r.got0, 2 * r.left, 'each letter spelled fills its socket on the ledge ' + JSON.stringify(r));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
+
+// 0.6.299 (Nick's report of 11 Dec 2026): joining another world from inside a dungeon changed the world with no word, no loading
+// and the dungeon still on screen. Now: a card first; Stay changes nothing; Walk out leaves the dungeon behind a loading moment.
+test('Worlds from a dungeon: Join asks first, Stay keeps the dungeon, Walk out leaves it with a loading moment', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await page.evaluate(() => { const D = window.gameTest.dun; const w = { dun_tries: 99 }; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'pattern' ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); });
+    await dunWaitIn(page);
+    const r = await page.evaluate(async () => {
+      const W = window.gameTest.worlds, D = window.gameTest.dun, out = {}, sent = [], wait = ms => new Promise(ok => setTimeout(ok, ms));
+      let sawLoad = false; new MutationObserver(() => { if (document.getElementById('wtLoad')) sawLoad = true; }).observe(document.body, { childList: true });
+      W.hooks.rpc = async fn => { sent.push(fn); return fn === 'world_list' ? { data: { off: false, open_ok: true, worlds: [{ n: 102, name: 'Dreneric shared world 2', hero: '', count: 0, limit: 32, dreneric: true }] } } : { data: { ok: false, why: 'full', name: 'Dreneric shared world 2' } }; };
+      await W.list(true); W.tab('worlds'); W.draw();
+      const join = () => document.querySelector('#worldsPane [data-wtj="102"]').click(), card = () => document.getElementById('wtCard');
+      join(); await wait(150);
+      out.asked = !!card() && /walks you out of the dungeon/.test(card().textContent);
+      out.noCallYet = !sent.includes('world_list_join');
+      card().querySelectorAll('.arow button')[1].click(); await wait(150);   // Stay in the dungeon
+      out.stayed = D.inside() && !sent.includes('world_list_join');
+      join(); await wait(150);
+      card().querySelectorAll('.arow button')[0].click(); await wait(300);   // Walk out and go: the world is full, so no trip
+      out.joinAsked = sent.includes('world_list_join');
+      out.fullStaysBelow = D.inside();
+      W.hooks.rpc = async fn => { sent.push(fn); return fn === 'world_list' ? { data: { off: false, open_ok: true, worlds: [] } } : { data: { ok: true, code: 'ZZZZ', dreneric: true } }; };
+      join(); await wait(150);
+      card().querySelectorAll('.arow button')[0].click();
+      for (let t = 0; t < 100 && (D.inside() || document.getElementById('wtLoad')); t++) await wait(100);
+      out.out = !D.inside(); out.sawLoad = sawLoad; out.loadGone = !document.getElementById('wtLoad');
+      out.hudGone = !document.body.classList.contains('dunIn');
+      return out;
+    });
+    await page.evaluate(() => { window.gameTest.worlds.hooks.rpc = null; });
+    assert.deepEqual(r, { asked: true, noCallYet: true, stayed: true, joinAsked: true, fullStaysBelow: true, out: true, sawLoad: true, loadGone: true, hudGone: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource|world/i.test(e)), []);
+  }, { device: PC, saves: [phoneGame()], init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ device: 'o13' })) }));
+
 // ---- SPEC-101 (0.6.190): double jump to climb up 2 blocks ----
 // A small stone arena is built next to the hero (a wall 2 or 3 blocks high, 2 blocks ahead in +x), and the game's own frames
 // are played (stepFrames), so the checks do not depend on how fast the test machine draws.

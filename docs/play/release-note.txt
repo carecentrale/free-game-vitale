@@ -1,1 +1,2 @@
-You can run! Hold Shift, tap W twice, or tap RUN. Watch the little ring: when it is empty, catch your breath for a moment.
+In a dungeon, choosing another world or Go home in the Worlds tab now asks first: "Are you sure? This walks you out of the dungeon." Then you walk out, keep your bag, and a loading screen shows while you travel.
+The Letter runes room: the letters are carved stone blocks, the word fills a stone ledge as you spell it, and the sign no longer gives the word away: look at the statue!

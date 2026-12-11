@@ -545,3 +545,22 @@ test('0.6.295 (Nick, 11 Dec 2026: "the jar...is words"): the toll room is real t
   assert.match(game, /if \(pc\.coin !== undefined\) return dunCoin\(/); assert.match(game, /if \(pc\.kit\) return dunKitPiece\(pc\)/);
   assert.match(game, /set = new Set\(\['blkLava', 'blkStone', 'blkDark', 'chest', 'chestGold', 'coins',/, 'the coin stacks load with every look');
 });
+test('0.6.299 (Nick, 11 Dec 2026: 3D objects wherever they can stand for something): Letter runes are carved stone blocks and the word fills a stone ledge, no signs on posts', () => {
+  const K = A.pzKind('letters');
+  for (let i = 0; i < 100; i++) {
+    const p = A.pzRoom('letters', 'runes' + i, ctxFor(i), []);
+    let st = p.st, v = K.view(p, st).pieces;
+    assert.ok(v.every(pc => pc.text === undefined), 'no word or letter signs');
+    const runes = v.filter(pc => pc.rune !== undefined), got = v.find(pc => pc.k === 'got');
+    assert.deepEqual(runes.map(pc => pc.rune), p.stones, 'one carved stone for each letter');
+    assert.ok(runes.every(pc => pc.at === 'stand' && pc.a && pc.a.c === pc.rune), 'each stone is tapped for its letter');
+    assert.deepEqual(got.slots, p.word.map((ch, k) => p.how === 'copy' && k === 0 ? ch : ''), 'the ledge starts with an empty socket per letter (easier floors: the first letter in place)');
+    assert.ok(!new RegExp('\\b' + p.word.join('') + '\\b').test(p.clue.toUpperCase()), 'the sign never spells the word: ' + p.clue);
+    for (const a of p.sol) st = K.act(p, st, a);
+    assert.deepEqual(K.view(p, st).pieces.find(pc => pc.k === 'got').slots, p.word, 'spelled, every socket holds its letter');
+  }
+  assert.match(game, /if \(pc\.rune !== undefined\) return dunRuneBlock\(pc\.rune\)/); assert.match(game, /if \(pc\.slots\) return dunRuneRow\(pc\.slots\)/);
+  assert.match(game, /pc\.num, pc\.rune, pc\.slots\]\)/, 'a piece is made again when its letter or the ledge changes');
+  assert.match(game, /dunKitModel\(dark \? 'blkDark' : 'blkStone'\)/, 'stone blocks from the kit (loaded with every look)');
+  assert.match(game, /m\.material\.map && !m\.userData\.kitGeo\) m\.material\.map\.dispose\(\)/, 'dropping a piece never frees the kit\'s shared textures');
+});
