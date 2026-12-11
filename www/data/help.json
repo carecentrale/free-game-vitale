@@ -452,6 +452,19 @@
       ]
     },
     {
+      "id": "controller",
+      "section": "grownups",
+      "title": "Playing with a game controller",
+      "path": "/help/controller/",
+      "changed": "11 December 2026",
+      "text": [
+        "Which controllers work? PlayStation 4 and 5, Xbox, Switch Pro and most Bluetooth or USB controllers. A PS5 controller needs Android 12 or newer, or iPadOS 14.5 or newer.",
+        "My controller does nothing. Connect it in your device's Bluetooth settings first, then press any button while the game is open. The game only sees a controller after a button is pressed.",
+        "Can I change the buttons? Not yet. Settings, Controls shows what each key and button does.",
+        "Can my child buy things with the controller? Only the same way as with touch: your grown-up check and Ask me for every purchase still apply."
+      ]
+    },
+    {
       "id": "running",
       "section": "grownups",
       "title": "Running and stamina",

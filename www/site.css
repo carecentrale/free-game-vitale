@@ -209,3 +209,10 @@ section.note ul{margin:0;padding-left:22px}
 .langs a{padding:4px 8px;border-radius:8px;text-decoration:none;font-weight:600;white-space:nowrap}
 .langs a[aria-current]{background:var(--line)}
 .lang-note{padding:10px 14px;border:2px solid var(--line);border-radius:10px}
+/* The Controls pictures in the guide (SPEC-144), drawn by scripts/controls-pictures.mjs from the game's own code */
+.ctlpics{margin:12px 0}
+.ctlpics svg{max-width:100%;height:auto}
+.ctlpics .clegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0}
+.ctlpics .ckey{display:flex;align-items:center;gap:6px;flex:1 1 200px}
+.ctlpics .ckey span,.ctlpics .cdot{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #9a6a3c;flex:none;margin-right:4px}
+.ctlpics .cmouse{display:flex;gap:14px;align-items:center;margin-top:10px}

@@ -8633,6 +8633,9 @@ const PANEL_STEPS = [
   ['log', () => document.getElementById('chatBtn').click(), () => { const c = document.getElementById('chatClose'); if (c) c.click(); }],
   ['quests', () => { document.getElementById('chatBtn').click(); document.getElementById('logTabQuests').click(); }, () => { document.getElementById('logTabLog').click(); const c = document.getElementById('chatClose'); if (c) c.click(); }],
   ['worlds', () => { document.getElementById('chatBtn').click(); document.getElementById('logTabWorlds').click(); }, () => { document.getElementById('logTabLog').click(); const c = document.getElementById('chatClose'); if (c) c.click(); }],
+  ['controls keys', () => { document.getElementById('settingsBtn').click(); window.gameTest.ctl.screen('keys'); }, () => document.getElementById('settingsBtn').click()],   // SPEC-144
+  ['controls touch', () => { document.getElementById('settingsBtn').click(); window.gameTest.ctl.screen('touch'); }, () => document.getElementById('settingsBtn').click()],   // SPEC-144
+  ['controls pad', () => { document.getElementById('settingsBtn').click(); window.gameTest.ctl.screen('pad'); }, () => document.getElementById('settingsBtn').click()],   // SPEC-144
   ['quiz', () => { const g = window.gameTest; if (!g.friend) g.callFriend('owl'); g.openQuiz(); }, () => { const d = document.querySelector('#quizPanel .qnot, #quizPanel .qdone'); if (d) d.click(); window.gameTest.removeFriend(); }],
 ];
 // A panel that is open must sit inside the screen, or scroll inside it
@@ -8774,3 +8777,88 @@ test('SPEC-143: the first-time tip shows once after a long walk, with the words 
     assert.ok(!r.off.running && r.off.why === 'off' && !r.off.btn, 'switched off: ' + JSON.stringify(r.off));
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
+
+// ---- SPEC-144 (0.6.300): game controllers ----
+// A made-up standard controller (gameTest.ctl): the game reads it every frame (ctl.poll here, as frame() does).
+test('SPEC-144: a standard controller walks with the left stick, jumps with button 0, runs with button 10, opens the bag with 3 and closes it with 1, digs at the aim dot with 7, and rests the game when switched off', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const A = await page.evaluate(RUN_ARENA);
+    await page.waitForTimeout(4000);   // the arena's blocks are drawn by the game's own frames (the dot aims at what is drawn)
+    const r = await page.evaluate(A => {
+      const G = window.gameTest, C = G.ctl, R = G.run, out = {};
+      const step = (n, f) => { for (let i = 0; i < n; i++) { if (f) f(i); C.poll(1 / 60); G.stepFrames([1 / 60]); } };
+      const at = () => { G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.setYaw(0); G.stepFrames(Array(6).fill(1 / 60)); };
+      R.reset(); C.reset(); at();
+      C.pad(true); C.poll(); out.idle = C.state();
+      C.stick(1, 0); C.poll(); out.used = C.state();
+      step(6); let x = R.state().px; step(30); out.walk = Math.round((R.state().px - x) * 2 * 100) / 100;
+      C.stick(0.4, 0); step(6); x = R.state().px; step(30); out.slow = Math.round((R.state().px - x) * 2 * 100) / 100;
+      C.stick(0, 0); step(4);
+      // jump: button 0
+      at(); const y0 = R.state().py; C.press(0); step(8); out.jumpUp = R.state().py - y0; C.press(0, false); step(40);
+      // run: L3 (button 10), then the stick
+      at(); C.press(10); C.poll(); out.l3 = C.state().runPad; out.why0 = R.state().why; C.press(10, false); C.stick(1, 0); step(2); out.l3b = C.state().runPad; out.why1 = R.state().why; step(6); x = R.state().px; step(30); out.run = Math.round((R.state().px - x) * 2 * 100) / 100; out.runState = R.state();
+      C.stick(0, 0); step(10); out.runStopped = R.state().running;
+      // bag: △ opens it, ○ closes it
+      C.press(3); C.poll(); C.press(3, false); C.poll(); out.bagOpen = C.state().bag;
+      C.press(1); C.poll(); C.press(1, false); C.poll(); out.bagClosed = C.state().bag;
+      // the right stick turns the view
+      const yaw = C.state().yaw; C.look(1, 0); step(10); C.look(0, 0); C.poll(); out.turned = yaw - C.state().yaw;
+      // dig at the aim dot: R2 held
+      at(); G.stepFrames(Array(4).fill(1 / 60)); let a = C.aim(); C.look(0, 1); for (let i = 0; i < 90 && !(a && a.dist <= 6); i++) { step(1); a = C.aim(); } C.look(0, 0); C.poll(); a = C.aim(); out.aim = a; out.box = C.state().box;
+      if (a && !a.enemy) { const before = C.cell(...a.dig); C.press(7); step(60 * 7); out.dug = [before, C.cell(...a.dig)]; out.holding = C.state().hold; C.press(7, false); C.poll(); out.afterHold = C.state().hold; }
+      // switched off: the game rests; a button goes on
+      C.pad(false); C.poll(); out.rest = C.state(); out.restText = (document.getElementById('ctlRest') || {}).textContent || '';
+      C.pad(true); C.poll(); C.press(0); C.poll(); C.press(0, false); out.back = C.state();
+      return out;
+    }, A);
+    assert.ok(!r.idle.used, 'nothing happens before the controller is used: ' + JSON.stringify(r.idle));
+    assert.ok(r.used.used && r.used.dot && !r.used.padShown, 'used: aim dot shown, touch controls hidden: ' + JSON.stringify(r.used));
+    assert.ok(r.used.said, 'the ready line was said');
+    assert.ok(Math.abs(r.walk - 5) < 0.3, 'a full push walks at 5: ' + r.walk);
+    assert.ok(r.slow > 1 && r.slow < 3, 'a small push walks slowly: ' + r.slow);
+    assert.ok(r.jumpUp > 0.5, 'button 0 jumps: ' + r.jumpUp);
+    assert.ok(Math.abs(r.run - 7) < 0.3 && r.runState.running, 'L3 runs at 7: ' + r.run + ' ' + JSON.stringify([r.l3, r.why0, r.l3b, r.why1, r.runState]));
+    assert.equal(r.runStopped, false, 'stopping ends the run');
+    assert.equal(r.bagOpen, true, 'button 3 opens the bag'); assert.equal(r.bagClosed, false, 'button 1 closes it');
+    assert.ok(r.turned > 0.05, 'the right stick turns: ' + r.turned);
+    assert.ok(r.aim && !r.aim.enemy && r.aim.dist <= 7 && r.box, 'the dot points at a block within reach, with its box: ' + JSON.stringify(r.aim));
+    assert.ok(r.dug && r.dug[0] !== 0 && r.dug[1] === 0, 'R2 held digs the block at the dot: ' + JSON.stringify(r.dug));
+    assert.equal(r.afterHold, false);
+    assert.ok(r.rest.resting && r.rest.paused, 'switched off: the game rests: ' + JSON.stringify(r.rest));
+    assert.match(r.restText, /Your controller is resting\. Press a button or touch the screen to go on\./);
+    assert.ok(!r.back.resting && !r.back.paused, 'a button goes on: ' + JSON.stringify(r.back));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
+for (const [label, device, tab] of [['computer', PC, 'keys'], ['tablet', TABLET, 'touch'], ['phone held upright', PHONE_TALL, 'touch']]) {
+  test(`SPEC-144 on a ${label}: Settings, Controls opens on ${tab}, shows each tab's picture, the No controller yet line, and Controller once one is used`, { skip, timeout: 240000 }, () =>
+    withGame(async (page, errors) => {
+      await playing(page);
+      const r = await page.evaluate(() => {
+        const G = window.gameTest, C = G.ctl, out = {};
+        C.reset();
+        document.getElementById('settingsBtn').click();
+        document.getElementById('settingsCtl').click();
+        const st = () => ({ tab: C.state().tab, full: document.getElementById('settings').classList.contains('ctlFull'), kb: !!document.getElementById('ctlKb'), coloured: document.querySelectorAll('#ctlKb rect:not([fill="#fff6e6"])').length, touch: !!document.getElementById('ctlTouchPic'), padPic: !!document.getElementById('ctlPadPic'), none: (document.getElementById('ctlNone') || {}).textContent || '', words: document.getElementById('ctlBody').textContent });
+        out.first = st();
+        for (const t of ['keys', 'touch', 'pad']) { document.querySelector(`[data-ctltab="${t}"]`).click(); out[t] = st(); }
+        document.getElementById('ctlBack').click(); out.list = !!document.getElementById('settingsCtl');
+        document.getElementById('settingsClose').click();
+        C.pad(true); C.press(0); C.poll(); C.press(0, false); C.poll();
+        document.getElementById('settingsBtn').click(); document.getElementById('settingsCtl').click(); out.used = st();
+        document.getElementById('settingsBtn').click(); out.closed = !G.ctl.state().settings; C.reset();
+        return out;
+      });
+      assert.equal(r.first.tab, tab, 'opens on the device in use');
+      assert.equal(r.first.full, tab === 'touch' && /phone/.test(label), 'full screen on a phone only');
+      assert.ok(r.keys.kb && r.keys.coloured >= 20, 'the keyboard picture with the game\'s keys coloured: ' + r.keys.coloured);
+      assert.match(r.keys.words, /Shift/); assert.match(r.keys.words, /Left button: dig, fight, build/);
+      assert.ok(r.touch.touch && /Pinch: zoom/.test(r.touch.words), 'the touch picture');
+      assert.ok(r.pad.padPic && /No controller yet\?/.test(r.pad.none), 'the controller map and the No controller yet line: ' + r.pad.none);
+      assert.ok(r.list, 'Back goes to the Settings list');
+      assert.ok(r.used.tab === 'pad' && r.used.padPic && !r.used.none, 'Controller once a controller was used: ' + JSON.stringify(r.used));
+      assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+    }, { device, saves: [device === PC ? readyGame() : phoneGame()] }));
+}

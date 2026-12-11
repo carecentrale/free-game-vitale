@@ -1,2 +1,3 @@
-In a dungeon, choosing another world or Go home in the Worlds tab now asks first: "Are you sure? This walks you out of the dungeon." Then you walk out, keep your bag, and a loading screen shows while you travel.
-The Letter runes room: the letters are carved stone blocks, the word fills a stone ledge as you spell it, and the sign no longer gives the word away: look at the statue!
+Play with a game controller! PlayStation, Xbox and Switch Pro controllers work on computers, tablets and phones. Press L3 to run.
+A dot in the middle of the screen shows what you will dig, build or talk to.
+Settings, Controls shows every key, touch and button for your device.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.299">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.300">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -280,6 +280,19 @@
   #bRun.wait{opacity:.4}
   body.phone #bRun{right:calc(12px + clamp(64px,20vmin,88px) + 10px);bottom:14px;width:clamp(48px,15vmin,62px);height:clamp(48px,15vmin,62px);font-size:12px}
   body.catOn #bRun{display:none!important}
+  /* Game controllers (SPEC-144): the touch controls hide while a controller is used; the aim dot in the middle */
+  body.ctlOn #pad{display:none!important}
+  #ctlDot{display:none;position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.45);z-index:4;pointer-events:none}
+  body.ctlOn #ctlDot{display:block}
+  #ctlRest{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(246,227,198,.35)}
+  #ctlRest .cbox{background:#f6e3c6;border:3px solid #9a6a3c;color:#5a3a1c;border-radius:18px;padding:18px 22px;max-width:min(90vw,420px);font-size:19px;font-weight:700;text-align:center;line-height:1.35}
+  #ctlRest .cbox>div{margin-top:6px}
+  #settings.ctlFull{left:0!important;right:0!important;top:0!important;bottom:0!important;border-radius:0!important}
+  #ctlBody .clegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}
+  #ctlBody .ckey{display:flex;align-items:center;gap:6px;min-width:150px;flex:1 1 180px}
+  #ctlBody .ckey span,#ctlBody .cdot{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #9a6a3c;flex:none;margin-right:4px;vertical-align:-2px}
+  #ctlBody .cmouse{display:flex;gap:14px;align-items:center;margin-top:10px}
+  #ctlBody .cnone{background:#fff6e6;border:2px dashed #9a6a3c;border-radius:12px;padding:10px;margin:6px 0;font-weight:700}
   #runRing{position:fixed;left:-200px;top:-200px;width:44px;height:44px;pointer-events:none;z-index:4;opacity:0;transition:opacity .35s}
   #runRing.show{opacity:1}
   #runRing.eyes{left:50%!important;top:auto!important;bottom:92px;transform:translateX(-50%)}
@@ -807,6 +820,7 @@ var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LIN
 <div id="slots" class="hide"><div class="box"><div id="slotsBody"></div></div></div>
 <div id="wiz" class="hide"><div class="box"><div id="wizBody"></div><div id="wizErr"></div><div class="nav"><button id="wizBack" class="secondary">Back</button><button id="wizNext">Next</button></div></div></div>
 <div id="runRing" aria-hidden="true"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="rgba(0,0,0,.35)" stroke="rgba(255,255,255,.25)" stroke-width="5"/><circle class="arc" cx="22" cy="22" r="18" fill="none" stroke-width="5" stroke-linecap="round" pathLength="100" transform="rotate(-90 22 22)"/><g class="shoe"><path d="M12 27 L13 19 Q14 17 16 18 L18 21 Q21 23 25 22 L30 23 Q33 24 33 27 Z" fill="#fff"/><rect x="11.5" y="27" width="22" height="3" rx="1.5" fill="#ddd"/></g><g class="puff"><circle cx="18" cy="24" r="4" fill="#fff"/><circle cx="24" cy="21" r="5" fill="#fff"/><circle cx="28" cy="25" r="3.5" fill="#fff"/></g></svg><div class="say"></div></div>
+<div id="ctlDot" aria-hidden="true"></div>
 <div id="pad">
   <div id="stick"><div id="knob"></div></div>
   <div class="btn" id="bJ" style="right:14px;bottom:14px;width:80px">JUMP</div>
@@ -9292,6 +9306,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.300', title: 'Play with a game controller', items: [
+    'Play with a game controller! PlayStation, Xbox and Switch Pro controllers work on computers, tablets and phones. Press L3 to run.',
+    'A dot in the middle of the screen shows what you will dig, build or talk to.',
+    'Settings, Controls shows every key, touch and button for your device.',
+  ] },
   { v: '0.6.299', title: 'Leaving a dungeon for another world', items: [
     'In a dungeon, choosing another world or Go home in the Worlds tab now asks first: "Are you sure? This walks you out of the dungeon." Then you walk out, keep your bag, and a loading screen shows while you travel.',
     'The Letter runes room: the letters are carved stone blocks, the word fills a stone ledge as you spell it, and the sign no longer gives the word away: look at the statue!',
@@ -10361,6 +10380,7 @@ const GAME_HISTORY = [
 const settingsEl = document.getElementById('settings');
 let settingsOpen = false;
 function renderSettings() {
+  if (ctlTab) { settingsEl.innerHTML = ctlScreenHtml(); return; }   // Controls (SPEC-144 part B)
   settingsEl.innerHTML =
     `<div style="display:flex;justify-content:space-between;align-items:center">` +
     `<b style="font-size:20px">${txtK('Settings')}</b><button id="settingsClose" style="cursor:pointer;min-height:48px;min-width:110px;padding:10px 18px;background:#3b6fd8;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:600">${txtK('Close &#10005;')}</button></div>` +
@@ -10416,6 +10436,9 @@ function renderSettings() {
       `<div style="margin-top:14px"><b>${esc(h.v)}: ${esc(h.title)}</b>` +
       `<ul style="margin:6px 0 0 18px;padding:0">${h.items.map(i => `<li style="margin:3px 0">${esc(i)}</li>`).join('')}</ul></div>`
     ).join('') + `</details>` +
+    // Controls (0.6.300, SPEC-144 part B): every key, touch and controller button, opening on the device in use
+    `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#127918; ${esc(CTL_TEXT.row)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(CTL_TEXT.rowLine)}</div></div>` +
+    `<button id="settingsCtl" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${esc(CTL_TEXT.open)}</button></div>` +
     // Get help (0.6.157, SPEC-081): for everyone, with no grown-up card
     `<div style="margin-top:22px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#10067; Get help</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('How to play, tell us about a problem, help for grown-ups.')}</div></div>` +
     `<button id="settingsHelp" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;cursor:pointer">${txtK('Open')}</button></div>` +
@@ -10438,6 +10461,7 @@ function toggleSettings(force) {
   if (settingsOpen !== was) sfx(settingsOpen ? 'open' : 'close');
   settingsEl.style.display = settingsOpen ? 'block' : 'none';
   if (settingsOpen) { renderSettings(); settingsEl.scrollTop = 0; }
+  else if (ctlTab) { ctlTab = null; settingsEl.classList.remove('ctlFull'); }   // Controls (SPEC-144) opens again on the list
 }
 document.getElementById('settingsBtn').addEventListener('click', () => toggleSettings());
 langRedraw.push(() => { if (settingsOpen) { const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; } });
@@ -10450,6 +10474,9 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#settingsGrown')) { toggleSettings(false); openParentGated(); }   // SPEC-061
   else if (e.target.closest('#settingsAge')) { toggleSettings(false); ageChange().catch(er => logError(er, 'age change')); }   // CF-022
   else if (e.target.closest('#settingsHelp')) { toggleSettings(false); helpOpen(); }   // SPEC-081
+  else if (e.target.closest('#settingsCtl')) { sfx('tap'); ctlScreen(ctlDefaultTab()); }   // SPEC-144
+  else if (e.target.closest('#ctlBack')) { sfx('tap'); ctlScreen(null); }
+  else if (e.target.closest('[data-ctltab]')) { sfx('tap'); ctlScreen(e.target.closest('[data-ctltab]').dataset.ctltab); }
   // Quit the game: Settings closes and the same question as Esc and Back is asked (0.6.60)
   else if (e.target.closest('#settingsQuit')) { toggleSettings(false); toggleQuit(true); }
   else if (e.target.closest('#settingsDelete')) { toggleSettings(false); dmdOpen(); }
@@ -10553,6 +10580,7 @@ function backAction() {
   else if (tradePanel) closeTrade();
   else if (quitOpen) toggleQuit(false);
   else if (powersOpen) togglePowers(false);
+  else if (settingsOpen && ctlTab) ctlScreen(null);   // Controls (SPEC-144): back to the Settings list
   else if (settingsOpen) toggleSettings(false);
   else if (bagOpen) toggleBag(false);
   else if (tutRunning()) vitalCard('stop');   // during a step: Stop the help adventure?, never a silent close (SPEC-041)
@@ -16543,13 +16571,265 @@ function runPuff(x, y, z) {
 }
 document.getElementById('bRun').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); runBtnTap(); });
 // ---- end of run and stamina in the world ----
+// ---- Game controllers (0.6.300, SPEC-144) ----
+// A PlayStation, Xbox, Switch Pro or other controller, read with the browser's Gamepad API (standard mapping). The browser
+// shows a controller to the game only after a button is pressed. One controller per device: the first one connected.
+// Nothing about the controller is kept or sent: its id is read on this device only to pick ✕ or A for the words, and the one
+// record says only 'standard' or 'other' (controller_used). No vibration. The buttons do what a key or a tap does, through
+// the same functions; actions on the world happen at the aim dot in the middle of the view (a press there, as a tap or click).
+// Keys and touch keep working; the last one used wins: the on-screen stick and buttons hide while the controller is used
+// and come back on the first touch or mouse move.
+const CTL = { on: 1, dead: 0.15, look: 1, ready: 1 };
+function setCtlSettings(v) { Object.assign(CTL, { on: v.ctl_on, dead: v.ctl_dead, look: v.ctl_look_speed, ready: v.ctl_ready_line }); }
+const CTL_TEXT = {
+  readyPs: 'Controller ready! ✕ jumps, L3 runs.',
+  readyXb: 'Controller ready! A jumps, L3 runs.',
+  rest: 'Your controller is resting. Press a button or touch the screen to go on.',
+  none: "No controller yet? Connect one in your device's Bluetooth settings, then press any button.",
+  row: 'Controls', rowLine: 'All the keys, touches and controller buttons', open: 'Open', back: 'Back',
+  tabKeys: 'Keyboard and mouse', tabTouch: 'Touch', tabPad: 'Controller',
+  keyShift: 'Shift', keySpace: 'Space', keyEsc: 'Esc', arrows: 'arrows',
+  walk: 'Walk', run: 'Run', jump: 'Jump, double jump', hand: 'Hand (quick bar)', use: 'Talk, use', fire: 'Fireball',
+  bag: 'Bag', map: 'Map', view: 'Change view', back2: 'Back, close',
+  mLeft: 'Left button: dig, fight, build', mRight: 'Right button: build', mWheel: 'Wheel: zoom', mDrag: 'Drag: turn the view',
+  pad: 'A touchpad does the same.',
+  tStick: 'Stick: walk', tJump: 'JUMP', tRun: 'RUN: run', tHands: 'Hand buttons', tDrag: 'Drag: turn the view',
+  tPinch: 'Pinch: zoom', tTap: 'Tap: dig, build or talk', tHold: 'Hold: keep digging or fighting',
+  lStick: 'Left stick: walk', l3: 'Press the left stick: run', rStick: 'Right stick: turn and look', r3: 'Press the right stick: fireball',
+  p0: 'Jump, double jump', p1: 'Back, close', p2: 'Talk, use (at the dot)', p3: 'Bag', p4: 'Quick bar: one to the left', p5: 'Quick bar: one to the right',
+  p6: 'Build (at the dot)', p7: 'Dig, fight: hold (at the dot)', p8: 'Map', p9: 'Settings',
+  pUp: 'Change view', pDown: 'Quests', pLeft: 'Activity log', pRight: 'Powers', dot: 'The dot in the middle shows what you will dig, build or talk to.'
+};
+// The game's keys (what the keydown handlers listen for), in one list: the Controls picture is drawn from it
+const GAME_KEYS = [
+  { act: 'walk', col: '#3a8fe8', keys: ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'] },
+  { act: 'run', col: '#3fbf4a', keys: ['ShiftLeft', 'ShiftRight'] },
+  { act: 'jump', col: '#ff9a1f', keys: ['Space'] },
+  { act: 'hand', col: '#9b59d0', keys: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'] },
+  { act: 'use', col: '#1fa99a', keys: ['KeyE'] },
+  { act: 'fire', col: '#e0483e', keys: ['KeyF'] },
+  { act: 'bag', col: '#c78a2e', keys: ['KeyB'] },
+  { act: 'map', col: '#2e8f5e', keys: ['KeyM'] },
+  { act: 'view', col: '#5a6fd0', keys: ['KeyV'] },
+  { act: 'back2', col: '#8a6a4a', keys: ['Escape'] }
+];
+// The controller's buttons (standard numbers), the names on a PlayStation and an Xbox controller, and what each does
+const CTL_MAP = [
+  [-1, 'L', 'L', 'lStick'], [10, 'L3', 'L3', 'l3'], [-2, 'R', 'R', 'rStick'], [11, 'R3', 'R3', 'r3'],
+  [0, '✕', 'A', 'p0'], [1, '○', 'B', 'p1'], [2, '□', 'X', 'p2'], [3, '△', 'Y', 'p3'], [4, 'L1', 'LB', 'p4'], [5, 'R1', 'RB', 'p5'],
+  [6, 'L2', 'LT', 'p6'], [7, 'R2', 'RT', 'p7'], [8, 'Create', 'View', 'p8'], [9, 'Options', 'Menu', 'p9'],
+  [12, '↑', '↑', 'pUp'], [13, '↓', '↓', 'pDown'], [14, '←', '←', 'pLeft'], [15, '→', '→', 'pRight']
+];
+let ctlFake = null;   // tests only: a made-up controller (gameTest.ctl)
+const ctlSource = () => ctlFake !== null ? (ctlFake ? [ctlFake] : []) : (navigator.getGamepads ? navigator.getGamepads() : []);
+let ctlIdx = -1, ctlPrev = [], ctlEver = false, ctlSaid = false, ctlLogged = false, ctlRestEl = null, ctlKind = 'xb';
+let ctlHold = false, ctlHoldT = 0, ctlPadMoved = false, ctlPadT = 0, ctlBoxT = 0, ctlBox = null, ctlDotEl = null;
+const pad = { x: 0, z: 0, J: false };   // the left stick and ✕ / A, read by update() beside the keys and the touch stick
+const ctlPs = g => /054c|playstation|dualsense|dualshock|wireless controller/i.test((g && g.id) || '');
+// The one controller this device uses: read by index (older Android WebViews hand back a list without array methods)
+function ctlRead() {
+  const list = ctlSource();
+  if (!list) return null;
+  if (ctlIdx >= 0 && list[ctlIdx] && list[ctlIdx].connected !== false) return list[ctlIdx];
+  for (let i = 0; i < list.length; i++) if (list[i] && list[i].connected !== false) { ctlIdx = i; return list[i]; }
+  return null;
+}
+const ctlDown = (g, i) => { const b = g.buttons && g.buttons[i]; return !!b && (b.pressed || (typeof b === 'object' ? b.value > 0.5 : b > 0.5)); };
+const ctlAxis = (g, i) => { const v = (g.axes && +g.axes[i]) || 0; return Math.abs(v) < CTL.dead ? 0 : v; };
+// The controller was used: hide the touch controls, say the ready line once per session, one record per session
+function ctlUse(g) {
+  ctlKind = ctlPs(g) ? 'ps' : 'xb';
+  if (!ctlEver) ctlEver = true;
+  if (!ctlUsed) { ctlUsed = true; document.body.classList.add('ctlOn'); }
+  if (!ctlLogged) { ctlLogged = true; logOnce('controller_used', g.mapping === 'standard' ? 'standard' : 'other', 86400000); }
+  if (!ctlSaid && CTL.ready && !paused) { ctlSaid = true; say(ctlKind === 'ps' ? CTL_TEXT.readyPs : CTL_TEXT.readyXb, 4000); }
+}
+function ctlLetGo() { if (ctlUsed) { ctlUsed = false; document.body.classList.remove('ctlOn'); } if (ctlBox) ctlBox.visible = false; }
+// A real touch, click or mouse move gives the screen back to touch and mouse (a press the controller made is not real)
+addEventListener('pointerdown', e => { if (e.isTrusted && ctlRestEl) { ctlWake(); return; } if (e.isTrusted) ctlLetGo(); }, true);
+addEventListener('pointermove', e => { if (e.isTrusted && e.pointerType === 'mouse' && (e.movementX || e.movementY)) ctlLetGo(); });
+addEventListener('keydown', e => { if (e.isTrusted) ctlLetGo(); }, true);
+// A press at the aim dot, as a tap or click there: button 0 digs, fights or talks, button 2 builds
+const ctlMid = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
+function ctlPointer(type, button) {
+  const m = ctlMid();
+  canvas.dispatchEvent(new PointerEvent(type, { clientX: m.x, clientY: m.y, button, buttons: type === 'pointerdown' ? (button === 2 ? 2 : 1) : 0, pointerId: 7044, pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true }));
+}
+function ctlBuild() { ctlPointer('pointerdown', 2); ctlPointer('pointerup', 2); }
+// □ / X: a tap at the dot that only talks or uses (people, vendors, chests, humstones...): it never digs or builds
+function ctlTap() { ctlPointer('pointerdown', 0); pendingPlace = null; pendingGo = null; pendingCast = null; digging = null; ctlPointer('pointerup', 0); }
+// R2 / RT held: dig or fight at the dot. With a block in the hand it digs too (a tap would build)
+function ctlDigStart() {
+  ctlHold = true; ctlHoldT = 0;
+  ctlPointer('pointerdown', 0);
+  if (pendingPlace) {
+    pendingPlace = null;
+    const a = aim({ clientX: innerWidth / 2, clientY: innerHeight / 2 });
+    if (a && !a.enemy && a.dist <= REACH && solid(get(...a.dig)) && !friendOn(...a.dig)) { digging = { x: a.dig[0], y: a.dig[1], z: a.dig[2], t: 0 }; armSwing = 0; }
+  }
+}
+function ctlDigEnd() { ctlHold = false; pendingPlace = null; pendingGo = null; ctlPointer('pointerup', 0); }
+// The game stands still while the controller is off; nothing is lost. A button or a touch goes on.
+function ctlRest() {
+  if (ctlRestEl || paused) return;
+  ctlRestEl = document.createElement('div');
+  ctlRestEl.id = 'ctlRest';
+  ctlRestEl.innerHTML = `<div class="cbox">🎮<div>${esc(CTL_TEXT.rest)}</div></div>`;
+  document.body.appendChild(ctlRestEl);
+  paused = true;
+  if (ctlHold) ctlDigEnd();
+  pad.x = pad.z = 0; pad.J = false; runPad = false;
+}
+function ctlWake() { if (!ctlRestEl) return; ctlRestEl.remove(); ctlRestEl = null; paused = false; }
+addEventListener('gamepaddisconnected', () => { ctlIdx = -1; });
+// Every frame, before the hero moves
+function ctlPoll(dt) {
+  if (!CTL.on) { if (ctlUsed) ctlLetGo(); pad.x = pad.z = 0; pad.J = false; return; }
+  const g = ctlRead();
+  if (!g) {
+    if (ctlPrev.length) { ctlPrev = []; ctlIdx = -1; if (ctlUsed) ctlRest(); ctlLetGo(); }
+    pad.x = pad.z = 0; pad.J = false;
+    return;
+  }
+  const n = (g.buttons && g.buttons.length) || 0, now = [];
+  for (let i = 0; i < Math.max(n, 16); i++) now[i] = ctlDown(g, i);
+  const lx = ctlAxis(g, 0), ly = ctlAxis(g, 1), rx = ctlAxis(g, 2), ry = ctlAxis(g, 3);
+  const any = now.some(Boolean) || lx || ly || rx || ry;
+  const was = ctlPrev, hit = i => now[i] && !was[i], up = i => !now[i] && was[i];
+  ctlPrev = now;
+  if (!ctlSeen && any) ctlSeen = g.mapping === 'standard' ? 'standard' : 'other';
+  if (ctlRestEl) { if (any) ctlWake(); return; }
+  if (any) ctlUse(g);
+  if (!ctlUsed) { pad.x = pad.z = 0; pad.J = false; return; }
+  const busy = anyPanelOpen() || mapOpen || logOpen;
+  // the left stick walks (a small push walks slowly), the right stick turns and looks (the Turning setting, times the owner's number)
+  const m = Math.hypot(lx, ly);
+  pad.x = busy ? 0 : (m > 1 ? lx / m : lx); pad.z = busy ? 0 : (m > 1 ? ly / m : ly);
+  pad.J = !busy && now[0];
+  if (!busy && (rx || ry)) {
+    const r = 2.6 * (LOOK_STEPS[lookSpeed.touch] || 1) * CTL.look * dt;
+    if (catAt) catDrag(rx * r * 300); else { camYaw -= rx * r; camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, camPitch - ry * r * 0.8)); }
+  }
+  // L3: run, with the RUN button's rules (it ends when the hero stops)
+  if (hit(10) && !busy) { if (runPad) runPad = false; else { runPad = true; ctlPadMoved = false; ctlPadT = 0; runPress('controller'); } }
+  if (runPad) { if (m > 0.05) { ctlPadMoved = true; ctlPadT = 0; } else if (ctlPadMoved || (ctlPadT += dt) > 4) runPad = false; if (runWhy && runWhy !== 'below') runPad = false; }
+  // buttons that open and close things work with a panel open; the ones that act on the world do not
+  if (hit(1)) backAction();
+  if (hit(3)) toggleBag();
+  if (hit(8)) toggleMap();
+  if (hit(9)) toggleSettings();
+  if (hit(13)) { if (logOpen && logTab === 'quests') toggleLog(false); else { toggleLog(true); setLogTab('quests'); } }
+  if (hit(14)) toggleLog();
+  if (hit(15)) togglePowers();
+  if (busy) { if (ctlHold) ctlDigEnd(); return; }
+  if (hit(4) || hit(5)) { const k = qb.length || 6; selectSlot(((sel + (hit(4) ? -1 : 1)) % k + k) % k); sfx('tap'); }
+  if (hit(12)) setView(viewMode === 'eyes' ? 'back' : 'eyes');
+  if (hit(11)) { const c = ctlMid(); fireAt(c.x, c.y); }
+  if (hit(2)) ctlTap();
+  if (hit(6)) ctlBuild();
+  if (hit(7)) ctlDigStart();
+  else if (up(7) && ctlHold) ctlDigEnd();
+  else if (ctlHold && !digging && !fight && !chopping && (ctlHoldT += dt) > 0.25) { ctlDigEnd(); ctlDigStart(); }   // held on: the next block
+}
+// The aim dot (CSS) and a dashed box on the block it points at, within reach
+function ctlAimShow(dt) {
+  if (!ctlUsed) return;
+  if ((ctlBoxT -= dt) > 0) return;
+  ctlBoxT = 0.1;
+  if (!ctlBox) {
+    const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.03, 1.03, 1.03));
+    ctlBox = new THREE.LineSegments(geo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.12, gapSize: 0.08, depthTest: false, transparent: true, opacity: 0.9 }));
+    ctlBox.computeLineDistances(); ctlBox.renderOrder = 5; ctlBox.visible = false; scene.add(ctlBox);
+  }
+  const a = anyPanelOpen() ? null : aim({ clientX: innerWidth / 2, clientY: innerHeight / 2 });
+  ctlBox.visible = !!(a && !a.enemy && a.dist <= REACH);
+  if (ctlBox.visible) ctlBox.position.set(a.dig[0] + 0.5, a.dig[1] + 0.5, a.dig[2] + 0.5);
+}
+// ---- Controls screen (SPEC-144 part B): one screen in Settings, three tabs, opening on the device in use ----
+let ctlTab = null;
+const ctlDefaultTab = () => ctlEver ? 'pad' : isTouch ? 'touch' : 'keys';
+let kbNames = null;   // the letters of this keyboard (where the browser tells them), so a French keyboard shows Z where W sits
+try { if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(m => { kbNames = m; }).catch(() => {}); } catch (e) {}
+function kbLabel(code) {
+  if (code === 'Escape') return CTL_TEXT.keyEsc;
+  if (code === 'ShiftLeft' || code === 'ShiftRight') return CTL_TEXT.keyShift;
+  if (code === 'Space') return CTL_TEXT.keySpace;
+  if (code === 'Tab') return '⇥';
+  if (code === 'CapsLock') return '⇪';
+  const arrows = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+  if (arrows[code]) return arrows[code];
+  const k = kbNames && kbNames.get && kbNames.get(code);
+  if (k) return k.toUpperCase();
+  return code.replace(/^Key|^Digit/, '').replace('Minus', '-').replace('Equal', '=');
+}
+const KB_ROWS = [
+  [['Escape', 1.5], 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus'],
+  [['Tab', 1.5], 'KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'],
+  [['CapsLock', 1.8], 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL'],
+  [['ShiftLeft', 2.3], 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', ['ShiftRight', 2.2]],
+  [[null, 3], ['Space', 6.5]]
+];
+const KB_ARROWS = [['ArrowUp', 15, 3], ['ArrowLeft', 14, 4], ['ArrowDown', 15, 4], ['ArrowRight', 16, 4]];
+const keyUse = code => GAME_KEYS.find(g => g.keys.includes(code)) || null;
+function kbKey(code, x, y, w) {
+  const u = keyUse(code), U = 30, lab = kbLabel(code);
+  return `<g><rect x="${x * U + 1}" y="${y * U + 1}" width="${w * U - 2}" height="${U - 2}" rx="4" fill="${u ? u.col : '#fff6e6'}" stroke="#9a6a3c"/>` +
+    `<text x="${(x + w / 2) * U}" y="${y * U + 19}" text-anchor="middle" font-size="${lab.length > 3 ? 9 : 12}" font-weight="700" fill="${u ? '#fff' : '#9a7a5a'}">${esc(lab)}</text></g>`;
+}
+function ctlKeysHtml() {
+  let s = '';
+  KB_ROWS.forEach((row, y) => { let x = 0; for (const k of row) { const [code, w] = Array.isArray(k) ? k : [k, 1]; if (code) s += kbKey(code, x, y, w); x += w; } });
+  for (const [code, x, y] of KB_ARROWS) s += kbKey(code, x, y, 1);
+  const legend = GAME_KEYS.map(g => `<div class="ckey"><span style="background:${g.col}"></span><b>${esc([...new Set(g.keys.map(kbLabel))].join(' '))}</b> ${esc(CTL_TEXT[g.act])}</div>`).join('');
+  const mouse = `<svg viewBox="0 0 60 90" width="60" height="90" aria-hidden="true"><rect x="5" y="5" width="50" height="80" rx="25" fill="#fff6e6" stroke="#9a6a3c" stroke-width="2"/><path d="M5 35 H55 M30 5 V35" stroke="#9a6a3c" stroke-width="2"/><path d="M7 33 V30 A23 23 0 0 1 28 7 V33 Z" fill="#3a8fe8"/><path d="M32 7 A23 23 0 0 1 53 30 V33 H32 Z" fill="#2e8f5e"/><rect x="27" y="14" width="6" height="12" rx="3" fill="#ff9a1f"/></svg>`;
+  return `<svg id="ctlKb" viewBox="0 0 520 152" style="width:100%;max-width:560px;display:block;margin:8px auto" role="img" aria-label="${esc(CTL_TEXT.tabKeys)}">${s}</svg>` +
+    `<div class="clegend">${legend}</div>` +
+    `<div class="cmouse">${mouse}<div><div><span class="cdot" style="background:#3a8fe8"></span>${esc(CTL_TEXT.mLeft)}</div><div><span class="cdot" style="background:#2e8f5e"></span>${esc(CTL_TEXT.mRight)}</div><div><span class="cdot" style="background:#ff9a1f"></span>${esc(CTL_TEXT.mWheel)}</div><div>${esc(CTL_TEXT.mDrag)}</div><div style="opacity:.8">${esc(CTL_TEXT.pad)}</div></div></div>`;
+}
+function ctlTouchHtml() {
+  const pic = `<svg id="ctlTouchPic" viewBox="0 0 320 180" style="width:100%;max-width:420px;display:block;margin:8px auto" role="img" aria-label="${esc(CTL_TEXT.tabTouch)}">` +
+    `<rect x="2" y="2" width="316" height="176" rx="14" fill="#cfe6f5" stroke="#9a6a3c" stroke-width="3"/><rect x="2" y="120" width="316" height="58" rx="0" fill="#9fcf7a"/>` +
+    `<circle cx="52" cy="128" r="34" fill="rgba(0,0,0,.25)" stroke="#fff" stroke-width="2"/><circle cx="60" cy="122" r="13" fill="#fff"/>` +
+    `<circle cx="282" cy="140" r="24" fill="#3a8fe8"/><text x="282" y="144" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${esc(PAGE_WORDS.jump)}</text>` +
+    `<circle cx="238" cy="148" r="17" fill="#3fbf4a"/><text x="238" y="152" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${esc(PAGE_WORDS.run)}</text>` +
+    `<rect x="262" y="72" width="30" height="30" rx="8" fill="#9b59d0"/><rect x="262" y="34" width="30" height="30" rx="8" fill="#9b59d0"/>` +
+    `<path d="M150 70 h40" stroke="#fff" stroke-width="3" stroke-dasharray="5 4"/><circle cx="150" cy="70" r="7" fill="#fff"/></svg>`;
+  const rows = [['#7f8a96', 'tStick'], ['#3a8fe8', 'tJump'], ['#3fbf4a', 'tRun'], ['#9b59d0', 'tHands'], ['#ffffff', 'tDrag'], ['', 'tPinch'], ['', 'tTap'], ['', 'tHold']];
+  return pic + `<div class="clegend">${rows.map(([c, k]) => `<div class="ckey">${c ? `<span style="background:${c}"></span>` : ''}${esc(k === 'tJump' ? PAGE_WORDS.jump + ': ' + CTL_TEXT.jump : CTL_TEXT[k])}</div>`).join('')}</div>`;
+}
+function ctlPadHtml(both) {   // both: the website's guide names each button the PlayStation and the Xbox way
+  const ps = ctlKind === 'ps', g = both ? true : ctlRead();
+  const pic = `<svg id="ctlPadPic" viewBox="0 0 300 150" style="width:100%;max-width:420px;display:block;margin:8px auto" role="img" aria-label="${esc(CTL_TEXT.tabPad)}">` +
+    `<path d="M70 30 H230 Q275 30 288 90 Q298 140 262 142 Q240 144 222 112 H78 Q60 144 38 142 Q2 140 12 90 Q25 30 70 30 Z" fill="#fff6e6" stroke="#9a6a3c" stroke-width="3"/>` +
+    `<rect x="64" y="18" width="40" height="10" rx="4" fill="#c78a2e"/><rect x="196" y="18" width="40" height="10" rx="4" fill="#c78a2e"/>` +
+    `<path d="M62 62 h10 v-10 h10 v10 h10 v10 h-10 v10 h-10 v-10 h-10 Z" fill="#8a6a4a"/>` +
+    `<circle cx="105" cy="100" r="15" fill="#3a8fe8"/><circle cx="195" cy="100" r="15" fill="#5a6fd0"/>` +
+    [[230, 50, 3, '△', 'Y'], [212, 68, 2, '□', 'X'], [248, 68, 1, '○', 'B'], [230, 86, 0, '✕', 'A']].map(([x, y, , p, a]) => `<circle cx="${x}" cy="${y}" r="10" fill="#ff9a1f"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${ps ? p : a}</text>`).join('') +
+    `<rect x="128" y="56" width="14" height="8" rx="3" fill="#8a6a4a"/><rect x="158" y="56" width="14" height="8" rx="3" fill="#8a6a4a"/></svg>`;
+  const rows = CTL_MAP.map(([, p, x, k]) => `<div class="ckey"><b>${esc(both && p !== x ? p + ' / ' + x : ps ? p : x)}</b> ${esc(CTL_TEXT[k])}</div>`).join('');
+  return (g ? '' : `<div id="ctlNone" class="cnone">${esc(CTL_TEXT.none)}</div>`) + pic + `<div class="clegend">${rows}</div><div style="margin-top:8px;opacity:.85">${esc(CTL_TEXT.dot)}</div>`;
+}
+function ctlScreenHtml() {
+  const tabs = [['keys', CTL_TEXT.tabKeys], ['touch', CTL_TEXT.tabTouch], ['pad', CTL_TEXT.tabPad]];
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:20px">🎮 ${esc(CTL_TEXT.row)}</b>` +
+    `<button id="ctlBack" style="cursor:pointer;min-height:48px;min-width:110px;padding:10px 18px;background:#3b6fd8;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:600">${esc(CTL_TEXT.back)}</button></div>` +
+    `<div id="ctlTabs" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">` + tabs.map(([k, w]) =>
+      `<button data-ctltab="${k}" aria-pressed="${ctlTab === k}" style="flex:1 1 110px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${ctlTab === k ? '#3b6fd8' : '#666b80'}">${esc(w)}</button>`).join('') + '</div>' +
+    `<div id="ctlBody" data-tab="${ctlTab}" style="margin-top:10px">${ctlTab === 'keys' ? ctlKeysHtml() : ctlTab === 'touch' ? ctlTouchHtml() : ctlPadHtml()}</div>`;
+}
+function ctlScreen(tab) {
+  ctlTab = tab || null;
+  settingsEl.classList.toggle('ctlFull', !!ctlTab && isPhone());
+  renderSettings(); settingsEl.scrollTop = 0;
+}
+// ---- end of game controllers ----
 function update(dt) {
   if (dunResumeRun && !DG && !paused) dunResume();   // back into a dungeon run kept with the game (0.6.172)
   const k = c => !!keys[c];
   // Keys give full speed; the analog stick gives anything from slow to full speed
   const clamp1 = v => Math.max(-1, Math.min(1, v));
-  let sx = clamp1(((k('KeyD') || k('ArrowRight')) ? 1 : 0) - ((k('KeyA') || k('ArrowLeft')) ? 1 : 0) + stick.x);
-  let sz = clamp1(((k('KeyS') || k('ArrowDown')) ? 1 : 0) - ((k('KeyW') || k('ArrowUp')) ? 1 : 0) + stick.z);
+  let sx = clamp1(((k('KeyD') || k('ArrowRight')) ? 1 : 0) - ((k('KeyA') || k('ArrowLeft')) ? 1 : 0) + stick.x + pad.x);   // + the controller's left stick (SPEC-144)
+  let sz = clamp1(((k('KeyS') || k('ArrowDown')) ? 1 : 0) - ((k('KeyW') || k('ArrowUp')) ? 1 : 0) + stick.z + pad.z);
   const goWay = goSteer(sx, sz, dt);   // Tap to go (0.6.185): walking to a tapped spot until the keys or the stick are used
   if (goWay) { sx = goWay.sx; sz = goWay.sz; }
   if (catAt) { if (catWalkOff()) catStepAway(); else sx = sz = 0; }   // at a catapult the arrows, A and D aim (0.6.195, SPEC-103)
@@ -16574,14 +16854,14 @@ function update(dt) {
   // A wall or a shore stops the character walking. Recorded so that jump can climb it from the water.
   let blocked = false;
   if (heroLedge) heroLedgeTick(dt);   // pulling up onto a ledge (0.6.190, SPEC-101): the move carries the hero, nothing else moves it
-  else if (!dunP && (raftOn || raftRide)) { raftStep(dt, wx, wz, !catAt && (k('Space') || touch.J)); sx = sz = 0; }   // on a raft (0.6.255, SPEC-097): the stick paddles
+  else if (!dunP && (raftOn || raftRide)) { raftStep(dt, wx, wz, !catAt && (k('Space') || touch.J || pad.J)); sx = sz = 0; }   // on a raft (0.6.255, SPEC-097): the stick paddles
   else {
   const nx = px + vx * dt;
   if (!hits(nx, py, pz)) px = nx; else if (skyStepUp(nx, pz)) px = nx; else blocked = true;   // half-block steps of airship stairs and mast ramps (0.6.145)
   const nz = pz + vz * dt;
   if (!hits(px, py, nz)) pz = nz; else if (skyStepUp(px, nz)) pz = nz; else blocked = true;
 
-  const jd = !catAt && (k('Space') || touch.J || !!(goWay && blocked && onGround));   // walking to a tapped spot hops up a one-block step (0.6.185)
+  const jd = !catAt && (k('Space') || touch.J || pad.J || !!(goWay && blocked && onGround));   // walking to a tapped spot hops up a one-block step (0.6.185)
   if (onGround || inWater) { airJumpLeft = CLIMB.on ? CLIMB.air : 1; jumpFrom = py; jumped = inWater; }   // the extra jump comes back when you land or are in water
   if (jd && !jumpHeld && onGround) { vy = JUMP * (puOn('jump') ? PU_JUMP : 1); onGround = false; squash = 1; sfx('jump'); jumped = true; jumpFrom = py; }   // Spring berries (SPEC-050 F)
   else if (jd && !jumpHeld && !onGround && airJumpLeft > 0 && (CLIMB.on ? djAllowed(inWater) : wetT > 0)) {
@@ -16680,7 +16960,8 @@ function update(dt) {
   }
 
   squash = Math.max(0, squash - dt * 4);
-  try { runShow(dt); } catch (e) { logError(e, 'running'); }   // the stamina ring, the RUN button, the lean and dust (SPEC-143)
+  try { runShow(dt); } catch (e) { logError(e, 'running'); }
+  try { ctlAimShow(dt); } catch (e) { logError(e, 'controller'); }   // the aim dot's box (SPEC-144)   // the stamina ring, the RUN button, the lean and dust (SPEC-143)
   const sq = squash * 0.2;
   avatar.position.set(px, py, pz);
   avatar.scale.set(1 + sq, 1 - sq, 1 + sq);
@@ -20219,6 +20500,7 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   try { playTick(now); } catch (e) { logError(e, 'play time'); }   // 0.6.262 (SPEC-092): also below and while a card is open
+  try { ctlPoll(dt); } catch (e) { logError(e, 'controller'); }   // a game controller (SPEC-144), also below and while a card is open
   if (dunInside()) { try { wxQuiet(); } catch (e) {} try { dunFrame(dt); } catch (e) { logError(e, 'dungeons'); } requestAnimationFrame(frame); return; }   // below in the Underhum (0.6.163, EPIC-8)
   if (!paused) update(dt);
   else if (sharedLead()) { try { updateEnemies(dt); updateSpawns(dt); } catch (e) { logError(e, 'shared world'); } }   // the leading device keeps the world going while its child reads a question (SPEC-024)
@@ -23449,7 +23731,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.299';
+const VERSION = '0.6.300';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23941,6 +24223,8 @@ const MARKET_SETTINGS = [
   // 0.6.298 (SPEC-143): the Running and stamina card (owner only). Each change is a marker on the economy chart (the spec's part D)
   ['run_on', 'run', 1, 0, 1], ['run_speed', 'run', 1.4, 1, 2, true], ['run_max_speed', 'run', 10.5, 5, 15, true], ['run_stamina_s', 'run', 8, 1, 60, true], ['run_refill_delay_s', 'run', 1, 0, 10, true],
   ['run_refill_s', 'run', 4, 1, 60, true], ['run_low_s', 'run', 2, 0, 10, true], ['run_restart_pct', 'run', 25, 0, 100], ['run_dbl_tap_ms', 'run', 300, 100, 1000], ['run_in_dungeons', 'run', 0, 0, 1], ['run_tip', 'run', 1, 0, 1],
+  // SPEC-144 (0.6.300): game controllers
+  ['ctl_on', 'ctl', 1, 0, 1], ['ctl_dead', 'ctl', 0.15, 0.02, 0.6, true], ['ctl_look_speed', 'ctl', 1, 0.2, 4, true], ['ctl_ready_line', 'ctl', 1, 0, 1],
   // 0.6.190 (SPEC-101): the Jumping and climbing card (owner only). Not economy numbers: no marker on the economy chart
   ['dj_on', 'jump', 1, 0, 1], ['dj_height', 'jump', 2.5, 1.3, 4, true], ['dj_air_jumps', 'jump', 1, 0, 3], ['ledge_reach', 'jump', 2, 1, 3, true], ['ledge_time', 'jump', 0.5, 0.2, 2, true],
   ['mon_climb_on', 'jump', 1, 0, 1], ['mon_climb_fast', 'jump', 0.5, 0.2, 3, true], ['mon_climb_slow', 'jump', 1, 0.2, 5, true], ['mon_detour', 'jump', 6, 0, 12], ['mon_giveup', 'jump', 10, 3, 60], ['dj_tip', 'jump', 1, 0, 1],
@@ -24067,7 +24351,8 @@ function applyMarket(v) {
   HELP.msgsDay = v.help_msgs_day; HELP.replyDays = v.help_reply_days;   // 0.6.157 (SPEC-081)
   setDunSettings(v);   // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards
   setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
-  setRunSettings(v);     // SPEC-143: the Running and stamina card
+  setRunSettings(v);
+  setCtlSettings(v);     // SPEC-144: the Game controllers card     // SPEC-143: the Running and stamina card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
@@ -30238,7 +30523,7 @@ function dunFrame(dt) {
   else if (DG && dunP) { dunLight.position.set(px, py + 2.2, pz); dunKitTick(dt); }   // 0.6.244: a card open below never leaves the hero in the dark
   if (out()) dunHeroBack('below');
   // 0.6.284: below, the game never stays still with nothing open (no card, no loading moment) for more than 3 seconds
-  const still = DG && dunP && paused && !document.hidden && !document.getElementById('dunLoad') && !(!!teachPanel || bookOpen || reportOpen || !!dmd || bagOpen || settingsOpen || quitOpen || powersOpen || !!skillPanel || !!quizPanel || !!tipPanel || !!tradePanel);
+  const still = DG && dunP && paused && !document.hidden && !document.getElementById('dunLoad') && !document.getElementById('ctlRest') && !(!!teachPanel || bookOpen || reportOpen || !!dmd || bagOpen || settingsOpen || quitOpen || powersOpen || !!skillPanel || !!quizPanel || !!tipPanel || !!tradePanel);
   dunStillT = still ? dunStillT + dt : 0;
   if (dunStillT > 3) { dunStillT = 0; paused = false; dunLogOnce('dungeon_hero_back', 'still', 10000); logError(new Error('the game stood still below with nothing open'), 'dungeons'); }
   if (dunWarming) return;   // 0.6.290: the floor is being made ready behind the loading moment (dunWarm)
@@ -35054,6 +35339,14 @@ window.gameTest = {
   missionHere: m => missionHere(m),
   // 0.6.190 (SPEC-101): double jump and climbing. set: the owner's numbers (the rest at their starting values); block: a stone
   // or air block; state: the hero's climbing state; mons: the monsters' chase and climb
+  // SPEC-144: a made-up standard controller. pad(on) connects it (false: none, null: the real ones); press(i, on), stick(x, y), look(x, y)
+  ctl: { pad: on => { ctlFake = on === null ? null : on ? { id: 'test-pad', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) } : false; return !!ctlFake; },
+    press: (i, on = true) => { ctlFake.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }, stick: (x, y) => { ctlFake.axes[0] = x; ctlFake.axes[1] = y; }, look: (x, y) => { ctlFake.axes[2] = x; ctlFake.axes[3] = y; },
+    poll: (dt = 1 / 30) => ctlPoll(dt), set: v => setCtlSettings({ ...marketValues([]), ...v }), get settings() { return { ...CTL }; },
+    reset: () => { ctlFake = null; ctlIdx = -1; ctlPrev = []; ctlSaid = false; ctlEver = false; ctlLetGo(); ctlWake(); pad.x = pad.z = 0; pad.J = false; runPad = false; },
+    state: () => ({ used: ctlUsed, ever: ctlEver, pad: { ...pad }, runPad, hold: ctlHold, digging: !!digging, resting: !!ctlRestEl, paused, padShown: getComputedStyle(padEl).display !== 'none', dot: getComputedStyle(document.getElementById('ctlDot')).display !== 'none', box: !!(ctlBox && ctlBox.visible), bag: bagOpen, settings: settingsOpen, map: mapOpen, sel, yaw: camYaw, pitch: camPitch, tab: ctlTab, said: ctlSaid, seen: ctlSeen }),
+    aim: () => { ctlBoxT = 0; ctlAimShow(0.1); const a = aim({ clientX: innerWidth / 2, clientY: innerHeight / 2 }); return a && { dig: a.dig, dist: a.dist, enemy: !!a.enemy }; },
+    screen: t => ctlScreen(t), html: () => settingsEl.innerHTML, defaultTab: () => ctlDefaultTab(), keys: () => GAME_KEYS.map(g => ({ act: g.act, keys: [...g.keys] })), cell: (x, y, z) => get(x, y, z) },
   run: { set: v => setRunSettings({ ...marketValues([]), ...v }), get settings() { return { ...RUN }; }, quick: on => { puLeft.run = on ? 300 : 0; }, reset: () => { Object.assign(runM, runMeter()); runTouch = runW = false; runPhewAt = -1e9; runSayT = 0; },   // SPEC-143
     state: () => { const r = document.getElementById('runRing'), b = document.getElementById('bRun'); return { px, py, pz, running, v: runM.v, out: runM.out, why: runWhy, look: runLook(runM, puOn('run')), ring: r.classList.contains('show'), ringSay: r.querySelector('.say').textContent, btn: b.style.display !== 'none', lit: b.classList.contains('on'), faded: b.classList.contains('wait'), touch: runTouch, lean: runLean, tip: !!(profile && profile.runTip), first: !!(profile && profile.runFirst) }; },
     tap: () => runBtnTap(), walked: v => { runWalk = v; }, drawnAhead: d => chunkDrawn(px + d, pz) },
@@ -35397,6 +35690,7 @@ langTable('waymarks', WM_TEXT);   // SPEC-133 (EPIC-17)
 langTable('wmNames', WM_NAMES);
 langTable('wmColours', WM_COLOUR_WORDS);
 langTable('run', RUN_TEXT);   // SPEC-143
+langTable('ctl', CTL_TEXT);   // SPEC-144
 // ---- end of languages: the tables ----
 </script>
 </body>
