@@ -5514,6 +5514,57 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
   }));
 
 // ---- SPEC-146: crew and passengers aboard the Skyround ----
+test('SPEC-147: things to do aboard: a ! and a chore that pays gems, the telescope and a spot, a stamp at a stop, a parcel handed over, the captain\'s song and Skip', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    const bj = await page.evaluate(() => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, P = S.plan(), h = P.harbours[0];
+      const i = S.stopIndex(h.id);
+      let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
+      S.shift(best + 300); S.give(1); S.rideHud();
+      C.toLocal(bj, [-5, 0.05, -12]); S.step(4); S.close(); C.frame(4);
+      return bj;
+    });
+    const r = await page.evaluate(bj => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, T = window.gameTest.things, out = {};
+      T.tick(); C.frame(2);
+      out.aboard = T.aboard(); out.decor = T.decor(bj); out.marks = T.mark();
+      // a chore: the engineer's card, tap the coal bin until done
+      const g0 = T.gems();
+      out.opened = C.open(p => p.crew && p.job === 'engineer');
+      out.choreCard = C.card();
+      for (let k = 0; k < 8 && T.tap('[data-skydo="tap"]'); k++);
+      out.after = C.card();
+      document.querySelector('#tradePanel .qnot') && document.querySelector('#tradePanel .qnot').click();
+      out.g0 = g0;
+      // a stamp at a stop
+      T.arrive(bj, 1); out.stamps = Object.keys(T.state().stamps).length;
+      // the telescope
+      out.scope = T.scope(bj); out.scopeCard = T.card();
+      const th = T.scopeThings(bj).list; out.things = th.length; T.spot(th[0].i); out.spots = T.state().spots;
+      document.querySelector('#tradePanel .qnot') && document.querySelector('#tradePanel .qnot').click();
+      // the song, and Skip
+      T.song(bj); out.song = document.getElementById('skySong') ? document.getElementById('skySong').innerText : ''; T.skip(); out.songAfter = !!document.getElementById('skySong');
+      // a parcel handed over: the first of the day gives a ticket
+      const P = S.plan(), t0 = T.tickets(); T.hold(P.stops[2].id); out.held = T.state().parcel;
+      return T.give(P.stops[2].id).then(() => { out.ticketGain = T.tickets() - t0; out.parcelAfter = T.state().parcel; return out; });
+    }, bj);
+    await new Promise(res => setTimeout(res, 300));
+    r.gems = await page.evaluate(() => window.gameTest.things.gems());
+    assert.ok(r.aboard >= 0, 'aboard ' + JSON.stringify(r));
+    assert.ok(['scope', 'bell', 'gauge', 'coal'].every(k => r.decor.includes(k)), 'the things aboard are drawn ' + JSON.stringify(r.decor));
+    assert.ok(r.marks.includes('bang'), 'a ! over crew with a chore ' + JSON.stringify(r.marks));
+    assert.ok(r.opened, 'the engineer\'s card');
+    assert.match(r.choreCard, /Tap the coal bin \d times/);
+    assert.match(r.after, /Thank you/);
+    assert.ok(r.gems - r.g0 >= 1 && r.gems - r.g0 <= 3, 'gems ' + (r.gems - r.g0));
+    assert.equal(r.stamps, 1);
+    assert.ok(r.scope && /Spotted today/.test(r.scopeCard) && r.things >= 4, 'the telescope ' + r.scopeCard);
+    assert.equal(r.spots, 1);
+    assert.match(r.song, /Captain Gusterby sings[\s\S]*Up we go/); assert.equal(r.songAfter, false);
+    assert.ok(r.held, 'a parcel held'); assert.equal(r.ticketGain, 1); assert.equal(r.parcelAfter, null);
+    assert.deepEqual(errors, []);
+  }));
+
 test('SPEC-146: crew and travellers aboard: an engineer and a lookout always, travellers getting on and off at a stop, 3D heroes nearest, a card on tap, nobody stays in the hero\'s way', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     const r = await page.evaluate(() => {

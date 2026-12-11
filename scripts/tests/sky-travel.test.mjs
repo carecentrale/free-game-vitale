@@ -18,7 +18,7 @@ const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---
 const api = `;({ CENTER, H, T, CS, initWorld, get, groundY, makeChunk, castlesIn, castleMid, encodeWorld, applyWorld, chunks, edited, setBlock,
   skyHarbourClear, SKY_HOLE, SKY, SKY_LANE0, SKY_TEXT, SKY_SHIPS, SKY_ISLANDS, GLIDER_LEVELS, UMBRELLA_FALL, skyPlan, skyPlanMake, skyShipAt, skyKindAt, skyDeckFor, skyIslandBlock, skyGears,
   SKY_HW, SKY_Y0, SKY_NY, SKY_RAMP, SKY_STAIR_R, SKY_PLAT_R, SKY_LIFT_D, skyShipLen, skyHull, skyHullAt, skyLocal, skyWorldOf, skyInHull, skyMastGeo, skyMastPt, skyRampTop, skyHoleAt, skyLiftY, skyLiftUV,
-  skyHeroFrom, skyHeroNew, skyBoardWhy, skyChestPay, skySecretStops, gliderNext, skyIslandCol, setSky: o => setSkySettings(o) })`;
+  skyHeroFrom, skyHeroNew, skyThingsFrom, skyBoardWhy, skyChestPay, skySecretStops, gliderNext, skyIslandCol, setSky: o => setSkySettings(o) })`;
 // One device: its own copy of the world code (two devices in a shared world each run their own)
 function device() {
   const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object,
@@ -332,7 +332,7 @@ test('the owner\'s Sky travel card: every number is a setting, the same in the g
 
 test('sky things are the hero\'s own: a broken saved game never breaks them; nothing typed, no names in records', () => {
   const h = A.skyHeroFrom({ first: 'yes', chore: 7, charts: [1, 1, 9, -1, 'x'], visited: ['kettlecloud', 'nowhere'], glider: 9, chest: { spindlespire: '2026-12-02', bad: 'x' }, ride: { last: 'h1' } });
-  assert.deepEqual(plain(h), { first: false, chore: 1, charts: [1], visited: ['kettlecloud'], glider: 5, chest: { spindlespire: '2026-12-02' }, ride: { last: 'h1' }, seen: false });
+  assert.deepEqual(plain(h), { first: false, chore: 1, charts: [1], visited: ['kettlecloud'], glider: 5, chest: { spindlespire: '2026-12-02' }, ride: { last: 'h1' }, seen: false, things: plain(A.skyThingsFrom(null)) });   // things: SPEC-147
   for (const m of game.matchAll(/skyLog\(([^;]*)\);/g)) assert.doesNotMatch(m[1], /playerName|\.name\b|input|value/);
   assert.match(game, /air: skyAirMeta\(\)/);
   assert.match(game, /function skyAirMeta\(\) \{ const o = skyRide && !skyRide\.out \? skyShipObjs\[skyRide\.j\] : null; return o && o\.s \? \[skyRide\.j, \.\.\.skyLocal\(o\.s, px, py, pz\)\.map\(v => Math\.round\(v \* 10\) \/ 10\)\] : undefined; \}/, 'presence: the airship number and the spot aboard only');

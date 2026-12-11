@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.307">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.308">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -1163,7 +1163,8 @@ const ITEMS = {
   lava_stone:     { name: 'Lava Stone',     kind: 'material', color: 0xc8502a },
   // Sky travel (0.6.140, EPIC-5): the hero's own, never traded, sold or dropped; they take no room in the bag
   sky_ticket:     { name: 'Sky ticket',     kind: 'sky', color: 0xe8c86a },
-  umbrella:       { name: 'Umbrella',       kind: 'sky', color: 0xd63a2f },   // fell from the sky, faintly warm (SPEC-050 E)
+  umbrella:       { name: 'Umbrella',       kind: 'sky', color: 0xd63a2f },
+  sky_parcel:     { name: 'Sky parcel',     kind: 'sky', color: 0xc8955a },   // SPEC-147: a parcel to carry to a stop (one at a time)   // fell from the sky, faintly warm (SPEC-050 E)
   goblin_ear:    { name: 'Goblin Ear',     kind: 'part', color: 0x7fd65a },
   goblin_skin:   { name: 'Goblin Skin',    kind: 'part', color: 0x6cc04a },
   imp_horn:      { name: 'Imp Horn',       kind: 'part', color: 0xe0c08a },
@@ -1203,7 +1204,7 @@ const qb = ['g1', 'g2', null, null, null, null]; // 6 quick bar slots
 let sel = 0;                              // selected quick bar slot
 const held = () => qb[sel];
 // Gems stack without limit and take no room in the bag (0.6.124, Nick's decision 29 Nov 2026): the bag counts blocks, parts and gear
-const bagN = (id, n) => id === 'gem' || id === 'sky_ticket' || id === 'umbrella' ? 0 : n;   // sky tickets and the umbrella take no room either (0.6.140)
+const bagN = (id, n) => id === 'gem' || id === 'sky_ticket' || id === 'umbrella' || id === 'sky_parcel' ? 0 : n;   // sky tickets and the umbrella take no room either (0.6.140)
 const invTotal = () => Object.entries(inv).reduce((a, [id, n]) => a + bagN(id, n), 0) + gear.length;
 
 // A piece of gear by its uid (for example 'g3'), or null
@@ -3549,7 +3550,7 @@ function skyGears(I, t) {
   return out;
 }
 // A hero's sky things (kept with the saved game): tickets are in the bag (inv.sky_ticket); here the rest
-const skyHeroNew = () => ({ first: false, chore: 0, charts: [], visited: [], glider: 0, chest: {}, ride: null, seen: false });
+const skyHeroNew = () => ({ first: false, chore: 0, charts: [], visited: [], glider: 0, chest: {}, ride: null, seen: false, things: skyThingsNew() });   // things: SPEC-147
 function skyHeroFrom(a) {
   const h = skyHeroNew();
   if (!a || typeof a !== 'object') return h;
@@ -3561,6 +3562,7 @@ function skyHeroFrom(a) {
   if (a.chest && typeof a.chest === 'object') for (const [k, v] of Object.entries(a.chest)) if (SKY_ISLANDS.some(I => I.id === k) && typeof v === 'string') h.chest[k] = v.slice(0, 12);
   h.ride = a.ride && typeof a.ride === 'object' && typeof a.ride.last === 'string' ? { last: a.ride.last.slice(0, 20) } : null;
   h.seen = a.seen === true;
+  h.things = skyThingsFrom(a.things);   // SPEC-147: chores, spots, stamps, a parcel
   return h;
 }
 // Why a hero cannot board now ('' when they can): parent Sky travel off, no ticket
@@ -4197,6 +4199,141 @@ function airTravellerLine(p, stopName) {
 }
 const airCrewLine = (p, t) => { const L = AIR_CREW_LINES[p.job]; return L[Math.floor(t / 20000 + p.slot) % L.length]; };
 // ---- end of sky crew rules ----
+// ---- Sky things to do: the rules (SPEC-147, EPIC-5) ----
+// Things to do aboard the Skyround: crew chores, the lookout's telescope, Sky stamps, parcel runs and the captain's song.
+// What is offered on a leg (chores, things to spot, a parcel, a song) comes from the seed, the airship, its leg on the
+// shared clock, the hero's own game id and the owner's "Sky things to do" numbers only. No THREE, no chance, no clock read
+// here: the caller passes the leg, the day and the hero. Nothing can fail, nothing is timed: the airship comes round again.
+// Chores and stamps are each hero's own; parcels and stamps are never traded. Names and lines are working words until the
+// Lore Keeper's names (R-014 or later).
+var SKYDO = { choreMin: 1, choreMax: 3, choreDay: 10, tapsMin: 3, tapsMax: 6, spotDay: 10, spotBadge: 10, roundTickets: 1, roundsWeek: 1,
+  parcelChance: 0.3, parcelTickets: 1, parcelMin: 3, parcelMax: 6, parcelDay: 5, songChance: 0.5 };
+function setSkyDoSettings(o) {
+  for (const k of Object.keys(SKYDO)) if (Number.isFinite(o[k])) SKYDO[k] = o[k];
+  SKYDO.choreMax = Math.max(SKYDO.choreMin, SKYDO.choreMax); SKYDO.tapsMax = Math.max(SKYDO.tapsMin, SKYDO.tapsMax); SKYDO.parcelMax = Math.max(SKYDO.parcelMin, SKYDO.parcelMax);
+}
+// One chore for each crew job that has one: how it is done (tap the thing, walk along it, or visit travellers), the thing
+// (drawn in code aboard), the crew member's ask, the words under the boxes and the thank-you.
+const SKY_DO_CHORES = {
+  engineer: { how: 'tap', thing: 'coal', ask: 'The boiler is hungry! Can you feed it?', words: 'Tap the coal bin {n} times', thanks: 'Toasty! The boiler purrs. Thank you!' },
+  deckhand: { how: 'walk', thing: 'rope', ask: 'This rope wants coiling. Walk along it with me?', words: 'Walk along the rope: {n} steps', thanks: 'Neat as a snail shell. Thank you!' },
+  lookout: { how: 'tap', thing: 'bell', ask: 'Ring the bell, so everyone knows a stop is coming!', words: 'Ring the bell {n} times', thanks: 'Ding ding! Everyone heard that. Thank you!' },
+  steward: { how: 'visit', thing: 'tea', ask: 'Could you hand out tea to the travellers?', words: 'Tap {n} travellers to give them tea', thanks: 'Everyone has a warm cup now. Thank you!' },
+  tender: { how: 'tap', thing: 'gauge', ask: 'Help me check the balloon gauges?', words: 'Tap the gauges {n} times', thanks: 'All the needles point to good. Thank you!' },
+  rigger: { how: 'tap', thing: 'lever', ask: 'The sail needs a trim. Pull the lever?', words: 'Pull the sail lever {n} times', thanks: 'The sail is snug and full. Thank you!' },
+  cook: { how: 'walk', thing: 'cake', ask: 'These cakes are for the lounge. Carry them for me?', words: 'Carry the cakes: {n} steps', thanks: 'The travellers love them. Thank you!' },
+};
+// Every other word, and the captain's song (the Lore Keeper may offer better words; other languages may adapt it freely)
+const SKY_DO_TEXT = {
+  chore: 'A chore', progress: '{a} of {n}', gemsLine: 'Thank-you: {lo} to {hi} gems, the game rolls it', thanksOnly: 'Thank-you: a thank-you (the gems for chores are done for today)',
+  doIt: "I'll do it", tapIt: 'Tap', walking: '{what}: {a} of {n}', got: '+{n} gems', visitThanks: 'Thank you for the tea!',
+  scope: "The lookout's telescope", scopeHow: 'Drag to look round. Tap a thing to spot it.', spottedToday: 'Spotted today', spotN: '{n} of {t}', spotFull: 'That is all the spotting for today. The sky will be here tomorrow!',
+  spotNew: 'Spotted: {name}!', nothing: 'Only clouds this way. Look round!', close: 'Close',
+  dragon: 'A dragon, far away', flag: 'The flag of {castle}', glint: 'A gold glint!', island: '{name}',
+  hintCave: 'The lookout says: a secret island is near! Its sky chart may lie in a cave under the land.',
+  hintCastle: 'The lookout says: a secret island is near! Its sky chart may be in a castle courtyard.',
+  hintRiddle: "The lookout says: a secret island is near! Hesper's riddle may lead you to its chart.",
+  stamps: 'Sky stamps', stampsN: '{n} of {t} stops this round. A full round: a free sky ticket.', stampNew: 'Stamp! {name}', stampGold: 'A gold stamp! {name}',
+  roundFull: 'A full round of stamps! Here is a free sky ticket.', roundFullNo: 'A full round of stamps! Well done. A new round starts now.', secret: '{name} (secret)',
+  parcelTitle: 'A parcel for {stop}', parcelAsk: 'Could you take this to {who} at {stop}? I get off before then.', parcelThanks: 'Thank-you: a sky ticket (one a day), or {lo} to {hi} gems after that',
+  take: "I'll take it", notNow: 'Not now', parcelHeld: 'A parcel for {stop}: it waits in your bag until you get there.', parcelBag: 'Parcel for {stop}',
+  parcelDone: '{who}: A parcel for me? How kind! Thank you!', parcelTicket: 'Here is a sky ticket for you.', parcelGems: '+{n} gems',
+  captainWho: 'the Lanternmast captain', keeperWho: "the island's keeper",
+  song: ['Up we go where the lanterns glow,', 'round the sky and over the snow,', 'nobody left out, nobody slow,', 'fair winds carry us, off we go!'],
+  skip: 'Skip', fairWinds: 'Fair winds!', sings: 'Captain Gusterby sings',
+};
+const SKY_DO_BIRDS = { heron: 'Cloud heron', lark: 'Sky lark', puff: 'Puffwing', finch: 'Breeze finch', swift: 'Mist swift', owl: 'Lantern owl' };
+const SKY_DO_BIRD_IDS = Object.keys(SKY_DO_BIRDS);
+const skyDoH = (a, b, c, d) => hash3(a, b, c, seed + 6300 + d);
+const skyDoIn = (h, lo, hi) => Math.max(lo, Math.min(hi, lo + Math.floor(h * (hi - lo + 1))));
+function skyDoHeroN(s) { let h = 7; for (const ch of String(s || 'hero')) h = (h * 31 + ch.charCodeAt(0)) % 1000003; return h; }
+// A day number from a Toronto day (YYYY-MM-DD), and its week (weeks start on Monday)
+const skyDoDayN = day => Math.floor(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) / 864e5);
+const skyDoWeek = day => Math.floor((skyDoDayN(day) + 3) / 7);
+// A chore of job on leg V of airship j for this hero: how many taps or steps, and the gems it would give
+function skyChoreRoll(hero, day, j, V, job) {
+  const h = skyDoHeroN(hero), k = AIR_JOB_IDS.indexOf(job) + 1, d = skyDoDayN(day);
+  return { taps: skyDoIn(skyDoH(j * 97 + k, V, h, 11), SKYDO.tapsMin, SKYDO.tapsMax), gems: skyDoIn(skyDoH(d, V * 13 + k, h + j, 12), SKYDO.choreMin, SKYDO.choreMax) };
+}
+// Gems a chore gives, never more than the day's cap
+const skyChoreGems = (got, roll, cap = SKYDO.choreDay) => Math.max(0, Math.min(roll, cap - got));
+// A hero's things to do (kept with the saved game, in the sky things)
+function skyThingsNew() { return { day: '', choreGems: 0, done: [], spots: 0, spotsEver: 0, spotLeg: '', spotted: [], stamps: {}, gold: [], rounds: 0, paid: {}, parcels: 0, parcelTk: 0, parcel: null }; }
+function skyThingsFrom(a) {
+  const o = skyThingsNew();
+  if (!a || typeof a !== 'object') return o;
+  const int = (v, hi = 1e6) => Number.isInteger(v) && v >= 0 ? Math.min(v, hi) : 0;
+  o.day = typeof a.day === 'string' && /^\d{4}-\d\d-\d\d$/.test(a.day) ? a.day : '';
+  o.choreGems = int(a.choreGems, 1000); o.spots = int(a.spots, 1000); o.spotsEver = int(a.spotsEver); o.rounds = int(a.rounds); o.parcels = int(a.parcels, 1000); o.parcelTk = int(a.parcelTk, 100);
+  o.done = Array.isArray(a.done) ? a.done.filter(s => typeof s === 'string' && s.length < 40).slice(-60) : [];
+  o.spotLeg = typeof a.spotLeg === 'string' ? a.spotLeg.slice(0, 30) : '';
+  o.spotted = Array.isArray(a.spotted) ? a.spotted.filter(Number.isInteger).slice(0, 20) : [];
+  if (a.stamps && typeof a.stamps === 'object') for (const [k, v] of Object.entries(a.stamps)) if (/^[a-z0-9]{1,20}$/.test(k) && Number.isInteger(v)) o.stamps[k] = v;
+  o.gold = Array.isArray(a.gold) ? [...new Set(a.gold.filter(s => typeof s === 'string' && SKY_ISLANDS.some(I => I.id === s && I.kind === 'secret')))] : [];
+  if (a.paid && typeof a.paid === 'object') for (const [k, v] of Object.entries(a.paid)) if (/^\d{1,6}$/.test(k) && Number.isInteger(v)) o.paid[k] = v;
+  if (a.parcel && typeof a.parcel === 'object' && typeof a.parcel.to === 'string' && /^[a-z0-9]{1,20}$/.test(a.parcel.to)) o.parcel = { to: a.parcel.to, legs: int(a.parcel.legs, 20) };
+  return o;
+}
+// A new Toronto day: the day's counts start again (the stamps, the rounds and a parcel in the bag stay)
+function skyThingsDay(o, day) { if (o.day !== day) Object.assign(o, { day, choreGems: 0, done: [], spots: 0, parcels: 0, parcelTk: 0 }); return o; }
+// The things to spot through the telescope on leg V of airship j: each at a direction (0 to 360) and a height (-1 to 1).
+// opts: dragons (the child's Dragons is on), ships (the other airships' names), castles (harbour castles), islands (stop
+// names), glint (a secret island whose chart the hero has not found: its chart's number), never the same leg twice alike.
+function skySpotThings(j, V, opts) {
+  const out = [], n = 4 + Math.floor(skyDoH(j, V, 1, 20) * 3), kinds = ['bird', 'bird', 'island', 'ship', 'flag'];
+  if (opts.dragons) kinds.push('dragon');
+  for (let i = 0; i < 12 && out.length < n; i++) {
+    const kind = kinds[Math.floor(skyDoH(j, V, i, 21) * kinds.length)], a = Math.round(skyDoH(j, V, i, 22) * 360), h = Math.round((skyDoH(j, V, i, 23) * 1.4 - 0.7) * 100) / 100;
+    let name = '';
+    if (kind === 'bird') name = SKY_DO_BIRDS[SKY_DO_BIRD_IDS[Math.floor(skyDoH(j, V, i, 24) * SKY_DO_BIRD_IDS.length)]];
+    else if (kind === 'island') { if (!opts.islands.length) continue; name = opts.islands[Math.floor(skyDoH(j, V, i, 25) * opts.islands.length)]; }
+    else if (kind === 'ship') { if (!opts.ships.length) continue; name = opts.ships[Math.floor(skyDoH(j, V, i, 26) * opts.ships.length)]; }
+    else if (kind === 'flag') { if (!opts.castles.length) continue; name = SKY_DO_TEXT.flag.replace('{castle}', opts.castles[Math.floor(skyDoH(j, V, i, 27) * opts.castles.length)]); }
+    else name = SKY_DO_TEXT.dragon;
+    if (out.some(t => t.name === name)) continue;
+    out.push({ i: out.length, kind, name, a, h: kind === 'dragon' || kind === 'bird' ? Math.abs(h) : h });
+  }
+  if (opts.glint !== null && opts.glint !== undefined) out.push({ i: out.length, kind: 'glint', name: SKY_DO_TEXT.glint, chart: opts.glint, a: Math.round(skyDoH(j, V, 9, 28) * 360), h: -0.4 });
+  return out;
+}
+// Spotting thing i: counts once a leg, up to the day's number; returns false when it did not count
+function skySpot(o, legKey, i) {
+  if (o.spotLeg !== legKey) { o.spotLeg = legKey; o.spotted = []; }
+  if (o.spotted.includes(i) || o.spots >= SKYDO.spotDay) return false;
+  o.spotted.push(i); o.spots++; o.spotsEver++;
+  return true;
+}
+// A stamp for stop id (ink: the airship's kind). Returns 'new', 'had' or 'full' (every stop of the tour stamped: the round
+// is full, a new round starts). stops: the tour's stop ids.
+function skyStamp(o, id, ink, stops) {
+  if (o.stamps[id] !== undefined) return 'had';
+  o.stamps[id] = ink;
+  if (stops.every(s => o.stamps[s] !== undefined)) { o.rounds++; o.stamps = {}; return 'full'; }
+  return 'new';
+}
+// Tickets for a full round this week: the owner's number, for at most the owner's rewarded rounds a week
+function skyRoundPay(o, day) {
+  const w = String(skyDoWeek(day)), had = o.paid[w] || 0;
+  if (had >= SKYDO.roundsWeek || !(SKYDO.roundTickets > 0)) return 0;
+  o.paid = { [w]: had + 1 };
+  return SKYDO.roundTickets;
+}
+// Is a parcel offered on leg V of airship j to this hero (at most one a leg), and to which stop (2 to 4 stops on)
+function skyParcelRoll(hero, j, V, n) {
+  const h = skyDoHeroN(hero);
+  if (skyDoH(j, V, h, 30) >= SKYDO.parcelChance) return null;
+  return { legs: Math.max(1, Math.min(n - 1, 2 + Math.floor(skyDoH(j, V, h, 31) * 3))) };
+}
+// The thank-you for a parcel handed over: the day's first ticket(s), then gems; nothing past the day's parcels
+function skyParcelPay(o, hero, day) {
+  if (o.parcels >= SKYDO.parcelDay) return { tickets: 0, gems: 0 };
+  o.parcels++;
+  if (o.parcelTk < SKYDO.parcelTickets) { o.parcelTk++; return { tickets: 1, gems: 0 }; }
+  return { tickets: 0, gems: skyDoIn(skyDoH(skyDoDayN(day), o.parcels, skyDoHeroN(hero), 32), SKYDO.parcelMin, SKYDO.parcelMax) };
+}
+// Does the captain sing as airship j leaves the stop of leg V (the same on every device)
+const skySongOn = (j, V) => skyDoH(j, V, 3, 40) < SKYDO.songChance;
+// ---- end of sky things to do rules ----
 // ---- Castle life and travelling merchants (0.6.77) ----
 // Worked out from each castle's plan and the seed alone. Nothing here changes the land: the stalls, wells and people in the
 // courtyards and the merchants' hover carts are drawn on top of it, so worlds with castles get them too and nothing new is saved.
@@ -8155,6 +8292,8 @@ const BADGE_SET_TEXT = {
     cheer: ['{n} kinds! You\'re a Leafspotter. A birch leaf for your hat!', '{n} kinds! You\'re a Barkreader. An oak leaf for your hat!', '{n} kinds! The Ringreaders say you\'re one of them now!', 'All {n}! The dragons call you a Keeper of Years.'] },
   bushes: { name: 'Bush finder', what: 'kinds of bush' },   // working name (0.6.154): the level names wait for the Lore Keeper
   castle: { name: 'Castle restorer', what: 'Castle projects you helped finish' },
+  skyspot: { name: 'Sky spotter', what: "things spotted through the lookout's telescope", names: ['Sky spotter'] },   // SPEC-147 (working names, Lore Keeper)
+  skyround: { name: 'Round the Skyround', what: 'full rounds of sky stamps', names: ['Round the Skyround'] },
   sky: { name: 'Sky explorer', what: 'sky islands visited', names: ['Cloud hopper', 'Island hopper', 'Sky wanderer', 'Sky explorer'] },   // 0.6.140 (SPEC-076)
   notes: { name: 'Note-finder', what: 'secret rooms cracked' },
   firstdive: { name: 'First dive', what: 'First dive finished', names: ['First dive'], how: 'Finish the First dive on the Quests tab.' },   // 0.6.183 (SPEC-099): one step, no gems
@@ -8179,6 +8318,8 @@ const BADGE_SETS = [
   { id: 'catapult', nogems: true, levels: () => CAT.badges, count: () => catHero.hits, open: () => !!CAT.on },   // 0.6.195 (SPEC-103): hits at the ranges, no gems
   { id: 'winter', levels: () => [WL_GOAL], count: () => wlBadgeCount(), open: () => true, extra: () => wlToday() ? '' : WL_TEXT.later },   // 0.6.189 (SPEC-094): 10 lanterns in one festival
   { id: 'wiseai', levels: () => [1], count: () => (mir && mir.teach && mir.teach.ai ? 1 : 0), open: () => !!(mir && mir.teach && mir.teach.ai) || deskAvail() },   // SPEC-137: How Mirelo's magic works
+  { id: 'skyspot', nogems: true, levels: () => [SKYDO.spotBadge], count: () => (skyHero.things ? skyHero.things.spotsEver : 0), open: () => skyParentOn() },   // SPEC-147: Sky spotter (working name)
+  { id: 'skyround', nogems: true, levels: () => [1], count: () => (skyHero.things ? skyHero.things.rounds : 0), open: () => skyParentOn() },   // SPEC-147: Round the Skyround (working name)
   { id: 'sky', levels: () => SKY.badges, count: () => skyHero.visited.length, open: () => true, extra: () => fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }) },   // islands visited; sky charts on the same row
 ];
 const badgeSetOf = id => BADGE_SETS.find(s => s.id === id);
@@ -9470,11 +9611,11 @@ function gain(p, n) {
 // Every change of gems goes through gemChange with a reason, so "My gems" can show where gems came from and went, and the
 // balance always equals the sum of the ledger. The save keeps the last 500 entries; older ones are folded into one total.
 // A grant from the server carries a one-time key (grantOnce): the same key is never added twice.
-const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'family_gift', 'dungeon', 'pet', 'raft_crate'];
+const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'sky_chore', 'sky_parcel', 'family_gift', 'dungeon', 'pet', 'raft_crate'];
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', travel: 'Travel', waymark: 'Waymark moved', winter_lights: 'Winter Lights' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', sky_chore: 'Airship chore', sky_parcel: 'Parcel delivered', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', travel: 'Travel', waymark: 'Waymark moved', winter_lights: 'Winter Lights' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
@@ -9930,6 +10071,7 @@ qbEl.addEventListener('click', e => {
 bagEl.addEventListener('click', e => {
   if (e.target.closest('#bagClose')) return toggleBag(false);
   if (e.target.closest('#myGemsBtn')) { myGemsOpen = !myGemsOpen; sfx('tap'); return renderBag(); }
+  if (e.target.closest('#skyStampsBtn')) { skyStampsOpen = !skyStampsOpen; sfx('tap'); return renderBag(); }   // SPEC-147
   if (e.target.closest('[data-wmbag]')) { sfx('tap'); return wmMarkOpen(); }   // SPEC-133
   if (e.target.closest('#chooseBtn')) { chooseOn = !chooseOn; binAsk = false; bagMsg = ''; sfx('tap'); return renderBag(); }   // choose several (SPEC-050 I)
   if (e.target.closest('#binBtn')) { bagMsg = binChosen(); return renderBag(); }
@@ -10000,6 +10142,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.308', title: 'Things to do aboard', items: [
+    'Help the crew, spot secrets with the telescope, collect sky stamps, carry parcels and sing along with Captain Gusterby.',
+    'Look for a ! over the crew: feed the boiler, coil the rope or ring the bell for a few gems. A full round of sky stamps gives you a sky ticket.',
+  ] },
   { v: '0.6.307', title: 'Mirelo and the sky folk in 3D', items: [
     'Mirelo the mage, the airship captains and Ottie the tinker now look like real 3D heroes when you are close, with their own hats, goggles, staff and tools.',
   ] },
@@ -19448,6 +19594,8 @@ function merchantAt(x, y) {
     const r = Math.max(34, 1.1 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
     if (Math.hypot(x - sx, y - sy) <= r) return v;
   }
+  const sct = skyScopeTapAt(x, y);   // SPEC-147: the lookout's telescope
+  if (sct) return sct;
   const ait = airTapAt(x, y);   // SPEC-146: someone aboard an airship
   if (ait) return ait;
   const wnt = wanTapAt(x, y);   // SPEC-140 (EPIC-19): a wanderer
@@ -21220,6 +21368,7 @@ function tapMerchant(m) {
   if (m.waystone) { wsTap(m); return; }
   if (m.wmark) { wmTap(m); return; }   // SPEC-133   // SPEC-132 (EPIC-17)
   if (m.cat) { catTap(m); return; }   // 0.6.195 (SPEC-103)
+  if (m.scope) { skyScopeOpen(m.j); return; }   // SPEC-147
   if (m.air) { airOpen(m); return; }   // SPEC-146
   if (m.wan) { wanTap(m); return; }   // SPEC-140 (EPIC-19)
   if (m.staff) { openStaff(m); return; }   // 0.6.243 (SPEC-106)
@@ -24002,7 +24151,7 @@ function staffKeyE() {
   let best = null;
   for (const L of lifeGroups.values()) for (const v of L.staff || []) { const d = Math.hypot(v.x - px, v.z - pz); if (v.g.visible && d <= STAFF_REACH && Math.abs(v.y - py) < 2.5 && (!best || d < best.d)) best = { v, L, d }; }
   if (best) { openStaff(best); return true; }
-  return wanKeyE() || airKeyE();   // no castle folk near: a wanderer (SPEC-140), someone aboard (SPEC-146)
+  return wanKeyE() || skyScopeKeyE() || airKeyE();   // no castle folk near: a wanderer (SPEC-140), someone aboard (SPEC-146)
 }
 function openStaff(m) {
   if (m.mark) { staffMarkTap(m); return; }
@@ -25395,6 +25544,8 @@ function itemIcon(id) {
   } else if (id === 'sky_ticket') {   // a sky ticket (0.6.140): a cream ticket with a little balloon
     box(1, 7, 30, 18, '#f4e2b0'); box(1, 7, 30, 2, '#b8860b'); box(1, 23, 30, 2, '#b8860b');
     g.fillStyle = '#c0504d'; g.beginPath(); g.arc(12, 14, 5, 0, Math.PI * 2); g.fill(); box(10, 19, 4, 3, '#8a5a2e'); box(19, 12, 9, 2, '#8a5a2e'); box(19, 16, 7, 2, '#8a5a2e');
+  } else if (id === 'sky_parcel') {   // SPEC-147: a brown parcel tied with string
+    box(5, 9, 22, 17, '#c8955a'); box(5, 9, 22, 3, '#a8753a'); box(15, 9, 2, 17, '#f0e2c0'); box(5, 16, 22, 2, '#f0e2c0'); box(13, 6, 6, 3, '#f0e2c0');
   } else if (id === 'umbrella') {
     g.fillStyle = '#d63a2f'; g.beginPath(); g.arc(16, 15, 12, Math.PI, 0); g.fill(); box(15, 15, 2, 12, '#5a3a22'); box(11, 25, 6, 2, '#5a3a22');
   } else if (ITEMS[id] && ITEMS[id].kind === 'powerup') {   // a little bottle in the power-up's colour (SPEC-050 F)
@@ -25414,7 +25565,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.307';
+const VERSION = '0.6.308';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26078,6 +26229,11 @@ const MARKET_SETTINGS = [
   ['air_lives_on', 'aircrew', 0, 0, 1],
   ['air_variants', 'aircrew', 2, 1, 4],
   ['wan_learn', 'wanderers', 1, 0, 1], ['wan_learn_min', 'wanderers', 50, 2, 10000], ['wan_learn_mix', 'wanderers', 70, 0, 100], ['wan_learn_builtin', 'wanderers', 0, 0, 1],   // SPEC-142
+  // SPEC-147: Sky things to do aboard (part 'skydo')
+  ['sky_chore_gems_min', 'skydo', 1, 0, 50], ['sky_chore_gems_max', 'skydo', 3, 0, 50], ['sky_chore_gems_day', 'skydo', 10, 0, 500], ['sky_chore_taps_min', 'skydo', 3, 1, 20], ['sky_chore_taps_max', 'skydo', 6, 1, 20],
+  ['sky_spot_day', 'skydo', 10, 1, 50], ['sky_spot_badge', 'skydo', 10, 1, 200], ['sky_stamp_round_tickets', 'skydo', 1, 0, 5], ['sky_stamp_rounds_week', 'skydo', 1, 0, 7],
+  ['sky_parcel_chance', 'skydo', 0.3, 0, 1, true], ['sky_parcel_tickets_day', 'skydo', 1, 0, 3], ['sky_parcel_gems_min', 'skydo', 3, 0, 100], ['sky_parcel_gems_max', 'skydo', 6, 0, 100], ['sky_parcel_day', 'skydo', 5, 0, 20],
+  ['sky_song_chance', 'skydo', 0.5, 0, 1, true],
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -26163,6 +26319,9 @@ function applyMarket(v) {
   setAirSettings({ crewMin: v.air_crew_min, crewMax: v.air_crew_max, watchMin: v.air_crew_watch_min, watchMax: v.air_crew_watch_max, avg: v.air_pass_avg, passMin: v.air_pass_min,
     passMax: v.air_pass_max, rush: v.air_pass_rush, mast: v.air_pass_mast, isle: v.air_pass_isle, fest: v.air_pass_festival, tripMin: v.air_pass_trip_min, tripMax: v.air_pass_trip_max,
     rigMax: v.air_rig_max, near: v.air_people_near, lives: v.air_lives_on, variants: v.air_variants });   // SPEC-146: the Sky crew card
+  setSkyDoSettings({ choreMin: v.sky_chore_gems_min, choreMax: v.sky_chore_gems_max, choreDay: v.sky_chore_gems_day, tapsMin: v.sky_chore_taps_min, tapsMax: v.sky_chore_taps_max,
+    spotDay: v.sky_spot_day, spotBadge: v.sky_spot_badge, roundTickets: v.sky_stamp_round_tickets, roundsWeek: v.sky_stamp_rounds_week, parcelChance: v.sky_parcel_chance,
+    parcelTickets: v.sky_parcel_tickets_day, parcelMin: v.sky_parcel_gems_min, parcelMax: v.sky_parcel_gems_max, parcelDay: v.sky_parcel_day, songChance: v.sky_song_chance });   // SPEC-147: Sky things to do
   setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
@@ -30852,7 +31011,7 @@ function skyRenderHarbour(note = '') {
 function skyBagHtml() {
   if (!skyParentOn() || !(skyHero.seen || skyTickets() > 0 || skyHero.charts.length)) return '';
   return `<div class="title" style="margin-top:10px">${esc(SKY_TEXT.bag)}</div><div class="row" id="skyBagRow" style="flex-wrap:wrap;gap:6px"><span class="sw" style="background-image:url(${itemIcon('sky_ticket')})"></span>` +
-    `<b>${esc(fillText(SKY_TEXT.tickets, { n: skyTickets() }))}</b><span style="font-size:14px;flex:1 1 60%">${esc(fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }))}</span></div>`;
+    `<b>${esc(fillText(SKY_TEXT.tickets, { n: skyTickets() }))}</b><span style="font-size:14px;flex:1 1 60%">${esc(fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }))}</span></div>` + skyStampsRow();   // SPEC-147: Sky stamps
 }
 
 // ---- Riding the Skyround (SPEC-074; walking aboard since 0.6.145) ----
@@ -31148,6 +31307,7 @@ function skyFirstSight() {
 function updateSkyTravel(dt) {
   skyDrawShips(dt);
   airFrame(dt);   // SPEC-146: the crew and travellers aboard
+  skyThingsTick(dt);   // SPEC-147: things to do aboard
   skyTravelT -= dt;
   if (skyTravelT <= 0) { skyTravelT = 0.5; skyScenery(); skyCharts(0.5); skyFirstSight(); }
   skyDrawGears();
@@ -31341,7 +31501,8 @@ function airFrame(dt) {
       if (v.pose === 'look') u.armR.rotation.x = -1.4;
     }
     // a picture bubble while doing something (near the hero only), never words
-    const A = AIR_ACTS[v.p.act], want = !quiet && v.wd < 22 && !v.p.moving && A && A.pic && (v.p.act === 'chat' ? Math.floor(skyClockV / 4000 + v.p.r * 7) % 3 === 0 : true) ? A.pic : '';
+    const A = AIR_ACTS[v.p.act], mk = skyDoMark(v);   // SPEC-147: a ! for a chore, a parcel for one asking
+    const want = !quiet && v.wd < 22 && mk ? mk : !quiet && v.wd < 22 && !v.p.moving && A && A.pic && (v.p.act === 'chat' ? Math.floor(skyClockV / 4000 + v.p.r * 7) % 3 === 0 : true) ? A.pic : '';
     if (want !== v.bubbleK) {
       if (v.bubble) { v.g.remove(v.bubble); v.bubble.material.dispose(); v.bubble = null; }
       if (want) { v.bubble = staffBubble(want); v.bubble.position.y = 2.35; v.g.add(v.bubble); }
@@ -31403,11 +31564,12 @@ const airStopName = s => !s ? '' : s.castle ? fillText(SKY_TEXT.harbour, { castl
 function airOpen(m) {
   const v = m.v, p = v.p;
   if (v.wd > AIR_REACH + 1.5) { say(fillText(AIR_TEXT.walk, { name: p.name }), 2000); return; }
+  skyDoVisit(v);   // SPEC-147: handing out tea
   if (tradePanel || anyPanelOpen()) return;
   const el = document.createElement('div');
   el.id = 'tradePanel';
   tradePanel = { air: true, v, el };
-  el.addEventListener('click', e => { if (e.target.closest('.qnot')) closeTrade(); });
+  el.addEventListener('click', e => { if (e.target.closest('.qnot')) closeTrade(); else skyDoClick(e); });   // SPEC-147: a chore or a parcel
   document.body.appendChild(el);
   airRenderCard();
   sfx('open');
@@ -31421,7 +31583,7 @@ function airRenderCard() {
   const line = p.crew ? airCrewLine(p, skyClockV) : airTravellerLine(p, stop);
   P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(title)}</div></div><div class="tlist">` +
     `<div class="trow"><span>${esc(A.words)}</span></div>` + (p.crew ? '' : `<div class="trow"><span>${esc(fillText(AIR_TEXT.offAt, { stop }))}</span></div>`) +
-    `<div class="trow"><span>&ldquo;${esc(line)}&rdquo;</span></div><div class="trow"><span class="qs">${esc(AIR_TEXT.byGame)}</span></div></div>` +
+    `<div class="trow"><span>&ldquo;${esc(line)}&rdquo;</span></div>${skyDoCardHtml(P.v)}<div class="trow"><span class="qs">${esc(AIR_TEXT.byGame)}</span></div></div>` +
     `<div class="qrow"><button class="qnot">${esc(AIR_TEXT.bye)}</button></div></div>`;
 }
 // test only: the people of airship j now, and a card opened beside someone
@@ -31440,6 +31602,382 @@ const gameTestCrew = {
   set: v => setAirSettings(v), sounds: () => sfxLog.filter(s => s.startsWith('sky_')), groups: () => airGroups.map(g => g ? g.visible : false),
 };
 // ---- end of sky crew in the world ----
+// ---- Sky things to do in the world (SPEC-147, EPIC-5) ----
+// What a hero aboard sees and does, from "Sky things to do: the rules": a ! over crew members with a chore (their card shows
+// it: tap the thing, walk along it, or hand out tea), the lookout's brass telescope on the top deck (a round view to drag;
+// tap a thing to spot it), a stamp for every stop reached aboard (the Sky stamps page in the bag), a parcel offered now and
+// then (a parcel over the one asking), and the captain's song as the airship leaves a stop. The telescope, the bell, the
+// coal bin, the gauges, the sail lever, the rope and the cakes are drawn in code on every airship. Records: sky_chore,
+// sky_spot, sky_stamp_round, sky_parcel (game words and counts only). With Sky travel off for the child, none of this shows.
+var skyDoPrev = null, skyDoOffer = null, skyDoActive = null, skySongNow = null, skyStampsOpen = false, skyDoSang = '', skyDoWalk = null;
+Object.assign(STAFF_PICS, { bang: '❗', parcel: '\u{1F4E6}' });
+const skyThings = () => skyHero.things || (skyHero.things = skyThingsNew());
+const skyDoToday = () => skyThingsDay(skyThings(), torontoDay(trustedNow()));
+const skyDoAboardJ = () => skyRide && skyRide.j !== undefined && !skyRide.out ? skyRide.j : -1;
+const skyDoHero = () => badgeState.hero || 'hero';
+const skyChoreKey = (j, V, job) => j + ':' + V + ':' + job;
+const skyDoLegV = j => airLeg(skyPlan(), j, skyClockV).V;
+const SKY_INK = ['#c0392b', '#2e6fb7', '#2e852e', '#8e44ad', '#d35400', '#16a085', '#b03a6f', '#7f6a00', '#34495e', '#a0522d'];
+const SKY_SPOT_PICS = { bird: '\u{1F426}', dragon: '\u{1F409}', ship: '\u{1F388}', island: '\u{1F3DD}️', flag: '\u{1F6A9}', glint: '✨' };
+// A one-time key with no gems (a ticket given once): the same claim as grantOnce, also asked of the server when signed in
+async function skyDoClaim(key) {
+  key = String(key).slice(0, 80);
+  if (gemKeys.includes(key)) return false;
+  if (sb && cloudSignedIn()) { try { const { data, error } = await sb.rpc('claim_grant', { p_key: key }); if (!error && data === false) { gemKeys.push(key); return false; } } catch (e) {} }
+  if (gemKeys.includes(key)) return false;
+  gemKeys.push(key); if (gemKeys.length > GEM_KEYS_MAX) gemKeys.shift();
+  return true;
+}
+// ---- The things aboard, drawn in code (they follow the airship with its people's group) ----
+function skyDoDecor(grp, G) {
+  if (grp.userData.doG === G) return;
+  if (grp.userData.doGrp) { grp.remove(grp.userData.doGrp); grp.userData.doGrp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  const g = new THREE.Group(), Sp = airSpots(G), m = (geo, col, x, y, z, p = g) => { const o = new THREE.Mesh(geo, lifeMat(col)); o.position.set(x, y, z); p.add(o); return o; };
+  const pick = (k, f) => { const l = Sp.crew[k] || Sp.pass[k] || []; return l.length ? l[Math.min(l.length - 1, Math.floor(l.length * f))] : null; };
+  g.name = 'skydo'; g.userData.at = {};
+  // the telescope on its tripod, at the bow
+  const sc = pick('bow', 0.5) || pick('top', 0.9);
+  if (sc) {
+    const t = new THREE.Group(); t.position.set(sc[0], sc[1], sc[2]); g.add(t);
+    for (let k = 0; k < 3; k++) { const leg = m(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 5), 0x6b4a2a, Math.cos(k * 2.1) * 0.25, 0.6, Math.sin(k * 2.1) * 0.25, t); leg.rotation.z = Math.cos(k * 2.1) * 0.25; leg.rotation.x = -Math.sin(k * 2.1) * 0.25; }
+    const tube = m(new THREE.CylinderGeometry(0.09, 0.15, 1.1, 10), AIR_BRASS, 0, 1.35, 0.2, t); tube.rotation.x = Math.PI / 2 - 0.35;
+    m(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 10), 0x8a6a2a, 0, 1.53, 0.7, t).rotation.x = Math.PI / 2 - 0.35;
+    g.userData.at.scope = [sc[0], sc[1] + 1.3, sc[2]];
+  }
+  // the bell on the mast, the gauges beside it, the sail lever at the rail
+  const z = -G.L / 2 + G.mast + 0.5;
+  m(new THREE.CylinderGeometry(0.12, 0.32, 0.45, 10, 1, true), AIR_BRASS, 0.95, 2.4, z); m(new THREE.SphereGeometry(0.07, 6, 5), 0x6b4a2a, 0.95, 2.18, z);
+  g.userData.at.bell = [0.95, 2.4, z];
+  const gb = m(new THREE.BoxGeometry(0.5, 0.5, 0.12), 0x6b4a2a, -0.95, 1.4, z + 0.3);
+  for (const dx of [-0.12, 0.12]) m(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 10), 0xf4ead0, -0.95 + dx, 1.45, z + 0.37).rotation.x = Math.PI / 2;
+  g.userData.at.gauge = [gb.position.x, gb.position.y, gb.position.z];
+  const lv = pick('rail', 0.3);
+  if (lv) { m(new THREE.BoxGeometry(0.3, 0.6, 0.3), 0x6b4a2a, lv[0], lv[1] + 0.3, lv[2]); const h = m(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 6), AIR_BRASS, lv[0], lv[1] + 0.9, lv[2]); h.rotation.z = 0.4; g.userData.at.lever = [lv[0], lv[1] + 0.8, lv[2]]; }
+  // the coal bin in the engine room, the rope coil on the top deck, the cakes in the tea room
+  const cb = pick('engine', 0.95);
+  if (cb) { m(new THREE.BoxGeometry(0.8, 0.6, 0.6), 0x3a3a3a, cb[0], cb[1] + 0.3, cb[2]); for (let k = 0; k < 4; k++) m(new THREE.DodecahedronGeometry(0.12), 0x1a1a1a, cb[0] - 0.2 + k * 0.13, cb[1] + 0.62, cb[2] + (k % 2) * 0.1); g.userData.at.coal = [cb[0], cb[1] + 0.6, cb[2]]; }
+  const rp = pick('top', 0.2);
+  if (rp) { const r = m(new THREE.TorusGeometry(0.35, 0.08, 6, 16), 0xc8a96b, rp[0], rp[1] + 0.08, rp[2]); r.rotation.x = Math.PI / 2; g.userData.at.rope = [rp[0], rp[1] + 0.2, rp[2]]; }
+  const ck = pick('tea', 0.5);
+  if (ck) { m(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 12), 0xffffff, ck[0], ck[1] + 0.9, ck[2]); m(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 10), 0xf7c6d9, ck[0], ck[1] + 1.0, ck[2]); g.userData.at.cake = [ck[0], ck[1] + 1.1, ck[2]]; }
+  grp.add(g); grp.userData.doGrp = g; grp.userData.doG = G;
+}
+// ---- A ! or a parcel over someone aboard (only on the airship the hero rides) ----
+function skyChoreOpenFor(v) {
+  if (!v.p.crew || !SKY_DO_CHORES[v.p.job] || skyDoAboardJ() !== v.j) return false;
+  const key = skyChoreKey(v.j, skyDoLegV(v.j), v.p.job);
+  return !skyThings().done.includes(key) && !(skyDoActive && skyDoActive.key === key && skyDoActive.how !== 'tap');
+}
+const skyDoOfferFor = v => !!(skyDoOffer && !skyDoOffer.no && !skyThings().parcel && skyDoOffer.j === v.j && skyDoOffer.id === v.p.id && skyDoAboardJ() === v.j);
+function skyDoMark(v) {
+  if (!skyParentOn()) return '';
+  if (skyDoOfferFor(v)) return 'parcel';
+  return skyChoreOpenFor(v) ? 'bang' : '';
+}
+// ---- Every frame ----
+function skyThingsTick(dt) {
+  if (!skyParentOn()) { skySongEnd(false); return; }
+  const o = skyDoToday(), j = skyDoAboardJ(), sh = j >= 0 ? skyShipObjs[j] : null, P = skyPlan();
+  inv.sky_parcel = o.parcel ? 1 : 0;   // the parcel in the bag follows the hero's things
+  for (let k = 0; k < airGroups.length; k++) { const gr = airGroups[k], so = skyShipObjs[k]; if (gr && gr.visible && so && so.G) skyDoDecor(gr, so.G); }
+  if (sh && sh.s) {
+    const L = airLeg(P, j, skyClockV), s = sh.s, prev = skyDoPrev;
+    if (prev && prev.j === j) {
+      if (s.stop >= 0 && prev.stop < 0) skyDoArrive(P.stops[s.stop], sh);
+      if (s.stop < 0 && prev.stop >= 0) skyDoLeave(j, L, P);
+    }
+    const sec = skySecretNow(sh);
+    if (sec && !o.gold.includes(sec.id)) { o.gold.push(sec.id); say(fillText(SKY_DO_TEXT.stampGold, { name: sec.name }), 3500); sfx('gem'); saveGame(); }
+    // a walking chore: steps along the deck count
+    const l = skyLocal(s, px, py, pz);
+    if (skyDoActive && skyDoActive.how === 'walk' && skyDoActive.j === j) {
+      if (skyDoWalk) { skyDoActive.dist += Math.hypot(l[0] - skyDoWalk[0], l[2] - skyDoWalk[2]); const got = Math.min(skyDoActive.need, Math.floor(skyDoActive.dist)); if (got > skyDoActive.got) { skyDoActive.got = got; say(fillText(SKY_DO_TEXT.walking, { what: SKY_DO_CHORES[skyDoActive.job].words.replace(/[:]?\s*\{n\}.*$/, ''), a: got, n: skyDoActive.need }), 1200); if (got >= skyDoActive.need) skyChoreDone(); } }
+      skyDoWalk = l;
+    } else skyDoWalk = null;
+    skyDoPrev = { j, stop: s.stop };
+  } else {
+    skyDoPrev = null; skyDoWalk = null;
+    if (skyDoActive && skyDoActive.how !== 'tap') skyDoActive = null;   // off the airship: the chore waits (it is still offered)
+    if (skySongNow) skySongEnd(false);
+  }
+  // a parcel is handed over at its stop: off the airship, near that Lanternmast or island
+  if (o.parcel && j < 0) {
+    const st = P.stops.find(x => x.id === o.parcel.to);
+    if (st && Math.hypot(px - st.x, pz - st.z) < (st.R || 0) + 30) skyParcelGive(st);
+  }
+  skySongStep(dt);
+}
+// The airship ties up at a stop with the hero aboard: a stamp; a full round gives the week's ticket
+function skyDoArrive(st, sh) {
+  const o = skyThings(), r = skyStamp(o, st.id, sh.kind || 0, skyPlan().stops.map(x => x.id));
+  if (r === 'had') return;
+  sfx('gem');
+  if (r === 'full') {
+    skyLog('sky_stamp_round', String(o.rounds));
+    const t = skyRoundPay(o, o.day);
+    if (t) skyDoClaim('skystamps:' + skyDoHero() + ':' + skyDoWeek(o.day)).then(ok => { if (ok) { skyGiveTicket(t, 'stamps'); say(SKY_TEXT.captain + ': ' + SKY_DO_TEXT.roundFull, 5000); } else say(SKY_TEXT.captain + ': ' + SKY_DO_TEXT.roundFullNo, 5000); });
+    else say(SKY_TEXT.captain + ': ' + SKY_DO_TEXT.roundFullNo, 5000);
+  } else addNote(fillText(SKY_DO_TEXT.stampNew, { name: airStopName(st) }));
+  saveGame();
+}
+// The airship leaves a stop: maybe a song (the same on every device), maybe a parcel for this hero
+function skyDoLeave(j, L, P) {
+  if (skyDoSang !== j + ':' + L.V && skySongOn(j, L.V)) { skyDoSang = j + ':' + L.V; skySongStart(j); }
+  const o = skyThings();
+  skyDoOffer = null;
+  if (o.parcel || o.parcels >= SKYDO.parcelDay) return;
+  const r = skyParcelRoll(skyDoHero(), j, L.V, P.n);
+  if (!r) return;
+  let who = null;
+  if (airViews) for (const v of airViews.values()) if (v.j === j && !v.p.crew && v.p.state === 'aboard' && v.p.to > L.V && v.p.to < L.V + r.legs) { who = v; break; }
+  if (!who && airViews) for (const v of airViews.values()) if (v.j === j && v.p.crew && v.p.job === 'steward') { who = v; break; }
+  if (who) skyDoOffer = { j, V: L.V, id: who.p.id, legs: r.legs, to: P.stops[(L.stop + r.legs) % P.n].id, no: false };
+}
+// ---- Chores ----
+function skyDoStart(v, how) {
+  const job = v.p.job, C = SKY_DO_CHORES[job], V = skyDoLegV(v.j), key = skyChoreKey(v.j, V, job);
+  if (skyDoActive && skyDoActive.key === key) return skyDoActive;
+  const roll = skyChoreRoll(skyDoHero(), skyDoToday().day, v.j, V, job);
+  skyDoActive = { key, job, j: v.j, how: C.how, need: roll.taps, got: 0, gems: roll.gems, dist: 0, seen: [] };
+  return skyDoActive;
+}
+async function skyChoreDone() {
+  const A = skyDoActive;
+  if (!A) return;
+  skyDoActive = null; skyDoWalk = null;
+  const o = skyDoToday();
+  if (o.done.includes(A.key)) return;
+  o.done.push(A.key); if (o.done.length > 60) o.done.shift();
+  const C = SKY_DO_CHORES[A.job], gems = skyChoreGems(o.choreGems, A.gems);
+  skyLog('sky_chore', A.job);
+  let line = C.thanks;
+  A.thanks = line; skyDoLast = A;   // the thank-you shows on the card at once; the gems follow
+  if (tradePanel && tradePanel.air) airRenderCard();
+  if (gems > 0) {
+    o.choreGems += gems;
+    const ok = await grantOnce('skychore:' + skyDoHero() + ':' + o.day + ':' + A.key, gems, 'sky_chore');
+    if (ok) line += ' ' + fillText(SKY_DO_TEXT.got, { n: gems }); else o.choreGems -= gems;
+    renderUI();
+  }
+  A.thanks = line; skyDoLast = A;
+  sfx('gem'); say(line, 3500); saveGame();
+  if (tradePanel && tradePanel.air) airRenderCard();
+}
+var skyDoLast = null;
+// handing out tea: tapping travellers aboard while the steward's chore is on
+function skyDoVisit(v) {
+  const A = skyDoActive;
+  if (!A || A.how !== 'visit' || v.j !== A.j || v.p.crew || A.seen.includes(v.p.id)) return;
+  A.seen.push(v.p.id); A.got++;
+  sfx('tap'); say(fillText(SKY_DO_TEXT.walking, { what: SKY_DO_TEXT.visitThanks, a: A.got, n: A.need }), 1500);
+  if (A.got >= A.need) skyChoreDone();
+}
+// The chore or the parcel on someone's card
+function skyDoCardHtml(v) {
+  if (!skyParentOn()) return '';
+  let h = '';
+  const boxes = (a, n) => `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">${Array.from({ length: n }, (_, i) => `<span style="width:34px;height:34px;border-radius:8px;border:3px solid var(--wb);background:${i < a ? '#3a3a3a' : '#dccab0'}"></span>`).join('')}</div>`;
+  if (v.p.crew && SKY_DO_CHORES[v.p.job] && skyDoAboardJ() === v.j) {
+    const C = SKY_DO_CHORES[v.p.job], key = skyChoreKey(v.j, skyDoLegV(v.j), v.p.job), o = skyThings();
+    if (skyDoLast && skyDoLast.key === key) h += `<div class="trow"><span><b>${esc(skyDoLast.thanks)}</b></span></div>`;
+    else if (!o.done.includes(key)) {
+      const A = skyDoActive && skyDoActive.key === key ? skyDoActive : null, roll = A || skyChoreRoll(skyDoHero(), o.day, v.j, skyDoLegV(v.j), v.p.job), need = A ? A.need : roll.taps, got = A ? A.got : 0;
+      const left = SKYDO.choreDay - o.choreGems;
+      h += `<div class="trow" style="display:block"><b>&ldquo;${esc(C.ask)}&rdquo;</b>${boxes(got, need)}<div>${esc(fillText(C.words, { n: need }))}: ${esc(fillText(SKY_DO_TEXT.progress, { a: got, n: need }))}</div>` +
+        `<div class="qs">${esc(left > 0 ? fillText(SKY_DO_TEXT.gemsLine, { lo: SKYDO.choreMin, hi: Math.min(SKYDO.choreMax, left) }) : SKY_DO_TEXT.thanksOnly)}</div>` +
+        (C.how === 'tap' ? `<button class="tbuy" data-skydo="tap" style="min-width:120px;font-size:22px">${STAFF_PICS[{ coal: 'fire', bell: 'lantern', gauge: 'gear', lever: 'gear' }[C.thing]] || ''} ${esc(SKY_DO_TEXT.tapIt)}</button>`
+          : A ? '' : `<button class="tbuy" data-skydo="start">${esc(SKY_DO_TEXT.doIt)}</button>`) + `</div>`;
+    }
+  }
+  if (skyDoOfferFor(v)) {
+    const P = skyPlan(), st = P.stops.find(x => x.id === skyDoOffer.to), name = airStopName(st);
+    h += `<div class="trow" style="display:block"><b>${esc(fillText(SKY_DO_TEXT.parcelTitle, { stop: name }))}</b><div style="display:flex;gap:10px;align-items:center;margin:6px 0"><span class="sw" style="width:48px;height:48px;background-image:url(${itemIcon('sky_parcel')})"></span>` +
+      `<b>&ldquo;${esc(fillText(SKY_DO_TEXT.parcelAsk, { who: skyParcelWho(st), stop: name }))}&rdquo;</b></div><div class="qs">${esc(fillText(SKY_DO_TEXT.parcelThanks, { lo: SKYDO.parcelMin, hi: SKYDO.parcelMax }))}</div>` +
+      `<button class="tbuy" data-skydo="take">${esc(SKY_DO_TEXT.take)}</button> <button class="tbuy off" data-skydo="not">${esc(SKY_DO_TEXT.notNow)}</button></div>`;
+  }
+  return h;
+}
+function skyDoClick(e) {
+  const b = e.target.closest('[data-skydo]'), T = tradePanel;
+  if (!b || !T || !T.air) return false;
+  const v = T.v, what = b.dataset.skydo;
+  sfx('tap');
+  if (what === 'tap') { const A = skyDoStart(v); A.got = Math.min(A.need, A.got + 1); if (A.got >= A.need) skyChoreDone(); }
+  else if (what === 'start') { const A = skyDoStart(v); skyDoWalk = null; closeTrade(); say(fillText(SKY_DO_CHORES[A.job].words, { n: A.need }), 3000); return true; }
+  else if (what === 'take' && skyDoOffer && !skyThings().parcel) {
+    const o = skyThings(), st = skyPlan().stops.find(x => x.id === skyDoOffer.to);
+    o.parcel = { to: skyDoOffer.to, legs: skyDoOffer.legs }; inv.sky_parcel = 1; skyDoOffer.no = true;
+    closeTrade(); say(fillText(SKY_DO_TEXT.parcelHeld, { stop: airStopName(st) }), 4000); renderUI(); saveGame(); return true;
+  } else if (what === 'not' && skyDoOffer) skyDoOffer.no = true;
+  airRenderCard();
+  return true;
+}
+// ---- Parcels ----
+const skyParcelWho = st => !st ? '' : st.kind === 'harbour' ? SKY_DO_TEXT.captainWho : SKY_ISLANDS.some(I => I.id === st.id && I.workshop) ? SKY_TEXT.ottie : SKY_DO_TEXT.keeperWho;
+async function skyParcelGive(st) {
+  const o = skyDoToday(), legs = o.parcel.legs;
+  o.parcel = null; inv.sky_parcel = 0;
+  const pay = skyParcelPay(o, skyDoHero(), o.day), who = skyParcelWho(st);
+  skyLog('sky_parcel', String(legs));
+  let line = fillText(SKY_DO_TEXT.parcelDone, { who: who.charAt(0).toUpperCase() + who.slice(1) });
+  if (pay.tickets && await skyDoClaim('skyparcelt:' + skyDoHero() + ':' + o.day + ':' + o.parcelTk)) { skyGiveTicket(pay.tickets, 'parcel'); line += ' ' + SKY_DO_TEXT.parcelTicket; }
+  else if (pay.gems && await grantOnce('skyparcel:' + skyDoHero() + ':' + o.day + ':' + o.parcels, pay.gems, 'sky_parcel')) line += ' ' + fillText(SKY_DO_TEXT.parcelGems, { n: pay.gems });
+  sfx('gem'); say(line, 5000); renderUI(); saveGame();
+}
+// ---- The captain's song: line by line in a bubble, the tune made by the device; Skip, and he just says "Fair winds!" ----
+function skySongStart(j) {
+  if (skySongNow) return;
+  const sh = skyShipObjs[j], cap = sh && sh.g && sh.g.userData.cap;
+  skySongNow = { j, i: 0, t: 0, cap, bub: null };
+  if (cap) { const b = staffBubble('note'); b.position.y = 2.35; cap.add(b); skySongNow.bub = b; }
+  sfxLog.push('sky_song'); if (sfxLog.length > 200) sfxLog.shift();
+  skySongShow(); skySongTune(0);
+}
+function skySongStep(dt) {
+  const S = skySongNow;
+  if (!S) return;
+  S.t += dt;
+  if (S.t < 3.2) return;
+  S.t = 0; S.i++;
+  if (S.i >= SKY_DO_TEXT.song.length) return skySongEnd(false);
+  skySongShow(); skySongTune(S.i);
+}
+function skySongEnd(skipped) {
+  const S = skySongNow;
+  if (!S) return;
+  skySongNow = null;
+  if (S.bub) { S.bub.parent && S.bub.parent.remove(S.bub); S.bub.material.dispose(); }
+  const el = document.getElementById('skySong'); if (el) el.remove();
+  if (skipped) say(SKY_TEXT.captain + ': ' + SKY_DO_TEXT.fairWinds, 2500);
+}
+function skySongShow() {
+  let el = document.getElementById('skySong');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'skySong';
+    el.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:30;background:var(--wp);color:var(--wt);border:4px solid var(--wb);border-radius:18px;padding:8px 14px;max-width:90vw;text-align:center;font:600 16px system-ui,sans-serif';
+    el.addEventListener('click', e => { if (e.target.closest('#skySongSkip')) { sfx('tap'); skySongEnd(true); } });
+    document.body.appendChild(el);
+  }
+  const line = SKY_DO_TEXT.song[skySongNow.i] || '';
+  el.innerHTML = `<div style="font-weight:900;color:var(--wh)">&#9835; ${esc(SKY_DO_TEXT.sings)}</div><div style="margin:4px 0 6px">${esc(line)}</div><button class="tbuy off" id="skySongSkip">${esc(SKY_DO_TEXT.skip)}</button>`;
+}
+const SKY_TUNE = [[67, 69, 71, 74, 71, 69, 67, 64], [65, 67, 69, 72, 69, 67, 65, 62], [67, 69, 71, 74, 76, 74, 71, 69], [72, 71, 69, 67, 69, 71, 67, 67]];
+function skySongTune(i) {
+  if (!audioStarted || audioQuit || document.hidden || !vol.music) return;   // the music volume (and Calm, which turns music down) applies
+  try {
+    const C = cdAudio || (cdAudio = new (window.AudioContext || window.webkitAudioContext)()), t = C.currentTime, out = C.createGain();
+    out.gain.value = 0.12 * VOL[vol.music]; out.connect(C.destination);
+    SKY_TUNE[i % SKY_TUNE.length].forEach((n, k) => {
+      const o = C.createOscillator(), g = C.createGain(), at = t + k * 0.36;
+      o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (n - 69) / 12);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.8, at + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
+      o.connect(g); g.connect(out); o.start(at); o.stop(at + 0.4);
+    });
+  } catch (e) { /* no sound on this device */ }
+}
+// ---- The lookout's telescope ----
+function skyScopeAt() {
+  const j = skyShipHere(), gr = j >= 0 ? airGroups[j] : null, d = gr && gr.userData.doGrp, at = d && d.userData.at.scope, sh = j >= 0 ? skyShipObjs[j] : null;
+  if (!at || !sh || !sh.s || !gr.visible) return null;
+  const w = skyWorldOf(sh.s, at);
+  return { j, w, d: Math.hypot(w[0] - px, w[1] - py, w[2] - pz) };
+}
+function skyScopeTapAt(x, y) {
+  if (!skyParentOn()) return null;
+  const S = skyScopeAt();
+  if (!S || S.d > 14) return null;
+  const c = new THREE.Vector3(...S.w).project(camera);
+  if (c.z >= 1) return null;
+  const d = Math.hypot(x - (c.x + 1) / 2 * innerWidth, y - (1 - c.y) / 2 * innerHeight);
+  return d <= 44 ? { scope: true, j: S.j, d } : null;
+}
+function skyScopeKeyE() {
+  const S = skyParentOn() && !anyPanelOpen() ? skyScopeAt() : null;
+  if (!S || S.d > AIR_REACH) return false;
+  skyScopeOpen(S.j); return true;
+}
+function skyScopeThings(j) {
+  const P = skyPlan(), V = skyDoLegV(j), secIds = SKY_ISLANDS.filter(d => d.kind === 'secret').map(d => d.id);
+  const miss = P.secret.map(I => secIds.indexOf(I.id)).filter(k => k >= 0 && !skyHero.charts.includes(k));
+  const ships = []; for (let k = 0; k < P.ships; k++) if (k !== j) { const s = skyShipNow(k); if (s) ships.push(SKY_SHIPS[s.kind].name.replace(/^the /, 'The ')); }
+  return { key: j + ':' + V, list: skySpotThings(j, V, { dragons: dragonMode !== 'off', ships, castles: P.harbours.map(h => h.castle), islands: P.stops.filter(s => s.kind === 'island').map(s => s.name), glint: miss.length ? miss[0] : null }) };
+}
+function skyScopeOpen(j) {
+  if (tradePanel || anyPanelOpen()) return;
+  const el = document.createElement('div');
+  el.id = 'tradePanel';
+  tradePanel = { sky: 'scope', j, el, look: ((camYaw * 180 / Math.PI) % 360 + 360) % 360, drag: null };
+  el.addEventListener('click', e => {
+    const T = tradePanel;
+    if (!T || T.sky !== 'scope') return;
+    if (e.target.closest('.qnot')) { closeTrade(); return; }
+    const turn = e.target.closest('[data-turn]');
+    if (turn) { T.look = (T.look + +turn.dataset.turn + 360) % 360; skyScopeRender(); return; }
+    const b = e.target.closest('[data-spot]');
+    if (b) skyScopeSpot(+b.dataset.spot);
+  });
+  el.addEventListener('pointerdown', e => { const T = tradePanel; if (T && T.sky === 'scope' && e.target.closest('.skyview')) T.drag = e.clientX; });
+  el.addEventListener('pointermove', e => { const T = tradePanel; if (!T || T.sky !== 'scope' || T.drag === null) return; const dx = e.clientX - T.drag; if (Math.abs(dx) < 4) return; T.drag = e.clientX; T.look = (T.look - dx * 0.35 + 360) % 360; skyScopeRender(true); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { if (tradePanel && tradePanel.sky === 'scope') tradePanel.drag = null; });
+  document.body.appendChild(el);
+  skyScopeRender();
+  sfx('open');
+}
+function skyScopeView(T, S) {
+  const o = skyThings(), mine = o.spotLeg === S.key ? o.spotted : [];
+  return S.list.map(t => {
+    const d = ((t.a - T.look + 540) % 360) - 180;
+    if (Math.abs(d) > 50) return '';
+    const glow = t.kind === 'glint' ? ';filter:drop-shadow(0 0 8px #ffd54a)' : '';
+    return `<button data-spot="${t.i}" title="${esc(t.name)}" style="position:absolute;left:${50 + d / 50 * 42}%;top:${50 - t.h * 38}%;transform:translate(-50%,-50%);background:none;border:${mine.includes(t.i) ? 3 : 0}px solid #2e852e;border-radius:50%;font-size:34px;min-width:56px;min-height:56px;cursor:pointer${glow}">${SKY_SPOT_PICS[t.kind] || ''}</button>`;
+  }).join('') || `<div style="position:absolute;left:0;right:0;top:46%;text-align:center;color:#2c4a6a">${esc(SKY_DO_TEXT.nothing)}</div>`;
+}
+function skyScopeRender(viewOnly) {
+  const T = tradePanel;
+  if (!T || T.sky !== 'scope') return;
+  const S = skyScopeThings(T.j), o = skyDoToday();
+  if (viewOnly) { const v = T.el.querySelector('.skyview'); if (v) { v.innerHTML = skyScopeView(T, S); return; } }
+  const mine = o.spotLeg === S.key ? o.spotted : [], names = S.list.filter(t => mine.includes(t.i)).map(t => `<div>${esc(t.name)}</div>`).join('');
+  T.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(SKY_DO_TEXT.scope)}</div></div>` +
+    `<div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start">` +
+    `<div class="skyview" style="position:relative;width:min(300px,70vw);height:min(300px,70vw);border-radius:50%;border:10px solid #8a6a2a;overflow:hidden;touch-action:none;background:linear-gradient(#6aa6dc,#bfe0f6)">${skyScopeView(T, S)}</div>` +
+    `<div style="min-width:150px"><b>${esc(SKY_DO_TEXT.spottedToday)}</b>${names}<div style="margin-top:6px"><b>${esc(fillText(SKY_DO_TEXT.spotN, { n: o.spots, t: SKYDO.spotDay }))}</b></div>` +
+    `<div class="qs" style="margin-top:6px">${esc(SKY_DO_TEXT.scopeHow)}</div><div style="margin-top:6px"><button class="tbuy off" data-turn="-40">&#9664;</button> <button class="tbuy off" data-turn="40">&#9654;</button></div></div></div>` +
+    `<div class="qrow"><button class="qnot">${esc(SKY_DO_TEXT.close)}</button></div></div>`;
+}
+function skyScopeSpot(i) {
+  const T = tradePanel, S = skyScopeThings(T.j), t = S.list.find(x => x.i === i), o = skyDoToday();
+  if (!t) return;
+  if (t.kind === 'glint') say(SKY_DO_TEXT[{ cave: 'hintCave', castle: 'hintCastle', riddle: 'hintRiddle' }[SKY_CHART_HOW[t.chart]] || 'hintCave'], 6000);
+  if (skySpot(o, S.key, i)) { sfx('gem'); skyLog('sky_spot', t.kind); if (t.kind !== 'glint') say(fillText(SKY_DO_TEXT.spotNew, { name: t.name }), 2500); saveGame(); }
+  else if (o.spots >= SKYDO.spotDay && !(o.spotLeg === S.key && o.spotted.includes(i))) say(SKY_DO_TEXT.spotFull, 3000);
+  skyScopeRender();
+}
+// ---- The Sky stamps page in the bag ----
+function skyStampsHtml() {
+  const P = skyPlan(), o = skyThings(), n = P.stops.filter(s => o.stamps[s.id] !== undefined).length;
+  const ring = (name, on, col, gold) => `<div style="width:92px;height:92px;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font:800 12px system-ui,sans-serif;padding:6px;box-sizing:border-box;` +
+    (gold ? 'border:4px solid #c9a227;background:#fff1c2;color:#a07800' : on ? `border:4px solid ${col};background:#fdf4e3;color:${col};transform:rotate(${(name.length % 7) - 3}deg)` : 'border:4px dashed #b9a88e;background:#fdf4e3;color:#b9a88e') + `">${esc(name)}</div>`;
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const stops = P.stops.map(s => ring(cap(airStopName(s)), o.stamps[s.id] !== undefined, SKY_INK[(o.stamps[s.id] || 0) % SKY_INK.length], false)).join('');
+  const gold = P.secret.filter(I => o.gold.includes(I.id)).map(I => ring(fillText(SKY_DO_TEXT.secret, { name: I.name }), true, '', true)).join('');
+  return `<div style="font-size:14px;margin:4px 0">${esc(fillText(SKY_DO_TEXT.stampsN, { n, t: P.n }))}</div><div id="skyStamps" style="display:flex;flex-wrap:wrap;gap:8px">${stops}${gold}</div>`;
+}
+const skyStampsRow = () => `<div id="skyStampsBtn" role="button" style="margin-top:6px;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px"><b>${esc(SKY_DO_TEXT.stamps)}</b>` +
+  `<span style="font-size:14px">${esc(fillText(SKY_DO_TEXT.spotN, { n: skyPlan().stops.filter(s => skyThings().stamps[s.id] !== undefined).length, t: skyPlan().n }))}</span><span>${skyStampsOpen ? '&#9650;' : '&#9660;'}</span></div>` +
+  (skyStampsOpen ? skyStampsHtml() : '') + (skyThings().parcel ? `<div class="row" style="gap:6px;margin-top:4px"><span class="sw" style="background-image:url(${itemIcon('sky_parcel')})"></span>${esc(fillText(SKY_DO_TEXT.parcelBag, { stop: airStopName(skyPlan().stops.find(x => x.id === skyThings().parcel.to)) }))}</div>` : '');
+// test only
+const gameTestThings = {
+  state: () => JSON.parse(JSON.stringify(skyThings())), set: v => setSkyDoSettings(v), offer: () => skyDoOffer, active: () => skyDoActive,
+  arrive: (j, i) => skyDoArrive(skyPlan().stops[i], skyShipObjs[j] || { kind: 0 }), leave: j => { const P = skyPlan(); skyDoLeave(j, airLeg(P, j, skyClockV), P); },
+  scope: j => { paused = false; skyScopeOpen(j); return tradePanel && tradePanel.sky === 'scope'; }, scopeThings: j => skyScopeThings(j), spot: i => skyScopeSpot(i),
+  song: j => skySongStart(j), songStep: dt => skySongStep(dt), songNow: () => skySongNow ? skySongNow.i : -1, skip: () => skySongEnd(true),
+  give: id => { const st = skyPlan().stops.find(x => x.id === id); return st ? skyParcelGive(st) : null; }, mark: () => airViews ? [...airViews.values()].map(v => skyDoMark(v)).filter(Boolean) : [],
+  card: () => tradePanel ? tradePanel.el.innerText : '', tap: sel => { const b = tradePanel && tradePanel.el.querySelector(sel); if (b) b.click(); return !!b; },
+  decor: j => { const g = airGroups[j] && airGroups[j].userData.doGrp; return g ? Object.keys(g.userData.at) : []; },
+  hold: to => { skyThings().parcel = { to, legs: 2 }; }, gems: () => inv.gem || 0, tickets: () => skyTickets(), aboard: () => skyDoAboardJ(), tick: (dt = 0.05) => skyThingsTick(dt),
+};
+// ---- end of sky things to do in the world ----
 // ---- Quest dungeons in the world (0.6.163, EPIC-8) ----
 // The rules are in "Quest dungeons: the rules" near the land code. Here: the humstones in the world, the Quests tab, the
 // humstone card, the Underhum (its own space: going in never changes the world's land), puzzles, hearts, the dungeon bag,
@@ -37347,6 +37885,7 @@ window.gameTest = {
     connect: { check: () => connectHooks.check(), list: () => connectHooks.list(), answer: yes => connectHooks.answer(yes), rpc: f => { connectHooks.rpc = f; } } },   // 0.6.208 (SPEC-100 F)
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   crew: gameTestCrew,   // SPEC-146
+  things: gameTestThings,   // SPEC-147
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
     give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, items: (o) => { for (const [k, v] of Object.entries(o)) inv[k] = v; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gemsNow: () => inv.gem || 0, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },
@@ -37880,6 +38419,9 @@ langTable('airAct', AIR_ACTS, ['words']);
 langTable('airKind', AIR_KINDS, ['word', 'board', 'aboard', 'off']);
 langTable('airMood', AIR_MOODS, ['tail']);
 langTable('airCrewLine', AIR_CREW_LINES);
+langTable('skyDo', SKY_DO_TEXT);   // SPEC-147 (the song may be adapted freely in other languages)
+langTable('skyChore', SKY_DO_CHORES, ['ask', 'words', 'thanks']);
+langTable('skyBird', SKY_DO_BIRDS);
 langTable('story', STORY_TEXT);
 langTable('stump', STUMP_TEXT);
 langTable('sup', SUP_TEXT);
