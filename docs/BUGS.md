@@ -20,12 +20,16 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 | Reported | Area | What was seen | Version | Notes |
 |---|---|---|---|---|
 | 11 Dec 2026 (builder) | Dungeons | Coming back up from a dungeon into the world still makes 2 to 5 shader programs inside a frame once (a small hitch) | 0.6.290 | Found while fixing smooth frames below; not fixed yet |
+| 11 Dec 2026 (builder) | Tests | Browser test "SPEC-111: a rock digs 1 block and a cannonball a crater of 4" fails: the cannonball dug 3 blocks | 0.6.312 | Already failing on dev before 0.6.313 (checked with the 0.6.312 game); not fixed yet |
 | 9 Dec 2026 (builder) | Tests | Browser test "SPEC-016 B" fails (digging 5.5 blocks away) | 0.6.228 | Already failing before 0.6.228; reported to Nick, not fixed yet |
 
 ## Fixed
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 11 Dec 2026, Nick (web, tablet) | Catapults | At a catapult the hero was stepped off and back on by itself, and the aim (turn) went back to the middle each time; the knocked-down hut was rebuilt and then jumped back to another spot | 0.6.312 | The owner's numbers are read again every 5 minutes; since 0.6.240 every read made all drawn ranges again (even with nothing changed): the hero was stepped off, the practice's arrow stepped them on again at turn 0, and the hut went back to its first spot. A card opening by itself (Vital, a quiz friend) also stepped the hero off | 0.6.313 | Start-up order and saved games |
+| 11 Dec 2026, Nick (web) | Catapults | White dotted lines of earlier throws stayed on the field, pointing away from the targets, and no line showed where the next throw would go until after throwing | 0.6.312 | At Steady (10 hits) the aim line was hidden by design and the last 3 paths were kept for the whole game, from any catapult | 0.6.313 | Things drawn on top of each other |
+| 11 Dec 2026, Nick (web) | Catapults | The target rings looked broken: half of a ring went into the next step of the hillside | 0.6.312 | Each ring was one flat disc at the height of its middle | 0.6.313 | Things drawn on top of each other |
 | 11 Dec 2026, builder (found while building SPEC-154) | Owner admin | Save and Back to starting values did nothing in the setting groups Purchase engine and AI costs, Products and Supporter packages (drawn inside the AI costs, Purchases: products and Supporters cards) | 0.6.159 to 0.6.312 | Each card that draws a group had its own click listener; these three cards never got one | website, 11 Dec 2026 (game still 0.6.312) | Owner admin |
 | 11 Dec 2026, Nick (web) | Wanderers | A wanderer slid along slowly with walking legs, sank half into a grass block and walked up over a castle wall | 0.6.309 | Exploring circled at a fifth of walking speed with walking legs; the drawn height was taken where the wanderer was heading; walks were straight lines through castles and up cliffs | 0.6.312 | Movement, places and collision |
 | 11 Dec 2026, Nick (web) | Shared worlds | The same hero opened in two browsers was in one world twice: two identical heroes, only one with a name label | 0.6.308 | Every window joined the world as its own player; nothing told two windows of the same hero apart | 0.6.309 | Shared worlds and the server |

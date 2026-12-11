@@ -1,5 +1,5 @@
 {
- "v": "0.6.312",
+ "v": "0.6.313",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -559,7 +559,7 @@
   "cat.stage.1": "Steady",
   "cat.stage.2": "Sure Shot",
   "cat.stageOf": "{name}, stage {n} of 3",
-  "cat.steady": "Steady! Now you only see your last throws' paths.",
+  "cat.steady": "Steady! Now the aim line is shorter, and your last throws show for a moment.",
   "cat.stop": "Stop",
   "cat.sure": "Sure Shot! Now you aim with no lines at all.",
   "cat.throwBtn": "THROW",

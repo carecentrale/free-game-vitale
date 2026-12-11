@@ -7783,6 +7783,48 @@ test('0.6.198: stepping up to a catapult never puts the hero inside the ground; 
   }, { saves: [catapultGame()] }));
 
 
+// 0.6.313 (Nick's reports of 11 Dec 2026: "it kept kicking him off and on again resetting the targeting", "multiple lines from the
+// catapult shot ... it stays on the screen", rings half under the next step of a hillside): the owner's numbers read again
+// (every 5 minutes) no longer make the range again; a real change waits until the hero steps away; a card that opens keeps
+// the hero at the catapult; the aim is kept on coming back; Steady shows the start of the aim line; past paths are of this
+// catapult and this visit only; the rings lie on the land.
+test('0.6.313: re-reading the owner numbers or a card opening never kicks the hero off a catapult; the aim stays; lines and rings', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.evaluate(() => window.gameTest.cat.market({}));
+    await page.waitForFunction(() => { window.gameTest.cat.tick(0.6); const n = window.gameTest.cat.near(); return n.length && n[0].cats.every(k => k.body); }, null, { timeout: 90000, polling: 300 });
+    const a = await page.evaluate(() => { const G = window.gameTest, K = G.cat, out = {};
+      K.load({}); K.goTo(); K.step(0); K.set({ turn: 10 }); const L0 = K.sameL(), n0 = K.setN;
+      K.market({}); K.tick(0.05, 3); out.same = { at: K.at(), sameL: K.sameL() === L0, setN: K.setN - n0 };
+      K.market({ cat_hit_r: 3 }); K.tick(0.05, 3); out.changed = { at: K.at(), sameL: K.sameL() === L0, setN: K.setN - n0 };
+      G.tut.settings(true); K.tick(0.05); out.card = { at: !!K.at(), shown: K.panelShown() }; G.tut.settings(false); K.tick(0.05); out.card.after = K.panelShown();
+      K.away(); K.tick(0.05, 2); for (let i = 0; i < 20 && !(K.near().length && K.near()[0].cats.every(k => k.body)); i++) K.tick(0.6);
+      out.remade = K.sameL() !== L0;
+      K.market({}); for (let i = 0; i < 20 && !(K.near().length && K.near()[0].cats.every(k => k.body) && K.sameL().s === K.setN); i++) K.tick(0.6);
+      K.goTo(); K.step(0); out.back = K.at(); return out; });
+    assert.deepEqual(a.same, { at: { id: '200878,199579', i: 0, turn: 10 }, sameL: true, setN: 0 }, 'the same numbers again change nothing: ' + JSON.stringify(a));
+    assert.deepEqual(a.changed, { at: { id: '200878,199579', i: 0, turn: 10 }, sameL: true, setN: 1 }, 'new numbers wait while the hero aims');
+    assert.deepEqual(a.card, { at: true, shown: false, after: true }, 'a card hides the aiming panel; the hero stays');
+    assert.equal(a.remade, true, 'made again with the new numbers after stepping away');
+    assert.equal(a.back.turn, 10, 'the aim is as it was: ' + JSON.stringify(a.back));
+    // lines: the Learner's full aim line; at Steady the first part of it, and the last throws of this catapult only, gone on stepping away
+    const l = await page.evaluate(() => { const K = window.gameTest.cat, out = {};
+      out.learner = K.lines().aim; K.away(); K.load({ hits: 10 }); K.goTo(); K.step(0); out.steady = K.lines().aim;
+      K.throwNow(); for (let i = 0; i < 200 && K.near()[0].flights; i++) K.tick(0.05); out.after = K.lines();
+      K.away(); out.away = K.lines(); K.load({}); return out; });
+    assert.ok(l.learner > 10, 'the Learner sees the whole arc: ' + JSON.stringify(l));
+    assert.ok(l.steady > 1 && l.steady < l.learner * 0.6, 'Steady sees its start: ' + JSON.stringify(l));
+    assert.equal(l.after.paths, 1, 'the throw\'s path'); assert.ok(l.after.aim > 1, 'and the aim line still shows');
+    assert.deepEqual(l.away, { aim: 0, paths: 0, kept: 0 }, 'nothing left on the field after stepping away');
+    // the ring lies on the top of every block it covers
+    const tiles = await page.evaluate(() => window.gameTest.cat.ringLaid());
+    assert.ok(tiles.length >= 12, 'tiles: ' + tiles.length);
+    for (const t of tiles) assert.ok(Math.abs(t.y - (t.top + 0.04)) < 0.02, 'on the land: ' + JSON.stringify(t));
+    const people = await page.evaluate(() => window.gameTest.cat.people());
+    for (const p of people) assert.ok(Math.abs(p.y - p.top) < 0.05, 'residents stand on the ground: ' + JSON.stringify(people));
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [catapultGame()] }));
+
 // 0.6.200 (Nick's reports of 8 Dec 2026: "too big in the browser, look at quest log" and "if you click away from the quest
 // screen it doesn't close it"): on a PC with a mouse the Activity log and Quests panel is drawn smaller (a corner of the game,
 // not a third of it); on every screen its top, with the tabs and the X, stays on the screen (a tablet with the stick showed

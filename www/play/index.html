@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.312">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.313">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -7964,9 +7964,17 @@ function setCatSettings(v) {
   CAT.deeper = n(v.cat_deeper_on, 1); CAT.deeperR = lim(v.cat_deeper_r, 0.2, 5, 1); CAT.deeperS = lim(v.cat_deeper_s, 1, 600, 30); CAT.digMax = Math.round(lim(v.cat_dig_max, 1, 8, 4));
   CAT.treeDown = n(v.cat_tree_down, 1); CAT.angStep = lim(v.cat_angle_step, 1, 10, 1); CAT.pullStep = lim(v.cat_pull_step, 0.1, 1, 0.1);
   CAT.dragGain = lim(v.cat_drag_gain, 0.1, 1, 0.5); CAT.shiftSteps = Math.round(lim(v.cat_shift_steps, 1, 20, 5));
+  // 0.6.313 (Nick's report of 11 Dec 2026: "it kept kicking him off and on again resetting the targeting"): the owner's numbers
+  // are read again every 5 minutes, and every read made all the drawn ranges again, even with nothing changed: the hero was
+  // stepped off, stepped up again at turn 0, and the knocked-down hut came back at its first spot. Now only a real change of
+  // the numbers draws the ranges again, and the one in use waits until the hero steps away (catSetN, catWorldCheck).
+  const sig = JSON.stringify(CAT);
+  if (sig === catSetSig) return;
+  catSetSig = sig;
   if (catRangeCache) catRangeCache.clear();
-  catWorldN++;   // 0.6.240: drawn ranges are made again with the new numbers
+  catSetN++;
 }
+var catSetSig = '', catSetN = 0;   // 0.6.313: the catapult numbers in use, and how many times they changed
 // ---- The arc ----
 const catSpeed = (pull, what) => CAT.vmax * pull / 10 * (CAT.speed[what] || 1);
 // How far a throw lands on flat ground, from the catapult's ground (metres)
@@ -10255,6 +10263,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.313', title: 'Catapults fixed', items: [
+    'At a catapult you are no longer stepped off and back on by yourself, and your aim stays as you left it.',
+    'The target rings lie on the hillside instead of disappearing into the next step, and the practice hut no longer jumps back to its first spot.',
+    'At the Steady stage you see the start of your aim line again, and the lines of your last throws fade after a little while.',
+  ] },
   { v: '0.6.312', title: 'Wanderers walk better', items: [
     'Wanderers walk like heroes now: they go round castle walls and cliffs instead of over them, stay on the ground, and stop to look about when they explore.',
   ] },
@@ -22696,7 +22709,7 @@ const CAT_TEXT = {
   landed: 'Landed {land}. Target {target}.', short: '{m} short.', long: '{m} long.', left: '{m} to the left.', right: '{m} to the right.',   // {land}, {m}: unitsNear (0.6.197)
   hit: 'Hit!', bull: 'Bullseye!', high: 'Highest: {h}. In the air: {t} s.', water: 'Splash! It landed in the water.', tree: 'It hit a tree.', burn: 'The tree caught fire!',
   hutDown: 'You knocked down the hut! That counts as a hit.', hutHit: 'Thump! The hut shakes.', ready: 'Set the angle and the pull, then THROW.',
-  steady: 'Steady! Now you only see your last throws\' paths.', sure: 'Sure Shot! Now you aim with no lines at all.',
+  steady: 'Steady! Now the aim line is shorter, and your last throws show for a moment.', sure: 'Sure Shot! Now you aim with no lines at all.',
   walk: 'Walk closer to the catapult.', first: 'Tap the catapult to have a go!',
   tips: ['Halfway up, 45 degrees, throws the farthest.', 'Too short? Pull harder, or tip it closer to 45.', 'Too far? Pull a little less.',
     'Try 30 degrees, then 60. They land in nearly the same spot! Funny, right?', 'High throws stay in the air longer.', 'Low throws are quick and flat.',
@@ -22807,9 +22820,31 @@ function catRingMesh(mine) {
     catRingTex[k] = new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     catRingTex[k].userData.shared = true;
   }
-  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 28), catRingTex[k]);
-  m.rotation.x = -Math.PI / 2; m.scale.setScalar(CAT.hitR);
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), catRingTex[k]);
+  m.userData.key = '';
   return m;
+}
+// 0.6.313 (Nick's pictures of 11 Dec 2026: the rings looked broken, half under the next step of a hillside): a flat disc at one
+// height went into higher ground and floated over lower ground. Now the ring is laid on the land: one square on the top of
+// each block it covers, the picture cut to the circle. Made again only when the ring moves or the land under it changes.
+function catRingLay(m, x, y, z) {
+  const R0 = CAT.hitR, x0 = Math.floor(x - R0), x1 = Math.floor(x + R0), z0 = Math.floor(z - R0), z1 = Math.floor(z + R0), tops = [];
+  for (let X = x0; X <= x1; X++) for (let Z = z0; Z <= z1; Z++) { const t = landTopNow(X + 0.5, Z + 0.5); tops.push(t > 0 ? t : y); }
+  const key = [x.toFixed(2), z.toFixed(2), R0, tops.join(',')].join('|');
+  if (key === m.userData.key) return;
+  m.userData.key = key;
+  const pos = [], uv = [], idx = [], uvOf = (X, Z) => [(X - x) / (2 * R0) + 0.5, 0.5 - (Z - z) / (2 * R0)];
+  let n = 0, j = 0;
+  for (let X = x0; X <= x1; X++) for (let Z = z0; Z <= z1; Z++) {
+    const h = tops[j++] + 0.04 - y;
+    if (Math.hypot(Math.max(X - x, 0, x - X - 1), Math.max(Z - z, 0, z - Z - 1)) > R0) continue;   // the square is outside the circle
+    for (const [a, b] of [[X, Z], [X + 1, Z], [X + 1, Z + 1], [X, Z + 1]]) { pos.push(a - x, h, b - z); uv.push(...uvOf(a, b)); }
+    idx.push(n, n + 2, n + 1, n, n + 3, n + 2); n += 4;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  m.geometry.dispose(); m.geometry = g;
+  m.position.set(x, y, z);
 }
 // The practice hut: pieces that fall apart and are built again one by one
 function catHutModel() {
@@ -22866,14 +22901,14 @@ function catDeckMesh(h) {
 }
 // ---- end of catapult decks ----
 function catMakeRange(R) {
-  const group = new THREE.Group(), L = { R, group, cats: [], people: [], flights: [], k: null, burns: [], w: catWorldN };
+  const group = new THREE.Group(), L = { R, group, cats: [], people: [], flights: [], k: null, burns: [], w: catWorldN, s: catSetN };
   for (const [i, k] of R.cats.entries()) {
     const pad = catPadAt(k), root = new THREE.Group(); root.position.set(k.x, pad.top, k.z); root.rotation.y = R.yaw - Math.PI / 2; group.add(root);
     if (pad.top > pad.low) { const d = catDeckMesh(pad.top - pad.low); d.position.set(k.x, pad.low, k.z); d.rotation.y = R.yaw; group.add(d); }
     L.cats.push({ i, x: k.x, y: pad.top, z: k.z, root, body: null, arm: null, swing: 0, turn: 0 });
   }
   catDressCats(L);
-  L.ring = catRingMesh(false); L.ring.position.set(R.ring.x, R.ring.y + 0.04, R.ring.z); group.add(L.ring);
+  L.ring = catRingMesh(false); catRingLay(L.ring, R.ring.x, R.ring.y, R.ring.z); group.add(L.ring);
   L.myRing = catRingMesh(true); L.myRing.visible = false; group.add(L.myRing);
   const hm = catHutModel(); group.add(hm.g);
   const k0 = catHutK0(sharedNow()), s0 = catHutSpot(R, k0, true) || catHutNext(R, k0, null);   // 0.6.202: from the shared clock, not always spot 0
@@ -23043,7 +23078,7 @@ function catMyLanded(L, f) {
   }
   if (catStage(catHero.hits) >= 1) catMsg2 = (catMsg2 ? catMsg2 + ' ' : '') + fillText(CAT_TEXT.high, { h: unitsTall(Math.round(f.P.peak)), t: f.P.t.toFixed(1) });
   catMsg = line || catMsg;
-  if (catStage(catHero.hits) === 1) { catPaths.push(f.P.pts.slice()); while (catPaths.length > 3) catPaths.shift(); catDrawPaths(); }
+  if (catStage(catHero.hits) === 1) { catPaths.push({ id: L.R.id, i: f.i, t: performance.now(), pts: f.P.pts.slice() }); while (catPaths.length > 3) catPaths.shift(); catDrawPaths(); }
   saveGame(); catPanelDraw();
 }
 // ---- The practice hut over time ----
@@ -23154,9 +23189,11 @@ function catKeyE() {
   if (best) { catStepUp(best.L, best.i); return true; }
   return false;
 }
+const catTurns = new Map();   // 0.6.313: range id|catapult -> the last turn this child left it at
 function catStepUp(L, i) {
   const k = L.cats[i], R = L.R;
-  catAt = { L, i, turn: 0 };
+  const was = catTurns.get(R.id + '|' + i);
+  catAt = { L, i, turn: Number.isFinite(was) ? catClampTurn(was) : 0 };   // 0.6.313: back at the same catapult, the aim is as it was
   if (viewMode === 'eyes') { catEyesBack = true; setView('back', false); }   // the range view needs the camera outside the hero (0.6.201)
   [px, pz] = catStandAt(k, R.yaw);
   const gy = heroStandTop(px, pz); if (gy) py = gy;   // the whole body's floor, not the middle's: the back edge can be on a higher cell (0.6.198)
@@ -23206,7 +23243,9 @@ catCamFn = catCamPlace;
 const catStandAt = (k, yaw) => [k.x - Math.sin(yaw) * 3.2 - Math.cos(yaw) * 1.1, k.z - Math.cos(yaw) * 3.2 + Math.sin(yaw) * 1.1];
 function catStepAway() {
   if (!catAt) return;
+  catTurns.set(catAt.L.R.id + '|' + catAt.i, catAt.turn);   // 0.6.313: kept for coming back to this catapult (this session)
   catAt = null;
+  catPaths.length = 0;   // 0.6.313: past paths are of this visit only
   if (catEyesBack) { catEyesBack = false; setView('eyes', false); } else placeCamera(0, true);   // back to the child's own view (0.6.201)
   catPanelOpen(false);
   catDrawAim(); catDrawPaths();
@@ -23219,6 +23258,7 @@ function catThrow() {
   const f = catLaunch(L, i, catHero.what, catHero.ang, catHero.pull, catAt.turn, 'me', { ring });
   if (!f) return;
   catLastThrow = now; catMsg2 = ''; catTipLine = '';
+  armSwing = 0.3;   // 0.6.313: the hero pulls the lever (the 3D hero's "use" move), so the throw is seen to be the hero's
   sendSync('cat', { r: L.R.id, i, a: catHero.ang, p: catPullSnap(catHero.pull), t: catAt.turn, w: catHero.what });
   catLog('throw ' + CAT_WHAT[catHero.what]);
   catPanelDraw();
@@ -23236,20 +23276,35 @@ function catLineOf(pts, o, op) {
   const l = new THREE.Line(g, catDash(op)); l.computeLineDistances(); l.position.set(o[0], o[1], o[2]); l.frustumCulled = false;
   return l;
 }
+// 0.6.313 (Nick's report of 11 Dec 2026: the old lines "stop the new lines from showing the trajectory"): at Steady the aim
+// line shows too, only its first part (CAT_AIM_PART of the arc), so the child sees where the throw sets off and judges the rest
+const CAT_AIM_PART = 0.4;
 function catDrawAim() {
-  const want = catAt && catStage(catHero.hits) === 0 ? [catAt.L.R.id, catAt.i, catHero.what, catHero.ang, catHero.pull, catAt.turn].join('|') : '';
+  const st = catAt ? catStage(catHero.hits) : 2;
+  const want = catAt && st <= 1 ? [catAt.L.R.id, catAt.i, catHero.what, catHero.ang, catHero.pull, catAt.turn, st].join('|') : '';
   if (want === catAimKey) return;
   catAimKey = want;
   if (catAimLine) { scene.remove(catAimLine); catAimLine.geometry.dispose(); catAimLine.material.dispose(); catAimLine = null; }
   if (!want) return;
   const L = catAt.L, k = L.cats[catAt.i], P = catPath(catWorld(L), k.x, k.y, k.z, L.R.yaw + catAt.turn * Math.PI / 180, catHero.ang, catHero.pull, catHero.what);
-  catAimLine = catLineOf(P.pts, P.pts[0], 0.9); scene.add(catAimLine);
+  const pts = st === 0 ? P.pts : P.pts.slice(0, Math.max(2, Math.ceil(P.pts.length * CAT_AIM_PART)));
+  catAimLine = catLineOf(pts, pts[0], 0.9); scene.add(catAimLine);
 }
+// 0.6.313 (Nick's report of 11 Dec 2026: "multiple lines from the catapult shot ... it stays on the screen"): a past throw's
+// path shows only at the catapult it was thrown from, fainter, and for CAT_PATH_S seconds; the list is emptied on stepping away
+const CAT_PATH_S = 20;
 function catDrawPaths() {
   for (const l of catPathLines) { scene.remove(l); l.geometry.dispose(); l.material.dispose(); }
   catPathLines = [];
   if (!catAt || catStage(catHero.hits) !== 1) return;
-  for (const pts of catPaths) { const l = catLineOf(pts, pts[0], 0.35); scene.add(l); catPathLines.push(l); }
+  const now = performance.now();
+  for (const p of catPaths) if (p.id === catAt.L.R.id && p.i === catAt.i && now - p.t < CAT_PATH_S * 1000) { const l = catLineOf(p.pts, p.pts[0], 0.25); scene.add(l); catPathLines.push(l); }
+}
+// Past paths that are too old are taken off the field (every frame; draws again only when one expires)
+function catPathsTick() {
+  const now = performance.now(), n = catPaths.length;
+  for (let j = catPaths.length - 1; j >= 0; j--) if (now - catPaths[j].t >= CAT_PATH_S * 1000) catPaths.splice(j, 1);
+  if (catPaths.length !== n) catDrawPaths();
 }
 // ---- The aiming panel (warm panel; mockup 1) ----
 let catPanelEl = null;
@@ -23350,7 +23405,7 @@ function catSlideUp(e) {
 // Keys while at a catapult: arrows for angle and pull, A and D to turn, 1 to 4 what to throw, Space throws. True when used.
 function catKey(e) {
   if (e.code === 'KeyE' && !catAt) return catKeyE();
-  if (!catAt) return false;
+  if (!catAt || anyPanelOpen()) return false;   // 0.6.313: a card open over the catapult gets the keys
   const c = e.code;
   const n = e.shiftKey ? CAT.shiftSteps : 1;   // 0.6.222 (SPEC-111): one step (1 degree, 0.1 pull); Shift for CAT.shiftSteps
   if (c === 'ArrowUp' || c === 'ArrowDown') catHero.ang = catStepAng(catHero.ang, c === 'ArrowUp' ? n : -n);
@@ -23454,7 +23509,8 @@ function catBootsTick(dt) {
 const catBootsMeta = () => catBootsOn() ? 1 : undefined;
 // ---- Ranges of another world (0.6.240) ----
 function catWorldCheck() {
-  for (const [id, L] of catNear) if (L.w !== catWorldN) {
+  for (const [id, L] of catNear) if (L.w !== catWorldN || L.s !== catSetN) {
+    if (L.w === catWorldN && catAt && catAt.L === L) continue;   // 0.6.313: new owner's numbers wait while the hero is at this range
     if (catAt && catAt.L === L) catStepAway();
     for (const k of L.cats) if (k.body && catModel) k.root.remove(k.body);
     dropGroup(L.group); catNear.delete(id);
@@ -23501,13 +23557,20 @@ function updateCatapults(dt) {
       k.root.rotation.y = L.R.yaw - Math.PI / 2 + want * Math.PI / 180;
     }
     L.myRing.visible = !!(catAt && catAt.L === L);
-    if (L.myRing.visible) { const r = catRingWorld(L); L.myRing.position.set(r.x, r.y + 0.05, r.z); L.myRing.scale.setScalar(CAT.hitR); }
+    const relay = L.ringT === undefined || (L.ringT -= dt) <= 0;   // once a second: the land under a ring can change (a hole, a block)
+    if (relay) { L.ringT = 1; catRingLay(L.ring, L.R.ring.x, L.R.ring.y, L.R.ring.z); }
+    if (L.myRing.visible) { const r = catRingWorld(L), at = r.x + ',' + r.z; if (relay || L.myRing.userData.at !== at) { L.myRing.userData.at = at; catRingLay(L.myRing, r.x, r.y + 0.01, r.z); } }
   }
   if (catAt) {
     const L = catAt.L, k = L.cats[catAt.i], yaw = L.R.yaw + catAt.turn * Math.PI / 180;
-    if (Math.hypot(k.x - px, k.z - pz) > CAT_REACH + 2 || anyPanelOpen() || !catNear.has(L.R.id)) catStepAway();
+    // 0.6.313 (Nick's report of 11 Dec 2026): a card that opens by itself (Vital, a quiz friend) no longer steps the hero away and
+    // loses the aim: the aiming panel hides under it and comes back when it closes
+    const card = anyPanelOpen();
+    if (catPanelEl) { const want = card ? 'none' : ''; if (catPanelEl.style.display !== want) catPanelEl.style.display = want; }
+    if (Math.hypot(k.x - px, k.z - pz) > CAT_REACH + 2 || !catNear.has(L.R.id)) catStepAway();
     else { [px, pz] = catStandAt(k, yaw); camYaw = yaw + Math.PI; avatar.rotation.y = yaw; }
   }
+  catPathsTick();   // 0.6.313
   catArriveTick();   // 0.6.201: at the practice's catapult, step up by itself
   if (sharedLead()) { catHutSendT -= dt; if (catHutSendT <= 0) { catHutSendT = 10; for (const L of catNear.values()) if (nearestPlayer(L.R.x, L.R.z) < LIFE_NEAR) catSendHut(L); } }
   catBootsTick(dt);
@@ -25700,7 +25763,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.312';
+const VERSION = '0.6.313';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38412,6 +38475,11 @@ window.gameTest = {
     near: () => [...catNear.values()].map(L => ({ id: L.R.id, cats: L.cats.map(k => ({ x: k.x, y: k.y, z: k.z, body: !!k.body })), ring: L.R.ring, hut: L.hut.spot ? { x: L.hut.spot.x, z: L.hut.spot.z, k: L.hut.k, dmg: L.hut.dmg, down: L.hut.down !== null } : null, flights: L.flights.length, people: L.people.length })),
     range: () => { let best = null; for (const c of castlesIn(Math.floor(px - 300), Math.floor(pz - 300), Math.ceil(px + 300), Math.ceil(pz + 300))) { if (c.kind === 'tower') continue; const R = catRange(c), d = R ? Math.hypot(R.x - px, R.z - pz) : 1e9; if (R && (!best || d < best.d)) best = { d, R }; } return best ? { id: best.R.id, x: best.R.x, z: best.R.z, cats: best.R.cats, yaw: best.R.yaw, ring: best.R.ring } : null; },
     goTo: id => { const L = [...catNear.values()].find(x => !id || x.R.id === id); if (!L) return false; const k = L.cats[0]; px = k.x - L.R.dx * 2.4; pz = k.z - L.R.dz * 2.4; py = (landTopNow(px, pz) || k.y) + 0.01; vx = vy = vz = 0; return true; },
+    market: v => setCatSettings(v), get setN() { return catSetN; }, sameL: () => [...catNear.values()][0],   // 0.6.313
+    lines: () => ({ aim: catAimLine ? catAimLine.geometry.attributes.position.count : 0, paths: catPathLines.length, kept: catPaths.length }),
+    ringLaid: () => { const L = [...catNear.values()][0]; if (!L) return null; const a = L.ring.geometry.attributes.position, out = []; for (let i = 0; i < a.count; i += 4) out.push({ x: Math.floor(L.ring.position.x + a.getX(i)), z: Math.floor(L.ring.position.z + a.getZ(i)), y: L.ring.position.y + a.getY(i) }); return out.map(t => ({ ...t, top: landTopNow(t.x + 0.5, t.z + 0.5) })); },
+    people: () => { const L = [...catNear.values()][0]; return L ? L.people.map(r => ({ y: r.p.position.y, top: landTopNow(r.p.position.x, r.p.position.z) })) : []; },
+    panelShown: () => !!catPanelEl && catPanelEl.style.display !== 'none',
     newWorld: () => { catWorldN++; }, get worldN() { return catWorldN; }, goNearest: () => catGoNearest(), goalW: () => catGoal ? catGoal.w : null, nearW: () => [...catNear.values()].map(L => L.w),
     nextAfterNoRange: () => { const L = [...catNear.values()][0]; if (!L) return null; const c = L.R.c, fake = { ...c, sx: c.sx + 7777, sz: c.sz + 7777 }; catRangeCache.set(castleId(fake), null); const was = catNear.get(L.R.id); catNear.delete(L.R.id); const R = catNextRange([fake, c]); catNear.set(L.R.id, was); catRangeCache.delete(castleId(fake)); return R ? R.id : null; },
     step: (i = 0) => { const L = [...catNear.values()][0]; if (!L) return false; catStepUp(L, i); return true; },

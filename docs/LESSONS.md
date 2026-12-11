@@ -54,6 +54,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 ## Things drawn on top of each other
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).
 - Labels, numbers, stones and signs placed in 3D must never sit on the number or words a child has to read. Lay several things out in rows with their own spots, and test that none overlap each other or the label (0.6.177, 0.6.172).
+- Anything painted on the ground (a target ring) is laid on the top of each block it covers, never as one flat disc at one height: on a hillside the disc went into the next step and floated over the lower one (0.6.313). Lines left on the field (a throw's path) belong to the place they came from and fade after a while (0.6.313).
 - Signs measure their words and shrink or wrap to fit; never guess the size from the letter count (0.6.166).
 - Signs and boards go above doors and openings, never in front of them (0.6.173).
 - Two surfaces in the same place fight and flicker: cut the far-view copy wherever the real one is drawn, for every material (0.6.86).
@@ -77,6 +78,8 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Never set a saved value back to new after it has been loaded (a `var x = new()` lower in the file undid the load) (0.6.172). It happened again to the game's server identity (`var tradeGame = null`, every start a new game on the server, 0.6.236): `scripts/tests/save-restore-order.test.mjs` now checks every load function of the restore block.
 - A call that creates something on the server once (a registration) shares one call when several parts ask at the same time (0.6.236).
 - A block written above a list made further down the file (`mapDrawHooks` is made with the map, near the end) must not use it at start-up: join it on first use, or the whole game stops at load with nothing on screen, and `scripts/start-order.mjs` does not see a call (0.6.301).
+- Settings read again on a timer (the owner's numbers, every 5 minutes) must change nothing when the values are the same: compare first. A real change never rebuilds the thing the child is using right now; it waits until they leave it. Rebuilding a catapult range on every read kicked the hero off, stepped them on again at turn 0 and put the knocked-down hut back (0.6.313).
+- A card that opens by itself (Vital, a quiz friend) never ends what the child was doing: hide its panel under the card and bring it back on closing (0.6.313, catapults).
 - Errors before start-up need their own safety net, set up first on the page; a logger further down never sees them (0.6.144).
 - Check that newer browser drawing calls exist on older browsers (`roundRect`) before using them, or add a small stand-in (0.6.144).
 
