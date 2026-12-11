@@ -84,3 +84,8 @@ section.part .card{margin-bottom:12px}
 #detailsCard label input{display:block;width:100%;max-width:360px;margin-top:4px}
 #detailsCard label.fcheck{display:flex;align-items:center;gap:8px;font-weight:400}
 #detailsCard label.fcheck input{width:auto;min-height:0;margin:0}
+/* The pay step (SPEC-100 part E, mockup 18): the limit as one block, the reason Continue is off right above the button */
+.paylimit{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.paysel{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0}
+.payover{border:2px solid var(--bad);border-radius:12px;padding:10px 12px;margin:12px 0 0}
+.payover button{margin-top:8px}

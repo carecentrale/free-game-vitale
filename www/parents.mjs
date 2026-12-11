@@ -1245,32 +1245,40 @@ async function payRender(box, p, where) {
   const pick = M.budget !== null && sameCur ? M.budget : PORTAL_CFG.payDefault * 100;
   const need = left === null ? Math.max(0, price - pick) : Math.max(0, price - left);
   const topup = need > 0 ? Math.ceil(need / 100) * 100 : 0;
-  box.dataset.plan = p.id; box.dataset.product = p.product; box.dataset.cents = price; box.dataset.currency = cur; box.dataset.where = where;
+  box.dataset.plan = p.id; box.dataset.product = p.product; box.dataset.cents = price; box.dataset.currency = cur; box.dataset.where = where; box.dataset.name = p.name;
   const buyer = ((await sb.auth.getSession()).data.session || { user: {} }).user.email || '';
-  box.innerHTML = `<h2>Pay</h2>${buyer ? `<p data-buying-for>Buying for: <b>${esc(buyer)}</b></p>` : ''}<div class="paygrid"><div>
-    <p><b>${esc(p.name)}</b>: ${esc(payMoney(price, cur))}${p.per === 'month' ? ' a month' : ' once'}, plus tax where it applies (shown on the next page).</p>
+  // One column, as the PM's mockup 18 (SPEC-100 part E): what is bought, then the grown-up's limit, then the reason (if any) right above the button
+  box.innerHTML = `<h2>Pay for ${esc(p.name)}</h2>${buyer ? `<p data-buying-for>Buying for: <b>${esc(buyer)}</b></p>` : ''}
+    <p data-pay-what><b>${esc(p.name)}</b>: ${esc(payMoney(price, cur))}${p.per === 'month' ? ' a month' : ' once'}, plus tax where it applies (shown on the next page).</p>
     ${p.per === 'month' ? '<p class="muted">Renews every month until you cancel. Cancel any time in the parent portal, Support.</p>' : ''}
-    <p class="muted">${esc(P.proceeds)}</p></div><div>
-    <b>Your limit for real money</b><div class="muted">Needed before any purchase. Only you can change it.</div>
-    <label>Monthly budget <select id="payBudget">${budgets.map(c => `<option value="${c}"${c === pick ? ' selected' : ''}>${esc(payMoney(c, cur))}</option>`).join('')}</select></label>
-    <label>One-time top-up (this month only) <select id="payTopup"><option value="0">None</option>${[...new Set([topup, 1000, 2000, 5000, 10000].filter(c => c > 0))].sort((a, b) => a - b).map(c => `<option value="${c}">${esc(payMoney(c, cur))}</option>`).join('')}</select></label>
-    <div id="payOver" class="muted"></div></div></div>
+    <div class="paylimit"><b>Your limit for real money</b><div class="muted">Every purchase needs a limit you set. Nothing is ever spent above it. Only you can change it.</div>
+    <div class="paysel"><label>Monthly budget <select id="payBudget">${budgets.map(c => `<option value="${c}"${c === pick ? ' selected' : ''}>${esc(payMoney(c, cur))}</option>`).join('')}</select></label>
+    <label>One-time top-up (this month only) <select id="payTopup"><option value="0">None</option>${[...new Set([topup, 1000, 2000, 5000, 10000].filter(c => c > 0))].sort((a, b) => a - b).map(c => `<option value="${c}">${esc(payMoney(c, cur))}</option>`).join('')}</select></label></div>
+    <div id="payLeft" class="muted"></div></div>
+    <p class="muted">${esc(P.proceeds)}</p>
     <p class="muted">You pay on Stripe's secure page: card, Google Pay or Apple Pay. Card numbers never reach us. The plan turns on as soon as Stripe confirms the payment.</p>
     <div id="payMsg" class="muted" role="status"></div>
     <div class="row hide" id="payCodeRow"><input id="payCode" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="max-width:160px"><button data-pay="verify">Confirm</button></div>
+    <div id="payOver" class="payover hide" role="status"></div>
     <div class="fbtns"><button class="secondary" data-${where === 'funnel' ? 'fn' : 'pay'}="${back}">Back</button><button data-pay="go">Continue to payment</button></div>
     ${where === 'funnel' ? '<p class="muted"><a href="#" data-fn="pay-later">Pay later in the Android app instead</a> (Settings, For grown-ups, Account, Support the game, Finish now). Your pick is kept.</p>' : ''}`;
   payCheck(box);
 }
-// "Lifetime is CAD 99.99, more than your limit of CAD 20. Raise your limit or add a one-time top-up of CAD 80."
+// Why Continue to payment is off, right above it, with one tap that picks the top-up that covers the price (bug of 11 Dec 2026:
+// the line named the grown-up's email instead of the plan, sat far from the button, and asked for too small a top-up when one was picked).
+// The tap only picks a value in the top-up list, as the grown-up could by hand: nothing is raised until the payment's new sign-in.
+const payTopNeed = (price, budget, spent) => Math.ceil(Math.max(0, price - budget + spent) / 100) * 100;
 function payCheck(box) {
   const price = Number(box.dataset.cents), cur = box.dataset.currency, M = moneyWeb || {};
   const budget = Number($('payBudget').value), top = Number($('payTopup').value);
   const spent = M.budget !== null && M.currency === cur ? (M.spent || 0) : 0, had = M.budget !== null && M.currency === cur ? (M.topup || 0) : 0;
-  const room = budget + Math.max(top, had) - spent, name = (box.querySelector('b') || {}).textContent || 'This plan';
-  const need = Math.ceil(Math.max(0, price - room) / 100) * 100;
-  $('payOver').textContent = need > 0 ? `${name} is ${payMoney(price, cur)}, more than your limit of ${payMoney(Math.max(0, room), cur)}. Raise your limit or add a one-time top-up of ${payMoney(need, cur)}.` : '';
-  box.querySelector('[data-pay="go"]').disabled = need > 0;
+  const room = budget + Math.max(top, had) - spent, name = box.dataset.name || 'This plan';
+  const over = price > room, needTop = payTopNeed(price, budget, spent), el = $('payOver');
+  el.classList.toggle('hide', !over);
+  el.innerHTML = over ? `<b>Continue to payment is off:</b> ${esc(name)} is ${esc(payMoney(price, cur))}, more than your limit of ${esc(payMoney(Math.max(0, room), cur))} left this month. ` +
+    `Add a one-time top-up of ${esc(payMoney(needTop, cur))} or raise your monthly budget. <button class="secondary" data-pay="fixtop" data-cents="${needTop}">Add a one-time top-up of ${esc(payMoney(needTop, cur))}</button>` : '';
+  $('payLeft').textContent = over ? '' : `After this: ${payMoney(room - price, cur)} left this month.`;
+  box.querySelector('[data-pay="go"]').disabled = over;
 }
 document.addEventListener('change', e => { if (e.target && (e.target.id === 'payBudget' || e.target.id === 'payTopup')) { const b = e.target.closest('[data-plan]'); if (b) payCheck(b); } });
 // The money level, then the server: a new sign-in (Google, or a code by email), then Stripe's page
@@ -1313,6 +1321,7 @@ document.addEventListener('click', async e => {
   e.preventDefault();
   const a = t.dataset.pay, box = t.closest('[data-plan]') || document.querySelector('[data-plan]');
   if (a === 'go' && box) return payGo(box);
+  if (a === 'fixtop' && box) { const sel = $('payTopup'), c = String(Number(t.dataset.cents) || 0); if (![...sel.options].some(o => o.value === c)) { const o = document.createElement('option'); o.value = c; o.textContent = payMoney(Number(c), box.dataset.currency); sel.add(o); } sel.value = c; payCheck(box); sel.focus(); return; }
   if (a === 'close') { renderPortal(); return; }
   if (a === 'choose') { try { sessionStorage.removeItem('drenerics.payFrom'); } catch (er) {} const L = PORTAL && PORTAL.plans, p = L && L.list.find(x => x.id === t.dataset.plan); const el = $('memberBody'); if (p && el) { el.innerHTML = '<div class="card" id="payBox"></div>'; await payRender($('payBox'), p, 'support'); } return; }
   if (a === 'billing') {

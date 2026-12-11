@@ -102,6 +102,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Button words say what happens ("Give 10 wood"), not an item's internal name (0.6.151).
 - Names picked by chance from a short list must not repeat in one world (0.6.151).
 - A lit or chosen tool stays lit after use until the child turns it off (0.6.107).
+- A button that is off says why right beside it, with a one-tap fix when there is one; never read a name from "the first bold text" of a card (the Pay step showed the grown-up's email as the plan, 11 Dec 2026). Read it from data set when the card is drawn.
 
 ## Tests and checks
 - Anything that grows with play (a saved game, a list) is checked against the database's limits with a big example, not only a fresh game; a value from an outside service (a QR picture, a message) goes into a page tag encoded, never written in raw (0.6.181).
