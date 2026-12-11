@@ -28,14 +28,14 @@ const CORS = { 'access-control-allow-origin': SITE, 'access-control-allow-header
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'content-type': 'application/json' } });
 const headers = () => ({ 'content-type': 'application/json', 'x-api-key': Deno.env.get('ANTHROPIC_API_KEY')!, 'anthropic-version': '2023-06-01' });
 const aiErr = async (r: Response) => { const t = await r.text().catch(() => ''); return new Error('ai ' + r.status + ' ' + ((/"message":\s*"([^"]{0,70})/.exec(t) || [])[1] || '')); };
-const DIRECT_PER_TICK = 4;
+const DIRECT_PER_TICK = 4;   // without batches: requests a tick (each writes and checks one chunk)
 const GOOGLE_CHARS_PER_TICK = 150000;   // Google: characters sent a tick (the whole game and website, about 430,000 a language, in a few hours)
 const GOOGLE_API = 'https://translation.googleapis.com/language/translate/v2';
 async function google(body: unknown): Promise<any> {
   const r = await fetch(GOOGLE_API, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': Deno.env.get('GOOGLE_TRANSLATE_KEY')! }, body: JSON.stringify(body) });
   if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error('google ' + r.status + ' ' + ((/"message":\s*"([^"]{0,70})/.exec(t) || [])[1] || '')); }
   return await r.json();
-}   // without batches: requests a tick (each writes and checks one chunk)
+}
 
 type Job = { id: number; phase: string; batch_id: string; source: string; model: string; lines: number; plan: any; started_at: string };
 
