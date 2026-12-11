@@ -2239,7 +2239,7 @@ const MARKET = [
   ['wan_w_8', 'wanderers', 1, 0, 1, false, 'Wanderer Tansy (birder): on (1) or off (0) in every world'],
   ['wan_w_9', 'wanderers', 1, 0, 1, false, 'Wanderer Burdock (stones): on (1) or off (0) in every world'],
   ['wan_w_10', 'wanderers', 1, 0, 1, false, 'Wanderer Dapple (mapmaker): on (1) or off (0) in every world'],
-  ['wan_w_11', 'wanderers', 1, 0, 1, false, 'Wanderer Hazel (gardener): on (1) or off (0) in every world'],
+  ['wan_w_11', 'wanderers', 1, 0, 1, false, 'Wanderer Thistle (gardener): on (1) or off (0) in every world'],
   ['wan_w_12', 'wanderers', 1, 0, 1, false, 'Wanderer Jolly (minstrel): on (1) or off (0) in every world'],
   ['wan_w_13', 'wanderers', 1, 0, 1, false, 'Wanderer Tumble (explorer): on (1) or off (0) in every world'],
   ['wan_w_14', 'wanderers', 1, 0, 1, false, 'Wanderer Gorse (woodcutter): on (1) or off (0) in every world'],
@@ -2335,6 +2335,11 @@ const MARKET = [
   ['air_people_near', 'aircrew', 60, 0, 200, false, 'People are drawn only on airships within this many blocks'],
   ['air_lives_on', 'aircrew', 0, 0, 1, false, 'AI-written crew days (part F): off (0). Waits for the weekly writer, which is not built yet: turning it on changes nothing for now'],
   ['air_variants', 'aircrew', 2, 1, 4, false, 'AI-written crew days: day plans for each airship kind and day (used once the writer is built)'],
+  // SPEC-142: learn from how everyone plays (anonymous weekly counts, table wanderer_habits, counted every Monday 03:00 Toronto)
+  ['wan_learn', 'wanderers', 1, 0, 1, false, 'Learn from this week: Monday\'s count is used (1), or kept aside so wanderers keep the week last used (0)'],
+  ['wan_learn_min', 'wanderers', 50, 2, 10000, false, 'Smallest group used: a habit is kept only when at least this many different games gave it'],
+  ['wan_learn_mix', 'wanderers', 70, 0, 100, false, 'How much wanderers follow the habits, percent (the rest is the built-in mix)'],
+  ['wan_learn_builtin', 'wanderers', 0, 0, 1, false, 'Use built-in mix (1): wanderers ignore the habits and the busiest hours'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
   ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['run', 'Running and stamina (owner only)', []], ['ctl', 'Game controllers (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['learning', 'Learning subjects and French (owner only)', []], ['map', 'Map and travel (owner only)', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []], ['wanderers', 'Wanderers (owner only)', []], ['aircrew', 'Sky crew (owner only)', []]];
@@ -2359,12 +2364,44 @@ function renderMarket() {
       (reasons.length ? `<div class="muted">Last 14 days (Insights): ${t.e.toLocaleString('en-US')} gems earned, ${t.s.toLocaleString('en-US')} gems spent.</div>` : '') +
       '<table style="margin-top:6px">' + MARKET.filter(r => r[1] === part).map(r => `<tr><td>${esc(r[6])}</td><td><input data-mk="${r[0]}" type="number" min="${r[3]}" max="${r[4]}" step="${r[5] ? '0.1' : '1'}" value="${marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2]}" style="max-width:110px"></td><td class="muted">Starts at ${r[2]} (${r[3]} to ${r[4]})</td></tr>`).join('') + '</table>' +
       (part === 'blacksmith' || part === 'castle' ? `<div id="curve_${part}" class="muted" style="overflow:auto;margin-top:6px"></div>` : '') +
+      (part === 'wanderers' ? '<div id="wanHabits" style="overflow:auto;margin-top:8px"></div>' : '') +   // SPEC-142
       `<div id="mmsg_${part}" class="muted"></div></div>`;
   };
   $('marketParts').innerHTML = MARKET_PARTS.filter(p => !MARKET_ELSEWHERE[p[0]]).map(card).join('');
   for (const p of MARKET_PARTS) if (MARKET_ELSEWHERE[p[0]] && $(MARKET_ELSEWHERE[p[0]])) $(MARKET_ELSEWHERE[p[0]]).innerHTML = card(p);
   showCurve('blacksmith'); showCurve('castle');
+  wanHabitsShow();
 }
+// ---- Wanderer habits on the owner card (SPEC-142, EPIC-19) ----
+// This week's and last week's habits (the two newest weeks counted), and Use this week for a week kept aside. Counts only:
+// no game, child or world is in the table.
+const WAN_HABIT_WORDS = { games: 'Games counted', busy_start: 'Busiest hours start (Toronto)', share_dive: 'Dungeons', share_quest: 'Quests and errands', share_chop: 'Chopping and gathering',
+  share_fish: 'Fishing', share_build: 'Building', share_sky: 'Sky travel and catapults', set_gentle: 'Gentle', set_bold: 'Bold', set_daring: 'Daring' };
+const wanHabitWord = h => WAN_HABIT_WORDS[h] || (h.startsWith('quest_') ? 'Quest time ' + h.slice(6) : h.startsWith('run_min_') ? 'Run length, minutes (' + h.slice(8) + ')'
+  : h.startsWith('floor_min_') ? 'Minutes a floor (' + h.slice(10) + ')' : h.startsWith('hour_') ? 'Play at ' + h.slice(5) + ':00' : h);
+const wanHabitVal = (h, v) => /^(share_|quest_|set_|hour_)/.test(h) ? Math.round(v * 100) + '%' : h === 'busy_start' ? v + ':00 to ' + ((v + 8) % 24) + ':00' : String(v);
+async function wanHabitsShow() {
+  const el = $('wanHabits');
+  if (!el) return;
+  const { data, error } = await sb.from('wanderer_habits').select('week,habit,value,games,used').order('week', { ascending: false }).limit(200);
+  if (error) { el.innerHTML = '<span class="muted">The weekly habits are not ready yet (migration 0074).</span>'; return; }
+  const weeks = [...new Set((data || []).map(r => r.week))].slice(0, 2);
+  if (!weeks.length) { el.innerHTML = '<span class="muted">No weekly habits yet: the first count is made on Monday at 3 am Toronto, from groups of at least the smallest group above.</span>'; return; }
+  const by = {}; for (const r of data) if (weeks.includes(r.week)) (by[r.habit] = by[r.habit] || {})[r.week] = r;
+  const order = Object.keys(by).sort((a, b) => (WAN_HABIT_WORDS[a] ? 0 : 1) - (WAN_HABIT_WORDS[b] ? 0 : 1) || a.localeCompare(b));
+  const used = w => (data.find(r => r.week === w) || {}).used;
+  el.innerHTML = '<b>Weekly habits</b> <span class="muted">(anonymous counts of all players; a habit with fewer games than the smallest group keeps the week before)</span>' +
+    '<table><tr class="muted"><td>Habit</td>' + weeks.map((w, i) => `<td>${i ? 'Last week' : 'This week'} (from ${esc(w)})${used(w) ? '' : ` <button class="secondary" data-wanuse="${esc(w)}">Use this week</button>`}</td>`).join('') + '</tr>' +
+    order.map(h => `<tr><td>${esc(wanHabitWord(h))}</td>` + weeks.map(w => `<td>${by[h][w] ? esc(wanHabitVal(h, Number(by[h][w].value))) + ` <span class="muted">(${by[h][w].games} games)</span>` : '<span class="muted">(kept)</span>'}</td>`).join('') + '</tr>').join('') + '</table>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-wanuse]');
+  if (!b) return;
+  const { error } = await sb.from('wanderer_habits').update({ used: true }).eq('week', b.dataset.wanuse);
+  if (error) { b.textContent = 'Not saved'; return; }
+  wanHabitsShow();
+});
+// ---- end of wanderer habits on the owner card ----
 async function saveMarket(part, reset) {
   const rows = [];
   for (const r of MARKET.filter(x => x[1] === part)) {

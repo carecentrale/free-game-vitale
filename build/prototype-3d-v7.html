@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.305">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.306">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -5096,15 +5096,15 @@ function wanMix(kind, S) {
   const likes = WAN_KINDS[kind] ? WAN_KINDS[kind].likes : { explore: 1 }, out = [];
   for (const a of WAN_ACT_IDS) {
     const base = (likes[a] || 0.3) * ((S.mix && Number.isFinite(S.mix[a]) ? S.mix[a] : 100) / 100);
-    const learnt = S.habit && Number.isFinite(S.habit[a]) ? S.habit[a] : null;   // SPEC-142: share of play this week (0 to 1)
-    const w = learnt === null ? base : base * (1 - S.learnMix) + learnt * 10 * S.learnMix;
+    const f = S.habit && Number.isFinite(S.habit[a]) ? S.habit[a] : null;   // SPEC-142: how much players did this (1 = an average share)
+    const w = f === null ? base : base * ((1 - S.learnMix) + S.learnMix * f);
     if (w > 0) out.push([a, w]);
   }
   return out.length ? out : [['explore', 1]];
 }
 // The activity of leg k of a wanderer's day (no places needed): the Worlds tab and the plan use the same one
 function wanActOf(w, k, S) {
-  if (k % 2 === 1 && wanActOf(w, k - 1, S) === 'dive' && hash3(w.n, k - 1, 991, S.seed) < 0.5) return 'dive+';   // a long dive goes on through the next leg
+  if (k % 2 === 1 && wanActOf(w, k - 1, S) === 'dive' && hash3(w.n, k - 1, 991, S.seed) < (Number.isFinite(S.longDive) ? S.longDive : 0.5)) return 'dive+';   // a long dive goes on through the next leg
   const mix = wanMix(w.kind, S), tot = mix.reduce((a, m) => a + m[1], 0);
   let r = hash3(w.n, k, 983, S.seed) * tot;
   for (const [a, x] of mix) { if (r < x) return k % 2 === 1 && a === 'dive' ? 'explore' : a; r -= x; }   // dives start on even legs
@@ -5179,6 +5179,27 @@ function wanAt(P, w, win, S, blocked) {
   if (L.act === 'birds' && Math.floor(u / 12) % 3 === 2) R.pose = 'idle';
   return R;
 }
+// ---- Wanderers learn from how everyone plays (SPEC-142, EPIC-19) ----
+// The weekly habits (table wanderer_habits, written every Monday by the database from records already kept, only from 50 or
+// more different games) become how much each activity is liked. rows: [{ week, habit, value }] of the weeks in use, oldest
+// first: a newer week's value replaces an older one's, so a habit missing this week keeps last week's value. Answers
+// { week, habit: { act: factor } (1 = an average share), longDive (chance a dive goes on through a second leg), busy (start
+// hour of the busiest hours, Toronto), n } or null. Every device reads the same rows, so wanderers stay the same everywhere.
+const WAN_HABIT_ACTS = { dive: ['dive'], quest: ['carry'], chop: ['chop', 'gather'], fish: ['fish'], build: ['camp', 'tune'], sky: ['view', 'birds', 'explore'] };
+const WAN_LEG_MIN = 10;   // one leg of a wanderer's day is 10 minutes (WAN_LEG seconds)
+function wanHabitsFrom(rows) {
+  const v = {}; let week = null;
+  for (const r of rows || []) { const x = Number(r.value); if (/^[a-z0-9_]{1,40}$/.test(r.habit || '') && Number.isFinite(x) && x >= 0) { v[r.habit] = x; if (!week || r.week > week) week = r.week; } }
+  if (!week) return null;
+  const groups = Object.keys(WAN_HABIT_ACTS).filter(g => Number.isFinite(v['share_' + g]));
+  const habit = {};
+  for (const g of groups) for (const a of WAN_HABIT_ACTS[g]) habit[a] = Math.min(6, v['share_' + g] * groups.length);
+  const run = Number.isFinite(v.run_min_dive) ? v.run_min_dive : Number.isFinite(v.run_min_30) ? v.run_min_30 : null;
+  const longDive = run === null ? null : Math.max(0.15, Math.min(0.9, run / (WAN_LEG_MIN * 2)));
+  const busy = Number.isInteger(v.busy_start) && v.busy_start >= 0 && v.busy_start < 24 ? v.busy_start : null;
+  return { week, habit: groups.length ? habit : null, longDive, busy, n: Object.keys(v).length };
+}
+// ---- end of wanderers learn ----
 // ---- end of wanderers rules ----
 // ---- Hearts and companions: the rules (SPEC-141, EPIC-19) ----
 // Friendship hearts (0 to 5) with each wanderer, kept in the saved game per hero (field wf: { [wanderer no]: { h, d, g, w } }:
@@ -9979,6 +10000,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.306', title: 'Wanderers learn', items: [
+    'Wanderers now learn what heroes love to do, from how everyone plays each week.',
+  ] },
   { v: '0.6.305', title: 'Busy airships', items: [
     'The airships are busy now! Meet the crew and travellers who hop on and off at every stop.',
     'Every airship has an engineer in the engine room, a lookout up on deck and more crew: deckhands, a cook in the tea room, stewards, riggers, a map keeper and a musician. Tap anyone to say hello.',
@@ -24162,7 +24186,7 @@ function updateStaff(dt) {
 // about a wanderer is sent; the only record is wanderer_met (once per hero, no detail). With the grown-up's Wanderers switch
 // Off (parent_settings.wanderers), this child sees no wanderer, no first-meeting card and no Wanderers here line.
 const WAN = { on: 1, share: 100, min: 2, max: 32, kinds: { dreneric: 1, shared: 1, justme: 1 }, hours: 8, follow: 1, start: 15, restDay: 0,
-  pause: [0, 0, 0, 0], rigMax: 8, near: 40, far: 80, gap: 6, heartsDay: 2, bookMax: 12, recruit: 3, helpCap: 10, helpSecs: 60, dmg: 50, teamPts: 1, awayMin: 30, off: {}, kindOff: {}, mix: {}, lineOff: {}, busy: null, habit: null, learnMix: 0.7 };
+  pause: [0, 0, 0, 0], rigMax: 8, near: 40, far: 80, gap: 6, heartsDay: 2, bookMax: 12, recruit: 3, helpCap: 10, helpSecs: 60, dmg: 50, teamPts: 1, awayMin: 30, off: {}, kindOff: {}, mix: {}, lineOff: {}, busy: null, habit: null, learnMix: 0.7, learn: 1, builtin: 0, longDive: null };
 function setWanSettings(v) {
   const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
   Object.assign(WAN, { on: n('wan_on', 1), share: n('wan_share', 100), min: n('wan_min', 2), max: n('wan_max', 32),
@@ -24170,14 +24194,49 @@ function setWanSettings(v) {
     start: n('wan_hours_start', 15), restDay: n('wan_rest_day', 0), pause: ['a', 'b', 'c', 'd'].map(x => n('wan_pause_' + x, 0)), rigMax: Math.round(n('wan_rig_max', 8)),
     near: n('wan_near', 40), far: n('wan_far', 80), gap: n('wan_build_gap', 6), freeSeats: n('world_lim_free', 4),
     heartsDay: n('wan_hearts_day', 2), bookMax: n('wan_book_max', 12), recruit: n('wan_recruit_hearts', 3), helpCap: n('wan_help_cap', 10), helpSecs: n('wan_help_secs', 60),
-    dmg: n('wan_dmg', 50), teamPts: n('wan_team_pts', 1), awayMin: n('wan_away_min', 30) });   // SPEC-141
+    dmg: n('wan_dmg', 50), teamPts: n('wan_team_pts', 1), awayMin: n('wan_away_min', 30),   // SPEC-141
+    learnMix: Math.max(0, Math.min(1, n('wan_learn_mix', 70) / 100)), builtin: n('wan_learn_builtin', 0) });   // SPEC-142
   WAN.off = {}; WAN.kindOff = {}; WAN.mix = {}; WAN.lineOff = {};
   for (const w of WAN_LIST) if (n('wan_w_' + w.n, 1) === 0) WAN.off[w.n] = true;
   for (const k of Object.keys(WAN_KINDS)) if (n('wan_k_' + k, 1) === 0) WAN.kindOff[k] = true;
   for (const a of WAN_ACT_IDS) WAN.mix[a] = n('wan_mix_' + a, 100);
   for (const id of Object.keys(WAN_LINES)) if (n('wan_l_' + id, 1) === 0) WAN.lineOff[id] = true;
+  wanHabitsUse();   // SPEC-142
   wanSig = '';   // who is in the world is worked out again
 }
+// ---- Weekly habits in the game (SPEC-142, EPIC-19) ----
+// Read once a week (one call, cached on the device as kidsgame.wanHabits): the weeks in use (used = true) up to the week
+// before this one. The week changes for everyone at Monday 06:00 Toronto on the shared clock (the count runs at 03:00), so
+// every device in a world uses the same week. Nothing is sent; a failed read keeps the last week, then the built-in mix.
+const WAN_HABIT_KEY = 'kidsgame.wanHabits';
+let wanHabitRows = null, wanHabitTry = 0;
+// The Monday of the week the habits are for (YYYY-MM-DD): last week's, from Monday 06:00 Toronto
+function wanHabitWeek(ms) {
+  const t = wanTor(ms - 6 * 3600e3), y = Math.floor(t.ymd / 10000), m = Math.floor(t.ymd / 100) % 100, d = t.ymd % 100;
+  const day = new Date(Date.UTC(y, m - 1, d)), back = (day.getUTCDay() + 6) % 7 + 7;
+  return new Date(day.getTime() - back * 86400e3).toISOString().slice(0, 10);
+}
+function wanHabitsUse() {
+  const H = WAN.builtin ? null : wanHabitsFrom(wanHabitRows);
+  WAN.habit = H ? H.habit : null; WAN.longDive = H ? H.longDive : null; WAN.busy = H ? H.busy : null;
+}
+function wanHabitsLoad(force) {
+  const want = wanHabitWeek(sharedNow());
+  let c = null; try { c = JSON.parse(localStorage.getItem(WAN_HABIT_KEY) || 'null'); } catch (e) {}
+  if (c && Array.isArray(c.rows) && !wanHabitRows) { wanHabitRows = c.rows.filter(r => r.week <= want); wanHabitsUse(); wanSig = ''; }
+  if (!force && c && c.for === want) return Promise.resolve();
+  if (Date.now() - wanHabitTry < 10 * 60e3) return Promise.resolve();   // a failed read waits 10 minutes
+  wanHabitTry = Date.now();
+  return fetch(SB_URL + '/rest/v1/wanderer_habits?select=week,habit,value&used=eq.true&week=lte.' + want + '&order=week.asc&limit=1000', { headers: { apikey: SB_KEY } })
+    .then(r => r.ok ? r.json() : null).then(rows => {
+      if (!Array.isArray(rows)) return;
+      const keep = rows.filter(r => r.week >= wanHabitWeekBack(want, 8));
+      wanHabitRows = keep; wanHabitsUse(); wanSig = '';
+      try { localStorage.setItem(WAN_HABIT_KEY, JSON.stringify({ for: want, rows: keep })); } catch (e) {}
+    }).catch(() => {});
+}
+const wanHabitWeekBack = (week, n) => new Date(Date.parse(week + 'T00:00:00Z') - n * 7 * 86400e3).toISOString().slice(0, 10);
+// ---- end of weekly habits in the game ----
 // The grown-up's switch (parent portal and For grown-ups): Off, no wanderers for this child
 const wanParentOn = () => !(parentCfg && parentCfg.wanderers === 'off');
 // Toronto's hour, minute and day of a moment on the shared clock (every device agrees), worked out once a second
@@ -24194,7 +24253,7 @@ function wanTor(ms) {
 const wanStartHour = () => WAN.follow && Number.isFinite(WAN.busy) ? WAN.busy : WAN.start;
 const wanWin = ms => wanWindow(wanTor(ms), { start: wanStartHour(), hours: WAN.hours, restDay: WAN.restDay });
 // The settings the rules read
-const wanS = () => ({ seed, mix: WAN.mix, habit: WAN.habit, learnMix: WAN.learnMix, min: WAN.min, max: WAN.max, share: WAN.share, off: WAN.off, kindOff: WAN.kindOff });
+const wanS = () => ({ seed, mix: WAN.mix, habit: WAN.habit, learnMix: WAN.learnMix, longDive: WAN.longDive, min: WAN.min, max: WAN.max, share: WAN.share, off: WAN.off, kindOff: WAN.kindOff });
 // The world's seats and whether this kind of world has wanderers: { seats, kind } (seats 0: none, or not known yet)
 function wanSeats() {
   if (!worldId || localWorld) return { seats: WAN.freeSeats || 4, kind: 'justme' };
@@ -24586,7 +24645,9 @@ function wanTestNear() {
   return o.w.n;
 }
 const gameTestWanderers = { all: wanAllNow, now: wanNow, seats: wanSeats, drawn: () => [...wanDrawn.values()].map(v => ({ n: v.w.n, name: wanName(v.w), x: v.x, z: v.z, act: v.act, rig: !!v.rig, mark: !!v.mark, visible: v.g.visible, label: !!v.label })),
-  near: wanTestNear, hero: () => ({ ...wanHero }), set: o => Object.assign(WAN, o, { _: wanSig = '' }), win: wanWin, html: wanHereHtml, tap: n => { const v = wanDrawn.get(n); if (v) wanTap({ wan: true, v }); return !!(v && v.bubble); } };
+  near: wanTestNear, hero: () => ({ ...wanHero }), set: o => Object.assign(WAN, o, { _: wanSig = '' }), win: wanWin, html: wanHereHtml,
+  habits: (rows, builtin) => { if (rows) wanHabitRows = rows; WAN.builtin = builtin ? 1 : 0; wanHabitsUse(); wanSig = ''; return { habit: WAN.habit, busy: WAN.busy, start: wanStartHour(), longDive: WAN.longDive, week: wanHabitWeek(sharedNow()) }; },   // SPEC-142
+  tap: n => { const v = wanDrawn.get(n); if (v) wanTap({ wan: true, v }); return !!(v && v.bubble); } };
 // ---- end of wanderers in the world ----
 // ---- Companions (SPEC-141, EPIC-19) ----
 // The wanderer's card (part A), hearts (B), the Companion book tab (C), one companion in the open world (D), companions in a
@@ -25339,7 +25400,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.305';
+const VERSION = '0.6.306';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26002,6 +26063,7 @@ const MARKET_SETTINGS = [
   ['air_people_near', 'aircrew', 60, 0, 200],
   ['air_lives_on', 'aircrew', 0, 0, 1],
   ['air_variants', 'aircrew', 2, 1, 4],
+  ['wan_learn', 'wanderers', 1, 0, 1], ['wan_learn_min', 'wanderers', 50, 2, 10000], ['wan_learn_mix', 'wanderers', 70, 0, 100], ['wan_learn_builtin', 'wanderers', 0, 0, 1],   // SPEC-142
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -26130,6 +26192,8 @@ const ownerFirst = new Promise(ok => setTimeout(() => {
   if (had) ok(); else { read.then(ok); setTimeout(ok, 1500); }
 }, 0));
 setInterval(loadMarket, 5 * 60e3);
+ownerFirst.then(() => wanHabitsLoad());   // SPEC-142: the weekly habits, after the owner's values
+setInterval(() => wanHabitsLoad(), 15 * 60e3);   // only reads when the week has changed
 let cloudSaveForUpdate = async () => true;   // set by the cloud save below (0.6.80)
 const togetherHooks = { render: () => {}, signIn: () => {} };   // set by the parent area below (0.6.90)
 const moneyHooks = { resume: () => {}, render: () => {} };   // set by the parent area below (0.6.156, SPEC-079): a money step finished after a browser sign-in goes on

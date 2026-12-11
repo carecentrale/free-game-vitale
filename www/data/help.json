@@ -1077,7 +1077,18 @@
       "path": "/help/wanderers-data/",
       "changed": "11 December 2026",
       "text": [
-        "No. The game only notes that your child met a wanderer for the first time."
+        "No personal information. The game notes in game words only that your child met a wanderer for the first time, gave a heart or took a companion along. Wanderers learn only from counts of all players together (see Do wanderers learn from my child?)."
+      ]
+    },
+    {
+      "id": "wanderers-learn",
+      "section": "grownups",
+      "title": "Do wanderers learn from my child?",
+      "path": "/help/wanderers-learn/",
+      "changed": "11 December 2026",
+      "text": [
+        "Not from your child alone. Each week the game counts what all players did together (for example how many dived or chopped trees), only when at least 50 players are counted.",
+        "Nothing new is collected and no one child's play is copied or shown. The counts stay in our database and no AI model is used."
       ]
     },
     {

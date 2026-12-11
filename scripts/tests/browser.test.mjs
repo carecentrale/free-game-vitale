@@ -8997,6 +8997,23 @@ test('0.6.303: a merchant\'s escort guards and rider near the hero get 3D bodies
     assert.ok(far.filter(p => p.d > 36).every(p => p.boxShown || !p.parts), 'the old shapes show again far away');
     assert.deepEqual(errors.filter(e => !/GL Driver/.test(e)), [], errors.join('\n'));
   }, { saves: [phoneGame()], choice: '0' }));
+test('SPEC-142: wanderers follow the weekly habits (busiest hours, mix) and Use built-in mix puts the fixed hours back', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const W = window.gameTest.wanderers, rows = [['share_dive', 0.4], ['share_chop', 0.3], ['share_sky', 0.3], ['busy_start', 18], ['run_min_dive', 16]].map(([habit, value]) => ({ week: '2026-11-30', habit, value }));
+      const on = W.habits(rows), off = W.habits(null, true), back = W.habits(null, false);
+      return { on, off, back };
+    });
+    assert.equal(r.on.busy, 18); assert.equal(r.on.start, 18, 'playing hours start at the busiest hours');
+    assert.ok(r.on.habit.dive > 1 && r.on.habit.chop < 1, JSON.stringify(r.on.habit));
+    assert.ok(Math.abs(r.on.longDive - 0.8) < 1e-9);
+    assert.equal(r.off.habit, null); assert.equal(r.off.start, 15, 'Use built-in mix: the fixed start');
+    assert.equal(r.back.start, 18);
+    assert.match(r.on.week, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(new Date(r.on.week + 'T00:00:00Z').getUTCDay(), 1, 'the habits are for a week starting on a Monday');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
 test('SPEC-140 and SPEC-141: wanderers in the world with their lantern; the card, hearts, Ask to come along and the Companion book', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
