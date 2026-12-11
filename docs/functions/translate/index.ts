@@ -63,11 +63,11 @@ async function cost(model: string, msgs: any[], pin: number, pout: number, batch
   await db.rpc('tr_cost', { p_model: model, p_in: u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens, p_out: u.output_tokens, p_usd: usd });
   return usd;
 }
-// The English lines and the name table, from the website (the files the game ships)
+// The English lines and the name table, from the website (the files the game ships), with the website's own lines (SPEC-119)
 async function sources() {
-  const [e, n] = await Promise.all([fetch(SITE + '/lang/en.json', { cache: 'no-store' }), fetch(SITE + '/lang/names.json', { cache: 'no-store' })]);
+  const [e, n, w] = await Promise.all(['/lang/en.json', '/lang/names.json', '/lang/site-en.json'].map(f => fetch(SITE + f, { cache: 'no-store' })));
   if (!e.ok) throw new Error('en.json ' + e.status);
-  return { en: enLines(await e.json()), names: n.ok ? await n.json() : {} };
+  return { en: { ...enLines(await e.json()), ...(w.ok ? enLines(await w.json()) : {}) }, names: n.ok ? await n.json() : {} };
 }
 async function rowsOf(lang: string) {
   const out: any[] = [];

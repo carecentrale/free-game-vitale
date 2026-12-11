@@ -64,7 +64,7 @@ test('"What is new" everywhere: no link or heading says "Release notes", and the
     assert.ok(!/<a [^>]*>\s*Release notes\s*<\/a>|<h[1-6][^>]*>\s*Release notes/i.test(html), file + ' still says Release notes');
   }
   assert.match(read('www/release-notes.html'), /<h1>What is new<\/h1>/);
-  assert.ok(read('www/release-notes.html').includes('<section class="note" id="v0.6.87">'));
+  assert.ok(read('www/release-notes.html').includes('<section class="note" id="v0.6.87" translate="no">'));
   assert.ok(read('www/how-to-play.html').includes('<h2 id="grownups">'));
 });
 

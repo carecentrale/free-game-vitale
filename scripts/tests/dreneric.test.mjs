@@ -69,8 +69,10 @@ test('vercel.json sends the old address, any page, permanently to the same page 
   assert.equal(r.permanent, true);
   // nothing else is redirected, so dreneric.com itself and preview links keep working; since 0.6.157 (SPEC-081) the old
   // guide address goes to the guide's place in the help centre (its part links keep their #part)
-  assert.equal(v.redirects.length, 2);
+  // SPEC-119 (0.6.289): the same for the French and Spanish copies of the website
+  assert.equal(v.redirects.length, 3);
   assert.deepEqual(v.redirects[1], { source: '/how-to-play.html', destination: '/help/playing/', permanent: true });
+  assert.deepEqual(v.redirects[2], { source: '/:lang(fr|es)/how-to-play.html', destination: '/:lang/help/playing/', permanent: true });
 });
 
 test('the guide and the release notes tell players about the new home', () => {

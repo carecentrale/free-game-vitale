@@ -204,3 +204,8 @@ section.note ul{margin:0;padding-left:22px}
 .stats-bar p{margin:0 auto 8px;max-width:1120px}
 .stats-bar .row{display:flex;gap:10px;max-width:1120px;margin:0 auto}
 .stats-bar .btn{flex:1 1 0;min-height:48px;max-width:260px}
+/* SPEC-119: the language picker in the top bar, and the line on a page shown in English */
+.langs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.langs a{padding:4px 8px;border-radius:8px;text-decoration:none;font-weight:600;white-space:nowrap}
+.langs a[aria-current]{background:var(--line)}
+.lang-note{padding:10px 14px;border:2px solid var(--line);border-radius:10px}

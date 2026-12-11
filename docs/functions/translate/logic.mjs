@@ -11,10 +11,12 @@ export const LANG_WORDS = {
   es: { name: 'Spanish', who: 'neutral Latin American Spanish (es-419), understood across Latin America and by Spanish speakers in the US', child: 'tú', grown: 'usted' },
 };
 // Keys of lines a grown-up reads (the parent area, purchases, the grown-up check): vous / usted there
-export const GROWN_KEYS = /^(gate|buy|sup|dunParent|parent|connect|age|g)\./;   // g.: lines written in the game's safety parts (txtG)
+export const GROWN_KEYS = /^(gate|buy|sup|dunParent|parent|connect|age|g|wg|wp)\./;   // g.: lines written in the game's safety parts (txtG); wg., wp.: the website's pages for grown-ups and its policy pages (SPEC-119)
 // The safety lines (the same list as the database's tr_safety): a person approves them before a language is turned on
 // 0068 (SPEC-118 part B): also the child's lines a person checks first: k. (start wizard, Settings, first dive, quiz panel), story., quizTeen., frQ.
 export const SAFETY_KEYS = /^(gate|buy|sup|help|report|deleteData|age|dunParent|connect|parent|g|k|story|quizTeen|frQ)\./;
+// Website policy lines (wp., SPEC-119) are not safety lines for the game's switch: they are shown only once a person approved
+// them, page by page (scripts/lang-pull.mjs keeps only approved wp. lines; scripts/site-lang.mjs shows a page only when all are).
 
 export const DEFAULTS = { tr_price_in: 2, tr_price_out: 10, tr_check_price_in: 0.10, tr_check_price_out: 0.50, tr_batch: 1, tr_cap_month: 20, tr_chunk: 60 };
 export function settingsFrom(rows, texts) {
@@ -84,12 +86,13 @@ export function writerSystem(lang, names) {
   return [
     `You translate the words of "Adventurers of Drenerics", a gentle 3D block-building adventure game for children aged 6 to 12 and their families, from English into ${L.name} (${L.who}).`,
     `Rules:`,
-    `- Children read most lines: use short, simple, warm words a 7-year-old understands, and "${L.child}" when talking to the child. Lines whose key starts with gate., buy., sup., dunParent., parent., connect., age. or g. are read by grown-ups: use "${L.grown}" there.`,
+    `- Children read most lines: use short, simple, warm words a 7-year-old understands, and "${L.child}" when talking to the child. Lines whose key starts with gate., buy., sup., dunParent., parent., connect., age., g., wg. or wp. are read by grown-ups: use "${L.grown}" there.`,
     '- Keep the meaning, the tone and the fun. Never add anything: no new facts, no links, no names, no brands.',
     '- Keep every {placeholder} exactly as written (same name or number in curly brackets), every HTML tag with all its attributes exactly as written (only the words between tags are translated), every emoji and every number as they are.',
     '- Keep the length close to the English: at most about one third longer. Buttons stay short.',
     '- Nothing scary, rude, religious or grown-up. Never ask for a name, an age, a place or any personal detail.',
     '- Measurement words for distances are not translated here (the game adds them).',
+    '- Keys starting with w., wg. or wp. are paragraphs of the game\'s website (wp.: the privacy policy, terms and the pages about signing up and money, translated exactly and formally; a person checks them).',
     names ? '\nThe name table (the Lore Keeper\'s choices: follow it exactly):\n' + names : '',
     '\nAnswer with JSON only: an object with "lines", a list of { "key": the same key, "text": the translation } for every line you are given, in the same order.',
   ].join('\n');
@@ -110,7 +113,7 @@ export function checkerSystem(lang, names) {
     `You check translations from English into ${L.name} (${L.who}) for "Adventurers of Drenerics", a gentle game for children aged 6 to 12.`,
     'For each line say ok true only when all of these are true:',
     '- It means the same as the English, with nothing added or left out.',
-    `- It is kind, simple and right for a child of 6 to 12 (or, for keys starting with gate., buy., sup., dunParent., parent., connect., age., g., right for a grown-up with "${L.grown}"); "${L.child}" is used for the child.`,
+    `- It is kind, simple and right for a child of 6 to 12 (or, for keys starting with gate., buy., sup., dunParent., parent., connect., age., g., wg., wp., right for a grown-up with "${L.grown}"); "${L.child}" is used for the child.`,
     '- It has no rude, scary, religious or grown-up words, and no double meaning a grown-up could find unkind.',
     '- It keeps every {placeholder}, HTML tag, emoji and number, and is at most about one third longer than the English.',
     '- It follows the name table.',

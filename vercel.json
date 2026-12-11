@@ -15,6 +15,11 @@
       "source": "/how-to-play.html",
       "destination": "/help/playing/",
       "permanent": true
+    },
+    {
+      "source": "/:lang(fr|es)/how-to-play.html",
+      "destination": "/:lang/help/playing/",
+      "permanent": true
     }
   ],
   "crons": [

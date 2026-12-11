@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { glanceHtml } from '../www/glance.mjs';
 import { SITE_PREVIEW } from './shots-list.mjs';   // SPEC-136: the link preview picture   // SPEC-084: the parents page's Example card, the same card as the portal's
 
+import { SITE_LANGS_ON, SITE_LANG_FROM, SITE_LINES_FILE, siteLangFile, siteKind, siteLines, siteLinesJson, sitePicker, siteAlternates, SITE_LANG_TAG, translatePage, langPath, langFileOf } from './site-lang.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GAME_FILE = 'build/prototype-3d-v7.html';
 export const NOTES_FILE = 'www/release-notes.html';
@@ -229,14 +230,15 @@ fetch('https://rsrmuruskjtnxqmzvmnl.supabase.co/rest/v1/market_settings?key=eq.h
   return pages;
 }
 
-export function siteHeader(current) {
+export function siteHeader(current, pagePath = '/', on = SITE_LANGS_ON, translated = false) {
+  const picker = sitePicker(pagePath, 'en', on, translated);
   const links = TOP_LINKS.map(([k, href, label]) => `<li><a href="${href}"${k === current ? ' aria-current="page"' : ''}>${label}</a></li>`).join('');
   return `<a class="skip" href="#main">Skip to the page</a>
 <header class="topbar"><div class="in">
   <a class="brand" href="/"><img src="/icon-96.png" alt="" width="44" height="44"><span>Adventurers of Drenerics</span></a>
   <nav class="desk" aria-label="Site"><ul class="links">${links}</ul></nav>
   <details class="menu"><summary>Menu</summary><nav aria-label="Site"><ul class="links">${links}</ul></nav></details>
-  ${current === 'parents' ? '<a class="btn btn-line signin" href="#signin" data-ltap="top_signin">Sign in</a>\n  ' : ''}<a class="btn btn-play" href="/play/">Play</a>
+  ${picker ? picker + '\n  ' : ''}${current === 'parents' ? '<a class="btn btn-line signin" href="#signin" data-ltap="top_signin">Sign in</a>\n  ' : ''}<a class="btn btn-play" href="/play/">Play</a>
 </div></header>`;
 }
 
@@ -276,7 +278,7 @@ export const HOME_LD = [
 
 // Tab icon and link preview tags. They only describe the page: they load nothing and name only the site's own address.
 // SPEC-102: noindex where the page must not be found by search, the home page's structured data, and the counter's loader.
-export function siteHead(page, html) {
+export function siteHead(page, html, on = SITE_LANGS_ON, translated = false) {
   const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || 'Adventurers of Drenerics';
   const desc = (html.match(/<meta name="description" content="([^"]*)">/) || [])[1] || '';
   const icons = `<link rel="stylesheet" href="/site.css">
@@ -286,7 +288,9 @@ export function siteHead(page, html) {
   if (page.noPreview) return icons + '\n<meta name="robots" content="noindex">';
   const extra = (page.noindex ? '\n<meta name="robots" content="noindex">' : '') +
     (page.path === '/' ? '\n' + HOME_LD.map(o => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n') : '') +
-    (COUNTED(page) ? '\n' + COUNTER_TAG : '');
+    (COUNTED(page) ? '\n' + COUNTER_TAG : '') +
+    // SPEC-119: the page in the other languages that are on, and the picker's helper
+    (translated && on.length ? '\n' + siteAlternates(SITE, page.path, on) : '') + (on.length ? '\n' + SITE_LANG_TAG(on) : '');
   return icons + `
 <link rel="canonical" href="${SITE}${page.path}">
 <meta property="og:type" content="website">
@@ -312,8 +316,9 @@ const block = (html, name, body) => {
 export function withSiteBlocks(file, html) {
   const page = SITE_PAGES[file];
   if (!page) throw new Error('not a website page: ' + file);
-  html = block(html, 'site-head', siteHead(page, html));
-  html = block(html, 'site-header', siteHeader(page.current));
+  const tr = !!siteKind(file);
+  html = block(html, 'site-head', siteHead(page, html, SITE_LANGS_ON, tr));
+  html = block(html, 'site-header', siteHeader(page.current, page.path, SITE_LANGS_ON, tr));
   return block(html, 'site-footer', siteFooter(page.path, page));
 }
 
@@ -408,9 +413,11 @@ export function withGuideLists(guide) {
 }
 
 // The whole release notes page ("What is new" everywhere, owner 23 Nov 2026; the address stays /release-notes.html)
+// SPEC-119: release notes from before the website spoke French and Spanish stay English
+export const verBefore = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
 export function releaseNotesPage(list) {
   const entries = list.map(h =>
-    `  <section class="note" id="v${esc(h.v)}">\n    <h2><span class="ver">${esc(h.v)}</span> ${esc(h.title)}</h2>\n    <ul>\n` +
+    `  <section class="note" id="v${esc(h.v)}"${verBefore(h.v, SITE_LANG_FROM) ? ' translate="no"' : ''}>\n    <h2><span class="ver">${esc(h.v)}</span> ${esc(h.title)}</h2>\n    <ul>\n` +
     [...(Array.isArray(h.web) ? h.web : []), ...h.items].map(i => `      <li>${esc(i)}</li>\n`).join('') + '    </ul>\n  </section>\n').join('');
   const page = `<!doctype html>
 <html lang="en">
@@ -467,10 +474,25 @@ export function sitemapDatesGit(files) {
   }
   return out;
 }
-export function sitemapXml(dates = sitemapDatesNow()) {
-  const urls = sitemapPages().map(([, p]) => `  <url><loc>${SITE}${p.path}</loc>${dates[p.path] ? `<lastmod>${dates[p.path]}</lastmod>` : ''}</url>`);
+export function sitemapXml(dates = sitemapDatesNow(), on = SITE_LANGS_ON) {
+  const urls = sitemapPages().flatMap(([f, p]) => ['en', ...(siteKind(f) ? on : [])].map(l => `  <url><loc>${SITE}${langPath(l, p.path)}</loc>${dates[p.path] ? `<lastmod>${dates[p.path]}</lastmod>` : ''}</url>`));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
 }
+
+// ---- SPEC-119: the website in other languages ----
+// pages: { file: English html } of every website page; linesOf(lang): that language's lines ({ key: text }).
+// Returns { file: html } for /fr/ and /es/ copies of the pages that are translated, for every language in `on`.
+export function langPages(pages, on = SITE_LANGS_ON, linesOf = () => ({})) {
+  const files = Object.keys(pages).filter(f => siteKind(f) && SITE_PAGES[f]);
+  const paths = new Set([...files.map(f => SITE_PAGES[f].path), '/how-to-play.html']);   // vercel.json sends /fr/how-to-play.html to /fr/help/playing/
+  const out = {};
+  for (const lang of on) {
+    const lines = linesOf(lang) || {};
+    for (const f of files) out[langFileOf(lang, f)] = translatePage({ file: f, html: pages[f], lang, lines, site: SITE, paths, pagePath: SITE_PAGES[f].path, on }).html;
+  }
+  return out;
+}
+export const readLangLines = lang => { try { return JSON.parse(fs.readFileSync(path.join(root, siteLangFile(lang)), 'utf8')).lines || {}; } catch (_e) { return {}; } };
 
 // ---- Run from the command line ----
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -496,6 +518,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const pages = helpPages(helpList(), fs.readFileSync(path.join(root, GUIDE_FILE), 'utf8'));
   for (const [file, html] of Object.entries(pages)) { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), html); }
   console.log('help centre: ' + Object.keys(pages).length + ' pages written');
+  // SPEC-119: the website's English lines for the translation job, then the pages in every language turned on
+  const all = {};
+  for (const f of Object.keys(SITE_PAGES)) if (siteKind(f) && fs.existsSync(path.join(root, f))) all[f] = fs.readFileSync(path.join(root, f), 'utf8');
+  fs.writeFileSync(path.join(root, SITE_LINES_FILE), siteLinesJson(siteLines(all)));
+  console.log(`${SITE_LINES_FILE}: ${Object.keys(siteLines(all)).length} lines`);
+  const tr = langPages(all, SITE_LANGS_ON, readLangLines);
+  for (const [file, html] of Object.entries(tr)) { fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true }); fs.writeFileSync(path.join(root, file), html); }
+  if (SITE_LANGS_ON.length) console.log(`pages in ${SITE_LANGS_ON.join(', ')}: ${Object.keys(tr).length}`);
   // last, so the dates see every page written above (SPEC-102)
   fs.writeFileSync(path.join(root, 'www/sitemap.xml'), sitemapXml({ ...sitemapDatesNow(), ...sitemapDatesGit(sitemapPages()) }));
   console.log('www/sitemap.xml written');

@@ -3,6 +3,7 @@
 // AI check or approved by a person and made from the current English line (shipLines), and adds the name table's hero titles
 // and lines (www/lang/names.json, the Lore Keeper's SUP-014). Nothing about any player is read or written.
 //   node scripts/lang-pull.mjs            (needs the internet; offline it leaves the files as they are)
+// It also writes www/lang/site-<code>.json, the website's lines (SPEC-119): run node scripts/site-pages.mjs after it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,15 @@ export function langFile(lang, en, rows, names) {
   for (const k of Object.keys(lines).sort()) sorted[k] = lines[k];
   return JSON.stringify({ v: en.v, lang, about: 'Lines in this language (SPEC-117): checked by the AI check or approved by a person, made by scripts/lang-pull.mjs. Do not edit by hand: approve or edit lines in the owner\'s Languages card.', lines: sorted }, null, 1) + '\n';
 }
+// SPEC-119: the website's lines for a language. Policy lines (wp.) only with a person's approval: a policy page is shown
+// in another language only when every one of its lines is approved (scripts/site-lang.mjs translatePage).
+export function siteLangFile(lang, siteEn, rows) {
+  const ok = new Set((rows || []).filter(r => r && (!String(r.key).startsWith('wp.') || r.state === 'approved')).map(r => r.key));
+  const lines = shipLines(siteEn.lines || {}, (rows || []).filter(r => r && ok.has(r.key)));
+  const sorted = {};
+  for (const k of Object.keys(lines).sort()) sorted[k] = lines[k];
+  return JSON.stringify({ lang, about: 'The website\'s lines in this language (SPEC-119), made by scripts/lang-pull.mjs: checked by the AI check or approved by a person; policy lines (wp.) approved by a person only. Then run node scripts/site-pages.mjs.', lines: sorted }, null, 1) + '\n';
+}
 async function rowsOf(lang) {
   const out = [];
   for (let from = 0; ; from += 1000) {
@@ -44,6 +54,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   for (const lang of Object.keys(LANG_WORDS)) {
     let rows = null;
     try { rows = await rowsOf(lang); } catch (e) { console.log(lang + ': not read (' + e.message + '), file left as it is'); continue; }
+    const siteEn = JSON.parse(fs.readFileSync(path.join(root, 'www/lang/site-en.json'), 'utf8'));
+    const site = siteLangFile(lang, siteEn, rows);
+    fs.writeFileSync(path.join(root, 'www/lang/site-' + lang + '.json'), site);
+    console.log(`www/lang/site-${lang}.json: ${Object.keys(JSON.parse(site).lines).length} website lines`);
     const out = langFile(lang, en, rows, names);
     fs.writeFileSync(path.join(root, 'www/lang/' + lang + '.json'), out);
     console.log(`www/lang/${lang}.json: ${Object.keys(JSON.parse(out).lines).length} lines (${rows.length} rows in the database)`);
