@@ -131,8 +131,29 @@ test('in Chrome: the pay step by card (part E): price, the grown-up\'s limit, an
     assert.match(s.over, /more than your limit of .*20/); assert.match(s.over, /top-up of .*80/);
     assert.equal(s.off, true); assert.equal(s.top, '0', 'a top-up is never picked for the grown-up'); assert.ok(s.sw <= 412);
     await p.selectOption('#payTopup', '8000');
-    const after = await p.evaluate(() => ({ over: document.getElementById('payOver').textContent, off: document.querySelector('#payBox [data-pay="go"]').disabled }));
-    assert.equal(after.over, ''); assert.equal(after.off, false);
+    const after = await p.evaluate(() => ({ over: document.getElementById('payOver').textContent, off: document.querySelector('#payBox [data-pay="go"]').disabled, left: document.getElementById('payLeft').textContent }));
+    assert.equal(after.over, ''); assert.equal(after.off, false); assert.match(after.left, /After this: .*0\.01 left this month/);
+    // Bug of 11 Dec 2026: the reason named the grown-up's email, and with a $20 top-up picked it asked for a $60 top-up (not enough)
+    await p.selectOption('#payTopup', '2000');
+    const bug = await p.evaluate(() => ({ h: document.querySelector('#payBox h2').textContent, over: document.getElementById('payOver').textContent, shown: !document.getElementById('payOver').classList.contains('hide'),
+      fix: document.querySelector('#payOver [data-pay="fixtop"]').dataset.cents, nextToGo: document.getElementById('payOver').nextElementSibling.contains(document.querySelector('#payBox [data-pay="go"]')) }));
+    assert.equal(bug.h, 'Pay for Lifetime'); assert.ok(bug.shown); assert.ok(bug.nextToGo, 'the reason sits right above Continue to payment');
+    assert.match(bug.over, /Continue to payment is off: Lifetime is .*99\.99, more than your limit of .*40/); assert.doesNotMatch(bug.over, /@/);
+    assert.equal(bug.fix, '8000', 'the top-up offered covers the price (it replaces the one picked, it does not add to it)');
+    await p.click('#payOver [data-pay="fixtop"]');
+    const fixed = await p.evaluate(() => ({ top: document.getElementById('payTopup').value, off: document.querySelector('#payBox [data-pay="go"]').disabled, hidden: document.getElementById('payOver').classList.contains('hide') }));
+    assert.deepEqual(fixed, { top: '8000', off: false, hidden: true });
     await p.close();
   } finally { await browser.close(); }
+});
+
+test('the pay step names the plan, not the grown-up, and offers the top-up that covers the price (bug of 11 Dec 2026)', () => {
+  const pc = code.slice(code.indexOf('function payCheck('), code.indexOf("document.addEventListener('change'", code.indexOf('function payCheck(')));
+  assert.match(code, /box\.dataset\.name = p\.name;/); assert.match(pc, /name = box\.dataset\.name \|\| 'This plan'/);
+  assert.doesNotMatch(pc, /querySelector\('b'\)/, 'the first bold text is the Buying for email');
+  assert.match(code, /const payTopNeed = \(price, budget, spent\) => Math\.ceil\(Math\.max\(0, price - budget \+ spent\) \/ 100\) \* 100;/);
+  assert.match(code, /<h2>Pay for \$\{esc\(p\.name\)\}<\/h2>/);
+  assert.match(code, /<div id="payOver" class="payover hide" role="status"><\/div>\n    <div class="fbtns">/, 'the reason is right above the buttons');
+  const fix = code.slice(code.indexOf("if (a === 'fixtop'"), code.indexOf('\n', code.indexOf("if (a === 'fixtop'")));
+  assert.doesNotMatch(fix, /rpc|fetch|from\(/, 'the one tap only picks a top-up in the list: nothing is sent or raised');
 });
