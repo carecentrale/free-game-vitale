@@ -47,6 +47,10 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Anything that must follow the hero below (the lamp, the lights near the hero) is set when the floor is made and also while the game stands still, never only in the frame that runs while playing (0.6.244).
 - Below, the dungeon is drawn only around the dungeon box: anything that moves the hero (a power, a lift out of blocks, a save read back, a world switch) must check `DG` first, and `dunFrame` brings a hero found outside the box back to their room and records `dungeon_hero_back` with the step that did it (0.6.284). Never send the hero to the world's start during a run.
 
+## Smooth frames
+- Never make the graphics chip learn a new way of drawing (a shader program) during play: prepare a new place's materials behind its loading moment (`renderer.compileAsync`, then one drawing of everything, hidden parts and shadows included, as `dunWarm` does) and draw nothing while that runs (0.6.290).
+- Anything that changes how every material is drawn (a light casting shadows switched on or off, the number of lights) stays the same for the whole place; a light with nothing to light only goes dark (intensity 0), and a slow device's "fewer shadows" waits for the next loading moment (0.6.290).
+
 ## Things drawn on top of each other
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).
 - Labels, numbers, stones and signs placed in 3D must never sit on the number or words a child has to read. Lay several things out in rows with their own spots, and test that none overlap each other or the label (0.6.177, 0.6.172).

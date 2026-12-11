@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.289">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.290">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -9202,6 +9202,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.290', title: 'Smoother dungeons', items: [
+    'No more short freezes when a dungeon floor opens, when you walk into a new room or come back, or when the shadows change',
+    'The game now gets each floor ready for your screen while the loading picture shows',
+  ] },
   { v: '0.6.289', title: 'Waymarks', items: [
     'Mark your own spots with waymarks and travel back to them! Share them with friends, or invite a friend to come to you.',
     'Mark this spot is in your bag and on the map: pick a name and a colour. Moving a waymark costs 10 gems; putting one down costs nothing.',
@@ -22793,7 +22797,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.289';
+const VERSION = '0.6.290';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28617,10 +28621,51 @@ function dunLoadFloor(floor, first, after) {
         const g = document.getElementById('dunLoadGoal');
         if (g) g.textContent = fillText(DUN_TEXT.goal, { goal: (P.rooms.find(r => r.p) ? pzKind(P.rooms.find(r => r.p).kind).goal : DUN_TEXT.stairs) }) + (DG.q ? ' · ' + fillText(DUN_TEXT.about, { m: dunRowInfo(DG.q).est }) : '');
       } catch (e) { fail(e); return; }
-      setTimeout(() => { el.remove(); paused = false; if (first) say(DUN_TEXT.dunna[0], 3000); }, Math.max(200, 1100 - (performance.now() - t0)));
+      // 0.6.290: the floor is made ready for the graphics chip while the loading moment still shows (dunWarm)
+      dunWarm().then(() => setTimeout(() => { el.remove(); paused = false; if (first) say(DUN_TEXT.dunna[0], 3000); }, Math.max(200, 1100 - (performance.now() - t0))));
     });
   }, 30);
 }
+// ---- Smooth frames below (0.6.290, Nick's report of 10 Dec 2026: frames of 54 to 136 ms in the Runeround) ----
+// The slow frames were the graphics chip being taught a new way to draw (a shader program) in the middle of play: the first
+// frame of a floor, the first time a room further on was shown, and every time the shadow light switched on or off. Now:
+// - behind the loading moment, every material of the floor is prepared (compileAsync, which lets the chip prepare them in
+//   the background where it can) and the whole floor, the rooms not shown yet included, is drawn once, so its models,
+//   pictures and lists of places are sent to the chip before play starts (with the shadow light reaching the whole floor,
+//   for the shadows' own programs); no frame is drawn below while this runs;
+// - the shadow light keeps casting while the hero is below, even with no light-giving thing near (it is then only dark),
+//   because switching shadows on or off makes the chip prepare every material again;
+// - a slow device's "no shadows" (dunKitFps) waits for the next loading moment instead of switching in the middle of a floor.
+let dunWarming = false, dunShadowsNext = null;
+function dunWarm() {
+  if (!dunScene || !DG) return Promise.resolve();
+  dunWarming = true;
+  const done = () => { dunWarming = false; if (dunKitOn) { dunKitOn.cur = -2; dunKitTick(0, true); } };
+  // every hidden thing below (the rooms not shown yet, a gate's next look) is shown for the warm-up only; lights stay as
+  // they are, so the materials are prepared for the lights that really light the floor
+  const showAll = () => { const hid = []; dunScene.traverse(o => { if (!o.visible && !o.isLight) { hid.push(o); o.visible = true; } }); return hid; };
+  const hideAgain = hid => { for (const o of hid) o.visible = false; };
+  let hid = showAll(), wait;
+  // compileAsync only where the chip can prepare in the background (without it three.js warns, and compile does the same)
+  try { wait = renderer.compileAsync && renderer.extensions.has('KHR_parallel_shader_compile') ? renderer.compileAsync(dunScene, camera) : (renderer.compile(dunScene, camera), Promise.resolve()); }
+  catch (e) { hideAgain(hid); done(); return Promise.resolve(); }
+  hideAgain(hid);
+  const most = new Promise(ok => setTimeout(ok, 8000));   // never keep a child at the loading moment for long
+  return Promise.race([wait.catch(() => {}), most]).then(() => {
+    if (DG && dunScene && dunP) {
+      // the shadow light is placed for this one drawing where it reaches the whole floor, so the chip also learns how every
+      // shadow-casting piece is drawn into the shadow (those programs are not part of compile)
+      const pl = dunKitPool[0], keep = pl && pl.castShadow ? { at: pl.position.clone(), d: pl.distance, far: pl.shadow.camera.far } : null;
+      if (keep) { pl.position.set(DUN_X0 + DUN_W / 2, dunWY(2), DUN_Z0 + dunP.DZ / 2); pl.distance = 0; pl.shadow.camera.far = 400; pl.shadow.camera.updateProjectionMatrix(); }
+      hid = showAll();
+      try { renderer.render(dunScene, camera); } catch (e) { logError(e, 'dungeon warm-up'); }
+      hideAgain(hid);
+      if (keep) { pl.position.copy(keep.at); pl.distance = keep.d; pl.shadow.camera.far = keep.far; pl.shadow.camera.updateProjectionMatrix(); }
+    }
+    done();
+  });
+}
+// ---- end of smooth frames below ----
 // How bright a floor is (SPEC-093): Gentle brighter by the owner's number, deeper bands a little darker, the deep dark blue
 function dunKitLight(P) {
   if (!dunKitOn) { for (const l of dunKitPool) l.intensity = 0; return; }
@@ -28646,6 +28691,7 @@ function dunUseFloor(P) {
   // the models of the SPEC-093 kit stay for the session: only their instance lists are let go (0.6.175)
   if (dunGroup) { dunScene.remove(dunGroup); dunGroup.traverse(o => { if (o.userData.kit || o.userData.kitGeo) { if (o.isInstancedMesh) o.dispose(); return; } if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
   dunKitOn = null;
+  if (dunShadowsNext !== null) { dunShadowsAuto = dunShadowsNext; dunShadowsNext = null; }   // 0.6.290: a slow device's no shadows starts behind this loading moment
   dunGroup = new THREE.Group(); dunTaps = [];
   dunScene.add(dunGroup);
   // 0.6.172: the world's monsters wait up above while the hero is below; the last floor's monsters go
@@ -28949,14 +28995,15 @@ function dunKitTick(dt, now) {
   const spare = avatarGlow && avatarGlow.visible ? 1 : 0;   // the Golden glow lights the hero too: one light fewer, so the number stays the owner's
   dunKitPool.forEach((pl, j) => {
     const c = j < dunKitPool.length - spare ? near[j] : null;
-    if (!c) { pl.intensity = 0; pl.castShadow = false; return; }
+    pl.castShadow = shadows && j === 0;   // 0.6.290: the same whether or not a light-giving thing is near (no new shader programs)
+    if (!c) { pl.intensity = 0; return; }
     const [I, R] = DUN_LIGHT_POWER[c.l.kind] || [6, 8], fl = ['torch', 'brazier', 'lava', 'lantern'].includes(c.l.kind) ? 0.92 + Math.sin(dunKitClock * 7 + j) * 0.08 : 1;
     pl.position.set(DUN_X0 + c.l.x, dunWY(c.l.y), DUN_Z0 + c.l.z); pl.color.setHex(c.l.c); pl.intensity = I * gk * fl; pl.distance = R * (gk > 1 ? 1.15 : 1);
-    pl.castShadow = shadows && j === 0; pl.shadow.camera.far = pl.distance;
+    pl.shadow.camera.far = pl.distance;
   });
 }
 // A slow device below: no shadows for the rest of the session (perfTick sends the 2-second samples)
-function dunKitFps(fps) { if (dunKitOn && fps > 0 && fps < 28 && Math.min(DUN.shadows, dunShadowsAuto) > 0) dunShadowsAuto = 0; }
+function dunKitFps(fps) { if (dunKitOn && fps > 0 && fps < 28 && Math.min(DUN.shadows, dunShadowsAuto) > 0) dunShadowsNext = 0; }   // 0.6.290: from the next floor on (dunUseFloor)
 // What the tests read: the look drawn now, the pieces placed (by model file), the lights casting light now, rooms shown
 function dunKitInfo() {
   const K = dunKitOn; if (!K) return null;
@@ -29408,6 +29455,7 @@ function dunFrame(dt) {
   const still = DG && dunP && paused && !document.hidden && !document.getElementById('dunLoad') && !(!!teachPanel || bookOpen || reportOpen || !!dmd || bagOpen || settingsOpen || quitOpen || powersOpen || !!skillPanel || !!quizPanel || !!tipPanel || !!tradePanel);
   dunStillT = still ? dunStillT + dt : 0;
   if (dunStillT > 3) { dunStillT = 0; paused = false; dunLogOnce('dungeon_hero_back', 'still', 10000); logError(new Error('the game stood still below with nothing open'), 'dungeons'); }
+  if (dunWarming) return;   // 0.6.290: the floor is being made ready behind the loading moment (dunWarm)
   if (DG && dunScene) renderer.render(dunScene, camera); else renderer.render(scene, camera);
 }
 function dunTick(dt) {
@@ -33927,6 +33975,8 @@ window.gameTest = {
     teamProps: () => dunP && dunP.props.filter(p => p.t === 'switch' || p.t === 'tplate').map(p => ({ t: p.t, i: p.i, x: p.x, z: p.z })),
     // SPEC-093: the look drawn now, the model files asked for so far, frames of the game below
     kit: () => dunKitInfo(), kitFiles: () => dunKitLoaded(), kitTick: dt => dunKitTick(dt || 0, true), autoShadows: v => { if (v !== undefined) dunShadowsAuto = v; return dunShadowsAuto; },
+    // 0.6.290: a frame-rate sample, the slow device's waiting no-shadows, the warm-up behind the loading moment
+    fps: n => dunKitFps(n), shadowsNext: () => dunShadowsNext, warming: () => dunWarming,
   },
   // 3D heroes (0.6.161, SPEC-078): this child's hero (ready, shown, the move now, its look) and the other heroes drawn in 3D
   hero3Eyes: () => { const st = hero3EyesHolder && hero3Of_.get(hero3EyesHolder); return { ready: !!(st && st.ready), shown: !!(hero3EyesHolder && hero3EyesHolder.visible), box: handView.visible, now: st ? st.now : '' }; },

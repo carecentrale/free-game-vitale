@@ -206,5 +206,6 @@ test('policy pages and the guide: the privacy page row, the terms, the guide par
   const guide = read('www/how-to-play.html');
   assert.ok(guide.includes('Waymarks are your own spots. Tap <strong>Mark this spot</strong>, pick a name and a colour, and a little banner stands there.'));
   assert.ok(guide.includes('<tr><td>Share waymarks and travel invites with friends</td>'));
-  assert.ok(read('docs/play/release-note.txt').startsWith('Mark your own spots with waymarks and travel back to them! Share them with friends, or invite a friend to come to you.'));
+  // 0.6.290: docs/play/release-note.txt always carries the newest version's lines, so this one is checked in the game's history
+  assert.ok(read('build/prototype-3d-v7.html').includes('Mark your own spots with waymarks and travel back to them! Share them with friends, or invite a friend to come to you.'));
 });

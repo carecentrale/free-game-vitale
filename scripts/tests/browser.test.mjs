@@ -6093,6 +6093,54 @@ test('SPEC-093: no Underhum model loads at the start; the first floor loads them
     assert.ok(r.every(x => x === null || x === true));
     assert.deepEqual(errors, []);
   }));
+// 0.6.290 (Nick's report of 10 Dec 2026: frames of 54 to 136 ms near the Runeround): the graphics chip learns every way of
+// drawing a floor (its shader programs) behind the loading moment, outside the game's frames, so no frame below teaches it
+// anything: not the first frames, not walking through the rooms and back, not a slow device's frame-rate sample (its no-shadows starts at the next floor's loading moment). The test counts the shader
+// programs linked inside the game's frame (`frame`; stand-ins for requestAnimationFrame and linkProgram set before the game).
+const FRAME_LINKS = () => {
+  const M = window.__fl = { inFrame: false, links: 0, all: 0 };
+  for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) { const f = C.prototype.linkProgram; C.prototype.linkProgram = function (p) { M.all++; if (M.inFrame) M.links++; return f.call(this, p); }; }
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = cb => cb.name !== 'frame' ? raf(cb) : raf(t => { M.inFrame = true; try { cb(t); } finally { M.inFrame = false; } });   // the game's own frame only (not the hero pictures' loops)
+};
+test('0.6.290: smooth frames below: no shader program is made inside a frame below, from the first frame through walking every room and back and a slow sample; no shadows from the next floor', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    // the hero's 3D model is loaded first, as for a child who walked to the humstone (it loads once, when the game opens)
+    await page.waitForFunction(() => window.gameTest && window.gameTest.hero3().ready, null, { timeout: 120000 });
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => { window.__fl.links = 0; const D = window.gameTest.dun; D.set({ dun_shadows: 1 }); D.autoShadows(1); D.parent({ dungeon_max: 'daring' }); D.start('runeround', 'bold', null, 0); });
+    await page.waitForFunction(() => window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 60000 });
+    const p0 = await page.evaluate(() => { const D = window.gameTest.dun; return { links: window.__fl.links, all: window.__fl.all, warming: D.warming(), kit: D.kit() }; });
+    assert.equal(p0.warming, false, 'the warm-up is over when the loading moment closes');
+    assert.ok(p0.kit && p0.kit.shadows, 'shadows on at the start (dun_shadows 1)');
+    assert.ok(p0.all > 0, 'the floor\'s programs were made (outside the frames)');
+    assert.equal(p0.links, 0, 'no shader program made inside a frame while the floor loaded');
+    const rooms = await page.evaluate(() => window.gameTest.dun.plan().rooms.map(r => Math.floor((r.z0 + r.z1) / 2)));
+    assert.ok(rooms.length >= 3, 'a floor with rooms: ' + rooms.length);
+    for (const z of [...rooms, ...rooms.slice().reverse()]) {   // real frames are drawn at every room, the far ones included
+      await page.evaluate(z => { const D = window.gameTest.dun; D.goTo(6, z); D.kitTick(0.25); }, z);
+      await page.waitForTimeout(400);
+    }
+    // a slow frame-rate sample
+    const mid = await page.evaluate(() => { const D = window.gameTest.dun; D.fps(10); D.kitTick(0.25); return { next: D.shadowsNext(), auto: D.autoShadows(), shadows: D.kit().shadows }; });
+    assert.equal(mid.next, 0, 'a slow sample asks for no shadows');
+    assert.equal(mid.auto, 1, '... but not in the middle of this floor');
+    assert.equal(mid.shadows, true);
+    await page.waitForTimeout(800);
+    assert.equal(await page.evaluate(() => window.__fl.links), 0, 'no shader program made inside a frame while walking the floor');
+    // the next floor: the no-shadows starts behind its loading moment, and that floor too is ready when it opens
+    await page.evaluate(() => window.gameTest.dun.next());
+    await page.waitForFunction(() => window.gameTest.dun.loading(), null, { timeout: 10000 });
+    await page.waitForFunction(() => !window.gameTest.dun.loading(), null, { timeout: 60000 });
+    const p2 = await page.evaluate(() => { const D = window.gameTest.dun; return { auto: D.autoShadows(), next: D.shadowsNext(), shadows: D.kit().shadows }; });
+    assert.equal(p2.auto, 0, 'no shadows from the next floor on');
+    assert.equal(p2.next, null);
+    assert.equal(p2.shadows, false);
+    const rooms2 = await page.evaluate(() => window.gameTest.dun.plan().rooms.map(r => Math.floor((r.z0 + r.z1) / 2)));
+    for (const z of rooms2) { await page.evaluate(z => { const D = window.gameTest.dun; D.goTo(6, z); D.kitTick(0.25); }, z); await page.waitForTimeout(400); }
+    assert.equal(await page.evaluate(() => window.__fl.links), 0, 'the next floor too: no shader program made inside a frame');
+    assert.deepEqual(errors, []);
+  }, { saves: [shoreGame()], init: FRAME_LINKS }));
 test('EPIC-8: the Quests tab shows today\'s 3, the special quest, errands, dungeons found and the Golden glow line; a shuffle asks first and lowers the reward', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     const r = await page.evaluate(() => {
