@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.296: the home page opens again (Nick's report of 11 Dec 2026: 500 MIDDLEWARE_INVOCATION_FAILED)
+- dreneric.com/ showed Vercel's error page "500 MIDDLEWARE_INVOCATION_FAILED" since the 11 Dec push (Nick, on an Android phone; the Vercel logs show it for every visitor, every region). Cause: the home page's middleware (SPEC-102 part H, 0.6.279) imported `api/_site-logic.mjs`. Vercel compiles `middleware.js` to CommonJS, so that import became a require() of an ES module and the middleware crashed on load (ERR_REQUIRE_ESM), before its try/catch could serve the page as it is.
+- `middleware.js` now imports nothing: the few rules it needs (clean settings, Search Console tags, the app's structured data) are copied into it between marker lines. Reading the URL moved inside the try, and the settings call has a 3-second limit, so the page is always served even if the settings fail.
+- Tests: search-and-visits.test.mjs, two "0.6.296 bug" tests: no import or require in the middleware and its copy gives the same HTML as api/_site-logic.mjs; and the middleware loaded as CommonJS (the way Vercel runs it) with require() forbidden serves the plain page when the settings call fails. Both fail on 0.6.295. BUGS.md row, LESSONS.md line (Sign-in and the website).
+- Checked: the syntax check, the fast tests, the home page on the live site after the release (see VERSIONS.md). Not checked: on Nick's phone. The game itself did not change.
+
 ## 0.6.295: a real toll chest (Nick's report of 11 Dec 2026: "the jar...is words")
 - The Exact change room: the "In the box" word sign is now the KayKit chest (CC0, already in the game) at the gate, under the toll sign. A coin stack (KayKit coin_stack_medium, now loaded with every dungeon look) appears on the chest for each coin paid, and a brass plate on its front shows the total. The coins are gold discs standing on stone pedestals with their value on both faces (bigger values are bigger coins); a chosen coin turns blue-rimmed and waits in front of the chest. Without the look's models a wooden box stands in.
 - New pieces any room kind can use: `coin` (dunCoin) and `kit` (dunKitPiece: a kit model with coin stacks and a number plate).

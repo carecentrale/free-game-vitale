@@ -159,6 +159,29 @@ test('part H and done when 14: the Search Console code is written into the home 
   assert.match(mw, /\/api\/site-settings/, 'reads the CDN copy, not the database');
 });
 
+test('0.6.296 bug (home page 500 MIDDLEWARE_INVOCATION_FAILED): the middleware imports nothing, and its copy of the rules matches api/_site-logic.mjs', () => {
+  const mw = read('middleware.js');
+  // Vercel compiles middleware.js to CommonJS: an import of an .mjs file became require() of an ES module and crashed on load
+  assert.doesNotMatch(mw, /^\s*import\s/m, 'no import statements');
+  const code = mw.split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
+  assert.doesNotMatch(code, /\brequire\s*\(|\bimport\s*\(/, 'no require() or import()');
+  const start = mw.indexOf('// ---- site-logic copy'), end = mw.indexOf('// ---- end site-logic copy');
+  assert.ok(start > 0 && end > start, 'the copied rules sit between the marker lines');
+  const copy = new Function(mw.slice(start, end) + 'return { cleanSettings, withHomeTags, OFF };')();
+  const page = '<html><head><title>x</title></head><body></body></html>';
+  const cases = [null, 'x', {}, OFF, { counts: true, gsc: ['aB3dE_x9-ExampleCode12345'], play: true },
+    { gsc: ['"><script>alert(1)</script>', 'okCode_12345', 7], play: 1, ga: 'G-AB12CD34EF' }, { play: true }];
+  for (const c of cases) {
+    assert.deepEqual(copy.cleanSettings(c), cleanSettings(c));
+    assert.equal(copy.withHomeTags(page, c), withHomeTags(page, c));
+  }
+  assert.deepEqual(copy.OFF, OFF);
+  // fail open: everything, even reading the URL, is inside the try, and the settings call has a time limit
+  const body = mw.slice(mw.indexOf('export default async function middleware'));
+  assert.ok(body.indexOf('try {') < body.indexOf('new URL(request.url)'), 'URL read inside the try');
+  assert.match(body, /AbortSignal\.timeout\(\d+\)/);
+});
+
 test('part H: the admin card and the database refuse anything but an ID or a code; every change logged with Undo', () => {
   const mig = read('docs/migrations/0066_site_settings.sql');
   assert.ok(fs.existsSync(path.join(root, 'docs/migrations/0066_site_settings_rollback.sql')), 'a rollback file');
@@ -267,4 +290,20 @@ test('done when 13: the privacy page explains how the website counts visits; no 
   for (const f of walk('www')) assert.doesNotMatch(read(f), /no third-party analytics/i, f);
   const ev = read('docs/EVENTS.md');
   for (const k of ['vercel_page_view', 'google_analytics_page_view', 'site_settings_log']) assert.ok(ev.includes('| `' + k + '` |'), k);
+});
+
+test('0.6.296 bug: the middleware loads as CommonJS (the way Vercel runs it) with no other file, and serves the page when settings fail', async () => {
+  const src = read('middleware.js').replace(/^export const config/m, 'exports.config').replace(/^export default async function/m, 'exports.default = async function');
+  assert.doesNotMatch(src, /^\s*(import|export)\s/m, 'nothing left that CommonJS cannot load');
+  const mod = { exports: {} };
+  const calls = [];
+  const fakeFetch = async (u) => { calls.push(String(u)); if (String(u).endsWith('/api/site-settings')) throw new Error('down');
+    return new Response('<html><head></head><body>home</body></html>', { status: 200, headers: { 'content-type': 'text/html' } }); };
+  vm.runInNewContext(src, { exports: mod.exports, module: mod, require: () => { throw new Error('require is not allowed'); },
+    fetch: fakeFetch, URL, Headers, Response, AbortSignal, Promise, JSON, Object, Array, String });
+  assert.equal(JSON.stringify(mod.exports.config), '{"matcher":"/"}');
+  const res = await mod.exports.default({ url: 'https://dreneric.com/' });
+  assert.equal(res.status, 200);
+  assert.equal(await res.text(), '<html><head></head><body>home</body></html>', 'settings down: the page as it is');
+  assert.equal(await mod.exports.default({ url: 'not a url' }), undefined, 'a bad request falls through to the plain page');
 });
