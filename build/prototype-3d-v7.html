@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.301">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.302">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -759,6 +759,31 @@
   .hroll:disabled{opacity:.5}
   /* volume steps */
   .vol .vs{background:#e2c9a4!important}.vol .vs.on{background:var(--wg)!important}
+  /* the harbour card (0.6.301, SPEC-145): one line of the captain's, big picture tiles; a column of rows on a phone */
+  #tradePanel .skycard{text-align:center}#tradePanel .skymast{font-size:13px;font-weight:800;opacity:.75;letter-spacing:.03em}
+  #tradePanel .skysay{display:flex;align-items:center;gap:10px;margin:8px 0;text-align:left}
+  #tradePanel .skypic{display:inline-block;flex:none;width:48px;height:48px;background-size:contain;background-repeat:no-repeat;background-position:center;image-rendering:pixelated}
+  #tradePanel .skypic.face{width:64px;height:64px;border-radius:50%;background-color:#fff6e6;border:3px solid #d8b88a}
+  #tradePanel .skypic.big{width:120px;height:120px}#tradePanel .skypic.s{width:30px;height:30px;margin:0 1px}
+  #tradePanel .skybub{flex:1;position:relative;background:#fff6e6;border:3px solid #d8b88a;border-radius:16px;padding:10px 12px;font-size:18px;font-weight:800;line-height:1.25}
+  #tradePanel .skycount{display:flex;align-items:center;justify-content:center;gap:10px;font-size:22px;margin:6px 0 10px}
+  #tradePanel .skyout{display:block;width:100%;background:#fff6e6!important;color:var(--wt)!important;border:3px solid var(--wb)!important;box-shadow:none!important}
+  #tradePanel .skybtns{flex-direction:column;align-items:stretch;gap:8px}#tradePanel .skygo{width:100%;background:var(--wg)!important;color:#fff!important;font-size:20px}
+  #tradePanel .skylink{display:inline-block;min-height:44px;line-height:44px;padding:0 12px;text-decoration:underline;font-weight:800;cursor:pointer}
+  #tradePanel .skytiles{display:flex;gap:8px;margin:6px 0}
+  #tradePanel .skytile{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff6e6;border:3px solid #d8b88a;border-radius:16px;padding:10px 8px}
+  #tradePanel .skypics{display:flex;justify-content:center;align-items:center;min-height:48px}
+  #tradePanel .skyt{display:flex;flex-direction:column;gap:2px;flex:1}#tradePanel .skyt b{font-size:16px;line-height:1.15;hyphens:auto}#tradePanel .skyt small{font-size:14px;opacity:.85}
+  #tradePanel .skytile .tbuy{width:100%;min-height:56px}
+  #tradePanel .skyh{font-weight:900;font-size:18px}
+  #tradePanel .skyring{position:relative;width:min(100%,440px);aspect-ratio:1/1;margin:6px auto}
+  #tradePanel .skyring::before{content:'';position:absolute;inset:9%;border:3px dashed #c9ab84;border-radius:50%}
+  #tradePanel .skystop{position:absolute;transform:translate(-50%,-30%);display:flex;flex-direction:column;align-items:center;width:23%}
+  #tradePanel .skystop .skypic{width:46px;height:46px;border-radius:50%;background-color:#fff6e6;border:3px solid #c9ab84;background-size:80%}
+  #tradePanel .skystop.me .skypic{border-color:var(--wg);background-color:#dff3d6}#tradePanel .skystop.gold .skypic{border-color:#d9a400;background-color:#ffe9a6}
+  #tradePanel .skyname{font-size:12px;font-weight:800;line-height:1.1;margin-top:2px;hyphens:auto;overflow-wrap:anywhere}#tradePanel .skyname b{display:block;color:#2e7d2e}
+  #tradePanel .skyship{position:absolute;left:50%;top:50%;width:56px;height:56px;transform:translate(-50%,-50%);background-size:contain;background-repeat:no-repeat;opacity:.35}
+  @media (max-width:560px){#tradePanel .skytiles{flex-direction:column}#tradePanel .skytile{flex-direction:row;text-align:left}#tradePanel .skytile .tbuy{width:auto;min-width:96px}#tradePanel .skypics{min-width:60px}#tradePanel .skystop .skypic{width:38px;height:38px}#tradePanel .skyname{font-size:11px}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -3276,7 +3301,7 @@ const SKY_TEXT = {
   chart: 'A sky chart! Hesper drew it long ago. A secret island joins your tour!', charts: "Hesper's sky charts: {n} of {t} found",
   secretBelow: '{name} is right below us! Hop over the rail with your umbrella.',
   walkOn: 'When an airship ties up, walk the gangplank. Your ticket is used as you step aboard.',
-  noTicket: "No ticket yet? Here's how to earn one.", ticketPlease: 'Ticket, please! You can earn one at any Lanternmast.',
+  noTicket: "No ticket yet? Here's how to earn one!", ticketPlease: 'Ticket, please! You can earn one at any Lanternmast.',
   rideHint: 'Walk off at a stop, or over the rail.', atWheel: 'At the wheel', pilotHi: 'Fair winds! What would you like to know?',
   ask4: ['Where are we going?', 'How do I get off?', 'Tell me about this airship', 'Can I steer?'],
   aDocked: 'We are tied up at {here}. Next stop: {next}.', aFlying: 'Next stop: {next}. After that, {after}.',
@@ -3291,6 +3316,13 @@ const SKY_TEXT = {
   upLine: 'Hold still, little wings. There! Better than new.', lookBuy: '{name}: {gems} gems', lookHave: 'Yours! Wear it from My looks.',
   chestFirst: 'You reached the top! A chest of {gems} gems from the Spannerlys.', chestDay: 'A little something: {gems} gems. Come back tomorrow for more.', chestLater: 'The chest is empty today. It fills up again tomorrow.',
   climbHint: 'Jump from gear to gear to reach the chest at the top!', islandHi: '{name}!',
+  // 0.6.301 (SPEC-145): the simpler harbour card. Six lines of the captain's, one picked a day for each Lanternmast
+  hello6: ['Hop aboard when the next airship ties up!', 'The wind is kind today. Ready to fly?', 'Mind the gangplank, and hold onto your hat!', 'Every island is waiting for you up there.', 'The lanterns are lit and the sky is wide.', 'An airship comes round soon. No hurry!'],
+  ticketOne: '1 sky ticket', ticketsN: '{n} sky tickets', seeRoute: 'See where we fly', more: 'Get more tickets', moreLine: "Here's how to earn another one!",
+  tileChore: 'Bring {n} wood, stone or dirt', tileChoreMix: 'Bring wood, stone or dirt', tileHave: 'You have {have} of {n}',
+  tileCastle: 'Help a castle', tileCastleLine: 'Some castle missions give a ticket', showMe: 'Show me',
+  noMission: 'No castle needs a hand right now. Try my chore!', starShown: 'I put a star on your map. Off you go!',
+  thankYou: 'Thank you!', route: 'Where we fly', routeLine: 'Round and round we go, every island, every day.', youHere: 'You are here',
 };
 // The ten airships (SUP-006): each built from parts in code. balloon: 'round', 'two' (two round balloons) or 'cigar';
 // hull, sail, balloon colours; prop: propellers; fig: the figurehead; len: length compared with the owner's size
@@ -9392,7 +9424,7 @@ function renderBag() {
     `<div id="bagSlotNote" style="margin-top:8px;opacity:.85;font-size:14px">${txt('Tap an item to put it in quick bar slot {0}.', [sel + 1])}</div>` +
     `<div style="margin-top:4px;opacity:.85;font-size:14px">${txt('Bag full? Tap Drop to put one on the ground. It stays there for 5 minutes.')}</div>` +
     `<div id="myGemsBtn" role="button" style="margin-top:8px;cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px"><span class="sw" style="background-image:url(${itemIcon('gem')})"></span>${txt('<b>Gems: {0}</b>', [inv.gem || 0])}<span style="opacity:.8;font-size:14px;text-decoration:underline">${txt('{0} my gems', [myGemsOpen ? 'Hide' : 'See'])}</span></div>` +
-    (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') + myMissionsHtml() + raftBagHtml() + (typeof wmBagHtml === 'function' ? wmBagHtml() : '') +
+    (myGemsOpen ? `<div id="myGems">${myGemsHtml()}</div>` : '') + myMissionsHtml() + skyBagHtml() + raftBagHtml() + (typeof wmBagHtml === 'function' ? wmBagHtml() : '') +
     `<div class="title" style="margin-top:10px">${txt('Recent')}</div><div class="grid" id="bagRecent" style="margin-top:4px">` +
     (recent.filter(id => inv[id] > 0 || gearOf(id)).map(id => `<div class="row" data-item="${id}"><span class="sw" style="background-image:url(${itemIcon(id)})"></span>${frLabel(id)}</div>`).join('') ||
      `<div style="opacity:.8;font-size:14px">${txt('Nothing yet')}</div>`) +
@@ -9520,9 +9552,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
-  { v: '0.6.301', title: 'Meet the wanderers', items: [
+  { v: '0.6.302', title: 'Meet the wanderers', items: [
     'Meet the wanderers! Heroes run by the game now roam every world, chopping, fishing, camping and diving. Look for the lantern.',
     'Tap a wanderer to say hello. The Worlds tab shows how many are in your world.',
+  ] },
+  { v: '0.6.301', title: 'A simpler harbour card', items: [
+    "Captain Gusterby's harbour card is much simpler: your tickets, where we fly, and three easy ways to earn a ticket.",
   ] },
   { v: '0.6.300', title: 'Play with a game controller', items: [
     'Play with a game controller! PlayStation, Xbox and Switch Pro controllers work on computers, tablets and phones. Press L3 to run.',
@@ -24379,7 +24414,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.301';
+const VERSION = '0.6.302';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29615,62 +29650,153 @@ function skyBuy(id, approved = false) {
 }
 const skyGoodName = id => id === 'umbrella' ? txt('spare umbrella') : id === 'hat_goggles' ? txt('sky goggles') : id === 'cape_backpack' ? txt('brass backpack') : /^glider_/.test(id) ? GLIDER_LEVELS[+id.slice(7) - 1].name + ' glider' : id;
 
-// ---- The harbour panel (SPEC-073), opened by tapping Captain Gusterby ----
+// ---- The harbour card (SPEC-073; simpler since 0.6.301, SPEC-145), opened by tapping Captain Gusterby ----
+// One thing at a time (Nick: the old panel was "way too busy"): the free first ticket (part C), the card with tickets (part A:
+// one line of the captain's, the count, See where we fly, Fair winds!), the card with no ticket (part B: up to three picture
+// tiles, the gem tile only when the hero can pay and the grown-up allows it), and where we fly (part D: the stops as a ring).
+// The captain's line is one sentence; problems are said by him in the world's words. Walking away closes the card.
+const skyPicCache = {};
+function skyPic(kind) {
+  if (skyPicCache[kind]) return skyPicCache[kind];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), circ = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+  if (kind === 'captain') {   // Captain Gusterby: a round face, white whiskers, the captain's hat and flying goggles
+    circ(32, 36, 20, '#f2c9a0'); g.fillStyle = '#f4f4f4'; g.beginPath(); g.ellipse(32, 47, 13, 6, 0, 0, Math.PI * 2); g.fill();
+    circ(25, 35, 2.5, '#3b2a1e'); circ(39, 35, 2.5, '#3b2a1e');
+    g.fillStyle = '#1a1a22'; g.fillRect(14, 14, 36, 8); g.fillRect(20, 4, 24, 12); g.fillStyle = '#d9b45a'; g.fillRect(20, 13, 24, 3);
+    g.strokeStyle = '#b8860b'; g.lineWidth = 3; for (const x of [25, 39]) { g.beginPath(); g.arc(x, 21, 4, 0, Math.PI * 2); g.stroke(); }
+  } else if (kind === 'lantern') {   // a Lanternmast: the mast and its warm lantern on top
+    g.fillStyle = '#6b4a2e'; g.fillRect(29, 24, 6, 36); g.fillStyle = '#b8860b'; g.fillRect(20, 20, 24, 4); g.fillRect(22, 6, 20, 3);
+    circ(32, 15, 9, '#ffd77a'); g.fillStyle = '#fff3c4'; g.fillRect(29, 10, 6, 10);
+  } else if (kind === 'island') {    // a cloud island: grass on a rock, a cloud under it
+    g.fillStyle = '#8a8a8a'; g.beginPath(); g.moveTo(12, 30); g.lineTo(52, 30); g.lineTo(32, 54); g.closePath(); g.fill();
+    g.fillStyle = '#4caf50'; g.fillRect(10, 26, 44, 6); circ(24, 20, 7, '#3d8b3d');
+    for (const [x, y, r] of [[16, 52, 7], [26, 55, 8], [38, 55, 8], [48, 52, 7]]) circ(x, y, r, '#ffffff');
+  } else if (kind === 'castle') {    // a castle with a flag
+    g.fillStyle = '#9a9a9a'; g.fillRect(10, 26, 44, 30); g.fillRect(10, 18, 10, 10); g.fillRect(44, 18, 10, 10); g.fillRect(27, 14, 10, 14);
+    g.fillStyle = '#5a3a22'; g.fillRect(27, 40, 10, 16); g.fillStyle = '#3b2a1e'; g.fillRect(31, 2, 2, 14); g.fillStyle = '#c0392b'; g.fillRect(33, 2, 12, 7);
+  }
+  return (skyPicCache[kind] = c.toDataURL());
+}
+// The captain's line of the day at this Lanternmast: one of six, from the seed, the Lanternmast and the Toronto day
+function skyHelloLine(i) { const L = SKY_TEXT.hello6, n = staffDayNum(); return L[Math.floor(hash3(i + 1, n, 917, seed + 4461) * L.length) % L.length]; }
+// The nearest castle where a mission that gives a sky ticket is open now (every castle's courtyard has the four vendors)
+function skyTicketCastle() {
+  if (!MISSION_JOBS.some(j => { const o = vendorOffer(j); return o && o.ticket; })) return null;
+  let best = null, bd = 1e9;
+  for (const c of castlesIn(Math.floor(px - 900), Math.floor(pz - 900), Math.ceil(px + 900), Math.ceil(pz + 900))) {
+    const [x, z] = castleMid(c), d = Math.hypot(x - px, z - pz);
+    if (d < bd) { bd = d; best = { c, x, z }; }
+  }
+  return best;
+}
+let skyMapStar = null, skyStarHook = false;   // the castle Show me starred on the map: { x, z }, while it is the map's goal
+function skyShowCastle() {
+  const t = skyTicketCastle();
+  if (!t) return false;
+  if (!skyStarHook) {   // the map's list is made further down the file: joined on first use, never at start-up
+    skyStarHook = true;
+    mapDrawHooks.push((g, s, to, dpr) => {
+      if (!skyMapStar || !mapGoal || mapGoal.x !== skyMapStar.x || mapGoal.z !== skyMapStar.z) { skyMapStar = null; return; }
+      const p = to(skyMapStar.x, skyMapStar.z); mapStar(g, p[0], p[1] - 16 * dpr, 11 * dpr, '#ffd43b');
+    });
+  }
+  const p = { kind: 'castle', id: castleId(t.c), name: t.c.name || txt('the castle'), x: Math.round(t.x), z: Math.round(t.z) };
+  mapShowWay(p); skyMapStar = { x: p.x, z: p.z }; mapDirty = true;
+  return true;
+}
 function skyOpenHarbour(o, force = false) {
   if (tradePanel || (!force && anyPanelOpen())) return;
   dunHint('captain');   // 0.6.163 (SPEC-086)
   const el = document.createElement('div');
   el.id = 'tradePanel';
-  tradePanel = { sky: 'harbour', o, el, tab: 'tour', ask: null };
+  // view: 'first' (part C), 'card' (part A or B by the tickets), 'more' (part B with tickets), 'route' (part D)
+  tradePanel = { sky: 'harbour', o, el, view: 'card', ask: null };
   el.addEventListener('click', async e => {
     const P = tradePanel, b = e.target.closest('[data-sky]');
     if (e.target.closest('.qnot')) { closeTrade(); return; }
     if (!b || !P) return;
     const what = b.dataset.sky;
     sfx('tap');
-    if (what === 'tour' || what === 'friend') { P.tab = what; return skyRenderHarbour(); }
-    if (what === 'first') return skyRenderHarbour(skyFirstTicket());
+    if (what === 'thanks') { P.view = 'card'; return skyRenderHarbour(); }
+    if (what === 'route') { P.view = 'route'; return skyRenderHarbour(); }
+    if (what === 'more') { P.view = 'more'; return skyRenderHarbour(); }
     if (what === 'chore') return skyRenderHarbour(skyChoreGive());
+    if (what === 'castle') { if (skyShowCastle()) { closeTrade(); say(SKY_TEXT.captain + ': ' + SKY_TEXT.starShown, 3500); return; } return skyRenderHarbour(SKY_TEXT.noMission); }
     if (what === 'buy') { const r = skyBuy('sky_ticket'); if (r && r.ask && !r.poor) { P.ask = r; return skyRenderHarbour(r.ask); } P.ask = null; return skyRenderHarbour(r && r.ask ? r.ask : r); }   // short of gems: no grown-up to ask (0.6.151)
-    if (what === 'ask' && P.ask) { const msg = await askGrownUp(P.ask.what, P.ask.label, P.ask.gems); return skyRenderHarbour(msg); }
+    if (what === 'ask' && P.ask) { const msg = await askGrownUp(P.ask.what, P.ask.label, P.ask.gems); P.ask = null; return skyRenderHarbour(msg); }
   });
   document.body.appendChild(el);
   paused = true;
   if (!skyHero.seen) { skyHero.seen = true; saveGame(); }
-  skyRenderHarbour(SKY_TEXT.greet);
+  // part C: the first tap on any captain in a saved game hands over the free ticket, once
+  if (skyParentOn() && !skyHero.first && SKY.first && skyFirstTicket()) tradePanel.view = 'first';
+  skyRenderHarbour();
   sfx('open');
 }
+// The stops as chips (the captain at the wheel's "Where are we going?")
 function skyStopsHtml(here) {
   const P = skyPlan();
   return `<div class="skystops" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">` + P.stops.map((s, i) => `<span style="padding:3px 9px;border-radius:999px;font-size:14px;background:${i === here ? 'var(--wg);color:#fff' : 'var(--wp2)'}">${esc(s.kind === 'harbour' ? SKY_TEXT.harbourShort + ' (' + s.castle + ')' : s.name)}${i === here ? ' (' + esc(SKY_TEXT.here) + ')' : ''}</span>`).join('') + '</div>';
 }
+// Part D: every stop of this world's tour in order as a ring of round pictures, the hero's stop green ("You are here"),
+// the secret islands of the hero's charts in gold where the airship passes over them. Nothing to tap on a stop.
+function skyRouteHtml(here) {
+  const P = skyPlan(), sec = skySecretStops(P, skyHero.charts), ring = [];
+  P.stops.forEach((s, i) => { ring.push({ s, i, pic: s.kind === 'harbour' ? 'lantern' : 'island', name: s.kind === 'harbour' ? s.castle : s.name }); for (const I of sec) if (I.leg === i) ring.push({ s: I, i: -1, pic: 'island', name: I.name, gold: true }); });
+  const n = ring.length, R = 41;
+  return `<div class="skyring" aria-label="${esc(SKY_TEXT.route)}">` + ring.map((r, k) => {
+    const a = -Math.PI / 2 + k * Math.PI * 2 / Math.max(1, n), x = 50 + Math.cos(a) * R, y = 50 + Math.sin(a) * R, me = r.i === here && here >= 0;
+    return `<div class="skystop${me ? ' me' : ''}${r.gold ? ' gold' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><span class="skypic" style="background-image:url(${skyPic(r.pic)})"></span><span class="skyname">${esc(r.name)}${me ? '<b>' + esc(SKY_TEXT.youHere) + '</b>' : ''}</span></div>`;
+  }).join('') + `<span class="skyship" style="background-image:url(${skyPic('lantern')})"></span></div>`;
+}
+// The tiles of part B: the chore, a castle mission, and gems (only when the hero has enough and the grown-up allows it)
+function skyTilesHtml() {
+  const c = skyChore(), have = skyChoreHave(c), same = SKY.chores.every(x => x === SKY.chores[0]), tiles = [];
+  const pic = u => `<span class="skypic" style="background-image:url(${u})"></span>`;
+  const tile = (pics, title, line, btn, on = true) => `<div class="skytile"><span class="skypics">${pics}</span><div class="skyt"><b>${esc(title)}</b><small>${esc(line)}</small></div>${btn.replace('class="tbuy"', on ? 'class="tbuy"' : 'class="tbuy off"')}</div>`;
+  tiles.push(tile(['wood_floor', 'stone', 'dirt'].map(id => `<span class="skypic s" style="background-image:url(${itemIcon(id)})"></span>`).join(''), same ? fillText(SKY_TEXT.tileChore, { n: c.n }) : SKY_TEXT.tileChoreMix, fillText(SKY_TEXT.tileHave, { have, n: c.n }), `<button class="tbuy" data-sky="chore">${esc(fillText(SKY_TEXT.choreGive, { n: c.n, thing: c.word }))}</button>`, have >= c.n));
+  tiles.push(tile(pic(skyPic('castle')), SKY_TEXT.tileCastle, SKY_TEXT.tileCastleLine, `<button class="tbuy" data-sky="castle">${esc(SKY_TEXT.showMe)}</button>`));
+  const price = skyPrice('sky_ticket');
+  if (skyGemTileOn()) tiles.push(tradePanel && tradePanel.ask && tradePanel.ask.what
+    ? tile(pic(itemIcon('gem')), txtK('Buy with gems'), tradePanel.ask.ask, `<button class="tbuy" data-sky="ask">${esc(SKY_TEXT.ask)}</button>`)
+    : tile(pic(itemIcon('gem')), txtK('Buy with gems'), txtK('{0} gems', [price]), `<button class="tbuy" data-sky="buy">${esc(txtK('Buy'))}</button>`));
+  return `<div class="skytiles">${tiles.join('')}</div>`;
+}
+// The gem tile: only with enough gems, the grown-up's Buy sky tickets with gems On and tickets for sale (no price otherwise)
+function skyGemTileOn() { return skyGemsOn() && skySells('sky_ticket') && (inv.gem || 0) >= skyPrice('sky_ticket'); }
 function skyRenderHarbour(note = '') {
   const P = tradePanel;
   if (!P || P.sky !== 'harbour') return;
-  const s = P.o.s, tabs = [['tour', SKY_TEXT.tabTour], ['friend', SKY_TEXT.tabFriend]].map(([k, l]) => `<button class="tbuy${k === P.tab ? '' : ' off'}" data-sky="${k}" style="flex:1">${esc(l)}</button>`).join('');
-  const chip = `<span class="tchip">&#127915; ${skyTickets()}</span>`;
-  let body = '';
-  if (P.tab === 'friend') body = `<div class="qmsg">${esc(SKY_TEXT.soon)}</div>`;
-  else if (!skyParentOn()) body = `<div class="qmsg">${esc(SKY_TEXT.resting)}</div>`;
-  else {
-    body = `<div class="qmsg" style="font-weight:800">${esc(SKY_TEXT.intro)}</div>` + skyStopsHtml(P.o.i) + `<div style="font-size:14px;margin:4px 0">${esc(SKY_TEXT.howTo)}</div>`;
-    if (skyTickets() > 0) body += `<div class="trow"><div class="tside"><b>${esc(fillText(SKY_TEXT.tickets, { n: skyTickets() }))}</b><br><small>${esc(SKY_TEXT.walkOn)}</small></div></div>`;
-    const ways = [];
-    if (!skyHero.first && SKY.first) ways.push(`<div class="trow"><div class="tside">${esc(SKY_TEXT.wayFirst)}</div><button class="tbuy" data-sky="first">${txt('OK')}</button></div>`);
-    const c = skyChore(), have = skyChoreHave(c), thing = c.word;
-    ways.push(`<div class="trow"><div class="tside"><small>${esc(fillText(SKY_TEXT.choreAny, { a: SKY.chores[0], b: SKY.chores[1], c: SKY.chores[2] }))}</small></div></div>`);
-    ways.push(`<div class="trow"><div class="tside"><span>${esc(fillText(SKY_TEXT.wayChore, { line: fillText(c.line, { n: c.n }) }))}<br><small>${esc(fillText(SKY_TEXT.choreNeed, { have, n: c.n }))}</small></span></div><button class="tbuy${have >= c.n ? '' : ' off'}" data-sky="chore">${esc(fillText(SKY_TEXT.choreGive, { n: c.n, thing }))}</button></div>`);
-    ways.push(`<div class="trow"><div class="tside">${esc(SKY_TEXT.wayMission)}</div></div>`);
-    if (skyGemsOn() && skySells('sky_ticket')) {
-      ways.push(P.ask && P.ask.what ? `<div class="trow"><div class="tside">${esc(P.ask.ask)}</div><button class="tbuy" data-sky="ask">${esc(SKY_TEXT.ask)}</button></div>`
-        : (inv.gem || 0) >= skyPrice('sky_ticket') ? `<div class="trow"><div class="tside">${esc(SKY_TEXT.getTicket)}</div><button class="tbuy" data-sky="buy">${esc(fillText(SKY_TEXT.buy, { gems: skyPrice('sky_ticket') }))}</button></div>`
-        : `<div class="trow"><div class="tside">${esc(SKY_TEXT.getTicket)}<br><small>${esc(SKY_TEXT.gemsShort)}</small></div><button class="tbuy off" disabled>${esc(SKY_TEXT.gemsShortBtn)}</button></div>`);   // not enough gems: no price shown (SPEC-073); 0.6.151: no grown-up to ask until top-ups exist, so it says to keep collecting
-    }
-    body += `<div class="qlvl" style="margin-top:8px;font-weight:800">${esc(SKY_TEXT.waysTitle)}</div><div class="tlist">${ways.join('')}</div>` +
-      `<div style="font-size:14px;margin-top:6px">${esc(fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }))}</div>`;
+  const s = P.o.s, n = skyTickets();
+  if (typeof note !== 'string') note = '';
+  let line = note, body = '', btns = `<button class="qnot skygo">${esc(SKY_TEXT.bye)}</button>`;
+  if (!skyParentOn()) line = SKY_TEXT.resting;
+  else if (P.view === 'first') {   // part C
+    line = SKY_TEXT.first;
+    body = `<div class="skybig"><span class="skypic big" style="background-image:url(${itemIcon('sky_ticket')})"></span></div>`;
+    btns = `<button class="tbuy skygo" data-sky="thanks">${esc(SKY_TEXT.thankYou)}</button>`;
+  } else if (P.view === 'route') {   // part D
+    body = `<div class="skyh">${esc(SKY_TEXT.route)}</div>` + skyRouteHtml(P.o.i);
+    line = line || SKY_TEXT.routeLine;
+  } else if (n > 0 && P.view === 'card') {   // part A
+    line = line || skyHelloLine(P.o.i);
+    body = `<div class="skycount"><span class="skypic" style="background-image:url(${itemIcon('sky_ticket')})"></span><b>${esc(fillText(n === 1 ? SKY_TEXT.ticketOne : SKY_TEXT.ticketsN, { n }))}</b></div>` +
+      `<button class="tbuy skyout" data-sky="route">${esc(SKY_TEXT.seeRoute)}</button>`;
+    btns = `<button class="qnot skygo">${esc(SKY_TEXT.bye)}</button><div><span class="skylink" role="button" data-sky="more">${esc(SKY_TEXT.more)}</span></div>`;
+  } else {   // part B
+    line = line || (n > 0 ? SKY_TEXT.moreLine : SKY_TEXT.noTicket);
+    body = skyTilesHtml();
   }
-  P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(s.name.charAt(0).toUpperCase() + s.name.slice(1))}</div>${chip}${gemChip()}</div><div class="qlvl">${esc(SKY_TEXT.captain)}</div>` +
-    `<div style="display:flex;gap:6px;margin:6px 0">${tabs}</div>${body}<div class="qmsg">${esc(typeof note === 'string' ? note : '')}</div><div class="qrow"><button class="qnot">${esc(SKY_TEXT.bye)}</button></div></div>`;
+  const mast = s.castle ? fillText(SKY_TEXT.harbour, { castle: s.castle }) : s.name;   // in the chosen language (the plan keeps the English name)
+  P.el.innerHTML = `<div class="qbox skycard"><div class="skymast">${esc(mast.charAt(0).toUpperCase() + mast.slice(1))}</div>` +
+    `<div class="skysay"><span class="skypic face" style="background-image:url(${skyPic('captain')})"></span><div class="skybub">${esc(line)}</div></div>${body}<div class="qrow skybtns">${btns}</div></div>`;
+}
+// The bag's Sky ticket row (SPEC-145 part E): the tickets and Hesper's sky charts, once the hero has met the captain
+function skyBagHtml() {
+  if (!skyParentOn() || !(skyHero.seen || skyTickets() > 0 || skyHero.charts.length)) return '';
+  return `<div class="title" style="margin-top:10px">${esc(SKY_TEXT.bag)}</div><div class="row" id="skyBagRow" style="flex-wrap:wrap;gap:6px"><span class="sw" style="background-image:url(${itemIcon('sky_ticket')})"></span>` +
+    `<b>${esc(fillText(SKY_TEXT.tickets, { n: skyTickets() }))}</b><span style="font-size:14px;flex:1 1 60%">${esc(fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }))}</span></div>`;
 }
 
 // ---- Riding the Skyround (SPEC-074; walking aboard since 0.6.145) ----
@@ -29781,7 +29907,7 @@ function skyPilotAnswer(q, o) {
   if (q === 'off') return skyHasGlider() ? SKY_TEXT.aOffGlider : SKY_TEXT.aOff;
   if (q === 'about') return SKY_SHIPS[o.kind].about;
   if (q === 'steer') return SKY_TEXT.aSteer;
-  return SKY_TEXT.pilotHi;
+  return SKY_TEXT.intro;   // 0.6.301 (SPEC-145): the line taken off the harbour card is said on deck
 }
 function skyRenderPilot(q) {
   const P = tradePanel;
@@ -35872,7 +35998,7 @@ window.gameTest = {
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
-    give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, items: (o) => { for (const [k, v] of Object.entries(o)) inv[k] = v; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },
+    give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, items: (o) => { for (const [k, v] of Object.entries(o)) inv[k] = v; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gemsNow: () => inv.gem || 0, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },
     harbour: i => { const P = skyPlan(), s = P.stops.find(x => x.id === P.harbours[i || 0].id); skyOpenHarbour({ s, i: P.stops.indexOf(s) }, true); return !!tradePanel; },
     workshop: () => { const I = skyPlan().islands.find(x => x.workshop); if (I) skyOpenWorkshop(I, true); return !!tradePanel; },
     html: () => tradePanel && tradePanel.sky ? tradePanel.el.innerHTML : '', tap: sel => { const b = tradePanel && tradePanel.el.querySelector(sel); if (b) b.click(); return !!b; }, close: () => closeTrade(),
@@ -35885,7 +36011,7 @@ window.gameTest = {
     local: j => { const o = skyShipObjs[j || 0]; return o && o.s ? skyLocal(o.s, px, py, pz) : null; }, toShip: (j, l) => { const o = skyShipObjs[j || 0]; if (o && o.s) { [px, py, pz] = skyWorldOf(o.s, l); vx = vy = vz = 0; } },
     pilot: (j = 0) => { skyOpenPilot(j, true); return !!tradePanel; }, onPos: () => skyBodiesHit(px, py - 0.05, pz), chart: i => skyChartFound(i), riddle: () => skyRiddleChart(), chest: () => { const I = skyPlan().islands.find(x => x.extra === 'challenge'); return I ? skyChestOpen(I) : null; },
     block: (x, y, z) => get(x, y, z), parent: o => { parentCfg = { ...(parentCfg || {}), ...o }; }, seen: () => evSeen.filter(e => /^(sky_|tour_|island_|captain_)/.test(e)), card: () => vitalCardHtml('next', { pics: tutPics(), done: { sky: skyHero.first } }),
-    float: () => skyFloat, gusts: () => skyGusts, badges: () => badgesHtml(), shift: ms => { skyTimeShift += ms; return skyTimeShift; }, dockIn: (i, j = 0) => { const P = skyPlan(), t0 = trustedNow() + skyTimeShift; for (let k = 0; k < 4000; k++) { const s = skyShipAt(P, SKY, j, t0 + k * 500, skyDeckAt); if (s && s.stop === i) return k * 500; } return -1; }, stopIndex: id => skyPlan().stops.findIndex(s => s.id === id), save: () => airSave(), load: a => skyLoadHero(a), resume: () => skyResume() },
+    float: () => skyFloat, gusts: () => skyGusts, badges: () => badgesHtml(), shift: ms => { skyTimeShift += ms; return skyTimeShift; }, dockIn: (i, j = 0) => { const P = skyPlan(), t0 = trustedNow() + skyTimeShift; for (let k = 0; k < 4000; k++) { const s = skyShipAt(P, SKY, j, t0 + k * 500, skyDeckAt); if (s && s.stop === i) return k * 500; } return -1; }, stopIndex: id => skyPlan().stops.findIndex(s => s.id === id), star: () => skyMapStar && mapGoal ? { x: skyMapStar.x, z: skyMapStar.z, goal: [mapGoal.x, mapGoal.z] } : null, save: () => airSave(), load: a => skyLoadHero(a), resume: () => skyResume() },
   // SPEC-050 I (0.6.119): choose several, for the tests
   choose: { set: ids => { chosen = new Set(ids); }, get chosen() { return [...chosen]; }, sale: offers => chosenSale(offers), sell: sellChosen, back: takeSaleBack, bin: binChosen, binBack: takeBinBack },
   // SPEC-050 H (0.6.117): castle restoration, for the tests

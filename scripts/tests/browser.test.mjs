@@ -5437,14 +5437,14 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
       out.harbours = P.harbours.length; out.islands = P.islands.length;
       out.open = S.harbour(0);
       out.noBoardButton = !S.html().includes('data-sky="board"');
-      out.waysShown = S.html().includes('Ways to get a sky ticket');
-      S.close();
+      out.waysShown = S.html().includes('Your first flight is on me!');   // 0.6.301 (SPEC-145 part C): the first tap hands over the free ticket
+      S.close(); S.give(-S.hero().tickets);
       // the chore (Nick, 2 Dec 2026: "I can't get any wood"): with no wood, the captain takes stone or dirt
       { const t0 = S.hero().tickets; S.items({ wood_floor: 0, stone: 0, dirt: 12 }); S.harbour(0); const h = S.html();
-        out.chore = { dirtBtn: /Give 10 dirt/.test(h), anyLine: h.includes('The captain takes 10 wood, 10 stone or 10 dirt') };
+        out.chore = { dirtBtn: /Give 10 dirt/.test(h), anyLine: h.includes('Bring 10 wood, stone or dirt') };
         S.tap('[data-sky="chore"]'); out.chore.ticket = S.hero().tickets - t0; S.close(); S.give(-out.chore.ticket); }
       // short of gems (Nick, 2 Dec 2026): no dead-end "Ask a grown-up", no price, a plain "Not yet"
-      { S.gemsSet(15); S.harbour(0); const h = S.html(); out.short = { noAsk: !h.includes('Ask a grown-up'), notYet: h.includes('Not enough gems yet'), noPrice: !/Buy one for/.test(h), wood: !/wood floor/i.test(h) }; S.close(); }
+      { S.gemsSet(15); S.harbour(0); const h = S.html(); out.short = { noAsk: !h.includes('Ask a grown-up'), notYet: !h.includes('Buy with gems'), noPrice: !/\d+ gems/.test(h), wood: !/wood floor/i.test(h) }; S.close(); }
       // an airship ties up at the harbour
       const i = S.stopIndex(h.id);
       let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
@@ -5455,8 +5455,8 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
       out.platform = Math.abs(window.gameProbe().py - (M.oy + M.h)) < 0.05;
       // no ticket: the hero stays on the gangplank and the captain shows the ways to earn one
       S.walk(c, s, 60);
-      out.noTicket = { here: S.ship(bj).here, ride: !!S.ride(), panel: S.html().includes("No ticket yet? Here's how to earn one.") };
-      S.tap('[data-sky="first"]'); S.close();
+      out.noTicket = { here: S.ship(bj).here, ride: !!S.ride(), panel: S.html().includes("No ticket yet? Here's how to earn one!") };
+      S.close(); S.give(1);
       out.tickets0 = S.hero().tickets;
       onPlatform();
       S.walk(c, s, 60);
@@ -5510,6 +5510,59 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
     assert.ok(r.seen.includes('tour_boarded h0') && r.seen.includes('tour_left jump') && r.seen.includes('sky_ticket_earned first'), JSON.stringify(r.seen));
     assert.ok(r.climb.top > r.climb.h - 0.1, 'walked up the stair to the platform ' + JSON.stringify(r.climb));
     assert.ok(r.lift.hi > r.lift.h - 0.1 && r.lift.lo < r.lift.y0 + 0.1, 'the lift went up and down ' + JSON.stringify(r.lift));
+    assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+  }));
+
+// ---- SPEC-145 (0.6.301): a simpler harbour card ----
+test('SPEC-145: the harbour card shows one thing at a time: the free first ticket once, the card with tickets, three tiles with none, the gem tile only when the hero can pay, Show me, where we fly', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    const r = await page.evaluate(() => {
+      const S = window.gameTest.sky, g = window.gameTest, P = S.plan(), h = P.harbours[0], out = {};
+      g.setPos(h.land[0], h.land[1] + 0.2, h.land[2]); g.stepFrames(Array(5).fill(0.05));
+      const text = () => S.html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const keys = () => [...new Set([...S.html().matchAll(/data-sky="([a-z]+)"/g)].map(m => m[1]))].sort();
+      // part C: the first tap in a saved game hands over the free ticket, once
+      S.setHero({ first: false }); S.give(-S.hero().tickets);
+      S.harbour(0); out.first = { line: text().includes('Your first flight is on me! Hesper would want it so.'), tickets: S.hero().tickets, keys: keys() };
+      S.tap('[data-sky="thanks"]'); out.afterThanks = keys(); S.close();
+      S.harbour(0); out.again = text().includes('Your first flight'); S.close();
+      // part A: exactly the name, one line, the count, See where we fly, Fair winds! and Get more tickets
+      S.give(1); S.harbour(0);
+      out.a = { keys: keys(), count: text().includes('2 sky tickets'), fair: (S.html().match(/class="qnot/g) || []).length, more: text().includes('Get more tickets'),
+        gone: ["Friend's world", 'Coming soon', 'Ways to get a sky ticket', "Hesper's sky charts", 'Nobody left out', 'Walk off at any stop'].filter(w => text().includes(w)), buttons: (S.html().match(/<button/g) || []).length };
+      S.tap('[data-sky="route"]');
+      out.route = { stops: (S.html().match(/class="skystop/g) || []).length, me: (S.html().match(/class="skystop me/g) || []).length, here: text().includes('You are here'), gold: (S.html().match(/skystop gold/g) || []).length, n: P.stops.length };
+      S.close();
+      // part B: no ticket; 39 gems and a 40-gem ticket: two tiles, no gem tile, no price
+      S.give(-S.hero().tickets); S.gemsSet(39); S.harbour(0);
+      out.b39 = { tiles: (S.html().match(/class="skytile"/g) || []).length, price: /\d+ gems/.test(text()), line: text().includes("No ticket yet? Here's how to earn one!"), fair: text().includes('Fair winds!') };
+      S.close();
+      S.gemsSet(40); S.harbour(0);
+      out.b40 = { tiles: (S.html().match(/class="skytile"/g) || []).length, price: text().includes('40 gems') };
+      S.tap('[data-sky="buy"]'); out.bought = { tickets: S.hero().tickets, gems: S.gemsNow() };
+      S.close();
+      // Buy sky tickets with gems Off: no gem tile even with gems
+      S.give(-S.hero().tickets); S.gemsSet(500); S.parent({ sky_gems: false }); S.harbour(0); out.gemsOff = (S.html().match(/class="skytile"/g) || []).length; S.close(); S.parent({ sky_gems: true });
+      // Show me: no ticket mission open, the captain says so; with one, a star on the map and the card closes
+      g.missions.tickets(0); S.harbour(0); S.tap('[data-sky="castle"]'); out.none = { line: text().includes('No castle needs a hand right now. Try my chore!'), star: S.star() }; S.close();
+      g.missions.tickets(100); S.harbour(0); S.tap('[data-sky="castle"]'); out.star = { closed: S.html() === '', star: S.star() };
+      // Sky travel Off: the airships rest
+      S.parent({ sky_on: false }); S.harbour(0); out.off = text().includes('The airships are resting today.'); S.close(); S.parent({ sky_on: true });
+      return out;
+    });
+    assert.deepEqual(r.first, { line: true, tickets: 1, keys: ['thanks'] }, 'part C ' + JSON.stringify(r.first));
+    assert.deepEqual(r.afterThanks, ['more', 'route'], 'Thank you! shows part A');
+    assert.equal(r.again, false, 'the free ticket card never again in this saved game');
+    assert.deepEqual(r.a.keys, ['more', 'route']); assert.equal(r.a.count, true); assert.equal(r.a.fair, 1); assert.equal(r.a.more, true);
+    assert.deepEqual(r.a.gone, [], 'taken off the card'); assert.equal(r.a.buttons, 2, 'See where we fly and Fair winds!');
+    assert.equal(r.route.stops, r.route.n, 'every stop of the tour, and no secret island before its chart'); assert.equal(r.route.me, 1); assert.equal(r.route.here, true); assert.equal(r.route.gold, 0);
+    assert.deepEqual(r.b39, { tiles: 2, price: false, line: true, fair: true }, '39 gems: no gem tile, no price');
+    assert.deepEqual(r.b40, { tiles: 3, price: true }, '40 gems: the gem tile and its price');
+    assert.deepEqual(r.bought, { tickets: 1, gems: 0 }, 'Buy gives a ticket for 40 gems');
+    assert.equal(r.gemsOff, 2, 'grown-up switch Off: no gem tile');
+    assert.equal(r.none.line, true); assert.equal(r.none.star, null);
+    assert.equal(r.star.closed, true, 'Show me closes the card'); assert.ok(r.star.star && r.star.star.x === r.star.star.goal[0], 'a star on the map at the castle ' + JSON.stringify(r.star));
+    assert.equal(r.off, true);
     assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
   }));
 
@@ -8636,6 +8689,9 @@ const PANEL_STEPS = [
   ['controls keys', () => { document.getElementById('settingsBtn').click(); window.gameTest.ctl.screen('keys'); }, () => document.getElementById('settingsBtn').click()],   // SPEC-144
   ['controls touch', () => { document.getElementById('settingsBtn').click(); window.gameTest.ctl.screen('touch'); }, () => document.getElementById('settingsBtn').click()],   // SPEC-144
   ['controls pad', () => { document.getElementById('settingsBtn').click(); window.gameTest.ctl.screen('pad'); }, () => document.getElementById('settingsBtn').click()],   // SPEC-144
+  ['harbour no ticket', () => { const S = window.gameTest.sky; S.setHero({ first: true }); S.give(-S.hero().tickets); S.gemsSet(60); S.harbour(0); }, () => window.gameTest.sky.close()],   // SPEC-145 part B
+  ['harbour tickets', () => { const S = window.gameTest.sky; S.setHero({ first: true }); S.give(2); S.harbour(0); }, () => window.gameTest.sky.close()],   // SPEC-145 part A
+  ['harbour route', () => { const S = window.gameTest.sky; S.harbour(0); S.tap('[data-sky="route"]'); }, () => { const S = window.gameTest.sky; S.close(); S.give(-S.hero().tickets); }],   // SPEC-145 part D
   ['quiz', () => { const g = window.gameTest; if (!g.friend) g.callFriend('owl'); g.openQuiz(); }, () => { const d = document.querySelector('#quizPanel .qnot, #quizPanel .qdone'); if (d) d.click(); window.gameTest.removeFriend(); }],
 ];
 // A panel that is open must sit inside the screen, or scroll inside it

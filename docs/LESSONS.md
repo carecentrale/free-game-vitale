@@ -76,6 +76,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Test every new saved field by closing and reopening a game that has it, with each kind of value it can hold (0.6.142).
 - Never set a saved value back to new after it has been loaded (a `var x = new()` lower in the file undid the load) (0.6.172). It happened again to the game's server identity (`var tradeGame = null`, every start a new game on the server, 0.6.236): `scripts/tests/save-restore-order.test.mjs` now checks every load function of the restore block.
 - A call that creates something on the server once (a registration) shares one call when several parts ask at the same time (0.6.236).
+- A block written above a list made further down the file (`mapDrawHooks` is made with the map, near the end) must not use it at start-up: join it on first use, or the whole game stops at load with nothing on screen, and `scripts/start-order.mjs` does not see a call (0.6.301).
 - Errors before start-up need their own safety net, set up first on the page; a logger further down never sees them (0.6.144).
 - Check that newer browser drawing calls exist on older browsers (`roundRect`) before using them, or add a small stand-in (0.6.144).
 
