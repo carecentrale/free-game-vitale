@@ -684,11 +684,52 @@
       ]
     },
     {
+      "id": "tutor_subjects",
+      "part": "limits",
+      "group": "tutor",
+      "name": "Subjects",
+      "line": "Mirelo tutors the subjects on in What to teach."
+    },
+    {
+      "id": "tutor_mins",
+      "part": "limits",
+      "group": "tutor",
+      "name": "Study time a day",
+      "line": "Minutes at Mirelo's study desk each day (they also count toward Daily play time, if you set one). 20 minutes to start.",
+      "key": "tutor_mins",
+      "safe": [
+        10,
+        15,
+        20,
+        30,
+        45,
+        60,
+        0
+      ]
+    },
+    {
+      "id": "tutor_voice",
+      "part": "limits",
+      "group": "tutor",
+      "name": "Answer by voice",
+      "line": "'Hello Mirelo' and spoken answers are heard on this device only. Nothing is recorded, kept or sent. Off to start: turn it on in the Android app, in For grown-ups on that device."
+    },
+    {
       "id": "tutor_talks",
       "part": "limits",
       "group": "tutor",
       "name": "Tutoring talks",
       "line": "Today's talks used and left from your plan, the pack talks left and their use-by date. A talk is up to 12 turns with Mirelo, about 5 minutes."
+    },
+    {
+      "id": "tutor_history",
+      "part": "limits",
+      "group": "tutor",
+      "name": "What was said with Mirelo",
+      "line": "Every talk of the last 30 days: the date, the subject, Mirelo's words, the buttons shown and the one chosen (tapped or spoken: shown the same). A summary of the week. Never sound, never what the microphone heard.",
+      "where": [
+        "web"
+      ]
     },
     {
       "id": "chat_history",

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.292">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.293">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -7378,7 +7378,8 @@ const BADGE_SET_TEXT = {
   firstdive: { name: 'First dive', what: 'First dive finished', names: ['First dive'], how: 'Finish the First dive on the Quests tab.' },   // 0.6.183 (SPEC-099): one step, no gems
   teamdiver: { name: 'Team diver', what: 'team dungeons finished' },
   catapult: { name: 'Catapult range', what: 'catapult hits', names: ['Steady Arm', 'Sure Shot', 'Far Flinger', 'Range Champion'] },   // 0.6.195 (SPEC-103)
-  winter: { name: 'Winter Lights', what: 'lanterns lit in one festival', names: ['Winter Lights'] },   // 0.6.189 (SPEC-094)   // 0.6.165 (SPEC-088)   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
+  winter: { name: 'Winter Lights', what: 'lanterns lit in one festival', names: ['Winter Lights'] },
+  wiseai: { name: 'Wise about AI', what: "the lesson How Mirelo's magic works, at his study desk", names: ['Wise about AI'] },   // SPEC-137 (working name, Lore Keeper R-013)   // 0.6.189 (SPEC-094)   // 0.6.165 (SPEC-088)   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
 };
 let BADGE_LADDER = [25, 75, 250, 800, 2500];
 let NOTE_BADGES = [1, 3, 10, 25], TEAM_BADGES = [1, 5, 15, 40];   // Note-finder: secret rooms cracked (the owner's badge_note_1 to 4)   // the owner's Badges card (badge_g1 to badge_g5)
@@ -7395,6 +7396,7 @@ const BADGE_SETS = [
   { id: 'teamdiver', levels: () => TEAM_BADGES, count: () => dunHero.teamRuns || 0, open: () => playTogether !== 'off' },   // 0.6.165 (SPEC-088)
   { id: 'catapult', nogems: true, levels: () => CAT.badges, count: () => catHero.hits, open: () => !!CAT.on },   // 0.6.195 (SPEC-103): hits at the ranges, no gems
   { id: 'winter', levels: () => [WL_GOAL], count: () => wlBadgeCount(), open: () => true, extra: () => wlToday() ? '' : WL_TEXT.later },   // 0.6.189 (SPEC-094): 10 lanterns in one festival
+  { id: 'wiseai', levels: () => [1], count: () => (mir && mir.teach && mir.teach.ai ? 1 : 0), open: () => !!(mir && mir.teach && mir.teach.ai) || deskAvail() },   // SPEC-137: How Mirelo's magic works
   { id: 'sky', levels: () => SKY.badges, count: () => skyHero.visited.length, open: () => true, extra: () => fillText(SKY_TEXT.charts, { n: skyHero.charts.length, t: SKY.charts }) },   // islands visited; sky charts on the same row
 ];
 const badgeSetOf = id => BADGE_SETS.find(s => s.id === id);
@@ -9210,6 +9212,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.293', title: 'Mirelo\'s study desk', items: [
+    'Mirelo\'s study desk: with a grown-up\'s OK, sit down with Mirelo and learn maths, words and French one step at a time. Say Hello Mirelo to start!',
+    'A new badge: Wise about AI. Read How my magic works at Mirelo\'s desk to earn it.',
+  ], web: [
+    'Grown-ups: choose the study time a day and whether your child may answer by voice (heard on the device only, never recorded or sent), and read every talk with Mirelo for 30 days on the parents website.',
+  ] },
   { v: '0.6.292', title: 'Tutoring talks with Mirelo', items: [
     'Grown-ups can see how many talks with Mirelo are left today, in For grown-ups.',
   ], web: [
@@ -10617,7 +10625,7 @@ function dmdWipeDevice() {
   const keys = reportList().map(r => r.key).filter(Boolean);
   if (keys.length && sb) { try { sb.rpc('report_delete_mine', { p_keys: keys }).then(() => {}, () => {}); } catch (e) {} }
   // 0.6.125: each saved game's user name and typed name (migration 0029)
-  if (sb) for (const n of listSlots()) { const sv = readSlot(n), g = sv && sv.tr && sv.tr.g; if (g && g.id && g.secret) { try { sb.rpc('hero_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('friend_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('castle_chat_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('play_time_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('mirelo_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); } catch (e) {} } }   // SPEC-116 rule 7: friends too; SPEC-110: castle chats; SPEC-092: play time; SPEC-027: Mirelo's talk counts
+  if (sb) for (const n of listSlots()) { const sv = readSlot(n), g = sv && sv.tr && sv.tr.g; if (g && g.id && g.secret) { try { sb.rpc('hero_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('friend_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('castle_chat_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('play_time_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('mirelo_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); sb.rpc('tutor_forget', { p_game: g.id, p_secret: g.secret }).then(() => {}, () => {}); } catch (e) {} } }   // SPEC-116 rule 7: friends too; SPEC-110: castle chats; SPEC-092: play time; SPEC-027: Mirelo's talk counts; SPEC-137: his study-desk talks and minutes
   const off = !togetherOn();
   try { localStorage.clear(); if (off) localStorage.setItem(TOGETHER_KEY, 'off'); } catch (e) {}
   try { sessionStorage.clear(); } catch (e) {}
@@ -13898,7 +13906,7 @@ function nextMireloTip() {
 function mireloPanelHtml(f) {
   if (f.talk === 'lesson') return txt('<div class="tbox"><div class="tname">Mirelo, wandering mage</div><div class="ttext">{0}</div><button class="tbig mshow">Show me</button><button class="tsmall mnot">Not now</button></div>', [esc(MIRELO_LINES.hello)]);
   const first = !mir.met && mir.lesson !== 'done' ? (mir.lesson === 'skipped' ? MIRELO_LINES.found : MIRELO_LINES.knows) + ' ' : '';
-  return txt('<div class="tbox"><div class="tname">Mirelo, wandering mage</div><div class="ttext">{0}</div><button class="tbig mthanks">Thanks!</button><button class="tsmall mlater">Come back later</button></div>', [esc(first + MIRELO_TIPS[f.tip])]);
+  return txt('<div class="tbox"><div class="tname">Mirelo, wandering mage</div><div class="ttext">{0}</div><button class="tbig mthanks">Thanks!</button>{1}<button class="tsmall mlater">Come back later</button></div>', [esc(first + MIRELO_TIPS[f.tip]), deskAvail() ? `<button class="tbig mdesk">${esc(DESK_TEXT.withMe)}</button>` : '']);   // Study with me: SPEC-137
 }
 function openMirelo() {
   const f = friend;
@@ -13917,6 +13925,7 @@ function openMirelo() {
     if (e.target.closest('.mshow')) { closeTip(); startMireloLesson(); }
     else if (e.target.closest('.mnot')) { closeTip(); mir.nots++; saveGame(); friendLeave(); }
     else if (e.target.closest('.mthanks')) { closeTip(); mir.tips++; mir.last = f.tip; mir.met = true; f.tipDone = true; saveGame(); }
+    else if (e.target.closest('.mdesk')) { closeTip(); mir.met = true; f.tipDone = true; saveGame(); openDesk(); }   // SPEC-137
     else if (e.target.closest('.mlater')) { closeTip(); mir.met = true; mir.away = Date.now() + mireloSet.away * 3600000; saveGame(); say(MIRELO_LINES.later, 3000); friendLeave(); }
     else if (e.target === el) closeTip();
   });
@@ -14128,6 +14137,7 @@ const ttsPlugin = () => { const C = window.Capacitor; return C && C.isNativePlat
 function mireloHush() { try { const T = ttsPlugin(); if (T) T.stop().catch(() => {}); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {} }
 function mireloSpeak(text) {
   try {
+    mireloTalkUntil = Date.now() + 800 + String(text).split(/\s+/).length * 420;   // SPEC-137: the desk does not listen while he speaks
     const T = ttsPlugin();
     if (T && mireloVoice && vol.sfx) {
       T.speak({ text: String(text).slice(0, 1000), lang: langLoaded === 'en' ? 'en-US' : langLoaded === 'fr' ? 'fr-FR' : langLoaded === 'es' ? 'es-ES' : 'en-US', rate: 0.85, pitch: 0.9, volume: VOL[vol.sfx], queueStrategy: 0 }).catch(() => {});
@@ -14143,13 +14153,15 @@ function mireloSpeak(text) {
 }
 // Kept in the saved game with the rest of Mirelo: was the greeting said, how many puzzles were solved first time with
 // him, how many talks, how many badges, and which lessons were heard (so they come round in turn).
-const teachBlank = () => ({ greeted: false, right: 0, talks: 0, badges: 0, seen: { math: [], words: [] }, recent: [] });
+const teachBlank = () => ({ greeted: false, right: 0, talks: 0, badges: 0, seen: { math: [], words: [] }, recent: [], ai: false, desk: null });   // ai, desk: SPEC-137 (the AI lesson done; desk minutes today)
 function teachFrom(t) {
   const out = teachBlank();
   if (t && typeof t === 'object') {
     out.greeted = t.greeted === true;
     for (const k of ['right', 'talks', 'badges']) if (Number.isInteger(t[k]) && t[k] >= 0) out[k] = Math.min(t[k], 1000000);
     for (const sub of ['math', 'words']) if (t.seen && Array.isArray(t.seen[sub])) out.seen[sub] = t.seen[sub].filter(x => typeof x === 'string' && x.length < 30).slice(-200);
+    out.ai = t.ai === true;   // SPEC-137
+    if (t.desk && typeof t.desk === 'object' && typeof t.desk.day === 'string' && t.desk.day.length < 20 && Number.isInteger(t.desk.secs) && t.desk.secs >= 0) out.desk = { day: t.desk.day, secs: Math.min(86400, t.desk.secs) };
     if (Array.isArray(t.recent)) out.recent = t.recent.filter(r => Array.isArray(r) && typeof r[0] === 'string' && r[0].length < 20 && (r[1] === 0 || r[1] === 1)).slice(-50);   // SPEC-027: the last 50 first answers' kinds
   }
   return out;
@@ -14186,7 +14198,9 @@ function closeTeach(leave = false) {
   if (!teachPanel) return;
   mireloHush();
   if (teach && !teach.ended) logEvent('teacher_talk', teach.subject + ' closed right' + teach.right + ' replies' + teach.replies);   // walked away or closed: the talk still counts
+  if (teach) deskTalkDone(teach);   // SPEC-137: the last choice of a live talk; the desk's records
   teachPanel.remove(); teachPanel = null; teach = null;
+  deskClosed();
   paused = false;
   sfx('close');
   saveGame();
@@ -14198,6 +14212,13 @@ function teachRender(line, replies, withQuestion) {
   teachPanel.dataset.line = line;
   teachPanel.replies = replies;
   teachPanel.innerHTML = txt('<div class="tbox"><div class="tname">Mirelo, wandering mage <span class="tai" title="Made by a computer program">AI</span></div><div class="tsay">{0}</div>{1}<div class="treplies">{2}</div>{3}{4}{5}</div>', [esc(line), shown ? `<div class="tq">${esc(q.text)}</div>` + (q.show && q.show.length ? `<div class="tshow">${quizShowHtml(q)}</div>` : '') : '', replies.map((r, i) => `<button class="${r.mean === 'answer' ? 'tans' : 'tsay2'}" data-reply="${i}">${r.a !== undefined && q.answers[r.a].shape ? (q.answers[r.a].label ? `<span>${esc(q.answers[r.a].label)}</span>` : '') + (q.answers[r.a].n ? `<span style="display:flex;gap:2px;flex-wrap:wrap;justify-content:center">${Array.from({ length: q.answers[r.a].n }, () => quizPic(q.answers[r.a].shape, 13)).join('')}</span>` : quizPic(q.answers[r.a].shape, 40)) : esc(r.label)}</button>`).join(''), teach && !teach.ended && !teach.wait && !replies.some(r => r.mean === 'done') ? txt("<button class=\"tstop\" data-stop=\"1\">I'm done for now</button>") : '', teach && teach.wait ? '' : teach && teach.liveTurn ? `<div class="tflag">${teach.flagged ? esc(MIRELO_LIVE_TEXT.thanks) : `<button class="tstop" data-mlflag="1" style="margin:0;min-width:0">${esc(txt('Something wrong?'))}</button>`}</div>` : teach && teach.lesson ? txt('<div class="tflag">{0}<span>Something wrong?</span></div>', [aiFlagHtml('lesson-' + teach.lesson.id)]) : '', teach ? '' : `<div class="tstars">${mir.teach.badges ? txt('Learning with Mirelo badges: {0}', ['&#9733;'.repeat(mir.teach.badges)]) : ''}</div>`]);
+  if (deskOpen) deskDecorate();   // SPEC-137: the desk's title, talks and time left, the step, the voice pill
+  if (shown && q.sub === 'fr' && deskOpen) {   // French at the desk: Mirelo's words in his voice, the French in the French voice (fr-CA first)
+    mireloSpeak(line);
+    const fr = q.kind === 'fr3' ? [q.say] : q.kind === 'fr5' || q.kind === 'fr7' ? [q.say] : [];
+    setTimeout(() => { if (teach && teach.q === q) frSay(...fr, ...q.answers.filter(() => q.kind !== 'fr3').map(a => a.label)); }, 600 + String(line).split(/\s+/).length * 380);
+    return;
+  }
   mireloSpeak([line, shown ? q.text : '', ...replies.filter(r => r.label && !(r.a !== undefined && !q.answers[r.a].label)).map(r => r.label)].filter(Boolean).join('. '));
 }
 const teachAnswers = () => teach.q.answers.map((a, i) => ({ mean: 'answer', a: i, label: a.label || '' }));
@@ -14206,9 +14227,19 @@ function teachAsk(how) {
   const t = teach;
   if (how === 'harder') t.level = Math.min(150, t.level + 1);
   if (how === 'easier') t.level = Math.max(1, t.level - 1);
-  t.lesson = teachPickLesson(t.subject, t.level, how === 'another' && t.lesson && teachLessonsAt(t.subject, t.level).some(l => l[1] === t.lesson.kind) ? t.lesson.kind : null);
-  t.q = t.subject === 'words' ? teachWordQuestion(t.level) : makeQuestion(t.lesson.kind, Math.random, t.level);
-  t.tries = 0; t.whys = 0; t.asked++;
+  if (t.subject === 'fr') {   // SPEC-137: French at the desk, at the child's French level (1 to 100)
+    t.level = Math.min(FR_TOP, t.level);
+    t.q = deskFrQuestion(t.level);
+    if (!t.q) { t.ended = true; return deskHello(); }
+    t.lesson = deskFrLesson(t.q);
+  } else {
+    t.lesson = teachPickLesson(t.subject, t.level, how === 'another' && t.lesson && teachLessonsAt(t.subject, t.level).some(l => l[1] === t.lesson.kind) ? t.lesson.kind : null);
+    t.q = t.subject === 'words' ? teachWordQuestion(t.level) : makeQuestion(t.lesson.kind, Math.random, t.level);
+  }
+  t.tries = 0; t.whys = 0; t.asked++; t.missed = false;
+  // SPEC-137: at the desk a sum that crosses a ten is asked in steps; the whole question stays for the record
+  t.whole = t.q; t.steps = t.desk && t.subject === 'math' ? deskSteps(t.q) : null; t.stepI = 0;
+  if (t.steps) t.q = t.steps[0];
   teachSay(how === 'first' ? 'start' : how, (how === 'first' ? '' : TEACH_LINES[how] + ' ') + t.lesson.say, [...teachAnswers(), { mean: 'show', label: txt('Can you show me?') }], true);
 }
 function teachEnd() {
@@ -14216,13 +14247,18 @@ function teachEnd() {
   t.ended = true;
   logEvent('teacher_talk', t.subject + ' end right' + t.right + ' replies' + t.replies);
   saveGame();
+  deskTalkDone(t);   // SPEC-137
+  if (t.desk) {   // Talk again only while talks and study time are left
+    if (deskEnd || !deskAvail()) { deskEnd = deskEnd || (deskMinsLeft() <= 0 ? 'time' : 'rest'); return deskFinish(); }
+  }
   teachRender(t.right > 1 ? teachFill(TEACH_LINES.end, null, t.right) : t.right === 1 ? TEACH_LINES.end1 : TEACH_LINES.end0, [{ mean: 'again', label: txt('Talk again') }, { mean: 'bye', label: 'Goodbye' }], false);
 }
 function teachStart(subject) {
   mir.teach.talks++;
   // SPEC-027: live when a grown-up turned live talks on and the family has talks (English only for now)
   const live = mlState.live && langLoaded === 'en' && !!tradeGame && navigator.onLine !== false;
-  teach = { subject, level: Math.min(150, quizLevels[subject].use), lesson: null, q: null, tries: 0, whys: 0, replies: 0, right: 0, asked: 0, ended: false, live, talk: null, hist: [], wait: false, liveTurn: false, flagged: false };
+  teach = { subject, level: Math.min(150, quizLevels[subject].use), lesson: null, q: null, tries: 0, whys: 0, replies: 0, right: 0, asked: 0, ended: false, live, talk: null, hist: [], wait: false, liveTurn: false, flagged: false,
+    desk: deskOpen, steps: null, stepI: 0, whole: null, missed: false, lastChose: null, chose: null };   // desk..chose: SPEC-137's study desk
   logEvent('teacher_talk', subject + (live ? ' start live' : ' start built-in'));
   teachAsk('first');
 }
@@ -14230,28 +14266,43 @@ function teachMenu() {
   teach = null;
   const first = !mir.teach.greeted;
   mir.teach.greeted = true;
-  teachRender(first ? TEACH_LINES.greet : TEACH_LINES.menu, [{ mean: 'words', label: txt("Let's talk words") }, { mean: 'math', label: txt("Let's talk maths") }, { mean: 'bye', label: 'Goodbye' }], false);
+  teachRender(first ? TEACH_LINES.greet : TEACH_LINES.menu, [{ mean: 'words', label: txt("Let's talk words") }, { mean: 'math', label: txt("Let's talk maths") }, ...(deskAvail() ? [{ mean: 'desk', label: DESK_TEXT.withMe }] : []), { mean: 'bye', label: 'Goodbye' }], false);   // Study with me: SPEC-137
 }
 // The child tapped a reply. Only its meaning counts: an answer (which of the game's choices), show, why, easier,
 // harder, another, done. Whether an answer is right is decided here, from the game's own question.
-function teachReply(i) {
+function teachReply(i, via = 'tap') {
   const r = teachPanel && teachPanel.replies && teachPanel.replies[i];
   if (!r) return;
+  if (deskReply(r)) return;   // SPEC-137: the desk's own buttons
   sfx('tap');
-  if (r.mean === 'bye') return closeTeach(true);
-  if (r.mean === 'words' || r.mean === 'math') return teachStart(r.mean);
+  if (r.mean === 'bye') return closeTeach(!deskOpen);
+  if (r.mean === 'desk') { closeTeach(); return openDesk(); }
+  if (r.mean === 'words' || r.mean === 'math' || r.mean === 'fr') return teachStart(r.mean);
   if (r.mean === 'again') return teachMenu();
   const t = teach;
   if (!t || t.ended || t.wait) return;   // a tap while a turn is coming is ignored
+  {   // SPEC-137: what was chosen, for the grown-ups' record of live talks (a meaning, which answer, tap or voice)
+    const ans = r.mean === 'answer', ok = ans && r.a === t.q.right;
+    t.lastChose = { mean: ans ? (ok ? (t.steps && t.stepI < t.steps.length - 1 ? 'step' : 'right') : t.tries >= 1 ? 'shown' : 'wrong') : r.mean, pick: ans ? r.a : null, via };
+    t.chose = t.lastChose;
+    if (t.desk && deskEnd && !t.wait) return deskFinish();   // time is up: the turn on screen was the last
+  }
   t.replies++;
   const max = t.live ? mlState.replies : TEACH_MAX_REPLIES;
   if (r.mean !== 'answer') mlTapped(t, r.mean);
   if (r.mean === 'done' || t.replies >= max && r.mean !== 'answer') return teachEnd();
   if (r.mean === 'answer') {
+    if (r.a === t.q.right && t.steps && t.stepI < t.steps.length - 1) {   // SPEC-137: a step done, the next step
+      mlTapped(t, 'step');
+      t.stepI++; t.q = t.steps[t.stepI]; t.tries = 0; t.whys = 0;
+      sfx('gem');
+      return teachSay('step', fillText(DESK_TEXT.stepNext, { n: t.stepI + 1, m: t.steps.length }), [...teachAnswers(), { mean: 'show', label: txt('Can you show me?') }], true);
+    }
     if (r.a === t.q.right) {
       mlTapped(t, 'right');
       let line = teachFill(quizPick(Math.random, TEACH_LINES.right), t.q, 0);
-      if (t.tries === 0) {   // right first time: it counts for the learning level and for his own badges, not the quiz badges
+      if (t.steps) t.q = t.whole;   // the whole question's answer is the last step's
+      if (t.tries === 0 && !t.missed) {   // right first time: it counts for the learning level and for his own badges, not the quiz badges
         const up = quizFirstAnswer(t.subject, true, t.q.kind);
         t.right++; mir.teach.right++;
         if (up) line += txt(' Level up! {0}.', [quizLevelLabel(t.subject, up)]);
@@ -14263,32 +14314,39 @@ function teachReply(i) {
     }
     t.tries++;
     mlTapped(t, t.tries >= 2 ? 'shown' : 'wrong');
-    if (t.tries === 1) quizFirstAnswer(t.subject, false, t.q.kind);
+    if (t.tries === 1 && !t.missed) quizFirstAnswer(t.subject, false, t.q.kind);
+    t.missed = true;
     if (t.replies >= max) return teachEnd();
+    if (t.tries >= 2 && t.steps && t.stepI < t.steps.length - 1) {   // SPEC-137: the step's answer after two tries, then the next step
+      const shownLine = teachFill(TEACH_LINES.shown, t.q, 0);
+      t.stepI++; t.q = t.steps[t.stepI]; t.tries = 0; t.whys = 0;
+      return teachSay('step', shownLine + ' ' + fillText(DESK_TEXT.stepNext, { n: t.stepI + 1, m: t.steps.length }), [...teachAnswers(), { mean: 'show', label: txt('Can you show me?') }], true);
+    }
     // after two wrong tries he shows the answer and moves on; nothing is lost
     if (t.tries >= 2) return teachSay('shown', teachFill(TEACH_LINES.shown, t.q, 0), [{ mean: 'another', label: txt('Another like that') }, { mean: 'easier', label: txt('Something easier') }, { mean: 'done', label: txt("I'm done for now") }], false);
     return teachSay('wrong', TEACH_LINES.wrong + ' ' + t.lesson.show, [...teachAnswers(), { mean: 'easier', label: txt('Something easier') }], true);
   }
   if (r.mean !== 'why') t.whys = 0;
   if (r.mean === 'show') return teachSay('show', t.lesson.show, [...teachAnswers(), { mean: 'why', label: 'Why?' }], true);
-  if (r.mean === 'why') { t.whys++; return teachSay('why', MIRELO_WHY[t.lesson.kind] || MIRELO_WHY.word, [...teachAnswers(), t.whys >= 3 ? { mean: 'done', label: txt("I'm done for now") } : { mean: 'show', label: txt('Can you show me?') }], true); }
+  if (r.mean === 'why') { t.whys++; return teachSay('why', t.subject === 'fr' ? DESK_TEXT.frWhy : MIRELO_WHY[t.lesson.kind] || MIRELO_WHY.word, [...teachAnswers(), t.whys >= 3 ? { mean: 'done', label: txt("I'm done for now") } : { mean: 'show', label: txt('Can you show me?') }], true); }
   if (r.mean === 'harder' || r.mean === 'easier' || r.mean === 'another' || r.mean === 'new_topic') return teachAsk(r.mean);
 }
 function teachStop() { if (teach && !teach.ended && !teach.wait) { sfx('tap'); teach.replies++; teachEnd(); } }
-function openTeach() {
+function openTeach(desk = false) {
   if (teachPanel || anyPanelOpen()) return false;
   paused = true;   // the game stands still while he talks: no hurry, and no monster comes closer
   const el = document.createElement('div');
   el.id = 'teachPanel';
-  el.addEventListener('click', e => { const b = e.target.closest('[data-reply]'); if (b) teachReply(+b.dataset.reply); else if (e.target.closest('[data-mlflag]')) mlFlag(); else if (e.target.closest('[data-stop]')) teachStop(); else if (e.target === el) closeTeach(); });
+  el.addEventListener('click', e => { const b = e.target.closest('[data-reply]'); if (b) teachReply(+b.dataset.reply); else if (e.target.closest('[data-mlflag]')) mlFlag(); else if (e.target.closest('[data-stop]')) teachStop(); else if (e.target.closest('[data-dclose]')) closeTeach(); else if (e.target.closest('[data-dmagic]')) { if (!teach || teach.ended) { sfx('tap'); deskLesson(0); } } else if (e.target.closest('[data-dlisten]')) deskListenStart(); else if (e.target === el && !deskOpen) closeTeach(); });   // d...: SPEC-137's desk
   document.body.appendChild(el);
   teachPanel = el;
   sfx('open');
+  if (desk) { el.classList.add('desk'); return true; }   // SPEC-137: openDesk draws the first screen
   teachMenu();
   mlStatus().catch(() => {});   // SPEC-027: whether talks may be live (at most once a minute)
   return true;
 }
-document.head.append(Object.assign(document.createElement('style'), { textContent: '#teachPanel{position:fixed;inset:0;background:rgba(10,12,25,.8);display:flex;align-items:center;justify-content:center;z-index:55;padding:8px;box-sizing:border-box}#teachPanel .tbox{background:#1d2440;color:#fff;border-radius:18px;padding:clamp(12px,3vmin,22px);width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;text-align:center;font-family:system-ui,sans-serif}#teachPanel .tname{font-size:clamp(15px,3.8vmin,19px);font-weight:700;color:#ffd54a}#teachPanel .tai{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:#ffd54a;color:#1d2440;font-size:.8em}#teachPanel .tsay{font-size:clamp(20px,5vmin,26px);font-weight:600;margin:8px 0 10px;line-height:1.3}#teachPanel .tq{font-size:clamp(22px,6vmin,30px);font-weight:700;margin:6px 0}#teachPanel .tshow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:clamp(24px,7vmin,36px);font-weight:700;margin:6px 0 10px;letter-spacing:2px}#teachPanel .tshow .qg{display:inline-grid;gap:3px}#teachPanel .treplies{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#teachPanel button[data-reply]{min-height:clamp(56px,14vmin,76px);min-width:min(120px,28%);flex:1 1 auto;padding:6px 12px;border:3px solid rgba(255,255,255,.35);border-radius:16px;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}#teachPanel .tans{background:#3b6fd8;font-size:clamp(22px,6vmin,32px)}#teachPanel .tsay2{background:#2e852e;font-size:clamp(17px,4.4vmin,22px)}#teachPanel .tstop{display:block;margin:10px auto 0;min-height:48px;min-width:180px;padding:8px 20px;border:2px solid rgba(255,255,255,.35);border-radius:12px;background:transparent;color:#fff;font-family:inherit;font-size:clamp(15px,4vmin,18px);cursor:pointer}#teachPanel .tflag{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:15px;opacity:.85}#teachPanel .aiThanks~span{display:none}#teachPanel .tstars{margin-top:8px;font-size:16px;color:#ffd54a;min-height:1em}' }));
+document.head.append(Object.assign(document.createElement('style'), { textContent: '#teachPanel{position:fixed;inset:0;background:rgba(10,12,25,.8);display:flex;align-items:center;justify-content:center;z-index:55;padding:8px;box-sizing:border-box}#teachPanel .tbox{background:#1d2440;color:#fff;border-radius:18px;padding:clamp(12px,3vmin,22px);width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;text-align:center;font-family:system-ui,sans-serif}#teachPanel .tname{font-size:clamp(15px,3.8vmin,19px);font-weight:700;color:#ffd54a}#teachPanel .tai{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:#ffd54a;color:#1d2440;font-size:.8em}#teachPanel .tsay{font-size:clamp(20px,5vmin,26px);font-weight:600;margin:8px 0 10px;line-height:1.3}#teachPanel .tq{font-size:clamp(22px,6vmin,30px);font-weight:700;margin:6px 0}#teachPanel .tshow{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:clamp(24px,7vmin,36px);font-weight:700;margin:6px 0 10px;letter-spacing:2px}#teachPanel .tshow .qg{display:inline-grid;gap:3px}#teachPanel .treplies{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#teachPanel button[data-reply]{min-height:clamp(56px,14vmin,76px);min-width:min(120px,28%);flex:1 1 auto;padding:6px 12px;border:3px solid rgba(255,255,255,.35);border-radius:16px;color:#fff;font-family:inherit;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}#teachPanel .tans{background:#3b6fd8;font-size:clamp(22px,6vmin,32px)}#teachPanel .tsay2{background:#2e852e;font-size:clamp(17px,4.4vmin,22px)}#teachPanel .tstop{display:block;margin:10px auto 0;min-height:48px;min-width:180px;padding:8px 20px;border:2px solid rgba(255,255,255,.35);border-radius:12px;background:transparent;color:#fff;font-family:inherit;font-size:clamp(15px,4vmin,18px);cursor:pointer}#teachPanel .tflag{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;font-size:15px;opacity:.85}#teachPanel .aiThanks~span{display:none}#teachPanel .tstars{margin-top:8px;font-size:16px;color:#ffd54a;min-height:1em}#teachPanel .dtop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}#teachPanel .dtop button{min-height:44px;border-radius:999px;padding:4px 14px;border:2px solid rgba(255,255,255,.35);background:transparent;color:inherit;font-family:inherit;font-size:15px;cursor:pointer}#teachPanel .dtop .dclose{min-width:48px;font-size:20px}#teachPanel .dinfo{font-size:15px;opacity:.85;margin-top:4px}#teachPanel .dstep{display:inline-block;margin-top:6px;padding:2px 12px;border-radius:999px;background:#3b6fd8;color:#fff;font-weight:700;font-size:15px}#teachPanel .dpill{margin-top:10px}#teachPanel .dgreen{display:inline-block;padding:6px 14px;border-radius:999px;background:#2e852e;color:#fff;font-weight:700;font-size:15px}#teachPanel .dline{font-size:13px;opacity:.8;margin-top:4px}#teachPanel .dpill button{min-height:44px;border-radius:999px;padding:4px 14px;border:0;background:#5f5f5f;color:#fff;font-family:inherit;font-size:15px;cursor:pointer}' }));
 
 // ---- Teacher Mirelo's live talks (0.6.271, SPEC-027) ----
 // When the family has Mirelo talks (tutoring talks: a plan's talks a day, Lifetime's talks or a pack of talks, SPEC-138) Mirelo teaches every child of the family;
@@ -14347,13 +14405,16 @@ async function mlTalk(body) {
 }
 // One live turn for the talk in progress, or null (then the built-in turn shows and the rest of the talk is built-in)
 async function mlTurn(t, event) {
-  const q = mlQ(t.q);
+  const q = t.subject === 'fr' ? deskFrQ(t.q) : mlQ(t.q);   // French: SPEC-137's study desk
   if (!q || !tradeGame) return null;
+  const deskPart = { desk: !!t.desk, step: t.desk && t.steps ? { n: t.stepI + 1, m: t.steps.length, whole: String(t.whole.text) } : null, chose: t.chose };
+  t.chose = null;
   const r = await mlTalk({ lang: langNow(), game: tradeGame.id, secret: tradeGame.secret, talk: t.talk || null, subject: t.subject, level: Math.max(1, Math.min(150, t.level | 0)),
-    event, hard: mlHard(t.subject), q, facts: mlFacts(), place: mlPlace(), hist: t.hist.slice(-30) });
+    event, hard: mlHard(t.subject), q, facts: mlFacts(), place: mlPlace(), hist: t.hist.slice(-30), ...deskPart });
   if (!r || !r.ok || typeof r.say !== 'string' || !Array.isArray(r.replies)) {
     const why = r && /^[a-z]{2,8}$/.test(r.why || '') ? r.why : 'busy';
     if (why === 'off' || why === 'owner' || why === 'cap') mlState.live = false;
+    if (why === 'cap' && t.desk) t.capLine = true;   // SPEC-137: the lantern line, then a built-in lesson; no talk is used
     if (why === 'none') mlState.left = 0;
     logEvent('teacher_talk', t.subject + ' live ' + why);
     return null;
@@ -14373,7 +14434,7 @@ function teachSay(event, line, replies, withQ) {
   mlTurn(t, event).then(r => {
     if (teach !== t || !teachPanel) return;
     t.wait = false;
-    if (!r) { t.live = false; return teachRender(line, replies, withQ); }
+    if (!r) { t.live = false; if (t.capLine) { t.capLine = false; line = BUY_TEXT.resting + ' ' + line; } return teachRender(line, replies, withQ); }
     t.liveTurn = true;
     let extra = r.replies.map(x => ({ mean: x.mean, label: x.label }));
     if (t.whys >= 3) extra = extra.map(x => x.mean === 'why' ? { mean: 'done', label: txt("I'm done for now") } : x);   // three whys in a row: answer, show me or done
@@ -14393,6 +14454,353 @@ async function mlFlag() {
 }
 const gameTestMirelo = { hooks: mlHooks, state: mlState, status: mlStatus, tally: () => mlTally, count: mlCount, q: mlQ, hard: mlHard, facts: mlFacts, place: mlPlace, talk: () => teach, flag: mlFlag, game: g => { tradeGame = g; } };
 // ---- end of Teacher Mirelo's live talks ----
+// ---- Mirelo's study desk (SPEC-137, EPIC-18) ----
+// A tutoring mode a child sits down at: the Study book in the top bar (or Study with me when Mirelo visits) opens the desk
+// while a grown-up turned tutoring on (parent_settings.mirelo_live), the family has tutoring talks (SPEC-138) and study
+// time is left today. The talk is Teacher Mirelo's (the block above): the game picks every question, its three answers and
+// the right one; at the desk a sum is broken into steps ("Step 1 of 2"), French (SPEC-122's lists) is a subject, and the
+// talk's live turns are kept 30 days for the grown-ups (the server keeps them; the game sends only the meaning of each
+// choice and whether it was tapped or read aloud). The first time, three cards and a question explain what an AI is (no AI
+// call) and give the Wise about AI badge.
+// Voice (only when a grown-up turned Answer by voice on for this device, in the app's For grown-ups): while the desk is open,
+// and only then, the device's own on-device recogniser listens for "Hello Mirelo" or "Hello tutor", and in a talk matches
+// what it heard to the buttons on screen. What it heard is compared in this function and dropped at once: never kept, sent
+// or recorded. It stops when the desk closes, the app goes to the background, while Mirelo speaks, and after the owner's
+// tutor_listen_secs without speech. No voice in a browser (the website version): taps only.
+// Study time a day: the grown-up's tutor_mins (0 = no limit), counted only while the desk is open, by the Toronto day of the
+// server (as Play time, which counts the desk too). Records: tutor_desk, tutor_talk, tutor_voice (game words and counts).
+const DESK_TEXT = {
+  title: "Mirelo's study desk", study: 'Study', withMe: 'Study with me', hello: 'Hello Mirelo', magic: 'How my magic works',
+  pick: 'What shall we study today?', greet: 'Hello! I am ready at my desk. What shall we study today?',
+  maths: 'Maths', words: 'Words', fr: 'French', left: 'Talks left today: {n}', time: 'Study time left: {n} min', timeNo: 'No time limit today',
+  step: 'Step {n} of {m}', stepNext: 'Yes! Now step {n} of {m}:', oneMore: 'One more minute of study magic today.',
+  timeUp: 'Our study time is done for today. You worked hard!', rest: "My lantern needs rest. Let's study again tomorrow!",
+  listen: 'Listening for "Hello Mirelo" or "Hello tutor"', listenLine: 'Mirelo only listens while his desk is open. What you say stays on this tablet.',
+  readOut: 'Read an answer out loud, or tap it', again: 'Tap to listen again', close: 'Close', bye: 'Goodbye', next: 'Next',
+  aiQ: "Is Mirelo's teaching magic a person?", yes: 'Yes', no: 'No', aiRight: "That's right! It's a computer program, an AI.",
+  aiGuess: "Good guess! It's a computer program, an AI. That's why I can make mistakes.", badge: 'Wise about AI',
+  frSay: "Let's look at it together. Read each word slowly.", frShow: 'Look at the words you know first. Which one fits?',
+  frWhy: 'Every French word you learn opens a new door in your head.',
+  frQ2: 'Which French word means "{0}"?', frQ3: 'What does "{0}" mean?', frQ5: 'Which word fills the gap?', frQ7: 'Read it, then answer.',
+};
+// The wake phrases, by the game's language (part B)
+const DESK_WAKE = { en: ['hello mirelo', 'hello tutor'], fr: ['bonjour mirelo', 'bonjour tuteur'], es: ['hola mirelo', 'hola tutor'] };
+const DESK_MINS = [10, 15, 20, 30, 45, 60, 0];   // the choices of Study time a day (0: no limit); the start is the owner's tutor_mins_start
+const deskHooks = { rec: null, recCheck: null, perm: null };   // test seams: rec(lang) gives what was heard, recCheck(lang), perm()
+const deskSt = { on: false, cap: false, mins: 20, used: 0, voice: false, steps: 2, listen: 30, day: '', parent: true, at: 0 };
+let deskOpen = false, deskTimer = null, deskSecs = 0, deskDay = '', deskWarned = false, deskEnd = '', deskVoiceUsed = false;
+let deskMic = { on: false, state: '', until: 0, lang: '', run: 0, ok: null };
+var deskBtn = null;
+// This device's code for Answer by voice (a random code made here, never a name or a device ID)
+function deskDevice() {
+  try { let d = localStorage.getItem('kidsgame.tutorDev'); if (!/^[a-z0-9]{8,40}$/.test(d || '')) { d = (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 20); localStorage.setItem('kidsgame.tutorDev', d); } return d; } catch (e) { return ''; }
+}
+// Desk minutes today, kept in the saved game with Mirelo's teaching (day by the server's Toronto day)
+function deskToday() { try { return playWhen(playMs()).day; } catch (e) { return ''; } }
+function deskUsedSecs() {
+  const d = deskToday(), t = mir.teach;
+  if (!t.desk || t.desk.day !== d) t.desk = { day: d, secs: 0 };
+  return Math.max(t.desk.secs, deskSt.day && String(deskSt.day) === String(d) ? deskSt.used * 60 : 0);
+}
+const deskMinsLeft = () => deskSt.mins > 0 ? Math.max(0, Math.ceil(deskSt.mins - deskUsedSecs() / 60)) : Infinity;
+// May the desk open? Tutoring on, talks left, study time left, the game linked to a grown-up
+const deskAvail = () => deskSt.on && mlState.teacher && mlState.left > 0 && deskMinsLeft() > 0;
+// The status (tutor_status, once a minute at most; every 10 minutes for a game with no grown-up)
+async function deskStatus(force) {
+  if (!force && Date.now() - deskSt.at < (deskSt.parent ? ML_STATUS_MS : 600000)) return deskSt;
+  deskSt.at = Date.now();
+  if (!tradeGame || navigator.onLine === false) return deskSt;
+  const secs = deskOpen ? deskUsedSecs() : 0;
+  const { data, error } = await mlRpc('tutor_status', { p_game: tradeGame.id, p_secret: tradeGame.secret, p_device: deskDevice(), p_mins: secs ? Math.ceil(secs / 60) : null });
+  if (error || !data) return deskSt;
+  mlState.at = Date.now(); mlState.teacher = data.teacher === true; mlState.live = mlState.teacher && data.live === true;
+  mlState.left = Math.max(0, data.left | 0); mlState.replies = Math.max(4, Math.min(30, data.replies | 0 || TEACH_MAX_REPLIES));
+  deskSt.on = data.on === true; deskSt.cap = data.cap === true; deskSt.voice = data.voice === true;
+  deskSt.mins = Number.isInteger(data.mins) ? data.mins : 20; deskSt.used = Math.max(0, data.used | 0); deskSt.day = String(data.day || '');
+  deskSt.steps = Math.max(1, Math.min(4, data.steps | 0 || 2)); deskSt.listen = Math.max(10, Math.min(120, data.listen | 0 || 30));
+  deskSt.parent = data.mins !== 0 || data.on === true || data.teacher === true;
+  if (!deskSt.voice) deskListenStop();
+  return deskSt;
+}
+// The Study book in the top bar (made the first time tutoring is on)
+function deskBtnShow() {
+  const show = deskAvail() && !deskOpen && activeSlot !== null;
+  if (!deskBtn && !show) return;
+  if (!deskBtn) {
+    deskBtn = document.createElement('div');
+    deskBtn.id = 'deskBtn'; deskBtn.setAttribute('role', 'button'); deskBtn.title = DESK_TEXT.title;
+    deskBtn.style.cssText = 'display:none;padding:6px 10px;background:#2e6b8a;color:#fff;border-radius:8px;font-size:14px;cursor:pointer;white-space:nowrap;font-weight:700';
+    deskBtn.addEventListener('click', e => { e.stopPropagation(); openDesk(); });
+  }
+  deskBtn.innerHTML = '&#128214; ' + esc(DESK_TEXT.study);
+  const bar = document.getElementById('topbar');
+  if (bar && !deskBtn.parentNode) bar.insertBefore(deskBtn, document.getElementById('mapBtn'));
+  deskBtn.style.display = show ? '' : 'none';
+}
+// Every 2 seconds of play: the status now and then, and the Study book
+let deskTickT = 0;
+function deskTick(dt = 2) {
+  deskTickT -= dt;
+  if (deskTickT > 0) return;
+  deskTickT = 2;
+  if (activeSlot === null || !tradeGame || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+  deskStatus().then(deskBtnShow).catch(() => {});
+  deskBtnShow();
+}
+// ---- Opening and closing ----
+function openDesk() {
+  if (deskOpen || teachPanel || !deskAvail()) return false;
+  if (!openTeach(true)) return false;
+  deskOpen = true; deskEnd = ''; deskWarned = false; deskVoiceUsed = false;
+  deskSecs = 0; deskDay = deskToday();
+  logEvent('tutor_desk', 'open');
+  deskBtnShow();
+  clearInterval(deskTimer);
+  deskTimer = setInterval(deskSecond, 1000);
+  if (!mir.teach.ai) deskLesson(0); else deskMenu();
+  deskStatus(true).then(() => { if (deskOpen) deskListenMaybe(); }).catch(() => {});
+  return true;
+}
+function deskClosed() {   // called by closeTeach
+  if (!deskOpen) return;
+  deskOpen = false;
+  clearInterval(deskTimer); deskTimer = null;
+  deskListenStop();
+  deskStatus(true).then(deskBtnShow).catch(() => {});
+  deskBtnShow();
+}
+// One second at the desk: study time, the 1-minute line, time up; Play time's See you tomorrow closes the desk
+function deskSecond() {
+  if (!deskOpen || !teachPanel) return deskClosed();
+  if (typeof playUp !== 'undefined' && playUp) return closeTeach();
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') { deskListenStop(); return; }
+  deskUsedSecs();
+  mir.teach.desk.secs = Math.min(86400, mir.teach.desk.secs + 1);
+  if (mir.teach.desk.secs % 60 === 0) deskStatus(true).catch(() => {});
+  const left = deskMinsLeft();
+  if (left === 1 && !deskWarned && deskSt.mins > 0 && deskUsedSecs() >= (deskSt.mins - 1) * 60) { deskWarned = true; say(DESK_TEXT.oneMore, 4000); mireloSpeak(DESK_TEXT.oneMore); }
+  if (left <= 0 && !deskEnd) { deskEnd = 'time'; if (!teach || teach.ended || !teach.wait) deskFinish(); }
+  deskInfo();
+}
+// The desk's last words (time up, or no talks left), then only Goodbye
+function deskFinish() {
+  const line = deskEnd === 'rest' ? DESK_TEXT.rest : DESK_TEXT.timeUp;
+  if (teach && !teach.ended) { teach.ended = true; deskTalkDone(teach); }
+  teach = null;
+  teachRender(line, [{ mean: 'bye', label: DESK_TEXT.bye }], false);
+}
+// ---- What the desk adds to Mirelo's panel ----
+function deskInfo() {
+  const el = teachPanel && teachPanel.querySelector('.dinfo');
+  if (!el) return;
+  const left = deskMinsLeft();
+  el.textContent = fillText(DESK_TEXT.left, { n: mlState.left }) + ' · ' + (left === Infinity ? DESK_TEXT.timeNo : fillText(DESK_TEXT.time, { n: left }));
+}
+function deskDecorate() {
+  const box = teachPanel && teachPanel.querySelector('.tbox');
+  if (!box) return;
+  const t = teach, name = box.querySelector('.tname');
+  if (name) name.innerHTML = esc(DESK_TEXT.title) + txt(' <span class="tai" title="Made by a computer program">AI</span>');
+  const top = document.createElement('div');
+  top.className = 'dtop';
+  top.innerHTML = `<button class="dmagic" data-dmagic="1">${esc(DESK_TEXT.magic)}</button><button class="dclose" data-dclose="1" aria-label="${esc(DESK_TEXT.close)}">&#10005;</button>`;
+  box.prepend(top);
+  const info = document.createElement('div');
+  info.className = 'dinfo';
+  if (name) name.after(info); else box.prepend(info);
+  if (t && t.steps && t.steps.length > 1) {
+    const st = document.createElement('div');
+    st.className = 'dstep';
+    st.textContent = fillText(DESK_TEXT.step, { n: t.stepI + 1, m: t.steps.length });
+    info.after(st);
+  }
+  const pill = document.createElement('div');
+  pill.className = 'dpill';
+  box.append(pill);
+  deskInfo(); deskPill();
+}
+function deskPill() {
+  const el = teachPanel && teachPanel.querySelector('.dpill');
+  if (!el) return;
+  if (!deskMic.ok || !deskSt.voice) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = '';
+  if (!deskMic.on) { el.innerHTML = `<button data-dlisten="1">&#127908; ${esc(DESK_TEXT.again)}</button>`; return; }
+  el.innerHTML = `<div class="dgreen">&#127908; ${esc(teach && !teach.ended ? DESK_TEXT.readOut : DESK_TEXT.listen)}</div><div class="dline">${esc(DESK_TEXT.listenLine)}</div>`;
+}
+// The desk's first screen: Hello Mirelo (or say it), How my magic works
+function deskMenu() {
+  teach = null;
+  teachRender(DESK_TEXT.title + '.', [{ mean: 'dhello', label: DESK_TEXT.hello }, { mean: 'bye', label: DESK_TEXT.bye }], false);
+}
+// After Hello Mirelo: the subjects a grown-up switched on in What to teach (French only once its lists are read)
+function deskSubjects() {
+  if (subjects.fr && subjOffered('fr')) frLoad();
+  const on = subjActive(), out = [];
+  if (on.includes('maths')) out.push({ mean: 'math', label: DESK_TEXT.maths });
+  if (on.includes('words_en')) out.push({ mean: 'words', label: DESK_TEXT.words });
+  if (on.includes('fr') && frLists) out.push({ mean: 'fr', label: DESK_TEXT.fr });
+  return out;
+}
+function deskHello() {
+  teach = null;
+  const first = !mir.teach.greeted;
+  mir.teach.greeted = true;
+  teachRender(first ? TEACH_LINES.greet : DESK_TEXT.greet, [...deskSubjects(), { mean: 'bye', label: DESK_TEXT.bye }], false);
+}
+// ---- How Mirelo's magic works (part E): three cards, one question, the badge; no AI call, no talk used ----
+function deskLessonCards() {
+  return [txtK('My teaching magic is a thinking spell made by a computer program called an AI. I am not a person, even though I talk like one.'),
+    txtK('AI can make mistakes. If something I say seems wrong, think it through yourself, and tap Something wrong?'),
+    txtK('I never need your name, your school or where you live. Keep those for the people who know you.')];
+}
+function deskLesson(i) {
+  teach = null;
+  const cards = deskLessonCards();
+  if (i < cards.length) return teachRender(cards[i], [{ mean: 'dcard' + (i + 1), label: DESK_TEXT.next }], false);
+  teachRender(DESK_TEXT.aiQ, [{ mean: 'daiyes', label: DESK_TEXT.yes }, { mean: 'daino', label: DESK_TEXT.no }], false);
+}
+function deskLessonAnswer(right) {
+  const first = !mir.teach.ai;
+  mir.teach.ai = true;
+  if (first) { logEvent('tutor_desk', 'ai lesson ' + (right ? 'right' : 'guess')); saveGame(); }
+  teach = null;
+  badgeT = 0;   // the Wise about AI badge is announced and paid by badgeCheck
+  teachRender(right ? DESK_TEXT.aiRight : DESK_TEXT.aiGuess, [{ mean: 'dhello', label: DESK_TEXT.hello }, { mean: 'bye', label: DESK_TEXT.bye }], false);
+}
+// The desk's taps that are not part of a talk. true when handled.
+function deskReply(r) {
+  if (!deskOpen) return false;
+  if (r.mean === 'dhello') { sfx('tap'); deskHello(); return true; }
+  if (/^dcard\d$/.test(r.mean)) { sfx('tap'); deskLesson(+r.mean.slice(5)); return true; }
+  if (r.mean === 'daiyes' || r.mean === 'daino') { sfx('tap'); deskLessonAnswer(r.mean === 'daino'); return true; }
+  if (r.mean === 'again') { sfx('tap'); deskHello(); return true; }
+  return false;
+}
+// ---- Steps (part C): a sum that crosses a ten is asked in two steps, each with three answers from the game ----
+function deskSteps(q, rnd = Math.random) {
+  if (!q || deskSt.steps < 2) return null;
+  let m = /^add:(\d+):(\d+)$/.exec(q.key || '');
+  if (m) {
+    const a = +m[1], b = +m[2], c = a % 10 ? 10 - a % 10 : 0;
+    if (a < 10 || !c || c >= b) return null;
+    return [quizSum('add', rnd, 's1', txt('What is {0} + {1}?', [a, c]), a + c, [a + c + 10]), quizSum('add', rnd, 's2', txt('What is {0} + {1}?', [a + c, b - c]), a + b, [a + b + 10, a + b - 10])];
+  }
+  m = /^take:(\d+):(\d+)$/.exec(q.key || '');
+  if (m) {
+    const a = +m[1], b = +m[2], o = a % 10;
+    if (a < 20 || !o || o >= b % 10 || o >= b) return null;
+    return [quizSum('take', rnd, 's1', txt('What is {0} − {1}?', [a, o]), a - o, [a - o - 10]), quizSum('take', rnd, 's2', txt('What is {0} − {1}?', [a - o, b - o]), a - b, [a - b + 10, a - b - 10])];
+  }
+  return null;
+}
+// ---- French at the desk (part C): SPEC-122's question kinds that have answer buttons with words ----
+function deskFrQuestion(level, rnd = Math.random) {
+  if (!frLists) return null;
+  const kinds = frKindsAt(level, { voice: true }).filter(k => [2, 3, 5, 7].includes(k));
+  for (let tries = 0; tries < 6; tries++) {
+    const k = kinds.length ? quizPick(rnd, kinds) : 3, q = frQuestion(rnd, level, { voice: true }, k);
+    if (!q || !Array.isArray(q.answers) || q.answers.length !== 3 || q.answers.some(a => !a.label)) continue;
+    if (q.kind === 'fr2') q.text = txt('Which French word means "{0}"?', [q.doneMean || q.mean || '']);
+    else if (q.kind === 'fr3') q.text = txt('What does "{0}" mean?', [q.say]);
+    else if (q.kind === 'fr5') q.text = DESK_TEXT.frQ5;
+    else q.text = DESK_TEXT.frQ7;
+    return q;
+  }
+  return null;
+}
+const deskFrLesson = q => ({ id: 'fr:' + q.kind, kind: q.kind, say: DESK_TEXT.frSay, show: DESK_TEXT.frShow });
+// The question as the server takes it, for French (mlQ takes maths and words)
+function deskFrQ(q) {
+  const text = q.kind === 'fr5' || q.kind === 'fr7' ? (q.show || []).map(s => s.text).join(' ') + ' ' + q.text : q.text;
+  const choices = q.answers.map(a => String(a.label));
+  if (text.length > 200 || choices.some(c => c.length > 40) || new Set(choices).size !== 3) return null;
+  return { kind: q.kind, text: text.replace(/[^A-Za-z0-9 +\-=?.,'’()/:!«»"àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ_]/g, ' ').replace(/\s+/g, ' ').trim(), choices, right: q.right };
+}
+// ---- A talk at the desk ends ----
+function deskTalkDone(t) {
+  if (!t || t.doneSent) return;
+  t.doneSent = true;
+  if (t.talk && t.lastChose && tradeGame) mlRpc('tutor_tap', { p_game: tradeGame.id, p_secret: tradeGame.secret, p_talk: t.talk, p_chose: t.lastChose }).then(() => {}, () => {});
+  if (!t.desk) return;
+  logEvent('tutor_talk', t.subject + ' replies' + t.replies + ' right' + t.right + (t.live ? ' live' : ' built-in'));
+  logEvent('tutor_voice', deskVoiceUsed ? 'yes' : 'no');
+  if (t.live) mlState.left = Math.max(0, mlState.left - (t.talk ? 1 : 0));
+  if (t.talk && mlState.left <= 0) deskEnd = deskEnd || 'rest';
+}
+// ---- Voice (part B) ----
+const deskLang = () => (langLoaded === 'fr' ? 'fr-CA' : langLoaded === 'es' ? 'es-ES' : 'en-US');
+async function deskRecOk(lang) {
+  try {
+    if (deskHooks.recCheck) return !!(await deskHooks.recCheck(lang));
+    const P = frRecPlugin();   // the same plugin as SPEC-122 (one for both), Android only: no voice in a browser
+    if (!P) return false;
+    const a = await P.isOnDeviceRecognitionAvailable({ language: lang });
+    return !!(a && a.available);
+  } catch (e) { return false; }
+}
+async function deskListenMaybe() {
+  if (!deskOpen || !deskSt.voice) { deskMic.ok = false; deskPill(); return; }
+  const perm = deskHooks.perm ? await deskHooks.perm() : await frMicPerm();
+  deskMic.ok = perm === 'granted' && await deskRecOk(deskLang());
+  if (!deskMic.ok) { deskPill(); return; }   // the microphone was refused or this device can't listen privately: taps only
+  deskListenStart();
+}
+function deskListenStart() {
+  if (!deskOpen || !deskMic.ok || !deskSt.voice || deskMic.on) return;
+  deskMic.on = true; deskMic.until = Date.now() + deskSt.listen * 1000;
+  const run = ++deskMic.run;
+  deskPill();
+  deskListenLoop(run).catch(() => {});
+}
+function deskListenStop() {
+  if (!deskMic.on) return;
+  deskMic.on = false; deskMic.run++;
+  try { if (!deskHooks.rec) { const P = frRecPlugin(); if (P) P.stop().catch(() => {}); } } catch (e) {}
+  deskPill();
+}
+var mireloTalkUntil = 0;   // set by mireloSpeak: no listening while Mirelo speaks
+async function deskListenLoop(run) {
+  while (deskMic.on && run === deskMic.run && deskOpen) {
+    if (Date.now() > deskMic.until) { deskListenStop(); return; }   // 30 seconds without speech: Tap to listen again
+    if (Date.now() < mireloTalkUntil || (teach && teach.wait) || document.visibilityState === 'hidden') { await new Promise(r => setTimeout(r, 300)); continue; }
+    const fr = teach && !teach.ended && teach.subject === 'fr' && teach.q, lang = fr && await deskRecOk('fr-CA') ? 'fr-CA' : deskLang();
+    let heard = [];
+    try {
+      if (deskHooks.rec) heard = (await deskHooks.rec(lang)) || [];
+      else { const r = await frRecPlugin().start({ language: lang, maxResults: 5, popup: false, partialResults: false, useOnDeviceRecognition: true }); heard = (r && r.matches) || []; }
+    } catch (e) { heard = []; await new Promise(r => setTimeout(r, 400)); }
+    if (run !== deskMic.run || !deskOpen) return;
+    if (heard.length) { deskMic.until = Date.now() + deskSt.listen * 1000; deskHeard(heard); }
+    heard = null;   // dropped at once: what was heard is never kept
+  }
+}
+// Words to compare: lower case, no accents or marks; number words to figures (English)
+const DESK_NUM = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+function deskNorm(s) {
+  const w = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, "'").replace(/[^a-z0-9' ]+/g, ' ').trim().split(/\s+/).filter(Boolean), out = [];
+  for (let i = 0; i < w.length; i++) {
+    const n = DESK_NUM[w[i]];
+    if (n !== undefined && n >= 20 && DESK_NUM[w[i + 1]] !== undefined && DESK_NUM[w[i + 1]] < 10) { out.push(String(n + DESK_NUM[w[i + 1]])); i++; }
+    else out.push(n !== undefined ? String(n) : w[i]);
+  }
+  return ' ' + out.join(' ') + ' ';
+}
+// What was heard: the wake phrase outside a talk, else one of the buttons on screen (only one may match)
+function deskHeard(list) {
+  if (!teachPanel || !deskOpen) return false;
+  const H = list.map(deskNorm), reps = teachPanel.replies || [];
+  if (!teach || teach.ended) {
+    const wake = (DESK_WAKE[langLoaded] || DESK_WAKE.en).map(w => deskNorm(w));
+    const i = reps.findIndex(r => r.mean === 'dhello');
+    if (i >= 0 && H.some(h => wake.some(w => h.includes(w)))) { deskVoiceUsed = true; teachReply(i, 'voice'); return true; }
+  }
+  const match = reps.map((r, i) => [i, r.label ? deskNorm(r.label) : '']).filter(([, l]) => l.trim() && H.some(h => h.includes(l)));
+  if (match.length !== 1) return false;   // nothing (or two buttons) matches: nothing happens
+  deskVoiceUsed = true;
+  teachReply(match[0][0], 'voice');
+  return true;
+}
+// ---- end of Mirelo's study desk ----
 
 // ---- Quiz questions (0.6.63, SPEC-003): made at random by this code, which also works out the right answer ----
 // No internet and no AI at play time. Nothing about questions or answers is stored, logged or sent: the last 10
@@ -19625,6 +20033,7 @@ function frame(now) {
   try { updateSkyTravel(dt); } catch (e) { logError(e, 'sky travel'); }   // 0.6.140 (EPIC-5)
   try { updateHumstones(dt); } catch (e) { logError(e, 'dungeons'); }   // 0.6.163 (EPIC-8)
   try { if (!paused) badgeCheck(dt); } catch (e) { logError(e, 'badges'); }   // 0.6.133 (SPEC-070)
+  try { deskTick(dt); } catch (e) { logError(e, 'study desk'); }   // SPEC-137: the Study book (status now and then)
   try { if (!paused) wlTick(dt); } catch (e) { logError(e, 'winter lights'); }   // 0.6.189 (SPEC-094)
   try { updateCatapults(paused ? 0 : dt); } catch (e) { logError(e, 'catapults'); }   // 0.6.195 (SPEC-103)
   renderer.render(scene, camera);
@@ -22828,7 +23237,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.292';
+const VERSION = '0.6.293';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24180,6 +24589,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     '<div id="pShows" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     `<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">${txtG('Tutoring with Mirelo (AI)')}</div>` +   // SPEC-137 and SPEC-138 (EPIC-18)
     '<div id="pTutor" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pTutorMore" style="margin:0 0 12px;text-align:left"></div>' +
     '<div id="pTutorTalks" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="dunCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '</div>' +
@@ -24365,10 +24775,11 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     share_spots: ['share_spots', [['on', 'On'], ['off', 'Off']]],   // SPEC-133 (migration 0069): share waymarks and travel invites with friends
     // SPEC-110 (migration 0057): castle chats, off until a grown-up turns them on; what was said is on the website
     mirelo_live: ['mirelo_live', [['off', 'Off'], ['on', 'On']]],   // SPEC-027 (migration 0064): live talks with Teacher Mirelo, off until a grown-up turns them on
+    tutor_mins: ['tutor_mins', [[10, 15, 20, 30, 45, 60].map(n => [n, txtG('{0} minutes', [n])]), [[0, txtG('No limit')]]].flat()],   // SPEC-137 (migration 0072): study time a day at Mirelo's desk
     castle_chats: ['castle_chats', [['off', 'Off'], ['on', 'On']]], chat_spark_cap: ['chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day'])],
   };
   const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Off until a grown-up chooses (13 or older: see the age screen)
-  Object.assign(P_START, { castle_chats: 'off', chat_spark_cap: 10, mirelo_live: 'off', share_spots: 'on' });   // SPEC-110: off until a grown-up turns it on
+  Object.assign(P_START, { castle_chats: 'off', chat_spark_cap: 10, mirelo_live: 'off', share_spots: 'on', tutor_mins: 20 });   // SPEC-110: off until a grown-up turns it on
   function renderPSet(el, ids) {
     const C = parentCfg || {}, box = document.getElementById(el);
     if (!box) return;
@@ -24398,7 +24809,35 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       (T.lots || []).filter(l => l.use_by).map(l => '<br>' + txtG('{0} talks to use by {1}.', [Number(l.left), esc(day(l.use_by))]) + (l.soon ? ' <b>' + txtG('Soon') + '</b>' : '')).join('') +
       (BUY_ON.has('tutoring_pack_100') ? '<br>' + txtG('Buy a tutoring pack in Membership.') : '') + '</div>';
   }
-  function renderTutorCtl() { renderPSet('pTutor', ['mirelo_live']); renderTutorTalks().catch(() => {}); }
+  // SPEC-137: study time a day, the subjects line (with a way to What to teach) and Answer by voice for this device. Voice is
+  // turned on only here, behind the PIN: the microphone permission is asked first, and a device that can't recognise speech on
+  // the device itself never gets it. The website can only turn it off.
+  let pVoiceOk = null;
+  async function renderTutorVoice() {
+    const el = document.getElementById('pTutorMore'); if (!el) return;
+    const head = id => { const r = pRowOf(id) || { name: id, line: '' }; return `<div style="font-size:15px;font-weight:700">${esc(r.name)}</div><div style="font-size:13px;opacity:.8;margin-bottom:6px">${esc(r.line)}</div>`; };
+    const subj = `<div style="margin-bottom:10px">${head('tutor_subjects')}<button data-tsubj="1" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${txtG('What to teach')}</button></div>`;
+    if (pVoiceOk === null) pVoiceOk = await deskRecOk(deskLang());
+    let v;
+    if (!pVoiceOk) v = `<div style="font-size:13px">${txtG("This device can't listen privately, so Mirelo uses taps only.")}</div>`;
+    else if (!pSigned()) v = `<div style="font-size:13px">${txtG('Sign in under Account to change this.')}</div>`;
+    else {
+      await deskStatus(true);
+      const on = deskSt.voice === true;
+      v = `<div style="display:flex;flex-wrap:wrap;gap:6px">${[[false, txtG('Off')], [true, txtG('On')]].map(([x, l]) => `<button data-tvoice="${x ? 1 : 0}" aria-pressed="${x === on}" style="${pBtn}border:2px solid var(--wb);background:${x === on ? '#3b6fd8' : '#fff6e6'};color:${x === on ? '#fff' : 'var(--wt)'}">${x === on ? '&#10003; ' : ''}${l}</button>`).join('')}</div>`;
+    }
+    el.innerHTML = subj + `<div style="margin-bottom:10px">${head('tutor_voice')}${v}<div id="pTutorVoiceMsg" style="font-size:13px"></div></div>`;
+  }
+  async function pTutorVoiceSet(on) {
+    const msg = () => document.getElementById('pTutorVoiceMsg');
+    if (on && (await frMicAsk()) !== 'granted') { const m = msg(); if (m) m.textContent = txtG('The microphone was not allowed, so Mirelo uses taps only.'); return; }
+    let ok = false;
+    try { ok = (await gateHooks.rpc('tutor_voice_set', { p_device: deskDevice(), p_on: !!on, p_from: 'game' })) === true; } catch (e) { ok = false; }
+    if (!ok) { const m = msg(); if (m) m.textContent = txtG('Not saved. Please try again.'); return; }
+    deskSt.at = 0;
+    await renderTutorVoice();
+  }
+  function renderTutorCtl() { renderPSet('pTutor', ['mirelo_live', 'tutor_mins']); renderTutorVoice().catch(() => {}); renderTutorTalks().catch(() => {}); }
   // ---- Purchases and receipts (0.6.158, SPEC-080): one row that opens the parent portal on the website. The game shows no
   // purchase list of its own (the owner's choice: "add this into the webpage not in app").
   function renderPPurchases() {
@@ -24782,7 +25221,9 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     if (!t) return;
     if (t.id === 'pBack') { showTiles(); return; }
     if (t.dataset.ptile) return openScreen(t.dataset.ptile);
-    if (t.dataset.pset) { const pv = JSON.parse(t.dataset.pv); await portalPush({ [t.dataset.pset]: pv }, pScreen || 'home'); if (/^(join_worlds|join_open|share_world|open_worlds)$/.test(t.dataset.pset)) wtGrownupChanged(t.dataset.pset, pv); if (/^friends/.test(t.dataset.pset)) setTimeout(() => frPing(true).catch(() => {}), 1500); if (/^(castle_chats|chat_spark_cap)$/.test(t.dataset.pset)) chatState.at = 0; if (t.dataset.pset === 'mirelo_live') mlState.at = 0; return P_RENDER[pScreen || 'home'](); }
+    if (t.dataset.pset) { const pv = JSON.parse(t.dataset.pv); await portalPush({ [t.dataset.pset]: pv }, pScreen || 'home'); if (/^(join_worlds|join_open|share_world|open_worlds)$/.test(t.dataset.pset)) wtGrownupChanged(t.dataset.pset, pv); if (/^friends/.test(t.dataset.pset)) setTimeout(() => frPing(true).catch(() => {}), 1500); if (/^(castle_chats|chat_spark_cap)$/.test(t.dataset.pset)) chatState.at = 0; if (t.dataset.pset === 'mirelo_live' || t.dataset.pset === 'tutor_mins') { mlState.at = 0; deskSt.at = 0; } return P_RENDER[pScreen || 'home'](); }
+    if (t.dataset.tsubj) return openScreen('learning');   // SPEC-137: Mirelo tutors the subjects on in What to teach
+    if (t.dataset.tvoice) return pTutorVoiceSet(t.dataset.tvoice === '1');
     if (t.dataset.pfr) return pFriendAct(t.dataset.pfr, t.dataset.pfg, t.dataset.pfh);
     if (t.dataset.phpu) { puSet(t.dataset.phpu === '1'); portalPush({ power_ups: t.dataset.phpu === '1' }, 'home'); return renderPHome(); }
     if (t.dataset.preq) {
@@ -34602,6 +35043,7 @@ langTable('staffPlace', STAFF_PLACE_WORDS);
 langTable('staffStory', STAFF_STORIES, ['words']);
 langTable('teach', TEACH_LINES);
 langTable('mirelolive', MIRELO_LIVE_TEXT);
+langTable('desk', DESK_TEXT);   // SPEC-137
 langTable('tut', TUT_ROWS, ['touch', 'alt', 'hintT', 'hintK', 'keys', 'then']);
 langTable('vitalCard', VITAL_CARDS);
 langTable('weather', WX_LINES);

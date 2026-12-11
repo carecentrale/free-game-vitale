@@ -10,7 +10,12 @@
 // Secret, set only in Supabase (never in this repository): ANTHROPIC_API_KEY. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are
 // given by Supabase; the signature key is made from the service key and never leaves this function.
 //
-// POST { game, secret, talk, subject, level, event, hard, q: { kind, text, choices, right }, facts, place, hist }
+// SPEC-137 (EPIC-18): a study-desk talk (desk: true) may break a question into steps (step: { n, m, whole }); every talk sends what
+// the child chose on the turn before (chose: { mean, pick, via: 'tap' | 'voice' }), and every live talk's turns (at the desk or in
+// the world) are kept 30 days for the child's grown-ups (tutor_turn_save; tutor_turn_fail marks a turn that failed the checks). French (subject 'fr') is checked so Claude
+// writes no French the game did not give (../_shared/fr-words.mjs). Deploy with ../_shared/talk-lang.mjs and ../_shared/fr-words.mjs.
+//
+// POST { game, secret, talk, subject, level, event, hard, q: { kind, text, choices, right }, facts, place, hist, desk, step, chose }
 // Answers { ok: true, talk, n, say, replies: [{ label, mean }], sig } or { ok: false, why: 'off' | 'owner' | 'cap' | 'none' | 'end' | 'check' | 'busy' | 'bad' }.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { checkAsk, settingsFrom, writerRequest, checkerRequest, answerJson, cleanTurn, tokensOf, sigText } from './logic.mjs';
@@ -91,8 +96,14 @@ Deno.serve(async (req: Request) => {
     }
     await db.rpc('mirelo_talk_cost', { p_talk: talk, p_model: S.model, p_in: tin, p_out: tout });
     if (!turn) {
+      if (!fresh) await db.rpc('tutor_turn_fail', { p_talk: talk, p_game: q.game, p_subject: q.subject });   // "Mirelo lost his words once"
       if (fresh) await db.rpc('mirelo_talk_back', { p_talk: talk, p_game: q.game });
       return json({ ok: false, why: 'check' });
+    }
+    {   // SPEC-137: the turn as the child saw it, kept 30 days for the grown-ups (the game's answer buttons while a question is open, then Mirelo's replies)
+      const open = q.question && !['right', 'shown'].includes(q.event);
+      const buttons = [...(open ? q.question.choices.map((c: string) => ({ label: c, mean: 'answer' })) : []), ...turn.replies.map((r: any) => ({ label: r.label, mean: r.mean }))];
+      await db.rpc('tutor_turn_save', { p_talk: talk, p_game: q.game, p_subject: q.subject, p_n: n, p_say: turn.say, p_buttons: buttons, p_prev: q.chose });
     }
     return json({ ok: true, talk, n, say: turn.say, replies: turn.replies, sig: await sign(sigText(talk, n, turn.say, turn.replies)) });
   } catch (e) {

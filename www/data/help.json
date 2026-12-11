@@ -712,17 +712,36 @@
       ]
     },
     {
+      "id": "ai-in-the-game",
+      "section": "grownups",
+      "title": "AI in the game: Mirelo's study desk",
+      "path": "/help/ai-in-the-game/",
+      "changed": "11 December 2026",
+      "text": [
+        "Two parts of the game use AI, and both are off until you turn them on: Castle chats (see What are Castle chats?, dreneric.com/help/castle-chats/) and Tutoring with Mirelo, with his study desk.",
+        "- What is Mirelo's study desk? A tutoring mode where Mirelo, the game's wizard, guides your child step by step in maths, English words and French (the subjects you switch on in What to teach) at their level. Claude, an AI by Anthropic, writes his words; the questions and right answers come from the game.",
+        "- Is it always listening? No. The microphone is used only while the study desk is open and only if you turned on Answer by voice. Speech is recognised on the device, used to match \"Hello Mirelo\" and the answer buttons, and dropped at once. Nothing is recorded or sent.",
+        "- Can my child ask it anything? No. Your child taps or reads out one of the answers Mirelo shows. They cannot type or ask their own questions, so they cannot share personal details.",
+        "- Does Mirelo give the answers? He guides one step at a time and shows the answer only after two tries, with the reason.",
+        "- Can I see what was said? Yes, every talk for 30 days in What was said with Mirelo, with a weekly summary. You can delete them any time.",
+        "- How do I limit it? Study time a day, subjects, voice, or turn it off. Turning tutoring on or off is free on every plan. All of it is in the parent portal, Limits and safety, Tutoring with Mirelo (AI); voice is turned on in the Android app, For grown-ups, on that device.",
+        "- What does it cost? See Talks with Mirelo: plans and packs, dreneric.com/help/mirelo-talks/."
+      ],
+      "desc": "Mirelo's study desk: step-by-step maths, words and French with a grown-up's OK. The microphone only at the desk, on the device, nothing recorded or sent."
+    },
+    {
       "id": "teacher-mirelo",
       "section": "grownups",
       "title": "What are Teacher Mirelo's live talks?",
       "path": "/help/teacher-mirelo/",
       "changed": "11 December 2026",
       "text": [
-        "Mirelo, the wandering mage, talks your child through short words and maths puzzles at their own levels. He speaks with your device's own voice, and your child answers by tapping. Claude, an AI made by Anthropic, writes what he says; the puzzles and the right answers always come from the game itself.",
+        "Mirelo, the wandering mage, talks your child through short words and maths puzzles at their own levels. He speaks with your device's own voice, and your child answers by tapping (at his study desk, also by reading an answer aloud, if you turned on Answer by voice: see AI in the game, dreneric.com/help/ai-in-the-game/). Claude, an AI made by Anthropic, writes what he says; the puzzles and the right answers always come from the game itself.",
         "Is it on? No, not until you turn it on in the parent portal, Limits and safety, Tutoring with Mirelo (AI), Tutoring with Mirelo, or in For grown-ups in the game. With it off, Mirelo uses lessons built into the game and nothing is sent.",
         "Who can use it? A family with tutoring talks: the talks a day of a Guardian or Family plan, Lifetime's talks, or a Tutoring pack (see Talks with Mirelo: plans and packs, dreneric.com/help/mirelo-talks/). A talk is up to 12 turns.",
         "What is sent to the AI? Your child's maths or words level, the kinds of questions they find hard, the puzzle the game picked with its three answers, a few game facts (such as blocks dug or gems found) and the talk so far. Never your child's name, any ID, their voice or anything typed. Anthropic deletes what it receives within 30 days and does not use it to train its AI.",
-        "What if something sounds wrong? Your child can tap Something wrong? during a talk. Only the talk's words and the date come to our team to check, and they are deleted once checked or after 90 days."
+        "What if something sounds wrong? Your child can tap Something wrong? during a talk. Only the talk's words and the date come to our team to check, and they are deleted once checked or after 90 days.",
+        "Can I read the talks? Yes, every talk with Mirelo for 30 days, in Limits and safety, Tutoring with Mirelo (AI), What was said with Mirelo. Delete my data deletes them at once."
       ]
     },
     {

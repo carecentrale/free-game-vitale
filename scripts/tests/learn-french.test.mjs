@@ -129,7 +129,7 @@ test('SPEC-122 part D: the microphone only while the button is held, recognised 
   assert.doesNotMatch(screen, /MediaRecorder|AudioContext|createMediaStreamSource/, 'no sound is recorded');
   // the microphone is asked only by a grown-up: in For grown-ups, or behind the grown-up check
   assert.match(screen, /async function frMicGrownup\(\) \{\n  if \(!\(await grownupCheck\('mic'\)\)\) return;/);
-  assert.equal((game.match(/frMicAsk\(\)/g) || []).length, 3, 'defined once, asked in two places only (For grown-ups and behind the grown-up check)');
+  assert.equal((game.match(/frMicAsk\(\)/g) || []).length, 4, 'defined once, asked only by a grown-up: For grown-ups (French, and Mirelo\'s Answer by voice, SPEC-137) and behind the grown-up check');
   // records: game words only
   for (const m of screen.matchAll(/logEvent\('([a-z_]+)', ([^)]*)\)/g)) assert.match(m[1], /^(french_mic|french_question|subject_changed)$/);
   // the plugin: the on-device recogniser for Android (MPL-2.0); its manifest adds RECORD_AUDIO

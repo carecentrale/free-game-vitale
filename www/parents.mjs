@@ -2715,6 +2715,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /join_worlds|join_open|share_world|open_worlds/.test(error.message || '')) { skyLate = true; for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) delete row[k]; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-113: until migration 0053 is applied
   if (error && /castle_chats|chat_spark_cap/.test(error.message || '')) { skyLate = true; delete row.castle_chats; delete row.chat_spark_cap; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-110: until migration 0057 is applied
   if (error && /share_spots/.test(error.message || '')) { skyLate = true; delete row.share_spots; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-133: until migration 0069 is applied
+  if (error && /tutor_mins|tutor_voice/.test(error.message || '')) { skyLate = true; delete row.tutor_mins; delete row.tutor_voice; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-137: until migration 0072 is applied
   if (error && /mirelo_live/.test(error.message || '')) { skyLate = true; delete row.mirelo_live; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-027: until migration 0064 is applied
   if (error && /dungeons_on|dungeon_max|leaderboard_on/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; delete row.leaderboard_on; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
   if (error || !data || !data.length) { const m = $('psMsg'); if (m) m.textContent = 'Not saved: ' + (error ? error.message : 'please sign in again.'); return; }
@@ -2748,6 +2749,7 @@ const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, 
 // SPEC-133 (migration 0069): Share waymarks and travel invites with friends starts On (Friends itself starts Off for a child under 13)
 const PORTAL_DEFAULTS = { play_mode: 'same', play_bedtime: 0, play_scope: 'all', together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Open worlds, the Dreneric worlds and Friends start Off until a grown-up chooses (13 or older: the game's age screen)   // the game's own starting values, until a grown-up chooses here
 PORTAL_DEFAULTS.share_spots = 'on';
+PORTAL_DEFAULTS.tutor_mins = 20;   // SPEC-137: 20 minutes at Mirelo's study desk to start
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
 // web, and the kind of device. Nothing about the child or the account.
@@ -2827,6 +2829,10 @@ const WEB_CTL = {
   // SPEC-027 (migration 0064): Teacher Mirelo's live talks, off until a grown-up turns them on
   mirelo_live: S => psSel('mirelo_live', [['off', 'Off'], ['on', 'On']], S.mirelo_live || 'off', 'Tutoring with Mirelo', true),
   tutor_talks: () => { setTimeout(() => tutorTalksRender().catch(() => { const b = $('tutorTalksBox'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="tutorTalksBox" class="muted">Loading...</div>'; },   // SPEC-138
+  tutor_subjects: () => '<button class="secondary" data-part="learning" data-tutorsubj="1">What to teach</button>',   // SPEC-137: the subjects come from What to teach
+  tutor_mins: S => psSel('tutor_mins', [[10, '10 minutes'], [15, '15 minutes'], [20, '20 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '60 minutes'], [0, 'No limit']], S.tutor_mins ?? 20, 'Study time a day', true),
+  tutor_voice: S => tutorVoiceHtml(S.tutor_voice),
+  tutor_history: () => { setTimeout(() => tutorHistLoad().catch(() => { const b = $('tutorHist'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="tutorHist" class="muted">Loading...</div>'; },
   chat_history: () => { setTimeout(() => loadChatsNow().catch(() => { const b = $('chatsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="chatsNow" class="muted">Loading...</div>'; },
   // 0.6.262 (SPEC-092): play time, off to start. Minutes: one select a day group (5-minute steps up to 12 hours, or No limit),
   // for every day, weekdays and weekends, or each day; bedtime 6:00 to 10:00 pm or Off; all devices or each device
@@ -2896,6 +2902,74 @@ document.addEventListener('click', async e => {
   await payRender($('payBox'), TUTOR_PACK_WEB, 'support');
 });
 // ---- end of tutoring talks ----
+// ---- Mirelo's study desk for grown-ups (SPEC-137, EPIC-18) ----
+// Answer by voice is turned on in the Android app only (For grown-ups, behind the PIN, where the microphone is asked for);
+// here each device is listed by kind and date, and can be turned Off (tutor_voice_set, p_from 'website').
+// What was said with Mirelo: every live talk of the last 30 days (tutor_parent), the week's summary, and Delete.
+const TUTOR_SUBJ_WEB = { math: 'Maths', words: 'English words', fr: 'French' };
+const TUTOR_ANSWER_MEANS = ['right', 'wrong', 'shown', 'step'];   // what the game sends for an answer button (a step right is right)
+// Which button was chosen: an answer is the pick-th answer button, any other button is found by its meaning
+const tutorChosen = u => { const c = u.chose, B = u.buttons || []; if (!c) return -1;
+  if (c.pick != null) { let k = -1; return B.findIndex(b => b && b.mean === 'answer' && ++k === c.pick); }
+  return B.findIndex(b => b && b.mean === c.mean); };
+function tutorVoiceHtml(V) {
+  const devs = Object.entries(V && typeof V === 'object' ? V : {}).filter(([, d]) => d && d.on);
+  if (!devs.length) return '<span class="muted">Off on every device.</span>';
+  return '<div>' + devs.map(([id, d], i) => `<div class="row" style="gap:6px">Android device ${i + 1}${d.at ? ', on since ' + esc(new Date(d.at).toLocaleDateString()) : ''} <button class="secondary" data-tvoff="${esc(id)}">Turn off</button></div>`).join('') + '</div>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('[data-tvoff]'); if (!b) return;
+  b.disabled = true;
+  const { data, error } = await sb.rpc('tutor_voice_set', { p_device: b.dataset.tvoff, p_on: false, p_from: 'website' });
+  if (error || !data) { b.disabled = false; b.insertAdjacentHTML('afterend', '<span class="err"> Not saved. Please try again.</span>'); return; }
+  const V = { ...(parentState.settings.tutor_voice || {}) }; if (V[b.dataset.tvoff]) V[b.dataset.tvoff] = { ...V[b.dataset.tvoff], on: false };
+  parentState.settings.tutor_voice = V; renderActivity();
+});
+let tutorHistOpen = '';
+// The week's summary from the talks themselves: talks, minutes at the desk and, per subject, answers right of answers tried
+function tutorWeek(T) {
+  const since = Date.now() - 7 * 864e5, talks = (T.talks || []).filter(t => new Date(t.at).getTime() >= since);
+  const mins = (T.days || []).reduce((n, d) => n + (Number(d.mins) || 0), 0), per = {};
+  for (const t of talks) {
+    const P = per[t.subject] || (per[t.subject] = { talks: 0, right: 0, tries: 0 });
+    P.talks++;
+    for (const u of t.turns || []) if (u.chose && TUTOR_ANSWER_MEANS.includes(u.chose.mean)) { P.tries++; if (u.chose.mean === 'right' || u.chose.mean === 'step') P.right++; }
+  }
+  const parts = Object.entries(per).map(([k, P]) => `${esc(TUTOR_SUBJ_WEB[k] || k)}: ${P.talks} talk${P.talks === 1 ? '' : 's'}${P.tries ? `, ${P.right} of ${P.tries} answers right` : ''}`);
+  return `<div><b>This week:</b> ${talks.length} talk${talks.length === 1 ? '' : 's'}, ${mins} minute${mins === 1 ? '' : 's'} at the study desk.${parts.length ? ' ' + parts.join('; ') + '.' : ''}</div>`;
+}
+function tutorTalkHtml(t) {
+  const turns = (t.turns || []).map(u => `<div style="margin:4px 0"><div><b>Mirelo:</b> ${esc(u.say || '')}</div>` +
+    ((u.buttons || []).length ? `<div class="muted">Buttons: ${(u.buttons || []).map((x, i) => { const l = esc(x && typeof x === 'object' ? x.label : String(x || '')); return i === tutorChosen(u) ? '<b>' + l + '</b> (chosen)' : l; }).join(' · ')}</div>` : '') + '</div>').join('');
+  return `<details style="margin:4px 0"><summary>${esc(new Date(t.at).toLocaleString())}: ${esc(TUTOR_SUBJ_WEB[t.subject] || t.subject || '')}${t.failed ? ' <span class="muted">(Mirelo lost his words once)</span>' : ''}</summary>${turns || '<div class="muted">No words kept for this talk.</div>'}</details>`;
+}
+async function tutorHistLoad() {
+  const box = $('tutorHist'); if (!box) return;
+  const games = (parentState && parentState.games) || [];
+  box.classList.remove('muted');
+  box.innerHTML = games.length ? games.map(G => `<div style="margin:6px 0"><b>${esc(G.name || 'Hero')}</b>${G.tag ? ' <span class="muted">(' + esc(G.tag) + ')</span>' : ''} ` +
+    `<button class="secondary" data-tutorhist="${esc(G.id)}">${tutorHistOpen === G.id ? 'Hide' : 'What was said'}</button><div id="tutorHistOf${esc(G.id)}"></div></div>`).join('') : '<span class="muted">No games linked to your account yet.</span>';
+  if (tutorHistOpen) tutorHistOf(tutorHistOpen);
+}
+async function tutorHistOf(g) {
+  const el = $('tutorHistOf' + g); if (!el) return;
+  const { data, error } = await sb.rpc('tutor_parent', { p_game: g });
+  if (error || !data) { el.textContent = error && /tutor_parent/.test(error.message) ? 'Coming soon.' : 'Not available right now.'; return; }
+  const talks = data.talks || [];
+  el.innerHTML = tutorWeek(data) + (talks.length ? talks.map(tutorTalkHtml).join('') : '<div class="muted">No talks with Mirelo in the last 30 days.</div>') +
+    (talks.length ? `<button class="secondary" data-tutordel="${esc(g)}" style="margin-top:6px">Delete all of this child's talks now</button>` : '');
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest && e.target.closest('[data-tutorsubj]')) return showPart('learning');
+  const h = e.target.closest && e.target.closest('[data-tutorhist]');
+  if (h) { tutorHistOpen = tutorHistOpen === h.dataset.tutorhist ? '' : h.dataset.tutorhist; return tutorHistLoad().catch(() => {}); }
+  const d = e.target.closest && e.target.closest('[data-tutordel]'); if (!d) return;
+  if (d.dataset.sure !== '1') { d.dataset.sure = '1'; d.textContent = 'Tap again to delete. This cannot be undone.'; return; }
+  const { error } = await sb.rpc('tutor_parent_delete', { p_game: d.dataset.tutordel });
+  if (error) { d.insertAdjacentHTML('afterend', '<span class="err"> Not deleted. Please try again.</span>'); return; }
+  tutorHistOf(d.dataset.tutordel);
+});
+// ---- end of Mirelo's study desk for grown-ups ----
 // ---- Extra waymarks (SPEC-133, EPIC-17) ----
 // 5 more waymarks for one hero the grown-up picks (product waymarks_5), bought with the website's card payment (the same pay
 // step: a new sign-in and the limit for real money). Shown only while it is on sale: the owner's wm_pack_live, buy_live and
@@ -3488,7 +3562,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Tutoring with Mirelo', share_spots: 'Share waymarks and travel invites with friends', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Tutoring with Mirelo', tutor_mins: 'Study time a day', tutor_voice: 'Answer by voice', share_spots: 'Share waymarks and travel invites with friends', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
 const histVal = (k, v) => k === 'subjects' ? subjHistWords(v) : k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);

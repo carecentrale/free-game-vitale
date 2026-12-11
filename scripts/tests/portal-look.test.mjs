@@ -37,7 +37,7 @@ test('done when 2: no row, button or word of SPEC-067 is missing, moved or renam
   const ids = new Set(before.rows.map(r => r.id));
   // SPEC-138 (EPIC-18) moves mirelo_live into the new Tutoring with Mirelo (AI) group with new words (it was added after 0.6.194 too)
   assert.deepEqual(list.rows.filter(r => ids.has(r.id)).map(({ landing, ...r }) => r), before.rows);
-  for (const r of list.rows.filter(r => !ids.has(r.id))) assert.ok(['join_worlds', 'join_open', 'share_world', 'open_worlds', 'worlds_now', 'friends', 'friends_show', 'friends_list', 'castle_chats', 'chat_spark_cap', 'chat_history', 'play_mins', 'play_bedtime', 'play_scope', 'play_minutes', 'mirelo_live', 'music', 'share_spots', 'extra_waymarks', 'language', 'tutor_talks'].includes(r.id), 'a new row: ' + r.id);
+  for (const r of list.rows.filter(r => !ids.has(r.id))) assert.ok(['join_worlds', 'join_open', 'share_world', 'open_worlds', 'worlds_now', 'friends', 'friends_show', 'friends_list', 'castle_chats', 'chat_spark_cap', 'chat_history', 'play_mins', 'play_bedtime', 'play_scope', 'play_minutes', 'mirelo_live', 'music', 'share_spots', 'extra_waymarks', 'language', 'tutor_talks', 'tutor_subjects', 'tutor_mins', 'tutor_voice', 'tutor_history'].includes(r.id), 'a new row: ' + r.id);
   assert.deepEqual({ ...list.groups, limits: list.groups.limits.filter(g => g.id !== 'time' && g.id !== 'tutor') }, before.groups, 'SPEC-092 adds only the Play time group, SPEC-138 the Tutoring with Mirelo (AI) group');
   assert.deepEqual(list.home, before.home);
 });

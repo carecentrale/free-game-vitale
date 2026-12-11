@@ -9,9 +9,10 @@
 
 // What a tap means: the game sends the event; Claude's replies carry one meaning each
 import { talkLang, writeIn, lettersOk, otherLangOk, LANG_NAME } from '../_shared/talk-lang.mjs';
+import { FR_ONLY } from '../_shared/fr-words.mjs';   // SPEC-137: French words of the game's lists (scripts/fr-words.mjs)
 export const MEANS = ['show', 'why', 'easier', 'harder', 'another', 'new_topic', 'done'];
-export const MEAN_WORDS = { show: 'show me', why: 'why', easier: 'something easier', harder: 'something harder', another: 'another like that', new_topic: 'a new kind of puzzle', done: 'stop for now' };
-export const EVENTS = ['start', 'show', 'why', 'easier', 'harder', 'another', 'new_topic', 'right', 'wrong', 'shown'];
+export const MEAN_WORDS = { step: 'the right answer to a step', show: 'show me', why: 'why', easier: 'something easier', harder: 'something harder', another: 'another like that', new_topic: 'a new kind of puzzle', done: 'stop for now' };
+export const EVENTS = ['start', 'show', 'why', 'easier', 'harder', 'another', 'new_topic', 'right', 'wrong', 'shown', 'step'];   // step: SPEC-137's study desk (a step answered right, the next step asked)
 const EVENT_HINTS = {
   start: 'The talk starts now. Greet the child in one short sentence and ask the question, wrapped in a tiny story.',
   show: 'The child asked you to show them. Explain the question step by step with a picture in words, without giving the answer. The question stays open.',
@@ -23,9 +24,10 @@ const EVENT_HINTS = {
   right: 'The child tapped the right answer. Praise their effort warmly and say the answer back. Then offer what to do next.',
   wrong: 'The child tapped a wrong answer. Be kind: say it is not quite right yet and give a small hint, without giving the answer. The question stays open.',
   shown: 'The child tried twice. Kindly show the right answer and say it is fine, now they know it. Then offer what to do next.',
+  step: 'The child got the last step right. Praise them in a few words and ask the next step, which is the question given now. Do not give its answer.',
 };
 // Which events have an open question (the game shows its 3 answer buttons, so Claude adds exactly 1 more reply)
-export const OPEN = ['start', 'show', 'why', 'easier', 'harder', 'another', 'new_topic', 'wrong'];
+export const OPEN = ['start', 'show', 'why', 'easier', 'harder', 'another', 'new_topic', 'wrong', 'step'];
 // The meanings Claude may offer after each event (others are dropped): help while a question is open; after it, a new
 // puzzle or stop (never "why" or "show me" about a question already answered)
 export const ALLOWED = ev => ev === 'show' ? ['why', 'easier'] : ev === 'why' ? ['show', 'easier'] : OPEN.includes(ev) ? ['show', 'why', 'easier'] : ['harder', 'another', 'easier', 'new_topic', 'done'];
@@ -37,7 +39,10 @@ export const KIND_WORDS = {
   times: 'times tables', divide: 'dividing', missingTimes: 'missing numbers in a times sum', sequence: 'number sequences',
   fraction: 'fractions', round: 'rounding', twoStep: 'two-step sums', longTimes: 'multiplying bigger numbers',
   brackets: 'sums with brackets', doubling: 'doubling and halving sequences', word: 'spelling words from mixed-up letters',
+  // SPEC-137: French as a second language (SPEC-122's kinds that have answer buttons with words)
+  fr2: 'choosing the French word for a meaning', fr3: 'choosing what a French word means', fr5: 'choosing the French word that fills the gap in a sentence', fr7: 'reading a short French text and answering a question',
 };
+export const FR_KINDS = ['fr2', 'fr3', 'fr5', 'fr7'];
 // Game facts for the story: counts only, from a fixed list
 export const FACT_WORDS = {
   dug_dirt: 'blocks of dirt dug', dug_stone: 'blocks of stone dug', dug_other: 'other blocks dug', placed: 'blocks placed to build',
@@ -60,6 +65,9 @@ export function settingsFrom(rows) {
 // ---- The request from the game ----
 const Q_TEXT_RX = /^[A-Za-z0-9 +\-×÷=?.,'()/:!]{1,80}$/;
 const CHOICE_RX = /^[A-Za-z0-9 .,/\-]{1,20}$/;
+// French questions (SPEC-137): French letters, quotes and apostrophes; longer choices (short phrases)
+const FR_TEXT_RX = /^[A-Za-z0-9 +\-=?.,'’()/:!«»"àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ_]{1,200}$/;
+const FR_CHOICE_RX = /^[A-Za-z0-9 .,'’!?\-àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ]{1,40}$/;
 const SAY_RX = /^[^\x00-\x1F<>{}\\]{1,400}$/u;   // the letters are checked by language below (SPEC-117 part G)
 const LABEL_RX = /^[^\x00-\x1F<>{}\\]{1,60}$/u;
 const UUID_RX = /^[0-9a-f-]{36}$/;
@@ -72,7 +80,7 @@ export function checkAsk(b) {
   if (!UUID_RX.test(game) || secret.length < 16 || secret.length > 128) return { ok: false, why: 'game' };
   const talk = b.talk === null || b.talk === undefined ? null : String(b.talk);
   if (talk !== null && !UUID_RX.test(talk)) return { ok: false, why: 'talk' };
-  if (!['math', 'words'].includes(b.subject)) return { ok: false, why: 'subject' };
+  if (!['math', 'words', 'fr'].includes(b.subject)) return { ok: false, why: 'subject' };
   if (!Number.isInteger(b.level) || b.level < 1 || b.level > 150) return { ok: false, why: "level" };
   if (!EVENTS.includes(b.event)) return { ok: false, why: 'event' };
   if ((b.event === 'start') !== (talk === null)) return { ok: false, why: 'start' };
@@ -81,12 +89,14 @@ export function checkAsk(b) {
   // the question the game picked (open events need one)
   let q = null;
   if (b.q) {
-    const x = b.q;
-    if (!KIND_WORDS[x.kind] || !Q_TEXT_RX.test(String(x.text || '')) || !Array.isArray(x.choices) || x.choices.length !== 3
-      || !x.choices.every(c => CHOICE_RX.test(String(c))) || new Set(x.choices.map(String)).size !== 3
+    const x = b.q, fr = b.subject === 'fr';
+    if (!KIND_WORDS[x.kind] || !(fr ? FR_TEXT_RX : Q_TEXT_RX).test(String(x.text || '')) || !Array.isArray(x.choices) || x.choices.length !== 3
+      || !x.choices.every(c => (fr ? FR_CHOICE_RX : CHOICE_RX).test(String(c))) || new Set(x.choices.map(String)).size !== 3
       || !Number.isInteger(x.right) || x.right < 0 || x.right > 2) return { ok: false, why: 'q' };
     if (b.subject === 'words' && x.kind !== 'word') return { ok: false, why: 'q' };
-    if (b.subject === 'math' && x.kind === 'word') return { ok: false, why: 'q' };
+    if (b.subject === 'math' && (x.kind === 'word' || FR_KINDS.includes(x.kind))) return { ok: false, why: 'q' };
+    if (b.subject === 'words' && FR_KINDS.includes(x.kind)) return { ok: false, why: 'q' };
+    if (fr !== FR_KINDS.includes(x.kind)) return { ok: false, why: 'q' };
     q = { kind: x.kind, text: String(x.text), choices: x.choices.map(String), right: x.right };
   }
   if ((OPEN.includes(b.event) || b.event === 'right' || b.event === 'shown') && !q) return { ok: false, why: 'q' };
@@ -111,7 +121,23 @@ export function checkAsk(b) {
       hist.push({ n: h.n | 0, say: String(h.say), replies: h.replies.map(r => ({ label: String(r.label), mean: r.mean })), tapped: h.tapped || null, sig: String(h.sig) });
     }
   }
-  return { ok: true, q: { lang, game, secret, talk, subject: b.subject, level: b.level, event: b.event, hard, question: q, facts, place, hist } };
+  // SPEC-137: the study desk (its talks are kept 30 days for grown-ups), the step of a question broken into steps (the whole
+  // question as the game made it), and what the child chose on the turn before (a meaning, which answer, tap or voice)
+  const desk = b.desk === true;
+  let step = null;
+  if (b.step !== undefined && b.step !== null) {
+    const st = b.step;
+    if (!desk || !st || !Number.isInteger(st.n) || !Number.isInteger(st.m) || st.m < 2 || st.m > 4 || st.n < 1 || st.n > st.m || !Q_TEXT_RX.test(String(st.whole || ''))) return { ok: false, why: 'step' };
+    step = { n: st.n, m: st.m, whole: String(st.whole) };
+  }
+  if (b.event === 'step' && !step) return { ok: false, why: 'step' };
+  let chose = null;
+  if (b.chose !== undefined && b.chose !== null) {
+    const c = b.chose;
+    if (!c || !EVENTS.includes(c.mean) && !MEANS.includes(c.mean) || !['tap', 'voice'].includes(c.via) || !(c.pick === null || c.pick === undefined || [0, 1, 2].includes(c.pick))) return { ok: false, why: 'chose' };
+    chose = { mean: c.mean, pick: c.pick === undefined ? null : c.pick, via: c.via };
+  }
+  return { ok: true, q: { lang, game, secret, talk, subject: b.subject, level: b.level, event: b.event, hard, question: q, facts, place, hist, desk, step, chose } };
 }
 // What a turn's signature covers: the talk, the turn's number, Mirelo's words and the replies offered
 export const sigText = (talk, n, say, replies) => [talk, n, say, ...replies.map(r => r.mean + ':' + r.label)].join('\u0001');
@@ -143,6 +169,7 @@ export function textOk(s, maxWords, lang = 'en') {
 export function allowedNumbers(q) {
   const s = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, q.level]);
   if (q.question) { for (const n of numbersIn(q.question.text)) s.add(n); for (const c of q.question.choices) for (const n of numbersIn(c)) s.add(n); }
+  if (q.step) { for (const n of numbersIn(q.step.whole)) s.add(n); s.add(q.step.n); s.add(q.step.m); }
   for (const f of q.facts) s.add(f[1]);
   return s;
 }
@@ -159,11 +186,13 @@ export function cleanTurn(raw, q, S) {
   if (open && Q) {
     const right = Q.choices[Q.right];
     if (q.subject === 'words' && Q.choices.some(w => new RegExp('\\b' + w.replace(/[^a-z]/gi, '') + '\\b', 'i').test(say))) return null;
+    if (q.subject === 'fr' && frNorm(say).includes(frNorm(right))) return null;   // never the answer while the question is open
     if (q.subject === 'math') {
       const rn = numbersIn(right), asked = numbersIn(Q.text);
       if (rn.length && rn.every(n => !asked.includes(n)) && numbersIn(say).some(n => rn.includes(n))) return null;
     }
   }
+  if (q.subject === 'fr' && !frWordsOk(say, q)) return null;
   const replies = [], ok2 = ALLOWED(q.event);
   for (const r of raw.replies) {
     if (!r || typeof r.label !== 'string' || !MEANS.includes(r.mean)) return null;
@@ -180,6 +209,16 @@ export function cleanTurn(raw, q, S) {
   return { say, replies };
 }
 
+// SPEC-137: in a French talk Claude may write only the French the game gave it (the question and its three choices). In a
+// game shown in French every word is French, so the check is the turn check and the second AI check only.
+const frNorm = s => ' ' + String(s).toLowerCase().normalize('NFC').replace(/[’']/g, "'").replace(/[^a-zàâäçéèêëîïôöùûüÿœæ']+/g, ' ').trim() + ' ';
+export function frWordsOk(text, q) {
+  if (q.lang === 'fr') return true;
+  const given = new Set();
+  if (q.question) for (const t of [q.question.text, ...q.question.choices]) for (const w of String(t).toLowerCase().match(/[a-zàâäçéèêëîïôöùûüÿœæ]+/g) || []) given.add(w);
+  for (const w of String(text).toLowerCase().match(/[a-zàâäçéèêëîïôöùûüÿœæ]+/g) || []) if (FR_ONLY.has(w) && !given.has(w)) return false;
+  return true;
+}
 // ---- The requests ----
 const RULES = [
   'You are Mirelo, a kind and patient wandering mage of the land of Drenerics, in a calm block-building game. You are teaching a child aged 6 to 12 through a short conversation, one small idea at a time.',
@@ -207,7 +246,10 @@ export function factsWords(q) {
 export function writerRequest(q, model, S) {
   const Q = q.question, open = OPEN.includes(q.event);
   const lines = [
-    `Subject: ${q.subject === 'math' ? 'maths' : 'words'}. The child's ${q.subject === 'math' ? 'maths' : 'words'} level: ${q.level} of 100.`,
+    q.subject === 'fr' ? `Subject: French as a second language. The child's French level: ${q.level} of 100.` + (q.lang === 'fr' ? '' : ' Never write any French word, phrase or answer that is not in the question or its three answer buttons below; explain in the child\'s language.')
+      : `Subject: ${q.subject === 'math' ? 'maths' : 'words'}. The child's ${q.subject === 'math' ? 'maths' : 'words'} level: ${q.level} of 100.`,
+    q.desk ? 'You are at your study desk, tutoring: guide the child one small step at a time, never just give the answer.' : '',
+    q.step ? `The game broke the question "${q.step.whole}" into ${q.step.m} steps. This is step ${q.step.n} of ${q.step.m}: the question below is this step.` : '',
     q.hard.length ? 'Kinds of question they found hard lately: ' + q.hard.map(k => KIND_WORDS[k]).join(', ') + '.' : '',
     factsWords(q),
     Q ? `The question (${KIND_WORDS[Q.kind]}), made by the game: "${Q.text}" The game shows these three answer buttons: ${Q.choices.map(c => '"' + c + '"').join(', ')}. The right answer is "${Q.choices[Q.right]}".` +
