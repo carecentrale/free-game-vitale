@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.309">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.310">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -3868,6 +3868,7 @@ const AIR_ACTS = {
 };
 // The kinds of traveller: what they carry, where they like to be, and their lines when boarding, aboard and getting off
 const AIR_KINDS = {
+  wanderer: { word: 'seeing the sky islands', prop: 'wanmark', like: ['rail', 'window', 'top'], board: 'Off to {stop}! I like to see the land from up here.', aboard: 'Every island looks different from the sky.', off: 'Back to my wandering. Fair winds!' },   // part G: a wanderer (SPEC-140) riding like a traveller, with the lantern mark
   trader: { word: 'trader with a parcel', prop: 'parcel', like: ['lounge', 'window'], board: 'This parcel goes all the way to {stop}!', aboard: 'Careful with my parcel, it is full of buttons.', off: 'Here we are! Time to deliver.' },
   grandparent: { word: 'grandparent on a visit', prop: 'suitcase', like: ['window', 'tea', 'bunk'], board: 'My grandchildren live by {stop}. I can hardly wait!', aboard: 'I have knitted a scarf for everyone.', off: 'Off I go to see the little ones!' },
   glider: { word: 'glider fan', prop: 'goggles', like: ['rail', 'top'], board: "One day I'll have a Driftwing of my own!", aboard: 'Look at that wind! Perfect for gliding.', off: "I'm off to watch the gliders!" },
@@ -3877,7 +3878,7 @@ const AIR_KINDS = {
   gardener: { word: 'gardener with seedlings', prop: 'pot', like: ['window', 'lounge'], board: 'These seedlings will grow at {stop}.', aboard: 'A little sun through the window. Grow, little ones!', off: 'Time to plant!' },
   baker: { word: 'baker with a cake box', prop: 'cake', like: ['tea', 'lounge'], board: 'This cake is for a party at {stop}.', aboard: 'No peeking in the box!', off: 'The cake made it in one piece!' },
 };
-const AIR_KIND_IDS = Object.keys(AIR_KINDS);
+const AIR_KIND_IDS = Object.keys(AIR_KINDS).filter(k => k !== 'wanderer');   // part G: never picked for a seat
 // Moods add a little to every line
 const AIR_MOODS = { cheerful: { tail: 'What a lovely day!' }, sleepy: { tail: 'Yawn... is it nearly time?' }, excited: { tail: 'Whee, we are flying!' }, calm: { tail: 'So peaceful up here.' } };
 const AIR_MOOD_IDS = Object.keys(AIR_MOODS);
@@ -4102,6 +4103,12 @@ function airTraveller(j, tr) {
   return { crew: false, kind, mood: AIR_MOOD_IDS[Math.floor(h(21) * AIR_MOOD_IDS.length)], like: K.like[Math.floor(h(22) * K.like.length)], name: AIR_PASS_NAMES[Math.floor(h(23) * AIR_PASS_NAMES.length)],
     look: { o: [0, 2, 3, 4][Math.floor(h(24) * 4)], f: Math.floor(h(25) * 4), h: Math.floor(h(26) * 6), s: Math.floor(h(27) * 6), c: Math.floor(h(28) * 8) }, r: h(29) };
 }
+// A wanderer riding (part G): their own name and look from the wanderer list, the kind 'wanderer'
+function airWanTraveller(j, tr, w) {
+  const h = d => airH(j * 131 + tr.seat, tr.from, 18, d), K = AIR_KINDS.wanderer;
+  return { crew: false, kind: 'wanderer', wan: w.n, mood: AIR_MOOD_IDS[Math.floor(h(21) * AIR_MOOD_IDS.length)], like: K.like[Math.floor(h(22) * K.like.length)], name: WAN_NAME_WORD + ' ' + w.name,
+    look: { o: w.o, f: w.f, h: w.h, s: w.s, c: 0 }, r: h(29) };
+}
 // A traveller's spot: in their favourite kind of place (below in rain, the lounge by day for a bunk lover), the seat's own
 // share of those spots, so two travellers never stand in one place
 function airSeatSpot(Sp, seat, like, h, wet, night) {
@@ -4166,8 +4173,9 @@ function airPeople(o) {
   }
   // the travellers
   const trips = airPassengers(A, j, leg.V, Sp.room, o.mult, o.norm);
+  if (o.wan && o.wan.length) for (const tr of airWanAboard(P.ships, j, leg.V, o.wan.length)) if (trips.length < A.passMax && !(o.wanSkip && o.wanSkip.has(o.wan[tr.wan].n))) trips.push(tr);   // part G
   for (const tr of trips) {
-    const T = airTraveller(j, tr), sp = airSeatSpot(Sp, tr.seat, T.like, airH(j, tr.seat, tr.from, 40), o.wet, o.night);
+    const T = tr.wan !== undefined ? airWanTraveller(j, tr, o.wan[tr.wan]) : airTraveller(j, tr), sp = airSeatSpot(Sp, tr.seat, T.like, airH(j, tr.seat, tr.from, 40), o.wet, o.night);
     if (!sp) continue;
     let pos, moving = false, act, state = 'aboard';
     if (tr.to === leg.V) {   // getting off at this stop
@@ -4198,6 +4206,23 @@ function airTravellerLine(p, stopName) {
   return line.replace('{stop}', stopName) + ' ' + AIR_MOODS[p.mood].tail;
 }
 const airCrewLine = (p, t) => { const L = AIR_CREW_LINES[p.job]; return L[Math.floor(t / 20000 + p.slot) % L.length]; };
+// Part G (SPEC-146): wanderers ride the Skyround like passengers. On leg V0 of airship j, each of a few slots may start a
+// ride of 1 to 3 stops; the wanderer is one of the world's wanderers (n of them, the same list on every device) whose place
+// in the list goes with airship j, so one wanderer is never on two airships at once. Rides that pick the same wanderer on
+// one airship keep only the first. The same rides tell the wanderer engine who is in the sky (not drawn on land).
+const AIR_WAN = { slots: 2, chance: 0.3, legsMax: 3 };
+function airWanAboard(ships, j, V, n) {
+  const out = [], used = new Set(), mine = Math.ceil((n - j) / Math.max(1, ships));
+  if (!(n > j) || !(mine > 0)) return out;
+  for (let V0 = V - AIR_WAN.legsMax; V0 <= V; V0++) for (let k = 0; k < AIR_WAN.slots; k++) {
+    if (airH(j, V0, k, 60) >= AIR_WAN.chance) continue;
+    const len = 1 + Math.floor(airH(j, V0, k, 62) * AIR_WAN.legsMax), idx = j + ships * Math.floor(airH(j, V0, k, 61) * mine);
+    if (V0 + len < V || idx >= n || used.has(idx)) continue;
+    used.add(idx);
+    out.push({ seat: 16 + (((V0 + 4 * k) % 8) + 8) % 8, id: 'w' + V0 + ':' + k, from: V0, to: V0 + len, wan: idx });
+  }
+  return out;
+}
 // ---- end of sky crew rules ----
 // ---- Sky things to do: the rules (SPEC-147, EPIC-5) ----
 // Things to do aboard the Skyround: crew chores, the lookout's telescope, Sky stamps, parcel runs and the captain's song.
@@ -10142,6 +10167,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.310', title: 'Wanderers in the sky', items: [
+    'Wanderers now ride the airships too, with their lantern: tap one aboard to see where they are going.',
+  ] },
   { v: '0.6.309', title: 'One hero, one place', items: [
     'Open your hero in a second window or on another device and the game asks first: Play here moves your hero there, and the other one stops with "You\'re playing somewhere else".',
   ] },
@@ -24659,6 +24687,7 @@ function updateWanderers(dt) {
   if (!W && !cmpList.length) return;
   const win = wanWin(ms), S = wanS(), into = win.into + (ms % 1000) / 1000, keep = new Set();
   const cand = [], away = new Set(cmpList.map(c => c.n));
+  for (const n of airWanRiding(ms)) away.add(n);   // SPEC-146 part G: riding the Skyround, drawn aboard
   for (const w of W ? list : []) {
     if (away.has(w.n)) continue;   // a companion leaves the shared day on every device (SPEC-141 part G)
     const P = wanHomeOf(W, w), h = wanHome(W, w.j);
@@ -25568,7 +25597,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.309';
+const VERSION = '0.6.310';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31357,16 +31386,30 @@ function airKindAtLeg(j, V) {
   if (!airKindCache.has(k)) { if (airKindCache.size > 400) airKindCache.clear(); const s = skyShipNow(j, airLegT(skyPlan(), j, V) + 1000); airKindCache.set(k, s ? s.kind : 0); }
   return airKindCache.get(k);
 }
+// Part G: the world's wanderers while they are about (none at night, none with the grown-up's Wanderers switch Off), and the
+// companion following this hero (it stays beside the hero, not aboard)
+function airWanList(t) { try { return wanWin(t).on ? wanNow() : []; } catch (e) { return []; } }
+function airWanSkip() { const s = new Set(); try { if (wfHero.cmp) s.add(wfHero.cmp.n); } catch (e) {} return s; }
+// The wanderers in the sky now (on every airship): the wanderer engine does not draw them on land
+function airWanRiding(ms) {
+  const out = new Set(), list = airWanList(ms);
+  if (!list.length || !skyParentOn()) return out;
+  const P = skyClockV ? skyPlan() : null;
+  if (!P || !P.ships) return out;
+  for (let j = 0; j < P.ships; j++) { const V = airLeg(P, j, skyClockV).V; for (const r of airWanAboard(P.ships, j, V, list.length)) out.add(list[r.wan].n); }
+  return out;
+}
 // What the rules need about airship j now (o: its drawn object)
 function airCtx(j, o, t = skyClockV) {
   const P = skyPlan(), l = skyLocal(o.s, px, py, pz), next = P.stops[(o.s.leg + 1) % P.n];
   return { P, S: SKY, A: AIR, j, t, G: o.G, plank: o.plank, stopNext: next ? next.kind : '', kindAt: V => airKindAtLeg(j, V), lenOf: k => skyShipLen(SKY, SKY_SHIPS[k] || SKY_SHIPS[0]),
-    mult: airMultOf(P, j), norm: airNorm(P), wet: !!(wxState && wxState.kind === 'rain' && wxState.f > 0.3), night: staffDayAt(t).part === 5,
+    wan: airWanList(t), wanSkip: airWanSkip(), mult: airMultOf(P, j), norm: airNorm(P), wet: !!(wxState && wxState.kind === 'rain' && wxState.f > 0.3), night: staffDayAt(t).part === 5,
     hero: Math.abs(l[0]) < o.G.hw + 12 && Math.abs(l[2]) < o.G.L / 2 + 4 && l[1] > -14 && l[1] < 6 ? l : null };
 }
 // ---- What they hold and wear ----
 function airPropMesh(kind) {
   if (kind === 'chef' || kind === 'lute') return staffPropMesh(kind, AIR_BLUE);
+  if (kind === 'wanmark') { const m = wanMark(); m.userData.where = 'belt'; return m; }   // part G: the wanderers' lantern mark
   if (kind === 'parcel') { const p = wanProp('parcel'); p.scale.setScalar(0.6); p.userData.where = 'handL'; return p; }
   const g = new THREE.Group(), m = (geo, col, x, y, z) => { const o = new THREE.Mesh(geo, lifeMat(col)); o.position.set(x, y, z); g.add(o); return o; };
   g.userData.where = 'handR';
@@ -31412,6 +31455,7 @@ function air3Want(v) {
   if (v.st3) return v.st3;
   const p = v.p, st = v.st3 = { ready: false };
   const look = p.crew ? { o: 3, f: p.look.f, h: p.look.h, s: p.look.s, race: 'human', w: ['blue', 'grey', 'black', 'brown'] }
+    : p.wan ? wanLook(WAN_LIST[p.wan - 1])   // part G: a wanderer looks as on land
     : { o: p.look.o, f: p.look.f, h: p.look.h, s: p.look.s, race: 'human', w: [AIR_DYES[p.look.c % AIR_DYES.length], 'brown', 'black', 'brown'] };
   look.w = look.w.map(d => DYES[d] ? d : '');
   air3Built++;
@@ -31599,7 +31643,8 @@ function airTestOpen(pick = () => true) {
   return null;
 }
 const gameTestCrew = {
-  people: j => { const o = skyShipObjs[j]; return o && o.s ? airPeople(airCtx(j, o)).map(p => ({ id: p.id, crew: p.crew, job: p.job, kind: p.kind, name: p.name, act: p.act, state: p.state, pos: p.pos.slice(0, 3), wait: !!p.wait })) : null; },
+  people: j => { const o = skyShipObjs[j]; return o && o.s ? airPeople(airCtx(j, o)).map(p => ({ id: p.id, crew: p.crew, job: p.job, kind: p.kind, name: p.name, act: p.act, state: p.state, pos: p.pos.slice(0, 3), wait: !!p.wait, wan: p.wan || 0 })) : null; },
+  riding: () => [...airWanRiding(sharedNow())],   // part G: the wanderers in the sky now
   drawn: () => airViews ? [...airViews.values()].map(v => ({ id: v.p.id, j: v.j, crew: v.p.crew, rig: !!v.rig, three: !!(v.st3 && v.st3.ready && v.st3.root && v.st3.root.visible), box: v.box.visible, wd: v.wd, pos: v.p.pos.slice(0, 3), wait: !!v.p.wait })) : [],
   open: airTestOpen, card: () => tradePanel && tradePanel.air ? tradePanel.el.innerText : '', inWay: (j, x, y, z) => { const o = skyShipObjs[j]; return !!(o && airInWay(o.G, x, y, z)); },
   local: j => { const o = skyShipObjs[j]; return o && o.s ? skyLocal(o.s, px, py, pz) : null; }, toLocal: (j, l) => { const o = skyShipObjs[j]; if (o && o.s) { [px, py, pz] = skyWorldOf(o.s, l); vx = vy = vz = 0; } },

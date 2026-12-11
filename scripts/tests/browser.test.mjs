@@ -5566,6 +5566,43 @@ test('SPEC-147: things to do aboard: a ! and a chore that pays gems, the telesco
     assert.deepEqual(errors, []);
   }));
 
+test('SPEC-146 part G: wanderers ride the Skyround like passengers, with their lantern and their own look, and are not drawn on land meanwhile', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.evaluate(() => { window.gameTest.wanderers.set({ hours: 24, start: 0 }); });
+    await page.waitForFunction(() => window.gameTest.wanderers.now().length > 0, null, { timeout: 30000, polling: 500 });
+    const r = await page.evaluate(() => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, W = window.gameTest.wanderers, P = S.plan(), out = { tries: 0 };
+      S.give(1); S.rideHud();
+      for (let k = 0; k < 300 && !out.p; k++) {
+        S.shift(40000); S.step(1); out.tries++;
+        for (let j = 0; j < P.ships && !out.p; j++) { const p = (C.people(j) || []).find(x => x.kind === 'wanderer' && x.state === 'aboard'); if (p) { out.p = p; out.j = j; } }
+      }
+      if (!out.p) return out;
+      out.riding = C.riding();
+      C.toLocal(out.j, [out.p.pos[0] + 2, out.p.pos[1] + 0.05, out.p.pos[2] + 2]); S.step(2); S.close();
+      return out;
+    });
+    assert.ok(r.p, 'a wanderer aboard within ' + r.tries + ' tries');
+    assert.match(r.p.name, /^Wanderer [A-Z][a-z]+$/);
+    assert.ok(r.riding.includes(r.p.wan), 'the wanderer engine knows they are in the sky ' + JSON.stringify(r));
+    await page.evaluate(() => window.gameTest.crew.frame(12));
+    await page.waitForFunction(id => { window.gameTest.crew.frame(2); const v = window.gameTest.crew.drawn().find(d => d.id === id); return v && v.three; }, r.p.id, { timeout: 60000, polling: 300 }).catch(() => {});
+    const d = await page.evaluate(([id, n]) => {
+      const C = window.gameTest.crew, W = window.gameTest.wanderers, out = {};
+      C.frame(2);
+      const v = C.drawn().find(x => x.id === id); out.drawn = !!v; out.three = !!(v && v.three);
+      out.onLand = W.drawn().some(x => x.n === n && x.visible);
+      out.card = C.open(p => p.id === id) ? C.card() : '';
+      return out;
+    }, [r.p.id, r.p.wan]);
+    assert.ok(d.drawn, 'drawn aboard ' + JSON.stringify(d));
+    assert.ok(!d.onLand, 'not on land at the same time');
+    assert.match(d.card, /Wanderer [A-Z][a-z]+/);
+    assert.match(d.card, /seeing the sky islands/);
+    assert.deepEqual(errors, []);
+  }, { saves: [shoreGame()] }));
+
 test('SPEC-146: crew and travellers aboard: an engineer and a lookout always, travellers getting on and off at a stop, 3D heroes nearest, a card on tap, nobody stays in the hero\'s way', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     const r = await page.evaluate(() => {

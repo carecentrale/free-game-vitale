@@ -1,5 +1,5 @@
 {
- "v": "0.6.309",
+ "v": "0.6.310",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -111,6 +111,10 @@
   "airKind.trader.board": "This parcel goes all the way to {stop}!",
   "airKind.trader.off": "Here we are! Time to deliver.",
   "airKind.trader.word": "trader with a parcel",
+  "airKind.wanderer.aboard": "Every island looks different from the sky.",
+  "airKind.wanderer.board": "Off to {stop}! I like to see the land from up here.",
+  "airKind.wanderer.off": "Back to my wandering. Fair winds!",
+  "airKind.wanderer.word": "seeing the sky islands",
   "airMood.calm.tail": "So peaceful up here.",
   "airMood.cheerful.tail": "What a lovely day!",
   "airMood.excited.tail": "Whee, we are flying!",

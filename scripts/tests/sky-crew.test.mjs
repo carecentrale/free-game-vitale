@@ -15,7 +15,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html'), admin = portalPage('build');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ initWorld, SKY, skyPlan, skyHull, skyShipLen, SKY_SHIPS, AIR, AIR_JOBS, AIR_KINDS, AIR_ACTS, AIR_TEXT, setAirSettings, airSpots, airPeople, airLeg, airLegT, airWatch, airCrewOf,
-  airPassengers, airTraveller, airInWay, airWay, airWayLen, airZoneOf, skyHullAt, airTravellerLine, airCrewLine })`;
+  airPassengers, airTraveller, airInWay, airWay, airWayLen, airZoneOf, skyHullAt, airTravellerLine, airCrewLine, airWanAboard, WAN_LIST, AIR_KIND_IDS })`;
 function device() {
   const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object,
     atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
@@ -150,4 +150,55 @@ test('SPEC-146 owner settings: every Sky crew number in Market prices, part "Sky
   }
   assert.match(admin, /\['aircrew', 'Sky crew \(owner only\)', \[\]\]/);
   assert.doesNotMatch(game, /airship_lives|air_plan_get/, 'no AI-written crew days are asked for');
+});
+
+// SPEC-146 part G (built after SPEC-140): wanderers ride the Skyround like passengers, shown the way SPEC-140 marks them
+test('SPEC-146 part G: wanderers ride like passengers, the same on every device, one airship at a time, 1 to 3 stops, with their mark', () => {
+  const list = A.WAN_LIST.slice(0, 12), listB = B.WAN_LIST.slice(0, 12);
+  assert.ok(!A.AIR_KIND_IDS.includes('wanderer'), 'a seat never picks the wanderer kind by chance');
+  assert.equal(A.AIR_KINDS.wanderer.prop, 'wanmark', 'the wanderers\' lantern mark (SPEC-140)');
+  let rides = 0;
+  for (let V = 70000; V < 70400; V++) {
+    const seen = new Map();
+    for (let j = 0; j < P.ships; j++) {
+      const r = A.airWanAboard(P.ships, j, V, list.length);
+      assert.deepEqual(plain(r), plain(B.airWanAboard(PB.ships, j, V, listB.length)));
+      for (const x of r) {
+        assert.ok(x.to - x.from >= 1 && x.to - x.from <= 3 && x.from <= V && x.to >= V, 'ride ' + x.from + '..' + x.to);
+        assert.ok(x.wan >= 0 && x.wan < list.length);
+        assert.ok(!seen.has(x.wan) || seen.get(x.wan) === j, 'one wanderer on two airships at once');
+        seen.set(x.wan, j);
+        if (x.from === V) rides++;
+      }
+      assert.equal(new Set(r.map(x => x.wan)).size, r.length, 'twice on one airship');
+      assert.equal(new Set(r.map(x => x.seat)).size, r.length, 'two in one seat');
+    }
+  }
+  assert.ok(rides > 100, 'wanderers do ride: ' + rides);
+  assert.deepEqual(plain(A.airWanAboard(P.ships, 0, 70000, 0)), [], 'no wanderers in the world: none aboard');
+  // drawn aboard with their own name and look; the hero's companion is skipped; never more travellers than the owner's maximum
+  let found = 0, skipped = 0;
+  for (let k = 0; k < 300; k++) {
+    const t = T0 + k * 41000, j = k % P.ships, c = ctx(A, P, j, t);
+    const ppl = A.airPeople({ ...c, wan: list, wanSkip: new Set() }), cB = ctx(B, PB, j, t);
+    assert.deepEqual(plain(ppl), plain(B.airPeople({ ...cB, wan: listB, wanSkip: new Set() })));
+    const w = ppl.filter(p => p.kind === 'wanderer');
+    assert.ok(ppl.filter(p => !p.crew).length <= A.AIR.passMax);
+    for (const p of w) {
+      found++;
+      const W = list.find(x => x.n === p.wan);
+      assert.equal(p.name, 'Wanderer ' + W.name);
+      assert.deepEqual([p.look.o, p.look.f, p.look.h, p.look.s], [W.o, W.f, W.h, W.s]);
+      const none = A.airPeople({ ...c, wan: list, wanSkip: new Set([p.wan]) });
+      assert.ok(!none.some(q => q.wan === p.wan), 'the companion stays beside the hero'); skipped++;
+    }
+    assert.ok(!A.airPeople({ ...c, wan: [] }).some(p => p.kind === 'wanderer'), 'outside the wanderers\' hours: none aboard');
+  }
+  assert.ok(found > 10 && skipped === found, 'wanderers seen aboard: ' + found);
+  // the game: hidden on land while riding, none at night or with the switch Off, nothing sent or saved about them
+  const g = game.slice(game.indexOf('function airWanList'), game.indexOf('// What the rules need about airship j now'));
+  assert.match(g, /wanWin\(t\)\.on \? wanNow\(\) : \[\]/);
+  assert.match(game, /for \(const n of airWanRiding\(ms\)\) away\.add\(n\)/);
+  assert.match(game, /p\.wan \? wanLook\(WAN_LIST\[p\.wan - 1\]\)/);
+  assert.doesNotMatch(g, /logEvent|logOnce|skyLog|send\(|saveGame/);
 });

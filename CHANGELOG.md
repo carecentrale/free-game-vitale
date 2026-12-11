@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.310: wanderers ride the Skyround (SPEC-146 part G, EPIC-5; built after SPEC-140, as the coordinator asked)
+- **Wanderers aboard**: the world's wanderers (SPEC-140) ride the airships like travellers, 1 to 3 stops, shown the way SPEC-140 marks them (their own 3D look and the lantern on the belt) and named as on land ("Wanderer Brisk"). Their card says where they get off. Up to 2 rides can start on each leg (chance 0.3 each), only within the owner's `air_pass_max`.
+- **The same on every device**: rides come from the airship, the leg and the world's wanderer list only (`airWanAboard`, in the crew rules), and a wanderer's place in the list belongs to one airship, so nobody is on two airships at once. Nothing is sent or saved about them.
+- **Not on land meanwhile**: the wanderer engine leaves a riding wanderer out on land (`airWanRiding`, added to its `away` list like a companion). The hero's own companion stays beside the hero and never rides. No wanderers aboard outside the wanderers' hours or with the grown-up's Wanderers switch Off (the same list as on land).
+- **Built differently**: the hand-off left part G to wait for SPEC-140; it is built now because the wanderer engine is live (0.6.302). The ride numbers (2 slots, 0.3, 1 to 3 stops) are fixed in code, not owner settings. Their kind word ("seeing the sky islands") and three lines are working words. Wanderers do not do chores or offer parcels (SPEC-147).
+- No new record kind, nothing new sent.
+- **Tests**: `scripts/tests/sky-crew.test.mjs` (part G: the same on two devices, one airship at a time, 1 to 3 stops, own name and look, the companion skipped, none outside the hours, nothing sent) and browser test "SPEC-146 part G" (a wanderer aboard, drawn, not on land, the card).
+
 ## 0.6.309: the same hero in a world only once (Nick's report and choice of 11 Dec 2026)
 - **Bug**: the same hero opened in two browsers was in one shared world twice (two identical heroes, one without a name label), and both windows could save.
 - **Now**: presence carries `tw`, a one-way tag of the hero's character id and the world code (the same only for the same hero in the same world), and `tq` while a window has not started playing. A window that joins and finds its own hero already playing asks first ("This hero is already playing": Play here or Not now). On Play here the other window stops saving, leaves the live world and shows "You're playing somewhere else" with Play here, which opens the game again and takes the hero back without asking. Not now stops the new window instead. Another window of the same hero is never drawn as a second copy. Block "The same hero twice", test `scripts/tests/same-hero.test.mjs`.

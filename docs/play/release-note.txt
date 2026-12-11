@@ -1,1 +1,1 @@
-Open your hero in a second window or on another device and the game asks first: Play here moves your hero there, and the other one stops with "You're playing somewhere else".
+Wanderers now ride the airships too, with their lantern: tap one aboard to see where they are going.
