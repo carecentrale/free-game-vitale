@@ -2292,7 +2292,8 @@ $('marketLog').addEventListener('click', async e => {
 });
 // ---- Website and search (SPEC-102 part H): the owner's card ----
 // Five settings in site_settings (migration 0066), each change logged by the database with who and when, and Undo here.
-// The website reads them through /api/site-settings (kept 5 minutes). The checks below match the database's own.
+// The website reads them through /api/site-settings (kept 5 minutes); Search Console codes and the app's details for
+// Google are written into the home page when the site is built (scripts/site-tags.mjs, 0.6.297). The checks below match the database's own.
 const SITE_KEYS = { site_counts_on: 'Website visit counts', play_listing_live: 'Google Play badge', ga_on: 'Google Analytics 4', ga_id: 'Google Analytics 4 ID', gsc_codes: 'Search Console codes' };
 const siteGaOk = v => v === '' || /^G-[A-Z0-9]{4,16}$/.test(v);
 const siteGscClean = v => String(v || '').split(/[\r\n]+/).map(x => x.trim()).filter(Boolean);
@@ -2325,7 +2326,7 @@ async function saveSiteCard() {
     if (error || !data || !data.length) { $('siteMsg').textContent = 'Not saved: ' + (error ? error.message : 'only the owner\'s account can change this.'); await loadSiteCard(); return; }
   }
   await loadSiteCard();
-  $('siteMsg').textContent = 'Saved. The website uses it within 5 minutes.';
+  $('siteMsg').textContent = 'Saved. The website uses it within 5 minutes; Search Console codes reach the home page at the next website release.';
 }
 $('siteSave').addEventListener('click', () => saveSiteCard().catch(e => { $('siteMsg').textContent = 'Not saved: ' + e.message; }));
 $('siteLog').addEventListener('click', async e => {

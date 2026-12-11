@@ -267,7 +267,7 @@ export const INDEXED = page => !!page && !page.noPreview && !page.noindex && !pa
 export const COUNTER_TAG = '<script defer src="/site-counts.js" data-count="1"></script>';
 export const PLAY_BADGE_IMG = '/badges/google-play-en.png';   // Google's official badge artwork (docs/ASSETS.md)
 export const playBadge = where => `<span class="play-badge" data-play-badge hidden><a href="https://play.google.com/store/apps/details?id=com.drenerics.adventurers&amp;referrer=utm_source%3Ddreneric_site" data-where="${where}"><img src="${PLAY_BADGE_IMG}" alt="Get it on Google Play" width="646" height="250"></a></span>`;
-// Organization and WebSite (part C). The app's VideoGame and MobileApplication are added by the server (middleware.js)
+// Organization and WebSite (part C). The app's VideoGame and MobileApplication are added when Vercel builds the site (scripts/site-tags.mjs)
 // only while play_listing_live is on. No ratings or reviews made up by us.
 export const HOME_LD = [
   { '@context': 'https://schema.org', '@type': 'Organization', name: 'Adventurers of Drenerics', url: 'https://dreneric.com/',

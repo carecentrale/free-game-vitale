@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.297: no middleware in front of the home page (Nick, 11 Dec 2026: "both options")
+- After the 0.6.296 bug, nothing runs before the home page any more: `middleware.js` is gone. Its job (SPEC-102 part H: the owner's Search Console codes; part C: the app's details for Google while the Play switch is on) is now done when Vercel builds the site: `vercel.json` runs `node scripts/site-tags.mjs`, which reads `site_public()` once and writes the tags into `www/index.html` before it is published. It never fails a build: if the database can't be read, the page is published without the tags.
+- Built differently (SPEC-102 part H): a new Search Console code reaches the home page at the next website release, not within 5 minutes. The owner card and its Saved message say so. Visit counts, the Play badge and Google Analytics still change within 5 minutes (they are read in the page).
+- Why: a crash in a middleware shows Vercel's own error page to every visitor, and Vercel lets only Enterprise plans replace that page with our own ("we are updating") page, so the safe way is to have no middleware.
+- Tests: search-and-visits.test.mjs: no middleware file may exist; the build step writes the tags once, takes old ones out, and leaves the page as it is when the database is down or the settings are bad.
+- Checked: the fast tests, the build step against the live database (0 codes, app details off), the preview deployment before main (see VERSIONS.md). Not checked: a real Search Console code (none is saved yet).
+
 ## 0.6.296: the home page opens again (Nick's report of 11 Dec 2026: 500 MIDDLEWARE_INVOCATION_FAILED)
 - dreneric.com/ showed Vercel's error page "500 MIDDLEWARE_INVOCATION_FAILED" since the 11 Dec push (Nick, on an Android phone; the Vercel logs show it for every visitor, every region). Cause: the home page's middleware (SPEC-102 part H, 0.6.279) imported `api/_site-logic.mjs`. Vercel compiles `middleware.js` to CommonJS, so that import became a require() of an ES module and the middleware crashed on load (ERR_REQUIRE_ESM), before its try/catch could serve the page as it is.
 - `middleware.js` now imports nothing: the few rules it needs (clean settings, Search Console tags, the app's structured data) are copied into it between marker lines. Reading the URL moved inside the try, and the settings call has a 3-second limit, so the page is always served even if the settings fail.

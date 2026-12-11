@@ -1,4 +1,5 @@
 {
+  "buildCommand": "node scripts/site-tags.mjs",
   "redirects": [
     {
       "source": "/:path*",
