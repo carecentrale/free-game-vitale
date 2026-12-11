@@ -2,6 +2,26 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## Website only (game still 0.6.312): a calmer owner tab (SPEC-154 version 1)
+- **Part A, a side menu**: Owner admin has a side menu of 8 sections (Today, Players and safety, Money, Gems economy, Game tuning, Content and AI, Website, store and emails, Health and metrics) and Change log (all). Only the chosen section shows, at `/parents#owner/<section>`; `#owner` alone opens the last section used on this device (Today the first time). Every card and every setting group was moved to its section as the spec's table says, not rewritten. A section shows a red count in the menu when something in it waits. On a phone the menu is a drop-down above the search box. The Enemy log sits under a closed "Builder tools" heading in Health and metrics.
+- **Part B, Today**: 8 to-do tiles (player reports, refund requests, lines waiting for a person, new errors since yesterday, help centre messages, AI spend, parent emails, active players), each with a link to its section, a red edge when something waits and green at zero, "Waiting for numbers" until its number arrives; the key numbers; pinned settings; the 5 newest changes with Undo.
+- **Part C, one search**: one box over card titles, group names, setting labels and keys (for example `smith_base`), word by word, any case, with the filters Changed from start and Pinned. Choosing a result opens its section and group, scrolls to the row and lights it for 2 seconds. In the open section, groups that don't match are hidden ("N groups match").
+- **Part D, closed groups and pins**: every setting group is one closed line (name, N numbers, N changed, Not saved) until tapped; long cards start closed with an Open button. Typed values that are not saved stay while moving between sections, and through a save of another group. A ★ pins a group or card to Today; pins are the owner's key `owner_pins` (migration 0075), kept on the device until that migration is applied.
+- **Part E**: "(owner only)" is gone from every title (one line under the menu says it once). Insights "Every kind of record" tiles are rounded cards, 6 a row on a computer, 2 on a phone. A section loads its cards' data the first time it opens, once a page load; Today loads only the cards its tiles read.
+- **Part F**: CLAUDE.md has the owner tab rule; `scripts/tests/owner-sections.test.mjs` fails if a card or setting group has no section, if a section's address does not open (browser test with the portal pictures' stand-in data, computer and phone) or if a title says "(owner only)".
+- **Bug fixed on the way**: Save and Back to starting values did nothing in the groups Purchase engine and AI costs, Products and Supporter packages (no click listener on their cards since 0.6.159). One listener on the owner tab now saves every group (`docs/BUGS.md`, `docs/LESSONS.md`).
+- **Answer to builder question 11**: the card scripts already run with their cards hidden (they only write into their elements; nothing measures the screen), so no card needed changing. The data calls were moved from the page's start into each section's first opening (`OWNER_LOADS`), so the tab opens with Today's calls only.
+- **Built differently**:
+  - One search box, at the top of the side menu (under the drop-down on a phone). It also filters the open section's groups, instead of a second box at the top of each section.
+  - "Help centre messages waiting": the help centre keeps no waiting state (replies go from the support inbox), so the tile counts the messages of the last 7 days.
+  - "Lines waiting for a person's approval": lines checked by the AI or held by a check, in French and Spanish together.
+  - "Active players this week": the different visits of the last 7 days from the key numbers row, until SPEC-149's active players exist.
+  - The new errors tile counts errors of the last 24 hours among the latest 100.
+  - Long cards close with an Open button on their title line (the spec's "every long card shows one line when closed"); the other cards stay open.
+  - Website and search changes are listed in Change log (all) under their own heading (their Undo works there too); the filter by section shows them under Website, store and emails.
+- **Release notes, guide, help centre, policy pages**: nothing to add: no player or grown-up other than the owner sees this. Data safety: no change (`owner_pins` is the owner's own setting).
+- **Checked**: the fast tests; the owner tab in the test browser with stand-in data (no real account): every section's address on a 1366 computer and a 412 phone with no sideways scroll, search for "stamina" and `smith_base`, a typed value kept across sections, pins (on the device, as the stand-in has no `owner_pins` row), the Insights tiles 6 and 2 a row. **Not checked**: the live owner tab with real data, pins on two devices (needs migration 0075), Chrome on an Android phone.
+
 ## 0.6.312: wanderers walk like heroes (Nick's report of 11 Dec 2026)
 - **Bug**: Wanderer Umber slid along slowly with walking legs, sank half into a grass block, and walked up over a castle wall.
 - **Causes**: Exploring was a circle at a fifth of walking speed with the walking legs on; the drawn height was the ground where the wanderer was heading, not where they stood; walks were straight lines through castles and up cliffs.

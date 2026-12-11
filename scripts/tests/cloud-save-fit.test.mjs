@@ -126,7 +126,7 @@ test('a save over 75% of the limit, or one refused or too big, sends one cloud_s
 test('the owner\'s Cloud save size card: owner only, a warning for refused saves, one row per world', () => {
   assert.match(admin, /<div class="card hide" id="cloudSizeCard">/);
   assert.match(admin, /\$\('cloudSizeCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\);/);
-  assert.match(admin, /if \(session\.user\.email === OWNER_EMAIL\) loadCloudSizes\(\)/);
+  assert.match(admin, /cloud: \(\) => loadCloudSizes\(\)/);   // SPEC-154: loaded when Health and metrics first opens
   const esc = admin.slice(admin.indexOf('const esc = '), admin.indexOf('\n', admin.indexOf('const esc = ')));
   const blk = cut(admin, '// ---- Cloud save size (0.6.182', '// ---- end of cloud save size ----');
   const C = new Function(esc + '\n' + blk + '\nreturn { cloudSizeRows, cloudSizeHtml };')();

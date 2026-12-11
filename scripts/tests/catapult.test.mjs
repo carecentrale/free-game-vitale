@@ -183,7 +183,7 @@ test('the owner\'s Catapult range card: every number, the same in the game and t
   const keys = [...game.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
   const akeys = [...admin.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
   assert.equal(keys.length, 50); assert.deepEqual(akeys, keys);   // 38 since 0.6.205 (the hut's move by stage), 50 since 0.6.222 (SPEC-111)
-  assert.match(admin, /\['catapult', 'Catapult range \(owner only\)', \[\]\]/);
+  assert.match(admin, /\['catapult', 'Catapult range', \[\]\]/);
   assert.match(admin, /const CHART_NO_MARK = new Set\(\['jump', 'catapult'/);   // 0.6.243: and 'staff'
   for (const k of keys) assert.match(rules, new RegExp('v\\.' + k + '\\b'), k + ' is read by setCatSettings');
   W.setCatSettings({ cat_gravity: 5, cat_vmax: 30, cat_stage_2: 5, cat_stage_3: 3, cat_quest_lo: 2, cat_quest_hi: 2, cat_badge_1: 3, cat_badge_2: 2 });

@@ -193,10 +193,10 @@ test('done when 4 and 6: the owner\'s settings: six rows in the game and the adm
     assert.ok(admin.includes(JSON.stringify(r).replace(/"/g, "'").replace(/,/g, ', ').replace(']', ', false, ')), 'admin page: ' + r[0]);
   }
   assert.match(game, /RATE\.on = v\.rate_on !== 0; RATE\.card = v\.rate_card !== 0; RATE\.opens = v\.rate_opens; RATE\.days = v\.rate_days; RATE\.later = v\.rate_later; RATE\.year = v\.rate_year;/);
-  assert.match(admin, /<b>Share and rate \(owner only\)<\/b>/);
-  assert.doesNotMatch(admin, /Share reward \(owner only\)/);
+  assert.match(admin, /<b>Share and rate<\/b>/);
+  assert.doesNotMatch(admin, /<b>Share reward/);
   assert.match(admin, /const MARKET_ELSEWHERE = \{ rate: 'rateParts'[,} ]/);   // 0.6.132: other cards (Trees) follow it
-  assert.match(admin, /\$\('rateParts'\)\.addEventListener\('click', marketClick\);/, 'saved through the same code, so every change is logged with who, when and Undo');
+  assert.match(admin, /\$\('partOwner'\)\.addEventListener\('click', marketClick\);/, 'saved through the same code, so every change is logged with who, when and Undo');
   // share reward
   assert.match(game, /let shareOn = true, shareGems = 1000, shareGiven = false;/);
   assert.match(game, /map\.share_gems <= 5000 \? map\.share_gems : 1000;/);

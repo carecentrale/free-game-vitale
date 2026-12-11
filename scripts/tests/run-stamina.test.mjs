@@ -107,7 +107,7 @@ test('SPEC-143: the owner\'s Running and stamina card matches the game, and its 
     assert.match(game, new RegExp(`\\['${k}', 'run', ${v}, `), 'game row ' + k);
     assert.match(admin, new RegExp(`\\['${k}', 'run', ${v}, `), 'admin row ' + k);
   }
-  assert.match(admin, /\['run', 'Running and stamina \(owner only\)', \[\]\]/);
+  assert.match(admin, /\['run', 'Running and stamina', \[\]\]/);
   assert.doesNotMatch(admin.match(/const CHART_NO_MARK = new Set\(\[[^\]]*\]\)/)[0], /'run'/, 'a marker on the economy chart for every change');
   assert.match(game, /setRunSettings\(v\);/);
 });

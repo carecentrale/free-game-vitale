@@ -148,7 +148,7 @@ test('SPEC-146 owner settings: every Sky crew number in Market prices, part "Sky
     assert.match(game, new RegExp(`\\['${k}', 'aircrew', ${v}, `), k);
     assert.match(admin, new RegExp(`\\['${k}', 'aircrew', ${v}, `), k);
   }
-  assert.match(admin, /\['aircrew', 'Sky crew \(owner only\)', \[\]\]/);
+  assert.match(admin, /\['aircrew', 'Sky crew', \[\]\]/);
   assert.doesNotMatch(game, /airship_lives|air_plan_get/, 'no AI-written crew days are asked for');
 });
 

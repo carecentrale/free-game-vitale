@@ -87,7 +87,7 @@ test('done when 5: security emails for a new device and a safety control turned 
 });
 
 test('done when 6: the owner\'s Sign-in help shows events with outcomes and no codes, and Reset the second step makes them set up again', () => {
-  assert.match(admin, /<b>Sign-in help \(owner only\)<\/b>/);
+  assert.match(admin, /<b>Sign-in help<\/b>/);
   assert.match(admin, /\$\('signinHelpCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\);/);
   assert.equal(admin.indexOf('id="signinHelpCard"') > admin.indexOf('<section id="partOwner"'), true, 'in Owner admin');
   assert.match(sql, /create or replace function public\.signin_help\(p_email text\) returns jsonb[\s\S]*?if coalesce\(auth\.jwt\(\) ->> 'email', ''\) <> 'yammay@gmail\.com' then return null; end if;\n  insert into public\.signin_lookups \(what\) values \('look-up'\);/);

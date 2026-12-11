@@ -64,7 +64,7 @@ test('SPEC-144 part D: the owner\'s card has the four settings in the game and o
     assert.match(game, new RegExp(`\\['${k}', 'ctl', ${d}, ${lo}, ${hi}`), 'game ' + k);
     assert.match(admin, new RegExp(`\\['${k}', 'ctl', ${d}, ${lo}, ${hi}, (true|false), '`), 'admin ' + k);
   }
-  assert.match(admin, /\['ctl', 'Game controllers \(owner only\)', \[\]\]/);
+  assert.match(admin, /\['ctl', 'Game controllers', \[\]\]/);
   assert.doesNotMatch(admin, /CHART_NO_MARK[^\n]*'ctl'/, 'shown as markers on the economy chart');
   assert.match(game, /setCtlSettings\(v\);/);
   assert.match(block, /const CTL = \{ on: 1, dead: 0\.15, look: 1, ready: 1 \}/, 'the game starts with the card\'s values');

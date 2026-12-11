@@ -172,48 +172,20 @@ async function load() {
   $('helpCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('refundCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('engineCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL); $('aiCostsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL); $('supporterCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-082, SPEC-083: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadEngine().catch(() => {});
-  if (session.user.email === OWNER_EMAIL) loadSupporters().catch(() => {});   // SPEC-080: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadRefunds().catch(() => {});   // SPEC-081: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) sb.rpc('support_message_counts').then(({ data, error }) => { $('helpCounts').innerHTML = error ? 'Not set up in the database yet (migration 0041).' : (data || []).length ? '<table><tr><th>Day</th><th>Kind</th><th>Topic</th><th>Messages</th></tr>' + data.map(r => `<tr><td>${esc(r.day)}</td><td>${r.kind === 'problem' ? 'A child tapped' : 'A grown-up wrote'}</td><td>${esc(r.topic)}</td><td>${r.n}</td></tr>`).join('') + '</table>' : 'No messages in the last 30 days.'; }, () => {});
   $('signinHelpCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Sign-in help (SPEC-068): owner only, and checked by the database   // PIN reset (SPEC-061): owner only, and checked by the database function
-  if (session.user.email === OWNER_EMAIL) loadPinResets().catch(() => {});
   $('startFailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('cloudSizeCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // 0.6.182: owner only, and the database lets only the owner read every record
-  if (session.user.email === OWNER_EMAIL) loadCloudSizes().catch(e => { $('cloudSizes').textContent = 'Not available: ' + e.message; });   // games that failed to start: owner only (0.6.144)
-  if (session.user.email === OWNER_EMAIL) loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; });
-  if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
-  if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
   $('planCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-127: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadPlanCounts().catch(e => { $('planCounts').textContent = 'Not available: ' + e.message; });
   $('livesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-109: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadLives().catch(e => { $('livesMsg').textContent = 'Not available: ' + e.message; });
   $('teachLiveCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-027: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadTeachLive().catch(e => { $('teachLiveMsg').textContent = 'Not available: ' + e.message; });
   $('langCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-117: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadLangCard().catch(e => { $('langMsg').textContent = 'Not available: ' + e.message; });
   $('worldsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-113: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadWorldsAdmin().catch(e => { $('worldsMsg').textContent = 'Not available: ' + e.message; });
-  if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
   $('siteCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-102: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadSiteCard().catch(e => { $('siteMsg').textContent = 'Not available: ' + e.message; });
 
-  const since = new Date(Date.now() - 14 * DAY).toISOString();
-  const [ev, er] = await Promise.all([
-    sb.from('game_events').select('created_at,kind,player_id,version,detail').gte('created_at', since).order('created_at', { ascending: false }).limit(10000),
-    sb.from('game_errors').select('id,created_at,version,message,stack,where_seen').order('created_at', { ascending: false }).limit(100),
-  ]);
-
-  if (ev.error || er.error) {
-    $('loadErr').textContent = 'Could not load data: ' + ((ev.error || er.error).message);
-    return;
-  }
-  $('loadErr').textContent = '';
-  allEvents = ev.data;
-  renderStats(ev.data, er.data);
-  renderErrors(er.data);
-  renderPlayers(ev.data);
-  renderDetail();
+  // SPEC-154: the owner's cards load their data the first time their section opens (ownerLoad); Today loads only the cards
+  // its tiles read. Everyone else keeps the old start below (the owner code then writes into spare elements, never shown).
+  if (portalIsOwner) { loadQuizReport().catch(e => { $('quizReport').textContent = 'Report not available: ' + e.message; }); return; }
+  if (!(await loadOwnerEvents())) return;
   loadQuizReport().catch(e => { $('quizReport').textContent = 'Report not available: ' + e.message; });
   loadDebugLog();
   loadCastleGap();
@@ -226,6 +198,27 @@ async function load() {
   loadShare().catch(() => {});
   loadTeachers().catch(() => {});
   loadReports().catch(e => { $('reportMsg').textContent = 'Reports not available: ' + e.message; });
+}
+// The visits and errors of the last 14 days (Health and metrics, and Today's key numbers). Answers false when they could not load.
+async function loadOwnerEvents() {
+  const since = new Date(Date.now() - 14 * DAY).toISOString();
+  const [ev, er] = await Promise.all([
+    sb.from('game_events').select('created_at,kind,player_id,version,detail').gte('created_at', since).order('created_at', { ascending: false }).limit(10000),
+    sb.from('game_errors').select('id,created_at,version,message,stack,where_seen').order('created_at', { ascending: false }).limit(100),
+  ]);
+
+  if (ev.error || er.error) {
+    $('loadErr').textContent = 'Could not load data: ' + ((ev.error || er.error).message);
+    return false;
+  }
+  $('loadErr').textContent = '';
+  allEvents = ev.data;
+  renderStats(ev.data, er.data);
+  renderErrors(er.data);
+  renderPlayers(ev.data);
+  renderDetail();
+  todaySet('errors', (er.data || []).filter(e => Date.now() - new Date(e.created_at).getTime() < DAY).length);   // SPEC-154: new errors since yesterday
+  return true;
 }
 
 // ---- Insights (SPEC-040): charts of every record kind and of errors, from counts made by the database (migration 0020).
@@ -281,7 +274,7 @@ function renderInsights(data) {
     insBlock('visits', 'Visits per day', days, [{ name: 'Visits', values: visits, color: INS_COLORS[0] }, { name: 'In a shared world', values: shared, color: INS_COLORS[1] }], { line: true, yTitle: 'Visits', note: 'A visit is one opening of the game (a visit code is new each time). Only the number of visits is shown.' }) +
     insBlock('share', 'Share of visits in shared worlds', days, [{ name: 'In a shared world', values: visits.map((v, i) => pct(shared[i], v)) }], { line: true, unit: '%', top: 100, yTitle: 'Share of visits' }) +
     `<b>Every kind of record</b><div class="muted">Sorted by how many. Tap a kind for its chart per day, its numbers and its most frequent details.</div>` +
-    `<div class="grid" id="insKinds" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr));margin:8px 0">${order.map(k => `<button class="secondary" data-inskind="${esc(k)}" style="text-align:left;padding:8px;color:var(--ink)${k === insKind ? ';border-color:var(--accent)' : ''}"><b>${esc(k)}</b> <span class="muted">${kinds[k].reduce((a, b) => a + b, 0)}</span>${insSvg(days, [{ name: k, values: kinds[k] }], { mini: true, w: 220, h: 80, label: k + ' per day' })}</button>`).join('') || '<span class="muted">No records in this period.</span>'}</div>` +
+    `<div class="grid instiles" id="insKinds" style="margin:8px 0">${order.map(k => `<button class="secondary instile" data-inskind="${esc(k)}" style="text-align:left;padding:8px;color:var(--ink)${k === insKind ? ';border-color:var(--accent)' : ''}"><b>${esc(k)}</b> <span class="muted">${kinds[k].reduce((a, b) => a + b, 0)}</span>${insSvg(days, [{ name: k, values: kinds[k] }], { mini: true, w: 220, h: 80, label: k + ' per day' })}</button>`).join('') || '<span class="muted">No records in this period.</span>'}</div>` +
     `<div id="insKindDetail">${insKind ? insBlock('kind_' + insKind, insKind + ' per day', days, [{ name: insKind, values: kinds[insKind] }], { yTitle: 'Records' }) + '<div id="insDetails" class="muted">Loading the details...</div>' : ''}</div>` +
     (order.length ? (() => { insCsv.all_kinds = toCsv([['Day', ...order], ...days.map((d, i) => [d, ...order.map(k => kinds[k][i])])]); return '<div class="row"><button class="secondary" data-csv="all_kinds">Download CSV: every kind per day</button></div>'; })() : '');
   // Errors
@@ -360,6 +353,7 @@ async function loadReports() {
 function renderReports() {
   const now = Date.now(), recent = reportRows.filter(r => now - new Date(r.created_at).getTime() < 30 * DAY);
   const open = reportRows.filter(r => r.status === 'open');
+  todaySet('reports', open.length);   // SPEC-154
   $('reportStats').innerHTML = [['Open reports', open.length], ['Reports (last 30 days)', recent.length], ['Multiplayer stopped now', mpStops.filter(s => !s.until || new Date(s.until) > now).length]]
     .map(([label, n]) => `<div class="stat card"><b>${n}</b><span>${esc(label)}</span></div>`).join('');
   const days = [];
@@ -828,6 +822,7 @@ function renderStats(events, errors) {
   const uniq = arr => new Set(arr.map(e => e.player_id).filter(Boolean)).size;
   const startsWeek = last7.filter(e => e.kind === 'game_started').length;
 
+  todaySet('active', { n: uniq(last7), sub: 'Different visits in the last 7 days' });   // SPEC-154 (SPEC-149's active players replace it once built)
   $('stats').innerHTML = [
     ['Visits today', uniq(last24)],
     ['Visits this week', uniq(last7)],
@@ -2357,7 +2352,7 @@ const MARKET = [
   ['sky_song_chance', 'skydo', 0.5, 0, 1, true, 'Chance the captain sings when leaving a stop (0.5 = 50%; at most once a leg)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['run', 'Running and stamina (owner only)', []], ['ctl', 'Game controllers (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['learning', 'Learning subjects and French (owner only)', []], ['map', 'Map and travel (owner only)', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []], ['wanderers', 'Wanderers (owner only)', []], ['aircrew', 'Sky crew (owner only)', []], ['skydo', 'Sky things to do (owner only)', ['sky_chore', 'sky_parcel']]];
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN', []], ['portal', 'Parent portal', []], ['signin', 'Sign-in', []], ['help', 'Help centre', []], ['purchases', 'Purchases and refunds', []], ['engine', 'Purchase engine and AI costs', []], ['signup', 'Parent sign-up and plans', []], ['products', 'Products', []], ['supporter', 'Supporter packages', ['supporter_chest']], ['heroes', '3D heroes', []], ['quests', 'Quests', ['dungeon']], ['dungeons', 'Dungeons', []], ['puzzles', 'Puzzle rooms', []], ['points', 'Dungeon points', []], ['firstdive', 'First dive', []], ['jump', 'Jumping and climbing', []], ['run', 'Running and stamina', []], ['ctl', 'Game controllers', []], ['catapult', 'Catapult range', []], ['towns', 'Castle towns, new worlds only', []], ['staff', 'Castle staff', ['castle_chore']], ['lives', 'Staff lives, AI', []], ['chats', 'Castle chats, AI', []], ['learning', 'Learning subjects and French', []], ['map', 'Map and travel', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks', []], ['worlds', 'Shared worlds', []], ['wanderers', 'Wanderers', []], ['aircrew', 'Sky crew', []], ['skydo', 'Sky things to do', ['sky_chore', 'sky_parcel']]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts', mirelo: 'teachLiveParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -2373,20 +2368,293 @@ function showCurve(part) {
   el.innerHTML = c.some(x => typeof x === 'number' && !Number.isFinite(x)) ? 'Check the numbers.' : '<table><tr>' + c.map((x, i) => `<td class="muted">${part === 'castle' ? 'Step ' : '+'}${i + 1}</td>`).join('') + '</tr><tr>' + c.map(x => `<td>${esc(x)}</td>`).join('') + '</tr></table>';
 }
 function renderMarket() {
+  // SPEC-154 part D: every group is one closed line (name, N numbers, N changed, Not saved, ★) until tapped; values typed
+  // but not saved stay while the owner moves between sections (marketTyped) and through a save of another group.
+  const html = {};
   const card = ([part, name, reasons]) => {
     const t = reasons.reduce((a, r) => ({ e: a.e + ((marketTotals[r] || {}).earned || 0), s: a.s + ((marketTotals[r] || {}).spent || 0) }), { e: 0, s: 0 });
-    return `<div class="card" style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>${esc(name)}</b><span class="row"><button class="secondary" data-msave="${part}">Save</button><button class="secondary" data-mreset="${part}">Back to starting values</button></span></div>` +
+    const val = r => marketTyped[r[0]] !== undefined ? marketTyped[r[0]] : marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2];
+    return `<details class="ogrp" data-ogroup="${part}"${marketOpen.has(part) ? ' open' : ''}><summary><b>${esc(name)}</b>${OWNER_PART_SEC[part] ? '' : ' <span class="onot">No section yet</span>'}<span class="ometa" id="gmeta_${part}">${groupMeta(part)}</span>${pinBtn('g:' + part, name)}</summary>` +
+      `<div class="row" style="justify-content:flex-end"><button class="secondary" data-msave="${part}">Save</button><button class="secondary" data-mreset="${part}">Back to starting values</button></div>` +
       (reasons.length ? `<div class="muted">Last 14 days (Insights): ${t.e.toLocaleString('en-US')} gems earned, ${t.s.toLocaleString('en-US')} gems spent.</div>` : '') +
-      '<table style="margin-top:6px">' + MARKET.filter(r => r[1] === part).map(r => `<tr><td>${esc(r[6])}</td><td><input data-mk="${r[0]}" type="number" min="${r[3]}" max="${r[4]}" step="${r[5] ? '0.1' : '1'}" value="${marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2]}" style="max-width:110px"></td><td class="muted">Starts at ${r[2]} (${r[3]} to ${r[4]})</td></tr>`).join('') + '</table>' +
+      '<table style="margin-top:6px">' + MARKET.filter(r => r[1] === part).map(r => `<tr data-mkrow="${r[0]}"><td>${esc(r[6])}</td><td><input data-mk="${r[0]}" type="number" min="${r[3]}" max="${r[4]}" step="${r[5] ? '0.1' : '1'}" value="${val(r)}" style="max-width:110px"></td><td class="muted">Starts at ${r[2]} (${r[3]} to ${r[4]})</td></tr>`).join('') + '</table>' +
       (part === 'blacksmith' || part === 'castle' ? `<div id="curve_${part}" class="muted" style="overflow:auto;margin-top:6px"></div>` : '') +
       (part === 'wanderers' ? '<div id="wanHabits" style="overflow:auto;margin-top:8px"></div>' : '') +   // SPEC-142
-      `<div id="mmsg_${part}" class="muted"></div></div>`;
+      `<div id="mmsg_${part}" class="muted"></div></details>`;
   };
-  $('marketParts').innerHTML = MARKET_PARTS.filter(p => !MARKET_ELSEWHERE[p[0]]).map(card).join('');
-  for (const p of MARKET_PARTS) if (MARKET_ELSEWHERE[p[0]] && $(MARKET_ELSEWHERE[p[0]])) $(MARKET_ELSEWHERE[p[0]]).innerHTML = card(p);
+  for (const p of MARKET_PARTS) {
+    if (MARKET_ELSEWHERE[p[0]]) { if ($(MARKET_ELSEWHERE[p[0]])) $(MARKET_ELSEWHERE[p[0]]).innerHTML = card(p); continue; }
+    const box = ownerSecOf(p[0]) === 'gems' ? 'marketParts' : 'mparts_' + ownerSecOf(p[0]);
+    html[box] = (html[box] || '') + card(p);
+  }
+  for (const box of ['marketParts', ...OWNER_SECS.map(s => 'mparts_' + s[0])]) if (document.getElementById(box) || box === 'marketParts') $(box).innerHTML = html[box] || '';
   showCurve('blacksmith'); showCurve('castle');
   wanHabitsShow();
+  ownerFindRun();
 }
+// ---- A calmer owner tab (SPEC-154) ----
+// Owner admin has a side menu of 8 sections and Change log (all); only the chosen one shows, at /parents#owner/<section>, and
+// #owner alone opens the last one used on this device (Today the first time). Every card sits in one section in
+// www/owner-admin.html (data-osec; an owner card is a .card with an id, not inside another card); every setting group names its section here (OWNER_PART_SEC). A section's cards
+// load their data the first time it opens (OWNER_LOADS), and Today only the cards its tiles read: each call runs once a page
+// load, and the cards' own buttons reload what they change. Pins are the owner's own setting (owner_text_settings key
+// owner_pins, migration 0075, read and written by the owner's account only). Nothing here changes a setting, a value, a log
+// or Undo: only where things are shown. scripts/tests/owner-sections.test.mjs checks the sections.
+const OWNER_SECS = [['today', 'Today'], ['safety', 'Players and safety'], ['money', 'Money'], ['gems', 'Gems economy'], ['tuning', 'Game tuning'],
+  ['content', 'Content and AI'], ['site', 'Website, store and emails'], ['health', 'Health and metrics'], ['log', 'Change log (all)']];
+const OWNER_PART_SEC = {
+  grownup: 'safety', signin: 'safety', portal: 'safety', worlds: 'safety',
+  purchases: 'money', engine: 'money', signup: 'money', products: 'money', supporter: 'money',
+  vendors: 'gems', missions: 'gems', dyes: 'gems', blacksmith: 'gems', alchemist: 'gems', tailor: 'gems', boatmaker: 'gems', castle: 'gems', selling: 'gems', badges: 'gems',
+  trees: 'tuning', heroes: 'tuning', quests: 'tuning', dungeons: 'tuning', puzzles: 'tuning', points: 'tuning', firstdive: 'tuning', jump: 'tuning', run: 'tuning', ctl: 'tuning',
+  catapult: 'tuning', towns: 'tuning', staff: 'tuning', map: 'tuning', sky: 'tuning', aircrew: 'tuning', skydo: 'tuning', wanderers: 'tuning',
+  lives: 'content', chats: 'content', learning: 'content', mirelo: 'content', story: 'content',
+  rate: 'site', help: 'site',
+};
+const ownerSecOf = part => OWNER_PART_SEC[part] || 'tuning';   // a group with no section shows under Game tuning, labelled "No section yet"
+const ownerSecName = id => (OWNER_SECS.find(s => s[0] === id) || ['', ''])[1];
+const OWNER_LOADS = {
+  today: ['market', 'events', 'reports', 'refunds', 'lang', 'help', 'engine', 'emails'],
+  safety: ['market', 'reports', 'worlds', 'trading', 'pinResets', 'help'],
+  money: ['market', 'engine', 'supporters', 'planCounts', 'refunds'],
+  gems: ['market', 'catalog', 'merchant'],
+  tuning: ['market', 'gap', 'merchant', 'dragons'],
+  content: ['market', 'mirelo', 'teachLive', 'facts', 'lives', 'lang'],
+  site: ['market', 'site', 'share', 'force', 'emails', 'teachers'],
+  health: ['events', 'cloud', 'startFails', 'debug'],
+  log: ['market', 'site'],
+};
+const OWNER_LOADERS = {
+  market: () => loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; }),
+  events: () => loadOwnerEvents(),
+  reports: () => loadReports().catch(e => { $('reportMsg').textContent = 'Reports not available: ' + e.message; }),
+  refunds: () => loadRefunds().catch(() => {}),
+  lang: () => loadLangCard().catch(e => { $('langMsg').textContent = 'Not available: ' + e.message; }),
+  help: () => loadHelpCounts().catch(() => {}),
+  engine: () => loadEngine().catch(() => {}),
+  emails: () => loadParentEmails().catch(() => {}),
+  worlds: () => loadWorldsAdmin().catch(e => { $('worldsMsg').textContent = 'Not available: ' + e.message; }),
+  trading: () => loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; }),
+  pinResets: () => loadPinResets().catch(() => {}),
+  supporters: () => loadSupporters().catch(() => {}),
+  planCounts: () => loadPlanCounts().catch(e => { $('planCounts').textContent = 'Not available: ' + e.message; }),
+  catalog: () => loadCatalog().catch(() => {}),
+  merchant: () => loadMerchantCards(),
+  gap: () => loadCastleGap(),
+  dragons: () => loadDragons().catch(() => {}),
+  mirelo: () => loadMirelo().catch(() => {}),
+  teachLive: () => loadTeachLive().catch(e => { $('teachLiveMsg').textContent = 'Not available: ' + e.message; }),
+  facts: () => loadFacts().catch(() => {}),
+  lives: () => loadLives().catch(e => { $('livesMsg').textContent = 'Not available: ' + e.message; }),
+  site: () => loadSiteCard().catch(e => { $('siteMsg').textContent = 'Not available: ' + e.message; }),
+  share: () => loadShare().catch(() => {}),
+  force: () => loadForceDays(),
+  teachers: () => loadTeachers().catch(() => {}),
+  cloud: () => loadCloudSizes().catch(e => { $('cloudSizes').textContent = 'Not available: ' + e.message; }),
+  startFails: () => loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; }),
+  debug: () => loadDebugLog(),
+};
+const OWNER_NO_MARKET = new Set(['events', 'cloud', 'startFails', 'debug']);   // the rest may read the settings (marketNow): they wait for them
+const ownerRuns = new Map();
+function ownerRun(k) {
+  if (!ownerRuns.has(k)) ownerRuns.set(k, (OWNER_NO_MARKET.has(k) || k === 'market' ? Promise.resolve() : ownerRun('market')).then(() => OWNER_LOADERS[k]()).catch(() => {}));
+  return ownerRuns.get(k);
+}
+function ownerLoad(sec) { for (const k of OWNER_LOADS[sec] || []) ownerRun(k); ownerPinsLoad(); }
+let ownerSec = null;
+function ownerSecShow(want) {
+  let sec = OWNER_SECS.some(s => s[0] === want) ? want : null;
+  if (!sec) { try { sec = localStorage.getItem('drenerics.ownerSec'); } catch (e) {} }
+  if (!OWNER_SECS.some(s => s[0] === sec)) sec = 'today';
+  ownerSec = sec;
+  for (const el of document.querySelectorAll('#partOwner .osec')) el.classList.toggle('hide', el.dataset.osec !== sec);
+  for (const b of document.querySelectorAll('#ownerSecList [data-osecgo]')) b.setAttribute('aria-current', String(b.dataset.osecgo === sec));
+  if (document.getElementById('ownerSecPick')) $('ownerSecPick').value = sec;
+  try { localStorage.setItem('drenerics.ownerSec', sec); } catch (e) {}
+  if (portalIsOwner && document.getElementById('partOwner').dataset.loaded) { ownerFoldSetup(); todayShow(); ownerLoad(sec); ownerFindRun(); }
+  return sec;
+}
+$('partOwner').addEventListener('click', e => {
+  const g = e.target.closest('[data-osecgo]');
+  if (g) { e.preventDefault(); showPart('owner/' + g.dataset.osecgo); }
+});
+$('partOwner').addEventListener('change', e => { if (e.target.id === 'ownerSecPick') showPart('owner/' + e.target.value); });
+addEventListener('hashchange', () => { if (portalIsOwner && /^#owner(\/|$)/.test(location.hash)) showPart(location.hash.slice(1)); });
+
+// Part B: Today's to-do tiles, from the numbers the cards already load. A tile waits for its number ("Waiting for numbers"), a red
+// edge when something waits, green when nothing does; the menu shows the same counts beside the sections.
+const TODAY_TILES = [
+  ['reports', 'Player reports waiting', 'safety'], ['refunds', 'Refund requests waiting', 'money'], ['lang', 'Lines waiting for a person (Languages)', 'content'],
+  ['errors', 'New errors since yesterday', 'health'], ['help', 'Help centre messages (last 7 days)', 'safety'], ['ai', 'AI spend this month', 'money'],
+  ['emails', 'Parent emails', 'site'], ['active', 'Active players this week (visits)', 'health'],
+];
+const TODAY_COUNTS = { reports: true, refunds: true, lang: true, errors: true, help: true };   // tiles whose number is a count of things waiting
+const TODAY = {};
+function todaySet(key, v) { TODAY[key] = typeof v === 'object' && v !== null ? v : { n: v }; todayShow(); }
+function todayShow() {
+  if (!document.getElementById('todayTiles')) return;
+  $('todayTiles').innerHTML = TODAY_TILES.map(([k, label, sec]) => {
+    const t = TODAY[k], wait = t ? (t.wait !== undefined ? t.wait : TODAY_COUNTS[k] && t.n > 0) : false;
+    const cls = !t ? '' : wait ? ' owait' : TODAY_COUNTS[k] || t.wait === false ? ' ook' : '';
+    return `<button type="button" class="otile${cls}" data-osecgo="${sec}"><span>${esc(label)}</span><b>${t ? esc(t.text !== undefined ? t.text : t.n) : ''}</b>` +
+      `<span>${t ? esc(t.sub || ownerSecName(sec)) : 'Waiting for numbers'}</span></button>`;
+  }).join('');
+  const per = {};
+  for (const [k, , sec] of TODAY_TILES) if (TODAY_COUNTS[k] && TODAY[k]) per[sec] = (per[sec] || 0) + (TODAY[k].n || 0);
+  for (const b of document.querySelectorAll('[data-osecn]')) { const n = per[b.dataset.osecn] || 0; b.textContent = n; b.classList.toggle('hide', !n); }
+}
+async function loadHelpCounts() {
+  const { data, error } = await sb.rpc('support_message_counts');
+  $('helpCounts').innerHTML = error ? 'Not set up in the database yet (migration 0041).' : (data || []).length ? '<table><tr><th>Day</th><th>Kind</th><th>Topic</th><th>Messages</th></tr>' + data.map(r => `<tr><td>${esc(r.day)}</td><td>${r.kind === 'problem' ? 'A child tapped' : 'A grown-up wrote'}</td><td>${esc(r.topic)}</td><td>${r.n}</td></tr>`).join('') + '</table>' : 'No messages in the last 30 days.';
+  if (!error) { const from = new Date(Date.now() - 7 * DAY).toISOString().slice(0, 10); todaySet('help', { n: (data || []).filter(r => String(r.day) >= from).reduce((a, r) => a + Number(r.n || 0), 0), sub: 'Reply from the support inbox' }); }
+}
+
+// Change log (all): every saved change of the setting groups, newest first, with Undo and a filter by section; Today shows the 5 newest
+let marketLogRows = [];
+function ownerLogRow(r) {
+  const row = MARKET.find(x => x[0] === r.key) || [r.key, '', '', '', '', '', r.key];
+  return `<tr><td>${esc(row[6])}<div class="muted">${esc(ownerSecName(ownerSecOf(row[1])))}</div></td><td>${r.old_value ?? '(start)'}</td><td>${r.new_value ?? '(start)'}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.auto ? 'Automatic' : 'Owner'}</td><td><button class="secondary" data-undo="${r.id}">Undo</button></td></tr>`;
+}
+const OWNER_LOG_HEAD = '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>';
+function ownerLogShow() {
+  const f = document.getElementById('ologSec') ? $('ologSec').value : '';
+  const rows = marketLogRows.filter(r => !f || ownerSecOf((MARKET.find(x => x[0] === r.key) || [])[1]) === f);
+  $('marketLog').innerHTML = rows.length ? OWNER_LOG_HEAD + rows.map(ownerLogRow).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
+  $('siteLogAllBox').classList.toggle('hide', !!f && f !== 'site');
+  $('todayLog').innerHTML = marketLogRows.length ? OWNER_LOG_HEAD + marketLogRows.slice(0, 5).map(ownerLogRow).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
+}
+$('partOwner').addEventListener('change', e => { if (e.target.id === 'ologSec') ownerLogShow(); });
+
+// Part D: a group's closed line, and long cards that start closed
+const marketTyped = {}, marketOpen = new Set();
+function groupMeta(part) {
+  const rows = MARKET.filter(r => r[1] === part);
+  const changed = rows.filter(r => marketNow[r[0]] !== undefined && marketNow[r[0]] !== r[2]).length;
+  const unsaved = rows.some(r => marketTyped[r[0]] !== undefined && String(marketTyped[r[0]]) !== String(marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2]));
+  return `${rows.length} number${rows.length === 1 ? '' : 's'}` + (changed ? ` · <span class="ochg">${changed} changed</span>` : '') + (unsaved ? ' · <span class="onot">Not saved</span>' : '');
+}
+function groupMetaShow(part) { const el = part && document.getElementById('gmeta_' + part); if (el) el.innerHTML = groupMeta(part); }
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.ogroup) { if (d.open) marketOpen.add(d.dataset.ogroup); else marketOpen.delete(d.dataset.ogroup); } }, true);
+const OWNER_LONG = new Set(['reportsCard', 'worldsCard', 'tradingCard', 'engineCard', 'supporterCard', 'aiCostsCard', 'factsCard', 'livesCard', 'langCard', 'teachLiveCard', 'catalogCard', 'teacherCard', 'visitsCard', 'siteCard']);
+// The owner cards: every .card with an id in a section (not Today's own cards), not inside another card
+const ownerCards = () => [...document.querySelectorAll('#partOwner .osec .card[id]')].filter(c => !c.parentElement.closest('.card') && c.closest('.osec').dataset.osec !== 'today');
+function ownerFoldSetup() {
+  for (const c of ownerCards()) {
+    if (c.dataset.ofold) continue;
+    c.dataset.ofold = '1';
+    const t = c.querySelector('b'); if (!t) continue;
+    if (t.parentElement === c) { const w = document.createElement('div'); w.className = 'ocardsum'; c.insertBefore(w, t); w.appendChild(t); }   // the closed line keeps the title, ★ and Open
+    t.insertAdjacentHTML('afterend', pinBtn('c:' + c.id, t.textContent) + (OWNER_LONG.has(c.id) ? '<button type="button" class="secondary ofold" data-ofold="1" aria-expanded="false">Open</button>' : ''));
+    if (OWNER_LONG.has(c.id)) c.classList.add('oclosed');
+  }
+  pinsMark();
+}
+function ownerCardOpen(c, open) { c.classList.toggle('oclosed', !open); const b = c.querySelector('[data-ofold]'); if (b) { b.textContent = open ? 'Close' : 'Open'; b.setAttribute('aria-expanded', String(open)); } }
+$('partOwner').addEventListener('click', e => { const b = e.target.closest('[data-ofold]'); if (b) { const c = b.closest('.card[id]'); ownerCardOpen(c, c.classList.contains('oclosed')); } });
+
+// Pins (★): kept on the owner's account (owner_text_settings, key owner_pins: "g:<group>" and "c:<card>", comma-separated, 300 letters
+// at most). Until migration 0075 is applied the row does not exist: pins are then kept on this device, and the card says so.
+let ownerPins = [], ownerPinsWhere = null, ownerPinsAsked = false;
+const pinBtn = (id, name) => `<button type="button" class="opin" data-pin="${esc(id)}" aria-pressed="false" aria-label="Pin ${esc(name)} to Today" title="Pin to Today">&#9733;</button>`;
+const pinOk = id => /^[gc]:[A-Za-z0-9_]{1,40}$/.test(id);
+async function ownerPinsLoad() {
+  if (ownerPinsAsked) return; ownerPinsAsked = true;
+  let list = null;
+  try { const { data, error } = await sb.from('owner_text_settings').select('value').eq('key', 'owner_pins').maybeSingle(); if (!error && data) { list = data.value; ownerPinsWhere = 'account'; } } catch (e) {}
+  if (list === null) { ownerPinsWhere = 'device'; try { list = localStorage.getItem('drenerics.ownerPins') || ''; } catch (e) { list = ''; } }
+  ownerPins = String(list || '').split(',').filter(pinOk);
+  pinsMark();
+}
+function pinName(id) {
+  const [k, x] = [id[0], id.slice(2)];
+  if (k === 'g') { const p = MARKET_PARTS.find(q => q[0] === x); return p ? [p[1], ownerSecName(ownerSecOf(x))] : null; }
+  const c = ownerCards().find(k => k.id === x); if (!c) return null;
+  const t = c.querySelector('b'), s = c.closest('.osec');
+  return [t ? t.textContent : x, s ? ownerSecName(s.dataset.osec) : ''];
+}
+function pinsMark() {
+  for (const b of document.querySelectorAll('#partOwner [data-pin]')) b.setAttribute('aria-pressed', String(ownerPins.includes(b.dataset.pin)));
+  if (!document.getElementById('todayPins')) return;
+  const items = ownerPins.map(id => [id, pinName(id)]).filter(x => x[1]);
+  $('todayPins').innerHTML = (items.length ? items.map(([id, [n, sec]]) => `<button type="button" class="secondary" data-ogo="${esc(id)}" style="margin:0 6px 6px 0">${esc(n)} <span class="muted">(${esc(sec)})</span></button>`).join('') : '<span class="muted">Nothing pinned yet.</span>') +
+    (ownerPinsWhere === 'device' ? '<div class="muted" style="margin-top:6px">Pins are kept on this device until the database step for pins (migration 0075) is applied.</div>' : '');
+}
+async function pinToggle(id) {
+  if (!pinOk(id)) return;
+  const next = ownerPins.includes(id) ? ownerPins.filter(x => x !== id) : ownerPins.concat(id), value = next.join(',');
+  if (value.length > 300) { $('todayPins').insertAdjacentHTML('beforeend', '<div class="muted">Not pinned: too many pins. Take one off first.</div>'); return; }
+  if (ownerPinsWhere === 'account') {
+    const { data, error } = await sb.from('owner_text_settings').update({ value, updated_at: new Date().toISOString() }).eq('key', 'owner_pins').select('key');
+    if (error || !data || !data.length) return;
+  } else { try { localStorage.setItem('drenerics.ownerPins', value); } catch (e) {} }
+  ownerPins = next; pinsMark(); ownerFindRun();
+}
+$('partOwner').addEventListener('click', e => {
+  const p = e.target.closest('[data-pin]');
+  if (p) { e.preventDefault(); e.stopPropagation(); pinToggle(p.dataset.pin); return; }
+  const g = e.target.closest('[data-ogo]');
+  if (g) ownerGo(g.dataset.ogo);
+});
+// Opens what a pin or a search result names: its section, its group or card, the row lit for 2 seconds
+function ownerGo(id) {
+  const [k, x] = [id[0], id.slice(2)];
+  let el = null, sec = null;
+  if (k === 'g' || k === 'k') {
+    const part = k === 'g' ? x : (MARKET.find(r => r[0] === x) || [])[1];
+    if (!part) return;
+    sec = MARKET_ELSEWHERE[part] ? (($(MARKET_ELSEWHERE[part]).closest && $(MARKET_ELSEWHERE[part]).closest('.osec')) || { dataset: {} }).dataset.osec : ownerSecOf(part);
+    showPart('owner/' + (sec || ownerSecOf(part)));
+    const d = document.querySelector(`#partOwner details[data-ogroup="${part}"]`);
+    if (d) { d.open = true; marketOpen.add(part); const c = d.closest('.card[id]'); if (c) ownerCardOpen(c, true); }
+    el = k === 'k' ? document.querySelector(`#partOwner [data-mkrow="${x}"]`) : d;
+  } else {
+    el = ownerCards().find(k => k.id === x); if (!el) return;
+    showPart('owner/' + el.closest('.osec').dataset.osec); ownerCardOpen(el, true);
+    const det = el.closest('details'); if (det) det.open = true;   // Builder tools
+  }
+  if (!el) return;
+  setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('ohit'); setTimeout(() => el.classList.remove('ohit'), 2000); }, 50);
+}
+
+// Part C: one search over card titles, group names, setting labels and keys, matched word by word (a word matches the start of a
+// word, any case), with the filters Changed from start and Pinned. In a section, groups that don't match are hidden.
+const findWords = t => String(t || '').toLowerCase().split(/[^a-z0-9_]+/).flatMap(w => w.includes('_') ? [w, ...w.split('_')] : [w]).filter(Boolean);
+const findHit = (q, hay) => { const w = findWords(hay); return q.every(x => w.some(y => y.startsWith(x)) || (x.includes('_') && w.includes(x))); };
+function ownerFindRun() {
+  if (!document.getElementById('ownerFind')) return;
+  const q = findWords($('ownerFind').value), chg = $('ownerFindChanged').checked, pin = $('ownerFindPinned').checked, out = [];
+  const changed = r => marketNow[r[0]] !== undefined && marketNow[r[0]] !== r[2];
+  const groupSec = part => { const box = MARKET_ELSEWHERE[part] && document.getElementById(MARKET_ELSEWHERE[part]); return box ? box.closest('.osec').dataset.osec : ownerSecOf(part); };
+  if (q.length || chg || pin) {
+    if (!chg) for (const c of ownerCards()) {
+      const t = c.querySelector('b'), name = t ? t.textContent : c.id;
+      if ((!pin || ownerPins.includes('c:' + c.id)) && (!q.length || findHit(q, name))) out.push(['c:' + c.id, name, 'Card · ' + ownerSecName(c.closest('.osec').dataset.osec)]);
+    }
+    for (const [part, name] of MARKET_PARTS) {
+      if (pin && !ownerPins.includes('g:' + part)) continue;
+      if (!chg && (!q.length || findHit(q, name))) out.push(['g:' + part, name, 'Settings · ' + ownerSecName(groupSec(part))]);
+      for (const r of MARKET.filter(x => x[1] === part)) if ((!chg || changed(r)) && (!q.length || findHit(q, r[6] + ' ' + r[0] + (q.length ? '' : '')))) out.push(['k:' + r[0], r[6], name + ' · ' + ownerSecName(groupSec(part)) + ' · ' + r[0] + (changed(r) ? ' · changed' : '')]);
+    }
+  }
+  const box = $('ownerFindOut');
+  box.classList.toggle('hide', !(q.length || chg || pin));
+  box.innerHTML = out.length ? `<div class="muted" style="padding:2px 8px">${out.length} found</div>` + out.slice(0, 60).map(([id, n, w]) => `<button type="button" data-ogo="${esc(id)}">${esc(n)}<small>${esc(w)}</small></button>`).join('') : '<div class="muted" style="padding:4px 8px">Nothing found.</div>';
+  // within the open section: hide the groups that don't match
+  const sec = document.querySelector(`#partOwner .osec[data-osec="${ownerSec}"]`); if (!sec) return;
+  let shown = 0, all = 0;
+  for (const d of sec.querySelectorAll('details[data-ogroup]')) {
+    const part = d.dataset.ogroup, name = (MARKET_PARTS.find(p => p[0] === part) || [part, part])[1], rows = MARKET.filter(r => r[1] === part);
+    const ok = (!pin || ownerPins.includes('g:' + part)) && (!chg || rows.some(changed)) && (!q.length || findHit(q, name) || rows.some(r => findHit(q, r[6] + ' ' + r[0])));
+    all++; if (ok) shown++;
+    d.classList.toggle('hide', !ok);
+  }
+  let note = sec.querySelector('.ocount');
+  if (!note) { sec.querySelector('.osechead').insertAdjacentHTML('afterend', '<div class="ocount"></div>'); note = sec.querySelector('.ocount'); }
+  note.textContent = all && (q.length || chg || pin) ? `${shown} group${shown === 1 ? '' : 's'} match` : '';
+}
+$('partOwner').addEventListener('input', e => { if (e.target.id === 'ownerFind') ownerFindRun(); });
+$('partOwner').addEventListener('change', e => { if (e.target.id === 'ownerFindChanged' || e.target.id === 'ownerFindPinned') ownerFindRun(); });
+// ---- end of a calmer owner tab ----
 // ---- Wanderer habits on the owner card (SPEC-142, EPIC-19) ----
 // This week's and last week's habits (the two newest weeks counted), and Use this week for a week kept aside. Counts only:
 // no game, child or world is in the table.
@@ -2435,11 +2703,13 @@ async function saveMarket(part, reset) {
   if (part === 'trees' && !rising(['bush_b1', 'bush_b2', 'bush_b3', 'bush_b4'])) { $('mmsg_' + part).textContent = 'Not saved: each bush badge must need more kinds than the one before.'; return; }
   if (part === 'trees' && sumOf(['tree_common', 'tree_uncommon', 'tree_rare']) !== 100) { $('mmsg_' + part).textContent = 'Not saved: Common, Uncommon and Rare must add up to 100 percent.'; return; }
   const changed = rows.filter(r => marketNow[r.key] === undefined ? r.value !== MARKET.find(x => x[0] === r.key)[2] || reset : marketNow[r.key] !== r.value);
-  if (!changed.length) { $('mmsg_' + part).textContent = 'Nothing changed.'; return; }
+  const untype = () => { for (const r of MARKET.filter(x => x[1] === part)) delete marketTyped[r[0]]; groupMetaShow(part); };   // SPEC-154
+  if (!changed.length) { untype(); $('mmsg_' + part).textContent = 'Nothing changed.'; return; }
   const { data, error } = await sb.from('market_settings').upsert(changed).select('key,value');
   if (error) { $('mmsg_' + part).textContent = 'Not saved: ' + (/relation|does not exist/.test(error.message) ? 'the database is not ready yet (migration 0025).' : error.message); return; }
   if (!data || !data.length) { $('mmsg_' + part).textContent = 'Not saved: only the owner\'s account can change this.'; return; }
   for (const r of data) marketNow[r.key] = Number(r.value);
+  untype();
   await loadMarketPrices();
   $('mmsg_' + part).textContent = 'Saved. Running games use it within 5 minutes.';
 }
@@ -2453,10 +2723,9 @@ async function loadMarketPrices() {
   marketNow = {}; for (const r of st.data || []) marketNow[r.key] = Number(r.value);
   marketTotals = {}; for (const r of tot.data || []) marketTotals[r.part] = r;
   renderMarket();
-  const label = k => (MARKET.find(r => r[0] === k) || [k, '', '', '', '', '', k])[6];
-  $('marketLog').innerHTML = (log.data || []).length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + log.data.map(r =>
-    `<tr><td>${esc(label(r.key))}</td><td>${r.old_value ?? '(start)'}</td><td>${r.new_value ?? '(start)'}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.auto ? 'Automatic' : 'Owner'}</td><td><button class="secondary" data-undo="${r.id}">Undo</button></td></tr>`).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
+  // SPEC-154: the table is drawn by ownerLogShow (Change log (all), filtered by section)
   $('marketLog').dataset.log = JSON.stringify(log.data || []);
+  marketLogRows = log.data || []; ownerLogShow();   // SPEC-154: Change log (all) by section, and Today's last 5 changes
   const days = (snap.data || []).slice().reverse();
   $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => CHART_MARK_KEYS.has(r.key) || !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
 }
@@ -2473,18 +2742,13 @@ function snapChart(days, marks) {
     `<text x="${P}" y="12" font-size="11" fill="#3b9a4a">Earned</text><text x="${P + 60}" y="12" font-size="11" fill="#3b6fd8">Spent</text><text x="${P + 110}" y="12" font-size="11" fill="#e8a23a">A price change</text></svg>` +
     `<div class="muted">Latest day: ${days[days.length - 1].sessions} play sessions, ${Number(days[days.length - 1].held_avg)} gems held on average (trimmed).</div>`;
 }
-$('marketParts').addEventListener('input', e => { if (e.target.dataset.mk) { showCurve('blacksmith'); showCurve('castle'); } });
+$('partOwner').addEventListener('input', e => { if (!e.target.dataset || !e.target.dataset.mk) return; marketTyped[e.target.dataset.mk] = e.target.value; groupMetaShow((MARKET.find(r => r[0] === e.target.dataset.mk) || [])[1]); showCurve('blacksmith'); showCurve('castle'); });   // SPEC-154: typed values are kept
 const marketClick = e => {
   const s = e.target.closest('[data-msave]'), r = e.target.closest('[data-mreset]');
   if (s) saveMarket(s.dataset.msave, false); else if (r) saveMarket(r.dataset.mreset, true);
 };
-$('marketParts').addEventListener('click', marketClick);
-$('rateParts').addEventListener('click', marketClick);
-$('treesParts').addEventListener('click', marketClick);
-$('worldsParts').addEventListener('click', marketClick);
-$('teachLiveParts').addEventListener('click', marketClick);
-$('badgesParts').addEventListener('click', marketClick);
-$('marketLog').addEventListener('click', async e => {
+$('partOwner').addEventListener('click', marketClick);   // SPEC-154: one listener for every group in every section (Purchase engine, Products and Supporter packages had none before)
+$('partOwner').addEventListener('click', async e => {
   const b = e.target.closest('[data-undo]');
   if (!b) return;
   const r = JSON.parse($('marketLog').dataset.log || '[]').find(x => String(x.id) === b.dataset.undo);
@@ -2514,7 +2778,7 @@ async function loadSiteCard() {
   $('siteGaId').value = siteNow.ga_id ?? ''; $('siteGsc').value = siteNow.gsc_codes ?? '';
   siteLogRows = log.data || [];
   const shown = v => v === null || v === undefined ? '(start)' : v === '' ? '(empty)' : v === '1' ? 'On' : v === '0' ? 'Off' : v.replace(/\n/g, ', ');
-  $('siteLog').innerHTML = siteLogRows.length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + siteLogRows.map(r =>
+  $('siteLog').innerHTML = $('siteLogAll').innerHTML = siteLogRows.length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + siteLogRows.map(r =>
     `<tr><td>${esc(SITE_KEYS[r.key] || r.key)}</td><td>${esc(shown(r.old_value))}</td><td>${esc(shown(r.new_value))}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.who === 'owner' ? 'Owner' : 'Automatic'}</td><td>${r.old_value === null ? '' : `<button class="secondary" data-siteundo="${r.id}">Undo</button>`}</td></tr>`).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
 }
 async function saveSiteCard() {
@@ -2533,7 +2797,7 @@ async function saveSiteCard() {
   $('siteMsg').textContent = 'Saved. The website uses it within 5 minutes; Search Console codes reach the home page at the next website release.';
 }
 $('siteSave').addEventListener('click', () => saveSiteCard().catch(e => { $('siteMsg').textContent = 'Not saved: ' + e.message; }));
-$('siteLog').addEventListener('click', async e => {
+$('partOwner').addEventListener('click', async e => {   // SPEC-154: the card's log and its copy in Change log (all)
   const b = e.target.closest('[data-siteundo]'); if (!b) return;
   const r = siteLogRows.find(x => String(x.id) === b.dataset.siteundo); if (!r || r.old_value === null) return;
   const { data, error } = await sb.from('site_settings').update({ value: r.old_value, changed_at: new Date().toISOString() }).eq('key', r.key).select('key');
@@ -2760,6 +3024,7 @@ async function loadParentEmails() {
   $('peState').textContent = peOn ? 'Parent emails: ON' : 'Parent emails: PAUSED (nothing is sent)';
   $('peToggle').textContent = peOn ? 'Pause all parent emails' : 'Resume parent emails';
   const rows = ct.data || [];
+  { const today = new Date().toISOString().slice(0, 10); todaySet('emails', { text: peOn ? 'On' : 'Paused', sub: rows.filter(r => String(r.day) === today).reduce((a, r) => a + Number(r.sent || 0), 0) + ' sent today', wait: !peOn }); }   // SPEC-154
   $('peCounts').textContent = rows.length ? 'Sent in the last 14 days: ' + rows.map(r => r.day + ' ' + r.kind + ' ' + r.sent).join(', ') : 'No parent emails sent in the last 14 days.';
 }
 document.addEventListener('click', async e => {
@@ -3225,6 +3490,8 @@ function portalTabs() {
   $('portalTabs').innerHTML = parts.map(p => `<button class="${p.id === portalPart ? '' : 'secondary'}" data-part="${p.id}" aria-current="${p.id === portalPart}" aria-label="${esc(p.name)}"><span class="pic" aria-hidden="true">${PART_PIC[p.id] || ''}</span><span class="full">${esc(p.name)}</span><span class="short">${esc(p.short || p.name)}</span>${p.id === 'home' && wait ? ` <span class="pcount">${wait}</span>` : ''}</button>`).join('');
 }
 function showPart(id, rec = true) {
+  let osec = null;   // SPEC-154: #owner/<section>
+  if (/^owner\//.test(id)) { osec = id.slice(6); id = 'owner'; }
   if (id === 'owner' && !portalIsOwner) id = 'home';
   const toPurchases = id === 'purchases';   // 0.6.158 (SPEC-080): the game's Purchases and receipts row opens /parents#purchases
   if (toPurchases) id = 'activity';
@@ -3234,7 +3501,8 @@ function showPart(id, rec = true) {
   for (const el of document.querySelectorAll('section.part')) el.classList.toggle('hide', el.dataset.part !== id);
   $('partHead').textContent = id === 'owner' ? 'Owner admin' : (portalParts().find(p => p.id === id) || { name: '' }).name;   // SPEC-098: the full name
   portalTabs();
-  try { history.replaceState(null, '', '/parents#' + id); } catch (e) {}
+  if (id === 'owner') osec = ownerSecShow(osec);
+  try { history.replaceState(null, '', '/parents#' + (id === 'owner' ? 'owner/' + osec : id)); } catch (e) {}
   if (id === 'membership') { memberView = 'card'; if (parentState) renderMembership(parentState); }   // SPEC-127
   if (id === 'activity') loadPlayDays().catch(() => { const b = $('playBody'); if (b) b.textContent = 'Not available right now.'; });   // SPEC-092
   if (id === 'account') { loadHistory().catch(() => { $('historyBody').textContent = 'Not available right now.'; portalRec('fail', 'account'); }); renderSecurity().catch(() => portalRec('fail', 'account')); }
@@ -3980,6 +4248,7 @@ async function loadRefunds() {
   const { data, error } = await sb.rpc('refund_requests_owner');
   if (error) { $('refundList').textContent = 'Not set up in the database yet (migration 0042).'; return; }
   const reasonWord = k => (REFUND_REASONS.find(x => x[0] === k) || [k, k])[1];
+  todaySet('refunds', (data || []).filter(r => r.decision === 'waiting').length);   // SPEC-154
   $('refundList').innerHTML = (data || []).length ? '<table><tr><th>Asked</th><th>Order</th><th>Item</th><th>Total</th><th>Reason</th><th>Policy says</th><th></th></tr>' + data.map(r =>
     `<tr><td>${new Date(r.at).toLocaleString()}</td><td>${esc(r.order_id)}</td><td>${esc(r.product_name)}</td><td>${esc(moneyFmtWeb(r.total_cents, r.currency))}</td><td>${esc(reasonWord(r.reason))}</td><td>${r.in_policy === null ? 'Your call' : r.in_policy ? 'Refund' : 'Outside the policy'}</td>` +
     `<td>${r.decision === 'waiting' ? `<button class="secondary" data-refund="approved:${r.id}">Approve</button> <select data-refundwhy="${r.id}" aria-label="Reason to refuse"><option value="outside_policy">Outside the policy</option><option value="already_refunded_this_year">Already refunded this year</option><option value="used_or_received">Used or received</option><option value="not_found">Order not found</option><option value="other">Other</option></select> <button class="secondary" data-refund="refused:${r.id}">Refuse</button>`
@@ -4022,6 +4291,7 @@ function renderAi() {
   const sug = p => p.per_talk !== null && lastPer > 0 ? Math.floor(p.price_cents * (1 - fee / 100) / 100 / lastPer / (p.kind === 'subs' ? 30 : 1)) : null;
   const sugPrice = p => p.talks > 0 && lastPer > 0 ? Math.ceil(p.talks * lastPer / (1 - fee / 100)) - 0.01 : null;
   const warn = [];
+  todaySet('ai', { text: 'CAD ' + used.toFixed(2), sub: 'of the CAD ' + capCad.toFixed(2) + ' cap', wait: capCad > 0 && used >= capCad * Number(marketNow.ai_warn ?? 80) / 100 });   // SPEC-154
   if (capCad > 0 && used >= capCad * Number(marketNow.ai_warn ?? 80) / 100) warn.push('Mirelo\'s AI talks have used ' + Math.round(used / capCad * 100) + '% of this month\'s cap.');
   if (cap.sync_state === 'ok' && cap.limit_usd_cents / 100 * Number(marketNow.ai_usd_cad ?? 1.4) < capCad) warn.push('Anthropic\'s monthly limit is below the game\'s AI cap.');
   if ((cap.sync_fails || 0) >= 2) warn.push('Anthropic\'s limit could not be set twice in a row.');
@@ -4172,6 +4442,7 @@ async function loadLangCard() {
   $('langAlert').textContent = (spent >= cap ? 'The monthly limit is reached (US$ ' + spent.toFixed(2) + ' of ' + cap + '): new lines stay in English until the 1st, or raise the limit. ' : '') +
     (last && last.phase === 'failed' ? 'The last run did not work: ' + (last.why || 'no reason given') + '. ' : '') + (last && last.phase === 'skipped' ? 'The last run did not start: ' + (last.why || '') + '.' : '');
   const L = data.langs || {};
+  todaySet('lang', Object.keys(TR_LANGS).reduce((a, l) => a + Number((L[l] || {}).checked || 0) + Number((L[l] || {}).held || 0), 0));   // SPEC-154: checked by AI or held, waiting for a person
   $('langSum').innerHTML = '<table><tr><th>Language</th><th>For players</th><th>AI</th><th>Checked by AI</th><th>Held</th><th>Approved</th><th>Safety lines waiting</th><th>English changed</th><th></th></tr>' +
     Object.entries(TR_LANGS).map(([l, name]) => { const x = L[l] || {}, on = TR.set['lang_' + l] === 1;
       return `<tr><td>${name}</td><td>${on ? '<b>On</b>' : 'Off'}</td><td>${x.ai || 0}</td><td>${x.checked || 0}</td><td>${x.held || 0}</td><td>${x.approved || 0}</td><td>${x.safety_waiting || 0} of ${x.safety || 0}</td><td>${x.stale || 0}</td>` +

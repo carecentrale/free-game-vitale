@@ -118,5 +118,5 @@ test('done when 11 and 12: help_centre is listed; the release notes and the guid
 
 test('the owner\'s numbers: popular 5, reply days 3, messages a day 3, keep 30 days, in the game and the admin page', () => {
   assert.match(game, /\['help_popular', 'help', 5, 1, 20\], \['help_reply_days', 'help', 3, 1, 30\], \['help_msgs_day', 'help', 3, 1, 20\], \['help_keep_days', 'help', 30, 7, 365\]/);
-  assert.match(portalPage('www'), /\['help', 'Help centre \(owner only\)', \[\]\]/);
+  assert.match(portalPage('www'), /\['help', 'Help centre', \[\]\]/);
 });

@@ -327,7 +327,7 @@ test('the owner\'s Sky travel card: every number is a setting, the same in the g
     assert.match(game, new RegExp("skyLog\\('" + k + "'"), k);
     assert.match(events, new RegExp('\\| `' + k + '` \\|[^\\n]*Approved by Nick on 2 Dec 2026'), k + ' is listed, approved in the privacy review');
   }
-  assert.match(admin, /\['sky', 'Sky travel \(owner only\)', \['sky', 'workshop', 'sky_chest'\]\]/, 'on the economy chart with its gem parts');
+  assert.match(admin, /\['sky', 'Sky travel', \['sky', 'workshop', 'sky_chest'\]\]/, 'on the economy chart with its gem parts');
 });
 
 test('sky things are the hero\'s own: a broken saved game never breaks them; nothing typed, no names in records', () => {

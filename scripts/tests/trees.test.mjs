@@ -143,7 +143,7 @@ test('the Trees card: the same settings in the game and the admin page, owner on
     assert.match(game, new RegExp("\\['" + k + "', 'trees'"), 'game ' + k);
     assert.match(admin, new RegExp("\\['" + k + "', 'trees'"), 'admin ' + k);
   }
-  assert.match(admin, /Trees \(owner only\)/);
+  assert.match(admin, /Trees/);
   assert.match(admin, /\$\('treesCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
   assert.match(admin, /must add up to 100 percent/);
   assert.equal(portalPage('build'), portalPage('www'));

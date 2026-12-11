@@ -121,7 +121,7 @@ test('SPEC-147 done when 5: the captain sings on some departures, the same on ev
 
 test('SPEC-147 done when 6: every reward goes through the gem ledger once, and shows on the economy chart', () => {
   assert.match(game, /sky_chore: 'Airship chore', sky_parcel: 'Parcel delivered'/, 'words in My gems');
-  assert.match(admin, /\['skydo', 'Sky things to do \(owner only\)', \['sky_chore', 'sky_parcel'\]\]/, 'markers on the economy chart');
+  assert.match(admin, /\['skydo', 'Sky things to do', \['sky_chore', 'sky_parcel'\]\]/, 'markers on the economy chart');
   assert.match(world, /skyGiveTicket\(t, 'stamps'\)/); assert.match(world, /skyGiveTicket\(pay\.tickets, 'parcel'\)/);
 });
 

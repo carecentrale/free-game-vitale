@@ -43,7 +43,7 @@ test('done when 4 and 5: inside 48 hours Google Play\'s page; after, the reasons
   assert.match(block, /type="radio" name="refundWhy"/); assert.doesNotMatch(block, /<textarea|type="text"/, 'no free text');
   assert.match(sql, /if coalesce\(p\.paid_at, p\.created_at\) > now\(\) - make_interval\(hours => hrs\) then return 'play'; end if;/);
   assert.match(sql, /insert into public\.refund_requests \(purchase_id, user_id, reason\) values \(p\.id, auth\.uid\(\), p_reason\);/);
-  assert.match(admin, /<b>Refund requests \(owner only\)<\/b>/); assert.match(admin, /\$\('refundCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
+  assert.match(admin, /<b>Refund requests<\/b>/); assert.match(admin, /\$\('refundCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
   assert.match(sql, /update public\.purchases set state = 'refunded', refunded_at = coalesce\(refunded_at, now\(\)\)/);
   assert.match(sql, /where p\.user_id = u and p\.state in \('paid', 'refund_asked'\)/, 'pending and refunded purchases do not count in Spent');
 });

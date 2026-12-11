@@ -188,7 +188,7 @@ test('owner settings: every number in the game, the admin page and the database;
     assert.ok(sql.includes(`('${k}', ${starts[k]})`), 'database ' + k);
   }
   assert.match(web, /const CHART_MARK_KEYS = new Set\(\[[^\]]*'wm_move_gems', 'wm_pack'\]\)/);
-  assert.match(web, /\['map', 'Map and travel \(owner only\)', \['travel', 'waymark'\]\]/);
+  assert.match(web, /\['map', 'Map and travel', \['travel', 'waymark'\]\]/);
 });
 
 test('the undo file puts back 0054 and 0064 and removes everything 0069 added', () => {

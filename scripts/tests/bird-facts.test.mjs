@@ -115,7 +115,7 @@ test('the game: facts are only downloaded, all five versions, never one band; se
 test('the admin page has the owner\'s card: every fact with its status and reason, remove, the daily limit and "Write new facts now"', () => {
   const admin = portalPage('www');
   assert.equal(admin, portalPage('build'));
-  assert.match(admin, /Bird facts \(owner only\)/);
+  assert.match(admin, /Bird facts/);
   assert.match(admin, /functions\.invoke\('bird-facts'/);
   assert.match(admin, /status: 'removed'/);
   assert.match(admin, /data-setting="facts_per_day"|id="factsPerDay"/);

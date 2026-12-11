@@ -205,7 +205,7 @@ test('the townsfolk: a Town department in the staff engine, the castle day, plac
 test('the owner\'s Castle towns card: the same rows in the game and the admin page, new worlds only', () => {
   const keys = ['town_on', 'town_great', 'town_castle_w', 'town_castle_d', 'town_great_w', 'town_great_d', 'town_castle_houses', 'town_great_houses', 'town_castle_shops', 'town_great_shops', 'town_castle_folk', 'town_great_folk'];
   for (const k of keys) { assert.match(game, new RegExp(`\\['${k}', 'towns', `), 'game ' + k); assert.match(admin, new RegExp(`\\['${k}', 'towns', [^\\n]*new worlds|\\['${k}', 'towns', [^\\n]*made from now on`), 'admin says new worlds only: ' + k); }
-  assert.match(admin, /\['towns', 'Castle towns, new worlds only \(owner only\)'/);
+  assert.match(admin, /\['towns', 'Castle towns, new worlds only'/);
   assert.match(game, /function setTownSettings\(v\)/);
   assert.match(game, /localStorage\.setItem\('kidsgame\.town'/);
 });

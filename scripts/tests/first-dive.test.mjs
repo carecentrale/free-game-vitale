@@ -155,7 +155,7 @@ test('the owner\'s First dive card: the same rows in the game and the admin page
   for (const k of ['fd_on', 'fd_floors', 'fd_band', 'fd_code', 'fd_arrow', 'fd_hint', 'fd_badge']) {
     assert.match(game, new RegExp("\\['" + k + "', 'firstdive'")); assert.match(admin, new RegExp("\\['" + k + "', 'firstdive'"));
   }
-  assert.match(admin, /\['firstdive', 'First dive \(owner only\)', \[\]\]/);
+  assert.match(admin, /\['firstdive', 'First dive', \[\]\]/);
 });
 
 test('the guide (part 23 box, part 2 pointer, part 28 Settings line), the help centre and What is new show the First dive', () => {
