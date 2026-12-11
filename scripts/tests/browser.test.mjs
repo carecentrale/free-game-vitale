@@ -5513,6 +5513,58 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
     assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
   }));
 
+// ---- SPEC-146: crew and passengers aboard the Skyround ----
+test('SPEC-146: crew and travellers aboard: an engineer and a lookout always, travellers getting on and off at a stop, 3D heroes nearest, a card on tap, nobody stays in the hero\'s way', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    const r = await page.evaluate(() => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, g = window.gameTest, P = S.plan(), h = P.harbours[0], out = {};
+      const i = S.stopIndex(h.id);
+      let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
+      S.shift(best + 300); S.give(1); S.rideHud();   // the airships are drawn where the clock puts them
+      C.toLocal(bj, [-5, 0.05, -12]); S.step(4); S.close();
+      const ppl = C.people(bj);
+      out.jobs = [...new Set(ppl.filter(p => p.crew).map(p => p.job))];
+      out.crew = ppl.filter(p => p.crew).length; out.travellers = ppl.filter(p => !p.crew).length;
+      out.states = [...new Set(ppl.filter(p => !p.crew).map(p => p.state))];
+      // through the stop: travellers get off first, then new ones get on (sampled across the stop's 20 seconds)
+      const seenStates = new Set(out.states);
+      for (let k = 0; k < 16; k++) { S.step(25); for (const p of C.people(bj)) if (!p.crew) seenStates.add(p.state); }
+      out.seenStates = [...seenStates];
+      out.bj = bj;
+      return out;
+    });
+    // drawn: the nearest as 3D heroes once their models are in, the rest as box people
+    await page.evaluate(() => window.gameTest.crew.frame(12));
+    await page.waitForFunction(() => { window.gameTest.crew.frame(2); return window.gameTest.crew.drawn().some(v => v.three); }, null, { timeout: 60000, polling: 300 }).catch(() => {});
+    Object.assign(r, await page.evaluate(bj => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, out = {};
+      C.frame(2);
+      const d = C.drawn().filter(v => v.j === bj);
+      out.drawn = d.length; out.rig = d.filter(v => v.rig).length; out.three = d.filter(v => v.three).length;
+      // the card of a crew member and of a traveller
+      out.crewCard = C.open(p => p.crew) ? C.card() : ''; S.close();
+      document.querySelector('#tradePanel .qnot') && document.querySelector('#tradePanel .qnot').click();
+      out.travCard = C.open(p => !p.crew && p.state === 'aboard') ? C.card() : '';
+      document.querySelector('#tradePanel .qnot') && document.querySelector('#tradePanel .qnot').click();
+      // the hero at the gangplank's gap: nobody near stays in it, on the stairs or the plank
+      C.toLocal(bj, [S.ship(bj).hw - 1, 0.05, 0]); S.step(2);
+      let inWay = 0;
+      for (let k = 0; k < 40; k++) { S.step(5); C.frame(1); const l = C.local(bj); for (const p of C.people(bj)) if (C.inWay(bj, ...p.pos) && Math.hypot(p.pos[0] - l[0], p.pos[2] - l[2]) < 3.5) inWay++; }
+      out.inWay = inWay;
+      return out;
+    }, r.bj));
+    assert.ok(r.jobs.includes('engineer') && r.jobs.includes('lookout'), 'an engineer and a lookout ' + JSON.stringify(r));
+    assert.ok(r.crew >= 3 && r.crew <= 18, 'crew ' + JSON.stringify(r));
+    assert.ok(r.seenStates.includes('aboard') && (r.seenStates.includes('board') || r.seenStates.includes('off')), 'travellers on and off ' + JSON.stringify(r));
+    assert.ok(r.drawn >= r.crew, 'drawn ' + JSON.stringify(r));
+    assert.ok(r.rig > 0 && r.rig <= 10 && r.three > 0, 'the nearest are 3D heroes, at most 10 ' + JSON.stringify(r));
+    assert.match(r.crewCard, /, (the )?(engineer|lookout|deckhand|tea-room cook|steward|balloon tender|rigger|map-room keeper|deck musician)/, JSON.stringify(r));
+    assert.match(r.crewCard, /Made by the game/);
+    assert.match(r.travCard, /Off at /);
+    assert.equal(r.inWay, 0, 'nobody stays in the hero\'s way');
+    assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+  }));
+
 // ---- SPEC-145 (0.6.301): a simpler harbour card ----
 test('SPEC-145: the harbour card shows one thing at a time: the free first ticket once, the card with tickets, three tiles with none, the gem tile only when the hero can pay, Show me, where we fly', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {

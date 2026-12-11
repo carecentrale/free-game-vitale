@@ -467,12 +467,14 @@
     {
       "id": "sky-travel",
       "section": "grownups",
-      "title": "Sky travel: tickets and the airships",
+      "title": "Sky travel: tickets, the airships and their crews",
       "path": "/help/sky-travel/",
       "changed": "11 December 2026",
       "text": [
         "How do I get a sky ticket? Your first one is free from Captain Gusterby. After that, bring him 10 wood, stone or dirt, do a castle mission that gives a ticket, or buy one with gems if a grown-up allows it.",
-        "Why can't I see the gem button? It shows only when you have enough gems and a grown-up allows ticket buys with gems."
+        "Why can't I see the gem button? It shows only when you have enough gems and a grown-up allows ticket buys with gems.",
+        "Who are the people on the airship? The crew and travellers are made by the game. They are not other players and cannot chat.",
+        "Are the crew's words written by AI? No. Their words are written by people. The game owner may later turn on day plans written once a week by an AI and checked before use, as for the castle folk; nothing about players is sent."
       ]
     },
     {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.304">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.305">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -3819,6 +3819,384 @@ var skyFloat = null;       // 'umbrella' or 'glider' while floating down
 var skyFromSky = false;    // this fall began on a sky island or an airship
 skyTreeAt = (x, z) => { const I = skyIslandCol(x, z); return I ? skyTreeSpot(I, x, z) : skyHarbourClear(x, z) ? null : undefined; };
 // ---- end of sky travel rules ----
+// ---- Sky crew: the rules (SPEC-146, EPIC-5) ----
+// Crew and passengers aboard the Skyround. Who is aboard, where they stand, what they do and when they get on and off come
+// from the seed, the airship, its legs on the shared clock and the owner's Sky crew numbers only, so friends in a shared world
+// see the same people in the same places and nothing about them is sent. No THREE, no chance, no clock read here: the caller
+// passes the time. Every person is run by the game: never a player, never in Friends or Players here, never solid, never asks
+// about the child, never offers to trade or give gems. Names, jobs, kinds and lines are working words until the Lore Keeper's
+// R-014. Local places are in the airship's own frame (x across, y up from the top deck, z along, + the bow), as skyHull.
+var AIR = { crewMin: 3, crewMax: 9, watchMin: 1, watchMax: 3, avg: 6, passMin: 0, passMax: 16, rush: 1.5, mast: 1.3, isle: 0.7, fest: 1.3,
+  tripMin: 1, tripMax: 6, rigMax: 10, near: 60, lives: 0, variants: 2 };
+function setAirSettings(o) {
+  const n = (v, d) => Number.isFinite(v) ? v : d;
+  for (const k of Object.keys(AIR)) AIR[k] = n(o[k], AIR[k]);
+  AIR.crewMax = Math.max(AIR.crewMin, AIR.crewMax); AIR.watchMax = Math.max(AIR.watchMin, AIR.watchMax);
+  AIR.passMax = Math.max(AIR.passMin, AIR.passMax); AIR.tripMax = Math.max(AIR.tripMin, AIR.tripMax);
+  airTripCache.clear();
+}
+// The crew's jobs: where they work (kinds of place aboard), what they do there, what they hold. must: always aboard. w: how
+// often the rest of the crew has this job.
+const AIR_JOBS = {
+  engineer: { word: 'engineer', must: 1, w: 0, at: ['engine'], acts: ['stoke', 'gauge'], prop: 'spanner' },
+  lookout: { word: 'lookout', must: 2, w: 0, at: ['bow', 'rail'], acts: ['spyglass', 'spyglass', 'wave'], prop: 'spyglass' },
+  deckhand: { word: 'deckhand', w: 5, at: ['top', 'rail', 'bow'], acts: ['polish', 'coil', 'sweep'], prop: 'mop' },
+  cook: { word: 'tea-room cook', w: 2, at: ['tea'], acts: ['bake', 'pour'], prop: 'chef' },
+  steward: { word: 'steward', w: 3, at: ['lounge', 'tea', 'maproom'], acts: ['pour', 'tidy'], prop: 'tray' },
+  tender: { word: 'balloon tender', w: 2, at: ['mast'], acts: ['ropes', 'gauge'], prop: 'rope' },
+  rigger: { word: 'rigger', w: 2, at: ['rail', 'mast'], acts: ['coil', 'knot'], prop: 'rope' },
+  mapkeeper: { word: 'map-room keeper', w: 1, at: ['maproom'], acts: ['charts', 'maps'], prop: 'map' },
+  musician: { word: 'deck musician', w: 1, at: ['top', 'lounge'], acts: ['tune'], prop: 'lute' },
+};
+const AIR_JOB_IDS = Object.keys(AIR_JOBS);
+// What a person can be doing: the words on their card, how they look and the picture in their bubble (never words)
+const AIR_ACTS = {
+  stoke: { words: 'Stoking the boiler', pose: 'work', pic: 'fire' }, gauge: { words: 'Checking the gauges', pose: 'use', pic: 'gear' },
+  spyglass: { words: 'Watching the sky', pose: 'look', pic: 'cloud' }, wave: { words: 'Waving at another airship', pose: 'wave', pic: 'ship' },
+  call: { words: 'Calling "Lanternmast ahead!"', pose: 'wave', pic: 'lantern' },
+  polish: { words: 'Polishing the brass', pose: 'work', pic: 'sparkle' }, coil: { words: 'Coiling rope', pose: 'work', pic: '' }, sweep: { words: 'Sweeping the deck', pose: 'work', pic: '' },
+  bake: { words: 'Baking scones', pose: 'work', pic: 'bread' }, pour: { words: 'Pouring tea', pose: 'use', pic: 'tea' }, tidy: { words: 'Tidying up', pose: 'work', pic: '' },
+  ropes: { words: 'Checking the balloon ropes', pose: 'use', pic: '' }, knot: { words: 'Tying knots', pose: 'work', pic: '' },
+  charts: { words: 'Drawing a sky chart', pose: 'use', pic: 'map' }, maps: { words: 'Reading the maps', pose: 'idle', pic: 'map' },
+  tune: { words: 'Playing a tune', pose: 'use', pic: 'note' },
+  point: { words: 'Pointing at the sights', pose: 'wave', pic: 'island' }, look: { words: 'Looking out of the window', pose: 'look', pic: 'cloud' },
+  nap: { words: 'Having a nap', pose: 'sit', pic: 'zzz' }, sip: { words: 'Sipping tea', pose: 'use', pic: 'tea' }, read: { words: 'Reading a map', pose: 'idle', pic: 'map' },
+  chat: { words: 'Chatting with a friend', pose: 'idle', pic: 'chat' },
+  board: { words: 'Coming aboard', pose: 'walk', pic: '' }, leave: { words: 'Getting off', pose: 'walk', pic: '' }, walk: { words: 'On the way', pose: 'walk', pic: '' },
+};
+// The kinds of traveller: what they carry, where they like to be, and their lines when boarding, aboard and getting off
+const AIR_KINDS = {
+  trader: { word: 'trader with a parcel', prop: 'parcel', like: ['lounge', 'window'], board: 'This parcel goes all the way to {stop}!', aboard: 'Careful with my parcel, it is full of buttons.', off: 'Here we are! Time to deliver.' },
+  grandparent: { word: 'grandparent on a visit', prop: 'suitcase', like: ['window', 'tea', 'bunk'], board: 'My grandchildren live by {stop}. I can hardly wait!', aboard: 'I have knitted a scarf for everyone.', off: 'Off I go to see the little ones!' },
+  glider: { word: 'glider fan', prop: 'goggles', like: ['rail', 'top'], board: "One day I'll have a Driftwing of my own!", aboard: 'Look at that wind! Perfect for gliding.', off: "I'm off to watch the gliders!" },
+  birder: { word: 'bird watcher', prop: 'birdcage', like: ['rail', 'bow', 'window'], board: 'I hear sky birds nest near {stop}.', aboard: 'Shh! Was that a sky lark?', off: 'Time to find some birds!' },
+  musician: { word: 'musician going to a feast', prop: 'lute', like: ['lounge', 'top'], board: 'There is a feast at {stop} tonight!', aboard: 'La la la... I am practising.', off: 'Wish me luck at the feast!' },
+  mapper: { word: 'map maker', prop: 'map', like: ['bow', 'window', 'rail'], board: 'I am drawing every island. Next: {stop}!', aboard: 'From up here the land looks like a map already.', off: 'My map is a little bigger now.' },
+  gardener: { word: 'gardener with seedlings', prop: 'pot', like: ['window', 'lounge'], board: 'These seedlings will grow at {stop}.', aboard: 'A little sun through the window. Grow, little ones!', off: 'Time to plant!' },
+  baker: { word: 'baker with a cake box', prop: 'cake', like: ['tea', 'lounge'], board: 'This cake is for a party at {stop}.', aboard: 'No peeking in the box!', off: 'The cake made it in one piece!' },
+};
+const AIR_KIND_IDS = Object.keys(AIR_KINDS);
+// Moods add a little to every line
+const AIR_MOODS = { cheerful: { tail: 'What a lovely day!' }, sleepy: { tail: 'Yawn... is it nearly time?' }, excited: { tail: 'Whee, we are flying!' }, calm: { tail: 'So peaceful up here.' } };
+const AIR_MOOD_IDS = Object.keys(AIR_MOODS);
+// The crew's lines, a few for each job
+const AIR_CREW_LINES = {
+  engineer: ['Keep her warm and she flies all day!', 'Hear the boiler hum? That means all is well.'],
+  lookout: ['Clear skies ahead!', 'I can see three islands from up here.', 'I spotted a sky whale once. Maybe.'],
+  deckhand: ['A tidy deck is a happy deck.', 'Mind your step, it is freshly polished!'],
+  cook: ['Scones are nearly ready!', 'Tea tastes better up in the clouds.'],
+  steward: ['Welcome aboard! Make yourself at home.', 'Do enjoy the view from the lounge.'],
+  tender: ['The balloon is happy today.', 'Every rope checked, twice!'],
+  rigger: ['A good knot holds in any wind.', 'Ropes and knots, knots and ropes!'],
+  mapkeeper: ['Every island is on my maps.', 'Shh, I am drawing the clouds.'],
+  musician: ['Shall I play a sky song?', 'The wind keeps the beat for me.'],
+};
+// Names (working names until R-014): the crew's and the travellers'. Names stay the same in every language.
+const AIR_CREW_NAMES = ['Brassby', 'Corkle', 'Dobbin', 'Fennick', 'Gilly', 'Hobb', 'Juniper', 'Kipper', 'Lumen', 'Mopsy', 'Nubbin', 'Oakum', 'Pell', 'Quill', 'Rivet',
+  'Sprocket', 'Tansel', 'Umbry', 'Vane', 'Wicklow', 'Yonder', 'Zinny', 'Biscuit', 'Cinder', 'Dandy', 'Ember', 'Flicker', 'Gusty', 'Hazelby', 'Inkwell', 'Jib', 'Keel',
+  'Lanyard', 'Mizzen', 'Nimbus', 'Ottar', 'Puffin', 'Rudder', 'Spindle', 'Tiller'];
+const AIR_PASS_NAMES = ['Aggie', 'Bertram', 'Clementine', 'Dorrit', 'Edmund', 'Fenella', 'Gwendolyn', 'Horace', 'Imogen', 'Jasper', 'Kit', 'Lavinia', 'Mortimer', 'Nell',
+  'Orla', 'Percival', 'Queenie', 'Rosalind', 'Septimus', 'Tilda', 'Ulric', 'Violet', 'Wilbur', 'Xanthe', 'Yolanda', 'Zebedee', 'Agatha', 'Barnaby', 'Cosmo', 'Delphine',
+  'Ernest', 'Florence', 'Gideon', 'Hettie', 'Ivo', 'Juno', 'Leopold', 'Mabel', 'Ned', 'Ottilie'];
+// Every word of the crew's cards
+const AIR_TEXT = {
+  crewOf: '{name}, {job}', travellerOf: '{name}, {kind}', offAt: 'Off at {stop}', onAt: 'Getting on at {stop}', byGame: 'Made by the game, like the castle folk.',
+  bye: 'Fair winds!', walk: 'Walk closer to {name}.',
+};
+const airH = (a, b, c, d) => hash3(a, b, c, seed + 6100 + d);
+const airClamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// ---- Places aboard: fixed spots in the hull's own plan, kept clear of the hero's ways (the gangplank gaps, both stairs and
+// the cells in front of them, the wheel, the mast, the cabin and the doorways). Kinds: top, rail, bow, mast (top deck),
+// lounge, window, maproom (lower deck), engine, bunk, tea (the belly). Each kind is split: even spots for the crew, odd ones
+// for travellers, so a crew member and a traveller never stand in the same place.
+const AIR_DECKS = [0, -5, -10];
+function airZoneOf(G, x, y, iz) {
+  const zc = -G.L / 2 + iz + 0.5, hw = G.hw, ax = Math.abs(x);
+  const inR = (x0, x1, z0, z1) => x >= x0 && x <= x1 && iz >= z0 && iz <= z1;
+  if (y === 0) {
+    if (Math.abs(zc) < 4 && ax >= hw - 3) return 'way';                       // the gangplank gaps
+    if (inR(1, 5, G.s1 - 2, G.s1 + 11)) return 'way';                         // the stair down (and the cell in front)
+    if (inR(-1, 1, G.cap - 1, G.wheel + 1)) return 'way';                     // the captain and the wheel
+    if (inR(-1, 1, G.mast - 1, G.mast + 1)) return 'way';                     // the mast
+    if (inR(-5, 5, G.ca - 1, G.ca + 7)) return 'way';                         // the cabin
+    if (iz >= G.L - 12) return 'bow';
+    if (ax <= 3 && Math.abs(iz - G.mast) <= 3) return 'mast';
+    return ax >= hw - 3 ? 'rail' : 'top';
+  }
+  if (y === -5) {
+    if (inR(1, 5, G.s1 - 1, G.s1 + 11) || inR(-5, -1, G.s2 - 2, G.s2 + 11)) return 'way';
+    if (ax <= 1 && Math.abs(iz - G.pz) <= 1) return 'way';
+    return iz < G.pz ? 'lounge' : 'maproom';
+  }
+  if (inR(-5, -1, G.s2 - 1, G.s2 + 11)) return 'way';
+  if (ax <= 1 && (Math.abs(iz - G.pb1) <= 1 || Math.abs(iz - G.pb2) <= 1)) return 'way';
+  return iz < G.pb1 ? 'engine' : iz < G.pb2 ? 'bunk' : 'tea';
+}
+function airSpots(G) {
+  if (G.airSpots) return G.airSpots;
+  const L = G.L, hw = G.hw, kinds = {}, at = (x, y, iz) => skyHullAt(G, x, y, -L / 2 + iz + 0.5);
+  for (const y of AIR_DECKS) for (let iz = 1; iz < L - 1; iz++) for (let x = -hw + 1; x <= hw - 1; x++) {
+    if (!at(x, y - 0.25, iz) || at(x, y + 0.25, iz) || at(x, y + 0.75, iz) || at(x, y + 1.25, iz) || at(x, y + 1.75, iz)) continue;
+    let k = airZoneOf(G, x, y, iz);
+    if (k === 'way') continue;
+    if (k === 'lounge' && (at(x + 2, y + 0.25, iz) || at(x - 2, y + 0.25, iz))) k = 'window';   // by the benches under the big windows
+    (kinds[k] = kinds[k] || []).push([x, y, -L / 2 + iz + 0.5]);
+  }
+  const out = { crew: {}, pass: {} };
+  for (const [k, list] of Object.entries(kinds)) { out.crew[k] = list.filter((_, i) => i % 2 === 0); out.pass[k] = list.filter((_, i) => i % 2 === 1); }
+  out.room = Object.values(out.pass).reduce((a, l) => a + l.length, 0);
+  G.airSpots = out;
+  return out;
+}
+// Which way a person faces at a spot: out over the rail or the window, toward the boiler, the tea table or the bow
+function airFaceAt(G, p, h) {
+  const [x, y, z] = p, iz = Math.floor(z + G.L / 2), k = airZoneOf(G, x, y, iz);
+  if (k === 'rail' || k === 'window') return x > 0 ? Math.PI / 2 : -Math.PI / 2;
+  if (k === 'bow') return 0;
+  if (k === 'engine') return Math.atan2(-x, -G.L / 2 + 5 - z);
+  if (k === 'tea') return Math.atan2(-x, -G.L / 2 + G.pb2 + 4 - z);
+  return h * Math.PI * 2;
+}
+// ---- Ways between places: the stairs, the doors and round the cabin, the stair hole, the wheel and the mast ----
+const airDeckOf = y => y > -2.5 ? 0 : y > -7.5 ? -5 : -10;
+function airWays(G) {
+  if (G.airWays) return G.airWays;
+  const zc = iz => -G.L / 2 + iz + 0.5;
+  G.airWays = {
+    t1: [3, 0, zc(G.s1 - 1)], l1: [3, -5, zc(G.s1 + 10)], l2: [-3, -5, zc(G.s2 - 1)], b2: [-3, -10, zc(G.s2 + 10)],
+    rects: { 0: [[-5.5, 5.5, zc(G.ca - 1), zc(G.ca + 7)], [1, 5, zc(G.s1 - 1.5), zc(G.s1 + 10)], [-1.5, 1.5, zc(G.cap - 1), zc(G.wheel + 1)], [-1.5, 1.5, zc(G.mast - 1), zc(G.mast + 1)]], '-5': [], '-10': [] },
+    doors: { '-5': [zc(G.pz)], '-10': [zc(G.pb1), zc(G.pb2)] },
+  };
+  return G.airWays;
+}
+// The way from a to b on one deck: through the doors, round what stands in the way
+function airDeckWay(G, a, b) {
+  const W = airWays(G), d = airDeckOf(a[1]), out = [a];
+  for (const zd of W.doors[d] || []) if ((a[2] - zd) * (b[2] - zd) < 0) { const s = Math.sign(b[2] - a[2]); out.push([0, d, zd - s * 1.2], [0, d, zd + s * 1.2]); }
+  const pts = [...out, b], res = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const p = res[res.length - 1], q = pts[i];
+    for (const [x0, x1, z0, z1] of W.rects[d] || []) {
+      const lo = Math.max(Math.min(p[2], q[2]), z0), hi = Math.min(Math.max(p[2], q[2]), z1);
+      if (lo > hi) continue;
+      const xAt = z => Math.abs(q[2] - p[2]) < 1e-6 ? p[0] : p[0] + (q[0] - p[0]) * (z - p[2]) / (q[2] - p[2]);
+      if (Math.max(xAt(lo), xAt(hi)) < x0 || Math.min(xAt(lo), xAt(hi)) > x1) continue;
+      const side = (p[0] + q[0]) / 2 > (x0 + x1) / 2 ? x1 + 1 : x0 - 1, s = Math.sign(q[2] - p[2]) || 1;
+      res.push([side, d, s > 0 ? z0 - 0.5 : z1 + 0.5], [side, d, s > 0 ? z1 + 0.5 : z0 - 0.5]);
+    }
+    res.push(q);
+  }
+  return res;
+}
+// The whole way from a to b, deck to deck by the stairs
+function airWay(G, a, b) {
+  const W = airWays(G), da = airDeckOf(a[1]), db = airDeckOf(b[1]);
+  if (da === db) return airDeckWay(G, a, b);
+  const chain = [a];
+  let d = da;
+  while (d !== db) {
+    const down = db < d;
+    const [p, q] = d === 0 ? [W.t1, W.l1] : d === -5 ? (down ? [W.l2, W.b2] : [W.l1, W.t1]) : [W.b2, W.l2];
+    chain.push(...airDeckWay(G, chain[chain.length - 1], p).slice(1), q);
+    d = airDeckOf(q[1]);
+  }
+  chain.push(...airDeckWay(G, chain[chain.length - 1], b).slice(1));
+  return chain;
+}
+const airWayLen = w => w.reduce((s, p, i) => i ? s + Math.hypot(p[0] - w[i - 1][0], p[1] - w[i - 1][1], p[2] - w[i - 1][2]) : 0, 0);
+// Where along a way after d blocks: [x, y, z, yaw, segment]
+function airAlong(w, d) {
+  for (let i = 1; i < w.length; i++) {
+    const p = w[i - 1], q = w[i], l = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    if (d <= l || i === w.length - 1) { const f = l ? Math.min(1, Math.max(0, d / l)) : 1; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f, Math.atan2(q[0] - p[0], q[2] - p[2]), i]; }
+    d -= l;
+  }
+  const p = w[w.length - 1];
+  return [p[0], p[1], p[2], 0, w.length - 1];
+}
+// A hero's ways aboard: the gangplank and its gap in the rail, both stairs
+function airInWay(G, x, y, z) {
+  const iz = Math.floor(z + G.L / 2);
+  if (Math.abs(x) > G.hw + 0.3) return true;
+  if (y > -2.5 && Math.abs(z) < 3 && Math.abs(x) > G.hw - 2.5) return true;
+  if (x >= 1.5 && x <= 4.5 && iz >= G.s1 - 1 && iz <= G.s1 + 10 && y > -5.2) return true;
+  if (x >= -4.5 && x <= -1.5 && iz >= G.s2 - 1 && iz <= G.s2 + 10 && y < -4.8) return true;
+  return false;
+}
+// ---- Legs and crews ----
+// Leg number V of airship j at time t (whole legs since the clock began), the seconds into it and the stop it starts at
+function airLeg(P, j, t) { const ph = t / 1000 / P.legS + j * P.step, V = Math.floor(ph); return { V, s: (ph - V) * P.legS, stop: ((V % P.n) + P.n) % P.n }; }
+const airLegT = (P, j, V) => (V - j * P.step) * P.legS * 1000;   // the time leg V starts
+// A crew works 1 to 3 rounds (the owner's numbers), then the next crew comes aboard at the first Lanternmast of the round.
+// Rounds are cut into blocks of watches that fill them exactly, so any watch is found without counting from the beginning.
+function airWatch(P, A, j, V) {
+  const h0 = Math.max(0, P.stops.findIndex(s => s.kind === 'harbour')), n = Math.max(1, P.n);
+  const R = Math.floor((V - h0) / n), wmin = airClamp(Math.round(A.watchMin), 1, 12), wmax = airClamp(Math.round(A.watchMax), wmin, 12), E = wmin * wmax * 2;
+  const e = Math.floor(R / E), r = R - e * E;
+  let start = 0, k = 0;
+  while (true) {
+    const rem = E - start, ok = [];
+    for (let l = wmin; l <= Math.min(wmax, rem); l++) if (rem - l === 0 || rem - l >= wmin) ok.push(l);
+    const len = ok.length ? ok[Math.floor(airH(j, e, k, 1) * ok.length)] : Math.min(wmax, rem);
+    if (r < start + len) { const first = e * E + start; return { id: first, rounds: len, leg0: h0 + first * n, legs: len * n }; }
+    start += len; k++;
+  }
+}
+// The crew of a watch: always an engineer and a lookout, then the others by the jobs' weights; more on longer airships
+// (64 to 96 blocks). L: the airship's length when the watch began.
+function airCrewOf(A, j, w, L) {
+  const lo = Math.max(2, Math.round(A.crewMin)), hi = Math.max(lo, Math.round(A.crewMax)), f = airClamp((L - 64) / 32, 0, 1);
+  const n = airClamp(Math.round(lo + (hi - lo) * f + (airH(j, w, 3, 2) - 0.5) * 2.4), lo, hi);
+  const pool = AIR_JOB_IDS.filter(id => !AIR_JOBS[id].must), tot = pool.reduce((s, id) => s + AIR_JOBS[id].w, 0);
+  const names = AIR_CREW_NAMES.map((nm, i) => [nm, airH(j, w, i, 4)]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    let job = k === 0 ? 'engineer' : k === 1 ? 'lookout' : null;
+    if (!job) { let r = airH(j, w, k, 5) * tot; for (const id of pool) { r -= AIR_JOBS[id].w; if (r < 0) { job = id; break; } } job = job || pool[0]; }
+    out.push({ crew: true, slot: k, job, name: names[k % names.length], id: 'c' + w + '.' + k, look: { f: Math.floor(airH(j, w, k, 6) * 4), h: Math.floor(airH(j, w, k, 7) * 6), s: Math.floor(airH(j, w, k, 8) * 6) }, r: airH(j, w, k, 9) });
+  }
+  return out;
+}
+// ---- Passengers: seats, each taken by one traveller after another. A seat works in blocks of legs (its own start, so not
+// everyone gets off at once): at each stop while it is free, a traveller boards with a chance that aims the whole airship
+// at the owner's average, and rides 1 to 6 stops (cut at the block's end, so a trip still ends at a real stop).
+// mult(V): how busy boarding is at leg V (Lanternmast or island, busy times, the festival), norm: its usual average.
+const airTripCache = new Map();
+function airSeatQ(A, seats, norm) {
+  if (!(seats > 0)) return 0;
+  const forced = Math.min(seats, Math.max(0, Math.round(A.passMin))), rest = seats - forced, want = Math.max(0, A.avg - forced);
+  if (!(rest > 0)) return 0;
+  const p = airClamp(want / rest, 0, 1), m = (A.tripMin + A.tripMax) / 2 * 0.92;   // 0.92: trips cut at a block's end are a little shorter
+  return p >= 1 ? 1 : airClamp(p / (m * (1 - p) + p) / Math.max(0.05, norm), 0, 1);
+}
+function airSeatTrips(A, j, k, V, q, mult) {
+  const B = 2 * Math.round(A.tripMax) + 4, off = Math.floor(airH(j, k, 11, 10) * B), b = Math.floor((V + off) / B), V0 = b * B - off;
+  const key = j + '|' + k + '|' + V0 + '|' + q;
+  if (airTripCache.has(key)) return airTripCache.get(key);
+  const out = [], forced = k < Math.round(A.passMin), t0 = Math.round(A.tripMin), t1 = Math.round(A.tripMax);
+  for (let u = V0; u < V0 + B;) {
+    const go = forced || airH(j, k, u, 12) < Math.min(1, q * mult(u));
+    if (!go) { u++; continue; }
+    const r = t0 + Math.floor(airH(j, k, u, 13) * (t1 - t0 + 1)), end = Math.min(u + r, V0 + B);
+    out.push({ seat: k, from: u, to: end, id: 'p' + j + '.' + k + '.' + u });
+    u = end;
+  }
+  if (airTripCache.size > 4000) airTripCache.clear();
+  airTripCache.set(key, out);
+  return out;
+}
+// The travellers of airship j around leg V: aboard (from <= V < to), getting on (from === V) and getting off (to === V)
+function airPassengers(A, j, V, room, mult = () => 1, norm = 1) {
+  const seats = Math.max(0, Math.min(Math.round(A.passMax), room)), q = airSeatQ(A, seats, norm), out = [];
+  for (let k = 0; k < seats; k++) {
+    const a = airSeatTrips(A, j, k, V, q, mult), b = airSeatTrips(A, j, k, V - 1, q, mult);   // a trip cut at its block's end gets off at the next block's first stop
+    for (const tr of b === a ? a : [...b.filter(x => x.to === V && x.from < V), ...a]) if (tr.from <= V && tr.to >= V) out.push(tr);
+  }
+  return out;
+}
+// Who a traveller is: name, kind, mood, favourite place, look (all from the seed, the airship, the seat and the stop boarded)
+function airTraveller(j, tr) {
+  const h = d => airH(j * 131 + tr.seat, tr.from, 17, d), kind = AIR_KIND_IDS[Math.floor(h(20) * AIR_KIND_IDS.length)], K = AIR_KINDS[kind];
+  return { crew: false, kind, mood: AIR_MOOD_IDS[Math.floor(h(21) * AIR_MOOD_IDS.length)], like: K.like[Math.floor(h(22) * K.like.length)], name: AIR_PASS_NAMES[Math.floor(h(23) * AIR_PASS_NAMES.length)],
+    look: { o: [0, 2, 3, 4][Math.floor(h(24) * 4)], f: Math.floor(h(25) * 4), h: Math.floor(h(26) * 6), s: Math.floor(h(27) * 6), c: Math.floor(h(28) * 8) }, r: h(29) };
+}
+// A traveller's spot: in their favourite kind of place (below in rain, the lounge by day for a bunk lover), the seat's own
+// share of those spots, so two travellers never stand in one place
+function airSeatSpot(Sp, seat, like, h, wet, night) {
+  let k = like;
+  if (wet && ['rail', 'bow', 'top'].includes(k)) k = 'window';
+  if (k === 'bunk' && !night) k = 'lounge';
+  for (const kk of [k, 'lounge', 'window', 'tea', 'maproom', 'top']) {
+    const list = Sp.pass[kk] || [], c = [];
+    for (let i = seat; i < list.length; i += 24) c.push(list[i]);
+    if (c.length) return { p: c[Math.floor(h * c.length)], kind: kk };
+  }
+  return null;
+}
+// A crew member's spot in a stretch of their day (stretches of a minute, each person on their own beat)
+const AIR_SEG = 60;
+function airCrewSpot(Sp, j, c, g, wet) {
+  const J = AIR_JOBS[c.job];
+  const h = airH(j, c.slot, g, 30);
+  let at = h < 0.6 ? J.at[0] : J.at[Math.floor((h - 0.6) / 0.4 * J.at.length)];   // mostly their own first place, near their usual spot
+  if (wet && ['rail', 'bow', 'top', 'mast'].includes(at) && c.job !== 'lookout') at = c.job === 'musician' ? 'lounge' : at;
+  for (const kk of [at, ...J.at, 'top', 'lounge']) {
+    const list = Sp.crew[kk] || [], cand = [];
+    for (let i = c.slot; i < list.length; i += 24) cand.push(list[i]);
+    if (cand.length) return { p: cand[(Math.floor(c.r * cand.length) + Math.floor(airH(j, c.slot * 7 + 1, g, 31) * 5) + cand.length - 2) % cand.length], kind: kk, act: J.acts[Math.floor(airH(j, c.slot, g, 32) * J.acts.length)] };
+  }
+  return null;
+}
+// ---- Everyone aboard airship j at time t: the people, their places and what they are doing ----
+// o: { P, S, A, j, t, G (the hull now), plank (side * length while tied up, else 0), stopNext (the next stop's kind),
+// kindAt(V) (the airship's kind at leg V), lenOf(kind), mult, norm, wet, night, hero ([x, y, z] in the airship's frame, or null) }
+const AIR_WALK = 2.2;
+function airPeople(o) {
+  const { P, S, A, j, t, G } = o, leg = airLeg(P, j, t), Sp = airSpots(G), out = [];
+  const dock = leg.s < S.dock, side = Math.sign(o.plank || 0) || 1, plankEnd = [side * (G.hw + 0.5 + Math.abs(o.plank || 0)), 0, 0];
+  const gate = [side * (G.hw - 3.5), 0, 0], hero = o.hero;
+  const offWay = a => airWay(G, a, gate).concat([[side * (G.hw - 0.5), 0, 0], plankEnd]);   // from a spot down the gangplank
+  const onWay = a => offWay(a).reverse();
+  // walking on or off during the stop: f0..f1 of the stop's time; returns null before and after
+  const walk = (way, f0, f1, after) => {
+    const a = S.dock * f0, len = airWayLen(way), d = (leg.s - a) * Math.max(AIR_WALK, len / (S.dock * (f1 - f0)));   // brisker on a long way, so all are on or off in time
+    if (!dock || leg.s < a) return after ? null : { pos: airAlong(way, 0), moving: false };
+    if (d >= len || leg.s > S.dock * f1) return after ? { pos: airAlong(way, len), moving: false } : null;
+    return { pos: airAlong(way, d), moving: true };
+  };
+  // the crew: this watch's, and at the stop where a new crew comes aboard, the old one walks off after the new one is on
+  const w = airWatch(P, A, j, leg.V), crewNow = airCrewOf(A, j, w.id, o.lenOf(o.kindAt(w.leg0)));
+  const crews = [[crewNow, dock && leg.V === w.leg0 ? 'board' : '']];
+  if (dock && leg.V === w.leg0) { const w0 = airWatch(P, A, j, leg.V - 1); crews.push([airCrewOf(A, j, w0.id, o.lenOf(o.kindAt(w0.leg0))), 'leave']); }
+  for (const [list, how] of crews) for (const c of list) {
+    const off = c.r * AIR_SEG, g = Math.floor((t / 1000 + off) / AIR_SEG), into = t / 1000 + off - g * AIR_SEG;
+    const now = airCrewSpot(Sp, j, c, g, o.wet), prev = airCrewSpot(Sp, j, c, g - 1, o.wet);
+    if (!now) continue;
+    let pos, moving = false, act = now.act;
+    if (c.job === 'lookout' && !dock && o.stopNext === 'harbour' && leg.s > P.legS - P.rise - 20) act = 'call';
+    if (how === 'board') { const r = walk(onWay(now.p), 0.05, 0.45, true); if (!r) continue; pos = r.pos; moving = r.moving; if (moving) act = 'board'; }
+    else if (how === 'leave') { const r = walk(offWay(now.p), 0.5, 0.95, false); if (!r) continue; pos = r.pos; moving = r.moving; if (moving) act = 'leave'; }
+    else {
+      const way = prev && (prev.p !== now.p) ? airWay(G, prev.p, now.p) : [now.p], d = into * AIR_WALK, len = airWayLen(way);
+      moving = d < len; pos = airAlong(way, Math.min(d, len)); if (moving) act = 'walk';
+    }
+    out.push({ ...c, at: now.kind, act, pos, moving, yaw: moving ? pos[3] : airFaceAt(G, pos, c.r) });
+  }
+  // the travellers
+  const trips = airPassengers(A, j, leg.V, Sp.room, o.mult, o.norm);
+  for (const tr of trips) {
+    const T = airTraveller(j, tr), sp = airSeatSpot(Sp, tr.seat, T.like, airH(j, tr.seat, tr.from, 40), o.wet, o.night);
+    if (!sp) continue;
+    let pos, moving = false, act, state = 'aboard';
+    if (tr.to === leg.V) {   // getting off at this stop
+      if (!dock) continue;
+      const r = walk(offWay(sp.p), 0.05, 0.45, false); if (!r) continue; pos = r.pos; moving = r.moving; act = moving ? 'leave' : 'look'; state = 'off';
+    } else if (tr.from === leg.V && dock) {   // getting on
+      const r = walk(onWay(sp.p), 0.5, 0.95, true); if (!r) continue; pos = r.pos; moving = r.moving; act = moving ? 'board' : 'look'; state = 'board';
+    } else {
+      pos = airAlong([sp.p], 0);
+      const acts = sp.kind === 'rail' || sp.kind === 'bow' || sp.kind === 'top' ? ['point', 'look', 'chat'] : sp.kind === 'window' ? ['look', 'look', 'chat'] : sp.kind === 'tea' ? ['sip', 'chat'] : sp.kind === 'bunk' ? ['nap'] : ['read', 'chat', 'nap'];
+      act = acts[Math.floor(airH(j, tr.seat, Math.floor(t / 15000), 41) * acts.length)];
+    }
+    out.push({ ...T, seat: tr.seat, id: tr.id, from: tr.from, to: tr.to, offStop: ((tr.to % P.n) + P.n) % P.n, onStop: ((tr.from % P.n) + P.n) % P.n, state, at: sp.kind, act, pos, moving, yaw: moving ? pos[3] : airFaceAt(G, pos, T.r) });
+  }
+  // a hero coming through one of their ways: anyone standing or walking in it waits beside it until the hero has passed
+  if (hero) for (const p of out) {
+    if (!airInWay(G, p.pos[0], p.pos[1], p.pos[2]) || Math.hypot(p.pos[0] - hero[0], p.pos[2] - hero[2]) > 3.5 || Math.abs(p.pos[1] - hero[1]) > 2.5) continue;
+    p.pos = [p.pos[0] > 0 ? Math.min(p.pos[0], G.hw - 3.5) : Math.max(p.pos[0], -(G.hw - 3.5)), airDeckOf(p.pos[1]), Math.abs(p.pos[2]) < 3.5 && Math.abs(p.pos[0]) > G.hw - 3.5 ? (p.pos[2] >= 0 ? 3.5 : -3.5) : p.pos[2], p.pos[3], 0];
+    if (airInWay(G, p.pos[0], p.pos[1], p.pos[2])) p.pos = [p.pos[0] > 0 ? 6 : -6, airDeckOf(p.pos[1]), p.pos[2], p.pos[3], 0];
+    if (airInWay(G, p.pos[0], p.pos[1], p.pos[2])) p.pos = [0, airDeckOf(p.pos[1]), p.pos[2] > 0 ? p.pos[2] + 2 : p.pos[2] - 2, p.pos[3], 0];
+    p.moving = false; p.wait = true;
+  }
+  return out;
+}
+// A traveller's line: their kind's words for boarding, aboard or getting off, with their mood
+function airTravellerLine(p, stopName) {
+  const K = AIR_KINDS[p.kind], line = p.state === 'board' ? K.board : p.state === 'off' ? K.off : K.aboard;
+  return line.replace('{stop}', stopName) + ' ' + AIR_MOODS[p.mood].tail;
+}
+const airCrewLine = (p, t) => { const L = AIR_CREW_LINES[p.job]; return L[Math.floor(t / 20000 + p.slot) % L.length]; };
+// ---- end of sky crew rules ----
 // ---- Castle life and travelling merchants (0.6.77) ----
 // Worked out from each castle's plan and the seed alone. Nothing here changes the land: the stalls, wells and people in the
 // courtyards and the merchants' hover carts are drawn on top of it, so worlds with castles get them too and nothing new is saved.
@@ -9601,6 +9979,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.305', title: 'Busy airships', items: [
+    'The airships are busy now! Meet the crew and travellers who hop on and off at every stop.',
+    'Every airship has an engineer in the engine room, a lookout up on deck and more crew: deckhands, a cook in the tea room, stewards, riggers, a map keeper and a musician. Tap anyone to say hello.',
+    'Travellers get on and off at every stop, and each one is going somewhere: tap them to see where they get off.',
+  ] },
   { v: '0.6.304', title: 'Make friends with wanderers', items: [
     'Make friends with wanderers! At 3 hearts they come along, and up to 3 can join you in a team dungeon when no friend is online.',
     'Wave, help or give a gift for a heart. Your Companion book is the new Companions tab in the Activity log.',
@@ -19034,6 +19417,8 @@ function merchantAt(x, y) {
     const r = Math.max(34, 1.1 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
     if (Math.hypot(x - sx, y - sy) <= r) return v;
   }
+  const ait = airTapAt(x, y);   // SPEC-146: someone aboard an airship
+  if (ait) return ait;
   const wnt = wanTapAt(x, y);   // SPEC-140 (EPIC-19): a wanderer
   if (wnt) return wnt;
   const stf = staffTapAt(x, y);   // castle staff and a chore's things (0.6.253, SPEC-106)
@@ -20804,6 +21189,7 @@ function tapMerchant(m) {
   if (m.waystone) { wsTap(m); return; }
   if (m.wmark) { wmTap(m); return; }   // SPEC-133   // SPEC-132 (EPIC-17)
   if (m.cat) { catTap(m); return; }   // 0.6.195 (SPEC-103)
+  if (m.air) { airOpen(m); return; }   // SPEC-146
   if (m.wan) { wanTap(m); return; }   // SPEC-140 (EPIC-19)
   if (m.staff) { openStaff(m); return; }   // 0.6.243 (SPEC-106)
   if (m.raft) { raftTap(m); return; }   // 0.6.255 (SPEC-097)
@@ -23578,7 +23964,7 @@ function staffKeyE() {
   let best = null;
   for (const L of lifeGroups.values()) for (const v of L.staff || []) { const d = Math.hypot(v.x - px, v.z - pz); if (v.g.visible && d <= STAFF_REACH && Math.abs(v.y - py) < 2.5 && (!best || d < best.d)) best = { v, L, d }; }
   if (best) { openStaff(best); return true; }
-  return wanKeyE();   // no castle folk near: a wanderer (SPEC-140)
+  return wanKeyE() || airKeyE();   // no castle folk near: a wanderer (SPEC-140), someone aboard (SPEC-146)
 }
 function openStaff(m) {
   if (m.mark) { staffMarkTap(m); return; }
@@ -24953,7 +25339,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.304';
+const VERSION = '0.6.305';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25599,6 +25985,23 @@ const MARKET_SETTINGS = [
   // SPEC-141: hearts and companions
   ['wan_hearts_day', 'wanderers', 2, 1, 5], ['wan_book_max', 'wanderers', 12, 1, 40], ['wan_recruit_hearts', 'wanderers', 3, 1, 5], ['wan_help_cap', 'wanderers', 10, 0, 100],
   ['wan_help_secs', 'wanderers', 60, 10, 600], ['wan_dmg', 'wanderers', 50, 0, 100], ['wan_team_pts', 'wanderers', 1, 0.5, 2, true], ['wan_away_min', 'wanderers', 30, 1, 240],
+  ['air_crew_min', 'aircrew', 3, 2, 20],
+  ['air_crew_max', 'aircrew', 9, 2, 20],
+  ['air_crew_watch_min', 'aircrew', 1, 1, 6],
+  ['air_crew_watch_max', 'aircrew', 3, 1, 6],
+  ['air_pass_avg', 'aircrew', 6, 0, 24, true],
+  ['air_pass_min', 'aircrew', 0, 0, 24],
+  ['air_pass_max', 'aircrew', 16, 0, 24],
+  ['air_pass_rush', 'aircrew', 1.5, 0.5, 3, true],
+  ['air_pass_mast', 'aircrew', 1.3, 0.1, 3, true],
+  ['air_pass_isle', 'aircrew', 0.7, 0.1, 3, true],
+  ['air_pass_festival', 'aircrew', 1.3, 0.5, 3, true],
+  ['air_pass_trip_min', 'aircrew', 1, 1, 12],
+  ['air_pass_trip_max', 'aircrew', 6, 1, 12],
+  ['air_rig_max', 'aircrew', 10, 0, 30],
+  ['air_people_near', 'aircrew', 60, 0, 200],
+  ['air_lives_on', 'aircrew', 0, 0, 1],
+  ['air_variants', 'aircrew', 2, 1, 4],
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -25681,6 +26084,9 @@ function applyMarket(v) {
   setCtlSettings(v);     // SPEC-144: the Game controllers card     // SPEC-143: the Running and stamina card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setWanSettings(v);   // SPEC-140 (EPIC-19): the Wanderers card
+  setAirSettings({ crewMin: v.air_crew_min, crewMax: v.air_crew_max, watchMin: v.air_crew_watch_min, watchMax: v.air_crew_watch_max, avg: v.air_pass_avg, passMin: v.air_pass_min,
+    passMax: v.air_pass_max, rush: v.air_pass_rush, mast: v.air_pass_mast, isle: v.air_pass_isle, fest: v.air_pass_festival, tripMin: v.air_pass_trip_min, tripMax: v.air_pass_trip_max,
+    rigMax: v.air_rig_max, near: v.air_people_near, lives: v.air_lives_on, variants: v.air_variants });   // SPEC-146: the Sky crew card
   setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
@@ -30045,7 +30451,7 @@ let skyGearMesh = null;
 function skyDropNear(o) { dropGroup(o.g); if (o.lift) dropGroup(o.lift); }
 // The highest solid block of a column here, or -1 when that land is not made on this device
 function skyTopAt(x, z) { if (!chunks.has(ckey(Math.floor(x / CS), Math.floor(z / CS)))) return -1; for (let k = H - 1; k > 0; k--) if (solid(get(x, k, z))) return k; return -1; }
-function skyDropAll() { for (const o of skyNear.values()) skyDropNear(o); skyNear.clear(); for (const o of skyShipObjs) if (o) dropGroup(o.g); skyShipObjs.length = 0; skyDeckCache.clear(); skyChartDrop(); if (skyGearMesh) { scene.remove(skyGearMesh); skyGearMesh = null; } }
+function skyDropAll() { for (const o of skyNear.values()) skyDropNear(o); skyNear.clear(); for (const o of skyShipObjs) if (o) dropGroup(o.g); skyShipObjs.length = 0; skyDeckCache.clear(); skyChartDrop(); airDropAll(); if (skyGearMesh) { scene.remove(skyGearMesh); skyGearMesh = null; } }
 function skyScenery() {
   const P = skyPlan(), keep = new Set();
   P.stops.forEach((s, i) => {
@@ -30639,6 +31045,7 @@ function skyFirstSight() {
 // ---- Every frame ----
 function updateSkyTravel(dt) {
   skyDrawShips(dt);
+  airFrame(dt);   // SPEC-146: the crew and travellers aboard
   skyTravelT -= dt;
   if (skyTravelT <= 0) { skyTravelT = 0.5; skyScenery(); skyCharts(0.5); skyFirstSight(); }
   skyDrawGears();
@@ -30648,6 +31055,289 @@ function updateSkyTravel(dt) {
   skyShowFloat();
 }
 // ---- end of sky travel in the world ----
+// ---- Sky crew in the world (SPEC-146, EPIC-5) ----
+// Draws the crew and travellers of "Sky crew: the rules" on the airships near the hero (within the owner's air_people_near):
+// the nearest air_rig_max are the KayKit 3D heroes already in the game (the crew in a blue tabard with brass buttons and
+// goggles, travellers in their own colours with what they carry), the others simple box people, as at the castles. Each
+// airship's people are in their own group that follows the airship (never solid, never sent, never in Friends or Players
+// here). Tap or E: a card with the name, the job or kind of traveller, what they are doing or where they get off, and a
+// line. Picture bubbles, never words. Soft sounds made by the device: the boiler, creaks, teacups, the musician's tune.
+// No record of its own (the hand-off approves none for SPEC-146).
+var airViews = null, airGroups = [], air3Built = 0, airRigT = 0, airSndT = 0, air3Told = false, airKindCache = new Map(), airDayCache = new Map();
+const AIR_BLUE = 0x2a5aa8, AIR_BRASS = 0xd9b45a;
+Object.assign(STAFF_PICS, { fire: '\u{1F525}', gear: '⚙️', cloud: '☁️', ship: '\u{1F388}', lantern: '\u{1F3EE}', sparkle: '✨', tea: '\u{1F375}', map: '\u{1F5FA}️', island: '\u{1F3DD}️', chat: '\u{1F4AC}' });
+// How busy boarding is at leg V of airship j: Lanternmast or island, the castle day's busy parts, the winter festival
+function airBusyAt(t) {
+  const part = STAFF_PARTS[staffDayAt(t).part].id;
+  return part === 'morning' || part === 'feast' ? AIR.rush : 1;
+}
+function airFestAt(t) {
+  const d = Math.floor(t / 3600e3);
+  if (!airDayCache.has(d)) { if (airDayCache.size > 200) airDayCache.clear(); let f = 1; try { f = wlDayOf(torontoDay(t)) ? AIR.fest : 1; } catch (e) {} airDayCache.set(d, f); }
+  return airDayCache.get(d);
+}
+function airMultOf(P, j) {
+  return V => { const st = P.stops[((V % P.n) + P.n) % P.n], t = airLegT(P, j, V); return (st.kind === 'harbour' ? AIR.mast : AIR.isle) * airBusyAt(t) * airFestAt(t); };
+}
+function airNorm(P) {
+  const stop = P.stops.reduce((s, x) => s + (x.kind === 'harbour' ? AIR.mast : AIR.isle), 0) / Math.max(1, P.n);
+  const sum = STAFF.parts.reduce((a, b) => a + b, 0) || 1, busy = STAFF.parts.reduce((a, len, i) => a + len * (['morning', 'feast'].includes(STAFF_PARTS[i].id) ? AIR.rush : 1), 0) / sum;
+  return stop * busy;
+}
+// The airship's kind when leg V began (a crew's size comes from the airship it boarded)
+function airKindAtLeg(j, V) {
+  const k = j + '|' + V;
+  if (!airKindCache.has(k)) { if (airKindCache.size > 400) airKindCache.clear(); const s = skyShipNow(j, airLegT(skyPlan(), j, V) + 1000); airKindCache.set(k, s ? s.kind : 0); }
+  return airKindCache.get(k);
+}
+// What the rules need about airship j now (o: its drawn object)
+function airCtx(j, o, t = skyClockV) {
+  const P = skyPlan(), l = skyLocal(o.s, px, py, pz), next = P.stops[(o.s.leg + 1) % P.n];
+  return { P, S: SKY, A: AIR, j, t, G: o.G, plank: o.plank, stopNext: next ? next.kind : '', kindAt: V => airKindAtLeg(j, V), lenOf: k => skyShipLen(SKY, SKY_SHIPS[k] || SKY_SHIPS[0]),
+    mult: airMultOf(P, j), norm: airNorm(P), wet: !!(wxState && wxState.kind === 'rain' && wxState.f > 0.3), night: staffDayAt(t).part === 5,
+    hero: Math.abs(l[0]) < o.G.hw + 12 && Math.abs(l[2]) < o.G.L / 2 + 4 && l[1] > -14 && l[1] < 6 ? l : null };
+}
+// ---- What they hold and wear ----
+function airPropMesh(kind) {
+  if (kind === 'chef' || kind === 'lute') return staffPropMesh(kind, AIR_BLUE);
+  if (kind === 'parcel') { const p = wanProp('parcel'); p.scale.setScalar(0.6); p.userData.where = 'handL'; return p; }
+  const g = new THREE.Group(), m = (geo, col, x, y, z) => { const o = new THREE.Mesh(geo, lifeMat(col)); o.position.set(x, y, z); g.add(o); return o; };
+  g.userData.where = 'handR';
+  if (kind === 'spanner') { m(new THREE.BoxGeometry(0.05, 0.36, 0.03), 0x9a9aa2, 0, 0, 0); m(new THREE.TorusGeometry(0.06, 0.02, 5, 10), 0x9a9aa2, 0, -0.2, 0); }
+  else if (kind === 'spyglass') { const t = m(new THREE.CylinderGeometry(0.04, 0.06, 0.5, 8), AIR_BRASS, 0, 0, 0.1); t.rotation.x = Math.PI / 2; }
+  else if (kind === 'mop') { m(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6), 0x8b5a2b, 0, 0.2, 0); m(new THREE.CylinderGeometry(0.1, 0.14, 0.18, 8), 0xe8e0c8, 0, -0.5, 0); }
+  else if (kind === 'tray') { m(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 12), AIR_BRASS, 0, 0, 0.1); m(new THREE.CylinderGeometry(0.05, 0.04, 0.08, 8), 0xffffff, 0.05, 0.05, 0.1); }
+  else if (kind === 'rope') { const t = m(new THREE.TorusGeometry(0.14, 0.04, 6, 14), 0xc8a96b, 0, 0, 0.05); t.rotation.y = Math.PI / 2; g.userData.where = 'belt'; }
+  else if (kind === 'map') { const t = m(new THREE.CylinderGeometry(0.04, 0.04, 0.4, 8), 0xf0e2c0, 0, 0, 0.08); t.rotation.z = Math.PI / 2; }
+  else if (kind === 'suitcase') { m(new THREE.BoxGeometry(0.36, 0.28, 0.12), 0x7a4a2a, 0, -0.15, 0); m(new THREE.BoxGeometry(0.12, 0.05, 0.03), AIR_BRASS, 0, 0.01, 0); }
+  else if (kind === 'birdcage') { m(new THREE.CylinderGeometry(0.13, 0.13, 0.3, 8, 1, true), AIR_BRASS, 0, -0.18, 0); m(new THREE.SphereGeometry(0.06, 8, 6), 0xf2c94c, 0, -0.2, 0); g.userData.where = 'handL'; }
+  else if (kind === 'pot') { m(new THREE.CylinderGeometry(0.1, 0.08, 0.14, 8), 0xb5651d, 0, 0, 0.1); m(new THREE.SphereGeometry(0.09, 8, 6), 0x4caf50, 0, 0.1, 0.1); g.userData.where = 'handL'; }
+  else if (kind === 'cake') { m(new THREE.BoxGeometry(0.3, 0.2, 0.3), 0xf7c6d9, 0, -0.1, 0.05); m(new THREE.BoxGeometry(0.32, 0.03, 0.06), 0xe05a8a, 0, 0.01, 0.05); g.userData.where = 'handL'; }
+  else if (kind === 'goggles') { for (const s of [-1, 1]) m(new THREE.TorusGeometry(0.06, 0.022, 6, 12), AIR_BRASS, s * 0.09, 0, 0.17); g.userData.where = 'head'; }
+  else if (kind === 'buttons') { for (let k = 0; k < 3; k++) m(new THREE.SphereGeometry(0.03, 6, 5), AIR_BRASS, 0, 0.12 - k * 0.12, 0.03); g.userData.where = 'front'; }
+  return g;
+}
+const airPropOf = p => p.crew ? AIR_JOBS[p.job].prop : AIR_KINDS[p.kind].prop;
+function airPut(box, g, where) {
+  const u = box.userData;
+  if (where === 'head') { g.position.set(0, 1.7, 0); box.add(g); }
+  else if (where === 'front') { g.position.set(0, 1.0, 0.27); box.add(g); }
+  else if (where === 'belt') { g.position.set(0.24, 0.8, 0.12); box.add(g); }
+  else if (where === 'handL') { g.position.set(0, -0.62, 0.06); u.armL.add(g); }
+  else { g.position.set(0, -0.62, 0.06); u.armR.add(g); }
+}
+// The simple shape: a villager, the crew in blue with a tabard, brass buttons and goggles
+function airMake(p, j) {
+  const g = new THREE.Group(), box = personModel(p.r);
+  if (p.crew) {
+    box.traverse(o => { if (o.isMesh && o.geometry.type === 'CylinderGeometry' && o.position.y > 0.9 && o.position.y < 1.2 && o.parent === box) o.material = lifeMat(AIR_BLUE); });
+    if (AIR_JOBS[p.job].prop === 'chef') for (const o of [...box.children]) if (o.isMesh && o.position.y > 1.7) box.remove(o);
+    airPut(box, staffPropMesh('tabard', AIR_BLUE), 'front'); airPut(box, airPropMesh('buttons'), 'front');
+    if (AIR_JOBS[p.job].prop !== 'chef') airPut(box, airPropMesh('goggles'), 'head');
+  }
+  const pr = airPropMesh(airPropOf(p)); airPut(box, pr, pr.userData.where);
+  g.add(box); g.name = 'skycrew';
+  return { p, j, g, box, st3: null, bubble: null, bubbleK: '', ph: p.r * 10, rig: false, wd: 999, pose: 'idle' };
+}
+// The 3D body: the hero models already in the game, as the castle staff and the wanderers
+const AIR_DYES = ['teal', 'green', 'blue', 'orange', 'purple', 'red', 'yellow', 'grey'];
+function air3Want(v) {
+  if (v.st3) return v.st3;
+  const p = v.p, st = v.st3 = { ready: false };
+  const look = p.crew ? { o: 3, f: p.look.f, h: p.look.h, s: p.look.s, race: 'human', w: ['blue', 'grey', 'black', 'brown'] }
+    : { o: p.look.o, f: p.look.f, h: p.look.h, s: p.look.s, race: 'human', w: [AIR_DYES[p.look.c % AIR_DYES.length], 'brown', 'black', 'brown'] };
+  look.w = look.w.map(d => DYES[d] ? d : '');
+  air3Built++;
+  Promise.all([hero3Build(look, { bare: true }), hero3Moves()]).then(([b, clips]) => {
+    if (v.gone) { staff3Free(b.root); return; }
+    b.root.traverse(o => { if (o.isMesh && /_(Cape|Quiver)$/.test(o.name)) o.visible = false; if (o.isMesh) o.castShadow = false; });
+    const mixer = new THREE.AnimationMixer(b.root), acts = {};
+    for (const [k, name] of Object.entries({ walk: 'Walking_A', idle: 'Idle_A', use: 'Interact', dig: 'Pickaxing', sit: 'Sit_Floor_Down', raise: 'Ranged_Magic_Raise' })) {
+      const cl = clips.find(x => x.name === name);
+      if (!cl) continue;
+      const a = mixer.clipAction(cl);
+      if (k === 'sit' || k === 'raise') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+      acts[k] = a;
+    }
+    const bone = { head: b.bones.head, front: b.bones.chest, belt: b.bones.hips || b.bones.chest, handL: b.bones.handslotl, handR: b.bones.handslotr };
+    const put = (g, where, at) => { const bn = bone[where]; if (!bn) return; g.position.set(...at); g.scale.setScalar(1.25); bn.add(g); };
+    const at = w => w === 'head' ? [0, 0.55, 0] : w === 'front' ? [0, 0.25, 0.42] : w === 'belt' ? [0.35, 0.1, 0.2] : [0, 0, 0];
+    if (p.crew) { put(staffPropMesh('tabard', AIR_BLUE), 'front', at('front')); put(airPropMesh('buttons'), 'front', [0, 0.25, 0.46]); if (AIR_JOBS[p.job].prop !== 'chef') put(airPropMesh('goggles'), 'head', [0, 0.55, 0.12]); }
+    const pr = airPropMesh(airPropOf(p)); put(pr, pr.userData.where, pr.userData.where === 'head' && airPropOf(p) === 'chef' ? [0, 1.05, 0] : at(pr.userData.where));
+    Object.assign(st, { root: b.root, mixer, acts, now: '', ready: true });
+    b.root.visible = false;
+    v.g.add(b.root);
+    staff3Set(st, 'idle');
+  }).catch(e => { st.failed = true; if (!air3Told) { air3Told = true; logError(e, 'sky crew 3D'); } });
+  return st;
+}
+function airDrop(v) {
+  v.gone = true;
+  if (v.st3 && v.st3.root) { staff3Free(v.st3.root); air3Built--; }
+  if (v.bubble) { v.bubble.material.dispose(); v.bubble = null; }
+  v.g.parent && v.g.parent.remove(v.g);
+}
+function airDropAll() {
+  if (!airViews) return;
+  for (const v of airViews.values()) airDrop(v);
+  airViews.clear();
+  for (const g of airGroups) if (g) g.parent && g.parent.remove(g);
+  airGroups = [];
+}
+// ---- Every frame ----
+function airFrame(dt) {
+  if (!airViews) airViews = new Map();
+  const seen = new Set(), on = skyParentOn();
+  for (let j = 0; j < Math.max(skyShipObjs.length, airGroups.length); j++) {
+    const o = skyShipObjs[j];
+    let grp = airGroups[j];
+    if (!on || !AIR.near || !o || !o.s || Math.hypot(o.s.x - px, o.s.z - pz) > AIR.near + o.G.L / 2 || Math.abs(o.s.y - py) > AIR.near) { if (grp) grp.visible = false; continue; }
+    if (!grp) { grp = airGroups[j] = new THREE.Group(); grp.name = 'skycrew'; scene.add(grp); }
+    grp.visible = true; grp.position.copy(o.g.position); grp.rotation.y = o.g.rotation.y;
+    let ppl;
+    try { ppl = airPeople(airCtx(j, o)); } catch (e) { logError(e, 'sky crew'); ppl = []; }
+    for (const p of ppl) {
+      const id = j + ':' + p.id;
+      seen.add(id);
+      let v = airViews.get(id);
+      if (!v) { v = airMake(p, j); airViews.set(id, v); grp.add(v.g); }
+      v.p = p;
+      v.g.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      let yaw = p.yaw;
+      if (tradePanel && tradePanel.air && tradePanel.v === v) { const l = skyLocal(o.s, px, py, pz); yaw = Math.atan2(l[0] - p.pos[0], l[2] - p.pos[2]); }   // turns to the hero while talking
+      v.g.rotation.y = yaw;
+      const w = skyWorldOf(o.s, p.pos);
+      v.wx = w[0]; v.wy = w[1]; v.wz = w[2]; v.wd = Math.hypot(w[0] - px, w[1] - py, w[2] - pz);
+      v.pose = p.moving ? 'walk' : (AIR_ACTS[p.act] || AIR_ACTS.walk).pose;
+    }
+  }
+  for (const [id, v] of airViews) if (!seen.has(id)) { airDrop(v); airViews.delete(id); }
+  // who gets a 3D body: the nearest air_rig_max (twice a second)
+  airRigT -= dt;
+  if (airRigT <= 0) {
+    airRigT = 0.5;
+    const list = [...airViews.values()].sort((a, b) => a.wd - b.wd);
+    list.forEach((v, i) => { v.rig = i < AIR.rigMax && v.wd < AIR.near && !(v.st3 && v.st3.failed); if (v.rig && !v.st3 && air3Built < AIR.rigMax * 2) air3Want(v); });
+  }
+  const quiet = anyPanelOpen() && !(tradePanel && tradePanel.air);
+  for (const v of airViews.values()) {
+    const st = v.st3, on3 = !!(v.rig && st && st.ready);
+    v.box.visible = !on3;
+    if (st && st.root) st.root.visible = on3;
+    v.ph += dt * (v.pose === 'walk' ? 7 : 1);
+    if (on3) {
+      const k = v.pose === 'walk' ? 'walk' : v.pose === 'sit' ? 'sit' : v.pose === 'work' ? 'use' : v.pose === 'use' ? 'use' : v.pose === 'wave' ? 'raise' : 'idle';
+      staff3Set(st, k);
+      if (k === 'use' && st.acts.use && !st.acts.use.isRunning()) st.acts.use.reset().play();
+      st.mixer.update(dt);
+    } else {
+      const u = v.box.userData;
+      if (v.pose === 'sit') { u.legL.rotation.x = u.legR.rotation.x = -Math.PI / 2; v.box.position.y = -0.35; }
+      else { v.box.position.y = 0; posePerson(v.box, v.pose === 'walk', v.ph); }
+      if (v.pose === 'work' || v.pose === 'use') u.armR.rotation.x = -1.0 + Math.sin(v.ph * 3) * 0.5;
+      if (v.pose === 'wave') { u.armR.rotation.x = -2.8; u.armR.rotation.z = -0.3 + Math.sin(v.ph * 8) * 0.25; } else u.armR.rotation.z = 0;
+      if (v.pose === 'look') u.armR.rotation.x = -1.4;
+    }
+    // a picture bubble while doing something (near the hero only), never words
+    const A = AIR_ACTS[v.p.act], want = !quiet && v.wd < 22 && !v.p.moving && A && A.pic && (v.p.act === 'chat' ? Math.floor(skyClockV / 4000 + v.p.r * 7) % 3 === 0 : true) ? A.pic : '';
+    if (want !== v.bubbleK) {
+      if (v.bubble) { v.g.remove(v.bubble); v.bubble.material.dispose(); v.bubble = null; }
+      if (want) { v.bubble = staffBubble(want); v.bubble.position.y = 2.35; v.g.add(v.bubble); }
+      v.bubbleK = want;
+    }
+  }
+  if (tradePanel && tradePanel.air) { const v = tradePanel.v; if (v.gone || v.wd > 7) closeTrade(); }   // walking away (or they got off) closes the card
+  airSounds(dt);
+}
+// ---- Sounds made by the device (no files): the boiler, creaks of the hull, teacups and the musician's tune ----
+function airSound(kind, gain) {
+  sfxLog.push('sky_' + kind); if (sfxLog.length > 200) sfxLog.shift();
+  if (!(gain > 0) || !audioStarted || audioQuit || document.hidden || !vol.sfx) return;
+  try {
+    const C = cdAudio || (cdAudio = new (window.AudioContext || window.webkitAudioContext)()), t = C.currentTime, out = C.createGain();
+    out.gain.value = 0.18 * VOL[vol.sfx] * gain; out.connect(C.destination);
+    const tone = (type, f0, f1, at, len, peak = 1) => { const o = C.createOscillator(), g = C.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + len);
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(peak, t + at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len); o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + len + 0.05); };
+    if (kind === 'boiler') for (let i = 0; i < 3; i++) tone('sawtooth', 70 + i * 4, 55, i * 0.3, 0.28, 0.35);
+    else if (kind === 'creak') tone('triangle', 260 + Math.random() * 80, 180, 0, 0.5, 0.3);
+    else if (kind === 'cup') { tone('sine', 2100, 2050, 0, 0.12, 0.5); tone('sine', 2600, 2550, 0.09, 0.1, 0.35); }
+  } catch (e) { /* no sound on this device */ }
+}
+function airSounds(dt) {
+  airSndT -= dt;
+  if (airSndT > 0) return;
+  airSndT = 1.6;
+  const j = skyShipHere();
+  if (j < 0 || !airGroups[j] || !airGroups[j].visible) return;
+  const o = skyShipObjs[j], l = skyLocal(o.s, px, py, pz), r = (k, n) => hash3(Math.floor(skyClockV / 1600), k, n, 77) ;
+  if (r(1, 1) < 0.25) airSound('creak', 0.6);
+  if (l[1] < -7.5 && l[2] < -o.G.L / 2 + o.G.pb1 + 6) airSound('boiler', 0.9);
+  else if (l[1] < -7.5 && l[2] > -o.G.L / 2 + o.G.pb2 && r(2, 2) < 0.4) airSound('cup', 0.7);
+  for (const v of airViews.values()) if (v.j === j && v.p.act === 'tune' && v.wd < 14) { cdSound('lute', Math.max(0.2, 1 - v.wd / 14)); break; }
+}
+// ---- Tapping someone aboard, and their card ----
+function airTapAt(x, y) {
+  if (!airViews) return null;
+  let best = null;
+  for (const v of airViews.values()) {
+    if (!v.g.visible || !v.g.parent || !v.g.parent.visible || v.wd > 14) continue;
+    const mid = new THREE.Vector3(v.wx, v.wy + 1.1, v.wz), c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const sx = (c.x + 1) / 2 * innerWidth, sy = (1 - c.y) / 2 * innerHeight, d = Math.hypot(x - sx, y - sy);
+    const r = Math.max(30, 0.9 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
+    if (d <= r && (!best || d < best.d)) best = { air: true, v, d };
+  }
+  return best;
+}
+const AIR_REACH = 3.5;
+function airKeyE() {
+  if (!airViews || anyPanelOpen()) return false;
+  let best = null;
+  for (const v of airViews.values()) if (v.wd <= AIR_REACH && (!best || v.wd < best.wd)) best = v;
+  if (best) { airOpen({ air: true, v: best }); return true; }
+  return false;
+}
+const airStopName = s => !s ? '' : s.castle ? fillText(SKY_TEXT.harbour, { castle: s.castle }) : s.name;
+function airOpen(m) {
+  const v = m.v, p = v.p;
+  if (v.wd > AIR_REACH + 1.5) { say(fillText(AIR_TEXT.walk, { name: p.name }), 2000); return; }
+  if (tradePanel || anyPanelOpen()) return;
+  const el = document.createElement('div');
+  el.id = 'tradePanel';
+  tradePanel = { air: true, v, el };
+  el.addEventListener('click', e => { if (e.target.closest('.qnot')) closeTrade(); });
+  document.body.appendChild(el);
+  airRenderCard();
+  sfx('open');
+}
+function airRenderCard() {
+  const P = tradePanel;
+  if (!P || !P.air) return;
+  const p = P.v.p, plan = skyPlan(), A = AIR_ACTS[p.moving ? (p.crew ? 'walk' : p.state === 'off' ? 'leave' : p.state === 'board' ? 'board' : 'walk') : p.act] || AIR_ACTS.walk;
+  const title = p.crew ? fillText(AIR_TEXT.crewOf, { name: p.name, job: AIR_JOBS[p.job].word }) : fillText(AIR_TEXT.travellerOf, { name: p.name, kind: AIR_KINDS[p.kind].word });
+  const stop = p.crew ? '' : airStopName(plan.stops[p.offStop]);
+  const line = p.crew ? airCrewLine(p, skyClockV) : airTravellerLine(p, stop);
+  P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(title)}</div></div><div class="tlist">` +
+    `<div class="trow"><span>${esc(A.words)}</span></div>` + (p.crew ? '' : `<div class="trow"><span>${esc(fillText(AIR_TEXT.offAt, { stop }))}</span></div>`) +
+    `<div class="trow"><span>&ldquo;${esc(line)}&rdquo;</span></div><div class="trow"><span class="qs">${esc(AIR_TEXT.byGame)}</span></div></div>` +
+    `<div class="qrow"><button class="qnot">${esc(AIR_TEXT.bye)}</button></div></div>`;
+}
+// test only: the people of airship j now, and a card opened beside someone
+function airTestOpen(pick = () => true) {
+  if (!airViews) return null;
+  paused = false;   // the test browser's game may be standing still (as the tests' unpause)
+  for (const v of airViews.values()) if (pick(v.p)) { px = v.wx + 1.2; py = v.wy; pz = v.wz; v.wd = 1.2; airOpen({ air: true, v }); return tradePanel && tradePanel.air ? v.p.name : null; }
+  return null;
+}
+const gameTestCrew = {
+  people: j => { const o = skyShipObjs[j]; return o && o.s ? airPeople(airCtx(j, o)).map(p => ({ id: p.id, crew: p.crew, job: p.job, kind: p.kind, name: p.name, act: p.act, state: p.state, pos: p.pos.slice(0, 3), wait: !!p.wait })) : null; },
+  drawn: () => airViews ? [...airViews.values()].map(v => ({ id: v.p.id, j: v.j, crew: v.p.crew, rig: !!v.rig, three: !!(v.st3 && v.st3.ready && v.st3.root && v.st3.root.visible), box: v.box.visible, wd: v.wd, pos: v.p.pos.slice(0, 3), wait: !!v.p.wait })) : [],
+  open: airTestOpen, card: () => tradePanel && tradePanel.air ? tradePanel.el.innerText : '', inWay: (j, x, y, z) => { const o = skyShipObjs[j]; return !!(o && airInWay(o.G, x, y, z)); },
+  local: j => { const o = skyShipObjs[j]; return o && o.s ? skyLocal(o.s, px, py, pz) : null; }, toLocal: (j, l) => { const o = skyShipObjs[j]; if (o && o.s) { [px, py, pz] = skyWorldOf(o.s, l); vx = vy = vz = 0; } },
+  frame: (n = 1, dt = 0.05) => { for (let k = 0; k < n; k++) airFrame(dt); return airViews ? airViews.size : 0; },
+  set: v => setAirSettings(v), sounds: () => sfxLog.filter(s => s.startsWith('sky_')), groups: () => airGroups.map(g => g ? g.visible : false),
+};
+// ---- end of sky crew in the world ----
 // ---- Quest dungeons in the world (0.6.163, EPIC-8) ----
 // The rules are in "Quest dungeons: the rules" near the land code. Here: the humstones in the world, the Quests tab, the
 // humstone card, the Underhum (its own space: going in never changes the world's land), puzzles, hearts, the dungeon bag,
@@ -36554,6 +37244,7 @@ window.gameTest = {
     html: () => document.getElementById('parentBox').innerHTML, apply: (cfg, at) => portalApplyNow(cfg, at), state: () => ({ together: playTogether, dragons: dragonMode, calm: calmMotion, power_ups: powerupsOn, band: quizLevels.band, math: quizLevels.math.use }), lessSafe: (row, a, b) => portalLessSafe(row, a, b),
     connect: { check: () => connectHooks.check(), list: () => connectHooks.list(), answer: yes => connectHooks.answer(yes), rpc: f => { connectHooks.rpc = f; } } },   // 0.6.208 (SPEC-100 F)
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
+  crew: gameTestCrew,   // SPEC-146
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
     give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, items: (o) => { for (const [k, v] of Object.entries(o)) inv[k] = v; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gemsNow: () => inv.gem || 0, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },
@@ -37080,6 +37771,12 @@ langTable('wanAct', WAN_ACTS, ['words']);
 langTable('wanKind', WAN_KINDS, ['word']);
 langTable('wanLine', WAN_LINES);
 langTable('cmp', CMP_TEXT);
+langTable('air', AIR_TEXT);   // SPEC-146: names stay the same in every language
+langTable('airJob', AIR_JOBS, ['word']);
+langTable('airAct', AIR_ACTS, ['words']);
+langTable('airKind', AIR_KINDS, ['word', 'board', 'aboard', 'off']);
+langTable('airMood', AIR_MOODS, ['tail']);
+langTable('airCrewLine', AIR_CREW_LINES);
 langTable('story', STORY_TEXT);
 langTable('stump', STUMP_TEXT);
 langTable('sup', SUP_TEXT);
