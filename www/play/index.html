@@ -29046,7 +29046,8 @@ function skyRenderHarbour(note = '') {
     line = line || (n > 0 ? SKY_TEXT.moreLine : SKY_TEXT.noTicket);
     body = skyTilesHtml();
   }
-  P.el.innerHTML = `<div class="qbox skycard"><div class="skymast">${esc(s.name.charAt(0).toUpperCase() + s.name.slice(1))}</div>` +
+  const mast = s.castle ? fillText(SKY_TEXT.harbour, { castle: s.castle }) : s.name;   // in the chosen language (the plan keeps the English name)
+  P.el.innerHTML = `<div class="qbox skycard"><div class="skymast">${esc(mast.charAt(0).toUpperCase() + mast.slice(1))}</div>` +
     `<div class="skysay"><span class="skypic face" style="background-image:url(${skyPic('captain')})"></span><div class="skybub">${esc(line)}</div></div>${body}<div class="qrow skybtns">${btns}</div></div>`;
 }
 // The bag's Sky ticket row (SPEC-145 part E): the tickets and Hesper's sky charts, once the hero has met the captain
