@@ -6993,6 +6993,31 @@ test('SPEC-087 more kinds (0.6.187): every new kind is drawn, tapped through to 
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [phoneGame()] }));
 
+// Nick's report of 11 Dec 2026 (0.6.275): the next room's sign showed through the toll gate's bars, cut into pieces
+test('Rooms behind a shut gate: a later room\'s pieces are hidden and take no taps until the puzzle room before it is solved', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    let r = null;
+    for (let t = 0; t < 4 && !(r && r.j >= 0); t++) {
+      await page.evaluate(t => { const D = window.gameTest.dun; if (D.inside()) D.exit('left'); const w = { dun_tries: 99 }; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'pattern' || k === 'change' ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 6 + t * 5); }, t);
+      await dunWaitIn(page);
+      r = await page.evaluate(() => {
+        const D = window.gameTest.dun, P = D.plan(), puz = P.rooms.map((rm, i) => rm.kind ? i : -1).filter(i => i >= 0), i = puz[0], j = puz[1] === undefined ? -1 : puz[1], out = { i, j };
+        if (j < 0) return out;
+        D.goTo(6, P.rooms[i].z0 + 1, 0.01, Math.PI); D.tick(0.01);
+        const before = D.pieces(j); out.n = before.length; out.hidden = before.every(p => !p.shown && !p.tap); out.here = D.pieces(i).every(p => p.shown);
+        out.solved = D.solve(i);
+        const after = D.pieces(j); out.shown = after.length > 0 && after.every(p => p.shown); out.taps = after.some(p => p.tap) || D.walks().includes(P.rooms[j].kind);
+        return out;
+      });
+    }
+    assert.ok(r && r.j >= 0, 'a floor with two puzzle rooms ' + JSON.stringify(r));
+    assert.ok(r.n > 0 && r.hidden, 'the next room\'s pieces are hidden behind the gate ' + JSON.stringify(r));
+    assert.ok(r.here, 'the room the hero is in shows its pieces');
+    assert.ok(r.solved && r.shown && r.taps, 'once the gate opens, the next room shows and takes taps ' + JSON.stringify(r));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
+
 // ---- SPEC-101 (0.6.190): double jump to climb up 2 blocks ----
 // A small stone arena is built next to the hero (a wall 2 or 3 blocks high, 2 blocks ahead in +x), and the game's own frames
 // are played (stepFrames), so the checks do not depend on how fast the test machine draws.

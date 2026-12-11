@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.293">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.294">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -9212,6 +9212,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.294', title: 'Clear signs in the dungeons', items: [
+    'Signs of the next dungeon room no longer peek through a closed gate in pieces: each room shows its signs once its gate opens.',
+  ] },
   { v: '0.6.293', title: 'Mirelo\'s study desk', items: [
     'Mirelo\'s study desk: with a grown-up\'s OK, sit down with Mirelo and learn maths, words and French one step at a time. Say Hello Mirelo to start!',
     'A new badge: Wise about AI. Read How my magic works at Mirelo\'s desk to earn it.',
@@ -23237,7 +23240,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.293';
+const VERSION = '0.6.294';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29603,8 +29606,14 @@ function dunPieceMake(pc) {
   post.position.y = (pc.thing || pc.vox ? up : up - h) / 2; g.add(post);
   return g;
 }
+// ---- Rooms behind a shut gate (0.6.294, Nick's report of 11 Dec 2026) ----
+// The next room's signs showed through the gate's bars, cut into pieces ("C py he atte n" over the toll room's gate): a room's
+// pieces show only once every puzzle room before it is solved, and redraw when a door opens (dunSolved, dunReopen).
+function dunRoomShut(rm) { for (const r of (dunP && dunP.rooms) || []) { if (r === rm) return false; if (r.p && !r.solved) return true; } return false; }
+function dunShowRooms() { for (const r of (dunP && dunP.rooms) || []) if (r.p && r.pv && pzKind(r.kind).view) dunViewDraw(r); }
+// ---- end of rooms behind a shut gate ----
 function dunViewDraw(rm) {
-  const K = pzKind(rm.kind), v = K.view(rm.p, rm.st), have = rm.pv || (rm.pv = {}), seen = new Set();
+  const K = pzKind(rm.kind), v = K.view(rm.p, rm.st), have = rm.pv || (rm.pv = {}), seen = new Set(), shut = dunRoomShut(rm);
   for (const pc of v.pieces) {
     seen.add(pc.k);
     const sig = JSON.stringify([pc.at, pc.up, pc.w, pc.h, pc.text, pc.bg, pc.fg, pc.grid, pc.sel, pc.thing, pc.vox, pc.s, pc.gear]);
@@ -29614,15 +29623,15 @@ function dunViewDraw(rm) {
       const o = dunPieceMake(pc); dunGroup.add(o);
       e = have[pc.k] = { o, sig };
     }
-    dunPiecePlace(e.o, pc, rm);
+    dunPiecePlace(e.o, pc, rm); e.o.visible = !shut;
     const face = e.o.userData.face || e.o;
-    if (pc.a && !K.stepAt) { face.userData.dun = { t: 'pv', a: pc.a, rm }; if (!dunTaps.includes(face)) dunTaps.push(face); } else face.userData.dun = null;
+    if (pc.a && !K.stepAt && !shut) { face.userData.dun = { t: 'pv', a: pc.a, rm }; if (!dunTaps.includes(face)) dunTaps.push(face); } else face.userData.dun = null;
     e.a = pc.a ? JSON.stringify(pc.a) : '';
   }
   for (const k of Object.keys(have)) if (!seen.has(k)) { dunPieceDrop(have[k]); delete have[k]; }
   // the hint's arrow, over the piece to tap next
   if (rm.pvMark) { rm.pvMark.parent && rm.pvMark.parent.remove(rm.pvMark); rm.pvMark = null; }
-  const hit = rm.glowA && !rm.solved && Object.values(have).find(e => e.a === rm.glowA);
+  const hit = rm.glowA && !rm.solved && !shut && Object.values(have).find(e => e.a === rm.glowA);
   if (hit) {
     const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.45, 8), new THREE.MeshBasicMaterial({ color: 0x6dff6d }));
     arrow.rotation.x = Math.PI; const f = hit.o.userData.face || hit.o, wp = new THREE.Vector3(); f.getWorldPosition(wp);
@@ -29914,6 +29923,7 @@ function dunSolved(rm) {
   if (dunHash(seed + '|' + DG.id + '|' + dunP.floor + '|' + rm.z0) % 4 === 0) dunBagAdd(dunP.floor >= 11 ? 'lava_stone' : 'glow_crystal', 1);
   const nxp = dunP.rooms.slice(dunP.rooms.indexOf(rm) + 1).find(r => r.p);   // chaining: this room's answer shows in the next room
   if (nxp && nxp.chainPlate) nxp.chainPlate.visible = true;
+  dunShowRooms();   // the next room's pieces, hidden behind the gate until now
   sfx('gem'); say(DUN_TEXT.doorOpen, 1800);
   if (Math.random() < 0.3) say(DUN_TEXT.dunna[6], 2200);
   dunHudKey = '';
@@ -30468,7 +30478,7 @@ function dunReopen(rm) {
   if (rm.door !== null && rm.door !== undefined) for (let x = 5; x <= 7; x++) for (let y = DUN_FL; y < DUN_FL + 3; y++) dunSetCell(x, y, rm.door, DC.AIR);
   for (const d of dunGroup.children.filter(o => o.name === 'doors')) dunGroup.remove(d);
   dunRebuildDoors();
-  try { dunDrawRoom(rm); } catch (e) { logError(e, 'dungeon resume'); }
+  try { dunDrawRoom(rm); dunShowRooms(); } catch (e) { logError(e, 'dungeon resume'); }
 }
 // While below, the saved place is the humstone, never the box
 const dunSavePos = () => DG ? [DG.stone.x + 1.5, humTop(Math.floor(DG.stone.x + 1.5), Math.floor(DG.stone.z + 1.5)) + 0.01, DG.stone.z + 1.5] : null;
@@ -34451,7 +34461,7 @@ window.gameTest = {
     solve: i => { const rm = dunP.rooms[i]; for (const a of rm.p.sol) dunAct(rm, a, true); return rm.solved; },
     act: (i, a) => { dunAct(dunP.rooms[i], a, true); return JSON.parse(JSON.stringify(dunP.rooms[i].st)); },
     // 0.6.187: the pieces of a kind drawn by its view, and a tap on one (as a finger's tap reaches dunTapDo)
-    pieces: i => { const rm = dunP.rooms[i]; return Object.entries(rm.pv || {}).map(([k, e]) => { const f = e.o.userData.face || e.o, w = new THREE.Vector3(); f.getWorldPosition(w); return { k, a: e.a, tap: dunTaps.includes(f) && !!(f.userData.dun), shown: e.o.parent === dunGroup, at: [w.x - DUN_X0, w.y - DUN_Y0, w.z - DUN_Z0] }; }); },
+    pieces: i => { const rm = dunP.rooms[i]; return Object.entries(rm.pv || {}).map(([k, e]) => { const f = e.o.userData.face || e.o, w = new THREE.Vector3(); f.getWorldPosition(w); return { k, a: e.a, tap: dunTaps.includes(f) && !!(f.userData.dun), shown: e.o.parent === dunGroup && e.o.visible !== false, at: [w.x - DUN_X0, w.y - DUN_Y0, w.z - DUN_Z0] }; }); },
     tapPiece: (i, a) => { const rm = dunP.rooms[i], e = Object.values(rm.pv || {}).find(x => x.a === JSON.stringify(a)); if (!e) return false; const f = e.o.userData.face || e.o; if (!f.userData.dun && pzKind(rm.kind).stepAt) { dunAct(rm, a); return true; } dunTapDo(f.userData.dun); return true; },   // a room crossed on foot: the step's move (0.6.191)
     walks: () => PUZZLE_KINDS.filter(k => k.stepAt).map(k => k.id),
     mark: i => { const rm = dunP.rooms[i]; return !!rm.pvMark; },

@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.294: no more signs peeking through a closed gate, and a bug log (Nick's report of 11 Dec 2026)
+- Below, the next room's signs and pieces showed through the gate's bars, cut into pieces: over the toll room's gate a small sign read "C py he atte n" (the next room's "Copy the pattern"). A room behind a shut gate now draws its pieces only once every puzzle room before it is solved (`dunRoomShut`, `dunShowRooms`), and they take no taps or hint arrow until then. A resumed run shows them again for rooms already solved.
+- New `docs/BUGS.md`: every reported bug (open and fixed, with the version seen, the cause, the fix version and the lesson), backfilled from 5 Dec 2026. CLAUDE.md step 0 now has builders read it with `docs/LESSONS.md`; a new LESSONS.md line under "Things drawn on top of each other".
+- Tests: `scripts/tests/dungeon-shut-rooms.test.mjs`, `scripts/tests/bugs-log.test.mjs`, browser test "Rooms behind a shut gate" (fails on 0.6.293: the next room's 11 pieces were drawn and tappable).
+- Checked: the syntax check, the fast tests, the new browser test in the cloud browser. Not checked: the fix on Nick's phone.
+
 ## 0.6.293: Mirelo's study desk (SPEC-137 version 2, EPIC-18)
 - Mirelo's study desk: a Study book in the top bar and "Study with me" beside Mirelo's tip, only while tutoring is on, the game is linked to a grown-up, talks are left today and study time is left. The desk is a warm panel (hero safe while it is open, ✕ closes). Subjects come from What to teach (Maths, English words, French). Talks are SPEC-027's live talks with the desk's extras: "Step N of M", Talks left today, study time left, Something wrong? on every turn, Talk again.
 - Steps: at the desk an add or take question that crosses ten is broken into steps (to ten, then the rest); the answer is shown only after two wrong tries at a step. French at the desk uses SPEC-122's question kinds 2, 3, 5 and 7 from the www/quiz/fr lists at the child's band, spoken by the French voice.

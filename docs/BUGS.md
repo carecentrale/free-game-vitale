@@ -1,0 +1,62 @@
+# Bug log
+
+Every bug Nick (or a tester) reports, and every bug a builder finds in play, gets a row here: what was seen, where, in
+which version, what caused it, and the version that fixed it. Builders read this file with `docs/LESSONS.md` before building
+(CLAUDE.md, step 0) and check new work against the areas listed. Started 11 Dec 2026 (Nick: "Ideally we should track the bugs
+so we consider them during our development").
+
+Rules:
+- The repository is public: never a player's name, hero tag, world code, email, picture or anything a child typed. Describe
+  what was seen in game words. Screenshots stay out of the repository.
+- One row per bug, newest at the top of its table. Open bugs stay in "Open" until fixed, then move to "Fixed" with the fix version.
+- Lesson: point to the `docs/LESSONS.md` section that holds the rule learned, or write "none" when the fix taught nothing new.
+- Each fix also has its CHANGELOG entry (the details) and a test (`scripts/tests/`). `scripts/tests/bugs-log.test.mjs` checks this file.
+
+Areas (use one): Dungeons, Camera, Quest arrow, World and quests, Shared worlds, Catapults, Sky travel, Heroes and looks,
+Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android build, Website, Server.
+
+## Open
+
+| Reported | Area | What was seen | Version | Notes |
+|---|---|---|---|---|
+| 11 Dec 2026 (builder) | Dungeons | Coming back up from a dungeon into the world still makes 2 to 5 shader programs inside a frame once (a small hitch) | 0.6.290 | Found while fixing smooth frames below; not fixed yet |
+| 9 Dec 2026 (builder) | Tests | Browser test "SPEC-016 B" fails (digging 5.5 blocks away) | 0.6.228 | Already failing before 0.6.228; reported to Nick, not fixed yet |
+
+## Fixed
+
+| Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
+|---|---|---|---|---|---|---|
+| 11 Dec 2026, Nick (phone) | Dungeons | Over the toll room's gate, a small sign read "C py he atte n": letters missing | 0.6.275 | It was the next room's sign ("Copy the pattern") seen through the gate's bars; rooms behind a shut gate were drawn and could be tapped | 0.6.294 | Things drawn on top of each other |
+| 10 Dec 2026, Nick | Dungeons | Frames stopped for a moment on each new dungeon floor | before 0.6.290 | Shader programs and the shadow light were made inside a frame | 0.6.290 | Smooth frames |
+| 10 Dec 2026, Nick | Dungeons | Walking out of a dungeon did not work as expected | before 0.6.286 | See CHANGELOG 0.6.286 | 0.6.286 | Movement, places and collision |
+| 10 Dec 2026, Nick | Dungeons | Stuck in a dark dungeon | before 0.6.284 | See CHANGELOG 0.6.284 | 0.6.284 | Start-up order and saved games |
+| 10 Dec 2026, Nick | Quest arrow | The Quests tab did not show the dungeon being played | before 0.6.280 | See CHANGELOG 0.6.280 | 0.6.280 | The quest arrow and goal markers |
+| 10 Dec 2026 (builder) | Android build | Every Play build stopped after 0.6.272 | 0.6.272 | The Android sync step called a repository script the laptop's work folder does not have | 0.6.275 | Android build steps |
+| 10 Dec 2026, Nick | Dungeons | The Falling bridge could not be crossed on foot | before 0.6.260 | See CHANGELOG 0.6.260 | 0.6.260 (stars by level 0.6.261) | Tests and checks |
+| 8 Dec 2026, Nick | Dungeons | A dungeon quest's dungeon was black | before 0.6.244 | The hero's lamp below did not shine from the first moment | 0.6.244 | Colours and readability |
+| 10 Dec 2026, Nick | Layout | Fact cards too big for a phone | before 0.6.241 | See CHANGELOG 0.6.241 | 0.6.241 | Phone, tablet and PC layouts |
+| 10 Dec 2026, Nick | Catapults | No catapult in a world after hopping worlds | before 0.6.240 | Ranges of the last world were kept when another world opened | 0.6.240 | Shared worlds and the server |
+| 10 Dec 2026, Nick | Shared worlds | A visited world forgot where the hero stood | before 0.6.239 | See CHANGELOG 0.6.239 | 0.6.239 | Start-up order and saved games |
+| 10 Dec 2026, Nick | Quest arrow | After tapping a vendor, the arrow went elsewhere before the chosen quest | before 0.6.238 | A first-time lesson took the arrow from a chosen quest | 0.6.238 | The quest arrow and goal markers |
+| 10 Dec 2026, Nick | Saves and sign-in | A saved game lost its server identity when it started again | before 0.6.236 | See CHANGELOG 0.6.236 | 0.6.236 | Start-up order and saved games |
+| 10 Dec 2026, Nick | Camera | Dungeon camera on phones | before 0.6.235 | See CHANGELOG 0.6.235 | 0.6.235 | Camera |
+| 10 Dec 2026, Nick | Catapults | Nothing at a shared world's catapult range | before 0.6.234 | See CHANGELOG 0.6.234 | 0.6.234 | Shared worlds and the server |
+| 10 Dec 2026, Nick | Shared worlds | Join re-joined the world already open | before 0.6.233 | See CHANGELOG 0.6.233 | 0.6.233 | Shared worlds and the server |
+| 9 Dec 2026, Nick | Shared worlds | The Worlds tab lost its lists while hopping between worlds | before 0.6.231 | See CHANGELOG 0.6.231 | 0.6.231 | Shared worlds and the server |
+| 9 Dec 2026, Nick | Dungeons | Monsters left their room and chased forever | before 0.6.228 | See CHANGELOG 0.6.228 | 0.6.228 | Fighting |
+| 9 Dec 2026, Nick | Catapults | Catapults stood in the ground | before 0.6.227 | No deck under them | 0.6.227 | Movement, places and collision |
+| 9 Dec 2026, Nick | Catapults | A throw dug the child's own target ring | before 0.6.225 | See CHANGELOG 0.6.225 | 0.6.225 | none |
+| 8 Dec 2026, Nick | Dungeons | The gears room's gears were not real gears | before 0.6.194 | See CHANGELOG 0.6.194 | 0.6.194 | none |
+| 8 Dec 2026, Nick | Quest arrow | The arrow left the humstone; "Quest done" missing on the end card | before 0.6.193 | See CHANGELOG 0.6.193 | 0.6.193 | The quest arrow and goal markers |
+| 8 Dec 2026, Nick | Dungeons | Dungeon monsters had their own life bar and moves | before 0.6.186 | See CHANGELOG 0.6.186 | 0.6.186 | Fighting |
+| 8 Dec 2026, Nick | Controls | Mouse turning too fast | before 0.6.185 | See CHANGELOG 0.6.185 | 0.6.185 | Camera |
+| 8 Dec 2026, Nick | Controls | Could not fight without a sword | before 0.6.184 | See CHANGELOG 0.6.184 | 0.6.184 | Fighting |
+| 6 Dec 2026, Nick | Saves and sign-in | Cloud save failed for big games; the portal asked to sign in again | before 0.6.181 | See CHANGELOG 0.6.181 | 0.6.181 | Sign-in and the website |
+| 6 Dec 2026, Nick | Dungeons | Untidy dungeon screen; the tiles room's numbers hidden under the floor stones | before 0.6.180 | Tiles drawn below the Underhum's floor stones | 0.6.180 | Things drawn on top of each other |
+| 6 Dec 2026, Nick | Heroes and looks | The old hero showed before the 3D hero | before 0.6.179 | See CHANGELOG 0.6.179 | 0.6.179 | Start-up order and saved games |
+| 6 Dec 2026, Nick | Quest arrow | The arrow did not lead where the child chose | before 0.6.178 | See CHANGELOG 0.6.178 | 0.6.178 | The quest arrow and goal markers |
+| 6 Dec 2026, Nick | Dungeons | Camera shook below; balance stones covered the numbers | before 0.6.177 | Stones sat on the number's own pan | 0.6.177 | Camera; Things drawn on top of each other |
+| 6 Dec 2026, Nick | Layout | The dungeon menu covered a phone's screen | before 0.6.176 | See CHANGELOG 0.6.176 | 0.6.176 | Phone, tablet and PC layouts |
+| 5 Dec 2026, Nick | Controls | Mouse too fast on PC | before 0.6.174 | See CHANGELOG 0.6.174 | 0.6.174 | Camera |
+| 5 Dec 2026, Nick | Dungeons | Steady camera, hidden statues, fighting below, a purple screen | before 0.6.171 | See CHANGELOG 0.6.171 | 0.6.171 | Camera |
+| 5 Dec 2026, Nick | Dungeons | Statue hints did not help ("can't figure this one out") | before 0.6.170 | See CHANGELOG 0.6.170 | 0.6.170 | Hints, words and buttons |

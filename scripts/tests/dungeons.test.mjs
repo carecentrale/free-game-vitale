@@ -467,7 +467,7 @@ test('SPEC-087 last kinds (0.6.191): Falling bridge: the glowing blocks show the
   setDunAll('bridge'); const { P, rm } = findRoom('bridge'); setDunAll();
   assert.equal(A.dunCellAt(P, 12 - 2, A.DUN_FL, rm.z0 + 3), A.DC.WALL); assert.equal(A.dunCellAt(P, 6, A.DUN_FL, rm.z0 + 3), A.DC.AIR);
   assert.ok(A.dunFloorWalkable(P).ok);
-  assert.match(game, /if \(pc\.a && !K\.stepAt\) \{ face\.userData\.dun/, 'not crossed by tapping');
+  assert.match(game, /if \(pc\.a && !K\.stepAt( && !shut)?\) \{ face\.userData\.dun/, 'not crossed by tapping');
 });
 test('0.6.260 (Nick, 10 Dec 2026): every Falling bridge can be walked on foot, one block at a time, side-stepping along rows already crossed', () => {
   const K = A.pzKind('bridge');
