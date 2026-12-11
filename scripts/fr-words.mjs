@@ -8,7 +8,8 @@ const root = new URL('../', import.meta.url);
 const read = f => fs.readFileSync(new URL(f, root), 'utf8');
 export const tokens = s => String(s).toLowerCase().match(/[a-zàâäçéèêëîïôöùûüÿœæ]+/g) || [];
 const ENGLISH_TOO = ['bravo', 'rose', 'violet', 'chat', 'pain', 'main', 'lit', 'bras', 'court', 'fort', 'sale', 'grand', 'ski', 'arc', 'vente', 'auto',
-  'mars', 'dent', 'lent', 'ours', 'son', 'la', 'de', 'pilote', 'calme', 'parc', 'pont', 'table', 'animal', 'orange', 'piano', 'radio', 'menu', 'six', 'plus', 'gate'];
+  'mars', 'dent', 'lent', 'ours', 'son', 'la', 'de', 'pilote', 'calme', 'parc', 'pont', 'table', 'animal', 'orange', 'piano', 'radio', 'menu', 'six', 'plus', 'gate',
+  'end', 'film', 'sport', 'match', 'tour', 'vent', 'ai', 'hui', 'nique', 'sac', 'ma', 'pas', 'os', 'pique', 'rue', 'sable', 'tas', 'dos', 'cour', 'jus', 'mis', 'pris', 'attention', 'content', 'pour', 'chant', 'robe', 'crayon', 'canard', 'glace', 'est', 'dit', 'pie', 'vole', 'gare'];
 function tsv(f) {
   const L = read('www/quiz/fr/' + f).trim().split('\n'), H = L[0].split('\t');
   return L.slice(1).map(l => { const c = l.split('\t'), o = {}; H.forEach((h, i) => { o[h] = c[i] || ''; }); return o; });
