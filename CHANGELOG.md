@@ -2,7 +2,7 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
-## Checks only, 11 Dec 2026 (no new game version, game still 0.6.300): the live site is opened after every release
+## Checks only, 11 Dec 2026 (no new game version, game still 0.6.302): the live site is opened after every release
 - **Why**: Nick asked whether stress tests and other production problems are covered by the tests. They mostly were not: the fast tests read the files, so today's home-page crash (500 MIDDLEWARE_INVOCATION_FAILED) passed them. Nick chose to build the two small checks now and send the bigger ones (uptime alert, preview step, load test for shared worlds, free-plan limit and error alerts) to the PM.
 - **Live-site check** (`scripts/live-check.mjs`, GitHub workflow "Live-site check"): after every push to main it waits until dreneric.com serves the pushed commit, then opens the home page, the game (must be the pushed version), /parents, /admin.html, privacy, help, What is new, the store, the server route `/api/site-settings` (must be JSON) and a missing page (must be our 404, not a crash), and asks the database one public question (`site_public`). Vercel's crash pages fail it even when they answer 200. A failure is a red cross on the commit and an email from GitHub to the person who pushed. It can also be run by hand from the Actions tab, for another address too.
 - **Commit stamp**: the Vercel build step (`scripts/site-tags.mjs`) writes `/live-build.txt` with the commit it was built from (public repository, so no secret), so the check knows when the new site is live. It never fails a build.
