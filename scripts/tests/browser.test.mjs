@@ -7799,7 +7799,9 @@ test('0.6.313: re-reading the owner numbers or a card opening never kicks the he
       K.market({ cat_hit_r: 3 }); K.tick(0.05, 3); out.changed = { at: K.at(), sameL: K.sameL() === L0, setN: K.setN - n0 };
       G.callFriend(); for (let i = 0; i < 100; i++) { G.stepFrames([0.05]); K.tick(0.05); } out.friend = !!K.at(); G.removeFriend();   // 0.6.315: a friend coming by
       G.tut.settings(true); K.tick(0.05); out.card = { at: !!K.at(), shown: K.panelShown() }; G.tut.settings(false); K.tick(0.05); out.card.after = K.panelShown();
+      G.tut.settings(true); K.back(); K.tick(0.05); out.esc = !!K.at(); G.tut.settings(false); K.tick(0.05);   // 0.6.317: Esc closes the card first
       K.away(); K.tick(0.05, 2); for (let i = 0; i < 20 && !(K.near().length && K.near()[0].cats.every(k => k.body)); i++) K.tick(0.6);
+      out.why = K.logged().filter(w => /^away /.test(w));
       out.remade = K.sameL() !== L0;
       K.market({}); for (let i = 0; i < 20 && !(K.near().length && K.near()[0].cats.every(k => k.body) && K.sameL().s === K.setN); i++) K.tick(0.6);
       K.goTo(); K.step(0); out.back = K.at(); return out; });
@@ -7807,6 +7809,8 @@ test('0.6.313: re-reading the owner numbers or a card opening never kicks the he
     assert.deepEqual(a.changed, { at: { id: '200878,199579', i: 0, turn: 10 }, sameL: true, setN: 1 }, 'new numbers wait while the hero aims');
     assert.deepEqual(a.card, { at: true, shown: false, after: true }, 'a card hides the aiming panel; the hero stays');
     assert.equal(a.friend, true, 'a quiz friend coming by keeps the hero at the catapult');
+    assert.equal(a.esc, true, 'Esc with a card open closes the card and keeps the hero at the catapult (0.6.317)');
+    assert.deepEqual(a.why, ['away other'], 'stepping away records why: ' + JSON.stringify(a.why));
     assert.equal(a.remade, true, 'made again with the new numbers after stepping away');
     assert.equal(a.back.turn, 10, 'the aim is as it was: ' + JSON.stringify(a.back));
     // lines: the Learner's full aim line; at Steady the first part of it, and the last throws of this catapult only, gone on stepping away

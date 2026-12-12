@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.317: Esc with a card open no longer steps the hero off a catapult (Nick, 11 Dec 2026: "i got kicked out again")
+- **Bug**: Esc (and the controller's Back button) stepped the hero away from the catapult even when a card was open over it, such as the castle bell's card or a helper's card. The card stayed and the aim was lost. Now Esc closes the card first (`backAction` checks `anyPanelOpen()`).
+- **Record**: every step away from a catapult now records why (`catapult` record `away stick`, `away keys`, `away back`, `away button`, `away gone`, `away world`, `away off`, `away far_moved`, `away far_climb`, `away far_below`, `away far_sky`). Game words only, in the existing `catapult` kind, so the next time a hero is kicked off we can see the cause (Nick's rule of 10 Dec 2026).
+- **Tests**: browser test 0.6.313 (Esc with a card open keeps the hero; the reason is recorded).
+- **Checked**: syntax, fast tests, catapult browser test. **Not checked**: Nick has not played it.
+
 ## 0.6.316: a resting moon garden says why (Nick's question of 11 Dec 2026: "what does resting mean?")
 - **Bug**: after picking a seedling, a wild moon garden's card showed "This patch is resting. Come back tomorrow!" with the Pick a seedling button still there, so it was not clear what resting meant.
 - **Fix**: a patch picked from today (`mfPatchRested`) shows no Pick button and says "You picked a seedling here today. The patch is resting: come back tomorrow for another!", also when the card is opened again. Guide line updated.

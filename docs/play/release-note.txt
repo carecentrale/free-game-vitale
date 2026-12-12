@@ -1,1 +1,1 @@
-A wild moon garden you picked from today now says so, and waits until tomorrow before it offers another seedling.
+Pressing Esc while a card is open over the catapult now closes the card, and you stay at the catapult.

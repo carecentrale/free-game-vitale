@@ -209,7 +209,10 @@ test('wired into the game: saved, loaded, drawn every frame, the Quests tab, the
   assert.match(game, /\{ id: 'catapult', nogems: true, levels: \(\) => CAT\.badges, count: \(\) => catHero\.hits/);
   assert.match(game, /names: \['Steady Arm', 'Sure Shot', 'Far Flinger', 'Range Champion'\]/);
   assert.match(game, /catKey\(e\) \|\| \(e\.code === 'KeyE' && staffKeyE\(\)\)\)\) \{ e\.preventDefault\(\); return; \}/);   // 0.6.243: then E for the castle staff
-  assert.match(game, /if \(catAt\) \{ if \(catWalkOff\(\)\) catStepAway\(\); else sx = sz = 0; \}/);
+  assert.match(game, /if \(catAt\) \{ if \(catWalkOff\(\)\) catStepAway\(stick\.x \|\| stick\.z \? 'stick' : 'keys'\); else sx = sz = 0; \}/);
+  // 0.6.317: Esc with a card open closes the card, and every step away says why
+  assert.match(game, /if \(catAt && !mapOpen && !logOpen && !anyPanelOpen\(\)\) \{ catStepAway\('back'\); return; \}/);
+  assert.match(game, /catLog\('away ' \+ why\)/);
   assert.match(game, /const ct = catTapAt\(x, y\);/); assert.match(game, /if \(m\.cat\) \{ catTap\(m\); return; \}/);
   assert.match(game, /#catPanel\{position:fixed/); assert.match(game, /#catPanel \.cw\.on\{background:#2f6fd0/, 'what is chosen shows in blue');
   assert.match(world, /'\/models\/castle\/siege-catapult\.glb'/);
