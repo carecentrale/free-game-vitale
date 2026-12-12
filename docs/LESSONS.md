@@ -111,6 +111,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Button words say what happens ("Give 10 wood"), not an item's internal name (0.6.151).
 - Names picked by chance from a short list must not repeat in one world (0.6.151).
 - A lit or chosen tool stays lit after use until the child turns it off (0.6.107).
+- A fact about a whole group of animals or plants says "many" or "most" unless it is true of every kind in the group (songbird nests, gull colonies, 0.6.318): children and grown-ups report a fact that is not true of the bird they know.
 - A button that is off says why right beside it, with a one-tap fix when there is one; never read a name from "the first bold text" of a card (the Pay step showed the grown-up's email as the plan, 11 Dec 2026). Read it from data set when the card is drawn.
 
 ## Tests and checks

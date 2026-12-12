@@ -378,7 +378,7 @@ function renderReports() {
         (x.kind === 'build' ? `<button class="danger" data-rrestore="${x.id}">Put the land back</button>` : '') +
         (x.kind === 'player' ? (st ? `<span class="muted">Stopped ${st.until ? 'until ' + new Date(st.until).toLocaleDateString() : 'until lifted'}</span> <button class="secondary" data-rlift="${esc(x.player_code)}">Lift</button>`
           : `<select data-rlen="${x.id}"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="0">Until I lift it</option></select> <button class="danger" data-rstop="${x.id}">Stop multiplayer</button>`) : '') +
-        (x.kind === 'ai' ? '<span class="muted">Removing AI lines comes with the fun facts (SPEC-037)</span>' : '');
+        (x.kind === 'ai' ? '<span class="muted">' + (/^[bs]-/.test(String(x.ai_line)) ? 'Comes with the game: the builder checks and changes it' : 'Remove it in the Bird facts card if it is wrong') + '</span>' : '');
       return `<tr><td>${new Date(x.created_at).toLocaleString()}</td><td>${R_KINDS[x.kind] || esc(x.kind)}</td><td>${R_CATS[x.category] || esc(x.category)}</td><td>${about}</td><td>${counts[sameThing(x)]}</td><td>${acts}</td></tr>`;
     }).join('') + '</table>' : '<div class="muted">No reports to show.</div>';
 }

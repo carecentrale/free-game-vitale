@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.317">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.318">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10279,6 +10279,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.318', title: 'Truer bird facts', items: [
+    'Two bird facts were checked after a report and now say many songbirds and most gulls, because not every kind builds its nest that way.',
+  ] },
   { v: '0.6.317', title: 'Staying at the catapult', items: [
     'Pressing Esc while a card is open over the catapult now closes the card, and you stay at the catapult.',
   ] },
@@ -25996,7 +25999,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.317';
+const VERSION = '0.6.318';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30111,7 +30114,7 @@ const BIRD_FACTS_BUILT_IN = {
     ["Many songbirds sing most in the early morning.", "Many songbirds sing the most early in the morning, at sunrise.", "Many songbirds sing the most at sunrise, when the air is still and quiet.", "Many songbirds sing the most at sunrise, and people call all that singing the dawn chorus.", "At sunrise many songbirds sing together, and this morning concert is called the dawn chorus."],
     ["Baby songbirds learn to sing by listening.", "Baby songbirds learn to sing by listening to grown-up birds.", "Young songbirds learn their songs by listening to grown-up birds and then practising.", "Young songbirds learn their songs by listening to grown-up birds, then they practise again and again.", "Young songbirds learn by imitation, which means copying the songs they hear from grown-up birds."],
     ["A songbird's toes hold on tight to a branch.", "A songbird's toes hold a branch tight, even while it sleeps.", "When a songbird sits down, its toes close and hold the branch tight.", "When a songbird bends its legs to sit, its toes close and hold the branch tight.", "When a songbird perches, bending its legs pulls its toes closed, so it holds on even asleep."],
-    ["Songbirds make nests from grass and little sticks.", "Songbirds make their nests from grass, moss and little sticks.", "Songbirds weave their nests from grass, moss and little sticks, using their beaks.", "Songbirds weave nests from grass, moss and little sticks, and many line them with soft feathers.", "Songbirds weave grass, moss and twigs into cup-shaped nests, often lined with soft feathers for warmth."],
+    ["Many songbirds make nests from grass and little sticks.", "Many songbirds make their nests from grass, moss and little sticks.", "Many songbirds weave their nests from grass, moss and little sticks, using their beaks.", "Many songbirds weave nests from grass, moss and little sticks, and line them with soft feathers.", "Many songbirds weave grass, moss and twigs into cup-shaped nests, often lined with soft feathers for warmth."],
     ["About half of all kinds of birds are songbirds.", "About half of all the kinds of birds are songbirds.", "About half of all the kinds of birds in the world are songbirds.", "There are thousands of kinds of songbirds, about half of all the kinds of birds in the world.", "Songbirds are a huge group: around half of all bird species, or kinds, in the world."],
   ],
   parrot: [
@@ -30150,7 +30153,7 @@ const BIRD_FACTS_BUILT_IN = {
     ["Gulls can drink salty sea water.", "Gulls can drink salty sea water, which people cannot do.", "Gulls can drink salty sea water, because their bodies can get rid of the salt.", "Gulls can drink salty sea water, because special parts above their eyes take the salt out again.", "Gulls can drink sea water because glands above their eyes remove the extra salt, which drips from the beak."],
     ["Gulls can ride the wind without flapping.", "Gulls can ride on the wind for a long time without flapping.", "Gulls hold their long wings still and ride on the wind without flapping.", "Gulls hold their long wings still and ride the sea wind for a long time without flapping.", "Gulls are expert gliders: they hold their long wings still and let rising air carry them without flapping."],
     ["Gulls can float on the water like little boats.", "Gulls can float on the sea and paddle with their feet.", "Gulls can float on the sea and paddle along with their webbed feet.", "Gulls are light and float high on the sea, paddling along with their webbed feet.", "Gulls float buoyantly, which means high and easily, on the sea and paddle with their webbed feet."],
-    ["Gulls make their nests close to other gulls.", "Gulls make their nests close together in big noisy groups.", "Gulls often make their nests close together in big noisy groups near the sea.", "Gulls often nest close together in big noisy groups on cliffs, islands and beaches by the sea.", "Gulls often nest in a colony, a big group of nests packed close together near the sea."],
+    ["Most gulls make their nests close to other gulls.", "Most gulls make their nests close together in big noisy groups.", "Most gulls nest close together in big noisy groups, often near water.", "Most gulls nest close together in big noisy groups on beaches, islands or cliffs by water.", "Most gulls nest in a colony, a big group of nests packed close together, often by water."],
     ["Young gulls are brown, not white.", "Young gulls are brown and turn white and grey as they grow.", "Young gulls are speckled brown and slowly turn white and grey as they grow.", "Young gulls are speckled brown, and some kinds take about four years to turn white and grey.", "Young gulls have speckled brown plumage, or feathers, and large kinds take about four years to turn white and grey."],
     ["Gulls live by the sea, and by lakes too.", "Gulls live by the sea, and also by lakes and rivers.", "Gulls live by the sea, but many also live near lakes, rivers and towns.", "Gulls live by the sea, but many also live far inland near lakes, rivers, fields and towns.", "Although people call them seagulls, many gulls live inland, far from the sea, near lakes, rivers and towns."],
   ],

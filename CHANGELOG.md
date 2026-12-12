@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.318: two reported bird facts say "many" and "most" (Nick, 12 Dec 2026: two "Not right" reports of AI lines on the owner tab)
+- **Reports**: AI line `b-songbird-4` (11 Dec 2026) and `b-gull-3` (27 Nov 2026), both from the facts that come with the game (0.6.101). The bird facts pool on the server has no approved bird facts, so every bird card shows these built-in facts.
+- **b-songbird-4** said "Songbirds make (weave) their nests from grass, moss and little sticks": true of many songbirds, but not all (swallows build with mud, chickadees nest in holes, crows use big sticks). All five reading versions now start "Many songbirds".
+- **b-gull-3** said "Gulls make their nests close to other gulls", "near the sea": most gulls nest in colonies, but some nest alone and many nest by lakes far from the sea. All five versions now start "Most gulls" and say "by water" or "near water".
+- Nothing in either line was unsafe or garbled. The line numbers stay the same, so a device that flagged a line keeps it hidden.
+- **Owner tab, Reports**: the AI line rows said "Removing AI lines comes with the fun facts (SPEC-037)", which was out of date. A built-in line (`b-`, `s-`) now says "Comes with the game: the builder checks and changes it"; a line from the pool says "Remove it in the Bird facts card if it is wrong". Both reports were marked done.
+- **Tests**: `scripts/tests/bird-facts.test.mjs` (the two facts hedge, stay within the word limits, and the owner note).
+- **Checked**: syntax, fast tests. **Not checked**: Nick has not seen the new lines in the game.
+
 ## 0.6.317: Esc with a card open no longer steps the hero off a catapult (Nick, 11 Dec 2026: "i got kicked out again")
 - **Bug**: Esc (and the controller's Back button) stepped the hero away from the catapult even when a card was open over it, such as the castle bell's card or a helper's card. The card stayed and the aim was lost. Now Esc closes the card first (`backAction` checks `anyPanelOpen()`).
 - **Record**: every step away from a catapult now records why (`catapult` record `away stick`, `away keys`, `away back`, `away button`, `away gone`, `away world`, `away off`, `away far_moved`, `away far_climb`, `away far_below`, `away far_sky`). Game words only, in the existing `catapult` kind, so the next time a hero is kicked off we can see the cause (Nick's rule of 10 Dec 2026).

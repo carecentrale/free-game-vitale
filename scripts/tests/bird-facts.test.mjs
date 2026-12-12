@@ -204,3 +204,14 @@ test('trees: kinds from the tree table, the row given to the writer, and the che
   assert.equal(judge(good, yes.replace('}', ',"numbers":true,"noeat":true}'), TREE_CHECKS).ok, true);
   setTreeKinds({});
 });
+
+test('0.6.318: the two reported built-in facts (b-songbird-4, b-gull-3) no longer say every kind nests that way, and the owner\'s report list says who fixes an AI line', () => {
+  const src = game.slice(game.indexOf('const BIRD_FACTS_BUILT_IN = {'), game.indexOf('};', game.indexOf('const BIRD_FACTS_BUILT_IN = {')) + 1).replace('const BIRD_FACTS_BUILT_IN = ', '');
+  const own = new Function('return ' + src)();
+  for (const s of own.songbird[4]) assert.match(s, /^Many songbirds /, s);
+  for (const s of own.gull[3]) { assert.match(s, /^Most gulls /, s); assert.doesNotMatch(s, /near the sea\.$|by the sea\.$/, 'many gulls nest by lakes: ' + s); }
+  assert.ok(withinLimits(own.songbird[4]) && withinLimits(own.gull[3]));
+  const parents = read('www/parents.mjs');
+  assert.doesNotMatch(parents, /Removing AI lines comes with the fun facts/);
+  assert.match(parents, /Comes with the game: the builder checks and changes it/);
+});
