@@ -27,6 +27,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 12 Dec 2026 (Nick) | Moon flowers | The carried moon jar floated beside the hero's hand instead of being held | 0.6.325 | The jar was placed out to the side of the hand bone so the cape could not hide it, with nothing joining it to the hand | 0.6.328 | Selection and chosen states |
 | 12 Dec 2026 (Nick) | Castles | Dark in the castle: no lanterns or torches in the halls | 0.6.324 | Castles never had wall torches; only 6 to 12 moon jars in the keep's rooms and towers, so halls and passages stayed dark | 0.6.326 | Smooth frames |
 | 12 Dec 2026 (Nicola) | Parent portal | Parents page, Limits, "Your child's friends": the same hero with "No friends yet." repeated about 48 times | before 0.6.236 (rows made 1 to 8 Dec 2026) | Leftovers of the 0.6.236 bug: every start registered the hero again, and each parents-page list showed one entry per server row of the grown-up | database, 12 Dec 2026 (migration 0078, game still 0.6.325) | Shared worlds and the server |
 | 12 Dec 2026 (Nick) | Moon flowers | A carried moon jar showed as a small coloured cube in the hero's hand | 0.6.319 | The chosen-block cube was shown for jars too, and the jar model was hidden by a flag (`handViewOn`) that is always true once the first-person hand exists | 0.6.325 | Selection and chosen states |

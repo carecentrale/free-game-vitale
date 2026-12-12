@@ -9389,6 +9389,7 @@ test('SPEC-155: a moon jar lights further and brighter than a flower, draws more
       return out;
     });
     assert.ok(h.back.jar && !h.back.cube && !h.back.h3cube, 'third person: a jar, no cube: ' + JSON.stringify(h.back));
+    assert.ok(h.back.hand >= 0 && h.back.hand < 0.15, 'the hand holds the jar\'s handle (0.6.328, Nick: "doesn\'t look like it\'s in his hands"): ' + h.back.hand);
     if (h.eyes) assert.ok(!h.eyes.hvCube && !h.eyes.h3cube, 'through the eyes: no cube: ' + JSON.stringify(h.eyes));
     assert.deepEqual(h.shine, [2, 2], 'glow_shine makes petals and cores glow more');
     assert.ok(Math.abs(h.lightAfterShine.power - 3) < 1e-6, 'glow_shine never changes the light on blocks');

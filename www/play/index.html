@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.327">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.328">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10301,6 +10301,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.328', title: 'Your moon jar in your hand', items: [
+    'When you carry a moon jar, your hero now holds it out by its little wire handle, so you can see it from every side.',
+  ] },
   { v: '0.6.327', title: 'Humstones wait for a tap', items: [
     'Walking up to a humstone no longer opens its card. The stone hums instead, and a line in the Activity log says so. Tap or click the humstone when you want to go in.',
     'Out of hearts in a dungeon? The game first says "You were defeated!", the Underhum sings for a moment, and then you are back up at the humstone by yourself. No button to press.'] },
@@ -26167,7 +26170,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.327';
+const VERSION = '0.6.328';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31023,17 +31026,19 @@ function mfCarryNow() {
 // SPEC-155 part C: the carried jar is the jar model (glass, rim, base, core and the small flower inside), held in the free
 // (left) hand: on the 3D hero's left hand bone, on the box hero's side, and through the eyes at the bottom left. A jar is
 // never shown as the chosen block's cube (updateHand, updateHandView, hero3Tick leave jars out).
+const mfBailGeo = new THREE.TorusGeometry(0.19, 0.018, 6, 16, Math.PI).translate(0, 0.44, 0);   // a half ring over the open top
 const mfHeldPetal = new THREE.MeshBasicMaterial({ color: 0xffffff }), mfHeldCore = new THREE.MeshBasicMaterial({ color: 0xffffff });
 function mfJarModel(name) {
   const g = new THREE.Group(); g.name = name;
   for (const [geo, mat] of [[mfGlass.geometry, mfGlass.material], [mfRim.geometry, mfRim.material], [mfBase.geometry, mfBase.material]]) { const m = new THREE.Mesh(geo, mat); m.renderOrder = 3; g.add(m); }
   const core = new THREE.Mesh(mfCore.geometry, mfHeldCore); core.name = 'core'; g.add(core);
+  const bail = new THREE.Mesh(mfBailGeo, mfRim.material); bail.name = 'bail'; g.add(bail);   // the wire handle the hand holds (0.6.328)
   const fl = new THREE.Group(); fl.name = 'flower'; g.add(fl);
   g.visible = false; g.userData.kind = '';
   return g;
 }
 const mfHeldJar = mfJarModel('mfHeldJar'), mfEyesJar = mfJarModel('mfEyesJar');
-let mfHeldOn = null, mfEyesOn = null, mfHeldDim = 1;
+let mfHeldOn = null, mfEyesOn = null, mfHeldDim = 1, mfHeldHand = null;
 // The small flower inside a held jar, made once the flower models are loaded (it changes only with the jar's kind)
 function mfHeldFlower(g, kind) {
   if (!mfModelsReady || g.userData.kind === kind) return;
@@ -31058,10 +31063,23 @@ function mfHeldPut(g, host, bone, x, y, z, size) {
 function mfHoldJar(me, eyes) {
   const carry = mfCarry && inv[mfCarry] > 0 ? mfCarry : null, kind = carry ? carry.slice(4) : '';
   const handL = me && me.ready && me.bones && me.bones.handslotl;
+  // the left arm held out to the side (on top of what the hero is doing), so the hand holds the jar's handle and the jar
+  // hangs clear of the body and cape (0.6.328, Nick: "doesn't look like it's in his hands"); undone the next frame
+  const ua = me && me.bones && me.bones.upperarml;
+  if (ua) {
+    if (ua.userData.mfSet && ua.quaternion.equals(ua.userData.mfSet)) ua.quaternion.copy(ua.userData.mfBase);   // not moved by the clip since: put back first
+    ua.userData.mfSet = null;
+    if (carry && handL) {
+      ua.userData.mfBase = (ua.userData.mfBase || new THREE.Quaternion()).copy(ua.quaternion);
+      ua.rotateX(1.0);
+      ua.userData.mfSet = (ua.userData.mfQ = ua.userData.mfQ || new THREE.Quaternion()).copy(ua.quaternion);
+    }
+  }
+  mfHeldHand = handL || null;
   mfHeldJar.visible = !!carry && viewMode !== 'eyes';
   mfEyesJar.visible = !!carry && viewMode === 'eyes';
   if (!carry) return;
-  if (me || !mfHeldOn) { mfHeldOn = handL || avatar; if (avatar) mfHeldPut(mfHeldJar, avatar, handL, 0.3, -0.1, 0, 1); if (!handL) mfHeldJar.position.set(-0.5, 0.95, 0.2); }
+  if (me || !mfHeldOn) { mfHeldOn = handL || avatar; if (avatar) mfHeldPut(mfHeldJar, avatar, handL, 0, -0.62, 0, 0.6); if (!handL) mfHeldJar.position.set(-0.5, 0.95, 0.2); }
   if (mfEyesOn !== camera) { mfEyesOn = camera; mfHeldPut(mfEyesJar, camera, null, -0.95, -0.8, -1.9, 1); }   // through the eyes: at the bottom left, beside the arms
   mfHeldFlower(mfHeldJar, kind); mfHeldFlower(mfEyesJar, kind);
   const sh = GLOW.shine * mfHeldDim;
@@ -39326,7 +39344,7 @@ window.gameTest = {
   things: gameTestThings,   // SPEC-147
   mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length,
     lightList: () => mfLights.filter(l => l.intensity > 0).map(l => ({ x: l.position.x, y: l.position.y, z: l.position.z, i: l.intensity, d: l.distance })), lightOf: jar => mfLightOf(jar), glow: () => ({ ...GLOW }), setGlow: v => setGlowSettings(v),
-    held: () => ({ jar: mfHeldJar.visible, eyesJar: mfEyesJar.visible, onBone: !!(mfHeldOn && mfHeldOn.isBone), pos: mfHeldJar.position.toArray().map(v => +v.toFixed(2)), flower: mfHeldJar.getObjectByName('flower').children.length, cube: heldCube.visible, hvCube: handView.getObjectByName('held').visible, h3cube: !!(hero3Want(avatar, hero3MyLook()).items || {}).cube && hero3Want(avatar, hero3MyLook()).items.cube.visible }),
+    held: () => ({ jar: mfHeldJar.visible, eyesJar: mfEyesJar.visible, onBone: !!(mfHeldOn && mfHeldOn.isBone), pos: mfHeldJar.position.toArray().map(v => +v.toFixed(2)), hand: mfHeldHand ? +mfHeldHand.getWorldPosition(new THREE.Vector3()).distanceTo(mfHeldJar.localToWorld(new THREE.Vector3(0, 0.62, 0))).toFixed(3) : -1, flower: mfHeldJar.getObjectByName('flower').children.length, cube: heldCube.visible, hvCube: handView.getObjectByName('held').visible, h3cube: !!(hero3Want(avatar, hero3MyLook()).items || {}).cube && hero3Want(avatar, hero3MyLook()).items.cube.visible }),
     carry: id => { mfCarry = id; }, bell: num => { const c = castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).find(k => k.num === num); return mfBellBlink(c, 0) ? [...mfScatter.keys()].filter(k => k.startsWith('c' + num + ':')).length : 0; }, shineNow: () => [mfPetalMat.color.r, mfCore.material.color.r], line: k => MF_TEXT[k], bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), rested: id => mfPatchRested(id), tidy: () => mfSlotsTidy(), readyMs: () => mfPatchReadyMs(), readyWords: ms => mfReadyWords(ms), cardOf: s => { mfCard(s); const h = birdCardEl.innerHTML; closeBirdCard(); return h; }, buy: id => mfBuy(id), shop: () => mfShopHtml(), torchAt: () => { for (const c of castlesIn(Math.floor(px) - 700, Math.floor(pz) - 700, Math.floor(px) + 700, Math.floor(pz) + 700).sort((a, b) => Math.hypot(a.sx - px, a.sz - pz) - Math.hypot(b.sx - px, b.sz - pz))) { const t = castleTorchSpots(c); if (t.length) return { num: c.num, kind: c.kind, n: t.length, s: t[0] }; } return null; }, torchesNear: () => ({ near: ctSrc.length, drawn: ctFlame.count, lit: mfLights.filter(l => l.intensity > 0 && l.color.getHex() === CT_COL).length }), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),

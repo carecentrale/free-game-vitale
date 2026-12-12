@@ -1,2 +1,1 @@
-Walking up to a humstone no longer opens its card. The stone hums instead, and a line in the Activity log says so. Tap or click the humstone when you want to go in.
-Out of hearts in a dungeon? The game first says "You were defeated!", the Underhum sings for a moment, and then you are back up at the humstone by yourself. No button to press.
+When you carry a moon jar, your hero now holds it out by its little wire handle, so you can see it from every side.
