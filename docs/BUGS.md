@@ -27,6 +27,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 12 Dec 2026 (Nick) | Moon flowers | A carried moon jar showed as a small coloured cube in the hero's hand | 0.6.319 | The chosen-block cube was shown for jars too, and the jar model was hidden by a flag (`handViewOn`) that is always true once the first-person hand exists | 0.6.325 | Selection and chosen states |
 | 12 Dec 2026 (Nick) | World and quests | Mirelo walked out over a lake and stood on the water next to a swimming hero | 0.6.323 | Only his walk along behind the child checked for dry ground; his walk up to the child and away from it went straight over water (the water's top counts as a friend's floor) | 0.6.324 | Movement, places and collision |
 | 12 Dec 2026 (Nick) | World and quests | A quiz friend came to give a question almost as soon as the game started | 0.6.323 | By design since 0.6.67: the first friend came 3 seconds after play started; Nick wants 5 to 10 minutes | 0.6.324 | none |
 | 12 Dec 2026 (Nick) | World and quests | The signpost by a castle's gate, next to the waystone, showed scribbles instead of castle names, flickered constantly, and its arms poked into the waystone | 0.6.319 | By design (SPEC-020) the arms had tiny castle pictures and no words; the picture was 0.005 blocks off the board, so they flickered. The post was placed without looking at where the waystone (EPIC-17) stands | 0.6.322 | Things drawn on top of each other |

@@ -9335,3 +9335,56 @@ test('SPEC-151: a planted moon flower is a block with moonmotes and a light from
     assert.equal(j.w1, 'Ready in 1 h 2 min'); assert.equal(j.w2, 'Ready in 1 min 5 s');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
+// ---- SPEC-155: brighter moon jars ----
+test('SPEC-155: a moon jar lights further and brighter than a flower, draws more moonmotes and shows as a jar in the hand', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.stepFrames([0.05])[0].g, null, { timeout: 60000, polling: 200 });
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, M = g.mf, [x, y, z] = g.pos.map(Math.floor), out = { spots: [] };
+      for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [3, 3], [-3, -3], [3, -3], [-3, 3]]) {
+        for (let yy = y + 2; yy >= y - 3; yy--) if (g.blockAt(x + dx, yy, z + dz) === g.T.AIR && g.blockAt(x + dx, yy - 1, z + dz) !== g.T.AIR && g.blockAt(x + dx, yy - 1, z + dz) !== g.T.WATER) { out.spots.push([x + dx, yy, z + dz]); break; }
+        if (out.spots.length >= 2) break;
+      }
+      if (out.spots.length < 2) return out;
+      g.inv.jar_pink = 2; g.inv.mf_pink = 1;
+      out.jarPlaced = g.placeCell(...out.spots[0], 'jar_pink') !== false && g.blockAt(...out.spots[0]) === g.T.JAR_PINK;
+      out.flPlaced = g.placeCell(...out.spots[1], 'mf_pink') !== false && g.blockAt(...out.spots[1]) === g.T.MF_PINK;
+      out.jarL = M.lightOf(true); out.flL = M.lightOf(false); out.glow = M.glow();
+      return out;
+    });
+    assert.ok(r.spots.length >= 2 && r.jarPlaced && r.flPlaced, 'a jar and a flower placed: ' + JSON.stringify(r));
+    assert.equal(r.glow.jarRadius, 9); assert.equal(r.glow.jarPower, 3); assert.equal(r.glow.jarBugs, 12); assert.equal(r.glow.shine, 1);
+    assert.ok(Math.abs(r.jarL.distance - 14.4) < 1e-6 && Math.abs(r.flL.distance - 9.6) < 1e-6, 'jar reach 9 blocks, flower 6: ' + JSON.stringify([r.jarL, r.flL]));
+    assert.ok(Math.abs(r.jarL.power / r.flL.power - 1.5) < 1e-6, 'a jar 1.5 times as bright');
+    let s = null;
+    for (let i = 0; i < 30; i++) { await page.waitForTimeout(500); s = await page.evaluate(() => { const M = window.gameTest.mf; M.frame(0.5); return { list: M.gather(), lights: M.lightList() }; }); if (s.list.some(o => o.type === 'jar') && s.list.some(o => o.type === 'flower') && s.lights.length >= 2) break; }
+    const jar = s.list.find(o => o.type === 'jar'), fl = s.list.find(o => o.type === 'flower');
+    assert.ok(jar && jar.n >= 10 && jar.n <= 14, 'a jar draws 10 to 14 moonmotes: ' + (jar && jar.n));
+    assert.ok(fl && fl.n >= 5 && fl.n <= 9, 'a flower draws 5 to 9: ' + (fl && fl.n));
+    const near = (o) => s.lights.find(l => Math.hypot(l.x - o.x, l.z - o.z) < 0.6);
+    const jl = near(jar), fll = near(fl);
+    assert.ok(jl && fll, 'both cast real light: ' + JSON.stringify(s.lights));
+    assert.ok(Math.abs(jl.d - 14.4) < 1e-6 && Math.abs(fll.d - 9.6) < 1e-6, 'the light reaches further from the jar: ' + JSON.stringify([jl, fll]));
+    // the carried jar: the jar model in the free hand, never the chosen block's cube (third person and through the eyes)
+    const h = await page.evaluate(async () => {
+      const g = window.gameTest, M = g.mf, out = {};
+      g.inv.jar_pink = 2; g.toQuick('jar_pink');
+      for (let i = 0; i < 40; i++) { await new Promise(r => requestAnimationFrame(r)); }
+      out.back = M.held();
+      g.setView && g.setView('eyes');
+      for (let i = 0; i < 20; i++) { await new Promise(r => requestAnimationFrame(r)); }
+      out.eyes = M.held();
+      g.setView && g.setView('back');
+      M.setGlow({ glow_shine: 2 }); M.frame(0.1); out.shine = M.shineNow(); out.lightAfterShine = M.lightOf(true);
+      M.setGlow({}); M.frame(0.1); out.shineBack = M.shineNow();
+      out.lines = ['below', 'castleTook', 'outJar', 'firstJar', 'jarMore'].map(k => M.line(k));
+      return out;
+    });
+    assert.ok(h.back.jar && !h.back.cube && !h.back.h3cube, 'third person: a jar, no cube: ' + JSON.stringify(h.back));
+    if (h.eyes) assert.ok(!h.eyes.hvCube && !h.eyes.h3cube, 'through the eyes: no cube: ' + JSON.stringify(h.eyes));
+    assert.deepEqual(h.shine, [2, 2], 'glow_shine makes petals and cores glow more');
+    assert.ok(Math.abs(h.lightAfterShine.power - 3) < 1e-6, 'glow_shine never changes the light on blocks');
+    assert.deepEqual(h.shineBack, [1, 1]);
+    assert.ok(!/no moon reaches/i.test(h.lines[0]) && /humming/i.test(h.lines[0]), 'the Underhum line (SUP-022)');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));

@@ -28,7 +28,7 @@ function make(blocks = new Map()) {
     cellToWorld: (c, a, b) => [c.sx + a, c.sz + b],
     get: (x, y, z) => blocks.has(x + ',' + y + ',' + z) ? blocks.get(x + ',' + y + ',' + z) : (y < 10 ? T.STONE : y === 15 ? T.STONE : T.AIR) });
   vm.runInContext('const solid = t => t !== T.AIR && t !== T.WATER && t < 20;\n' + hash3 + rules +
-    ';this.R = { GLOW, MF_PRICE, MF_LIGHTS, MF_KINDS, MF_SHOP, MF_PRICE_KEY, mfIsGlow, mfIsJar, mfKindOf, mfBlock, mfItemOfT, setGlowSettings, mfBugsAt, mfCastleJars, mfFeastAfter, mfFactIndex, mfLimitWhy, mfLoad, mfSave, mfFresh, mfPatchFlowers, get hero() { return mfHero; } };', ctx);
+    ';this.R = { GLOW, MF_PRICE, MF_LIGHTS, MF_KINDS, MF_SHOP, MF_PRICE_KEY, mfIsGlow, mfIsJar, mfKindOf, mfBlock, mfItemOfT, setGlowSettings, mfBugsAt, mfLightOf, mfCastleJars, mfFeastAfter, mfFactIndex, mfLimitWhy, mfLoad, mfSave, mfFresh, mfPatchFlowers, get hero() { return mfHero; } };', ctx);
   return ctx;
 }
 const castle = (kind, extra = {}) => ({ num: 7, sx: 100, sz: 100, kind, floorY: 10, keep: { a0: 0, a1: 30, b0: 0, b1: 30, floors: [], h: 5 }, towers: [], ...extra });
@@ -137,7 +137,8 @@ test('every word is in a table (SPEC-117)', () => {
 
 test('the owner rows are the same in the game and the website, with their groups and sections', () => {
   const keys = ['glow_gold', 'glow_pink', 'glow_blue', 'glow_jar', 'glow_radius', 'glow_power', 'glow_day', 'glow_real_max', 'glow_bugs', 'glow_bugs_max', 'glow_arrive_s',
-    'glow_world_max', 'glow_chunk_max', 'glow_pick_day', 'glow_patch_gap_min', 'glow_patch_gap_max', 'castle_jars', 'castle_jars_great', 'castle_jar_take'];
+    'glow_world_max', 'glow_chunk_max', 'glow_pick_day', 'glow_patch_gap_min', 'glow_patch_gap_max', 'castle_jars', 'castle_jars_great', 'castle_jar_take',
+    'glow_jar_radius', 'glow_jar_power', 'glow_jar_bugs', 'glow_shine'];   // SPEC-155
   for (const k of keys) {
     assert.ok(game.includes(`['${k}', '`), 'game ' + k);
     assert.ok(parents.includes(`['${k}', '`), 'website ' + k);
@@ -155,4 +156,61 @@ test('hooks: placing, digging, tapping, the Merchant, saving and the Underhum', 
   assert.match(game, /mf: mfSave\(\),/); assert.match(game, /mfLoad\(saved\.mf\);/);
   assert.match(game, /try \{ mfFrame\(dt\); \} catch \(e\) \{ logError\(e, 'moon flowers'\); \}/);
   assert.match(game, /try \{ mfBelow\(\); \} catch \(e\) \{\}/);
+});
+
+// ---- SPEC-155: brighter moon jars ----
+test('SPEC-155: a jar lights 1.5 times as far and as bright as a flower and draws 10 to 14 moonmotes; never runs out', () => {
+  const { R } = make();
+  assert.equal(R.GLOW.jarRadius, 9); assert.equal(R.GLOW.jarPower, 3); assert.equal(R.GLOW.jarBugs, 12); assert.equal(R.GLOW.shine, 1);
+  const j = R.mfLightOf(true), f = R.mfLightOf(false);
+  assert.ok(Math.abs(j.distance - 9 * 1.6) < 1e-9 && Math.abs(f.distance - 6 * 1.6) < 1e-9);
+  assert.ok(Math.abs(j.power / f.power - 1.5) < 1e-9 && Math.abs(j.distance / f.distance - 1.5) < 1e-9);
+  for (let i = 0; i < 300; i++) { const n = R.mfBugsAt(i, 11, i * 3, true); assert.ok(n >= 10 && n <= 14, 'jar moonmotes ' + n); }
+  R.setGlowSettings({ glow_jar_radius: 12, glow_jar_power: 5, glow_jar_bugs: 20, glow_shine: 9 });
+  assert.equal(R.mfLightOf(true).power, 5); assert.ok(Math.abs(R.mfLightOf(true).distance - 19.2) < 1e-9); assert.equal(R.GLOW.shine, 3, 'shine at most 3');
+  assert.equal(R.mfLightOf(false).power, 2, 'a flower stays as it is');
+  R.setGlowSettings({});
+  // every jar uses the jar numbers: placed, castle and carried; no fuel, no timer, no fading (only daylight and the Underhum)
+  assert.match(world, /n: mfBugsAt\(x, y, z, jar\)/); assert.match(world, /n: mfBugsAt\(Math\.floor\(j\.x\), j\.y, Math\.floor\(j\.z\), true\)/);
+  assert.match(world, /kind: carry\.slice\(4\), jar: true,/); assert.match(world, /jar: s\.type === 'jar' \|\| s\.type === 'castle'/);
+  assert.match(world, /for \(let j = 0; j < GLOW\.jarBugs; j\+\+\) put\(\{ key: 'held'/);
+  assert.ok(!/fuel|burn|expire/i.test(rules + world), 'nothing runs out');
+});
+
+test('SPEC-155: glow_shine changes how things glow to the eye, never the light on blocks', () => {
+  const fn = world.slice(world.indexOf('function mfShineApply'), world.indexOf('// The keeping bell'));
+  assert.match(fn, /mfPetalMat\.color\.setScalar\(k\)/); assert.match(fn, /mfCore\.material\.color\.setScalar\(k\)/); assert.match(fn, /mfGlass\.material/);
+  assert.ok(!/intensity|distance/.test(fn));
+  assert.match(world, /const strong = \(s\.roof \? 1 : 0\.45\) \* GLOW\.shine;/); assert.match(world, /mfBugSize\[n\] = \(s\.roof \? 0\.16 : 0\.07\) \* GLOW\.shine;/);
+  assert.match(rules, /const mfLightOf = jar => \(\{ power: jar \? GLOW\.jarPower : GLOW\.power, distance: \(jar \? GLOW\.jarRadius : GLOW\.radius\) \* 1\.6 \}\);/, 'the light on blocks has no shine in it');
+});
+
+test('SPEC-155: a carried jar is the jar model in the free hand, never the chosen block\'s cube', () => {
+  assert.match(game, /heldCube\.visible = \(kind === 'block' && !d\.mfJar\)/);
+  assert.match(game, /cube\.visible = \(kind === 'block' && !d\.mfJar\)/);
+  assert.match(game, /\(\(kind === 'block' && !d\.mfJar\) \|\| kind === 'gem'\) \? 'cube'/);
+  assert.match(game, /mfHoldJar\(me, eyes\);/);
+  assert.match(world, /me\.bones\.handslotl/, 'on the 3D hero\'s left hand');
+  assert.ok(!/!handViewOn/.test(world), 'handViewOn is true once the hand exists: it hid the jar (the cube in Nick\'s picture)');
+});
+
+test('SPEC-155 part E: the Lore Keeper\'s lines (SUP-022), the lamplighter and the bell-blink', () => {
+  const txt = world.slice(world.indexOf('const MF_TEXT'), world.indexOf('const MF_FACTS'));
+  for (const w of ['Under a roof? No matter. Your flower brought its moon along!', 'A quiet cave! The moonmotes will love it here.', 'Your first moon jar! Lid off, lights on. Hold it up!',
+    'Amberhush jar! Hold it up and light your way in gold.', 'Rosewick jar! Hold it up and light your way in pink.', 'Moonlilt jar! Hold it up and light your way in blue.',
+    'Back in your bag. The jar will wait for another flower.', 'Too much humming down here. Your moonmotes have flown home.', 'Back up top! Your moonmotes found you again.',
+    "Take it, friend! I'll hang a new one at the Lantern Feast.", 'Lanterns on the walls, moon jars up in the rafters!', 'Ding! Did you see? Every jar blinked with the bell!',
+    'The glass holds the scent and sends it up. More moonmotes come!']) assert.ok(txt.includes(w), w);
+  assert.ok(!/no moon reaches/i.test(txt), 'the Underhum reason is Old Hum\'s humming now');
+  assert.match(game, /if \(typeof mfBellBlink === 'function'\) mfBellBlink\(c, heroD\);/, 'at each keeping bell');
+  const bell = world.slice(world.indexOf('function mfBellBlink'), world.indexOf('function mfJarMore'));
+  assert.match(bell, /if \(calmMotion \|\| !c\) return false;/, 'no blink with Calm motion');
+  assert.match(bell, /mfScatter\.set\('c' \+ j\.c \+ ':' \+ j\.i, now\)/, 'the moonmotes scatter; the petals are not touched');
+  assert.match(world, /nowMs - sc < 2500/, 'back within 3 seconds');
+  assert.match(bell, /heroD === 0 && mfHero\.bb !== day/, 'the line once a castle day, inside');
+  assert.match(game, /s\.job === 'lamplighter' && line0 === STAFF_JOBS\.lamplighter\.line && mfCastleJars\(c\)\.length \? MF_TEXT\.lampHello/);
+  const { R } = make();
+  R.mfLoad({ fj: 1, jb: 1, ro: 1, cv: 0, bb: 4 });
+  assert.deepEqual([R.hero.fj, R.hero.jb, R.hero.ro, R.hero.cv, R.hero.bb], [1, 1, 1, 0, 4], 'kept with the saved game');
+  R.mfLoad({}); assert.deepEqual([R.hero.fj, R.hero.jb, R.hero.bb], [0, 0, -1]);
 });

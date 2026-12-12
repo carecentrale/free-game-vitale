@@ -2353,6 +2353,8 @@ const MARKET = [
   // SPEC-151: the Merchant's moon flowers (Market prices, gems) and the Glow lights card. Every change: who, when, Undo and a marker on the economy chart
   ['glow_gold', 'moonshop', 5, 1, 99, false, 'Amberhush seedling (gems)'], ['glow_pink', 'moonshop', 8, 1, 99, false, 'Rosewick seedling (gems)'], ['glow_blue', 'moonshop', 8, 1, 99, false, 'Moonlilt seedling (gems)'], ['glow_jar', 'moonshop', 3, 1, 99, false, 'Empty jar (gems)'],
   ['glow_radius', 'glow', 6, 2, 16, false, 'Blocks a moon flower lights around it (glow_radius)'], ['glow_power', 'glow', 2, 0.2, 8, true, 'Brightness of a moon flower (glow_power)'],
+  ['glow_jar_radius', 'glow', 9, 4, 20, false, 'Blocks a moon jar lights around it (glow_jar_radius)'], ['glow_jar_power', 'glow', 3, 0.2, 10, true, 'Brightness of a moon jar (glow_jar_power)'],
+  ['glow_jar_bugs', 'glow', 12, 5, 30, false, 'Moonmotes a jar calls, give or take 2 (glow_jar_bugs)'], ['glow_shine', 'glow', 1, 0.3, 3, true, 'How strongly petals, jars and moonmotes glow to the eye; not the light on blocks (glow_shine)'],
   ['glow_day', 'glow', 0.15, 0, 1, true, 'Light in open daylight, share of full (glow_day; full under a roof)'], ['glow_real_max', 'glow', 8, 0, 8, false, 'Lights nearest the hero that cast real light (glow_real_max, at most 8)'],
   ['glow_bugs', 'glow', 7, 3, 20, false, 'Moonmotes a flower calls, give or take 2 (glow_bugs)'], ['glow_bugs_max', 'glow', 200, 0, 400, false, 'Moonmotes drawn at once, nearest first (glow_bugs_max)'],
   ['glow_arrive_s', 'glow', 10, 1, 60, false, 'Seconds the moonmotes take to arrive (glow_arrive_s)'], ['glow_world_max', 'glow', 400, 0, 5000, false, 'Planted flowers and jars in a world, at most (glow_world_max)'],

@@ -32,6 +32,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 ## Selection and chosen states
 - Anything a child can choose shows that it is chosen, in the warm panels' blue, until something else is chosen (0.6.178: "I can't even see if it's selected").
 - A choice the child made (a quest, a goal) is kept with the saved game, so it survives closing and reopening (0.6.172).
+- A held thing with its own model (a moon jar) is left out of the chosen-block cube in all three places (`updateHand`, `updateHandView`, `hero3Tick`), and is shown by the view it is in (`viewMode`), never by `handViewOn`, which only says the first-person hand exists (0.6.325, SPEC-155). Check it in a picture from behind.
 
 ## Phone, tablet and PC layouts
 - Every new panel, menu or button row is checked on a phone held upright (about 360 and 320 px wide), a phone on its side, a tablet and a PC. A panel that is fine on a PC can cover a phone's whole screen (0.6.176).
