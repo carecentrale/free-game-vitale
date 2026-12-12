@@ -6479,7 +6479,7 @@ test('0.6.172 and 0.6.184: below, a sword (or without one the pickaxe) hits a mo
     assert.ok(r.after < r.hp, 'the sword hit it: ' + JSON.stringify(r));
     assert.ok(r.noSword < r.after || r.noSword <= 0, 'without a sword the pickaxe hit it too: ' + JSON.stringify(r));
     await page.evaluate(() => { const g = window.gameTest, D = g.dun, en = g.enemies.find(e => e.below && !e.gone); D.hurt(D.run().hearts - 1); D.goTo(en.x - g.dunX0 - 0.5, en.z - g.dunZ0 - 0.5); });
-    await page.waitForFunction(() => !window.gameTest.dun.inside(), null, { timeout: 20000 });
+    await page.waitForFunction(() => !window.gameTest.dun.inside(), null, { timeout: 60000 });
     await page.waitForTimeout(500);
     const up = await page.evaluate(() => { const g = window.gameTest; return { head: g.isSolid(g.blockAt(Math.floor(g.pos[0]), Math.floor(g.pos[1] + 1.6), Math.floor(g.pos[2]))), inside: g.dun.inside(), below: g.enemies.filter(e => e.below).length }; });
     assert.ok(!up.inside && !up.head && up.below === 0, 'up in the world, not inside stone, no monster from below left: ' + JSON.stringify(up));
@@ -6547,10 +6547,17 @@ test('EPIC-8: defeat loses the unsealed dungeon bag; sealing at a rest stone kee
     await dunWaitIn(page);
     const a = await page.evaluate(() => { const D = window.gameTest.dun; const gems = window.gameTest.inv ? 0 : 0; D.next(); return D.run(); });
     await dunWaitIn(page);
-    const b = await page.evaluate(() => { const D = window.gameTest.dun, before = D.run(); D.hurt(99); return { before, inside: D.inside(), card: D.card() }; });
-    assert.ok(Object.keys(b.before.bag).length > 0, 'something in the dungeon bag');
-    assert.ok(!b.inside);
+    // 12 Dec 2026 (Nick): "You were defeated!" first, about 3 seconds of the Underhum below, then the card, which closes by itself
+    const b0 = await page.evaluate(() => { const D = window.gameTest.dun, before = D.run(); D.hurt(99); const dd = document.getElementById('dunDown'); return { before, inside: D.inside(), down: dd ? dd.innerText : '', card: D.card() }; });
+    assert.ok(Object.keys(b0.before.bag).length > 0, 'something in the dungeon bag');
+    assert.ok(b0.inside, 'still below while the Underhum sings'); assert.match(b0.down, /You were defeated!/); assert.ok(!b0.card, 'no card yet');
+    const b1 = await page.evaluate(() => { const D = window.gameTest.dun; D.frames(Array(20).fill(0.05)); return D.inside(); });
+    assert.ok(b1, 'after 1 second: still below');
+    const b = await page.evaluate(() => { const D = window.gameTest.dun; D.frames(Array(45).fill(0.05)); return { inside: D.inside(), down: !!document.getElementById('dunDown'), card: D.card() }; });
+    assert.ok(!b.inside, 'after 3 seconds: back up'); assert.ok(!b.down, 'the defeated line is gone');
     assert.match(b.card || '', /The Underhum sang you back to the stone\. Try again!/);
+    assert.doesNotMatch(b.card, /Back to the world/, 'no button to press');
+    await page.waitForFunction(() => !window.gameTest.dun.card(), null, { timeout: 15000 });   // the card closes by itself (4 seconds)
     // a run sealed at a rest stone (floor 5) keeps its bag
     const c = await page.evaluate(() => { const D = window.gameTest.dun; D.closeCard(); D.start('runeround', 'bold', null, 5); return true; });
     await dunWaitIn(page);
@@ -6733,8 +6740,9 @@ test('0.6.178: Go makes the arrow lead only to the quest\'s humstone; the row sh
   }, { device: PC, saves: [readyGame()] }));
 
 // 0.6.193 (Nick's report of 8 Dec 2026: following Clinkety Mine, the arrow led to a humstone 41 m away; once there it sent
-// him 2 km away, to an errand): at the quest's humstone the goal stays, the arrow does not jump to the errand, and the card opens.
-test('0.6.193: arriving at the followed quest\'s humstone keeps the goal (no jump to an errand) and opens the humstone\'s card', { skip, timeout: 180000 }, () =>
+// him 2 km away, to an errand): at the quest's humstone the goal stays and the arrow does not jump to the errand.
+// Humstones tap to join (Nick, 12 Dec 2026): arriving no longer opens the card; the stone hums in the Activity log, and a tap opens it.
+test('0.6.193: arriving at the followed quest\'s humstone keeps the goal (no jump to an errand); the stone hums in the Activity log and its card waits for a tap', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
     await page.waitForFunction(() => window.gameTest.dun.planned(), null, { timeout: 60000 });
@@ -6751,7 +6759,7 @@ test('0.6.193: arriving at the followed quest\'s humstone keeps the goal (no jum
       return out;
     });
     assert.ok(r.took && r.clicked && r.goal, 'a quest followed with an errand taken: ' + JSON.stringify(r));
-    await page.waitForFunction(() => !!window.gameTest.dun.card(), null, { timeout: 30000 });   // the humstone checks every half second of game time
+    await page.waitForFunction(() => /is humming\. Tap it to go in\./.test(document.getElementById('chatLines').textContent + document.getElementById('chatPeek').textContent), null, { timeout: 30000 });   // the humstone checks every half second of game time
     const a = await page.evaluate(() => {
       const g = window.gameTest, M = g.missions, D = g.dun, t = M.targets();
       return { goal: !!D.goal(), n: t.length, what: t[0] && t[0].what, card: D.card(), pending: D.pending(), events: D.events() };
@@ -6759,10 +6767,10 @@ test('0.6.193: arriving at the followed quest\'s humstone keeps the goal (no jum
     assert.ok(a.goal, 'the goal stays at the stone');
     assert.equal(a.n, 1, 'the arrow still has only the quest\'s humstone, not the errand: ' + JSON.stringify(a));
     assert.equal(a.what, 'Humstone');
-    assert.ok(/Enter/.test(a.card), 'the humstone\'s card opened with Enter');
-    // closing the card does not open it again while the child stands there
-    const b = await page.evaluate(async () => { const D = window.gameTest.dun; D.closeCard(); await new Promise(res => setTimeout(res, 2500)); return { card: !!D.card(), goal: !!D.goal(), html: /qfollow/.test(D.quests()) }; });
-    assert.ok(!b.card && b.goal && b.html, 'closed stays closed; the quest is still followed: ' + JSON.stringify(b));
+    assert.ok(!a.card, 'no card opens by itself: ' + a.card);
+    // standing there, the card still waits for a tap; the quest is still followed
+    const b = await page.evaluate(async () => { const D = window.gameTest.dun; await new Promise(res => setTimeout(res, 2500)); return { card: !!D.card(), goal: !!D.goal(), html: /qfollow/.test(D.quests()) }; });
+    assert.ok(!b.card && b.goal && b.html, 'no card; the quest is still followed: ' + JSON.stringify(b));
     // Nick, 8 Dec 2026: "once the dungeon is completed any indicator that the quest is completed?" The end card names the quest
     const id = await page.evaluate(() => { const D = window.gameTest.dun, id = D.pending(); D.openStone(id); const e = document.querySelector('[data-hum="go:run"]'); if (e) e.click(); return id; });
     await page.waitForFunction(() => window.gameTest.dun.inside() && !window.gameTest.dun.loading(), null, { timeout: 90000 });

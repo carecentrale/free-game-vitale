@@ -115,23 +115,26 @@ test('0.6.178: a goal inside a castle uses the castle floor; a parcel leads to t
 // 0.6.193 (Nick's report of 8 Dec 2026: "I get to the destination and then once I reach it it sends me somewhere else"):
 // reaching the quest's humstone cleared the goal, so the one arrow fell back to an errand 2 km away. Now the goal stays
 // until the child goes in or taps Stop, and arriving opens the humstone's card once (or says to tap it).
-test('0.6.193: arriving at the quest\'s humstone keeps the goal and opens its card once; walking away and back opens it again', () => {
+test('humstones tap to join (12 Dec 2026): arriving keeps the goal and the stone hums once; its card never opens by itself', () => {
   const a = game.slice(game.indexOf('// ---- Arriving at the quest\'s humstone'), game.indexOf('// ---- end of arriving at the quest\'s humstone'));
   assert.ok(a.length > 100, 'the block is marked');
   const arrive = new Function(a + '; return dunArrive;')();
   const g = { x: 0, z: 0 };
-  assert.equal(arrive(g, 41, false), '', 'far away: nothing');
-  assert.equal(arrive(g, 3, false), 'open', 'at the stone: the card opens');
-  assert.equal(arrive(g, 2, false), '', 'only once while standing there');
-  assert.equal(arrive(g, 8, false), '', 'a few steps away: still nothing');
-  assert.equal(arrive(g, 3, false), '', 'and back: not again');
-  assert.equal(arrive(g, 12, false), '', 'walked away');
-  assert.equal(arrive(g, 3, true), 'line', 'back again with another card open: a line says to tap the humstone');
-  assert.equal(arrive(null, 1, false), '');
+  assert.equal(arrive(g, 41), '', 'far away: nothing');
+  assert.equal(arrive(g, 3), 'hum', 'at the stone: it hums');
+  assert.equal(arrive(g, 2), '', 'only once while standing there');
+  assert.equal(arrive(g, 8), '', 'a few steps away: still nothing');
+  assert.equal(arrive(g, 3), '', 'and back: not again');
+  assert.equal(arrive(g, 12), '', 'walked away');
+  assert.equal(arrive(g, 3), 'hum', 'back again: it hums again');
+  assert.equal(arrive(null, 1), '');
   // the goal is no longer cleared on arrival: only going in (dunStart), Stop, another goal or the first dive's end clear it
   const upd = game.slice(game.indexOf('function updateHumstones('), game.indexOf('// ---- Arriving at the quest\'s humstone'));
   assert.ok(!/dunGoal\s*=\s*null/.test(upd), 'updateHumstones never clears the goal');
-  assert.ok(/arrived: 'You are here! Tap the humstone to go in\.'/.test(game));
+  assert.ok(!/openHumstone\(/.test(upd), 'walking up to a humstone never opens its card (only a tap does)');
+  assert.match(upd, /dunArrive\(o, [^)]*\)\) === 'hum'\) \{ addNote\(fillText\(DUN_TEXT\.humming/, 'the hum is a line in the Activity log');
+  assert.ok(/humming: 'The humstone of \{name\} is humming\. Tap it to go in\.'/.test(game));
+  assert.match(game, /if \(m\.hum\) \{ openHumstone\(m\); return; \}/, 'a tap on the stone opens the card');
 });
 
 // 0.6.201 (Nick's report of 8 Dec 2026, two pictures at a catapult range): following Catapult practice, the arrow still said

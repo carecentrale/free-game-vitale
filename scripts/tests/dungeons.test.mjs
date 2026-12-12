@@ -564,3 +564,38 @@ test('0.6.299 (Nick, 11 Dec 2026: 3D objects wherever they can stand for somethi
   assert.match(game, /dunKitModel\(dark \? 'blkDark' : 'blkStone'\)/, 'stone blocks from the kit (loaded with every look)');
   assert.match(game, /m\.material\.map && !m\.userData\.kitGeo\) m\.material\.map\.dispose\(\)/, 'dropping a piece never frees the kit\'s shared textures');
 });
+
+// Nick, 12 Dec 2026: out of hearts below, the child is first told plainly ("You were defeated!"), the Underhum sings for about
+// 3 seconds with the hero still below, then the usual card shows in the world and closes by itself (no Back to the world button).
+test('defeated below: "You were defeated!", 3 seconds of the Underhum, then the card closes by itself', () => {
+  const b = game.slice(game.indexOf('// ---- Defeated below (Nick, 12 Dec 2026) ----'), game.indexOf('// ---- end of defeated below ----'));
+  assert.ok(b.length > 200, 'the block is marked');
+  assert.match(b, /const DUN_DOWN_SECS = 3, DUN_BACK_SECS = 4;/);
+  assert.equal(A.DUN_TEXT.down, 'You were defeated!');
+  assert.doesNotMatch(JSON.stringify([A.DUN_TEXT.down, A.DUN_TEXT.downLine]), /\bdead\b|\bdie\b|kill|blood/i);
+  // run the block for real: the hero stays below for 3 seconds of frames, then comes up once, as a defeat
+  const ctx = { DG: { hearts: 0 }, tradePanel: null, vx: 1, vy: 1, vz: 1, exits: [], hums: [], els: [], DUN_TEXT: A.DUN_TEXT, esc: s => s };
+  ctx.document = { createElement: () => { const el = { remove() {} }; ctx.els.push(el); return el; }, body: { appendChild() {} } };
+  ctx.dunHumNote = (s, l) => ctx.hums.push(s); ctx.closeTrade = () => {};
+  ctx.dunExit = how => { ctx.exits.push(how); ctx.DG = null; };
+  vm.createContext(ctx);
+  vm.runInContext(b + ';this.dunDefeat = dunDefeat; this.dunDownTick = dunDownTick;', ctx);
+  ctx.dunDefeat();
+  assert.equal(ctx.DG.down, 3); assert.deepEqual(ctx.hums, [3], 'the Underhum sings for 3 seconds'); assert.match(ctx.els[0].innerHTML, /You were defeated!/);
+  assert.equal(ctx.vx + ctx.vy + ctx.vz, 0, 'the hero stops');
+  ctx.dunDefeat(); assert.equal(ctx.hums.length, 1, 'only once');
+  let frames = 0; while (ctx.DG && frames < 100) { assert.equal(ctx.dunDownTick(0.05), true); frames++; }
+  assert.ok(frames >= 59 && frames <= 61, 'about 3 seconds below: ' + frames);
+  assert.deepEqual(ctx.exits, ['defeated']);
+  assert.equal(ctx.dunDownTick(0.05), false, 'nothing once back up');
+  // wired in: hearts at 0 calls it, the frame and dunTick hold while down, and the card closes by itself
+  assert.match(game, /if \(DG\.hearts <= 0\) dunDefeat\(\);/);
+  assert.match(game, /function dunHurt\(n, line\) \{\n  if \(!DG \|\| DG\.down\) return;/);
+  assert.match(game, /if \(dunDownTick\(dt\)\) \{/);
+  assert.match(game, /if \(!paused && !\(DG && DG\.down\)\) update\(dt\);/);
+  assert.match(game, /dunCard\(DUN_TEXT\.defeated, \[fillText\(DUN_TEXT\.summary, \{ f: R\.cleared \}\)\], \{ auto: DUN_BACK_SECS \}\)/);
+  const card = game.slice(game.indexOf('function dunCard('), game.indexOf('// The rest stone card'));
+  assert.match(card, /\(auto \? '' : `<div class="qrow"><button class="qnot">/, 'no button on a card that closes by itself');
+  assert.match(card, /if \(auto\) setTimeout\(\(\) => \{ if \(tradePanel === tp\) closeTrade\(\); \}, auto \* 1000\);/);
+  assert.match(game, /if \(DG\.down && how !== 'defeated'\) how = 'defeated';/, 'walking out while down is still a defeat');
+});

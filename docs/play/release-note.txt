@@ -1,1 +1,2 @@
-Castle halls, rooms and passages are no longer dark: torches now hang on the inside walls of every castle and tower house, and light the stone around them.
+Walking up to a humstone no longer opens its card. The stone hums instead, and a line in the Activity log says so. Tap or click the humstone when you want to go in.
+Out of hearts in a dungeon? The game first says "You were defeated!", the Underhum sings for a moment, and then you are back up at the humstone by yourself. No button to press.

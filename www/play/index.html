@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.326">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.327">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -517,6 +517,11 @@
   /* The game's own yes/no box (0.6.181): warm panel, green pill to act, brown outline to cancel, round X in the corner */
   #askBox .abox{position:relative;background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(0,0,0,.25);padding:22px 18px 18px;width:min(440px,94vw);box-sizing:border-box;font-family:system-ui,sans-serif;font-size:17px;text-align:center}
   #askBox .atext{margin:16px 30px 18px;line-height:1.45;font-weight:600}
+  /* Defeated below (12 Dec 2026): "You were defeated!" over the dungeon while the Underhum sings; no button, it goes by itself */
+  #dunDown{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:56;pointer-events:none;background:rgba(10,12,25,.35)}
+  #dunDown .qbox{background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;padding:18px 26px;text-align:center;font-family:system-ui,sans-serif;font-weight:700;animation:dunDownIn .5s ease-out}
+  #dunDown .qmsg{font-size:17px;font-weight:600;margin-top:8px}
+  @keyframes dunDownIn{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
   #askBox .arow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
   #askBox .arow button{min-height:56px;min-width:120px;padding:10px 20px;border-radius:999px;font-size:17px;font-weight:800;cursor:pointer}
   #askBox .ayes{border:0;background:var(--wg);color:#fff;box-shadow:inset 0 -4px 0 var(--wgd)}
@@ -5778,7 +5783,7 @@ const DUN_TEXT = {
   glowDone: "You sang the whole of today's tune! The humstones ring gold.", go: 'Go', showMe: 'Show me', replay: 'Replay', shuffled: 'shuffled {n} times', shuffled1: 'shuffled once',
   shuffleAsk: 'Shuffle the rooms? Rewards go down {p}%.', yes: 'Yes', no: 'No', about: 'about {m} min', floors: '{n} floors', heroes2: '2+ heroes', heroes3: '3+ heroes',
   resting: 'Dungeons are resting for now.', partly: 'partly done', staysDays: 'stays {n} more days', staysDay: 'stays 1 more day', noErrands: 'No errands right now. Vendors and keepers have some.',
-  gems: '{n} gems', points: '{n} points', took: 'took {m} min', arrowSet: 'Follow the arrow to a glowing humstone.', arrowWhat: 'Humstone', arrived: 'You are here! Tap the humstone to go in.', questDone: 'Quest done: {name} ✓', following: 'Following', newList: 'New quests today!',
+  gems: '{n} gems', points: '{n} points', took: 'took {m} min', arrowSet: 'Follow the arrow to a glowing humstone.', arrowWhat: 'Humstone', arrived: 'You are here! Tap the humstone to go in.', humming: 'The humstone of {name} is humming. Tap it to go in.', questDone: 'Quest done: {name} ✓', following: 'Following', newList: 'New quests today!',
   humTitle: 'The humstone of {name}', delving: 'Delving level {n}', deepest: 'Deepest open: {band}', triesLeft: 'Tries left today: {n} of {of}',
   startAt: 'Start at', more: 'Dive deeper...', fewer: 'Less', triesFew: 'Tries left today: {n}', floor1: 'Floor 1', restAt: 'Rest stone, floor {n}', todayRun: "Today's run: {n} floors, about {m} min", dive: 'Dive deeper', enter: 'Enter', bye: 'Not now',
   pick: 'How bold do you feel?', ready: 'Ready', notReady: 'Not ready yet', teamShuffle: 'Shuffle the rooms (everyone taps Yes)', teamSetting: 'Your team goes in {s}: the gentlest choice of your grown-ups.', roomWaits: 'This room waits for a friend. Walk out keeps your bag.', locked: 'A grown-up can open this', restingNight: 'The way down is resting until midnight.', waitFriend: 'This door waits for a friend.',
@@ -5797,7 +5802,7 @@ const DUN_TEXT = {
     dunna: ['My lamp flickers blue near a door. I\'d look {way}.'] },
   ways: ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'],
   rest: 'Rest stone. Seal your bag, and it waits for you.', seal: 'Seal the bag', sealed: 'Bag sealed! It is safe in your own bag now.', keepGoing: 'Keep going', pickLower: 'Pick lower',
-  defeated: 'The Underhum sang you back to the stone. Try again!', lava: 'Too hot to hum near!', pit: 'Too deep to hum across!', home: 'A wrong note went home to be re-tuned.',
+  defeated: 'The Underhum sang you back to the stone. Try again!', down: 'You were defeated!', downLine: 'Listen... the Underhum is singing you home.', lava: 'Too hot to hum near!', pit: 'Too deep to hum across!', home: 'A wrong note went home to be re-tuned.',
   rattlerHome: 'The rattler giggled and sank away.', endLine: 'You reached the bottom of today\'s tune! The Underhum hums back.',
   tookLonger: 'This one took {m} minutes, longer than we guessed. Nice persistence!', tookShorter: 'This one took {m} minutes.', levelUp: 'Delving level {n}!',
   summary: 'Floors cleared: {f}', puzzlesBy: 'Puzzles solved', bagTitle: 'Dungeon bag', xp: 'Delving XP +{n}', reward: 'Reward: {r}', ok: 'Back to the world', empty: 'Empty',
@@ -10296,6 +10301,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.327', title: 'Humstones wait for a tap', items: [
+    'Walking up to a humstone no longer opens its card. The stone hums instead, and a line in the Activity log says so. Tap or click the humstone when you want to go in.',
+    'Out of hearts in a dungeon? The game first says "You were defeated!", the Underhum sings for a moment, and then you are back up at the humstone by yourself. No button to press.'] },
   { v: '0.6.326', title: 'Torches in the castles', items: [
     'Castle halls, rooms and passages are no longer dark: torches now hang on the inside walls of every castle and tower house, and light the stone around them.',
   ] },
@@ -14264,7 +14272,7 @@ const TUT_ROWS = [
     done: (S, ev) => ev.type === 'quests' },
   { id: 'first_dive_2', kind: 'dive', touch: 'Tap Go on First dive.', keys: 'Click Go on First dive.', hintT: "It's the gold one at the top.", glow: 'firstdive',
     done: (S, ev) => ev.type === 'firstdive' },
-  { id: 'first_dive_3', kind: 'dive', touch: 'Walk to the glowing humstone, then tap Enter.', keys: 'Walk to the glowing humstone, then click Enter.', hintT: 'Follow the yellow arrow.', noNext: true, arrow: true,
+  { id: 'first_dive_3', kind: 'dive', touch: 'Walk to the glowing humstone, tap it, then tap Enter.', keys: 'Walk to the glowing humstone, click it, then click Enter.', hintT: 'Follow the yellow arrow.', noNext: true, arrow: true,
     done: (S, ev) => ev.type === 'below' && !!ev.fd },
   { id: 'first_dive_4', kind: 'dive', speaker: 'dunna', below: true, touch: 'Every room is a puzzle. Find the clue and open the door!', hintT: 'Look at the walls. Stuck? Tap Hint.', hintK: 'Look at the walls. Stuck? Click Hint.',
     done: (S, ev) => ev.type === 'door' && !!ev.fd },
@@ -26159,7 +26167,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.326';
+const VERSION = '0.6.327';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33380,26 +33388,32 @@ function updateHumstones(dt) {
     o.group.visible = !(D.min > 1 && !dunTeamsOn());   // team humstones only show where Playing together is on (SPEC-088)
     for (const l of o.group.children) if (l.name === 'line') l.material.color.setHex(open ? (dunHero.glow ? 0xffd54a : 0x9fd8ff) : 0x55606a);
     if (open && Math.hypot(o.x - px, o.z - pz) < 4.5 && !dunHero.found.includes(D.id) && o.group.visible) dunFound(D.id, o.door ? 'dug' : 'walked');
+    // Humstones tap to join (Nick, 12 Dec 2026): a stone close by hums in the Activity log once; its card opens only on a tap
+    if (open && o.group.visible && !DG && dunArrive(o, Math.hypot(o.x - px, o.z - pz)) === 'hum') { addNote(fillText(DUN_TEXT.humming, { name: D.name }), { hint: true, ms: 4000 }); humBuzz(o); }
   }
   for (const [k, o] of humObjs) if (!near.has(k) || o.w !== worldN) { scene.remove(o.group); humObjs.delete(k); }
-  // 0.6.193: at the quest's humstone the goal stays (before, it was cleared here and the arrow jumped to an errand far away)
-  const ga = dunGoal && !DG ? dunArrive(dunGoal, Math.hypot(dunGoal.x - px, dunGoal.z - pz), anyPanelOpen()) : '';
-  if (ga) {
-    const o = [...humObjs.values()].find(x => Math.hypot(x.x - dunGoal.x, x.z - dunGoal.z) < 1.5 && x.group.visible);
-    if (ga === 'open' && o) openHumstone(o); else say(DUN_TEXT.arrived, 3000);   // no new record (a new kind needs Nick's yes)
-  }
+  // 0.6.193: at the quest's humstone the goal stays (before, it was cleared here and the arrow jumped to an errand far away).
+  // Humstones tap to join (Nick, 12 Dec 2026): arriving no longer opens the card; the stone hums (above) and waits for a tap.
+  for (const o of humObjs.values()) if (o.buzz > 0) { o.buzz = Math.max(0, o.buzz - 0.5); o.group.scale.setScalar(o.buzz > 0 ? 1.06 : 1); }
+}
+// A stone's hum: its lines brighten for a moment and a soft low note plays (made by the device, Sounds slider)
+function humBuzz(o) {
+  o.buzz = 2; o.group.scale.setScalar(1.06);
+  dunHumNote(1.2, 0.18);
 }
 // ---- Arriving at the quest's humstone (0.6.193, Nick's report of 8 Dec 2026: "I get to the destination and then it sends me somewhere else") ----
+// Humstones tap to join (Nick, 12 Dec 2026: "make it just hum in the activity window versus prompting"): every humstone, the
+// quest's included, now only hums: a line in the Activity log once, and its card opens when the child taps the stone.
 // Before, reaching the humstone cleared the quest's goal, so the one arrow fell back to an errand 2 km away and the child was
 // never told what to do. Now the goal stays until the child goes in (dunStart) or taps Stop; next to the stone the arrow hides
-// (closer than 6 m), and the humstone's card opens by itself once (or a line says to tap it, when another card is open).
-// It opens again only after the child walked more than 10 m away and came back. g: the goal; d: how far the hero is; busy: a card is open.
-function dunArrive(g, d, busy) {
+// (closer than 6 m), and the stone hums once (never opens its card by itself).
+// It hums again only after the child walked more than 10 m away and came back. g: the stone; d: how far the hero is.
+function dunArrive(g, d) {
   if (!g) return '';
   if (d > 10) { g.here = false; return ''; }
   if (g.here || d >= 4.5) return '';
   g.here = true;
-  return busy ? 'line' : 'open';
+  return 'hum';
 }
 // ---- end of arriving at the quest's humstone ----
 function dunFound(id, how) {
@@ -34281,6 +34295,22 @@ function dunTone(i) {
     o.connect(g); g.connect(C.destination); o.start(t); o.stop(t + 0.75);
   } catch (e) { /* no sound on this device: the bells still light */ }
 }
+// The Underhum's song (Nick, 12 Dec 2026): a soft low chord that swells and fades over secs, made by the device (no sound
+// file), following the Sounds slider. Used when a humstone hums nearby and when the hero is defeated below.
+function dunHumNote(secs, level) {
+  sfxLog.push('underhum'); if (sfxLog.length > 200) sfxLog.shift();
+  if (!audioStarted || audioQuit || document.hidden || !vol.sfx) return;
+  try {
+    const C = dunAudio || (dunAudio = new (window.AudioContext || window.webkitAudioContext)()), t = C.currentTime, out = C.createGain();
+    out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(level * VOL[vol.sfx], t + secs * 0.3);
+    out.gain.setValueAtTime(level * VOL[vol.sfx], t + secs * 0.7); out.gain.exponentialRampToValueAtTime(0.0001, t + secs);
+    out.connect(C.destination);
+    for (const [f, w] of [[110, 1], [164.81, 0.6], [220, 0.45], [277.18, 0.25]]) {
+      const o = C.createOscillator(), g = C.createGain(); o.type = 'sine'; o.frequency.value = f; o.detune.setValueAtTime(-8, t); o.detune.linearRampToValueAtTime(8, t + secs);
+      g.gain.value = w; o.connect(g); g.connect(out); o.start(t); o.stop(t + secs + 0.05);
+    }
+  } catch (e) { /* no sound on this device */ }
+}
 function dunBellFlash(rm, i) {
   const e = rm.pv && rm.pv['b' + i], f = e && (e.o.userData.face || e.o); if (!f) return;
   f.scale.setScalar(1.35); setTimeout(() => f.scale.setScalar(1), 350);
@@ -34580,7 +34610,7 @@ function dunFrame(dt) {
   // frames: a timer or an answer from the server)
   const out = () => DG && dunP && dunHeroOut();
   if (out()) dunHeroBack('between');
-  if (!paused) update(dt);
+  if (!paused && !(DG && DG.down)) update(dt);   // defeated: the hero stays still while the Underhum sings
   if (out()) dunHeroBack('update');
   updateOthers(dt);
   if (out()) dunHeroBack('others');
@@ -34596,6 +34626,7 @@ function dunFrame(dt) {
 }
 function dunTick(dt) {
   if (!dunP) return;
+  if (dunDownTick(dt)) { dunLight.position.set(px, py + 2.2, pz); dunKitTick(dt); return; }
   DG.secs += dt;
   dunLight.position.set(px, py + 2.2, pz);
   const lx = px - DUN_X0, lz = pz - DUN_Z0, ly = py - DUN_Y0;
@@ -34696,12 +34727,34 @@ function dunMonsterHome(m) {
   m.gone = true; sfx('defeat'); say(m.rattler ? DUN_TEXT.rattlerHome : DUN_TEXT.home, 1800); dunBagAdd('gem', 1); dunLogOnce('dungeon_monster', m.rattler ? 'rattler' : 'note', 5000);
 }
 function dunHurt(n, line) {
-  if (!DG) return;
+  if (!DG || DG.down) return;
   DG.hearts = Math.max(0, DG.hearts - n); DG.hurtT = 1.5; dunHudKey = '';
   sfx('hit'); if (line) say(line, 1500);
   const f = document.getElementById('dunFlash'); if (f) { f.style.opacity = '0.45'; setTimeout(() => { f.style.opacity = '0'; }, 160); }
-  if (DG.hearts <= 0) dunExit('defeated');
+  if (DG.hearts <= 0) dunDefeat();
 }
+// ---- Defeated below (Nick, 12 Dec 2026) ----
+// Out of hearts: first the child is told plainly ("You were defeated!"), then about DUN_DOWN_SECS of the Underhum's song
+// with the hero still below and everything stopped; then the usual card ("sang you back to the stone", floors cleared) shows
+// up in the world and closes by itself after DUN_BACK_SECS (a tap closes it sooner), with no button to press.
+const DUN_DOWN_SECS = 3, DUN_BACK_SECS = 4;
+function dunDefeat() {
+  if (!DG || DG.down) return;
+  DG.down = DUN_DOWN_SECS; vx = vy = vz = 0;
+  if (tradePanel) closeTrade();
+  const el = document.createElement('div'); el.id = 'dunDown';
+  el.innerHTML = `<div class="qbox"><div class="qtext" style="font-size:26px">${esc(DUN_TEXT.down)}</div><div class="qmsg">${esc(DUN_TEXT.downLine)}</div></div>`;
+  document.body.appendChild(el);
+  dunHumNote(DUN_DOWN_SECS, 0.3);
+}
+// The defeat's pause, from dunTick: true while the hero is down (nothing else below moves)
+function dunDownTick(dt) {
+  if (!DG || !DG.down) return false;
+  DG.down -= dt;
+  if (DG.down <= 0) { DG.down = 0.0001; dunExit('defeated'); }
+  return true;
+}
+// ---- end of defeated below ----
 function dunNextFloor(vault) {
   DG.cleared++; dunXp(DUN.xpFloor * (1 + dunBandOf(dunP.floor)));
   dunBagAdd('gem', 1 + dunBandOf(dunP.floor)); if (dunP.floor >= 11) dunBagAdd('lava_stone', 1); else dunBagAdd('stone', 2);
@@ -34751,6 +34804,8 @@ function setAvatarGlow(on) {
 // Coming back up: completed, sealed at a rest stone, walked out or defeated. The hero comes out at the humstone they used.
 function dunExit(how, sum = {}) {
   if (!DG) return;
+  if (DG.down && how !== 'defeated') how = 'defeated';   // walking out while down is still a defeat (the bag stays below)
+  { const dd = document.getElementById('dunDown'); if (dd) dd.remove(); }
   const R = DG, mins = Math.max(0, Math.round(R.secs / 60));
   const keep = how !== 'defeated', bag = R.bag;
   if (keep) for (const [id, n] of Object.entries(bag)) {
@@ -34775,6 +34830,7 @@ function dunExit(how, sum = {}) {
   const s = R.stone; px = s.x + 1.5; pz = s.z + 1.5; py = humTop(Math.floor(px), Math.floor(pz)) + 0.01; vx = vy = vz = 0;
   if (hitsBlocks(px, py, pz)) [px, py, pz] = R.back;
   if (dunGoal) dunGoal.here = true;   // 0.6.286 (Nick's report of 10 Dec 2026): coming up beside the quest's humstone never opens its card again at once
+  for (const o of humObjs.values()) if (Math.hypot(o.x - px, o.z - pz) <= 10) o.here = true;   // and the stone does not hum at once either
   dunUpSpot = [px, py, pz];
   placeCamera(0, true);
   dunHudShow(false);
@@ -34782,7 +34838,7 @@ function dunExit(how, sum = {}) {
   if (dunHero.glow) setAvatarGlow(true);
   saveGame();
   const items = Object.entries(bag).map(([id, n]) => n + ' ' + (ITEMS[id] ? ITEMS[id].name : id)).join(', ') || DUN_TEXT.empty;
-  if (how === 'defeated') dunCard(DUN_TEXT.defeated, [fillText(DUN_TEXT.summary, { f: R.cleared })]);
+  if (how === 'defeated') dunCard(DUN_TEXT.defeated, [fillText(DUN_TEXT.summary, { f: R.cleared })], { auto: DUN_BACK_SECS });   // back to the world by itself (Nick, 12 Dec 2026)
   else if (how === 'completed') {
     const subj = Object.entries(R.subjects).map(([k, n]) => (PZ_SUBJECT[k] || k) + ' ' + n).join(', ') || '0';
     dunCard(DUN_TEXT.endLine, [R.q ? fillText(DUN_TEXT.questDone, { name: dunTitle(dunById(R.id)) }) : '', fillText(DUN_TEXT.summary, { f: R.cleared }),   // 0.6.193: the quest's name, done (Nick: "any indicator that the quest is completed?")
@@ -34793,12 +34849,14 @@ function dunExit(how, sum = {}) {
   } else if (how === 'sealed') dunCard(DUN_TEXT.sealed, [DUN_TEXT.bagTitle + ': ' + items]);
   else if (how === 'left') say(DUN_TEXT.bagTitle + ': ' + items, 2500);
 }
-function dunCard(title, lines) {
+// auto: seconds until the card closes by itself (no button; a tap anywhere on it closes it sooner)
+function dunCard(title, lines, { auto = 0 } = {}) {
   if (tradePanel) closeTrade();
-  const el = document.createElement('div'); el.id = 'tradePanel'; tradePanel = { dunCard: true, el };
-  el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext" style="font-size:22px">${esc(title)}</div></div>` + lines.filter(Boolean).map(l => `<div class="qmsg">${esc(l)}</div>`).join('') + `<div class="qrow"><button class="qnot">${DUN_TEXT.ok}</button></div></div>`;
-  el.addEventListener('click', e => { if (e.target.closest('.qnot')) closeTrade(); });
+  const el = document.createElement('div'); el.id = 'tradePanel'; const tp = tradePanel = { dunCard: true, el, auto };
+  el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext" style="font-size:22px">${esc(title)}</div></div>` + lines.filter(Boolean).map(l => `<div class="qmsg">${esc(l)}</div>`).join('') + (auto ? '' : `<div class="qrow"><button class="qnot">${DUN_TEXT.ok}</button></div>`) + '</div>';
+  el.addEventListener('click', e => { if (auto || e.target.closest('.qnot')) closeTrade(); });
   document.body.appendChild(el); paused = true;
+  if (auto) setTimeout(() => { if (tradePanel === tp) closeTrade(); }, auto * 1000);
 }
 // The rest stone card: seal the bag (ends the run), keep going, or pick a lower setting (the bag stays)
 function dunRestCard() {

@@ -69,7 +69,7 @@ test('five steps of their own on the same bar, in the spec\'s words; Vital speak
   assert.equal(V.tutSteps.length, 9, 'Vital\'s first adventure keeps its nine steps');
   eq(V.tutDive.map(r => [V.tutLine(r, true, {}), V.tutHint(r, true, {})]), [
     ['Something new! Tap the chat button, then Quests.', 'The chat button is glowing.'], ['Tap Go on First dive.', "It's the gold one at the top."],
-    ['Walk to the glowing humstone, then tap Enter.', 'Follow the yellow arrow.'], ['Every room is a puzzle. Find the clue and open the door!', 'Look at the walls. Stuck? Tap Hint.'],
+    ['Walk to the glowing humstone, tap it, then tap Enter.', 'Follow the yellow arrow.'], ['Every room is a puzzle. Find the clue and open the door!', 'Look at the walls. Stuck? Tap Hint.'],
     ['Find the chest at the bottom and open it!', 'Take the stairs down.']]);
   assert.equal(V.tutLine(V.tutDive[0], false, {}), 'Something new! Click the chat button, then Quests.');
   for (const r of V.tutDive) assert.ok(!/\b(tap|finger)\b/i.test(V.tutLine(r, false, {}) + ' ' + V.tutHint(r, false, {})), 'computer wording speaks of touch: ' + r.id);
