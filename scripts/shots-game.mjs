@@ -79,6 +79,7 @@ export async function openGame(browser, base, device, o = {}) {
   await page.goto(base + '/play/' + (o.lang ? '?lang=' + o.lang : ''), { waitUntil: 'domcontentloaded' });   // ?lang: the owner's look at a language (SPEC-153 French and Spanish pictures)
   await page.waitForFunction(() => window.gameTest && typeof window.gameTest.stepFrames === 'function', null, { timeout: 120000 });
   await page.waitForTimeout(o.save === false ? 2500 : 4000);
+  await page.evaluate(() => { const D = window.gameTest.dayNight; if (D) D.at(Math.floor(Date.UTC(2026, 5, 1) / 1200000) * 1200000 + 330000); });   // SPEC-156: pictures at the Long Table (midday), never at night
   return page;
 }
 // Clear sky for a picture (SPEC-153): the game's weather comes from the seed and the shared clock (SPEC-096), so the clock of

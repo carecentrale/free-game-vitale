@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.330">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.331">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -1624,6 +1624,7 @@ function treeSpotMake(x, z) {
   const r = hash3(x, 71, z, seed + 7101);
   if (!(r < most / 100)) return null;
   if (!inPlay(x, z) || Math.hypot(x - CENTER, z - CENTER) < TREE_CLEAR) return null;
+  if (typeof rmClear === 'function' && rmClear(x, z)) return null;   // Roundmere's ice and banks (SPEC-157)
   const st = skyTreeAt(x, z);   // under or on a sky island (0.6.140, SPEC-076): only the island's own rare trees
   if (st !== undefined) return st;
   const home = treeHomeAt(x, z);
@@ -1710,6 +1711,7 @@ function decorAt(x, y, z) {
   if (y < WATER_Y || Math.hypot(x - CENTER, z - CENTER) < DECOR_CLEAR) return null;
   if (castlesOn() && castleCovers(x, z, 3)) return null;   // no trees in or against a castle
   if (maker >= 3 && roadAt(x, z)) return null;             // nor on a road (0.6.81)
+  if (typeof rmClear === 'function' && rmClear(x, z)) return null;   // nor on Roundmere's ice and banks (SPEC-157)
   if (treeTable) {   // real trees (0.6.132, SPEC-063): a stump, then a young tree, after a dragon has eaten one
     const rt = treeSpot(x, z);
     if (rt && rt.gy === y) {
@@ -1756,7 +1758,7 @@ function spireSpot(x, z) {
   let sp = null;
   if (inPlay(x, z) && Math.hypot(x - CENTER, z - CENTER) >= DECOR_CLEAR && BIOMES[biomeIndexAt(x, z)].zones && snowZoneAt(x, z) === 'rocks') {
     const gy = groundY(x, z);
-    if (gy >= WATER_Y && !(castlesOn() && castleCovers(x, z, 3)) && !(maker >= 3 && roadAt(x, z))) sp = { x, z, gy };
+    if (gy >= WATER_Y && !(castlesOn() && castleCovers(x, z, 3)) && !(maker >= 3 && roadAt(x, z)) && !(typeof rmClear === 'function' && rmClear(x, z))) sp = { x, z, gy };
   }
   spireCache.set(key, sp);
   return sp;
@@ -8420,7 +8422,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew || twinGate.out) return;   // twinGate: this hero plays in a newer window   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), wn: wanSave(), mf: mfSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), bn: bnSave(), cs: staffSave(), wn: wanSave(), mf: mfSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, subj: subjects, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -8505,6 +8507,7 @@ const BADGE_SET_TEXT = {
   teamdiver: { name: 'Team diver', what: 'team dungeons finished' },
   catapult: { name: 'Catapult range', what: 'catapult hits', names: ['Steady Arm', 'Sure Shot', 'Far Flinger', 'Range Champion'] },   // 0.6.195 (SPEC-103)
   winter: { name: 'Winter Lights', what: 'lanterns lit in one festival', names: ['Winter Lights'] },
+  beadnight: { name: 'Bead Night', what: 'Bead Nights at Roundmere', names: ['Bead Night'] },   // SPEC-157 (goes into the Sky watcher set with SPEC-159)
   wiseai: { name: 'Wise about AI', what: "the lesson How Mirelo's magic works, at his study desk", names: ['Wise about AI'] },   // SPEC-137 (working name, Lore Keeper R-013)   // 0.6.189 (SPEC-094)   // 0.6.165 (SPEC-088)   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
 };
 let BADGE_LADDER = [25, 75, 250, 800, 2500];
@@ -8522,6 +8525,7 @@ const BADGE_SETS = [
   { id: 'teamdiver', levels: () => TEAM_BADGES, count: () => dunHero.teamRuns || 0, open: () => playTogether !== 'off' },   // 0.6.165 (SPEC-088)
   { id: 'catapult', nogems: true, levels: () => CAT.badges, count: () => catHero.hits, open: () => !!CAT.on },   // 0.6.195 (SPEC-103): hits at the ranges, no gems
   { id: 'winter', levels: () => [WL_GOAL], count: () => wlBadgeCount(), open: () => true, extra: () => wlToday() ? '' : WL_TEXT.later },   // 0.6.189 (SPEC-094): 10 lanterns in one festival
+  { id: 'beadnight', nogems: true, levels: () => [1], count: () => (bn && bn.got.length ? 1 : 0), open: () => true },   // SPEC-157: gems come with each Bead Night (bead_gems)
   { id: 'wiseai', levels: () => [1], count: () => (mir && mir.teach && mir.teach.ai ? 1 : 0), open: () => !!(mir && mir.teach && mir.teach.ai) || deskAvail() },   // SPEC-137: How Mirelo's magic works
   { id: 'skyspot', nogems: true, levels: () => [SKYDO.spotBadge], count: () => (skyHero.things ? skyHero.things.spotsEver : 0), open: () => skyParentOn() },   // SPEC-147: Sky spotter (working name)
   { id: 'skyround', nogems: true, levels: () => [1], count: () => (skyHero.things ? skyHero.things.rounds : 0), open: () => skyParentOn() },   // SPEC-147: Round the Skyround (working name)
@@ -9016,6 +9020,7 @@ function dnLight() {
   hemi.intensity = 0.9 * k; sun.intensity = 0.9 * k;
   hemi.color.copy(HEMI_DAY).lerp(dnTintCol, night * 0.7).lerp(DN_WARM, warm * 0.3).lerp(HEMI_CAVE, caveDim);
   sun.color.copy(SUN_DAY).lerp(dnTintCol, night * 0.7).lerp(DN_WARM, warm * 0.45).lerp(SUN_CAVE, caveDim);
+  if (typeof nsMoonTint === 'object' && nsMoonLight > 0) hemi.color.lerp(nsMoonTint, night * 0.25 * nsMoonLight);   // SPEC-157: the moons tint the night (never darker)
 }
 // Settings, Looks and sound: Night brightness and Simple sky (with the warning on an older phone)
 function dnSettingsHtml() {
@@ -9040,8 +9045,323 @@ function dnSettingsTap(t) {
   return true;
 }
 // ---- end of day and night in the world ----
+// ---- The night sky (SPEC-157, EPIC-20) ----
+// Stars that turn round the Holdstill (fixed in the north), the twelve star pictures (the PM's table, www/data/star-pictures.csv,
+// copied here so nothing is fetched), the three moons Borda, Onda and Tinni on one sideways eight (the Forever Dance, one
+// step a night, 33 nights a dance), their phases from the sun's side, the moons' paths on the water, the Morelings over the
+// tundra and homesparks. The same near sky in every verse: nothing here uses the world's seed, only fixed numbers and the
+// shared clock, so every device and every world agrees. Drawn with a fixed set of meshes made at start (one draw for all
+// the stars); nothing is sent and no record is made.
+const NS_STAR_CSV = `picture,star,ra_hours,dec_degrees,brightness_1_to_3
+The First Egg,1,2.0,49,3
+The First Egg,2,1.56,46,2
+The First Egg,3,2.44,46,2
+The First Egg,4,1.48,40,2
+The First Egg,5,2.52,40,2
+The First Egg,6,1.65,34,1
+The First Egg,7,2.35,34,1
+The First Egg,8,2.0,32,2
+The Skimstone Three,1,3.95,17,2
+The Skimstone Three,2,4.5,19,3
+The Skimstone Three,3,4.54,19.3,2
+The Skimstone Three,4,5.05,15,2
+The Long Table,1,6.06,5,2
+The Long Table,2,6.4,5,2
+The Long Table,3,6.73,5,2
+The Long Table,4,7.4,5,2
+The Long Table,5,7.74,5,2
+The Long Table,6,8.07,5,2
+The Lanternmast,1,9.5,50,2
+The Lanternmast,2,9.5,56,2
+The Lanternmast,3,9.5,62,2
+The Lanternmast,4,9.5,68,2
+The Lanternmast,5,9.5,74,3
+The Holdstill,1,0.0,90,3
+The Umbrella,1,10.81,30,2
+The Umbrella,2,11.04,35,2
+The Umbrella,3,11.5,37,3
+The Umbrella,4,11.96,35,2
+The Umbrella,5,12.19,30,2
+The Umbrella,6,11.5,26,1
+The Umbrella,7,11.5,20,2
+The Umbrella,8,11.65,18,1
+The Deepfoot,1,13.46,4,2
+The Deepfoot,2,13.73,4,2
+The Deepfoot,3,14.27,4,2
+The Deepfoot,4,14.54,4,2
+The Deepfoot,5,13.46,12,2
+The Deepfoot,6,14.54,12,2
+The Deepfoot,7,14.74,16,2
+The Deepfoot,8,14.88,11,1
+The Deepfoot,9,14.81,6,1
+The Whenkle Shell,1,16.5,45,2
+The Whenkle Shell,2,16.69,46,1
+The Whenkle Shell,3,16.78,43,1
+The Whenkle Shell,4,16.5,41,1
+The Whenkle Shell,5,16.12,43,1
+The Whenkle Shell,6,16.03,48,1
+The Whenkle Shell,7,16.5,52,2
+The Imp's Hat,1,18.0,16,2
+The Imp's Hat,2,19.0,16,2
+The Imp's Hat,3,18.5,29,3
+The Imp's Hat,4,18.36,23,1
+The Imp's Hat,5,18.71,22,1
+The Keeping Bell,1,20.5,43,2
+The Keeping Bell,2,20.17,39,2
+The Keeping Bell,3,20.83,39,2
+The Keeping Bell,4,20.01,32,2
+The Keeping Bell,5,20.99,32,2
+The Keeping Bell,6,20.5,29,3
+The Climbing Lark,1,21.6,-10,1
+The Climbing Lark,2,21.8,-5,2
+The Climbing Lark,3,22.0,0,2
+The Climbing Lark,4,22.2,5,2
+The Climbing Lark,5,22.4,10,3
+The Open Door,1,0.0,58.5,2
+The Open Door,2,23.44,61.9,2
+The Open Door,3,22.78,60.4,2
+The Open Door,4,22.49,55.0,2
+The Open Door,5,22.78,49.6,2
+The Open Door,6,23.44,48.1,2
+`;
+// Picture names (lines) and the words of the night sky
+const NS_TEXT = { spark: 'Did you see that? Quick, hum one note and send it home!',
+  'The First Egg': 'The First Egg', 'The Skimstone Three': 'The Skimstone Three', 'The Long Table': 'The Long Table', 'The Lanternmast': 'The Lanternmast',
+  'The Holdstill': 'The Holdstill', 'The Umbrella': 'The Umbrella', 'The Deepfoot': 'The Deepfoot', 'The Whenkle Shell': 'The Whenkle Shell',
+  "The Imp's Hat": "The Imp's Hat", 'The Keeping Bell': 'The Keeping Bell', 'The Climbing Lark': 'The Climbing Lark', 'The Open Door': 'The Open Door' };
+// Names that stay (SUP-014): the moons
+const NS_MOONS = [{ id: 'borda', name: 'Borda', col: 0xffbf6a }, { id: 'onda', name: 'Onda', col: 0xf3efe6 }, { id: 'tinni', name: 'Tinni', col: 0x8fc4ff }];
+var NSKY = { sparkEvery: 90, sparkFrom: 14, sparkTo: 21, moonSize: 2.5, beadEvery: 33, beadNotice: 3, beadGems: 25, roundmere: 1 };
+function setNightSkySettings(v) {
+  const n = (k, d, lo, hi) => Number.isFinite(v[k]) ? Math.max(lo, Math.min(hi, v[k])) : d;
+  NSKY.sparkEvery = n('sky_spark_every', 90, 10, 600); NSKY.sparkFrom = Math.round(n('sky_spark_from', 14, 1, 30)); NSKY.sparkTo = Math.round(n('sky_spark_to', 21, 1, 30));
+  NSKY.moonSize = n('moon_size', 2.5, 1, 4); NSKY.beadEvery = Math.round(n('bead_every', 33, 5, 99)); NSKY.beadNotice = Math.round(n('bead_notice', 3, 0, 10));
+  const was = NSKY.roundmere;
+  NSKY.beadGems = Math.round(n('bead_gems', 25, 0, 200)); NSKY.roundmere = n('roundmere_on', 1, 0, 1) ? 1 : 0;
+  if (was !== NSKY.roundmere) { treeCache.clear(); spireCache.clear(); }   // Roundmere's banks clear their trees and spires
+}
+// The table, read once: [{ pic, star, ra (hours), dec (degrees), b (1 to 3) }]
+const NS_PICS = NS_STAR_CSV.trim().split('\n').slice(1).map(l => { const p = l.split(','); return { pic: p[0], star: +p[1], ra: +p[2], dec: +p[3], b: +p[4] }; });
+const NS_LAT = 50 * Math.PI / 180;   // how high the Holdstill stands over the north
+// A place on the star sphere (right ascension in hours, declination in degrees) in the sky's own frame: y is the Holdstill
+const nsCel = (ra, dec) => { const r = ra / 24 * Math.PI * 2, d = dec * Math.PI / 180; return [Math.cos(d) * Math.cos(r), Math.sin(d), Math.cos(d) * Math.sin(r)]; };
+// How far the stars have turned (radians) at a moment: a quarter turn in one night
+const nsTurn = ms => { const night = STAFF.dayLen * 60e3 * (STAFF.parts[5] / (STAFF.parts.reduce((a, b) => a + b, 0) || 1)); return (ms / (4 * night)) * Math.PI * 2 % (Math.PI * 2); };
+// From the sky's frame to the world (east +x, up +y, south +z), turned by a
+const nsToWorld = (c, a) => {
+  const x = c[0] * Math.cos(a) - c[2] * Math.sin(a), y = c[1], z = c[0] * Math.sin(a) + c[2] * Math.cos(a);
+  const sP = Math.sin(NS_LAT), cP = Math.cos(NS_LAT);
+  return [x, y * sP + z * cP, -y * cP + z * sP];
+};
+// The Forever Dance: where each moon is on the eight (u) on a night, one step a night and a little through it
+function nsMoonsAt(ms) {
+  const D = staffDayAt(ms), sum = STAFF.parts.reduce((a, b) => a + b, 0) || 1, f = (D.at || 0) / (STAFF.dayLen * 60);
+  const base = (D.num + f) / NSKY.beadEvery * Math.PI * 2;
+  return NS_MOONS.map((m, k) => {
+    const u = base + k * Math.PI * 2 / 3, az = 1.05 * Math.sin(u), el = 0.66 + 0.42 * Math.sin(u) * Math.cos(u);
+    return { ...m, u, dir: [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)] };
+  });
+}
+// How much of a moon is lit as seen from the land (0 new to 1 full): half of one minus the cosine of the moon-sun angle
+const nsPhase = (moon, sun) => (1 - (moon[0] * sun[0] + moon[1] * sun[1] + moon[2] * sun[2])) / 2;
+// Homesparks: a slot of one second has a spark when its hash says so: one every sky_spark_every seconds on average, one
+// every 8 seconds on the Homespark days (14 to 21 November, Toronto calendar)
+function nsSparkAt(ms, dayStr) {
+  const s = Math.floor(ms / 1000), [y, mo, d] = String(dayStr || '').split('-').map(Number);
+  const days = mo === 11 && d >= NSKY.sparkFrom && d <= NSKY.sparkTo, every = days ? 8 : NSKY.sparkEvery;
+  if (hash3(s, 157, 11, 90157) >= 1 / every) return null;
+  return { slot: s, a: hash3(s, 3, 7, 157) * Math.PI * 2, el: 0.6 + 0.5 * hash3(s, 5, 9, 157), dir: hash3(s, 8, 2, 157) < 0.5 ? 1 : -1, off: hash3(s, 1, 1, 157) * 0.3, days };
+}
+// ---- Roundmere and Bead Night: the rules (SPEC-157 parts E and F) ----
+// Roundmere is one round frozen lake in every world, in the snow land nearest the start, from the seed and the land only.
+// It is drawn (ice, banks, lanterns, huts), never written into blocks: the land-maker's blocks stay the same. Searched once
+// per world in square rings of RM_STEP blocks round the start, the nearest spot first, where the whole lake is snow land,
+// level within 2 blocks, above the sea and clear of castles.
+var RM_R = 14, RM_BANKS = 30, RM_SAFE = 40, RM_STEP = 24, RM_CLEAR = RM_R + 5;   // var: the land code above can ask before this line has run
+var rmMemo = null;
+function rmFlat(x, z) {   // every 2nd block must be level within 2; then the true lowest and highest of every block
+  let lo = Infinity, hi = -Infinity;
+  const R = RM_R + 3;
+  for (let dz = -R; dz <= R; dz += 2) for (let dx = -R; dx <= R; dx += 2) {
+    if (dx * dx + dz * dz > R * R) continue;
+    const g = groundY(x + dx, z + dz);
+    if (g < lo) lo = g;
+    if (g > hi) hi = g;
+    if (hi - lo > 2 || lo < WATER_Y) return null;
+  }
+  for (let dz = -R; dz <= R; dz++) for (let dx = -R + (dz & 1 ? 0 : 1); dx <= R; dx += 2 - (dz & 1)) {
+    if (dx * dx + dz * dz > R * R) continue;
+    const g = groundY(x + dx, z + dz);
+    if (g < lo) lo = g;
+    if (g > hi) hi = g;
+  }
+  return { lo, hi };
+}
+function rmSnow(x, z) { return BIOMES[biomeIndexAt(x, z)].name === 'tundra'; }
+function rmOk(x, z) {
+  if (!inPlay(x - 50, z - 50) || !inPlay(x + 50, z + 50) || Math.hypot(x - CENTER, z - CENTER) < 80) return null;
+  if (!rmSnow(x, z)) return null;
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (!rmSnow(Math.round(x + Math.cos(a) * (RM_R + 8)), Math.round(z + Math.sin(a) * (RM_R + 8)))) return null; }
+  if (castlesOn() && castleCovers(x, z, RM_R + 14)) return null;
+  return rmFlat(x, z);
+}
+// The lake: { x, z, y (the ice's height: the top of the highest block under it), lo (the lowest ground there) } or null
+function rmSpot() {
+  if (!NSKY || !RM_R) return null;
+  const key = seed + ':' + castlesOn() + ':' + NSKY.roundmere;
+  if (rmMemo && rmMemo.key === key) return rmMemo.at;
+  let at = null;
+  if (NSKY.roundmere) for (let ring = 1; !at && ring * RM_STEP < PLAY - 60; ring++) {
+    let best = null;
+    for (let i = -ring; i <= ring; i++) for (const [a, b] of [[i, -ring], [i, ring], [-ring, i], [ring, i]]) {
+      const x = CENTER + a * RM_STEP + Math.floor(hash3(a, 157, b, seed + 15701) * 9) - 4, z = CENTER + b * RM_STEP + Math.floor(hash3(a, 158, b, seed + 15702) * 9) - 4;
+      const d = Math.hypot(x - CENTER, z - CENTER);
+      if (best && d >= best.d) continue;
+      const f = rmOk(x, z);
+      if (f) best = { x, z, d, y: f.hi + 1, lo: f.lo + 1 };
+    }
+    if (best) at = { x: best.x, z: best.z, y: best.y, lo: best.lo };
+  }
+  rmMemo = { key, at };
+  return at;
+}
+// Is (x, z) within r blocks of Roundmere's middle?
+function rmNear(x, z, r) { const R = rmSpot(); return !!R && (x - R.x) * (x - R.x) + (z - R.z) * (z - R.z) < r * r; }
+// No trees, spires or scenery on the lake and its banks
+function rmClear(x, z) { return rmNear(x, z, RM_CLEAR); }
+// Bead Night: the night of every bead_every-th day of the shared clock (day numbers 0, 33, 66, ...), its Night Watch
+// (the day's last part). The same night in every world and every verse.
+function bnAt(ms) {
+  const D = staffDayAt(ms), E = NSKY.beadEvery, day = Math.ceil(D.num / E) * E, left = day - D.num;
+  return { num: day, left, now: left === 0 && D.part === 5, f: left === 0 && D.part === 5 ? D.into / D.len : 0, part: D.part, prev: Math.floor((D.num - 1) / E) * E, today: D.num };
+}
+// What happens on the banks at a share f (0 to 1) of the Night Watch (SUP-023 part 10)
+const BN_STEPS = [['low', 0], ['count', 0.06], ['bead', 0.1], ['dragons', 0.14], ['hum', 0.18]];
+const bnStep = f => { let s = ''; for (const [k, a] of BN_STEPS) if (f >= a) s = k; return s; };
+// The quest log row shows from bead_notice days before until the night is over
+const bnShows = B => B.left <= NSKY.beadNotice;
+// ---- end of night sky rules ----
+// ---- The night sky on screen (SPEC-157, EPIC-20) ----
+const NS_MAX = 4000 + 80;   // the owner's most stars and the pictures' stars: the buffer never grows
+const nsStarGeo = new THREE.BufferGeometry();
+{
+  const pos = new Float32Array(NS_MAX * 3), col = new Float32Array(NS_MAX * 3), size = new Float32Array(NS_MAX), tw = new Float32Array(NS_MAX);
+  const tint = [[0.81, 0.88, 1], [1, 1, 1], [1, 0.89, 0.63], [1, 0.7, 0.62]];
+  let i = 0;
+  for (const s of NS_PICS) {   // the pictures' stars first, so Simple sky keeps all of them
+    const c = nsCel(s.ra, s.dec); pos.set(c.map(v => v * 165), i * 3);
+    col.set(s.b === 3 ? [1, 0.97, 0.88] : [0.92, 0.95, 1], i * 3); size[i] = [0, 2.6, 3.4, 4.6][s.b]; tw[i] = s.pic === "The Imp's Hat" && s.b === 3 ? 2 : hash3(i, 1, 2, 3157); i++;
+  }
+  for (let k = 0; i < NS_MAX; k++, i++) {
+    const zz = hash3(k, 1, 0, 1570) * 2 - 1, a = hash3(k, 2, 0, 1570) * Math.PI * 2, r = Math.sqrt(1 - zz * zz), h = hash3(k, 3, 0, 1570);
+    pos.set([r * Math.cos(a) * 165, zz * 165, r * Math.sin(a) * 165], i * 3);
+    col.set(tint[h < 0.4 ? 0 : h < 0.8 ? 1 : h < 0.96 ? 2 : 3], i * 3); size[i] = 1.1 + 1.3 * hash3(k, 4, 0, 1570) ** 2; tw[i] = hash3(k, 5, 0, 1570);
+  }
+  nsStarGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); nsStarGeo.setAttribute('scol', new THREE.BufferAttribute(col, 3));
+  nsStarGeo.setAttribute('ssize', new THREE.BufferAttribute(size, 1)); nsStarGeo.setAttribute('stw', new THREE.BufferAttribute(tw, 1));
+}
+const NS_PIC_N = NS_PICS.length;
+const nsStarMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, fog: false,
+  uniforms: { time: { value: 0 }, fade: { value: 0 }, twinkle: { value: 1 }, pxr: { value: Math.min(2, window.devicePixelRatio || 1) } },
+  vertexShader: 'attribute vec3 scol; attribute float ssize; attribute float stw; uniform float time; uniform float fade; uniform float twinkle; uniform float pxr; varying vec3 vC; varying float vA;' +
+    'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float t = 1.0 + twinkle * 0.22 * sin(time * (1.3 + stw * 2.7) + stw * 40.0);' +
+    ' gl_PointSize = ssize * pxr * t; vC = scol; vA = fade * min(1.0, t);' +
+    ' if (stw > 1.5) { float k = floor(mod(time * (0.4 + 0.6 * twinkle), 3.0)); vC = k < 0.5 ? vec3(1.0, 0.4, 0.4) : k < 1.5 ? vec3(0.45, 1.0, 0.5) : vec3(0.5, 0.65, 1.0); } }',
+  fragmentShader: 'varying vec3 vC; varying float vA; void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vC, vA * smoothstep(0.5, 0.08, d)); }',
+});
+const nsStars = new THREE.Points(nsStarGeo, nsStarMat);
+nsStars.matrixAutoUpdate = false; nsStars.frustumCulled = false; nsStars.renderOrder = -0.5;
+skyGroup.add(nsStars);
+// The moons: a round face lit on the sun's side (a real phase), a soft halo (not with Simple sky) and a path on the water
+const nsMoonMat = c => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false,
+  uniforms: { col: { value: new THREE.Color(c) }, sunL: { value: new THREE.Vector3(0, 0, 1) }, alpha: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform vec3 col; uniform vec3 sunL; uniform float alpha; varying vec2 vUv; void main() { vec2 p = vUv * 2.0 - 1.0; float r2 = dot(p, p); if (r2 > 1.0) discard;' +
+    ' vec3 n = vec3(p, sqrt(1.0 - r2)); float lit = smoothstep(-0.04, 0.12, dot(n, sunL)); float spot = 0.9 + 0.1 * smoothstep(0.55, 0.85, 0.5 + 0.25 * sin(p.x * 5.3 + 1.7) * sin(p.y * 4.1 + 0.6) + 0.25 * sin(p.x * 11.0 - p.y * 3.0));' +
+    ' gl_FragColor = vec4(col * (0.1 + 0.95 * lit) * spot, alpha * smoothstep(1.0, 0.94, r2)); }' });
+const nsHaloTex = softTexture([[0, 'rgba(255,255,255,0.5)'], [0.35, 'rgba(255,255,255,0.18)'], [1, 'rgba(255,255,255,0)']]);
+const nsPathGeo = new THREE.PlaneGeometry(2.6, 110); nsPathGeo.rotateX(-Math.PI / 2); nsPathGeo.translate(0, 0, 55);
+const nsMoonObjs = NS_MOONS.map(m => {
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), nsMoonMat(m.col)); face.renderOrder = -0.4;
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: nsHaloTex, color: m.col, depthWrite: false, fog: false, transparent: true }));
+  const path = new THREE.Mesh(nsPathGeo, new THREE.MeshBasicMaterial({ color: m.col, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  skyGroup.add(face, halo); scene.add(path);
+  return { m, face, halo, path };
+});
+// The Morelings: a long line of faint soft lights over the tundra at night
+const nsMoreGeo = new THREE.BufferGeometry();
+{ const n = 36, p = new Float32Array(n * 3), c = new Float32Array(n * 3), s = new Float32Array(n), t = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = -1.3 + 2.6 * i / (n - 1), el = 0.18 + 0.32 * Math.sin((i / (n - 1)) * Math.PI); p.set([Math.sin(a) * Math.cos(el) * 150, Math.sin(el) * 150, -Math.cos(a) * Math.cos(el) * 150], i * 3);
+    c.set(i % 3 === 0 ? [0.7, 1, 0.85] : i % 3 === 1 ? [0.85, 0.8, 1] : [0.75, 0.9, 1], i * 3); s[i] = 5 + 3 * hash3(i, 2, 3, 9157); t[i] = hash3(i, 7, 7, 9157); }
+  nsMoreGeo.setAttribute('position', new THREE.BufferAttribute(p, 3)); nsMoreGeo.setAttribute('scol', new THREE.BufferAttribute(c, 3));
+  nsMoreGeo.setAttribute('ssize', new THREE.BufferAttribute(s, 1)); nsMoreGeo.setAttribute('stw', new THREE.BufferAttribute(t, 1)); }
+const nsMoreMat = nsStarMat.clone(); nsMoreMat.uniforms = THREE.UniformsUtils.clone(nsStarMat.uniforms);
+const nsMore = new THREE.Points(nsMoreGeo, nsMoreMat); nsMore.frustumCulled = false; nsMore.visible = false;
+skyGroup.add(nsMore);
+// One homespark at a time: a thin bright streak
+const nsSpark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+nsSpark.visible = false; skyGroup.add(nsSpark);
+var nsMoonTint = new THREE.Color(1, 1, 1), nsMoonLight = 0;   // the moons' colour on the night light (dnLight)
+let nsClock = 0, nsSparkSeen = null;
+const nsV = new THREE.Vector3(), nsR = new THREE.Vector3(), nsU = new THREE.Vector3(), nsF = new THREE.Vector3(), nsBasis = new THREE.Matrix4(), nsRot = new THREE.Matrix4();
+function nsFrame(dt, S, ms) {
+  nsClock += dt;
+  const night = S.dayOnly ? 0 : 1 - S.L, simple = dnSimple, cam = camera.position, rain = typeof wxState === 'object' && wxState ? wxState.f || 0 : 0;
+  // stars: fade in from the Lantern Feast, out during the Waking Bell; faint in rain; turned round the Holdstill
+  const fade = Math.max(0, Math.min(1, night * 1.15 - 0.05)) * (1 - 0.7 * rain);
+  nsStars.visible = fade > 0.01;
+  if (nsStars.visible) {
+    const sP = Math.sin(NS_LAT), cP = Math.cos(NS_LAT);
+    nsBasis.makeBasis(nsV.set(1, 0, 0), nsU.set(0, sP, -cP), nsF.set(0, cP, sP)); nsRot.makeRotationY(-nsTurn(ms));
+    nsStars.matrix.copy(nsBasis).multiply(nsRot); nsStars.matrix.setPosition(cam); nsStars.matrixWorldNeedsUpdate = true;
+    nsStarGeo.setDrawRange(0, NS_PIC_N + (simple ? DN.starsSimple : DN.stars));
+    nsStarMat.uniforms.fade.value = fade; nsStarMat.uniforms.time.value = nsClock; nsStarMat.uniforms.twinkle.value = calmMotion ? 0 : 1;
+  }
+  // the moons
+  const M = nsMoonsAt(ms), size = 10 * NSKY.moonSize, sd = [sunDir.x, sunDir.y, sunDir.z];
+  nsMoonTint.setRGB(0, 0, 0); let wsum = 0;
+  for (let k = 0; k < 3; k++) {
+    const o = nsMoonObjs[k], d = M[k].dir, a = night * 0.96 + (1 - night) * 0.28;
+    o.face.position.set(cam.x + d[0] * 150, cam.y + d[1] * 150, cam.z + d[2] * 150); o.face.scale.setScalar(size); o.face.lookAt(cam);
+    nsR.set(1, 0, 0).applyQuaternion(o.face.quaternion); nsU.set(0, 1, 0).applyQuaternion(o.face.quaternion); nsF.set(0, 0, 1).applyQuaternion(o.face.quaternion);
+    o.face.material.uniforms.sunL.value.set(nsR.x * sd[0] + nsR.y * sd[1] + nsR.z * sd[2], nsU.x * sd[0] + nsU.y * sd[1] + nsU.z * sd[2], nsF.x * sd[0] + nsF.y * sd[1] + nsF.z * sd[2]);
+    o.face.material.uniforms.alpha.value = a * (1 - 0.5 * rain);
+    o.halo.visible = !simple && night > 0.05; o.halo.position.copy(o.face.position); o.halo.scale.setScalar(size * 2.6); o.halo.material.opacity = 0.5 * night * nsPhase(d, sd) * (1 - rain);
+    const w = night * Math.max(0, d[1]) * nsPhase(d, sd); wsum += w; nsMoonTint.r += ((M[k].col >> 16) & 255) / 255 * w; nsMoonTint.g += ((M[k].col >> 8) & 255) / 255 * w; nsMoonTint.b += (M[k].col & 255) / 255 * w;
+    // the shining path on the sea and lakes, from the hero toward the moon (land above the water hides it)
+    o.path.visible = night > 0.2 && !dunP && cam.y < WATER_Y + 40;
+    if (o.path.visible) { o.path.position.set(cam.x, WATER_Y + 0.52, cam.z); o.path.rotation.y = Math.atan2(d[0], d[2]); o.path.material.opacity = 0.32 * night * nsPhase(d, sd) * Math.min(1, d[1] * 2.5) * (1 - rain); }
+  }
+  if (wsum > 0) nsMoonTint.multiplyScalar(1 / wsum); else nsMoonTint.setRGB(1, 1, 1);
+  nsMoonLight = Math.min(1, wsum);
+  // the Morelings: only over the tundra, at night
+  const land = Number.isFinite(px) ? BIOMES[biomeIndexAt(Math.floor(px), Math.floor(pz))].name : '';
+  nsMore.visible = night > 0.3 && land === 'tundra';
+  if (nsMore.visible) { nsMore.position.copy(cam); nsMoreMat.uniforms.fade.value = 0.55 * night * (1 - rain); nsMoreMat.uniforms.time.value = nsClock * 0.4; nsMoreMat.uniforms.twinkle.value = calmMotion ? 0 : 1; }
+  // homesparks: a quick silver streak high above the clouds (with Calm motion, a slow fading line that does not move)
+  nsSpark.visible = false;
+  if (night > 0.6 && !rain) {
+    const now = Math.floor(ms / 1000), life = calmMotion ? 2.5 : 0.7;
+    for (const s of [now, now - 1, now - 2]) {
+      const H = nsSparkAt(s * 1000, torontoDay(ms)); if (!H) continue;
+      const t = (ms / 1000 - s - H.off) / life; if (t < 0 || t > 1) continue;
+      const c = Math.cos(H.el), dir = [Math.sin(H.a) * c, Math.sin(H.el), Math.cos(H.a) * c], along = calmMotion ? 0 : (t - 0.5) * 18 * H.dir;
+      nsSpark.visible = true;
+      nsSpark.position.set(cam.x + dir[0] * 140 + Math.cos(H.a) * along, cam.y + dir[1] * 140 - Math.abs(along) * 0.3, cam.z + dir[2] * 140 - Math.sin(H.a) * along);
+      nsSpark.lookAt(cam); nsSpark.rotateZ(H.dir * 0.5); nsSpark.scale.set(calmMotion ? 14 : 9, 0.35, 1);
+      nsSpark.material.opacity = 0.95 * Math.sin(Math.PI * t) * night;
+      if (nsSparkSeen === null) { const m = dnSeen(); nsSparkSeen = !!m.spark; }
+      if (!nsSparkSeen && !paused && !dunP) { nsSparkSeen = true; const m = dnSeen(); m.spark = true; try { localStorage.setItem(DN_SEEN_KEY, JSON.stringify(m)); } catch (e) {} say(NS_TEXT.spark, 5000); addNote(NS_TEXT.spark); }
+      break;
+    }
+  }
+  sunSprite.scale.setScalar(simple ? 24 : 44);   // Simple sky: no glow halo round the sun
+}
+// ---- end of the night sky on screen ----
 function updateSky(dt) {
   try { dnFrame(dt); } catch (e) { logError(e, 'day and night'); }   // SPEC-156
+  try { if (dnNow) nsFrame(dt, dnNow, dnTestMs !== null ? dnTestMs : sharedNow()); } catch (e) { logError(e, 'night sky'); }   // SPEC-157
   sky.position.copy(camera.position);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 160);
   for (const c of clouds) {
@@ -9913,7 +10233,7 @@ function gain(p, n) {
 // A grant from the server carries a one-time key (grantOnce): the same key is never added twice.
 const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mission', 'adventure', 'share_reward', 'supporter_chest', 'store_grant', 'admin_fix', 'badges', 'sky_chest', 'sky_chore', 'sky_parcel', 'family_gift', 'dungeon', 'pet', 'raft_crate'];
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
-const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
+const GEM_WORDS = { bead_night: 'Bead Night', dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
   store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', sky_chore: 'Airship chore', sky_parcel: 'Parcel delivered', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', travel: 'Travel', waymark: 'Waymark moved', moon: 'Moon flowers', winter_lights: 'Winter Lights' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
@@ -10446,6 +10766,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.331', title: 'Look up at night', items: [
+    'Look up at night! Stars, twelve star pictures, three dancing moons and shooting stars.',
+    'Every 33 nights, meet the Ringreaders at Roundmere, the round frozen lake in the snow lands, for Bead Night.',
+    'Hum with the dragons to hear Tissa\'s Bead hum back, and earn the Bead Night badge.',
+  ] },
   { v: '0.6.330', title: 'Day and night', items: [
     'Day and night are here! Watch the sun set, then light your way with moon jars. Nights are dark but never scary.',
     'A day lasts 20 minutes, with about 8 minutes of night. Friends in your world see the same sky.',
@@ -12900,6 +13225,7 @@ function spawnEnemy(forceKind, near = null) {
     const ground = get(x, y, z);
     if (!(ground === T.GRASS || ground === T.SNOW || (ground === T.SAND && y >= WATER_Y))) continue;   // dry ground only
     if (skyIslandCol(x, z)) continue;   // no monsters on sky islands, nor in their shade (0.6.140, SPEC-076)
+    if (rmNear(x, z, RM_SAFE)) continue;   // nor within 40 blocks of Roundmere (SPEC-157)
     if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) < (tutSafe() ? TUT_SAFE + 2 : 6) || (near && Math.hypot(x + 0.5 - near.x, z + 0.5 - near.z) < 6)) continue;   // the first adventure keeps monsters 20 blocks away (SPEC-041)
     const kind = forceKind || ENEMY_LIST[Math.floor(Math.random() * ENEMY_LIST.length)];
     const id = enemyTag + (++enemySeq).toString(36), group = enemyModel(kind, id);
@@ -21410,13 +21736,14 @@ function missionTargets() {
   // 0.6.238 (Nick's report of 10 Dec 2026: following Catapult practice, the arrow led to a market seller until he tapped one):
   // a first-time lesson (Vital's "walk to a seller") no longer takes the arrow from a quest the child chose with Go; the
   // adventure's own steps still lead first
-  if (tg && !tutYieldsArrow(tut && tut.row, !!((typeof dunGoal !== 'undefined' && dunGoal) || catGoal || wlArrow()))) return [tg];
+  if (tg && !tutYieldsArrow(tut && tut.row, !!((typeof dunGoal !== 'undefined' && dunGoal) || catGoal || wlArrow() || bnArrow()))) return [tg];
   // 0.6.178 (Nick's report of 6 Dec 2026: Go on the special quest led to an errand's castle): a quest chosen with Go is the
   // only goal while it is on; before, the arrow went to whichever goal was nearest, an errand or a trading post too
   const ma = mapArrow(); if (ma) return [ma];   // a place chosen with Show the way on the world map (SPEC-131): the newest chosen goal
   if (typeof dunGoal !== 'undefined' && dunGoal) { const t = [dunGoal.x, dunGoal.z]; t.what = DUN_TEXT.arrowWhat; return [t]; }
   const ca = catArrow(); if (ca) return [ca];   // Catapult practice: Go on the Quests tab (0.6.195, SPEC-103)
-  const wa = wlArrow(); if (wa) return [wa];   // Winter Lights: Show me the way on the festival card (0.6.189, SPEC-094)
+  const wa = wlArrow(); if (wa) return [wa];
+  const ba = bnArrow(); if (ba) return [ba];   // Bead Night: Show me on the Quests tab (SPEC-157)   // Winter Lights: Show me the way on the festival card (0.6.189, SPEC-094)
   const sa = staffArrow(); if (sa) return [sa];   // a castle chore the child took with Lend a hand or Show me (0.6.253, SPEC-106)
   const out = [];
   for (const m of missions.taken) {
@@ -22085,6 +22412,7 @@ function frame(now) {
   try { if (!paused) badgeCheck(dt); } catch (e) { logError(e, 'badges'); }   // 0.6.133 (SPEC-070)
   try { deskTick(dt); } catch (e) { logError(e, 'study desk'); }   // SPEC-137: the Study book (status now and then)
   try { if (!paused) wlTick(dt); } catch (e) { logError(e, 'winter lights'); }   // 0.6.189 (SPEC-094)
+  try { if (!paused) bnTick(dt); } catch (e) { logError(e, 'bead night'); }   // SPEC-157: Roundmere and Bead Night
   try { updateCatapults(paused ? 0 : dt); } catch (e) { logError(e, 'catapults'); }   // 0.6.195 (SPEC-103)
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -26070,6 +26398,8 @@ function cdSound(kind, gain) {
     else if (kind === 'hen') for (let i = 0; i < 3; i++) tone('triangle', 900, 1400, i * 0.13, 0.09, 0.5);
     else if (kind === 'horse') { tone('sawtooth', 700, 300, 0, 0.7, 0.25); tone('sawtooth', 520, 260, 0.05, 0.6, 0.2); }
     else if (kind === 'murmur') for (let i = 0; i < 6; i++) tone('sine', 140 + Math.random() * 90, 120 + Math.random() * 80, i * 0.2, 0.35, 0.25);
+    else if (kind === 'hum') { tone('sine', 523, 527, 0, 0.9, 0.5); tone('sine', 784, 790, 0.05, 0.8, 0.25); }   // SPEC-157: hum along
+    else if (kind === 'bead') { tone('sine', 1568, 1575, 0, 1.6, 0.35); tone('sine', 2093, 2100, 0.2, 1.3, 0.15); }   // the Bead hums back
     else if (kind === 'lute') { const tune = [392, 440, 494, 523, 494, 440, 392, 330], k = cdLuteN++ % tune.length; tone('triangle', tune[k], tune[k] * 0.995, 0, 0.6, 0.7); tone('sine', tune[k] * 2, tune[k] * 2, 0, 0.3, 0.2); }
   } catch (e) { /* no sound on this device */ }
 }
@@ -26227,6 +26557,7 @@ if (saved) {
   lateLoad = saved;          // looks and the tree book are read at Startup, once their lists exist (0.6.135: a game with a bought look stopped here)
   badgeLoad(saved.badges);   // 0.6.133 (SPEC-070)
   wlLoad(saved.wl);   // Winter Lights (0.6.189, SPEC-094)
+  bnLoad(saved.bn);   // Bead Night (SPEC-157)
   petWalkLoad(saved.pwk); raftLoad(saved.rft);   // Pet walks (0.6.243, SPEC-095)
   catLoad(saved.cat);   // Catapult ranges (0.6.195, SPEC-103)
   wanLoad(saved.wn);   // SPEC-140: the first meeting (once per hero)
@@ -26328,7 +26659,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.330';
+const VERSION = '0.6.331';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27002,6 +27333,9 @@ const MARKET_SETTINGS = [
   ['sky_part_3', 'skytime', 2, 0.25, 30, true], ['sky_part_4', 'skytime', 3.5, 0.25, 30, true], ['sky_part_5', 'skytime', 1.5, 0.25, 30, true], ['sky_part_6', 'skytime', 8.5, 0.25, 30, true],
   ['sky_night_light', 'skytime', 0.27, 0.1, 0.6, true], ['sky_night_tint', 'skytime', 7309000, 0, 16777215], ['sky_twilight_glow', 'skytime', 1, 0, 2, true],
   ['sky_stars', 'skytime', 1500, 200, 4000], ['sky_stars_simple', 'skytime', 300, 100, 1000], ['sky_simple_mem_gb', 'skytime', 4, 2, 8],
+  // SPEC-157: the night sky and Bead Night (same card)
+  ['sky_spark_every', 'skytime', 90, 10, 600], ['sky_spark_from', 'skytime', 14, 1, 30], ['sky_spark_to', 'skytime', 21, 1, 30], ['moon_size', 'skytime', 2.5, 1, 4, true],
+  ['bead_every', 'skytime', 33, 5, 99], ['bead_notice', 'skytime', 3, 0, 10], ['bead_gems', 'skytime', 25, 0, 200], ['roundmere_on', 'skytime', 1, 0, 1],
   // SPEC-151: the four Market prices of the Merchant's moon flowers (part 'moonshop'), and the Glow lights card (part 'glow')
   ['glow_gold', 'moonshop', 5, 1, 99], ['glow_pink', 'moonshop', 8, 1, 99], ['glow_blue', 'moonshop', 8, 1, 99], ['glow_jar', 'moonshop', 3, 1, 99],
   ['glow_radius', 'glow', 6, 2, 16], ['glow_power', 'glow', 2, 0.2, 8, true], ['glow_jar_radius', 'glow', 9, 4, 20], ['glow_jar_power', 'glow', 3, 0.2, 10, true], ['glow_jar_bugs', 'glow', 12, 5, 30], ['glow_shine', 'glow', 1, 0.3, 3, true], ['glow_day', 'glow', 0.15, 0, 1, true], ['glow_real_max', 'glow', 8, 0, 8],
@@ -27097,7 +27431,7 @@ function applyMarket(v) {
   setSkyDoSettings({ choreMin: v.sky_chore_gems_min, choreMax: v.sky_chore_gems_max, choreDay: v.sky_chore_gems_day, tapsMin: v.sky_chore_taps_min, tapsMax: v.sky_chore_taps_max,
     spotDay: v.sky_spot_day, spotBadge: v.sky_spot_badge, roundTickets: v.sky_stamp_round_tickets, roundsWeek: v.sky_stamp_rounds_week, parcelChance: v.sky_parcel_chance,
     parcelTickets: v.sky_parcel_tickets_day, parcelMin: v.sky_parcel_gems_min, parcelMax: v.sky_parcel_gems_max, parcelDay: v.sky_parcel_day, songChance: v.sky_song_chance });   // SPEC-147: Sky things to do
-  setStaffSettings(v); setDayNightSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
+  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
   setSubjSettings({ on: { maths: v.subj_maths_on, words_en: v.subj_words_en_on, fr: v.subj_fr_on }, def: { maths: v.subj_maths_default, words_en: v.subj_words_en_default, fr: v.subj_fr_default },   // SPEC-121
@@ -32069,6 +32403,7 @@ function skyDrawShips(dt) {
     if (Math.abs(lu) < 1.5 && Math.abs(lv) < 1.5 && ly >= yl - 2.7 && ly <= yl + 0.6 && vy <= 0.5) { py = M.oy + yl; vy = 0; onGround = true; fallTop = py; }
     bodies.push({ mast: m.s.id, pt: (x, y, z) => skyMastPt(M, x, y, z, skyClockV) });
   }
+  const rb = rmBodyNear(); if (rb) bodies.push(rb);   // Roundmere's ice and banks (SPEC-157)
   skyBodies = bodies;
 }
 // For presence while aboard: the airship's number and the spot on it (across, up, along), so friends see the hero there
@@ -33714,7 +34049,7 @@ function dunQuestsHtml() {
   };
   const errands = [...missions.taken.map(m => ({ t: missionLine(m, m.keeper || ''), k: 'm:' + m.key })), ...keeperReqs.map(r => ({ t: keeperLine(r), k: 'k:' + r.key })), ...staffErrands()];
   const errHtml = `<div class="qh">${DUN_TEXT.errands}</div>` + (errands.length ? errands.map(e => `<div class="qrow"><div class="qn">${esc(e.t)}</div><button data-qshow="${esc(e.k)}">${DUN_TEXT.showMe}</button></div>`).join('') : `<div class="qs">${DUN_TEXT.noErrands}</div>`);
-  if (!dunParentOn()) return dunNowHtml() + catQuestHtml() + errHtml + `<div class="qs" style="margin-top:8px">${DUN_TEXT.resting}</div>`;
+  if (!dunParentOn()) return dunNowHtml() + catQuestHtml() + errHtml + bnQuestHtml() + `<div class="qs" style="margin-top:8px">${DUN_TEXT.resting}</div>`;
   // Start here (0.6.183, SPEC-099): the First dive, a row of the quest engine with source "guide", gold-framed above Today's quests
   const fdState = diveOfferNow(), fdOn = !!(dunPendingQ && dunPendingQ.fd && dunGoal);
   const fdHtml = !fdState ? '' : `<div class="qh">${DUN_TEXT.startHere}</div><div class="qrow qgold${fdOn ? ' qfollow' : ''}"><div class="qn"><b>${DUN_TEXT.fdTitle}</b><div class="qs">${fdOn ? `<span class="qon">${DUN_TEXT.following}</span> · ` : ''}${esc(fillText(DUN_TEXT.fdLine, { band: DUN_BAND_NAMES[FD.band], n: FD.floors }))}</div></div>` +
@@ -33723,7 +34058,7 @@ function dunQuestsHtml() {
   const nDone = L.three.filter(q => dunHero.done[dunDoneKey(q)]).length + (dunHero.special && dunHero.special.done ? 1 : 0);
   const tHere = !!(L.team && DG && DG.team && DG.id === L.team.id), tOn = tHere || !!(L.team && dunFollowing(dunDoneKey(L.team)));   // 0.6.276: the team run the hero is in
   const team = L.team && dunTeamsOn() ? `<div class="qh">${DUN_TEXT.team}</div><div class="qrow${tOn ? ' qfollow' : ''}"><div class="qn"><b>${esc(dunTitle(dunById(L.team.id)))}</b><div class="qs">${tOn ? `<span class="qon">${tHere ? DUN_TEXT.nowHere : DUN_TEXT.following}</span> · ` : ''}${dunById(L.team.id).min >= 3 ? DUN_TEXT.heroes3 : DUN_TEXT.heroes2}</div></div>${tHere ? '' : tOn ? `<button data-qstop="1">${DUN_TEXT.stop}</button>` : `<button data-qgo="${dunDoneKey(L.team)}">${DUN_TEXT.go}</button>`}</div>` : '';
-  return dunNowHtml() + fdHtml + `<div class="qh">${DUN_TEXT.today3}</div>` + L.three.map(mk).join('') + `<div class="qh">${DUN_TEXT.special}</div>` + mk(L.special) + team + catQuestHtml() + errHtml +
+  return dunNowHtml() + fdHtml + `<div class="qh">${DUN_TEXT.today3}</div>` + L.three.map(mk).join('') + `<div class="qh">${DUN_TEXT.special}</div>` + mk(L.special) + team + catQuestHtml() + errHtml + bnQuestHtml() +
     `<div class="qs" style="margin-top:8px">${fillText(DUN_TEXT.pointsTotal, { n: dunHero.points })} · ${fillText(DUN_TEXT.found, { n: dunKnown().length, of: Math.min(DUN.count, DUNGEONS.length) })}${dunHero.lastHint ? '<br>' + esc(fillText(DUN_TEXT.lastHint, { line: dunHero.lastHint })) : ''}</div>` +
     (DUN.glow ? `<div class="qs">${dunHero.glow ? esc(DUN_TEXT.glowDone) : fillText(DUN_TEXT.glowLine, { n: nDone })}</div>` : '') +
     (DUN_PTS.lbOn === 1 ? `<button data-qboard="day" style="display:block;width:100%;margin-top:8px">${DUN_TEXT.boards}</button>` : '');
@@ -33752,6 +34087,7 @@ function setLogTab(t) {
 function dunQuestClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   sfx('tap');
+  if (bnQuestClick(b)) return;   // Bead Night (SPEC-157)
   if (catQuestClick(b)) return;   // Catapult practice (0.6.195, SPEC-103)
   if (b.dataset.qfd || b.dataset.qgo) catGoal = null;
   if (b.dataset.qfd === 'go') return diveGo();   // the First dive (SPEC-099)
@@ -36657,6 +36993,193 @@ function wmTap(m) {
   else say(WM_NAMES[L.it.n] + ' ' + txt(WM_TEXT.from, [L.it.name || '']), 2500);
 }
 // ---- end of waymarks in the world ----
+// ---- Roundmere and Bead Night in the world (SPEC-157 parts E and F) ----
+// Roundmere is drawn near the hero (ice, rink, stone banks, six lantern posts, three round huts, three Ringreaders and, on
+// Bead Night, Gessa with her soup pot). The ice and banks are solid through skyBodies (with its half-block steps), never
+// blocks. Bead Night runs from the shared clock: every device at Roundmere sees the same steps, Bead and dragons; each
+// hero's own reward goes through the gem ledger with a one-time key. Nothing is sent and no new record is kept.
+const BN_TEXT = {
+  name: 'Roundmere', title: 'Bead Night', coming: 'Bead Night is coming! Meet the Ringreaders at Roundmere.', hear: "The Bead can only be heard from Roundmere's banks. Be there!",
+  days: '{n} game days to go', day1: 'Tomorrow night', tonight: 'Tonight, in the Night Watch', now: 'Now! Go to Roundmere', showMe: 'Show me', stop: 'Stop', following: 'Following',
+  arrived: "You made it! Lanterns low, eyes up. Soup's on Gessa.", low: 'The Ringreaders turn their lanterns low and set moon jars on the ice.', count: 'Three, two, one... watch the clouds over the ice!',
+  bead: "There! Tissa's Bead, a star that forgot to grow.", dragons: 'The dragons are humming. Hum along, nice and high!', hum: 'Hum', humHold: 'Hold to hum',
+  back: 'Did you hear? The Bead hummed back!', slide: "Slide the Forever Dance on the rink, in threes. Don't bump!", missed: 'Bead Night has passed. The next one is in {n} nights.',
+  done: 'You heard the Bead this time', arrow: 'Roundmere', badge: 'Bead Night',
+};
+var bn;   // { got: [bead days attended], told: the last missed one told, since: the first day seen, found } (var: read at load)
+const bnNew = () => ({ got: [], told: -1, since: -1, found: false });
+function bnLoad(a) {
+  const o = { got: [], told: -1, since: -1, found: false };
+  if (a && typeof a === 'object') {
+    if (Array.isArray(a.got)) o.got = [...new Set(a.got.filter(n => Number.isInteger(n) && n >= 0))].slice(-60);
+    if (Number.isInteger(a.told)) o.told = a.told;
+    if (Number.isInteger(a.since)) o.since = a.since;
+    o.found = a.found === true;
+  }
+  bn = o;
+}
+const bnSave = () => bn || bnNew();
+if (!bn) bn = bnNew();
+const bnNowMs = () => (dnTestMs !== null ? dnTestMs : sharedNow());   // the shared clock (the day and night test clock in tests)
+let bnGoal = false, rmObj = null, bnSaid = '', bnHumT = 0, bnHumming = false, bnBackT = 0, bnHumBtn = null, bnDragons = [], bnSlideT = 0;
+// The ice's own shape: solid ice in the round, the stone banks sloping down to the snow, the huts' walls
+function rmBodyOf(R, huts) {
+  const top = R.y + 0.12, out = RM_R + 4, inner = RM_R + 0.8;
+  return { roundmere: true, pt: (x, y, z) => {
+    const r = Math.hypot(x - R.x - 0.5, z - R.z - 0.5);
+    if (r < inner) return y <= top && y > top - 1.4;
+    if (r < out) { const t = top - (r - inner) / (out - inner) * (top - R.lo); return y <= t && y > t - 1.6; }
+    for (const h of huts) { const d = Math.hypot(x - h.x, z - h.z); if (d < 2 && d > 1.65 && y > h.y && y < h.y + 2.2 && Math.abs(Math.atan2(Math.sin(Math.atan2(z - h.z, x - h.x) - h.door), Math.cos(Math.atan2(z - h.z, x - h.x) - h.door))) > 0.45) return true; }   // the walls, the door left open
+    return false;
+  } };
+}
+function rmHuts(R) {
+  return [200, 240, 280].map((deg, k) => { const a = deg * Math.PI / 180, x = R.x + 0.5 + Math.cos(a) * (RM_R + 10), z = R.z + 0.5 + Math.sin(a) * (RM_R + 10);
+    return { x, z, y: groundY(Math.floor(x), Math.floor(z)) + 1, door: Math.atan2(R.z + 0.5 - z, R.x + 0.5 - x), k }; });
+}
+// Build Roundmere's drawing once the hero is near
+function rmMake(R) {
+  const g = new THREE.Group(), cx = R.x + 0.5, cz = R.z + 0.5, top = R.y + 0.12;
+  const add = (geo, col, x, y, z, glow) => { const m = new THREE.Mesh(geo, lifeMat(col, glow)); m.position.set(x, y, z); g.add(m); return m; };
+  const ice = add(new THREE.CircleGeometry(RM_R + 0.9, 56), 0xcfe6f2, cx, top, cz); ice.rotation.x = -Math.PI / 2;
+  for (const [r0, r1] of [[6.7, 7], [3.2, 3.45]]) { const ring = add(new THREE.RingGeometry(r0, r1, 48), 0x5d9fd6, cx, top + 0.01, cz); ring.rotation.x = -Math.PI / 2; }   // the Skimstone rink
+  for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3, dot = add(new THREE.CircleGeometry(0.45, 14), 0x2f6fd0, cx + Math.cos(a) * 5, top + 0.02, cz + Math.sin(a) * 5); dot.rotation.x = -Math.PI / 2; }
+  const bank = add(new THREE.CylinderGeometry(RM_R + 0.9, RM_R + 4, top - R.lo, 56, 1, true), 0x9aa3ab, cx, (top + R.lo) / 2, cz);
+  bank.material.side = THREE.DoubleSide;
+  const lamps = [], jars = [];
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3 + 0.3, x = cx + Math.cos(a) * (RM_R + 2), z = cz + Math.sin(a) * (RM_R + 2), y = top - 1.2 / 3.2 * (top - R.lo);
+    add(new THREE.CylinderGeometry(0.08, 0.1, 2.3, 6), 0x5a3d26, x, y + 1.15, z);
+    const L = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.34), new THREE.MeshBasicMaterial({ color: 0xffc46a })); L.position.set(x, y + 2.45, z); g.add(L); lamps.push(L);
+  }
+  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3, J = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.34, 8), new THREE.MeshBasicMaterial({ color: 0xbfe3ff })); J.position.set(cx + Math.cos(a) * 9.5, top + 0.17, cz + Math.sin(a) * 9.5); J.visible = false; g.add(J); jars.push(J); }
+  const huts = rmHuts(R), folk = [];
+  for (const h of huts) {
+    const wall = add(new THREE.CylinderGeometry(2, 2, 2.2, 16, 1, true), 0xb98a5a, h.x, h.y + 1.1, h.z); wall.material.side = THREE.DoubleSide;
+    add(new THREE.ConeGeometry(2.5, 1.5, 16), 0x7a5230, h.x, h.y + 2.95, h.z);
+    const door = add(new THREE.PlaneGeometry(0.9, 1.6), 0x3b2a1e, h.x + Math.cos(h.door) * 2.02, h.y + 0.8, h.z + Math.sin(h.door) * 2.02); door.rotation.y = -h.door + Math.PI / 2;
+    const p = personModel(0.157 + h.k * 0.11); p.position.set(h.x + Math.cos(h.door) * 3.2, h.y, h.z + Math.sin(h.door) * 3.2); p.rotation.y = Math.atan2(cx - p.position.x, cz - p.position.z);
+    people3(p, { r: 0.157 + h.k * 0.11, look: { w: ['dye_blue', null, null, null] } }); g.add(p); folk.push(p);   // the Ringreaders, in blue ribbons
+  }
+  const gh = huts[1], gessa = personModel(0.733);
+  gessa.position.set(gh.x + Math.cos(gh.door + 0.6) * 3.4, gh.y, gh.z + Math.sin(gh.door + 0.6) * 3.4); gessa.rotation.y = Math.atan2(cx - gessa.position.x, cz - gessa.position.z);
+  people3(gessa, { r: 0.733 }); g.add(gessa);
+  const pot = add(new THREE.CylinderGeometry(0.42, 0.32, 0.5, 12), 0x3a3a3a, gessa.position.x + Math.cos(gh.door) * 0.9, gh.y + 0.25, gessa.position.z + Math.sin(gh.door) * 0.9);
+  const bead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), new THREE.MeshBasicMaterial({ color: 0xe9f6ff })); bead.position.set(cx, top + 6.5, cz); bead.visible = false; g.add(bead);
+  playRoot().add(g);
+  return { g, R, lamps, jars, gessa, pot, bead, huts, body: rmBodyOf(R, huts) };
+}
+function rmDrop() { if (!rmObj) return; for (const s of bnDragons) dropDragonShape(s); bnDragons = []; dropGroup(rmObj.g); rmObj = null; }
+// The body for the next frame's walking, when the hero is near the lake (skyDrawShips adds it to skyBodies)
+const rmBodyNear = () => rmObj && !dunP && Math.hypot(px - rmObj.R.x, pz - rmObj.R.z) < RM_R + 16 ? rmObj.body : null;
+// Where the hero stands, the night and the steps: every frame while playing
+function bnTick(dt) {
+  const R = rmSpot();
+  if (!R) { rmDrop(); bnHumShow(false); return; }
+  const d = Math.hypot(px - R.x - 0.5, pz - R.z - 0.5);
+  if (!rmObj && d < 160 && !dunP) rmObj = rmMake(R);
+  else if (rmObj && (d > 220 || dunP)) rmDrop();
+  const body = rmBodyNear();   // a hero who arrived inside the ice (by travel, or before it was drawn) stands on it
+  if (body && body.pt(px, py + 0.05, pz)) for (let up = 0.1; up < 2; up += 0.1) if (!body.pt(px, py + up, pz)) { py += up; vy = 0; fallTop = py; break; }
+  const B = bnAt(bnNowMs());
+  if (bn.since < 0) bn.since = B.today;
+  if (!bn.found && d < RM_BANKS + 20 && !dunP) { bn.found = true; mapDirty = true; }
+  const at = d <= RM_BANKS && !dunP, step = B.now ? bnStep(B.f) : '', got = bn.got.includes(B.num);
+  if (bnGoal && at) { bnGoal = false; drawQuests(); }
+  if (rmObj) {
+    const O = rmObj, on = B.now && !!step;
+    for (const L of O.lamps) L.material.color.setHex(on ? 0x8a6a3a : 0xffc46a);   // lanterns low
+    for (const J of O.jars) J.visible = on;
+    O.gessa.visible = O.pot.visible = B.left === 0;
+    O.bead.visible = on && step !== 'low' && step !== 'count';
+    if (O.bead.visible) O.bead.scale.setScalar(1 + 0.25 * Math.sin(bnNowMs() / 300) * (calmMotion ? 0 : 1) + (bnBackT > 0 ? 0.6 : 0));
+    bnDragonsDraw(on && (step === 'dragons' || step === 'hum') && dragonMode !== 'off', bnNowMs() / 1000);
+  }
+  // the lines, once each, while the hero is on the banks
+  if (B.now && at) {
+    const key = B.num + ':' + step;
+    if (bnSaid !== B.num + ':arrived' && !bnSaid.startsWith(B.num + ':')) { bnSaid = B.num + ':arrived'; say(BN_TEXT.arrived, 4000); }
+    else if (step && bnSaid !== key && step !== 'hum') { bnSaid = key; const w = { low: BN_TEXT.low, count: BN_TEXT.count, bead: BN_TEXT.bead, dragons: BN_TEXT.dragons }[step]; if (w) say(w, 4000); }
+  }
+  bnHumShow(B.now && at && step === 'hum' && !got);
+  if (bnHumming && B.now && at && step === 'hum' && !got) {
+    bnHumT += dt;
+    if (bnHumT >= 1.2) bnHeard(B);
+  }
+  if (bnBackT > 0) { bnBackT -= dt; if (bnBackT <= 0) { bnSlideT = 6; } }
+  if (bnSlideT > 0) { bnSlideT -= dt; if (bnSlideT <= 0) say(BN_TEXT.slide, 5000); }
+  // missed it: told once, next time the hero plays after that night (never a warning before bedtime)
+  if (B.prev >= 0 && B.prev >= bn.since && B.prev > bn.told && !bn.got.includes(B.prev) && !(B.now && B.num === B.prev) && !anyPanelOpen()) {
+    bn.told = B.prev; say(fillText(BN_TEXT.missed, { n: NSKY.beadEvery }), 5000);
+  }
+  if (logOpen && bnLogKey !== B.num + ':' + B.left + ':' + (B.now ? 1 : 0) + ':' + got) drawQuests();
+}
+let bnLogKey = '';
+// The Bead hums back: this hero's badge (first time) and gems (each Bead Night), one-time key per hero and night
+function bnHeard(B) {
+  bnHumming = false; bnHumT = 0;
+  if (bn.got.includes(B.num)) return;
+  bn.got.push(B.num);
+  bnBackT = 2.5;
+  cdSound('bead', 1);
+  say(BN_TEXT.back, 4000);
+  if (NSKY.beadGems > 0) grantOnce('bead:' + badgeState.hero + ':' + B.num, NSKY.beadGems, 'bead_night');
+  bnHumShow(false);
+  try { badgeCheck(); } catch (e) {}
+  drawQuests();
+}
+// The big Hum button: hold to hum (no microphone)
+function bnHumShow(on) {
+  if (!on) { if (bnHumBtn) bnHumBtn.style.display = 'none'; bnHumming = false; return; }
+  if (!bnHumBtn) {
+    const b = bnHumBtn = document.createElement('button');
+    b.id = 'bnHum'; b.type = 'button';
+    b.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:30;min-width:150px;min-height:64px;border-radius:32px;border:3px solid var(--wb,#9a6a3c);background:var(--wg,#3aa83a);color:#fff;font:bold 22px system-ui,sans-serif;touch-action:none';
+    const down = e => { e.preventDefault(); e.stopPropagation(); if (!bnHumming) cdSound('hum', 1); bnHumming = true; }, up = e => { e.stopPropagation(); bnHumming = false; bnHumT = Math.max(0, bnHumT - 0.3); };
+    b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
+    document.body.appendChild(b);
+  }
+  bnHumBtn.textContent = bnHumming ? BN_TEXT.hum + ' ♪' : BN_TEXT.humHold;
+  bnHumBtn.style.display = 'block';
+}
+// Three Tissa dragons (the smallest dragon model, silver-blue) circle low over the ice
+const BN_DRAGON = k => ({ size: 0.6, col: [0xa9c4e0, 0xe3edf6], neck: 1.1, tail: 1, wing: 1, rare: true, ph: k * 0.31, flap: 1.4, glide: 0.4 });
+function bnDragonsDraw(on, t) {
+  if (!on || !rmObj) { for (const s of bnDragons) dropDragonShape(s); bnDragons = []; return; }
+  const R = rmObj.R;
+  for (let k = 0; k < 3; k++) {
+    if (!bnDragons[k]) { const s = dragonShape(BN_DRAGON(k), 'drake'); if (!s) return; bnDragons[k] = s; }
+    const a = t * 0.35 + k * Math.PI * 2 / 3, x = R.x + 0.5 + Math.cos(a) * 9, z = R.z + 0.5 + Math.sin(a) * 9;
+    poseDragonShape(bnDragons[k], BN_DRAGON(k), { x, y: R.y + 8 + Math.sin(t + k), z, pitch: 0, yaw: Math.atan2(-Math.sin(a), Math.cos(a)) + Math.PI, roll: -0.25, state: 'fly', climb: 0 }, t, 1.4);
+  }
+}
+// The quest log row: from bead_notice game days before, with Show me (the map's one arrow)
+function bnQuestHtml() {
+  const R = rmSpot();
+  if (!R) return '';
+  const B = bnAt(bnNowMs()), got = bn.got.includes(B.num);
+  bnLogKey = B.num + ':' + B.left + ':' + (B.now ? 1 : 0) + ':' + got;
+  if (!bnShows(B)) return '';
+  const when = B.now ? BN_TEXT.now : B.left === 0 ? BN_TEXT.tonight : B.left === 1 ? BN_TEXT.day1 : fillText(BN_TEXT.days, { n: B.left });
+  const sub = got ? `&#10003; ${esc(BN_TEXT.done)}` : `${bnGoal ? `<span class="qon">${esc(BN_TEXT.following)}</span> · ` : ''}${esc(when)}`;
+  const btn = got ? '<span class="qok">&#10003;</span>' : bnGoal ? `<button data-qbn="stop">${esc(BN_TEXT.stop)}</button>` : `<button data-qbn="go">${esc(BN_TEXT.showMe)}</button>`;
+  return `<div class="qrow${bnGoal ? ' qfollow' : ''}" data-bnrow="1"><div class="qn"><b>${esc(BN_TEXT.title)}</b><div class="qs">${esc(BN_TEXT.coming)}<br>${esc(BN_TEXT.hear)}<br>${sub}</div></div>${btn}</div>`;
+}
+function bnQuestClick(b) {
+  if (b.dataset.qbn === 'go') { dunGoal = null; dunGoalId = ''; dunPendingQ = null; catGoal = null; bnGoal = true; toggleLog(false); say(DUN_TEXT.arrowSet, 2500); return true; }
+  if (b.dataset.qbn === 'stop') { bnGoal = false; drawQuests(); return true; }
+  return false;
+}
+function bnArrow() {
+  if (!bnGoal) return null;
+  const R = rmSpot();
+  if (!R) return null;
+  const t = [R.x + 0.5, R.z + 0.5]; t.what = BN_TEXT.arrow; t.near = RM_BANKS - 4;
+  return t;
+}
+// On the world map once found (SPEC-131)
+mapPlaceHooks.push((tab, out) => { const R = rmSpot(); if (tab === 'places' && R && bn.found) out.push({ kind: 'roundmere', id: 'roundmere', name: BN_TEXT.name, x: R.x + 0.5, z: R.z + 0.5, colour: '#5d9fd6' }); });
+// ---- end of Roundmere and Bead Night in the world ----
 
 // ---- Shared world: block changes are sent live and saved every few seconds ----
 function shareBlock(x, y, z, t) {
@@ -39505,6 +40028,7 @@ window.gameTest = {
   twin: gameTestTwin,   // the same hero twice (11 Dec 2026)
   wanderers: gameTestWanderers,   // SPEC-140 (EPIC-19)
   companions: gameTestCmp,   // SPEC-141
+  beadNight: { spot: () => rmSpot(), at: () => bnAt(bnNowMs()), state: () => ({ ...bn, goal: bnGoal, hum: !!(bnHumBtn && bnHumBtn.style.display !== 'none'), made: !!rmObj, dragons: bnDragons.length, pos: [px, py, pz], gem: gemLog.slice(-1)[0] || null }), html: () => bnQuestHtml(), tick: (dt = 0.1) => bnTick(dt), hum: on => { bnHumming = !!on; }, toLake: () => { const R = rmSpot(); if (R) { px = R.x + 0.5; pz = R.z + 0.5 + 4; py = R.y + 0.15; } return !!R; }, body: () => rmBodyNear() ? rmBodyNear().pt(px, py - 0.05, pz) : false },   // SPEC-157
   dayNight: { at: ms => { dnTestMs = ms === undefined ? null : ms; dnFrame(0); dnLight(); return { ...dnNow }; }, now: () => dnNow && { ...dnNow }, light: () => [hemi.intensity, sun.intensity], simple: v => { if (v !== undefined) dnSetSimple(v); return dnSimple; }, bright: v => { if (v) dnSetBright(v); return dnBright; }, html: () => dnSettingsHtml(), tap: sel => { const el = document.createElement('div'); el.innerHTML = dnSettingsHtml(); return dnSettingsTap(el.querySelector(sel)); }, warn: () => dnWarnOpen, glow: () => dnGlowN, bg: () => dnBg.getHex() },   // SPEC-156
   // SPEC-117: the language system (now, switches, set, tx, nameIn, loaded)
   lang: { now: () => langNow(), switches: r => langSwitches(r), set: l => setLang(l), portal: e => langFromPortal(e), tx: (k, v) => tx(k, v), nameIn: (n, w) => nameIn(n, w), loaded: () => langLoaded, html: () => document.documentElement.lang },
@@ -40125,6 +40649,8 @@ langTable('mfFact', MF_FACTS);
 langTable('vitalSays', VITAL_SAYS);
 langTable('cd', CD_TEXT);
 langTable('dayNight', DN_TEXT);   // SPEC-156 (EPIC-20)
+langTable('nightSky', NS_TEXT);   // SPEC-157 (EPIC-20)
+langTable('beadNight', BN_TEXT);   // SPEC-157: Roundmere and Bead Night
 langTable('chat', CHAT_TEXT);
 langTable('dun', DUN_TEXT);
 langTable('dye', DYE_LIST);

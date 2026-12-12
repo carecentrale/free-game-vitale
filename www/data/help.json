@@ -1203,6 +1203,36 @@
       "text": [
         "On phones and tablets with 4 GB of memory or less the game starts with Simple sky, so it stays smooth. You can turn it off in Settings. If the game gets slow at night with the full sky, it turns Simple sky on by itself and says so once."
       ]
+    },
+    {
+      "id": "bead-night",
+      "section": "grownups",
+      "title": "What is Bead Night?",
+      "path": "/help/bead-night/",
+      "changed": "12 December 2026",
+      "text": [
+        "A night every 33 game nights (about 11 real hours apart) when Tissa's Bead can be seen from Roundmere, the round frozen lake in the snow lands. It shows in the quest log 3 game days before. Be at Roundmere during the night to earn a badge and gems."
+      ]
+    },
+    {
+      "id": "bead-night-late",
+      "section": "grownups",
+      "title": "Does my child have to stay up late for Bead Night?",
+      "path": "/help/bead-night-late/",
+      "changed": "12 December 2026",
+      "text": [
+        "No. It is a night in the game, not a real late hour, and it comes again every 33 game nights. Play time and bedtime settings always come first."
+      ]
+    },
+    {
+      "id": "star-pictures",
+      "section": "grownups",
+      "title": "Are the star pictures real constellations?",
+      "path": "/help/star-pictures/",
+      "changed": "12 December 2026",
+      "text": [
+        "No, they are Drenerics' own. The facts the game tells about stars are real."
+      ]
     }
   ]
 }

@@ -2358,6 +2358,15 @@ const MARKET = [
   ['sky_stars', 'skytime', 1500, 200, 4000, false, 'Stars at night with the full sky'],
   ['sky_stars_simple', 'skytime', 300, 100, 1000, false, 'Stars at night with Simple sky'],
   ['sky_simple_mem_gb', 'skytime', 4, 2, 8, false, 'Simple sky starts on for devices with this much memory (GB) or less'],
+  // SPEC-157: the night sky and Bead Night
+  ['sky_spark_every', 'skytime', 90, 10, 600, false, 'Homesparks (shooting stars): one every this many seconds at night, on average'],
+  ['sky_spark_from', 'skytime', 14, 1, 30, false, 'Homespark days start on this day of November (one every 8 seconds, like the real Leonids)'],
+  ['sky_spark_to', 'skytime', 21, 1, 30, false, 'Homespark days end on this day of November'],
+  ['moon_size', 'skytime', 2.5, 1, 4, true, 'Size of each moon, in sun pictures'],
+  ['bead_every', 'skytime', 33, 5, 99, false, 'Bead Night comes every this many game nights'],
+  ['bead_notice', 'skytime', 3, 0, 10, false, 'The quest log shows Bead Night this many game days before'],
+  ['bead_gems', 'skytime', 25, 0, 200, false, 'Gems for each Bead Night attended (a quest reward)'],
+  ['roundmere_on', 'skytime', 1, 0, 1, false, 'Roundmere and Bead Night on (1) or off (0)'],
   // SPEC-151: the Merchant's moon flowers (Market prices, gems) and the Glow lights card. Every change: who, when, Undo and a marker on the economy chart
   ['glow_gold', 'moonshop', 5, 1, 99, false, 'Amberhush seedling (gems)'], ['glow_pink', 'moonshop', 8, 1, 99, false, 'Rosewick seedling (gems)'], ['glow_blue', 'moonshop', 8, 1, 99, false, 'Moonlilt seedling (gems)'], ['glow_jar', 'moonshop', 3, 1, 99, false, 'Empty jar (gems)'],
   ['glow_radius', 'glow', 6, 2, 16, false, 'Blocks a moon flower lights around it (glow_radius)'], ['glow_power', 'glow', 2, 0.2, 8, true, 'Brightness of a moon flower (glow_power)'],
