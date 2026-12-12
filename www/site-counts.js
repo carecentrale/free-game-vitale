@@ -6,7 +6,8 @@
 // 1. Nothing at all unless the page is on dreneric.com itself and not inside the Android app (the app shows these files
 //    from its own address and adds window.Capacitor before any page script). Previews and local copies do nothing.
 // 2. Reads the owner's "Website and search" switches from /api/site-settings (Vercel keeps one answer 5 minutes).
-// 3. play_listing_live: shows the "Get it on Google Play" badges already in the page.
+// 3. play_listing_live: shows the "Get it on Google Play" badges already in the page. SPEC-148: ratings_on hands the
+//    owner's age ratings to www/age-ratings.js (footer, parents card, help table); nothing about the visitor is read.
 // 4. site_counts_on with a PostHog key (SPEC-149), and the browser sends neither Global Privacy Control nor Do Not Track:
 //    loads PostHog (EU), cookieless "always". Page views, page leaves and four named website events only; the address is
 //    sent without anything after "?" or "#". No cookie, nothing stored by the counter. (Vercel Web Analytics is gone.)
@@ -181,6 +182,8 @@
   function start(s) {
     api.settings = s;
     badges(!!s.play);
+    // SPEC-148: the official age ratings (www/age-ratings.js), only while the owner's ratings_on is on; null hides them
+    if (window.dreRatings) try { window.dreRatings.show(s.ratings || null); } catch (e) {}
     // the privacy and providers pages show the Google Analytics words only while it is switched on (part H)
     var ga = document.querySelectorAll('[data-when-ga]'), noGa = document.querySelectorAll('[data-when-no-ga]');
     for (var i = 0; i < ga.length; i++) ga[i].hidden = !s.ga;

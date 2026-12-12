@@ -200,8 +200,8 @@ test('part H and done when 15: Google Analytics asks first; nothing goes to Goog
 // ---- Builder question 6 and part H: the settings, the same checks in page, server and database ----
 test('part H: /api/site-settings passes on only clean values, kept 5 minutes by the CDN; off when anything fails', async () => {
   assert.deepEqual(cleanSettings(null), OFF);
-  assert.deepEqual(cleanSettings({ counts: 'yes', ga: '<script>', play: 1, gsc: ['ok_code_123', 'bad code"><script>', 5], ph: PH }), { counts: false, ga: null, play: false, gsc: ['ok_code_123'], ph: null });
-  assert.deepEqual(cleanSettings({ counts: true, ga: 'G-AB12CD34EF', play: true, gsc: ['a'.repeat(43)] }), { counts: true, ga: 'G-AB12CD34EF', play: true, gsc: ['a'.repeat(43)], ph: null });
+  assert.deepEqual(cleanSettings({ counts: 'yes', ga: '<script>', play: 1, gsc: ['ok_code_123', 'bad code"><script>', 5], ph: PH }), { counts: false, ga: null, play: false, gsc: ['ok_code_123'], ph: null, ratings: null });
+  assert.deepEqual(cleanSettings({ counts: true, ga: 'G-AB12CD34EF', play: true, gsc: ['a'.repeat(43)] }), { counts: true, ga: 'G-AB12CD34EF', play: true, gsc: ['a'.repeat(43)], ph: null, ratings: null });
   // SPEC-149: the PostHog key passes only while counting is on and it looks like a key; the region is eu unless us
   assert.deepEqual(cleanSettings({ counts: true, ph: { key: PH.key, region: 'xx' } }).ph, { key: PH.key, region: 'eu' });
   assert.deepEqual(cleanSettings({ counts: true, ph: { key: PH.key, region: 'us' } }).ph, { key: PH.key, region: 'us' });

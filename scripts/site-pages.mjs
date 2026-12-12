@@ -97,11 +97,16 @@ for (const a of helpShown(HELP)) SITE_PAGES[helpFile(a.path)] = { path: a.path, 
 SITE_PAGES['www/help/index.html'] = { path: '/help/', current: 'help' };
 const linkify = t => esc(t).replace(/\b(dreneric\.com(\/[a-z0-9\-./#]*[a-z0-9\/])?)/g, (m, _a, p) => `<a href="${p || '/'}">${m}</a>`)
   .replace(/\b(support@send\.dreneric\.com)\b/g, '<a href="mailto:$1">$1</a>');
+// SPEC-148: the line [[age-ratings-table]] is the table of every region, filled from the owner's setting by
+// www/age-ratings.js; while the ratings are off (or before the setting is read) it says "Ratings coming soon."
+export const RATINGS_TABLE = '[[age-ratings-table]]';
+export const ratingsTable = () => '<div class="ar-help" data-age-table data-head="Where|Rating board|Rating"><p data-ar-soon>Ratings coming soon.</p><div data-ar-rows></div></div>\n';
+export const helpPlain = lines => lines.filter(l => l !== RATINGS_TABLE);
 // an article's text: paragraphs, and lines starting "- " as a list
 export function helpText(lines) {
   let out = '', list = [];
   const flush = () => { if (list.length) { out += '<ul>' + list.map(l => `<li>${linkify(l)}</li>`).join('') + '</ul>\n'; list = []; } };
-  for (const l of lines) { if (l.startsWith('- ')) list.push(l.slice(2)); else { flush(); out += `<p>${linkify(l)}</p>\n`; } }
+  for (const l of lines) { if (l.startsWith('- ')) list.push(l.slice(2)); else if (l === RATINGS_TABLE) { flush(); out += ratingsTable(); } else { flush(); out += `<p>${linkify(l)}</p>\n`; } }
   flush();
   return out;
 }
@@ -151,7 +156,7 @@ try { fetch('${'https://rsrmuruskjtnxqmzvmnl.supabase.co'}/rest/v1/game_events',
 // The search index: every shown article and every part of the guide, as plain words
 export function helpIndex(H, guide) {
   const plain = h => h.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim();
-  const items = helpShown(H).map(a => ({ t: a.title, u: a.path, s: 'For grown-ups', x: plain(a.text.join(' ')) }));
+  const items = helpShown(H).map(a => ({ t: a.title, u: a.path, s: 'For grown-ups', x: plain(helpPlain(a.text).join(' ')) }));
   const re = /<h2 id="([a-z-]+)">(?:\d+\. )?([^<]*)<\/h2>([\s\S]*?)(?=<h2 id=|<\/main>)/g;
   for (const m of guide.matchAll(re)) items.push({ t: m[2], u: '/help/playing/#' + m[1], s: 'Playing', x: plain(m[3]).slice(0, 8000) });
   return items;
@@ -254,9 +259,23 @@ export function siteFooter(pagePath, page) {
   const counted = COUNTED(page);
   return `<footer class="foot"><div class="in">
   <ul>${links.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join('')}${counted ? '<li data-site-stats hidden><a href="#website-statistics">Website statistics</a></li>' : ''}</ul>
-  <p>${FOOTER_LINE}</p>${counted ? '\n  ' + playBadge('footer') : ''}
+  <p>${FOOTER_LINE}</p>${counted ? '\n  ' + playBadge('footer') + '\n  ' + ageRatingsBlock() : ''}
 </div></footer>`;
 }
+
+// ---- SPEC-148: the official age ratings of the Google Play app ----
+// In the footer of every counted page, hidden until www/site-counts.js reads the owner's setting (only while ratings_on is
+// on) and www/age-ratings.js fills the icons. The words around the icons are here, in the page, so the website's
+// translations cover them; ratings and descriptors come from the setting in the board's own words. Pages without the
+// counter (the game, unsubscribe, delete-my-data, 404, the store) show no ratings.
+export const RATINGS_TAG = '<script defer src="/age-ratings.js"></script>';
+export const RATINGS_TITLE = 'Age ratings for the Google Play app';
+export const RATINGS_LINK = ['/help/age-ratings/', 'What do these ratings mean? · All countries'];
+export const RATINGS_REGIONS = [['us_ca', 'US and Canada'], ['europe', 'Europe'], ['germany', 'Germany'], ['australia', 'Australia'],
+  ['brazil', 'Brazil'], ['other', 'Other countries'], ['korea', 'South Korea'], ['taiwan', 'Taiwan'], ['saudi', 'Saudi Arabia'],
+  ['indonesia', 'Indonesia'], ['russia', 'Russia']];
+export const ratingsWords = () => `<ul class="ar-words" hidden data-ar-words>${RATINGS_REGIONS.map(([id, t]) => `<li data-r="${id}">${t}</li>`).join('')}</ul>`;
+export const ageRatingsBlock = () => `<div class="age-ratings" data-age-ratings hidden><p class="ar-title">${RATINGS_TITLE}</p><ul class="ar-list" data-ar-list></ul><p class="ar-more"><a href="${RATINGS_LINK[0]}">${esc(RATINGS_LINK[1])}</a></p>${ratingsWords()}</div>`;
 
 // ---- SPEC-102: search-friendly pages, visit counts and the Google Play badge ----
 // A page is counted (PostHog since SPEC-149, and Google Analytics only while the owner turned it on and after a grown-up's
@@ -288,7 +307,7 @@ export function siteHead(page, html, on = SITE_LANGS_ON, translated = false) {
   if (page.noPreview) return icons + '\n<meta name="robots" content="noindex">';
   const extra = (page.noindex ? '\n<meta name="robots" content="noindex">' : '') +
     (page.path === '/' ? '\n' + HOME_LD.map(o => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n') : '') +
-    (COUNTED(page) ? '\n' + COUNTER_TAG : '') +
+    (COUNTED(page) ? '\n' + RATINGS_TAG + '\n' + COUNTER_TAG : '') +
     // SPEC-119: the page in the other languages that are on, and the picker's helper
     (translated && on.length ? '\n' + siteAlternates(SITE, page.path, on) : '') + (on.length ? '\n' + SITE_LANG_TAG(on) : '');
   return icons + `

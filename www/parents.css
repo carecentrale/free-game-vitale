@@ -192,3 +192,7 @@ section.part .card{margin-bottom:12px}
   .otiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .osec[data-osec="today"]{grid-template-columns:1fr}
 }
+/* SPEC-148: the seventh tile, in the sun colour, with the official ESRB and PEGI icons at 68 px */
+.ltiles li.ar-card{background:var(--sun-soft);border-color:var(--sun)}
+.ltiles li.ar-card[hidden]{display:none}
+.ltiles li.ar-card .ar-icons{display:flex;gap:10px;margin-bottom:8px}

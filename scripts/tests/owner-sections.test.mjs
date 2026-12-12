@@ -59,7 +59,7 @@ test('part F: every owner card sits in exactly one section and has an id; nothin
   const where = { safety: ['reportsCard', 'worldsCard', 'tradingCard', 'pinResetCard', 'signinHelpCard', 'helpCountsCard'],
     money: ['engineCard', 'supporterCard', 'planCountsCard', 'aiCostsCard', 'refundCard'], gems: ['marketCard', 'catalogCard', 'badgesCard'],
     tuning: ['gapCard', 'trafficCard', 'guardsCard', 'dragonsCard', 'treesCard'], content: ['mireloCard', 'teachLiveCard', 'factsCard', 'livesCard', 'langCard'],
-    site: ['siteCard', 'shareRateCard', 'forceCard', 'parentEmailCard', 'teacherCard'], health: ['insightsCard', 'visitsCard', 'cloudSizeCard', 'startFailCard', 'errorsCard'],
+    site: ['siteCard', 'ageCard', 'shareRateCard', 'forceCard', 'parentEmailCard', 'teacherCard'], health: ['insightsCard', 'visitsCard', 'cloudSizeCard', 'startFailCard', 'errorsCard'],
     today: ['todayPinsCard', 'todayLogCard'], log: ['changeLogCard'] };
   for (const [sec, ids] of Object.entries(where)) for (const id of ids) assert.equal(seen.get(id), sec, id + ' belongs in ' + sec);
   assert.equal(seen.size, Object.values(where).flat().length, 'every card is in the spec\'s table: ' + [...seen.keys()].filter(k => !Object.values(where).flat().includes(k)));

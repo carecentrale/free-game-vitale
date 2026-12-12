@@ -22,6 +22,7 @@ The Plans block (A7) and the Support block are added by the page only while Offe
 | `tile_ads` | No ads No ads in the game or on this website. | site-look.test.mjs |
 | `tile_report` | Report anything A Report button for anything that looks wrong in a shared world. | SPEC-038 (0.6.91) |
 | `tile_grownups` | Grown-ups only The controls in the game open only with your grown-up PIN. | SPEC-061 (0.6.146), SPEC-079 (0.6.156) |
+| `tile_ratings` | Rated by the official age rating boards In your browser the game is free for ages 6 and up. See every country and what the ratings mean | SPEC-148: shown only while the owner's ratings_on is on; the ratings line between the title and "In your browser" is built from the owner's Age ratings card (for example "Everyone 10+ in the US and Canada, 7 in Europe, 6 in Germany."). |
 | `example_real` | Real numbers after you sign in. Your own child's card is on the portal's Home, and the full report is under Learning. | SPEC-098 (0.6.196): the card on the portal's Home; the report under Learning |
 | `example_counts` | The card is made from counts the game already keeps. No question, answer or typed word is kept. The numbers here are an example, not a real child. | SPEC-098: www/glance.mjs reads levels, quiz counts and the gem ledger only; the Example card's numbers are fixed in www/data/portal.json |
 | `protect_steps` | Two steps to sign in An authenticator app or a second emailed code, with backup codes and devices you trust. | SPEC-068 (0.6.150) |

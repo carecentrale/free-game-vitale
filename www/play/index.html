@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.322">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.323">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10296,6 +10296,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.323', title: 'Official age ratings for grown-ups', items: [
+    'Grown-ups: the parent area now shows the official age rating of the Google Play app. Every country\'s rating is on the website, at the bottom of every page and in Help, under What is the game rated?',
+  ], web: ['The website now shows the game\'s official age ratings for each country, at the bottom of every page and in Help.'] },
   { v: '0.6.322', title: 'Signposts name the castles', items: [
     'The signpost at every castle gate now shows the name of the castle each road goes to, on both sides of each arm, and no longer flickers.',
     'The signpost stands on the other side of the road from the waystone, so its arms no longer poke into the waystone.',
@@ -26067,7 +26070,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.322';
+const VERSION = '0.6.323';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27102,6 +27105,32 @@ const gateRpc = async (fn, body) => {
   if (!r.ok) throw new Error('rpc ' + r.status);
   return r.json();
 };
+// ---- Age rating line (SPEC-148 part E) ----
+// One line of words at the bottom of the parent area's first screen (behind the grown-up PIN; children never see it):
+// the official age rating of the Google Play app, from the owner's Age ratings card on the website (site_public, the same
+// public answer the website reads; nothing about the player is in the request). Read at most once an hour while the
+// parent area opens, kept only in memory. Nothing shows while the owner's ratings are off or the device is offline.
+// No icons, no link out: the address is words only.
+const AGE_WORD = /^[^<>"&`\u0000-\u001f\u007f]{1,80}$/;
+function ageLineOf(R) {
+  const rows = R && Array.isArray(R.rows) ? R.rows : [];
+  const at = id => rows.find(r => r && r.region === id && r.shown !== 'off' && AGE_WORD.test(r.board || '') && AGE_WORD.test(r.short || r.rating || ''));
+  const us = at('us_ca'), eu = at('europe');
+  if (!us && !eu) return '';
+  const w = r => r.short || r.rating;
+  if (us && eu) return txtG('Age rating of the Google Play app: {0} ({1}) in the US and Canada, {2} {3} in Europe. All countries: dreneric.com/help/age-ratings', [w(us), us.board, eu.board, w(eu)]);
+  const r = us || eu;
+  return txtG('Age rating of the Google Play app: {0} ({1}) in {2}. All countries: dreneric.com/help/age-ratings', [w(r), r.board, us ? txtG('the US and Canada') : txtG('Europe')]);
+}
+let ageLine = '', ageReadAt = 0;
+function ageLineRead(done) {
+  if (navigator.onLine === false || Date.now() - ageReadAt < 3600e3) return;
+  ageReadAt = Date.now();
+  fetch(SB_URL + '/rest/v1/rpc/site_public', { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: '{}' })
+    .then(r => r.ok ? r.json() : null).then(j => { ageLine = ageLineOf(j && j.ratings); if (done) done(); })
+    .catch(() => { ageReadAt = Date.now() - 3000e3; });   // a failed read is tried again after 10 minutes
+}
+// ---- end of age rating line ----
 // The server's answer: 'ok' (with who made the unlock code: 'owner' or 'portal'), 'no', 'used', 'old', or 'offline'
 async function gateUnlockAsk(unlock) {
   if (navigator.onLine === false) return 'offline';
@@ -27661,7 +27690,10 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     document.getElementById('pTiles').innerHTML = (pSigned() ? '' : `<div style="padding:10px 12px;border:2px dashed var(--wb);border-radius:14px;margin-bottom:12px;font-size:15px;text-align:left">${txtG('Controls work on this device. Sign in with Google to change them from your own phone too.')}</div>`) +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">' + pParts().map(p =>
         `<button data-ptile="${p.id}" style="${pBtn}position:relative;min-height:96px;border-radius:18px;font-size:18px;border:3px solid var(--wb);background:#fff6e6;color:var(--wt);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px"><span style="font-size:30px">${P_ICON[p.id] || ''}</span>${esc(p.name)}` +
-        (p.id === 'home' && pWaiting() ? `<span style="position:absolute;top:6px;right:8px;min-width:24px;border-radius:999px;background:#c0392b;color:#fff;font-size:14px;padding:2px 6px">${pWaiting()}</span>` : '') + '</button>').join('') + '</div>';
+        (p.id === 'home' && pWaiting() ? `<span style="position:absolute;top:6px;right:8px;min-width:24px;border-radius:999px;background:#c0392b;color:#fff;font-size:14px;padding:2px 6px">${pWaiting()}</span>` : '') + '</button>').join('') + '</div>' +
+      // SPEC-148 part E: the Google Play app's age rating, words only, at the bottom of the first screen
+      `<div id="pAgeLine" style="font-size:13px;opacity:.85;margin-top:14px;text-align:left">${esc(ageLine)}</div>`;
+    ageLineRead(() => { const el = document.getElementById('pAgeLine'); if (el) el.textContent = ageLine; });
   }
   function showTiles() {
     pScreen = null;

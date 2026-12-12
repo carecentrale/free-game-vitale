@@ -3,7 +3,7 @@
 export const SUPABASE = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 export const PUBLISHABLE = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 // Off is always the safe side: no counter, no Google tag, no badge, no codes
-export const OFF = Object.freeze({ counts: false, ga: null, play: false, gsc: [], ph: null });
+export const OFF = Object.freeze({ counts: false, ga: null, play: false, gsc: [], ph: null, ratings: null });
 export const GA_ID = /^G-[A-Z0-9]{4,16}$/;
 export const GSC_CODE = /^[A-Za-z0-9_-]{10,100}$/;
 export const PH_KEY = /^phc_[A-Za-z0-9_-]{20,80}$/;   // SPEC-149: PostHog's project key (public by design)
@@ -12,7 +12,23 @@ export const PH_KEY = /^phc_[A-Za-z0-9_-]{20,80}$/;   // SPEC-149: PostHog's pro
 export const CDN_SECONDS = 300;
 export const CACHE_HEADER = `public, max-age=60, s-maxage=${CDN_SECONDS}, stale-while-revalidate=${CDN_SECONDS}`;
 
-// Whatever the database answers, only these five values, each checked again, leave this function
+// SPEC-148: the official age ratings (only while the owner's ratings_on is on). Each field is checked again here and
+// once more in the page (www/age-ratings.js): region and board are short words, the rest plain text of at most 80
+// characters with no markup. At most 20 rows.
+const R_WORD = /^[^<>"&`\u0000-\u001f\u007f]{0,80}$/;
+const R_TAG = /^[A-Za-z_]{2,12}$/;
+export function cleanRatings(x) {
+  if (!x || typeof x !== 'object' || !Array.isArray(x.rows)) return null;
+  const w = v => typeof v === 'string' && R_WORD.test(v) ? v : '';
+  const rows = x.rows.slice(0, 20).filter(r => r && R_TAG.test(r.region || '') && R_TAG.test(r.board || '') && w(r.rating))
+    .map(r => ({ region: r.region, board: r.board, rating: w(r.rating), short: w(r.short), desc: w(r.desc), inter: w(r.inter),
+      shown: ['on', 'help', 'off'].includes(r.shown) ? r.shown : 'off' }));
+  if (!rows.length) return null;
+  const d = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+  return { cert: typeof x.cert === 'string' && /^[0-9a-f-]{36}$/.test(x.cert) ? x.cert : '', rated: d(x.rated), checked: d(x.checked), rows };
+}
+
+// Whatever the database answers, only these values, each checked again, leave this function
 export function cleanSettings(x) {
   if (!x || typeof x !== 'object') return { ...OFF };
   return {
@@ -22,6 +38,7 @@ export function cleanSettings(x) {
     gsc: Array.isArray(x.gsc) ? x.gsc.filter(c => typeof c === 'string' && GSC_CODE.test(c)).slice(0, 5) : [],
     ph: x.counts === true && x.ph && typeof x.ph.key === 'string' && PH_KEY.test(x.ph.key)
       ? { key: x.ph.key, region: x.ph.region === 'us' ? 'us' : 'eu' } : null,
+    ratings: cleanRatings(x.ratings),
   };
 }
 

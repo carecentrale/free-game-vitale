@@ -26,9 +26,10 @@
       "section": "grownups",
       "title": "Who is the game for?",
       "path": "/help/who-is-it-for/",
-      "changed": "9 December 2026",
+      "changed": "12 December 2026",
       "text": [
-        "Players aged 6 to 17 and their families. Grown-ups are welcome to play too."
+        "Players aged 6 to 17 and their families. Grown-ups are welcome to play too.",
+        "The official age ratings of the Google Play app, country by country: dreneric.com/help/age-ratings/"
       ],
       "desc": "Who Adventurers of Drenerics is made for: kids, teens and their families, with the same protections for every player. Grown-ups are welcome too."
     },
@@ -70,12 +71,29 @@
       "section": "grownups",
       "title": "Why does Google Play say 9 and over?",
       "path": "/help/play-nine-and-over/",
-      "changed": "9 December 2026",
+      "changed": "12 December 2026",
       "text": [
-        "The game's US rating (ESRB) is Everyone 10+, because monsters can hit your hero in a cartoon way, so Google Play lists it from age 9. In your browser it is free for ages 6 and up, and most countries rate it 6 or 7 and over."
+        "The game's US rating (ESRB) is Everyone 10+, because monsters can hit your hero in a cartoon way, so Google Play lists it from age 9. In your browser it is free for ages 6 and up, and most countries rate it 6 or 7 and over.",
+        "Every country's rating, and what the ratings mean: dreneric.com/help/age-ratings/"
       ],
       "seoTitle": "Google Play's age rating",
       "desc": "Why Google Play's age label for the app differs from the browser game, and what the game's ratings mean in each country."
+    },
+    {
+      "id": "age-ratings",
+      "section": "grownups",
+      "title": "What is the game rated?",
+      "path": "/help/age-ratings/",
+      "changed": "12 December 2026",
+      "text": [
+        "Official age rating boards rated the Google Play app through IARC on 11 December 2026. Monsters can hit your hero in a cartoon way, with no blood, and grown-ups can buy things with real money. That is why the US rating is Everyone 10+ while most countries say 6 or 7 and over.",
+        "[[age-ratings-table]]",
+        "Your child sees no ads, cannot chat, and every purchase needs a grown-up. Why does Google Play say 9 and over? See dreneric.com/help/play-nine-and-over/",
+        "Why is the rating different in each country? Each country has its own rating board, and they weigh cartoon fighting and buying things differently. Google Play shows each country its own rating.",
+        "Why does the US say 10+ when you say 6 to 17? Players as young as 6 enjoy the game in their browser, where a grown-up sets it up. The US board rates the Google Play app 10+ because monsters can hit your hero and grown-ups can buy things. You decide what is right for your child.",
+        "Is the game in the browser rated too? It is the same game. The official ratings are for the Google Play app."
+      ],
+      "desc": "The official IARC age ratings of the Adventurers of Drenerics Google Play app in every country, and why they differ."
     },
     {
       "id": "open-test",

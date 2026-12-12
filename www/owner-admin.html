@@ -315,6 +315,19 @@
     <p><button class="secondary" id="siteSave">Save</button> <span id="siteMsg" class="muted"></span></p>
     <div id="siteLog"></div>
   </div>
+  <div class="card hide" id="ageCard">
+    <b>Age ratings</b>
+    <div class="muted">SPEC-148. The official IARC age ratings of the Google Play app, the one place they are typed: the website's footer, the parents page card, the help answer (help/age-ratings) and the line in the game's grown-up area all read them from here (the website within 5 minutes). Compare them with Play Console, App content, Content ratings, each week and the same day a new Live Rating Notice arrives. Rating names and descriptors are copied exactly from the certificate, in the board's own words. Every save is listed in the Website and search log with who, when and Undo.</div>
+    <table style="margin-top:8px">
+      <tr><td>Show the ratings on the website</td><td><select id="arOn"><option value="0">Off</option><option value="1">On</option></select></td></tr>
+      <tr><td>IARC certificate ID</td><td><input id="arCert" autocomplete="off" spellcheck="false" style="max-width:360px;width:100%"></td></tr>
+      <tr><td>Rated on</td><td><input id="arRated" type="date"></td></tr>
+      <tr><td>Checked against Play Console on</td><td><input id="arChecked" type="date"></td></tr>
+    </table>
+    <div class="scroll" style="overflow:auto;margin-top:8px"><table id="arRows" style="font-size:13px"></table></div>
+    <div class="muted">Short words go into sentences: "Everyone 10+ in the US and Canada, 7 in Europe, 6 in Germany" on the parents page. Shown: On (footer and help), Help only, or Off. Ratings with no official icon file in /ratings/ show as words only.</div>
+    <p><button class="secondary" id="arSave">Save</button> <button class="secondary" id="arUndo">Undo last change</button> <span id="arMsg" class="muted"></span></p>
+  </div>
   <div class="card hide" id="shareRateCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <b>Share and rate</b>

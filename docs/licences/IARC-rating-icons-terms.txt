@@ -1,0 +1,18 @@
+Official age rating icons (ESRB, PEGI, USK, ACB, ClassInd, IARC generic)
+Used in www/ratings/ for SPEC-148. Recorded by the product manager, 12 Dec 2026.
+
+These icons are NOT public domain and NOT Creative Commons. They are trademarks of the
+participating rating authorities (ESRB, PEGI, USK, ACB, ClassInd) and of the International
+Age Rating Coalition (IARC). We use them under:
+- the IARC Live Rating Notice Terms (last update 8 April 2024) sent for Global Rating ID
+  07cd46c2-3d03-8afa-8250-3fd78c285eb6 (Adventurers of Drenerics, ProJinx, Google Play,
+  rated 11 Dec 2026), terms 3, 8, 9 and 10; and
+- the IARC Advertising and Marketing Guidelines:
+  https://web.iarcservices.com/Content/Guidelines/IARC_Advertising_and_Marketing_Guidelines.pdf
+Rules that come with them: use only to inform people about the content, age suitability and
+interactive elements of the rated product (the Google Play app); never alter them (shape,
+colour, design), never transparent, never angled; at least 68 px high on a website; each
+labelled with its region when several are shown; update them everywhere if a rating changes.
+Exception to the project's CC0/CC BY asset rule allowed by Nicola on 11 Dec 2026 (SPEC-148).
+Source: IARC's own image server, https://web.iarcservices.com/Content/Images/Ratings/ (the
+images shown on the product's IARC rating page).

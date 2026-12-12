@@ -180,6 +180,7 @@ async function load() {
   $('langCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-117: owner only, and checked by the database
   $('worldsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-113: owner only, and checked by the database
   $('siteCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-102: owner only, and checked by the database
+  $('ageCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-148: owner only, and checked by the database
 
   // SPEC-154: the owner's cards load their data the first time their section opens (ownerLoad); Today loads only the cards
   // its tiles read. Everyone else keeps the old start below (the owner code then writes into spare elements, never shown).
@@ -2815,7 +2816,8 @@ $('partOwner').addEventListener('click', async e => {
 // The website reads them through /api/site-settings (kept 5 minutes); Search Console codes and the app's details for
 // Google are written into the home page when the site is built (scripts/site-tags.mjs, 0.6.297). The checks below match the database's own.
 const SITE_KEYS = { site_counts_on: 'Website visit counts', play_listing_live: 'Google Play badge', ga_on: 'Google Analytics 4', ga_id: 'Google Analytics 4 ID', gsc_codes: 'Search Console codes',
-  ph_key: 'PostHog project key', ph_region: 'PostHog region', metrics_on: 'Owner metrics', metrics_hour: 'Owner metrics hour', metrics_top_n: 'Owner metrics top list' };   // SPEC-149 (migration 0076)
+  ph_key: 'PostHog project key', ph_region: 'PostHog region', metrics_on: 'Owner metrics', metrics_hour: 'Owner metrics hour', metrics_top_n: 'Owner metrics top list',   // SPEC-149 (migration 0076)
+  ratings_on: 'Age ratings on the website', age_ratings: 'Age ratings' };   // SPEC-148 (migration 0077)
 const sitePhOk = v => v === '' || /^phc_[A-Za-z0-9_-]{20,80}$/.test(v);
 const siteIntOk = (v, lo, hi) => /^\d{1,2}$/.test(v) && +v >= lo && +v <= hi;
 const siteGaOk = v => v === '' || /^G-[A-Z0-9]{4,16}$/.test(v);
@@ -2834,7 +2836,8 @@ async function loadSiteCard() {
   $('sitePhKey').value = siteNow.ph_key ?? ''; $('sitePhRegion').value = siteNow.ph_region ?? 'eu';
   $('siteMetricsOn').value = siteNow.metrics_on ?? '1'; $('siteMetricsHour').value = siteNow.metrics_hour ?? '4'; $('siteMetricsTop').value = siteNow.metrics_top_n ?? '10';
   siteLogRows = log.data || [];
-  const shown = v => v === null || v === undefined ? '(start)' : v === '' ? '(empty)' : v === '1' ? 'On' : v === '0' ? 'Off' : v.replace(/\n/g, ', ');
+  renderAgeCard();
+  const shown = v => v === null || v === undefined ? '(start)' : v === '' ? '(empty)' : v === '1' ? 'On' : v === '0' ? 'Off' : v.startsWith('{') ? ageLogWords(v) : v.replace(/\n/g, ', ');
   $('siteLog').innerHTML = $('siteLogAll').innerHTML = siteLogRows.length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + siteLogRows.map(r =>
     `<tr><td>${esc(SITE_KEYS[r.key] || r.key)}</td><td>${esc(shown(r.old_value))}</td><td>${esc(shown(r.new_value))}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.who === 'owner' ? 'Owner' : 'Automatic'}</td><td>${r.old_value === null ? '' : `<button class="secondary" data-siteundo="${r.id}">Undo</button>`}</td></tr>`).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
 }
@@ -2866,6 +2869,64 @@ $('partOwner').addEventListener('click', async e => {   // SPEC-154: the card's 
   await loadSiteCard();
   $('siteMsg').textContent = error ? 'Not undone: ' + error.message : data && data.length ? 'Undone: the old value is back.' : 'Not undone: only the owner\'s account can change this.';
 });
+
+// ---- Age ratings (SPEC-148 part D): the owner's card ----
+// Two keys of site_settings (migration 0077): ratings_on and age_ratings (one JSON value), saved, logged and undone like
+// the other Website and search keys. The lists and checks are www/age-ratings.js's, the same file the website uses.
+const AR = () => window.dreRatings || { REGIONS: [], BOARDS: [], clean: () => null, iconOf: () => '' };
+const ageLogWords = v => { try { const R = AR().clean(JSON.parse(v)); return R ? R.rows.map(r => r.board + ' ' + r.rating + (r.shown === 'on' ? '' : ' (' + r.shown + ')')).join(', ') : '(none)'; } catch (e) { return '(not readable)'; } };
+let ageNow = null;
+function arRowHtml(r) {
+  const R = AR(), sel = (k, list, v) => `<select data-ar="${k}">` + list.map(([x, t]) => `<option value="${esc(x)}"${x === v ? ' selected' : ''}>${esc(t)}</option>`).join('') + '</select>';
+  const inp = (k, v, w) => `<input data-ar="${k}" value="${esc(v)}" maxlength="80" style="width:${w}px">`;
+  return `<tr>${'<td>' + sel('region', R.REGIONS, r.region) + '</td><td>' + sel('board', R.BOARDS.map(b => [b, b]), r.board) + '</td><td>' + inp('rating', r.rating, 170) +
+    (r.rating && !R.iconOf(r) ? '<br><small>No official icon file: words only</small>' : '') + '</td><td>' + inp('short', r.short, 90) + '</td><td>' + inp('desc', r.desc, 190) + '</td><td>' + inp('inter', r.inter, 130) + '</td><td>' +
+    sel('shown', [['on', 'On'], ['help', 'Help only'], ['off', 'Off']], r.shown)}</td><td><button class="secondary" data-ardrop>Remove</button></td></tr>`;
+}
+function renderAgeCard() {
+  if (!$('ageCard')) return;
+  if (!('age_ratings' in siteNow)) { $('arMsg').textContent = 'The database is not ready yet (migration 0077).'; return; }
+  let raw = null; try { raw = JSON.parse(siteNow.age_ratings); } catch (e) {}
+  ageNow = AR().clean(raw) || { cert: '', rated: '', checked: '', rows: [] };
+  $('arOn').value = siteNow.ratings_on ?? '0'; $('arCert').value = ageNow.cert; $('arRated').value = ageNow.rated; $('arChecked').value = ageNow.checked;
+  $('arRows').innerHTML = '<tr class="muted"><td>Region</td><td>Board</td><td>Rating</td><td>Short words</td><td>Descriptors</td><td>Interactive elements</td><td>Shown</td><td></td></tr>' +
+    ageNow.rows.map(arRowHtml).join('') + '<tr><td colspan="8"><button class="secondary" data-aradd>Add a region</button></td></tr>';
+}
+function ageFromCard() {
+  const rows = [...$('arRows').querySelectorAll('tr')].filter(tr => tr.querySelector('[data-ar]')).map(tr => {
+    const o = {}; for (const el of tr.querySelectorAll('[data-ar]')) o[el.dataset.ar] = el.value.trim(); return o; });
+  return { cert: $('arCert').value.trim().toLowerCase(), rated: $('arRated').value, checked: $('arChecked').value, rows };
+}
+async function saveAgeCard() {
+  const want = ageFromCard(), R = AR().clean(want);
+  if (want.cert && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(want.cert)) { $('arMsg').textContent = 'Not saved: the certificate ID is the 36-character ID on the IARC notice (letters a to f, digits and -).'; return; }
+  if (!R || R.rows.length !== want.rows.length) { $('arMsg').textContent = 'Not saved: every row needs its rating words, a region only once, and words without < > " & (80 characters at most).'; return; }
+  if ($('arOn').value === '1' && !R.rows.some(r => r.shown === 'on')) { $('arMsg').textContent = 'Not saved: turn at least one region On before showing the ratings.'; return; }
+  const value = JSON.stringify(R), changed = [];
+  if (siteNow.age_ratings !== value) changed.push(['age_ratings', value]);
+  if (siteNow.ratings_on !== $('arOn').value) changed.push(['ratings_on', $('arOn').value]);
+  if (!changed.length) { $('arMsg').textContent = 'Nothing changed.'; return; }
+  for (const [key, v] of changed) {
+    const { data, error } = await sb.from('site_settings').update({ value: v, changed_at: new Date().toISOString() }).eq('key', key).select('key');
+    if (error || !data || !data.length) { $('arMsg').textContent = 'Not saved: ' + (error ? error.message : 'only the owner\'s account can change this.'); await loadSiteCard(); return; }
+  }
+  await loadSiteCard();
+  $('arMsg').textContent = 'Saved. The website uses it within 5 minutes.';
+}
+async function undoAgeCard() {
+  const r = siteLogRows.find(x => (x.key === 'age_ratings' || x.key === 'ratings_on') && x.old_value !== null);
+  if (!r) { $('arMsg').textContent = 'Nothing to undo.'; return; }
+  const { data, error } = await sb.from('site_settings').update({ value: r.old_value, changed_at: new Date().toISOString() }).eq('key', r.key).select('key');
+  await loadSiteCard();
+  $('arMsg').textContent = error ? 'Not undone: ' + error.message : data && data.length ? 'Undone: ' + SITE_KEYS[r.key] + ' is back as before.' : 'Not undone: only the owner\'s account can change this.';
+}
+$('partOwner').addEventListener('click', e => {
+  if (e.target.id === 'arSave') saveAgeCard().catch(x => { $('arMsg').textContent = 'Not saved: ' + x.message; });
+  else if (e.target.id === 'arUndo') undoAgeCard().catch(x => { $('arMsg').textContent = 'Not undone: ' + x.message; });
+  else if (e.target.closest('[data-ardrop]')) e.target.closest('tr').remove();
+  else if (e.target.closest('[data-aradd]')) e.target.closest('tr').insertAdjacentHTML('beforebegin', arRowHtml({ region: 'other', board: 'IARC', rating: '', short: '', desc: '', inter: '', shown: 'off' }));
+});
+// ---- end of age ratings ----
 
 // ---- Trading (0.6.121, SPEC-051): the owner's card, and a parent's trades and world codes ----
 const TRADE_SETTING_NAMES = { fee_pct: 'Weekly trading fee (%)', giveaway_cap: 'Most gems a game can give away a day', rare_line: 'Rare line (usual value in gems)', shelf_size: 'Things on one shelf', per_player: 'Things one game can put up', shelf_days: 'Days on a shelf', moves_per_day: 'Moves between games a day', chest_storage: 'Chest storage spaces', actions_per_min: 'Trading actions a minute', big_trade_default: 'Big trade line to start' };

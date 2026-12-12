@@ -77,7 +77,8 @@ test('done when 6: every line is in the claims table, and every control named co
   }
   for (const p of list.parts.filter(p => !p.when)) assert.ok(landing.includes(`data-lportal="${p.id}"`), p.id);
   // rating is never mentioned to parents (SPEC-058)
-  assert.ok(!/\brat(e|ing)\b/i.test(text(landing)));
+  // (SPEC-148's card is about the official age ratings of the app, not rating the game: it is left out of this check)
+  assert.ok(!/\brat(e|ing)\b/i.test(text(landing.replace(/<li class="ar-card"[\s\S]*?<\/li>/, ''))));
   // pictures: light and dark for each part, small, never a real family's
   for (const id of S.PARENTS_PICS) for (const f of [id, id + '-dark']) {
     const p = path.join(root, 'www/parents', f + '.webp');

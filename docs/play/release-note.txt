@@ -1,2 +1,1 @@
-The signpost at every castle gate now shows the name of the castle each road goes to, on both sides of each arm, and no longer flickers.
-The signpost stands on the other side of the road from the waystone, so its arms no longer poke into the waystone.
+Grown-ups: the parent area now shows the official age rating of the Google Play app. Every country's rating is on the website, at the bottom of every page and in Help, under What is the game rated?

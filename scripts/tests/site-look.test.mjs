@@ -288,7 +288,7 @@ test('the teachers page: coming soon, the four boxes, who can join, what we neve
     'Learning that follows each child', 'Who can join', 'No student names and no class lists.', 'Want to know when it opens?', 'Send me a code',
     'I am a teacher or school staff member, 18 or older.', 'Email me when the teacher area opens, and send me news for teachers about Drenerics. I can unsubscribe at any time.'])
     assert.ok(t.includes(s), s);
-  assert.deepEqual([...t.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]), ['/site-counts.js', '/teachers.js']);   // SPEC-102: the visit counter's loader
+  assert.deepEqual([...t.matchAll(/<script[^>]*src="([^"]+)"/g)].map(m => m[1]), ['/age-ratings.js', '/site-counts.js', '/teachers.js']);   // SPEC-102: the visit counter's loader; SPEC-148: the age ratings
   for (const id of ['tName', 'tSchool', 'tCountry', 'tEmail']) assert.ok(t.includes(`id="${id}"`));
   const form = t.slice(t.indexOf('<form id="tForm"'), t.indexOf('</form>'));
   assert.deepEqual([...form.matchAll(/<label for="\w+"><b>([^<]+)<\/b>/g)].map(m => m[1]), ['Your name', 'School name', 'Country', 'School email'], 'the form asks for more');
