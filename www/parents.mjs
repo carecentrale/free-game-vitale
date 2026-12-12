@@ -2782,8 +2782,10 @@ async function loadMarketPrices() {
   $('marketLog').dataset.log = JSON.stringify(log.data || []);
   marketLogRows = log.data || []; ownerLogShow();   // SPEC-154: Change log (all) by section, and Today's last 5 changes
   const days = (snap.data || []).slice().reverse();
-  $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => CHART_MARK_KEYS.has(r.key) || !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
+  $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => CHART_MARK_KEYS.has(r.key) || !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10)).concat(CHART_EVENTS)) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
 }
+// Days that changed the numbers without a price change. 12 Dec 2026 (migration 0078): old repeated heroes were unlinked from grown-ups, so game and player counts drop that day
+const CHART_EVENTS = ['2026-12-12'];
 const CHART_NO_MARK = new Set(['jump', 'catapult', 'staff', 'map', 'wanderers']);   // SPEC-140: no wanderer number touches gems   // SPEC-131: the world map's numbers are not economy numbers   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103), 0.6.243 (SPEC-106): parts that are not economy numbers get no marker
 const CHART_MARK_KEYS = new Set(['staff_chore_gems', 'travel_gems', 'wm_move_gems', 'wm_pack']);   // SPEC-133: the move price and the pack mark it too   // SPEC-132: the travel price marks the economy chart   // 0.6.243 (SPEC-106): an economy number inside an owner-only part: it gets its marker
 // Earned and spent per day, with a marker for every change in the log, so the owner sees what each change did
