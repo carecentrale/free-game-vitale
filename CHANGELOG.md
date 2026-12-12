@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.319: picked moon gardens show green stubs and a countdown (Nick, 12 Dec 2026: "Resting sounds off for flowers maybe show a visible difference...minus the flower and just have a green stub and then show a cool down time... You can state 'Still Growing' instead of resting.")
+- A wild moon garden this hero picked from today is drawn as short green stems with no petals, with no moonmotes and no light (`rested` in `mfGather`, `stub` in `mfDraw`).
+- Its card says "Still growing! You picked the seedling here today, and a new one grows by tomorrow." and counts down to the next Toronto day ("Ready in 5 h 12 min", then minutes and seconds), once a second while the card is open (`mfPatchReadyMs`, `mfReadyWords`). At the new day the card offers Pick a seedling again by itself.
+- Picks are per hero, so another hero in a shared world still sees the patch in bloom.
+- **Tests**: browser test "SPEC-151" (Still growing, the countdown on the card, ready within a day, the countdown words). **Checked**: syntax, fast tests, the browser test, pictures in the test browser before and after picking (the stubs). **Not checked**: Nick has not played it.
+
 ## Release tools, 12 Dec 2026 (no new game version): the Play review rule (the PM, 12 Dec 2026; Nicola: "add this rule to the release tool and to CLAUDE.md")
 - **Why**: every release to a reviewed Play track cancels and restarts Google's review. On 11 Dec, 9 releases between 2:09 and 3:19 PM Toronto went to closed testing by themselves (the automatic build put every build on internal AND closed testing), so the review restarted 9 times and nothing could be approved.
 - **At once, with no laptop work**: `docs/play/release-settings.json` now lists `testingTracks: ["internal"]`. The release tool on the laptop reads that list from the game folder, so from the next build on, an automatic build goes to internal testing only.

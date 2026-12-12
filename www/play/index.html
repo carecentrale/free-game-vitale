@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.318">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.319">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10279,6 +10279,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.319', title: 'Moon gardens grow back', items: [
+    'After you pick a seedling from a wild moon garden, its flowers turn into little green stubs until tomorrow. Tap it to see how long until a new seedling is ready.',
+  ] },
   { v: '0.6.318', title: 'Truer bird facts', items: [
     'Two bird facts were checked after a report and now say many songbirds and most gulls, because not every kind builds its nest that way.',
   ], web: [
@@ -26001,7 +26004,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.318';
+const VERSION = '0.6.319';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30662,7 +30665,7 @@ const MF_TEXT = {
   pickedUp: '{name} is back in your bag. The moonmotes fly off.',
   bagFull: 'Your bag is full. Drop something first.',
   wild: 'Wild moon garden', wildLine: 'Each patch gives one seedling a day. It never goes away.',
-  picked: 'A {name} seedling for your bag!', resting: 'You picked a seedling here today. The patch is resting: come back tomorrow for another!',
+  picked: 'A {name} seedling for your bag!', resting: 'Still growing! You picked the seedling here today, and a new one grows by tomorrow.', readyH: 'Ready in {h} h {m} min', readyM: 'Ready in {m} min {s} s',
   jarsGift: 'You found 2 empty jars in your bag! Put a moon flower in one to make a light you can carry.',
   castleJar: 'Castle moon jar', castleLine: 'The lamplighter hangs these in the quiet rooms. Anyone may take one.',
   castleTook: 'You took the {name} jar. The lamplighter will hang a new one at the Lantern Feast.',
@@ -30781,7 +30784,8 @@ function mfGather() {
     const fl = [];
     for (const f of mfPatchFlowers(p)) { const y = mfFloorAt(p.x + f.dx, p.z + f.dz, p.y); if (y !== null && !solid(get(p.x + f.dx, y, p.z + f.dz))) fl.push([p.x + f.dx + 0.5, y, p.z + f.dz + 0.5]); }
     if (!fl.length) continue;
-    out.push({ key: 'p' + p.id, x: fl[0][0], y: fl[0][1], z: fl[0][2], kind: p.kind, type: 'patch', flowers: fl, patch: p, n: GLOW.bugs, born: 0, roof: mfRoof(fl[0][0], fl[0][1], fl[0][2]) });
+    const rested = mfPatchRested(p.id);   // 0.6.319 (Nick, 12 Dec 2026): picked today: green stubs, no moonmotes, no light
+    out.push({ key: 'p' + p.id + (rested ? 'g' : ''), x: fl[0][0], y: fl[0][1], z: fl[0][2], kind: p.kind, type: 'patch', flowers: fl, patch: p, n: rested ? 0 : GLOW.bugs, born: 0, roof: mfRoof(fl[0][0], fl[0][1], fl[0][2]), rested, dim: rested ? 0 : 1 });
   }
   // moon jars in the castles near the hero (part I)
   const now = sharedNow();
@@ -30809,11 +30813,12 @@ const mfM = new THREE.Matrix4(), mfM2 = new THREE.Matrix4(), mfC = new THREE.Col
 function mfDraw(list) {
   const counts = [new Map(), new Map(), new Map()];
   let pots = 0, jars = 0, chains = 0, brackets = 0;
-  const flower = (kind, x, y, z, s, yaw) => {
+  const flower = (kind, x, y, z, s, yaw, stub) => {
     const mi = MF_MODEL[kind], P = mfParts[mi];
     if (!P.length) return;
-    mfM.compose(mfV.set(x, y, z), mfQ.setFromAxisAngle(mfS.set(0, 1, 0), yaw), mfS.set(s, s, s));
+    mfM.compose(mfV.set(x, y, z), mfQ.setFromAxisAngle(mfS.set(0, 1, 0), yaw), mfS.set(s, stub ? s * 0.4 : s, s));   // a stub: a short green stem
     for (const part of P) {
+      if (stub && part.petal) continue;
       const n = counts[mi].get(part) || 0;
       if (n >= MF_CAP) continue;
       part.im.setMatrixAt(n, mfM2.multiplyMatrices(mfM, part.m));
@@ -30837,7 +30842,7 @@ function mfDraw(list) {
       const yaw = hash3(s.cx, s.cy, s.cz, 15311) * 6.28;
       if (s.pot) { mfM.makeTranslation(s.x, s.y, s.z); mfPot.setMatrixAt(pots++, mfM); flower(s.kind, s.x, s.y + 0.28, s.z, 0.8, yaw); }
       else flower(s.kind, s.x, s.y, s.z, 1, yaw);
-    } else if (s.type === 'patch') s.flowers.forEach((f, i) => flower(s.kind, f[0], f[1], f[2], 0.85 + 0.25 * hash3(i, 3, 5, 15321), i * 2.3));
+    } else if (s.type === 'patch') s.flowers.forEach((f, i) => flower(s.kind, f[0], f[1], f[2], 0.85 + 0.25 * hash3(i, 3, 5, 15321), i * 2.3, s.rested));
     else jar(s.kind, s.x, s.y, s.z, s.mount);
   }
   for (let mi = 0; mi < 3; mi++) for (const part of mfParts[mi]) { part.im.count = counts[mi].get(part) || 0; part.im.instanceMatrix.needsUpdate = true; if (part.im.instanceColor) part.im.instanceColor.needsUpdate = true; }
@@ -30851,6 +30856,10 @@ function mfStrength(s, nowMs) {
 // Every frame up in the world
 function mfFrame(dt) {
   mfClock += dt;
+  if (birdCard && birdCard.kind === 'moon' && birdCard.mf.type === 'patch' && (mfClock % 1) < dt) {   // about once a second
+    const el = birdCardEl.querySelector('[data-mfcount]');
+    if (el) { if (mfPatchRested(birdCard.mf.patch.id)) el.textContent = mfReadyWords(mfPatchReadyMs()); else { mfSrcT = 0; mfCard(birdCard.mf); } }
+  }
   const nowMs = performance.now();
   mfSrcT -= dt;
   if (mfSrcT <= 0) {
@@ -31069,17 +31078,18 @@ function mfCard(s, note = '') {
   const kind = s.kind, cap = kind[0].toUpperCase() + kind.slice(1), fact = MF_FACTS[mfFactIndex(mfToday(), playerName || '', MF_FACTS.length)];
   const jarHere = s.type === 'jar' || s.type === 'castle';
   const title = s.type === 'patch' ? MF_TEXT.wild + ': ' + mfName(kind) : s.type === 'castle' ? MF_TEXT.castleJar + ': ' + mfName(kind) : mfName(kind) + (jarHere ? ' ' + txt('jar') : '');
-  const motes = s.roof ? fillWords(MF_TEXT.motes, { n: s.n }) : MF_TEXT.motesSleep;
+  const rested = s.type === 'patch' && mfPatchRested(s.patch.id);
+  const motes = rested ? '' : s.roof ? fillWords(MF_TEXT.motes, { n: s.n }) : MF_TEXT.motesSleep;
   const line = s.type === 'patch' ? MF_TEXT.wildLine : s.type === 'castle' ? MF_TEXT.castleLine : jarHere ? MF_TEXT.jarLine : MF_TEXT.cardLine;
   const btn = (act, words, off) => `<button class="tcBook tbuy${off ? ' off' : ''}" data-mf="${act}"${off ? ' disabled' : ''}>${esc(words)}</button>`;
   let btns = '';
   if (s.type === 'flower') btns = btn('pick', MF_TEXT.pickUp) + (inv.jar_empty > 0 ? btn('jar', MF_TEXT.putInJar) : `<div class="tcLine">${esc(MF_TEXT.needJar)}</div>`);
   else if (s.type === 'jar') btns = btn('pick', MF_TEXT.pickUp);
-  else if (s.type === 'patch') { if (mfPatchRested(s.patch.id)) note = note || MF_TEXT.resting; else btns = btn('seed', MF_TEXT.pickSeed); }   // 0.6.316: no Pick button on a resting patch
+  else if (s.type === 'patch') { if (mfPatchRested(s.patch.id)) btns = `<div class="tcLine" style="font-weight:700">${esc(MF_TEXT.resting)}</div><div class="tcLine" data-mfcount>${esc(mfReadyWords(mfPatchReadyMs()))}</div>`; else btns = btn('seed', MF_TEXT.pickSeed); }   // 0.6.316: no Pick button on a picked patch; 0.6.319: Still growing and a countdown
   else if (s.type === 'castle') btns = btn('take', MF_TEXT.take);
   birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button><canvas width="192" height="192"></canvas>' +
     `<div class="bcName">${esc(title)}</div><div class="tcFound">${esc(MF_TEXT[kind + 'Col'] + ', ' + MF_TEXT[kind + 'Moon'])}</div>` +
-    `<div class="tcLine">${esc(motes)}</div><div class="tcLine">${esc(line)}</div><div class="bcFact"><b>${esc(MF_TEXT.realFact)}</b> ${esc(fact)}</div>` +
+    (motes ? `<div class="tcLine">${esc(motes)}</div>` : '') + `<div class="tcLine">${esc(line)}</div><div class="bcFact"><b>${esc(MF_TEXT.realFact)}</b> ${esc(fact)}</div>` +
     (note ? `<div class="tcLine" style="font-weight:700">${esc(note)}</div>` : '') + `<div>${btns}${btn('close', MF_TEXT.close)}</div>`;
   mfCardPicture(kind, birdCardEl.querySelector('canvas'), jarHere);
   birdCard = { kind: 'moon', mf: s, at: performance.now() };
@@ -31130,11 +31140,22 @@ birdCardEl.addEventListener('click', e => {
   let msg = '';
   if (act === 'pick') { msg = mfPickUp(s); if (msg !== MF_TEXT.bagFull) { closeBirdCard(); if (msg) say(msg, 3000); return; } }
   if (act === 'jar') { msg = mfToJar(s.kind, s); if (msg !== MF_TEXT.needJar) { closeBirdCard(); if (msg) say(msg, 3500); return; } }
-  if (act === 'seed') msg = mfPickSeed(s);
+  if (act === 'seed') { msg = mfPickSeed(s); mfSrcT = 0; }
   if (act === 'take') { msg = mfTakeCastleJar(s); if (msg !== MF_TEXT.castleNo && msg !== MF_TEXT.bagFull) { closeBirdCard(); say(msg, 3500); return; } }
   mfCard(s, msg);
 });
 // One seedling a day from each wild patch (the Toronto day of the trusted clock)
+function mfPatchReadyMs() {
+  const t = trustedNow(), d = torontoDay(t);
+  let lo = t, hi = t + 3600000;
+  while (torontoDay(hi) === d && hi - t < 30 * 3600000) { lo = hi; hi += 3600000; }
+  while (hi - lo > 1000) { const m = (lo + hi) / 2; if (torontoDay(m) === d) lo = m; else hi = m; }
+  return Math.max(0, hi - t);
+}
+function mfReadyWords(ms) {
+  const sec = Math.ceil(ms / 1000), h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60;
+  return h > 0 ? fillWords(MF_TEXT.readyH, { h, m }) : fillWords(MF_TEXT.readyM, { m, s: sec % 60 });
+}
 function mfPatchRested(id) {
   const P = mfHero.pick;
   return P.day === mfToday() && P.ids.filter(i => i === id).length >= GLOW.pickDay;
@@ -38946,7 +38967,7 @@ window.gameTest = {
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   crew: gameTestCrew,   // SPEC-146
   things: gameTestThings,   // SPEC-147
-  mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length, bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), rested: id => mfPatchRested(id), cardOf: s => { mfCard(s); const h = birdCardEl.innerHTML; closeBirdCard(); return h; }, buy: id => mfBuy(id), shop: () => mfShopHtml(), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
+  mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length, bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), rested: id => mfPatchRested(id), readyMs: () => mfPatchReadyMs(), readyWords: ms => mfReadyWords(ms), cardOf: s => { mfCard(s); const h = birdCardEl.innerHTML; closeBirdCard(); return h; }, buy: id => mfBuy(id), shop: () => mfShopHtml(), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
     give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, items: (o) => { for (const [k, v] of Object.entries(o)) inv[k] = v; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gemsNow: () => inv.gem || 0, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },

@@ -1,5 +1,5 @@
 {
- "v": "0.6.318",
+ "v": "0.6.319",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -1751,8 +1751,10 @@
   "mf.plantGold": "Warm honey on the air... here come the gold moonmotes!",
   "mf.plantPink": "Rain on roses... here come the pink moonmotes!",
   "mf.putInJar": "Put in a jar",
+  "mf.readyH": "Ready in {h} h {m} min",
+  "mf.readyM": "Ready in {m} min {s} s",
   "mf.realFact": "Real fact:",
-  "mf.resting": "You picked a seedling here today. The patch is resting: come back tomorrow for another!",
+  "mf.resting": "Still growing! You picked the seedling here today, and a new one grows by tomorrow.",
   "mf.sleeping": "Your flower is sleeping. At dusk it will call the moonmotes.",
   "mf.take": "Take",
   "mf.takeOut": "Take out",

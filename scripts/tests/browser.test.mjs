@@ -9253,6 +9253,7 @@ test('SPEC-151: a planted moon flower is a block with moonmotes and a light from
       out.cardBefore = M.cardOf(patch);
       out.pick1 = M.pick('m:test:1', 'pink'); out.pick2 = M.pick('m:test:1', 'pink'); out.rested = M.rested('m:test:1');
       out.cardAfter = M.cardOf(patch);
+      out.readyMs = M.readyMs(); out.w1 = M.readyWords(3725000); out.w2 = M.readyWords(65000);
       return out;
     });
     assert.equal(j.jar, 1, 'a Rosewick jar: ' + j.say);
@@ -9263,8 +9264,11 @@ test('SPEC-151: a planted moon flower is a block with moonmotes and a light from
     // 0.6.316 (Nick, 11 Dec 2026: "what does resting mean?"): a patch picked today shows why and no Pick button
     assert.match(j.cardBefore, /data-mf="seed"/, 'a fresh patch offers a seedling');
     assert.match(j.pick1, /seedling for your bag/);
-    assert.match(j.pick2, /picked a seedling here today/);
+    assert.match(j.pick2, /Still growing/);
     assert.ok(j.rested);
-    assert.ok(!/data-mf="seed"/.test(j.cardAfter) && /picked a seedling here today/.test(j.cardAfter), 'a resting patch: no Pick button, the reason shown');
+    assert.ok(!/data-mf="seed"/.test(j.cardAfter) && /Still growing/.test(j.cardAfter) && /data-mfcount(="")?>Ready in /.test(j.cardAfter), 'a picked patch: no Pick button, Still growing and a countdown');
+    // 0.6.319 (Nick, 12 Dec 2026): the countdown to the next day (Toronto), in hours and minutes, then minutes and seconds
+    assert.ok(j.readyMs > 0 && j.readyMs <= 25 * 3600000, 'ready by the next day: ' + j.readyMs);
+    assert.equal(j.w1, 'Ready in 1 h 2 min'); assert.equal(j.w2, 'Ready in 1 min 5 s');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
