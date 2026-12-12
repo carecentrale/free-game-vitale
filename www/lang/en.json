@@ -1,5 +1,5 @@
 {
- "v": "0.6.315",
+ "v": "0.6.316",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -1752,7 +1752,7 @@
   "mf.plantPink": "Rain on roses... here come the pink moonmotes!",
   "mf.putInJar": "Put in a jar",
   "mf.realFact": "Real fact:",
-  "mf.resting": "This patch is resting. Come back tomorrow!",
+  "mf.resting": "You picked a seedling here today. The patch is resting: come back tomorrow for another!",
   "mf.sleeping": "Your flower is sleeping. At dusk it will call the moonmotes.",
   "mf.take": "Take",
   "mf.takeOut": "Take out",

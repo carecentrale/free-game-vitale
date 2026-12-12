@@ -9245,6 +9245,10 @@ test('SPEC-151: a planted moon flower is a block with moonmotes and a light from
       out.back = M.fromJar('pink'); out.flower = g.inv.mf_pink || 0;
       out.save = M.save();
       out.shop = M.shop();
+      const patch = { type: 'patch', kind: 'pink', patch: { id: 'm:test:1' }, n: 7, roof: 0 };
+      out.cardBefore = M.cardOf(patch);
+      out.pick1 = M.pick('m:test:1', 'pink'); out.pick2 = M.pick('m:test:1', 'pink'); out.rested = M.rested('m:test:1');
+      out.cardAfter = M.cardOf(patch);
       return out;
     });
     assert.equal(j.jar, 1, 'a Rosewick jar: ' + j.say);
@@ -9252,5 +9256,11 @@ test('SPEC-151: a planted moon flower is a block with moonmotes and a light from
     assert.equal(j.flower, 1, 'taken out again: ' + j.back);
     assert.ok(j.save && j.save.pick && j.save.ct, 'kept with the saved game');
     assert.match(j.shop, /Amberhush seedling[\s\S]*Moonlilt seedling[\s\S]*Rosewick seedling[\s\S]*Empty jar|Amberhush seedling[\s\S]*Rosewick seedling/, 'the Merchant sells seedlings');
+    // 0.6.316 (Nick, 11 Dec 2026: "what does resting mean?"): a patch picked today shows why and no Pick button
+    assert.match(j.cardBefore, /data-mf="seed"/, 'a fresh patch offers a seedling');
+    assert.match(j.pick1, /seedling for your bag/);
+    assert.match(j.pick2, /picked a seedling here today/);
+    assert.ok(j.rested);
+    assert.ok(!/data-mf="seed"/.test(j.cardAfter) && /picked a seedling here today/.test(j.cardAfter), 'a resting patch: no Pick button, the reason shown');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));

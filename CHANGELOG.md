@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.316: a resting moon garden says why (Nick's question of 11 Dec 2026: "what does resting mean?")
+- **Bug**: after picking a seedling, a wild moon garden's card showed "This patch is resting. Come back tomorrow!" with the Pick a seedling button still there, so it was not clear what resting meant.
+- **Fix**: a patch picked from today (`mfPatchRested`) shows no Pick button and says "You picked a seedling here today. The patch is resting: come back tomorrow for another!", also when the card is opened again. Guide line updated.
+- **Built differently**: the spec's resting words are longer now, to say why.
+- **Tests**: browser test "SPEC-151" (a fresh patch offers a seedling; a second pick the same day is refused; the card of a resting patch has no Pick button and shows the reason).
+- **Checked**: syntax, fast tests, the browser test. **Not checked**: Nick has not played it.
+
 ## 0.6.315: catapults turn a quarter turn each way, and a landing dot (Nick, 11 Dec 2026: "the circular range of the catapult is way too limited, should be at least a 180 degree turn")
 - **Change**: a catapult turns up to 90 degrees left or right of its field (`CAT_TURN`, was 30), 180 degrees in all. A drag on the field turns it 0.2 degrees a pixel (was 0.12), so a whole sideways swipe reaches the side. A and D still turn 5 degrees a press. The residents' throws keep their old 30 degrees (`CAT_RES_TURN`): they aim at the ring and the hut, which stay in front.
 - **Landing dot** (Nick, 11 Dec 2026: "it's hard to see where it will land, can you add a bigger dot at the target when it touches an object?"): the Learner's aim line ends in a bright yellow dot on a white ring where the throw meets the land, a tree or the hut (`catAimDot`), drawn over hills so it is never hidden. Steady and Sure Shot have no dot (judging the landing is their challenge).

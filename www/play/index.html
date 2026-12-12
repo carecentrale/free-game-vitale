@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.315">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.316">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10279,6 +10279,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.316', title: 'Clearer moon gardens', items: [
+    'A wild moon garden you picked from today now says so, and waits until tomorrow before it offers another seedling.',
+  ] },
   { v: '0.6.315', title: 'Catapults turn farther', items: [
     'A catapult now turns a quarter turn to each side, so you can aim anywhere in front of it.',
     'While you learn, a bright dot shows where your throw will land.',
@@ -25979,7 +25982,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.315';
+const VERSION = '0.6.316';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30640,7 +30643,7 @@ const MF_TEXT = {
   pickedUp: '{name} is back in your bag. The moonmotes fly off.',
   bagFull: 'Your bag is full. Drop something first.',
   wild: 'Wild moon garden', wildLine: 'Each patch gives one seedling a day. It never goes away.',
-  picked: 'A {name} seedling for your bag!', resting: 'This patch is resting. Come back tomorrow!',
+  picked: 'A {name} seedling for your bag!', resting: 'You picked a seedling here today. The patch is resting: come back tomorrow for another!',
   jarsGift: 'You found 2 empty jars in your bag! Put a moon flower in one to make a light you can carry.',
   castleJar: 'Castle moon jar', castleLine: 'The lamplighter hangs these in the quiet rooms. Anyone may take one.',
   castleTook: 'You took the {name} jar. The lamplighter will hang a new one at the Lantern Feast.',
@@ -31053,7 +31056,7 @@ function mfCard(s, note = '') {
   let btns = '';
   if (s.type === 'flower') btns = btn('pick', MF_TEXT.pickUp) + (inv.jar_empty > 0 ? btn('jar', MF_TEXT.putInJar) : `<div class="tcLine">${esc(MF_TEXT.needJar)}</div>`);
   else if (s.type === 'jar') btns = btn('pick', MF_TEXT.pickUp);
-  else if (s.type === 'patch') btns = btn('seed', MF_TEXT.pickSeed);
+  else if (s.type === 'patch') { if (mfPatchRested(s.patch.id)) note = note || MF_TEXT.resting; else btns = btn('seed', MF_TEXT.pickSeed); }   // 0.6.316: no Pick button on a resting patch
   else if (s.type === 'castle') btns = btn('take', MF_TEXT.take);
   birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button><canvas width="192" height="192"></canvas>' +
     `<div class="bcName">${esc(title)}</div><div class="tcFound">${esc(MF_TEXT[kind + 'Col'] + ', ' + MF_TEXT[kind + 'Moon'])}</div>` +
@@ -31113,10 +31116,14 @@ birdCardEl.addEventListener('click', e => {
   mfCard(s, msg);
 });
 // One seedling a day from each wild patch (the Toronto day of the trusted clock)
+function mfPatchRested(id) {
+  const P = mfHero.pick;
+  return P.day === mfToday() && P.ids.filter(i => i === id).length >= GLOW.pickDay;
+}
 function mfPickSeed(s) {
   const day = mfToday(), P = mfHero.pick;
   if (P.day !== day) { P.day = day; P.ids = []; }
-  if (P.ids.filter(i => i === s.patch.id).length >= GLOW.pickDay) return MF_TEXT.resting;
+  if (mfPatchRested(s.patch.id)) return MF_TEXT.resting;
   if (!mfBagRoom(1)) return MF_TEXT.bagFull;
   P.ids.push(s.patch.id);
   addItem(MF_ITEM[s.kind], 1); mfGiveJars(); sfx('gem'); fxSparkle(px, py + 1, pz); saveGame();
@@ -38920,7 +38927,7 @@ window.gameTest = {
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   crew: gameTestCrew,   // SPEC-146
   things: gameTestThings,   // SPEC-147
-  mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length, bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), buy: id => mfBuy(id), shop: () => mfShopHtml(), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
+  mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length, bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), rested: id => mfPatchRested(id), cardOf: s => { mfCard(s); const h = birdCardEl.innerHTML; closeBirdCard(); return h; }, buy: id => mfBuy(id), shop: () => mfShopHtml(), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
     give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, items: (o) => { for (const [k, v] of Object.entries(o)) inv[k] = v; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gemsNow: () => inv.gem || 0, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },
