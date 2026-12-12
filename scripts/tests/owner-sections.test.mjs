@@ -120,8 +120,8 @@ test('part D: groups start closed with N numbers, N changed and Not saved; typed
   const G = new Function('MARKET', 'marketNow', 'marketTyped', block.slice(block.indexOf('function groupMeta(part)'), block.indexOf('function groupMetaShow')) + '\nreturn groupMeta;');
   const M = [['a', 'p', 5, 0, 10, false, 'A'], ['b', 'p', 1, 0, 10, false, 'B'], ['c', 'q', 1, 0, 10, false, 'C']];
   assert.equal(G(M, {}, {})('p'), '2 numbers');
-  assert.equal(G(M, { a: 6 }, {})('p'), '2 numbers · <span class="ochg">1 changed</span>');
-  assert.equal(G(M, {}, { b: '3' })('p'), '2 numbers · <span class="onot">Not saved</span>');
+  assert.equal(G(M, { a: 6 }, {})('p'), '2 numbers <span class="ochg">1 changed</span>');
+  assert.equal(G(M, {}, { b: '3' })('p'), '2 numbers <span class="onot">Not saved</span>');
   assert.equal(G(M, {}, { b: '1' })('p'), '2 numbers', 'typed back to the saved value: nothing unsaved');
   assert.equal(G(M, {}, {})('q'), '1 number');
   assert.match(code, /\$\('partOwner'\)\.addEventListener\('click', marketClick\);/);
@@ -156,18 +156,31 @@ test('part C: one search over card titles, group names, setting labels and keys,
   assert.ok(!F.findHit(q('mina'), 'Running and stamina'), 'a word matches from its start');
   assert.ok(!F.findHit(q('stamina dragons'), 'Running and stamina'), 'every word must match');
   assert.match(block, /out\.push\(\['k:' \+ r\[0\], r\[6\], name \+ ' · ' \+ ownerSecName\(groupSec\(part\)\)/, 'results say their section');
-  assert.match(block, /`\$\{shown\} group\$\{shown === 1 \? '' : 's'\} match`/);
+  assert.match(block, /`\$\{shown\} group\$\{shown === 1 \? '' : 's'\} match` \+/);
   assert.match(block, /el\.classList\.add\('ohit'\); setTimeout\(\(\) => el\.classList\.remove\('ohit'\), 2000\)/, 'the row is lit for 2 seconds');
 });
 
+test('the look of mockups 1 and 2: a dark side menu down the left, section search with All / Changed from start / Pinned, groups as boxes', () => {
+  assert.match(css, /\.onav\{position:fixed;left:0;top:0;bottom:0;width:240px;[^}]*background:#17202e/);
+  assert.match(css, /\.portal:has\(#partOwner:not\(\.hide\)\) \.pwrap\{[^}]*margin:0 0 0 240px/);
+  assert.match(block, /\[\['all', 'All'\], \['changed', 'Changed from start'\], \['pinned', 'Pinned'\]\]/);
+  assert.match(block, /Other groups \(closed\)/);
+  assert.match(block, /\.\.\. \$\{rest\} more in this group/);
+  assert.match(code, /<span class="ogbtns"><button class="secondary" data-mreset="\$\{part\}">Back to starting values<\/button><button data-msave="\$\{part\}">Save<\/button><\/span>/);
+  assert.match(owner, /<b class="onavhead">Owner admin<\/b>/);
+});
+
 test('part B: Today\'s tiles, calm words, a count in the menu', () => {
-  for (const t of ['Player reports waiting', 'Refund requests waiting', 'Lines waiting for a person (Languages)', 'New errors since yesterday', 'Help centre messages (last 7 days)', 'AI spend this month', 'Parent emails', 'Active players this week (visits)'])
+  // mockup 1's tiles, in its order, each with "Open in <section>"
+  for (const t of ['Player reports waiting', 'Refund requests waiting', "Lines waiting for a person\\'s approval", 'New errors since yesterday', 'Active players this week', 'AI spend this month / cap', 'Parent emails', 'Help centre messages'])
     assert.ok(block.includes(`'${t}'`), t);
-  assert.match(block, /'Waiting for numbers'/);
+  assert.match(block, /<span class="ogo">Open in \$\{esc\(ownerSecName\(sec\)\)\}<\/span>/);
+  assert.match(block, />Waiting for numbers</);
   assert.ok(!/Not available|error/i.test(block.slice(block.indexOf('function todayShow'), block.indexOf('async function loadHelpCounts'))), 'never error words on a tile');
   for (const k of ['reports', 'refunds', 'lang', 'ai', 'emails', 'active']) assert.match(code, new RegExp(`todaySet\\('${k}'`), k + ' feeds its tile');
   assert.match(code, /todaySet\('errors'/); assert.match(block, /todaySet\('help'/);
-  assert.match(block, /marketLogRows\.slice\(0, 5\)\.map\(ownerLogRow\)/, 'the 5 newest changes, with Undo');
+  assert.match(block, /marketLogRows\.slice\(0, 5\)\.map\(ownerLogLine\)/, 'the 5 newest changes, with Undo');
+  assert.match(block, /data-undo="\$\{r\.id\}">Undo<\/button>/);
 });
 
 test('addresses: #owner/<section> opens it; #owner alone opens the last section used on this device', () => {

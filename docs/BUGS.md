@@ -27,6 +27,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 12 Dec 2026 (Nick) | Owner admin | The owner tab (SPEC-154) followed the mockups' layout but not their look: light side menu with checkboxes, plain tiles, pins and changes as buttons and tables, no search box or pills in a section, groups without the mockup's boxes | website, 11 Dec 2026 | Built from the spec's words and checked for working, not compared with the mockup pictures | website, 12 Dec 2026 (game still 0.6.318) | Owner admin |
 | 11 Dec 2026, player report (AI line) | Bird facts | Built-in fact b-songbird-4 reported "Not right": it said songbirds make their nests from grass, moss and little sticks | 0.6.101 to 0.6.317 | True of many songbirds but written as true of all (some build with mud or nest in holes) | 0.6.318 | Hints, words and buttons |
 | 27 Nov 2026, player report (AI line) | Bird facts | Built-in fact b-gull-3 reported "Not right": it said gulls nest close to other gulls, near the sea | 0.6.101 to 0.6.317 | True of most gulls but written as true of all, and many gulls nest by lakes | 0.6.318 | Hints, words and buttons |
 | 11 Dec 2026, Nick (web) | Moon flowers | A wild moon garden's card said "This patch is resting" with the Pick a seedling button still showing; unclear what resting meant | 0.6.314 | The card kept its button after the day's pick and the line did not say why | 0.6.316 | Hints, words and buttons |

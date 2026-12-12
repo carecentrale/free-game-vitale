@@ -5,8 +5,8 @@
      scripts/tests/owner-sections.test.mjs checks both. -->
 <div class="owrap">
   <nav class="onav" id="ownerNav" aria-label="Owner admin sections">
-    <label class="osearch"><span class="vh">Search every owner setting</span><input id="ownerFind" type="search" placeholder="Search every setting" autocomplete="off" spellcheck="false"></label>
-    <div class="ofilters"><label><input type="checkbox" id="ownerFindChanged"> Changed from start</label><label><input type="checkbox" id="ownerFindPinned"> Pinned</label></div>
+    <b class="onavhead">Owner admin</b>
+    <label class="osearch"><span class="vh">Search all owner settings</span><input id="ownerFind" type="search" placeholder="&#128269; Search all owner settings" autocomplete="off" spellcheck="false"></label>
     <div id="ownerFindOut" class="ofound hide" aria-live="polite"></div>
     <select id="ownerSecPick" class="osecpick" aria-label="Section">
       <option value="today">Today</option>
@@ -28,7 +28,8 @@
       <button type="button" class="osecbtn" data-osecgo="content"><span>Content and AI</span><b class="obadge hide" data-osecn="content"></b></button>
       <button type="button" class="osecbtn" data-osecgo="site"><span>Website, store and emails</span><b class="obadge hide" data-osecn="site"></b></button>
       <button type="button" class="osecbtn" data-osecgo="health"><span>Health and metrics</span><b class="obadge hide" data-osecn="health"></b></button>
-      <button type="button" class="osecbtn" data-osecgo="log" style="margin-top:10px"><span>Change log (all)</span><b class="obadge hide" data-osecn="log"></b></button>
+      <div class="osep"></div>
+      <button type="button" class="osecbtn" data-osecgo="log"><span>Change log (all)</span><b class="obadge hide" data-osecn="log"></b></button>
     </div>
     <div class="muted onote">Everything on this tab is for the owner's account only.</div>
   </nav>
@@ -36,13 +37,14 @@
   <div class="osec" data-osec="today">
   <h2 class="osechead">Today</h2>
   <div id="todayTiles" class="otiles"></div>
+  <div class="card" id="todayPinsCard"><div class="ocardhead"><b>Pinned settings</b><span class="muted">pin any group with ★</span></div><div id="todayPins" class="olist"></div></div>
+  <div class="card" id="todayLogCard"><div class="ocardhead"><b>Last changes</b><span class="muted">all parts, newest first</span></div><div id="todayLog" class="olist"></div></div>
   <b class="osub">Key numbers</b>
   <div id="stats" class="grid" style="margin-bottom:14px"></div>
-  <div class="card" id="todayPinsCard"><b>Pinned settings</b><div class="muted">Tap the ★ beside a card or a group of settings to pin it here. Pins are kept on your account, the same on every device.</div><div id="todayPins" style="margin-top:8px"></div></div>
-  <div class="card" id="todayLogCard"><div class="row" style="justify-content:space-between"><b>Last changes</b><button type="button" class="secondary" data-osecgo="log">Change log (all)</button></div><div id="todayLog" style="margin-top:6px"></div></div>
   </div>
   <div class="osec hide" data-osec="safety">
   <h2 class="osechead">Players and safety</h2>
+  <div class="ogroups" id="mparts_safety"></div>
   <div class="card" id="reportsCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <b>Reports</b>
@@ -91,10 +93,10 @@
     <div class="muted">Messages sent from the game's Get help panel (SPEC-081), by day, kind and topic, for the last 30 days. They arrive in the support inbox (support@send.dreneric.com, received by Resend) with the topic in the subject; reply from there. Delete each support email 30 days after the request is closed (the privacy page says so). No device or account is shown here.</div>
     <div id="helpCounts" class="muted" style="margin-top:8px"></div>
   </div>
-  <div class="ogroups" id="mparts_safety"></div>
   </div>
   <div class="osec hide" data-osec="money">
   <h2 class="osechead">Money</h2>
+  <div class="ogroups" id="mparts_money"></div>
   <div class="card hide" id="engineCard">
     <b>Purchases: products</b>
     <div class="muted">The purchase engine (SPEC-082): every paid thing is a product here, sold through Google Play billing in the Android app only, inside For grown-ups, after the money check and the monthly budget. Prices are set in Play Console; Google's price for Canada is read every hour and shown beside the game's text price, with a warning when they differ. A product is offered only when its own switch is 1 and "Offers in For grown-ups" is 1 (keep it 0 until the lawyer review, CF-001). Switching a product off hides it; what families bought keeps working. Changes are listed with who, when and Undo in "Market prices".</div>
@@ -129,10 +131,10 @@
     <div class="muted">Requests made in the parent portal after Google Play's first 48 hours (SPEC-080). Our policy (Help, Refunds): a purchase made by a child or by mistake is refunded if asked within 14 days, once per family per year; anything that did not arrive or does not work is always refunded. "Policy says" is a hint only. To approve, tap Approve, then refund the order in Play Console (Order management): Google tells the game, the receipt shows Refunded and what was bought is taken back. Refuse needs a reason.</div>
     <div id="refundList" style="margin-top:8px"></div>
   </div>
-  <div class="ogroups" id="mparts_money"></div>
   </div>
   <div class="osec hide" data-osec="gems">
   <h2 class="osechead">Gems economy</h2>
+  <div class="ogroups" id="mparts_gems"></div>
   <div class="card hide" id="marketCard">
     <b>Market prices</b>
     <div class="muted" style="margin:6px 0">Market prices: every price in one place. Each card holds every price, step, amount and time of one part of the Market, with its starting value. Save checks the numbers first; running games use them within 5 minutes, and a game without the internet keeps the values it last read. Gems only: no real money. Nothing here is about any player.</div>
@@ -162,10 +164,10 @@
     <div id="badgeLadder" class="muted" style="margin-top:6px"></div>
     <div id="badgesParts"></div>
   </div>
-  <div class="ogroups" id="mparts_gems"></div>
   </div>
   <div class="osec hide" data-osec="tuning">
   <h2 class="osechead">Game tuning</h2>
+  <div class="ogroups" id="mparts_tuning"></div>
   <div class="card" id="gapCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <b>Castle spacing</b>
@@ -218,10 +220,10 @@
     <div class="muted">The real trees of the forests, the taiga, the grassland and the cold edge (SPEC-063). Kinds, heights and trunk widths come from the tree table (www/data/trees.csv) and never change here. Running games pick up a change within 5 minutes and draw the land again. Changes are listed with who, when and Undo in "Market prices", under the log of changes, and marked on its chart. These are owner settings only: nothing about any player.</div>
     <div id="treesParts"></div>
   </div>
-  <div class="ogroups" id="mparts_tuning"></div>
   </div>
   <div class="osec hide" data-osec="content">
   <h2 class="osechead">Content and AI</h2>
+  <div class="ogroups" id="mparts_content"></div>
   <div class="card" id="mireloCard">
     <b>Mirelo</b>
     <div class="grid" style="margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
@@ -289,10 +291,10 @@
     <div class="row" style="margin-top:6px"><label>Show <select id="frChkFilter"><option value="flagged">Flagged</option><option value="fixed">Fixed</option><option value="dropped">Dropped</option><option value="kept">Kept</option><option value="checked">Checked</option></select></label><span id="frChkMsg" class="muted"></span></div>
     <div class="scroll" style="max-height:420px;overflow:auto"><table style="width:100%;font-size:13px" id="frChkTable"></table></div>
   </div>
-  <div class="ogroups" id="mparts_content"></div>
   </div>
   <div class="osec hide" data-osec="site">
   <h2 class="osechead">Website, store and emails</h2>
+  <div class="ogroups" id="mparts_site"></div>
   <div class="card hide" id="siteCard">
     <b>Website and search</b>
     <div class="muted">SPEC-102. The website only: nothing here ever runs in the game, the Android app or the signed-in parent portal. Visit counts, the badge and Google Analytics change on the website within 5 minutes; Search Console codes reach the home page at the next website release (they are written into the page when it is built). Every change is listed below with who, when and Undo.</div>
@@ -357,10 +359,10 @@
     <div class="muted">Every news email shows this address (Canada's anti-spam law and the US CAN-SPAM Act). No news email can be sent while it is empty.</div>
     <div id="teacherMsg" class="muted" style="margin-top:6px"></div>
   </div>
-  <div class="ogroups" id="mparts_site"></div>
   </div>
   <div class="osec hide" data-osec="health">
   <h2 class="osechead">Health and metrics</h2>
+  <div class="ogroups" id="mparts_health"></div>
   <div class="row hide" id="insightsBar" style="margin-bottom:14px"><button id="openInsights">Insights</button><span class="muted">Charts of everything the game records, and of errors by game version.</span></div>
   <div class="card hide" id="insightsCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>Insights</b><button class="secondary" id="closeInsights">Close</button></div>
@@ -430,7 +432,6 @@
     <div id="debugLog" style="overflow-x:auto;margin-top:8px"></div>
   </div>
   </details>
-  <div class="ogroups" id="mparts_health"></div>
   </div>
   <div class="osec hide" data-osec="log">
   <h2 class="osechead">Change log (all)</h2>

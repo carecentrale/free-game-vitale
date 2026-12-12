@@ -2383,10 +2383,10 @@ function renderMarket() {
   const card = ([part, name, reasons]) => {
     const t = reasons.reduce((a, r) => ({ e: a.e + ((marketTotals[r] || {}).earned || 0), s: a.s + ((marketTotals[r] || {}).spent || 0) }), { e: 0, s: 0 });
     const val = r => marketTyped[r[0]] !== undefined ? marketTyped[r[0]] : marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2];
-    return `<details class="ogrp" data-ogroup="${part}"${marketOpen.has(part) ? ' open' : ''}><summary><b>${esc(name)}</b>${OWNER_PART_SEC[part] ? '' : ' <span class="onot">No section yet</span>'}<span class="ometa" id="gmeta_${part}">${groupMeta(part)}</span>${pinBtn('g:' + part, name)}</summary>` +
-      `<div class="row" style="justify-content:flex-end"><button class="secondary" data-msave="${part}">Save</button><button class="secondary" data-mreset="${part}">Back to starting values</button></div>` +
+    return `<details class="ogrp" data-ogroup="${part}"${marketOpen.has(part) ? ' open' : ''}><summary>${pinBtn('g:' + part, name)}<b>${esc(name)}</b>${OWNER_PART_SEC[part] ? '' : ' <span class="onot">No section yet</span>'}<span class="ometa" id="gmeta_${part}">${groupMeta(part)}</span>` +
+      `<span class="ogbtns"><button class="secondary" data-mreset="${part}">Back to starting values</button><button data-msave="${part}">Save</button></span><span class="ochev" aria-hidden="true"></span></summary>` +
       (reasons.length ? `<div class="muted">Last 14 days (Insights): ${t.e.toLocaleString('en-US')} gems earned, ${t.s.toLocaleString('en-US')} gems spent.</div>` : '') +
-      '<table style="margin-top:6px">' + MARKET.filter(r => r[1] === part).map(r => `<tr data-mkrow="${r[0]}"><td>${esc(r[6])}</td><td><input data-mk="${r[0]}" type="number" min="${r[3]}" max="${r[4]}" step="${r[5] ? '0.1' : '1'}" value="${val(r)}" style="max-width:110px"></td><td class="muted">Starts at ${r[2]} (${r[3]} to ${r[4]})</td></tr>`).join('') + '</table>' +
+      '<table class="orows">' + MARKET.filter(r => r[1] === part).map(r => `<tr data-mkrow="${r[0]}"><td>${esc(r[6])}</td><td><input data-mk="${r[0]}" type="number" min="${r[3]}" max="${r[4]}" step="${r[5] ? '0.1' : '1'}" value="${val(r)}"></td><td class="ostart">Starts at ${r[2]} (${r[3]} to ${r[4]})</td></tr>`).join('') + '</table>' +
       (part === 'blacksmith' || part === 'castle' ? `<div id="curve_${part}" class="muted" style="overflow:auto;margin-top:6px"></div>` : '') +
       (part === 'wanderers' ? '<div id="wanHabits" style="overflow:auto;margin-top:8px"></div>' : '') +   // SPEC-142
       `<div id="mmsg_${part}" class="muted"></div></details>`;
@@ -2493,9 +2493,9 @@ addEventListener('hashchange', () => { if (portalIsOwner && /^#owner(\/|$)/.test
 // Part B: Today's to-do tiles, from the numbers the cards already load. A tile waits for its number ("Waiting for numbers"), a red
 // edge when something waits, green when nothing does; the menu shows the same counts beside the sections.
 const TODAY_TILES = [
-  ['reports', 'Player reports waiting', 'safety'], ['refunds', 'Refund requests waiting', 'money'], ['lang', 'Lines waiting for a person (Languages)', 'content'],
-  ['errors', 'New errors since yesterday', 'health'], ['help', 'Help centre messages (last 7 days)', 'safety'], ['ai', 'AI spend this month', 'money'],
-  ['emails', 'Parent emails', 'site'], ['active', 'Active players this week (visits)', 'health'],
+  ['reports', 'Player reports waiting', 'safety'], ['refunds', 'Refund requests waiting', 'money'], ['lang', 'Lines waiting for a person\'s approval', 'content'],
+  ['errors', 'New errors since yesterday', 'health'], ['active', 'Active players this week', 'health'], ['ai', 'AI spend this month / cap', 'money'],
+  ['emails', 'Parent emails', 'site'], ['help', 'Help centre messages', 'safety'],
 ];
 const TODAY_COUNTS = { reports: true, refunds: true, lang: true, errors: true, help: true };   // tiles whose number is a count of things waiting
 const TODAY = {};
@@ -2505,8 +2505,9 @@ function todayShow() {
   $('todayTiles').innerHTML = TODAY_TILES.map(([k, label, sec]) => {
     const t = TODAY[k], wait = t ? (t.wait !== undefined ? t.wait : TODAY_COUNTS[k] && t.n > 0) : false;
     const cls = !t ? '' : wait ? ' owait' : TODAY_COUNTS[k] || t.wait === false ? ' ook' : '';
-    return `<button type="button" class="otile${cls}" data-osecgo="${sec}"><span>${esc(label)}</span><b>${t ? esc(t.text !== undefined ? t.text : t.n) : ''}</b>` +
-      `<span>${t ? esc(t.sub || ownerSecName(sec)) : 'Waiting for numbers'}</span></button>`;
+    return `<button type="button" class="otile${cls}" data-osecgo="${sec}"><span class="olab">${esc(label)}</span>` +
+      (t ? `<b>${esc(t.text !== undefined ? t.text : t.n)}</b>${t.sub ? `<span class="osubt">${esc(t.sub)}</span>` : ''}` : '<span class="owaitn">Waiting for numbers</span>') +
+      `<span class="ogo">Open in ${esc(ownerSecName(sec))}</span></button>`;
   }).join('');
   const per = {};
   for (const [k, , sec] of TODAY_TILES) if (TODAY_COUNTS[k] && TODAY[k]) per[sec] = (per[sec] || 0) + (TODAY[k].n || 0);
@@ -2524,13 +2525,17 @@ function ownerLogRow(r) {
   const row = MARKET.find(x => x[0] === r.key) || [r.key, '', '', '', '', '', r.key];
   return `<tr><td>${esc(row[6])}<div class="muted">${esc(ownerSecName(ownerSecOf(row[1])))}</div></td><td>${r.old_value ?? '(start)'}</td><td>${r.new_value ?? '(start)'}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.auto ? 'Automatic' : 'Owner'}</td><td><button class="secondary" data-undo="${r.id}">Undo</button></td></tr>`;
 }
+// Today's Last changes (mockup 1): "run_stamina_max 100 → 120 · today 14:02 · Undo"; the key opens its row
+const ownerWhen = t => { const d = new Date(t), now = new Date(), y = new Date(now - DAY); return d.toDateString() === now.toDateString() ? 'today ' + d.toTimeString().slice(0, 5) : d.toDateString() === y.toDateString() ? 'yesterday' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+const ownerLogLine = r => `<div class="orow"><button type="button" class="olink" data-ogo="k:${esc(r.key)}">${esc(r.key)} ${r.old_value ?? 'start'} &rarr; ${r.new_value ?? 'start'}</button><span class="muted">${ownerWhen(r.changed_at)} · <button type="button" class="olink" data-undo="${r.id}">Undo</button></span></div>`;
 const OWNER_LOG_HEAD = '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>';
 function ownerLogShow() {
   const f = document.getElementById('ologSec') ? $('ologSec').value : '';
   const rows = marketLogRows.filter(r => !f || ownerSecOf((MARKET.find(x => x[0] === r.key) || [])[1]) === f);
   $('marketLog').innerHTML = rows.length ? OWNER_LOG_HEAD + rows.map(ownerLogRow).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
   $('siteLogAllBox').classList.toggle('hide', !!f && f !== 'site');
-  $('todayLog').innerHTML = marketLogRows.length ? OWNER_LOG_HEAD + marketLogRows.slice(0, 5).map(ownerLogRow).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
+  $('todayLog').innerHTML = (marketLogRows.length ? marketLogRows.slice(0, 5).map(ownerLogLine).join('') : '<div class="orow muted">No changes yet.</div>') +
+    '<div class="orow"><span class="muted">Full log: <button type="button" class="olink" data-osecgo="log">Change log (all)</button></span></div>';
 }
 $('partOwner').addEventListener('change', e => { if (e.target.id === 'ologSec') ownerLogShow(); });
 
@@ -2540,7 +2545,7 @@ function groupMeta(part) {
   const rows = MARKET.filter(r => r[1] === part);
   const changed = rows.filter(r => marketNow[r[0]] !== undefined && marketNow[r[0]] !== r[2]).length;
   const unsaved = rows.some(r => marketTyped[r[0]] !== undefined && String(marketTyped[r[0]]) !== String(marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2]));
-  return `${rows.length} number${rows.length === 1 ? '' : 's'}` + (changed ? ` · <span class="ochg">${changed} changed</span>` : '') + (unsaved ? ' · <span class="onot">Not saved</span>' : '');
+  return `${rows.length} number${rows.length === 1 ? '' : 's'}` + (changed ? ` <span class="ochg">${changed} changed</span>` : '') + (unsaved ? ' <span class="onot">Not saved</span>' : '');
 }
 function groupMetaShow(part) { const el = part && document.getElementById('gmeta_' + part); if (el) el.innerHTML = groupMeta(part); }
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.ogroup) { if (d.open) marketOpen.add(d.dataset.ogroup); else marketOpen.delete(d.dataset.ogroup); } }, true);
@@ -2553,12 +2558,13 @@ function ownerFoldSetup() {
     c.dataset.ofold = '1';
     const t = c.querySelector('b'); if (!t) continue;
     if (t.parentElement === c) { const w = document.createElement('div'); w.className = 'ocardsum'; c.insertBefore(w, t); w.appendChild(t); }   // the closed line keeps the title, ★ and Open
-    t.insertAdjacentHTML('afterend', pinBtn('c:' + c.id, t.textContent) + (OWNER_LONG.has(c.id) ? '<button type="button" class="secondary ofold" data-ofold="1" aria-expanded="false">Open</button>' : ''));
+    t.insertAdjacentHTML('beforebegin', pinBtn('c:' + c.id, t.textContent));
+    t.insertAdjacentHTML('afterend', (OWNER_LONG.has(c.id) ? '<button type="button" class="secondary ofold" data-ofold="1" aria-expanded="false">Open &#9662;</button>' : ''));
     if (OWNER_LONG.has(c.id)) c.classList.add('oclosed');
   }
   pinsMark();
 }
-function ownerCardOpen(c, open) { c.classList.toggle('oclosed', !open); const b = c.querySelector('[data-ofold]'); if (b) { b.textContent = open ? 'Close' : 'Open'; b.setAttribute('aria-expanded', String(open)); } }
+function ownerCardOpen(c, open) { c.classList.toggle('oclosed', !open); const b = c.querySelector('[data-ofold]'); if (b) { b.innerHTML = open ? 'Close &#9652;' : 'Open &#9662;'; b.setAttribute('aria-expanded', String(open)); } }
 $('partOwner').addEventListener('click', e => { const b = e.target.closest('[data-ofold]'); if (b) { const c = b.closest('.card[id]'); ownerCardOpen(c, c.classList.contains('oclosed')); } });
 
 // Pins (★): kept on the owner's account (owner_text_settings, key owner_pins: "g:<group>" and "c:<card>", comma-separated, 300 letters
@@ -2585,7 +2591,7 @@ function pinsMark() {
   for (const b of document.querySelectorAll('#partOwner [data-pin]')) b.setAttribute('aria-pressed', String(ownerPins.includes(b.dataset.pin)));
   if (!document.getElementById('todayPins')) return;
   const items = ownerPins.map(id => [id, pinName(id)]).filter(x => x[1]);
-  $('todayPins').innerHTML = (items.length ? items.map(([id, [n, sec]]) => `<button type="button" class="secondary" data-ogo="${esc(id)}" style="margin:0 6px 6px 0">${esc(n)} <span class="muted">(${esc(sec)})</span></button>`).join('') : '<span class="muted">Nothing pinned yet.</span>') +
+  $('todayPins').innerHTML = (items.length ? items.map(([id, [n, sec]]) => `<div class="orow"><button type="button" class="olink" data-ogo="${esc(id)}"><span class="ostar">&#9733;</span> ${esc(n)}</button><span>${esc(sec)}</span></div>`).join('') : '<div class="orow muted">Nothing pinned yet. Open a group and tap its &#9733;.</div>') +
     (ownerPinsWhere === 'device' ? '<div class="muted" style="margin-top:6px">Pins are kept on this device until the database step for pins (migration 0075) is applied.</div>' : '');
 }
 async function pinToggle(id) {
@@ -2614,7 +2620,7 @@ function ownerGo(id) {
     sec = MARKET_ELSEWHERE[part] ? (($(MARKET_ELSEWHERE[part]).closest && $(MARKET_ELSEWHERE[part]).closest('.osec')) || { dataset: {} }).dataset.osec : ownerSecOf(part);
     showPart('owner/' + (sec || ownerSecOf(part)));
     const d = document.querySelector(`#partOwner details[data-ogroup="${part}"]`);
-    if (d) { d.open = true; marketOpen.add(part); const c = d.closest('.card[id]'); if (c) ownerCardOpen(c, true); }
+    if (d) { d.open = true; marketOpen.add(part); if (k === 'k') { d.dataset.oall = '1'; ownerFindRun(); } const c = d.closest('.card[id]'); if (c) ownerCardOpen(c, true); }
     el = k === 'k' ? document.querySelector(`#partOwner [data-mkrow="${x}"]`) : d;
   } else {
     el = ownerCards().find(k => k.id === x); if (!el) return;
@@ -2629,40 +2635,78 @@ function ownerGo(id) {
 // word, any case), with the filters Changed from start and Pinned. In a section, groups that don't match are hidden.
 const findWords = t => String(t || '').toLowerCase().split(/[^a-z0-9_]+/).flatMap(w => w.includes('_') ? [w, ...w.split('_')] : [w]).filter(Boolean);
 const findHit = (q, hay) => { const w = findWords(hay); return q.every(x => w.some(y => y.startsWith(x)) || (x.includes('_') && w.includes(x))); };
+let ownerFilter = 'all', ownerSecQ = '';
+const OWNER_TOOLS = new Set(['safety', 'money', 'gems', 'tuning', 'content', 'site']);   // sections with setting groups get a search box and the pills
+const OWNER_SUBS = { today: 'What needs you first.', health: 'Insights, visits, saves and errors.', log: 'Every saved change, newest first, with Undo.' };
+const groupSecOf = part => { const box = MARKET_ELSEWHERE[part] && document.getElementById(MARKET_ELSEWHERE[part]); return box && box.closest('.osec') ? box.closest('.osec').dataset.osec : ownerSecOf(part); };
+// Each section's title has one line under it, and the sections of settings their search box and pills (mockup 2)
+function ownerHeads() {
+  for (const sec of document.querySelectorAll('#partOwner .osec')) {
+    const id = sec.dataset.osec, h = sec.querySelector('.osechead'); if (!h) continue;
+    let sub = sec.querySelector('.osecsub');
+    if (!sub) { h.insertAdjacentHTML('afterend', '<p class="osecsub"></p>'); sub = sec.querySelector('.osecsub'); }
+    const parts = MARKET_PARTS.filter(p => groupSecOf(p[0]) === id), n = MARKET.filter(r => parts.some(p => p[0] === r[1])).length;
+    sub.textContent = OWNER_SUBS[id] || (parts.length ? `${parts.length} group${parts.length === 1 ? '' : 's'}, ${n} numbers. Every group starts closed.` : '');
+    if (OWNER_TOOLS.has(id) && !sec.querySelector('.otools')) sub.insertAdjacentHTML('afterend', `<div class="otools"><input type="search" class="ofindsec" placeholder="Search in ${esc(ownerSecName(id))}" aria-label="Search in ${esc(ownerSecName(id))}" autocomplete="off" spellcheck="false">` +
+      `<span class="opills" role="group" aria-label="Show">${[['all', 'All'], ['changed', 'Changed from start'], ['pinned', 'Pinned']].map(([k, w]) => `<button type="button" data-ofilter="${k}" aria-pressed="${k === ownerFilter}">${w}</button>`).join('')}</span></div><div class="ocount"></div>`);
+  }
+}
 function ownerFindRun() {
   if (!document.getElementById('ownerFind')) return;
-  const q = findWords($('ownerFind').value), chg = $('ownerFindChanged').checked, pin = $('ownerFindPinned').checked, out = [];
+  ownerHeads();
   const changed = r => marketNow[r[0]] !== undefined && marketNow[r[0]] !== r[2];
-  const groupSec = part => { const box = MARKET_ELSEWHERE[part] && document.getElementById(MARKET_ELSEWHERE[part]); return box ? box.closest('.osec').dataset.osec : ownerSecOf(part); };
-  if (q.length || chg || pin) {
+  const chg = ownerFilter === 'changed', pin = ownerFilter === 'pinned';
+  for (const b of document.querySelectorAll('#partOwner [data-ofilter]')) b.setAttribute('aria-pressed', String(b.dataset.ofilter === ownerFilter));
+  for (const i of document.querySelectorAll('#partOwner .ofindsec')) if (i.value !== ownerSecQ) i.value = ownerSecQ;
+  // the side menu's box: every card, group and setting of every section (with the pills' filter)
+  const q = findWords($('ownerFind').value), out = [];
+  if (q.length) {
     if (!chg) for (const c of ownerCards()) {
       const t = c.querySelector('b'), name = t ? t.textContent : c.id;
-      if ((!pin || ownerPins.includes('c:' + c.id)) && (!q.length || findHit(q, name))) out.push(['c:' + c.id, name, 'Card · ' + ownerSecName(c.closest('.osec').dataset.osec)]);
+      if ((!pin || ownerPins.includes('c:' + c.id)) && findHit(q, name)) out.push(['c:' + c.id, name, 'Card · ' + ownerSecName(c.closest('.osec').dataset.osec)]);
     }
     for (const [part, name] of MARKET_PARTS) {
       if (pin && !ownerPins.includes('g:' + part)) continue;
-      if (!chg && (!q.length || findHit(q, name))) out.push(['g:' + part, name, 'Settings · ' + ownerSecName(groupSec(part))]);
-      for (const r of MARKET.filter(x => x[1] === part)) if ((!chg || changed(r)) && (!q.length || findHit(q, r[6] + ' ' + r[0] + (q.length ? '' : '')))) out.push(['k:' + r[0], r[6], name + ' · ' + ownerSecName(groupSec(part)) + ' · ' + r[0] + (changed(r) ? ' · changed' : '')]);
+      const groupSec = groupSecOf;
+      if (!chg && findHit(q, name)) out.push(['g:' + part, name, 'Settings · ' + ownerSecName(groupSec(part))]);
+      for (const r of MARKET.filter(x => x[1] === part)) if ((!chg || changed(r)) && findHit(q, r[6] + ' ' + r[0])) out.push(['k:' + r[0], r[6], name + ' · ' + ownerSecName(groupSec(part)) + ' · ' + r[0] + (changed(r) ? ' · changed' : '')]);
     }
   }
   const box = $('ownerFindOut');
-  box.classList.toggle('hide', !(q.length || chg || pin));
+  box.classList.toggle('hide', !q.length);
   box.innerHTML = out.length ? `<div class="muted" style="padding:2px 8px">${out.length} found</div>` + out.slice(0, 60).map(([id, n, w]) => `<button type="button" data-ogo="${esc(id)}">${esc(n)}<small>${esc(w)}</small></button>`).join('') : '<div class="muted" style="padding:4px 8px">Nothing found.</div>';
-  // within the open section: hide the groups that don't match
+  // the open section: groups that match come first (the first one opens, its matching rows lit), the rest under "Other groups (closed)"
   const sec = document.querySelector(`#partOwner .osec[data-osec="${ownerSec}"]`); if (!sec) return;
-  let shown = 0, all = 0;
+  const sq = findWords(ownerSecQ), on = !!(sq.length || chg || pin);
+  let shown = 0, all = 0, first = null;
   for (const d of sec.querySelectorAll('details[data-ogroup]')) {
     const part = d.dataset.ogroup, name = (MARKET_PARTS.find(p => p[0] === part) || [part, part])[1], rows = MARKET.filter(r => r[1] === part);
-    const ok = (!pin || ownerPins.includes('g:' + part)) && (!chg || rows.some(changed)) && (!q.length || findHit(q, name) || rows.some(r => findHit(q, r[6] + ' ' + r[0])));
-    all++; if (ok) shown++;
-    d.classList.toggle('hide', !ok);
+    const ok = (!pin || ownerPins.includes('g:' + part)) && (!chg || rows.some(changed)) && (!sq.length || findHit(sq, name) || rows.some(r => findHit(sq, r[6] + ' ' + r[0])));
+    all++; if (ok) { shown++; if (!first) first = d; }
+    d.classList.toggle('omatch', on && ok);
+    let hits = 0, rest = 0;
+    for (const tr of d.querySelectorAll('tr[data-mkrow]')) { const r = MARKET.find(x => x[0] === tr.dataset.mkrow), hit = !!(r && on && ok && ((sq.length && findHit(sq, r[6] + ' ' + r[0])) || (chg && changed(r)))); tr.classList.toggle('orowhit', hit); if (hit) hits++; else rest++; }
+    // mockup 2: an open group that matched by its rows shows those rows and "... N more in this group"
+    const few = hits > 0 && rest > 0 && !d.dataset.oall;
+    for (const tr of d.querySelectorAll('tr[data-mkrow]')) tr.classList.toggle('orowoff', few && !tr.classList.contains('orowhit'));
+    for (const m of d.querySelectorAll('tr.omore')) m.remove();
+    if (few) d.querySelector('table.orows').insertAdjacentHTML('beforeend', `<tr class="omore"><td colspan="3"><button type="button" data-oall="${part}">... ${rest} more in this group</button></td></tr>`);
   }
-  let note = sec.querySelector('.ocount');
-  if (!note) { sec.querySelector('.osechead').insertAdjacentHTML('afterend', '<div class="ocount"></div>'); note = sec.querySelector('.ocount'); }
-  note.textContent = all && (q.length || chg || pin) ? `${shown} group${shown === 1 ? '' : 's'} match` : '';
+  for (const o of sec.querySelectorAll('.oother')) o.remove();
+  if (on) for (const g of sec.querySelectorAll('.ogroups,#marketParts')) if (g.querySelector('.omatch') && g.querySelector('details[data-ogroup]:not(.omatch)')) g.insertAdjacentHTML('beforeend', '<div class="oother">Other groups (closed)</div>');
+  if (sq.length && first && !first.open && !first.dataset.oauto) { first.dataset.oauto = '1'; first.open = true; marketOpen.add(first.dataset.ogroup); }
+  const note = sec.querySelector('.ocount');
+  if (note) note.textContent = all && on ? `${shown} group${shown === 1 ? '' : 's'} match` + (sq.length ? ` "${ownerSecQ.trim()}"` : '') : '';
 }
-$('partOwner').addEventListener('input', e => { if (e.target.id === 'ownerFind') ownerFindRun(); });
-$('partOwner').addEventListener('change', e => { if (e.target.id === 'ownerFindChanged' || e.target.id === 'ownerFindPinned') ownerFindRun(); });
+$('partOwner').addEventListener('input', e => {
+  if (e.target.id === 'ownerFind') ownerFindRun();
+  if (e.target.classList.contains('ofindsec')) { ownerSecQ = e.target.value; for (const d of document.querySelectorAll('#partOwner details[data-oauto],#partOwner details[data-oall]')) { delete d.dataset.oauto; delete d.dataset.oall; } ownerFindRun(); }
+});
+$('partOwner').addEventListener('click', e => {
+  const f = e.target.closest('[data-ofilter]'); if (f) { ownerFilter = f.dataset.ofilter; ownerFindRun(); return; }
+  const m = e.target.closest('button[data-oall]'); if (m) { m.closest('details').dataset.oall = '1'; ownerFindRun(); return; }
+  if (e.target.closest('summary button')) e.preventDefault();   // Save, Back to starting values and ★ on a group's line don't open or close it
+});
 // ---- end of a calmer owner tab ----
 // ---- Wanderer habits on the owner card (SPEC-142, EPIC-19) ----
 // This week's and last week's habits (the two newest weeks counted), and Use this week for a week kept aside. Counts only:

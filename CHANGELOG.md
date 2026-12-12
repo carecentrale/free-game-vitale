@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## Website only (game still 0.6.318): the owner tab now looks like SPEC-154's mockups (Nick, 12 Dec 2026: "the builder didn't use ur mocks for ui ux, just the layout")
+- **Side menu (mockup 1)**: a dark menu down the left of the page with "Owner admin", the search box "Search all owner settings", the sections with red counts, a line, then Change log (all). The portal's title and intro hide on the owner tab, and its tabs sit beside the menu. On a phone the menu is a dark block at the top with the section drop-down and the search box.
+- **Sections**: a big title with one line under it ("What needs you first.", or "19 groups, 532 numbers. Every group starts closed."). Setting groups come first, right under the title.
+- **Today (mockup 1)**: the tiles in the mockup's order and words, each ending in "Open in <section>"; red edge when something waits, green at zero, no edge while waiting for numbers. Pinned settings and Last changes are two cards side by side: "★ name" with its section, and "key old → new" with "today 14:02 · Undo" and "Full log: Change log (all)". Key numbers moved under them.
+- **Search in a section (mockup 2)**: each section of settings has its own big search box and the pills All, Changed from start and Pinned. "2 groups match "stamina"": matching groups come first, the first one opens with only its matching rows lit and "... N more in this group", and the rest follow under "Other groups (closed)". The side menu's box still searches every section.
+- **Groups (mockup 2)**: rounded boxes with "N numbers", a yellow "N changed" and a red "Not saved" label and ▾; an open group has a blue edge, ★ before its name and Back to starting values and Save on its title line. Rows show the label, a small box and "Starts at X (a to b)". Cards' ★ moved before their title, and Open ▾ / Close ▴ replace the Open button.
+- **Built differently**: the portal's top bar, "Signed in as" and Refresh stay (the mockups leave them out); Key numbers stay on Today under the two cards (the spec lists them; the mockup does not show them).
+- **Checked**: the fast tests (1,724, with a new test for the mockups' look); screenshots of Today and Game tuning on a computer (1366) and a phone (412) with stand-in data, side by side with mockups 1 and 2. **Not checked**: the live tab with real data, and a real Android phone.
+
 ## 0.6.318: two reported bird facts say "many" and "most" (Nick, 12 Dec 2026: two "Not right" reports of AI lines on the owner tab)
 - **Reports**: AI line `b-songbird-4` (11 Dec 2026) and `b-gull-3` (27 Nov 2026), both from the facts that come with the game (0.6.101). The bird facts pool on the server has no approved bird facts, so every bird card shows these built-in facts.
 - **b-songbird-4** said "Songbirds make (weave) their nests from grass, moss and little sticks": true of many songbirds, but not all (swallows build with mud, chickadees nest in holes, crows use big sticks). All five reading versions now start "Many songbirds".

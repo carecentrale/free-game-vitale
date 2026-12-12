@@ -144,6 +144,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Before raising a server limit or adding calls, first cut repeat calls by reusing recent results (caching: share a call already in flight, reuse an answer younger than a few seconds, skip asking for what the last answer already gave), and offer that option first. Ask about raising the limit only after the calls are as few as they can be (Nick, 0.6.232: "is caching not part of your building consideration and best practices?").
 
 ## Owner admin
+- When a spec has mockups, build their look, not only their layout: put a screenshot of each screen beside its mockup before release and go through the differences (colours, sizes, words, where buttons sit). SPEC-154 shipped with the right sections but the wrong look (12 Dec 2026).
 - A button drawn in many places (a setting group's Save) gets one listener on the owner tab, not one per card: three cards that drew groups never got theirs, so their Save did nothing (SPEC-154). Every owner card and setting group names its section (`OWNER_PART_SEC`, `scripts/tests/owner-sections.test.mjs`).
 
 ## Sign-in and the website
