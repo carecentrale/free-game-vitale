@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.332">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.333">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -3579,6 +3579,7 @@ function skyHeroFrom(a) {
   h.ride = a.ride && typeof a.ride === 'object' && typeof a.ride.last === 'string' ? { last: a.ride.last.slice(0, 20) } : null;
   h.seen = a.seen === true;
   h.things = skyThingsFrom(a.things);   // SPEC-147: chores, spots, stamps, a parcel
+  if (a.ster && typeof sterFrom === 'function') h.ster = sterFrom(a.ster);   // SPEC-160: the Long Glass finds
   return h;
 }
 // Why a hero cannot board now ('' when they can): parent Sky travel off, no ticket
@@ -3865,6 +3866,7 @@ const AIR_JOBS = {
   rigger: { word: 'rigger', w: 2, at: ['rail', 'mast'], acts: ['coil', 'knot'], prop: 'rope' },
   mapkeeper: { word: 'map-room keeper', w: 1, at: ['maproom'], acts: ['charts', 'maps'], prop: 'map' },
   musician: { word: 'deck musician', w: 1, at: ['top', 'lounge'], acts: ['tune'], prop: 'lute' },
+  skyreader: { word: 'Skyreader', w: 0, at: ['rail'], acts: ['skywatch'], prop: 'notebook' },   // SPEC-160: Sterrow only, never rolled
 };
 const AIR_JOB_IDS = Object.keys(AIR_JOBS);
 // What a person can be doing: the words on their card, how they look and the picture in their bubble (never words)
@@ -3877,6 +3879,7 @@ const AIR_ACTS = {
   ropes: { words: 'Checking the balloon ropes', pose: 'use', pic: '' }, knot: { words: 'Tying knots', pose: 'work', pic: '' },
   charts: { words: 'Drawing a sky chart', pose: 'use', pic: 'map' }, maps: { words: 'Reading the maps', pose: 'idle', pic: 'map' },
   tune: { words: 'Playing a tune', pose: 'use', pic: 'note' },
+  skywatch: { words: 'Reading the sky', pose: 'look', pic: 'cloud' }, glass: { words: 'Looking through the Long Glass', pose: 'look', pic: '' },   // SPEC-160: Sterrow
   point: { words: 'Pointing at the sights', pose: 'wave', pic: 'island' }, look: { words: 'Looking out of the window', pose: 'look', pic: 'cloud' },
   nap: { words: 'Having a nap', pose: 'sit', pic: 'zzz' }, sip: { words: 'Sipping tea', pose: 'use', pic: 'tea' }, read: { words: 'Reading a map', pose: 'idle', pic: 'map' },
   chat: { words: 'Chatting with a friend', pose: 'idle', pic: 'chat' },
@@ -3909,6 +3912,7 @@ const AIR_CREW_LINES = {
   rigger: ['A good knot holds in any wind.', 'Ropes and knots, knots and ropes!'],
   mapkeeper: ['Every island is on my maps.', 'Shh, I am drawing the clouds.'],
   musician: ['Shall I play a sky song?', 'The wind keeps the beat for me.'],
+  skyreader: ['Even the sky has rings.'],   // SPEC-160: her saying (her card uses sterNext)
 };
 // Names (working names until R-014): the crew's and the travellers'. Names stay the same in every language.
 const AIR_CREW_NAMES = ['Brassby', 'Corkle', 'Dobbin', 'Fennick', 'Gilly', 'Hobb', 'Juniper', 'Kipper', 'Lumen', 'Mopsy', 'Nubbin', 'Oakum', 'Pell', 'Quill', 'Rivet',
@@ -4187,6 +4191,9 @@ function airPeople(o) {
     }
     out.push({ ...c, at: now.kind, act, pos, moving, yaw: moving ? pos[3] : airFaceAt(G, pos, c.r) });
   }
+  // SPEC-160: Sterrow the Skyreader, on every airship and every leg: at the rail by day, at the Long Glass at night
+  if (o.ster) { const sp = sterSpot(G, o.sterNight); if (sp) out.push({ crew: true, ster: true, slot: 90, job: 'skyreader', name: 'Sterrow', id: 'ster', look: { f: 1, h: 4, s: 2 }, r: 0.37,
+    at: o.sterNight ? 'glass' : 'rail', act: o.sterNight ? 'glass' : 'skywatch', pos: airAlong([sp.p], 0), moving: false, yaw: sp.yaw }); }
   // the travellers
   const trips = airPassengers(A, j, leg.V, Sp.room, o.mult, o.norm);
   if (o.wan && o.wan.length) for (const tr of airWanAboard(P.ships, j, leg.V, o.wan.length)) if (trips.length < A.passMax && !(o.wanSkip && o.wanSkip.has(o.wan[tr.wan].n))) trips.push(tr);   // part G
@@ -4375,6 +4382,104 @@ function skyParcelPay(o, hero, day) {
 // Does the captain sing as airship j leaves the stop of leg V (the same on every device)
 const skySongOn = (j, V) => skyDoH(j, V, 3, 40) < SKYDO.songChance;
 // ---- end of sky things to do rules ----
+// ---- Sterrow and the Long Glass: the rules (SPEC-160, EPIC-20) ----
+// Sterrow the Skyreader (SUP-023 part 6) rides every airship on every leg (never rolled like the crew): at the rail by day,
+// at the Long Glass at the stern at night (the Lantern Feast and the Night Watch). Her talk is fixed lines only, chosen by
+// one function (sterNext) from what fits the time and the world: no AI, no network call (a later spec may add an AI top-up
+// through the tutoring engine; nothing for that is here). The Long Glass finds of a night come from the world, the airship
+// and the night only, so friends aboard together see the same; a hero finds at most the owner's number a night. No THREE,
+// no chance, no clock here: the caller passes the night, the roll and the world's sky.
+var STER = { on: 1, finds: 6, zoom: 4, kinds: {} };
+const STER_KINDS = ['moon', 'bead', 'stillfold', 'morelings', 'double', 'colours', 'holdstill', 'homespark', 'homecomer', 'overtone', 'glint'];
+for (const k of STER_KINDS) STER.kinds[k] = 1;
+function setSterrowSettings(v) {
+  const n = (k, d, lo, hi) => Number.isFinite(v[k]) ? Math.max(lo, Math.min(hi, v[k])) : d;
+  STER.on = n('ster_on', 1, 0, 1) ? 1 : 0; STER.finds = Math.round(n('ster_finds', 6, 1, 12)); STER.zoom = n('ster_zoom', 4, 2, 8);
+  for (const k of STER_KINDS) STER.kinds[k] = n('ster_k_' + k, 1, 0, 1) ? 1 : 0;
+}
+// Her 16 sky lines (SUP-023 part 6, in order) and when each fits: day, night or any time; ot: only in worlds with that
+// overtone; honey: only under a honey sky
+const STER_LINE_WHEN = [{ t: 'day' }, { t: 'day' }, { t: 'night' }, { t: 'night' }, { t: 'night' }, { t: 'night' }, { t: 'night' }, { t: 'night' }, { t: 'night' }, { t: 'night' },
+  { t: 'any', ot: 'circlet' }, { t: 'day', ot: 'harmony' }, { t: 'day', honey: true }, { t: 'any', ot: 'pale' }, { t: 'night', ot: 'banded' }, { t: 'day' }];
+// The four aboard lines of SPEC-158 part D she also says: by day above the clouds and round the halo, at night the stars
+// and, near Starstep, the Star Roads (ids are WS_TEXT keys)
+const STER_ABOARD = { above: 'day', halo: 'day', twinkle: 'night', roads: 'night' };
+// ctx: { night, kinds (the world's overtone kinds), dusky, aboard (SPEC-158 aboard lines that fit now: above, halo, twinkle, roads) }
+function sterPool(ctx) {
+  const t = ctx.night ? 'night' : 'day', kinds = ctx.kinds || [], out = [];
+  STER_LINE_WHEN.forEach((w, i) => {
+    if (w.t !== 'any' && w.t !== t) return;
+    if (w.ot && !kinds.includes(w.ot)) return;
+    if (w.honey && !ctx.dusky) return;
+    out.push(i);
+  });
+  for (const k of ctx.aboard || []) if (STER_ABOARD[k] === t) out.push(k);
+  return out;
+}
+// Her next line: one that fits, never the one she said last (roll: 0 to 1, from the caller)
+function sterNext(ctx, last, roll) {
+  const pool = sterPool(ctx), list = pool.length > 1 ? pool.filter(id => id !== last) : pool;
+  return list[Math.min(list.length - 1, Math.floor((roll || 0) * list.length))];
+}
+// Is it a Long Glass night now (D: staffDayAt), and its number (the Waking Bell ends it)
+const sterNightOf = D => D.part >= 4 ? D.num : -1;
+// The Long Glass finds of night N on airship j of world s: up to the owner's number, each at a direction (0 to 360) and a
+// height (0.15 to 0.85, always up: never near the sun, which is down at night anyway). opts: bead (Bead Night), homespark
+// (Homespark days), homecomer (its year), overtone (the world's overtone kind to look at, or ''), glint (a secret island's
+// chart number the hero has not found, or null)
+function sterFinds(s, j, N, opts = {}) {
+  const h = (a, b) => hash3(s, j * 977 + N, a, 16000 + b), can = {
+    moon: 1, bead: opts.bead, stillfold: 1, morelings: 1, double: 1, colours: 1, holdstill: 1,
+    homespark: opts.homespark, homecomer: opts.homecomer, overtone: !!opts.overtone, glint: opts.glint !== null && opts.glint !== undefined };
+  const list = STER_KINDS.filter(k => can[k] && STER.kinds[k]).map((k, i) => ({ k, o: k === 'bead' ? -1 : h(i + 1, 1) })).sort((a, b) => a.o - b.o);
+  return list.slice(0, Math.max(0, STER.finds)).map((x, i) => {
+    const f = { i, kind: x.k, a: Math.round(h(i + 20, 2) * 360), h: Math.round((0.15 + 0.7 * h(i + 40, 3)) * 100) / 100 };
+    if (x.k === 'moon') f.moon = Math.floor(h(i + 60, 4) * 3);
+    if (x.k === 'overtone') f.ot = opts.overtone;
+    if (x.k === 'glint') { f.chart = opts.glint; f.h = 0.15; }
+    return f;
+  });
+}
+// A hero's Long Glass (kept with the sky things of the saved game): this night's finds and the kinds ever found (the Sky
+// book's "Through the Long Glass" page, SPEC-159)
+const sterNew = () => ({ night: -1, n: 0, got: [], book: [] });
+function sterFrom(a) {
+  const o = sterNew();
+  if (!a || typeof a !== 'object') return o;
+  o.night = Number.isInteger(a.night) ? a.night : -1;
+  o.n = Number.isInteger(a.n) && a.n >= 0 ? Math.min(a.n, 99) : 0;
+  o.got = Array.isArray(a.got) ? a.got.filter(k => typeof k === 'string' && /^\d{1,3}:[a-z]{1,12}$/.test(k)).slice(0, 40) : [];
+  o.book = Array.isArray(a.book) ? [...new Set(a.book.filter(k => STER_KINDS.includes(k)))] : [];
+  return o;
+}
+// Finding thing kind on airship j on night N: 'new', 'had' (already found tonight on this airship) or 'full' (the night's finds are used up)
+function sterFind(o, N, j, kind) {
+  if (o.night !== N) { o.night = N; o.n = 0; o.got = []; }
+  const key = j + ':' + kind;
+  if (o.got.includes(key)) return 'had';
+  if (o.n >= STER.finds) return 'full';
+  o.got.push(key); o.n++;
+  if (!o.book.includes(kind)) o.book.push(kind);
+  return 'new';
+}
+// Where the Long Glass stands (the stern end of the top deck, nearest the middle) and where Sterrow stands: beside it at
+// night, facing the stern; by day at a rail spot of her own (a fifth of the way to the bow, clear of the lookout's telescope)
+function sterGlassAt(G) {
+  if (G.sterGlass !== undefined) return G.sterGlass;
+  const Sp = airSpots(G), all = [];
+  for (const L of [Sp.crew.rail, Sp.pass.rail, Sp.crew.top, Sp.pass.top]) for (const p of L || []) if (p[1] === 0) all.push(p);
+  all.sort((a, b) => a[2] - b[2] || Math.abs(a[0]) - Math.abs(b[0]));
+  G.sterGlass = all.length ? all[0] : null;
+  return G.sterGlass;
+}
+function sterSpot(G, night) {
+  if (night) { const g = sterGlassAt(G); return g ? { p: [g[0], g[1], g[2] + 0.6], yaw: Math.PI } : null; }
+  const R = (airSpots(G).pass.rail || []).filter(p => p[1] === 0);
+  if (!R.length) return null;
+  const p = R.reduce((a, b) => (Math.abs(b[2] - G.L / 5) < Math.abs(a[2] - G.L / 5) ? b : a));
+  return { p, yaw: p[0] > 0 ? Math.PI / 2 : -Math.PI / 2 };
+}
+// ---- end of Sterrow and the Long Glass rules ----
 // ---- Castle life and travelling merchants (0.6.77) ----
 // Worked out from each castle's plan and the seed alone. Nothing here changes the land: the stalls, wells and people in the
 // courtyards and the merchants' hover carts are drawn on top of it, so worlds with castles get them too and nothing new is saved.
@@ -9573,7 +9678,7 @@ function wsHighThings(S, night, high, ms) {
   // the lines aboard, once a trip
   if (!aboard) { wsTrip = null; return; }
   if (!wsTrip) wsTrip = {};
-  const once = (k, w) => { if (!wsTrip[k] && !paused) { wsTrip[k] = true; say(w, 5000); addNote(w); } };
+  const once = (k, w) => { if (!wsTrip[k] && !paused) { wsTrip[k] = true; const l = STER.on ? fillText(STER_TEXT.says, { line: w }) : w; say(l, 5000); addNote(l); } };   // SPEC-160: Sterrow says them
   if (S.L > 0.7 && high > 0.5) once('above', WS_TEXT.above);
   if (haloOn) once('halo', WS_TEXT.halo);
   if (night > 0.6 && high > 0.5) once('twinkle', WS_TEXT.twinkle);
@@ -11000,6 +11105,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.333', title: 'Sterrow the Skyreader', items: [
+    'Meet Sterrow the Skyreader on every airship! At night, look through her Long Glass and discover secrets in the sky.',
+  ] },
   { v: '0.6.332', title: 'A sky for every world', items: [
     'Every world now has its own sky! Look for ringed worlds, giant moons, a second sun or a honey sky.',
     'Each land shows the sky its own way: the desert has the most stars. High on an airship you see even more.',
@@ -20822,6 +20930,8 @@ function merchantAt(x, y) {
     const r = Math.max(34, 1.1 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
     if (Math.hypot(x - sx, y - sy) <= r) return v;
   }
+  const sgt = sterGlassTapAt(x, y);   // SPEC-160: the Long Glass
+  if (sgt) return sgt;
   const sct = skyScopeTapAt(x, y);   // SPEC-147: the lookout's telescope
   if (sct) return sct;
   const ait = airTapAt(x, y);   // SPEC-146: someone aboard an airship
@@ -22599,6 +22709,7 @@ function tapMerchant(m) {
   if (m.waystone) { wsTap(m); return; }
   if (m.wmark) { wmTap(m); return; }   // SPEC-133   // SPEC-132 (EPIC-17)
   if (m.cat) { catTap(m); return; }   // 0.6.195 (SPEC-103)
+  if (m.glass) { sterGlassOpen(m.j); return; }   // SPEC-160
   if (m.scope) { skyScopeOpen(m.j); return; }   // SPEC-147
   if (m.air) { airOpen(m); return; }   // SPEC-146
   if (m.wan) { wanTap(m); return; }   // SPEC-140 (EPIC-19)
@@ -25466,7 +25577,7 @@ function staffKeyE() {
   let best = null;
   for (const L of lifeGroups.values()) for (const v of L.staff || []) { const d = Math.hypot(v.x - px, v.z - pz); if (v.g.visible && d <= STAFF_REACH && Math.abs(v.y - py) < 2.5 && (!best || d < best.d)) best = { v, L, d }; }
   if (best) { openStaff(best); return true; }
-  return wanKeyE() || skyScopeKeyE() || airKeyE() || mfKeyE();   // SPEC-151: a moon flower near   // no castle folk near: a wanderer (SPEC-140), someone aboard (SPEC-146)
+  return wanKeyE() || sterGlassKeyE() || skyScopeKeyE() || airKeyE() || mfKeyE();   // SPEC-151: a moon flower near   // no castle folk near: a wanderer (SPEC-140), someone aboard (SPEC-146)
 }
 function openStaff(m) {
   if (m.mark) { staffMarkTap(m); return; }
@@ -26897,7 +27008,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.332';
+const VERSION = '0.6.333';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27577,6 +27688,9 @@ const MARKET_SETTINGS = [
   ['sky_dusky_share', 'skytime', 0.2, 0, 1, true], ['sky_none_share', 'skytime', 0.15, 0, 1, true], ['sky_two_share', 'skytime', 0.1, 0, 1, true],   // SPEC-158: a sky for every world
   ['sky_ot_circlet', 'skytime', 1, 0, 1], ['sky_ot_pale', 'skytime', 1, 0, 1], ['sky_ot_banded', 'skytime', 1, 0, 1], ['sky_ot_harmony', 'skytime', 1, 0, 1], ['sky_ot_twostep', 'skytime', 1, 0, 1],
   ['sky_ot_size', 'skytime', 1, 0.5, 2, true], ['sky_land_tint', 'skytime', 1, 0, 2, true], ['sky_green_flash', 'skytime', 0.2, 0, 1, true],
+  // SPEC-160: the Sterrow and the Long Glass card (part 'sterrow')
+  ['ster_on', 'sterrow', 1, 0, 1], ['ster_finds', 'sterrow', 6, 1, 12], ['ster_zoom', 'sterrow', 4, 2, 8, true],
+  ['ster_k_moon', 'sterrow', 1, 0, 1], ['ster_k_bead', 'sterrow', 1, 0, 1], ['ster_k_stillfold', 'sterrow', 1, 0, 1], ['ster_k_morelings', 'sterrow', 1, 0, 1], ['ster_k_double', 'sterrow', 1, 0, 1], ['ster_k_colours', 'sterrow', 1, 0, 1], ['ster_k_holdstill', 'sterrow', 1, 0, 1], ['ster_k_homespark', 'sterrow', 1, 0, 1], ['ster_k_homecomer', 'sterrow', 1, 0, 1], ['ster_k_overtone', 'sterrow', 1, 0, 1], ['ster_k_glint', 'sterrow', 1, 0, 1],
   // SPEC-151: the four Market prices of the Merchant's moon flowers (part 'moonshop'), and the Glow lights card (part 'glow')
   ['glow_gold', 'moonshop', 5, 1, 99], ['glow_pink', 'moonshop', 8, 1, 99], ['glow_blue', 'moonshop', 8, 1, 99], ['glow_jar', 'moonshop', 3, 1, 99],
   ['glow_radius', 'glow', 6, 2, 16], ['glow_power', 'glow', 2, 0.2, 8, true], ['glow_jar_radius', 'glow', 9, 4, 20], ['glow_jar_power', 'glow', 3, 0.2, 10, true], ['glow_jar_bugs', 'glow', 12, 5, 30], ['glow_shine', 'glow', 1, 0.3, 3, true], ['glow_day', 'glow', 0.15, 0, 1, true], ['glow_real_max', 'glow', 8, 0, 8],
@@ -27672,7 +27786,7 @@ function applyMarket(v) {
   setSkyDoSettings({ choreMin: v.sky_chore_gems_min, choreMax: v.sky_chore_gems_max, choreDay: v.sky_chore_gems_day, tapsMin: v.sky_chore_taps_min, tapsMax: v.sky_chore_taps_max,
     spotDay: v.sky_spot_day, spotBadge: v.sky_spot_badge, roundTickets: v.sky_stamp_round_tickets, roundsWeek: v.sky_stamp_rounds_week, parcelChance: v.sky_parcel_chance,
     parcelTickets: v.sky_parcel_tickets_day, parcelMin: v.sky_parcel_gems_min, parcelMax: v.sky_parcel_gems_max, parcelDay: v.sky_parcel_day, songChance: v.sky_song_chance });   // SPEC-147: Sky things to do
-  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
+  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setSterrowSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
   setSubjSettings({ on: { maths: v.subj_maths_on, words_en: v.subj_words_en_on, fr: v.subj_fr_on }, def: { maths: v.subj_maths_default, words_en: v.subj_words_en_default, fr: v.subj_fr_default },   // SPEC-121
@@ -33108,7 +33222,7 @@ function skyAboardCheck(prev, dt) {
     const o = skyShipObjs[skyRide.j];
     if (skyRide.out > 8 || j >= 0 || !o || !o.s || Math.hypot(o.s.x - px, o.s.z - pz) > o.G.L / 2 + 30) {
       skyLog('tour_left', skyRide.how || 'stop');
-      if (skyRide.how !== 'jump') say(SKY_TEXT.captain + ': ' + SKY_TEXT.offLine, 3500);
+      if (skyRide.how !== 'jump') { say(SKY_TEXT.captain + ': ' + SKY_TEXT.offLine, 3500); sterBye(); }   // SPEC-160: and Sterrow's goodbye
       skyRide = null; skyRideHud(); saveGame();
     }
     if (j < 0) return;
@@ -33389,7 +33503,7 @@ function updateSkyTravel(dt) {
 // line. Picture bubbles, never words. Soft sounds made by the device: the boiler, creaks, teacups, the musician's tune.
 // No record of its own (the hand-off approves none for SPEC-146).
 var airViews = null, airGroups = [], air3Built = 0, airRigT = 0, airSndT = 0, air3Told = false, airKindCache = new Map(), airDayCache = new Map();
-const AIR_BLUE = 0x2a5aa8, AIR_BRASS = 0xd9b45a;
+const AIR_BLUE = 0x2a5aa8, AIR_BRASS = 0xd9b45a, STER_COAT = 0x1d2f5e;   // STER_COAT: Sterrow's dark-blue coat (SPEC-160)
 Object.assign(STAFF_PICS, { fire: '\u{1F525}', gear: '⚙️', cloud: '☁️', ship: '\u{1F388}', lantern: '\u{1F3EE}', sparkle: '✨', tea: '\u{1F375}', map: '\u{1F5FA}️', island: '\u{1F3DD}️', chat: '\u{1F4AC}' });
 // How busy boarding is at leg V of airship j: Lanternmast or island, the castle day's busy parts, the winter festival
 function airBusyAt(t) {
@@ -33432,7 +33546,7 @@ function airWanRiding(ms) {
 function airCtx(j, o, t = skyClockV) {
   const P = skyPlan(), l = skyLocal(o.s, px, py, pz), next = P.stops[(o.s.leg + 1) % P.n];
   return { P, S: SKY, A: AIR, j, t, G: o.G, plank: o.plank, stopNext: next ? next.kind : '', kindAt: V => airKindAtLeg(j, V), lenOf: k => skyShipLen(SKY, SKY_SHIPS[k] || SKY_SHIPS[0]),
-    wan: airWanList(t), wanSkip: airWanSkip(), mult: airMultOf(P, j), norm: airNorm(P), wet: !!(wxState && wxState.kind === 'rain' && wxState.f > 0.3), night: staffDayAt(t).part === 5,
+    wan: airWanList(t), wanSkip: airWanSkip(), mult: airMultOf(P, j), norm: airNorm(P), wet: !!(wxState && wxState.kind === 'rain' && wxState.f > 0.3), night: staffDayAt(t).part === 5, ster: !!STER.on, sterNight: sterNight() >= 0,
     hero: Math.abs(l[0]) < o.G.hw + 12 && Math.abs(l[2]) < o.G.L / 2 + 4 && l[1] > -14 && l[1] < 6 ? l : null };
 }
 // ---- What they hold and wear ----
@@ -33453,6 +33567,8 @@ function airPropMesh(kind) {
   else if (kind === 'pot') { m(new THREE.CylinderGeometry(0.1, 0.08, 0.14, 8), 0xb5651d, 0, 0, 0.1); m(new THREE.SphereGeometry(0.09, 8, 6), 0x4caf50, 0, 0.1, 0.1); g.userData.where = 'handL'; }
   else if (kind === 'cake') { m(new THREE.BoxGeometry(0.3, 0.2, 0.3), 0xf7c6d9, 0, -0.1, 0.05); m(new THREE.BoxGeometry(0.32, 0.03, 0.06), 0xe05a8a, 0, 0.01, 0.05); g.userData.where = 'handL'; }
   else if (kind === 'goggles') { for (const s of [-1, 1]) m(new THREE.TorusGeometry(0.06, 0.022, 6, 12), AIR_BRASS, s * 0.09, 0, 0.17); g.userData.where = 'head'; }
+  else if (kind === 'notebook') { m(new THREE.BoxGeometry(0.2, 0.26, 0.05), 0x2a3f6e, 0, -0.05, 0.1); m(new THREE.BoxGeometry(0.17, 0.23, 0.052), 0xf4ead0, 0.012, -0.05, 0.1); g.userData.where = 'handL'; }   // SPEC-160: Sterrow's star notebook
+  else if (kind === 'ribbon') { m(new THREE.BoxGeometry(0.08, 0.22, 0.02), 0xc0392b, 0.1, 0.1, 0.03); m(new THREE.SphereGeometry(0.05, 6, 5), AIR_BRASS, 0.1, 0.22, 0.04); g.userData.where = 'front'; }   // the Ringreaders' ribbon
   else if (kind === 'buttons') { for (let k = 0; k < 3; k++) m(new THREE.SphereGeometry(0.03, 6, 5), AIR_BRASS, 0, 0.12 - k * 0.12, 0.03); g.userData.where = 'front'; }
   return g;
 }
@@ -33468,7 +33584,10 @@ function airPut(box, g, where) {
 // The simple shape: a villager, the crew in blue with a tabard, brass buttons and goggles
 function airMake(p, j) {
   const g = new THREE.Group(), box = personModel(p.r);
-  if (p.crew) {
+  if (p.ster) {   // SPEC-160: Sterrow, a Dwarf (smaller) in a dark-blue coat with the Ringreaders' ribbon
+    box.traverse(o => { if (o.isMesh && o.geometry.type === 'CylinderGeometry' && o.position.y > 0.9 && o.position.y < 1.2 && o.parent === box) o.material = lifeMat(STER_COAT); });
+    airPut(box, airPropMesh('ribbon'), 'front'); g.scale.setScalar(0.85);
+  } else if (p.crew) {
     box.traverse(o => { if (o.isMesh && o.geometry.type === 'CylinderGeometry' && o.position.y > 0.9 && o.position.y < 1.2 && o.parent === box) o.material = lifeMat(AIR_BLUE); });
     if (AIR_JOBS[p.job].prop === 'chef') for (const o of [...box.children]) if (o.isMesh && o.position.y > 1.7) box.remove(o);
     airPut(box, staffPropMesh('tabard', AIR_BLUE), 'front'); airPut(box, airPropMesh('buttons'), 'front');
@@ -33483,7 +33602,8 @@ const AIR_DYES = ['teal', 'green', 'blue', 'orange', 'purple', 'red', 'yellow', 
 function air3Want(v) {
   if (v.st3) return v.st3;
   const p = v.p, st = v.st3 = { ready: false };
-  const look = p.crew ? { o: 3, f: p.look.f, h: p.look.h, s: p.look.s, race: 'human', w: ['blue', 'grey', 'black', 'brown'] }
+  const look = p.ster ? { o: 3, f: p.look.f, h: p.look.h, s: p.look.s, race: 'dwarf', w: ['dye_blue', 'dye_black', 'dye_brown', 'dye_brown'] }   // SPEC-160: Sterrow
+    : p.crew ? { o: 3, f: p.look.f, h: p.look.h, s: p.look.s, race: 'human', w: ['blue', 'grey', 'black', 'brown'] }
     : p.wan ? wanLook(WAN_LIST[p.wan - 1])   // part G: a wanderer looks as on land
     : { o: p.look.o, f: p.look.f, h: p.look.h, s: p.look.s, race: 'human', w: [AIR_DYES[p.look.c % AIR_DYES.length], 'brown', 'black', 'brown'] };
   look.w = look.w.map(d => DYES[d] ? d : '');
@@ -33502,7 +33622,8 @@ function air3Want(v) {
     const bone = { head: b.bones.head, front: b.bones.chest, belt: b.bones.hips || b.bones.chest, handL: b.bones.handslotl, handR: b.bones.handslotr };
     const put = (g, where, at) => { const bn = bone[where]; if (!bn) return; g.position.set(...at); g.scale.setScalar(1.25); bn.add(g); };
     const at = w => w === 'head' ? [0, 0.55, 0] : w === 'front' ? [0, 0.25, 0.42] : w === 'belt' ? [0.35, 0.1, 0.2] : [0, 0, 0];
-    if (p.crew) { put(staffPropMesh('tabard', AIR_BLUE), 'front', at('front')); put(airPropMesh('buttons'), 'front', [0, 0.25, 0.46]); if (AIR_JOBS[p.job].prop !== 'chef') put(airPropMesh('goggles'), 'head', [0, 0.55, 0.12]); }
+    if (p.ster) put(airPropMesh('ribbon'), 'front', [0, 0.25, 0.44]);
+    else if (p.crew) { put(staffPropMesh('tabard', AIR_BLUE), 'front', at('front')); put(airPropMesh('buttons'), 'front', [0, 0.25, 0.46]); if (AIR_JOBS[p.job].prop !== 'chef') put(airPropMesh('goggles'), 'head', [0, 0.55, 0.12]); }
     const pr = airPropMesh(airPropOf(p)); put(pr, pr.userData.where, pr.userData.where === 'head' && airPropOf(p) === 'chef' ? [0, 1.05, 0] : at(pr.userData.where));
     Object.assign(st, { root: b.root, mixer, acts, now: '', ready: true });
     b.root.visible = false;
@@ -33588,6 +33709,7 @@ function airFrame(dt) {
     }
   }
   if (tradePanel && tradePanel.air) { const v = tradePanel.v; if (v.gone || v.wd > 7) closeTrade(); }   // walking away (or they got off) closes the card
+  sterGlassTick();   // SPEC-160: the Long Glass shows while Sterrow is on, its cap by day
   airSounds(dt);
 }
 // ---- Sounds made by the device (no files): the boiler, creaks of the hull, teacups and the musician's tune ----
@@ -33655,6 +33777,7 @@ function airOpen(m) {
 function airRenderCard() {
   const P = tradePanel;
   if (!P || !P.air) return;
+  if (P.v.p.ster) { sterCardHtml(P); return; }   // SPEC-160: Sterrow's own card
   const p = P.v.p, plan = skyPlan(), A = AIR_ACTS[p.moving ? (p.crew ? 'walk' : p.state === 'off' ? 'leave' : p.state === 'board' ? 'board' : 'walk') : p.act] || AIR_ACTS.walk;
   const title = p.crew ? fillText(AIR_TEXT.crewOf, { name: p.name, job: AIR_JOBS[p.job].word }) : fillText(AIR_TEXT.travellerOf, { name: p.name, kind: AIR_KINDS[p.kind].word });
   const stop = p.crew ? '' : airStopName(plan.stops[p.offStop]);
@@ -33739,6 +33862,7 @@ function skyDoDecor(grp, G) {
   if (rp) { const r = m(new THREE.TorusGeometry(0.35, 0.08, 6, 16), 0xc8a96b, rp[0], rp[1] + 0.08, rp[2]); r.rotation.x = Math.PI / 2; g.userData.at.rope = [rp[0], rp[1] + 0.2, rp[2]]; }
   const ck = pick('tea', 0.5);
   if (ck) { m(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 12), 0xffffff, ck[0], ck[1] + 0.9, ck[2]); m(new THREE.CylinderGeometry(0.18, 0.18, 0.18, 10), 0xf7c6d9, ck[0], ck[1] + 1.0, ck[2]); g.userData.at.cake = [ck[0], ck[1] + 1.1, ck[2]]; }
+  sterGlassDecor(g, G, m);   // SPEC-160: the Long Glass at the stern
   grp.add(g); grp.userData.doGrp = g; grp.userData.doG = G;
 }
 // ---- A ! or a parcel over someone aboard (only on the airship the hero rides) ----
@@ -34057,6 +34181,179 @@ const gameTestThings = {
   hold: to => { skyThings().parcel = { to, legs: 2 }; }, gems: () => inv.gem || 0, tickets: () => skyTickets(), aboard: () => skyDoAboardJ(), tick: (dt = 0.05) => skyThingsTick(dt),
 };
 // ---- end of sky things to do in the world ----
+// ---- Sterrow and the Long Glass in the world (SPEC-160, EPIC-20) ----
+// Sterrow is one of the people aboard (airPeople adds her; airFrame draws her, airOpen opens her card). Her talk comes from
+// sterTalk only: fixed lines from STER_TEXT and the four aboard lines of SPEC-158, no AI and no network call. The Long Glass
+// is drawn in code at the stern (skyDoDecor); by day its cap stays on, at night it opens a round view of the sky to drag,
+// zoomed, with the night's finds of sterFinds. Finds are kept with the hero's sky things (skyHero.ster): the Sky book's
+// "Through the Long Glass" page and the Sky watcher badges (SPEC-159) read them. No records (the spec adds none).
+const STER_TEXT = {
+  title: 'Sterrow, the Skyreader', hello: "Hello! I'm Sterrow. Trees have rings, and so does the sky. Look!",
+  bye: 'Keep looking up, friend. The sky never runs out of things to show.', says: 'Sterrow: {line}',
+  lines: ['Our sky is blue for the same reason as Earth\'s: air scatters blue light.', 'At sunset, light takes the long way through the air. Only reds get through!',
+    "Borda looks thin tonight. Like Earth's Moon, she's always half sunlit.", "Onda pulls the sea in and out twice a day, just as Earth's Moon does.",
+    'Three moons pulling on each other is a real puzzle: the three-body problem.', 'Shooting stars are comet dust, most no bigger than a grain of sand.',
+    "The Homecomer's tail points away from the sun, like every real comet's.", "The Holdstill hardly moves. Earth's Pole Star hardly moves either!",
+    'Earth has 88 official star pictures. We have twelve. Can you find them?', 'Starlight is old. Some light you see set off before you were born!',
+    "The Circlet's rings are ice pebbles. Saturn's rings are mostly ice too!", 'Two suns? A real planet, Kepler-16b, circles two stars at once!',
+    "Orange sky, blue sunset? On Mars that's real. Robots have seen it!", "The Great Pale looks biggest near the ground. Earth's Moon does that too!",
+    "See the Giant's spot? Jupiter has a storm spot wider than all of Earth.", 'Never look at the sun through a telescope. I keep the cap on by day!'],
+  glass: 'The Long Glass', cap: 'Cap on by day! Never look at the sun through a glass.', limit: "That's all for tonight. The sky will be here tomorrow!",
+  how: 'Drag to look round. Tap a thing to find it.', tonight: 'Found tonight', tonightN: '{n} of {t}', none: 'Only stars this way. Look round!', close: 'Close',
+  look: 'Look through the Long Glass', count: 'Count them: {a} of {n}',
+  moon: "Look at {moon}'s face: rings, like ripples on a pond!", bead: "There's the Bead, riding in its sky cradle.", stillfold: "Snowflakes, resting in the sky! That's a Stillfold.",
+  morelings: 'Count them through the glass. Each one you count lights up!', double: "One star? Look closer: it's two!", colours: 'Blue stars are hottest. Red stars are coolest. Who knew?',
+  holdstill: 'Watch a while: every star circles the Holdstill.', homespark: 'A homespark, right through the glass! Hum it home!',
+  homecomer: 'The Homecomer! See its tail? It points away from the sun.', glint: 'A light in the clouds where no island should be...',
+  ot_circlet: "Through the glass the Circlet's rings sparkle. Ice pebbles!", ot_banded: "Through the glass the Banded Giant's storm spot turns, slow and round.",
+  ot_twostep: "Through the glass the Two-Step's worlds dance round and round.", ot_pale: "Through the glass the Great Pale's clouds swirl and drift.",
+  n_moon: "{moon}'s face", n_bead: "Tissa's Bead", n_stillfold: 'A Stillfold', n_morelings: 'The Morelings', n_double: 'A double star', n_colours: 'Star colours',
+  n_holdstill: "The Holdstill's rings", n_homespark: 'A homespark', n_homecomer: 'The Homecomer', n_overtone: '{ot}, close up', n_glint: 'A light in the clouds',
+  book: 'Through the Long Glass',
+};
+const STER_PICS = { moon: '\u{1F315}', bead: '\u{1F48E}', stillfold: '❄️', morelings: '·', double: '⭐', colours: '\u{1F31F}', holdstill: '\u{1F4AB}', homespark: '\u{1F320}', homecomer: '☄️', overtone: '\u{1FA90}', glint: '\u{1F3DD}️' };
+let sterLast = null, sterTestRoll = null;
+const sterHero = () => skyHero.ster || (skyHero.ster = sterNew());
+const sterNowMs = () => (typeof dnTestMs !== 'undefined' && dnTestMs !== null ? dnTestMs : sharedNow());
+const sterNight = () => sterNightOf(staffDayAt(sterNowMs()));
+// What fits now, for her lines: day or night, the world's overtones and honey sky, the aboard lines of SPEC-158 that fit
+function sterCtx() {
+  const K = wsKeyOf(wsSeedNow()), night = sterNight() >= 0, aboard = [];
+  if (!night) { aboard.push('above'); if (wsHalo && wsHalo.visible) aboard.push('halo'); }
+  else { aboard.push('twinkle'); if (wsRoads && wsRoads.visible) aboard.push('roads'); }
+  return { night, kinds: K.overtones.map(o => o.kind), dusky: K.dusky, aboard };
+}
+// Her next line, the one place her talk comes from (an AI top-up later would start here)
+function sterTalk() {
+  const id = sterNext(sterCtx(), sterLast, sterTestRoll !== null ? sterTestRoll : Math.random());
+  sterLast = id;
+  return typeof id === 'number' ? STER_TEXT.lines[id] : WS_TEXT[id];
+}
+const sterSay = (w, ms = 5000) => say(fillText(STER_TEXT.says, { line: w }), ms);
+function sterCardHtml(P) {
+  if (!P.ster) P.ster = sterTalk();   // one line each time the card opens
+  const night = sterNight() >= 0, A = AIR_ACTS[night ? 'glass' : 'skywatch'];
+  P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(STER_TEXT.title)}</div></div><div class="tlist">` +
+    `<div class="trow"><span>${esc(A.words)}</span></div><div class="trow"><span>&ldquo;${esc(STER_TEXT.hello)}&rdquo;</span></div>` +
+    `<div class="trow"><span>&ldquo;${esc(P.ster)}&rdquo;</span></div><div class="trow"><span class="qs">${esc(AIR_TEXT.byGame)}</span></div></div>` +
+    `<div class="qrow">${night ? `<button class="tbuy" id="sterLook">${esc(STER_TEXT.look)}</button>` : ''}<button class="qnot">${esc(AIR_TEXT.bye)}</button></div></div>`;
+  const b = P.el.querySelector('#sterLook');
+  if (b) b.onclick = e => { e.stopPropagation(); const j = P.v.j; closeTrade(); sterGlassOpen(j); };
+}
+// Goodbye when the hero gets off an airship
+function sterBye() { if (STER.on && skyParentOn()) setTimeout(() => { if (!skyRide) sterSay(STER_TEXT.bye, 4500); }, 3800); }
+// ---- The Long Glass, drawn in code at the stern (called from skyDoDecor) ----
+function sterGlassDecor(g, G, m) {
+  const at = sterGlassAt(G);
+  if (!at) return;
+  const t = new THREE.Group(); t.position.set(at[0], at[1], at[2] - 0.3); t.name = 'longglass'; g.add(t);
+  m(new THREE.CylinderGeometry(0.06, 0.09, 1.1, 8), 0x6b4a2a, 0, 0.55, 0, t);                 // the post
+  m(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 10), AIR_BRASS, 0, 1.12, 0, t);              // the swivel
+  const tube = m(new THREE.CylinderGeometry(0.1, 0.16, 1.9, 12), AIR_BRASS, 0, 1.45, -0.2, t); tube.rotation.x = -(Math.PI / 2 - 0.55);   // pointing up over the stern
+  const cap = m(new THREE.CylinderGeometry(0.18, 0.18, 0.1, 12), 0x2a2a2a, 0, 1.97, -0.98, t); cap.rotation.x = -(Math.PI / 2 - 0.55); cap.name = 'cap';
+  g.userData.at.glass = [at[0], at[1] + 1.4, at[2] - 0.3]; g.userData.glass = t; g.userData.cap = cap;
+}
+function sterGlassTick() {
+  const night = sterNight() >= 0;
+  for (const gr of airGroups) { const d = gr && gr.userData.doGrp; if (!d || !d.userData.glass) continue; d.userData.glass.visible = !!STER.on; d.userData.cap.visible = !night; }
+}
+function sterGlassAtHero() {
+  const j = skyShipHere(), gr = j >= 0 ? airGroups[j] : null, d = gr && gr.userData.doGrp, at = d && d.userData.at.glass, sh = j >= 0 ? skyShipObjs[j] : null;
+  if (!STER.on || !at || !sh || !sh.s || !gr.visible) return null;
+  const w = skyWorldOf(sh.s, at);
+  return { j, w, d: Math.hypot(w[0] - px, w[1] - py, w[2] - pz) };
+}
+function sterGlassTapAt(x, y) {
+  if (!skyParentOn()) return null;
+  const S = sterGlassAtHero();
+  if (!S || S.d > 14) return null;
+  const c = new THREE.Vector3(...S.w).project(camera);
+  if (c.z >= 1) return null;
+  const d = Math.hypot(x - (c.x + 1) / 2 * innerWidth, y - (1 - c.y) / 2 * innerHeight);
+  return d <= 44 ? { glass: true, j: S.j, d } : null;
+}
+function sterGlassKeyE() {
+  const S = skyParentOn() && !anyPanelOpen() ? sterGlassAtHero() : null;
+  if (!S || S.d > AIR_REACH) return false;
+  sterGlassOpen(S.j); return true;
+}
+// The night's finds on airship j (the same for everyone aboard: the world, the airship and the night)
+function sterGlassFinds(j) {
+  const N = sterNight(), ms = sterNowMs(), P = skyPlan(), K = wsKeyOf(wsSeedNow()), B = bnAt(ms);
+  const secIds = SKY_ISLANDS.filter(d => d.kind === 'secret').map(d => d.id), miss = P.secret.map(I => secIds.indexOf(I.id)).filter(k => k >= 0 && !skyHero.charts.includes(k));
+  const day = torontoDay(trustedNow()).split('-').map(Number), spark = day[1] === 11 && day[2] >= NSKY.sparkFrom && day[2] <= NSKY.sparkTo;
+  const ot = (K.overtones.find(o => o.kind !== 'harmony') || {}).kind || '';   // the Harmony Sun is a sun: never through the glass
+  return { N, list: N < 0 ? [] : sterFinds(wsSeedNow(), j, N, { bead: B.left === 0 && B.part >= 4, homespark: spark, homecomer: false, overtone: ot, glint: miss.length ? miss[0] : null }) };
+}
+const sterFindName = f => fillText(STER_TEXT['n_' + f.kind], { moon: NS_MOONS[f.moon || 0].name, ot: f.ot ? WS_TEXT[f.ot].replace(/^the /, 'The ') : '' });
+const sterFindLine = f => f.kind === 'overtone' ? STER_TEXT['ot_' + f.ot] || STER_TEXT.ot_circlet : fillText(STER_TEXT[f.kind], { moon: NS_MOONS[f.moon || 0].name });
+function sterGlassOpen(j) {
+  if (tradePanel || anyPanelOpen()) return;
+  if (sterNight() < 0) { sterSay(STER_TEXT.cap, 4000); sfx('tap'); return; }   // the cap stays on by day: the glass never opens to the sun
+  const el = document.createElement('div');
+  el.id = 'tradePanel';
+  tradePanel = { sky: 'glass', j, el, look: ((camYaw * 180 / Math.PI) % 360 + 360) % 360, drag: null, mor: 0 };
+  el.addEventListener('click', e => {
+    const T = tradePanel;
+    if (!T || T.sky !== 'glass') return;
+    if (e.target.closest('.qnot')) { closeTrade(); return; }
+    const turn = e.target.closest('[data-turn]');
+    if (turn) { T.look = (T.look + +turn.dataset.turn + 360) % 360; sterGlassRender(); return; }
+    const b = e.target.closest('[data-find]');
+    if (b) sterGlassTap(+b.dataset.find);
+  });
+  el.addEventListener('pointerdown', e => { const T = tradePanel; if (T && T.sky === 'glass' && e.target.closest('.skyview')) T.drag = e.clientX; });
+  el.addEventListener('pointermove', e => { const T = tradePanel; if (!T || T.sky !== 'glass' || T.drag === null) return; const dx = e.clientX - T.drag; if (Math.abs(dx) < 4) return; T.drag = e.clientX; T.look = (T.look - dx * 0.35 / STER.zoom * 4 + 360) % 360; sterGlassRender(true); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, () => { if (tradePanel && tradePanel.sky === 'glass') tradePanel.drag = null; });
+  document.body.appendChild(el);
+  sterGlassRender();
+  sfx('open');
+}
+function sterGlassView(T, S) {
+  const o = sterHero(), mine = o.night === S.N ? o.got : [], half = 200 / Math.max(1, STER.zoom), big = Math.round(30 * Math.sqrt(STER.zoom / 4));
+  return S.list.map(f => {
+    const d = ((f.a - T.look + 540) % 360) - 180;
+    if (Math.abs(d) > half) return '';
+    const got = mine.includes(T.j + ':' + f.kind), pic = f.kind === 'morelings' ? Array.from({ length: 5 }, (_, k) => `<span style="opacity:${got || k < T.mor ? 1 : 0.35}">●</span>`).join(' ') : STER_PICS[f.kind];
+    return `<button data-find="${f.i}" title="${esc(sterFindName(f))}" style="position:absolute;left:${50 + d / half * 42}%;top:${50 - (f.h - 0.5) * 76}%;transform:translate(-50%,-50%);background:none;border:${got ? 3 : 0}px solid #ffd54a;border-radius:50%;font-size:${f.kind === 'morelings' ? 14 : big}px;min-width:56px;min-height:56px;color:#e8f0ff;cursor:pointer">${pic}</button>`;
+  }).join('') || `<div style="position:absolute;left:0;right:0;top:46%;text-align:center;color:#cfe0ff">${esc(STER_TEXT.none)}</div>`;
+}
+function sterGlassRender(viewOnly) {
+  const T = tradePanel;
+  if (!T || T.sky !== 'glass') return;
+  const S = sterGlassFinds(T.j), o = sterHero();
+  if (viewOnly) { const v = T.el.querySelector('.sterfinds'); if (v) { v.innerHTML = sterGlassView(T, S); return; } }
+  const n = o.night === S.N ? o.n : 0, names = S.list.filter(f => o.night === S.N && o.got.includes(T.j + ':' + f.kind)).map(f => `<div>${esc(sterFindName(f))}</div>`).join('');
+  const stars = Array.from({ length: 24 }, (_, k) => `<i style="position:absolute;left:${Math.round(hash3(k, T.j, 160, 3) * 96)}%;top:${Math.round(hash3(k, T.j, 160, 4) * 96)}%;width:2px;height:2px;border-radius:50%;background:#e8f0ff;opacity:${0.4 + 0.5 * hash3(k, 1, 160, 5)}"></i>`).join('');
+  T.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(STER_TEXT.glass)}</div></div>` +
+    `<div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start">` +
+    `<div class="skyview" style="position:relative;width:min(300px,70vw);height:min(300px,70vw);border-radius:50%;border:10px solid #b08a3a;overflow:hidden;touch-action:none;background:radial-gradient(#1d2e5a,#0b1530)">${stars}<div class="sterfinds">${sterGlassView(T, S)}</div></div>` +
+    `<div style="min-width:150px"><b>${esc(STER_TEXT.tonight)}</b>${names}<div style="margin-top:6px"><b>${esc(fillText(STER_TEXT.tonightN, { n, t: STER.finds }))}</b></div>` +
+    `<div class="qs" style="margin-top:6px">${esc(STER_TEXT.how)}</div><div style="margin-top:6px"><button class="tbuy off" data-turn="-30">&#9664;</button> <button class="tbuy off" data-turn="30">&#9654;</button></div></div></div>` +
+    `<div class="qrow"><button class="qnot">${esc(STER_TEXT.close)}</button></div></div>`;
+}
+function sterGlassTap(i) {
+  const T = tradePanel, S = sterGlassFinds(T.j), f = S.list.find(x => x.i === i), o = sterHero();
+  if (!f || S.N < 0) return;
+  if (o.night === S.N && o.got.includes(T.j + ':' + f.kind)) { sterSay(sterFindLine(f), 3500); return; }
+  if (o.night === S.N && o.n >= STER.finds) { sterSay(STER_TEXT.limit, 3500); return; }
+  if (f.kind === 'morelings' && T.mor < 4) { T.mor++; sfx('tap'); say(fillText(STER_TEXT.count, { a: T.mor, n: 5 }), 1500); sterGlassRender(true); return; }   // each tap lights one
+  const r = sterFind(o, S.N, T.j, f.kind);
+  if (r === 'full') { sterSay(STER_TEXT.limit, 3500); return; }
+  sfx('gem'); sterSay(sterFindLine(f), 5000);
+  if (f.kind === 'glint') setTimeout(() => say(SKY_DO_TEXT[{ cave: 'hintCave', castle: 'hintCastle', riddle: 'hintRiddle' }[SKY_CHART_HOW[f.chart]] || 'hintCave'], 6000), 2500);   // linked to the sky charts, as the lookout's glint
+  if (typeof badgeCheck === 'function') badgeCheck();
+  saveGame(); sterGlassRender();
+}
+// test only
+const gameTestSterrow = {
+  people: j => gameTestCrew.people(j).filter(p => p.id === 'ster'), ctx: () => sterCtx(), talk: roll => { sterTestRoll = roll === undefined ? null : roll; return sterTalk(); }, last: () => sterLast,
+  open: () => airTestOpen(p => p.job === 'skyreader'), card: () => tradePanel ? tradePanel.el.innerText : '', night: () => sterNight(),
+  glass: j => { paused = false; sterGlassOpen(j); return !!(tradePanel && tradePanel.sky === 'glass'); }, finds: j => sterGlassFinds(j), tap: i => sterGlassTap(i),
+  state: () => JSON.parse(JSON.stringify(sterHero())), set: v => setSterrowSettings(v), decor: j => { const g = airGroups[j] && airGroups[j].userData.doGrp; return !!(g && g.userData.glass); },
+  capOn: j => { const g = airGroups[j] && airGroups[j].userData.doGrp; return !!(g && g.userData.cap && g.userData.cap.visible); }, tick: () => sterGlassTick(), says: () => worldLog.slice(-5).map(x => x.text),
+};
+// ---- end of Sterrow and the Long Glass in the world ----
 // ---- Quest dungeons in the world (0.6.163, EPIC-8) ----
 // The rules are in "Quest dungeons: the rules" near the land code. Here: the humstones in the world, the Quests tab, the
 // humstone card, the Underhum (its own space: going in never changes the world's land), puzzles, hearts, the dungeon bag,
@@ -40344,6 +40641,7 @@ window.gameTest = {
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   crew: gameTestCrew,   // SPEC-146
   things: gameTestThings,   // SPEC-147
+  sterrow: gameTestSterrow,   // SPEC-160
   mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length,
     lightList: () => mfLights.filter(l => l.intensity > 0).map(l => ({ x: l.position.x, y: l.position.y, z: l.position.z, i: l.intensity, d: l.distance })), lightOf: jar => mfLightOf(jar), glow: () => ({ ...GLOW }), setGlow: v => setGlowSettings(v),
     held: () => ({ jar: mfHeldJar.visible, eyesJar: mfEyesJar.visible, onBone: !!(mfHeldOn && mfHeldOn.isBone), pos: mfHeldJar.position.toArray().map(v => +v.toFixed(2)), hand: mfHeldHand ? +mfHeldHand.getWorldPosition(new THREE.Vector3()).distanceTo(mfHeldJar.localToWorld(new THREE.Vector3(0, 0.62, 0))).toFixed(3) : -1, flower: mfHeldJar.getObjectByName('flower').children.length, cube: heldCube.visible, hvCube: handView.getObjectByName('held').visible, h3cube: !!(hero3Want(avatar, hero3MyLook()).items || {}).cube && hero3Want(avatar, hero3MyLook()).items.cube.visible }),
@@ -40932,7 +41230,8 @@ langTable('airAct', AIR_ACTS, ['words']);
 langTable('airKind', AIR_KINDS, ['word', 'board', 'aboard', 'off']);
 langTable('airMood', AIR_MOODS, ['tail']);
 langTable('airCrewLine', AIR_CREW_LINES);
-langTable('skyDo', SKY_DO_TEXT);   // SPEC-147 (the song may be adapted freely in other languages)
+langTable('skyDo', SKY_DO_TEXT);
+langTable('sterrow', STER_TEXT);   // SPEC-160: Sterrow's lines (her name stays)   // SPEC-147 (the song may be adapted freely in other languages)
 langTable('skyChore', SKY_DO_CHORES, ['ask', 'words', 'thanks']);
 langTable('skyBird', SKY_DO_BIRDS);
 langTable('story', STORY_TEXT);

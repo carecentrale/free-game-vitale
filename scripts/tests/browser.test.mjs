@@ -5600,6 +5600,48 @@ test('SPEC-147: things to do aboard: a ! and a chore that pays gems, the telesco
     assert.deepEqual(errors, []);
   }));
 
+test('SPEC-160: Sterrow aboard (rail by day, Long Glass at night), her card with a fitting line, the cap by day, the Long Glass finds at night', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    const bj = await page.evaluate(() => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, P = S.plan(), h = P.harbours[0];
+      const i = S.stopIndex(h.id);
+      let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
+      S.shift(best + 300); S.give(1); S.rideHud();
+      C.toLocal(bj, [-5, 0.05, -12]); S.step(4); S.close(); C.frame(4);
+      return bj;
+    });
+    const r = await page.evaluate(bj => {
+      const D = window.gameTest.dayNight, C = window.gameTest.crew, W = window.gameTest.sterrow, out = {};
+      const DAY = 1200000, d0 = Math.floor(Date.UTC(2026, 5, 1) / DAY) * DAY;
+      D.at(d0 + 8 * 60000); C.frame(2); W.tick();   // Long Table: day
+      out.day = W.people(bj); out.dayNight = W.night(); out.cap = W.capOn(bj); out.decor = W.decor(bj);
+      out.opened = W.open(); out.card = W.card();
+      document.querySelector('#tradePanel .qnot') && document.querySelector('#tradePanel .qnot').click();
+      const reqs = performance.getEntriesByType('resource').length;
+      const lines = []; for (let k = 0; k < 6; k++) lines.push(W.talk(k / 6)); out.lines = lines; out.reqs = performance.getEntriesByType('resource').length - reqs;
+      out.capOpen = W.glass(bj); out.says = W.says();
+      D.at(d0 + 19 * 60000); C.frame(2); W.tick();  // Night Watch
+      out.night = W.people(bj); out.nightNo = W.night(); out.capNight = W.capOn(bj);
+      out.glass = W.glass(bj); out.glassCard = W.card();
+      const F = W.finds(bj).list; out.finds = F.map(f => f.kind);
+      for (const f of F) for (let k = 0; k < 5; k++) W.tap(f.i);
+      out.after = W.state(); out.afterSays = W.says();
+      return out;
+    }, bj);
+    assert.equal(r.day.length, 1, 'Sterrow aboard ' + JSON.stringify(r.day)); assert.equal(r.day[0].act, 'skywatch');
+    assert.equal(r.dayNight, -1); assert.ok(r.decor, 'the Long Glass is drawn'); assert.equal(r.cap, true, 'its cap on by day');
+    assert.ok(r.opened, 'her card'); assert.match(r.card, /Sterrow, the Skyreader[\s\S]*Hello! I'm Sterrow/); assert.match(r.card, /Made by the game/);
+    for (let k = 1; k < r.lines.length; k++) assert.notEqual(r.lines[k], r.lines[k - 1], 'never the same line twice in a row');
+    assert.equal(r.reqs, 0, 'no request when she talks');
+    assert.equal(r.capOpen, false, 'by day the glass does not open'); assert.ok(r.says.some(l => /Cap on by day/.test(l)), JSON.stringify(r.says));
+    assert.equal(r.night[0].act, 'glass', 'at the Long Glass at night'); assert.ok(r.nightNo >= 0); assert.equal(r.capNight, false);
+    assert.ok(r.glass && /The Long Glass[\s\S]*Found tonight/.test(r.glassCard), r.glassCard);
+    assert.ok(r.finds.length >= 5 && r.finds.length <= 6, JSON.stringify(r.finds));
+    assert.equal(r.after.n, r.finds.length, 'every find found'); assert.equal(r.after.book.length, r.finds.length, 'in the Sky book');
+    assert.ok(r.afterSays.some(l => /^Sterrow: /.test(l)), JSON.stringify(r.afterSays));
+    assert.deepEqual(errors, []);
+  }));
+
 test('SPEC-146 part G: wanderers ride the Skyround like passengers, with their lantern and their own look, and are not drawn on land meanwhile', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);

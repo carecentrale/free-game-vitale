@@ -1253,6 +1253,26 @@
       "text": [
         "No. Some worlds have a honey sky, warm by day with blue sunsets. Mars really looks like that!"
       ]
+    },
+    {
+      "id": "sterrow",
+      "section": "grownups",
+      "title": "Who is Sterrow?",
+      "path": "/help/sterrow/",
+      "changed": "12 December 2026",
+      "text": [
+        "The stargazer on every airship. She tells true facts about the sky and runs the Long Glass telescope at night."
+      ]
+    },
+    {
+      "id": "sterrow-ai",
+      "section": "grownups",
+      "title": "Is Sterrow an AI?",
+      "path": "/help/sterrow-ai/",
+      "changed": "12 December 2026",
+      "text": [
+        "No. Sterrow says lines written for the game. She is not a real person and not an AI."
+      ]
     }
   ]
 }
