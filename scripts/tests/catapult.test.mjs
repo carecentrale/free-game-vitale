@@ -163,7 +163,7 @@ test('the residents\' throws come from the range and the shared clock only, aim 
     const t = W.catResThrow(R, k, hut);
     assert.deepEqual(t, W.catResThrow(R, k, hut), 'the same throw on every device');
     assert.ok(t.ang >= 35 && t.ang <= 60 && t.pull >= 1 && t.pull <= 10 && [0, 1].includes(t.what));
-    assert.ok(Math.abs(W.catAngDiff(t.yaw, R.yaw)) <= W.CAT_TURN * Math.PI / 180 + 1e-9);
+    assert.ok(Math.abs(W.catAngDiff(t.yaw, R.yaw)) <= 30 * Math.PI / 180 + 1e-9);
     if (t.at === 'hut') atHut++;
   }
   assert.ok(atHut > 30 && atHut < 90, 'about 60 % at the hut: ' + atHut);
@@ -175,8 +175,10 @@ test('the residents\' throws come from the range and the shared clock only, aim 
   assert.ok(near >= 30, 'residents mostly land near the ring on flat ground: ' + near);
 });
 
-test('the turn stays within 30 degrees either way', () => {
-  assert.deepEqual([-90, -30, -12.4, 0, 29.6, 45].map(W.catClampTurn), [-30, -30, -12, 0, 30, 30]);
+test('the turn stays within 90 degrees either way (180 in all, Nick 11 Dec 2026); residents keep 30', () => {
+  assert.deepEqual([-120, -90, -30, -12.4, 0, 29.6, 45, 89.6, 135].map(W.catClampTurn), [-90, -90, -30, -12, 0, 30, 45, 90, 90]);
+  assert.equal(W.CAT_TURN, 90);
+  assert.match(game, /const CAT_RES_TURN = 30;/);
 });
 
 test('the owner\'s Catapult range card: every number, the same in the game and the admin page; a wrong one is not used', () => {

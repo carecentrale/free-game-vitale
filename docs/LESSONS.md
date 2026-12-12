@@ -56,6 +56,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).
 - Labels, numbers, stones and signs placed in 3D must never sit on the number or words a child has to read. Lay several things out in rows with their own spots, and test that none overlap each other or the label (0.6.177, 0.6.172).
 - Anything painted on the ground (a target ring) is laid on the top of each block it covers, never as one flat disc at one height: on a hillside the disc went into the next step and floated over the lower one (0.6.313). Lines left on the field (a throw's path) belong to the place they came from and fade after a while (0.6.313).
+- A 3D body given only near the hero must also cover what a special camera shows far off (the catapult's range view watches the hut 30 to 45 m away): keep those people 3D farther (`people3(p, { keep: true })`) (0.6.315).
 - Signs measure their words and shrink or wrap to fit; never guess the size from the letter count (0.6.166).
 - Signs and boards go above doors and openings, never in front of them (0.6.173).
 - Two surfaces in the same place fight and flicker: cut the far-view copy wherever the real one is drawn, for every material (0.6.86).

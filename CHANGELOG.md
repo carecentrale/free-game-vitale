@@ -2,6 +2,16 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.315: catapults turn a quarter turn each way, and a landing dot (Nick, 11 Dec 2026: "the circular range of the catapult is way too limited, should be at least a 180 degree turn")
+- **Change**: a catapult turns up to 90 degrees left or right of its field (`CAT_TURN`, was 30), 180 degrees in all. A drag on the field turns it 0.2 degrees a pixel (was 0.12), so a whole sideways swipe reaches the side. A and D still turn 5 degrees a press. The residents' throws keep their old 30 degrees (`CAT_RES_TURN`): they aim at the ring and the hut, which stay in front.
+- **Landing dot** (Nick, 11 Dec 2026: "it's hard to see where it will land, can you add a bigger dot at the target when it touches an object?"): the Learner's aim line ends in a bright yellow dot on a white ring where the throw meets the land, a tree or the hut (`catAimDot`), drawn over hills so it is never hidden. Steady and Sure Shot have no dot (judging the landing is their challenge).
+- **Checked, a friend coming by** (Nick: "it took me out of the catapult when a friend came by"): in the test browser a quiz friend walking up and its question card kept the hero at the catapult (fixed in 0.6.313); walking with the stick toward a friend still steps off on purpose. Added to browser test 0.6.313.
+- **Bug, the helper changed shape** (Nick's picture of 11 Dec 2026: "the builder going out to build the target changes from new 3D model to old one"): the range's helpers got their 3D body only within 24 blocks of the hero (`STAFF.rigNear`), but the hut is rebuilt 30 to 45 m away. They are now made with `keep` (`people3`), which keeps them 3D out to `P3_KEEP` (80) blocks.
+- Throws that land beside the field still never dig castles, roads, posts or anything a player built (`catDigGuard`, `catSeedBlock`).
+- **Built differently**: SPEC-103 sets the turn at 30 degrees each way; Nick asked for at least 180 in all.
+- **Tests**: `scripts/tests/catapult.test.mjs` (the turn stops at 90; residents within 30).
+- **Checked**: syntax, fast tests, catapult browser tests. **Not checked**: Nick has not played it.
+
 ## 0.6.314: moon flowers, moonmotes and moon jars (SPEC-151 version 5)
 - **Part A, moon flowers**: Amberhush (gold), Rosewick (pink) and Moonlilt (blue) are blocks 20 to 22, placed like blocks on top of any solid block, never solid. On grass, dirt, sand or snow they grow from the ground; elsewhere they stand in a drawn clay pot. Drawn with the game's flower_1 to flower_3, petals tinted and glowing. Tap (or E) opens the flower card: name, colour, moonmotes, a line, "Real fact:" and Pick up, Put in a jar, Close. Digging the block under one puts it in the bag. Limits 400 a world, 24 a chunk.
 - **Part B, one light engine**: a fixed pool of 8 point lights made once at start (no shader recompiles); each frame the carried jar takes the first light, then the Glow Drink, then the nearest flowers and jars. Full under a roof, `glow_day` (0.15) in open daylight. The Glow Drink no longer makes its own light: it uses the pool. Moonmotes are drawn points (one draw), at most 200 nearest first, 5 to 9 a flower, arriving over 10 seconds, pulsing every 2 to 4 seconds; with Calm motion they drift slower and do not pulse.

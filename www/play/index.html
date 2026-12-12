@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.314">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.315">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -7945,7 +7945,8 @@ const CAT = { on: 1, g: 9.8, vmax: 26, speed: [1.1, 1, 1, 0.85], stage: [10, 25]
   dig: 1, digRock: 1, digBig: 3, deeper: 1, deeperR: 1, deeperS: 30, digMax: 4, treeDown: 1, angStep: 1, pullStep: 0.1, dragGain: 0.5, shiftSteps: 5 };
 const CAT_WHAT = ['pumpkin', 'rock', 'fireball', 'cannonball'];
 const CAT_REACH = 3;        // a hero this close to a free catapult (blocks) can step up to it
-const CAT_TURN = 30;        // the most a catapult turns left or right of its field (degrees)
+const CAT_TURN = 90;        // the most a catapult turns left or right of its field (degrees); 30 until 0.6.315 (Nick, 11 Dec 2026: "should be at least a 180 degree turn")
+const CAT_RES_TURN = 30;    // the residents' throws keep the old turn (they aim at the ring and the hut, inside it)
 const CAT_WALL = 30;        // a range sits at most this far from the castle's wall (and its slope or moat)
 const CAT_BULL = 1;         // a landing this close to the ring's centre is a bullseye
 const CAT_LIFT = 0.3;       // a throw starts this high above the catapult's ground
@@ -8160,7 +8161,7 @@ function catResThrow(R, k, hut) {
   const ang = 35 + Math.floor(h(3) * 6) * 5, d = Math.hypot(tg.x - K.x, tg.z - K.z) - CAT_LIFT / Math.tan(ang * Math.PI / 180);
   const pull = Math.max(1, Math.min(10, catPullFor(d, ang, what) + (h(4) - 0.5) * 0.5));
   let yaw = Math.atan2(tg.x - K.x, tg.z - K.z) + (h(5) - 0.5) * 0.05;
-  yaw = R.yaw + Math.max(-CAT_TURN, Math.min(CAT_TURN, catAngDiff(yaw, R.yaw) * 180 / Math.PI)) * Math.PI / 180;
+  yaw = R.yaw + Math.max(-CAT_RES_TURN, Math.min(CAT_RES_TURN, catAngDiff(yaw, R.yaw) * 180 / Math.PI)) * Math.PI / 180;
   return { k, i, who: k % 2, what, at: atHut ? 'hut' : 'ring', ang, pull: Math.round(pull * 100) / 100, yaw };
 }
 const catAngDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
@@ -10278,6 +10279,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.315', title: 'Catapults turn farther', items: [
+    'A catapult now turns a quarter turn to each side, so you can aim anywhere in front of it.',
+    'While you learn, a bright dot shows where your throw will land.',
+    'The castle helper who rebuilds the practice hut keeps his new look all the way out to the hut.',
+  ] },
   { v: '0.6.314', title: 'Moon flowers and moon jars', items: [
     'Light up caves and your houses with moon flowers, or put one in a jar and carry it like a torch! Their scent calls moonmotes that glow all around. Find them growing by caves and lakes, or at the Market.',
   ] },
@@ -23098,7 +23104,7 @@ function catMakeRange(R) {
   L.hut = { k: s0 ? s0.k : 0, dmg: 0, down: null, spot: s0 || catHutSpot(R, 0), ...hm, built: 1 };
   catPlaceHut(L);
   for (let i = 0; i < 2; i++) {
-    const p = people3(personModel(hash3(R.num, i, 4, seed + 10311)), { r: hash3(R.num, i, 4, seed + 10311) }), home = catResHome(L, i);   // 0.6.303: 3D when near
+    const p = people3(personModel(hash3(R.num, i, 4, seed + 10311)), { r: hash3(R.num, i, 4, seed + 10311), keep: true }), home = catResHome(L, i);   // 0.6.303: 3D when near
     p.position.set(home[0], home[1], home[2]); group.add(p);
     L.people.push({ p, i, ph: i * 2, cheer: 0, clap: 0, x: home[0], z: home[2] });
   }
@@ -23453,6 +23459,7 @@ function catRingWorld(L) {
 }
 // ---- Lines: the aim line (Learner) and the last 3 paths (Steady); positions from the catapult, so they stay sharp ----
 let catAimLine = null, catAimKey = '', catPathLines = [];
+let catAimDot = null;   // 0.6.315: where the Learner's aim line lands
 const catDash = (op) => { const m = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.35, gapSize: 0.3, transparent: true, opacity: op, depthTest: true }); return m; };
 function catLineOf(pts, o, op) {
   const g = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p[0] - o[0], p[1] - o[1], p[2] - o[2])));
@@ -23468,10 +23475,26 @@ function catDrawAim() {
   if (want === catAimKey) return;
   catAimKey = want;
   if (catAimLine) { scene.remove(catAimLine); catAimLine.geometry.dispose(); catAimLine.material.dispose(); catAimLine = null; }
+  if (catAimDot) catAimDot.visible = false;
   if (!want) return;
   const L = catAt.L, k = L.cats[catAt.i], P = catPath(catWorld(L), k.x, k.y, k.z, L.R.yaw + catAt.turn * Math.PI / 180, catHero.ang, catHero.pull, catHero.what);
   const pts = st === 0 ? P.pts : P.pts.slice(0, Math.max(2, Math.ceil(P.pts.length * CAT_AIM_PART)));
   catAimLine = catLineOf(pts, pts[0], 0.9); scene.add(catAimLine);
+  // 0.6.315 (Nick, 11 Dec 2026: "it's hard to see where it will land, can you add a bigger dot at the target when it touches
+  // an object?"): the Learner's line ends in a bright dot where the throw meets the land, a tree or the hut. Seen through
+  // hills, so it is never hidden; Steady keeps only the start of the line (the landing is for the child to judge).
+  if (st === 0) {
+    if (!catAimDot) {
+      catAimDot = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.62, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffd23c, depthTest: false }));
+      dot.position.y = 0.15;
+      catAimDot.add(ring, dot); catAimDot.renderOrder = 6; ring.renderOrder = 6; dot.renderOrder = 7;
+      scene.add(catAimDot);
+    }
+    catAimDot.position.set(P.x, P.y + 0.06, P.z); catAimDot.visible = true;
+  }
 }
 // 0.6.313 (Nick's report of 11 Dec 2026: "multiple lines from the catapult shot ... it stays on the screen"): a past throw's
 // path shows only at the catapult it was thrown from, fainter, and for CAT_PATH_S seconds; the list is emptied on stepping away
@@ -23600,8 +23623,8 @@ function catKey(e) {
   catPanelDraw();
   return true;
 }
-// A drag on the field while at a catapult turns it (never the camera)
-function catDrag(dxPix) { if (!catAt) return; catAt.turnF = (catAt.turnF === undefined ? catAt.turn : catAt.turnF) - dxPix * 0.12; catAt.turnF = Math.max(-CAT_TURN, Math.min(CAT_TURN, catAt.turnF)); const t = catClampTurn(catAt.turnF); if (t !== catAt.turn) { catAt.turn = t; catDrawAim(); } }
+// A drag on the field while at a catapult turns it (never the camera); 0.6.315: 0.2 degrees a pixel (was 0.12), for the wider turn
+function catDrag(dxPix) { if (!catAt) return; catAt.turnF = (catAt.turnF === undefined ? catAt.turn : catAt.turnF) - dxPix * 0.2; catAt.turnF = Math.max(-CAT_TURN, Math.min(CAT_TURN, catAt.turnF)); const t = catClampTurn(catAt.turnF); if (t !== catAt.turn) { catAt.turn = t; catDrawAim(); } }
 // Walking off: the stick pushed or W and S held. The arrows, A and D aim instead of walking.
 function catWalkOff(sx, sz) { return Math.hypot(stick.x, stick.z) > 0.55 || !!keys.KeyW || !!keys.KeyS; }
 // ---- The arrow for the daily practice: the nearest range ----
@@ -24196,7 +24219,7 @@ function staffDrop(L) { for (const v of L.staff || []) { v.gone = true; if (v.st
 // own number only (no chance), so every device sees the same face. The bodies share the heroes' shapes and pictures:
 // dropGroup takes them off first (p3Off). Guards wear the Warrior's helmet, a tabard in the cart's colours, a spear and a
 // round shield; everyone else has no hat and a shirt in one of the Dyer's basic colours.
-const P3_MAX = 10, P3_HIP = 0.66;   // P3_HIP: the old shape's hip height, where a sitting 3D body's hips go
+const P3_MAX = 10, P3_HIP = 0.66, P3_KEEP = 80;   // P3_KEEP (0.6.315): how far people made with o.keep stay 3D   // P3_HIP: the old shape's hip height, where a sitting 3D body's hips go
 const p3List = new Set();
 let p3Built = 0, p3T = 0, p3Told = false;
 const p3V = new THREE.Vector3();
@@ -24207,7 +24230,7 @@ const p3V = new THREE.Vector3();
 // pieces on the bones, so it stays recognisable; o.still: never walks (it rides an airship or stands at its post).
 // Name labels and bubbles (sprites) are never hidden.
 function people3(p, o = {}) {
-  p.userData.p3 = { r: o.r || 0, guard: o.guard === undefined ? null : o.guard, sit: o.sit || '', look: o.look || null, bare: o.bare, item: o.item || '', kit: o.kit || null, still: !!o.still,
+  p.userData.p3 = { keep: !!o.keep, r: o.r || 0, guard: o.guard === undefined ? null : o.guard, sit: o.sit || '', look: o.look || null, bare: o.bare, item: o.item || '', kit: o.kit || null, still: !!o.still,
     parts: [...p.children].filter(c => !c.isSprite), root: null, ready: false, on: false, now: '' };
   p3List.add(p);
   return p;
@@ -24298,7 +24321,10 @@ function updatePeople3(dt) {
     for (const p of p3List) {
       if (!p3Shown(p)) { if (!p.parent || !p3Attached(p)) { p.userData.p3.gone = true; p3Free(p); p3List.delete(p); } else if (p.userData.p3.want) p.userData.p3.want = false; continue; }
       p.getWorldPosition(p3V);
-      all.push({ p, d: Math.hypot(p3V.x - px, p3V.z - pz, (p3V.y - py) * 0.5) });
+      const d0 = Math.hypot(p3V.x - px, p3V.z - pz, (p3V.y - py) * 0.5);
+      // 0.6.315 (Nick's picture of 11 Dec 2026: the catapult helper carrying planks to the hut turned into the old shape): people
+      // made with o.keep (the range's helpers, watched from the range view) stay 3D out to P3_KEEP blocks
+      all.push({ p, d: p.userData.p3.keep && d0 <= P3_KEEP ? Math.min(d0, STAFF.rigNear) : d0 });
     }
     const near = new Set(all.filter(o => o.d <= STAFF.rigNear).sort((a, b) => a.d - b.d).slice(0, P3_MAX).map(o => o.p));
     for (const { p, d } of all) {
@@ -25953,7 +25979,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.314';
+const VERSION = '0.6.315';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39201,9 +39227,11 @@ window.gameTest = {
     range: () => { let best = null; for (const c of castlesIn(Math.floor(px - 300), Math.floor(pz - 300), Math.ceil(px + 300), Math.ceil(pz + 300))) { if (c.kind === 'tower') continue; const R = catRange(c), d = R ? Math.hypot(R.x - px, R.z - pz) : 1e9; if (R && (!best || d < best.d)) best = { d, R }; } return best ? { id: best.R.id, x: best.R.x, z: best.R.z, cats: best.R.cats, yaw: best.R.yaw, ring: best.R.ring } : null; },
     goTo: id => { const L = [...catNear.values()].find(x => !id || x.R.id === id); if (!L) return false; const k = L.cats[0]; px = k.x - L.R.dx * 2.4; pz = k.z - L.R.dz * 2.4; py = (landTopNow(px, pz) || k.y) + 0.01; vx = vy = vz = 0; return true; },
     market: v => setCatSettings(v), get setN() { return catSetN; }, sameL: () => [...catNear.values()][0],   // 0.6.313
+    aimDot: () => ({ on: !!(catAimDot && catAimDot.visible), y: catAimDot ? catAimDot.position.y : null, top: catAimDot ? landTopNow(catAimDot.position.x, catAimDot.position.z) : null }),
     lines: () => ({ aim: catAimLine ? catAimLine.geometry.attributes.position.count : 0, paths: catPathLines.length, kept: catPaths.length }),
     ringLaid: () => { const L = [...catNear.values()][0]; if (!L) return null; const a = L.ring.geometry.attributes.position, out = []; for (let i = 0; i < a.count; i += 4) out.push({ x: Math.floor(L.ring.position.x + a.getX(i)), z: Math.floor(L.ring.position.z + a.getZ(i)), y: L.ring.position.y + a.getY(i) }); return out.map(t => ({ ...t, top: landTopNow(t.x + 0.5, t.z + 0.5) })); },
     people: () => { const L = [...catNear.values()][0]; return L ? L.people.map(r => ({ y: r.p.position.y, top: landTopNow(r.p.position.x, r.p.position.z) })) : []; },
+    people3: () => { const L = [...catNear.values()][0]; return L ? L.people.map(r => ({ on: !!r.p.userData.p3.on, d: Math.hypot(r.p.position.x - px, r.p.position.z - pz) })) : []; },   // 0.6.315
     panelShown: () => !!catPanelEl && catPanelEl.style.display !== 'none',
     newWorld: () => { catWorldN++; }, get worldN() { return catWorldN; }, goNearest: () => catGoNearest(), goalW: () => catGoal ? catGoal.w : null, nearW: () => [...catNear.values()].map(L => L.w),
     nextAfterNoRange: () => { const L = [...catNear.values()][0]; if (!L) return null; const c = L.R.c, fake = { ...c, sx: c.sx + 7777, sz: c.sz + 7777 }; catRangeCache.set(castleId(fake), null); const was = catNear.get(L.R.id); catNear.delete(L.R.id); const R = catNextRange([fake, c]); catNear.set(L.R.id, was); catRangeCache.delete(castleId(fake)); return R ? R.id : null; },

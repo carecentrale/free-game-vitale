@@ -7797,6 +7797,7 @@ test('0.6.313: re-reading the owner numbers or a card opening never kicks the he
       K.load({}); K.goTo(); K.step(0); K.set({ turn: 10 }); const L0 = K.sameL(), n0 = K.setN;
       K.market({}); K.tick(0.05, 3); out.same = { at: K.at(), sameL: K.sameL() === L0, setN: K.setN - n0 };
       K.market({ cat_hit_r: 3 }); K.tick(0.05, 3); out.changed = { at: K.at(), sameL: K.sameL() === L0, setN: K.setN - n0 };
+      G.callFriend(); for (let i = 0; i < 100; i++) { G.stepFrames([0.05]); K.tick(0.05); } out.friend = !!K.at(); G.removeFriend();   // 0.6.315: a friend coming by
       G.tut.settings(true); K.tick(0.05); out.card = { at: !!K.at(), shown: K.panelShown() }; G.tut.settings(false); K.tick(0.05); out.card.after = K.panelShown();
       K.away(); K.tick(0.05, 2); for (let i = 0; i < 20 && !(K.near().length && K.near()[0].cats.every(k => k.body)); i++) K.tick(0.6);
       out.remade = K.sameL() !== L0;
@@ -7805,14 +7806,17 @@ test('0.6.313: re-reading the owner numbers or a card opening never kicks the he
     assert.deepEqual(a.same, { at: { id: '200878,199579', i: 0, turn: 10 }, sameL: true, setN: 0 }, 'the same numbers again change nothing: ' + JSON.stringify(a));
     assert.deepEqual(a.changed, { at: { id: '200878,199579', i: 0, turn: 10 }, sameL: true, setN: 1 }, 'new numbers wait while the hero aims');
     assert.deepEqual(a.card, { at: true, shown: false, after: true }, 'a card hides the aiming panel; the hero stays');
+    assert.equal(a.friend, true, 'a quiz friend coming by keeps the hero at the catapult');
     assert.equal(a.remade, true, 'made again with the new numbers after stepping away');
     assert.equal(a.back.turn, 10, 'the aim is as it was: ' + JSON.stringify(a.back));
     // lines: the Learner's full aim line; at Steady the first part of it, and the last throws of this catapult only, gone on stepping away
     const l = await page.evaluate(() => { const K = window.gameTest.cat, out = {};
-      out.learner = K.lines().aim; K.away(); K.load({ hits: 10 }); K.goTo(); K.step(0); out.steady = K.lines().aim;
+      out.learner = K.lines().aim; out.dot = K.aimDot(); K.away(); K.load({ hits: 10 }); K.goTo(); K.step(0); out.steady = K.lines().aim; out.dotSteady = K.aimDot().on;
       K.throwNow(); for (let i = 0; i < 200 && K.near()[0].flights; i++) K.tick(0.05); out.after = K.lines();
       K.away(); out.away = K.lines(); K.load({}); return out; });
     assert.ok(l.learner > 10, 'the Learner sees the whole arc: ' + JSON.stringify(l));
+    assert.ok(l.dot && l.dot.on && Math.abs(l.dot.y - l.dot.top) < 3, 'the Learner\'s line ends in a dot where it lands (0.6.315): ' + JSON.stringify(l.dot));
+    assert.equal(l.dotSteady, false, 'no landing dot at Steady');
     assert.ok(l.steady > 1 && l.steady < l.learner * 0.6, 'Steady sees its start: ' + JSON.stringify(l));
     assert.equal(l.after.paths, 1, 'the throw\'s path'); assert.ok(l.after.aim > 1, 'and the aim line still shows');
     assert.deepEqual(l.away, { aim: 0, paths: 0, kept: 0 }, 'nothing left on the field after stepping away');
@@ -7820,6 +7824,13 @@ test('0.6.313: re-reading the owner numbers or a card opening never kicks the he
     const tiles = await page.evaluate(() => window.gameTest.cat.ringLaid());
     assert.ok(tiles.length >= 12, 'tiles: ' + tiles.length);
     for (const t of tiles) assert.ok(Math.abs(t.y - (t.top + 0.04)) < 0.02, 'on the land: ' + JSON.stringify(t));
+    // 0.6.315 (Nick's picture): the range's helpers stay 3D when far from the hero (watched from the range view)
+    await page.waitForFunction(() => window.gameTest.cat.people3().every(r => r.on), null, { timeout: 90000, polling: 500 });
+    await page.evaluate(() => { const K = window.gameTest.cat, [x, y, z] = K.where(), r = K.near()[0].ring, dx = x - r.x, dz = z - r.z, n = Math.hypot(dx, dz) || 1; window.gameTest.teleport(x + dx / n * 40, y + 20, z + dz / n * 40); });
+    await page.waitForTimeout(2500);
+    const far3 = await page.evaluate(() => window.gameTest.cat.people3());
+    assert.ok(far3.every(r => r.on && r.d > 30), 'still 3D 30 m and more away: ' + JSON.stringify(far3));
+    await page.evaluate(() => { window.gameTest.cat.goTo(); });
     const people = await page.evaluate(() => window.gameTest.cat.people());
     for (const p of people) assert.ok(Math.abs(p.y - p.top) < 0.05, 'residents stand on the ground: ' + JSON.stringify(people));
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
