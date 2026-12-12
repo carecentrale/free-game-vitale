@@ -6321,6 +6321,35 @@ test('SPEC-093: no Underhum model loads at the start; the first floor loads them
     assert.ok(r.every(x => x === null || x === true));
     assert.deepEqual(errors, []);
   }));
+// ---- 0.6.329 (Nick's report of 12 Dec 2026: "looks like a person"): Dunna in the start room below was a ball on a purple
+// cylinder (no face, arms or legs), read as a head on a stand. She is now a whole person: a box body with arms and legs at once,
+// then the 3D Dwarf body with her brass helmet, playing its idle move; the box parts hidden. ----
+test('0.6.329: Dunna below is a whole person: a box body with arms and legs, then a 3D Dwarf body playing its idle move', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => { const D = window.gameTest.dun; D.parent({ dungeon_max: 'daring' }); const w = {}; ['mine', 'halls', 'runes', 'crystal', 'float', 'lava'].forEach(k => { w['dun_look_' + k] = k === 'halls' ? 1 : 0; }); D.set(w); D.start('clinkety', 'bold', null, 1); });
+    await dunWaitIn(page);
+    const first = await page.evaluate(() => window.gameTest.dun.dunna());
+    assert.ok(first, 'Dunna stands in the start room');
+    assert.ok(first.arms && first.legs, 'the box body has arms and legs');
+    await page.waitForFunction(() => { const d = window.gameTest.dun.dunna(); return d && d.three; }, null, { timeout: 60000 });
+    const d = await page.evaluate(() => window.gameTest.dun.dunna());
+    assert.equal(d.box, false, 'the box parts are hidden once the 3D body is shown');
+    assert.ok(d.playing, 'her idle move plays');
+    assert.ok(d.tall > 1 && d.tall < 2, 'a Dwarf: shorter than a hero, taller than a block: ' + d.tall);
+    if (process.env.DUNNA_SHOT) {
+      for (const [i, y] of [0, 0.6, -0.6, 1.2, -1.2].entries()) {   // a picture to look at (DUNNA_SHOT=/tmp/x.png): turned towards her
+        await page.evaluate(y => window.gameTest.setYaw(y), y);
+        await page.waitForTimeout(1200);
+        await page.screenshot({ path: process.env.DUNNA_SHOT.replace(/\.png$/, '-' + i + '.png') });
+      }
+    }
+    // the next floor makes her again with no error, and leaving gives her 3D body back
+    await page.evaluate(() => window.gameTest.dun.exit('left'));
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => window.gameTest.dun.dunna()), null, 'gone after leaving');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [shoreGame()] }));
 // 0.6.290 (Nick's report of 10 Dec 2026: frames of 54 to 136 ms near the Runeround): the graphics chip learns every way of
 // drawing a floor (its shader programs) behind the loading moment, outside the game's frames, so no frame below teaches it
 // anything: not the first frames, not walking through the rooms and back, not a slow device's frame-rate sample (its no-shadows starts at the next floor's loading moment). The test counts the shader

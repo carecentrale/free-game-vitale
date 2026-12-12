@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.328">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.329">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10301,6 +10301,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.329', title: 'Dunna has a whole body', items: [
+    'Dunna Deepwick, who greets you in the Underhum, is now a whole 3D Dwarf with arms, legs and a face, wearing her brass helmet with the blue lamp. She turns to look at you when you come near.',
+  ] },
   { v: '0.6.328', title: 'Your moon jar in your hand', items: [
     'When you carry a moon jar, your hero now holds it out by its little wire handle, so you can see it from every side.',
   ] },
@@ -26170,7 +26173,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.328';
+const VERSION = '0.6.329';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33787,6 +33790,7 @@ function dunUseFloor(P) {
   dunScene.background = new THREE.Color(s === 'gentle' ? 0x4a4458 : s === 'bold' ? 0x221d2c : 0x0e0c14);
   dunScene.fog = s === 'gentle' ? null : new THREE.FogExp2(dunScene.background.getHex(), s === 'bold' ? 0.03 : 0.065);
   // the models of the SPEC-093 kit stay for the session: only their instance lists are let go (0.6.175)
+  dunDunnaFree();   // 0.6.329: her 3D body goes back to the shared store first
   if (dunGroup) { dunScene.remove(dunGroup); dunGroup.traverse(o => { if (o.userData.kit || o.userData.kitGeo) { if (o.isInstancedMesh) o.dispose(); return; } if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map) o.material.map.dispose(); }); }
   dunKitOn = null;
   if (dunShadowsNext !== null) { dunShadowsAuto = dunShadowsNext; dunShadowsNext = null; }   // 0.6.290: a slow device's no shadows starts behind this loading moment
@@ -34422,15 +34426,81 @@ function dunGearsTick(dt) {
 // ---- end of pieces drawn by their view ----
 function dunPut(o, x, z, up = 0) { o.position.set(dunWX(x), dunWY(up), dunWZ(z)); dunGroup.add(o); return o; }
 function dunBox(w, h, d, c, emis = 0) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c, emissive: emis || 0, emissiveIntensity: emis ? 0.7 : 0 })); }
-// Dunna Deepwick, drawn in code: a short Dwarf, round brass helmet, blue gem lamp, long chalk-dusty coat
-function dunDunna() {
-  const b = shapeBin().at(0, 0, 0, 0);
-  b.cyl(0.32, 0.8, 0x6b5a7a, 0, 0.45, 0); b.ball(0.26, 0xe8c7a0, 0, 1.05, 0); b.ball(0.28, 0xb8862b, 0, 1.18, 0, 0.6); b.box(0.5, 0.12, 0.08, 0x8a7766, 0, 0.92, 0.2);
-  b.cyl(0.08, 0.3, 0x5a4636, -0.12, 0.08, 0); b.cyl(0.08, 0.3, 0x5a4636, 0.12, 0.08, 0);
-  const g = new THREE.Group(); for (const m of b.meshes()) g.add(m);
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0x6fc3ff })); lamp.position.set(0, 1.32, 0.18); g.add(lamp);
+// ---- Dunna in 3D (0.6.329, Nick's report of 12 Dec 2026) ----
+// Nick's picture of the start room below: "looks like a person". Dunna Deepwick was still the old shape from before the 3D
+// heroes: a purple cylinder with a skin-coloured ball, a brass cap and the blue lamp on top, no face, arms or legs, so she read
+// as a head sitting on a stand. Now she is a whole person: at once a box body with a face, arms and legs (the villagers' shape,
+// her own colours), and as soon as the models are loaded the KayKit 3D hero body as a Dwarf (like Ottie), wearing her round
+// brass helmet with the blue gem lamp, the box parts hidden. Below is its own scene, where updatePeople3 never runs, so the
+// dungeon keeps her body itself: dunDunnaTick (every frame below, also while a card is open) plays her idle move and turns her
+// to the hero; dunDunnaFree gives the 3D body back before a floor's shapes are thrown away.
+const DUNNA_LOOK = { o: 3, f: 1, h: 5, s: 1, race: 'dwarf', w: ['dye_purple', 'dye_brown', 'dye_brown', 'dye_brown'] };
+const DUNNA_COAT = 0x6b5a7a, DUNNA_SKIN = 0xe8c7a0, DUNNA_BRASS = 0xb8862b, DUNNA_LAMP = 0x6fc3ff;
+let dunDunnaSt = null;   // { g, box, root, mixer, ready, gone }
+// Her round brass helmet with its rim and the blue gem lamp at the front, origin at the helmet's rim
+function dunDunnaHelmet(r = 0.24) {
+  const g = new THREE.Group();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), lifeMat(DUNNA_BRASS)); g.add(dome);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.12, r * 1.12, r * 0.16, 14), lifeMat(0x9a6f22)); g.add(rim);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(r * 0.24, 8, 6), lifeMat(DUNNA_LAMP, true)); lamp.position.set(0, r * 0.45, r * 0.9); g.add(lamp);
   return g;
 }
+// The box body: the villagers' shape (personModel's sizes and its arm and leg pivots, so posePerson works) in her colours
+function dunDunnaBox() {
+  const g = new THREE.Group();
+  const mesh = (geo, col, x, y, z, to = g) => { const m = new THREE.Mesh(geo, lifeMat(col)); m.position.set(x, y, z); to.add(m); return m; };
+  const pivot = (x, y, z) => { const p = new THREE.Group(); p.position.set(x, y, z); g.add(p); return p; };
+  mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.85, 10), DUNNA_COAT, 0, 0.98, 0);   // the long coat
+  mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.07, 10), 0x5a3a20, 0, 0.98, 0);     // belt
+  mesh(new THREE.SphereGeometry(0.22, 14, 10), DUNNA_SKIN, 0, 1.6, 0);              // head
+  for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.035, 8, 6), 0x2a2420, s * 0.08, 1.6, 0.2);   // eyes
+  const smile = mesh(new THREE.TorusGeometry(0.06, 0.014, 4, 10, Math.PI), 0x7a4a2e, 0, 1.52, 0.205); smile.rotation.z = Math.PI;
+  const hat = dunDunnaHelmet(0.235); hat.position.set(0, 1.64, 0); g.add(hat);
+  const armL = pivot(-0.3, 1.32, 0), armR = pivot(0.3, 1.32, 0);
+  for (const a of [armL, armR]) { mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.55, 8), DUNNA_COAT, 0, -0.27, 0, a); mesh(new THREE.SphereGeometry(0.075, 8, 6), DUNNA_SKIN, 0, -0.58, 0, a); }
+  const legL = pivot(-0.12, 0.66, 0), legR = pivot(0.12, 0.66, 0);
+  for (const l of [legL, legR]) { mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.62, 8), 0x4a3b2e, 0, -0.31, 0, l); mesh(new THREE.BoxGeometry(0.16, 0.08, 0.26), 0x3b2a1e, 0, -0.62, 0.04, l); }
+  g.userData = { armL, armR, legL, legR, sitting: false };
+  return g;
+}
+function dunDunna() {
+  dunDunnaFree();
+  const g = new THREE.Group(), box = dunDunnaBox();
+  g.add(box); g.scale.setScalar(0.88);   // a Dwarf: a little shorter than the villagers
+  g.name = 'dunna';
+  const st = dunDunnaSt = { g, box, root: null, mixer: null, ready: false, gone: false, ph: 0 };
+  Promise.all([hero3Build(DUNNA_LOOK, { bare: true }), hero3Moves()]).then(([b, clips]) => {
+    if (st.gone || dunDunnaSt !== st) { staff3Free(b.root); return; }
+    b.root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.kitGeo = true; if (/_(Cape|Quiver)$/.test(o.name)) o.visible = false; } });   // kitGeo: the floor's clean-up leaves the shared shapes alone
+    if (b.bones.head) { const h = dunDunnaHelmet(0.3); h.position.set(0, 0.9, 0); h.scale.setScalar(2.0); b.bones.head.add(h); }
+    const mixer = new THREE.AnimationMixer(b.root), idle = clips.find(x => x.name === HERO_MOVES.idle);
+    if (idle) mixer.clipAction(idle).play();
+    g.add(b.root); box.visible = false;
+    Object.assign(st, { root: b.root, mixer, ready: true });
+  }).catch(e => { if (!st.told) { st.told = true; logError(e, 'Dunna 3D'); } });   // the box body stays
+  return g;
+}
+// Every frame below: her idle move, and she turns to face the hero when the hero is near
+function dunDunnaTick(dt) {
+  const st = dunDunnaSt;
+  if (!st || st.gone || !st.g.parent) return;
+  if (st.mixer) st.mixer.update(dt);
+  else { st.ph += dt; posePerson(st.box, false, st.ph); }
+  const p = st.g.position, d = Math.hypot(px - p.x, pz - p.z);
+  if (d < 7 && d > 0.3) {
+    const want = Math.atan2(px - p.x, pz - p.z);
+    let a = want - st.g.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a));
+    st.g.rotation.y += a * Math.min(1, dt * 4);
+  }
+}
+function dunDunnaFree() {
+  const st = dunDunnaSt;
+  if (!st) return;
+  st.gone = true; dunDunnaSt = null;
+  if (st.root) { staff3Free(st.root); st.root = null; }
+  if (st.mixer) { st.mixer.stopAllAction(); st.mixer = null; }
+}
+// ---- end of Dunna in 3D ----
 // A rattler (Bold and Daring only): a round cartoon skeleton with big round eye holes, more wind chime than scary.
 // A wrong note (every setting): a round, bouncy blob. Neither leaves anything behind when sent home.
 function dunMonsterModel(rattler) {
@@ -34635,6 +34705,7 @@ function dunFrame(dt) {
   if (!paused && DG) dunTick(dt);
   else if (DG && dunP) { dunLight.position.set(px, py + 2.2, pz); dunKitTick(dt); }   // 0.6.244: a card open below never leaves the hero in the dark
   if (out()) dunHeroBack('below');
+  try { dunDunnaTick(dt); } catch (e) { logError(e, 'Dunna 3D'); }   // 0.6.329: also while a card is open
   // 0.6.284: below, the game never stays still with nothing open (no card, no loading moment) for more than 3 seconds
   const still = DG && dunP && paused && !document.hidden && !document.getElementById('dunLoad') && !document.getElementById('ctlRest') && !(!!teachPanel || bookOpen || reportOpen || !!dmd || bagOpen || settingsOpen || quitOpen || powersOpen || !!skillPanel || !!quizPanel || !!tipPanel || !!tradePanel);
   dunStillT = still ? dunStillT + dt : 0;
@@ -34835,7 +34906,7 @@ function dunExit(how, sum = {}) {
   if (R.team) { dunLog('team_run_ended', how + ' ' + R.team + ' ' + (R.cmp ? R.cmp.length : 0)); if (how === 'completed') dunHero.teamRuns = (dunHero.teamRuns || 0) + 1; for (const f of others.values()) if (f.g.parent !== scene) scene.add(f.g); }
   dunLogAdd(dunHero, dunToday(), { runs: 1, deepest: R.deepest, minutes: mins, subjects: R.subjects });
   playBelow = null;
-  if (dunScene) { scene.add(avatar); scene.add(camera); if (dunGroup) { dunScene.remove(dunGroup); dunGroup = null; } }
+  if (dunScene) { scene.add(avatar); scene.add(camera); dunDunnaFree(); if (dunGroup) { dunScene.remove(dunGroup); dunGroup = null; } }
   // 0.6.172: the monsters below go, the world's come back; fireballs and sparks still flying below are put out
   for (let i = enemies.length - 1; i >= 0; i--) if (enemies[i].below) enemies.splice(i, 1);
   if (R.worldEnemies) enemies.push(...R.worldEnemies);
@@ -39316,6 +39387,7 @@ window.gameTest = {
     teamTick: () => { dunTeamT = 0; dunTeamTick(); }, team: () => DG && DG.team, meta: () => JSON.parse(JSON.stringify(myMeta())), friendParent: key => { const o = others.get(key); return o && o.g.parent === dunScene ? 'below' : 'world'; },
     teamProps: () => dunP && dunP.props.filter(p => p.t === 'switch' || p.t === 'tplate').map(p => ({ t: p.t, i: p.i, x: p.x, z: p.z })),
     // SPEC-093: the look drawn now, the model files asked for so far, frames of the game below
+    dunna: () => { const st = dunDunnaSt; if (!st || !st.g.parent) return null; const b = new THREE.Box3().setFromObject(st.root || st.box), sz = b.getSize(new THREE.Vector3()); return { three: !!(st.root && st.root.visible), box: st.box.visible, legs: !!st.box.userData.legL, arms: !!st.box.userData.armL, tall: +sz.y.toFixed(2), playing: !!st.mixer, x: st.g.position.x, y: st.g.position.y, z: st.g.position.z }; },   // 0.6.329
     kit: () => dunKitInfo(), kitFiles: () => dunKitLoaded(), kitTick: dt => dunKitTick(dt || 0, true), autoShadows: v => { if (v !== undefined) dunShadowsAuto = v; return dunShadowsAuto; },
     // 0.6.290: a frame-rate sample, the slow device's waiting no-shadows, the warm-up behind the loading moment
     fps: n => dunKitFps(n), shadowsNext: () => dunShadowsNext, warming: () => dunWarming,
