@@ -75,9 +75,8 @@ function show(view) {
   $('signOut').classList.toggle('hide', view === 'signin');   // SPEC-098: Sign out sits in the top bar
   // SPEC-084: the sign-in card is part of the parents page; a visitor sees the page, a signed-in grown-up the portal
   document.documentElement.classList.toggle('signedin', view !== 'signin');
-  // SPEC-102: the signed-in portal is never counted: the website's counter stops for the rest of this page as soon as a
-  // grown-up is in (www/site-counts.js; a page opened while signed in never loads it)
-  if (view !== 'signin') { try { if (window.dreSite) window.dreSite.stop(); } catch (e) {} }
+  // SPEC-149: in the signed-in portal the website's counter sends only the fixed part name (www/site-counts.js)
+  if (view === 'signin') { try { if (window.dreSite && window.dreSite.signedOut) window.dreSite.signedOut(); } catch (e) {} }
   if (view === 'signin') landingStart();
 }
 
@@ -1072,7 +1071,7 @@ document.getElementById('sendCode').addEventListener('click', () => { if ($('ema
 // server (parent_profiles, migration 0048), so a grown-up who leaves comes back to it. Grown-ups who had an account
 // before never see these steps. Records: signup_step (shown or done, the step, the plan, the way in, the device kind).
 // The mobile number is only kept (Nick, 8 Dec 2026): no texts, no code check.
-const AGREED = { terms: '11 December 2026', privacy: '11 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
+const AGREED = { terms: '11 December 2026', privacy: '12 December 2026' };   // the "Last updated" dates of the two pages (parents-page.test.mjs checks)
 const FUNNEL_NAMES = { 1: 'Make your free parent account', 2: 'Choose your plan', 3: 'Keep your account safe', 4: 'Pay', 5: 'Connect your children', 6: "Your child's spending", 7: "You're all set", 9: 'What to teach' };   // 9: SPEC-121 (between 6 and 7)
 let funnelWay = 'make_account', funnelPlan = 'free', funnelPrices = null, funnelCountry = '';
 function funnelRec(what, step, plan) {
@@ -2815,7 +2814,10 @@ $('partOwner').addEventListener('click', async e => {
 // Five settings in site_settings (migration 0066), each change logged by the database with who and when, and Undo here.
 // The website reads them through /api/site-settings (kept 5 minutes); Search Console codes and the app's details for
 // Google are written into the home page when the site is built (scripts/site-tags.mjs, 0.6.297). The checks below match the database's own.
-const SITE_KEYS = { site_counts_on: 'Website visit counts', play_listing_live: 'Google Play badge', ga_on: 'Google Analytics 4', ga_id: 'Google Analytics 4 ID', gsc_codes: 'Search Console codes' };
+const SITE_KEYS = { site_counts_on: 'Website visit counts', play_listing_live: 'Google Play badge', ga_on: 'Google Analytics 4', ga_id: 'Google Analytics 4 ID', gsc_codes: 'Search Console codes',
+  ph_key: 'PostHog project key', ph_region: 'PostHog region', metrics_on: 'Owner metrics', metrics_hour: 'Owner metrics hour', metrics_top_n: 'Owner metrics top list' };   // SPEC-149 (migration 0076)
+const sitePhOk = v => v === '' || /^phc_[A-Za-z0-9_-]{20,80}$/.test(v);
+const siteIntOk = (v, lo, hi) => /^\d{1,2}$/.test(v) && +v >= lo && +v <= hi;
 const siteGaOk = v => v === '' || /^G-[A-Z0-9]{4,16}$/.test(v);
 const siteGscClean = v => String(v || '').split(/[\r\n]+/).map(x => x.trim()).filter(Boolean);
 const siteGscOk = list => list.length <= 5 && list.every(c => /^[A-Za-z0-9_-]{10,100}$/.test(c));
@@ -2829,6 +2831,8 @@ async function loadSiteCard() {
   siteNow = {}; for (const r of st.data || []) siteNow[r.key] = r.value;
   $('siteCounts').value = siteNow.site_counts_on ?? '1'; $('sitePlay').value = siteNow.play_listing_live ?? '0'; $('siteGa').value = siteNow.ga_on ?? '0';
   $('siteGaId').value = siteNow.ga_id ?? ''; $('siteGsc').value = siteNow.gsc_codes ?? '';
+  $('sitePhKey').value = siteNow.ph_key ?? ''; $('sitePhRegion').value = siteNow.ph_region ?? 'eu';
+  $('siteMetricsOn').value = siteNow.metrics_on ?? '1'; $('siteMetricsHour').value = siteNow.metrics_hour ?? '4'; $('siteMetricsTop').value = siteNow.metrics_top_n ?? '10';
   siteLogRows = log.data || [];
   const shown = v => v === null || v === undefined ? '(start)' : v === '' ? '(empty)' : v === '1' ? 'On' : v === '0' ? 'Off' : v.replace(/\n/g, ', ');
   $('siteLog').innerHTML = $('siteLogAll').innerHTML = siteLogRows.length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + siteLogRows.map(r =>
@@ -2839,8 +2843,13 @@ async function saveSiteCard() {
   if (!siteGaOk(gaId)) { $('siteMsg').textContent = 'Not saved: the Google Analytics 4 ID is G- followed by capital letters and digits (for example G-AB12CD34EF), or empty.'; return; }
   if (!siteGscOk(gsc)) { $('siteMsg').textContent = 'Not saved: a Search Console code has only letters, digits, - and _ (10 to 100 of them), up to 5 codes, one per line. Paste only what is between the quotes after content=.'; return; }
   if ($('siteGa').value === '1' && !gaId) { $('siteMsg').textContent = 'Not saved: fill the Google Analytics 4 ID before turning it on.'; return; }
-  const want = { site_counts_on: $('siteCounts').value, play_listing_live: $('sitePlay').value, ga_on: $('siteGa').value, ga_id: gaId, gsc_codes: gsc.join('\n') };
-  const changed = Object.entries(want).filter(([k, v]) => (siteNow[k] ?? null) !== v);
+  const phKey = $('sitePhKey').value.trim(), mHour = String($('siteMetricsHour').value).trim(), mTop = String($('siteMetricsTop').value).trim();
+  if (!sitePhOk(phKey)) { $('siteMsg').textContent = 'Not saved: the PostHog project key starts with phc_ followed by letters and digits, or is empty.'; return; }
+  if (!siteIntOk(mHour, 0, 23)) { $('siteMsg').textContent = 'Not saved: the owner metrics hour is a whole number from 0 to 23.'; return; }
+  if (!siteIntOk(mTop, 3, 50)) { $('siteMsg').textContent = 'Not saved: the owner metrics top list is a whole number from 3 to 50.'; return; }
+  const want = { site_counts_on: $('siteCounts').value, play_listing_live: $('sitePlay').value, ga_on: $('siteGa').value, ga_id: gaId, gsc_codes: gsc.join('\n'),
+    ph_key: phKey, ph_region: $('sitePhRegion').value, metrics_on: $('siteMetricsOn').value, metrics_hour: String(+mHour), metrics_top_n: String(+mTop) };
+  const changed = Object.entries(want).filter(([k, v]) => k in siteNow && siteNow[k] !== v);   // a key not in the database yet (before 0076) is left alone
   if (!changed.length) { $('siteMsg').textContent = 'Nothing changed.'; return; }
   for (const [key, value] of changed) {
     const { data, error } = await sb.from('site_settings').update({ value, changed_at: new Date().toISOString() }).eq('key', key).select('key');
@@ -3560,6 +3569,7 @@ function showPart(id, rec = true) {
   if (id === 'activity') loadPlayDays().catch(() => { const b = $('playBody'); if (b) b.textContent = 'Not available right now.'; });   // SPEC-092
   if (id === 'account') { loadHistory().catch(() => { $('historyBody').textContent = 'Not available right now.'; portalRec('fail', 'account'); }); renderSecurity().catch(() => portalRec('fail', 'account')); }
   if (rec) portalRec('open', id);
+  try { if (window.dreSite && window.dreSite.portal) window.dreSite.portal(id); } catch (e) {}   // SPEC-149: fixed part names only
   scrollTo(0, 0);
 }
 // ---- The portal tour (0.6.209, SPEC-100 part H) ----

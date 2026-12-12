@@ -3,15 +3,16 @@
 export const SUPABASE = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 export const PUBLISHABLE = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 // Off is always the safe side: no counter, no Google tag, no badge, no codes
-export const OFF = Object.freeze({ counts: false, ga: null, play: false, gsc: [] });
+export const OFF = Object.freeze({ counts: false, ga: null, play: false, gsc: [], ph: null });
 export const GA_ID = /^G-[A-Z0-9]{4,16}$/;
 export const GSC_CODE = /^[A-Za-z0-9_-]{10,100}$/;
+export const PH_KEY = /^phc_[A-Za-z0-9_-]{20,80}$/;   // SPEC-149: PostHog's project key (public by design)
 // How long Vercel's CDN keeps one answer (seconds): an admin change reaches every page within 5 minutes, and the database
 // is asked about once every 5 minutes per CDN region, whatever the traffic (Nick's standard practice: cache, cut repeat calls)
 export const CDN_SECONDS = 300;
 export const CACHE_HEADER = `public, max-age=60, s-maxage=${CDN_SECONDS}, stale-while-revalidate=${CDN_SECONDS}`;
 
-// Whatever the database answers, only these four values, each checked again, leave this function
+// Whatever the database answers, only these five values, each checked again, leave this function
 export function cleanSettings(x) {
   if (!x || typeof x !== 'object') return { ...OFF };
   return {
@@ -19,6 +20,8 @@ export function cleanSettings(x) {
     ga: typeof x.ga === 'string' && GA_ID.test(x.ga) ? x.ga : null,
     play: x.play === true,
     gsc: Array.isArray(x.gsc) ? x.gsc.filter(c => typeof c === 'string' && GSC_CODE.test(c)).slice(0, 5) : [],
+    ph: x.counts === true && x.ph && typeof x.ph.key === 'string' && PH_KEY.test(x.ph.key)
+      ? { key: x.ph.key, region: x.ph.region === 'us' ? 'us' : 'eu' } : null,
   };
 }
 

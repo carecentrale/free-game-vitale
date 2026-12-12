@@ -117,7 +117,7 @@ test('SPEC-119 C done when 5: the report email in the grown-up\'s language, Engl
 
 test('SPEC-119 B and C: the privacy page, the guide and the help centre say what is kept and where to choose', () => {
   const priv = read('www/privacy.html');
-  assert.match(priv, /Last updated: 11 December 2026 \([^<]*?languages, version 0\.6\.\d+:/);
+  assert.match(priv, /Last updated: [^<]*?11 December 2026[^<]*?languages, version 0\.6\.\d+:/);
   assert.match(priv, /the language of the parent portal and of our emails \(English, French or Spanish\), and for each connected child the game language you choose/);
   assert.match(read('www/how-to-play.html'), /<h3 id="languages">Languages \(0\.6\.\d+\)<\/h3>/);
   const h = JSON.parse(read('www/data/help.json')).articles.find(a => a.id === 'languages');

@@ -367,14 +367,15 @@
       "section": "grownups",
       "title": "Privacy in plain words",
       "path": "/help/privacy/",
-      "changed": "10 December 2026",
+      "changed": "12 December 2026",
       "text": [
         "We never ask anything about your child: no name, email, photo, location or contacts. Names in the game are made by the game.",
         "- The game keeps short records of what happens in play, with a random code for each visit and game words only, never a name or anything typed. They help us keep play safe and fix problems.",
         "- A parent account is optional. It holds your sign-in, your choices in the parent portal and your cloud save, if you turn it on.",
         "- There is no advertising.",
-        "Does the website track my child? No. The website (dreneric.com) counts visits without cookies, with a code that changes every day, and it never runs in the game, the app or the parent portal.",
-        "Do you use Google Analytics? Only if we turn it on, only on the website, and only after you say yes in the bar at the bottom of the page. It is never used for ads and never runs in the game or the app. You can change your answer with Website statistics at the bottom of the page. While it is off, we count visits only with Vercel Web Analytics, which sets no cookies.",
+        "Does the website track my child? No. The website counts visits with PostHog without cookies or anything stored in your browser, and never in the game or the app; in the parent portal it counts only which part was opened, never anything on the screen.",
+        "Do you send information about my child's play to anyone? No. Each night our server sends only totals, like how many times castle quests were played across the whole game, never anything about a player.",
+        "Do you use Google Analytics? Only if we turn it on, only on the website, and only after you say yes in the bar at the bottom of the page. It is never used for ads and never runs in the game or the app. You can change your answer with Website statistics at the bottom of the page. While it is off, we count visits only with PostHog, which sets no cookies and stores nothing in your browser.",
         "Can I stop my visits being counted? Yes: turn on Global Privacy Control or Do Not Track in your browser and the website will not count you.",
         "The full privacy policy, with every kind of record and how long we keep it, is on the privacy page (dreneric.com/privacy.html)."
       ]

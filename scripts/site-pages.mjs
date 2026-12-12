@@ -259,7 +259,7 @@ export function siteFooter(pagePath, page) {
 }
 
 // ---- SPEC-102: search-friendly pages, visit counts and the Google Play badge ----
-// A page is counted (Vercel Web Analytics, and Google Analytics only while the owner turned it on and after a grown-up's
+// A page is counted (PostHog since SPEC-149, and Google Analytics only while the owner turned it on and after a grown-up's
 // yes) only if it is an indexed website page and not the store: never unsubscribe, delete-my-data, 404, the redirected
 // /how-to-play.html, /play/ or the app. www/site-counts.js decides at run time (dreneric.com only, never in the app).
 export const COUNTED = page => !!page && !page.noPreview && !page.noindex && !page.redirect && !page.noCount;

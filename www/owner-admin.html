@@ -297,9 +297,14 @@
   <div class="ogroups" id="mparts_site"></div>
   <div class="card hide" id="siteCard">
     <b>Website and search</b>
-    <div class="muted">SPEC-102. The website only: nothing here ever runs in the game, the Android app or the signed-in parent portal. Visit counts, the badge and Google Analytics change on the website within 5 minutes; Search Console codes reach the home page at the next website release (they are written into the page when it is built). Every change is listed below with who, when and Undo.</div>
+    <div class="muted">SPEC-102 and SPEC-149. The website only: nothing here ever runs in the game or the Android app; in the signed-in parent portal the counter sends only which part was opened. Visit counts, the badge and Google Analytics change on the website within 5 minutes; Search Console codes reach the home page at the next website release (they are written into the page when it is built). Every change is listed below with who, when and Undo.</div>
     <table style="margin-top:8px">
-      <tr><td>Website visit counts (Vercel Web Analytics, no cookies)</td><td><select id="siteCounts"><option value="1">On</option><option value="0">Off</option></select></td></tr>
+      <tr><td>Website visit counts (PostHog, no cookies; needs the project key below)</td><td><select id="siteCounts"><option value="1">On</option><option value="0">Off</option></select></td></tr>
+      <tr><td>PostHog project key (starts phc_, public by design; empty means no counting)</td><td><input id="sitePhKey" autocomplete="off" spellcheck="false" placeholder="phc_..." style="max-width:420px;width:100%"></td></tr>
+      <tr><td>PostHog region</td><td><select id="sitePhRegion"><option value="eu">EU</option><option value="us">US</option></select></td></tr>
+      <tr><td>Owner metrics: nightly numbers (SPEC-149)</td><td><select id="siteMetricsOn"><option value="1">On</option><option value="0">Off</option></select></td></tr>
+      <tr><td>Owner metrics: hour of the night (Toronto, 0 to 23)</td><td><input id="siteMetricsHour" type="number" min="0" max="23" step="1" style="max-width:90px"></td></tr>
+      <tr><td>Owner metrics: top searches, pages and sites kept each night (3 to 50)</td><td><input id="siteMetricsTop" type="number" min="3" max="50" step="1" style="max-width:90px"></td></tr>
       <tr><td>Google Play badge on the website (only once the app is public on Google Play)</td><td><select id="sitePlay"><option value="0">Off</option><option value="1">On</option></select></td></tr>
       <tr><td>Google Analytics 4 (with the grown-up's yes in a bar)</td><td><select id="siteGa"><option value="0">Off</option><option value="1">On</option></select></td></tr>
       <tr><td>Google Analytics 4 measurement ID</td><td><input id="siteGaId" autocomplete="off" spellcheck="false" placeholder="G-XXXXXXXXXX" style="max-width:220px"></td></tr>
