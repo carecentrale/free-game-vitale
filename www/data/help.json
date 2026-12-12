@@ -121,11 +121,11 @@
       "section": "grownups",
       "title": "The parent portal",
       "path": "/help/parent-portal/",
-      "changed": "9 December 2026",
+      "changed": "11 December 2026",
       "text": [
         "The parent portal is where you set your child's limits, answer their requests and see what they did. It has five parts: Home, Activity, Limits and safety, Learning and Account. On the website a sixth part, Support, shows your family's plan when a plan is offered.",
         "- In the game: Settings, For grown-ups, then type your grown-up PIN. The five parts show as tiles.",
-        "- On any phone or computer: dreneric.com/parents. A parent account is free and optional; you sign in with Google or an emailed code. You can turn on two-step sign-in in Account (an authenticator app or a second emailed code), and then each new device asks for it too.",
+        "- On any phone or computer: dreneric.com/parents. A parent account is free and optional; you sign in with Google or an emailed code. You can turn on two-step sign-in in Account (an authenticator app or a second emailed code), and then each new device asks for it too: open the app's entry named Drenerics (the page tells you its full name), or use a backup code if your phone is not with you.",
         "- Signed in, a change in the game reaches the website the next time the game is online, and the other way round. Account lists every change with Undo, kept 90 days.",
         "With two-step sign-in on, making things less safe on the website (a safety control off, a limit raised) asks for your second step again. Making things safer never asks.",
         "Take the tour: a short walk through the six parts, from the end of the sign-up steps or any time in Account, Take the tour again. It changes nothing."
@@ -449,6 +449,49 @@
         "How do I climb up two blocks? Jump, then jump again in the air; your hero grabs the edge and pulls up.",
         "Why can't I climb higher? The double jump reaches 2 blocks. Build steps or use the lift on a Lanternmast.",
         "Can monsters follow me up? Yes, up to 2 blocks, and they look for an easy way up. Goblins and Imps climb more slowly. At 3 blocks high you are safe. Monsters never hurt you."
+      ]
+    },
+    {
+      "id": "controller",
+      "section": "grownups",
+      "title": "Playing with a game controller",
+      "path": "/help/controller/",
+      "changed": "11 December 2026",
+      "text": [
+        "Which controllers work? PlayStation 4 and 5, Xbox, Switch Pro and most Bluetooth or USB controllers. A PS5 controller needs Android 12 or newer, or iPadOS 14.5 or newer.",
+        "My controller does nothing. Connect it in your device's Bluetooth settings first, then press any button while the game is open. The game only sees a controller after a button is pressed.",
+        "Can I change the buttons? Not yet. Settings, Controls shows what each key and button does.",
+        "Can my child buy things with the controller? Only the same way as with touch: your grown-up check and Ask me for every purchase still apply."
+      ]
+    },
+    {
+      "id": "sky-travel",
+      "section": "grownups",
+      "title": "Sky travel: tickets, the airships and their crews",
+      "path": "/help/sky-travel/",
+      "changed": "11 December 2026",
+      "text": [
+        "How do I get a sky ticket? Your first one is free from Captain Gusterby. After that, bring him 10 wood, stone or dirt, do a castle mission that gives a ticket, or buy one with gems if a grown-up allows it.",
+        "Why can't I see the gem button? It shows only when you have enough gems and a grown-up allows ticket buys with gems.",
+        "Who are the people on the airship? The crew and travellers are made by the game. They are not other players and cannot chat.",
+        "Are the crew's words written by AI? No. Their words are written by people. The game owner may later turn on day plans written once a week by an AI and checked before use, as for the castle folk; nothing about players is sent.",
+        "How do I get sky stamps? Ride the airship: every stop it reaches with you aboard is stamped. Stamp every stop for a free ticket (one a week).",
+        "What if I lose a parcel? You can't: it waits in your bag until you reach its stop, with no hurry.",
+        "Why do I get no more gems for chores? Chores give up to 10 gems a day; the crew still says thank you.",
+        "Are the wanderers on the airship real players? No. They are the same wanderers you meet on land, run by the game, riding for a stop or a few. They never chat."
+      ]
+    },
+    {
+      "id": "running",
+      "section": "grownups",
+      "title": "Running and stamina",
+      "path": "/help/running/",
+      "changed": "11 December 2026",
+      "text": [
+        "How do I run? Hold Shift on a computer, or tap W twice and keep holding. On a tablet or phone, tap RUN beside JUMP. On a game controller, press the left stick (L3).",
+        "What is the ring beside my hero? It shows how much run you have left. When it is empty you walk for a few seconds while it fills up again.",
+        "Why can't I run in the dungeons? The Underhum's halls are too narrow, and its jumps are made for walking.",
+        "Can running hurt my child's hero or cost anything? No. Running out only means walking for a few seconds. Nothing is bought, and nothing is lost."
       ]
     },
     {
@@ -1000,6 +1043,117 @@
         "No. They can only ask you, and they never see a price."
       ],
       "hidden": true
+    },
+    {
+      "id": "wanderers-who",
+      "section": "grownups",
+      "title": "Who are the wanderers?",
+      "path": "/help/wanderers-who/",
+      "changed": "11 December 2026",
+      "text": [
+        "Heroes run by the game, not real people. They have a lantern over their heads and their own kind of name (like Wanderer Brisk, never with a number), and they are never in the players list."
+      ]
+    },
+    {
+      "id": "wanderers-talk",
+      "section": "grownups",
+      "title": "Can a wanderer talk to my child?",
+      "path": "/help/wanderers-talk/",
+      "changed": "11 December 2026",
+      "text": [
+        "No. Wanderers only say a few fixed friendly lines written by us. There is no chat and nothing your child types."
+      ]
+    },
+    {
+      "id": "wanderers-ai",
+      "section": "grownups",
+      "title": "Are wanderers AI?",
+      "path": "/help/wanderers-ai/",
+      "changed": "11 December 2026",
+      "text": [
+        "Wanderers follow simple game rules on the device; no AI model writes what they do or say."
+      ]
+    },
+    {
+      "id": "wanderers-data",
+      "section": "grownups",
+      "title": "Do wanderers collect anything about my child?",
+      "path": "/help/wanderers-data/",
+      "changed": "11 December 2026",
+      "text": [
+        "No personal information. The game notes in game words only that your child met a wanderer for the first time, gave a heart or took a companion along. Wanderers learn only from counts of all players together (see Do wanderers learn from my child?)."
+      ]
+    },
+    {
+      "id": "wanderers-learn",
+      "section": "grownups",
+      "title": "Do wanderers learn from my child?",
+      "path": "/help/wanderers-learn/",
+      "changed": "11 December 2026",
+      "text": [
+        "Not from your child alone. Each week the game counts what all players did together (for example how many dived or chopped trees), only when at least 50 players are counted.",
+        "Nothing new is collected and no one child's play is copied or shown. The counts stay in our database and no AI model is used."
+      ]
+    },
+    {
+      "id": "wanderers-off",
+      "section": "grownups",
+      "title": "Can I turn wanderers off?",
+      "path": "/help/wanderers-off/",
+      "changed": "11 December 2026",
+      "text": [
+        "Yes. In For grown-ups in the game, or in the parent portal under Limits and safety, turn off Wanderers (and Companions). Both are free on every plan."
+      ]
+    },
+    {
+      "id": "companions-friends",
+      "section": "grownups",
+      "title": "How do I make friends with a wanderer?",
+      "path": "/help/companions-friends/",
+      "changed": "11 December 2026",
+      "text": [
+        "Wave, help and give gifts: up to 2 hearts a day from each wanderer; at 3 hearts they can come along."
+      ]
+    },
+    {
+      "id": "companions-team",
+      "section": "grownups",
+      "title": "Can my child play team dungeons alone?",
+      "path": "/help/companions-team/",
+      "changed": "11 December 2026",
+      "text": [
+        "Yes, with up to 3 companions. Friends come first; companions fill empty places. Points are counted like a solo run and do not go on leaderboards."
+      ]
+    },
+    {
+      "id": "companions-bought",
+      "section": "grownups",
+      "title": "Can companions be bought?",
+      "path": "/help/companions-bought/",
+      "changed": "11 December 2026",
+      "text": [
+        "No. Every player can befriend every wanderer for free."
+      ]
+    },
+    {
+      "id": "companions-real",
+      "section": "grownups",
+      "title": "Are companions real children?",
+      "path": "/help/companions-real/",
+      "changed": "11 December 2026",
+      "text": [
+        "No. Companions are wanderers run by the game; they never chat. You can turn Companions off in For grown-ups or in the parent portal, Limits and safety."
+      ]
+    },
+    {
+      "id": "moon-flowers-money",
+      "section": "grownups",
+      "title": "Does my child spend money on moon flowers?",
+      "path": "/help/moon-flowers-money/",
+      "changed": "12 December 2026",
+      "text": [
+        "Moon flowers and empty jars cost gems, not money, and every buy follows the gem limits you set and Ask a grown-up. They can also be found for free in the game."
+      ]
     }
   ]
 }

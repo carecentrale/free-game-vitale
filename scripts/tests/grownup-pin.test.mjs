@@ -93,7 +93,7 @@ test('done when 4: a reset code is 8 easy letters and numbers, new each time, ke
   assert.match(read('docs/migrations/README.md'), /0036_grownup_pin\.sql/);
   // the owner's card
   const admin = portalPage('www');
-  assert.match(admin, /<b>PIN reset \(owner only\)<\/b>/);
+  assert.match(admin, /<b>PIN reset<\/b>/);
   assert.match(admin, /\$\('pinResetCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
   assert.match(admin, /sb\.rpc\('pin_unlock_make', \{ p_reset: code \}\)/);
   assert.equal(admin, portalPage('build'));
@@ -134,7 +134,7 @@ test('done when 6: one call for any feature; grownup_gate is listed in docs/EVEN
 test('the owner\'s numbers: PIN length 4, 5 wrong tries, 5 minutes of rest, 7 days, in the game and the admin page', () => {
   assert.match(game, /\['gate_len', 'grownup', 4, 4, 6\], \['gate_tries', 'grownup', 5, 3, 20\], \['gate_rest', 'grownup', 5, 1, 60\], \['gate_days', 'grownup', 7, 1, 30\]/);
   assert.match(game, /GATE\.len = v\.gate_len; GATE\.tries = v\.gate_tries; GATE\.rest = v\.gate_rest; GATE\.days = v\.gate_days;/);
-  assert.match(portalPage('www'), /\['grownup', 'Grown-up PIN \(owner only\)', \[\]\]/);
+  assert.match(portalPage('www'), /\['grownup', 'Grown-up PIN', \[\]\]/);
 });
 
 test('Google: only the account noted behind the PIN, signed in just now, may choose a new PIN; the Back button and Esc go back to the game', () => {

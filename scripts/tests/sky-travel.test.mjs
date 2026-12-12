@@ -18,7 +18,7 @@ const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---
 const api = `;({ CENTER, H, T, CS, initWorld, get, groundY, makeChunk, castlesIn, castleMid, encodeWorld, applyWorld, chunks, edited, setBlock,
   skyHarbourClear, SKY_HOLE, SKY, SKY_LANE0, SKY_TEXT, SKY_SHIPS, SKY_ISLANDS, GLIDER_LEVELS, UMBRELLA_FALL, skyPlan, skyPlanMake, skyShipAt, skyKindAt, skyDeckFor, skyIslandBlock, skyGears,
   SKY_HW, SKY_Y0, SKY_NY, SKY_RAMP, SKY_STAIR_R, SKY_PLAT_R, SKY_LIFT_D, skyShipLen, skyHull, skyHullAt, skyLocal, skyWorldOf, skyInHull, skyMastGeo, skyMastPt, skyRampTop, skyHoleAt, skyLiftY, skyLiftUV,
-  skyHeroFrom, skyHeroNew, skyBoardWhy, skyChestPay, skySecretStops, gliderNext, skyIslandCol, setSky: o => setSkySettings(o) })`;
+  skyHeroFrom, skyHeroNew, skyThingsFrom, skyBoardWhy, skyChestPay, skySecretStops, gliderNext, skyIslandCol, setSky: o => setSkySettings(o) })`;
 // One device: its own copy of the world code (two devices in a shared world each run their own)
 function device() {
   const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object,
@@ -50,9 +50,11 @@ test('SPEC-073 done when 2: boarding needs a ticket; with none, the ways to earn
   assert.equal(A.skyBoardWhy(true, 0), 'ticket');
   assert.equal(A.skyBoardWhy(false, 5), 'resting');
   const panel = game.slice(game.indexOf('function skyRenderHarbour'), game.indexOf('// ---- Riding the Skyround'));
-  assert.match(panel, /if \(skyTickets\(\) > 0\) body \+= .*SKY_TEXT\.walkOn/, 'with a ticket: how to walk aboard (no Board button since 0.6.145)');
+  // 0.6.301 (SPEC-145): with a ticket, part A (the count, See where we fly); with none, part B (the tiles); no Board button (0.6.145)
+  assert.match(panel, /\} else if \(n > 0 && P\.view === 'card'\) \{   \/\/ part A/);
+  assert.match(panel, /\} else \{   \/\/ part B\n    line = line \|\| \(n > 0 \? SKY_TEXT\.moreLine : SKY_TEXT\.noTicket\);\n    body = skyTilesHtml\(\);/);
   assert.doesNotMatch(panel, /data-sky="board"/);
-  assert.match(panel, /if \(!skyParentOn\(\)\) body = `<div class="qmsg">\$\{esc\(SKY_TEXT\.resting\)\}/);
+  assert.match(panel, /if \(!skyParentOn\(\)\) line = SKY_TEXT\.resting;/);
   assert.equal(A.SKY_TEXT.resting, 'The airships are resting today. The sky is having a quiet day.');
   // exactly one ticket is used, when the hero steps aboard; with none, the hero stays on the gangplank
   const step = game.slice(game.indexOf('function skyAboardCheck'), game.indexOf('// The small tour strip while aboard'));
@@ -100,7 +102,7 @@ test('SPEC-073 done when 6: a sky chart adds its secret island to this hero\'s t
 test('SPEC-073 done when 7: the grown-up\'s switches: Sky travel Off rests the airships; Buy tickets with gems Off hides the price', () => {
   assert.match(game, /const skyParentOn = \(\) => !\(parentCfg && parentCfg\.sky_on === false\);/);
   assert.match(game, /const skyGemsOn = \(\) => !\(parentCfg && parentCfg\.sky_gems === false\);/);
-  assert.match(game, /if \(skyGemsOn\(\) && skySells\('sky_ticket'\)\) \{/);
+  assert.match(game, /function skyGemTileOn\(\) \{ return skyGemsOn\(\) && skySells\('sky_ticket'\) && \(inv\.gem \|\| 0\) >= skyPrice\('sky_ticket'\); \}/, 'SPEC-145: the gem tile only when the hero can pay and the grown-up allows it');
   assert.match(game, /if \(id === 'sky_ticket' && !skyGemsOn\(\)\) return '';/);
   assert.match(admin, /psSel\('sky_on', \[\['true', 'On'\], \['false', 'Off'\]\]/);
   assert.match(admin, /psSel\('sky_gems', \[\['true', 'On'\], \['false', 'Off'\]\]/);
@@ -111,8 +113,7 @@ test('SPEC-073 done when 7: the grown-up\'s switches: Sky travel Off rests the a
   assert.doesNotMatch(noBudget, /\bCAD\b|\$1\.99|\$4\.99/, 'no real-money prices anywhere in the game');
   // a ticket with gems counts toward the parent's gem limits, and a child without enough gems is never shown a price
   assert.match(game, /const SPEND_PARTS = new Set\(\[[^\]]*'sky', 'workshop'\]\)/);
-  assert.match(game, /: `<div class="trow"><div class="tside">\$\{esc\(SKY_TEXT\.getTicket\)\}<br><small>\$\{esc\(SKY_TEXT\.gemsShort\)\}<\/small><\/div><button class="tbuy off" disabled>\$\{esc\(SKY_TEXT\.gemsShortBtn\)\}<\/button><\/div>`\);   \/\/ not enough gems: no price shown/);
-  assert.doesNotMatch(game.match(/gemsShort: '[^']*'/)[0], /\d|\{gems\}/, 'no price in the short-of-gems words');
+  assert.match(game, /if \(skyGemTileOn\(\)\) tiles\.push\(/, 'not enough gems: no gem tile and no price (SPEC-073, SPEC-145)');
   // 0.6.151 (Nick: "I couldn't buy from Captain Gusterby"): short of gems is never an empty "Ask a grown-up"
   assert.match(game, /if \(r && r\.ask && !r\.poor\) \{ P\.ask = r; return skyRenderHarbour\(r\.ask\); \}/);
   assert.match(game, /if \(r && r\.ask && !r\.poor\) \{ P\.ask = r; return skyRenderWorkshop\(r\.ask\); \}/);
@@ -326,12 +327,12 @@ test('the owner\'s Sky travel card: every number is a setting, the same in the g
     assert.match(game, new RegExp("skyLog\\('" + k + "'"), k);
     assert.match(events, new RegExp('\\| `' + k + '` \\|[^\\n]*Approved by Nick on 2 Dec 2026'), k + ' is listed, approved in the privacy review');
   }
-  assert.match(admin, /\['sky', 'Sky travel \(owner only\)', \['sky', 'workshop', 'sky_chest'\]\]/, 'on the economy chart with its gem parts');
+  assert.match(admin, /\['sky', 'Sky travel', \['sky', 'workshop', 'sky_chest'\]\]/, 'on the economy chart with its gem parts');
 });
 
 test('sky things are the hero\'s own: a broken saved game never breaks them; nothing typed, no names in records', () => {
   const h = A.skyHeroFrom({ first: 'yes', chore: 7, charts: [1, 1, 9, -1, 'x'], visited: ['kettlecloud', 'nowhere'], glider: 9, chest: { spindlespire: '2026-12-02', bad: 'x' }, ride: { last: 'h1' } });
-  assert.deepEqual(plain(h), { first: false, chore: 1, charts: [1], visited: ['kettlecloud'], glider: 5, chest: { spindlespire: '2026-12-02' }, ride: { last: 'h1' }, seen: false });
+  assert.deepEqual(plain(h), { first: false, chore: 1, charts: [1], visited: ['kettlecloud'], glider: 5, chest: { spindlespire: '2026-12-02' }, ride: { last: 'h1' }, seen: false, things: plain(A.skyThingsFrom(null)) });   // things: SPEC-147
   for (const m of game.matchAll(/skyLog\(([^;]*)\);/g)) assert.doesNotMatch(m[1], /playerName|\.name\b|input|value/);
   assert.match(game, /air: skyAirMeta\(\)/);
   assert.match(game, /function skyAirMeta\(\) \{ const o = skyRide && !skyRide\.out \? skyShipObjs\[skyRide\.j\] : null; return o && o\.s \? \[skyRide\.j, \.\.\.skyLocal\(o\.s, px, py, pz\)\.map\(v => Math\.round\(v \* 10\) \/ 10\)\] : undefined; \}/, 'presence: the airship number and the spot aboard only');

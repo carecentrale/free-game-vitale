@@ -163,7 +163,7 @@ test('the residents\' throws come from the range and the shared clock only, aim 
     const t = W.catResThrow(R, k, hut);
     assert.deepEqual(t, W.catResThrow(R, k, hut), 'the same throw on every device');
     assert.ok(t.ang >= 35 && t.ang <= 60 && t.pull >= 1 && t.pull <= 10 && [0, 1].includes(t.what));
-    assert.ok(Math.abs(W.catAngDiff(t.yaw, R.yaw)) <= W.CAT_TURN * Math.PI / 180 + 1e-9);
+    assert.ok(Math.abs(W.catAngDiff(t.yaw, R.yaw)) <= 30 * Math.PI / 180 + 1e-9);
     if (t.at === 'hut') atHut++;
   }
   assert.ok(atHut > 30 && atHut < 90, 'about 60 % at the hut: ' + atHut);
@@ -175,15 +175,17 @@ test('the residents\' throws come from the range and the shared clock only, aim 
   assert.ok(near >= 30, 'residents mostly land near the ring on flat ground: ' + near);
 });
 
-test('the turn stays within 30 degrees either way', () => {
-  assert.deepEqual([-90, -30, -12.4, 0, 29.6, 45].map(W.catClampTurn), [-30, -30, -12, 0, 30, 30]);
+test('the turn stays within 90 degrees either way (180 in all, Nick 11 Dec 2026); residents keep 30', () => {
+  assert.deepEqual([-120, -90, -30, -12.4, 0, 29.6, 45, 89.6, 135].map(W.catClampTurn), [-90, -90, -30, -12, 0, 30, 45, 90, 90]);
+  assert.equal(W.CAT_TURN, 90);
+  assert.match(game, /const CAT_RES_TURN = 30;/);
 });
 
 test('the owner\'s Catapult range card: every number, the same in the game and the admin page; a wrong one is not used', () => {
   const keys = [...game.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
   const akeys = [...admin.matchAll(/\['(cat_[a-z0-9_]+)', 'catapult'/g)].map(m => m[1]);
   assert.equal(keys.length, 50); assert.deepEqual(akeys, keys);   // 38 since 0.6.205 (the hut's move by stage), 50 since 0.6.222 (SPEC-111)
-  assert.match(admin, /\['catapult', 'Catapult range \(owner only\)', \[\]\]/);
+  assert.match(admin, /\['catapult', 'Catapult range', \[\]\]/);
   assert.match(admin, /const CHART_NO_MARK = new Set\(\['jump', 'catapult'/);   // 0.6.243: and 'staff'
   for (const k of keys) assert.match(rules, new RegExp('v\\.' + k + '\\b'), k + ' is read by setCatSettings');
   W.setCatSettings({ cat_gravity: 5, cat_vmax: 30, cat_stage_2: 5, cat_stage_3: 3, cat_quest_lo: 2, cat_quest_hi: 2, cat_badge_1: 3, cat_badge_2: 2 });

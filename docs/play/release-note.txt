@@ -1,1 +1,3 @@
-The website's home page now opens with nothing running in front of it, so a problem like the one on 11 December cannot block it again.
+A catapult now turns a quarter turn to each side, so you can aim anywhere in front of it.
+While you learn, a bright dot shows where your throw will land.
+The castle helper who rebuilds the practice hut keeps his new look all the way out to the hut.

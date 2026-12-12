@@ -83,8 +83,14 @@ Google Play Developer Publishing API. It needs nothing installed beyond Node.js.
 - **Pause** `remote-build.sh pause` (halted: no new players get it), **resume** `remote-build.sh resume`, **complete**
   `remote-build.sh complete` (100%; refused before 2 days unless `complete early`, used only on Nicola's word). Before
   completing, check Android vitals in Play Console for a rise in crashes or freezes.
-- **Store page**: `remote-build.sh listing` sends the words of `docs/STORE_LISTING.md` and the pictures of
-  `assets/store/listing/` (feature graphic, phone and tablet screenshots). Only after a spec that changes them is approved.
+- **Store page** (SPEC-153, 0.6.311): `remote-build.sh listing` sends the words of `docs/STORE_LISTING.md` only; Google Play
+  keeps the pictures it has. `remote-build.sh listing pictures SEND PICTURES` also sends the pictures of
+  `assets/store/listing/` (feature graphic, phone and tablet screenshots), only after the picture check passes (shots.json:
+  every file and hash, 3D heroes at 20% of the height or more, no box hero, the maker in picture 6, the feature graphic made
+  from today's icon art, pictures made from a game version not older than the release, unless `oldpicturesok`) and only
+  when the words SEND PICTURES were given. The owner looks at `assets/store/listing/contact-sheet.png` first. Only after a
+  spec that changes them is approved. The pictures come from `CHROME_PATH=/usr/bin/google-chrome node scripts/store-shots.mjs`
+  (`--out DIR` to look first; `--lang fr|es` once the captions in those languages are approved).
 - **Data safety**: `remote-build.sh datasafety` sends `docs/play/data-safety.csv`, Play Console's own CSV export (App content,
   Data safety, Export to CSV). Only after a spec that changes the answers is approved; Google reviews the change.
 - `remote-build.sh playstatus` shows what is on each track. Every run adds a line to `build-requests\play-releases.md` on the

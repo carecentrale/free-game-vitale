@@ -41,7 +41,7 @@ test('every word of the page is in one text list; nothing compares children or s
 test('the Badges card: the same rows in the game and the admin page, owner only, logged, thresholds that go up', () => {
   const keys = ['badge_g1', 'badge_g2', 'badge_g3', 'badge_g4', 'badge_g5', 'badge_quiz_1', 'badge_quiz_5', 'badge_mir_1', 'badge_mir_4', 'badge_trade_1', 'badge_trade_4'];
   for (const k of keys) { assert.match(game, new RegExp("\\['" + k + "', 'badges'")); assert.match(admin, new RegExp("\\['" + k + "', 'badges'")); }
-  assert.match(admin, /Badges \(owner only\)/);
+  assert.match(admin, /Badges/);
   assert.match(admin, /\$\('badgesCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\)/);
   assert.match(admin, /each threshold must be bigger than the one before/);
   assert.doesNotMatch(game, /game_settings\?key=like\.quiz_m/, 'the quiz thresholds moved to the Badges card');

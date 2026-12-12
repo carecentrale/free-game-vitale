@@ -248,7 +248,7 @@ test('no Play Store button or link inside the game, except Rate on Google Play i
 });
 
 test('done-when 3: the admin card refuses values outside 0 to 180 and reports a refused change', () => {
-  assert.match(admin, /<b>Forced update \(owner only\)<\/b>/);
+  assert.match(admin, /<b>Forced update<\/b>/);
   assert.match(admin, /Force the update when a new version has waited this many days/);
   assert.match(admin, /id="forceDays" type="number" min="0" max="180"/);
   assert.match(admin, /!Number\.isInteger\(v\) \|\| v < 0 \|\| v > 180/);

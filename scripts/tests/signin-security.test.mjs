@@ -87,7 +87,7 @@ test('done when 5: security emails for a new device and a safety control turned 
 });
 
 test('done when 6: the owner\'s Sign-in help shows events with outcomes and no codes, and Reset the second step makes them set up again', () => {
-  assert.match(admin, /<b>Sign-in help \(owner only\)<\/b>/);
+  assert.match(admin, /<b>Sign-in help<\/b>/);
   assert.match(admin, /\$\('signinHelpCard'\)\.classList\.toggle\('hide', session\.user\.email !== OWNER_EMAIL\);/);
   assert.equal(admin.indexOf('id="signinHelpCard"') > admin.indexOf('<section id="partOwner"'), true, 'in Owner admin');
   assert.match(sql, /create or replace function public\.signin_help\(p_email text\) returns jsonb[\s\S]*?if coalesce\(auth\.jwt\(\) ->> 'email', ''\) <> 'yammay@gmail\.com' then return null; end if;\n  insert into public\.signin_lookups \(what\) values \('look-up'\);/);
@@ -258,4 +258,37 @@ test('0.6.215: two-step sign-in is optional (Nick, 9 Dec 2026: "Fully optional")
   assert.match(p, /if \(a === 'cancel'\) \{ await s2DropSetup\(\);/);
   const m = read('docs/migrations/0052_step2_optional.sql');
   assert.match(m, /or \(auth\.uid\(\) is not null and not exists \(select 1 from public\.parent_step2 where user_id = auth\.uid\(\)\)\)/);
+});
+
+// website, after 0.6.300 (Nick's report of 11 Dec 2026): "Second step / Type the 6 numbers from your authenticator app" did not say this was
+// set up earlier nor which entry to open, so it felt like a wall. The step stays required; the words now explain it.
+test('Website after 0.6.300: the app step says it was set up earlier, names the entry to open, and points to backup codes and a lost phone', () => {
+  const part = admin.slice(admin.indexOf('// ---- Which app entry to open (website, after 0.6.300'), admin.indexOf('// ---- end of which app entry to open ----'));
+  assert.ok(part.length > 500, 'the block is there');
+  const issuer = admin.slice(admin.indexOf('function totpIssuer('), admin.indexOf('// ---- end of set-up code check on the page ----'));
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const run = new Function('esc', 'sb', `let s2 = null; const drawStep2 = () => {};\n${issuer}\n${part}\nreturn { s2EntryOf, s2AppHelp, S2_NO_PHONE, set: v => { s2 = v; } };`);
+  const P = run(esc, null);
+  // the entry's name comes from the set-up's own moment, the same way it was made (totpIssuer)
+  const ms = new Date(2026, 11, 9, 22, 39, 5).getTime();
+  const e = P.s2EntryOf({ friendly_name: 'Drenerics parent portal ' + ms });
+  assert.deepEqual(e, { since: '9 Dec 2026', name: 'Drenerics 9 Dec 22.39' });
+  // set-ups before 0.6.210 had an entry called just "Drenerics": no made-up name for them
+  const old = P.s2EntryOf({ friendly_name: 'Drenerics parent portal ' + new Date(2026, 11, 3, 10, 0).getTime() });
+  assert.equal(old.name, null); assert.equal(old.since, '3 Dec 2026');
+  assert.equal(P.s2EntryOf({ friendly_name: 'something else', created_at: '2026-12-05T12:00:00Z' }).name, null);
+  assert.equal(P.s2EntryOf({}), null);
+  P.set({ entry: e });
+  const h = P.s2AppHelp();
+  assert.match(h, /You turned on two-step sign-in with an authenticator app on 9 Dec 2026/);
+  assert.match(h, /Find the entry called <b>Drenerics 9 Dec 22\.39<\/b>/);
+  P.set({});
+  assert.match(P.s2AppHelp(), /authenticator app earlier/); assert.match(P.s2AppHelp(), /<b>Drenerics<\/b>.*the newest/);
+  assert.match(P.S2_NO_PHONE, /backup codes you saved/); assert.match(P.S2_NO_PHONE, /I lost my phone/);
+  // the step is still required (no skip), and the app screen uses the help and the no-phone line
+  assert.match(block, /if \(st\.done\) return true;/);
+  assert.match(block, /s2AppHelp\(\)\) \+\n      `<div class="row">\$\{s2Code\('s2code'\)\}\$\{s2Btn\('verify-app', 'Continue'\)\}/);
+  assert.match(block, /S2_NO_PHONE \+ `<div class="row" style="margin-top:6px">\$\{s2Btn\('backup', 'Use a backup code', true\)\}\$\{s2Btn\('lost', 'I lost my phone', true\)\}/);
+  assert.match(block, /if \(st\.method === 'app'\) s2AppEntry\(\);/);
+  assert.doesNotMatch(part, /sb\.rpc|insert\(|logEvent/, 'nothing new is sent or recorded');
 });

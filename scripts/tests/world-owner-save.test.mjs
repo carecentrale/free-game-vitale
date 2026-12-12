@@ -66,7 +66,7 @@ test('the game saves through world_save_mine, and a visitor never saves', () => 
   assert.match(block, /if \(mine === false\) \{[^}]*worldDirty = false;/);
   assert.match(block, /if \(mine === null\) return;/, 'waits until the server said who saves');
   assert.equal((game.match(/sb\.rpc\('world_save'/g) || []).length, 1, 'the old save is called only from the fallback');
-  assert.match(game, /if \(worldDirty && worldId && !localWorld && worldSaveMine\(\) === true\) \{ try \{ await worldSaveCall\(/, 'leaving to visit: only the owner saves');
+  assert.match(game, /if \(worldDirty && worldId && !localWorld && !twinGate\.out && worldSaveMine\(\) === true\) \{ try \{ await worldSaveCall\(/, 'leaving to visit: only the owner saves');
   assert.match(game, /setBlock\(p\.x, p\.y, p\.z, p\.t\);\n    if \(worldSaveMine\(\) === true\) worldDirty = true;/, "the owner's device keeps what visitors build");
 });
 

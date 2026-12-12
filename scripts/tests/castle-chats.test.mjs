@@ -133,7 +133,7 @@ test('the game: question buttons only while on, the child only taps, written lin
   for (const m of block.matchAll(/logEvent\('castle_chat', ([^;]+)\);/g)) assert.doesNotMatch(m[1], /\b(line|question|answer|name|q)\b|r\.line/, m[1]);
   assert.match(block, /CHAT_STATUS_MS = 60000/, 'a grown-up\'s change shows within a minute');
   assert.match(game, /chats: gameTestChats,/);
-  assert.match(game, /renderPSet\('pShows', \['sky_on', 'castle_chats', 'chat_spark_cap'(, 'mirelo_live')?\]\)/, 'the switch in For grown-ups (behind the PIN)');
+  assert.match(game, /renderPSet\('pShows', \['sky_on', 'castle_chats', 'chat_spark_cap'(, '[a-z_]+')*\]\)/, 'the switch in For grown-ups (behind the PIN)');
 });
 
 test('the parent portal, the pages and the records', () => {

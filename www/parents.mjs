@@ -172,48 +172,20 @@ async function load() {
   $('helpCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('refundCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('engineCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL); $('aiCostsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL); $('supporterCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-082, SPEC-083: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadEngine().catch(() => {});
-  if (session.user.email === OWNER_EMAIL) loadSupporters().catch(() => {});   // SPEC-080: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadRefunds().catch(() => {});   // SPEC-081: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) sb.rpc('support_message_counts').then(({ data, error }) => { $('helpCounts').innerHTML = error ? 'Not set up in the database yet (migration 0041).' : (data || []).length ? '<table><tr><th>Day</th><th>Kind</th><th>Topic</th><th>Messages</th></tr>' + data.map(r => `<tr><td>${esc(r.day)}</td><td>${r.kind === 'problem' ? 'A child tapped' : 'A grown-up wrote'}</td><td>${esc(r.topic)}</td><td>${r.n}</td></tr>`).join('') + '</table>' : 'No messages in the last 30 days.'; }, () => {});
   $('signinHelpCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // Sign-in help (SPEC-068): owner only, and checked by the database   // PIN reset (SPEC-061): owner only, and checked by the database function
-  if (session.user.email === OWNER_EMAIL) loadPinResets().catch(() => {});
   $('startFailCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);
   $('cloudSizeCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // 0.6.182: owner only, and the database lets only the owner read every record
-  if (session.user.email === OWNER_EMAIL) loadCloudSizes().catch(e => { $('cloudSizes').textContent = 'Not available: ' + e.message; });   // games that failed to start: owner only (0.6.144)
-  if (session.user.email === OWNER_EMAIL) loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; });
-  if (session.user.email === OWNER_EMAIL) loadParentEmails().catch(() => {});
-  if (session.user.email === OWNER_EMAIL) loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; });
   $('planCountsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-127: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadPlanCounts().catch(e => { $('planCounts').textContent = 'Not available: ' + e.message; });
   $('livesCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-109: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadLives().catch(e => { $('livesMsg').textContent = 'Not available: ' + e.message; });
   $('teachLiveCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-027: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadTeachLive().catch(e => { $('teachLiveMsg').textContent = 'Not available: ' + e.message; });
   $('langCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-117: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadLangCard().catch(e => { $('langMsg').textContent = 'Not available: ' + e.message; });
   $('worldsCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-113: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadWorldsAdmin().catch(e => { $('worldsMsg').textContent = 'Not available: ' + e.message; });
-  if (session.user.email === OWNER_EMAIL) loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; });
   $('siteCard').classList.toggle('hide', session.user.email !== OWNER_EMAIL);   // SPEC-102: owner only, and checked by the database
-  if (session.user.email === OWNER_EMAIL) loadSiteCard().catch(e => { $('siteMsg').textContent = 'Not available: ' + e.message; });
 
-  const since = new Date(Date.now() - 14 * DAY).toISOString();
-  const [ev, er] = await Promise.all([
-    sb.from('game_events').select('created_at,kind,player_id,version,detail').gte('created_at', since).order('created_at', { ascending: false }).limit(10000),
-    sb.from('game_errors').select('id,created_at,version,message,stack,where_seen').order('created_at', { ascending: false }).limit(100),
-  ]);
-
-  if (ev.error || er.error) {
-    $('loadErr').textContent = 'Could not load data: ' + ((ev.error || er.error).message);
-    return;
-  }
-  $('loadErr').textContent = '';
-  allEvents = ev.data;
-  renderStats(ev.data, er.data);
-  renderErrors(er.data);
-  renderPlayers(ev.data);
-  renderDetail();
+  // SPEC-154: the owner's cards load their data the first time their section opens (ownerLoad); Today loads only the cards
+  // its tiles read. Everyone else keeps the old start below (the owner code then writes into spare elements, never shown).
+  if (portalIsOwner) { loadQuizReport().catch(e => { $('quizReport').textContent = 'Report not available: ' + e.message; }); return; }
+  if (!(await loadOwnerEvents())) return;
   loadQuizReport().catch(e => { $('quizReport').textContent = 'Report not available: ' + e.message; });
   loadDebugLog();
   loadCastleGap();
@@ -226,6 +198,27 @@ async function load() {
   loadShare().catch(() => {});
   loadTeachers().catch(() => {});
   loadReports().catch(e => { $('reportMsg').textContent = 'Reports not available: ' + e.message; });
+}
+// The visits and errors of the last 14 days (Health and metrics, and Today's key numbers). Answers false when they could not load.
+async function loadOwnerEvents() {
+  const since = new Date(Date.now() - 14 * DAY).toISOString();
+  const [ev, er] = await Promise.all([
+    sb.from('game_events').select('created_at,kind,player_id,version,detail').gte('created_at', since).order('created_at', { ascending: false }).limit(10000),
+    sb.from('game_errors').select('id,created_at,version,message,stack,where_seen').order('created_at', { ascending: false }).limit(100),
+  ]);
+
+  if (ev.error || er.error) {
+    $('loadErr').textContent = 'Could not load data: ' + ((ev.error || er.error).message);
+    return false;
+  }
+  $('loadErr').textContent = '';
+  allEvents = ev.data;
+  renderStats(ev.data, er.data);
+  renderErrors(er.data);
+  renderPlayers(ev.data);
+  renderDetail();
+  todaySet('errors', (er.data || []).filter(e => Date.now() - new Date(e.created_at).getTime() < DAY).length);   // SPEC-154: new errors since yesterday
+  return true;
 }
 
 // ---- Insights (SPEC-040): charts of every record kind and of errors, from counts made by the database (migration 0020).
@@ -281,7 +274,7 @@ function renderInsights(data) {
     insBlock('visits', 'Visits per day', days, [{ name: 'Visits', values: visits, color: INS_COLORS[0] }, { name: 'In a shared world', values: shared, color: INS_COLORS[1] }], { line: true, yTitle: 'Visits', note: 'A visit is one opening of the game (a visit code is new each time). Only the number of visits is shown.' }) +
     insBlock('share', 'Share of visits in shared worlds', days, [{ name: 'In a shared world', values: visits.map((v, i) => pct(shared[i], v)) }], { line: true, unit: '%', top: 100, yTitle: 'Share of visits' }) +
     `<b>Every kind of record</b><div class="muted">Sorted by how many. Tap a kind for its chart per day, its numbers and its most frequent details.</div>` +
-    `<div class="grid" id="insKinds" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr));margin:8px 0">${order.map(k => `<button class="secondary" data-inskind="${esc(k)}" style="text-align:left;padding:8px;color:var(--ink)${k === insKind ? ';border-color:var(--accent)' : ''}"><b>${esc(k)}</b> <span class="muted">${kinds[k].reduce((a, b) => a + b, 0)}</span>${insSvg(days, [{ name: k, values: kinds[k] }], { mini: true, w: 220, h: 80, label: k + ' per day' })}</button>`).join('') || '<span class="muted">No records in this period.</span>'}</div>` +
+    `<div class="grid instiles" id="insKinds" style="margin:8px 0">${order.map(k => `<button class="secondary instile" data-inskind="${esc(k)}" style="text-align:left;padding:8px;color:var(--ink)${k === insKind ? ';border-color:var(--accent)' : ''}"><b>${esc(k)}</b> <span class="muted">${kinds[k].reduce((a, b) => a + b, 0)}</span>${insSvg(days, [{ name: k, values: kinds[k] }], { mini: true, w: 220, h: 80, label: k + ' per day' })}</button>`).join('') || '<span class="muted">No records in this period.</span>'}</div>` +
     `<div id="insKindDetail">${insKind ? insBlock('kind_' + insKind, insKind + ' per day', days, [{ name: insKind, values: kinds[insKind] }], { yTitle: 'Records' }) + '<div id="insDetails" class="muted">Loading the details...</div>' : ''}</div>` +
     (order.length ? (() => { insCsv.all_kinds = toCsv([['Day', ...order], ...days.map((d, i) => [d, ...order.map(k => kinds[k][i])])]); return '<div class="row"><button class="secondary" data-csv="all_kinds">Download CSV: every kind per day</button></div>'; })() : '');
   // Errors
@@ -360,6 +353,7 @@ async function loadReports() {
 function renderReports() {
   const now = Date.now(), recent = reportRows.filter(r => now - new Date(r.created_at).getTime() < 30 * DAY);
   const open = reportRows.filter(r => r.status === 'open');
+  todaySet('reports', open.length);   // SPEC-154
   $('reportStats').innerHTML = [['Open reports', open.length], ['Reports (last 30 days)', recent.length], ['Multiplayer stopped now', mpStops.filter(s => !s.until || new Date(s.until) > now).length]]
     .map(([label, n]) => `<div class="stat card"><b>${n}</b><span>${esc(label)}</span></div>`).join('');
   const days = [];
@@ -828,6 +822,7 @@ function renderStats(events, errors) {
   const uniq = arr => new Set(arr.map(e => e.player_id).filter(Boolean)).size;
   const startsWeek = last7.filter(e => e.kind === 'game_started').length;
 
+  todaySet('active', { n: uniq(last7), sub: 'Different visits in the last 7 days' });   // SPEC-154 (SPEC-149's active players replace it once built)
   $('stats').innerHTML = [
     ['Visits today', uniq(last24)],
     ['Visits this week', uniq(last7)],
@@ -1245,32 +1240,40 @@ async function payRender(box, p, where) {
   const pick = M.budget !== null && sameCur ? M.budget : PORTAL_CFG.payDefault * 100;
   const need = left === null ? Math.max(0, price - pick) : Math.max(0, price - left);
   const topup = need > 0 ? Math.ceil(need / 100) * 100 : 0;
-  box.dataset.plan = p.id; box.dataset.product = p.product; box.dataset.cents = price; box.dataset.currency = cur; box.dataset.where = where;
+  box.dataset.plan = p.id; box.dataset.product = p.product; box.dataset.cents = price; box.dataset.currency = cur; box.dataset.where = where; box.dataset.name = p.name;
   const buyer = ((await sb.auth.getSession()).data.session || { user: {} }).user.email || '';
-  box.innerHTML = `<h2>Pay</h2>${buyer ? `<p data-buying-for>Buying for: <b>${esc(buyer)}</b></p>` : ''}<div class="paygrid"><div>
-    <p><b>${esc(p.name)}</b>: ${esc(payMoney(price, cur))}${p.per === 'month' ? ' a month' : ' once'}, plus tax where it applies (shown on the next page).</p>
+  // One column, as the PM's mockup 18 (SPEC-100 part E): what is bought, then the grown-up's limit, then the reason (if any) right above the button
+  box.innerHTML = `<h2>Pay for ${esc(p.name)}</h2>${buyer ? `<p data-buying-for>Buying for: <b>${esc(buyer)}</b></p>` : ''}
+    <p data-pay-what><b>${esc(p.name)}</b>: ${esc(payMoney(price, cur))}${p.per === 'month' ? ' a month' : ' once'}, plus tax where it applies (shown on the next page).</p>
     ${p.per === 'month' ? '<p class="muted">Renews every month until you cancel. Cancel any time in the parent portal, Support.</p>' : ''}
-    <p class="muted">${esc(P.proceeds)}</p></div><div>
-    <b>Your limit for real money</b><div class="muted">Needed before any purchase. Only you can change it.</div>
-    <label>Monthly budget <select id="payBudget">${budgets.map(c => `<option value="${c}"${c === pick ? ' selected' : ''}>${esc(payMoney(c, cur))}</option>`).join('')}</select></label>
-    <label>One-time top-up (this month only) <select id="payTopup"><option value="0">None</option>${[...new Set([topup, 1000, 2000, 5000, 10000].filter(c => c > 0))].sort((a, b) => a - b).map(c => `<option value="${c}">${esc(payMoney(c, cur))}</option>`).join('')}</select></label>
-    <div id="payOver" class="muted"></div></div></div>
+    <div class="paylimit"><b>Your limit for real money</b><div class="muted">Every purchase needs a limit you set. Nothing is ever spent above it. Only you can change it.</div>
+    <div class="paysel"><label>Monthly budget <select id="payBudget">${budgets.map(c => `<option value="${c}"${c === pick ? ' selected' : ''}>${esc(payMoney(c, cur))}</option>`).join('')}</select></label>
+    <label>One-time top-up (this month only) <select id="payTopup"><option value="0">None</option>${[...new Set([topup, 1000, 2000, 5000, 10000].filter(c => c > 0))].sort((a, b) => a - b).map(c => `<option value="${c}">${esc(payMoney(c, cur))}</option>`).join('')}</select></label></div>
+    <div id="payLeft" class="muted"></div></div>
+    <p class="muted">${esc(P.proceeds)}</p>
     <p class="muted">You pay on Stripe's secure page: card, Google Pay or Apple Pay. Card numbers never reach us. The plan turns on as soon as Stripe confirms the payment.</p>
     <div id="payMsg" class="muted" role="status"></div>
     <div class="row hide" id="payCodeRow"><input id="payCode" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="max-width:160px"><button data-pay="verify">Confirm</button></div>
+    <div id="payOver" class="payover hide" role="status"></div>
     <div class="fbtns"><button class="secondary" data-${where === 'funnel' ? 'fn' : 'pay'}="${back}">Back</button><button data-pay="go">Continue to payment</button></div>
     ${where === 'funnel' ? '<p class="muted"><a href="#" data-fn="pay-later">Pay later in the Android app instead</a> (Settings, For grown-ups, Account, Support the game, Finish now). Your pick is kept.</p>' : ''}`;
   payCheck(box);
 }
-// "Lifetime is CAD 99.99, more than your limit of CAD 20. Raise your limit or add a one-time top-up of CAD 80."
+// Why Continue to payment is off, right above it, with one tap that picks the top-up that covers the price (bug of 11 Dec 2026:
+// the line named the grown-up's email instead of the plan, sat far from the button, and asked for too small a top-up when one was picked).
+// The tap only picks a value in the top-up list, as the grown-up could by hand: nothing is raised until the payment's new sign-in.
+const payTopNeed = (price, budget, spent) => Math.ceil(Math.max(0, price - budget + spent) / 100) * 100;
 function payCheck(box) {
   const price = Number(box.dataset.cents), cur = box.dataset.currency, M = moneyWeb || {};
   const budget = Number($('payBudget').value), top = Number($('payTopup').value);
   const spent = M.budget !== null && M.currency === cur ? (M.spent || 0) : 0, had = M.budget !== null && M.currency === cur ? (M.topup || 0) : 0;
-  const room = budget + Math.max(top, had) - spent, name = (box.querySelector('b') || {}).textContent || 'This plan';
-  const need = Math.ceil(Math.max(0, price - room) / 100) * 100;
-  $('payOver').textContent = need > 0 ? `${name} is ${payMoney(price, cur)}, more than your limit of ${payMoney(Math.max(0, room), cur)}. Raise your limit or add a one-time top-up of ${payMoney(need, cur)}.` : '';
-  box.querySelector('[data-pay="go"]').disabled = need > 0;
+  const room = budget + Math.max(top, had) - spent, name = box.dataset.name || 'This plan';
+  const over = price > room, needTop = payTopNeed(price, budget, spent), el = $('payOver');
+  el.classList.toggle('hide', !over);
+  el.innerHTML = over ? `<b>Continue to payment is off:</b> ${esc(name)} is ${esc(payMoney(price, cur))}, more than your limit of ${esc(payMoney(Math.max(0, room), cur))} left this month. ` +
+    `Add a one-time top-up of ${esc(payMoney(needTop, cur))} or raise your monthly budget. <button class="secondary" data-pay="fixtop" data-cents="${needTop}">Add a one-time top-up of ${esc(payMoney(needTop, cur))}</button>` : '';
+  $('payLeft').textContent = over ? '' : `After this: ${payMoney(room - price, cur)} left this month.`;
+  box.querySelector('[data-pay="go"]').disabled = over;
 }
 document.addEventListener('change', e => { if (e.target && (e.target.id === 'payBudget' || e.target.id === 'payTopup')) { const b = e.target.closest('[data-plan]'); if (b) payCheck(b); } });
 // The money level, then the server: a new sign-in (Google, or a code by email), then Stripe's page
@@ -1313,6 +1316,7 @@ document.addEventListener('click', async e => {
   e.preventDefault();
   const a = t.dataset.pay, box = t.closest('[data-plan]') || document.querySelector('[data-plan]');
   if (a === 'go' && box) return payGo(box);
+  if (a === 'fixtop' && box) { const sel = $('payTopup'), c = String(Number(t.dataset.cents) || 0); if (![...sel.options].some(o => o.value === c)) { const o = document.createElement('option'); o.value = c; o.textContent = payMoney(Number(c), box.dataset.currency); sel.add(o); } sel.value = c; payCheck(box); sel.focus(); return; }
   if (a === 'close') { renderPortal(); return; }
   if (a === 'choose') { try { sessionStorage.removeItem('drenerics.payFrom'); } catch (er) {} const L = PORTAL && PORTAL.plans, p = L && L.list.find(x => x.id === t.dataset.plan); const el = $('memberBody'); if (p && el) { el.innerHTML = '<div class="card" id="payBox"></div>'; await payRender($('payBox'), p, 'support'); } return; }
   if (a === 'billing') {
@@ -1953,6 +1957,23 @@ const MARKET = [
   ['fd_arrow', 'firstdive', 1, 0, 1, false, 'First dive rooms: Arrow lock on (1) or off (0)'],
   ['fd_hint', 'firstdive', 60, 10, 1800, false, 'First dive: seconds stuck before a room\'s hint glows'],
   ['fd_badge', 'firstdive', 1, 0, 1, false, 'First dive badge on (1) or off (0)'],
+  // 0.6.298 (SPEC-143): Running and stamina, owner only. Each change shows as a marker on the economy chart (the spec's part D)
+  ['run_on', 'run', 1, 0, 1, false, 'Running on (1) or off (0): Shift, W twice, the RUN button and L3 for every player'],
+  ['run_speed', 'run', 1.4, 1, 2, true, 'Running speed (times walking): 1.4 = 7 blocks a second'],
+  ['run_max_speed', 'run', 10.5, 5, 15, true, 'Fastest speed (blocks a second): running with Quick feet never goes faster than this'],
+  ['run_stamina_s', 'run', 8, 1, 60, true, 'Stamina (seconds): how long a full ring lasts while running'],
+  ['run_refill_delay_s', 'run', 1, 0, 10, true, 'Rest before refilling (seconds): the ring starts to fill this long after running stops'],
+  ['run_refill_s', 'run', 4, 1, 60, true, 'Refill time (seconds): from empty to full'],
+  ['run_low_s', 'run', 2, 0, 10, true, 'Almost out (seconds left): the ring turns orange and pulses'],
+  ['run_restart_pct', 'run', 25, 0, 100, false, 'Run again at (% full): after the ring empties, running starts again once it is this full'],
+  ['run_dbl_tap_ms', 'run', 300, 100, 1000, false, 'Double tap of W (milliseconds): two taps this close start running'],
+  ['run_in_dungeons', 'run', 0, 0, 1, false, 'Running in the Underhum on (1) or off (0): the lava gaps and rooms are made for walking'],
+  ['run_tip', 'run', 1, 0, 1, false, 'First-time tip on (1) or off (0): "Hold Shift to run!" once per hero after a long walk'],
+  // SPEC-144 (0.6.300): game controllers
+  ['ctl_on', 'ctl', 1, 0, 1, false, 'Game controllers on (1) or off (0): off, a controller does nothing and the touch controls stay'],
+  ['ctl_dead', 'ctl', 0.15, 0.02, 0.6, true, 'How far a stick must move before it counts (0 to 1 of its way); smaller is more sensitive'],
+  ['ctl_look_speed', 'ctl', 1, 0.2, 4, true, 'How fast the right stick turns the view, times the player\'s own Turning setting'],
+  ['ctl_ready_line', 'ctl', 1, 0, 1, false, 'The "Controller ready!" line once per session on (1) or off (0)'],
   // 0.6.190 (SPEC-101): Jumping and climbing, owner only (not economy numbers: no marker on the economy chart)
   ['dj_on', 'jump', 1, 0, 1, false, 'Double jump on (1) or off (0): the double jump and the pull-up for every player'],
   ['dj_height', 'jump', 2.5, 1.3, 4, true, 'Double jump height (blocks): how high the feet go from the ground with the second jump. 2.5 clears 2 blocks, not 3'],
@@ -2183,9 +2204,164 @@ const MARKET = [
   ['prod_tutoring_pack_100_days', 'products', 365, 30, 1095, false, 'Tutoring pack: days to use the talks (use-by date after the purchase)'],
   ['tutor_note_days', 'mirelo', 30, 1, 90, false, 'Days before a pack\'s use-by date when grown-ups see a note in Activity'],
   ['tutor_plan_cost', 'mirelo', 0.13, 0, 5, true, 'Planning cost of one full tutoring talk (CAD), used by the AI costs card until there are real talks'],
+  // SPEC-140 (EPIC-19): the Wanderers card (owner only). Not economy numbers: no marker on the economy chart
+  ['wan_on', 'wanderers', 1, 0, 1, false, 'Wanderers on (1) or off (0) in the whole game. The lantern mark, the wanderer name style and the first-meeting card can never be turned off'],
+  ['wan_dreneric', 'wanderers', 1, 0, 1, false, 'Wanderers in Dreneric worlds: on (1) or off (0)'],
+  ['wan_shared', 'wanderers', 1, 0, 1, false, 'Wanderers in Open and Private shared worlds: on (1) or off (0)'],
+  ['wan_justme', 'wanderers', 1, 0, 1, false, 'Wanderers in Just me worlds: on (1) or off (0)'],
+  ['wan_share', 'wanderers', 100, 0, 400, false, 'How many: percent of the world\'s seats (100 = as many as the seats), added on top so children keep every seat'],
+  ['wan_min', 'wanderers', 2, 0, 64, false, 'At least this many wanderers in a world'],
+  ['wan_max', 'wanderers', 32, 0, 64, false, 'At most this many wanderers in a world'],
+  ['wan_hours', 'wanderers', 8, 0, 24, false, 'Playing hours a day (outside them wanderers rest at camp)'],
+  ['wan_hours_follow', 'wanderers', 1, 0, 1, false, 'Playing hours follow the players\' 8 busiest hours of the weekly count (1), or start at the fixed hour below (0)'],
+  ['wan_hours_start', 'wanderers', 15, 0, 23, false, 'Fixed start of the playing hours, Toronto time (15 = 3 pm), used until the weekly count has the busiest hours'],
+  ['wan_rest_day', 'wanderers', 0, 0, 999999, false, 'All rest now: type today as YYMMDD (for example 261211) and every wanderer goes to camp until the next day; 0 or Undo brings them back'],
+  ['wan_pause_a', 'wanderers', 0, 0, 999999, false, 'Pause wanderers in the world with this number (its WorldGame number in Shared worlds; 0 = none)'],
+  ['wan_pause_b', 'wanderers', 0, 0, 999999, false, 'Pause wanderers in the world with this number (its WorldGame number in Shared worlds; 0 = none)'],
+  ['wan_pause_c', 'wanderers', 0, 0, 999999, false, 'Pause wanderers in the world with this number (its WorldGame number in Shared worlds; 0 = none)'],
+  ['wan_pause_d', 'wanderers', 0, 0, 999999, false, 'Pause wanderers in the world with this number (its WorldGame number in Shared worlds; 0 = none)'],
+  ['wan_rig_max', 'wanderers', 8, 0, 16, false, 'Wanderers drawn as full 3D heroes at once (the nearest)'],
+  ['wan_near', 'wanderers', 40, 10, 80, false, 'Blocks within which wanderers are full 3D heroes'],
+  ['wan_far', 'wanderers', 80, 20, 160, false, 'Blocks within which wanderers are drawn at all (simple figures past the 3D ones)'],
+  ['wan_build_gap', 'wanderers', 6, 0, 20, false, 'Blocks wanderers keep away from blocks a player built'],
+  ['wan_w_1', 'wanderers', 1, 0, 1, false, 'Wanderer Brisk (explorer): on (1) or off (0) in every world'],
+  ['wan_w_2', 'wanderers', 1, 0, 1, false, 'Wanderer Bramble (woodcutter): on (1) or off (0) in every world'],
+  ['wan_w_3', 'wanderers', 1, 0, 1, false, 'Wanderer Puddle (angler): on (1) or off (0) in every world'],
+  ['wan_w_4', 'wanderers', 1, 0, 1, false, 'Wanderer Nutmeg (camper): on (1) or off (0) in every world'],
+  ['wan_w_5', 'wanderers', 1, 0, 1, false, 'Wanderer Thimble (diver): on (1) or off (0) in every world'],
+  ['wan_w_6', 'wanderers', 1, 0, 1, false, 'Wanderer Pippin (courier): on (1) or off (0) in every world'],
+  ['wan_w_7', 'wanderers', 1, 0, 1, false, 'Wanderer Marrow (treasure): on (1) or off (0) in every world'],
+  ['wan_w_8', 'wanderers', 1, 0, 1, false, 'Wanderer Tansy (birder): on (1) or off (0) in every world'],
+  ['wan_w_9', 'wanderers', 1, 0, 1, false, 'Wanderer Burdock (stones): on (1) or off (0) in every world'],
+  ['wan_w_10', 'wanderers', 1, 0, 1, false, 'Wanderer Dapple (mapmaker): on (1) or off (0) in every world'],
+  ['wan_w_11', 'wanderers', 1, 0, 1, false, 'Wanderer Thistle (gardener): on (1) or off (0) in every world'],
+  ['wan_w_12', 'wanderers', 1, 0, 1, false, 'Wanderer Jolly (minstrel): on (1) or off (0) in every world'],
+  ['wan_w_13', 'wanderers', 1, 0, 1, false, 'Wanderer Tumble (explorer): on (1) or off (0) in every world'],
+  ['wan_w_14', 'wanderers', 1, 0, 1, false, 'Wanderer Gorse (woodcutter): on (1) or off (0) in every world'],
+  ['wan_w_15', 'wanderers', 1, 0, 1, false, 'Wanderer Kettle (angler): on (1) or off (0) in every world'],
+  ['wan_w_16', 'wanderers', 1, 0, 1, false, 'Wanderer Mallow (camper): on (1) or off (0) in every world'],
+  ['wan_w_17', 'wanderers', 1, 0, 1, false, 'Wanderer Inkcap (diver): on (1) or off (0) in every world'],
+  ['wan_w_18', 'wanderers', 1, 0, 1, false, 'Wanderer Parsnip (courier): on (1) or off (0) in every world'],
+  ['wan_w_19', 'wanderers', 1, 0, 1, false, 'Wanderer Quince (treasure): on (1) or off (0) in every world'],
+  ['wan_w_20', 'wanderers', 1, 0, 1, false, 'Wanderer Larkspur (birder): on (1) or off (0) in every world'],
+  ['wan_w_21', 'wanderers', 1, 0, 1, false, 'Wanderer Cobble (stones): on (1) or off (0) in every world'],
+  ['wan_w_22', 'wanderers', 1, 0, 1, false, 'Wanderer Furrow (mapmaker): on (1) or off (0) in every world'],
+  ['wan_w_23', 'wanderers', 1, 0, 1, false, 'Wanderer Clover (gardener): on (1) or off (0) in every world'],
+  ['wan_w_24', 'wanderers', 1, 0, 1, false, 'Wanderer Fiddle (minstrel): on (1) or off (0) in every world'],
+  ['wan_w_25', 'wanderers', 1, 0, 1, false, 'Wanderer Wicket (explorer): on (1) or off (0) in every world'],
+  ['wan_w_26', 'wanderers', 1, 0, 1, false, 'Wanderer Teasel (woodcutter): on (1) or off (0) in every world'],
+  ['wan_w_27', 'wanderers', 1, 0, 1, false, 'Wanderer Dewdrop (angler): on (1) or off (0) in every world'],
+  ['wan_w_28', 'wanderers', 1, 0, 1, false, 'Wanderer Barley (camper): on (1) or off (0) in every world'],
+  ['wan_w_29', 'wanderers', 1, 0, 1, false, 'Wanderer Rushlight (diver): on (1) or off (0) in every world'],
+  ['wan_w_30', 'wanderers', 1, 0, 1, false, 'Wanderer Saffron (courier): on (1) or off (0) in every world'],
+  ['wan_w_31', 'wanderers', 1, 0, 1, false, 'Wanderer Umber (treasure): on (1) or off (0) in every world'],
+  ['wan_w_32', 'wanderers', 1, 0, 1, false, 'Wanderer Yarrow (birder): on (1) or off (0) in every world'],
+  ['wan_w_33', 'wanderers', 1, 0, 1, false, 'Wanderer Flint (stones): on (1) or off (0) in every world'],
+  ['wan_w_34', 'wanderers', 1, 0, 1, false, 'Wanderer Zephyr (mapmaker): on (1) or off (0) in every world'],
+  ['wan_w_35', 'wanderers', 1, 0, 1, false, 'Wanderer Vetch (gardener): on (1) or off (0) in every world'],
+  ['wan_w_36', 'wanderers', 1, 0, 1, false, 'Wanderer Tinkle (minstrel): on (1) or off (0) in every world'],
+  ['wan_w_37', 'wanderers', 1, 0, 1, false, 'Wanderer Acorn (explorer): on (1) or off (0) in every world'],
+  ['wan_w_38', 'wanderers', 1, 0, 1, false, 'Wanderer Nettle (woodcutter): on (1) or off (0) in every world'],
+  ['wan_w_39', 'wanderers', 1, 0, 1, false, 'Wanderer Sorrel (angler): on (1) or off (0) in every world'],
+  ['wan_w_40', 'wanderers', 1, 0, 1, false, 'Wanderer Elder (diver): on (1) or off (0) in every world'],
+  ['wan_k_explorer', 'wanderers', 1, 0, 1, false, 'Kind explorer: on (1) or off (0)'],
+  ['wan_k_woodcutter', 'wanderers', 1, 0, 1, false, 'Kind woodcutter: on (1) or off (0)'],
+  ['wan_k_angler', 'wanderers', 1, 0, 1, false, 'Kind angler: on (1) or off (0)'],
+  ['wan_k_camper', 'wanderers', 1, 0, 1, false, 'Kind camp builder: on (1) or off (0)'],
+  ['wan_k_diver', 'wanderers', 1, 0, 1, false, 'Kind dungeon diver: on (1) or off (0)'],
+  ['wan_k_courier', 'wanderers', 1, 0, 1, false, 'Kind courier: on (1) or off (0)'],
+  ['wan_k_treasure', 'wanderers', 1, 0, 1, false, 'Kind treasure hunter: on (1) or off (0)'],
+  ['wan_k_birder', 'wanderers', 1, 0, 1, false, 'Kind bird watcher: on (1) or off (0)'],
+  ['wan_k_stones', 'wanderers', 1, 0, 1, false, 'Kind stone collector: on (1) or off (0)'],
+  ['wan_k_mapmaker', 'wanderers', 1, 0, 1, false, 'Kind map maker: on (1) or off (0)'],
+  ['wan_k_gardener', 'wanderers', 1, 0, 1, false, 'Kind gardener: on (1) or off (0)'],
+  ['wan_k_minstrel', 'wanderers', 1, 0, 1, false, 'Kind minstrel: on (1) or off (0)'],
+  ['wan_mix_explore', 'wanderers', 100, 0, 400, false, 'Activity mix, exploring: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_chop', 'wanderers', 100, 0, 400, false, 'Activity mix, chopping wood: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_gather', 'wanderers', 100, 0, 400, false, 'Activity mix, gathering: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_fish', 'wanderers', 100, 0, 400, false, 'Activity mix, fishing: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_camp', 'wanderers', 100, 0, 400, false, 'Activity mix, camping: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_carry', 'wanderers', 100, 0, 400, false, 'Activity mix, carrying a parcel: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_birds', 'wanderers', 100, 0, 400, false, 'Activity mix, watching birds: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_view', 'wanderers', 100, 0, 400, false, 'Activity mix, looking at the view: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_tune', 'wanderers', 100, 0, 400, false, 'Activity mix, playing a tune: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_mix_dive', 'wanderers', 100, 0, 400, false, 'Activity mix, diving into a humstone: 100 = the built-in share, 0 = never, 200 = twice as often'],
+  ['wan_l_h1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Hello, hero! Lovely day for a walk."'],
+  ['wan_l_h2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Oh, hello! Mind the lantern, it is warm."'],
+  ['wan_l_h3', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Well met! Have you been far today?"'],
+  ['wan_l_b1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Busy, busy! Come and see me later."'],
+  ['wan_l_b2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Shh, I am nearly done here."'],
+  ['wan_l_b3', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Almost finished. Then off I go!"'],
+  ['wan_l_t1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Thank you, friend!"'],
+  ['wan_l_t2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "That was kind of you."'],
+  ['wan_l_t3', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "You are a good hero."'],
+  ['wan_l_c1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Hooray!"'],
+  ['wan_l_c2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Well done, you!"'],
+  ['wan_l_r1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Zzz... back on the road at 3 o\'clock!"'],
+  ['wan_l_r2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Resting by the fire. See you later!"'],
+  ['wan_l_k1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "You are a good friend." (heart)'],
+  ['wan_l_k2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "I like having you around!" (heart)'],
+  ['wan_l_f1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Hello again, friend!" (friend hello)'],
+  ['wan_l_f2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Oh, it is you! Good to see you." (friend hello)'],
+  ['wan_l_j1', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Lead the way, friend!" (coming along)'],
+  ['wan_l_j2', 'wanderers', 1, 0, 1, false, 'Line on (1) or off (0): "Off on an adventure together!" (coming along)'],
+  ['wan_hearts_day', 'wanderers', 2, 1, 5, false, 'Hearts a hero can get from one wanderer in a day'],
+  ['wan_book_max', 'wanderers', 12, 1, 40, false, 'Wanderers in the Companion book at most'],
+  ['wan_recruit_hearts', 'wanderers', 3, 1, 5, false, 'Hearts before Ask to come along shows'],
+  ['wan_help_cap', 'wanderers', 10, 0, 100, false, 'Things a companion can chop for a hero in an hour at most'],
+  ['wan_help_secs', 'wanderers', 60, 10, 600, false, 'Seconds of help for a heart'],
+  ['wan_dmg', 'wanderers', 50, 0, 100, false, 'A companion\'s hit, percent of a hero\'s hit'],
+  ['wan_team_pts', 'wanderers', 1, 0.5, 2, true, 'Team points rate when a companion is in the team (solo rate 1)'],
+  ['wan_away_min', 'wanderers', 30, 1, 240, false, 'Minutes with the hero gone before a companion goes back to their day'],
+  ['air_crew_min', 'aircrew', 3, 2, 20, false, 'Crew aboard besides the captain, at least (an engineer and a lookout are always aboard)'],
+  ['air_crew_max', 'aircrew', 9, 2, 20, false, 'Crew aboard besides the captain, at most (longer airships, 64 to 96 blocks, have more)'],
+  ['air_crew_watch_min', 'aircrew', 1, 1, 6, false, 'Rounds a crew works before the next crew comes aboard at a Lanternmast, at least'],
+  ['air_crew_watch_max', 'aircrew', 3, 1, 6, false, 'Rounds a crew works before the next crew comes aboard, at most'],
+  ['air_pass_avg', 'aircrew', 6, 0, 24, true, 'Travellers aboard on average'],
+  ['air_pass_min', 'aircrew', 0, 0, 24, false, 'Travellers aboard, never fewer'],
+  ['air_pass_max', 'aircrew', 16, 0, 24, false, 'Travellers aboard, never more (and never more than the airship has room for)'],
+  ['air_pass_rush', 'aircrew', 1.5, 0.5, 3, true, 'More travellers boarding in the castle day\'s Morning work and Evening feast'],
+  ['air_pass_mast', 'aircrew', 1.3, 0.1, 3, true, 'Boarding at Lanternmasts (more than 1: busier)'],
+  ['air_pass_isle', 'aircrew', 0.7, 0.1, 3, true, 'Boarding at islands (less than 1: quieter)'],
+  ['air_pass_festival', 'aircrew', 1.3, 0.5, 3, true, 'More travellers in the winter festival (18 December to 7 January)'],
+  ['air_pass_trip_min', 'aircrew', 1, 1, 12, false, 'Stops a traveller rides, at least'],
+  ['air_pass_trip_max', 'aircrew', 6, 1, 12, false, 'Stops a traveller rides, at most'],
+  ['air_rig_max', 'aircrew', 10, 0, 30, false, 'Nearest people aboard drawn as 3D heroes (lower it if phones get slow)'],
+  ['air_people_near', 'aircrew', 60, 0, 200, false, 'People are drawn only on airships within this many blocks'],
+  ['air_lives_on', 'aircrew', 0, 0, 1, false, 'AI-written crew days (part F): off (0). Waits for the weekly writer, which is not built yet: turning it on changes nothing for now'],
+  ['air_variants', 'aircrew', 2, 1, 4, false, 'AI-written crew days: day plans for each airship kind and day (used once the writer is built)'],
+  // SPEC-142: learn from how everyone plays (anonymous weekly counts, table wanderer_habits, counted every Monday 03:00 Toronto)
+  ['wan_learn', 'wanderers', 1, 0, 1, false, 'Learn from this week: Monday\'s count is used (1), or kept aside so wanderers keep the week last used (0)'],
+  ['wan_learn_min', 'wanderers', 50, 2, 10000, false, 'Smallest group used: a habit is kept only when at least this many different games gave it'],
+  ['wan_learn_mix', 'wanderers', 70, 0, 100, false, 'How much wanderers follow the habits, percent (the rest is the built-in mix)'],
+  ['wan_learn_builtin', 'wanderers', 0, 0, 1, false, 'Use built-in mix (1): wanderers ignore the habits and the busiest hours'],
+  ['sky_chore_gems_min', 'skydo', 1, 0, 50, false, 'Gems for one crew chore, at least (rolled)'],
+  ['sky_chore_gems_max', 'skydo', 3, 0, 50, false, 'Gems for one crew chore, at most (rolled)'],
+  ['sky_chore_gems_day', 'skydo', 10, 0, 500, false, 'Most gems a day from chores (after that, a thank-you only)'],
+  ['sky_chore_taps_min', 'skydo', 3, 1, 20, false, 'Taps or steps a chore takes, at least (rolled)'],
+  ['sky_chore_taps_max', 'skydo', 6, 1, 20, false, 'Taps or steps a chore takes, at most (rolled)'],
+  ['sky_spot_day', 'skydo', 10, 1, 50, false, 'Things a hero can spot through the telescope in a day'],
+  ['sky_spot_badge', 'skydo', 10, 1, 200, false, 'Spots for the Sky spotter badge'],
+  ['sky_stamp_round_tickets', 'skydo', 1, 0, 5, false, 'Sky tickets for a full round of stamps'],
+  ['sky_stamp_rounds_week', 'skydo', 1, 0, 7, false, 'Rewarded rounds of stamps a week'],
+  ['sky_parcel_chance', 'skydo', 0.3, 0, 1, true, 'Chance a parcel is offered on a leg (0.3 = 30%; at most one a leg)'],
+  ['sky_parcel_tickets_day', 'skydo', 1, 0, 3, false, 'Parcels a day that give a sky ticket (the first ones)'],
+  ['sky_parcel_gems_min', 'skydo', 3, 0, 100, false, 'Gems for a later parcel, at least (rolled)'],
+  ['sky_parcel_gems_max', 'skydo', 6, 0, 100, false, 'Gems for a later parcel, at most (rolled)'],
+  ['sky_parcel_day', 'skydo', 5, 0, 20, false, 'Most parcels a day'],
+  ['sky_song_chance', 'skydo', 0.5, 0, 1, true, 'Chance the captain sings when leaving a stop (0.5 = 50%; at most once a leg)'],
+  // SPEC-151: the Merchant's moon flowers (Market prices, gems) and the Glow lights card. Every change: who, when, Undo and a marker on the economy chart
+  ['glow_gold', 'moonshop', 5, 1, 99, false, 'Amberhush seedling (gems)'], ['glow_pink', 'moonshop', 8, 1, 99, false, 'Rosewick seedling (gems)'], ['glow_blue', 'moonshop', 8, 1, 99, false, 'Moonlilt seedling (gems)'], ['glow_jar', 'moonshop', 3, 1, 99, false, 'Empty jar (gems)'],
+  ['glow_radius', 'glow', 6, 2, 16, false, 'Blocks a moon flower lights around it (glow_radius)'], ['glow_power', 'glow', 2, 0.2, 8, true, 'Brightness of a moon flower (glow_power)'],
+  ['glow_day', 'glow', 0.15, 0, 1, true, 'Light in open daylight, share of full (glow_day; full under a roof)'], ['glow_real_max', 'glow', 8, 0, 8, false, 'Lights nearest the hero that cast real light (glow_real_max, at most 8)'],
+  ['glow_bugs', 'glow', 7, 3, 20, false, 'Moonmotes a flower calls, give or take 2 (glow_bugs)'], ['glow_bugs_max', 'glow', 200, 0, 400, false, 'Moonmotes drawn at once, nearest first (glow_bugs_max)'],
+  ['glow_arrive_s', 'glow', 10, 1, 60, false, 'Seconds the moonmotes take to arrive (glow_arrive_s)'], ['glow_world_max', 'glow', 400, 0, 5000, false, 'Planted flowers and jars in a world, at most (glow_world_max)'],
+  ['glow_chunk_max', 'glow', 24, 0, 200, false, 'Planted flowers and jars in one 16 x 16 chunk, at most (glow_chunk_max)'], ['glow_pick_day', 'glow', 1, 0, 10, false, 'Seedlings a hero can pick a day from each wild patch (glow_pick_day)'],
+  ['glow_patch_gap_min', 'glow', 80, 30, 500, false, 'Wild patches along lake shores: gap at least (blocks)'], ['glow_patch_gap_max', 'glow', 160, 30, 1000, false, 'Wild patches along lake shores: gap at most (blocks)'],
+  ['castle_jars', 'glow', 6, 0, 20, false, 'Moon jars hanging in a castle (castle_jars)'], ['castle_jars_great', 'glow', 12, 0, 30, false, 'Moon jars hanging in a great castle (castle_jars_great)'], ['castle_jar_take', 'glow', 2, 0, 20, false, 'Castle jars a hero can take from each castle per castle day (castle_jar_take)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel (owner only)', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN (owner only)', []], ['portal', 'Parent portal (owner only)', []], ['signin', 'Sign-in (owner only)', []], ['help', 'Help centre (owner only)', []], ['purchases', 'Purchases and refunds (owner only)', []], ['engine', 'Purchase engine and AI costs (owner only)', []], ['signup', 'Parent sign-up and plans (owner only)', []], ['products', 'Products (owner only)', []], ['supporter', 'Supporter packages (owner only)', ['supporter_chest']], ['heroes', '3D heroes (owner only)', []], ['quests', 'Quests (owner only)', ['dungeon']], ['dungeons', 'Dungeons (owner only)', []], ['puzzles', 'Puzzle rooms (owner only)', []], ['points', 'Dungeon points (owner only)', []], ['firstdive', 'First dive (owner only)', []], ['jump', 'Jumping and climbing (owner only)', []], ['catapult', 'Catapult range (owner only)', []], ['towns', 'Castle towns, new worlds only (owner only)', []], ['staff', 'Castle staff (owner only)', ['castle_chore']], ['lives', 'Staff lives, AI (owner only)', []], ['chats', 'Castle chats, AI (owner only)', []], ['learning', 'Learning subjects and French (owner only)', []], ['map', 'Map and travel (owner only)', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks (owner only)', []], ['worlds', 'Shared worlds (owner only)', []]];
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN', []], ['portal', 'Parent portal', []], ['signin', 'Sign-in', []], ['help', 'Help centre', []], ['purchases', 'Purchases and refunds', []], ['engine', 'Purchase engine and AI costs', []], ['signup', 'Parent sign-up and plans', []], ['products', 'Products', []], ['supporter', 'Supporter packages', ['supporter_chest']], ['heroes', '3D heroes', []], ['quests', 'Quests', ['dungeon']], ['dungeons', 'Dungeons', []], ['puzzles', 'Puzzle rooms', []], ['points', 'Dungeon points', []], ['firstdive', 'First dive', []], ['jump', 'Jumping and climbing', []], ['run', 'Running and stamina', []], ['ctl', 'Game controllers', []], ['catapult', 'Catapult range', []], ['towns', 'Castle towns, new worlds only', []], ['staff', 'Castle staff', ['castle_chore']], ['lives', 'Staff lives, AI', []], ['chats', 'Castle chats, AI', []], ['learning', 'Learning subjects and French', []], ['map', 'Map and travel', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks', []], ['worlds', 'Shared worlds', []], ['wanderers', 'Wanderers', []], ['aircrew', 'Sky crew', []], ['skydo', 'Sky things to do', ['sky_chore', 'sky_parcel']], ['moonshop', 'Moon flowers at the Merchant', ['moon']], ['glow', 'Glow lights', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts', mirelo: 'teachLiveParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -2201,18 +2377,323 @@ function showCurve(part) {
   el.innerHTML = c.some(x => typeof x === 'number' && !Number.isFinite(x)) ? 'Check the numbers.' : '<table><tr>' + c.map((x, i) => `<td class="muted">${part === 'castle' ? 'Step ' : '+'}${i + 1}</td>`).join('') + '</tr><tr>' + c.map(x => `<td>${esc(x)}</td>`).join('') + '</tr></table>';
 }
 function renderMarket() {
+  // SPEC-154 part D: every group is one closed line (name, N numbers, N changed, Not saved, ★) until tapped; values typed
+  // but not saved stay while the owner moves between sections (marketTyped) and through a save of another group.
+  const html = {};
   const card = ([part, name, reasons]) => {
     const t = reasons.reduce((a, r) => ({ e: a.e + ((marketTotals[r] || {}).earned || 0), s: a.s + ((marketTotals[r] || {}).spent || 0) }), { e: 0, s: 0 });
-    return `<div class="card" style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>${esc(name)}</b><span class="row"><button class="secondary" data-msave="${part}">Save</button><button class="secondary" data-mreset="${part}">Back to starting values</button></span></div>` +
+    const val = r => marketTyped[r[0]] !== undefined ? marketTyped[r[0]] : marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2];
+    return `<details class="ogrp" data-ogroup="${part}"${marketOpen.has(part) ? ' open' : ''}><summary><b>${esc(name)}</b>${OWNER_PART_SEC[part] ? '' : ' <span class="onot">No section yet</span>'}<span class="ometa" id="gmeta_${part}">${groupMeta(part)}</span>${pinBtn('g:' + part, name)}</summary>` +
+      `<div class="row" style="justify-content:flex-end"><button class="secondary" data-msave="${part}">Save</button><button class="secondary" data-mreset="${part}">Back to starting values</button></div>` +
       (reasons.length ? `<div class="muted">Last 14 days (Insights): ${t.e.toLocaleString('en-US')} gems earned, ${t.s.toLocaleString('en-US')} gems spent.</div>` : '') +
-      '<table style="margin-top:6px">' + MARKET.filter(r => r[1] === part).map(r => `<tr><td>${esc(r[6])}</td><td><input data-mk="${r[0]}" type="number" min="${r[3]}" max="${r[4]}" step="${r[5] ? '0.1' : '1'}" value="${marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2]}" style="max-width:110px"></td><td class="muted">Starts at ${r[2]} (${r[3]} to ${r[4]})</td></tr>`).join('') + '</table>' +
+      '<table style="margin-top:6px">' + MARKET.filter(r => r[1] === part).map(r => `<tr data-mkrow="${r[0]}"><td>${esc(r[6])}</td><td><input data-mk="${r[0]}" type="number" min="${r[3]}" max="${r[4]}" step="${r[5] ? '0.1' : '1'}" value="${val(r)}" style="max-width:110px"></td><td class="muted">Starts at ${r[2]} (${r[3]} to ${r[4]})</td></tr>`).join('') + '</table>' +
       (part === 'blacksmith' || part === 'castle' ? `<div id="curve_${part}" class="muted" style="overflow:auto;margin-top:6px"></div>` : '') +
-      `<div id="mmsg_${part}" class="muted"></div></div>`;
+      (part === 'wanderers' ? '<div id="wanHabits" style="overflow:auto;margin-top:8px"></div>' : '') +   // SPEC-142
+      `<div id="mmsg_${part}" class="muted"></div></details>`;
   };
-  $('marketParts').innerHTML = MARKET_PARTS.filter(p => !MARKET_ELSEWHERE[p[0]]).map(card).join('');
-  for (const p of MARKET_PARTS) if (MARKET_ELSEWHERE[p[0]] && $(MARKET_ELSEWHERE[p[0]])) $(MARKET_ELSEWHERE[p[0]]).innerHTML = card(p);
+  for (const p of MARKET_PARTS) {
+    if (MARKET_ELSEWHERE[p[0]]) { if ($(MARKET_ELSEWHERE[p[0]])) $(MARKET_ELSEWHERE[p[0]]).innerHTML = card(p); continue; }
+    const box = ownerSecOf(p[0]) === 'gems' ? 'marketParts' : 'mparts_' + ownerSecOf(p[0]);
+    html[box] = (html[box] || '') + card(p);
+  }
+  for (const box of ['marketParts', ...OWNER_SECS.map(s => 'mparts_' + s[0])]) if (document.getElementById(box) || box === 'marketParts') $(box).innerHTML = html[box] || '';
   showCurve('blacksmith'); showCurve('castle');
+  wanHabitsShow();
+  ownerFindRun();
 }
+// ---- A calmer owner tab (SPEC-154) ----
+// Owner admin has a side menu of 8 sections and Change log (all); only the chosen one shows, at /parents#owner/<section>, and
+// #owner alone opens the last one used on this device (Today the first time). Every card sits in one section in
+// www/owner-admin.html (data-osec; an owner card is a .card with an id, not inside another card); every setting group names its section here (OWNER_PART_SEC). A section's cards
+// load their data the first time it opens (OWNER_LOADS), and Today only the cards its tiles read: each call runs once a page
+// load, and the cards' own buttons reload what they change. Pins are the owner's own setting (owner_text_settings key
+// owner_pins, migration 0075, read and written by the owner's account only). Nothing here changes a setting, a value, a log
+// or Undo: only where things are shown. scripts/tests/owner-sections.test.mjs checks the sections.
+const OWNER_SECS = [['today', 'Today'], ['safety', 'Players and safety'], ['money', 'Money'], ['gems', 'Gems economy'], ['tuning', 'Game tuning'],
+  ['content', 'Content and AI'], ['site', 'Website, store and emails'], ['health', 'Health and metrics'], ['log', 'Change log (all)']];
+const OWNER_PART_SEC = {
+  grownup: 'safety', signin: 'safety', portal: 'safety', worlds: 'safety',
+  purchases: 'money', engine: 'money', signup: 'money', products: 'money', supporter: 'money',
+  vendors: 'gems', moonshop: 'gems', missions: 'gems', dyes: 'gems', blacksmith: 'gems', alchemist: 'gems', tailor: 'gems', boatmaker: 'gems', castle: 'gems', selling: 'gems', badges: 'gems',
+  trees: 'tuning', heroes: 'tuning', quests: 'tuning', dungeons: 'tuning', puzzles: 'tuning', points: 'tuning', firstdive: 'tuning', jump: 'tuning', run: 'tuning', ctl: 'tuning',
+  catapult: 'tuning', towns: 'tuning', staff: 'tuning', map: 'tuning', sky: 'tuning', aircrew: 'tuning', skydo: 'tuning', wanderers: 'tuning', glow: 'tuning',
+  lives: 'content', chats: 'content', learning: 'content', mirelo: 'content', story: 'content',
+  rate: 'site', help: 'site',
+};
+const ownerSecOf = part => OWNER_PART_SEC[part] || 'tuning';   // a group with no section shows under Game tuning, labelled "No section yet"
+const ownerSecName = id => (OWNER_SECS.find(s => s[0] === id) || ['', ''])[1];
+const OWNER_LOADS = {
+  today: ['market', 'events', 'reports', 'refunds', 'lang', 'help', 'engine', 'emails'],
+  safety: ['market', 'reports', 'worlds', 'trading', 'pinResets', 'help'],
+  money: ['market', 'engine', 'supporters', 'planCounts', 'refunds'],
+  gems: ['market', 'catalog', 'merchant'],
+  tuning: ['market', 'gap', 'merchant', 'dragons'],
+  content: ['market', 'mirelo', 'teachLive', 'facts', 'lives', 'lang'],
+  site: ['market', 'site', 'share', 'force', 'emails', 'teachers'],
+  health: ['events', 'cloud', 'startFails', 'debug'],
+  log: ['market', 'site'],
+};
+const OWNER_LOADERS = {
+  market: () => loadMarketPrices().catch(e => { $('marketMsg').textContent = 'Not available: ' + e.message; }),
+  events: () => loadOwnerEvents(),
+  reports: () => loadReports().catch(e => { $('reportMsg').textContent = 'Reports not available: ' + e.message; }),
+  refunds: () => loadRefunds().catch(() => {}),
+  lang: () => loadLangCard().catch(e => { $('langMsg').textContent = 'Not available: ' + e.message; }),
+  help: () => loadHelpCounts().catch(() => {}),
+  engine: () => loadEngine().catch(() => {}),
+  emails: () => loadParentEmails().catch(() => {}),
+  worlds: () => loadWorldsAdmin().catch(e => { $('worldsMsg').textContent = 'Not available: ' + e.message; }),
+  trading: () => loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; }),
+  pinResets: () => loadPinResets().catch(() => {}),
+  supporters: () => loadSupporters().catch(() => {}),
+  planCounts: () => loadPlanCounts().catch(e => { $('planCounts').textContent = 'Not available: ' + e.message; }),
+  catalog: () => loadCatalog().catch(() => {}),
+  merchant: () => loadMerchantCards(),
+  gap: () => loadCastleGap(),
+  dragons: () => loadDragons().catch(() => {}),
+  mirelo: () => loadMirelo().catch(() => {}),
+  teachLive: () => loadTeachLive().catch(e => { $('teachLiveMsg').textContent = 'Not available: ' + e.message; }),
+  facts: () => loadFacts().catch(() => {}),
+  lives: () => loadLives().catch(e => { $('livesMsg').textContent = 'Not available: ' + e.message; }),
+  site: () => loadSiteCard().catch(e => { $('siteMsg').textContent = 'Not available: ' + e.message; }),
+  share: () => loadShare().catch(() => {}),
+  force: () => loadForceDays(),
+  teachers: () => loadTeachers().catch(() => {}),
+  cloud: () => loadCloudSizes().catch(e => { $('cloudSizes').textContent = 'Not available: ' + e.message; }),
+  startFails: () => loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; }),
+  debug: () => loadDebugLog(),
+};
+const OWNER_NO_MARKET = new Set(['events', 'cloud', 'startFails', 'debug']);   // the rest may read the settings (marketNow): they wait for them
+const ownerRuns = new Map();
+function ownerRun(k) {
+  if (!ownerRuns.has(k)) ownerRuns.set(k, (OWNER_NO_MARKET.has(k) || k === 'market' ? Promise.resolve() : ownerRun('market')).then(() => OWNER_LOADERS[k]()).catch(() => {}));
+  return ownerRuns.get(k);
+}
+function ownerLoad(sec) { for (const k of OWNER_LOADS[sec] || []) ownerRun(k); ownerPinsLoad(); }
+let ownerSec = null;
+function ownerSecShow(want) {
+  let sec = OWNER_SECS.some(s => s[0] === want) ? want : null;
+  if (!sec) { try { sec = localStorage.getItem('drenerics.ownerSec'); } catch (e) {} }
+  if (!OWNER_SECS.some(s => s[0] === sec)) sec = 'today';
+  ownerSec = sec;
+  for (const el of document.querySelectorAll('#partOwner .osec')) el.classList.toggle('hide', el.dataset.osec !== sec);
+  for (const b of document.querySelectorAll('#ownerSecList [data-osecgo]')) b.setAttribute('aria-current', String(b.dataset.osecgo === sec));
+  if (document.getElementById('ownerSecPick')) $('ownerSecPick').value = sec;
+  try { localStorage.setItem('drenerics.ownerSec', sec); } catch (e) {}
+  if (portalIsOwner && document.getElementById('partOwner').dataset.loaded) { ownerFoldSetup(); todayShow(); ownerLoad(sec); ownerFindRun(); }
+  return sec;
+}
+$('partOwner').addEventListener('click', e => {
+  const g = e.target.closest('[data-osecgo]');
+  if (g) { e.preventDefault(); showPart('owner/' + g.dataset.osecgo); }
+});
+$('partOwner').addEventListener('change', e => { if (e.target.id === 'ownerSecPick') showPart('owner/' + e.target.value); });
+addEventListener('hashchange', () => { if (portalIsOwner && /^#owner(\/|$)/.test(location.hash)) showPart(location.hash.slice(1)); });
+
+// Part B: Today's to-do tiles, from the numbers the cards already load. A tile waits for its number ("Waiting for numbers"), a red
+// edge when something waits, green when nothing does; the menu shows the same counts beside the sections.
+const TODAY_TILES = [
+  ['reports', 'Player reports waiting', 'safety'], ['refunds', 'Refund requests waiting', 'money'], ['lang', 'Lines waiting for a person (Languages)', 'content'],
+  ['errors', 'New errors since yesterday', 'health'], ['help', 'Help centre messages (last 7 days)', 'safety'], ['ai', 'AI spend this month', 'money'],
+  ['emails', 'Parent emails', 'site'], ['active', 'Active players this week (visits)', 'health'],
+];
+const TODAY_COUNTS = { reports: true, refunds: true, lang: true, errors: true, help: true };   // tiles whose number is a count of things waiting
+const TODAY = {};
+function todaySet(key, v) { TODAY[key] = typeof v === 'object' && v !== null ? v : { n: v }; todayShow(); }
+function todayShow() {
+  if (!document.getElementById('todayTiles')) return;
+  $('todayTiles').innerHTML = TODAY_TILES.map(([k, label, sec]) => {
+    const t = TODAY[k], wait = t ? (t.wait !== undefined ? t.wait : TODAY_COUNTS[k] && t.n > 0) : false;
+    const cls = !t ? '' : wait ? ' owait' : TODAY_COUNTS[k] || t.wait === false ? ' ook' : '';
+    return `<button type="button" class="otile${cls}" data-osecgo="${sec}"><span>${esc(label)}</span><b>${t ? esc(t.text !== undefined ? t.text : t.n) : ''}</b>` +
+      `<span>${t ? esc(t.sub || ownerSecName(sec)) : 'Waiting for numbers'}</span></button>`;
+  }).join('');
+  const per = {};
+  for (const [k, , sec] of TODAY_TILES) if (TODAY_COUNTS[k] && TODAY[k]) per[sec] = (per[sec] || 0) + (TODAY[k].n || 0);
+  for (const b of document.querySelectorAll('[data-osecn]')) { const n = per[b.dataset.osecn] || 0; b.textContent = n; b.classList.toggle('hide', !n); }
+}
+async function loadHelpCounts() {
+  const { data, error } = await sb.rpc('support_message_counts');
+  $('helpCounts').innerHTML = error ? 'Not set up in the database yet (migration 0041).' : (data || []).length ? '<table><tr><th>Day</th><th>Kind</th><th>Topic</th><th>Messages</th></tr>' + data.map(r => `<tr><td>${esc(r.day)}</td><td>${r.kind === 'problem' ? 'A child tapped' : 'A grown-up wrote'}</td><td>${esc(r.topic)}</td><td>${r.n}</td></tr>`).join('') + '</table>' : 'No messages in the last 30 days.';
+  if (!error) { const from = new Date(Date.now() - 7 * DAY).toISOString().slice(0, 10); todaySet('help', { n: (data || []).filter(r => String(r.day) >= from).reduce((a, r) => a + Number(r.n || 0), 0), sub: 'Reply from the support inbox' }); }
+}
+
+// Change log (all): every saved change of the setting groups, newest first, with Undo and a filter by section; Today shows the 5 newest
+let marketLogRows = [];
+function ownerLogRow(r) {
+  const row = MARKET.find(x => x[0] === r.key) || [r.key, '', '', '', '', '', r.key];
+  return `<tr><td>${esc(row[6])}<div class="muted">${esc(ownerSecName(ownerSecOf(row[1])))}</div></td><td>${r.old_value ?? '(start)'}</td><td>${r.new_value ?? '(start)'}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.auto ? 'Automatic' : 'Owner'}</td><td><button class="secondary" data-undo="${r.id}">Undo</button></td></tr>`;
+}
+const OWNER_LOG_HEAD = '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>';
+function ownerLogShow() {
+  const f = document.getElementById('ologSec') ? $('ologSec').value : '';
+  const rows = marketLogRows.filter(r => !f || ownerSecOf((MARKET.find(x => x[0] === r.key) || [])[1]) === f);
+  $('marketLog').innerHTML = rows.length ? OWNER_LOG_HEAD + rows.map(ownerLogRow).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
+  $('siteLogAllBox').classList.toggle('hide', !!f && f !== 'site');
+  $('todayLog').innerHTML = marketLogRows.length ? OWNER_LOG_HEAD + marketLogRows.slice(0, 5).map(ownerLogRow).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
+}
+$('partOwner').addEventListener('change', e => { if (e.target.id === 'ologSec') ownerLogShow(); });
+
+// Part D: a group's closed line, and long cards that start closed
+const marketTyped = {}, marketOpen = new Set();
+function groupMeta(part) {
+  const rows = MARKET.filter(r => r[1] === part);
+  const changed = rows.filter(r => marketNow[r[0]] !== undefined && marketNow[r[0]] !== r[2]).length;
+  const unsaved = rows.some(r => marketTyped[r[0]] !== undefined && String(marketTyped[r[0]]) !== String(marketNow[r[0]] !== undefined ? marketNow[r[0]] : r[2]));
+  return `${rows.length} number${rows.length === 1 ? '' : 's'}` + (changed ? ` · <span class="ochg">${changed} changed</span>` : '') + (unsaved ? ' · <span class="onot">Not saved</span>' : '');
+}
+function groupMetaShow(part) { const el = part && document.getElementById('gmeta_' + part); if (el) el.innerHTML = groupMeta(part); }
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.ogroup) { if (d.open) marketOpen.add(d.dataset.ogroup); else marketOpen.delete(d.dataset.ogroup); } }, true);
+const OWNER_LONG = new Set(['reportsCard', 'worldsCard', 'tradingCard', 'engineCard', 'supporterCard', 'aiCostsCard', 'factsCard', 'livesCard', 'langCard', 'teachLiveCard', 'catalogCard', 'teacherCard', 'visitsCard', 'siteCard']);
+// The owner cards: every .card with an id in a section (not Today's own cards), not inside another card
+const ownerCards = () => [...document.querySelectorAll('#partOwner .osec .card[id]')].filter(c => !c.parentElement.closest('.card') && c.closest('.osec').dataset.osec !== 'today');
+function ownerFoldSetup() {
+  for (const c of ownerCards()) {
+    if (c.dataset.ofold) continue;
+    c.dataset.ofold = '1';
+    const t = c.querySelector('b'); if (!t) continue;
+    if (t.parentElement === c) { const w = document.createElement('div'); w.className = 'ocardsum'; c.insertBefore(w, t); w.appendChild(t); }   // the closed line keeps the title, ★ and Open
+    t.insertAdjacentHTML('afterend', pinBtn('c:' + c.id, t.textContent) + (OWNER_LONG.has(c.id) ? '<button type="button" class="secondary ofold" data-ofold="1" aria-expanded="false">Open</button>' : ''));
+    if (OWNER_LONG.has(c.id)) c.classList.add('oclosed');
+  }
+  pinsMark();
+}
+function ownerCardOpen(c, open) { c.classList.toggle('oclosed', !open); const b = c.querySelector('[data-ofold]'); if (b) { b.textContent = open ? 'Close' : 'Open'; b.setAttribute('aria-expanded', String(open)); } }
+$('partOwner').addEventListener('click', e => { const b = e.target.closest('[data-ofold]'); if (b) { const c = b.closest('.card[id]'); ownerCardOpen(c, c.classList.contains('oclosed')); } });
+
+// Pins (★): kept on the owner's account (owner_text_settings, key owner_pins: "g:<group>" and "c:<card>", comma-separated, 300 letters
+// at most). Until migration 0075 is applied the row does not exist: pins are then kept on this device, and the card says so.
+let ownerPins = [], ownerPinsWhere = null, ownerPinsAsked = false;
+const pinBtn = (id, name) => `<button type="button" class="opin" data-pin="${esc(id)}" aria-pressed="false" aria-label="Pin ${esc(name)} to Today" title="Pin to Today">&#9733;</button>`;
+const pinOk = id => /^[gc]:[A-Za-z0-9_]{1,40}$/.test(id);
+async function ownerPinsLoad() {
+  if (ownerPinsAsked) return; ownerPinsAsked = true;
+  let list = null;
+  try { const { data, error } = await sb.from('owner_text_settings').select('value').eq('key', 'owner_pins').maybeSingle(); if (!error && data) { list = data.value; ownerPinsWhere = 'account'; } } catch (e) {}
+  if (list === null) { ownerPinsWhere = 'device'; try { list = localStorage.getItem('drenerics.ownerPins') || ''; } catch (e) { list = ''; } }
+  ownerPins = String(list || '').split(',').filter(pinOk);
+  pinsMark();
+}
+function pinName(id) {
+  const [k, x] = [id[0], id.slice(2)];
+  if (k === 'g') { const p = MARKET_PARTS.find(q => q[0] === x); return p ? [p[1], ownerSecName(ownerSecOf(x))] : null; }
+  const c = ownerCards().find(k => k.id === x); if (!c) return null;
+  const t = c.querySelector('b'), s = c.closest('.osec');
+  return [t ? t.textContent : x, s ? ownerSecName(s.dataset.osec) : ''];
+}
+function pinsMark() {
+  for (const b of document.querySelectorAll('#partOwner [data-pin]')) b.setAttribute('aria-pressed', String(ownerPins.includes(b.dataset.pin)));
+  if (!document.getElementById('todayPins')) return;
+  const items = ownerPins.map(id => [id, pinName(id)]).filter(x => x[1]);
+  $('todayPins').innerHTML = (items.length ? items.map(([id, [n, sec]]) => `<button type="button" class="secondary" data-ogo="${esc(id)}" style="margin:0 6px 6px 0">${esc(n)} <span class="muted">(${esc(sec)})</span></button>`).join('') : '<span class="muted">Nothing pinned yet.</span>') +
+    (ownerPinsWhere === 'device' ? '<div class="muted" style="margin-top:6px">Pins are kept on this device until the database step for pins (migration 0075) is applied.</div>' : '');
+}
+async function pinToggle(id) {
+  if (!pinOk(id)) return;
+  const next = ownerPins.includes(id) ? ownerPins.filter(x => x !== id) : ownerPins.concat(id), value = next.join(',');
+  if (value.length > 300) { $('todayPins').insertAdjacentHTML('beforeend', '<div class="muted">Not pinned: too many pins. Take one off first.</div>'); return; }
+  if (ownerPinsWhere === 'account') {
+    const { data, error } = await sb.from('owner_text_settings').update({ value, updated_at: new Date().toISOString() }).eq('key', 'owner_pins').select('key');
+    if (error || !data || !data.length) return;
+  } else { try { localStorage.setItem('drenerics.ownerPins', value); } catch (e) {} }
+  ownerPins = next; pinsMark(); ownerFindRun();
+}
+$('partOwner').addEventListener('click', e => {
+  const p = e.target.closest('[data-pin]');
+  if (p) { e.preventDefault(); e.stopPropagation(); pinToggle(p.dataset.pin); return; }
+  const g = e.target.closest('[data-ogo]');
+  if (g) ownerGo(g.dataset.ogo);
+});
+// Opens what a pin or a search result names: its section, its group or card, the row lit for 2 seconds
+function ownerGo(id) {
+  const [k, x] = [id[0], id.slice(2)];
+  let el = null, sec = null;
+  if (k === 'g' || k === 'k') {
+    const part = k === 'g' ? x : (MARKET.find(r => r[0] === x) || [])[1];
+    if (!part) return;
+    sec = MARKET_ELSEWHERE[part] ? (($(MARKET_ELSEWHERE[part]).closest && $(MARKET_ELSEWHERE[part]).closest('.osec')) || { dataset: {} }).dataset.osec : ownerSecOf(part);
+    showPart('owner/' + (sec || ownerSecOf(part)));
+    const d = document.querySelector(`#partOwner details[data-ogroup="${part}"]`);
+    if (d) { d.open = true; marketOpen.add(part); const c = d.closest('.card[id]'); if (c) ownerCardOpen(c, true); }
+    el = k === 'k' ? document.querySelector(`#partOwner [data-mkrow="${x}"]`) : d;
+  } else {
+    el = ownerCards().find(k => k.id === x); if (!el) return;
+    showPart('owner/' + el.closest('.osec').dataset.osec); ownerCardOpen(el, true);
+    const det = el.closest('details'); if (det) det.open = true;   // Builder tools
+  }
+  if (!el) return;
+  setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('ohit'); setTimeout(() => el.classList.remove('ohit'), 2000); }, 50);
+}
+
+// Part C: one search over card titles, group names, setting labels and keys, matched word by word (a word matches the start of a
+// word, any case), with the filters Changed from start and Pinned. In a section, groups that don't match are hidden.
+const findWords = t => String(t || '').toLowerCase().split(/[^a-z0-9_]+/).flatMap(w => w.includes('_') ? [w, ...w.split('_')] : [w]).filter(Boolean);
+const findHit = (q, hay) => { const w = findWords(hay); return q.every(x => w.some(y => y.startsWith(x)) || (x.includes('_') && w.includes(x))); };
+function ownerFindRun() {
+  if (!document.getElementById('ownerFind')) return;
+  const q = findWords($('ownerFind').value), chg = $('ownerFindChanged').checked, pin = $('ownerFindPinned').checked, out = [];
+  const changed = r => marketNow[r[0]] !== undefined && marketNow[r[0]] !== r[2];
+  const groupSec = part => { const box = MARKET_ELSEWHERE[part] && document.getElementById(MARKET_ELSEWHERE[part]); return box ? box.closest('.osec').dataset.osec : ownerSecOf(part); };
+  if (q.length || chg || pin) {
+    if (!chg) for (const c of ownerCards()) {
+      const t = c.querySelector('b'), name = t ? t.textContent : c.id;
+      if ((!pin || ownerPins.includes('c:' + c.id)) && (!q.length || findHit(q, name))) out.push(['c:' + c.id, name, 'Card · ' + ownerSecName(c.closest('.osec').dataset.osec)]);
+    }
+    for (const [part, name] of MARKET_PARTS) {
+      if (pin && !ownerPins.includes('g:' + part)) continue;
+      if (!chg && (!q.length || findHit(q, name))) out.push(['g:' + part, name, 'Settings · ' + ownerSecName(groupSec(part))]);
+      for (const r of MARKET.filter(x => x[1] === part)) if ((!chg || changed(r)) && (!q.length || findHit(q, r[6] + ' ' + r[0] + (q.length ? '' : '')))) out.push(['k:' + r[0], r[6], name + ' · ' + ownerSecName(groupSec(part)) + ' · ' + r[0] + (changed(r) ? ' · changed' : '')]);
+    }
+  }
+  const box = $('ownerFindOut');
+  box.classList.toggle('hide', !(q.length || chg || pin));
+  box.innerHTML = out.length ? `<div class="muted" style="padding:2px 8px">${out.length} found</div>` + out.slice(0, 60).map(([id, n, w]) => `<button type="button" data-ogo="${esc(id)}">${esc(n)}<small>${esc(w)}</small></button>`).join('') : '<div class="muted" style="padding:4px 8px">Nothing found.</div>';
+  // within the open section: hide the groups that don't match
+  const sec = document.querySelector(`#partOwner .osec[data-osec="${ownerSec}"]`); if (!sec) return;
+  let shown = 0, all = 0;
+  for (const d of sec.querySelectorAll('details[data-ogroup]')) {
+    const part = d.dataset.ogroup, name = (MARKET_PARTS.find(p => p[0] === part) || [part, part])[1], rows = MARKET.filter(r => r[1] === part);
+    const ok = (!pin || ownerPins.includes('g:' + part)) && (!chg || rows.some(changed)) && (!q.length || findHit(q, name) || rows.some(r => findHit(q, r[6] + ' ' + r[0])));
+    all++; if (ok) shown++;
+    d.classList.toggle('hide', !ok);
+  }
+  let note = sec.querySelector('.ocount');
+  if (!note) { sec.querySelector('.osechead').insertAdjacentHTML('afterend', '<div class="ocount"></div>'); note = sec.querySelector('.ocount'); }
+  note.textContent = all && (q.length || chg || pin) ? `${shown} group${shown === 1 ? '' : 's'} match` : '';
+}
+$('partOwner').addEventListener('input', e => { if (e.target.id === 'ownerFind') ownerFindRun(); });
+$('partOwner').addEventListener('change', e => { if (e.target.id === 'ownerFindChanged' || e.target.id === 'ownerFindPinned') ownerFindRun(); });
+// ---- end of a calmer owner tab ----
+// ---- Wanderer habits on the owner card (SPEC-142, EPIC-19) ----
+// This week's and last week's habits (the two newest weeks counted), and Use this week for a week kept aside. Counts only:
+// no game, child or world is in the table.
+const WAN_HABIT_WORDS = { games: 'Games counted', busy_start: 'Busiest hours start (Toronto)', share_dive: 'Dungeons', share_quest: 'Quests and errands', share_chop: 'Chopping and gathering',
+  share_fish: 'Fishing', share_build: 'Building', share_sky: 'Sky travel and catapults', set_gentle: 'Gentle', set_bold: 'Bold', set_daring: 'Daring' };
+const wanHabitWord = h => WAN_HABIT_WORDS[h] || (h.startsWith('quest_') ? 'Quest time ' + h.slice(6) : h.startsWith('run_min_') ? 'Run length, minutes (' + h.slice(8) + ')'
+  : h.startsWith('floor_min_') ? 'Minutes a floor (' + h.slice(10) + ')' : h.startsWith('hour_') ? 'Play at ' + h.slice(5) + ':00' : h);
+const wanHabitVal = (h, v) => /^(share_|quest_|set_|hour_)/.test(h) ? Math.round(v * 100) + '%' : h === 'busy_start' ? v + ':00 to ' + ((v + 8) % 24) + ':00' : String(v);
+async function wanHabitsShow() {
+  const el = $('wanHabits');
+  if (!el) return;
+  const { data, error } = await sb.from('wanderer_habits').select('week,habit,value,games,used').order('week', { ascending: false }).limit(200);
+  if (error) { el.innerHTML = '<span class="muted">The weekly habits are not ready yet (migration 0074).</span>'; return; }
+  const weeks = [...new Set((data || []).map(r => r.week))].slice(0, 2);
+  if (!weeks.length) { el.innerHTML = '<span class="muted">No weekly habits yet: the first count is made on Monday at 3 am Toronto, from groups of at least the smallest group above.</span>'; return; }
+  const by = {}; for (const r of data) if (weeks.includes(r.week)) (by[r.habit] = by[r.habit] || {})[r.week] = r;
+  const order = Object.keys(by).sort((a, b) => (WAN_HABIT_WORDS[a] ? 0 : 1) - (WAN_HABIT_WORDS[b] ? 0 : 1) || a.localeCompare(b));
+  const used = w => (data.find(r => r.week === w) || {}).used;
+  el.innerHTML = '<b>Weekly habits</b> <span class="muted">(anonymous counts of all players; a habit with fewer games than the smallest group keeps the week before)</span>' +
+    '<table><tr class="muted"><td>Habit</td>' + weeks.map((w, i) => `<td>${i ? 'Last week' : 'This week'} (from ${esc(w)})${used(w) ? '' : ` <button class="secondary" data-wanuse="${esc(w)}">Use this week</button>`}</td>`).join('') + '</tr>' +
+    order.map(h => `<tr><td>${esc(wanHabitWord(h))}</td>` + weeks.map(w => `<td>${by[h][w] ? esc(wanHabitVal(h, Number(by[h][w].value))) + ` <span class="muted">(${by[h][w].games} games)</span>` : '<span class="muted">(kept)</span>'}</td>`).join('') + '</tr>').join('') + '</table>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-wanuse]');
+  if (!b) return;
+  const { error } = await sb.from('wanderer_habits').update({ used: true }).eq('week', b.dataset.wanuse);
+  if (error) { b.textContent = 'Not saved'; return; }
+  wanHabitsShow();
+});
+// ---- end of wanderer habits on the owner card ----
 async function saveMarket(part, reset) {
   const rows = [];
   for (const r of MARKET.filter(x => x[1] === part)) {
@@ -2231,11 +2712,13 @@ async function saveMarket(part, reset) {
   if (part === 'trees' && !rising(['bush_b1', 'bush_b2', 'bush_b3', 'bush_b4'])) { $('mmsg_' + part).textContent = 'Not saved: each bush badge must need more kinds than the one before.'; return; }
   if (part === 'trees' && sumOf(['tree_common', 'tree_uncommon', 'tree_rare']) !== 100) { $('mmsg_' + part).textContent = 'Not saved: Common, Uncommon and Rare must add up to 100 percent.'; return; }
   const changed = rows.filter(r => marketNow[r.key] === undefined ? r.value !== MARKET.find(x => x[0] === r.key)[2] || reset : marketNow[r.key] !== r.value);
-  if (!changed.length) { $('mmsg_' + part).textContent = 'Nothing changed.'; return; }
+  const untype = () => { for (const r of MARKET.filter(x => x[1] === part)) delete marketTyped[r[0]]; groupMetaShow(part); };   // SPEC-154
+  if (!changed.length) { untype(); $('mmsg_' + part).textContent = 'Nothing changed.'; return; }
   const { data, error } = await sb.from('market_settings').upsert(changed).select('key,value');
   if (error) { $('mmsg_' + part).textContent = 'Not saved: ' + (/relation|does not exist/.test(error.message) ? 'the database is not ready yet (migration 0025).' : error.message); return; }
   if (!data || !data.length) { $('mmsg_' + part).textContent = 'Not saved: only the owner\'s account can change this.'; return; }
   for (const r of data) marketNow[r.key] = Number(r.value);
+  untype();
   await loadMarketPrices();
   $('mmsg_' + part).textContent = 'Saved. Running games use it within 5 minutes.';
 }
@@ -2249,14 +2732,13 @@ async function loadMarketPrices() {
   marketNow = {}; for (const r of st.data || []) marketNow[r.key] = Number(r.value);
   marketTotals = {}; for (const r of tot.data || []) marketTotals[r.part] = r;
   renderMarket();
-  const label = k => (MARKET.find(r => r[0] === k) || [k, '', '', '', '', '', k])[6];
-  $('marketLog').innerHTML = (log.data || []).length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + log.data.map(r =>
-    `<tr><td>${esc(label(r.key))}</td><td>${r.old_value ?? '(start)'}</td><td>${r.new_value ?? '(start)'}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.auto ? 'Automatic' : 'Owner'}</td><td><button class="secondary" data-undo="${r.id}">Undo</button></td></tr>`).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
+  // SPEC-154: the table is drawn by ownerLogShow (Change log (all), filtered by section)
   $('marketLog').dataset.log = JSON.stringify(log.data || []);
+  marketLogRows = log.data || []; ownerLogShow();   // SPEC-154: Change log (all) by section, and Today's last 5 changes
   const days = (snap.data || []).slice().reverse();
   $('marketChart').innerHTML = days.length ? snapChart(days, (log.data || []).filter(r => CHART_MARK_KEYS.has(r.key) || !CHART_NO_MARK.has((MARKET.find(x => x[0] === r.key) || [])[1])).map(r => r.changed_at.slice(0, 10))) : '<span class="muted">No daily snapshots yet: the first one is made after midnight (Toronto time).</span>';
 }
-const CHART_NO_MARK = new Set(['jump', 'catapult', 'staff', 'map']);   // SPEC-131: the world map's numbers are not economy numbers   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103), 0.6.243 (SPEC-106): parts that are not economy numbers get no marker
+const CHART_NO_MARK = new Set(['jump', 'catapult', 'staff', 'map', 'wanderers']);   // SPEC-140: no wanderer number touches gems   // SPEC-131: the world map's numbers are not economy numbers   // 0.6.190 (SPEC-101), 0.6.195 (SPEC-103), 0.6.243 (SPEC-106): parts that are not economy numbers get no marker
 const CHART_MARK_KEYS = new Set(['staff_chore_gems', 'travel_gems', 'wm_move_gems', 'wm_pack']);   // SPEC-133: the move price and the pack mark it too   // SPEC-132: the travel price marks the economy chart   // 0.6.243 (SPEC-106): an economy number inside an owner-only part: it gets its marker
 // Earned and spent per day, with a marker for every change in the log, so the owner sees what each change did
 function snapChart(days, marks) {
@@ -2269,18 +2751,13 @@ function snapChart(days, marks) {
     `<text x="${P}" y="12" font-size="11" fill="#3b9a4a">Earned</text><text x="${P + 60}" y="12" font-size="11" fill="#3b6fd8">Spent</text><text x="${P + 110}" y="12" font-size="11" fill="#e8a23a">A price change</text></svg>` +
     `<div class="muted">Latest day: ${days[days.length - 1].sessions} play sessions, ${Number(days[days.length - 1].held_avg)} gems held on average (trimmed).</div>`;
 }
-$('marketParts').addEventListener('input', e => { if (e.target.dataset.mk) { showCurve('blacksmith'); showCurve('castle'); } });
+$('partOwner').addEventListener('input', e => { if (!e.target.dataset || !e.target.dataset.mk) return; marketTyped[e.target.dataset.mk] = e.target.value; groupMetaShow((MARKET.find(r => r[0] === e.target.dataset.mk) || [])[1]); showCurve('blacksmith'); showCurve('castle'); });   // SPEC-154: typed values are kept
 const marketClick = e => {
   const s = e.target.closest('[data-msave]'), r = e.target.closest('[data-mreset]');
   if (s) saveMarket(s.dataset.msave, false); else if (r) saveMarket(r.dataset.mreset, true);
 };
-$('marketParts').addEventListener('click', marketClick);
-$('rateParts').addEventListener('click', marketClick);
-$('treesParts').addEventListener('click', marketClick);
-$('worldsParts').addEventListener('click', marketClick);
-$('teachLiveParts').addEventListener('click', marketClick);
-$('badgesParts').addEventListener('click', marketClick);
-$('marketLog').addEventListener('click', async e => {
+$('partOwner').addEventListener('click', marketClick);   // SPEC-154: one listener for every group in every section (Purchase engine, Products and Supporter packages had none before)
+$('partOwner').addEventListener('click', async e => {
   const b = e.target.closest('[data-undo]');
   if (!b) return;
   const r = JSON.parse($('marketLog').dataset.log || '[]').find(x => String(x.id) === b.dataset.undo);
@@ -2310,7 +2787,7 @@ async function loadSiteCard() {
   $('siteGaId').value = siteNow.ga_id ?? ''; $('siteGsc').value = siteNow.gsc_codes ?? '';
   siteLogRows = log.data || [];
   const shown = v => v === null || v === undefined ? '(start)' : v === '' ? '(empty)' : v === '1' ? 'On' : v === '0' ? 'Off' : v.replace(/\n/g, ', ');
-  $('siteLog').innerHTML = siteLogRows.length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + siteLogRows.map(r =>
+  $('siteLog').innerHTML = $('siteLogAll').innerHTML = siteLogRows.length ? '<table><tr class="muted"><td>What</td><td>Old</td><td>New</td><td>When</td><td>Who</td><td></td></tr>' + siteLogRows.map(r =>
     `<tr><td>${esc(SITE_KEYS[r.key] || r.key)}</td><td>${esc(shown(r.old_value))}</td><td>${esc(shown(r.new_value))}</td><td>${new Date(r.changed_at).toLocaleString()}</td><td>${r.who === 'owner' ? 'Owner' : 'Automatic'}</td><td>${r.old_value === null ? '' : `<button class="secondary" data-siteundo="${r.id}">Undo</button>`}</td></tr>`).join('') + '</table>' : '<span class="muted">No changes yet.</span>';
 }
 async function saveSiteCard() {
@@ -2329,7 +2806,7 @@ async function saveSiteCard() {
   $('siteMsg').textContent = 'Saved. The website uses it within 5 minutes; Search Console codes reach the home page at the next website release.';
 }
 $('siteSave').addEventListener('click', () => saveSiteCard().catch(e => { $('siteMsg').textContent = 'Not saved: ' + e.message; }));
-$('siteLog').addEventListener('click', async e => {
+$('partOwner').addEventListener('click', async e => {   // SPEC-154: the card's log and its copy in Change log (all)
   const b = e.target.closest('[data-siteundo]'); if (!b) return;
   const r = siteLogRows.find(x => String(x.id) === b.dataset.siteundo); if (!r || r.old_value === null) return;
   const { data, error } = await sb.from('site_settings').update({ value: r.old_value, changed_at: new Date().toISOString() }).eq('key', r.key).select('key');
@@ -2556,6 +3033,7 @@ async function loadParentEmails() {
   $('peState').textContent = peOn ? 'Parent emails: ON' : 'Parent emails: PAUSED (nothing is sent)';
   $('peToggle').textContent = peOn ? 'Pause all parent emails' : 'Resume parent emails';
   const rows = ct.data || [];
+  { const today = new Date().toISOString().slice(0, 10); todaySet('emails', { text: peOn ? 'On' : 'Paused', sub: rows.filter(r => String(r.day) === today).reduce((a, r) => a + Number(r.sent || 0), 0) + ' sent today', wait: !peOn }); }   // SPEC-154
   $('peCounts').textContent = rows.length ? 'Sent in the last 14 days: ' + rows.map(r => r.day + ' ' + r.kind + ' ' + r.sent).join(', ') : 'No parent emails sent in the last 14 days.';
 }
 document.addEventListener('click', async e => {
@@ -2579,7 +3057,7 @@ const SKY_TOPUPS_ON = false;   // ticket packs and gem top-ups (SPEC-073): off u
 const PARENT_DEFAULTS = { day_limit: 0, month_limit: 0, ask_all: false, big_trade_on: true, big_trade_amount: 200, trading_on: true, email_reports: 'off', email_requests: false, email_limits: false, setup_seen: false, own_names: false, neutral_avatars: false, sky_on: true, sky_gems: true, dungeons_on: true, dungeon_max: 'bold', leaderboard_on: false };
 const SPEND = new Set(['dyer', 'tailor', 'blacksmith', 'alchemist', 'castle', 'merchant', 'trade']);
 const PART_WORDS = { quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging', pickup: 'Picked up', selling: 'Sold to a merchant', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing',
-  supporter_chest: 'Supporter chest', store_grant: 'Gift', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', trade: 'Trade', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', start: 'Gems the game had already', earlier: 'Earlier changes', admin_fix: 'Fixed by the game' };
+  supporter_chest: 'Supporter chest', store_grant: 'Gift', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', trade: 'Trade', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', sky_chore: 'Airship chore', sky_parcel: 'Parcel delivered', start: 'Gems the game had already', earlier: 'Earlier changes', admin_fix: 'Fixed by the game' };
 const tday = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const reasonWords = r => { const [p, id] = String(r).split(':'); return (PART_WORDS[p] || p) + (id ? ': ' + id.replace(/^(dye_)/, '').replace(/_/g, ' ') : ''); };
 let parentState = null, actPeriod = 'day', actFilter = 'all', actShown = 4;   // 0.6.148: the newest lines first (the owner's portal_lines), Show more for the rest
@@ -2716,6 +3194,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /join_worlds|join_open|share_world|open_worlds/.test(error.message || '')) { skyLate = true; for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) delete row[k]; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-113: until migration 0053 is applied
   if (error && /castle_chats|chat_spark_cap/.test(error.message || '')) { skyLate = true; delete row.castle_chats; delete row.chat_spark_cap; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-110: until migration 0057 is applied
   if (error && /share_spots/.test(error.message || '')) { skyLate = true; delete row.share_spots; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-133: until migration 0069 is applied
+  if (error && /wanderers|companions/.test(error.message || '')) { skyLate = true; delete row.wanderers; delete row.companions; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-140: until migration 0073 is applied
   if (error && /tutor_mins|tutor_voice/.test(error.message || '')) { skyLate = true; delete row.tutor_mins; delete row.tutor_voice; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-137: until migration 0072 is applied
   if (error && /mirelo_live/.test(error.message || '')) { skyLate = true; delete row.mirelo_live; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-027: until migration 0064 is applied
   if (error && /dungeons_on|dungeon_max|leaderboard_on/.test(error.message || '')) { skyLate = true; delete row.dungeons_on; delete row.dungeon_max; delete row.leaderboard_on; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // 0.6.163: until migration 0045 is applied
@@ -2750,6 +3229,7 @@ const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, 
 // SPEC-133 (migration 0069): Share waymarks and travel invites with friends starts On (Friends itself starts Off for a child under 13)
 const PORTAL_DEFAULTS = { play_mode: 'same', play_bedtime: 0, play_scope: 'all', together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Open worlds, the Dreneric worlds and Friends start Off until a grown-up chooses (13 or older: the game's age screen)   // the game's own starting values, until a grown-up chooses here
 PORTAL_DEFAULTS.share_spots = 'on';
+PORTAL_DEFAULTS.wanderers = 'on'; PORTAL_DEFAULTS.companions = 'on';   // SPEC-140 (migration 0073): On to start, free on every plan
 PORTAL_DEFAULTS.tutor_mins = 20;   // SPEC-137: 20 minutes at Mirelo's study desk to start
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
 // parent_portal records: which part was opened, a part that did not load or a change that did not save; the part's name,
@@ -2806,6 +3286,8 @@ const WEB_CTL = {
   friends: S => psSel('friends', [['on', 'On'], ['off', 'Off']], S.friends ?? PORTAL_DEFAULTS.friends, 'Friends', true),
   friends_show: S => psSel('friends_show', [['choose', 'Let my child choose'], ['off', 'Always offline'], ['on', 'Always online']], S.friends_show ?? PORTAL_DEFAULTS.friends_show, 'Show as online or offline', true),
   share_spots: S => psSel('share_spots', [['on', 'On'], ['off', 'Off']], S.share_spots ?? PORTAL_DEFAULTS.share_spots, 'Share waymarks and travel invites with friends', true),   // SPEC-133 (migration 0069)
+  wanderers: S => psSel('wanderers', [['on', 'On'], ['off', 'Off']], S.wanderers ?? PORTAL_DEFAULTS.wanderers, 'Wanderers', true),   // SPEC-140 (migration 0073)
+  companions: S => psSel('companions', [['on', 'On'], ['off', 'Off']], S.companions ?? PORTAL_DEFAULTS.companions, 'Companions', true),
   extra_waymarks: () => { setTimeout(() => wmPackRender().catch(() => { const b = $('wmPackBox'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="wmPackBox" class="muted">Loading...</div>'; },   // SPEC-133: only while on sale (wmPackShown)
   friends_list: () => { setTimeout(() => loadFriendsNow().catch(() => { const b = $('friendsNow'); if (b) b.textContent = 'Not available right now.'; }), 0); return '<div id="friendsNow" class="muted">Loading...</div>'; },
   trading: S => psSel('trading_on', onOff, S.trading_on, 'Trading', true),
@@ -3017,6 +3499,8 @@ function portalTabs() {
   $('portalTabs').innerHTML = parts.map(p => `<button class="${p.id === portalPart ? '' : 'secondary'}" data-part="${p.id}" aria-current="${p.id === portalPart}" aria-label="${esc(p.name)}"><span class="pic" aria-hidden="true">${PART_PIC[p.id] || ''}</span><span class="full">${esc(p.name)}</span><span class="short">${esc(p.short || p.name)}</span>${p.id === 'home' && wait ? ` <span class="pcount">${wait}</span>` : ''}</button>`).join('');
 }
 function showPart(id, rec = true) {
+  let osec = null;   // SPEC-154: #owner/<section>
+  if (/^owner\//.test(id)) { osec = id.slice(6); id = 'owner'; }
   if (id === 'owner' && !portalIsOwner) id = 'home';
   const toPurchases = id === 'purchases';   // 0.6.158 (SPEC-080): the game's Purchases and receipts row opens /parents#purchases
   if (toPurchases) id = 'activity';
@@ -3026,7 +3510,8 @@ function showPart(id, rec = true) {
   for (const el of document.querySelectorAll('section.part')) el.classList.toggle('hide', el.dataset.part !== id);
   $('partHead').textContent = id === 'owner' ? 'Owner admin' : (portalParts().find(p => p.id === id) || { name: '' }).name;   // SPEC-098: the full name
   portalTabs();
-  try { history.replaceState(null, '', '/parents#' + id); } catch (e) {}
+  if (id === 'owner') osec = ownerSecShow(osec);
+  try { history.replaceState(null, '', '/parents#' + (id === 'owner' ? 'owner/' + osec : id)); } catch (e) {}
   if (id === 'membership') { memberView = 'card'; if (parentState) renderMembership(parentState); }   // SPEC-127
   if (id === 'activity') loadPlayDays().catch(() => { const b = $('playBody'); if (b) b.textContent = 'Not available right now.'; });   // SPEC-092
   if (id === 'account') { loadHistory().catch(() => { $('historyBody').textContent = 'Not available right now.'; portalRec('fail', 'account'); }); renderSecurity().catch(() => portalRec('fail', 'account')); }
@@ -3563,7 +4048,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Tutoring with Mirelo', tutor_mins: 'Study time a day', tutor_voice: 'Answer by voice', share_spots: 'Share waymarks and travel invites with friends', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
+  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Tutoring with Mirelo', tutor_mins: 'Study time a day', tutor_voice: 'Answer by voice', share_spots: 'Share waymarks and travel invites with friends', wanderers: 'Wanderers', companions: 'Companions', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
 const histVal = (k, v) => k === 'subjects' ? subjHistWords(v) : k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);
@@ -3772,6 +4257,7 @@ async function loadRefunds() {
   const { data, error } = await sb.rpc('refund_requests_owner');
   if (error) { $('refundList').textContent = 'Not set up in the database yet (migration 0042).'; return; }
   const reasonWord = k => (REFUND_REASONS.find(x => x[0] === k) || [k, k])[1];
+  todaySet('refunds', (data || []).filter(r => r.decision === 'waiting').length);   // SPEC-154
   $('refundList').innerHTML = (data || []).length ? '<table><tr><th>Asked</th><th>Order</th><th>Item</th><th>Total</th><th>Reason</th><th>Policy says</th><th></th></tr>' + data.map(r =>
     `<tr><td>${new Date(r.at).toLocaleString()}</td><td>${esc(r.order_id)}</td><td>${esc(r.product_name)}</td><td>${esc(moneyFmtWeb(r.total_cents, r.currency))}</td><td>${esc(reasonWord(r.reason))}</td><td>${r.in_policy === null ? 'Your call' : r.in_policy ? 'Refund' : 'Outside the policy'}</td>` +
     `<td>${r.decision === 'waiting' ? `<button class="secondary" data-refund="approved:${r.id}">Approve</button> <select data-refundwhy="${r.id}" aria-label="Reason to refuse"><option value="outside_policy">Outside the policy</option><option value="already_refunded_this_year">Already refunded this year</option><option value="used_or_received">Used or received</option><option value="not_found">Order not found</option><option value="other">Other</option></select> <button class="secondary" data-refund="refused:${r.id}">Refuse</button>`
@@ -3814,6 +4300,7 @@ function renderAi() {
   const sug = p => p.per_talk !== null && lastPer > 0 ? Math.floor(p.price_cents * (1 - fee / 100) / 100 / lastPer / (p.kind === 'subs' ? 30 : 1)) : null;
   const sugPrice = p => p.talks > 0 && lastPer > 0 ? Math.ceil(p.talks * lastPer / (1 - fee / 100)) - 0.01 : null;
   const warn = [];
+  todaySet('ai', { text: 'CAD ' + used.toFixed(2), sub: 'of the CAD ' + capCad.toFixed(2) + ' cap', wait: capCad > 0 && used >= capCad * Number(marketNow.ai_warn ?? 80) / 100 });   // SPEC-154
   if (capCad > 0 && used >= capCad * Number(marketNow.ai_warn ?? 80) / 100) warn.push('Mirelo\'s AI talks have used ' + Math.round(used / capCad * 100) + '% of this month\'s cap.');
   if (cap.sync_state === 'ok' && cap.limit_usd_cents / 100 * Number(marketNow.ai_usd_cad ?? 1.4) < capCad) warn.push('Anthropic\'s monthly limit is below the game\'s AI cap.');
   if ((cap.sync_fails || 0) >= 2) warn.push('Anthropic\'s limit could not be set twice in a row.');
@@ -3964,6 +4451,7 @@ async function loadLangCard() {
   $('langAlert').textContent = (spent >= cap ? 'The monthly limit is reached (US$ ' + spent.toFixed(2) + ' of ' + cap + '): new lines stay in English until the 1st, or raise the limit. ' : '') +
     (last && last.phase === 'failed' ? 'The last run did not work: ' + (last.why || 'no reason given') + '. ' : '') + (last && last.phase === 'skipped' ? 'The last run did not start: ' + (last.why || '') + '.' : '');
   const L = data.langs || {};
+  todaySet('lang', Object.keys(TR_LANGS).reduce((a, l) => a + Number((L[l] || {}).checked || 0) + Number((L[l] || {}).held || 0), 0));   // SPEC-154: checked by AI or held, waiting for a person
   $('langSum').innerHTML = '<table><tr><th>Language</th><th>For players</th><th>AI</th><th>Checked by AI</th><th>Held</th><th>Approved</th><th>Safety lines waiting</th><th>English changed</th><th></th></tr>' +
     Object.entries(TR_LANGS).map(([l, name]) => { const x = L[l] || {}, on = TR.set['lang_' + l] === 1;
       return `<tr><td>${name}</td><td>${on ? '<b>On</b>' : 'Off'}</td><td>${x.ai || 0}</td><td>${x.checked || 0}</td><td>${x.held || 0}</td><td>${x.approved || 0}</td><td>${x.safety_waiting || 0} of ${x.safety || 0}</td><td>${x.stale || 0}</td>` +
@@ -4152,6 +4640,7 @@ async function step2Gate(session) {
   if (st.method) { const { data: ok } = await sb.rpc('device_check', { p_mark: deviceMark(), p_device: signinDevice() }); if (ok) { signRec('signed in'); s2Status.done = true; return true; } }
   s2 = { status: st, mode: !st.method ? 'choose' : st.method === 'app' ? 'app' : 'email', trust: true, msg: '', who: session.user.email || '', uid: session.user.id };
   show('step2'); drawStep2();
+  if (st.method === 'app') s2AppEntry();   // 11 Dec 2026: name the entry to open in the app
   return false;
 }
 // 0.6.181 (Nick's report of 6 Dec 2026): the sign-in service gives the QR as an SVG picture (raw, or a data: address with the
@@ -4161,6 +4650,36 @@ const qrSrc = q => {
   const svg = q.startsWith('<') ? q : /^data:image\/svg\+xml[^,]*,\s*</.test(q) ? q.slice(q.indexOf(',') + 1) : null;
   return esc(svg !== null ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) : q);
 };
+// ---- Which app entry to open (website, after 0.6.300, Nick's report of 11 Dec 2026) ----
+// "Second step / Type the 6 numbers from your authenticator app" did not say that this was set up earlier, nor which entry
+// in the app to open. The set-up's key keeps the time it was made in its friendly name ("Drenerics parent portal <ms>"),
+// the same moment as the entry's name (totpIssuer, since 0.6.210), so the page can name the entry and the day. Nothing is sent.
+const S2_NAMED_SINCE = Date.UTC(2026, 11, 9);   // set-ups before 0.6.210 have an entry called just "Drenerics"
+function s2EntryOf(f) {
+  const m = /^Drenerics parent portal (\d{12,14})$/.exec((f && f.friendly_name) || '');
+  const ms = m ? Number(m[1]) : Date.parse((f && f.created_at) || '');
+  if (!Number.isFinite(ms)) return null;
+  const d = new Date(ms), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return { since: `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()}`, name: m && ms >= S2_NAMED_SINCE ? totpIssuer(d) : null };
+}
+async function s2AppEntry() {
+  const keep = s2;
+  try {
+    const { data: f } = await sb.auth.mfa.listFactors();
+    const v = ((f && f.totp) || []).filter(x => x.status === 'verified').pop();
+    const e = v && s2EntryOf(v);
+    if (e && s2 === keep && keep.mode === 'app') { keep.entry = e; drawStep2(); }
+  } catch (e) {}
+}
+const s2AppHelp = () => {
+  const e = s2.entry;
+  return `<div style="margin:8px 0">You turned on two-step sign-in with an authenticator app${e ? ` on ${esc(e.since)}` : ' earlier'}, so on a new device the parent portal asks for the 6 numbers it shows.</div>` +
+    `<ol style="padding-left:20px;margin:6px 0"><li>On your phone, open your authenticator app (for example Google Authenticator or Microsoft Authenticator).</li>` +
+    `<li>Find the entry called ${e && e.name ? `<b>${esc(e.name)}</b>` : '<b>Drenerics</b>'}. If there are several Drenerics entries, use ${e && e.name ? 'that one' : 'the newest'}.</li>` +
+    `<li>Type the 6 numbers it shows now, then Continue. They change every 30 seconds.</li></ol>`;
+};
+const S2_NO_PHONE = '<div class="muted" style="margin-top:10px">Phone not with you? Use one of the backup codes you saved when you turned this on. Lost the phone and the codes? Tap I lost my phone.</div>';
+// ---- end of which app entry to open ----
 const s2Btn = (act, label, sec) => `<button data-s2="${act}"${sec ? ' class="secondary"' : ''}>${label}</button>`;
 const s2Code = (id, ph = '6 numbers') => `<input id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="${ph}" style="max-width:200px;font-size:20px;letter-spacing:3px">`;
 const s2Trust = () => `<label class="muted" style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer"><input type="checkbox" id="s2trust" style="width:auto;min-height:0;margin:0;flex:none"${s2.trust ? ' checked' : ''}> Trust this device for ${(s2.status && s2.status.trust_days) || 30} days</label>`;
@@ -4170,7 +4689,7 @@ function drawStep2() {
   const st = s2.status, rest = !!st.method && s2.mode !== 'setup-app' && st.rest_until && Date.parse(st.rest_until) > Date.now();
   let h = s2.mode === 'again' ? '<h2 style="margin:0 0 6px">Please confirm it is you</h2><div class="muted">This makes things less safe, so we ask for your second step again.</div>' : '<h2 style="margin:0 0 6px">Second step</h2>' +
     // 0.6.181 (Nick's report of 6 Dec 2026): coming from the game, the grown-up is already signed in; say so, so this step does not look like a second sign-in
-    (s2.who && s2.mode !== 'codes' ? `<div class="muted" id="s2who">You are signed in as ${esc(s2.who)}. The parent portal asks for one more step on each new device, to keep your family's settings safe.</div>` : '');
+    (s2.who && s2.mode !== 'codes' ? `<div class="muted" id="s2who">You are signed in as ${esc(s2.who)}. The parent portal asks for one more step on each new device, to keep your family's settings safe.${s2.mode === 'email' ? ' You chose an emailed code when you set this step up.' : ''}</div>` : '');
   if (rest) h += '<div style="margin:10px 0">Too many tries. Please try again a little later.</div>';
   else if (s2.mode === 'choose') {
     h += '<div style="margin:8px 0">Choose your second step. You use it each time you sign in on a new device.</div>' +
@@ -4184,8 +4703,9 @@ function drawStep2() {
       (s2.qr ? `<div style="margin-top:8px">${s2Btn('new-key', 'Start again with a new picture', true)}</div>` : '') +
       (st.step1_email ? '' : `<div style="margin-top:8px"><a href="#" data-s2="setup-email">No authenticator app? Use an emailed code</a></div>`);
   } else if (s2.mode === 'app' || (s2.mode === 'again' && st.method === 'app')) {
-    h += `<div style="margin:8px 0">Type the 6 numbers from your authenticator app.</div><div class="row">${s2Code('s2code')}${s2Btn('verify-app', 'Continue')}</div>` + (s2.mode === 'again' ? '' : s2Trust()) +
-      `<div class="row" style="margin-top:10px">${s2Btn('backup', 'Use a backup code', true)}${s2Btn('lost', 'I lost my phone', true)}</div>`;
+    h += (s2.mode === 'again' ? '<div style="margin:8px 0">Type the 6 numbers from your authenticator app.</div>' : s2AppHelp()) +
+      `<div class="row">${s2Code('s2code')}${s2Btn('verify-app', 'Continue')}</div>` + (s2.mode === 'again' ? '' : s2Trust()) +
+      S2_NO_PHONE + `<div class="row" style="margin-top:6px">${s2Btn('backup', 'Use a backup code', true)}${s2Btn('lost', 'I lost my phone', true)}</div>`;
   } else if (s2.mode === 'email' || s2.mode === 'setup-email' || (s2.mode === 'again' && st.method === 'email')) {
     h += `<div style="margin:8px 0">We email a 6-digit code to your sign-in address. It works once, for 10 minutes.</div><div class="row">${s2Btn('send-email', s2.sent ? 'Send a new code' : 'Email me a code', !!s2.sent)}</div>` +
       (s2.sent ? `<div class="row" style="margin-top:8px">${s2Code('s2code')}${s2Btn('verify-email', 'Continue')}</div>` : '') + (s2.mode === 'again' ? '' : s2Trust()) +

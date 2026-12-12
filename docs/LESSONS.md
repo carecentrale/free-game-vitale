@@ -50,10 +50,13 @@ Read this before building anything new. Each line is a rule learned from a bug t
 ## Smooth frames
 - Never make the graphics chip learn a new way of drawing (a shader program) during play: prepare a new place's materials behind its loading moment (`renderer.compileAsync`, then one drawing of everything, hidden parts and shadows included, as `dunWarm` does) and draw nothing while that runs (0.6.290).
 - Anything that changes how every material is drawn (a light casting shadows switched on or off, the number of lights) stays the same for the whole place; a light with nothing to light only goes dark (intensity 0), and a slow device's "fewer shadows" waits for the next loading moment (0.6.290).
+- Lights up in the world (0.6.314, SPEC-151): the world has one fixed pool of 8 point lights (`mfLights`), made at start and only moved or dimmed. A new light in the world (a lamp, the Glow Drink, a later night sky or tunnel lamp) takes a place in that pool through `mfFrame`; never `new THREE.PointLight` or `scene.add` of a light during play.
 
 ## Things drawn on top of each other
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).
 - Labels, numbers, stones and signs placed in 3D must never sit on the number or words a child has to read. Lay several things out in rows with their own spots, and test that none overlap each other or the label (0.6.177, 0.6.172).
+- Anything painted on the ground (a target ring) is laid on the top of each block it covers, never as one flat disc at one height: on a hillside the disc went into the next step and floated over the lower one (0.6.313). Lines left on the field (a throw's path) belong to the place they came from and fade after a while (0.6.313).
+- A 3D body given only near the hero must also cover what a special camera shows far off (the catapult's range view watches the hut 30 to 45 m away): keep those people 3D farther (`people3(p, { keep: true })`) (0.6.315).
 - Signs measure their words and shrink or wrap to fit; never guess the size from the letter count (0.6.166).
 - Signs and boards go above doors and openings, never in front of them (0.6.173).
 - Two surfaces in the same place fight and flicker: cut the far-view copy wherever the real one is drawn, for every material (0.6.86).
@@ -63,6 +66,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Words lying flat on the floor are turned to read the right way up for a hero walking in (`dunFlat`); check a 6 and a 9 in a picture (0.6.187).
 - A puzzle piece that is a thing in the story (a gear, a box, a wheel) is drawn as that thing in 3D, not as a sign with its name or a symbol; signs on posts are for words a child reads, and buttons on posts crowd the hero. Taking a piece out is a tap on the piece itself, not a separate board (0.6.194).
 - Whatever stands in a later room (signs, numbers, pieces) can be seen through an open grid or a gate's bars, cut into pieces: a room behind a shut gate draws nothing a child could read or tap until its gate opens (`dunRoomShut`, 0.6.294, Nick's report of 11 Dec 2026). A text that looks garbled is often something else seen through bars, so look at what is behind it first.
+- A word puzzle's sign never shows the answer: the statue or picture is the clue, and easier floors help another way (fewer stones, the first letter in place) (0.6.299, Letter runes: "Spell KEY").
 - If a 3D object can show something (an item, a count, a goal, a state), use a 3D object, not words (Nick, 11 Dec 2026: "if a 3d object can help represent we should use it"). Look first in the models already in the game (`www/models/`, rows in `docs/ASSETS.md`), then ask the PM to source one; text stays only for what a thing cannot show (a total on the chest's plate, a value on a coin). 0.6.295: the toll room's word box and number signs became a KayKit chest that fills with coin stacks and gold coins.
 
 ## Colours and readability
@@ -75,6 +79,9 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Test every new saved field by closing and reopening a game that has it, with each kind of value it can hold (0.6.142).
 - Never set a saved value back to new after it has been loaded (a `var x = new()` lower in the file undid the load) (0.6.172). It happened again to the game's server identity (`var tradeGame = null`, every start a new game on the server, 0.6.236): `scripts/tests/save-restore-order.test.mjs` now checks every load function of the restore block.
 - A call that creates something on the server once (a registration) shares one call when several parts ask at the same time (0.6.236).
+- A block written above a list made further down the file (`mapDrawHooks` is made with the map, near the end) must not use it at start-up: join it on first use, or the whole game stops at load with nothing on screen, and `scripts/start-order.mjs` does not see a call (0.6.301).
+- Settings read again on a timer (the owner's numbers, every 5 minutes) must change nothing when the values are the same: compare first. A real change never rebuilds the thing the child is using right now; it waits until they leave it. Rebuilding a catapult range on every read kicked the hero off, stepped them on again at turn 0 and put the knocked-down hut back (0.6.313).
+- A card that opens by itself (Vital, a quiz friend) never ends what the child was doing: hide its panel under the card and bring it back on closing (0.6.313, catapults).
 - Errors before start-up need their own safety net, set up first on the page; a logger further down never sees them (0.6.144).
 - Check that newer browser drawing calls exist on older browsers (`roundRect`) before using them, or add a small stand-in (0.6.144).
 
@@ -94,6 +101,8 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A hero standing on the ground can be a hair below the top of its block: height checks against "N blocks above the ground" need a little give (0.05), or a 2-block ledge reads as 2.01 and is refused (0.6.190).
 - A jump can carry a running hero much further than it lifts: a second jump tapped late nearly doubles the distance in the air. Before a jump change, check every gap a puzzle relies on (lava rows, pits), not only wall heights (0.6.190, SPEC-101).
 
+- Characters that move by the clock (wanderers, 0.6.312): a walking animation needs walking speed (about 1.6 blocks a second), the drawn height comes from the ground under where the body is drawn (not where it is heading), and a planned walk must go round castles and steps of more than one block (`wanRoute`), using the land-maker's ground only so every device agrees.
+
 ## Hints, words and buttons
 - A distance or size a child reads goes through the Units helpers (`unitsFar`, `unitsNear`, `unitsTall`, `unitsThin`), never a number with "m" or "km" written after it: US players see yards, miles and feet (0.6.197).
 - A hint is the next real step from where the child stands now, in words that do not change with the camera ("toward the arrow", not "left") (0.6.170).
@@ -101,6 +110,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Button words say what happens ("Give 10 wood"), not an item's internal name (0.6.151).
 - Names picked by chance from a short list must not repeat in one world (0.6.151).
 - A lit or chosen tool stays lit after use until the child turns it off (0.6.107).
+- A button that is off says why right beside it, with a one-tap fix when there is one; never read a name from "the first bold text" of a card (the Pay step showed the grown-up's email as the plan, 11 Dec 2026). Read it from data set when the card is drawn.
 
 ## Tests and checks
 - Anything that grows with play (a saved game, a list) is checked against the database's limits with a big example, not only a fresh game; a value from an outside service (a QR picture, a message) goes into a page tag encoded, never written in raw (0.6.181).
@@ -109,6 +119,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Browser tests wait for the game's own clock, never for wall time (0.6.100).
 - Every bug report gets a test that fails before the fix and passes after; say in the changelog what was checked and what Nick has not played yet.
 - When a new model replaces an old one (the 3D heroes), carry over everything the old one wore or showed in the same release; a "later spec" note left in code is a feature quietly lost (0.6.192).
+- A model change covers every character drawn with the old shape, not only the one the spec names: search for every caller of the old maker (`personModel`, `guardPerson`) and give each the new model, or write down why not. The castle staff got 3D bodies in 0.6.253, but the merchants' guards, cart riders, catapult helpers and shopkeepers kept the box shapes until Nick saw them (0.6.303).
 - Anything shown only for a time (a festival, a season) is tested the day after it ends too: the button, decorations and goals must all go, not only the day before it starts (0.6.189).
 - A bar or strip shown at the top of the screen (the first adventure's step bar) must push down the other top strips under it, such as the dungeon's hearts (`--tutH`), checked on a phone picture (0.6.183).
 - Dungeon room pieces (0.6.188): below, the camera looks along +z, so world x runs right to left on screen. A kind's `view` gives x left to right as the child sees it; `dunPiecePlace` and the walk check's props turn it (12 - x). Never place a view piece at `dunWX(pc.x)` directly.
@@ -119,6 +130,9 @@ Read this before building anything new. Each line is a rule learned from a bug t
 
 ## Pictures of the game
 - Picture scripts (website, store) open the game through one shared helper (`scripts/shots-game.mjs`): a new card or first-time step at start (a safety card, Vital's offer, a step bar) is marked seen there, or every picture script quietly takes pictures with the card over them (SPEC-136, 10 Dec 2026).
+- The test browser draws only a few frames a second, so `hero3Budget` drops and other heroes are drawn as box heroes: picture scripts call `gameTest.hero3HoldFps()` before a picture with other heroes, and check `gameTest.shot3d()` (3D heroes on screen, their height share and turn, box parts in view) rather than trusting the picture (SPEC-153, 0.6.311).
+- A caption band is drawn below the game's own view, never over it: a card at the bottom of a phone screen (Catapult) was cut by the band (SPEC-153).
+- A picture that needs a hero facing the camera holds the camera with `gameTest.holdCamera` after searching for a clear line to the hero (a camera inside a castle wall showed only blocks); the catapult turns the hero to its field every frame, so its picture moves the camera instead of the hero (SPEC-153).
 
 ## Server calls
 - Every database call made with the game's id and secret counts toward the server's 30 calls a minute per game (`actions_per_min`): count a feature's calls per tap, and keep the last good answer on screen when a call is refused, rather than blanking a list (0.6.231).
@@ -127,15 +141,24 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Every database call made with the game's id and secret counts toward the server's 30 calls a minute per game (`actions_per_min`): count a feature's calls per tap, and keep the last good answer on screen when a call is refused, rather than blanking a list (0.6.231).
 - Before raising a server limit or adding calls, first cut repeat calls by reusing recent results (caching: share a call already in flight, reuse an answer younger than a few seconds, skip asking for what the last answer already gave), and offer that option first. Ask about raising the limit only after the calls are as few as they can be (Nick, 0.6.232: "is caching not part of your building consideration and best practices?").
 
+## Owner admin
+- A button drawn in many places (a setting group's Save) gets one listener on the owner tab, not one per card: three cards that drew groups never got theirs, so their Save did nothing (SPEC-154). Every owner card and setting group names its section (`OWNER_PART_SEC`, `scripts/tests/owner-sections.test.mjs`).
+
 ## Sign-in and the website
 - `middleware.js` imports nothing (0.6.296): Vercel compiles it to CommonJS, so an `import` of an `.mjs` file becomes a require() of an ES module and crashes before any code runs. A try/catch cannot save a page from a crash at load, so the home page showed 500 MIDDLEWARE_INVOCATION_FAILED. Since 0.6.297 there is no middleware at all: work that changes a page is done when the site is built (scripts/site-tags.mjs). Add a middleware only if nothing else can do the job, and then copy the few rules it needs into it, keep every line inside the try, and give its server calls a time limit.
+- Reading a file is not loading it (11 Dec 2026): the fast tests passed while the live home page crashed, because they only read `middleware.js`. Anything Vercel runs (pages, server routes, the build step) is proved only by opening the live site: the live-site check (`scripts/live-check.mjs`, after every push to main) must pass before a release counts as done.
 - The sign-in service fires "signed in" again when a tab comes back into view, when it refreshes the session and when a step-2 code passes. Never restart a screen the grown-up is in the middle of (a set-up, a code entry) on such an event: an authenticator set-up that re-enrolls on it hands out a new key, and the code from the app is refused (0.6.207).
 - A lockout counter needs a time window: wrong tries counted for ever add up across days and lock a grown-up out on their first tries (0.6.210). When the page holds a key (an authenticator set-up), check the code there first and give a clear reason, instead of spending a try on the server.
 
+- A security step the grown-up set up days ago must say so and say exactly what to open (the app entry's name, the day it was set up) and the way out (backup codes, lost phone) on the same screen; a bare "Type the 6 numbers" reads as a wall (11 Dec 2026, Nick's report).
+
 ## Shared worlds and the server
+- Every way to another world (Join, a world code, a friend, an invite, Go home, the server sending a hero home) goes through `wtVisit` or `wtGoHome`, which first leave anything the hero is inside (a dungeon below: `wtDunOut`) and show the loading moment (`wtTrip`). A new place a hero can be inside (a ride, a room, a mini-game) must be left there too, and a choice the child makes asks first while they are inside it (0.6.299: the world changed with the dungeon still on screen).
 - A code someone can learn (a 4-letter world code, a list number) is only a way in, never a right to change something: every server function that writes a world checks the character id and its secret and who owns the world (CF-010, migration 0055). Never give a write function a code alone, and never let a "first one to ask becomes owner" rule stand where a visitor could ask first.
 - `window.gameTest` is one object literal: a new hook with the name of an older one is silently replaced by the later key (0.6.254: `castleLife` was already the courtyard count). grep the name before adding a hook.
 - A puzzle crossed on foot is tested by walking it cell by cell (forward or sideways, never a teleport onto each block): every cell the hero's middle passes through counts as a step. Moving to another column always touches a cell beside the path (0.6.260, Falling bridge). A path a child must follow is visible on every row to the goal, or the room says plainly how to find it: a pattern shown once and then left plain reads as a broken room (0.6.261).
+- Things worked out in blocks from the seed and the clock (seats, watches): something cut at a block's end belongs to the next block's first moment too, so look in the block before as well (0.6.305: travellers whose trip was cut at a block's end vanished instead of walking off).
+- Shared worlds (0.6.309): a presence key is a window, not a hero. Anything that must happen once per hero in a world (drawing, saving, leading) must check the hero's tag (`tw`), because one hero can be open in two windows or on two devices.
 
 ## Languages (0.6.263, SPEC-117)
 - Tables of words (`*_TEXT`) stay plain `const` objects where they are written, and are registered with `langTable` in the block at the end of the module script: many tests cut a block out by its marks and run it alone, where a call to `langTable` does not exist.

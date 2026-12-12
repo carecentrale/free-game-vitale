@@ -44,7 +44,7 @@ test('J2: every setting is applied in the game, read at the start and every 5 mi
 });
 
 test('J3 and J4: curves show every step while typing; every change is logged with Undo; snapshots with change markers', () => {
-  assert.match(admin, /addEventListener\('input', e => \{ if \(e\.target\.dataset\.mk\) \{ showCurve\('blacksmith'\); showCurve\('castle'\); \} \}\)/);
+  assert.match(admin, /addEventListener\('input', e => \{ if \(!e\.target\.dataset \|\| !e\.target\.dataset\.mk\) return; marketTyped\[e\.target\.dataset\.mk\] = e\.target\.value; groupMetaShow\([^\n]*showCurve\('blacksmith'\); showCurve\('castle'\); \}\)/);   // SPEC-154: typed values are kept
   assert.match(admin, /data-undo=/);
   assert.match(admin, /stroke-dasharray="4 3"/);
   const sql = fs.readFileSync(path.join(root, 'docs/migrations/0025_market_prices.sql'), 'utf8');
@@ -55,6 +55,6 @@ test('J3 and J4: curves show every step while typing; every change is logged wit
 
 test('J5: the merchant prices card is inside the Market prices section and works as before', () => {
   const sec = admin.slice(admin.indexOf('<div class="card hide" id="marketCard">'), admin.indexOf('<div class="card" id="catalogCard">'));
-  assert.ok(sec.includes('<b>Merchant prices (owner only)</b>') && sec.includes('id="savePrices"') && sec.includes('id="priceRows"'));
+  assert.ok(sec.includes('<b>Merchant prices</b>') && sec.includes('id="savePrices"') && sec.includes('id="priceRows"'));
   assert.equal(admin.split('id="savePrices"').length, 2, 'only once');
 });

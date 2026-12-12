@@ -93,6 +93,7 @@
     { "en": "Warden", "fr": "Sentinelle", "es": "Centinela" }
   ],
   "lines": [
-    { "key": "vital.borrow", "en": "The song has no words of its own. So it borrows yours.", "fr": "Le chant n'a pas de mots à lui. Alors il emprunte les tiens.", "es": "La canción no tiene palabras propias. Por eso toma prestadas las tuyas." }
+    { "key": "vital.borrow", "en": "The song has no words of its own. So it borrows yours.", "fr": "Le chant n'a pas de mots à lui. Alors il emprunte les tiens.", "es": "La canción no tiene palabras propias. Por eso toma prestadas las tuyas." },
+    { "key": "page.run", "en": "RUN", "fr": "COURIR", "es": "CORRER" }
   ]
 }

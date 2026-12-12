@@ -1,0 +1,41 @@
+# Live-site check after every push to main (11 Dec 2026, Nick's choice after the middleware outage of the same day).
+# Waits until Vercel serves the pushed commit (www/live-build.txt, written by scripts/site-tags.mjs), then opens the
+# home page, the game, the parents page, the help and store pages, the server route and a missing page the way a
+# visitor does, and asks the database one public question. A failure shows as a red cross on the commit, and GitHub
+# emails the person who pushed. By hand: Actions tab, Live-site check, Run workflow (another address can be given).
+name: Live-site check
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Address to check (default https://dreneric.com)'
+        type: string
+        default: 'https://dreneric.com'
+
+concurrency:
+  group: live-check
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check the live site
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ inputs.base }}
+        run: |
+          VERSION=$(grep -oE "const VERSION = '[0-9]+\.[0-9]+\.[0-9]+'" build/prototype-3d-v7.html | grep -oE "[0-9]+\.[0-9]+\.[0-9]+")
+          if [ "$EVENT" = "push" ]; then
+            node scripts/live-check.mjs --commit "$GITHUB_SHA" --version "$VERSION"
+          else
+            node scripts/live-check.mjs --base "${BASE:-https://dreneric.com}"
+          fi

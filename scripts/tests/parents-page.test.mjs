@@ -92,9 +92,10 @@ test('done when 6: every line is in the claims table, and every control named co
 });
 
 test('done when 7: the page a visitor receives holds no owner card and not the owner\'s address', () => {
-  const titles = [...owner.matchAll(/<b>([^<]*\(owner only\))<\/b>/g)].map(m => m[1]);
-  assert.ok(titles.length > 20);
-  for (const t of titles) assert.ok(!page.includes(t), t);
+  // SPEC-154: the titles no longer say "(owner only)": every owner card is found by its id
+  const cards = [...owner.matchAll(/<div class="card[^"]*" id="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(cards.length > 20);
+  for (const c of cards) assert.ok(!page.includes('id="' + c + '"'), c);
   assert.ok(!/owner only/i.test(page.replace(/<!--[\s\S]*?-->/g, '')), 'no owner-only words in the page');
   assert.match(page, /<section id="partOwner" data-part="owner" class="part hide"><\/section>/);
   // the owner's cards come only for the owner's account, which the database's own rule answers

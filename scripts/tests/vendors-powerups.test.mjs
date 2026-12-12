@@ -106,7 +106,7 @@ test('F2 and F4: each gives its effect for its time; a second adds time up to 30
   assert.match(game, /vy = JUMP \* \(puOn\('jump'\) \? PU_JUMP : 1\)/);
   assert.match(game, /const PU_JUMP = Math\.sqrt\(3\), PU_RUN = 1\.5, PU_DIG = 2;/);
   assert.equal(Math.round(Math.sqrt(3) ** 2), 3, 'jump height grows with the square of the take-off speed: 3 times as high');
-  assert.match(game, /\* \(puOn\('run'\) \? PU_RUN : 1\) \/ norm;/);
+  assert.match(game, /const walkTop = SPEED \* \(inWater \? 0\.6 : 1\) \* \(puOn\('run'\) \? PU_RUN : 1\);/);   // SPEC-143: running multiplies on top (runTop)
   assert.match(game, /\/ \(puOn\('dig'\) \? PU_DIG : 1\);/);
 });
 

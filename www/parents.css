@@ -84,3 +84,65 @@ section.part .card{margin-bottom:12px}
 #detailsCard label input{display:block;width:100%;max-width:360px;margin-top:4px}
 #detailsCard label.fcheck{display:flex;align-items:center;gap:8px;font-weight:400}
 #detailsCard label.fcheck input{width:auto;min-height:0;margin:0}
+/* The pay step (SPEC-100 part E, mockup 18): the limit as one block, the reason Continue is off right above the button */
+.paylimit{border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.paysel{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0}
+.payover{border:2px solid var(--bad);border-radius:12px;padding:10px 12px;margin:12px 0 0}
+.payover button{margin-top:8px}
+/* SPEC-154: the owner tab. A side menu of 8 sections and the change log on a computer, a drop-down on a phone; Today's to-do
+   tiles (red edge: something waits, green: nothing waits); setting groups closed by default; pins (★); one search. */
+.portal .pwrap:has(#partOwner:not(.hide)){max-width:1440px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.owrap{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;align-items:start}
+.onav{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;display:flex;flex-direction:column;gap:6px}
+.onav input[type=search]{min-height:44px;padding:8px 12px}
+.ofilters{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.88em}
+.ofilters input{width:auto;min-height:0;margin-right:4px}
+.ofound{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;max-height:50vh;overflow:auto}
+.ofound button{display:block;width:100%;text-align:left;border-radius:10px!important;min-height:40px!important;margin:2px 0;background:transparent!important;color:var(--ink)!important;border:0!important;padding:4px 8px!important;font-weight:400!important}
+.ofound button:hover,.ofound button:focus-visible{background:var(--sky-soft)!important}
+.ofound small{display:block;color:var(--muted)}
+.oseclist{display:flex;flex-direction:column;gap:2px}
+.portal .osecbtn{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border-radius:10px;background:transparent;color:var(--ink);border-color:transparent;font-weight:600;padding:0 12px}
+.portal .osecbtn[aria-current="true"]{background:var(--sky);color:var(--card)}
+.obadge{background:var(--bad);color:#fff;border-radius:999px;min-width:22px;padding:0 7px;font-size:.8em;text-align:center}
+.osecpick{display:none}
+.onote{font-size:.85em;margin-top:6px}
+.osechead{margin:0 0 6px}
+.osub{display:block;margin:14px 0 6px}
+.otiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.portal .otile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 14px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-left:6px solid var(--line);font-weight:400}
+.portal .otile b{font-size:1.6em;line-height:1.1}
+.portal .otile span{color:var(--muted);font-size:.9em}
+.portal .otile.owait{border-left-color:var(--bad)}
+.portal .otile.ook{border-left-color:var(--grass)}
+.ogroups:empty{display:none}
+.ogrp{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin:10px 0;padding:0 16px}
+.ogrp>summary,.ocardsum{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.ogrp>summary::-webkit-details-marker{display:none}
+.ogrp>summary::before{content:"\25B8";color:var(--muted)}
+.ogrp[open]>summary::before{content:"\25BE"}
+.ogrp[open]{padding-bottom:12px}
+.ometa{color:var(--muted);font-size:.88em}
+.ometa .ochg{color:var(--sky);font-weight:700}
+.ometa .onot{color:var(--bad);font-weight:700}
+.portal button.opin{min-height:36px;min-width:36px;padding:0 8px;background:transparent;color:var(--muted);border:0;font-size:1.15em;margin-left:auto}
+.portal button.opin[aria-pressed="true"]{color:#c98a00}
+.card.oclosed>*:not(:first-child){display:none}
+.portal button.ofold{min-height:36px;padding:0 12px;font-size:.85em}
+.ohit{outline:3px solid var(--sun);outline-offset:2px;transition:outline-color .4s}
+.ocount{margin:6px 0;color:var(--muted)}
+.obuilder{margin:18px 0}
+.obuilder>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}
+/* Insights, Every kind of record: rounded cards, 6 a row on a computer and 2 on a phone (no ovals) */
+.portal .instiles{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+.portal .instiles button.instile{border-radius:12px;min-height:0;padding:8px;text-align:left;color:var(--ink);font-weight:400}
+@media (max-width:1100px){.portal .instiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media (max-width:760px){
+  .owrap{grid-template-columns:1fr;gap:10px}
+  .onav{position:static;max-height:none}
+  .oseclist{display:none}
+  .osecpick{display:block;order:-1;font-weight:600}
+  .portal .instiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .otiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

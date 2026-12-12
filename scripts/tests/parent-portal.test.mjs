@@ -40,7 +40,7 @@ test('done when 1 and 2: the website shows five tabs (Owner admin only for the o
   assert.equal(part('<b>Quiz friends report (your cloud save)</b>'), 'Learning');
   assert.equal(part('<b>Cloud save (this account)</b>'), 'Account'); assert.equal(part('id="shareGame"'), 'Account');
   assert.equal(part('id="historyCard"'), 'Account');
-  for (const owner of ['id="insightsCard"', 'id="reportsCard"', 'id="marketCard"', 'id="factsCard"', 'id="pinResetCard"', 'id="parentEmailCard"', '<b>Recent errors</b>', '<b>Teacher interest (owner only)</b>'])
+  for (const owner of ['id="insightsCard"', 'id="reportsCard"', 'id="marketCard"', 'id="factsCard"', 'id="pinResetCard"', 'id="parentEmailCard"', '<b>Recent errors</b>', '<b>Teacher interest</b>'])
     assert.equal(part(owner), 'Owner', owner + ' is in Owner admin');
   // every limits row has a control on the website, unless the list says it is for the game only
   const ctl = new Function('psSel', 'PORTAL_DEFAULTS', web.slice(web.indexOf('const onOff'), web.indexOf('function portalRows')) + '\nreturn WEB_CTL;')((k, l, c) => `<select data-ps="${k}">${c}</select>`, { together: 'on', dragons: 'on', calm: false, power_ups: true });
@@ -53,7 +53,7 @@ test('done when 1 and 2: the website shows five tabs (Owner admin only for the o
   // the old address goes to /parents, and the owner from it to Owner admin
   assert.match(admin, /const fromOld = \/\\\/admin\\\.html\$\/\.test\(location\.pathname\);/);
   assert.match(admin, /showPart\(fromOld && portalIsOwner \? 'owner' : \(location\.hash \|\| '#home'\)\.slice\(1\)\);/);
-  assert.match(web, /history\.replaceState\(null, '', '\/parents#' \+ id\)/);
+  assert.match(web, /history\.replaceState\(null, '', '\/parents#' \+ \(id === 'owner' \? 'owner\/' \+ osec : id\)\)/);   // SPEC-154: #owner/<section>
   assert.deepEqual(JSON.parse(read('vercel.json')).rewrites, [{ source: '/parents', destination: '/admin.html' }]);
 });
 

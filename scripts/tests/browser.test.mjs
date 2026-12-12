@@ -119,6 +119,7 @@ async function setupPage(page, base, opts = {}) {
   // The owner's Market settings and catalog (0.6.118): none saved, so the starting values are used. Before 0.6.132 these were
   // aborted like the rest of the internet, and the "Failed to load resource" lines failed every test that checks for errors.
   await page.route(/\/rest\/v1\/market_(settings|catalog)/, route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route(/\/rest\/v1\/wanderer_habits/, route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));   // SPEC-142: the weekly habits (read only)
   await page.route(/\/rest\/v1\/game_settings/, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ value: opts.castleGap || 500 }]) }));
   // opts.audioList: stands in for www/audio/credits.json, so the sound tests have files to ask for
   if (opts.audioList) await page.route(/\/audio\/credits\.json$/, route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(opts.audioList) }));
@@ -865,7 +866,7 @@ test('the character keeps its full height while standing still, and a jump still
 // A Samsung S22 is about 780 x 360 points held sideways, and 360 x 780 held upright
 const PHONE_WIDE = { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 };
 const PHONE_TALL = { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 };
-const PHONE_CONTROLS = ['stick', 'bJ', 'bH1', 'bH2', 'hudBtn', 'toggle', 'bagBtn', 'settingsBtn', 'teleBtn'];
+const PHONE_CONTROLS = ['stick', 'bJ', 'bRun', 'bH1', 'bH2', 'hudBtn', 'toggle', 'bagBtn', 'settingsBtn', 'teleBtn'];
 
 // Every listed control that is shown must sit fully inside the screen
 async function offScreenControls(page) {
@@ -2290,7 +2291,7 @@ test('the quiz report counts questions seen and right answers for maths and word
     assert.ok(Array.isArray(recent) && recent.length >= 2 && recent.every(r => Array.isArray(r) && r.length === 2 && /^[a-zA-Z]{1,20}$/.test(r[0]) && (r[1] === 0 || r[1] === 1)), 'Mirelo keeps more than kinds: ' + JSON.stringify(recent));
     // Nothing was sent anywhere: every request went to the game's own address or was a library file
     // (reading the owner's settings and Market catalog when the game opens sends nothing about the player: docs/EVENTS.md, part 6)
-    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog)\?/.test(u));
+    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog|wanderer_habits)\?/.test(u));
     assert.deepEqual(out, [], 'requests to other places');
     // The parent area (Settings, For grown-ups and the PIN since 0.6.146) shows the report
     await page.evaluate(PARENT_OPEN_JS);
@@ -2452,7 +2453,7 @@ test('learning level: three right first maths answers give "Maths level 16" with
     await page.reload({ waitUntil: 'domcontentloaded' });
     await playing(page);
     assert.deepEqual(await page.evaluate(() => window.gameTest.quizLevels), kept, 'the levels were not there after reopening the game');
-    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog)\?/.test(u));   // (the owner's settings are only read: nothing about the player is sent)
+    const out = requests.filter(u => !u.startsWith('http://127.0.0.1') && !/cdn\.jsdelivr\.net/.test(u) && !u.startsWith('data:') && !u.startsWith('blob:') && !/\/rest\/v1\/(game_settings|market_settings|market_catalog|wanderer_habits)\?/.test(u));   // (the owner's settings are only read: nothing about the player is sent)
     assert.deepEqual(out, [], 'requests to other places');
     assert.deepEqual(errors, [], errors.join('\n'));
   }, { saves: [readyGame()], quiz: true }));
@@ -5437,14 +5438,14 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
       out.harbours = P.harbours.length; out.islands = P.islands.length;
       out.open = S.harbour(0);
       out.noBoardButton = !S.html().includes('data-sky="board"');
-      out.waysShown = S.html().includes('Ways to get a sky ticket');
-      S.close();
+      out.waysShown = S.html().includes('Your first flight is on me!');   // 0.6.301 (SPEC-145 part C): the first tap hands over the free ticket
+      S.close(); S.give(-S.hero().tickets);
       // the chore (Nick, 2 Dec 2026: "I can't get any wood"): with no wood, the captain takes stone or dirt
       { const t0 = S.hero().tickets; S.items({ wood_floor: 0, stone: 0, dirt: 12 }); S.harbour(0); const h = S.html();
-        out.chore = { dirtBtn: /Give 10 dirt/.test(h), anyLine: h.includes('The captain takes 10 wood, 10 stone or 10 dirt') };
+        out.chore = { dirtBtn: /Give 10 dirt/.test(h), anyLine: h.includes('Bring 10 wood, stone or dirt') };
         S.tap('[data-sky="chore"]'); out.chore.ticket = S.hero().tickets - t0; S.close(); S.give(-out.chore.ticket); }
       // short of gems (Nick, 2 Dec 2026): no dead-end "Ask a grown-up", no price, a plain "Not yet"
-      { S.gemsSet(15); S.harbour(0); const h = S.html(); out.short = { noAsk: !h.includes('Ask a grown-up'), notYet: h.includes('Not enough gems yet'), noPrice: !/Buy one for/.test(h), wood: !/wood floor/i.test(h) }; S.close(); }
+      { S.gemsSet(15); S.harbour(0); const h = S.html(); out.short = { noAsk: !h.includes('Ask a grown-up'), notYet: !h.includes('Buy with gems'), noPrice: !/\d+ gems/.test(h), wood: !/wood floor/i.test(h) }; S.close(); }
       // an airship ties up at the harbour
       const i = S.stopIndex(h.id);
       let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
@@ -5455,8 +5456,8 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
       out.platform = Math.abs(window.gameProbe().py - (M.oy + M.h)) < 0.05;
       // no ticket: the hero stays on the gangplank and the captain shows the ways to earn one
       S.walk(c, s, 60);
-      out.noTicket = { here: S.ship(bj).here, ride: !!S.ride(), panel: S.html().includes("No ticket yet? Here's how to earn one.") };
-      S.tap('[data-sky="first"]'); S.close();
+      out.noTicket = { here: S.ship(bj).here, ride: !!S.ride(), panel: S.html().includes("No ticket yet? Here's how to earn one!") };
+      S.close(); S.give(1);
       out.tickets0 = S.hero().tickets;
       onPlatform();
       S.walk(c, s, 60);
@@ -5510,6 +5511,199 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
     assert.ok(r.seen.includes('tour_boarded h0') && r.seen.includes('tour_left jump') && r.seen.includes('sky_ticket_earned first'), JSON.stringify(r.seen));
     assert.ok(r.climb.top > r.climb.h - 0.1, 'walked up the stair to the platform ' + JSON.stringify(r.climb));
     assert.ok(r.lift.hi > r.lift.h - 0.1 && r.lift.lo < r.lift.y0 + 0.1, 'the lift went up and down ' + JSON.stringify(r.lift));
+    assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+  }));
+
+// ---- SPEC-146: crew and passengers aboard the Skyround ----
+test('SPEC-147: things to do aboard: a ! and a chore that pays gems, the telescope and a spot, a stamp at a stop, a parcel handed over, the captain\'s song and Skip', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    const bj = await page.evaluate(() => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, P = S.plan(), h = P.harbours[0];
+      const i = S.stopIndex(h.id);
+      let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
+      S.shift(best + 300); S.give(1); S.rideHud();
+      C.toLocal(bj, [-5, 0.05, -12]); S.step(4); S.close(); C.frame(4);
+      return bj;
+    });
+    const r = await page.evaluate(bj => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, T = window.gameTest.things, out = {};
+      T.tick(); C.frame(2);
+      out.aboard = T.aboard(); out.decor = T.decor(bj); out.marks = T.mark();
+      // a chore: the engineer's card, tap the coal bin until done
+      const g0 = T.gems();
+      out.opened = C.open(p => p.crew && p.job === 'engineer');
+      out.choreCard = C.card();
+      for (let k = 0; k < 8 && T.tap('[data-skydo="tap"]'); k++);
+      out.after = C.card();
+      document.querySelector('#tradePanel .qnot') && document.querySelector('#tradePanel .qnot').click();
+      out.g0 = g0;
+      // a stamp at a stop
+      T.arrive(bj, 1); out.stamps = Object.keys(T.state().stamps).length;
+      // the telescope
+      out.scope = T.scope(bj); out.scopeCard = T.card();
+      const th = T.scopeThings(bj).list; out.things = th.length; T.spot(th[0].i); out.spots = T.state().spots;
+      document.querySelector('#tradePanel .qnot') && document.querySelector('#tradePanel .qnot').click();
+      // the song, and Skip
+      T.song(bj); out.song = document.getElementById('skySong') ? document.getElementById('skySong').innerText : ''; T.skip(); out.songAfter = !!document.getElementById('skySong');
+      // a parcel handed over: the first of the day gives a ticket
+      const P = S.plan(), t0 = T.tickets(); T.hold(P.stops[2].id); out.held = T.state().parcel;
+      return T.give(P.stops[2].id).then(() => { out.ticketGain = T.tickets() - t0; out.parcelAfter = T.state().parcel; return out; });
+    }, bj);
+    await new Promise(res => setTimeout(res, 300));
+    r.gems = await page.evaluate(() => window.gameTest.things.gems());
+    assert.ok(r.aboard >= 0, 'aboard ' + JSON.stringify(r));
+    assert.ok(['scope', 'bell', 'gauge', 'coal'].every(k => r.decor.includes(k)), 'the things aboard are drawn ' + JSON.stringify(r.decor));
+    assert.ok(r.marks.includes('bang'), 'a ! over crew with a chore ' + JSON.stringify(r.marks));
+    assert.ok(r.opened, 'the engineer\'s card');
+    assert.match(r.choreCard, /Tap the coal bin \d times/);
+    assert.match(r.after, /Thank you/);
+    assert.ok(r.gems - r.g0 >= 1 && r.gems - r.g0 <= 3, 'gems ' + (r.gems - r.g0));
+    assert.equal(r.stamps, 1);
+    assert.ok(r.scope && /Spotted today/.test(r.scopeCard) && r.things >= 4, 'the telescope ' + r.scopeCard);
+    assert.equal(r.spots, 1);
+    assert.match(r.song, /Captain Gusterby sings[\s\S]*Up we go/); assert.equal(r.songAfter, false);
+    assert.ok(r.held, 'a parcel held'); assert.equal(r.ticketGain, 1); assert.equal(r.parcelAfter, null);
+    assert.deepEqual(errors, []);
+  }));
+
+test('SPEC-146 part G: wanderers ride the Skyround like passengers, with their lantern and their own look, and are not drawn on land meanwhile', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.evaluate(() => { window.gameTest.wanderers.set({ hours: 24, start: 0 }); });
+    await page.waitForFunction(() => window.gameTest.wanderers.now().length > 0, null, { timeout: 30000, polling: 500 });
+    const r = await page.evaluate(() => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, W = window.gameTest.wanderers, P = S.plan(), out = { tries: 0 };
+      S.give(1); S.rideHud();
+      for (let k = 0; k < 300 && !out.p; k++) {
+        S.shift(40000); S.step(1); out.tries++;
+        for (let j = 0; j < P.ships && !out.p; j++) { const p = (C.people(j) || []).find(x => x.kind === 'wanderer' && x.state === 'aboard'); if (p) { out.p = p; out.j = j; } }
+      }
+      if (!out.p) return out;
+      out.riding = C.riding();
+      C.toLocal(out.j, [out.p.pos[0] + 2, out.p.pos[1] + 0.05, out.p.pos[2] + 2]); S.step(2); S.close();
+      return out;
+    });
+    assert.ok(r.p, 'a wanderer aboard within ' + r.tries + ' tries');
+    assert.match(r.p.name, /^Wanderer [A-Z][a-z]+$/);
+    assert.ok(r.riding.includes(r.p.wan), 'the wanderer engine knows they are in the sky ' + JSON.stringify(r));
+    await page.evaluate(() => window.gameTest.crew.frame(12));
+    await page.waitForFunction(id => { window.gameTest.crew.frame(2); const v = window.gameTest.crew.drawn().find(d => d.id === id); return v && v.three; }, r.p.id, { timeout: 60000, polling: 300 }).catch(() => {});
+    const d = await page.evaluate(([id, n]) => {
+      const C = window.gameTest.crew, W = window.gameTest.wanderers, out = {};
+      C.frame(2);
+      const v = C.drawn().find(x => x.id === id); out.drawn = !!v; out.three = !!(v && v.three);
+      out.onLand = W.drawn().some(x => x.n === n && x.visible);
+      out.card = C.open(p => p.id === id) ? C.card() : '';
+      return out;
+    }, [r.p.id, r.p.wan]);
+    assert.ok(d.drawn, 'drawn aboard ' + JSON.stringify(d));
+    assert.ok(!d.onLand, 'not on land at the same time');
+    assert.match(d.card, /Wanderer [A-Z][a-z]+/);
+    assert.match(d.card, /seeing the sky islands/);
+    assert.deepEqual(errors, []);
+  }, { saves: [shoreGame()] }));
+
+test('SPEC-146: crew and travellers aboard: an engineer and a lookout always, travellers getting on and off at a stop, 3D heroes nearest, a card on tap, nobody stays in the hero\'s way', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    const r = await page.evaluate(() => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, g = window.gameTest, P = S.plan(), h = P.harbours[0], out = {};
+      const i = S.stopIndex(h.id);
+      let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
+      S.shift(best + 300); S.give(1); S.rideHud();   // the airships are drawn where the clock puts them
+      C.toLocal(bj, [-5, 0.05, -12]); S.step(4); S.close();
+      const ppl = C.people(bj);
+      out.jobs = [...new Set(ppl.filter(p => p.crew).map(p => p.job))];
+      out.crew = ppl.filter(p => p.crew).length; out.travellers = ppl.filter(p => !p.crew).length;
+      out.states = [...new Set(ppl.filter(p => !p.crew).map(p => p.state))];
+      // through the stop: travellers get off first, then new ones get on (sampled across the stop's 20 seconds)
+      const seenStates = new Set(out.states);
+      for (let k = 0; k < 16; k++) { S.step(25); for (const p of C.people(bj)) if (!p.crew) seenStates.add(p.state); }
+      out.seenStates = [...seenStates];
+      out.bj = bj;
+      return out;
+    });
+    // drawn: the nearest as 3D heroes once their models are in, the rest as box people
+    await page.evaluate(() => window.gameTest.crew.frame(12));
+    await page.waitForFunction(() => { window.gameTest.crew.frame(2); return window.gameTest.crew.drawn().some(v => v.three); }, null, { timeout: 60000, polling: 300 }).catch(() => {});
+    Object.assign(r, await page.evaluate(bj => {
+      const S = window.gameTest.sky, C = window.gameTest.crew, out = {};
+      C.frame(2);
+      const d = C.drawn().filter(v => v.j === bj);
+      out.drawn = d.length; out.rig = d.filter(v => v.rig).length; out.three = d.filter(v => v.three).length;
+      // the card of a crew member and of a traveller
+      out.crewCard = C.open(p => p.crew) ? C.card() : ''; S.close();
+      document.querySelector('#tradePanel .qnot') && document.querySelector('#tradePanel .qnot').click();
+      out.travCard = C.open(p => !p.crew && p.state === 'aboard') ? C.card() : '';
+      document.querySelector('#tradePanel .qnot') && document.querySelector('#tradePanel .qnot').click();
+      // the hero at the gangplank's gap: nobody near stays in it, on the stairs or the plank
+      C.toLocal(bj, [S.ship(bj).hw - 1, 0.05, 0]); S.step(2);
+      let inWay = 0;
+      for (let k = 0; k < 40; k++) { S.step(5); C.frame(1); const l = C.local(bj); for (const p of C.people(bj)) if (C.inWay(bj, ...p.pos) && Math.hypot(p.pos[0] - l[0], p.pos[2] - l[2]) < 3.5) inWay++; }
+      out.inWay = inWay;
+      return out;
+    }, r.bj));
+    assert.ok(r.jobs.includes('engineer') && r.jobs.includes('lookout'), 'an engineer and a lookout ' + JSON.stringify(r));
+    assert.ok(r.crew >= 3 && r.crew <= 18, 'crew ' + JSON.stringify(r));
+    assert.ok(r.seenStates.includes('aboard') && (r.seenStates.includes('board') || r.seenStates.includes('off')), 'travellers on and off ' + JSON.stringify(r));
+    assert.ok(r.drawn >= r.crew, 'drawn ' + JSON.stringify(r));
+    assert.ok(r.rig > 0 && r.rig <= 10 && r.three > 0, 'the nearest are 3D heroes, at most 10 ' + JSON.stringify(r));
+    assert.match(r.crewCard, /, (the )?(engineer|lookout|deckhand|tea-room cook|steward|balloon tender|rigger|map-room keeper|deck musician)/, JSON.stringify(r));
+    assert.match(r.crewCard, /Made by the game/);
+    assert.match(r.travCard, /Off at /);
+    assert.equal(r.inWay, 0, 'nobody stays in the hero\'s way');
+    assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
+  }));
+
+// ---- SPEC-145 (0.6.301): a simpler harbour card ----
+test('SPEC-145: the harbour card shows one thing at a time: the free first ticket once, the card with tickets, three tiles with none, the gem tile only when the hero can pay, Show me, where we fly', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    const r = await page.evaluate(() => {
+      const S = window.gameTest.sky, g = window.gameTest, P = S.plan(), h = P.harbours[0], out = {};
+      g.setPos(h.land[0], h.land[1] + 0.2, h.land[2]); g.stepFrames(Array(5).fill(0.05));
+      const text = () => S.html().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const keys = () => [...new Set([...S.html().matchAll(/data-sky="([a-z]+)"/g)].map(m => m[1]))].sort();
+      // part C: the first tap in a saved game hands over the free ticket, once
+      S.setHero({ first: false }); S.give(-S.hero().tickets);
+      S.harbour(0); out.first = { line: text().includes('Your first flight is on me! Hesper would want it so.'), tickets: S.hero().tickets, keys: keys() };
+      S.tap('[data-sky="thanks"]'); out.afterThanks = keys(); S.close();
+      S.harbour(0); out.again = text().includes('Your first flight'); S.close();
+      // part A: exactly the name, one line, the count, See where we fly, Fair winds! and Get more tickets
+      S.give(1); S.harbour(0);
+      out.a = { keys: keys(), count: text().includes('2 sky tickets'), fair: (S.html().match(/class="qnot/g) || []).length, more: text().includes('Get more tickets'),
+        gone: ["Friend's world", 'Coming soon', 'Ways to get a sky ticket', "Hesper's sky charts", 'Nobody left out', 'Walk off at any stop'].filter(w => text().includes(w)), buttons: (S.html().match(/<button/g) || []).length };
+      S.tap('[data-sky="route"]');
+      out.route = { stops: (S.html().match(/class="skystop/g) || []).length, me: (S.html().match(/class="skystop me/g) || []).length, here: text().includes('You are here'), gold: (S.html().match(/skystop gold/g) || []).length, n: P.stops.length };
+      S.close();
+      // part B: no ticket; 39 gems and a 40-gem ticket: two tiles, no gem tile, no price
+      S.give(-S.hero().tickets); S.gemsSet(39); S.harbour(0);
+      out.b39 = { tiles: (S.html().match(/class="skytile"/g) || []).length, price: /\d+ gems/.test(text()), line: text().includes("No ticket yet? Here's how to earn one!"), fair: text().includes('Fair winds!') };
+      S.close();
+      S.gemsSet(40); S.harbour(0);
+      out.b40 = { tiles: (S.html().match(/class="skytile"/g) || []).length, price: text().includes('40 gems') };
+      S.tap('[data-sky="buy"]'); out.bought = { tickets: S.hero().tickets, gems: S.gemsNow() };
+      S.close();
+      // Buy sky tickets with gems Off: no gem tile even with gems
+      S.give(-S.hero().tickets); S.gemsSet(500); S.parent({ sky_gems: false }); S.harbour(0); out.gemsOff = (S.html().match(/class="skytile"/g) || []).length; S.close(); S.parent({ sky_gems: true });
+      // Show me: no ticket mission open, the captain says so; with one, a star on the map and the card closes
+      g.missions.tickets(0); S.harbour(0); S.tap('[data-sky="castle"]'); out.none = { line: text().includes('No castle needs a hand right now. Try my chore!'), star: S.star() }; S.close();
+      g.missions.tickets(100); S.harbour(0); S.tap('[data-sky="castle"]'); out.star = { closed: S.html() === '', star: S.star() };
+      // Sky travel Off: the airships rest
+      S.parent({ sky_on: false }); S.harbour(0); out.off = text().includes('The airships are resting today.'); S.close(); S.parent({ sky_on: true });
+      return out;
+    });
+    assert.deepEqual(r.first, { line: true, tickets: 1, keys: ['thanks'] }, 'part C ' + JSON.stringify(r.first));
+    assert.deepEqual(r.afterThanks, ['more', 'route'], 'Thank you! shows part A');
+    assert.equal(r.again, false, 'the free ticket card never again in this saved game');
+    assert.deepEqual(r.a.keys, ['more', 'route']); assert.equal(r.a.count, true); assert.equal(r.a.fair, 1); assert.equal(r.a.more, true);
+    assert.deepEqual(r.a.gone, [], 'taken off the card'); assert.equal(r.a.buttons, 2, 'See where we fly and Fair winds!');
+    assert.equal(r.route.stops, r.route.n, 'every stop of the tour, and no secret island before its chart'); assert.equal(r.route.me, 1); assert.equal(r.route.here, true); assert.equal(r.route.gold, 0);
+    assert.deepEqual(r.b39, { tiles: 2, price: false, line: true, fair: true }, '39 gems: no gem tile, no price');
+    assert.deepEqual(r.b40, { tiles: 3, price: true }, '40 gems: the gem tile and its price');
+    assert.deepEqual(r.bought, { tickets: 1, gems: 0 }, 'Buy gives a ticket for 40 gems');
+    assert.equal(r.gemsOff, 2, 'grown-up switch Off: no gem tile');
+    assert.equal(r.none.line, true); assert.equal(r.none.star, null);
+    assert.equal(r.star.closed, true, 'Show me closes the card'); assert.ok(r.star.star && r.star.star.x === r.star.star.goal[0], 'a star on the map at the castle ' + JSON.stringify(r.star));
+    assert.equal(r.off, true);
     assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
   }));
 
@@ -7041,6 +7235,67 @@ test('Toll room of real things: the chest model is drawn with a coin stack for e
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [phoneGame()] }));
 
+// 0.6.299 (Nick, 11 Dec 2026): Letter runes are carved stone blocks, the word fills a stone ledge, and the sign never spells the word
+test('Letter runes of real things: carved stone blocks, a stone ledge that fills as the word is spelled, no word on the sign', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await page.evaluate(() => { const D = window.gameTest.dun; const w = { dun_tries: 99 }; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'letters' ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); });
+    await dunWaitIn(page);
+    const r = await page.evaluate(() => {
+      const D = window.gameTest.dun, P = D.plan(), i = P.rooms.findIndex(rm => rm.kind === 'letters'), out = { i };
+      if (i < 0) return out;
+      D.goTo(6, P.rooms[i].z0 + 1, 0.01, Math.PI); D.tick(0.01);
+      const p = D.room(i).p, g0 = D.gears(i);
+      out.word = p.word.join(''); out.clue = p.clue;
+      out.runes = Object.entries(g0).filter(([k]) => /^s\d+$/.test(k)).every(([, v]) => v.meshes >= 4);   // block, two carved faces, plinth
+      out.got0 = g0.got.meshes;
+      out.tapped = p.sol.every(a => D.tapPiece(i, a));
+      out.got1 = D.gears(i).got.meshes; out.left = p.sol.length; out.solved = D.plan().rooms[i].solved;
+      return out;
+    });
+    assert.ok(r.i >= 0, 'a Letter runes room ' + JSON.stringify(r));
+    assert.ok(!new RegExp('\\b' + r.word + '\\b').test(String(r.clue).toUpperCase()), 'the sign does not spell the word ' + JSON.stringify(r));
+    assert.ok(r.runes, 'every letter is a stone block with its letter carved on both faces, on a plinth');
+    assert.ok(r.tapped && r.solved, 'spelled with the stones, the door opens');
+    assert.equal(r.got1 - r.got0, 2 * r.left, 'each letter spelled fills its socket on the ledge ' + JSON.stringify(r));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [phoneGame()] }));
+
+// 0.6.299 (Nick's report of 11 Dec 2026): joining another world from inside a dungeon changed the world with no word, no loading
+// and the dungeon still on screen. Now: a card first; Stay changes nothing; Walk out leaves the dungeon behind a loading moment.
+test('Worlds from a dungeon: Join asks first, Stay keeps the dungeon, Walk out leaves it with a loading moment', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!window.gameTest, null, { timeout: 60000 });
+    await page.evaluate(() => { const D = window.gameTest.dun; const w = { dun_tries: 99 }; for (const k of D.kindIds()) w['pz_' + k + '_on'] = k === 'pattern' ? 1 : 0; D.set(w); D.start('clinkety', 'bold', null, 3); });
+    await dunWaitIn(page);
+    const r = await page.evaluate(async () => {
+      const W = window.gameTest.worlds, D = window.gameTest.dun, out = {}, sent = [], wait = ms => new Promise(ok => setTimeout(ok, ms));
+      let sawLoad = false; new MutationObserver(() => { if (document.getElementById('wtLoad')) sawLoad = true; }).observe(document.body, { childList: true });
+      W.hooks.rpc = async fn => { sent.push(fn); return fn === 'world_list' ? { data: { off: false, open_ok: true, worlds: [{ n: 102, name: 'Dreneric shared world 2', hero: '', count: 0, limit: 32, dreneric: true }] } } : { data: { ok: false, why: 'full', name: 'Dreneric shared world 2' } }; };
+      await W.list(true); W.tab('worlds'); W.draw();
+      const join = () => document.querySelector('#worldsPane [data-wtj="102"]').click(), card = () => document.getElementById('wtCard');
+      join(); await wait(150);
+      out.asked = !!card() && /walks you out of the dungeon/.test(card().textContent);
+      out.noCallYet = !sent.includes('world_list_join');
+      card().querySelectorAll('.arow button')[1].click(); await wait(150);   // Stay in the dungeon
+      out.stayed = D.inside() && !sent.includes('world_list_join');
+      join(); await wait(150);
+      card().querySelectorAll('.arow button')[0].click(); await wait(300);   // Walk out and go: the world is full, so no trip
+      out.joinAsked = sent.includes('world_list_join');
+      out.fullStaysBelow = D.inside();
+      W.hooks.rpc = async fn => { sent.push(fn); return fn === 'world_list' ? { data: { off: false, open_ok: true, worlds: [] } } : { data: { ok: true, code: 'ZZZZ', dreneric: true } }; };
+      join(); await wait(150);
+      card().querySelectorAll('.arow button')[0].click();
+      for (let t = 0; t < 100 && (D.inside() || document.getElementById('wtLoad')); t++) await wait(100);
+      out.out = !D.inside(); out.sawLoad = sawLoad; out.loadGone = !document.getElementById('wtLoad');
+      out.hudGone = !document.body.classList.contains('dunIn');
+      return out;
+    });
+    await page.evaluate(() => { window.gameTest.worlds.hooks.rpc = null; });
+    assert.deepEqual(r, { asked: true, noCallYet: true, stayed: true, joinAsked: true, fullStaysBelow: true, out: true, sawLoad: true, loadGone: true, hudGone: true });
+    assert.deepEqual(errors.filter(e => !/Failed to load resource|world/i.test(e)), []);
+  }, { device: PC, saves: [phoneGame()], init: () => localStorage.setItem('kidsgame.age', JSON.stringify({ device: 'o13' })) }));
+
 // ---- SPEC-101 (0.6.190): double jump to climb up 2 blocks ----
 // A small stone arena is built next to the hero (a wall 2 or 3 blocks high, 2 blocks ahead in +x), and the game's own frames
 // are played (stepFrames), so the checks do not depend on how fast the test machine draws.
@@ -7527,6 +7782,59 @@ test('0.6.198: stepping up to a catapult never puts the hero inside the ground; 
     assert.ok(r.out.w[1] >= r.out.top - 0.05, 'on top of the land');
   }, { saves: [catapultGame()] }));
 
+
+// 0.6.313 (Nick's reports of 11 Dec 2026: "it kept kicking him off and on again resetting the targeting", "multiple lines from the
+// catapult shot ... it stays on the screen", rings half under the next step of a hillside): the owner's numbers read again
+// (every 5 minutes) no longer make the range again; a real change waits until the hero steps away; a card that opens keeps
+// the hero at the catapult; the aim is kept on coming back; Steady shows the start of the aim line; past paths are of this
+// catapult and this visit only; the rings lie on the land.
+test('0.6.313: re-reading the owner numbers or a card opening never kicks the hero off a catapult; the aim stays; lines and rings', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.evaluate(() => window.gameTest.cat.market({}));
+    await page.waitForFunction(() => { window.gameTest.cat.tick(0.6); const n = window.gameTest.cat.near(); return n.length && n[0].cats.every(k => k.body); }, null, { timeout: 90000, polling: 300 });
+    const a = await page.evaluate(() => { const G = window.gameTest, K = G.cat, out = {};
+      K.load({}); K.goTo(); K.step(0); K.set({ turn: 10 }); const L0 = K.sameL(), n0 = K.setN;
+      K.market({}); K.tick(0.05, 3); out.same = { at: K.at(), sameL: K.sameL() === L0, setN: K.setN - n0 };
+      K.market({ cat_hit_r: 3 }); K.tick(0.05, 3); out.changed = { at: K.at(), sameL: K.sameL() === L0, setN: K.setN - n0 };
+      G.callFriend(); for (let i = 0; i < 100; i++) { G.stepFrames([0.05]); K.tick(0.05); } out.friend = !!K.at(); G.removeFriend();   // 0.6.315: a friend coming by
+      G.tut.settings(true); K.tick(0.05); out.card = { at: !!K.at(), shown: K.panelShown() }; G.tut.settings(false); K.tick(0.05); out.card.after = K.panelShown();
+      K.away(); K.tick(0.05, 2); for (let i = 0; i < 20 && !(K.near().length && K.near()[0].cats.every(k => k.body)); i++) K.tick(0.6);
+      out.remade = K.sameL() !== L0;
+      K.market({}); for (let i = 0; i < 20 && !(K.near().length && K.near()[0].cats.every(k => k.body) && K.sameL().s === K.setN); i++) K.tick(0.6);
+      K.goTo(); K.step(0); out.back = K.at(); return out; });
+    assert.deepEqual(a.same, { at: { id: '200878,199579', i: 0, turn: 10 }, sameL: true, setN: 0 }, 'the same numbers again change nothing: ' + JSON.stringify(a));
+    assert.deepEqual(a.changed, { at: { id: '200878,199579', i: 0, turn: 10 }, sameL: true, setN: 1 }, 'new numbers wait while the hero aims');
+    assert.deepEqual(a.card, { at: true, shown: false, after: true }, 'a card hides the aiming panel; the hero stays');
+    assert.equal(a.friend, true, 'a quiz friend coming by keeps the hero at the catapult');
+    assert.equal(a.remade, true, 'made again with the new numbers after stepping away');
+    assert.equal(a.back.turn, 10, 'the aim is as it was: ' + JSON.stringify(a.back));
+    // lines: the Learner's full aim line; at Steady the first part of it, and the last throws of this catapult only, gone on stepping away
+    const l = await page.evaluate(() => { const K = window.gameTest.cat, out = {};
+      out.learner = K.lines().aim; out.dot = K.aimDot(); K.away(); K.load({ hits: 10 }); K.goTo(); K.step(0); out.steady = K.lines().aim; out.dotSteady = K.aimDot().on;
+      K.throwNow(); for (let i = 0; i < 200 && K.near()[0].flights; i++) K.tick(0.05); out.after = K.lines();
+      K.away(); out.away = K.lines(); K.load({}); return out; });
+    assert.ok(l.learner > 10, 'the Learner sees the whole arc: ' + JSON.stringify(l));
+    assert.ok(l.dot && l.dot.on && Math.abs(l.dot.y - l.dot.top) < 3, 'the Learner\'s line ends in a dot where it lands (0.6.315): ' + JSON.stringify(l.dot));
+    assert.equal(l.dotSteady, false, 'no landing dot at Steady');
+    assert.ok(l.steady > 1 && l.steady < l.learner * 0.6, 'Steady sees its start: ' + JSON.stringify(l));
+    assert.equal(l.after.paths, 1, 'the throw\'s path'); assert.ok(l.after.aim > 1, 'and the aim line still shows');
+    assert.deepEqual(l.away, { aim: 0, paths: 0, kept: 0 }, 'nothing left on the field after stepping away');
+    // the ring lies on the top of every block it covers
+    const tiles = await page.evaluate(() => window.gameTest.cat.ringLaid());
+    assert.ok(tiles.length >= 12, 'tiles: ' + tiles.length);
+    for (const t of tiles) assert.ok(Math.abs(t.y - (t.top + 0.04)) < 0.02, 'on the land: ' + JSON.stringify(t));
+    // 0.6.315 (Nick's picture): the range's helpers stay 3D when far from the hero (watched from the range view)
+    await page.waitForFunction(() => window.gameTest.cat.people3().every(r => r.on), null, { timeout: 90000, polling: 500 });
+    await page.evaluate(() => { const K = window.gameTest.cat, [x, y, z] = K.where(), r = K.near()[0].ring, dx = x - r.x, dz = z - r.z, n = Math.hypot(dx, dz) || 1; window.gameTest.teleport(x + dx / n * 40, y + 20, z + dz / n * 40); });
+    await page.waitForTimeout(2500);
+    const far3 = await page.evaluate(() => window.gameTest.cat.people3());
+    assert.ok(far3.every(r => r.on && r.d > 30), 'still 3D 30 m and more away: ' + JSON.stringify(far3));
+    await page.evaluate(() => { window.gameTest.cat.goTo(); });
+    const people = await page.evaluate(() => window.gameTest.cat.people());
+    for (const p of people) assert.ok(Math.abs(p.y - p.top) < 0.05, 'residents stand on the ground: ' + JSON.stringify(people));
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [catapultGame()] }));
 
 // 0.6.200 (Nick's reports of 8 Dec 2026: "too big in the browser, look at quest log" and "if you click away from the quest
 // screen it doesn't close it"): on a PC with a mouse the Activity log and Quests panel is drawn smaller (a corner of the game,
@@ -8572,6 +8880,12 @@ const PANEL_STEPS = [
   ['log', () => document.getElementById('chatBtn').click(), () => { const c = document.getElementById('chatClose'); if (c) c.click(); }],
   ['quests', () => { document.getElementById('chatBtn').click(); document.getElementById('logTabQuests').click(); }, () => { document.getElementById('logTabLog').click(); const c = document.getElementById('chatClose'); if (c) c.click(); }],
   ['worlds', () => { document.getElementById('chatBtn').click(); document.getElementById('logTabWorlds').click(); }, () => { document.getElementById('logTabLog').click(); const c = document.getElementById('chatClose'); if (c) c.click(); }],
+  ['controls keys', () => { document.getElementById('settingsBtn').click(); window.gameTest.ctl.screen('keys'); }, () => document.getElementById('settingsBtn').click()],   // SPEC-144
+  ['controls touch', () => { document.getElementById('settingsBtn').click(); window.gameTest.ctl.screen('touch'); }, () => document.getElementById('settingsBtn').click()],   // SPEC-144
+  ['controls pad', () => { document.getElementById('settingsBtn').click(); window.gameTest.ctl.screen('pad'); }, () => document.getElementById('settingsBtn').click()],   // SPEC-144
+  ['harbour no ticket', () => { const S = window.gameTest.sky; S.setHero({ first: true }); S.give(-S.hero().tickets); S.gemsSet(60); S.harbour(0); }, () => window.gameTest.sky.close()],   // SPEC-145 part B
+  ['harbour tickets', () => { const S = window.gameTest.sky; S.setHero({ first: true }); S.give(2); S.harbour(0); }, () => window.gameTest.sky.close()],   // SPEC-145 part A
+  ['harbour route', () => { const S = window.gameTest.sky; S.harbour(0); S.tap('[data-sky="route"]'); }, () => { const S = window.gameTest.sky; S.close(); S.give(-S.hero().tickets); }],   // SPEC-145 part D
   ['quiz', () => { const g = window.gameTest; if (!g.friend) g.callFriend('owl'); g.openQuiz(); }, () => { const d = document.querySelector('#quizPanel .qnot, #quizPanel .qdone'); if (d) d.click(); window.gameTest.removeFriend(); }],
 ];
 // A panel that is open must sit inside the screen, or scroll inside it
@@ -8611,3 +8925,332 @@ for (const [size, device] of PANEL_SIZES)
       assert.deepEqual([...new Set(english)], [], 'words that stayed English after the change of language:\n' + [...new Set(english)].join('\n'));
       assert.deepEqual(errors.filter(e => !/favicon/.test(e)), []);
     }, { saves: [localGame()], device }));
+
+// ---- SPEC-143 (0.6.298): run and stamina ----
+// A flat stone floor is laid next to the hero and the game's own frames are played (stepFrames), as in SPEC-101.
+const RUN_ARENA = `(() => {
+  const G = window.gameTest, C = G.climb, s0 = C.state(), x0 = Math.floor(s0.px), z0 = Math.floor(s0.pz), y0 = Math.floor(s0.py + 0.01);
+  for (let x = x0 - 2; x <= x0 + 80; x++) for (let z = z0 - 2; z <= z0 + 2; z++) { C.block(x, y0 - 1, z, false); for (let y = y0; y < y0 + 4; y++) C.block(x, y, z, true); }
+  return { x0, y0, z0 };
+})()`;
+test('SPEC-143: Shift runs at 7 blocks a second and letting go walks at 5; W twice within 300 ms runs, 400 ms apart does not; Quick feet runs at 10.5 with a gold ring; the ring empties after 8 s and the hero walks on', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const A = await page.evaluate(RUN_ARENA);
+    const r = await page.evaluate(A => {
+      const G = window.gameTest, R = G.run, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      const at = () => { G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.setYaw(0); G.stepFrames(Array(6).fill(1 / 60)); };
+      const speed = (frames = 30) => { const a = R.state().px; G.stepFrames(Array(frames).fill(1 / 60)); return Math.round((R.state().px - a) / (frames / 60) * 100) / 100; };
+      const out = {};
+      R.reset(); R.quick(false); at();
+      key('keydown', 'KeyD'); G.stepFrames(Array(6).fill(1 / 60)); out.walk = speed();
+      key('keydown', 'ShiftLeft'); G.stepFrames(Array(3).fill(1 / 60)); out.run = speed(); out.s1 = R.state();
+      key('keyup', 'ShiftLeft'); G.stepFrames(Array(3).fill(1 / 60)); out.back = speed(); key('keyup', 'KeyD');
+      R.reset(); at(); R.quick(true);
+      key('keydown', 'KeyD'); key('keydown', 'ShiftLeft'); G.stepFrames(Array(3).fill(1 / 60)); out.quick = speed(); out.sq = R.state();
+      key('keyup', 'ShiftLeft'); key('keyup', 'KeyD'); R.quick(false);
+      // eight seconds of running: the ring empties, the hero walks on and loses nothing
+      R.reset(); at();
+      key('keydown', 'KeyD'); key('keydown', 'ShiftLeft');
+      for (let i = 0; i < 9; i++) { G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.stepFrames(Array(55).fill(1 / 60)); if (i === 6) out.low = R.state(); }
+      out.empty = R.state(); out.emptyWalk = speed(12);
+      key('keyup', 'ShiftLeft'); key('keyup', 'KeyD');
+      // the ring refills and hides when full
+      G.stepFrames(Array(60 * 5 + 20).fill(1 / 60)); out.full = R.state();
+      // W tapped twice quickly, then held
+      at(); key('keydown', 'KeyW'); key('keyup', 'KeyW'); key('keydown', 'KeyW'); G.setYaw(Math.PI / 2); G.stepFrames(Array(4).fill(1 / 60)); out.dbl = R.state().running;
+      key('keyup', 'KeyW'); G.stepFrames(Array(4).fill(1 / 60)); out.dblUp = R.state().running;
+      key('keydown', 'KeyW'); key('keyup', 'KeyW');
+      return out;
+    }, A);
+    await page.waitForTimeout(420);
+    const slow = await page.evaluate(() => { const G = window.gameTest, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code })); key('keydown', 'KeyW'); G.stepFrames(Array(4).fill(1 / 60)); const on = G.run.state().running; key('keyup', 'KeyW'); return on; });
+    assert.ok(Math.abs(r.walk - 5) < 0.2, 'walking at 5: ' + r.walk);
+    assert.ok(Math.abs(r.run - 7) < 0.2, 'running at 7: ' + r.run);
+    assert.ok(r.s1.running && r.s1.ring && r.s1.look === 'green' && r.s1.first, 'running, green ring, first run recorded: ' + JSON.stringify(r.s1));
+    assert.ok(Math.abs(r.back - 5) < 0.2, 'back to 5 when Shift is let go: ' + r.back);
+    assert.ok(Math.abs(r.quick - 10.5) < 0.3 && r.sq.look === 'gold' && r.sq.v === 1, 'Quick feet: 10.5 and a gold ring that does not drain: ' + r.quick + ' ' + JSON.stringify(r.sq));
+    assert.equal(r.low.look, 'orange', 'orange in the last 2 seconds');
+    assert.ok(!r.empty.running && r.empty.out && r.empty.look === 'grey' && r.empty.ringSay === 'Phew! Catch your breath.', 'empty: ' + JSON.stringify(r.empty));
+    assert.ok(Math.abs(r.emptyWalk - 5) < 0.3, 'out of breath: walking on at 5: ' + r.emptyWalk);
+    assert.ok(r.full.v === 1 && !r.full.ring, 'full again and hidden: ' + JSON.stringify(r.full));
+    assert.equal(r.dbl, true, 'W twice quickly runs');
+    assert.equal(r.dblUp, false, 'letting W go stops');
+    assert.equal(slow, false, 'two taps 400 ms apart do not run');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
+for (const [label, device] of [['tablet', TABLET], ['phone held sideways', PHONE_WIDE], ['phone held upright', PHONE_TALL]]) {
+  test(`SPEC-143 on a ${label}: RUN sits beside JUMP without covering it, lights while running, and stops when the hero stops; it hides in a panel`, { skip, timeout: 240000 }, () =>
+    withGame(async (page, errors) => {
+      await playing(page);
+      const A = await page.evaluate(RUN_ARENA);
+      const r = await page.evaluate(A => {
+        const G = window.gameTest, R = G.run, box = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+        R.reset(); G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.setYaw(0); G.stepFrames(Array(4).fill(1 / 60));
+        const out = { run: box('bRun'), jump: box('bJ'), stick: box('stick'), h1: box('bH1'), shown: R.state().btn, word: document.getElementById('bRun').textContent };
+        R.tap(); G.sky.walk(1, 0, 20, 1 / 60); out.on = R.state();
+        G.stepFrames(Array(4).fill(1 / 60)); out.stopped = R.state();
+        const key = code => dispatchEvent(new KeyboardEvent('keydown', { code }));
+        key('KeyB'); G.stepFrames(Array(2).fill(1 / 60)); out.panel = R.state().btn; key('KeyB'); G.stepFrames(Array(2).fill(1 / 60)); out.after = R.state().btn;
+        return out;
+      }, A);
+      const over = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+      assert.ok(r.shown && r.word === 'RUN', 'shown: ' + JSON.stringify(r));
+      for (const k of ['jump', 'stick', 'h1']) assert.ok(!over(r.run, r[k]), `RUN covers ${k}: ` + JSON.stringify([r.run, r[k]]));
+      assert.ok(Math.abs((r.run.t + r.run.b) / 2 - (r.jump.t + r.jump.b) / 2) < 12 && r.run.r <= r.jump.l, 'beside JUMP, to its left');
+      assert.ok(r.on.running && r.on.lit, 'lit while running: ' + JSON.stringify(r.on));
+      assert.ok(!r.stopped.running && !r.stopped.touch && !r.stopped.lit, 'stopping ends it: ' + JSON.stringify(r.stopped));
+      assert.ok(!r.panel && r.after, 'hidden while the bag is open, back after: ' + JSON.stringify([r.panel, r.after]));
+      assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+    }, { device, saves: [phoneGame()] }));
+}
+
+test('SPEC-143: the first-time tip shows once after a long walk, with the words for keys, and the owner\'s switch off stops running and hides RUN', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const A = await page.evaluate(RUN_ARENA);
+    const r = await page.evaluate(A => {
+      const G = window.gameTest, R = G.run, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      const out = { before: R.state().tip };
+      G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.setYaw(0);
+      key('keydown', 'KeyD'); for (let i = 0; i < 8; i++) G.stepFrames(Array(60).fill(1 / 60)); key('keyup', 'KeyD');
+      out.msg = G.msg; out.after = R.state().tip;
+      R.set({ run_on: 0 }); R.reset(); G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5);
+      key('keydown', 'KeyD'); key('keydown', 'ShiftLeft'); G.stepFrames(Array(20).fill(1 / 60)); out.off = R.state(); key('keyup', 'ShiftLeft'); key('keyup', 'KeyD');
+      R.set({});
+      return out;
+    }, A);
+    assert.equal(r.before, false);
+    assert.equal(r.msg, 'Hold Shift to run!');
+    assert.equal(r.after, true, 'kept with the hero: once');
+    assert.ok(!r.off.running && r.off.why === 'off' && !r.off.btn, 'switched off: ' + JSON.stringify(r.off));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
+// ---- SPEC-144 (0.6.300): game controllers ----
+// A made-up standard controller (gameTest.ctl): the game reads it every frame (ctl.poll here, as frame() does).
+test('SPEC-144: a standard controller walks with the left stick, jumps with button 0, runs with button 10, opens the bag with 3 and closes it with 1, digs at the aim dot with 7, and rests the game when switched off', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const A = await page.evaluate(RUN_ARENA);
+    await page.waitForTimeout(4000);   // the arena's blocks are drawn by the game's own frames (the dot aims at what is drawn)
+    const r = await page.evaluate(A => {
+      const G = window.gameTest, C = G.ctl, R = G.run, out = {};
+      const step = (n, f) => { for (let i = 0; i < n; i++) { if (f) f(i); C.poll(1 / 60); G.stepFrames([1 / 60]); } };
+      const at = () => { G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.setYaw(0); G.stepFrames(Array(6).fill(1 / 60)); };
+      R.reset(); C.reset(); at();
+      C.pad(true); C.poll(); out.idle = C.state();
+      C.stick(1, 0); C.poll(); out.used = C.state();
+      step(6); let x = R.state().px; step(30); out.walk = Math.round((R.state().px - x) * 2 * 100) / 100;
+      C.stick(0.4, 0); step(6); x = R.state().px; step(30); out.slow = Math.round((R.state().px - x) * 2 * 100) / 100;
+      C.stick(0, 0); step(4);
+      // jump: button 0
+      at(); const y0 = R.state().py; C.press(0); step(8); out.jumpUp = R.state().py - y0; C.press(0, false); step(40);
+      // run: L3 (button 10), then the stick
+      at(); C.press(10); C.poll(); out.l3 = C.state().runPad; out.why0 = R.state().why; C.press(10, false); C.stick(1, 0); step(2); out.l3b = C.state().runPad; out.why1 = R.state().why; step(6); x = R.state().px; step(30); out.run = Math.round((R.state().px - x) * 2 * 100) / 100; out.runState = R.state();
+      C.stick(0, 0); step(10); out.runStopped = R.state().running;
+      // bag: △ opens it, ○ closes it
+      C.press(3); C.poll(); C.press(3, false); C.poll(); out.bagOpen = C.state().bag;
+      C.press(1); C.poll(); C.press(1, false); C.poll(); out.bagClosed = C.state().bag;
+      // the right stick turns the view
+      const yaw = C.state().yaw; C.look(1, 0); step(10); C.look(0, 0); C.poll(); out.turned = yaw - C.state().yaw;
+      // dig at the aim dot: R2 held
+      at(); G.stepFrames(Array(4).fill(1 / 60)); let a = C.aim(); C.look(0, 1); for (let i = 0; i < 90 && !(a && a.dist <= 6); i++) { step(1); a = C.aim(); } C.look(0, 0); C.poll(); a = C.aim(); out.aim = a; out.box = C.state().box;
+      if (a && !a.enemy) { const before = C.cell(...a.dig); C.press(7); step(60 * 7); out.dug = [before, C.cell(...a.dig)]; out.holding = C.state().hold; C.press(7, false); C.poll(); out.afterHold = C.state().hold; }
+      // switched off: the game rests; a button goes on
+      C.pad(false); C.poll(); out.rest = C.state(); out.restText = (document.getElementById('ctlRest') || {}).textContent || '';
+      C.pad(true); C.poll(); C.press(0); C.poll(); C.press(0, false); out.back = C.state();
+      return out;
+    }, A);
+    assert.ok(!r.idle.used, 'nothing happens before the controller is used: ' + JSON.stringify(r.idle));
+    assert.ok(r.used.used && r.used.dot && !r.used.padShown, 'used: aim dot shown, touch controls hidden: ' + JSON.stringify(r.used));
+    assert.ok(r.used.said, 'the ready line was said');
+    assert.ok(Math.abs(r.walk - 5) < 0.3, 'a full push walks at 5: ' + r.walk);
+    assert.ok(r.slow > 1 && r.slow < 3, 'a small push walks slowly: ' + r.slow);
+    assert.ok(r.jumpUp > 0.5, 'button 0 jumps: ' + r.jumpUp);
+    assert.ok(Math.abs(r.run - 7) < 0.3 && r.runState.running, 'L3 runs at 7: ' + r.run + ' ' + JSON.stringify([r.l3, r.why0, r.l3b, r.why1, r.runState]));
+    assert.equal(r.runStopped, false, 'stopping ends the run');
+    assert.equal(r.bagOpen, true, 'button 3 opens the bag'); assert.equal(r.bagClosed, false, 'button 1 closes it');
+    assert.ok(r.turned > 0.05, 'the right stick turns: ' + r.turned);
+    assert.ok(r.aim && !r.aim.enemy && r.aim.dist <= 7 && r.box, 'the dot points at a block within reach, with its box: ' + JSON.stringify(r.aim));
+    assert.ok(r.dug && r.dug[0] !== 0 && r.dug[1] === 0, 'R2 held digs the block at the dot: ' + JSON.stringify(r.dug));
+    assert.equal(r.afterHold, false);
+    assert.ok(r.rest.resting && r.rest.paused, 'switched off: the game rests: ' + JSON.stringify(r.rest));
+    assert.match(r.restText, /Your controller is resting\. Press a button or touch the screen to go on\./);
+    assert.ok(!r.back.resting && !r.back.paused, 'a button goes on: ' + JSON.stringify(r.back));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
+for (const [label, device, tab] of [['computer', PC, 'keys'], ['tablet', TABLET, 'touch'], ['phone held upright', PHONE_TALL, 'touch']]) {
+  test(`SPEC-144 on a ${label}: Settings, Controls opens on ${tab}, shows each tab's picture, the No controller yet line, and Controller once one is used`, { skip, timeout: 240000 }, () =>
+    withGame(async (page, errors) => {
+      await playing(page);
+      const r = await page.evaluate(() => {
+        const G = window.gameTest, C = G.ctl, out = {};
+        C.reset();
+        document.getElementById('settingsBtn').click();
+        document.getElementById('settingsCtl').click();
+        const st = () => ({ tab: C.state().tab, full: document.getElementById('settings').classList.contains('ctlFull'), kb: !!document.getElementById('ctlKb'), coloured: document.querySelectorAll('#ctlKb rect:not([fill="#fff6e6"])').length, touch: !!document.getElementById('ctlTouchPic'), padPic: !!document.getElementById('ctlPadPic'), none: (document.getElementById('ctlNone') || {}).textContent || '', words: document.getElementById('ctlBody').textContent });
+        out.first = st();
+        for (const t of ['keys', 'touch', 'pad']) { document.querySelector(`[data-ctltab="${t}"]`).click(); out[t] = st(); }
+        document.getElementById('ctlBack').click(); out.list = !!document.getElementById('settingsCtl');
+        document.getElementById('settingsClose').click();
+        C.pad(true); C.press(0); C.poll(); C.press(0, false); C.poll();
+        document.getElementById('settingsBtn').click(); document.getElementById('settingsCtl').click(); out.used = st();
+        document.getElementById('settingsBtn').click(); out.closed = !G.ctl.state().settings; C.reset();
+        return out;
+      });
+      assert.equal(r.first.tab, tab, 'opens on the device in use');
+      assert.equal(r.first.full, tab === 'touch' && /phone/.test(label), 'full screen on a phone only');
+      assert.ok(r.keys.kb && r.keys.coloured >= 20, 'the keyboard picture with the game\'s keys coloured: ' + r.keys.coloured);
+      assert.match(r.keys.words, /Shift/); assert.match(r.keys.words, /Left button: dig, fight, build/);
+      assert.ok(r.touch.touch && /Pinch: zoom/.test(r.touch.words), 'the touch picture');
+      assert.ok(r.pad.padPic && /No controller yet\?/.test(r.pad.none), 'the controller map and the No controller yet line: ' + r.pad.none);
+      assert.ok(r.list, 'Back goes to the Settings list');
+      assert.ok(r.used.tab === 'pad' && r.used.padPic && !r.used.none, 'Controller once a controller was used: ' + JSON.stringify(r.used));
+      assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+    }, { device, saves: [device === PC ? readyGame() : phoneGame()] }));
+}
+
+// ---- Villagers in 3D (0.6.303, Nick's report of 11 Dec 2026): merchants' guards and riders use the 3D hero models when near ----
+test('0.6.303: a merchant\'s escort guards and rider near the hero get 3D bodies, the old shapes hide; far away the old shapes stay', { skip, timeout: 600000 }, () =>
+  withGame(async (page, errors) => {
+    // go to a cart's place on its road, so its land is drawn and it shows
+    await page.waitForFunction(() => window.gameTest.people3Cart(), null, { timeout: 150000 });
+    const key = await page.evaluate(() => { const G = window.gameTest, c = G.people3Cart(); G.teleport(c.x + 4, 40, c.z + 4); G.people3Look(c.x, c.z); return c.key; });
+    await page.waitForFunction(k => { window.gameTest.stepFrames(Array(4).fill(0.05)); return window.gameTest.merchants().some(m => m.key === k && m.shown); }, key, { timeout: 200000, polling: 1000 });
+    // played in the game's own time: the merchant waits for the child, the bodies load, the nearest get them
+    await page.waitForFunction(() => { window.gameTest.stepFrames(Array(4).fill(0.05)); return window.gameTest.people3().filter(p => p.on && p.guard).length > 0; }, null, { timeout: 120000, polling: 500 });
+    const r = await page.evaluate(() => window.gameTest.people3());
+    const on = r.filter(p => p.on);
+    assert.ok(on.some(p => p.guard), 'a guard has its 3D body: ' + JSON.stringify(r));
+    assert.ok(on.every(p => !p.boxShown), 'the old shape hides once the 3D body shows');
+    assert.ok(on.length <= 10, 'at most 10 3D bodies at once');
+    assert.ok(r.every(p => !p.failed), 'no body failed to load');
+    if (process.env.SHOTS) for (const [i, [ox, oy, oz]] of [[6, 2, 6], [-6, 3, 4], [3, 5, -7]].entries()) {
+      await page.evaluate(([ox, oy, oz, key]) => { const G = window.gameTest, m = G.merchants().find(m => m.key === key); G.teleport(m.x + ox, m.y + oy, m.z + oz); G.people3Look(m.x, m.z); G.stepFrames(Array(20).fill(0.05)); }, [ox, oy, oz, key]);
+      await page.screenshot({ path: process.env.SHOTS + '/villagers-3d-' + i + '.png' });
+    }
+    // far away: the bodies go back and the old shapes show again
+    await page.evaluate(() => { const p = window.gameProbe(); window.gameTest.teleport(p.px + 80, p.py + 30, p.pz + 80); });
+    await page.waitForFunction(() => window.gameTest.people3().every(p => !p.on || p.d <= 36), null, { timeout: 60000, polling: 500 });   // real frames: castle life runs in the drawing loop
+    const far = await page.evaluate(() => window.gameTest.people3());
+    assert.ok(far.filter(p => p.d > 36).every(p => p.boxShown || !p.parts), 'the old shapes show again far away');
+    assert.deepEqual(errors.filter(e => !/GL Driver/.test(e)), [], errors.join('\n'));
+  }, { saves: [phoneGame()], choice: '0' }));
+test('SPEC-142: wanderers follow the weekly habits (busiest hours, mix) and Use built-in mix puts the fixed hours back', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const W = window.gameTest.wanderers, rows = [['share_dive', 0.4], ['share_chop', 0.3], ['share_sky', 0.3], ['busy_start', 18], ['run_min_dive', 16]].map(([habit, value]) => ({ week: '2026-11-30', habit, value }));
+      const on = W.habits(rows), off = W.habits(null, true), back = W.habits(null, false);
+      return { on, off, back };
+    });
+    assert.equal(r.on.busy, 18); assert.equal(r.on.start, 18, 'playing hours start at the busiest hours');
+    assert.ok(r.on.habit.dive > 1 && r.on.habit.chop < 1, JSON.stringify(r.on.habit));
+    assert.ok(Math.abs(r.on.longDive - 0.8) < 1e-9);
+    assert.equal(r.off.habit, null); assert.equal(r.off.start, 15, 'Use built-in mix: the fixed start');
+    assert.equal(r.back.start, 18);
+    assert.match(r.on.week, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(new Date(r.on.week + 'T00:00:00Z').getUTCDay(), 1, 'the habits are for a week starting on a Monday');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+test('SPEC-140 and SPEC-141: wanderers in the world with their lantern; the card, hearts, Ask to come along and the Companion book', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.evaluate(() => { window.gameTest.wanderers.set({ hours: 24, start: 0 }); });
+    let n = null;
+    for (let i = 0; i < 40 && !n; i++) { await page.waitForTimeout(500); n = await page.evaluate(() => window.gameTest.wanderers.near()); }
+    assert.ok(n, 'a wanderer in this world');
+    await page.waitForTimeout(3000);
+    const r = await page.evaluate(n => {
+      const G = window.gameTest, W = G.wanderers, C = G.companions, out = {};
+      G.stepFrames(Array(20).fill(1 / 30));
+      const d = W.drawn().find(o => o.n === n);
+      out.drawn = !!d; out.mark = d && d.mark; out.name = d && d.name;
+      out.open = C.open(n); out.card = C.card();
+      C.wf(n, 3); out.ask = C.ask(n);
+      out.book = C.book();
+      out.saved = C.hero();
+      C.release();
+      out.after = C.hero().cmp;
+      return out;
+    }, n);
+    assert.ok(r.drawn && r.mark, 'drawn with the lantern: ' + JSON.stringify(r));
+    assert.match(r.name, /^Wanderer [A-Z][a-z]+$/);
+    assert.ok(r.open && /Friendship/.test(r.card) && /run by the game/.test(r.card), r.card);
+    assert.equal(r.ask, n, 'at 3 hearts the wanderer comes along');
+    assert.match(r.book, /Following you/);
+    assert.equal(r.saved.wf[n].h, 3); assert.equal(r.saved.cmp.n, n);
+    assert.equal(r.after, undefined, 'Go on your way');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
+// ---- 0.6.307 (Nick, 11 Dec 2026): Mirelo, the sky captains, Ottie and riding guards in 3D too, each keeping its look ----
+test('0.6.307: Mirelo, a sky captain, Ottie and a guard on a horse get 3D bodies near the hero; labels stay', { skip, timeout: 400000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.stepFrames([0.05])[0].g, null, { timeout: 60000, polling: 200 });   // on the ground first
+    for (const what of ['mirelo', 'captain', 'ottie', 'guard']) {
+      const n = await page.evaluate(w => window.gameTest.people3Show(w), what);
+      assert.ok(n && n.n > 0, what + ' has an old shape to swap');
+      await page.waitForFunction(() => window.gameTest.people3().some(p => p.on && p.d <= 6), null, { timeout: 120000, polling: 500 });
+      const r = await page.evaluate(() => window.gameTest.people3().filter(p => p.d <= 6));
+      assert.ok(r.every(p => !p.failed), what + ' loads');
+      assert.ok(r.filter(p => p.on).every(p => !p.boxShown), what + ': the old shape hides');
+      if (process.env.SHOTS) {   // stand to one side and look at it
+        await page.evaluate(n => { const G = window.gameTest, p = window.gameProbe(); G.teleport(p.px + (p.px - n.x) * 0.2 + 2.5, p.py, p.pz + (p.pz - n.z) * 0.2 + 2.5); G.people3Look(n.x, n.z); }, n);
+        await page.waitForTimeout(3000);
+        await page.screenshot({ path: process.env.SHOTS + '/people3-' + what + '.png' });
+      }
+      await page.evaluate(() => { const p = window.gameProbe(); window.gameTest.teleport(p.px + 12, p.py, p.pz); });
+      await page.waitForFunction(() => !window.gameTest.people3().some(p => p.on && p.d <= 6), null, { timeout: 60000, polling: 500 });
+    }
+    assert.deepEqual(errors.filter(e => !/GL Driver/.test(e)), [], errors.join('\n'));
+  }, { saves: [phoneGame()], choice: '0' }));
+
+// ---- SPEC-151: moon flowers, moonmotes and moon jars ----
+test('SPEC-151: a planted moon flower is a block with moonmotes and a light from the fixed pool; a jar is made in the bag and saved', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.stepFrames([0.05])[0].g, null, { timeout: 60000, polling: 200 });   // on the ground first
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, M = g.mf, [x, y, z] = g.pos.map(Math.floor), out = {};
+      let spot = null;
+      for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2]]) {
+        for (let yy = y + 2; yy >= y - 3; yy--) if (g.blockAt(x + dx, yy, z + dz) === g.T.AIR && g.blockAt(x + dx, yy - 1, z + dz) !== g.T.AIR && g.blockAt(x + dx, yy - 1, z + dz) !== g.T.WATER) { spot = [x + dx, yy, z + dz]; break; }
+        if (spot) break;
+      }
+      out.spot = spot;
+      out.whyAir = M.why(x, 90, z, 'gold');
+      g.inv.mf_gold = 1;
+      out.placed = g.placeCell(...spot, 'mf_gold') !== false && g.blockAt(...spot) === g.T.MF_GOLD;
+      out.solid = g.blockAt(...spot);
+      return out;
+    });
+    assert.ok(r.spot, 'a free spot beside the hero');
+    assert.match(r.whyAir, /ground|floor|stand/i, 'a flower needs a floor: ' + r.whyAir);
+    assert.ok(r.placed, 'planted: ' + JSON.stringify(r));
+    let s = null;
+    for (let i = 0; i < 30; i++) { await page.waitForTimeout(500); s = await page.evaluate(() => { const M = window.gameTest.mf; return { list: M.gather(), lights: M.lights(), bugs: M.bugs(), hero: M.hero() }; }); if (s.bugs > 0 && s.lights > 0) break; }
+    assert.ok(s.list.some(o => o.type === 'flower' && o.kind === 'gold'), 'the flower is a light source: ' + JSON.stringify(s.list.slice(0, 4)));
+    assert.ok(s.lights >= 1 && s.lights <= 8, 'lights from the pool: ' + s.lights);
+    assert.ok(s.bugs > 0, 'moonmotes come');
+    const j = await page.evaluate(() => {
+      const g = window.gameTest, M = g.mf, out = {};
+      out.jarsAfterFirst = g.inv.jar_empty || 0;
+      g.inv.mf_pink = 1; g.inv.jar_empty = Math.max(1, g.inv.jar_empty || 0);
+      const before = g.inv.jar_empty;
+      out.say = M.toJar('pink');
+      out.jar = g.inv.jar_pink || 0; out.emptyUsed = before - (g.inv.jar_empty || 0);
+      out.back = M.fromJar('pink'); out.flower = g.inv.mf_pink || 0;
+      out.save = M.save();
+      out.shop = M.shop();
+      return out;
+    });
+    assert.equal(j.jar, 1, 'a Rosewick jar: ' + j.say);
+    assert.equal(j.emptyUsed, 1);
+    assert.equal(j.flower, 1, 'taken out again: ' + j.back);
+    assert.ok(j.save && j.save.pick && j.save.ct, 'kept with the saved game');
+    assert.match(j.shop, /Amberhush seedling[\s\S]*Moonlilt seedling[\s\S]*Rosewick seedling[\s\S]*Empty jar|Amberhush seedling[\s\S]*Rosewick seedling/, 'the Merchant sells seedlings');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));

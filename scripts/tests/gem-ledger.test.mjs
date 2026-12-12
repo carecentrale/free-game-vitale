@@ -156,7 +156,7 @@ test('K3: one count-only economy_session record per session, with no visit code 
 test('save version: saves carry it, a save made by a newer game is never written back', () => {
   assert.match(game, /const SAVE_V = 2;/);
   assert.ok(game.includes('v: SAVE_V, at: Date.now(), gems: gemSave(),'));
-  assert.ok(game.includes('if (wiping || activeSlot === null || saveTooNew) return;'));
+  assert.ok(game.includes('if (wiping || activeSlot === null || saveTooNew || twinGate.out) return;'));
   assert.ok(game.includes('saveTooNew = Number(saved.v) > SAVE_V;'));
 });
 
