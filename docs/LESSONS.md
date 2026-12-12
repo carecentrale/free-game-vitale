@@ -105,6 +105,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Characters that move by the clock (wanderers, 0.6.312): a walking animation needs walking speed (about 1.6 blocks a second), the drawn height comes from the ground under where the body is drawn (not where it is heading), and a planned walk must go round castles and steps of more than one block (`wanRoute`), using the land-maker's ground only so every device agrees.
 - A state checked at one point of the body (in water: the middle) flickers at its edge: a hero bobbing at the surface is out of the water for a moment. Give a move's rules (speed, running, extra jumps) the in-between state too (`overDeepWater`, 0.6.320), and test it by tapping, not only holding, the button.
 - Esc and Back close an open card before they end a mode (catapult, map): check `anyPanelOpen()` before stepping a hero out of anything (0.6.317).
+- A character that walks (Mirelo, helpers) checks every step it takes with one rule, in every state (coming, following, leaving), never only in one of them: Mirelo's dry-ground check was only in his follow walk, so he walked over a lake to a swimming child (0.6.324, `mireloDry`).
 
 ## Hints, words and buttons
 - A distance or size a child reads goes through the Units helpers (`unitsFar`, `unitsNear`, `unitsTall`, `unitsThin`), never a number with "m" or "km" written after it: US players see yards, miles and feet (0.6.197).

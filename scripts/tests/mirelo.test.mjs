@@ -59,11 +59,40 @@ test('the rules in the code: never stuck, away for the owner\'s hours, Vital fir
   assert.match(code, /Date\.now\(\) < mir\.away/);
   assert.ok(!/setBlock|writeBlock|shareBlock|inv\[|gems/.test(plain), 'the lesson places a real block or gives something');
   const upd = game.slice(game.indexOf('function updateFriend(dt)'), game.indexOf('function friendAt('));
-  assert.ok(upd.indexOf("spawnFriend('vital')") < upd.indexOf("spawnFriend('mirelo')") && upd.indexOf("spawnFriend('mirelo')") < upd.indexOf('if (!quizOn) return;'), 'Vital goes first, then Mirelo, then the quiz friends');
-  assert.match(upd, /!anyPanelOpen\(\) && !monsterNear\(FRIEND_MONSTER_CLEAR\) && mireloDue\(dt\)/);
+  assert.ok(upd.indexOf("spawnFriend('vital')") < upd.indexOf("spawnFriend('mirelo')") && upd.indexOf("spawnFriend('mirelo')") < upd.indexOf('if (!quizOn || calm) return;'), 'Vital goes first, then Mirelo, then the quiz friends');
+  assert.match(upd, /!anyPanelOpen\(\) && !monsterNear\(FRIEND_MONSTER_CLEAR\) && \(!calm \|\| mireloNeedsLesson\(\)\) && mireloDue\(dt\)/);
   assert.ok(game.includes('mirelo: mir,'), 'kept in the saved game');
   assert.ok(game.includes('id="mireloSwitch"'));
   const guide = read('www/how-to-play.html');
   assert.ok(guide.includes('<h2 id="mirelo">3. Mirelo, the wandering mage</h2>'));
   assert.ok(guide.includes('Mirelo the wandering mage comes to teach you your first spell, the Fireball.'));
+});
+
+// 0.6.324 (Nick, 12 Dec 2026): Mirelo walked out over a lake to a swimming child, and a quiz friend came 3 seconds after start
+const fnOf = (src, name) => { const i = src.indexOf('function ' + name + '('); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && !--d) break; } return src.slice(i, j + 1); };
+test('Mirelo never steps onto water: he waits on the shore while the child swims (0.6.324)', () => {
+  // A world 20 x 20: dry grass (top at y 10) for x < 10, a lake for x >= 10 (water from y 6 to 9)
+  const T = { AIR: 0, GRASS: 1, WATER: 9 };
+  const get = (x, y, z) => x < 10 ? (y < 10 ? T.GRASS : T.AIR) : (y < 6 ? T.GRASS : y < 10 ? T.WATER : T.AIR);
+  const ctx = vm.createContext({ T, H: 96, get, solid: t => t !== T.AIR && t !== T.WATER && t < 20, trunkCell: () => false, skyBodyFloor: () => null, Math });
+  vm.runInContext(fnOf(game, 'friendFloor') + '\n' + fnOf(game, 'mireloDry'), ctx);
+  const f = { x: 8.5, y: 10, z: 5.5 };
+  assert.equal(ctx.mireloDry(f, 9.5, 5.5), true, 'dry ground next to him');
+  assert.equal(ctx.mireloDry(f, 10.2, 5.5), false, 'he stepped onto the water');
+  // Every way he walks checks the step: coming to the child, walking along behind, and walking away
+  const upd = fnOf(game, 'updateFriend');
+  assert.match(upd, /if \(f\.mage && !mireloDry\(f, nx, nz\)\) f\.state = 'wait';/);
+  assert.match(upd, /if \(!f\.mage \|\| mireloDry\(f, nx, nz\)\) \{ f\.x = nx; f\.z = nz; moving = true; \}/);
+  assert.match(fnOf(game, 'mireloFollow'), /if \(!mireloDry\(f, nx, nz\)\) return false;/);
+  assert.ok(!/f\.x \+= |f\.x -= /.test(upd), 'a friend moves without the dry-ground check');
+});
+
+test('no quiz friend and no Mirelo visit in the first 5 to 10 minutes of a visit, except the magic lesson (0.6.324)', () => {
+  assert.match(game, /const FRIEND_FIRST = \[300, 600\];/);
+  assert.match(game, /let friendCalm = FRIEND_FIRST\[0\] \+ Math\.random\(\) \* \(FRIEND_FIRST\[1\] - FRIEND_FIRST\[0\]\);/);
+  const upd = fnOf(game, 'updateFriend');
+  const calm = upd.indexOf('const calm = friendCalm > 0'), tut = upd.indexOf('tutSafe()');
+  assert.ok(calm > 0 && calm < tut, 'the calm start must count during the first adventure too');
+  assert.match(upd, /\(!calm \|\| mireloNeedsLesson\(\)\) && mireloDue\(dt\)/);
+  assert.match(upd, /if \(!quizOn \|\| calm\) return;/);
 });

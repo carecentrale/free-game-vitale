@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.323">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.324">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10296,6 +10296,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.324', title: 'Mirelo waits on the shore', items: [
+    'Mirelo no longer walks out over the water to reach you when you swim: he waits on the shore until you come back to land.',
+    'Quiz friends and Mirelo now give you 5 to 10 minutes of play before their first visit, instead of coming as soon as you start.',
+  ] },
   { v: '0.6.323', title: 'Official age ratings for grown-ups', items: [
     'Grown-ups: the parent area now shows the official age rating of the Google Play app. Every country\'s rating is on the website, at the bottom of every page and in Help, under What is the game rated?',
   ], web: ['The website now shows the game\'s official age ratings for each country, at the bottom of every page and in Help.'] },
@@ -15250,11 +15254,16 @@ function mireloFollow(f, dt) {
   const speed = dist > 8 ? 6.5 : 4.3;   // the child walks at about 4.3; he hurries when left behind
   const step = Math.min(speed * dt, dist - want);
   const nx = f.x + dx / dist * step, nz = f.z + dz / dist * step;
-  const floor = friendFloor(nx, nz, f.y);
-  const roofed = floor !== null && get(Math.floor(nx), Math.min(H - 1, floor + 3), Math.floor(nz)) !== T.AIR && get(Math.floor(nx), Math.min(H - 1, floor + 6), Math.floor(nz)) !== T.AIR;
-  if (floor === null || Math.abs(floor - f.y) > 1.2 || !solid(get(Math.floor(nx), floor - 1, Math.floor(nz))) || roofed) return false;   // water, a cave or a steep climb: he waits
+  if (!mireloDry(f, nx, nz)) return false;   // water, a cave or a steep climb: he waits
   f.x = nx; f.z = nz;
   return true;
+}
+// Can Mirelo step to (nx, nz)? Only onto dry ground near his own height, in the open: never onto water (0.6.324: he walked
+// over the lake to a swimming child, Nick 12 Dec 2026), into a cave or up a steep climb. Used for every step he takes.
+function mireloDry(f, nx, nz) {
+  const floor = friendFloor(nx, nz, f.y);
+  if (floor === null || Math.abs(floor - f.y) > 1.2 || !solid(get(Math.floor(nx), floor - 1, Math.floor(nz)))) return false;
+  return !(get(Math.floor(nx), Math.min(H - 1, floor + 3), Math.floor(nz)) !== T.AIR && get(Math.floor(nx), Math.min(H - 1, floor + 6), Math.floor(nz)) !== T.AIR);
 }
 
 // ---- Teacher Mirelo: talks from lessons built into the game (0.6.103; the first part of SPEC-027) ----
@@ -16732,7 +16741,7 @@ function frHeard(target, heard) {
 // One friend at a time, and only on this player's own screen: a friend is never sent to a shared world.
 const FRIEND_KINDS = ['owl', 'turtle', 'robot'];
 const FRIEND_GAP = [240, 420];   // seconds of play until the next friend when the last one left without a right answer: 4 to 7 minutes
-const FRIEND_FIRST = 3;          // the first friend of a visit comes this many seconds after play starts (0.6.67)
+const FRIEND_FIRST = [300, 600]; // 0.6.324 (Nick, 12 Dec 2026): no quiz friend and no Mirelo visit in the first 5 to 10 minutes of play of a visit (was 3 seconds since 0.6.67)
 const FRIEND_AFTER_SOLVE = 60;   // after a right answer the next friend comes after this many seconds of the child moving about (0.6.67)
 const FRIEND_MONSTER_CLEAR = 10; // no friend appears while a monster is this close (blocks)
 const FRIEND_STOP = 2;           // it stops this many blocks from the child
@@ -16744,7 +16753,8 @@ const friendGap = () => FRIEND_GAP[0] + Math.random() * (FRIEND_GAP[1] - FRIEND_
 let quizOn = true;               // the "Quiz friends" switch in Settings: on at first, kept on this device like the volume levels
 try { quizOn = localStorage.getItem('kidsgame.quiz') !== '0'; } catch (e) {}
 let friend = null;               // the friend on screen, if any
-let friendWait = FRIEND_FIRST;   // seconds of play until the next one
+let friendCalm = FRIEND_FIRST[0] + Math.random() * (FRIEND_FIRST[1] - FRIEND_FIRST[0]);   // seconds of play left before the first friend or Mirelo of this visit
+let friendWait = 0;              // seconds of play until the next one (after the calm start)
 let friendFirst = true;          // the first friend of a visit is still to come: it comes even if a monster is close, so one is there from the start
 let friendOnMove = false;        // the wait only runs down while the child is moving (after a right answer)
 let quizPanel = null;            // the open question panel, if any
@@ -16926,15 +16936,17 @@ function friendLeave() { if (friend && friend.state !== 'leave') { friend.state 
 const friendOn = (x, y, z) => !!friend && Math.floor(friend.x) === x && Math.floor(friend.z) === z && y >= Math.floor(friend.y + 0.5) - 1 && y <= Math.floor(friend.y + 0.5) + 1;
 function updateFriend(dt) {
   if (!friend) {
+    const calm = friendCalm > 0;   // the calm start of a visit (0.6.324): Mirelo comes only for the magic lesson, no quiz friend
+    if (calm) friendCalm -= dt;
     // The first adventure (0.6.129, SPEC-041): no quiz friend and no Mirelo while it runs or is about to start; the
     // first quiz friend comes 20 seconds after it ends
     if (tutSafe() || tutRun.hold || (vital.adv === 'run' && !sharedOn())) { friendWait = Math.max(friendWait, VITAL_FRIEND_AFTER); return; }
     // Mirelo (0.6.93): after Vital, before the quiz friends. Never with a monster close or a panel open.
-    if (!anyPanelOpen() && !monsterNear(FRIEND_MONSTER_CLEAR) && mireloDue(dt)) {
+    if (!anyPanelOpen() && !monsterNear(FRIEND_MONSTER_CLEAR) && (!calm || mireloNeedsLesson()) && mireloDue(dt)) {
       if (spawnFriend('mirelo')) return;
       mireloRun.wait = Math.max(mireloRun.wait, 1); if (mireloRun.tipWait !== null) mireloRun.tipWait = Math.max(mireloRun.tipWait, 1);
     }
-    if (!quizOn) return;
+    if (!quizOn || calm) return;
     if (!friendOnMove || Math.hypot(vx, vz) > 0.1) friendWait -= dt;
     // Never while a monster is close or a panel is open: it waits for a calm moment. (The first friend of a visit does not wait for monsters.)
     if (friendWait <= 0 && !anyPanelOpen() && (friendFirst || !monsterNear(FRIEND_MONSTER_CLEAR))) {
@@ -16952,13 +16964,20 @@ function updateFriend(dt) {
   if (f.state === 'come') {
     if (dist <= FRIEND_STOP + 0.01) f.state = 'wait';
     else if (f.mage && f.age > 30) f.state = 'wait';   // he could not reach the child (water, a cliff): he waits where he is   // (the small margin: the last step lands on two blocks only to within rounding)
-    else { const step = Math.min(FRIEND_SPEED * dt, dist - FRIEND_STOP); f.x += dx / dist * step; f.z += dz / dist * step; moving = true; }
+    else {
+      const step = Math.min(FRIEND_SPEED * dt, dist - FRIEND_STOP), nx = f.x + dx / dist * step, nz = f.z + dz / dist * step;
+      if (f.mage && !mireloDry(f, nx, nz)) f.state = 'wait';   // 0.6.324: water ahead (the child is swimming): he waits on the shore
+      else { f.x = nx; f.z = nz; moving = true; }
+    }
   } else if (f.state === 'wait' && f.mage && !tipPanel) {
     moving = mireloFollow(f, dt);   // he walks along a few steps behind
   } else if (f.state === 'leave') {
     f.leaveT += dt;
     if (f.leaveT >= FRIEND_LEAVE_TIME) { removeFriend(); return; }
-    if (f.leaveT > 1) { f.x -= dx / dist * FRIEND_SPEED * dt; f.z -= dz / dist * FRIEND_SPEED * dt; moving = true; }   // one last wave, then it walks away
+    if (f.leaveT > 1) {   // one last wave, then it walks away (Mirelo only over dry ground, 0.6.324)
+      const nx = f.x - dx / dist * FRIEND_SPEED * dt, nz = f.z - dz / dist * FRIEND_SPEED * dt;
+      if (!f.mage || mireloDry(f, nx, nz)) { f.x = nx; f.z = nz; moving = true; }
+    }
   }
   const floor = friendFloor(f.x, f.z, f.y);
   if (floor !== null) f.y += (floor - f.y) * Math.min(1, dt * 10);
@@ -26070,7 +26089,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.323';
+const VERSION = '0.6.324';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39521,7 +39540,7 @@ window.gameTest = {
   // Quiz Friends (0.6.63)
   get quizOn() { return quizOn; }, setQuizOn, makeQuestion, nextQuestion, QUIZ_KINDS, get quizRecent() { return quizRecent.slice(); },
   get friend() { return friend ? { guide: false, kind: friend.kind, state: friend.state, x: friend.x, y: friend.y, z: friend.z, age: friend.age, wrong: friend.wrong, bubble: friend.group.userData.bubble.visible, wave: friend.group.userData.wave.rotation.z, inScene: friend.group.parent === scene } : null; },
-  get friendWait() { return friendWait; }, setFriendWait: s => { friendWait = s; friendOnMove = false; friendFirst = false; }, get friendOnMove() { return friendOnMove; }, callFriend: kind => spawnFriend(kind), removeFriend, friendOn, tapFriend, openQuiz, answerQuiz, quizNotNow, quizPlayAgain, quizDone, get quizBadges() { return quizBadges.slice(); }, setQuizBadges, quizBadgesEarned, quizRightTotal,
+  get friendWait() { return friendWait; }, setFriendWait: s => { friendWait = s; friendOnMove = false; friendFirst = false; friendCalm = 0; }, get friendCalm() { return friendCalm; }, setFriendCalm: s => { friendCalm = s; }, get friendOnMove() { return friendOnMove; }, callFriend: kind => spawnFriend(kind), removeFriend, friendOn, tapFriend, openQuiz, answerQuiz, quizNotNow, quizPlayAgain, quizDone, get quizBadges() { return quizBadges.slice(); }, setQuizBadges, quizBadgesEarned, quizRightTotal,
   // Castle life and travelling merchants (0.6.77)
   signposts: () => { const out = []; for (const [c, L] of lifeGroups) L.group.traverse(o => { if (o.userData.signName) out.push({ castle: castleId(c), name: o.userData.signName, x: o.position.x, y: o.position.y, z: o.position.z, post: signpostSpot(c) }); }); return out; },   // 0.6.322: name plates on the gate signposts
   merchantStep, MERCH_PATIENCE, MERCH_STOP, MERCH_GO, castleLife: () => ({ castles: lifeGroups.size, people: [...lifeGroups.values()].reduce((a, L) => a + L.people.length, 0), merchants: merchants.size }),

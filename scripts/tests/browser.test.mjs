@@ -1773,17 +1773,23 @@ const panelState = page => page.evaluate(() => {
 const clickAnswer = (page, i) => page.evaluate(i => document.querySelector(`#quizPanel .qa[data-a="${i}"]`).click(), i);
 const gems = page => page.evaluate(() => window.gameTest.inv.gem);
 
-test('a quiz friend comes as soon as play starts, even with monsters about, with a "?" over its head; it waves and stops two blocks away', { skip, timeout: 240000 }, () =>
+test('a quiz friend comes once the calm start (5 to 10 minutes, 0.6.324) is over, even with monsters about, with a "?" over its head; it waves and stops two blocks away', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
     const r = await page.evaluate(() => {
-      const g = window.gameTest, first = g.friendWait, monsters = g.enemies.length;
+      const g = window.gameTest, calm = g.friendCalm, monsters = g.enemies.length;
+      for (let i = 0; i < 20; i++) g.stepFrames(Array(20).fill(0.05));
+      const early = !!g.friend;
+      g.setFriendCalm(0);
+      const first = g.friendWait;
       let secs = 0;
       while (!g.friend && secs < 30) { g.stepFrames(Array(20).fill(0.05)); secs++; }
       const f = g.friend, [px, , pz] = g.pos;
-      return { first, secs, monsters, f, dist: f ? Math.hypot(f.x - px, f.z - pz) : null, msg: g.msg, second: g.callFriend(), open: g.quizOpen };
+      return { calm, early, first, secs, monsters, f, dist: f ? Math.hypot(f.x - px, f.z - pz) : null, msg: g.msg, second: g.callFriend(), open: g.quizOpen };
     });
-    assert.ok(r.first <= 3, 'the first friend is due within 3 seconds of play: ' + r.first);
+    assert.ok(r.calm >= 280 && r.calm <= 600, 'the calm start is 5 to 10 minutes: ' + r.calm);
+    assert.equal(r.early, false, 'a friend came in the first 20 seconds');
+    assert.ok(r.first <= 3, 'the first friend is due as soon as the calm start ends: ' + r.first);
     assert.ok(r.monsters >= 1, 'there are monsters about at the start');
     assert.ok(r.f, 'no friend came at the start');
     assert.ok(r.secs <= 4, 'it came after ' + r.secs + ' seconds');
