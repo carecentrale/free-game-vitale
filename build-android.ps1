@@ -231,13 +231,17 @@ Write-Host "The build number in android-version-code.txt went up to $code. Commi
 if ($Upload) {
   Say 'Uploading to Google Play (internal testing)'
   $uploader = Join-Path $tools 'upload-play.mjs'
-  # SPEC-115 (9 Dec 2026): play-release.mjs puts every build on internal AND closed testing (alpha) with the version's
-  # release note, using the release key (PLAY_RELEASE_KEY, the drenerics-release account). If that does not work, the old
-  # key uploads to internal testing as before, and the watcher's status says "Closed testing not reached".
+  # SPEC-115 (9 Dec 2026), Play review rule (12 Dec 2026): play-release.mjs puts every build on internal testing ONLY with
+  # the version's release note, using the release key (PLAY_RELEASE_KEY, the drenerics-release account). Closed testing is
+  # its own send (remote-build.sh closed V V), at most once a day. Exit 3: a review is in progress on Google Play, so
+  # nothing was sent and the old key is NOT tried (it would not help). Any other failure: the old key uploads to internal
+  # testing as before (it also never cancels a review).
   $release = Join-Path $tools 'play-release.mjs'
   $by = if ($env:DRENERICS_BY) { $env:DRENERICS_BY } else { 'laptop' }
   & node $release testing $out --by $by
-  if ($LASTEXITCODE) {
+  if ($LASTEXITCODE -eq 3) {
+    Say "A review is in progress on Google Play: $out was not sent. Send it later with: remote-build.sh internal $version"
+  } elseif ($LASTEXITCODE) {
     Say 'The release key did not work (see above): uploading to internal testing with the old key instead'
     & node $uploader $out
     if ($LASTEXITCODE) { Fail "The app was built ($out) but the upload did not work. Fix what the message above says, then run: node `"$uploader`" `"$out`"" }

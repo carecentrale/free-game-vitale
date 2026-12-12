@@ -22,6 +22,12 @@ The game folder holds only the game, its tests and its documents.
                                (earlyTrack in docs/play/release-settings.json) before launch; the first production
                                release then needs 7 days on Early access (or a by-hand Early access line in
                                docs/PLAY_RELEASES.md); status also lists every track name Google returns.
+                               Play review rule (12 Dec 2026): every build goes to internal testing ONLY. closed V V is
+                               the day's one closed-testing send (internal V resends a held build). Every save asks Google
+                               to refuse it while a review is in progress (PLAY QUEUED, exit 3, nothing sent); closed,
+                               earlyaccess, opentest, production: one send a Toronto day. override crash|safety|nicola
+                               (crash/safety: the release note must say so) lets Google cancel the review. upload-play.mjs
+                               (old key) also never cancels a review.
                                SPEC-153 (11 Dec 2026): listing sends the store words ONLY; the pictures on Google Play
                                stay. listing --pictures (from GitHub: listing pictures SEND PICTURES) checks the pictures
                                (assets/store/listing/shots.json: 3D hero, no box hero, game version), opens the contact

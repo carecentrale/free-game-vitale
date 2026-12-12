@@ -113,7 +113,7 @@ export async function uploadToPlay({ key, packageName, aab, track = 'internal', 
     status = 'draft';
     await setTrack(status);
   }
-  await call(fetchFn, 'Saving the release', `${app}/edits/${edit.id}:commit`, { method: 'POST', headers: auth });
+  await call(fetchFn, 'Saving the release', `${app}/edits/${edit.id}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW`, { method: 'POST', headers: auth });
   log(`Done: build ${versionCode} is on the ${track} track` + (status === 'draft' ? ' as a draft. Open Play Console to send it out.' : '.'));
   return { versionCode, track, status };
 }

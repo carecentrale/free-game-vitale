@@ -3,6 +3,14 @@
 #   remote-build.sh quick     ask for: full, quick, build, test, check or status (test: all tests only, no build or upload)
 #   remote-build.sh result    show the last status the build laptop posted
 # Google Play releases (SPEC-115, 9 Dec 2026; play-release.mjs on the laptop):
+# Play review rule (the PM, 12 Dec 2026): every build goes to internal testing ONLY, by itself. Google reviews closed
+# testing, Early access, open testing and production, and every new send there restarts the review. So:
+#   remote-build.sh closed 0.6.260 0.6.260       closed testing (alpha): the version's build from internal testing, the
+#                                                 day's one send (the newest build carries the day's changes); typed twice
+#   remote-build.sh internal 0.6.260             internal testing again for a build held back while a review ran
+#   Every save asks Google to refuse it while a review is in progress ("PLAY QUEUED": nothing sent). closed, earlyaccess,
+#   opentest and production get one send a Toronto day. Only for a crash or safety fix (the release note says so), or on
+#   Nicola's yes, add at the end:  override crash | override safety | override nicola
 #   remote-build.sh earlyaccess 0.6.260 0.6.260  Early access (SPEC-135, 10 Dec 2026, before the first production release):
 #                                                 the version's build to the Early access track, every country, only on
 #                                                 Nicola's word ("early access X"); typed twice
@@ -32,8 +40,21 @@ if [ "$word" = "result" ]; then
   git show FETCH_HEAD:status.txt
   exit 0
 fi
-case "$word" in full|quick|build|test|check|status|earlyaccess|opentest|production|pause|resume|complete|listing|datasafety|playstatus|quality) ;;
-  *) echo "Use: full, quick, build, test, check, status, earlyaccess, opentest, production, pause, resume, complete, listing, datasafety, playstatus, quality or result" >&2; exit 2 ;; esac
+case "$word" in full|quick|build|test|check|status|internal|closed|earlyaccess|opentest|production|pause|resume|complete|listing|datasafety|playstatus|quality) ;;
+  *) echo "Use: full, quick, build, test, check, status, internal, closed, earlyaccess, opentest, production, pause, resume, complete, listing, datasafety, playstatus, quality or result" >&2; exit 2 ;; esac
+# Play review rule (12 Dec 2026): "override crash|safety|nicola" is taken out here and sent at the end
+over=""; rest=()
+for ((i = 2; i <= $#; i++)); do
+  w="${!i}"
+  if [ "$w" = "override" ]; then
+    j=$((i + 1)); o="${!j:-}"
+    case "$o" in crash|safety|nicola) ;; *) echo "NOT ASKED: override takes crash, safety or nicola (got ${o:-nothing})." >&2; exit 3 ;; esac
+    case "$word" in closed|earlyaccess|opentest|production|pause|resume|complete|listing) ;; *) echo "NOT ASKED: override is not used with $word." >&2; exit 3 ;; esac
+    over=" override $o"; i=$j
+  else rest+=("$w"); fi
+done
+set -- "$word" ${rest[@]+"${rest[@]}"}
+if [ -n "$over" ]; then echo "Override${over#* override}: Google may cancel and restart a review in progress. Use it only for a crash or safety fix (the release note says so) or on Nicola's yes, and log it in the CHANGELOG release section."; fi
 here=""
 case "$word" in full|quick|build)
   here=$(git rev-parse HEAD)
@@ -49,7 +70,7 @@ case "$word" in full|quick|build)
 esac
 args=""
 case "$word" in
-  earlyaccess|opentest|production)
+  closed|earlyaccess|opentest|production)
     v="${2:-}"; again="${3:-}"
     if [ -z "$again" ] && [ -t 0 ]; then read -r -p "Type the version again to put $v on $word: " again; fi
     if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "NOT ASKED: give the version, e.g. $word 0.6.260 0.6.260" >&2; exit 3; fi
@@ -68,7 +89,12 @@ case "$word" in
   complete)
     if [ -n "${2:-}" ] && [ "${2:-}" != "early" ]; then echo "NOT ASKED: complete takes nothing, or the word early" >&2; exit 3; fi
     args="${2:-}" ;;
+  internal)
+    v="${2:-}"
+    if ! [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "NOT ASKED: give the version, e.g. internal 0.6.260" >&2; exit 3; fi
+    args="$v" ;;
 esac
+args="${args}${over}"; args="${args# }"
 line="$word${args:+ $args} $(date -u +%Y%m%dT%H%M%SZ)"
 blob=$(printf '%s\n' "$line" | git hash-object -w --stdin)
 # 3 Dec 2026: a one-line vercel.json so this commit creates no Vercel deployment. The watcher reads request.txt only.

@@ -41,7 +41,7 @@ test('an upload signs in, opens an edit, sends the file, sets the internal track
   assert.equal(g.calls[2].headers.authorization, 'Bearer tok');
   assert.match(g.calls[3].url, /\/edits\/e1\/tracks\/internal$/);
   assert.deepEqual(JSON.parse(g.calls[3].body), { track: 'internal', releases: [{ versionCodes: ['9'], status: 'completed' }] });
-  assert.match(g.calls[4].url, /\/edits\/e1:commit$/);
+  assert.match(g.calls[4].url, /\/edits\/e1:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW$/);
 });
 
 test('an app that only takes draft releases gets the build as a draft', async () => {

@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { retry, testing, earlyaccess, opentest, production, rollout, bundleCheck, countriesProblem, openedAt, listing, dataSafety, status, checkNote, checkSettings, checkSafety, parseListing,
+import { retry, testing, closed, reviewGate, reviewedSendToday, overrideOf, mixedTracks, commitQuery, ReviewRunning, torontoDay, AUTO_TRACK, earlyaccess, opentest, production, rollout, bundleCheck, countriesProblem, openedAt, listing, dataSafety, status, checkNote, checkSettings, checkSafety, parseListing,
   pictureKinds, startedAt, logLine, DEFAULT_KEY, PlayError, listingArgs, checkPictures, versionAtLeast, SEND_WORDS } from '../play-release.mjs';
 retry.sleep = async () => {};
 retry.log = () => {};
@@ -31,16 +31,16 @@ test('the key lives outside the game folder, in .drenerics, by default', () => {
   assert.equal(DEFAULT_KEY, path.join(os.homedir(), '.drenerics', 'play-release.json'));
 });
 
-test('every build goes to internal AND closed testing in one edit, named by its version, with the release note', async () => {
-  const g = fakeGoogle([TOK, EDIT, reply(200, { versionCode: 58 }), OK, OK, OK]);
+test('every build goes to internal testing ONLY (Play review rule, 12 Dec 2026), named by its version, with the release note', async () => {
+  const g = fakeGoogle([TOK, EDIT, reply(200, { versionCode: 58 }), OK, OK]);
   const r = await testing({ ...base, aab, version: '0.6.219', note, fetchFn: g.fetchFn, log: () => {} });
-  assert.deepEqual(r, { versionCode: '58', tracks: ['internal', 'alpha'] });
+  assert.deepEqual(r, { versionCode: '58', tracks: ['internal'] });
   assert.match(g.calls[2].url, /\/upload\/.*\/edits\/e1\/bundles\?uploadType=media$/);
-  for (const [i, t] of [[3, 'internal'], [4, 'alpha']]) {
-    assert.match(g.calls[i].url, new RegExp(`/edits/e1/tracks/${t}$`));
-    assert.deepEqual(g.body(i), { track: t, releases: [{ name: '0.6.219', versionCodes: ['58'], status: 'completed', releaseNotes: [{ language: 'en-US', text: note }] }] });
-  }
-  assert.match(g.calls[5].url, /\/edits\/e1:commit$/);
+  assert.match(g.calls[3].url, /\/edits\/e1\/tracks\/internal$/);
+  assert.deepEqual(g.body(3), { track: 'internal', releases: [{ name: '0.6.219', versionCodes: ['58'], status: 'completed', releaseNotes: [{ language: 'en-US', text: note }] }] });
+  assert.match(g.calls[4].url, /\/edits\/e1:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW$/);
+  assert.equal(g.calls.length, 5, 'no other track is touched');
+  assert.ok(!g.calls.some(c => /tracks\/(alpha|beta|production|Early)/.test(c.url)));
 });
 
 test('release notes over 500 characters, or that promote, are refused before anything is sent', async () => {
@@ -112,14 +112,14 @@ test('SPEC-134: opentest moves the closed-testing build to the beta track, after
   assert.deepEqual(g.body(3), { track: 'beta', releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed', releaseNotes: closedRel.releases[0].releaseNotes }] });
   assert.match(g.calls[4].url, /countryAvailability\/beta$/);
   assert.ok(!g.calls.some(c => /\/bundles/.test(c.url)), 'nothing is uploaded again');
-  assert.match(g.calls[6].url, /:commit$/);
+  assert.match(g.calls[6].url, /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW$/);
 });
 
 test('SPEC-134: opentest is not saved when open testing does not reach every country, or the version is not on closed testing', async () => {
   const g = fakeGoogle([TOK, EDIT, reply(200, closedRel), OK, reply(200, { countries: [{ countryCode: 'CA' }] }), reply(200, ALL), OK]);
   await assert.rejects(opentest({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g.fetchFn }), /available in 1 countries.*not touched/);
   assert.equal(g.calls.at(-1).method, 'DELETE');
-  assert.ok(!g.calls.some(c => /:commit$/.test(c.url)));
+  assert.ok(!g.calls.some(c => /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW$/.test(c.url)));
   const g2 = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), OK]);
   await assert.rejects(opentest({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g2.fetchFn }), /not on closed testing/);
 });
@@ -155,7 +155,7 @@ test('SPEC-135: Early access released by hand: the first production release take
   const r = await production({ ...base, version: '0.6.260', typed: '0.6.260', note, openedFor: (v, t) => t === 'early access' ? since : null, now: new Date('2026-12-19T00:00:00Z'), fetchFn: g.fetchFn });
   assert.match(g.calls[3].url, /tracks\/alpha$/);
   assert.equal(r.versionCode, '130');
-  assert.match(g.calls[5].url, /:commit$/);
+  assert.match(g.calls[5].url, /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW$/);
 });
 
 test('SPEC-135: earlyaccess moves the closed-testing build to the Early access track, every country, after the version typed twice and the app file check', async () => {
@@ -173,7 +173,7 @@ test('SPEC-135: earlyaccess moves the closed-testing build to the Early access t
   assert.deepEqual(g.body(4), { track: 'Early access', releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed', releaseNotes: closedRel.releases[0].releaseNotes }] });
   assert.match(g.calls[5].url, /countryAvailability\/Early%20access$/);
   assert.ok(!g.calls.some(c => /\/bundles/.test(c.url)), 'nothing is uploaded again');
-  assert.match(g.calls[6].url, /:commit$/);
+  assert.match(g.calls[6].url, /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW$/);
 });
 
 test('SPEC-135: earlyaccess says plainly when Google does not list the track (release by hand), and saves nothing short of every country', async () => {
@@ -184,7 +184,7 @@ test('SPEC-135: earlyaccess says plainly when Google does not list the track (re
   const LIST = reply(200, { tracks: [{ track: 'Early access' }] });
   const g2 = fakeGoogle([TOK, EDIT, LIST, reply(200, closedRel), OK, reply(200, { countries: [{ countryCode: 'CA' }] }), OK]);
   await assert.rejects(earlyaccess({ ...base, settings: s2, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, fetchFn: g2.fetchFn }), /Early access is available in 1 countries.*not touched/);
-  assert.ok(!g2.calls.some(c => /:commit$/.test(c.url)));
+  assert.ok(!g2.calls.some(c => /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW$/.test(c.url)));
   assert.deepEqual(checkSettings({ ...settings, earlyTrack: 'Early access' }), []);
   assert.deepEqual(checkSettings({ ...settings, earlyTrack: null }), []);
   assert.match(checkSettings({ ...settings, earlyTrack: 'x/y?' }).join(), /earlyTrack/);
@@ -296,7 +296,7 @@ test('SPEC-153 done when 5: listing without pictures sends the words and makes n
   assert.equal(r.pictures, 0);
   assert.deepEqual(g.calls.slice(2).map(c => c.method), ['GET', 'PUT', 'POST']);
   assert.match(g.calls[3].url, /\/listings\/en-US$/);
-  assert.match(g.calls[4].url, /:commit$/);
+  assert.match(g.calls[4].url, /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW$/);
   for (const c of g.calls) assert.doesNotMatch(c.url, /featureGraphic|Screenshots|\/upload\//, 'no picture call: ' + c.url);
 });
 
@@ -390,4 +390,119 @@ test('status reads the tracks and saves nothing', async () => {
   assert.equal(g.calls.at(-1).method, 'DELETE');
   const g2 = fakeGoogle([TOK, EDIT, OK, OK, OK, OK, reply(200, { tracks: [{ track: 'production' }, { track: 'Early access' }] }), OK]);
   assert.deepEqual((await status({ ...base, fetchFn: g2.fetchFn })).tracks, ['production', 'Early access']);
+});
+
+// ---- The Play review rule (the PM, 12 Dec 2026): on 11 Dec nine releases in 70 minutes restarted Google's review nine times ----
+const IN_REVIEW = reply(400, { error: { code: 400, status: 'FAILED_PRECONDITION', message: 'Changes are already in review.', details: [{ reason: 'CHANGES_ALREADY_IN_REVIEW' }] } });
+const internalRel = { releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed', releaseNotes: [{ language: 'en-US', text: note }] }] };
+const sent = { when: new Date('2026-12-12T15:00:00Z'), version: '0.6.259', track: 'closed testing' };
+
+test('review rule 1: every save asks Google to refuse it while a review is in progress; an override lets Google cancel it', () => {
+  assert.equal(commitQuery(null), '?changesInReviewBehavior=ERROR_IF_IN_REVIEW');
+  assert.equal(commitQuery('crash'), '?changesInReviewBehavior=CANCEL_IN_REVIEW_AND_SUBMIT');
+});
+
+test('review rule 1: a review in progress stops the send (queued), closes the edit, is never retried and changes nothing', async () => {
+  const g = fakeGoogle([TOK, EDIT, reply(200, { versionCode: 58 }), OK, IN_REVIEW, OK]);
+  await assert.rejects(testing({ ...base, aab, version: '0.6.219', note, fetchFn: g.fetchFn, log: () => {} }),
+    e => e instanceof ReviewRunning && e.queued && /review is in progress.*build 0\.6\.219 for internal testing was not sent/.test(e.message));
+  assert.equal(g.calls.length, 6, 'no retry');
+  assert.equal(g.calls[5].method, 'DELETE');
+  const g2 = fakeGoogle([TOK, EDIT, reply(200, internalRel), OK, IN_REVIEW, OK]);
+  await assert.rejects(closed({ ...base, version: '0.6.260', typed: '0.6.260', note, fetchFn: g2.fetchFn }), ReviewRunning);
+  assert.match(g2.calls[4].url, /ERROR_IF_IN_REVIEW$/);
+  assert.equal(g2.calls[5].method, 'DELETE');
+});
+
+test('review rule 2: closed testing takes the build from internal testing, typed twice, alpha only, and saves without cancelling a review', async () => {
+  const g0 = fakeGoogle([]);
+  await assert.rejects(closed({ ...base, version: '0.6.260', typed: '0.6.259', note, fetchFn: g0.fetchFn }), /not typed back the same/);
+  assert.equal(g0.calls.length, 0);
+  const g = fakeGoogle([TOK, EDIT, reply(200, internalRel), OK, OK]);
+  const r = await closed({ ...base, version: '0.6.260', typed: '0.6.260', note, fetchFn: g.fetchFn });
+  assert.equal(r.versionCode, '130');
+  assert.match(g.calls[2].url, /tracks\/internal$/);
+  assert.equal(g.calls[2].method, 'GET');
+  assert.match(g.calls[3].url, /tracks\/alpha$/);
+  assert.deepEqual(g.body(3), { track: 'alpha', releases: [{ name: '0.6.260', versionCodes: ['130'], status: 'completed', releaseNotes: internalRel.releases[0].releaseNotes }] });
+  assert.ok(!g.calls.some(c => /\/bundles/.test(c.url)), 'nothing is uploaded again');
+  assert.match(g.calls[4].url, /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW$/);
+  const g2 = fakeGoogle([TOK, EDIT, reply(200, { releases: [] }), OK]);
+  await assert.rejects(closed({ ...base, version: '0.6.260', typed: '0.6.260', note, fetchFn: g2.fetchFn }), /not on internal testing/);
+});
+
+test('review rule 2: closed testing, Early access, open testing and production get one send a Toronto day, refused before Google is asked', async () => {
+  const g = fakeGoogle([]);
+  const s2 = { ...settings, earlyTrack: 'Early access' };
+  await assert.rejects(closed({ ...base, version: '0.6.260', typed: '0.6.260', note, sentToday: sent, fetchFn: g.fetchFn }), /0\.6\.259 already went to closed testing today.*at most one send a Toronto day.*Nothing was sent/);
+  await assert.rejects(earlyaccess({ ...base, settings: s2, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, sentToday: sent, fetchFn: g.fetchFn }), /Early access gets at most one send/);
+  await assert.rejects(opentest({ ...base, version: '0.6.260', typed: '0.6.260', note, aab: CLEAN, sentToday: sent, fetchFn: g.fetchFn }), /open testing gets at most one send/);
+  await assert.rejects(production({ ...base, version: '0.6.260', typed: '0.6.260', note, openedFor: () => new Date('2026-12-01'), sentToday: sent, fetchFn: g.fetchFn }), /production gets at most one send/);
+  assert.equal(g.calls.length, 0);
+});
+
+test('review rule 2: the day\'s reviewed send is read from the log by Toronto day; internal, rollout steps and stopped or queued lines do not count', () => {
+  const L = (when, v, track, result) => logLine({ when: new Date(when), by: 'github', version: v, track, share: '100%', result });
+  const log = [
+    L('2026-12-11T20:19:00Z', '0.6.300', 'internal+alpha', 'OK'),          // an old automatic line (internal and closed together)
+    L('2026-12-12T04:30:00Z', '0.6.301', 'closed testing', 'OK'),          // 11 Dec in Toronto (23:30)
+    L('2026-12-12T14:00:00Z', '0.6.302', 'internal', 'OK'),
+    L('2026-12-12T14:10:00Z', '0.6.302', 'closed testing', 'STOPPED: no'),
+    L('2026-12-12T14:20:00Z', '0.6.302', 'closed testing', 'QUEUED: review in progress, nothing sent'),
+    L('2026-12-12T14:30:00Z', '0.6.290', 'production rollout', 'OK'),
+  ].join('\n');
+  assert.equal(reviewedSendToday(log, new Date('2026-12-12T16:00:00Z')), null);
+  const today = reviewedSendToday(log, new Date('2026-12-12T04:59:00Z'));   // still 11 Dec in Toronto
+  assert.equal(today.version, '0.6.301');
+  assert.equal(reviewedSendToday(log + '\n' + L('2026-12-12T15:00:00Z', '0.6.302', 'early access', 'OK'), new Date('2026-12-13T04:00:00Z')).track, 'early access');
+  // a hand-made line in docs/PLAY_RELEASES.md counts too
+  assert.equal(reviewedSendToday('| 2026-12-11 12:25Z | Nicola (Publish in Play Console, by hand) | 0.6.259 | early access | 100% | OK: build 121 |', new Date('2026-12-11T20:00:00Z')).version, '0.6.259');
+  assert.equal(torontoDay(new Date('2026-12-12T04:59:00Z')), '2026-12-11');
+});
+
+test('review rule 3: internal testing is never in the same edit as a reviewed track', () => {
+  assert.match(mixedTracks(['internal', 'alpha']), /internal testing and alpha may never be in the same edit/);
+  assert.match(mixedTracks(['alpha', 'internal', 'Early access']), /same edit/);
+  assert.equal(mixedTracks(['internal']), '');
+  assert.equal(mixedTracks(['alpha']), '');
+  assert.equal(mixedTracks([]), '');
+  assert.equal(AUTO_TRACK, 'internal');
+});
+
+test('review rule 4: override crash or safety needs the release note to say so; override nicola does not; both skip the daily limit and may cancel a review', async () => {
+  assert.match(reviewGate({ what: 'closed testing', override: 'crash', note }), /release note must say so/);
+  assert.match(reviewGate({ what: 'closed testing', override: 'safety', note: 'Fixes a crash.' }), /the word "safety"/);
+  assert.equal(reviewGate({ what: 'closed testing', override: 'crash', note: 'Fixes a crash when opening the map.', sentToday: sent }), '');
+  assert.equal(reviewGate({ what: 'closed testing', override: 'nicola', note, sentToday: sent }), '');
+  assert.match(reviewGate({ what: 'closed testing', override: 'please', note }), /Unknown override/);
+  const crashNote = 'Fixes a crash when opening the map.';
+  const g = fakeGoogle([TOK, EDIT, reply(200, internalRel), OK, OK]);
+  await closed({ ...base, version: '0.6.260', typed: '0.6.260', note: crashNote, override: 'crash', sentToday: sent, fetchFn: g.fetchFn });
+  assert.match(g.calls[4].url, /:commit\?changesInReviewBehavior=CANCEL_IN_REVIEW_AND_SUBMIT$/);
+  const g0 = fakeGoogle([]);
+  await assert.rejects(rollout({ ...base, action: 'pause', override: 'please', fetchFn: g0.fetchFn }), /Unknown override/);
+  assert.equal(g0.calls.length, 0);
+});
+
+test('review rule 4: the override words are read from the laptop (--override crash) or GitHub (override crash); anything else stops', () => {
+  assert.deepEqual(overrideOf(['closed', '0.6.260', '0.6.260', 'override', 'crash']), { override: 'crash', rest: ['closed', '0.6.260', '0.6.260'] });
+  assert.deepEqual(overrideOf(['pause', '--override', 'SAFETY']), { override: 'safety', rest: ['pause'] });
+  assert.deepEqual(overrideOf(['closed', '0.6.260', '0.6.260']), { override: null, rest: ['closed', '0.6.260', '0.6.260'] });
+  assert.throws(() => overrideOf(['closed', '0.6.260', '0.6.260', 'override']), /override needs one of: crash, safety, nicola/);
+  assert.throws(() => overrideOf(['closed', 'override', 'yes']), /got "yes"/);
+});
+
+test('review rule 5: no automatic send reaches closed testing or Early access (the build sends only "testing"; testing touches internal only)', () => {
+  const src = fs.readFileSync(new URL('../play-release.mjs', import.meta.url), 'utf8');
+  const at = src.indexOf('export async function testing('), fn = src.slice(at, src.indexOf('\n}\n', at));
+  assert.ok(fn.length > 200 && !/alpha|early|beta|production|testingTracks/i.test(fn), 'testing names only internal');
+  const build = new URL('../build-android.ps1', import.meta.url);
+  if (fs.existsSync(build)) {
+    const ps = fs.readFileSync(build, 'utf8');
+    const calls = [...ps.matchAll(/& node \$release (\w+)/g)].map(m => m[1]);
+    assert.deepEqual(calls, ['testing'], 'the build calls play-release.mjs only with testing');
+    assert.match(ps, /\$LASTEXITCODE -eq 3/, 'a review in progress does not fall back to the old key');
+  }
+  const up = new URL('../upload-play.mjs', import.meta.url);
+  if (fs.existsSync(up)) assert.match(fs.readFileSync(up, 'utf8'), /:commit\?changesInReviewBehavior=ERROR_IF_IN_REVIEW/, 'the old key\'s upload never cancels a review either');
 });

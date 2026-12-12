@@ -1,7 +1,13 @@
 // Releases to Google Play from this PC (SPEC-115, 9 Dec 2026). Nothing to install: it uses only what comes with Node.js
 // and the sign-in of upload-play.mjs. The game folder gives the version, the release note and the settings.
 //
-//   node play-release.mjs testing releases\drenerics-0.6.219-code58.aab   upload, then internal AND closed testing (alpha)
+//   node play-release.mjs testing releases\drenerics-0.6.219-code58.aab   upload, then internal testing ONLY (every build, the
+//                                                                          automatic build too; Play review rule of 12 Dec 2026)
+//   node play-release.mjs internal 0.6.219                                the version's app file from releases\ to internal
+//                                                                          testing (a build held back while a review ran)
+//   node play-release.mjs closed 0.6.219 0.6.219                          closed testing (alpha): the version's build from
+//                                                                          internal testing, typed twice; at most once a
+//                                                                          Toronto day, never while a review runs
 //   node play-release.mjs opentest 0.6.260 0.6.260                        open testing (beta, SPEC-134): the version's build from
 //                                                                          closed testing, every country, no tester cap; the
 //                                                                          version is typed twice; the app file is checked first
@@ -29,7 +35,20 @@
 //   node play-release.mjs datasafety                                      Data safety answers (docs/play/data-safety.csv)
 //   node play-release.mjs status                                          what is on each track, and the name of every track
 //                                                                          Google lists (changes nothing)
-//   Options: --key <file> (else PLAY_RELEASE_KEY, else %USERPROFILE%\.drenerics\play-release.json), --by <who ran it>
+//   Options: --key <file> (else PLAY_RELEASE_KEY, else %USERPROFILE%\.drenerics\play-release.json), --by <who ran it>,
+//            override crash | override safety | override nicola (see the Play review rule below)
+//
+// The Play review rule (the PM, 12 Dec 2026; on 11 Dec nine releases in 70 minutes restarted Google's review nine times):
+//   1. Every save asks Google to refuse it if a review is in progress (changesInReviewBehavior=ERROR_IF_IN_REVIEW), so this
+//      tool never cancels or restarts a review by itself. When Google refuses, nothing is sent: "PLAY QUEUED" (exit 3).
+//   2. Closed testing, Early access, open testing and production: at most one send a Toronto day (the laptop's log and
+//      docs/PLAY_RELEASES.md are read), so the day's builds go out as one release (the newest build has them all).
+//   3. Internal testing needs no review: every build goes there, never in the same edit as another track (checked before
+//      every save).
+//   4. "override crash" or "override safety" (a crash or safety fix: the release note must say so) or "override nicola"
+//      (Nicola said yes to restarting the review) skips 1 and 2 and lets Google cancel the review in progress.
+//   5. Early access is never sent by itself: only "earlyaccess V V" on the PM's or Nicola's word.
+//   6. The builder logs every send (time, tracks, version) in the CHANGELOG release section.
 //
 // The key is the service account drenerics-release (release permissions only, never money). It is a secret: it is read
 // here and never printed, copied or written anywhere. The purchases account drenerics-purchases is never used here.
@@ -63,12 +82,62 @@ export const NOTE_MAX = 500;   // Google's limit for release notes, per language
 // Words a release note may not use (Google's rule: no promotion and no calls to action)
 export const NOTE_BANNED = /\b(free|sale|discount|offer|price|download now|install now|update now|rate us|rate the game|review us|best|top|#1|number one|limited time|hurry|buy|subscribe)\b/i;
 
+// ---- The Play review rule (12 Dec 2026) ----
+export const AUTO_TRACK = 'internal';                     // the only track a build goes to by itself
+export const OVERRIDES = ['crash', 'safety', 'nicola'];   // override words: a crash fix, a safety fix, Nicola's yes
+export const REVIEW_TZ = 'America/Toronto';               // "once a day" is a Toronto day
+export const REVIEWED_LOG_TRACK = /alpha|closed testing|early access|open testing|production/i;   // log tracks Google reviews
+export const QUEUED_EXIT = 3;
+export const torontoDay = d => new Intl.DateTimeFormat('en-CA', { timeZone: REVIEW_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const logDate = s => { const d = new Date(String(s || '').trim().replace(' ', 'T').replace(/Z?$/, 'Z')); return isNaN(d) ? null : d; };
+
+// The last OK send to a reviewed track on the same Toronto day as now, from the log lines (or null). Pause, resume and
+// complete are not sends of a new build, so they do not count; the store page and Data safety are not tracks.
+export function reviewedSendToday(logText, now = new Date()) {
+  let last = null;
+  for (const line of String(logText || '').split(/\r?\n/)) {
+    const c = line.split('|').map(x => x.trim());
+    if (c.length < 7 || !/^OK/.test(c[6]) || !REVIEWED_LOG_TRACK.test(c[4]) || /rollout/i.test(c[4])) continue;
+    const d = logDate(c[1]);
+    if (d && torontoDay(d) === torontoDay(now) && (!last || d > last.when)) last = { when: d, version: c[3], track: c[4] };
+  }
+  return last;
+}
+
+// The override words, at the laptop (--override crash) or from GitHub (override crash). Anything else after override stops.
+export function overrideOf(args) {
+  const a = (args || []).map(String), i = a.findIndex(x => x === 'override' || x === '--override');
+  if (i < 0) return { override: null, rest: a };
+  const word = (a[i + 1] || '').toLowerCase();
+  if (!OVERRIDES.includes(word)) throw new Error(`override needs one of: ${OVERRIDES.join(', ')} (got "${a[i + 1] || 'nothing'}"). Nothing was sent.`);
+  return { override: word, rest: a.filter((x, j) => j !== i && j !== i + 1) };
+}
+
+// Before a send to a reviewed track: '' when it may go, else why not. sentToday is reviewedSendToday's answer.
+export function reviewGate({ what, override = null, note = '', sentToday = null, daily = true }) {
+  if (override && !OVERRIDES.includes(override)) return `Unknown override "${override}". Nothing was sent.`;
+  if ((override === 'crash' || override === 'safety') && !new RegExp(override, 'i').test(String(note)))
+    return `override ${override} is for a ${override} fix, and the release note must say so (the word "${override}" in ${NOTE_FILE}). Nothing was sent.`;
+  if (!override && daily && sentToday)
+    return `${sentToday.version} already went to ${sentToday.track} today (${sentToday.when.toISOString().slice(0, 16).replace('T', ' ')}Z): ${what} gets at most one send a Toronto day, so Google's review is not restarted. Send tomorrow with the newest build (it carries the day's changes), or add override crash / override safety for a crash or safety fix, or override nicola on Nicola's yes. Nothing was sent.`;
+  return '';
+}
+
+export class ReviewRunning extends Error {
+  constructor(what) {
+    super(`A review is in progress on Google Play, so ${what} was not sent (Google was asked not to cancel it). Nothing was changed on Google Play. Check Publishing overview; send again once the review has finished, or with override crash / override safety for a crash or safety fix, or override nicola on Nicola's yes.`);
+    this.queued = true;
+  }
+}
+
 export class PlayError extends Error {
   constructor(step, status, message) {
     super(`${step} failed (${status}): ${message}`);
     this.step = step; this.status = status; this.googleMessage = message;
     // Someone changed the app in Play Console while this ran: Google throws the edit away. Say so and stop, never retry.
-    this.editLost = status === 409 || /edit.*(deleted|no longer|expired|not valid|invalid)|conflict/i.test(String(message || ''));
+    // ERROR_IF_IN_REVIEW: Google refuses the save while a review is in progress (FAILED_PRECONDITION, CHANGES_ALREADY_IN_REVIEW)
+    this.inReview = /CHANGES_ALREADY_IN_REVIEW|already in review|changes are in review/i.test(String(message || ''));
+    this.editLost = !this.inReview && status === 409 || /edit.*(deleted|no longer|expired|not valid|invalid)|conflict/i.test(String(message || ''));
     this.hint = this.editLost
       ? 'Someone changed the app in Play Console while this ran, so Google threw this change away. Nothing was changed on Google Play. Run it again once Play Console is not being edited.'
       : hint(status, message);
@@ -83,7 +152,10 @@ async function callOnce(fetchFn, step, url, opts) {
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) { /* not JSON */ }
-  if (!res.ok) throw new PlayError(step, res.status, data?.error?.message || data?.error_description || data?.error || text.slice(0, 500) || res.statusText);
+  if (!res.ok) {
+    const reasons = JSON.stringify(data?.error?.details || data?.error?.errors || '').match(/CHANGES_ALREADY_IN_REVIEW/) ? ' (CHANGES_ALREADY_IN_REVIEW)' : '';
+    throw new PlayError(step, res.status, (data?.error?.message || data?.error_description || data?.error || text.slice(0, 500) || res.statusText) + reasons);
+  }
   return data;
 }
 async function call(fetchFn, step, url, opts) {
@@ -321,7 +393,14 @@ async function signIn(key, fetchFn) {
 }
 
 // One edit: open, do the work, commit. Nothing is published unless the commit at the end goes through.
-async function inEdit({ key, packageName, fetchFn }, work) {
+// The Play review rule: internal testing is never in the same edit as another track, and the save asks Google to refuse
+// it while a review is in progress, unless an override word was given (then Google may cancel the review in progress).
+export const commitQuery = override => '?changesInReviewBehavior=' + (override ? 'CANCEL_IN_REVIEW_AND_SUBMIT' : 'ERROR_IF_IN_REVIEW');
+export function mixedTracks(tracks) {
+  const t = [...new Set(tracks)];
+  return t.includes(AUTO_TRACK) && t.length > 1 ? `internal testing and ${t.filter(x => x !== AUTO_TRACK).join(', ')} may never be in the same edit (Play review rule). Nothing was sent.` : '';
+}
+async function inEdit({ key, packageName, fetchFn, override = null, what = 'this change' }, work) {
   const auth = await signIn(key, fetchFn);
   const json = { ...auth, 'content-type': 'application/json' };
   const app = API + encodeURIComponent(packageName);
@@ -329,46 +408,72 @@ async function inEdit({ key, packageName, fetchFn }, work) {
   const e = `${app}/edits/${edit.id}`;
   const ctx = {
     get: (step, p) => call(fetchFn, step, `${e}/${p}`, { method: 'GET', headers: auth }),
-    put: (step, p, body) => call(fetchFn, step, `${e}/${p}`, { method: 'PUT', headers: json, body: JSON.stringify(body) }),
+    tracks: [],
+    put: (step, p, body) => { if (/^tracks\//.test(p)) ctx.tracks.push(decodeURIComponent(p.slice(7))); return call(fetchFn, step, `${e}/${p}`, { method: 'PUT', headers: json, body: JSON.stringify(body) }); },
     del: (step, p) => call(fetchFn, step, `${e}/${p}`, { method: 'DELETE', headers: auth }),
     upload: (step, p, type, bytes) => call(fetchFn, step, `${UPLOAD_API}${encodeURIComponent(packageName)}/edits/${edit.id}/${p}?uploadType=media`, { method: 'POST', headers: { ...auth, 'content-type': type }, body: bytes }),
   };
+  const close = () => call(fetchFn, 'Closing the edit', e, { method: 'DELETE', headers: auth }).catch(() => {});
   let out;
-  try { out = await work(ctx); }
-  catch (err) { await call(fetchFn, 'Closing the edit', e, { method: 'DELETE', headers: auth }).catch(() => {}); throw err; }
-  if (out?.noCommit) { await call(fetchFn, 'Closing the edit', e, { method: 'DELETE', headers: auth }).catch(() => {}); return out; }
-  await call(fetchFn, 'Saving the change on Google Play', `${e}:commit`, { method: 'POST', headers: auth });
+  try {
+    out = await work(ctx);
+    const mixed = mixedTracks(ctx.tracks);
+    if (mixed) throw new Error(mixed);
+  }
+  catch (err) { await close(); throw err; }
+  if (out?.noCommit) { await close(); return out; }
+  try { await call(fetchFn, 'Saving the change on Google Play', `${e}:commit${commitQuery(override)}`, { method: 'POST', headers: auth }); }
+  catch (err) {
+    if (err instanceof PlayError && err.inReview) { await close(); throw new ReviewRunning(what); }   // the edit is not thrown away: close it
+    throw err;
+  }
   return out;
 }
 
 const notes = (language, text) => [{ language, text }];
 
-// Every build: internal testing and closed testing (alpha), named by its version, with the version's release note
+// Every build (the automatic one too): internal testing ONLY, named by its version, with the version's release note.
+// Closed testing is its own send (closed), at most once a day (Play review rule, 12 Dec 2026).
 export async function testing({ key, packageName, aab, version, note, settings, fetchFn = fetch, log = console.log }) {
   if (!isVersion(version)) throw new Error('No game version found for this build.');
   const bad = checkNote(note); if (bad) throw new Error(bad);
-  return inEdit({ key, packageName, fetchFn }, async ed => {
+  return inEdit({ key, packageName, fetchFn, what: `build ${version} for internal testing` }, async ed => {
     log(`Uploading ${path.basename(aab)} (${(fs.statSync(aab).size / 1048576).toFixed(1)} MB)`);
     const bundle = await ed.upload('Uploading the app file', 'bundles', 'application/octet-stream', fs.readFileSync(aab));
     const code = String(bundle.versionCode);
-    for (const track of settings.testingTracks) {
-      await ed.put(`Putting build ${code} on the ${track} track`, `tracks/${track}`,
-        { track, releases: [{ name: version, versionCodes: [code], status: 'completed', releaseNotes: notes(settings.language, note.trim()) }] });
-    }
-    return { versionCode: code, tracks: settings.testingTracks };
+    await ed.put(`Putting build ${code} on the ${AUTO_TRACK} track`, `tracks/${AUTO_TRACK}`,
+      { track: AUTO_TRACK, releases: [{ name: version, versionCodes: [code], status: 'completed', releaseNotes: notes(settings.language, note.trim()) }] });
+    return { versionCode: code, tracks: [AUTO_TRACK] };
+  });
+}
+
+// Closed testing (alpha), typed twice: the version's build from internal testing (nothing is uploaded again), at most one
+// reviewed send a Toronto day and never while a review is in progress, unless an override word was given.
+export async function closed({ key, packageName, version, typed, note, settings, override = null, sentToday = null, fetchFn = fetch }) {
+  if (!isVersion(version)) throw new Error('Give the version for closed testing, for example: closed 0.6.260 0.6.260');
+  if (typed !== version) throw new Error(`The version was not typed back the same (${version} and ${typed || 'nothing'}). Closed testing was not touched.`);
+  const bad = checkNote(note); if (bad) throw new Error(bad);
+  const gate = reviewGate({ what: 'closed testing', override, note, sentToday }); if (gate) throw new Error(gate);
+  return inEdit({ key, packageName, fetchFn, override, what: `${version} for closed testing` }, async ed => {
+    const rel = releaseOf(await ed.get('Reading internal testing', `tracks/${AUTO_TRACK}`), version);
+    if (!rel) throw new Error(`${version} is not on internal testing. Only a version on internal testing can go to closed testing. Closed testing was not touched.`);
+    await ed.put(`Putting ${version} on closed testing`, 'tracks/alpha',
+      { track: 'alpha', releases: [{ name: version, versionCodes: rel.versionCodes, status: 'completed', releaseNotes: rel.releaseNotes || notes(settings.language, note.trim()) }] });
+    return { versionCode: rel.versionCodes.join(','), override };
   });
 }
 
 // Open testing (SPEC-134): the version's build from closed testing goes to the beta track, typed twice, after the app file
 // check. Nothing is uploaded again: the same build testers have. Saved only if open testing reaches every country.
-export async function opentest({ key, packageName, version, typed, note, aab, settings, fetchFn = fetch }) {
+export async function opentest({ key, packageName, version, typed, note, aab, settings, override = null, sentToday = null, fetchFn = fetch }) {
   if (!isVersion(version)) throw new Error('Give the version for open testing, for example: opentest 0.6.260 0.6.260');
   if (typed !== version) throw new Error(`The version was not typed back the same (${version} and ${typed || 'nothing'}). Open testing was not touched.`);
   const bad = checkNote(note); if (bad) throw new Error(bad);
   if (!aab) throw new Error(`The app file of ${version} was not found in releases\\ on the build laptop, so it cannot be checked. Open testing was not touched.`);
   const check = bundleCheck(aab);
   if (check.problems.length) throw new Error(`The app file of ${version} has ${check.problems.join(', ')}: not allowed in a children's app (Families policy). Open testing was not touched.`);
-  return inEdit({ key, packageName, fetchFn }, async ed => {
+  const gate = reviewGate({ what: 'open testing', override, note, sentToday }); if (gate) throw new Error(gate);
+  return inEdit({ key, packageName, fetchFn, override, what: `${version} for open testing` }, async ed => {
     const closed = await ed.get('Reading closed testing', 'tracks/alpha');
     const rel = releaseOf(closed, version);
     if (!rel) throw new Error(`${version} is not on closed testing. Only a version testers already have can go to open testing.`);
@@ -388,7 +493,7 @@ const HAND = 'In Play Console: Test and release, Early access, Create a release,
 
 // Early access (SPEC-135): before the first production release, the version's build from closed testing goes to the
 // Early access track, typed twice, after the app file check. Saved only if the track reaches every country.
-export async function earlyaccess({ key, packageName, version, typed, note, aab, settings, fetchFn = fetch }) {
+export async function earlyaccess({ key, packageName, version, typed, note, aab, settings, override = null, sentToday = null, fetchFn = fetch }) {
   if (!isVersion(version)) throw new Error('Give the version for Early access, for example: earlyaccess 0.6.260 0.6.260');
   if (typed !== version) throw new Error(`The version was not typed back the same (${version} and ${typed || 'nothing'}). Early access was not touched.`);
   const bad = checkNote(note); if (bad) throw new Error(bad);
@@ -397,7 +502,8 @@ export async function earlyaccess({ key, packageName, version, typed, note, aab,
   if (!aab) throw new Error(`The app file of ${version} was not found in releases\\ on the build laptop, so it cannot be checked. Early access was not touched.`);
   const check = bundleCheck(aab);
   if (check.problems.length) throw new Error(`The app file of ${version} has ${check.problems.join(', ')}: not allowed in a children's app (Families policy). Early access was not touched.`);
-  return inEdit({ key, packageName, fetchFn }, async ed => {
+  const gate = reviewGate({ what: 'Early access', override, note, sentToday }); if (gate) throw new Error(gate);
+  return inEdit({ key, packageName, fetchFn, override, what: `${version} for Early access` }, async ed => {
     const names = trackNames(await ed.get('Listing the tracks', 'tracks'));
     if (!names.includes(name)) throw new Error(`Google's Publishing API does not list the track "${name}" (it lists: ${names.join(', ') || 'none'}), so this tool cannot release to Early access. ${HAND} Early access was not touched.`);
     const closed = await ed.get('Reading closed testing', 'tracks/alpha');
@@ -416,13 +522,14 @@ export async function earlyaccess({ key, packageName, version, typed, note, aab,
 // openDays (from the Early access track, or closed testing when Early access was released by hand); later releases
 // (SPEC-134) a version on open testing for openDays. The very first production release goes to everyone (Google allows
 // no staged first release); later ones start at firstFraction (20%).
-export async function production({ key, packageName, version, typed, note, settings, openedFor = () => null, now = new Date(), fetchFn = fetch }) {
+export async function production({ key, packageName, version, typed, note, settings, openedFor = () => null, now = new Date(), override = null, sentToday = null, fetchFn = fetch }) {
   if (!isVersion(version)) throw new Error('Give the version to release, for example: production 0.6.260 0.6.260');
   if (typed !== version) throw new Error(`The version was not typed back the same (${version} and ${typed || 'nothing'}). Production was not touched.`);
   const bad = checkNote(note); if (bad) throw new Error(bad);
   if (!openedFor(version, EARLY_TRACK_NAME) && !openedFor(version, OPEN_TRACK_NAME))
     throw new Error(`${version} has no Early access or open testing start in the log. A version goes to production only after ${settings.openDays} days on Early access (the first release) or open testing (later ones). Production was not touched.`);
-  return inEdit({ key, packageName, fetchFn }, async ed => {
+  const gate = reviewGate({ what: 'production', override, note, sentToday }); if (gate) throw new Error(gate);
+  return inEdit({ key, packageName, fetchFn, override, what: `${version} for production` }, async ed => {
     const prod = await ed.get('Reading production', 'tracks/production');
     const first = !(prod?.releases || []).some(r => (r.versionCodes || []).length);
     const stage = first ? EARLY_TRACK_NAME : OPEN_TRACK_NAME;
@@ -451,8 +558,9 @@ export async function production({ key, packageName, version, typed, note, setti
 }
 
 // Pause, resume and complete act on the release that is rolling out on production
-export async function rollout({ key, packageName, action, early = false, startedFor = () => null, settings, now = new Date(), fetchFn = fetch }) {
-  return inEdit({ key, packageName, fetchFn }, async ed => {
+export async function rollout({ key, packageName, action, early = false, startedFor = () => null, settings, now = new Date(), override = null, fetchFn = fetch }) {
+  const gate = reviewGate({ what: 'production', override, note: override === 'crash' || override === 'safety' ? override : '', daily: false }); if (gate) throw new Error(gate);
+  return inEdit({ key, packageName, fetchFn, override, what: `production ${action}` }, async ed => {
     const prod = await ed.get('Reading production', 'tracks/production');
     const rel = rolling(prod);
     if (!rel) throw new Error('Nothing is rolling out on production.');
@@ -471,8 +579,8 @@ export async function rollout({ key, packageName, action, early = false, started
 }
 
 // Store words, and pictures only when asked (SPEC-153: words alone never touch the pictures on Google Play)
-export async function listing({ key, packageName, words, pictures = null, settings, fetchFn = fetch, log = console.log }) {
-  return inEdit({ key, packageName, fetchFn }, async ed => {
+export async function listing({ key, packageName, words, pictures = null, settings, override = null, fetchFn = fetch, log = console.log }) {
+  return inEdit({ key, packageName, fetchFn, override, what: 'the store page' }, async ed => {
     const all = await ed.get('Reading the store page', 'listings');
     const langs = (all?.listings || []).map(l => l.language);
     if (!langs.includes(settings.language)) throw new Error(`The store page has no ${settings.language} listing (it has ${langs.join(', ') || 'none'}). Check language in ${SETTINGS_FILE}.`);
@@ -513,6 +621,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const opt = name => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : null; };
   const keyPath = opt('--key') || process.env.PLAY_RELEASE_KEY || DEFAULT_KEY;
   const by = opt('--by') || 'by hand';
+  let ov = { override: null, rest: args };
+  try { ov = overrideOf(args); } catch (e) { console.error('\nPLAY STOPPED: ' + e.message); process.exit(1); }
+  const override = ov.override;
+  args.splice(0, args.length, ...ov.rest);
   const [cmd, a1, a2] = args;
   const game = process.env.DRENERICS_GAME_DIR || path.join(os.homedir(), 'Desktop', 'adventurers-of-drenerics-game');
   const logFile = path.join(here, 'build-requests', 'play-releases.md');
@@ -526,51 +638,67 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     return line;
   };
   const stop = (msg, version, track) => { const line = record(version, track, '-', 'STOPPED: ' + msg); console.error('\nPLAY STOPPED: ' + msg + '\nLog: ' + line); process.exit(1); };
-  const done = (msg, version, track, share) => { const line = record(version, track, share, 'OK'); console.log('PLAY DONE: ' + msg + '\nLog: ' + line); };
+  const done = (msg, version, track, share) => {
+    const line = record(version, track, share, 'OK' + (override ? ` (override ${override}: Google may have restarted the review)` : ''));
+    console.log('PLAY DONE: ' + msg + (override ? ` (override ${override}: a review in progress may have been cancelled and restarted; say so in the CHANGELOG release section)` : '') + '\nLog: ' + line);
+  };
+  // Play review rule: a review in progress stops the send without changing anything (exit 3, the build watcher reports it)
+  const queued = (msg, version, track) => { const line = record(version, track, '-', 'QUEUED: review in progress, nothing sent'); console.log('\nPLAY QUEUED: ' + msg + '\nLog: ' + line); process.exit(QUEUED_EXIT); };
+  const logBoth = () => (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '') + '\n' + (() => { try { return read('docs/PLAY_RELEASES.md'); } catch (e) { return ''; } })();
   (async () => {
     let version = null, track = cmd;
     try {
-      if (!['testing', 'earlyaccess', 'opentest', 'production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'status'].includes(cmd)) throw new Error('Use: testing <file.aab>, earlyaccess <version> <version again>, opentest <version> <version again>, production <version> <version again>, pause, resume, complete [early], listing, datasafety or status.');
+      if (!['testing', 'internal', 'closed', 'earlyaccess', 'opentest', 'production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'status'].includes(cmd)) throw new Error('Use: testing <file.aab>, internal <version>, closed <version> <version again>, earlyaccess <version> <version again>, opentest <version> <version again>, production <version> <version again>, pause, resume, complete [early], listing, datasafety or status (add override crash, override safety or override nicola only for a crash or safety fix or on Nicola\'s yes).');
+      if (override && ['testing', 'internal', 'datasafety', 'status'].includes(cmd)) throw new Error(`override is not used with ${cmd}. Nothing was sent.`);
       if (!fs.existsSync(keyPath)) throw new Error(`The release key was not found at ${keyPath}. Set PLAY_RELEASE_KEY to its path (the path only, never the file's contents).`);
       let key; try { key = JSON.parse(fs.readFileSync(keyPath, 'utf8')); } catch (e) { throw new Error('The release key file is not valid JSON: ' + keyPath); }
       const settings = JSON.parse(read(SETTINGS_FILE));
       const badS = checkSettings(settings); if (badS.length) throw new Error(SETTINGS_FILE + ': ' + badS.join('; '));
       if (!('openDays' in settings)) settings.openDays = OPEN_DAYS_DEFAULT;   // a game folder not yet updated keeps the 7 days
       const packageName = JSON.parse(read('capacitor.config.json')).appId;
-      const base = { key, packageName, settings };
-      const appFile = v => {   // the newest app file of a version in releases\
+      const base = { key, packageName, settings, override };
+      const sentToday = reviewedSendToday(logBoth());
+      const appPath = v => {   // the newest app file of a version in releases\
         const rel = path.join(here, 'releases');
         const file = isVersion(v) && fs.existsSync(rel) ? fs.readdirSync(rel).filter(f => f.startsWith(`drenerics-${v}-code`) && f.endsWith('.aab')).sort().pop() : null;
-        return file ? fs.readFileSync(path.join(rel, file)) : null;
+        return file ? path.join(rel, file) : null;
       };
-      if (cmd === 'testing') {
-        version = versionNow(); track = settings.testingTracks.join('+');
-        if (!a1 || !fs.existsSync(a1)) throw new Error('Give the .aab file: testing <file.aab>');
-        const r = await testing({ ...base, aab: a1, version, note: read(NOTE_FILE) });
-        console.log(`Done: build ${r.versionCode} is on the alpha track (closed testing) and the internal track.`);
-        done(`${version} (build ${r.versionCode}) on ${r.tracks.join(' and ')}`, version, track, '100%');
+      const appFile = v => { const f = appPath(v); return f ? fs.readFileSync(f) : null; };
+      if (cmd === 'testing' || cmd === 'internal') {
+        version = cmd === 'internal' ? a1 : versionNow(); track = AUTO_TRACK;
+        const aab = cmd === 'internal' ? appPath(a1) : a1;
+        if (cmd === 'internal' && !isVersion(a1)) throw new Error('Give the version: internal 0.6.260');
+        if (cmd === 'internal' && a1 !== versionNow()) throw new Error(`internal sends the game folder's version (${versionNow()}) with its release note; ${a1} is not it. Nothing was sent.`);
+        if (!aab || !fs.existsSync(aab)) throw new Error(cmd === 'internal' ? `No app file of ${a1} in releases\\.` : 'Give the .aab file: testing <file.aab>');
+        const r = await testing({ ...base, aab, version, note: read(NOTE_FILE) });
+        console.log(`Done: build ${r.versionCode} is on the internal track (internal testing only; closed testing is its own send, at most once a day).`);
+        done(`${version} (build ${r.versionCode}) on internal testing`, version, track, '100%');
+      } else if (cmd === 'closed') {
+        version = a1; track = 'closed testing';
+        const r = await closed({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), sentToday });
+        done(`${a1} (build ${r.versionCode}) on closed testing (alpha), the day's one reviewed send`, a1, track, '100%');
       } else if (cmd === 'earlyaccess') {
         version = a1; track = EARLY_TRACK_NAME;
-        const r = await earlyaccess({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), aab: appFile(a1) });
+        const r = await earlyaccess({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), aab: appFile(a1), sentToday });
         console.log(`Permissions in the app file: ${r.permissions.join(', ') || 'none'}`);
         done(`${a1} (build ${r.versionCode}) on Early access (${settings.earlyTrack}), every country; app file checked (no AD_ID, location, Bluetooth, ads or Facebook code). Production from ${day(new Date(Date.now() + settings.openDays * 86400000))} at the earliest`, a1, track, '100%');
       } else if (cmd === 'opentest') {
         version = a1; track = OPEN_TRACK_NAME;
-        const r = await opentest({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), aab: appFile(a1) });
+        const r = await opentest({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), aab: appFile(a1), sentToday });
         console.log(`Permissions in the app file: ${r.permissions.join(', ') || 'none'}`);
         done(`${a1} (build ${r.versionCode}) on open testing, countries: ${r.countries}, no tester cap; app file checked (no AD_ID, location, Bluetooth, ads or Facebook code). Production from ${day(new Date(Date.now() + settings.openDays * 86400000))} at the earliest`, a1, track, '100%');
       } else if (cmd === 'production') {
         version = a1;
         const game = (() => { try { return read('docs/PLAY_RELEASES.md'); } catch (e) { return ''; } })();
         const logText = (fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '') + '\n' + game;
-        const r = await production({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), openedFor: (v, t) => openedAt(logText, v, t) });
+        const r = await production({ ...base, version: a1, typed: a2, note: read(NOTE_FILE), openedFor: (v, t) => openedAt(logText, v, t), sentToday });
         done(`${a1} (build ${r.versionCode}) on production for ${r.share}${r.first ? ' (first production release: Google allows no staged start; Early access ends)' : ''}; on ${r.stage} since ${r.openSince}`, a1, 'production', r.share);
       } else if (['pause', 'resume', 'complete'].includes(cmd)) {
-        track = 'production';
+        track = 'production rollout';
         const logText = fs.existsSync(logFile) ? fs.readFileSync(logFile, 'utf8') : '';
         const r = await rollout({ ...base, action: cmd, early: a1 === 'early', startedFor: v => startedAt(logText, v) });
         version = r.version;
-        done(`${r.version} on production: ${r.status}, ${r.share}`, r.version, 'production', r.share);
+        done(`${r.version} on production: ${r.status}, ${r.share}`, r.version, 'production rollout', r.share);
       } else if (cmd === 'listing') {
         track = 'store page';
         const { words, bad } = parseListing(read(LISTING_FILE)); if (bad.length) throw new Error(LISTING_FILE + ': ' + bad.join('; '));
@@ -608,6 +736,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         console.log(`PLAY DONE: internal: ${r.internal}. closed: ${r.alpha}. open: ${r.beta}. production: ${r.production}. tracks Google lists: ${r.tracks.join(', ') || 'none'}.`);
       }
     } catch (e) {
+      if (e instanceof ReviewRunning) queued(e.message, version, track);
       stop(e.message + (e.hint ? ' What to do: ' + e.hint : ''), version, track);
     }
   })();

@@ -102,7 +102,9 @@ $remoteStatus = Join-Path $dir 'remote-status.txt'  # what was last posted to th
 # Play quality (10 Dec 2026): remote-build.sh quality runs play-quality.mjs now (memory from Android vitals, DEX size).
 # SPEC-134 (10 Dec 2026): remote-build.sh opentest 0.6.260 0.6.260 puts the version's build on open testing (beta).
 # SPEC-135 (10 Dec 2026): remote-build.sh earlyaccess 0.6.260 0.6.260 puts the version's build on the Early access track.
-$playWords = @('earlyaccess', 'opentest', 'production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'playstatus', 'quality')
+# Play review rule (12 Dec 2026): builds go to internal testing only; remote-build.sh closed 0.6.260 0.6.260 is the day's one
+#   closed-testing send, internal 0.6.260 resends a build held back while a review ran. PLAY QUEUED: a review is in progress.
+$playWords = @('internal', 'closed', 'earlyaccess', 'opentest', 'production', 'pause', 'resume', 'complete', 'listing', 'datasafety', 'playstatus', 'quality')
 $remoteAllowed = @('full', 'quick', 'build', 'test', 'check', 'status') + $playWords
 $playArgsFile = Join-Path $dir 'play-args.txt'
 # The release key's place (the path only; the file is never read here). Its own variable wins when it is set.
@@ -429,8 +431,9 @@ while ($true) {
       $detail = ''
       if ($text -match 'Done: build (\d+) is on the (\w+) track[^\r\n]*') { $detail = $matches[0] }
       elseif ($text -match '(BUILD|UPLOAD) STOPPED:[^\r\n]*') { $detail = $matches[0] }
-      elseif ($text -match 'PLAY (DONE|STOPPED):[^\r\n]*') { $detail = $matches[0] }   # SPEC-115
-      if ($mode -in @('full', 'quick') -and $text -match 'PLAY STOPPED:[^\r\n]*') { $detail = ("$detail Closed testing not reached (old key used): " + $matches[0]).Trim() }
+      elseif ($text -match 'PLAY (DONE|STOPPED|QUEUED):[^\r\n]*') { $detail = $matches[0] }   # SPEC-115, Play review rule (12 Dec 2026)
+      if ($mode -in @('full', 'quick') -and $text -match 'PLAY STOPPED:[^\r\n]*') { $detail = ("$detail Release key did not work, old key used for internal testing: " + $matches[0]).Trim() }
+      if ($mode -in @('full', 'quick') -and $text -match 'PLAY QUEUED:[^\r\n]*') { $detail = ("$detail " + $matches[0]).Trim() }   # Play review rule (12 Dec 2026)
       # The failed tests by name (test names only: no logs go to GitHub), so the cause shows outside the laptop (2 Dec 2026)
       if ($result -eq 'FAILED' -and $text -match 'Failed tests: ([^\r\n]*)') { $f = $matches[1]; if ($f.Length -gt 300) { $f = $f.Substring(0, 300) + '...' }; $detail = ("$detail Failed tests: $f").Trim() }
       $tests = ''
