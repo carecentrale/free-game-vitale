@@ -1,1 +1,2 @@
-When you use your last moon jar or moon flower, its quick bar slot is now empty again instead of showing x0.
+The signpost at every castle gate now shows the name of the castle each road goes to, on both sides of each arm, and no longer flickers.
+The signpost stands on the other side of the road from the waystone, so its arms no longer poke into the waystone.

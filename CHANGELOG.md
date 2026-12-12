@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.322: gate signposts name the castles, and stop flickering (Nick's report of 12 Dec 2026: "Missing castle names and flickers constantly")
+- **Bug**: the wooden signpost by a castle's gate (next to the waystone) showed small scribbles on its arms instead of castle names, and they flickered all the time. Its arms also poked into the waystone's pillar.
+- **Cause**: since 0.6.81 (SPEC-020) each arm carried a tiny castle picture (grey and red boxes) and no words, by design. The picture was only 0.005 blocks in front of the board, so from a few blocks away the two surfaces fought and flickered. The post stood 2.5 blocks along the world's east-west line from the gate, which put it about 1.5 blocks from a waystone standing outside the gate (EPIC-17). Separately, a castle whose life was made before the land in front of its gate was loaded got no signpost at all.
+- **Fix**: each arm now carries the name of the castle at the other end of its road (`castleNameOf`), on a plate 0.02 blocks in front of each face, drawn with a polygon offset, so it reads from both sides; the name is measured to fit. The arrow tip is thinner than the board. The post stands beside the road on the side away from the waystone (`signpostSpot`, in "Waystones: the rules"). The signpost is its own small group (`gateSignpost`), tried again every half second until the land under it is loaded. Name plates share one material per name for the whole game.
+- **Built differently**: SPEC-020 asked for a castle picture and no words on the signpost arms. Nick asked for the castle names, so the arms show names. Castle names are not translated (SUP-014).
+- **Tests**: `scripts/tests/signposts.test.mjs` (the post is at least 4 blocks from the waystone in three worlds; names of the far castle on both faces; no castle picture; plate off the board), browser test "Gate signposts (0.6.322)". **Checked**: syntax, fast tests, the browser test and pictures of a tower house's signpost from three sides in the test browser. **Not checked**: Nick has not played it.
+
 ## 0.6.321: the last moon jar or flower leaves its quick bar slot (Nick's report of 12 Dec 2026: "says 0 Rosewick jars but still shows in bar")
 - **Bug**: after placing the last Rosewick jar, its quick bar slot still showed the jar with "x0".
 - **Cause**: blocks keep their slot at 0 on purpose (you dig more of them); moon flowers, moon jars and empty jars cannot be dug from the land, so the slot stayed with nothing to fill it.

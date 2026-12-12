@@ -60,6 +60,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Signs measure their words and shrink or wrap to fit; never guess the size from the letter count (0.6.166).
 - Signs and boards go above doors and openings, never in front of them (0.6.173).
 - Two surfaces in the same place fight and flicker: cut the far-view copy wherever the real one is drawn, for every material (0.6.86).
+- A picture or plate laid on another surface sits at least 0.02 blocks in front of it, with a polygon offset: 0.005 apart flickered from a few blocks away (gate signposts, 0.6.322). Anything placed beside a castle's gate or road also keeps clear of the things already there (the waystone, EPIC-17), and a thing that needs the land under it waits until that chunk is loaded instead of being left out.
 - Things placed by the seed (trees) must keep clear of things built later in the same place (stairs, masts, moorings) (0.6.149).
 - Branches, leaves and decorations stay inside the shape they belong to (0.6.143).
 - Anything lying on a floor (tiles, plates, switches, boards) is drawn above the floor's own models, which stand a little above the walking level (`DUN_ON_FLOOR`); check it in a picture with the real models loaded (0.6.180).

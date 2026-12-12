@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.321">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.322">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -5546,6 +5546,12 @@ function waystoneOf(c) {
   c.wsp = { ...at, x, z, y: at.inside ? c.floorY : null };
   return c.wsp;
 }
+// Where the signpost at the gate stands (0.6.322, Nick's report of 12 Dec 2026): 2.5 blocks beside the road in front of the
+// gate, on the side away from a waystone that stands outside, so the arms never reach into the waystone's pillar
+function signpostSpot(c) {
+  const w = waystoneOf(c), mid = c.A / 2 - 0.5, side = !w.inside && w.a > mid ? -1 : 1;
+  return cellToWorld(c, mid + side * 2.5, -(c.margin + 3));
+}
 // The nearest spot to (x, z) where a hero can stand (within r blocks): solid ground below (never water), the feet and the
 // head in air. Searched from yTop down in each column, nearest columns first. [x, y, z] (the middle of the cell, the feet
 // just above the ground) or null.
@@ -10290,6 +10296,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.322', title: 'Signposts name the castles', items: [
+    'The signpost at every castle gate now shows the name of the castle each road goes to, on both sides of each arm, and no longer flickers.',
+    'The signpost stands on the other side of the road from the waystone, so its arms no longer poke into the waystone.',
+  ] },
   { v: '0.6.321', title: 'Moon jars leave the quick bar', items: [
     'When you use your last moon jar or moon flower, its quick bar slot is now empty again instead of showing x0.',
   ] },
@@ -18714,21 +18724,54 @@ function castleDecor(c, bin) {
       bin.at((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, turn).cyl(0.06, len, 0x3b3f46, 0, 0, 0, Math.atan2(Math.hypot(x1 - x0, z1 - z0), y0 - y1), 0, 6);
     }
   }
-  // A signpost at the gate: one arrow for each road, with a little castle picture and no words
-  if (maker >= 3) {
-    const [gx, gz] = gateStop(c), roads = castleNetwork().edges.filter(e => e.from === c || e.to === c);
-    const gy = landTopNow(gx + 2.5, gz);
-    if (roads.length && gy) {
-      bin.at(gx + 2.5, gy, gz, 0).box(0.16, 2.6, 0.16, 0x6b4423, 0, 1.3, 0);
-      roads.forEach((e, i) => {
-        const S = e.S || roadPlan(e), far = e.from === c ? Math.min(S.n - 1, 25) : Math.max(0, S.n - 26), near = e.from === c ? 0 : S.n - 1;
-        const dir = Math.atan2(S.x[far] - S.x[near], S.z[far] - S.z[near]);
-        bin.at(gx + 2.5, gy + 1.5 + i * 0.42, gz, dir - H2);
-        bin.box(1.3, 0.3, 0.06, 0xc49455, 0.6, 0, 0).box(0.32, 0.32, 0.06, 0xc49455, 1.25, 0, 0, 0, 0, Math.PI / 4);
-        bin.box(0.16, 0.14, 0.07, 0x55575e, 0.35, 0, 0).box(0.07, 0.22, 0.07, 0x55575e, 0.22, 0.03, 0).box(0.07, 0.22, 0.07, 0x55575e, 0.48, 0.03, 0).box(0.06, 0.08, 0.08, 0xb5452f, 0.35, 0.1, 0);
-      });
-    }
+}
+// A signpost at the gate: one arm for each road, with the name of the castle the road goes to (0.6.322, Nick's report of
+// 12 Dec 2026: the little castle pictures read as scribbles and flickered against the board, 0.005 apart). It is its own
+// small group in the castle's life group, made once the land under it is loaded (the castle's life is often made before
+// the chunk in front of its gate, which left some castles without a signpost). True once made, or when there is none.
+function gateSignpost(c, L) {
+  if (c.style !== 'new' || maker < 3) return true;
+  const [gx, gz] = signpostSpot(c), roads = castleNetwork().edges.filter(e => e.from === c || e.to === c);
+  if (!roads.length) return true;
+  const gy = landTopNow(gx, gz);
+  if (!gy) return false;
+  const bin = shapeBin(), g = new THREE.Group(), H2 = Math.PI / 2;
+  bin.at(gx, gy, gz, 0).box(0.16, 2.6, 0.16, 0x6b4423, 0, 1.3, 0);
+  roads.forEach((e, i) => {
+    const S = e.S || roadPlan(e), far = e.from === c ? Math.min(S.n - 1, 25) : Math.max(0, S.n - 26), near = e.from === c ? 0 : S.n - 1;
+    const dir = Math.atan2(S.x[far] - S.x[near], S.z[far] - S.z[near]), t = dir - H2, ay = gy + 1.5 + i * 0.42;
+    bin.at(gx, ay, gz, t).box(SIGN_ARM.w, SIGN_ARM.h, SIGN_ARM.d, 0xc49455, SIGN_ARM.w / 2 - 0.05, 0, 0).box(0.3, 0.3, 0.04, 0xc49455, SIGN_ARM.w - 0.05, 0, 0, 0, 0, Math.PI / 4);
+    for (const back of [0, 1]) g.add(signName(castleNameOf(e.from === c ? e.to : e.from), gx, ay, gz, t, back));
+  });
+  for (const m of bin.meshes()) g.add(m);
+  L.group.add(g);
+  return true;
+}
+// One arm of a gate signpost (blocks): the name plate is a little in front of each face, never on it, and starts past the post
+const SIGN_ARM = { w: 1.35, h: 0.34, d: 0.06, nameW: 1.1, nameH: 0.28, gap: 0.02 };
+const signNameMats = new Map();   // one material per castle name, kept for the whole game
+function signNameMat(name) {
+  if (!signNameMats.has(name)) {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#c49455'; g.fillRect(0, 0, 256, 64);
+    g.fillStyle = '#3b2a1e'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    let fs = 46; do { g.font = 'bold ' + fs + 'px sans-serif'; } while (g.measureText(name).width > 236 && --fs > 16);   // measured, never guessed (LESSONS)
+    g.fillText(name, 128, 34);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    m.userData.shared = true; signNameMats.set(name, m);
   }
+  return signNameMats.get(name);
+}
+// The name plate on one face of an arm (back: the far face, turned round so the words read the right way from there)
+function signName(name, x, y, z, t, back) {
+  const A = SIGN_ARM, lx = 0.1 + A.nameW / 2, lz = (back ? -1 : 1) * (A.d / 2 + A.gap);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(A.nameW, A.nameH), signNameMat(name));
+  p.position.set(x + lx * Math.cos(t) + lz * Math.sin(t), y, z - lx * Math.sin(t) + lz * Math.cos(t));
+  p.rotation.y = t + (back ? Math.PI : 0);
+  p.userData.signName = name;
+  return p;
 }
 // The top of the land under (x, z) when that chunk is made, or 0
 function landTopNow(x, z) {
@@ -18754,7 +18797,8 @@ function updateCastleLife(dt) {
       if (d > LIFE_FAR || L.w !== worldN) { staffDrop(L); dropGroup(L.group); lifeGroups.delete(c); }   // 0.6.242: or of another world
     }
     const near = castlesIn(Math.floor(px - LIFE_NEAR), Math.floor(pz - LIFE_NEAR), Math.ceil(px + LIFE_NEAR), Math.ceil(pz + LIFE_NEAR));
-    for (const c of near) if (!lifeGroups.has(c)) { const L = makeLife(c); L.w = worldN; lifeGroups.set(c, L); break; }   // one castle at a time, so the game does not stop
+    for (const c of near) if (!lifeGroups.has(c)) { const L = makeLife(c); L.w = worldN; lifeGroups.set(c, L); break; }
+    for (const [c, L] of lifeGroups) if (!L.signed) L.signed = gateSignpost(c, L);   // 0.6.322: once the land in front of the gate is loaded   // one castle at a time, so the game does not stop
     for (const v of vendorsNear()) if (v.bang) v.bang.visible = missionWaiting(v.job);   // "!" on the sign: a new mission is waiting (SPEC-050 C)
   }
   for (const v of vendorsNear()) v.bubble.visible = Math.hypot(v.group.position.x - px, v.group.position.z - pz) < MERCH_REACH;
@@ -26023,7 +26067,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.321';
+const VERSION = '0.6.322';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39447,6 +39491,7 @@ window.gameTest = {
   get friend() { return friend ? { guide: false, kind: friend.kind, state: friend.state, x: friend.x, y: friend.y, z: friend.z, age: friend.age, wrong: friend.wrong, bubble: friend.group.userData.bubble.visible, wave: friend.group.userData.wave.rotation.z, inScene: friend.group.parent === scene } : null; },
   get friendWait() { return friendWait; }, setFriendWait: s => { friendWait = s; friendOnMove = false; friendFirst = false; }, get friendOnMove() { return friendOnMove; }, callFriend: kind => spawnFriend(kind), removeFriend, friendOn, tapFriend, openQuiz, answerQuiz, quizNotNow, quizPlayAgain, quizDone, get quizBadges() { return quizBadges.slice(); }, setQuizBadges, quizBadgesEarned, quizRightTotal,
   // Castle life and travelling merchants (0.6.77)
+  signposts: () => { const out = []; for (const [c, L] of lifeGroups) L.group.traverse(o => { if (o.userData.signName) out.push({ castle: castleId(c), name: o.userData.signName, x: o.position.x, y: o.position.y, z: o.position.z, post: signpostSpot(c) }); }); return out; },   // 0.6.322: name plates on the gate signposts
   merchantStep, MERCH_PATIENCE, MERCH_STOP, MERCH_GO, castleLife: () => ({ castles: lifeGroups.size, people: [...lifeGroups.values()].reduce((a, L) => a + L.people.length, 0), merchants: merchants.size }),
   merchantOffers, openTradeWith: offers => { openTrade({ offers, group: new THREE.Group() }); return !!tradePanel; }, doTrade, closeTrade, get tradeOpen() { return !!tradePanel; },
   setInv: (id, n) => { inv[id] = n; renderUI(); }, get gearList() { return gear.map(g => g.t); }, get outlineClip() { return drawnClip.map(p => p.constant); },

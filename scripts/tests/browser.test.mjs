@@ -8820,6 +8820,31 @@ test('SPEC-132: a castle\'s waystone wakes near the hero, its ring opens the car
     assert.deepEqual(errors.filter(e => !/net::ERR_FAILED/.test(e)), [], 'errors: ' + errors.join(' | '));   // the cloud workspace blocks the model loader's outside address
   }, { saves: [localGame()] }));
 
+test('Gate signposts (0.6.322): each arm carries the name of the castle down its road, on both faces, away from the waystone', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const c = await page.evaluate(() => window.gameTest.worldMap.castlesNear(1800).sort((a, b) => Math.hypot(a.x - 200000, a.z - 200000) - Math.hypot(b.x - 200000, b.z - 200000))[0]);
+    assert.ok(c, 'a castle near the start');
+    await page.evaluate(c => window.gameTest.teleport(c.x, 90, c.z + 40), c);
+    let signs = [];
+    for (let i = 0; i < 60 && !signs.some(s => s.castle === c.id); i++) { await page.waitForTimeout(500); signs = await page.evaluate(() => window.gameTest.signposts()); }
+    const mine = signs.filter(s => s.castle === c.id);
+    assert.ok(mine.length >= 2 && mine.length % 2 === 0, 'two plates for each arm: ' + mine.length);
+    const names = await page.evaluate(() => window.gameTest.worldMap.castlesNear(4000).map(k => k.name));
+    for (const s of mine) assert.ok(names.includes(s.name), 'a castle name: ' + s.name);
+    if (process.env.SHOTS) {
+      const p = mine[0].post;
+      for (const [dx, dz, n] of [[4, 4, 'a'], [-4, 3, 'b'], [3, -4, 'c']]) {
+        await page.evaluate(([p, dx, dz, y]) => { const G = window.gameTest; G.teleport(p[0] + dx, y + 1, p[1] + dz); }, [p, dx, dz, mine[0].y - 1.5]);
+        await page.waitForTimeout(6000);
+        await page.evaluate(([dx, dz]) => { document.querySelectorAll('button').forEach(b => { if (/^(Got it|OK)$/.test(b.textContent.trim()) && b.offsetParent) b.click(); }); const G = window.gameTest; G.setYaw(Math.atan2(-dx, -dz)); G.setPitch(-0.1); }, [dx, dz]);
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: process.env.SHOTS + '/signpost-names-' + n + '.png' });
+      }
+    }
+    assert.deepEqual(errors.filter(e => !/net::ERR_FAILED/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [localGame()] }));
+
 test('SPEC-133: Mark this spot places a waymark with a picked name and colour; refused too near; a banner stands there; Go travels; picking up costs 10 gems', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);
