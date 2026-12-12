@@ -50,6 +50,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 ## Smooth frames
 - Never make the graphics chip learn a new way of drawing (a shader program) during play: prepare a new place's materials behind its loading moment (`renderer.compileAsync`, then one drawing of everything, hidden parts and shadows included, as `dunWarm` does) and draw nothing while that runs (0.6.290).
 - Anything that changes how every material is drawn (a light casting shadows switched on or off, the number of lights) stays the same for the whole place; a light with nothing to light only goes dark (intensity 0), and a slow device's "fewer shadows" waits for the next loading moment (0.6.290).
+- Lights up in the world (0.6.314, SPEC-151): the world has one fixed pool of 8 point lights (`mfLights`), made at start and only moved or dimmed. A new light in the world (a lamp, the Glow Drink, a later night sky or tunnel lamp) takes a place in that pool through `mfFrame`; never `new THREE.PointLight` or `scene.add` of a light during play.
 
 ## Things drawn on top of each other
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).

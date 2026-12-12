@@ -1144,6 +1144,16 @@
       "text": [
         "No. Companions are wanderers run by the game; they never chat. You can turn Companions off in For grown-ups or in the parent portal, Limits and safety."
       ]
+    },
+    {
+      "id": "moon-flowers-money",
+      "section": "grownups",
+      "title": "Does my child spend money on moon flowers?",
+      "path": "/help/moon-flowers-money/",
+      "changed": "12 December 2026",
+      "text": [
+        "Moon flowers and empty jars cost gems, not money, and every buy follows the gem limits you set and Ask a grown-up. They can also be found for free in the game."
+      ]
     }
   ]
 }

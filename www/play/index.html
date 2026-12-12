@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.313">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.314">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -1119,10 +1119,11 @@ const WATER_Y = 9;                        // low places fill with water (lakes a
 const H = 96, SURF = 12, CS = 16;        // height in blocks, average ground level, chunk size in blocks
 const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, GEM: 4, WATER: 5, SAND: 6, SNOW: 7, CSTONE: 8, ROOF: 9, WOOD: 10, ROOFB: 11,   // 8 to 11: castle blocks (0.6.76)
   PALE: 12, SANDST: 13, DARK: 14, SLATE: 15, WINDOW: 16, IRON: 17,   // 12 to 17: the new castle blocks (0.6.81, SPEC-020)
-  COBBLE: 18, EARTH: 19 };                                             // 18, 19: road blocks (0.6.81, SPEC-023)
-const T_MAX = 19;   // the highest block number (a block sent by another player must be one of these)
-// Blocks that stop the player and enemies. Water does not: you can wade and sink into it.
-const solid = t => t !== T.AIR && t !== T.WATER;
+  COBBLE: 18, EARTH: 19,                                               // 18, 19: road blocks (0.6.81, SPEC-023)
+  MF_GOLD: 20, MF_PINK: 21, MF_BLUE: 22, JAR_GOLD: 23, JAR_PINK: 24, JAR_BLUE: 25 };   // 20 to 25: moon flowers and moon jars (SPEC-151): never solid
+const T_MAX = 25;   // the highest block number (a block sent by another player must be one of these)
+// Blocks that stop the player and enemies. Water does not: you can wade and sink into it. Nor do moon flowers and jars (SPEC-151).
+const solid = t => t !== T.AIR && t !== T.WATER && t < 20;
 
 // ---- Movement, items and the bag (restored in 0.6.37: these were lost in 0.6.34) ----
 const SPEED = 5, GRAV = 25, JUMP = 8, HW = 0.3, HH = 1.6, REACH = 7;
@@ -1165,6 +1166,14 @@ const ITEMS = {
   sky_ticket:     { name: 'Sky ticket',     kind: 'sky', color: 0xe8c86a },
   umbrella:       { name: 'Umbrella',       kind: 'sky', color: 0xd63a2f },
   sky_parcel:     { name: 'Sky parcel',     kind: 'sky', color: 0xc8955a },   // SPEC-147: a parcel to carry to a stop (one at a time)   // fell from the sky, faintly warm (SPEC-050 E)
+  // Moon flowers and moon jars (SPEC-151): placed like blocks, never solid; the empty jar is a thing to fill
+  mf_gold:  { name: 'Amberhush', kind: 'block', color: 0xffc94a, block: 20, mf: 'gold' },
+  mf_pink:  { name: 'Rosewick',  kind: 'block', color: 0xff9ac8, block: 21, mf: 'pink' },
+  mf_blue:  { name: 'Moonlilt',  kind: 'block', color: 0x7fc8ff, block: 22, mf: 'blue' },
+  jar_gold: { name: 'Amberhush jar', kind: 'block', color: 0xffc94a, block: 23, mfJar: 'gold' },
+  jar_pink: { name: 'Rosewick jar',  kind: 'block', color: 0xff9ac8, block: 24, mfJar: 'pink' },
+  jar_blue: { name: 'Moonlilt jar',  kind: 'block', color: 0x7fc8ff, block: 25, mfJar: 'blue' },
+  jar_empty: { name: 'Empty jar', kind: 'material', color: 0xcfe6ee },
   goblin_ear:    { name: 'Goblin Ear',     kind: 'part', color: 0x7fd65a },
   goblin_skin:   { name: 'Goblin Skin',    kind: 'part', color: 0x6cc04a },
   imp_horn:      { name: 'Imp Horn',       kind: 'part', color: 0xe0c08a },
@@ -8336,7 +8345,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew || twinGate.out) return;   // twinGate: this hero plays in a newer window   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), wn: wanSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), wn: wanSave(), mf: mfSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, subj: subjects, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -8948,11 +8957,13 @@ function buildChunkMeshes(cx, cz) {
   const treeCells = [];          // real trees: [tree, x, y, z] (0.6.132)
   const snowCells = [];          // snow lands things a tap can open (0.6.137): [kind, world x, surface y, world z]
   const stumpCells = [];         // stumps in the Canadian lands a tap can open (0.6.154)
+  const glowCells = [];          // moon flowers and moon jars (SPEC-151): drawn by their own block, not as cubes
   for (let y = 0; y < H; y++) for (let lz = 0; lz < CS; lz++) for (let lx = 0; lx < CS; lx++) {
     const i = cellIndex(lx, y, lz);
     const t = data[i];
     if (!t) continue;
     const x = cx * CS + lx, z = cz * CS + lz;
+    if (t >= T.MF_GOLD) { glowCells.push([x, y, z, t]); continue; }
     // Scenery stands on grass that has air above it (so digging the grass away removes its scenery when the chunk is redrawn)
     if ((decorReady || treeTable) && (t === T.GRASS || t === T.SAND || t === T.SNOW) && y + 1 < H && data[cellIndex(lx, y + 1, lz)] === T.AIR) {
       const d = decorAt(x, y, z);
@@ -9007,7 +9018,7 @@ function buildChunkMeshes(cx, cz) {
   if (decor.children.length) worldGroup.add(decor);
   const trees = treeCells.length ? realTreesMesh(treeCells) : null;   // 0.6.132 (SPEC-063)
   if (trees) { trees.position.set(ox, 0, oz); trees.updateMatrixWorld(true); trees.userData.trees = true; worldGroup.add(trees); }
-  return { cx, cz, list, count, decor, decorCount, trees, treeList: treeCells.map(c => c[0]), snowList: snowCells, stumpList: stumpCells };
+  return { cx, cz, list, count, decor, decorCount, trees, treeList: treeCells.map(c => c[0]), snowList: snowCells, stumpList: stumpCells, glowList: glowCells };
 }
 function dropChunk(k) {
   const c = chunkMeshes.get(k);
@@ -9736,7 +9747,7 @@ const GEM_EARN = ['start', 'quiz', 'monster', 'mining', 'pickup', 'selling', 'mi
 const GEM_LOG_MAX = 500, GEM_KEYS_MAX = 500;
 const GEM_WORDS = { dungeon: 'Dungeon', start: 'Gems you had already', earlier: 'Earlier changes', quiz: 'Quiz friend', monster: 'Monster', mining: 'Found while digging',
   pickup: 'Picked up', selling: 'Sold', mission: 'Mission', adventure: 'First adventure', share_reward: 'Thank you for sharing', supporter_chest: 'Family chest',
-  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', sky_chore: 'Airship chore', sky_parcel: 'Parcel delivered', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', travel: 'Travel', waymark: 'Waymark moved', winter_lights: 'Winter Lights' };
+  store_grant: 'Gift', admin_fix: 'Fixed by the game', merchant: 'Merchant', tailor: 'Tailor', dyer: 'Dyer', blacksmith: 'Blacksmith', alchemist: 'Alchemist', castle: 'Castle restoration', sky: 'Sky harbour', workshop: "Ottie's workshop", sky_chest: 'Sky challenge chest', sky_chore: 'Airship chore', sky_parcel: 'Parcel delivered', family_gift: 'Gift from a grown-up', family_back: 'Gift taken back', castle_chore: 'Castle chore', pet: 'Pet', boatmaker: 'Boat maker', raft_crate: 'Floating crate', travel: 'Travel', waymark: 'Waymark moved', moon: 'Moon flowers', winter_lights: 'Winter Lights' };
 var gemLog = [];        // [time, change, reason] newest last; reason 'earlier' holds the folded total
 var gemKeys = [];
 var cloudUserId = () => null;   // the signed-in grown-up's account id (SPEC-052)
@@ -10145,7 +10156,8 @@ function renderBag() {
     (bagMsg ? `<div style="font-size:14px;color:#ffd54a;margin-top:4px">${esc(bagMsg)}</div>` : '') +
     `<div class="grid" id="bagAll" style="margin-top:4px">` +
     (ids.map(id => `<div class="row" data-item="${id}"${chooseOn && chosen.has(id) ? ' style="outline:3px solid #ffd43b"' : ''}>${chooseOn ? (chosen.has(id) ? '&#9745; ' : '&#9744; ') : ''}<span class="sw" style="background-image:url(${itemIcon(id)})"></span>${frLabel(id)}` +
-      (canDrop(id) ? `<span class="drop" data-drop="${id}">${txt('Drop')}</span>` : '') + (ITEMS[id] && ITEMS[id].kind === 'powerup' ? `<span class="drop" data-use="${id}">${txt('Use')}</span>` : '') + `</div>`).join('') ||
+      (canDrop(id) ? `<span class="drop" data-drop="${id}">${txt('Drop')}</span>` : '') + (ITEMS[id] && ITEMS[id].kind === 'powerup' ? `<span class="drop" data-use="${id}">${txt('Use')}</span>` : '') +
+      (ITEMS[id] && ITEMS[id].mf ? `<span class="drop" data-mfjar="${ITEMS[id].mf}">${esc(inv.jar_empty > 0 ? MF_TEXT.putInJar : MF_TEXT.needJar)}</span>` : '') + (ITEMS[id] && ITEMS[id].mfJar ? `<span class="drop" data-mfout="${ITEMS[id].mfJar}">${esc(MF_TEXT.takeOut)}</span>` : '') + `</div>`).join('') ||
      txt('<div>Empty. Dig some blocks!</div>')) +
     `</div>` +
     `<div style="margin-top:14px;opacity:.8"><span id="newGame" style="cursor:pointer;text-decoration:underline">${txt('Start a new game (your other saved games are kept)')}</span></div>`;
@@ -10197,7 +10209,7 @@ bagEl.addEventListener('click', e => {
   if (e.target.closest('#chooseBtn')) { chooseOn = !chooseOn; binAsk = false; bagMsg = ''; sfx('tap'); return renderBag(); }   // choose several (SPEC-050 I)
   if (e.target.closest('#binBtn')) { bagMsg = binChosen(); return renderBag(); }
   if (e.target.closest('#binBack')) { bagMsg = takeBinBack(); return renderBag(); }
-  if (chooseOn) { const r = e.target.closest('[data-item]'); if (r && !e.target.closest('[data-drop],[data-use]')) { const id = r.dataset.item; if (choosable(id)) { if (chosen.has(id)) chosen.delete(id); else chosen.add(id); binAsk = false; bagMsg = ''; sfx('tap'); } return renderBag(); } }
+  if (chooseOn) { const r = e.target.closest('[data-item]'); if (r && !e.target.closest('[data-drop],[data-use],[data-mfjar],[data-mfout]')) { const id = r.dataset.item; if (choosable(id)) { if (chosen.has(id)) chosen.delete(id); else chosen.add(id); binAsk = false; bagMsg = ''; sfx('tap'); } return renderBag(); } }
   const rb = e.target.closest('[data-raft]');
   if (rb) { const msg = raftBagTap(rb.dataset.raft); if (msg) bagMsg = msg; return renderBag(); }   // the Raft part (0.6.255, SPEC-097)
   const bt = e.target.closest('[data-bagtab]');
@@ -10220,6 +10232,9 @@ bagEl.addEventListener('click', e => {
   if (dr) return dropFromBag(dr.dataset.drop);
   const us = e.target.closest('[data-use]');
   if (us) { usePowerup(us.dataset.use); return renderBag(); }   // a power-up (SPEC-050 F)
+  const mj = e.target.closest('[data-mfjar]'), mo = e.target.closest('[data-mfout]');   // SPEC-151: put a flower in a jar, or take it out
+  if (mj) { bagMsg = mfToJar(mj.dataset.mfjar, null); return renderBag(); }
+  if (mo) { bagMsg = mfFromJar(mo.dataset.mfout); return renderBag(); }
   const r = e.target.closest('[data-item]');
   if (r) toQuick(r.dataset.item);
 });
@@ -10263,6 +10278,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.314', title: 'Moon flowers and moon jars', items: [
+    'Light up caves and your houses with moon flowers, or put one in a jar and carry it like a torch! Their scent calls moonmotes that glow all around. Find them growing by caves and lakes, or at the Market.',
+  ] },
   { v: '0.6.313', title: 'Catapults fixed', items: [
     'At a catapult you are no longer stepped off and back on by yourself, and your aim stays as you left it.',
     'The target rings lie on the hillside instead of disappearing into the next step, and the practice hut no longer jumps back to its first spot.',
@@ -11870,6 +11888,7 @@ function digCell(x, y, z) {
   dirty = true;
   tutEvent('dig', { x, y, z });
   try { dunDugCheck(x, y, z); } catch (e) { logError(e, 'dungeons'); }   // a hidden door, sometimes, deep down (0.6.163, SPEC-086)
+  mfSupportCheck(x, y, z);   // SPEC-151: a flower on top (or a jar held by nothing now) goes back to the bag
   return true;
 }
 
@@ -11971,9 +11990,11 @@ function placeCell(x, y, z, forceId) {
     return;
   }
   if (solid(get(x, y, z))) return; // never build over an existing block (water can be built into)
+  if (mfIsGlow(get(x, y, z))) { say(MF_TEXT.taken, 2500); return; }   // a moon flower or jar is there (SPEC-151)
   if (drops.has(x + ',' + y + ',' + z)) { say(txt('Something is on the ground there. Walk over it to pick it up.'), 2000); return; }
   if (friendOn(x, y, z)) { say(txt('Your friend is standing there.'), 2000); return; }
   if (!inv[id]) { say(txt('No {0} left! Dig some first.', [item.name])); return; }
+  if (item.mf || item.mfJar) { const why = mfPlaceWhy(x, y, z, item); if (why) { say(why, 3000); return; } }   // SPEC-151: on top of a block (a jar: any face), within the limits
   if (x < px + HW && x + 1 > px - HW && y < py + HH && y + 1 > py && z < pz + HW && z + 1 > pz - HW) {
     say(txt("Can't build on yourself!"));
     return;
@@ -11990,6 +12011,7 @@ function placeCell(x, y, z, forceId) {
   renderUI();
   tutEvent('place');
   playStat('built');   // SPEC-092: today's numbers
+  if (item.mf || item.mfJar) mfPlaced(x, y, z, item.block);   // SPEC-151: the moonmotes come
 }
 
 // ---- Fights: hold on an enemy with the sword to hit it. Enemies never hurt the player. ----
@@ -18104,6 +18126,163 @@ function updateCaveLight(dt) {
   hemi.color.copy(HEMI_DAY).lerp(HEMI_CAVE, caveDim);
   sun.color.copy(SUN_DAY).lerp(SUN_CAVE, caveDim);
 }
+// ---- Moon flowers: the rules (SPEC-151) ----
+// Light you plant. Three moon flowers (names from the Lore Keeper, SUP-021): Amberhush (gold, Borda's), Rosewick (pink, Onda's)
+// and Moonlilt (blue, Tinni's). A planted flower is a block of its own kind (T.MF_*), and a moon jar (T.JAR_*) holds one: both
+// are saved and shared like any block, never solid, never stood on. Moonmotes are never caught or kept: they are drawn points
+// that come to a flower's scent. Wild moon gardens and castle jars come from the seed, the land-maker's blocks and the shared
+// clock only, so every device sees the same ones; nothing new is sent and no new record is made (the spec's rule). The
+// owner's numbers are the Glow lights card (glow_* rows, part 'glow') and four Market prices (part 'moonshop').
+var GLOW = { radius: 6, power: 2, day: 0.15, realMax: 8, bugs: 7, bugsMax: 200, arriveS: 10, worldMax: 400, chunkMax: 24, pickDay: 1, gapMin: 80, gapMax: 160,
+  castleJars: 6, castleJarsGreat: 12, castleTake: 2 };
+var MF_PRICE = { glow_gold: 5, glow_pink: 8, glow_blue: 8, glow_jar: 3 };
+const MF_LIGHTS = 8;        // the light pool's size: fixed for the whole game, so no material is ever drawn a new way (docs/LESSONS.md, Smooth frames)
+const MF_BUGS_CAP = 400;    // the most moonmotes the owner can allow at once (glow_bugs_max)
+const MF_KINDS = ['gold', 'pink', 'blue'];
+const MF_COL = { gold: 0xffc94a, pink: 0xff9ac8, blue: 0x7fc8ff };
+const MF_ITEM = { gold: 'mf_gold', pink: 'mf_pink', blue: 'mf_blue' }, MF_JAR = { gold: 'jar_gold', pink: 'jar_pink', blue: 'jar_blue' };
+const MF_PRICE_KEY = { mf_gold: 'glow_gold', mf_pink: 'glow_pink', mf_blue: 'glow_blue', jar_empty: 'glow_jar' };
+const MF_SHOP = ['mf_gold', 'mf_pink', 'mf_blue', 'jar_empty'];
+const mfIsGlow = t => t >= T.MF_GOLD && t <= T.JAR_BLUE;
+const mfIsJar = t => t >= T.JAR_GOLD && t <= T.JAR_BLUE;
+const mfKindOf = t => !mfIsGlow(t) ? null : MF_KINDS[(t - T.MF_GOLD) % 3];
+const mfBlock = (kind, jar) => (jar ? T.JAR_GOLD : T.MF_GOLD) + MF_KINDS.indexOf(kind);
+const mfItemOfT = t => !mfIsGlow(t) ? null : (mfIsJar(t) ? MF_JAR : MF_ITEM)[mfKindOf(t)];
+// The owner's Glow lights card and the four prices (applyMarket passes the values; a broken value keeps the last good one)
+function setGlowSettings(v) {
+  const n = (k, d) => Number.isFinite(v[k]) ? v[k] : d;
+  Object.assign(GLOW, { radius: n('glow_radius', 6), power: n('glow_power', 2), day: n('glow_day', 0.15), realMax: Math.min(MF_LIGHTS, Math.round(n('glow_real_max', 8))),
+    bugs: Math.round(n('glow_bugs', 7)), bugsMax: Math.min(MF_BUGS_CAP, Math.round(n('glow_bugs_max', 200))), arriveS: n('glow_arrive_s', 10),
+    worldMax: Math.round(n('glow_world_max', 400)), chunkMax: Math.round(n('glow_chunk_max', 24)), pickDay: Math.round(n('glow_pick_day', 1)),
+    gapMin: n('glow_patch_gap_min', 80), gapMax: Math.max(n('glow_patch_gap_min', 80), n('glow_patch_gap_max', 160)),
+    castleJars: Math.round(n('castle_jars', 6)), castleJarsGreat: Math.round(n('castle_jars_great', 12)), castleTake: Math.round(n('castle_jar_take', 2)) });
+  for (const k of Object.keys(MF_PRICE)) MF_PRICE[k] = Math.round(n(k, MF_PRICE[k]));
+  if (typeof mfPatchCache !== 'undefined') mfPatchCache.clear();
+  if (typeof mfJarCache !== 'undefined') mfJarCache.clear();
+}
+// How many moonmotes come to a flower: the owner's number, give or take 2, from its place (5 to 9 by default)
+const mfBugsAt = (x, y, z) => Math.max(1, GLOW.bugs - 2 + Math.floor(hash3(x, y, z, seed + 15101) * 5));
+// The kind of wild moon flower for a land: Moonlilt in the snow and the taiga, Rosewick in forest and grassland, Amberhush elsewhere
+function mfLandKind(x, z) {
+  const b = BIOMES[biomeIndexAt(x, z)].name;
+  return b === 'tundra' || b === 'taiga' ? 'blue' : b === 'forest' || b === 'grassland' ? 'pink' : 'gold';
+}
+// ---- Wild moon gardens: one beside every cave mouth, one inside its cave, and one every 80 to 160 blocks along lake shores ----
+// [{ id, x, z, y: the floor height in a cave (null: the top of the land), kind, where }]. Cached per square of the grid.
+var mfPatchCache = new Map();
+function mfMouthPatches(gx, gz) {
+  const key = 'm' + gx + ',' + gz;
+  if (mfPatchCache.has(key)) return mfPatchCache.get(key);
+  const out = [], m = gen >= 2 ? mouthInCell(gx, gz) : null;
+  if (m && m.steps && m.steps.length > 1) {
+    const [x0, z0] = m.steps[0], [x1, z1] = m.steps[1];
+    const dx = Math.sign(x1 - x0) || 0, dz = Math.sign(z1 - z0) || 0, side = hash3(gx, 31, gz, seed + 15111) < 0.5 ? 1 : -1;
+    const x = x0 - dx * 2 + -dz * 3 * side, z = z0 - dz * 2 + dx * 3 * side;   // outside the mouth, a little to one side
+    out.push({ id: 'm:' + gx + ':' + gz, x, z, y: null, kind: mfLandKind(x, z), where: 'mouth' });
+    const R = m.room, a = hash3(gx, 32, gz, seed + 15121) * Math.PI * 2, rr = Math.max(1, R.r - 2);
+    const cx = Math.round(R.x + Math.cos(a) * rr), cz = Math.round(R.z + Math.sin(a) * rr);
+    out.push({ id: 'c:' + gx + ':' + gz, x: cx, z: cz, y: R.y, kind: mfLandKind(cx, cz), where: 'cave' });
+  }
+  mfPatchCache.set(key, out);
+  return out;
+}
+function mfShorePatch(gx, gz) {
+  const key = 's' + gx + ',' + gz;
+  if (mfPatchCache.has(key)) return mfPatchCache.get(key);
+  const G = Math.round((GLOW.gapMin + GLOW.gapMax) / 2), J = Math.max(0, Math.round((GLOW.gapMax - GLOW.gapMin) / 2));
+  let out = null;
+  for (let k = 0; k < 8 && !out; k++) {
+    const x = CENTER + gx * G + Math.round((hash3(gx, k, gz, seed + 15131) - 0.5) * J), z = CENTER + gz * G + Math.round((hash3(gx, k, gz, seed + 15141) - 0.5) * J);
+    if (!inPlay(x - 4, z - 4) || !inPlay(x + 4, z + 4) || groundY(x, z) < WATER_Y) continue;
+    let wet = false;
+    for (let d = 1; d <= 3 && !wet; d++) for (const [ax, az] of [[d, 0], [-d, 0], [0, d], [0, -d]]) if (isWet(x + ax, z + az)) { wet = true; break; }
+    if (wet && !castleCovers(x, z, 4)) out = { id: 's:' + gx + ':' + gz, x, z, y: null, kind: mfLandKind(x, z), where: 'shore' };
+  }
+  mfPatchCache.set(key, out);
+  return out;
+}
+function mfPatchesNear(x, z, r) {
+  const out = [];
+  if (!Number.isFinite(x)) return out;
+  for (let gx = Math.floor((x - r - CENTER) / MOUTH_CELL); gx <= Math.floor((x + r - CENTER) / MOUTH_CELL); gx++)
+    for (let gz = Math.floor((z - r - CENTER) / MOUTH_CELL); gz <= Math.floor((z + r - CENTER) / MOUTH_CELL); gz++) for (const p of mfMouthPatches(gx, gz)) out.push(p);
+  const G = Math.round((GLOW.gapMin + GLOW.gapMax) / 2);
+  for (let gx = Math.floor((x - r - CENTER) / G); gx <= Math.floor((x + r - CENTER) / G); gx++)
+    for (let gz = Math.floor((z - r - CENTER) / G); gz <= Math.floor((z + r - CENTER) / G); gz++) { const p = mfShorePatch(gx, gz); if (p) out.push(p); }
+  return out.filter(p => Math.hypot(p.x - x, p.z - z) <= r);
+}
+// The flowers of one wild patch (5, from its place): offsets from its middle
+const mfPatchFlowers = p => Array.from({ length: 5 }, (_, i) => ({ dx: Math.round((hash3(p.x, i, p.z, seed + 15151) - 0.5) * 3), dz: Math.round((hash3(p.x, i, p.z, seed + 15161) - 0.5) * 3) }))
+  .filter((f, i, a) => a.findIndex(g => g.dx === f.dx && g.dz === f.dz) === i);
+// The floor a wild flower stands on: a cave floor near its height, or the top of the land (blocks as they are now)
+function mfFloorAt(x, z, yHint) {
+  if (yHint !== null && yHint !== undefined) { for (let y = yHint + 2; y >= yHint - 4 && y > 1; y--) if (solid(get(x, y - 1, z)) && !solid(get(x, y, z)) && !solid(get(x, y + 1, z))) return y; return null; }
+  let y = H - 2; while (y > 1 && !solid(get(x, y, z))) y--;
+  return get(x, y, z) === T.WATER ? null : y + 1;
+}
+// ---- Moon jars in castles (part I): 6 in a castle, 12 in a great castle, none in a tower house ----
+// Hung from the ceilings of the keep's rooms and inside the towers, in a mix of the three colours from the seed. Spots are
+// found in the blocks as they stand (a ceiling 2 to 8 blocks over a free floor), worked out once per castle and visit.
+var mfJarCache = new Map();
+function mfCastleJars(c) {
+  if (!c || c.kind === 'tower' || !c.keep) return [];
+  const key = c.num + ':' + c.sx + ':' + c.sz;
+  if (mfJarCache.has(key)) return mfJarCache.get(key);
+  const want = c.kind === 'great' ? GLOW.castleJarsGreat : GLOW.castleJars, K = c.keep, cand = [];
+  for (const L of [0, ...(K.floors || [])]) for (let a = K.a0 + 2; a < K.a1 - 1; a += 3) for (let b = K.b0 + 2; b < K.b1 - 1; b += 3) cand.push({ a, b, L, r: hash3(c.num, a * 131 + b, L, seed + 15201) });
+  for (const tw of c.towers || []) cand.push({ a: tw.a, b: tw.b, L: 0, r: hash3(c.num, tw.a * 131 + tw.b, 99, seed + 15201) * 0.5 });   // towers first, then the rooms
+  cand.sort((p, q) => p.r - q.r);
+  const out = [];
+  for (const s of cand) {
+    if (out.length >= want) break;
+    const [wx, wz] = cellToWorld(c, s.a, s.b), x = Math.floor(wx), z = Math.floor(wz), y0 = c.floorY + s.L;
+    if (solid(get(x, y0, z)) || solid(get(x, y0 + 1, z))) continue;
+    let ceil = 0;
+    for (let y = y0 + 2; y <= y0 + 8; y++) if (solid(get(x, y, z))) { ceil = y; break; }
+    if (!ceil || out.some(o => Math.hypot(o.x - x - 0.5, o.z - z - 0.5) < 3 && Math.abs(o.floor - y0) < 3)) continue;
+    out.push({ i: out.length, x: x + 0.5, y: ceil, z: z + 0.5, floor: y0, kind: MF_KINDS[Math.floor(hash3(c.num, out.length, 7, seed + 15211) * 3)], c: c.num });
+  }
+  mfJarCache.set(key, out);
+  return out;
+}
+// The castle day and the Lantern Feast (the castle staff's evening feast, part 5 of the day): a jar taken today is hung
+// again at the next feast after it was taken
+function mfFeastAfter(ms) {
+  const sum = STAFF.parts.reduce((a, b) => a + b, 0) || 1, day = STAFF.dayLen * 60 * 1000, off = STAFF.parts.slice(0, 4).reduce((a, b) => a + b, 0) / sum * day;
+  let f = Math.floor(ms / day) * day + off;
+  if (f <= ms) f += day;
+  return f;
+}
+const mfCastleDay = ms => staffDayAt(ms).num;
+// ---- Today's real fact (part F): one of twelve, turning each day, a different start for every hero ----
+function mfFactIndex(day, heroSeed, n) { let h = 7; for (const ch of String(day) + '|' + heroSeed) h = (h * 31 + ch.charCodeAt(0)) % 100003; return n ? h % n : 0; }
+// Is there room for one more planted flower or jar? '' or the reason (the world's and the chunk's limits for phones)
+function mfLimitWhy(worldCount, chunkCount) {
+  return worldCount >= GLOW.worldMax || chunkCount >= GLOW.chunkMax ? 'limit' : '';
+}
+// ---- What this hero has done (kept with the saved game): the first planting, the 2 jars given, today's picks and castle takes ----
+var mfHero;
+const mfFresh = () => ({ first: 0, jars: 0, three: '', free: '', pick: { day: '', ids: [] }, ct: {}, cd: { n: -1, t: {} } });
+function mfLoad(a) {
+  const f = mfFresh();
+  if (a && typeof a === 'object') {
+    f.first = a.first ? 1 : 0; f.jars = a.jars ? 1 : 0; f.three = typeof a.three === 'string' ? a.three.slice(0, 10) : ''; f.free = typeof a.free === 'string' ? a.free.slice(0, 10) : '';
+    if (a.pick && typeof a.pick.day === 'string' && Array.isArray(a.pick.ids)) f.pick = { day: a.pick.day.slice(0, 10), ids: a.pick.ids.filter(s => typeof s === 'string').slice(-200) };
+    if (a.ct && typeof a.ct === 'object') for (const [k, v] of Object.entries(a.ct).slice(-300)) if (/^-?\d+:\d+$/.test(k) && Number.isFinite(v)) f.ct[k] = v;
+    if (a.cd && Number.isInteger(a.cd.n) && a.cd.t && typeof a.cd.t === 'object') { f.cd.n = a.cd.n; for (const [k, v] of Object.entries(a.cd.t).slice(-100)) if (Number.isInteger(v)) f.cd.t[k] = v; }
+  }
+  mfHero = f;
+}
+function mfSave() {
+  if (!mfHero) return null;
+  const now = sharedNow(), ct = {};
+  for (const [k, v] of Object.entries(mfHero.ct)) if (mfFeastAfter(v) > now) ct[k] = v;   // jars hung again need no mark
+  mfHero.ct = ct;
+  return mfHero;
+}
+if (mfHero === undefined) mfHero = mfFresh();
+const mfToday = () => torontoDay(trustedNow());
+// ---- end of moon flowers rules ----
 // ---- Castles seen from far away (0.6.76) ----
 // The land is drawn out to VIEW chunks. Past that, and up to 500 blocks away, each castle is drawn as a simple outline made
 // of a few plain boxes and cones worked out from the castle's own plan, with no land in between. The outline gives way to
@@ -19693,6 +19872,8 @@ function mergeEaten(list) {
 function merchantAt(x, y) {
   const hm = humAt(x, y);   // a humstone (0.6.163, EPIC-8)
   if (hm) return hm;
+  const mft = mfTapAt(x, y);   // a moon flower, a moon jar, a wild moon garden or the moonmotes (SPEC-151)
+  if (mft) return mft;
   const wst = wsTapAt(x, y);   // a castle's waystone (SPEC-132)
   if (wst) return wst;
   const wmt = wmTapAt(x, y);   // a waymark's banner (SPEC-133)
@@ -19975,7 +20156,7 @@ function renderTrade(note = '') {
   const m = tradePanel.m, P = tradePanel, idx = m.offers.map((o, i) => i);
   const col = (side, title, hint) => `<div class="tcol"><div class="tcolh">${title}<small>${hint}</small></div><div class="tgrid">` +
     (idx.filter(i => tradeSide(m.offers[i]) === side).map(i => tradeTileHtml(m.offers[i], i)).join('') || txt('<div class="tnone">Nothing here</div>')) + '</div></div>';
-  P.el.innerHTML = txt('<div class="qbox"><div class="thead"><div class="qtext">Merchant</div>{0}</div><div class="tlist">{1}<div class="tcols">{2}{3}</div>{4}</div><div class="qmsg">{5}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>', [gemChip(), chosenRowHtml(), col('sell', 'Your bag', 'tap to sell'), col('buy', 'Shop', 'tap to buy'), tradeBarHtml(), esc(note)]);
+  P.el.innerHTML = txt('<div class="qbox"><div class="thead"><div class="qtext">Merchant</div>{0}</div><div class="tlist">{1}<div class="tcols">{2}{3}</div>{4}</div><div class="qmsg">{5}</div><div class="qrow"><button class="qnot">Bye!</button></div></div>', [gemChip(), chosenRowHtml(), col('sell', 'Your bag', 'tap to sell'), col('buy', 'Shop', 'tap to buy'), tradeBarHtml() + mfShopHtml(), esc(note)]);   // SPEC-151: moon flowers and empty jars under the shop
 }
 function openTrade(m) {
   if (tradePanel || anyPanelOpen()) return;
@@ -19983,6 +20164,7 @@ function openTrade(m) {
   const el = document.createElement('div');
   el.id = 'tradePanel';
   el.addEventListener('click', e => {
+    if (mfTradeClick(e)) return;   // the Merchant's moon flowers (SPEC-151)
     const b = e.target.closest('.tbuy'), sv = e.target.closest('.tsave');
     if (e.target.closest('[data-csell]')) { tradePanel.askSell = true; sfx('tap'); return renderTrade(); }   // choose several (SPEC-050 I)
     if (e.target.closest('[data-cyes]')) { tradePanel.askSell = false; return renderTrade(sellChosen()); }
@@ -20426,9 +20608,7 @@ function updatePowerups(dt) {
   let ended = false;
   for (const e of PU_EFFECTS) if (puLeft[e] > 0) { puLeft[e] = Math.max(0, puLeft[e] - dt); if (puLeft[e] === 0) ended = true; }
   if (ended) sfx('close');   // a soft pop
-  const glow = puOn('glow');
-  if (glow && !puLight) { puLight = new THREE.PointLight(0xfff1c0, 2.2, 14, 1.2); scene.add(puLight); }
-  if (puLight) { puLight.visible = glow; if (glow) puLight.position.set(px, py + 1.4, pz); }
+  // the Glow Drink's light is one of the moon flowers' light engine's real lights (SPEC-151): mfFrame places it first
   puDrawT -= dt;
   if (ended || puDrawT <= 0) { puDrawT = 2; renderPowerups(); }
 }
@@ -21369,6 +21549,7 @@ function approvedBuy(what) {
   if (job === 'alchemist' && PU[id]) return vendorBuy({ job }, { id, price: puUsual(id) });
   if (job === 'blacksmith') return smithDo(id, gearOf(uid));
   if (job === 'boatmaker') return boatBuy(boatGoods().find(g => g.id === id));   // 0.6.255 (SPEC-097)
+  if (job === 'moon' && MF_PRICE_KEY[id]) return mfBuy(id);   // SPEC-151: a moon flower seedling or an empty jar
   if (job === 'waymark') return wmPickUpNow(+id);   // SPEC-133: Move after a grown-up's yes
   if (job === 'sky' || job === 'workshop') { const r = skyBuy(id, true); return typeof r === 'string' ? r : txtG('Not enough gems yet.'); }   // 0.6.140
   return '';
@@ -21504,6 +21685,7 @@ function tapMerchant(m) {
   if (!m || anyPanelOpen()) return;
   if (m.sky) { skyTap(m); return; }   // 0.6.140 (EPIC-5)
   if (m.hum) { openHumstone(m); return; }   // 0.6.163 (EPIC-8)
+  if (m.mf) { mfTap(m); return; }   // SPEC-151
   if (m.wl) { wlLight(); return; }   // 0.6.189 (SPEC-094)
   if (m.waystone) { wsTap(m); return; }
   if (m.wmark) { wmTap(m); return; }   // SPEC-133   // SPEC-132 (EPIC-17)
@@ -21528,7 +21710,7 @@ function frame(now) {
   last = now;
   try { playTick(now); } catch (e) { logError(e, 'play time'); }   // 0.6.262 (SPEC-092): also below and while a card is open
   try { ctlPoll(dt); } catch (e) { logError(e, 'controller'); }   // a game controller (SPEC-144), also below and while a card is open
-  if (dunInside()) { try { wxQuiet(); } catch (e) {} try { dunFrame(dt); } catch (e) { logError(e, 'dungeons'); } requestAnimationFrame(frame); return; }   // below in the Underhum (0.6.163, EPIC-8)
+  if (dunInside()) { try { wxQuiet(); } catch (e) {} try { mfBelow(); } catch (e) {} try { dunFrame(dt); } catch (e) { logError(e, 'dungeons'); } requestAnimationFrame(frame); return; }   // below in the Underhum (0.6.163, EPIC-8)
   if (!paused) update(dt);
   else if (sharedLead()) { try { updateEnemies(dt); updateSpawns(dt); } catch (e) { logError(e, 'shared world'); } }   // the leading device keeps the world going while its child reads a question (SPEC-024)
   updateOthers(dt);
@@ -21541,6 +21723,7 @@ function frame(now) {
   updateSky(dt);
   updateCaveLight(dt);
   try { updateWeather(dt); } catch (e) { logError(e, 'weather'); }   // 0.6.252 (SPEC-096)
+  try { mfFrame(dt); } catch (e) { logError(e, 'moon flowers'); }   // SPEC-151: moon flowers, moonmotes and the light engine
   try { updateRafts(dt); } catch (e) { logError(e, 'rafts'); }   // 0.6.255 (SPEC-097)
   updateOutlines(dt);
   try { updateCastleLife(dt); updateMerchants(dt); updatePeople3(dt); } catch (e) { logError(e, 'castle life'); }
@@ -24343,7 +24526,7 @@ function staffKeyE() {
   let best = null;
   for (const L of lifeGroups.values()) for (const v of L.staff || []) { const d = Math.hypot(v.x - px, v.z - pz); if (v.g.visible && d <= STAFF_REACH && Math.abs(v.y - py) < 2.5 && (!best || d < best.d)) best = { v, L, d }; }
   if (best) { openStaff(best); return true; }
-  return wanKeyE() || skyScopeKeyE() || airKeyE();   // no castle folk near: a wanderer (SPEC-140), someone aboard (SPEC-146)
+  return wanKeyE() || skyScopeKeyE() || airKeyE() || mfKeyE();   // SPEC-151: a moon flower near   // no castle folk near: a wanderer (SPEC-140), someone aboard (SPEC-146)
 }
 function openStaff(m) {
   if (m.mark) { staffMarkTap(m); return; }
@@ -25672,6 +25855,7 @@ if (saved) {
   petWalkLoad(saved.pwk); raftLoad(saved.rft);   // Pet walks (0.6.243, SPEC-095)
   catLoad(saved.cat);   // Catapult ranges (0.6.195, SPEC-103)
   wanLoad(saved.wn);   // SPEC-140: the first meeting (once per hero)
+  mfLoad(saved.mf);   // SPEC-151: the first planting, the 2 jars, today's picks and castle jars taken
   staffLoad(saved.cs);   // Castle staff: chores and what they remember (0.6.253, SPEC-106)
   restoreLoad(saved.rest);
   parentLoad(saved.pq);
@@ -25746,6 +25930,12 @@ function itemIcon(id) {
     box(5, 9, 22, 17, '#c8955a'); box(5, 9, 22, 3, '#a8753a'); box(15, 9, 2, 17, '#f0e2c0'); box(5, 16, 22, 2, '#f0e2c0'); box(13, 6, 6, 3, '#f0e2c0');
   } else if (id === 'umbrella') {
     g.fillStyle = '#d63a2f'; g.beginPath(); g.arc(16, 15, 12, Math.PI, 0); g.fill(); box(15, 15, 2, 12, '#5a3a22'); box(11, 25, 6, 2, '#5a3a22');
+  } else if (ITEMS[id] && (ITEMS[id].mf || ITEMS[id].mfJar || id === 'jar_empty')) {   // a moon flower, a moon jar or an empty jar (SPEC-151)
+    const col = ITEMS[id].mf || ITEMS[id].mfJar ? hex(ITEMS[id].color) : null, jar = !ITEMS[id].mf;
+    box(0, 0, 32, 32, '#1d2440');
+    if (col) { g.fillStyle = col + '55'; g.beginPath(); g.arc(16, 15, 13, 0, Math.PI * 2); g.fill(); box(15, 15, 2, 12, '#3a8a3a'); g.fillStyle = col; for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; g.beginPath(); g.arc(16 + Math.cos(a) * 5, 12 + Math.sin(a) * 5, 3.5, 0, Math.PI * 2); g.fill(); } g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(16, 12, 2.5, 0, Math.PI * 2); g.fill(); }
+    if (jar) { g.strokeStyle = '#d8eef5'; g.lineWidth = 2; g.strokeRect(8, 6, 16, 23); box(7, 4, 18, 3, '#8a8f98'); }
+    else { box(10, 25, 12, 5, '#b5653a'); }
   } else if (ITEMS[id] && ITEMS[id].kind === 'powerup') {   // a little bottle in the power-up's colour (SPEC-050 F)
     const col = hex(ITEMS[id].color);
     box(0, 0, 32, 32, '#1d2440');
@@ -25763,7 +25953,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.313';
+const VERSION = '0.6.314';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26432,6 +26622,12 @@ const MARKET_SETTINGS = [
   ['sky_spot_day', 'skydo', 10, 1, 50], ['sky_spot_badge', 'skydo', 10, 1, 200], ['sky_stamp_round_tickets', 'skydo', 1, 0, 5], ['sky_stamp_rounds_week', 'skydo', 1, 0, 7],
   ['sky_parcel_chance', 'skydo', 0.3, 0, 1, true], ['sky_parcel_tickets_day', 'skydo', 1, 0, 3], ['sky_parcel_gems_min', 'skydo', 3, 0, 100], ['sky_parcel_gems_max', 'skydo', 6, 0, 100], ['sky_parcel_day', 'skydo', 5, 0, 20],
   ['sky_song_chance', 'skydo', 0.5, 0, 1, true],
+  // SPEC-151: the four Market prices of the Merchant's moon flowers (part 'moonshop'), and the Glow lights card (part 'glow')
+  ['glow_gold', 'moonshop', 5, 1, 99], ['glow_pink', 'moonshop', 8, 1, 99], ['glow_blue', 'moonshop', 8, 1, 99], ['glow_jar', 'moonshop', 3, 1, 99],
+  ['glow_radius', 'glow', 6, 2, 16], ['glow_power', 'glow', 2, 0.2, 8, true], ['glow_day', 'glow', 0.15, 0, 1, true], ['glow_real_max', 'glow', 8, 0, 8],
+  ['glow_bugs', 'glow', 7, 3, 20], ['glow_bugs_max', 'glow', 200, 0, 400], ['glow_arrive_s', 'glow', 10, 1, 60], ['glow_world_max', 'glow', 400, 0, 5000],
+  ['glow_chunk_max', 'glow', 24, 0, 200], ['glow_pick_day', 'glow', 1, 0, 10], ['glow_patch_gap_min', 'glow', 80, 30, 500], ['glow_patch_gap_max', 'glow', 160, 30, 1000],
+  ['castle_jars', 'glow', 6, 0, 20], ['castle_jars_great', 'glow', 12, 0, 30], ['castle_jar_take', 'glow', 2, 0, 20],
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -26514,6 +26710,7 @@ function applyMarket(v) {
   setCtlSettings(v);     // SPEC-144: the Game controllers card     // SPEC-143: the Running and stamina card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setWanSettings(v);   // SPEC-140 (EPIC-19): the Wanderers card
+  setGlowSettings(v);   // SPEC-151: the Glow lights card and the moon flower prices
   setAirSettings({ crewMin: v.air_crew_min, crewMax: v.air_crew_max, watchMin: v.air_crew_watch_min, watchMax: v.air_crew_watch_max, avg: v.air_pass_avg, passMin: v.air_pass_min,
     passMax: v.air_pass_max, rush: v.air_pass_rush, mast: v.air_pass_mast, isle: v.air_pass_isle, fest: v.air_pass_festival, tripMin: v.air_pass_trip_min, tripMax: v.air_pass_trip_max,
     rigMax: v.air_rig_max, near: v.air_people_near, lives: v.air_lives_on, variants: v.air_variants });   // SPEC-146: the Sky crew card
@@ -30393,6 +30590,533 @@ function openSnowCard(thing) {
   return true;
 }
 // ---- end of snow lands fun facts ----
+// ---- Moon flowers in the world (SPEC-151) ----
+// Every word is in MF_TEXT (working lines from the spec and SUP-021; R-018 to R-020 are still open with the Lore Keeper).
+const MF_TEXT = {
+  gold: 'Amberhush', pink: 'Rosewick', blue: 'Moonlilt',
+  goldCol: 'gold', pinkCol: 'pink', blueCol: 'blue',
+  goldMoon: "Borda's flower", pinkMoon: "Onda's flower", blueMoon: "Tinni's flower",
+  plantGold: 'Warm honey on the air... here come the gold moonmotes!', plantPink: 'Rain on roses... here come the pink moonmotes!', plantBlue: 'Cool as mint... here come the blue moonmotes!',
+  firstEver: 'Smell that? A moon is humming. Here come the moonmotes!',
+  allThree: 'Gold, pink and blue! All three moons are humming here.',
+  sleeping: 'Your flower is sleeping. At dusk it will call the moonmotes.',
+  limit: 'This spot has all the glow it can hold. Try somewhere else!',
+  needFloor: 'A moon flower grows on top of a block. Plant it on the ground or a floor.',
+  needWall: 'A moon jar needs a block to stand on, hang from or lean on.',
+  taken: 'A moon flower is there. Tap it to pick it up first.',
+  motes: 'Moonmotes here: {n}', motesNone: 'The moonmotes are on their way.', motesSleep: 'Sleeping in the daylight. Moonmotes come where it is dim.',
+  cardLine: 'Its scent is a song for noses: the moonmotes follow it.', jarLine: 'The top is open, so the scent gets out. The moonmotes circle the glass.',
+  realFact: 'Real fact:',
+  pickUp: 'Pick up', close: 'Close', putInJar: 'Put in a jar', takeOut: 'Take out', take: 'Take', pickSeed: 'Pick a seedling',
+  needJar: 'You need an empty jar. The Merchant sells them.',
+  inJar: 'Your {name} jar is in your bag. Hold it from the quick bar to light your way!',
+  outJar: 'The {name} and the empty jar are back in your bag.',
+  pickedUp: '{name} is back in your bag. The moonmotes fly off.',
+  bagFull: 'Your bag is full. Drop something first.',
+  wild: 'Wild moon garden', wildLine: 'Each patch gives one seedling a day. It never goes away.',
+  picked: 'A {name} seedling for your bag!', resting: 'This patch is resting. Come back tomorrow!',
+  jarsGift: 'You found 2 empty jars in your bag! Put a moon flower in one to make a light you can carry.',
+  castleJar: 'Castle moon jar', castleLine: 'The lamplighter hangs these in the quiet rooms. Anyone may take one.',
+  castleTook: 'You took the {name} jar. The lamplighter will hang a new one at the Lantern Feast.',
+  castleNo: 'The lamplighter needs these tonight. Come back tomorrow!',
+  free: 'Moonmotes stay free. Plant a flower and they will come to you.',
+  freeTitle: 'Moonmotes stay free', freeWhy: "In a jar, a moonmote can't hear its moon, and its light goes out.", freeTip: 'Stand still and hum. Moonmotes love a quiet friend.', ok: 'OK',
+  below: 'No moon reaches the Underhum. Your moon jar dims, and its moonmotes fly home.',
+  walkCloser: 'Walk closer to the moon flower.',
+};
+// The twelve real facts (part F; sources in the spec and docs/ASSETS.md is not needed: words only). The facts must not change.
+const MF_FACTS = [
+  'Fireflies are not flies. They are beetles, and there are more than 2,000 kinds.',
+  'Some kinds of firefly cannot make light at all.',
+  'Each kind of firefly has its own pattern of flashes, like a secret code.',
+  'In a few places, thousands of fireflies flash together at the same time.',
+  'Firefly light can be yellow, green or orange.',
+  'Young fireflies glow too. Their light warns hungry animals: "I taste bad!"',
+  "Almost all the energy in a firefly's glow becomes light, so it stays cool.",
+  'Bright lights at night and lost meadows make life hard for fireflies.',
+  'Glow-worms are not worms either. In Britain they are beetles.',
+  'A female glow-worm cannot fly. She climbs a grass stem and glows to call others.',
+  'In New Zealand, glow-worms are baby fungus gnats that glow on cave roofs.',
+  'New Zealand glow-worms hang sticky threads, and their light draws moths in.',
+];
+// The Merchant's shop rows (purchase words: a person checks them before another language shows, txtK). English label for a grown-up's request.
+function mfShopText(id) {
+  if (id === 'mf_gold') return [txtK('Amberhush seedling'), txtK("Gold, Borda's flower. Plant it where it is dark and moonmotes come.")];
+  if (id === 'mf_pink') return [txtK('Rosewick seedling'), txtK("Pink, Onda's flower. Plant it where it is dark and moonmotes come.")];
+  if (id === 'mf_blue') return [txtK('Moonlilt seedling'), txtK("Blue, Tinni's flower. Plant it where it is dark and moonmotes come.")];
+  return [txtK('Empty jar'), txtK('Put a moon flower in it to make a moon jar: a light you can carry or hang.')];
+}
+const mfName = k => MF_TEXT[k];
+// ---- The light engine (part B): one pool of real lights, the nearest light-giving things first; the rest glow by themselves ----
+const mfLights = Array.from({ length: MF_LIGHTS }, () => { const l = new THREE.PointLight(0xffffff, 0, 10, 1.2); scene.add(l); return l; });
+// The models: the game's own flower_1 to flower_3 (CC0), petals tinted and glowing, stems green; pots, jars and chains drawn here
+const MF_MODEL = { gold: 1, pink: 0, blue: 2 };   // flower_2 is the yellow one, flower_1 red, flower_3 blue
+const MF_CAP = 160, MF_JCAP = 64;
+const mfGroup = new THREE.Group(); mfGroup.name = 'moonFlowers'; scene.add(mfGroup);
+const mfStemMat = new THREE.MeshLambertMaterial({ color: 0x3a8a3a }), mfDarkMat = new THREE.MeshLambertMaterial({ color: 0x2a1c10 });
+const mfPetalMat = new THREE.MeshBasicMaterial({ color: 0xffffff });   // each petal takes its flower's colour (instance colour) and glows
+const mfParts = [[], [], []];   // per model: [{ im, m }]
+var mfModelsReady = false;
+// The things that give light near the hero, rebuilt every 0.4 seconds: { key, x, y, z, kind, type, mount, n, born, roof, src }
+let mfSrc = [], mfSrcT = 0, mfSig = '', mfClock = 0, mfCarry = null, mfBelowSaid = false;
+async function mfLoadModels() {
+  try {
+    const scenes = await Promise.all(['flower_1', 'flower_2', 'flower_3'].map(f => loadModel('/models/nature/' + f + '.glb')));
+    scenes.forEach((s, i) => {
+      if (!s) return;
+      const holder = normalizeDecor(s, 0.75);
+      holder.updateMatrixWorld(true);
+      holder.traverse(o => {
+        if (!o.isMesh) return;
+        const nm = (o.material && o.material.name) || '', petal = !/green|black/i.test(nm);
+        const im = new THREE.InstancedMesh(o.geometry, petal ? mfPetalMat : /black/i.test(nm) ? mfDarkMat : mfStemMat, MF_CAP);
+        im.count = 0; im.frustumCulled = false; if (petal) im.setColorAt(0, new THREE.Color(1, 1, 1));
+        mfGroup.add(im); mfParts[i].push({ im, m: o.matrixWorld.clone(), petal });
+      });
+    });
+    mfModelsReady = true; mfSig = '';
+  } catch (e) { logError(e, 'moon flowers'); }
+}
+mfLoadModels();
+const mfIM = (geo, mat, cap) => { const im = new THREE.InstancedMesh(geo, mat, cap); im.count = 0; im.frustumCulled = false; mfGroup.add(im); return im; };
+const mfPot = mfIM(new THREE.CylinderGeometry(0.24, 0.17, 0.3, 10).translate(0, 0.15, 0), new THREE.MeshLambertMaterial({ color: 0xb5653a }), MF_CAP);
+const mfGlass = mfIM(new THREE.CylinderGeometry(0.2, 0.2, 0.44, 14, 1, true).translate(0, 0.22, 0), new THREE.MeshLambertMaterial({ color: 0xd8eef5, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }), MF_JCAP);
+const mfRim = mfIM(new THREE.TorusGeometry(0.2, 0.025, 6, 16).rotateX(Math.PI / 2).translate(0, 0.44, 0), new THREE.MeshLambertMaterial({ color: 0x8a8f98 }), MF_JCAP);
+const mfBase = mfIM(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 14).translate(0, 0.015, 0), new THREE.MeshLambertMaterial({ color: 0x8a8f98 }), MF_JCAP);
+const mfCore = mfIM(new THREE.SphereGeometry(0.09, 10, 8).translate(0, 0.24, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), MF_JCAP);
+const mfChain = mfIM(new THREE.CylinderGeometry(0.015, 0.015, 1, 4).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0x55575e }), MF_JCAP);
+const mfBracket = mfIM(new THREE.BoxGeometry(0.06, 0.06, 0.42).translate(0, 0, 0.21), new THREE.MeshLambertMaterial({ color: 0x55575e }), MF_JCAP);
+mfCore.setColorAt(0, new THREE.Color(1, 1, 1));
+// Moonmotes: soft glowing points with additive light, a gentle pulse of 2 to 4 seconds (never faster than once a second);
+// with Calm motion they drift slower and do not pulse
+const mfBugGeo = new THREE.BufferGeometry();
+const mfBugPos = new Float32Array(MF_BUGS_CAP * 3), mfBugCol = new Float32Array(MF_BUGS_CAP * 3), mfBugPh = new Float32Array(MF_BUGS_CAP * 2), mfBugSize = new Float32Array(MF_BUGS_CAP);
+mfBugGeo.setAttribute('position', new THREE.BufferAttribute(mfBugPos, 3)); mfBugGeo.setAttribute('aCol', new THREE.BufferAttribute(mfBugCol, 3));
+mfBugGeo.setAttribute('aPh', new THREE.BufferAttribute(mfBugPh, 2)); mfBugGeo.setAttribute('aSize', new THREE.BufferAttribute(mfBugSize, 1));
+mfBugGeo.setDrawRange(0, 0);
+const mfBugU = { uT: { value: 0 }, uCalm: { value: 0 }, uPx: { value: 400 } };
+const mfBugMat = new THREE.ShaderMaterial({ uniforms: mfBugU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: 'attribute vec3 aCol; attribute vec2 aPh; attribute float aSize; uniform float uT; uniform float uCalm; uniform float uPx; varying vec3 vCol; varying float vA;\n' +
+    'void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); float p = uCalm > 0.5 ? 0.85 : 0.6 + 0.4 * sin(6.2831853 * uT / aPh.y + aPh.x);\n' +
+    ' vA = p; vCol = aCol; gl_PointSize = max(1.5, aSize * uPx / max(0.5, -mv.z)); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'varying vec3 vCol; varying float vA; void main(){ float d = length(gl_PointCoord - vec2(0.5)); if (d > 0.5) discard; float a = smoothstep(0.5, 0.0, d); gl_FragColor = vec4(vCol * a * vA, a * vA); }' });
+const mfBugSrc = new Array(MF_BUGS_CAP).fill(null);
+const mfBugs = new THREE.Points(mfBugGeo, mfBugMat); mfBugs.frustumCulled = false; mfBugs.renderOrder = 2; scene.add(mfBugs);
+const mfBorn = new Map();     // "x,y,z" -> when it was planted on this device (the moonmotes drift in)
+const mfScatter = new Map();  // source key -> when its moonmotes were tapped
+const MF_NEAR = 44;           // drawn within this many blocks
+const mfCellKey = (x, y, z) => x + ',' + y + ',' + z;
+// Is the place under a roof? (the light is full there, faint in open daylight)
+const mfRoof = (x, y, z) => skyOpen(Math.floor(x), Math.floor(y) + 1, Math.floor(z)) ? 0 : 1;
+// How a jar is held: standing on the block below, hanging on a chain under a ceiling, or on a bracket on a wall
+function mfMount(x, y, z) {
+  if (solid(get(x, y - 1, z))) return { m: 'stand' };
+  if (solid(get(x, y + 1, z))) return { m: 'chain', len: 0.45 };
+  for (const [dx, dz, yaw] of [[1, 0, -Math.PI / 2], [-1, 0, Math.PI / 2], [0, 1, Math.PI], [0, -1, 0]]) if (solid(get(x + dx, y, z + dz))) return { m: 'wall', dx, dz, yaw };
+  return { m: 'stand' };
+}
+const mfPotted = (x, y, z) => { const u = get(x, y - 1, z); return !(u === T.GRASS || u === T.DIRT || u === T.SAND || u === T.SNOW); };
+function mfGather() {
+  const out = [], hx = px, hz = pz;
+  // planted flowers and jars: from the chunks drawn now (each chunk lists its own when it is drawn)
+  for (const c of chunkMeshes.values()) {
+    if (!c.glowList || !c.glowList.length || Math.abs((c.cx + 0.5) * CS - hx) > MF_NEAR + CS || Math.abs((c.cz + 0.5) * CS - hz) > MF_NEAR + CS) continue;
+    for (const [x, y, z, t] of c.glowList) {
+      if (Math.hypot(x + 0.5 - hx, z + 0.5 - hz) > MF_NEAR) continue;
+      const jar = mfIsJar(t), k = mfCellKey(x, y, z);
+      out.push({ key: 'b' + k, x: x + 0.5, y, z: z + 0.5, cx: x, cy: y, cz: z, t, kind: mfKindOf(t), type: jar ? 'jar' : 'flower', mount: jar ? mfMount(x, y, z) : null, pot: !jar && mfPotted(x, y, z),
+        n: mfBugsAt(x, y, z), born: mfBorn.get(k) || 0, roof: mfRoof(x, y, z) });
+    }
+  }
+  // wild moon gardens
+  for (const p of mfPatchesNear(hx, hz, MF_NEAR)) {
+    const fl = [];
+    for (const f of mfPatchFlowers(p)) { const y = mfFloorAt(p.x + f.dx, p.z + f.dz, p.y); if (y !== null && !solid(get(p.x + f.dx, y, p.z + f.dz))) fl.push([p.x + f.dx + 0.5, y, p.z + f.dz + 0.5]); }
+    if (!fl.length) continue;
+    out.push({ key: 'p' + p.id, x: fl[0][0], y: fl[0][1], z: fl[0][2], kind: p.kind, type: 'patch', flowers: fl, patch: p, n: GLOW.bugs, born: 0, roof: mfRoof(fl[0][0], fl[0][1], fl[0][2]) });
+  }
+  // moon jars in the castles near the hero (part I)
+  const now = sharedNow();
+  for (const c of castlesIn(Math.floor(hx - MF_NEAR), Math.floor(hz - MF_NEAR), Math.floor(hx + MF_NEAR), Math.floor(hz + MF_NEAR))) for (const j of mfCastleJars(c)) {
+    if (Math.hypot(j.x - hx, j.z - hz) > MF_NEAR) continue;
+    const tk = mfHero.ct[j.c + ':' + j.i];
+    if (tk && mfFeastAfter(tk) > now) continue;   // taken: hung again at the next Lantern Feast
+    out.push({ key: 'c' + j.c + ':' + j.i, x: j.x, y: j.y - 1, z: j.z, kind: j.kind, type: 'castle', mount: { m: 'chain', len: 0.45 }, jar: j, n: mfBugsAt(Math.floor(j.x), j.y, Math.floor(j.z)), born: 0, roof: 1 });
+  }
+  return out;
+}
+// The jar the hero carries: chosen in the quick bar, held up in the free hand until it leaves the quick bar or the bag
+function mfCarryNow() {
+  const h = held();
+  if (h && /^jar_(gold|pink|blue)$/.test(h) && inv[h] > 0) mfCarry = h;
+  if (mfCarry && (!(inv[mfCarry] > 0) || !qb.includes(mfCarry))) mfCarry = null;
+  return mfCarry;
+}
+const mfHeldJar = new THREE.Group();
+{ for (const [geo, mat] of [[mfGlass.geometry, mfGlass.material], [mfRim.geometry, mfRim.material], [mfBase.geometry, mfBase.material]]) mfHeldJar.add(new THREE.Mesh(geo, mat));
+  const core = new THREE.Mesh(mfCore.geometry, new THREE.MeshBasicMaterial({ color: 0xffffff })); core.name = 'core'; mfHeldJar.add(core); mfHeldJar.visible = false; }
+let mfHeldOn = null;
+const mfM = new THREE.Matrix4(), mfM2 = new THREE.Matrix4(), mfC = new THREE.Color(), mfQ = new THREE.Quaternion(), mfV = new THREE.Vector3(), mfS = new THREE.Vector3();
+// Lay out the drawn flowers, pots and jars (only when what is near has changed)
+function mfDraw(list) {
+  const counts = [new Map(), new Map(), new Map()];
+  let pots = 0, jars = 0, chains = 0, brackets = 0;
+  const flower = (kind, x, y, z, s, yaw) => {
+    const mi = MF_MODEL[kind], P = mfParts[mi];
+    if (!P.length) return;
+    mfM.compose(mfV.set(x, y, z), mfQ.setFromAxisAngle(mfS.set(0, 1, 0), yaw), mfS.set(s, s, s));
+    for (const part of P) {
+      const n = counts[mi].get(part) || 0;
+      if (n >= MF_CAP) continue;
+      part.im.setMatrixAt(n, mfM2.multiplyMatrices(mfM, part.m));
+      if (part.petal) part.im.setColorAt(n, mfC.setHex(MF_COL[kind]));
+      counts[mi].set(part, n + 1);
+    }
+  };
+  const jar = (kind, x, y, z, mount) => {
+    if (jars >= MF_JCAP) return;
+    let yy = y, ox = 0, oz = 0;
+    if (mount.m === 'chain') { yy = y + 1 - 0.47 - mount.len; mfM.compose(mfV.set(x, yy + 0.44, z), mfQ.identity(), mfS.set(1, mount.len + 0.05, 1)); mfChain.setMatrixAt(chains++, mfM); }
+    if (mount.m === 'wall') { ox = mount.dx * 0.22; oz = mount.dz * 0.22; yy = y + 0.25; mfM.compose(mfV.set(x + mount.dx * 0.5, yy + 0.5, z + mount.dz * 0.5), mfQ.setFromAxisAngle(mfS.set(0, 1, 0), mount.yaw + Math.PI), mfS.set(1, 1, 1)); mfBracket.setMatrixAt(brackets++, mfM); }
+    mfM.makeTranslation(x + ox, yy, z + oz);
+    for (const im of [mfGlass, mfRim, mfBase]) im.setMatrixAt(jars, mfM);
+    mfCore.setMatrixAt(jars, mfM); mfCore.setColorAt(jars, mfC.setHex(MF_COL[kind]));
+    jars++;
+    flower(kind, x + ox, yy + 0.04, z + oz, 0.42, hash3(Math.floor(x), Math.floor(y), Math.floor(z), 15301) * 6.28);
+  };
+  for (const s of list) {
+    if (s.type === 'flower') {
+      const yaw = hash3(s.cx, s.cy, s.cz, 15311) * 6.28;
+      if (s.pot) { mfM.makeTranslation(s.x, s.y, s.z); mfPot.setMatrixAt(pots++, mfM); flower(s.kind, s.x, s.y + 0.28, s.z, 0.8, yaw); }
+      else flower(s.kind, s.x, s.y, s.z, 1, yaw);
+    } else if (s.type === 'patch') s.flowers.forEach((f, i) => flower(s.kind, f[0], f[1], f[2], 0.85 + 0.25 * hash3(i, 3, 5, 15321), i * 2.3));
+    else jar(s.kind, s.x, s.y, s.z, s.mount);
+  }
+  for (let mi = 0; mi < 3; mi++) for (const part of mfParts[mi]) { part.im.count = counts[mi].get(part) || 0; part.im.instanceMatrix.needsUpdate = true; if (part.im.instanceColor) part.im.instanceColor.needsUpdate = true; }
+  for (const [im, n] of [[mfPot, pots], [mfGlass, jars], [mfRim, jars], [mfBase, jars], [mfCore, jars], [mfChain, chains], [mfBracket, brackets]]) { im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+}
+// How strong a source shines now (0 to 1): full under a roof, faint (glow_day) in open daylight; it grows as its moonmotes arrive
+function mfStrength(s, nowMs) {
+  const arrive = s.born ? Math.min(1, (nowMs - s.born) / 1000 / Math.max(0.5, GLOW.arriveS)) : 1;
+  return (s.roof ? 1 : GLOW.day) * (0.25 + 0.75 * arrive) * (s.dim === undefined ? 1 : s.dim);
+}
+// Every frame up in the world
+function mfFrame(dt) {
+  mfClock += dt;
+  const nowMs = performance.now();
+  mfSrcT -= dt;
+  if (mfSrcT <= 0) {
+    mfSrcT = 0.4;
+    mfSrc = mfGather();
+    const sig = (mfModelsReady ? 'r' : '') + mfSrc.map(s => s.key + (s.mount ? s.mount.m : '') + (s.pot ? 'p' : '')).join('|');
+    if (sig !== mfSig) { mfSig = sig; mfDraw(mfSrc); }
+  }
+  // the carried jar and the Glow Drink are always the first real lights
+  const carry = mfCarryNow(), lights = [];
+  if (carry) lights.push({ x: px, y: py + 1.3, z: pz, kind: carry.slice(4), s: 0.15 + 0.85 * Math.max(caveDim, mfRoof(px, py + 1.6, pz) ? 1 : 0) });
+  if (typeof puOn === 'function' && puOn('glow')) lights.push({ x: px, y: py + 1.4, z: pz, col: 0xfff1c0, s: 1, drink: true });
+  const near = mfSrc.map(s => ({ s, d: (s.x - px) ** 2 + (s.y - py) ** 2 + (s.z - pz) ** 2 })).sort((a, b) => a.d - b.d);
+  for (const { s } of near) { if (lights.length >= GLOW.realMax) break; lights.push({ x: s.x, y: s.y + 0.6, z: s.z, kind: s.kind, s: mfStrength(s, nowMs) }); }
+  mfLights.forEach((l, i) => {
+    const L = i < GLOW.realMax ? lights[i] : null;
+    if (!L) { l.intensity = 0; return; }
+    l.color.setHex(L.col || MF_COL[L.kind]); l.position.set(L.x, L.y, L.z);
+    l.intensity = L.drink ? 2.2 : GLOW.power * L.s; l.distance = L.drink ? 14 : GLOW.radius * 1.6;
+  });
+  // the hero's jar, held up in the free hand
+  mfHeldJar.visible = !!carry && !handViewOn;
+  if (carry && mfHeldOn !== avatar && avatar) { avatar.add(mfHeldJar); mfHeldOn = avatar; mfHeldJar.position.set(-0.42, 0.95, 0.18); }
+  if (carry) mfHeldJar.getObjectByName('core').material.color.setHex(MF_COL[carry.slice(4)]);
+  // moonmotes: the nearest first, at most glow_bugs_max
+  mfBugU.uT.value = mfClock; mfBugU.uCalm.value = calmMotion ? 1 : 0; mfBugU.uPx.value = renderer.domElement.height / 2 / Math.tan(camera.fov * Math.PI / 360);
+  let n = 0;
+  const speed = calmMotion ? 0.35 : 1, cap = Math.min(MF_BUGS_CAP, GLOW.bugsMax);
+  const put = (s, j, cnt, ox, oy, oz) => {
+    if (n >= cap) return;
+    const h1 = hash3(j, 1, cnt, 15401 + (s.key.length * 7)), h2 = hash3(j, 2, cnt, 15411), h3 = hash3(j, 3, cnt, 15421), h4 = hash3(j, 4, cnt, 15431);
+    const a = h1 * 6.283 + mfClock * (0.25 + 0.35 * h2) * speed * (h4 < 0.5 ? 1 : -1), r = (0.3 + 0.9 * h2) * (1 + 0.25 * Math.sin(2 * a + h3 * 6));
+    let x = ox + Math.cos(a) * r, y = oy + 0.35 + 0.6 * h3 + Math.sin(mfClock * 0.7 * speed + h4 * 6.28) * 0.15, z = oz + Math.sin(a) * r;
+    if (s.born) {   // drifting in over glow_arrive_s seconds
+      const T0 = GLOW.arriveS * 1000, st = j / Math.max(1, cnt) * T0 * 0.6, u = Math.max(0, Math.min(1, (nowMs - s.born - st) / (T0 * 0.4)));
+      if (u <= 0) return;
+      const e = 1 - (1 - u) * (1 - u), fa = h4 * 6.283;
+      x = x * e + (ox + Math.cos(fa) * 8) * (1 - e); y = y * e + (oy + 3) * (1 - e); z = z * e + (oz + Math.sin(fa) * 8) * (1 - e);
+    }
+    const sc = mfScatter.get(s.key);
+    if (sc && nowMs - sc < 2500) { const k = Math.sin(Math.PI * (nowMs - sc) / 2500) * 1.6; x += (x - ox) / Math.max(0.2, r) * k; y += k * 0.4; z += (z - oz) / Math.max(0.2, r) * k; }
+    const strong = s.roof ? 1 : 0.45;
+    mfBugPos[n * 3] = x; mfBugPos[n * 3 + 1] = y; mfBugPos[n * 3 + 2] = z;
+    mfC.setHex(MF_COL[s.kind]); mfBugCol[n * 3] = mfC.r * strong; mfBugCol[n * 3 + 1] = mfC.g * strong; mfBugCol[n * 3 + 2] = mfC.b * strong;
+    mfBugPh[n * 2] = h1 * 6.283; mfBugPh[n * 2 + 1] = 2 + 2 * h3;   // the pulse: 2 to 4 seconds
+    mfBugSize[n] = s.roof ? 0.16 : 0.07;   // in open daylight: small sparkles
+    mfBugSrc[n] = s.type ? s : null;
+    n++;
+  };
+  if (carry) for (let j = 0; j < GLOW.bugs; j++) put({ key: 'held', kind: carry.slice(4), roof: caveDim > 0.5 ? 1 : 0, born: 0 }, j, GLOW.bugs, px, py + 0.75, pz);
+  for (const { s } of near) {
+    if (n >= cap) break;
+    if (s.type === 'patch') { s.flowers.forEach((f, i) => { for (let j = 0; j < 2; j++) put(s, i * 2 + j, s.flowers.length * 2, f[0], f[1], f[2]); }); continue; }
+    const by = s.type === 'castle' || (s.mount && s.mount.m === 'chain') ? s.y + 1 - 1.0 : s.y;
+    for (let j = 0; j < s.n; j++) put(s, j, s.n, s.x, by, s.z);
+  }
+  mfBugGeo.setDrawRange(0, n);
+  for (const a of ['position', 'aCol', 'aPh', 'aSize']) mfBugGeo.getAttribute(a).needsUpdate = true;
+  mfShowSays();
+}
+// Below in the Underhum: no moon reaches there, so a carried jar dims and its moonmotes fly home (SUP-021). Nothing glows below.
+function mfBelow() {
+  mfLights.forEach(l => { l.intensity = 0; });
+  if (mfCarryNow() && !mfBelowSaid) { mfBelowSaid = true; addNote(MF_TEXT.below); }
+}
+// ---- Planting, picking up and jars ----
+// The planted flowers and jars of the whole world (changed chunks are kept in memory), and of one chunk
+function mfCountWorld() {
+  let n = 0;
+  for (const k of edited) { const c = chunks.get(k); if (!c) continue; const d = c.data; for (let i = 0; i < d.length; i++) if (d[i] >= T.MF_GOLD && d[i] <= T.JAR_BLUE) n++; }
+  return n;
+}
+function mfCountChunk(x, z) {
+  const c = chunkAt(Math.floor(x / CS), Math.floor(z / CS)), d = c.data;
+  let n = 0; for (let i = 0; i < d.length; i++) if (d[i] >= T.MF_GOLD && d[i] <= T.JAR_BLUE) n++;
+  return n;
+}
+// Before placing: '' when it can go there, otherwise the words to say
+function mfPlaceWhy(x, y, z, item) {
+  if (item.mfJar) { if (![[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, c]) => solid(get(x + a, y + b, z + c)))) return MF_TEXT.needWall; }
+  else if (!solid(get(x, y - 1, z))) return MF_TEXT.needFloor;
+  if (mfLimitWhy(mfCountWorld(), mfCountChunk(x, z))) return MF_TEXT.limit;
+  return '';
+}
+// After placing: the moonmotes drift in, with the flower's own line
+function mfPlaced(x, y, z, t) {
+  mfBorn.set(mfCellKey(x, y, z), performance.now());
+  mfSrcT = 0;
+  const kind = mfKindOf(t), cap = kind[0].toUpperCase() + kind.slice(1);
+  if (!mfIsJar(t) && !mfRoof(x, y, z) && caveDim < 0.5) say(MF_TEXT.sleeping, 3500);
+  else if (!mfHero.first) { mfHero.first = 1; say(MF_TEXT.firstEver, 3500); }
+  else say(MF_TEXT['plant' + cap], 3000);
+  mfThreeCheck(x, y, z);
+}
+// All three kinds within 6 blocks of each other, once a day
+function mfThreeCheck(x, y, z) {
+  const day = mfToday();
+  if (mfHero.three === day) return;
+  const seen = new Set();
+  for (let dx = -6; dx <= 6; dx++) for (let dz = -6; dz <= 6; dz++) for (let dy = -3; dy <= 3; dy++) { const k = mfKindOf(get(x + dx, y + dy, z + dz)); if (k) seen.add(k); }
+  for (const s of mfSrc) if (s.type === 'patch' && Math.hypot(s.x - x, s.z - z) <= 6) seen.add(s.kind);
+  if (seen.size === 3) { mfHero.three = day; setTimeout(() => say(MF_TEXT.allThree, 3500), 3200); }
+}
+// Digging took a block away: flowers and jars it held go back to the bag (a jar keeps hanging while any block holds it)
+function mfSupportCheck(x, y, z) {
+  for (const [dx, dy, dz] of [[0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) {
+    const X = x + dx, Y = y + dy, Z = z + dz, t = get(X, Y, Z);
+    if (!mfIsGlow(t)) continue;
+    const held = mfIsJar(t) ? [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, c]) => solid(get(X + a, Y + b, Z + c))) : solid(get(X, Y - 1, Z));
+    if (!held) { setBlock(X, Y, Z, T.AIR); shareBlock(X, Y, Z, T.AIR); addItem(mfItemOfT(t), 1); }
+  }
+}
+// The first time a hero picks or buys a moon flower: 2 empty jars, once
+function mfGiveJars() {
+  if (mfHero.jars) return;
+  mfHero.jars = 1; addItem('jar_empty', 2); addNote(MF_TEXT.jarsGift);
+}
+const mfBagRoom = n => invTotal() + n <= invCap();
+function mfPickUp(s) {
+  const t = get(s.cx, s.cy, s.cz);
+  if (!mfIsGlow(t)) return '';
+  if (!mfBagRoom(1)) return MF_TEXT.bagFull;
+  setBlock(s.cx, s.cy, s.cz, T.AIR); shareBlock(s.cx, s.cy, s.cz, T.AIR);
+  addItem(mfItemOfT(t), 1); sfx('place'); mfSrcT = 0; saveGame();
+  return fillWords(MF_TEXT.pickedUp, { name: mfName(mfKindOf(t)) + (mfIsJar(t) ? ' ' + txt('jar') : '') });
+}
+// Put a flower in a jar: from the bag, or a planted flower (it comes up into the bag as a jar)
+function mfToJar(kind, planted) {
+  if (!(inv.jar_empty > 0)) return MF_TEXT.needJar;
+  if (planted) { const t = get(planted.cx, planted.cy, planted.cz); if (!mfIsGlow(t) || mfIsJar(t)) return ''; setBlock(planted.cx, planted.cy, planted.cz, T.AIR); shareBlock(planted.cx, planted.cy, planted.cz, T.AIR); mfSrcT = 0; }
+  else { if (!(inv[MF_ITEM[kind]] > 0)) return ''; inv[MF_ITEM[kind]]--; }
+  inv.jar_empty--; addItem(MF_JAR[kind], 1); sfx('gem'); renderUI(); saveGame();
+  return fillWords(MF_TEXT.inJar, { name: mfName(kind) });
+}
+function mfFromJar(kind) {
+  if (!(inv[MF_JAR[kind]] > 0)) return '';
+  if (!mfBagRoom(1)) return MF_TEXT.bagFull;
+  inv[MF_JAR[kind]]--; addItem(MF_ITEM[kind], 1); addItem('jar_empty', 1); sfx('tap'); renderUI(); saveGame();
+  return fillWords(MF_TEXT.outJar, { name: mfName(kind) });
+}
+// ---- The Merchant's moon flowers (part D and H): gems through the ledger, the grown-up's gem limits and Ask a grown-up ----
+function mfBuy(id) {
+  const p = MF_PRICE[MF_PRICE_KEY[id]];
+  if (!(p > 0)) return '';
+  if ((inv.gem || 0) < p) return txt('Not enough gems yet.');
+  if (!mfBagRoom(1)) return MF_TEXT.bagFull;
+  if (!gemChange(-p, 'moon:' + id)) return txt('Not enough gems yet.');
+  addItem(id, 1);
+  if (id !== 'jar_empty') mfGiveJars();
+  sfx('gem'); fxSparkle(px, py + 1.2, pz); saveGame(); renderUI();
+  return txt('Thank you! Here you are.');
+}
+function mfShopHtml() {
+  const P = tradePanel || {}, pic = id => `<span class="ti" style="background-image:url(${itemIcon(id)})"></span>`;
+  if (P.mfGate) {
+    const G = P.mfGate;
+    return `<div class="tcolh" style="margin-top:8px">${txtK('Moon flowers')}</div><div class="trow" style="justify-content:center"><span>${esc(gateLine(G.why))}</span></div>` +
+      (cloudSignedIn() ? `<div class="qrow"><button class="tbuy" data-mfask="${G.id}">${txtG('Ask a grown-up')}</button> <button class="tbuy" style="background:#555" data-mfno="1">${txt('Not now')}</button></div>` : `<div class="qrow"><button class="tbuy" style="background:#555" data-mfno="1">${txt('OK')}</button></div>`);
+  }
+  const rows = MF_SHOP.map(id => {
+    const p = MF_PRICE[MF_PRICE_KEY[id]], short = (inv.gem || 0) < p, wait = waitingFor('moon:' + id), [nm, line] = mfShopText(id);
+    if (P.mfAsk === id) return `<div class="trow" style="justify-content:center">${pic(id)}<span>${esc(txtK('{0} for {1} gems?', [nm, p]))}</span></div><div class="qrow"><button class="tbuy" data-mfyes="${id}">${txt('Yes')}</button> <button class="tbuy" style="background:#555" data-mfno="1">${txt('No')}</button></div>`;
+    return `<div class="trow" style="flex-wrap:wrap"><div class="tside">${pic(id)}<span><b>${esc(nm)}</b></span></div><div class="tside">${pic('gem')}<span>${p}</span></div>` +
+      `<button class="tbuy${short || wait ? ' off' : ''}" data-mfbuy="${id}"${short || wait ? ' disabled' : ''}>${wait ? txtG('Waiting for a grown-up') : txt('Buy')}</button>` +
+      `<div style="flex:1 1 100%;font-size:13px;opacity:.85">${esc(line)}</div></div>`;
+  }).join('');
+  return `<div class="tcolh" style="margin-top:8px">${txtK('Moon flowers')}</div>${rows}<div style="font-size:13px;opacity:.85;margin-top:4px">${esc(txtK('You can also find them for free: wild patches grow at cave mouths and by lakes.'))} ${esc(txtK("Your grown-up's gem limits apply."))}</div>`;
+}
+// A click in the Merchant's panel: true when it was one of the moon flower buttons
+function mfTradeClick(e) {
+  const P = tradePanel;
+  if (!P || P.vendor) return false;
+  const b = e.target.closest('[data-mfbuy]'), y = e.target.closest('[data-mfyes]'), no = e.target.closest('[data-mfno]'), ask = e.target.closest('[data-mfask]');
+  if (b) { P.mfAsk = b.dataset.mfbuy; P.mfGate = null; sfx('tap'); renderTrade(); return true; }
+  if (no) { P.mfAsk = null; P.mfGate = null; sfx('tap'); renderTrade(); return true; }
+  if (y) {
+    const id = y.dataset.mfyes, p = MF_PRICE[MF_PRICE_KEY[id]], why = gemGate(p);
+    P.mfAsk = null;
+    if (why) { P.mfGate = { why, id }; sfx('tap'); renderTrade(); return true; }
+    renderTrade(mfBuy(id)); return true;
+  }
+  if (ask) { const id = ask.dataset.mfask; P.mfGate = null; askGrownUp('moon:' + id, mfShopText(id)[0], MF_PRICE[MF_PRICE_KEY[id]]).then(msg => renderTrade(msg)); return true; }
+  return false;
+}
+// ---- Taps: a flower, a jar, a wild patch, a castle jar, or the moonmotes themselves ----
+const mfTapV = new THREE.Vector3();
+function mfTapAt(x, y) {
+  if (anyPanelOpen() || !mfSrc.length) return null;
+  const f = innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360);
+  // the moonmotes first: a tap within a fingertip of one scatters them (they are small and fly round the flower)
+  const pos = mfBugGeo.getAttribute('position').array, nb = mfBugGeo.drawRange.count;
+  for (let i = 0; i < nb; i++) {
+    const s = mfBugSrc[i];
+    if (!s || Math.hypot(pos[i * 3] - px, pos[i * 3 + 2] - pz) > 10) continue;
+    mfTapV.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]).project(camera);
+    if (mfTapV.z < 1 && Math.hypot(x - (mfTapV.x + 1) / 2 * innerWidth, y - (1 - mfTapV.y) / 2 * innerHeight) < 16) return { mf: s, bug: true, group: mfGroup };
+  }
+  let best = null, bd = Infinity;
+  for (const s of mfSrc) {
+    if (Math.hypot(s.x - px, s.z - pz) > 12) continue;
+    const pts = s.type === 'patch' ? s.flowers.map(q => [q[0], q[1] + 0.4, q[2]]) : [[s.x, s.y + (s.type === 'castle' || (s.mount && s.mount.m === 'chain') ? 0.3 : 0.4), s.z]];
+    for (const [qx, qy, qz] of pts) {
+      mfTapV.set(qx, qy, qz);
+      const d = camera.position.distanceTo(mfTapV);
+      mfTapV.project(camera);
+      if (mfTapV.z >= 1) continue;
+      const dd = Math.hypot(x - (mfTapV.x + 1) / 2 * innerWidth, y - (1 - mfTapV.y) / 2 * innerHeight);
+      if (dd <= Math.max(30, 0.7 * f / Math.max(d, 0.5)) && dd < bd) { best = s; bd = dd; }
+    }
+  }
+  return best ? { mf: best, group: mfGroup } : null;
+}
+// The card (the fact card's look, compact on phones): name, colour, moonmotes, a line, today's real fact and the buttons
+function mfCard(s, note = '') {
+  if (birdCard) closeBirdCard();
+  const kind = s.kind, cap = kind[0].toUpperCase() + kind.slice(1), fact = MF_FACTS[mfFactIndex(mfToday(), playerName || '', MF_FACTS.length)];
+  const jarHere = s.type === 'jar' || s.type === 'castle';
+  const title = s.type === 'patch' ? MF_TEXT.wild + ': ' + mfName(kind) : s.type === 'castle' ? MF_TEXT.castleJar + ': ' + mfName(kind) : mfName(kind) + (jarHere ? ' ' + txt('jar') : '');
+  const motes = s.roof ? fillWords(MF_TEXT.motes, { n: s.n }) : MF_TEXT.motesSleep;
+  const line = s.type === 'patch' ? MF_TEXT.wildLine : s.type === 'castle' ? MF_TEXT.castleLine : jarHere ? MF_TEXT.jarLine : MF_TEXT.cardLine;
+  const btn = (act, words, off) => `<button class="tcBook tbuy${off ? ' off' : ''}" data-mf="${act}"${off ? ' disabled' : ''}>${esc(words)}</button>`;
+  let btns = '';
+  if (s.type === 'flower') btns = btn('pick', MF_TEXT.pickUp) + (inv.jar_empty > 0 ? btn('jar', MF_TEXT.putInJar) : `<div class="tcLine">${esc(MF_TEXT.needJar)}</div>`);
+  else if (s.type === 'jar') btns = btn('pick', MF_TEXT.pickUp);
+  else if (s.type === 'patch') btns = btn('seed', MF_TEXT.pickSeed);
+  else if (s.type === 'castle') btns = btn('take', MF_TEXT.take);
+  birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button><canvas width="192" height="192"></canvas>' +
+    `<div class="bcName">${esc(title)}</div><div class="tcFound">${esc(MF_TEXT[kind + 'Col'] + ', ' + MF_TEXT[kind + 'Moon'])}</div>` +
+    `<div class="tcLine">${esc(motes)}</div><div class="tcLine">${esc(line)}</div><div class="bcFact"><b>${esc(MF_TEXT.realFact)}</b> ${esc(fact)}</div>` +
+    (note ? `<div class="tcLine" style="font-weight:700">${esc(note)}</div>` : '') + `<div>${btns}${btn('close', MF_TEXT.close)}</div>`;
+  mfCardPicture(kind, birdCardEl.querySelector('canvas'), jarHere);
+  birdCard = { kind: 'moon', mf: s, at: performance.now() };
+  birdCardEl.style.display = 'block';
+  clearTimeout(birdCardTimer);
+  sfx('tap');
+}
+function mfCardPicture(kind, cv, jar) {
+  const g = cv.getContext('2d'), col = hex(MF_COL[kind]);
+  g.fillStyle = '#1d2440'; g.fillRect(0, 0, 192, 192);
+  const glow = g.createRadialGradient(96, 96, 4, 96, 96, 90); glow.addColorStop(0, col); glow.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = 0.45; g.fillStyle = glow; g.fillRect(0, 0, 192, 192); g.globalAlpha = 1;
+  g.strokeStyle = '#3a8a3a'; g.lineWidth = 6; g.beginPath(); g.moveTo(96, 170); g.quadraticCurveTo(90, 130, 96, 92); g.stroke();
+  g.fillStyle = col; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.beginPath(); g.ellipse(96 + Math.cos(a) * 18, 80 + Math.sin(a) * 18, 14, 9, a, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#fff6c8'; g.beginPath(); g.arc(96, 80, 8, 0, Math.PI * 2); g.fill();
+  if (jar) { g.strokeStyle = '#d8eef5'; g.lineWidth = 4; g.strokeRect(52, 40, 88, 136); g.fillStyle = '#8a8f98'; g.fillRect(48, 34, 96, 8); }
+  for (let i = 0; i < 7; i++) { const a = i * 0.9; g.fillStyle = col; g.globalAlpha = 0.85; g.beginPath(); g.arc(96 + Math.cos(a) * (jar ? 62 : 54), 86 + Math.sin(a) * 46, 4, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 1;
+}
+function mfTap(m) {
+  const s = m.mf;
+  if (!s) return;
+  if (m.bug) { mfBugTapped(s); return; }
+  if (Math.hypot(s.x - px, s.z - pz) > 7) { say(MF_TEXT.walkCloser, 2000); return; }
+  mfCard(s);
+}
+// A tap on the moonmotes: they scatter and come back within 3 seconds; the card "Moonmotes stay free" once a day.
+// Nothing can catch, keep or hold a moonmote: there is no net, and a jar holds only a flower.
+function mfBugTapped(s) {
+  mfScatter.set(s.key, performance.now());
+  const day = mfToday();
+  if (mfHero.free !== day) { mfHero.free = day; mfFreeCard(); saveGame(); }
+  else say(MF_TEXT.free, 3000);
+}
+function mfFreeCard() {
+  if (birdCard) closeBirdCard();
+  const fact = MF_FACTS[mfFactIndex(mfToday(), playerName || '', MF_FACTS.length)];
+  birdCardEl.innerHTML = '<button class="bcX" aria-label="Close">&#10005;</button>' +
+    `<div class="bcName">${esc(MF_TEXT.freeTitle)}</div><div class="tcLine">${esc(MF_TEXT.free)}</div><div class="tcLine">${esc(MF_TEXT.freeWhy)}</div><div class="tcLine"><i>${esc(MF_TEXT.freeTip)}</i></div>` +
+    `<div class="bcFact"><b>${esc(MF_TEXT.realFact)}</b> ${esc(fact)}</div><div><button class="tcBook tbuy" data-mf="close">${esc(MF_TEXT.ok)}</button></div>`;
+  birdCard = { kind: 'moonFree', at: performance.now() };
+  birdCardEl.style.display = 'block'; clearTimeout(birdCardTimer); sfx('tap');
+}
+birdCardEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-mf]');
+  if (!b || !birdCard) return;
+  const act = b.dataset.mf, s = birdCard.mf;
+  if (act === 'close' || !s) { closeBirdCard(); return; }
+  let msg = '';
+  if (act === 'pick') { msg = mfPickUp(s); if (msg !== MF_TEXT.bagFull) { closeBirdCard(); if (msg) say(msg, 3000); return; } }
+  if (act === 'jar') { msg = mfToJar(s.kind, s); if (msg !== MF_TEXT.needJar) { closeBirdCard(); if (msg) say(msg, 3500); return; } }
+  if (act === 'seed') msg = mfPickSeed(s);
+  if (act === 'take') { msg = mfTakeCastleJar(s); if (msg !== MF_TEXT.castleNo && msg !== MF_TEXT.bagFull) { closeBirdCard(); say(msg, 3500); return; } }
+  mfCard(s, msg);
+});
+// One seedling a day from each wild patch (the Toronto day of the trusted clock)
+function mfPickSeed(s) {
+  const day = mfToday(), P = mfHero.pick;
+  if (P.day !== day) { P.day = day; P.ids = []; }
+  if (P.ids.filter(i => i === s.patch.id).length >= GLOW.pickDay) return MF_TEXT.resting;
+  if (!mfBagRoom(1)) return MF_TEXT.bagFull;
+  P.ids.push(s.patch.id);
+  addItem(MF_ITEM[s.kind], 1); mfGiveJars(); sfx('gem'); fxSparkle(px, py + 1, pz); saveGame();
+  return fillWords(MF_TEXT.picked, { name: mfName(s.kind) });
+}
+// Taking a castle jar: castle_jar_take a castle day from each castle; the lamplighter hangs a new one at the next Lantern Feast
+function mfTakeCastleJar(s) {
+  const now = sharedNow(), day = mfCastleDay(now), j = s.jar;
+  if (mfHero.cd.n !== day) mfHero.cd = { n: day, t: {} };
+  if ((mfHero.cd.t[j.c] || 0) >= GLOW.castleTake) return MF_TEXT.castleNo;
+  if (!mfBagRoom(1)) return MF_TEXT.bagFull;
+  mfHero.cd.t[j.c] = (mfHero.cd.t[j.c] || 0) + 1;
+  mfHero.ct[j.c + ':' + j.i] = now;
+  addItem(MF_JAR[s.kind], 1); sfx('gem'); mfSrcT = 0; saveGame();
+  return fillWords(MF_TEXT.castleTook, { name: mfName(s.kind) });
+}
+// E opens the nearest moon flower's card
+function mfKeyE() {
+  if (anyPanelOpen()) return false;
+  let best = null, bd = 3.5;
+  for (const s of mfSrc) { const d = Math.hypot(s.x - px, s.y - py, s.z - pz); if (d < bd) { best = s; bd = d; } }
+  if (!best) return false;
+  mfCard(best); return true;
+}
+function mfShowSays() {}
+// ---- end of moon flowers in the world ----
 // ---- Collection books (0.6.135, SPEC-065) ----
 // One "collection book" any feature can use: a list of things to find, the place tabs, which are secret, the badge set of
 // its levels and how a card looks. Trees are the first book; birds or dragons can get one later with no new screen. The
@@ -38170,6 +38894,7 @@ window.gameTest = {
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   crew: gameTestCrew,   // SPEC-146
   things: gameTestThings,   // SPEC-147
+  mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length, bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), buy: id => mfBuy(id), shop: () => mfShopHtml(), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
     give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, items: (o) => { for (const [k, v] of Object.entries(o)) inv[k] = v; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gemsNow: () => inv.gem || 0, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },
@@ -38705,6 +39430,8 @@ langTable('snowThing', SNOW_THINGS, ['name']);
 langTable('staffDept', STAFF_DEPTS, ['name']);
 langTable('storyBtn', STORIES, ['btn', 'skip']);
 langTable('vendorHello', VENDOR_HELLO);
+langTable('mf', MF_TEXT);   // SPEC-151
+langTable('mfFact', MF_FACTS);
 langTable('vitalSays', VITAL_SAYS);
 langTable('cd', CD_TEXT);
 langTable('chat', CHAT_TEXT);

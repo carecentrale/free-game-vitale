@@ -9197,3 +9197,49 @@ test('0.6.307: Mirelo, a sky captain, Ottie and a guard on a horse get 3D bodies
     }
     assert.deepEqual(errors.filter(e => !/GL Driver/.test(e)), [], errors.join('\n'));
   }, { saves: [phoneGame()], choice: '0' }));
+
+// ---- SPEC-151: moon flowers, moonmotes and moon jars ----
+test('SPEC-151: a planted moon flower is a block with moonmotes and a light from the fixed pool; a jar is made in the bag and saved', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.stepFrames([0.05])[0].g, null, { timeout: 60000, polling: 200 });   // on the ground first
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, M = g.mf, [x, y, z] = g.pos.map(Math.floor), out = {};
+      let spot = null;
+      for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2], [2, 2], [-2, -2]]) {
+        for (let yy = y + 2; yy >= y - 3; yy--) if (g.blockAt(x + dx, yy, z + dz) === g.T.AIR && g.blockAt(x + dx, yy - 1, z + dz) !== g.T.AIR && g.blockAt(x + dx, yy - 1, z + dz) !== g.T.WATER) { spot = [x + dx, yy, z + dz]; break; }
+        if (spot) break;
+      }
+      out.spot = spot;
+      out.whyAir = M.why(x, 90, z, 'gold');
+      g.inv.mf_gold = 1;
+      out.placed = g.placeCell(...spot, 'mf_gold') !== false && g.blockAt(...spot) === g.T.MF_GOLD;
+      out.solid = g.blockAt(...spot);
+      return out;
+    });
+    assert.ok(r.spot, 'a free spot beside the hero');
+    assert.match(r.whyAir, /ground|floor|stand/i, 'a flower needs a floor: ' + r.whyAir);
+    assert.ok(r.placed, 'planted: ' + JSON.stringify(r));
+    let s = null;
+    for (let i = 0; i < 30; i++) { await page.waitForTimeout(500); s = await page.evaluate(() => { const M = window.gameTest.mf; return { list: M.gather(), lights: M.lights(), bugs: M.bugs(), hero: M.hero() }; }); if (s.bugs > 0 && s.lights > 0) break; }
+    assert.ok(s.list.some(o => o.type === 'flower' && o.kind === 'gold'), 'the flower is a light source: ' + JSON.stringify(s.list.slice(0, 4)));
+    assert.ok(s.lights >= 1 && s.lights <= 8, 'lights from the pool: ' + s.lights);
+    assert.ok(s.bugs > 0, 'moonmotes come');
+    const j = await page.evaluate(() => {
+      const g = window.gameTest, M = g.mf, out = {};
+      out.jarsAfterFirst = g.inv.jar_empty || 0;
+      g.inv.mf_pink = 1; g.inv.jar_empty = Math.max(1, g.inv.jar_empty || 0);
+      const before = g.inv.jar_empty;
+      out.say = M.toJar('pink');
+      out.jar = g.inv.jar_pink || 0; out.emptyUsed = before - (g.inv.jar_empty || 0);
+      out.back = M.fromJar('pink'); out.flower = g.inv.mf_pink || 0;
+      out.save = M.save();
+      out.shop = M.shop();
+      return out;
+    });
+    assert.equal(j.jar, 1, 'a Rosewick jar: ' + j.say);
+    assert.equal(j.emptyUsed, 1);
+    assert.equal(j.flower, 1, 'taken out again: ' + j.back);
+    assert.ok(j.save && j.save.pick && j.save.ct, 'kept with the saved game');
+    assert.match(j.shop, /Amberhush seedling[\s\S]*Moonlilt seedling[\s\S]*Rosewick seedling[\s\S]*Empty jar|Amberhush seedling[\s\S]*Rosewick seedling/, 'the Merchant sells seedlings');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));

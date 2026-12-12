@@ -76,7 +76,7 @@ test('part F: every owner card sits in exactly one section and has an id; nothin
 
 test('part F: every setting group names one of the 8 sections, the same one as the card it is drawn in', () => {
   const ok = SECS.filter(s => s !== 'today' && s !== 'log');
-  assert.equal(MARKET_PARTS.length, 44, 'the 44 groups of the spec (a new group adds a section here and in OWNER_PART_SEC)');
+  assert.equal(MARKET_PARTS.length, 46, 'the 46 groups of the spec (a new group adds a section here and in OWNER_PART_SEC)');
   for (const [part, name] of MARKET_PARTS) {
     assert.ok(ok.includes(OWNER_PART_SEC[part]), `the group "${name}" (${part}) has no section: add it to OWNER_PART_SEC`);
     assert.ok(!/owner only/i.test(name), name);
@@ -86,8 +86,8 @@ test('part F: every setting group names one of the 8 sections, the same one as t
   for (const [part, box] of Object.entries(MARKET_ELSEWHERE)) assert.equal(secOfId(box), OWNER_PART_SEC[part], part + ' is drawn in ' + box);
   for (const s of ok) if (s !== 'gems') assert.ok(S[s].some(k => k.attrs.includes(`id="mparts_${s}"`)), s + ' has its box for setting groups');
   // the spec's table, groups
-  const table = { safety: 'grownup signin portal worlds', money: 'purchases engine signup products supporter', gems: 'vendors missions dyes blacksmith alchemist tailor boatmaker castle selling badges',
-    tuning: 'trees heroes quests dungeons puzzles points firstdive jump run ctl catapult towns staff map sky aircrew skydo wanderers', content: 'lives chats learning mirelo story', site: 'rate help' };
+  const table = { safety: 'grownup signin portal worlds', money: 'purchases engine signup products supporter', gems: 'vendors missions dyes blacksmith alchemist tailor boatmaker castle selling badges moonshop',
+    tuning: 'trees heroes quests dungeons puzzles points firstdive jump run ctl catapult towns staff map sky aircrew skydo wanderers glow', content: 'lives chats learning mirelo story', site: 'rate help' };
   for (const [s, parts] of Object.entries(table)) for (const p of parts.split(' ')) assert.equal(OWNER_PART_SEC[p], s, p);
   // a group added later with no section shows under Game tuning, labelled "No section yet"
   assert.match(block, /const ownerSecOf = part => OWNER_PART_SEC\[part\] \|\| 'tuning';/);
