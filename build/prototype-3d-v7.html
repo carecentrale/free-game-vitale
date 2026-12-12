@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.325">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.326">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10296,6 +10296,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.326', title: 'Torches in the castles', items: [
+    'Castle halls, rooms and passages are no longer dark: torches now hang on the inside walls of every castle and tower house, and light the stone around them.',
+  ] },
   { v: '0.6.325', title: 'Brighter moon jars', items: [
     "Moon jars now shine brighter and further than a flower on its own, and draw more moonmotes. Carry one and you'll see the jar in your hand. Lid off, lights on!",
     'When the castle bell rings, watch the moon jars: every one blinks with the bell.',
@@ -18325,6 +18328,64 @@ function mfCastleJars(c) {
   mfJarCache.set(key, out);
   return out;
 }
+// ---- Castle wall torches (0.6.326, Nick's bug report of 12 Dec 2026: "Dark in the castle, no lanterns or torches") ----
+// Every castle, great castle and tower house has torches on the inside walls of its roofed rooms, halls and passages, about
+// one every CT_GAP blocks along the wall, at shoulder height. Spots are found in the blocks as they stand (a free floor with
+// head room of 3 or more, a roof above and a wall beside), from the castle's own square only (not its town), worked out once per castle and visit
+// and in the same order on every device (hash3 from the castle and the cell). They are drawn shapes and light from the
+// world's one pool of lights (mfLights, docs/LESSONS.md "Smooth frames"): never a block, never sent, never saved.
+const CT_GAP = 6, CT_MAX = { tower: 24, castle: 70, great: 110 };
+var ctCache = new Map(), ctJobs = new Map();
+// The castle's torch spots, or null while they are still being worked out: a castle is scanned a few columns at a time
+// (budgetMs a call, ctWork every frame), so walking up to a great castle never stops a frame. No budget: all at once.
+function castleTorchSpots(c, budgetMs = Infinity) {
+  if (!c) return [];
+  const key = c.num + ':' + c.sx + ':' + c.sz;
+  if (ctCache.has(key)) return ctCache.get(key);
+  let J = ctJobs.get(key);
+  if (!J) { J = { c, i: 0, cand: [], y0: Math.max(2, c.floorY - 1), y1: Math.min(H - 4, c.floorY + 34), x0: Math.floor(c.sx), z0: Math.floor(c.sz), nx: Math.ceil(c.sx + c.W) - Math.floor(c.sx), nz: Math.ceil(c.sz + c.D) - Math.floor(c.sz) }; ctJobs.set(key, J); }
+  const t0 = performance.now(), cand = J.cand;
+  while (J.i < J.nx * J.nz) {
+    const x = J.x0 + Math.floor(J.i / J.nz), z = J.z0 + J.i % J.nz; J.i++;
+    for (let y = J.y0; y <= J.y1; y++) {
+      if (solid(get(x, y, z)) || !solid(get(x, y - 1, z)) || get(x, y, z) === T.WATER || solid(get(x, y + 1, z)) || solid(get(x, y + 2, z))) continue;
+      let roof = false;
+      for (let yy = y + 3; yy <= y + 9 && yy < H; yy++) if (solid(get(x, yy, z))) { roof = true; break; }
+      if (!roof) continue;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (solid(get(x + dx, y + 1, z + dz)) && solid(get(x + dx, y + 2, z + dz))) {
+        cand.push({ x, y, z, dx, dz, r: hash3(c.num, x * 131 + z, y * 4 + (dx + 1) * 2 + dz + 1, seed + 15601) });
+        break;
+      }
+    }
+    if ((J.i & 15) === 0 && performance.now() - t0 > budgetMs) return null;
+  }
+  cand.sort((p, q) => p.r - q.r);
+  const out = [], max = CT_MAX[c.kind] || CT_MAX.castle;
+  for (const s of cand) {
+    if (out.length >= max) break;
+    if (out.some(o => Math.abs(o.y - s.y) < 3 && Math.hypot(o.x - s.x, o.z - s.z) < CT_GAP)) continue;
+    out.push(s);
+  }
+  ctJobs.delete(key); ctCache.set(key, out);
+  return out;
+}
+// Every frame: a little more of a castle still being worked out (at most budgetMs); true while one is left
+function ctWork(budgetMs) {
+  for (const J of ctJobs.values()) { castleTorchSpots(J.c, budgetMs); return true; }
+  return false;
+}
+// The torches near (x, z) whose wall still stands (a child may dig one out): { key, x, y, z, dx, dz, wx, wy, wz } where
+// (x, y, z) is the flame and (wx, wy, wz) the wall block it hangs on
+function castleTorchesNear(hx, hz, R, budgetMs = Infinity) {
+  const out = [];
+  for (const c of castlesIn(Math.floor(hx - R), Math.floor(hz - R), Math.floor(hx + R), Math.floor(hz + R))) for (const s of castleTorchSpots(c, budgetMs) || []) {
+    if (Math.hypot(s.x + 0.5 - hx, s.z + 0.5 - hz) > R) continue;
+    if (!solid(get(s.x + s.dx, s.y + 1, s.z + s.dz)) || solid(get(s.x, s.y + 1, s.z))) continue;
+    out.push({ key: 't' + c.num + ':' + s.x + ':' + s.y + ':' + s.z, x: s.x + 0.5 + s.dx * 0.3, y: s.y + 1.95, z: s.z + 0.5 + s.dz * 0.3, dx: s.dx, dz: s.dz });
+  }
+  return out;
+}
+// ---- end of castle wall torches ----
 // The castle day and the Lantern Feast (the castle staff's evening feast, part 5 of the day): a jar taken today is hung
 // again at the next feast after it was taken
 function mfFeastAfter(ms) {
@@ -26098,7 +26159,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.325';
+const VERSION = '0.6.326';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30864,6 +30925,27 @@ const mfCore = mfIM(new THREE.SphereGeometry(0.09, 10, 8).translate(0, 0.24, 0),
 const mfChain = mfIM(new THREE.CylinderGeometry(0.015, 0.015, 1, 4).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0x55575e }), MF_JCAP);
 const mfBracket = mfIM(new THREE.BoxGeometry(0.06, 0.06, 0.42).translate(0, 0, 0.21), new THREE.MeshLambertMaterial({ color: 0x55575e }), MF_JCAP);
 mfCore.setColorAt(0, new THREE.Color(1, 1, 1));
+// Castle wall torches (0.6.326): an iron bracket on the wall, a wooden handle and a flame. The same kinds of materials as the
+// jars' (no new way of drawing); the flame glows by itself and its light comes from the pool (mfFrame)
+const CT_CAP = 64, CT_COL = 0xffa24a;
+const ctBracket = mfIM(new THREE.BoxGeometry(0.08, 0.08, 0.24).translate(0, 0, 0.12), new THREE.MeshLambertMaterial({ color: 0x3b3f46 }), CT_CAP);
+const ctStick = mfIM(new THREE.CylinderGeometry(0.06, 0.04, 0.55, 6).translate(0, -0.12, 0), new THREE.MeshLambertMaterial({ color: 0x6b4423 }), CT_CAP);
+const ctCup = mfIM(new THREE.CylinderGeometry(0.11, 0.07, 0.14, 8).translate(0, 0.17, 0), new THREE.MeshLambertMaterial({ color: 0x3b3f46 }), CT_CAP);
+const ctFlame = mfIM(new THREE.ConeGeometry(0.1, 0.32, 8).translate(0, 0.38, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), CT_CAP);
+ctFlame.setColorAt(0, new THREE.Color(1, 1, 1));
+let ctSrc = [], ctSig = '';
+function ctDraw(list) {
+  let n = 0;
+  for (const t of list) {
+    if (n >= CT_CAP) break;
+    mfM.compose(mfV.set(t.x + t.dx * 0.2, t.y - 0.15, t.z + t.dz * 0.2), mfQ.setFromAxisAngle(mfS.set(0, 1, 0), Math.atan2(-t.dx, -t.dz)), mfS.set(1, 1, 1));
+    ctBracket.setMatrixAt(n, mfM);
+    mfM.compose(mfV.set(t.x, t.y - 0.2, t.z), mfQ.setFromAxisAngle(mfS.set(t.dz, 0, -t.dx), -0.3), mfS.set(1, 1, 1));
+    ctStick.setMatrixAt(n, mfM); ctCup.setMatrixAt(n, mfM); ctFlame.setMatrixAt(n, mfM); ctFlame.setColorAt(n, mfC.setHex(CT_COL));
+    n++;
+  }
+  for (const im of [ctBracket, ctStick, ctCup, ctFlame]) { im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+}
 // Moonmotes: soft glowing points with additive light, a gentle pulse of 2 to 4 seconds (never faster than once a second);
 // with Calm motion they drift slower and do not pulse
 const mfBugGeo = new THREE.BufferGeometry();
@@ -31059,7 +31141,11 @@ function mfFrame(dt) {
     mfSrc = mfGather();
     const sig = (mfModelsReady ? 'r' : '') + mfSrc.map(s => s.key + (s.mount ? s.mount.m : '') + (s.pot ? 'p' : '')).join('|');
     if (sig !== mfSig) { mfSig = sig; mfDraw(mfSrc); }
+    ctSrc = castleTorchesNear(px, pz, MF_NEAR, 3);   // 0.6.326: castle wall torches share the pool of lights
+    const tsig = ctSrc.map(t => t.key).join('|');
+    if (tsig !== ctSig) { ctSig = tsig; ctDraw(ctSrc); }
   }
+  if (ctJobs.size) ctWork(3);   // 0.6.326: a castle's torches are worked out a little each frame
   // the carried jar and the Glow Drink are always the first real lights
   const carry = mfCarryNow(), lights = [];
   if (mfBelowSaid) { mfBelowSaid = false; mfHeldDim = 1; if (carry) addNote(MF_TEXT.backUp); }   // back up from the Underhum (SPEC-155 E)
@@ -31067,12 +31153,15 @@ function mfFrame(dt) {
   if (carry) lights.push({ x: px, y: py + 1.3, z: pz, kind: carry.slice(4), jar: true, s: 0.15 + 0.85 * Math.max(caveDim, mfRoof(px, py + 1.6, pz) ? 1 : 0) });
   if (typeof puOn === 'function' && puOn('glow')) lights.push({ x: px, y: py + 1.4, z: pz, col: 0xfff1c0, s: 1, drink: true });
   const near = mfSrc.map(s => ({ s, d: (s.x - px) ** 2 + (s.y - py) ** 2 + (s.z - pz) ** 2 })).sort((a, b) => a.d - b.d);
-  for (const { s } of near) { if (lights.length >= GLOW.realMax) break; lights.push({ x: s.x, y: s.y + 0.6, z: s.z, kind: s.kind, jar: s.type === 'jar' || s.type === 'castle', s: mfStrength(s, nowMs) }); }
+  const shine = near.map(({ s, d }) => ({ d, L: { x: s.x, y: s.y + 0.6, z: s.z, kind: s.kind, jar: s.type === 'jar' || s.type === 'castle', s: mfStrength(s, nowMs) } }));
+  ctSrc.forEach((t, j) => shine.push({ d: (t.x - px) ** 2 + (t.y - py) ** 2 + (t.z - pz) ** 2, L: { x: t.x - t.dx * 0.25, y: t.y + 0.35, z: t.z - t.dz * 0.25, col: CT_COL, s: calmMotion ? 1 : 0.9 + 0.1 * Math.sin(mfClock * 7 + j * 1.7), torch: true } }));
+  shine.sort((a, b) => a.d - b.d);
+  for (const { L } of shine) { if (lights.length >= GLOW.realMax) break; lights.push(L); }
   mfLights.forEach((l, i) => {
     const L = i < GLOW.realMax ? lights[i] : null;
     if (!L) { l.intensity = 0; return; }
     l.color.setHex(L.col || MF_COL[L.kind]); l.position.set(L.x, L.y, L.z);
-    const lo = mfLightOf(L.jar);
+    const lo = mfLightOf(L.jar || L.torch);   // a castle torch shines like a moon jar (0.6.326)
     l.intensity = L.drink ? 2.2 : lo.power * L.s; l.distance = L.drink ? 14 : lo.distance;
   });
   // the hero's jar, held up in the free hand (placed by hero3Tick on the 3D hero's hand; here when no 3D hero is drawn)
@@ -39180,7 +39269,7 @@ window.gameTest = {
   mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length,
     lightList: () => mfLights.filter(l => l.intensity > 0).map(l => ({ x: l.position.x, y: l.position.y, z: l.position.z, i: l.intensity, d: l.distance })), lightOf: jar => mfLightOf(jar), glow: () => ({ ...GLOW }), setGlow: v => setGlowSettings(v),
     held: () => ({ jar: mfHeldJar.visible, eyesJar: mfEyesJar.visible, onBone: !!(mfHeldOn && mfHeldOn.isBone), pos: mfHeldJar.position.toArray().map(v => +v.toFixed(2)), flower: mfHeldJar.getObjectByName('flower').children.length, cube: heldCube.visible, hvCube: handView.getObjectByName('held').visible, h3cube: !!(hero3Want(avatar, hero3MyLook()).items || {}).cube && hero3Want(avatar, hero3MyLook()).items.cube.visible }),
-    carry: id => { mfCarry = id; }, bell: num => { const c = castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).find(k => k.num === num); return mfBellBlink(c, 0) ? [...mfScatter.keys()].filter(k => k.startsWith('c' + num + ':')).length : 0; }, shineNow: () => [mfPetalMat.color.r, mfCore.material.color.r], line: k => MF_TEXT[k], bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), rested: id => mfPatchRested(id), tidy: () => mfSlotsTidy(), readyMs: () => mfPatchReadyMs(), readyWords: ms => mfReadyWords(ms), cardOf: s => { mfCard(s); const h = birdCardEl.innerHTML; closeBirdCard(); return h; }, buy: id => mfBuy(id), shop: () => mfShopHtml(), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
+    carry: id => { mfCarry = id; }, bell: num => { const c = castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).find(k => k.num === num); return mfBellBlink(c, 0) ? [...mfScatter.keys()].filter(k => k.startsWith('c' + num + ':')).length : 0; }, shineNow: () => [mfPetalMat.color.r, mfCore.material.color.r], line: k => MF_TEXT[k], bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), rested: id => mfPatchRested(id), tidy: () => mfSlotsTidy(), readyMs: () => mfPatchReadyMs(), readyWords: ms => mfReadyWords(ms), cardOf: s => { mfCard(s); const h = birdCardEl.innerHTML; closeBirdCard(); return h; }, buy: id => mfBuy(id), shop: () => mfShopHtml(), torchAt: () => { for (const c of castlesIn(Math.floor(px) - 700, Math.floor(pz) - 700, Math.floor(px) + 700, Math.floor(pz) + 700).sort((a, b) => Math.hypot(a.sx - px, a.sz - pz) - Math.hypot(b.sx - px, b.sz - pz))) { const t = castleTorchSpots(c); if (t.length) return { num: c.num, kind: c.kind, n: t.length, s: t[0] }; } return null; }, torchesNear: () => ({ near: ctSrc.length, drawn: ctFlame.count, lit: mfLights.filter(l => l.intensity > 0 && l.color.getHex() === CT_COL).length }), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
     give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, items: (o) => { for (const [k, v] of Object.entries(o)) inv[k] = v; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gemsNow: () => inv.gem || 0, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },

@@ -9388,3 +9388,20 @@ test('SPEC-155: a moon jar lights further and brighter than a flower, draws more
     assert.ok(!/no moon reaches/i.test(h.lines[0]) && /humming/i.test(h.lines[0]), 'the Underhum line (SUP-022)');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
+// ---- 0.6.326: castle wall torches (Nick's bug report of 12 Dec 2026, "Dark in the castle, no lanterns or torches") ----
+test('Castle torches: a castle hall has torches on its walls, lit from the one pool of lights', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest.stepFrames([0.05])[0].g, null, { timeout: 60000, polling: 200 });
+    const at = await page.evaluate(() => window.gameTest.mf.torchAt());
+    assert.ok(at && at.n > 0, 'a castle near the start has torches: ' + JSON.stringify(at));
+    await page.evaluate(s => { const g = window.gameTest; g.teleport(s.x + 0.5 - s.dx * 1.5, s.y + 0.05, s.z + 0.5 - s.dz * 1.5); }, at.s);
+    let r = null;
+    for (let i = 0; i < 30; i++) { await page.waitForTimeout(500); r = await page.evaluate(() => window.gameTest.mf.torchesNear()); if (r.drawn > 0 && r.lit > 0) break; }
+    assert.ok(r.near > 0 && r.drawn > 0, 'torches drawn near the hero: ' + JSON.stringify(r));
+    assert.ok(r.lit >= 1 && r.lit <= 8, 'torch light from the pool: ' + JSON.stringify(r));
+    if (process.env.SHOT) {
+      await page.evaluate(s => window.gameTest.holdCamera([s.x + 0.5 - s.dx * 4 + s.dz * 2, s.y + 1.7, s.z + 0.5 - s.dz * 4 + s.dx * 2], [s.x + 0.5 + s.dx * 0.3, s.y + 1.9, s.z + 0.5 + s.dz * 0.3]), at.s);
+      await page.waitForTimeout(1500); await page.screenshot({ path: process.env.SHOT });
+    }
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
