@@ -125,7 +125,7 @@ test('done when 8: Bead Night every 33 game nights in the Night Watch, from the 
   assert.match(game, /\{ id: 'beadnight', nogems: true, levels: \(\) => \[1\], count: \(\) => \(bn && bn\.got\.length \? 1 : 0\)/);
   assert.match(game, /errHtml \+ bnQuestHtml\(\)/); assert.match(game, /if \(bnQuestClick\(b\)\) return;/);
   assert.match(game, /const ba = bnArrow\(\); if \(ba\) return \[ba\];/, 'Show me sets the one goal arrow');
-  assert.match(game, /pwk: petWalkSave\(\), bn: bnSave\(\),/); assert.match(game, /bnLoad\(saved\.bn\);/); assert.match(game, /if \(!paused\) bnTick\(dt\);/);
+  assert.match(game, /cs: staffSave\(\), bn: bnSave\(\),/); assert.match(game, /bnLoad\(saved\.bn\);/); assert.match(game, /if \(!paused\) bnTick\(dt\);/);
   for (const k of ['coming', 'hear', 'arrived', 'count', 'bead', 'dragons', 'back', 'slide', 'missed']) assert.match(world, new RegExp(`\\b${k}: '|\\b${k}: "`), k);
   assert.match(world, /Bead Night is coming! Meet the Ringreaders at Roundmere\./);
   assert.match(world, /bnHumShow\(B\.now && at && step === 'hum' && !got\)/, 'the Hum button only on the banks, in the night, once');

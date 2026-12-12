@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.331">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.332">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -8422,7 +8422,7 @@ function saveGame() {
   if (wiping || activeSlot === null || saveTooNew || twinGate.out) return;   // twinGate: this hero plays in a newer window   // a save made by a newer game is never overwritten (SPEC-050 K)
   try {
     localStorage.setItem(slotKey(activeSlot), JSON.stringify({
-      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), bn: bnSave(), cs: staffSave(), wn: wanSave(), mf: mfSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
+      v: SAVE_V, at: Date.now(), gems: gemSave(), jar: jarGoal, pu: puSave(), sky: skySave(), air: airSave(), dg: dunSave(), sold: sellDay, ms: missionSave(), look: lookSave(), badges: badgeSave(), wl: wlSave(), cat: catSave(), pwk: petWalkSave(), cs: staffSave(), bn: bnSave(), wn: wanSave(), mf: mfSave(), rft: raftSave(), book: bookSave(), rest: restoreSave(), pq: parentSave(), tr: tradeSave(), pd: diarySave(), wt: wtSave(), mx: mapSave(), wm: typeof wmSave === 'function' ? wmSave() : (saved && saved.wm) || null, name: playerName, profile, worldId, inv, gear, qb, recent, sel, pw, skills,
       pos: dunSavePos() || [px, py, pz], yaw: camYaw, world: encodeWorld(), quiz: quizStats, levels: quizLevels, subj: subjects, mirelo: mir, dragons: dragonMode, calm: calmMotion, shared: shareGiven, together: playTogether, togetherBy, local: localWorld,
       drops: [...drops.values()].filter(d => !d.guard && !d.mine).map(d => [d.x, d.y, d.z, d.id, d.at])
     }));
@@ -9241,16 +9241,78 @@ const bnStep = f => { let s = ''; for (const [k, a] of BN_STEPS) if (f >= a) s =
 // The quest log row shows from bead_notice days before until the night is over
 const bnShows = B => B.left <= NSKY.beadNotice;
 // ---- end of night sky rules ----
+// ---- A sky for every world: the rules (SPEC-158, EPIC-20) ----
+// Every world is sung in its own key, worked out once from its seed (nothing saved or sent: friends who share a world code
+// share the sky). The key gives the day colour (bright, or a dusky honey sky with blue sunsets), the sunset palette, the
+// welcome star picture and 0 to 2 overtones (far worlds) at fixed places on the star sphere. The near sky of SPEC-157 is
+// the same everywhere. No Other Song and no real planet's name is ever in the sky.
+var WSKY = { dusky: 0.2, none: 0.15, two: 0.1, on: { circlet: 1, pale: 1, banded: 1, harmony: 1, twostep: 1 }, size: 1, land: 1, green: 0.2 };
+const WS_KINDS = ['twostep', 'harmony', 'circlet', 'pale', 'banded'];   // by pitch: highest, high, middle, low, lowest
+const WS_PITCH = ['highest', 'high', 'middle', 'low', 'lowest'];
+const WS_SUNSETS = { gold: 0xffa64a, rose: 0xff8a9a, ember: 0xff6a3a, lilac: 0xc79aff, blue: 0x6f9fd8 };
+function setWorldSkySettings(v) {
+  const n = (k, d, lo, hi) => Number.isFinite(v[k]) ? Math.max(lo, Math.min(hi, v[k])) : d;
+  WSKY.dusky = n('sky_dusky_share', 0.2, 0, 1); WSKY.none = n('sky_none_share', 0.15, 0, 1); WSKY.two = n('sky_two_share', 0.1, 0, 1);
+  for (const k of WS_KINDS) WSKY.on[k] = n('sky_ot_' + k, 1, 0, 1) ? 1 : 0;
+  WSKY.size = n('sky_ot_size', 1, 0.5, 2); WSKY.land = n('sky_land_tint', 1, 0, 2); WSKY.green = n('sky_green_flash', 0.2, 0, 1);
+}
+// The key of a world: { dusky, pitch (0 highest to 4 lowest), note (1 to 12), sunset, welcome (a picture's name), overtones: [{ kind, ra, dec }] }
+function wsKeyOf(s) {
+  const h = k => hash3(s, k, 158, 15801);
+  const dusky = h(1) < WSKY.dusky, pitch = Math.min(4, Math.floor(h(2) * 5)), note = 1 + Math.min(11, Math.floor(h(3) * 12));
+  const sunset = dusky ? 'blue' : ['gold', 'rose', 'ember', 'lilac'][(note - 1) % 4];
+  const pics = [...new Set(NS_PICS.map(p => p.pic))].filter(p => p !== 'The Holdstill');
+  const welcome = pics[(note - 1) % pics.length];
+  const r = h(4), count = r < WSKY.none ? 0 : r < WSKY.none + WSKY.two ? 2 : 1;
+  const on = WS_KINDS.filter(k => WSKY.on[k]), overtones = [];
+  for (let i = 0; i < count && on.length; i++) {
+    // the key's own kind first; the second is the neighbouring pitch's kind; a kind the owner turned off gives way to the nearest one on
+    const want = Math.max(0, Math.min(4, pitch + (i === 0 ? 0 : pitch < 4 ? 1 : -1)));
+    const kind = [0, 1, -1, 2, -2, 3, -3, 4, -4].map(d => WS_KINDS[want + d]).find(k => k && WSKY.on[k] && !overtones.some(o => o.kind === k));
+    if (!kind) break;
+    overtones.push({ kind, ra: (h(10 + i) * 24 + i * 9) % 24, dec: -5 + h(12 + i) * 50 });
+  }
+  return { dusky, pitch, pitchName: WS_PITCH[pitch], note, sunset, sunsetHex: WS_SUNSETS[sunset], welcome, overtones };
+}
+// The Circlet's rings turn edge-on once every 33 game nights: 1 wide open, about 0.05 edge-on
+const wsRingOpen = ms => { const D = staffDayAt(ms), f = (D.num + D.at / (STAFF.dayLen * 60)) / 33; return 0.05 + 0.95 * Math.abs(Math.cos(Math.PI * f)); };
+// The sky by land (part C): what each land does to the sky near the hero. stars: more or fewer; dark: darker nights;
+// halo: rings round the moons; twinkle; deep: a deeper blue day
+const WS_LAND = {
+  desert: { stars: 1.3, dark: 0, halo: 0, twinkle: 1, deep: 0, line: 'desert' },
+  tundra: { stars: 1.1, dark: 0.35, halo: 0, twinkle: 1, deep: 0, line: 'tundra' },
+  rainforest: { stars: 0.9, dark: 0, halo: 1, twinkle: 1.6, deep: 0, line: 'rainforest' },
+  savanna: { stars: 1.1, dark: 0, halo: 0, twinkle: 1, deep: 0 }, grassland: { stars: 1.1, dark: 0, halo: 0, twinkle: 1, deep: 0 },
+  forest: { stars: 1, dark: 0.1, halo: 0, twinkle: 1, deep: 0 }, taiga: { stars: 1, dark: 0.15, halo: 0, twinkle: 1, deep: 0 },
+  sea: { stars: 1.1, dark: 0, halo: 0, twinkle: 1, deep: 0, line: 'sea' }, mountain: { stars: 1.3, dark: 0, halo: 0, twinkle: 0.8, deep: 0.5 },
+};
+// The land at a column for the sky: the sea where the ground is under the water, mountains above height 70
+const wsLandAt = (x, z) => { const g = groundY(x, z); return g < WATER_Y - 1 ? 'sea' : g > 70 ? 'mountain' : BIOMES[biomeIndexAt(x, z)].name; };
+// Blended over about 40 blocks round the hero: the share of each land in 13 columns within 20 blocks
+function wsLandMix(x, z) {
+  const pts = [[0, 0]]; for (const r of [10, 20]) for (let k = 0; k < 6; k++) pts.push([Math.round(Math.cos(k * Math.PI / 3 + r) * r), Math.round(Math.sin(k * Math.PI / 3 + r) * r)]);
+  const mix = {};
+  for (const [dx, dz] of pts) { const l = wsLandAt(x + dx, z + dz); mix[l] = (mix[l] || 0) + 1 / pts.length; }
+  const o = { stars: 0, dark: 0, halo: 0, twinkle: 0, deep: 0, mix };
+  for (const [l, w] of Object.entries(mix)) { const L = WS_LAND[l] || WS_LAND.grassland; for (const k of ['stars', 'dark', 'halo', 'twinkle', 'deep']) o[k] += L[k] * w; }
+  return o;
+}
+// High up (part D): above height 60 aboard an airship or on a sky island
+const wsHigh = y => Math.max(0, Math.min(1, (y - 60) / 20));
+// The green flash: 1 in 5 sunsets over open sea (the same for everyone on that day)
+const wsGreen = (s, day) => hash3(s, day, 1581, 15803) < WSKY.green;
+// ---- end of a sky for every world rules ----
 // ---- The night sky on screen (SPEC-157, EPIC-20) ----
-const NS_MAX = 4000 + 80;   // the owner's most stars and the pictures' stars: the buffer never grows
+const NS_PIC_NAMES = [...new Set(NS_PICS.map(p => p.pic))];   // SPEC-158: a world's welcome picture shines a little brighter
+const NS_MAX = 6000 + 80;   // the owner's most stars and the pictures' stars: the buffer never grows
 const nsStarGeo = new THREE.BufferGeometry();
 {
-  const pos = new Float32Array(NS_MAX * 3), col = new Float32Array(NS_MAX * 3), size = new Float32Array(NS_MAX), tw = new Float32Array(NS_MAX);
+  const pos = new Float32Array(NS_MAX * 3), col = new Float32Array(NS_MAX * 3), size = new Float32Array(NS_MAX), tw = new Float32Array(NS_MAX), pic = new Float32Array(NS_MAX);
   const tint = [[0.81, 0.88, 1], [1, 1, 1], [1, 0.89, 0.63], [1, 0.7, 0.62]];
   let i = 0;
   for (const s of NS_PICS) {   // the pictures' stars first, so Simple sky keeps all of them
     const c = nsCel(s.ra, s.dec); pos.set(c.map(v => v * 165), i * 3);
-    col.set(s.b === 3 ? [1, 0.97, 0.88] : [0.92, 0.95, 1], i * 3); size[i] = [0, 2.6, 3.4, 4.6][s.b]; tw[i] = s.pic === "The Imp's Hat" && s.b === 3 ? 2 : hash3(i, 1, 2, 3157); i++;
+    col.set(s.b === 3 ? [1, 0.97, 0.88] : [0.92, 0.95, 1], i * 3); size[i] = [0, 2.6, 3.4, 4.6][s.b]; tw[i] = s.pic === "The Imp's Hat" && s.b === 3 ? 2 : hash3(i, 1, 2, 3157); pic[i] = NS_PIC_NAMES.indexOf(s.pic) + 1; i++;
   }
   for (let k = 0; i < NS_MAX; k++, i++) {
     const zz = hash3(k, 1, 0, 1570) * 2 - 1, a = hash3(k, 2, 0, 1570) * Math.PI * 2, r = Math.sqrt(1 - zz * zz), h = hash3(k, 3, 0, 1570);
@@ -9258,15 +9320,15 @@ const nsStarGeo = new THREE.BufferGeometry();
     col.set(tint[h < 0.4 ? 0 : h < 0.8 ? 1 : h < 0.96 ? 2 : 3], i * 3); size[i] = 1.1 + 1.3 * hash3(k, 4, 0, 1570) ** 2; tw[i] = hash3(k, 5, 0, 1570);
   }
   nsStarGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); nsStarGeo.setAttribute('scol', new THREE.BufferAttribute(col, 3));
-  nsStarGeo.setAttribute('ssize', new THREE.BufferAttribute(size, 1)); nsStarGeo.setAttribute('stw', new THREE.BufferAttribute(tw, 1));
+  nsStarGeo.setAttribute('ssize', new THREE.BufferAttribute(size, 1)); nsStarGeo.setAttribute('stw', new THREE.BufferAttribute(tw, 1)); nsStarGeo.setAttribute('spic', new THREE.BufferAttribute(pic, 1));
 }
 const NS_PIC_N = NS_PICS.length;
 const nsStarMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, fog: false,
-  uniforms: { time: { value: 0 }, fade: { value: 0 }, twinkle: { value: 1 }, pxr: { value: Math.min(2, window.devicePixelRatio || 1) } },
-  vertexShader: 'attribute vec3 scol; attribute float ssize; attribute float stw; uniform float time; uniform float fade; uniform float twinkle; uniform float pxr; varying vec3 vC; varying float vA;' +
+  uniforms: { time: { value: 0 }, fade: { value: 0 }, twinkle: { value: 1 }, welcome: { value: 0 }, pxr: { value: Math.min(2, window.devicePixelRatio || 1) } },
+  vertexShader: 'attribute vec3 scol; attribute float ssize; attribute float stw; attribute float spic; uniform float time; uniform float fade; uniform float twinkle; uniform float welcome; uniform float pxr; varying vec3 vC; varying float vA;' +
     'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; float t = 1.0 + twinkle * 0.22 * sin(time * (1.3 + stw * 2.7) + stw * 40.0);' +
-    ' gl_PointSize = ssize * pxr * t; vC = scol; vA = fade * min(1.0, t);' +
+    ' gl_PointSize = ssize * pxr * t * (welcome > 0.5 && abs(spic - welcome) < 0.5 ? 1.45 : 1.0); vC = scol; vA = fade * min(1.0, t);' +
     ' if (stw > 1.5) { float k = floor(mod(time * (0.4 + 0.6 * twinkle), 3.0)); vC = k < 0.5 ? vec3(1.0, 0.4, 0.4) : k < 1.5 ? vec3(0.45, 1.0, 0.5) : vec3(0.5, 0.65, 1.0); } }',
   fragmentShader: 'varying vec3 vC; varying float vA; void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vC, vA * smoothstep(0.5, 0.08, d)); }',
 });
@@ -9359,9 +9421,181 @@ function nsFrame(dt, S, ms) {
   sunSprite.scale.setScalar(simple ? 24 : 44);   // Simple sky: no glow halo round the sun
 }
 // ---- end of the night sky on screen ----
+// ---- A sky for every world on screen (SPEC-158, EPIC-20) ----
+// The world's key sets the day sky, the sunset and the overtones once per world; every frame the overtones move with the
+// stars, the land near the hero and the height change the sky a little, and the lines are said once. Nothing is sent.
+const WS_TEXT = { desert: 'Dry air, clear sky. The desert has the most stars of all!', tundra: 'Count the Morelings softly. Each one you count glows brighter.',
+  rainforest: 'Find a sky window in the leaves. There are the moons!', sea: 'Watch the edge of the sea at sunset. Sometimes the last spark is green!',
+  above: "We're above the clouds! The sky gets bluer the higher we go.", halo: 'See the rainbow ring round our shadow? A good trip ahead!',
+  twinkle: 'Up here the stars hardly twinkle. Fewer wobbles in the air!', roads: 'See the silver threads? The Star Roads. Only songs can travel them.',
+  circlet: 'the Circlet', pale: 'the Great Pale', banded: 'the Banded Giant', harmony: 'the Harmony Sun', twostep: 'the Two-Step' };
+const WS_BRIGHT_TOP = new THREE.Color(0x3d86d6), WS_BRIGHT_HOR = new THREE.Color(0xcfeaff), WS_HONEY_TOP = new THREE.Color(0xc9915a), WS_HONEY_HOR = new THREE.Color(0xf0cf98);
+const WS_DEEP = new THREE.Color(0x1d58b0), WS_GREEN = new THREE.Color(0x7dff8a);
+var wsKey = null, wsTestSeed = null;   // wsTestSeed: tests only (gameTest.worldSky.seed)
+const wsSeedNow = () => (wsTestSeed !== null ? wsTestSeed : seed);
+let wsSeed = null, wsObjs = [], wsLandT = 0, wsLand = null, wsTrip = null, wsHarmony = null, wsShadow = null, wsHalo = null, wsRoads = null, wsFolds = null;
+// The overtones' pictures, made in code (256 x 256 at most), once each
+const wsTex = {};
+function wsPicture(kind) {
+  if (wsTex[kind]) return wsTex[kind];
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const disc = (x, y, r, inner, outer) => { const gr = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r); gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+  if (kind === 'ring') {   // the Circlet's rings, drawn flat; squashed on screen as they turn
+    g.lineWidth = 9; g.strokeStyle = 'rgba(236,222,190,0.85)'; g.beginPath(); g.ellipse(128, 128, 120, 120, 0, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 5; g.strokeStyle = 'rgba(200,180,150,0.7)'; g.beginPath(); g.ellipse(128, 128, 104, 104, 0, 0, Math.PI * 2); g.stroke();
+  } else if (kind === 'circlet') disc(128, 128, 70, '#f3e3c0', '#b8966a');
+  else if (kind === 'pale') { disc(128, 128, 120, '#f4f1ea', '#bfc6cf'); g.save(); g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.clip(); g.globalAlpha = 0.25; for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#aab3bf'; g.fillRect(8, 40 + i * 30, 240, 12); } g.restore(); }   // soft cloud bands
+  else if (kind === 'banded') {
+    g.save(); g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.clip();
+    const bands = ['#d9b48a', '#a8734a', '#e8d2b0', '#b98252', '#f1e2c6', '#9c6a44', '#dcbf98', '#b07a4e'];
+    for (let i = 0; i < bands.length; i++) { g.fillStyle = bands[i]; g.fillRect(0, i * 32, 256, 32); }
+    g.fillStyle = '#c0502e'; g.beginPath(); g.ellipse(160, 160, 26, 14, 0, 0, Math.PI * 2); g.fill();   // the slow storm spot
+    const sh = g.createRadialGradient(100, 100, 40, 128, 128, 130); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.45)'); g.fillStyle = sh; g.fillRect(0, 0, 256, 256); g.restore();
+  } else if (kind === 'harmony') disc(128, 128, 60, '#ffffff', 'rgba(255,250,235,0.9)');
+  else if (kind === 'twostep') { disc(128, 128, 54, '#e7f0ff', '#8fa8d8'); }
+  return (wsTex[kind] = new THREE.CanvasTexture(c));
+}
+const wsSprite = (kind, size) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: wsPicture(kind), depthWrite: false, fog: false, transparent: true })); s.scale.setScalar(size); s.renderOrder = -0.45; skyGroup.add(s); return s; };
+function wsDropObjs() { for (const o of wsObjs) for (const s of o.parts) { skyGroup.remove(s); s.material.dispose(); } wsObjs = []; }
+// The world changed (or the owner's numbers): its key, colours and overtones
+function wsApply() {
+  wsSeed = wsSeedNow() + ':' + JSON.stringify(WSKY);
+  wsKey = wsKeyOf(wsSeedNow());
+  WS_KEY_COLOURS(wsKey);
+  wsDropObjs();
+  for (const ot of wsKey.overtones) {
+    const sz = 14 * WSKY.size, parts = [];
+    if (ot.kind === 'circlet') { parts.push(wsSprite('circlet', sz * 1.2), wsSprite('ring', sz * 2.4)); }
+    else if (ot.kind === 'pale') parts.push(wsSprite('pale', sz * 3));
+    else if (ot.kind === 'banded') parts.push(wsSprite('banded', sz * 2.4));
+    else if (ot.kind === 'harmony') parts.push(wsSprite('harmony', sz * 0.9));
+    else parts.push(wsSprite('twostep', sz * 0.6), wsSprite('twostep', sz * 0.45));
+    wsObjs.push({ ot, parts, sz });
+  }
+  wsHarmony = wsObjs.find(o => o.ot.kind === 'harmony') || null;
+}
+function WS_KEY_COLOURS(K) {
+  (K.dusky ? dnDayTop.copy(WS_HONEY_TOP) : dnDayTop.copy(WS_BRIGHT_TOP));
+  (K.dusky ? dnDayHor.copy(WS_HONEY_HOR) : dnDayHor.copy(WS_BRIGHT_HOR));
+  dnSunset.setHex(K.sunsetHex);
+}
+const wsV = new THREE.Vector3();
+// How far (radians) a sky direction is from the sun and the three moons: an overtone fades out before it could cover one
+function wsClear(d, moons) {
+  let m = Math.acos(Math.max(-1, Math.min(1, d[0] * sunDir.x + d[1] * sunDir.y + d[2] * sunDir.z)));
+  for (const M of moons) m = Math.min(m, Math.acos(Math.max(-1, Math.min(1, d[0] * M.dir[0] + d[1] * M.dir[1] + d[2] * M.dir[2]))));
+  return m;
+}
+function wsFrame(dt, S, ms) {
+  if (wsSeed !== wsSeedNow() + ':' + JSON.stringify(WSKY)) wsApply();
+  const cam = camera.position, night = S.dayOnly ? 0 : 1 - S.L, simple = dnSimple, high = dunP ? 0 : wsHigh(cam.y), u = sky.material.uniforms;
+  // the land near the hero, twice a second
+  if ((wsLandT -= dt) <= 0 && Number.isFinite(px)) { wsLandT = 0.5; wsLand = dunP ? null : wsLandMix(Math.floor(px), Math.floor(pz)); }
+  const k = simple ? 0 : WSKY.land, L = wsLand || { stars: 1, dark: 0, halo: 0, twinkle: 1, deep: 0, mix: {} };
+  // the dome: a deeper blue by day in the mountains and high up; darker nights in the tundra and woods; a twin sunset
+  u.top.value.lerp(WS_DEEP, Math.min(1, (L.deep * k + high) * 0.5) * S.L);
+  if (L.dark > 0) { u.top.value.multiplyScalar(1 - L.dark * k * night * 0.5); u.horizon.value.multiplyScalar(1 - L.dark * k * night * 0.4); }
+  if (wsHarmony && !S.dayOnly) u.horizon.value.lerp(dnSunset, Math.min(1, DN.glow * S.dusk) * 0.15);
+  dnBg.copy(u.horizon.value).lerp(u.top.value, 0.4);
+  // stars: more in the desert, on the mountains and high up (1.5 times), fewer twinkles high up; none-overtone skies are clearer
+  if (nsStars.visible) {
+    const mul = (1 + (L.stars - 1) * k) * (1 + 0.5 * high) * (wsKey && !wsKey.overtones.length ? 1.3 : 1);
+    nsStarGeo.setDrawRange(0, Math.min(NS_MAX, NS_PIC_N + Math.round((simple ? DN.starsSimple : DN.stars) * (simple ? 1 : mul))));
+    nsStarMat.uniforms.twinkle.value *= (1 + (L.twinkle - 1) * k) * (1 - 0.7 * high);
+    nsStarMat.uniforms.welcome.value = wsKey ? NS_PIC_NAMES.indexOf(wsKey.welcome) + 1 : 0;
+  }
+  if (L.halo > 0 && !simple) for (const o of nsMoonObjs) if (o.halo.visible) o.halo.material.opacity = Math.min(0.8, o.halo.material.opacity * (1 + L.halo * k * 1.5));
+  // the Morelings far to the north from high up
+  if (!nsMore.visible && high > 0.5 && night > 0.3) { nsMore.visible = true; nsMore.position.copy(cam); nsMoreMat.uniforms.fade.value = 0.3 * night; }
+  // the overtones: fixed on the star sphere (they turn with the stars), never over the sun or a moon
+  const turn = nsTurn(ms), moons = nsMoonsAt(ms), rain = typeof wxState === 'object' && wxState ? wxState.f || 0 : 0;
+  for (const o of wsObjs) {
+    let d;
+    if (o.ot.kind === 'harmony') { const a = 0.2, c = Math.cos(a), s = Math.sin(a); d = [sunDir.x * c - sunDir.z * s, sunDir.y + 0.03, sunDir.x * s + sunDir.z * c]; const n = Math.hypot(...d); d = d.map(v => v / n); }
+    else d = nsToWorld(nsCel(o.ot.ra, o.ot.dec), turn);
+    const up = Math.max(0, Math.min(1, (d[1] + 0.03) / 0.08));
+    const clear = o.ot.kind === 'harmony' ? 1 : Math.max(0, Math.min(1, (wsClear(d, moons) - 0.12 * WSKY.size - 0.05) / 0.06));
+    const vis = o.ot.kind === 'harmony' ? (S.dayOnly ? 1 : Math.max(0, Math.min(1, (sunDir.y + 0.1) / 0.14))) * 0.95
+      : o.ot.kind === 'pale' ? 0.3 + 0.7 * night : o.ot.kind === 'circlet' ? 0.25 + 0.75 * Math.max(night, Math.min(1, S.dusk * 2)) : o.ot.kind === 'banded' ? night : 0.2 + 0.8 * night;
+    const a = vis * up * clear * (1 - 0.7 * rain) * (1 + 0.3 * high);
+    const big = o.ot.kind === 'pale' ? 1 + 0.25 * Math.max(0, 1 - d[1] / 0.3) : 1;   // the Moon illusion: bigger near the horizon
+    o.parts.forEach((s, i) => {
+      s.visible = a > 0.01; if (!s.visible) return;
+      let dd = d;
+      if (o.ot.kind === 'twostep') { const t = nsClock * 0.25 + i * Math.PI; dd = [d[0] + Math.cos(t) * 0.02 * (i ? -1 : 1), d[1] + Math.sin(t) * 0.012 * (i ? -1 : 1), d[2]]; }
+      s.position.set(cam.x + dd[0] * 148, cam.y + dd[1] * 148, cam.z + dd[2] * 148);
+      s.material.opacity = Math.min(1, a);
+      const base = o.ot.kind === 'circlet' ? (i ? 2.4 : 1.2) : o.ot.kind === 'pale' ? 3 : o.ot.kind === 'banded' ? 2.4 : o.ot.kind === 'harmony' ? 0.9 : i ? 0.45 : 0.6;
+      s.scale.set(o.sz * base * big, o.sz * base * big * (o.ot.kind === 'circlet' && i ? wsRingOpen(ms) : 1), 1);
+    });
+  }
+  wsGreenFlash(S, L);
+  wsShadowDraw(S, simple);
+  wsHighThings(S, night, high, ms);
+  wsLines(S, night, L);
+}
+// The green flash: the last spark of the sun turns green on some sunsets over open sea
+function wsGreenFlash(S, L) {
+  if (S.dayOnly || !((L.mix.sea || 0) >= 0.6) || S.part !== 4 || !wsGreen(wsSeedNow(), S.num)) return;
+  if (sunDir.y > -0.03 && sunDir.y < 0.015 && sunSprite.visible) sunSprite.material.color.lerp(WS_GREEN, 0.85);
+}
+// A Harmony Sun world: a second, fainter shadow beside the hero by day (not with Simple sky)
+function wsShadowDraw(S, simple) {
+  const on = !!wsHarmony && !simple && !dunP && S.L > 0.6 && onGround && caveDim < 0.3;
+  if (!on) { if (wsShadow) wsShadow.visible = false; return; }
+  if (!wsShadow) { wsShadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.18, depthWrite: false })); wsShadow.rotation.x = -Math.PI / 2; wsShadow.renderOrder = 1; scene.add(wsShadow); }
+  const d = wsHarmony.parts[0].position.clone().sub(camera.position).normalize(), k = 0.9 / Math.max(0.25, d.y);
+  wsShadow.position.set(px - d.x * k, py + 0.03, pz - d.z * k); wsShadow.scale.set(1, 1 + 0.6 / Math.max(0.3, d.y), 1); wsShadow.visible = true;
+}
+// High up: the Stillfolds' still glints at night, the Gusterby halo round the airship's shadow on a cloud by day, the Star Roads from Starstep
+function wsHighThings(S, night, high, ms) {
+  const cam = camera.position;
+  if (!wsFolds) { const g = new THREE.BufferGeometry(), p = new Float32Array(8 * 3); for (let i = 0; i < 8; i++) { const a = hash3(i, 1, 2, 1158) * Math.PI * 2, el = 0.3 + 0.5 * hash3(i, 3, 4, 1158); p.set([Math.cos(a) * Math.cos(el) * 140, Math.sin(el) * 140, Math.sin(a) * Math.cos(el) * 140], i * 3); }
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); wsFolds = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe9ff, size: 3, sizeAttenuation: false, transparent: true, depthWrite: false, fog: false })); wsFolds.frustumCulled = false; skyGroup.add(wsFolds); }
+  wsFolds.visible = high > 0.5 && night > 0.4; if (wsFolds.visible) { wsFolds.position.copy(cam); wsFolds.material.opacity = 0.8 * night; }
+  const aboard = !!(skyRide && skyRide.j !== undefined);
+  let haloOn = false;
+  if (aboard && S.L > 0.7 && sunDir.y > 0.15) {
+    const t = (cam.y - 55) / sunDir.y, x = cam.x - sunDir.x * t, z = cam.z - sunDir.z * t;
+    haloOn = t > 0 && clouds.some(c => Math.abs(c.sprite.position.x - x) < c.s * 0.4 && Math.abs(c.sprite.position.z - z) < c.s * 0.3);
+    if (haloOn) {
+      if (!wsHalo) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); ['#ff5a5a', '#ffb347', '#fff27a', '#7dff8a', '#6fb7ff', '#b48cff'].forEach((col, i) => { g.strokeStyle = col; g.globalAlpha = 0.55; g.lineWidth = 4; g.beginPath(); g.arc(64, 64, 40 + i * 4, 0, Math.PI * 2); g.stroke(); });
+        wsHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthWrite: false, fog: false, transparent: true })); skyGroup.add(wsHalo); }
+      wsHalo.position.set(x, 56, z); wsHalo.scale.setScalar(14);
+    }
+  }
+  if (wsHalo) wsHalo.visible = haloOn;
+  // the Star Roads: faint silver threads from Starstep at night
+  let roads = false;
+  if (night > 0.5 && typeof skyPlan === 'function' && skyParentOn()) { const I = skyPlan().islands.find(i => i.id === 'starstep'); roads = !!I && Number.isFinite(I.x) && Math.hypot(I.x - px, I.z - pz) < (I.R || 12) + 25; }
+  if (roads && !wsRoads) { wsRoads = new THREE.Group(); for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(260, 0.6), new THREE.MeshBasicMaterial({ color: 0xdfe8ff, transparent: true, opacity: 0.25, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.position.y = 110 + i * 12; m.rotation.set(Math.PI / 2 + 0.2 * (i - 1), 0, i * 1.1); wsRoads.add(m); } skyGroup.add(wsRoads); }
+  if (wsRoads) { wsRoads.visible = roads; if (roads) wsRoads.position.copy(cam); }
+  // the lines aboard, once a trip
+  if (!aboard) { wsTrip = null; return; }
+  if (!wsTrip) wsTrip = {};
+  const once = (k, w) => { if (!wsTrip[k] && !paused) { wsTrip[k] = true; say(w, 5000); addNote(w); } };
+  if (S.L > 0.7 && high > 0.5) once('above', WS_TEXT.above);
+  if (haloOn) once('halo', WS_TEXT.halo);
+  if (night > 0.6 && high > 0.5) once('twinkle', WS_TEXT.twinkle);
+  if (roads) once('roads', WS_TEXT.roads);
+}
+// One line per land, the first time a child sees that land at night (this device only)
+function wsLines(S, night, L) {
+  if (S.dayOnly || night < 0.6 || paused || dunP || caveDim > 0.3) return;
+  for (const [land, w] of Object.entries(L.mix)) {
+    if (w < 0.5 || !WS_LAND[land] || !WS_LAND[land].line) continue;
+    const m = dnSeen(); m.lands = m.lands || {};
+    if (m.lands[land]) continue;
+    m.lands[land] = 1; try { localStorage.setItem(DN_SEEN_KEY, JSON.stringify(m)); } catch (e) {}
+    say(WS_TEXT[WS_LAND[land].line], 6000); addNote(WS_TEXT[WS_LAND[land].line]);
+    return;
+  }
+}
+// ---- end of a sky for every world on screen ----
 function updateSky(dt) {
   try { dnFrame(dt); } catch (e) { logError(e, 'day and night'); }   // SPEC-156
   try { if (dnNow) nsFrame(dt, dnNow, dnTestMs !== null ? dnTestMs : sharedNow()); } catch (e) { logError(e, 'night sky'); }   // SPEC-157
+  try { if (dnNow) wsFrame(dt, dnNow, dnTestMs !== null ? dnTestMs : sharedNow()); } catch (e) { logError(e, 'world sky'); }   // SPEC-158
   sky.position.copy(camera.position);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 160);
   for (const c of clouds) {
@@ -10766,6 +11000,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.332', title: 'A sky for every world', items: [
+    'Every world now has its own sky! Look for ringed worlds, giant moons, a second sun or a honey sky.',
+    'Each land shows the sky its own way: the desert has the most stars. High on an airship you see even more.',
+  ] },
   { v: '0.6.331', title: 'Look up at night', items: [
     'Look up at night! Stars, twelve star pictures, three dancing moons and shooting stars.',
     'Every 33 nights, meet the Ringreaders at Roundmere, the round frozen lake in the snow lands, for Bead Night.',
@@ -26659,7 +26897,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.331';
+const VERSION = '0.6.332';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27336,6 +27574,9 @@ const MARKET_SETTINGS = [
   // SPEC-157: the night sky and Bead Night (same card)
   ['sky_spark_every', 'skytime', 90, 10, 600], ['sky_spark_from', 'skytime', 14, 1, 30], ['sky_spark_to', 'skytime', 21, 1, 30], ['moon_size', 'skytime', 2.5, 1, 4, true],
   ['bead_every', 'skytime', 33, 5, 99], ['bead_notice', 'skytime', 3, 0, 10], ['bead_gems', 'skytime', 25, 0, 200], ['roundmere_on', 'skytime', 1, 0, 1],
+  ['sky_dusky_share', 'skytime', 0.2, 0, 1, true], ['sky_none_share', 'skytime', 0.15, 0, 1, true], ['sky_two_share', 'skytime', 0.1, 0, 1, true],   // SPEC-158: a sky for every world
+  ['sky_ot_circlet', 'skytime', 1, 0, 1], ['sky_ot_pale', 'skytime', 1, 0, 1], ['sky_ot_banded', 'skytime', 1, 0, 1], ['sky_ot_harmony', 'skytime', 1, 0, 1], ['sky_ot_twostep', 'skytime', 1, 0, 1],
+  ['sky_ot_size', 'skytime', 1, 0.5, 2, true], ['sky_land_tint', 'skytime', 1, 0, 2, true], ['sky_green_flash', 'skytime', 0.2, 0, 1, true],
   // SPEC-151: the four Market prices of the Merchant's moon flowers (part 'moonshop'), and the Glow lights card (part 'glow')
   ['glow_gold', 'moonshop', 5, 1, 99], ['glow_pink', 'moonshop', 8, 1, 99], ['glow_blue', 'moonshop', 8, 1, 99], ['glow_jar', 'moonshop', 3, 1, 99],
   ['glow_radius', 'glow', 6, 2, 16], ['glow_power', 'glow', 2, 0.2, 8, true], ['glow_jar_radius', 'glow', 9, 4, 20], ['glow_jar_power', 'glow', 3, 0.2, 10, true], ['glow_jar_bugs', 'glow', 12, 5, 30], ['glow_shine', 'glow', 1, 0.3, 3, true], ['glow_day', 'glow', 0.15, 0, 1, true], ['glow_real_max', 'glow', 8, 0, 8],
@@ -27431,7 +27672,7 @@ function applyMarket(v) {
   setSkyDoSettings({ choreMin: v.sky_chore_gems_min, choreMax: v.sky_chore_gems_max, choreDay: v.sky_chore_gems_day, tapsMin: v.sky_chore_taps_min, tapsMax: v.sky_chore_taps_max,
     spotDay: v.sky_spot_day, spotBadge: v.sky_spot_badge, roundTickets: v.sky_stamp_round_tickets, roundsWeek: v.sky_stamp_rounds_week, parcelChance: v.sky_parcel_chance,
     parcelTickets: v.sky_parcel_tickets_day, parcelMin: v.sky_parcel_gems_min, parcelMax: v.sky_parcel_gems_max, parcelDay: v.sky_parcel_day, songChance: v.sky_song_chance });   // SPEC-147: Sky things to do
-  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
+  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
   setSubjSettings({ on: { maths: v.subj_maths_on, words_en: v.subj_words_en_on, fr: v.subj_fr_on }, def: { maths: v.subj_maths_default, words_en: v.subj_words_en_default, fr: v.subj_fr_default },   // SPEC-121
@@ -40028,6 +40269,7 @@ window.gameTest = {
   twin: gameTestTwin,   // the same hero twice (11 Dec 2026)
   wanderers: gameTestWanderers,   // SPEC-140 (EPIC-19)
   companions: gameTestCmp,   // SPEC-141
+  worldSky: { seed: s => { wsTestSeed = s === undefined ? null : s; }, key: s => wsKeyOf(s === undefined ? seed : s), now: () => wsKey, land: () => wsLand, objs: () => wsObjs.map(o => ({ kind: o.ot.kind, on: o.parts.map(p => p.visible), at: o.parts.map(p => p.position.toArray().map(v => Math.round(v * 10) / 10)) })), shadow: () => !!(wsShadow && wsShadow.visible), halo: () => !!(wsHalo && wsHalo.visible), roads: () => !!(wsRoads && wsRoads.visible), stars: () => nsStarGeo.drawRange.count, top: () => sky.material.uniforms.top.value.getHex() },   // SPEC-158
   beadNight: { spot: () => rmSpot(), at: () => bnAt(bnNowMs()), state: () => ({ ...bn, goal: bnGoal, hum: !!(bnHumBtn && bnHumBtn.style.display !== 'none'), made: !!rmObj, dragons: bnDragons.length, pos: [px, py, pz], gem: gemLog.slice(-1)[0] || null }), html: () => bnQuestHtml(), tick: (dt = 0.1) => bnTick(dt), hum: on => { bnHumming = !!on; }, toLake: () => { const R = rmSpot(); if (R) { px = R.x + 0.5; pz = R.z + 0.5 + 4; py = R.y + 0.15; } return !!R; }, body: () => rmBodyNear() ? rmBodyNear().pt(px, py - 0.05, pz) : false },   // SPEC-157
   dayNight: { at: ms => { dnTestMs = ms === undefined ? null : ms; dnFrame(0); dnLight(); return { ...dnNow }; }, now: () => dnNow && { ...dnNow }, light: () => [hemi.intensity, sun.intensity], simple: v => { if (v !== undefined) dnSetSimple(v); return dnSimple; }, bright: v => { if (v) dnSetBright(v); return dnBright; }, html: () => dnSettingsHtml(), tap: sel => { const el = document.createElement('div'); el.innerHTML = dnSettingsHtml(); return dnSettingsTap(el.querySelector(sel)); }, warn: () => dnWarnOpen, glow: () => dnGlowN, bg: () => dnBg.getHex() },   // SPEC-156
   // SPEC-117: the language system (now, switches, set, tx, nameIn, loaded)
@@ -40651,6 +40893,7 @@ langTable('cd', CD_TEXT);
 langTable('dayNight', DN_TEXT);   // SPEC-156 (EPIC-20)
 langTable('nightSky', NS_TEXT);   // SPEC-157 (EPIC-20)
 langTable('beadNight', BN_TEXT);   // SPEC-157: Roundmere and Bead Night
+langTable('worldSky', WS_TEXT);   // SPEC-158: a sky for every world
 langTable('chat', CHAT_TEXT);
 langTable('dun', DUN_TEXT);
 langTable('dye', DYE_LIST);

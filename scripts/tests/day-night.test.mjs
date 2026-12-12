@@ -104,7 +104,7 @@ test('done when 7: Simple sky starts on with 4 GB of memory or less, turning it 
 test('done when 8: the Sky and time card in the game and the owner tab, the same rows and ranges', () => {
   const keys = ['sky_on', 'sky_day_len', 'sky_part_1', 'sky_part_2', 'sky_part_3', 'sky_part_4', 'sky_part_5', 'sky_part_6', 'sky_night_light', 'sky_night_tint', 'sky_twilight_glow', 'sky_stars', 'sky_stars_simple', 'sky_simple_mem_gb'];
   for (const k of keys) { assert.match(game, new RegExp(`\\['${k}', 'skytime'`), k); assert.match(admin, new RegExp(`\\['${k}', 'skytime'`), k); assert.ok(rules.includes(`'${k}'`) || rules.includes("'sky_part_' + i"), k + ' is read'); }
-  assert.match(admin, /\['skytime', 'Sky and time', \[\]\]/); assert.match(admin, /skytime: 'tuning'/);
+  assert.match(admin, /\['skytime', 'Sky and time', \['bead_night'\]\]/); assert.match(admin, /skytime: 'tuning'/);   // SPEC-157: the chart marks Bead Night gems
 });
 
 test('done when 9: the dawn, dusk and first-night lines, once at their moments, never about bedtime', () => {

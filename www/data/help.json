@@ -1233,6 +1233,26 @@
       "text": [
         "No, they are Drenerics' own. The facts the game tells about stars are real."
       ]
+    },
+    {
+      "id": "world-sky",
+      "section": "grownups",
+      "title": "Why does my friend's world have a different sky?",
+      "path": "/help/world-sky/",
+      "changed": "12 December 2026",
+      "text": [
+        "Every world is sung in its own key, so it has its own sky. If you share a world code, you share its sky."
+      ]
+    },
+    {
+      "id": "orange-sky",
+      "section": "grownups",
+      "title": "Is the orange sky a bug?",
+      "path": "/help/orange-sky/",
+      "changed": "12 December 2026",
+      "text": [
+        "No. Some worlds have a honey sky, warm by day with blue sunsets. Mars really looks like that!"
+      ]
     }
   ]
 }
