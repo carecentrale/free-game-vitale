@@ -15,10 +15,13 @@ const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---
 const rules = game.slice(game.indexOf('// ---- Castle staff: the rules'), game.indexOf('// ---- end of castle staff rules ----'));
 const world = game.slice(game.indexOf('// ---- Castle staff in the world'), game.indexOf('// ---- end of castle staff in the world ----'));
 const api = `;({ CENTER, T, initWorld, castlesIn, castleStaff, staffPlaces, staffAt, staffDayAt, STAFF, STAFF_JOBS, STAFF_ACTS, STAFF_CHORES, STAFF_DEPT_IDS, STAFF_NAMES,
-  staffChoresToday, staffChoreMarks, staffCellOpen, staffZone, staffActOf, staffLine, staffMemAdd, staffNeeds, staffSmallAct, setStaffSettings, STAFF_SPEED, STAFF_HURRY, courtyardSpots })`;
+  staffChoresToday, staffChoreMarks, staffCellOpen, staffZone, staffActOf, staffLine, staffMemAdd, staffNeeds, staffSmallAct, setStaffSettings, setDayNightSettings, STAFF_SPEED, STAFF_HURRY, courtyardSpots })`;
 const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Date, Intl,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
 const W = vm.runInContext(game.slice(start, end) + api, ctx);
+// SPEC-156: the day is 20 minutes now; these tests of the staff's habits keep the old 24-minute layout as their fixture
+const OLD_DAY = { sky_day_len: 24, sky_part_1: 2, sky_part_2: 6, sky_part_3: 4, sky_part_4: 6, sky_part_5: 3, sky_part_6: 3 };
+W.setDayNightSettings(OLD_DAY);
 const plain = v => JSON.parse(JSON.stringify(v));
 const MIN = 60e3, DAY = 24 * MIN;
 const kinds = {};
@@ -66,10 +69,12 @@ test('the castle day: six parts in order on the shared clock, 24 minutes, length
   assert.deepEqual(seen, [0, 1, 2, 3, 4, 5]);
   assert.deepEqual([0, 2, 8, 12, 18, 21].map(m => W.staffDayAt(t0 + m * MIN + 1000).part), [0, 1, 2, 3, 4, 5]);
   assert.equal(Math.round(W.staffDayAt(t0 + 9 * MIN).len), 240, 'the Midday meal lasts 4 minutes');
-  W.setStaffSettings({ staff_day_len: 48 });
+  W.setDayNightSettings({ ...OLD_DAY, sky_day_len: 48 });
   assert.equal(W.staffDayAt(t0 + 9 * MIN).part, 1, 'a longer day from the owner: still morning work at 9 minutes');
-  W.setStaffSettings({});
-  assert.equal(W.STAFF.dayLen, 24);
+  W.setDayNightSettings({});
+  assert.equal(W.STAFF.dayLen, 20, 'SPEC-156: one 20-minute day for the sky and the castles');
+  assert.deepEqual(plain(W.STAFF.parts), [1, 3.5, 2, 3.5, 1.5, 8.5]);
+  W.setDayNightSettings(OLD_DAY);
 });
 
 test('at the Midday meal everyone but the watch sits in the great hall; at night most are in bed and the watch walks the wall', () => {
@@ -155,7 +160,7 @@ test('memory: thanks for yesterday, best helper after three, at most 200 people 
 test('the owner\'s Castle staff card: every number in the game and the admin page, read by setStaffSettings; only the chore gems mark the economy chart', () => {
   const keys = [...game.matchAll(/\['(staff_[a-z0-9_]+)', 'staff'/g)].map(m => m[1]);
   const akeys = [...admin.matchAll(/\['(staff_[a-z0-9_]+)', 'staff'/g)].map(m => m[1]);
-  assert.equal(keys.length, 30); assert.deepEqual(akeys, keys);
+  assert.equal(keys.length, 23, 'SPEC-156: staff_day_len and staff_part_1 to 6 became the Sky and time card'); assert.deepEqual(akeys, keys);
   for (const k of keys) assert.match(rules, new RegExp(k.replace(/_(castle|great)_[a-z]+$/, '_\' \\+ size') + '|' + k.replace(/_\d$/, '_\' \\+ i')), k + ' is read by setStaffSettings');
   assert.match(admin, /\['staff', 'Castle staff', \['castle_chore'\]\]/);
   assert.match(admin, /const CHART_MARK_KEYS = new Set\(\['staff_chore_gems'(, '[a-z_]+')*\]\)/);   // SPEC-132 adds travel_gems

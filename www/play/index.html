@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.329">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.330">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -4630,7 +4630,7 @@ const STAFF_DEPTS = {
   town: { name: 'Town', cols: [0x8a6d3b, 0xd9b26a] },   // SPEC-108: the townsfolk outside the gate (their number is the world's, not a department count)
 };
 const STAFF_DEPT_IDS = ['guard', 'kitchen', 'stables', 'running', 'lords', 'hunting'];
-// The castle day: six parts, in order, on the shared clock. Lengths in minutes are the owner's (staff_part_1 to 6).
+// The castle day: six parts, in order, on the shared clock. Lengths in minutes are the owner's (sky_part_1 to 6, SPEC-156).
 const STAFF_PARTS = [
   { id: 'dawn', name: 'Dawn', now: 'Dawn: everyone is waking up.' },
   { id: 'morning', name: 'Morning work', now: 'Morning work all over the castle.' },
@@ -4828,14 +4828,12 @@ const STAFF_STORIES = [
 // length and its six parts (minutes), full bodies (how near, how many), the alarm and chase distances, chores a day and
 // their gems, how far people step aside, and how fast needs grow
 const STAFF = { on: 1, count: { castle: { guard: 3, kitchen: 2, stables: 2, running: 1, lords: 2, hunting: 2 }, great: { guard: 8, kitchen: 6, stables: 5, running: 3, lords: 5, hunting: 3 } },
-  dayLen: 24, parts: [2, 6, 4, 6, 3, 3], rigNear: 24, rigMax: 12, alarmR: 24, chaseR: 16, chores: 1, choreGems: 5, stepAside: 1.2, needs: [1, 1, 1] };
+  dayLen: 20, parts: [1, 3.5, 2, 3.5, 1.5, 8.5], rigNear: 24, rigMax: 12, alarmR: 24, chaseR: 16, chores: 1, choreGems: 5, stepAside: 1.2, needs: [1, 1, 1] };
 function setStaffSettings(v) {
   const n = (x, d) => Number.isFinite(x) ? x : d;
   STAFF.on = n(v.staff_on, 1);
   for (const size of ['castle', 'great']) for (const d of STAFF_DEPT_IDS) STAFF.count[size][d] = Math.max(0, Math.min(12, Math.round(n(v['staff_' + size + '_' + d], STAFF.count[size][d]))));
-  const parts = [1, 2, 3, 4, 5, 6].map(i => v['staff_part_' + i]);
-  STAFF.parts = parts.every(x => Number.isFinite(x) && x > 0) ? parts : [2, 6, 4, 6, 3, 3];
-  STAFF.dayLen = n(v.staff_day_len, 24) > 0 ? n(v.staff_day_len, 24) : 24;
+  // the day's length and its six parts are the Sky and time card's (SPEC-156): setDayNightSettings sets STAFF.dayLen and STAFF.parts
   STAFF.rigNear = n(v.staff_rig_near, 24); STAFF.rigMax = Math.max(0, Math.round(n(v.staff_rig_max, 12)));
   STAFF.alarmR = n(v.staff_alarm_r, 24); STAFF.chaseR = n(v.staff_chase_r, 16);
   STAFF.chores = Math.max(0, Math.round(n(v.staff_chores, 1))); STAFF.choreGems = Math.max(0, Math.round(n(v.staff_chore_gems, 5)));
@@ -4854,6 +4852,60 @@ function staffDayAt(ms) {
     acc += len;
   }
 }
+// ---- Day and night: the rules (SPEC-156, EPIC-20) ----
+// One 20-minute day on the shared clock for the sky, the castle staff and the airship crews (the castle day of SPEC-106 is
+// this day: STAFF.dayLen and STAFF.parts come from here). The six parts keep their order: the Waking Bell (sunrise), Busy
+// Morning, Long Table, Humming Afternoon, Lantern Feast (sunset and dusk) and the Night Watch (night). The sun rises in the
+// east (+x) at the start of the Waking Bell, is highest in the south (+z) at the Long Table, touches the horizon as the
+// Lantern Feast starts and is gone at its end. Everything here comes from the shared clock and the owner's numbers only
+// (no THREE, no chance), so every device in a world sees the same time of day; nothing is sent.
+var DN = { on: 1, dayLen: 20, parts: [1, 3.5, 2, 3.5, 1.5, 8.5], night: 0.27, tint: 0x6f86c8, glow: 1, stars: 1500, starsSimple: 300, memGb: 4 };
+const DN_PARTS_START = [1, 3.5, 2, 3.5, 1.5, 8.5];
+const DN_LOW = 0.09;   // the sun's height (radians) at the end of the Waking Bell and the start of the Lantern Feast: just touching
+function setDayNightSettings(v) {
+  const n = (k, d, lo, hi) => Number.isFinite(v[k]) ? Math.max(lo, Math.min(hi, v[k])) : d;
+  DN.on = n('sky_on', 1, 0, 1) ? 1 : 0;
+  DN.dayLen = n('sky_day_len', 20, 10, 60);
+  const parts = [1, 2, 3, 4, 5, 6].map(i => v['sky_part_' + i]);
+  DN.parts = parts.every(x => Number.isFinite(x) && x > 0) ? parts : DN_PARTS_START.slice();
+  DN.night = n('sky_night_light', 0.27, 0.1, 0.6); DN.tint = Math.round(n('sky_night_tint', 0x6f86c8, 0, 0xffffff));
+  DN.glow = n('sky_twilight_glow', 1, 0, 2); DN.stars = Math.round(n('sky_stars', 1500, 200, 4000));
+  DN.starsSimple = Math.round(n('sky_stars_simple', 300, 100, 1000)); DN.memGb = n('sky_simple_mem_gb', 4, 2, 8);
+  STAFF.dayLen = DN.dayLen; STAFF.parts = DN.parts.slice();   // one clock for the sky and the castles (staff_day_len is gone)
+}
+const dnSmooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// The sky at a moment of the shared clock: the castle day's part, the sun's angle on its path (0 rising in the east, PI/2
+// highest, PI setting in the west, PI to 2 PI below the land), its height (-1 to 1), how much daylight there is (L: 1 day,
+// 0 night), the twilight glow (dusk: 0 to 1, highest in the middle of the Waking Bell and the Lantern Feast) and the light
+// multiplier (night light at night, 1 by day). nightLight is this device's Night brightness.
+function dnAt(ms, nightLight = DN.night) {
+  const D = staffDayAt(ms), f = D.len > 0 ? Math.max(0, Math.min(1, D.into / D.len)) : 0;
+  const sum = STAFF.parts.reduce((a, b) => a + b, 0) || 1, dayParts = STAFF.parts.slice(1, 4).reduce((a, b) => a + b, 0);
+  let theta, L = 1, dusk = 0;
+  if (D.part === 0) { theta = DN_LOW * f; L = dnSmooth(f); dusk = Math.sin(Math.PI * f); }
+  else if (D.part === 4) { theta = Math.PI - DN_LOW * (1 - f); L = dnSmooth(1 - f); dusk = Math.sin(Math.PI * f); }
+  else if (D.part === 5) { theta = Math.PI + Math.PI * f; L = 0; }
+  else { const before = STAFF.parts.slice(1, D.part).reduce((a, b) => a + b, 0), g = (before + STAFF.parts[D.part] * f) / (dayParts || 1); theta = DN_LOW + (Math.PI - 2 * DN_LOW) * g; }
+  const height = Math.sin(theta);
+  // the glow of moon flowers and jars in the open: full from the start of the Lantern Feast to the end of the Waking Bell,
+  // eased over 10 seconds at both ends so it never jumps
+  const glowN = D.part === 5 ? 1 : D.part === 4 ? Math.min(1, D.into / 10) : D.part === 0 ? Math.min(1, (D.len - D.into) / 10) : 0;
+  return { part: D.part, into: D.into, len: D.len, num: D.num, frac: f, theta, height, L, dusk: dusk * (D.part === 0 || D.part === 4 ? 1 : 0), mul: nightLight + (1 - nightLight) * L, glowN, sum };
+}
+// The sun's direction for an angle on its path: east (+x) to south (+z, tilted 32 degrees) to west, below the land at night
+function dnSunVec(theta) {
+  const s = Math.sin(theta), c = Math.cos(theta), tilt = 0.56;
+  return [c, s * Math.cos(tilt), s * Math.sin(tilt)];
+}
+// Night brightness (part C), kept on this device: Moody, Normal (the owner's night light) or Bright
+const DN_BRIGHT = { moody: 0.18 / 0.27, normal: 1, bright: 0.45 / 0.27 };
+const dnNightOf = (pref, night = DN.night) => Math.min(0.9, night * (DN_BRIGHT[pref] || 1));
+// Simple sky's starting choice (part D): on when the device says it has sky_simple_mem_gb of memory or less. The Android app
+// runs in Chrome's WebView, which gives the same navigator.deviceMemory (open question 6: no plugin needed).
+const dnSimpleStart = mem => Number.isFinite(mem) && mem > 0 && mem <= DN.memGb;
+// What this child sees: the clock's own sky, or always day (the owner's sky_on 0, or the grown-up's Daytime only)
+const dnDayOnly = (cfg) => !DN.on || !!(cfg && cfg.daytime_only === 'on');
+// ---- end of day and night rules ----
 // How hungry, tired and bored a person is (0 to 1) at a part of the day: hunger grows between meals, tiredness through the
 // day, boredom through work (a meal, a break or a song brings it down). Shown in small acts only.
 function staffNeeds(part, frac) {
@@ -8896,7 +8948,100 @@ for (let i = 0; i < 20; i++) {
   clouds.push(c);
 }
 // Keeps the sky with the camera, moves the clouds a little each frame, and keeps the sun in its place
+// ---- Day and night in the world (SPEC-156, EPIC-20) ----
+// Every frame: the sun's place on its path, the dome's colours, the clouds, the light (night light, twilight warmth, the
+// night tint) and the once-a-day lines. The rules are dnAt() (Day and night: the rules). A child whose grown-up chose
+// Daytime only, or every child while the owner's sky_on is 0, sees the day; the clock, the castles and the airships still
+// follow the clock for everyone. Night brightness and Simple sky are kept on this device only; nothing is sent.
+const DN_TEXT = { dawn: 'The land turns to the sun. Good morning, Drenerics!', dusk: 'The sun takes the long way home, and paints the sky gold.',
+  first: 'Your first night! The day is resting. Look up and say hello.',
+  bright: 'Night brightness', brightLine: 'How dark nights look on this device', moody: 'Moody', normal: 'Normal', brightest: 'Bright',
+  simple: 'Simple sky', simpleLine: 'Fewer stars and a lighter sky, for older phones', warn: 'Full sky can make older phones slow or warm. Turn it on again any time.',
+  keep: 'Keep simple sky', full: 'Use full sky', auto: 'The sky went simple to keep things smooth.' };
+var dnDayTop = new THREE.Color(0x3d86d6), dnDayHor = new THREE.Color(0xcfeaff);   // the verse's day sky (SPEC-158 sets them)
+var dnNightTop = new THREE.Color(0x070d24), dnNightHor = new THREE.Color(0x1b2444);
+var dnSunset = new THREE.Color(0xffa64a);   // the verse's sunset colour (SPEC-158 sets it; gold by default)
+const DN_DUSK_TOP = new THREE.Color(0x4b4f8f), DN_WARM = new THREE.Color(0xffb070), DN_CLOUD_NIGHT = new THREE.Color(0x46536f), DN_CLOUD_DUSK = new THREE.Color(0xffc48a);
+const DN_FIXED_SUN = sunDir.clone();   // the day sun of before 0.6.330 (Daytime only, sky_on 0)
+const dnTintCol = new THREE.Color(DN.tint), dnBg = new THREE.Color(0x87ceeb), dnCloudCol = new THREE.Color(1, 1, 1);
+const DN_PREF_KEY = 'kidsgame.nightBright', DN_SIMPLE_KEY = 'kidsgame.simpleSky', DN_SEEN_KEY = 'kidsgame.dnSeen';
+let dnBright = (() => { try { const v = localStorage.getItem(DN_PREF_KEY); return DN_BRIGHT[v] ? v : 'normal'; } catch (e) { return 'normal'; } })();
+const dnLowMem = () => dnSimpleStart(Number(navigator.deviceMemory));
+let dnSimple = (() => { try { const v = localStorage.getItem(DN_SIMPLE_KEY); return v === '1' ? true : v === '0' ? false : dnLowMem(); } catch (e) { return dnLowMem(); } })();
+let dnWarnOpen = false, dnSlowT = 0, dnLineT = 0, dnTestMs = null;
+var dnNow = null, dnGlowN = 0;
+function dnSetBright(v) { if (!DN_BRIGHT[v]) return; dnBright = v; try { localStorage.setItem(DN_PREF_KEY, v); } catch (e) {} }
+function dnSetSimple(on) { dnSimple = !!on; dnWarnOpen = false; try { localStorage.setItem(DN_SIMPLE_KEY, on ? '1' : '0'); } catch (e) {} }
+function dnSeen() { let m = null; try { m = JSON.parse(localStorage.getItem(DN_SEEN_KEY)); } catch (e) {} return m && typeof m === 'object' ? m : {}; }
+// The dawn and dusk lines once a (Toronto) day, the first-night line once ever, only when the hero is out under the sky
+function dnLines(S) {
+  if (S.dayOnly || paused || dunP || caveDim > 0.3) return;
+  const m = dnSeen(), day = torontoDay(trustedNow()); let said = null;
+  if (m.day !== day) { m.day = day; m.dawn = m.dusk = false; }
+  if (S.part === 0 && S.frac > 0.2 && !m.dawn) { m.dawn = true; said = DN_TEXT.dawn; }
+  else if (S.part === 4 && S.frac > 0.25 && !m.dusk) { m.dusk = true; said = DN_TEXT.dusk; }
+  else if (S.part === 5 && !m.first) { m.first = true; said = DN_TEXT.first; }
+  if (!said) return;
+  try { localStorage.setItem(DN_SEEN_KEY, JSON.stringify(m)); } catch (e) {}
+  say(said, 6000); addNote(said);
+}
+function dnFrame(dt) {
+  const ms = dnTestMs !== null ? dnTestMs : sharedNow();
+  const S = dnAt(ms, dnNightOf(dnBright)), cfg = typeof parentCfg === 'undefined' ? null : parentCfg;
+  if (dnDayOnly(cfg)) Object.assign(S, { L: 1, dusk: 0, mul: 1, glowN: 0, dayOnly: true });
+  dnNow = S; dnGlowN = S.glowN;
+  if (S.dayOnly) sunDir.copy(DN_FIXED_SUN); else { const v = dnSunVec(S.theta); sunDir.set(v[0], v[1], v[2]); }
+  // the light comes from the sun by day and from high above on the moons' side at night, so the land never lights from below
+  sun.position.set(sunDir.x, Math.max(0.35, Math.abs(sunDir.y)), sunDir.z).normalize().multiplyScalar(60);
+  const low = Math.max(0, Math.min(1, sunDir.y / 0.3));
+  sunSprite.material.opacity = Math.max(0, Math.min(1, (sunDir.y + 0.1) / 0.14));
+  sunSprite.visible = sunSprite.material.opacity > 0.01;
+  sunSprite.material.color.setRGB(1, 0.78 + 0.22 * low, 0.6 + 0.4 * low);
+  const g = Math.min(1, DN.glow * S.dusk), u = sky.material.uniforms;
+  u.top.value.copy(dnNightTop).lerp(dnDayTop, S.L).lerp(DN_DUSK_TOP, g * 0.35);
+  u.horizon.value.copy(dnNightHor).lerp(dnDayHor, S.L).lerp(dnSunset, g * 0.8);
+  dnBg.copy(u.horizon.value).lerp(u.top.value, 0.4);
+  dnCloudCol.setRGB(1, 1, 1).lerp(DN_CLOUD_NIGHT, 1 - S.L).lerp(DN_CLOUD_DUSK, g * 0.6);
+  for (const c of clouds) c.sprite.material.color.copy(dnCloudCol);
+  dnTintCol.setHex(DN.tint);
+  if ((dnLineT -= dt) <= 0) { dnLineT = 1; dnLines(S); }
+  // the frame-rate guard (part D): under 24 frames a second for 20 seconds of night with the full sky
+  if (!dnSimple && !S.dayOnly && S.L < 0.5 && perfStats.fps && perfStats.fps < 24) dnSlowT += dt; else dnSlowT = 0;
+  if (dnSlowT > 20) { dnSetSimple(true); dnSlowT = 0; say(DN_TEXT.auto, 5000); addNote(DN_TEXT.auto); }
+}
+// The light after the cave light: the lower of the cave light and the sky light, tinted blue at night and warm at twilight
+function dnLight() {
+  const S = dnNow; if (!S) return;
+  const k = Math.min(1 - 0.5 * caveDim, S.mul), night = 1 - S.L, warm = Math.min(1, DN.glow * S.dusk);
+  hemi.intensity = 0.9 * k; sun.intensity = 0.9 * k;
+  hemi.color.copy(HEMI_DAY).lerp(dnTintCol, night * 0.7).lerp(DN_WARM, warm * 0.3).lerp(HEMI_CAVE, caveDim);
+  sun.color.copy(SUN_DAY).lerp(dnTintCol, night * 0.7).lerp(DN_WARM, warm * 0.45).lerp(SUN_CAVE, caveDim);
+}
+// Settings, Looks and sound: Night brightness and Simple sky (with the warning on an older phone)
+function dnSettingsHtml() {
+  const btn = (attr, on, words) => `<button ${attr} aria-pressed="${on}" style="flex:1 1 90px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${on ? '#3b6fd8' : '#666b80'}">${esc(words)}</button>`;
+  return `<div style="margin-top:14px"><b>&#127769; ${esc(DN_TEXT.bright)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(DN_TEXT.brightLine)}</div>` +
+    `<div id="skyBrightRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + [['moody', DN_TEXT.moody], ['normal', DN_TEXT.normal], ['bright', DN_TEXT.brightest]].map(([k, w]) => btn(`data-skybright="${k}"`, dnBright === k, w)).join('') + '</div></div>' +
+    (dnWarnOpen ? `<div id="skyWarn" style="margin-top:14px;padding:10px;border:2px solid var(--wb);border-radius:12px"><div style="font-size:15px;margin-bottom:8px">${esc(DN_TEXT.warn)}</div>` +
+      `<div style="display:flex;flex-wrap:wrap;gap:8px"><button data-skysimple="keep" style="flex:2 1 160px;min-height:56px;border:0;border-radius:12px;font-size:18px;font-weight:700;color:#fff;cursor:pointer;background:#2e852e">${esc(DN_TEXT.keep)}</button>` +
+      `<button data-skysimple="full" style="flex:1 1 120px;min-height:48px;border:0;border-radius:12px;font-size:15px;color:#fff;cursor:pointer;background:#666b80">${esc(DN_TEXT.full)}</button></div></div>`
+    : `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#127756; ${esc(DN_TEXT.simple)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(DN_TEXT.simpleLine)}</div></div>` +
+      `<button data-skysimple="${dnSimple ? 'off' : 'on'}" id="skySimpleSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${dnSimple ? '#2e852e' : '#666b80'}">${dnSimple ? 'On' : 'Off'}</button></div>`);
+}
+// A tap in Settings: true when it was one of these
+function dnSettingsTap(t) {
+  const b = t.closest('[data-skybright]'), s = t.closest('[data-skysimple]');
+  if (b) { dnSetBright(b.dataset.skybright); return true; }
+  if (!s) return false;
+  const v = s.dataset.skysimple;
+  if (v === 'on' || v === 'keep') dnSetSimple(true);
+  else if (v === 'off') { if (dnLowMem()) dnWarnOpen = true; else dnSetSimple(false); }
+  else if (v === 'full') dnSetSimple(false);
+  return true;
+}
+// ---- end of day and night in the world ----
 function updateSky(dt) {
+  try { dnFrame(dt); } catch (e) { logError(e, 'day and night'); }   // SPEC-156
   sky.position.copy(camera.position);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 160);
   for (const c of clouds) {
@@ -10301,6 +10446,12 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.330', title: 'Day and night', items: [
+    'Day and night are here! Watch the sun set, then light your way with moon jars. Nights are dark but never scary.',
+    'A day lasts 20 minutes, with about 8 minutes of night. Friends in your world see the same sky.',
+    'Settings has Night brightness and Simple sky, for older phones.',
+    'For grown-ups: Daytime only, in Play time. It is off to start.',
+  ] },
   { v: '0.6.329', title: 'Dunna has a whole body', items: [
     'Dunna Deepwick, who greets you in the Underhum, is now a whole 3D Dwarf with arms, legs and a face, wearing her brass helmet with the blue lamp. She turns to look at you when you come near.',
   ] },
@@ -11504,6 +11655,7 @@ function renderSettings() {
     `<div style="margin-top:14px"><b>&#127984; ${CD_TEXT.title}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${CD_TEXT.line}</div>` +
     `<div id="cdRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">` + CD_PREFS.map(u =>
       `<button data-cdetail="${u}" aria-pressed="${cdPref === u}" style="flex:1 1 90px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${cdPref === u ? '#3b6fd8' : '#666b80'}">${CD_TEXT[u]}</button>`).join('') + '</div></div>' +
+    dnSettingsHtml() +   // SPEC-156: Night brightness and Simple sky, kept on this device
     // Quiz friends switch (0.6.63): on at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#10067; Quiz friends</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('A friendly character asks a maths question or a word to spell, for gems')}</div></div>` +
     `<button id="quizSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${quizOn ? '#2e852e' : '#666b80'}">${quizOn ? 'On' : 'Off'}</button></div>` +
@@ -11590,6 +11742,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('#petsSwitch')) { setOtherPets(!otherPetsOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-lang]')) { setLang(e.target.closest('[data-lang]').dataset.lang); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-units]')) { setUnits(e.target.closest('[data-units]').dataset.units); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (dnSettingsTap(e.target)) { sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }   // SPEC-156
   else if (e.target.closest('[data-cdetail]')) { setCastleDetail(e.target.closest('[data-cdetail]').dataset.cdetail); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#tapGoSwitch')) { setTapGo(!tapGoOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-look-normal]')) { const k = e.target.closest('[data-look-normal]').dataset.lookNormal; if (setLookSpeed(k, LOOK_NORMAL)) logEvent('look_speed_changed', k + ' ' + (LOOK_NORMAL + 1)); sfx('tap'); }
@@ -18103,7 +18256,7 @@ function update(dt) {
 
   const head = get(Math.floor(px), Math.floor(py + HH), Math.floor(pz));
   const under = solid(head) && !dunP;
-  scene.background.setHex(under ? 0x2b2238 : head === T.WATER ? 0x3d7fb0 : 0x87ceeb);
+  if (under || head === T.WATER) scene.background.setHex(under ? 0x2b2238 : 0x3d7fb0); else scene.background.copy(dnBg);   // SPEC-156: the sky's own colour
   skyGroup.visible = !under;
 
   if (msgT > 0) { msgT -= dt * 1000; if (msgT <= 0) msgText = ''; }
@@ -18218,6 +18371,7 @@ function updateCaveLight(dt) {
   sun.intensity = 0.9 * (1 - 0.5 * caveDim);
   hemi.color.copy(HEMI_DAY).lerp(HEMI_CAVE, caveDim);
   sun.color.copy(SUN_DAY).lerp(SUN_CAVE, caveDim);
+  dnLight();   // SPEC-156: the lower of the cave light and the sky light
 }
 // ---- Moon flowers: the rules (SPEC-151) ----
 // Light you plant. Three moon flowers (names from the Lore Keeper, SUP-021): Amberhush (gold, Borda's), Rosewick (pink, Onda's)
@@ -21812,7 +21966,7 @@ async function syncParent() {
       sb.from('parent_settings').select('join_worlds,join_open,share_world,open_worlds').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-113 (migration 0053)
       sb.from('parent_settings').select('friends,friends_show').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-116 (migration 0054)
       sb.from('parent_settings').select('share_spots').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-133 (migration 0069)
-      sb.from('parent_settings').select('wanderers,companions').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-140 (EPIC-19, migration 0073)
+      sb.from('parent_settings').select('wanderers,companions,daytime_only').eq('user_id', cloudUserId()).maybeSingle(),   // SPEC-140 (EPIC-19, migration 0073); daytime_only SPEC-156 (migration 0079)
     ]).then(r => r);
     if (!st.error) {
       const was = !!(parentCfg && parentCfg.neutral_avatars);   // not read this time: the last value known on this device
@@ -21822,7 +21976,8 @@ async function syncParent() {
       if (parentCfg && dg && !dg.error && dg.data) { const loc = portalLocal(), at = Date.parse((po && po.data && po.data.updated_at) || '') || 0; for (const k of ['dungeons_on', 'dungeon_max', 'leaderboard_on']) if (dg.data[k] !== null && dg.data[k] !== undefined && at > (loc[k] || 0)) parentCfg[k] = dg.data[k]; }   // SPEC-090: newer than this device's own change
       if (parentCfg && wj && !wj.error && wj.data) for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) parentCfg[k] = wj.data[k] === 'off' ? 'off' : wj.data[k] === 'on' || !['join_open', 'open_worlds'].includes(k) ? 'on' : null;   // SPEC-113: not there yet: On; CF-022: join_open and open_worlds keep "not chosen yet" (null) for the age screen
       if (parentCfg && fr && !fr.error && fr.data) { parentCfg.friends = fr.data.friends === 'off' ? 'off' : fr.data.friends === 'on' ? 'on' : null; parentCfg.friends_show = ['off', 'on'].includes(fr.data.friends_show) ? fr.data.friends_show : 'choose'; }   // SPEC-116: not there yet: On, Let my child choose
-      if (parentCfg && wd && !wd.error) for (const k of ['wanderers', 'companions']) parentCfg[k] = wd.data && wd.data[k] === 'off' ? 'off' : 'on';   // SPEC-140: not there yet: On
+      if (parentCfg && wd && !wd.error) for (const k of ['wanderers', 'companions']) parentCfg[k] = wd.data && wd.data[k] === 'off' ? 'off' : 'on';
+      if (parentCfg && wd && !wd.error) parentCfg.daytime_only = wd.data && wd.data.daytime_only === 'on' ? 'on' : 'off';   // SPEC-156: off to start   // SPEC-140: not there yet: On
       if (parentCfg && ss && !ss.error) parentCfg.share_spots = ss.data && ss.data.share_spots === 'off' ? 'off' : 'on';   // SPEC-133: not there yet: On
       if (parentCfg && po && !po.error && po.data) { Object.assign(parentCfg, po.data); portalApplyNow(po.data, Date.parse(po.data.updated_at) || 0); }   // SPEC-067
       if (parentCfg) await playSyncCfg(Date.parse((po && po.data && po.data.updated_at) || '') || 0);   // SPEC-092 (migration 0059)
@@ -22450,7 +22605,7 @@ function updateWeather(dt) {
   if (W.f > 0.05 && W.a !== wxShowerSeen) { wxShowerSeen = W.a; wxSeen(W.kind); if (wxMireloNear()) wxMireloSay(); }
   if (W.bow > 0.05 && W.b !== wxBowSeen) { wxBowSeen = W.b; wxSeen('rainbow'); if (wxMireloNear()) wxMireloSay(); }
   // the rainbow, opposite the sun, standing on the horizon
-  wxBow.visible = W.bow > 0.01;
+  wxBow.visible = W.bow > 0.01 && (!dnNow || dnNow.L > 0.6);   // SPEC-156: rainbows only by day
   if (wxBow.visible) {
     const ax = -sunDir.x, az = -sunDir.z, l = Math.hypot(ax, az) || 1;
     wxBow.position.set(camera.position.x + ax / l * 150, camera.position.y - 6, camera.position.z + az / l * 150);
@@ -26173,7 +26328,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.329';
+const VERSION = '0.6.330';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26679,7 +26834,7 @@ const MARKET_SETTINGS = [
   // 0.6.243 (SPEC-106): the Castle staff card. Staff on, people per department (castle, great castle), the castle day and its six
   // parts, full 3D bodies (how near, how many), alarm and chase distances, chores a day and their gems, stepping aside, needs
   ['town_on', 'towns', 1, 0, 1], ['town_great', 'towns', 50, 0, 100], ['town_castle_w', 'towns', 60, 40, 64], ['town_castle_d', 'towns', 40, 30, 60], ['town_great_w', 'towns', 120, 80, 160], ['town_great_d', 'towns', 60, 40, 80], ['town_castle_houses', 'towns', 6, 0, 12], ['town_great_houses', 'towns', 14, 0, 24], ['town_castle_shops', 'towns', 3, 0, 5], ['town_great_shops', 'towns', 5, 0, 5], ['town_castle_folk', 'towns', 8, 0, 12], ['town_great_folk', 'towns', 16, 0, 24],
-  ['staff_on', 'staff', 1, 0, 1], ['staff_castle_guard', 'staff', 3, 0, 12], ['staff_castle_kitchen', 'staff', 2, 0, 12], ['staff_castle_stables', 'staff', 2, 0, 12], ['staff_castle_running', 'staff', 1, 0, 12], ['staff_castle_lords', 'staff', 2, 0, 12], ['staff_castle_hunting', 'staff', 2, 0, 12], ['staff_great_guard', 'staff', 8, 0, 12], ['staff_great_kitchen', 'staff', 6, 0, 12], ['staff_great_stables', 'staff', 5, 0, 12], ['staff_great_running', 'staff', 3, 0, 12], ['staff_great_lords', 'staff', 5, 0, 12], ['staff_great_hunting', 'staff', 3, 0, 12], ['staff_day_len', 'staff', 24, 4, 240, true], ['staff_part_1', 'staff', 2, 0.5, 60, true], ['staff_part_2', 'staff', 6, 0.5, 60, true], ['staff_part_3', 'staff', 4, 0.5, 60, true], ['staff_part_4', 'staff', 6, 0.5, 60, true], ['staff_part_5', 'staff', 3, 0.5, 60, true], ['staff_part_6', 'staff', 3, 0.5, 60, true], ['staff_rig_near', 'staff', 24, 0, 64], ['staff_rig_max', 'staff', 12, 0, 30], ['staff_alarm_r', 'staff', 24, 4, 64], ['staff_chase_r', 'staff', 16, 2, 48], ['staff_chores', 'staff', 1, 0, 3], ['staff_chore_gems', 'staff', 5, 0, 100], ['staff_step_aside', 'staff', 1.2, 0.5, 4, true], ['staff_need_hungry', 'staff', 1, 0, 3, true], ['staff_need_tired', 'staff', 1, 0, 3, true], ['staff_need_bored', 'staff', 1, 0, 3, true],
+  ['staff_on', 'staff', 1, 0, 1], ['staff_castle_guard', 'staff', 3, 0, 12], ['staff_castle_kitchen', 'staff', 2, 0, 12], ['staff_castle_stables', 'staff', 2, 0, 12], ['staff_castle_running', 'staff', 1, 0, 12], ['staff_castle_lords', 'staff', 2, 0, 12], ['staff_castle_hunting', 'staff', 2, 0, 12], ['staff_great_guard', 'staff', 8, 0, 12], ['staff_great_kitchen', 'staff', 6, 0, 12], ['staff_great_stables', 'staff', 5, 0, 12], ['staff_great_running', 'staff', 3, 0, 12], ['staff_great_lords', 'staff', 5, 0, 12], ['staff_great_hunting', 'staff', 3, 0, 12], ['staff_rig_near', 'staff', 24, 0, 64], ['staff_rig_max', 'staff', 12, 0, 30], ['staff_alarm_r', 'staff', 24, 4, 64], ['staff_chase_r', 'staff', 16, 2, 48], ['staff_chores', 'staff', 1, 0, 3], ['staff_chore_gems', 'staff', 5, 0, 100], ['staff_step_aside', 'staff', 1.2, 0.5, 4, true], ['staff_need_hungry', 'staff', 1, 0, 3, true], ['staff_need_tired', 'staff', 1, 0, 3, true], ['staff_need_bored', 'staff', 1, 0, 3, true],
   ['cd_props', 'staff', 1, 0, 1], ['cd_chickens_castle', 'staff', 4, 0, 12], ['cd_chickens_great', 'staff', 8, 0, 16], ['cd_dogs', 'staff', 2, 0, 4], ['cd_horses_castle', 'staff', 2, 0, 6], ['cd_horses_great', 'staff', 4, 0, 8], ['cd_smoke', 'staff', 1, 0, 1], ['cd_sound_r', 'staff', 20, 5, 60], ['cd_slow_fps', 'staff', 25, 10, 60], ['cd_slow_secs', 'staff', 10, 2, 60], ['cd_restore_staff', 'staff', 1, 0, 1],
   // 0.6.255 (SPEC-097): the Boat maker card. Wood for a raft, the raft's price, each raft look's price, gems in a floating crate
   ['raft_wood', 'boatmaker', 8, 1, 200], ['raft_price', 'boatmaker', 100, 1, 100000], ['raft_look_price', 'boatmaker', 40, 1, 100000], ['raft_crate_gems', 'boatmaker', 10, 0, 500],
@@ -26842,6 +26997,11 @@ const MARKET_SETTINGS = [
   ['sky_spot_day', 'skydo', 10, 1, 50], ['sky_spot_badge', 'skydo', 10, 1, 200], ['sky_stamp_round_tickets', 'skydo', 1, 0, 5], ['sky_stamp_rounds_week', 'skydo', 1, 0, 7],
   ['sky_parcel_chance', 'skydo', 0.3, 0, 1, true], ['sky_parcel_tickets_day', 'skydo', 1, 0, 3], ['sky_parcel_gems_min', 'skydo', 3, 0, 100], ['sky_parcel_gems_max', 'skydo', 6, 0, 100], ['sky_parcel_day', 'skydo', 5, 0, 20],
   ['sky_song_chance', 'skydo', 0.5, 0, 1, true],
+  // SPEC-156 (EPIC-20): the Sky and time card (part 'skytime'): one day for the sky and the castles (staff_day_len is gone)
+  ['sky_on', 'skytime', 1, 0, 1], ['sky_day_len', 'skytime', 20, 10, 60, true], ['sky_part_1', 'skytime', 1, 0.25, 30, true], ['sky_part_2', 'skytime', 3.5, 0.25, 30, true],
+  ['sky_part_3', 'skytime', 2, 0.25, 30, true], ['sky_part_4', 'skytime', 3.5, 0.25, 30, true], ['sky_part_5', 'skytime', 1.5, 0.25, 30, true], ['sky_part_6', 'skytime', 8.5, 0.25, 30, true],
+  ['sky_night_light', 'skytime', 0.27, 0.1, 0.6, true], ['sky_night_tint', 'skytime', 7309000, 0, 16777215], ['sky_twilight_glow', 'skytime', 1, 0, 2, true],
+  ['sky_stars', 'skytime', 1500, 200, 4000], ['sky_stars_simple', 'skytime', 300, 100, 1000], ['sky_simple_mem_gb', 'skytime', 4, 2, 8],
   // SPEC-151: the four Market prices of the Merchant's moon flowers (part 'moonshop'), and the Glow lights card (part 'glow')
   ['glow_gold', 'moonshop', 5, 1, 99], ['glow_pink', 'moonshop', 8, 1, 99], ['glow_blue', 'moonshop', 8, 1, 99], ['glow_jar', 'moonshop', 3, 1, 99],
   ['glow_radius', 'glow', 6, 2, 16], ['glow_power', 'glow', 2, 0.2, 8, true], ['glow_jar_radius', 'glow', 9, 4, 20], ['glow_jar_power', 'glow', 3, 0.2, 10, true], ['glow_jar_bugs', 'glow', 12, 5, 30], ['glow_shine', 'glow', 1, 0.3, 3, true], ['glow_day', 'glow', 0.15, 0, 1, true], ['glow_real_max', 'glow', 8, 0, 8],
@@ -26937,7 +27097,7 @@ function applyMarket(v) {
   setSkyDoSettings({ choreMin: v.sky_chore_gems_min, choreMax: v.sky_chore_gems_max, choreDay: v.sky_chore_gems_day, tapsMin: v.sky_chore_taps_min, tapsMax: v.sky_chore_taps_max,
     spotDay: v.sky_spot_day, spotBadge: v.sky_spot_badge, roundTickets: v.sky_stamp_round_tickets, roundsWeek: v.sky_stamp_rounds_week, parcelChance: v.sky_parcel_chance,
     parcelTickets: v.sky_parcel_tickets_day, parcelMin: v.sky_parcel_gems_min, parcelMax: v.sky_parcel_gems_max, parcelDay: v.sky_parcel_day, songChance: v.sky_song_chance });   // SPEC-147: Sky things to do
-  setStaffSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
+  setStaffSettings(v); setDayNightSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
   setSubjSettings({ on: { maths: v.subj_maths_on, words_en: v.subj_words_en_on, fr: v.subj_fr_on }, def: { maths: v.subj_maths_default, words_en: v.subj_words_en_default, fr: v.subj_fr_default },   // SPEC-121
@@ -27685,6 +27845,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     '<div data-pscr="limits" style="display:none">' +
     `<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">${txtG('Play time')}</div>` +
     '<div id="pTime" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
+    '<div id="pDay" style="margin:0 0 12px;text-align:left"></div>' +   // SPEC-156: Daytime only, in the Play time card
     `<div style="font-size:17px;font-weight:800;margin:6px 0 8px;text-align:left">${txtG('Playing with others')}</div>` +
     '<div id="togetherCtl" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
     '<div id="pOthers" style="border-top:1px solid #556;margin:0 0 12px;padding-top:12px;text-align:left"></div>' +
@@ -27859,7 +28020,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   const P_RENDER = {
     home: () => renderPHome(),
     activity: () => { renderPActivity(); renderReportsSent(); renderPSet('pEmail', ['email_reports', 'email_requests']); renderPPurchases(); },
-    limits: () => { renderPlayCtl(); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show', 'share_spots']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap', 'wanderers', 'companions']); renderTutorCtl(); renderDunCtl(); },
+    limits: () => { renderPlayCtl(); renderPSet('pDay', ['daytime_only']); togetherHooks.render(); renderPSet('pOthers', ['trading', 'big_trade', 'big_trade_amount', 'join_worlds', 'join_open', 'share_world', 'open_worlds', 'friends', 'friends_show', 'share_spots']); renderFriendsCtl(); renderHeroCtl(); renderPSet('pGems', ['day_limit', 'month_limit', 'ask_all', 'sky_gems']); renderMoney(''); renderPuCtl(); renderDragons(); renderCalm(); renderMusicCtl(); renderPSet('pShows', ['sky_on', 'castle_chats', 'chat_spark_cap', 'wanderers', 'companions']); renderTutorCtl(); renderDunCtl(); },
     learning: () => { renderSubj(''); subjSync(true); renderLearn(false); document.getElementById('quizReport').innerHTML = quizReportHtml(quizStats); renderTeach(); },
     membership: () => { renderMember(''); renderSupport(''); },   // SPEC-127
     account: () => { renderMemberLink(); renderGateCtl(''); renderShare(''); checkAccountShare(); renderDevLog(); renderPHistory(true); renderPDelete(); },
@@ -27887,6 +28048,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     share_world: ['share_world', [['on', 'On'], ['off', 'Off']]], open_worlds: ['open_worlds', [['on', 'On'], ['off', 'Off']]],
     // SPEC-116 (EPIC-12, migration 0054)
     friends: ['friends', [['on', 'On'], ['off', 'Off']]], friends_show: ['friends_show', [['choose', txtG('Let my child choose')], ['off', txtG('Always offline')], ['on', txtG('Always online')]]],
+    daytime_only: ['daytime_only', [['off', 'Off'], ['on', 'On']]],   // SPEC-156 (EPIC-20, migration 0079): off to start, free on every plan
     wanderers: ['wanderers', [['on', 'On'], ['off', 'Off']]], companions: ['companions', [['on', 'On'], ['off', 'Off']]],   // SPEC-140 (EPIC-19, migration 0073): on to start
     share_spots: ['share_spots', [['on', 'On'], ['off', 'Off']]],   // SPEC-133 (migration 0069): share waymarks and travel invites with friends
     // SPEC-110 (migration 0057): castle chats, off until a grown-up turns them on; what was said is on the website
@@ -27895,7 +28057,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     castle_chats: ['castle_chats', [['off', 'Off'], ['on', 'On']]], chat_spark_cap: ['chat_spark_cap', [0, 5, 10, 20, 40].map(n => [n, n === 0 ? 'None' : n + ' a day'])],
   };
   const P_START = { trading_on: true, big_trade_on: true, big_trade_amount: 200, day_limit: 0, month_limit: 0, ask_all: false, sky_gems: true, sky_on: true, email_reports: 'off', email_requests: false, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Off until a grown-up chooses (13 or older: see the age screen)
-  Object.assign(P_START, { castle_chats: 'off', chat_spark_cap: 10, mirelo_live: 'off', share_spots: 'on', tutor_mins: 20, wanderers: 'on', companions: 'on' });   // SPEC-110: off until a grown-up turns it on
+  Object.assign(P_START, { castle_chats: 'off', chat_spark_cap: 10, mirelo_live: 'off', share_spots: 'on', tutor_mins: 20, wanderers: 'on', companions: 'on', daytime_only: 'off' });   // SPEC-110: off until a grown-up turns it on
   function renderPSet(el, ids) {
     const C = parentCfg || {}, box = document.getElementById(el);
     if (!box) return;
@@ -28317,7 +28479,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
       (pHist.length > pHistShown ? `<button data-phmore="1" style="${pBtn}border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${txtG('Show more')}</button>` : '') : txtG(`<div style="font-size:13px">${txtG('No changes yet.')}</div>`)) +
       `<div style="font-size:12px;opacity:.75;margin-top:4px">${txtG('Kept {0} days.', [PORTAL_NUM.days])}</div>`;
   }
-  const P_WORDS = { wanderers: txtG('Wanderers'), companions: txtG('Companions'), share_spots: txtG('Share waymarks and travel invites with friends'), friends: 'Friends', friends_show: txtG('Show as online or offline'), join_worlds: txtG('Join other worlds'), join_open: txtG('Join Open and Dreneric worlds'), share_world: txtG("Share my child's world"), open_worlds: txtG('Let my child make an Open world'), day_limit: txtG('Daily gem limit'), month_limit: txtG('Monthly gem limit'), ask_all: txtG('Ask me for every purchase'), big_trade_on: txtG('Ask me for big trades'), big_trade_amount: txtG('A big trade is'), trading_on: 'Trading',
+  const P_WORDS = { daytime_only: txtG('Daytime only'), wanderers: txtG('Wanderers'), companions: txtG('Companions'), share_spots: txtG('Share waymarks and travel invites with friends'), friends: 'Friends', friends_show: txtG('Show as online or offline'), join_worlds: txtG('Join other worlds'), join_open: txtG('Join Open and Dreneric worlds'), share_world: txtG("Share my child's world"), open_worlds: txtG('Let my child make an Open world'), day_limit: txtG('Daily gem limit'), month_limit: txtG('Monthly gem limit'), ask_all: txtG('Ask me for every purchase'), big_trade_on: txtG('Ask me for big trades'), big_trade_amount: txtG('A big trade is'), trading_on: 'Trading',
     email_reports: txtG('Email me a report'), email_requests: txtG('Email me when a request is waiting'), email_limits: txtG('Email me when a limit is reached'), own_names: txtG('Typed hero names'), neutral_avatars: txtG('Neutral avatars'),
     sky_on: txtG('Sky travel'), sky_gems: txtG('Buy sky tickets with gems'), dungeon_max: txtG('How intense dungeons can be'), dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', together: txtG('Playing together'), dragons: 'Dragons', calm: txtG('Calm motion'), power_ups: 'Power-ups', learn: txtG('Learning level') };
   function renderPDelete() {
@@ -31150,10 +31312,11 @@ function mfDraw(list) {
   for (let mi = 0; mi < 3; mi++) for (const part of mfParts[mi]) { part.im.count = counts[mi].get(part) || 0; part.im.instanceMatrix.needsUpdate = true; if (part.im.instanceColor) part.im.instanceColor.needsUpdate = true; }
   for (const [im, n] of [[mfPot, pots], [mfGlass, jars], [mfRim, jars], [mfBase, jars], [mfCore, jars], [mfChain, chains], [mfBracket, brackets]]) { im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
 }
-// How strong a source shines now (0 to 1): full under a roof, faint (glow_day) in open daylight; it grows as its moonmotes arrive
+// How strong a source shines now (0 to 1): full under a roof and at night (SPEC-156), faint (glow_day) in open daylight; it grows as its moonmotes arrive
 function mfStrength(s, nowMs) {
   const arrive = s.born ? Math.min(1, (nowMs - s.born) / 1000 / Math.max(0.5, GLOW.arriveS)) : 1;
-  return (s.roof ? 1 : GLOW.day) * (0.25 + 0.75 * arrive) * (s.dim === undefined ? 1 : s.dim);
+  const open = typeof dnGlowN === 'number' ? GLOW.day + (1 - GLOW.day) * dnGlowN : GLOW.day;   // SPEC-156: full from the Lantern Feast to the Waking Bell
+  return (s.roof ? 1 : open) * (0.25 + 0.75 * arrive) * (s.dim === undefined ? 1 : s.dim);
 }
 // Every frame up in the world
 function mfFrame(dt) {
@@ -39342,6 +39505,7 @@ window.gameTest = {
   twin: gameTestTwin,   // the same hero twice (11 Dec 2026)
   wanderers: gameTestWanderers,   // SPEC-140 (EPIC-19)
   companions: gameTestCmp,   // SPEC-141
+  dayNight: { at: ms => { dnTestMs = ms === undefined ? null : ms; dnFrame(0); dnLight(); return { ...dnNow }; }, now: () => dnNow && { ...dnNow }, light: () => [hemi.intensity, sun.intensity], simple: v => { if (v !== undefined) dnSetSimple(v); return dnSimple; }, bright: v => { if (v) dnSetBright(v); return dnBright; }, html: () => dnSettingsHtml(), tap: sel => { const el = document.createElement('div'); el.innerHTML = dnSettingsHtml(); return dnSettingsTap(el.querySelector(sel)); }, warn: () => dnWarnOpen, glow: () => dnGlowN, bg: () => dnBg.getHex() },   // SPEC-156
   // SPEC-117: the language system (now, switches, set, tx, nameIn, loaded)
   lang: { now: () => langNow(), switches: r => langSwitches(r), set: l => setLang(l), portal: e => langFromPortal(e), tx: (k, v) => tx(k, v), nameIn: (n, w) => nameIn(n, w), loaded: () => langLoaded, html: () => document.documentElement.lang },
   friends: { hooks: frHooks, state: () => FR, ping: f => frPing(f), add: p => frAddHtml(p) },   // SPEC-116
@@ -39960,6 +40124,7 @@ langTable('mf', MF_TEXT);   // SPEC-151
 langTable('mfFact', MF_FACTS);
 langTable('vitalSays', VITAL_SAYS);
 langTable('cd', CD_TEXT);
+langTable('dayNight', DN_TEXT);   // SPEC-156 (EPIC-20)
 langTable('chat', CHAT_TEXT);
 langTable('dun', DUN_TEXT);
 langTable('dye', DYE_LIST);

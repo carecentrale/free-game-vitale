@@ -126,5 +126,5 @@ test('grown-up switches Wanderers and Companions are in the portal, the website,
   const mig = read('docs/migrations/0073_wanderers.sql');
   assert.match(mig, /add column if not exists wanderers/);
   assert.match(mig, /'share_spots', 'wanderers', 'companions'\) then coalesce\(o, 'on'\) = 'off'/);
-  assert.match(game, /select\('wanderers,companions'\)/);
+  assert.match(game, /select\('wanderers,companions(,daytime_only)?'\)/);
 });

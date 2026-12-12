@@ -331,6 +331,14 @@
       ]
     },
     {
+      "id": "daytime_only",
+      "part": "limits",
+      "group": "time",
+      "name": "Daytime only",
+      "line": "Your child always plays in daylight. Night skies, stars and moons won't show.",
+      "key": "daytime_only"
+    },
+    {
       "id": "together",
       "part": "limits",
       "group": "others",

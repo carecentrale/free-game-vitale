@@ -54,6 +54,8 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Lights up in the world (0.6.314, SPEC-151): the world has one fixed pool of 8 point lights (`mfLights`), made at start and only moved or dimmed. A new light in the world (a lamp, the Glow Drink, a later night sky or tunnel lamp) takes a place in that pool through `mfFrame`; never `new THREE.PointLight` or `scene.add` of a light during play.
 - A place the child goes into (castle, house, cave room) needs its own light sources, not only the dimmed sky light: castle torches (0.6.326) take places in the same pool. Work that scans many blocks (a whole castle) is done a little each frame (`ctWork`, 3 ms), never all in one frame.
 
+- Names in the one game file (0.6.330, SPEC-156): `SKY`, `SKY_TEXT`, `setSkySettings` and most `sky*` names belong to Sky travel (EPIC-5). Before naming a new block, grep the name: two `function` or `var` declarations of one name break the whole script, and a `var` quietly takes over the other. Day and night uses `DN` and `dn*`.
+
 ## Things drawn on top of each other
 - While a new model loads, draw nothing in its place rather than an old stand-in that is swapped out a moment later; show the stand-in only if loading fails (0.6.179).
 - Labels, numbers, stones and signs placed in 3D must never sit on the number or words a child has to read. Lay several things out in rows with their own spots, and test that none overlap each other or the label (0.6.177, 0.6.172).

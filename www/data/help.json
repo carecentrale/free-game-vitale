@@ -1173,6 +1173,36 @@
       "text": [
         "Moon flowers and empty jars cost gems, not money, and every buy follows the gem limits you set and Ask a grown-up. They can also be found for free in the game."
       ]
+    },
+    {
+      "id": "daytime-only",
+      "section": "grownups",
+      "title": "Can my child play only in daylight?",
+      "path": "/help/daytime-only/",
+      "changed": "12 December 2026",
+      "text": [
+        "Yes. In the parent portal, Limits and safety, Play time, turn on Daytime only. Your child always plays in daylight: night skies, stars and moons won't show. It is off to start and free on every plan."
+      ]
+    },
+    {
+      "id": "night-scary",
+      "section": "grownups",
+      "title": "Is night in the game scary?",
+      "path": "/help/night-scary/",
+      "changed": "12 December 2026",
+      "text": [
+        "No. A day in the game lasts 20 minutes, with about 8 minutes of night. Night brings no extra monsters. It is dark, so moon flowers and moon jars light the way, and it is never pitch black. A child can make nights lighter with Night brightness in Settings."
+      ]
+    },
+    {
+      "id": "simple-sky",
+      "section": "grownups",
+      "title": "Why does my phone show a simpler sky?",
+      "path": "/help/simple-sky/",
+      "changed": "12 December 2026",
+      "text": [
+        "On phones and tablets with 4 GB of memory or less the game starts with Simple sky, so it stays smooth. You can turn it off in Settings. If the game gets slow at night with the full sky, it turns Simple sky on by itself and says so once."
+      ]
     }
   ]
 }

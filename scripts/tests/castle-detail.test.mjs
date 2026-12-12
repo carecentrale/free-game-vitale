@@ -15,11 +15,12 @@ const cut = (a, b) => { const i = game.indexOf(a), j = game.indexOf(b, i); asser
 const rules = cut('// ---- Castle detail: the rules (0.6.254, SPEC-107) ----', '// ---- end of castle detail rules ----');
 const world = cut('// ---- Castle detail in the world (0.6.254, SPEC-107) ----', '// ---- end of castle detail in the world ----');
 const api = `;({ CENTER, initWorld, castlesIn, castleStaff, staffAt, staffDayAt, staffPlaces, staffCellOpen, staffChoresToday, castleWorkplaces, castleAnimals, animalAt,
-  cdBusy, cdSmokeOn, cdFoodOn, castleSounds, cdGain, cdAutoStep, CDETAIL, setCastleDetailSettings, CD_WORKPLACES, RESTORE_STAFF, STAFF_JOBS, STAFF_ACTS,
+  cdBusy, cdSmokeOn, cdFoodOn, castleSounds, cdGain, cdAutoStep, CDETAIL, setCastleDetailSettings, setDayNightSettings, CD_WORKPLACES, RESTORE_STAFF, STAFF_JOBS, STAFF_ACTS,
   setDone: f => { staffRestoreOf = f; } })`;
 const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Date, Intl,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
 const W = vm.runInContext(game.slice(start, end) + api, ctx);
+W.setDayNightSettings({ sky_day_len: 24, sky_part_1: 2, sky_part_2: 6, sky_part_3: 4, sky_part_4: 6, sky_part_5: 3, sky_part_6: 3 });   // SPEC-156: the old 24-minute layout as the fixture
 const plain = v => JSON.parse(JSON.stringify(v));
 const MIN = 60e3;
 const kinds = {};

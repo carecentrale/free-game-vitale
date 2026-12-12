@@ -2086,13 +2086,6 @@ const MARKET = [
   ['staff_great_running', 'staff', 3, 0, 12, false, 'People in running the castle, in a great castle'],
   ['staff_great_lords', 'staff', 5, 0, 12, false, "People in the lord's rooms, in a great castle"],
   ['staff_great_hunting', 'staff', 3, 0, 12, false, 'People in hunting and music, in a great castle'],
-  ['staff_day_len', 'staff', 24, 4, 240, true, 'Length of a castle day (minutes, real time)'],
-  ['staff_part_1', 'staff', 2, 0.5, 60, true, 'Dawn: its share of the day (minutes in a 24-minute day)'],
-  ['staff_part_2', 'staff', 6, 0.5, 60, true, 'Morning work: its share of the day (minutes in a 24-minute day)'],
-  ['staff_part_3', 'staff', 4, 0.5, 60, true, 'Midday meal: its share of the day (minutes in a 24-minute day)'],
-  ['staff_part_4', 'staff', 6, 0.5, 60, true, 'Afternoon: its share of the day (minutes in a 24-minute day)'],
-  ['staff_part_5', 'staff', 3, 0.5, 60, true, 'Evening feast: its share of the day (minutes in a 24-minute day)'],
-  ['staff_part_6', 'staff', 3, 0.5, 60, true, 'Night watch: its share of the day (minutes in a 24-minute day)'],
   ['staff_rig_near', 'staff', 24, 0, 64, false, 'Full 3D bodies for staff this near (blocks)'],
   ['staff_rig_max', 'staff', 12, 0, 30, false, 'Most staff with full 3D bodies at once (the nearest)'],
   ['staff_alarm_r', 'staff', 24, 4, 64, false, 'A monster this near the walls rings the alarm bell (blocks)'],
@@ -2350,6 +2343,21 @@ const MARKET = [
   ['sky_parcel_gems_max', 'skydo', 6, 0, 100, false, 'Gems for a later parcel, at most (rolled)'],
   ['sky_parcel_day', 'skydo', 5, 0, 20, false, 'Most parcels a day'],
   ['sky_song_chance', 'skydo', 0.5, 0, 1, true, 'Chance the captain sings when leaving a stop (0.5 = 50%; at most once a leg)'],
+  // SPEC-156 (EPIC-20): Sky and time, one day for the sky, the castles and the airship crews (replaces staff_day_len and staff_part_1 to 6)
+  ['sky_on', 'skytime', 1, 0, 1, false, 'Day and night on (1), or always day for everyone (0): the safety valve'],
+  ['sky_day_len', 'skytime', 20, 10, 60, true, 'Length of one day (minutes, real time), for the sky and the castles'],
+  ['sky_part_1', 'skytime', 1, 0.25, 30, true, 'Waking Bell (sunrise): its share of the day (minutes in a 20-minute day)'],
+  ['sky_part_2', 'skytime', 3.5, 0.25, 30, true, 'Busy Morning: its share of the day (minutes in a 20-minute day)'],
+  ['sky_part_3', 'skytime', 2, 0.25, 30, true, 'Long Table (midday, sun highest): its share of the day'],
+  ['sky_part_4', 'skytime', 3.5, 0.25, 30, true, 'Humming Afternoon: its share of the day'],
+  ['sky_part_5', 'skytime', 1.5, 0.25, 30, true, 'Lantern Feast (sunset and dusk): its share of the day'],
+  ['sky_part_6', 'skytime', 8.5, 0.25, 30, true, 'Night Watch (night): its share of the day'],
+  ['sky_night_light', 'skytime', 0.27, 0.1, 0.6, true, 'Light at night, as a share of the day light (0.27 is about Minecraft\'s 4 of 15)'],
+  ['sky_night_tint', 'skytime', 7309000, 0, 16777215, false, 'Colour of the night light, as a number (7309000 is the blue #6f86c8)'],
+  ['sky_twilight_glow', 'skytime', 1, 0, 2, true, 'How strongly the horizon glows at sunrise and sunset (0 none, 1 normal)'],
+  ['sky_stars', 'skytime', 1500, 200, 4000, false, 'Stars at night with the full sky'],
+  ['sky_stars_simple', 'skytime', 300, 100, 1000, false, 'Stars at night with Simple sky'],
+  ['sky_simple_mem_gb', 'skytime', 4, 2, 8, false, 'Simple sky starts on for devices with this much memory (GB) or less'],
   // SPEC-151: the Merchant's moon flowers (Market prices, gems) and the Glow lights card. Every change: who, when, Undo and a marker on the economy chart
   ['glow_gold', 'moonshop', 5, 1, 99, false, 'Amberhush seedling (gems)'], ['glow_pink', 'moonshop', 8, 1, 99, false, 'Rosewick seedling (gems)'], ['glow_blue', 'moonshop', 8, 1, 99, false, 'Moonlilt seedling (gems)'], ['glow_jar', 'moonshop', 3, 1, 99, false, 'Empty jar (gems)'],
   ['glow_radius', 'glow', 6, 2, 16, false, 'Blocks a moon flower lights around it (glow_radius)'], ['glow_power', 'glow', 2, 0.2, 8, true, 'Brightness of a moon flower (glow_power)'],
@@ -2363,7 +2371,7 @@ const MARKET = [
   ['castle_jars', 'glow', 6, 0, 20, false, 'Moon jars hanging in a castle (castle_jars)'], ['castle_jars_great', 'glow', 12, 0, 30, false, 'Moon jars hanging in a great castle (castle_jars_great)'], ['castle_jar_take', 'glow', 2, 0, 20, false, 'Castle jars a hero can take from each castle per castle day (castle_jar_take)'],
 ];
 const MARKET_PARTS = [['vendors', 'Vendors', []], ['missions', 'Missions', ['mission']], ['dyes', 'Dyes and free looks', ['dyer']], ['blacksmith', 'Blacksmith', ['blacksmith']], ['alchemist', 'Alchemist', ['alchemist']],
-  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN', []], ['portal', 'Parent portal', []], ['signin', 'Sign-in', []], ['help', 'Help centre', []], ['purchases', 'Purchases and refunds', []], ['engine', 'Purchase engine and AI costs', []], ['signup', 'Parent sign-up and plans', []], ['products', 'Products', []], ['supporter', 'Supporter packages', ['supporter_chest']], ['heroes', '3D heroes', []], ['quests', 'Quests', ['dungeon']], ['dungeons', 'Dungeons', []], ['puzzles', 'Puzzle rooms', []], ['points', 'Dungeon points', []], ['firstdive', 'First dive', []], ['jump', 'Jumping and climbing', []], ['run', 'Running and stamina', []], ['ctl', 'Game controllers', []], ['catapult', 'Catapult range', []], ['towns', 'Castle towns, new worlds only', []], ['staff', 'Castle staff', ['castle_chore']], ['lives', 'Staff lives, AI', []], ['chats', 'Castle chats, AI', []], ['learning', 'Learning subjects and French', []], ['map', 'Map and travel', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks', []], ['worlds', 'Shared worlds', []], ['wanderers', 'Wanderers', []], ['aircrew', 'Sky crew', []], ['skydo', 'Sky things to do', ['sky_chore', 'sky_parcel']], ['moonshop', 'Moon flowers at the Merchant', ['moon']], ['glow', 'Glow lights', []]];
+  ['tailor', 'Tailor', ['tailor']], ['boatmaker', 'Boat maker', ['boatmaker', 'raft_crate']], ['castle', 'Castle restoration', ['castle']], ['selling', 'Selling to merchants', ['selling']], ['story', 'Opening story', []], ['rate', 'Rate the game', []], ['trees', 'Trees', []], ['badges', 'Badges', ['badges']], ['sky', 'Sky travel', ['sky', 'workshop', 'sky_chest']], ['grownup', 'Grown-up PIN', []], ['portal', 'Parent portal', []], ['signin', 'Sign-in', []], ['help', 'Help centre', []], ['purchases', 'Purchases and refunds', []], ['engine', 'Purchase engine and AI costs', []], ['signup', 'Parent sign-up and plans', []], ['products', 'Products', []], ['supporter', 'Supporter packages', ['supporter_chest']], ['heroes', '3D heroes', []], ['quests', 'Quests', ['dungeon']], ['dungeons', 'Dungeons', []], ['puzzles', 'Puzzle rooms', []], ['points', 'Dungeon points', []], ['firstdive', 'First dive', []], ['jump', 'Jumping and climbing', []], ['run', 'Running and stamina', []], ['ctl', 'Game controllers', []], ['catapult', 'Catapult range', []], ['towns', 'Castle towns, new worlds only', []], ['staff', 'Castle staff', ['castle_chore']], ['lives', 'Staff lives, AI', []], ['chats', 'Castle chats, AI', []], ['learning', 'Learning subjects and French', []], ['map', 'Map and travel', ['travel', 'waymark']], ['mirelo', 'Teacher Mirelo, live talks', []], ['worlds', 'Shared worlds', []], ['wanderers', 'Wanderers', []], ['aircrew', 'Sky crew', []], ['skydo', 'Sky things to do', ['sky_chore', 'sky_parcel']], ['moonshop', 'Moon flowers at the Merchant', ['moon']], ['glow', 'Glow lights', []], ['skytime', 'Sky and time', []]];
 const MARKET_ELSEWHERE = { rate: 'rateParts', trees: 'treesParts', badges: 'badgesParts', engine: 'engineParts', products: 'productParts', supporter: 'supporterParts', worlds: 'worldsParts', mirelo: 'teachLiveParts' };   // parts drawn in another card of this page (same saving, same log)
 const marketOk = (row, v) => { const n = Number(v); return String(v).trim() !== '' && Number.isFinite(n) && n >= row[3] && n <= row[4] && (row[5] || Number.isInteger(n)); };
 let marketNow = {}, marketTotals = {};
@@ -2418,7 +2426,7 @@ const OWNER_PART_SEC = {
   purchases: 'money', engine: 'money', signup: 'money', products: 'money', supporter: 'money',
   vendors: 'gems', moonshop: 'gems', missions: 'gems', dyes: 'gems', blacksmith: 'gems', alchemist: 'gems', tailor: 'gems', boatmaker: 'gems', castle: 'gems', selling: 'gems', badges: 'gems',
   trees: 'tuning', heroes: 'tuning', quests: 'tuning', dungeons: 'tuning', puzzles: 'tuning', points: 'tuning', firstdive: 'tuning', jump: 'tuning', run: 'tuning', ctl: 'tuning',
-  catapult: 'tuning', towns: 'tuning', staff: 'tuning', map: 'tuning', sky: 'tuning', aircrew: 'tuning', skydo: 'tuning', wanderers: 'tuning', glow: 'tuning',
+  catapult: 'tuning', towns: 'tuning', staff: 'tuning', map: 'tuning', sky: 'tuning', aircrew: 'tuning', skydo: 'tuning', wanderers: 'tuning', glow: 'tuning', skytime: 'tuning',
   lives: 'content', chats: 'content', learning: 'content', mirelo: 'content', story: 'content',
   rate: 'site', help: 'site',
 };
@@ -3312,6 +3320,7 @@ async function saveParent(extra, readFields = true) {
   if (error && /join_worlds|join_open|share_world|open_worlds/.test(error.message || '')) { skyLate = true; for (const k of ['join_worlds', 'join_open', 'share_world', 'open_worlds']) delete row[k]; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-113: until migration 0053 is applied
   if (error && /castle_chats|chat_spark_cap/.test(error.message || '')) { skyLate = true; delete row.castle_chats; delete row.chat_spark_cap; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-110: until migration 0057 is applied
   if (error && /share_spots/.test(error.message || '')) { skyLate = true; delete row.share_spots; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-133: until migration 0069 is applied
+  if (error && /daytime_only/.test(error.message || '')) { skyLate = true; delete row.daytime_only; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-156: until migration 0079 is applied
   if (error && /wanderers|companions/.test(error.message || '')) { skyLate = true; delete row.wanderers; delete row.companions; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-140: until migration 0073 is applied
   if (error && /tutor_mins|tutor_voice/.test(error.message || '')) { skyLate = true; delete row.tutor_mins; delete row.tutor_voice; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-137: until migration 0072 is applied
   if (error && /mirelo_live/.test(error.message || '')) { skyLate = true; delete row.mirelo_live; ({ data, error } = await sb.from('parent_settings').upsert(row).select('*')); }   // SPEC-027: until migration 0064 is applied
@@ -3347,6 +3356,7 @@ const PORTAL_CFG = { lines: 4, days: 90, buyLive: 0, webPay: 0, payDefault: 20, 
 // SPEC-133 (migration 0069): Share waymarks and travel invites with friends starts On (Friends itself starts Off for a child under 13)
 const PORTAL_DEFAULTS = { play_mode: 'same', play_bedtime: 0, play_scope: 'all', together: 'on', dragons: 'on', calm: false, power_ups: true, join_worlds: 'on', join_open: 'off', share_world: 'on', open_worlds: 'off', friends: 'off', friends_show: 'choose' };   // CF-022: Open worlds, the Dreneric worlds and Friends start Off until a grown-up chooses (13 or older: the game's age screen)   // the game's own starting values, until a grown-up chooses here
 PORTAL_DEFAULTS.share_spots = 'on';
+PORTAL_DEFAULTS.daytime_only = 'off';   // SPEC-156 (migration 0079): off to start, free on every plan
 PORTAL_DEFAULTS.wanderers = 'on'; PORTAL_DEFAULTS.companions = 'on';   // SPEC-140 (migration 0073): On to start, free on every plan
 PORTAL_DEFAULTS.tutor_mins = 20;   // SPEC-137: 20 minutes at Mirelo's study desk to start
 const portalDevice = () => { const m = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent); return !m ? 'computer' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone'; };
@@ -3440,6 +3450,7 @@ const WEB_CTL = {
   play_mins: S => playCtlWeb(S),
   play_bedtime: S => psSel('play_bedtime', [[0, 'Off'], ...Array.from({ length: 17 }, (_, i) => 1080 + i * 15).map(m => [m, playClockWeb(m)])], S.play_bedtime || 0, 'Bedtime', true),
   play_scope: S => psSel('play_scope', [['all', 'All devices'], ['each', 'Each device']], S.play_scope || 'all', 'Count play time on', true),
+  daytime_only: S => psSel('daytime_only', [['off', 'Off'], ['on', 'On']], S.daytime_only || 'off', 'Daytime only', true),   // SPEC-156 (migration 0079): off to start, free on every plan
   email_reports: S => psSel('email_reports', [['off', 'Off'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly']], S.email_reports, 'Email me a report', true),
   email_requests: S => psSel('email_requests', offOn, S.email_requests, 'Email me when a request is waiting', true),
   money_budget: () => moneyCtl(), money_fewer: () => moneyFewerCtl(),   // 0.6.156 (SPEC-079)
@@ -4167,7 +4178,7 @@ function saveParentFrom(where, extra) {   // the set-up card's fields, read from
 // ---- Change history with Undo ----
 const HIST_WORDS = { day_limit: 'Daily gem limit', month_limit: 'Monthly gem limit', ask_all: 'Ask me for every purchase', big_trade_on: 'Ask me for big trades', big_trade_amount: 'A big trade is',
   trading_on: 'Trading', email_reports: 'Email me a report', email_requests: 'Email me when a request is waiting', email_limits: 'Email me when a limit is reached', own_names: 'Typed hero names',
-  neutral_avatars: 'Neutral avatars', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Tutoring with Mirelo', tutor_mins: 'Study time a day', tutor_voice: 'Answer by voice', share_spots: 'Share waymarks and travel invites with friends', wanderers: 'Wanderers', companions: 'Companions', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
+  neutral_avatars: 'Neutral avatars', daytime_only: 'Daytime only', sky_on: 'Sky travel', sky_gems: 'Buy sky tickets with gems', dungeon_max: 'How intense dungeons can be', dungeons_on: 'Dungeons', leaderboard_on: 'Leaderboards', castle_chats: 'Castle chats', chat_spark_cap: 'Extra chats a day from sparks', mirelo_live: 'Tutoring with Mirelo', tutor_mins: 'Study time a day', tutor_voice: 'Answer by voice', share_spots: 'Share waymarks and travel invites with friends', wanderers: 'Wanderers', companions: 'Companions', friends: 'Friends', friends_show: 'Show as online or offline', join_worlds: 'Join other worlds', join_open: 'Join Open and Dreneric worlds', share_world: "Share my child's world", open_worlds: 'Let my child make an Open world', together: 'Playing together', dragons: 'Dragons', calm: 'Calm motion', power_ups: 'Power-ups', learn: 'Learning level', play_mode: 'Play time days', play_mins: 'Daily play time', play_bedtime: 'Bedtime', play_scope: 'Count play time on', subjects: 'What quiz friends teach' };
 const histVal = (k, v) => k === 'subjects' ? subjHistWords(v) : k === 'play_mins' && v ? (() => { try { const m = JSON.parse(v); return PLAY_DAYS_WEB.map((d, i) => d.slice(0, 3) + ' ' + (m[i] ? m[i] + ' min' : 'no limit')).join(', '); } catch (e) { return v; } })() : k === 'play_bedtime' && v !== null && v !== undefined ? (v === '0' ? 'Off' : playClockWeb(Number(v))) : v === null || v === undefined ? 'not set' : v === 'true' ? 'On' : v === 'false' ? 'Off' : k === 'learn' ? 'a new level' : (k.endsWith('limit') && v === '0') ? 'No limit' : v === 'high' ? 'Stay high' : v === 'choose' ? 'Let my child choose' : k === 'friends_show' && v === 'on' ? 'Always online' : k === 'friends_show' && v === 'off' ? 'Always offline' : v === 'on' ? 'On' : v === 'off' ? 'Off' : v;
 async function loadHistory() {
   const { data, error } = await sb.from('parent_changes').select('id,key,old_value,new_value,changed_at,from_where,device').order('changed_at', { ascending: false }).limit(200);
