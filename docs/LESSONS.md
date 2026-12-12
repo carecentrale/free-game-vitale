@@ -174,3 +174,6 @@ Read this before building anything new. Each line is a rule learned from a bug t
 
 ## Android build steps (0.6.275)
 - `package.json`'s `capacitor:sync:after` runs on the laptop in its own work folder, which has `www/` and `package.json` but no `scripts/`: a hook step must not call a repository script by path (0.6.272's `node scripts/app-music.mjs` stopped every Play build). Keep every step inside the hook's one `node -e` code; `app-icon.test.mjs` and `more-music.test.mjs` check it.
+
+## Google Play releases (12 Dec 2026, the Play review rule)
+- Every new release to a reviewed Play track (closed testing, Early access, open testing, production) cancels and restarts Google's review. On 11 Dec the automatic build sent each of 9 releases in 70 minutes to closed testing, so the review restarted 9 times and nothing was approved. An automatic step sends to internal testing only; a reviewed track gets one send a Toronto day, bundled, never while a review is in progress (`ERROR_IF_IN_REVIEW` on every save), and never in the same edit as internal testing. Only `override crash`, `override safety` (the release note says so) or `override nicola` may restart a review. A new release step must follow this, and any Google Play edit outside `play-release.mjs` too (`upload-play.mjs` saves with the same flag).

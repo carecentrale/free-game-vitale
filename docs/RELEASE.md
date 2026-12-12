@@ -47,11 +47,34 @@ To upload a file that is already built: in the build tools folder, `node upload-
 The build laptop's `play-release.mjs` (in the build tools folder, with its tests in `tests\play-release.test.mjs`) talks to the
 Google Play Developer Publishing API. It needs nothing installed beyond Node.js.
 
+- **The Play review rule (the PM, 12 Dec 2026).** Google reviews closed testing, Early access, open testing and production,
+  and every new release to one of them cancels and restarts the review in progress (on 11 Dec, 9 releases between 2:09 and
+  3:19 PM Toronto restarted it 9 times, so nothing could be approved). So:
+  1. Before any Play release, check for a review in progress (Publishing overview, or the Publishing API). The tool saves
+     every edit with `changesInReviewBehavior=ERROR_IF_IN_REVIEW`: while a review is in progress Google refuses the save,
+     nothing changes and the run ends with `PLAY QUEUED` (exit 3). The build then waits; `remote-build.sh internal
+     <version>` sends a held build to internal testing later.
+  2. Closed testing and Early access at most once a day (Toronto day), only when no review is running, with the day's
+     builds bundled into one release (the newest version carries them all). The tool refuses a second send to closed
+     testing, Early access, open testing or production on the same day (its log and this repository's
+     `docs/PLAY_RELEASES.md`).
+  3. Internal testing needs no review: every build goes there by itself, but never in the same edit as a closed or Early
+     access change (the tool checks every edit before saving).
+  4. Never cancel or restart a review without Nicola's yes (`override nicola`). Exception: a crash or safety fix
+     (`override crash`, `override safety`), and the release note says so (the tool refuses otherwise).
+  5. Early access stays on its approved build until the PM or Nicola says to update it; it is never an automatic send.
+  6. After each send, the builder logs the time (Toronto), tracks and version in the CHANGELOG release section, and the
+     laptop's line goes into `docs/PLAY_RELEASES.md`.
 - **Every build** (`build-android.ps1 -Upload`, so every `full` and `quick`, the automatic build after a release included):
-  one edit puts the build on **internal testing and closed testing (alpha)**, named by its version, with the release note
-  `docs/play/release-note.txt` (the version's What has changed lines, written by `scripts/site-pages.mjs`; at most 500
-  characters, no promotion: the tool refuses otherwise). If the release key does not work, the old key uploads to internal
-  testing as before and the status says "Closed testing not reached".
+  one edit puts the build on **internal testing only** (since 12 Dec 2026, the Play review rule), named by its version,
+  with the release note `docs/play/release-note.txt` (the version's What has changed lines, written by
+  `scripts/site-pages.mjs`; at most 500 characters, no promotion: the tool refuses otherwise). If the release key does not
+  work, the old key uploads to internal testing as before (it never cancels a review either); a review in progress
+  (`PLAY QUEUED`) does not fall back to the old key.
+- **Closed testing (alpha), once a day at most**: `remote-build.sh closed 0.6.260 0.6.260` (typed twice) takes the
+  version's build from internal testing (nothing is uploaded again) and puts it on closed testing, when no review is
+  running and nothing went to a reviewed track that day. Add `override crash`, `override safety` or `override nicola` at
+  the end only as rule 4 says.
 - **Early access (SPEC-135, 10 Dec 2026), before the first production release only, on Nicola's word for that version**
   ("early access X"): Play Console allows open testing only in countries that already have a production release, so the
   launch uses Google's Early access track instead. The track "Early access" was made once in Play Console on 10 Dec 2026

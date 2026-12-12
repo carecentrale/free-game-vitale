@@ -49,13 +49,15 @@ test('key scan: .gitignore keeps key files out by name, whatever they are called
   }
 });
 
-test('release settings: 20% first, 2 days before 100%, 7 days on open testing first, every build to internal and closed testing (alpha), en-US', () => {
+test('release settings: 20% first, 2 days before 100%, 7 days on open testing first, every build to internal testing ONLY (Play review rule, 12 Dec 2026), en-US', () => {
   const s = JSON.parse(read('docs/play/release-settings.json'));
   assert.equal(s.firstFraction, 0.2);
   assert.equal(s.waitDays, 2);
   assert.equal(s.openDays, 7, 'SPEC-134: at least 7 days on open testing before production');
   assert.equal(s.earlyTrack, 'Early access', 'SPEC-135: the Early access track made in Play Console on 10 Dec 2026');
-  assert.deepEqual(s.testingTracks, ['internal', 'alpha']);
+  // The Play review rule (the PM, 12 Dec 2026): every send to closed testing restarts Google's review, so a build goes to
+  // internal testing only by itself. The laptop tool installed before the rule still reads this list, so it matters there too.
+  assert.deepEqual(s.testingTracks, ['internal']);
   assert.equal(s.language, 'en-US');
 });
 
@@ -100,4 +102,19 @@ test('SPEC-114 version 4: the website badge and "Get the Android app" stay off d
   // Step 9: PLAY_PUBLIC turns on only after Google approves the production release and Nicola presses Publish.
   // Change this test in that release (and hide the Early access answer again).
   assert.match(read('scripts/site-pages.mjs'), /export const PLAY_PUBLIC = false;/);
+});
+
+test('the Play review rule (the PM, 12 Dec 2026) is written in CLAUDE.md, docs/RELEASE.md and docs/LESSONS.md', () => {
+  const claude = read('CLAUDE.md'), release = read('docs/RELEASE.md'), lessons = read('docs/LESSONS.md');
+  for (const [name, t] of [['CLAUDE.md', claude], ['docs/RELEASE.md', release]]) {
+    assert.match(t, /Play review rule/, name);
+    assert.match(t, /review in progress/i, name + ': check for a review in progress before a send');
+    assert.match(t, /once a day/i, name + ': closed testing and Early access at most once a day');
+    assert.match(t, /same edit/i, name + ': internal never in the same edit as closed or Early access');
+    assert.match(t, /override crash/, name + ': only a crash or safety fix overrides');
+    assert.match(t, /Early access stays on its approved build/i, name);
+    assert.match(t, /CHANGELOG/, name + ': each send is logged in the CHANGELOG release section');
+  }
+  assert.doesNotMatch(claude, /every build on internal AND closed testing/);
+  assert.match(lessons, /Play review/);
 });
