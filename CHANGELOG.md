@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.321: the last moon jar or flower leaves its quick bar slot (Nick's report of 12 Dec 2026: "says 0 Rosewick jars but still shows in bar")
+- **Bug**: after placing the last Rosewick jar, its quick bar slot still showed the jar with "x0".
+- **Cause**: blocks keep their slot at 0 on purpose (you dig more of them); moon flowers, moon jars and empty jars cannot be dug from the land, so the slot stayed with nothing to fill it.
+- **Fix**: `mfSlotsTidy` clears a quick bar slot (and the Recent list) of a moon flower, moon jar or empty jar when none is left: after placing, after Put in a jar and Take out, and every 0.4 seconds for games saved with an empty slot. A carried jar is put away.
+- **Tests**: browser test "SPEC-151" (an empty jar's slot is cleared). **Checked**: syntax, fast tests, the browser test. **Not checked**: Nick has not played it.
+
 ## 0.6.320: no more running on water by tapping jump (Nick, 12 Dec 2026: "Bug looks like I'm running on water when I continously jump")
 - **Cause**: holding jump in deep water swims the hero up until the middle of the body leaves the water. For that moment the game no longer counted the hero as in the water, so the next tap gave the double jump (the extra jump just after leaving the water), walking speed instead of swimming speed, and running if it was on. Tapping again and again hopped the hero across the lake.
 - **Fix**: `overDeepWater` (in "Double jump and climbing: the rules") says the feet are in or up to 2 blocks above water at least 2 blocks deep. While the hero has just been in the water and is in the air there (`surf` in `update`), it counts as swimming: swimming speed (0.6 of walking), no running (`runBlocked` gives `swim`), no second jump unless pressed against a shore (so climbing out still works), and the 3D hero shows the swim or tread move, not the jump.

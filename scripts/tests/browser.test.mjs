@@ -9281,6 +9281,9 @@ test('SPEC-151: a planted moon flower is a block with moonmotes and a light from
       out.cardBefore = M.cardOf(patch);
       out.pick1 = M.pick('m:test:1', 'pink'); out.pick2 = M.pick('m:test:1', 'pink'); out.rested = M.rested('m:test:1');
       out.cardAfter = M.cardOf(patch);
+      // 0.6.321 (Nick's report of 12 Dec 2026): the last jar or flower used leaves its quick bar slot
+      g.inv.jar_pink = 1; g.toQuick('jar_pink'); out.inBar = g.qb.includes('jar_pink');
+      g.inv.jar_pink = 0; out.tidied = M.tidy(); out.afterBar = g.qb.includes('jar_pink');
       out.readyMs = M.readyMs(); out.w1 = M.readyWords(3725000); out.w2 = M.readyWords(65000);
       return out;
     });
@@ -9296,6 +9299,7 @@ test('SPEC-151: a planted moon flower is a block with moonmotes and a light from
     assert.ok(j.rested);
     assert.ok(!/data-mf="seed"/.test(j.cardAfter) && /Still growing/.test(j.cardAfter) && /data-mfcount(="")?>Ready in /.test(j.cardAfter), 'a picked patch: no Pick button, Still growing and a countdown');
     // 0.6.319 (Nick, 12 Dec 2026): the countdown to the next day (Toronto), in hours and minutes, then minutes and seconds
+    assert.ok(j.inBar && j.tidied && !j.afterBar, 'an empty moon jar slot is cleared: ' + JSON.stringify([j.inBar, j.tidied, j.afterBar]));
     assert.ok(j.readyMs > 0 && j.readyMs <= 25 * 3600000, 'ready by the next day: ' + j.readyMs);
     assert.equal(j.w1, 'Ready in 1 h 2 min'); assert.equal(j.w2, 'Ready in 1 min 5 s');
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);

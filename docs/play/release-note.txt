@@ -1,1 +1,1 @@
-Tapping jump again and again in deep water no longer hops your hero across the water. At the surface your hero keeps swimming: swimming speed, no running and no double jump. Swim to the shore and hold jump to climb out.
+When you use your last moon jar or moon flower, its quick bar slot is now empty again instead of showing x0.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.320">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.321">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -10290,6 +10290,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.321', title: 'Moon jars leave the quick bar', items: [
+    'When you use your last moon jar or moon flower, its quick bar slot is now empty again instead of showing x0.',
+  ] },
   { v: '0.6.320', title: 'Swimming, not hopping', items: [
     'Tapping jump again and again in deep water no longer hops your hero across the water. At the surface your hero keeps swimming: swimming speed, no running and no double jump. Swim to the shore and hold jump to climb out.',
   ] },
@@ -12046,7 +12049,7 @@ function placeCell(x, y, z, forceId) {
   renderUI();
   tutEvent('place');
   playStat('built');   // SPEC-092: today's numbers
-  if (item.mf || item.mfJar) mfPlaced(x, y, z, item.block);   // SPEC-151: the moonmotes come
+  if (item.mf || item.mfJar) { mfPlaced(x, y, z, item.block); mfSlotsTidy(); }   // SPEC-151: the moonmotes come; 0.6.321: the last one leaves its slot
 }
 
 // ---- Fights: hold on an enemy with the sword to hit it. Enemies never hurt the player. ----
@@ -26020,7 +26023,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.320';
+const VERSION = '0.6.321';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30880,6 +30883,7 @@ function mfFrame(dt) {
   mfSrcT -= dt;
   if (mfSrcT <= 0) {
     mfSrcT = 0.4;
+    mfSlotsTidy();   // also an empty slot kept in a game saved before 0.6.321
     mfSrc = mfGather();
     const sig = (mfModelsReady ? 'r' : '') + mfSrc.map(s => s.key + (s.mount ? s.mount.m : '') + (s.pot ? 'p' : '')).join('|');
     if (sig !== mfSig) { mfSig = sig; mfDraw(mfSrc); }
@@ -31007,13 +31011,13 @@ function mfToJar(kind, planted) {
   if (!(inv.jar_empty > 0)) return MF_TEXT.needJar;
   if (planted) { const t = get(planted.cx, planted.cy, planted.cz); if (!mfIsGlow(t) || mfIsJar(t)) return ''; setBlock(planted.cx, planted.cy, planted.cz, T.AIR); shareBlock(planted.cx, planted.cy, planted.cz, T.AIR); mfSrcT = 0; }
   else { if (!(inv[MF_ITEM[kind]] > 0)) return ''; inv[MF_ITEM[kind]]--; }
-  inv.jar_empty--; addItem(MF_JAR[kind], 1); sfx('gem'); renderUI(); saveGame();
+  inv.jar_empty--; addItem(MF_JAR[kind], 1); mfSlotsTidy(); sfx('gem'); renderUI(); saveGame();
   return fillWords(MF_TEXT.inJar, { name: mfName(kind) });
 }
 function mfFromJar(kind) {
   if (!(inv[MF_JAR[kind]] > 0)) return '';
   if (!mfBagRoom(1)) return MF_TEXT.bagFull;
-  inv[MF_JAR[kind]]--; addItem(MF_ITEM[kind], 1); addItem('jar_empty', 1); sfx('tap'); renderUI(); saveGame();
+  inv[MF_JAR[kind]]--; addItem(MF_ITEM[kind], 1); addItem('jar_empty', 1); mfSlotsTidy(); sfx('tap'); renderUI(); saveGame();
   return fillWords(MF_TEXT.outJar, { name: mfName(kind) });
 }
 // ---- The Merchant's moon flowers (part D and H): gems through the ledger, the grown-up's gem limits and Ask a grown-up ----
@@ -31160,6 +31164,17 @@ birdCardEl.addEventListener('click', e => {
   if (act === 'take') { msg = mfTakeCastleJar(s); if (msg !== MF_TEXT.castleNo && msg !== MF_TEXT.bagFull) { closeBirdCard(); say(msg, 3500); return; } }
   mfCard(s, msg);
 });
+// 0.6.321 (Nick's report of 12 Dec 2026, "says 0 Rosewick jars but still shows in bar"): moon flowers, jars and empty jars
+// cannot be dug from the land like blocks, so when the last one is used its quick bar slot is cleared (and the carried jar put away)
+const mfGone = id => typeof id === 'string' && /^(mf|jar)_(gold|pink|blue|empty)$/.test(id) && !(inv[id] > 0);
+function mfSlotsTidy() {
+  if (!qb.some(mfGone) && !recent.some(mfGone)) return false;
+  for (let i = 0; i < qb.length; i++) if (mfGone(qb[i])) qb[i] = null;
+  recent = recent.filter(id => !mfGone(id));
+  if (mfCarry && !(inv[mfCarry] > 0)) mfCarry = null;
+  updateHand(); renderUI();
+  return true;
+}
 // One seedling a day from each wild patch (the Toronto day of the trusted clock)
 function mfPatchReadyMs() {
   const t = trustedNow(), d = torontoDay(t);
@@ -38983,7 +38998,7 @@ window.gameTest = {
   // Sky travel (0.6.140, EPIC-5): the plan, the airships now, the hero's sky things, and the panels and actions
   crew: gameTestCrew,   // SPEC-146
   things: gameTestThings,   // SPEC-147
-  mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length, bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), rested: id => mfPatchRested(id), readyMs: () => mfPatchReadyMs(), readyWords: ms => mfReadyWords(ms), cardOf: s => { mfCard(s); const h = birdCardEl.innerHTML; closeBirdCard(); return h; }, buy: id => mfBuy(id), shop: () => mfShopHtml(), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
+  mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length, bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), rested: id => mfPatchRested(id), tidy: () => mfSlotsTidy(), readyMs: () => mfPatchReadyMs(), readyWords: ms => mfReadyWords(ms), cardOf: s => { mfCard(s); const h = birdCardEl.innerHTML; closeBirdCard(); return h; }, buy: id => mfBuy(id), shop: () => mfShopHtml(), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },
   sky: { plan: () => { const P = skyPlan(); return { harbours: P.harbours.map(h => ({ id: h.id, x: h.x, z: h.z, gy: h.gy, name: h.name, land: h.land })), stops: P.stops.map(s => ({ id: s.id, kind: s.kind, x: s.x, z: s.z, deck: s.deck, land: s.land })), islands: P.islands.map(I => ({ id: I.id, kind: I.kind, x: I.x, z: I.z, R: I.R, top: I.top, depth: I.depth })), n: P.n, ships: P.ships, legS: P.legS }; },
     ships: t => { const P = skyPlan(); return Array.from({ length: P.ships }, (_, j) => skyShipNow(j, t)); }, hero: () => JSON.parse(JSON.stringify({ ...skyHero, tickets: skyTickets(), umbrella: inv.umbrella || 0, ride: skyRide, float: skyFloat })),
     give: n => { inv.sky_ticket = skyTickets() + n; renderUI(); }, items: (o) => { for (const [k, v] of Object.entries(o)) inv[k] = v; renderUI(); }, setHero: o => Object.assign(skyHero, o), gemsSet: n => { const d = n - (inv.gem || 0); if (d) gemChange(d, 'test'); return inv.gem || 0; }, gemsNow: () => inv.gem || 0, gems: n => { gemChange(n, 'admin_fix'); renderUI(); },
