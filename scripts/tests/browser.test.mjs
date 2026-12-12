@@ -376,6 +376,34 @@ test('from the water, holding right and jump climbs out onto the shore', { skip,
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [shoreGame()] }));
 
+// Bug of 12 Dec 2026 ("running on water"): holding forward and tapping jump again and again in a lake must not hop across
+// the water: at the surface the hero keeps swimming speed (0.6 of walking) and gets no second jump
+test('bug 12 Dec 2026: tapping jump in deep water swims, it does not hop across the water', { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => { const p = window.gameProbe(); return Math.abs(p.px - (199960 + 0.5)) < 0.01; }, null, { timeout: 60000 });
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      g.setYaw(0);
+      key('keydown', 'KeyW');
+      let fast = 0, up = 0, out = 0, prev = window.gameProbe();
+      for (let i = 0; i < 240; i++) {   // 4 s of game time: jump held for 6 frames, let go for 6
+        if (i % 12 === 0) key('keydown', 'Space'); else if (i % 12 === 6) key('keyup', 'Space');
+        g.stepFrames([1 / 60]);
+        const p = window.gameProbe(), step = Math.hypot(p.px - prev.px, p.pz - prev.pz) * 60;
+        if (p.py + 0.8 > 9) out++;   // the middle of the body above the water (out of the water)
+        if (step > 5 * 0.6 + 0.05) fast = Math.max(fast, step);
+        if (p.vy > 4.01) up = Math.max(up, p.vy);
+        prev = p;
+      }
+      key('keyup', 'Space'); key('keyup', 'KeyW');
+      return { fast, up, out };
+    });
+    assert.ok(r.out > 0, 'the hero should bob up out of the water now and then: ' + JSON.stringify(r));
+    assert.equal(r.fast, 0, 'faster than swimming at the surface (blocks a second): ' + r.fast);
+    assert.equal(r.up, 0, 'a second jump from the water (upward speed): ' + r.up);
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [swimGame()] }));
+
 // ---- Game rules: enemies, damage, gear, durability, drops, parts and old saves ----
 // These call the game's own rules through window.gameTest (a read-only hook, see the game file).
 

@@ -102,6 +102,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A jump can carry a running hero much further than it lifts: a second jump tapped late nearly doubles the distance in the air. Before a jump change, check every gap a puzzle relies on (lava rows, pits), not only wall heights (0.6.190, SPEC-101).
 
 - Characters that move by the clock (wanderers, 0.6.312): a walking animation needs walking speed (about 1.6 blocks a second), the drawn height comes from the ground under where the body is drawn (not where it is heading), and a planned walk must go round castles and steps of more than one block (`wanRoute`), using the land-maker's ground only so every device agrees.
+- A state checked at one point of the body (in water: the middle) flickers at its edge: a hero bobbing at the surface is out of the water for a moment. Give a move's rules (speed, running, extra jumps) the in-between state too (`overDeepWater`, 0.6.320), and test it by tapping, not only holding, the button.
 - Esc and Back close an open card before they end a mode (catapult, map): check `anyPanelOpen()` before stepping a hero out of anything (0.6.317).
 
 ## Hints, words and buttons

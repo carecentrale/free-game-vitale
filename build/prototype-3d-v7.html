@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.319">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.320">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -7854,6 +7854,17 @@ function monEasyWay(isSolid, x, y, z, tx, tz, wantY, r, room) {
 // How long a monster takes to pull itself up a 2-block ledge: strong ones (power 3 and up) are quick, Goblins and Imps
 // scramble. A one-block step is a hop.
 const monClimbTime = (power, up) => up <= 1.05 ? 0.25 : power >= 3 ? CLIMB.monFast : CLIMB.monSlow;
+// Over deep water (bug of 12 Dec 2026, "running on water"): the feet at (x, y, z) are in or just above water at least 2 blocks
+// deep (the deep-water rule of the 3D heroes), with only air between. A hero bobbing up out of the water there is still swimming:
+// swimming speed, no running and no second jump, so tapping jump at the surface cannot hop across a lake.
+function overDeepWater(x, y, z) {
+  const fx = Math.floor(x), fz = Math.floor(z);
+  let k = Math.floor(y);
+  for (let n = 0; n < 2 && k >= 0 && get(fx, k, fz) === T.AIR; n++) k--;   // up to 2 blocks of air under the feet
+  let d = 0;
+  for (; k >= 0 && d < 2 && get(fx, k, fz) === T.WATER; k--) d++;
+  return d >= 2;
+}
 // ---- end of double jump and climbing rules ----
 // ---- Run and stamina: the rules (0.6.298, SPEC-143) ----
 // The owner's numbers: the "Running and stamina" card (owner only), part 'run' of the Market settings, read with the rest
@@ -10279,6 +10290,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.320', title: 'Swimming, not hopping', items: [
+    'Tapping jump again and again in deep water no longer hops your hero across the water. At the surface your hero keeps swimming: swimming speed, no running and no double jump. Swim to the shore and hold jump to climb out.',
+  ] },
   { v: '0.6.319', title: 'Moon gardens grow back', items: [
     'After you pick a seedling from a wild moon garden, its flowers turn into little green stubs until tomorrow. Tap it to see how long until a new seedling is ready.',
   ] },
@@ -17899,9 +17913,11 @@ function update(dt) {
   if (inWater && wasInWater === false) sfx('splash');
   wasInWater = inWater;
   wetT = inWater ? 4 : Math.max(0, wetT - dt);
-  const runF = runTick(dt, Math.min(1, Math.hypot(sx, sz)), { swim: inWater, raft: !dunP && (raftOn || !!raftRide), sky: !!(skyRide && skyRide.j !== undefined), glide: !!skyFloat,
+  // Bobbing up at the surface of deep water still counts as swimming (bug of 12 Dec 2026: tapping jump there let the hero hop across a lake at running speed)
+  const surf = !inWater && !onGround && wetT > 0 && !dunP && overDeepWater(px, py, pz);
+  const runF = runTick(dt, Math.min(1, Math.hypot(sx, sz)), { swim: inWater || surf, raft: !dunP && (raftOn || !!raftRide), sky: !!(skyRide && skyRide.j !== undefined), glide: !!skyFloat,
     cat: !!catAt, ledge: !!heroLedge, go: !!goWay, panel: anyPanelOpen(), below: !!dunP });   // running (SPEC-143): 1.4 times, never above run_max_speed
-  const walkTop = SPEED * (inWater ? 0.6 : 1) * (puOn('run') ? PU_RUN : 1);   // Quick feet (SPEC-050 F)
+  const walkTop = SPEED * (inWater || surf ? 0.6 : 1) * (puOn('run') ? PU_RUN : 1);   // Quick feet (SPEC-050 F)
   const speed = (runF > 1 ? runTop(walkTop) : walkTop) / norm;
   vx = wx * speed;
   vz = wz * speed;
@@ -17921,7 +17937,7 @@ function update(dt) {
   const jd = !catAt && (k('Space') || touch.J || pad.J || !!(goWay && blocked && onGround));   // walking to a tapped spot hops up a one-block step (0.6.185)
   if (onGround || inWater) { airJumpLeft = CLIMB.on ? CLIMB.air : 1; jumpFrom = py; jumped = inWater; }   // the extra jump comes back when you land or are in water
   if (jd && !jumpHeld && onGround) { vy = JUMP * (puOn('jump') ? PU_JUMP : 1); onGround = false; squash = 1; sfx('jump'); jumped = true; jumpFrom = py; }   // Spring berries (SPEC-050 F)
-  else if (jd && !jumpHeld && !onGround && airJumpLeft > 0 && (CLIMB.on ? djAllowed(inWater) : wetT > 0)) {
+  else if (jd && !jumpHeld && !onGround && airJumpLeft > 0 && (!surf || blocked) && (CLIMB.on ? djAllowed(inWater) : wetT > 0)) {   // over deep water: only against a shore
     if (CLIMB.on) { vy = djSpeed(py, jumpFrom); heroDoubleJump(); }   // the double jump (0.6.190, SPEC-101): Spring berries boost the first jump only
     else vy = AIR_JUMP;   // the old extra jump, just after leaving the water (the owner's switch off)
     airJumpLeft--; squash = 1; sfx('jump');
@@ -18022,7 +18038,7 @@ function update(dt) {
   const sq = squash * 0.2;
   avatar.position.set(px, py, pz);
   avatar.scale.set(1 + sq, 1 - sq, 1 + sq);
-  try { hero3Tick(dt, inWater); } catch (e) { logError(e, '3D hero'); }   // the 3D heroes and their moves (0.6.161, SPEC-078)
+  try { hero3Tick(dt, inWater, surf); } catch (e) { logError(e, '3D hero'); }   // the 3D heroes and their moves (0.6.161, SPEC-078)
 
   // Safety net (0.6.171, Nick's purple screen): back up in the world, never left out in the Underhum's box
   unstuckTick(dt);   // never stuck in the ground (0.6.198)
@@ -26004,7 +26020,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.319';
+const VERSION = '0.6.320';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -37797,7 +37813,7 @@ function hero3Hold(st, what, color) {
 var hero3Cast = 0, hero3LodT = 0, hero3Swing = 0, hero3Arm = 0;   // var: read by code that can run before this block (0.6.161)
 function hero3MyLook() { return hero3Of(profile, myLook); }
 // Every frame: this child's hero (always 3D) and the other heroes (3D near, the box far or on a slow device)
-function hero3Tick(dt, inWater) {
+function hero3Tick(dt, inWater, surf) {
   if (!profile) return;
   if (!profile.h3) {   // a hero saved before 0.6.161: the nearest 3D look, once (SPEC-078 part C); the child can change it in Settings > Me
     const l = hero3Of(profile, myLook); profile.h3 = { f: l.f, h: l.h, s: l.s };
@@ -37815,7 +37831,7 @@ function hero3Tick(dt, inWater) {
   const hold = tplOf(id) === 'pick' ? 'pick' : tplOf(id) === 'axe' ? 'axe' : kind === 'weapon' || swordShown ? 'sword' : kind === 'spell' ? 'spell' : (kind === 'block' || kind === 'gem') ? 'cube' : '';
   const once = swingT > hero3Swing + 0.01 || (fight && me.ready && me.onceT <= 0) ? 'sword' : hero3Cast ? 'cast' : armSwing > hero3Arm + 0.01 ? 'use' : '';   // a new sword swing (or holding on a monster), a cast, placing a block
   hero3Cast = 0; hero3Swing = swingT; hero3Arm = armSwing;
-  const speed = Math.hypot(vx, vz), swim = inWater && waterDepthAt(px, py, pz) >= 2;
+  const speed = Math.hypot(vx, vz), swim = !!surf || inWater && waterDepthAt(px, py, pz) >= 2;   // bobbing at the surface of deep water swims too (12 Dec 2026)
   let base = hero3Base(speed, !onGround && !swim, swim);
   if ((digging || (chopping && chopping.s >= CHOP_HOLD)) && !swim) base = 'dig';
   const climbOnce = hero3Up ? 'use' : hero3Dj ? 'jump' : '';   // the pull-up (Interact, until the PM's climb clip comes) or the second jump (SPEC-101)

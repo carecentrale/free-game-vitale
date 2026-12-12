@@ -84,7 +84,7 @@ test('the moves: swim only in water 2 blocks deep, a jump in the air, run, walk,
   const base = vm.runInContext(block.slice(block.indexOf('function hero3Base('), block.indexOf('function hero3Step(')) + '; hero3Base', ctx);
   assert.equal(base(3, false, true), 'swim'); assert.equal(base(0, false, true), 'tread'); assert.equal(base(5, true, false), 'jump');
   assert.equal(base(5, false, false), 'run'); assert.equal(base(2, false, false), 'walk'); assert.equal(base(0, false, false), 'idle');
-  assert.match(block, /const speed = Math\.hypot\(vx, vz\), swim = inWater && waterDepthAt\(px, py, pz\) >= 2;/, 'in shallow water the hero walks');
+  assert.match(block, /const speed = Math\.hypot\(vx, vz\), swim = !!surf \|\| inWater && waterDepthAt\(px, py, pz\) >= 2;/, 'in shallow water the hero walks; bobbing at the top of deep water swims (12 Dec 2026)');
   assert.match(block, /if \(fps < HERO3_FLOOR\) hero3Budget = Math\.max\(0, Math\.min\(hero3Budget, HERO3\.most\) - 1\);/, 'far heroes drawn simpler first on a slow device');
   assert.match(block, /Math\.hypot\(o\.x - px, o\.z - pz\) <= HERO3\.far\)\.sort\([^\n]+\.slice\(0, Math\.min\(HERO3\.most, hero3Budget\)\)/);
   assert.match(block, /const HERO3_DIR = '\/models\/heroes\/', HERO3_SIZE = 0\.82, HERO3_FLOOR = 30;/);

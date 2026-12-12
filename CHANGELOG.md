@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.320: no more running on water by tapping jump (Nick, 12 Dec 2026: "Bug looks like I'm running on water when I continously jump")
+- **Cause**: holding jump in deep water swims the hero up until the middle of the body leaves the water. For that moment the game no longer counted the hero as in the water, so the next tap gave the double jump (the extra jump just after leaving the water), walking speed instead of swimming speed, and running if it was on. Tapping again and again hopped the hero across the lake.
+- **Fix**: `overDeepWater` (in "Double jump and climbing: the rules") says the feet are in or up to 2 blocks above water at least 2 blocks deep. While the hero has just been in the water and is in the air there (`surf` in `update`), it counts as swimming: swimming speed (0.6 of walking), no running (`runBlocked` gives `swim`), no second jump unless pressed against a shore (so climbing out still works), and the 3D hero shows the swim or tread move, not the jump.
+- **Guide**: "Water and swimming" says bobbing at the top of deep water is still swimming.
+- **Tests**: `scripts/tests/double-jump.test.mjs` (the deep-water rule on the test lake, dry land, high above the water, and the game's use of it); browser test "bug 12 Dec 2026: tapping jump in deep water swims" (4 s of forward and tapping jump in the lake: never faster than swimming, no second jump; it failed on 0.6.319 at 5 blocks a second). **Checked**: syntax, fast tests, that browser test and the swimming, climbing-out, extra-jump, SPEC-101, SPEC-097 and SPEC-143 browser tests. **Not checked**: Nick has not played it.
+
 ## 0.6.319: picked moon gardens show green stubs and a countdown (Nick, 12 Dec 2026: "Resting sounds off for flowers maybe show a visible difference...minus the flower and just have a green stub and then show a cool down time... You can state 'Still Growing' instead of resting.")
 - A wild moon garden this hero picked from today is drawn as short green stems with no petals, with no moonmotes and no light (`rested` in `mfGather`, `stub` in `mfDraw`).
 - Its card says "Still growing! You picked the seedling here today, and a new one grows by tomorrow." and counts down to the next Toronto day ("Ready in 5 h 12 min", then minutes and seconds), once a second while the card is open (`mfPatchReadyMs`, `mfReadyWords`). At the new day the card offers Pick a seedling again by itself.

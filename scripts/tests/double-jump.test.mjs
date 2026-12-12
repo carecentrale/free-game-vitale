@@ -18,7 +18,7 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const game = read('build/prototype-3d-v7.html'), admin = portalPage('build'), events = read('docs/EVENTS.md');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ CLIMB, setClimbSettings, djSpeed, ledgeTop, monEasyWay, monClimbTime, JUMP, GRAV, HH, JUMP_PEAK, CLIMB_CATCH, MON_REACH,
-  initWorld, get, groundY, T, CENTER, dunFloorPlan, setDunSettings, dunCellAt, DC, DUN_FL, DUN_W, DUN_WS, DUN_LOW_WALL, DUN_LAVA_GAP, DUN_LAVA_ROOF, SPEED })`;
+  initWorld, get, groundY, T, CENTER, dunFloorPlan, setDunSettings, dunCellAt, DC, DUN_FL, DUN_W, DUN_WS, DUN_LOW_WALL, DUN_LAVA_GAP, DUN_LAVA_ROOF, SPEED, overDeepWater })`;
 const ctx = vm.createContext({ txt, Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object, Intl, Date,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
 const W = vm.runInContext(game.slice(start, end) + api, ctx);
@@ -175,4 +175,27 @@ test('SPEC-101: records and presence: climb (game words) and mv are listed; the 
 test('SPEC-101: the first-time tip says Tap JUMP twice (Space on a computer), once per hero, kept with the hero\'s saved game', () => {
   assert.match(game, /isTouch \? txt\('Two blocks high\? Tap JUMP twice to climb up!'\) : txt\('Two blocks high\? Press Space twice to climb up!'\)/);
   assert.match(game, /profile\.djTip = 1;/);
+});
+
+// Bug of 12 Dec 2026 (Nick: "looks like I'm running on water when I continuously jump"): bobbing up at the surface of a lake,
+// tapping jump gave the second jump and full walking or running speed, so the hero hopped across the water. Over deep water
+// the hero keeps swimming: swimming speed, no running, no second jump unless pressed against a shore.
+test('bug 12 Dec 2026: over deep water the hero keeps swimming: no second jump, no running, swimming speed', () => {
+  W.initWorld(4242);
+  // The lake of the browser tests (column 199960, 200040 in seed 4242: sand at 3, water from 4 to 8)
+  assert.equal(W.get(199960, 8, 200040), W.T.WATER);
+  assert.equal(W.overDeepWater(199960.5, 8.5, 200040.5), true, 'in the water');
+  assert.equal(W.overDeepWater(199960.5, 9.3, 200040.5), true, 'bobbing just above the surface');
+  assert.equal(W.overDeepWater(199960.5, 10.6, 200040.5), true, 'a hop above the surface');
+  assert.equal(W.overDeepWater(199960.5, 12.2, 200040.5), false, 'high above: a jump from a cliff, not swimming');
+  // Dry land and shallow water are not deep water
+  const g = W.groundY(200000, 200000);
+  assert.notEqual(W.get(200000, g, 200000), W.T.WATER);
+  assert.equal(W.overDeepWater(200000.5, g + 1.2, 200000.5), false, 'over dry land');
+  // In the game: the surface counts as swimming for running, speed, the second jump and the 3D hero
+  assert.match(game, /const surf = !inWater && !onGround && wetT > 0 && !dunP && overDeepWater\(px, py, pz\);/);
+  assert.match(game, /runTick\(dt, [^\n]*\{ swim: inWater \|\| surf,/);
+  assert.match(game, /const walkTop = SPEED \* \(inWater \|\| surf \? 0\.6 : 1\)/);
+  assert.match(game, /airJumpLeft > 0 && \(!surf \|\| blocked\) &&/);
+  assert.match(game, /hero3Tick\(dt, inWater, surf\)/);
 });
