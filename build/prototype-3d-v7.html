@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.333">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.334">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -4480,6 +4480,98 @@ function sterSpot(G, night) {
   return { p, yaw: p[0] > 0 ? Math.PI / 2 : -Math.PI / 2 };
 }
 // ---- end of Sterrow and the Long Glass rules ----
+// ---- Tap the sky: the rules (SPEC-159, EPIC-20) ----
+// A tap on the open sky picks the nearest sky thing within 6 degrees of the finger; its card shows the Lore Keeper's line
+// (SUP-023 parts 1, 2 and 7, word for word), one true fact at the child's level and a NASA photo of the real thing. The
+// facts are the PM's table (www/data/sky_facts.csv, copied here so every line can be translated; a test checks the two
+// match). Every first find goes into the Sky book (a side of the Ringbook), kept with the saved game; Sky watcher badges
+// count the finds, the Long Glass kinds (SPEC-160) and Bead Night (SPEC-157). Rows keep their number (no): a saved book
+// holds the numbers, so a new thing is a new row at the end, never a row moved. Nothing is sent and no record is made.
+const SB_THINGS = [
+  {"no": 1, "id": "sun", "kind": "sun", "group": "near", "thing": "The Sun", "name": "The Sun", "line": "The Sun: Old Hum's Held Note, sung all day without a breath.", "real": "The Sun", "short": "The Sun is a star. It is the closest star to us.", "full": "The Sun is a star about 150 million kilometres away. Its light takes about 8 minutes to reach us. Never look straight at it.", "photo": "gsfc_20171208_archive_e000790"},
+  {"no": 2, "id": "borda", "kind": "moon", "key": "borda", "group": "near", "thing": "Borda (amber moon)", "name": "Borda", "line": "Borda, the amber moon: the low note. Hum low and she hums back.", "real": "Earth's Moon near the horizon", "short": "The Moon looks orange when it is low in the sky.", "full": "A low Moon looks orange because its light passes through more air, which scatters the blue away. It also looks bigger low down, but that is a trick of our eyes.", "photo": "nhq202105250001"},
+  {"no": 3, "id": "onda", "kind": "moon", "key": "onda", "group": "near", "thing": "Onda (pearly moon)", "name": "Onda", "line": "Onda, the pearly moon: the middle note. She rocks the sea.", "real": "Earth's Moon", "short": "The Moon has no light of its own. It shines with sunlight.", "full": "The Moon shines by reflecting sunlight. Its grey surface is covered in craters made by rocks from space hitting it over billions of years.", "photo": "ksc-20240819-ph-jbs01_0022"},
+  {"no": 4, "id": "tinni", "kind": "moon", "key": "tinni", "group": "near", "thing": "Tinni (blue moon)", "name": "Tinni", "line": "Tinni, the blue moon: the high note, and the quickest dancer.", "real": "A \"blue moon\"", "short": "A \"blue moon\" means a second full moon in one month.", "full": "People say \"blue moon\" for a second full moon in one calendar month. It happens about every two to three years. The Moon only looks really blue after big fires or volcanoes put dust in the air.", "photo": "ksc-20240819-ph-jbs01_0022"},
+  {"no": 5, "id": "crossing", "kind": "crossing", "group": "near", "thing": "The Crossing", "name": "The Crossing", "line": "The Crossing: the moons take turns here, so they never bump.", "real": "A lunar or solar eclipse", "short": "When the Moon passes in front of the Sun, it is an eclipse.", "full": "In a solar eclipse the Moon passes between Earth and the Sun and blocks its light. In a lunar eclipse Earth's shadow falls on the Moon and can turn it red.", "photo": "nhq201708210100"},
+  {"no": 6, "id": "bead", "kind": "bead", "group": "near", "thing": "Tissa's Bead", "name": "Tissa's Bead", "line": "Tissa's Bead: a star that forgot to grow. Hum a high note!", "real": "Planets close together in the sky", "short": "Sometimes two bright planets look very close together.", "full": "When two planets line up from where we stand, they look close in the sky. This is called a conjunction. In space they are still millions of kilometres apart.", "photo": "pia06340"},
+  {"no": 7, "id": "morelings", "kind": "more", "group": "near", "thing": "The Morelings", "name": "The Morelings", "line": "The Morelings: one light for every one more. Count them softly!", "real": "Aurora (northern lights)", "short": "Northern lights are coloured light near the North Pole.", "full": "Auroras happen when particles from the Sun hit the air high above the poles and make it glow green, red or purple. They are seen most often in the far north and far south.", "photo": "gsfc_20171208_archive_e000614"},
+  {"no": 8, "id": "homecomer", "kind": "comet", "group": "near", "thing": "The Homecomer", "name": "The Homecomer", "line": "The Homecomer: Old Hum's first note, home every 33 years.", "real": "Halley's Comet", "short": "A comet is a ball of ice and dust with a long tail.", "full": "Halley's Comet comes back about every 76 years. As a comet nears the Sun its ice turns to gas and makes a glowing tail that points away from the Sun.", "find": 0},
+  {"no": 9, "id": "homespark", "kind": "spark", "group": "near", "thing": "A homespark", "name": "A homespark", "line": "A homespark! A crumb from the Homecomer's road. Hum it home!", "real": "A shooting star (meteor)", "short": "A shooting star is a tiny bit of space dust burning up.", "full": "Meteors are bits of dust, often smaller than a grain of sand, that burn up high in the air. In mid-November Earth passes through dust from a comet and we see the Leonid meteor shower.", "photo": "nhq202108100009"},
+  {"no": 10, "id": "roads", "kind": "roads", "group": "near", "thing": "The Star Roads", "name": "The Star Roads", "line": "The Star Roads: paths between songs. Only notes can travel them.", "real": "The Milky Way", "short": "The Milky Way is our home galaxy of stars.", "full": "The Milky Way is a giant spiral of more than 100 billion stars. On a dark night we see it as a pale band across the sky, because we look through its flat disc."},
+  {"no": 11, "id": "holdstill", "kind": "pic", "key": "The Holdstill", "group": "pics", "thing": "The Holdstill", "name": "The Holdstill", "line": "The Holdstill: the one star that stays put. It shows you north.", "real": "Polaris, the North Star", "short": "The North Star seems to stay still while the sky turns.", "full": "Polaris sits almost straight above Earth's North Pole, so it barely moves while other stars circle around it. For hundreds of years travellers used it to find north.", "photo": "jsc2012e065057"},
+  {"no": 12, "id": "firstegg", "kind": "pic", "key": "The First Egg", "group": "pics", "thing": "The First Egg", "name": "The First Egg", "line": "The First Egg: Old Hum's warmest note, kept safe in the sky.", "real": "A constellation", "short": "A star picture is called a constellation.", "full": "Constellations are patterns people see in the stars. The International Astronomical Union lists 88 official constellations that cover the whole sky.", "photo": "pia15653"},
+  {"no": 13, "id": "skimstone", "kind": "pic", "key": "The Skimstone Three", "group": "pics", "thing": "The Skimstone Three", "name": "The Skimstone Three", "line": "The Skimstone Three: three dragons sliding, never bumping.", "real": "Three stars in a row (Orion's Belt)", "short": "Three bright stars in a row are easy to spot.", "full": "The three stars of Orion's Belt look close together but are hundreds of light years apart and at different distances from us.", "photo": "pia15653"},
+  {"no": 14, "id": "longtable", "kind": "pic", "key": "The Long Table", "group": "pics", "thing": "The Long Table", "name": "The Long Table", "line": "The Long Table: see the empty seat? There's room for one more.", "real": "A star line (asterism)", "short": "Some star shapes are part of bigger star pictures.", "full": "A small pattern inside a constellation is called an asterism. The Big Dipper is an asterism inside the constellation Ursa Major, the Great Bear.", "photo": "pia15653"},
+  {"no": 15, "id": "lanternmast", "kind": "pic", "key": "The Lanternmast", "group": "pics", "thing": "The Lanternmast", "name": "The Lanternmast", "line": "The Lanternmast: follow it up to find the Holdstill.", "real": "Pointer stars", "short": "Some stars point the way to the North Star.", "full": "The two stars at the end of the Big Dipper's bowl point to Polaris. Follow the line about five times their distance apart.", "photo": "pia15653"},
+  {"no": 16, "id": "umbrella", "kind": "pic", "key": "The Umbrella", "group": "pics", "thing": "The Umbrella", "name": "The Umbrella", "line": "The Umbrella: Captain Gusterby's, open in case the stars fall.", "real": "A star cluster", "short": "Some stars are born together in a group.", "full": "A star cluster is a family of stars that formed from the same cloud of gas. The Pleiades is a cluster you can see without a telescope.", "photo": "pia09262"},
+  {"no": 17, "id": "deepfoot", "kind": "pic", "key": "The Deepfoot", "group": "pics", "thing": "The Deepfoot", "name": "The Deepfoot", "line": "The Deepfoot: an elephant so slow it takes a year to cross the sky.", "real": "A giant red star", "short": "Some stars are much bigger than the Sun.", "full": "Red giant stars like Betelgeuse are so big that if one sat where the Sun is, it would swallow the inner planets. Their red colour means they are cooler than the Sun."},
+  {"no": 18, "id": "whenkle", "kind": "pic", "key": "The Whenkle Shell", "group": "pics", "thing": "The Whenkle Shell", "name": "The Whenkle Shell", "line": "The Whenkle Shell: a spiral of stars that keeps an old song.", "real": "A spiral galaxy", "short": "Some faint smudges in the sky are whole galaxies.", "full": "The Andromeda Galaxy is about 2.5 million light years away. It is the farthest thing most people can see without a telescope.", "photo": "pia04921"},
+  {"no": 19, "id": "imphat", "kind": "pic", "key": "The Imp's Hat", "group": "pics", "thing": "The Imp's Hat", "name": "The Imp's Hat", "line": "The Imp's Hat: borrowed by an imp. Nobody asked for it back!", "real": "A twinkling star", "short": "Stars twinkle because of moving air.", "full": "Starlight bends as it passes through moving layers of air, so stars seem to twinkle and even flash colours near the horizon. In space, stars do not twinkle."},
+  {"no": 20, "id": "bell", "kind": "pic", "key": "The Keeping Bell", "group": "pics", "thing": "The Keeping Bell", "name": "The Keeping Bell", "line": "The Keeping Bell: the sky's own bell, ringing the night in.", "real": "A star nursery (nebula)", "short": "New stars are born in clouds of gas and dust.", "full": "A nebula is a huge cloud of gas and dust. Gravity pulls parts of it together until they get hot enough to become new stars."},
+  {"no": 21, "id": "lark", "kind": "pic", "key": "The Climbing Lark", "group": "pics", "thing": "The Climbing Lark", "name": "The Climbing Lark", "line": "The Climbing Lark: it climbs a little higher every spring night.", "real": "Stars rise and set", "short": "Stars rise in the east and set in the west, like the Sun.", "full": "The stars seem to move across the sky because Earth spins once a day. Different star pictures are up in different seasons as Earth goes round the Sun.", "photo": "jsc2012e065057"},
+  {"no": 22, "id": "door", "kind": "pic", "key": "The Open Door", "group": "pics", "thing": "The Open Door", "name": "The Open Door", "line": "The Open Door: a ring of stars left open, so anyone can rest.", "real": "A ring of stars (Corona Borealis)", "short": "Some star pictures make a ring.", "full": "Corona Borealis, the Northern Crown, is a half ring of stars. Its star T Coronae Borealis is a nova that flares up about every 80 years.", "photo": "pia15653"},
+  {"no": 23, "id": "circlet", "kind": "ot", "key": "circlet", "group": "far", "thing": "The Circlet", "name": "The Circlet", "line": "The Circlet: a far world wearing rings of ice pebbles.", "real": "Saturn and its rings", "short": "Saturn has huge rings made of ice.", "full": "Saturn's rings are made of billions of pieces of ice and rock. About every 15 years they turn edge-on to Earth and almost disappear from view.", "photo": "pia17199"},
+  {"no": 24, "id": "pale", "kind": "ot", "key": "pale", "group": "far", "thing": "The Great Pale", "name": "The Great Pale", "line": "The Great Pale: a giant far world. It looks biggest when it's low.", "real": "Uranus, a pale giant world", "short": "Uranus is a pale blue-green giant planet.", "full": "Uranus is an ice giant four times wider than Earth. Methane gas in its air makes it look pale blue-green. It spins on its side.", "photo": "pia18182"},
+  {"no": 25, "id": "banded", "kind": "ot", "key": "banded", "group": "far", "thing": "The Banded Giant", "name": "The Banded Giant", "line": "The Banded Giant: stripes of cloud and one slow, spinning storm.", "real": "Jupiter", "short": "Jupiter is the biggest planet. It has stripes.", "full": "Jupiter's stripes are bands of clouds. Its Great Red Spot is a storm wider than Earth that has lasted for hundreds of years.", "photo": "pia22965"},
+  {"no": 26, "id": "harmony", "kind": "ot", "key": "harmony", "group": "far", "thing": "The Harmony Sun", "name": "The Harmony Sun", "line": "The Harmony Sun sings above the sun. Look: you have two shadows!", "real": "A planet with two suns (Kepler-16b)", "short": "Some planets have two suns.", "full": "Kepler-16b goes round two stars, so it has two sunsets. NASA's Kepler telescope found it in 2011. The picture is an artist's idea.", "photo": "pia14726"},
+  {"no": 27, "id": "twostep", "kind": "ot", "key": "twostep", "group": "far", "thing": "The Two-Step", "name": "The Two-Step", "line": "The Two-Step: two small worlds dancing round and round.", "real": "Pluto and Charon", "short": "Some worlds dance around each other.", "full": "Pluto and its moon Charon are so close in size that they both circle a point between them, like two dancers holding hands.", "photo": "pia19856"},
+  {"no": 28, "id": "blue", "kind": "sky", "key": "blue", "group": "far", "thing": "The blue sky", "name": "The blue sky", "line": "This sky is sung in your verse's own key. No other sky is the same.", "real": "Why the sky is blue", "short": "The sky is blue because air scatters blue light.", "full": "Sunlight has all colours. Air scatters blue light more than red, so blue comes at us from every part of the sky.", "photo": "iss043e003013"},
+  {"no": 29, "id": "honey", "kind": "sky", "key": "honey", "group": "far", "thing": "The honey sky", "name": "The honey sky", "line": "A honey sky! In a dusky key the day glows warm and sunsets turn blue.", "real": "The sky on Mars", "short": "On Mars the sky is yellow-brown by day.", "full": "Fine dust in Mars's air makes its daytime sky a butterscotch colour, and its sunsets look blue. NASA rovers have photographed them.", "photo": "pia07453"},
+  {"no": 30, "id": "sunset", "kind": "glow", "key": "sunset", "group": "far", "thing": "The sunset glow", "name": "The sunset glow", "line": "The sun takes the long way home, and paints the sky gold.", "real": "Why sunsets are red", "short": "Sunsets are red and orange.", "full": "At sunset light travels through much more air. Most blue light is scattered away before it reaches us, so we see reds, oranges and pinks.", "photo": "iss057e057107"},
+  {"no": 31, "id": "dawn", "kind": "glow", "key": "dawn", "group": "far", "thing": "The dawn glow", "name": "The dawn glow", "line": "The land turns to the sun. Good morning, Drenerics!", "real": "Sunrise", "short": "The Sun rises in the east every morning.", "full": "The Sun seems to rise because Earth spins toward the east. Before sunrise, the sky brightens as sunlight lights the air above us.", "photo": "iss057e057107"},
+  {"no": 32, "id": "welcome", "kind": "welcome", "group": "far", "thing": "The welcome picture", "name": "The welcome picture", "line": "This star picture was overhead on your very first night here.", "real": "The sky on the day you were born", "short": "The stars over you change with the seasons.", "full": "Each night of the year has its own sky. The star pictures above you on your first night will come back to the same place at the same time next year.", "photo": "jsc2012e065057"},
+  {"no": 33, "id": "daystars", "kind": "daystars", "group": "far", "thing": "Day stars", "name": "Day stars", "line": "The stars never go away. By day the bright blue sky hides them.", "real": "Stars by day", "short": "The stars are still there in the day.", "full": "Stars shine all the time, but the bright blue sky hides them in the day. The Moon and Venus can sometimes be seen in daylight.", "photo": "nhq201907160022"},
+];
+var SKYBOOK = { on: {}, photo: 1, level: 60, badges: [3, 8, 15, 22, 31] };
+for (const t of SB_THINGS) SKYBOOK.on[t.id] = 1;
+function setSkyBookSettings(v) {
+  const n = (k, d, lo, hi) => Number.isFinite(v[k]) ? Math.max(lo, Math.min(hi, v[k])) : d;
+  for (const t of SB_THINGS) SKYBOOK.on[t.id] = n('sb_on_' + t.id, 1, 0, 1) ? 1 : 0;
+  SKYBOOK.photo = n('sb_photo', 1, 0, 1) ? 1 : 0; SKYBOOK.level = Math.round(n('sb_level', 60, 1, 150));
+  const b = [3, 8, 15, 22, 31].map((d, i) => Math.round(n('sb_b' + (i + 1), d, 1, 99)));
+  for (let i = 1; i < b.length; i++) b[i] = Math.max(b[i], b[i - 1] + 1);   // always going up
+  SKYBOOK.badges = b;
+}
+const SB_ANGLE = 6 * Math.PI / 180;   // the finger may miss by 6 degrees
+const sbThing = id => SB_THINGS.find(t => t.id === id) || null;
+const sbByNo = no => SB_THINGS.find(t => t.no === no) || null;
+// Can this thing be found at all (the owner's switch; the Homecomer waits for its year)?
+const sbFindable = t => !!t && t.find !== 0 && SKYBOOK.on[t.id] === 1;
+// Is it in this world's sky? Overtones only where the world's key has them; a honey sky or a blue sky, never both
+function sbInSky(t, K) {
+  if (!t || t.find === 0) return false;
+  if (t.kind === 'ot') return !!K && K.overtones.some(o => o.kind === t.key);
+  if (t.kind === 'sky') return !!K && (t.key === 'honey') === !!K.dusky;
+  return true;
+}
+// The fact at the child's level: the short one under the owner's level (60), the fuller one from there on
+const sbFact = (t, level) => (Number(level) >= SKYBOOK.level ? t.full : t.short);
+const sbDot = (a, b) => Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+// The nearest candidate within 6 degrees of the tap's direction r. cands: [{ id, dirs: [[x, y, z], ...] }] (unit vectors)
+function sbPick(cands, r) {
+  let best = null;
+  for (const c of cands) for (const d of c.dirs) {
+    const a = Math.acos(sbDot(d, r));
+    if (a <= SB_ANGLE && (!best || a < best.a)) best = { id: c.id, a };
+  }
+  return best;
+}
+// No thing under the finger: the sky itself. s: { r (tap direction), sun (sun direction), part, light (0 night to 1 day),
+// dusky, picNear (a star picture's star within 6 degrees) }. Dawn and sunset glow toward the low sun at the Waking Bell and
+// the Lantern Feast; day stars where a star picture hides by day; otherwise by day the blue sky or the honey sky.
+function sbArea(s) {
+  if (!s || s.r[1] < -0.02) return null;
+  const toSun = Math.acos(sbDot(s.r, s.sun));
+  if ((s.part === 0 || s.part === 4) && s.sun[1] > -0.2 && toSun < 0.6 && s.r[1] < 0.35) return s.part === 0 ? 'dawn' : 'sunset';
+  if (s.light < 0.6) return null;
+  if (s.picNear) return 'daystars';
+  return s.dusky ? 'honey' : 'blue';
+}
+// The finds kept with the saved game: row numbers
+function sbFrom(a) { return Array.isArray(a) ? [...new Set(a.filter(n => Number.isInteger(n) && sbByNo(n)))] : []; }
+// The Sky watcher count: Sky book finds, the kinds found through the Long Glass and Bead Night attended
+function sbBadgeCount(found, glassKinds, beads) { return (found ? found.size || found.length || 0 : 0) + (glassKinds || 0) + (beads ? 1 : 0); }
+// ---- end of tap the sky rules ----
 // ---- Castle life and travelling merchants (0.6.77) ----
 // Worked out from each castle's plan and the seed alone. Nothing here changes the land: the stalls, wells and people in the
 // courtyards and the merchants' hover carts are drawn on top of it, so worlds with castles get them too and nothing new is saved.
@@ -8612,7 +8704,8 @@ const BADGE_SET_TEXT = {
   teamdiver: { name: 'Team diver', what: 'team dungeons finished' },
   catapult: { name: 'Catapult range', what: 'catapult hits', names: ['Steady Arm', 'Sure Shot', 'Far Flinger', 'Range Champion'] },   // 0.6.195 (SPEC-103)
   winter: { name: 'Winter Lights', what: 'lanterns lit in one festival', names: ['Winter Lights'] },
-  beadnight: { name: 'Bead Night', what: 'Bead Nights at Roundmere', names: ['Bead Night'] },   // SPEC-157 (goes into the Sky watcher set with SPEC-159)
+  beadnight: { name: 'Bead Night', what: 'Bead Nights at Roundmere', names: ['Bead Night'] },
+  skywatch: { name: 'Sky watcher', what: 'sky things found', names: ['Sky Spotter', 'Moon Watcher', 'Star Reader', 'Night Keeper', 'Skyreader'] },   // SPEC-159 (working names until the Lore Keeper names them)   // SPEC-157 (goes into the Sky watcher set with SPEC-159)
   wiseai: { name: 'Wise about AI', what: "the lesson How Mirelo's magic works, at his study desk", names: ['Wise about AI'] },   // SPEC-137 (working name, Lore Keeper R-013)   // 0.6.189 (SPEC-094)   // 0.6.165 (SPEC-088)   // 0.6.163 (SPEC-087): rooms Dunna hasn't cracked (SUP-009)
 };
 let BADGE_LADDER = [25, 75, 250, 800, 2500];
@@ -8630,6 +8723,7 @@ const BADGE_SETS = [
   { id: 'teamdiver', levels: () => TEAM_BADGES, count: () => dunHero.teamRuns || 0, open: () => playTogether !== 'off' },   // 0.6.165 (SPEC-088)
   { id: 'catapult', nogems: true, levels: () => CAT.badges, count: () => catHero.hits, open: () => !!CAT.on },   // 0.6.195 (SPEC-103): hits at the ranges, no gems
   { id: 'winter', levels: () => [WL_GOAL], count: () => wlBadgeCount(), open: () => true, extra: () => wlToday() ? '' : WL_TEXT.later },   // 0.6.189 (SPEC-094): 10 lanterns in one festival
+  { id: 'skywatch', levels: () => SKYBOOK.badges, count: () => sbBadgeCount(bookFound.sky, sbGlassKinds(), sbBeads()), open: () => true },   // SPEC-159: Sky book finds, Long Glass kinds and Bead Night
   { id: 'beadnight', nogems: true, levels: () => [1], count: () => (bn && bn.got.length ? 1 : 0), open: () => true },   // SPEC-157: gems come with each Bead Night (bead_gems)
   { id: 'wiseai', levels: () => [1], count: () => (mir && mir.teach && mir.teach.ai ? 1 : 0), open: () => !!(mir && mir.teach && mir.teach.ai) || deskAvail() },   // SPEC-137: How Mirelo's magic works
   { id: 'skyspot', nogems: true, levels: () => [SKYDO.spotBadge], count: () => (skyHero.things ? skyHero.things.spotsEver : 0), open: () => skyParentOn() },   // SPEC-147: Sky spotter (working name)
@@ -8762,7 +8856,7 @@ function badgesHtml() {
     const next = lv < L.length && s.nogems ? T.how || '' : lv < L.length ? fillText(BADGE_TEXT.progress, { n, t: L[lv], what: T.what, name: badgeName(s, lv), gems: badgeGems(s, lv) }) : BADGE_TEXT.all;
     return `<div class="pbadges" data-bset="${s.id}"><div class="pbtitle">${txt('{0}: {1} of {2}', [esc(T.name), Math.min(lv, L.length), L.length])}</div>` +
       `<div class="pbrow">` + L.map((t, i) => `<div class="pb${i < lv ? '' : ' off'}" role="button" data-bstar="${s.id}:${i}" style="cursor:pointer">${badgeStar(i < lv)}${esc(String(t))}</div>`).join('') + `</div>` +
-      `<div class="pbnext">${esc(why || next)}</div>` + (s.extra ? `<div class="pbnext">${esc(s.extra())}</div>` : '') + ((s.id === 'trees' && treeTable) || (s.id === 'bushes' && bushTable) ? `<button class="bookBtn" data-book="${s.id}" style="margin-top:6px;min-height:56px;width:100%;border:0;border-radius:999px;background:#2e852e;color:#fff;font-weight:800;font-size:16px;cursor:pointer">${esc(BADGE_TEXT.book)}</button>` : '') + `</div>`;
+      `<div class="pbnext">${esc(why || next)}</div>` + (s.extra ? `<div class="pbnext">${esc(s.extra())}</div>` : '') + ((s.id === 'trees' && treeTable) || (s.id === 'bushes' && bushTable) || s.id === 'skywatch' ? `<button class="bookBtn" data-book="${s.id === 'skywatch' ? 'sky' : s.id}" style="margin-top:6px;min-height:56px;width:100%;border:0;border-radius:999px;background:#2e852e;color:#fff;font-weight:800;font-size:16px;cursor:pointer">${esc(s.id === 'skywatch' ? BOOK_TEXT.sky.open : BADGE_TEXT.book)}</button>` : '') + `</div>`;
   });
   return `<div class="pname">${esc(BADGE_TEXT.title)}</div>` + (badgeTip ? `<div id="badgeTip" class="pbnext" style="margin:0 0 8px;font-weight:700">${esc(badgeTip)}</div>` : '') + rows.join('') +
     `<button id="badgesBack">${esc(BADGE_TEXT.back)}</button>`;
@@ -9701,6 +9795,7 @@ function updateSky(dt) {
   try { dnFrame(dt); } catch (e) { logError(e, 'day and night'); }   // SPEC-156
   try { if (dnNow) nsFrame(dt, dnNow, dnTestMs !== null ? dnTestMs : sharedNow()); } catch (e) { logError(e, 'night sky'); }   // SPEC-157
   try { if (dnNow) wsFrame(dt, dnNow, dnTestMs !== null ? dnTestMs : sharedNow()); } catch (e) { logError(e, 'world sky'); }   // SPEC-158
+  try { sbLinesTick(dt, dnTestMs !== null ? dnTestMs : sharedNow()); } catch (e) { logError(e, 'sky book'); }   // SPEC-159
   sky.position.copy(camera.position);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 160);
   for (const c of clouds) {
@@ -11105,6 +11200,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.334', title: 'Tap the sky to learn', items: [
+    'Tap the sky to learn! Every moon, star picture and far world has a card with a true fact and a real NASA photo. Fill your Sky book for badges.',
+  ] },
   { v: '0.6.333', title: 'Sterrow the Skyreader', items: [
     'Meet Sterrow the Skyreader on every airship! At night, look through her Long Glass and discover secrets in the sky.',
   ] },
@@ -14512,7 +14610,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   if (touches.size > 1) return; // two fingers = pinch
   press = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, moved: false };
-  pendingPlace = null;
+  pendingPlace = null; sbPend = null;
   // A press on a quiz friend never digs, builds, fights or casts: if it was a tap, the question opens on release (0.6.63)
   pendingFriend = !!(friendAt(e.clientX, e.clientY) || mirrorFriendAt(e.clientX, e.clientY));
   if (pendingFriend) return;
@@ -14538,7 +14636,7 @@ canvas.addEventListener('pointerdown', e => {
   if (spellArmed) { pendingCast = { x: e.clientX, y: e.clientY }; return; }
   if (defOf(held()) && defOf(held()).kind === 'spell') { pendingCast = { x: e.clientX, y: e.clientY }; return; }
   const a = aim(e);
-  if (!a) return;
+  if (!a) { sbPend = { id: e.pointerId }; return; }   // nothing under the finger: a tap on the sky opens its card on release (SPEC-159)
   if (a.enemy) {
     if (swordGap(a.enemy) > SWORD_REACH) { say('Too far away! Get closer.'); return; }
     // A sword in the hand hits on the tap and keeps hitting while held. With another item in the hand, a sword on a hand button
@@ -14592,6 +14690,8 @@ canvas.addEventListener('pointerup', e => {
   pendingGo = null;
   if (pendingDun && press && press.id === e.pointerId && !press.moved) { try { dunTapDo(pendingDun); } catch (er) { logError(er, 'dungeons'); } }   // a tap below (0.6.163)
   pendingDun = null;
+  if (sbPend && press && press.id === e.pointerId && sbPend.id === e.pointerId && !press.moved) { try { sbTap(e.clientX, e.clientY); } catch (er) { logError(er, 'sky book'); } }   // SPEC-159
+  sbPend = null;
   if (press && press.id === e.pointerId && !press.moved && pendingCast) {
     const before = fireballs.length;
     fireAt(pendingCast.x, pendingCast.y);
@@ -27008,7 +27108,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.333';
+const VERSION = '0.6.334';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27691,6 +27791,9 @@ const MARKET_SETTINGS = [
   // SPEC-160: the Sterrow and the Long Glass card (part 'sterrow')
   ['ster_on', 'sterrow', 1, 0, 1], ['ster_finds', 'sterrow', 6, 1, 12], ['ster_zoom', 'sterrow', 4, 2, 8, true],
   ['ster_k_moon', 'sterrow', 1, 0, 1], ['ster_k_bead', 'sterrow', 1, 0, 1], ['ster_k_stillfold', 'sterrow', 1, 0, 1], ['ster_k_morelings', 'sterrow', 1, 0, 1], ['ster_k_double', 'sterrow', 1, 0, 1], ['ster_k_colours', 'sterrow', 1, 0, 1], ['ster_k_holdstill', 'sterrow', 1, 0, 1], ['ster_k_homespark', 'sterrow', 1, 0, 1], ['ster_k_homecomer', 'sterrow', 1, 0, 1], ['ster_k_overtone', 'sterrow', 1, 0, 1], ['ster_k_glint', 'sterrow', 1, 0, 1],
+  // SPEC-159: the Sky book card (part 'skybook')
+  ['sb_photo', 'skybook', 1, 0, 1], ['sb_level', 'skybook', 60, 1, 150], ['sb_b1', 'skybook', 3, 1, 99], ['sb_b2', 'skybook', 8, 1, 99], ['sb_b3', 'skybook', 15, 1, 99], ['sb_b4', 'skybook', 22, 1, 99], ['sb_b5', 'skybook', 31, 1, 99],
+  ['sb_on_sun', 'skybook', 1, 0, 1], ['sb_on_borda', 'skybook', 1, 0, 1], ['sb_on_onda', 'skybook', 1, 0, 1], ['sb_on_tinni', 'skybook', 1, 0, 1], ['sb_on_crossing', 'skybook', 1, 0, 1], ['sb_on_bead', 'skybook', 1, 0, 1], ['sb_on_morelings', 'skybook', 1, 0, 1], ['sb_on_homecomer', 'skybook', 1, 0, 1], ['sb_on_homespark', 'skybook', 1, 0, 1], ['sb_on_roads', 'skybook', 1, 0, 1], ['sb_on_holdstill', 'skybook', 1, 0, 1], ['sb_on_firstegg', 'skybook', 1, 0, 1], ['sb_on_skimstone', 'skybook', 1, 0, 1], ['sb_on_longtable', 'skybook', 1, 0, 1], ['sb_on_lanternmast', 'skybook', 1, 0, 1], ['sb_on_umbrella', 'skybook', 1, 0, 1], ['sb_on_deepfoot', 'skybook', 1, 0, 1], ['sb_on_whenkle', 'skybook', 1, 0, 1], ['sb_on_imphat', 'skybook', 1, 0, 1], ['sb_on_bell', 'skybook', 1, 0, 1], ['sb_on_lark', 'skybook', 1, 0, 1], ['sb_on_door', 'skybook', 1, 0, 1], ['sb_on_circlet', 'skybook', 1, 0, 1], ['sb_on_pale', 'skybook', 1, 0, 1], ['sb_on_banded', 'skybook', 1, 0, 1], ['sb_on_harmony', 'skybook', 1, 0, 1], ['sb_on_twostep', 'skybook', 1, 0, 1], ['sb_on_blue', 'skybook', 1, 0, 1], ['sb_on_honey', 'skybook', 1, 0, 1], ['sb_on_sunset', 'skybook', 1, 0, 1], ['sb_on_dawn', 'skybook', 1, 0, 1], ['sb_on_welcome', 'skybook', 1, 0, 1], ['sb_on_daystars', 'skybook', 1, 0, 1],
   // SPEC-151: the four Market prices of the Merchant's moon flowers (part 'moonshop'), and the Glow lights card (part 'glow')
   ['glow_gold', 'moonshop', 5, 1, 99], ['glow_pink', 'moonshop', 8, 1, 99], ['glow_blue', 'moonshop', 8, 1, 99], ['glow_jar', 'moonshop', 3, 1, 99],
   ['glow_radius', 'glow', 6, 2, 16], ['glow_power', 'glow', 2, 0.2, 8, true], ['glow_jar_radius', 'glow', 9, 4, 20], ['glow_jar_power', 'glow', 3, 0.2, 10, true], ['glow_jar_bugs', 'glow', 12, 5, 30], ['glow_shine', 'glow', 1, 0.3, 3, true], ['glow_day', 'glow', 0.15, 0, 1, true], ['glow_real_max', 'glow', 8, 0, 8],
@@ -27786,7 +27889,7 @@ function applyMarket(v) {
   setSkyDoSettings({ choreMin: v.sky_chore_gems_min, choreMax: v.sky_chore_gems_max, choreDay: v.sky_chore_gems_day, tapsMin: v.sky_chore_taps_min, tapsMax: v.sky_chore_taps_max,
     spotDay: v.sky_spot_day, spotBadge: v.sky_spot_badge, roundTickets: v.sky_stamp_round_tickets, roundsWeek: v.sky_stamp_rounds_week, parcelChance: v.sky_parcel_chance,
     parcelTickets: v.sky_parcel_tickets_day, parcelMin: v.sky_parcel_gems_min, parcelMax: v.sky_parcel_gems_max, parcelDay: v.sky_parcel_day, songChance: v.sky_song_chance });   // SPEC-147: Sky things to do
-  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setSterrowSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
+  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setSterrowSettings(v); setSkyBookSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
   setSubjSettings({ on: { maths: v.subj_maths_on, words_en: v.subj_words_en_on, fr: v.subj_fr_on }, def: { maths: v.subj_maths_default, words_en: v.subj_words_en_default, fr: v.subj_fr_default },   // SPEC-121
@@ -32380,18 +32483,20 @@ function mfShowSays() {}
 const BOOK_TEXT = {
   trees: { title: 'The Ringbook: trees I have found', intro: 'Every tree keeps its years. Find each kind, and help the dragons keep them.', open: 'Open my Ringbook', newOne: 'New tree found! {n} of {t}', secret: 'You found a secret tree! {n} of {t}', livesIn: 'Lives in: {home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },
   bushes: { title: 'The Ringbook: bushes I have found', intro: 'Bushes give birds and small animals food and a place to hide. Find each kind.', open: 'Open my Ringbook', newOne: 'New bush found! {n} of {t}', secret: 'You found a secret bush! {n} of {t}', livesIn: 'Lives in: {home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },
-  switchTrees: 'Trees', switchBushes: 'Bushes'
+  sky: { title: 'The Sky book: sky things I have found', intro: 'Tap the sun, a moon, a star picture or a shooting star. Even the sky has rings.', open: 'Open my Sky book', newOne: 'New in your Sky book! {n} of {t}', secret: 'New in your Sky book! {n} of {t}', livesIn: '{home}', all: 'All', found: 'Found', still: 'Still to find', close: 'Close' },   // SPEC-159
+  switchTrees: 'Trees', switchBushes: 'Bushes', switchSky: 'Sky'
 };
 const BOOKS = {
   trees: { items: () => treeTable || [], id: k => k.no, place: k => k.home, places: () => treeHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'trees' },
   bushes: { items: () => bushTable || [], id: k => k.no, place: k => k.homes, places: () => bushHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'bushes' },   // 0.6.154
+  sky: { items: () => SB_THINGS.filter(t => SKYBOOK.on[t.id] === 1), id: k => k.no, place: k => SB_TEXT[k.group], places: () => [SB_TEXT.near, SB_TEXT.pics, SB_TEXT.far], secret: () => false, order: (a, b) => a.no - b.no, set: 'skywatch', sky: true },   // SPEC-159
 };
 const inPlace = (B, k, p) => [].concat(B.place(k)).includes(p);   // a bush can live in several places
-var bookFound = { trees: new Set(), bushes: new Set() };   // what this child has found, by book
+var bookFound = { trees: new Set(), bushes: new Set(), sky: new Set() };   // what this child has found, by book
 var lateLoad;   // the saved game, for the parts read at Startup (no starting value here: it is set before this line runs)
 const bookSave = () => Object.fromEntries(Object.entries(bookFound).map(([b, s]) => [b, [...s]]));
 function bookLoad(g) {
-  bookFound = { trees: new Set(), bushes: new Set() };
+  bookFound = { trees: new Set(), bushes: new Set(), sky: new Set() };
   if (g && typeof g === 'object') for (const b of Object.keys(BOOKS)) if (Array.isArray(g[b])) bookFound[b] = new Set(g[b].filter(n => Number.isInteger(n) && n > 0 && n < 100000).slice(0, 5000));
 }
 const bookCount = b => { const ids = new Set(BOOKS[b].items().map(BOOKS[b].id)); return [...bookFound[b]].filter(n => ids.has(n)).length; };
@@ -32428,7 +32533,8 @@ function bookHtml() {
   const stars = `<div style="display:flex;gap:6px;justify-content:center">` + L.map((t, i) => `<div style="text-align:center;font-size:13px;font-weight:700;${i < lv ? '' : 'opacity:.45'}"><svg viewBox="0 0 24 24" width="36" height="36">${badgeStar(i < lv).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><div>${esc(badgeName(set, i))}</div></div>`).join('') + '</div>';
   const next = lv < L.length ? fillText(BADGE_TEXT.progress, { n: set.count(), t: L[lv], what: BADGE_SET_TEXT[set.id].what, name: badgeName(set, lv), gems: badgeGems(set, lv) }) : BADGE_TEXT.all;
   return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:22px;color:#864e1a">${esc(T.title)}</b><span role="button" data-bclose="1" style="display:inline-flex;align-items:center;min-height:56px;padding:0 16px;border-radius:999px;cursor:pointer;background:#fff6e6;border:2px solid #9a6a3c;font-weight:800">${esc(T.close)} &#10005;</span></div>` +
-    ((BOOKS.bushes.items().length) ? `<div style="display:flex;gap:6px;margin:4px 0">` + [['trees', BOOK_TEXT.switchTrees], ['bushes', BOOK_TEXT.switchBushes]].map(([v, w]) => `<span role="button" data-bbook="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:800;${v === b ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('') + `</div>` : '') +
+    `<div style="display:flex;gap:6px;margin:4px 0">` + [['trees', BOOK_TEXT.switchTrees], ...(BOOKS.bushes.items().length ? [['bushes', BOOK_TEXT.switchBushes]] : []), ['sky', BOOK_TEXT.switchSky]].map(([v, w]) => `<span role="button" data-bbook="${v}" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:999px;cursor:pointer;font-weight:800;${v === b ? 'background:#2e6fb5;color:#fff' : 'background:#fff6e6;border:2px solid #9a6a3c'}">${esc(w)}</span>`).join('') + `</div>` +
+    (B.sky ? `<div id="sbCount" style="font-size:16px;font-weight:800;text-align:center;margin:2px 0">${esc(fillText(SB_TEXT.count, sbBookCount()))}</div>` : '') +
     (T.intro ? `<div style="font-size:15px;margin:2px 0 6px">${esc(T.intro)}</div>` : '') +
     stars + `<div id="bookNext" style="text-align:center;font-size:15px;margin:2px 0 6px">${esc(next)}</div>` +
     `<div id="bookTabs" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px">${tabs}</div><div style="display:flex;gap:6px;margin:6px 0">${shows}</div>` +
@@ -32445,13 +32551,18 @@ function bookDraw() {
   for (let r = r0; r < r1; r++) for (let c = 0; c < cols; c++) {
     const k = list[r * cols + c]; if (!k) break;
     const got = f.has(B.id(k)), hidden = !got && B.secret(k);
+    if (B.sky) {   // SPEC-159: a sky thing's card
+      const C = sbBookCard(k);
+      cards.push(`<div class="bookCard" data-bcard="${k.no}" style="position:absolute;left:${c * w}%;top:${r * BOOK_ROW_H}px;width:${w}%;height:${BOOK_ROW_H - 6}px;box-sizing:border-box;padding:4px;text-align:center;${got ? 'cursor:pointer' : ''}"><div style="height:100%;border-radius:14px;background:${got ? '#fff6e6' : '#e9dcc6'};border:2px solid #9a6a3c;overflow:hidden">${C.body}<div style="font-size:13px;font-weight:800;line-height:1.15;padding:0 3px">${esc(C.name)}</div>${C.sub}</div></div>`);
+      continue;
+    }
     const body = hidden ? `<div style="font-size:54px;font-weight:900;line-height:80px">?</div>` : `<canvas width="96" height="80" data-bpic="${B.id(k)}" style="width:96px;height:80px;${got ? '' : 'filter:grayscale(1) brightness(1.4);opacity:.5'}"></canvas>`;
     const sub = hidden ? '' : got ? `<div style="font-size:12px">${esc(unitsTall(k.full, unitsImp(), true))}</div>` : `<div style="font-size:12px">${fillText(T.livesIn, { home: esc([].concat(B.place(k)).join(', ')) })}</div>`;
     cards.push(`<div class="bookCard" data-bcard="${B.id(k)}" style="position:absolute;left:${c * w}%;top:${r * BOOK_ROW_H}px;width:${w}%;height:${BOOK_ROW_H - 6}px;box-sizing:border-box;padding:4px;text-align:center"><div style="height:100%;border-radius:14px;background:${got ? '#ecd2ac' : '#e4dccd'};border:2px solid #d8b88a;overflow:hidden">` +
       `${body}<div style="font-size:13px;font-weight:800;line-height:1.15;padding:0 3px">${hidden || got ? esc(k.name.charAt(0).toUpperCase() + k.name.slice(1)) : '?'}</div>${sub}</div></div>`);
   }
   space.innerHTML = cards.join('');
-  for (const cv of space.querySelectorAll('canvas[data-bpic]')) { const k = B.items().find(x => B.id(x) === +cv.dataset.bpic); if (k) { if (k.bush) bushCardPicture({ ...bushSized(k, 1), autumn: false }, cv); else treeCardPicture({ ...treeSized(k, 'full', 1), autumn: false }, cv); } }
+  if (!B.sky) for (const cv of space.querySelectorAll('canvas[data-bpic]')) { const k = B.items().find(x => B.id(x) === +cv.dataset.bpic); if (k) { if (k.bush) bushCardPicture({ ...bushSized(k, 1), autumn: false }, cv); else treeCardPicture({ ...treeSized(k, 'full', 1), autumn: false }, cv); } }
   bookView.top = grid.scrollTop;
 }
 function renderBook() {
@@ -32469,10 +32580,11 @@ function setBookOpen(on) {
   if (bookOpen) { renderBook(); logOnce('book_open', bookView.b, 600000); }
   sfx(bookOpen ? 'open' : 'close');
 }
-openTreeBook = b => { const next = b === 'bushes' ? 'bushes' : 'trees'; if (next !== bookView.b) { bookView.b = next; bookView.tab = 'All'; bookView.top = 0; } setBookOpen(true); };
+openTreeBook = b => { const next = b === 'bushes' || b === 'sky' ? b : 'trees'; if (next !== bookView.b) { bookView.b = next; bookView.tab = 'All'; bookView.top = 0; } setBookOpen(true); };
 bookEl.addEventListener('click', e => {
   if (e.target.closest('[data-bclose]')) return setBookOpen(false);
   const bb = e.target.closest('[data-bbook]'); if (bb) { if (bb.dataset.bbook !== bookView.b) { bookView.b = bb.dataset.bbook; bookView.tab = 'All'; bookView.top = 0; logOnce('book_open', bookView.b, 600000); } sfx('tap'); return renderBook(); }
+  const sc = BOOKS[bookView.b].sky && e.target.closest('[data-bcard]'); if (sc) { sfx('tap'); sbBookTap(+sc.dataset.bcard); return; }   // SPEC-159: a found sky thing's card again
   const t = e.target.closest('[data-btab]'); if (t) { bookView.tab = t.dataset.btab; bookView.top = 0; sfx('tap'); return renderBook(); }
   const s = e.target.closest('[data-bshow]'); if (s) { bookView.show = s.dataset.bshow; bookView.top = 0; sfx('tap'); return renderBook(); }
 });
@@ -34354,6 +34466,146 @@ const gameTestSterrow = {
   capOn: j => { const g = airGroups[j] && airGroups[j].userData.doGrp; return !!(g && g.userData.cap && g.userData.cap.visible); }, tick: () => sterGlassTick(), says: () => worldLog.slice(-5).map(x => x.text),
 };
 // ---- end of Sterrow and the Long Glass in the world ----
+// ---- Tap the sky in the world (SPEC-159, EPIC-20) ----
+// What a tap on the open sky can find this moment (only what is drawn: night things at night, the Bead on Bead Night,
+// the Morelings over the tundra, this world's overtones), the card (the line, the fact at the child's level, the NASA
+// photo, loaded only when the card opens), the star picture's lines for 6 seconds, and the Sky book's side of the Ringbook.
+const SB_TEXT = { title: 'Sky book', fact: 'True in our sky:', credit: 'Image: NASA', based: 'Based on: {real}', book: 'Sky book', close: 'Close',
+  isNew: 'New in your Sky book!', count: 'You have found {n} of {t} sky things.', notHere: 'Not in this sky', later: 'Comes later',
+  near: 'Sun and moons', pics: 'Star pictures', far: 'Far sky' };
+let sbPend = null, sbLinesObj = null, sbLinesPic = '', sbLinesT = 0, sbWelcomeNext = false;
+const sbFoundSet = () => bookFound.sky || new Set();
+const sbLevel = () => (quizLevels && quizLevels.words ? quizLevels.words.best : 1);   // the Reading level (the game has no Science level yet)
+const sbGlassKinds = () => (skyHero && skyHero.ster && Array.isArray(skyHero.ster.book) ? skyHero.ster.book.length : 0);
+const sbBeads = () => !!(typeof bn === 'object' && bn && Array.isArray(bn.got) && bn.got.length);
+const sbStarDirs = (pic, ms) => { const a = nsTurn(ms); return NS_PICS.filter(s => s.pic === pic).map(s => nsToWorld(nsCel(s.ra, s.dec), a)); };
+const sbUnit = v => { const n = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
+const sbFrom3 = (o, cam) => { const p = new THREE.Vector3(); o.getWorldPosition(p); return sbUnit([p.x - cam.x, p.y - cam.y, p.z - cam.z]); };
+// Everything that can be tapped at this moment: [{ id, dirs }]
+function sbCands(ms) {
+  const S = dnNow, cam = camera.position, out = [], add = (id, dirs) => { const t = sbThing(id); if (sbFindable(t) && dirs.length) out.push({ id, dirs }); };
+  if (!S) return out;
+  if (sunSprite.visible && sunDir.y > -0.03) add('sun', [[sunDir.x, sunDir.y, sunDir.z]]);
+  const M = nsMoonsAt(ms);
+  for (let k = 0; k < 3; k++) if (M[k].dir[1] > 0) add(M[k].id, [M[k].dir]);
+  if (M.some(m => m.dir[1] > 0)) add('crossing', [[0, Math.sin(0.66), Math.cos(0.66)]]);
+  if (rmObj && rmObj.bead.visible) add('bead', [sbFrom3(rmObj.bead, cam)]);
+  if (nsMore.visible) { const p = nsMoreGeo.attributes.position.array, d = []; for (let i = 0; i < p.length; i += 9) d.push(sbUnit([p[i], p[i + 1], p[i + 2]])); add('morelings', d); }
+  if (nsSpark.visible) add('homespark', [sbFrom3(nsSpark, cam)]);
+  if (wsRoads && wsRoads.visible) { const d = [], v = new THREE.Vector3(); for (const m of wsRoads.children) for (let x = -120; x <= 120; x += 15) { v.set(x, 0, 0); m.localToWorld(v); d.push(sbUnit([v.x - cam.x, v.y - cam.y, v.z - cam.z])); } add('roads', d); }
+  if (nsStars.visible && nsStarMat.uniforms.fade.value > 0.25) for (const t of SB_THINGS) if (t.kind === 'pic') add(t.id, sbStarDirs(t.key, ms).filter(d => d[1] > -0.02));
+  for (const o of wsObjs) if (o.parts[0].visible && o.parts[0].material.opacity > 0.15) add(o.ot.kind, [sbFrom3(o.parts[0], cam)]);
+  return out;
+}
+// The tap's direction from the camera
+function sbRay(x, y) {
+  ndc.x = (x / window.innerWidth) * 2 - 1; ndc.y = -(y / window.innerHeight) * 2 + 1;
+  ray.setFromCamera(ndc, camera);
+  const d = ray.ray.direction; return [d.x, d.y, d.z];
+}
+// What a tap at (x, y) finds, or null: never under a roof, below in the Underhum, or with the switch for every thing off
+function sbTapAt(x, y, ms = dnTestMs !== null ? dnTestMs : sharedNow()) {
+  if (dunP || caveDim > 0.3 || !dnNow || !SB_THINGS.some(sbFindable)) return null;
+  const r = sbRay(x, y);
+  if (r[1] < -0.02) return null;
+  const hit = sbPick(sbCands(ms), r);
+  if (hit) {
+    // the world's welcome picture: its own card every other tap, once the picture itself is in the book
+    const t = sbThing(hit.id);
+    if (t.kind === 'pic' && wsKey && wsKey.welcome === t.key && sbFindable(sbThing('welcome'))) {
+      const has = sbFoundSet().has(t.no);
+      if (has && (sbWelcomeNext || !sbFoundSet().has(sbThing('welcome').no))) { sbWelcomeNext = false; return { id: 'welcome', pic: t.key }; }
+      sbWelcomeNext = has;
+    }
+    return { id: hit.id, pic: t.kind === 'pic' ? t.key : '' };
+  }
+  const a = nsTurn(ms), picNear = SB_THINGS.some(t => t.kind === 'pic' && NS_PICS.some(s => s.pic === t.key && Math.acos(sbDot(nsToWorld(nsCel(s.ra, s.dec), a), r)) <= SB_ANGLE));
+  const id = sbArea({ r, sun: [sunDir.x, sunDir.y, sunDir.z], part: dnNow.part, light: dnNow.dayOnly ? 1 : dnNow.L, dusky: !!(wsKey && wsKey.dusky), picNear });
+  return id && sbFindable(sbThing(id)) ? { id, pic: '' } : null;
+}
+// The card
+function sbCardHtml(t, isNew) {
+  const fact = sbFact(t, sbLevel()), photo = SKYBOOK.photo && t.photo ? t.photo : '';
+  return `<div class="qbox" style="max-width:min(520px,94vw)"><div class="thead"><div class="qtext">${esc(t.name)}</div></div>` +
+    (isNew ? `<div class="sbnew" style="text-align:center;font-weight:900;color:#2e852e;font-size:18px;margin:2px 0 6px">${esc(SB_TEXT.isNew)}</div>` : '') +
+    `<div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start">` +
+    (photo ? `<figure style="margin:0;text-align:center"><img class="sbphoto" src="../img/sky/${photo}.webp" width="200" height="200" alt="${esc(t.real)}" style="width:min(200px,60vw);height:auto;aspect-ratio:1;border-radius:14px;border:4px solid #9a6a3c;background:#2c4478"><figcaption class="sbcredit" style="font-size:13px">${esc(SB_TEXT.credit)}</figcaption></figure>` : '') +
+    `<div style="flex:1;min-width:180px"><div class="sbline" style="font-size:18px;font-weight:700;margin-bottom:8px">${esc(t.line)}</div>` +
+    `<div style="font-size:15px"><b>${esc(SB_TEXT.fact)}</b> <span class="sbfact">${esc(fact)}</span></div>` +
+    `<div class="qs" style="margin-top:6px;font-size:13px">${esc(fillText(SB_TEXT.based, { real: t.real }))}</div></div></div>` +
+    `<div class="qrow"><button class="tbuy sbbook">${esc(SB_TEXT.book)}</button><button class="qnot">${esc(SB_TEXT.close)}</button></div></div>`;
+}
+function sbOpen(id, pic) {
+  const t = sbThing(id);
+  if (!t || tradePanel || anyPanelOpen()) return false;
+  const isNew = sbFindable(t) && !sbFoundSet().has(t.no);
+  if (isNew) { bookFind('sky', t); badgeT = 0; }
+  if (pic) sbShowLines(pic);
+  const el = document.createElement('div');
+  el.id = 'tradePanel';
+  tradePanel = { sky: 'skycard', el, id, isNew };
+  el.innerHTML = sbCardHtml(t, isNew);
+  el.addEventListener('click', e => {
+    if (!tradePanel || tradePanel.sky !== 'skycard') return;
+    if (e.target.closest('.qnot')) { closeTrade(); return; }
+    if (e.target.closest('.sbbook')) { closeTrade(); if (openTreeBook) openTreeBook('sky'); }
+  });
+  document.body.appendChild(el);
+  sfx('open');
+  return true;
+}
+function sbTap(x, y) {
+  const f = sbTapAt(x, y);
+  if (!f) return false;
+  return sbOpen(f.id, f.pic);
+}
+// A tapped star picture: thin gold lines from star to star for 6 seconds, and its name
+function sbShowLines(pic) {
+  sbLinesPic = pic; sbLinesT = 6;
+  if (!sbLinesObj) {
+    sbLinesObj = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd54a, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+    sbLinesObj.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 6), 3)); sbLinesObj.frustumCulled = false; sbLinesObj.renderOrder = -0.3; skyGroup.add(sbLinesObj);
+  }
+  say(NS_TEXT[pic] || pic, 4000);
+}
+function sbLinesTick(dt, ms) {
+  if (!sbLinesObj) return;
+  sbLinesT -= dt;
+  sbLinesObj.visible = sbLinesT > 0;
+  if (!sbLinesObj.visible) return;
+  const d = sbStarDirs(sbLinesPic, ms), cam = camera.position, P = sbLinesObj.geometry.attributes.position, arr = P.array;
+  let n = 0;
+  for (let i = 0; i + 1 < d.length && n < 16; i++, n++) for (const [j, v] of [[0, d[i]], [1, d[i + 1]]]) arr.set([cam.x + v[0] * 149, cam.y + v[1] * 149, cam.z + v[2] * 149], (n * 2 + j) * 3);
+  sbLinesObj.geometry.setDrawRange(0, n * 2); P.needsUpdate = true;
+  sbLinesObj.material.opacity = 0.85 * Math.min(1, sbLinesT);
+}
+// The Sky book's cards: the photo once found (loaded only while the book shows the card), the name; dark until found
+function sbBookCard(k) {
+  const got = sbFoundSet().has(k.no), here = sbInSky(k, wsKey);
+  const body = got && SKYBOOK.photo && k.photo ? `<img src="../img/sky/${k.photo}.webp" width="80" height="80" alt="" loading="lazy" style="width:80px;height:80px;border-radius:10px;margin-top:4px">`
+    : `<div style="width:80px;height:80px;margin:4px auto 0;border-radius:10px;background:${got ? '#2c4478' : '#3a3a48'};color:#e8f0ff;font-size:40px;font-weight:900;line-height:80px">${got ? '&#10022;' : '?'}</div>`;
+  const sub = got ? `<div style="font-size:12px">${esc(SB_TEXT.credit)}</div>` : !here ? `<div style="font-size:12px">${esc(k.find === 0 ? SB_TEXT.later : SB_TEXT.notHere)}</div>` : '';
+  return { body, name: got ? k.name : '?', sub };
+}
+// How many of the things in this world's sky (and those found elsewhere) are in the book
+function sbBookCount() {
+  const f = sbFoundSet(), list = SB_THINGS.filter(t => sbFindable(t) && (sbInSky(t, wsKey) || f.has(t.no)));
+  return { n: list.filter(t => f.has(t.no)).length, t: list.length };
+}
+// The Sky book was tapped on a found card: its sky card opens again
+function sbBookTap(no) { const t = sbByNo(no); if (!t || !sbFoundSet().has(no)) return false; setBookOpen(false); return sbOpen(t.id, ''); }
+function gameTestSkyBook() {
+  return { things: () => SB_THINGS.map(t => ({ no: t.no, id: t.id, kind: t.kind, key: t.key || '', photo: t.photo || '', find: t.find !== 0 })), cands: ms => sbCands(ms === undefined ? sharedNow() : ms).map(c => ({ id: c.id, dirs: c.dirs })),
+    tapAt: (x, y, ms) => sbTapAt(x, y, ms), tapDir: (d, ms) => { const r = sbUnit(d), m = ms === undefined ? (dnTestMs !== null ? dnTestMs : sharedNow()) : ms, h = sbPick(sbCands(m), r); return h ? h.id : null; },
+    screenOf: d => { const c = camera.position, v = new THREE.Vector3(c.x + d[0] * 100, c.y + d[1] * 100, c.z + d[2] * 100).project(camera); return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }, open: (id, pic) => sbOpen(id, pic || ''), tap: (x, y) => sbTap(x, y),
+    card: () => { const T = tradePanel; if (!T || T.sky !== 'skycard') return null; const q = s => { const e = T.el.querySelector(s); return e ? e.textContent : ''; }; const img = T.el.querySelector('.sbphoto');
+      return { id: T.id, isNew: T.isNew, name: q('.qtext'), line: q('.sbline'), fact: q('.sbfact'), credit: q('.sbcredit'), photo: img ? img.getAttribute('src') : '', newLine: q('.sbnew') }; },
+    close: () => { if (tradePanel && tradePanel.sky === 'skycard') closeTrade(); }, found: () => [...sbFoundSet()], count: () => sbBookCount(), badge: () => sbBadgeCount(sbFoundSet(), sbGlassKinds(), sbBeads()),
+    lines: () => ({ on: !!(sbLinesObj && sbLinesObj.visible), pic: sbLinesPic, left: sbLinesT, n: sbLinesObj ? sbLinesObj.geometry.drawRange.count / 2 : 0 }), tick: (dt, ms) => sbLinesTick(dt, ms === undefined ? sharedNow() : ms),
+    level: () => sbLevel(), settings: () => JSON.parse(JSON.stringify(SKYBOOK)), set: v => setSkyBookSettings(v), pend: () => sbPend,
+    openBook: () => { if (openTreeBook) openTreeBook('sky'); return { ...bookView }; }, closeBook: () => setBookOpen(false), save: () => saveGame() };
+}
+// ---- end of tap the sky in the world ----
 // ---- Quest dungeons in the world (0.6.163, EPIC-8) ----
 // The rules are in "Quest dungeons: the rules" near the land code. Here: the humstones in the world, the Quests tab, the
 // humstone card, the Underhum (its own space: going in never changes the world's land), puzzles, hearts, the dungeon bag,
@@ -40642,6 +40894,7 @@ window.gameTest = {
   crew: gameTestCrew,   // SPEC-146
   things: gameTestThings,   // SPEC-147
   sterrow: gameTestSterrow,   // SPEC-160
+  skyBook: gameTestSkyBook(),   // SPEC-159
   mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length,
     lightList: () => mfLights.filter(l => l.intensity > 0).map(l => ({ x: l.position.x, y: l.position.y, z: l.position.z, i: l.intensity, d: l.distance })), lightOf: jar => mfLightOf(jar), glow: () => ({ ...GLOW }), setGlow: v => setGlowSettings(v),
     held: () => ({ jar: mfHeldJar.visible, eyesJar: mfEyesJar.visible, onBone: !!(mfHeldOn && mfHeldOn.isBone), pos: mfHeldJar.position.toArray().map(v => +v.toFixed(2)), hand: mfHeldHand ? +mfHeldHand.getWorldPosition(new THREE.Vector3()).distanceTo(mfHeldJar.localToWorld(new THREE.Vector3(0, 0.62, 0))).toFixed(3) : -1, flower: mfHeldJar.getObjectByName('flower').children.length, cube: heldCube.visible, hvCube: handView.getObjectByName('held').visible, h3cube: !!(hero3Want(avatar, hero3MyLook()).items || {}).cube && hero3Want(avatar, hero3MyLook()).items.cube.visible }),
@@ -41231,6 +41484,8 @@ langTable('airKind', AIR_KINDS, ['word', 'board', 'aboard', 'off']);
 langTable('airMood', AIR_MOODS, ['tail']);
 langTable('airCrewLine', AIR_CREW_LINES);
 langTable('skyDo', SKY_DO_TEXT);
+langTable('skyBook', SB_TEXT);   // SPEC-159
+langTable('skyThing', SB_THINGS, ['name', 'line', 'real', 'short', 'full']);   // SPEC-159: the Lore Keeper's lines and the PM's facts (SUP-014 names stay)
 langTable('sterrow', STER_TEXT);   // SPEC-160: Sterrow's lines (her name stays)   // SPEC-147 (the song may be adapted freely in other languages)
 langTable('skyChore', SKY_DO_CHORES, ['ask', 'words', 'thanks']);
 langTable('skyBird', SKY_DO_BIRDS);

@@ -5600,6 +5600,58 @@ test('SPEC-147: things to do aboard: a ! and a chore that pays gems, the telesco
     assert.deepEqual(errors, []);
   }));
 
+test('SPEC-159: a tap on the sky opens its card (line, fact at the level, NASA photo), first finds go into the Sky book and the save; star picture lines for 6 seconds', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    // stand on dry land above the lakes, under the open sky
+    await page.evaluate(() => { const G = window.gameTest, p = window.gameProbe(); for (let r = 0; r < 200; r += 4) for (let k = 0; k < 8; k++) { const x = Math.floor(p.px + Math.cos(k) * r), z = Math.floor(p.pz + Math.sin(k) * r), g = G.snow.groundY(x, z); if (g >= 14) { G.teleport(x + 0.5, g + 1.2, z + 0.5); return; } } });
+    await playing(page);
+    const DAY = 1200000, d0 = await page.evaluate(() => Math.floor(Date.UTC(2026, 5, 1) / 1200000) * 1200000);
+    // by day, a tap high in the open sky: the blue sky or the honey sky (this world's)
+    const day = await page.evaluate(ms => { const D = window.gameTest.dayNight, C = window.gameTest.crew; window.gameTest.setView('eyes'); window.gameTest.setPitch(1); D.at(ms); C.frame(3); return window.gameTest.worldSky.now().dusky; }, d0 + 8 * 60000);
+    await page.waitForTimeout(1500);   // the camera turns up over a few frames
+    // a spot in the open sky with nothing on top of the game (the bars and buttons are not the sky)
+    const spot = await page.evaluate(() => { for (let y = 30; y < innerHeight / 3; y += 15) for (let x = innerWidth * 0.3; x < innerWidth * 0.7; x += 20) if ((document.elementFromPoint(x, y) || {}).tagName === 'CANVAS' && window.gameTest.skyBook.tapAt(x, y)) return [Math.round(x), y]; return null; });
+    assert.ok(spot, 'open sky on screen');
+    await page.mouse.click(spot[0], spot[1]);
+    await page.waitForFunction(() => !!window.gameTest.skyBook.card(), null, { timeout: 10000 });
+    const c1 = await page.evaluate(() => window.gameTest.skyBook.card());
+    assert.ok([day ? 'honey' : 'blue', 'daystars'].includes(c1.id), JSON.stringify(c1));
+    assert.equal(c1.isNew, true); assert.equal(c1.newLine, 'New in your Sky book!');
+    const row = await page.evaluate(id => window.gameTest.skyBook.things().find(x => x.id === id), c1.id);
+    assert.equal(c1.credit, 'Image: NASA'); assert.ok(c1.photo.endsWith('/img/sky/' + row.photo + '.webp'), c1.photo);
+    assert.ok(c1.line.length > 10); assert.ok(c1.fact.length > 10);
+    assert.ok(await page.evaluate(() => window.gameTest.skyBook.level()) < 60, 'a new hero reads the short fact');
+    // the photo loads only when a card opens, from the game's own site
+    await page.waitForFunction(() => { const i = document.querySelector('#tradePanel .sbphoto'); return i && i.complete && i.naturalWidth === 400; }, null, { timeout: 10000 });
+    await page.evaluate(() => window.gameTest.skyBook.close());
+    const again = await page.evaluate(spot => { window.gameTest.skyBook.tap(...spot); const c = window.gameTest.skyBook.card(); window.gameTest.skyBook.close(); return c; }, spot);
+    assert.equal(again.isNew, false, 'only the first find is new');
+    // at night: the things in the sky, a star picture's lines for 6 seconds
+    await page.evaluate(ms => { window.gameTest.dayNight.at(ms); }, d0 + 19 * 60000);
+    await page.waitForTimeout(1500);   // the stars fade in over a few frames
+    const night = await page.evaluate(ms => {
+      const B = window.gameTest.skyBook;
+      const cands = B.cands(ms), pic = cands.find(c => /^(firstegg|skimstone|longtable|lanternmast|umbrella|deepfoot|whenkle|imphat|bell|lark|door|holdstill)$/.test(c.id) && c.dirs.length > 1);
+      const out = { ids: cands.map(c => c.id) };
+      if (pic) { out.pic = pic.id; out.picked = B.tapDir(pic.dirs[0], ms); const t = B.things().find(x => x.id === pic.id); out.opened = B.open(pic.id, t.key); out.card = B.card(); B.close();
+        B.tick(5.5, ms); out.on = B.lines(); B.tick(0.6, ms); out.off = B.lines(); }
+      return out;
+    }, d0 + 19 * 60000);
+    assert.ok(night.ids.includes('crossing') || night.ids.some(i => ['borda', 'onda', 'tinni'].includes(i)) || night.pic, JSON.stringify(night.ids));
+    assert.ok(night.pic, 'a star picture is up: ' + JSON.stringify(night.ids));
+    assert.equal(night.picked, night.pic); assert.ok(night.opened); assert.equal(night.card.id, night.pic);
+    assert.equal(night.on.on, true); assert.equal(night.on.n > 0, true); assert.equal(night.off.on, false, 'the lines go after 6 seconds');
+    // the Sky book: found things, kept in the save
+    const book = await page.evaluate(() => { const v = window.gameTest.skyBook.openBook(); const html = document.getElementById('bookPanel').innerHTML; window.gameTest.skyBook.closeBook(); return { v, html, found: window.gameTest.skyBook.found(), count: window.gameTest.skyBook.count() }; });
+    assert.equal(book.v.b, 'sky'); assert.match(book.html, /The Sky book/); assert.match(book.html, /You have found \d+ of \d+ sky things\./);
+    assert.ok(book.found.length >= 2 && book.count.n >= 2, JSON.stringify(book));
+    await page.evaluate(() => { window.gameTest.skyBook.save(); });
+    const saved = await page.evaluate(() => { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!/^kidsgame\.slot\./.test(k)) continue; try { const g = JSON.parse(localStorage.getItem(k)); if (g && g.book && Array.isArray(g.book.sky)) return g.book.sky; } catch (e) {} } return null; });
+    assert.ok(saved && saved.length >= 2, 'the finds are in the saved game: ' + JSON.stringify(saved));
+    assert.deepEqual(errors, []);
+  }, { saves: [localGame()] }));
+
 test('SPEC-160: Sterrow aboard (rail by day, Long Glass at night), her card with a fitting line, the cap by day, the Long Glass finds at night', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     const bj = await page.evaluate(() => {

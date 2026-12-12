@@ -1265,6 +1265,26 @@
       ]
     },
     {
+      "id": "sky-photos",
+      "section": "grownups",
+      "title": "Where do the sky photos come from?",
+      "path": "/help/sky-photos/",
+      "changed": "12 December 2026",
+      "text": [
+        "From NASA, which lets everyone use its pictures for learning. Each card says \"Image: NASA\". NASA does not make or endorse the game."
+      ]
+    },
+    {
+      "id": "sky-facts",
+      "section": "grownups",
+      "title": "Are the sky facts true?",
+      "path": "/help/sky-facts/",
+      "changed": "12 December 2026",
+      "text": [
+        "Yes. Each fact is checked against NASA and other science sources. The stories around them are Drenerics' own."
+      ]
+    },
+    {
       "id": "sterrow-ai",
       "section": "grownups",
       "title": "Is Sterrow an AI?",
