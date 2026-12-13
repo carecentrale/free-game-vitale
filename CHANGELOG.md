@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.340: Look up at the sky (Nick's bug report of 13 Dec 2026)
+- **Fixed**: from behind the hero, dragging up swung the camera under the ground, so a child saw the land from below and could not see or tap the sky (SPEC-159). Now the camera swings down only until it is level with the head; looking higher tilts the camera itself up, up to the same 80 degrees as through the eyes. Looking down is unchanged.
+- **Records**: none new.
+- **Tests**: browser test "0.6.340" (camera stays above the feet and looks up at the sky; halfway and looking down; through the eyes). LESSONS.md (Camera) and BUGS.md rows.
+- **Checked**: the fast tests, the new browser test 3 times, pictures in the test browser. **Not checked**: Nick has not played it; phones.
+
 ## 0.6.339: App reviewers skip the PIN (Nick's choice of 13 Dec 2026, Play reviewer test account, EPIC-11)
 - **What it does**: the grown-up PIN card has an email box under the pad. When a complete address is typed, a password box and Continue show; the reviewer account's email and password (made in the owner tab) open the grown-up area with no PIN. Nick: "If the app review email is used it bypasses the pin and only asks for password"; decision card "Build it now" (it had first gone to the PM as a question; this answers it).
 - **Removed**: the "App reviewer? Sign in with a password" link and boxes in For grown-ups, Account (Nick: "Shouldn't have a link for app reviewer").

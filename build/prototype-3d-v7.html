@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.339">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.340">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11316,6 +11316,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.340', title: 'Look up at the sky', items: [
+    'Looking up from behind your hero now shows the sky (and its stars to tap), not the ground from below.',
+  ] },
   { v: '0.6.339', title: 'App reviewers skip the PIN', items: [
     'Grown-ups: Google Play\'s app reviewers now sign in on the grown-up PIN card itself. Nothing changes for families: your PIN works as before.',
   ] },
@@ -18480,9 +18483,14 @@ const camGoal = new THREE.Vector3(), camGoalBefore = new THREE.Vector3(), camFol
 let camGoalSet = false;
 const EYE = 1.5;   // eye height above the feet, for the view through the character's eyes
 // The view from behind: the camera's spot for the given yaw and look angle, before walls are allowed for
+// Looking up from behind (0.6.340, Nick's report of 13 Dec 2026: "I cannot look up at the sky"): the camera swings down
+// behind the hero only until it is level with the head (BACK_ORBIT_MAX); a look angle above that tilts the camera itself
+// up (backTilt), so it never goes under the ground and looks up at the land's underside. The sky is then in view to tap.
+const BACK_ORBIT_MAX = 0;
+const backOrbit = () => Math.min(camPitch, BACK_ORBIT_MAX), backTilt = () => Math.max(0, camPitch - BACK_ORBIT_MAX);
 function backGoal(out) {
-  const d = Math.hypot(9, 4) * zoom, c = Math.cos(camPitch);
-  return out.set(px + Math.sin(camYaw) * c * d, py + 1 - Math.sin(camPitch) * d, pz + Math.cos(camYaw) * c * d);
+  const p = backOrbit(), d = Math.hypot(9, 4) * zoom, c = Math.cos(p);
+  return out.set(px + Math.sin(camYaw) * c * d, py + 1 - Math.sin(p) * d, pz + Math.cos(camYaw) * c * d);
 }
 // Is a point clear of blocks? A small box around it is checked, so the camera never sits right against a face.
 function camClear(x, y, z) {
@@ -18608,7 +18616,9 @@ function placeCamera(dt, snap = false) {
     // in a cave or under a roof it comes in close, as before.
     if (room < want) { if (dunP || camRoof(px, py, pz) || !camLandHit(camHead.x, camHead.y, camHead.z, camDir.x, camDir.y, camDir.z, want)) cp.copy(camHead).addScaledVector(camDir, room); else landCut.on.value = 1; }
   }
-  camera.lookAt(px, py + 1, pz);
+  const tilt = backTilt();
+  if (tilt > 0) { const c = Math.cos(tilt); camera.lookAt(cp.x - Math.sin(camYaw) * c, cp.y + Math.sin(tilt), cp.z - Math.cos(camYaw) * c); }   // looking up: the hero stays below, the sky ahead
+  else camera.lookAt(px, py + 1, pz);
   if (landCut.on.value) landCutPlace();
   // Too close to the hero (0.6.168, Nick's report: turning the camera by a wall or hill zoomed into the hero's face):
   // the hero is hidden while the camera is closer than 1.3 blocks to the head, and shown again past 1.6.
@@ -27248,7 +27258,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.339';
+const VERSION = '0.6.340';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41627,7 +41637,7 @@ window.gameTest = {
   outlineCount: () => [...outlines.values()].filter(g => g.visible).length, updateOutlines: () => { outlineT = 0; updateOutlines(0); }, BLOCK_ITEM,
   // The view and the camera (0.6.76)
   get viewMode() { return viewMode; }, setView, get pitch() { return camPitch; }, setPitch: p => { camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, p)); }, PITCH_MAX,
-  get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear, camFov: () => camera.fov,
+  get avatarShown() { return avatar.visible; }, get handViewShown() { return handView.visible; }, camPos: () => [camera.position.x, camera.position.y, camera.position.z], camClear, camLook: () => { const v = new THREE.Vector3(); camera.getWorldDirection(v); return [v.x, v.y, v.z]; }, camFov: () => camera.fov,
   setPos: (x, y, z) => { px = x; py = y; pz = z; vx = vy = vz = 0; },
   // 0.6.242: another world opening in place (what initWorld counts), and the world each thing near the hero was drawn for
   worldBump: () => { worldN++; catWorldN++; }, get worldN() { return worldN; },

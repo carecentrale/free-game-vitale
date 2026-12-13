@@ -9626,3 +9626,23 @@ test('Castle torches: a castle hall has torches on its walls, lit from the one p
     }
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
+
+// 0.6.340 (Nick's report of 13 Dec 2026: "I cannot look up at the sky"): from behind, looking up used to swing the camera
+// under the ground, so the child saw the land's underside. Now it stops level with the head and tilts up to the sky.
+test('0.6.340: looking up from behind shows the sky, never the ground from below', { skip: !chromium }, async () => {
+  await withGame(async page => {
+    await playing(page);
+    const at = async (v, p) => { await page.evaluate(([v, p]) => { gameTest.setView(v); gameTest.setPitch(p); }, [v, p]); let last = null; for (let i = 0; i < 40; i++) { await page.waitForTimeout(250); const y = await page.evaluate(() => gameTest.camPos()[1]); if (last !== null && Math.abs(y - last) < 0.02) break; last = y; } return page.evaluate(() => ({ cam: gameTest.camPos(), look: gameTest.camLook(), feet: gameProbe().py })); };
+    const level = await at('back', 0);
+    const up = await at('back', await page.evaluate(() => gameTest.PITCH_MAX));
+    assert.ok(up.cam[1] >= up.feet + 0.9, 'the camera stays above the feet: ' + JSON.stringify(up));
+    assert.ok(up.cam[1] <= up.feet + 1.6, 'it stops about level with the head: ' + JSON.stringify(up));
+    assert.ok(up.look[1] > 0.9, 'and looks up at the sky: ' + up.look[1]);
+    const mid = await at('back', 0.7);
+    assert.ok(mid.look[1] > 0.5 && mid.cam[1] >= mid.feet + 0.9, 'half way up looks up too');
+    const down = await at('back', -0.6);
+    assert.ok(down.cam[1] > level.cam[1] + 2 && down.look[1] < -0.3, 'looking down still swings the camera up behind the hero: ' + JSON.stringify([level, down]));
+    const eyes = await at('eyes', 1.3);
+    assert.ok(eyes.look[1] > 0.9, 'through the eyes it looks up as before');
+  }, { saves: [localGame()] });
+});
