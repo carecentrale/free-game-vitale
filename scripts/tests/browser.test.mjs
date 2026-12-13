@@ -137,6 +137,7 @@ async function setupPage(page, base, opts = {}) {
       if (!story) for (const k of ['storySeen', 'storyOffer', 'storyArrived']) localStorage.setItem('kidsgame.' + k, '1');
       if (!togetherCard) localStorage.setItem('kidsgame.togetherCard', '1');
       if (!localStorage.getItem('kidsgame.units')) localStorage.setItem('kidsgame.units', 'metric');   // 0.6.197: the test browser speaks US English
+      if (!localStorage.getItem('kidsgame.mouseLook')) localStorage.setItem('kidsgame.mouseLook', '0');   // 0.6.342: the older tests click to act, not to lock the mouse
       if (!quiz) localStorage.setItem('kidsgame.quiz', '0');
       if (!vital) localStorage.setItem('kidsgame.vital', JSON.stringify({ on: false, adv: 'stopped', pal: 'rest', asked: true, dive: 'stopped' }));
       saves.forEach((j, i) => localStorage.setItem('kidsgame.slot.' + i, j));
@@ -9680,5 +9681,38 @@ test('0.6.340: looking up from behind shows the sky, never the ground from below
     assert.ok(down.cam[1] > level.cam[1] + 2 && down.look[1] < -0.3, 'looking down still swings the camera up behind the hero: ' + JSON.stringify([level, down]));
     const eyes = await at('eyes', 1.3);
     assert.ok(eyes.look[1] > 0.9, 'through the eyes it looks up as before');
+  }, { saves: [localGame()] });
+});
+
+// 0.6.342 (Nick, 13 Dec 2026: "in minecraft you don't have to click to tilt your head with the mouse ... immediately no need
+// to click hold to look around"): a click locks the mouse, moving it turns the head, clicks happen at the cross in the middle.
+test('0.6.342: mouse look: a click locks the mouse, moving turns the head, clicks land in the middle, panels give the pointer back', { skip: !chromium }, async () => {
+  await withGame(async page => {
+    await playing(page);
+    await page.evaluate(() => { gameTest.mouseLook.test(true); gameTest.mouseLook.set(true); });
+    assert.equal(await page.evaluate(() => gameTest.mouseLook.on), true);
+    assert.equal(await page.evaluate(() => gameTest.mouseLook.locked), false);
+    const vp = page.viewportSize();
+    await page.mouse.click(vp.width * 0.3, vp.height * 0.45);
+    assert.equal(await page.evaluate(() => gameTest.mouseLook.locked), true, 'the first click locks');
+    assert.equal(await page.evaluate(() => gameTest.mouseLook.cross), 'block', 'the cross shows');
+    const y0 = await page.evaluate(() => gameProbe().camYaw), p0 = await page.evaluate(() => gameTest.pitch);
+    await page.evaluate(() => gameTest.mouseLook.turn(200, -150));
+    const y1 = await page.evaluate(() => gameProbe().camYaw), p1 = await page.evaluate(() => gameTest.pitch);
+    assert.ok(Math.abs(y1 - y0) > 0.3 && p1 > p0, 'moving turns and tilts with no button held');
+    await page.mouse.click(20, 30);
+    const at = await page.evaluate(() => gameTest.mouseLook.last);
+    assert.ok(Math.abs(at[0] - vp.width / 2) < 2 && Math.abs(at[1] - vp.height / 2) < 2, 'a locked click lands at the cross: ' + at);
+    await page.evaluate(() => { document.getElementById('settingsBtn').click(); });
+    await page.waitForFunction(() => !gameTest.mouseLook.locked, null, { timeout: 3000 });
+    assert.match(await page.evaluate(() => gameTest.mouseLook.html()), /mouseLookSwitch/);
+    await page.evaluate(() => { document.getElementById('mouseLookSwitch').click(); });
+    assert.equal(await page.evaluate(() => gameTest.mouseLook.on), false, 'Settings turns it off');
+    await page.evaluate(() => { document.getElementById('settingsBtn').click(); });
+    await page.waitForFunction(() => !gameTest.mouseLook.busy, null, { timeout: 3000 });
+    await page.mouse.click(vp.width * 0.3, vp.height * 0.45);
+    assert.equal(await page.evaluate(() => gameTest.mouseLook.locked), false, 'off: a click does not lock');
+    assert.equal(await page.evaluate(() => localStorage.getItem('kidsgame.mouseLook')), '0', 'kept on this device');
+    assert.match(fs.readFileSync(path.join(root, 'build', 'prototype-3d-v7.html'), 'utf8'), /mseOn = localStorage\.getItem\(MSE_KEY\) !== '0';/, 'on at first on a new device');
   }, { saves: [localGame()] });
 });

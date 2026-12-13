@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.342: Look around with the mouse (Nick's request of 13 Dec 2026)
+- **What it does**: on a computer, a click on the game locks the mouse to it (the browser's pointer lock), as in block-building games (Nick: "in minecraft you don't have to click to tilt your head with the mouse"). Moving the mouse turns and tilts the head with no button held, at the mouse's look speed. A small cross in the middle shows where a click digs, builds, fights or taps (the sky, creatures, trees); every locked click happens there. Esc gives the pointer back, and so do panels, menus, the map, the log and a catapult; the next click on the game locks again. The first click only locks (it does not dig). Fingers and pens never lock.
+- **Settings**: "Look with the mouse", On at first, shown on devices with a mouse; kept on this device only (`kidsgame.mouseLook`). Off brings back drag to look.
+- **Records**: new kind `mouse_look` (`locked` at most once in 10 minutes, `on`, `off`), a gameplay record (Nick's yes of 13 Dec 2026 to track everything), listed in docs/EVENTS.md.
+- **Tests**: browser test "0.6.342" (first click locks without digging, moving turns, a locked click lands at the cross, Settings gives the pointer back and turns it off). The real pointer lock cannot run in the test browser: the test uses a stand-in lock (`gameTest.mouseLook.test`).
+- **Checked**: the fast tests and the browser test. **Not checked**: the real pointer lock in Chrome, Edge or Firefox on a PC (Nick has not played it); the Android app with a mouse.
+
 ## Server, 13 Dec 2026 (no new game version): the reviewer's password works on an account that started with an emailed code
 - **Bug**: Nick's first reviewer password was refused ("That email and password did not match"); the sign-in service said "Email not confirmed". The reviewer address had first asked for an emailed code, which made an account that stays unconfirmed until the code is used, and Make kept that account.
 - **Fix**: `parent-signin` (v21) confirms the address each time it makes a reviewer password. Make a new password in the owner card once.

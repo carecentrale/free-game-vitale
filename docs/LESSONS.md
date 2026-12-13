@@ -5,6 +5,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 **Adding a lesson**: when a fix teaches something a later feature could get wrong, add one line here in the same commit as the fix: the rule first, then the version in brackets. Put it under the area it belongs to (start a new area if none fits). Keep each line short; the story belongs in `CHANGELOG.md`. If a lesson becomes a rule in `CLAUDE.md` or a test that checks every feature, keep the line here and say so.
 
 ## Camera
+- Mouse look (0.6.342): while the mouse is locked, every click is at the cross in the middle (mseCentre rewrites the event's place); a new click handler on the canvas must read clientX/Y from the event as usual, and a new panel, menu or drag mode must count in mseBusy so the pointer comes back.
 - Looking up from behind must never swing the camera under the ground: it stops level with the head and the camera tilts up instead (0.6.340, Nick could not look at the sky). Check every look angle, up and down, in a picture.
 - A smoothed (eased) position keeps its own value from frame to frame. Anything that pulls the drawn camera in (a wall, a roof, a hull) is applied after the smoothing, on a copy, never written back into it, or the camera jumps in and out every frame (0.6.177).
 - Find walls and obstacles finely (about 1 cm), not in big steps, so the camera moves smoothly as it turns (0.6.177).

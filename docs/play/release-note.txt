@@ -1,1 +1,1 @@
-Jumping up onto a block, your hero now keeps facing the way you walk. Before, the hero turned to one side while pulling up.
+On a computer, click the game once and just move the mouse to look around, with no button to hold. A small cross shows where you dig, build and tap. Press Esc to get the mouse pointer back. You can turn it off in Settings.

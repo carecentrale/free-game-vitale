@@ -1,5 +1,5 @@
 {
- "v": "0.6.341",
+ "v": "0.6.342",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -1954,6 +1954,10 @@
   "missionThing.sky_iron.name": "piece of sky iron",
   "missionWord.cousin": "A parcel from my cousin! Thank you for carrying it so far.",
   "missionWord.stallRiddle": "Answer my riddle and it is yours.",
+  "mouseLook.back": "Mouse pointer back. Click the game to look around with the mouse again.",
+  "mouseLook.line": "On a computer: click the game, then move the mouse to look around. Esc gives you the mouse pointer back",
+  "mouseLook.locked": "Move the mouse to look around. Click to dig, build or tap. Press Esc to get the mouse pointer back.",
+  "mouseLook.title": "Look with the mouse",
   "music.classical": "Classical",
   "music.download": "Download more music",
   "music.kept": "Kept on this device.",

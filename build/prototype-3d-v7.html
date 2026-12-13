@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.341">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.342">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11316,6 +11316,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.342', title: 'Look around with the mouse', items: [
+    'On a computer, click the game once and just move the mouse to look around, with no button to hold. A small cross shows where you dig, build and tap. Press Esc to get the mouse pointer back. You can turn it off in Settings.',
+  ] },
   { v: '0.6.341', title: 'Climbing steps facing forward', items: [
     'Jumping up onto a block, your hero now keeps facing the way you walk. Before, the hero turned to one side while pulling up.',
   ] },
@@ -12546,6 +12549,7 @@ function renderSettings() {
     `<div style="margin-top:14px">${txtK('<b>&#128266; Sounds</b>{0}', [volHtml('sfx')])}</div>` +
     `<div style="margin-top:14px">${txtK('<b>&#127925; Music</b>{0}', [volHtml('music')])}</div>` +
     lookKinds().map(lookHtml).join('') +   // Look speed (0.6.185)
+    mouseLookHtml() +   // Mouse look (0.6.342)
     // Tap to go (0.6.185): off at first, kept on this device
     `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${txtK('<b>&#128073; Tap to go</b>')}<div style="font-size:13px;opacity:.8;margin-top:2px">${txtK('For younger players: tap the ground and your hero walks there. Hold on a block to dig')}</div></div>` +
     `<button id="tapGoSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${tapGoOn ? '#2e852e' : '#666b80'}">${tapGoOn ? 'On' : 'Off'}</button></div>` +
@@ -12650,6 +12654,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('[data-units]')) { setUnits(e.target.closest('[data-units]').dataset.units); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (dnSettingsTap(e.target)) { sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }   // SPEC-156
   else if (e.target.closest('[data-cdetail]')) { setCastleDetail(e.target.closest('[data-cdetail]').dataset.cdetail); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (e.target.closest('#mouseLookSwitch')) { setMouseLook(!mseOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#tapGoSwitch')) { setTapGo(!tapGoOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-look-normal]')) { const k = e.target.closest('[data-look-normal]').dataset.lookNormal; if (setLookSpeed(k, LOOK_NORMAL)) logEvent('look_speed_changed', k + ' ' + (LOOK_NORMAL + 1)); sfx('tap'); }
   else if (e.target.closest('#quizSwitch')) { setQuizOn(!quizOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
@@ -14730,6 +14735,88 @@ function goTick() {
   armSwing = 0;
 }
 // ---- end of look speed and tap to go ----
+// ---- Mouse look (0.6.342, Nick's request of 13 Dec 2026: "no need to click hold to look around") ----
+// On a computer, a click on the game locks the mouse to it (the browser's pointer lock), as in block-building games: moving
+// the mouse turns the head at once, with no button held, and a small cross in the middle shows where a click digs, builds,
+// fights or taps (the sky, a creature, a tree). Esc gives the pointer back, and so does any panel, menu, the map or a
+// catapult; the next click on the game locks it again. Fingers and pens never lock. Settings has an On/Off switch (on at
+// first, kept on this device only, kidsgame.mouseLook). Turning uses the mouse's look speed slider.
+const MSE_KEY = 'kidsgame.mouseLook';
+const MSE_TEXT = {
+  title: 'Look with the mouse',
+  line: 'On a computer: click the game, then move the mouse to look around. Esc gives you the mouse pointer back',
+  locked: 'Move the mouse to look around. Click to dig, build or tap. Press Esc to get the mouse pointer back.',
+  back: 'Mouse pointer back. Click the game to look around with the mouse again.',
+};
+let mseOn = true;
+try { mseOn = localStorage.getItem(MSE_KEY) !== '0'; } catch (e) {}
+let mseTest = false, mseFake = false, mseSaid = 0, mseLast = null;
+const mseLocked = () => mseFake || (typeof document !== 'undefined' && document.pointerLockElement === canvas);
+const mseBusy = () => anyPanelOpen() || mapOpen || logOpen || !!catAt || !!dmd;
+const mseCross = document.createElement('div');
+mseCross.id = 'mseCross';
+mseCross.style.cssText = 'position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:5;display:none;' +
+  'background:linear-gradient(#fff,#fff) center/2px 22px no-repeat,linear-gradient(#fff,#fff) center/22px 2px no-repeat;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)';
+document.body.appendChild(mseCross);
+function mseShow() { mseCross.style.display = mseLocked() ? 'block' : 'none'; }
+function mseLock() {
+  if (mseTest) { mseFake = true; mseChanged(); return; }
+  try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+}
+function mseRelease() {
+  if (mseFake) { mseFake = false; mseChanged(); return; }
+  try { if (document.pointerLockElement === canvas) document.exitPointerLock(); } catch (e) {}
+}
+function mseChanged() {
+  mseShow();
+  if (mseLocked()) { if (!(mseSaid & 1)) { mseSaid |= 1; say(MSE_TEXT.locked, 4500); } logOnce('mouse_look', 'locked', 600000); }
+  else if ((mseSaid & 1) && !(mseSaid & 2) && !mseBusy()) { mseSaid |= 2; say(MSE_TEXT.back, 4000); }
+}
+document.addEventListener('pointerlockchange', mseChanged);
+function setMouseLook(on) {
+  mseOn = !!on;
+  try { localStorage.setItem(MSE_KEY, mseOn ? '1' : '0'); } catch (e) {}
+  if (!mseOn && mseLocked()) mseRelease();
+  logEvent('mouse_look', mseOn ? 'on' : 'off');
+}
+// While locked, every click happens in the middle of the screen, where the cross is
+function mseCentre(e) {
+  const r = canvas.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  for (const [k, v] of [['clientX', x], ['clientY', y], ['pageX', x], ['pageY', y], ['offsetX', x - r.left], ['offsetY', y - r.top], ['x', x], ['y', y]]) {
+    try { Object.defineProperty(e, k, { value: v, configurable: true }); } catch (er) {}
+  }
+  mseLast = [x, y];
+}
+function mseTurn(dx, dy) {
+  const t = dragTurn('mouse', lookSpeed.mouse);
+  camYaw -= dx * t;
+  camPitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, camPitch - dy * t * 0.8));
+}
+// Capture listeners on the canvas run before the game's own: the first click only locks; locked clicks and moves use the middle
+canvas.addEventListener('pointerdown', e => {
+  if (mseLocked()) { mseCentre(e); return; }
+  if (!mseOn || e.pointerType !== 'mouse' || e.button !== 0 || mseBusy()) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  mseLock();
+}, true);
+canvas.addEventListener('pointermove', e => {
+  if (!mseLocked()) return;
+  mseCentre(e);
+  if (!mseBusy()) mseTurn(e.movementX || 0, e.movementY || 0);
+}, true);
+for (const ev of ['pointerup', 'pointercancel', 'click', 'contextmenu']) canvas.addEventListener(ev, e => { if (mseLocked()) mseCentre(e); }, true);
+setInterval(() => { if (mseLocked() && (mseBusy() || !mseOn)) mseRelease(); }, 150);   // a panel, menu, the map or a catapult wants the pointer
+function mouseLookHtml() {
+  if (!lookKinds().includes('mouse')) return '';
+  return `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128433; ${esc(MSE_TEXT.title)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(MSE_TEXT.line)}</div></div>` +
+    `<button id="mouseLookSwitch" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${mseOn ? '#2e852e' : '#666b80'}">${mseOn ? txt('On') : txt('Off')}</button></div>`;
+}
+// test only
+const gameTestMouseLook = {
+  get on() { return mseOn; }, set: on => setMouseLook(on), test: v => { mseTest = !!v; if (!v) mseFake = false; mseShow(); }, get locked() { return mseLocked(); },
+  get busy() { return mseBusy(); }, release: () => mseRelease(), turn: (dx, dy) => mseTurn(dx, dy), get last() { return mseLast; }, get cross() { return mseCross.style.display; }, html: () => mouseLookHtml(), said: () => mseSaid,
+};
+// ---- end of mouse look ----
 let pendingDun = null;   // a tap on something below in the Underhum (0.6.163)
 canvas.addEventListener('pointerdown', e => {
   if (dunInside()) {   // below, a tap on a room thing plays the room; anything else is handled as up in the world (0.6.172)
@@ -27263,7 +27350,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.341';
+const VERSION = '0.6.342';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41362,6 +41449,7 @@ window.gameTest = {
   worlds: { hooks: wtHooks, state: () => WT, pos: { keep: () => wtPosKeep(), back: c => wtPosBack(c), all: () => wtPos, save: () => wtSave() }, inWorld: (code, info) => { worldId = code; localWorld = false; WT.info = info || null; WT.infoCode = code; WT.infoAt = Date.now(); }, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },
   // Look speed and Tap to go (0.6.185)
   turnSpeed: { get speed() { return { ...lookSpeed }; }, set: (k, n) => setLookSpeed(k, n), turn: (kind, n) => dragTurn(kind, n), kinds: () => lookKinds(), NORMAL: LOOK_NORMAL, STEPS: LOOK_STEPS.length },
+  mouseLook: gameTestMouseLook,   // 0.6.342
   tapGo: { get on() { return tapGoOn; }, set: on => setTapGo(on), go: cell => goStart(cell), get to() { return goTo && { ...goTo }; }, stop: () => goStop(), top: a => goTopFace(a), get pending() { return !!pendingGo; } },
   cloudFit: { pack: t => cloudPack(t), unpack: t => cloudUnpack(t), max: CLOUD_MAX, note: (w, n, o) => cloudSizeNote(w, n, o), ask: (t, y, n) => askBox(t, y, n) },   // 0.6.181
   // Quest dungeons (0.6.163, EPIC-8): the hero's dungeon things, the daily list, a run below and its rooms
@@ -42023,6 +42111,7 @@ langTable('skyBook', SB_TEXT);   // SPEC-159
 langTable('skyThing', SB_THINGS, ['name', 'line', 'real', 'short', 'full']);
 langTable('nightKind', NC_KINDS, ['name', 'line', 'short', 'full']);   // SPEC-162: the Lore Keeper's lines (SUP-023 part 9) and the builder's facts
 langTable('night', NC_TEXT);   // SPEC-159: the Lore Keeper's lines and the PM's facts (SUP-014 names stay)
+langTable('mouseLook', MSE_TEXT);
 langTable('sterrow', STER_TEXT);   // SPEC-160: Sterrow's lines (her name stays)   // SPEC-147 (the song may be adapted freely in other languages)
 langTable('skyChore', SKY_DO_CHORES, ['ask', 'words', 'thanks']);
 langTable('skyBird', SKY_DO_BIRDS);

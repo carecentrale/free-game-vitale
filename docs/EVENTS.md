@@ -56,6 +56,7 @@ Sent every 10 seconds and when the page closes. Each row: the event kind, game v
 | `lesson_done` | A first-time lesson from Vital is done (0.6.129, SPEC-041) | The lesson's id: `swim`, `bagfull`, `quiz`, `home`, `save`, `market`; with ` next` when the Next button was used | "Gameplay records" |
 | `tutorial_read` | Read to me is tapped on a step, a lesson or one of Vital's cards (0.6.129, SPEC-041; at most once a minute for the same one) | The step's or lesson's id, or `stop card`, `rest card`, `next card`, `start card`, `offer card`. Never the words read | "Gameplay records" |
 | `vital_away` | Vital is sent to rest, or called back in Settings (0.6.129, SPEC-041) | `away` or `back` | "Gameplay records" |
+| `mouse_look` | Look with the mouse (0.6.342, Nick's request of 13 Dec 2026): the mouse is locked to the game, at most once in 10 minutes, or the Settings switch is turned on or off | `locked`, `on` or `off` | Approved by Nick on 13 Dec 2026 (track everything). "Gameplay records" |
 | `look_speed_changed` | A turning speed slider is changed in Settings (0.6.185), once when it is let go, or Normal speed is tapped | `mouse` or `touch` and the step 1 to 10, for example `mouse 4` | "Gameplay records" |
 | `tap_go_changed` | Tap to go is turned on or off in Settings (0.6.185) | `on` or `off` | "Gameplay records" |
 | `units_changed` | Units is changed in Settings (0.6.197): how far things are shown. The device's language is read on the device only and never sent | `auto`, `metric` or `imperial` | "Gameplay records" |
