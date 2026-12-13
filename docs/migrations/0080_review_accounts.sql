@@ -19,11 +19,13 @@ create table if not exists public.review_accounts (
 );
 alter table public.review_accounts enable row level security;
 revoke all on public.review_accounts from public, anon, authenticated;
+grant select, insert, update, delete on public.review_accounts to service_role;   -- the server functions parent-signin and parent-email
 
 create or replace function public.is_review_account(u uuid) returns boolean
   language sql stable security definer set search_path = public as $$
   select u is not null and exists (select 1 from public.review_accounts r where r.user_id = u) $$;
 revoke all on function public.is_review_account(uuid) from public, anon, authenticated;
+grant execute on function public.is_review_account(uuid) to service_role;
 
 -- The owner marks or unmarks an account (p_on true or false). Answers true when the account is marked afterwards.
 create or replace function public.review_account_set(p_user uuid, p_on boolean) returns boolean

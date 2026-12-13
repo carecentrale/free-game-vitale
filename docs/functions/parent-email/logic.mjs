@@ -79,13 +79,13 @@ export function verifiedAddress(user) {
   if (!user || user.is_anonymous || !user.email || !user.email_confirmed_at) return null;
   return /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(user.email) ? user.email : null;
 }
-// The owner's switch (owner_text_settings 'parent_emails'): anything but 'on' stops every send
 // Reviewer accounts (migration 0080, hand-off of 13 Dec 2026): Google Play's reviewer account and other marked test
 // accounts never get a parent email. rows: parent_settings rows; review: rows of review_accounts ({ user_id }).
 export function withoutReview(rows, review) {
   const off = new Set((review || []).map(r => r && r.user_id).filter(Boolean));
   return (rows || []).filter(s => s && !off.has(s.user_id));
 }
+// The owner's switch (owner_text_settings 'parent_emails'): anything but 'on' stops every send
 export const emailsOn = value => String(value || '').trim() === 'on';
 
 // The unsubscribe page on the website for this parent and kind (u: user id, k: kind or 'all', t: the signed token)
