@@ -95,6 +95,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Every way of doing something has a weaker fallback rather than a dead end: no sword still fights with the pickaxe or bare hands, slower and softer (0.6.184). A rule for fighting is written once and used both up in the world and in the dungeons.
 
 ## Movement, places and collision
+- Turn a hero or character toward its speed only when that speed is not 0: `Math.atan2(0, 0)` is 0, a fixed way of the world. A move that carries the hero itself (a pull-up, a lift) holds the speed at 0 while a key is still held, and the hero snapped sideways in every climb (0.6.341).
 - Anything that moves the hero (a push, a knock-back) must not run after the hero has left that place; check the hero is still where the move was meant for (0.6.171).
 - Collision follows exactly what is drawn: a solid edge at the drawn edge, no invisible walls (0.6.136); a model's face on the cell wall it stands for (0.6.175).
 - Friends, pets and helpers find their floor on everything a hero can stand on (airships, masts), not only on land blocks (0.6.167).

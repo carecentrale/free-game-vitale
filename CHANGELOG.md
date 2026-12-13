@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.341: The hero no longer turns to one side when jumping up a step (Nick's bug, 13 Dec 2026)
+- **What was wrong**: jumping up onto a block (a 1-block step, or a 2-block ledge with the double jump), the hero turned to one side while it pulled up, then turned back once it was on top. The pull-up (SPEC-101, 0.6.190) holds the hero's speed at 0 while it moves the hero itself, but the line that turns the hero toward where it walks still ran while a key was held: it turned the hero toward a speed of 0, which always faces the same way of the world (atan2(0, 0) is 0), whatever way the hero was going.
+- **Fix**: the hero turns only when it really moves; during a pull-up it keeps facing the way it was walking.
+- **Records**: none new. Nothing new is sent.
+- **Tests**: `double-jump.test.mjs` (the turn never comes from a speed of 0); browser test "bug 13 Dec 2026: the hero keeps facing the way it walks while it jumps up a 1-block or 2-block step" (it failed with the old code: a quarter turn in both climbs).
+- **Checked**: syntax, the fast tests, the new browser test and the SPEC-101 browser test, the new test failing on the old code. **Not checked**: Nick has not played it; phones and tablets.
+
+
+
 ## 0.6.340: Look up at the sky (Nick's bug report of 13 Dec 2026)
 - **Fixed**: from behind the hero, dragging up swung the camera under the ground, so a child saw the land from below and could not see or tap the sky (SPEC-159). Now the camera swings down only until it is level with the head; looking higher tilts the camera itself up, up to the same 80 degrees as through the eyes. Looking down is unchanged.
 - **Records**: none new.

@@ -7604,6 +7604,42 @@ test('SPEC-101: two taps of jump pull the hero up a 2-block wall; one tap or a 3
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
   }, { device: PC, saves: [readyGame()] }));
 
+// Bug of 13 Dec 2026 (Nick): jumping up a step, the hero turned to one side while it pulled up. The pull-up holds the speed at 0
+// and the turn came from atan2(0, 0), which faces +z: the hero walks toward +x here, so the old code turned it a quarter turn.
+test('bug 13 Dec 2026: the hero keeps facing the way it walks while it jumps up a 1-block or 2-block step', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, C = G.climb, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      const s0 = C.state(), x0 = Math.floor(s0.px), z0 = Math.floor(s0.pz), y0 = Math.floor(s0.py + 0.01);
+      const angle = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+      const climb = (h, taps) => {
+        for (let x = x0 - 3; x <= x0 + 7; x++) for (let z = z0 - 4; z <= z0 + 4; z++) { C.block(x, y0 - 1, z, false); for (let y = y0; y < y0 + 8; y++) C.block(x, y, z, !(x >= x0 + 2 && y < y0 + h)); }
+        G.setPos(x0 + 0.5, y0 + 0.001, z0 + 0.5); G.setYaw(0); G.stepFrames(Array(10).fill(1 / 60));
+        key('keydown', 'KeyD'); G.stepFrames(Array(4).fill(1 / 60));
+        const want = C.state().yaw;
+        let ledge = 0, worst = 0;
+        for (let f = 0; f < 90; f++) {
+          if (taps.includes(f)) key('keydown', 'Space');
+          G.stepFrames([1 / 60]);
+          if (taps.includes(f)) key('keyup', 'Space');
+          const s = C.state(); if (s.ledge) ledge++;
+          worst = Math.max(worst, angle(s.yaw, want));
+        }
+        key('keyup', 'KeyD');
+        const s = C.state();
+        return { want: Math.round(want * 100) / 100, ledge, worst: Math.round(worst * 1000) / 1000, up: Math.round((s.py - y0) * 100) / 100 };
+      };
+      return { one: climb(1, [2]), two: climb(2, [2, 14]) };
+    });
+    for (const [k, h] of [['one', 1], ['two', 2]]) {
+      const c = r[k];
+      assert.ok(c.ledge > 0 && Math.abs(c.up - h) < 0.05, `the hero pulls up the ${h}-block step: ` + JSON.stringify(c));
+      assert.ok(c.worst < 0.02, `the hero keeps facing the way it walks: ` + JSON.stringify(c));
+    }
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
+  }, { device: PC, saves: [readyGame()] }));
+
 test('SPEC-101: a Spear Imp chasing the hero pulls up a 2-block ledge in about half a second, a Goblin in about a second; a monster under a 3-block pillar gives up', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     await playing(page);

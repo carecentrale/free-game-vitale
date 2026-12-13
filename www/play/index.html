@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.340">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.341">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11316,6 +11316,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.341', title: 'Climbing steps facing forward', items: [
+    'Jumping up onto a block, your hero now keeps facing the way you walk. Before, the hero turned to one side while pulling up.',
+  ] },
   { v: '0.6.340', title: 'Look up at the sky', items: [
     'Looking up from behind your hero now shows the sky (and its stars to tap), not the ground from below.',
   ] },
@@ -19138,7 +19141,9 @@ function update(dt) {
   }
 
   const moving = sx || sz;
-  if (moving) avatar.rotation.y = Math.atan2(vx, vz);
+  // The hero turns to where it moves. A pull-up (or anything else that holds vx and vz at 0 while a key is held) keeps the turn:
+  // atan2(0, 0) is 0, which snapped the hero to face one fixed way of the world in every climb (bug of 13 Dec 2026)
+  if (moving && (vx || vz)) avatar.rotation.y = Math.atan2(vx, vz);
   headYaw += (headTarget - headYaw) * ease(HEAD_RATE, dt);
   headGroup.rotation.y = headYaw;
 
@@ -27258,7 +27263,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.340';
+const VERSION = '0.6.341';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41657,7 +41662,7 @@ window.gameTest = {
     state: () => { const r = document.getElementById('runRing'), b = document.getElementById('bRun'); return { px, py, pz, running, v: runM.v, out: runM.out, why: runWhy, look: runLook(runM, puOn('run')), ring: r.classList.contains('show'), ringSay: r.querySelector('.say').textContent, btn: b.style.display !== 'none', lit: b.classList.contains('on'), faded: b.classList.contains('wait'), touch: runTouch, lean: runLean, tip: !!(profile && profile.runTip), first: !!(profile && profile.runFirst) }; },
     tap: () => runBtnTap(), walked: v => { runWalk = v; }, drawnAhead: d => chunkDrawn(px + d, pz) },
   climb: { set: v => setClimbSettings({ ...marketValues([]), ...v }), get settings() { return { ...CLIMB }; }, block: (x, y, z, air) => setBlock(x, y, z, air ? T.AIR : T.STONE),
-    state: () => ({ px, py, pz, vy, onGround, ledge: heroLedge && { ...heroLedge }, airJumpLeft, jumped, jumpFrom, tip: !!(profile && profile.djTip), mv: climbMv && [...climbMv] }),
+    state: () => ({ px, py, pz, vy, onGround, ledge: heroLedge && { ...heroLedge }, airJumpLeft, jumped, jumpFrom, tip: !!(profile && profile.djTip), mv: climbMv && [...climbMv], yaw: avatar.rotation.y }),
     mons: () => enemies.map(e => ({ kind: e.kind, x: e.x, y: e.y, z: e.z, climb: e.climb ? { dur: e.climb.dur, ty: e.climb.ty } : null, giveUp: e.giveUp || 0, stuck: e.stuckT || 0, path: !!e.path, leaving: (e.leaveT || 0) > 0, calm: e.calmT || 0 })),
     monAt: (kind, x, y, z) => { const en = spawnEnemy(kind); if (!en) return false; Object.assign(en, { x, y, z, timer: 99 }); en.group.position.set(x, y, z); return true; } },
   // Badges (0.6.133, SPEC-070)

@@ -1,1 +1,1 @@
-Looking up from behind your hero now shows the sky (and its stars to tap), not the ground from below.
+Jumping up onto a block, your hero now keeps facing the way you walk. Before, the hero turned to one side while pulling up.

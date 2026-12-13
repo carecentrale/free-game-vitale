@@ -199,3 +199,11 @@ test('bug 12 Dec 2026: over deep water the hero keeps swimming: no second jump, 
   assert.match(game, /airJumpLeft > 0 && \(!surf \|\| blocked\) &&/);
   assert.match(game, /hero3Tick\(dt, inWater, surf\)/);
 });
+
+test('bug 13 Dec 2026: the hero keeps facing the way it walks during a pull-up (no turn from a speed of 0)', () => {
+  const upd = game.slice(game.indexOf('\nfunction update(dt) {'), game.indexOf('headGroup.rotation.y = headYaw;'));
+  assert.match(upd, /vx = vz = vy = 0|heroLedgeTick\(dt\)/, 'the pull-up holds the speed at 0 while the keys are held');
+  const turns = upd.match(/avatar\.rotation\.y = Math\.atan2\(vx, vz\)/g) || [];
+  assert.equal(turns.length, 1, 'one place turns the hero to where it walks');
+  assert.match(upd, /if \(moving && \(vx \|\| vz\)\) avatar\.rotation\.y = Math\.atan2\(vx, vz\)/, 'never atan2(0, 0), which faced one fixed way of the world');
+});
