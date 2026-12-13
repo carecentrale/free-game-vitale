@@ -9720,3 +9720,54 @@ test('0.6.342: mouse look: a click locks the mouse, moving turns the head, click
     assert.match(fs.readFileSync(path.join(root, 'build', 'prototype-3d-v7.html'), 'utf8'), /mseOn = localStorage\.getItem\(MSE_KEY\) !== '0';/, 'on at first on a new device');
   }, { saves: [localGame()] });
 });
+
+// ---- SPEC-165: the hero is just under 2 blocks tall ----
+test('SPEC-165: the hero is 1.9 tall: through a 2-high, 1-wide gap but not a 1-high one; every outfit\'s head at 1.85, a Dwarf\'s at about 1.67; eyes at 1.75 and the camera behind 0.25 higher; the owner\'s 1.6 / 1.77 / 1.5 bring back the old hero', { skip, timeout: 300000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.waitForFunction(() => window.gameTest && window.gameTest.hero3().ready, null, { timeout: 120000 });
+    const r = await page.evaluate(() => {
+      const G = window.gameTest, C = G.climb, S = G.heroSize, key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+      const s0 = C.state(), x0 = Math.floor(s0.px), z0 = Math.floor(s0.pz), y0 = Math.floor(s0.py + 0.01);
+      // a wall across +x at x0 + 3 with a gap 1 wide at z0, h blocks high, a roof over the gap
+      const arena = h => {
+        for (let x = x0 - 2; x <= x0 + 7; x++) for (let z = z0 - 3; z <= z0 + 3; z++) { C.block(x, y0 - 1, z, false); for (let y = y0; y < y0 + 6; y++) C.block(x, y, z, !(x === x0 + 3 && !(z === z0 && y < y0 + h))); }   // block(..., true): air
+        G.setPos(x0 + 0.5, y0 + 0.001, z0 + 0.5); G.setYaw(0); G.stepFrames(Array(10).fill(1 / 60));
+      };
+      // the body box along the way through the gap (blocks only: a real tree's trunk near the start spot is not the gap)
+      const walk = () => { for (let x = x0 + 1.5; x <= x0 + 5.5; x += 0.05) if (S.hitsBlocks(x, y0 + 0.001, z0 + 0.5)) return false; return true; };
+      const out = { size: S.settings };
+      arena(2); out.two = walk();
+      arena(1); out.one = walk();
+      S.set({ hero_body_h: 1.95 }); arena(2); out.two195 = walk(); S.set({});
+      arena(2); key('keydown', 'KeyD'); for (let f = 0; f < 50; f++) G.stepFrames([1 / 60]); key('keyup', 'KeyD'); out.walked = C.state().px - x0;   // and walking: into the gap at least
+      out.eyes = +S.camUp('eyes').toFixed(3); out.back = +S.camUp('back').toFixed(3);
+      S.set({ hero_eye_h: 1.5 }); out.backOld = +S.camUp('back').toFixed(3); out.eyesOld = +S.camUp('eyes').toFixed(3);
+      S.set({}); out.bad = S.set({ hero_body_h: 1.7, hero_head_top: 1.9, hero_eye_h: 1.9 }) || S.settings; S.set({});
+      // the five outfits and a Dwarf, as other heroes beside the hero
+      const [x, y, z] = G.pos; G.hero3HoldFps();
+      for (let o = 0; o < 5; o++) G.addOtherForTest('h' + o, { name: 'Friend', x: x + 2 + o, y, z: z + 2, yaw: 0, race: 'human', h3: [o, (o + 2) % 5, 0, 0] });   // every outfit, each with another face
+      G.addOtherForTest('dw', { name: 'Friend', x: x + 2, y, z: z + 4, yaw: 0, race: 'dwarf', h3: [3, 1, 0, 0] });
+      out.scale = [0, 1, 2, 3, 4].map(o => +S.scale({ o, f: (o + 2) % 5, race: 'human' }).toFixed(3));
+      return out;
+    });
+    assert.deepEqual([r.size.HH, r.size.EYE, r.size.head, r.size.dwarf], [1.9, 1.75, 1.85, 0.9], 'the owner\'s starting values');
+    assert.equal(r.two, true, 'a gap 2 high and 1 wide lets the hero through');
+    assert.equal(r.two195, true, 'even at the owner\'s highest body height');
+    assert.ok(r.walked > 3.3, 'walking right goes into the 2-high gap: ' + r.walked);
+    assert.equal(r.one, false, 'a gap 1 high does not');
+    assert.ok(Math.abs(r.eyes - 1.75) < 0.01, 'eyes at 1.75: ' + r.eyes);
+    assert.ok(Math.abs(r.eyesOld - 1.5) < 0.01 && Math.abs(r.back - r.backOld - 0.25) < 0.02, 'the camera behind rises with the eyes: ' + JSON.stringify(r));
+    assert.ok(r.bad.head <= r.bad.body + 0.2 + 1e-9 && r.bad.eye <= r.bad.body - 0.1 + 1e-9, 'the head at most 0.2 over the body, the eyes under its top: ' + JSON.stringify(r.bad));
+    await page.waitForFunction(() => { window.gameTest.stepFrames([0.6]); return ['h0', 'h1', 'h2', 'h3', 'h4', 'dw'].every(k => window.gameTest.heroSize.otherTop(k) !== null); }, null, { timeout: 120000, polling: 500 });
+    const tops = await page.evaluate(() => { const S = window.gameTest.heroSize; window.gameTest.stepFrames(Array(6).fill(0.05)); return { tops: ['h0', 'h1', 'h2', 'h3', 'h4'].map(k => +S.otherTop(k).toFixed(3)), dwarf: +S.otherTop('dw').toFixed(3), tag: S.otherTag('h0') }; });
+    if (process.env.SHOTS || process.env.H165) console.log('# head tops ' + JSON.stringify(tops) + ' scales ' + r.scale);
+    for (const [i, t] of tops.tops.entries()) assert.ok(Math.abs(t - 1.85) <= 0.03, `outfit ${i}: head top ${t} (want 1.85 give or take 0.03); scales ${r.scale}`);
+    assert.ok(Math.abs(tops.dwarf - 1.665) <= 0.04, 'a Dwarf about 1.67: ' + tops.dwarf);
+    assert.ok(Math.abs(tops.tag - 2.5) < 0.01, 'the name sits above the taller head: ' + tops.tag);
+    // the owner's old numbers: the box and the eyes of 0.6.334 again
+    const old = await page.evaluate(() => { const S = window.gameTest.heroSize; S.set({ hero_body_h: 1.6, hero_head_top: 1.77, hero_eye_h: 1.5 }); window.gameTest.stepFrames(Array(4).fill(0.05)); const o = { ...S.settings, top: +S.otherTop('h3').toFixed(3) }; S.set({}); return o; });
+    assert.deepEqual([old.HH, old.EYE], [1.6, 1.5]);
+    assert.ok(Math.abs(old.top - 1.77) <= 0.03, 'the Explorer is drawn at 1.77 again: ' + old.top);
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { device: PC, saves: [readyGame()] }));

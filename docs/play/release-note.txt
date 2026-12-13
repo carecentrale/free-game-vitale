@@ -1,1 +1,1 @@
-With Look with the mouse, the small cross now shows only when you look through your hero's eyes, not on your hero's back.
+Heroes now stand just under 2 blocks tall, the right size for the world. You still fit through any doorway 2 blocks high.

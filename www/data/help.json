@@ -1313,6 +1313,18 @@
       "text": [
         "No. Sterrow says lines written for the game. She is not a real person and not an AI."
       ]
+    },
+    {
+      "id": "hero-size",
+      "section": "grownups",
+      "title": "Why did my hero get taller?",
+      "path": "/help/hero-size/",
+      "changed": "13 December 2026",
+      "text": [
+        "Since this update, heroes are just under 2 blocks tall, about as tall as a grown-up, because one block is one metre. Everything else works as before.",
+        "Can my hero still get through small spaces? Yes. Any gap 2 blocks high and 1 block wide fits. A gap 1 block high is too low: dig it one block higher.",
+        "Why does the Wizard's hat go into the ceiling? Tall hats and helmets can poke into the block above. They never stop you."
+      ]
     }
   ]
 }

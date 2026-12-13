@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.343">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.344">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -1131,7 +1131,25 @@ const T_MAX = 25;   // the highest block number (a block sent by another player 
 const solid = t => t !== T.AIR && t !== T.WATER && t < 20;
 
 // ---- Movement, items and the bag (restored in 0.6.37: these were lost in 0.6.34) ----
-const SPEED = 5, GRAV = 25, JUMP = 8, HW = 0.3, HH = 1.6, REACH = 7;
+const SPEED = 5, GRAV = 25, JUMP = 8, HW = 0.3, REACH = 7;
+// ---- Hero size (SPEC-165) ----
+// The hero is just under 2 blocks tall: the body box (HH) is 1.9 tall and 0.6 wide (HW, never a setting), so it fits any gap
+// 2 high and 1 wide and never one 1 high; every outfit is drawn with the top of its head at HERO_SIZE.head (hats and helmets
+// not counted), a Dwarf at HERO_SIZE.dwarf of that; the eyes (EYE) are at 1.75 and the camera behind rises with them (camLift).
+// Every number comes from the owner's "Hero size" card (part 'herosize' of the Market settings, read by applyMarket): never
+// write one of these heights anywhere else. 1.6, 1.77 and 1.5 give back the hero of 0.6.334.
+const HERO_SIZE = { body: 1.9, head: 1.85, eye: 1.75, dwarf: 0.9 };
+let HH = 1.9, EYE = 1.75, heroSizeGen = 0;   // heroSizeGen: goes up when the owner changes a size (3D heroes built before are resized)
+function setHeroSize(v) {
+  const body = Math.min(1.95, Math.max(1.6, +v.hero_body_h || 1.9));
+  const head = Math.min(body + 0.2, 1.95, Math.max(1.6, +v.hero_head_top || 1.85)), eye = Math.min(body - 0.1, Math.max(1.4, +v.hero_eye_h || 1.75));
+  const dwarf = Math.min(1, Math.max(0.8, +v.hero_dwarf_share || 0.9));
+  if (body === HERO_SIZE.body && head === HERO_SIZE.head && eye === HERO_SIZE.eye && dwarf === HERO_SIZE.dwarf) return;
+  Object.assign(HERO_SIZE, { body, head, eye, dwarf });
+  HH = body; EYE = eye; heroSizeGen++;
+}
+const camLift = () => EYE - 1.5;   // the camera behind the hero sits this much higher than in 0.6.334 (eyes at 1.5 then)
+// ---- end of hero size ----
 const SWIM_UP = 4, SINK = 1.5;   // swimming: rise speed when jump is held, and the slowest sink speed
 const LABEL = { dig: 'Digging', build: 'Building', inv: 'Inventory', fight: 'Fighting', magic: 'Magic' };
 const BAR = { dig: '#ffb347', build: '#66ccff', inv: '#9cff6b', fight: '#ff6b6b', magic: '#ff8c42' };
@@ -3809,7 +3827,7 @@ function skyMastPt(M, x, y, z, t) {
 var skyBodies = [];
 function skyBodiesHit(x, y, z) {
   if (!skyBodies.length) return false;
-  for (const b of skyBodies) for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [0.01, 0.5, 1.05, HH - 0.01]) if (b.pt(x + dx, y + dy, z + dz)) return true;
+  for (const b of skyBodies) for (const dx of [-HW, HW]) for (const dz of [-HW, HW]) for (const dy of [0.01, 0.5, 1.0, 1.45, HH - 0.01]) if (b.pt(x + dx, y + dy, z + dz)) return true;   // SPEC-165: no gap of half a block or more between samples
   return false;
 }
 const skyBodyPoint = (x, y, z) => skyBodies.some(b => b.pt(x, y, z));
@@ -11316,6 +11334,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.344', title: 'Heroes stand just under 2 blocks tall', items: [
+    'Heroes now stand just under 2 blocks tall, the right size for the world. You still fit through any doorway 2 blocks high.',
+  ] },
   { v: '0.6.343', title: 'Mouse cross through the eyes only', items: [
     'With Look with the mouse, the small cross now shows only when you look through your hero\'s eyes, not on your hero\'s back.',
   ] },
@@ -13537,7 +13558,7 @@ function realTreesMesh(list) {
 function updateTreeFade() {
   treeFade.n.value = 0;
   if (!treeTable) return;
-  const cam = camera.position, hx = px, hy = py + 1.6, hz = pz, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS), found = [];
+  const cam = camera.position, hx = px, hy = py + HH, hz = pz, pcx = Math.floor(px / CS), pcz = Math.floor(pz / CS), found = [];
   for (const c of chunkMeshes.values()) {
     if (!c.treeList || Math.abs(c.cx - pcx) > 3 || Math.abs(c.cz - pcz) > 3) continue;
     for (const t of c.treeList) {
@@ -18575,7 +18596,6 @@ function followStep(cam, goalBefore, goal, dt) {
 }
 const camGoal = new THREE.Vector3(), camGoalBefore = new THREE.Vector3(), camFollow = new THREE.Vector3();
 let camGoalSet = false;
-const EYE = 1.5;   // eye height above the feet, for the view through the character's eyes
 // The view from behind: the camera's spot for the given yaw and look angle, before walls are allowed for
 // Looking up from behind (0.6.340, Nick's report of 13 Dec 2026: "I cannot look up at the sky"): the camera swings down
 // behind the hero only until it is level with the head (BACK_ORBIT_MAX); a look angle above that tilts the camera itself
@@ -18584,7 +18604,7 @@ const BACK_ORBIT_MAX = 0;
 const backOrbit = () => Math.min(camPitch, BACK_ORBIT_MAX), backTilt = () => Math.max(0, camPitch - BACK_ORBIT_MAX);
 function backGoal(out) {
   const p = backOrbit(), d = Math.hypot(9, 4) * zoom, c = Math.cos(p);
-  return out.set(px + Math.sin(camYaw) * c * d, py + 1 - Math.sin(p) * d, pz + Math.cos(camYaw) * c * d);
+  return out.set(px + Math.sin(camYaw) * c * d, py + 1 + camLift() - Math.sin(p) * d, pz + Math.cos(camYaw) * c * d);   // SPEC-165: up with the eyes
 }
 // Is a point clear of blocks? A small box around it is checked, so the camera never sits right against a face.
 function camClear(x, y, z) {
@@ -18689,7 +18709,7 @@ function placeCamera(dt, snap = false) {
   if (dunP) {   // below (0.6.172): the camera stays low, under the ceiling, so it never looks down on the rooms
     const R = dunCamReach(camera.aspect, zoom);   // 0.6.235: farther on a phone held upright, and pinch or the wheel zooms
     const ox = camGoal.x - px, oz = camGoal.z - pz, flat = Math.hypot(ox, oz), k = flat > R.flat ? R.flat / flat : 1;
-    camGoal.set(px + ox * k, Math.min(camGoal.y, py + R.up), pz + oz * k);
+    camGoal.set(px + ox * k, Math.min(camGoal.y, py + R.up + camLift()), pz + oz * k);
   }
   // 0.6.177 (Nick's report of 6 Dec 2026, the screen shaking below on PC): the smooth follow runs on its own spot (camFollow),
   // never on the camera after a wall pulled it in. Before, the next frame followed on from the pulled-in camera, slid back
@@ -18699,7 +18719,7 @@ function placeCamera(dt, snap = false) {
   camGoalBefore.copy(camGoal);
   cp.copy(camFollow);
   // A wall or roof in the way: the camera comes in along the line to the head and stops just before the first block
-  camHead.set(px, py + 1.2, pz);
+  camHead.set(px, py + 1.2 + camLift(), pz);   // SPEC-165
   camDir.copy(cp).sub(camHead);
   const want = camDir.length();
   landCut.on.value = 0;
@@ -18712,7 +18732,7 @@ function placeCamera(dt, snap = false) {
   }
   const tilt = backTilt();
   if (tilt > 0) { const c = Math.cos(tilt); camera.lookAt(cp.x - Math.sin(camYaw) * c, cp.y + Math.sin(tilt), cp.z - Math.cos(camYaw) * c); }   // looking up: the hero stays below, the sky ahead
-  else camera.lookAt(px, py + 1, pz);
+  else camera.lookAt(px, py + 1 + camLift(), pz);   // SPEC-165
   if (landCut.on.value) landCutPlace();
   // Too close to the hero (0.6.168, Nick's report: turning the camera by a wall or hill zoomed into the hero's face):
   // the hero is hidden while the camera is closer than 1.3 blocks to the head, and shown again past 1.6.
@@ -26370,7 +26390,7 @@ function wan3Want(v) {
       acts[k] = a;
     }
     const hand = b.bones.handslotr, props = {};
-    for (const k of ['rod', 'parcel', 'chest', 'lute']) { const p = wanProp(k); p.visible = false; p.scale.setScalar(k === 'lute' ? 1.25 : 1 / HERO3_SIZE); (k === 'rod' && hand ? hand : b.root).add(p); if (k !== 'rod') p.position.y = 0.9 / HERO3_SIZE; props[k] = p; }
+    for (const k of ['rod', 'parcel', 'chest', 'lute']) { const p = wanProp(k); p.visible = false; p.scale.setScalar(k === 'lute' ? 1.25 : 1 / b.root.scale.x); (k === 'rod' && hand ? hand : b.root).add(p); if (k !== 'rod') p.position.y = 0.9 / b.root.scale.x; props[k] = p; }   // SPEC-165: props keep their size whatever the model's
     Object.assign(st, { root: b.root, mixer, acts, props, now: '', ready: true });
     b.root.visible = false;
     v.g.add(b.root);
@@ -27354,7 +27374,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.343';
+const VERSION = '0.6.344';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27857,6 +27877,9 @@ const MARKET_SETTINGS = [
   ['run_refill_s', 'run', 4, 1, 60, true], ['run_low_s', 'run', 2, 0, 10, true], ['run_restart_pct', 'run', 25, 0, 100], ['run_dbl_tap_ms', 'run', 300, 100, 1000], ['run_in_dungeons', 'run', 0, 0, 1], ['run_tip', 'run', 1, 0, 1],
   // SPEC-144 (0.6.300): game controllers
   ['ctl_on', 'ctl', 1, 0, 1], ['ctl_dead', 'ctl', 0.15, 0.02, 0.6, true], ['ctl_look_speed', 'ctl', 1, 0.2, 4, true], ['ctl_ready_line', 'ctl', 1, 0, 1],
+  // SPEC-165: the Hero size card (owner only): body height, head top, eye height (blocks) and a Dwarf's share. The head is never
+  // more than 0.2 above the body (0.6.334's hero: body 1.6, head 1.77) and the eyes are at least 0.1 under its top (setHeroSize). Each change is a marker on the economy chart.
+  ['hero_body_h', 'herosize', 1.9, 1.6, 1.95, true], ['hero_head_top', 'herosize', 1.85, 1.6, 1.95, true], ['hero_eye_h', 'herosize', 1.75, 1.4, 1.85, true], ['hero_dwarf_share', 'herosize', 0.9, 0.8, 1, true],
   // 0.6.190 (SPEC-101): the Jumping and climbing card (owner only). Not economy numbers: no marker on the economy chart
   ['dj_on', 'jump', 1, 0, 1], ['dj_height', 'jump', 2.5, 1.3, 4, true], ['dj_air_jumps', 'jump', 1, 0, 3], ['ledge_reach', 'jump', 2, 1, 3, true], ['ledge_time', 'jump', 0.5, 0.2, 2, true],
   ['mon_climb_on', 'jump', 1, 0, 1], ['mon_climb_fast', 'jump', 0.5, 0.2, 3, true], ['mon_climb_slow', 'jump', 1, 0.2, 5, true], ['mon_detour', 'jump', 6, 0, 12], ['mon_giveup', 'jump', 10, 3, 60], ['dj_tip', 'jump', 1, 0, 1],
@@ -28136,6 +28159,7 @@ function applyMarket(v) {
   setDunSettings(v);   // 0.6.163 (EPIC-8): the Quests, Dungeons and Puzzle rooms cards
   setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
   setRunSettings(v);
+  setHeroSize(v);        // SPEC-165: the Hero size card
   setCtlSettings(v);     // SPEC-144: the Game controllers card     // SPEC-143: the Running and stamina card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setWanSettings(v);   // SPEC-140 (EPIC-19): the Wanderers card
@@ -30850,7 +30874,7 @@ function nameTag(text) {
   const t = new THREE.CanvasTexture(c);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
   s.scale.set(1.6, 0.4, 1);
-  s.position.y = 2.2;
+  s.position.y = HH + 0.6;   // SPEC-165: above the head, moving with the body (2.2 when the body was 1.6)
   return s;
 }
 function makeOther(id, meta) {
@@ -31850,7 +31874,6 @@ function birdTapAt(x, y) {
 // default since 0.6.139 (Nick, 1 Dec 2026); until a tree has an approved fact, its card simply has no fact line. Nothing about the child is sent; the
 // record is the birds' "animal_fact", with the tree kind. A tap on a tree never digs, builds or fights, and only a tree in
 // front of every block counts, so digging the ground in front of a tree still digs.
-const HERO_TALL = 1.8;
 const treeKindName = t => t.stump ? 'stump' : (t.bush ? 'bush_' : 'tree_') + t.kind.no;
 const TREE_CARD_TEXT = { tall: 'This one is {h} blocks tall', full: 'Full-grown: up to {m}, about {n} of you', trunk: 'Trunk: up to {cm} wide', life: 'Can live to {y} years', credit: 'Sizes from Natural Resources Canada.' };
 const tapRay = new THREE.Raycaster();
@@ -31894,14 +31917,14 @@ function treeCardPicture(t, canvas) {
   try {
     const ctx = canvas.getContext('2d'), W = canvas.width, Hh = canvas.height, f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round;
     ctx.fillStyle = '#d8ecff'; ctx.fillRect(0, 0, W, Hh); ctx.fillStyle = '#8fc46a'; ctx.fillRect(0, Hh - 18, W, 18);
-    const tall = Math.max(t.h, HERO_TALL * 1.2), sc = (Hh - 34) / tall, base = Hh - 18, tx = W * 0.58, cw = Math.max(8, t.h * f.crown * 2 * sc), hex = c => '#' + c.toString(16).padStart(6, '0');
+    const tall = Math.max(t.h, HERO_SIZE.head * 1.2), sc = (Hh - 34) / tall, base = Hh - 18, tx = W * 0.58, cw = Math.max(8, t.h * f.crown * 2 * sc), hex = c => '#' + c.toString(16).padStart(6, '0');
     ctx.fillStyle = hex(treeBarkHex(t)); const tw = Math.max(3, t.w * sc); ctx.fillRect(tx - tw / 2, base - t.h * sc, tw, t.h * sc);
     ctx.fillStyle = hex(treeLeafHex(t)); ctx.beginPath();
     const top = base - t.h * sc, low = base - t.h * f.low * sc;
     if (['spire', 'cedar', 'larch', 'droop'].includes(t.fam)) { ctx.moveTo(tx, top); ctx.lineTo(tx - cw / 2, low); ctx.lineTo(tx + cw / 2, low); ctx.closePath(); }
     else ctx.ellipse(tx, (top + low) / 2, cw / 2, Math.max(4, (low - top) / 2), 0, 0, Math.PI * 2);
     ctx.fill();
-    const hx = W * 0.2, hh = HERO_TALL * sc;   // the hero, at the same scale
+    const hx = W * 0.2, hh = HERO_SIZE.head * sc;   // the hero, at the same scale
     ctx.fillStyle = '#2e6fb5'; ctx.fillRect(hx - Math.max(2, hh * 0.12), base - hh * 0.75, Math.max(4, hh * 0.24), hh * 0.5);
     ctx.fillStyle = '#e0b090'; ctx.beginPath(); ctx.arc(hx, base - hh * 0.86, Math.max(2, hh * 0.13), 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#4a3a2a'; ctx.fillRect(hx - Math.max(2, hh * 0.1), base - hh * 0.26, Math.max(4, hh * 0.2), hh * 0.26);
@@ -31911,7 +31934,7 @@ function treeCardPicture(t, canvas) {
 // The card's lines: every number from the table row, a line left out when the table has none
 function treeCardLines(t) {
   const k = t.kind, fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, w) => v[w]);
-  const out = [fill(TREE_CARD_TEXT.tall, { h: Math.round(t.h) }), fill(TREE_CARD_TEXT.full, { m: unitsTall(k.full), n: Math.max(1, Math.round(k.full / HERO_TALL)) })];
+  const out = [fill(TREE_CARD_TEXT.tall, { h: Math.round(t.h) }), fill(TREE_CARD_TEXT.full, { m: unitsTall(k.full), n: Math.max(1, Math.round(k.full / HERO_SIZE.head)) })];
   if (k.cm) out.push(fill(TREE_CARD_TEXT.trunk, { cm: unitsThin(k.cm) }));
   if (k.life) out.push(fill(TREE_CARD_TEXT.life, { y: k.life }));
   return out;
@@ -31932,11 +31955,11 @@ function bushCardPicture(t, canvas) {
   try {
     const ctx = canvas.getContext('2d'), W = canvas.width, Hh = canvas.height, hex = c => '#' + c.toString(16).padStart(6, '0');
     ctx.fillStyle = '#d8ecff'; ctx.fillRect(0, 0, W, Hh); ctx.fillStyle = '#8fc46a'; ctx.fillRect(0, Hh - 18, W, 18);
-    const tall = Math.max(t.h, HERO_TALL * 1.2), sc = (Hh - 34) / tall, base = Hh - 18, bx = W * 0.62, bw = Math.max(10, t.wide * sc), bh = Math.max(6, t.h * sc);
+    const tall = Math.max(t.h, HERO_SIZE.head * 1.2), sc = (Hh - 34) / tall, base = Hh - 18, bx = W * 0.62, bw = Math.max(10, t.wide * sc), bh = Math.max(6, t.h * sc);
     ctx.fillStyle = hex(treeLeafHex(t)); ctx.beginPath(); ctx.ellipse(bx, base - bh / 2, bw / 2, bh / 2, 0, 0, Math.PI * 2); ctx.fill();
     const dot = bushDotHex(t.kind);
     if (dot !== null && !t.autumn) { ctx.fillStyle = hex(dot); for (let i = 0; i < 7; i++) { const a = i * 2.4, r = 0.7; ctx.beginPath(); ctx.arc(bx + Math.cos(a) * bw / 2 * r, base - bh / 2 + Math.sin(a) * bh / 2 * r, Math.max(2, bw * 0.05), 0, Math.PI * 2); ctx.fill(); } }
-    const hx = W * 0.2, hh = HERO_TALL * sc;
+    const hx = W * 0.2, hh = HERO_SIZE.head * sc;
     ctx.fillStyle = '#2e6fb5'; ctx.fillRect(hx - Math.max(2, hh * 0.12), base - hh * 0.75, Math.max(4, hh * 0.24), hh * 0.5);
     ctx.fillStyle = '#e0b090'; ctx.beginPath(); ctx.arc(hx, base - hh * 0.86, Math.max(2, hh * 0.13), 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#4a3a2a'; ctx.fillRect(hx - Math.max(2, hh * 0.1), base - hh * 0.26, Math.max(4, hh * 0.2), hh * 0.26);
@@ -40028,11 +40051,11 @@ const HERO_OUTFITS = [
   { n: 4, cls: 'ranger', name: 'Ranger', file: 'hero-ranger', parts: ['Quiver', 'Cape'], spell: 'wand', cloth: { shirt: [[5, 0], [6, 0]], pants: [[7, 1]], shoes: [[3, 2]], belt: [[7, 0]] } },
 ];
 const HERO_FACES = [
-  { n: 0, file: 'hero-mage', hair: 2, body: 'girl', style: 'long', gate: '' },             // long black hair
-  { n: 1, file: 'hero-rogue', hair: 5, body: 'girl', style: 'tied', gate: '' },            // brown hair
-  { n: 2, file: 'hero-knight', hair: 0, body: 'boy', style: 'short', gate: '' },           // short blond hair
-  { n: 3, file: 'hero-ranger', hair: 5, body: 'boy', style: 'short', gate: '' },           // brown hair, a small beard
-  { n: 4, file: 'hero-rogue-hooded', hair: 5, body: 'neither', style: 'short', gate: 'neutral' },   // hood and mask
+  { n: 0, top: 1.76, file: 'hero-mage', hair: 2, body: 'girl', style: 'long', gate: '' },             // long black hair
+  { n: 1, top: 1.769, file: 'hero-rogue', hair: 5, body: 'girl', style: 'tied', gate: '' },            // brown hair
+  { n: 2, top: 1.86, file: 'hero-knight', hair: 0, body: 'boy', style: 'short', gate: '' },           // short blond hair
+  { n: 3, top: 1.847, file: 'hero-ranger', hair: 5, body: 'boy', style: 'short', gate: '' },           // brown hair, a small beard
+  { n: 4, top: 1.765, file: 'hero-rogue-hooded', hair: 5, body: 'neither', style: 'short', gate: 'neutral' },   // hood and mask
 ];
 const HERO_HAIR3 = [{ n: 0, name: 'Blond', c: '#e2b45e' }, { n: 1, name: 'Red', c: '#b8452a' }, { n: 2, name: 'Black', c: '#2a2220' },
   { n: 3, name: 'White', c: '#f2eee6' }, { n: 4, name: 'Grey', c: '#8e8c8a' }, { n: 5, name: 'Brown', c: '#8a5038' }];
@@ -40043,6 +40066,14 @@ const HERO_MOVES = { idle: 'Idle_A', walk: 'Walking_A', run: 'Running_A', jump: 
   cast: 'Ranged_Magic_Shoot', raise: 'Ranged_Magic_Raise', sword: 'Melee_1H_Attack_Slice_Diagonal', dig: 'Pickaxing', hit: 'Hit_A', sit: 'Sit_Floor_Down', use: 'Interact' };
 const HERO_ONCE = { jump: 1, cast: 1.5, raise: 2.5, sword: 1.7, hit: 1, sit: 1, use: 1.6 };   // moves played once, and how much faster than the file
 const HERO3_DIR = '/models/heroes/', HERO3_SIZE = 0.82, HERO3_FLOOR = 30;
+// SPEC-165: a hero's size, so the top of its head is at the owner's hero_head_top whatever the outfit, a Dwarf at hero_dwarf_share
+// of that. The head (with its hair) comes from the face's file, so its top is the face's: top in HERO_FACES, measured at
+// HERO3_SIZE in the idle pose, the same on every outfit (13 Dec 2026). Hats, helmets and hoods are not counted. pic: the hero
+// maker's pictures keep the size they were framed for (0.6.161).
+function hero3Scale(l, pic = false) {
+  const F = HERO_FACES[l.f] || HERO_FACES[0], dw = l.race === 'dwarf';
+  return pic ? HERO3_SIZE * (dw ? 0.9 : 1) : HERO_SIZE.head / (F.top / HERO3_SIZE) * (dw ? HERO_SIZE.dwarf : 1);
+}
 const h3in = (list, n) => Number.isInteger(n) && n >= 0 && n < list.length;
 const h3gateOk = (row, gates, own) => !row.gate || !!(gates && gates[row.gate]) || row.n === own;
 const facesShown = (gates, own) => HERO_FACES.filter(r => h3gateOk(r, gates, own));
@@ -40206,7 +40237,7 @@ async function hero3Build(l, opts = {}) {
     const em = new THREE.MeshStandardMaterial({ color: HERO_SKIN3[l.s].c, roughness: 0.8 });
     for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.32, 8), em); e.name = 'h3ear'; e.position.set(sx * 0.52, 0.55, -0.02); e.rotation.z = -sx * 1.15; e.scale.set(1, 1, 0.45); bones.head.add(e); }
   }
-  root.scale.setScalar(HERO3_SIZE * (l.race === 'dwarf' ? 0.9 : 1));
+  root.scale.setScalar(hero3Scale(l, opts.pic)); root.userData.h3gen = heroSizeGen; root.userData.h3look = l;   // SPEC-165
   root.name = 'hero3d';
   return { root, bones, items: bones.handslotr ? hero3Items(bones.handslotr, O) : {} };
 }
@@ -40236,7 +40267,7 @@ function hero3Want(group, l, arms = false) {
     }
     if (arms) {   // first-person: arms and the item in hand only
       b.root.traverse(o => { if ((o.isSkinnedMesh && !/Arm(Left|Right)$/.test(o.name)) || o.name === 'h3ear') o.visible = false; if (o.isMesh) o.castShadow = false; });
-      b.root.rotation.y = Math.PI; b.root.position.set(0.24, -1.5 * (l.race === 'dwarf' ? 0.9 : 1), 0.38);
+      b.root.rotation.y = Math.PI; b.root.position.set(0.24, -b.root.scale.y * 1.5 / HERO3_SIZE, 0.38);   // SPEC-165: the model's own eyes at the camera
     }
     Object.assign(st, { key, root: b.root, bones: b.bones, items: b.items, mixer, acts, now: '', onceT: 0, ready: true });
     group.add(b.root);
@@ -40327,6 +40358,11 @@ function hero3Base(speed, air, swim) {
   return speed > 4.2 ? 'run' : speed > 0.3 ? 'walk' : 'idle';
 }
 function hero3Step(st, base, speed, dt) {
+  const R = st.root;
+  if (R && R.userData.h3gen !== heroSizeGen) {   // SPEC-165: the owner changed the hero size: resized where it stands
+    R.userData.h3gen = heroSizeGen; R.scale.setScalar(hero3Scale(R.userData.h3look));
+    if (st.arms) R.position.y = -R.scale.y * 1.5 / HERO3_SIZE;
+  }
   if (st.tuck > 0) { st.tuck = Math.max(0, st.tuck - dt); if (st.root) st.root.rotation.x = Math.sin(st.tuck / 0.3 * Math.PI) * 0.35; }   // the second jump's forward tuck (SPEC-101)
   if (st.onceT > 0) st.onceT -= dt;
   else hero3Set(st, base);   // a jump plays once and holds its end until the hero lands
@@ -40380,7 +40416,7 @@ function hero3Tick(dt, inWater, surf) {
   if (hero3LodT <= 0) {   // twice a second: who is drawn in 3D
     hero3LodT = 0.5;
     const near = list.filter(o => !o.hidden && Math.hypot(o.x - px, o.z - pz) <= HERO3.far).sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz)).slice(0, Math.min(HERO3.most, hero3Budget));
-    for (const o of list) { const want = near.includes(o); if (want) hero3Want(o.g, hero3FromMeta(o.m || {})); hero3Show(o.g, want); }
+    for (const o of list) { const want = near.includes(o); if (want) hero3Want(o.g, hero3FromMeta(o.m || {})); hero3Show(o.g, want); const tag = o.g.getObjectByName('nameTag'); if (tag) tag.position.y = HH + 0.6; }   // SPEC-165: the name stays above the head
   }
   for (const o of list) {
     const st = hero3Ready(o.g);
@@ -40415,7 +40451,7 @@ function hero3CastFrom(d) {
   if (!hero3Ready(avatar) || viewMode === 'eyes') return null;
   avatar.rotation.y = Math.atan2(d.x, d.z);
   const s = avatar.rotation.y, side = -0.28, fwd = 0.55;
-  return { x: px + Math.sin(s) * fwd + Math.cos(s) * side, y: py + 1.3 * (profile && profile.race === 'dwarf' ? 0.9 : 1), z: pz + Math.cos(s) * fwd - Math.sin(s) * side };
+  return { x: px + Math.sin(s) * fwd + Math.cos(s) * side, y: py + 1.3 * hero3Scale(hero3MyLook()) / HERO3_SIZE, z: pz + Math.cos(s) * fwd - Math.sin(s) * side };
 }
 // ---- The hero picture: a big 3D hero turning slowly beside the choices, and still pictures of faces and heroes ----
 const heroPic = { r: null, scene: null, cam: null, st: null, key: '', want: '', raf: 0, t: 0, last: 0, shots: new Map() };
@@ -40439,7 +40475,7 @@ function heroPicMount(host, l) {
   const key = hero3Key(l);
   if (heroPic.want !== key) {
     heroPic.want = key;
-    Promise.all([hero3Build(l), hero3Moves()]).then(([b, clips]) => {
+    Promise.all([hero3Build(l, { pic: true }), hero3Moves()]).then(([b, clips]) => {
       if (heroPic.want !== key) return;
       if (heroPic.st) heroPic.scene.remove(heroPic.st.root);
       const mixer = new THREE.AnimationMixer(b.root), idle = clips.find(c => c.name === HERO_MOVES.idle);
@@ -40464,7 +40500,7 @@ function heroPicLoop() {
 function heroShot(l, what) {
   const key = what + hero3Key(l);
   if (heroPic.shots.has(key)) return heroPic.shots.get(key);
-  const p = (heroPicInit() ? Promise.all([hero3Build(l, { bare: what === 'face' }), hero3Moves()]) : Promise.reject(new Error('no picture'))).then(([b, clips]) => {
+  const p = (heroPicInit() ? Promise.all([hero3Build(l, { bare: what === 'face', pic: true }), hero3Moves()]) : Promise.reject(new Error('no picture'))).then(([b, clips]) => {
     const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(what === 'face' ? 22 : 30, 1, 0.1, 50);
     sc.add(new THREE.HemisphereLight(0xfff6e6, 0x8a6a4a, 1.7)); const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(2, 4, 5); sc.add(sun);
     const idle = clips.find(c => c.name === HERO_MOVES.idle), mixer = new THREE.AnimationMixer(b.root);
@@ -41750,6 +41786,12 @@ window.gameTest = {
     state: () => ({ used: ctlUsed, ever: ctlEver, pad: { ...pad }, runPad, hold: ctlHold, digging: !!digging, resting: !!ctlRestEl, paused, padShown: getComputedStyle(padEl).display !== 'none', dot: getComputedStyle(document.getElementById('ctlDot')).display !== 'none', box: !!(ctlBox && ctlBox.visible), bag: bagOpen, settings: settingsOpen, map: mapOpen, sel, yaw: camYaw, pitch: camPitch, tab: ctlTab, said: ctlSaid, seen: ctlSeen }),
     aim: () => { ctlBoxT = 0; ctlAimShow(0.1); const a = aim({ clientX: innerWidth / 2, clientY: innerHeight / 2 }); return a && { dig: a.dig, dist: a.dist, enemy: !!a.enemy }; },
     screen: t => ctlScreen(t), html: () => settingsEl.innerHTML, defaultTab: () => ctlDefaultTab(), keys: () => GAME_KEYS.map(g => ({ act: g.act, keys: [...g.keys] })), cell: (x, y, z) => get(x, y, z) },
+  heroSize: { set: v => setHeroSize({ ...marketValues([]), ...v }), get settings() { return { ...HERO_SIZE, HH, EYE, gen: heroSizeGen }; },   // SPEC-165
+    scale: l => hero3Scale(l), faces: () => HERO_FACES.map(r => ({ n: r.n, top: r.top })),
+    // the top of the head of a 3D hero group now (world height above its feet), with the hat, helmet or hood hidden; null until ready
+    headTop: (g, only) => { const st = hero3Of_.get(g || avatar); if (!st || !st.root) return null; const R = st.root, hid = []; R.traverse(o => { if (o.isMesh && /_(Hat|Helmet|HelmetVisor|Mask|Cape|Quiver)$/.test(o.name) && o.visible) { o.visible = false; hid.push(o); } }); R.updateMatrixWorld(true); const box = new THREE.Box3(), v = new THREE.Vector3(); let top = -1e9; R.traverse(o => { if (!o.isSkinnedMesh || !o.visible || (only && o.name !== only)) return; const pos = o.geometry.attributes.position; for (let i = 0; i < pos.count; i += 3) { o.getVertexPosition(i, v); o.localToWorld(v); top = Math.max(top, v.y); } }); for (const o of hid) o.visible = true; const base = new THREE.Vector3(); (g || avatar).getWorldPosition(base); return top - base.y; },
+    otherTop: (key, only) => { const o = others.get(key); return o ? window.gameTest.heroSize.headTop(o.g, only) : null; }, otherTag: key => { const o = others.get(key), t = o && o.g.getObjectByName('nameTag'); return t ? t.position.y : null; },
+    camUp: mode => { const was = viewMode; setView(mode, false); const up = camera.position.y - py; setView(was, false); return up; }, hits: (x, y, z) => hits(x, y, z), hitsBlocks: (x, y, z) => hitsBlocks(x, y, z) },
   run: { set: v => setRunSettings({ ...marketValues([]), ...v }), get settings() { return { ...RUN }; }, quick: on => { puLeft.run = on ? 300 : 0; }, reset: () => { Object.assign(runM, runMeter()); runTouch = runW = false; runPhewAt = -1e9; runSayT = 0; },   // SPEC-143
     state: () => { const r = document.getElementById('runRing'), b = document.getElementById('bRun'); return { px, py, pz, running, v: runM.v, out: runM.out, why: runWhy, look: runLook(runM, puOn('run')), ring: r.classList.contains('show'), ringSay: r.querySelector('.say').textContent, btn: b.style.display !== 'none', lit: b.classList.contains('on'), faded: b.classList.contains('wait'), touch: runTouch, lean: runLean, tip: !!(profile && profile.runTip), first: !!(profile && profile.runFirst) }; },
     tap: () => runBtnTap(), walked: v => { runWalk = v; }, drawnAhead: d => chunkDrawn(px + d, pz) },

@@ -114,6 +114,9 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - Esc and Back close an open card before they end a mode (catapult, map): check `anyPanelOpen()` before stepping a hero out of anything (0.6.317).
 - A character that walks (Mirelo, helpers) checks every step it takes with one rule, in every state (coming, following, leaving), never only in one of them: Mirelo's dry-ground check was only in his follow walk, so he walked over a lake to a swimming child (0.6.324, `mireloDry`).
 
+- The hero's heights are the owner's Hero size card (SPEC-165): `HH` (body), `EYE` (eyes), `HERO_SIZE.head` (head top) and `camLift()` (the camera behind). Never write 1.6, 1.5, 1.8 or 1.9 for the hero in new code. A body check that samples heights (`skyBodiesHit`) needs a sample at least every half block up the body, or a half-block cell slips between two samples.
+- A 3D hero's head (with its hair) comes from the face's file, not the outfit's: its height follows the face (`HERO_FACES[].top`). Measure a new face's head top in the idle pose before adding its row (SPEC-165).
+
 ## Hints, words and buttons
 - A distance or size a child reads goes through the Units helpers (`unitsFar`, `unitsNear`, `unitsTall`, `unitsThin`), never a number with "m" or "km" written after it: US players see yards, miles and feet (0.6.197).
 - A hint is the next real step from where the child stands now, in words that do not change with the camera ("toward the arrow", not "left") (0.6.170).
