@@ -49,3 +49,18 @@ test('Google: only game text is sent, with a key kept in Supabase', () => {
   const prov = fs.readFileSync(new URL('../../www/providers.html', import.meta.url), 'utf8');
   assert.match(prov, /Google Cloud Translation/);
 });
+
+test('0081: Google costs stay out of the AI cap, free characters, warning names what used the money', async () => {
+  const fs = await import('node:fs');
+  const sql = fs.readFileSync(new URL('../../docs/migrations/0081_google_costs.sql', import.meta.url), 'utf8');
+  assert.match(sql, /function public\.ai_month_cost\(\)[\s\S]*?model not like 'google%'/);
+  assert.match(sql, /function public\.ai_talk_take[\s\S]*?public\.ai_month_cost\(\) >=/);
+  assert.match(sql, /500000/);
+  assert.ok(fs.existsSync(new URL('../../docs/migrations/0081_google_costs_rollback.sql', import.meta.url)));
+  const tr = fs.readFileSync(new URL('../../docs/functions/translate/index.ts', import.meta.url), 'utf8');
+  assert.match(tr, /if \(isGoogle\(S\)\) return left;/);
+  const pe = await import('../../docs/functions/purchase-engine/logic.mjs');
+  assert.doesNotMatch(pe.WARN_WORDS.cap80, /^Mirelo/);
+  const m = pe.warnEmail(['cap80'], '2026-12', { google_translate: 2.28, mirelo_talk: 0.5 });
+  assert.match(m.text, /Translations \(Google, not counted in the cap\): CAD 2\.28[\s\S]*Mirelo's talks: CAD 0\.50/);
+});

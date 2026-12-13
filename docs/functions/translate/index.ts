@@ -93,6 +93,7 @@ async function rowsOf(lang: string) {
 async function room(S: any): Promise<number> {
   const { data: spent } = await db.rpc('tr_month_usd');
   let left = S.tr_cap_month - Number(spent || 0);
+  if (isGoogle(S)) return left;   // Google is not counted in the game's AI cap (0081): only the job's own limit
   const { data: cap } = await db.rpc('ai_cap_now'), { data: used } = await db.rpc('ai_month_cost');
   if (cap && Number.isFinite(Number(cap.cap_cad))) left = Math.min(left, (Number(cap.cap_cad) - Number(used || 0)) / 1.4);
   return left;

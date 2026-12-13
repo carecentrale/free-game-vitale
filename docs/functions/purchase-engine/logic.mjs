@@ -89,14 +89,20 @@ export function warnings({ cost, cap, limitUsdCents, usdCad, fails, warnPct = 80
   return w;
 }
 export const WARN_WORDS = {
-  cap80: "Mirelo's AI talks have used 80% of this month's cap.",
+  cap80: "AI costs have used 80% of this month's cap (Mirelo's talks, castle chats and castle day plans stop at the cap).",
   below: "Anthropic's monthly limit is below the game's AI cap.",
   sync: "Anthropic's limit could not be set twice in a row: set it in the Console.",
 };
-export function warnEmail(list, month) {
-  const lines = list.map(k => WARN_WORDS[k]).filter(Boolean);
+// What used the money this month, by product (ai_month_parts: { product: CAD }), in words, most first
+export const PART_WORDS = { mirelo_talk: "Mirelo's talks", castle_chat: 'Castle chats', staff_lives: 'Castle day plans', translate: 'Translations (Claude)', google_translate: 'Translations (Google, not counted in the cap)' };
+export function partsText(parts) {
+  const rows = Object.entries(parts || {}).map(([k, v]) => [k, Number(v) || 0]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  return rows.length ? 'Used this month:\n' + rows.map(([k, v]) => '- ' + (PART_WORDS[k] || k) + ': CAD ' + v.toFixed(2)).join('\n') : '';
+}
+export function warnEmail(list, month, parts) {
+  const lines = list.map(k => WARN_WORDS[k]).filter(Boolean), used = partsText(parts);
   return { from: FROM, to: OWNER_MAIL, subject: 'AI costs: ' + lines.length + ' warning' + (lines.length === 1 ? '' : 's') + ' (' + month + ')',
-    text: lines.join('\n') + '\n\nOpen Owner admin, AI costs: ' + SITE + '/parents#owner' };
+    text: lines.join('\n') + (used ? '\n\n' + used : '') + '\n\nOpen Owner admin, AI costs: ' + SITE + '/parents#owner' };
 }
 
 // The Buy request from the game: product, Google's price in the grown-up's currency (for the budget), the money step

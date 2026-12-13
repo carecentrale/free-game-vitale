@@ -244,7 +244,8 @@ async function hourly() {
   const w = warnings({ cost: Number(cost) || 0, cap: Number(row.cap_cad), limitUsdCents: row.sync_state === 'ok' ? row.limit_usd_cents : null, usdCad: num(S, 'ai_usd_cad', 1.4), fails: row.sync_fails || 0, warnPct: num(S, 'ai_warn', 80) });
   const fresh = w.filter(k => !(row.warned || []).includes(k));
   if (fresh.length && Deno.env.get('RESEND_API_KEY')) {
-    const m = warnEmail(fresh, String(row.month).slice(0, 7));
+    const { data: parts } = await db.rpc('ai_month_parts');
+    const m = warnEmail(fresh, String(row.month).slice(0, 7), parts || {});
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + Deno.env.get('RESEND_API_KEY'), 'content-type': 'application/json' }, body: JSON.stringify({ from: m.from, to: [m.to], subject: m.subject, text: m.text }) }).catch(() => null);
     if (!r || !r.ok) console.log('warning mail not sent');
   }

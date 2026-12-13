@@ -187,3 +187,6 @@ Read this before building anything new. Each line is a rule learned from a bug t
 
 ## Google Play releases (12 Dec 2026, the Play review rule)
 - Every new release to a reviewed Play track (closed testing, Early access, open testing, production) cancels and restarts Google's review. On 11 Dec the automatic build sent each of 9 releases in 70 minutes to closed testing, so the review restarted 9 times and nothing was approved. An automatic step sends to internal testing only; a reviewed track gets one send a Toronto day, bundled, never while a review is in progress (`ERROR_IF_IN_REVIEW` on every save), and never in the same edit as internal testing. Only `override crash`, `override safety` (the release note says so) or `override nicola` may restart a review. A new release step must follow this, and any Google Play edit outside `play-release.mjs` too (`upload-play.mjs` saves with the same flag).
+
+## Server costs
+- A cost that is not Anthropic's (Google Translate, any outside service) never counts in the game's AI cap, which stops children's talks; give each job its own limit, count free tiers, and make warnings name what used the money (13 Dec 2026, migration 0081).
