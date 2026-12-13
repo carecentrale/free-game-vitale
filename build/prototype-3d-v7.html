@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.337">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.338">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11316,6 +11316,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.338', title: 'A sign-in for app reviewers', items: [
+    'Grown-ups: Google Play\'s app reviewers now have their own sign-in to check the parent area. Nothing changes for families.',
+  ] },
   { v: '0.6.337', title: 'Sky and night safety records', items: [
     'The game now keeps simple counts of the night sky, Bead Night and night creature moments, like every other part of the game, to help keep play safe.',
   ] },
@@ -27242,7 +27245,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.337';
+const VERSION = '0.6.338';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28821,6 +28824,12 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     `<div id="cloudStatus" style="font-size:13px;opacity:.85;margin-bottom:10px">${txtG('Checking sign-in...')}</div>` +
     `<button id="cloudGoogle" style="display:none;width:100%;background:#fff;color:#222;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">${txtG('Sign in with Google')}</button>` +
     `<button id="cloudFacebook" style="display:none;width:100%;background:#1877f2;color:#fff;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">${txtG('Sign in with Facebook')}</button>` +
+    `<button id="cloudReview" style="display:none;width:100%;background:transparent;color:#fff;border:0;padding:6px;margin-bottom:6px;font-size:13px;text-decoration:underline;cursor:pointer">${txtG('App reviewer? Sign in with a password')}</button>` +
+    '<div id="cloudReviewRow" style="display:none;margin-bottom:8px">' +
+    `<input id="cloudReviewEmail" type="email" autocomplete="username" placeholder="${txtG('Reviewer email')}" aria-label="${txtG('Reviewer email')}" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #9a6a3c;margin-bottom:6px;font-size:16px">` +
+    `<input id="cloudReviewPw" type="password" autocomplete="current-password" placeholder="${txtG('Password')}" aria-label="${txtG('Password')}" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #9a6a3c;margin-bottom:6px;font-size:16px">` +
+    `<button id="cloudReviewIn" style="width:100%;background:#3b6fd8;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:600;cursor:pointer">${txtG('Sign in')}</button>` +
+    '</div>' +
     `<button id="cloudSave" style="display:none;width:100%;background:#3b6fd8;color:#fff;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">${txtG('Save now')}</button>` +
     `<button id="cloudLoad" style="display:none;width:100%;background:#3b6fd8;color:#fff;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">${txtG('Load saved game from the cloud')}</button>` +
     `<button id="cloudDelete" style="display:none;width:100%;background:transparent;color:#ffb4b4;border:1px solid #855;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">${txtG('Delete cloud save')}</button>` +
@@ -29838,7 +29847,33 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   cloudSignedIn = () => !!cloudUser;   // for one-time gem keys (SPEC-050 K)
   cloudUserId = () => cloudUser ? cloudUser.id : null;
   const setStatus = t => { $c('cloudStatus').textContent = t; };
+  // ---- Reviewer sign-in (hand-off of 13 Dec 2026, Play reviewer test account, EPIC-11; migration 0080) ----
+  // Behind the PIN, in For grown-ups, Account. Google Play's reviewers sign in with the email and password the owner made
+  // in the owner tab (the app has no other way in without a Google account on the phone). No family has a password: anyone
+  // else who signs in with one is signed out at once (review_me answers false). Nothing typed here is kept or recorded.
+  let reviewUser = false;
+  const pwSession = session => { try { return (JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).amr || []).some(a => a && a.method === 'password'); } catch (e) { return false; } };
+  async function reviewCheck(session) {
+    if (!session || !pwSession(session)) { reviewUser = false; return true; }
+    const { data: ok, error } = await sb.rpc('review_me');
+    if (ok === true && !error) { reviewUser = true; return true; }
+    reviewUser = false; logEvent('signin_app', 'review refused');
+    await sb.auth.signOut();
+    setStatus(txt('Password sign-in is only for the app reviewer account. Please sign in with Google.'));
+    return false;
+  }
+  async function reviewSignIn() {
+    const email = ($c('cloudReviewEmail').value || '').trim(), password = $c('cloudReviewPw').value || '';
+    if (!sb || !email || !password) return;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    $c('cloudReviewPw').value = '';
+    if (error) { setStatus(txt('That email and password did not match.')); logEvent('signin_app', 'review wrong'); return; }
+    $c('cloudReviewEmail').value = ''; $c('cloudReviewRow').style.display = 'none';
+    logEvent('signin_app', 'review ok');   // the sign-in itself shows through onAuthStateChange
+  }
+  // ---- end of reviewer sign-in ----
   function showSignedIn(session) {
+    if (session && pwSession(session) && !reviewUser) { reviewCheck(session).then(ok => { if (ok) showSignedIn(session); }); session = null; }
     cloudUser = session ? session.user : null;
     if (cloudUser) setTimeout(() => buyGrants().catch(() => {}), 1500);   // SPEC-082: what the server gave this grown-up's account
     else { SUP = null; supChest = null; supChestShow(); renderSlots(''); }   // SPEC-083: signed out: no chest, no extra saves
@@ -29850,14 +29885,17 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     for (const id of ['cloudSave', 'cloudLoad', 'cloudDelete', 'cloudOut']) $c(id).style.display = cloudUser ? '' : 'none';
     $c('cloudGoogle').style.display = cloudUser ? 'none' : '';
     $c('cloudFacebook').style.display = 'none';   // Google only for now (SPEC-039): kept in the code for later
+    $c('cloudReview').style.display = cloudUser ? 'none' : '';
+    if (cloudUser) $c('cloudReviewRow').style.display = 'none';
+    if (!cloudUser) reviewUser = false;
     if (cloudUser) setTimeout(() => shareHooks.check(), 0);
     renderTogether();
     renderTeach();   // the owner's preview switch shows once the owner is signed in (0.6.104)
   }
   // ---- Playing together (0.6.90, SPEC-039): On or Off. Only a grown-up signed in with Google here can change it
   // (a teacher's school email sign-in will too, once SPEC-005 is built). Facebook alone does not unlock it.
-  const googleUser = () => !!(cloudUser && ((cloudUser.app_metadata && (cloudUser.app_metadata.provider === 'google' ||
-    (cloudUser.app_metadata.providers || []).includes('google'))) || (cloudUser.identities || []).some(i => i && i.provider === 'google')));
+  const googleUser = () => !!(cloudUser && (reviewUser || (cloudUser.app_metadata && (cloudUser.app_metadata.provider === 'google' ||
+    (cloudUser.app_metadata.providers || []).includes('google'))) || (cloudUser.identities || []).some(i => i && i.provider === 'google')));   // a reviewer account counts (hand-off of 13 Dec 2026)
   function renderTogether() {
     const can = googleUser(), cur = playTogether;
     $c('togetherCtl').innerHTML = `<div style="font-size:15px;font-weight:700;margin-bottom:4px">${txt('Playing together')}</div>` +
@@ -30088,6 +30126,8 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   }
   $c('cloudGoogle').addEventListener('click', () => cloudSignIn('google'));
   $c('cloudFacebook').addEventListener('click', () => cloudSignIn('facebook'));
+  $c('cloudReview').addEventListener('click', () => { const r = $c('cloudReviewRow'); r.style.display = r.style.display === 'none' ? '' : 'none'; });
+  $c('cloudReviewIn').addEventListener('click', () => reviewSignIn().catch(() => setStatus(txt('Cloud save is not available right now.'))));
   $c('cloudSave').addEventListener('click', () => { setCloudPaused(false); cloudSaveNow(true); });
   $c('cloudDelete').addEventListener('click', cloudDeleteNow);
   $c('cloudLoad').addEventListener('click', cloudLoadNow);

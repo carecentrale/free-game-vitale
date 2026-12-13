@@ -8,9 +8,13 @@
 //   the sign-in service (admin generateLink, which sends nothing) and sent by us, because the service's own email held only a
 //   link. create: make the account if there is none (sign-up); otherwise an unknown address gets the same answer and no email.
 //   One email a minute and 5 an hour for each address (kept in the account's app_metadata.code_mail).
+// POST {action:'review', op, email} with the owner's sign-in (hand-off of 13 Dec 2026, migration 0080): the Play reviewer
+//   account. op status: the marked accounts; make: make (or mark) the account, its test child and a new password; password: a new
+//   password; unmark: take the mark off. A password is answered once and never kept or logged.
 // POST {action:'flush'} with header x-cron-secret (every 5 minutes): sends the queued security emails and removes them.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { codeEmail, securityEmail, signinEmail, step1Allowed, step1Address, checkMail, makeCode, codeHashText, SITE } from './logic.mjs';
+import { codeEmail, securityEmail, signinEmail, step1Allowed, step1Address, checkMail, makeCode, codeHashText, SITE,
+  reviewPassword, reviewOwnerOk, reviewAddress, REVIEW_CHILD_NAME, REVIEW_OPS } from './logic.mjs';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -74,6 +78,58 @@ async function step1(body: any) {
   return ok ? json({ ok: true }) : json({ error: 'mail' }, 502);
 }
 
+// ---- Reviewer accounts (hand-off of 13 Dec 2026, migration 0080) ----
+async function reviewList() {
+  const { data } = await db.from('review_accounts').select('user_id,made_at').order('made_at');
+  const out = [];
+  for (const r of data || []) {
+    const { data: g } = await db.auth.admin.getUserById(r.user_id);
+    const { count } = await db.from('trade_games').select('id', { count: 'exact', head: true }).eq('parent', r.user_id);
+    out.push({ email: g?.user?.email || '', since: r.made_at, children: count || 0, last: g?.user?.last_sign_in_at || null });
+  }
+  return out;
+}
+async function newPassword(id: string) {
+  const password = reviewPassword(crypto.getRandomValues(new Uint8Array(16)));
+  const { error } = await db.auth.admin.updateUserById(id, { password });
+  return error ? null : password;
+}
+async function review(req: Request, body: any) {
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+  const { data } = await db.auth.getUser(token);
+  if (!reviewOwnerOk(data?.user, (claims(token).amr || []).map((a: any) => a.method))) return json({ error: 'owner_only' }, 403);
+  const op = String(body.op || '');
+  if (!REVIEW_OPS.includes(op)) return json({ error: 'op' }, 400);
+  if (op === 'status') return json({ ok: true, accounts: await reviewList() });
+  const email = reviewAddress(body.email);
+  if (!email) return json({ error: 'address' }, 400);
+  let user = await findUser(email);
+  if (op === 'make') {
+    if (!user) {
+      const { data: made, error } = await db.auth.admin.createUser({ email, email_confirm: true, app_metadata: { review: true } });
+      if (error || !made?.user) { console.log('review make', error?.message); return json({ error: 'make' }, 502); }
+      user = made.user;
+    }
+    if (user.is_anonymous) return json({ error: 'address' }, 400);
+    const { error: e1 } = await db.from('review_accounts').upsert({ user_id: user.id });
+    if (e1) return json({ error: 'mark' }, 502);
+    const { count } = await db.from('trade_games').select('id', { count: 'exact', head: true }).eq('parent', user.id);
+    if (!count) await db.from('trade_games').insert({ name: REVIEW_CHILD_NAME, parent: user.id, secret_hash: await sha(crypto.randomUUID() + crypto.randomUUID()) });
+  }
+  if (!user) return json({ error: 'none' }, 404);
+  const { data: marked } = await db.rpc('is_review_account', { u: user.id });
+  if (!marked && op !== 'unmark') return json({ error: 'not_marked' }, 409);   // never give a password to an unmarked account
+  if (op === 'unmark') {
+    await db.from('review_accounts').delete().eq('user_id', user.id);
+    await db.auth.admin.updateUserById(user.id, { password: crypto.randomUUID() + crypto.randomUUID() });   // the old password stops working
+    return json({ ok: true, accounts: await reviewList() });
+  }
+  const password = await newPassword(user.id);
+  if (!password) return json({ error: 'password' }, 502);
+  return json({ ok: true, email, password, accounts: await reviewList() });
+}
+// ---- end of reviewer accounts ----
+
 async function flush(req: Request) {
   const { data: ok } = await db.rpc('parent_signin_cron_ok', { p: req.headers.get('x-cron-secret') || '' });
   if (!ok) return json({ error: 'secret' }, 403);
@@ -96,6 +152,7 @@ Deno.serve(async req => {
   try { body = await req.json(); } catch { /* empty */ }
   if (body.action === 'send') return sendCode(req);
   if (body.action === 'step1') return step1(body);
+  if (body.action === 'review') return review(req, body);
   if (body.action === 'flush') return flush(req);
   return json({ error: 'action' }, 400);
 });

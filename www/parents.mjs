@@ -116,6 +116,30 @@ $('verifyCode').addEventListener('click', async () => {
   load();
 });
 $('signOut').addEventListener('click', async () => { await sb.auth.signOut(); show('signin'); });
+// ---- Reviewer sign-in (hand-off of 13 Dec 2026, Play reviewer test account, EPIC-11; migration 0080) ----
+// Google Play's reviewers sign in with the email and password the owner made in the owner tab. No family has a password:
+// anyone else who signs in with one is signed out at once (review_me answers false). Records: parent_signin only.
+const pwOf = session => { try { return (JSON.parse(atob(session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).amr || []).some(a => a && a.method === 'password'); } catch (e) { return false; } };
+async function reviewGate(session) {
+  if (!pwOf(session)) return true;
+  const { data: ok, error } = await sb.rpc('review_me');
+  if (ok === true && !error) return true;
+  await sb.auth.signOut(); signRec('review refused');
+  show('signin'); $('signinErr').textContent = 'Password sign-in is only for the app reviewer account. Please use Google or an emailed code.';
+  return false;
+}
+$('reviewToggle').addEventListener('click', e => { e.preventDefault(); $('reviewRow').classList.toggle('hide'); });
+$('reviewIn').addEventListener('click', async () => {
+  const email = ($('reviewEmail').value || '').trim(), password = $('reviewPw').value || '';
+  $('signinErr').textContent = '';
+  if (!email || !password) return;
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  $('reviewPw').value = '';
+  if (error) { $('signinErr').textContent = 'That email and password did not match.'; signRec('review wrong'); return; }
+  signRec('review ok'); load();
+});
+// ---- end of reviewer sign-in ----
+
 // Deletes only this signed-in account's cloud save (the database allows nothing else)
 $('deleteCloud').addEventListener('click', async () => {
   const { data: { session } } = await sb.auth.getSession();
@@ -132,6 +156,7 @@ $('deleteCloud').addEventListener('click', async () => {
 async function load() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { show('signin'); return; }
+  if (!(await reviewGate(session))) return;   // hand-off of 13 Dec 2026: a password is for the Play reviewer account only
   // SPEC-100: a new grown-up goes through the sign-up steps first, and comes back to the same step at the next sign-in
   const pr = await payBack('paid'); if (pr) payResult = pr;   // SPEC-100 E: back from Stripe's page
   if (new URLSearchParams(location.search).get('payback') === '1') setTimeout(() => payBack('google').catch(() => {}), 800);   // SPEC-100 E: back from Google for the money level before paying
@@ -2523,7 +2548,7 @@ const ownerSecOf = part => OWNER_PART_SEC[part] || 'tuning';   // a group with n
 const ownerSecName = id => (OWNER_SECS.find(s => s[0] === id) || ['', ''])[1];
 const OWNER_LOADS = {
   today: ['market', 'events', 'reports', 'refunds', 'lang', 'help', 'engine', 'emails'],
-  safety: ['market', 'reports', 'worlds', 'trading', 'pinResets', 'help'],
+  safety: ['market', 'reports', 'worlds', 'trading', 'pinResets', 'help', 'review'],
   money: ['market', 'engine', 'supporters', 'planCounts', 'refunds'],
   gems: ['market', 'catalog', 'merchant'],
   tuning: ['market', 'gap', 'merchant', 'dragons'],
@@ -2544,6 +2569,7 @@ const OWNER_LOADERS = {
   worlds: () => loadWorldsAdmin().catch(e => { $('worldsMsg').textContent = 'Not available: ' + e.message; }),
   trading: () => loadTrading().catch(e => { $('tradingMsg').textContent = 'Not available: ' + e.message; }),
   pinResets: () => loadPinResets().catch(() => {}),
+  review: () => reviewOwner('status').catch(e => { $('reviewMsg').textContent = 'Not available: ' + e.message; }),
   supporters: () => loadSupporters().catch(() => {}),
   planCounts: () => loadPlanCounts().catch(e => { $('planCounts').textContent = 'Not available: ' + e.message; }),
   catalog: () => loadCatalog().catch(() => {}),
@@ -2562,12 +2588,45 @@ const OWNER_LOADERS = {
   startFails: () => loadStartFails().catch(e => { $('startFails').textContent = 'Not available: ' + e.message; }),
   debug: () => loadDebugLog(),
 };
-const OWNER_NO_MARKET = new Set(['events', 'cloud', 'startFails', 'debug']);   // the rest may read the settings (marketNow): they wait for them
+const OWNER_NO_MARKET = new Set(['events', 'cloud', 'startFails', 'debug', 'review']);   // the rest may read the settings (marketNow): they wait for them
 const ownerRuns = new Map();
 function ownerRun(k) {
   if (!ownerRuns.has(k)) ownerRuns.set(k, (OWNER_NO_MARKET.has(k) || k === 'market' ? Promise.resolve() : ownerRun('market')).then(() => OWNER_LOADERS[k]()).catch(() => {}));
   return ownerRuns.get(k);
 }
+// ---- Play reviewer account (hand-off of 13 Dec 2026, EPIC-11; migration 0080) ----
+// The owner makes the reviewer account, its test child and its password through the server function parent-signin
+// (action review). A new password is shown once, on this screen only: it is never kept in the page or sent anywhere else.
+const REVIEW_ERR = { owner_only: 'Owner only, signed in with Google or an emailed code.', address: 'Type the reviewer address (not your own).', none: 'No account with that address.',
+  not_marked: 'That account is not marked as a reviewer account.', make: 'Could not make the account.', mark: 'Could not mark the account.', password: 'Could not make a password.' };
+async function reviewOwner(op) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return;
+  const email = ($('reviewOwnerEmail').value || '').trim();
+  if (op !== 'status' && !email) { $('reviewMsg').textContent = REVIEW_ERR.address; return; }
+  $('reviewMsg').textContent = op === 'status' ? '' : 'Working...'; $('reviewOut').innerHTML = '';
+  const r = await fetch(SUPABASE_URL + '/functions/v1/parent-signin', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + session.access_token },
+    body: JSON.stringify({ action: 'review', op, email }) }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  if (!r || !r.ok) { $('reviewMsg').textContent = REVIEW_ERR[j.error] || 'Not available right now. Please try again in a minute.'; return; }
+  const list = j.accounts || [];
+  $('reviewList').innerHTML = list.length ? list.map(a => `<div><b>${esc(a.email)}</b>, marked ${esc(String(a.since || '').slice(0, 10))}, ${a.children | 0} test child${a.children === 1 ? '' : 'ren'}, last sign-in ${a.last ? esc(String(a.last).slice(0, 10)) : 'never'}</div>`).join('') : 'No reviewer account yet.';
+  if (!$('reviewOwnerEmail').value && list.length === 1) $('reviewOwnerEmail').value = list[0].email;
+  if (j.password) {
+    $('reviewOut').innerHTML = `<div class="card" style="background:#fff"><div class="muted">Password for ${esc(j.email)} (shown once):</div><code id="reviewPwOut" style="font-size:20px;user-select:all">${esc(j.password)}</code> <button class="secondary" data-rv="copy">Copy</button> <button class="secondary" data-rv="hide">Hide</button></div>`;
+  }
+  $('reviewMsg').textContent = op === 'make' ? 'Done. The account is marked and has its test child.' : op === 'password' ? 'New password made. The old one no longer works.' : op === 'unmark' ? 'Mark taken off. The password no longer works.' : '';
+  signRec('review owner ' + op);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#reviewCard [data-rv]');
+  if (!b) return;
+  const op = b.dataset.rv;
+  if (op === 'copy') { const t = $('reviewPwOut'); if (t && navigator.clipboard) navigator.clipboard.writeText(t.textContent).then(() => { $('reviewMsg').textContent = 'Copied.'; }, () => {}); return; }
+  if (op === 'hide') { $('reviewOut').innerHTML = ''; return; }
+  b.disabled = true; reviewOwner(op).catch(() => { $('reviewMsg').textContent = 'Not available right now.'; }).finally(() => { b.disabled = false; });
+});
+// ---- end of play reviewer account ----
 function ownerLoad(sec) { for (const k of OWNER_LOADS[sec] || []) ownerRun(k); ownerPinsLoad(); }
 let ownerSec = null;
 function ownerSecShow(want) {

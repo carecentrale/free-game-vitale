@@ -105,3 +105,27 @@ export function checkMail(m) {
   if (links.some(l => l !== ACCOUNT_URL)) p.push('a link that is not Account');
   return p;
 }
+// ---- Reviewer accounts (hand-off of 13 Dec 2026, Play reviewer test account, EPIC-11; migration 0080) ----
+// Google Play's reviewers sign in to the grown-up area with an email and a password. Only the owner makes that account
+// and its password (owner tab, Players and safety, "Play reviewer account"); the password is made here, shown once on
+// the owner's screen and never kept readable (the sign-in service keeps only its hash). Only accounts marked in
+// review_accounts may sign in with a password: the parents page and the game sign anyone else out at once.
+export const OWNER_EMAIL = 'yammay@gmail.com';
+export const REVIEW_CHILD_NAME = 'Pebble Sprout';   // the test child's made-up, game-style name: no real child
+const PW_ABC = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';   // no 0/O, 1/l/I: easy to type from Play Console
+// bytes: random bytes (at least 16). Four groups of four, about 92 bits.
+export function reviewPassword(bytes) {
+  const b = [...(bytes || [])];
+  if (b.length < 16) throw new Error('bytes');
+  const ch = b.slice(0, 16).map(x => PW_ABC[x % PW_ABC.length]);
+  return [0, 4, 8, 12].map(i => ch.slice(i, i + 4).join('')).join('-');
+}
+// The caller is the owner: a verified address equal to OWNER_EMAIL, signed in with Google or an emailed code (never a password).
+export function reviewOwnerOk(user, amr) {
+  return !!(user && !user.is_anonymous && user.email_confirmed_at && String(user.email || '').toLowerCase() === OWNER_EMAIL
+    && !(amr || []).includes('password'));
+}
+// The reviewer address: a real address, never the owner's own.
+export const reviewAddress = e => { const a = step1Address(e); return a && a !== OWNER_EMAIL ? a : null; };
+export const REVIEW_OPS = ['status', 'make', 'password', 'unmark'];
+// ---- end of reviewer accounts ----

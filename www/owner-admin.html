@@ -45,6 +45,15 @@
   <div class="osec hide" data-osec="safety">
   <h2 class="osechead">Players and safety</h2>
   <div class="ogroups" id="mparts_safety"></div>
+  <div class="card" id="reviewCard">
+    <b>Play reviewer account</b>
+    <div class="muted" style="margin:6px 0">For Google Play's reviewers (Play Console, App content, App access). This account and its test child are left out of leaderboards, the Open worlds list and parent emails. A new password is shown here once and never kept readable: copy it straight into Play Console. Making a new one stops the old one.</div>
+    <div id="reviewList" class="muted">Waiting for numbers</div>
+    <div class="row" style="margin-top:8px"><input id="reviewOwnerEmail" type="email" placeholder="Reviewer email" aria-label="Reviewer email" style="max-width:280px">
+      <button data-rv="make">Make the account and a password</button><button class="secondary" data-rv="password">Make a new password</button><button class="secondary" data-rv="unmark">Take the mark off</button></div>
+    <div id="reviewOut" style="margin-top:8px"></div>
+    <div id="reviewMsg" class="muted"></div>
+  </div>
   <div class="card" id="reportsCard">
     <div class="row" style="justify-content:space-between;margin-bottom:8px">
       <b>Reports</b>

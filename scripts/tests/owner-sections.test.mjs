@@ -56,7 +56,7 @@ test('part F: every owner card sits in exactly one section and has an id; nothin
   }
   for (const id of ['visitsDayCard', 'whatDidCard']) assert.match(owner, new RegExp(`<div class="card" id="${id}">`));
   // the spec's table (part A): where each card is
-  const where = { safety: ['reportsCard', 'worldsCard', 'tradingCard', 'pinResetCard', 'signinHelpCard', 'helpCountsCard'],
+  const where = { safety: ['reportsCard', 'worldsCard', 'tradingCard', 'pinResetCard', 'signinHelpCard', 'helpCountsCard', 'reviewCard'],
     money: ['engineCard', 'supporterCard', 'planCountsCard', 'aiCostsCard', 'refundCard'], gems: ['marketCard', 'catalogCard', 'badgesCard'],
     tuning: ['gapCard', 'trafficCard', 'guardsCard', 'dragonsCard', 'treesCard'], content: ['mireloCard', 'teachLiveCard', 'factsCard', 'livesCard', 'langCard'],
     site: ['siteCard', 'ageCard', 'shareRateCard', 'forceCard', 'parentEmailCard', 'teacherCard'], health: ['insightsCard', 'visitsCard', 'cloudSizeCard', 'startFailCard', 'errorsCard'],

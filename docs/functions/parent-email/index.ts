@@ -12,7 +12,7 @@
 // POST ?u=<user>&k=<report|request|all>&t=<token>   one-click unsubscribe (List-Unsubscribe-Post), or the website's
 //   unsubscribe page (www/unsubscribe.html). Turns that email off in parent_settings at once. Needs no sign-in.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { buildEmail, checkEmail, unsubPage, tokenText, unsubChange, reportDue, reportParts, requestLines, verifiedAddress, emailsOn, tday, SITE, mailWords, MAIL_LANGS } from './logic.mjs';
+import { buildEmail, checkEmail, unsubPage, tokenText, unsubChange, reportDue, reportParts, requestLines, verifiedAddress, emailsOn, withoutReview, tday, SITE, mailWords, MAIL_LANGS } from './logic.mjs';
 
 const OWNER = 'yammay@gmail.com';   // the owner's sign-in account: may send itself a test email; never shown in an email
 
@@ -112,7 +112,10 @@ async function run() {
   if (!allOn) return json({ ok: true, paused: true, sent: 0 });   // the owner paused all parent emails
   let sent = 0;
   // request notes: waiting requests of the last day, for parents who turned them on
-  const { data: on } = await db.from('parent_settings').select('*').or('email_requests.eq.true,email_reports.neq.off');
+  const { data: on0 } = await db.from('parent_settings').select('*').or('email_requests.eq.true,email_reports.neq.off');
+  const { data: review, error: reviewErr } = await db.from('review_accounts').select('user_id');
+  if (reviewErr) return json({ ok: false, error: 'review_accounts' }, 500);   // never email a reviewer account by mistake: try again next run
+  const on = withoutReview(on0, review);
   const settings = new Map((on || []).map(s => [s.user_id, s]));
   const reqUsers = (on || []).filter(s => s.email_requests === true).map(s => s.user_id);
   if (reqUsers.length) {
