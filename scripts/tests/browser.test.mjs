@@ -5652,6 +5652,65 @@ test('SPEC-159: a tap on the sky opens its card (line, fact at the level, NASA p
     assert.deepEqual(errors, []);
   }, { saves: [localGame()] }));
 
+test('SPEC-162: night creatures near the hero only at night (snowy owls by day too), at most 12, never solid, stepping away; tap cards into the Sky book; sleepy monsters wake when hit', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    await page.evaluate(() => { const G = window.gameTest, p = window.gameProbe(); for (let r = 0; r < 200; r += 4) for (let k = 0; k < 8; k++) { const x = Math.floor(p.px + Math.cos(k) * r), z = Math.floor(p.pz + Math.sin(k) * r), g = G.snow.groundY(x, z); if (g >= 14) { G.teleport(x + 0.5, g + 1.2, z + 0.5); return; } } });
+    await playing(page);
+    const d0 = await page.evaluate(() => Math.floor(Date.UTC(2026, 5, 1) / 1200000) * 1200000), DAY = d0 + 6 * 60000, NIGHT = d0 + 15 * 60000;
+    const at = (ms, kind) => page.evaluate(([ms, kind]) => { const G = window.gameTest; G.dayNight.at(ms); G.night.force(kind); G.night.tick(0.05); return G.night.shown(); }, [ms, kind]);
+    // by day none (snowy owls stay out), at night they come
+    assert.equal((await at(DAY, 'fox')).length, 0, 'no foxes by day');
+    assert.ok((await at(DAY, 'snowyowl')).length > 0, 'snowy owls by day');
+    const foxes = await at(NIGHT, 'fox');
+    assert.ok(foxes.length > 0 && foxes.length <= 12 && foxes.every(c => c.kind === 'fox'), JSON.stringify(foxes.length));
+    const bats = await at(NIGHT, 'bat');
+    assert.ok(bats.length > 0 && bats.length <= 12, 'at most 12: ' + bats.length);
+    const simple = await page.evaluate(() => { const G = window.gameTest, was = G.dayNight.simple(); G.dayNight.simple(true); G.night.force('bat'); G.night.tick(0.05); const n = G.night.shown().length; G.dayNight.simple(was); return n; });
+    assert.ok(simple > 0 && simple <= 6, 'at most 6 with Simple sky: ' + simple);
+    // never solid, and stepping away: stand where a fox is, then it moves off to 3 blocks or more
+    await at(NIGHT, 'fox');
+    const step = await page.evaluate(() => {
+      const G = window.gameTest, c = G.night.shown()[0], solid = G.night.solidAt(c.x, c.y + 0.2, c.z);
+      G.teleport(c.x, c.y + 0.2, c.z);
+      for (let i = 0; i < 40; i++) G.night.tick(0.1);
+      const p = window.gameProbe(), d = G.night.shown().filter(s => s.id === c.id).map(s => Math.hypot(s.x - p.px, s.z - p.pz))[0];
+      return { solid, d, off: G.night.off(c.id) };
+    });
+    assert.equal(step.solid, false);
+    assert.ok(step.d === undefined || step.d >= 2.9, 'stepped away: ' + JSON.stringify(step));
+    // a real tap on a creature opens its card: the Lore Keeper's line and a true fact, new in the Sky book
+    await page.evaluate(() => { window.gameTest.setView('eyes'); window.gameTest.setPitch(-0.25); });
+    let spot = null;
+    for (const kind of ['fox', 'hedgehog', 'bat', 'owl']) {
+      await at(NIGHT, kind); await page.waitForTimeout(800);
+      spot = await page.evaluate(() => { const G = window.gameTest; G.night.tick(0.01); for (const c of G.night.shown()) { const s = G.night.screenOf(c.id); if (s && (document.elementFromPoint(s[0], s[1]) || {}).tagName === 'CANVAS' && G.night.tapAt(s[0], s[1])) return { s, kind: c.kind }; } return null; });
+      if (spot) break;
+      await page.evaluate(() => { const G = window.gameTest; G.setYaw && G.setYaw(Math.PI); });
+    }
+    if (spot) {
+      await page.mouse.click(Math.round(spot.s[0]), Math.round(spot.s[1]));
+      await page.waitForFunction(() => !!window.gameTest.skyBook.card(), null, { timeout: 10000 });
+      const c = await page.evaluate(() => window.gameTest.skyBook.card());
+      assert.equal(c.id, 'nc_' + spot.kind); assert.equal(c.isNew, true); assert.ok(c.line.length > 10 && c.fact.length > 10);
+      await page.evaluate(() => window.gameTest.skyBook.close());
+    }
+    const cards = await page.evaluate(() => { const G = window.gameTest, out = {}; for (const k of G.night.kinds()) { G.skyBook.close(); G.night.open(k); out[k] = G.skyBook.card(); G.skyBook.close(); } return out; });
+    for (const [k, c] of Object.entries(cards)) { assert.ok(c && c.id === 'nc_' + k && c.line.length > 10 && c.fact.length > 10, k + ' ' + JSON.stringify(c)); }
+    const book = await page.evaluate(() => { const v = window.gameTest.skyBook.openBook(); const html = document.getElementById('bookPanel').innerHTML; window.gameTest.skyBook.closeBook(); return { html, found: window.gameTest.skyBook.found() }; });
+    assert.match(book.html, /Night creatures/); assert.ok([101, 102, 109, 111].every(n => book.found.includes(n)), JSON.stringify(book.found));
+    // sleepy monsters: calm at night, a goblin holds its shiny up, a hit wakes it
+    const sl = await page.evaluate(() => { const G = window.gameTest; G.night.force(null); G.spawnKind('goblin'); return G.night.monsters(); });
+    assert.ok(sl > 0);
+    await page.waitForFunction(() => window.gameTest.night.sleepy().some(m => m.sleepy && (m.kind === 'goblin' ? m.shiny : true)), null, { timeout: 20000 });
+    const woke = await page.evaluate(() => { const G = window.gameTest, m = G.night.sleepy().find(x => x.sleepy); G.hurtById(m.id, 1); return m.id; });
+    await page.waitForFunction(id => { const m = window.gameTest.night.sleepy().find(x => x.id === id); return !m || (!m.sleepy && m.woke !== null); }, woke, { timeout: 10000 });
+    // by day nobody is sleepy
+    await page.evaluate(ms => window.gameTest.dayNight.at(ms), DAY);
+    await page.waitForFunction(() => window.gameTest.night.sleepy().every(m => !m.sleepy), null, { timeout: 10000 });
+    assert.deepEqual(errors, []);
+  }, { saves: [localGame()] }));
+
 test('SPEC-160: Sterrow aboard (rail by day, Long Glass at night), her card with a fitting line, the cap by day, the Long Glass finds at night', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     const bj = await page.evaluate(() => {

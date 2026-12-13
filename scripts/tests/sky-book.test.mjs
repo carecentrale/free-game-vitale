@@ -127,7 +127,7 @@ test('done when 4 and 6: the fact follows the child\'s level, first finds say so
   assert.match(world, /if \(isNew\) \{ bookFind\('sky', t\); badgeT = 0; \}/);
   // the Sky book is a side of the Ringbook: kept in the saved game's book with the trees and bushes
   assert.match(game, /var bookFound = \{ trees: new Set\(\), bushes: new Set\(\), sky: new Set\(\) \};/);
-  assert.match(game, /  sky: \{ items: \(\) => SB_THINGS\.filter\(t => SKYBOOK\.on\[t\.id\] === 1\), id: k => k\.no,/);
+  assert.match(game, /  sky: \{ items: \(\) => SB_THINGS\.filter\(t => SKYBOOK\.on\[t\.id\] === 1\)\.concat\(NC_BOOK\.filter\(t => NC\.on\[t\.key\] === 1\)\), id: k => k\.no,/);
   assert.deepEqual(plain(D.sbFrom([1, 2, 2, 33, 34, 0, 'x', 1.5])), [1, 2, 33]);
   assert.match(world, /count: 'You have found \{n\} of \{t\} sky things\.'/);
   assert.match(world, /notHere: 'Not in this sky'/);

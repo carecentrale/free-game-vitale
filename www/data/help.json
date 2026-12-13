@@ -1275,6 +1275,26 @@
       ]
     },
     {
+      "id": "night-monsters",
+      "section": "grownups",
+      "title": "Are there more monsters at night?",
+      "path": "/help/night-monsters/",
+      "changed": "13 December 2026",
+      "text": [
+        "No. Monsters are the same as by day, and many get sleepy. Friendly night creatures come out instead."
+      ]
+    },
+    {
+      "id": "night-creatures",
+      "section": "grownups",
+      "title": "Can my child catch the night creatures?",
+      "path": "/help/night-creatures/",
+      "changed": "13 December 2026",
+      "text": [
+        "No. They are there to watch and learn about. Tap one to see a true fact."
+      ]
+    },
+    {
       "id": "sky-facts",
       "section": "grownups",
       "title": "Are the sky facts true?",

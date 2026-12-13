@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.334">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.335">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -4533,10 +4533,11 @@ function setSkyBookSettings(v) {
   SKYBOOK.badges = b;
 }
 const SB_ANGLE = 6 * Math.PI / 180;   // the finger may miss by 6 degrees
-const sbThing = id => SB_THINGS.find(t => t.id === id) || null;
-const sbByNo = no => SB_THINGS.find(t => t.no === no) || null;
+const sbAll = () => (typeof NC_BOOK === 'undefined' ? SB_THINGS : SB_THINGS.concat(NC_BOOK));   // SPEC-162: the night creatures' page
+const sbThing = id => sbAll().find(t => t.id === id) || null;
+const sbByNo = no => sbAll().find(t => t.no === no) || null;
 // Can this thing be found at all (the owner's switch; the Homecomer waits for its year)?
-const sbFindable = t => !!t && t.find !== 0 && SKYBOOK.on[t.id] === 1;
+const sbFindable = t => !!t && (t.kind === 'creature' ? typeof NC !== 'undefined' && NC.on[t.key] === 1 : t.find !== 0 && SKYBOOK.on[t.id] === 1);
 // Is it in this world's sky? Overtones only where the world's key has them; a honey sky or a blue sky, never both
 function sbInSky(t, K) {
   if (!t || t.find === 0) return false;
@@ -4572,6 +4573,118 @@ function sbFrom(a) { return Array.isArray(a) ? [...new Set(a.filter(n => Number.
 // The Sky watcher count: Sky book finds, the kinds found through the Long Glass and Bead Night attended
 function sbBadgeCount(found, glassKinds, beads) { return (found ? found.size || found.length || 0 : 0) + (glassKinds || 0) + (beads ? 1 : 0); }
 // ---- end of tap the sky rules ----
+// ---- Night creatures: the rules (SPEC-162, EPIC-20) ----
+// From the Lantern Feast to the Waking Bell harmless night creatures wake near the hero, by land (SUP-023 part 9): bats
+// everywhere (more near caves), owls in forests and castles, snowy owls on the tundra (by day too), moths round moon
+// flowers and jars, red foxes, fennec and arctic foxes, hedgehogs, crickets, tree frogs and sea sparkle on the water. Which
+// creature lives in which square of the land, and where it is at a moment, come from the seed and the shared clock only,
+// so friends see the same ones; nothing is sent, saved (except the Sky book's first sights) or recorded. They never attack,
+// block the way or can be hit, and step away when the hero comes within 3 blocks. Monsters do not grow in number at night:
+// they get sleepy (part C). Rows keep their number (no): the Sky book keeps the numbers. No THREE, no chance.
+const NC_KINDS = [
+  { no: 101, kind: 'bat', name: 'Bat', line: 'A bat! It sings too high for us and listens for the echo.', fly: true, n: [2, 3],
+    short: 'Bats are the only mammals that can really fly.', full: 'Many bats find insects in the dark by echolocation: they call, then listen for the echo.', src: 'Bat Conservation International', icon: '&#129415;' },
+  { no: 102, kind: 'owl', name: 'Owl', line: 'An owl floats by without a sound. Can you hear it? No!', fly: true, n: [1, 1],
+    short: 'Owls fly almost without a sound.', full: 'Soft fringes on an owl\'s wing feathers break up the air, so its flight is almost silent.', src: 'National Audubon Society', icon: '&#129417;' },
+  { no: 103, kind: 'snowyowl', name: 'Snowy owl', line: 'A snowy owl on the ice. It\'s out in daylight too!', fly: true, n: [1, 1], day: true,
+    short: 'Snowy owls hunt by day as well as by night.', full: 'In the Arctic summer the sun hardly sets, so snowy owls hunt in daylight. They eat lemmings.', src: 'Cornell Lab of Ornithology', icon: '&#129417;' },
+  { no: 104, kind: 'moth', name: 'Moths', line: 'Moths love the moon flowers. They follow the scent, like moonmotes.', fly: true, n: [3, 3],
+    short: 'Many moths find night flowers by their smell.', full: 'Moths smell with their feathery antennae. Many night flowers are pale and sweet to guide them.', src: 'Smithsonian Institution', icon: '&#129419;' },
+  { no: 105, kind: 'fox', name: 'Red fox', line: 'A fox at dusk, ears up. It can hear a mouse under the grass!', n: [1, 1],
+    short: 'A red fox can hear a mouse under grass or snow.', full: 'Red foxes listen for tiny sounds under grass or snow, then jump high and pounce from above.', src: 'National Geographic', icon: '&#129418;' },
+  { no: 106, kind: 'fennec', name: 'Fennec fox', line: 'A fennec fox! The smallest fox with the biggest ears.', n: [1, 1],
+    short: 'The fennec is the smallest fox in the world.', full: 'A fennec fox\'s big ears let heat out, which helps it stay cool in the hot desert.', src: 'Smithsonian\'s National Zoo', icon: '&#129418;' },
+  { no: 107, kind: 'arcticfox', name: 'Arctic fox', line: 'An arctic fox, white as snow. In summer its coat turns brown.', n: [1, 1],
+    short: 'Arctic foxes have thick fur, even on their paws.', full: 'An arctic fox\'s thick fur and furry paws keep it warm far below freezing.', src: 'National Geographic', icon: '&#129418;' },
+  { no: 108, kind: 'hedgehog', name: 'Hedgehog', line: 'Snuffle, snuffle: a hedgehog hunting beetles in the dark.', n: [1, 1],
+    short: 'A hedgehog has about 5,000 to 7,000 spines.', full: 'Hedgehogs hunt at night for beetles and worms, and roll into a spiky ball when scared.', src: 'People\'s Trust for Endangered Species', icon: '&#129428;' },
+  { no: 109, kind: 'cricket', name: 'Cricket', line: 'Count the cricket\'s chirps. Faster means a warmer night!', n: [1, 1], sound: true,
+    short: 'Crickets chirp by rubbing their wings together.', full: 'Crickets chirp faster when it is warm. In 1897 Amos Dolbear wrote a rule to tell the warmth from the chirps.', src: 'A. E. Dolbear, The Cricket as a Thermometer (1897)', icon: '&#129431;' },
+  { no: 110, kind: 'treefrog', name: 'Tree frog', line: 'Hear the tree frogs? A whole rainforest choir, all night.', n: [2, 3], sound: true,
+    short: 'Tree frogs have sticky toe pads for climbing.', full: 'Male tree frogs sing at night to call to other frogs, and many sing together in a chorus.', src: 'Smithsonian\'s National Zoo', icon: '&#128056;' },
+  { no: 111, kind: 'seasparkle', name: 'Sea sparkle', line: 'The waves are glittering! Tiny sea creatures glow when stirred.', n: [1, 1],
+    short: 'Sea sparkle is made of tiny living things that glow blue.', full: 'Sea sparkle (Noctiluca scintillans) makes a blue light when the water around it is stirred.', src: 'NOAA', icon: '&#127754;' },
+];
+// The Sky book's rows for the night creatures (part B): a page of their own, counted for the Sky watcher badges
+const NC_BOOK = NC_KINDS.map(k => ({ no: k.no, id: 'nc_' + k.kind, kind: 'creature', key: k.kind, group: 'night', icon: k.icon, real: k.src,
+  get thing() { return k.name; }, get name() { return k.name; }, get line() { return k.line; }, get short() { return k.short; }, get full() { return k.full; } }));   // getters: the lines follow the language
+var NC = { on: {}, max: 12, maxSimple: 6, sleepy: 1 };
+for (const k of NC_KINDS) NC.on[k.kind] = 1;
+function setNightCreatureSettings(v) {
+  const n = (k, d, lo, hi) => Number.isFinite(v[k]) ? Math.max(lo, Math.min(hi, v[k])) : d;
+  for (const k of NC_KINDS) NC.on[k.kind] = n('nc_on_' + k.kind, 1, 0, 1) ? 1 : 0;
+  NC.max = Math.round(n('nc_max', 12, 0, 30)); NC.maxSimple = Math.min(NC.max, Math.round(n('nc_max_simple', 6, 0, 30)));
+  NC.sleepy = n('nc_sleepy', 1, 0, 1) ? 1 : 0;
+}
+const ncKind = kind => NC_KINDS.find(k => k.kind === kind) || null;
+// Night is the Lantern Feast and the Night Watch (parts 4 and 5); by day only snowy owls stay out
+const ncNight = part => part === 4 || part === 5;
+const ncOut = (kind, part, dayOnly) => NC.on[kind] === 1 && ((!dayOnly && ncNight(part)) || !!(ncKind(kind) || {}).day);
+// Which creature lives in a square of the land, with how often a square of that land has one (the rest have none).
+// o: { water, castle, cave }. R(n): the square's numbers from the seed (0 to 1). Moths come from moon flowers and jars instead.
+const NC_LAND = {
+  desert: [['fennec', 0.3], ['bat', 0.15]], savanna: [['cricket', 0.35], ['bat', 0.15]], rainforest: [['treefrog', 0.45], ['bat', 0.15]],
+  grassland: [['cricket', 0.25], ['hedgehog', 0.2], ['fox', 0.15], ['bat', 0.12]], forest: [['owl', 0.22], ['fox', 0.2], ['bat', 0.15]],
+  taiga: [['owl', 0.2], ['fox', 0.2], ['bat', 0.12]], tundra: [['snowyowl', 0.25], ['arcticfox', 0.25], ['bat', 0.06]],
+};
+const NC_CASTLE = [['owl', 0.3], ['hedgehog', 0.25], ['bat', 0.2]];   // castles and their gardens
+function ncKindFor(land, R, o = {}) {
+  if (o.water) return R(3) < 0.5 ? 'seasparkle' : null;
+  if (o.cave && R(4) < 0.5) return 'bat';   // more bats near caves
+  const list = o.castle ? NC_CASTLE : NC_LAND[land] || [];
+  let r = R(3);
+  for (const [k, chance] of list) { if (r < chance) return k; r -= chance; }
+  return null;
+}
+// Where creature i of a group is at time t (seconds on the shared clock): { x, z, up (blocks above its home's floor),
+// yaw, flap (wings or legs), walk, sit }. home: { x, z }; ph: the group's own number from the seed.
+const ncSpot = (ph, i, m, r) => { const a = ((ph * 7919 + i * 131 + m * 977) % 1000) / 1000 * Math.PI * 2, d = (((ph * 104729 + i * 31 + m * 613) % 1000) / 1000) * r; return [Math.cos(a) * d, Math.sin(a) * d]; };
+function ncPose(kind, home, i, t, ph) {
+  const hx = home.x, hz = home.z;
+  if (kind === 'bat') {   // quick, wobbly loops, never in a straight line
+    const r = 4 + i * 1.3, a = ph + t * (1.7 - i * 0.2) + i * 2.1, w = Math.sin(t * 3.1 + i) * 1.2;
+    const x = hx + Math.cos(a) * r + Math.sin(a * 3) * w, z = hz + Math.sin(a) * r + Math.cos(a * 2) * w;
+    return { x, z, up: 4.5 + Math.sin(a * 2 + i) * 1.4, yaw: a + Math.PI, flap: t * 14 + i, fly: true };
+  }
+  if (kind === 'owl' || kind === 'snowyowl') {   // on its perch; every 40 seconds a silent glide round of 8 seconds
+    const c = ((t + ph) % 40 + 40) % 40;
+    if (c < 32) return { x: hx, z: hz, up: 0, yaw: Math.sin((t + ph) * 0.25) * 1.2, flap: 0, sit: true };
+    const q = (c - 32) / 8, a = ph + q * Math.PI * 2, r = 6 * Math.sin(q * Math.PI);
+    return { x: hx + Math.cos(a) * r, z: hz + Math.sin(a) * r, up: Math.sin(q * Math.PI) * 3, yaw: a + Math.PI, flap: q < 0.15 || q > 0.85 ? t * 8 : 0, fly: true };
+  }
+  if (kind === 'moth') {   // round the light, on three little paths
+    const a = ph + t * (2.2 + i * 0.5) * (i % 2 ? -1 : 1), r = 0.6 + i * 0.35;
+    return { x: hx + Math.cos(a) * r, z: hz + Math.sin(a) * r, up: 0.9 + Math.sin(t * 2.3 + i * 2) * 0.35 + i * 0.15, yaw: a, flap: t * 30 + i, fly: true };
+  }
+  if (kind === 'seasparkle') return { x: hx, z: hz, up: 0, yaw: 0, flap: t };
+  // walkers: a new spot every few seconds, a trot or snuffle to it, then a pause (foxes trot, hedgehogs snuffle, crickets and frogs hop)
+  const S = { fox: [6, 5], fennec: [6, 4], arcticfox: [6, 5], hedgehog: [7, 2.5], cricket: [4, 1.2], treefrog: [5, 1.5] }[kind] || [6, 3];
+  const per = S[0], u = (t + ph % 50) / per + i * 0.37, m = Math.floor(u), q = Math.min(1, (u - m) * 2.2);
+  const A = ncSpot(ph, i, m - 1, S[1]), B = ncSpot(ph, i, m, S[1]), s = q * q * (3 - 2 * q);
+  const hop = kind === 'cricket' || kind === 'treefrog' ? Math.sin(Math.min(1, q * 1.6) * Math.PI) * 0.4 * (q < 0.62 ? 1 : 0) : 0;
+  return { x: hx + A[0] + (B[0] - A[0]) * s, z: hz + A[1] + (B[1] - A[1]) * s, up: hop, yaw: Math.atan2(B[0] - A[0], B[1] - A[1]), flap: t * 9, walk: q < 1 };
+}
+// Stepping away (part A): a creature the hero is within 3 blocks of moves to 4 blocks away, then back when the hero goes
+const NC_NEAR = 3, NC_AWAY = 4;
+function ncAway(x, z, hx, hz) {
+  const dx = x - hx, dz = z - hz, d = Math.hypot(dx, dz);
+  if (d >= NC_NEAR) return [0, 0];
+  if (d < 0.01) return [NC_AWAY, 0];
+  return [dx / d * (NC_AWAY - d), dz / d * (NC_AWAY - d)];
+}
+// The nearest creatures, at most max (12, or 6 with Simple sky): list items have d (distance to the hero)
+const ncMost = simple => (simple ? NC.maxSimple : NC.max);
+const ncNearest = (list, max) => list.slice().sort((a, b) => a.d - b.d || (a.id < b.id ? -1 : 1)).slice(0, Math.max(0, max));
+// Crickets chirp faster when warm (Dolbear, 1897: degrees F = 50 + (chirps a minute - 40) / 4). Night warmth by land in C.
+const NC_WARM = { savanna: 26, grassland: 18, desert: 24, rainforest: 25, forest: 15, taiga: 10, tundra: 4 };
+const ncChirps = c => Math.max(20, 40 + 4 * (c * 9 / 5 + 32 - 50));   // chirps a minute
+// Part C: sleepy monsters. Shown when a monster is calm at night (not chasing, not woken): goblins hold a shiny thing up to
+// the stars, imps stare at the Imp's Hat, Spike Beasts curl into a ball, Brutes sit and hum. A hit, or a fight close by,
+// wakes it for the rest of that night. Monster numbers never change with the time of day.
+const NC_SLEEPY = { goblin: 'shiny', hood: 'shiny', imp: 'stare', spear: 'stare', spike: 'curl', brute: 'hum' };
+const ncSleepyAct = kind => NC_SLEEPY[kind] || null;
+const ncSleepyNow = (kind, part, dayOnly, wokeNight, night) => !!NC.sleepy && !dayOnly && ncNight(part) && !!ncSleepyAct(kind) && wokeNight !== night;
+// ---- end of night creature rules ----
 // ---- Castle life and travelling merchants (0.6.77) ----
 // Worked out from each castle's plan and the seed alone. Nothing here changes the land: the stalls, wells and people in the
 // courtyards and the merchants' hover carts are drawn on top of it, so worlds with castles get them too and nothing new is saved.
@@ -11200,6 +11313,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.335', title: 'Night creatures', items: [
+    'Night creatures are out! Spot bats, owls, foxes and hedgehogs after dark, and tap them to learn a true fact.',
+  ] },
   { v: '0.6.334', title: 'Tap the sky to learn', items: [
     'Tap the sky to learn! Every moon, star picture and far world has a card with a true fact and a real NASA photo. Fill your Sky book for badges.',
   ] },
@@ -13796,8 +13912,10 @@ function updateEnemies(dt) {
   for (const en of enemies) {
     if (en.mirror) continue;
     const sx0 = en.x, sz0 = en.z;
-    const smart = CLIMB.monOn ? monSmart(en, dt) : 0;   // chasing and climbing (0.6.190, SPEC-101)
-    if (!smart) {
+    const sleepy = ncSleepyCheck(en);   // SPEC-162: calm at night, until a hit or a fight close by wakes it
+    const smart = !sleepy && CLIMB.monOn ? monSmart(en, dt) : 0;   // chasing and climbing (0.6.190, SPEC-101)
+    if (sleepy) { en.vx = en.vz = 0; }
+    if (!smart && !sleepy) {
     en.timer -= dt;
     if (en.timer <= 0) {
       en.timer = 1.5 + Math.random() * 2.5;
@@ -13837,6 +13955,7 @@ function updateEnemies(dt) {
       limbs.arms.forEach((arm, i) => { arm.rotation.x = (i ? -s : s) * 0.5; });
     }
   }
+  try { ncSleepyPoses(dt); } catch (e) { logError(e, 'sleepy monsters'); }   // SPEC-162
   updateLifeBars();
   updateCorpses(dt);
 }
@@ -14111,6 +14230,7 @@ const fightSlow = id => { const w = fightWith(id); return w === 'sword' ? 1 : FI
 let lastFightAt = 0;   // when an enemy was last hit: the update window waits until a fight is over (0.6.80)
 function hurtEnemy(en, amount) {
   lastFightAt = Date.now();
+  if (dnNow) en.wokeN = dnNow.num;   // SPEC-162: a hit wakes a sleepy monster for the rest of the night
   const k = ENEMY_KINDS[en.kind];
   if (sharedOn() && !isLeader() && !en.below) {   // another device leads the shared world: the hit is sent there (SPEC-024); monsters below are each device's own
     sendHit(en, amount);
@@ -14622,6 +14742,8 @@ canvas.addEventListener('pointerdown', e => {
   pendingMerchant = merchantAt(e.clientX, e.clientY);
   if (pendingMerchant) return;
   // A press on a bird never digs, builds, fights or casts: if it was a tap, its fun fact opens on release (0.6.98, SPEC-037)
+  pendingNc = ncTapAt(e.clientX, e.clientY);   // SPEC-162: a press on a night creature never digs, builds, fights or casts
+  if (pendingNc) return;
   pendingBird = birdTapAt(e.clientX, e.clientY);
   if (pendingBird) return;
   // A press on a tree in front of every block never digs, builds, fights or casts: a tap opens its card (0.6.134, SPEC-064)
@@ -14704,6 +14826,8 @@ canvas.addEventListener('pointerup', e => {
   if (press && press.id === e.pointerId && !press.moved && pendingPal) tapPal();
   pendingPal = false;
   if (press && press.id === e.pointerId && !press.moved && pendingMerchant) { tapMerchant(pendingMerchant); if (spellArmed) armSpell(false); }
+  if (press && press.id === e.pointerId && !press.moved && pendingNc) ncOpen(pendingNc.kind);
+  pendingNc = null;
   if (press && press.id === e.pointerId && !press.moved && pendingBird) openBirdCard(pendingBird.kind);
   if (press && press.id === e.pointerId && !press.moved && pendingTree) openTreeCard(pendingTree);
   pendingTree = null; chopping = null;
@@ -22854,6 +22978,7 @@ function frame(now) {
   try { updatePosts(dt); } catch (e) { logError(e, 'posts'); }
   try { updateDragons(dt); } catch (e) { logError(e, 'dragons'); }
   try { updateBirds(dt); } catch (e) { logError(e, 'birds'); }   // 0.6.97 (SPEC-034)
+  try { updateNightCreatures(dt); } catch (e) { logError(e, 'night creatures'); }   // SPEC-162
   try { updateFx(dt); } catch (e) { logError(e, 'effects'); }   // 0.6.99 (SPEC-026)
   try { updateTrees(dt); } catch (e) { logError(e, 'trees'); }   // 0.6.132 (SPEC-063)
   try { updateSkyTravel(dt); } catch (e) { logError(e, 'sky travel'); }   // 0.6.140 (EPIC-5)
@@ -27108,7 +27233,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.334';
+const VERSION = '0.6.335';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27794,6 +27919,8 @@ const MARKET_SETTINGS = [
   // SPEC-159: the Sky book card (part 'skybook')
   ['sb_photo', 'skybook', 1, 0, 1], ['sb_level', 'skybook', 60, 1, 150], ['sb_b1', 'skybook', 3, 1, 99], ['sb_b2', 'skybook', 8, 1, 99], ['sb_b3', 'skybook', 15, 1, 99], ['sb_b4', 'skybook', 22, 1, 99], ['sb_b5', 'skybook', 31, 1, 99],
   ['sb_on_sun', 'skybook', 1, 0, 1], ['sb_on_borda', 'skybook', 1, 0, 1], ['sb_on_onda', 'skybook', 1, 0, 1], ['sb_on_tinni', 'skybook', 1, 0, 1], ['sb_on_crossing', 'skybook', 1, 0, 1], ['sb_on_bead', 'skybook', 1, 0, 1], ['sb_on_morelings', 'skybook', 1, 0, 1], ['sb_on_homecomer', 'skybook', 1, 0, 1], ['sb_on_homespark', 'skybook', 1, 0, 1], ['sb_on_roads', 'skybook', 1, 0, 1], ['sb_on_holdstill', 'skybook', 1, 0, 1], ['sb_on_firstegg', 'skybook', 1, 0, 1], ['sb_on_skimstone', 'skybook', 1, 0, 1], ['sb_on_longtable', 'skybook', 1, 0, 1], ['sb_on_lanternmast', 'skybook', 1, 0, 1], ['sb_on_umbrella', 'skybook', 1, 0, 1], ['sb_on_deepfoot', 'skybook', 1, 0, 1], ['sb_on_whenkle', 'skybook', 1, 0, 1], ['sb_on_imphat', 'skybook', 1, 0, 1], ['sb_on_bell', 'skybook', 1, 0, 1], ['sb_on_lark', 'skybook', 1, 0, 1], ['sb_on_door', 'skybook', 1, 0, 1], ['sb_on_circlet', 'skybook', 1, 0, 1], ['sb_on_pale', 'skybook', 1, 0, 1], ['sb_on_banded', 'skybook', 1, 0, 1], ['sb_on_harmony', 'skybook', 1, 0, 1], ['sb_on_twostep', 'skybook', 1, 0, 1], ['sb_on_blue', 'skybook', 1, 0, 1], ['sb_on_honey', 'skybook', 1, 0, 1], ['sb_on_sunset', 'skybook', 1, 0, 1], ['sb_on_dawn', 'skybook', 1, 0, 1], ['sb_on_welcome', 'skybook', 1, 0, 1], ['sb_on_daystars', 'skybook', 1, 0, 1],
+  ['nc_on_bat', 'night', 1, 0, 1], ['nc_on_owl', 'night', 1, 0, 1], ['nc_on_snowyowl', 'night', 1, 0, 1], ['nc_on_moth', 'night', 1, 0, 1], ['nc_on_fox', 'night', 1, 0, 1], ['nc_on_fennec', 'night', 1, 0, 1], ['nc_on_arcticfox', 'night', 1, 0, 1], ['nc_on_hedgehog', 'night', 1, 0, 1], ['nc_on_cricket', 'night', 1, 0, 1], ['nc_on_treefrog', 'night', 1, 0, 1], ['nc_on_seasparkle', 'night', 1, 0, 1],
+  ['nc_max', 'night', 12, 0, 30], ['nc_max_simple', 'night', 6, 0, 30], ['nc_sleepy', 'night', 1, 0, 1],
   // SPEC-151: the four Market prices of the Merchant's moon flowers (part 'moonshop'), and the Glow lights card (part 'glow')
   ['glow_gold', 'moonshop', 5, 1, 99], ['glow_pink', 'moonshop', 8, 1, 99], ['glow_blue', 'moonshop', 8, 1, 99], ['glow_jar', 'moonshop', 3, 1, 99],
   ['glow_radius', 'glow', 6, 2, 16], ['glow_power', 'glow', 2, 0.2, 8, true], ['glow_jar_radius', 'glow', 9, 4, 20], ['glow_jar_power', 'glow', 3, 0.2, 10, true], ['glow_jar_bugs', 'glow', 12, 5, 30], ['glow_shine', 'glow', 1, 0.3, 3, true], ['glow_day', 'glow', 0.15, 0, 1, true], ['glow_real_max', 'glow', 8, 0, 8],
@@ -27889,7 +28016,7 @@ function applyMarket(v) {
   setSkyDoSettings({ choreMin: v.sky_chore_gems_min, choreMax: v.sky_chore_gems_max, choreDay: v.sky_chore_gems_day, tapsMin: v.sky_chore_taps_min, tapsMax: v.sky_chore_taps_max,
     spotDay: v.sky_spot_day, spotBadge: v.sky_spot_badge, roundTickets: v.sky_stamp_round_tickets, roundsWeek: v.sky_stamp_rounds_week, parcelChance: v.sky_parcel_chance,
     parcelTickets: v.sky_parcel_tickets_day, parcelMin: v.sky_parcel_gems_min, parcelMax: v.sky_parcel_gems_max, parcelDay: v.sky_parcel_day, songChance: v.sky_song_chance });   // SPEC-147: Sky things to do
-  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setSterrowSettings(v); setSkyBookSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
+  setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setSterrowSettings(v); setSkyBookSettings(v); setNightCreatureSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
   setSubjSettings({ on: { maths: v.subj_maths_on, words_en: v.subj_words_en_on, fr: v.subj_fr_on }, def: { maths: v.subj_maths_default, words_en: v.subj_words_en_default, fr: v.subj_fr_default },   // SPEC-121
@@ -31465,7 +31592,7 @@ document.head.append(Object.assign(document.createElement('style'), { textConten
   'bottom:calc(clamp(96px,30vmin,150px) + 84px)!important;max-height:calc(100vh - clamp(96px,30vmin,150px) - 84px - 120px)!important}}' +
   '@media (max-width:340px) and (orientation:portrait){#birdCard canvas{width:60px!important;height:60px!important;margin-right:8px!important}#birdCard .bcName{font-size:17px!important;margin-right:42px!important}#birdCard .tcLine{font-size:13px!important}}' +
   '@media (max-height:500px) and (orientation:landscape){' + BIRD_CARD_COMPACT + '#birdCard{width:min(360px,46vw)!important}}' }));
-let birdCard = null, birdCardClosed = -1e9, birdCardTimer = 0, pendingBird = null, pendingTree = null, pendingSnow = null;
+let pendingNc = null, birdCard = null, birdCardClosed = -1e9, birdCardTimer = 0, pendingBird = null, pendingTree = null, pendingSnow = null;
 function closeBirdCard() {
   if (!birdCard) return;
   birdCard = null; birdCardEl.style.display = 'none'; clearTimeout(birdCardTimer); birdCardClosed = performance.now();
@@ -32489,7 +32616,7 @@ const BOOK_TEXT = {
 const BOOKS = {
   trees: { items: () => treeTable || [], id: k => k.no, place: k => k.home, places: () => treeHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'trees' },
   bushes: { items: () => bushTable || [], id: k => k.no, place: k => k.homes, places: () => bushHomes, secret: k => !!k.secret, order: (a, b) => b.full - a.full || a.no - b.no, set: 'bushes' },   // 0.6.154
-  sky: { items: () => SB_THINGS.filter(t => SKYBOOK.on[t.id] === 1), id: k => k.no, place: k => SB_TEXT[k.group], places: () => [SB_TEXT.near, SB_TEXT.pics, SB_TEXT.far], secret: () => false, order: (a, b) => a.no - b.no, set: 'skywatch', sky: true },   // SPEC-159
+  sky: { items: () => SB_THINGS.filter(t => SKYBOOK.on[t.id] === 1).concat(NC_BOOK.filter(t => NC.on[t.key] === 1)), id: k => k.no, place: k => SB_TEXT[k.group], places: () => [SB_TEXT.near, SB_TEXT.pics, SB_TEXT.far, SB_TEXT.night], secret: () => false, order: (a, b) => a.no - b.no, set: 'skywatch', sky: true },   // SPEC-159
 };
 const inPlace = (B, k, p) => [].concat(B.place(k)).includes(p);   // a bush can live in several places
 var bookFound = { trees: new Set(), bushes: new Set(), sky: new Set() };   // what this child has found, by book
@@ -34472,7 +34599,7 @@ const gameTestSterrow = {
 // photo, loaded only when the card opens), the star picture's lines for 6 seconds, and the Sky book's side of the Ringbook.
 const SB_TEXT = { title: 'Sky book', fact: 'True in our sky:', credit: 'Image: NASA', based: 'Based on: {real}', book: 'Sky book', close: 'Close',
   isNew: 'New in your Sky book!', count: 'You have found {n} of {t} sky things.', notHere: 'Not in this sky', later: 'Comes later',
-  near: 'Sun and moons', pics: 'Star pictures', far: 'Far sky' };
+  near: 'Sun and moons', pics: 'Star pictures', far: 'Far sky', night: 'Night creatures' };
 let sbPend = null, sbLinesObj = null, sbLinesPic = '', sbLinesT = 0, sbWelcomeNext = false;
 const sbFoundSet = () => bookFound.sky || new Set();
 const sbLevel = () => (quizLevels && quizLevels.words ? quizLevels.words.best : 1);   // the Reading level (the game has no Science level yet)
@@ -34525,14 +34652,15 @@ function sbTapAt(x, y, ms = dnTestMs !== null ? dnTestMs : sharedNow()) {
 }
 // The card
 function sbCardHtml(t, isNew) {
-  const fact = sbFact(t, sbLevel()), photo = SKYBOOK.photo && t.photo ? t.photo : '';
+  const fact = sbFact(t, sbLevel()), photo = SKYBOOK.photo && t.photo ? t.photo : '', nc = t.kind === 'creature';
   return `<div class="qbox" style="max-width:min(520px,94vw)"><div class="thead"><div class="qtext">${esc(t.name)}</div></div>` +
     (isNew ? `<div class="sbnew" style="text-align:center;font-weight:900;color:#2e852e;font-size:18px;margin:2px 0 6px">${esc(SB_TEXT.isNew)}</div>` : '') +
     `<div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start">` +
+    (nc ? `<div class="ncicon" aria-hidden="true" style="font-size:72px;line-height:1">${t.icon}</div>` : '') +
     (photo ? `<figure style="margin:0;text-align:center"><img class="sbphoto" src="../img/sky/${photo}.webp" width="200" height="200" alt="${esc(t.real)}" style="width:min(200px,60vw);height:auto;aspect-ratio:1;border-radius:14px;border:4px solid #9a6a3c;background:#2c4478"><figcaption class="sbcredit" style="font-size:13px">${esc(SB_TEXT.credit)}</figcaption></figure>` : '') +
     `<div style="flex:1;min-width:180px"><div class="sbline" style="font-size:18px;font-weight:700;margin-bottom:8px">${esc(t.line)}</div>` +
-    `<div style="font-size:15px"><b>${esc(SB_TEXT.fact)}</b> <span class="sbfact">${esc(fact)}</span></div>` +
-    `<div class="qs" style="margin-top:6px;font-size:13px">${esc(fillText(SB_TEXT.based, { real: t.real }))}</div></div></div>` +
+    `<div style="font-size:15px"><b>${esc(nc ? NC_TEXT.fact : SB_TEXT.fact)}</b> <span class="sbfact">${esc(fact)}</span></div>` +
+    `<div class="qs" style="margin-top:6px;font-size:13px">${esc(nc ? fillText(NC_TEXT.source, { src: t.real }) : fillText(SB_TEXT.based, { real: t.real }))}</div></div></div>` +
     `<div class="qrow"><button class="tbuy sbbook">${esc(SB_TEXT.book)}</button><button class="qnot">${esc(SB_TEXT.close)}</button></div></div>`;
 }
 function sbOpen(id, pic) {
@@ -34583,13 +34711,13 @@ function sbLinesTick(dt, ms) {
 function sbBookCard(k) {
   const got = sbFoundSet().has(k.no), here = sbInSky(k, wsKey);
   const body = got && SKYBOOK.photo && k.photo ? `<img src="../img/sky/${k.photo}.webp" width="80" height="80" alt="" loading="lazy" style="width:80px;height:80px;border-radius:10px;margin-top:4px">`
-    : `<div style="width:80px;height:80px;margin:4px auto 0;border-radius:10px;background:${got ? '#2c4478' : '#3a3a48'};color:#e8f0ff;font-size:40px;font-weight:900;line-height:80px">${got ? '&#10022;' : '?'}</div>`;
-  const sub = got ? `<div style="font-size:12px">${esc(SB_TEXT.credit)}</div>` : !here ? `<div style="font-size:12px">${esc(k.find === 0 ? SB_TEXT.later : SB_TEXT.notHere)}</div>` : '';
+    : `<div style="width:80px;height:80px;margin:4px auto 0;border-radius:10px;background:${got ? '#2c4478' : '#3a3a48'};color:#e8f0ff;font-size:40px;font-weight:900;line-height:80px">${got ? (k.icon || '&#10022;') : '?'}</div>`;
+  const sub = got && k.kind === 'creature' ? '' : got ? `<div style="font-size:12px">${esc(SB_TEXT.credit)}</div>` : !here ? `<div style="font-size:12px">${esc(k.find === 0 ? SB_TEXT.later : SB_TEXT.notHere)}</div>` : '';
   return { body, name: got ? k.name : '?', sub };
 }
 // How many of the things in this world's sky (and those found elsewhere) are in the book
 function sbBookCount() {
-  const f = sbFoundSet(), list = SB_THINGS.filter(t => sbFindable(t) && (sbInSky(t, wsKey) || f.has(t.no)));
+  const f = sbFoundSet(), list = sbAll().filter(t => sbFindable(t) && (sbInSky(t, wsKey) || f.has(t.no)));
   return { n: list.filter(t => f.has(t.no)).length, t: list.length };
 }
 // The Sky book was tapped on a found card: its sky card opens again
@@ -34606,6 +34734,236 @@ function gameTestSkyBook() {
     openBook: () => { if (openTreeBook) openTreeBook('sky'); return { ...bookView }; }, closeBook: () => setBookOpen(false), save: () => saveGame() };
 }
 // ---- end of tap the sky in the world ----
+// ---- Night creatures in the world (SPEC-162, EPIC-20) ----
+// The creatures near the hero at this moment (from the squares of land around them, the moon flowers and jars, and the
+// shared clock), drawn from small shapes made in code (a pool reused by kind, at most 12 at once, 6 with Simple sky), the
+// soft cricket and frog songs (fading in, stopped by the game's sound settings), a tap card through the Sky book's card,
+// and the sleepy monsters' small night acts (part C). Never solid, never hit, never sent.
+const NC_TEXT = { fact: 'True:', source: 'Source: {src}', shiny: 'Goblins hold up their shinies to the stars. Listen first!', stare: 'An imp is staring at the Imp\'s Hat. It wants it back!',
+  curl: 'Shh. A Spike Beast asleep, curled up like a pincushion.', hum: 'Hear that? A Brute humming its nest to sleep.' };
+const NC_CELL = 18, NC_SEE = 40;
+const ncCells = new Map();
+const ncObjs = new Map();      // creature id -> its drawn shape
+const ncFree = {};             // kind -> shapes not in use
+const ncOff = new Map();       // creature id -> how far it has stepped away from the hero on this device
+let ncShown = [], ncListT = 0, ncList = [], ncForce = null, ncCrick = 0, ncFrog = 0, ncCrickT = 0, ncFrogT = 0, ncHumT = 0;
+const ncSaid = {};             // sleepy line -> the night it was said
+const ncTapV = new THREE.Vector3();
+// A floor near (x, z): the top of the land or the block a creature stands on (at most 3 above the land)
+function ncFloor(x, z) {
+  const gx = Math.floor(x), gz = Math.floor(z), top = groundY(gx, gz);
+  if (top < WATER_Y) return WATER_Y + 1;
+  for (let y = Math.min(95, top + 3); y >= top; y--) if (solid(get(gx, y, gz))) return y + 1;
+  return top + 1;
+}
+// The creature of one square of the land, from the seed only (or null)
+function ncGroup(cx, cz) {
+  const key = cx * 100003 + cz;
+  if (ncCells.has(key)) return ncCells.get(key);
+  const R = n => hash3(cx + 70001, n, cz + 170003, seed + 7621);
+  const x = CENTER + (cx + 0.2 + R(1) * 0.6) * NC_CELL, z = CENTER + (cz + 0.2 + R(2) * 0.6) * NC_CELL;
+  let g = null;
+  if (inPlay(x, z)) {
+    const fx = Math.floor(x), fz = Math.floor(z), water = isWaterAt(x, z), land = BIOMES[biomeIndexAt(fx, fz)].name, castle = !water && castleCovers(fx, fz, 2);
+    let cave = false;
+    if (!water && !castle) { const m = mouthInCell(Math.floor((x - CENTER) / MOUTH_CELL), Math.floor((z - CENTER) / MOUTH_CELL)); cave = !!m && Math.hypot(m.x - x, m.z - z) < 30; }
+    const kind = ncForce ? ((ncForce === 'seasparkle') === water ? ncForce : null) : ncKindFor(land, R, { water, castle, cave });
+    const K = kind && ncKind(kind);
+    if (K && kind !== 'moth') {
+      let home = { x, z, y: null };
+      if (kind === 'owl' && !castle) { const a = treeNear(x, z, 8); if (a) home = { x: a.x, z: a.z, y: a.y }; else if (!ncForce) home = null; }
+      if (kind === 'treefrog') { const a = treeNear(x, z, 6); if (a) home = { x: a.x, z: a.z, y: a.y - 1.2 }; }
+      if (kind === 'owl' && castle && home) { home.y = ncFloor(x, z); for (let y = 95; y > home.y; y--) if (solid(get(Math.floor(x), y, Math.floor(z)))) { home.y = y + 1; break; } }
+      if (kind === 'snowyowl' && home) home.y = ncFloor(x, z) + 0.1;
+      if (home) g = { id: 'c' + cx + ':' + cz, kind, K, n: K.n[0] + Math.floor(R(5) * (K.n[1] - K.n[0] + 1)), ph: R(6) * 1000, home, land };
+    }
+  }
+  ncCells.set(key, g);
+  return g;
+}
+// Every creature out near the hero now, nearest first, at most the most allowed
+function ncGather(ms) {
+  const S = dnNow, out = [];
+  if (!S || dunP) return out;
+  const t = ms / 1000, part = S.part, dayOnly = !!S.dayOnly;
+  const c0 = Math.floor((px - CENTER) / NC_CELL), r0 = Math.floor((pz - CENTER) / NC_CELL), span = Math.ceil(NC_SEE / NC_CELL);
+  for (let cx = c0 - span; cx <= c0 + span; cx++) for (let cz = r0 - span; cz <= r0 + span; cz++) {
+    const g = ncGroup(cx, cz);
+    if (!g || !ncOut(g.kind, part, dayOnly)) continue;
+    for (let i = 0; i < g.n; i++) {
+      const p = ncPose(g.kind, g.home, i, t, g.ph), d = Math.hypot(p.x - px, p.z - pz);
+      if (d < NC_SEE) out.push({ id: g.id + ':' + i, kind: g.kind, g, i, d, land: g.land });
+    }
+  }
+  if (ncOut('moth', part, dayOnly)) for (const s of mfSrc || []) {
+    const d = Math.hypot(s.x - px, s.z - pz);
+    if (d < NC_SEE) out.push({ id: 'm' + s.key, kind: 'moth', g: { id: 'm' + s.key, kind: 'moth', n: 3, ph: (Math.abs(s.x * 31 + s.z * 17) % 1000), home: { x: s.x, z: s.z, y: s.y + 0.2 } }, i: 0, d });
+  }
+  return ncNearest(out, ncMost(dnSimple));
+}
+// The shapes, made once for each kind and reused
+const NC_MATS = {};
+const ncMat = (c, basic) => NC_MATS[c + (basic ? 'b' : '')] || (NC_MATS[c + (basic ? 'b' : '')] = basic ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshLambertMaterial({ color: c }));
+const NC_BOX = new THREE.BoxGeometry(1, 1, 1);
+function ncBox(G, c, w, h, d, x, y, z, basic) { const m = new THREE.Mesh(NC_BOX, ncMat(c, basic)); m.scale.set(w, h, d); m.position.set(x, y, z); G.add(m); return m; }
+function ncMake(kind) {
+  const G = new THREE.Group(), U = G.userData; U.kind = kind; U.wings = []; U.legs = [];
+  const body = (c, w, h, d, y) => ncBox(G, c, w, h, d, 0, y, 0);
+  if (kind === 'bat') {
+    body(0x3a2f3a, 0.16, 0.16, 0.22, 0); ncBox(G, 0x3a2f3a, 0.06, 0.08, 0.04, -0.05, 0.11, 0.08); ncBox(G, 0x3a2f3a, 0.06, 0.08, 0.04, 0.05, 0.11, 0.08);
+    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.08, 0, 0); ncBox(w, 0x4b3c4b, 0.34, 0.02, 0.18, s * 0.17, 0, 0); G.add(w); U.wings.push(w); }
+    ncBox(G, 0xffe08a, 0.03, 0.03, 0.02, -0.04, 0.04, 0.115, true); ncBox(G, 0xffe08a, 0.03, 0.03, 0.02, 0.04, 0.04, 0.115, true);
+  } else if (kind === 'owl' || kind === 'snowyowl') {
+    const c = kind === 'owl' ? 0x8a6a48 : 0xf4f6f8, c2 = kind === 'owl' ? 0xb08a60 : 0xdfe4ea;
+    body(c, 0.34, 0.42, 0.3, 0.21); ncBox(G, c2, 0.26, 0.24, 0.05, 0, 0.2, 0.15); ncBox(G, c, 0.3, 0.24, 0.28, 0, 0.53, 0);
+    ncBox(G, 0xffd23a, 0.07, 0.07, 0.03, -0.07, 0.56, 0.145, true); ncBox(G, 0xffd23a, 0.07, 0.07, 0.03, 0.07, 0.56, 0.145, true); ncBox(G, 0x5a4020, 0.04, 0.05, 0.04, 0, 0.5, 0.16);
+    if (kind === 'snowyowl') for (const [x, y] of [[-0.1, 0.3], [0.08, 0.15], [0.02, 0.36], [-0.04, 0.08]]) ncBox(G, 0x3a3a3a, 0.04, 0.03, 0.02, x, y, -0.155);
+    for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.17, 0.32, 0); ncBox(w, c, 0.06, 0.3, 0.24, s * 0.03, -0.12, 0); G.add(w); U.wings.push(w); }
+  } else if (kind === 'moth') {
+    for (let i = 0; i < 3; i++) { const M = new THREE.Group(); ncBox(M, 0xd8d0b8, 0.03, 0.03, 0.08, 0, 0, 0); for (const s of [-1, 1]) { const w = new THREE.Group(); ncBox(w, 0xeee6cc, 0.09, 0.01, 0.07, s * 0.05, 0, 0); M.add(w); U.wings.push(w); } G.add(M); U.legs.push(M); }
+  } else if (kind === 'fox' || kind === 'fennec' || kind === 'arcticfox') {
+    const c = { fox: 0xd66a2a, fennec: 0xe8c890, arcticfox: 0xf2f4f6 }[kind], ear = kind === 'fennec' ? 0.26 : 0.13;
+    body(c, 0.26, 0.24, 0.6, 0.36); ncBox(G, c, 0.24, 0.22, 0.24, 0, 0.5, 0.38); ncBox(G, kind === 'fox' ? 0xf4efe6 : c, 0.12, 0.1, 0.14, 0, 0.45, 0.54);
+    ncBox(G, 0x2a2a2a, 0.05, 0.05, 0.04, 0, 0.47, 0.62); ncBox(G, 0xfff1a0, 0.04, 0.04, 0.02, -0.06, 0.55, 0.505, true); ncBox(G, 0xfff1a0, 0.04, 0.04, 0.02, 0.06, 0.55, 0.505, true);
+    for (const s of [-1, 1]) ncBox(G, c, ear * 0.6, ear, 0.04, s * 0.08, 0.61 + ear / 2, 0.36);
+    const tail = ncBox(G, c, 0.14, 0.14, 0.42, 0, 0.42, -0.48); ncBox(G, kind === 'fox' ? 0xffffff : c, 0.12, 0.12, 0.1, 0, 0.42, -0.72); U.tail = tail;
+    for (const [x, z] of [[-0.09, 0.2], [0.09, 0.2], [-0.09, -0.2], [0.09, -0.2]]) { const l = new THREE.Group(); l.position.set(x, 0.26, z); ncBox(l, kind === 'fox' ? 0x3a2a20 : c, 0.07, 0.26, 0.07, 0, -0.13, 0); G.add(l); U.legs.push(l); }
+  } else if (kind === 'hedgehog') {
+    body(0xc8a27a, 0.26, 0.16, 0.34, 0.1); ncBox(G, 0x7a5a3a, 0.3, 0.14, 0.32, 0, 0.2, -0.02); ncBox(G, 0x5a3e26, 0.24, 0.08, 0.26, 0, 0.29, -0.04);
+    ncBox(G, 0xc8a27a, 0.12, 0.1, 0.12, 0, 0.1, 0.22); ncBox(G, 0x222222, 0.04, 0.04, 0.03, 0, 0.1, 0.29); ncBox(G, 0x111111, 0.03, 0.03, 0.02, -0.04, 0.14, 0.27, true); ncBox(G, 0x111111, 0.03, 0.03, 0.02, 0.04, 0.14, 0.27, true);
+  } else if (kind === 'cricket') {
+    body(0x3a3a1e, 0.06, 0.05, 0.16, 0.03); ncBox(G, 0x4a4a26, 0.07, 0.04, 0.1, 0, 0.06, -0.02); ncBox(G, 0x2a2a14, 0.01, 0.01, 0.14, -0.02, 0.06, 0.14); ncBox(G, 0x2a2a14, 0.01, 0.01, 0.14, 0.02, 0.06, 0.14);
+    for (const s of [-1, 1]) { const l = ncBox(G, 0x2a2a14, 0.02, 0.06, 0.1, s * 0.04, 0.04, -0.05); l.rotation.x = 0.6; }
+  } else if (kind === 'treefrog') {
+    body(0x3cb84a, 0.14, 0.08, 0.16, 0.04); ncBox(G, 0xe23a2a, 0.04, 0.04, 0.03, -0.05, 0.1, 0.06, true); ncBox(G, 0xe23a2a, 0.04, 0.04, 0.03, 0.05, 0.1, 0.06, true);
+    for (const s of [-1, 1]) ncBox(G, 0xff8a2a, 0.05, 0.03, 0.08, s * 0.08, 0.015, -0.04);
+  } else if (kind === 'seasparkle') {
+    const n = 48, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const a = i * 2.399, r = Math.sqrt((i + 0.5) / n) * 4.2; pos.set([Math.cos(a) * r, 0, Math.sin(a) * r], i * 3); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x5fd7ff, size: 0.22, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+    G.add(pts); U.pts = pts;
+  }
+  // a larger, unseen shape to tap (small creatures are hard to hit with a finger)
+  G.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
+  return G;
+}
+function ncTake(kind) { const f = ncFree[kind]; if (f && f.length) { const o = f.pop(); o.visible = true; return o; } const o = ncMake(kind); scene.add(o); return o; }
+function ncGive(o) { o.visible = false; (ncFree[o.userData.kind] = ncFree[o.userData.kind] || []).push(o); }
+// One creature's place and pose this frame, with its step away from the hero (eased, so it never jumps)
+function ncPlace(c, t, dt) {
+  const g = c.g, p = ncPose(g.kind, g.home, c.i, t, g.ph);
+  let off = ncOff.get(c.id); if (!off) { off = [0, 0]; ncOff.set(c.id, off); }
+  const want = ncAway(p.x + off[0], p.z + off[1], px, pz), back = ncAway(p.x, p.z, px, pz);
+  const tx = want[0] || want[1] ? off[0] + want[0] : back[0], tz = want[0] || want[1] ? off[1] + want[1] : back[1], k = Math.min(1, dt * 2.5);
+  off[0] += (tx - off[0]) * k; off[1] += (tz - off[1]) * k;
+  const x = p.x + off[0], z = p.z + off[1];
+  const base = g.kind === 'seasparkle' ? WATER_Y + 0.9 : g.home.y !== null && g.home.y !== undefined && (p.sit || g.kind === 'owl' || g.kind === 'snowyowl' || g.kind === 'moth' || (g.kind === 'treefrog' && !c.i)) ? g.home.y : ncFloor(x, z);
+  return { x, z, y: base + (p.up || 0), p };
+}
+function ncPoseShape(o, P, t) {
+  const U = o.userData, p = P.p;
+  o.position.set(P.x, P.y, P.z); o.rotation.y = p.yaw || 0;
+  const calm = !!calmMotion;
+  if (U.kind === 'bat') U.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * Math.sin(p.flap) * 0.9; });
+  else if (U.kind === 'owl' || U.kind === 'snowyowl') U.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (p.fly ? 1.1 + Math.sin(p.flap) * 0.4 : 0); });
+  else if (U.kind === 'moth') U.legs.forEach((m, i) => { const q = ncPose('moth', { x: 0, z: 0 }, i, t, 0); m.position.set(q.x, q.up - 0.9, q.z); m.rotation.y = q.yaw; U.wings[i * 2].rotation.z = Math.sin(q.flap) * 0.8; U.wings[i * 2 + 1].rotation.z = -Math.sin(q.flap) * 0.8; });
+  else if (U.legs.length && p.walk) U.legs.forEach((l, i) => { l.rotation.x = Math.sin(p.flap + (i % 2 ? Math.PI : 0)) * 0.6; });
+  else if (U.legs.length) U.legs.forEach(l => { l.rotation.x = 0; });
+  if (U.tail) U.tail.rotation.y = Math.sin(t * 2) * 0.25;
+  if (U.pts) { U.pts.material.opacity = (calm ? 0.55 : 0.45 + 0.35 * Math.abs(Math.sin(t * 1.7))) * (dnNow ? 1 - dnNow.L * 0.8 : 1); U.pts.position.y = Math.sin(t * 0.8) * 0.05; }
+}
+function updateNightCreatures(dt) {
+  const ms = dnTestMs !== null ? dnTestMs : sharedNow(), t = ms / 1000;
+  if ((ncListT -= dt) <= 0) { ncListT = 0.25; ncList = ncGather(ms); }
+  const keep = new Set(ncList.map(c => c.id)), shown = [];
+  for (const [id, o] of ncObjs) if (!keep.has(id)) { ncGive(o); ncObjs.delete(id); ncOff.delete(id); }
+  for (const c of ncList) {
+    let o = ncObjs.get(c.id); if (!o) { o = ncTake(c.kind); ncObjs.set(c.id, o); }
+    const P = ncPlace(c, t, dt); ncPoseShape(o, P, t);
+    shown.push({ id: c.id, kind: c.kind, x: P.x, y: P.y, z: P.z, land: c.land });
+  }
+  ncShown = shown;
+  ncSounds(dt);
+}
+// The cricket and frog songs: soft, fading in and out over 4 seconds, from the nearest singer within 20 blocks
+function ncSound(kind, gain, rate) {
+  if (!(gain > 0.01) || !audioStarted || audioQuit || document.hidden || !vol.sfx) return;
+  try {
+    const C = cdAudio || (cdAudio = new (window.AudioContext || window.webkitAudioContext)()), t = C.currentTime, out = C.createGain();
+    out.gain.value = 0.05 * VOL[vol.sfx] * gain; out.connect(C.destination);
+    const tone = (f0, f1, at, len) => { const o = C.createOscillator(), g = C.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f0, t + at); o.frequency.linearRampToValueAtTime(f1, t + at + len);
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(1, t + at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len); o.connect(g); g.connect(out); o.start(t + at); o.stop(t + at + len + 0.02); };
+    if (kind === 'cricket') for (let i = 0; i < 3; i++) tone(4400, 4300, i * 0.035 / rate, 0.025);
+    else if (kind === 'frog') { const f = 520 + Math.random() * 260; tone(f, f * 1.25, 0, 0.09); tone(f * 0.9, f * 1.1, 0.12, 0.1); }
+    else if (kind === 'brute') tone(98, 92, 0, 1.6);
+  } catch (e) { /* no sound on this device */ }
+}
+function ncSounds(dt) {
+  let cd = Infinity, fd = Infinity, land = 'grassland';
+  for (const c of ncShown) { const d = Math.hypot(c.x - px, c.z - pz); if (c.kind === 'cricket' && d < cd) { cd = d; land = c.land; } if (c.kind === 'treefrog' && d < fd) fd = d; }
+  const step = dt / 4, aim = d => (d < 20 ? 1 - d / 20 : 0);
+  ncCrick += Math.max(-step, Math.min(step, aim(cd) - ncCrick)); ncFrog += Math.max(-step, Math.min(step, aim(fd) - ncFrog));
+  if ((ncCrickT -= dt) <= 0) { const n = ncChirps(NC_WARM[land] || 18); ncCrickT = 60 / n; ncSound('cricket', ncCrick, n / 100); }
+  if ((ncFrogT -= dt) <= 0) { ncFrogT = 0.6 + Math.random() * 0.9; ncSound('frog', ncFrog); }
+}
+// A tap on a night creature: the nearest under the finger within reach, never through the ground or a wall
+function ncTapAt(x, y) {
+  if (!ncShown.length || anyPanelOpen()) return null;
+  const f = innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360);
+  let best = null, bd = Infinity;
+  for (const c of ncShown) {
+    if (Math.hypot(c.x - px, c.y - py, c.z - pz) > FACT_REACH) continue;
+    ncTapV.set(c.x, c.y + 0.2, c.z);
+    const d = camera.position.distanceTo(ncTapV);
+    ncTapV.project(camera);
+    if (ncTapV.z >= 1) continue;
+    const dd = Math.hypot(x - (ncTapV.x + 1) / 2 * innerWidth, y - (1 - ncTapV.y) / 2 * innerHeight), reach = c.kind === 'seasparkle' ? 4 : 1.2;
+    if (dd <= Math.max(44, reach * f / Math.max(d, 0.5)) && dd < bd) { best = c; bd = dd; }
+  }
+  if (!best) return null;
+  const cam = camera.position, ty = best.y + 0.2, len = Math.hypot(best.x - cam.x, ty - cam.y, best.z - cam.z);
+  for (let s = 0.5; s < len - 1.2; s += 0.5) { const k = s / len; if (solid(get(Math.floor(cam.x + (best.x - cam.x) * k), Math.floor(cam.y + (ty - cam.y) * k), Math.floor(cam.z + (best.z - cam.z) * k)))) return null; }
+  return best;
+}
+const ncOpen = kind => sbOpen('nc_' + kind, '');
+// Part C: sleepy monsters. Worked out on every device for its own drawing; only the leading device holds them still.
+const NC_SHINY = new THREE.OctahedronGeometry(0.12);
+function ncSleepyCheck(en) {
+  const S = dnNow;
+  if (!S || en.below) { en.sleepy = false; return false; }
+  if (en.sleepy && Date.now() - lastFightAt < 4000 && Math.hypot(en.x - px, en.z - pz) < 10) en.wokeN = S.num;   // the hero fought close by
+  en.sleepy = ncSleepyNow(en.kind, S.part, !!S.dayOnly, en.wokeN, S.num);
+  return en.sleepy;
+}
+function ncSleepyPoses(dt) {
+  const S = dnNow; if (!S) return;
+  const now = performance.now() / 1000;
+  let hat = null;
+  for (const en of enemies) {
+    if (en.mirror) { const mv = Math.hypot(en.x - (en.ncx ?? en.x), en.z - (en.ncz ?? en.z)) / Math.max(dt, 0.001); en.ncx = en.x; en.ncz = en.z; en.sleepy = ncSleepyNow(en.kind, S.part, !!S.dayOnly, en.wokeN, S.num) && mv < 0.15; }
+    const act = en.sleepy ? ncSleepyAct(en.kind) : null, G = en.group, U = G.userData;
+    if (act === 'curl') { G.scale.y = G.scale.x * 0.62; U.ncCurl = true; } else if (U.ncCurl) { G.scale.y = G.scale.x; U.ncCurl = false; }
+    if (act === 'hum') G.position.y = en.y - 0.35;
+    if (act === 'shiny' && !U.ncShiny) { U.ncShiny = new THREE.Mesh(NC_SHINY, ncMat(0xffd54a, true)); G.add(U.ncShiny); }
+    if (U.ncShiny) { U.ncShiny.visible = act === 'shiny'; if (U.ncShiny.visible) { U.ncShiny.position.set(0.15, monHeight(en) / Math.max(0.01, G.scale.x) + 0.25, 0.15); U.ncShiny.rotation.y = now * 2; } }
+    if (act === 'stare') {
+      if (!hat) { const d = sbStarDirs((sbThing('imphat') || {}).key, dnTestMs !== null ? dnTestMs : sharedNow()); hat = d.length ? d[0] : [0, 1, 1]; }
+      G.rotation.y += angDiff(Math.atan2(hat[0], hat[2]), G.rotation.y) * Math.min(1, dt * 2);
+    }
+    if (act && Math.hypot(en.x - px, en.z - pz) < 6 && ncSaid[act] !== S.num && !anyPanelOpen()) { ncSaid[act] = S.num; say(NC_TEXT[act], 5000); addNote(NC_TEXT[act]); }
+    if (act === 'hum' && Math.hypot(en.x - px, en.z - pz) < 10 && (ncHumT -= dt) <= 0) { ncHumT = 5; ncSound('brute', 1); }
+  }
+}
+function gameTestNight() {
+  return { kinds: () => NC_KINDS.map(k => k.kind), shown: () => ncShown.map(c => ({ ...c })), list: ms => ncGather(ms === undefined ? sharedNow() : ms).map(c => ({ id: c.id, kind: c.kind, d: c.d })),
+    force: kind => { ncForce = kind || null; ncCells.clear(); ncListT = 0; }, tick: dt => updateNightCreatures(dt || 0.05), tapAt: (x, y) => { const c = ncTapAt(x, y); return c ? c.kind : null; },
+    screenOf: id => { const c = ncShown.find(s => s.id === id); if (!c) return null; const v = new THREE.Vector3(c.x, c.y + 0.2, c.z).project(camera); return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
+    open: kind => ncOpen(kind), solidAt: (x, y, z) => solid(get(Math.floor(x), Math.floor(y), Math.floor(z))), settings: () => JSON.parse(JSON.stringify(NC)), set: v => setNightCreatureSettings(v),
+    sleepy: () => enemies.map(en => ({ id: en.id, kind: en.kind, sleepy: !!en.sleepy, act: en.sleepy ? ncSleepyAct(en.kind) : null, woke: en.wokeN ?? null, shiny: !!(en.group.userData.ncShiny && en.group.userData.ncShiny.visible) })),
+    monsters: () => enemies.length, said: () => ({ ...ncSaid }), sound: () => ({ crick: ncCrick, frog: ncFrog }), off: id => (ncOff.get(id) || [0, 0]).slice() };
+}
+// ---- end of night creatures in the world ----
 // ---- Quest dungeons in the world (0.6.163, EPIC-8) ----
 // The rules are in "Quest dungeons: the rules" near the land code. Here: the humstones in the world, the Quests tab, the
 // humstone card, the Underhum (its own space: going in never changes the world's land), puzzles, hearts, the dungeon bag,
@@ -40895,6 +41253,7 @@ window.gameTest = {
   things: gameTestThings,   // SPEC-147
   sterrow: gameTestSterrow,   // SPEC-160
   skyBook: gameTestSkyBook(),   // SPEC-159
+  night: gameTestNight(),   // SPEC-162
   mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length,
     lightList: () => mfLights.filter(l => l.intensity > 0).map(l => ({ x: l.position.x, y: l.position.y, z: l.position.z, i: l.intensity, d: l.distance })), lightOf: jar => mfLightOf(jar), glow: () => ({ ...GLOW }), setGlow: v => setGlowSettings(v),
     held: () => ({ jar: mfHeldJar.visible, eyesJar: mfEyesJar.visible, onBone: !!(mfHeldOn && mfHeldOn.isBone), pos: mfHeldJar.position.toArray().map(v => +v.toFixed(2)), hand: mfHeldHand ? +mfHeldHand.getWorldPosition(new THREE.Vector3()).distanceTo(mfHeldJar.localToWorld(new THREE.Vector3(0, 0.62, 0))).toFixed(3) : -1, flower: mfHeldJar.getObjectByName('flower').children.length, cube: heldCube.visible, hvCube: handView.getObjectByName('held').visible, h3cube: !!(hero3Want(avatar, hero3MyLook()).items || {}).cube && hero3Want(avatar, hero3MyLook()).items.cube.visible }),
@@ -41485,7 +41844,9 @@ langTable('airMood', AIR_MOODS, ['tail']);
 langTable('airCrewLine', AIR_CREW_LINES);
 langTable('skyDo', SKY_DO_TEXT);
 langTable('skyBook', SB_TEXT);   // SPEC-159
-langTable('skyThing', SB_THINGS, ['name', 'line', 'real', 'short', 'full']);   // SPEC-159: the Lore Keeper's lines and the PM's facts (SUP-014 names stay)
+langTable('skyThing', SB_THINGS, ['name', 'line', 'real', 'short', 'full']);
+langTable('nightKind', NC_KINDS, ['name', 'line', 'short', 'full']);   // SPEC-162: the Lore Keeper's lines (SUP-023 part 9) and the builder's facts
+langTable('night', NC_TEXT);   // SPEC-159: the Lore Keeper's lines and the PM's facts (SUP-014 names stay)
 langTable('sterrow', STER_TEXT);   // SPEC-160: Sterrow's lines (her name stays)   // SPEC-147 (the song may be adapted freely in other languages)
 langTable('skyChore', SKY_DO_CHORES, ['ask', 'words', 'thanks']);
 langTable('skyBird', SKY_DO_BIRDS);
