@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.338">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.339">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11316,6 +11316,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.339', title: 'App reviewers skip the PIN', items: [
+    'Grown-ups: Google Play\'s app reviewers now sign in on the grown-up PIN card itself. Nothing changes for families: your PIN works as before.',
+  ] },
   { v: '0.6.338', title: 'A sign-in for app reviewers', items: [
     'Grown-ups: Google Play\'s app reviewers now have their own sign-in to check the parent area. Nothing changes for families.',
   ] },
@@ -27245,7 +27248,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.338';
+const VERSION = '0.6.339';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28196,7 +28199,8 @@ const GATE_TEXT = {
   note: 'Write it down. If you forget it, we can help you choose a new one.', notSame: 'The two PINs are not the same. Try again.',
   padTitle: 'Grown-ups only', padKid: 'This part is for grown-ups.', padLine: 'Type the grown-up PIN.',
   wrong: 'That is not the PIN. Try again.', rest: 'Too many tries. Please try again a little later.',
-  back: 'Back to the game', forgot: 'Forgot the PIN?', oldLine: 'Type the PIN you have now.',
+  back: 'Back to the game', forgot: 'Forgot the PIN?',
+  rvEmail: 'Email', rvPw: 'Password', rvGo: 'Continue', rvWrong: 'That email and password did not match.', rvRefused: 'This email cannot open the grown-up area.', oldLine: 'Type the PIN you have now.',
   forgotTitle: 'Forgot the PIN?', steps: [`Email this reset code to ${SUPPORT_EMAIL}.`, 'We send back an unlock code.', 'Type the unlock code here and choose a new PIN.'],
   unlockLabel: 'Unlock code', useUnlock: 'Use the unlock code', offline: 'Connect to the internet to use an unlock code.',
   unlockNo: 'That unlock code does not work. Check it and try again.', unlockUsed: 'That unlock code was used already. Email us the new reset code.',
@@ -28362,7 +28366,7 @@ async function gateEmailCheck(code) {
 // The one record of the grown-up check: its outcome only (never the numbers, the PIN or a code)
 const gateRecs = [];
 function gateRec(what) { gateRecs.push(what); if (gateRecs.length > 50) gateRecs.shift(); logEvent('grownup_gate', what); }
-const gateHooks = { google: null, open: false, close: () => {}, pinTried: false, money: null, signedIn: () => false };   // pinTried: a sign-in asked for by the Forgot the PIN? card   // google: set by the parent area (sign-in lives there)   // money: starts the new sign-in for the money level (0.6.156)
+const gateHooks = { google: null, open: false, close: () => {}, pinTried: false, money: null, signedIn: () => false, review: null };   // review: the app reviewer's sign-in (set by the parent area, 0.6.339)   // pinTried: a sign-in asked for by the Forgot the PIN? card   // google: set by the parent area (sign-in lives there)   // money: starts the new sign-in for the money level (0.6.156)
 const parentHooks = { open: () => {}, isOpen: () => false, close: () => {}, tile: () => {}, tiles: () => [], screen: () => null, idleNow: () => {} };   // set by the parent area below
 // ---- The PIN pad on screen ----
 const gateEl = document.createElement('div');
@@ -28481,6 +28485,7 @@ const gateNeed = g => g.mode === 'set' ? GATE.len : g.mode === 'words' ? g.words
 function gateDraw() {
   if (!gate) return;
   const T = GATE_TEXT, g = gate, n = gateNeed(g);
+  const rvPwKeep = (document.getElementById('gateRvPw') || {}).value || '', rvFocus = document.activeElement && document.activeElement.id;
   const resting = (gateRead(GATE_TRY_KEY) || {}).until > Date.now();
   const title = t => `<div style="font-size:26px;font-weight:900;color:var(--wh)">${t}</div>`;
   let body = '';
@@ -28524,10 +28529,50 @@ function gateDraw() {
         `<div style="font-size:14px;margin-top:10px">${T.tip}</div>`);
   }
   gateEl.innerHTML = `<div class="gatebox" style="background:var(--wp);color:var(--wt);border:5px solid var(--wb);border-radius:22px;box-shadow:0 6px 0 rgba(60,35,15,.45);padding:20px 18px;width:min(440px,94vw);max-height:94vh;overflow:auto;box-sizing:border-box;text-align:center">` +
-    body + `<div id="gateMsg" role="status" style="min-height:24px;font-size:17px;font-weight:700;margin-top:10px;color:var(--wa)">${esc(g.msg)}</div>` +
+    body + gateRvHtml(g) + `<div id="gateMsg" role="status" style="min-height:24px;font-size:17px;font-weight:700;margin-top:10px;color:var(--wa)">${esc(g.msg)}</div>` +
     `<button id="gateBack" style="${gateBtn}margin-top:6px;border:2px solid var(--wb);background:#fff6e6;color:var(--wt)">${T.back}</button></div>`;
   gateEl.style.display = 'flex';
+  const pw = document.getElementById('gateRvPw'); if (pw) pw.value = rvPwKeep;
+  if (rvFocus === 'gateRvEmail' || rvFocus === 'gateRvPw') { const f = document.getElementById(rvFocus); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
 }
+// ---- The app reviewer's way past the PIN (0.6.339, Nick's choice of 13 Dec 2026) ----
+// Google Play's reviewers type the reviewer account's email and password (made by the owner in the owner tab) on the PIN
+// card itself: no link, no PIN. Only for the grown-up level (money always asks for its own sign-in). The server decides:
+// a password sign-in by any account not marked as a reviewer account (migration 0080) is signed out at once and opens
+// nothing. Nothing typed here is kept or recorded; records hold the outcome only (review_open, review_wrong).
+const gateRvLooks = e => /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(String(e || '').trim());
+const gateRvOn = g => !!(g && g.level === 'grownup' && ['pad', 'words', 'set'].includes(g.mode) && gateHooks.review);
+function gateRvHtml(g) {
+  if (!gateRvOn(g)) return '';
+  const box = 'display:block;width:min(300px,90%);box-sizing:border-box;margin:8px auto 0;font-size:17px;padding:9px 12px;border:2px solid var(--wb);border-radius:12px;background:#fff;color:var(--wt)';
+  return `<div style="margin-top:14px"><input id="gateRvEmail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="${GATE_TEXT.rvEmail}" aria-label="${GATE_TEXT.rvEmail}" value="${esc(g.rvEmail || '')}" style="${box}">` +
+    (gateRvLooks(g.rvEmail) ? `<input id="gateRvPw" type="password" autocomplete="current-password" maxlength="200" placeholder="${GATE_TEXT.rvPw}" aria-label="${GATE_TEXT.rvPw}" style="${box}">` +
+      `<div>${gatePill('gateRvIn', GATE_TEXT.rvGo, true)}</div>` : '') + '</div>';
+}
+async function gateRvTry(g) {
+  const email = String(g.rvEmail || '').trim(), pwEl = document.getElementById('gateRvPw'), password = pwEl ? pwEl.value : '';
+  if (g.busy || !gateRvLooks(email) || !password || !gateHooks.review) return;
+  if (navigator.onLine === false) { g.msg = GATE_TEXT.connect; return gateDraw(); }
+  g.busy = true;
+  let r = 'wrong';
+  try { r = await gateHooks.review(email, password); } catch (e) { r = 'offline'; }
+  if (pwEl) pwEl.value = '';
+  g.busy = false;
+  if (gate !== g) return;
+  if (r === 'ok') { gateRec('review_open'); g.rvEmail = ''; return gateEnd(true); }   // the grown-up level only: never the money level
+  gateRec('review_wrong');
+  g.msg = r === 'offline' ? GATE_TEXT.connect : r === 'refused' ? GATE_TEXT.rvRefused : GATE_TEXT.rvWrong;
+  const keep = document.getElementById('gateRvPw'); if (keep) keep.value = '';
+  gateDraw();
+}
+gateEl.addEventListener('input', e => {
+  if (!gate || e.target.id !== 'gateRvEmail') return;
+  const was = gateRvLooks(gate.rvEmail);
+  gate.rvEmail = e.target.value.slice(0, 254);
+  if (was !== gateRvLooks(gate.rvEmail)) gateDraw();   // the password box comes and goes with a complete address
+});
+gateEl.addEventListener('keydown', e => { if (e.key === 'Enter' && gate && (e.target.id === 'gateRvPw' || e.target.id === 'gateRvEmail')) { e.preventDefault(); gateRvTry(gate); } });
+// ---- end of the app reviewer's way past the PIN ----
 async function gateDigit(k) {
   const g = gate;
   if (!g || g.busy || !['set', 'pad', 'old', 'words'].includes(g.mode)) return;
@@ -28584,6 +28629,7 @@ gateEl.addEventListener('click', async e => {
   if (e.target.closest('#gateForgot')) { gateWordsShow(g, 'forgot'); return gateDraw(); }   // part D: the words check first
   if (e.target.closest('#gateGoogle') && gateHooks.google) { g.msg = ''; if (navigator.onLine === false) { g.msg = GATE_TEXT.connect; return gateDraw(); } return gateHooks.google(); }
   if (e.target.closest('#gateMoneyIn')) { g.msg = ''; return gateMoneySignIn(g); }
+  if (e.target.closest('#gateRvIn')) return gateRvTry(g);
   if (e.target.closest('#gateEmail')) {
     if (g.busy) return;
     g.busy = true;
@@ -28621,6 +28667,7 @@ gateEl.addEventListener('click', async e => {
 // Typing digits on a keyboard works too (a PC); Esc and Back are handled in backAction
 addEventListener('keydown', e => {
   if (!gate || !['set', 'pad', 'old', 'words'].includes(gate.mode)) return;
+  if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;   // the reviewer's email and password boxes (0.6.339)
   if (/^[0-9]$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); gateDigit(Number(e.key)); }
   else if (e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); gateDigit('del'); }
 }, true);
@@ -28824,11 +28871,6 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     `<div id="cloudStatus" style="font-size:13px;opacity:.85;margin-bottom:10px">${txtG('Checking sign-in...')}</div>` +
     `<button id="cloudGoogle" style="display:none;width:100%;background:#fff;color:#222;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">${txtG('Sign in with Google')}</button>` +
     `<button id="cloudFacebook" style="display:none;width:100%;background:#1877f2;color:#fff;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">${txtG('Sign in with Facebook')}</button>` +
-    `<button id="cloudReview" style="display:none;width:100%;background:transparent;color:#fff;border:0;padding:6px;margin-bottom:6px;font-size:13px;text-decoration:underline;cursor:pointer">${txtG('App reviewer? Sign in with a password')}</button>` +
-    '<div id="cloudReviewRow" style="display:none;margin-bottom:8px">' +
-    `<input id="cloudReviewEmail" type="email" autocomplete="username" placeholder="${txtG('Reviewer email')}" aria-label="${txtG('Reviewer email')}" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #9a6a3c;margin-bottom:6px;font-size:16px">` +
-    `<input id="cloudReviewPw" type="password" autocomplete="current-password" placeholder="${txtG('Password')}" aria-label="${txtG('Password')}" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #9a6a3c;margin-bottom:6px;font-size:16px">` +
-    `<button id="cloudReviewIn" style="width:100%;background:#3b6fd8;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:600;cursor:pointer">${txtG('Sign in')}</button>` +
     '</div>' +
     `<button id="cloudSave" style="display:none;width:100%;background:#3b6fd8;color:#fff;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">${txtG('Save now')}</button>` +
     `<button id="cloudLoad" style="display:none;width:100%;background:#3b6fd8;color:#fff;border:0;border-radius:10px;padding:10px;margin-bottom:8px;font-weight:600;cursor:pointer">${txtG('Load saved game from the cloud')}</button>` +
@@ -29848,7 +29890,7 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   cloudUserId = () => cloudUser ? cloudUser.id : null;
   const setStatus = t => { $c('cloudStatus').textContent = t; };
   // ---- Reviewer sign-in (hand-off of 13 Dec 2026, Play reviewer test account, EPIC-11; migration 0080) ----
-  // Behind the PIN, in For grown-ups, Account. Google Play's reviewers sign in with the email and password the owner made
+  // On the PIN card since 0.6.339 (before: For grown-ups, Account). Google Play's reviewers sign in with the email and password the owner made
   // in the owner tab (the app has no other way in without a Google account on the phone). No family has a password: anyone
   // else who signs in with one is signed out at once (review_me answers false). Nothing typed here is kept or recorded.
   let reviewUser = false;
@@ -29862,15 +29904,17 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     setStatus(txt('Password sign-in is only for the app reviewer account. Please sign in with Google.'));
     return false;
   }
-  async function reviewSignIn() {
-    const email = ($c('cloudReviewEmail').value || '').trim(), password = $c('cloudReviewPw').value || '';
-    if (!sb || !email || !password) return;
+  // 0.6.339 (Nick, 13 Dec 2026: no link for app reviewers, and the reviewer's email skips the PIN): the PIN card asks here.
+  // Answers 'ok' (signed in and a marked reviewer account), 'wrong', 'refused' (signed out again) or 'offline'.
+  gateHooks.review = async (email, password) => {
+    if (!sb) return 'offline';
     const { error } = await sb.auth.signInWithPassword({ email, password });
-    $c('cloudReviewPw').value = '';
-    if (error) { setStatus(txt('That email and password did not match.')); logEvent('signin_app', 'review wrong'); return; }
-    $c('cloudReviewEmail').value = ''; $c('cloudReviewRow').style.display = 'none';
+    if (error) { logEvent('signin_app', 'review wrong'); return /fetch|network/i.test(error.message || '') ? 'offline' : 'wrong'; }
+    const { data: { session } } = await sb.auth.getSession();
+    if (!(await reviewCheck(session))) return 'refused';
     logEvent('signin_app', 'review ok');   // the sign-in itself shows through onAuthStateChange
-  }
+    return 'ok';
+  };
   // ---- end of reviewer sign-in ----
   function showSignedIn(session) {
     if (session && pwSession(session) && !reviewUser) { reviewCheck(session).then(ok => { if (ok) showSignedIn(session); }); session = null; }
@@ -29885,8 +29929,6 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
     for (const id of ['cloudSave', 'cloudLoad', 'cloudDelete', 'cloudOut']) $c(id).style.display = cloudUser ? '' : 'none';
     $c('cloudGoogle').style.display = cloudUser ? 'none' : '';
     $c('cloudFacebook').style.display = 'none';   // Google only for now (SPEC-039): kept in the code for later
-    $c('cloudReview').style.display = cloudUser ? 'none' : '';
-    if (cloudUser) $c('cloudReviewRow').style.display = 'none';
     if (!cloudUser) reviewUser = false;
     if (cloudUser) setTimeout(() => shareHooks.check(), 0);
     renderTogether();
@@ -30126,8 +30168,6 @@ const LEARN_BANDS_TEEN = { b101: 'Levels 101 to 120 (about ages 12 to 14)', b121
   }
   $c('cloudGoogle').addEventListener('click', () => cloudSignIn('google'));
   $c('cloudFacebook').addEventListener('click', () => cloudSignIn('facebook'));
-  $c('cloudReview').addEventListener('click', () => { const r = $c('cloudReviewRow'); r.style.display = r.style.display === 'none' ? '' : 'none'; });
-  $c('cloudReviewIn').addEventListener('click', () => reviewSignIn().catch(() => setStatus(txt('Cloud save is not available right now.'))));
   $c('cloudSave').addEventListener('click', () => { setCloudPaused(false); cloudSaveNow(true); });
   $c('cloudDelete').addEventListener('click', cloudDeleteNow);
   $c('cloudLoad').addEventListener('click', cloudLoadNow);

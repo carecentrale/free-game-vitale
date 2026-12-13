@@ -2,6 +2,15 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.339: App reviewers skip the PIN (Nick's choice of 13 Dec 2026, Play reviewer test account, EPIC-11)
+- **What it does**: the grown-up PIN card has an email box under the pad. When a complete address is typed, a password box and Continue show; the reviewer account's email and password (made in the owner tab) open the grown-up area with no PIN. Nick: "If the app review email is used it bypasses the pin and only asks for password"; decision card "Build it now" (it had first gone to the PM as a question; this answers it).
+- **Removed**: the "App reviewer? Sign in with a password" link and boxes in For grown-ups, Account (Nick: "Shouldn't have a link for app reviewer").
+- **Safety**: only the grown-up level, never the money level (purchases still ask for their own sign-in each time). The server decides: a password sign-in by any account not marked as a reviewer account (migration 0080) is signed out at once and opens nothing ("This email cannot open the grown-up area."). Typing in the boxes never counts as PIN numbers. Nothing typed is kept or recorded.
+- **Built differently**: the box shows for every address, not only the reviewer's: the app cannot ask the server which address is the reviewer's (the sign-in function only answers the website), so the password box appears for any complete address and the server's check decides. Children see an Email box on the PIN card; without the reviewer's password it opens nothing.
+- **Records**: `grownup_gate` gains `review_open` and `review_wrong` (outcome only); `signin_app` keeps `review ok`, `review wrong`, `review refused`. Listed in docs/EVENTS.md; they fit the existing privacy row.
+- **Tests**: `review-accounts.test.mjs` (no Account link, the block's rules, the grown-up level only, ok only after the server's check, outcome-only records); browser test "0.6.339" (the email box, the password box after a complete address, a digit typed in the box is not a PIN number, no box at the money level).
+- **Checked**: syntax, the fast tests, the browser test. **Not checked**: Nick has not tried it; the reviewer's password sign-in against the live sign-in service; the Android app (Play build after release, internal testing only).
+
 ## Website only (game still 0.6.338): no reviewer link on the sign-in (Nick, 13 Dec 2026)
 - **What it does**: the parents page's "App reviewer? Sign in with a password" link is gone (Nick: "Shouldn't have a link for app reviewer", "No email me a code when the review email is there. Just a password box"). Once the reviewer's address is typed in the sign-in box, "Email me a 6-digit code" hides and a password box shows. Every other address works as before.
 - **Server**: `parent-signin` (version 19 and the next) has a new action `peek` (no sign-in): `{ password: true }` only for a marked reviewer account, false for every other address, with or without an account; it sends nothing. Step 1 also answers `password` for the marked account before any code is made, so no code is ever emailed to it.

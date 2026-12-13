@@ -1,1 +1,1 @@
-Grown-ups: Google Play's app reviewers now have their own sign-in to check the parent area. Nothing changes for families.
+Grown-ups: Google Play's app reviewers now sign in on the grown-up PIN card itself. Nothing changes for families: your PIN works as before.

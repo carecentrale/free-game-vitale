@@ -131,3 +131,21 @@ test('no reviewer link on the website: step 1 answers "password" for a marked ac
   assert.match(fn, /if \(body\.action === 'peek'\) return peek\(body\);/);
   assert.match(page, /const email = \(\$\('email'\)\.value \|\| ''\)\.trim\(\), password = \$\('reviewPw'\)\.value/);
 });
+
+test('0.6.339: the app reviewer signs in on the PIN card (no link, no PIN; never the money level)', () => {
+  const html = read('build/prototype-3d-v7.html');
+  assert.equal(html, read('www/play/index.html'));
+  assert.ok(!html.includes('cloudReview'), 'no reviewer link or row in Account');
+  const blk = html.slice(html.indexOf("// ---- The app reviewer's way past the PIN (0.6.339"), html.indexOf("// ---- end of the app reviewer's way past the PIN ----"));
+  assert.ok(blk.length > 500, 'the block and its marks');
+  assert.match(blk, /const gateRvOn = g => !!\(g && g\.level === 'grownup' && \['pad', 'words', 'set'\]\.includes\(g\.mode\) && gateHooks\.review\);/);
+  assert.match(blk, /if \(r === 'ok'\) \{ gateRec\('review_open'\); g\.rvEmail = ''; return gateEnd\(true\); \}/);
+  for (const m of blk.matchAll(/gateRec\(([^)]*)\)/g)) assert.match(m[1], /^'review_(open|wrong)'$/, 'outcome words only');
+  assert.ok(!/logEvent\(/.test(blk), 'records only through gateRec');
+  assert.match(html, /if \(e\.target\.closest\('#gateRvIn'\)\) return gateRvTry\(g\);/);
+  assert.match(html, /if \(e\.target && \/\^\(INPUT\|TEXTAREA\)\$\/\.test\(e\.target\.tagName\)\) return;/, 'typing in the boxes never feeds the PIN pad');
+  const hook = html.slice(html.indexOf('gateHooks.review = async (email, password) => {'), html.indexOf('// ---- end of reviewer sign-in ----'));
+  assert.ok(hook.indexOf('signInWithPassword') < hook.indexOf('reviewCheck(session)') && hook.indexOf("return 'refused'") > hook.indexOf('reviewCheck(session)') && hook.indexOf("return 'ok'") > hook.indexOf("return 'refused'"), 'ok only after the server says it is a reviewer account');
+  const events = read('docs/EVENTS.md');
+  assert.match(events, /`review_open` and `review_wrong`/);
+});

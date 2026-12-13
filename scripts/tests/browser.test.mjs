@@ -6141,6 +6141,33 @@ test('SPEC-079: a PIN from before asks the number words once after the PIN; the 
   }));
 
 // ---- For grown-ups with a PIN (0.6.146, SPEC-061) ----
+test('0.6.339: the PIN card has the app reviewer\'s email box (no link): a complete address shows the password box, typing in it never feeds the PIN pad, and the money level has no box', { skip, timeout: 120000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => window.gameTest && window.gameTest.gate, null, { timeout: 60000 });
+    const r = await page.evaluate(async () => {
+      const G = window.gameTest.gate, out = {}, el = id => document.getElementById(id), wait = ms => new Promise(res => setTimeout(res, ms));
+      G.check('parent'); await wait(30);
+      out.mode = G.mode(); out.email = !!el('gateRvEmail'); out.pw0 = !!el('gateRvPw'); out.link = /reviewer/i.test(document.getElementById('gateCard').textContent);
+      const e = el('gateRvEmail'); e.focus(); e.value = 'reviewer@send.dreneric.com'; e.dispatchEvent(new Event('input', { bubbles: true })); await wait(30);
+      out.pw1 = !!el('gateRvPw') && !!el('gateRvIn'); out.kept = el('gateRvEmail').value;
+      const dots = () => document.querySelectorAll('#gateCard [aria-label="PIN"] span').length && [...document.querySelectorAll('#gateCard [aria-label="PIN"] span')].filter(s => !/transparent/.test(s.style.background)).length;
+      const before = dots(); el('gateRvPw').focus(); el('gateRvPw').dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true })); await wait(30);
+      out.padSame = dots() === before;
+      G.back(); await wait(30);
+      G.check('buy', 'money', { pinDone: true }); await wait(50);
+      out.moneyBox = !!el('gateRvEmail'); G.back(); await wait(30);
+      return out;
+    });
+    assert.ok(['words', 'set', 'pad'].includes(r.mode), r.mode);
+    assert.ok(r.email && !r.pw0, 'the email box, and no password box before an address');
+    assert.equal(r.link, false, 'no reviewer link or word');
+    assert.ok(r.pw1, 'the password box and Continue');
+    assert.equal(r.kept, 'reviewer@send.dreneric.com');
+    assert.ok(r.padSame, 'a digit typed in the box is not a PIN number');
+    assert.equal(r.moneyBox, false, 'the money level never offers it');
+    assert.deepEqual(errors, []);
+  }, { saves: [shoreGame()] }));
+
 test('SPEC-061: Settings, For grown-ups asks for a new PIN twice, then opens the parent area; next time only the right PIN opens it; 5 wrong tries rest the pad; another feature asks with one call; the PIN is in no save and no record', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {
     await page.waitForFunction(() => window.gameTest && window.gameTest.gate, null, { timeout: 60000 });
