@@ -1,5 +1,5 @@
 {
- "v": "0.6.345",
+ "v": "0.6.346",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -706,6 +706,7 @@
   "ctl.back": "Back",
   "ctl.back2": "Back, close",
   "ctl.bag": "Bag",
+  "ctl.comp": "Companions",
   "ctl.dot": "The dot in the middle shows what you will dig, build or talk to.",
   "ctl.fire": "Fireball",
   "ctl.hand": "Hand (quick bar)",
@@ -737,6 +738,7 @@
   "ctl.pRight": "Powers",
   "ctl.pUp": "Change view",
   "ctl.pad": "A touchpad does the same.",
+  "ctl.quests": "Quests (then 1 to 9 picks a quest)",
   "ctl.r3": "Press the right stick: fireball",
   "ctl.rStick": "Right stick: turn and look",
   "ctl.readyPs": "Controller ready! ✕ jumps, L3 runs.",

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.345">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.346">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -179,6 +179,7 @@
   #questList .qn{flex:1;min-width:0}
   #questList .qs{font-size:12px;opacity:.85}
   #questList .qrow.qfollow{background:rgba(59,111,216,.16);box-shadow:inset 0 0 0 3px #3b6fd8}
+  #questList .qnum{flex:0 0 auto;min-width:28px;height:28px;border-radius:8px;background:#9a6a3c;color:#fff;font-weight:800;font-size:17px;display:inline-flex;align-items:center;justify-content:center}   /* Quest keys (0.6.346): the key that picks the row */
   #questList .qon{font-weight:800;color:#2a56b0}
   #questList .qok{font-size:12px;font-weight:700;color:#2e852e}
   #questList .qrow.qgold{background:#fff1c4;box-shadow:inset 0 0 0 3px #c9971a}
@@ -10644,6 +10645,8 @@ const keys = {};
 addEventListener('keydown', e => {
   keys[e.code] = true;
   runKeyDown(e);   // Shift, or W tapped twice: run (SPEC-143)
+  // Q opens Quests, C Companions; with Quests open, 1 to 9 pick the quest with that number (Quest keys, 0.6.346)
+  if (!(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) && (((e.code === 'KeyQ' || e.code === 'KeyC') && qkTab(e)) || (/^Digit[1-9]$/.test(e.code) && qkPick(e)))) { e.preventDefault(); return; }
   if (!(e.target && e.target.tagName === 'INPUT') && (catKey(e) || (e.code === 'KeyE' && staffKeyE()))) { e.preventDefault(); return; }   // at a catapult (0.6.195, SPEC-103): aim keys; E steps up
   if (/^Digit[1-6]$/.test(e.code)) selectSlot(+e.code.slice(5) - 1);
   if (e.code === 'KeyB') toggleBag();
@@ -11334,6 +11337,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.346', title: 'Q for Quests, C for Companions', items: [
+    'On a computer, press Q to open your Quests and C to open your Companions. Press it again to close.',
+    'With Quests open, each quest has a number: press 1 to 9 to pick that quest, with no clicking.',
+  ] },
   { v: '0.6.345', title: 'Click away to close', items: [
     'Every card and box now closes when you tap or click the dark area around it, like the Lanternmast map and the cards of the people you meet. The Ringbook closes when you tap outside it.',
   ] },
@@ -18975,7 +18982,7 @@ const CTL_TEXT = {
   tabKeys: 'Keyboard and mouse', tabTouch: 'Touch', tabPad: 'Controller',
   keyShift: 'Shift', keySpace: 'Space', keyEsc: 'Esc', arrows: 'arrows',
   walk: 'Walk', run: 'Run', jump: 'Jump, double jump', hand: 'Hand (quick bar)', use: 'Talk, use', fire: 'Fireball',
-  bag: 'Bag', map: 'Map', view: 'Change view', back2: 'Back, close',
+  bag: 'Bag', map: 'Map', view: 'Change view', back2: 'Back, close', quests: 'Quests (then 1 to 9 picks a quest)', comp: 'Companions',
   mLeft: 'Left button: dig, fight, build', mRight: 'Right button: build', mWheel: 'Wheel: zoom', mDrag: 'Drag: turn the view',
   pad: 'A touchpad does the same.',
   tStick: 'Stick: walk', tJump: 'JUMP', tRun: 'RUN: run', tHands: 'Hand buttons', tDrag: 'Drag: turn the view',
@@ -18995,6 +19002,8 @@ const GAME_KEYS = [
   { act: 'fire', col: '#e0483e', keys: ['KeyF'] },
   { act: 'bag', col: '#c78a2e', keys: ['KeyB'] },
   { act: 'map', col: '#2e8f5e', keys: ['KeyM'] },
+  { act: 'quests', col: '#d0602e', keys: ['KeyQ'] },   // 0.6.346
+  { act: 'comp', col: '#c0508a', keys: ['KeyC'] },
   { act: 'view', col: '#5a6fd0', keys: ['KeyV'] },
   { act: 'back2', col: '#8a6a4a', keys: ['Escape'] }
 ];
@@ -27444,7 +27453,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.345';
+const VERSION = '0.6.346';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35571,7 +35580,7 @@ function dunQuestsHtml() {
     (DUN_PTS.lbOn === 1 ? `<button data-qboard="day" style="display:block;width:100%;margin-top:8px">${DUN_TEXT.boards}</button>` : '');
 }
 function dunQuestFind(key) { const L = dunDailyNow(); return [...L.three, L.special, L.team].find(q => q && dunDoneKey(q) === key) || null; }
-function drawQuests() { const el = document.getElementById('questList'); if (el && logTab === 'quests') el.innerHTML = dunQuestsHtml(); }
+function drawQuests() { const el = document.getElementById('questList'); if (el && logTab === 'quests') { el.innerHTML = dunQuestsHtml(); qkNumbers(); } }
 function setLogTab(t) {
   logTab = t;
   chatLog.classList.toggle('quests', t === 'quests');
@@ -35591,6 +35600,51 @@ function setLogTab(t) {
   if (t === 'worlds' || t === 'mine') { WT.msg = ''; WT.sendTo = ''; wtDraw(); if (t === 'worlds') wtList(false).then(wtDraw); if (t === 'mine') wtInfo(); }
   if (t === 'quests') { dunDayCheck(); dunConfirm = ''; drawQuests(); dunHero.seen = dunToday(); dunDot(false); dunLogOnce('quests_opened'); tutEvent('quests'); }
 }
+// ---- Quest keys (0.6.346, Nick's request of 13 Dec 2026) ----
+// On a computer: Q opens the Quests tab and C the Companions tab of the Activity log (pressed again, they close it). While
+// Quests is open, 1 to 9 press the main button (Go, Show me, Stop, Replay) of the quest row with that number, so mouse look
+// needs no clicking. The numbers show beside the rows once a key has been pressed on this device this visit (not kept,
+// not sent), so phones and tablets never see them. A digit with Quests open never changes the quick bar.
+let qkKeys = false;
+addEventListener('keydown', e => { if (e.isTrusted && !qkKeys) { qkKeys = true; if (logOpen && logTab === 'quests') drawQuests(); } }, true);
+function qkTab(e) {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (anyPanelOpen() || mapOpen || gate) return false;   // a card, the map or the grown-up check keeps the keys
+  const t = e.code === 'KeyQ' ? 'quests' : 'comp';
+  if (t === 'comp' && !cmpOn()) return false;   // the Companions tab is hidden while a grown-up has companions off
+  if (logOpen && logTab === t) { toggleLog(false); sfx('close'); return true; }
+  sfx('open');
+  if (!logOpen) { logTab = t; toggleLog(true); } else setLogTab(t);
+  logOnce('key_shortcut', t === 'quests' ? 'quests' : 'companions', 600000);
+  return true;
+}
+// The quest rows that a number can pick, in the order shown: each row's first button that starts, stops or shows something
+// (never Shuffle, the shuffle question's Yes and No, or the dungeon you are in now, whose button is Walk out)
+function qkRows() {
+  const el = document.getElementById('questList'), out = [];
+  if (!el) return out;
+  for (const r of el.querySelectorAll('.qrow')) {
+    if (out.length >= 9) break;
+    if (r.classList.contains('qnow')) continue;
+    const b = r.querySelector('button:not([disabled]):not([data-qshuf]):not([data-qyes]):not([data-qno])');
+    if (b) out.push({ r, b });
+  }
+  return out;
+}
+function qkNumbers() {
+  if (!qkKeys) return;
+  qkRows().forEach(({ r }, i) => { const n = document.createElement('span'); n.className = 'qnum'; n.textContent = String(i + 1); r.insertBefore(n, r.firstChild); });
+}
+function qkPick(e) {
+  if (!logOpen || logTab !== 'quests' || anyPanelOpen() || gate) return false;
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return true;
+  const row = qkRows()[+e.code.slice(5) - 1];
+  if (!row) return true;
+  logOnce('key_shortcut', 'pick', 60000);
+  row.b.click();
+  return true;
+}
+// ---- end of quest keys ----
 function dunQuestClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   sfx('tap');
@@ -41560,6 +41614,7 @@ window.gameTest = {
   // Look speed and Tap to go (0.6.185)
   turnSpeed: { get speed() { return { ...lookSpeed }; }, set: (k, n) => setLookSpeed(k, n), turn: (kind, n) => dragTurn(kind, n), kinds: () => lookKinds(), NORMAL: LOOK_NORMAL, STEPS: LOOK_STEPS.length },
   away: gameTestAway,   // 0.6.345
+  questKeys: { get open() { return logOpen; }, get tab() { return logTab; }, get hand() { return sel; }, numbers: () => [...document.querySelectorAll('#questList .qnum')].map(n => n.textContent), rows: () => qkRows().map(({ b }) => Object.keys(b.dataset).join(' ')) },   // 0.6.346
   mouseLook: gameTestMouseLook,   // 0.6.342
   tapGo: { get on() { return tapGoOn; }, set: on => setTapGo(on), go: cell => goStart(cell), get to() { return goTo && { ...goTo }; }, stop: () => goStop(), top: a => goTopFace(a), get pending() { return !!pendingGo; } },
   cloudFit: { pack: t => cloudPack(t), unpack: t => cloudUnpack(t), max: CLOUD_MAX, note: (w, n, o) => cloudSizeNote(w, n, o), ask: (t, y, n) => askBox(t, y, n) },   // 0.6.181

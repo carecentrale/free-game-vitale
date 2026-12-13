@@ -1,1 +1,2 @@
-Every card and box now closes when you tap or click the dark area around it, like the Lanternmast map and the cards of the people you meet. The Ringbook closes when you tap outside it.
+On a computer, press Q to open your Quests and C to open your Companions. Press it again to close.
+With Quests open, each quest has a number: press 1 to 9 to pick that quest, with no clicking.

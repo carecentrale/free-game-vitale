@@ -9801,3 +9801,36 @@ test('0.6.345: click away closes the boxes and digs nothing', { skip: !chromium 
     }
   }, { saves: [localGame()] });
 });
+
+test('0.6.346: Q opens Quests, numbers pick a quest, C opens Companions', { skip: !chromium }, async () => {
+  await withGame(async page => {
+    await playing(page);
+    await page.evaluate(() => gameTest.questKeys);
+    await page.keyboard.press('Digit2');
+    assert.equal(await page.evaluate(() => gameTest.questKeys.hand), 1, 'with the log closed, 2 still picks the quick bar');
+    await page.keyboard.press('KeyQ');
+    await page.waitForFunction(() => gameTest.questKeys.open && gameTest.questKeys.tab === 'quests', null, { timeout: 3000 });
+    const rows = await page.evaluate(() => gameTest.questKeys.rows());
+    const nums = await page.evaluate(() => gameTest.questKeys.numbers());
+    assert.ok(rows.length >= 1, 'some quest rows can be picked: ' + JSON.stringify(rows));
+    assert.deepEqual(nums, rows.map((r, i) => String(i + 1)), 'every pickable row shows its number');
+    assert.ok(rows.every(r => !/qshuf|qyes|qno|qleave/.test(r)), 'never Shuffle, Yes, No or Walk out: ' + JSON.stringify(rows));
+    await page.keyboard.press('Digit9');
+    if (rows.length < 9) assert.equal(await page.evaluate(() => gameTest.questKeys.hand), 1, 'a number with Quests open never changes the quick bar');
+    await page.keyboard.press('KeyQ');
+    await page.waitForFunction(() => !gameTest.questKeys.open, null, { timeout: 3000 });
+    await page.keyboard.press('KeyQ');
+    await page.waitForFunction(() => gameTest.questKeys.open, null, { timeout: 3000 });
+    const first = rows[0];
+    await page.keyboard.press('Digit1');
+    if (/qgo|qcat|qbn|qshow|qfd/.test(first)) await page.waitForFunction(() => !gameTest.questKeys.open, null, { timeout: 3000 });   // Go and Show me close the log with the arrow set
+    if (await page.evaluate(() => gameTest.questKeys.open)) await page.keyboard.press('Escape');
+    await page.keyboard.press('KeyC');
+    await page.waitForFunction(() => gameTest.questKeys.open && gameTest.questKeys.tab === 'comp', null, { timeout: 3000 });
+    await page.keyboard.press('KeyQ');
+    await page.waitForFunction(() => gameTest.questKeys.tab === 'quests', null, { timeout: 3000 });
+    await page.keyboard.press('KeyC');
+    await page.keyboard.press('KeyC');
+    await page.waitForFunction(() => !gameTest.questKeys.open, null, { timeout: 3000 });
+  }, { saves: [localGame()] });
+});
