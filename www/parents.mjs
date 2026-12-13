@@ -1,6 +1,7 @@
 // The parent portal and the parents page (www/admin.html at /parents). Moved out of the page in SPEC-084, so the page a
 // visitor receives holds only what a visitor may see. The owner's cards are in www/owner-admin.html.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+import { googleSignIn } from '/google-signin.mjs';   // Google's own button: Google names dreneric.com, not the database's address (13 Dec 2026)
 import { glanceNumbers, glanceHtml } from '/glance.mjs';
 import { TUTOR_KEYS, plansWithTutor } from '/store-rules.mjs';   // SPEC-138: the plans' tutoring row   // SPEC-098: Your child at a glance, the same card as the game and the parents page
 
@@ -96,7 +97,7 @@ async function emailCode(email, create, data) {
 }
 $('googleIn').addEventListener('click', async () => {
   $('signinErr').textContent = '';
-  const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/admin.html' } });
+  const { error } = await googleSignIn(sb, location.origin + '/admin.html', signRec);
   if (error) $('signinErr').textContent = 'Google sign-in is not available right now. Use your email instead.';
 });
 $('sendCode').addEventListener('click', async () => {
@@ -1374,7 +1375,7 @@ document.addEventListener('click', async e => {
   }
   if (a === 'google' && payPend) {
     try { sessionStorage.setItem(PAY_BACK, JSON.stringify({ ...payPend, at: Date.now() })); } catch (er) {}
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/parents?payback=1' } });
+    const { error } = await googleSignIn(sb, location.origin + '/parents?payback=1', signRec);
     if (error) $('payMsg').textContent = 'Google sign-in is not available right now. Use Email me a code.';
     return;
   }
@@ -1499,7 +1500,7 @@ document.addEventListener('click', async e => {
   if (a === 'google') {
     try { sessionStorage.setItem('drenerics.signup', JSON.stringify(funnelPending())); } catch (er) {}
     landingRec('signin', 'google');
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/parents' } });
+    const { error } = await googleSignIn(sb, location.origin + '/parents', signRec);
     if (error) $('fErr').textContent = 'Google sign-in is not available right now. Use your email instead.';
     return;
   }
@@ -4447,7 +4448,7 @@ document.addEventListener('click', async e => {
   if (a === 'cancel') { moneyPend = null; $('limitsMsg').textContent = ''; return; }
   if (a === 'google' && moneyPend) {
     try { sessionStorage.setItem(MONEY_BACK_WEB, JSON.stringify({ ...moneyPend, at: Date.now() })); } catch (e) {}
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/parents#limits' } });
+    const { error } = await googleSignIn(sb, location.origin + '/parents#limits', signRec);
     if (error) $('moneyMsg').textContent = 'Google sign-in is not available right now. Use Email me a code.';
     return;
   }

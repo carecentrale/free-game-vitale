@@ -58,5 +58,5 @@ test('the admin sign-in email holds a code from our own function (0.6.212), and 
   const admin = portalPage('build');
   assert.ok(!admin.includes('signInWithOtp'), 'the sign-in service\'s own email held only a link');
   assert.match(admin, /const \{ error(, password)? \} = await emailCode\(email, true\);/);
-  assert.match(admin, /signInWithOAuth\(\{ provider: 'google', options: \{ redirectTo: location\.origin \+ '\/admin\.html'/);
+  assert.match(admin, /googleSignIn\(sb, location\.origin \+ '\/admin\.html', signRec\)/);   // Google's own button since 13 Dec 2026
 });

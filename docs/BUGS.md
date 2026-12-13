@@ -27,6 +27,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 13 Dec 2026 (Nick) | Saves and sign-in | Google's sign-in window on the website said "to continue to" the database's supabase.co address, not dreneric.com | 0.6.344 (website) | The website sent grown-ups to Google through the database's own sign-in address, and Google names the address it returns to | website, 13 Dec 2026 (game still 0.6.344) | Sign-in and the website |
 | 13 Dec 2026 (Nick) | Controls | With Look with the mouse, the centre cross sat on the hero's back in the view from behind | 0.6.342 | The cross showed whenever the mouse was locked, in both views | 0.6.343 | Camera |
 | 13 Dec 2026 (Nick) | Saves and sign-in | The reviewer password made in the owner tab was refused ("did not match") | 0.6.339 (server) | The address had an unconfirmed account from an unused emailed code; the sign-in service refuses passwords for unconfirmed addresses | server, 13 Dec 2026 (game still 0.6.339) | Sign-in and the website |
 | 13 Dec 2026 (Nick) | Heroes and looks | Jumping up onto a block, the hero turned to one side (left) while it climbed, then back | 0.6.338 | The pull-up holds the speed at 0, but the hero was still turned toward its speed while a key was held: atan2(0, 0) faces one fixed way of the world | 0.6.341 | Movement, places and collision |
