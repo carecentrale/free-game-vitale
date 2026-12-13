@@ -94,7 +94,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 // Names of places you meet keep their names in every language (SUP-014): trading posts.
 export const NAMES_STAY = ['POST_NAMES'];
 // Lists of selectors, not words: where the page's words go (SPEC-117 part H)
-export const NOT_WORDS = ['PAGE_PLACES', 'DESK_WAKE', 'NS_STAR_CSV'];   // DESK_WAKE (SPEC-137): what the recogniser listens for in each language, never shown; NS_STAR_CSV (SPEC-157): the star table's keys and numbers, its names are in NS_TEXT
+export const NOT_WORDS = ['PAGE_PLACES', 'DESK_WAKE', 'NS_STAR_CSV', 'AWAY_STAYS'];   // DESK_WAKE (SPEC-137): what the recogniser listens for in each language, never shown; NS_STAR_CSV (SPEC-157): the star table's keys and numbers, its names are in NS_TEXT; AWAY_STAYS (0.6.345): why a box stays open, for the builders only
 // Single words that are never a line: record words (logs and reasons), the Settings language row written in all three
 // languages on purpose, and names that stay (SUP-014: characters, the game's own name).
 export const NOT_LINES = new Set(['below the island', 'outside the world', 'stuck in the air', 'old save', 'Language · Langue · Idioma', 'Dunna Deepwick']);

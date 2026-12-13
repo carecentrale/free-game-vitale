@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.344">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.345">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11334,6 +11334,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.345', title: 'Click away to close', items: [
+    'Every card and box now closes when you tap or click the dark area around it, like the Lanternmast map and the cards of the people you meet. The Ringbook closes when you tap outside it.',
+  ] },
   { v: '0.6.344', title: 'Heroes stand just under 2 blocks tall', items: [
     'Heroes now stand just under 2 blocks tall, the right size for the world. You still fit through any doorway 2 blocks high.',
   ] },
@@ -14776,7 +14779,7 @@ let mseOn = true;
 try { mseOn = localStorage.getItem(MSE_KEY) !== '0'; } catch (e) {}
 let mseTest = false, mseFake = false, mseSaid = 0, mseLast = null;
 const mseLocked = () => mseFake || (typeof document !== 'undefined' && document.pointerLockElement === canvas);
-const mseBusy = () => anyPanelOpen() || mapOpen || logOpen || !!catAt || !!dmd;
+const mseBusy = () => anyPanelOpen() || mapOpen || logOpen || !!catAt || !!dmd || awayOpen() || !!birdCard || awayShown();
 const mseCross = document.createElement('div');
 mseCross.id = 'mseCross';
 mseCross.style.cssText = 'position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:5;display:none;' +
@@ -14842,6 +14845,72 @@ const gameTestMouseLook = {
   get busy() { return mseBusy(); }, release: () => mseRelease(), turn: (dx, dy) => mseTurn(dx, dy), get last() { return mseLast; }, get cross() { return mseCross.style.display; }, html: () => mouseLookHtml(), said: () => mseSaid,
 };
 // ---- end of mouse look ----
+// ---- Click away closes every box (0.6.345, Nick's report of 13 Dec 2026: "triple check all boxes have this function when clicking away") ----
+// A box on a dark backdrop (a card, a question, a panel): a press and release on the dark area around it closes it, as its
+// close button does. A box with no backdrop (the Ringbook): a press anywhere outside it closes it. The press is used up, so it
+// never digs, builds or fights behind the box. Some boxes already close themselves this way (AWAY_OWN); a few must be answered
+// and stay open (AWAY_STAYS, with the reason). scripts/tests/click-away.test.mjs checks that every full-screen box is in one list.
+const AWAY_BOXES = [
+  ['tradePanel', () => !!tradePanel, () => closeTrade()],   // every card that uses the trade panel: castle folk, sky cards, the Lanternmast, the long glass...
+  ['tipPanel', () => !!tipPanel, () => closeTip()],
+  ['quizPanel', () => !!quizPanel, () => closeQuiz()],
+  ['teachPanel', () => !!teachPanel, () => closeTeach()],
+  ['jarPanel', () => !!jarPanel, () => closeJar()],
+  ['heroPanel', () => heroPanelOpen(), () => closeHeroPanel()],
+  ['helpPanel', () => !!help, () => helpClose()],
+  ['reportPanel', () => reportOpen, () => openReport(false)],
+  ['dmd', () => !!dmd, () => dmdClose()],
+  ['gateCard', () => !!gate, () => gateEnd(false)],
+  ['togetherCard', () => !!document.getElementById('togetherCard'), () => { const b = document.getElementById('togetherOk'); if (b && b.style.visibility === 'visible') b.click(); }],   // after its short wait, like its button
+  ['ctlRest', () => !!ctlRestEl, () => ctlWake()],
+];
+const AWAY_PANELS = [
+  ['bookPanel', () => bookOpen, () => setBookOpen(false)],
+];
+const AWAY_OWN = ['mapBox', 'parentArea', 'rateCard', 'wlCard', 'askBox', 'ageCard', 'wtCard', 'birdCard', 'settings', 'bag', 'quit', 'powers', 'chatLog'];
+const AWAY_STAYS = {
+  wiz: 'making the hero at the start', slots: 'choosing a saved game at the start', startFail: 'the game could not start',
+  splash: 'the start picture', dunLoad: 'loading below', wtLoad: 'loading a world', dunFlash: 'a flash, not a box', dunDown: 'a picture that taps go through',
+  updNeeded: 'the game must update to play with friends', playNight: "the grown-up's play time is up", skillPanel: 'the first skill: one tap keeps it',
+  story: 'story cards move on only by their buttons (SPEC-059)',
+};
+function awayOpen() { return AWAY_BOXES.some(b => b[1]()) || AWAY_PANELS.some(b => b[1]()); }
+// Any other card or question on screen (the fun fact cards of birds, trees and snow things, the update cards, the boxes in
+// AWAY_OWN and AWAY_STAYS): mouse look gives the pointer back while one shows, so it can be clicked (Nick, 13 Dec 2026)
+const AWAY_SHOWN = ['birdCard', 'updCard', 'newerCard', 'mapBox', 'parentArea', 'rateCard', 'wlCard', 'askBox', 'ageCard', 'wtCard', 'wiz', 'slots', 'story', 'playNight', 'updNeeded', 'skillPanel', 'togetherCard', 'startFail'];
+function awayShown() {
+  for (const id of AWAY_SHOWN) {
+    const el = document.getElementById(id);
+    if (el && el.isConnected && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden') return true;
+  }
+  return false;
+}
+let awayDown = null;
+document.addEventListener('pointerdown', e => {
+  awayDown = null;
+  const t = e.target;
+  if (!t) return;
+  const box = AWAY_BOXES.find(b => t.id === b[0] && b[1]());
+  if (box) { awayDown = box[0]; e.stopImmediatePropagation(); e.preventDefault(); return; }
+  for (const [id, open, close] of AWAY_PANELS) {
+    const el = document.getElementById(id);
+    if (!open() || !el || el.contains(t)) continue;
+    if (t.closest && t.closest('#tradePanel, #tipPanel, #gateCard, #askBox')) continue;   // a card opened from the book (a sky card) sits above it
+    close();
+    if (t === canvas) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }
+}, true);
+document.addEventListener('click', e => {
+  const id = awayDown; awayDown = null;
+  if (!id || !e.target || e.target.id !== id) return;
+  const box = AWAY_BOXES.find(b => b[0] === id);
+  e.stopImmediatePropagation();
+  if (box && box[1]()) box[2]();
+}, true);
+// test only
+const gameTestAway = { shown: () => awayShown(), boxes: () => AWAY_BOXES.map(b => b[0]), panels: () => AWAY_PANELS.map(b => b[0]), own: () => [...AWAY_OWN], stays: () => ({ ...AWAY_STAYS }), open: () => AWAY_BOXES.filter(b => b[1]()).map(b => b[0]).concat(AWAY_PANELS.filter(b => b[1]()).map(b => b[0])),
+  show: id => { ({ tradePanel: () => sbOpen('nc_owl'), jarPanel: () => openJar(), helpPanel: () => helpOpen(), heroPanel: () => openHeroPanel('hero'), gateCard: () => { grownupCheck('test'); }, bookPanel: () => openTreeBook('trees') })[id](); return gameTestAway.open(); } };
+// ---- end of click away ----
 let pendingDun = null;   // a tap on something below in the Underhum (0.6.163)
 canvas.addEventListener('pointerdown', e => {
   if (dunInside()) {   // below, a tap on a room thing plays the room; anything else is handled as up in the world (0.6.172)
@@ -18774,6 +18843,7 @@ function setView(mode, remember = true) {
   if (remember) { try { localStorage.setItem(VIEW_KEY, viewMode); } catch (e) {} }
   updateHandView();
   placeCamera(0, true);
+  try { mseShow(); } catch (e) {}   // the mouse cross shows through the eyes only (0.6.343), at once
 }
 document.getElementById('viewBtn').addEventListener('click', () => { if (!anyPanelOpen()) { sfx('tap'); setView(viewMode === 'eyes' ? 'back' : 'eyes'); } });
 
@@ -27374,7 +27444,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.344';
+const VERSION = '0.6.345';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41489,6 +41559,7 @@ window.gameTest = {
   worlds: { hooks: wtHooks, state: () => WT, pos: { keep: () => wtPosKeep(), back: c => wtPosBack(c), all: () => wtPos, save: () => wtSave() }, inWorld: (code, info) => { worldId = code; localWorld = false; WT.info = info || null; WT.infoCode = code; WT.infoAt = Date.now(); }, list: f => wtList(f), draw: () => wtDraw(), tab: t => { if (!logOpen) toggleLog(); setLogTab(t); }, html: () => (document.getElementById('worldsPane') || {}).innerHTML || '' },
   // Look speed and Tap to go (0.6.185)
   turnSpeed: { get speed() { return { ...lookSpeed }; }, set: (k, n) => setLookSpeed(k, n), turn: (kind, n) => dragTurn(kind, n), kinds: () => lookKinds(), NORMAL: LOOK_NORMAL, STEPS: LOOK_STEPS.length },
+  away: gameTestAway,   // 0.6.345
   mouseLook: gameTestMouseLook,   // 0.6.342
   tapGo: { get on() { return tapGoOn; }, set: on => setTapGo(on), go: cell => goStart(cell), get to() { return goTo && { ...goTo }; }, stop: () => goStop(), top: a => goTopFace(a), get pending() { return !!pendingGo; } },
   cloudFit: { pack: t => cloudPack(t), unpack: t => cloudUnpack(t), max: CLOUD_MAX, note: (w, n, o) => cloudSizeNote(w, n, o), ask: (t, y, n) => askBox(t, y, n) },   // 0.6.181

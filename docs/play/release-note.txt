@@ -1,1 +1,1 @@
-Heroes now stand just under 2 blocks tall, the right size for the world. You still fit through any doorway 2 blocks high.
+Every card and box now closes when you tap or click the dark area around it, like the Lanternmast map and the cards of the people you meet. The Ringbook closes when you tap outside it.

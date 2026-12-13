@@ -9694,7 +9694,7 @@ test('0.6.342: mouse look: a click locks the mouse, moving turns the head, click
     assert.equal(await page.evaluate(() => gameTest.mouseLook.locked), false);
     const vp = page.viewportSize();
     await page.mouse.click(vp.width * 0.3, vp.height * 0.45);
-    assert.equal(await page.evaluate(() => gameTest.mouseLook.locked), true, 'the first click locks');
+    await page.waitForFunction(() => gameTest.mouseLook.locked, null, { timeout: 3000 });   // the first click locks
     await page.evaluate(() => gameTest.setView('back')); await page.waitForTimeout(400);
     assert.equal(await page.evaluate(() => gameTest.mouseLook.cross), 'none', 'no cross on the hero\'s back (0.6.343)');
     await page.evaluate(() => gameTest.setView('eyes')); await page.waitForTimeout(400);
@@ -9771,3 +9771,33 @@ test('SPEC-165: the hero is 1.9 tall: through a 2-high, 1-wide gap but not a 1-h
     assert.ok(Math.abs(old.top - 1.77) <= 0.03, 'the Explorer is drawn at 1.77 again: ' + old.top);
     assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
   }, { device: PC, saves: [readyGame()] }));
+
+// 0.6.345 (Nick, 13 Dec 2026: "Clicking away from here doesn't close the box ... triple check all boxes"): a click on the dark
+// area around a box closes it, and the click never digs behind it
+test('0.6.345: click away closes the boxes and digs nothing', { skip: !chromium }, async () => {
+  await withGame(async page => {
+    await playing(page);
+    const vp = page.viewportSize();
+    // Mouse look gives the pointer back as soon as a card opens, so it can be clicked (Nick: "I cannot click the menu or the fun fact")
+    await page.evaluate(() => { gameTest.mouseLook.test(true); gameTest.mouseLook.set(true); });
+    await page.mouse.click(vp.width * 0.3, vp.height * 0.45);
+    await page.waitForFunction(() => gameTest.mouseLook.locked, null, { timeout: 3000 });
+    await page.evaluate(() => gameTest.away.show('tradePanel'));
+    await page.waitForFunction(() => !gameTest.mouseLook.locked, null, { timeout: 2000 });
+    await page.evaluate(() => { document.getElementById('birdCard').style.display = 'block'; });
+    assert.equal(await page.evaluate(() => gameTest.away.shown()), true, 'a fun fact card counts as a card on screen');
+    await page.evaluate(() => { document.getElementById('birdCard').style.display = 'none'; gameTest.mouseLook.set(false); });
+    await page.mouse.click(vp.width - 12, Math.round(vp.height * 0.55));
+    await page.waitForTimeout(300);
+    for (const id of ['tradePanel', 'jarPanel', 'helpPanel', 'heroPanel', 'gateCard', 'bookPanel']) {
+      const open = await page.evaluate(id => gameTest.away.show(id), id);
+      assert.ok(open.includes(id), id + ' opened: ' + open);
+      const blocks = await page.evaluate(() => gameProbe().drawn);
+      await page.mouse.click(vp.width - 12, Math.round(vp.height * 0.55));
+      await page.waitForTimeout(300);
+      const after = await page.evaluate(() => gameTest.away.open());
+      assert.ok(!after.includes(id), id + ' closed on a click away: ' + after);
+      assert.equal(await page.evaluate(() => gameTest.paused), false, 'the game goes on after ' + id);
+    }
+  }, { saves: [localGame()] });
+});

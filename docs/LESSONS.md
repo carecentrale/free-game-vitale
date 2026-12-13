@@ -118,6 +118,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 - A 3D hero's head (with its hair) comes from the face's file, not the outfit's: its height follows the face (`HERO_FACES[].top`). Measure a new face's head top in the idle pose before adding its row (SPEC-165).
 
 ## Hints, words and buttons
+- Every box closes when the child taps the dark area around it (0.6.345, Nick: "triple check all boxes"). A new full-screen box goes in AWAY_BOXES (with how it closes), AWAY_OWN (it closes itself) or AWAY_STAYS (with the reason it must be answered); click-away.test.mjs fails otherwise.
 - A distance or size a child reads goes through the Units helpers (`unitsFar`, `unitsNear`, `unitsTall`, `unitsThin`), never a number with "m" or "km" written after it: US players see yards, miles and feet (0.6.197).
 - A hint is the next real step from where the child stands now, in words that do not change with the camera ("toward the arrow", not "left") (0.6.170).
 - A button never leads nowhere: when a child cannot do something yet, say so with a "Not yet" button, not one that asks a grown-up for something impossible (0.6.151).
