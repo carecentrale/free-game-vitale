@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.335">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.336">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11313,6 +11313,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.336', title: 'Real bats, foxes and owls', items: [
+    'The night bats, foxes and owls are now real 3D animals: watch the foxes trot and the owls glide.',
+  ] },
   { v: '0.6.335', title: 'Night creatures', items: [
     'Night creatures are out! Spot bats, owls, foxes and hedgehogs after dark, and tap them to learn a true fact.',
   ] },
@@ -27233,7 +27236,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.335';
+const VERSION = '0.6.336';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34792,7 +34795,7 @@ function ncGather(ms) {
     if (!g || !ncOut(g.kind, part, dayOnly)) continue;
     for (let i = 0; i < g.n; i++) {
       const p = ncPose(g.kind, g.home, i, t, g.ph), d = Math.hypot(p.x - px, p.z - pz);
-      if (d < NC_SEE) out.push({ id: g.id + ':' + i, kind: g.kind, g, i, d, land: g.land });
+      if (d < NC_SEE) out.push({ id: g.id + ':' + g.kind + ':' + i, kind: g.kind, g, i, d, land: g.land });
     }
   }
   if (ncOut('moth', part, dayOnly)) for (const s of mfSrc || []) {
@@ -34808,6 +34811,16 @@ const NC_BOX = new THREE.BoxGeometry(1, 1, 1);
 function ncBox(G, c, w, h, d, x, y, z, basic) { const m = new THREE.Mesh(NC_BOX, ncMat(c, basic)); m.scale.set(w, h, d); m.position.set(x, y, z); G.add(m); return m; }
 function ncMake(kind) {
   const G = new THREE.Group(), U = G.userData; U.kind = kind; U.wings = []; U.legs = [];
+  if (NC_MODEL[kind] && ncModelBody(kind, G)) {
+    if (!NC_MODEL[kind].fly) return G;
+    U.shape = new THREE.Group(); U.shape.userData = { kind, wings: [], legs: [] }; G.add(U.shape);   // a flying owl's perched shape
+    const inner = ncMakeShape(kind); while (inner.children.length) U.shape.add(inner.children[0]); U.shape.userData.wings = inner.userData.wings;
+    return G;
+  }
+  return ncMakeShape(kind, G);
+}
+function ncMakeShape(kind, G = new THREE.Group()) {
+  const U = G.userData; U.kind = kind; U.wings = U.wings || []; U.legs = U.legs || [];
   const body = (c, w, h, d, y) => ncBox(G, c, w, h, d, 0, y, 0);
   if (kind === 'bat') {
     body(0x3a2f3a, 0.16, 0.16, 0.22, 0); ncBox(G, 0x3a2f3a, 0.06, 0.08, 0.04, -0.05, 0.11, 0.08); ncBox(G, 0x3a2f3a, 0.06, 0.08, 0.04, 0.05, 0.11, 0.08);
@@ -34850,6 +34863,42 @@ function ncMake(kind) {
 }
 function ncTake(kind) { const f = ncFree[kind]; if (f && f.length) { const o = f.pop(); o.visible = true; return o; } const o = ncMake(kind); scene.add(o); return o; }
 function ncGive(o) { o.visible = false; (ncFree[o.userData.kind] = ncFree[o.userData.kind] || []).push(o); }
+// The PM's models (bat and fox by Quaternius, CC0; owl by the Google Data Arts Team, CC BY 3.0) in www/models/night/, loaded
+// the first night one of their kinds is near (never at game start). Until a model is in, its kinds keep the drawn shapes.
+// Foxes: one model, coloured for the fennec and arctic fox (the fennec smaller). Owls: the model only while gliding (it is
+// a flying owl); a perched owl keeps the drawn shape. fit: the size in blocks of the model's widest side; up: its lift.
+const NC_MODEL = { bat: { file: 'bat', fit: 0.55, clip: 'Bat_Flying' }, fox: { file: 'fox', fit: 0.95, walk: 'Walk', idle: 'Idle_2_HeadLow' }, fennec: { file: 'fox', fit: 0.62, walk: 'Walk', idle: 'Idle_2_HeadLow', col: [0xe2bd84, 0xf4e6cc] },
+  arcticfox: { file: 'fox', fit: 0.85, walk: 'Walk', idle: 'Idle_2_HeadLow', col: [0xf2f4f6, 0xffffff] }, owl: { file: 'owl', fit: 0.9, clip: 'owl_flyA', fly: true, col: [0x9a7a54] }, snowyowl: { file: 'owl', fit: 0.9, clip: 'owl_flyA', fly: true, col: [0xf4f6f8] } };
+const ncModels = {};   // file -> { scene, clips, clone, box } once loaded, or the promise
+function ncModelFor(kind) {
+  const M = NC_MODEL[kind]; if (!M) return null;
+  const got = ncModels[M.file];
+  if (got && got.scene) return got;
+  if (!got) ncModels[M.file] = Promise.all([loadMonsterFile('/models/night/' + M.file + '.glb'), import(SKELETON_UTILS)]).then(([f, { clone }]) => {
+    if (!f) { delete ncModels[M.file]; return; }
+    f.scene.updateMatrixWorld(true); f.scene.traverse(o => { if (o.isSkinnedMesh) o.skeleton.update(); });
+    const box = new THREE.Box3().setFromObject(f.scene, true);   // the posed size (a skinned model's own box is in other units)
+    ncModels[M.file] = { scene: f.scene, clips: f.clips, clone, box };
+    for (const [id, o] of [...ncObjs]) if (NC_MODEL[o.userData.kind] && NC_MODEL[o.userData.kind].file === M.file) { scene.remove(o); ncObjs.delete(id); }   // drawn shapes give way
+    for (const k of Object.keys(NC_MODEL)) if (NC_MODEL[k].file === M.file) { for (const o of ncFree[k] || []) scene.remove(o); ncFree[k] = []; }
+  }).catch(() => { delete ncModels[M.file]; });
+  return null;
+}
+function ncModelBody(kind, G) {
+  const M = NC_MODEL[kind], L = ncModelFor(kind); if (!L) return null;
+  const body = L.clone(L.scene), size = L.box.getSize(new THREE.Vector3()), k = M.fit / Math.max(size.x, size.y, size.z);
+  body.scale.setScalar(k); body.position.y = -L.box.min.y * k; if (M.file === 'owl') body.rotation.y = Math.PI;   // the owl model faces -z
+  body.traverse(o => {
+    if (!o.isMesh) return;
+    o.frustumCulled = false; o.castShadow = o.receiveShadow = false;
+    if (M.col) o.material = (Array.isArray(o.material) ? o.material : [o.material]).map(m => { const c = m.clone(), n = m.name || ''; if (M.file === 'owl') { c.vertexColors = kind !== 'snowyowl'; c.color.setHex(kind === 'snowyowl' ? M.col[0] : 0xffffff); } else if (/^Main$/.test(n)) c.color.setHex(M.col[0]); else if (/Main_Light/.test(n)) c.color.setHex(M.col[1]); return c; })[0];
+  });
+  const mixer = new THREE.AnimationMixer(body), act = n => { const c = n && L.clips.find(c => c.name === n || c.name.endsWith('|' + n)); return c ? mixer.clipAction(c) : null; };
+  const U = G.userData; U.mixer = mixer; U.body = body; U.acts = { walk: act(M.walk || M.clip), idle: act(M.idle || M.clip) };
+  for (const a of Object.values(U.acts)) if (a) { a.play(); a.setEffectiveWeight(0); }
+  G.add(body);
+  return body;
+}
 // One creature's place and pose this frame, with its step away from the hero (eased, so it never jumps)
 function ncPlace(c, t, dt) {
   const g = c.g, p = ncPose(g.kind, g.home, c.i, t, g.ph);
@@ -34861,9 +34910,18 @@ function ncPlace(c, t, dt) {
   const base = g.kind === 'seasparkle' ? WATER_Y + 0.9 : g.home.y !== null && g.home.y !== undefined && (p.sit || g.kind === 'owl' || g.kind === 'snowyowl' || g.kind === 'moth' || (g.kind === 'treefrog' && !c.i)) ? g.home.y : ncFloor(x, z);
   return { x, z, y: base + (p.up || 0), p };
 }
-function ncPoseShape(o, P, t) {
+function ncPoseShape(o, P, t, dt = 0) {
   const U = o.userData, p = P.p;
   o.position.set(P.x, P.y, P.z); o.rotation.y = p.yaw || 0;
+  if (U.mixer) {
+    const fly = !U.shape || !!p.fly, A = U.acts, moving = U.kind === 'bat' || !!p.walk || !!p.fly;
+    U.body.visible = fly; if (U.shape) U.shape.visible = !fly;
+    if (A.walk) A.walk.setEffectiveWeight(moving ? 1 : 0); if (A.idle && A.idle !== A.walk) A.idle.setEffectiveWeight(moving ? 0 : 1);
+    if (fly) U.mixer.update(calmMotion ? dt * 0.5 : dt);
+    if (!U.shape) return;
+    if (!fly) { U.shape.userData.wings.forEach(w => { w.rotation.z = 0; }); return; }
+    return;
+  }
   const calm = !!calmMotion;
   if (U.kind === 'bat') U.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * Math.sin(p.flap) * 0.9; });
   else if (U.kind === 'owl' || U.kind === 'snowyowl') U.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (p.fly ? 1.1 + Math.sin(p.flap) * 0.4 : 0); });
@@ -34875,12 +34933,12 @@ function ncPoseShape(o, P, t) {
 }
 function updateNightCreatures(dt) {
   const ms = dnTestMs !== null ? dnTestMs : sharedNow(), t = ms / 1000;
-  if ((ncListT -= dt) <= 0) { ncListT = 0.25; ncList = ncGather(ms); }
+  if ((ncListT -= dt) <= 0) { ncListT = 0.25; ncList = ncGather(ms); for (const c of ncList) ncModelFor(c.kind); }
   const keep = new Set(ncList.map(c => c.id)), shown = [];
   for (const [id, o] of ncObjs) if (!keep.has(id)) { ncGive(o); ncObjs.delete(id); ncOff.delete(id); }
   for (const c of ncList) {
     let o = ncObjs.get(c.id); if (!o) { o = ncTake(c.kind); ncObjs.set(c.id, o); }
-    const P = ncPlace(c, t, dt); ncPoseShape(o, P, t);
+    const P = ncPlace(c, t, dt); ncPoseShape(o, P, t, dt);
     shown.push({ id: c.id, kind: c.kind, x: P.x, y: P.y, z: P.z, land: c.land });
   }
   ncShown = shown;
@@ -34961,6 +35019,7 @@ function gameTestNight() {
     screenOf: id => { const c = ncShown.find(s => s.id === id); if (!c) return null; const v = new THREE.Vector3(c.x, c.y + 0.2, c.z).project(camera); return v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1 ? null : [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
     open: kind => ncOpen(kind), solidAt: (x, y, z) => solid(get(Math.floor(x), Math.floor(y), Math.floor(z))), settings: () => JSON.parse(JSON.stringify(NC)), set: v => setNightCreatureSettings(v),
     sleepy: () => enemies.map(en => ({ id: en.id, kind: en.kind, sleepy: !!en.sleepy, act: en.sleepy ? ncSleepyAct(en.kind) : null, woke: en.wokeN ?? null, shiny: !!(en.group.userData.ncShiny && en.group.userData.ncShiny.visible) })),
+    models: () => Object.fromEntries(Object.entries(ncModels).map(([f, m]) => [f, !!(m && m.scene)])), modelOn: id => { const o = ncObjs.get(id); return !!(o && o.userData.mixer && o.userData.body.visible); },
     monsters: () => enemies.length, said: () => ({ ...ncSaid }), sound: () => ({ crick: ncCrick, frog: ncFrog }), off: id => (ncOff.get(id) || [0, 0]).slice() };
 }
 // ---- end of night creatures in the world ----

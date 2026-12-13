@@ -5664,6 +5664,9 @@ test('SPEC-162: night creatures near the hero only at night (snowy owls by day t
     assert.ok((await at(DAY, 'snowyowl')).length > 0, 'snowy owls by day');
     const foxes = await at(NIGHT, 'fox');
     assert.ok(foxes.length > 0 && foxes.length <= 12 && foxes.every(c => c.kind === 'fox'), JSON.stringify(foxes.length));
+    // the PM's fox model comes in the first night a fox is near, and replaces the drawn fox
+    await page.waitForFunction(() => { const G = window.gameTest; G.night.tick(0.05); return G.night.models().fox === true; }, null, { timeout: 30000 });
+    assert.ok(await page.evaluate(() => { const G = window.gameTest; G.night.tick(0.05); return G.night.shown().filter(c => c.kind === 'fox').some(c => G.night.modelOn(c.id)); }), 'a fox drawn with the model');
     const bats = await at(NIGHT, 'bat');
     assert.ok(bats.length > 0 && bats.length <= 12, 'at most 12: ' + bats.length);
     const simple = await page.evaluate(() => { const G = window.gameTest, was = G.dayNight.simple(); G.dayNight.simple(true); G.night.force('bat'); G.night.tick(0.05); const n = G.night.shown().length; G.dayNight.simple(was); return n; });

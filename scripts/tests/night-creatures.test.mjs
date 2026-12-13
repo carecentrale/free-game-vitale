@@ -127,3 +127,22 @@ test('SPEC-162 part D: the owner\'s Night creatures card, the same rows in the g
   assert.match(admin, /\['night', 'Night creatures', \[\]\]/); assert.match(admin, /night: 'tuning'/);
   assert.match(game, /setNightCreatureSettings\(v\);/);
 });
+
+test('SPEC-162 (0.6.336): the PM\'s bat, fox and owl models, each at most 300 KB, with their rows, licence copies and the owl\'s credit', () => {
+  const assets = read('docs/ASSETS.md'), terms = read('www/terms.html');
+  for (const f of ['bat', 'fox', 'owl']) {
+    const p = 'www/models/night/' + f + '.glb', size = fs.statSync(path.join(root, p)).size;
+    assert.ok(size <= 300 * 1024, p + ' ' + size);
+    assert.equal(fs.readFileSync(path.join(root, p)).subarray(0, 4).toString(), 'glTF');
+    const row = assets.split('\n').find(l => l.startsWith('| ' + p + ' |'));
+    assert.ok(row, p); assert.match(row, f === 'owl' ? /CC BY 3\.0/ : /CC0 1\.0/); assert.match(row, /SHA-256 [0-9a-f]{64}/);
+  }
+  for (const l of ['CC-BY-3.0.txt', 'CC0-1.0.txt']) assert.ok(fs.existsSync(path.join(root, 'docs/licences', l)), l);
+  assert.match(terms, /<p id="owl-credit">Night owls: &quot;Flying Owl&quot; by Google Data Arts Team .*CC BY 3\.0/);
+  assert.match(terms, /Last updated: 11 December 2026/);
+  // loaded only from the game's own folder, the first night one of their kinds is near (never at start)
+  assert.match(world, /loadMonsterFile\('\/models\/night\/' \+ M\.file \+ '\.glb'\)/);
+  const calls = (game.match(/ncModelFor\(/g) || []).length;
+  assert.equal(calls, 3, 'defined once, used in ncModelBody and in the night list only');
+  assert.match(world, /ncList = ncGather\(ms\); for \(const c of ncList\) ncModelFor\(c\.kind\);/);
+});
