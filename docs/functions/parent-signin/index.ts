@@ -106,7 +106,7 @@ async function reviewList() {
 }
 async function newPassword(id: string) {
   const password = reviewPassword(crypto.getRandomValues(new Uint8Array(16)));
-  const { error } = await db.auth.admin.updateUserById(id, { password });
+  const { error } = await db.auth.admin.updateUserById(id, { password, email_confirm: true });   // an account first made by an emailed code that was never used is still unconfirmed, and the sign-in service then refuses the password (13 Dec 2026)
   return error ? null : password;
 }
 async function review(req: Request, body: any) {

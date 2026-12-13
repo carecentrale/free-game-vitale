@@ -149,3 +149,7 @@ test('0.6.339: the app reviewer signs in on the PIN card (no link, no PIN; never
   const events = read('docs/EVENTS.md');
   assert.match(events, /`review_open` and `review_wrong`/);
 });
+
+test('a new reviewer password also confirms the address (an unused emailed code left the account unconfirmed, 13 Dec 2026)', () => {
+  assert.match(read('docs/functions/parent-signin/index.ts'), /updateUserById\(id, \{ password, email_confirm: true \}\)/);
+});
