@@ -2405,7 +2405,7 @@ const MARKET = [
   ['sky_part_4', 'skytime', 3.5, 0.25, 30, true, 'Humming Afternoon: its share of the day'],
   ['sky_part_5', 'skytime', 1.5, 0.25, 30, true, 'Lantern Feast (sunset and dusk): its share of the day'],
   ['sky_part_6', 'skytime', 8.5, 0.25, 30, true, 'Night Watch (night): its share of the day'],
-  ['sky_night_light', 'skytime', 0.27, 0.1, 0.6, true, 'Light at night, as a share of the day light (0.27 is about Minecraft\'s 4 of 15)'],
+  ['sky_night_light', 'skytime', 0.36, 0.1, 0.6, true, 'Light at night, as a share of the day light (0.36 since 0.6.348, Nick: a little brighter; 0.27 was about Minecraft\'s 4 of 15)'],
   ['sky_night_tint', 'skytime', 7309000, 0, 16777215, false, 'Colour of the night light, as a number (7309000 is the blue #6f86c8)'],
   ['sky_twilight_glow', 'skytime', 1, 0, 2, true, 'How strongly the horizon glows at sunrise and sunset (0 none, 1 normal)'],
   ['sky_stars', 'skytime', 1500, 200, 4000, false, 'Stars at night with the full sky'],

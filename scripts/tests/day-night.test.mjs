@@ -53,9 +53,9 @@ test('done when 2: the castle parts follow sky_parts; the sun rises in the east,
 test('done when 3 and 5: night light is sky_night_light of the day light; Moody, Normal and Bright on this device only; the change is smooth', () => {
   W.setDayNightSettings({});
   const S = W.dnAt(t0 + 16 * MIN);
-  assert.equal(S.L, 0); assert.equal(S.mul, 0.27);
-  assert.equal(+W.dnNightOf('moody').toFixed(3), 0.18); assert.equal(W.dnNightOf('normal'), 0.27); assert.equal(+W.dnNightOf('bright').toFixed(3), 0.45);
-  assert.equal(W.dnAt(t0 + 16 * MIN, W.dnNightOf('bright')).mul.toFixed(2), '0.45');
+  assert.equal(S.L, 0); assert.equal(S.mul, 0.36);   // 0.6.348: a little brighter (Nick)
+  assert.equal(+W.dnNightOf('moody').toFixed(3), 0.24); assert.equal(W.dnNightOf('normal'), 0.36); assert.equal(+W.dnNightOf('bright').toFixed(3), 0.6);
+  assert.equal(W.dnAt(t0 + 16 * MIN, W.dnNightOf('bright')).mul.toFixed(2), '0.60');
   let last = W.dnAt(t0).mul;
   for (let s = 1; s < 20 * 60; s++) { const m = W.dnAt(t0 + s * 1000).mul; assert.ok(Math.abs(m - last) < 0.02, 'no jump at ' + s + ' s'); last = m; }
   assert.match(screen, /kidsgame\.nightBright/); assert.ok(!/nightBright[^\n]*(logEvent|portalPush|sb\.)/.test(screen), 'never sent');

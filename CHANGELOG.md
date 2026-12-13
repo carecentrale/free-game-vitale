@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.348: Brighter nights (Nick's report of 13 Dec 2026)
+- **Tuning**: the night light goes from 0.27 to 0.36 of the day light (Nick, in the desert at night: "needs to be a little brighter"). The owner's Sky and time card starts at 0.36 too (no owner row was saved, so every device gets the new value). The Settings choices keep their shares: Moody 0.24, Normal 0.36, Bright 0.6.
+- **Records**: none new.
+- **Tests**: `day-night.test.mjs` (night light, Moody, Normal and Bright). BUGS.md row.
+- **Checked**: the fast tests. **Not checked**: Nick has not played it; a phone at night.
+
 ## 0.6.347: Sea sparkle stays on the water (Nick's report of 13 Dec 2026: "what is that floating on the ground?")
 - **Fixed**: at night, sea sparkle (SPEC-162's glowing plankton) showed as hard light-blue squares hovering over the beach and stone beside the water. Three causes: its 48 dots were a circle 4.2 blocks wide around a middle that only had to be over water, so near a shore most of the circle lay over land; they were drawn 0.9 blocks above the water's surface; and it stepped away from the hero like the walking creatures, which could push it onto the land. The dots were also plain square points.
 - **How**: `ncSparkDots` (night creature rules) keeps only the dots over open water (`ncWet`: water at the surface and nothing built on it), laid when a patch is shown (`ncSparkLay`); they sit 0.06 above the surface (`NC_SPARK_UP`); sea sparkle never steps away (`still`); each dot is a soft round glow (`ncDotTex`). Its bob is smaller and stops with Calm motion.

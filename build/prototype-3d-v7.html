@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.347">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.348">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -5201,7 +5201,7 @@ function staffDayAt(ms) {
 // east (+x) at the start of the Waking Bell, is highest in the south (+z) at the Long Table, touches the horizon as the
 // Lantern Feast starts and is gone at its end. Everything here comes from the shared clock and the owner's numbers only
 // (no THREE, no chance), so every device in a world sees the same time of day; nothing is sent.
-var DN = { on: 1, dayLen: 20, parts: [1, 3.5, 2, 3.5, 1.5, 8.5], night: 0.27, tint: 0x6f86c8, glow: 1, stars: 1500, starsSimple: 300, memGb: 4 };
+var DN = { on: 1, dayLen: 20, parts: [1, 3.5, 2, 3.5, 1.5, 8.5], night: 0.36, tint: 0x6f86c8, glow: 1, stars: 1500, starsSimple: 300, memGb: 4 };
 const DN_PARTS_START = [1, 3.5, 2, 3.5, 1.5, 8.5];
 const DN_LOW = 0.09;   // the sun's height (radians) at the end of the Waking Bell and the start of the Lantern Feast: just touching
 function setDayNightSettings(v) {
@@ -5210,7 +5210,8 @@ function setDayNightSettings(v) {
   DN.dayLen = n('sky_day_len', 20, 10, 60);
   const parts = [1, 2, 3, 4, 5, 6].map(i => v['sky_part_' + i]);
   DN.parts = parts.every(x => Number.isFinite(x) && x > 0) ? parts : DN_PARTS_START.slice();
-  DN.night = n('sky_night_light', 0.27, 0.1, 0.6); DN.tint = Math.round(n('sky_night_tint', 0x6f86c8, 0, 0xffffff));
+  DN.night = n('sky_night_light', 0.36, 0.1, 0.6);   // 0.6.348 (Nick: "needs to be a little brighter"): 0.27 before
+  DN.tint = Math.round(n('sky_night_tint', 0x6f86c8, 0, 0xffffff));
   DN.glow = n('sky_twilight_glow', 1, 0, 2); DN.stars = Math.round(n('sky_stars', 1500, 200, 4000));
   DN.starsSimple = Math.round(n('sky_stars_simple', 300, 100, 1000)); DN.memGb = n('sky_simple_mem_gb', 4, 2, 8);
   STAFF.dayLen = DN.dayLen; STAFF.parts = DN.parts.slice();   // one clock for the sky and the castles (staff_day_len is gone)
@@ -5240,7 +5241,7 @@ function dnSunVec(theta) {
   return [c, s * Math.cos(tilt), s * Math.sin(tilt)];
 }
 // Night brightness (part C), kept on this device: Moody, Normal (the owner's night light) or Bright
-const DN_BRIGHT = { moody: 0.18 / 0.27, normal: 1, bright: 0.45 / 0.27 };
+const DN_BRIGHT = { moody: 2 / 3, normal: 1, bright: 5 / 3 };   // the same shares as before 0.6.348: Moody 0.24, Normal 0.36, Bright 0.6 of the day light
 const dnNightOf = (pref, night = DN.night) => Math.min(0.9, night * (DN_BRIGHT[pref] || 1));
 // Simple sky's starting choice (part D): on when the device says it has sky_simple_mem_gb of memory or less. The Android app
 // runs in Chrome's WebView, which gives the same navigator.deviceMemory (open question 6: no plugin needed).
@@ -11348,6 +11349,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.348', title: 'Brighter nights', items: [
+    'Nights are a little brighter, so you can see the land around you. Moody and Bright in Settings move up too.',
+  ] },
   { v: '0.6.347', title: 'Sea sparkle stays on the water', items: [
     'The glowing sea sparkle you see at night now lies on the waves as soft round glints. It no longer floats as little blue squares over the beach and the rocks.',
   ] },
@@ -27467,7 +27471,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.347';
+const VERSION = '0.6.348';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28151,7 +28155,7 @@ const MARKET_SETTINGS = [
   // SPEC-156 (EPIC-20): the Sky and time card (part 'skytime'): one day for the sky and the castles (staff_day_len is gone)
   ['sky_on', 'skytime', 1, 0, 1], ['sky_day_len', 'skytime', 20, 10, 60, true], ['sky_part_1', 'skytime', 1, 0.25, 30, true], ['sky_part_2', 'skytime', 3.5, 0.25, 30, true],
   ['sky_part_3', 'skytime', 2, 0.25, 30, true], ['sky_part_4', 'skytime', 3.5, 0.25, 30, true], ['sky_part_5', 'skytime', 1.5, 0.25, 30, true], ['sky_part_6', 'skytime', 8.5, 0.25, 30, true],
-  ['sky_night_light', 'skytime', 0.27, 0.1, 0.6, true], ['sky_night_tint', 'skytime', 7309000, 0, 16777215], ['sky_twilight_glow', 'skytime', 1, 0, 2, true],
+  ['sky_night_light', 'skytime', 0.36, 0.1, 0.6, true], ['sky_night_tint', 'skytime', 7309000, 0, 16777215], ['sky_twilight_glow', 'skytime', 1, 0, 2, true],
   ['sky_stars', 'skytime', 1500, 200, 4000], ['sky_stars_simple', 'skytime', 300, 100, 1000], ['sky_simple_mem_gb', 'skytime', 4, 2, 8],
   // SPEC-157: the night sky and Bead Night (same card)
   ['sky_spark_every', 'skytime', 90, 10, 600], ['sky_spark_from', 'skytime', 14, 1, 30], ['sky_spark_to', 'skytime', 21, 1, 30], ['moon_size', 'skytime', 2.5, 1, 4, true],
