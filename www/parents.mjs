@@ -2652,7 +2652,8 @@ addEventListener('hashchange', () => { if (portalIsOwner && /^#owner(\/|$)/.test
 // edge when something waits, green when nothing does; the menu shows the same counts beside the sections.
 const TODAY_TILES = [
   ['reports', 'Player reports waiting', 'safety'], ['refunds', 'Refund requests waiting', 'money'], ['lang', 'Lines waiting for a person\'s approval', 'content'],
-  ['errors', 'New errors since yesterday', 'health'], ['active', 'Active players this week', 'health'], ['ai', 'AI spend this month / cap', 'money'],
+  ['errors', 'New errors since yesterday', 'health'], ['active', 'Active players this week', 'health'], ['ai', 'AI talks spend this month / cap', 'money'],
+  ['tr', 'Translation spend this month / limit', 'money'],
   ['emails', 'Parent emails', 'site'], ['help', 'Help centre messages', 'safety'],
 ];
 const TODAY_COUNTS = { reports: true, refunds: true, lang: true, errors: true, help: true };   // tiles whose number is a count of things waiting
@@ -4579,13 +4580,17 @@ function renderAi() {
   const sugPrice = p => p.talks > 0 && lastPer > 0 ? Math.ceil(p.talks * lastPer / (1 - fee / 100)) - 0.01 : null;
   const warn = [];
   todaySet('ai', { text: 'CAD ' + used.toFixed(2), sub: 'of the CAD ' + capCad.toFixed(2) + ' cap', wait: capCad > 0 && used >= capCad * Number(marketNow.ai_warn ?? 80) / 100 });   // SPEC-154
-  if (capCad > 0 && used >= capCad * Number(marketNow.ai_warn ?? 80) / 100) warn.push('Mirelo\'s AI talks have used ' + Math.round(used / capCad * 100) + '% of this month\'s cap.');
+  if (capCad > 0 && used >= capCad * Number(marketNow.ai_warn ?? 80) / 100) warn.push('AI talks (Mirelo, castle chats, castle day plans) have used ' + Math.round(used / capCad * 100) + '% of this month\'s cap.');
+  // 0082 (Nick, 13 Dec 2026): translations are their own number, against the translation job's own limit, never the AI cap
+  const trUsd = Number(A.translate_usd || 0), trCap = Number(A.translate_cap ?? 20);
+  todaySet('tr', { text: 'US$ ' + trUsd.toFixed(2), sub: 'of the US$ ' + trCap.toFixed(2) + ' translation limit', wait: trCap > 0 && trUsd >= trCap * Number(marketNow.ai_warn ?? 80) / 100 });
   if (cap.sync_state === 'ok' && cap.limit_usd_cents / 100 * Number(marketNow.ai_usd_cad ?? 1.4) < capCad) warn.push('Anthropic\'s monthly limit is below the game\'s AI cap.');
   if ((cap.sync_fails || 0) >= 2) warn.push('Anthropic\'s limit could not be set twice in a row.');
   $('aiCosts').innerHTML = (warn.length ? '<div style="color:#c0392b;font-weight:700">' + warn.map(esc).join('<br>') + '</div>' : '') +
-    `<div><b>This month</b>: AI cost CAD ${used.toFixed(2)} of the cap CAD ${capCad.toFixed(2)} (money kept from purchases with talks CAD ${Number(cap.kept_cad || 0).toFixed(2)}). ` +
+    `<div><b>AI talks this month</b> (Mirelo, castle chats, castle day plans): CAD ${used.toFixed(2)} of the cap CAD ${capCad.toFixed(2)} (money kept from purchases with talks CAD ${Number(cap.kept_cad || 0).toFixed(2)}). ` +
     `Anthropic's limit: ${esc(SYNC_WORDS[cap.sync_state || 'not_yet'])}${cap.sync_state === 'ok' ? ' (US$ ' + (cap.limit_usd_cents / 100).toFixed(2) + ')' : ''}` +
     (cap.sync_state && cap.sync_state !== 'ok' ? ' <a href="https://platform.claude.com/settings/limits" target="_blank" rel="noopener"><button class="secondary">Open Anthropic billing</button></a>' : '') + '</div>' +
+    `<div style="margin-top:6px"><b>Translations this month</b> (a separate number, not in the AI cap): US$ ${trUsd.toFixed(2)} of the translation limit US$ ${trCap.toFixed(2)}. Google's first 500,000 characters a month count as free.</div>` +
     '<div style="margin-top:6px"><b>Cost per talk, last 30 days</b>: ' + ((A.models || []).length ? A.models.map(m => esc(m.model) + ' CAD ' + Number(m.per_talk).toFixed(4) + ' (' + m.talks + ' talks)').join('; ') : 'no live talks yet') + '</div>' +
     // SPEC-138: a tutoring product (a plan's talks, the Tutoring pack) is compared with this month's cost of a tutoring talk
     // (Mirelo's talks, up to 12 turns), or the owner's planning cost (tutor_plan_cost) before there are any; Castle chats'

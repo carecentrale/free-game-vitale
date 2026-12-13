@@ -64,3 +64,15 @@ test('0081: Google costs stay out of the AI cap, free characters, warning names 
   const m = pe.warnEmail(['cap80'], '2026-12', { google_translate: 2.28, mirelo_talk: 0.5 });
   assert.match(m.text, /Translations \(Google, not counted in the cap\): CAD 2\.28[\s\S]*Mirelo's talks: CAD 0\.50/);
 });
+
+test('0082: AI talks and translations are two separate numbers for the owner', () => {
+  const sql = fs.readFileSync(new URL('../../docs/migrations/0082_two_cost_metrics.sql', import.meta.url), 'utf8');
+  assert.match(sql, /'translate_usd', round\(public\.tr_month_usd\(\), 2\)/);
+  assert.match(sql, /product_id <> 'translate'/);
+  assert.ok(fs.existsSync(new URL('../../docs/migrations/0082_two_cost_metrics_rollback.sql', import.meta.url)));
+  const page = fs.readFileSync(new URL('../../www/parents.mjs', import.meta.url), 'utf8');
+  assert.match(page, /\['tr', 'Translation spend this month \/ limit', 'money'\]/);
+  assert.match(page, /todaySet\('tr'/);
+  assert.match(page, /Translations this month/);
+  assert.doesNotMatch(page, /Mirelo\\'s AI talks have used/);
+});

@@ -172,12 +172,12 @@ test('the look of mockups 1 and 2: a dark side menu down the left, section searc
 
 test('part B: Today\'s tiles, calm words, a count in the menu', () => {
   // mockup 1's tiles, in its order, each with "Open in <section>"
-  for (const t of ['Player reports waiting', 'Refund requests waiting', "Lines waiting for a person\\'s approval", 'New errors since yesterday', 'Active players this week', 'AI spend this month / cap', 'Parent emails', 'Help centre messages'])
+  for (const t of ['Player reports waiting', 'Refund requests waiting', "Lines waiting for a person\\'s approval", 'New errors since yesterday', 'Active players this week', 'AI talks spend this month / cap', 'Translation spend this month / limit', 'Parent emails', 'Help centre messages'])
     assert.ok(block.includes(`'${t}'`), t);
   assert.match(block, /<span class="ogo">Open in \$\{esc\(ownerSecName\(sec\)\)\}<\/span>/);
   assert.match(block, />Waiting for numbers</);
   assert.ok(!/Not available|error/i.test(block.slice(block.indexOf('function todayShow'), block.indexOf('async function loadHelpCounts'))), 'never error words on a tile');
-  for (const k of ['reports', 'refunds', 'lang', 'ai', 'emails', 'active']) assert.match(code, new RegExp(`todaySet\\('${k}'`), k + ' feeds its tile');
+  for (const k of ['reports', 'refunds', 'lang', 'ai', 'tr', 'emails', 'active']) assert.match(code, new RegExp(`todaySet\\('${k}'`), k + ' feeds its tile');
   assert.match(code, /todaySet\('errors'/); assert.match(block, /todaySet\('help'/);
   assert.match(block, /marketLogRows\.slice\(0, 5\)\.map\(ownerLogLine\)/, 'the 5 newest changes, with Undo');
   assert.match(block, /data-undo="\$\{r\.id\}">Undo<\/button>/);
