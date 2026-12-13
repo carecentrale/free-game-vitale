@@ -18,7 +18,8 @@ const a = game.indexOf(A), b = game.indexOf(B), c = game.indexOf(C);
 if (a < 0 || b < a || c < b) throw new Error('first adventure marks not found in the game file');
 const rules = game.slice(a, b), screen = game.slice(b, c), plain = s => s.replace(/\/\/.*$/gm, '');
 const names = '({ tutYieldsArrow, TUT_ROWS, TUT_MAX_STEPS, TUT_HINT_BIG, TUT_NEXT, TUT_SAFE, LESSON_GAP, LESSON_MAX, PAL_VISIT, PAL_FAR, CASTLE_ARROW_S, CASTLE_ARROW_NEAR, VITAL_FRIEND_AFTER, VITAL_KEY, VITAL_CARDS, VITAL_SAYS, tutSteps, tutLessons, tutLine, tutHint, tutSpoken, vitalFrom, tutLessonDue, tutBarHtml, vitalCardHtml, vitalCardSpoken })';
-const load = src => vm.runInContext(src + '\n;' + names, vm.createContext({ txt, Math, Number, JSON, Array, String, isFinite }));
+// SPEC-168: lock-on is on unless a test says so; no controller is used unless a test says so
+const load = (src, ctx = {}) => vm.runInContext(src + '\n;' + names, vm.createContext({ txt, Math, Number, JSON, Array, String, isFinite, lockAllowed: () => true, ctlUsed: false, ...ctx }));
 const V = load(rules);
 const clean = v => JSON.parse(JSON.stringify(v));
 
@@ -31,23 +32,33 @@ test('nine steps, in the spec\'s order and words, in touch wording and in comput
     ['Walk to the flag.', 'Push the thumb stick.'], ['Turn around to find me!', 'Drag sideways with a finger.'], ['Jump up on the block.', 'Tap JUMP.'],
     ['Dig the glowing block.', 'Choose the pickaxe. Hold a finger on the block.'], ['Something sparkles! Dig it to find a gem.', ''],
     ['Now build! Choose a block and tap the ground.', ''], ['Open your bag to see your things.', 'Tap Bag.'],
-    ['Try your sword on the straw target. Monsters never hurt you.', 'Choose the sword and tap the target.'], ['You did it! Here are 5 gems.', '']]);
+    ['Tap LOCK to lock on to a straw target, then hit it with your sword. Tap LOCK again for the next one!', 'Choose the sword. Tap LOCK, then tap.'], ['You did it! Here are 5 gems.', '']]);
   assert.deepEqual(clean(lines(false)), [
     ['Walk to the flag.', 'Use W A S D.'], ['Turn around to find me!', 'Drag sideways with the mouse.'], ['Jump up on the block.', 'Press Space.'],
     ['Dig the glowing block.', 'Choose the pickaxe. Hold the mouse button on the block.'], ['Something sparkles! Dig it to find a gem.', ''],
     ['Now build! Choose a block and click the ground.', ''], ['Open your bag to see your things.', 'Press B.'],
-    ['Try your sword on the straw target. Monsters never hurt you.', 'Choose the sword and click the target.'], ['You did it! Here are 5 gems.', '']]);
+    ['Lock on to a straw target, then hit it with your sword. Press R again for the next one!', 'Choose the sword. Press R, then click.'], ['You did it! Here are 5 gems.', '']]);
   const bag = V.tutSteps[6], walk = V.tutSteps[0];
   assert.equal(V.tutLine(bag, true, { half: true }), 'Close it again.');
   assert.equal(V.tutHint(bag, true, { half: true }), '');
   assert.equal(V.tutLine(walk, false, { alt: true }), 'Walk to me!');
   for (const ts of [true, false]) for (const [line, hint] of lines(ts)) {
-    assert.ok(line.split(/\s+/).length <= 11 && hint.split(/\s+/).length <= 10, 'not short: ' + line + ' / ' + hint);
+    assert.ok((line.split(/\s+/).length <= 11 || /lock on/i.test(line)) && hint.split(/\s+/).length <= 10, 'not short: ' + line + ' / ' + hint);   // SPEC-168's step 8 words are the spec's
     assert.ok(!/[<>&]/.test(line + hint));
     if (ts) assert.ok(!/\b(click|mouse|press [A-Z])\b/i.test(line + ' ' + hint), 'touch wording speaks of a mouse or key: ' + line + ' ' + hint);
     else assert.ok(!/\b(tap|finger|thumb stick)\b/i.test(line + ' ' + hint), 'computer wording speaks of touch: ' + line + ' ' + hint);
   }
   assert.deepEqual(clean(V.tutSteps.map(r => r.gems || 0)), [0, 0, 0, 0, 1, 0, 0, 0, 5], '1 gem at step 5 and 5 at the end');
+  // SPEC-168: with a controller, the controller's words (no hint); with lock-on off, the straw targets without LOCK
+  const P = load(rules, { ctlUsed: true }), sw = P.tutSteps[7];
+  assert.equal(P.tutLine(sw, true, {}), 'Press R3 to lock on, then hit with R2. Press R3 again for the next one!');
+  assert.equal(P.tutLine(sw, false, {}), 'Press R3 to lock on, then hit with R2. Press R3 again for the next one!');
+  assert.equal(P.tutHint(sw, false, {}), '');
+  assert.equal(P.tutLine(P.tutSteps[0], false, {}), 'Walk to the flag.', 'rows with no controller words keep theirs');
+  const O = load(rules, { lockAllowed: () => false }), so = O.tutSteps[7];
+  assert.deepEqual([O.tutLine(so, true, {}), O.tutHint(so, true, {}), O.tutHint(so, false, {})], ['Try your sword on the straw targets. Monsters never hurt you.', 'Choose the sword and tap a target.', 'Choose the sword and click a target.']);
+  assert.equal(sw.glow, 'lock', 'the LOCK button glows (TUT_GLOW)');
+  assert.equal(sw.mark, 'target');
   assert.deepEqual(clean(V.VITAL_SAYS), { done: 'Well done!', walk: 'I will walk with you!', bye: 'Have fun! Call me back any time.' });
 });
 
@@ -63,7 +74,7 @@ test('a step is done only by doing it: its own action, never a tick of the clock
     gem: S => V.tutSteps[4].done(S, { type: 'dig', ...mark }),
     build: S => V.tutSteps[5].done(S, { type: 'place' }),
     bag: S => V.tutSteps[6].done(S, { type: 'bag', open: true }) === false && S.half === true && V.tutSteps[6].done(S, { type: 'bag', open: false }),
-    sword: S => !V.tutSteps[7].done(S, { type: 'hit' }) && !V.tutSteps[7].done(S, { type: 'hit' }) && V.tutSteps[7].done(S, { type: 'hit' }),
+    sword: S => [0, 0, 0, 1, 1].every(t => !V.tutSteps[7].done(S, { type: 'hit', t })) && V.tutSteps[7].done(S, { type: 'hit', t: 1 }),   // SPEC-168: both targets, 3 hits each
     finish: S => V.tutSteps[8].done(S, { type: 'ok' }),
   };
   for (const row of V.tutSteps) {
@@ -72,6 +83,8 @@ test('a step is done only by doing it: its own action, never a tick of the clock
     for (const ev of others) if (!(row.id === 'build' && ev.type === 'place')) assert.equal(row.done(S, ev), false, row.id + ' was done by ' + ev.type);
     assert.equal(does[row.id]({ mark }), true, row.id + ' is not done by its own action');
   }
+  // SPEC-168: six hits on one straw target are not enough: both are hit 3 times
+  { const S = {}; for (let k = 0; k < 6; k++) assert.equal(V.tutSteps[7].done(S, { type: 'hit', t: 0 }), false, 'one target hit ' + (k + 1) + ' times'); assert.equal(V.tutSteps[7].done(S, { type: 'hit', t: 1 }), false); assert.equal(V.tutSteps[7].done(S, { type: 'hit', t: 1 }), false); assert.equal(V.tutSteps[7].done(S, { type: 'hit', t: 1 }), true); }
   // Vital on the screen is not enough for step 2: the child has to have turned the view
   assert.equal(V.tutSteps[1].done({}, { type: 'tick', f: { ...f, vitalSeen: true, turned: 0.1 } }), false);
   // closing the bag without having opened it in this step does not count
@@ -81,16 +94,17 @@ test('a step is done only by doing it: its own action, never a tick of the clock
   assert.deepEqual([V.TUT_HINT_BIG, V.TUT_NEXT], [60, 120], 'the larger hint after a minute, the Next button after two');
 });
 
-test('six first-time lessons, in the spec\'s words, each starting only when its moment comes', () => {
-  assert.deepEqual(clean(V.tutLessons.map(r => r.id)), ['swim', 'bagfull', 'quiz', 'home', 'save', 'market']);
+test('seven first-time lessons, in the spec\'s words, each starting only when its moment comes (lock-on: SPEC-168)', () => {
+  assert.deepEqual(clean(V.tutLessons.map(r => r.id)), ['swim', 'bagfull', 'quiz', 'home', 'save', 'market', 'lockon']);
   assert.deepEqual(clean(V.tutLessons.map(r => V.tutLine(r, true, {}))), [
     'In water, hold JUMP to swim up.', 'Your bag is full! Open it and tap Drop to make room.', 'Look, a friend with a ?! Walk to it and tap it.',
-    'Far from home? The purple Travel button takes you back to the start.', 'Your game saves by itself. Next time, tap Load my game.', 'This castle has a market! Walk to a seller and tap them.']);
+    'Far from home? The purple Travel button takes you back to the start.', 'Your game saves by itself. Next time, tap Load my game.', 'This castle has a market! Walk to a seller and tap them.', 'Tap LOCK to lock on to a monster. Tap it again for the next one.']);
   assert.deepEqual(clean(V.tutLessons.map(r => V.tutLine(r, false, {}))), [
     'In water, hold Space to swim up.', 'Your bag is full! Open it and click Drop to make room.', 'Look, a friend with a ?! Walk to it and click it.',
-    'Far from home? The purple Travel button takes you back to the start.', 'Your game saves by itself. Next time, tap Load my game.', 'This castle has a market! Walk to a seller and click them.']);
-  const none = { deep: false, bagFull: false, quizFriend: false, fromStart: 150, played: 299, courtyard: false };
-  const when = { swim: { deep: true }, bagfull: { bagFull: true }, quiz: { quizFriend: true }, home: { fromStart: 150.5 }, save: { played: 300 }, market: { courtyard: true } };
+    'Far from home? The purple Travel button takes you back to the start.', 'Your game saves by itself. Next time, tap Load my game.', 'This castle has a market! Walk to a seller and click them.', 'Press R to lock on to a monster. Press it again for the next one.']);
+  assert.equal(load(rules, { ctlUsed: true }).tutLine(V.tutLessons[6], false, {}), 'Press R3 to lock on to a monster. Press it again for the next one.');
+  const none = { deep: false, bagFull: false, quizFriend: false, fromStart: 150, played: 299, courtyard: false, lockNear: false };
+  const when = { swim: { deep: true }, bagfull: { bagFull: true }, quiz: { quizFriend: true }, home: { fromStart: 150.5 }, save: { played: 300 }, market: { courtyard: true }, lockon: { lockNear: true } };
   for (const row of V.tutLessons) {
     assert.equal(!!row.starts(none), false, row.id + ' starts with nothing happening');
     assert.equal(!!row.starts({ ...none, ...when[row.id] }), true, row.id + ' does not start at its moment');
@@ -105,7 +119,8 @@ test('six first-time lessons, in the spec\'s words, each starting only when its 
   assert.equal(L('swim').done({}, { type: 'tick', f: { water: false, y: 5 } }), true);
   assert.deepEqual(['bagfull', 'quiz', 'home', 'save', 'market'].map(id => ['drop', 'quiz', 'ok', 'ok', 'seller'].map(type => L(id).done({}, { type }))),
     [[true, false, false, false, false], [false, true, false, false, false], [false, false, true, true, false], [false, false, true, true, false], [false, false, false, false, true]]);
-  for (const id of ['bagfull', 'quiz', 'home', 'save', 'market']) assert.equal(L(id).done({}, { type: 'tick', f: {} }), false, id + ' was done by waiting');
+  for (const id of ['bagfull', 'quiz', 'home', 'save', 'market', 'lockon']) assert.equal(L(id).done({}, { type: 'tick', f: {} }), false, id + ' was done by waiting');
+  assert.deepEqual([L('lockon').done({}, { type: 'lock' }), L('lockon').done({}, { type: 'hit' }), L('lockon').doneBy], [true, false, 'lock'], 'the lock-on lesson is done by the first lock, shown or not');
   assert.deepEqual(clean(V.tutLessons.filter(r => r.ok).map(r => r.id)), ['home', 'save'], 'only these two end with OK');
 });
 
@@ -133,7 +148,7 @@ test('grows with the game: a new row works with no other change', () => {
     "  { id: 'torch', kind: 'lesson', touch: 'It is dark! Tap your torch.', keys: 'It is dark! Press T.', ok: true, starts: f => f.dark, done: (S, ev) => ev.type === 'ok' },\n");
   assert.notEqual(more, rules, 'the end of the list was not found');
   const W = load(more), v = W.vitalFrom({ adv: 'done', les: ['torch', 'nonsense'] });
-  assert.equal(W.tutLessons.length, 7);
+  assert.equal(W.tutLessons.length, 8);
   assert.deepEqual(clean(v.les), ['torch'], 'the device remembers the new lesson');
   const row = W.tutLessonDue(W.vitalFrom({ adv: 'done' }), { dark: true }, { count: 0, gap: 0 });
   assert.equal(row.id, 'torch');

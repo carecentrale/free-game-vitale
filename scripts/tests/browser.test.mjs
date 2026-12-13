@@ -2645,11 +2645,15 @@ test('first adventure: each of the nine steps is done only by doing it, never by
       t.bag(true); out.half = [here(), t.now.half, /Close it again\./.test(t.bar)];
       t.bag(false); out.ids.push(here());                                                           // 7 open and close the bag
       m = t.now.mark; out.target = !!(m && m.target);
-      const c = t.reach(9).find(c => { const d = Math.hypot(c.x - m.x, c.z - m.z); return d > 0 && d <= 1.5; });
-      if (c) g.setPos(c.x + 0.5, c.y + 0.05, c.z + 0.5);
-      run(1);
-      t.targetTap(); t.targetTap(); out.swing = t.now.hits;   // a swing takes a moment: a faster tap does not hit again
-      run(1); t.targetTap(); out.two = [here(), t.now.hits]; run(1); t.targetTap(); out.ids.push(here());   // 8 three hits
+      const tg = t.targets; out.targets = [tg.length, tg.length === 2 ? +Math.hypot(tg[0].x - tg[1].x, tg[0].z - tg[1].z).toFixed(1) : 0, tg[1] && tg[1].same];   // SPEC-168: two straw targets about 4 apart
+      const near = tt => { const c = t.reach(12).find(c => { const d = Math.hypot(c.x - tt.x, c.z - tt.z); return d > 0 && d <= 1.5; }); if (c) g.setPos(c.x + 0.5, c.y + 0.05, c.z + 0.5); run(1); };
+      near(tg[0]);
+      t.targetTap(0); t.targetTap(0); out.swing = t.now.hits;   // a swing takes a moment: a faster tap does not hit again
+      run(1); t.targetTap(0); out.two = [here(), t.now.hits]; run(1); t.targetTap(0); out.oneDone = [here(), t.now.hits];   // one target hit 3 times is not enough
+      run(1); t.targetTap(0); out.fourth = t.targets[0].hits;
+      near(t.targets[1]);
+      for (let k = 0; k < 3; k++) { run(1); t.targetTap(1); }
+      out.ids.push(here());   // 8 both targets hit 3 times
       out.gems = t.gems - gems0;
       run(1);
       out.card = { kind: t.card, text: g.tipText, paused: g.paused, goals: [...document.querySelectorAll('#tipPanel .tgoal')].map(e => e.lastChild.textContent), pics: document.querySelectorAll('#tipPanel .tgoal svg').length, typing: document.querySelectorAll('#tipPanel input,#tipPanel textarea,#tipPanel select').length };
@@ -2680,6 +2684,8 @@ test('first adventure: each of the nine steps is done only by doing it, never by
     assert.equal(r.target, true);
     assert.equal(r.swing, 1);
     assert.deepEqual(r.two, ['sword', 2]);
+    assert.deepEqual(r.oneDone, ['sword', 3], 'one target hit 3 times does not finish step 8 (SPEC-168)');
+    assert.equal(r.targets[0], 2); if (!r.targets[2]) assert.ok(r.targets[1] >= 2 && r.targets[1] <= 6, 'the two straw targets are about 4 blocks apart: ' + r.targets[1]);
     assert.equal(r.gems, 6, '1 gem from step 5 and 5 at the end');
     assert.equal(r.card.kind, 'next');
     assert.equal(r.card.text, 'Here is what adventurers do:');
@@ -9855,3 +9861,64 @@ test('0.6.346: Q opens Quests, numbers pick a quest, C opens Companions', { skip
     await page.waitForFunction(() => !gameTest.questKeys.open, null, { timeout: 3000 });
   }, { saves: [localGame()] });
 });
+
+test('SPEC-168: R locks the nearest monster and again the next one, Tab too without moving the focus; a click anywhere hits it within reach, far it says Get closer!; the ring shows; Esc lets go', { skip: !chromium, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const setup = await page.evaluate(() => {
+      const g = window.gameTest;
+      g.setYaw(0); g.settleCamera();
+      for (const old of g.enemies.splice(0)) if (old.group.parent) old.group.parent.remove(old.group);
+      if (!g.enemyNear('goblin', 0, -2)) return { error: 'no room for the first goblin' };
+      window.__a = g.enemies[g.enemies.length - 1];
+      if (!g.enemyNear('goblin', 3, -6)) return { error: 'no room for the second goblin' };
+      window.__b = g.enemies[g.enemies.length - 1];
+      for (const en of [window.__a, window.__b]) { en.hp = 50; en.speed = 0; }
+      return { n: g.enemies.length };
+    });
+    assert.equal(setup.error, undefined, setup.error);
+    const who = () => page.evaluate(() => { const t = window.gameTest.lock.target; return t ? (t.ref === window.__a ? 'a' : t.ref === window.__b ? 'b' : t.what) : null; });
+    await page.keyboard.press('KeyR');
+    assert.equal(await who(), 'a', 'R: the nearest');
+    const ring = await page.evaluate(() => window.gameTest.lock.ring());
+    assert.equal(ring.shown, true);
+    assert.ok(Math.abs(ring.hsl.h * 360 - 30) < 1, 'soft orange under a monster');
+    await page.keyboard.press('KeyR');
+    assert.equal(await who(), 'b', 'R again: the next');
+    const focus = await page.evaluate(() => document.activeElement && document.activeElement.tagName);
+    await page.keyboard.press('Tab');
+    assert.equal(await who(), 'a', 'Tab: the next, back to the first');
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.tagName), focus, 'Tab did not move the browser focus');
+    // a click on the sky, far from the goblin on screen, hits the locked goblin within reach
+    const hit = await page.evaluate(() => {
+      const g = window.gameTest, c = document.querySelector('body > canvas'), a = window.__a, hp = a.hp;
+      g.lock.tick(0.05);
+      const ev = t => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: Math.round(innerWidth * 0.12), clientY: Math.round(innerHeight * 0.2), pointerId: 5, button: 0, pointerType: 'mouse' }));
+      ev('pointerdown'); ev('pointerup');
+      return { before: hp, after: a.hp, digging: !!g.digging };
+    });
+    assert.equal(hit.after, hit.before - 1, 'the locked goblin is hit: ' + JSON.stringify(hit));
+    assert.equal(hit.digging, false);
+    await page.keyboard.press('KeyR');
+    assert.equal(await who(), 'b');
+    const far = await page.evaluate(() => {
+      const g = window.gameTest, c = document.querySelector('body > canvas'), b = window.__b, hp = b.hp;
+      g.stepFrames(Array(8).fill(0.05));
+      const ev = t => c.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: Math.round(innerWidth * 0.12), clientY: Math.round(innerHeight * 0.2), pointerId: 6, button: 0, pointerType: 'mouse' }));
+      ev('pointerdown'); ev('pointerup');
+      return { before: hp, after: b.hp, msg: g.msg, face: g.heroYaw(), want: Math.atan2(b.x - g.pos[0], b.z - g.pos[2]) };
+    });
+    assert.equal(far.after, far.before, 'out of reach: no hit');
+    assert.match(far.msg, /Get closer!/);
+    assert.ok(Math.abs(Math.atan2(Math.sin(far.face - far.want), Math.cos(far.face - far.want))) < 0.05, 'the hero faces the locked goblin: ' + JSON.stringify(far));
+    await page.keyboard.press('Escape');
+    assert.equal(await who(), null, 'Esc lets go');
+    assert.equal(await page.evaluate(() => !!document.querySelector('#quit:not(.hide)') && getComputedStyle(document.getElementById('quit')).display !== 'none'), false, 'and opens nothing');
+    assert.equal(await page.evaluate(() => window.gameTest.lock.ring().shown), false);
+    // turned off in Settings, Controls: R locks nothing
+    await page.evaluate(() => window.gameTest.lock.mine('on', false));
+    await page.keyboard.press('KeyR');
+    assert.equal(await who(), null);
+    await page.evaluate(() => window.gameTest.lock.mine('on', true));
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }, { saves: [localGame()] }));

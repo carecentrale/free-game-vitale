@@ -1,1 +1,3 @@
-Nights are a little brighter, so you can see the land around you. Moody and Bright in Settings move up too.
+Lock on! Press R (or tap LOCK) to put a glowing ring under the nearest monster. Your hits and fireballs go to it. Press again for the next one.
+With no monster near, lock on to a seller, a quiz friend, a humstone or a chest, then press E to use it. Settings, Controls can turn lock-on off.
+Vital's step 8 now has two straw targets to practise locking on.

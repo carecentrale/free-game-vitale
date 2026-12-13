@@ -197,7 +197,7 @@ test('the guide: a list that stays in view on a computer, "Jump to a part" on a 
   assert.equal((guide.match(/<a class="top" href="#main">Back to top<\/a>/g) || []).length, parts.length);
   assert.match(guide, /<section class="part grown">\n  <h2 id="grownups">/);
   parts.forEach((p, i) => assert.ok(guide.includes(`<h2 id="${p.id}">${i + 1}. `), 'numbering: ' + p.id));
-  for (const f of ['controls-phone-travel', 'controls-computer-travel']) {   // SPEC-136: the 3D hero; SPEC-132: the button named Travel
+  for (const f of ['controls-phone-lock', 'controls-computer-travel']) {   // SPEC-136: the 3D hero; SPEC-132: the button named Travel; SPEC-168: LOCK
     assert.ok(guide.includes(`src="/guide/${f}.webp"`));
     assert.ok(KB(`www/guide/${f}.webp`) < 150);
   }
@@ -206,7 +206,7 @@ test('the guide: a list that stays in view on a computer, "Jump to a part" on a 
 
 test('the controls pictures name the game\'s own buttons (scripts/site-shots.mjs retakes them)', () => {
   const shots = read('scripts/site-shots.mjs');
-  for (const id of ['stick', 'bJ', 'bH1', 'qb', 'bagBtn', 'teleBtn', 'powersBtn', 'mapBtn', 'settingsBtn', 'viewBtn', 'chatBtn'])
+  for (const id of ['stick', 'bJ', 'bRun', 'bLock', 'bH1', 'qb', 'bagBtn', 'teleBtn', 'powersBtn', 'mapBtn', 'settingsBtn', 'viewBtn', 'chatBtn'])
     assert.ok(game.includes(`id="${id}"`) && shots.includes(`'#${id}'`), 'button ' + id);
   assert.ok(read('CLAUDE.md').includes('scripts/site-shots.mjs'), 'CLAUDE.md release steps name the pictures script');
 });

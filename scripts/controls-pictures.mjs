@@ -8,7 +8,7 @@ const game = fs.readFileSync('build/prototype-3d-v7.html', 'utf8');
 const A = '// ---- Game controllers (', Z = '// ---- end of game controllers ----';
 const block = game.slice(game.indexOf(A), game.indexOf(Z));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ctx = { esc, txt: s => s, isTouch: false, navigator: {}, addEventListener() {}, PAGE_WORDS: { jump: 'JUMP', run: 'RUN' }, console };
+const ctx = { esc, txt: s => s, isTouch: false, navigator: {}, addEventListener() {}, PAGE_WORDS: { jump: 'JUMP', run: 'RUN', lock: 'LOCK' }, lockAllowed: () => true, console };
 vm.createContext(ctx);
 const out = vm.runInContext(block + '\n;({ keys: ctlKeysHtml(), touch: ctlTouchHtml(), pad: ctlPadHtml(true) })', ctx);
 const pics = `<div class="ctlpics">

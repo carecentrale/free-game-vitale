@@ -208,7 +208,7 @@ test('wired into the game: saved, loaded, drawn every frame, the Quests tab, the
   assert.match(game, /team \+ catQuestHtml\(\) \+ errHtml/); assert.match(game, /return dunNowHtml\(\) \+ catQuestHtml\(\) \+ errHtml/);   // 0.6.280: the dungeon being played now comes first
   assert.match(game, /\{ id: 'catapult', nogems: true, levels: \(\) => CAT\.badges, count: \(\) => catHero\.hits/);
   assert.match(game, /names: \['Steady Arm', 'Sure Shot', 'Far Flinger', 'Range Champion'\]/);
-  assert.match(game, /catKey\(e\) \|\| \(e\.code === 'KeyE' && staffKeyE\(\)\)\)\) \{ e\.preventDefault\(\); return; \}/);   // 0.6.243: then E for the castle staff
+  assert.match(game, /catKey\(e\) \|\| \(e\.code === 'KeyE' && \(lockUse\(\) \|\| staffKeyE\(\)\)\)\)\) \{ e\.preventDefault\(\); return; \}/);   // 0.6.243: then E for the castle staff (SPEC-168: first a locked friendly thing)
   assert.match(game, /if \(catAt\) \{ if \(catWalkOff\(\)\) catStepAway\(stick\.x \|\| stick\.z \? 'stick' : 'keys'\); else sx = sz = 0; \}/);
   // 0.6.317: Esc with a card open closes the card, and every step away says why
   assert.match(game, /if \(catAt && !mapOpen && !logOpen && !anyPanelOpen\(\)\) \{ catStepAway\('back'\); return; \}/);

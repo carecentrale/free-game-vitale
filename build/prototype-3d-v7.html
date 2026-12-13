@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.348">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.349">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -281,6 +281,14 @@
   #bRun.wait{opacity:.4}
   body.phone #bRun{right:calc(12px + clamp(64px,20vmin,88px) + 10px);bottom:14px;width:clamp(48px,15vmin,62px);height:clamp(48px,15vmin,62px);font-size:12px}
   body.catOn #bRun{display:none!important}
+  /* Lock on (SPEC-168): LOCK beside JUMP and RUN, lit while something is locked */
+  #bLock{right:176px;bottom:14px;width:62px;height:62px;border-radius:50%;font-size:12px;padding:0 2px;box-sizing:border-box;text-align:center;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+  #bLock svg{width:24px;height:24px;pointer-events:none}
+  #bLock .lw{pointer-events:none}
+  #bLock.on{background:rgba(232,163,58,.8);box-shadow:0 0 10px 2px #ffd08a}
+  body.phone #bLock{right:calc(12px + clamp(64px,20vmin,88px) + 18px + clamp(48px,15vmin,62px));bottom:14px;width:clamp(48px,15vmin,62px);height:clamp(48px,15vmin,62px);font-size:10px}
+  body.phone #bLock svg{width:18px;height:18px}
+  body.catOn #bLock{display:none!important}
   /* Game controllers (SPEC-144): the touch controls hide while a controller is used; the aim dot in the middle */
   body.ctlOn #pad{display:none!important}
   #ctlDot{display:none;position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.45);z-index:4;pointer-events:none}
@@ -861,6 +869,7 @@ var t=document.getElementById('spTip');if(t)t.textContent=L[i];window.SAFETY_LIN
   <div id="stick"><div id="knob"></div></div>
   <div class="btn" id="bJ" style="right:14px;bottom:14px;width:80px">JUMP</div>
   <div class="btn" id="bRun">RUN</div>
+  <div class="btn" id="bLock"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="#fff" stroke-width="2"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg><span class="lw">LOCK</span></div>
   <div class="hb" id="bSpell" style="display:none"><span class="sw"></span></div>
   <div class="hb empty" id="bH2"></div>
   <div class="hb empty" id="bH1"></div>
@@ -10658,8 +10667,9 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   runKeyDown(e);   // Shift, or W tapped twice: run (SPEC-143)
   // Q opens Quests, C Companions; with Quests open, 1 to 9 pick the quest with that number (Quest keys, 0.6.346)
+  if (!(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) && (e.code === 'KeyR' || e.code === 'Tab') && lockKey(e)) { e.preventDefault(); return; }   // R or Tab: lock on (SPEC-168)
   if (!(e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) && (((e.code === 'KeyQ' || e.code === 'KeyC') && qkTab(e)) || (/^Digit[1-9]$/.test(e.code) && qkPick(e)))) { e.preventDefault(); return; }
-  if (!(e.target && e.target.tagName === 'INPUT') && (catKey(e) || (e.code === 'KeyE' && staffKeyE()))) { e.preventDefault(); return; }   // at a catapult (0.6.195, SPEC-103): aim keys; E steps up
+  if (!(e.target && e.target.tagName === 'INPUT') && (catKey(e) || (e.code === 'KeyE' && (lockUse() || staffKeyE())))) { e.preventDefault(); return; }   // at a catapult (0.6.195, SPEC-103): aim keys; E steps up
   if (/^Digit[1-6]$/.test(e.code)) selectSlot(+e.code.slice(5) - 1);
   if (e.code === 'KeyB') toggleBag();
   if (e.code === 'KeyV' && !e.repeat) setView(viewMode === 'eyes' ? 'back' : 'eyes');
@@ -11107,7 +11117,7 @@ function selectSlot(i) {
 // wizard) are filled from this table again whenever the language changes. PAGE_PLACES says where each line goes; only an
 // element's first words are changed, so a dot or icon inside it stays.
 const PAGE_WORDS = langTable('page', {
-  powers: 'Powers', map: 'Map', settings: 'Settings', view: 'View', jump: 'JUMP', run: 'RUN',
+  powers: 'Powers', map: 'Map', settings: 'Settings', view: 'View', jump: 'JUMP', run: 'RUN', lock: 'LOCK',
   tabLog: 'Activity log', tabQuests: 'Quests', tabMine: 'My World', tabWorlds: 'Worlds', tabComp: 'Companions',
   quitAsk: 'Quit the game?', quitSaved: 'Your game is saved first.', quitYes: 'Save and quit', quitLogOff: 'Log off (pick another game)', quitNo: 'Keep playing',
   wizBack: 'Back', wizNext: 'Next',
@@ -11115,7 +11125,7 @@ const PAGE_WORDS = langTable('page', {
   mapM: 'Map (M)', viewName: 'Change view', viewV: 'Change view (V)' });
 // where each line goes: a selector, then the attribute (none: the element's first words)
 const PAGE_PLACES = [
-  ['#powersBtn .pl', 'powers'], ['#mapBtn', 'map'], ['#settingsBtn', 'settings'], ['#viewBtn .pl', 'view'], ['#bJ', 'jump'], ['#bRun', 'run'],
+  ['#powersBtn .pl', 'powers'], ['#mapBtn', 'map'], ['#settingsBtn', 'settings'], ['#viewBtn .pl', 'view'], ['#bJ', 'jump'], ['#bRun', 'run'], ['#bLock .lw', 'lock'],
   ['#logTabLog', 'tabLog'], ['#logTabQuests', 'tabQuests'], ['#logTabMine', 'tabMine'], ['#logTabWorlds', 'tabWorlds'], ['#logTabComp', 'tabComp'],
   ['#quit > div:nth-of-type(1)', 'quitAsk'], ['#quit > div:nth-of-type(2)', 'quitSaved'], ['#quitYes', 'quitYes'], ['#quitLogOff', 'quitLogOff'], ['#quitNo', 'quitNo'],
   ['#wizBack', 'wizBack'], ['#wizNext', 'wizNext'],
@@ -11349,6 +11359,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.349', title: 'Lock on to a target', items: [
+    'Lock on! Press R (or tap LOCK) to put a glowing ring under the nearest monster. Your hits and fireballs go to it. Press again for the next one.',
+    'With no monster near, lock on to a seller, a quiz friend, a humstone or a chest, then press E to use it. Settings, Controls can turn lock-on off.',
+    'Vital\'s step 8 now has two straw targets to practise locking on.',
+  ] },
   { v: '0.6.348', title: 'Brighter nights', items: [
     'Nights are a little brighter, so you can see the land around you. Moody and Bright in Settings move up too.',
   ] },
@@ -12706,6 +12721,7 @@ settingsEl.addEventListener('click', e => {
   else if (e.target.closest('[data-units]')) { setUnits(e.target.closest('[data-units]').dataset.units); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (dnSettingsTap(e.target)) { sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }   // SPEC-156
   else if (e.target.closest('[data-cdetail]')) { setCastleDetail(e.target.closest('[data-cdetail]').dataset.cdetail); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
+  else if (e.target.closest('#lockSwitch') || e.target.closest('#lockCamSwitch')) { const k = e.target.closest('#lockSwitch') ? 'on' : 'cam'; setLockMine(k, !lockMine[k]); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }   // SPEC-168
   else if (e.target.closest('#mouseLookSwitch')) { setMouseLook(!mseOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('#tapGoSwitch')) { setTapGo(!tapGoOn); sfx('tap'); const top = settingsEl.scrollTop; renderSettings(); settingsEl.scrollTop = top; }
   else if (e.target.closest('[data-look-normal]')) { const k = e.target.closest('[data-look-normal]').dataset.lookNormal; if (setLookSpeed(k, LOOK_NORMAL)) logEvent('look_speed_changed', k + ' ' + (LOOK_NORMAL + 1)); sfx('tap'); }
@@ -12799,6 +12815,7 @@ function backAction() {
   else if (settingsOpen && ctlTab) ctlScreen(null);   // Controls (SPEC-144): back to the Settings list
   else if (settingsOpen) toggleSettings(false);
   else if (bagOpen) toggleBag(false);
+  else if (lockT) lockLetGo('esc');   // locked on (SPEC-168): Esc lets go
   else if (tutRunning()) vitalCard('stop');   // during a step: Stop the help adventure?, never a silent close (SPEC-041)
   else toggleQuit(true);
 }
@@ -14501,6 +14518,7 @@ function fireAt(x, y) {
     aimEnemy: a && a.enemy ? a.enemy.kind : null, origin: [px, +(py + HH * 0.7).toFixed(3), pz] };
   const lt = lessonTargetAt(x, y);   // Mirelo's lesson target (0.6.93): a tap on it sends the fireball to it
   if (lt) return castFireball(new THREE.Vector3(lt.x - px, lt.y - (py + HH * 0.7), lt.z - pz));
+  if (lockCast()) return;   // locked on (SPEC-168): the fireball flies to the locked monster and follows it
   const hitEnemy = (a && a.enemy) || enemyAt(x, y);
   if (hitEnemy) {
     // Aim at the middle of the enemy you hit, so the fireball flies to it
@@ -14964,10 +14982,12 @@ canvas.addEventListener('pointerdown', e => {
   // A press on Vital or on the straw target never digs, builds or casts (0.6.129, SPEC-041)
   pendingPal = !pendingFriend && !!palAt(e.clientX, e.clientY);
   if (pendingPal) return;
-  if (tutTargetAt(e.clientX, e.clientY)) { digging = null; tutTargetTap(); return; }
+  const tutTT = tutTargetAt(e.clientX, e.clientY);
+  if (tutTT) { digging = null; tutTargetTap(tutTT); return; }
   // A press on a merchant's cart never digs or fights: if it was a tap, the trades open on release (0.6.77)
   pendingMerchant = merchantAt(e.clientX, e.clientY);
   if (pendingMerchant) return;
+  if (lockTap(e)) return;   // locked on (SPEC-168): the tap hits the locked monster within reach, or says "Get closer!"
   // A press on a bird never digs, builds, fights or casts: if it was a tap, its fun fact opens on release (0.6.98, SPEC-037)
   pendingNc = ncTapAt(e.clientX, e.clientY);   // SPEC-162: a press on a night creature never digs, builds, fights or casts
   if (pendingNc) return;
@@ -14984,7 +15004,7 @@ canvas.addEventListener('pointerdown', e => {
   // The Spell button is lit: this tap only casts. It does not dig, build or hit (0.6.74)
   if (spellArmed) { pendingCast = { x: e.clientX, y: e.clientY }; return; }
   if (defOf(held()) && defOf(held()).kind === 'spell') { pendingCast = { x: e.clientX, y: e.clientY }; return; }
-  const a = aim(e);
+  const a = lockAimed(e) || aim(e);   // locked on a monster within reach (SPEC-168): the tap hits it, wherever it lands
   if (!a) { sbPend = { id: e.pointerId }; return; }   // nothing under the finger: a tap on the sky opens its card on release (SPEC-159)
   if (a.enemy) {
     if (swordGap(a.enemy) > SWORD_REACH) { say('Too far away! Get closer.'); return; }
@@ -15530,8 +15550,11 @@ const TUT_ROWS = [
     done: (S, ev) => ev.type === 'place' },
   { id: 'bag', kind: 'step', touch: 'Open your bag to see your things.', then: 'Close it again.', hintT: 'Tap Bag.', hintK: 'Press B.', glow: 'bag',
     done: (S, ev) => { if (ev.type !== 'bag') return false; if (ev.open) { S.half = true; return false; } return !!S.half; } },
-  { id: 'sword', kind: 'step', touch: 'Try your sword on the straw target. Monsters never hurt you.', hintT: 'Choose the sword and tap the target.', hintK: 'Choose the sword and click the target.', glow: 'sword', mark: 'target',
-    done: (S, ev) => { if (ev.type === 'hit') S.hits = (S.hits || 0) + 1; return (S.hits || 0) >= 3; } },
+  // SPEC-168: two straw targets about 4 blocks apart, each hit 3 times; lock-on taught (off: the old words, lockOff)
+  { id: 'sword', kind: 'step', touch: 'Tap LOCK to lock on to a straw target, then hit it with your sword. Tap LOCK again for the next one!', keys: 'Lock on to a straw target, then hit it with your sword. Press R again for the next one!',
+    pad: 'Press R3 to lock on, then hit with R2. Press R3 again for the next one!', hintT: 'Choose the sword. Tap LOCK, then tap.', hintK: 'Choose the sword. Press R, then click.', glow: 'lock', mark: 'target',
+    lockOff: 'Try your sword on the straw targets. Monsters never hurt you.', offHintT: 'Choose the sword and tap a target.', offHintK: 'Choose the sword and click a target.',
+    done: (S, ev) => { if (ev.type === 'hit') { S.by = S.by || [0, 0]; S.by[ev.t ? 1 : 0]++; S.hits = S.by[0] + S.by[1]; } return !!S.by && S.by[0] >= 3 && S.by[1] >= 3; } },
   { id: 'finish', kind: 'step', touch: 'You did it! Here are 5 gems.', gems: 5, card: 'next',
     done: (S, ev) => ev.type === 'ok' },
   { id: 'swim', kind: 'lesson', touch: 'In water, hold JUMP to swim up.', keys: 'In water, hold Space to swim up.', glow: 'jump',
@@ -15546,6 +15569,10 @@ const TUT_ROWS = [
     starts: f => f.played >= 300, done: (S, ev) => ev.type === 'ok' },
   { id: 'market', kind: 'lesson', touch: 'This castle has a market! Walk to a seller and tap them.', keys: 'This castle has a market! Walk to a seller and click them.', mark: 'seller',
     starts: f => f.courtyard, gone: f => !f.courtyard, done: (S, ev) => ev.type === 'seller' },
+  // SPEC-168: for a hero who finished the adventure before lock-on came; doneBy: any lock marks it done, shown or not
+  { id: 'lockon', kind: 'lesson', touch: 'Tap LOCK to lock on to a monster. Tap it again for the next one.', keys: 'Press R to lock on to a monster. Press it again for the next one.',
+    pad: 'Press R3 to lock on to a monster. Press it again for the next one.', glow: 'lockbtn', doneBy: 'lock',
+    starts: f => f.lockNear, gone: f => !f.lockNear, done: (S, ev) => ev.type === 'lock' },
   // The First dive (0.6.183, SPEC-099): five steps of their own (kind 'dive'), on the same bar. speaker: whose face the bar
   // shows (Vital when left out; Dunna Deepwick below); below: the step happens in the Underhum; noNext: no Next button (the
   // step is the way down or the chest at the bottom, which Next cannot do for the child; Skip is always there); arrow: the quest
@@ -15588,8 +15615,10 @@ const VITAL_SAYS = { done: 'Well done!', walk: 'I will walk with you!', bye: 'Ha
 const tutSteps = TUT_ROWS.filter(r => r.kind === 'step'), tutLessons = TUT_ROWS.filter(r => r.kind === 'lesson'), tutDive = TUT_ROWS.filter(r => r.kind === 'dive');
 const tutRow = id => TUT_ROWS.find(r => r.id === id) || null;
 // The line and the hint of a row, in touch wording or computer wording
-const tutLine = (row, touchScreen, S) => { const t = S && S.alt && row.alt ? row.alt : S && S.half && row.then ? row.then : row.touch; return touchScreen || !row.keys || t !== row.touch ? t : row.keys; };
-const tutHint = (row, touchScreen, S) => (S && S.half && row.then) ? '' : (touchScreen ? row.hintT : row.hintK || row.hintT) || '';
+// SPEC-168: a controller's words (pad) while a controller is used; a row's lockOff words while lock-on is off
+const tutPadNow = row => !!row.pad && ctlUsed;
+const tutLine = (row, touchScreen, S) => { if (row.lockOff && !lockAllowed()) return row.lockOff; const t = S && S.alt && row.alt ? row.alt : S && S.half && row.then ? row.then : row.touch; if (t === row.touch && tutPadNow(row)) return row.pad; return touchScreen || !row.keys || t !== row.touch ? t : row.keys; };
+const tutHint = (row, touchScreen, S) => (S && S.half && row.then) ? '' : row.lockOff && !lockAllowed() ? (touchScreen ? row.offHintT : row.offHintK) || '' : tutPadNow(row) ? '' : (touchScreen ? row.hintT : row.hintK || row.hintT) || '';
 const tutSpoken = (row, touchScreen, S, hint) => [tutLine(row, touchScreen, S), hint === undefined ? tutHint(row, touchScreen, S) : hint].filter(Boolean).join(' ');
 // What the device remembers. on: the "Tips from Vital" switch (the first-time lessons). adv: the first adventure is 'new',
 // 'run' (begun, at step `step`), 'done' or 'stopped'. les: the lessons done. pal: Vital is 'with' the child or at 'rest'.
@@ -15780,11 +15809,16 @@ const TUT_MARK = {
     return { x: c.x, y: c.y - 1, z: c.z };
   },
   sparkle(S) { const m = TUT_MARK.glow(S, 0x66e0ff); if (m) m.sparkle = true; return m; },
+  // two straw targets about 4 blocks apart (SPEC-168), the first 3 to 5 blocks away; the second is left out only when there is no room
   target(S) {
-    const c = tutReach(7).filter(c => c.d >= 3 && c.d <= 5 && !tutBusyCell(c) && get(c.x, c.y + 1, c.z) === T.AIR).sort((a, b) => Math.abs(tutFront(a) - 1) - Math.abs(tutFront(b) - 1))[0] || tutReach(8).find(c => c.d >= 2);
+    const cells = tutReach(10), c = cells.filter(c => c.d >= 3 && c.d <= 5 && !tutBusyCell(c) && get(c.x, c.y + 1, c.z) === T.AIR).sort((a, b) => Math.abs(tutFront(a) - 1) - Math.abs(tutFront(b) - 1))[0] || cells.find(c => c.d >= 2);
     if (!c) return null;
-    const g = tutMarkAdd(tutTargetModel()); g.position.set(c.x + 0.5, c.y, c.z + 0.5); g.rotation.y = Math.atan2(px - c.x - 0.5, pz - c.z - 0.5);
-    return { x: c.x, y: c.y, z: c.z, target: g };
+    const c2 = cells.filter(o => o !== c && o.d >= 2 && !tutBusyCell(o) && get(o.x, o.y + 1, o.z) === T.AIR && Math.abs(o.y - c.y) <= 1).sort((a, b) => Math.abs(Math.hypot(a.x - c.x, a.z - c.z) - 4) - Math.abs(Math.hypot(b.x - c.x, b.z - c.z) - 4))[0];
+    const put = (o, i) => { const g = tutMarkAdd(tutTargetModel()); g.position.set(o.x + 0.5, o.y, o.z + 0.5); g.rotation.y = Math.atan2(px - o.x - 0.5, pz - o.z - 0.5); const t = { x: o.x, y: o.y, z: o.z, g, i, hits: 0, wob: 0 }; g.userData.tt = t; return t; };
+    const targets = [put(c, 0)];
+    if (c2 && Math.abs(Math.hypot(c2.x - c.x, c2.z - c.z) - 4) <= 2) targets.push(put(c2, 1));
+    if (targets.length < 2) { const t = targets[0]; targets.push({ ...t, i: 1, hits: 0, wob: 0, same: true }); }   // no room for two: the one target counts twice
+    return { x: c.x, y: c.y, z: c.z, target: targets[0].g, targets };
   },
   // the nearest seller of the castle the child is in
   seller(S) {
@@ -15804,6 +15838,9 @@ const TUT_GLOW = {
   tele: () => ({ el: teleBtn }),
   pick: () => tutHolds(txt('the pickaxe'), id => !!id && tplOf(id) === 'pick'),
   sword: () => tutHolds(txt('the sword'), id => !!(id && defOf(id) && defOf(id).kind === 'weapon')),
+  // SPEC-168: the sword first; with it ready, the LOCK button on a touch screen until something is locked
+  lock: () => { const r = TUT_GLOW.sword(); if (r.hint || !lockAllowed() || lockT) return r; return isTouch && tutShown(document.getElementById('bLock')) ? { el: document.getElementById('bLock') } : r; },
+  lockbtn: () => ({ el: isTouch && tutShown(document.getElementById('bLock')) ? document.getElementById('bLock') : null }),
   block: () => { const r = tutHolds('a block', id => !!(id && ITEMS[id] && ITEMS[id].kind === 'block' && inv[id] > 0)); if (r.hint) r.hint = txt('Put a block in your hand from the bag'); return r; },
   // the First dive (0.6.183, SPEC-099): the chat button, then the Quests tab, then Go on the gold First dive row
   quests: () => ({ el: logOpen ? document.getElementById('logTabQuests') : chatBtn }),
@@ -15995,26 +16032,35 @@ function palAt(x, y) {
 }
 const palSeen = () => { if (!pal) return false; const p = new THREE.Vector3(pal.x, pal.y + 0.8, pal.z).project(camera); return p.z < 1 && p.z > -1 && Math.abs(p.x) < 0.92 && Math.abs(p.y) < 0.95; };
 // ---- The straw target ----
+// The straw target under the screen point (the nearer one on screen), or null
 function tutTargetAt(x, y) {
-  const m = tut && tut.S.mark;
-  if (!m || !m.target) return false;
-  const mid = new THREE.Vector3(m.x + 0.5, m.y + 0.9, m.z + 0.5), c = mid.clone().project(camera);
-  if (c.z >= 1) return false;
-  const r = Math.max(44, 1.0 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
-  return Math.hypot(x - (c.x + 1) / 2 * innerWidth, y - (1 - c.y) / 2 * innerHeight) <= r;
+  let best = null;
+  for (const t of tutTargets()) {
+    if (t.same) continue;
+    const mid = new THREE.Vector3(t.x + 0.5, t.y + 0.9, t.z + 0.5), c = mid.clone().project(camera);
+    if (c.z >= 1) continue;
+    const r = Math.max(44, 1.0 * (innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360)) / camera.position.distanceTo(mid));
+    const d = Math.hypot(x - (c.x + 1) / 2 * innerWidth, y - (1 - c.y) / 2 * innerHeight);
+    if (d <= r && (!best || d < best.d)) best = { t, d };
+  }
+  return best ? best.t : null;
 }
 // A tap on the straw target with a sword in the hand or on a hand button: it wobbles, and at the third hit it falls over
 // and pops back up. The sword does not wear and no power grows: it is practice.
-function tutTargetTap() {
-  const m = tut.S.mark;
+function tutTargetTap(tt) {
+  const list = tutTargets();
+  if (!list.length) return;
+  let m = tt && list.includes(tt) ? tt : list.filter(t => !t.same).sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz))[0];
+  if (m.hits >= 3) { const other = list.find(t => t.hits < 3); if (other && other.same) m = other; }   // one target standing in for two
   if (Math.hypot(m.x + 0.5 - px, m.z + 0.5 - pz) > SWORD_REACH + 1.5) { say(txt('Too far away! Get closer.')); return; }
   const isWeapon = id => !!(id && defOf(id) && defOf(id).kind === 'weapon');
   if (!isWeapon(held()) && ![qb[0], qb[1]].some(isWeapon)) { say(txt('Put a sword on a hand button'), 2000); return; }
   if (swingCool > 0) return;
   swingT = 0.3; swingCool = 0.3;
   sfx('swing'); sfx('hit');
-  tut.S.wob = 0.5;
-  tutEvent('hit');
+  m.wob = 0.5; m.hits++;
+  if (m.same) list[0].wob = 0.5;
+  tutEvent('hit', { t: m.i });
 }
 // ---- Steps and lessons on screen ----
 // The facts a row's done and starts read. Made once a frame.
@@ -16027,6 +16073,7 @@ function tutFacts() {
     on: m => !!m && onGround && cx === m.x && cz === m.z && Math.abs(py - (m.y + 1)) < 0.35,
     water: mid === T.WATER, deep: mid === T.WATER && get(cx, Math.floor(py) - 1, cz) === T.WATER,
     bagFull: invTotal() >= invCap(),
+    get lockNear() { return lockMonsterNear(); },   // SPEC-168: a monster within lock_range
     quizFriend: !!friend && !friend.mage && friend.state !== 'leave',
     fromStart: Math.hypot(px - start[0], pz - start[2]),
     played: vital.t,
@@ -16066,6 +16113,7 @@ function tutStartLesson(row) {
 }
 // Something happened that a row may be waiting for
 function tutEvent(type, data) {
+  for (const r of tutLessons) if (r.doneBy === type && !vital.les.includes(r.id) && !(tut && tut.row === r)) { vital.les.push(r.id); vitalSave(); }   // done by doing it anywhere (SPEC-168)
   if (!tut) return;
   const row = tut.row, was = !!tut.S.half;
   if (row.done(tut.S, { type, ...data })) tutDone();
@@ -16234,6 +16282,7 @@ function tutGoal() {
   const m = tut && tut.S.mark;
   if (m && m.vital && pal) return goal(pal.x, pal.z, pal.y, 0);
   if (m && tut.row.mark === 'seller') return goal(m.x + 0.5, m.z + 0.5, m.y, 2);
+  if (m && m.targets) { const t = m.targets.find(t => t.hits < 3 && !t.same) || m.targets[0]; return goal(t.x + 0.5, t.z + 0.5, t.y + 0.6, 0); }   // the straw target still to hit (SPEC-168)
   if (m) return goal(m.x + 0.5, m.z + 0.5, m.y + (m.target ? 0.6 : tut.row.mark === 'flag' ? 1 : 0), 0);
   if (!tut && tutRun.castle) return goal(tutRun.castle.x, tutRun.castle.z, py, CASTLE_ARROW_NEAR);
   return null;
@@ -16309,7 +16358,7 @@ function tutTick(dt) {
     const glow = g.getObjectByName('glow'), ring = g.getObjectByName('ring'), body = g.getObjectByName('body');
     if (glow) glow.material.opacity = 0.25 + 0.3 * beat;
     if (ring) ring.scale.setScalar(0.9 + 0.2 * beat);
-    if (body) { const S = tut ? tut.S : {}; if (S.wob > 0) S.wob -= dt; const fall = (S.hits || 0) >= 3 ? 1 : 0; body.rotation.x = S.wob > 0 ? -Math.sin(S.wob * 14) * (fall ? 1.2 : 0.35) * (S.wob / 0.5) : 0; }
+    if (body) { const S = g.userData.tt || {}; if (S.wob > 0) S.wob -= dt; const fall = (S.hits || 0) >= 3 ? 1 : 0; body.rotation.x = S.wob > 0 ? -Math.sin(S.wob * 14) * (fall ? 1.2 : 0.35) * (S.wob / 0.5) : fall ? -0.25 : 0; }   // a target hit 3 times leans back (SPEC-168)
   }
   if (tut && tut.S.mark && tut.S.mark.sparkle && !calmMotion && (tut.S.spark = (tut.S.spark || 0) - dt) <= 0) { tut.S.spark = 0.9; fxSparkle(tut.S.mark.x + 0.5, tut.S.mark.y + 1.1, tut.S.mark.z + 0.5); }
   palTick(dt);
@@ -16333,6 +16382,7 @@ const MIRELO_LINES = {
   try: 'Now you try! Tap the Spell button, then tap the target.',
   tryKeys: 'Now you try! Point at the target and press F.',
   done: 'Wonderful! Fireball is yours. Remember: fire fizzles in water!',
+  locked: 'Locked on? Your fireball follows it.',   // SPEC-168
   found: 'I see you found your magic!',
   knows: 'I see you already know Fireball! Here is a secret:',
   later: 'I will come back another day!',
@@ -16514,7 +16564,7 @@ function endMireloLesson() {
 function finishMireloLesson() {
   endMireloLesson();
   mir.lesson = 'done'; mir.met = true;
-  say(MIRELO_LINES.done, 6000);
+  say(MIRELO_LINES.done + (lockAllowed() ? ' ' + MIRELO_LINES.locked : ''), 7000);
   showSkillChoice(true);   // the same panel as "Magic unlocked!", with Fireball chosen
   if (friend && friend.mage) { friend.age = 0; friend.tipDone = true; }
 }
@@ -19000,7 +19050,8 @@ const CTL_TEXT = {
   tabKeys: 'Keyboard and mouse', tabTouch: 'Touch', tabPad: 'Controller',
   keyShift: 'Shift', keySpace: 'Space', keyEsc: 'Esc', arrows: 'arrows',
   walk: 'Walk', run: 'Run', jump: 'Jump, double jump', hand: 'Hand (quick bar)', use: 'Talk, use', fire: 'Fireball',
-  bag: 'Bag', map: 'Map', view: 'Change view', back2: 'Back, close', quests: 'Quests (then 1 to 9 picks a quest)', comp: 'Companions',
+  bag: 'Bag', map: 'Map', view: 'Change view', back2: 'Back, close, let go of a lock', lock: 'Lock on, next target', keyTab: 'Tab', tLock: 'LOCK: lock on, tap again for the next one, hold to let go',
+  r3Lock: 'Press the right stick: lock on, again for the next one (hold: let go)', p7Lock: 'Dig, fight: hold (at the dot). Locked on and far: fireball', quests: 'Quests (then 1 to 9 picks a quest)', comp: 'Companions',
   mLeft: 'Left button: dig, fight, build', mRight: 'Right button: build', mWheel: 'Wheel: zoom', mDrag: 'Drag: turn the view',
   pad: 'A touchpad does the same.',
   tStick: 'Stick: walk', tJump: 'JUMP', tRun: 'RUN: run', tHands: 'Hand buttons', tDrag: 'Drag: turn the view',
@@ -19018,6 +19069,7 @@ const GAME_KEYS = [
   { act: 'hand', col: '#9b59d0', keys: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'] },
   { act: 'use', col: '#1fa99a', keys: ['KeyE'] },
   { act: 'fire', col: '#e0483e', keys: ['KeyF'] },
+  { act: 'lock', col: '#e8a33a', keys: ['KeyR', 'Tab'] },   // SPEC-168
   { act: 'bag', col: '#c78a2e', keys: ['KeyB'] },
   { act: 'map', col: '#2e8f5e', keys: ['KeyM'] },
   { act: 'quests', col: '#d0602e', keys: ['KeyQ'] },   // 0.6.346
@@ -19136,10 +19188,11 @@ function ctlPoll(dt) {
   if (busy) { if (ctlHold) ctlDigEnd(); return; }
   if (hit(4) || hit(5)) { const k = qb.length || 6; selectSlot(((sel + (hit(4) ? -1 : 1)) % k + k) % k); sfx('tap'); }
   if (hit(12)) setView(viewMode === 'eyes' ? 'back' : 'eyes');
-  if (hit(11)) { const c = ctlMid(); fireAt(c.x, c.y); }
-  if (hit(2)) ctlTap();
+  if (lockAllowed()) lockPad(now[11], dt);   // R3: lock on, the next target; held, let go (SPEC-168)
+  else if (hit(11)) { const c = ctlMid(); fireAt(c.x, c.y); }
+  if (hit(2) && !lockUse()) ctlTap();
   if (hit(6)) ctlBuild();
-  if (hit(7)) ctlDigStart();
+  if (hit(7)) { if (!(lockT && lockT.kind === 'monster' && enemies.includes(lockT.ref) && swordGap(lockT.ref) > SWORD_REACH && skills.includes('fireball') && lockCast())) ctlDigStart(); }   // locked on and far: the fireball (SPEC-168)
   else if (up(7) && ctlHold) ctlDigEnd();
   else if (ctlHold && !digging && !fight && !chopping && (ctlHoldT += dt) > 0.25) { ctlDigEnd(); ctlDigStart(); }   // held on: the next block
 }
@@ -19166,7 +19219,7 @@ function kbLabel(code) {
   if (code === 'Escape') return CTL_TEXT.keyEsc;
   if (code === 'ShiftLeft' || code === 'ShiftRight') return CTL_TEXT.keyShift;
   if (code === 'Space') return CTL_TEXT.keySpace;
-  if (code === 'Tab') return '⇥';
+  if (code === 'Tab') return CTL_TEXT.keyTab;
   if (code === 'CapsLock') return '⇪';
   const arrows = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
   if (arrows[code]) return arrows[code];
@@ -19204,9 +19257,10 @@ function ctlTouchHtml() {
     `<circle cx="52" cy="128" r="34" fill="rgba(0,0,0,.25)" stroke="#fff" stroke-width="2"/><circle cx="60" cy="122" r="13" fill="#fff"/>` +
     `<circle cx="282" cy="140" r="24" fill="#3a8fe8"/><text x="282" y="144" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${esc(PAGE_WORDS.jump)}</text>` +
     `<circle cx="238" cy="148" r="17" fill="#3fbf4a"/><text x="238" y="152" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${esc(PAGE_WORDS.run)}</text>` +
+    (lockAllowed() ? `<circle cx="198" cy="152" r="16" fill="#e8a33a"/><text x="198" y="156" text-anchor="middle" font-size="8" font-weight="800" fill="#fff">${esc(PAGE_WORDS.lock)}</text>` : '') +
     `<rect x="262" y="72" width="30" height="30" rx="8" fill="#9b59d0"/><rect x="262" y="34" width="30" height="30" rx="8" fill="#9b59d0"/>` +
     `<path d="M150 70 h40" stroke="#fff" stroke-width="3" stroke-dasharray="5 4"/><circle cx="150" cy="70" r="7" fill="#fff"/></svg>`;
-  const rows = [['#7f8a96', 'tStick'], ['#3a8fe8', 'tJump'], ['#3fbf4a', 'tRun'], ['#9b59d0', 'tHands'], ['#ffffff', 'tDrag'], ['', 'tPinch'], ['', 'tTap'], ['', 'tHold']];
+  const rows = [['#7f8a96', 'tStick'], ['#3a8fe8', 'tJump'], ['#3fbf4a', 'tRun'], ...(lockAllowed() ? [['#e8a33a', 'tLock']] : []), ['#9b59d0', 'tHands'], ['#ffffff', 'tDrag'], ['', 'tPinch'], ['', 'tTap'], ['', 'tHold']];
   return pic + `<div class="clegend">${rows.map(([c, k]) => `<div class="ckey">${c ? `<span style="background:${c}"></span>` : ''}${esc(k === 'tJump' ? PAGE_WORDS.jump + ': ' + CTL_TEXT.jump : CTL_TEXT[k])}</div>`).join('')}</div>`;
 }
 function ctlPadHtml(both) {   // both: the website's guide names each button the PlayStation and the Xbox way
@@ -19218,7 +19272,8 @@ function ctlPadHtml(both) {   // both: the website's guide names each button the
     `<circle cx="105" cy="100" r="15" fill="#3a8fe8"/><circle cx="195" cy="100" r="15" fill="#5a6fd0"/>` +
     [[230, 50, 3, '△', 'Y'], [212, 68, 2, '□', 'X'], [248, 68, 1, '○', 'B'], [230, 86, 0, '✕', 'A']].map(([x, y, , p, a]) => `<circle cx="${x}" cy="${y}" r="10" fill="#ff9a1f"/><text x="${x}" y="${y + 4}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${ps ? p : a}</text>`).join('') +
     `<rect x="128" y="56" width="14" height="8" rx="3" fill="#8a6a4a"/><rect x="158" y="56" width="14" height="8" rx="3" fill="#8a6a4a"/></svg>`;
-  const rows = CTL_MAP.map(([, p, x, k]) => `<div class="ckey"><b>${esc(both && p !== x ? p + ' / ' + x : ps ? p : x)}</b> ${esc(CTL_TEXT[k])}</div>`).join('');
+  const lk = k => lockAllowed() && (k === 'r3' || k === 'p7') ? k + 'Lock' : k;   // SPEC-168: R3 locks on, R2 casts when locked and far
+  const rows = CTL_MAP.map(([, p, x, k]) => `<div class="ckey"><b>${esc(both && p !== x ? p + ' / ' + x : ps ? p : x)}</b> ${esc(CTL_TEXT[lk(k)])}</div>`).join('');
   return (g ? '' : `<div id="ctlNone" class="cnone">${esc(CTL_TEXT.none)}</div>`) + pic + `<div class="clegend">${rows}</div><div style="margin-top:8px;opacity:.85">${esc(CTL_TEXT.dot)}</div>`;
 }
 function ctlScreenHtml() {
@@ -19227,7 +19282,7 @@ function ctlScreenHtml() {
     `<button id="ctlBack" style="cursor:pointer;min-height:48px;min-width:110px;padding:10px 18px;background:#3b6fd8;color:#fff;border:0;border-radius:12px;font-size:18px;font-weight:600">${esc(CTL_TEXT.back)}</button></div>` +
     `<div id="ctlTabs" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">` + tabs.map(([k, w]) =>
       `<button data-ctltab="${k}" aria-pressed="${ctlTab === k}" style="flex:1 1 110px;min-height:48px;padding:6px 10px;border:0;border-radius:12px;font-size:16px;font-weight:600;color:#fff;cursor:pointer;background:${ctlTab === k ? '#3b6fd8' : '#666b80'}">${esc(w)}</button>`).join('') + '</div>' +
-    `<div id="ctlBody" data-tab="${ctlTab}" style="margin-top:10px">${ctlTab === 'keys' ? ctlKeysHtml() : ctlTab === 'touch' ? ctlTouchHtml() : ctlPadHtml()}</div>`;
+    `<div id="ctlBody" data-tab="${ctlTab}" style="margin-top:10px">${ctlTab === 'keys' ? ctlKeysHtml() : ctlTab === 'touch' ? ctlTouchHtml() : ctlPadHtml()}</div>` + lockRowsHtml(ctlTab);   // SPEC-168: Lock-on and Camera follows the target, on every tab
 }
 function ctlScreen(tab) {
   ctlTab = tab || null;
@@ -19352,6 +19407,7 @@ function update(dt) {
   // The hero turns to where it moves. A pull-up (or anything else that holds vx and vz at 0 while a key is held) keeps the turn:
   // atan2(0, 0) is 0, which snapped the hero to face one fixed way of the world in every climb (bug of 13 Dec 2026)
   if (moving && (vx || vz)) avatar.rotation.y = Math.atan2(vx, vz);
+  lockFace(!!(moving && (vx || vz)));   // locked on (SPEC-168): the hero faces the target while standing or fighting
   headYaw += (headTarget - headYaw) * ease(HEAD_RATE, dt);
   headGroup.rotation.y = headYaw;
 
@@ -19377,6 +19433,7 @@ function update(dt) {
 
   squash = Math.max(0, squash - dt * 4);
   try { runShow(dt); } catch (e) { logError(e, 'running'); }
+  try { lockTick(dt); } catch (e) { logError(e, 'lock-on'); }   // SPEC-168
   try { ctlAimShow(dt); } catch (e) { logError(e, 'controller'); }   // the aim dot's box (SPEC-144)   // the stamina ring, the RUN button, the lean and dust (SPEC-143)
   const sq = squash * 0.2;
   avatar.position.set(px, py, pz);
@@ -27471,7 +27528,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.348';
+const VERSION = '0.6.349';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27972,6 +28029,10 @@ const MARKET_SETTINGS = [
   // 0.6.298 (SPEC-143): the Running and stamina card (owner only). Each change is a marker on the economy chart (the spec's part D)
   ['run_on', 'run', 1, 0, 1], ['run_speed', 'run', 1.4, 1, 2, true], ['run_max_speed', 'run', 10.5, 5, 15, true], ['run_stamina_s', 'run', 8, 1, 60, true], ['run_refill_delay_s', 'run', 1, 0, 10, true],
   ['run_refill_s', 'run', 4, 1, 60, true], ['run_low_s', 'run', 2, 0, 10, true], ['run_restart_pct', 'run', 25, 0, 100], ['run_dbl_tap_ms', 'run', 300, 100, 1000], ['run_in_dungeons', 'run', 0, 0, 1], ['run_tip', 'run', 1, 0, 1],
+  // SPEC-168: the Lock-on card (owner only). Each change is a marker on the economy chart. The ring's colours are hues (degrees):
+  // orange 15 to 45 for a monster, gold 40 to 60 for a friendly thing, so neither can be red
+  ['lock_on', 'lock', 1, 0, 1], ['lock_range', 'lock', 12, 4, 30], ['lock_drop', 'lock', 16, 6, 40], ['lock_lost_s', 'lock', 2, 0.5, 10, true], ['lock_cam_speed', 'lock', 1, 0, 4, true],
+  ['lock_pulse_s', 'lock', 1.5, 1, 5, true], ['lock_ring_monster', 'lock', 30, 15, 45], ['lock_ring_friend', 'lock', 46, 40, 60], ['lock_friendly', 'lock', 1, 0, 1], ['lock_lesson', 'lock', 1, 0, 1],
   // SPEC-144 (0.6.300): game controllers
   ['ctl_on', 'ctl', 1, 0, 1], ['ctl_dead', 'ctl', 0.15, 0.02, 0.6, true], ['ctl_look_speed', 'ctl', 1, 0.2, 4, true], ['ctl_ready_line', 'ctl', 1, 0, 1],
   // SPEC-165: the Hero size card (owner only): body height, head top, eye height (blocks) and a Dwarf's share. The head is never
@@ -28257,6 +28318,7 @@ function applyMarket(v) {
   setClimbSettings(v);   // 0.6.190 (SPEC-101): the Jumping and climbing card
   setRunSettings(v);
   setHeroSize(v);        // SPEC-165: the Hero size card
+  setLockSettings(v);    // SPEC-168: the Lock-on card
   setCtlSettings(v);     // SPEC-144: the Game controllers card     // SPEC-143: the Running and stamina card
   setCatSettings(v);     // 0.6.195 (SPEC-103): the Catapult range card
   setWanSettings(v);   // SPEC-140 (EPIC-19): the Wanderers card
@@ -35678,6 +35740,315 @@ function qkPick(e) {
   return true;
 }
 // ---- end of quest keys ----
+// ---- Lock on to a target (SPEC-168) ----
+// R or Tab on a computer, the LOCK button on a touch screen and R3 on a controller lock on to the nearest monster within the
+// owner's lock_range that the hero can see; pressed again, the lock moves to the next nearest and back to the first. With no
+// monster near, the nearest thing the hero can use (a seller, a quiz friend, a humstone, a chest below, castle staff, a
+// catapult, a straw target). Never another player, a night creature or a block. A faint ring lies on the ground under the
+// target (soft orange for a monster, soft gold for a friendly thing; it pulses no faster than once a second, steady with Calm
+// motion). While locked the hero faces it, the camera turns gently to keep it in view (never tilting, never with Calm motion
+// or "Camera follows the target" off), walking stays free, every tap or click hits it within the usual reach (the same
+// damage, reach and swing times: only the aim is helped) and the fireball follows it. The lock lives on this device only:
+// never sent, never shown to friends; hits use the usual path (sendHit when another device leads a shared world).
+// Part H: lockPick (nearest and next within a range, with a filter) and lockRingMesh (the ground ring) are written to be used
+// again by later features (companions told to attack, quest arrows, the catapult's target).
+const LOCK = { on: 1, range: 12, drop: 16, lost: 2, cam: 1, pulse: 1.5, hueM: 30, hueF: 46, friendly: 1, lesson: 1 };
+function setLockSettings(v) {
+  const n = (x, d) => Number.isFinite(+x) ? +x : d;
+  Object.assign(LOCK, { on: n(v.lock_on, 1), range: n(v.lock_range, 12), drop: Math.max(n(v.lock_drop, 16), n(v.lock_range, 12)), lost: n(v.lock_lost_s, 2), cam: n(v.lock_cam_speed, 1),
+    pulse: Math.max(1, n(v.lock_pulse_s, 1.5)), hueM: n(v.lock_ring_monster, 30), hueF: n(v.lock_ring_friend, 46), friendly: n(v.lock_friendly, 1), lesson: n(v.lock_lesson, 1) });
+  if (lockT && (!lockAllowed() || (lockT.kind === 'friend' && !LOCK.friendly))) lockLetGo('off');
+}
+const LOCK_TEXT = {
+  closer: 'Get closer!', none: 'Nothing to lock on to nearby.',
+  rowOn: 'Lock-on', rowOnKeys: 'R or Tab: lock on, again for the next one', rowOnTouch: 'Tap LOCK: lock on, again for the next one', rowOnPad: 'R3: lock on, again for the next one',
+  rowCam: 'Camera follows the target', rowCamLine: 'Off keeps the camera still while locked', calm: 'With Calm motion on, the camera never turns by itself.',
+  keysLine: 'R or Tab: lock on, next target. Esc: let go',
+};
+// The child's own two switches in Settings, Controls: kept on this device only (kidsgame.lock), never sent
+const LOCK_KEY = 'kidsgame.lock';
+const lockMine = { on: true, cam: true };
+try { const s = JSON.parse(localStorage.getItem(LOCK_KEY) || '{}'); if (s.on === false) lockMine.on = false; if (s.cam === false) lockMine.cam = false; } catch (e) {}
+function setLockMine(k, on) {
+  if (!(k in lockMine)) return;
+  lockMine[k] = !!on;
+  try { localStorage.setItem(LOCK_KEY, JSON.stringify(lockMine)); } catch (e) {}
+  if (k === 'on' && !on) lockLetGo('off');
+  lockBtnShow();
+}
+const lockAllowed = () => !!LOCK.on && lockMine.on;
+let lockT = null;            // the target: { kind: 'monster' | 'friend', what, ref, pos() }
+let lockLostT = 0, lockSightT = 0, lockCloserAt = -1e9, lockYawLeft = null, lockHoldOff = 0, lockLogged = false, lockBelow = false, lockClock = 0;
+// ---- the target picker (part H) ----
+// list: things with x, y, z; from: { x, z }; range: blocks; ok: a filter. Nearest first, each with its distance d.
+function lockPick(list, from, range, ok) {
+  const out = [];
+  for (const t of list) { if (ok && !ok(t)) continue; const d = Math.hypot(t.x - from.x, t.z - from.z); if (d <= range) out.push({ ...t, d }); }
+  return out.sort((a, b) => a.d - b.d);
+}
+// The one after `now` in a picked list (by its ref), back to the first after the last; the first when `now` is not in it
+function lockNextOf(list, now) {
+  if (!list.length) return null;
+  const i = now ? list.findIndex(t => t.ref === now.ref) : -1;
+  return list[i < 0 ? 0 : (i + 1) % list.length];
+}
+// Can the hero see the point? Steps along the line from the eyes and looks for a solid block (the Underhum's walls too)
+function lockSees(x, y, z) {
+  const ex = px, ey = py + HH * 0.9, ez = pz, dx = x - ex, dy = y - ey, dz = z - ez, L = Math.hypot(dx, dy, dz);
+  if (L < 1) return true;
+  const n = Math.ceil(L / 0.4);
+  for (let i = 1; i < n; i++) {
+    const f = i / n; if (f * L < 0.6 || (1 - f) * L < 0.6) continue;
+    if (solid(get(Math.floor(ex + dx * f), Math.floor(ey + dy * f), Math.floor(ez + dz * f)))) return false;
+  }
+  return true;
+}
+// Every monster the hero could lock: in the Underhum only the ones below, up in the world only the ones up there
+function lockMonsters() {
+  const below = dunInside();
+  return enemies.filter(en => !!en.below === below && ENEMY_KINDS[en.kind] && en.hp > 0).map(en => ({ kind: 'monster', what: en.kind, ref: en, x: en.x, y: en.y, z: en.z, r: 0.55 * (en.base || 1) + 0.2 }));
+}
+// Every friendly thing the hero could lock (part B). The Chorlings are not in the game yet.
+function lockFriends() {
+  const out = [], wp = g => g.getWorldPosition(new THREE.Vector3());
+  if (dunInside()) {
+    if (DG && DG.chest && !DG.opened) { const p = wp(DG.chest); out.push({ kind: 'friend', what: 'chest', ref: DG.chest, x: p.x, y: p.y, z: p.z, r: 0.7 }); }
+    return out;
+  }
+  for (const v of vendorsNear()) if (v.group && v.group.visible !== false) { const p = wp(v.group); out.push({ kind: 'friend', what: 'seller', ref: v, x: p.x, y: p.y, z: p.z, r: 0.6 }); }
+  if (friend && friend.state !== 'leave' && !friend.mage) out.push({ kind: 'friend', what: 'quiz', ref: friend, x: friend.x, y: friend.y, z: friend.z, r: 0.6 });
+  for (const o of humObjs.values()) if (o.group && o.group.visible && o.w === worldN) out.push({ kind: 'friend', what: 'humstone', ref: o, x: o.x, y: o.y, z: o.z, r: 0.9 });
+  for (const L of lifeGroups.values()) for (const v of L.staff || []) if (v.g && v.g.visible) out.push({ kind: 'friend', what: 'staff', ref: v, L, x: v.g.position.x, y: v.g.position.y, z: v.g.position.z, r: 0.6 });
+  if (CAT.on && !catAt) for (const L of catNear.values()) for (const k of L.cats) if (k.body && !catBusy(L, k.i)) out.push({ kind: 'friend', what: 'catapult', ref: k, L, x: k.x, y: k.y, z: k.z, r: 1.3 });
+  for (const t of tutTargets()) out.push({ kind: 'friend', what: 'target', ref: t, x: t.x + 0.5, y: t.y, z: t.z + 0.5, r: 0.6 });
+  return out;
+}
+// What a press locks: monsters first; with none within range, the nearest usable thing (the owner's lock_friendly)
+function lockChoices() {
+  const from = { x: px, z: pz }, seen = t => lockSees(t.x, t.y + 0.8, t.z);
+  const m = lockPick(lockMonsters(), from, LOCK.range, seen);
+  if (m.length || !LOCK.friendly) return m;
+  return lockPick(lockFriends(), from, LOCK.range, seen);
+}
+// Where the target is now (monsters and friends walk)
+function lockPos(t) {
+  const r = t.ref;
+  if (t.kind === 'monster') return { x: r.x, y: r.y, z: r.z };
+  if (t.what === 'seller' || t.what === 'chest') { const p = (r.group || r).getWorldPosition(new THREE.Vector3()); return { x: p.x, y: p.y, z: p.z }; }
+  if (t.what === 'staff') return { x: r.g.position.x, y: r.g.position.y, z: r.g.position.z };
+  if (t.what === 'target') return { x: r.x + 0.5, y: r.y, z: r.z + 0.5 };
+  return { x: r.x, y: r.y, z: r.z };
+}
+// Is the target still there to lock?
+function lockAlive(t) {
+  const r = t.ref;
+  if (t.kind === 'monster') return enemies.includes(r) && r.hp > 0 && !!r.below === dunInside();
+  if (t.what === 'quiz') return friend === r && r.state !== 'leave';
+  if (t.what === 'seller') return vendorsNear().includes(r);
+  if (t.what === 'humstone') return [...humObjs.values()].includes(r) && r.group.visible;
+  if (t.what === 'staff') return !!(r.g && r.g.visible && r.g.parent);
+  if (t.what === 'catapult') return !catAt && !!r.body;
+  if (t.what === 'chest') return !!(DG && DG.chest === r && !DG.opened && dunInside());
+  if (t.what === 'target') return tutTargets().includes(r);
+  return false;
+}
+// ---- the ground ring (part H) ----
+let lockRing = null;
+function lockRingMesh() {
+  if (lockRing) return lockRing;
+  lockRing = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffa94d, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+  lockRing.rotation.x = -Math.PI / 2; lockRing.renderOrder = 5; lockRing.visible = false; lockRing.name = 'lockRing';
+  return lockRing;
+}
+// The ring's colour: soft (never a strong red), from the owner's hue for a monster or a friendly thing
+const lockColour = kind => new THREE.Color().setHSL((kind === 'monster' ? LOCK.hueM : LOCK.hueF) / 360, 0.85, 0.62);
+// The ring's look at a moment t (seconds): a gentle pulse every lock_pulse_s (at least 1 second), steady with Calm motion
+function lockRingLook(t, calm) {
+  if (calm) return { scale: 1, opacity: 0.55 };
+  const b = 0.5 + 0.5 * Math.sin(t * Math.PI * 2 / Math.max(1, LOCK.pulse));
+  return { scale: 0.94 + 0.12 * b, opacity: 0.38 + 0.3 * b };
+}
+function lockRingShow() {
+  const g = lockRingMesh();
+  if (!lockT) { g.visible = false; return; }
+  const root = playRoot();
+  if (g.parent !== root) root.add(g);
+  const p = lockPos(lockT), L = lockRingLook(lockClock, calmMotion);
+  g.position.set(p.x, p.y + 0.04, p.z);
+  g.scale.setScalar(lockT.r * L.scale);
+  g.material.opacity = L.opacity;
+  g.visible = true;
+}
+// ---- locking, moving on and letting go ----
+function lockSet(t, how) {
+  lockT = t ? { kind: t.kind, what: t.what, ref: t.ref, L: t.L, r: t.r } : null;
+  lockLostT = 0; lockSightT = 0; lockHoldOff = 0; lockYawLeft = null; lockBelow = dunInside();
+  if (lockT) {
+    lockRingMesh().material.color.copy(lockColour(lockT.kind));
+    sfx('tap');
+    if (!lockLogged && how) { lockLogged = true; logEvent('lock_on', how + ' ' + (lockT.kind === 'monster' ? 'monster' : 'thing')); }   // once a visit (SPEC-168)
+    tutEvent('lock', { what: lockT.what });
+  }
+  lockRingShow(); lockBtnShow();
+}
+function lockLetGo(why) {
+  if (!lockT) return;
+  lockT = null; lockYawLeft = null;
+  lockRingShow(); lockBtnShow();
+}
+// A press of R, Tab, LOCK or R3. how: 'keys', 'touch' or 'controller'
+function lockPress(how) {
+  if (!lockAllowed() || paused || anyPanelOpen() || mapOpen || logOpen || catAt || gate) return false;
+  const list = lockChoices();
+  if (!list.length) { if (lockT) lockLetGo('none'); say(LOCK_TEXT.none, 1800); return true; }
+  lockSet(lockNextOf(list, lockT), how);
+  return true;
+}
+// R or Tab (the Input handler): Tab never moves the browser's focus while playing
+function lockKey(e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (anyPanelOpen() || mapOpen || logOpen || gate) return false;   // a card keeps Tab for its own buttons
+  if (e.repeat) return e.code === 'Tab';
+  if (!lockAllowed()) return e.code === 'Tab';
+  lockPress('keys');
+  return true;
+}
+// E (and the controller's □ / X) while locked on a friendly thing: talk to it or use it, as a tap on it does
+function lockUse() {
+  if (!lockT || lockT.kind !== 'friend' || anyPanelOpen()) return false;
+  const t = lockT, r = t.ref;
+  if (t.what === 'quiz') { tapFriend(); return true; }
+  if (t.what === 'chest') { dunTapChest(); return true; }
+  if (t.what === 'target') { tutTargetTap(r); return true; }
+  if (t.what === 'catapult') { tapMerchant({ cat: true, L: t.L, i: r.i }); return true; }
+  if (t.what === 'staff') { tapMerchant({ staff: true, v: r, L: t.L }); return true; }
+  tapMerchant(r);   // a seller or a humstone
+  return true;
+}
+// "Get closer!", at most once every 5 seconds
+function lockCloser() { const now = performance.now(); if (now - lockCloserAt >= 5000) { lockCloserAt = now; say(LOCK_TEXT.closer, 1800); } }
+// A tap or click on the world while locked (the canvas's press): true when the lock used it. A tap on another monster locks
+// that one and fights it as usual; any other tap hits the locked monster (or straw target) within reach, or says "Get closer!".
+function lockTap(e) {
+  if (!lockT) return false;
+  if (spellArmed || (defOf(held()) && defOf(held()).kind === 'spell')) return false;   // the fireball path casts at the lock (fireAt)
+  const a = aim(e);
+  if (a && a.enemy && enemies.includes(a.enemy) && (lockT.kind !== 'monster' || a.enemy !== lockT.ref)) { lockSet({ kind: 'monster', what: a.enemy.kind, ref: a.enemy, r: 0.55 * (a.enemy.base || 1) + 0.2 }, ''); return false; }
+  if (lockT.what === 'target') { const p = lockPos(lockT); if (Math.hypot(p.x - px, p.z - pz) > SWORD_REACH + 1.5) { lockCloser(); return true; } tutTargetTap(lockT.ref); return true; }
+  if (lockT.kind !== 'monster') return false;   // a friendly thing: taps work as without a lock
+  const en = lockT.ref;
+  if (swordGap(en) > SWORD_REACH) { lockCloser(); digging = null; return true; }
+  lockAimFor = e;   // within reach: the usual fight path hits it (lockAimed)
+  return false;
+}
+// The aim for a tap that lockTap passed on: the locked monster, so the usual fight path (sword, hand button, tool or hands) hits it
+let lockAimFor = null;
+function lockAimed(e) {
+  const mine = lockAimFor === e; lockAimFor = null;
+  if (!mine || !lockT || lockT.kind !== 'monster' || !enemies.includes(lockT.ref)) return null;
+  return { enemy: lockT.ref, dist: 0, dig: null, point: null, place: null };
+}
+// The fireball while locked on a monster: it flies to it and follows it (castFireball with the target)
+function lockCast() {
+  if (!lockT || lockT.kind !== 'monster' || !enemies.includes(lockT.ref)) return false;
+  const en = lockT.ref, to = new THREE.Vector3(en.x - px, en.y + 0.5 - (py + HH * 0.7), en.z - pz);
+  if (to.lengthSq() <= 0.01) return false;
+  castFireball(to, en);
+  return true;
+}
+// The hero faces the target while standing or fighting; walking turns it to where it walks, as without a lock
+function lockFace(walking) {
+  if (!lockT || (walking && !(swingT > 0) && !fight)) return;
+  const p = lockPos(lockT), dx = p.x - px, dz = p.z - pz;
+  if (Math.hypot(dx, dz) > 0.05) avatar.rotation.y = Math.atan2(dx, dz);
+}
+// The camera's turn toward the target this frame (a part of the way, never a tilt). After the child turns the view
+// themselves it waits a moment, so the lock never fights their own look.
+function lockCamTurn(dt) {
+  if (!lockT || calmMotion || !lockMine.cam || LOCK.cam <= 0) { lockYawLeft = null; return; }
+  if (lockYawLeft !== null && Math.abs(angDiff(camYaw, lockYawLeft)) > 1e-4) lockHoldOff = 1.5;
+  if ((lockHoldOff -= dt) > 0) { lockYawLeft = camYaw; return; }
+  const p = lockPos(lockT), dx = p.x - px, dz = p.z - pz;
+  if (Math.hypot(dx, dz) < 1.2) { lockYawLeft = camYaw; return; }
+  const want = Math.atan2(-dx, -dz), diff = angDiff(want, camYaw);
+  if (Math.abs(diff) > 0.12) camYaw += diff * Math.min(1, dt * 2 * LOCK.cam);
+  lockYawLeft = camYaw;
+}
+// Every frame (also below): let go when the lock has to end, move on when a locked monster is beaten
+function lockTick(dt) {
+  lockClock += dt;
+  if (lockT) {
+    const busy = anyPanelOpen() || mapOpen || logOpen || !!catAt || raftOn || !!raftRide || !!(skyRide && skyRide.j !== undefined) || !!gate;
+    if (!lockAllowed() || busy || lockBelow !== dunInside()) lockLetGo(busy ? 'panel' : 'off');
+    else if (!lockAlive(lockT)) {
+      const was = lockT; lockLetGo('gone');
+      if (was.kind === 'monster') { const next = lockPick(lockMonsters(), { x: px, z: pz }, LOCK.range, t => lockSees(t.x, t.y + 0.8, t.z))[0]; if (next) lockSet(next, ''); }
+    } else {
+      const p = lockPos(lockT);
+      if (Math.hypot(p.x - px, p.z - pz) > LOCK.drop) lockLetGo('far');
+      else if ((lockSightT -= dt) <= 0) {
+        lockSightT = 0.25;
+        if (lockSees(p.x, p.y + 0.8, p.z)) lockLostT = 0; else if ((lockLostT += 0.25) >= LOCK.lost) lockLetGo('unseen');
+      }
+    }
+  }
+  lockCamTurn(dt);
+  lockRingShow();
+  if ((lockBtnT -= dt) <= 0) { lockBtnT = 0.25; lockBtnShow(); }
+}
+// The lesson's fact: a monster within lock_range (the owner's lock_lesson, and lock-on on)
+const lockMonsterNear = () => !!LOCK.lesson && lockAllowed() && lockPick(lockMonsters(), { x: px, z: pz }, LOCK.range).length > 0;
+// ---- the LOCK button (touch screens, beside JUMP): a tap locks or moves on, a press of half a second lets go ----
+let lockBtnEl = null, lockBtnT = 0, lockBtnDown = 0, lockBtnTimer = 0;
+function lockBtnShow() {
+  if (!lockBtnEl) lockBtnEl = document.getElementById('bLock');
+  if (!lockBtnEl) return;
+  const show = lockAllowed() ? '' : 'none';
+  if (lockBtnEl.style.display !== show) lockBtnEl.style.display = show;
+  lockBtnEl.classList.toggle('on', !!lockT);
+}
+{
+  const el = document.getElementById('bLock');
+  if (el) {
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      lockBtnDown = performance.now(); clearTimeout(lockBtnTimer);
+      lockBtnTimer = setTimeout(() => { if (lockBtnDown) { lockBtnDown = 0; lockLetGo('hold'); } }, 500);
+    });
+    const up = e => { if (!lockBtnDown) return; e.preventDefault(); clearTimeout(lockBtnTimer); lockBtnDown = 0; lockPress('touch'); };
+    el.addEventListener('pointerup', up);
+    for (const ev of ['pointerleave', 'pointercancel']) el.addEventListener(ev, () => { clearTimeout(lockBtnTimer); lockBtnDown = 0; });
+  }
+}
+// ---- R3 on a controller: a press locks or moves on, half a second held lets go (ctlPoll) ----
+let lockPadT = -1;
+function lockPad(down, dt) {
+  if (down) { if (lockPadT < 0) lockPadT = 0; else if (lockPadT >= 0 && (lockPadT += dt) >= 0.5 && lockPadT < 1e6) { lockPadT = 1e6; lockLetGo('hold'); } return; }
+  if (lockPadT >= 0 && lockPadT < 0.5) lockPress('controller');
+  lockPadT = -1;
+}
+// ---- Settings, Controls: the two rows (every tab) ----
+function lockRowsHtml(tab) {
+  const sw = (id, on) => `<button id="${id}" style="flex:none;min-height:48px;min-width:96px;border:0;border-radius:12px;font-size:17px;font-weight:600;color:#fff;cursor:pointer;background:${on ? '#2e852e' : '#666b80'}">${on ? txt('On') : txt('Off')}</button>`;
+  const line = tab === 'touch' ? LOCK_TEXT.rowOnTouch : tab === 'pad' ? LOCK_TEXT.rowOnPad : LOCK_TEXT.rowOnKeys;
+  return `<div id="lockRows" style="margin-top:12px;border-top:2px solid #9a6a3c;padding-top:8px">` +
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#127919; ${esc(LOCK_TEXT.rowOn)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(line)}</div></div>${sw('lockSwitch', lockMine.on)}</div>` +
+    `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px"><div><b>&#127909; ${esc(LOCK_TEXT.rowCam)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(LOCK_TEXT.rowCamLine)}</div></div>${sw('lockCamSwitch', lockMine.cam)}</div>` +
+    `<div style="font-size:13px;opacity:.8;margin-top:6px">${esc(LOCK_TEXT.calm)}</div></div>`;
+}
+// The straw targets of Vital's step (an empty list when there are none)
+function tutTargets() { const m = tut && tut.S && tut.S.mark; return m && m.targets ? m.targets : []; }
+// test only
+const gameTestLock = {
+  press: how => lockPress(how || 'keys'), letGo: () => lockLetGo('test'), get target() { return lockT ? { kind: lockT.kind, what: lockT.what, ref: lockT.ref } : null; },
+  choices: () => lockChoices().map(t => ({ kind: t.kind, what: t.what, d: t.d, ref: t.ref })), pick: lockPick, nextOf: lockNextOf, sees: lockSees, tick: dt => lockTick(dt || 0.05),
+  ring: () => { const g = lockRingMesh(); return { shown: g.visible, x: g.position.x, z: g.position.z, scale: g.scale.x, opacity: g.material.opacity, hsl: g.material.color.getHSL({}) }; }, look: lockRingLook,
+  get settings() { return { ...LOCK }; }, set: v => setLockSettings({ ...marketValues([]), ...v }), mine: (k, on) => setLockMine(k, on), get own() { return { ...lockMine }; },
+  tap: (x, y) => lockTap({ clientX: x, clientY: y }), cast: () => lockCast(), camTurn: dt => lockCamTurn(dt), face: w => lockFace(!!w), use: () => lockUse(), pad: (down, dt) => lockPad(down, dt || 0.05),
+  get logged() { return lockLogged; }, resetLog: () => { lockLogged = false; }, rowsHtml: t => lockRowsHtml(t), get closerAt() { return lockCloserAt; }, btn: () => { lockBtnShow(); return lockBtnEl ? { shown: lockBtnEl.style.display !== 'none', lit: lockBtnEl.classList.contains('on') } : null; },
+  holdOff: () => lockHoldOff, monsterNear: () => lockMonsterNear(),
+};
+// ---- end of lock on to a target ----
 function dunQuestClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   sfx('tap');
@@ -41647,6 +42018,7 @@ window.gameTest = {
   // Look speed and Tap to go (0.6.185)
   turnSpeed: { get speed() { return { ...lookSpeed }; }, set: (k, n) => setLookSpeed(k, n), turn: (kind, n) => dragTurn(kind, n), kinds: () => lookKinds(), NORMAL: LOOK_NORMAL, STEPS: LOOK_STEPS.length },
   away: gameTestAway,   // 0.6.345
+  lock: gameTestLock,   // SPEC-168
   questKeys: { get open() { return logOpen; }, get tab() { return logTab; }, get hand() { return sel; }, numbers: () => [...document.querySelectorAll('#questList .qnum')].map(n => n.textContent), rows: () => qkRows().map(({ b }) => Object.keys(b.dataset).join(' ')) },   // 0.6.346
   mouseLook: gameTestMouseLook,   // 0.6.342
   tapGo: { get on() { return tapGoOn; }, set: on => setTapGo(on), go: cell => goStart(cell), get to() { return goTo && { ...goTo }; }, stop: () => goStop(), top: a => goTopFace(a), get pending() { return !!pendingGo; } },
@@ -42149,7 +42521,7 @@ window.gameTest = {
     get goal() { const g = tutGoal(); return g ? { x: g[0], z: g[1], y: g.y, near: g.near } : null; }, get bar() { return tutBarEl && tutBarEl.classList.contains('show') ? tutBarEl.textContent : null; },
     get safe() { return tutSafe(); }, get facts() { const f = tutFacts(); return { deep: f.deep, bagFull: f.bagFull, quizFriend: f.quizFriend, fromStart: f.fromStart, played: f.played, courtyard: f.courtyard, busy: f.busy }; },
     rows: TUT_ROWS, steps: tutSteps, lessons: tutLessons, event: tutEvent, done: tutDone, tick: tutTick, newGame: tutNewGame, boot: () => { tutRun.booted = false; }, again: tutAgain, stop: tutStop,
-    openCard: vitalCard, cardEnd: vitalCardEnd, tapPal, targetTap: () => { if (tut && tut.S.mark && tut.S.mark.target) tutTargetTap(); }, setT: s => { if (tut) tut.t = s; }, setGap: s => { tutRun.gap = s; }, setCount: n => { tutRun.count = n; },
+    openCard: vitalCard, cardEnd: vitalCardEnd, tapPal, targetTap: i => { const l = tutTargets(); if (l.length) tutTargetTap(Number.isInteger(i) ? l[i] : undefined); }, get targets() { return tutTargets().map(t => ({ x: t.x, y: t.y, z: t.z, hits: t.hits, same: !!t.same })); }, setT: s => { if (tut) tut.t = s; }, setGap: s => { tutRun.gap = s; }, setCount: n => { tutRun.count = n; },
     setPlayed: s => { vital.t = s; }, palSeen, callBack: palCallBack, reach: tutReach, lessonDue: tutLessonDue, barHtml: tutBarHtml, cardHtml: vitalCardHtml,
     dig: digCell, place: placeCell, bag: toggleBag, back: backAction, settings: toggleSettings, turn: a => { camYaw += a; }, get gems() { return inv.gem || 0; }, give: (id, n) => { inv[id] = (inv[id] || 0) + n; },
     // the First dive (0.6.183, SPEC-099): what the device keeps, who sees the row, the step on the bar
@@ -42360,7 +42732,7 @@ langTable('staffStory', STAFF_STORIES, ['words']);
 langTable('teach', TEACH_LINES);
 langTable('mirelolive', MIRELO_LIVE_TEXT);
 langTable('desk', DESK_TEXT);   // SPEC-137
-langTable('tut', TUT_ROWS, ['touch', 'alt', 'hintT', 'hintK', 'keys', 'then']);
+langTable('tut', TUT_ROWS, ['touch', 'alt', 'hintT', 'hintK', 'keys', 'then', 'pad', 'lockOff', 'offHintT', 'offHintK']);
 langTable('vitalCard', VITAL_CARDS);
 langTable('weather', WX_LINES);
 langTable('map', MAP_TEXT);   // SPEC-131 (EPIC-17)
@@ -42371,6 +42743,7 @@ langTable('wmNames', WM_NAMES);
 langTable('wmColours', WM_COLOUR_WORDS);
 langTable('run', RUN_TEXT);   // SPEC-143
 langTable('ctl', CTL_TEXT);   // SPEC-144
+langTable('lock', LOCK_TEXT);   // SPEC-168
 // ---- end of languages: the tables ----
 </script>
 </body>

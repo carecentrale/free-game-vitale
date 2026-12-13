@@ -514,6 +514,20 @@
       ]
     },
     {
+      "id": "lock-on",
+      "section": "grownups",
+      "title": "Locking on to a target",
+      "path": "/help/lock-on/",
+      "changed": "13 December 2026",
+      "text": [
+        "How do I lock on? Press R or Tab on a computer, tap LOCK beside JUMP on a tablet or phone, or press the right stick (R3) on a game controller. Press again for the next target.",
+        "What is the ring on the ground? It shows what you are locked on to. Orange is a monster, gold is something you can use, like a seller.",
+        "Can I lock on to other players? No. Only monsters and things in the world.",
+        "The camera moves by itself. Can I stop that? Yes. Settings, Controls, Camera follows the target: off. With Calm motion on, it never moves by itself.",
+        "For grown-ups: does lock-on make the game easier or change anything about my child's data? It helps aim on small screens. Hits are just as strong as before. It records only that lock-on was used, and how (keys, touch or controller)."
+      ]
+    },
+    {
       "id": "first-dive",
       "section": "grownups",
       "title": "How do I start my first dungeon?",

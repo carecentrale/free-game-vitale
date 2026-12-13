@@ -25,7 +25,7 @@ const tmp = fs.mkdtempSync('/tmp/site-shots-');
 
 // The labels on the controls pictures: they name the game's own buttons, so a renamed button shows up here
 const CONTROL_LABELS = [
-  ['#stick', 'Thumb stick: walk', 'right'], ['#bJ', 'Jump', 'left'], ['#bH1', 'Hand button', 'left'],
+  ['#stick', 'Thumb stick: walk', 'right'], ['#bJ', 'Jump', 'above'], ['#bRun', 'Run', 'above'], ['#bLock', 'Lock on', 'left'], ['#bH1', 'Hand button', 'leftup'],
   ['#qb', 'Quick bar', 'above'], ['#bagBtn', 'Bag', 'below'], ['#teleBtn', 'Travel', 'below'], ['#powersBtn', 'Powers', 'below2'],
   ['#mapBtn', 'Map', 'below'], ['#settingsBtn', 'Settings', 'below2'], ['#viewBtn', 'Change view', 'below'], ['#chatBtn', 'Activity log', 'right'],
 ];
@@ -42,10 +42,10 @@ async function labelControls(page, labels) {
       const tag = document.createElement('div');
       tag.textContent = text;
       tag.style.cssText = 'position:absolute;background:#f5c542;color:#2a1f00;border:2px solid #2a1f00;border-radius:8px;padding:2px 8px;white-space:nowrap';
-      const x = side === 'left' ? r.left - 8 : side === 'right' ? r.right + 8 : r.left + r.width / 2;
-      const y = side === 'below' ? r.bottom + 8 : side === 'below2' ? r.bottom + 40 : side === 'above' ? r.top - 30 : r.top + r.height / 2 - 12;
+      const x = side === 'left' || side === 'leftup' ? r.left - 8 : side === 'right' ? r.right + 8 : r.left + r.width / 2;
+      const y = side === 'below' ? r.bottom + 8 : side === 'below2' ? r.bottom + 40 : side === 'above' ? r.top - 30 : side === 'leftup' ? r.top + r.height / 2 - 44 : r.top + r.height / 2 - 12;
       tag.style.left = x + 'px'; tag.style.top = y + 'px';
-      tag.style.transform = side === 'left' ? 'translateX(-100%)' : side === 'right' ? '' : 'translateX(-50%)';
+      tag.style.transform = side === 'left' || side === 'leftup' ? 'translateX(-100%)' : side === 'right' ? '' : 'translateX(-50%)';
       layer.append(tag);
       el.style.outline = '3px solid #f5c542';
     }
