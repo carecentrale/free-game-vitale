@@ -397,6 +397,7 @@ Every version that goes online has three records. Keep all three in step.
 | 0.5.1 | v0.5.1 (commit 4b84698) | build/prototype-3d-v5.html | dpl_DLMCRL9hFipanKWewQKy1Mi94usF | Phone layout for quick bar |
 | (server, 13 Dec) | (this commit) | docs/migrations/0081*; docs/functions/purchase-engine/; docs/functions/translate/index.ts; docs/BUGS.md; docs/LESSONS.md | Migration 0081 applied 13 Dec (database part live). purchase-engine and translate source changed but not redeployed yet (next deploy of each) | Google Translate no longer counts in the AI cap; warning email names what used the money (bug from Nick, 13 Dec). Rollback: 0081_google_costs_rollback.sql and the previous function sources. |
 | (website and server, 13 Dec) | (this commit) | docs/migrations/0082*; www/parents.mjs; www/owner-admin.html | Migration 0082 applied 13 Dec; website with main (see the push) | AI talks and translations as two separate numbers in the owner's AI costs card and on Today. Rollback: 0082_two_cost_metrics_rollback.sql and the previous www/parents.mjs. |
+| (website, 13 Dec) | 38f72c6 | www/google-signin.mjs; www/parents.mjs | dpl_4nMgWBPsCpmggUUXAUtT32cjeEcY READY; live-site check success (game still 0.6.344) | Google's own sign-in button on the parents page and admin sign-in, so Google names dreneric.com. Rollback: revert 38f72c6 (the old redirect way needs no Google Cloud change) |
 
 Older versions (0.4.0, 0.5.0) are kept in git tags and in `build/`.
 
