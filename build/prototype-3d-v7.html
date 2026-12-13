@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.342">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.343">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11316,6 +11316,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.343', title: 'Mouse cross through the eyes only', items: [
+    'With Look with the mouse, the small cross now shows only when you look through your hero\'s eyes, not on your hero\'s back.',
+  ] },
   { v: '0.6.342', title: 'Look around with the mouse', items: [
     'On a computer, click the game once and just move the mouse to look around, with no button to hold. A small cross shows where you dig, build and tap. Press Esc to get the mouse pointer back. You can turn it off in Settings.',
   ] },
@@ -14758,7 +14761,8 @@ mseCross.id = 'mseCross';
 mseCross.style.cssText = 'position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:5;display:none;' +
   'background:linear-gradient(#fff,#fff) center/2px 22px no-repeat,linear-gradient(#fff,#fff) center/22px 2px no-repeat;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)';
 document.body.appendChild(mseCross);
-function mseShow() { mseCross.style.display = mseLocked() ? 'block' : 'none'; }
+// The cross shows only through the eyes (0.6.343, Nick: "Cursor in first person view not 3rd person"): from behind it sat on the hero's back
+function mseShow() { const d = mseLocked() && viewMode === 'eyes' ? 'block' : 'none'; if (mseCross.style.display !== d) mseCross.style.display = d; }
 function mseLock() {
   if (mseTest) { mseFake = true; mseChanged(); return; }
   try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
@@ -14805,7 +14809,7 @@ canvas.addEventListener('pointermove', e => {
   if (!mseBusy()) mseTurn(e.movementX || 0, e.movementY || 0);
 }, true);
 for (const ev of ['pointerup', 'pointercancel', 'click', 'contextmenu']) canvas.addEventListener(ev, e => { if (mseLocked()) mseCentre(e); }, true);
-setInterval(() => { if (mseLocked() && (mseBusy() || !mseOn)) mseRelease(); }, 150);   // a panel, menu, the map or a catapult wants the pointer
+setInterval(() => { if (mseLocked() && (mseBusy() || !mseOn)) mseRelease(); mseShow(); }, 150);   // a panel, menu, the map or a catapult wants the pointer
 function mouseLookHtml() {
   if (!lookKinds().includes('mouse')) return '';
   return `<div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><b>&#128433; ${esc(MSE_TEXT.title)}</b><div style="font-size:13px;opacity:.8;margin-top:2px">${esc(MSE_TEXT.line)}</div></div>` +
@@ -27350,7 +27354,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.342';
+const VERSION = '0.6.343';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

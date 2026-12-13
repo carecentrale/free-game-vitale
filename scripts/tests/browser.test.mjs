@@ -9695,7 +9695,11 @@ test('0.6.342: mouse look: a click locks the mouse, moving turns the head, click
     const vp = page.viewportSize();
     await page.mouse.click(vp.width * 0.3, vp.height * 0.45);
     assert.equal(await page.evaluate(() => gameTest.mouseLook.locked), true, 'the first click locks');
-    assert.equal(await page.evaluate(() => gameTest.mouseLook.cross), 'block', 'the cross shows');
+    await page.evaluate(() => gameTest.setView('back')); await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => gameTest.mouseLook.cross), 'none', 'no cross on the hero\'s back (0.6.343)');
+    await page.evaluate(() => gameTest.setView('eyes')); await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => gameTest.mouseLook.cross), 'block', 'the cross shows through the eyes');
+    await page.evaluate(() => gameTest.setView('back'));
     const y0 = await page.evaluate(() => gameProbe().camYaw), p0 = await page.evaluate(() => gameTest.pitch);
     await page.evaluate(() => gameTest.mouseLook.turn(200, -150));
     const y1 = await page.evaluate(() => gameProbe().camYaw), p1 = await page.evaluate(() => gameTest.pitch);

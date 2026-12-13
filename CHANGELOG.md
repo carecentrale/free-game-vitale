@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.343: Mouse cross through the eyes only (Nick's report of 13 Dec 2026)
+- **Fixed**: with Look with the mouse, the centre cross showed in the view from behind too, on the hero's back (Nick: "Cursor in first person view not 3rd person"). It now shows only through the eyes; clicks still happen at the middle of the screen in both views.
+- **Records**: none new.
+- **Tests**: browser test "0.6.342" now checks the cross is hidden from behind and shown through the eyes. BUGS.md row.
+- **Checked**: the fast tests and that browser test. **Not checked**: Nick has not played it.
+
 ## 0.6.342: Look around with the mouse (Nick's request of 13 Dec 2026)
 - **What it does**: on a computer, a click on the game locks the mouse to it (the browser's pointer lock), as in block-building games (Nick: "in minecraft you don't have to click to tilt your head with the mouse"). Moving the mouse turns and tilts the head with no button held, at the mouse's look speed. A small cross in the middle shows where a click digs, builds, fights or taps (the sky, creatures, trees); every locked click happens there. Esc gives the pointer back, and so do panels, menus, the map, the log and a catapult; the next click on the game locks again. The first click only locks (it does not dig). Fingers and pens never lock.
 - **Settings**: "Look with the mouse", On at first, shown on devices with a mouse; kept on this device only (`kidsgame.mouseLook`). Off brings back drag to look.
