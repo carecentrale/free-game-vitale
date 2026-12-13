@@ -90,7 +90,7 @@ const STEP1_WORDS = { wait: 'A code was sent less than a minute ago. Please chec
 async function emailCode(email, create, data) {
   const r = await fetch(SUPABASE_URL + '/functions/v1/parent-signin', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + SUPABASE_KEY },
     body: JSON.stringify({ action: 'step1', email, create: !!create, data: data || null }) }).catch(() => null);
-  if (r && r.ok) return {};
+  if (r && r.ok) { const j = await r.json().catch(() => ({})); return j.password === true ? { password: true } : {}; }   // the app reviewer's account: a password, no code
   const j = r ? await r.json().catch(() => ({})) : {};
   return { error: STEP1_WORDS[j.error] || STEP1_WORDS.mail };
 }
@@ -103,8 +103,9 @@ $('sendCode').addEventListener('click', async () => {
   const email = $('email').value.trim();
   if (!email) return;
   $('signinErr').textContent = '';
-  const { error } = await emailCode(email, true);
+  const { error, password } = await emailCode(email, true);
   if (error) { $('signinErr').textContent = error; return; }
+  if (password) { reviewMode(true); $('reviewPw').focus(); return; }
   $('codeRow').classList.remove('hide');
   $('signinMsg').textContent = 'A 6-digit code was emailed to ' + email + '. Type it below.';
 });
@@ -128,9 +129,30 @@ async function reviewGate(session) {
   show('signin'); $('signinErr').textContent = 'Password sign-in is only for the app reviewer account. Please use Google or an emailed code.';
   return false;
 }
-$('reviewToggle').addEventListener('click', e => { e.preventDefault(); $('reviewRow').classList.toggle('hide'); });
+// No link for reviewers (Nick, 13 Dec 2026: "No email me a code when the review email is there. Just a password box"): while
+// an address is typed, the page asks parent-signin (action peek) once it looks complete; for the marked reviewer account the
+// code button and code box hide and the password box shows. Step 1 also answers "password" for it, so no code is ever sent.
+let peekFor = '', peekT = 0;
+function reviewMode(on) {
+  $('sendCode').classList.toggle('hide', on); $('reviewRow').classList.toggle('hide', !on);
+  if (on) { $('codeRow').classList.add('hide'); $('signinMsg').textContent = 'Type the password for this account.'; }
+  else if ($('signinMsg').textContent === 'Type the password for this account.') $('signinMsg').textContent = '';
+}
+async function reviewPeek() {
+  const email = ($('email').value || '').trim().toLowerCase();
+  if (email === peekFor) return;
+  peekFor = email;
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/.test(email)) { reviewMode(false); return; }
+  const r = await fetch(SUPABASE_URL + '/functions/v1/parent-signin', { method: 'POST', headers: { 'content-type': 'application/json', apikey: SUPABASE_KEY, authorization: 'Bearer ' + SUPABASE_KEY },
+    body: JSON.stringify({ action: 'peek', email }) }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => ({})) : {};
+  if (peekFor === email) reviewMode(j.password === true);
+}
+$('email').addEventListener('input', () => { clearTimeout(peekT); peekT = setTimeout(reviewPeek, 500); });
+$('email').addEventListener('change', () => { clearTimeout(peekT); reviewPeek(); });
+$('reviewPw').addEventListener('keydown', e => { if (e.key === 'Enter') $('reviewIn').click(); });
 $('reviewIn').addEventListener('click', async () => {
-  const email = ($('reviewEmail').value || '').trim(), password = $('reviewPw').value || '';
+  const email = ($('email').value || '').trim(), password = $('reviewPw').value || '';
   $('signinErr').textContent = '';
   if (!email || !password) return;
   const { error } = await sb.auth.signInWithPassword({ email, password });

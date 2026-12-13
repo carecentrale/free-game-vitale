@@ -57,6 +57,6 @@ test('the game history lists the version', () => {
 test('the admin sign-in email holds a code from our own function (0.6.212), and Google comes back to the admin page', () => {
   const admin = portalPage('build');
   assert.ok(!admin.includes('signInWithOtp'), 'the sign-in service\'s own email held only a link');
-  assert.match(admin, /const \{ error \} = await emailCode\(email, true\);/);
+  assert.match(admin, /const \{ error(, password)? \} = await emailCode\(email, true\);/);
   assert.match(admin, /signInWithOAuth\(\{ provider: 'google', options: \{ redirectTo: location\.origin \+ '\/admin\.html'/);
 });

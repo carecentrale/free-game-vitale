@@ -2,6 +2,13 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## Website only (game still 0.6.338): no reviewer link on the sign-in (Nick, 13 Dec 2026)
+- **What it does**: the parents page's "App reviewer? Sign in with a password" link is gone (Nick: "Shouldn't have a link for app reviewer", "No email me a code when the review email is there. Just a password box"). Once the reviewer's address is typed in the sign-in box, "Email me a 6-digit code" hides and a password box shows. Every other address works as before.
+- **Server**: `parent-signin` (version 19 and the next) has a new action `peek` (no sign-in): `{ password: true }` only for a marked reviewer account, false for every other address, with or without an account; it sends nothing. Step 1 also answers `password` for the marked account before any code is made, so no code is ever emailed to it.
+- **Built differently**: anyone who types the reviewer's address learns it takes a password (only that one marked address; it still needs the password, and unmarked accounts are still signed out after a password sign-in). The page asks once the address looks complete (half a second after typing stops).
+- **Tests**: `review-accounts.test.mjs` (peek sends nothing and answers only for marked accounts, step 1 answers before a code is made, no link, the code button hides and the password box shows); `release-checks.test.mjs` follows the new step-1 line. Checked in the test browser: the reviewer address shows the password box, another address the code button.
+- **Checked**: the fast tests, the page in the test browser with a stand-in server. **Not checked**: Nick has not tried it; the server function against the live sign-in service.
+
 ## Server, 13 Dec 2026 (no new game version): Google Translate no longer counts in the AI cap
 - **Bug**: Nick got "AI costs: 1 warning: Mirelo's AI talks have used 80% of this month's cap" without anyone talking to Mirelo. All of it was the translation job: Google Translate was counted at full price (CAD 16.28 for 581,407 characters) in the same cap that stops Mirelo's talks and castle chats.
 - **Fix** (migration 0081): the AI cap leaves out Google's costs (the translation job keeps its own limit, `tr_cap_month`); Google's free first 500,000 characters a month count at nothing (this month's real cost: about US$1.63); the warning email says "AI costs" and lists what used the money (`ai_month_parts`); the translation job checks only its own limit while Google translates.

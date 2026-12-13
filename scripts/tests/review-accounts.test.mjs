@@ -113,3 +113,21 @@ test('the parents page and the game sign out a password sign-in that is not a re
   const safety = card.slice(card.indexOf('data-osec="safety"'), card.indexOf('<div class="osec', card.indexOf('data-osec="safety"') + 10));
   assert.match(safety, /id="reviewCard"/);
 });
+
+test('no reviewer link on the website: step 1 answers "password" for a marked account, and the page then shows the password box (Nick, 13 Dec 2026)', () => {
+  const fn = read('docs/functions/parent-signin/index.ts');
+  const s1 = fn.slice(fn.indexOf('async function step1('), fn.indexOf('// ---- Reviewer accounts'));
+  assert.match(s1, /db\.rpc\('is_review_account', \{ u: user\.id \}\);\s*if \(rv === true\) return json\(\{ ok: true, password: true \}\);/);
+  assert.ok(s1.indexOf("is_review_account") < s1.indexOf('generateLink('), 'no code is made or emailed for the reviewer');
+  const html = read('www/admin.html'), page = read('www/parents.mjs');
+  assert.ok(!html.includes('reviewToggle') && !html.includes('App reviewer?'), 'no link');
+  assert.match(html, /id="reviewRow" class="row hide"/);
+  assert.match(page, /if \(password\) \{ reviewMode\(true\);/);
+  assert.match(page, /function reviewMode\(on\) \{\n  \$\('sendCode'\)\.classList\.toggle\('hide', on\); \$\('reviewRow'\)\.classList\.toggle\('hide', !on\);/, 'no code button for the reviewer');
+  assert.match(page, /\$\('email'\)\.addEventListener\('input'/);
+  const pk = fn.slice(fn.indexOf('async function peek('), fn.indexOf('async function reviewList('));
+  assert.match(pk, /return json\(\{ password: rv === true \}\);/);
+  assert.ok(!/generateLink|resend\(/.test(pk), 'peek sends nothing');
+  assert.match(fn, /if \(body\.action === 'peek'\) return peek\(body\);/);
+  assert.match(page, /const email = \(\$\('email'\)\.value \|\| ''\)\.trim\(\), password = \$\('reviewPw'\)\.value/);
+});

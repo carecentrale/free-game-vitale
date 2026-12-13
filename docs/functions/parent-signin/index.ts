@@ -11,6 +11,8 @@
 // POST {action:'review', op, email} with the owner's sign-in (hand-off of 13 Dec 2026, migration 0080): the Play reviewer
 //   account. op status: the marked accounts; make: make (or mark) the account, its test child and a new password; password: a new
 //   password; unmark: take the mark off. A password is answered once and never kept or logged.
+// POST {action:'peek', email} with no sign-in: { password: true } only for a marked reviewer account (the page then shows a
+//   password box in place of Email me a code).
 // POST {action:'flush'} with header x-cron-secret (every 5 minutes): sends the queued security emails and removes them.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { codeEmail, securityEmail, signinEmail, step1Allowed, step1Address, checkMail, makeCode, codeHashText, SITE,
@@ -65,6 +67,10 @@ async function step1(body: any) {
   const user = await findUser(email);
   if (!user && !body.create) return json({ ok: true });   // the same answer whether or not the address has an account
   if (user?.is_anonymous) return json({ error: 'address' }, 400);
+  if (user) {   // a marked reviewer account (migration 0080) gets no code: the page asks for its password instead (Nick, 13 Dec 2026)
+    const { data: rv } = await db.rpc('is_review_account', { u: user.id });
+    if (rv === true) return json({ ok: true, password: true });
+  }
   const now = Date.now(), times = (user?.app_metadata?.code_mail || []).filter((t: number) => now - t < 3600e3);
   const allowed = step1Allowed(times, now);
   if (allowed !== 'ok') return json({ error: allowed }, 429);
@@ -79,6 +85,15 @@ async function step1(body: any) {
 }
 
 // ---- Reviewer accounts (hand-off of 13 Dec 2026, migration 0080) ----
+// POST {action:'peek', email} with no sign-in (Nick, 13 Dec 2026: "No email me a code when the review email is there. Just a
+// password box"): true only for a marked reviewer account; every other address, with or without an account, gets false.
+async function peek(body: any) {
+  const email = step1Address(body.email);
+  const user = email ? await findUser(email) : null;
+  if (!user || user.is_anonymous) return json({ password: false });
+  const { data: rv } = await db.rpc('is_review_account', { u: user.id });
+  return json({ password: rv === true });
+}
 async function reviewList() {
   const { data } = await db.from('review_accounts').select('user_id,made_at').order('made_at');
   const out = [];
@@ -153,6 +168,7 @@ Deno.serve(async req => {
   if (body.action === 'send') return sendCode(req);
   if (body.action === 'step1') return step1(body);
   if (body.action === 'review') return review(req, body);
+  if (body.action === 'peek') return peek(body);
   if (body.action === 'flush') return flush(req);
   return json({ error: 'action' }, 400);
 });
