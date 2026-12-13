@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.346">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.347">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -4675,7 +4675,7 @@ function ncPose(kind, home, i, t, ph) {
     const a = ph + t * (2.2 + i * 0.5) * (i % 2 ? -1 : 1), r = 0.6 + i * 0.35;
     return { x: hx + Math.cos(a) * r, z: hz + Math.sin(a) * r, up: 0.9 + Math.sin(t * 2.3 + i * 2) * 0.35 + i * 0.15, yaw: a, flap: t * 30 + i, fly: true };
   }
-  if (kind === 'seasparkle') return { x: hx, z: hz, up: 0, yaw: 0, flap: t };
+  if (kind === 'seasparkle') return { x: hx, z: hz, up: 0, yaw: 0, flap: t, still: true };   // it never steps away: it is the water
   // walkers: a new spot every few seconds, a trot or snuffle to it, then a pause (foxes trot, hedgehogs snuffle, crickets and frogs hop)
   const S = { fox: [6, 5], fennec: [6, 4], arcticfox: [6, 5], hedgehog: [7, 2.5], cricket: [4, 1.2], treefrog: [5, 1.5] }[kind] || [6, 3];
   const per = S[0], u = (t + ph % 50) / per + i * 0.37, m = Math.floor(u), q = Math.min(1, (u - m) * 2.2);
@@ -4703,6 +4703,17 @@ const ncChirps = c => Math.max(20, 40 + 4 * (c * 9 / 5 + 32 - 50));   // chirps 
 const NC_SLEEPY = { goblin: 'shiny', hood: 'shiny', imp: 'stare', spear: 'stare', spike: 'curl', brute: 'hum' };
 const ncSleepyAct = kind => NC_SLEEPY[kind] || null;
 const ncSleepyNow = (kind, part, dayOnly, wokeNight, night) => !!NC.sleepy && !dayOnly && ncNight(part) && !!ncSleepyAct(kind) && wokeNight !== night;
+// Sea sparkle lies on the water itself (Nick's bug of 13 Dec 2026: square blue dots hovered over the beach and the stone).
+// The 48 dots of a patch as offsets from its middle, kept only where wet(x, z) says open water; just above the surface.
+const NC_SPARK_N = 48, NC_SPARK_R = 4.2, NC_SPARK_UP = 0.06;
+function ncSparkDots(home, wet) {
+  const out = [];
+  for (let i = 0; i < NC_SPARK_N; i++) {
+    const a = i * 2.399, r = Math.sqrt((i + 0.5) / NC_SPARK_N) * NC_SPARK_R, dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+    if (wet(home.x + dx, home.z + dz)) out.push([dx, dz]);
+  }
+  return out;
+}
 // ---- end of night creature rules ----
 // ---- Castle life and travelling merchants (0.6.77) ----
 // Worked out from each castle's plan and the seed alone. Nothing here changes the land: the stalls, wells and people in the
@@ -11337,6 +11348,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.347', title: 'Sea sparkle stays on the water', items: [
+    'The glowing sea sparkle you see at night now lies on the waves as soft round glints. It no longer floats as little blue squares over the beach and the rocks.',
+  ] },
   { v: '0.6.346', title: 'Q for Quests, C for Companions', items: [
     'On a computer, press Q to open your Quests and C to open your Companions. Press it again to close.',
     'With Quests open, each quest has a number: press 1 to 9 to pick that quest, with no clicking.',
@@ -27453,7 +27467,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.346';
+const VERSION = '0.6.347';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35157,18 +35171,31 @@ function ncMakeShape(kind, G = new THREE.Group()) {
     body(0x3cb84a, 0.14, 0.08, 0.16, 0.04); ncBox(G, 0xe23a2a, 0.04, 0.04, 0.03, -0.05, 0.1, 0.06, true); ncBox(G, 0xe23a2a, 0.04, 0.04, 0.03, 0.05, 0.1, 0.06, true);
     for (const s of [-1, 1]) ncBox(G, 0xff8a2a, 0.05, 0.03, 0.08, s * 0.08, 0.015, -0.04);
   } else if (kind === 'seasparkle') {
-    const n = 48, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const a = i * 2.399, r = Math.sqrt((i + 0.5) / n) * 4.2; pos.set([Math.cos(a) * r, 0, Math.sin(a) * r], i * 3); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x5fd7ff, size: 0.22, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
-    G.add(pts); U.pts = pts;
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NC_SPARK_N * 3), 3)); geo.setDrawRange(0, 0);
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x5fd7ff, size: 0.3, map: ncDotTex(), transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pts.frustumCulled = false; G.add(pts); U.pts = pts; U.dotsFor = null;   // the dots are laid on the water in ncSparkLay
   }
   // a larger, unseen shape to tap (small creatures are hard to hit with a finger)
   G.traverse(o => { o.castShadow = false; o.receiveShadow = false; });
   return G;
 }
 function ncTake(kind) { const f = ncFree[kind]; if (f && f.length) { const o = f.pop(); o.visible = true; return o; } const o = ncMake(kind); scene.add(o); return o; }
-function ncGive(o) { o.visible = false; (ncFree[o.userData.kind] = ncFree[o.userData.kind] || []).push(o); }
+function ncGive(o) { o.visible = false; o.userData.dotsFor = null; (ncFree[o.userData.kind] = ncFree[o.userData.kind] || []).push(o); }
+// Sea sparkle's dots: soft and round (never squares), one small texture for all; open water only (a block built on the water hides them)
+let ncDotT = null;
+function ncDotTex() {
+  if (ncDotT) return ncDotT;
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  return (ncDotT = new THREE.CanvasTexture(c));
+}
+const ncWet = (x, z) => { const X = Math.floor(x), Z = Math.floor(z); return get(X, WATER_Y - 1, Z) === T.WATER && !solid(get(X, WATER_Y, Z)); };
+function ncSparkLay(o, g) {
+  const U = o.userData; if (U.dotsFor === g.id) return;
+  const dots = ncSparkDots(g.home, ncWet), a = U.pts.geometry.getAttribute('position');
+  dots.forEach(([dx, dz], i) => a.setXYZ(i, dx, 0, dz)); a.needsUpdate = true;
+  U.pts.geometry.setDrawRange(0, dots.length); U.dotsFor = g.id;
+}
 // The PM's models (bat and fox by Quaternius, CC0; owl by the Google Data Arts Team, CC BY 3.0) in www/models/night/, loaded
 // the first night one of their kinds is near (never at game start). Until a model is in, its kinds keep the drawn shapes.
 // Foxes: one model, coloured for the fennec and arctic fox (the fennec smaller). Owls: the model only while gliding (it is
@@ -35209,15 +35236,16 @@ function ncModelBody(kind, G) {
 function ncPlace(c, t, dt) {
   const g = c.g, p = ncPose(g.kind, g.home, c.i, t, g.ph);
   let off = ncOff.get(c.id); if (!off) { off = [0, 0]; ncOff.set(c.id, off); }
-  const want = ncAway(p.x + off[0], p.z + off[1], px, pz), back = ncAway(p.x, p.z, px, pz);
+  const want = p.still ? [0, 0] : ncAway(p.x + off[0], p.z + off[1], px, pz), back = p.still ? [0, 0] : ncAway(p.x, p.z, px, pz);
   const tx = want[0] || want[1] ? off[0] + want[0] : back[0], tz = want[0] || want[1] ? off[1] + want[1] : back[1], k = Math.min(1, dt * 2.5);
   off[0] += (tx - off[0]) * k; off[1] += (tz - off[1]) * k;
   const x = p.x + off[0], z = p.z + off[1];
-  const base = g.kind === 'seasparkle' ? WATER_Y + 0.9 : g.home.y !== null && g.home.y !== undefined && (p.sit || g.kind === 'owl' || g.kind === 'snowyowl' || g.kind === 'moth' || (g.kind === 'treefrog' && !c.i)) ? g.home.y : ncFloor(x, z);
-  return { x, z, y: base + (p.up || 0), p };
+  const base = g.kind === 'seasparkle' ? WATER_Y + NC_SPARK_UP : g.home.y !== null && g.home.y !== undefined && (p.sit || g.kind === 'owl' || g.kind === 'snowyowl' || g.kind === 'moth' || (g.kind === 'treefrog' && !c.i)) ? g.home.y : ncFloor(x, z);
+  return { x, z, y: base + (p.up || 0), p, g };
 }
 function ncPoseShape(o, P, t, dt = 0) {
   const U = o.userData, p = P.p;
+  if (U.pts && P.g) ncSparkLay(o, P.g);
   o.position.set(P.x, P.y, P.z); o.rotation.y = p.yaw || 0;
   if (U.mixer) {
     const fly = !U.shape || !!p.fly, A = U.acts, moving = U.kind === 'bat' || !!p.walk || !!p.fly;
@@ -35235,7 +35263,7 @@ function ncPoseShape(o, P, t, dt = 0) {
   else if (U.legs.length && p.walk) U.legs.forEach((l, i) => { l.rotation.x = Math.sin(p.flap + (i % 2 ? Math.PI : 0)) * 0.6; });
   else if (U.legs.length) U.legs.forEach(l => { l.rotation.x = 0; });
   if (U.tail) U.tail.rotation.y = Math.sin(t * 2) * 0.25;
-  if (U.pts) { U.pts.material.opacity = (calm ? 0.55 : 0.45 + 0.35 * Math.abs(Math.sin(t * 1.7))) * (dnNow ? 1 - dnNow.L * 0.8 : 1); U.pts.position.y = Math.sin(t * 0.8) * 0.05; }
+  if (U.pts) { U.pts.material.opacity = (calm ? 0.55 : 0.45 + 0.35 * Math.abs(Math.sin(t * 1.7))) * (dnNow ? 1 - dnNow.L * 0.8 : 1); U.pts.position.y = calm ? 0 : Math.sin(t * 0.8) * 0.02; }
 }
 function updateNightCreatures(dt) {
   const ms = dnTestMs !== null ? dnTestMs : sharedNow(), t = ms / 1000;
@@ -35329,7 +35357,8 @@ function gameTestNight() {
     open: kind => ncOpen(kind), solidAt: (x, y, z) => solid(get(Math.floor(x), Math.floor(y), Math.floor(z))), settings: () => JSON.parse(JSON.stringify(NC)), set: v => setNightCreatureSettings(v),
     sleepy: () => enemies.map(en => ({ id: en.id, kind: en.kind, sleepy: !!en.sleepy, act: en.sleepy ? ncSleepyAct(en.kind) : null, woke: en.wokeN ?? null, shiny: !!(en.group.userData.ncShiny && en.group.userData.ncShiny.visible) })),
     models: () => Object.fromEntries(Object.entries(ncModels).map(([f, m]) => [f, !!(m && m.scene)])), modelOn: id => { const o = ncObjs.get(id); return !!(o && o.userData.mixer && o.userData.body.visible); },
-    monsters: () => enemies.length, said: () => ({ ...ncSaid }), sound: () => ({ crick: ncCrick, frog: ncFrog }), off: id => (ncOff.get(id) || [0, 0]).slice() };
+    monsters: () => enemies.length, said: () => ({ ...ncSaid }), wet: (x, z) => ncWet(x, z), waterY: WATER_Y,
+    dots: id => { const o = ncObjs.get(id), P = o && o.userData.pts; if (!P) return null; o.updateMatrixWorld(true); const a = P.geometry.getAttribute('position'), v = new THREE.Vector3(), out = []; for (let i = 0; i < P.geometry.drawRange.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(P.matrixWorld); out.push([v.x, v.y, v.z]); } return out; }, sound: () => ({ crick: ncCrick, frog: ncFrog }), off: id => (ncOff.get(id) || [0, 0]).slice() };
 }
 // ---- end of night creatures in the world ----
 // ---- Quest dungeons in the world (0.6.163, EPIC-8) ----

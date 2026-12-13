@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.347: Sea sparkle stays on the water (Nick's report of 13 Dec 2026: "what is that floating on the ground?")
+- **Fixed**: at night, sea sparkle (SPEC-162's glowing plankton) showed as hard light-blue squares hovering over the beach and stone beside the water. Three causes: its 48 dots were a circle 4.2 blocks wide around a middle that only had to be over water, so near a shore most of the circle lay over land; they were drawn 0.9 blocks above the water's surface; and it stepped away from the hero like the walking creatures, which could push it onto the land. The dots were also plain square points.
+- **How**: `ncSparkDots` (night creature rules) keeps only the dots over open water (`ncWet`: water at the surface and nothing built on it), laid when a patch is shown (`ncSparkLay`); they sit 0.06 above the surface (`NC_SPARK_UP`); sea sparkle never steps away (`still`); each dot is a soft round glow (`ncDotTex`). Its bob is smaller and stops with Calm motion.
+- **Records**: none new.
+- **Tests**: `night-creatures.test.mjs` (only wet dots kept, on the surface, never steps away, round dots); browser test "Nick's bug of 13 Dec 2026: sea sparkle" (a patch beside a shore in the test world: every drawn dot is over open water, just above the surface). LESSONS.md and BUGS.md rows.
+- **Also asked**: the dark blue slabs and spikes on the hills in the same picture are the snow land's ice slabs, ice crystals and rock spires (0.6.137 scenery), as meant.
+- **Checked**: syntax, the fast tests, the new browser test. **Not checked**: Nick has not played it; no picture of the new look was taken.
+
 ## 0.6.346: Q for Quests, C for Companions (Nick's request of 13 Dec 2026)
 - **What it does**: on a computer, `Q` opens the Activity log on the Quests tab and `C` on the Companions tab; the same key again closes it, and the other key switches tabs. With Quests open, each quest row that can be picked shows a number (1 to 9) on its left, and that number key presses the row's main button (Go, Replay, Stop, Show me, the First dive's Go). Nick: "This should solve the clicking issue" (mouse look, 0.6.342). The numbers show only after a key has been pressed on the device this visit, so phones and tablets never see them. With Quests open, number keys never change the quick bar; with it closed, 1 to 6 still pick the hand as before.
 - **Clash check**: Q and C were not used by the game before (only drawn on the Controls keyboard). They do nothing while a card, the map or the grown-up check is open, or while typing in a box. C does nothing while a grown-up has Companions turned off (the tab is hidden then).

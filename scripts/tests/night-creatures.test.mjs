@@ -17,7 +17,7 @@ const cut = (a, b) => { const i = game.indexOf(a), j = game.indexOf(b, i); asser
 const rules = cut('// ---- Night creatures: the rules (SPEC-162, EPIC-20) ----', '// ---- end of night creature rules ----');
 const world = cut('// ---- Night creatures in the world (SPEC-162, EPIC-20) ----', '// ---- end of night creatures in the world ----');
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
-const api = `;({ NC_KINDS, NC_BOOK, NC, setNightCreatureSettings, ncKind, ncNight, ncOut, ncKindFor, ncPose, ncAway, ncMost, ncNearest, ncChirps, NC_WARM, NC_SLEEPY, ncSleepyAct, ncSleepyNow, sbThing, sbByNo, sbFindable, sbFrom, SB_THINGS })`;
+const api = `;({ NC_KINDS, NC_BOOK, NC, setNightCreatureSettings, ncKind, ncNight, ncOut, ncKindFor, ncPose, ncAway, ncSparkDots, NC_SPARK_N, NC_SPARK_UP, ncMost, ncNearest, ncChirps, NC_WARM, NC_SLEEPY, ncSleepyAct, ncSleepyNow, sbThing, sbByNo, sbFindable, sbFrom, SB_THINGS })`;
 const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Float32Array, Map, Set, JSON, Number, String, Array, Object,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
 const D = vm.runInContext(game.slice(start, end) + api, ctx);
@@ -145,4 +145,19 @@ test('SPEC-162 (0.6.336): the PM\'s bat, fox and owl models, each at most 300 KB
   const calls = (game.match(/ncModelFor\(/g) || []).length;
   assert.equal(calls, 3, 'defined once, used in ncModelBody and in the night list only');
   assert.match(world, /ncList = ncGather\(ms\); for \(const c of ncList\) ncModelFor\(c\.kind\);/);
+});
+
+test("Nick's bug of 13 Dec 2026: sea sparkle lies on the water as soft round dots, never over the beach or stone", () => {
+  const home = { x: 100.5, z: 200.5 };
+  assert.equal(D.ncSparkDots(home, () => true).length, D.NC_SPARK_N, 'all dots on open water');
+  assert.equal(D.ncSparkDots(home, () => false).length, 0, 'none over land');
+  const half = D.ncSparkDots(home, x => x < home.x);   // water to the west, beach to the east
+  assert.ok(half.length > 10 && half.length < D.NC_SPARK_N && half.every(([dx]) => dx < 0), 'only the dots over the water stay');
+  assert.ok(D.NC_SPARK_UP > 0 && D.NC_SPARK_UP < 0.2, 'just above the surface, not floating a block up');
+  const p = D.ncPose('seasparkle', home, 0, 5, 1);
+  assert.ok(p.still && p.x === home.x && p.z === home.z, 'it never steps away from the hero onto the land');
+  assert.match(world, /seasparkle[\s\S]{0,400}map: ncDotTex\(\)/, 'round soft dots, not square points');
+  assert.match(world, /if \(U\.pts && P\.g\) ncSparkLay\(o, P\.g\)/);
+  assert.match(world, /const ncWet = [^\n]*T\.WATER/);
+  assert.ok(!/WATER_Y \+ 0\.9 :/.test(world));
 });

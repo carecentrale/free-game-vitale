@@ -27,6 +27,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 13 Dec 2026 (Nick) | Night creatures | Light-blue squares floating just above the beach and stone at night | 0.6.345 | Sea sparkle's 4.2-block circle of square dots was drawn 0.9 above the water around a middle that only had to be wet, and stepped away from the hero onto land | 0.6.347 | Things drawn on top of each other |
 | 13 Dec 2026 (Nick) | Controls | With Look with the mouse, the fun fact card and other cards could not be clicked: the pointer stayed locked | 0.6.343 | Mouse look gave the pointer back only for the panels in anyPanelOpen, not the bird, tree and snow cards and other boxes | 0.6.345 | Camera |
 | 13 Dec 2026 (Nick) | Menus | Clicking away from the Lanternmast's Where we fly card did not close it (and other cards the same) | 0.6.344 | Each box had its own closing code and many cards on the trade panel had no tap-outside rule | 0.6.345 | Hints, words and buttons |
 | 13 Dec 2026 (Nick) | Saves and sign-in | Google's sign-in window on the website said "to continue to" the database's supabase.co address, not dreneric.com | 0.6.344 (website) | The website sent grown-ups to Google through the database's own sign-in address, and Google names the address it returns to | website, 13 Dec 2026 (game still 0.6.344) | Sign-in and the website |

@@ -5715,6 +5715,27 @@ test('SPEC-162: night creatures near the hero only at night (snowy owls by day t
     assert.deepEqual(errors, []);
   }, { saves: [localGame()] }));
 
+test("Nick's bug of 13 Dec 2026: sea sparkle lies on the water, never floating over the beach or stone", { skip, timeout: 180000 }, () =>
+  withGame(async (page, errors) => {
+    await playing(page);
+    const d0 = await page.evaluate(() => Math.floor(Date.UTC(2026, 5, 1) / 1200000) * 1200000), NIGHT = d0 + 15 * 60000;
+    const r = await page.evaluate(ms => {
+      const G = window.gameTest; G.dayNight.at(ms); G.night.force('seasparkle');
+      for (let i = 0; i < 20; i++) G.night.tick(0.1);
+      const shown = G.night.shown(), bad = [];
+      let n = 0, landSeen = 0;
+      for (const c of shown) {
+        for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) if (Math.hypot(dx, dz) <= 4 && !G.night.wet(c.x + dx, c.z + dz)) landSeen++;
+        for (const [x, y, z] of G.night.dots(c.id) || []) { n++; if (!G.night.wet(x, z) || Math.abs(y - G.night.waterY) > 0.15) bad.push([x, y, z]); }
+      }
+      return { shown: shown.length, n, landSeen, bad: bad.slice(0, 5) };
+    }, NIGHT);
+    assert.ok(r.shown > 0 && r.n > 0, JSON.stringify(r));
+    assert.ok(r.landSeen > 0, 'a patch near the shore, where land is inside its circle: ' + JSON.stringify(r));
+    assert.deepEqual(r.bad, [], 'every dot is on open water, just above the surface');
+    assert.deepEqual(errors, []);
+  }, { saves: [shoreGame()] }));
+
 test('SPEC-160: Sterrow aboard (rail by day, Long Glass at night), her card with a fitting line, the cap by day, the Long Glass finds at night', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {
     const bj = await page.evaluate(() => {
