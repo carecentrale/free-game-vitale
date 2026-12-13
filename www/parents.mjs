@@ -2712,8 +2712,8 @@ const OWNER_LONG = new Set(['reportsCard', 'worldsCard', 'tradingCard', 'engineC
 const ownerCards = () => [...document.querySelectorAll('#partOwner .osec .card[id]')].filter(c => !c.parentElement.closest('.card') && c.closest('.osec').dataset.osec !== 'today');
 function ownerFoldSetup() {
   for (const c of ownerCards()) {
-    if (c.dataset.ofold) continue;
-    c.dataset.ofold = '1';
+    if (c.dataset.ofoldset) continue;
+    c.dataset.ofoldset = '1';   // not data-ofold: that marks the Open/Close button, and a card carrying it closed on every click inside it (13 Dec 2026)
     const t = c.querySelector('b'); if (!t) continue;
     if (t.parentElement === c) { const w = document.createElement('div'); w.className = 'ocardsum'; c.insertBefore(w, t); w.appendChild(t); }   // the closed line keeps the title, ★ and Open
     t.insertAdjacentHTML('beforebegin', pinBtn('c:' + c.id, t.textContent));
@@ -2723,7 +2723,7 @@ function ownerFoldSetup() {
   pinsMark();
 }
 function ownerCardOpen(c, open) { c.classList.toggle('oclosed', !open); const b = c.querySelector('[data-ofold]'); if (b) { b.innerHTML = open ? 'Close &#9652;' : 'Open &#9662;'; b.setAttribute('aria-expanded', String(open)); } }
-$('partOwner').addEventListener('click', e => { const b = e.target.closest('[data-ofold]'); if (b) { const c = b.closest('.card[id]'); ownerCardOpen(c, c.classList.contains('oclosed')); } });
+$('partOwner').addEventListener('click', e => { const b = e.target.closest('button[data-ofold]'); if (b) { const c = b.closest('.card[id]'); ownerCardOpen(c, c.classList.contains('oclosed')); } });
 
 // Pins (★): kept on the owner's account (owner_text_settings, key owner_pins: "g:<group>" and "c:<card>", comma-separated, 300 letters
 // at most). Until migration 0075 is applied the row does not exist: pins are then kept on this device, and the card says so.

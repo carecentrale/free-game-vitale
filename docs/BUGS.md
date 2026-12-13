@@ -27,6 +27,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 13 Dec 2026 (Nick) | Parent portal | In the owner tab, clicking the Play reviewer account's email box closed the card | 0.6.338 (website) | Every short owner card carried data-ofold, the Open button's mark, so the button's click listener matched the card itself (since SPEC-154) | website, 13 Dec 2026 (game still 0.6.338) | Owner admin |
 | 12 Dec 2026 (Nick) | Dungeons | In the start room below, a round skin-coloured ball with a brown cap and a blue dot sat on a purple stand and looked like a person's head | 0.6.326 | It was Dunna Deepwick, the dungeon guide, still drawn as her old simple shape (a purple cylinder body with a ball head, no face, arms or legs); the 3D model change of 0.6.303 and 0.6.307 covered `personModel` characters only, and she is drawn by her own code | 0.6.329 | Tests and checks |
 | 12 Dec 2026 (Nick) | Moon flowers | The carried moon jar floated beside the hero's hand instead of being held | 0.6.325 | The jar was placed out to the side of the hand bone so the cape could not hide it, with nothing joining it to the hand | 0.6.328 | Selection and chosen states |
 | 12 Dec 2026 (Nick) | Castles | Dark in the castle: no lanterns or torches in the halls | 0.6.324 | Castles never had wall torches; only 6 to 12 moon jars in the keep's rooms and towers, so halls and passages stayed dark | 0.6.326 | Smooth frames |

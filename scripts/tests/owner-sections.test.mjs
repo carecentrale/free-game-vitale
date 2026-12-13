@@ -237,6 +237,12 @@ test('done when 1, 2, 5, 6, 8 and 12 (browser): Today first, every address opens
       assert.match(await page.evaluate(() => document.getElementById('gmeta_blacksmith').textContent), /Not saved/);
       await page.evaluate(() => { location.hash = '#owner/money'; }); await page.evaluate(() => { location.hash = '#owner/gems'; });
       assert.equal(await page.evaluate(() => document.querySelector('[data-mk="smith_base"]').value), '77');
+      // a click inside a short card (its email box) leaves it open; a long card's Open button still opens and closes it (bug of 13 Dec 2026)
+      await page.evaluate(() => { location.hash = '#owner/safety'; });
+      await page.waitForFunction(() => !document.querySelector('.osec[data-osec="safety"]').classList.contains('hide'));
+      await page.click('#reviewOwnerEmail');
+      assert.equal(await page.evaluate(() => document.getElementById('reviewCard').classList.contains('oclosed')), false, 'a click inside a card does not close it');
+      assert.equal(await page.evaluate(() => document.querySelectorAll('#partOwner .card[data-ofold]').length), 0, 'no card carries the Open button mark');
       // the phone's drop-down
       if (width < 760) assert.ok(await page.evaluate(() => getComputedStyle(document.getElementById('ownerSecPick')).display !== 'none' && getComputedStyle(document.getElementById('ownerSecList')).display === 'none'));
       assert.deepEqual(errs, []);

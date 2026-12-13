@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## Website only (game still 0.6.338): owner cards no longer close when tapped inside (Nick, 13 Dec 2026)
+- **What was wrong**: in the owner tab, a click anywhere inside a short card (for example the Play reviewer account's email box) closed the card, so nothing could be typed. Since SPEC-154 the page marked each card it had set up with the same mark as the long cards' Open button, and the Open button's listener then took any click in the card for a press of it.
+- **Fix**: the set-up mark has its own name, and only an Open or Close button opens or closes a card.
+- **Tests**: the owner tab browser test (`owner-sections.test.mjs`) now clicks into the reviewer card's email box and checks it stays open, and that no card carries the button's mark.
+- **Checked**: the fast tests; the bug and the fix in the test browser. **Not checked**: Nick has not tried it on the live page.
+
 ## 0.6.338: A sign-in for Google Play's app reviewers (hand-off of 13 Dec 2026, Play reviewer test account, EPIC-11)
 - **What it does**: Google Play's reviewers can open the grown-up area with an email and a password. On dreneric.com/parents (Sign in, "App reviewer? Sign in with a password") and in the game (Settings, For grown-ups, Account, after the PIN). Only an account the owner marked as a reviewer account may use a password: anyone else who signs in with one is signed out at once (`review_me`). Families still sign in with Google or an emailed code; nobody else has a password.
 - **Owner**: new card "Play reviewer account" (owner tab, Players and safety): make the account (reviewer@send.dreneric.com, Nick's mailbox of 13 Dec 2026) with its made-up test child "Pebble Sprout" and a password, make a new password (the old one stops working), take the mark off. The password is made by the server function `parent-signin` (action `review`, owner only), shown once on the owner's screen and never kept readable or logged (Nick, 13 Dec 2026: "Generate a password that i can reset in the back office").
