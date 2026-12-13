@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.336">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.337">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -9306,6 +9306,7 @@ function dnFrame(dt) {
   const S = dnAt(ms, dnNightOf(dnBright)), cfg = typeof parentCfg === 'undefined' ? null : parentCfg;
   if (dnDayOnly(cfg)) Object.assign(S, { L: 1, dusk: 0, mul: 1, glowN: 0, dayOnly: true });
   dnNow = S; dnGlowN = S.glowN;
+  if (dnTestMs === null) { if (S.dayOnly) skyRec('sky_night', 'dayonly', 'dayonly'); else if (S.part >= 4) skyRec('sky_night', S.part === 4 ? 'feast' : 'watch', S.num + ':' + S.part); }
   if (S.dayOnly) sunDir.copy(DN_FIXED_SUN); else { const v = dnSunVec(S.theta); sunDir.set(v[0], v[1], v[2]); }
   // the light comes from the sun by day and from high above on the moons' side at night, so the land never lights from below
   sun.position.set(sunDir.x, Math.max(0.35, Math.abs(sunDir.y)), sunDir.z).normalize().multiplyScalar(60);
@@ -9323,7 +9324,7 @@ function dnFrame(dt) {
   if ((dnLineT -= dt) <= 0) { dnLineT = 1; dnLines(S); }
   // the frame-rate guard (part D): under 24 frames a second for 20 seconds of night with the full sky
   if (!dnSimple && !S.dayOnly && S.L < 0.5 && perfStats.fps && perfStats.fps < 24) dnSlowT += dt; else dnSlowT = 0;
-  if (dnSlowT > 20) { dnSetSimple(true); dnSlowT = 0; say(DN_TEXT.auto, 5000); addNote(DN_TEXT.auto); }
+  if (dnSlowT > 20) { dnSetSimple(true); dnSlowT = 0; say(DN_TEXT.auto, 5000); addNote(DN_TEXT.auto); skyRec('sky_setting', 'simple auto'); }
 }
 // The light after the cave light: the lower of the cave light and the sky light, tinted blue at night and warm at twilight
 function dnLight() {
@@ -9348,12 +9349,13 @@ function dnSettingsHtml() {
 // A tap in Settings: true when it was one of these
 function dnSettingsTap(t) {
   const b = t.closest('[data-skybright]'), s = t.closest('[data-skysimple]');
-  if (b) { dnSetBright(b.dataset.skybright); return true; }
+  if (b) { dnSetBright(b.dataset.skybright); skyRec('sky_setting', 'bright ' + dnBright); return true; }
   if (!s) return false;
   const v = s.dataset.skysimple;
   if (v === 'on' || v === 'keep') dnSetSimple(true);
   else if (v === 'off') { if (dnLowMem()) dnWarnOpen = true; else dnSetSimple(false); }
   else if (v === 'full') dnSetSimple(false);
+  skyRec('sky_setting', 'simple ' + (dnWarnOpen ? 'warn' : dnSimple ? 'on' : 'off'));
   return true;
 }
 // ---- end of day and night in the world ----
@@ -9773,6 +9775,7 @@ function wsDropObjs() { for (const o of wsObjs) for (const s of o.parts) { skyGr
 function wsApply() {
   wsSeed = wsSeedNow() + ':' + JSON.stringify(WSKY);
   wsKey = wsKeyOf(wsSeedNow());
+  skyRec('sky_key', wsKey.pitchName + ' ' + wsKey.overtones.map(o => o.kind).join(' '), wsSeed);
   WS_KEY_COLOURS(wsKey);
   wsDropObjs();
   for (const ot of wsKey.overtones) {
@@ -11313,6 +11316,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.337', title: 'Sky and night safety records', items: [
+    'The game now keeps simple counts of the night sky, Bead Night and night creature moments, like every other part of the game, to help keep play safe.',
+  ] },
   { v: '0.6.336', title: 'Real bats, foxes and owls', items: [
     'The night bats, foxes and owls are now real 3D animals: watch the foxes trot and the owls glide.',
   ] },
@@ -27236,7 +27242,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.336';
+const VERSION = '0.6.337';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27411,6 +27417,15 @@ function logEvent(kind, detail = '') {
   evSeen.push(kind + (detail === '' ? '' : ' ' + detail)); if (evSeen.length > 300) evSeen.shift();
   evQueue.push({ kind, version: VERSION, player_id: pid, world_id: worldId, detail: String(detail).slice(0, 200) });
 }
+// ---- Day, night and sky records (0.6.337, Nick's yes of 13 Dec 2026: "track everything") ----
+// One record path for EPIC-20 (sky settings, nights, Bead Night, the world's sky key, sky cards, night creatures, Sterrow, the long glass,
+// sleepy monsters). Game words and counts only; with a key, once a visit for that key.
+const skyRecSeen = new Set();
+function skyRec(kind, detail = '', key = '') {
+  if (key !== '') { const k = kind + ':' + key; if (skyRecSeen.has(k)) return; skyRecSeen.add(k); }
+  logEvent(kind, detail);
+}
+// ---- end of day, night and sky records ----
 function flushEvents() {
   if (!sb || !evQueue.length) return;
   const rows = evQueue.splice(0, 50);
@@ -34473,7 +34488,7 @@ function sterTalk() {
 }
 const sterSay = (w, ms = 5000) => say(fillText(STER_TEXT.says, { line: w }), ms);
 function sterCardHtml(P) {
-  if (!P.ster) P.ster = sterTalk();   // one line each time the card opens
+  if (!P.ster) { P.ster = sterTalk(); skyRec('sterrow_talk', 'line ' + sterLast); }   // one line each time the card opens
   const night = sterNight() >= 0, A = AIR_ACTS[night ? 'glass' : 'skywatch'];
   P.el.innerHTML = `<div class="qbox"><div class="thead"><div class="qtext">${esc(STER_TEXT.title)}</div></div><div class="tlist">` +
     `<div class="trow"><span>${esc(A.words)}</span></div><div class="trow"><span>&ldquo;${esc(STER_TEXT.hello)}&rdquo;</span></div>` +
@@ -34534,6 +34549,7 @@ function sterGlassOpen(j) {
   if (sterNight() < 0) { sterSay(STER_TEXT.cap, 4000); sfx('tap'); return; }   // the cap stays on by day: the glass never opens to the sun
   const el = document.createElement('div');
   el.id = 'tradePanel';
+  skyRec('long_glass', 'open');
   tradePanel = { sky: 'glass', j, el, look: ((camYaw * 180 / Math.PI) % 360 + 360) % 360, drag: null, mor: 0 };
   el.addEventListener('click', e => {
     const T = tradePanel;
@@ -34583,6 +34599,7 @@ function sterGlassTap(i) {
   const r = sterFind(o, S.N, T.j, f.kind);
   if (r === 'full') { sterSay(STER_TEXT.limit, 3500); return; }
   sfx('gem'); sterSay(sterFindLine(f), 5000);
+  skyRec('long_glass', 'find ' + f.kind);
   if (f.kind === 'glint') setTimeout(() => say(SKY_DO_TEXT[{ cave: 'hintCave', castle: 'hintCastle', riddle: 'hintRiddle' }[SKY_CHART_HOW[f.chart]] || 'hintCave'], 6000), 2500);   // linked to the sky charts, as the lookout's glint
   if (typeof badgeCheck === 'function') badgeCheck();
   saveGame(); sterGlassRender();
@@ -34671,6 +34688,7 @@ function sbOpen(id, pic) {
   if (!t || tradePanel || anyPanelOpen()) return false;
   const isNew = sbFindable(t) && !sbFoundSet().has(t.no);
   if (isNew) { bookFind('sky', t); badgeT = 0; }
+  { const w = id + (isNew ? ' new' : ''), k = id + (isNew ? ':new' : ''); if (String(id).startsWith('nc_')) skyRec('night_creature', w, k); else skyRec('sky_card', w, k); }
   if (pic) sbShowLines(pic);
   const el = document.createElement('div');
   el.id = 'tradePanel';
@@ -34991,7 +35009,10 @@ function ncSleepyCheck(en) {
   const S = dnNow;
   if (!S || en.below) { en.sleepy = false; return false; }
   if (en.sleepy && Date.now() - lastFightAt < 4000 && Math.hypot(en.x - px, en.z - pz) < 10) en.wokeN = S.num;   // the hero fought close by
+  const was = !!en.sleepy;
   en.sleepy = ncSleepyNow(en.kind, S.part, !!S.dayOnly, en.wokeN, S.num);
+  if (en.sleepy && !was) skyRec('sleepy_monster', 'asleep ' + en.kind, S.num + ':a:' + en.kind);
+  else if (was && !en.sleepy && en.wokeN === S.num) skyRec('sleepy_monster', 'woke ' + en.kind, S.num + ':w:' + en.kind);
   return en.sleepy;
 }
 function ncSleepyPoses(dt) {
@@ -38305,7 +38326,7 @@ function bnTick(dt) {
   // the lines, once each, while the hero is on the banks
   if (B.now && at) {
     const key = B.num + ':' + step;
-    if (bnSaid !== B.num + ':arrived' && !bnSaid.startsWith(B.num + ':')) { bnSaid = B.num + ':arrived'; say(BN_TEXT.arrived, 4000); }
+    if (bnSaid !== B.num + ':arrived' && !bnSaid.startsWith(B.num + ':')) { bnSaid = B.num + ':arrived'; say(BN_TEXT.arrived, 4000); skyRec('bead_night', 'arrived', B.num); }
     else if (step && bnSaid !== key && step !== 'hum') { bnSaid = key; const w = { low: BN_TEXT.low, count: BN_TEXT.count, bead: BN_TEXT.bead, dragons: BN_TEXT.dragons }[step]; if (w) say(w, 4000); }
   }
   bnHumShow(B.now && at && step === 'hum' && !got);
@@ -38317,7 +38338,7 @@ function bnTick(dt) {
   if (bnSlideT > 0) { bnSlideT -= dt; if (bnSlideT <= 0) say(BN_TEXT.slide, 5000); }
   // missed it: told once, next time the hero plays after that night (never a warning before bedtime)
   if (B.prev >= 0 && B.prev >= bn.since && B.prev > bn.told && !bn.got.includes(B.prev) && !(B.now && B.num === B.prev) && !anyPanelOpen()) {
-    bn.told = B.prev; say(fillText(BN_TEXT.missed, { n: NSKY.beadEvery }), 5000);
+    bn.told = B.prev; say(fillText(BN_TEXT.missed, { n: NSKY.beadEvery }), 5000); skyRec('bead_night', 'missed');
   }
   if (logOpen && bnLogKey !== B.num + ':' + B.left + ':' + (B.now ? 1 : 0) + ':' + got) drawQuests();
 }
@@ -38330,6 +38351,7 @@ function bnHeard(B) {
   bnBackT = 2.5;
   cdSound('bead', 1);
   say(BN_TEXT.back, 4000);
+  skyRec('bead_night', 'heard');
   if (NSKY.beadGems > 0) grantOnce('bead:' + badgeState.hero + ':' + B.num, NSKY.beadGems, 'bead_night');
   bnHumShow(false);
   try { badgeCheck(); } catch (e) {}

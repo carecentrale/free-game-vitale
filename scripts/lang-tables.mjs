@@ -99,7 +99,7 @@ export const NOT_WORDS = ['PAGE_PLACES', 'DESK_WAKE', 'NS_STAR_CSV'];   // DESK_
 // languages on purpose, and names that stay (SUP-014: characters, the game's own name).
 export const NOT_LINES = new Set(['below the island', 'outside the world', 'stuck in the air', 'old save', 'Language · Langue · Idioma', 'Dunna Deepwick']);
 export const ENGLISH_ONLY = ['GAME_HISTORY', 'MIRELO_LESSONS', 'PZ_THINGS', 'QUIZ_TEEN_WORDS', 'QUIZ_WORD_ROWS'];   // QUIZ_TEEN_WORDS (SPEC-126): the PM writes the words and clues per language (www/quiz/words-teen-xx.tsv), never translated
-const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|gateRec|debugLog|dunLog|col|Error|langTable|tx|txt|txtG|txtK|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
+const NOT_SHOWN_CALL = /^(logEvent|logOnce|logError|skyLog|skyRec|gateRec|debugLog|dunLog|col|Error|langTable|tx|txt|txtG|txtK|fetch|querySelector|querySelectorAll|getElementById|setAttribute|removeAttribute|addEventListener|removeEventListener|setProperty|rpc|from|select|eq|insert|update|upsert|getItem|setItem|removeItem|matchMedia|postMessage|send|track|test|match|replace|split|startsWith|endsWith|includes|indexOf)$/;
 const NOT_SHOWN_PROP = /^(reason)$/;   // record fields
 const NOT_SHOWN_SET = /^(vertexShader|fragmentShader|cssText|font|className|id|src|href|type|name|key)$/;
 const STYLE_ONLY = /^\s*(@media|bold \d+px|[a-z-]+:[^;]+;([a-z-]+:[^;]*;?)*$|([\w-]+\s+)*[\w-]+="[^"]*"(\s+[\w-]+(="[^"]*")?)*\s*$)/;   // style, a font or HTML attributes: not a line

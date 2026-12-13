@@ -111,11 +111,11 @@ test('done when 4: a find shows its line and goes into the Sky book page "Throug
   for (const k of A.STER_KINDS) assert.ok(new RegExp("n_" + k + ": ").test(world) && (k === 'overtone' || new RegExp('\\b' + k + ': ').test(world)), 'a name and a line for ' + k);
 });
 
-test('done when 5: Sterrow\'s talk comes from one function with no network call (fixed lines only, no AI, no records)', () => {
+test('done when 5: Sterrow\'s talk comes from one function with no network call (fixed lines only, no AI, records through skyRec only)', () => {
   assert.ok(!/fetch\(|sb\.|\.rpc\(|logEvent|logOnce|skyLog|channel\.send|anthropic/i.test(rules + world.replace(/\/\/[^\n]*/g, '')), 'nothing sent');
   assert.equal((world.match(/function sterTalk\(/g) || []).length, 1);
   assert.match(world, /const id = sterNext\(sterCtx\(\), sterLast,/);
-  assert.match(world, /if \(!P\.ster\) P\.ster = sterTalk\(\);/);
+  assert.match(world, /if \(!P\.ster\) \{ P\.ster = sterTalk\(\); skyRec\('sterrow_talk', 'line ' \+ sterLast\); \}/);   // the one record (0.6.337, Nick's yes): the line's id only
   assert.match(game, /langTable\('sterrow', STER_TEXT\);/);
 });
 
