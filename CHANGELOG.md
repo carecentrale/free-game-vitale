@@ -6,6 +6,7 @@ Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one versio
 - **Bug**: Nick's first reviewer password was refused ("That email and password did not match"); the sign-in service said "Email not confirmed". The reviewer address had first asked for an emailed code, which made an account that stays unconfirmed until the code is used, and Make kept that account.
 - **Fix**: `parent-signin` (v21) confirms the address each time it makes a reviewer password. Make a new password in the owner card once.
 - **Tests**: `review-accounts.test.mjs`. **Checked**: the sign-in service's log (email_not_confirmed). **Not checked**: Nick's next sign-in.
+
 ## 0.6.341: The hero no longer turns to one side when jumping up a step (Nick's bug, 13 Dec 2026)
 - **What was wrong**: jumping up onto a block (a 1-block step, or a 2-block ledge with the double jump), the hero turned to one side while it pulled up, then turned back once it was on top. The pull-up (SPEC-101, 0.6.190) holds the hero's speed at 0 while it moves the hero itself, but the line that turns the hero toward where it walks still ran while a key was held: it turned the hero toward a speed of 0, which always faces the same way of the world (atan2(0, 0) is 0), whatever way the hero was going.
 - **Fix**: the hero turns only when it really moves; during a pull-up it keeps facing the way it was walking.
