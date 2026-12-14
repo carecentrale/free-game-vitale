@@ -27,6 +27,7 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 14 Dec 2026 (Nick) | Quest keys | Pressing a quest's number (with Q's list open) closed the list at once: "to abrupt, just show it selecting that quest" | 0.6.346 | The number pressed the row's Go, which closes the log for a mouse click | 0.6.351 | Hints, words and buttons |
 | 13 Dec 2026 (Nick) | Day and night | The night near the hero (desert) looked too dark: "needs to be a little brighter" | 0.6.347 | Night light was 0.27 of the day light (SPEC-156's start, about Minecraft's 4 of 15) | 0.6.348 | Colours and readability |
 | 13 Dec 2026 (Nick) | Night creatures | Light-blue squares floating just above the beach and stone at night | 0.6.345 | Sea sparkle's 4.2-block circle of square dots was drawn 0.9 above the water around a middle that only had to be wet, and stepped away from the hero onto land | 0.6.347 | Things drawn on top of each other |
 | 13 Dec 2026 (Nick) | Controls | With Look with the mouse, the fun fact card and other cards could not be clicked: the pointer stayed locked | 0.6.343 | Mouse look gave the pointer back only for the panels in anyPanelOpen, not the bird, tree and snow cards and other boxes | 0.6.345 | Camera |

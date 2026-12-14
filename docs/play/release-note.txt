@@ -1,1 +1,1 @@
-On a tablet or phone, push the thumb stick all the way out to run. It glows green while you run. The RUN button is gone, and LOCK now sits beside JUMP.
+With Quests open on a computer, pressing a quest's number now keeps the list open: the quest lights up and says Following, so you can see it was chosen. Press Q or Esc to close.

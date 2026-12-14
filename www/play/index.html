@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.350">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.351">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -180,6 +180,8 @@
   #questList .qs{font-size:12px;opacity:.85}
   #questList .qrow.qfollow{background:rgba(59,111,216,.16);box-shadow:inset 0 0 0 3px #3b6fd8}
   #questList .qnum{flex:0 0 auto;min-width:28px;height:28px;border-radius:8px;background:#9a6a3c;color:#fff;font-weight:800;font-size:17px;display:inline-flex;align-items:center;justify-content:center}   /* Quest keys (0.6.346): the key that picks the row */
+  #questList .qrow.qpick{animation:qkPick .7s ease-out}   /* 0.6.351: the row a number key just picked glows */
+  @keyframes qkPick{0%{background:rgba(255,214,90,.9)}100%{}}
   #questList .qon{font-weight:800;color:#2a56b0}
   #questList .qok{font-size:12px;font-weight:700;color:#2e852e}
   #questList .qrow.qgold{background:#fff1c4;box-shadow:inset 0 0 0 3px #c9971a}
@@ -11356,6 +11358,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.351', title: 'Pick a quest and see it chosen', items: [
+    'With Quests open on a computer, pressing a quest\'s number now keeps the list open: the quest lights up and says Following, so you can see it was chosen. Press Q or Esc to close.',
+  ] },
   { v: '0.6.350', title: 'Run with the stick', items: [
     'On a tablet or phone, push the thumb stick all the way out to run. It glows green while you run. The RUN button is gone, and LOCK now sits beside JUMP.',
   ] },
@@ -27518,7 +27523,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.350';
+const VERSION = '0.6.351';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35726,7 +35731,15 @@ function qkPick(e) {
   const row = qkRows()[+e.code.slice(5) - 1];
   if (!row) return true;
   logOnce('key_shortcut', 'pick', 60000);
+  // 0.6.351 (Nick, 14 Dec 2026: closing at once is "to abrupt, just show it selecting that quest"): the list stays open and
+  // shows the picked row Following, with a short glow. Go and Show me close the log for a click; a number opens it again at
+  // once, before anything is drawn, unless the button opened a card of its own.
+  const n = +e.code.slice(5);
   row.b.click();
+  if (!logOpen && !anyPanelOpen() && !mapOpen) { logTab = 'quests'; toggleLog(true); }
+  else if (logOpen && logTab === 'quests') drawQuests();
+  const r = qkRows()[n - 1];
+  if (logOpen && r) { r.r.classList.add('qpick'); setTimeout(() => r.r.classList.remove('qpick'), 700); }
   return true;
 }
 // ---- end of quest keys ----

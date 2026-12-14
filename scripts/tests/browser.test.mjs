@@ -9850,7 +9850,13 @@ test('0.6.346: Q opens Quests, numbers pick a quest, C opens Companions', { skip
     await page.waitForFunction(() => gameTest.questKeys.open, null, { timeout: 3000 });
     const first = rows[0];
     await page.keyboard.press('Digit1');
-    if (/qgo|qcat|qbn|qshow|qfd/.test(first)) await page.waitForFunction(() => !gameTest.questKeys.open, null, { timeout: 3000 });   // Go and Show me close the log with the arrow set
+    // 0.6.351 (Nick): the list stays open and shows the picked quest Following (its Go is now Stop)
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => gameTest.questKeys.open && gameTest.questKeys.tab), 'quests', 'the list stays open after a number');
+    if (/qgo/.test(first)) {
+      assert.match(await page.evaluate(() => gameTest.questKeys.rows()[0]), /qstop/, 'the picked quest shows Stop');
+      assert.equal(await page.evaluate(() => !!document.querySelector('#questList .qrow.qfollow')), true, 'the picked quest is shown Following');
+    }
     if (await page.evaluate(() => gameTest.questKeys.open)) await page.keyboard.press('Escape');
     await page.keyboard.press('KeyC');
     await page.waitForFunction(() => gameTest.questKeys.open && gameTest.questKeys.tab === 'comp', null, { timeout: 3000 });

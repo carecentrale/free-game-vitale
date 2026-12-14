@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.351: A quest picked with a number stays on screen (Nick's report of 14 Dec 2026)
+- **Fixed**: with Quests open (Q), pressing a quest's number set the quest and closed the list at once. Nick: "it immediately closes the window which is to abrupt just show it selecting that quest". Now the list stays open, the quest shows Following (its Go turns to Stop) and its row glows for a moment. Q, Esc or a click outside closes it. Clicking Go with the mouse still closes the list as before. If the button opens a card of its own, the card comes first.
+- **Records**: none new (`key_shortcut` `pick` as before).
+- **Tests**: `quest-keys.test.mjs` (new check); browser test "0.6.346" now checks the list stays open and the picked quest is Following. BUGS.md row.
+- **Checked**: syntax, the fast tests, the browser test. **Not checked**: Nick has not played it.
+
 ## 0.6.350: Run with the thumb stick, no RUN button (Nick, 13 Dec 2026)
 - **Changed**: on touch screens the RUN button is gone (Nick: "can we just remove the run button?", like Minecraft on phones). Pushing the thumb stick all the way out (90% of its radius, `RUN_EDGE`) runs; easing it back in walks. The stick glows green while running and grey when the stamina ring is empty. The stamina ring, Shift, W twice and L3 are unchanged. LOCK moves into RUN's old place beside JUMP.
 - **Words**: the first-time tip on touch is "Push the stick all the way to run fast!"; the guide's Controls row, the help article "Running" and the drawn touch picture say the same. The phone Controls picture was retaken (`guide/controls-phone-stick.webp`).

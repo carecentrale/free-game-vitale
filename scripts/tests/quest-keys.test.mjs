@@ -39,3 +39,9 @@ test('0.6.346: the record and the Controls key list', () => {
   assert.match(game, /\{ act: 'comp', col: '#[0-9a-f]{6}', keys: \['KeyC'\] \}/);
   assert.match(game, /quests: 'Quests \(then 1 to 9 picks a quest\)', comp: 'Companions'/);
 });
+
+test('0.6.351: a number keeps the list open and shows the quest picked (Nick, 14 Dec 2026)', () => {
+  assert.match(block, /row\.b\.click\(\);\n  if \(!logOpen && !anyPanelOpen\(\) && !mapOpen\) \{ logTab = 'quests'; toggleLog\(true\); \}/);
+  assert.match(block, /classList\.add\('qpick'\)/);
+  assert.match(game, /#questList \.qrow\.qpick\{animation:qkPick/);
+});
