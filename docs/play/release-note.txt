@@ -1,2 +1,1 @@
-A fireball now bursts on a tree when it hits the trunk or the leaves. Before, it flew right through.
-With the camera turned round to look behind your hero, a tap low on the screen sends the fireball the way you are looking, not back towards you.
+The Star Roads, the Deepfoot, the Imp's Hat and the Keeping Bell now show a real photo from NASA on their cards, like the other sky things.

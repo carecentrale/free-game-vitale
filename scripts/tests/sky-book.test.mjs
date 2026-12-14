@@ -38,7 +38,9 @@ function csv(text) {
 const FACTS = csv(read('www/data/sky_facts.csv'));
 // photos the builder left out (another agency's credit, or too dark), and the four it swapped for a fitting NASA photo
 const LEFT_OUT = ['gsfc_20171208_archive_e000732', 'pia16680', 'pia17485', 'pia18913', 'sts054-97-018'];
-const SWAPPED = { 'The First Egg': 'pia15653', 'The Skimstone Three': 'pia15653', 'The Open Door': 'pia15653', 'The welcome picture': 'jsc2012e065057' };
+const SWAPPED = { 'The First Egg': 'pia15653', 'The Skimstone Three': 'pia15653', 'The Open Door': 'pia15653', 'The welcome picture': 'jsc2012e065057',
+  // 14 Dec 2026 (hand-off: SPEC-159 photos for four sky cards): NASA-only photos picked by the PM
+  'The Star Roads': 'iss074e0521637', 'The Deepfoot': 'pia09959', "The Imp's Hat": 'iss062e081621', 'The Keeping Bell': 'pia23121' };
 
 test('done when 1 and 7: 33 sky things with the PM\'s facts word for word, the Lore Keeper\'s lines, and NASA photos credited "Image: NASA"', () => {
   assert.equal(T.length, 33); assert.equal(FACTS.length, 33);

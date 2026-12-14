@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.355: photos for four more sky cards (hand-off of 14 Dec 2026, SPEC-159, EPIC-20)
+- **What**: the Star Roads, the Deepfoot, the Imp's Hat and the Keeping Bell now show a NASA photo on their cards ("Image: NASA"), like the other sky things. The PM picked NASA-only photos (`www/img/sky/iss074e0521637.webp`, `pia09959.webp`, `iss062e081621.webp`, `pia23121.webp`, 400 x 400 WebP, 9 to 54 KB); `photo` set in `SB_THINGS`; four rows in `docs/ASSETS.md`. The licence note `docs/licences/NASA-images.txt` was already there (same text).
+- **Assets**: zip checked against the hand-off's SHA-256 and listed before unpacking. Only the four photos were copied: the zip also held a `README.md` and a rows file at its root, which would have overwritten the repository's own README, so they were not unpacked. Child-safety check: night-sky photos only (stars, a red giant, the Milky Way, a star nursery).
+- **Tests**: `scripts/tests/sky-book.test.mjs` (the four photos exist, are under 60 KB and are listed).
+- **Checked**: syntax, fast tests. **Not checked**: Nick has not tapped the four cards in the game.
+
 ## 0.6.354: Fireballs hit trees, and fly the way you look from behind (Nick's reports of 14 Dec 2026)
 - **Fixed**: fireballs flew right through trees (Nick: "Seems the fireballs go right through the trees"). Trees are drawn scenery, not blocks, so the fireball's block check never saw them. `treeFireHit` (real trees block) stops a fireball at a tree's trunk, at any age, and at its crown of leaves (a little inside where the leaves are drawn), and at rock spires; a stump does not stop it. Not checked below in the Underhum (no trees there). The burst is the usual one (damage only to monsters inside it); trees are not harmed.
 - **Fixed**: in the view from behind, with the camera turned round to look back, the fireball flew forward instead of the way Nick was looking. A tap low on the screen lands on the ground between the camera and the hero, and the fireball flew from the hero's hand to that point, back toward the camera. Now, when the tapped point is more than 120 degrees from the way the camera looks, the fireball flies level the way the tap points (`fireBackShot`). A tap on a monster, the lesson target or the locked target is unchanged, and so is a tap on the ground to one side.
