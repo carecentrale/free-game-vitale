@@ -203,7 +203,7 @@ test('SPEC-168: keys, button and controller are wired in; M stays the map; R and
   assert.match(game, /addEventListener\('keydown', e => \{ if \(e\.code === 'KeyM' && !e\.repeat/, 'M opens the map');
   assert.match(game, /\{ act: 'lock', col: '#e8a33a', keys: \['KeyR', 'Tab'\] \}/);
   assert.match(game, /<div class="btn" id="bLock">/);
-  assert.match(game, /#bLock\{right:176px;bottom:14px/, 'beside RUN and JUMP');
+  assert.match(game, /#bLock\{right:104px;bottom:14px/, 'beside JUMP, where RUN was (0.6.350)');
   assert.match(game, /\['#bLock \.lw', 'lock'\]/);
   assert.match(game, /if \(hit\(2\) && !lockUse\(\)\) ctlTap\(\);/, '□ / X uses a locked friendly thing');
   assert.match(game, /try \{ lockTick\(dt\); \} catch \(e\) \{ logError\(e, 'lock-on'\); \}/, 'every frame, up in the world and below');

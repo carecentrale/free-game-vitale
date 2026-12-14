@@ -1,3 +1,1 @@
-Lock on! Press R (or tap LOCK) to put a glowing ring under the nearest monster. Your hits and fireballs go to it. Press again for the next one.
-With no monster near, lock on to a seller, a quiz friend, a humstone or a chest, then press E to use it. Settings, Controls can turn lock-on off.
-Vital's step 8 now has two straw targets to practise locking on.
+On a tablet or phone, push the thumb stick all the way out to run. It glows green while you run. The RUN button is gone, and LOCK now sits beside JUMP.

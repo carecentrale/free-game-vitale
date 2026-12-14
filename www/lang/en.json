@@ -1,5 +1,5 @@
 {
- "v": "0.6.349",
+ "v": "0.6.350",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -757,7 +757,7 @@
   "ctl.tJump": "JUMP",
   "ctl.tLock": "LOCK: lock on, tap again for the next one, hold to let go",
   "ctl.tPinch": "Pinch: zoom",
-  "ctl.tRun": "RUN: run",
+  "ctl.tRun": "Stick pushed all the way: run",
   "ctl.tStick": "Stick: walk",
   "ctl.tTap": "Tap: dig, build or talk",
   "ctl.tabKeys": "Keyboard and mouse",
@@ -3058,7 +3058,7 @@
   "run.phew": "Phew! Catch your breath.",
   "run.tipKeys": "Hold Shift to run!",
   "run.tipPad": "Press L3 to run!",
-  "run.tipTouch": "Tap RUN to run fast!",
+  "run.tipTouch": "Push the stick all the way to run fast!",
   "skill.fireball.desc": "Shoot a ball of fire. It hurts the enemies it hits, more if they are weak to fire.",
   "skill.fireball.name": "Fireball",
   "sky.aDocked": "We are tied up at {here}. Next stop: {next}.",

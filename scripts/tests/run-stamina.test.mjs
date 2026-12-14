@@ -1,6 +1,6 @@
 // Run and stamina (0.6.298, SPEC-143). The rules block ("Run and stamina: the rules") is cut out of the game file and run on
 // its own: speeds, the ring's emptying and refilling, the colours, the places where nobody runs, the double tap of W and the
-// owner's card. The browser test "SPEC-143" plays Shift, W twice and the RUN button in the game.
+// owner's card. The browser test "SPEC-143" plays Shift, W twice and the thumb stick pushed all the way in the game.
 // Run from the repository root:  node --test scripts/tests/run-stamina.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -85,8 +85,9 @@ test('SPEC-143: no running when swimming, on a raft, aboard, gliding, at a catap
   R.setRunSettings({ ...Object.fromEntries(ROWS), run_on: 0 }); assert.equal(R.runBlocked({}), 'off');
   R.setRunSettings(Object.fromEntries(ROWS));
   const m = R.runMeter(); play(m, 3, true, false); assert.equal(m.v, 1, 'blocked: nothing used');
-  assert.match(world, /if \(runWhy && runWhy !== 'below'\) runTouch = false;/, 'the RUN button\'s run stops on its own');
-  assert.match(world, /const hide = !RUN\.on \|\| !!runWhy;/, 'the RUN button hides where nobody runs');
+  assert.match(world, /const edge = stick\.id != null && Math\.hypot\(stick\.x, stick\.z\) >= RUN_EDGE;/, 'the thumb stick pushed all the way out runs (0.6.350: no RUN button)');
+  assert.match(world, /runTouch = edge && !\(runWhy && runWhy !== 'below'\);/, 'easing the stick in, or a place nobody runs, stops it');
+  assert.ok(!/id="bRun"/.test(game), 'no RUN button (Nick, 13 Dec 2026)');
   assert.match(world, /if \(dunP && !RUN\.dun && RUN\.on && DG && runDunSaid !== DG\) \{ runDunSaid = DG; say\(RUN_TEXT\.below/, 'the Underhum line once per dungeon run');
 });
 

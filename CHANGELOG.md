@@ -2,6 +2,14 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.350: Run with the thumb stick, no RUN button (Nick, 13 Dec 2026)
+- **Changed**: on touch screens the RUN button is gone (Nick: "can we just remove the run button?", like Minecraft on phones). Pushing the thumb stick all the way out (90% of its radius, `RUN_EDGE`) runs; easing it back in walks. The stick glows green while running and grey when the stamina ring is empty. The stamina ring, Shift, W twice and L3 are unchanged. LOCK moves into RUN's old place beside JUMP.
+- **Words**: the first-time tip on touch is "Push the stick all the way to run fast!"; the guide's Controls row, the help article "Running" and the drawn touch picture say the same. The phone Controls picture was retaken (`guide/controls-phone-stick.webp`).
+- **Built differently** (from SPEC-143 part A, which had a RUN button beside JUMP): Nick's choice in chat on 13 Dec 2026 (decision card "Build it now"). `PAGE_WORDS.run` stays in the table but nothing shows it.
+- **Records**: none new (`run_first` still says `touch`).
+- **Tests**: `run-stamina.test.mjs`, `site-look.test.mjs`; browser tests "the thumb stick moves with the finger" (a real finger all the way out runs, halfway walks) and "SPEC-143 on a tablet/phone" (the stick runs and glows; LOCK beside JUMP).
+- **Checked**: the fast tests and those browser tests in the cloud. **Not checked**: Nick has not played it on a real phone or tablet.
+
 ## 0.6.349: Lock on to a target (SPEC-168)
 - **New**: R or Tab (computer), the new LOCK button beside RUN and JUMP (touch: tap to lock or pick the next, hold about half a second to let go) and R3 (controller: press to lock or pick the next, hold half a second to let go) lock on to the nearest monster within 12 blocks that the hero can see. Pressing again picks the next nearest, and it wraps round. With no monster near, it locks the nearest thing to use: a seller, a quiz friend, a humstone, a dungeon chest, castle staff, a catapult or a straw target. Never other players, night creatures or blocks. A soft ring lies flat under the target (orange for a monster, gold for a thing to use), pulsing every 1.5 s, steady with Calm motion, seen only on this device.
 - **While locked**: the hero faces the target while standing or fighting (walking stays free); the camera turns gently towards it (not with Calm motion or with "Camera follows the target" off). Taps, clicks and R2 hit the locked monster when it is within sword reach, with the same damage as before; further away the game says "Get closer!" (at most every 5 s). F, right-click, FIRE and R2 send the fireball to the target. On a thing to use, E, the square button or a tap uses it.

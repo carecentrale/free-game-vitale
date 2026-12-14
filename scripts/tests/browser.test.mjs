@@ -895,7 +895,7 @@ test('the character keeps its full height while standing still, and a jump still
 // A Samsung S22 is about 780 x 360 points held sideways, and 360 x 780 held upright
 const PHONE_WIDE = { viewport: { width: 780, height: 360 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 };
 const PHONE_TALL = { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 };
-const PHONE_CONTROLS = ['stick', 'bJ', 'bRun', 'bH1', 'bH2', 'hudBtn', 'toggle', 'bagBtn', 'settingsBtn', 'teleBtn'];
+const PHONE_CONTROLS = ['stick', 'bJ', 'bLock', 'bH1', 'bH2', 'hudBtn', 'toggle', 'bagBtn', 'settingsBtn', 'teleBtn'];
 
 // Every listed control that is shown must sit fully inside the screen
 async function offScreenControls(page) {
@@ -964,8 +964,11 @@ test('the thumb stick moves with the finger, springs back when let go, and a sma
     await finger('pointerdown', 0, 0);
     const held = await finger('pointermove', 1.5, 0);
     assert.ok(held.x > 0.95 && Math.abs(held.z) < 0.05, 'pushed all the way right, the stick should read about x=1: ' + JSON.stringify(held));
+    const runs = () => page.evaluate(() => { const g = window.gameTest; g.stepFrames(Array(6).fill(1 / 60)); const st = g.run.state(); return { running: st.running, lit: st.lit }; });
+    assert.deepEqual(await runs(), { running: true, lit: true }, 'all the way out: the hero runs and the stick glows (0.6.350, no RUN button)');
     const half = await finger('pointermove', 0, -0.5);
     assert.ok(Math.abs(half.z + 0.5) < 0.02 && half.x === 0, 'pushed halfway up, the stick should read about z=-0.5: ' + JSON.stringify(half));
+    assert.deepEqual(await runs(), { running: false, lit: false }, 'halfway: walking');
     const centre = await finger('pointermove', 0, 0.05);
     assert.deepEqual(centre, { x: 0, z: 0 }, 'a tiny push near the middle should do nothing');
     await finger('pointerup', 0, 0.05);
@@ -9328,29 +9331,26 @@ test('SPEC-143: Shift runs at 7 blocks a second and letting go walks at 5; W twi
   }, { device: PC, saves: [readyGame()] }));
 
 for (const [label, device] of [['tablet', TABLET], ['phone held sideways', PHONE_WIDE], ['phone held upright', PHONE_TALL]]) {
-  test(`SPEC-143 on a ${label}: RUN sits beside JUMP without covering it, lights while running, and stops when the hero stops; it hides in a panel`, { skip, timeout: 240000 }, () =>
+  test(`SPEC-143 on a ${label} (0.6.350, no RUN button): the thumb stick pushed all the way runs and glows, easing it in walks, and LOCK sits beside JUMP without covering it`, { skip, timeout: 240000 }, () =>
     withGame(async (page, errors) => {
       await playing(page);
       const A = await page.evaluate(RUN_ARENA);
       const r = await page.evaluate(A => {
         const G = window.gameTest, R = G.run, box = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
         R.reset(); G.setPos(A.x0 + 0.5, A.y0 + 0.001, A.z0 + 0.5); G.setYaw(0); G.stepFrames(Array(4).fill(1 / 60));
-        const out = { run: box('bRun'), jump: box('bJ'), stick: box('stick'), h1: box('bH1'), shown: R.state().btn, word: document.getElementById('bRun').textContent };
-        R.tap(); G.sky.walk(1, 0, 20, 1 / 60); out.on = R.state();
+        const out = { lock: box('bLock'), jump: box('bJ'), stick: box('stick'), h1: box('bH1'), noRun: !document.getElementById('bRun') };
+        R.edge(true); G.sky.walk(1, 0, 20, 1 / 60); out.on = R.state(); R.edge(false);
         G.stepFrames(Array(4).fill(1 / 60)); out.stopped = R.state();
-        const key = code => dispatchEvent(new KeyboardEvent('keydown', { code }));
-        key('KeyB'); G.stepFrames(Array(2).fill(1 / 60)); out.panel = R.state().btn; key('KeyB'); G.stepFrames(Array(2).fill(1 / 60)); out.after = R.state().btn;
         return out;
       }, A);
       const over = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-      assert.ok(r.shown && r.word === 'RUN', 'shown: ' + JSON.stringify(r));
-      for (const k of ['jump', 'stick', 'h1']) assert.ok(!over(r.run, r[k]), `RUN covers ${k}: ` + JSON.stringify([r.run, r[k]]));
-      assert.ok(Math.abs((r.run.t + r.run.b) / 2 - (r.jump.t + r.jump.b) / 2) < 12 && r.run.r <= r.jump.l, 'beside JUMP, to its left');
-      assert.ok(r.on.running && r.on.lit, 'lit while running: ' + JSON.stringify(r.on));
-      assert.ok(!r.stopped.running && !r.stopped.touch && !r.stopped.lit, 'stopping ends it: ' + JSON.stringify(r.stopped));
-      assert.ok(!r.panel && r.after, 'hidden while the bag is open, back after: ' + JSON.stringify([r.panel, r.after]));
+      assert.ok(r.noRun, 'no RUN button');
+      for (const k of ['jump', 'stick', 'h1']) assert.ok(!over(r.lock, r[k]), `LOCK covers ${k}: ` + JSON.stringify([r.lock, r[k]]));
+      assert.ok(Math.abs((r.lock.t + r.lock.b) / 2 - (r.jump.t + r.jump.b) / 2) < 12 && r.lock.r <= r.jump.l, 'LOCK beside JUMP, to its left');
+      assert.ok(r.on.running && r.on.lit, 'the stick at its edge runs and glows: ' + JSON.stringify(r.on));
+      assert.ok(!r.stopped.running && !r.stopped.lit, 'letting go walks: ' + JSON.stringify(r.stopped));
       assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), []);
-    }, { device, saves: [phoneGame()] }));
+}, { device, saves: [phoneGame()] }));
 }
 
 test('SPEC-143: the first-time tip shows once after a long walk, with the words for keys, and the owner\'s switch off stops running and hides RUN', { skip, timeout: 240000 }, () =>
