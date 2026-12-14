@@ -1,1 +1,1 @@
-With Quests open on a computer, pressing a quest's number now keeps the list open: the quest lights up and says Following, so you can see it was chosen. Press Q or Esc to close.
+Moon flowers and moon jars now glow softly all round, so the flower is the light and its moonmotes are small sparks circling it.

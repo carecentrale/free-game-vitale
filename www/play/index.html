@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.351">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.352">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11358,6 +11358,9 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.352', title: 'Moon flowers glow brightest', items: [
+    'Moon flowers and moon jars now glow softly all round, so the flower is the light and its moonmotes are small sparks circling it.',
+  ] },
   { v: '0.6.351', title: 'Pick a quest and see it chosen', items: [
     'With Quests open on a computer, pressing a quest\'s number now keeps the list open: the quest lights up and says Following, so you can see it was chosen. Press Q or Esc to close.',
   ] },
@@ -27523,7 +27526,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.351';
+const VERSION = '0.6.352';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32437,6 +32440,20 @@ const mfBugMat = new THREE.ShaderMaterial({ uniforms: mfBugU, transparent: true,
   fragmentShader: 'varying vec3 vCol; varying float vA; void main(){ float d = length(gl_PointCoord - vec2(0.5)); if (d > 0.5) discard; float a = smoothstep(0.5, 0.0, d); gl_FragColor = vec4(vCol * a * vA, a * vA); }' });
 const mfBugSrc = new Array(MF_BUGS_CAP).fill(null);
 const mfBugs = new THREE.Points(mfBugGeo, mfBugMat); mfBugs.frustumCulled = false; mfBugs.renderOrder = 2; scene.add(mfBugs);
+// The flower's own glow (Nick, 14 Dec 2026: "the fireflies glow more than the flower"): one soft, steady halo round each
+// flower head and jar, bigger and brighter than any moonmote, so the flower is the light and its moonmotes are small sparks.
+// One draw for all of them (the moonmotes' shader with its own uniforms: no pulse).
+const MF_HALO_CAP = 96;
+const mfHaloGeo = new THREE.BufferGeometry();
+const mfHaloPos = new Float32Array(MF_HALO_CAP * 3), mfHaloCol = new Float32Array(MF_HALO_CAP * 3), mfHaloPh = new Float32Array(MF_HALO_CAP * 2).fill(3), mfHaloSize = new Float32Array(MF_HALO_CAP);
+mfHaloGeo.setAttribute('position', new THREE.BufferAttribute(mfHaloPos, 3)); mfHaloGeo.setAttribute('aCol', new THREE.BufferAttribute(mfHaloCol, 3));
+mfHaloGeo.setAttribute('aPh', new THREE.BufferAttribute(mfHaloPh, 2)); mfHaloGeo.setAttribute('aSize', new THREE.BufferAttribute(mfHaloSize, 1));
+mfHaloGeo.setDrawRange(0, 0);
+const mfHaloU = { uT: { value: 0 }, uCalm: { value: 1 }, uPx: mfBugU.uPx };
+const mfHaloMat = new THREE.ShaderMaterial({ uniforms: mfHaloU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: mfBugMat.vertexShader, fragmentShader: mfBugMat.fragmentShader });
+const mfHalos = new THREE.Points(mfHaloGeo, mfHaloMat); mfHalos.frustumCulled = false; mfHalos.renderOrder = 1; scene.add(mfHalos);
+// Sizes in blocks (the halo against one moonmote): under a roof, and the small sparkles of open daylight
+const MF_HALO_SIZE = { roof: 1.1, day: 0.45 }, MF_MOTE_SIZE = { roof: 0.08, day: 0.045 }, MF_MOTE_GLOW = 0.6;
 const mfBorn = new Map();     // "x,y,z" -> when it was planted on this device (the moonmotes drift in)
 const mfScatter = new Map();  // source key -> when its moonmotes were tapped
 const MF_NEAR = 44;           // drawn within this many blocks
@@ -32676,11 +32693,11 @@ function mfFrame(dt) {
     }
     const sc = mfScatter.get(s.key);
     if (sc && nowMs - sc < 2500) { const k = Math.sin(Math.PI * (nowMs - sc) / 2500) * 1.6; x += (x - ox) / Math.max(0.2, r) * k; y += k * 0.4; z += (z - oz) / Math.max(0.2, r) * k; }
-    const strong = (s.roof ? 1 : 0.45) * GLOW.shine;
+    const strong = (s.roof ? 1 : 0.45) * GLOW.shine * MF_MOTE_GLOW;   // small sparks: the flower's halo is the main glow
     mfBugPos[n * 3] = x; mfBugPos[n * 3 + 1] = y; mfBugPos[n * 3 + 2] = z;
     mfC.setHex(MF_COL[s.kind]); mfBugCol[n * 3] = mfC.r * strong; mfBugCol[n * 3 + 1] = mfC.g * strong; mfBugCol[n * 3 + 2] = mfC.b * strong;
     mfBugPh[n * 2] = h1 * 6.283; mfBugPh[n * 2 + 1] = 2 + 2 * h3;   // the pulse: 2 to 4 seconds
-    mfBugSize[n] = (s.roof ? 0.16 : 0.07) * GLOW.shine;   // in open daylight: small sparkles
+    mfBugSize[n] = (s.roof ? MF_MOTE_SIZE.roof : MF_MOTE_SIZE.day) * GLOW.shine;   // in open daylight: small sparkles
     mfBugSrc[n] = s.type ? s : null;
     n++;
   };
@@ -32693,11 +32710,34 @@ function mfFrame(dt) {
   }
   mfBugGeo.setDrawRange(0, n);
   for (const a of ['position', 'aCol', 'aPh', 'aSize']) mfBugGeo.getAttribute(a).needsUpdate = true;
+  // the halos: every flower head and jar near the hero (a picked wild patch has none: green stubs)
+  let hn = 0;
+  const halo = (kind, x, y, z, roof, k) => {
+    if (hn >= MF_HALO_CAP || k <= 0) return;
+    const strong = (roof ? 1 : 0.45) * GLOW.shine * k;
+    mfHaloPos[hn * 3] = x; mfHaloPos[hn * 3 + 1] = y; mfHaloPos[hn * 3 + 2] = z;
+    mfC.setHex(MF_COL[kind]); mfHaloCol[hn * 3] = mfC.r * strong; mfHaloCol[hn * 3 + 1] = mfC.g * strong; mfHaloCol[hn * 3 + 2] = mfC.b * strong;
+    mfHaloSize[hn] = (roof ? MF_HALO_SIZE.roof : MF_HALO_SIZE.day) * GLOW.shine;
+    hn++;
+  };
+  if (carry && mfHeldJar.visible) { mfHeldJar.getWorldPosition(mfV); halo(carry.slice(4), mfV.x, mfV.y + 0.15, mfV.z, caveDim > 0.5 ? 1 : 0, 0.9); }
+  for (const { s } of near) {
+    if (hn >= MF_HALO_CAP) break;
+    const k = s.born ? Math.min(1, (nowMs - s.born) / 1000 / Math.max(0.5, GLOW.arriveS)) * 0.6 + 0.4 : 1;
+    if (s.type === 'patch') { if (!s.rested) s.flowers.forEach(f => halo(s.kind, f[0], f[1] + 0.5, f[2], s.roof, 0.8)); continue; }
+    if (s.type === 'flower') { halo(s.kind, s.x, s.y + (s.pot ? 0.75 : 0.5), s.z, s.roof, k); continue; }
+    const m = s.mount || { m: 'stand' };
+    const yy = m.m === 'chain' ? s.y + 1 - 0.47 - (m.len || 0.45) : m.m === 'wall' ? s.y + 0.25 : s.y;
+    halo(s.kind, s.x + (m.m === 'wall' ? m.dx * 0.22 : 0), yy + 0.24, s.z + (m.m === 'wall' ? m.dz * 0.22 : 0), s.roof, k);
+  }
+  mfHaloGeo.setDrawRange(0, hn);
+  for (const a of ['position', 'aCol', 'aSize']) mfHaloGeo.getAttribute(a).needsUpdate = true;
   mfShowSays();
 }
 // Below in the Underhum: no moon reaches there, so a carried jar dims and its moonmotes fly home (SUP-021). Nothing glows below.
 function mfBelow() {
   mfLights.forEach(l => { l.intensity = 0; });
+  mfHaloGeo.setDrawRange(0, 0);
   if (mfCarryNow() && !mfBelowSaid) { mfBelowSaid = true; mfHeldDim = 0.35; addNote(MF_TEXT.below); }   // the jar's petals still glow faintly below
   if (mfCarry) mfHoldJar(null, null);
 }
@@ -42092,7 +42132,7 @@ window.gameTest = {
   sterrow: gameTestSterrow,   // SPEC-160
   skyBook: gameTestSkyBook(),   // SPEC-159
   night: gameTestNight(),   // SPEC-162
-  mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length,
+  mf: { hero: () => JSON.parse(JSON.stringify(mfHero)), save: () => mfSave(), load: a => mfLoad(a), gather: () => mfGather().map(g => ({ key: g.key, kind: g.kind, type: g.type, x: g.x, y: g.y, z: g.z, n: g.n, patch: g.patch ? g.patch.id : null })), lights: () => mfLights.filter(l => l.intensity > 0).length, halos: () => mfHaloGeo.drawRange.count, glowSizes: () => ({ halo: MF_HALO_SIZE, mote: MF_MOTE_SIZE, moteGlow: MF_MOTE_GLOW }),
     lightList: () => mfLights.filter(l => l.intensity > 0).map(l => ({ x: l.position.x, y: l.position.y, z: l.position.z, i: l.intensity, d: l.distance })), lightOf: jar => mfLightOf(jar), glow: () => ({ ...GLOW }), setGlow: v => setGlowSettings(v),
     held: () => ({ jar: mfHeldJar.visible, eyesJar: mfEyesJar.visible, onBone: !!(mfHeldOn && mfHeldOn.isBone), pos: mfHeldJar.position.toArray().map(v => +v.toFixed(2)), hand: mfHeldHand ? +mfHeldHand.getWorldPosition(new THREE.Vector3()).distanceTo(mfHeldJar.localToWorld(new THREE.Vector3(0, 0.62, 0))).toFixed(3) : -1, flower: mfHeldJar.getObjectByName('flower').children.length, cube: heldCube.visible, hvCube: handView.getObjectByName('held').visible, h3cube: !!(hero3Want(avatar, hero3MyLook()).items || {}).cube && hero3Want(avatar, hero3MyLook()).items.cube.visible }),
     carry: id => { mfCarry = id; }, bell: num => { const c = castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).find(k => k.num === num); return mfBellBlink(c, 0) ? [...mfScatter.keys()].filter(k => k.startsWith('c' + num + ':')).length : 0; }, shineNow: () => [mfPetalMat.color.r, mfCore.material.color.r], line: k => MF_TEXT[k], bugs: () => mfBugGeo.drawRange.count, frame: dt => mfFrame(dt || 0.1), patches: (x, z, r) => mfPatchesNear(x, z, r || 400).map(p => ({ id: p.id, x: p.x, y: p.y, z: p.z, kind: p.kind })), why: (x, y, z, kind, jar) => mfPlaceWhy(x, y, z, ITEMS[jar ? MF_JAR[kind] : MF_ITEM[kind]]), toJar: k => mfToJar(k, null), fromJar: k => mfFromJar(k), pick: (id, kind) => mfPickSeed({ patch: { id }, kind }), rested: id => mfPatchRested(id), tidy: () => mfSlotsTidy(), readyMs: () => mfPatchReadyMs(), readyWords: ms => mfReadyWords(ms), cardOf: s => { mfCard(s); const h = birdCardEl.innerHTML; closeBirdCard(); return h; }, buy: id => mfBuy(id), shop: () => mfShopHtml(), torchAt: () => { for (const c of castlesIn(Math.floor(px) - 700, Math.floor(pz) - 700, Math.floor(px) + 700, Math.floor(pz) + 700).sort((a, b) => Math.hypot(a.sx - px, a.sz - pz) - Math.hypot(b.sx - px, b.sz - pz))) { const t = castleTorchSpots(c); if (t.length) return { num: c.num, kind: c.kind, n: t.length, s: t[0] }; } return null; }, torchesNear: () => ({ near: ctSrc.length, drawn: ctFlame.count, lit: mfLights.filter(l => l.intensity > 0 && l.color.getHex() === CT_COL).length }), castleJars: () => castlesIn(Math.floor(px) - 300, Math.floor(pz) - 300, Math.floor(px) + 300, Math.floor(pz) + 300).map(c => ({ num: c.num, kind: c.kind, jars: mfCastleJars(c).length })) },

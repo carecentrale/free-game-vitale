@@ -181,7 +181,7 @@ test('SPEC-155: glow_shine changes how things glow to the eye, never the light o
   const fn = world.slice(world.indexOf('function mfShineApply'), world.indexOf('// The keeping bell'));
   assert.match(fn, /mfPetalMat\.color\.setScalar\(k\)/); assert.match(fn, /mfCore\.material\.color\.setScalar\(k\)/); assert.match(fn, /mfGlass\.material/);
   assert.ok(!/intensity|distance/.test(fn));
-  assert.match(world, /const strong = \(s\.roof \? 1 : 0\.45\) \* GLOW\.shine;/); assert.match(world, /mfBugSize\[n\] = \(s\.roof \? 0\.16 : 0\.07\) \* GLOW\.shine;/);
+  assert.match(world, /const strong = \(s\.roof \? 1 : 0\.45\) \* GLOW\.shine \* MF_MOTE_GLOW;/); assert.match(world, /mfBugSize\[n\] = \(s\.roof \? MF_MOTE_SIZE\.roof : MF_MOTE_SIZE\.day\) \* GLOW\.shine;/); assert.match(world, /mfHaloSize\[hn\] = \(roof \? MF_HALO_SIZE\.roof : MF_HALO_SIZE\.day\) \* GLOW\.shine;/);
   assert.match(rules, /const mfLightOf = jar => \(\{ power: jar \? GLOW\.jarPower : GLOW\.power, distance: \(jar \? GLOW\.jarRadius : GLOW\.radius\) \* 1\.6 \}\);/, 'the light on blocks has no shine in it');
 });
 
@@ -213,4 +213,16 @@ test('SPEC-155 part E: the Lore Keeper\'s lines (SUP-022), the lamplighter and t
   R.mfLoad({ fj: 1, jb: 1, ro: 1, cv: 0, bb: 4 });
   assert.deepEqual([R.hero.fj, R.hero.jb, R.hero.ro, R.hero.cv, R.hero.bb], [1, 1, 1, 0, 4], 'kept with the saved game');
   R.mfLoad({}); assert.deepEqual([R.hero.fj, R.hero.jb, R.hero.bb], [0, 0, -1]);
+});
+
+test('the flower is the light, its moonmotes small sparks (Nick, 14 Dec 2026: "the fireflies glow more than the flower")', () => {
+  const sz = world.match(/const MF_HALO_SIZE = \{ roof: ([\d.]+), day: ([\d.]+) \}, MF_MOTE_SIZE = \{ roof: ([\d.]+), day: ([\d.]+) \}, MF_MOTE_GLOW = ([\d.]+);/);
+  assert.ok(sz, 'the sizes are in one place');
+  const [hr, hd, mr, md, glow] = sz.slice(1).map(Number);
+  assert.ok(hr >= mr * 8 && hd >= md * 8, 'a halo is many times a moonmote');
+  assert.ok(glow < 1, 'moonmotes glow less than before');
+  assert.match(world, /const strong = \(s\.roof \? 1 : 0\.45\) \* GLOW\.shine \* MF_MOTE_GLOW;/);
+  assert.match(world, /mfHaloGeo\.setDrawRange\(0, hn\);/, 'one draw for every halo');
+  assert.match(world, /if \(!s\.rested\) s\.flowers\.forEach/, 'a picked patch (green stubs) has no halo');
+  assert.match(world, /function mfBelow\(\) \{\n  mfLights\.forEach\(l => \{ l\.intensity = 0; \}\);\n  mfHaloGeo\.setDrawRange\(0, 0\);/, 'nothing glows below');
 });

@@ -2,6 +2,12 @@
 
 Version numbers: `0.MINOR.0`. Each prototype file in `build/` matches one version.
 
+## 0.6.352: the moon flower is the light, its moonmotes small sparks (Nick's report of 14 Dec 2026: "the flowers glow but also the fireflies glow more than the flower. It's the fireflies that give most of the brightness of the area")
+- **Bug**: round a moon flower or jar, the moonmotes were the brightest thing on screen: each was a big additive glow (0.16 of a block, full colour), while the flower itself was only its petals.
+- **Fix**: every flower head, wild garden flower and jar (placed, castle and carried) has its own soft, steady halo in its colour (1.1 blocks under a roof, 0.45 in open daylight; one draw for all of them, at most 96), so the flower is the light. Moonmotes are now small sparks: half the size (0.08 under a roof, 0.045 in daylight) and 60% of the brightness. The light cast on blocks is unchanged (glow_power, glow_jar_power). A picked wild patch (green stubs) has no halo, and nothing glows in the Underhum. glow_shine scales the halos too. The sizes are in one place (`MF_HALO_SIZE`, `MF_MOTE_SIZE`, `MF_MOTE_GLOW`).
+- **Built differently**: none (SPEC-151 says the moonmotes "glow round it and light everything near"; the light on blocks still comes with them, only how they look changed). Reading taken: Nick wants the flower to look like the main light.
+- **Tests**: `scripts/tests/moon-flowers.test.mjs` (a halo is many times a moonmote, moonmotes dimmer, one draw, no halo on stubs or below), browser test "SPEC-155" (a flower and a jar each have a halo). **Checked**: syntax, fast tests, the browser tests, a picture of a jar and flowers under a roof. **Not checked**: Nick has not played it; how it looks at night and on a phone.
+
 ## 0.6.351: A quest picked with a number stays on screen (Nick's report of 14 Dec 2026)
 - **Fixed**: with Quests open (Q), pressing a quest's number set the quest and closed the list at once. Nick: "it immediately closes the window which is to abrupt just show it selecting that quest". Now the list stays open, the quest shows Following (its Go turns to Stop) and its row glows for a moment. Q, Esc or a click outside closes it. Clicking Go with the mouse still closes the list as before. If the button opens a card of its own, the card comes first.
 - **Records**: none new (`key_shortcut` `pick` as before).

@@ -9641,10 +9641,11 @@ test('SPEC-155: a moon jar lights further and brighter than a flower, draws more
     assert.ok(Math.abs(r.jarL.distance - 14.4) < 1e-6 && Math.abs(r.flL.distance - 9.6) < 1e-6, 'jar reach 9 blocks, flower 6: ' + JSON.stringify([r.jarL, r.flL]));
     assert.ok(Math.abs(r.jarL.power / r.flL.power - 1.5) < 1e-6, 'a jar 1.5 times as bright');
     let s = null;
-    for (let i = 0; i < 30; i++) { await page.waitForTimeout(500); s = await page.evaluate(() => { const M = window.gameTest.mf; M.frame(0.5); return { list: M.gather(), lights: M.lightList() }; }); if (s.list.some(o => o.type === 'jar') && s.list.some(o => o.type === 'flower') && s.lights.length >= 2) break; }
+    for (let i = 0; i < 30; i++) { await page.waitForTimeout(500); s = await page.evaluate(() => { const M = window.gameTest.mf; M.frame(0.5); return { list: M.gather(), lights: M.lightList(), halos: M.halos() }; }); if (s.list.some(o => o.type === 'jar') && s.list.some(o => o.type === 'flower') && s.lights.length >= 2) break; }
     const jar = s.list.find(o => o.type === 'jar'), fl = s.list.find(o => o.type === 'flower');
     assert.ok(jar && jar.n >= 10 && jar.n <= 14, 'a jar draws 10 to 14 moonmotes: ' + (jar && jar.n));
     assert.ok(fl && fl.n >= 5 && fl.n <= 9, 'a flower draws 5 to 9: ' + (fl && fl.n));
+    assert.ok(s.halos >= 2, 'the flower and the jar each glow with their own halo (Nick, 14 Dec 2026): ' + s.halos);
     const near = (o) => s.lights.find(l => Math.hypot(l.x - o.x, l.z - o.z) < 0.6);
     const jl = near(jar), fll = near(fl);
     assert.ok(jl && fll, 'both cast real light: ' + JSON.stringify(s.lights));
