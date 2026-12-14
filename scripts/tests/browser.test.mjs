@@ -671,6 +671,76 @@ test('a fireball aimed at water bursts on the water', { skip, timeout: 480000 },
     assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
   }, { saves: [shoreGameLevel2()] }));
 
+// Nick's report of 14 Dec 2026: from behind the hero, turned to look back, the fireball flew the other way. A tap low on the
+// screen lands between the camera and the hero; the fireball now flies level, the way the tap points, never at the camera.
+test('from behind the hero a fireball flies the way the camera looks, even for a tap low on the screen, whichever way the camera is turned', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!document.querySelector('#skillPanel [data-skill="fireball"]'), null, { timeout: 60000 });
+    await page.evaluate(() => document.querySelector('#skillPanel [data-skill="fireball"]').click());
+    await page.waitForFunction(() => window.gameTest.skills.includes('fireball'), null, { timeout: 60000 });
+    await page.waitForFunction(() => window.gameTest.pendingNear(2) === 0, null, { timeout: 60000 });
+    const out = [];
+    for (const yaw of [0, 1.57, 3.14, 4.71]) {
+      for (const fy of [0.35, 0.5, 0.65, 0.8]) {
+        out.push(await page.evaluate(([yaw, fy]) => {
+          const g = window.gameTest;
+          g.setYaw(yaw); g.settleCamera();
+          g.mirelo.cool();
+          const before = g.fireballs.length;
+          g.fireAt(innerWidth / 2, innerHeight * fy);
+          const f = g.fireballs[g.fireballs.length - 1];
+          if (!f || g.fireballs.length === before) return { yaw, fy, none: true };
+          const fl = Math.hypot(f.vx, f.vz) || 1;
+          return { yaw, fy, dot: +((f.vx * -Math.sin(yaw) + f.vz * -Math.cos(yaw)) / fl).toFixed(3) };
+        }, [yaw, fy]));
+        await page.evaluate(() => window.gameTest.stepFrames(Array(12).fill(0.05)));
+      }
+    }
+    for (const r of out) assert.ok(!r.none && r.dot > 0.7, 'the fireball should fly the way the camera looks: ' + JSON.stringify(r));
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [fightLevel2Game()] }));
+
+// Nick's report of 14 Dec 2026: fireballs flew right through trees. A fireball cast at a tree bursts on it.
+test('a fireball cast at a tree bursts on the tree instead of flying through it', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.waitForFunction(() => !!document.querySelector('#skillPanel [data-skill="fireball"]'), null, { timeout: 60000 });
+    await page.evaluate(() => document.querySelector('#skillPanel [data-skill="fireball"]').click());
+    await page.waitForFunction(() => window.gameTest.skills.includes('fireball') && window.gameTest.trees.ready(), null, { timeout: 60000 });
+    await page.waitForFunction(() => window.gameTest.pendingNear(2) === 0, null, { timeout: 60000 });
+    const r = await page.evaluate(() => {
+      const g = window.gameTest, T = g.T;
+      // a grown tree with open air on one side, the hero stood 4 blocks from its trunk on the same ground
+      for (const t of g.trees.near(40).filter(t => t.age !== 'young')) {
+        const s = g.trees.spot(t.x, t.z), k = t.two ? 1 : 0.5, cx = t.x + k, cz = t.z + k;
+        for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const hx = cx + ax * (4 + k), hz = cz + az * (4 + k);
+          let open = true;
+          for (let d = 1.2; d <= 4.5 && open; d += 0.5) for (const y of [s.gy, s.gy + 1, s.gy + 2]) {
+            const c = g.cellAt(Math.floor(cx + ax * d), y + 1, Math.floor(cz + az * d));
+            if (c !== T.AIR) open = false;
+          }
+          if (!open || g.cellAt(Math.floor(hx), s.gy, Math.floor(hz)) === T.AIR) continue;
+          g.setPos(hx, s.gy + 1, hz);
+          g.mirelo.cool();
+          g.castAt(-ax, 0, -az);
+          return { found: true, cx, cz, w: s.w, gy: s.gy, f: g.fireballs[g.fireballs.length - 1] ? 1 : 0 };
+        }
+      }
+      return { found: false };
+    });
+    assert.ok(r.found, 'no grown tree with open ground beside it near the start');
+    assert.equal(r.f, 1, 'a fireball was cast');
+    const end = await page.evaluate(() => {
+      const g = window.gameTest, f = g.fireballs[g.fireballs.length - 1];
+      for (let i = 0; i < 60 && g.fireballs.includes(f); i++) g.stepFrames([0.03]);
+      return { gone: !g.fireballs.includes(f), x: f.x, z: f.z, t: f.t, life: f.life };
+    });
+    assert.ok(end.gone, 'the fireball should be gone');
+    assert.ok(end.t < end.life, 'it burst before its time ran out: ' + JSON.stringify(end));
+    assert.ok(Math.hypot(end.x - r.cx, end.z - r.cz) < r.w / 2 + 0.8, 'it burst at the trunk, not past it: ' + JSON.stringify({ end, r }));
+    assert.deepEqual(errors, [], 'errors: ' + errors.join(' | '));
+  }, { saves: [fightLevel2Game()] }));
+
 // Scenery models load and are placed on the grass in the chunks around the player
 test('trees and other scenery load and appear on the grass around the player', { skip, timeout: 180000 }, () =>
   withGame(async (page, errors) => {

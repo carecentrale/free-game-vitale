@@ -1,2 +1,2 @@
-Riding an airship is smooth now: your hero and the camera move with the deck, so the airship no longer shakes as it flies.
-When a card or question opens aboard, you stay right where you stood on the deck. Before, your hero seemed to be left behind in the sky.
+A fireball now bursts on a tree when it hits the trunk or the leaves. Before, it flew right through.
+With the camera turned round to look behind your hero, a tap low on the screen sends the fireball the way you are looking, not back towards you.

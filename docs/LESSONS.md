@@ -98,6 +98,8 @@ Read this before building anything new. Each line is a rule learned from a bug t
 ## Fighting
 - Every way of doing something has a weaker fallback rather than a dead end: no sword still fights with the pickaxe or bare hands, slower and softer (0.6.184). A rule for fighting is written once and used both up in the world and in the dungeons.
 
+- Anything that flies (a fireball, a thrown rock, later arrows) must check drawn scenery that looks solid (trees, rock spires) as well as blocks: trees are drawn, not blocks, so a block check alone lets it fly through them (0.6.354, Nick: "fireballs go right through the trees").
+- From behind the hero, a tap low on the screen lands on the ground between the camera and the hero. Never aim a shot from the hero at such a point: it flies back at the camera, which is the hero's front when the camera is turned round (0.6.354). Fly level the way the tap points instead.
 ## Movement, places and collision
 - Turn a hero or character toward its speed only when that speed is not 0: `Math.atan2(0, 0)` is 0, a fixed way of the world. A move that carries the hero itself (a pull-up, a lift) holds the speed at 0 while a key is still held, and the hero snapped sideways in every climb (0.6.341).
 - Anything that moves the hero (a push, a knock-back) must not run after the hero has left that place; check the hero is still where the move was meant for (0.6.171).

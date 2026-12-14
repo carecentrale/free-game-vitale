@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.353">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.354">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -1731,6 +1731,28 @@ function besideTrunk(x, y, z, hit) {
     if (!hit(nx, nz)) return [nx, nz];
   }
   return null;
+}
+// Does a fireball at (x, y, z) touch a tree (Nick's report of 14 Dec 2026: fireballs flew right through trees)? Trees are
+// drawn scenery, never blocks, so the fireball's block check never saw them. A tree stops it at its trunk (any age) and
+// at its crown of leaves, a little inside where the leaves are drawn; a rock spire stops it too. A stump does not.
+function treeFireHit(x, y, z) {
+  if (trunkHitBox(x, y - 0.1, z, 0.1, 0.2)) return true;   // solid trunks and rock spires
+  if (!treeTable) return false;
+  const fx = Math.floor(x), fz = Math.floor(z);
+  for (let ox = fx - 7; ox <= fx + 7; ox++) for (let oz = fz - 7; oz <= fz + 7; oz++) {   // the widest crowns reach about 7 blocks out
+    let t = treeSpot(ox, oz);
+    if (!t || y < t.gy + 1 || y > t.gy + 1 + t.h) continue;
+    const look = eatenTrees.size ? treeLook(t.x, t.z) : 0;
+    if (look === 1) continue;   // only a stump stands here now
+    if (look === 2) t = treeYoung(t);
+    const g = get(t.x, t.gy, t.z);
+    if (!(g === T.GRASS || g === T.SNOW || g === T.SAND) || get(t.x, t.gy + 1, t.z) !== T.AIR) continue;   // its ground was dug or built on
+    const f = TREE_FAMILIES[t.fam] || TREE_FAMILIES.round, k = t.two ? 1 : 0.5, d = Math.hypot(x - t.x - k, z - t.z - k), g1 = t.gy + 1;
+    if (y > g1 + t.h) continue;   // above a young tree that grew back
+    if (d <= Math.max(0.25, t.w / 2)) return true;   // the trunk
+    if (d <= Math.max(0.6, t.h * f.crown * 0.85) && y >= g1 + t.h * f.low) return true;   // the crown
+  }
+  return false;
 }
 // ---- end of real trees ----
 // What scenery sits on the surface block at (x, y, z), or null. y is the surface block's height.
@@ -11358,6 +11380,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.354', title: 'Fireballs hit trees', items: [
+    'A fireball now bursts on a tree when it hits the trunk or the leaves. Before, it flew right through.',
+    'With the camera turned round to look behind your hero, a tap low on the screen sends the fireball the way you are looking, not back towards you.',
+  ] },
   { v: '0.6.353', title: 'Smooth airship rides', items: [
     'Riding an airship is smooth now: your hero and the camera move with the deck, so the airship no longer shakes as it flies.',
     'When a card or question opens aboard, you stay right where you stood on the deck. Before, your hero seemed to be left behind in the sky.',
@@ -14546,12 +14572,29 @@ function fireAt(x, y) {
   if (sight && (!target || sight.distanceTo(camera.position) < target.distanceTo(camera.position))) target = sight;
   if (target) {
     const to = target.clone().sub(origin);
+    // From behind the hero (Nick's report of 14 Dec 2026): a tap low on the screen lands on the ground between the camera
+    // and the hero, so the fireball flew back toward the camera, which is forward for a hero turned to face it. The
+    // fireball never flies back toward the camera: it flies level, the way the tap points.
+    const back = fireBackShot(to);
+    if (back) return castFireball(back);
     if (to.lengthSq() > 0.04) return castFireball(to);
   }
   // Nothing was hit: a point far along the click's ray, seen from the chest
   castFireball(ray.ray.at(60, new THREE.Vector3()).sub(origin));
 }
 
+// The level direction a tap points from behind the hero, when its point lies back toward the camera (more than 120 degrees
+// from the way the camera looks); else null.
+// Only in the view from behind (through the eyes the fireball starts at the camera). Uses the ray of the last aim.
+function fireBackShot(to) {
+  if (viewMode === 'eyes') return null;
+  const cp = camera.position, lx = px - cp.x, lz = pz - cp.z, ll = Math.hypot(lx, lz);
+  const tl = Math.hypot(to.x, to.z);
+  // the camera is right over the hero, or the point is ahead or off to one side (a tap far to the left still lands there)
+  if (ll < 0.3 || tl < 0.05 || (to.x * lx + to.z * lz) / (tl * ll) > -0.5) return null;
+  const d = ray.ray.direction, dl = Math.hypot(d.x, d.z);
+  return dl > 0.2 ? new THREE.Vector3(d.x / dl, 0, d.z / dl) : new THREE.Vector3(lx / ll, 0, lz / ll);
+}
 // Moves the fireballs. A fireball bursts when it hits an enemy or a block, or when its time runs out.
 // Enemies inside the burst take fire damage. Blocks are never changed.
 function updateFireballs(dt) {
@@ -14597,7 +14640,9 @@ function updateFireballs(dt) {
       sfx('fizzle');
       continue;
     }
-    let boom = f.t >= f.life || (f.t > 0.15 && here !== T.AIR);
+    // a tree stops it too (14 Dec 2026): trees are drawn scenery, not blocks, so the block check above never saw them
+    const tree = f.t > 0.15 && here === T.AIR && !dunInside() && treeFireHit(f.x, f.y, f.z);
+    let boom = f.t >= f.life || (f.t > 0.15 && here !== T.AIR) || tree;
     if (!boom) boom = nearEnemy;
     if (!boom) continue;
     for (const en of [...enemies]) {
@@ -14605,7 +14650,7 @@ function updateFireballs(dt) {
     }
     if (lastShot && !lastShot.burst) {
       lastShot.burst = [Math.floor(f.x), Math.floor(f.y), Math.floor(f.z)];
-      lastShot.burstBy = f.t >= f.life ? 'time' : (here !== T.AIR ? 'block' : 'enemy');
+      lastShot.burstBy = f.t >= f.life ? 'time' : here !== T.AIR ? 'block' : tree ? 'tree' : 'enemy';
       if (fireDebug) console.log('[fireDebug] shot', JSON.stringify(lastShot));
     }
     unplace(f.mesh);
@@ -27531,7 +27576,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.353';
+const VERSION = '0.6.354';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42543,7 +42588,7 @@ window.gameTest = {
       const id = 'wood_' + t.kind.no, before = inv[id] || 0; press = { id: -1, moved: false }; chopStart(t);
       let s = 0; while (chopping && s < 60) { chopTick(0.05); s += 0.05; }
       return { secs: +s.toFixed(2), wood: (inv[id] || 0) - before, name: ITEMS[id].name, live: treeLive(t), eaten: eatenTrees.has(t.x + ',' + t.z), woodAll: woodCount() }; }, spot: (x, z) => { const t = treeSpot(x, z); return t && { no: t.kind.no, name: t.kind.name, age: t.age, h: t.h, w: t.w, solid: t.solid, two: t.two, gy: t.gy, home: t.home, x: t.x, z: t.z, live: treeLive(t) }; },
-    trunk: (x, y, z) => trunkCell(x, y, z), set: v => setTreeSettings({ ...marketValues([]), ...v }), table: text => { treeTable = treeTableFrom(text); treeHomes = [...new Set((treeTable || []).map(k => k.home))]; treeCache.clear(); treeKindPick.clear(); viewReset = true; },
+    trunk: (x, y, z) => trunkCell(x, y, z), fireHit: (x, y, z) => treeFireHit(x, y, z), set: v => setTreeSettings({ ...marketValues([]), ...v }), table: text => { treeTable = treeTableFrom(text); treeHomes = [...new Set((treeTable || []).map(k => k.home))]; treeCache.clear(); treeKindPick.clear(); viewReset = true; },
     near: (r = 40) => { const out = []; const x0 = Math.floor(px), z0 = Math.floor(pz); for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const t = treeSpot(x0 + dx, z0 + dz); if (t && treeLive(t)) out.push({ x: t.x, z: t.z, no: t.kind.no, age: t.age, h: t.h, solid: t.solid, two: t.two, gy: t.gy, home: t.home }); } return out; },
     newer: v => versionGate([v]), newerShown: () => newerCard.style.display === 'block', gate: list => versionGate(list), get blocked() { return verGate.blocked; }, get older() { return verGate.older; }, sameVer: v => sameVer(v), verOff: () => [...verOff], alone: () => document.getElementById('newerAlone').click(),
     // The tree book (0.6.135, SPEC-065)

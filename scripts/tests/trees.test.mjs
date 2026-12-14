@@ -23,11 +23,11 @@ function trees(opts = {}) {
     hash3: opts.hash3 || hashes, noise3: () => 0.5, seed: opts.seed || 7, CLIMATE_SCALE: 0.006, DECOR_CLEAR: 6, CENTER: 0, WATER_Y: 8,
     BIOMES: [{ name: 'forest' }, { name: 'taiga' }, { name: 'grassland' }, { name: 'tundra' }, { name: 'desert' }],
     biomeIndexAt: opts.biome || (() => 0), groundY: opts.groundY || (() => 20), inPlay: () => true, castlesOn: () => false, castleCovers: () => false, maker: 3, roadAt: () => false,
-    T: { AIR: 0, GRASS: 1, SNOW: 2, SAND: 3 }, get: (x, y) => y === 20 ? 1 : 0, eatenTrees: new Map(), treeLook: () => 0, viewReset: false,
+    T: { AIR: 0, GRASS: 1, SNOW: 2, SAND: 3 }, get: (x, y) => y === 20 ? 1 : 0, eatenTrees: opts.eaten || new Map(), treeLook: opts.treeLook || (() => 0), viewReset: false,
     spireSpot: () => null, spireCell: () => false, SPIRE_H: 7,   // no rock spires in this pretend world (snow lands, 0.6.137)
   };
   vm.createContext(ctx);
-  vm.runInContext(TREES + '\n;globalThis.out = { TREE, treeTableFrom, treeSized, treeSpot, trunkCell, setTreeSettings, treeColour, treeYoung, besideTrunk, treeHomeAt, trunkHitBox, set table(t) { treeTable = t; treeCache.clear(); treeKindPick.clear(); }, get table() { return treeTable; } };', ctx);
+  vm.runInContext(TREES + '\n;globalThis.out = { TREE, treeTableFrom, treeSized, treeSpot, trunkCell, setTreeSettings, treeColour, treeYoung, besideTrunk, treeHomeAt, trunkHitBox, treeFireHit, set table(t) { treeTable = t; treeCache.clear(); treeKindPick.clear(); }, get table() { return treeTable; } };', ctx);
   return ctx.out;
 }
 const rowsOf = text => JSON.parse(JSON.stringify(trees().treeTableFrom(text)));   // plain objects of this realm
@@ -102,6 +102,38 @@ test('a solid trunk stops a body in its cells only, and a body inside it is move
   const hit = (x, z) => T.trunkHitBox(x, 21, z, 0.3, 1.8);
   const out = T.besideTrunk(spot.x + 0.5, 21, spot.z + 0.5, hit);
   assert.ok(out && !hit(out[0], out[1]), 'moved to a free spot');
+});
+
+// Nick's report of 14 Dec 2026: fireballs flew right through trees. A tree (trunk of any age, and its crown) stops one now.
+test('a fireball is stopped by a tree: its trunk at any age and its crown of leaves, never by a stump or thin air', () => {
+  for (const age of ['full', 'young']) {
+    let look = 0;
+    const T = trees({ eaten: new Map([['x', 1]]), treeLook: () => look });
+    T.table = rowsOf(csv).filter(k => k.name === 'basswood');
+    T.setTreeSettings({ tree_forest: 0.3, tree_young: age === 'young' ? 100 : 0, tree_grown: 0, tree_full: age === 'full' ? 100 : 0 });
+    let spot = null;
+    for (let x = 20; x < 900 && !spot; x++) for (let z = 20; z < 120 && !spot; z++) {
+      const t = T.treeSpot(x, z);
+      if (!t) continue;
+      let alone = true;
+      for (let dx = -16; dx <= 16 && alone; dx++) for (let dz = -16; dz <= 16 && alone; dz++) if ((dx || dz) && T.treeSpot(x + dx, z + dz)) alone = false;
+      if (alone) spot = t;
+    }
+    assert.ok(spot, 'a tree with no other tree near it grows (' + age + ')');
+    const k = spot.two ? 1 : 0.5, cx = spot.x + k, cz = spot.z + k, g = spot.gy + 1;
+    assert.equal(T.treeFireHit(cx, g + 0.5, cz), true, age + ': the trunk stops it');
+    assert.equal(T.treeFireHit(cx, g + spot.h * 0.6, cz), true, age + ': the middle of the crown stops it');
+    assert.equal(T.treeFireHit(cx + 0.5, g + spot.h * 0.6, cz + 0.3), true, age + ': leaves beside the trunk stop it');
+    assert.equal(T.treeFireHit(cx, g + spot.h + 0.5, cz), false, age + ': above the tree it flies on');
+    assert.equal(T.treeFireHit(cx + 9, g + 1, cz), false, age + ': beside the tree it flies on');
+    look = 1;   // eaten or chopped: only a stump is left
+    assert.equal(T.treeFireHit(cx, g + 0.5, cz), false, age + ': a stump does not stop it');
+  }
+});
+test('the fireball checks for trees as it flies, after its first moment, and says it burst on a tree', () => {
+  assert.match(game, /const tree = f\.t > 0\.15 && here === T\.AIR && !dunInside\(\) && treeFireHit\(f\.x, f\.y, f\.z\);/);
+  assert.match(game, /let boom = f\.t >= f\.life \|\| \(f\.t > 0\.15 && here !== T\.AIR\) \|\| tree;/);
+  assert.match(game, /tree \? 'tree' : 'enemy'/);
 });
 
 test('every device makes the same trees: kind, age and size come from the seed alone', () => {

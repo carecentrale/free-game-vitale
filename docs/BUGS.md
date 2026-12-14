@@ -27,6 +27,8 @@ Layout (phone, tablet, PC), Controls, Saves and sign-in, Parent portal, Android 
 
 | Reported | Area | What was seen | Version seen | Cause | Fixed in | Lesson |
 |---|---|---|---|---|---|---|
+| 14 Dec 2026 (Nick) | Controls | In the view from behind, turned to look back, the fireball flew forward, not the way he was looking | 0.6.353 | A tap low on the screen lands on the ground between the camera and the hero; the fireball flew from the hero to that point, back toward the camera | 0.6.354 | Fighting |
+| 14 Dec 2026 (Nick) | World and quests | Fireballs went right through the trees | 0.6.353 | Trees are drawn scenery, not blocks; the fireball only checked blocks, monsters and water | 0.6.354 | Fighting |
 | 14 Dec 2026 (Nick) | Sky travel | Aboard an airship it "flickers a lot", and the hero seemed to fall off without jumping when a card or question opened | 0.6.351 | The airships moved after the hero's body and the camera were placed each frame (drawn a frame behind the deck); under a card the hero was carried but the body and camera stood still in the sky | 0.6.353 | Camera |
 | 14 Dec 2026 (Nick) | Moon flowers | The moonmotes glowed more than the moon flower itself and gave most of the area's brightness | 0.6.351 | Each moonmote was a big full-colour additive glow; the flower had only its petals | 0.6.352 | none |
 | 14 Dec 2026 (Nick) | Quest keys | Pressing a quest's number (with Q's list open) closed the list at once: "to abrupt, just show it selecting that quest" | 0.6.346 | The number pressed the row's Go, which closes the log for a mouse click | 0.6.351 | Hints, words and buttons |
