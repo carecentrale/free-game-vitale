@@ -113,17 +113,26 @@ test('SPEC-101: easy way first: a 1-block step within 6 blocks is used; one furt
   assert.equal(W.monEasyWay(shelf(4), 2.5, 0, 0.5, 4.5, 0.5, 2, 0, 2), null, 'mon_detour 0: no looking');
 });
 
+// 8,552 lookups on this land (13 Dec 2026), about 3 ms on a laptop; the budget leaves room for small changes, not a bigger look.
+const LOOK_BUDGET = 12000;
 test('SPEC-101 builder question 5: the easy-way look for 8 chasing monsters at once is short', () => {
   W.initWorld(4242);
   const spots = [];
   for (let i = 0; spots.length < 8 && i < 400; i++) { const x = W.CENTER + (i * 37) % 300 - 150, z = W.CENTER + (i * 53) % 300 - 150, y = W.groundY(x, z) + 1; if (y > 30) spots.push([x + 0.5, y, z + 0.5]); }
   const isSolid = (x, y, z) => { const t = W.get(x, y, z); return t !== W.T.AIR && t !== W.T.WATER; };
   for (const [x, y, z] of spots) W.monEasyWay(isSolid, x, y, z, x + 3, z, y + 2, 6, 2);   // warm the land's chunks
+  // Counted in block lookups, not in milliseconds: a wall-clock limit failed again and again on GitHub's shared machines
+  // (8 to 11 ms there, 28 times from 9 to 13 Dec 2026) with nothing wrong in the game. The look is bounded by its square
+  // (r = 6: 13 by 13 columns, at most 2000 cells), so the lookups say how much work it does on any computer.
+  let looks = 0;
+  const counted = (x, y, z) => { looks++; return isSolid(x, y, z); };
+  for (const [x, y, z] of spots) W.monEasyWay(counted, x, y, z, x + 3, z, y + 2, 6, 2);
   const t0 = process.hrtime.bigint(), N = 20;
   for (let k = 0; k < N; k++) for (const [x, y, z] of spots) W.monEasyWay(isSolid, x, y, z, x + 3, z, y + 2, 6, 2);
   const ms = Number(process.hrtime.bigint() - t0) / 1e6 / N;
-  console.log(`# 8 monsters' easy-way look: ${ms.toFixed(2)} ms in all on this computer`);
-  assert.ok(ms < 8, 'all 8 at once well inside one frame: ' + ms.toFixed(2) + ' ms');
+  console.log(`# 8 monsters' easy-way look: ${looks} block lookups, ${ms.toFixed(2)} ms in all on this computer (for information only)`);
+  assert.equal(spots.length, 8, '8 monsters on the land');
+  assert.ok(looks <= LOOK_BUDGET, 'all 8 at once well inside one frame: ' + looks + ' block lookups (at most ' + LOOK_BUDGET + ')');
 });
 
 test('SPEC-101: nothing in a dungeon puzzle room can be skipped with a 2-block reach: inner walls and statues are 3 high, the lava is too long to jump under its low roof', () => {
