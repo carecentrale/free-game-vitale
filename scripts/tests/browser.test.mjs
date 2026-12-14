@@ -5558,6 +5558,49 @@ test('Sky travel: walk up the Lanternmast and the gangplank; no ticket keeps you
     assert.deepEqual(errors, [], 'errors in the browser:\n' + errors.join('\n'));
   }));
 
+// 0.6.353 (Nick, 14 Dec 2026: "The airship flickers a lot and I fell off without jumping, I believe a prompt opened")
+test('0.6.353: aboard a flying airship the body and the camera ride with the deck, every frame and while a card is open', { skip, timeout: 240000 }, () =>
+  withGame(async (page, errors) => {
+    await page.evaluate(() => {
+      const S = window.gameTest.sky, g = window.gameTest, P = S.plan(), h = P.harbours[0];
+      g.setPos(h.land[0], h.land[1] + 0.2, h.land[2]); g.stepFrames(Array(5).fill(0.05));
+      const i = S.stopIndex(h.id);
+      let best = 1e12, bj = 0; for (let j = 0; j < P.ships; j++) { const w = S.dockIn(i, j); if (w >= 0 && w < best) { best = w; bj = j; } }
+      S.shift(best + 1500); S.step(3);
+      const M = S.mast(0), c = Math.cos(M.plankA), s = Math.sin(M.plankA);
+      g.setPos(M.ox + c * 3.5, M.oy + M.h + 0.05, M.oz + s * 3.5); S.step(4);
+      S.give(1); S.walk(c, s, 60);
+      S.shift(Math.round(P.legS * 1000 * 0.4)); S.step(3);   // out in the open sky, flying its lane
+      window.__air = { j: bj, log: [] };
+      const tick = () => { const A = window.__air; A.log.push({ v: S.view(A.j), paused: g.paused, ride: !!S.ride(), here: (S.ship(A.j) || {}).here }); A.raf = requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+      S.hold(true);   // a card is open: the game stands still
+    });
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => { window.__air.mark = window.__air.log.length; window.gameTest.sky.hold(false); });
+    await page.waitForTimeout(4000);
+    const r = await page.evaluate(() => { const A = window.__air; cancelAnimationFrame(A.raf); return { log: A.log, mark: A.mark, ship: window.gameTest.sky.ship(A.j), ride: !!window.gameTest.sky.ride() }; });
+    const held = r.log.slice(2, r.mark), played = r.log.slice(r.mark + 4);
+    assert.ok(held.length >= 3 && played.length >= 3, 'frames ' + held.length + ' ' + played.length);
+    assert.equal(r.ship.s.stop, -1, 'still flying');
+    const spot = held[0].v.slice(3);
+    const off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    // under a card: the body stays on its spot on the deck and the camera keeps its place round it
+    for (const f of held) {
+      assert.ok(off(f.v.slice(3), spot) < 0.05, 'the body left the deck under a card ' + JSON.stringify(f));
+      assert.ok(off(f.v.slice(0, 3), held[0].v.slice(0, 3)) < 0.05, 'the camera stayed behind under a card ' + JSON.stringify(f));
+    }
+    // playing again: the body is drawn where the hero stands on the deck, never a frame behind it (the shaking)
+    for (let k = 1; k < played.length; k++) {
+      const f = played[k];
+      assert.ok(off(f.v.slice(3), spot) < 0.05, 'the body shook on the deck ' + JSON.stringify(f));
+      assert.ok(off(f.v.slice(0, 3), played[k - 1].v.slice(0, 3)) < 0.15, 'the camera shook ' + JSON.stringify([played[k - 1], f]));
+      assert.ok(f.ride, 'still aboard ' + JSON.stringify(f));
+    }
+    assert.equal(r.ride, true, 'still riding after the card');
+    assert.deepEqual(errors.filter(e => !/Failed to load resource/.test(e)), [], 'errors: ' + errors.join(' | '));
+  }));
+
 // ---- SPEC-146: crew and passengers aboard the Skyround ----
 test('SPEC-147: things to do aboard: a ! and a chore that pays gems, the telescope and a spot, a stamp at a stop, a parcel handed over, the captain\'s song and Skip', { skip, timeout: 240000 }, () =>
   withGame(async (page, errors) => {

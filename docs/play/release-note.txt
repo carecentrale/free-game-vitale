@@ -1,1 +1,2 @@
-Moon flowers and moon jars now glow softly all round, so the flower is the light and its moonmotes are small sparks circling it.
+Riding an airship is smooth now: your hero and the camera move with the deck, so the airship no longer shakes as it flies.
+When a card or question opens aboard, you stay right where you stood on the deck. Before, your hero seemed to be left behind in the sky.

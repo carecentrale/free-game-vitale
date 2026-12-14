@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.352">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.353">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -11358,6 +11358,10 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.353', title: 'Smooth airship rides', items: [
+    'Riding an airship is smooth now: your hero and the camera move with the deck, so the airship no longer shakes as it flies.',
+    'When a card or question opens aboard, you stay right where you stood on the deck. Before, your hero seemed to be left behind in the sky.',
+  ] },
   { v: '0.6.352', title: 'Moon flowers glow brightest', items: [
     'Moon flowers and moon jars now glow softly all round, so the flower is the light and its moonmotes are small sparks circling it.',
   ] },
@@ -23248,6 +23252,7 @@ function frame(now) {
   try { playTick(now); } catch (e) { logError(e, 'play time'); }   // 0.6.262 (SPEC-092): also below and while a card is open
   try { ctlPoll(dt); } catch (e) { logError(e, 'controller'); }   // a game controller (SPEC-144), also below and while a card is open
   if (dunInside()) { try { wxQuiet(); } catch (e) {} try { mfBelow(); } catch (e) {} try { dunFrame(dt); } catch (e) { logError(e, 'dungeons'); } requestAnimationFrame(frame); return; }   // below in the Underhum (0.6.163, EPIC-8)
+  try { skyDrawShips(dt); } catch (e) { logError(e, 'sky travel'); }   // 0.6.353: the airships move (and carry the hero) before the hero and the camera are placed
   if (!paused) update(dt);
   else if (sharedLead()) { try { updateEnemies(dt); updateSpawns(dt); } catch (e) { logError(e, 'shared world'); } }   // the leading device keeps the world going while its child reads a question (SPEC-024)
   updateOthers(dt);
@@ -27526,7 +27531,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.352';
+const VERSION = '0.6.353';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33382,6 +33387,7 @@ let skyClockV = 0;        // the airships' clock this frame (the same for moving
 // Then the airships, Lanternmasts and lifts near the hero become solid for the next frame's walking (skyBodies).
 function skyDrawShips(dt) {
   const P = skyPlan(), t = trustedNow() + skyTimeShift, on = skyParentOn() && P.n > 0, bodies = [];
+  skyCarried = false;
   skyClockV = t;
   for (let j = 0; j < Math.max(skyShipObjs.length, P.ships); j++) {
     let o = skyShipObjs[j];
@@ -33390,7 +33396,7 @@ function skyDrawShips(dt) {
     if (!o || o.kind !== s.kind || o.size !== SKY.size) { if (o) dropGroup(o.g); const g = skyShipModel(s.kind); o = skyShipObjs[j] = { g, kind: s.kind, size: SKY.size, G: g.userData.G, s: null, plank: 0 }; scene.add(o.g); }
     if (o.s && (o.s.x !== s.x || o.s.y !== s.y || o.s.z !== s.z || o.s.yaw !== s.yaw)) {   // a hero aboard moves and turns with the airship
       const l = skyLocal(o.s, px, py, pz);
-      if (skyInHull(o.G, l)) { [px, py, pz] = skyWorldOf(s, l); const d = s.yaw - o.s.yaw; avatar.rotation.y += d; camYaw += d; fallTop += s.y - o.s.y; }
+      if (skyInHull(o.G, l)) { const w = skyWorldOf(s, l), d = s.yaw - o.s.yaw; skyCarryView(w, d); [px, py, pz] = w; avatar.rotation.y += d; camYaw += d; fallTop += s.y - o.s.y; skyCarried = true; }
       for (const f of [pal, friend]) if (f) { const lf = skyLocal(o.s, f.x, f.y, f.z); if (skyInHull(o.G, lf)) [f.x, f.y, f.z] = skyWorldOf(s, lf); }   // Vital and a quiz friend aboard ride along (0.6.167)
     }
     o.s = s;
@@ -33415,12 +33421,32 @@ function skyDrawShips(dt) {
     if (m.liftGate) m.liftGate.visible = yl < M.h - 0.3;
     if (Math.hypot(M.ox - px, M.oz - pz) > 14) continue;
     const [lu, lv] = skyLiftUV(M, px - M.ox, pz - M.oz), ly = py - M.oy;
-    if (Math.abs(lu) < 1.5 && Math.abs(lv) < 1.5 && ly >= yl - 2.7 && ly <= yl + 0.6 && vy <= 0.5) { py = M.oy + yl; vy = 0; onGround = true; fallTop = py; }
+    if (Math.abs(lu) < 1.5 && Math.abs(lv) < 1.5 && ly >= yl - 2.7 && ly <= yl + 0.6 && vy <= 0.5) { const ny = M.oy + yl; if (ny !== py) { skyCarryView([px, ny, pz], 0); skyCarried = true; } py = ny; vy = 0; onGround = true; fallTop = py; }
     bodies.push({ mast: m.s.id, pt: (x, y, z) => skyMastPt(M, x, y, z, skyClockV) });
   }
   const rb = rmBodyNear(); if (rb) bodies.push(rb);   // Roundmere's ice and banks (SPEC-157)
   skyBodies = bodies;
+  // A card or question is open (the game stands still, update() does not run): the body and the camera still ride along,
+  // aimed at the hero again for any turn of the airship (0.6.353)
+  if (skyCarried && paused) { try { placeCamera(0); } catch (e) { logError(e, 'sky travel'); } }
 }
+// ---- The hero's body and the camera ride with the airship (0.6.353, Nick's report of 14 Dec 2026) ----
+// "The airship flickers a lot, and I fell off when a card opened." The airships moved after the body and the camera had
+// been placed for the frame, so both were a frame behind the deck (about a quarter of a block at 15 blocks a second, more
+// or less with every frame's length: the shaking). And while a card was open the hero was carried but the body and the
+// camera stood still in the sky, so the airship flew away from them. Now the airships move first in each frame (frame()),
+// and every carry moves the body, the camera and its smooth follow by the same step, so they ride with the deck exactly.
+var skyCarried = false;   // the hero was carried by an airship this frame
+// w: the hero's new place, d: how far the airship turned. The camera's spots keep their place around the hero.
+function skyCarryView(w, d) {
+  const dx = w[0] - px, dy = w[1] - py, dz = w[2] - pz, c = Math.cos(d), sn = Math.sin(d);
+  avatar.position.set(avatar.position.x + dx, avatar.position.y + dy, avatar.position.z + dz);
+  for (const v of [camera.position, camFollow, camGoalBefore]) {
+    const ox = v.x - px, oz = v.z - pz;
+    v.set(w[0] + c * ox + sn * oz, v.y + dy, w[2] - sn * ox + c * oz);
+  }
+}
+// ---- end of the hero riding with the airship ----
 // For presence while aboard: the airship's number and the spot on it (across, up, along), so friends see the hero there
 function skyAirMeta() { const o = skyRide && !skyRide.out ? skyShipObjs[skyRide.j] : null; return o && o.s ? [skyRide.j, ...skyLocal(o.s, px, py, pz).map(v => Math.round(v * 10) / 10)] : undefined; }
 // Is the hero aboard an airship now? Its number, or -1
@@ -34141,8 +34167,7 @@ function skyFirstSight() {
 }
 
 // ---- Every frame ----
-function updateSkyTravel(dt) {
-  skyDrawShips(dt);
+function updateSkyTravel(dt) {   // the airships themselves move at the start of frame() (0.6.353)
   airFrame(dt);   // SPEC-146: the crew and travellers aboard
   skyThingsTick(dt);   // SPEC-147: things to do aboard
   skyTravelT -= dt;
@@ -42149,6 +42174,8 @@ window.gameTest = {
     mast: i => { skyScenery(); const P = skyPlan(), o = skyNear.get(P.harbours[i || 0].id); return o ? { ...o.M, lift: skyLiftY(o.M, trustedNow() + skyTimeShift) } : null; },
     ship: j => { const o = skyShipObjs[j || 0]; return o && o.s ? { s: { ...o.s }, L: o.G.L, hw: o.G.hw, plank: o.plank, here: skyShipHere() } : null; },
     local: j => { const o = skyShipObjs[j || 0]; return o && o.s ? skyLocal(o.s, px, py, pz) : null; }, toShip: (j, l) => { const o = skyShipObjs[j || 0]; if (o && o.s) { [px, py, pz] = skyWorldOf(o.s, l); vx = vy = vz = 0; } },
+    // 0.6.353: the body and the camera in airship j's own frame ([camera x, y, z, body x, y, z]); hold: the game stands still as under a card
+    view: (j = 0) => { const o = skyShipObjs[j]; if (!o || !o.s) return null; const c = camera.position, a = avatar.position; return [...skyLocal(o.s, c.x, c.y, c.z), ...skyLocal(o.s, a.x, a.y, a.z)]; }, hold: on => { paused = !!on; },
     pilot: (j = 0) => { skyOpenPilot(j, true); return !!tradePanel; }, onPos: () => skyBodiesHit(px, py - 0.05, pz), chart: i => skyChartFound(i), riddle: () => skyRiddleChart(), chest: () => { const I = skyPlan().islands.find(x => x.extra === 'challenge'); return I ? skyChestOpen(I) : null; },
     block: (x, y, z) => get(x, y, z), parent: o => { parentCfg = { ...(parentCfg || {}), ...o }; }, seen: () => evSeen.filter(e => /^(sky_|tour_|island_|captain_)/.test(e)), card: () => vitalCardHtml('next', { pics: tutPics(), done: { sky: skyHero.first } }),
     float: () => skyFloat, gusts: () => skyGusts, badges: () => badgesHtml(), shift: ms => { skyTimeShift += ms; return skyTimeShift; }, dockIn: (i, j = 0) => { const P = skyPlan(), t0 = trustedNow() + skyTimeShift; for (let k = 0; k < 4000; k++) { const s = skyShipAt(P, SKY, j, t0 + k * 500, skyDeckAt); if (s && s.stop === i) return k * 500; } return -1; }, stopIndex: id => skyPlan().stops.findIndex(s => s.id === id), star: () => skyMapStar && mapGoal ? { x: skyMapStar.x, z: skyMapStar.z, goal: [mapGoal.x, mapGoal.z] } : null, save: () => airSave(), load: a => skyLoadHero(a), resume: () => skyResume() },
