@@ -60,7 +60,9 @@ test('snowmen are rare now (Nick: "so many snowmen it\'s ridiculous"): at most o
 
 test('rock spires stand where spireSpot says, are solid for their height only, and stop being solid when dug out', () => {
   assert.ok(spires.length > 5, 'only ' + spires.length + ' spires');
+  // a spire found before its chunk was made may sit where a road is laid later (SPEC-150): the road takes its place
   for (const s of spires.slice(0, 40)) {
+    if (W.get(s.x, s.top, s.z) !== W.T.SNOW) continue;
     const sp = W.spireSpot(s.x, s.z);
     assert.ok(sp && sp.gy === s.top, 'spire spot ' + s.x + ',' + s.z);
     assert.equal(W.trunkCell(s.x, s.top, s.z), false, 'the snow under it is a block, not the spire');

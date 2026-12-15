@@ -13,8 +13,10 @@ const game = fs.readFileSync(path.join(root, 'build', 'prototype-3d-v7.html'), '
 const start = game.indexOf('// ---- World: 400,000'), end = game.indexOf('// ---- Saving: the character', start);
 const api = `;({ CENTER, H, T, CS, WATER_Y, PMIN, PMAX, initWorld, get, groundY, makeChunk, castleInCell, towerNearStart, castlesIn,
   castleNetwork, roadPlan, encodeWorld, BRIDGE_HALF, applyWorld, structFor, toFrame, cellToWorld, chunks, edited, setBlock, roadAt, ckey,
-  eatTreeInWorld, treeLook, dayNum, decorAt, eatenTrees, gen: () => gen, oldCastles: () => oldCastles })`;
-const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Int8Array, Int32Array, Float32Array, Float64Array, Map, Set, JSON, Number, String, Array,
+  eatTreeInWorld, treeLook, dayNum, decorAt, eatenTrees, gen: () => gen, oldCastles: () => oldCastles,
+  gateOut, tunnelAt, inTunnel, ROAD_SET_DEF, ROAD_SET_ROWS, roadSetClean, ROAD_MAKER, maker: () => maker, roadSet: () => roadSet,
+  setRoadNext: v => { roadSetNext = roadSetClean(v); }, tooNew: () => worldTooNew })`;
+const ctx = vm.createContext({ Math, Uint8Array, Int16Array, Int8Array, Int32Array, Float32Array, Float64Array, Map, Set, JSON, Number, String, Array, performance,
   atob: s => Buffer.from(s, 'base64').toString('binary'), bytesToB64: u => Buffer.from(u).toString('base64') });
 const W = vm.runInContext(game.slice(start, end) + api, ctx);
 const T = W.T;
@@ -138,7 +140,7 @@ test('SPEC-020: an old world gets the new castles castle by castle; castles the 
   assert.equal(W.get(ax, 40, az), T.STONE, 'the child\'s block is still there');
   // the new castle keeps the old one's place, size, floor and slope: the land just outside its footprint is the same
   const rec = W.encodeWorld();
-  assert.equal(rec.maker, 3);
+  assert.equal(rec.maker, 4);   // road maker 4 since SPEC-150
   assert.ok(rec.oldCastles.includes(id(A)));
   const ring = c => { const out = []; for (let x = c.fx0 - 2; x < c.fx1 + 2; x += 3) for (const z of [c.fz0 - 1, c.fz1]) { let y = W.H - 1; while (y > 0 && W.get(x, y, z) === T.AIR) y--; out.push(y); } return out; };
   const nowB = ring(b2);
@@ -317,10 +319,13 @@ test('0.6.82: bridges come in real-world kinds and widths, and the deck is a ful
         for (let x = Math.floor(S.x[i] - 4); x <= S.x[i] + 4; x++) for (let z = Math.floor(S.z[i] - 4); z <= S.z[i] + 4; z++) {
           const ox = x + 0.5 - S.x[i], oz = z + 0.5 - S.z[i];
           if (Math.abs(ox * S.dx[i] + oz * S.dz[i]) > 0.5 || Math.abs(-ox * S.dz[i] + oz * S.dx[i]) > sp.half) continue;
-          const t = W.get(x, y, z);
-          if (t !== deck) { assert.ok([T.WOOD, T.COBBLE, T.EARTH].includes(t), `seed ${sd} ${sp.kind}: deck`); n++; continue; }   // another road or bridge joins here
-          assert.equal(W.get(x, y + 1, z), T.AIR, `seed ${sd} ${sp.kind}: room to walk (no rail on the deck)`);
-          assert.equal(W.get(x, y + 2, z), T.AIR);
+          // natural roads (SPEC-150): where the deck climbs (1 up per 2 along at most), the column beside this step can be
+          // the next step's, one block up or down
+          const ys = [...new Set([S.h[i], S.h[i - 1], S.h[i + 1]])], yy = ys.find(v => W.get(x, v, z) === deck) ?? y;
+          const t = W.get(x, yy, z);
+          if (t !== deck) { assert.ok([T.WOOD, T.COBBLE, T.EARTH].includes(t) || [T.WOOD, T.COBBLE].includes(W.get(x, y + 1, z)), `seed ${sd} ${sp.kind}: deck`); n++; continue; }   // another road or bridge joins here
+          assert.equal(W.get(x, yy + 1, z), T.AIR, `seed ${sd} ${sp.kind}: room to walk (no rail on the deck)`);
+          assert.equal(W.get(x, yy + 2, z), T.AIR);
           n++;
         }
         assert.ok(n >= sp.half * 2 - 2, `seed ${sd} ${sp.kind}: the deck is ${sp.half * 2} wide, found ${n} across`);
@@ -337,4 +342,185 @@ test('0.6.82: every far-view castle material is cut at the drawn land, so no out
   const m = game.match(/for \(const m of new Set\(\[([^\]]*)\]\)\) \{ m\.clippingPlanes = drawnClip/);
   assert.ok(m, 'the clipping line is there');
   for (const name of ['outlineMat', 'outlineWall', 'outlineRoof']) assert.ok(m[1].includes(name), name + ' is cut');
+});
+
+// ---- SPEC-150 v2: natural roads (road maker 4) ----
+const SEEDS = [4242, 77, 9001, 31337];
+const deg = r => r * 180 / Math.PI;
+const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const plans = {};   // seed -> [{ e, S, ms }], made once with the default numbers
+const roadsOf = seed => {
+  if (plans[seed]) { W.initWorld(seed, 2, 400); return plans[seed]; }
+  W.initWorld(seed, 2, 400);
+  return plans[seed] = W.castleNetwork().edges.map(e => { const t0 = performance.now(); const S = W.roadPlan(e); return { e, S, ms: performance.now() - t0 }; });
+};
+
+test('SPEC-150 rules: a road is planned in 60 ms or less on average and never over 150 ms, on the 4 test seeds', () => {
+  const ms = SEEDS.flatMap(sd => roadsOf(sd).map(r => r.ms));
+  const avg = ms.reduce((a, b) => a + b, 0) / ms.length, max = Math.max(...ms);
+  // a shared test machine can be slower than a phone's worst moment: the rule is checked as written, with room only on CI
+  const slack = process.env.CI ? 2 : 1;
+  assert.ok(avg <= 60 * slack, 'average ' + avg.toFixed(1) + ' ms over ' + ms.length + ' roads');
+  assert.ok(max <= 150 * slack, 'slowest road ' + max.toFixed(1) + ' ms');
+});
+
+test('SPEC-150 done-when 1: across open land with no water, castle or hill in the way, a road runs straight (within 5 degrees)', () => {
+  let flat = 0;
+  for (const sd of SEEDS) for (const { e, S } of roadsOf(sd)) {
+    const net = W.castleNetwork(), a = W.gateOut(e.from), b = W.gateOut(e.to), d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let lo = 1e9, hi = -1e9, open = true;
+    for (let s = 0; s <= d; s += 4) {
+      const x = a[0] + (b[0] - a[0]) * s / d, z = a[1] + (b[1] - a[1]) * s / d, g = W.groundY(Math.floor(x), Math.floor(z));
+      lo = Math.min(lo, g); hi = Math.max(hi, g); if (g < W.WATER_Y) open = false;
+      for (const c of net.nodes) if (id(c) !== id(e.from) && id(c) !== id(e.to) && x >= c.fx0 - 10 && x < c.fx1 + 10 && z >= c.fz0 - 10 && z < c.fz1 + 10) open = false;
+    }
+    if (!open || hi - lo > 8) continue;
+    flat++;
+    const i0 = Math.floor(S.n * 0.1), i1 = Math.ceil(S.n * 0.9), hm = Math.atan2(S.z[i1] - S.z[i0], S.x[i1] - S.x[i0]);
+    for (let i = i0; i < i1; i++) assert.ok(Math.abs(deg(wrap(Math.atan2(S.dz[i], S.dx[i]) - hm))) <= 5, `seed ${sd} road ${e.key}: off the straight line at step ${i}`);
+  }
+  assert.ok(flat >= 1, 'at least one road across open land on the test seeds');
+});
+
+test('SPEC-150 done-when 2: no left-right-left wobble of more than 10 degrees within 40 blocks; bends are wide', () => {
+  for (const sd of SEEDS) for (const { e, S } of roadsOf(sd)) {
+    const hd = []; for (let i = 0; i < S.n; i++) hd.push(Math.atan2(S.dz[i], S.dx[i]));
+    for (let i = 1; i < S.n; i++) hd[i] = hd[i - 1] + wrap(hd[i] - hd[i - 1]);
+    const ex = [0];
+    for (let i = 1; i < S.n - 1; i++) {
+      const p = hd[ex[ex.length - 1]];
+      if (ex.length >= 2) { const up = p > hd[ex[ex.length - 2]]; if ((up && hd[i] > p) || (!up && hd[i] < p)) { ex[ex.length - 1] = i; continue; } }
+      if (Math.abs(hd[i] - p) > 2 * Math.PI / 180) ex.push(i);
+    }
+    for (let k = 0; k + 3 < ex.length; k++) {
+      const t = [1, 2, 3].map(j => hd[ex[k + j]] - hd[ex[k + j - 1]]);
+      const wobble = Math.sign(t[0]) !== Math.sign(t[1]) && Math.sign(t[1]) !== Math.sign(t[2]) && t.every(v => Math.abs(deg(v)) > 10) && ex[k + 3] - ex[k] <= 40;
+      assert.ok(!(wobble && ex[k] > 15 && ex[k + 3] < S.n - 15), `seed ${sd} road ${e.key}: left-right-left at steps ${ex[k]} to ${ex[k + 3]}`);
+    }
+    // bend radius on open land: the heading turns at most 1/14 of a radian a block on main roads (1/6 with switchbacks on lanes)
+    const most = e.main ? 1 / 14 : 1 / 6;
+    // (the last 25 blocks before a gate turn to meet it straight, and a bridge's ends meet the bank at the bridge's angle)
+    for (let i = 25; i + 25 < S.n; i++) {
+      let near = false; for (let k = i - 4; k <= i + 4; k++) if (S.bridge[k] || S.tunnel[k]) near = true;
+      if (near) continue;
+      const turn = Math.abs(wrap(Math.atan2(S.dz[i + 3], S.dx[i + 3]) - Math.atan2(S.dz[i - 3], S.dx[i - 3]))) / 6;
+      assert.ok(turn <= most * 1.6, `seed ${sd} road ${e.key}: a bend tighter than its radius at step ${i} (${turn.toFixed(3)})`);
+    }
+  }
+});
+
+test('SPEC-150 done-when 3: water is crossed only on bridges, nearly all straight from bank to bank, with a level middle', () => {
+  let spans = 0, bent = 0;
+  for (const sd of SEEDS) for (const { e, S } of roadsOf(sd)) {
+    for (let i = 0; i < S.n; i++) if (W.groundY(Math.floor(S.x[i]), Math.floor(S.z[i])) < W.WATER_Y - 1) assert.ok(S.bridge[i], `seed ${sd} road ${e.key}: in the water at step ${i}`);
+    for (const sp of S.spans) {
+      spans++;
+      const h0 = Math.atan2(S.dz[sp.i0], S.dx[sp.i0]);
+      let w = 0; for (let k = sp.i0; k <= sp.i1; k++) w = Math.max(w, Math.abs(deg(wrap(Math.atan2(S.dz[k], S.dx[k]) - h0))));
+      if (w > 6 && sp.i0 > 8 && sp.i1 < S.n - 9) bent++;   // a bridge at a castle's gate turns with the gate's way in
+      for (let k = sp.i0 + 1; k <= sp.i1; k++) assert.ok(Math.abs(S.h[k] - S.h[k - 1]) <= 1, 'the deck climbs one step at most');
+    }
+  }
+  assert.ok(spans > 50, 'bridges checked: ' + spans);
+  // a bridge keeps its bend only where the straight line between the banks would run into the land (written in Built differently)
+  assert.ok(bent / spans < 0.1, bent + ' of ' + spans + ' bridges bend');
+});
+
+test('SPEC-150 done-when 4 and 5: tunnels have headroom, walls, a roof, land over them, castle-stone portals and lamps; never a deep cut', () => {
+  let tunnels = 0, steps = 0;
+  const R = W.ROAD_SET_DEF;
+  for (const sd of SEEDS) for (const { e, S } of roadsOf(sd)) {
+    for (let i = 0; i < S.n; i++) {
+      const g = W.groundY(Math.floor(S.x[i]), Math.floor(S.z[i]));
+      if (!S.bridge[i] && !S.tunnel[i]) assert.ok(g - S.h[i] <= R.cutMax, `seed ${sd} road ${e.key}: a cut of ${g - S.h[i]} at step ${i}`);
+    }
+    for (let i = 1; i < S.n; i++) assert.ok(Math.abs(S.h[i] - S.h[i - 1]) <= 1, 'slope 1 up per 2 along at most (rounded steps of one)');
+    for (const tu of S.tunnels) {
+      tunnels++;
+      assert.ok(tu.i1 - tu.i0 + 1 <= R.tunnelMax + 30, 'a tunnel no longer than the owner\'s most (with its ends): ' + (tu.i1 - tu.i0 + 1));
+      const lamps = S.lamps.filter(l => l.i >= tu.i0 && l.i <= tu.i1);
+      if (tu.i1 - tu.i0 > R.lampEvery + 4) assert.ok(lamps.length >= Math.floor((tu.i1 - tu.i0 - 2) / R.lampEvery) - 1, 'a lamp every ' + R.lampEvery + ' blocks');
+      for (let k = 1; k < lamps.length; k++) assert.notEqual(Math.sign(lamps[k].dx * lamps[k - 1].dx + lamps[k].dz * lamps[k - 1].dz), 1, 'lamps on one side, then the other');
+      for (let i = tu.i0; i <= tu.i1; i += 3) {
+        const x = Math.floor(S.x[i]), z = Math.floor(S.z[i]);
+        W.get(x, 0, z);
+        const y = W.tunnelAt(x, z);
+        if (y < 0) continue;   // the middle of a step can fall between two columns
+        steps++;
+        assert.ok([T.COBBLE, T.EARTH].includes(W.get(x, y, z)), 'the road inside');
+        for (let d = 1; d <= 4; d++) assert.equal(W.get(x, y + d, z), T.AIR, `seed ${sd} road ${e.key}: 4 blocks of headroom (step ${i}, ${d} up)`);
+        assert.ok(![T.AIR, T.WATER].includes(W.get(x, y + 5, z)), 'a roof over the tunnel');
+        assert.ok(W.inTunnel(x + 0.5, y + 1, z + 0.5), 'inTunnel knows it');
+        assert.ok(!W.inTunnel(x + 0.5, y + 9, z + 0.5), 'not above it');
+      }
+      for (const i of [tu.i0 - 1, tu.i1 + 1]) {
+        if (i < 0 || i >= S.n) continue;
+        const x = Math.floor(S.x[i]), z = Math.floor(S.z[i]);
+        W.get(x, 0, z);
+        if (W.tunnelAt(x, z) >= 0) continue;
+        assert.equal(W.get(x, S.h[i] + 2, z), T.AIR, 'the portal is open');
+        assert.equal(W.get(x, S.h[i] + 5, z), T.CSTONE, `seed ${sd} road ${e.key}: a castle-stone portal`);
+      }
+    }
+  }
+  assert.ok(tunnels >= 10, 'tunnels on the test seeds: ' + tunnels);
+  assert.ok(steps > 200, 'tunnel steps checked: ' + steps);
+});
+
+test('SPEC-150 done-when 8: a world records road maker 4 and its road numbers; an old world gets the new roads once, keeps every child\'s block, and is never wiped', () => {
+  W.initWorld(9001, 2, 500);
+  const w = W.encodeWorld();
+  assert.equal(w.maker, 4); assert.equal(W.ROAD_MAKER, 4);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.roadSet)), JSON.parse(JSON.stringify(W.ROAD_SET_DEF)));
+  assert.equal(w.gen, 2, 'the land and caves stay land-maker 2');
+  // a maker 3 world with a child's block on a new road's way: opened in this version
+  const { S } = roadsOf(9001)[0], i = Math.floor(S.n / 2), x = Math.floor(S.x[i]), z = Math.floor(S.z[i]);
+  W.applyWorld({ v: 2, seed: 9001, gen: 2, castleGap: 400, maker: 3, oldCastles: [], roaded: [], edits: [] });
+  W.get(x, 0, z);
+  const y = W.groundY(x, z) + 3;
+  W.setBlock(x, y, z, T.GEM || T.STONE);
+  const kept = W.get(x, y, z);
+  const saved = JSON.parse(JSON.stringify(W.encodeWorld()));
+  assert.equal(saved.maker, 4, 'written back as maker 4');
+  W.applyWorld({ ...saved, maker: 3, roadSet: undefined, roaded4: undefined });   // as an older device wrote it
+  assert.equal(W.maker(), 4);
+  assert.equal(W.get(x, y, z), kept, 'the child\'s block stays');
+  const again = JSON.parse(JSON.stringify(W.encodeWorld()));
+  assert.ok(again.roaded4.length >= 1, 'changed chunks get the new roads once');
+  W.applyWorld(again);
+  assert.deepEqual(JSON.parse(JSON.stringify(W.encodeWorld())).roaded4, again.roaded4, 'and only once');
+  // a world keeps its own numbers: a later change of the owner's card is for new worlds only
+  W.setRoadNext({ ...W.ROAD_SET_DEF, lampEvery: 14 });
+  W.applyWorld(again);
+  assert.equal(W.roadSet().lampEvery, 10);
+  W.initWorld(77, 2, 500);
+  assert.equal(W.roadSet().lampEvery, 14);
+  assert.equal(W.encodeWorld().roadSet.lampEvery, 14);
+  W.setRoadNext(null);
+  // numbers out of range are not used
+  const c = W.roadSetClean({ ...W.ROAD_SET_DEF, cutMax: 99, sway: 'x' });
+  assert.equal(c.cutMax, W.ROAD_SET_DEF.cutMax); assert.equal(c.sway, W.ROAD_SET_DEF.sway);
+  assert.equal(W.ROAD_SET_ROWS.length, 11, 'the 11 owner settings');
+});
+
+test('SPEC-150 done-when 9: a world from a newer road maker is never opened or written by this version: the update card shows', () => {
+  W.initWorld(4242, 2, 500);
+  const w = { ...JSON.parse(JSON.stringify(W.encodeWorld())), maker: 5, roadSet: { future: 1 } };
+  W.applyWorld(w);
+  assert.ok(W.tooNew(), 'the world is marked too new');
+  assert.deepEqual(JSON.parse(JSON.stringify(W.encodeWorld())), w, 'written back exactly as it came');
+  W.initWorld(4242, 2, 500);
+  assert.equal(W.tooNew(), null);
+  assert.match(game, /if \(typeof worldTooNew !== "undefined" && worldTooNew && !upd\.blocked\) \{ logOnce\('roads_newer'[^\n]*updShowNeeded\(\); \}/);
+});
+
+test('SPEC-150 part C and E: monsters turn back at a portal, nothing is placed in a tunnel, catapults never dig there; the Roads card has 11 rows', () => {
+  assert.match(game, /const monStep = \(x, z, y\) => groundBelow\(x, z, y\) && !\(maker >= 4 && inTunnel\(x, y, z\)\);/);
+  assert.ok((game.match(/monStep\(/g) || []).length >= 7, 'every monster step asks monStep');
+  assert.match(game, /function catDigGuard[\s\S]{0,1500}tunnelAt\(/);
+  const rows = [...game.matchAll(/\['(road_[a-z_]+)', 'road',/g)].map(m => m[1]);
+  assert.equal(rows.length, 11, 'MARKET_SETTINGS rows: ' + rows);
+  const parents = fs.readFileSync(path.join(root, 'www', 'parents.mjs'), 'utf8');
+  for (const k of rows) assert.ok(parents.includes(`'${k}'`), k + ' on the owner\'s Roads card');
+  assert.match(game, /keyTunnel: 'Tunnel'/);
 });

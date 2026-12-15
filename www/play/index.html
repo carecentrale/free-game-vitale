@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Play Adventurers of Drenerics in your browser</title>
-<meta name="game-version" content="0.6.355">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
+<meta name="game-version" content="0.6.356">   <!-- SPEC-102: the version moved out of the title; the safety net reads it here -->
 <meta name="description" content="Play Adventurers of Drenerics free in your browser: build, explore, and maths and word quizzes, with grown-ups in full control.">
 <!-- ---- Safety net (0.6.144, Nick's rule of 2 Dec 2026) ----
      The first script on the page, so it is ready before anything else can go wrong: an error in the game's code, a library
@@ -262,7 +262,7 @@
   #mapBox .mapKey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;justify-content:center}
   #mapBox .mk{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-2px;background:var(--c)}
   #mapBox .mk.dot{border-radius:50%;border:2px solid #3b2a1e;width:9px;height:9px}#mapBox .mk.star{clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
-  #mapBox .mk.flag{width:10px;height:8px;border-left:2px solid #3b2a1e}#mapBox .mk.box{border:1px solid #9a6a3c}
+  #mapBox .mk.flag{width:10px;height:8px;border-left:2px solid #3b2a1e}#mapBox .mk.box{border:1px solid #9a6a3c}#mapBox .mk.dash{width:16px;height:0;background:none;border-top:3px dashed var(--c)}
   @media (orientation:portrait) and (max-width:720px){#mapBox .mapBody{flex-direction:column}#mapBox .mapSide{width:auto}#mapBox .mapDrawer{display:block;min-height:40px;border-radius:999px;cursor:pointer;font-size:14px}#mapBox .mapSide:not(.open) .mapSideIn{display:none}#mapBox .mapSide.open{max-height:45%}#mapBox .mapPanel{height:94vh}}
   #mapBox.hide{display:none}
   #toggle,#bagBtn,#settingsBtn,#mapBtn{padding:6px 10px;background:rgba(0,0,0,.4);color:#fff;border-radius:8px;font-size:14px;cursor:pointer;white-space:nowrap}
@@ -2925,6 +2925,7 @@ const structFor = c => c.style === 'new' ? structBlock3 : structBlock;
 const ROAD_G = 16, ROAD_START = 36, ROAD_POST = 5;
 let roadNet = null;
 const roadMasks = new Map();   // chunk key -> which columns of the chunk are road (1) or bridge (2): no scenery there
+const tunnelMasks = new Map();   // chunk key -> the road height of each column inside a tunnel, or -1 (SPEC-150)
 function castleNetwork() {
   if (roadNet) return roadNet;
   const nodes = castlesIn(PMIN, PMIN, PMAX, PMAX), n = nodes.length, P = nodes.map(castleMid);
@@ -2971,6 +2972,7 @@ const roadCastle = (c, x, z, m) => x >= c.fx0 - m && x < c.fx1 + m && z >= c.fz0
 // The way a road takes across the land, found on a grid of ROAD_G blocks, then smoothed and levelled
 function roadPlan(e) {
   if (e.S) return e.S;
+  if (maker >= 4) return roadPlan4(e);   // SPEC-150: natural roads
   const a = gateOut(e.from), b = gateOut(e.to), [x0, z0, x1, z1] = e.box;
   const nx = Math.ceil((x1 - x0) / ROAD_G) + 1, nz = Math.ceil((z1 - z0) / ROAD_G) + 1;
   const others = castlesIn(Math.floor(x0), Math.floor(z0), Math.ceil(x1), Math.ceil(z1), 8);
@@ -3065,6 +3067,321 @@ function roadPlan(e) {
   e.S = S;
   return S;
 }
+// ---- Natural roads (SPEC-150, road maker 4) ----
+// Nicola, 11 Dec 2026: "roads need to sometimes be straight it's very zigzag. None over a lake or through a mountain.. feels
+// unnatural." From this version every world's roads are road maker 4 (`maker: 4` in the world record, with the numbers the
+// world was given in `roadSet`). The way is found in two steps (PM's answer of 13 Dec 2026): (1) the 8-heading search of
+// land-maker 3 on the 16-block grid, with no wander noise, finds the way round lakes, hills and castles; (2) any-angle
+// straightening: a straight line replaces any stretch of that way it can, at any heading, looking at most `ahead` grid
+// points ahead, as long as it keeps the rules (no castle, town or start, no new water, no steeper climb). A lake is gone
+// round when that adds at most waterDetour to its stretch, else crossed on one straight bridge; a mountain is gone round
+// (at most hillDetour longer), over, or through a tunnel (at most tunnelMax long, saving at least tunnelSaving of the way).
+// Bends are arcs of at least bendMain (main roads) or bendLane blocks. Lanes keep a gentle sway on open land. A road is
+// never cut more than cutMax blocks into the land. Everything comes from the seed, the castles and roadSet, so every
+// device makes the same roads. Land-maker 3's roads (roadPlan above) stay exactly as they were.
+const ROAD_SET_DEF = { sway: 0.3, bendMain: 14, bendLane: 8, waterDetour: 1.4, hillDetour: 1.5, cutMax: 4, tunnelMax: 160, tunnelSaving: 0.3, tunnelCover: 3, lampEvery: 10, ahead: 12 };
+// [field, the owner's setting, lowest, highest] (the owner's Roads card, part 'road')
+const ROAD_SET_ROWS = [['sway', 'road_lane_sway', 0, 1], ['bendMain', 'road_bend_main', 6, 40], ['bendLane', 'road_bend_lane', 4, 30],
+  ['waterDetour', 'road_water_detour', 1, 3], ['hillDetour', 'road_hill_detour', 1, 3], ['cutMax', 'road_cut_max', 2, 8], ['tunnelMax', 'road_tunnel_max', 0, 400],
+  ['tunnelSaving', 'road_tunnel_saving', 0.05, 0.9], ['tunnelCover', 'road_tunnel_cover', 1, 10], ['lampEvery', 'road_lamp_every', 4, 40], ['ahead', 'road_straighten_ahead', 2, 40]];
+function roadSetClean(r) {
+  const o = {};
+  for (const [f, , lo, hi] of ROAD_SET_ROWS) { const v = r ? Number(r[f]) : NaN; o[f] = Number.isFinite(v) && v >= lo && v <= hi ? v : ROAD_SET_DEF[f]; }
+  o.ahead = Math.round(o.ahead); o.cutMax = Math.round(o.cutMax); o.tunnelCover = Math.round(o.tunnelCover);
+  return o;
+}
+let roadSet = roadSetClean(null);       // the numbers of the world being played (its record's roadSet)
+let roadSetNext = roadSetClean(null);   // the numbers a world gets when it is made, or first opened in this version (the owner's card)
+try { const t = localStorage.getItem('kidsgame.roads'); if (t) roadSetNext = roadSetClean(JSON.parse(t)); } catch (e) {}   // the owner's Roads card, last seen on this device
+const ROAD_MAKER = 4;                   // the newest road maker this version knows (SPEC-150 part D)
+let roaded4 = new Set();                // changed chunks that already have their maker-4 roads (laid once)
+const gyMemo = new Map();               // ground heights the road planner asked for, kept with the world (groundY is slow)
+const gyAt = (x, z) => { const k = x * 1048576 + z; let v = gyMemo.get(k); if (v === undefined) { v = groundY(x, z); gyMemo.set(k, v); } return v; };
+const ROAD_HEUR = 2.0;                  // how strongly the search heads for the far gate (1: the shortest way; more: faster)
+function roadPlan4(e) {
+  const R = roadSet, G = ROAD_G, a = gateOut(e.from), b = gateOut(e.to), [x0, z0, x1, z1] = e.box;
+  const nx = Math.ceil((x1 - x0) / G) + 1, nz = Math.ceil((z1 - z0) / G) + 1, N = nx * nz;
+  const others = castlesIn(Math.floor(x0), Math.floor(z0), Math.ceil(x1), Math.ceil(z1), 8);
+  const wx = i => x0 + i * G, wz = j => z0 + j * G, gi = id => id % nx, gj = id => (id - id % nx) / nx;
+  const hAt = new Float32Array(N).fill(NaN), blocked = new Int8Array(N).fill(-1);
+  const raw = id => { if (Number.isNaN(hAt[id])) hAt[id] = gyAt(Math.round(wx(gi(id))), Math.round(wz(gj(id)))); return hAt[id]; };
+  const height = id => Math.max(WATER_Y - 1, raw(id));
+  const wetId = id => raw(id) < WATER_Y;
+  const blockedAt = (x, z, m) => !inPlay(x - 4, z - 4) || !inPlay(x + 4, z + 4) || Math.hypot(x - CENTER, z - CENTER) < ROAD_START + m || others.some(c => roadCastle(c, x, z, m));
+  const isBlocked = id => { if (blocked[id] < 0) blocked[id] = blockedAt(wx(gi(id)), wz(gj(id)), 6) ? 1 : 0; return blocked[id] === 1; };
+  const cell = (x, z) => Math.max(0, Math.min(nx - 1, Math.round((x - x0) / G))) + Math.max(0, Math.min(nz - 1, Math.round((z - z0) / G))) * nx;
+  const s0 = cell(...a), s1 = cell(...b);
+  const LX = b[0] - a[0], LZ = b[1] - a[1], LL = Math.hypot(LX, LZ) || 1;
+  const gd = (p, q) => Math.hypot(wx(gi(p)) - wx(gi(q)), wz(gj(p)) - wz(gj(q)));
+  // (1) the 8-heading search. wetK: what a step onto water costs on top (Infinity: none). maxLen: no longer way than this.
+  // A tiny pull towards the straight line between the gates picks, among ways that cost the same, the one nearest it.
+  function search(from, to, wetK, maxLen) {
+    const g = new Float64Array(N).fill(Infinity), L = new Float64Array(N), back = new Int32Array(N).fill(-1), done = new Uint8Array(N), heap = [];
+    const push = (id, f) => { heap.push([f, id]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+    const pop = () => { const top = heap[0], end = heap.pop(); if (heap.length) { heap[0] = end; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+    const tx = wx(gi(to)), tz = wz(gj(to));
+    g[from] = 0; push(from, 0);
+    let steps = 0;
+    while (heap.length && steps++ < 60000) {
+      const [, id] = pop();
+      if (done[id]) continue;
+      done[id] = 1;
+      if (id === to) { const out = []; for (let k = to; k >= 0; k = back[k]) out.push(k); return out.reverse(); }
+      const i = gi(id), j = gj(id);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        if (!di && !dj) continue;
+        const ni = i + di, nj = j + dj;
+        if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
+        const nid = nj * nx + ni;
+        if (done[nid] || (nid !== to && isBlocked(nid))) continue;
+        const wet = wetId(nid);
+        if (wet && wetK === Infinity) continue;
+        const len = G * (di && dj ? Math.SQRT2 : 1), x = wx(ni), z = wz(nj);
+        if (L[id] + len + Math.hypot(x - tx, z - tz) > maxLen) continue;
+        const slope = Math.abs(height(nid) - height(id)) / len;
+        const cost = len * (1 + 5 * slope + (slope > 0.5 ? 25 : 0) + (wet ? wetK : 0) + 0.0005 * Math.abs((x - a[0]) * LZ - (z - a[1]) * LX) / LL);
+        if (g[id] + cost < g[nid]) { g[nid] = g[id] + cost; L[nid] = L[id] + len; back[nid] = id; push(nid, g[nid] + ROAD_HEUR * Math.hypot(x - tx, z - tz)); }
+      }
+    }
+    return null;
+  }
+  const lenOf = (P, p, q) => { let s = 0; for (let k = p + 1; k <= q; k++) s += gd(P[k - 1], P[k]); return s; };
+  let P = search(s0, s1, 1, Infinity) || [s0, s1];
+  // Lakes (part B): each crossing's stretch (2 grid points either side) is gone round instead when a dry way adds at most
+  // waterDetour to it
+  for (let k = 0, runs = 0; k < P.length && runs < 8; k++) {
+    if (!wetId(P[k])) continue;
+    let k1 = k; while (k1 + 1 < P.length && wetId(P[k1 + 1])) k1++;
+    const p = Math.max(0, k - 2), q = Math.min(P.length - 1, k1 + 2), st = lenOf(P, p, q);
+    runs++;
+    const D = wetId(P[p]) || wetId(P[q]) ? null : search(P[p], P[q], Infinity, st * R.waterDetour);
+    if (D && lenOf(D, 0, D.length - 1) <= st * R.waterDetour) { P = [...P.slice(0, p), ...D, ...P.slice(q + 1)]; k = p + D.length - 1; }
+    else k = k1;
+  }
+  // Mountains (part C): a straight tunnel where the way round or over is more than hillDetour longer and the tunnel saves
+  // at least tunnelSaving of it. The tunnel's road climbs evenly from one end to the other.
+  const M = P.length, cum = new Float64Array(M);
+  for (let k = 1; k < M; k++) cum[k] = cum[k - 1] + gd(P[k - 1], P[k]);
+  const pt = P.map(id => [wx(gi(id)), wz(gj(id))]);
+  pt[0] = a; pt[M - 1] = b;
+  function tunnelOk(A, B) {
+    const d = Math.hypot(B[0] - A[0], B[1] - A[1]), hA = Math.max(WATER_Y, gyAt(Math.floor(A[0]), Math.floor(A[1]))), hB = Math.max(WATER_Y, gyAt(Math.floor(B[0]), Math.floor(B[1])));
+    if (Math.abs(hB - hA) > 0.45 * d) return false;
+    let first = -1, last = -1, deep = 0;
+    for (let s = 0; s <= d; s += 2) {
+      const x = A[0] + (B[0] - A[0]) * s / d, z = A[1] + (B[1] - A[1]) * s / d, gy = gyAt(Math.floor(x), Math.floor(z)), y = hA + (hB - hA) * s / d;
+      if (gy < WATER_Y || gy < y - 4 || blockedAt(x, z, 4)) return false;
+      if (gy - y > R.cutMax) { if (first < 0) first = s; else if (last < s - 2) return false; last = s; deep = Math.max(deep, gy - y); }
+    }
+    return first >= 0 && last - first + 2 <= R.tunnelMax && last - first >= 8 && deep >= 5 + R.tunnelCover;
+  }
+  const fixed = new Uint8Array(M);   // fixed[k]: the step from point k to k + 1 is a tunnel
+  if (R.tunnelMax > 0) for (let i = 0, tries = 0; i < pt.length - 2 && tries < 40; i++) {
+    const cand = [];
+    for (let j = i + 2; j < pt.length; j++) {
+      const d = Math.hypot(pt[j][0] - pt[i][0], pt[j][1] - pt[i][1]), L = cum[j] - cum[i];
+      if (d > R.tunnelMax + 64 || L < R.hillDetour * d || (L - d) / L < R.tunnelSaving) continue;
+      cand.push([L - d, j]);
+    }
+    cand.sort((p, q) => q[0] - p[0]);
+    for (const [, j] of cand.slice(0, 4)) {
+      tries++;
+      if (!tunnelOk(pt[i], pt[j])) continue;
+      pt.splice(i + 1, j - i - 1); P.splice(i + 1, j - i - 1);   // the way round is dropped: one straight step through
+      fixed[i] = 1; fixed.copyWithin(i + 1, j); cum.copyWithin(i + 1, j);
+      break;
+    }
+  }
+  const m = P.length;
+  // (2) Straightening: from each corner, the farthest point at most `ahead` points on that a straight line can reach
+  // keeping the rules. The rules are checked every 8 blocks: no castle, town or start; no water where the way had none
+  // (and no longer crossing where it had some); and no more climbing effort than the way it replaces.
+  const effort = (A, B, most = Infinity, wMost = Infinity) => {   // [effort, blocks over water] of a straight line, or null when blocked or over most
+    const d = Math.hypot(B[0] - A[0], B[1] - A[1]), n = Math.max(1, Math.ceil(d / 8)), st = d / n;
+    let c = 0, w = 0, hp = Math.max(WATER_Y - 1, gyAt(Math.floor(A[0]), Math.floor(A[1])));
+    for (let s = 1; s <= n; s++) {
+      const x = A[0] + (B[0] - A[0]) * s / n, z = A[1] + (B[1] - A[1]) * s / n;
+      if (blockedAt(x, z, 4)) return null;
+      const gy = gyAt(Math.floor(x), Math.floor(z)), h = Math.max(WATER_Y - 1, gy), sl = Math.abs(h - hp) / st;
+      c += st * (1 + 5 * sl + (sl > 0.5 ? 25 : 0)); if (gy < WATER_Y) w += st; hp = h;
+      if (c > most || w > wMost) return null;
+    }
+    return [c, w];
+  };
+  const pc = new Float64Array(m), pw = new Float64Array(m);
+  for (let k = 1; k < m; k++) { const f = fixed[k - 1] ? [Math.hypot(pt[k][0] - pt[k - 1][0], pt[k][1] - pt[k - 1][1]), 0] : effort(pt[k - 1], pt[k]) || [1e9, 0]; pc[k] = pc[k - 1] + f[0]; pw[k] = pw[k - 1] + f[1]; }
+  const sees = (i, j) => {
+    for (let k = i; k < j; k++) if (fixed[k]) return false;
+    const wOld = pw[j] - pw[i];
+    return !!effort(pt[i], pt[j], pc[j] - pc[i] + 1e-6, wOld > 0 ? wOld + 8 : 0);
+  };
+  const way = [0];
+  for (let i = 0; i < m - 1;) {
+    let j = fixed[i] ? i + 1 : Math.min(m - 1, i + R.ahead);
+    while (j > i + 1 && !sees(i, j)) j--;
+    way.push(j); i = j;
+  }
+  // The corners of the road: from the gate, along the way, to the other gate; tun[k]: the line from corner k is a tunnel
+  const V = [gateStop(e.from), ...way.map(k => pt[k]), gateStop(e.to)], tun = [0, ...way.slice(0, -1).map(k => fixed[k]), 0, 0];
+  // Bends: an arc at each corner, as wide as fits (never more than 4 times the narrowest bend), the tightest bendMain or bendLane
+  const minR = e.main ? R.bendMain : R.bendLane, pieces = [];
+  let from = V[0];
+  const seg = [];
+  for (let k = 0; k + 1 < V.length; k++) seg.push(Math.hypot(V[k + 1][0] - V[k][0], V[k + 1][1] - V[k][1]));
+  for (let k = 1; k < V.length; k++) {
+    const P0 = V[k - 1], P1 = V[k], last = k === V.length - 1;
+    let arc = null, to = P1;
+    if (!last) {
+      const P2 = V[k + 1], l1 = seg[k - 1], l2 = seg[k];
+      if (l1 > 1e-6 && l2 > 1e-6) {
+        const ux = (P1[0] - P0[0]) / l1, uz = (P1[1] - P0[1]) / l1, vx = (P2[0] - P1[0]) / l2, vz = (P2[1] - P1[1]) / l2;
+        const th = Math.acos(Math.max(-1, Math.min(1, ux * vx + uz * vz)));
+        if (th > 0.005) {
+          const tmax = 0.5 * Math.min(l1, l2) * (tun[k - 1] || tun[k] ? 0.5 : 1), tn = Math.tan(th / 2), r = Math.min(minR * 4, tmax / tn), t = r * tn;
+          const sg = ux * vz - uz * vx > 0 ? 1 : -1, ax = P1[0] - ux * t, az = P1[1] - uz * t;
+          const cx = ax - uz * r * sg, cz = az + ux * r * sg;
+          arc = { cx, cz, r, a0: Math.atan2(az - cz, ax - cx), da: sg * th };
+          to = [ax, az];
+        }
+      }
+    }
+    pieces.push({ ax: from[0], az: from[1], bx: to[0], bz: to[1], tun: tun[k - 1] });
+    if (arc) { pieces.push({ arc }); from = [arc.cx + Math.cos(arc.a0 + arc.da) * arc.r, arc.cz + Math.sin(arc.a0 + arc.da) * arc.r]; }
+    else from = P1;
+  }
+  // One sample a block along the road
+  const S = { x: [], z: [], dx: [], dz: [], h: [], bridge: [], n: 0, len: 0, maker: 4 };
+  const inTun = [];
+  let carry = 0;
+  for (const p of pieces) {
+    const len = p.arc ? Math.abs(p.arc.da) * p.arc.r : Math.hypot(p.bx - p.ax, p.bz - p.az);
+    if (len < 1e-6) continue;
+    let s = carry;
+    for (; s < len; s += 1) {
+      if (p.arc) {
+        const A = p.arc, an = A.a0 + A.da * s / len, sg = A.da > 0 ? 1 : -1;
+        S.x.push(A.cx + Math.cos(an) * A.r); S.z.push(A.cz + Math.sin(an) * A.r); S.dx.push(-Math.sin(an) * sg); S.dz.push(Math.cos(an) * sg); inTun.push(0);
+      } else {
+        S.x.push(p.ax + (p.bx - p.ax) * s / len); S.z.push(p.az + (p.bz - p.az) * s / len); S.dx.push((p.bx - p.ax) / len); S.dz.push((p.bz - p.az) / len); inTun.push(p.tun ? 1 : 0);
+      }
+    }
+    carry = s - len;
+    S.len += len;
+  }
+  S.n = S.x.length;
+  let n = S.n;
+  // Lanes sway gently on open land (road_lane_sway): a slow side to side, faded out near the ends, water and tunnels
+  if (!e.main && R.sway > 0 && n > 80) {
+    const open = new Float32Array(n);
+    for (let i = 0; i < n; i++) open[i] = i > 30 && i < n - 30 && !inTun[i] && gyAt(Math.floor(S.x[i]), Math.floor(S.z[i])) >= WATER_Y && !blockedAt(S.x[i], S.z[i], 8) ? 1 : 0;
+    const fade = new Float32Array(n), W2 = 20;
+    let run = 0; for (let i = 0; i < Math.min(n, W2); i++) run += open[i];
+    for (let i = 0; i < n; i++) { const lo = i - W2 - 1, hi = i + W2; if (hi < n) run += open[hi]; if (lo >= 0) run -= open[lo]; fade[i] = run / (2 * W2 + 1); }
+    for (let i = 0; i < n; i++) fade[i] = fade[i] >= 0.999 ? 1 : fade[i] * fade[i];
+    const ph = hash3(Math.floor(a[0]), Math.floor(b[1]), Math.floor(a[1]), seed + 4451) * 6.283, lam = 240, amp = R.sway * 6;
+    for (let i = 0; i < n; i++) { const o = amp * fade[i] * Math.sin(6.283 * i / lam + ph); S.x[i] -= S.dz[i] * o; S.z[i] += S.dx[i] * o; }
+    for (let i = 0; i < n; i++) { const p = Math.max(0, i - 1), q = Math.min(n - 1, i + 1), dx = S.x[q] - S.x[p], dz = S.z[q] - S.z[p], l = Math.hypot(dx, dz) || 1; S.dx[i] = dx / l; S.dz[i] = dz / l; }
+  }
+  // Height: an average over 15 blocks, never cut more than cutMax into the land, never more than 1 up or down for 2 along.
+  // A tunnel's line climbs evenly between its two ends.
+  const ground = S.x.map((x, i) => gyAt(Math.floor(x), Math.floor(S.z[i])));
+  const t = ground.map(v => Math.max(v, WATER_Y));
+  const pin = new Float64Array(n).fill(NaN);
+  for (let i = 0; i < n;) {
+    if (!inTun[i]) { i++; continue; }
+    let j = i; while (j + 1 < n && inTun[j + 1]) j++;
+    for (let k = i; k <= j; k++) pin[k] = t[i] + (t[j] - t[i]) * (k - i) / Math.max(1, j - i);
+    i = j + 1;
+  }
+  const level = pin => {
+    const lo = t.map((v, i) => Number.isNaN(pin[i]) ? v - R.cutMax : -Infinity);
+    for (let i = 1; i < n; i++) lo[i] = Math.max(lo[i], lo[i - 1] - 0.5);
+    for (let i = n - 2; i >= 0; i--) lo[i] = Math.max(lo[i], lo[i + 1] - 0.5);
+    const h = t.map((_, i) => { if (!Number.isNaN(pin[i])) return pin[i]; let s = 0, c = 0; for (let k = Math.max(0, i - 7); k <= Math.min(n - 1, i + 7); k++) { s += t[k]; c++; } return Math.max(lo[i], s / c); });
+    if (Number.isNaN(pin[0])) h[0] = Math.max(t[0], lo[0]);
+    if (Number.isNaN(pin[n - 1])) h[n - 1] = Math.max(t[n - 1], lo[n - 1]);
+    for (let i = 1; i < n; i++) if (Number.isNaN(pin[i])) h[i] = Math.max(h[i - 1] - 0.5, Math.min(h[i - 1] + 0.5, h[i]));
+    for (let i = n - 2; i >= 0; i--) if (Number.isNaN(pin[i])) h[i] = Math.max(h[i + 1] - 0.5, Math.min(h[i + 1] + 0.5, h[i]));
+    return h.map(Math.round);
+  };
+  // First the whole tunnel line climbs evenly; then only its part under the land stays so, and the open ends of the line
+  // follow the land like any road
+  let hh = level(pin);
+  const pin2 = new Float64Array(n).fill(NaN), runs = [];
+  for (let i = 0; i < n;) {
+    if (!inTun[i]) { i++; continue; }
+    let j = i; while (j + 1 < n && inTun[j + 1]) j++;
+    let f = -1, l = -1;
+    for (let k = i; k <= j; k++) if (ground[k] - hh[k] > R.cutMax) { if (f < 0) f = k; l = k; }
+    if (f >= 0) { for (let k = f; k <= l; k++) pin2[k] = hh[k]; runs.push([f, l]); }
+    i = j + 1;
+  }
+  S.h = runs.length ? level(pin2) : hh;
+  // Tunnel samples: the part of a tunnel's line under the land, and on while the land is still more than cutMax over the road
+  S.tunnel = new Uint8Array(n); S.tunnels = []; S.lamps = [];
+  // and anywhere else the land stands more than cutMax over the road (where a tunnel's even climb meets a steep hill
+  // straight after it): never a deeper cut, a short tunnel there too
+  for (let i = 0; i < n; i++) {
+    if (ground[i] - S.h[i] <= R.cutMax || runs.some(([f, l]) => i >= f && i <= l)) continue;
+    let j = i; while (j + 1 < n && ground[j + 1] - S.h[j + 1] > R.cutMax) j++;
+    runs.push([i, j]); i = j;
+  }
+  runs.sort((p, q) => p[0] - q[0]);
+  for (let [f, l] of runs) {
+    while (f > 0 && ground[f - 1] - S.h[f - 1] > R.cutMax) f--;
+    while (l < n - 1 && ground[l + 1] - S.h[l + 1] > R.cutMax) l++;
+    const prev = S.tunnels[S.tunnels.length - 1];
+    if (prev && f <= prev.i1 + 12) { for (let k = prev.i1 + 1; k <= l; k++) S.tunnel[k] = 1; prev.i1 = Math.max(prev.i1, l); continue; }   // two tunnels this close are one
+    for (let k = f; k <= l; k++) S.tunnel[k] = 1;
+    S.tunnels.push({ i0: f, i1: l });
+  }
+  S.bridge = S.h.map((y, i) => !S.tunnel[i] && (ground[i] < WATER_Y || ground[i] < y - 4));
+  bridgeSpans(S, e);
+  for (const sp of S.spans) for (let k = sp.i0; k <= sp.i1; k++) S.tunnel[k] = 0;   // a gap joined into a bridge is never a tunnel
+  // A level deck from bank to bank: the middle of every bridge is flat, with a gentle ramp (1 up per 2 along) from each end
+  for (const sp of S.spans) {
+    const a = S.h[sp.i0], b = S.h[sp.i1], H = Math.round((a + b) / 2);
+    const was = S.h.slice(sp.i0, sp.i1 + 1);
+    for (let k = sp.i0; k <= sp.i1; k++) {
+      const da = (k - sp.i0) * 0.5, db = (sp.i1 - k) * 0.5;
+      const lo = Math.max(a - da, b - db), hi = Math.min(a + da, b + db);
+      S.h[k] = Math.round(Math.max(lo, Math.min(hi, H)));
+    }
+    // rounded steps next to the road's own: kept only if the climb stays within 1 up per 2 along (else the deck as it was)
+    for (let k = Math.max(4, sp.i0 - 3); k <= Math.min(n - 1, sp.i1 + 4); k++) if (Math.abs(S.h[k] - S.h[k - 4]) > 2 || Math.abs(S.h[k] - S.h[k - 1]) > 1) { for (let j = 0; j < was.length; j++) S.h[sp.i0 + j] = was[j]; break; }
+  }
+  // and straight from bank to bank: a bend that fell on the water is pulled onto the straight line between the banks,
+  // where that line stays clear of the land under the deck
+  for (const sp of S.spans) {
+    const p = sp.i0 - 1, q = sp.i1 + 1, m = q - p;
+    if (p < 8 || q > n - 9 || m < 3) continue;   // a bridge at a castle's gate keeps the gate's way in
+    const ax = S.x[p], az = S.z[p], L = Math.hypot(S.x[q] - ax, S.z[q] - az);
+    if (L < 1) continue;
+    const ux = (S.x[q] - ax) / L, uz = (S.z[q] - az) / L;
+    let bent = false, clear = true;
+    for (let k = sp.i0; k <= sp.i1; k++) if (S.dx[k] * ux + S.dz[k] * uz < 0.995) bent = true;
+    if (!bent) continue;
+    for (let k = sp.i0; k <= sp.i1 && clear; k++) { const x = ax + ux * L * (k - p) / m, z = az + uz * L * (k - p) / m, g = gyAt(Math.floor(x), Math.floor(z)); if (g >= WATER_Y && g > S.h[k] - 1) clear = false; }
+    if (!clear) continue;
+    for (let k = sp.i0; k <= sp.i1; k++) { S.x[k] = ax + ux * L * (k - p) / m; S.z[k] = az + uz * L * (k - p) / m; S.dx[k] = ux; S.dz[k] = uz; }
+  }
+  S.tunnels = [];
+  for (let i = 0; i < n; i++) if (S.tunnel[i] && (!i || !S.tunnel[i - 1])) { let j = i; while (j + 1 < n && S.tunnel[j + 1]) j++; S.tunnels.push({ i0: i, i1: j }); }
+  // Lamps: every lampEvery blocks, on one side then the other, under the arch's lower edge
+  const lh = (e.main ? 1.5 : 1.0) + 1.35;
+  for (const tu of S.tunnels) for (let k = tu.i0 + Math.round(R.lampEvery / 2), side = 1; k <= tu.i1 - 2; k += R.lampEvery, side = -side)
+    S.lamps.push({ x: S.x[k] - S.dz[k] * lh * side, z: S.z[k] + S.dx[k] * lh * side, y: S.h[k] + 3.1, dx: -S.dz[k] * side, dz: S.dx[k] * side, i: k });
+  S.byChunk = new Map();
+  for (let i = 0; i < n; i++) for (const [ox, oz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) {   // 6: room for the widest bridge and a tunnel's portal
+    const k = ckey(Math.floor((S.x[i] + ox) / CS), Math.floor((S.z[i] + oz) / CS));
+    let l = S.byChunk.get(k); if (!l) S.byChunk.set(k, l = []);
+    if (l[l.length - 1] !== i) l.push(i);
+  }
+  S.box = [Math.min(...S.x) - 8, Math.min(...S.z) - 8, Math.max(...S.x) + 8, Math.max(...S.z) + 8];
+  e.S = S;
+  return S;
+}
+// ---- end of natural roads ----
 // ---- Bridges like real ones (0.6.82) ----
 // Each stretch of bridge (a span) gets a kind, from its length, its road and the seed, like bridges in the real world:
 //   plank: a short wooden footbridge on posts, for lanes over streams (3 wide);
@@ -3179,7 +3496,7 @@ function paveChunk(cx, cz, data, castles, limited) {
         if (lx < 0 || lx >= CS || lz < 0 || lz >= CS) continue;
         if (castles.some(c => roadCastle(c, X, Z, 0))) continue;   // never into a castle
         const col = lz * CS + lx, rail = Math.abs(w) > half, at = yy => cellIndex(lx, yy, lz);
-        if (S.bridge[i]) continue;   // laid above
+        if (S.bridge[i] || (S.tunnel && S.tunnel[i])) continue;   // laid above, or a tunnel's (below)
         if (rail || mask[col] === 2) continue;
         if (limited) {
           let yy = Math.min(H - 2, y + 3);
@@ -3196,9 +3513,82 @@ function paveChunk(cx, cz, data, castles, limited) {
       }
     }
   }
+  // Tunnels and their portals (SPEC-150, road maker 4)
+  const tun = new Int16Array(CS * CS).fill(-1);
+  let anyT = false;
+  for (const e of roads) {
+    const S = roadPlan(e), list = S.byChunk.get(k);
+    if (!list || !S.tunnels || !S.tunnels.length) continue;
+    const half = e.main ? 1.5 : 1.0, mat = e.main ? T.COBBLE : T.EARTH;
+    if (tunnelLay(S, list, x0, z0, half, mat, data, castles, limited, tun, mask)) { anyT = true; any = true; }
+  }
   if (any) roadMasks.set(k, mask); else roadMasks.delete(k);
+  if (anyT) tunnelMasks.set(k, tun); else tunnelMasks.delete(k);
   return any;
 }
+// The columns of one chunk beside the samples in `pick` (S's samples i with pick(i)): for each, the nearest sample and how far
+// the column is from the road's middle line (as bridgeCells)
+function roadCells(S, list, x0, z0, r, pick) {
+  const best = new Map();
+  for (const i of list) {
+    if (!pick(i)) continue;
+    for (let X = Math.floor(S.x[i] - r); X <= Math.floor(S.x[i] + r); X++) for (let Z = Math.floor(S.z[i] - r); Z <= Math.floor(S.z[i] + r); Z++) {
+      const lx = X - x0, lz = Z - z0;
+      if (lx < 0 || lx >= CS || lz < 0 || lz >= CS) continue;
+      const ox = X + 0.5 - S.x[i], oz = Z + 0.5 - S.z[i];
+      if (Math.abs(ox * S.dx[i] + oz * S.dz[i]) > 0.75) continue;
+      const across = Math.abs(-ox * S.dz[i] + oz * S.dx[i]), col = lz * CS + lx, b = best.get(col);
+      if (across <= r && (!b || across < b[0])) best.set(col, [across, i, X, Z]);
+    }
+  }
+  return best;
+}
+// A tunnel (part C): the road, 4 blocks of clear headroom over it, one more block each side with 3 blocks of room (so the
+// roof is an arch), and walls, floor and roof of castle stone wherever the tube meets air, water or a cave. At each end a
+// portal: an arch of castle stone 2 blocks thicker than the tunnel, 2 blocks deep. In land a child changed, tunnel blocks
+// only fill air or water, and the road only replaces grass, dirt, sand or snow: nothing is dug out of it.
+function tunnelLay(S, list, x0, z0, half, mat, data, castles, limited, tun, mask) {
+  let any = false;
+  const soft = t => t === T.AIR || t === T.WATER, inner = half + 0.5, side = half + 1.5, wall = half + 2.5;
+  for (const [col, [across, i, X, Z]] of roadCells(S, list, x0, z0, wall, i => S.tunnel[i])) {
+    const y = S.h[i];
+    if (y < 2 || y >= H - 8 || castles.some(c => roadCastle(c, X, Z, 0))) continue;
+    const at = yy => cellIndex(X - x0, yy, Z - z0), fill = yy => { if (!solid(data[at(yy)])) data[at(yy)] = T.CSTONE; };
+    any = true;
+    if (across > side) { for (let yy = y - 1; yy <= y + 4; yy++) fill(yy); continue; }   // the wall
+    tun[col] = y; mask[col] = mask[col] || 0;
+    if (limited) {
+      if (across <= inner && ROAD_SOFT.has(data[at(y)])) data[at(y)] = mat;
+      fill(y - 1); fill(across <= inner ? y + 5 : y + 4);
+      continue;
+    }
+    fill(y - 1);
+    data[at(y)] = across <= inner ? mat : T.CSTONE;
+    const top = across <= inner ? y + 4 : y + 3;
+    for (let yy = y + 1; yy <= top; yy++) data[at(yy)] = T.AIR;
+    fill(top + 1);   // the roof
+  }
+  // The portals: the 2 samples outside each end
+  const ends = new Set();
+  for (const tu of S.tunnels) for (const k of [tu.i0 - 2, tu.i0 - 1, tu.i1 + 1, tu.i1 + 2]) if (k >= 0 && k < S.n && !S.tunnel[k]) ends.add(k);
+  for (const [col, [across, i, X, Z]] of roadCells(S, list, x0, z0, wall + 1, i => ends.has(i))) {
+    const y = S.h[i];
+    if (tun[col] >= 0 || y < 2 || y >= H - 8 || castles.some(c => roadCastle(c, X, Z, 0))) continue;   // the tunnel's own columns are laid above
+    const at = yy => cellIndex(X - x0, yy, Z - z0);
+    any = true; mask[col] = mask[col] || 1;
+    for (let yy = y - 1; yy <= y + 6; yy++) {
+      const open = yy > y && ((across <= side && yy <= y + 3) || (across <= inner && yy <= y + 4));
+      if (yy === y && across <= inner) continue;   // the road itself
+      if (open) { if (!limited) data[at(yy)] = T.AIR; continue; }
+      if (yy === y - 1 && solid(data[at(yy)])) continue;
+      if (!limited || soft(data[at(yy)])) data[at(yy)] = T.CSTONE;
+    }
+  }
+  return any;
+}
+// The road's height inside a tunnel at (x, z), or -1 (SPEC-150): monsters never go in, catapult throws never dig there
+const tunnelAt = (x, z) => { const m = tunnelMasks.get(ckey(Math.floor(x / CS), Math.floor(z / CS))); if (!m) return -1; const fx = Math.floor(x), fz = Math.floor(z); return m[(fz - Math.floor(fz / CS) * CS) * CS + (fx - Math.floor(fx / CS) * CS)]; };
+const inTunnel = (x, y, z) => { const t = tunnelAt(x, z); return t >= 0 && y >= t - 0.5 && y <= t + 6; };
 // True if a road passes within m blocks of (x, z) (its middle line, plus its half width)
 function nearRoad(x, z, m) {
   for (const e of roadsNear(x - m - 4, z - m - 4, x + m + 4, z + m + 4)) {
@@ -3237,15 +3627,26 @@ function upgradeWorld(w) {
     oldCastles = new Set((w.oldCastles || []).filter(s => typeof s === 'string' && !s.startsWith('town:')));   // the towns' word is not a castle (SPEC-108)
     roaded = new Set((w.roaded || []).filter(k => Number.isFinite(k)));
   }
-  castleCache.clear(); startTower = undefined; roadNet = null; roadCache.clear();
+  // SPEC-150 (part D): natural roads, road maker 4. A world opened for the first time in this version gets them now, with the
+  // owner's Roads numbers of today, kept in its record (roadSet) from then on, so every device draws the same roads. Land
+  // nobody changed is made again with the new roads; land a child changed gets the new road, bridge and tunnel blocks once
+  // (only into air or water, and over grass, dirt, sand or snow: nothing the child placed is removed, old road blocks stay).
+  // Land-maker 3's roads are no longer laid anywhere: maker 4 replaces them.
+  const m4 = !!(w && w.maker >= 4);
+  roadSet = roadSetClean(m4 ? w.roadSet : roadSetNext);
+  roaded4 = new Set(m4 ? (Array.isArray(w.roaded4) ? w.roaded4 : []).filter(k => Number.isFinite(k)) : []);
+  if (!m4) { upgradedNow = true; roadsUpgraded = true; }
+  maker = ROAD_MAKER;
+  castleCache.clear(); startTower = undefined; roadNet = null; roadCache.clear(); roadMasks.clear(); tunnelMasks.clear(); gyMemo.clear(); spireCache.clear();
   for (const k of keys) {
     const c = chunks.get(k);
     if (!c) continue;
     const castles = castlesIn(c.cx * CS, c.cz * CS, c.cx * CS + CS, c.cz * CS + CS);
-    if (!roaded.has(k)) { paveChunk(c.cx, c.cz, c.data, castles, true); roaded.add(k); upgradedNow = true; }
+    if (!roaded4.has(k)) { paveChunk(c.cx, c.cz, c.data, castles, true); roaded4.add(k); roaded.add(k); upgradedNow = true; }
     else paveMask(c.cx, c.cz, castles);
   }
 }
+var roadsUpgraded = false;   // this world got its natural roads just now (a record is sent once it is played)
 // The road columns of a changed chunk that already has its roads (no blocks are changed: only where scenery is left out)
 function paveMask(cx, cz, castles) {
   const copy = new Uint8Array(CHUNK_LEN);
@@ -4919,7 +5320,8 @@ function initWorld(s, g = GEN_NOW, gap = castleGapNext, town = townNext) {
   worldN++;
   seed = s; gen = g; castleGap = gapOk(gap) ? gap : CASTLE_GAP_DEFAULT;
   townRec = townClean(town);
-  maker = 3; oldCastles = new Set(); roaded = new Set(); roadNet = null; roadMasks.clear(); upgradedNow = false;   // a new world: land-maker 3 from the start
+  maker = ROAD_MAKER; oldCastles = new Set(); roaded = new Set(); roadNet = null; roadMasks.clear(); upgradedNow = false;   // a new world: land-maker 3 castles from the start, and natural roads (SPEC-150)
+  roadSet = roadSetClean(roadSetNext); roaded4 = new Set(); gyMemo.clear(); tunnelMasks.clear(); worldTooNew = null; roadsUpgraded = false;
   eatenTrees.clear(); castleRest.clear(); restPending = null;
   skyPlanCache = null; skyChartCache = null;   // sky travel (0.6.140): the plan of this world
   if (typeof catRangeCache !== 'undefined' && catRangeCache) catRangeCache.clear();   // catapult ranges (0.6.195, SPEC-103)
@@ -4937,6 +5339,8 @@ function encodeWorld() {
   // older version of the game still reads the same land.
   const w = gen >= 2 ? { v: 2, seed, gen, castleGap, edits } : { v: 2, seed, edits };
   if (maker >= 3) Object.assign(w, { castleGap, maker: 3, oldCastles: [...oldCastles], roaded: [...edited] });
+  if (maker >= 4) Object.assign(w, { maker, roadSet: { ...roadSet }, roaded4: [...edited] });   // SPEC-150: natural roads (an older version still reads maker >= 3)
+  if (worldTooNew) return JSON.parse(JSON.stringify(worldTooNew));   // SPEC-150 part D: a world from a newer version is kept exactly as it came
   if (maker >= 3 && townRec) { w.town = townClean(townRec); w.oldCastles.push(townWord(townRec)); }   // SPEC-108: kept by older versions too (see townFrom)
   w.sky = [...edited];   // changed chunks that have their sky islands (0.6.140)
   if (eatenTrees.size) w.eaten = [...eatenTrees.values()].map(e => [e.x, e.z, e.day, e.back]);   // trees eaten by dragons (0.6.81)
@@ -4944,7 +5348,11 @@ function encodeWorld() {
   if ((castleRest.size || restPending) && typeof restoreList === 'function') { const r = restoreList(); if (r.length) w.rest = r; }   // castle restoration (0.6.117, SPEC-050 H)
   return w;
 }
+// SPEC-150 part D: a world whose record says a road maker newer than this version knows is not played here: the update
+// card shows instead (updTick), and the record is kept as it came, so nothing of it is lost when the game saves
+var worldTooNew = null;
 function applyWorld(w) {
+  const tooNew = w && Number.isFinite(w.maker) && w.maker > ROAD_MAKER ? JSON.parse(JSON.stringify(w)) : null;
   restoredIds = Array.isArray(w.restored) ? w.restored.filter(Number.isInteger) : [];   // 0.6.91 (SPEC-038)
   // A world with no land-maker record was made before 0.6.76: it keeps land-maker 1, with no new caves or castles
   initWorld(w.seed, w.gen === 2 ? 2 : 1, w.castleGap, w.maker >= 3 ? townFrom(w) : null);   // towns only in a world that recorded them (SPEC-108)
@@ -4965,6 +5373,7 @@ function applyWorld(w) {
   skyUpgrade(w);     // sky islands (0.6.140): painted once into empty sky of chunks changed before
   if (Array.isArray(w.eaten)) for (const r of w.eaten.slice(0, 500)) if (Array.isArray(r) && r.length === 4 && r.every(Number.isInteger)) eatenTrees.set(r[0] + ',' + r[1], { x: r[0], z: r[1], day: r[2], back: r[3] });
   restPending = Array.isArray(w.rest) ? w.rest : []; restRedraw = true;   // castle restoration (SPEC-050 H)
+  worldTooNew = tooNew;
 }
 // Worlds from versions before 0.6.34 were 40 x 40 blocks. They are copied into the middle of the new world.
 const OLD_SIZE = 40;
@@ -11380,6 +11789,11 @@ function updateTeleport(dt) {
 
 // ---- Settings: game version and what has changed. Copy of CHANGELOG.md, player-friendly wording. Update it with each release. ----
 const GAME_HISTORY = [
+  { v: '0.6.356', title: 'Natural roads', items: [
+    'Roads are more natural: straight across open land, round lakes, and sometimes through a mountain in a tunnel with lamps.',
+    'No monster ever goes into a tunnel. On the map, a dashed road is a tunnel.',
+    'The roads in every world are new: land you have changed is kept as it is.',
+  ] },
   { v: '0.6.355', title: 'Photos for four more sky cards', items: [
     'The Star Roads, the Deepfoot, the Imp\'s Hat and the Keeping Bell now show a real photo from NASA on their cards, like the other sky things.',
   ] },
@@ -13663,7 +14077,16 @@ function updateTreeFade() {
 // Nobody is trapped in a trunk (a saved game, a world from before 0.6.132, a monster or a friend that came to stand there):
 // checked twice a second, and the body is moved to the nearest free spot beside the trunk
 let trunkCheckT = 0;
+// SPEC-150: records of the natural roads (game words only): a world got its new roads, and the hero went into a tunnel
+let roadTickT = 0;
+function roadTick(dt) {
+  if ((roadTickT -= dt) > 0) return;
+  roadTickT = 1;
+  if (roadsUpgraded) { roadsUpgraded = false; logEvent('roads_upgraded', 'maker ' + ROAD_MAKER); }
+  if (maker >= 4 && inTunnel(px, py, pz)) logOnce('road_tunnel', 'in', 600000);
+}
 function updateTrees(dt) {
+  roadTick(dt);
   updateTreeFade();
   trunkCheckT -= dt;
   if (trunkCheckT > 0 || !treeTable) return;
@@ -13966,6 +14389,8 @@ function groundBelow(x, z, y) {
   return false;
 }
 
+// A step a monster may take: ground under it, and never into a road tunnel (SPEC-150: monsters turn back at the portal)
+const monStep = (x, z, y) => groundBelow(x, z, y) && !(maker >= 4 && inTunnel(x, y, z));
 // ---- Life bars (0.6.64): a small bar over a monster that has been hit shows how much health it has left ----
 // Green when it is healthy, yellow below 60%, red below 30%. The bar always faces the screen and goes when the monster is defeated.
 const LIFE_BAR_W = 0.9, LIFE_BAR_H = 0.15;
@@ -14064,9 +14489,9 @@ function updateEnemies(dt) {
     enemyTurn(en, en.vx || en.vz ? Math.atan2(en.vx, en.vz) : null, dt);
     if (!en.turning) {
       const nx = en.x + en.vx * dt;
-      if (!solidBox(nx, en.y, en.z, 0.3, 0.8) && groundBelow(nx, en.z, en.y)) en.x = nx; else en.timer = 0;
+      if (!solidBox(nx, en.y, en.z, 0.3, 0.8) && monStep(nx, en.z, en.y)) en.x = nx; else en.timer = 0;
       const nz = en.z + en.vz * dt;
-      if (!solidBox(en.x, en.y, nz, 0.3, 0.8) && groundBelow(en.x, nz, en.y)) en.z = nz; else en.timer = 0;
+      if (!solidBox(en.x, en.y, nz, 0.3, 0.8) && monStep(en.x, nz, en.y)) en.z = nz; else en.timer = 0;
     }
     }
     en.walked = Math.hypot(en.x - sx0, en.z - sz0) / Math.max(dt, 0.001);   // how fast it really moved (blocks a second)
@@ -14135,9 +14560,9 @@ function monWalkTo(en, gx, gz, sp, dt) {
   monTurn(en, dx, dz, dt);
   let hit = false;
   const nx = en.x + en.vx * dt;
-  if (!solidBox(nx, en.y, en.z, 0.3, 0.8) && groundBelow(nx, en.z, en.y)) en.x = nx; else hit = true;
+  if (!solidBox(nx, en.y, en.z, 0.3, 0.8) && monStep(nx, en.z, en.y)) en.x = nx; else hit = true;
   const nz = en.z + en.vz * dt;
-  if (!solidBox(en.x, en.y, nz, 0.3, 0.8) && groundBelow(en.x, nz, en.y)) en.z = nz; else hit = true;
+  if (!solidBox(en.x, en.y, nz, 0.3, 0.8) && monStep(en.x, nz, en.y)) en.z = nz; else hit = true;
   return hit;
 }
 // Starts a climb onto the ledge ahead (toward ux, uz). 'wait' when another monster is on that edge.
@@ -14146,7 +14571,7 @@ function monClimbStart(en, ux, uz, wantUp) {
   const top = ledgeTop(monSolid, en.x, en.y, en.z, fx, fz, en.y, MON_REACH, room);
   if (top === null || top <= en.y + 0.3 || (top - en.y > 1.05 && !wantUp)) return null;
   const tx = Math.floor(fx) + 0.5, tz = Math.floor(fz) + 0.5;
-  if (monNoClimb(tx, tz) || solidBox(tx, top + 0.01, tz, monHW(en), monHeight(en)) || !groundBelow(tx, tz, top + 0.01)) return null;
+  if (monNoClimb(tx, tz) || solidBox(tx, top + 0.01, tz, monHW(en), monHeight(en)) || !monStep(tx, tz, top + 0.01)) return null;
   const key = Math.floor(fx) + ',' + top + ',' + Math.floor(fz), on = monClimbLocks.get(key);
   if (on && on !== en && on.climb && enemies.includes(on)) return 'wait';
   monClimbLocks.set(key, en);
@@ -14235,9 +14660,9 @@ function monKeepRoom(en, dt) {
   const [mx, mz] = monSpread(en.x, en.z, hw, me, near, heroes, dt);
   if (!mx && !mz) return;
   const nx = en.x + mx;
-  if (!solidBox(nx, en.y, en.z, 0.3, 0.8) && groundBelow(nx, en.z, en.y)) en.x = nx;
+  if (!solidBox(nx, en.y, en.z, 0.3, 0.8) && monStep(nx, en.z, en.y)) en.x = nx;
   const nz = en.z + mz;
-  if (!solidBox(en.x, en.y, nz, 0.3, 0.8) && groundBelow(en.x, nz, en.y)) en.z = nz;
+  if (!solidBox(en.x, en.y, nz, 0.3, 0.8) && monStep(en.x, nz, en.y)) en.z = nz;
 }
 // ---- end of smart monsters ----
 // Defeated enemies lie on the ground for CORPSE_TIME seconds, then sink into the ground
@@ -22369,7 +22794,8 @@ function missionPlace(m, c) {
   const side = (j, off) => { const S = R.S, k = Math.max(0, Math.min(S.n - 2, j)), dx = S.x[k + 1] - S.x[k], dz = S.z[k + 1] - S.z[k], L = Math.hypot(dx, dz) || 1; return [S.x[k] - dz / L * off, S.z[k] + dx / L * off]; };
   if (m.kind === 'scare') {
     if (!R) return [mx + Math.cos(a) * 45, mz + Math.sin(a) * 45];
-    const j = R.mine ? Math.min(R.S.n - 2, 40) : Math.max(0, R.S.n - 42);
+    let j = R.mine ? Math.min(R.S.n - 2, 40) : Math.max(0, R.S.n - 42);
+    while (R.S.tunnel && R.S.tunnel[j] && j > 0 && j < R.S.n - 2) j += R.mine ? -1 : 1;   // SPEC-150: never in a tunnel
     return side(j, 4);
   }
   if (m.kind === 'riddle') {
@@ -25400,7 +25826,7 @@ function catSeedBlock(x, y, z) {
 // Keeper's chest, hidden huts, sky harbours, and this range's catapults, residents' ring, first hut spot and hut
 function catDigGuard(x, z, L) {
   if (!inPlay(x, z) || castleCovers(x, z, 2)) return true;
-  if (maker >= 3) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (roadAt(x + i, z + j)) return true;
+  if (maker >= 3) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (roadAt(x + i, z + j) || tunnelAt(x + i, z + j) >= 0) return true;   // tunnel walls count as road (SPEC-150)
   const cx = x + 0.5, cz = z + 0.5;
   for (const o of humObjs.values()) if (Math.hypot(o.x - cx, o.z - cz) < 4) return true;
   for (const o of postObjs.values()) if (Math.hypot(o.x - cx, o.z - cz) < 6) return true;
@@ -27579,7 +28005,7 @@ function itemIcon(id) {
 }
 
 // ================= v0.6.1: start wizard, shared worlds, other players, logging =================
-const VERSION = '0.6.355';
+const VERSION = '0.6.356';
 const SB_URL = 'https://rsrmuruskjtnxqmzvmnl.supabase.co';
 const SB_KEY = 'sb_publishable_htNBh34wAtN_LnqK3Nv6_A_OYT-v_MU';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28289,6 +28715,10 @@ const MARKET_SETTINGS = [
   ['glow_bugs', 'glow', 7, 3, 20], ['glow_bugs_max', 'glow', 200, 0, 400], ['glow_arrive_s', 'glow', 10, 1, 60], ['glow_world_max', 'glow', 400, 0, 5000],
   ['glow_chunk_max', 'glow', 24, 0, 200], ['glow_pick_day', 'glow', 1, 0, 10], ['glow_patch_gap_min', 'glow', 80, 30, 500], ['glow_patch_gap_max', 'glow', 160, 30, 1000],
   ['castle_jars', 'glow', 6, 0, 20], ['castle_jars_great', 'glow', 12, 0, 30], ['castle_jar_take', 'glow', 2, 0, 20],
+  // SPEC-150: the Roads card (part 'road'), for worlds made, or first opened in this version, after a change (each world keeps its roadSet)
+  ['road_lane_sway', 'road', 0.3, 0, 1, true], ['road_bend_main', 'road', 14, 6, 40], ['road_bend_lane', 'road', 8, 4, 30], ['road_water_detour', 'road', 1.4, 1, 3, true],
+  ['road_hill_detour', 'road', 1.5, 1, 3, true], ['road_cut_max', 'road', 4, 2, 8], ['road_tunnel_max', 'road', 160, 0, 400], ['road_tunnel_saving', 'road', 0.3, 0.05, 0.9, true],
+  ['road_tunnel_cover', 'road', 3, 1, 10], ['road_lamp_every', 'road', 10, 4, 40], ['road_straighten_ahead', 'road', 12, 2, 40],
 ];
 // SPEC-131 (EPIC-17): the owner's Map and travel numbers (part 'map'), here so the saved game can read them at start
 const WAY = { cell: 16, reveal: 48, zoomSteps: 4 };
@@ -28335,6 +28765,15 @@ function setTownSettings(v) {
   townNext = t;
   try { localStorage.setItem('kidsgame.town', t ? JSON.stringify(t) : 'off'); } catch (e) {}
   if (was !== now && typeof worldSource !== 'undefined' && worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2) initWorld(seed, gen, castleGap, t);
+}
+// SPEC-150: the owner's Roads card. Kept on this device for the next world made or first opened in this version; a world
+// that is still new (in the start questions, nothing changed, not shared) is made again with it, like the castle towns
+function setRoadSettings(v) {
+  const r = roadSetClean(Object.fromEntries(ROAD_SET_ROWS.map(([f, k]) => [f, v[k]])));
+  const was = JSON.stringify(roadSetNext), now = JSON.stringify(r);
+  roadSetNext = r;
+  try { localStorage.setItem('kidsgame.roads', now); } catch (e) {}
+  if (was !== now && typeof worldSource !== 'undefined' && worldSource === 'new' && paused && !worldId && edited.size === 0 && gen >= 2) initWorld(seed, gen, castleGap, townNext);
 }
 function applyMarket(v) {
   VENDOR_SPREAD = v.vendor_spread;
@@ -28383,6 +28822,7 @@ function applyMarket(v) {
   setStaffSettings(v); setDayNightSettings(v); setNightSkySettings(v); setWorldSkySettings(v); setSterrowSettings(v); setSkyBookSettings(v); setNightCreatureSettings(v); setCastleDetailSettings(v); livesVariants = Math.round(v.lives_variants) || 4;   // 0.6.243 (SPEC-106): the Castle staff card
   setRaftSettings(v);    // 0.6.255 (SPEC-097): the Boat maker card
   setTownSettings(v);    // SPEC-108: the Castle towns card (new worlds only)
+  setRoadSettings(v);    // SPEC-150: the Roads card (worlds made or first opened in this version after a change)
   setSubjSettings({ on: { maths: v.subj_maths_on, words_en: v.subj_words_en_on, fr: v.subj_fr_on }, def: { maths: v.subj_maths_default, words_en: v.subj_words_en_default, fr: v.subj_fr_default },   // SPEC-121
     weight: { maths: v.subject_weight_maths, words_en: v.subject_weight_words_en, fr: v.subject_weight_fr },
     fr: { rate: v.fr_voice_rate, tries: v.fr_speak_tries, below: v.fr_band_below_share, names: v.fr_world_names, kinds: [v.fr_kind_1, v.fr_kind_2, v.fr_kind_3, v.fr_kind_4, v.fr_kind_5, v.fr_kind_6, v.fr_kind_7] } });
@@ -31299,12 +31739,12 @@ function outOfBag(id, n) {
 const tradable = id => (gearOf(id) ? !['g1', 'g2'].includes(id) : ITEMS[id] && ITEMS[id].kind !== 'gem' && ITEMS[id].kind !== 'spell' && ITEMS[id].kind !== 'sky' && inv[id] > 0) && !isRareValue(usualOf(id), (tradeInfo && tradeInfo.settings && tradeInfo.settings.rare_line) || 1000);
 // The posts near the child (worked out from the seed, the same on every device)
 const postHash = t => mhash(seed + ':' + t);
-const roadPostSpot = new Map();   // road key -> [x, z] beside the middle of the road
 function postSpot(e) {
-  let at = roadPostSpot.get(e.key);
+  let at = e.post;   // SPEC-150: kept on the road itself, so a post moves with its road (same post, same shelves and chest)
   if (!at) { const S = roadPlan(e); if (S.n < 3) return null; let k = Math.floor(S.n / 2);
-    if (townsOn()) for (let i = 0; i < S.n && castleCovers(Math.floor(S.x[k]), Math.floor(S.z[k]), 10); i++) k = Math.max(0, Math.min(S.n - 2, Math.floor(S.n / 2) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 4));   // SPEC-108: never in a town
-    k = Math.max(0, Math.min(S.n - 2, k)); const dx = S.x[k + 1] - S.x[k], dz = S.z[k + 1] - S.z[k], L = Math.hypot(dx, dz) || 1; at = [S.x[k] - dz / L * 6, S.z[k] + dx / L * 6]; roadPostSpot.set(e.key, at); }
+    const bad = k => (townsOn() && castleCovers(Math.floor(S.x[k]), Math.floor(S.z[k]), 10)) || (S.tunnel && (S.tunnel[k] || S.bridge[k]));   // SPEC-108: never in a town; SPEC-150: never in a tunnel (nor on a bridge)
+    for (let i = 0; i < S.n && bad(k); i++) k = Math.max(0, Math.min(S.n - 2, Math.floor(S.n / 2) + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 4));
+    k = Math.max(0, Math.min(S.n - 2, k)); const dx = S.x[k + 1] - S.x[k], dz = S.z[k + 1] - S.z[k], L = Math.hypot(dx, dz) || 1; at = [S.x[k] - dz / L * 6, S.z[k] + dx / L * 6]; e.post = at; }
   return at;
 }
 // The arrow to a road post chosen on a castle notice board (the mission arrow shows it); it goes when the post is reached
@@ -32465,6 +32905,38 @@ const ctStick = mfIM(new THREE.CylinderGeometry(0.06, 0.04, 0.55, 6).translate(0
 const ctCup = mfIM(new THREE.CylinderGeometry(0.11, 0.07, 0.14, 8).translate(0, 0.17, 0), new THREE.MeshLambertMaterial({ color: 0x3b3f46 }), CT_CAP);
 const ctFlame = mfIM(new THREE.ConeGeometry(0.1, 0.32, 8).translate(0, 0.38, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), CT_CAP);
 ctFlame.setColorAt(0, new THREE.Color(1, 1, 1));
+// Tunnel lamps (SPEC-150 part C, SPEC-151 part G): a hanging basket of Amberhush on an iron bracket over the tunnel's side,
+// every road_lamp_every blocks, one side then the other. Drawn (never blocks), lit through the same engine (mfFrame): the
+// baskets nearest the hero get a real light from the world's pool, the rest glow by themselves; moonmotes circle each one.
+const TL_CAP = 48;
+const tlBracket = mfIM(new THREE.BoxGeometry(0.06, 0.06, 0.5).translate(0, 0, 0.25), new THREE.MeshLambertMaterial({ color: 0x3b3f46 }), TL_CAP);
+const tlChain = mfIM(new THREE.CylinderGeometry(0.015, 0.015, 0.32, 4).translate(0, -0.16, 0), new THREE.MeshLambertMaterial({ color: 0x55575e }), TL_CAP);
+const tlBasket = mfIM(new THREE.CylinderGeometry(0.26, 0.17, 0.24, 10, 1, true).translate(0, -0.44, 0), new THREE.MeshLambertMaterial({ color: 0x9a6a3c, side: THREE.DoubleSide }), TL_CAP);
+const tlBloom = mfIM(new THREE.DodecahedronGeometry(0.17, 0).translate(0, -0.28, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), TL_CAP);
+tlBloom.setColorAt(0, new THREE.Color(1, 1, 1));
+let tlSrc = [], tlSig = '';
+function tunnelLampsNear(hx, hz, R) {
+  const out = [];
+  if (maker < 4 || !castlesOn()) return out;
+  for (const e of roadsNear(hx - R, hz - R, hx + R, hz + R)) {
+    if (!e.S || !e.S.lamps) continue;   // only roads already worked out: a lamp never makes the game plan a road
+    for (const L of e.S.lamps) if (Math.abs(L.x - hx) <= R && Math.abs(L.z - hz) <= R && Math.hypot(L.x - hx, L.z - hz) <= R) out.push({ key: 'l' + e.key + ':' + L.i, x: L.x, y: L.y, z: L.z, dx: L.dx, dz: L.dz });
+  }
+  out.sort((a, b) => Math.hypot(a.x - hx, a.z - hz) - Math.hypot(b.x - hx, b.z - hz));
+  return out.slice(0, TL_CAP);
+}
+function tlDraw(list) {
+  let n = 0;
+  for (const t of list) {
+    const yaw = Math.atan2(-t.dx, -t.dz);   // the bracket reaches out of the wall, over the side of the road
+    mfM.compose(mfV.set(t.x + t.dx * 0.5, t.y + 0.25, t.z + t.dz * 0.5), mfQ.setFromAxisAngle(mfS.set(0, 1, 0), yaw), mfS.set(1, 1, 1));
+    tlBracket.setMatrixAt(n, mfM);
+    mfM.compose(mfV.set(t.x, t.y + 0.25, t.z), mfQ.identity(), mfS.set(1, 1, 1));
+    tlChain.setMatrixAt(n, mfM); tlBasket.setMatrixAt(n, mfM); tlBloom.setMatrixAt(n, mfM); tlBloom.setColorAt(n, mfC.setHex(MF_COL.gold));
+    n++;
+  }
+  for (const im of [tlBracket, tlChain, tlBasket, tlBloom]) { im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+}
 let ctSrc = [], ctSig = '';
 function ctDraw(list) {
   let n = 0;
@@ -32706,6 +33178,9 @@ function mfFrame(dt) {
     ctSrc = castleTorchesNear(px, pz, MF_NEAR, 3);   // 0.6.326: castle wall torches share the pool of lights
     const tsig = ctSrc.map(t => t.key).join('|');
     if (tsig !== ctSig) { ctSig = tsig; ctDraw(ctSrc); }
+    tlSrc = tunnelLampsNear(px, pz, MF_NEAR);   // SPEC-150: tunnel lamps share the pool of lights too
+    const lsig = tlSrc.map(t => t.key).join('|');
+    if (lsig !== tlSig) { tlSig = lsig; tlDraw(tlSrc); }
   }
   if (ctJobs.size) ctWork(3);   // 0.6.326: a castle's torches are worked out a little each frame
   // the carried jar and the Glow Drink are always the first real lights
@@ -32717,6 +33192,7 @@ function mfFrame(dt) {
   const near = mfSrc.map(s => ({ s, d: (s.x - px) ** 2 + (s.y - py) ** 2 + (s.z - pz) ** 2 })).sort((a, b) => a.d - b.d);
   const shine = near.map(({ s, d }) => ({ d, L: { x: s.x, y: s.y + 0.6, z: s.z, kind: s.kind, jar: s.type === 'jar' || s.type === 'castle', s: mfStrength(s, nowMs) } }));
   ctSrc.forEach((t, j) => shine.push({ d: (t.x - px) ** 2 + (t.y - py) ** 2 + (t.z - pz) ** 2, L: { x: t.x - t.dx * 0.25, y: t.y + 0.35, z: t.z - t.dz * 0.25, col: CT_COL, s: calmMotion ? 1 : 0.9 + 0.1 * Math.sin(mfClock * 7 + j * 1.7), torch: true } }));
+  tlSrc.forEach(t => shine.push({ d: (t.x - px) ** 2 + (t.y - py) ** 2 + (t.z - pz) ** 2, L: { x: t.x, y: t.y - 0.3, z: t.z, kind: 'gold', jar: true, s: 1 } }));
   shine.sort((a, b) => a.d - b.d);
   for (const { L } of shine) { if (lights.length >= GLOW.realMax) break; lights.push(L); }
   mfLights.forEach((l, i) => {
@@ -32755,6 +33231,7 @@ function mfFrame(dt) {
     n++;
   };
   if (carry) for (let j = 0; j < GLOW.jarBugs; j++) put({ key: 'held', kind: carry.slice(4), roof: caveDim > 0.5 ? 1 : 0, born: 0 }, j, GLOW.jarBugs, px, py + 0.75, pz);
+  for (const t of tlSrc) { if (n >= cap) break; for (let j = 0; j < 5; j++) put({ key: t.key, kind: 'gold', roof: 1, born: 0 }, j, 5, t.x, t.y - 0.6, t.z); }   // SPEC-150: the baskets' moonmotes
   for (const { s } of near) {
     if (n >= cap) break;
     if (s.type === 'patch') { s.flowers.forEach((f, i) => { for (let j = 0; j < 2; j++) put(s, i * 2 + j, s.flowers.length * 2, f[0], f[1], f[2]); }); continue; }
@@ -32783,6 +33260,7 @@ function mfFrame(dt) {
     const yy = m.m === 'chain' ? s.y + 1 - 0.47 - (m.len || 0.45) : m.m === 'wall' ? s.y + 0.25 : s.y;
     halo(s.kind, s.x + (m.m === 'wall' ? m.dx * 0.22 : 0), yy + 0.24, s.z + (m.m === 'wall' ? m.dz * 0.22 : 0), s.roof, k);
   }
+  for (const t of tlSrc) halo('gold', t.x, t.y - 0.25, t.z, 1, 0.9);   // SPEC-150: the tunnel baskets
   mfHaloGeo.setDrawRange(0, hn);
   for (const a of ['position', 'aCol', 'aSize']) mfHaloGeo.getAttribute(a).needsUpdate = true;
   mfShowSays();
@@ -38076,7 +38554,7 @@ const MAP_TEXT = {
   title: 'Map of your world', close: 'Close', zoomIn: 'Zoom in', zoomOut: 'Zoom out', me: 'Centre on me', travel: 'Travel', places: 'Places',
   start: 'Where you started', castles: 'Castles you have found', noCastles: 'No castles found yet. Explore to find one!',
   show: 'Show the way', stop: 'Stop showing the way', showing: 'Showing the way to {0}.', arrived: 'You are at {0}!', away: '{0} away',
-  keyYou: 'You', keyFriends: 'Friends', keyCastle: 'Castle', keyStart: 'Where you started', keyQuest: 'Quest', keyBlank: 'Not explored yet',
+  keyYou: 'You', keyFriends: 'Friends', keyCastle: 'Castle', keyStart: 'Where you started', keyQuest: 'Quest', keyBlank: 'Not explored yet', keyTunnel: 'Tunnel',
   drawer: 'Places and travel',
 };
 const mapEl = document.getElementById('mapBox');
@@ -38088,7 +38566,7 @@ function mapShell() {
     `<div class="mapSide" id="mapSide"><button type="button" class="mapDrawer" id="mapDrawer">${esc(MAP_TEXT.drawer)}</button><div class="mapSideIn"><b class="mapSideT">${esc(MAP_TEXT.travel)}</b><div class="mapTabs" id="mapTabs"></div><div class="mapList" id="mapList"></div></div></div></div>` +
     `<div class="mapKey">${mapKeyHtml()}</div></div>`;
 }
-const mapKeyHtml = () => [['#fff', 'dot', MAP_TEXT.keyYou], ['#ffd43b', 'dot', MAP_TEXT.keyFriends], ['#c0392b', 'flag', MAP_TEXT.keyCastle], ['#8e44ad', 'star', MAP_TEXT.keyStart], ['#ffd43b', 'star', MAP_TEXT.keyQuest], ['rgb(' + MAP_PARCHMENT + ')', 'box', MAP_TEXT.keyBlank]]
+const mapKeyHtml = () => [['#fff', 'dot', MAP_TEXT.keyYou], ['#ffd43b', 'dot', MAP_TEXT.keyFriends], ['#c0392b', 'flag', MAP_TEXT.keyCastle], ['#8e44ad', 'star', MAP_TEXT.keyStart], ['#ffd43b', 'star', MAP_TEXT.keyQuest], ['rgb(' + MAP_PARCHMENT + ')', 'box', MAP_TEXT.keyBlank], ['#5a4a3a', 'dash', MAP_TEXT.keyTunnel]]
   .map(([c, s, w]) => `<span><i class="mk ${s}" style="--c:${c}"></i>${esc(w)}</span>`).join('');
 mapShell();
 let mapLand = document.getElementById('mapLand'), mapDots = document.getElementById('mapDots');
@@ -38556,6 +39034,27 @@ mapDrawHooks.push((g, s, to, dpr) => {
     g.fillStyle = '#6fd3ff'; g.strokeStyle = '#1d2440'; g.lineWidth = 1.5 * dpr;
     g.beginPath(); g.moveTo(x, y - r * 1.4); g.lineTo(x + r, y); g.lineTo(x, y + r * 1.4); g.lineTo(x - r, y); g.closePath(); g.fill(); g.stroke();
   }
+});
+// SPEC-150: a tunnel is drawn as a dashed road where the hero has explored (the legend's "Tunnel")
+mapDrawHooks.push((g, s, to, dpr) => {
+  if (maker < 4 || !castlesOn()) return;
+  const cur = mapEnsure();
+  const seen = (x, z) => cur.cells.has(Math.floor((z - PMIN) / cur.cell) * cur.n + Math.floor((x - PMIN) / cur.cell));
+  g.strokeStyle = '#5a4a3a'; g.lineWidth = 3 * dpr; g.setLineDash([5 * dpr, 4 * dpr]);
+  for (const e of castleNetwork().edges) {
+    const S = e.S;
+    if (!S || !S.tunnels) continue;
+    for (const tu of S.tunnels) {
+      g.beginPath(); let on = false;
+      for (let i = tu.i0; i <= tu.i1; i = i < tu.i1 ? Math.min(tu.i1, i + 4) : i + 1) {
+        if (!seen(S.x[i], S.z[i])) { on = false; continue; }
+        const [x, y] = to(S.x[i], S.z[i]);
+        if (on) g.lineTo(x, y); else { g.moveTo(x, y); on = true; }
+      }
+      g.stroke();
+    }
+  }
+  g.setLineDash([]);
 });
 // ---- The waystones near the hero ----
 const wsNear = new Map();   // castle id -> { id, c, w, y, g, crystal, ring, awake }
@@ -41930,12 +42429,14 @@ async function updRestart() {
 }
 updBtn.addEventListener('click', () => updRestart());
 document.getElementById('updGo').addEventListener('click', () => {
+  if (typeof worldTooNew !== "undefined" && worldTooNew && !updPlugin()) { location.reload(); return; }   // the website: a new page brings the newest version
   if (document.getElementById('updGo').textContent === txt('Try again')) { updScreen.style.display = 'none'; upd.blocked = false; }
   updForceNow();
 });
 document.getElementById('updQuit').addEventListener('click', () => { const app = appPlugin(); if (app) app.exitApp(); });
 // Once a second: show what waits, at a safe moment only
 function updTick() {
+  if (typeof worldTooNew !== "undefined" && worldTooNew && !upd.blocked) { logOnce('roads_newer', 'maker ' + worldTooNew.maker, 3600000); updShowNeeded(); }   // SPEC-150 part D
   if (upd.blocked) { updBtn.style.display = 'none'; updCard.style.display = 'none'; return; }
   const safe = updSafe();
   if (safe && upd.want === 'force') updForceNow();

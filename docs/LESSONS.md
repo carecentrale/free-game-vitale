@@ -206,3 +206,7 @@ Read this before building anything new. Each line is a rule learned from a bug t
 
 ## Server costs
 - A cost that is not Anthropic's (Google Translate, any outside service) never counts in the game's AI cap, which stops children's talks; give each job its own limit, count free tiers, and make warnings name what used the money (13 Dec 2026, migration 0081).
+
+## Roads and scenery (0.6.356, SPEC-150)
+- Anything that asks `roadAt` before its chunk is made sees no road (the road mask is written when the chunk is paved). A cached spot (spires, trees, posts) must be cleared when the roads change (`spireCache` in `upgradeWorld`), and a test that finds scenery from `groundY` alone must make the chunk before it checks it.
+- A new road maker keeps every old one: never change what maker 3 lays; `roadPlan` sends maker 4 worlds to `roadPlan4`, and a record from a newer maker is kept as it came (`worldTooNew`).

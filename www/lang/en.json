@@ -1,5 +1,5 @@
 {
- "v": "0.6.355",
+ "v": "0.6.356",
  "lang": "en",
  "about": "The game's English lines by key (SPEC-117), made by scripts/lang-tables.mjs from the game. Do not edit by hand.",
  "lines": {
@@ -1749,6 +1749,7 @@
   "map.keyFriends": "Friends",
   "map.keyQuest": "Quest",
   "map.keyStart": "Where you started",
+  "map.keyTunnel": "Tunnel",
   "map.keyYou": "You",
   "map.me": "Centre on me",
   "map.noCastles": "No castles found yet. Explore to find one!",
